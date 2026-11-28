@@ -313,9 +313,10 @@ the hub filled, the other is largely what dpkg put there.
 names, and deletes the rest after it places a new file
 ([agent/module_install.md](agent/module_install.md), "From the hub's
 cache"). `hub/module_releases.json` is the last daily read of the
-publishers' feeds; losing it costs a read, which comes again every hour
-until each module with a feed holds a list, and until then the machine page
-offers the tested versions alone.
+publishers' feeds; losing it costs a read. While a module with a feed
+holds no list the read comes again after a minute, the wait doubling up
+to an hour, and until then the machine page offers the tested versions
+alone.
 
 `hub/hub_update/` is where the hub updates itself from. The panel, or `nhub
 update`, fetches the newest release's package from the release sites into it
