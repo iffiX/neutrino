@@ -207,6 +207,7 @@ const FORWARD_ONLY_MODULES = new Set([
   "ayakaleaf",
   "codeg",
   "cloudcli",
+  "opencode",
 ]);
 const STEP_MS = 1100;
 const MINIMUM_ANSWER_MS = 40;
