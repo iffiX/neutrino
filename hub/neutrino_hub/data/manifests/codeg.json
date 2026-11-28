@@ -1,5 +1,5 @@
 {
-  "_comment": "Codeg: two artifacts per platform, each unpacked under codeg/<directory> without the archive's top directory. The server bundle (codeg-server, codeg-mcp, codeg-computer-helper and the web UI) comes from the publisher's GitHub release, its one source, each digest from the release's .sha256 file. Node.js 22 LTS is the same nodejs.org build CloudCLI's manifest pins, pinned for every version, each digest what nodejs.org/dist/v22.23.3/SHASUMS256.txt names, and npmmirror serves the same files. The Linux server binaries need glibc 2.34, the agent's own floor.",
+  "_comment": "Codeg: two artifacts per platform, each unpacked under codeg/<directory> without the archive's top directory. The server bundle (codeg-server, codeg-cli, codeg-mcp, codeg-computer-helper and the web UI) comes from the publisher's GitHub release, its one source, each digest from the release's .sha256 file. Node.js 22 LTS is the same nodejs.org build CloudCLI's manifest pins, pinned for every version, each digest what nodejs.org/dist/v22.23.3/SHASUMS256.txt names, and npmmirror serves the same files. The Linux server binaries need glibc 2.34, the agent's own floor.",
   "name": "codeg",
   "title": "Codeg",
   "description": "AI coding sessions in the browser from Codeg, one per account, opened from a client with a token",
@@ -21,7 +21,7 @@
       "install": {
         "method": "hub",
         "params": {
-          "version": "0.35.1",
+          "version": "0.49.0",
           "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "spacering-net/codeg", "tag": "v{version}"}],
           "artifacts": [
             {
@@ -29,7 +29,7 @@
               "kind": "tar_gz",
               "directory": "server",
               "file": "codeg-server-linux-x64.tar.gz",
-              "digest": "sha256:40e9d854967f34834ceeb64d4a5b89295e76877e9dbdc81e8b466619fcd84f5f", "_digest_scan": "scan: allow",
+              "digest": "sha256:a80cb8e18cc0ac84bcef6c3e9a4d302cc6c23b33dc6fb2c37a6203b528625a44", "_digest_scan": "scan: allow",
               "sources": ["https://github.com/spacering-net/codeg/releases/download/v{version}/{file}"], "_sources_scan": "scan: allow"
             },
             {
@@ -51,7 +51,7 @@
       "install": {
         "method": "hub",
         "params": {
-          "version": "0.35.1",
+          "version": "0.49.0",
           "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "spacering-net/codeg", "tag": "v{version}"}],
           "artifacts": [
             {
@@ -59,7 +59,7 @@
               "kind": "tar_gz",
               "directory": "server",
               "file": "codeg-server-linux-arm64.tar.gz",
-              "digest": "sha256:2a97353b919c13ec76212970f50b2184123492ca7b2ce983fe9db0eece7b1ff6", "_digest_scan": "scan: allow",
+              "digest": "sha256:d30e79b75cd1dd61cc349561f85081ee4219f915b9dc2480bde05a2b15784483", "_digest_scan": "scan: allow",
               "sources": ["https://github.com/spacering-net/codeg/releases/download/v{version}/{file}"], "_sources_scan": "scan: allow"
             },
             {
@@ -81,7 +81,7 @@
       "install": {
         "method": "hub",
         "params": {
-          "version": "0.35.1",
+          "version": "0.49.0",
           "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "spacering-net/codeg", "tag": "v{version}"}],
           "artifacts": [
             {
@@ -89,7 +89,7 @@
               "kind": "tar_gz",
               "directory": "server",
               "file": "codeg-server-darwin-x64.tar.gz",
-              "digest": "sha256:5e1fd9ee3587e6046381da6de70428608987b6a747949996ecb658e755763730", "_digest_scan": "scan: allow",
+              "digest": "sha256:d12ed8c5c5e7f83918270a12c549ef14e4c79538e8dbef100e11aeb7166f233e", "_digest_scan": "scan: allow",
               "sources": ["https://github.com/spacering-net/codeg/releases/download/v{version}/{file}"], "_sources_scan": "scan: allow"
             },
             {
@@ -111,7 +111,7 @@
       "install": {
         "method": "hub",
         "params": {
-          "version": "0.35.1",
+          "version": "0.49.0",
           "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "spacering-net/codeg", "tag": "v{version}"}],
           "artifacts": [
             {
@@ -119,7 +119,7 @@
               "kind": "tar_gz",
               "directory": "server",
               "file": "codeg-server-darwin-arm64.tar.gz",
-              "digest": "sha256:3d53baa54d4f834be101b6c5216e15001c71263a52efd2cabd4c9bf47ee2dc7c", "_digest_scan": "scan: allow",
+              "digest": "sha256:5f1687c2d007f9b5df8ebc14b53de3d9f586dc9e7db2913f4e70bc7060954810", "_digest_scan": "scan: allow",
               "sources": ["https://github.com/spacering-net/codeg/releases/download/v{version}/{file}"], "_sources_scan": "scan: allow"
             },
             {
@@ -141,7 +141,7 @@
       "install": {
         "method": "hub",
         "params": {
-          "version": "0.35.1",
+          "version": "0.49.0",
           "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "spacering-net/codeg", "tag": "v{version}"}],
           "artifacts": [
             {
@@ -149,7 +149,7 @@
               "kind": "zip",
               "directory": "server",
               "file": "codeg-server-windows-x64.zip",
-              "digest": "sha256:6e610a4a8d214bc15951e082dd05765ac51d02fdb5d657de5aa9162b35446262", "_digest_scan": "scan: allow",
+              "digest": "sha256:e0df91ac3262d88571f17c360979be1d9ffe4cabbd2497b798cedacda9c81bbe", "_digest_scan": "scan: allow",
               "sources": ["https://github.com/spacering-net/codeg/releases/download/v{version}/{file}"], "_sources_scan": "scan: allow"
             },
             {

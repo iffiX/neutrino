@@ -173,28 +173,28 @@ CLOUDCLI_INTEGRITY = "sha512-z9ewBL8imlK2IgfuribkbE2N/7XCV6z6cSevQFxaIAP3UdA3gzS
 # The file an install's probe reads on each host of better-sqlite3's binary.
 BETTER_SQLITE3_PROBE = "/v12.6.2/better-sqlite3-v12.6.2-node-v127-linux-x64.tar.gz"
 
-CODEG_VERSION = "0.35.1"
+CODEG_VERSION = "0.49.0"
 # The sha256 of each server bundle, from the publisher's own .sha256 sidecar.
 CODEG_SERVER_BUILDS = {
     "linux-amd64": (
         "linux-x64.tar.gz",
-        "40e9d854967f34834ceeb64d4a5b89295e76877e9dbdc81e8b466619fcd84f5f",  # scan: allow
+        "a80cb8e18cc0ac84bcef6c3e9a4d302cc6c23b33dc6fb2c37a6203b528625a44",  # scan: allow
     ),
     "linux-arm64": (
         "linux-arm64.tar.gz",
-        "2a97353b919c13ec76212970f50b2184123492ca7b2ce983fe9db0eece7b1ff6",  # scan: allow
+        "d30e79b75cd1dd61cc349561f85081ee4219f915b9dc2480bde05a2b15784483",  # scan: allow
     ),
     "darwin-amd64": (
         "darwin-x64.tar.gz",
-        "5e1fd9ee3587e6046381da6de70428608987b6a747949996ecb658e755763730",  # scan: allow
+        "d12ed8c5c5e7f83918270a12c549ef14e4c79538e8dbef100e11aeb7166f233e",  # scan: allow
     ),
     "darwin-arm64": (
         "darwin-arm64.tar.gz",
-        "3d53baa54d4f834be101b6c5216e15001c71263a52efd2cabd4c9bf47ee2dc7c",  # scan: allow
+        "5f1687c2d007f9b5df8ebc14b53de3d9f586dc9e7db2913f4e70bc7060954810",  # scan: allow
     ),
     "windows-amd64": (
         "windows-x64.zip",
-        "6e610a4a8d214bc15951e082dd05765ac51d02fdb5d657de5aa9162b35446262",  # scan: allow
+        "e0df91ac3262d88571f17c360979be1d9ffe4cabbd2497b798cedacda9c81bbe",  # scan: allow
     ),
 }
 
