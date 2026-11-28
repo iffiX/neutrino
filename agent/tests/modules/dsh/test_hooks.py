@@ -29,6 +29,7 @@ from neutrino_agent.modules.cloudcli.hooks import render_install_script
 from neutrino_agent.modules.dsh.config import DshConfig
 from neutrino_agent.modules.dsh.hooks import (
     DshHooks,
+    version_key,
     exchanged_cookie,
     launch_token,
     page_cookie_name,
@@ -587,3 +588,31 @@ def test_the_patch_script_lands_beside_node(tmp_path):
     path = os.path.join(hooks.machine.module_dir, "patch.mjs")
     with open(path) as stream:
         assert "llm-pi-ai" in stream.read()
+
+
+def test_a_made_folder_the_person_used_stays_and_the_others_go(tmp_path):
+    hooks, entry, _, _ = hooks_for(tmp_path, answer=written_answer)
+    parsed = config()
+    hooks._settle_gateway(parsed, parsed.instances[0], entry)
+    used = os.path.join(entry.home, ".dsh", "profiles", "headless")
+    os.makedirs(used, exist_ok=True)
+    open(os.path.join(used, "cordis.yml"), "w").close()
+
+    hooks.retire(RECORD)
+
+    assert os.path.isfile(os.path.join(used, "cordis.yml"))
+    assert not os.path.exists(os.path.join(entry.home, ".dsh", "profiles", "acp"))
+    assert not os.path.exists(os.path.join(entry.home, ".dsh", "profiles", "desktop"))
+
+
+def test_the_version_is_the_oldest_record_s_a_release_candidate_among_them(tmp_path):
+    hooks, _, _, _ = hooks_for(tmp_path)
+
+    details = hooks.module_details(
+        [{"version": "0.2.2-rc.5"}, {"version": "0.2.2-rc.4"}, {"version": ""}]
+    )
+
+    assert details == {"version": "0.2.2-rc.4"}
+    assert version_key("0.2.1") < version_key("0.2.2-rc.4") < version_key("0.2.2-rc.5")
+    assert version_key("0.2.2-rc.5") < version_key("0.2.2")
+    assert hooks.module_details([]) == {"version": ""}

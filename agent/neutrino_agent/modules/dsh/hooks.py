@@ -28,6 +28,7 @@ import hashlib
 import http.client
 import json
 import os
+import re
 import socket
 import subprocess
 import time
@@ -241,6 +242,23 @@ def installed_version(prefix: str, read) -> str:
         return ""
 
 
+def version_key(version: str) -> tuple:
+    """A version's place in semantic versioning's order: a release candidate below the release it leads to.
+
+    Args:
+        version: Such as ``0.2.2`` or ``0.2.2-rc.5``.
+
+    Returns:
+        The dotted numbers, then 1 for a release and 0 for a pre-release,
+        then the pre-release's numbers.
+    """
+    base, _, pre = version.strip().partition("-")
+    numbers = tuple(int(part) for part in re.findall(r"\d+", base))
+    if not pre:
+        return numbers, 1, ()
+    return numbers, 0, tuple(int(part) for part in re.findall(r"\d+", pre))
+
+
 def _normal_path(path: str) -> str:
     """A path decoded, lower case, slashes collapsed, none at its end."""
     decoded = urllib.parse.unquote(path).lower()
@@ -388,6 +406,23 @@ class DshHooks(CloudcliHooks):
             "version": self._installed.get(instance.account)
             or str(held.get("version") or ""),
         }
+
+    def module_details(self, records: "list | tuple" = ()) -> dict:
+        """The version npm installed, the oldest among the instances' records.
+
+        Args:
+            records: Every instance's record, as held.
+
+        Returns:
+            ``{"version"}``, a release candidate among them; empty while no
+            record names one.
+        """
+        versions = [
+            str(record.get("version") or "")
+            for record in records
+            if str(record.get("version") or "")
+        ]
+        return {"version": min(versions, key=version_key) if versions else ""}
 
     def service(
         self, instance: DshInstance, entry: AccountEntry, record: dict
@@ -737,7 +772,8 @@ class DshHooks(CloudcliHooks):
         self._patch(account, entry, password, home["patches"], None, held)
         made = [str(path) for path in held.get("made_dirs") or []]
         try:
-            files.remove_empty_dirs(sorted(made, key=len, reverse=True))
+            for path in sorted(made, key=len, reverse=True):
+                files.remove_empty_dirs([path])
         except (OSError, ModuleApplyError, PlatformUnsupportedError) as error:
             self._log(f"{self.name}: {account}'s empty DSH folders stay: {error}")
         self._records_store().remove(account)
