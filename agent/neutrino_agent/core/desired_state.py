@@ -114,6 +114,7 @@ APPLY_ORDER = (
     "code_server",
     "cloudcli",
     "codeg",
+    "dsh",
     "claude_code",
     "codex",
     "opencode",

@@ -93,6 +93,7 @@ from neutrino_agent.modules.ayakaleaf.constants import AYAKALEAF_NAME
 from neutrino_agent.modules.ayakaleaf.hooks import AyakaleafHooks
 from neutrino_agent.modules.claude_code.hooks import ClaudeCodeHooks
 from neutrino_agent.modules.cloudcli.hooks import CloudcliHooks
+from neutrino_agent.modules.dsh.hooks import DshHooks
 from neutrino_agent.modules.code_server.hooks import CodeServerHooks
 from neutrino_agent.modules.codeg.hooks import CodegHooks
 from neutrino_agent.modules.codex.hooks import CodexHooks
@@ -176,6 +177,7 @@ CloudcliModuleRunner = functools.partial(
 )
 CodegModuleRunner = functools.partial(InstancesModuleRunner, hooks_class=CodegHooks)
 SiyuanModuleRunner = functools.partial(InstancesModuleRunner, hooks_class=SiyuanHooks)
+DshModuleRunner = functools.partial(InstancesModuleRunner, hooks_class=DshHooks)
 SshServerModuleRunner = functools.partial(
     InstancesModuleRunner, hooks_class=SshServerHooks
 )
@@ -368,6 +370,7 @@ class ModuleEngine(ReconcileWorker):
                 CodeServerModuleRunner,
                 CloudcliModuleRunner,
                 CodegModuleRunner,
+                DshModuleRunner,
                 ClaudeCodeModuleRunner,
                 CodexModuleRunner,
                 OpencodeModuleRunner,
@@ -385,6 +388,7 @@ class ModuleEngine(ReconcileWorker):
                     kinds.append(CodeServerModuleRunner)
                 kinds.append(CloudcliModuleRunner)
                 kinds.append(CodegModuleRunner)
+                kinds.append(DshModuleRunner)
                 kinds.append(ClaudeCodeModuleRunner)
                 kinds.append(CodexModuleRunner)
                 kinds.append(OpencodeModuleRunner)
