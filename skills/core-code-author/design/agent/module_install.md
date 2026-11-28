@@ -382,7 +382,7 @@ Each list names its probe file once, in the data file that holds the list.
 | an image's registries | its largest layer, by its digest | the layer's | The digest names the bytes, and the layer goes only with the image. |
 | CloudCLI's registries | the package's document | 220 to 296 KB | The install needs this document, and the probe checks its integrity. |
 | a `hub` artifact | the artifact | the artifact's | The download takes this file. |
-| Claude Code's, Codex's and OpenCode's tarballs on the `npm` set | the tarball, `@anthropic-ai/claude-code-<platform>/-/claude-code-<platform>-{version}.tgz`, `@openai/codex/-/codex-{version}-<platform>.tgz` and `opencode-<platform>/-/opencode-<platform>-{version}.tgz` | 127 MiB, 164 MiB and 75.5 MiB for linux-x64 | A published version's tarball does not change, and the download takes this file. |
+| Claude Code's, Codex's and OpenCode's tarballs on the `npm` set | the tarball, `@anthropic-ai/claude-code-<platform>/-/claude-code-<platform>-{version}.tgz`, `@openai/codex/-/codex-{version}-<platform>.tgz` and `@opencode/cli-<platform>/-/cli-<platform>-{version}.tgz` | 127 MiB, 164 MiB and 124.1 MiB for linux-x64 | A published version's tarball does not change, and the download takes this file. |
 
 | Rule | Reason |
 | --- | --- |
@@ -528,6 +528,7 @@ version list can be read.
 | Ayakaleaf | true | The app runs its migrations at its first start on a new version, and its publisher supports no downgrade ([modules/ayakaleaf.md](modules/ayakaleaf.md)). |
 | AstrBot | true | It migrates its settings and its database one way at its first start on a new version ([modules/astrbot.md](modules/astrbot.md)). |
 | Codeg | true | Its server runs sea-orm-migration at its start, which refuses a database holding a migration the binary does not know, so an older Codeg does not start on data a newer one migrated. |
+| OpenCode | true | OpenCode 2 copies an account's sessions into its own tables once, at its first start, so 1.x afterwards sees none made or continued under 2, and 1.x does not start on a database 2 made ([modules/opencode.md](modules/opencode.md), "The sessions move forward with the version"). |
 | CloudCLI | true | Its server migrates its database at each start: it merges `session_names` into `sessions` and drops `workspace_original_paths`, so an older version finds the tables it reads gone. |
 | SiYuan | absent | Its kernel logs a downgrade at its start and goes on. |
 | Ollama | absent | Its models are files named by their digests, and its data holds no database. |
