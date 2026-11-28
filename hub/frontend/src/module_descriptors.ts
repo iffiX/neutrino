@@ -76,6 +76,12 @@ export const MODULE_DESCRIPTORS: Record<string, ModuleDescriptor> = {
     applyHint: "ui.codeg.apply_hint",
     field: null,
   },
+  dsh: {
+    name: "dsh",
+    apply: "ui.dsh.apply",
+    applyHint: "ui.dsh.apply_hint",
+    field: null,
+  },
   claude_code: {
     name: "claude_code",
     apply: "ui.claude_code.apply",

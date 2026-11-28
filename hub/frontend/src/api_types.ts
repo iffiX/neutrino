@@ -1656,8 +1656,8 @@ export interface EnabledAccountView {
 }
 
 /** An account-layer module on one machine: Terminal, the file share, the SSH
- * server, VS Code, code-server, CloudCLI, Codeg, SiYuan, Codex, Claude Code
- * or OpenCode. */
+ * server, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, SiYuan,
+ * Codex, Claude Code or OpenCode. */
 export interface EnabledAccountsView extends ModuleDeviceState {
   device_id: string;
   /** The machine's default account; empty while it has none. */
