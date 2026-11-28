@@ -38,6 +38,7 @@ from neutrino_agent.constants import (
     AGENT_RUN_AS_ENDS_DIR_NAME,
     AGENT_RUN_AS_POLL_S,
     AGENT_RUN_AS_TASK_PREFIX,
+    AGENT_RUN_AS_TIMEOUT_MIN_S,
     AGENT_STEP_DOWN_TIMEOUT_S,
     AGENT_WINDOWS_BINARY_NAME,
     AGENT_WINDOWS_PROGRAM_FILES_DEFAULT,
@@ -121,8 +122,9 @@ WINDOWS_SERVICE_STATES = {
 WINDOWS_SERVICE_STATE_PATTERN = re.compile(r"STATE\s*:\s*(\d+)")
 WINDOWS_SERVICE_TIMEOUT_S = 10
 
-# The exit code a command reports when its end was never written.
+# The exit code and the error of a command whose end was never written.
 WINDOWS_RUN_AS_NO_EXIT = -1
+WINDOWS_RUN_AS_NO_EXIT_ERROR = "no exit code within {timeout_s} seconds"
 # The accounts Windows makes for itself, by their lower-case names.
 WINDOWS_BUILTIN_ACCOUNTS = frozenset(
     {"administrator", "guest", "defaultaccount", "wdagutilityaccount"}
@@ -605,14 +607,16 @@ class WindowsPlatform(AgentPlatform):
             account: The account.
             argv: Argument vector.
             stdin: What the command reads on its standard input.
-            timeout_s: How long the command may take.
+            timeout_s: How long the command may take, at least
+                ``AGENT_RUN_AS_TIMEOUT_MIN_S``.
             password: The account's login.
             environment: Variables the task's script sets before the
                 command; None sets none.
 
         Returns:
             The completed process, its output and errors as standard output;
-            its return code is -1 when the command never wrote its end.
+            its return code is -1 and its standard error names the wait when
+            the command never wrote its end.
 
         Raises:
             ModuleApplyError: ``credential_invalid {account}`` when Windows
@@ -621,6 +625,7 @@ class WindowsPlatform(AgentPlatform):
                 left to the account, the account cannot be granted the batch
                 logon right, or the host cannot register or start the task.
         """
+        timeout_s = max(int(timeout_s), AGENT_RUN_AS_TIMEOUT_MIN_S)
         with self._run_as_lock(account):
             directory = ntpath.join(
                 self.agent_var_dir(), AGENT_RUN_AS_DIR_NAME, account
@@ -662,7 +667,7 @@ class WindowsPlatform(AgentPlatform):
                         "arguments": f'/d /c "{paths["cmd"]}"',
                         "account": account,
                         "password": password,
-                        "timeout_s": int(timeout_s),
+                        "timeout_s": timeout_s,
                     },
                 )
                 code, output = self.as_account(
@@ -690,7 +695,12 @@ class WindowsPlatform(AgentPlatform):
                 except (OSError, ModuleApplyError):
                     pass
             if code is None:
-                code = WINDOWS_RUN_AS_NO_EXIT
+                return subprocess.CompletedProcess(
+                    list(argv),
+                    WINDOWS_RUN_AS_NO_EXIT,
+                    output,
+                    WINDOWS_RUN_AS_NO_EXIT_ERROR.format(timeout_s=timeout_s),
+                )
             return subprocess.CompletedProcess(list(argv), code, output, "")
 
     def _leave_folder(self, directory: str, account: str, right: str) -> None:
@@ -751,7 +761,8 @@ class WindowsPlatform(AgentPlatform):
             prompt: The text the answer follows.
             answer: The keystrokes to send, newline included; the console's
                 own Enter replaces the newline.
-            timeout_s: How long to wait.
+            timeout_s: How long to wait, at least
+                ``AGENT_RUN_AS_TIMEOUT_MIN_S``.
             password: The account's login.
             environment: Variables the task's script sets before the
                 command; None sets none.

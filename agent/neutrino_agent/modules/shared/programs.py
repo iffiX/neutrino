@@ -38,7 +38,6 @@ from neutrino_agent.constants import (
     AGENT_PROGRAM_VERIFY_HOME_DIR_NAME,
     AGENT_PROGRAM_WINDOWS_PATH_PARTS,
     AGENT_PROGRAM_WINDOWS_POWERSHELL,
-    AGENT_PROGRAM_WINDOWS_RUN_TIMEOUT_S,
     AGENT_SERVICE_NAME,
     AGENT_STEP_ACCOUNT,
     AGENT_STEP_CONFIGURE,
@@ -852,7 +851,6 @@ class ProgramsModuleRunner(ModuleRunner):
                 windows_script(parts),
             ],
             stdin=json.dumps(request),
-            timeout_s=AGENT_PROGRAM_WINDOWS_RUN_TIMEOUT_S,
             password=password,
         )
         for line in reversed(result.stdout.splitlines()):
@@ -865,9 +863,11 @@ class ProgramsModuleRunner(ModuleRunner):
                 continue
             if isinstance(answer, dict):
                 return answer
+        said = "\n".join(
+            text for text in (result.stdout.strip(), result.stderr.strip()) if text
+        )
         raise ModuleApplyError(
-            "apply_failed",
-            {"detail": f"{account}: {result.stdout.strip()[-DETAIL_CHARS:]}"},
+            "apply_failed", {"detail": f"{account}: {said[-DETAIL_CHARS:]}"}
         )
 
 

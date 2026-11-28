@@ -82,6 +82,8 @@ class Platform(AgentPlatform):
         )
         if self.os_name == "windows":
             answer = self.answers.pop(0)
+            if isinstance(answer, subprocess.CompletedProcess):
+                return answer
             return subprocess.CompletedProcess(list(argv), 0, answer, "")
         env = dict(os.environ, **(environment or {}))
         return subprocess.run(
@@ -469,6 +471,28 @@ def test_windows_puts_the_launcher_folder_first_and_gives_the_value_back(tmp_pat
         "is_made": True,
     }
     assert platform.runs[-1]["password"] == "pw"
+
+
+def test_windows_names_a_run_with_no_exit_code_in_its_refusal(tmp_path):
+    """agent.md: a run as a Windows account names no limit of its own, the
+    platform's least wait holding, and the refusal of a run that wrote no
+    exit code ends with the platform's error."""
+    runner, platform = runner_for(tmp_path, "windows")
+    platform.answers = [
+        subprocess.CompletedProcess(
+            [], -1, "half a line", "no exit code within 600 seconds"
+        )
+    ]
+
+    with pytest.raises(ModuleApplyError) as raised:
+        account_step(runner, WINDOWS_CONFIG)
+
+    assert raised.value.code == "apply_failed"
+    assert raised.value.params == {
+        "detail": "ann: half a line\nno exit code within 600 seconds"
+    }
+    (run,) = platform.runs
+    assert run["timeout_s"] == 0
 
 
 def test_windows_removes_an_account_s_entry_with_the_login_its_record_keeps(tmp_path):

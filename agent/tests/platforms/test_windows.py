@@ -22,7 +22,10 @@ import pytest
 
 import neutrino_agent.core.metrics as metrics_module
 import neutrino_agent.platforms.windows as windows_module
-from neutrino_agent.constants import AGENT_PROCESS_TOP_COUNT
+from neutrino_agent.constants import (
+    AGENT_PROCESS_TOP_COUNT,
+    AGENT_RUN_AS_TIMEOUT_MIN_S,
+)
 from neutrino_agent.exceptions import ModuleApplyError
 from neutrino_agent.modules.shared.subprocess_run import CommandResult
 from neutrino_agent.platforms import win32
@@ -1400,7 +1403,7 @@ def test_windows_runs_as_an_account_in_a_one_shot_task_under_its_login(
                 "arguments": f'/d /c "{directory}\\command.cmd"',
                 "account": "ann",
                 "password": "pw",  # scan: allow
-                "timeout_s": 30,
+                "timeout_s": AGENT_RUN_AS_TIMEOUT_MIN_S,
             },
         ),
         ("task_remove", {"task": "neutrino_run_as_ann"}),
@@ -1450,8 +1453,79 @@ def test_a_command_that_never_wrote_its_end_reads_minus_one(monkeypatch, tmp_pat
     done = platform.run_as_account("ann", ["cc.exe"], password="pw", timeout_s=3)
 
     assert (done.returncode, done.stdout) == (-1, "half")
-    assert sum(waits) >= 3
+    assert done.stderr == "no exit code within 600 seconds"
+    assert AGENT_RUN_AS_TIMEOUT_MIN_S <= sum(waits) < AGENT_RUN_AS_TIMEOUT_MIN_S + 1
     assert task.host.ops() == ["task_run_once", "task_remove"]
+
+
+class LateEnd(OneShotTask):
+    """A task whose script writes its exit code once the clock reaches a time."""
+
+    def __init__(self, clock, ends_at, **fields):
+        super().__init__(exit_text=None, **fields)
+        self.clock = clock
+        self.ends_at = ends_at
+        self.done_path = ""
+
+    def run(self, args):
+        answer = super().run(args)
+        script = args["arguments"][len('/d /c "') : -len('"')]
+        self.done_path = script[: -len("command.cmd")] + "out\\command.done"
+        return answer
+
+    def tick(self):
+        if self.clock[0] >= self.ends_at:
+            with open(self.done_path, "w", encoding="utf-8") as stream:
+                stream.write("0\r\n")
+
+
+def late_end_platform(monkeypatch, tmp_path, ends_at):
+    """A platform on a fake clock whose one-shot task ends at ``ends_at`` seconds."""
+    monkeypatch.setenv("ProgramData", f"{tmp_path}/")
+    clock = [0.0]
+    monkeypatch.setattr(windows_module.time, "monotonic", lambda: clock[0])
+    task = LateEnd(clock, ends_at, output="slow")
+
+    def sleep(seconds):
+        clock[0] += seconds
+        task.tick()
+
+    platform = RunAsPlatform(
+        powershell=task.host,
+        run=Icacls(),
+        sleep=sleep,
+        kernel32=FakeKernel32(),
+        batch_logon=FakeBatchLogon(),
+    )
+    return platform, task, clock
+
+
+@pytest.mark.parametrize("timeout_s", [30, 90, 120])
+def test_a_short_limit_is_raised_to_the_least_wait_and_a_slow_end_is_read(
+    monkeypatch, tmp_path, timeout_s
+):
+    """agent.md: a command run as an account on Windows is waited for at
+    least 600 seconds; a run slowed past its caller's limit still ends."""
+    platform, task, clock = late_end_platform(monkeypatch, tmp_path, ends_at=420)
+
+    done = platform.run_as_account(
+        "ann", ["powershell.exe"], password="pw", timeout_s=timeout_s
+    )
+
+    assert (done.returncode, done.stdout, done.stderr) == (0, "slow", "")
+    assert 420 <= clock[0] < 421
+    assert task.host.args_of("task_run_once")[0]["timeout_s"] == 600
+
+
+def test_a_limit_longer_than_the_least_wait_is_kept(monkeypatch, tmp_path):
+    platform, task, clock = late_end_platform(monkeypatch, tmp_path, ends_at=1e9)
+
+    done = platform.run_as_account("ann", ["podman.exe"], password="pw", timeout_s=1800)
+
+    assert done.returncode == -1
+    assert done.stderr == "no exit code within 1800 seconds"
+    assert 1800 <= clock[0] < 1801
+    assert task.host.args_of("task_run_once")[0]["timeout_s"] == 1800
 
 
 def test_a_child_is_held_in_the_agent_s_job_and_a_refusal_lets_it_run_on(monkeypatch):

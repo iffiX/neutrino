@@ -261,6 +261,9 @@ AGENT_RUN_AS_DIR_NAME = "run_as"
 AGENT_RUN_AS_ENDS_DIR_NAME = "out"
 AGENT_RUN_AS_POLL_S = 0.5
 AGENT_ANSWER_VERB = "answer"
+# The least time a command run as an account on Windows is waited for, and
+# its one-shot task's time limit with it.
+AGENT_RUN_AS_TIMEOUT_MIN_S = 600
 # The right a task under an account's login signs in with on Windows, and
 # the record under the state root of the accounts the agent granted it.
 AGENT_BATCH_LOGON_RIGHT = "SeBatchLogonRight"
@@ -386,8 +389,6 @@ AGENT_PROGRAM_PACKAGE_DIR_NAME = "package"
 AGENT_PROGRAM_LAUNCHER_DIR_NAME = "bin"
 AGENT_PROGRAM_RECORD_NAME = "record.json"
 AGENT_PROGRAM_VERIFY_HOME_DIR_NAME = "verify_home"
-# How long one run of the PATH entry as a Windows account takes at most.
-AGENT_PROGRAM_WINDOWS_RUN_TIMEOUT_S = 90
 # Windows: the script each account's PATH entry runs as that account, under
 # the package's own directory.
 AGENT_PROGRAM_WINDOWS_PATH_PARTS = ("data", "windows", "program_path.ps1")
