@@ -159,6 +159,9 @@ class InstanceHooks:
         page_cookie: The fixed name of the page's own login cookie, which
             the forwarder renames to the record's ``cookie_name`` toward the
             browser and back toward the page; empty for a page with none.
+        page_cookie_prefix: What every name of the page's own login cookie
+            starts with, for a page that names it after the request's
+            ``Host``; the hooks' ``page_cookie_for(host)`` gives the name.
         prepare_step: The step each account's :meth:`prepare` runs as, ahead
             of its ``account`` step; empty runs it inside ``account``.
         installing: The accounts whose install the module runs or waits on.
@@ -175,6 +178,7 @@ class InstanceHooks:
     base_port = 0
     page_port_field = ""
     page_cookie = ""
+    page_cookie_prefix = ""
     prepare_step = ""
 
     def __init__(self, *, platform, log=print):
@@ -447,6 +451,17 @@ class InstanceHooks:
 
     def forget_module(self) -> None:
         """Delete what ``prepare_module`` wrote, once no instance is left."""
+
+    def retire(self, record: dict) -> None:
+        """Undo what the hooks wrote for one account whose instance goes, before its service is removed.
+
+        Args:
+            record: The instance's record.
+
+        Raises:
+            ModuleApplyError: When what was written cannot be undone; the
+                instance then stays.
+        """
 
     def stop_installs(self) -> None:
         """Stop every install still running, before the module's files go.
@@ -1055,7 +1070,8 @@ class InstancesModuleRunner(ModuleRunner):
         self._sync_forwarders()
 
     def _retire(self, record: dict) -> None:
-        """Remove one instance's service and keep its port alone in its record."""
+        """Undo the hooks' writes for the account, then remove one instance's service and keep its port alone in its record."""
+        self._hooks.retire(record)
         account_service.remove(self._service_of(record), self._machine)
         self._records.retire(str(record["account"]))
 
