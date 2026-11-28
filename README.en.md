@@ -249,27 +249,6 @@ You do not need to register. You generate join links on the panel, and only peop
 - [LINUX DO post](https://linux.do/t/topic/3221736), [V2EX post](https://www.v2ex.com/t/1255790)
 - Pull requests, docs and tutorials are welcome
 
-## Supported apps
-
-Neutrino Hub supports the apps below, and the list is growing fast.
-
-Anything else works too. You can declare your own service, with several ports and HTTP entries. A port a container publishes appears as an app automatically.
-
-| Use | Apps |
-| --- | --- |
-| AI agents | [Claude Code](https://neutrinohub.net/en/deploy/claude_code), [Codex](https://neutrinohub.net/en/deploy/codex), [OpenCode](https://neutrinohub.net/en/deploy/opencode) |
-| AI harnesses | [CloudCLI](https://neutrinohub.net/en/deploy/cloudcli), [Codeg](https://neutrinohub.net/en/deploy/codeg) |
-| AI assistants | [Hermes WebUI](https://neutrinohub.net/en/deploy/hermes_webui) |
-| AI chat bots | [AstrBot](https://neutrinohub.net/en/deploy/astrbot) |
-| AI local models | [Ollama](https://neutrinohub.net/en/deploy/ollama) |
-| AI images and video | [ComfyUI](https://neutrinohub.net/en/deploy/comfyui) |
-| AI editors | [VS Code](https://neutrinohub.net/en/deploy/vscode), [code-server](https://neutrinohub.net/en/deploy/code_server) |
-| AI paper writing | [Ayakaleaf](https://neutrinohub.net/en/deploy/ayakaleaf) |
-| AI notes | [SiYuan](https://neutrinohub.net/en/deploy/siyuan) |
-| Hosting code | [Gitea](https://neutrinohub.net/en/deploy/gitea) |
-| System access | [Remote desktop](https://neutrinohub.net/en/deploy/remote_desktop), [File share](https://neutrinohub.net/en/deploy/file_share), [Terminal](https://neutrinohub.net/en/deploy/terminal), [SSH](https://neutrinohub.net/en/deploy/ssh) |
-| Containers | [Containers](https://neutrinohub.net/en/deploy/containers) |
-
 ## Acknowledgements
 
 Neutrino Hub ships with:

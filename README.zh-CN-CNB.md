@@ -230,27 +230,6 @@ API 密钥或者订阅账号在中枢上添加一次，每台电脑上的 AI 工
 - [LINUX DO 帖子](https://linux.do/t/topic/3221736)，[V2EX 帖子](https://www.v2ex.com/t/1255790)
 - 欢迎提 PR、补文档、写教程
 
-## 支持的应用
-
-微子·中枢支持以下应用，这个列表正在快速扩张。
-
-列表里没有的也能用：你可以自己声明服务，填多个端口和 HTTP 入口。容器暴露的端口会自动添加为应用，全部自动。
-
-| 用途 | 应用 |
-| --- | --- |
-| AI agent | [Claude Code](https://neutrinohub.net/deploy/claude_code)、[Codex](https://neutrinohub.net/deploy/codex)、[OpenCode](https://neutrinohub.net/deploy/opencode) |
-| AI harness | [CloudCLI](https://neutrinohub.net/deploy/cloudcli)、[Codeg](https://neutrinohub.net/deploy/codeg) |
-| AI 助手 | [Hermes WebUI](https://neutrinohub.net/deploy/hermes_webui) |
-| AI 聊天机器人 | [AstrBot](https://neutrinohub.net/deploy/astrbot) |
-| AI 本地模型 | [Ollama](https://neutrinohub.net/deploy/ollama) |
-| AI 生图和视频 | [ComfyUI](https://neutrinohub.net/deploy/comfyui) |
-| AI 编辑器 | [VS Code](https://neutrinohub.net/deploy/vscode)、[code-server](https://neutrinohub.net/deploy/code_server) |
-| AI 写论文 | [Ayakaleaf](https://neutrinohub.net/deploy/ayakaleaf) |
-| AI 笔记 | [思源笔记](https://neutrinohub.net/deploy/siyuan) |
-| 放代码 | [Gitea](https://neutrinohub.net/deploy/gitea) |
-| 系统访问 | [远程桌面](https://neutrinohub.net/deploy/remote_desktop)、[文件共享](https://neutrinohub.net/deploy/file_share)、[终端](https://neutrinohub.net/deploy/terminal)、[SSH](https://neutrinohub.net/deploy/ssh) |
-| 跑容器 | [容器](https://neutrinohub.net/deploy/containers) |
-
 ## 致谢
 
 微子·中枢自带这些软件：
