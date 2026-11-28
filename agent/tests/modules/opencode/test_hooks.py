@@ -1,4 +1,4 @@
-"""OpenCode's part of the shared runner: its program in the package's bin folder, a launcher that sets nothing, its home folder's variable."""
+"""OpenCode's part of the shared runner: its program in the package's bin folder, a launcher that turns the update check off, its home folder's variable."""
 
 import pytest
 
@@ -28,7 +28,7 @@ def test_the_program_is_bin_opencode_and_its_home_folder_s_variable(
     assert hooks.home_variable == variable
 
 
-def test_the_launcher_sets_nothing():
+def test_the_launcher_sets_opencode_disable_autoupdate():
     assert OpencodeHooks.name == OpencodeHooks.runner == "opencode"
     assert OpencodeHooks.program == "opencode"
-    assert OpencodeHooks.launcher_variables == ()
+    assert OpencodeHooks.launcher_variables == (("OPENCODE_DISABLE_AUTOUPDATE", "1"),)

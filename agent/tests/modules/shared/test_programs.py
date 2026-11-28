@@ -212,6 +212,27 @@ def test_the_launchers_are_pinned():
         "exit /b %ERRORLEVEL%\r\n"
     )
     assert launcher_text(
+        "/var/lib/neutrino/agent/opencode/package/bin/opencode",
+        OpencodeHooks.launcher_variables,
+        "linux",
+    ) == (
+        "#!/bin/sh\n"
+        "OPENCODE_DISABLE_AUTOUPDATE=1\n"
+        "export OPENCODE_DISABLE_AUTOUPDATE\n"
+        'exec "/var/lib/neutrino/agent/opencode/package/bin/opencode" "$@"\n'
+    )
+    assert launcher_text(
+        "C:\\ProgramData\\Neutrino\\agent\\state\\opencode\\package\\bin\\opencode.exe",
+        OpencodeHooks.launcher_variables,
+        "windows",
+    ) == (
+        "@echo off\r\n"
+        "setlocal\r\n"
+        'set "OPENCODE_DISABLE_AUTOUPDATE=1"\r\n'
+        '"C:\\ProgramData\\Neutrino\\agent\\state\\opencode\\package\\bin\\opencode.exe" %*\r\n'
+        "exit /b %ERRORLEVEL%\r\n"
+    )
+    assert launcher_text(
         "/var/lib/neutrino/agent/codex/package/vendor/x/bin/codex", (), "linux"
     ) == (
         "#!/bin/sh\n"

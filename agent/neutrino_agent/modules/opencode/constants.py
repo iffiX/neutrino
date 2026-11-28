@@ -11,5 +11,8 @@ OPENCODE_PROGRAM = "opencode"
 OPENCODE_HOME_VARIABLES = {"windows": "USERPROFILE"}
 OPENCODE_HOME_VARIABLE = "HOME"
 
+# What the launcher sets: the copy's update check off.
+OPENCODE_LAUNCHER_VARIABLES = (("OPENCODE_DISABLE_AUTOUPDATE", "1"),)
+
 # The folder of the npm package that holds the program.
 OPENCODE_BIN_DIR_NAME = "bin"

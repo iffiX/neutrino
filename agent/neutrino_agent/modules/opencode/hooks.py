@@ -2,10 +2,13 @@
 
 The module's copy is the publisher's npm package for the machine's
 platform, unpacked into ``package`` in the module's directory, the program
-``bin/opencode`` there. The launcher starts it and sets nothing, and its
-``verify`` runs with the home folder in the module's directory.
+``bin/opencode`` there. The launcher sets
+``OPENCODE_DISABLE_AUTOUPDATE=1``, so the copy never looks for another
+version, and its ``verify`` runs with the home folder in the module's
+directory.
 
-Pure: names the program and the home folder's variable.
+Pure: names the program, what the launcher sets and the home folder's
+variable.
 """
 
 from neutrino_agent.modules.opencode.config import OpencodeConfig
@@ -13,6 +16,7 @@ from neutrino_agent.modules.opencode.constants import (
     OPENCODE_BIN_DIR_NAME,
     OPENCODE_HOME_VARIABLE,
     OPENCODE_HOME_VARIABLES,
+    OPENCODE_LAUNCHER_VARIABLES,
     OPENCODE_NAME,
     OPENCODE_PROGRAM,
     OPENCODE_RUNNER,
@@ -28,6 +32,7 @@ class OpencodeHooks(ProgramHooks):
     title = OPENCODE_TITLE
     runner = OPENCODE_RUNNER
     program = OPENCODE_PROGRAM
+    launcher_variables = OPENCODE_LAUNCHER_VARIABLES
     config_class = OpencodeConfig
 
     @property

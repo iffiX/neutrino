@@ -61,11 +61,15 @@ runs it with `HOME` set to `opencode/verify_home/` under the state root,
 | --- | --- |
 | `verify` runs with the home folder pointing into the module's directory. | Every start of OpenCode, `--version` too, makes `.config/opencode`, `.local/share/opencode/log`, `.local/share/opencode/repos`, `.local/state/opencode` and `.cache/opencode/bin` in its home folder, which it reads from `HOME`, `USERPROFILE` on Windows. With the variable it writes under `verify_home/` alone, and an uninstall removes it with the module's directory. |
 
-**The launcher starts the copy and sets nothing.** `opencode/bin/opencode`,
-`opencode.cmd` on Windows, starts `package/bin/opencode` with its
-arguments. OpenCode's check at start installs nothing for the module's
-copy. Its `update` setting is `notify` unless the account's `opencode.json`
-names another, which the module does not write, and an install runs by the
+**The launcher keeps the copy's update check off.** `opencode/bin/opencode`,
+`opencode.cmd` on Windows, sets `OPENCODE_DISABLE_AUTOUPDATE=1` and starts
+`package/bin/opencode` with its arguments. OpenCode's check at start installs
+nothing for the module's copy. Its `update` setting is `notify` unless the
+account's `opencode.json` names another, which the module does not write,
+and while the variable is `1` the check that runs at start and every 10
+minutes after returns before it reads that setting, so the copy asks no
+registry for a version and shows no "/update to install" line
+(`packages/cli/src/services/updater.ts` of v2.4.2). An install runs by the
 method OpenCode finds for the copy it runs: a copy at `~/.opencode/bin/opencode`
 is the install script's, one under a Homebrew `Cellar` Homebrew's, one under
 WinGet's `packages` WinGet's, and one whose `package.json` beside `bin/`
