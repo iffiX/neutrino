@@ -1,6 +1,6 @@
 # The Codeg module
 
-The `codeg` module runs Codeg's `codeg-server`, tested at 0.35.1 (Apache-2.0), a web
+The `codeg` module runs Codeg's `codeg-server`, tested at 0.49.0 (Apache-2.0), a web
 page for AI coding sessions beside CloudCLI, once per enabled account on Linux
 (amd64 and arm64), macOS (arm64 and amd64) and Windows (x64; the publisher
 builds no Windows arm64 server). It is a program run as a person's account
@@ -13,7 +13,8 @@ agent takes each instance's port itself from 3101 up
 
 **Two artifacts, each its own archive.** `data/manifests/codeg.json` names,
 per platform, the server bundle at the module's version: `codeg-server`,
-`codeg-mcp`, `codeg-computer-helper` and `web/`, the web UI. Beside it is
+`codeg-cli`, `codeg-mcp`, `codeg-computer-helper` and `web/`, the web UI.
+Beside it is
 Node.js 22, the same build CloudCLI's manifest pins, held again under this
 module and pinned for every version. The server's versions and digests come
 from Codeg's GitHub releases, its one source. The agent opens `package
@@ -48,13 +49,16 @@ layer ([module_template.md](../module_template.md), "The run"):
 | `CODEG_STATIC_DIR` | `web/` inside the server artifact's directory |
 | `CODEG_BRIDGE_PORTS` | `off` |
 | `NPM_CONFIG_PREFIX`, `npm_config_cache` | `npm/` and `npm_cache/` under the data directory, the one npm layout of every module ([../module_template.md](../module_template.md), "Disk layout") |
-| `PATH` | the module's Node first, then the account's `~/.local/bin` and `~/bin`, then the system's directories as CloudCLI lists them ([cloudcli.md](cloudcli.md)) |
+| `PATH` | the module's Node first, then the OpenCode module's launcher folder, then the account's `~/.local/bin` and `~/bin`, then the system's directories as CloudCLI lists them ([cloudcli.md](cloudcli.md)); on Windows the task's script puts `%APPDATA%\npm` after Node's directory and then the account's own `PATH` |
 
 The service runs under `umask 077`, so every file Codeg and the agents it
 starts write is the account's alone; Codex copies the whole environment,
 `CODEG_TOKEN` included, into its shell snapshots. Its stdout and stderr are
 discarded on every system, because codeg-server prints the token to stderr
-at startup. The `journal` verb reads Codeg's own daily log,
+at startup. For `codeg-cli`, each start of the server listens on a loopback
+port of its own and writes that port and a new key to
+`cli/endpoint-<pid>.json` under the data directory, the account's alone. The
+`journal` verb reads Codeg's own daily log,
 `logs/codeg-server.<date>.log` under the data directory, which holds no
 token; the agent lists `logs/` and reads the log's end as the account.
 
@@ -107,8 +111,9 @@ know, so an older Codeg does not start on data a newer one migrated.
 
 **Its agents are ACP adapters.** Codeg installs each coding agent itself,
 with `npm install --global` and `--registry https://registry.npmjs.org` on
-its own command line, which npm reads before any setting. That registry is
-the one download whose source the hub does not choose
+its own command line, which npm reads before any setting, and OpenCode from
+the publisher's GitHub release into `acp-binaries/` under the data
+directory. Those two are the downloads whose source the hub does not choose
 ([module_install.md](../module_install.md), "Sources"). Its Claude Code and Codex
 entries are the adapters `claude-agent-acp` and `codex-acp`, which read the
 account's `~/.claude/settings.json` and `~/.codex/config.toml`, the files
@@ -117,6 +122,12 @@ gateway ([ai_tools.md](../ai_tools.md)). `claude-agent-acp` runs the Claude
 Code that its Agent SDK's package for the platform holds, as CloudCLI does
 ([cloudcli.md](cloudcli.md)), so Codeg requires no other module. Codeg's own **Model Providers**
 settings write the same files, so the setting wins at the next state.
+
+| Rule | Reason |
+| --- | --- |
+| On Linux and macOS the service's `PATH` names the OpenCode module's launcher folder after Node's directory, `/var/lib/neutrino/agent/opencode/bin` and `/Library/Application Support/Neutrino/agent/state/opencode/bin`, whether the module is installed or not. | Codeg 0.49.0 runs OpenCode 2 alone: it runs the copy it installed under `acp-binaries/` when there is one, and else the first `opencode` on its `PATH`, then `~/.local/bin/opencode` and `~/.opencode/bin/opencode`. With the folder named, picking OpenCode in Codeg runs the module's copy, the same OpenCode a shell of the account runs, with no install or upgrade inside Codeg. Codeg looks the program up at each connect, so an OpenCode installed later is found with no restart. |
+| Codeg's OpenCode sessions are the account's OpenCode sessions. | Every OpenCode the account runs, Codeg's included, keeps them in the one `~/.local/share/opencode/opencode.db` ([opencode.md](opencode.md), "The sessions move forward with the version"). |
+| A copy of OpenCode 1.x that Codeg installed under an earlier version stays where it is. Codeg 0.49.0 refuses it at a connect, "OpenCode 1.18.35 is no longer supported", and its **Agent Settings** upgrade it to 2.4.1. | The copy is the account's choice inside Codeg, and 2.4.1 and the module's 2.4.2 read the same database. |
 
 An open session costs about 300 MB on the machine while its page is open,
 and its agent process exits a few minutes after the page closes.

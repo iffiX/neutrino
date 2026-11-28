@@ -251,8 +251,10 @@ lands.
 
 Codeg installs the coding agents it runs with `--registry
 https://registry.npmjs.org` fixed in its own command line, and npm reads that
-before any setting. It is the one download whose source the hub does not
-choose ([modules/codeg.md](modules/codeg.md)).
+before any setting, and a copy of OpenCode, when a person installs one in
+its **Agent Settings**, from OpenCode's GitHub release. Those are the
+downloads whose source the hub does not choose
+([modules/codeg.md](modules/codeg.md)).
 
 ## Source sets
 
