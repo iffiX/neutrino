@@ -1010,7 +1010,7 @@ checked, and a module the machine cannot run is greyed out. The dialog's
 foot holds **Close** alone.
 
 A tab of the account layer, File share, Terminal, the SSH server, VS Code,
-code-server, CloudCLI, Codeg, SiYuan, Codex, Claude Code and OpenCode, holds **Enabled accounts**
+code-server, CloudCLI, Codeg, DeepSeek Harness, SiYuan, Codex, Claude Code and OpenCode, holds **Enabled accounts**
 (`ui.modules.enabled_accounts`) in its panel: one check row per available
 account, Terminal's showing each account's shell and the file share's each
 account's share path. The default account's row comes first, checked and
@@ -1284,7 +1284,7 @@ shows:
 | **Update** (`ui.modules.update`) | a bordered `button` beside the line, live while the newest version differs from the one installed and the module is installed and not in transit; it sends `POST /api/agent/module/version/set` with the newest version |
 | **Install another version…** (`ui.modules.install_version`) | a bordered `button` beside it, live under the same conditions; it opens a dialog listing the versions newest first, the tested one marked `ui.modules.version_tested` and each newer one `ui.modules.version_untested`, with **Follow the tested version** (`ui.modules.version_follow_tested`) at the top; a press on a row sends `version/set` with that version, or empty for the top row, and closes the dialog |
 | A version older than the newest run | on a module whose manifest says `is_data_forward_only`, each row the view marks `is_older_than_run` is shown greyed out, in the faint text colour, and cannot be pressed, and so is **Follow the tested version** while the tested row is marked; a press on any other row asks nothing ([agent/module_install.md](agent/module_install.md), "Module versions") |
-| A locked version | a module of the `builtin` or `system` method, a `container` module whose manifest names no `releases`, a `hub` module whose entry names a `uv_lock`, ComfyUI, and Containers on a person's Podman, whose one version is the one Podman prints ([agent/modules/containers.md](agent/modules/containers.md), "A person's Podman and the module's"), shows the same line and buttons: **Update** disabled, and **Install another version…** opening the dialog with its one version as a row that cannot be pressed and no **Follow the tested version** row |
+| A locked version | a module of the `builtin` or `system` method, a `container` module whose manifest names no `releases`, a `hub` module whose entry names a `uv_lock` or no `releases`, ComfyUI and DeepSeek Harness among them, and Containers on a person's Podman, whose one version is the one Podman prints ([agent/modules/containers.md](agent/modules/containers.md), "A person's Podman and the module's"), shows the same line and buttons: **Update** disabled, and **Install another version…** opening the dialog with its one version as a row that cannot be pressed and no **Follow the tested version** row |
 
 There is no switch that updates a module by itself. A `version_switch_failed`
 shows under its step, as any `failed` module's code does, with the old
@@ -1292,11 +1292,11 @@ version on the version line.
 
 The rows of the module list, each a tab, come in one order, the modules
 every system runs first: Terminal, the SSH server, Remote desktop, File
-share, Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, Claude Code, Codex, OpenCode, SiYuan,
+share, Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, Claude Code, Codex, OpenCode, SiYuan,
 Containers, Hermes WebUI, Ayakaleaf, AstrBot. The order is the row order of the hub's description table
 ([agent/module_template.md](agent/module_template.md), "The hub side"), in
 which `GET /api/agent/module` sends the rows, and the page keeps it. The
-eleven modules of the account layer are drawn by one `instances_panel.tsx`
+twelve modules of the account layer are drawn by one `instances_panel.tsx`
 from the hub's description table. Its apply bar and frame
 are lit while the module reads `failed` or `install_failed`, and its apply with
 nothing changed sends `POST /api/agent/module/<name>/apply`. A module the machine cannot

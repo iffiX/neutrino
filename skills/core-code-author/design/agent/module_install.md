@@ -45,7 +45,7 @@ A platform entry is `{runner, min_version, install, requires}`:
 | Every manifest of a module a person can uninstall names `uninstall_data`, with a line in both languages; a module whose entries name the method `agent` names none. The loader refuses a manifest without it, and one whose `is_deleted` disagrees with its entries: true beside a `system` or `builtin` entry or a `hub` entry whose `is_data_kept` is true, false beside a `container` entry or a `hub` entry whose `is_data_kept` is false. | Every module's uninstall shows one dialog, and the line in it is the one place a person reads what happens to their data before it happens. |
 | A line names the data by what the person keeps in it, and where it stays when it stays. `{data_dir}` in a line is the module's per-account data directory on the machine's system ([module_template.md](module_template.md), "Disk layout"), which the hub writes in before it sends the row. | A path is the answer to "where are my notes now"; the hub knows the machine's system, and one line serves all three. |
 | Every module with a page names `web_share`, so an App share can offer every `web` entry; a module without a page names none. | A person shares the app they use, and the share dialog says what a visitor holds in it ([../ui_behavior.md](../ui_behavior.md), "The Clients page"). |
-| code-server, VS Code, Codeg, CloudCLI, Hermes WebUI, AstrBot, SiYuan and ComfyUI name `{guest_login: run_account}`. | Each has one user, the account it runs as, and signs every browser in as that user, a visitor's as the owner's; the visitor can do whatever the app lets that account do until the share ends. ComfyUI has no user at all, and its forwarder signs every browser into its one workspace ([modules/comfyui.md](modules/comfyui.md), "The page"). |
+| code-server, VS Code, Codeg, CloudCLI, DeepSeek Harness, Hermes WebUI, AstrBot, SiYuan and ComfyUI name `{guest_login: run_account}`. | Each has one user, the account it runs as, and signs every browser in as that user, a visitor's as the owner's; the visitor can do whatever the app lets that account do until the share ends. ComfyUI has no user at all, and its forwarder signs every browser into its one workspace ([modules/comfyui.md](modules/comfyui.md), "The page"). |
 | Ayakaleaf names `{guest_login: guest_account}` ([modules/ayakaleaf.md](modules/ayakaleaf.md), "The guest account"). | The app has accounts of its own and shares a project with an account, so a visitor works in what the owner shares with that account and sees nothing else. |
 | Gitea names `{guest_login: app}`, and a declared app's `web` entry and a container's, declared or started by hand, are offered as they are, with `guest_login` `app`, and have no manifest. | Gitea has accounts and a login page of its own, and the hub holds no login of the others, so the visitor meets the app's own login page, the guard the person already set. |
 | The loader refuses a `web_share` of another shape, and a `guest_login` outside the three. | A manifest decides what a visitor holds, so a wrong one fails the suite. |
@@ -66,7 +66,7 @@ client's own pin.
 | `agent` | `{}` | the agent's own package | the agent's install | Terminal, Remote desktop, the SSH server |
 | `builtin` | `{}` | the system itself | nothing; the runner checks that the software is there | the file share on Windows and macOS |
 | `system` | `{version: "system", packages, pre_install, verify, uninstall: {packages, post_uninstall}}` | the system's package repositories | the system's package manager, run by the agent | the file share and Containers on Linux |
-| `hub` | `{version, releases, artifacts, packages, verify, uninstall: {post_uninstall, is_data_kept}}` | the publisher's release, fetched into the hub's cache | the agent, from the `package` stream | Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, SiYuan, Codex, Claude Code, OpenCode, Containers on Windows and macOS |
+| `hub` | `{version, releases, artifacts, packages, verify, uninstall: {post_uninstall, is_data_kept}}` | the publisher's release, fetched into the hub's cache | the agent, from the `package` stream | Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, SiYuan, Codex, Claude Code, OpenCode, Containers on Windows and macOS |
 | `container` | `{version, releases, artifacts, source_sets}`, `releases` and `source_sets` optional | the registries each image's `sources` name | the Containers module's Podman | Hermes WebUI ([modules/hermes_webui.md](modules/hermes_webui.md)), Ayakaleaf ([modules/ayakaleaf.md](modules/ayakaleaf.md)), AstrBot ([modules/astrbot.md](modules/astrbot.md)) |
 
 `pre_install` is optional, for a system that needs a step before its package
@@ -81,7 +81,7 @@ before the artifacts, and an uninstall keeps them.
 | `running` means | the module's own rule ([modules/terminal.md](modules/terminal.md), [modules/remote_desktop.md](modules/remote_desktop.md)) | the system's server runs the module's configuration | the module's unit is active | the module's service or instances run; for a command line program, its copy is there and each enabled account's `PATH` put first | every container of the module runs |
 | An uninstall removes | nothing: the four presses are refused `module_not_optional` | what the module's own page names, and writes the uninstalled mark; the system keeps its server | the named packages and the configuration the hub wrote, keeping the data | the module's files, its service definitions and the forwarder's records, keeping the data; for a command line program, its copy, its launcher, its record, and each account's line, `env.sh` and Windows entry ("What an uninstall removes") | the module's containers, their units, its network and its named volumes, and the images no other container uses |
 | A failed install reports | `reinstall_failed`, from the agent's own install | nothing, since nothing is installed | `install_failed {detail}` with the package manager's output | `download_failed {file, sources}` or `module_fetch_too_large` from the cache, then `install_failed {detail}` or the module's own code | `download_failed {file, sources}` when no source serves an image |
-| The version | the agent's | the system's | the system's, locked | the tested one or the machine's choice | the tested tag or the machine's choice; the tested one, locked, where the entry names no `releases` |
+| The version | the agent's | the system's | the system's, locked | the tested one or the machine's choice; the tested one, locked, where the entry names no `releases`, as ComfyUI's and DeepSeek Harness's do | the tested tag or the machine's choice; the tested one, locked, where the entry names no `releases` |
 
 Terminal, Remote desktop and the SSH server are in the agent's package on every system.
 Their platform entries name the method `agent`, they are never in the Modules
@@ -121,13 +121,13 @@ software it holds. Where each class lands on each system is
 
 | Class | Kinds | What the agent does with it | Used today by |
 | --- | --- | --- | --- |
-| archive (压缩包) | `tar_gz`, `zip` | unpacks it into the module's directory and seals it | VS Code, code-server, Codeg's server, SiYuan on Linux, Codex, Claude Code, OpenCode, the Node.js of CloudCLI and Codeg, Gitea's MinGit on Windows, and ComfyUI's Python, uv, source and, on Windows, Visual C++ runtime |
+| archive (压缩包) | `tar_gz`, `zip` | unpacks it into the module's directory and seals it | VS Code, code-server, Codeg's server, SiYuan on Linux, Codex, Claude Code, OpenCode, the Node.js of CloudCLI, Codeg and DeepSeek Harness, Gitea's MinGit on Windows, and ComfyUI's Python, uv, source and, on Windows, Visual C++ runtime |
 | installer (安装包) | `msi`, `pkg` | keeps it in the module's directory and has the system's installer install it | Containers: Podman and WSL on Windows, Podman on macOS |
 | disk image (磁盘映像) | `dmg`, `nsis` | copies the program out of it into the module's directory and seals it; nothing in it runs | SiYuan on macOS and Windows |
 | machine image (虚拟机映像) | `tar_zst`, `raw_zst` | keeps it in the module's directory, and Podman builds its machine from it | Containers on Windows and macOS; Ollama's Linux archive is a `tar_zst` its module unpacks (below) |
 | container image (容器镜像) | `image` | has the Containers module's Podman pull it from a registry | Hermes WebUI, Ayakaleaf, AstrBot |
 | single program (单个程序文件) | `binary` | keeps the publisher's bytes as one program and makes it executable | Gitea |
-| npm package (npm 包) | `npm` | installs it with npm, run as the account the module runs as | CloudCLI |
+| npm package (npm 包) | `npm` | installs it with npm, run as the account the module runs as | CloudCLI, DeepSeek Harness |
 | Python environment (Python 环境) | `uv_lock` | installs the Python packages its lock names into a virtual environment with the module's own uv, each file checked against its hash | ComfyUI's environment and comfy-mcp's |
 
 | Rule | Reason |
@@ -178,7 +178,7 @@ lands.
 | Kind | How the npm package reaches the machine | Used today by |
 | --- | --- | --- |
 | System service | an `npm` artifact, installed by npm run as the module's service account | no module |
-| Account service | an `npm` artifact, installed by npm run as each enabled account, or the program's own npm run as the account | CloudCLI, and Codeg's adapters |
+| Account service | an `npm` artifact, installed by npm run as each enabled account, or the program's own npm run as the account | CloudCLI, DeepSeek Harness, and Codeg's adapters |
 | Program | a `tar_gz` artifact on the `npm` set: the hub's cache fetches the package's tarball, and the agent unpacks it into the module's directory and seals it, with no npm run | Codex, Claude Code, OpenCode |
 
 | Rule | Reason |
@@ -236,7 +236,7 @@ lands.
 | cc-switch | the hub's cache | its publisher's GitHub release, then `{release}` |
 | another platform's agent package | the hub's agent cache | `{release}` ([../agent.md](../agent.md), "The agent's packages come from the hub") |
 | a container image | the agent, for Podman to pull | each image reference the artifact names, the publisher's registry first |
-| CloudCLI's npm package | the agent, for npm to install | the `npm` set |
+| CloudCLI's and DeepSeek Harness's npm packages | the agent, for npm to install | the `npm` set |
 | the packages a container's own tools fetch | the agent, into the container's environment | each set the module lists: Hermes WebUI's `pypi` |
 | ComfyUI's Python and uv | the hub's cache | python-build-standalone's and Astral's GitHub releases, each its one address ([modules/comfyui.md](modules/comfyui.md)) |
 | ComfyUI's source | the hub's cache | GitHub's archive of the tag on `codeload.github.com` |
@@ -303,7 +303,7 @@ ecosystem's packages, such as PyPI's, for the whole system.
 | Rule | Reason |
 | --- | --- |
 | Each ecosystem has one set, and every download from it names the set: an artifact by `source_set`, a `container` entry by `source_sets`. | Two lists for one ecosystem drift apart, and a mirror added to one reaches half the modules. |
-| An artifact that names a set probes as its kind says: CloudCLI's npm artifact names `npm` and probes its own package's document, and Claude Code's, Codex's and OpenCode's tarballs, of kind `tar_gz`, probe the tarball itself as any `hub` artifact does. | The package being installed is the document or the file that has to be there. |
+| An artifact that names a set probes as its kind says: CloudCLI's and DeepSeek Harness's npm artifacts name `npm` and probe their own package's document, and Claude Code's, Codex's and OpenCode's tarballs, of kind `tar_gz`, probe the tarball itself as any `hub` artifact does. | The package being installed is the document or the file that has to be there. |
 | A `container` entry lists the sets its containers use in `source_sets`, and the hub copies the list into each hub container of the module. | The tools inside a container fetch from the network at their start, and the container's environment is where they read the address. |
 | Before the agent writes a hub container's environment file, it probes each set the container lists and writes every variable of the set, with the first ranked source, into the container's environment. | Which source is fastest depends on the machine's own network. |
 | An environment value `{<set>}`, such as `{pypi}`, is the first ranked source of that set, for a variable the set does not list. The set is one the module lists. | A tool that reads a variable of its own gets the same choice. |
@@ -382,7 +382,7 @@ Each list names its probe file once, in the data file that holds the list.
 | `pytorch` | `/cpu/torch/` | the page's; it grows with each release | The CPU build's index page of torch is a page every source of the set serves under the same path, and uv reads such a page first. |
 | better-sqlite3's hosts | `/v12.6.2/better-sqlite3-v12.6.2-node-v127-linux-x64.tar.gz` | 1.1 MB | A release's file does not change. |
 | an image's registries | its largest layer, by its digest | the layer's | The digest names the bytes, and the layer goes only with the image. |
-| CloudCLI's registries | the package's document | 220 to 296 KB | The install needs this document, and the probe checks its integrity. |
+| CloudCLI's and DeepSeek Harness's registries | the package's document | 220 to 296 KB for CloudCLI | The install needs this document, and the probe checks its integrity. |
 | a `hub` artifact | the artifact | the artifact's | The download takes this file. |
 | Claude Code's, Codex's and OpenCode's tarballs on the `npm` set | the tarball, `@anthropic-ai/claude-code-<platform>/-/claude-code-<platform>-{version}.tgz`, `@openai/codex/-/codex-{version}-<platform>.tgz` and `@opencode/cli-<platform>/-/cli-<platform>-{version}.tgz` | 127 MiB, 164 MiB and 124.1 MiB for linux-x64 | A published version's tarball does not change, and the download takes this file. |
 
@@ -533,6 +533,7 @@ version list can be read.
 | Codeg | true | Its server runs sea-orm-migration at its start, which refuses a database holding a migration the binary does not know, so an older Codeg does not start on data a newer one migrated. |
 | OpenCode | true | OpenCode 2 copies an account's sessions into its own tables once, at its first start, so 1.x afterwards sees none made or continued under 2, and 1.x does not start on a database 2 made ([modules/opencode.md](modules/opencode.md), "The sessions move forward with the version"). |
 | CloudCLI | true | Its server migrates its database at each start: it merges `session_names` into `sessions` and drops `workspace_original_paths`, so an older version finds the tables it reads gone. |
+| DeepSeek Harness | true | Its session store writes a session's newer format generation beside the older ones and opens the highest it finds, and states no downgrade ([modules/dsh.md](modules/dsh.md), "The data is the account's own `~/.dsh`"). |
 | SiYuan | absent | Its kernel logs a downgrade at its start and goes on. |
 | Ollama | absent | Its models are files named by their digests, and its data holds no database. |
 | Hermes WebUI | absent | Its one version is locked. |

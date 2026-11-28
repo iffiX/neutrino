@@ -131,7 +131,7 @@ agent/
     streams/         Shell and file streams multiplexed over the channel;
                      windows_shell.py runs PowerShell on a pseudo console.
     modules/         What a machine can host: samba/, gitea/, comfyui/, podman/,
-                     vscode/, cloudcli/, code_server/, codeg/, siyuan/,
+                     vscode/, cloudcli/, code_server/, codeg/, dsh/, siyuan/,
                      hermes_webui/, ayakaleaf/, astrbot/, terminal/ and remote_desktop/, with remote_desktop/rdp/ reading
                      who is at the screen and writing RustDesk's files;
                      shared/ what every runner shares: the package and

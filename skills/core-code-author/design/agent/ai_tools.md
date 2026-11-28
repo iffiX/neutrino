@@ -22,9 +22,12 @@ setting points either copy at the gateway, and installing any of the three
 changes no account's switch ([modules/codex.md](modules/codex.md),
 [modules/claude_code.md](modules/claude_code.md),
 [modules/opencode.md](modules/opencode.md)). The same switch decides the
-account's SiYuan instance, and the default account's switch decides Hermes
+account's SiYuan and DeepSeek Harness instances, and the default account's switch decides Hermes
 WebUI, Ayakaleaf and AstrBot on the machine ([accounts.md](accounts.md),
-"The AI switch and what follows it").
+"The AI switch and what follows it"). cc-switch's command line cannot manage
+DeepSeek Harness, so this setting writes nothing of `~/.dsh`: the module's
+own hook writes its provider for each account it enables, and keeps its own
+records ([modules/dsh.md](modules/dsh.md), "The gateway").
 
 For each account the state names, the agent runs the client's steps as that
 account with the account's own `tool_configs`, with the copy of cc-switch the agent fetched

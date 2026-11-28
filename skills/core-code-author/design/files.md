@@ -43,6 +43,7 @@ What a user's own account holds, one tree per user with the same three names:
 | the client's log | the same directory | `~/Library/Logs/Neutrino/client` | `%LOCALAPPDATA%\Neutrino\client` |
 | the client's control socket | `$XDG_RUNTIME_DIR/neutrino/client.sock` | `~/Library/Application Support/Neutrino/client/client.sock` | the pipe `neutrino_client_<user>` |
 | what the agent installs for the account (CloudCLI's app, its npm cache and database) | `~/.local/share/neutrino/agent/cloudcli` | `~/Library/Application Support/Neutrino/agent/cloudcli` | `%LOCALAPPDATA%\Neutrino\agent\cloudcli` |
+| what the agent installs for the account for DeepSeek Harness (its npm prefix and cache) | `~/.local/share/neutrino/agent/dsh` | `~/Library/Application Support/Neutrino/agent/dsh` | `%LOCALAPPDATA%\Neutrino\agent\dsh` |
 | what Codeg writes for the account (its database, uploads and logs, and the prefix and cache of the npm packages it installs) | `~/.local/share/neutrino/agent/codeg` | `~/Library/Application Support/Neutrino/agent/codeg` | `%LOCALAPPDATA%\Neutrino\agent\codeg` |
 | SiYuan's workspace, the account's notes, under `workspace/`, and the kernel's own files under `.config/siyuan/` | `~/.local/share/neutrino/agent/siyuan` | `~/Library/Application Support/Neutrino/agent/siyuan` | `%LOCALAPPDATA%\Neutrino\agent\siyuan` |
 | the input of one cc-switch call, there only during that call | `~/.local/share/neutrino/agent/ai_tools/payload` | `~/Library/Application Support/Neutrino/agent/ai_tools/payload` | `%LOCALAPPDATA%\Neutrino\agent\ai_tools\payload` |
@@ -256,6 +257,11 @@ overrides both, which is what makes a second instance testable. Details of the f
         codeg/              Codeg's two artifacts, one subdirectory each:
                             server/ the server bundle and node/ its
                             Node.js, read and run by every account
+        dsh/                DeepSeek Harness's Node.js under node/ and the
+                            script patch.mjs, read and run by every
+                            account; records/, the files and folders the
+                            agent made in each account's ~/.dsh for the
+                            gateway, root only
         siyuan/             SiYuan's desktop build under app/, read and
                             run by every account
         podman/env/         each declared and hub container's environment,
@@ -378,11 +384,13 @@ account reads it and changes nothing: on Linux and macOS mode 700 with an
 access entry for the account, on Windows Read for the account on its
 access list ([agent/modules/ssh_server.md](agent/modules/ssh_server.md)).
 
-`agent/vscode/`, `agent/code_server/`, `agent/cloudcli/`, `agent/codeg/` and
-`agent/siyuan/` hold programs the accounts of the machine run, so those directories alone
+`agent/vscode/`, `agent/code_server/`, `agent/cloudcli/`, `agent/codeg/`,
+`agent/dsh/` and `agent/siyuan/` hold programs the accounts of the machine run, so those directories alone
 are readable and executable by
 every account (mode 755; on Windows the Users group gets read and execute),
-while the rest of the agent's state stays root's. On Windows the folders
+while the rest of the agent's state stays root's, `records/` under
+`agent/dsh/` among it (mode 700; on Windows SYSTEM and the administrators
+alone). On Windows the folders
 above them, `C:\ProgramData\Neutrino\agent` and its `state`, let the Users
 group pass through and read their attributes, on each folder alone and with
 nothing listed: Node.js reads the attributes of every folder on the path of
@@ -415,7 +423,7 @@ installer resets each access list under its folder on every install, upgrade
 and repair. On macOS the postinstall creates `config` and `state`
 owned by root:wheel with mode 0700, and the `chmod 0600` on each secret holds
 as on Linux. The agent's `state` alone is mode 755, so every account reaches
-`vscode/`, `code_server/`, `cloudcli/`, `codeg/` and `siyuan/` under it.
+`vscode/`, `code_server/`, `cloudcli/`, `codeg/`, `dsh/` and `siyuan/` under it.
 
 ## /var/log/neutrino: what happened
 

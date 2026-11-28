@@ -68,6 +68,10 @@ uninstall; the renderer writes it into `api-keys` as it writes a container
 module's. The agent writes it into the account's own SiYuan settings
 ([../agent/modules/siyuan.md](../agent/modules/siyuan.md), "The gateway").
 Its usage is a row of its own under the device, the module and the account.
+DeepSeek Harness has a key of its own for each account it enables on the
+same terms, sealed in `config/devices/<id>/dsh.json`, which the agent writes
+into the account's `~/.dsh/.env`
+([../agent/modules/dsh.md](../agent/modules/dsh.md), "The gateway").
 
 ## How a request routes
 
@@ -250,8 +254,8 @@ The served list is the last set of names the gateway's `/v1/models`
 returned with at least one name in it, and empty once no credential feeds
 the gateway. The hub probes the gateway at most
 once in 10 seconds, and every page of this standard that names the
-models the gateway serves means this list. Its readers are SiYuan's
-`models`, the AI tools' setting, the default model ("The default model"),
+models the gateway serves means this list. Its readers are SiYuan's and
+DeepSeek Harness's `models`, the AI tools' setting, the default model ("The default model"),
 the context lengths ("Each model's context length"), and the model pickers
 of the machine page. The `ai` entry of the published list holds no model
 while the gateway's unit is stopped. The probe line on Activity and the
@@ -466,6 +470,7 @@ model's one number.
 | Gemini | nothing | |
 | Hermes WebUI | `model_overrides.custom` in Hermes's `config.yaml`, `{<name>: {context_window}}` ([../agent/modules/hermes_webui.md](../agent/modules/hermes_webui.md), "The gateway") | every served name's one number |
 | SiYuan | `contextLength` on each model of the module's provider in the account's `conf.json` ([../agent/modules/siyuan.md](../agent/modules/siyuan.md), "The gateway") | each model's one number |
+| DeepSeek Harness | `contextWindow` and `maxTokens` on each model of the `neutrino` provider in the account's profile patches ([../agent/modules/dsh.md](../agent/modules/dsh.md), "The gateway") | `contextWindow` each model's one number, and `maxTokens` OpenCode's `output` for it |
 | AstrBot | `max_context_tokens` of the agent's provider, `neutrino_gateway/<model>` ([../agent/modules/astrbot.md](../agent/modules/astrbot.md), "The gateway") | the default model's one number |
 | Ayakaleaf | nothing | |
 
@@ -485,6 +490,7 @@ model's one number.
 | Rule | Reason |
 | --- | --- |
 | Hermes WebUI is given a window for every served name, in `model_overrides.custom`. | Hermes takes a model's window from `model_overrides.<provider>.<model>.context_window` before any probe, `custom` being the provider of a bare custom endpoint (`get_model_context_length` in `agent/model_metadata.py` of v2026.9.24). Without it Hermes asks the endpoint's `/models`, which the gateway answers with no window, then its own table, then 256000. Its `model.context_length` describes `model.default` alone and is dropped for a model a person picks in a chat. |
+| DeepSeek Harness is given both numbers on each model of the `neutrino` provider. | pi-ai takes a model's `contextWindow` and `maxTokens` from its entry, else `defaultContextWindow` 1000000 and `defaultMaxTokens` 128000 (`dsh-llm-pi-ai` of 0.2.2-rc.5), more than most models' windows hold. OpenCode's `output` leaves the rest of the window to the conversation. |
 | SiYuan is given a window on each model of the module's provider. | SiYuan's agent takes a model's `contextLength` before models.dev and its built-in table (`ResolveModelContextLimit` in `kernel/agent/modelmeta.go` of 3.8.8), and compacts a conversation that outgrows it less an answer's room. |
 | AstrBot is given a window on the agent's provider alone. A provider the person made keeps its own. | AstrBot compresses a conversation that passes the chat provider's `max_context_tokens`, and fills a 0 from models.dev, else 128000 (`astrbot/core/astr_main_agent.py` and `astrbot/core/agent/context/manager.py` of 4.29.4). The agent changes only the provider it made ([../agent/modules/astrbot.md](../agent/modules/astrbot.md), "The gateway"). |
 | Ayakaleaf is given no length. | Ayakaleaf 6.3.2 reads no context length: its AI settings are `AI_ENABLED`, `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`, `AI_IMAGE_MODEL`, `AI_MAX_STEPS`, `AI_PROXY_URL`, `AI_TOKEN_QUOTA` and `AI_TOKEN_QUOTA_PERIOD` (`services/web/modules/workbench/index.mjs`), and it sends the whole conversation with each request. |
@@ -496,13 +502,13 @@ the new one.
 
 | | On a person's computer | On a managed machine | An app that uses the gateway |
 | --- | --- | --- | --- |
-| The lengths | `context_lengths` in the `ai` entry's payload, `{<name>: {context_length, input_limit, output_limit}}` for every name of its `models` ([../protocol.md](../protocol.md), "The services section, one entry per published service") | `context_lengths` in the `ai_tools` section, the same shape for every model the section's `tool_configs` name ([../protocol.md](../protocol.md), "The sections") | the module's configuration in the machine's state: Hermes WebUI's and SiYuan's `context_lengths`, `{<name>: <tokens>}` with every served name's one number, and AstrBot's `context_length`, its default model's one number ([../protocol.md](../protocol.md), "The modules section, one entry per module") |
+| The lengths | `context_lengths` in the `ai` entry's payload, `{<name>: {context_length, input_limit, output_limit}}` for every name of its `models` ([../protocol.md](../protocol.md), "The services section, one entry per published service") | `context_lengths` in the `ai_tools` section, the same shape for every model the section's `tool_configs` name ([../protocol.md](../protocol.md), "The sections") | the module's configuration in the machine's state: Hermes WebUI's and SiYuan's `context_lengths`, `{<name>: <tokens>}` with every served name's one number, DeepSeek Harness's `context_lengths` in the `ai_tools` section's shape for every served name, and AstrBot's `context_length`, its default model's one number ([../protocol.md](../protocol.md), "The modules section, one entry per module") |
 | Who writes them | the client, in each tool's switch | the agent, as each account, in each tool's switch | the agent, by each module's own way of writing its settings |
 
 | Rule | Reason |
 | --- | --- |
 | The hub computes the lengths again at each change of what they come from: the served list, the stored catalog read, a stored provider, `config/ai/context_lengths.json`, a machine's Ollama setting, a generated provider, a read of `/api/show`, a model leaving a machine's `/api/tags`, an Ollama module's **Uninstall**, a machine's removal, and the table at the panel's start. When a length changed, it sends its state to every online machine and client whose state changes, as at a new default model, and publishes `ai_usage`. | The lengths are a reader of the served list like the default model, and nothing is switched or written while no length a tool or an app uses changed. |
-| A managed machine's `ai_tools` section has the lengths of the models its accounts use; a client, Hermes WebUI and SiYuan have those of every served name; AstrBot has its default model's. | An account's models are known to the hub. A client picks its models in its own **Configure** dialog, and Hermes WebUI and SiYuan list every served name in their own pickers. AstrBot's agent provider names the default model alone. |
+| A managed machine's `ai_tools` section has the lengths of the models its accounts use; a client, Hermes WebUI, SiYuan and DeepSeek Harness have those of every served name; AstrBot has its default model's. | An account's models are known to the hub. A client picks its models in its own **Configure** dialog, and Hermes WebUI, SiYuan and DeepSeek Harness list every served name in their own pickers. AstrBot's agent provider names the default model alone. |
 | The lengths in the `ai_tools` section, in the `ai` entry and in the three modules' configurations are added fields and keep `PROTOCOL`. An agent or a client that predates them writes no length. | A peer reads tolerantly and ignores a field it does not know ([../protocol.md](../protocol.md), "Versioning"). |
 | `GET /api/hub/ai/model` returns every length with where it comes from, and every cloud name's price, and `POST /api/hub/ai/model/set {lengths, prices}` writes the lengths and prices a person set, a null taking a name back to its default ([../protocol.md](../protocol.md), "`/api/hub/ai`"). The write restarts nothing. | The gateway serves every name the same with any length and any price. What changes is what the tools and apps are sent and what the next record costs. |
 

@@ -188,6 +188,7 @@ Chinese: SiYuan is 思源笔记.
 | `code_server` | code-server | code-server |
 | `cloudcli` | CloudCLI | CloudCLI |
 | `codeg` | Codeg | Codeg |
+| `dsh` | DeepSeek Harness | DeepSeek Harness |
 | `codex` | Codex | Codex |
 | `claude_code` | Claude Code | Claude Code |
 | `opencode` | OpenCode | OpenCode |
@@ -199,7 +200,7 @@ Chinese: SiYuan is 思源笔记.
 
 ## Software the owner installs
 
-Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, SiYuan, Hermes WebUI,
+Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, SiYuan, Hermes WebUI,
 Ayakaleaf, AstrBot, Codex, Claude Code and OpenCode are programs the machine's owner installs on their own machine through a module. The text
 rules follow from that:
 
@@ -207,7 +208,7 @@ rules follow from that:
 | --- | --- |
 | A module page names the publisher's terms only where the publisher asks for acceptance; VS Code is the one such module ([ui_behavior.md](ui_behavior.md), "Terms before a module opens"). No other module page carries a licence line or a line saying that the owner installs the software. | |
 | No surface says the hub downloads, provides, bundles or distributes third-party software, in either language (代为下载, 提供, 自带). A sentence about the mechanism, in a standard page or a code comment, makes the module's installer its subject. The source chip's 自带 marks the modules the agent carries alone, and never one of these programs ("The machine page's words"). | `The module's installer fetches the archive.`, never `The hub downloads VS Code.` |
-| The **About** card on the Settings page credits only the components the hub's own package carries on that system and in that edition, such as xray, CLIProxyAPI, NetBird, EasyTier, frp and tun2socks. Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, SiYuan, Hermes WebUI, Ayakaleaf, AstrBot, Codex, Claude Code and OpenCode are never on it. | |
+| The **About** card on the Settings page credits only the components the hub's own package carries on that system and in that edition, such as xray, CLIProxyAPI, NetBird, EasyTier, frp and tun2socks. Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, SiYuan, Hermes WebUI, Ayakaleaf, AstrBot, Codex, Claude Code and OpenCode are never on it. | |
 
 The VS Code notice and its button:
 
@@ -616,7 +617,7 @@ which takes no step of its own:
 | `ui.modules.step.artifact.podman.wsl` | Install WSL | 安装 WSL |
 | `ui.modules.step.artifact.podman.podman` | Install Podman | 安装 Podman |
 | `ui.modules.step.artifact.podman.image` | Download the machine image | 下载虚拟机映像 |
-| `ui.modules.step.artifact.cloudcli.node`, `ui.modules.step.artifact.codeg.node` | Install Node.js | 安装 Node.js |
+| `ui.modules.step.artifact.cloudcli.node`, `ui.modules.step.artifact.codeg.node`, `ui.modules.step.artifact.dsh.node` | Install Node.js | 安装 Node.js |
 | `ui.modules.step.artifact.codeg.server` | Install the Codeg server | 安装 Codeg 服务端 |
 | `ui.modules.step.artifact.gitea.git` | Install Git | 安装 Git |
 | `ui.modules.step.artifact.gitea.gitea` | Install Gitea | 安装 Gitea |
@@ -682,6 +683,7 @@ machine's system.
 | `code_server` | no | Each account's code-server settings and extensions stay in its home folder. | 每个账户的 code-server 设置和扩展都留在它的主目录里。 |
 | `cloudcli` | no | Each account's CloudCLI data stays in {data_dir}. | 每个账户的 CloudCLI 数据留在 {data_dir}。 |
 | `codeg` | no | Each account's Codeg data stays in {data_dir}. | 每个账户的 Codeg 数据留在 {data_dir}。 |
+| `dsh` | no | Each account's settings and sessions in ~/.dsh stay, and so do its DeepSeek Harness files in {data_dir}. | 每个账户在 ~/.dsh 里的设置和会话都保留，{data_dir} 里的 DeepSeek Harness 文件也保留。 |
 | `codex` | no | Each account's settings in ~/.codex stay, and so does a copy of Codex installed outside this module. | 每个账户在 ~/.codex 里的设置都保留，在本模块之外安装的 Codex 也保留。 |
 | `claude_code` | no | Each account's settings in ~/.claude stay, and so does a copy of Claude Code installed outside this module. | 每个账户在 ~/.claude 里的设置都保留，在本模块之外安装的 Claude Code 也保留。 |
 | `opencode` | no | Each account's settings in ~/.config/opencode stay, and so does a copy of OpenCode installed outside this module. | 每个账户在 ~/.config/opencode 里的设置都保留，在本模块之外安装的 OpenCode 也保留。 |
@@ -754,6 +756,20 @@ whose line named Gemini; each tool is one entry of the `code` category.
 `ui.program.system_copy_close`, `ui.program.prefer`, `code.copy_runs_first`,
 `code.copy_unreached` and `code.copy_in_system_path` go with the read of a
 person's copy.
+
+## The DeepSeek Harness tab's words
+
+[ui_behavior.md](ui_behavior.md), "The machine page", places them. The keys
+are in `locales/<language>/modules.json`, and the Services page's line in
+`devices.json`.
+
+| Key | English | Chinese |
+| --- | --- | --- |
+| `ui.module_catalog.dsh`, DeepSeek Harness's line in the **Add module** dialog | DeepSeek's coding agent in the browser, one per account. | 浏览器里的 DeepSeek 编程智能体，每个账户一个。 |
+| `ui.dsh.apply` | Apply DeepSeek Harness | 应用 DeepSeek Harness |
+| `ui.dsh.apply_hint` | Starts DeepSeek Harness for each checked account on this machine. | 在这个系统上为每个勾选的账户启动 DeepSeek Harness。 |
+| `ui.services.description_dsh_module`, the Services page's provenance line of the `web` entry | published by the DeepSeek Harness module on {host} for {account} | 由 {host} 上的 DeepSeek Harness 模块为 {account} 发布 |
+| `code.dsh_gateway_failed`, in `codes.json` | The gateway settings in ~/.dsh of {account} could not be changed: {detail} | 没能改动 {account} 的 ~/.dsh 里的网关设置：{detail} |
 
 ## The Ollama tab's words
 
