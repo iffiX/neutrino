@@ -797,4 +797,4 @@ def test_the_modules_with_a_feed_are_those_with_an_entry_not_locked():
     named = modules_with_feeds()
 
     assert {"gitea", "cloudcli", "ayakaleaf"} <= named
-    assert not {"samba", "terminal", "hermes_webui"} & named
+    assert not {"samba", "terminal", "hermes_webui", "dsh"} & named

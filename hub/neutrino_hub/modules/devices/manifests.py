@@ -878,8 +878,6 @@ def _check_params(file_name: str, where: str, method: str, params) -> None:
     )
     if method == DEVICE_METHOD_HUB and has_lock and "releases" in params:
         _refuse(file_name, f"{where} releases", "is named beside a uv_lock")
-    if method == DEVICE_METHOD_HUB and not has_lock and "releases" not in params:
-        _refuse(file_name, f"{where} params", "must name releases")
     if "releases" in params:
         feeds = params["releases"]
         if not isinstance(feeds, list) or not feeds:

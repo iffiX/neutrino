@@ -41,6 +41,7 @@ from neutrino_hub.modules.devices.manifests import (
     platform_keys,
     resolve_platform_entry,
 )
+from neutrino_hub.modules.devices.module_releases import is_locked
 
 GITEA_VERSION = "1.27.3"
 # Git for Windows' MinGit for 64-bit Windows, which Gitea runs as its git on
@@ -172,6 +173,42 @@ CLOUDCLI_VERSION = "1.37.3"
 CLOUDCLI_INTEGRITY = "sha512-z9ewBL8imlK2IgfuribkbE2N/7XCV6z6cSevQFxaIAP3UdA3gzSI41MLMb+2RBEyiYgCAU6hPRPN7O1ZyK8RNw=="  # scan: allow
 # The file an install's probe reads on each host of better-sqlite3's binary.
 BETTER_SQLITE3_PROBE = "/v12.6.2/better-sqlite3-v12.6.2-node-v127-linux-x64.tar.gz"
+
+DSH_VERSION = "0.2.2-rc.5"
+# The integrity registry.npmjs.org gives @deepseek-ai/dsh 0.2.2-rc.5.
+DSH_INTEGRITY = "sha512-cNbp12tLYLUTXaVli7zwwMjzmmEVCD1PRldg4oKtXM4+lFYckcaliMS2PU/FoThB4iAN/fKOSID0nrtRZU4Gjw=="  # scan: allow
+DSH_NODE_VERSION = "24.22.3"
+# What nodejs.org/dist/v24.22.3/SHASUMS256.txt names for each build.
+DSH_NODE_BUILDS = {
+    "linux-amd64": (
+        "linux-x64.tar.gz",
+        "061ec3e3062115705b56b51fa9cc330ab50d34b6969387d4e4b1a50c6809acc2",  # scan: allow
+    ),
+    "linux-arm64": (
+        "linux-arm64.tar.gz",
+        "261af2af250dfd7e9f25cf151d1b2713a0adf8f10a9ad116c4947f68627affe8",  # scan: allow
+    ),
+    "windows-amd64": (
+        "win-x64.zip",
+        "e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f",  # scan: allow
+    ),
+    "windows-arm64": (
+        "win-arm64.zip",
+        "b3cc74a295b39d4f273271e96f58c06dd2b35757ca12abec64c7d0598b434f14",  # scan: allow
+    ),
+    "darwin-amd64": (
+        "darwin-x64.tar.gz",
+        "977614af0504c81045e7fd85596dbca0e5f951b96681516dadafedcca8c447f7",  # scan: allow
+    ),
+    "darwin-arm64": (
+        "darwin-arm64.tar.gz",
+        "ff6e17d4874b76d272212b908cc020d6e815fba5a6c7eaaa06add725840307fd",  # scan: allow
+    ),
+}
+DSH_NODE_SOURCES = [
+    f"https://nodejs.org/dist/v{DSH_NODE_VERSION}/{{file}}",
+    f"https://registry.npmmirror.com/-/binary/node/v{DSH_NODE_VERSION}/{{file}}",
+]
 
 CODEG_VERSION = "0.49.0"
 # The sha256 of each server bundle, from the publisher's own .sha256 sidecar.
@@ -436,6 +473,7 @@ def test_the_manifests_come_back_in_the_order_every_list_of_modules_shows():
         "code_server",
         "cloudcli",
         "codeg",
+        "dsh",
         "claude_code",
         "codex",
         "opencode",
@@ -477,6 +515,7 @@ def test_every_shipped_entry_names_its_runner_and_method():
         ("code_server", CODE_SERVER_BUILDS),
         ("cloudcli", NODE_BUILDS),
         ("codeg", CODEG_SERVER_BUILDS),
+        ("dsh", DSH_NODE_BUILDS),
         ("codex", CODEX_BUILDS),
         ("claude_code", CLAUDE_CODE_BUILDS),
         ("opencode", OPENCODE_BUILDS),
@@ -503,6 +542,7 @@ def test_every_shipped_manifest_names_its_publisher():
         "code_server": "coder/code-server",
         "cloudcli": "siteboon/claudecodeui",
         "codeg": "spacering-net/codeg",
+        "dsh": "deepseek-ai/deepseek-harness",
         "codex": "OpenAI",
         "claude_code": "Anthropic",
         "opencode": "Anomaly",
@@ -652,7 +692,15 @@ def test_the_modules_whose_data_moves_forward_only_are_flagged():
         if manifest.get("is_data_forward_only") is True
     }
 
-    assert flagged == {"gitea", "ayakaleaf", "astrbot", "codeg", "cloudcli", "opencode"}
+    assert flagged == {
+        "gitea",
+        "ayakaleaf",
+        "astrbot",
+        "codeg",
+        "cloudcli",
+        "dsh",
+        "opencode",
+    }
 
 
 def test_gitea_resolves_by_machine_and_refuses_the_rest():
@@ -676,6 +724,7 @@ def test_gitea_resolves_by_machine_and_refuses_the_rest():
     [
         ("cloudcli", "cloudcli\\node\\node.exe"),
         ("codeg", "codeg\\server\\codeg-server.exe"),
+        ("dsh", "dsh\\node\\node.exe"),
         ("siyuan", "siyuan\\app\\resources\\kernel\\SiYuan-Kernel.exe"),
         ("gitea", "gitea\\gitea.exe"),
         ("ollama", "ollama\\ollama\\ollama.exe"),
@@ -936,6 +985,52 @@ def test_codeg_pins_the_server_bundle_and_cloudclis_node_per_platform():
         "/var/lib/neutrino/agent/codeg/server/codeg-server --version"
     )
     assert resolve_platform_entry(manifest, {**WINDOWS, "arch": "arm64"}) == ("", None)
+
+
+def test_dsh_pins_node_24_and_its_npm_package_on_six_platforms_locked():
+    """Node.js 24 unpacks under ``dsh/node`` with nodejs.org and npmmirror as
+    its sources; the npm package's digest is npm's integrity. No entry names
+    ``releases``, so the tested version is locked; macOS starts at 13.5."""
+    manifest = load_module_manifests()["dsh"]
+
+    assert manifest["title"] == "DeepSeek Harness"
+    assert manifest["web_share"] == {"guest_login": "run_account"}
+    assert set(manifest["platforms"]) == set(DSH_NODE_BUILDS)
+    for key, (build, digest) in DSH_NODE_BUILDS.items():
+        entry = manifest["platforms"][key]
+        params = entry_params(entry)
+        assert entry["runner"] == "dsh"
+        assert params["version"] == DSH_VERSION
+        assert "releases" not in params
+        assert is_locked(manifest, entry), key
+        assert entry.get("min_version") == (
+            "13.5" if key.startswith("darwin") else None
+        ), key
+        node, package = entry_artifacts(manifest, entry)
+        assert (node["name"], node["directory"]) == ("node", "node")
+        assert node["kind"] == ("zip" if build.endswith(".zip") else "tar_gz")
+        assert node["file"] == f"node-v{DSH_NODE_VERSION}-{build}"
+        assert node["digest"] == f"sha256:{digest}"
+        assert node["sources"] == DSH_NODE_SOURCES
+        assert package == {
+            "name": "dsh",
+            "kind": "npm",
+            "package": "@deepseek-ai/dsh",
+            "digest": DSH_INTEGRITY,
+            "source_set": "npm",
+        }
+        assert params["uninstall"] == {"post_uninstall": [], "is_data_kept": True}
+    assert entry_params(manifest["platforms"]["linux-amd64"])["verify"] == (
+        "/var/lib/neutrino/agent/dsh/node/bin/node --version"
+    )
+    assert entry_params(manifest["platforms"]["darwin-arm64"])["verify"] == (
+        '"/Library/Application Support/Neutrino/agent/state/dsh/node/bin/node"'
+        " --version"
+    )
+    assert resolve_platform_entry(manifest, {**MAC, "version": "13.4"}) == ("", None)
+    assert resolve_platform_entry(manifest, {**MAC, "version": "13.5"})[0] == (
+        "darwin-arm64"
+    )
 
 
 # Codex's npm build per platform: npm's platform name, the target the
@@ -1351,6 +1446,12 @@ SHIPPED_UNINSTALL_LINES = {
         False,
         "Each account's Codeg data stays in {data_dir}.",
         "每个账户的 Codeg 数据留在 {data_dir}。",
+    ),
+    "dsh": (
+        False,
+        "Each account's settings and sessions in ~/.dsh stay, and so do its"
+        " DeepSeek Harness files in {data_dir}.",
+        "每个账户在 ~/.dsh 里的设置和会话都保留，{data_dir} 里的 DeepSeek Harness 文件也保留。",
     ),
     "codex": (
         False,
@@ -1823,10 +1924,6 @@ def _system_uninstall_keeps_data_key(manifest):
     system_params(manifest)["uninstall"]["is_data_kept"] = True
 
 
-def _hub_without_releases(manifest):
-    del hub_params(manifest)["releases"]
-
-
 def _hub_without_uninstall(manifest):
     del hub_params(manifest)["uninstall"]
 
@@ -1961,7 +2058,6 @@ def _uninstall_data_on_an_agent_module(manifest):
         (_system_version, "system"),
         (_system_without_verify, "verify"),
         (_system_uninstall_keeps_data_key, "is_data_kept"),
-        (_hub_without_releases, "releases"),
         (_hub_without_uninstall, "uninstall"),
         (_hub_uninstall_without_data_flag, "is_data_kept"),
         (_agent_with_params, "verify"),
@@ -2419,6 +2515,7 @@ SHIPPED_GUEST_LOGINS = {
     "code_server": "run_account",
     "cloudcli": "run_account",
     "codeg": "run_account",
+    "dsh": "run_account",
     "hermes_webui": "run_account",
     "astrbot": "run_account",
     "siyuan": "run_account",
@@ -2548,15 +2645,14 @@ def test_a_hub_entry_naming_a_lock_is_refused_with_releases(manifests_dir):
     assert "releases is named beside a uv_lock" in str(refusal.value)
 
 
-def test_a_hub_entry_naming_no_lock_still_names_its_releases(manifests_dir):
+def test_a_hub_entry_naming_no_releases_loads_with_its_version_locked(manifests_dir):
     manifest = valid_manifest()
     hub_params(manifest).pop("releases")
     write_manifest(manifests_dir, "sample", manifest)
 
-    with pytest.raises(ValueError) as refusal:
-        load_module_manifests()
+    loaded = load_module_manifests()["sample"]
 
-    assert "must name releases" in str(refusal.value)
+    assert is_locked(loaded, loaded["platforms"]["windows-amd64"])
 
 
 @pytest.mark.parametrize("kind", ["tar_gz"])

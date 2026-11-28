@@ -3,14 +3,15 @@
 ``GET /api/agent/module/<module>`` and ``POST /api/agent/module/<module>/set``
 are served for each account-layer row of the description table: Terminal,
 the file share, the SSH server, VS Code, code-server, CloudCLI, Codeg,
-Claude Code, Codex, OpenCode and SiYuan. The view lists every available account with
-whether the module enables it and what the machine reports of its instance,
-or for a command line program its last AI tools result, beside the
-machine's default account. The set replaces the enabled accounts, the
-default always among them and first, generating each newly enabled
-account's secrets, a SiYuan account's gateway key among them while its AI
-switch is on and voided for an account it disables, and writes no ``want``
-on a module not running (protocol.md, "The account layer in the state").
+DeepSeek Harness, Claude Code, Codex, OpenCode and SiYuan. The view lists
+every available account with whether the module enables it and what the
+machine reports of its instance, or for a command line program its last AI
+tools result, beside the machine's default account. The set replaces the
+enabled accounts, the default always among them and first, generating each
+newly enabled account's secrets, a SiYuan or DeepSeek Harness account's
+gateway key among them while its AI switch is on and voided for an account
+it disables, and writes no ``want`` on a module not running (protocol.md,
+"The account layer in the state").
 """
 
 import functools

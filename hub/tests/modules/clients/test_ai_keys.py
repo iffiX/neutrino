@@ -327,8 +327,9 @@ def test_a_locked_vault_mints_no_container_module_key(config_dir, monkeypatch):
     assert store.read("dev-1", "hermes_webui") == {}
 
 
-def test_each_enabled_siyuan_account_gets_its_own_key_and_a_disabled_one_loses_it(
-    module_store, unlocked
+@pytest.mark.parametrize("module", ["siyuan", "dsh"])
+def test_each_enabled_account_of_a_keyed_program_gets_its_own_key_and_a_disabled_one_loses_it(
+    module_store, unlocked, module
 ):
     import yaml
 
@@ -337,32 +338,32 @@ def test_each_enabled_siyuan_account_gets_its_own_key_and_a_disabled_one_loses_i
     switched_on(module_store, "ann", "bob", "cy")
     module_store.write(
         "dev-1",
-        "siyuan",
+        module,
         {
             "accounts": [{"account": "ann"}, {"account": "bob"}],
             "disabled": [{"account": "cy", "gateway_key_sealed": {"id": "x"}}],
         },
     )
 
-    ai_keys.settle_instance_keys(module_store, "dev-1", "siyuan", "argon")
+    ai_keys.settle_instance_keys(module_store, "dev-1", module, "argon")
 
-    held = module_store.read("dev-1", "siyuan")
+    held = module_store.read("dev-1", module)
     ann, bob = held["accounts"]
     assert held["disabled"] == [{"account": "cy"}]
     assert ai_keys.instance_key(ann) and ai_keys.instance_key(bob)
     assert ai_keys.instance_key(ann) != ai_keys.instance_key(bob)
-    keys = {key.name for _, module, key in load_module_keys() if module == "siyuan"}
-    assert keys == {"device/argon/siyuan/ann", "device/argon/siyuan/bob"}
+    keys = {key.name for _, name, key in load_module_keys() if name == module}
+    assert keys == {f"device/argon/{module}/ann", f"device/argon/{module}/bob"}
     rendered = yaml.safe_load((unlocked / "generated" / "cliproxyapi.yaml").read_text())
     assert ai_keys.instance_key(ann) in rendered["api-keys"]
 
     first = ai_keys.instance_key(ann)
     module_store.write(
-        "dev-1", "siyuan", {"accounts": [held["accounts"][1]], "disabled": [ann]}
+        "dev-1", module, {"accounts": [held["accounts"][1]], "disabled": [ann]}
     )
-    ai_keys.settle_instance_keys(module_store, "dev-1", "siyuan", "argon")
+    ai_keys.settle_instance_keys(module_store, "dev-1", module, "argon")
 
-    held = module_store.read("dev-1", "siyuan")
+    held = module_store.read("dev-1", module)
     assert held["disabled"] == [{"account": "ann"}]
     rendered = yaml.safe_load((unlocked / "generated" / "cliproxyapi.yaml").read_text())
     assert first not in rendered["api-keys"]
@@ -379,25 +380,26 @@ def switched_on(store, *names: str, default: str = "") -> None:
     store.write("dev-1", "accounts", held)
 
 
-def test_an_enabled_siyuan_account_whose_switch_is_off_holds_no_key(
-    module_store, unlocked
+@pytest.mark.parametrize("module", ["siyuan", "dsh"])
+def test_an_enabled_account_of_a_keyed_program_whose_switch_is_off_holds_no_key(
+    module_store, unlocked, module
 ):
     from neutrino_hub.modules.cliproxyapi.ops import load_module_keys
 
     switched_on(module_store, "ann")
     module_store.write(
-        "dev-1", "siyuan", {"accounts": [{"account": "ann"}, {"account": "bob"}]}
+        "dev-1", module, {"accounts": [{"account": "ann"}, {"account": "bob"}]}
     )
 
-    ai_keys.settle_instance_keys(module_store, "dev-1", "siyuan", "argon")
+    ai_keys.settle_instance_keys(module_store, "dev-1", module, "argon")
 
-    ann, bob = module_store.read("dev-1", "siyuan")["accounts"]
+    ann, bob = module_store.read("dev-1", module)["accounts"]
     assert ai_keys.instance_key(ann) and not ai_keys.instance_key(bob)
 
     module_store.write("dev-1", "accounts", {"accounts": [{"account": "ann"}]})
-    ai_keys.settle_instance_keys(module_store, "dev-1", "siyuan", "argon")
+    ai_keys.settle_instance_keys(module_store, "dev-1", module, "argon")
 
-    ann, _ = module_store.read("dev-1", "siyuan")["accounts"]
+    ann, _ = module_store.read("dev-1", module)["accounts"]
     assert "gateway_key_sealed" not in ann
     assert load_module_keys() == []
 
@@ -445,28 +447,32 @@ def test_a_machine_with_no_default_keeps_its_container_modules_keys(
     assert ai_keys.module_key(module_store, "dev-1", "ayakaleaf")
 
 
+@pytest.mark.parametrize("module", ["siyuan", "dsh"])
 def test_a_key_already_held_stays_and_an_uninstall_voids_every_one(
-    module_store, unlocked
+    module_store, unlocked, module
 ):
     from neutrino_hub.modules.cliproxyapi.ops import load_module_keys
 
     switched_on(module_store, "ann")
-    module_store.write("dev-1", "siyuan", {"accounts": [{"account": "ann"}]})
-    ai_keys.settle_instance_keys(module_store, "dev-1", "siyuan", "argon")
-    kept = ai_keys.instance_key(module_store.read("dev-1", "siyuan")["accounts"][0])
+    module_store.write("dev-1", module, {"accounts": [{"account": "ann"}]})
+    ai_keys.settle_instance_keys(module_store, "dev-1", module, "argon")
+    kept = ai_keys.instance_key(module_store.read("dev-1", module)["accounts"][0])
 
-    ai_keys.settle_instance_keys(module_store, "dev-1", "siyuan", "argon")
-    assert ai_keys.instance_key(
-        module_store.read("dev-1", "siyuan")["accounts"][0]
-    ) == (kept)
+    ai_keys.settle_instance_keys(module_store, "dev-1", module, "argon")
+    assert ai_keys.instance_key(module_store.read("dev-1", module)["accounts"][0]) == (
+        kept
+    )
 
-    ai_keys.revoke_instance_keys(module_store, "dev-1", "siyuan")
+    ai_keys.revoke_instance_keys(module_store, "dev-1", module)
 
-    assert module_store.read("dev-1", "siyuan") == {"accounts": [{"account": "ann"}]}
+    assert module_store.read("dev-1", module) == {"accounts": [{"account": "ann"}]}
     assert load_module_keys() == []
 
 
-def test_a_locked_vault_mints_no_siyuan_key(config_dir, monkeypatch):
+@pytest.mark.parametrize("module", ["siyuan", "dsh"])
+def test_a_locked_vault_mints_no_key_for_a_keyed_program(
+    config_dir, monkeypatch, module
+):
     from neutrino_hub.modules.devices.desired_state import DesiredStateStore
 
     monkeypatch.setattr(
@@ -478,11 +484,11 @@ def test_a_locked_vault_mints_no_siyuan_key(config_dir, monkeypatch):
         "accounts",
         {"accounts": [{"account": "ann", "is_ai_tools_enabled": True}]},
     )
-    store.write("dev-1", "siyuan", {"accounts": [{"account": "ann"}]})
+    store.write("dev-1", module, {"accounts": [{"account": "ann"}]})
 
-    ai_keys.settle_instance_keys(store, "dev-1", "siyuan", "argon")
+    ai_keys.settle_instance_keys(store, "dev-1", module, "argon")
 
-    assert store.read("dev-1", "siyuan") == {"accounts": [{"account": "ann"}]}
+    assert store.read("dev-1", module) == {"accounts": [{"account": "ann"}]}
     assert ai_keys.instance_key({"account": "ann"}) == ""
 
 

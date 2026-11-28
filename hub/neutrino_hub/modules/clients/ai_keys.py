@@ -22,8 +22,9 @@ switch turns on, and handed to the module's containers in their environment
 while it exists (agent/accounts.md, "The AI switch and what follows it").
 
 One more per enabled account of a program run as an account that uses the
-gateway, SiYuan, labelled ``device/<name>/<module>/<account>`` and kept
-sealed in the account's record of that module's file: minted while the
+gateway, SiYuan and DeepSeek Harness, labelled
+``device/<name>/<module>/<account>`` and kept sealed in the account's
+record of that module's file: minted while the
 account is enabled and its AI switch is on, voided when it is disabled or
 removed, when its switch turns off, at the module's uninstall and when the
 device is removed, and handed to the instance in the module's section of

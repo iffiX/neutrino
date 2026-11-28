@@ -470,6 +470,41 @@ def test_a_codeg_secret_that_does_not_open_is_vault_locked(config_dir):
     )
 
 
+DSH_ENTRY = {
+    **ENTRY,
+    "id": "dsh_dev_alice",
+    "title": "DeepSeek Harness (alice)",
+    "payload": {"url": "http://192.168.100.7:3080/", "is_token_required": True},
+    "description_code": "dsh_module",
+    "description_params": {"host": "192.168.100.7", "account": "alice"},
+    "device_id": "dev",
+}
+
+
+def test_a_dsh_instances_material_is_a_token_minted_for_each_answer(config_dir):
+    runtime = FakeRuntime(entries=(DSH_ENTRY,))
+    runtime.desired_states = MintingDesiredStates()
+    client_id = ClientRegistry().create("alice")
+
+    first = service_material(runtime, client_id, "dsh_dev_alice")
+    second = service_material(runtime, client_id, "dsh_dev_alice")
+
+    assert (first, second) == (("", {"token": "fresh-1"}), ("", {"token": "fresh-2"}))
+    assert runtime.desired_states.minted == [("dev", "alice"), ("dev", "alice")]
+
+
+def test_a_dsh_secret_that_does_not_open_is_vault_locked(config_dir):
+    entry = {**DSH_ENTRY, "device_id": "elsewhere"}
+    runtime = FakeRuntime(entries=(entry,))
+    runtime.desired_states = MintingDesiredStates()
+    client_id = ClientRegistry().create("alice")
+
+    assert service_material(runtime, client_id, "dsh_dev_alice") == (
+        "vault_locked",
+        {},
+    )
+
+
 # --- where a connect stream goes ---
 
 DECLARED_ENTRY = {

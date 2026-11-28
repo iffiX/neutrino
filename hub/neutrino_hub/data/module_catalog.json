@@ -6,6 +6,7 @@
     {"name": "code_server", "category": "code"},
     {"name": "codeg", "category": "code"},
     {"name": "cloudcli", "category": "code"},
+    {"name": "dsh", "category": "code"},
     {"name": "hermes_webui", "category": "code"},
     {"name": "claude_code", "category": "code"},
     {"name": "codex", "category": "code"},

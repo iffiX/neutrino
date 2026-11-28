@@ -881,6 +881,7 @@ SUPPORTED_OFF_LINUX = {
     "cloudcli": (True, True),
     "code_server": (False, True),
     "codeg": (True, True),
+    "dsh": (True, True),
     "claude_code": (True, True),
     "codex": (True, True),
     "opencode": (True, True),
@@ -2207,8 +2208,9 @@ def test_a_container_module_reads_unknown_until_the_device_reports(containers_ap
     assert {row["name"]: row["state"] for row in rows}["demo"] == "unknown"
 
 
-def test_siyuans_uninstall_voids_its_keys_and_its_install_settles_them(
-    api, monkeypatch
+@pytest.mark.parametrize("module", ["siyuan", "dsh"])
+def test_a_keyed_programs_uninstall_voids_its_keys_and_its_install_settles_them(
+    api, monkeypatch, module
 ):
     client, runtime = api
     monkeypatch.setattr(device_modules, "load_module_manifests", shipped_manifests)
@@ -2228,11 +2230,11 @@ def test_siyuans_uninstall_voids_its_keys_and_its_install_settles_them(
 
     for press in ("install", "uninstall"):
         answer = client.post(
-            f"{MODULE_PATH}/{press}", json={"device_id": DEVICE, "module": "siyuan"}
+            f"{MODULE_PATH}/{press}", json={"device_id": DEVICE, "module": module}
         )
         assert answer.status_code == 200, press
 
-    assert called == [("settle", DEVICE, "siyuan"), ("revoke", DEVICE, "siyuan")]
+    assert called == [("settle", DEVICE, module), ("revoke", DEVICE, module)]
 
 
 # --- a command line program: no Start or Stop, and its two chips ---
@@ -2248,6 +2250,20 @@ def shipped(api, monkeypatch):
     runtime.agent_sessions.online.add(DEVICE)
     runtime.device_platform[DEVICE] = dict(LINUX)
     return client, runtime
+
+
+def test_dsh_reads_locked_at_its_tested_version(shipped, tmp_path):
+    """DeepSeek Harness's entries name no ``releases``: one version, locked."""
+    client, runtime = shipped
+    runtime.module_releases = ModuleReleaseStore(path=tmp_path / "releases.json")
+
+    view = client.get(
+        f"{MODULE_PATH}/version", params={"device_id": DEVICE, "module": "dsh"}
+    ).json()
+
+    assert view["is_locked"] is True
+    assert view["tested"] == "0.2.2-rc.5"
+    assert [row["version"] for row in view["versions"]] == ["0.2.2-rc.5"]
 
 
 @pytest.mark.parametrize("module", ["claude_code", "codex", "opencode"])
@@ -2307,6 +2323,7 @@ def rows_by_name(client) -> dict:
                 "code_server": "upstream",
                 "cloudcli": "upstream",
                 "codeg": "upstream",
+                "dsh": "upstream",
                 "claude_code": "upstream",
                 "codex": "upstream",
                 "opencode": "upstream",
@@ -2331,6 +2348,7 @@ def rows_by_name(client) -> dict:
                 "code_server": "",
                 "cloudcli": "upstream",
                 "codeg": "upstream",
+                "dsh": "upstream",
                 "claude_code": "upstream",
                 "codex": "upstream",
                 "opencode": "upstream",

@@ -7,8 +7,8 @@ included, is left alone; a machine with no file is not touched. The
 default moves first in every module file that enables it, and is added to
 Terminal, the SSH server and each module of the account layer whose
 ``want`` is neither empty nor ``absent``, nothing new installed; its AI
-switch off voids the container modules' keys, and SiYuan's keys follow
-each account's own switch.
+switch off voids the container modules' keys, and SiYuan's and DeepSeek
+Harness's keys follow each account's own switch.
 """
 
 import json

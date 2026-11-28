@@ -145,6 +145,34 @@ def test_a_programs_instance_is_one_app_with_one_web_entry():
     ]
 
 
+def test_a_dsh_instance_is_one_app_with_one_web_entry_that_takes_a_token():
+    device_modules = [
+        {
+            "device_id": DEVICE,
+            "host": HOST,
+            "dsh": {
+                "instances": [{"account": "ann", "port": 3080, "is_healthy": True}]
+            },
+        }
+    ]
+
+    (entry,) = collector(device_modules=device_modules).render()
+    (app,) = collector(device_modules=device_modules).apps()
+
+    assert entry["id"] == f"dsh_{DEVICE}_ann_web"
+    assert entry["payload"] == {
+        "url": f"http://{HOST}:3080/",
+        "is_token_required": True,
+    }
+    assert entry["description_code"] == "dsh_module"
+    assert entry["description_params"] == {"host": HOST, "account": "ann"}
+    assert (app["id"], app["title"]) == (
+        f"dsh_{DEVICE}_ann",
+        "DeepSeek Harness (ann)",
+    )
+    assert app["local_name"] == "deepseek-harness-ann.argon-box.localhost"
+
+
 def test_gitea_is_one_app_with_a_web_entry_and_a_tcp_port_entry_for_its_ssh():
     entries = by_id(
         collector(

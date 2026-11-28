@@ -218,6 +218,7 @@ DEVICE_MODULE_NAMES = (
     "code_server",
     "cloudcli",
     "codeg",
+    "dsh",
     "claude_code",
     "codex",
     "opencode",
@@ -662,10 +663,19 @@ DEVICE_SIYUAN_ACCESS_CODE_AAD = b"device_siyuan:access_code"
 DEVICE_SIYUAN_SECRET_BYTES = 32
 DEVICE_INSTANCE_GATEWAY_KEY = "gateway_key_sealed"  # scan: allow
 DEVICE_INSTANCE_GATEWAY_LABEL = "device/{device}/{module}/{account}"
+# DeepSeek Harness, once per account. Each enabled account's record holds,
+# beside the account, the secret its tokens are signed with, which the hub
+# generates once and keeps sealed, and its own key to the AI gateway as
+# SiYuan's record does.
+DEVICE_DSH_MODULE = "dsh"
+DEVICE_DSH_SECRET_KEY = "secret_sealed"  # scan: allow
+DEVICE_DSH_SECRET_AAD = b"device_dsh:secret"
+DEVICE_DSH_SECRET_BYTES = 32
 # Where a program run as an account reaches the AI gateway on a managed
 # machine: the agent's forward on its loopback.
 DEVICE_INSTANCE_GATEWAY_FORWARD_URL = "http://127.0.0.1:8317"
-# A token a CloudCLI, code-server, Codeg or SiYuan instance's forwarder takes once:
+# A token a CloudCLI, code-server, Codeg, DeepSeek Harness or SiYuan
+# instance's forwarder takes once:
 # ``base64url(expiry || nonce || HMAC-SHA256(secret, expiry || nonce))``,
 # the expiry eight bytes big-endian in seconds since the epoch, minted for
 # one ``service`` answer; the agent's forwarder checks the same layout.

@@ -196,8 +196,8 @@ def set_account(
 
     A new password is tested first, as ``add`` tests one, and is a new
     login, the old one deleted; an empty one keeps the login the account
-    has. An AI switch changed settles the account's SiYuan key, and on the
-    default account the container modules' keys.
+    has. An AI switch changed settles the account's SiYuan and DeepSeek
+    Harness keys, and on the default account the container modules' keys.
 
     Args:
         request: The account's form.
@@ -516,7 +516,7 @@ def _undo_add(runtime: PanelRuntime, key: str, login_id: str, previous: dict) ->
 
 
 def _settle_gateway_keys(runtime: PanelRuntime, key: str) -> None:
-    """Give the keys of SiYuan's accounts and of the container modules the AI switches as they stand.
+    """Give the keys of SiYuan's and DeepSeek Harness's accounts and of the container modules the AI switches as they stand.
 
     Raises:
         HTTPException: 500 ``config_unwritable``.

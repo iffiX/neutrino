@@ -868,7 +868,13 @@ def test_no_module_a_machine_installs_is_credited(monkeypatch):
     monkeypatch.setattr(settings_router, "hub_os", lambda: "linux")
     names = {credit.name for credit in settings_router._acknowledgements()}
 
-    assert not names & {"Gitea", "VS Code", "code-server", "CloudCLI"}
+    assert not names & {
+        "Gitea",
+        "VS Code",
+        "code-server",
+        "CloudCLI",
+        "DeepSeek Harness",
+    }
 
 
 # --- backup and restore: what the archive carries, and what unpacking checks ---

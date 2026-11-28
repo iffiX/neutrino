@@ -411,7 +411,8 @@ def test_each_device_s_state_is_composed_with_its_reported_newest_runs(monkeypat
 
 
 def gateway_reader(monkeypatch, tmp_path, answers: list) -> PanelRuntime:
-    """A panel whose machine `other` has SiYuan and the AI tools on for ann.
+    """A panel whose machine `other` has SiYuan, DeepSeek Harness and the AI
+    tools on for ann.
 
     Each gateway probe returns the next of ``answers``.
     """
@@ -426,9 +427,10 @@ def gateway_reader(monkeypatch, tmp_path, answers: list) -> PanelRuntime:
     DeviceAccountStore(store).add(
         "other", DeviceAccount(account="ann", is_ai_tools_enabled=True)
     )
-    store.set_enabled_accounts("other", "siyuan", ["ann"])
-    ai_keys.settle_instance_keys(store, "other", "siyuan", "other")
-    store.set_want("other", "siyuan", "running")
+    for module in ("siyuan", "dsh"):
+        store.set_enabled_accounts("other", module, ["ann"])
+        ai_keys.settle_instance_keys(store, "other", module, "other")
+        store.set_want("other", module, "running")
     ai_keys.ensure_device_key("other", "other")
 
     def probe(self, *, port, client_key):
@@ -524,6 +526,8 @@ def test_a_gateway_outage_leaves_the_state_and_a_new_list_moves_it_once(
     assert hashes[0] == hashes[1] == hashes[2] != hashes[3]
     models = [state["modules"]["siyuan"]["config"]["models"] for _, state in states]
     assert models == [["m1"], ["m1"], ["m1"], ["m1", "m2"]]
+    dsh = [state["modules"]["dsh"]["config"]["models"] for _, state in states]
+    assert dsh == models
     assert all(state["ai_tools"]["is_enabled"] for _, state in states)
 
 
@@ -543,6 +547,8 @@ def test_the_last_account_signed_out_empties_the_state_once(monkeypatch, tmp_pat
     assert hashes[0] != hashes[1] == hashes[2] == hashes[3]
     models = [state["modules"]["siyuan"]["config"]["models"] for _, state in states]
     assert models == [["m1"], [], [], []]
+    dsh = [state["modules"]["dsh"]["config"]["models"] for _, state in states]
+    assert dsh == models
     assert [state["ai_tools"]["is_enabled"] for _, state in states] == [
         True,
         False,

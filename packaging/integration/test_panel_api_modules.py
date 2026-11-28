@@ -25,7 +25,11 @@ UNKNOWN_MODULE = "nosuchmodule"
 # The programs run as a person's account the hub fetches, and the artifacts
 # each one's Linux recipe takes from the package stream, in the manifest's
 # order.
-HUB_MODULE_ARTIFACTS = {"codeg": ["server", "node"], "cloudcli": ["node"]}
+HUB_MODULE_ARTIFACTS = {
+    "codeg": ["server", "node"],
+    "cloudcli": ["node"],
+    "dsh": ["node"],
+}
 # The modules the agent's own package carries: no press is offered on them.
 AGENT_MODULES = ["terminal", "remote_desktop", "ssh_server"]
 # A page the shared instances router serves.

@@ -1685,6 +1685,7 @@ def test_forgetting_a_device_voids_its_modules_gateway_keys(
 
     assert ("module", DEVICE, "hermes_webui") in voided
     assert ("instances", DEVICE, "siyuan") in voided
+    assert ("instances", DEVICE, "dsh") in voided
 
 
 @pytest.mark.parametrize("device_id", ["hello", "scan:nonsense", "", "12345"])

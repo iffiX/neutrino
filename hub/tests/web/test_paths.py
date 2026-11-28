@@ -223,6 +223,7 @@ MODULE_NAMES = (
     "code_server",
     "cloudcli",
     "codeg",
+    "dsh",
     "claude_code",
     "codex",
     "opencode",

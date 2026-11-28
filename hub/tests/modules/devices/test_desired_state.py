@@ -9,7 +9,8 @@ each module's enabled accounts with secrets generated once and kept across
 a disable, the file share's shares, users and passwords, the SSH server's
 public keys, the local names and cookie names of the programs behind a
 forwarder, SiYuan's access codes, gateway keys, gateway address and models
-and the AI forward it opens, a Windows machine's login passwords, the removal of an account
+and the AI forward it opens, DeepSeek Harness's gateway keys and its models'
+three numbers, a Windows machine's login passwords, the removal of an account
 from every module, and the Containers Run settings naming an account.
 """
 
@@ -485,6 +486,72 @@ def test_siyuan_carries_its_code_its_key_the_gateways_address_and_its_models(
     DeviceAccountStore(store).replace(DEVICE, DeviceAccount(account="ann"))
     assert not store.uses_gateway_models(DEVICE)
     assert "gateway_url" not in store.agent_config(DEVICE, "codeg", {}, PLATFORM)
+
+
+def test_dsh_carries_its_key_the_gateways_address_and_each_models_three_numbers(
+    unlocked, monkeypatch
+):
+    from neutrino_hub.modules.clients import ai_keys
+
+    monkeypatch.setattr(ai_keys, "_apply", lambda **kwargs: None)
+    store = DesiredStateStore()
+    with_accounts(store, "ann", is_ai_tools_enabled=True)
+    store.set_enabled_accounts(DEVICE, "dsh", ["ann"])
+    ai_keys.settle_instance_keys(store, DEVICE, "dsh", "argon")
+    store.set_want(DEVICE, "dsh", "running")
+    m1 = {"context_length": 1050000, "input_limit": 922000, "output_limit": 128000}
+    m2 = {"context_length": 16384, "input_limit": 0, "output_limit": 0}
+
+    desired, _ = store.compose(
+        DEVICE,
+        PLATFORM,
+        machine_slug="argon",
+        ai_models=["m1", "m2"],
+        ai_lengths={"m1": m1, "m2": m2, "m3": {"context_length": 8192}},
+    )
+
+    config = desired["modules"]["dsh"]["config"]
+    (instance,) = config["instances"]
+    record = store.read(DEVICE, "dsh")["accounts"][0]
+    assert set(config) == {"instances", "gateway_url", "models", "context_lengths"}
+    assert set(instance) == {
+        "account",
+        "secret",
+        "gateway_key",
+        "local_name",
+        "cookie_name",
+    }
+    assert instance["secret"] == store.account_secret(
+        DEVICE, "dsh", "ann", "secret_sealed"
+    )
+    assert instance["gateway_key"] == ai_keys.instance_key(record)
+    assert instance["gateway_key"]
+    assert instance["local_name"] == "deepseek-harness-ann.argon.localhost"
+    assert instance["cookie_name"].startswith("neutrino_")
+    assert len(instance["cookie_name"]) == len("neutrino_") + 12
+    assert config["gateway_url"] == "http://127.0.0.1:8317"
+    assert config["models"] == ["m1", "m2"]
+    assert config["context_lengths"] == {"m1": m1, "m2": m2}
+    assert store.has_gateway_instances(DEVICE)
+    assert store.uses_gateway_models(DEVICE)
+
+
+def test_dsh_holds_no_key_for_an_account_whose_switch_is_off(unlocked, monkeypatch):
+    from neutrino_hub.modules.clients import ai_keys
+
+    monkeypatch.setattr(ai_keys, "_apply", lambda **kwargs: None)
+    store = DesiredStateStore()
+    with_default(store, "lab", "ann", switched=("ann",))
+    store.set_enabled_accounts(DEVICE, "dsh", ["lab", "ann"])
+    ai_keys.settle_instance_keys(store, DEVICE, "dsh", "argon")
+    store.set_want(DEVICE, "dsh", "running")
+
+    desired, _ = store.compose(DEVICE, PLATFORM, ai_models=["m1"])
+
+    lab, ann = desired["modules"]["dsh"]["config"]["instances"]
+    assert (lab["account"], lab["gateway_key"]) == ("lab", "")
+    assert ann["account"] == "ann" and ann["gateway_key"]
+    assert "gateway_key_sealed" not in store.read(DEVICE, "dsh")["accounts"][0]
 
 
 def test_a_machine_with_ayakaleaf_reads_the_gateway_s_models_until_it_goes(unlocked):

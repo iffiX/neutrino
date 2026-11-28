@@ -186,9 +186,9 @@ def web_material(runtime, entry: dict, device_id: str) -> tuple:
 
     Returns:
         ``(code, params)``: an empty code with ``{token}`` for a VS Code,
-        code-server, CloudCLI, Codeg or SiYuan instance and for a forwarded
-        module's page, an empty code and no params for any other entry, or
-        ``vault_locked`` when the secret does not open.
+        code-server, CloudCLI, Codeg, DeepSeek Harness or SiYuan instance and
+        for a forwarded module's page, an empty code and no params for any
+        other entry, or ``vault_locked`` when the secret does not open.
     """
     code = str(entry.get("description_code") or "")
     page = _page_row(code)

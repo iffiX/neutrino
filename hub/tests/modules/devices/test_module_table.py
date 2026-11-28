@@ -2,10 +2,10 @@
 
 What these pin: the rows come in the order the machine page lists them,
 every row's kind is one of the six and its kind chip the one
-module_install.md names for the module; the account-layer rows are the ten
-the shared router, the accounts form and the state composition are driven
-by, each with the fields it seals; the programs run as an account are five
-of them and the command line programs two, sealing nothing; a row's file and panel are named after the module unless the table
+module_install.md names for the module; the account-layer rows are the
+twelve the shared router, the accounts form and the state composition are
+driven by, each with the fields it seals; the programs run as an account
+are six of them and the command line programs three, sealing nothing; a row's file and panel are named after the module unless the table
 says otherwise; the modules that use the AI gateway are the rows that say
 so; and a name the table does not hold is a ``KeyError``.
 """
@@ -56,6 +56,7 @@ def test_the_rows_come_in_the_order_every_list_of_modules_shows():
         "code_server",
         "cloudcli",
         "codeg",
+        "dsh",
         "claude_code",
         "codex",
         "opencode",
@@ -87,6 +88,7 @@ def test_every_row_is_one_of_the_six_kinds():
         "code_server": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
         "cloudcli": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
         "codeg": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
+        "dsh": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
         "claude_code": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
         "codex": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
         "opencode": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
@@ -111,6 +113,7 @@ def test_every_row_names_the_kind_chip_of_its_module():
         "code_server": DEVICE_KIND_ACCOUNT_SERVICE,
         "cloudcli": DEVICE_KIND_ACCOUNT_SERVICE,
         "codeg": DEVICE_KIND_ACCOUNT_SERVICE,
+        "dsh": DEVICE_KIND_ACCOUNT_SERVICE,
         "claude_code": DEVICE_KIND_PROGRAM,
         "codex": DEVICE_KIND_PROGRAM,
         "opencode": DEVICE_KIND_PROGRAM,
@@ -122,7 +125,7 @@ def test_every_row_names_the_kind_chip_of_its_module():
     }
 
 
-def test_the_account_layer_is_eleven_rows_in_table_order():
+def test_the_account_layer_is_twelve_rows_in_table_order():
     assert account_layer_names() == (
         "terminal",
         "ssh_server",
@@ -131,6 +134,7 @@ def test_the_account_layer_is_eleven_rows_in_table_order():
         "code_server",
         "cloudcli",
         "codeg",
+        "dsh",
         "claude_code",
         "codex",
         "opencode",
@@ -143,6 +147,7 @@ def test_the_account_layer_is_eleven_rows_in_table_order():
         "code_server",
         "cloudcli",
         "codeg",
+        "dsh",
         "siyuan",
     )
     assert [row.name for row in account_program_rows()] == list(account_program_names())
@@ -155,9 +160,9 @@ def test_the_account_layer_is_eleven_rows_in_table_order():
 
 def test_each_account_layer_row_seals_its_own_fields():
     """The file share its password, VS Code its token, code-server its
-    secret, CloudCLI its password and its secret, Codeg its secret, SiYuan its
-    secret and its access code, the SSH server the account's private key; the
-    terminal seals nothing."""
+    secret, CloudCLI its password and its secret, Codeg and DeepSeek Harness
+    their secret, SiYuan its secret and its access code, the SSH server the
+    account's private key; the terminal seals nothing."""
     sealed = {
         row.name: [(field.key, field.opened_key) for field in row.sealed_fields]
         for row in account_layer_rows()
@@ -174,6 +179,7 @@ def test_each_account_layer_row_seals_its_own_fields():
             ("token_secret_sealed", "token_secret"),
         ],
         "codeg": [("secret_sealed", "secret")],
+        "dsh": [("secret_sealed", "secret")],
         "claude_code": [],
         "codex": [],
         "opencode": [],
@@ -192,6 +198,8 @@ def test_each_account_layer_row_seals_its_own_fields():
         b"device_vscode:token"
     )
     assert module_row("cloudcli").sealed_field("token_secret_sealed").secret_bytes == 32
+    assert module_row("dsh").sealed_field("secret_sealed").aad == b"device_dsh:secret"
+    assert module_row("dsh").sealed_field("secret_sealed").secret_bytes == 32
     assert all(
         not row.sealed_fields
         for row in DEVICE_MODULE_ROWS
@@ -213,6 +221,7 @@ def test_hermes_webui_seals_its_secret_and_its_password_and_mints_its_token():
     assert row.is_gateway_used is True
     assert row.has_forwarder is True
     assert module_table.gateway_module_names() == (
+        "dsh",
         "siyuan",
         "hermes_webui",
         "ayakaleaf",
@@ -223,7 +232,7 @@ def test_hermes_webui_seals_its_secret_and_its_password_and_mints_its_token():
         "ayakaleaf",
         "astrbot",
     )
-    assert module_table.gateway_instance_names() == ("siyuan",)
+    assert module_table.gateway_instance_names() == ("dsh", "siyuan")
 
 
 def test_ayakaleaf_seals_four_secrets_and_mints_its_token():
@@ -279,6 +288,7 @@ def test_each_program_run_as_an_account_names_its_token_its_login_and_its_forwar
         "code_server": ("secret_sealed", True),
         "cloudcli": ("token_secret_sealed", True),
         "codeg": ("secret_sealed", True),
+        "dsh": ("secret_sealed", True),
         "siyuan": ("secret_sealed", True),
     }
     assert {name: row.is_login_named for name, row in rows.items()} == {
@@ -286,6 +296,7 @@ def test_each_program_run_as_an_account_names_its_token_its_login_and_its_forwar
         "code_server": False,
         "cloudcli": True,
         "codeg": True,
+        "dsh": True,
         "siyuan": True,
     }
     assert {name: row.has_forwarder for name, row in rows.items()} == {
@@ -293,10 +304,13 @@ def test_each_program_run_as_an_account_names_its_token_its_login_and_its_forwar
         "code_server": True,
         "cloudcli": True,
         "codeg": True,
+        "dsh": True,
         "siyuan": True,
     }
     assert rows["vscode"].config_head == (("address", ""),)
     assert rows["codeg"].config_head == ()
+    assert rows["dsh"].config_head == ()
+    assert rows["dsh"].is_gateway_used is True
 
 
 def test_each_row_names_its_published_entry():
@@ -316,6 +330,7 @@ def test_each_row_names_its_published_entry():
         "code_server": ("code_server_module", "code-server ({account})"),
         "cloudcli": ("cloudcli_module", "CloudCLI ({account})"),
         "codeg": ("codeg_module", "Codeg ({account})"),
+        "dsh": ("dsh_module", "DeepSeek Harness ({account})"),
         "claude_code": ("", ""),
         "codex": ("", ""),
         "opencode": ("", ""),
@@ -373,6 +388,7 @@ SERVES = {
     "code_server": "several",
     "cloudcli": "several",
     "codeg": "several",
+    "dsh": "several",
     "claude_code": "several",
     "codex": "several",
     "opencode": "several",

@@ -10,12 +10,13 @@ newly enabled account's secrets once and keeps them across a disable,
 checks the section on the agent as the state will carry it, wants the
 module running and pushes; a set on a stopped module keeps it stopped and
 pushes; an account that is not available or named twice is refused; VS Code's set waits for its terms; the terms route
-answers the same view; an apply on a failed module of any of the ten
+answers the same view; an apply on a failed module of any of the twelve
 puts a retry mark and pushes; a command line program's rows carry each
 account's last AI tools result and serve no ``copy`` and no ``prefer``; the
 view names the machine's default account, a set puts it first, and a list
-that leaves it out is refused ``account_is_default``; SiYuan's key is held
-by an enabled account whose AI switch is on alone.
+that leaves it out is refused ``account_is_default``; SiYuan's and
+DeepSeek Harness's key is held by an enabled account whose AI switch is on
+alone.
 """
 
 import json
@@ -30,7 +31,7 @@ from tests.conftest import unlock_vault
 from tests.web.module_api_box import DEVICE, OFFLINE, module_box
 
 ACCEPTED_AT = "2026-10-05T08:00:00+00:00"
-ELEVEN = [
+TWELVE = [
     "terminal",
     "ssh_server",
     "samba",
@@ -38,6 +39,7 @@ ELEVEN = [
     "code_server",
     "cloudcli",
     "codeg",
+    "dsh",
     "claude_code",
     "codex",
     "opencode",
@@ -72,13 +74,13 @@ def stored(tmp_path, module: str) -> dict:
     return json.loads(path.read_text())
 
 
-def test_the_table_gives_the_eleven_account_layer_modules_a_router_and_no_other():
-    assert list(module_instances.ROUTERS) == ELEVEN
+def test_the_table_gives_the_twelve_account_layer_modules_a_router_and_no_other():
+    assert list(module_instances.ROUTERS) == TWELVE
     assert "gitea" not in module_instances.ROUTERS
     assert "remote_desktop" not in module_instances.ROUTERS
 
 
-@pytest.mark.parametrize("module", ELEVEN)
+@pytest.mark.parametrize("module", TWELVE)
 def test_each_router_serves_the_read_the_apply_and_the_set_at_its_own_path(module):
     paths = sorted(
         (sorted(route.methods - {"HEAD", "OPTIONS"})[0], route.path)
@@ -95,7 +97,7 @@ def test_each_router_serves_the_read_the_apply_and_the_set_at_its_own_path(modul
 
 
 @pytest.mark.parametrize("state", ["failed", "install_failed"])
-@pytest.mark.parametrize("module", ELEVEN)
+@pytest.mark.parametrize("module", TWELVE)
 def test_an_apply_on_a_failed_module_puts_a_retry_mark_and_pushes(api, module, state):
     client, runtime = api
     runtime.report(DEVICE, module, state=state)
@@ -211,7 +213,7 @@ def test_a_set_enables_the_accounts_and_seals_each_ones_fields_once(
 
 
 @pytest.mark.parametrize(
-    "module", ["samba", "vscode", "code_server", "cloudcli", "codeg", "siyuan"]
+    "module", ["samba", "vscode", "code_server", "cloudcli", "codeg", "dsh", "siyuan"]
 )
 def test_a_set_on_a_stopped_module_keeps_it_stopped(api, tmp_path, monkeypatch, module):
     from neutrino_hub.modules.clients import ai_keys
@@ -233,7 +235,7 @@ def test_a_set_on_a_stopped_module_keeps_it_stopped(api, tmp_path, monkeypatch, 
 
 @pytest.mark.parametrize("want", ["", "installed"])
 @pytest.mark.parametrize(
-    "module", ["samba", "vscode", "code_server", "cloudcli", "codeg", "siyuan"]
+    "module", ["samba", "vscode", "code_server", "cloudcli", "codeg", "dsh", "siyuan"]
 )
 def test_a_set_on_a_module_never_started_writes_no_want(
     api, tmp_path, monkeypatch, module, want
@@ -258,7 +260,7 @@ def test_a_set_on_a_module_never_started_writes_no_want(
 
 
 @pytest.mark.parametrize(
-    "module", ["samba", "vscode", "code_server", "cloudcli", "codeg", "siyuan"]
+    "module", ["samba", "vscode", "code_server", "cloudcli", "codeg", "dsh", "siyuan"]
 )
 def test_a_set_on_a_running_module_with_no_want_writes_running(
     api, monkeypatch, module
@@ -352,6 +354,37 @@ def test_a_siyuan_account_gets_a_gateway_key_while_it_is_enabled(
         "bob",
         "alice",
     ]
+    assert all(instance["gateway_key"] for instance in section["instances"])
+    assert section["gateway_url"] == "http://127.0.0.1:8317"
+
+
+def test_a_dsh_account_gets_a_gateway_key_while_it_is_enabled(
+    api, tmp_path, monkeypatch
+):
+    from neutrino_hub.modules.clients import ai_keys
+
+    monkeypatch.setattr(ai_keys, "_apply", lambda **kwargs: None)
+    client, runtime = api
+    accounts = DeviceAccountStore(runtime.desired_states)
+    for held in accounts.accounts(DEVICE):
+        held.is_ai_tools_enabled = True
+        accounts.replace(DEVICE, held)
+
+    first = client.post(
+        "/api/agent/module/dsh/set",
+        json={"device_id": DEVICE, "accounts": ["bob", "alice"]},
+    )
+    held = stored(tmp_path, "dsh")["accounts"]
+    client.post("/api/agent/module/dsh/set", json={"device_id": DEVICE, "accounts": []})
+    disabled = stored(tmp_path, "dsh")["disabled"]
+
+    assert first.status_code == 200, first.text
+    assert set(held[0]) == {"account", "secret_sealed", "gateway_key_sealed"}
+    assert held[0]["gateway_key_sealed"]["name"].endswith("/dsh/bob")
+    assert all("gateway_key_sealed" not in record for record in disabled)
+    _, module, section = runtime.agent_sessions.validations[0]
+    assert module == "dsh"
+    assert set(section) == {"instances", "gateway_url", "models", "context_lengths"}
     assert all(instance["gateway_key"] for instance in section["instances"])
     assert section["gateway_url"] == "http://127.0.0.1:8317"
 

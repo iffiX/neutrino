@@ -5,7 +5,7 @@ file under ``config/devices/<id>/``, the accounts it serves (several, the
 account layer, one instance per enabled account; one, the machine's default
 account; or none), the fields the vault seals in each
 account's record, the published entry's ``description_code`` and title, and
-the panel the machine page draws it with. The eleven account-layer modules
+the panel the machine page draws it with. The twelve account-layer modules
 share one router, one panel and one state composition, each driven by its
 row; every other kind has its own router and panel and reads its row for the
 rest.
@@ -50,6 +50,10 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_COMFYUI_SECRET_AAD,
     DEVICE_COMFYUI_SECRET_BYTES,
     DEVICE_COMFYUI_SECRET_KEY,
+    DEVICE_DSH_MODULE,
+    DEVICE_DSH_SECRET_AAD,
+    DEVICE_DSH_SECRET_BYTES,
+    DEVICE_DSH_SECRET_KEY,
     DEVICE_GITEA_MODULE,
     DEVICE_HERMES_WEBUI_MODULE,
     DEVICE_HERMES_WEBUI_PASSWORD_AAD,
@@ -104,6 +108,7 @@ from neutrino_hub.modules.services.constants import (
     SERVICES_DESCRIPTION_CODEG_MODULE,
     SERVICES_DESCRIPTION_COMFYUI_MODULE,
     SERVICES_DESCRIPTION_CONTAINER,
+    SERVICES_DESCRIPTION_DSH_MODULE,
     SERVICES_DESCRIPTION_GITEA_MODULE,
     SERVICES_DESCRIPTION_HERMES_WEBUI_MODULE,
     SERVICES_DESCRIPTION_OLLAMA_MODULE,
@@ -411,6 +416,28 @@ DEVICE_MODULE_ROWS = (
         has_forwarder=True,
         token_field=DEVICE_CODEG_SECRET_KEY,
         is_token_minted=True,
+    ),
+    _row(
+        DEVICE_DSH_MODULE,
+        DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
+        kind_chip=DEVICE_KIND_ACCOUNT_SERVICE,
+        accounts=DEVICE_SERVES_SEVERAL,
+        sealed_fields=(
+            SealedField(
+                key=DEVICE_DSH_SECRET_KEY,
+                opened_key="secret",
+                aad=DEVICE_DSH_SECRET_AAD,
+                secret_bytes=DEVICE_DSH_SECRET_BYTES,
+            ),
+        ),
+        description_code=SERVICES_DESCRIPTION_DSH_MODULE,
+        entry_title="DeepSeek Harness ({account})",
+        panel=DEVICE_MODULE_PANEL_INSTANCES,
+        is_login_named=True,
+        has_forwarder=True,
+        token_field=DEVICE_DSH_SECRET_KEY,
+        is_token_minted=True,
+        is_gateway_used=True,
     ),
     _row(
         DEVICE_CLAUDE_CODE_MODULE,

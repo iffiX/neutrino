@@ -10,7 +10,8 @@ module of the account layer, the agent checking each changed section and a
 refusal writing nothing; a later one does not. ``remove`` refuses the
 default with ``account_is_default``; removing an account a module with a
 gateway key per account enables hands the gateway its keys again; a switch
-changed settles SiYuan's keys and the container modules'. A share path is
+changed settles SiYuan's and DeepSeek Harness's keys and the container
+modules'. A share path is
 read by the file share's ``folder`` verb first, and the home of an account
 the file share enables when its share path is emptied; a folder the machine
 reads as missing or a link is refused with the account as the share's name,
@@ -277,7 +278,7 @@ def test_the_default_account_is_never_removed(api):
     assert runtime.desired_states.default_account(DEVICE) == "lab"
 
 
-def test_a_switch_change_settles_siyuan_and_the_container_modules_keys(
+def test_a_switch_change_settles_siyuan_dsh_and_the_container_modules_keys(
     api, monkeypatch
 ):
     client, runtime, _tmp_path = api
@@ -299,6 +300,7 @@ def test_a_switch_change_settles_siyuan_and_the_container_modules_keys(
         f"{BASE}/add", json={"device_id": DEVICE, "account": "lab", "password": "pw"}
     )
     runtime.desired_states.set_enabled_accounts(DEVICE, "siyuan", ["lab"])
+    runtime.desired_states.set_enabled_accounts(DEVICE, "dsh", ["lab"])
     settled.clear()
 
     same = client.post(f"{BASE}/set", json={"device_id": DEVICE, "account": "lab"})
@@ -311,7 +313,11 @@ def test_a_switch_change_settles_siyuan_and_the_container_modules_keys(
     assert same.status_code == 200, same.text
     assert switched.status_code == 200, switched.text
     assert after_same == []
-    assert settled == [("instances", "siyuan"), ("modules", DEVICE)]
+    assert settled == [
+        ("instances", "dsh"),
+        ("instances", "siyuan"),
+        ("modules", DEVICE),
+    ]
 
 
 # --- the share path ---

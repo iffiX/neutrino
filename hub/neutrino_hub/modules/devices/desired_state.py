@@ -80,6 +80,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_AGENT_MODULES,
     DEVICE_AI_TOOLS_NAME,
     DEVICE_DISABLED_ACCOUNTS_KEY,
+    DEVICE_DSH_MODULE,
     DEVICE_ENABLED_ACCOUNTS_KEY,
     DEVICE_PASSWORD_OS,
     DEVICE_REMOTE_DESKTOP_MODULE,
@@ -324,8 +325,8 @@ def account_layer_agent_config(
             reaches the gateway on the machine.
         models: The names the gateway serves, for such a module, which
             also give the default model it is sent.
-        context_lengths: Each served name's context length, as
-            :func:`one_number` reads it for such a module; None names none.
+        context_lengths: Each served name's ``{context_length,
+            input_limit, output_limit}``, for such a module; None names none.
         programs_of: Account to the command line programs it is enabled in,
             which the Terminal's accounts and the SSH server's instances
             carry; None names none.
@@ -340,7 +341,9 @@ def account_layer_agent_config(
         module that holds a gateway key per account adds each instance's
         ``gateway_key`` and ``{gateway_url, models, model, context_lengths}``
         beside the instances, ``model`` the default model and
-        ``context_lengths`` each name of ``models`` to its one number.
+        ``context_lengths`` each name of ``models`` to its one number;
+        DeepSeek Harness's has no ``model``, and its ``context_lengths`` is
+        each name of ``models`` to its three numbers.
     """
     is_windows = platform.get("os") == DEVICE_PASSWORD_OS
     by_name = {account.account: account for account in available}
@@ -408,8 +411,14 @@ def account_layer_agent_config(
     if row.name in gateway_instance_names():
         config["gateway_url"] = gateway_url
         config["models"] = [str(name) for name in models]
-        config["model"] = gateway_default_model(models)
-        config["context_lengths"] = one_numbers(models, context_lengths)
+        if row.name == DEVICE_DSH_MODULE:
+            lengths = context_lengths or {}
+            config["context_lengths"] = {
+                str(name): dict(lengths[name]) for name in models if name in lengths
+            }
+        else:
+            config["model"] = gateway_default_model(models)
+            config["context_lengths"] = one_numbers(models, context_lengths)
     return config
 
 
@@ -1655,8 +1664,8 @@ class DesiredStateStore:
                 holds a gateway key per account is sent, and which pick
                 Ayakaleaf's model, Hermes WebUI's and AstrBot's.
             ai_lengths: Each served name's ``{context_length, input_limit,
-                output_limit}``, which SiYuan, Hermes WebUI and AstrBot are
-                sent; None names none.
+                output_limit}``, which SiYuan, DeepSeek Harness, Hermes WebUI
+                and AstrBot are sent; None names none.
             releases: The publishers' feeds as last read, which name the
                 digest of a hub container's image at the version the machine
                 chose; None takes the tested digests.
