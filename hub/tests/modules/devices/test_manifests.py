@@ -652,7 +652,7 @@ def test_the_modules_whose_data_moves_forward_only_are_flagged():
         if manifest.get("is_data_forward_only") is True
     }
 
-    assert flagged == {"gitea", "ayakaleaf", "astrbot", "codeg", "cloudcli"}
+    assert flagged == {"gitea", "ayakaleaf", "astrbot", "codeg", "cloudcli", "opencode"}
 
 
 def test_gitea_resolves_by_machine_and_refuses_the_rest():
@@ -1004,33 +1004,33 @@ CLAUDE_CODE_BUILDS = {
     ),
 }
 # OpenCode's npm package per platform, the baseline build on amd64, and
-# npm's integrity for 1.19.5, as registry.npmjs.org's document of each
+# npm's integrity for 2.4.2, as registry.npmjs.org's document of each
 # platform package names it.
-OPENCODE_VERSION = "1.19.5"
+OPENCODE_VERSION = "2.4.2"
 OPENCODE_BUILDS = {
     "linux-amd64": (
         "linux-x64-baseline",
-        "sha512-9kA+st3XXtCXMPx5f3Ld1u19uoHTO2u2Btt8a2cqhJ4GIqVbD1mXLevj3LHFEmtuQoFGk+UstGnl38sCqXj5sQ==",  # scan: allow
+        "sha512-MrvUZ8Utg/kKpsIIRu7NrShw20CLbibw482lprMHwJtTLLJfoRqrq9n12eV4LFe7iTtD35GkA/q4pn4/zIpWzw==",  # scan: allow
     ),
     "linux-arm64": (
         "linux-arm64",
-        "sha512-u2HFRI6v1nNMVKiV34An8XrGBxJeZ+RCg2tYu3SqlGODKqKsr5RoEbaX1tnsfGb+rETh9AJVX9kS8dSZXPufsA==",  # scan: allow
+        "sha512-OCK0FwedJUQyY2oafpnSau6Fmd9KkLvkq6f2h2Lh6DFiRSh6FIutbbBicQbgJVlzgWJxG9B33sjmE4TBuw/xYQ==",  # scan: allow
     ),
     "darwin-amd64": (
         "darwin-x64-baseline",
-        "sha512-rftvAoHBWPVkvwBLr3SQWRZvcIjyMTN0SlhMzlt+lgvoQBBGNEmZQ/7sS/Ux1oHsJV/++UDuLVso4n5L95YD5Q==",  # scan: allow
+        "sha512-A/31ZymVNpAnjxW8uZ3V9WpOKwk9TmPs05HTeDjBIDXyWyA19Rlf8OcXx1fu+KI5H4eTAE4ixMtpG8HzySt3qA==",  # scan: allow
     ),
     "darwin-arm64": (
         "darwin-arm64",
-        "sha512-0MbSbKkmwVHtgP31GJyyECe6QVy4T7W4Wp7s2TsmXHTPPyf01ne3dWSX97X9dkNK28Lc6kt+zMPQUP/9GgDLZg==",  # scan: allow
+        "sha512-vQr0GEmoWTqtd1u0JTmakB9Gy4E1gXGssEPTNc4rJAcXpWhcjnXaDqJ8VgD8cuC/qLz9BTC8aiGhEALMJ32GcA==",  # scan: allow
     ),
     "windows-amd64": (
         "windows-x64-baseline",
-        "sha512-yRHN+TsfLjfLmdQVAVWqTGfGP1yq8YtUFy9Jw33XhlPIp77slBdCJrj2PC4amuEl6BJtaIQDhDFbpJ8+a5z7Qw==",  # scan: allow
+        "sha512-j/vMPQ0g7DOemDv1s1cFva9KNfek1NTPJvNASB5h4KOrvCSldT0VDaCXHlYCcYP4jZXO3oEU3ZFvnVYvT3VPbg==",  # scan: allow
     ),
     "windows-arm64": (
         "windows-arm64",
-        "sha512-aySF/MDji5KO3I5yl9Ec4g8kW/QIx4Jj5FXwBhh/FrDu0w6L8HAOGH7cyjFb3t8TW7pxRkH3Ei3rfkWAE7cScw==",  # scan: allow
+        "sha512-fwu7s/VGHWbKP21WJ1mo36xcdvATGIM+UpzHHqQeaYtxMXxljI3qOFDaVZce2PhbmryC/4k12J6bHl5PPF5Wuw==",  # scan: allow
     ),
 }
 NPM_REGISTRIES = [
@@ -1142,17 +1142,18 @@ def test_claude_code_pins_anthropics_npm_package_per_platform_from_the_npm_set()
 
 
 def test_opencode_pins_the_publishers_npm_package_per_platform_from_the_npm_set():
-    """One tarball per platform, opencode-<platform> under npm's integrity,
-    the baseline build on amd64 and the glibc build on Linux, fetched from
-    the npm set alone and unpacked into opencode/package; the versions from
-    each platform package's own npm feed."""
+    """One tarball per platform, @opencode/cli-<platform> under npm's
+    integrity, the baseline build on amd64 and the glibc build on Linux,
+    fetched from the npm set alone and unpacked into opencode/package; the
+    versions from each platform package's own npm feed."""
     manifest = load_module_manifests()["opencode"]
 
     assert manifest["title"] == "OpenCode"
+    assert manifest["is_data_forward_only"] is True
     assert set(manifest["platforms"]) == set(OPENCODE_BUILDS)
     for key, (build, integrity) in OPENCODE_BUILDS.items():
         entry = manifest["platforms"][key]
-        package = f"opencode-{build}"
+        package = f"@opencode/cli-{build}"
         assert "min_version" not in entry and "requires" not in entry
         assert build.endswith("-baseline") == key.endswith("amd64")
         assert "musl" not in build
@@ -1170,12 +1171,12 @@ def test_opencode_pins_the_publishers_npm_package_per_platform_from_the_npm_set(
             "name": "opencode",
             "kind": "tar_gz",
             "directory": "package",
-            "file": f"{package}/-/{package}-{{version}}.tgz",
+            "file": f"{package}/-/cli-{build}-{{version}}.tgz",
             "digest": integrity,
             "source_set": "npm",
         }
         assert artifact_sources(artifact, OPENCODE_VERSION) == [
-            f"{registry}/{package}/-/{package}-{OPENCODE_VERSION}.tgz"
+            f"{registry}/{package}/-/cli-{build}-{OPENCODE_VERSION}.tgz"
             for registry in NPM_REGISTRIES
         ]
         program = "opencode.exe" if key.startswith("windows") else "opencode"
