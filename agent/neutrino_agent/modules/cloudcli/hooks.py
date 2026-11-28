@@ -252,23 +252,30 @@ def npm_path(directory: str, os_name: str, join=os.path.join) -> str:
     return join(directory, *CLOUDCLI_NPM_PARTS[os_name])
 
 
-def account_dir(home: str, os_name: str, join=os.path.join) -> str:
+def account_dir(
+    home: str, os_name: str, join=os.path.join, parts=CLOUDCLI_ACCOUNT_PARTS
+) -> str:
     """One account's CloudCLI directory, under its home.
 
     Args:
         home: The account's home.
         os_name: The system.
         join: How the system joins a path.
+        parts: The directory's parts under a home, by system; another
+            module that installs its npm package as CloudCLI does names its
+            own.
 
     Returns:
         The directory npm's prefix, its cache and the database live in.
     """
-    return join(home, *CLOUDCLI_ACCOUNT_PARTS[os_name])
+    return join(home, *parts[os_name])
 
 
-def npm_dir(home: str, os_name: str, join=os.path.join) -> str:
+def npm_dir(
+    home: str, os_name: str, join=os.path.join, parts=CLOUDCLI_ACCOUNT_PARTS
+) -> str:
     """One account's npm prefix, which npm installs CloudCLI into."""
-    return join(account_dir(home, os_name, join), CLOUDCLI_NPM_DIR_NAME)
+    return join(account_dir(home, os_name, join, parts), CLOUDCLI_NPM_DIR_NAME)
 
 
 def old_app_dir(home: str, os_name: str, join=os.path.join) -> str:
@@ -450,43 +457,53 @@ def npm_arguments(prefix: str, *, package: str, version: str, registry: str) -> 
     ]
 
 
-def npm_failure(output: str, account: str) -> ModuleApplyError:
+def npm_failure(
+    output: str,
+    account: str,
+    prefix: str = CLOUDCLI_NAME,
+    modules: tuple = CLOUDCLI_NATIVE_MODULES,
+) -> ModuleApplyError:
     """Which step an install that failed failed at, in the tools' own words.
 
     Args:
         output: What npm printed.
         account: The account it ran as.
+        prefix: The module's name, which leads each code.
+        modules: The native modules whose fetch can fail.
 
     Returns:
         ``cloudcli_native_module_failed {account, module, detail}`` when
         prebuild-install could not fetch a native module's binary, else
-        ``cloudcli_npm_install_failed {account, detail}``; ``detail`` is
-        what :func:`failure_detail` keeps.
+        ``cloudcli_npm_install_failed {account, detail}``, each led by
+        ``prefix``; ``detail`` is what :func:`failure_detail` keeps.
     """
     detail = failure_detail(output)
-    module = unfetched_module(output)
+    module = unfetched_module(output, modules)
     if module:
         return ModuleApplyError(
-            "cloudcli_native_module_failed",
+            f"{prefix}_native_module_failed",
             {"account": account, "module": module, "detail": detail},
         )
     return ModuleApplyError(
-        "cloudcli_npm_install_failed", {"account": account, "detail": detail}
+        f"{prefix}_npm_install_failed", {"account": account, "detail": detail}
     )
 
 
-def native_check_failure(said: str, account: str) -> ModuleApplyError:
+def native_check_failure(
+    said: str, account: str, prefix: str = CLOUDCLI_NAME
+) -> ModuleApplyError:
     """The failure of a native module npm installed and Node.js cannot load.
 
     Args:
         said: What the native check printed, the module and its error.
         account: The account it ran as.
+        prefix: The module's name, which leads the code.
 
     Returns:
-        ``cloudcli_npm_install_failed {account, detail}``.
+        ``cloudcli_npm_install_failed {account, detail}``, led by ``prefix``.
     """
     return ModuleApplyError(
-        "cloudcli_npm_install_failed",
+        f"{prefix}_npm_install_failed",
         {
             "account": account,
             "detail": bounded_detail(said, CLOUDCLI_FAILURE_DETAIL_CHARS),
@@ -494,11 +511,12 @@ def native_check_failure(said: str, account: str) -> ModuleApplyError:
     )
 
 
-def unfetched_module(output: str) -> str:
+def unfetched_module(output: str, modules: tuple = CLOUDCLI_NATIVE_MODULES) -> str:
     """The native module whose binary prebuild-install could not fetch.
 
     Args:
         output: What npm printed.
+        modules: The native modules whose fetch can fail.
 
     Returns:
         The native module npm's ``path`` line ends with, else the first one
@@ -511,9 +529,9 @@ def unfetched_module(output: str) -> str:
     for line in output.splitlines():
         found = NPM_PATH_LINE.match(without_npm_prefix(line))
         name = re.split(r"[\\/]", found.group(1).rstrip("\\/"))[-1] if found else ""
-        if name in CLOUDCLI_NATIVE_MODULES:
+        if name in modules:
             return name
-    for name in CLOUDCLI_NATIVE_MODULES:
+    for name in modules:
         if name in lowered:
             return name
     return ""
@@ -660,7 +678,14 @@ def service_environment(
 
 
 def render_install_script(
-    *, directory: str, node: str, npm: str, package: str, version: str, attempts: list
+    *,
+    directory: str,
+    node: str,
+    npm: str,
+    package: str,
+    version: str,
+    attempts: list,
+    native_check: str = NATIVE_CHECK_SCRIPT,
 ) -> str:
     """The script an account's Windows install task runs.
 
@@ -672,6 +697,8 @@ def render_install_script(
         version: The version the recipe names.
         attempts: ``(registry, settings)`` pairs, tried in order until one
             install takes.
+        native_check: The script that loads the native modules in the
+            prefix; empty for a package with none to check.
 
     Returns:
         The ``.cmd`` text, CRLF line ends: the account's directory and the
@@ -713,8 +740,11 @@ def render_install_script(
             )
             + f" || goto {following}"
         )
+        if not native_check:
+            lines.append("exit /b 0")
+            continue
         lines.append(f'cd /d "{prefix}" || goto {following}')
-        lines.append(f'"{node}" -e "{NATIVE_CHECK_SCRIPT}" && exit /b 0')
+        lines.append(f'"{node}" -e "{native_check}" && exit /b 0')
         lines.append(f'set "{INSTALL_RESULT_VARIABLE}={NATIVE_CHECK_EXIT}"')
     lines.append(f":{INSTALL_ATTEMPT_LABEL}{len(attempts)}")
     lines.append(f"exit /b %{INSTALL_RESULT_VARIABLE}%")
@@ -809,6 +839,15 @@ class CloudcliHooks(InstanceHooks):
     base_port = CLOUDCLI_BASE_PORT
     page_port_field = "upstream_port"
     prepare_step = AGENT_STEP_NPM
+    # What another module that installs its npm package as CloudCLI does
+    # names for itself: its directory under a home, its install's unit and
+    # task names, the native modules checked after npm, and what leads its
+    # codes.
+    account_parts = CLOUDCLI_ACCOUNT_PARTS
+    install_unit_prefix = CLOUDCLI_INSTALL_UNIT_PREFIX
+    install_task_prefix = CLOUDCLI_INSTALL_TASK_PREFIX
+    native_modules = CLOUDCLI_NATIVE_MODULES
+    native_check = NATIVE_CHECK_SCRIPT
 
     def __init__(
         self,
@@ -980,14 +1019,15 @@ class CloudcliHooks(InstanceHooks):
             self._installed[account] = self._version
             self._remove_old_app(instance, entry)
             return (
-                [f"installed CloudCLI for {account}"]
+                [f"installed {self.title} for {account}"]
                 if step == INSTALL_FINISHED
                 else []
             )
-        directory = account_dir(entry.home, self._os_name)
+        directory = account_dir(entry.home, self._os_name, parts=self.account_parts)
         if self._os_name == "linux":
             self._wait_for_install_left(account)
-        if self._is_whole(npm_dir(entry.home, self._os_name), instance):
+        prefix = npm_dir(entry.home, self._os_name, parts=self.account_parts)
+        if self._is_whole(prefix, instance):
             self._installed[account] = self._version
             self._remove_old_app(instance, entry)
             return []
@@ -999,7 +1039,7 @@ class CloudcliHooks(InstanceHooks):
             self.installing = frozenset()
         self._installed[account] = self._version
         self._remove_old_app(instance, entry)
-        return [f"installed CloudCLI for {account}"]
+        return [f"installed {self.title} for {account}"]
 
     def record(
         self, parsed: CloudcliConfig, instance: CloudcliInstance, held: dict
@@ -1323,7 +1363,7 @@ class CloudcliHooks(InstanceHooks):
                     self._install_darwin(account, entry, directory, registry, settings)
                 return
             except ModuleApplyError as error:
-                if error.code == "cloudcli_install_out_of_memory":
+                if error.code == f"{self.name}_install_out_of_memory":
                     raise
                 self._log(
                     f"{self.name}: the install for {account} from "
@@ -1359,7 +1399,7 @@ class CloudcliHooks(InstanceHooks):
         ]
         npm = npm_path(os.path.dirname(node_bin), "linux")
         self._log_install(account, registry)
-        unit = f"{CLOUDCLI_INSTALL_UNIT_PREFIX}{account}.service"
+        unit = f"{self.install_unit_prefix}{account}.service"
         log_file = self._install_log_path(account)
         os.makedirs(os.path.dirname(log_file), mode=0o700, exist_ok=True)
         with contextlib.suppress(FileNotFoundError):
@@ -1396,9 +1436,11 @@ class CloudcliHooks(InstanceHooks):
                 raise ModuleInstallPending(account)
             if self._is_out_of_memory(unit):
                 raise ModuleApplyError(
-                    "cloudcli_install_out_of_memory", {"account": account}
+                    f"{self.name}_install_out_of_memory", {"account": account}
                 )
-            raise npm_failure(output, account)
+            raise self._npm_failure(output, account)
+        if not self.native_modules:
+            return
         check = run(
             prefix
             + ["sh", "-c", CHECK_SHELL, prefix_dir, node, "-e", NATIVE_CHECK_SCRIPT],
@@ -1409,7 +1451,7 @@ class CloudcliHooks(InstanceHooks):
 
     def _wait_for_install_left(self, account: str) -> None:
         """Wait at most the install's time for an install service left running, then stop it."""
-        unit = f"{CLOUDCLI_INSTALL_UNIT_PREFIX}{account}.service"
+        unit = f"{self.install_unit_prefix}{account}.service"
         run = self.machine.run
         try:
             for turn in range(CLOUDCLI_INSTALL_TIMEOUT_S // CLOUDCLI_INSTALL_POLL_S):
@@ -1462,7 +1504,9 @@ class CloudcliHooks(InstanceHooks):
         if not result.is_success:
             output = (result.stdout + "\n" + result.stderr).strip()
             self._log(f"{self.name}: npm for {account}: {output[-2000:]}")
-            raise npm_failure(output, account)
+            raise self._npm_failure(output, account)
+        if not self.native_modules:
+            return
         check = self._run_as(
             entry,
             ["/bin/sh", "-c", CHECK_SHELL, prefix_dir, node, "-e", NATIVE_CHECK_SCRIPT],
@@ -1478,7 +1522,7 @@ class CloudcliHooks(InstanceHooks):
             OSError: When the PowerShell host fails.
         """
         read = self.machine.powershell.call(
-            "task_states", {"prefix": CLOUDCLI_INSTALL_TASK_PREFIX}
+            "task_states", {"prefix": self.install_task_prefix}
         )
         self._install_tasks = {
             str(entry.get("name", "")): entry
@@ -1496,9 +1540,11 @@ class CloudcliHooks(InstanceHooks):
             ModuleApplyError: The step an ended install failed at.
         """
         account = instance.account
-        directory = account_dir(home, "windows", join=ntpath.join)
-        prefix = npm_dir(home, "windows", join=ntpath.join)
-        name = CLOUDCLI_INSTALL_TASK_PREFIX + account
+        directory = account_dir(
+            home, "windows", join=ntpath.join, parts=self.account_parts
+        )
+        prefix = npm_dir(home, "windows", join=ntpath.join, parts=self.account_parts)
+        name = self.install_task_prefix + account
         script = self._install_script_path(account)
         log_file = self._install_log_path(account)
         task = self._install_tasks.get(name)
@@ -1522,6 +1568,7 @@ class CloudcliHooks(InstanceHooks):
                 package=str(self._npm.get("package", "") or ""),
                 version=self._version,
                 attempts=attempts,
+                native_check=self.native_check if self.native_modules else "",
             ),
         )
         write_text(log_file, "")
@@ -1546,7 +1593,7 @@ class CloudcliHooks(InstanceHooks):
             if batch_logon is not None:
                 batch_logon.release(account, name)
             raise
-        self._log(f"{self.name}: installing CloudCLI for {account}")
+        self._log(f"{self.name}: installing {self.title} for {account}")
         return INSTALL_RUNNING
 
     def _judge_install(
@@ -1578,11 +1625,11 @@ class CloudcliHooks(InstanceHooks):
             return True
         if result in ACCOUNT_SERVICE_LOGON_FAILURES:
             raise ModuleApplyError("credential_invalid", {"account": account})
-        if result == NATIVE_CHECK_EXIT:
+        if result == NATIVE_CHECK_EXIT and self.native_modules:
             lines = output.strip().splitlines()
-            raise native_check_failure(lines[-1] if lines else "", account)
+            raise native_check_failure(lines[-1] if lines else "", account, self.name)
         if result != 0 or not self._is_whole(prefix, instance):
-            raise npm_failure(output, account)
+            raise self._npm_failure(output, account)
         return False
 
     def _stop_windows_installs(self) -> None:
@@ -1595,7 +1642,7 @@ class CloudcliHooks(InstanceHooks):
         self._read_install_tasks()
         machine = self.machine
         for name in self._install_tasks:
-            account = name[len(CLOUDCLI_INSTALL_TASK_PREFIX) :]
+            account = name[len(self.install_task_prefix) :]
             stop_task_tree(name, self._install_script_path(account), machine)
             machine.powershell.call("task_remove", {"task": name})
             if machine.batch_logon is not None:
@@ -1604,7 +1651,7 @@ class CloudcliHooks(InstanceHooks):
 
     def _stop_linux_installs(self) -> None:
         """Stop every install service that outlived an agent, and forget it."""
-        pattern = f"{CLOUDCLI_INSTALL_UNIT_PREFIX}*.service"
+        pattern = f"{self.install_unit_prefix}*.service"
         run = self.machine.run
         run(["systemctl", "stop", pattern], is_checked=False)
         run(["systemctl", "reset-failed", pattern], is_checked=False)
@@ -1684,7 +1731,11 @@ class CloudcliHooks(InstanceHooks):
     def _check_native(self, check, account: str) -> None:
         """Raise the native module the check could not load."""
         if check.exit_code == NATIVE_CHECK_EXIT:
-            raise native_check_failure(check.stdout.strip(), account)
+            raise native_check_failure(check.stdout.strip(), account, self.name)
+
+    def _npm_failure(self, output: str, account: str) -> ModuleApplyError:
+        """npm's failure under the module's own codes."""
+        return npm_failure(output, account, self.name, self.native_modules)
 
     def _is_machine_stopping(self) -> bool:
         """Whether the machine is shutting down, which stops an install's service."""
@@ -1710,7 +1761,7 @@ class CloudcliHooks(InstanceHooks):
 
     def _log_install(self, account: str, registry: str) -> None:
         self._log(
-            f"{self.name}: installing CloudCLI for {account} "
+            f"{self.name}: installing {self.title} for {account} "
             f"from {registry_host(registry)}"
         )
 
