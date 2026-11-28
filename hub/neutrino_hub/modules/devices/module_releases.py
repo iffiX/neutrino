@@ -12,8 +12,11 @@ artifact the integrity of the version whose ``dist.tarball`` path is the
 artifact's file, such as Codex's ``0.166.0-linux-x64`` at 0.166.0. What was read is kept
 in ``module_releases.json`` under the state root, ``{read_at, modules:
 {<module>: {<platform key>: [{version, artifacts: {<name>: {digest,
-sources}}}]}}}``, and a version is listed for a platform only when every
-artifact of its entry whose file names ``{version}`` was found in it. A
+sources}}}]}}, feeds: {<module>: {<platform key>: <the entry's releases>}}}``,
+and a version is listed for a platform only when every
+artifact of its entry whose file names ``{version}`` was found in it. A list
+read from feeds other than the ones its entry names now lists no version,
+and makes the next read due at once. A
 module whose entry names no ``releases``, and every ``agent``, ``builtin``
 and ``system`` entry, has one version, its tested one, locked. A person's
 software, which the machine reports with ``has_package_mark`` false in its
@@ -472,14 +475,22 @@ class ModuleReleaseStore:
             names: The module names.
 
         Returns:
-            Each name with no non-empty list kept.
+            Each name with no non-empty list kept from the feeds its entry
+            names now.
         """
-        modules = self._read().get("modules")
+        held = self._read()
+        modules = held.get("modules")
         modules = modules if isinstance(modules, dict) else {}
         return {
             name
             for name in names
-            if not (isinstance(modules.get(name), dict) and any(modules[name].values()))
+            if not (
+                isinstance(modules.get(name), dict)
+                and any(
+                    listed and _is_read_from_current(held, name, platform_key)
+                    for platform_key, listed in modules[name].items()
+                )
+            )
         }
 
     def seconds_until_due(self, interval_s: float) -> float:
@@ -489,15 +500,23 @@ class ModuleReleaseStore:
             interval_s: The seconds between reads.
 
         Returns:
-            0 while the store lists no version or its last read is
-            ``interval_s`` old or has no readable time; else what is left,
-            ``interval_s`` at most.
+            0 while the store lists no version, holds a list read from
+            feeds other than the ones its entry names now, or its last read
+            is ``interval_s`` old or has no readable time; else what is
+            left, ``interval_s`` at most.
         """
         held = self._read()
         modules = held.get("modules")
         if not isinstance(modules, dict) or not any(
             isinstance(entries, dict) and any(entries.values())
             for entries in modules.values()
+        ):
+            return 0.0
+        if any(
+            listed and not _is_read_from_current(held, name, platform_key)
+            for name, entries in modules.items()
+            if isinstance(entries, dict)
+            for platform_key, listed in entries.items()
         ):
             return 0.0
         try:
@@ -516,15 +535,14 @@ class ModuleReleaseStore:
 
         Returns:
             ``[{version, artifacts}]`` newest first, empty when nothing was
-            read for the entry the platform resolves to.
+            read for the entry the platform resolves to from the feeds it
+            names now.
         """
         manifest = load_module_manifests().get(module)
         if manifest is None:
             return []
         platform_key, _ = resolve_platform_entry(manifest, platform)
-        held = (self._read().get("modules") or {}).get(module) or {}
-        listed = held.get(platform_key)
-        return [dict(item) for item in listed] if isinstance(listed, list) else []
+        return self.listed_by_key(module, platform_key)
 
     def listed_by_key(self, module: str, platform_key: str) -> list:
         """The versions the feeds listed for one module's one platform entry.
@@ -535,10 +553,12 @@ class ModuleReleaseStore:
 
         Returns:
             ``[{version, artifacts}]`` newest first, empty when nothing was
-            read for it.
+            read for it from the feeds it names now.
         """
-        held = (self._read().get("modules") or {}).get(module) or {}
-        listed = held.get(platform_key)
+        held = self._read()
+        if not _is_read_from_current(held, module, platform_key):
+            return []
+        listed = ((held.get("modules") or {}).get(module) or {}).get(platform_key)
         return [dict(item) for item in listed] if isinstance(listed, list) else []
 
     def versions(self, module: str, platform: dict) -> list:
@@ -623,20 +643,35 @@ class ModuleReleaseStore:
                     return artifact_sources(artifact, str(item["version"]))
         return None
 
-    def replace(self, modules: dict, *, read_at: "str | None" = None) -> None:
+    def replace(
+        self,
+        modules: dict,
+        *,
+        feeds: "dict | None" = None,
+        read_at: "str | None" = None,
+    ) -> None:
         """Write what a read listed, whole.
 
         Args:
             modules: Module to platform key to its version list.
+            feeds: Module to platform key to the feeds each list was read
+                from; None is the feeds each entry names now.
             read_at: When the read happened; None is now.
 
         Raises:
             OSError: When the file cannot be written.
         """
         stamp = read_at or datetime.now(timezone.utc).isoformat(timespec="seconds")
+        if feeds is None:
+            feeds = {
+                name: {key: current_feeds(name, key) for key in entries}
+                for name, entries in modules.items()
+            }
         write_generated(
             self._path,
-            json.dumps({"read_at": stamp, "modules": modules}, indent=2),
+            json.dumps(
+                {"read_at": stamp, "modules": modules, "feeds": feeds}, indent=2
+            ),
             mode=0o600,
         )
 
@@ -653,6 +688,30 @@ class ModuleReleaseStore:
         except (OSError, ValueError):
             return {}
         return held if isinstance(held, dict) else {}
+
+
+def current_feeds(module: str, platform_key: str) -> list:
+    """The feeds one platform entry of a module's manifest names now.
+
+    Args:
+        module: The module.
+        platform_key: The entry's key in the manifest.
+
+    Returns:
+        The entry's ``releases``, empty for a module or an entry the
+        manifests do not hold.
+    """
+    manifest = load_module_manifests().get(module) or {}
+    entry = (manifest.get("platforms") or {}).get(platform_key)
+    if not isinstance(entry, dict):
+        return []
+    return list(entry_params(entry).get("releases") or [])
+
+
+def _is_read_from_current(held: dict, module: str, platform_key: str) -> bool:
+    """Whether the store's list of one entry was read from the feeds the entry names now."""
+    feeds = ((held.get("feeds") or {}).get(module) or {}).get(platform_key)
+    return feeds is not None and feeds == current_feeds(module, platform_key)
 
 
 def _version_row(version: str, tested: str) -> dict:
@@ -691,9 +750,12 @@ class ModuleReleaseReader:
         Returns:
             Module to platform key to its version list, as kept.
         """
-        previous = self._store._read().get("modules") or {}
+        held = self._store._read()
+        previous = held.get("modules") or {}
+        previous_feeds = held.get("feeds") or {}
         self._answers = {}
         modules: dict = {}
+        feeds: dict = {}
         warned: set = set()
         is_any_read = False
         for name, manifest in load_module_manifests().items():
@@ -708,13 +770,18 @@ class ModuleReleaseReader:
                         warned.add((name, said))
                         LOGGER.warning("module versions of %s not read: %s", name, said)
                     kept = (previous.get(name) or {}).get(platform_key)
-                    if kept is not None:
+                    kept_feeds = (previous_feeds.get(name) or {}).get(platform_key)
+                    if kept is not None and kept_feeds is not None:
                         modules.setdefault(name, {})[platform_key] = kept
+                        feeds.setdefault(name, {})[platform_key] = kept_feeds
                     continue
                 modules.setdefault(name, {})[platform_key] = listed
+                feeds.setdefault(name, {})[platform_key] = list(
+                    entry_params(entry).get("releases") or []
+                )
                 is_any_read = True
         if is_any_read:
-            self._store.replace(modules)
+            self._store.replace(modules, feeds=feeds)
         return modules
 
     def read_entry(self, manifest: dict, entry: dict) -> list:

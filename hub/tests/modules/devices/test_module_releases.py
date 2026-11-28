@@ -15,7 +15,10 @@ Against a fake that refuses: a feed read once in one read however many entries
 name it, and one warning with each source's reason. Through the real fetcher:
 a release listing as large as Gitea's read whole. A person's software, its
 details saying ``has_package_mark`` false, having the one version the
-machine reports, and a report with no such field naming none.
+machine reports, and a report with no such field naming none. A list read
+from feeds other than the ones its entry names now, or kept in a file that
+names no feeds, listing no version and making the next read due at once,
+and a failed read of the new feeds keeping the old list with its old feeds.
 """
 
 import copy
@@ -330,6 +333,85 @@ def test_a_read_in_which_no_feed_answers_leaves_the_last_good_read_and_its_list(
 
     assert store.read_at() == "2026-10-30T01:02:03+00:00"
     assert store.listed_by_key("app", "linux") == listed["app"]["linux"]
+
+
+def moved_app_manifest() -> dict:
+    """The module of :func:`app_manifest` whose entry now reads another repository's feed."""
+    manifest = copy.deepcopy(app_manifest())
+    entry = manifest["platforms"]["linux"]
+    entry["install"]["params"]["releases"][0]["repository"] = "acme/app2"
+    return manifest
+
+
+def test_a_list_read_from_other_feeds_lists_no_version_and_the_read_is_due_at_once(
+    tmp_path, monkeypatch
+):
+    manifests = {"app": app_manifest()}
+    monkeypatch.setattr(module_releases, "load_module_manifests", lambda: manifests)
+    store = ModuleReleaseStore(path=tmp_path / "module_releases.json")
+    listed = {"app": {"linux": [{"version": "1.1.0", "artifacts": {}}]}}
+    store.replace(listed, read_at="2026-11-28T01:02:03+00:00")
+    assert store.listed_by_key("app", "linux") == listed["app"]["linux"]
+
+    manifests["app"] = moved_app_manifest()
+
+    assert store.listed_by_key("app", "linux") == []
+    assert store.listed("app", {"os": "linux", "arch": "amd64"}) == []
+    assert store.modules_without_list(["app"]) == {"app"}
+    assert store.seconds_until_due(86400.0) == 0.0
+
+
+def test_a_file_that_names_no_feeds_lists_no_version_and_the_read_is_due_at_once(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        module_releases, "load_module_manifests", lambda: {"app": app_manifest()}
+    )
+    path = tmp_path / "module_releases.json"
+    listed = {"app": {"linux": [{"version": "1.1.0", "artifacts": {}}]}}
+    path.write_text(
+        json.dumps({"read_at": "2026-11-28T01:02:03+00:00", "modules": listed})
+    )
+    store = ModuleReleaseStore(path=path)
+
+    assert store.listed_by_key("app", "linux") == []
+    assert store.seconds_until_due(86400.0) == 0.0
+
+
+def test_a_failed_read_of_new_feeds_keeps_the_old_list_unlisted(tmp_path, monkeypatch):
+    manifests = {"app": app_manifest()}
+    monkeypatch.setattr(module_releases, "load_module_manifests", lambda: manifests)
+    store = ModuleReleaseStore(path=tmp_path / "module_releases.json")
+    listed = {"app": {"linux": [{"version": "1.1.0", "artifacts": {}}]}}
+    store.replace(listed, read_at="2026-11-28T01:02:03+00:00")
+    manifests["app"] = moved_app_manifest()
+    other = copy.deepcopy(app_manifest())
+    other["name"] = "other"
+    manifests["other"] = other
+    reader = ModuleReleaseReader(fetcher=RefusingFeed(), store=store)
+    monkeypatch.setattr(reader, "read_entry", read_other_alone)
+
+    reader.read()
+
+    assert store.listed_by_key("other", "linux") == [
+        {"version": "3.0.0", "artifacts": {}}
+    ]
+    assert store.listed_by_key("app", "linux") == []
+    held = json.loads((tmp_path / "module_releases.json").read_text())
+    assert held["modules"]["app"]["linux"] == listed["app"]["linux"]
+    assert (
+        held["feeds"]["app"]["linux"]
+        == app_manifest()["platforms"]["linux"]["install"]["params"]["releases"]
+    )
+
+
+def read_other_alone(manifest: dict, entry: dict) -> list:
+    """A read in which the module ``other`` lists 3.0.0 and every other feed refuses."""
+    if manifest["name"] == "other":
+        return [{"version": "3.0.0", "artifacts": {}}]
+    raise DownloadFailedError(
+        "acme/app2", [{"source": "https://api.github.com", "reason": "http_403"}]
+    )
 
 
 def test_a_first_read_in_which_no_feed_answers_writes_no_time(tmp_path, monkeypatch):
