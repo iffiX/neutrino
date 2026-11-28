@@ -1117,3 +1117,83 @@ def test_an_empty_secret_takes_no_token():
     token = mint_token("", expiry=int(time.time()) + 60, nonce=os.urandom(16))
 
     assert forwarder.take_token(token, secret="") is False
+
+
+def test_a_page_cookie_named_after_the_host_is_renamed_and_every_one_of_its_form_dropped():
+    head = (
+        b"GET / HTTP/1.1\r\nHost: 127.0.0.1:3080\r\n"
+        b"Cookie: a=1; dsh-auth-other=theirs; neutrino_abc=mine\r\n\r\n"
+    )
+
+    renamed = renamed_request_cookies(
+        head, kept="neutrino_abc", page="dsh-auth-here", prefix="dsh-auth-"
+    )
+    dropped = renamed_request_cookies(
+        head, kept="neutrino_abc", page="", prefix="dsh-auth-"
+    )
+
+    assert renamed == (
+        b"GET / HTTP/1.1\r\nHost: 127.0.0.1:3080\r\n"
+        b"Cookie: a=1; dsh-auth-here=mine\r\n\r\n"
+    )
+    assert dropped == (b"GET / HTTP/1.1\r\nHost: 127.0.0.1:3080\r\nCookie: a=1\r\n\r\n")
+
+
+def test_a_set_cookie_of_the_pages_form_is_renamed():
+    head = (
+        b"HTTP/1.1 303 See Other\r\nSet-Cookie: dsh-auth-x=v1; Path=/\r\n"
+        b"Set-Cookie: other=v3\r\n\r\n"
+    )
+
+    renamed = renamed_set_cookies(
+        head, page="", kept="neutrino_abc", prefix="dsh-auth-"
+    )
+
+    assert renamed == (
+        b"HTTP/1.1 303 See Other\r\nSet-Cookie: neutrino_abc=v1; Path=/\r\n"
+        b"Set-Cookie: other=v3\r\n\r\n"
+    )
+
+
+class HostNamedHooks(RenamingHooks):
+    """Hooks whose page names its login cookie after the request's ``Host``."""
+
+    page_cookie = ""
+    page_cookie_prefix = "page-"
+
+    def page_cookie_for(self, host):
+        return "page-" + host.replace(":", "_")
+
+
+def test_the_forwarder_names_the_page_s_cookie_by_the_request_s_host():
+    page = FakePage()
+    forwarder = InstanceForwarder(
+        name="demo",
+        record={
+            "account": "ann",
+            "port": free_port(),
+            "secret": SECRET,
+            "cookie_name": "neutrino_abc",
+        },
+        hooks=HostNamedHooks(page.port),
+        log=lambda line: None,
+        ready_poll_s=0.01,
+        retry_s=0.01,
+    )
+    try:
+        forwarder.start()
+        wait_until(lambda: forwarder.is_listening)
+        host = f"127.0.0.1:{forwarder.port}"
+        answer = exchange(
+            forwarder.port,
+            f"GET / HTTP/1.1\r\nHost: {host}\r\n"
+            "Cookie: page-forged=x; neutrino_abc=v\r\nConnection: close\r\n\r\n".encode(),
+        )
+    finally:
+        forwarder.close()
+        page.stop()
+
+    assert answer.startswith(b"HTTP/1.1 200")
+    name = "page-" + host.replace(":", "_")
+    assert f"Cookie: {name}=v\r\n".encode() in page.requests[0]
+    assert b"forged" not in page.requests[0]

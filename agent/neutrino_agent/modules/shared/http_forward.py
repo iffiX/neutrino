@@ -430,18 +430,22 @@ def cookie_values(headers: list, name: str) -> list:
     return values
 
 
-def renamed_request_cookies(head: bytes, *, kept: str, page: str) -> bytes:
+def renamed_request_cookies(
+    head: bytes, *, kept: str, page: str, prefix: str = ""
+) -> bytes:
     """A request's head with the browser's cookie renamed to the page's own name.
 
     Args:
         head: The request's head, through its blank line.
         kept: The name the browser keeps the page's login under.
-        page: The page's own fixed name for it.
+        page: The page's own name for it; empty drops the login.
+        prefix: What every name of the page's cookies starts with, for a
+            page whose name follows the request; empty for a fixed name.
 
     Returns:
         The head with every ``kept`` cookie named ``page``, every ``page``
-        cookie the browser held dropped, and a ``Cookie`` header left with
-        none taken out.
+        cookie and every cookie under ``prefix`` the browser held dropped,
+        and a ``Cookie`` header left with none taken out.
     """
     lines = head[: -len(HEAD_END)].split(b"\r\n")
     kept_lines = [lines[0]]
@@ -451,7 +455,9 @@ def renamed_request_cookies(head: bytes, *, kept: str, page: str) -> bytes:
             pairs = []
             for pair in value.decode("latin-1").split(";"):
                 key, equals, found = pair.strip().partition("=")
-                if not key or key == page:
+                if not key or key == page or (prefix and key.startswith(prefix)):
+                    continue
+                if key == kept and not page:
                     continue
                 pairs.append((page if key == kept else key) + equals + found)
             if not pairs:
@@ -497,17 +503,21 @@ def without_other_logins(head: bytes, *, kept: str) -> bytes:
     return b"\r\n".join(kept_lines) + HEAD_END
 
 
-def renamed_set_cookies(head: bytes, *, page: str, kept: str) -> bytes:
+def renamed_set_cookies(
+    head: bytes, *, page: str, kept: str, prefix: str = ""
+) -> bytes:
     """An answer's head with the page's own cookie renamed to the name the browser keeps it under.
 
     Args:
         head: The answer's head, through its blank line.
         page: The page's own fixed name for its login cookie.
         kept: The name the browser keeps it under.
+        prefix: What every name of the page's cookies starts with, for a
+            page whose name follows the request; empty for a fixed name.
 
     Returns:
-        The head with every ``Set-Cookie`` of ``page`` naming ``kept``;
-        every other line as it was.
+        The head with every ``Set-Cookie`` of ``page``, or of a name under
+        ``prefix``, naming ``kept``; every other line as it was.
     """
     lines = head[: -len(HEAD_END)].split(b"\r\n")
     for index, line in enumerate(lines[1:], start=1):
@@ -516,7 +526,8 @@ def renamed_set_cookies(head: bytes, *, page: str, kept: str) -> bytes:
             continue
         text = value.decode("latin-1").strip()
         cookie, equals, rest = text.partition("=")
-        if equals and cookie.strip() == page:
+        name = cookie.strip()
+        if equals and ((page and name == page) or (prefix and name.startswith(prefix))):
             lines[index] = b"Set-Cookie: " + (kept + "=" + rest).encode("latin-1")
     return b"\r\n".join(lines) + HEAD_END
 
@@ -910,7 +921,8 @@ class InstanceForwarder:
             hooks: The module's hooks: ``on_first_start``, ``admit``,
                 ``connect`` and ``forwarder_fields``, ``page_cookie``
                 where the page's login cookie has a fixed name of its own,
-                and ``is_body_judged`` and ``admit_body`` where a request's
+                ``page_cookie_prefix`` and ``page_cookie_for`` where its
+                name follows the request's ``Host``, and ``is_body_judged`` and ``admit_body`` where a request's
                 body decides whether it passes.
             listen_host: The address the forwarder listens on.
             clock: The hub's time in seconds since the epoch, which a
@@ -1095,7 +1107,7 @@ class InstanceForwarder:
                 is_closing=is_ending,
             )
             return _CLOSED if is_ending else kept
-        head = self._passed_head(head)
+        head = self._passed_head(head, header(headers, "host"))
         if is_upgrade(headers):
             if kept is not None:
                 kept.socket.close()
@@ -1194,26 +1206,35 @@ class InstanceForwarder:
         judged = getattr(self._hooks, "is_body_judged", None)
         return judged is not None and bool(judged(request))
 
-    def _cookie_names(self) -> tuple:
-        """``(page, kept)``: the page's own cookie name and the entry's, or empty when none is renamed."""
-        page = str(getattr(self._hooks, "page_cookie", "") or "")
-        kept = str(self.record.get("cookie_name", "") or "")
-        return (page, kept) if page and kept else ()
+    def _cookie_names(self, host: str = "") -> tuple:
+        """``(page, prefix, kept)``: the page's own cookie name, what its names start with, and the entry's; empty when none is renamed.
 
-    def _passed_head(self, head: bytes) -> bytes:
+        A page whose cookie's name follows the request names it by the
+        request's ``Host`` through its hooks' ``page_cookie_for``.
+        """
+        page = str(getattr(self._hooks, "page_cookie", "") or "")
+        prefix = str(getattr(self._hooks, "page_cookie_prefix", "") or "")
+        naming = getattr(self._hooks, "page_cookie_for", None)
+        if not page and prefix and host and naming is not None:
+            page = str(naming(host) or "")
+        kept = str(self.record.get("cookie_name", "") or "")
+        return (page, prefix, kept) if (page or prefix) and kept else ()
+
+    def _passed_head(self, head: bytes, host: str = "") -> bytes:
         """A request's head as the page is sent it: no other login, the entry's cookie under the page's own name."""
         head = without_other_logins(
             head, kept=str(self.record.get("cookie_name", "") or "")
         )
-        names = self._cookie_names()
+        names = self._cookie_names(host)
         if not names:
             return head
-        return renamed_request_cookies(head, kept=names[1], page=names[0])
+        page, prefix, kept = names
+        return renamed_request_cookies(head, kept=kept, page=page, prefix=prefix)
 
     def _answer_head(self, head: bytes) -> bytes:
         """An answer's head as the browser is sent it: the page's cookie under the entry's name."""
-        page, kept = self._cookie_names()
-        return renamed_set_cookies(head, page=page, kept=kept)
+        page, prefix, kept = self._cookie_names()
+        return renamed_set_cookies(head, page=page, kept=kept, prefix=prefix)
 
     def _request(self, method: str, target: str, headers: list) -> ForwardRequest:
         """One request as the module's rule reads it."""
