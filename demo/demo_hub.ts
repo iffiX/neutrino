@@ -209,6 +209,7 @@ const FORWARD_ONLY_MODULES = new Set([
   "cloudcli",
   "opencode",
   "astrbot",
+  "dsh",
 ]);
 const STEP_MS = 1100;
 const MINIMUM_ANSWER_MS = 40;
