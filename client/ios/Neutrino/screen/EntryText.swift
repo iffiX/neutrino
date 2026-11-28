@@ -9,6 +9,7 @@ enum EntryText {
         "code_server_module": "code-server",
         "cloudcli_module": "CloudCLI",
         "codeg_module": "Codeg",
+        "dsh_module": "DeepSeek Harness",
     ]
 
     /// The catalog keys of the module titles the panel translates, by origin code.

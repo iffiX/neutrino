@@ -1006,6 +1006,7 @@ def test_an_entrys_module_is_named_from_its_origin_code_and_its_title_behind():
         "code_server_module": "code-server",
         "cloudcli_module": "CloudCLI",
         "codeg_module": "Codeg",
+        "dsh_module": "DeepSeek Harness",
     }
     assert dict(re.findall(r"([a-z_]+): '([a-z_.]+)'", keys)) == {
         "ai_gateway": "ui.module_ai_gateway",

@@ -21,6 +21,7 @@ private val ENTRY_MODULES = mapOf(
     "code_server_module" to "code-server",
     "cloudcli_module" to "CloudCLI",
     "codeg_module" to "Codeg",
+    "dsh_module" to "DeepSeek Harness",
 )
 
 /** The catalog keys of the module titles the panel translates, by origin code. */

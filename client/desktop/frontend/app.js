@@ -1057,7 +1057,7 @@ function providerLine(hub, entry) {
 // modules; the titles it translates are worded in the page's language.
 const ENTRY_MODULES = {
   gitea_module: 'Gitea', vscode_module: 'VS Code', code_server_module: 'code-server',
-  cloudcli_module: 'CloudCLI', codeg_module: 'Codeg',
+  cloudcli_module: 'CloudCLI', codeg_module: 'Codeg', dsh_module: 'DeepSeek Harness',
 };
 const ENTRY_MODULE_KEYS = {
   ai_gateway: 'ui.module_ai_gateway',
