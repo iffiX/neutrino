@@ -10,7 +10,8 @@ were rendered again for the one npm layout: its prefix is ``npm``, with
 ``npm_cache`` and ``npmrc`` beside it, and its service names the Agent SDK's
 Claude Code as ``CLAUDE_CLI_PATH``. Codeg's and
 SiYuan's were rendered by their hooks through the layer when each module
-arrived. What these pin: the unit templates, the environment
+arrived, and Codeg's again when its ``PATH`` came to name the OpenCode
+module's launcher folder after Node's directory. What these pin: the unit templates, the environment
 files, the LaunchDaemon plists, the Windows task arguments and scripts, and
 the install commands each module produces for fixed inputs.
 """
@@ -137,6 +138,11 @@ def cloudcli_hooks(os_name, machine, **kwargs):
 class Platform(AgentPlatform):
     def __init__(self, os_name):
         self.os_name = os_name
+
+    def agent_var_dir(self) -> str:
+        return {"darwin": MAC_STATE, "windows": WIN_STATE}.get(
+            self.os_name, LINUX_STATE
+        )
 
 
 @pytest.fixture(autouse=True)

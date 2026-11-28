@@ -6,8 +6,9 @@ What these pin: the server, its web UI and Node are found under the
 from scratch naming Codeg's host, loopback port, derived token, data
 directory, static directory, port bridge off, npm's prefix and cache under
 the data directory, ``HOME`` on Linux and macOS, and a ``PATH`` with Node
-first, the account's command directories next and the system's last, on
-Windows Node then the account's npm directory and its own ``PATH``, under
+first, the OpenCode module's launcher folder, the account's command
+directories next and the system's last, on Windows Node then the account's
+npm directory and its own ``PATH``, under
 ``umask 077``, root-only, its output discarded on every system; the data directory is made as the
 account's own, mode 700, once; the record keeps the loopback port; and the
 forwarder, driven against a fake Codeg, listens on ``127.0.0.1`` alone,
@@ -85,6 +86,7 @@ WIN_ANN = AccountEntry(0, 0, "C:\\Users\\ann", "")
 LINUX_STATE = "/var/lib/neutrino/agent/codeg"
 MAC_STATE = "/Library/Application Support/Neutrino/agent/state/codeg"
 WIN_STATE = "C:\\ProgramData\\Neutrino\\agent\\state\\codeg"
+MAC_OPENCODE_BIN = "/Library/Application Support/Neutrino/agent/state/opencode/bin"
 
 
 class Platform(AgentPlatform):
@@ -238,6 +240,7 @@ def test_the_service_runs_the_server_alone_from_a_root_only_discarded_environmen
     record = {"account": "ann", "port": 3101, "upstream_port": 41000, "secret": SECRET}
 
     service = hooks.service(config.instances[0], ANN, record)
+    opencode_bin = os.path.join(hooks._platform.agent_var_dir(), "opencode", "bin")
 
     assert service.command == (f"{LINUX_STATE}/server/codeg-server",)
     assert "--supervise" not in service.command
@@ -251,8 +254,8 @@ def test_the_service_runs_the_server_alone_from_a_root_only_discarded_environmen
         "NPM_CONFIG_PREFIX": "/home/ann/.local/share/neutrino/agent/codeg/npm",
         "npm_config_cache": "/home/ann/.local/share/neutrino/agent/codeg/npm_cache",
         "HOME": "/home/ann",
-        "PATH": f"{LINUX_STATE}/node/bin:/home/ann/.local/bin:/home/ann/bin:"
-        "/usr/local/bin:/usr/bin:/bin",
+        "PATH": f"{LINUX_STATE}/node/bin:{opencode_bin}:/home/ann/.local/bin:"
+        "/home/ann/bin:/usr/local/bin:/usr/bin:/bin",
     }
     assert service.umask == "077"
     assert service.is_output_discarded is True
@@ -271,6 +274,7 @@ def test_the_environment_follows_each_system():
         os_name="darwin",
         node_dir=f"{MAC_STATE}/node/bin",
         static_dir=f"{MAC_STATE}/server/web",
+        program_folders=[MAC_OPENCODE_BIN],
     )
     windows = service_environment(
         TOKEN,
@@ -279,6 +283,7 @@ def test_the_environment_follows_each_system():
         os_name="windows",
         node_dir=f"{WIN_STATE}\\node",
         static_dir=f"{WIN_STATE}\\server\\web",
+        program_folders=["C:\\ProgramData\\Neutrino\\agent\\state\\opencode\\bin"],
         join=ntpath.join,
     )
 
@@ -286,8 +291,8 @@ def test_the_environment_follows_each_system():
         "/Users/ann/Library/Application Support/Neutrino/agent/codeg"
     )
     assert mac["PATH"] == (
-        f"{MAC_STATE}/node/bin:/Users/ann/.local/bin:/Users/ann/bin:"
-        "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+        f"{MAC_STATE}/node/bin:{MAC_OPENCODE_BIN}:/Users/ann/.local/bin:"
+        "/Users/ann/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
     )
     assert (
         windows["CODEG_DATA_DIR"]

@@ -3,7 +3,8 @@
 The server bundle and Node.js come down the hub's package stream as the
 module's ``server`` and ``node`` artifacts and land under those directories
 in the module's own, never on a ``PATH``. Each instance runs ``codeg-server``
-as its account, from an environment written from scratch, on a loopback
+as its account, from an environment written from scratch whose ``PATH``
+names the OpenCode module's launcher folder on Linux and macOS, on a loopback
 port the agent picks and keeps in the record, with its data directory
 under the account's home, made as the account, and its output discarded on
 every system; its daily log there is read as the account too. The
@@ -62,6 +63,7 @@ from neutrino_agent.modules.codeg.constants import (
     CODEG_NODE_DIR_NAME,
     CODEG_NPM_CACHE_NAME,
     CODEG_NPM_PREFIX_NAME,
+    CODEG_PATH_PROGRAMS,
     CODEG_RECORD_FIELDS,
     CODEG_SERVER_DIR_NAME,
     CODEG_SERVER_NAMES,
@@ -91,6 +93,7 @@ from neutrino_agent.modules.shared.http_forward import (
 )
 from neutrino_agent.modules.shared.instances import InstanceHooks
 from neutrino_agent.modules.shared.log_tail import account_file_tail, file_tail
+from neutrino_agent.platforms.base import launcher_folders
 
 # The header a request carries the instance token in, and its scheme.
 AUTHORIZATION_HEADER = "authorization"
@@ -123,6 +126,7 @@ def service_environment(
     os_name: str,
     node_dir: str,
     static_dir: str,
+    program_folders=(),
     join=os.path.join,
 ) -> dict:
     """The environment one instance's Codeg runs with, written from scratch.
@@ -134,14 +138,17 @@ def service_environment(
         os_name: The system.
         node_dir: The directory Node's interpreter is in; it leads ``PATH``.
         static_dir: The web UI inside the server artifact.
+        program_folders: The launcher folders ``PATH`` names after Node's
+            directory on Linux and macOS.
         join: How the system joins a path.
 
     Returns:
         Codeg's host, port, token, data directory, static directory and
         port bridge switch, npm's prefix and cache under the data
-        directory, and ``PATH``; on Linux and macOS also ``HOME``. On
-        Windows ``PATH`` is Node's directory, the account's npm directory
-        and its own ``PATH``.
+        directory, and ``PATH``; on Linux and macOS also ``HOME``, and
+        ``PATH`` is Node's directory, the launcher folders, the account's
+        command directories and the system's. On Windows ``PATH`` is Node's
+        directory, the account's npm directory and its own ``PATH``.
     """
     data = data_dir(home, os_name, join)
     environment = {
@@ -160,6 +167,7 @@ def service_environment(
     environment["HOME"] = home
     environment["PATH"] = ":".join(
         [node_dir]
+        + list(program_folders)
         + [join(home, *parts) for parts in CODEG_ACCOUNT_PATH_PARTS]
         + list(CODEG_SYSTEM_PATH[os_name])
     )
@@ -405,6 +413,9 @@ class CodegHooks(InstanceHooks):
             os_name=self._os_name,
             node_dir=self.node_dir,
             static_dir=self.static_dir,
+            program_folders=launcher_folders(
+                self._platform.agent_var_dir(), self._os_name, CODEG_PATH_PROGRAMS
+            ),
             join=self._join,
         )
         return AccountService(

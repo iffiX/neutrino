@@ -21,7 +21,7 @@
 		<key>NPM_CONFIG_PREFIX</key>
 		<string>/Users/ann/Library/Application Support/Neutrino/agent/codeg/npm</string>
 		<key>PATH</key>
-		<string>/Library/Application Support/Neutrino/agent/state/codeg/node/bin:/Users/ann/.local/bin:/Users/ann/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+		<string>/Library/Application Support/Neutrino/agent/state/codeg/node/bin:/Library/Application Support/Neutrino/agent/state/opencode/bin:/Users/ann/.local/bin:/Users/ann/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
 		<key>npm_config_cache</key>
 		<string>/Users/ann/Library/Application Support/Neutrino/agent/codeg/npm_cache</string>
 	</dict>

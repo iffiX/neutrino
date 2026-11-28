@@ -1,5 +1,7 @@
 """Fixed values of the Codeg module."""
 
+from neutrino_agent.modules.opencode.constants import OPENCODE_NAME
+
 # The runner a recipe names, the module's name on the wire, and the title its
 # services carry.
 CODEG_RUNNER = "codeg"
@@ -53,9 +55,11 @@ CODEG_BRIDGE_PORTS_OFF = "off"
 # the account's alone.
 CODEG_UMASK = "077"
 # What a service's PATH holds after Node's directory on Linux and macOS:
-# the account's usual command directories under its home, then the system's
-# own; on Windows the task's script expands the account's npm directory and
-# its own PATH.
+# the launcher folder of each of these command line programs, the account's
+# usual command directories under its home, then the system's own; on
+# Windows the task's script expands the account's npm directory and its own
+# PATH. Codeg runs the OpenCode found there when it holds no copy of its own.
+CODEG_PATH_PROGRAMS = (OPENCODE_NAME,)
 CODEG_ACCOUNT_PATH_PARTS = ((".local", "bin"), ("bin",))
 CODEG_SYSTEM_PATH = {
     "linux": ("/usr/local/bin", "/usr/bin", "/bin"),
