@@ -5,10 +5,11 @@ else would list it. This reads every manifest's feeds through the fetcher,
 every ``DEVICE_MODULE_RELEASES_INTERVAL_S``, into the module releases store the
 version routes read (module_install.md, "Module versions"), each read waiting
 ``DEVICE_MODULE_RELEASES_WAIT_S`` for data at each wait. While a module with a
-feed holds no list, the interval is ``DEVICE_MODULE_RELEASES_RETRY_S``. A
-panel's start reads only when the store lists no version or its last good
-read is the interval old, and otherwise waits out what is left of it. A read
-that fails leaves the last list.
+feed holds no list, the next read comes ``DEVICE_MODULE_RELEASES_RETRY_S``
+after the last, the wait doubling at each read that still leaves one without
+a list, up to ``DEVICE_MODULE_RELEASES_RETRY_MAX_S``. A panel's start counts
+its first wait from the last good read, and reads at once while the store
+lists no version. A read that fails leaves the last list.
 """
 
 import logging
@@ -16,6 +17,7 @@ import threading
 
 from neutrino_hub.modules.devices.constants import (
     DEVICE_MODULE_RELEASES_INTERVAL_S,
+    DEVICE_MODULE_RELEASES_RETRY_MAX_S,
     DEVICE_MODULE_RELEASES_RETRY_S,
     DEVICE_MODULE_RELEASES_WAIT_S,
 )
@@ -38,6 +40,7 @@ class PanelReleaseSampler:
         fetcher=None,
         interval_s: float = DEVICE_MODULE_RELEASES_INTERVAL_S,
         retry_s: float = DEVICE_MODULE_RELEASES_RETRY_S,
+        retry_max_s: float = DEVICE_MODULE_RELEASES_RETRY_MAX_S,
         feed_modules=modules_with_feeds,
     ):
         """
@@ -47,8 +50,10 @@ class PanelReleaseSampler:
                 makes one whose document reads wait
                 ``DEVICE_MODULE_RELEASES_WAIT_S`` for data.
             interval_s: Seconds between reads.
-            retry_s: Seconds between reads while a module with a feed holds
-                no list.
+            retry_s: Seconds before the next read while a module with a
+                feed holds no list, doubled at each read that leaves one
+                without a list.
+            retry_max_s: The most that wait doubles to.
             feed_modules: Returns the modules whose manifests name a feed.
         """
         self._store = store
@@ -62,6 +67,7 @@ class PanelReleaseSampler:
         )
         self._interval_s = interval_s
         self._retry_s = retry_s
+        self._retry_max_s = retry_max_s
         self._feed_modules = feed_modules
         self._is_stopped = threading.Event()
         self._thread: "threading.Thread | None" = None
@@ -93,13 +99,19 @@ class PanelReleaseSampler:
         return True
 
     def _loop(self) -> None:
-        wait_s = self._store.seconds_until_due(self._interval_now())
+        retry_s = self._retry_s
+        wait_s = self._store.seconds_until_due(
+            retry_s if self._is_list_missing() else self._interval_s
+        )
         while not self._is_stopped.wait(wait_s):
             self.read_once()
-            wait_s = self._interval_now()
+            if self._is_list_missing():
+                wait_s = retry_s
+                retry_s = min(retry_s * 2, self._retry_max_s)
+            else:
+                wait_s = self._interval_s
+                retry_s = self._retry_s
 
-    def _interval_now(self) -> float:
-        """The hour while a module with a feed holds no list, else the day."""
-        if self._store.modules_without_list(self._feed_modules()):
-            return self._retry_s
-        return self._interval_s
+    def _is_list_missing(self) -> bool:
+        """Whether a module with a feed holds no list."""
+        return bool(self._store.modules_without_list(self._feed_modules()))

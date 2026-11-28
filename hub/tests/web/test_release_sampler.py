@@ -4,16 +4,24 @@ What these pin: a panel's first start reads; a start inside a day of the last
 good read reads nothing and waits out what is left of the day; a start a day
 later reads; a start over an empty list or an unreadable time reads whatever
 the time says; a read that failed leaves the wait at a whole day; a read
-that leaves a module with a feed holding no list reads again in an hour,
-until every such module holds one; and the feeds are read with a 30 second
-wait for data.
+that leaves a module with a feed holding no list reads again in a minute,
+the wait doubling at each such read up to an hour, until every such module
+holds one; a new hub whose network comes up after the panel's start lists
+the versions within minutes on a fake clock, with one warning per failed
+read; and the feeds are read with a 30 second wait for data.
 """
 
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from neutrino_hub.modules.devices.module_releases import ModuleReleaseStore
+from neutrino_hub.exceptions import DownloadFailedError
+from neutrino_hub.modules.devices import module_releases
+from neutrino_hub.modules.devices.module_releases import (
+    ModuleReleaseReader,
+    ModuleReleaseStore,
+)
 from neutrino_hub.web.release_sampler import PanelReleaseSampler
 
 DAY_S = 24 * 60 * 60
@@ -75,15 +83,16 @@ def panel_start(store, reader, *, feed_modules=only_app, stop=None) -> list:
     return sampler._is_stopped.waits
 
 
-class Rounds:
-    """The sampler's stop event, ending the loop at its third wait."""
+class WaitsUpTo:
+    """The sampler's stop event, ending the loop at a given count of waits."""
 
-    def __init__(self):
+    def __init__(self, count: int):
+        self.count = count
         self.waits: list = []
 
     def wait(self, timeout):
         self.waits.append(timeout)
-        return len(self.waits) >= 3
+        return len(self.waits) >= self.count
 
     def set(self):
         pass
@@ -185,26 +194,178 @@ def test_a_read_that_fails_leaves_the_list_and_waits_the_whole_interval(store):
     assert store.listed_by_key("app", "linux") == LISTED["app"]["linux"]
 
 
+MINUTE_S = 60
 HOUR_S = 60 * 60
 
 
-def test_a_read_that_leaves_a_module_without_a_list_reads_again_in_an_hour(store):
+def test_a_read_that_leaves_a_module_without_a_list_reads_again_in_a_minute(store):
     reader = FillingReader(store)
 
-    waits = panel_start(store, reader, feed_modules=app_and_other, stop=Rounds())
+    waits = panel_start(store, reader, feed_modules=app_and_other, stop=WaitsUpTo(3))
 
-    assert waits == [0.0, HOUR_S, DAY_S]
+    assert waits == [0.0, MINUTE_S, DAY_S]
     assert reader.reads == 2
 
 
-def test_a_start_over_a_module_without_a_list_waits_an_hour_from_the_last_read(store):
-    store.replace(LISTED, read_at=hours_ago(2))
+def test_the_wait_doubles_at_each_read_that_leaves_a_list_missing_up_to_an_hour(
+    store,
+):
+    reader = CountingReader(store)
+
+    waits = panel_start(store, reader, feed_modules=app_and_other, stop=WaitsUpTo(10))
+
+    assert waits == [0.0, 60, 120, 240, 480, 960, 1920, HOUR_S, HOUR_S, HOUR_S]
+    assert reader.reads == 9
+
+
+class GapReader:
+    """The feeds listing app and other, then app alone, then both again."""
+
+    def __init__(self, store):
+        self.store = store
+        self.reads = 0
+
+    def read(self):
+        self.reads += 1
+        listed = dict(LISTED)
+        if self.reads in (1, 2, 4):
+            listed["other"] = LISTED["app"]
+        else:
+            listed["other"] = {"linux": []}
+        self.store.replace(listed)
+        return listed
+
+
+def test_a_list_missing_again_after_a_full_read_waits_a_minute_again(store):
+    reader = GapReader(store)
+
+    waits = panel_start(store, reader, feed_modules=app_and_other, stop=WaitsUpTo(5))
+
+    assert waits == [0.0, DAY_S, DAY_S, MINUTE_S, DAY_S]
+
+
+@pytest.mark.parametrize(
+    ("read_s_ago", "least_wait", "most_wait", "reads"),
+    [(2 * HOUR_S, 0.0, 0.0, 1), (30, 25.0, 30.0, 0)],
+)
+def test_a_start_over_a_module_without_a_list_waits_a_minute_from_the_last_read(
+    store, read_s_ago, least_wait, most_wait, reads
+):
+    store.replace(LISTED, read_at=hours_ago(read_s_ago / HOUR_S))
     reader = CountingReader(store)
 
     waits = panel_start(store, reader, feed_modules=app_and_other)
 
-    assert waits[0] == 0.0
-    assert reader.reads == 1
+    assert least_wait <= waits[0] <= most_wait
+    assert reader.reads == reads
+
+
+GITHUB_DIGEST = "sha256:" + "c" * 64
+
+
+def network_manifest() -> dict:
+    """A module whose one entry reads one GitHub feed."""
+    feed = {
+        "kind": "github",
+        "sources": ["https://api.github.com"],
+        "repository": "acme/app",
+        "tag": "v{version}",
+    }
+    artifact = {
+        "name": "app",
+        "kind": "binary",
+        "file": "app-{version}",
+        "digest": "sha256:" + "a" * 64,
+        "sources": ["https://app.example/{file}"],
+    }
+    entry = {
+        "runner": "app",
+        "install": {
+            "method": "hub",
+            "params": {"version": "1.2.0", "releases": [feed], "artifacts": [artifact]},
+        },
+    }
+    return {"name": "app", "platforms": {"linux": entry}}
+
+
+class Clock:
+    """A fake clock the sampler's waits move forward; it ends the loop at a
+    time."""
+
+    def __init__(self, end_s: float):
+        self.now_s = 0.0
+        self.end_s = end_s
+        self.waits: list = []
+
+    def wait(self, timeout):
+        self.waits.append(timeout)
+        self.now_s += timeout
+        return self.now_s >= self.end_s
+
+    def set(self):
+        pass
+
+
+class BootNetwork:
+    """GitHub as a machine reaches it whose lease comes at ``up_s``: every
+    read before then is unreachable."""
+
+    def __init__(self, clock: Clock, up_s: float):
+        self.clock = clock
+        self.up_s = up_s
+        self.reads_at: list = []
+
+    def fetch_document(self, *, file, sources, parse, headers=None, limit=0):
+        self.reads_at.append(self.clock.now_s)
+        if self.clock.now_s < self.up_s:
+            failure = {
+                "source": sources[0],
+                "reason": "unreachable",
+                "detail": "Temporary failure in name resolution",
+            }
+            raise DownloadFailedError(file, [failure])
+        release = {
+            "tag_name": "v1.3.0",
+            "assets": [{"name": "app-1.3.0", "digest": GITHUB_DIGEST}],
+        }
+        return parse(json.dumps([release]).encode()), sources[0]
+
+
+def test_a_new_hub_whose_network_comes_up_late_lists_the_versions_in_minutes(
+    store, monkeypatch, caplog
+):
+    """module_install.md: a first read before the lease fails every feed, and
+    the list fills at the read after the network comes up, one warning for
+    each failed read."""
+    monkeypatch.setattr(
+        module_releases, "load_module_manifests", lambda: {"app": network_manifest()}
+    )
+    clock = Clock(end_s=DAY_S)
+    network = BootNetwork(clock, up_s=90)
+    sampler = PanelReleaseSampler(store=store, fetcher=object(), feed_modules=only_app)
+    sampler._reader = ModuleReleaseReader(fetcher=network, store=store)
+    sampler._is_stopped = clock
+
+    sampler._loop()
+
+    assert network.reads_at == [0.0, 60.0, 180.0]
+    assert clock.waits == [0.0, 60, 120, DAY_S]
+    assert [item["version"] for item in store.listed_by_key("app", "linux")] == [
+        "1.3.0"
+    ]
+    warnings = [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == module_releases.LOGGER.name
+    ]
+    assert (
+        warnings
+        == [
+            "module versions of app not read: no source served acme/app releases: "
+            "unreachable Temporary failure in name resolution"
+        ]
+        * 2
+    )
 
 
 def test_the_feeds_are_read_with_a_thirty_second_wait_for_data(store):
