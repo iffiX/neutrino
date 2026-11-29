@@ -16,8 +16,8 @@ derives from the instance's secret. A browser's connection stays open across
 requests: each request goes through the checks again, a ``Host`` that is
 not loopback's or the instance's local name answered 421 and an ``Origin``
 that is not the ``Host``'s answered 403, and is passed on unchanged over one
-connection to the page kept for that browser's connection, its body cut at
-its ``Content-Length``; a WebSocket is passed on unchanged and relayed both
+connection to the page kept for that browser's connection, a new one once
+the page ended it, its body cut at its ``Content-Length``; a WebSocket is passed on unchanged and relayed both
 ways until either side closes. A page whose login is a cookie of its own
 with a fixed name gets it renamed both ways: the entry's cookie name toward
 the browser, the page's own toward the page. Every other ``neutrino_``
@@ -325,6 +325,29 @@ def set_no_delay(connection: socket.socket) -> None:
         connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     except OSError:
         return
+
+
+def is_ended(connection: socket.socket) -> bool:
+    """Whether the far side ended a connection that waits between requests.
+
+    Args:
+        connection: The connection, read through with nothing asked of it.
+
+    Returns:
+        True when a read would not wait: the far side ended or reset it, or
+        sent bytes nobody asked for; False while nothing waits to be read.
+    """
+    timeout = connection.gettimeout()
+    connection.settimeout(0)
+    try:
+        connection.recv(1, socket.MSG_PEEK)
+    except BlockingIOError:
+        return False
+    except OSError:
+        return True
+    finally:
+        connection.settimeout(timeout)
+    return True
 
 
 def read_head(client: socket.socket) -> tuple:
@@ -1011,8 +1034,9 @@ class InstanceForwarder:
 
         The connection stays open across requests while both sides allow
         it, each request going through the checks and the module's rule
-        again and on to the page over one connection kept for it. A
-        WebSocket is relayed both ways once passed on. Every connection to
+        again and on to the page over one connection kept for it, a new one
+        once the page ended the kept one. A WebSocket is relayed both ways
+        once passed on. Every connection to
         the page opened for it is closed when it ends. A closed forwarder
         serves nothing, and its close ends the connection.
 
@@ -1147,6 +1171,9 @@ class InstanceForwarder:
                     is_closing=is_ending,
                 )
                 return _CLOSED if is_ending else kept
+        if kept is not None and is_ended(kept.socket):
+            self._close_upstream(kept.socket, opened)
+            kept = None
         is_reused = kept is not None
         if kept is None:
             kept = self._open_reader(opened)

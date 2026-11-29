@@ -14,7 +14,9 @@ instance: it listens on loopback once the hooks say the page is ready,
 trying again while it is not; a token is spent once and what follows is
 the hooks' decision; requests on one browser connection reach the page over
 one kept connection, their heads unchanged and each judged again; a chunked
-body is 411 and a page that does not answer 502; both sockets send at once;
+body is 411 and a page that does not answer 502; a kept connection the
+page ended is replaced before a request with a body goes on it; both
+sockets send at once;
 a WebSocket is relayed both ways; a taken port is reported until it frees;
 a forwarder follows the record fields the hooks name; a page's own fixed
 login cookie is renamed to the entry's name in every ``Set-Cookie`` it
@@ -31,6 +33,7 @@ import base64
 import hashlib
 import hmac
 import os
+import select
 import socket
 import socketserver
 import threading
@@ -340,7 +343,11 @@ def test_32_connections_at_once_all_connect_within_half_a_second():
 
 
 class FakePage(socketserver.ThreadingTCPServer):
-    """An echo of every request, many on one connection, and a WebSocket echo, on loopback."""
+    """An echo of every request, many on one connection, and a WebSocket echo, on loopback.
+
+    After its answer to ``POST /ends``, which keeps the connection open, it
+    ends the connection, as Codeg 0.49.0 does after some answers.
+    """
 
     allow_reuse_address = True
     daemon_threads = True
@@ -396,6 +403,8 @@ class FakePageConnection(socketserver.BaseRequestHandler):
                 + b"\r\n\r\n"
                 + payload
             )
+            if head.startswith(b"POST /ends "):
+                return
 
 
 class DemoHooks:
@@ -813,6 +822,37 @@ def test_a_page_connection_opened_again_is_no_longer_counted():
             assert len(hooks.upstreams) == 2
             assert hooks.upstreams[0] not in forwarder._sockets
             assert hooks.upstreams[1] in forwarder._sockets
+    finally:
+        forwarder.close()
+        page.stop()
+
+
+def test_a_kept_connection_the_page_ended_is_opened_again_for_a_request_with_a_body():
+    """module_template.md: a request with a body cannot be sent again once
+    read, so a kept connection the page ended is replaced before it is sent."""
+    page = FakePage()
+    hooks = DemoHooks(page.port)
+    forwarder = forwarder_for(hooks, free_port())
+    try:
+        forwarder.start()
+        wait_until(lambda: forwarder.is_listening)
+        port = forwarder.port
+        host = f"Host: 127.0.0.1:{port}\r\nCookie: demo=ok"
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as client:
+            client.sendall(
+                f"POST /ends HTTP/1.1\r\n{host}\r\nContent-Length: 2\r\n\r\n{{}}".encode()
+            )
+            first = read_answer(client)
+            wait_until(lambda: select.select([hooks.upstreams[0]], [], [], 0)[0])
+            client.sendall(
+                f"POST /b HTTP/1.1\r\n{host}\r\nContent-Length: 2\r\n\r\nhi".encode()
+            )
+            second = read_answer(client)
+
+        assert first.startswith(b"HTTP/1.1 200")
+        assert second.startswith(b"HTTP/1.1 200") and second.endswith(b"\r\n\r\nhi")
+        assert page.connections == 2
+        assert hooks.upstreams[0] not in forwarder._sockets
     finally:
         forwarder.close()
         page.stop()
