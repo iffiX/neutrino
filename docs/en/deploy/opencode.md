@@ -47,7 +47,7 @@ OpenCode is installed for the system's default account, so the install needs no 
 Before you start, you need a terminal for this account on this system. You can open it on the system itself or from the client, as [Terminal](/en/deploy/terminal) describes.
 
 1. Open a new terminal. A terminal opened before the install keeps its old PATH and cannot find the module's copy.
-1. Run `opencode`. OpenCode opens its interface in the terminal, with an input box in the middle and the current model under it. On the first run, the model is Big Pickle from OpenCode. To use a provider of your own, type `/connect` in the input box and follow the prompts. The provider you choose sets the fees.
+1. Run `opencode`. OpenCode opens its interface in the terminal, with an input box in the middle and the current model under it. On the first run, the model is a free one that comes with OpenCode, whose name changes, for example Seaglass Alpha Free. To use a provider of your own, type `/connect` in the input box and follow the prompts. The provider you choose sets the fees.
 
    ![A terminal running opencode, showing the first-run screen](/guide/zh/deploy_opencode_12_terminal.webp)
 
@@ -65,7 +65,9 @@ This module installs only the command-line program, and the panel has no OpenCod
 
 OpenCode running in a terminal can do anything this account can do, including reading and writing every file of this account.
 
-The hub manages the version, as [Change the version](/en/deploy/on_a_machine#change-the-version) describes. At each start, OpenCode checks npm and shows a notice when a newer version exists. The hub's version list does not always hold that version. To turn the check off, add `"autoupdate": false` to `~/.config/opencode/opencode.json` of this account. `opencode upgrade` and `/update` install OpenCode only through the account's own package managers, such as npm or Homebrew. The module's copy belongs to root, and these commands leave it unchanged.
+The hub manages the version, as [Change the version](/en/deploy/on_a_machine#change-the-version) describes. The module's copy of OpenCode checks for no new version and shows no upgrade notice. `opencode upgrade` and `/update` leave the module's copy unchanged, since it belongs to root.
+
+The OpenCode tab carries **Upgrade only**, and its version list holds 2.x alone. After an upgrade from 1.x to 2, the old sessions are all there. The account's session data no longer works with 1.x, so an older version cannot be installed again.
 
 On Windows, Windows searches the system PATH before the user PATH. So if another copy of OpenCode is on the system PATH, this account runs that copy. To make this account use the module's copy, uninstall the other copy, or remove its folder from the system PATH.
 

@@ -72,6 +72,7 @@ export const APP_GROUPS = [
       },
       { name: "Codex", icon: "codex", link: "/en/deploy/codex" },
       { name: "OpenCode", icon: "opencode", link: "/en/deploy/opencode" },
+      { name: "DeepSeek Harness", icon: "dsh", link: "/en/deploy/dsh" },
     ],
   },
   {

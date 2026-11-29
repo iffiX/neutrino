@@ -43,27 +43,28 @@ description: "微子中枢在这张表里列出面板的每个菜单和对应的
 
 **模块配置** 左边的每一行是一个应用，点开就是它的标签。标签标题后面的两个小标签是来源和种类，含义见[应用的分类](/deploy/app_kinds)。各标签按下表的顺序排列，对应的手册页如下。
 
-| 标签             | 手册页                               |
-| ---------------- | ------------------------------------ |
-| **终端**         | [终端](/deploy/terminal)             |
-| **SSH 服务器**   | [SSH](/deploy/ssh)                   |
-| **远程桌面**     | [远程桌面](/deploy/remote_desktop)   |
-| **文件共享**     | [文件共享](/deploy/file_share)       |
-| **Gitea**        | [Gitea](/deploy/gitea)               |
-| **Ollama**       | [Ollama](/deploy/ollama)             |
-| **ComfyUI**      | [ComfyUI](/deploy/comfyui)           |
-| **VS Code**      | [VS Code](/deploy/vscode)            |
-| **code-server**  | [code-server](/deploy/code_server)   |
-| **CloudCLI**     | [CloudCLI](/deploy/cloudcli)         |
-| **Codeg**        | [Codeg](/deploy/codeg)               |
-| **Claude Code**  | [Claude Code](/deploy/claude_code)   |
-| **Codex**        | [Codex](/deploy/codex)               |
-| **OpenCode**     | [OpenCode](/deploy/opencode)         |
-| **思源笔记**     | [思源笔记](/deploy/siyuan)           |
-| **容器**         | [容器](/deploy/containers)           |
-| **Hermes WebUI** | [Hermes WebUI](/deploy/hermes_webui) |
-| **Ayakaleaf**    | [Ayakaleaf](/deploy/ayakaleaf)       |
-| **AstrBot**      | [AstrBot](/deploy/astrbot)           |
+| 标签                 | 手册页                               |
+| -------------------- | ------------------------------------ |
+| **终端**             | [终端](/deploy/terminal)             |
+| **SSH 服务器**       | [SSH](/deploy/ssh)                   |
+| **远程桌面**         | [远程桌面](/deploy/remote_desktop)   |
+| **文件共享**         | [文件共享](/deploy/file_share)       |
+| **Gitea**            | [Gitea](/deploy/gitea)               |
+| **Ollama**           | [Ollama](/deploy/ollama)             |
+| **ComfyUI**          | [ComfyUI](/deploy/comfyui)           |
+| **VS Code**          | [VS Code](/deploy/vscode)            |
+| **code-server**      | [code-server](/deploy/code_server)   |
+| **CloudCLI**         | [CloudCLI](/deploy/cloudcli)         |
+| **Codeg**            | [Codeg](/deploy/codeg)               |
+| **DeepSeek Harness** | [DeepSeek Harness](/deploy/dsh)      |
+| **Claude Code**      | [Claude Code](/deploy/claude_code)   |
+| **Codex**            | [Codex](/deploy/codex)               |
+| **OpenCode**         | [OpenCode](/deploy/opencode)         |
+| **思源笔记**         | [思源笔记](/deploy/siyuan)           |
+| **容器**             | [容器](/deploy/containers)           |
+| **Hermes WebUI**     | [Hermes WebUI](/deploy/hermes_webui) |
+| **Ayakaleaf**        | [Ayakaleaf](/deploy/ayakaleaf)       |
+| **AstrBot**          | [AstrBot](/deploy/astrbot)           |
 
 ## 外部访问的卡片
 

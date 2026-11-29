@@ -1,11 +1,11 @@
 ---
 title: "一键部署 Codeg"
-description: "微子中枢一键部署 Codeg：一个网页里用 Claude Code、Codex、Gemini，Windows、macOS、Linux 都支持，手机上接着对话。"
+description: "微子中枢一键部署 Codeg：一个网页里用 Claude Code、Codex、OpenCode，Windows、macOS、Linux 都能装，手机上接着聊。"
 ---
 
 # Codeg
 
-Codeg 是 AI 编程工作台。你可以在同一个网页里使用 Claude Code、Codex 和 Gemini，并在另一台设备上继续对话。
+Codeg 是 AI 编程工作台。你可以在同一个网页里使用 Claude Code、Codex、OpenCode 和 Gemini，并在另一台设备上继续对话。
 
 <Facts systems="Linux,Windows,macOS" editions="国际版,国内版" since="0.5.1" />
 
@@ -25,7 +25,9 @@ Codeg 以这个系统的默认账户运行，安装时不用选择账户。如�
 
 ## 安装
 
-Codeg 不包含 AI 工具。开始之前，你要先用你的账户在这个系统上安装要使用的工具，并登录一次。其中两个工具有现成的模块，见 [Claude Code](/deploy/claude_code) 和 [Codex](/deploy/codex)。Claude Code 的安装方法见 [Claude Code 的安装页](https://code.claude.com/docs/en/setup)。
+Codeg 不包含 AI 工具。开始之前，你要先用你的账户在这个系统上安装要使用的工具，并登录一次。其中三个工具有现成的模块，见 [Claude Code](/deploy/claude_code)、[Codex](/deploy/codex) 和 [OpenCode](/deploy/opencode)。
+
+Codeg 直接使用 OpenCode 模块安装的 OpenCode，你不用在 Codeg 里再安装或升级 OpenCode，两边的会话也是同一份。如果 Codeg 提示 OpenCode 版本太旧，那是旧版 Codeg 自己装过的一份，在 Codeg 的设置里升级它也可以，读的还是同一份会话。
 
 1. 在浏览器里打开面板并登录，再到左侧栏的下半部分，点你要安装到的系统。
 1. 在 **模块配置** 区域，按 **+ 添加模块**。在弹窗里勾选 **Codeg** 卡片，卡片亮起后按 **关闭**。
@@ -52,7 +54,7 @@ Codeg 不包含 AI 工具。开始之前，你要先用你的账户在这个系�
 
 开始之前，你要先把手机或电脑加入中枢，见[加入中枢](/access/join)。
 
-打开客户端，进入 **应用** 页，找到 **Codeg (lab)** 这一行，括号里是账户名。按 **使用**。这一行会多出一个本机地址，按钮变成 **停止**、**配置** 和 **打开**。按 **打开**。
+打开客户端，进入 **应用** 页，找到 **Codeg (lab)** 这一行，括号里是账户名。按 **使用**，按钮变成 **停止**、**配置** 和 **打开**。按 **打开**。
 
 ![客户端的应用页，使用按钮标红](/guide/zh/deploy_codeg_40_client_use.webp "按 使用")
 ![这一行有了本机地址，打开按钮标红](/guide/zh/deploy_codeg_41_client_open.webp "按 打开")
@@ -66,7 +68,7 @@ Codeg 不包含 AI 工具。开始之前，你要先用你的账户在这个系�
    ![工作区，红字提示适配器尚未安装，标红](/guide/zh/deploy_codeg_20_workspace.webp "点红字")
    ![设置页的智能体列表](/guide/zh/deploy_codeg_21_agents_settings.webp "智能体页面")
 
-1. 按 **版本状态** 下面的 **安装**。适配器从 npm 官方源下载，需要一两分钟。
+1. 按 **版本状态** 下面的 **安装**。适配器从 npm 官方源下载，通常不到一分钟。如果设置页只显示 HTTP 502，刷新一次页面。
 
    ![智能体的详情，安装按钮标红](/guide/zh/deploy_codeg_22_agent_install.webp)
 

@@ -55,7 +55,7 @@ AI 工具更新快、配置多，有些默认源安装还慢。微子中枢点�
 
 | 用途 | 应用 |
 | --- | --- |
-| AI agent | [Claude Code](https://neutrinohub.net/deploy/claude_code)、[Codex](https://neutrinohub.net/deploy/codex)、[OpenCode](https://neutrinohub.net/deploy/opencode) |
+| AI agent | [Claude Code](https://neutrinohub.net/deploy/claude_code)、[Codex](https://neutrinohub.net/deploy/codex)、[OpenCode](https://neutrinohub.net/deploy/opencode)、[DeepSeek Harness](https://neutrinohub.net/deploy/dsh) |
 | AI harness | [CloudCLI](https://neutrinohub.net/deploy/cloudcli)、[Codeg](https://neutrinohub.net/deploy/codeg) |
 | AI 助手 | [Hermes WebUI](https://neutrinohub.net/deploy/hermes_webui) |
 | AI 聊天机器人 | [AstrBot](https://neutrinohub.net/deploy/astrbot) |

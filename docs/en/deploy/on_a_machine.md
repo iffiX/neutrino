@@ -137,7 +137,7 @@ The app now appears on the client's **Apps** page, with the account name after i
 
 ## Add more accounts
 
-Terminal, SSH server, File share, VS Code, code-server, CloudCLI, Codeg, SiYuan, Claude Code, Codex and OpenCode can add more accounts. The app runs one instance for each account you enable. The default account stays enabled and cannot be cleared. An account must be in **Available accounts** before you enable it; see [Add another account](#add-another-account).
+Terminal, SSH server, File share, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, SiYuan, Claude Code, Codex and OpenCode can add more accounts. The app runs one instance for each account you enable. The default account stays enabled and cannot be cleared. An account must be in **Available accounts** before you enable it; see [Add another account](#add-another-account).
 
 1. Select **Configure**, and the settings open under the tab. Under **Enabled accounts**, the default account lab is already selected and grey. Select the account to add, here dev.
 
@@ -197,7 +197,7 @@ The **Update** button beside it switches straight to the newest version. The new
 
 ![Already on the newest version 4.145.2, with the Update button grey](/guide/en/deploy_on_a_machine_38_updated.webp)
 
-To return to the tested version, select **Follow the tested version** at the top of the dialog. The panel has no switch for automatic updates. Hermes WebUI, File share and Containers on Linux have no version choice, and their dialog shows one version you cannot select. Gitea, Ayakaleaf, AstrBot, Codeg and CloudCLI carry **Upgrade only** on their tab. In their dialog, the versions older than the installed one are grey and cannot be selected; see [App kinds](/en/deploy/app_kinds#upgrade-only).
+To return to the tested version, select **Follow the tested version** at the top of the dialog. The panel has no switch for automatic updates. Hermes WebUI, ComfyUI, DeepSeek Harness, File share and Containers on Linux have no version choice, and their dialog shows one version you cannot select. Gitea, Ayakaleaf, AstrBot, Codeg, CloudCLI and OpenCode carry **Upgrade only** on their tab. In their dialog, the versions older than the installed one are grey and cannot be selected; see [App kinds](/en/deploy/app_kinds#upgrade-only).
 
 ## Uninstall
 

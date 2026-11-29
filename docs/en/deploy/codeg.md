@@ -1,11 +1,11 @@
 ---
 title: "One-click deploy Codeg"
-description: "Neutrino Hub deploys Codeg in one click on Windows, macOS or Linux: Claude Code, Codex and Gemini in one web page that you continue on your phone."
+description: "Neutrino Hub deploys Codeg in one click on Windows, macOS or Linux: Claude Code, Codex and OpenCode in one web page that you continue on your phone."
 ---
 
 # Codeg
 
-Codeg is an AI coding workbench. You can use Claude Code, Codex and Gemini in one web page, and continue a conversation on another device.
+Codeg is an AI coding workbench. You can use Claude Code, Codex, OpenCode and Gemini in one web page, and continue a conversation on another device.
 
 <Facts systems="Linux,Windows,macOS" editions="国际版,国内版" since="0.5.1" />
 
@@ -25,7 +25,9 @@ Codeg runs as the system's default account, so the install needs no account choi
 
 ## Install
 
-Codeg uses the AI tools installed in your account, which are separate programs. Before you start, install the tools you want on this system as your account, and sign in to each of them. Two of the tools have modules of their own, [Claude Code](/en/deploy/claude_code) and [Codex](/en/deploy/codex). For installing Claude Code, see the [Claude Code setup page](https://code.claude.com/docs/en/setup).
+Codeg uses the AI tools installed in your account, which are separate programs. Before you start, install the tools you want on this system as your account, and sign in to each of them. Three of the tools have modules of their own: [Claude Code](/en/deploy/claude_code), [Codex](/en/deploy/codex) and [OpenCode](/en/deploy/opencode).
+
+Codeg runs the OpenCode that the OpenCode module installed, so you install or upgrade no OpenCode inside Codeg, and both share the same sessions. If Codeg reports that OpenCode is too old, that is a copy an older Codeg installed itself. Upgrading it in Codeg's settings is fine, and it reads the same sessions.
 
 1. Open the panel in a browser and sign in. In the lower part of the left sidebar, select the system to install on.
 1. In **Module configuration**, select **+ Add module**. In the dialog, select the **Codeg** card. When the card is highlighted, select **Close**.
@@ -52,7 +54,7 @@ Codeg uses the AI tools installed in your account, which are separate programs. 
 
 Before you start, join your phone or computer to the hub, as [Join the hub](/en/access/join) describes.
 
-In the client, open the **Apps** page and find the **Codeg (lab)** row, where the name in parentheses is the account. Select **Use**, and the row shows a local address with the buttons **Stop**, **Configure** and **Open**. Select **Open**.
+In the client, open the **Apps** page and find the **Codeg (lab)** row, where the name in parentheses is the account. Select **Use**, and the row shows the buttons **Stop**, **Configure** and **Open**. Select **Open**.
 
 ![The client's Apps page with the Use button marked in red](/guide/en/deploy_codeg_40_client_use.webp "Select Use")
 ![The row with a local address, and the Open button marked in red](/guide/en/deploy_codeg_41_client_open.webp "Select Open")
@@ -66,7 +68,7 @@ Codeg communicates with each tool through an adapter, which is a separate progra
    ![The workspace with the red adapter notice marked in red](/guide/en/deploy_codeg_20_workspace.webp "Select the red text")
    ![The agent list on the settings page](/guide/en/deploy_codeg_21_agents_settings.webp "Agents page")
 
-1. Under **Version Status**, select **Install**. The adapter downloads from the official npm registry in a minute or two.
+1. Under **Version Status**, select **Install**. The adapter downloads from the official npm registry, usually in under a minute. If the settings page shows only HTTP 502, reload it.
 
    ![The agent details with the Install button marked in red](/guide/en/deploy_codeg_22_agent_install.webp)
 

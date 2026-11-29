@@ -55,7 +55,7 @@ AI tools change fast, take a lot of setup, and some install slowly from their de
 
 | Use | Apps |
 | --- | --- |
-| AI agents | [Claude Code](https://neutrinohub.net/en/deploy/claude_code), [Codex](https://neutrinohub.net/en/deploy/codex), [OpenCode](https://neutrinohub.net/en/deploy/opencode) |
+| AI agents | [Claude Code](https://neutrinohub.net/en/deploy/claude_code), [Codex](https://neutrinohub.net/en/deploy/codex), [OpenCode](https://neutrinohub.net/en/deploy/opencode), [DeepSeek Harness](https://neutrinohub.net/en/deploy/dsh) |
 | AI harnesses | [CloudCLI](https://neutrinohub.net/en/deploy/cloudcli), [Codeg](https://neutrinohub.net/en/deploy/codeg) |
 | AI assistants | [Hermes WebUI](https://neutrinohub.net/en/deploy/hermes_webui) |
 | AI chat bots | [AstrBot](https://neutrinohub.net/en/deploy/astrbot) |

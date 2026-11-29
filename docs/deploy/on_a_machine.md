@@ -141,7 +141,7 @@ Ayakaleaf 第一次启动的时间较长，这段时间也有 **取消** 按钮�
 
 ## 添加更多账户
 
-终端、SSH 服务器、文件共享、VS Code、code-server、CloudCLI、Codeg、思源笔记、Claude Code、Codex 和 OpenCode 可以添加更多账户。每启用一个账户，应用就以这个账户运行一个实例。默认账户一直启用，不能取消。要添加的账户先要出现在 **可用账户** 里，见[再添加一个账户](#再添加一个账户)。
+终端、SSH 服务器、文件共享、VS Code、code-server、CloudCLI、Codeg、DeepSeek Harness、思源笔记、Claude Code、Codex 和 OpenCode 可以添加更多账户。每启用一个账户，应用就以这个账户运行一个实例。默认账户一直启用，不能取消。要添加的账户先要出现在 **可用账户** 里，见[再添加一个账户](#再添加一个账户)。
 
 1. 按 **配置**，下面会展开设置。在 **启用的账户** 里，默认账户 lab 已经勾选，是灰色的。勾选你要添加的账户，这里勾选 dev。
 
@@ -205,7 +205,7 @@ Ayakaleaf 第一次启动的时间较长，这段时间也有 **取消** 按钮�
 
 如果你要回到测试过的版本，在弹窗里点最上面的 **跟随已测试的版本**。面板没有自动更新的开关。
 
-Hermes WebUI、文件共享和 Linux 上的容器不能选择版本，弹窗里只有一个无法点击的版本。Gitea、Ayakaleaf、AstrBot、Codeg 和 CloudCLI 的标签上有 **只能升级**，弹窗里比当前版本旧的版本是灰色的，不能选，见[应用的分类](/deploy/app_kinds#只能升级)。
+Hermes WebUI、ComfyUI、DeepSeek Harness、文件共享和 Linux 上的容器不能选择版本，弹窗里只有一个无法点击的版本。Gitea、Ayakaleaf、AstrBot、Codeg、CloudCLI 和 OpenCode 的标签上有 **只能升级**，弹窗里比当前版本旧的版本是灰色的，不能选，见[应用的分类](/deploy/app_kinds#只能升级)。
 
 ## 卸载
 

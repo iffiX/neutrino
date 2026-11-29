@@ -50,7 +50,7 @@ At install the hub sets **Runs on** from the system's graphics cards. An NVIDIA 
 
 Before you start, join your phone or computer to the hub, as [Join the hub](/en/access/join) describes.
 
-In the client, open the **Apps** page and find the **ComfyUI** row. Select **Use**, and the row shows a local address with the buttons **Stop**, **Configure** and **Open**. Select **Open**.
+In the client, open the **Apps** page and find the **ComfyUI** row. Select **Use**, and the row shows the buttons **Stop**, **Configure** and **Open**. Select **Open**.
 
 ![The client's Apps page with the Use button of the ComfyUI row marked in red](/guide/en/deploy_comfyui_40_client_use.webp "Select Use")
 ![The row with a local address, and the Open button marked in red](/guide/en/deploy_comfyui_41_client_open.webp "Select Open")

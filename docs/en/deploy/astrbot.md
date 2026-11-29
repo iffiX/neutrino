@@ -55,7 +55,7 @@ AstrBot follows the default account's **AI tools use the hub's gateway** switch.
 
 Join your phone or computer to the hub first, as [Join the hub](/en/access/join) describes.
 
-1. In the client, open the **Apps** page and find the **AstrBot** row. Select **Use**, and the row shows a local address with the buttons **Stop**, **Configure** and **Open**. Select **Open**.
+1. In the client, open the **Apps** page and find the **AstrBot** row. Select **Use**, and the row shows the buttons **Stop**, **Configure** and **Open**. Select **Open**.
 
    ![The client's Apps page with the Use button marked in red](/guide/en/deploy_astrbot_40_client_use.webp "Select Use")
    ![The row with a local address, and the Open button marked in red](/guide/en/deploy_astrbot_41_client_open.webp "Select Open")

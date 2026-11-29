@@ -482,6 +482,14 @@ Mac 上安装了 Apple 命令行工具后，Gitea 仍找不到 git。安装开�
 
 npm 安装失败，后面显示原因。按原因处理后，再按 **应用 CloudCLI**。
 
+### `dsh_npm_install_failed`、`dsh_install_out_of_memory`
+
+npm 为这个账户安装 DeepSeek Harness 失败，或者安装时内存用完了，后面显示原因。按原因处理或腾出内存后，再按 **应用 DeepSeek Harness**。
+
+### `dsh_gateway_failed`
+
+被控端没能改动这个账户 `~/.dsh` 里的网关设置，后面显示原因。按原因处理后，关闭 **AI 工具使用中枢网关** 再打开。
+
 ### `cloudcli_native_module_failed`
 
 一个预编译文件下载失败。确认这个系统能访问 GitHub，再按 **应用 CloudCLI**。

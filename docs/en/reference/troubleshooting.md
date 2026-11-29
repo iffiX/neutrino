@@ -482,6 +482,14 @@ Microsoft's terms are not accepted on this system yet. On the **VS Code** tab, s
 
 The npm install failed, and the message shows why. Fix the cause, then select **Apply CloudCLI**.
 
+### `dsh_npm_install_failed`, `dsh_install_out_of_memory`
+
+npm failed to install DeepSeek Harness for this account, or the system ran out of memory during the install; the reason follows. Fix the cause or free memory, then select **Apply DeepSeek Harness** again.
+
+### `dsh_gateway_failed`
+
+The agent could not change the gateway settings in this account's `~/.dsh`; the reason follows. Fix the cause, then turn **AI tools use the hub's gateway** off and on again.
+
 ### `cloudcli_native_module_failed`
 
 A prebuilt file failed to download. Check that this system can reach GitHub, then select **Apply CloudCLI**.

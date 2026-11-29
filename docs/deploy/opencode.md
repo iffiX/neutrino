@@ -47,7 +47,7 @@ OpenCode 安装给这个系统的默认账户，安装时不用选择账户。�
 开始之前，你要能打开这个系统上这个账户的终端。你可以在这个系统上直接打开终端，也可以从客户端打开，见[终端](/deploy/terminal)。
 
 1. 打开一个新的终端。安装之前已经打开的终端还是原来的 PATH，找不到模块安装的副本，所以要新开一个。
-1. 运行 `opencode`。OpenCode 在终端里打开它的界面，中间是输入框，输入框下面显示当前的模型。第一次运行时，模型是 OpenCode 提供的 Big Pickle。如果你要使用自己的服务商，在输入框里输入 `/connect`，按提示添加服务商。费用由你选择的服务商决定。
+1. 运行 `opencode`。OpenCode 在终端里打开它的界面，中间是输入框，输入框下面显示当前的模型。第一次运行时，模型是 OpenCode 自带的免费模型，名字会变，比如 Seaglass Alpha Free。如果你要使用自己的服务商，在输入框里输入 `/connect`，按提示添加服务商。费用由你选择的服务商决定。
 
    ![终端里运行 opencode，显示第一次运行的画面](/guide/zh/deploy_opencode_12_terminal.webp)
 
@@ -65,7 +65,9 @@ OpenCode 安装给这个系统的默认账户，安装时不用选择账户。�
 
 在终端里运行的 OpenCode 能做这个账户能做的一切，包括读写这个账户的所有文件。
 
-版本由中枢管理，换版本的步骤见[换版本](/deploy/on_a_machine#换版本)。OpenCode 每次启动时查看 npm 上的新版本，有新版本时显示提示，这个版本不一定在中枢的版本列表里。如果你要关闭这项检查，在 `opencode.json` 里写入 `"autoupdate": false`。`opencode upgrade` 和 `/update` 这两个升级命令，只用这个账户自己的包管理器安装 OpenCode，比如 npm 和 Homebrew。模块安装的副本属于 root，这两个命令不改动它。
+版本由中枢管理，换版本的步骤见[换版本](/deploy/on_a_machine#换版本)。模块安装的 OpenCode 不检查新版本，也不显示升级提示。`opencode upgrade` 和 `/update` 不改动模块安装的副本，它属于 root。
+
+OpenCode 的标签上有 **只能升级**，版本列表里只有 2.x。从 1.x 升到 2 后，原来的会话都还在，但这个账户的会话数据不能再给 1.x 用，所以不能换回更旧的版本。
 
 在 Windows 上，如果另一份 OpenCode 在系统 PATH 里，这个账户运行的是那一份，因为 Windows 先找系统 PATH，再找用户 PATH。如果你要让这个账户使用模块安装的副本，先卸载那一份，或者把它的目录从系统 PATH 里删除。
 

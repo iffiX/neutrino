@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent / "en"
 SKIP = {"index.md", "app.md"}
-EXPECTED_PAGES = 63
+EXPECTED_PAGES = 64
 
 VALUE_MIN, VALUE_MAX = 6, 45
 # The search description: its subject, its longest length, and words it never holds.
@@ -56,7 +56,7 @@ APP_PAGES = {
     f"deploy/{name}.md"
     for name in (
         "cloudcli codeg hermes_webui vscode code_server terminal ssh gitea "
-        "ayakaleaf siyuan remote_desktop file_share containers claude_code codex opencode ollama astrbot comfyui"
+        "ayakaleaf siyuan remote_desktop file_share containers claude_code codex opencode ollama astrbot comfyui dsh"
     ).split()
 }
 APP_HEADINGS = ["Supported systems", "Install", "Use", "Share", "Risks and limits", "Settings", "Uninstall"]
@@ -69,6 +69,7 @@ BANNED_WORDS = [
     "we", "us", "our", "let's", "I", "click", "clicks", "once", "VPN", "Moreover", "Furthermore",
     "Additionally", "Firstly", "Secondly", "Ultimately",
 ]
+PRODUCT_NAMES = ["DeepSeek Harness"]
 BANNED_PHRASES = [
     "note that", "it is worth noting", "keep in mind", "at the moment", "for now", "in order to",
     "e.g.", "i.e.", "etc.", "and/or", "navigate to", "In conclusion", "In short", "as mentioned",
@@ -246,6 +247,9 @@ def check_page(relative: str, text: str) -> dict:
     text_prose = "\n".join(
         prose(line) for line in rest if not line.lstrip().startswith(("![", "<", "```", "|---"))
     )
+    # Product names that hold a banned word are names, not prose.
+    for name in PRODUCT_NAMES:
+        text_prose = text_prose.replace(name, "")
     for found in sorted(set(BANNED_WORD.findall(text_prose))):
         failures.append(f"banned word: {found}")
     lowered = text_prose.lower()

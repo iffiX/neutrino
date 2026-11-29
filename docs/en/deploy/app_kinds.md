@@ -13,16 +13,16 @@ On a system's page, select a module in **Module configuration**. The two chips f
 ![The Module configuration area of a system's page, with two chips after the Terminal tab's title](/guide/en/deploy_app_kinds_00_page.webp "Module configuration")
 ![The Terminal tab's title, with Built-in boxed in red, then Account service and the running state](/guide/en/deploy_app_kinds_01_chips.webp "Source and kind")
 
-The modules in **Module configuration** appear in this order: Terminal, SSH server, Remote desktop, File share, Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, Claude Code, Codex, OpenCode, SiYuan, Containers, Hermes WebUI, Ayakaleaf, AstrBot.
+The modules in **Module configuration** appear in this order. First come Terminal, SSH server, Remote desktop, File share, Gitea, Ollama and ComfyUI. Next are VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, Claude Code, Codex and OpenCode. Last are SiYuan, Containers, Hermes WebUI, Ayakaleaf and AstrBot.
 
 ## Source
 
-| Source        | Meaning                                                                                                                                             | Modules                                                                                                                              |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| **Built-in**  | Installed with the agent, which manages it                                                                                                          | Terminal, SSH server, Remote desktop                                                                                                 |
-| **System**    | Managed by the operating system: installed through its package manager, or a service the system includes. Software you installed earlier counts too | File share; Containers on Linux                                                                                                      |
-| **Upstream**  | The hub downloads it from the publisher and decides the version                                                                                     | Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, SiYuan, Claude Code, Codex, OpenCode; Containers on Windows and macOS |
-| **Container** | An image that Podman in the Containers module pulls                                                                                                 | Hermes WebUI, Ayakaleaf, AstrBot                                                                                                     |
+| Source        | Meaning                                                                                                                                             | Modules                                                                                                                                                |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Built-in**  | Installed with the agent, which manages it                                                                                                          | Terminal, SSH server, Remote desktop                                                                                                                   |
+| **System**    | Managed by the operating system: installed through its package manager, or a service the system includes. Software you installed earlier counts too | File share; Containers on Linux                                                                                                                        |
+| **Upstream**  | The hub downloads it from the publisher and decides the version                                                                                     | Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, SiYuan, Claude Code, Codex, OpenCode, DeepSeek Harness; Containers on Windows and macOS |
+| **Container** | An image that Podman in the Containers module pulls                                                                                                 | Hermes WebUI, Ayakaleaf, AstrBot                                                                                                                       |
 
 The system's package manager upgrades and uninstalls software whose source is **System**, whether or not Neutrino Hub installed it.
 
@@ -33,14 +33,14 @@ If the system already has software of the same name that you installed yourself,
 | Kind                | Meaning                                                                                                      | Modules                                                                                          |
 | ------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
 | **System service**  | One copy runs for the whole system, as the module's own service account, as root or SYSTEM, or in containers | Remote desktop, File share, Containers, Ollama, ComfyUI, Gitea, Hermes WebUI, Ayakaleaf, AstrBot |
-| **Account service** | One copy runs for each enabled account, as that account                                                      | Terminal, SSH server, VS Code, code-server, CloudCLI, Codeg, SiYuan                              |
+| **Account service** | One copy runs for each enabled account, as that account                                                      | Terminal, SSH server, VS Code, code-server, CloudCLI, Codeg, SiYuan, DeepSeek Harness            |
 | **Program**         | Has no Start or Stop, and runs only when you run it, as you                                                  | Claude Code, Codex, OpenCode                                                                     |
 
 The agent runs Terminal, SSH server and Remote desktop, so their tabs have no **Start** button, and they still show their kind.
 
 ## Upgrade only
 
-The tabs of Gitea, Ayakaleaf, AstrBot, Codeg and CloudCLI show a third chip, **Upgrade only**. After an upgrade, the data of these apps cannot go back to an older version. In the **Install another version…** list, versions older than the installed one are therefore grey and cannot be selected.
+The tabs of Gitea, Ayakaleaf, AstrBot, Codeg, CloudCLI, OpenCode and DeepSeek Harness show a third chip, **Upgrade only**. After an upgrade, the data of these apps cannot go back to an older version. In the **Install another version…** list, versions older than the installed one are therefore grey and cannot be selected.
 
 ## Install file types
 
@@ -54,7 +54,7 @@ The agent places software according to the type of its install file, and the pan
 | Virtual machine image | `tar_zst`, `raw_zst`                           | Downloaded by the hub and placed unchanged in the module's program folder, where Podman creates the virtual machine from it         | Containers on Windows and macOS                                                                                                                    |
 | Container image       | `image`                                        | Pulled from a registry by Podman on the system                                                                                      | Hermes WebUI, Ayakaleaf, AstrBot                                                                                                                   |
 | Single program file   | `binary`                                       | Keeps the publisher's original file and adds execute permission                                                                     | Gitea                                                                                                                                              |
-| npm package           | `npm`                                          | Installed with npm, as the account, into the account's data folder                                                                  | CloudCLI                                                                                                                                           |
+| npm package           | `npm`                                          | Installed with npm, as the account, into the account's data folder                                                                  | CloudCLI, DeepSeek Harness                                                                                                                         |
 
 ## Install locations
 

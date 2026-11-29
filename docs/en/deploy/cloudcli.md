@@ -67,7 +67,7 @@ If the npm step fails, the tab shows the reason, such as an address that cannot 
 
 Before you start, join your phone or computer to the hub, as [Join the hub](/en/access/join) describes.
 
-In the client, open the **Apps** page and find the **CloudCLI (lab)** row, where the name in parentheses is the account. Select **Use**, and the row shows a local address with the buttons **Stop**, **Configure** and **Open**. Select **Open**.
+In the client, open the **Apps** page and find the **CloudCLI (lab)** row, where the name in parentheses is the account. Select **Use**, and the row shows the buttons **Stop**, **Configure** and **Open**. Select **Open**.
 
 ![The client's Apps page with the Use button marked in red](/guide/en/deploy_cloudcli_40_client_use.webp "Select Use")
 ![The row with a local address, and the Open button marked in red](/guide/en/deploy_cloudcli_41_client_open.webp "Select Open")
