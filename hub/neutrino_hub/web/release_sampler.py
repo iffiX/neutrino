@@ -3,7 +3,8 @@
 A publisher's new release is no write anybody makes on the hub, so nothing
 else would list it. This reads every manifest's feeds through the fetcher,
 every ``DEVICE_MODULE_RELEASES_INTERVAL_S``, into the module releases store the
-version routes read (module_install.md, "Module versions"), each read waiting
+version routes read (module_install.md, "Module versions"), every module at
+once and each module's lists written as its read ends, each read waiting
 ``DEVICE_MODULE_RELEASES_WAIT_S`` for data at each wait. While a module with a
 feed holds no list, the next read comes ``DEVICE_MODULE_RELEASES_RETRY_S``
 after the last, the wait doubling at each read that still leaves one without

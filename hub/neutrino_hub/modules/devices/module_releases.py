@@ -23,13 +23,17 @@ software, which the machine reports with ``has_package_mark`` false in its
 details, has one version too, the one the machine reports, locked.
 
 The parsers are pure functions of a feed's answer; the store reads and
-writes the file; the reader drives the fetcher over every manifest.
+writes the file; the reader drives the fetcher over every manifest, every
+module on a thread of its own, and writes each module's lists as its read
+ends.
 """
 
 import hashlib
 import json
 import logging
+import queue
 import re
+import threading
 import urllib.parse
 from datetime import datetime, timezone
 
@@ -739,12 +743,14 @@ class ModuleReleaseReader:
         self._answers: dict = {}
 
     def read(self) -> dict:
-        """Read every feed once and write what it listed.
+        """Read every feed once, every module at once, and write each module's lists as its read ends.
 
-        An entry whose feeds cannot be read keeps nothing new; the store is
-        written with every entry that read, the others as they were. A read
-        in which no entry read writes nothing, so the time of the last good
-        read stands.
+        Each module with an entry that is not locked is read on a thread of
+        its own, and the caller's thread alone writes the store: the whole
+        file, each time a module's read ends with an entry that read, every
+        module not read yet as the file held it. An entry whose feeds cannot
+        be read keeps nothing new. A read in which no entry read writes
+        nothing, so the time of the last good read stands.
 
         Returns:
             Module to platform key to its version list, as kept.
@@ -753,20 +759,35 @@ class ModuleReleaseReader:
         previous = held.get("modules") or {}
         previous_feeds = held.get("feeds") or {}
         self._answers = {}
+        manifests = {
+            name: manifest
+            for name, manifest in load_module_manifests().items()
+            if any(
+                not is_locked(manifest, entry)
+                for entry in (manifest.get("platforms") or {}).values()
+            )
+        }
+        done: queue.Queue = queue.Queue()
+        for manifest in manifests.values():
+            threading.Thread(
+                target=self._read_module,
+                args=(manifest, done),
+                name=f"releases_{manifest['name']}",
+                daemon=True,
+            ).start()
         modules: dict = {}
         feeds: dict = {}
-        warned: set = set()
-        is_any_read = False
-        for name, manifest in load_module_manifests().items():
-            for platform_key, entry in (manifest.get("platforms") or {}).items():
-                if is_locked(manifest, entry):
-                    continue
-                try:
-                    listed = self.read_entry(manifest, entry)
-                except (DownloadFailedError, ValueError, OSError) as error:
-                    said = _failure_words(error)
-                    if (name, said) not in warned:
-                        warned.add((name, said))
+        unread = set(manifests)
+        for _ in manifests:
+            name, answers = done.get()
+            unread.discard(name)
+            warned: set = set()
+            is_any_read = False
+            for platform_key, listed in answers.items():
+                if isinstance(listed, Exception):
+                    said = _failure_words(listed)
+                    if said not in warned:
+                        warned.add(said)
                         LOGGER.warning("module versions of %s not read: %s", name, said)
                     kept = (previous.get(name) or {}).get(platform_key)
                     kept_feeds = (previous_feeds.get(name) or {}).get(platform_key)
@@ -774,14 +795,36 @@ class ModuleReleaseReader:
                         modules.setdefault(name, {})[platform_key] = kept
                         feeds.setdefault(name, {})[platform_key] = kept_feeds
                     continue
+                entry = manifests[name]["platforms"][platform_key]
                 modules.setdefault(name, {})[platform_key] = listed
                 feeds.setdefault(name, {})[platform_key] = list(
                     entry_params(entry).get("releases") or []
                 )
                 is_any_read = True
-        if is_any_read:
-            self._store.replace(modules, feeds=feeds)
+            if is_any_read:
+                self._store.replace(
+                    {**_held_by(previous, unread), **modules},
+                    feeds={**_held_by(previous_feeds, unread), **feeds},
+                )
         return modules
+
+    def _read_module(self, manifest: dict, done: queue.Queue) -> None:
+        """Read each entry of one module that is not locked, on the module's thread.
+
+        Hands the read ``(name, {platform key: version list or the
+        failure})`` when it ends, however it ends.
+        """
+        answers: dict = {}
+        try:
+            for platform_key, entry in (manifest.get("platforms") or {}).items():
+                if is_locked(manifest, entry):
+                    continue
+                try:
+                    answers[platform_key] = self.read_entry(manifest, entry)
+                except (DownloadFailedError, ValueError, OSError) as error:
+                    answers[platform_key] = error
+        finally:
+            done.put((manifest["name"], answers))
 
     def read_entry(self, manifest: dict, entry: dict) -> list:
         """One entry's version list, from its feeds.
@@ -988,6 +1031,11 @@ def _failure_words(error: Exception) -> str:
         for item in error.params["sources"]
     ]
     return f"{error}: {', '.join(reasons)}" if reasons else str(error)
+
+
+def _held_by(held: dict, names: set) -> dict:
+    """What a store's mapping holds for the named modules alone."""
+    return {name: held[name] for name in names if name in held}
 
 
 def _feed_repository(artifact: dict, feeds: list) -> str:

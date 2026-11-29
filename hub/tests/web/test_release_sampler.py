@@ -334,9 +334,9 @@ class BootNetwork:
 def test_a_new_hub_whose_network_comes_up_late_lists_the_versions_in_minutes(
     store, monkeypatch, caplog
 ):
-    """module_install.md: a first read before the lease fails every feed, and
-    the list fills at the read after the network comes up, one warning for
-    each failed read."""
+    """module_install.md: a read before the network is up fails every feed,
+    and the list fills at the read after the network comes up, one warning
+    for each failed read."""
     monkeypatch.setattr(
         module_releases, "load_module_manifests", lambda: {"app": network_manifest()}
     )

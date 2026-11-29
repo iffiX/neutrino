@@ -19,11 +19,15 @@ machine reports, and a report with no such field naming none. A list read
 from feeds other than the ones its entry names now, or kept in a file that
 names no feeds, listing no version and making the next read due at once,
 and a failed read of the new feeds keeping the old list with its old feeds.
+A module's list written while another module's read still waits, that one
+keeping the list the file held.
 """
 
 import copy
 import hashlib
 import json
+import threading
+import time
 
 import pytest
 
@@ -424,6 +428,60 @@ def test_a_first_read_in_which_no_feed_answers_writes_no_time(tmp_path, monkeypa
 
     assert store.read_at() == ""
     assert store.seconds_until_due(100.0) == 0.0
+
+
+def named_manifest(name: str) -> dict:
+    """The module of :func:`app_manifest` named ``name``, reading the feed of ``acme/<name>``."""
+    manifest = copy.deepcopy(app_manifest())
+    manifest["name"] = name
+    entry = manifest["platforms"]["linux"]
+    entry["install"]["params"]["releases"][0]["repository"] = f"acme/{name}"
+    return manifest
+
+
+class HeldFeed:
+    """GitHub listing 1.3.0 for every repository, one of them only once let go."""
+
+    def __init__(self, held: str):
+        self.held = held
+        self.release = threading.Event()
+
+    def fetch_document(self, *, file, sources, parse, headers=None, limit=0):
+        if file.startswith(f"{self.held} "):
+            assert self.release.wait(10)
+        release = {"tag_name": "v1.3.0", "assets": []}
+        return parse(json.dumps([release]).encode()), sources[0]
+
+
+def listed_versions(store: ModuleReleaseStore, module: str) -> list:
+    return [item["version"] for item in store.listed_by_key(module, "linux")]
+
+
+def test_a_module_s_list_is_written_while_another_module_s_read_waits(
+    tmp_path, monkeypatch
+):
+    """module_install.md: a slow feed holds back no other module's list, and a
+    module not read yet keeps what the file held."""
+    manifests = {name: named_manifest(name) for name in ("slow", "fast")}
+    monkeypatch.setattr(module_releases, "load_module_manifests", lambda: manifests)
+    store = ModuleReleaseStore(path=tmp_path / "module_releases.json")
+    store.replace({"slow": {"linux": [{"version": "1.0.0", "artifacts": {}}]}})
+    feed = HeldFeed("acme/slow")
+    reading = threading.Thread(
+        target=ModuleReleaseReader(fetcher=feed, store=store).read
+    )
+
+    reading.start()
+    deadline = time.monotonic() + 5
+    while not listed_versions(store, "fast") and time.monotonic() < deadline:
+        time.sleep(0.01)
+    while_slow_waits = {name: listed_versions(store, name) for name in ("slow", "fast")}
+    feed.release.set()
+    reading.join(10)
+
+    assert while_slow_waits == {"slow": ["1.0.0"], "fast": ["1.3.0"]}
+    assert listed_versions(store, "slow") == ["1.3.0"]
+    assert listed_versions(store, "fast") == ["1.3.0"]
 
 
 def test_an_index_digest_is_the_sha256_of_the_bytes_served():
