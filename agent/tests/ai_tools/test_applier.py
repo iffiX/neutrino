@@ -12,7 +12,8 @@ no login is ``credential_missing`` and the login it was switched with is
 kept, root's own, for the switch back; a refusing account does not stop the
 next; the report while the section's steps run keeps the last result of
 each account whose step has not run; the report before any state is the
-accounts whose records stand; and
+accounts whose records stand, and after a start an account whose first
+switch runs has no line until its step ends; and
 the switch back before the agent goes takes every account. cc-switch is
 fetched from the hub by the artifact the section names when no copy is
 there or its version is not the section's, and a copy of that version is
@@ -386,6 +387,33 @@ def test_the_report_before_any_state_is_the_accounts_whose_records_stand(
             }
         ]
     }
+
+
+def test_after_a_start_an_account_whose_first_switch_runs_is_not_reported_switched(
+    tmp_path, binary
+):
+    """ai_tools.md: the accounts whose records stand when a state arrives read
+    switched, and an account whose step runs has no line until it ends."""
+    applier, platform = make(
+        tmp_path, binary, homes={"ann": "/home/ann", "bob": "/home/bob"}
+    )
+    applier.apply(section("ann"), "h1")
+    restarted = AiToolsApplier(platform=platform, log=lambda line: None)
+    seen = []
+    run = platform.run_as_account
+
+    def run_and_look(account, argv, **kwargs):
+        if account == "bob":
+            seen.append(states(restarted))
+        return run(account, argv, **kwargs)
+
+    platform.run_as_account = run_and_look
+
+    restarted.apply(section("bob", "ann"), "h2")
+
+    assert seen
+    assert all(view == {"ann": ("switched", "")} for view in seen)
+    assert states(restarted) == {"ann": ("switched", ""), "bob": ("switched", "")}
 
 
 def test_the_switch_back_before_the_agent_goes_takes_every_account(tmp_path, binary):

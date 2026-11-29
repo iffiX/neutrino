@@ -140,7 +140,9 @@ class AiToolsApplier:
         section names is there, then one ``tools {account}`` per account
         the section names, then one per account it switched that the
         section no longer names. Each step puts its account's result in the
-        report as it ends.
+        report as it ends; until then the account keeps its last result,
+        which after the agent's start is switched for an account whose
+        records stand now.
 
         Args:
             section: The state's ``ai_tools``; anything but a dict plans
@@ -161,12 +163,17 @@ class AiToolsApplier:
                 if isinstance(entry, dict) and str(entry.get("account", "") or ""):
                     named.append(entry)
         names = [str(entry["account"]) for entry in named]
-        leaving = [name for name in self.switched_accounts() if name not in names]
+        switched = self.switched_accounts()
+        leaving = [name for name in switched if name not in names]
         results: dict = {}
-        if not names and not leaving:
-            with self._lock:
+        with self._lock:
+            if not names and not leaving:
                 self._results = []
-            return []
+                return []
+            if self._results is None:
+                self._results = [
+                    result(account, AI_TOOLS_STATE_SWITCHED) for account in switched
+                ]
         version = str(section.get("cc_switch_version", "") or "")
         if not is_enabled and os.path.isfile(self._binary):
             version = ""
@@ -244,10 +251,11 @@ class AiToolsApplier:
 
         Returns:
             ``{accounts: [{account, state, code, params, has_records}]}``:
-            the results of the last state applied, or, before one was
-            applied since the agent started, every account whose records
-            stand, as switched; ``has_records`` read from the records at
-            this moment.
+            the results of the last state applied, or, before a state
+            arrived since the agent started, every account whose records
+            stand, as switched; from a state's arrival each account whose
+            records stood then, as switched, until its step ends;
+            ``has_records`` read from the records at this moment.
         """
         with self._lock:
             held = self._results
