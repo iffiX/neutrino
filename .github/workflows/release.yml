@@ -609,7 +609,8 @@ jobs:
   # The Android app: the release build on a tag, signed with the project's
   # key and checked against its certificate; the debug build otherwise. The
   # arm64-v8a apk is the one published; the x86_64 apk of the same build is
-  # installed and launched once in an emulator.
+  # installed and launched once in an emulator, and kept as the artifact
+  # test_client_android_x86_64 for emulator tests, never a release file.
   client_android:
     name: client .apk (Android)
     if: inputs.editions != 'cn'
@@ -702,6 +703,12 @@ jobs:
         with:
           name: client_android
           path: dist/*-android.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: test_client_android_x86_64
+          path: dist/*-android-x86_64.apk
           if-no-files-found: error
 
   # The iOS app, unsigned: each person signs their own copy.
@@ -826,9 +833,10 @@ jobs:
           mkdir collected
           for artifact in artifacts/*/; do
             case "$(basename "$artifact")" in
-              # A check's evidence is no release file, and the Go programs
-              # ride inside the packages, named alike for every target.
-              check_* | go_*) continue ;;
+              # A check's evidence and a test build are no release files, and
+              # the Go programs ride inside the packages, named alike for
+              # every target.
+              check_* | go_* | test_*) continue ;;
             esac
             for file in "$artifact"*; do
               if [ -e "collected/$(basename "$file")" ]; then
