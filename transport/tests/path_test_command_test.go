@@ -247,6 +247,37 @@ func TestALiveSessionMovesOffAPathNoCandidateHolds(t *testing.T) {
 	}
 }
 
+func TestAFrameWrittenBeforeAMovesHelloGoesOnTheSessionMovedOff(t *testing.T) {
+	dir := shortTempDir(t)
+	hub := startHub(t, dir, freePort(t))
+	client, binding, psk := joinedClient(t, dir, hub, "t9", []map[string]any{{"address": hub.address(), "path": "direct"}})
+	client.python.waitEvent("session_open")
+	hello := map[string]any{"type": "hello", "protocol": knock.PROTOCOL, "role": "client", "id": binding, "name": "c", "software": "neutrino_client/0.7.0"}
+	client.python.frame(hello, "binding", binding)
+	_, movedOff := hub.welcomeAs(t, knock.PROTOCOL)
+	client.python.waitFrame("welcome")
+
+	fields := map[string]any{"hub_key": hub.keyHex, "private_key": client.private, "psk": psk, "role": "client", "protocol": knock.PROTOCOL, "binding": binding, "candidates": []map[string]any{{"address": hub.address(), "path": "lan"}}}
+	if answer := client.python.command("dial", fields); answer["code"] != nil {
+		t.Fatalf("dial refused: %v", answer)
+	}
+	client.python.command("round", map[string]any{"binding": binding})
+	if moved := client.python.waitEvent("session_open"); moved["path"] != "lan" {
+		t.Fatalf("session_open %v", moved)
+	}
+	client.python.frame(map[string]any{"type": "report", "state_hash": "early"}, "binding", binding)
+	report, line := hub.python.waitFrame("report")
+	if report["state_hash"] != "early" || line["session"] != movedOff {
+		t.Fatalf("report %v on %v", report, line["session"])
+	}
+	client.python.frame(hello, "binding", binding)
+	if _, movedTo := hub.welcomeAs(t, knock.PROTOCOL); movedTo == movedOff {
+		t.Fatalf("hello on the session moved off: %s", movedTo)
+	}
+	client.python.waitFrame("welcome")
+	client.python.noEvent("session_end", 500*time.Millisecond)
+}
+
 func TestARoundBesideALiveChannelNamesItsWinnerWonOnlyWhenItTakesTheChannel(t *testing.T) {
 	cases := []struct {
 		name       string

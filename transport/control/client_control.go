@@ -313,13 +313,16 @@ type clientLink struct {
 	cancel  context.CancelFunc
 	wake    chan struct{}
 
-	// mu guards settings, candidates, isDialling, current and ready.
+	// mu guards settings, candidates, isDialling, current, moving and ready.
 	mu         sync.Mutex
 	settings   dialSettings
 	candidates []candidate
 	isDialling bool
 	current    *PeerSession
-	ready      chan struct{}
+	// moving is the session a move made, nil once the client wrote its
+	// hello. Until then the client's frames go on current.
+	moving *PeerSession
+	ready  chan struct{}
 
 	// usage counts the bytes of the streams the binding's sessions carry.
 	usage *usageCounter
@@ -532,9 +535,8 @@ func (l *clientLink) serveLive(live *PeerSession) *session.Refusal {
 				continue
 			}
 			old := live
-			old.MarkMoved()
 			live = winner
-			l.setSession(live)
+			l.setMoving(live)
 			l.control.log("session_moved", "binding", l.binding, "address", live.Address, "path", live.Path)
 			l.announce(live)
 			go func() {
@@ -588,11 +590,21 @@ func (l *clientLink) setSession(peer *PeerSession) {
 	}
 	wasLive := l.current != nil
 	l.current = peer
+	l.moving = nil
 	if peer != nil && !wasLive {
 		close(l.ready)
 	} else if peer == nil && wasLive {
 		l.ready = make(chan struct{})
 	}
+}
+
+// setMoving names the session a move made. The channel moves to it at the
+// client's next hello.
+func (l *clientLink) setMoving(peer *PeerSession) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	peer.usage = l.usage
+	l.moving = peer
 }
 
 func (l *clientLink) session() *PeerSession {
@@ -601,8 +613,24 @@ func (l *clientLink) session() *PeerSession {
 	return l.current
 }
 
+// sessionFor is the session a frame of the client's goes on. A hello while
+// a move waits for one moves the channel to that session and marks the
+// session moved off. Every other frame goes on the session the channel is
+// on.
+func (l *clientLink) sessionFor(frame []byte) *PeerSession {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.moving != nil {
+		if frameType, _ := session.FrameType(frame); frameType == session.FrameHello {
+			l.current.MarkMoved()
+			l.current, l.moving = l.moving, nil
+		}
+	}
+	return l.current
+}
+
 func (l *clientLink) writeFrame(frame []byte) error {
-	peer := l.session()
+	peer := l.sessionFor(frame)
 	if peer == nil {
 		return relay.ErrNoSession
 	}
