@@ -41,7 +41,7 @@ The document has these parts:
 | `mounts[]` | the desktop's mount records, one per share mounted or being mounted |
 | `terminals` | `machines[]`, each with its enabled `accounts`, and `sessions[]`, as the hub sends them |
 | `language`, `theme`, `terminal_font_size`, `is_ssh_include_enabled` | the client's own settings, at the top level; the last on a desktop alone ("SSH for other programs") |
-| `client_update` | `version` (the newest client of this edition when it is newer than this one, else empty), `job` (empty, or `updating`) and `last_error`; on a desktop and on Android ("The Settings page") |
+| `client_update` | `version` (the newest client of this edition when it is newer than this one, else empty), `job` (empty, `checking` or `updating`), `checked_at` (when the last check ended; null before the first) and `last_error`; on a desktop and on Android ("The Settings page") |
 
 `apps[].job`, `services[].job`, `hubs[].jobs` and `client_update.job` are
 the only places a running action is recorded. A button reads its own job from there and from nowhere else.
@@ -105,7 +105,7 @@ an outbound rule for itself when it brings its device up.
 | In the sidebar layout the page body starts to the right of the sidebar and never under it. | Content under the sidebar is unreadable and untouchable. |
 | Every page body scrolls, Terminals included: on a phone the chips and the tab bar are always drawn in full, the terminal's box is as tall as the window under the top bar less the key row, so one screen holds the terminal and its keys and the chips scroll away above it; nothing collapses behind a tap, neither in landscape nor with the keyboard shown. On a desktop the terminal takes the height left under its chips and tabs. | A page squeezed to fit is a page that cannot be read; a line that must be tapped to see the page is a trap. |
 | A page changes with no transition animation. | A fade adds time to every press and tells nothing. |
-| A hub's connection shows on the Hubs page alone. Every other page draws no row for a hub that is not connected, so `ui.state.connecting`, `ui.state.hub_silent` and the other state lines of the Hubs table are on no other page; a page left with no entry shows its `ui.empty_<page>` sentence. The entries a page does draw keep their own dots, words and disabled buttons. | The Hubs page is where a connection is read and acted on, and a row with no action repeating it on every page stands between the person and the entries. |
+| A hub's connection shows on the Hubs page and on the hub's Details alone. Every other page draws no row for a hub that is not connected, so `ui.state.connecting`, `ui.state.hub_silent` and the other state lines of the Hubs table are on no other page; a page left with no entry shows its `ui.empty_<page>` sentence. The entries a page does draw keep their own dots, words and disabled buttons. | The Hubs page is where a connection is read and acted on, and a row with no action repeating it on every page stands between the person and the entries. |
 | In the desktop window a dialog covers the whole window above every other layer. The page under it is blurred and inert, a dialog opened from a dialog lies above its parent, and Escape closes an open list, else the top dialog. | A dialog interrupts the person until they choose, as in the panel ([ui_behavior.md](ui_behavior.md), "Modals, and where a record's detail lives"). |
 | A rotation or a window resize keeps every page's state and every running job; an attached terminal and an open viewer stay as they are. | The state is in the core, and a page is a view of it. |
 | A page's content sits in cards with a 16 px gutter; a card is one concern, as in the panel. | The panel's reader is the client's reader. |
@@ -377,7 +377,7 @@ The row's controls, from left to right:
 | **Panel** | when `is_panel_allowed` | when the hub is `connected` and not disabled | job `ui.job.opening`: asks `service {is_panel: true}` for a sign-in token, makes the panel's forward when the hub has none, then opens the system browser at `http://panel-<hub-id>.localhost:<local-port>/?tkn=<token>` (on macOS `http://localhost:<local-port>/?tkn=<token>`); a failure, `permission_denied` among them, writes the code on the row's error line |
 | **Reconnect** | in `replaced` only | always | takes the binding back and starts a round |
 | **Details** | always | not while `is_leaving` | opens the hub's Details page ("Details") |
-| **Configure** | always | not while `is_leaving` | opens the hub's form under the row, and a second press closes it as **Cancel** does ("Configure") |
+| **Configure** | always | not while `is_leaving` | opens the hub's dialog ("Configure") |
 | **Leave** | always | not while `is_leaving` | arms; the second press deletes the binding at once, whether or not the hub answers: the core stops that hub's forwards (the panel's among them), mounts and viewers, leaves its network when no other hub uses it, forgets the binding, and only then tells the hub once, in the background, trying the hub's addresses in turn with an equal share each of `CLIENT_LEAVE_TELL_TIMEOUT_S`, 5 seconds, a refusal or an unreachable hub changing nothing; the row shows `ui.job.leaving` and goes when the core has forgotten the binding, which never waits on the hub |
 
 The panel's forward is a forward of the local port table whose far end is
@@ -458,10 +458,11 @@ job `overlay_job`: `connecting` with `stage` `login`, drawn as
 
 ### Configure
 
-**Configure** opens the hub's form under its row, the inline form of the
-Files page: the form in the accent frame, the Hubs card lit amber while the
-form differs from what the client holds, and **Save** and **Cancel** at the
-form's bottom right. Nothing in it acts before **Save**.
+**Configure** opens the hub's dialog, the dialog of the AI page's
+**Configure**: its title, the hub's name under it, the parts below, its
+frame lit amber while it differs from what the client holds, and **Save** and
+**Cancel** at its bottom right. Nothing in it acts before **Save**, and a
+press on the backdrop or Escape closes it as **Cancel** does.
 
 | Part | Holds | Enabled |
 | --- | --- | --- |
@@ -469,14 +470,14 @@ form's bottom right. Nothing in it acts before **Save**.
 | **Virtual network**: the picker | the engines of `overlay.networks`, when it has two or more | while the line is `off` with no job; disabled, it shows the engine's name |
 | **Virtual network**: **Connect** | a switch, on while the line is `on` or connecting | not while the hub is `disabled` (reason `ui.reason.disabled`), and not while another hub's line is not `off` (reason `overlay_other_network`) |
 | **Virtual network**: **Connect at start** | a switch, `overlay.is_auto_connect` | not while another hub has it on: it is disabled with `ui.reason.auto_connect_other`, naming that hub |
-| **Save** | sends what differs: `/api/hub/config {hub_id, paths, is_auto_connect}` for the switches of paths and **Connect at start**, then `/api/overlay/pick`, then `/api/overlay/connect`, `/api/overlay/cancel` or `/api/overlay/disconnect` for **Connect**; closes the form | while the form differs from what the client holds |
-| **Cancel** | closes the form and keeps nothing | always |
+| **Save** | sends what differs: `/api/hub/config {hub_id, paths, is_auto_connect}` for the switches of paths and **Connect at start**, then `/api/overlay/pick`, then `/api/overlay/connect`, `/api/overlay/cancel` or `/api/overlay/disconnect` for **Connect**; closes the dialog | while the dialog differs from what the client holds |
+| **Cancel** | closes the dialog and keeps nothing | always |
 
 | Rule | Reason |
 | --- | --- |
-| A path switched off is not dialled from the next round on; a round already dialling keeps its candidates. | A switch changes rounds, and a round that dropped a dial halfway would be neither the old one nor the new one. |
+| A **Save** that changes the paths is a network change: a round starts at once ("A network change starts a round"), and a channel on a path switched off moves to the round's winner whatever its rank. A round already dialling keeps its candidates. | The person switched the path off to stop using it, and a round that dropped a dial halfway would be neither the old one nor the new one. |
 | **Connect at start** is on for one hub at a time, and the core refuses a second with `overlay_auto_connect_other`. | The machine is on one hub's network at a time, so two hubs asking for it at start would race for it. |
-| **Connect** applied at **Save** shows its progress on the row's virtual network line, never in the form. | The form closes at **Save**, and the line is where the network's state is read. |
+| **Connect** applied at **Save** shows its progress on the row's virtual network line, never in the dialog. | The dialog closes at **Save**, and the line is where the network's state is read. |
 | The picker does not change the engine of a network that is `on` or connecting. | Changing the engine under a running one is the switch that hangs. |
 
 ### Details
@@ -488,9 +489,9 @@ performance test's **Start test**.
 
 | Card | A `connected` hub | A hub that is not `connected` |
 | --- | --- | --- |
-| **Connection**, its title followed by the hub's dot and state line as on the Hubs page | five figures: the path (`reached_through`, with the path's `node`, `link` or IP version after ` · `), the round trip, how long the session has lasted, and the session's bytes up and down; under them the round trip of `rtt_history` as a line over the last 10 minutes, a lost heartbeat a gap in it | two figures: when the hub was last connected (`last_connected_at`, as time ago, or `ui.details.never`) and the last session's path |
+| **Connection**, its title followed by the hub's dot and state line as on the Hubs page, and the hub's error line as on its row | five figures: the path (`reached_through`, with the path's `node`, `link` or IP version after ` · `), the round trip, how long the session has lasted, and the session's bytes up and down; under them the round trip of `rtt_history` as a line over the last 10 minutes, a lost heartbeat a gap in it | two figures: when the hub was last connected (`last_connected_at`, as time ago, or `ui.details.never`) and the last session's path |
 | **Today's usage** | `usage_today` as two bar charts, by feature and by path, each bar's bytes at its end | not drawn |
-| **Paths** | a table of `paths[]`: the path, its address, its `result` (the dot and the word of the round's results table) and its `handshake_ms`; the title names `last_round_at` | the same |
+| **Paths** | a table of `paths[]`: the path with its address under it, its `result` (the dot and the word of the round's results table) and its `handshake_ms`; the title names `last_round_at` | the same |
 | **Performance test** | "The performance test" | the same, reach-only |
 
 | Rule | Reason |
@@ -534,12 +535,12 @@ number of paths, how long the test took):
 | **What it suits** | per path, a grade for each use, with the number behind it |
 | **Export JSON** | the report, saved where the person chooses |
 
-A reach-only test shows a table of the path, its address, its result and its
-handshake, as the **Paths** card does.
+A reach-only test shows a table of the path with its address, its result and
+its handshake, as the **Paths** card does.
 
 The grades, each a dot of the status colours with its word: good (green),
 usable (amber), poor (red). A use with two measures takes the worse grade,
-and the number shown is that measure's:
+and the number shown is that measure's, the second's on a tie:
 
 | Use | Measure | Good | Usable |
 | --- | --- | --- | --- |
@@ -564,7 +565,7 @@ or account name.
 | Rule | Reason |
 | --- | --- |
 | The page draws the charts from `test` and grades the uses by the table above; the three clients grade alike. | A grade is a reading of the numbers, and two clients reading one test differently would contradict each other. |
-| One test runs per hub at a time, and the hub serves one `bench` stream at a time; a second gets `bench_busy` on the row's error line. | A second test at once halves what each measures. |
+| One test runs per hub at a time, and the hub serves one `bench` stream at a time; a second gets `bench_busy` on the hub's error line. | A second test at once halves what each measures. |
 | A test survives a page switch and the Details page's closing; it ends with the hub's leaving or the client's quitting. | The test runs in the core, and the page is a view of it. |
 | The charts' colours are `--color-series-1` (`#338ced`), `--color-series-2` (`#e76624`) and `--color-series-3` (`#00a888` dark, `#009479` light), checked for colour blindness and contrast on each theme's surface; every chart with two series or more has a legend, every mark a tooltip, and the summary table holds every number a chart draws. | Colour alone tells no series apart for a person who cannot see it, and a number read off a log scale is a guess. |
 
@@ -727,7 +728,7 @@ Home share or a folder share, comes with its login: the client reads the
 share's `{user, password}` with the `service` frame at every mount and asks
 the person nothing ([protocol.md](protocol.md), "The service frame"). A
 declared share, a NAS the hub does not manage, keeps the person's own login,
-which the form asks for. On a desktop the mount is a record with its own
+which **Configure** asks for. On a desktop the mount is a record with its own
 state, and the row's button is the record's:
 
 | Record state | Event | Next | The button |
@@ -735,14 +736,14 @@ state, and the row's button is the record's:
 | none | press **Mount** | `pending` | `ui.job.mounting` |
 | `pending` | the core takes it | `queued`, then `mounting` | `ui.job.mounting` |
 | `mounting` | the system mounts it | `mounted` | **Unmount** |
-| `mounting` | a code | `failed`, with the error line; the form keeps its values | **Mount** |
-| `mounted` | press **Save** in **Configure**'s form with a new place | `mounted`, the form's place kept for the next **Mount** | **Unmount** |
+| `mounting` | a code | `failed`, with the error line; **Configure** keeps the values it saved | **Mount** |
+| `mounted` | press **Save** in **Configure** with a new place | `mounted`, the place kept for the next **Mount** | **Unmount** |
 | `mounted` | press **Unmount** | `unmounting`, then `detached`: the record stays | `ui.job.unmounting` |
 | `detached` | press **Mount** | `pending`, mounting at the same place with the hub's login read again, or a declared share's kept login | `ui.job.mounting` |
 | `detached` | press **Mount** with a place **Configure** saved | `pending`, a new record mounting at the saved place; the old record is dropped | `ui.job.mounting` |
 | `mounted` | the entry turns unhealthy | `mounted` | **Unmount**; the state word is `ui.unhealthy` |
 | `failed` | press **Mount** | `pending` | `ui.job.mounting` |
-| `failed` with a login refusal on a declared share | press **Save** in the form with a new login | `pending`, mounting with the new login at once | `ui.job.mounting` |
+| `failed` with a login refusal on a declared share | press **Mount**, which opens **Configure** with the login it had, then **Save** with a new login | `pending`, mounting with the new login at once | `ui.job.mounting` |
 | `failed` or `detached` | its entry leaves the hub's list, or another record is set to mount at the same place | none | a failed or detached record is dropped, with a declared share's login, and holds no place |
 
 The row's buttons follow the Apps page's order, the record's button in
@@ -753,12 +754,12 @@ The row's buttons follow the Apps page's order, the record's button in
 | not mounted | **Mount**, **Configure** |
 | mounted | **Unmount**, **Configure**, **Open** |
 
-A mounted row keeps these three buttons whatever **Configure**'s form holds,
-and no press mounts a mounted share a second time.
+A mounted row keeps these three buttons whatever **Configure** saved, and no
+press mounts a mounted share a second time.
 
 | Control | Shown | Enabled | Does |
 | --- | --- | --- | --- |
-| **Configure** | always | when no job runs on the row and the hub is neither refreshing nor disabled, the share mounted or not | opens the row's form in place; a place it saves changes no button, and the next **Mount** mounts the share there |
+| **Configure** | always | when no job runs on the row and the hub is neither refreshing nor disabled, the share mounted or not | opens the share's dialog; a place it saves changes no button, and the next **Mount** mounts the share there |
 | **Open** (`ui.app.open`) | while the share is mounted | as **Configure** | shows the place in the system's file manager at once, with no job; a place with nothing mounted writes `share_not_mounted`, and a file manager that does not start writes `folder_open_failed {path}`, on the row's error line |
 
 **Open** shows the place the mounted row names:
@@ -769,13 +770,16 @@ and no press mounts a mounted share a second time.
 | macOS | the mount folder, in the Finder, through `open` |
 | Windows | the drive letter's root, `<letter>:\`, in File Explorer, through the shell's `ShellExecute` |
 
-**Configure** opens the row's form in place. For a machine's share it holds
-the place alone; for a declared share it also holds a user name (a picker
+**Configure** opens the share's dialog, the dialog of the hub row's
+**Configure**: its title, the share's name under it, the fields, its frame
+lit amber while it differs from what it opened on, and **Save** and
+**Cancel** at its bottom right. For a machine's share it holds the place
+alone; for a declared share it also holds a user name (a picker
 over the share's `users`, with typed text accepted) and the password. The
 place takes the system's own shape (`mount_location_shape` in the state
 document):
 
-| System | Shape | The form's control | The mounted row |
+| System | Shape | The dialog's control | The mounted row |
 | --- | --- | --- | --- |
 | Linux | `path`: a directory under the home | the path with **Browse…**; the default is `~/remote/<machine>-<share>`, and `~/remote/<machine>-<share>-<account>` for an entry whose `account` is set | the path |
 | Windows | `drive_letter`: a drive | a picker over the free letters, the first free one by default, with the caption that the share appears as that drive in File Explorer | the letter |
@@ -784,10 +788,12 @@ document):
 `<machine>`, `<share>` and `<account>` are the entry's `device_name`, share
 name and `account`, each with every character outside letters, digits, `-`
 and `_` turned into `-`.
-**Mount** needs no form: every field has its default, so a machine's share
-mounts at the first press. The form is a configurable panel with a dirty
-frame, **Save** and **Cancel**, and **Mount** on a declared share is
-disabled until the form has a user name, with the reason on the row.
+**Mount** needs no **Configure**: every field has its default, so a
+machine's share mounts at the first press. **Save** keeps what the dialog
+holds for the next **Mount**, and is enabled while a declared share's dialog
+has a user name; **Mount** on a declared share is disabled until
+**Configure** saved one, with the reason on the row. **Cancel** keeps
+nothing.
 
 Every system mounts the share from the hub's channel, never from the
 share's own address:
@@ -1196,7 +1202,8 @@ follow the window's pages, with the program itself and `ssh` above them:
 
 ## The Settings page
 
-Two cards, in the panel's order. The first is **About**, the panel's About
+Three cards, in the panel's order, and two on iOS, which has no **Update**
+card. The first is **About**, the panel's About
 card: a card header with the title, then two groups, each under a section
 label (the panel's `section_label`: small, uppercase, muted): **This
 machine** (the machine's name and its platform) and **Carried**, drawn as
@@ -1212,25 +1219,33 @@ for `cn`; the desktop window reads the
 edition from the `edition` field of its state document. A carried core's
 **Source** opens its upstream repository at its tag in both editions. A row
 is the label at the left in the muted colour and the value in mono at the
-right, rows parted by the panel's faint rule. The second card holds a
-**Language** picker, a **Theme** picker (System, Dark, Light), on a desktop
+right, rows parted by the panel's faint rule. The last card, titled
+`ui.settings_title`, holds a **Language** picker, a **Theme** picker (System, Dark, Light), on a desktop
 the switch **SSH programs reach the machines** ("SSH for other programs"),
 **Save** enabled while the draft differs from the saved values, and
 **Cancel** beside it. Each control is one setting `nclient settings` names:
 `language`, `theme` and `ssh_include`. There is no About page. Leaving a hub is on the Hubs page and nowhere
 else.
 
-The About card's header holds **Update** at its right, `ui.update` naming
-`client_update.version`, while that field is not empty, on a desktop and on
-Android. The press is the job `ui.job.updating`, and a failure writes its
-code on the card's error line under the header.
+On a desktop and on Android, an **Update** card stands under About, after
+the hub panel's Update card: its title, then the row `ui.update.current`
+with this client's version, and `ui.update.newer` after it once
+`client_update.version` names a newer client, then one button at the
+card's bottom right. While no newer client is known the button is **Check
+for updates** with the refresh glyph, its job `ui.job.checking`; once one is
+known it is **Update to `<version>`** (`ui.update.to`), its job
+`ui.job.updating`. A check that ends with nothing newer leaves the line
+`ui.update.on_newest` under the row, and a failure writes its code there.
+The three cards, About, Update and the settings card (`ui.settings_title`),
+wear one title: the card header's bold title in the text colour, as the hub
+panel's Settings cards do.
 
 | Rule | Reason |
 | --- | --- |
-| The core reads the release sites' `latest.json`, as the hub's update does ([architecture.md](architecture.md)), at start and every 24 hours, and sets `client_update.version` when the newest client of its edition is newer than itself. | A person learns of a new client where its version is written, without a server of Neutrino's. |
+| The core reads the release sites' `latest.json`, as the hub's update does ([architecture.md](architecture.md)), at start, every 24 hours and at **Check for updates**, and sets `client_update.version` when the newest client of its edition is newer than itself. | A person learns of a new client where its version is written, without a server of Neutrino's. |
 | On a desktop, **Update** downloads the release's package of this system, its family and its architecture, checks it against the release's `SHA256SUMS`, and hands it to the system's installer, which asks for the administrator's consent as any install does; the installer closes the client and brings it back ("A client upgraded while it runs comes back"). | The update is the install a person would run by hand, with its one consent. |
 | On Android, **Update** downloads the release's APK, checks it against `SHA256SUMS`, and hands it to the system's package installer, which asks the person once to allow installs from the app and to confirm every install. | Android installs an app's update only through its own installer and with the person's confirmation. |
-| The iOS app has no **Update**. | The person signs the `.ipa` with their own Apple ID, and only they can install it again ("The iOS app"). |
+| The iOS app has no **Update** card. | The person signs the `.ipa` with their own Apple ID, and only they can install it again ("The iOS app"). |
 
 ## Phone differences
 
@@ -1275,7 +1290,7 @@ the release's unsigned `.ipa` with their own Apple ID
 | pages in the bar | **Hubs**, **Apps**, **Files**, **Terminals**, **Remote desktops** and **Settings**, in that order | the same |
 | join | scan the QR, or paste the link | the same |
 | virtual network | the line under the hub's body, with its picker and **Connect** in **Configure**; the app runs NetBird or EasyTier | no line and no virtual network part in **Configure**; the app runs no engine, and a person who wants a virtual network on the iPhone joins it with that network's own app |
-| the About card | **Update** while a newer client exists | no **Update** |
+| the Settings page | the **Update** card under About | no **Update** card |
 | an app's web entry and the hub's panel | the system browser, at the entry's forward | the in-app browser, at the entry's forward inside the app ("The in-app browser") |
 | an app's port entries | forwarded at their local ports in the foreground service | forwarded at their local ports while the app is in front, and closed with every other forward when it leaves the screen ("In the background") |
 | file entry | a location in the system's Files app | the share page inside the app ("The share page") |

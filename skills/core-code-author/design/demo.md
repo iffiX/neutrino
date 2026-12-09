@@ -2,8 +2,9 @@
 
 The panel demo is the page the website serves at `/demo/`: the hub's panel
 and the client's phone page side by side, each drawn by its own code over a
-fake hub that runs in the browser. `demo/` holds the fake hub, its sample
-data, the page around the two frames and the build. The panel's source
+fake hub that runs in the browser. `/demo/desktop.html` shows the client's
+desktop window alone, over a fake hub of its own. `demo/` holds the fake
+hub, its sample data, the pages around the frames and the build. The panel's source
 stays in `hub/frontend/src/` and the client's page in
 `client/desktop/frontend/`, and each build of the demo reads them there.
 
@@ -12,10 +13,11 @@ stays in `hub/frontend/src/` and the client's page in
 | Part | Comes from | Changed for the demo |
 | --- | --- | --- |
 | The panel: pages, components, words, styles | `hub/frontend/src/`, imported by `demo/panel_main.tsx` | `panel_edition.ts` replaces `src/edition.ts`. `panel_transport.ts` serves `fetch` under `/api` and every `WebSocket` from the fake hub. The build drops the MesloLGS font and narrows the panel's phone query. It also drops each Chinese catalog sentence that holds a word the demo never shows. |
-| The client's page | `client/desktop/frontend/`: `index.html`, `app.js`, `style.css`, `vendor/` and its two catalogs, copied in at build time. The phone's words come from `client/android/app/src/main/assets/locales/app/`. | `client_bridge.js` replaces the desktop window's pywebview bridge. `client_phone.js`, `client_join.js`, `client_keyboard.js`, `client_viewer.js` and `client_desktop_scene.js` load after `app.js` and replace its functions: the phone's bar, the Join page, the keyboard and the remote desktop viewer. |
+| The client's page | `client/desktop/frontend/`: `index.html`, `app.js`, `style.css`, `vendor/` and its two catalogs, copied in at build time. The phone's words come from `client/android/app/src/main/assets/locales/app/`. | `client_bridge.js` replaces the desktop window's pywebview bridge. `client_phone.js`, `client_join.js`, `client_keyboard.js`, `client_viewer.js` and `client_desktop_scene.js` load after `app.js` and replace its functions: the phone's bar, the Join page, the keyboard and the remote desktop viewer. `client/desktop.html` loads `client_bridge.js` and `app.js` alone, as the desktop window draws the page. |
 | The icons | `images/icons/`, through the panel's two aliases | none |
 | The sample data | `demo_hub.ts`, the fake hub's state, routes and sockets; `demo_fixtures.ts`, `demo_network.ts`, `demo_proxy.ts`, `demo_traffic.ts`, `demo_modules.ts` and `demo_ollama.ts`; `demo_client_core.ts`, the client's state document and routes; `demo_shell*.ts`, a shell over a small file tree | Typed by the panel's `hub/frontend/src/api_types.ts`. |
 | The page around the frames | `index.html`, `shell_main.ts`, `shell.css`, `demo_words.ts` | The edition switch, and the language and the palette of both frames. `?lang=en` opens the demo in English as the international edition. |
+| The desktop window's page | `desktop.html`, `desktop_main.ts`, `desktop.css` | One frame as large as the browser, on `client/desktop.html`, and the hub's notices. The hub lets this client open the panel. `?lang=en` opens it in English as the international edition. |
 
 ## The build
 
