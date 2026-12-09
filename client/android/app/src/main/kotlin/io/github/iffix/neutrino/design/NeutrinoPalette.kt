@@ -38,6 +38,10 @@ data class NeutrinoPalette(
     /** The ok colour at 12 %, behind a badge that reports on. */
     val okWash: Color get() = ok.copy(alpha = 0.12f)
 
+    /** The charts' three series colours, checked for colour blindness and contrast on this palette's surface. */
+    val series: List<Color>
+        get() = listOf(Color(0xFF338CED), Color(0xFFE76624), if (isDark) Color(0xFF00A888) else Color(0xFF009479))
+
     companion object {
         /** The dark palette. */
         val dark = NeutrinoPalette(

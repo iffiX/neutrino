@@ -27,8 +27,10 @@ import io.github.iffix.neutrino.CLIENT_LANGUAGES
 import io.github.iffix.neutrino.CLIENT_LICENCE
 import io.github.iffix.neutrino.CLIENT_SOURCE_URL
 import io.github.iffix.neutrino.CLIENT_THEMES
+import io.github.iffix.neutrino.design.AppIcon
 import io.github.iffix.neutrino.design.ButtonTier
 import io.github.iffix.neutrino.design.CardHeader
+import io.github.iffix.neutrino.design.ErrorLine
 import io.github.iffix.neutrino.design.NeutrinoButton
 import io.github.iffix.neutrino.design.NeutrinoPalette
 import io.github.iffix.neutrino.design.NeutrinoTheme
@@ -37,18 +39,24 @@ import io.github.iffix.neutrino.design.ScreenColumn
 import io.github.iffix.neutrino.design.SectionLabel
 import io.github.iffix.neutrino.design.SurfaceCard
 import io.github.iffix.neutrino.settings.ClientSettings
+import io.github.iffix.neutrino.update.ClientUpdate
+import io.github.iffix.neutrino.update.ClientUpdateJob
 import io.github.iffix.neutrino.words.WordCatalog
 
 /**
- * Two cards, in the panel's order: About, the panel's About card in two groups (this phone's name
+ * Three cards, in the panel's order: About, the panel's About card in two groups (this phone's name
  * and platform; the app and each core it carries as a credits row, its name and version, its
- * licence and the Source and Patch links), then the language and the theme, staged until saved.
+ * licence and the Source and Patch links), then Update, then Settings: the language and the theme,
+ * staged until saved.
  *
  * @param saved The settings in force.
  * @param deviceName This phone's name.
  * @param platform This phone's platform.
  * @param version The app's version.
+ * @param update The app's own update.
  * @param onSave What saving the staged settings does.
+ * @param onCheckUpdate What Check for updates does.
+ * @param onUpdate What Update to the newer version does.
  */
 @Composable
 fun SettingsScreen(
@@ -56,15 +64,20 @@ fun SettingsScreen(
     deviceName: String,
     platform: String,
     version: String,
+    update: ClientUpdate,
     onSave: (ClientSettings) -> Unit,
+    onCheckUpdate: () -> Unit,
+    onUpdate: () -> Unit,
 ) {
     val words = NeutrinoTheme.words
     var draft by remember(saved) { mutableStateOf(saved) }
     val isDirty = draft != saved
     ScreenColumn {
         AboutCard(deviceName, platform, version)
+        UpdateCard(version, update, onCheckUpdate, onUpdate)
         SurfaceCard(isDirty = isDirty) {
-            Column(modifier = Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            CardHeader(words.word("ui.settings_title"), modifier = Modifier.padding(top = 12.dp))
+            Column(modifier = Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     BasicText(words.word("ui.language"), style = NeutrinoTheme.fieldLabel)
                     PickerField(
@@ -148,6 +161,62 @@ private fun AboutCard(deviceName: String, platform: String, version: String) {
 }
 
 @Composable
+private fun UpdateCard(version: String, update: ClientUpdate, onCheckUpdate: () -> Unit, onUpdate: () -> Unit) {
+    val words = NeutrinoTheme.words
+    val newer = if (update.version.isEmpty()) {
+        ""
+    } else {
+        " · " +
+            words.word("ui.update.newer", mapOf("version" to update.version))
+    }
+    val isNewest = update.version.isEmpty() && update.job == ClientUpdateJob.NONE && update.lastError == null &&
+        update.checkedAt != null
+    SurfaceCard {
+        Column(modifier = Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            CardHeader(words.word("ui.update.title"))
+            AboutRow(AboutFact(words.word("ui.update.current"), version + newer), hasDivider = false)
+            if (isNewest) BasicText(words.word("ui.update.on_newest"), style = NeutrinoTheme.note)
+            ErrorLine(update.lastError)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                when {
+                    update.version.isNotEmpty() -> {
+                        val isUpdating = update.job == ClientUpdateJob.UPDATING
+                        NeutrinoButton(
+                            if (isUpdating) {
+                                words.word("ui.job.updating")
+                            } else {
+                                words.word("ui.update.to", mapOf("version" to update.version))
+                            },
+                            onUpdate,
+                            isBusy = isUpdating,
+                            isEnabled = update.job == ClientUpdateJob.NONE,
+                        )
+                    }
+
+                    update.job == ClientUpdateJob.CHECKING -> NeutrinoButton(
+                        words.word("ui.job.checking"),
+                        onCheckUpdate,
+                        tier = ButtonTier.GHOST,
+                        isBusy = true,
+                        isEnabled = false,
+                    )
+
+                    else -> NeutrinoButton(
+                        words.word("ui.update.check"),
+                        onCheckUpdate,
+                        tier = ButtonTier.GHOST,
+                        icon = AppIcon.REFRESH,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun AboutRow(fact: AboutFact, hasDivider: Boolean) {
     val palette = NeutrinoTheme.palette
     val uriHandler = LocalUriHandler.current
@@ -212,7 +281,10 @@ private fun SettingsScreenPreview() {
             deviceName = "Pixel 8",
             platform = "android/arm64 · Android 15",
             version = "0.5.0",
+            update = ClientUpdate(),
             onSave = {},
+            onCheckUpdate = {},
+            onUpdate = {},
         )
     }
 }

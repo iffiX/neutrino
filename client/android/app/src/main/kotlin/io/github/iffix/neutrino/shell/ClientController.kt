@@ -9,13 +9,18 @@ import android.net.VpnService
 import android.provider.DocumentsContract
 import android.util.Log
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import io.github.iffix.neutrino.CLIENT_FILES_AUTHORITY
 import io.github.iffix.neutrino.CLIENT_LOG_TAG
+import io.github.iffix.neutrino.CLIENT_PLATFORM_OS
+import io.github.iffix.neutrino.CLIENT_SHARED_AUTHORITY
+import io.github.iffix.neutrino.CLIENT_SHARED_DIR
 import io.github.iffix.neutrino.ConnectRefusedException
 import io.github.iffix.neutrino.ShareRefusedException
 import io.github.iffix.neutrino.ShareUnreachableException
 import io.github.iffix.neutrino.channel.ChannelResult
+import io.github.iffix.neutrino.channel.ClientMachine
 import io.github.iffix.neutrino.channel.HubConnections
 import io.github.iffix.neutrino.channel.HubView
 import io.github.iffix.neutrino.files.ShareDocumentId
@@ -25,10 +30,15 @@ import io.github.iffix.neutrino.files.ShareRoot
 import io.github.iffix.neutrino.files.SmbShareClient
 import io.github.iffix.neutrino.forward.PortForwards
 import io.github.iffix.neutrino.overlay.OverlayController
+import io.github.iffix.neutrino.pathtest.PathTestReport
+import io.github.iffix.neutrino.pathtest.PathTests
 import io.github.iffix.neutrino.remotedesktop.RemoteDesktopChoice
 import io.github.iffix.neutrino.remotedesktop.RemoteDesktopChoiceStore
 import io.github.iffix.neutrino.remotedesktop.RemoteDesktopSessions
+import io.github.iffix.neutrino.update.ClientUpdater
+import java.io.File
 import java.io.IOException
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -43,6 +53,9 @@ import kotlinx.coroutines.withContext
  * @param logins The shares' logins.
  * @param forwards The loopback forwards.
  * @param desktopChoices Each shared desktop's codec and quality.
+ * @param tests Each hub's performance test.
+ * @param updater The app's own update.
+ * @param machine What this phone says about itself, for the exported report.
  * @param hubs Every hub as the state document holds it now.
  */
 class ClientController(
@@ -54,6 +67,9 @@ class ClientController(
     private val logins: ShareLoginStore,
     private val forwards: PortForwards,
     private val desktopChoices: RemoteDesktopChoiceStore,
+    private val tests: PathTests,
+    private val updater: ClientUpdater,
+    private val machine: ClientMachine,
     private val hubs: () -> List<HubView>,
 ) : ClientActions {
     override fun join(link: String) = connections.startJoin(link)
@@ -68,6 +84,7 @@ class ClientController(
 
     override fun refresh() {
         overlays.clearErrors()
+        tests.clearErrors()
         desktops.clearErrors()
         forwards.clearErrors()
         connections.refresh()
@@ -182,5 +199,54 @@ class ClientController(
         forwards.openPanel(bindingId, hubId, ::openOnMain)
     }
 
+    override fun configureHub(bindingId: String, disabledPaths: List<String>, isAutoConnect: Boolean) {
+        connections.configure(bindingId, disabledPaths, isAutoConnect)
+    }
+
+    override fun startTest(bindingId: String, trafficMb: Int) {
+        val plan = connections.session(bindingId)?.testPlan() ?: return
+        tests.start(bindingId, plan, trafficMb)
+    }
+
+    override fun exportTest(bindingId: String) {
+        val hub = hubs().firstOrNull { it.binding.id == bindingId } ?: return
+        val test = hub.test ?: return
+        val zone = ZoneId.systemDefault()
+        val report = PathTestReport.build(
+            test = test,
+            paths = hub.paths,
+            client = mapOf("version" to machine.version, "os" to CLIENT_PLATFORM_OS, "arch" to machine.arch),
+            hubVersion = hub.software.substringAfter('/', ""),
+            hubOs = hub.hubOs,
+            zone = zone,
+        )
+        val file = File(File(context.cacheDir, CLIENT_SHARED_DIR), PathTestReport.fileName(test, zone))
+        try {
+            file.parentFile?.mkdirs()
+            file.writeText(report)
+        } catch (error: IOException) {
+            Log.w(CLIENT_LOG_TAG, "the test's report was not written: ${error.message}")
+            return
+        }
+        val uri = FileProvider.getUriForFile(context, CLIENT_SHARED_AUTHORITY, file)
+        val send = Intent(Intent.ACTION_SEND)
+            .setType(REPORT_TYPE)
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            context.startActivity(Intent.createChooser(send, file.name))
+        } catch (_: ActivityNotFoundException) {
+            Log.i(CLIENT_LOG_TAG, "the phone has no app to share the test's report with")
+        }
+    }
+
+    override fun checkUpdate() = updater.startCheck()
+
+    override fun updateClient() = updater.startUpdate()
+
     private fun openOnMain(address: String) = ContextCompat.getMainExecutor(context).execute { openUrl(address) }
+
+    private companion object {
+        const val REPORT_TYPE = "application/json"
+    }
 }

@@ -64,4 +64,25 @@ class ConstantsTest {
             assertEquals(name, pinned, value)
         }
     }
+
+    @Test
+    fun theUpdatesApkIsTheNameTheReleaseGivesIt() {
+        val packaging = RepositoryFiles.text("packaging/shared/constants.py")
+        val pattern = Regex(""""apk": "([^"]+)"""").find(packaging)?.groupValues?.get(1)
+        val name = Regex("""(?m)^PACKAGING_CLIENT_PACKAGE = "([^"]+)"""").find(packaging)?.groupValues?.get(1)
+        assertEquals(
+            pattern?.replace("{name}", name.orEmpty())?.replace("{suffix}", ""),
+            CLIENT_UPDATE_APK_NAME,
+        )
+    }
+
+    @Test
+    fun thePathTestsFiguresAreTheDesktopsAndTheTransports() {
+        assertEquals(listOf(1, 10, 100), PATH_TEST_TRAFFIC_MB)
+        assertEquals(10, PATH_TEST_TRAFFIC_DEFAULT_MB)
+        assertEquals(3000L, PATH_TEST_ROUND_TRIP_TIMEOUT_MS)
+        assertEquals(200, PATH_TEST_IDLE_ROUND_TRIPS)
+        assertEquals(10L, PATH_TEST_LOAD_S)
+        assertEquals("neutrino-path-test/1", PATH_TEST_REPORT_FORMAT)
+    }
 }

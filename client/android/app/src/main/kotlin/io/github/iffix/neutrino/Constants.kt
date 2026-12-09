@@ -112,7 +112,7 @@ const val CLIENT_PLATFORM_OS_DARWIN = "darwin"
 const val CLIENT_PLATFORM_OS_LINUX = "linux"
 
 /** The protocol number this build speaks; no prefix, one number has one name in every package. */
-const val PROTOCOL = 4
+const val PROTOCOL = 5
 
 /** The tag of every line the app writes to the system log. */
 const val CLIENT_LOG_TAG = "neutrino"
@@ -185,6 +185,9 @@ const val CLIENT_REPORT_INTERVAL_S = 30L
 
 /** How often the live session sends this phone's `ping` frame, whose `pong` measures the round trip. */
 const val CLIENT_PING_INTERVAL_S = 20L
+
+/** How long the heartbeats' round trips are kept for a hub's Details, in seconds. */
+const val CLIENT_RTT_HISTORY_S = 600L
 
 /** The first wait after a broken wire, doubled on each failure. */
 const val CLIENT_BACKOFF_MIN_S = 5L
@@ -515,3 +518,75 @@ const val RDP_TYPE_PACE_MILLIS = 40L
 
 /** The last character of ASCII; text with any character above it goes to a Linux host as a paste. */
 const val RDP_ASCII_LAST = 0x7F
+
+/** The features today's usage counts, in the order Details lists them. */
+val CLIENT_USAGE_FEATURES: List<String> = listOf("apps", "desktops", "files", "ai", "terminals", "panel")
+
+/** The file today's usage of every hub is kept in. */
+const val CLIENT_USAGE_FILE_NAME = "usage.json"
+
+/** How often today's usage is written to its file, in seconds. */
+const val CLIENT_USAGE_WRITE_S = 60L
+
+/** How often the bytes counted reach the screens, in milliseconds. */
+const val CLIENT_USAGE_PUBLISH_MILLIS = 2000L
+
+/** How often the core reads each live session's counts from the transport's `usage`, in seconds. */
+const val CLIENT_USAGE_INTERVAL_S = 10L
+
+/** The round trips the performance test's idle step measures on each path. */
+const val PATH_TEST_IDLE_ROUND_TRIPS = 200
+
+/** How long one round trip of the test waits for its pong, in milliseconds: `RoundTripTimeout`. */
+const val PATH_TEST_ROUND_TRIP_TIMEOUT_MS = 3000L
+
+/** How long each load step of the test runs at most, in seconds: `BenchSeconds`. */
+const val PATH_TEST_LOAD_S = 10L
+
+/** The traffic per path the test offers, in MB. */
+val PATH_TEST_TRAFFIC_MB: List<Int> = listOf(1, 10, 100)
+
+/** The traffic per path the picker starts at, in MB. */
+const val PATH_TEST_TRAFFIC_DEFAULT_MB = 10
+
+/** How long the transport's test of one path may take, in seconds. */
+const val PATH_TEST_COMMAND_TIMEOUT_S = 120L
+
+/** The bytes of one MB of the test's traffic. */
+const val PATH_TEST_MB_BYTES = 1_000_000L
+
+/** The format the exported report names. */
+const val PATH_TEST_REPORT_FORMAT = "neutrino-path-test/1"
+
+/** The exported report's file name, before its date. */
+const val PATH_TEST_REPORT_PREFIX = "neutrino-path-test-"
+
+/** The directory under the app's cache the files handed to other apps are written to. */
+const val CLIENT_SHARED_DIR = "shared"
+
+/** The authority of the provider that hands the exported report and the downloaded update to other apps. */
+const val CLIENT_SHARED_AUTHORITY = "io.github.iffix.neutrino.shared"
+
+/** The directory under the app's cache the update's package is downloaded to. */
+const val CLIENT_UPDATE_DIR = "update"
+
+/** How often the app looks for a newer release while it runs, in hours. */
+const val CLIENT_UPDATE_CHECK_INTERVAL_H = 24L
+
+/** The file a release lists the sha256 of each of its files in. */
+const val CLIENT_UPDATE_CHECKSUMS_NAME = "SHA256SUMS"
+
+/** The app's package in a release, `{version}` open, as `packaging/shared/constants.py` names it. */
+const val CLIENT_UPDATE_APK_NAME = "neutrino-client-{version}-android.apk"
+
+/** How long a site's answer and a probe's bytes together may take, in seconds. */
+const val CLIENT_UPDATE_PROBE_TIMEOUT_S = 5L
+
+/** The bytes a probe of a site reads of the package. */
+const val CLIENT_UPDATE_PROBE_BYTES = 1024 * 1024
+
+/** How long a download may go with no byte before it moves to the next site, in seconds. */
+const val CLIENT_UPDATE_STALL_S = 20L
+
+/** The largest `latest.json` or `SHA256SUMS` read. */
+const val CLIENT_UPDATE_DOCUMENT_BYTES_MAX = 1024 * 1024

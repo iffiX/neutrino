@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -25,7 +28,6 @@ import io.github.iffix.neutrino.design.ErrorLine
 import io.github.iffix.neutrino.design.FeatureRow
 import io.github.iffix.neutrino.design.NeutrinoButton
 import io.github.iffix.neutrino.design.NeutrinoTheme
-import io.github.iffix.neutrino.design.PickerField
 import io.github.iffix.neutrino.design.ReasonLine
 import io.github.iffix.neutrino.design.ScreenList
 import io.github.iffix.neutrino.design.StatusDot
@@ -50,17 +52,17 @@ private val PERSON_REASONS =
 
 /**
  * The hubs this phone has joined, one row each with its state, its virtual network line and its
- * actions, then the row that opens the Join page.
+ * actions, Panel, Details, Configure and Leave, then the row that opens the Join page. Configure
+ * opens the hub's dialog.
  *
  * @param hubs Every hub joined.
  * @param onJoin What pressing the join row does.
  * @param onLeave What the second press on Leave does, with the binding's id.
  * @param onReconnect What pressing Reconnect does, with the binding's id.
  * @param onOpenPanel What pressing Panel does, with the binding's id.
- * @param onOverlayConnect What pressing Connect on a hub's network does, with the binding's id.
- * @param onOverlayCancel What pressing Cancel does, with the binding's id.
- * @param onOverlayDisconnect What pressing Disconnect does, with the binding's id.
- * @param onOverlayPick What picking a network does, with the binding's id and the provider.
+ * @param onDetails What pressing Details does, with the binding's id.
+ * @param onSaveConfig What Save in a hub's Configure does, with the binding's id, what the dialog opened
+ *   on and what it holds.
  */
 @Composable
 fun HubsScreen(
@@ -69,13 +71,11 @@ fun HubsScreen(
     onLeave: (String) -> Unit,
     onReconnect: (String) -> Unit,
     onOpenPanel: (String) -> Unit,
-    onOverlayConnect: (String) -> Unit,
-    onOverlayCancel: (String) -> Unit,
-    onOverlayDisconnect: (String) -> Unit,
-    onOverlayPick: (String, String) -> Unit,
+    onDetails: (String) -> Unit,
+    onSaveConfig: (String, HubConfigDraft, HubConfigDraft) -> Unit,
 ) {
     val words = NeutrinoTheme.words
-    val busyNetwork = hubs.firstOrNull { it.overlay.state != OverlayState.OFF }
+    var configuring by remember { mutableStateOf("") }
     ScreenList {
         if (hubs.isEmpty()) {
             cardRows(listOf("none"), key = { it }) { _, _ ->
@@ -85,15 +85,12 @@ fun HubsScreen(
             cardRows(hubs, key = { it.binding.id }) { hub, hasDivider ->
                 HubRow(
                     hub = hub,
-                    otherNetwork = busyNetwork?.takeIf { it.binding.id != hub.binding.id },
                     hasDivider = hasDivider,
                     onLeave = onLeave,
                     onReconnect = onReconnect,
                     onOpenPanel = onOpenPanel,
-                    onOverlayConnect = onOverlayConnect,
-                    onOverlayCancel = onOverlayCancel,
-                    onOverlayDisconnect = onOverlayDisconnect,
-                    onOverlayPick = onOverlayPick,
+                    onDetails = onDetails,
+                    onConfigure = { configuring = it },
                 )
             }
         }
@@ -104,6 +101,14 @@ fun HubsScreen(
                 BasicText(words.word("ui.join_hint"), style = NeutrinoTheme.note)
             }
         }
+    }
+    hubs.firstOrNull { it.binding.id == configuring }?.let { hub ->
+        HubConfigDialog(
+            hub = hub,
+            hubs = hubs,
+            onSave = { saved, draft -> onSaveConfig(hub.binding.id, saved, draft) },
+            onClose = { configuring = "" },
+        )
     }
 }
 
@@ -236,87 +241,19 @@ fun overlayStateWord(line: OverlayLine, words: WordCatalog): String = if (line.j
 @Composable
 private fun HubRow(
     hub: HubView,
-    otherNetwork: HubView?,
     hasDivider: Boolean,
     onLeave: (String) -> Unit,
     onReconnect: (String) -> Unit,
     onOpenPanel: (String) -> Unit,
-    onOverlayConnect: (String) -> Unit,
-    onOverlayCancel: (String) -> Unit,
-    onOverlayDisconnect: (String) -> Unit,
-    onOverlayPick: (String, String) -> Unit,
+    onDetails: (String) -> Unit,
+    onConfigure: (String) -> Unit,
 ) {
     val words = NeutrinoTheme.words
     val id = hub.binding.id
-    val networks = hub.binding.overlays
-    val line = hub.overlay
-    val chosen = line.network.takeIf { line.state != OverlayState.OFF || line.job != OverlayJob.NONE }
-        ?: networks.firstOrNull { it.provider == hub.binding.overlayChoice }?.provider
-        ?: networks.firstOrNull()?.provider.orEmpty()
-    val networkReason = when {
-        line.isWaiting -> words.word("ui.reason.console_waiting")
-
-        line.job == OverlayJob.CONNECTING && line.stage == OverlayStage.LOGIN ->
-            words.word("ui.stage.login", mapOf("engine" to ChannelOverlay(line.network).title))
-
-        line.state != OverlayState.OFF || line.job != OverlayJob.NONE -> null
-
-        hub.isDisabled -> words.word("ui.reason.disabled")
-
-        otherNetwork != null -> words.refusal(
-            "overlay_other_network",
-            mapOf("network" to (networks.firstOrNull { it.provider == chosen }?.title ?: chosen)),
-        )
-
-        else -> null
-    }
     FeatureRow(
         marker = hubTone(hub),
         hasDivider = hasDivider,
         actions = {
-            if (networks.size >= 2 && !hub.isLeaveOnly) {
-                PickerField(
-                    options = networks.map { it.provider to it.title },
-                    selected = chosen,
-                    onSelect = { onOverlayPick(id, it) },
-                    head = words.word("ui.overlay_count", mapOf("count" to networks.size)),
-                    isEnabled = line.state == OverlayState.OFF && line.job == OverlayJob.NONE && !hub.isDisabled,
-                    isWide = false,
-                )
-            }
-            when {
-                hub.isLeaveOnly || !hasNetworkLine(hub) -> Unit
-
-                line.job == OverlayJob.CONNECTING -> NeutrinoButton(
-                    words.word("ui.network_cancel"),
-                    { onOverlayCancel(id) },
-                    isSmall = true,
-                    isBusy = true,
-                    isEnabled = !hub.isDisabled,
-                )
-
-                line.job == OverlayJob.DISCONNECTING -> NeutrinoButton(
-                    words.word("ui.job.disconnecting"),
-                    {},
-                    isSmall = true,
-                    isBusy = true,
-                    isEnabled = false,
-                )
-
-                line.state == OverlayState.ON -> NeutrinoButton(
-                    words.word("ui.network_disconnect"),
-                    { onOverlayDisconnect(id) },
-                    isSmall = true,
-                    isEnabled = !hub.isDisabled,
-                )
-
-                else -> NeutrinoButton(
-                    words.word("ui.network_connect"),
-                    { onOverlayConnect(id) },
-                    isSmall = true,
-                    isEnabled = networkReason == null,
-                )
-            }
             if (hub.isPanelAllowed && !hub.isLeaveOnly) {
                 NeutrinoButton(
                     words.word(if (hub.jobs.isOpeningPanel) "ui.job.opening" else "ui.hub_panel"),
@@ -328,6 +265,22 @@ private fun HubRow(
             }
             if (hub.waitReason == HubWaitReason.REPLACED) {
                 NeutrinoButton(words.word("ui.reconnect"), { onReconnect(id) }, isSmall = true)
+            }
+            if (!hub.isLeaveOnly) {
+                NeutrinoButton(
+                    words.word("ui.hub_details"),
+                    { onDetails(id) },
+                    tier = ButtonTier.GHOST,
+                    isSmall = true,
+                    isEnabled = !hub.jobs.isLeaving,
+                )
+                NeutrinoButton(
+                    words.word("ui.configure"),
+                    { onConfigure(id) },
+                    tier = ButtonTier.GHOST,
+                    isSmall = true,
+                    isEnabled = !hub.jobs.isLeaving,
+                )
             }
             ArmedButton(
                 key = "leave-$id",
@@ -359,16 +312,13 @@ private fun HubRow(
         }
         BasicText(hub.connectedAddress.ifEmpty { hub.binding.gatewayUrl } + software, style = NeutrinoTheme.mono)
         ErrorLine(hub.jobError)
-        if (hasNetworkLine(hub)) {
-            NetworkLine(hub, networkReason)
-        } else {
-            ReasonLine(words.word("ui.reason.disabled").takeIf { hub.isDisabled })
-        }
+        ReasonLine(words.word("ui.reason.disabled").takeIf { hub.isDisabled })
+        if (hasNetworkLine(hub)) NetworkLine(hub)
     }
 }
 
 @Composable
-private fun NetworkLine(hub: HubView, networkReason: String?) {
+private fun NetworkLine(hub: HubView) {
     val words = NeutrinoTheme.words
     val networks = hub.binding.overlays
     val line = hub.overlay
@@ -389,7 +339,24 @@ private fun NetworkLine(hub: HubView, networkReason: String?) {
         BasicText(words.word("ui.overlay") + " · " + state + engine, style = NeutrinoTheme.note)
     }
     ErrorLine(line.error)
-    ReasonLine(networkReason ?: words.word("ui.reason.disabled").takeIf { hub.isDisabled })
+    ReasonLine(overlayStageReason(line, words))
+}
+
+/**
+ * The reason line under a hub's virtual network while a connect runs: the engine logging in, or the
+ * console not yet assigning a network.
+ *
+ * @param line The line.
+ * @param words The catalog.
+ * @return The sentence, or null while no connect runs.
+ */
+fun overlayStageReason(line: OverlayLine, words: WordCatalog): String? = when {
+    line.isWaiting -> words.word("ui.reason.console_waiting")
+
+    line.job == OverlayJob.CONNECTING && line.stage == OverlayStage.LOGIN ->
+        words.word("ui.stage.login", mapOf("engine" to ChannelOverlay(line.network).title))
+
+    else -> null
 }
 
 @Preview(widthDp = 400, heightDp = 700)
@@ -414,10 +381,8 @@ private fun HubsScreenPreview() {
             onLeave = {},
             onReconnect = {},
             onOpenPanel = {},
-            onOverlayConnect = {},
-            onOverlayCancel = {},
-            onOverlayDisconnect = {},
-            onOverlayPick = { _, _ -> },
+            onDetails = {},
+            onSaveConfig = { _, _, _ -> },
         )
     }
 }

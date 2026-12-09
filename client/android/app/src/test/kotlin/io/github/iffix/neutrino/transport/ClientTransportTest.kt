@@ -68,10 +68,17 @@ class ClientTransportTest {
         val first = transport.subscribe("b1")
         val second = transport.subscribe("b2")
         runBlocking { transport.command("round", JsonObject(emptyMap())) }
-        fake.event("session_open", "b1", "address" to "tcp://192.168.100.1:8443", "path" to "lan", "handshake_ms" to 3)
+        fake.event(
+            "session_open",
+            "b1",
+            "address" to "tcp://192.168.100.1:8443",
+            "path" to "lan",
+            "handshake_ms" to 3.5,
+            "protocol" to 4,
+        )
         fake.event("round_end", "b2", "code" to "hub_unreachable", "next_round_s" to 10)
         fake.frame("b1", buildJsonObject { put("type", "pong") })
-        assertEquals(TransportEvent.SessionOpen("tcp://192.168.100.1:8443", "lan", 3), next(first))
+        assertEquals(TransportEvent.SessionOpen("tcp://192.168.100.1:8443", "lan", 3.5, 4), next(first))
         val round = next(second) as TransportEvent.RoundEnd
         assertEquals("hub_unreachable", round.refusal?.code)
         assertEquals(10L, round.nextRoundS)

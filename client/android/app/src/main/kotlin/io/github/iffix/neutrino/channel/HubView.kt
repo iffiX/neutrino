@@ -2,6 +2,9 @@ package io.github.iffix.neutrino.channel
 
 import io.github.iffix.neutrino.binding.HubBinding
 import io.github.iffix.neutrino.overlay.OverlayLine
+import io.github.iffix.neutrino.pathtest.PathTest
+import io.github.iffix.neutrino.pathtest.PathTestRun
+import io.github.iffix.neutrino.usage.HubUsage
 
 /**
  * One hub as every screen reads it: the binding, where its session stands, what its last state
@@ -28,6 +31,16 @@ import io.github.iffix.neutrino.overlay.OverlayLine
  *   the first pong and while the session is not open.
  * @property isPanelAllowed Whether the hub's last state lets this phone open its panel.
  * @property panelForward The loopback number the panel's forward listens on, 0 while it has none.
+ * @property hubOs The hub's system as its welcome names it, `linux`, `darwin` or `windows`; empty before the first.
+ * @property connectedAt When the live session's welcome came, in seconds since the epoch; null while not connected.
+ * @property sessionUpBytes What the live session carried to the hub, as this app counted it.
+ * @property sessionDownBytes What it carried from the hub.
+ * @property paths Every path the hub has, in rank order, with what each did in the last round.
+ * @property lastRoundAt When the last round ended, in seconds since the epoch; null before the first.
+ * @property rttHistory The heartbeats of the last 10 minutes, oldest first; empty while not connected.
+ * @property usageToday The bytes carried through the hub since local midnight.
+ * @property test The last finished performance test, null before the first.
+ * @property testRun The performance test that runs, null when none.
  */
 data class HubView(
     val binding: HubBinding,
@@ -49,7 +62,25 @@ data class HubView(
     val rttMs: Long? = null,
     val isPanelAllowed: Boolean = false,
     val panelForward: Int = 0,
+    val hubOs: String = "",
+    val connectedAt: Double? = null,
+    val sessionUpBytes: Long = 0,
+    val sessionDownBytes: Long = 0,
+    val paths: List<HubPath> = emptyList(),
+    val lastRoundAt: Double? = null,
+    val rttHistory: List<HubHeartbeat> = emptyList(),
+    val usageToday: HubUsage = HubUsage(),
+    val test: PathTest? = null,
+    val testRun: PathTestRun? = null,
 ) {
+    /** When the last session ended, in seconds since the epoch; null while connected and before any session. */
+    val lastConnectedAt: Double?
+        get() = if (isConnected) null else binding.lastConnectedAt
+
+    /** The way the live session, or else the last one, reached the hub; empty before the first. */
+    val lastReachedThrough: String
+        get() = reachedThrough.ifEmpty { binding.lastReachedThrough }
+
     /** Whether the session is open and the hub serves this phone. */
     val isConnected: Boolean
         get() = connection == HubConnection.CONNECTED

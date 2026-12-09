@@ -17,9 +17,16 @@ sealed interface ChannelInbound {
      * @property id The hub's id.
      * @property name The hub's name.
      * @property software `neutrino_hub/<version>`.
+     * @property hubOs The hub's system, `linux`, `darwin` or `windows`; empty from a hub that names none.
      */
-    data class Welcome(val protocol: Int, val role: String, val id: String, val name: String, val software: String) :
-        ChannelInbound
+    data class Welcome(
+        val protocol: Int,
+        val role: String,
+        val id: String,
+        val name: String,
+        val software: String,
+        val hubOs: String = "",
+    ) : ChannelInbound
 
     /**
      * The hub turned this binding away; the session ends after it.
@@ -74,6 +81,7 @@ sealed interface ChannelInbound {
                 id = frame.text("id"),
                 name = frame.text("name"),
                 software = frame.text("software"),
+                hubOs = frame.text("hub_os"),
             )
 
             ChannelFrames.REFUSED -> Refused(ChannelResult.Refused(frame.text("code"), frame.objectOf("params")))

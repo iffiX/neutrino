@@ -30,6 +30,9 @@ import io.github.iffix.neutrino.forward.PortForwards
 import io.github.iffix.neutrino.forward.TransportLocalForwarder
 import io.github.iffix.neutrino.overlay.OverlayController
 import io.github.iffix.neutrino.overlay.ServiceOverlayLauncher
+import io.github.iffix.neutrino.pathtest.PathTestLine
+import io.github.iffix.neutrino.pathtest.PathTests
+import io.github.iffix.neutrino.pathtest.TransportPathTestProbe
 import io.github.iffix.neutrino.remotedesktop.MissingRemoteDesktopCore
 import io.github.iffix.neutrino.remotedesktop.RemoteDesktopChoiceStore
 import io.github.iffix.neutrino.remotedesktop.RemoteDesktopCore
@@ -43,6 +46,11 @@ import io.github.iffix.neutrino.transport.ClientTransport
 import io.github.iffix.neutrino.transport.GomobileTransportLibrary
 import io.github.iffix.neutrino.transport.LocalSocketTransportDialer
 import io.github.iffix.neutrino.transport.TransportStream
+import io.github.iffix.neutrino.update.ApkInstaller
+import io.github.iffix.neutrino.update.ClientUpdater
+import io.github.iffix.neutrino.update.HttpUpdateFetcher
+import io.github.iffix.neutrino.usage.HubUsageLine
+import io.github.iffix.neutrino.usage.HubUsageMeter
 import java.io.File
 import java.net.Inet4Address
 import java.net.InetAddress
@@ -117,10 +125,35 @@ class NeutrinoApplication : Application() {
                 remoteDesktops.forget(bindingId)
                 remoteDesktopChoices.forget(bindingId)
                 portForwards.forget(bindingId)
+                pathTests.forget(bindingId)
+                usage.forget(bindingId)
             },
             hasNetwork = ::hasNetwork,
+            countBytes = usage::count,
+            countSession = usage::session,
+            onSessionOpened = usage::startSession,
         )
     }
+
+    /** The bytes each hub's streams carry: today's, and the live session's. */
+    val usage: HubUsageMeter by lazy { HubUsageMeter(File(noBackupFilesDir, CLIENT_USAGE_FILE_NAME), scope) }
+
+    /** The app's own update, from the release sites the build stamped. */
+    val updater: ClientUpdater by lazy {
+        ClientUpdater(
+            sites = CLIENT_RELEASE_SITES,
+            currentVersion = BuildConfig.VERSION_NAME,
+            os = CLIENT_PLATFORM_OS,
+            arch = architecture,
+            fetcher = HttpUpdateFetcher(scope),
+            install = ApkInstaller(this)::install,
+            directory = File(cacheDir, CLIENT_UPDATE_DIR),
+            scope = scope,
+        )
+    }
+
+    /** Each hub's performance test. */
+    val pathTests: PathTests by lazy { PathTests(TransportPathTestProbe(transport), scope) }
 
     /** Each hub's virtual network, and the one network the VPN runs. */
     val overlays: OverlayController by lazy {
@@ -132,17 +165,38 @@ class NeutrinoApplication : Application() {
         ) { bindingId, route -> connections.session(bindingId)?.overlayChanged(route) }
     }
 
-    /** The one state document every screen draws: each hub with its virtual network, its panel's forward and its jobs. */
+    /**
+     * The one state document every screen draws: each hub with its virtual network, its panel's forward,
+     * its counted bytes, its performance test and its jobs.
+     */
     val hubs: StateFlow<List<HubView>> by lazy {
-        combine(connections.views, overlays.lines, portForwards.rows) { views, lines, forwards ->
+        combine(
+            connections.views,
+            overlays.lines,
+            portForwards.rows,
+            usage.lines,
+            pathTests.lines,
+        ) { views, lines, forwards, counts, tests ->
             views.map { view ->
-                val line = lines[view.binding.id] ?: view.overlay
-                val panel = forwards[PortForwards.panelKeyOf(view.binding.id)] ?: PortForwardRow()
+                val id = view.binding.id
+                val line = (lines[id] ?: view.overlay).copy(isAutoConnect = view.binding.isAutoConnect)
+                val panel = forwards[PortForwards.panelKeyOf(id)] ?: PortForwardRow()
+                val count = counts[id] ?: HubUsageLine()
+                val test = tests[id] ?: PathTestLine()
                 view.copy(
                     overlay = line,
                     panelForward = panel.localPort,
-                    jobError = view.jobError ?: panel.error,
-                    jobs = view.jobs.copy(overlayJob = line.job, isOpeningPanel = panel.job != null),
+                    jobError = view.jobError ?: panel.error ?: test.error,
+                    jobs = view.jobs.copy(
+                        overlayJob = line.job,
+                        isOpeningPanel = panel.job != null,
+                        isTesting = test.run != null,
+                    ),
+                    usageToday = count.today,
+                    sessionUpBytes = if (view.isConnected) count.sessionUpBytes else 0,
+                    sessionDownBytes = if (view.isConnected) count.sessionDownBytes else 0,
+                    test = test.test,
+                    testRun = test.run,
                 )
             }
         }.stateIn(scope, SharingStarted.Eagerly, emptyList())
@@ -269,6 +323,9 @@ class NeutrinoApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         transport.start()
+        usage.start()
+        pathTests.follow()
+        updater.start()
         connections.start()
         overlays.start()
         terminalTabs.follow(connections.views)
@@ -325,6 +382,7 @@ class NeutrinoApplication : Application() {
 
         override fun onActivityStopped(activity: Activity) {
             started -= 1
+            if (started == 0) scope.launch(Dispatchers.IO) { usage.write() }
         }
 
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit

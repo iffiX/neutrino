@@ -60,7 +60,7 @@ class ServiceListTest {
     @Test
     fun aHubsConnectionIsDrawnOnTheHubsScreenAlone() {
         val sources = RepositoryFiles.file("client/android/app/src/main/kotlin").walk()
-            .filter { it.isFile && it.extension == "kt" && it.name != "HubsScreen.kt" }
+            .filter { it.isFile && it.extension == "kt" && it.name !in setOf("HubsScreen.kt", "HubDetailsScreen.kt") }
             .toList()
 
         assertEquals(true, sources.any { it.name == "ServiceList.kt" })

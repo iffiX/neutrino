@@ -2,11 +2,14 @@ package io.github.iffix.neutrino.transport
 
 import android.util.Log
 import io.github.iffix.neutrino.CLIENT_LOG_TAG
+import io.github.iffix.neutrino.PROTOCOL
 import io.github.iffix.neutrino.TRANSPORT_COMMAND_TIMEOUT_S
 import io.github.iffix.neutrino.TRANSPORT_RECONNECT_MILLIS
 import io.github.iffix.neutrino.TRANSPORT_SECRET_BYTES
 import io.github.iffix.neutrino.TransportMissingException
 import io.github.iffix.neutrino.channel.ChannelResult
+import io.github.iffix.neutrino.pathtest.PathTestStage
+import io.github.iffix.neutrino.pathtest.PathTestStep
 import java.io.BufferedReader
 import java.io.IOException
 import java.io.InputStreamReader
@@ -30,6 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -61,6 +65,7 @@ class ClientTransport(
     private val ids = AtomicLong()
     private val control = MutableStateFlow<Control?>(null)
     private val ends = MutableSharedFlow<TransportForwardEnd>(extraBufferCapacity = FORWARD_ENDS_HELD)
+    private val steps = MutableSharedFlow<PathTestStep>(extraBufferCapacity = TEST_STEPS_HELD)
     private var job: Job? = null
 
     @Volatile
@@ -71,6 +76,9 @@ class ClientTransport(
 
     /** Every forward's listener that could not start or stopped. */
     val forwardEnds: SharedFlow<TransportForwardEnd> = ends.asSharedFlow()
+
+    /** Each step of a running `path_test`. */
+    val testSteps: SharedFlow<PathTestStep> = steps.asSharedFlow()
 
     /** Start the library and keep its control connection open until [stop]. */
     fun start() {
@@ -229,9 +237,18 @@ class ClientTransport(
                 TransportEvent.SessionOpen(
                     text(line, "address"),
                     text(line, "path"),
-                    text(line, "handshake_ms").toDoubleOrNull()?.toLong() ?: 0,
+                    text(line, "handshake_ms").toDoubleOrNull() ?: 0.0,
+                    text(line, "protocol").toIntOrNull() ?: PROTOCOL,
                 ),
             )
+
+            "round_paths" -> route(binding, TransportEvent.RoundPaths(candidatesOf(line)))
+
+            "path_test_step" -> {
+                val stage = PathTestStage.entries.firstOrNull { it.wireName == text(line, "stage") }
+                val progress = text(line, "progress").toDoubleOrNull() ?: 0.0
+                if (stage != null) steps.tryEmit(PathTestStep(binding, stage, progress))
+            }
 
             "round_end" -> route(
                 binding,
@@ -253,6 +270,16 @@ class ClientTransport(
     private fun route(binding: String, event: TransportEvent) {
         subscribers[binding]?.trySend(event)
     }
+
+    private fun candidatesOf(line: JsonObject): List<TransportRoundCandidate> =
+        (line["candidates"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.map {
+            TransportRoundCandidate(
+                address = text(it, "address"),
+                path = text(it, "path"),
+                result = text(it, "result"),
+                handshakeMs = text(it, "handshake_ms").toDoubleOrNull(),
+            )
+        }
 
     private fun refusalOf(line: JsonObject): ChannelResult.Refused? {
         val code = text(line, "code")
@@ -306,6 +333,7 @@ class ClientTransport(
 
     companion object {
         private const val FORWARD_ENDS_HELD = 64
+        private const val TEST_STEPS_HELD = 64
         private val GONE = buildJsonObject {
             put("code", "hub_unreachable")
             put("params", buildJsonObject { put("detail", "the transport's local channel dropped") })

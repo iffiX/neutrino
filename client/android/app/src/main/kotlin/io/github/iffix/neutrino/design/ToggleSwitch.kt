@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
  * @param onChange What switching does, with the new state.
  * @param modifier Placement.
  * @param isEnabled Whether it takes presses.
+ * @param isLabelAfter Whether the label follows the track, as on a dialog's line, instead of leading it.
  */
 @Composable
 fun ToggleSwitch(
@@ -39,6 +40,7 @@ fun ToggleSwitch(
     onChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     isEnabled: Boolean = true,
+    isLabelAfter: Boolean = false,
 ) {
     val palette = NeutrinoTheme.palette
     val offset by animateDpAsState(if (isOn) 14.dp else 0.dp, label = "thumb")
@@ -56,7 +58,7 @@ fun ToggleSwitch(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(label, style = NeutrinoTheme.fieldLabel.copy(color = labelColor))
+        if (!isLabelAfter) BasicText(label, style = NeutrinoTheme.fieldLabel.copy(color = labelColor))
         Box(
             modifier = Modifier
                 .size(width = 32.dp, height = 18.dp)
@@ -73,5 +75,6 @@ fun ToggleSwitch(
                     .background(if (isAccented) palette.accent else palette.textFaint),
             )
         }
+        if (isLabelAfter) BasicText(label, style = NeutrinoTheme.body.copy(color = labelColor))
     }
 }

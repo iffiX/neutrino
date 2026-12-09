@@ -18,6 +18,7 @@ enum class AppScreen(val route: String, val titleKey: String, val icon: AppIcon?
     REMOTE_DESKTOP("remote_desktop", "ui.panel_desktops", AppIcon.DESKTOP),
     SETTINGS("settings", "ui.settings", AppIcon.SETTINGS),
     JOIN("join", "ui.add_hub", null, HUBS),
+    DETAILS("details", "ui.hub_details", null, HUBS),
     ;
 
     /** The catalog key of its label under its icon in the bottom bar: its title, Desktops for Remote desktops. */

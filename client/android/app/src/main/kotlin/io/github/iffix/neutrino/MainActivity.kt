@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
         val platform = "$CLIENT_PLATFORM_OS/${application.architecture} · Android ${Build.VERSION.RELEASE}"
         val hubs by application.hubs.collectAsStateWithLifecycle()
         val join by application.connections.join.collectAsStateWithLifecycle()
+        val update by application.updater.state.collectAsStateWithLifecycle()
         val context = LocalContext.current
         val actions =
             remember(context) {
@@ -62,6 +63,9 @@ class MainActivity : ComponentActivity() {
                     application.shareLogins,
                     application.portForwards,
                     application.remoteDesktopChoices,
+                    application.pathTests,
+                    application.updater,
+                    application.machine,
                 ) { application.hubs.value }
             }
         NeutrinoTheme(palette, words) {
@@ -74,6 +78,7 @@ class MainActivity : ComponentActivity() {
                     onSaveSettings = application.settingsStore::save,
                     hubs = hubs,
                     join = join,
+                    update = update,
                     actions = actions,
                     terminalTabs = application.terminalTabs,
                     desktops = application.remoteDesktops,

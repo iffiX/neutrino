@@ -32,11 +32,12 @@ class HubConnectionsTest {
     private val left = mutableListOf<String>()
     private val store by lazy { BindingStore(folder.root.resolve("b.sealed"), FakeSecretSealer()) }
     private val connections by lazy {
-        HubConnections(store, transport, Samples.machine, { null }, scope) { left += it }
+        HubConnections(store, transport, Samples.machine, { null }, scope, onLeaving = { left += it })
     }
 
     @After
     fun end() {
+        transport.stop()
         scope.cancel()
     }
 
@@ -173,5 +174,23 @@ class HubConnectionsTest {
         assertEquals("c9", store.get(pending.id)?.boundId)
         assertEquals(listOf("c9"), left)
         assertNull(fake.nextCommand("leave", seconds = 1))
+    }
+
+    @Test
+    fun aConfigureKeepsOnePathOnAndOneHubConnectingAtStart() {
+        store.put(Samples.binding)
+        store.put(Samples.binding.copy(id = "b2", hubId = "hub-2", hubName = "office", isAutoConnect = true))
+        connections.start()
+        eventually("paths") { connections.session("b1")?.view?.value?.paths.orEmpty().isNotEmpty() }
+        val every = connections.session("b1")?.view?.value?.paths.orEmpty().map { it.path }
+        val last = connections.configure("b1", every, isAutoConnect = false)
+        assertEquals("path_last", (last as ChannelResult.Refused).code)
+        val other = connections.configure("b1", emptyList(), isAutoConnect = true)
+        assertEquals("overlay_auto_connect_other", (other as ChannelResult.Refused).code)
+        assertEquals("office", other.wordParams["hub"])
+        val row = runBlocking { connections.views.first { hubs -> hubs.any { it.jobError != null } } }
+        assertEquals("overlay_auto_connect_other", row.first { it.binding.id == "b1" }.jobError?.code)
+        assertEquals(ChannelResult.Ok(Unit), connections.configure("b1", listOf("openfrp"), isAutoConnect = false))
+        assertEquals(listOf("openfrp"), store.get("b1")?.disabledPaths)
     }
 }

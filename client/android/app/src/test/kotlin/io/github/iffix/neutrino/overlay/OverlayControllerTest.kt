@@ -100,7 +100,7 @@ class OverlayControllerTest {
         assertEquals(OverlayJob.NONE, controller.line().job)
         assertEquals(OverlayStage.NONE, controller.line().stage)
         assertEquals("100.72.4.9", controller.line().address)
-        assertTrue(store.get("b1")?.isOverlayOn == true)
+        assertFalse(store.get("b1")?.isAutoConnect == true)
         val (id, route) = routes.single()
         assertEquals("b1", id)
         assertEquals(overUrl, route?.url)
@@ -209,7 +209,6 @@ class OverlayControllerTest {
         assertEquals(OverlayState.OFF, controller.line().state)
         assertEquals("overlay_withdrawn", controller.line().error?.code)
         assertEquals(listOf("b1" to "netbird"), started)
-        assertFalse(store.get("b1")?.isOverlayOn == true)
         assertEquals("b1" to null, routes.last())
     }
 
@@ -260,15 +259,15 @@ class OverlayControllerTest {
     }
 
     @Test
-    fun aBindingLastOnIsConnectedOnceAtStart() = runTest {
+    fun aBindingThatConnectsAtStartIsConnectedOnceAtStart() = runTest {
         val controller = controller()
-        store.update("b2") { it.copy(isOverlayOn = true) }
+        store.update("b2") { it.copy(isAutoConnect = true) }
         controller.start()
         runCurrent()
         assertEquals(listOf("b2" to "netbird"), started)
         advanceTimeBy(90_001)
         assertEquals(OverlayState.OFF, controller.line("b2").state)
-        assertFalse(store.get("b2")?.isOverlayOn == true)
+        assertTrue(store.get("b2")?.isAutoConnect == true)
         assertEquals(1, started.size)
     }
 

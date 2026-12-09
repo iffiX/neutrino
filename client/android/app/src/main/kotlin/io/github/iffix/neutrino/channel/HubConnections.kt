@@ -39,6 +39,10 @@ import kotlinx.serialization.json.put
  * @param scope Where the sessions and the jobs run.
  * @param hasNetwork Whether the phone has a network at all.
  * @param onLeaving Called with a binding's id as its leave starts: its network and viewers stop.
+ * @param countBytes Counts the bytes a session's streams carried: the binding's id, the stream's feature, its
+ *   path, the bytes to the hub and from it, and the app's title and machine for an app's stream.
+ * @param countSession Takes what a session's connection carried: the binding's id, the bytes each way.
+ * @param onSessionOpened Called with a binding's id at each welcome.
  */
 class HubConnections(
     private val store: BindingStore,
@@ -48,6 +52,10 @@ class HubConnections(
     private val scope: CoroutineScope,
     private val hasNetwork: () -> Boolean = { true },
     private val onLeaving: (String) -> Unit = {},
+    private val countBytes: (String, String, String, Long, Long, Pair<String, String>?) -> Unit =
+        { _, _, _, _, _, _ -> },
+    private val countSession: (String, Long, Long) -> Unit = { _, _, _ -> },
+    private val onSessionOpened: (String) -> Unit = {},
 ) {
     private val sessions = MutableStateFlow<Map<String, HubSession>>(emptyMap())
     private val leaving = MutableStateFlow<Set<String>>(emptySet())
@@ -206,6 +214,41 @@ class HubConnections(
         return forgotten
     }
 
+    /**
+     * Save a hub's Configure: the paths switched off, which a change of starts a round at once, and
+     * Connect at start, which one hub at a time may have on. A refusal goes on the hub's error line.
+     *
+     * @param bindingId The binding's id.
+     * @param disabledPaths The paths switched off.
+     * @param isAutoConnect Whether a start connects the hub's virtual network.
+     * @return Ok once kept; `path_last` for a save that leaves no path on; `overlay_auto_connect_other {hub}`
+     *   while another hub has Connect at start on; `client_internal {error}` when the file cannot be written.
+     */
+    fun configure(bindingId: String, disabledPaths: List<String>, isAutoConnect: Boolean): ChannelResult<Unit> {
+        val binding = store.get(bindingId) ?: return ChannelResult.Ok(Unit)
+        jobErrors.update { it - bindingId }
+        val paths = session(bindingId)?.view?.value?.paths.orEmpty()
+        val holder = store.bindings.value.firstOrNull { it.id != bindingId && it.isAutoConnect }
+        val answer = if (paths.isNotEmpty() && paths.all { it.path in disabledPaths }) {
+            ChannelResult.refused("path_last")
+        } else if (isAutoConnect && holder != null) {
+            ChannelResult.refused("overlay_auto_connect_other", "hub" to holder.title)
+        } else {
+            try {
+                store.update(bindingId) { it.copy(disabledPaths = disabledPaths, isAutoConnect = isAutoConnect) }
+                ChannelResult.Ok(Unit)
+            } catch (error: IOException) {
+                ChannelResult.refused("client_internal", "error" to (error.message ?: "IOException"))
+            }
+        }
+        if (answer is ChannelResult.Refused) {
+            jobErrors.update { it + (bindingId to answer) }
+            return answer
+        }
+        if (disabledPaths.toSet() != binding.disabledPaths.toSet()) session(bindingId)?.pathsChanged()
+        return answer
+    }
+
     /** The app came back to the foreground: every hub with no open socket runs a round now. */
     fun resume() {
         sessions.value.values.forEach { it.resume() }
@@ -249,6 +292,7 @@ class HubConnections(
         replace(bindingId, isTold = false) { it.boundId == hubBindingId }
 
     private fun welcomed(bindingId: String, hubId: String) {
+        onSessionOpened(bindingId)
         if (hubId.isNotEmpty()) replace(bindingId, isTold = true) { it.hubId == hubId }
     }
 
@@ -278,6 +322,8 @@ class HubConnections(
                 onJoined = ::joined,
                 onWelcomed = ::welcomed,
                 hasNetwork = hasNetwork,
+                countBytes = { feature, path, up, down, app -> countBytes(binding.id, feature, path, up, down, app) },
+                countSession = { up, down -> countSession(binding.id, up, down) },
             ).also { it.start(scope) }
         }
         sessions.value = next

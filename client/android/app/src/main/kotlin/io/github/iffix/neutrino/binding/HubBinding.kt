@@ -22,9 +22,12 @@ import kotlinx.serialization.Serializable
  * @property ticket The link's ticket while it is unspent; empty once the join is done.
  * @property hubBindingId The id the hub gave the binding when its ticket was spent.
  * @property overlays What this phone joins the hub's virtual networks with, preferred first.
- * @property isOverlayOn Whether this phone was on the hub's virtual network when last seen; a start
- *   then connects it once.
+ * @property isAutoConnect Whether a start connects the hub's virtual network once: Connect at start, on
+ *   for one hub at a time.
  * @property overlayChoice The provider the person picked, empty for the hub's first.
+ * @property disabledPaths The paths switched off in Configure, which no round dials.
+ * @property lastConnectedAt When the last session ended, in seconds since the epoch; null before any.
+ * @property lastReachedThrough The way the last session reached the hub, empty before any.
  */
 @Serializable
 data class HubBinding(
@@ -40,8 +43,11 @@ data class HubBinding(
     val ticket: String = "",
     @SerialName("hub_binding_id") val hubBindingId: String = "",
     val overlays: List<ChannelOverlay> = emptyList(),
-    @SerialName("is_overlay_on") val isOverlayOn: Boolean = false,
+    @SerialName("is_auto_connect") val isAutoConnect: Boolean = false,
     @SerialName("overlay_choice") val overlayChoice: String = "",
+    @SerialName("disabled_paths") val disabledPaths: List<String> = emptyList(),
+    @SerialName("last_connected_at") val lastConnectedAt: Double? = null,
+    @SerialName("last_reached_through") val lastReachedThrough: String = "",
 ) {
     /** Every address the binding holds: the hub's list, and the one that last answered when it is not in it. */
     val storedUrls: List<String>

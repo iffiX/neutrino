@@ -11,8 +11,18 @@ sealed interface TransportEvent {
      * @property address The address that won.
      * @property path The way it reaches the hub, as the candidate named it.
      * @property handshakeMs How long its handshake took.
+     * @property protocol The number the session speaks, which the `hello` names: [io.github.iffix.neutrino.PROTOCOL],
+     *   or 4 with a hub of 4.
      */
-    data class SessionOpen(val address: String, val path: String, val handshakeMs: Long) : TransportEvent
+    data class SessionOpen(val address: String, val path: String, val handshakeMs: Double, val protocol: Int) :
+        TransportEvent
+
+    /**
+     * Every dial of a round ended, whatever the round ended in.
+     *
+     * @property candidates Each candidate dialled, with what it did.
+     */
+    data class RoundPaths(val candidates: List<TransportRoundCandidate>) : TransportEvent
 
     /**
      * A round ended with no session.

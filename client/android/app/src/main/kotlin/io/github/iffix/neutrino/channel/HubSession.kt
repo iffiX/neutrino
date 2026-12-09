@@ -21,19 +21,26 @@ import io.github.iffix.neutrino.CLIENT_REPORT_INTERVAL_S
 import io.github.iffix.neutrino.CLIENT_ROLE
 import io.github.iffix.neutrino.CLIENT_ROUND_RETRIED_CODES
 import io.github.iffix.neutrino.CLIENT_ROUND_SILENT_CODES
+import io.github.iffix.neutrino.CLIENT_RTT_HISTORY_S
+import io.github.iffix.neutrino.CLIENT_STREAM_KIND_SHELL
 import io.github.iffix.neutrino.CLIENT_STREAM_TIMEOUT_S
+import io.github.iffix.neutrino.CLIENT_USAGE_INTERVAL_S
 import io.github.iffix.neutrino.PROTOCOL
 import io.github.iffix.neutrino.TRANSPORT_JOIN_TIMEOUT_S
 import io.github.iffix.neutrino.binding.BindingStore
 import io.github.iffix.neutrino.binding.HubBinding
+import io.github.iffix.neutrino.overlay.OverlayChoice
+import io.github.iffix.neutrino.pathtest.PathTestPlan
 import io.github.iffix.neutrino.transport.ClientTransport
 import io.github.iffix.neutrino.transport.TransportEvent
+import io.github.iffix.neutrino.transport.TransportRoundCandidate
 import io.github.iffix.neutrino.transport.TransportStream
 import java.io.IOException
 import java.net.URI
 import java.net.URISyntaxException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.round
 import kotlin.math.roundToLong
 import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.DurationUnit
@@ -73,7 +80,13 @@ import kotlinx.serialization.json.put
  * `binding_unknown`, a protocol refusal and `replaced` wait for a person. A session that ends with
  * no refusal is dialled again at once by the transport. A session the transport moved to a better
  * path is greeted again, and the channel stays connected. The live session sends a `ping` frame
- * every 20 s and once after each welcome, and the `pong` echoing its nonce sets the view's `rttMs`.
+ * every 20 s and once after each welcome, and the `pong` echoing its nonce sets the view's `rttMs`
+ * and fills the heartbeat of the last 10 minutes that ping added.
+ *
+ * The view lists every path the hub has, the paths of its candidates and of its virtual networks,
+ * with what each did in the last round: `won` for the round's winner, `switched_off` for a path
+ * switched off in Configure and `overlay_off` for a virtual network that is not on, neither of
+ * them dialled.
  *
  * A binding whose ticket is unspent spends it with the transport's `join`; a refusal of the
  * ticket is `join_refused` with its code, and no round runs after it, except `admission_paused`:
@@ -93,6 +106,10 @@ import kotlinx.serialization.json.put
  * @param nanoClock The time in nanoseconds, by which each ping's round trip is measured.
  * @param hasNetwork Whether the phone has a network at all, read when a round ended with no session.
  * @param writeLog Writes one log line.
+ * @param countBytes Counts the bytes the session's streams carried since the last count, as the transport's
+ *   `usage` names them: the stream's feature, the path, the bytes to the hub and from it, and the app's title
+ *   and machine for an app's stream.
+ * @param countSession Takes what the live session's connection carried each way since it opened.
  * @throws IllegalArgumentException When the store holds no binding with [bindingId].
  */
 class HubSession(
@@ -108,6 +125,8 @@ class HubSession(
     private val nanoClock: () -> Long = SystemClock::elapsedRealtimeNanos,
     private val hasNetwork: () -> Boolean = { true },
     private val writeLog: (String) -> Unit = { Log.i(CLIENT_LOG_TAG, it) },
+    private val countBytes: (String, String, Long, Long, Pair<String, String>?) -> Unit = { _, _, _, _, _ -> },
+    private val countSession: (Long, Long) -> Unit = { _, _ -> },
 ) {
     private val current = MutableStateFlow(HubView(requireNotNull(store.get(bindingId))))
     private val news = Channel<Unit>(Channel.CONFLATED)
@@ -121,6 +140,19 @@ class HubSession(
     private var stateHash = ""
     private var sessionAddress = ""
     private var dialled: List<ChannelCandidate>? = null
+
+    // What each path did in the last round, by its word: the result and the handshake in milliseconds.
+    private var roundResults: Map<String, Pair<String, Double?>> = emptyMap()
+
+    // Every address of the hub with its path, as the last dial read them.
+    private var everyDialled: List<ChannelCandidate> = emptyList()
+
+    @Volatile
+    private var sessionProtocol = PROTOCOL
+
+    // The path the live session's connection is on.
+    @Volatile
+    private var sessionPath = ""
 
     // The control_unavailable refusals since the line at unavailableLoggedAtMillis. It is null outside a run.
     private var unavailableCount = 0
@@ -275,6 +307,47 @@ class HubSession(
     }
 
     /**
+     * What a performance test pressed now runs: each path switched on with its candidates and the probe's
+     * `hello`; the live path alone on a session of protocol 4; each path's handshake alone while the hub
+     * is not connected.
+     *
+     * @return The plan.
+     */
+    fun testPlan(): PathTestPlan {
+        val view = current.value
+        val enabled = view.paths.filter { it.isEnabled }
+        val candidates = everyDialled.groupBy { it.path }
+        val binding = store.get(bindingId) ?: view.binding
+        return when {
+            !isLive -> PathTestPlan(enabled, candidates, hello = null, isLive = false)
+
+            sessionProtocol < PROTOCOL -> PathTestPlan(
+                enabled.filter { it.path == sessionPath },
+                candidates,
+                hello = null,
+                isLive = true,
+            )
+
+            else -> PathTestPlan(
+                enabled,
+                candidates,
+                ChannelFrames.hello(binding, machine, sessionProtocol, true),
+                false,
+            )
+        }
+    }
+
+    /**
+     * The paths switched off in Configure changed: a network change, so a round starts at once with the paths now on.
+     */
+    fun pathsChanged() {
+        scope?.launch {
+            dial(isForced = true)
+            transport.command("round", fields())
+        }
+    }
+
+    /**
      * The material one published entry takes from the hub: the reply to a `service` frame.
      *
      * @param entryId The entry's id.
@@ -404,8 +477,11 @@ class HubSession(
      */
     private suspend fun dial(isForced: Boolean = false) {
         val binding = store.get(bindingId) ?: return
+        val every = everyCandidate(binding)
+        everyDialled = every
+        showPaths(binding, every)
         if (binding.isPending || binding.isKeyMissing || held == HubWaitReason.REPLACED) return
-        val candidates = candidates(binding)
+        val candidates = every.filter { isDialled(binding, it) }
         if (!isForced && candidates == dialled) return
         dialled = candidates
         val fields = fields {
@@ -453,6 +529,8 @@ class HubSession(
 
             is TransportEvent.RoundEnd -> roundEnded(event)
 
+            is TransportEvent.RoundPaths -> endRound(resultsOf(event.candidates))
+
             is TransportEvent.SessionEnd -> sessionEnded(event.refusal)
 
             TransportEvent.Restarted -> {
@@ -467,6 +545,8 @@ class HubSession(
         val binding = store.get(bindingId) ?: return
         if (held == HubWaitReason.TOO_OLD || held == HubWaitReason.NO_NETWORK) held = null
         sessionAddress = event.address
+        sessionProtocol = event.protocol
+        sessionPath = event.path
         val isMove = isLive
         log(
             if (isMove) {
@@ -475,7 +555,7 @@ class HubSession(
                 "a session opened at ${event.address} (${event.path}) after a ${event.handshakeMs} ms handshake"
             },
         )
-        transport.frame(bindingId, ChannelFrames.hello(binding, machine))
+        transport.frame(bindingId, ChannelFrames.hello(binding, machine, event.protocol))
     }
 
     private fun takeFrame(frame: JsonObject) {
@@ -528,9 +608,12 @@ class HubSession(
                 waitRefusal = null,
                 nextRoundAtMillis = 0,
                 software = welcome.software,
+                hubOs = welcome.hubOs.ifEmpty { it.hubOs },
                 connectedAddress = sessionAddress,
                 hasConnected = true,
                 droppedAtMillis = 0,
+                connectedAt = clock() / 1000.0,
+                rttHistory = if (it.isConnected) it.rttHistory else emptyList(),
             )
         }
         report(isRefresh = current.value.jobs.isRefreshing)
@@ -547,6 +630,12 @@ class HubSession(
                     while (isActive) {
                         delay(CLIENT_PING_INTERVAL_S * 1000)
                         ping()
+                    }
+                }
+                launch {
+                    while (isActive) {
+                        delay(CLIENT_USAGE_INTERVAL_S * 1000)
+                        readUsage()
                     }
                 }
             }
@@ -604,6 +693,10 @@ class HubSession(
     }
 
     private fun endLive() {
+        if (isLive) {
+            val through = current.value.reachedThrough
+            note { it.copy(lastConnectedAt = clock() / 1000.0, lastReachedThrough = through) }
+        }
         isLive = false
         liveJobs?.cancel()
         liveJobs = null
@@ -620,6 +713,8 @@ class HubSession(
                     connectedAddress = "",
                     droppedAtMillis = clock(),
                     rttMs = null,
+                    connectedAt = null,
+                    rttHistory = emptyList(),
                     waitReason = if (it.waitReason == HubWaitReason.DISABLED) null else it.waitReason,
                 )
             }
@@ -630,14 +725,28 @@ class HubSession(
         val nonce = UUID.randomUUID().toString()
         pingSentNanos = nanoClock()
         pingNonce = nonce
+        val nowS = clock() / 1000.0
+        current.update { view ->
+            val kept = view.rttHistory.filter { it.at > nowS - CLIENT_RTT_HISTORY_S }
+            view.copy(rttHistory = kept + HubHeartbeat(nowS))
+        }
         transport.frame(bindingId, ChannelFrames.ping(nonce))
     }
 
     private fun takePong(nonce: String) {
         if (nonce.isEmpty() || nonce != pingNonce) return
         pingNonce = ""
-        val rttMs = (nanoClock() - pingSentNanos).nanoseconds.toDouble(DurationUnit.MILLISECONDS).roundToLong()
-        current.update { it.copy(rttMs = rttMs) }
+        val exact = (nanoClock() - pingSentNanos).nanoseconds.toDouble(DurationUnit.MILLISECONDS)
+        current.update { view ->
+            val beats = view.rttHistory
+            val filled = if (beats.isEmpty()) {
+                beats
+            } else {
+                beats.dropLast(1) +
+                    beats.last().copy(rttMs = round(exact * 10) / 10)
+            }
+            view.copy(rttMs = exact.roundToLong(), rttHistory = filled)
+        }
     }
 
     private fun takeState(state: ChannelClientState) {
@@ -666,15 +775,116 @@ class HubSession(
     private fun report(isRefresh: Boolean = false): Boolean =
         transport.frame(bindingId, ChannelFrames.report(stateHash, machine, isRefresh))
 
-    private suspend fun candidates(binding: HubBinding): List<ChannelCandidate> {
+    private suspend fun candidates(binding: HubBinding): List<ChannelCandidate> =
+        everyCandidate(binding).filter { isDialled(binding, it) }
+
+    /**
+     * Every address of the hub with its path: the hub's address on the virtual network that is on, the
+     * address its name resolves to, the binding's addresses, and the hub's address on each of its
+     * virtual networks that is not on, which takes that network's path.
+     */
+    private suspend fun everyCandidate(binding: HubBinding): List<ChannelCandidate> {
         val stored = binding.storedUrls.filter { schemeOf(it) == CLIENT_ADDRESS_SCHEME }
         val nameUrl = stored.firstOrNull()?.let { first -> resolveHubName()?.let { addressOn(first, it) } }.orEmpty()
         val route = overlay
         val networks = localNetworks()
-        return (listOf(route?.url.orEmpty(), nameUrl) + stored)
+        val offNetworks = binding.overlays.filter { it.provider != route?.provider }
+            .associate { OverlayChoice.hubUrl(binding, it) to ChannelPath.ofEngine(it.provider).wireName }
+            .filterKeys { it.isNotEmpty() }
+        return (listOf(route?.url.orEmpty(), nameUrl) + stored + offNetworks.keys)
             .filter { it.isNotEmpty() }
             .distinct()
-            .map { ChannelCandidate(it, ChannelPath.of(it, route, serverUrls, networks).wireName) }
+            .map { ChannelCandidate(it, offNetworks[it] ?: ChannelPath.of(it, route, serverUrls, networks).wireName) }
+    }
+
+    /** Whether a round dials a candidate: its path is switched on and, for a virtual network's, the network is on. */
+    private fun isDialled(binding: HubBinding, candidate: ChannelCandidate): Boolean =
+        candidate.path !in binding.disabledPaths && !isOverlayOff(candidate.path)
+
+    private fun isOverlayOff(path: String): Boolean = path in OVERLAY_PATHS && overlay?.provider != path
+
+    /** Put every path the hub has on the view, in rank order, with what each did in the last round. */
+    private fun showPaths(binding: HubBinding, every: List<ChannelCandidate>) {
+        val paths = ChannelPath.entries.mapNotNull { rank ->
+            val word = rank.wireName
+            val mine = every.filter { it.path == word }
+            val isNetwork = binding.overlays.any { it.provider == word }
+            if (mine.isEmpty() && !isNetwork) return@mapNotNull null
+            val address = mine.firstOrNull()?.address?.let(::hostPortOf).orEmpty()
+            val isEnabled = word !in binding.disabledPaths
+            val done = roundResults[word]
+            HubPath(
+                path = word,
+                address = address,
+                ipVersion = if (rank == ChannelPath.LAN || rank == ChannelPath.DIRECT) ipVersionOf(address) else 0,
+                isEnabled = isEnabled,
+                result = when {
+                    !isEnabled -> RESULT_SWITCHED_OFF
+                    isOverlayOff(word) -> RESULT_OVERLAY_OFF
+                    else -> done?.first.orEmpty()
+                },
+                handshakeMs = done?.second?.takeIf { isEnabled && !isOverlayOff(word) },
+            )
+        }
+        current.update { it.copy(paths = paths) }
+    }
+
+    /** A round ended: each path's result, the winner's among them, and the moment. */
+    private fun endRound(results: Map<String, Pair<String, Double?>>) {
+        roundResults = results
+        val binding = store.get(bindingId) ?: return
+        current.update { view ->
+            view.copy(
+                lastRoundAt = clock() / 1000.0,
+                paths = view.paths.map { path ->
+                    val done = results[path.path]
+                    when {
+                        path.result == RESULT_SWITCHED_OFF || path.result == RESULT_OVERLAY_OFF -> path
+                        path.path in binding.disabledPaths -> path
+                        else -> path.copy(result = done?.first.orEmpty(), handshakeMs = done?.second)
+                    }
+                },
+            )
+        }
+    }
+
+    /** Each path's result in a round: the best of its candidates, and its handshake when it completed. */
+    private fun resultsOf(candidates: List<TransportRoundCandidate>): Map<String, Pair<String, Double?>> =
+        candidates.groupBy { it.path }.mapValues { (_, each) ->
+            val best = each.minBy {
+                RESULT_ORDER.indexOf(it.result).let { rank ->
+                    if (rank <
+                        0
+                    ) {
+                        RESULT_ORDER.size
+                    } else {
+                        rank
+                    }
+                }
+            }
+            best.result to best.handshakeMs
+        }
+
+    /**
+     * Read the transport's counts of the live session: what its connection carried, and each stream's bytes
+     * since the last read, counted under the feature of the entry its `open` named.
+     */
+    private suspend fun readUsage() {
+        val answer = transport.command("usage", fields()) as? ChannelResult.Ok ?: return
+        val usage = answer.value
+        countSession(usage.number("session_up_bytes"), usage.number("session_down_bytes"))
+        val view = current.value
+        for (stream in (usage["streams"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }) {
+            val entry = view.services.firstOrNull { it.id == stream.text("id") }
+            val app = entry?.appId?.let { id -> view.apps.firstOrNull { it.id == id } }
+            val feature = when {
+                stream.text("is_panel") == "true" -> FEATURE_PANEL
+                stream.text("kind") == CLIENT_STREAM_KIND_SHELL -> FEATURE_TERMINALS
+                else -> FEATURE_OF_TYPE[entry?.type] ?: FEATURE_APPS
+            }
+            val owner = app?.let { it.title to it.deviceName }?.takeIf { feature == FEATURE_APPS }
+            countBytes(feature, stream.text("path"), stream.number("up"), stream.number("down"), owner)
+        }
     }
 
     private fun fields(more: JsonObjectBuilder.() -> Unit = {}): JsonObject = buildJsonObject {
@@ -799,7 +1009,34 @@ class HubSession(
 
     private fun JsonObject.text(name: String): String = (this[name] as? JsonPrimitive)?.content.orEmpty()
 
+    private fun JsonObject.number(name: String): Long = (this[name] as? JsonPrimitive)?.longOrNull ?: 0
+
     private companion object {
+        const val RESULT_SWITCHED_OFF = "switched_off"
+        const val RESULT_OVERLAY_OFF = "overlay_off"
+        val OVERLAY_PATHS = setOf(ChannelPath.NETBIRD.wireName, ChannelPath.EASYTIER.wireName)
+
+        /** A path's candidates' results, best first: the path takes the best. */
+        val RESULT_ORDER = listOf("won", "closed", "refused", "no_answer")
+
+        const val FEATURE_APPS = "apps"
+        const val FEATURE_PANEL = "panel"
+        const val FEATURE_TERMINALS = "terminals"
+
+        /** The feature an entry's stream counts under, by the entry's type. */
+        val FEATURE_OF_TYPE = mapOf(
+            "web" to FEATURE_APPS,
+            "port" to FEATURE_APPS,
+            "ssh" to FEATURE_APPS,
+            "rdp" to "desktops",
+            "file" to "files",
+            "ai" to "ai",
+        )
+
+        fun hostPortOf(url: String): String = url.substringAfter("://")
+
+        fun ipVersionOf(hostPort: String): Int = if (hostPort.startsWith("[")) 6 else 4
+
         fun schemeOf(url: String): String = try {
             URI(url).scheme.orEmpty().lowercase()
         } catch (_: URISyntaxException) {

@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
  * network, and nothing changes the pick. The VPN runs one network at a time. The stage's start
  * and end is one log line with its duration.
  *
- * @param store The bindings, where the pick and the last state are kept.
+ * @param store The bindings, where the pick and Connect at start are kept.
  * @param launcher What starts and stops the VPN service.
  * @param scope Where the stage's deadline runs.
  * @param clock The time in milliseconds, for the stage's duration in the log.
@@ -56,9 +56,9 @@ class OverlayController(
     /** Every hub's virtual network by binding id; a hub not in the map is off with no error. */
     val lines: StateFlow<Map<String, OverlayLine>> = current.asStateFlow()
 
-    /** Connect once a hub whose network was on when the app last ran, and follow the bindings from now on. */
+    /** Connect once the one hub whose Connect at start is on, and follow the bindings from now on. */
     fun start() {
-        store.bindings.value.firstOrNull { it.isOverlayOn }?.let { connect(it.id) }
+        store.bindings.value.firstOrNull { it.isAutoConnect }?.let { connect(it.id) }
         scope.launch { store.bindings.collect { follow(it) } }
     }
 
@@ -248,7 +248,6 @@ class OverlayController(
                 stage = OverlayStage.NONE,
             ),
         )
-        keepOn(attempt.bindingId, true)
         val binding = store.get(attempt.bindingId) ?: return
         val overlay = binding.overlays.firstOrNull { it.provider == attempt.provider } ?: return
         val url = OverlayChoice.hubUrl(binding, overlay, address, prefix)
@@ -280,7 +279,6 @@ class OverlayController(
         timer = null
         if (!isStopped) launcher.stop()
         put(bindingId, OverlayLine(network = attempt.provider, error = error))
-        keepOn(bindingId, false)
         onNetworkChanged(bindingId, null)
     }
 
@@ -296,14 +294,6 @@ class OverlayController(
 
     private fun put(bindingId: String, line: OverlayLine) {
         current.update { it + (bindingId to line) }
-    }
-
-    private fun keepOn(bindingId: String, isOn: Boolean) {
-        try {
-            store.update(bindingId) { if (it.isOverlayOn == isOn) it else it.copy(isOverlayOn = isOn) }
-        } catch (_: IOException) {
-            Log.w(CLIENT_LOG_TAG, "the virtual network's last state of $bindingId was not kept")
-        }
     }
 
     private fun elapsed(attempt: Attempt): String =

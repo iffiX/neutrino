@@ -12,6 +12,7 @@ import io.github.iffix.neutrino.channel.ChannelResult
  * @property job What the network's button is doing.
  * @property isWaiting Whether the engine is registered with a console that has assigned no network yet.
  * @property stage Whether the connect's `login` stage runs, while [job] is [OverlayJob.CONNECTING].
+ * @property isAutoConnect Whether a start connects it once: Connect at start in Configure.
  */
 data class OverlayLine(
     val state: OverlayState = OverlayState.OFF,
@@ -21,4 +22,5 @@ data class OverlayLine(
     val job: OverlayJob = OverlayJob.NONE,
     val isWaiting: Boolean = false,
     val stage: OverlayStage = OverlayStage.NONE,
+    val isAutoConnect: Boolean = false,
 )

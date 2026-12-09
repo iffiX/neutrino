@@ -1,6 +1,7 @@
 package io.github.iffix.neutrino.channel
 
 import io.github.iffix.neutrino.GoldenSchema
+import io.github.iffix.neutrino.PROTOCOL
 import io.github.iffix.neutrino.binding.BindingStore
 import io.github.iffix.neutrino.binding.FakeSecretSealer
 import io.github.iffix.neutrino.binding.HubBinding
@@ -19,6 +20,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -46,6 +49,7 @@ class HubSessionTest {
 
     @After
     fun end() {
+        transport.stop()
         scope.cancel()
     }
 
@@ -113,11 +117,67 @@ class HubSessionTest {
         val digest = MessageDigest.getInstance("SHA-256").digest("secret-token".toByteArray())
         assertEquals(digest.joinToString("") { "%02x".format(it) }, FakeTransport.text(dial, "psk"))
         assertEquals("client", FakeTransport.text(dial, "role"))
-        assertEquals(4, dial["protocol"]!!.jsonPrimitive.content.toInt())
+        assertEquals(PROTOCOL, dial["protocol"]!!.jsonPrimitive.content.toInt())
         val candidates = (dial["candidates"] as JsonArray).map {
             it.jsonObject["address"]!!.jsonPrimitive.content to it.jsonObject["path"]!!.jsonPrimitive.content
         }
         assertEquals(listOf(lanUrl to "lan", directUrl to "direct"), candidates)
+    }
+
+    @Test
+    fun aRoundsPathsShowEachPathsResultAndAPathSwitchedOffIsNotDialled() {
+        val (session, _) = session(binding = Samples.binding.copy(disabledPaths = listOf("direct")))
+        val dial = fake.nextCommand("dial") ?: error("no dial")
+        assertEquals(
+            listOf("lan"),
+            (dial["candidates"] as JsonArray).map {
+                it.jsonObject["path"]!!.jsonPrimitive.content
+            },
+        )
+        fake.event(
+            "round_paths",
+            "b1",
+            "candidates" to buildJsonArray {
+                add(
+                    buildJsonObject {
+                        put("address", lanUrl)
+                        put("path", "lan")
+                        put("result", "won")
+                        put("handshake_ms", 4.5)
+                    },
+                )
+            },
+        )
+        eventually("results") { session.view.value.paths.firstOrNull()?.result == "won" }
+        val paths = session.view.value.paths
+        assertEquals(listOf("lan" to "won", "direct" to "switched_off"), paths.map { it.path to it.result })
+        assertEquals(4.5, paths.first().handshakeMs)
+        assertEquals("192.168.100.1:8443", paths.first().address)
+        assertEquals(4, paths.first().ipVersion)
+        assertEquals(false, paths.last().isEnabled)
+        assertEquals(CLOCK_MILLIS / 1000.0, session.view.value.lastRoundAt)
+        val plan = session.testPlan()
+        assertEquals(null, plan.hello)
+        assertEquals(listOf("lan"), plan.paths.map { it.path })
+    }
+
+    @Test
+    fun aTestPlanCarriesTheProbesHelloOrTheLivePathOfAHubOfFour() {
+        val (session, _) = session()
+        connected(session)
+        val plan = session.testPlan()
+        assertEquals(listOf("lan", "direct"), plan.paths.map { it.path })
+        assertEquals(true, plan.hello?.get("is_probe")?.jsonPrimitive?.content == "true")
+        assertEquals(listOf(lanUrl), plan.candidates["lan"]?.map { it.address })
+        fake.event("session_end", "b1")
+        eventually("dropped") { !session.view.value.isConnected }
+        fake.event("session_open", "b1", "address" to lanUrl, "path" to "lan", "handshake_ms" to 4, "protocol" to 4)
+        fake.nextFrame("hello") ?: error("no hello")
+        fake.frame("b1", welcome())
+        eventually("connected") { session.view.value.isConnected }
+        val live = session.testPlan()
+        assertEquals(true, live.isLive)
+        assertEquals(listOf("lan"), live.paths.map { it.path })
     }
 
     @Test

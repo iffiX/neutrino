@@ -30,7 +30,8 @@ class AppScreenTest {
     @Test
     fun aScreenReachedFromAnotherBelongsToItsTab() {
         assertEquals(AppScreen.HUBS, AppScreen.JOIN.parent)
-        assertEquals(listOf(AppScreen.JOIN), AppScreen.entries.filter { it.icon == null })
+        assertEquals(AppScreen.HUBS, AppScreen.DETAILS.parent)
+        assertEquals(listOf(AppScreen.JOIN, AppScreen.DETAILS), AppScreen.entries.filter { it.icon == null })
     }
 
     @Test

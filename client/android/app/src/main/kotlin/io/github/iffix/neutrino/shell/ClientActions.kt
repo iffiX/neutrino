@@ -201,4 +201,35 @@ interface ClientActions {
      * @param bindingId The hub.
      */
     fun openPanel(bindingId: String)
+
+    /**
+     * Save a hub's Configure: the paths switched off and Connect at start. A refusal goes on the hub's error line.
+     *
+     * @param bindingId The hub.
+     * @param disabledPaths The paths switched off.
+     * @param isAutoConnect Whether a start connects the hub's virtual network.
+     */
+    fun configureHub(bindingId: String, disabledPaths: List<String>, isAutoConnect: Boolean)
+
+    /**
+     * Press Start test on a hub's Details: each path switched on in turn, or each path's handshake alone
+     * for a hub out of reach.
+     *
+     * @param bindingId The hub.
+     * @param trafficMb The traffic per path, in MB.
+     */
+    fun startTest(bindingId: String, trafficMb: Int)
+
+    /**
+     * Press Export JSON: the last test's report, handed to the system's share sheet.
+     *
+     * @param bindingId The hub.
+     */
+    fun exportTest(bindingId: String)
+
+    /** Press Check for updates. */
+    fun checkUpdate()
+
+    /** Press Update to the newer version. */
+    fun updateClient()
 }

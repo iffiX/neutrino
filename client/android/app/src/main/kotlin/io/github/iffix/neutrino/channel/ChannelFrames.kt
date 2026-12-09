@@ -53,15 +53,23 @@ object ChannelFrames {
      *
      * @param binding The binding the session is for.
      * @param machine This phone.
+     * @param protocol The number the session speaks, as the transport's `session_open` named it.
+     * @param isProbe Whether it opens a probe session of the performance test, which replaces no session.
      * @return The frame.
      */
-    fun hello(binding: HubBinding, machine: ClientMachine): JsonObject = buildJsonObject {
+    fun hello(
+        binding: HubBinding,
+        machine: ClientMachine,
+        protocol: Int = PROTOCOL,
+        isProbe: Boolean = false,
+    ): JsonObject = buildJsonObject {
         put("type", HELLO)
-        put("protocol", PROTOCOL)
+        put("protocol", protocol)
         put("role", CLIENT_ROLE)
         put("id", binding.boundId)
         put("name", binding.name.ifEmpty { machine.hostname })
         put("software", machine.software)
+        put("is_probe", isProbe)
     }
 
     /**

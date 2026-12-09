@@ -26,9 +26,11 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -53,11 +55,14 @@ import io.github.iffix.neutrino.design.NeutrinoTheme
 import io.github.iffix.neutrino.design.PageActionSlot
 import io.github.iffix.neutrino.design.disarmOnPress
 import io.github.iffix.neutrino.forward.PortForwards
+import io.github.iffix.neutrino.overlay.OverlayJob
 import io.github.iffix.neutrino.remotedesktop.RemoteDesktopCore
 import io.github.iffix.neutrino.remotedesktop.RemoteDesktopSessions
 import io.github.iffix.neutrino.remotedesktop.RemoteDesktopViewer
 import io.github.iffix.neutrino.screen.AppsScreen
 import io.github.iffix.neutrino.screen.FilesScreen
+import io.github.iffix.neutrino.screen.HubConfigDraft
+import io.github.iffix.neutrino.screen.HubDetailsScreen
 import io.github.iffix.neutrino.screen.HubsScreen
 import io.github.iffix.neutrino.screen.JoinScreen
 import io.github.iffix.neutrino.screen.RemoteDesktopScreen
@@ -65,6 +70,7 @@ import io.github.iffix.neutrino.screen.SettingsScreen
 import io.github.iffix.neutrino.screen.TerminalScreen
 import io.github.iffix.neutrino.settings.ClientSettings
 import io.github.iffix.neutrino.terminal.TerminalTabs
+import io.github.iffix.neutrino.update.ClientUpdate
 
 /**
  * Every screen under one frame: the sidebar in a window wider than tall or at least 720 dp wide,
@@ -79,6 +85,7 @@ import io.github.iffix.neutrino.terminal.TerminalTabs
  * @param onSaveSettings What saving the settings does.
  * @param hubs Every hub joined, with its virtual network and its jobs.
  * @param join The join the app core runs.
+ * @param update The app's own update.
  * @param actions What the screens can do.
  * @param terminalTabs Every terminal tab.
  * @param desktops The remote desktop Connects and the viewer open.
@@ -94,6 +101,7 @@ fun AppShell(
     onSaveSettings: (ClientSettings) -> Unit,
     hubs: List<HubView>,
     join: HubJoin,
+    update: ClientUpdate,
     actions: ClientActions,
     terminalTabs: TerminalTabs,
     desktops: RemoteDesktopSessions,
@@ -114,6 +122,21 @@ fun AppShell(
             consent.launch(ask)
         }
     }
+    val saveConfig = { bindingId: String, saved: HubConfigDraft, draft: HubConfigDraft ->
+        if (draft.disabledPaths != saved.disabledPaths || draft.isAutoConnect != saved.isAutoConnect) {
+            actions.configureHub(bindingId, draft.disabledPaths.toList(), draft.isAutoConnect)
+        }
+        if (draft.network != saved.network) actions.pickOverlay(bindingId, draft.network)
+        if (draft.isConnected != saved.isConnected) {
+            val line = hubs.firstOrNull { it.binding.id == bindingId }?.overlay
+            when {
+                draft.isConnected -> connectOverlay(bindingId)
+                line?.job == OverlayJob.CONNECTING -> actions.cancelOverlay(bindingId)
+                else -> actions.disconnectOverlay(bindingId)
+            }
+        }
+    }
+    var detailsOf by rememberSaveable { mutableStateOf("") }
     val connecting by desktops.connecting.collectAsStateWithLifecycle()
     val desktopErrors by desktops.errors.collectAsStateWithLifecycle()
     val viewing by desktops.viewing.collectAsStateWithLifecycle()
@@ -149,8 +172,13 @@ fun AppShell(
             Row(modifier = Modifier.fillMaxSize().statusBarsPadding().then(sides)) {
                 if (isWide) SideBar(current = tab, onOpen = open)
                 Column(modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+                    val detailsHub = hubs.firstOrNull { it.binding.id == detailsOf }
                     TopBar(
-                        title = words.word(screen.titleKey),
+                        title = if (screen == AppScreen.DETAILS) {
+                            detailsHub?.binding?.title.orEmpty()
+                        } else {
+                            words.word(screen.titleKey)
+                        },
                         isRefreshing = hubs.any { it.jobs.isRefreshing },
                         onRefresh = actions::refresh,
                         onBack = back,
@@ -188,11 +216,24 @@ fun AppShell(
                                         askNotices()
                                         actions.openPanel(bindingId)
                                     },
-                                    onOverlayConnect = connectOverlay,
-                                    onOverlayCancel = actions::cancelOverlay,
-                                    onOverlayDisconnect = actions::disconnectOverlay,
-                                    onOverlayPick = actions::pickOverlay,
+                                    onDetails = { bindingId ->
+                                        detailsOf = bindingId
+                                        navigation.navigate(AppScreen.DETAILS.route)
+                                    },
+                                    onSaveConfig = saveConfig,
                                 )
+                            }
+                            composable(AppScreen.DETAILS.route) {
+                                if (detailsHub == null) {
+                                    LaunchedEffect(Unit) { navigation.popBackStack() }
+                                } else {
+                                    HubDetailsScreen(
+                                        detailsHub,
+                                        language = settings.language,
+                                        onStartTest = { actions.startTest(detailsHub.binding.id, it) },
+                                        onExport = { actions.exportTest(detailsHub.binding.id) },
+                                    )
+                                }
                             }
                             composable(AppScreen.APPS.route) {
                                 AppsScreen(
@@ -231,7 +272,10 @@ fun AppShell(
                                     deviceName = deviceName,
                                     platform = platform,
                                     version = version,
+                                    update = update,
                                     onSave = onSaveSettings,
+                                    onCheckUpdate = actions::checkUpdate,
+                                    onUpdate = actions::updateClient,
                                 )
                             }
                             composable(AppScreen.JOIN.route) {
