@@ -405,6 +405,25 @@ def test_the_details_name_the_port_the_version_and_whose_copy(tmp_path, monkeypa
     assert runner.details({})["is_running"] is True
 
 
+def test_a_program_version_that_reads_as_none_is_read_again(tmp_path, monkeypatch):
+    applier = FakeApplier(tmp_path)
+    runner = _runner(tmp_path, applier)
+    _place_program(applier)
+    printed = ["Error: busy\n", "ollama version is 0.40.16\n"]
+    calls: list = []
+
+    def version(command, **kwargs):
+        calls.append(list(command))
+        return type("Result", (), {"stdout": printed.pop(0), "stderr": ""})()
+
+    monkeypatch.setattr(runner_module, "run_program", version)
+
+    assert runner.details({})["version"] == ""
+    assert runner.details({})["version"] == "0.40.16"
+    assert runner.details({})["version"] == "0.40.16"
+    assert len(calls) == 2
+
+
 def test_version_in_reads_both_lines():
     assert version_in("ollama version is 0.40.16\n") == "0.40.16"
     assert (

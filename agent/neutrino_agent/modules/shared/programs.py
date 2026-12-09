@@ -1266,7 +1266,11 @@ class ProgramsModuleRunner(ModuleRunner):
         }
 
     def _module_version(self) -> str:
-        """The module copy's version, or the oldest an account's npm step installed; empty while there is none."""
+        """The module copy's version, or the oldest an account's npm step installed; empty while there is none.
+
+        The copy's version is read once per program file; a read that finds
+        none runs again at the next call.
+        """
         if self._installer is not None:
             versions = [
                 str(record.get("version", "") or "")
@@ -1296,7 +1300,8 @@ class ProgramsModuleRunner(ModuleRunner):
                     )
             except (OSError, ValueError, AttributeError):
                 version = ""
-        self._version_read = (stamp, version)
+        if version:
+            self._version_read = (stamp, version)
         return version
 
     def _printed_version(self, argument: str) -> str:

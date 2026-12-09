@@ -597,25 +597,31 @@ class KimiCodeHooks(InstanceHooks):
         return self.way_in.remove_ways_in(passwords or {})
 
     def _installed_version(self) -> str:
-        """The first dotted number ``kimi --version`` prints, read once per program file."""
+        """The first dotted number ``kimi --version`` prints, read once per program file.
+
+        A read that fails or prints no version is not kept, and runs again
+        at the next call.
+        """
         try:
             found = os.stat(self.program_path)
         except OSError:
             return ""
         stamp = (found.st_mtime_ns, found.st_size)
-        if self._version[0] != stamp:
-            try:
-                result = self.machine.run(
-                    [self.program_path, KIMI_CODE_VERSION_ARGUMENT],
-                    is_checked=False,
-                    timeout_s=KIMI_CODE_VERSION_TIMEOUT_S,
-                    environment=self.verify_environment(),
-                )
-                printed = first_version(result.stdout if result.is_success else "")
-            except (OSError, subprocess.SubprocessError):
-                printed = ""
+        if self._version[0] == stamp:
+            return self._version[1]
+        try:
+            result = self.machine.run(
+                [self.program_path, KIMI_CODE_VERSION_ARGUMENT],
+                is_checked=False,
+                timeout_s=KIMI_CODE_VERSION_TIMEOUT_S,
+                environment=self.verify_environment(),
+            )
+            printed = first_version(result.stdout if result.is_success else "")
+        except (OSError, subprocess.SubprocessError):
+            printed = ""
+        if printed:
             self._version = (stamp, printed)
-        return self._version[1]
+        return printed
 
     def _flags(self, port: str) -> tuple:
         """The flags of ``kimi web`` before the allowed host."""

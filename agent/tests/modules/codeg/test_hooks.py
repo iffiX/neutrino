@@ -196,6 +196,18 @@ def test_verify_is_the_server_file_and_the_version_is_what_it_prints(tmp_path):
     assert len(run.calls) == 2
 
 
+def test_a_version_read_that_prints_nothing_is_read_again(tmp_path):
+    run = Recorder(version="")
+    hooks = hooks_for("linux", str(tmp_path / "codeg"), run=run)
+    install_server(str(tmp_path / "codeg"))
+
+    assert hooks.module_details() == {"version": ""}
+    run.version = "0.35.1"
+    assert hooks.module_details() == {"version": "0.35.1"}
+    assert hooks.module_details() == {"version": "0.35.1"}
+    assert len(run.calls) == 2
+
+
 # --- the configuration and the service ---
 
 

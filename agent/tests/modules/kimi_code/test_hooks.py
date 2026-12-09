@@ -203,6 +203,29 @@ def test_the_launcher_is_written_while_the_copy_is_there_and_versions_it(tmp_pat
     ]
 
 
+def test_a_version_read_that_fails_is_kept_nowhere_and_read_again(tmp_path):
+    answers = [
+        CommandResult(["kimi"], 1, "", "busy"),
+        CommandResult(["kimi"], 0, "nothing\n", ""),
+        CommandResult(["kimi"], 0, "kimi, version 2.9.1\n", ""),
+    ]
+    calls: list = []
+
+    def run(command, **kwargs):
+        calls.append(list(command))
+        return answers.pop(0)
+
+    hooks = hooks_for(module_dir=str(tmp_path / "kimi_code"), run=run)
+    os.makedirs(os.path.dirname(hooks.program_path))
+    open(hooks.program_path, "w").close()
+
+    assert hooks.module_details() == {"version": ""}
+    assert hooks.module_details() == {"version": ""}
+    assert hooks.module_details() == {"version": "2.9.1"}
+    assert hooks.module_details() == {"version": "2.9.1"}
+    assert len(calls) == 3
+
+
 def test_an_instance_that_goes_gives_its_account_s_path_back():
     lines: list = []
     hooks = hooks_for(log=lines)

@@ -909,6 +909,27 @@ def test_the_details_name_the_module_copy_s_version(tmp_path):
     assert runner.details({})["version"] == "2.1.311"
 
 
+def test_a_version_read_that_fails_is_kept_nowhere_and_read_again(tmp_path):
+    runner, _platform = runner_for(tmp_path, hooks=AgyHooks)
+    answers = [
+        CommandResult(["agy"], 1, "", "busy"),
+        CommandResult(["agy"], 0, "1.5.27\n", ""),
+    ]
+    calls: list = []
+
+    def run(command, **kwargs):
+        calls.append(list(command))
+        return answers.pop(0)
+
+    runner._run = run
+    copy_at(runner.program_path, "1.5.27")
+
+    assert runner.details({})["version"] == ""
+    assert runner.details({})["version"] == "1.5.27"
+    assert runner.details({})["version"] == "1.5.27"
+    assert len(calls) == 2
+
+
 # --- a program npm installs into each account ---
 
 

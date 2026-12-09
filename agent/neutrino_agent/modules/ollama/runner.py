@@ -606,9 +606,11 @@ class OllamaModuleRunner(ModuleRunner):
             )
         except (OSError, subprocess.SubprocessError):
             return ""
-        self._program = program
-        self._version = version_in(f"{result.stdout}\n{result.stderr}")
-        return self._version
+        version = version_in(f"{result.stdout}\n{result.stderr}")
+        if version:
+            self._program = program
+            self._version = version
+        return version
 
     def _found_unit(self) -> dict:
         """What a person's unit was at the module's first start, empty when nothing is kept."""

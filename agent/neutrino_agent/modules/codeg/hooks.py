@@ -578,22 +578,28 @@ class CodegHooks(InstanceHooks):
         return (ntpath.join if self._os_name == "windows" else os.path.join)(*parts)
 
     def _installed_version(self) -> str:
-        """What the server prints for ``--version``, read once per binary."""
+        """What the server prints for ``--version``, read once per binary.
+
+        A read that fails or prints nothing is not kept, and runs again at
+        the next call.
+        """
         server = self.server_path
         try:
             found = os.stat(server)
         except OSError:
             return ""
         stamp = (found.st_mtime_ns, found.st_size)
-        if self._version[0] != stamp:
-            try:
-                result = self.machine.run(
-                    [server, CODEG_VERSION_ARGUMENT],
-                    is_checked=False,
-                    timeout_s=CODEG_VERSION_TIMEOUT_S,
-                )
-                printed = result.stdout.strip() if result.is_success else ""
-            except (OSError, subprocess.SubprocessError):
-                printed = ""
+        if self._version[0] == stamp:
+            return self._version[1]
+        try:
+            result = self.machine.run(
+                [server, CODEG_VERSION_ARGUMENT],
+                is_checked=False,
+                timeout_s=CODEG_VERSION_TIMEOUT_S,
+            )
+            printed = result.stdout.strip() if result.is_success else ""
+        except (OSError, subprocess.SubprocessError):
+            printed = ""
+        if printed:
             self._version = (stamp, printed)
-        return self._version[1]
+        return printed

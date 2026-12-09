@@ -174,6 +174,10 @@ def test_the_version_is_what_the_cli_prints_read_once_per_cli_file(tmp_path):
     run.printed = "unexpected words\n"
     assert hooks.module_details() == {"version": ""}
     assert len(run.calls) == 2
+    run.printed = "code 1.145.0 (commit 3b0d6c1)\n"
+    assert hooks.module_details() == {"version": "1.145.0"}
+    assert hooks.module_details() == {"version": "1.145.0"}
+    assert len(run.calls) == 3
 
 
 def test_a_configuration_is_checked_for_this_system(tmp_path):

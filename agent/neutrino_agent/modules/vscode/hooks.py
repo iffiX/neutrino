@@ -240,26 +240,33 @@ class VscodeHooks(InstanceHooks):
         return (ntpath.join if self._os_name == "windows" else os.path.join)(*parts)
 
     def _installed_version(self) -> str:
-        """The version the CLI prints, read once per CLI file."""
+        """The version the CLI prints, read once per CLI file.
+
+        A read that fails or names no version is not kept, and runs again at
+        the next call.
+        """
         cli = self.cli_path
         try:
             found = os.stat(cli)
         except OSError:
             return ""
         stamp = (found.st_mtime_ns, found.st_size)
-        if self._version[0] != stamp:
-            try:
-                result = self.machine.run(
-                    [cli, VSCODE_VERSION_ARGUMENT],
-                    is_checked=False,
-                    timeout_s=VSCODE_VERSION_TIMEOUT_S,
-                )
-                words = result.stdout.split() if result.is_success else []
-            except (OSError, subprocess.SubprocessError):
-                words = []
-            is_named = len(words) > 1 and words[0] == VSCODE_VERSION_PREFIX
-            self._version = (stamp, words[1] if is_named else "")
-        return self._version[1]
+        if self._version[0] == stamp:
+            return self._version[1]
+        try:
+            result = self.machine.run(
+                [cli, VSCODE_VERSION_ARGUMENT],
+                is_checked=False,
+                timeout_s=VSCODE_VERSION_TIMEOUT_S,
+            )
+            words = result.stdout.split() if result.is_success else []
+        except (OSError, subprocess.SubprocessError):
+            words = []
+        is_named = len(words) > 1 and words[0] == VSCODE_VERSION_PREFIX
+        if not is_named:
+            return ""
+        self._version = (stamp, words[1])
+        return words[1]
 
     def _raise_watch_limits(self) -> bool:
         """Lift the inotify limits to the module's floors, never lower them.
