@@ -1015,6 +1015,7 @@ function detailsButton(hub) {
   button.disabled = !!(hub.jobs || {}).is_leaving;
   button.onclick = () => {
     detailHub = hubKey(hub);
+    usageView = USAGE_VIEWS[0];
     openTab = HUB_PAGE;
     redraw();
     document.getElementById('content').scrollTop = 0;
@@ -1238,6 +1239,8 @@ const TEST_TRAFFIC_MB = [1, 10, 100];
 const TEST_TRAFFIC_DEFAULT_MB = 10;
 // The features today's usage counts, in the order the core names them.
 const USAGE_FEATURES = ['apps', 'desktops', 'files', 'ai', 'terminals', 'panel'];
+// The views of Today's usage, one tab each.
+const USAGE_VIEWS = ['feature', 'app', 'path'];
 // The bounds of What it suits, good then usable, per measure.
 const FIT_TERMINAL_P95_MS = [100, 250];
 const FIT_WEB_P95_MS = [80, 200];
@@ -1256,6 +1259,8 @@ const BAR_VALUE_ROOM_PX = 76;
 const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
 const EMPTY_VALUE = '—';
 
+// The view of Today's usage chosen; By feature as Details opens.
+let usageView = USAGE_VIEWS[0];
 // The traffic picked for each hub's next test, by hub key.
 const testTraffic = {};
 
@@ -1392,21 +1397,51 @@ function pathWord(path) {
   return THROUGH_WAYS.indexOf(path) >= 0 ? t('ui.through.' + path) : path;
 }
 
-// Today's usage: the bytes by feature and by path, the largest first.
+// Today's usage: the bytes by feature, by app or by path under three tabs,
+// the largest first.
 function usageCard(hub) {
   const card = detailCard(t('ui.details.usage'), noteText(t('ui.details.usage_note')));
   const usage = hub.usage_today || {};
-  const features = usage.features || {};
-  const paths = usage.paths || {};
-  const charts = document.createElement('div');
-  charts.className = 'charts';
-  charts.appendChild(barChart(t('ui.details.by_feature'), USAGE_FEATURES.map(
-    (feature) => ({ label: t('ui.feature.' + feature), value: Number(features[feature]) || 0 }))));
-  charts.appendChild(barChart(t('ui.details.by_path'), PATH_ORDER
-    .filter((path) => Number(paths[path]) > 0)
-    .map((path) => ({ label: pathWord(path), value: Number(paths[path]) }))));
-  card.appendChild(charts);
+  card.appendChild(viewTabs(USAGE_VIEWS.map((view) => [view, t('ui.details.by_' + view)]),
+    usageView, (view) => { usageView = view; redraw(); }));
+  card.appendChild(barChart(usageRows(usage, usageView), usageView === 'app'));
   return card;
+}
+
+// The bars of one view of Today's usage: each app as `<app> · <machine>`,
+// each path that carried any, or every feature.
+function usageRows(usage, view) {
+  if (view === 'app') {
+    return (usage.apps || []).map((app) => (
+      { label: app.name + ' · ' + app.machine, value: Number(app.bytes) || 0 }));
+  }
+  if (view === 'path') {
+    const paths = usage.paths || {};
+    return PATH_ORDER.filter((path) => Number(paths[path]) > 0)
+      .map((path) => ({ label: pathWord(path), value: Number(paths[path]) }));
+  }
+  const features = usage.features || {};
+  return USAGE_FEATURES.map((feature) => (
+    { label: t('ui.feature.' + feature), value: Number(features[feature]) || 0 }));
+}
+
+// A row of tabs over one view of several, as the panel's AI tools tabs: the
+// chosen tab in the text colour over the accent line.
+function viewTabs(tabs, chosen, onPick) {
+  const bar = document.createElement('div');
+  bar.className = 'view_tabs';
+  bar.setAttribute('role', 'tablist');
+  for (const [key, label] of tabs) {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.className = key === chosen ? 'view_tab on' : 'view_tab';
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-selected', String(key === chosen));
+    tab.textContent = label;
+    tab.onclick = () => onPick(key);
+    bar.appendChild(tab);
+  }
+  return bar;
 }
 
 // Paths: every path the hub has, with what it did in the last round.
@@ -1575,22 +1610,23 @@ function testProgress(hub, run) {
 }
 
 // A full test's results: the summary table, the three charts of the paths
-// whose handshake completed, What it suits, and Export JSON.
+// whose handshake completed and whose round trips did not all time out, What
+// it suits, and Export JSON.
 function testResults(hub, test) {
   const box = document.createElement('div');
   box.className = 'test_results';
-  const paths = test.paths || [];
-  box.appendChild(summaryTable(hub, paths));
-  const measured = paths.filter((path) => path.result === 'closed'
-    && typeof path.rtt_p50_ms === 'number');
+  const limit = test.round_trip_timeout_ms;
+  box.appendChild(summaryTable(hub, test));
+  const measured = (test.paths || []).filter((path) => path.result === 'closed'
+    && !isAllTimedOut(path));
   if (measured.length > 0) {
     const charts = document.createElement('div');
     charts.className = 'charts';
     charts.appendChild(speedChart(measured));
-    charts.appendChild(spreadChart(measured));
-    charts.appendChild(loadedChart(measured));
+    charts.appendChild(spreadChart(measured, limit));
+    charts.appendChild(loadedChart(measured, limit));
     box.appendChild(charts);
-    box.appendChild(fitTable(measured));
+    box.appendChild(fitTable(measured, limit));
   }
   const actions = document.createElement('div');
   actions.className = 'form_actions';
@@ -1604,33 +1640,59 @@ function testResults(hub, test) {
 }
 
 // Every number the charts draw, one row per path; a path whose handshake
-// failed shows its result across the numbers.
-function summaryTable(hub, paths) {
+// failed shows its result across the numbers, and one whose every round
+// trip timed out says so across the numbers after the handshake.
+function summaryTable(hub, test) {
+  const limit = test.round_trip_timeout_ms;
   const table = dataTable([
     [t('ui.details.col_path'), ''], [t('ui.details.col_handshake'), 'num', 'ms'],
     ['p50', 'num', 'ms'], ['p95', 'num', 'ms'], ['p99', 'num', 'ms'],
     [t('ui.test.col_jitter'), 'num', 'ms'], [t('ui.test.col_timeouts'), 'num', '%'],
     [t('ui.test.col_down'), 'num', 'Mbit/s'], [t('ui.test.col_up'), 'num', 'Mbit/s'],
+    [t('ui.test.col_down_loss'), 'num', '%'], [t('ui.test.col_up_loss'), 'num', '%'],
     [t('ui.test.col_loaded_down'), 'num', 'ms'], [t('ui.test.col_loaded_up'), 'num', 'ms'],
   ]);
-  for (const path of paths) {
+  for (const path of test.paths || []) {
     if (path.result !== 'closed') {
       const line = tableRow(table.body, [[pathTitle(hub, path.path), ''], [resultMark(path.result), '']]);
-      line.lastChild.colSpan = 10;
+      line.lastChild.colSpan = 12;
+      continue;
+    }
+    if (isAllTimedOut(path)) {
+      const line = tableRow(table.body, [[pathTitle(hub, path.path), ''],
+        [fmtNumber(path.handshake_ms), 'num'], [t('ui.test.all_timed_out'), '']]);
+      line.lastChild.colSpan = 11;
       continue;
     }
     const loaded = path.loaded_rtt_p95_ms || {};
     tableRow(table.body, [
       [pathTitle(hub, path.path), ''],
       [fmtNumber(path.handshake_ms), 'num'],
-      [fmtNumber(path.rtt_p50_ms), 'num'], [fmtNumber(path.rtt_p95_ms), 'num'],
-      [fmtNumber(path.rtt_p99_ms), 'num'], [fmtNumber(path.jitter_ms), 'num'],
+      [rttFigure(path.rtt_p50_ms, limit), 'num'], [rttFigure(path.rtt_p95_ms, limit), 'num'],
+      [rttFigure(path.rtt_p99_ms, limit), 'num'], [fmtNumber(path.jitter_ms), 'num'],
       [fmtNumber(path.timeout_pct), 'num'],
       [fmtNumber(path.down_mbps), 'num'], [fmtNumber(path.up_mbps), 'num'],
-      [fmtNumber(loaded.download), 'num'], [fmtNumber(loaded.upload), 'num'],
+      [fmtNumber(path.down_loss_pct), 'num'], [fmtNumber(path.up_loss_pct), 'num'],
+      [rttFigure(loaded.download, limit), 'num'], [rttFigure(loaded.upload, limit), 'num'],
     ]);
   }
   return table.wrap;
+}
+
+// Whether every round trip of a tested path timed out.
+function isAllTimedOut(path) {
+  return path.timeout_pct >= 100;
+}
+
+// A round-trip figure of a test: its number, or "> <timeout>" for one past
+// the test's timeout, which `test` holds as null.
+function rttFigure(value, limit) {
+  return value === null ? '> ' + limit : fmtNumber(value);
+}
+
+// A round-trip figure with its unit, as the tooltips and What it suits say it.
+function rttText(value, limit) {
+  return value === null ? '> ' + limit + ' ms' : msText(value);
 }
 
 // Speed: down and up on one log scale, joined by a line.
@@ -1653,7 +1715,7 @@ function speedChart(paths) {
 }
 
 // Round-trip spread: a bar from p50 to p99, p95 a tick on it.
-function spreadChart(paths) {
+function spreadChart(paths, limit) {
   return plotChart(t('ui.test.spread'), t('ui.test.spread_note'), [
     { label: 'p50', color: SERIES[0], shape: 'dot' },
     { label: 'p95', color: SERIES[0], shape: 'tick' },
@@ -1667,15 +1729,16 @@ function spreadChart(paths) {
       { kind: 'dot', at: path.rtt_p99_ms, color: SERIES_QUIET },
     ],
     tip: [
-      [SERIES[0], msText(path.rtt_p50_ms), 'p50'],
-      [SERIES[0], msText(path.rtt_p95_ms), 'p95'],
-      [SERIES_QUIET, msText(path.rtt_p99_ms), 'p99'],
+      [SERIES[0], rttText(path.rtt_p50_ms, limit), 'p50'],
+      [SERIES[0], rttText(path.rtt_p95_ms, limit), 'p95'],
+      [SERIES_QUIET, rttText(path.rtt_p99_ms, limit), 'p99'],
     ],
-  })));
+  })), limit);
 }
 
-// Round trip under load: the idle p95 and the p95 under download and upload.
-function loadedChart(paths) {
+// Round trip under load: the idle p95 and the p95 under download and upload,
+// the line between them reaching the edge when one is past the timeout.
+function loadedChart(paths, limit) {
   return plotChart(t('ui.test.loaded'), t('ui.test.loaded_note'), [
     { label: t('ui.test.idle'), color: SERIES[0], shape: 'dot' },
     { label: t('ui.test.downloading'), color: SERIES[1], shape: 'dot' },
@@ -1683,37 +1746,41 @@ function loadedChart(paths) {
   ], paths.map((path) => {
     const loaded = path.loaded_rtt_p95_ms || {};
     const values = [loaded.idle, loaded.download, loaded.upload];
+    const measured = values.filter((value) => typeof value === 'number');
     return {
       label: pathWord(path.path),
       marks: [
-        { kind: 'span', from: Math.min(...values), to: Math.max(...values) },
+        { kind: 'span', from: measured.length ? Math.min(...measured) : null,
+          to: values.indexOf(null) >= 0 ? null : Math.max(...measured) },
         { kind: 'dot', at: loaded.idle, color: SERIES[0] },
         { kind: 'dot', at: loaded.download, color: SERIES[1] },
         { kind: 'dot', at: loaded.upload, color: SERIES[2] },
       ],
       tip: [
-        [SERIES[0], msText(loaded.idle), t('ui.test.idle')],
-        [SERIES[1], msText(loaded.download), t('ui.test.downloading')],
-        [SERIES[2], msText(loaded.upload), t('ui.test.uploading')],
+        [SERIES[0], rttText(loaded.idle, limit), t('ui.test.idle')],
+        [SERIES[1], rttText(loaded.download, limit), t('ui.test.downloading')],
+        [SERIES[2], rttText(loaded.upload, limit), t('ui.test.uploading')],
       ],
     };
-  }));
+  }), limit);
 }
 
 // What it suits: a grade per use, from the bounds client.md fixes.
-function fitTable(paths) {
+function fitTable(paths, limit) {
   const table = dataTable([
     [t('ui.details.col_path'), ''], [t('ui.test.fit_terminal'), ''],
     [t('ui.test.fit_web'), ''], [t('ui.test.fit_desktop'), ''], [t('ui.test.fit_files'), ''],
   ]);
   for (const path of paths) {
     const loaded = path.loaded_rtt_p95_ms || {};
-    const p95 = [grade(path.rtt_p95_ms, FIT_TERMINAL_P95_MS, false), 'p95 ' + msText(path.rtt_p95_ms)];
-    const webP95 = [grade(path.rtt_p95_ms, FIT_WEB_P95_MS, false), 'p95 ' + msText(path.rtt_p95_ms)];
+    const p95 = [grade(path.rtt_p95_ms, FIT_TERMINAL_P95_MS, false),
+      'p95 ' + rttText(path.rtt_p95_ms, limit)];
+    const webP95 = [grade(path.rtt_p95_ms, FIT_WEB_P95_MS, false),
+      'p95 ' + rttText(path.rtt_p95_ms, limit)];
     const webDown = [grade(path.down_mbps, FIT_WEB_DOWN_MBPS, true), unitText(path.down_mbps, 'Mbit/s')];
     const desktopDown = [grade(path.down_mbps, FIT_DESKTOP_DOWN_MBPS, true), unitText(path.down_mbps, 'Mbit/s')];
     const desktopLoaded = [grade(loaded.download, FIT_DESKTOP_LOADED_MS, false),
-      t('ui.test.fit_loaded', { ms: fmtNumber(loaded.download) })];
+      t('ui.test.fit_loaded', { ms: rttFigure(loaded.download, limit) })];
     const files = [grade(path.down_mbps, FIT_FILES_DOWN_MBPS, true), unitText(path.down_mbps, 'Mbit/s')];
     tableRow(table.body, [
       [pathWord(path.path), ''],
@@ -1730,7 +1797,8 @@ function fitTable(paths) {
   return chart;
 }
 
-// A measure's grade: good within the first bound, usable within the second.
+// A measure's grade: good within the first bound, usable within the second;
+// a figure past the timeout, null, is worse than any bound.
 function grade(value, bounds, isHigherBetter) {
   if (typeof value !== 'number') return 'poor';
   const within = (bound) => (isHigherBetter ? value >= bound : value <= bound);
@@ -1819,18 +1887,28 @@ function tickText(value) {
 }
 
 // A chart of one row per path: the path's word, then its marks on one log
-// scale, with a grid line at each tick and the ticks under the rows. Each
-// row's tooltip lists every series of the row.
-function plotChart(title, note, series, rows) {
+// scale, with a grid line at each tick and the ticks under the rows. A
+// figure past the timeout, null, stands at the right edge, and the scale
+// then reaches the timeout. Each row's tooltip lists every series of the row.
+function plotChart(title, note, series, rows, limit) {
   const chart = document.createElement('div');
   chart.className = 'chart';
   chart.appendChild(chartTitle(title, ''));
   chart.appendChild(legend(series));
   const values = [];
+  let isBeyond = false;
   for (const row of rows) {
-    for (const mark of row.marks) values.push(mark.at, mark.from, mark.to);
+    for (const mark of row.marks) {
+      for (const value of [mark.at, mark.from, mark.to]) {
+        if (typeof value === 'number') values.push(value);
+        if (value === null) isBeyond = true;
+      }
+    }
   }
+  if (isBeyond) values.push(limit);
   const scale = logScale(values);
+  const place = (value) => (value === null ? 100 : scale.at(value));
+  const isPlaced = (value) => value === null || typeof value === 'number';
   const plot = document.createElement('div');
   plot.className = 'plot';
   for (const row of rows) {
@@ -1845,14 +1923,16 @@ function plotChart(title, note, series, rows) {
     for (const tick of scale.ticks) track.appendChild(gridLine(scale.at(tick)));
     for (const mark of row.marks) {
       if (mark.kind === 'span') {
-        if (typeof mark.from !== 'number' || typeof mark.to !== 'number') continue;
-        const from = scale.at(Math.min(mark.from, mark.to));
-        const to = scale.at(Math.max(mark.from, mark.to));
+        if (!isPlaced(mark.from) || !isPlaced(mark.to)) continue;
+        const from = place(mark.from);
+        const to = place(mark.to);
         const span = document.createElement('i');
         span.className = mark.isWash ? 'plot_span wash' : 'plot_span';
-        span.style.left = from + '%';
-        span.style.width = (to - from) + '%';
+        span.style.left = Math.min(from, to) + '%';
+        span.style.width = Math.abs(to - from) + '%';
         track.appendChild(span);
+      } else if (mark.at === null) {
+        track.appendChild(beyondMark(mark.color));
       } else if (typeof mark.at === 'number') {
         const point = document.createElement('i');
         point.className = mark.kind === 'tick' ? 'plot_tick' : 'plot_dot';
@@ -1883,6 +1963,15 @@ function plotChart(title, note, series, rows) {
   return chart;
 }
 
+// A figure past the timeout: a hollow dot and a small arrow pointing right,
+// the arrow's tip on the plot's right edge.
+function beyondMark(color) {
+  const mark = document.createElement('i');
+  mark.className = 'plot_beyond';
+  mark.style.color = color;
+  return mark;
+}
+
 function gridLine(left) {
   const line = document.createElement('i');
   line.className = 'plot_grid';
@@ -1890,13 +1979,13 @@ function gridLine(left) {
   return line;
 }
 
-// Bars of one series from one baseline, each row's bytes at its bar's end.
-function barChart(title, rows) {
+// Bars of one series from one baseline, each row's bytes at its bar's end;
+// a long list has wider labels and eight rows in view, the rest scrolling.
+function barChart(rows, isLongList) {
   const chart = document.createElement('div');
   chart.className = 'chart';
-  chart.appendChild(chartTitle(title, ''));
   const list = document.createElement('div');
-  list.className = 'bars';
+  list.className = isLongList ? 'bars long_list' : 'bars';
   const most = Math.max(1, ...rows.map((row) => row.value));
   for (const row of rows.slice().sort((a, b) => b.value - a.value)) {
     const line = document.createElement('div');

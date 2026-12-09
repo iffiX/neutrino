@@ -2840,6 +2840,185 @@ def test_the_loaded_round_trips_sit_on_the_paths_one_line_each_dot_ringed():
     assert "border: 2px solid var(--color-surface);" in dot
 
 
+def test_the_summary_table_carries_the_loss_of_each_direction_in_percent():
+    table = body_of("summaryTable")
+    for column in (
+        "[t('ui.test.col_down_loss'), 'num', '%']",
+        "[t('ui.test.col_up_loss'), 'num', '%']",
+        "[fmtNumber(path.down_loss_pct), 'num'], [fmtNumber(path.up_loss_pct), 'num'],",
+    ):
+        assert column in table, column
+    assert [
+        (
+            CATALOGS[language]["ui.test.col_down_loss"],
+            CATALOGS[language]["ui.test.col_up_loss"],
+        )
+        for language in ("en", "zh-CN")
+    ] == [("Down loss", "Up loss"), ("下行丢包", "上行丢包")]
+    assert "loss" not in body_of("fitTable")
+
+
+def run_round_trip_figures(cases: list) -> list:
+    """The page's own rttFigure, rttText, isAllTimedOut and grade, run in node
+    on [function, argument...] cases, returning each answer."""
+    import json
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("no node to run the page's script")
+    script = "\n".join(
+        [
+            "const EMPTY_VALUE = '-';",
+            body_of("fmtNumber"),
+            body_of("msText"),
+            body_of("unitText"),
+            body_of("rttFigure"),
+            body_of("rttText"),
+            body_of("isAllTimedOut"),
+            body_of("grade"),
+            "const cases = " + json.dumps(cases) + ";",
+            "console.log(JSON.stringify(cases.map(([name, ...args]) =>",
+            "  ({rttFigure, rttText, isAllTimedOut, grade})[name](...args))));",
+        ]
+    )
+    result = subprocess.run(
+        [node, "-e", script], capture_output=True, text=True, timeout=30
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def test_a_round_trip_past_the_timeout_reads_beyond_it_and_grades_poor():
+    assert run_round_trip_figures(
+        [
+            ["rttFigure", None, 3000],
+            ["rttFigure", 340, 3000],
+            ["rttText", None, 3000],
+            ["rttText", 2.6, 3000],
+            ["isAllTimedOut", {"timeout_pct": 100}],
+            ["isAllTimedOut", {"timeout_pct": 3}],
+            ["grade", None, [100, 250], False],
+        ]
+    ) == ["> 3000", "340", "> 3000 ms", "2.6 ms", True, False, "poor"]
+
+
+def test_a_path_whose_round_trips_all_timed_out_says_so_and_leaves_the_charts():
+    table = body_of("summaryTable")
+    assert (
+        "[fmtNumber(path.handshake_ms), 'num'], [t('ui.test.all_timed_out'), '']]);"
+        in (table)
+    )
+    assert "line.lastChild.colSpan = 11;" in table
+    assert "line.lastChild.colSpan = 12;" in table
+    assert "&& !isAllTimedOut(path));" in body_of("testResults")
+    assert (
+        EN_WORDS["ui.test.all_timed_out"],
+        CATALOGS["zh-CN"]["ui.test.all_timed_out"],
+    ) == (
+        "All timed out",
+        "全部超时",
+    )
+    assert "const limit = test.round_trip_timeout_ms;" in table
+
+
+def test_a_chart_draws_a_figure_past_the_timeout_at_its_right_edge():
+    plot = body_of("plotChart")
+    assert "if (isBeyond) values.push(limit);" in plot
+    assert "const place = (value) => (value === null ? 100 : scale.at(value));" in plot
+    assert "track.appendChild(beyondMark(mark.color));" in plot
+    beyond = PAGE_CSS.split(".plot_beyond {")[1].split("}")[0]
+    assert "right: 0;" in beyond
+    hollow = PAGE_CSS.split(".plot_beyond::before {")[1].split("}")[0]
+    assert "border: 2px solid currentColor;" in hollow
+    assert "background: var(--color-surface);" in hollow
+    assert "border-left: 5px solid currentColor;" in (
+        PAGE_CSS.split(".plot_beyond::after {")[1].split("}")[0]
+    )
+    for chart in ("spreadChart", "loadedChart"):
+        assert "rttText(" in body_of(chart) and "msText(" not in body_of(chart)
+
+
+def run_usage_rows(usage: dict, view: str) -> list:
+    """The page's own usageRows, run in node with the English catalog."""
+    import json
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("no node to run the page's script")
+    constants = "\n".join(
+        f"const {name} = " + PAGE_JS.split(f"const {name} = ")[1].split(";\n")[0] + ";"
+        for name in ("USAGE_FEATURES", "PATH_ORDER")
+    )
+    script = "\n".join(
+        [
+            "const CATALOG = " + json.dumps(EN_WORDS) + ";",
+            "const t = (key) => CATALOG[key] || key;",
+            "const pathWord = (path) => t('ui.through.' + path);",
+            constants,
+            body_of("usageRows"),
+            "console.log(JSON.stringify(usageRows("
+            + json.dumps(usage)
+            + ", "
+            + json.dumps(view)
+            + ")));",
+        ]
+    )
+    result = subprocess.run(
+        [node, "-e", script], capture_output=True, text=True, timeout=30
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def test_todays_usage_is_three_tabs_by_feature_first():
+    assert "const USAGE_VIEWS = ['feature', 'app', 'path'];" in PAGE_JS
+    assert "usageView = USAGE_VIEWS[0];" in body_of("detailsButton")
+    card = body_of("usageCard")
+    assert (
+        "viewTabs(USAGE_VIEWS.map((view) => [view, t('ui.details.by_' + view)]),"
+        in card
+    )
+    assert "barChart(usageRows(usage, usageView), usageView === 'app')" in card
+    assert [
+        (CATALOGS[language]["ui.details.by_" + view])
+        for language in ("en", "zh-CN")
+        for view in ("feature", "app", "path")
+    ] == ["By feature", "By app", "By path", "按功能", "按应用", "按通路"]
+    usage = {
+        "features": {"apps": 5},
+        "apps": [{"name": "Gitea", "machine": "mini", "bytes": 5}],
+        "paths": {"lan": 4, "direct": 0, "sakurafrp": 1},
+    }
+    assert run_usage_rows(usage, "app") == [{"label": "Gitea · mini", "value": 5}]
+    assert run_usage_rows(usage, "path") == [
+        {"label": "LAN", "value": 4},
+        {"label": "SakuraFrp", "value": 1},
+    ]
+    assert [row["label"] for row in run_usage_rows(usage, "feature")][0] == (
+        EN_WORDS["ui.feature.apps"]
+    )
+
+
+def test_the_tabs_are_the_panels_ai_tools_tabs_under_plain_names():
+    tabs = body_of("viewTabs")
+    assert "bar.className = 'view_tabs';" in tabs
+    assert "tab.className = key === chosen ? 'view_tab on' : 'view_tab';" in tabs
+    assert "tab.setAttribute('aria-selected', String(key === chosen));" in tabs
+    chosen = PAGE_CSS.split("button.view_tab.on {")[1].split("}")[0]
+    assert "border-bottom-color: var(--color-accent);" in chosen
+    assert "border-bottom: 1px solid var(--color-border);" in (
+        PAGE_CSS.split(".view_tabs {")[1].split("}")[0]
+    )
+    long_list = PAGE_CSS.split(".bars.long_list {")[1].split("}")[0]
+    assert (
+        "max-height: calc(8 * 32px);" in long_list and "overflow-y: auto;" in long_list
+    )
+
+
 def test_details_is_reached_from_hubs_and_its_back_arrow_returns_there():
     assert "return openTab === HUB_PAGE ? 'hubs' : '';" in body_of("backPage")
     back = body_of("drawBack")

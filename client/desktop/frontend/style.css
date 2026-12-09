@@ -424,6 +424,17 @@ a.about_link { color: var(--color-accent); text-decoration: none; cursor: pointe
 .config_line > .sub { min-width: 0; overflow-wrap: anywhere; }
 .config_line > .picker.overlay_pick { flex: 0 1 220px; }
 
+/* A row of tabs over one view of several, as the panel's AI tools tabs: the
+   chosen tab in the text colour over a 2 px accent line, on a faint rule. */
+.view_tabs { display: flex; flex-wrap: wrap; gap: 2px;
+             border-bottom: 1px solid var(--color-border); }
+button.view_tab { margin-bottom: -1px; padding: 9px 14px 10px; border: 0;
+                  border-bottom: 2px solid transparent; border-radius: 0;
+                  background: none; color: var(--color-text-muted);
+                  font-size: 13px; font-weight: 500; }
+button.view_tab:hover { color: var(--color-text); }
+button.view_tab.on { border-bottom-color: var(--color-accent); color: var(--color-text); }
+
 /* A hub's Details: a column of cards, each its title, the note or the state
    beside it, then its figures, charts and tables. */
 .details_page { display: flex; flex-direction: column; gap: 16px; }
@@ -474,10 +485,23 @@ a.about_link { color: var(--color-accent); text-decoration: none; cursor: pointe
             border: 2px solid var(--color-surface); transform: translate(-50%, -50%); }
 .plot_tick { position: absolute; top: 50%; width: 3px; height: 16px; border-radius: 2px;
              transform: translate(-50%, -50%); }
+/* A figure past the timeout: a hollow dot ringed in the surface, then a
+   small arrow whose tip is the track's right edge. */
+.plot_beyond { position: absolute; top: 50%; right: 0; display: flex; align-items: center;
+               transform: translateY(-50%); }
+.plot_beyond::before { content: ""; box-sizing: border-box; width: 11px; height: 11px;
+                       border: 2px solid currentColor; border-radius: 50%;
+                       background: var(--color-surface);
+                       box-shadow: 0 0 0 2px var(--color-surface); }
+.plot_beyond::after { content: ""; margin-left: 1px; border-top: 4px solid transparent;
+                      border-bottom: 4px solid transparent; border-left: 5px solid currentColor; }
 .plot_ticks { height: 16px; }
 .plot_ticks span { position: absolute; transform: translateX(-50%);
                    color: var(--color-text-muted); font-family: var(--font-mono);
                    font-size: 11px; }
+/* A long list of bars: wider labels, eight rows in view, the rest scrolling. */
+.bars.long_list { max-height: calc(8 * 32px); overflow-y: auto; overscroll-behavior: contain; }
+.bars.long_list .bar_row { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
 .bar_track { display: flex; gap: 8px; align-items: center; min-width: 0; }
 .bar { flex: none; height: 14px; border-radius: 0 4px 4px 0;
        background: var(--color-series-1); }
@@ -514,6 +538,10 @@ a.about_link { color: var(--color-accent); text-decoration: none; cursor: pointe
 .data_table .num { text-align: right; }
 .data_table th small { display: block; color: var(--color-text-faint); font-size: 11px;
                        font-weight: 400; }
+/* The test's summary: thirteen columns, held narrow enough for the window. */
+.test_results > .table_wrap th, .test_results > .table_wrap td { padding-right: 6px;
+                                                                 padding-left: 6px; }
+.test_results > .table_wrap th { white-space: normal; }
 .result, .fit { display: inline-flex; gap: 6px; align-items: center; }
 .fit small { color: var(--color-text-faint); font-family: var(--font-mono);
              font-size: 11px; }
