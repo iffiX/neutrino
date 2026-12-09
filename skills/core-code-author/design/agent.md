@@ -1440,6 +1440,7 @@ judged by the machine's own clock, which also gave its expiry.
 | Rule | Reason |
 | --- | --- |
 | A setting of the machine's clock changes the offset only through a fresh `welcome`. | A hub on the same machine had its clock set too, and only the hub's own `time` shows whether it moved. An offset moved by the jump failed every token until the agent connected again. |
+| The 2-second reading runs on a thread of its own that sleeps on the monotonic clock, and a setting it finds wakes the loop. | The agent's Python times a wait on an event by the machine's clock. In the lab a 3-second wait took 23.6 seconds across a setting back of 20 seconds, and a loop that read the clock between its waits slept through a setting back of 14 hours while every token check failed. |
 
 ## What a refusal means to the agent
 
