@@ -56,6 +56,7 @@ from neutrino_client.constants import (
     CLIENT_TRANSPORT_START_TIMEOUT_S,
 )
 from neutrino_client.core import enrollment
+from neutrino_client.core.monotonic_wait import MonotonicEvent, MonotonicTimer
 from neutrino_client.core.overlay import OverlayMemberships
 from neutrino_client.core.session import (
     CONNECTION_CONNECTED,
@@ -395,7 +396,7 @@ class ClientResident:
         self._chosen_exit_hub_id = ""
         # Set whenever the watch loop should look at the binding file now,
         # or stop waiting because the resident is shutting down.
-        self._news = threading.Event()
+        self._news = MonotonicEvent()
         self._stop = threading.Event()
         self._thread: "threading.Thread | None" = None
         self._is_started = False
@@ -2297,9 +2298,7 @@ class ClientResident:
         notice = {"code": code, "params": dict(params), "id": uuid.uuid4().hex}
         with self._lock:
             self._notices.append(notice)
-        timer = threading.Timer(
-            CLIENT_NOTICE_S, self._drop_notice, args=(notice["id"],)
-        )
+        timer = MonotonicTimer(CLIENT_NOTICE_S, self._drop_notice, args=(notice["id"],))
         timer.daemon = True
         timer.start()
         self.notify()

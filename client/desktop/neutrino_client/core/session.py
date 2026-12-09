@@ -75,6 +75,7 @@ from neutrino_client.constants import (
     PROTOCOL,
 )
 from neutrino_client.core import enrollment, protocol
+from neutrino_client.core.monotonic_wait import MonotonicEvent, MonotonicTimer
 from neutrino_client.core.streams import ClientStream
 from neutrino_client.exceptions import (
     EnrollmentError,
@@ -428,7 +429,7 @@ class ClientHubSession:
         # knows the binding by now.
         self._local_key = str(binding.get("id", ""))
         self._label = self._local_key
-        self._news = threading.Event()
+        self._news = MonotonicEvent()
         self._stop = threading.Event()
         self._thread: "threading.Thread | None" = None
         # What the session thread has to do: the transport given the
@@ -818,7 +819,7 @@ class ClientHubSession:
                     self._is_round_due = True
                 else:
                     self._next_attempt_at = 0.0
-        timer = threading.Timer(
+        timer = MonotonicTimer(
             self._refresh_timeout_s, self._refresh_timed_out, args=(count,)
         )
         timer.daemon = True

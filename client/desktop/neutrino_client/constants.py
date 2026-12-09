@@ -102,6 +102,11 @@ CLIENT_REFUSAL_LOG_INTERVAL_S = 60
 CLIENT_REFRESH_TIMEOUT_S = 10
 # How long a notice the page shows above the hubs stays.
 CLIENT_NOTICE_S = 60
+# How often the wall clock watch of core/monotonic_wait.py compares the wall
+# clock with the monotonic clock, and how far back the wall clock goes before
+# it wakes the waiters.
+CLIENT_WALL_CLOCK_WATCH_S = 1.0
+CLIENT_WALL_CLOCK_BACK_MIN_S = 0.5
 # The shortest wait before a join the hub paused is tried again.
 CLIENT_JOIN_RETRY_MIN_S = 1
 # The name every network a hub serves resolves to that hub's address on it.

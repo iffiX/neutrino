@@ -27,6 +27,7 @@ from neutrino_client.constants import (
     CLIENT_EASYTIER_STABLE_S,
     CLIENT_EASYTIER_STOP_TIMEOUT_S,
 )
+from neutrino_client.core.monotonic_wait import MonotonicEvent
 from neutrino_client.platforms.base import CREATE_NO_WINDOW
 
 # How often the watching thread looks at the core.
@@ -102,7 +103,7 @@ class EasytierCoreSupervisor:
         self._started_at = 0.0
         self._restart_at: "float | None" = None
         self._wait_s = CLIENT_EASYTIER_RESTART_MIN_S
-        self._stop = threading.Event()
+        self._stop = MonotonicEvent()
         self._thread: "threading.Thread | None" = None
 
     @property

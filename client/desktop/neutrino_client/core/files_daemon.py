@@ -50,6 +50,7 @@ from neutrino_client.constants import (
     CLIENT_FILES_TUN2SOCKS_LOG_LEVEL,
 )
 from neutrino_client.core.easytier_supervisor import EasytierCoreSupervisor
+from neutrino_client.core.monotonic_wait import MonotonicEvent
 
 VERB_UP = "up"
 VERB_DOWN = "down"
@@ -229,7 +230,7 @@ class FilesAdapterDaemon:
         self._holder_watch = None
         self._is_configured = False
         self._is_address_due = threading.Event()
-        self._stop = threading.Event()
+        self._stop = MonotonicEvent()
         self._supervisor = EasytierCoreSupervisor(
             command_of=self.command,
             log=log,

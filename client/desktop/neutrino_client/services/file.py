@@ -52,6 +52,7 @@ from neutrino_client.constants import (
     CLIENT_MOUNT_RECHECK_INTERVAL_S,
     CLIENT_MOUNT_SETTLED_CODES,
 )
+from neutrino_client.core.monotonic_wait import MonotonicEvent
 from neutrino_client.exceptions import (
     GatewayRefusedDetail,
     GatewayUnreachable,
@@ -273,7 +274,7 @@ class FileServiceHandler(ServiceTypeHandler):
         self._stages: dict = {}
         # The records this person attached in this run, by record id.
         self._attached: set = set()
-        self._wakeup = threading.Event()
+        self._wakeup = MonotonicEvent()
 
     def act(self, *, entries: list, body: dict):
         """Mount a share, unmount one, save a declared share's login, or show

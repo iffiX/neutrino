@@ -40,6 +40,7 @@ from neutrino_client.constants import (
 from neutrino_client.control.easytier_socket import ask_easytier_daemon
 from neutrino_client.core.easytier_daemon import console_digest
 from neutrino_client.core.easytier_config import safe_hostname
+from neutrino_client.core.monotonic_wait import MonotonicEvent
 from neutrino_client.exceptions import OverlayControlError, PlatformUnsupportedError
 from neutrino_client.netbird.constants import NETBIRD_PROVIDER
 from neutrino_client.netbird.driver import OverlayNetbirdDriver
@@ -546,7 +547,7 @@ class OverlayMemberships:
         # other peers at the last look, and ``count`` tells a step that was
         # overtaken apart.
         self._records: dict = {}
-        self._news = threading.Event()
+        self._news = MonotonicEvent()
         self._stop = threading.Event()
         self._thread: "threading.Thread | None" = None
         # Locked across a write onto a binding, so ``stop_keeping`` waits for it.
@@ -631,7 +632,7 @@ class OverlayMemberships:
                     address="",
                     material=material,
                     count=record["count"] + 1,
-                    cancel=threading.Event(),
+                    cancel=MonotonicEvent(),
                 )
                 count, cancel = record["count"], record["cancel"]
         if material is None:

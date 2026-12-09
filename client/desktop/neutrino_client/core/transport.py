@@ -47,6 +47,7 @@ from neutrino_client.constants import (
     CLIENT_TRANSPORT_STATE_DIR_FLAG,
     CLIENT_TRANSPORT_STOP_TIMEOUT_S,
 )
+from neutrino_client.core.monotonic_wait import MonotonicEvent
 from neutrino_client.core.streams import ClientStream
 from neutrino_client.exceptions import GatewayUnreachable
 from neutrino_client.platforms.base import CREATE_NO_WINDOW
@@ -241,7 +242,7 @@ class ClientTransportChannel:
         self._lost_listeners: list = []
         self._events: queue.Queue = queue.Queue()
         self._ready = threading.Event()
-        self._stop = threading.Event()
+        self._stop = MonotonicEvent()
         self._thread: "threading.Thread | None" = None
 
     # --- who hears what ---
