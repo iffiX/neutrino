@@ -89,6 +89,16 @@ every such task, and every firewall rule whose program is under the client's
 install folder, whatever the rule's name: easytier-core makes an inbound and
 an outbound rule for itself when it brings its device up.
 
+On macOS the package's preinstall asks the client of the person at the
+screen to quit, `nclient quit` run as that person, and remembers the person;
+its postinstall opens the app again for that person when they are still at
+the screen. An install with nobody at the screen opens nothing.
+
+On Linux the package's scripts ask every resident on the machine to quit,
+and end one that has not quit within 10 s. An **Update** pressed in the
+client brings it back through its runner ("The Settings page"); an install
+by hand starts nothing, and the person opens the client again.
+
 ## The layout
 
 | Rule | Reason |
@@ -1239,7 +1249,7 @@ follow the window's pages, with the program itself and `ssh` above them:
 | A session id is matched by prefix among the sessions the state lists on that machine, as git matches a commit id: one match is the session; none exits 2 with `session_unknown`; several print every candidate and exit 2. | Eight characters are short enough to type, and a prefix that matches two sessions is never guessed at. |
 | `exec` takes no session id, never opens a persistent or shared session, exits 125 and 126 for its own outcomes and never 1 or 2, and without `--tty` puts neither stdin nor stdout in raw mode. | A script's input reaches no session another window sees, the remote command's own 1 and 2 stay apart from the client's, as ssh and docker keep them, and a pipe has no terminal mode. |
 | `terminal set` changes a session for its owner only; any other client gets the hub's `session_not_owned` and exits 1. | The person who opened a session decides whether it stays and who sees it. |
-| The hidden `easytier-daemon` and `files-daemon` are the services the package installs, and no person types them. | They are the client's privileged halves ("One client per machine", "The files adapter on Windows"). |
+| The hidden `easytier-daemon` and `files-daemon` are the services the package installs, and no person types them. The hidden `update-runner` is what an **Update** runs on Linux ("The Settings page"), and no person types it either. | They are the client's privileged halves ("One client per machine", "The files adapter on Windows"), and the runner is the update's outlasting half. |
 
 ## The Settings page
 
@@ -1283,11 +1293,27 @@ panel's Settings cards do.
 
 | Rule | Reason |
 | --- | --- |
-| The core reads `latest.json` from every release site its build stamped, GitHub and CNB ([../agent_work_rule/release.md](../agent_work_rule/release.md), "Release sites"), as the hub's update reads its own ([architecture.md](architecture.md)), at start, every 24 hours and at **Check for updates**, and sets `client_update.version` when the newest client is newer than itself. A build that stamped no site checks nothing. | A person learns of a new client where its version is written, without a server of Neutrino's. Both sites hold the one client, which works with a hub of either edition. |
+| The core reads `latest.json` from every release site its build stamped, GitHub and CNB ([../agent_work_rule/release.md](../agent_work_rule/release.md), "Release sites"), as the hub's update reads its own ([architecture.md](architecture.md)), at start, every 24 hours and at **Check for updates**, and sets `client_update.version` when the newest client is newer than itself. A build that stamped no site, a checkout among them, checks nothing and writes `update_not_packaged`. A version of its own that does not parse, or that ends in `+dev`, is never older than a release. | A person learns of a new client where its version is written, without a server of Neutrino's. Both sites hold the one client, which works with a hub of either edition, and a test build is never offered a release. |
+| A check reads `latest.json` from every site at once and takes the first valid answer, as the hub's does; `checked_at` is set when the check ends, and a failure writes its code in `last_error`, `download_failed {file}` when no site answered. | The check is the hub's own read of the same file. |
 | The core fetches `SHA256SUMS` and the package from the same sites, ranked and moved between as every download is ([agent/module_install.md](agent/module_install.md), "Choosing a source"). | A person in the mainland reaches CNB faster, and anyone else GitHub; the digest makes the two equal. |
-| On a desktop, **Update** downloads the release's package of this system, its family and its architecture, checks it against the release's `SHA256SUMS`, and hands it to the system's installer, which asks for the administrator's consent as any install does; the installer closes the client and brings it back ("A client upgraded while it runs comes back"). | The update is the install a person would run by hand, with its one consent. |
+| On a desktop, **Update** reads the release's `SHA256SUMS` and picks the package of this system, its family and its architecture by the name `install.sh` and `install.ps1` match: the deb, the rpm or the Arch package on Linux by `/etc/os-release`, the `.msi` on Windows, the `.pkg` on macOS. A release with none for this machine writes `update_no_package {os, arch}`. It downloads the package into a directory of its own under the system's temporary directory and checks it against `SHA256SUMS`; a package no site served whole writes `download_failed {file}`. | The update is the package the install scripts would pick, checked as they check it. |
+| It then hands the package to the system's installer, which asks for the administrator's consent as any install does ("How each system takes the package"); the installer closes the client and brings it back ("A client upgraded while it runs comes back"). A consent refused writes `update_declined`; an installer that ends in an error while the client still runs writes `update_install_failed {exit_code}`. The job ends when the installer ends or the client quits for it. | The update is the install a person would run by hand, with its one consent. |
+| `nclient update install` asks its `[y/N]` before it posts, and both `update` commands wait for the job's end and print its code or the version. | A command line is read by a person or a script, and both want the outcome. |
 | On Android, **Update** downloads the release's APK, checks it against `SHA256SUMS`, and hands it to the system's package installer, which asks the person once to allow installs from the app and to confirm every install. | Android installs an app's update only through its own installer and with the person's confirmation. |
 | The iOS app has no **Update** card. | The person signs the `.ipa` with their own Apple ID, and only they can install it again ("The iOS app"). |
+
+How each system takes the package:
+
+| System | The client runs | The consent | Follows |
+| --- | --- | --- | --- |
+| Linux | its runner, the hidden `nclient update-runner`, in a process group of its own, which runs `pkexec` over the family's package tool as `install.sh` runs it under sudo: `env LC_ALL=C apt-get install -y -o DPkg::Lock::Timeout=300 <file>`, `dnf install -y <file>`, `env LC_ALL=C pacman -U --noconfirm <file>`; the runner writes the tool's exit status beside the package, and after a 0 starts `nclient gui` again, as the person, in the session it was started from | polkit's administrator authentication for `pkexec`, as a mount's root helper asks polkit; `pkexec`'s own 126 and 127 are `update_declined`, and a machine with no `pkexec` writes `update_pkexec_missing` | `install.sh`, and the mount helper's `pkexec` ("The Files page") |
+| Windows | `msiexec /i <file> /qn /norestart`, started with the `runas` verb, which `install.ps1` runs elevated | User Account Control; a refusal is `update_declined` | `install.ps1`, and the installer's own quit and relaunch ("A client upgraded while it runs comes back") |
+| macOS | `open -W <file>`, which hands the `.pkg` to Installer | Installer's own administrator prompt, as when the person opens the package | the package's own preinstall and postinstall |
+
+| Rule | Reason |
+| --- | --- |
+| The Linux runner is a process apart from the resident, and its command line is not the resident's. | The package's scripts end every resident before they replace its files, and the runner outlives that to start the new client. |
+| The downloaded package's directory is removed at the client's next start. | A finished update leaves no copy of the package behind. |
 
 ## Phone differences
 

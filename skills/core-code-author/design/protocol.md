@@ -439,6 +439,12 @@ walk theirs. A new code and its wording are one change.
 | --- | --- | --- |
 | `bench_busy` | `{retry_after_s}` | a `bench` stream's refusing `close`, another `bench` running on the hub ("The kinds"); the client's test writes it on the hub's error line ([client.md](client.md), "The performance test") |
 | `overlay_auto_connect_other` | `{hub}` | a client's own: **Connect at start** asked for a hub while another hub, `hub`, has it on ([client.md](client.md), "Configure") |
+| `update_not_packaged` | none | a client's own, `client_update.last_error`: a checkout, or a build with no release sites, checked for an update ([client.md](client.md), "The Settings page") |
+| `update_no_package` | `{os, arch}` | a client's own: the newest release holds no client package for this system and architecture |
+| `update_declined` | none | a client's own: the administrator's consent to the update was refused |
+| `update_install_failed` | `{exit_code}` | a client's own: the system's installer ended in an error while the client still ran |
+| `update_pkexec_missing` | none | a client's own: a Linux machine with no `pkexec`, which an update goes through |
+| `download_failed` | `{file}` | a client's own: no release site served `latest.json`, `SHA256SUMS` or the package whole |
 
 ## What exists
 
@@ -1136,6 +1142,7 @@ Every interval the Python sides run on is a constant named here, in the
 | a report while nothing changes | | `AGENT_REPORT_INTERVAL_S` 5 | `CLIENT_REPORT_INTERVAL_S` 30 |
 | the client's round-trip probe | | | `CLIENT_PING_INTERVAL_S` 20, the client's `ping` frame, whose `pong` sets `rtt_ms` |
 | the client's read of its transport's byte counts | | | `CLIENT_USAGE_INTERVAL_S` 10 ([client.md](client.md), "Details") |
+| the client's read of the release sites for a newer client | | | `CLIENT_UPDATE_CHECK_INTERVAL_S` 86400 ([client.md](client.md), "The Settings page") |
 | a `reply` to a `service`, `persist` or `stop_session` | `CHANNEL_REPLY_TIMEOUT_S` 15 | | `CLIENT_STREAM_TIMEOUT_S` 15 |
 | a hub thread's call onto the loop | `CHANNEL_CALL_TIMEOUT_S` 15 | | |
 | the least time between two log lines for a binding's `control_unavailable` refusals | | `AGENT_REFUSAL_LOG_INTERVAL_S` 60 | `CLIENT_REFUSAL_LOG_INTERVAL_S` 60 |
