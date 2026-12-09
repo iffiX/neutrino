@@ -1,6 +1,6 @@
 # Tests
 
-Seven blocks of tests, split by what they may touch. The **agent**,
+Eight blocks of tests, split by what they may touch. The **agent**,
 **client**, **hub** and **go** blocks run in-process in milliseconds and
 touch nothing outside their own temporary directories. The **android** and **ios** blocks run the
 apps' unit tests on the build machine, with the phone's system services faked.
@@ -14,6 +14,7 @@ fake.
 | agent | `agent/tests/` | `pytest -q` on pytest-xdist workers, seconds, every commit | Fakes and `tmp_path` only: fake platforms, injected clocks, sockets on temporary paths; an autouse fixture redirects every store off the real machine |
 | client | `client/desktop/tests/` | `pytest -q` on pytest-xdist workers, seconds, every commit | Fakes and `tmp_path` only: fake platforms and toolkits, the compiled and fetched parts stood in for |
 | hub | `hub/tests/` | `pytest -q` on pytest-xdist workers, under a minute, every commit | FastAPI test clients and temporary config roots; never a unit, an interface, or `/etc` |
+| cc_switch_headless | `cc_switch_headless/headless_tests.rs`, and `packaging/ci/check_cc_switch.py` for a built binary | `build_cc_switch_headless.py --test` in a Debian container, and the check on the Linux amd64 build, in `cc_switch_headless.yml` when its files change and weekly | a temporary home and store inside a container; never the machine's own home |
 | go | `transport/` and `agent/sshserver/`, each test beside its file, and `transport/tests/` | `go vet ./...` and `go test -race ./...` in each module, in the `go` job of `ci.yml`, every commit | sockets on loopback and temporary directories alone; the Python side of every local channel faked by a test that speaks its lines |
 | android | `client/android/app/src/test/` | `./gradlew test lint`, every commit | JUnit on the JVM; a fake socket, fake Keystore and fake VpnService; never an emulator or a device |
 | ios | `client/ios/NeutrinoTests/`, `client/ios/NeutrinoUITests/` | `swift-format lint --strict --recursive` and `xcodebuild test` on the iOS Simulator, in the `ios` job of `ci.yml` on GitHub's `macos-15` runner, every commit; the `ios_core` job builds the app for a device with the RustDesk core, checks the app defines `_nd_attach_frames`, and keeps the unsigned `.ipa` as the run's artifact `client_ios_device_test` for a test on an iPhone | XCTest; a fake socket, a fake Keychain, a fake SMB client and a fake RustDesk core; never a device |
@@ -118,6 +119,17 @@ Each Go package's tests sit beside its files, `relay_session_test.go` beside
 | `mobile/` | `Start` and `Stop` serving the same local channel on a socket in a temporary directory |
 | `tests/` | a hub's transport and a peer's over loopback, the Python of each faked, from the knock to a relayed stream; a guest through the gate with the hub's Python faked: `shares_set`, the `guest` question and its answers, `hello` and `welcome`, a `service` reply, a `connect` to the share's entry relayed and any other refused, `shell`, `exec`, `file`, `log` and `package` closed `kind_unknown`, a `leave` refused `hello_invalid`, two guests of one share at once, `session_close` ending a guest's session, and a `connect` to a stopped app refused `connect_failed` within 8 seconds behind four bulk streams on a line of 128 KiB a second; an agent's round with a silent address first reaching the hub with no wait for it, and a join ended by an answer that opens under no psk with no wait for a silent address; and a TLS record held unanswered to the hold deadline and reset; an agent and a client refused `control_unavailable` while the hub's Python is away, each round naming 5 seconds to the next, and both admitted within 5 seconds of the Python's return |
 | `agent/sshserver/` | key authentication alone, a shell, an `exec` with its exit status, the sftp subsystem in a temporary directory, `direct-tcpip` to loopback alone, and every other request refused; a shell's and an `exec`'s `PATH` starting with the folders `path_folders` names, each once, the file read again for each session, and a missing file giving a session no folders |
+
+## The cc_switch_headless block
+
+The driver's unit tests are a module of it, `crate::headless::tests`, run by
+`cargo test --lib headless::` in the patched upstream checkout
+([cc_switch_headless.md](cc_switch_headless.md), "Its tests"):
+
+| File | What its tests pin |
+| --- | --- |
+| `headless_tests.rs` | `--app` and its aliases, `--json`, a flag as `--name value` and `--name=value`, a missing value and an unknown command refused `usage` with exit 2, an unknown app `unknown_app`; each kind of the desktop's error and a keyed one turned into its code; the JSON of `apps` naming the 19 apps; on a store in a temporary home, `add`, `use`, `list` and `current` for Claude Code, `provider_exists`, `provider_not_found`, `provider_in_use`, `confirmation_needed`, a provider that needs the router refused `needs_router`, `forget` leaving the live file as it was and clearing the current pointer; `settings set` stored; nothing written under the home's `.cc-switch` |
+| `packaging/ci/check_cc_switch.py` | the client's command shapes for all 19 apps against a built binary in a throwaway home: each app's live file naming the hub after `add` and `use`, the person's files back after the switch back, and `add` and `use` writing what `import-link` and `use` write, for each app but CodeBuddy, Qoder and OpenCode |
 
 ## The agent block
 

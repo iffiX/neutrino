@@ -56,8 +56,8 @@ its version at the top level, and `artifacts` alone in each platform entry,
 with no runner and no method. The catalog leaves it out, and the agent takes
 it from the hub's cache for the machine's AI tools ([ai_tools.md](ai_tools.md)).
 It names no licence and no source address either: the client's package
-carries cc-switch, and the client's **About** card credits it from the
-client's own pin.
+carries cc-switch-headless, and the client's **About** card credits it from
+the client's own pin.
 
 ## Install methods
 
@@ -237,7 +237,7 @@ lands.
 | Gitea's MinGit on Windows | the hub's cache | Git for Windows' GitHub release, then npmmirror's copy ([modules/gitea.md](modules/gitea.md)) |
 | VS Code's CLI | the hub's cache | Microsoft's address alone, a list of one |
 | Podman, its machine image and WSL | the hub's cache | each publisher's GitHub release |
-| cc-switch | the hub's cache | its publisher's GitHub release, then `{release}` |
+| cc-switch-headless | the hub's cache | the pinned pre-release of this repository, then `{release}` ([../cc_switch_headless.md](../cc_switch_headless.md), "How it ships") |
 | another platform's agent package | the hub's agent cache | `{release}` ([../agent.md](../agent.md), "The agent's packages come from the hub") |
 | a container image | the agent, for Podman to pull | each image reference the artifact names, the publisher's registry first |
 | CloudCLI's and DeepSeek Harness's npm packages | the agent, for npm to install | the `npm` set |

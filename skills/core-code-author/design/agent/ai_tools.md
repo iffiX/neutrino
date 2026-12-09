@@ -68,17 +68,18 @@ needs a copy of the version the section's `cc_switch_version` names. When it
 has none, or one of another version, it opens `package {module: cc_switch,
 artifact, digest}` with the section's `cc_switch_artifact`
 ([transport.md](../transport.md), "The stream layer"), checks the bytes
-against the digest, unpacks the `cc-switch` at the
-archive's top
-(`cc-switch.exe` on Windows) into `ai_tools/bin/` under the state root, and
+against the digest, unpacks the `cc-switch-headless` at the archive's top
+(`cc-switch-headless.exe` on Windows) into `ai_tools/bin/` under the state
+root, and
 writes the version beside it in `version`, replacing a copy of another
 version whole. The directory is root's own: every account may read and run
 what is in it and none may write it, as with any software the hub sends
 ([agent.md](../agent.md), "The platform layer"). A switch back while the
 section is off runs whatever copy is there, and fetches the version the
-section names when none is. The hub's cache fetches cc-switch from its
-publisher's GitHub release and from the release sites, which hold the same
-files ([module_install.md](module_install.md), "Sources"). A download or an
+section names when none is. The hub's cache fetches cc-switch-headless from its
+pinned pre-release and from the release sites, which hold the same files
+([module_install.md](module_install.md), "Sources";
+[../cc_switch_headless.md](../cc_switch_headless.md), "How it ships"). A download or an
 unpack that fails gives every account the section names, and every account
 it is to switch back, `failed` with `download_failed {file, sources}`, and a
 section with no `cc_switch_artifact` with `no_platform_build {module}`; it

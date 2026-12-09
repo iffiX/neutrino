@@ -55,7 +55,8 @@ and leave this pointing at it.**
 | [design/agent/module_template.md](skills/core-code-author/design/agent/module_template.md) | Touching any device module: the kinds by how a module runs and each `runner`, the run and the publish of a program run as an account, the hub side, what a module owns and what `modules/shared/` holds, icons, the disk layout. |
 | [design/agent/module_install.md](skills/core-code-author/design/agent/module_install.md) | Touching how software reaches a machine: the manifest and its platform entries, the five install methods (`agent`, `builtin`, `system`, `hub`, `container`), artifacts and digests, a Python environment, every download's sources, the source sets and how one source is chosen, the one presence check, module versions, what an uninstall removes. |
 | [design/agent/modules/](skills/core-code-author/design/agent/modules/) | Touching one device module: one page per module (`terminal.md`, `remote_desktop.md`, `file_share.md`, `gitea.md`, `ollama.md`, `comfyui.md`, `containers.md`, `vscode.md`, `code_server.md`, `cloudcli.md`, `codeg.md`, `dsh.md`, `siyuan.md`, `hermes_webui.md`, `ayakaleaf.md`, `astrbot.md`, `codex.md`, `claude_code.md`, `opencode.md`), [design/agent/ai_tools.md](skills/core-code-author/design/agent/ai_tools.md) beside them for the machine's AI tools setting, and [design/agent/accounts.md](skills/core-code-author/design/agent/accounts.md) for a machine's accounts: the default account, the one module table with the accounts each module serves, `several`, `one` or `none`, and what follows each account's AI switch. |
-| [design/tests.md](skills/core-code-author/design/tests.md) | Writing or moving any test: the seven blocks (agent / client / hub / go / android / ios / integration), the mirror rule, what each area pins, what a change owes. |
+| [design/cc_switch_headless.md](skills/core-code-author/design/cc_switch_headless.md) | Touching `cc_switch_headless/`, its build or its pin: the command the client and the agent run to point AI tools at the gateway, its commands and codes, the changes made to the desktop cc-switch's checkout, each target's build, and taking a new upstream tag. |
+| [design/tests.md](skills/core-code-author/design/tests.md) | Writing or moving any test: the eight blocks (agent / client / hub / go / cc_switch_headless / android / ios / integration), the mirror rule, what each area pins, what a change owes. |
 | [design/visual.md](skills/core-code-author/design/visual.md) | Touching panel CSS: what the accent and the glow may mean, button tiers, frames. |
 | [design/ui_behavior.md](skills/core-code-author/design/ui_behavior.md) | Touching panel pages or components: which idiom a screen reuses, per-panel apply bars, effect timing, ask before inventing an interaction. |
 | [design/client.md](skills/core-code-author/design/client.md) | Touching any client (`client/desktop`, `client/android`, `client/ios`): the one state document, the layout, the button rule, refresh, and every page's state machines; the three clients change together. |
@@ -82,6 +83,7 @@ cd agent && pytest -q -n 16 --dist loadgroup           # agent tests
 cd client/desktop && pytest -q -n 16 --dist loadgroup  # desktop client tests
 cd transport && go vet ./... && go test -race ./...   # the transport
 cd agent/sshserver && go vet ./... && go test -race ./...  # the agent's SSH server
+python3 packaging/build/build_cc_switch_headless.py --test  # cc-switch-headless, in podman
 cd client/android && ./gradlew test lint   # Android app tests and lint
 cd client/ios && xcodegen generate && xcodebuild test -scheme Neutrino \
     -destination 'platform=iOS Simulator,name=iPhone 16'
@@ -139,6 +141,9 @@ transport/            The Go module of the channel the hub, the agent and
                       the clients carry: the knock, the Noise handshake,
                       the yamux sessions, the relay, the local channel,
                       and the WebRTC gate of an App share's guests.
+cc_switch_headless/   Neutrino's driver of the desktop cc-switch, in Rust,
+                      built into the pinned upstream checkout as the
+                      quiet command cc-switch-headless.
 client/
   desktop/
     neutrino_client/  The client: a person's session on Linux, Windows or

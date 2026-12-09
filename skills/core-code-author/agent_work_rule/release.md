@@ -323,7 +323,7 @@ administrator on Windows and under `sudo` on macOS.
 
 The client runs in a person's own session, never as root, on Linux, Windows
 and macOS. It is compiled with Nuitka, so the packages carry no interpreter
-of their own; each carries cc-switch, the RustDesk viewer and
+of their own; each carries cc-switch-headless, the RustDesk viewer and
 `neutrino_transport`. The Windows
 packages of both editions also carry tun2socks for the files adapter. Its
 pin is `PACKAGING_TUN2SOCKS_*` in `packaging/shared/constants.py`, which the
@@ -343,8 +343,8 @@ window and the tray.
 | `neutrino-client-<version>-macos-arm64.pkg` | macOS 13 or newer on Apple silicon |
 | `neutrino-client-<version>-macos-amd64.pkg` | macOS 13 or newer on Intel |
 
-Windows is x86-64 only: cc-switch publishes no Windows ARM64 build, so there
-is nothing to include for that machine. Every macOS package is published for
+Windows is x86-64 only: RustDesk publishes no Windows ARM64 build of the
+viewer the client carries. Every macOS package is published for
 both architectures in both editions, `arm64` built on GitHub's `macos-15`
 runner and `amd64` on `macos-15-intel`; how long the Intel one lasts is in
 [../design/min_support.md](../design/min_support.md).
@@ -562,7 +562,7 @@ as two addresses:
 | A build stamps its own edition's list alone into the hub's `_version.py` as `HUB_RELEASE_SITES`, and into its edition's install scripts: an `intl` build names GitHub, a `cn` build names CNB. A checkout has no stamp and names no site. | The hub and the scripts learn the sites from the build alone ([../design/agent/module_install.md](../design/agent/module_install.md), "Sources"), and every file a package fetches is one its own edition's site holds. |
 | Each site's release holds its own `SHA256SUMS`, over every file it holds and no other. | An install script and the hub read the `SHA256SUMS` of the site they fetch from, and the digest makes each site of an edition equal, so the fastest one serves. |
 | `latest.json` at a site's fixed address names the latest release as `{tag, version}`, and each site's release holds its own. On CNB it is a file of the repository. | CNB answers no API read without a login, and a file of its repository reads with no login. |
-| Every release on both sites holds the cc-switch files `PACKAGING_CC_SWITCH_ASSETS` pins, under the names upstream gives them, and their licence. | The hub's cache of either edition fetches cc-switch from upstream and from its own edition's release sites. |
+| Every release on both sites holds the cc-switch-headless files `PACKAGING_CC_SWITCH_ASSETS` pins, under the names of the pinned pre-release, and their licence ([../design/cc_switch_headless.md](../design/cc_switch_headless.md), "How it ships"). | The hub's cache of either edition fetches cc-switch-headless from the pinned pre-release and from its own edition's release sites. |
 | A site that has lost a file is one failed source among the others. | The fetch goes on to the next site, and the failure names each site only when every one fails. |
 
 
@@ -592,7 +592,8 @@ answer 504 at times; a 404 or a digest mismatch fails at once.
 | `build_core_netbird.py`, `build_core_easytier.py`, `build_core_rustdesk.py` | one core the phones carry | Linux |
 | `build_core_rustdesk_ios.py` | the RustDesk core of the iOS app, a static library for a device | macOS with Xcode |
 | `build_sources.py`, `build_checksums.py` | the source archive, or with `--edition cn` the mainland source tree; `latest.json` and `SHA256SUMS` over the files of one edition's site, taken by name from the files of both, and a file of the other edition refused | anywhere |
-| `build_cc_switch.py` | the pinned cc-switch release files under upstream's names, each checked against its pin, and their licence | anywhere |
+| `build_cc_switch.py` | the pinned cc-switch-headless files under the pre-release's names, each checked against its pin, and their licence; it refuses a pin whose recipe is not the tree's | anywhere |
+| `build_cc_switch_headless.py` | cc-switch-headless for one target, `--target linux-amd64` and the like, from the pinned upstream archive and `cc_switch_headless/`, into `dist/` as the archive the pre-release holds; `--test` runs its unit tests ([../design/cc_switch_headless.md](../design/cc_switch_headless.md)) | Linux with podman or docker for `linux-amd64`, `linux-arm64` and `--test`, on a machine of the target's architecture; macOS with Xcode for `darwin-universal`; Windows with MSVC for `windows-amd64` and `windows-arm64` |
 | `build_transport.py` | `neutrino_transport` for one system and architecture, `--target linux-amd64` and the like, cross-compiled from `transport/` with `CGO_ENABLED=0` and the version stamped by `-ldflags "-X"`, into `dist/go/<target>/` | anywhere with the pinned Go |
 | `build_ssh_server.py` | `neutrino_ssh_server` from `agent/sshserver/`, the same way | anywhere with the pinned Go |
 | `build_core_transport.py` | the transport's library for the phones: `Mobile.xcframework` for iOS, its device and Simulator slices, by gomobile `bind -target ios,iossimulator -iosversion 16.0`, cached as every core is and put into the app by `build_client_ios.py` beside the RustDesk core; on Android the transport is bound into NetBird's `.aar` by `build_core_netbird.py`, one gomobile `bind` over both modules with `-androidapi 26`, because an app loads one gomobile library | Linux or macOS with the pinned Go and gomobile, and Xcode for iOS |

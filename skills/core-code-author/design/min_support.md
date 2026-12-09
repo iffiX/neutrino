@@ -43,11 +43,11 @@ repositories carry (`hub/neutrino_hub/system/package_manager.py:128`).
 The frpc every hub package carries moves no floor: upstream builds it with
 cgo off, so it is linked statically and names no glibc.
 
-The cc-switch the agent fetches from the hub (`data/manifests/cc_switch.json`)
-moves no floor. On Linux it is
-upstream's musl build, which is linked statically and names no glibc
-(`client/desktop/packaging/bundled.py:42`), and on Windows and macOS it is
-the build the client's `.msi` and `.pkg` already carry on the same floors.
+The cc-switch-headless the agent fetches from the hub
+(`data/manifests/cc_switch.json`) moves no floor. On Linux it is a static
+musl build and names no glibc, and on Windows and macOS it is the build the
+client's `.msi` and `.pkg` already carry, macOS's at 12.0
+([cc_switch_headless.md](cc_switch_headless.md), "Where it is built").
 
 On the RHEL family every `.rpm` names a package that is in EPEL: the hub's
 `fail2ban` and `arp-scan` (`hub/neutrino_hub/system/constants.py`), and the
@@ -167,9 +167,9 @@ Nuitka, with the interpreter compiled in, so none of them holds a Python
 tree and none depends on one: `nclient` on Linux under `/opt/neutrino/client`
 with the root mount helper compiled under its `libexec` at the path polkit
 pins, `nclient.exe` from the Windows installer, `Neutrino Client.app` from
-the macOS one. Beside the binary are the two tools it drives, cc-switch and
-the RustDesk viewer, pinned by digest; the hub's manifest for the agent's
-copy of cc-switch repeats the same pin.
+the macOS one. Beside the binary are the two tools it drives,
+cc-switch-headless and the RustDesk viewer, pinned by digest; the hub's
+manifest for the agent's copy of cc-switch-headless repeats the same pin.
 
 A machine still supplies the window's toolkit. On Linux that is the
 WebKitGTK 4.1 stack and the appindicator library, plain dependencies of the

@@ -37,6 +37,10 @@ transport/           The Go module of the channel: knock/, handshake/,
                      cmd/neutrino_transport/ the binary, mobile/ the
                      library the phones embed, tests/ what crosses
                      packages. Style: ../coding_style/go.md.
+cc_switch_headless/  Neutrino's driver of the desktop cc-switch, in Rust:
+                     headless.rs, its tests and main.rs, which the build
+                     copies into the pinned upstream checkout, and link/
+                     the static Linux link. Design: cc_switch_headless.md.
 share_page/          The page an App share link opens: plain HTML and
                      JavaScript, no build step, hosted as static files.
 packaging/           Building every package, and driving a built one on a
@@ -62,8 +66,9 @@ images/              Source artwork: icons/ the one icon source, the wolf's face
                      modules' glyphs in modules/, original/ the raw artwork,
                      web/ the README's images.
 licenses/            The upstream licences of the software the packages carry.
-.github/workflows/   Continuous integration, the release build, and the
-                     documentation site.
+.github/workflows/   Continuous integration, the release build, the
+                     documentation site, and cc-switch-headless's builds
+                     and weekly upstream check.
 ```
 
 ## Inside `hub/`
@@ -257,15 +262,18 @@ packaging/
                      build_client_windows.py, build_client_macos.py,
                      build_client_android.py and build_client_ios.py
                      natively; build_core_<core>.py for each core the phones
-                     carry; build_sources.py, build_checksums.py and
-                     build_docs.py.
+                     carry; build_cc_switch_headless.py for each target
+                     of cc-switch-headless; build_sources.py,
+                     build_checksums.py and build_docs.py.
   ci/                What only the workflows run: check.py installs a
                      built package where it runs and checks it works;
                      publish_cn.py publishes a release and the mainland
                      tree to CNB, the `cn` release site; count_tests.py writes the test counts the
                      docs build serves for the README's badge;
                      check_demo.py opens the built panel demo in a
-                     headless browser.
+                     headless browser; check_cc_switch.py runs the
+                     client's command shapes for every app against a
+                     built cc-switch-headless.
   install/           install.sh for macOS and Linux and install.ps1 for
                      Windows: the one-command installers a release
                      publishes.
@@ -382,5 +390,6 @@ editing it should not need to know how the code is arranged.
 | A screen, a service kind or a platform piece of the Android app | `client/android/`, in Kotlin |
 | A page or a platform piece of the iOS app | `client/ios/`, in Swift |
 | A script that builds a core the phones compile in | `packaging/build/build_core_<core>.py` |
+| A change to what the client and the agent run to point AI tools at the gateway | `cc_switch_headless/`, in Rust, built by `packaging/build/build_cc_switch_headless.py` ([cc_switch_headless.md](cc_switch_headless.md)) |
 | A script that builds or checks a release target | `packaging/build/build_<target>.py`, `packaging/ci/check.py` |
 | A feature the mainland edition leaves out | its own files, every path listed in `PACKAGING_CN_LEFT_OUT_PATHS`, reached from outside only through the package's `edition.py` ([architecture.md](architecture.md)) |
