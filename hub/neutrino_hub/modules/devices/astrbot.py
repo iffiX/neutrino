@@ -3,7 +3,7 @@
 The file is ``config/devices/<id>/astrbot.json``: the token secret and the
 password of AstrBot's dashboard user, generated the first time the module is
 installed and sealed under the vault's data key, and the module's gateway
-key while the default account's AI switch is on. The state carries
+key while its row on the default account is on. The state carries
 ``{secret, password, cookie_name, local_name, model, context_length,
 is_gateway_used}``, the secrets opened: the name of the forwarder's login
 cookie, the app's local name, which its forwarder checks the ``Host``

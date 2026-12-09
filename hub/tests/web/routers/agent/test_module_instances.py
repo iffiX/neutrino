@@ -322,7 +322,7 @@ def test_a_siyuan_account_gets_a_gateway_key_while_it_is_enabled(
     client, runtime = api
     accounts = DeviceAccountStore(runtime.desired_states)
     for held in accounts.accounts(DEVICE):
-        held.is_ai_tools_enabled = True
+        held.tool_configs = {"siyuan": {"is_enabled": True}}
         accounts.replace(DEVICE, held)
 
     first = client.post(
@@ -371,7 +371,7 @@ def test_a_dsh_account_gets_a_gateway_key_while_it_is_enabled(
     client, runtime = api
     accounts = DeviceAccountStore(runtime.desired_states)
     for held in accounts.accounts(DEVICE):
-        held.is_ai_tools_enabled = True
+        held.tool_configs = {"dsh": {"is_enabled": True}}
         accounts.replace(DEVICE, held)
 
     first = client.post(
@@ -693,10 +693,19 @@ def test_a_command_line_program_s_rows_carry_each_account_s_ai_tools_switch(
     api, module
 ):
     """protocol.md: ``is_ai_tools_enabled`` beside ``ai_tools``, the account's
-    switch as its form set it, so a failed switch back reads as one."""
+    row of the program's tool as its form set it, so a failed switch back
+    reads as one."""
     client, runtime = api
+    tool = {"claude_code": "claude", "codex": "codex", "opencode": "opencode"}
     DeviceAccountStore(DesiredStateStore()).add(
-        DEVICE, DeviceAccount(account="carol", is_ai_tools_enabled=True)
+        DEVICE,
+        DeviceAccount(
+            account="carol", tool_configs={tool[module]: {"is_enabled": True}}
+        ),
+    )
+    DeviceAccountStore(DesiredStateStore()).add(
+        DEVICE,
+        DeviceAccount(account="dave", tool_configs={"gemini": {"is_enabled": True}}),
     )
     client.post(
         f"/api/agent/module/{module}/set",
@@ -708,7 +717,7 @@ def test_a_command_line_program_s_rows_carry_each_account_s_ai_tools_switch(
     ).json()
 
     switches = {row["account"]: row["is_ai_tools_enabled"] for row in body["accounts"]}
-    assert switches == {"alice": False, "bob": False, "carol": True}
+    assert switches == {"alice": False, "bob": False, "carol": True, "dave": False}
 
 
 def test_a_row_of_another_module_names_no_ai_tools(api):

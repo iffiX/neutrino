@@ -9,9 +9,11 @@ default, enabled first in Terminal, the SSH server and every installed
 module of the account layer, the agent checking each changed section and a
 refusal writing nothing; a later one does not. ``remove`` refuses the
 default with ``account_is_default``; removing an account a module with a
-gateway key per account enables hands the gateway its keys again; a switch
-changed settles SiYuan's and DeepSeek Harness's keys and the container
-modules'. A share path is
+gateway key per account enables hands the gateway its keys again; a row
+turned on or off settles SiYuan's and DeepSeek Harness's keys and the
+container modules', and a row turned on while the gateway serves no model is
+``gateway_not_serving``. The view holds every row of each account and the
+Other apps the default account lists. A share path is
 read by the file share's ``folder`` verb first, and the home of an account
 the file share enables when its share path is emptied; a folder the machine
 reads as missing or a link is refused with the account as the share's name,
@@ -278,7 +280,7 @@ def test_the_default_account_is_never_removed(api):
     assert runtime.desired_states.default_account(DEVICE) == "lab"
 
 
-def test_a_switch_change_settles_siyuan_dsh_and_the_container_modules_keys(
+def test_a_row_change_settles_siyuan_dsh_and_the_container_modules_keys(
     api, monkeypatch
 ):
     client, runtime, _tmp_path = api
@@ -307,7 +309,11 @@ def test_a_switch_change_settles_siyuan_dsh_and_the_container_modules_keys(
     after_same = list(settled)
     switched = client.post(
         f"{BASE}/set",
-        json={"device_id": DEVICE, "account": "lab", "is_ai_tools_enabled": True},
+        json={
+            "device_id": DEVICE,
+            "account": "lab",
+            "tool_configs": {"siyuan": {"is_enabled": True}},
+        },
     )
 
     assert same.status_code == 200, same.text
@@ -318,6 +324,73 @@ def test_a_switch_change_settles_siyuan_dsh_and_the_container_modules_keys(
         ("instances", "siyuan"),
         ("modules", DEVICE),
     ]
+
+
+def test_a_row_turned_on_while_the_gateway_serves_nothing_is_refused(api, monkeypatch):
+    client, runtime, tmp_path = api
+    served: list = ["m1"]
+    monkeypatch.setattr(module_account, "gateway_models", lambda _: list(served))
+    monkeypatch.setattr(module_account, "ensure_device_key", lambda key, name: "k")
+    monkeypatch.setattr(module_account, "revoke_device_key", lambda key: None)
+    on = {"kimi": {"is_enabled": True, "model": "m1"}}
+    client.post(
+        f"{BASE}/add",
+        json={
+            "device_id": DEVICE,
+            "account": "lab",
+            "password": "pw",
+            "tool_configs": on,
+        },
+    )
+    served.clear()
+
+    kept = client.post(
+        f"{BASE}/set",
+        json={"device_id": DEVICE, "account": "lab", "tool_configs": on},
+    )
+    refused = client.post(
+        f"{BASE}/set",
+        json={
+            "device_id": DEVICE,
+            "account": "lab",
+            "tool_configs": {**on, "dsh": {"is_enabled": True}},
+        },
+    )
+
+    assert kept.status_code == 200, kept.text
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == {"code": "gateway_not_serving", "params": {}}
+    (row,) = stored_accounts(tmp_path)
+    assert row["tool_configs"]["kimi"] == {"is_enabled": True, "model": "m1"}
+    assert row["tool_configs"]["dsh"] == {"is_enabled": False}
+    assert "is_ai_tools_enabled" not in row
+
+
+def test_the_view_holds_every_row_and_the_other_apps_the_default_lists(
+    api, monkeypatch
+):
+    client, runtime, _tmp_path = api
+    monkeypatch.setattr(module_account, "gateway_models", lambda _: ["m1"])
+    monkeypatch.setattr(module_account, "ensure_device_key", lambda key, name: "k")
+    monkeypatch.setattr(module_account, "revoke_device_key", lambda key: None)
+    runtime.desired_states.set_want(DEVICE, "astrbot", "running")
+    runtime.desired_states.set_want(DEVICE, "ayakaleaf", "absent")
+
+    view = client.post(
+        f"{BASE}/add",
+        json={
+            "device_id": DEVICE,
+            "account": "lab",
+            "password": "pw",
+            "tool_configs": {"codex": {"is_enabled": True, "model": "m1"}},
+        },
+    ).json()
+
+    (account,) = view["accounts"]
+    assert account["tool_configs"]["codex"] == {"is_enabled": True, "model": "m1"}
+    assert account["tool_configs"]["qoder"] == {"is_enabled": False}
+    assert "is_ai_tools_enabled" not in account
+    assert view["other_apps"] == ["astrbot"]
 
 
 # --- the share path ---

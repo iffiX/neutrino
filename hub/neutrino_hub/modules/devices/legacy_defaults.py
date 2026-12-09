@@ -7,7 +7,7 @@ default"). That account moves first in every module file that enables it,
 and is enabled in Terminal, the SSH server and every module of the account
 layer whose ``want`` is neither empty nor ``absent``; nothing new installs.
 SiYuan's and DeepSeek Harness's keys and the container modules' keys then
-follow the AI switches.
+follow the account's AI tools rows.
 A file that holds the key, empty included, is left alone.
 """
 

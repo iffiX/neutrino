@@ -22,6 +22,7 @@ import pytest
 
 from neutrino_hub.modules.devices import desired_state as desired_state_module
 from neutrino_hub.modules.devices.accounts import DeviceAccount, DeviceAccountStore
+from neutrino_hub.modules.devices.constants import DEVICE_AI_TOOL_CONFIG_KEYS
 from neutrino_hub.modules.devices.desired_state import (
     ollama_agent_config,
     DesiredStateStore,
@@ -67,6 +68,14 @@ def config(monkeypatch, tmp_path):
 def unlocked(config, monkeypatch):
     unlock_vault(monkeypatch, config)
     return config
+
+
+def rows(*names: str) -> dict:
+    """AI tools rows, each named one on."""
+    return {name: {"is_enabled": True} for name in names}
+
+
+EVERY_ROW = rows(*DEVICE_AI_TOOL_CONFIG_KEYS)
 
 
 def with_accounts(
@@ -206,10 +215,10 @@ def test_the_available_accounts_are_kept_in_the_order_they_were_added(unlocked):
     assert accounts.get(DEVICE, "ann").shell_path == "/bin/zsh"
     with pytest.raises(ValueError):
         accounts.add(DEVICE, DeviceAccount(account="ann"))
-    accounts.replace(
-        DEVICE, DeviceAccount(account="ann", is_ai_tools_enabled=True, tool_configs={})
-    )
+    accounts.replace(DEVICE, DeviceAccount(account="ann", tool_configs=rows("kimi")))
+    accounts.replace(DEVICE, DeviceAccount(account="bob", tool_configs=rows("dsh")))
     assert [row.account for row in store.ai_tool_accounts(DEVICE)] == ["ann"]
+    assert [row.account for row in store.row_accounts(DEVICE, "dsh")] == ["bob"]
     assert accounts.remove(DEVICE, "bob").account == "bob"
     assert accounts.remove(DEVICE, "bob") is None
 
@@ -441,7 +450,7 @@ def test_siyuan_carries_its_code_its_key_the_gateways_address_and_its_models(
     monkeypatch.setattr(ai_keys, "_apply", lambda **kwargs: None)
     monkeypatch.setattr(desired_state_module, "gateway_port", lambda: 18317)
     store = DesiredStateStore()
-    with_accounts(store, "ann", is_ai_tools_enabled=True)
+    with_accounts(store, "ann", tool_configs=rows("siyuan"))
     store.set_enabled_accounts(DEVICE, "siyuan", ["ann"])
     ai_keys.settle_instance_keys(store, DEVICE, "siyuan", "argon")
     store.set_want(DEVICE, "siyuan", "running")
@@ -476,7 +485,8 @@ def test_siyuan_carries_its_code_its_key_the_gateways_address_and_its_models(
         "http://127.0.0.1:18317"
     )
     assert instance["gateway_key"]
-    assert managed["ai_tools"]["is_forwarded"] is False
+    assert managed["ai_tools"]["is_enabled"] is False
+    assert managed["ai_tools"]["is_forwarded"] is True
     assert managed["ai_tools"]["gateway_port"] == 0
     assert own["ai_tools"]["is_forwarded"] is False
     assert own["ai_tools"]["gateway_port"] == 0
@@ -495,7 +505,7 @@ def test_dsh_carries_its_key_the_gateways_address_and_each_models_three_numbers(
 
     monkeypatch.setattr(ai_keys, "_apply", lambda **kwargs: None)
     store = DesiredStateStore()
-    with_accounts(store, "ann", is_ai_tools_enabled=True)
+    with_accounts(store, "ann", tool_configs=rows("dsh"))
     store.set_enabled_accounts(DEVICE, "dsh", ["ann"])
     ai_keys.settle_instance_keys(store, DEVICE, "dsh", "argon")
     store.set_want(DEVICE, "dsh", "running")
@@ -854,16 +864,18 @@ def test_a_stored_context_length_outside_its_bounds_is_sent_as_65536(stored):
 # --- the machine's default account ---
 
 
-def with_default(store: DesiredStateStore, *names: str, switched=()) -> None:
+def with_default(
+    store: DesiredStateStore, *names: str, switched=(), on=EVERY_ROW
+) -> None:
     """The first name the device's default account, each in ``switched`` with
-    its AI switch on."""
+    the rows ``on`` on."""
     store.write(
         DEVICE,
         "accounts",
         {
             "default_account": names[0],
             "accounts": [
-                {"account": name, "is_ai_tools_enabled": name in switched}
+                {"account": name, "tool_configs": on if name in switched else {}}
                 for name in names
             ],
         },
@@ -918,19 +930,14 @@ def test_the_container_modules_use_the_gateway_by_the_defaults_switch(
         store.write(DEVICE, "accounts", {"accounts": [{"account": "lab"}]})
     hermes_webui.ensure_config(store, DEVICE)
     ayakaleaf.ensure_config(store, DEVICE)
-    store.write(
-        DEVICE,
-        "ayakaleaf",
-        {**store.read(DEVICE, "ayakaleaf"), "model": "m1"},
-    )
     for module in ("podman", "hermes_webui", "ayakaleaf"):
         store.set_want(DEVICE, module, "running")
 
     desired, _ = store.compose(DEVICE, PLATFORM, ai_models=["m1"])
     own, _ = store.compose(DEVICE, PLATFORM, ai_models=["m1"], is_hub_machine=True)
 
-    assert store.is_gateway_used(DEVICE) is used
     for module in ("hermes_webui", "ayakaleaf"):
+        assert store.is_gateway_used(DEVICE, module) is used
         assert desired["modules"][module]["config"]["is_gateway_used"] is used
     environment = [
         line
@@ -944,7 +951,38 @@ def test_the_container_modules_use_the_gateway_by_the_defaults_switch(
     assert desired["ai_tools"]["is_forwarded"] is used
     assert own["ai_tools"]["is_forwarded"] is False
     assert (own["ai_tools"]["gateway_port"] != 0) is used
-    assert store.read(DEVICE, "ayakaleaf")["model"] == "m1"
+
+
+def test_each_container_module_uses_the_gateway_by_its_own_row(unlocked, monkeypatch):
+    """accounts.md: a system service follows its own row on the default
+    account."""
+    from neutrino_hub.modules.devices import ayakaleaf, catalog, hermes_webui
+
+    monkeypatch.setattr(
+        desired_state_module, "resolved_modules", catalog.resolved_modules
+    )
+    store = DesiredStateStore()
+    with_default(store, "lab", switched=("lab",), on=rows("hermes_webui"))
+    hermes_webui.ensure_config(store, DEVICE)
+    ayakaleaf.ensure_config(store, DEVICE)
+    for module in ("podman", "hermes_webui", "ayakaleaf"):
+        store.set_want(DEVICE, module, "running")
+
+    desired, _ = store.compose(DEVICE, PLATFORM, ai_models=["m1"])
+
+    modules = desired["modules"]
+    assert modules["hermes_webui"]["config"]["is_gateway_used"] is True
+    assert modules["ayakaleaf"]["config"]["is_gateway_used"] is False
+    environment = {
+        container["name"]: container["environment"]
+        for container in modules["podman"]["config"]["hub_containers"]
+    }
+    assert not [
+        line
+        for line in environment["neutrino_ayakaleaf"]
+        if line.startswith(("NEUTRINO_GATEWAY_", "AI_"))
+    ]
+    assert desired["ai_tools"]["is_forwarded"] is True
 
 
 def test_a_machine_with_no_default_is_composed_as_stored(unlocked):

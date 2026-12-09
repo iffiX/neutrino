@@ -13,8 +13,8 @@ shares answer, under one hash the agent compares against. The document is
 the ``state`` frame's sections: ``modules``, one entry ``{want, config,
 install}`` per module ``modules.json`` names and has not settled, and one
 for each of the three modules the agent carries, ``desktop`` with the seat
-password, ``urls``, ``ai_tools``, the available accounts whose switch is on
-with where their tools reach the gateway and the device's key, and
+password, ``urls``, ``ai_tools``, the available accounts with a tool on and
+those tools, with where they reach the gateway and the device's key, and
 ``source_sets``.
 
 A module of the account layer runs one instance per enabled account: its
@@ -76,6 +76,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_GUEST_LOGIN_GUEST_ACCOUNT,
     DEVICE_GUESTS_KEY,
     DEVICE_ACCOUNTS_NAME,
+    DEVICE_AI_MODEL_KEY,
     DEVICE_AI_REASONING_EFFORT_KEY,
     DEVICE_AI_SWITCHER_NAME,
     DEVICE_AGENT_MODULES,
@@ -83,6 +84,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_DISABLED_ACCOUNTS_KEY,
     DEVICE_DSH_MODULE,
     DEVICE_ENABLED_ACCOUNTS_KEY,
+    DEVICE_INSTANCE_GATEWAY_KEY,
     DEVICE_PASSWORD_OS,
     DEVICE_REMOTE_DESKTOP_MODULE,
     DEVICE_SAMBA_MODULE,
@@ -661,13 +663,14 @@ def ai_tools_agent_config(
     switcher_artifact: "dict | None" = None,
     is_hub_machine: bool = False,
     is_gateway_module: bool = False,
+    has_instance_keys: bool = False,
     listen_port: int = 0,
     context_lengths: "dict | None" = None,
 ) -> dict:
     """What the agent is sent for the machine's AI tools.
 
     Args:
-        accounts: The available accounts whose switch is on,
+        accounts: The available accounts with a tool cc-switch switches on,
             :class:`DeviceAccount` each.
         platform: The tuple the agent reported; only a Windows machine is
             sent a password.
@@ -680,8 +683,10 @@ def ai_tools_agent_config(
         is_hub_machine: Whether the device is the hub's own machine, whose
             agent opens no forward.
         is_gateway_module: Whether a container module that uses the gateway
-            is installed on the device while the default account's switch
+            is installed on the device while its row on the default account
             has it use it.
+        has_instance_keys: Whether a SiYuan or DeepSeek Harness instance
+            on the device holds a gateway key.
         listen_port: The gateway's own port, which the hub's own machine
             relays to its containers while such a module is installed there.
         context_lengths: Each served name's ``{context_length,
@@ -689,12 +694,13 @@ def ai_tools_agent_config(
 
     Returns:
         ``{is_enabled: false, is_forwarded, gateway_port,
-        cc_switch_version, cc_switch_artifact}`` while no account's switch
-        is on, the gateway serves no model, or the device has no key for
+        cc_switch_version, cc_switch_artifact}`` while no account has a
+        tool on, the gateway serves no model, or the device has no key for
         it, the version and the artifact each left out when none is given;
         else ``{is_enabled, is_forwarded, gateway_port, base_url, api_key,
         accounts: [{account, password, tool_configs}], context_lengths,
-        cc_switch_version, cc_switch_artifact}``, every model filled with
+        cc_switch_version, cc_switch_artifact}``, ``tool_configs`` naming
+        exactly the account's tools that are on, every model filled with
         the default model where none was chosen, ``password`` sent to a
         Windows machine alone, and ``context_lengths`` the length of each
         model the tool configurations name that has one.
@@ -703,7 +709,8 @@ def ai_tools_agent_config(
     api_key = str(gateway.get("gateway_key", "") or "")
     is_on = bool(accounts and models and base_url and api_key)
     forward = {
-        "is_forwarded": not is_hub_machine and (is_on or is_gateway_module),
+        "is_forwarded": not is_hub_machine
+        and (is_on or is_gateway_module or has_instance_keys),
         "gateway_port": listen_port if is_hub_machine and is_gateway_module else 0,
     }
     if not is_on:
@@ -1192,24 +1199,46 @@ class DesiredStateStore:
         """
         return DeviceAccountStore(self).default_account(key)
 
-    def is_gateway_used(self, key: str) -> bool:
-        """Whether Hermes WebUI, Ayakaleaf and AstrBot use the gateway on one device.
+    def is_gateway_used(self, key: str, module: str) -> bool:
+        """Whether Hermes WebUI, Ayakaleaf or AstrBot uses the gateway on one device.
 
         Args:
             key: The device key.
+            module: The container module, whose row it reads.
 
         Returns:
-            The default account's AI tools switch; true while the device has
-            no default account (agent/accounts.md, "The AI switch and what
-            follows it").
+            The ``is_enabled`` of the module's row on the default account;
+            true while the device has no default account (agent/accounts.md,
+            "The AI tools and what follows them").
         """
         default = self.default_account(key)
         if not default:
             return True
         return any(
-            account.account == default and account.is_ai_tools_enabled
+            account.account == default and account.is_row_on(module)
             for account in self.available_accounts(key)
         )
+
+    def default_row(self, key: str, row: str) -> dict:
+        """One row of the default account's AI tools on one device.
+
+        Args:
+            key: The device key.
+            row: The row's key.
+
+        Returns:
+            ``{is_enabled, <choices>}``; empty while the device has no
+            default account.
+        """
+        default = self.default_account(key)
+        for account in self.available_accounts(key):
+            if default and account.account == default:
+                return dict(account.tool_configs.get(row) or {})
+        return {}
+
+    def default_row_model(self, key: str, row: str) -> str:
+        """The model one row of the default account names; empty for the default model."""
+        return str(self.default_row(key, row).get(DEVICE_AI_MODEL_KEY, "") or "")
 
     def default_modules(self, key: str, wanted: "dict | None" = None) -> list:
         """The modules the default account is enabled in on one device.
@@ -1551,23 +1580,30 @@ class DesiredStateStore:
         return _fresh_token(opened, now) if opened else ""
 
     def ai_tool_accounts(self, key: str) -> list:
-        """The available accounts whose AI tools use the gateway.
+        """The available accounts with a tool cc-switch switches on.
 
         Args:
             key: The device key.
 
         Returns:
-            The :class:`DeviceAccount` rows whose switch is on, in the
-            file's order.
+            The :class:`DeviceAccount` rows, in the file's order.
         """
         return [
             account
             for account in self.available_accounts(key)
-            if account.is_ai_tools_enabled
+            if account.has_tools_on()
+        ]
+
+    def row_accounts(self, key: str, row: str) -> list:
+        """The available accounts whose row of one tool or app is on, in the file's order."""
+        return [
+            account
+            for account in self.available_accounts(key)
+            if account.is_row_on(row)
         ]
 
     def is_ai_tools_enabled(self, key: str) -> bool:
-        """Whether any available account of one device has its AI tools switch on."""
+        """Whether an available account of one device has a tool cc-switch switches on."""
         return bool(self.ai_tool_accounts(key))
 
     def remote_desktop(self, key: str) -> dict:
@@ -1630,11 +1666,12 @@ class DesiredStateStore:
 
         Returns:
             True while ``modules.json`` names such a module with a ``want``
-            other than ``absent`` and :meth:`is_gateway_used` holds.
+            other than ``absent`` and :meth:`is_gateway_used` holds for it.
         """
         modules = self.modules(key) if wanted is None else wanted
-        return self.is_gateway_used(key) and any(
+        return any(
             modules[name]["want"] != CHANNEL_MODULE_STATE_ABSENT
+            and self.is_gateway_used(key, name)
             for name in gateway_container_names()
             if name in modules
         )
@@ -1645,6 +1682,15 @@ class DesiredStateStore:
             self.enabled_accounts(key, name) for name in gateway_instance_names()
         )
 
+    def has_instance_keys(self, key: str) -> bool:
+        """Whether a SiYuan or DeepSeek Harness instance on one device holds a gateway key."""
+        for name in gateway_instance_names():
+            records = self.read(key, name).get(DEVICE_ENABLED_ACCOUNTS_KEY)
+            for record in records if isinstance(records, list) else []:
+                if isinstance(record, dict) and record.get(DEVICE_INSTANCE_GATEWAY_KEY):
+                    return True
+        return False
+
     def uses_gateway_models(self, key: str, *, wanted: "dict | None" = None) -> bool:
         """Whether one device's state names the models the gateway serves.
 
@@ -1654,8 +1700,8 @@ class DesiredStateStore:
                 read gave them; None reads the file.
 
         Returns:
-            True while an account's AI tools switch is on, a module that
-            holds a gateway key per account enables an account, or the
+            True while an account has a tool cc-switch switches on, a module
+            that holds a gateway key per account enables an account, or the
             Ayakaleaf, Hermes WebUI or AstrBot module, each reading its model
             from the state, is installed.
         """
@@ -1816,7 +1862,7 @@ class DesiredStateStore:
                 local_name=local_name(made, machine_slug),
                 models=ai_models,
                 context_lengths=ai_lengths,
-                is_gateway_used=self.is_gateway_used(key),
+                is_gateway_used=self.is_gateway_used(key, name),
             )
         elif name == DEVICE_AYAKALEAF_MODULE:
             app_id = module_app_id(name, key)
@@ -1825,7 +1871,7 @@ class DesiredStateStore:
                 config,
                 key,
                 local_name=local_name(made, machine_slug),
-                is_gateway_used=self.is_gateway_used(key),
+                is_gateway_used=self.is_gateway_used(key, name),
             )
         elif name == DEVICE_ASTRBOT_MODULE:
             app_id = module_app_id(name, key)
@@ -1836,7 +1882,7 @@ class DesiredStateStore:
                 local_name=local_name(made, machine_slug),
                 models=ai_models,
                 context_lengths=ai_lengths,
-                is_gateway_used=self.is_gateway_used(key),
+                is_gateway_used=self.is_gateway_used(key, name),
             )
         held = load_module_manifests() if manifests is None else manifests
         if guest_login_of(held, name) == DEVICE_GUEST_LOGIN_GUEST_ACCOUNT:
@@ -1983,6 +2029,7 @@ class DesiredStateStore:
                 switcher_artifact=switcher_artifact(switcher, platform),
                 is_hub_machine=is_hub_machine,
                 is_gateway_module=is_gateway_module,
+                has_instance_keys=self.has_instance_keys(key),
                 listen_port=(
                     gateway_port() if is_hub_machine and is_gateway_module else 0
                 ),

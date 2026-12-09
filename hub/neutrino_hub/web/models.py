@@ -2165,9 +2165,10 @@ class ChannelAiToolsAccount(BaseModel):
     account: str
     # The login's own password, sent to a Windows machine alone.
     password: str = ""
-    # ``{claude: {default, opus, sonnet, haiku}, codex: {model,
-    # model_reasoning_effort}, gemini: {model}, opencode: {model}}``, every
-    # slot filled.
+    # ``{<tool>: {<choices>}}`` for exactly the tools that are on: Claude
+    # Code's ``{default, opus, sonnet, haiku}``, Codex's ``{model,
+    # model_reasoning_effort}``, every other tool's ``{model}``, every model
+    # filled.
     tool_configs: dict = Field(default_factory=dict)
 
 
@@ -2176,8 +2177,9 @@ class ChannelAiToolsState(BaseModel):
 
     is_enabled: bool = False
     # Whether the agent opens its AI gateway forward on 127.0.0.1:8317: true
-    # on a managed machine while an account's switch is on or a container
-    # module that uses the gateway is installed, false on the hub's own.
+    # on a managed machine while an account has a tool on, a SiYuan or
+    # DeepSeek Harness instance holds a key or a container module that uses
+    # the gateway is installed, false on the hub's own.
     is_forwarded: bool = False
     # The gateway's own port, which the hub's own agent relays to its
     # containers while such a module is installed there; 0 otherwise.
@@ -2766,7 +2768,7 @@ class AccountView(BaseModel):
     share_path: str = ""
     # The shell its terminal and SSH server start; empty is its login shell.
     shell_path: str = ""
-    is_ai_tools_enabled: bool = False
+    # Its AI tools rows, ``{<key>: {is_enabled, <choices>}}``.
     tool_configs: dict = Field(default_factory=dict)
     # The account-layer modules that enable the account.
     modules: list[str] = Field(default_factory=list)
@@ -2789,6 +2791,9 @@ class AccountListView(BaseModel):
     # The machine's default account; empty while it has none.
     default_account: str = ""
     accounts: list[AccountView] = Field(default_factory=list)
+    # The Other apps rows the default account lists: Hermes WebUI, Ayakaleaf
+    # and AstrBot while their modules are installed.
+    other_apps: list[str] = Field(default_factory=list)
     system_accounts: list[SystemAccountView] = Field(default_factory=list)
     platform_os: str = ""
     # The names the gateway serves, for the model pickers.
@@ -2808,7 +2813,7 @@ class AccountCreate(BaseModel):
     password: str = ""
     share_path: str = ""
     shell_path: str = ""
-    is_ai_tools_enabled: bool = False
+    # The rows, a key the form does not send off.
     tool_configs: dict = Field(default_factory=dict)
 
 
@@ -2838,7 +2843,7 @@ class EnabledAccountRowView(BaseModel):
     share_path: str | None = None
     user: str | None = None
     # A command line program's: the account's last AI tools result, and its
-    # AI tools switch.
+    # row of the program's tool.
     ai_tools: AccountToolsView | None = None
     is_ai_tools_enabled: bool | None = None
 
@@ -3668,23 +3673,11 @@ class ComfyuiDeviceView(ModuleDeviceFields):
 
 
 class AyakaleafDeviceView(ModuleDeviceFields):
-    """One device's Ayakaleaf: the forwarder's port, the AI model and where the module stands."""
+    """One device's Ayakaleaf: the forwarder's port and where the module stands."""
 
     # The forwarder's port as the machine reports it; 0 before it does.
     port: int = 0
-    # The tab's AI model; empty for the gateway's default model.
-    model: str = ""
-    # The names the gateway serves, for the picker.
-    models: list[str] = Field(default_factory=list)
-    is_gateway_serving: bool = False
     # The version the machine reports; empty before it reports one.
     version: str = ""
     # What the machine last reported: ``{version, port, guests}``.
     details: dict = Field(default_factory=dict)
-
-
-class AyakaleafModelUpdate(BaseModel):
-    """The AI model Ayakaleaf's app uses on one device; empty for the gateway's default model."""
-
-    device_id: str
-    model: str = Field(default="", max_length=200)

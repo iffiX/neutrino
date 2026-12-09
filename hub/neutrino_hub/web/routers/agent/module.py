@@ -1586,8 +1586,8 @@ def _prepare_container_module(runtime: PanelRuntime, key: str, module: str) -> s
     """Give a container module what its containers are composed from, ahead of its install or start.
 
     Hermes WebUI, Ayakaleaf and AstrBot get the secrets their files hold none of,
-    and a module that uses the AI gateway its own key while the default
-    account's AI switch has it use the gateway. A locked vault leaves a
+    and a module that uses the AI gateway its own key while its row on the
+    default account has it use the gateway. A locked vault leaves a
     secret or the key for a later press.
 
     Args:
@@ -1613,7 +1613,7 @@ def _prepare_container_module(runtime: PanelRuntime, key: str, module: str) -> s
             ensure_config(store, key)
         except VaultLockedError:
             pass
-    if module not in gateway_module_names() or not store.is_gateway_used(key):
+    if module not in gateway_module_names() or not store.is_gateway_used(key, module):
         return ""
     device = DeviceRegistry().get(key)
     return mint_module_key(store, key, module, device.name if device else "")

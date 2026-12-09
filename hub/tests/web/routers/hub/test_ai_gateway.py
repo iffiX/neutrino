@@ -286,7 +286,17 @@ def test_the_view_says_whether_an_installed_ayakaleaf_follows_the_default_model(
     store.set_want("dev-1", "ayakaleaf", "running")
     assert view() is True
     store.write(
-        "dev-1", "ayakaleaf", {**store.read("dev-1", "ayakaleaf"), "model": "m2"}
+        "dev-1",
+        "accounts",
+        {
+            "default_account": "lab",
+            "accounts": [
+                {
+                    "account": "lab",
+                    "tool_configs": {"ayakaleaf": {"is_enabled": True, "model": "m2"}},
+                }
+            ],
+        },
     )
     assert view() is False
 

@@ -7,10 +7,14 @@ Terminal module's one account becomes its enabled list and its shell the
 account's; the file share drops ``users`` and its 0.5 shares, which stay the
 person's own on the machine; the Podman
 machine drops ``login_id``; Hermes WebUI drops ``port``; the machine's AI
-tools setting turns into each account's switch and the file is gone; a
+tools setting turns into each account's rows and the file is gone; a
 directory already of the new shape is left alone, a file share's file with
 ``users`` beside its accounts or its folder shares among them; and the move
-names the machines it touched.
+names the machines it touched. The 0.6.4 switch of each account becomes its
+rows once: on, its six rows and on the default account the three container
+apps' too, off, none; the old choices stay, Ayakaleaf's model moves onto the
+default account's row and leaves ``ayakaleaf.json``, and a file of the new
+shape is left alone.
 """
 
 import json
@@ -19,7 +23,11 @@ import pytest
 
 from neutrino_hub.modules.devices.accounts import DeviceAccountStore
 from neutrino_hub.modules.devices.desired_state import DesiredStateStore
-from neutrino_hub.modules.devices.legacy_files import move_legacy_device_files
+from neutrino_hub.modules.devices.ai_tools import rows_on
+from neutrino_hub.modules.devices.legacy_files import (
+    move_legacy_ai_switches,
+    move_legacy_device_files,
+)
 from neutrino_hub.modules.devices.module_import import import_module_config
 
 DEVICE = "device-one"
@@ -120,7 +128,7 @@ def test_the_terminal_the_share_the_machine_and_hermes_take_the_new_shape(config
     assert store.read(DEVICE, "hermes_webui") == {"secret_sealed": SEALED}
 
 
-def test_the_machines_ai_tools_setting_becomes_each_accounts_switch(config):
+def test_the_machines_ai_tools_setting_becomes_each_accounts_rows(config):
     store = DesiredStateStore()
     legacy_box(store)
 
@@ -128,7 +136,7 @@ def test_the_machines_ai_tools_setting_becomes_each_accounts_switch(config):
 
     assert not (config / "devices" / DEVICE / "ai_tools.json").exists()
     rows = {row.account: row for row in DeviceAccountStore(store).accounts(DEVICE)}
-    assert all(row.is_ai_tools_enabled for row in rows.values())
+    assert all(row.is_row_on("claude") for row in rows.values())
     assert rows["ann"].tool_configs["claude"]["opus"] == "claude-opus-4"
     assert store.is_ai_tools_enabled(DEVICE) is True
 
@@ -227,3 +235,65 @@ def test_an_account_the_machine_already_lists_keeps_its_row(config):
 
     row = DeviceAccountStore(store).get(DEVICE, "ann")
     assert (row.share_path, row.login_id, row.shell_path) == ("/srv/ann", "kept", "")
+
+
+SIX = ["claude", "codex", "gemini", "opencode", "dsh", "siyuan"]
+
+
+def a_0_6_4_machine(store: DesiredStateStore) -> None:
+    """lab the default with its switch on, ann on, bob off, and Ayakaleaf's model in its file."""
+    store.write(
+        DEVICE,
+        "accounts",
+        {
+            "default_account": "lab",
+            "accounts": [
+                {
+                    "account": "lab",
+                    "login_id": "l-lab",
+                    "is_ai_tools_enabled": True,
+                    "tool_configs": {"codex": {"model": "m2"}},
+                },
+                {"account": "ann", "is_ai_tools_enabled": True},
+                {"account": "bob", "is_ai_tools_enabled": False},
+            ],
+        },
+    )
+    store.write(DEVICE, "ayakaleaf", {"secret_sealed": SEALED, "model": "m3"})
+
+
+def test_a_0_6_4_switch_becomes_its_rows_and_ayakaleaf_s_model_its_row_s(config):
+    store = DesiredStateStore()
+    a_0_6_4_machine(store)
+
+    assert move_legacy_ai_switches(store, [DEVICE, OTHER]) == [DEVICE]
+
+    rows = {row.account: row for row in DeviceAccountStore(store).accounts(DEVICE)}
+    assert rows_on(rows["lab"].tool_configs) == SIX + [
+        "hermes_webui",
+        "ayakaleaf",
+        "astrbot",
+    ]
+    assert rows_on(rows["ann"].tool_configs) == SIX
+    assert rows_on(rows["bob"].tool_configs) == []
+    assert rows["lab"].tool_configs["codex"]["model"] == "m2"
+    assert rows["lab"].tool_configs["ayakaleaf"]["model"] == "m3"
+    assert rows["lab"].login_id == "l-lab"
+    assert store.read(DEVICE, "ayakaleaf") == {"secret_sealed": SEALED}
+    held = json.loads((config / "devices" / DEVICE / "accounts.json").read_text())
+    assert held["default_account"] == "lab"
+    assert not any("is_ai_tools_enabled" in row for row in held["accounts"])
+    assert move_legacy_ai_switches(store, [DEVICE]) == []
+
+
+def test_a_0_6_4_file_naming_no_default_takes_its_first_account_as_one(config):
+    store = DesiredStateStore()
+    a_0_6_4_machine(store)
+    held = store.read(DEVICE, "accounts")
+    store.write(DEVICE, "accounts", {"accounts": held["accounts"]})
+
+    move_legacy_ai_switches(store, [DEVICE])
+
+    lab = DeviceAccountStore(store).get(DEVICE, "lab")
+    assert lab.is_row_on("astrbot")
+    assert "default_account" not in store.read(DEVICE, "accounts")

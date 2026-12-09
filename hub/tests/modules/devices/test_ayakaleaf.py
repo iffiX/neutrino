@@ -7,7 +7,8 @@ cookie's name, ``ayakaleaf_sid_`` and the device id's first 12 characters,
 the app's local name, and never the session or invitation secret; the three hub containers as the module's
 page lists them, the app after the other two with its 60-second stop; the
 four ``AI_`` variables while the gateway serves a model and none while it
-serves none; no container while a secret does not open; and the manifest's
+serves none, the model the module's row on the default account names or the
+default model; no container while a secret does not open; and the manifest's
 four entries naming the three images, the ``oci`` feed and the ``ctan`` set.
 """
 
@@ -65,6 +66,25 @@ def store(config_dir, monkeypatch):
     return DesiredStateStore()
 
 
+def with_row(store, *, model: str = "", is_enabled: bool = True) -> None:
+    """Make ``lab`` the default account, its Ayakaleaf row as given."""
+    store.write(
+        DEVICE,
+        "accounts",
+        {
+            "default_account": "lab",
+            "accounts": [
+                {
+                    "account": "lab",
+                    "tool_configs": {
+                        "ayakaleaf": {"is_enabled": is_enabled, "model": model}
+                    },
+                }
+            ],
+        },
+    )
+
+
 def opened(stored: dict, key: str, aad: bytes) -> str:
     return unseal_bytes(stored[key], aad).decode()
 
@@ -92,7 +112,7 @@ def test_the_first_install_generates_the_four_secrets_once_and_keeps_them(store)
     assert len(set(opened_values)) == 4
 
 
-def test_the_install_keeps_the_model_beside_the_secrets(store):
+def test_the_install_keeps_what_the_file_holds_beside_the_secrets(store):
     store.write(DEVICE, "ayakaleaf", {"model": "gpt-x"})
 
     written = ayakaleaf.ensure_config(store, DEVICE)
@@ -217,11 +237,11 @@ def test_the_ai_variables_name_the_first_served_model_while_the_tab_names_none(s
     assert ai_lines(store, []) == []
 
 
-def test_the_tab_s_model_is_the_app_s_while_the_gateway_serves_one(store):
+def test_the_row_s_model_is_the_app_s_while_the_gateway_serves_one(store):
     ayakaleaf.ensure_config(store, DEVICE)
     ai_keys.ensure_module_key(store, DEVICE, "ayakaleaf", "argon")
     store.set_want(DEVICE, "ayakaleaf", "running")
-    store.write(DEVICE, "ayakaleaf", {**store.read(DEVICE, "ayakaleaf"), "model": "m2"})
+    with_row(store, model="m2")
 
     assert "AI_MODEL=m2" in ai_lines(store, ["m1", "m2"])
     assert ai_lines(store, []) == []
@@ -237,7 +257,7 @@ def test_the_ai_model_is_the_saved_default_model_while_the_tab_names_none(store)
 
     assert "AI_MODEL=m2" in ai_lines(store, ["m1", "m2"])
     assert "AI_MODEL=m1" in ai_lines(store, ["m1", "m3"])
-    store.write(DEVICE, "ayakaleaf", {**store.read(DEVICE, "ayakaleaf"), "model": "m3"})
+    with_row(store, model="m3")
     assert "AI_MODEL=m3" in ai_lines(store, ["m1", "m2", "m3"])
 
 
@@ -259,10 +279,10 @@ def test_no_container_is_composed_while_a_secret_does_not_open(store):
     assert compose_hub_containers(store, DEVICE, LINUX) == []
 
 
-def test_the_chosen_model_reads_the_tab_then_the_first_served():
-    assert ayakaleaf.chosen_model({"model": "b"}, ["a", "b"]) == "b"
-    assert ayakaleaf.chosen_model({"model": ""}, ["a", "b"]) == "a"
-    assert ayakaleaf.chosen_model({"model": "b"}, []) == ""
+def test_the_chosen_model_reads_the_row_then_the_first_served():
+    assert ayakaleaf.chosen_model("b", ["a", "b"]) == "b"
+    assert ayakaleaf.chosen_model("", ["a", "b"]) == "a"
+    assert ayakaleaf.chosen_model("b", []) == ""
 
 
 def test_every_entry_names_the_three_images_the_oci_feed_and_the_ctan_set():
@@ -321,28 +341,22 @@ def test_an_installed_ayakaleaf_with_no_model_of_its_own_follows_the_default(sto
     store.set_want(DEVICE, "ayakaleaf", "installed")
 
     assert ayakaleaf.has_default_model_follower(store, ["other", DEVICE])
-    store.write(DEVICE, "ayakaleaf", {**store.read(DEVICE, "ayakaleaf"), "model": "m2"})
+    with_row(store, model="m2")
     assert not ayakaleaf.has_default_model_follower(store, [DEVICE])
-    store.write(DEVICE, "ayakaleaf", {**store.read(DEVICE, "ayakaleaf"), "model": ""})
-    store.write(
-        DEVICE, "accounts", {"default_account": "lab", "accounts": [{"account": "lab"}]}
-    )
+    with_row(store)
+    assert ayakaleaf.has_default_model_follower(store, [DEVICE])
+    with_row(store, is_enabled=False)
     assert not ayakaleaf.has_default_model_follower(store, [DEVICE])
     store.write(DEVICE, "accounts", {})
     store.set_want(DEVICE, "ayakaleaf", "absent")
     assert not ayakaleaf.has_default_model_follower(store, [DEVICE])
 
 
-def test_no_gateway_variable_while_the_default_account_s_switch_is_off(store):
+def test_no_gateway_variable_while_the_row_on_the_default_account_is_off(store):
     ayakaleaf.ensure_config(store, DEVICE)
     key = ai_keys.ensure_module_key(store, DEVICE, "ayakaleaf", "argon")
     store.set_want(DEVICE, "ayakaleaf", "running")
-    store.write(DEVICE, "ayakaleaf", {**store.read(DEVICE, "ayakaleaf"), "model": "m2"})
-    store.write(
-        DEVICE,
-        "accounts",
-        {"default_account": "lab", "accounts": [{"account": "lab"}]},
-    )
+    with_row(store, model="m2", is_enabled=False)
 
     composed = compose_hub_containers(store, DEVICE, LINUX, models=["m1", "m2"])
     config = store.agent_config(
@@ -353,4 +367,4 @@ def test_no_gateway_variable_while_the_default_account_s_switch_is_off(store):
     assert not [line for line in lines if line.startswith(("NEUTRINO_GATEWAY_", "AI_"))]
     assert key not in " ".join(lines)
     assert config["is_gateway_used"] is False
-    assert store.read(DEVICE, "ayakaleaf")["model"] == "m2"
+    assert store.default_row_model(DEVICE, "ayakaleaf") == "m2"

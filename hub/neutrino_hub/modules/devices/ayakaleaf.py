@@ -3,9 +3,10 @@
 The file is ``config/devices/<id>/ayakaleaf.json``: the token secret, the
 administrator's password and the app's session and invitation secrets,
 generated the first time the module is installed and sealed under the
-vault's data key, the module's gateway key while the default account's AI
-switch is on, and ``model``, the tab's AI model, empty for the default
-model. The state carries ``{secret, password, cookie_name, local_name,
+vault's data key, and the module's gateway key while its row on the default
+account is on. The app's model is that row's, empty for the default model
+(agent/modules/ayakaleaf.md, "The model"). The state carries ``{secret,
+password, cookie_name, local_name,
 is_gateway_used}``, the secrets opened: the name of the app's session cookie
 on the device, the app's local name, which its forwarder checks the
 ``Host`` against, and whether the app uses the gateway; the desired state
@@ -13,8 +14,8 @@ adds the guests of the app's Web shares. The forwarder's port is the agent's. Th
 containers on Containers: MongoDB and Redis first, then the app, which
 starts after both and whose 80 the module's forwarder serves.
 
-Pure apart from the module's file, read and written through the store, and
-the gateway's file, which names the default model.
+Pure apart from the module's file and ``accounts.json``, read and written
+through the store, and the gateway's file, which names the default model.
 """
 
 import secrets
@@ -33,7 +34,6 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_AYAKALEAF_COOKIE_ID_CHARS,
     DEVICE_AYAKALEAF_COOKIE_PREFIX,
     DEVICE_AYAKALEAF_INVITE_SECRET_KEY,
-    DEVICE_AYAKALEAF_MODEL_KEY,
     DEVICE_AYAKALEAF_MODULE,
     DEVICE_AYAKALEAF_MONGO_COMMAND,
     DEVICE_AYAKALEAF_MONGO_CONTAINER,
@@ -142,36 +142,36 @@ def has_default_model_follower(store, device_ids) -> bool:
 
     Returns:
         True while a device's ``modules.json`` names the module with a
-        ``want`` other than ``absent``, its file names no ``model`` and the
-        app uses the gateway.
+        ``want`` other than ``absent``, the app uses the gateway and the
+        module's row on the default account names no model.
     """
     for key in device_ids:
         want = store.want_of(key, DEVICE_AYAKALEAF_MODULE)
         if want in ("", CHANNEL_MODULE_STATE_ABSENT):
             continue
-        if not store.is_gateway_used(key):
+        if not store.is_gateway_used(key, DEVICE_AYAKALEAF_MODULE):
             continue
-        stored = store.read(key, DEVICE_AYAKALEAF_MODULE)
-        if not str(stored.get(DEVICE_AYAKALEAF_MODEL_KEY, "") or ""):
+        if not store.default_row_model(key, DEVICE_AYAKALEAF_MODULE):
             return True
     return False
 
 
-def chosen_model(stored: dict, models) -> str:
+def chosen_model(model: str, models) -> str:
     """The model the app's AI assistant uses.
 
     Args:
-        stored: The module's file.
+        model: The model the module's row on the default account names;
+            empty for the default model.
         models: The names the gateway serves now.
 
     Returns:
-        The tab's model, or the default model while the tab names none;
+        The row's model, or the default model while the row names none;
         empty while the gateway serves none.
     """
     default_model = gateway_default_model(models)
     if not default_model:
         return ""
-    return str(stored.get(DEVICE_AYAKALEAF_MODEL_KEY, "") or "") or default_model
+    return model or default_model
 
 
 def compose_containers(request: HubContainerRequest) -> tuple:
@@ -204,7 +204,10 @@ def compose_containers(request: HubContainerRequest) -> tuple:
         f"COOKIE_NAME={cookie_name(request.key)}",
         *gateway_variables(request, DEVICE_AYAKALEAF_MODULE),
     ]
-    model = chosen_model(stored, request.models)
+    model = chosen_model(
+        request.store.default_row_model(request.key, DEVICE_AYAKALEAF_MODULE),
+        request.models,
+    )
     if model and key and request.is_gateway_used:
         environment += [
             "AI_ENABLED=true",

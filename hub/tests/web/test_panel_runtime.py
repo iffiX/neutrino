@@ -425,7 +425,14 @@ def gateway_reader(monkeypatch, tmp_path, answers: list) -> PanelRuntime:
     cliproxyapi_ops.save_config(gateway)
     store = DesiredStateStore()
     DeviceAccountStore(store).add(
-        "other", DeviceAccount(account="ann", is_ai_tools_enabled=True)
+        "other",
+        DeviceAccount(
+            account="ann",
+            tool_configs={
+                row: {"is_enabled": True}
+                for row in ("claude", "codex", "gemini", "opencode", "siyuan", "dsh")
+            },
+        ),
     )
     for module in ("siyuan", "dsh"):
         store.set_enabled_accounts("other", module, ["ann"])

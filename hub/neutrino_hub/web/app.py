@@ -26,7 +26,10 @@ from neutrino_hub.modules.cliproxyapi.ops import CliproxyApiConfigApplier, load_
 from neutrino_hub.modules.clients.registry import ClientRegistry
 from neutrino_hub.modules.devices.desired_state import DesiredStateStore
 from neutrino_hub.modules.devices.legacy_defaults import set_legacy_defaults
-from neutrino_hub.modules.devices.legacy_files import move_legacy_device_files
+from neutrino_hub.modules.devices.legacy_files import (
+    move_legacy_ai_switches,
+    move_legacy_device_files,
+)
 from neutrino_hub.modules.devices.registry import DeviceRegistry
 from neutrino_hub.modules.hub_update.installer import retire_finished_job
 from neutrino_hub.web import ws
@@ -232,13 +235,25 @@ def _settle_gateway_key() -> None:
 
 
 def _move_legacy_files() -> None:
-    """Move every machine's 0.5 files into the account layer, and give each 0.6.1 machine its default account, at the panel's start.
+    """Move every machine's 0.6.4 AI tools switches and 0.5 files into the account layer, and give each 0.6.1 machine its default account, at the panel's start.
 
-    A hub upgraded from 0.5 holds each module's accounts inside the module's
-    file; they go into ``accounts.json`` here, once per machine. A machine
-    whose ``accounts.json`` names no default account then takes its first
-    available account as the default.
+    A hub upgraded from 0.6.4 holds one AI tools switch per account; each
+    becomes the account's rows first, before any step below writes
+    ``accounts.json``. A hub upgraded from 0.5 holds each module's accounts
+    inside the module's file; they go into ``accounts.json`` here, once per
+    machine. A machine whose ``accounts.json`` names no default account then
+    takes its first available account as the default.
     """
+    try:
+        switched = move_legacy_ai_switches(
+            DesiredStateStore(),
+            [device.id for device in DeviceRegistry().all_stored()],
+        )
+    except (ValueError, OSError) as error:
+        LOGGER.warning("the 0.6.4 AI tools switches were not moved: %s", error)
+        return
+    if switched:
+        LOGGER.info("devices: the 0.6.4 AI tools of %s moved", ", ".join(switched))
     try:
         moved = move_legacy_device_files(
             DesiredStateStore(),

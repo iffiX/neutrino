@@ -101,12 +101,16 @@ class StubDesiredStates:
         self.tokens = {("dev", "alice"): "tkn-alice"}
         self.ai_tools_on: set = set()
         self.gateway_modules: set = set()
+        self.instance_keys: set = set()
 
     def is_ai_tools_enabled(self, key):
         return key in self.ai_tools_on
 
     def has_gateway_module(self, key):
         return key in self.gateway_modules
+
+    def has_instance_keys(self, key):
+        return key in self.instance_keys
 
     def seat_password(self, key):
         return "seat-pass" if key == "dev" else ""  # scan: allow
@@ -688,6 +692,20 @@ def test_an_agents_connect_goes_to_the_gateway_for_a_container_module_alone(
 ):
     runtime = FakeRuntime()
     runtime.desired_states.gateway_modules.add("dev")
+
+    code, params, target = agent_connect_target(runtime, "dev", {"id": "ai"})
+
+    assert (code, params) == ("", {})
+    assert target == ConnectTarget("", "127.0.0.1", 8317)
+
+
+def test_an_agents_connect_goes_to_the_gateway_for_a_siyuan_or_dsh_key_alone(
+    config_dir, gateway_port
+):
+    """agent.md: a SiYuan or DeepSeek Harness instance holding a key opens
+    the stream though no tool's row is on."""
+    runtime = FakeRuntime()
+    runtime.desired_states.instance_keys.add("dev")
 
     code, params, target = agent_connect_target(runtime, "dev", {"id": "ai"})
 

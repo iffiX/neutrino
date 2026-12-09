@@ -39,7 +39,7 @@ def store(tmp_path, monkeypatch):
 
 
 def a_0_6_1_machine(store: DesiredStateStore) -> None:
-    """Two accounts, lab added first with its switch off, and the modules it
+    """Two accounts, lab added first with its rows off, and the modules it
     and ann had enabled in 0.6.1."""
     store.write(
         DEVICE,
@@ -47,7 +47,10 @@ def a_0_6_1_machine(store: DesiredStateStore) -> None:
         {
             "accounts": [
                 {"account": "lab"},
-                {"account": "ann", "is_ai_tools_enabled": True},
+                {
+                    "account": "ann",
+                    "tool_configs": {"hermes_webui": {"is_enabled": True}},
+                },
             ]
         },
     )
@@ -82,12 +85,12 @@ def test_the_first_account_becomes_the_default_and_joins_the_installed_modules(
     assert not (tmp_path / "devices" / NO_FILE).exists()
 
 
-def test_the_containers_follow_the_new_defaults_switch(store):
+def test_the_containers_follow_their_rows_on_the_new_default(store):
     a_0_6_1_machine(store)
 
     set_legacy_defaults(store, {DEVICE: "argon"})
 
-    assert store.is_gateway_used(DEVICE) is False
+    assert store.is_gateway_used(DEVICE, "hermes_webui") is False
     assert "gateway_key" not in store.read(DEVICE, "hermes_webui")
 
 
@@ -98,7 +101,7 @@ def test_a_machine_with_no_account_takes_the_key_empty(store):
 
     assert changed == [EMPTY]
     assert store.read(EMPTY, "accounts") == {"default_account": "", "accounts": []}
-    assert store.is_gateway_used(EMPTY) is True
+    assert store.is_gateway_used(EMPTY, "hermes_webui") is True
 
 
 @pytest.mark.parametrize("default", ["", "ann"])

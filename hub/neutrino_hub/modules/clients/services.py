@@ -371,8 +371,9 @@ def agent_connect_target(runtime, device_id: str, args: dict) -> tuple:
     Returns:
         ``(code, params, target)``: ``service_unknown {service_id}`` for an
         id other than the ``ai`` entry's, ``permission_denied {kind: ai}``
-        while no account's AI tools switch is on on the device and no
-        container module installed there uses the gateway, each with None;
+        while no account of the device has a tool's row on, no SiYuan or
+        DeepSeek Harness instance there holds a key and no container module
+        installed there uses the gateway, each with None;
         else an
         empty code, empty params and the gateway on loopback.
     """
@@ -380,8 +381,10 @@ def agent_connect_target(runtime, device_id: str, args: dict) -> tuple:
     if entry_id != SERVICES_AI_ID:
         return CLIENT_CODE_SERVICE_UNKNOWN, {"service_id": entry_id}, None
     states = runtime.desired_states
-    if not states.is_ai_tools_enabled(device_id) and not states.has_gateway_module(
-        device_id
+    if not (
+        states.is_ai_tools_enabled(device_id)
+        or states.has_instance_keys(device_id)
+        or states.has_gateway_module(device_id)
     ):
         return CLIENT_CODE_PERMISSION_DENIED, {"kind": SERVICES_TYPE_AI}, None
     return (

@@ -6,29 +6,29 @@ when it is disabled or deleted, minted again when it is enabled. The key's
 id lives on the client record; the material lives sealed in the gateway's
 own config and is handed to the client as a ``service`` stream's close.
 
-One more per managed device whose AI tools setting is on, labelled
-``device/<name>`` and kept under the device's id in the gateway's
-``device_keys``: minted when the setting goes on, revoked when it goes off
+One more per managed device with a tool's row on among its accounts,
+labelled ``device/<name>`` and kept under the device's id in the gateway's
+``device_keys``: minted when the first row goes on, revoked when the last
+goes off
 and when the device is removed, and handed to the device in its desired
 state's ``ai_tools`` section. A key no setting holds on, as one minted for
 CloudCLI by an earlier build, is revoked when the panel starts.
 
 One more per container module that uses the gateway on each device,
 labelled ``device/<name>/<module>`` and kept sealed in that module's file
-under the device's directory: minted when the module is installed while the
-default account's AI switch is on, voided when that switch turns off, at
-the module's uninstall and when the device is removed, minted again when the
-switch turns on, and handed to the module's containers in their environment
-while it exists (agent/accounts.md, "The AI switch and what follows it").
+under the device's directory: minted when the module is installed while its
+row on the default account is on, voided when that row turns off, at the
+module's uninstall and when the device is removed, minted again when the
+row turns on, and handed to the module's containers in their environment
+while it exists (agent/accounts.md, "The AI tools and what follows them").
 
 One more per enabled account of a program run as an account that uses the
 gateway, SiYuan and DeepSeek Harness, labelled
 ``device/<name>/<module>/<account>`` and kept sealed in the account's
-record of that module's file: minted while the
-account is enabled and its AI switch is on, voided when it is disabled or
-removed, when its switch turns off, at the module's uninstall and when the
-device is removed, and handed to the instance in the module's section of
-the state.
+record of that module's file: minted while the account is enabled and its
+row of the module is on, voided when it is disabled or removed, when that
+row turns off, at the module's uninstall and when the device is removed, and
+handed to the instance in the module's section of the state.
 """
 
 from neutrino_hub.modules.clients.constants import (
@@ -256,26 +256,25 @@ def revoke_module_key(store, device_id: str, module: str) -> None:
 
 
 def settle_module_keys(store, device_id: str, name: str) -> None:
-    """Key each installed container module that uses the gateway while the default account's switch is on, and void every key while it is off.
+    """Key each installed container module that uses the gateway while its row on the default account is on, and void its key while it is off.
 
     Args:
         store: The desired state store, whose files of the modules hold the
-            keys and whose ``is_gateway_used`` reads the default account's
-            switch.
+            keys and whose ``is_gateway_used`` reads each module's row on the
+            default account.
         device_id: The device.
         name: What the device is called, for each key's label.
 
     Raises:
         OSError: When a module's file cannot be written.
     """
-    is_used = store.is_gateway_used(device_id)
     minted = []
     is_voided = False
     with CONFIG_WRITE_LOCK:
         for module in gateway_container_names():
             if store.want_of(device_id, module) in ("", CHANNEL_MODULE_STATE_ABSENT):
                 continue
-            if is_used:
+            if store.is_gateway_used(device_id, module):
                 key = mint_module_key(store, device_id, module, name)
                 if key:
                     minted.append(key)
@@ -290,12 +289,12 @@ def settle_module_keys(store, device_id: str, name: str) -> None:
 
 
 def settle_instance_keys(store, device_id: str, module: str, name: str) -> None:
-    """Give each enabled account of one module whose AI switch is on its own key, and void every other account's.
+    """Give each enabled account whose row of one module is on its own key, and void every other account's.
 
     Args:
         store: The desired state store, whose file of the module holds the
-            accounts' records and whose ``ai_tool_accounts`` names the
-            accounts whose switch is on.
+            accounts' records and whose ``row_accounts`` names the accounts
+            whose row of the module is on.
         device_id: The device.
         module: A program run as an account that uses the gateway.
         name: What the device is called, for each key's label.
@@ -305,7 +304,9 @@ def settle_instance_keys(store, device_id: str, module: str, name: str) -> None:
     """
     minted = []
     with CONFIG_WRITE_LOCK:
-        switched = {account.account for account in store.ai_tool_accounts(device_id)}
+        switched = {
+            account.account for account in store.row_accounts(device_id, module)
+        }
         held = store.read(device_id, module)
         written = dict(held)
         enabled = []

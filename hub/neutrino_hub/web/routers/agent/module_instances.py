@@ -9,7 +9,7 @@ machine reports of its instance, or for a command line program its last AI
 tools result, beside the machine's default account. The set replaces the
 enabled accounts, the default always among them and first, generating each
 newly enabled account's secrets, a SiYuan or DeepSeek Harness account's
-gateway key among them while its AI switch is on and voided for an account
+gateway key among them while its row is on and voided for an account
 it disables, and writes no ``want`` on a module not running (protocol.md,
 "The account layer in the state").
 """
@@ -26,6 +26,7 @@ from neutrino_hub.modules.channel.constants import (
 from neutrino_hub.modules.clients.ai_keys import apply_keys, settle_instance_keys
 from neutrino_hub.modules.devices.accounts import DeviceAccountStore
 from neutrino_hub.modules.devices.constants import (
+    DEVICE_AI_PROGRAM_TOOLS,
     DEVICE_MODULE_VALIDATE_TIMEOUT_S,
     DEVICE_SAMBA_MODULE,
     DEVICE_SSH_SERVER_MODULE,
@@ -93,8 +94,8 @@ def device_view(
         reports the module active and its Home share served, and the row of
         an enabled account with no share path whose home the machine has not
         reported carries ``account_home_unknown {account}``. A command line
-        program's row carries the account's last AI tools result and its AI
-        tools switch.
+        program's row carries the account's last AI tools result and its row
+        of the program's tool.
     """
     store = DeviceAccountStore(runtime.desired_states)
     enabled = runtime.desired_states.enabled_accounts(context.key, row.name)
@@ -133,7 +134,9 @@ def device_view(
             )
         if is_program:
             fields["ai_tools"] = AccountToolsView(**tools.get(account.account, {}))
-            fields["is_ai_tools_enabled"] = account.is_ai_tools_enabled
+            fields["is_ai_tools_enabled"] = account.is_row_on(
+                DEVICE_AI_PROGRAM_TOOLS.get(row.name, "")
+            )
         if row.name == DEVICE_SAMBA_MODULE:
             fields["share_path"] = account.share_path
             fields["user"] = smb_user(account.account, platform)

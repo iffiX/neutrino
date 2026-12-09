@@ -11,12 +11,27 @@ module's enabled accounts under ``accounts``, and the ports are the agent's
 shares and users are dropped, not carried: they are the person's own on the
 machine (file_share.md, "Linux"). The move runs at the panel's start, once
 per machine directory, and leaves a file already of the new shape alone.
+
+0.6.4 kept one AI tools switch per account, ``is_ai_tools_enabled``, and
+Ayakaleaf's model in ``ayakaleaf.json``; 0.6.5 keeps one row per tool or app
+(agent/accounts.md, "The AI tools and what follows them").
+:func:`move_legacy_ai_switches` writes each such account in the new shape
+once, before anything else at the panel's start writes ``accounts.json``.
+It is the one transition step of 0.6.5, deleted once 0.6.4 is no longer an
+upgrade source.
 """
 
 import logging
 
 from neutrino_hub.modules.devices.accounts import DeviceAccount, DeviceAccountStore
+from neutrino_hub.modules.devices.ai_tools import legacy_rows
 from neutrino_hub.modules.devices.constants import (
+    DEVICE_ACCOUNTS_NAME,
+    DEVICE_AI_LEGACY_SWITCH_KEY,
+    DEVICE_AI_MODEL_KEY,
+    DEVICE_AYAKALEAF_MODEL_KEY,
+    DEVICE_AYAKALEAF_MODULE,
+    DEVICE_DEFAULT_ACCOUNT_KEY,
     DEVICE_SAMBA_SHARES_KEY,
     DEVICE_AI_TOOLS_FILE,
     DEVICE_ENABLED_ACCOUNTS_KEY,
@@ -28,6 +43,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_TERMINAL_MODULE,
 )
 from neutrino_hub.modules.devices.module_table import account_layer_names
+from neutrino_hub.utils.json_file import CONFIG_WRITE_LOCK
 
 LOGGER = logging.getLogger(__name__)
 
@@ -152,16 +168,104 @@ def _move_one(store, key: str) -> bool:
         setting = store.read(key, DEVICE_AI_TOOLS_FILE[: -len(".json")])
         if setting.get(LEGACY_AI_TOOLS_ENABLED_KEY) is True:
             configs = setting.get(LEGACY_AI_TOOLS_CONFIGS_KEY)
-            for row in found.values():
-                row["is_ai_tools_enabled"] = True
-                if isinstance(configs, dict):
-                    row["tool_configs"] = configs
+            for index, row in enumerate(found.values()):
+                row["tool_configs"] = legacy_rows(
+                    True, configs, is_default=not known and index == 0
+                )
         ai_tools_path.unlink()
         is_moved = True
 
     for row in found.values():
         accounts.add(key, DeviceAccount.from_dict(row))
     return is_moved
+
+
+def move_legacy_ai_switches(store, device_ids) -> list:
+    """Write every machine's 0.6.4 accounts in the shape of one row per tool or app.
+
+    Args:
+        store: The :class:`DesiredStateStore` the files are read and written
+            through.
+        device_ids: The machines whose directories are read.
+
+    Returns:
+        The ids of the machines whose ``accounts.json`` was written.
+
+    Raises:
+        OSError: When a file cannot be written.
+    """
+    moved = []
+    for device_id in device_ids:
+        if _move_switches(store, device_id):
+            moved.append(device_id)
+            LOGGER.info(
+                "device %s: the 0.6.4 AI tools switches moved onto their rows",
+                device_id,
+            )
+    return moved
+
+
+def _move_switches(store, key: str) -> bool:
+    """One machine's accounts in the new shape; False when none held a 0.6.4 switch.
+
+    An account whose switch was on comes up with Claude Code's, Codex's,
+    Gemini CLI's, OpenCode's, DeepSeek Harness's and SiYuan's rows on, and
+    the default account with Hermes WebUI's, Ayakaleaf's and AstrBot's too;
+    the default account's Ayakaleaf row takes the ``model`` of
+    ``ayakaleaf.json``, which leaves that file. The default is the file's
+    ``default_account``, or its first account where it names none, as the
+    0.6.1 step that follows gives it.
+    """
+    with CONFIG_WRITE_LOCK:
+        held = store.read(key, DEVICE_ACCOUNTS_NAME)
+        rows = held.get(DEVICE_ENABLED_ACCOUNTS_KEY)
+        rows = (
+            [row for row in rows if isinstance(row, dict)]
+            if isinstance(rows, list)
+            else []
+        )
+        if not any(DEVICE_AI_LEGACY_SWITCH_KEY in row for row in rows):
+            return False
+        default = held.get(DEVICE_DEFAULT_ACCOUNT_KEY)
+        if DEVICE_DEFAULT_ACCOUNT_KEY not in held and rows:
+            default = rows[0].get("account")
+        ayakaleaf = store.read(key, DEVICE_AYAKALEAF_MODULE)
+        model = str(ayakaleaf.get(DEVICE_AYAKALEAF_MODEL_KEY, "") or "")
+        written = []
+        for row in rows:
+            if DEVICE_AI_LEGACY_SWITCH_KEY not in row:
+                written.append(row)
+                continue
+            is_default = bool(default) and row.get("account") == default
+            new = {
+                name: value
+                for name, value in row.items()
+                if name != DEVICE_AI_LEGACY_SWITCH_KEY
+            }
+            new["tool_configs"] = legacy_rows(
+                row.get(DEVICE_AI_LEGACY_SWITCH_KEY) is True,
+                row.get("tool_configs"),
+                is_default=is_default,
+            )
+            if is_default and model:
+                new["tool_configs"][DEVICE_AYAKALEAF_MODULE][
+                    DEVICE_AI_MODEL_KEY
+                ] = model
+            written.append(new)
+        store.write(
+            key, DEVICE_ACCOUNTS_NAME, {**held, DEVICE_ENABLED_ACCOUNTS_KEY: written}
+        )
+        if DEVICE_AYAKALEAF_MODEL_KEY in ayakaleaf:
+            store.write(
+                key,
+                DEVICE_AYAKALEAF_MODULE,
+                {
+                    name: value
+                    for name, value in ayakaleaf.items()
+                    if name != DEVICE_AYAKALEAF_MODEL_KEY
+                },
+            )
+    return True
 
 
 def _is_legacy_samba(samba: dict) -> bool:

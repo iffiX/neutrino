@@ -3,10 +3,10 @@
 An available account is one of the machine's accounts the person added on
 the machine page, with what every feature of the account layer needs of it:
 its Windows login, the folder its share serves, the shell its terminal and
-SSH server start, and whether its AI tools use the hub's gateway with which
-models (agent/accounts.md, "Available accounts"). The file is
+SSH server start, and which of its AI tools and apps use the hub's gateway
+with which models (agent/accounts.md, "Available accounts"). The file is
 ``{default_account, accounts: [{account, login_id, share_path, shell_path,
-is_ai_tools_enabled, tool_configs}]}``, the accounts in the order they were
+tool_configs}]}``, the accounts in the order they were
 added and ``default_account`` the machine's default account, empty while
 it has none (agent/accounts.md, "The default account").
 
@@ -15,7 +15,11 @@ Every write re-reads the file under the config lock, as every store does.
 
 from dataclasses import dataclass, field
 
-from neutrino_hub.modules.devices.ai_tools import clean_tool_configs
+from neutrino_hub.modules.devices.ai_tools import (
+    clean_tool_configs,
+    is_row_on,
+    switched_tools,
+)
 from neutrino_hub.modules.devices.constants import (
     DEVICE_ACCOUNTS_NAME,
     DEVICE_DEFAULT_ACCOUNT_KEY,
@@ -35,17 +39,23 @@ class DeviceAccount:
         share_path: The folder its share serves; empty for its home.
         shell_path: The shell its terminal and SSH server start; empty for
             its login shell, PowerShell on Windows.
-        is_ai_tools_enabled: Whether its AI tools use the hub's gateway.
-        tool_configs: Its model choices, each slot empty for the gateway's
-            default.
+        tool_configs: Its AI tools rows, ``{<key>: {is_enabled,
+            <choices>}}``, each choice empty for the gateway's default.
     """
 
     account: str
     login_id: str = ""
     share_path: str = ""
     shell_path: str = ""
-    is_ai_tools_enabled: bool = False
     tool_configs: dict = field(default_factory=dict)
+
+    def is_row_on(self, row: str) -> bool:
+        """Whether one row of its AI tools is on."""
+        return is_row_on(self.tool_configs, row)
+
+    def has_tools_on(self) -> bool:
+        """Whether a row of a tool cc-switch switches is on."""
+        return bool(switched_tools(self.tool_configs))
 
     @classmethod
     def from_dict(cls, data: dict) -> "DeviceAccount":
@@ -55,15 +65,13 @@ class DeviceAccount:
             data: The stored object.
 
         Returns:
-            The parsed account, its tool choices cleaned as the client
-            cleans them.
+            The parsed account, its rows cleaned.
         """
         return cls(
             account=str(data.get("account", "") or ""),
             login_id=str(data.get("login_id", "") or ""),
             share_path=str(data.get("share_path", "") or ""),
             shell_path=str(data.get("shell_path", "") or ""),
-            is_ai_tools_enabled=data.get("is_ai_tools_enabled") is True,
             tool_configs=clean_tool_configs(data.get("tool_configs") or {}),
         )
 
@@ -74,7 +82,6 @@ class DeviceAccount:
             "login_id": self.login_id,
             "share_path": self.share_path,
             "shell_path": self.shell_path,
-            "is_ai_tools_enabled": bool(self.is_ai_tools_enabled),
             "tool_configs": clean_tool_configs(self.tool_configs),
         }
 
@@ -225,15 +232,27 @@ class DeviceAccountStore:
         return removed
 
     def ai_tool_accounts(self, key: str) -> list:
-        """The available accounts whose AI tools use the gateway.
+        """The available accounts with a tool cc-switch switches on.
 
         Args:
             key: The device.
 
         Returns:
-            The rows whose switch is on, in the file's order.
+            The rows, in the file's order.
         """
-        return [held for held in self.accounts(key) if held.is_ai_tools_enabled]
+        return [held for held in self.accounts(key) if held.has_tools_on()]
+
+    def row_accounts(self, key: str, row: str) -> list:
+        """The available accounts whose row of one tool or app is on.
+
+        Args:
+            key: The device.
+            row: The row's key.
+
+        Returns:
+            The rows, in the file's order.
+        """
+        return [held for held in self.accounts(key) if held.is_row_on(row)]
 
     def _write(
         self, key: str, accounts: list, *, default_account: "str | None" = None

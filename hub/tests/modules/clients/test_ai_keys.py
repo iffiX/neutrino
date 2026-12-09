@@ -12,6 +12,7 @@ from neutrino_hub.modules.clients.registry import ClientRegistry
 from neutrino_hub.modules.cliproxyapi import ops as cliproxyapi_ops
 from neutrino_hub.modules.cliproxyapi.ops import CliproxyApiConfigApplier, load_config
 from tests.conftest import unlock_vault
+from neutrino_hub.modules.devices.constants import DEVICE_AI_TOOL_CONFIG_KEYS
 
 
 class StubServedModels:
@@ -370,14 +371,48 @@ def test_each_enabled_account_of_a_keyed_program_gets_its_own_key_and_a_disabled
     assert ai_keys.instance_key(held["accounts"][0]) in rendered["api-keys"]
 
 
-def switched_on(store, *names: str, default: str = "") -> None:
-    """Write ``accounts.json`` of dev-1: each account with its AI switch on."""
+def switched_on(store, *names: str, default: str = "", rows=None) -> None:
+    """Write ``accounts.json`` of dev-1: each account with the rows named on, every row by default."""
+    on = DEVICE_AI_TOOL_CONFIG_KEYS if rows is None else rows
     held = {
-        "accounts": [{"account": name, "is_ai_tools_enabled": True} for name in names]
+        "accounts": [
+            {
+                "account": name,
+                "tool_configs": {row: {"is_enabled": True} for row in on},
+            }
+            for name in names
+        ]
     }
     if default:
         held["default_account"] = default
     store.write("dev-1", "accounts", held)
+
+
+def test_a_keyed_programs_key_follows_its_own_row_alone(module_store, unlocked):
+    """accounts.md: SiYuan's key follows the ``siyuan`` row, DeepSeek
+    Harness's the ``dsh`` row."""
+    switched_on(module_store, "ann", rows=("siyuan", "claude"))
+    for module in ("siyuan", "dsh"):
+        module_store.write("dev-1", module, {"accounts": [{"account": "ann"}]})
+        ai_keys.settle_instance_keys(module_store, "dev-1", module, "argon")
+
+    assert ai_keys.instance_key(module_store.read("dev-1", "siyuan")["accounts"][0])
+    assert not ai_keys.instance_key(module_store.read("dev-1", "dsh")["accounts"][0])
+
+
+def test_each_container_modules_key_follows_its_own_row_on_the_default(
+    module_store, unlocked
+):
+    """accounts.md: a container module's row on the default account decides
+    its key alone."""
+    module_store.set_want("dev-1", "hermes_webui", "running")
+    module_store.set_want("dev-1", "astrbot", "running")
+    switched_on(module_store, "ann", default="ann", rows=("astrbot",))
+
+    ai_keys.settle_module_keys(module_store, "dev-1", "argon")
+
+    assert ai_keys.module_key(module_store, "dev-1", "astrbot")
+    assert ai_keys.module_key(module_store, "dev-1", "hermes_webui") == ""
 
 
 @pytest.mark.parametrize("module", ["siyuan", "dsh"])
@@ -482,7 +517,11 @@ def test_a_locked_vault_mints_no_key_for_a_keyed_program(
     store.write(
         "dev-1",
         "accounts",
-        {"accounts": [{"account": "ann", "is_ai_tools_enabled": True}]},
+        {
+            "accounts": [
+                {"account": "ann", "tool_configs": {module: {"is_enabled": True}}}
+            ]
+        },
     )
     store.write("dev-1", module, {"accounts": [{"account": "ann"}]})
 

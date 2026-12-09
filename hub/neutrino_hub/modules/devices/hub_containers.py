@@ -13,6 +13,7 @@ refused, so the suite fails on it.
 Pure apart from reading the manifests and the source sets.
 """
 
+import dataclasses
 import functools
 import re
 from dataclasses import dataclass
@@ -100,8 +101,8 @@ class HubContainerRequest:
         is_hub_machine: Whether the device is the hub's own machine.
         models: The names the AI gateway serves now.
         is_gateway_used: Whether the module's containers use the AI gateway:
-            the default account's AI switch, true while the device has no
-            default account.
+            the module's row on the default account, true while the device
+            has no default account.
     """
 
     store: object
@@ -189,7 +190,6 @@ def compose_hub_containers(
         platform=dict(platform),
         is_hub_machine=is_hub_machine,
         models=tuple(models),
-        is_gateway_used=store.is_gateway_used(key),
     )
     composed = []
     for module in container_modules(wants):
@@ -198,7 +198,13 @@ def compose_hub_containers(
         if entry_method(entry) != DEVICE_METHOD_CONTAINER or compose is None:
             continue
         params = entry_params(entry)
-        containers = tuple(compose(request))
+        containers = tuple(
+            compose(
+                dataclasses.replace(
+                    request, is_gateway_used=store.is_gateway_used(key, module)
+                )
+            )
+        )
         check_composition(module, containers, params)
         version, is_held = floored_version(
             manifests[module],

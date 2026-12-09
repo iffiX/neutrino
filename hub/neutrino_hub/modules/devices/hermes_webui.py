@@ -2,14 +2,14 @@
 
 The file is ``config/devices/<id>/hermes_webui.json``: the token secret and
 the webui's password, generated the first time the module is installed and
-sealed under the vault's data key, and the module's gateway key while the
-default account's AI switch is on. The state carries ``{secret, password,
+sealed under the vault's data key, and the module's gateway key while its
+row on the default account is on. The state carries ``{secret, password,
 cookie_name, local_name, model, context_lengths, is_gateway_used}``, the
 secrets opened: the name of the webui's login cookie on the device, the
 app's local name, which its forwarder checks the ``Host`` against, the
 default model, which the agent writes into Hermes's ``model.default``, and
-whether the app uses the gateway (agent/accounts.md, "The AI switch and what
-follows it").
+whether the app uses the gateway (agent/accounts.md, "The AI tools and what
+follows them").
 The forwarder's port is the agent's.
 The module runs two hub containers on Containers: the agent's gateway first,
 then the webui, which starts after it and whose 8787 the module's forwarder

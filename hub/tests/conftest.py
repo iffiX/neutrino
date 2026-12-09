@@ -864,8 +864,11 @@ class StubDesiredStates:
     def default_account(self, key: str) -> str:
         return self.defaults.get(key.lower(), "")
 
-    def is_gateway_used(self, key: str) -> bool:
+    def is_gateway_used(self, key: str, module: str) -> bool:
         return not self.default_account(key)
+
+    def default_row_model(self, key: str, row: str) -> str:
+        return ""
 
     def enabled_accounts(self, key: str, module: str) -> list:
         return []
@@ -912,6 +915,9 @@ class StubDesiredStates:
         return False
 
     def has_gateway_module(self, key: str) -> bool:
+        return False
+
+    def has_instance_keys(self, key: str) -> bool:
         return False
 
     def remote_desktop(self, key: str) -> dict:

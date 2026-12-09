@@ -260,11 +260,10 @@ DEVICE_ACCOUNT_FIELDS = (
     "login_id",
     "share_path",
     "shell_path",
-    "is_ai_tools_enabled",
     "tool_configs",
 )
 # The key the machine's AI tools setting takes in the state and in the
-# retry marks; the setting itself is each account's switch.
+# retry marks; the setting itself is each account's rows.
 DEVICE_AI_TOOLS_NAME = "ai_tools"
 # The 0.5 file of the machine-wide AI tools setting, read once at the first
 # start to move its switch onto each account.
@@ -395,18 +394,68 @@ DEVICE_CLOUDCLI_SECRET_KEY = "token_secret_sealed"  # scan: allow
 DEVICE_CLOUDCLI_PASSWORD_AAD = b"device_cloudcli:web_password"
 DEVICE_CLOUDCLI_SECRET_AAD = b"device_cloudcli:token_secret"
 DEVICE_CLOUDCLI_SECRET_BYTES = 32
-# The tools and the knobs of each the AI tools setting holds, the client's
-# own: Claude Code's four role slots, Codex's model and reasoning effort,
-# Gemini's model and OpenCode's model.
+# The rows of an account's AI tools by the key each takes in its
+# ``tool_configs`` (agent/accounts.md, "Available accounts"): the Coding
+# agent tab's tools in cc-switch's own order, then the Other apps tab's.
+DEVICE_AI_CODING_TOOLS = (
+    "claude",
+    "claude_desktop",
+    "codex",
+    "gemini",
+    "grokbuild",
+    "opencode",
+    "openclaw",
+    "hermes",
+    "pi",
+    "mcode",
+    "kimi",
+    "dsh",
+    "agy",
+    "omp",
+    "copilot",
+    "workbuddy",
+    "codebuddy",
+    "zcode",
+    "qoder",
+)
+DEVICE_AI_OTHER_APPS = ("siyuan", "hermes_webui", "ayakaleaf", "astrbot")
+# The rows a module's own configuration carries to the agent: never in the
+# state's ai_tools section, which names the tools cc-switch switches.
+DEVICE_AI_MODULE_ROWS = ("dsh", "siyuan", "hermes_webui", "ayakaleaf", "astrbot")
+DEVICE_AI_SWITCHED_TOOLS = tuple(
+    tool for tool in DEVICE_AI_CODING_TOOLS if tool not in DEVICE_AI_MODULE_ROWS
+)
+# The choices of each row: Claude Code's four role slots, Codex's model and
+# reasoning effort, none for DeepSeek Harness, SiYuan, Hermes WebUI and
+# AstrBot, and every other row's model.
 DEVICE_AI_CLAUDE_SLOTS = ("default", "opus", "sonnet", "haiku")
-DEVICE_AI_TOOL_CONFIG_KEYS = {
-    "claude": DEVICE_AI_CLAUDE_SLOTS,
-    "codex": ("model", "model_reasoning_effort"),
-    "gemini": ("model",),
-    "opencode": ("model",),
-}
+DEVICE_AI_ENABLED_KEY = "is_enabled"
+DEVICE_AI_MODEL_KEY = "model"
 DEVICE_AI_REASONING_EFFORT_KEY = "model_reasoning_effort"
 DEVICE_AI_REASONING_EFFORTS = ("minimal", "low", "medium", "high")
+DEVICE_AI_OWN_CHOICES = {
+    "claude": DEVICE_AI_CLAUDE_SLOTS,
+    "codex": (DEVICE_AI_MODEL_KEY, DEVICE_AI_REASONING_EFFORT_KEY),
+    "dsh": (),
+    "siyuan": (),
+    "hermes_webui": (),
+    "astrbot": (),
+}
+DEVICE_AI_TOOL_CONFIG_KEYS = {
+    row: DEVICE_AI_OWN_CHOICES.get(row, (DEVICE_AI_MODEL_KEY,))
+    for row in DEVICE_AI_CODING_TOOLS + DEVICE_AI_OTHER_APPS
+}
+# The row each command line program's tab reads its AI tools switch from.
+DEVICE_AI_PROGRAM_TOOLS = {
+    "claude_code": "claude",
+    "codex": "codex",
+    "opencode": "opencode",
+}
+# The account switch of 0.6.4, and the rows a row with it on comes up with
+# on: on every account, and on the default account beside them.
+DEVICE_AI_LEGACY_SWITCH_KEY = "is_ai_tools_enabled"
+DEVICE_AI_LEGACY_ROWS = ("claude", "codex", "gemini", "opencode", "dsh", "siyuan")
+DEVICE_AI_LEGACY_DEFAULT_ROWS = ("hermes_webui", "ayakaleaf", "astrbot")
 # The program the agent runs as each account to switch its AI tools, which
 # the hub pins in data/manifests/cc_switch.json and serves on the package
 # stream.
@@ -563,6 +612,8 @@ DEVICE_AYAKALEAF_PASSWORD_AAD = b"device_ayakaleaf:password"
 DEVICE_AYAKALEAF_SESSION_SECRET_AAD = b"device_ayakaleaf:session_secret"
 DEVICE_AYAKALEAF_INVITE_SECRET_AAD = b"device_ayakaleaf:invite_secret"
 DEVICE_AYAKALEAF_SECRET_BYTES = 32
+# The key of the model ``ayakaleaf.json`` held in 0.6.4, which moves onto
+# the default account's Ayakaleaf row once.
 DEVICE_AYAKALEAF_MODEL_KEY = "model"
 # Its three containers, the images they run by artifact name, and what each
 # mounts, runs and is given. The app's 80 is the port its forwarder serves,

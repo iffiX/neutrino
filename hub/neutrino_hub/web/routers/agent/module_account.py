@@ -4,7 +4,8 @@ An available account is one of the machine's accounts the person added,
 with what every feature of the account layer needs to know of it
 (agent/accounts.md, "Available accounts"): on Windows its password as a
 vault login, the folder its share serves, the shell its terminal and SSH
-server start, and whether its AI tools use the hub's gateway. The rows live
+server start, and which of its AI tools and apps use the hub's gateway with
+which models, one row each. The rows live
 in ``config/devices/<id>/accounts.json``. Every account added is tested by
 the agent first; the first one added to a machine with no default account
 becomes the default, enabled in Terminal, the SSH server and every installed
@@ -18,6 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from neutrino_hub.exceptions import VaultLockedError
 from neutrino_hub.modules.channel.constants import (
     CHANNEL_COMMAND_MODULE_AGENT,
+    CHANNEL_MODULE_STATE_ABSENT,
     CHANNEL_VERB_ACCOUNT_TEST,
     CHANNEL_VERB_VALIDATE,
 )
@@ -31,6 +33,7 @@ from neutrino_hub.modules.clients.ai_keys import (
 )
 from neutrino_hub.modules.credentials.vault import SecretVault
 from neutrino_hub.modules.devices.accounts import DeviceAccount, DeviceAccountStore
+from neutrino_hub.modules.devices.ai_tools import clean_tool_configs, rows_on
 from neutrino_hub.modules.devices.constants import (
     DEVICE_ACCOUNTS_NAME,
     DEVICE_LOGIN_KIND,
@@ -42,6 +45,7 @@ from neutrino_hub.modules.devices.constants import (
 )
 from neutrino_hub.modules.devices.module_table import (
     account_layer_names,
+    gateway_container_names,
     gateway_instance_names,
 )
 from neutrino_hub.modules.devices.registry import DeviceRegistry
@@ -110,7 +114,7 @@ def add_account(
     On a machine with no default account the account becomes the default:
     it is enabled first in Terminal, the SSH server and every module of the
     account layer whose ``want`` is neither empty nor ``absent``, with its
-    secrets generated, and the container modules' keys follow its AI switch.
+    secrets generated, and the container modules' keys follow its rows.
     The agent checks each changed module's section first, and a refusal
     writes nothing.
 
@@ -132,8 +136,8 @@ def add_account(
             ``shell_program_unusable {path}``, ``share_path_missing {name,
             path}`` or ``share_path_link {name, path}`` for a share path the
             machine reads as no real folder, the agent's refusal of a
-            changed module's section; 409 ``gateway_not_serving`` for the AI
-            tools turned on while the gateway serves no model,
+            changed module's section; 409 ``gateway_not_serving`` for a row
+            turned on while the gateway serves no model,
             ``agent_offline``; 500 ``config_unwritable``.
         VaultLockedError: When a password or a secret cannot be sealed.
     """
@@ -196,7 +200,7 @@ def set_account(
 
     A new password is tested first, as ``add`` tests one, and is a new
     login, the old one deleted; an empty one keeps the login the account
-    has. An AI switch changed settles the account's SiYuan and DeepSeek
+    has. A row turned on or off settles the account's SiYuan and DeepSeek
     Harness keys, and on the default account the container modules' keys.
 
     Args:
@@ -232,7 +236,7 @@ def set_account(
         raise _config_unwritable(error) from error
     if row.login_id != held.login_id:
         _delete_login(held.login_id)
-    if row.is_ai_tools_enabled != held.is_ai_tools_enabled:
+    if rows_on(row.tool_configs) != rows_on(held.tool_configs):
         _settle_gateway_keys(runtime, key)
     _settle_device_key(runtime, key)
     push_state(runtime, key)
@@ -301,8 +305,7 @@ def _view(runtime: PanelRuntime, key: str) -> AccountListView:
                 has_login=bool(row.login_id),
                 share_path=row.share_path,
                 shell_path=row.shell_path,
-                is_ai_tools_enabled=row.is_ai_tools_enabled,
-                tool_configs=dict(row.tool_configs),
+                tool_configs=clean_tool_configs(row.tool_configs),
                 modules=[
                     module
                     for module, names in enabled_by.items()
@@ -311,6 +314,12 @@ def _view(runtime: PanelRuntime, key: str) -> AccountListView:
                 ai_tools=AccountToolsView(**reported.get(row.account, {})),
             )
             for row in store.accounts(key)
+        ],
+        other_apps=[
+            module
+            for module in gateway_container_names()
+            if runtime.desired_states.want_of(key, module)
+            not in ("", CHANNEL_MODULE_STATE_ABSENT)
         ],
         system_accounts=[
             SystemAccountView(
@@ -399,7 +408,11 @@ def _checked_row(
             CODE_CREDENTIAL_MISSING,
             account=request.account,
         )
-    if request.is_ai_tools_enabled and not gateway_models(runtime.served_models):
+    tool_configs = clean_tool_configs(request.tool_configs)
+    turned_on = set(rows_on(tool_configs)) - set(
+        rows_on(held.tool_configs) if held is not None else ()
+    )
+    if turned_on and not gateway_models(runtime.served_models):
         raise _refusal(status.HTTP_409_CONFLICT, CODE_GATEWAY_NOT_SERVING)
     if held is None or (is_windows and request.password):
         test_account(
@@ -420,8 +433,7 @@ def _checked_row(
         login_id=login_id,
         share_path=request.share_path,
         shell_path=request.shell_path,
-        is_ai_tools_enabled=request.is_ai_tools_enabled,
-        tool_configs=dict(request.tool_configs),
+        tool_configs=tool_configs,
     )
 
 
@@ -516,7 +528,7 @@ def _undo_add(runtime: PanelRuntime, key: str, login_id: str, previous: dict) ->
 
 
 def _settle_gateway_keys(runtime: PanelRuntime, key: str) -> None:
-    """Give the keys of SiYuan's and DeepSeek Harness's accounts and of the container modules the AI switches as they stand.
+    """Give the keys of SiYuan's and DeepSeek Harness's accounts and of the container modules the rows as they stand.
 
     Raises:
         HTTPException: 500 ``config_unwritable``.
@@ -566,8 +578,8 @@ def _delete_login(login_id: str) -> None:
 
 
 def _settle_device_key(runtime: PanelRuntime, key: str) -> None:
-    """Mint the device's gateway key for its first account on the gateway,
-    and revoke it once the last one is off."""
+    """Mint the device's gateway key for the first tool's row on among its
+    accounts, and revoke it once the last one is off."""
     if runtime.desired_states.is_ai_tools_enabled(key):
         device = DeviceRegistry().get(key)
         ensure_device_key(key, device.name if device else "")
