@@ -811,16 +811,17 @@ def providers_of(printed: str) -> dict:
 
     Returns:
         Each provider's id to whether it is current; empty for anything
-        that is not a JSON list.
+        that is not a JSON object with a ``providers`` list.
     """
     try:
-        rows = json.loads(printed or "[]")
+        listing = json.loads(printed or "{}")
     except ValueError:
         return {}
+    rows = listing.get("providers") if isinstance(listing, dict) else None
     if not isinstance(rows, list):
         return {}
     return {
-        str(row.get("id", "")): row.get("isCurrent") is True
+        str(row.get("id", "")): row.get("is_current") is True
         for row in rows
         if isinstance(row, dict) and row.get("id")
     }

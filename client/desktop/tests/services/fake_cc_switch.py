@@ -16,7 +16,8 @@ and DeepSeek Harness takes its provider whole as well.
 ``provider delete`` takes ``--yes`` and refuses the current provider, and
 Kimi Code's and Qoder CLI's while their file names the hub's model as the
 default; ``provider forget`` takes a provider out of the store alone.
-``--json provider list`` prints ``[{id, name, isCurrent}]``.
+``--json provider list`` prints
+``{app, current, providers: [{id, name, category, is_current}]}``.
 """
 
 import json
@@ -113,12 +114,18 @@ class FakeCcSwitch:
                 {
                     "id": identifier,
                     "name": identifier,
-                    "isCurrent": identifier == self.current[app],
+                    "category": "custom",
+                    "is_current": identifier == self.current[app],
                 }
                 for identifier in sorted(self.providers[app])
             ]
             if is_json:
-                return 0, json.dumps(rows, indent=2), ""
+                listing = {
+                    "app": app,
+                    "current": self.current[app] or "",
+                    "providers": rows,
+                }
+                return 0, json.dumps(listing), ""
             return 0, "\n".join(row["id"] for row in rows), ""
         if key[:2] == ("provider", "add"):
             return self._add(session, key, app)

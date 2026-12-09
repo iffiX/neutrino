@@ -38,6 +38,8 @@ left after the switch back. DeepSeek Harness's provider goes in whole with
 every served model and its ``limit``. The client runs only the carried
 program, as this person, on its own store unless the tool was switched
 before the store existed; a kept file's bytes survive the round trip.
+The provider list is read from the object ``--json`` prints, and a bare
+list reads as none.
 """
 
 import json
@@ -1340,3 +1342,33 @@ def test_deepseek_harness_gets_its_provider_whole_with_every_served_model(tmp_pa
 
     assert session.files == {}
     assert "neutrino" not in cc_switch.providers["dsh"]
+
+
+def test_the_provider_list_is_read_from_the_object_cc_switch_prints():
+    printed = json.dumps(
+        {
+            "app": "claude",
+            "current": "neutrino",
+            "providers": [
+                {
+                    "id": "default",
+                    "name": "d",
+                    "category": "custom",
+                    "is_current": False,
+                },
+                {
+                    "id": "neutrino",
+                    "name": "n",
+                    "category": "custom",
+                    "is_current": True,
+                },
+            ],
+        }
+    )
+
+    assert switcher_module.providers_of(printed) == {
+        "default": False,
+        "neutrino": True,
+    }
+    assert switcher_module.providers_of('[{"id": "neutrino", "isCurrent": true}]') == {}
+    assert switcher_module.providers_of("not json") == {}
