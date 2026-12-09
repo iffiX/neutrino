@@ -1,10 +1,11 @@
-"""The agent's RustDesk on Linux: ``rustdesk.service`` in ``/etc``, what is
-kept aside, and what is never stopped.
+"""The agent's RustDesk on Linux: ``rustdesk.service`` in ``/etc``, the link
+to its display library, what is kept aside, and what is never stopped.
 
 A packaged unit's own stop runs ``pkill -f "rustdesk --"``, which ends a
 person's viewers too, so the host is stopped by signalling the unit's own
 processes and a viewer is never ended. A unit file of the agent's name that
-is not the agent's is moved aside and put back.
+is not the agent's is moved aside and put back. A display library already at
+the path RustDesk loads it from is a person's own and stays.
 """
 
 import json
@@ -74,6 +75,8 @@ def made(tmp_path):
         run=systemd,
         program=COPY,
         unit_path=str(tmp_path / "etc" / "rustdesk.service"),
+        drm_library=str(tmp_path / "copy" / "lib" / "libdrmtap.so.0"),
+        drm_link=str(tmp_path / "usr_lib_rustdesk" / "libdrmtap.so.0"),
         proc_dir=str(proc),
         kill=kill,
         sleep=lambda seconds: None,
@@ -87,6 +90,17 @@ def made(tmp_path):
 
 def _unit(made):
     return made.root / "etc" / "rustdesk.service"
+
+
+def _library(made):
+    library = made.root / "copy" / "lib" / "libdrmtap.so.0"
+    library.parent.mkdir(parents=True, exist_ok=True)
+    library.write_bytes(b"\x7fELF")
+    return library
+
+
+def _link(made):
+    return made.root / "usr_lib_rustdesk" / "libdrmtap.so.0"
 
 
 # --- keeping aside ---
@@ -205,6 +219,31 @@ def test_the_unit_runs_the_copy_and_says_whose_it_is(made):
     ]
 
 
+def test_registering_links_the_display_library_where_rustdesk_loads_it(made):
+    library = _library(made)
+
+    made.register()
+
+    assert os.readlink(_link(made)) == str(library)
+
+
+def test_a_display_library_already_there_stays(made):
+    _library(made)
+    _link(made).parent.mkdir()
+    _link(made).write_bytes(b"a person's own")
+
+    made.register()
+
+    assert not _link(made).is_symlink()
+    assert _link(made).read_bytes() == b"a person's own"
+
+
+def test_a_copy_without_the_display_library_links_nothing(made):
+    made.register()
+
+    assert not os.path.lexists(_link(made))
+
+
 def test_start_restarts_the_unit(made):
     made.start(None)
 
@@ -223,6 +262,26 @@ def test_unregistering_removes_the_agents_unit_and_ends_its_copy(made):
     assert ["systemctl", "disable", "rustdesk.service"] in made.systemd.calls
     assert ["systemctl", "daemon-reload"] in made.systemd.calls
     assert [pid for pid, _ in made.killed] == [201]
+
+
+def test_unregistering_removes_the_link_and_its_emptied_folder(made):
+    _library(made)
+    made.register()
+
+    made.unregister()
+
+    assert not os.path.lexists(_link(made))
+    assert not _link(made).parent.exists()
+
+
+def test_unregistering_leaves_a_persons_display_library_alone(made):
+    _library(made)
+    _link(made).parent.mkdir()
+    _link(made).write_bytes(b"a person's own")
+
+    made.unregister()
+
+    assert _link(made).read_bytes() == b"a person's own"
 
 
 def test_unregistering_leaves_somebody_elses_unit_alone(made):

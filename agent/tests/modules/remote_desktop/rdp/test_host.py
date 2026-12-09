@@ -39,6 +39,7 @@ class FakeSeat:
         self.attention_homes = []
         self.asked = []
         self.homes = []
+        self.is_login_screen_shared = False
 
     def ask_for_permissions(self, account):
         self.asked.append(account)
@@ -54,6 +55,9 @@ class FakeSeat:
 
     def connected_count(self, port):
         return self.connected
+
+    def shares_login_screen(self):
+        return self.is_login_screen_shared
 
     def screen_attention(self, account_home):
         self.attention_homes.append(account_home)
@@ -562,11 +566,21 @@ def test_nobody_at_the_screen_is_its_own_answer(host):
     assert host.declaration()["attention"] == "rdp_nobody_seated"
 
 
-def test_a_greeters_session_holds_no_permission_it_could_keep(host):
+def test_a_greeter_not_read_from_the_kernel_is_nobody_seated(host):
     host.seat.seated = ["gdm"]
     host.set_switch(True)
 
     assert host.declaration()["attention"] == "rdp_nobody_seated"
+
+
+def test_a_greeter_read_from_the_kernel_is_shared_as_a_seat(host):
+    """RustDesk reads the login screen from the kernel's display, so a peer
+    signs in through it."""
+    host.seat.seated = ["gdm"]
+    host.seat.is_login_screen_shared = True
+    host.set_switch(True)
+
+    assert host.declaration()["attention"] == ""
 
 
 def test_a_machine_that_shares_nothing_asks_the_seat_nothing(host):
@@ -818,7 +832,7 @@ def test_the_seats_folders_root_owns_keep_their_owner(host, monkeypatch):
 
 # --- RustDesk's own settings over root's ---
 
-# Sealed by libsodium as RustDesk 1.4.9 seals a password, keyed by
+# Sealed by libsodium as RustDesk 1.5.5 seals a password, keyed by
 # MACHINE_ID; each is pinned against its text in test_rustdesk.py.
 MACHINE_ID = "0123456789abcdef0123456789abcdef"
 SEALED_SEAT_PASS = "00AQECAwQFBgcICQoLDA0ODxAREhMUFRYXGG2fyudFFP3NcbnInbL1TKs2qvqEDMktoUs="  # scan: allow
@@ -1046,7 +1060,7 @@ def test_on_windows_the_service_password_is_not_watched(linux_host):
 
 
 def _session_host_options(host, seat_home):
-    """The options a session's host of RustDesk 1.4.9 runs with.
+    """The options a session's host of RustDesk 1.5.5 runs with.
 
     ``sync_and_watch_config_dir`` in its ``src/server.rs``: it asks the service
     for its settings before it dials anything, and takes them when the

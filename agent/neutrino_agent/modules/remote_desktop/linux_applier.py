@@ -2,13 +2,15 @@
 
 With the switch on the agent writes ``/etc/systemd/system/rustdesk.service``
 running its copy, which overrides a packaged unit of that name, and enables
-and starts it. A unit file of that name in ``/etc`` that is not the
+and starts it, and links ``/usr/lib/rustdesk/libdrmtap.so.0``, where
+RustDesk's service loads its display library from, to its copy's when nothing
+is there. A unit file of that name in ``/etc`` that is not the
 agent's is moved to ``kept/``; whether the packaged unit was enabled and
 running is kept in ``kept/service.json``. The host is stopped with
 ``systemctl kill``, never ``systemctl stop`` of upstream's own unit, whose
 ``ExecStop`` is ``pkill -f "rustdesk --"`` and would end a person's viewers
 too. With the switch off the agent's unit is disabled, stopped and deleted,
-and what was kept is put back as it was.
+its link removed, and what was kept is put back as it was.
 
 Not pure: drives systemd and ends processes.
 """
@@ -27,6 +29,8 @@ import time
 
 from neutrino_agent.modules.remote_desktop.constants import (
     REMOTE_DESKTOP_KEPT_SERVICE_NAME,
+    REMOTE_DESKTOP_LINUX_DRM_LIBRARY,
+    REMOTE_DESKTOP_LINUX_DRM_LINK,
     REMOTE_DESKTOP_LINUX_PROGRAM,
     REMOTE_DESKTOP_LINUX_ROOT_SETTINGS,
     REMOTE_DESKTOP_LINUX_SEAT_SETTINGS,
@@ -68,6 +72,8 @@ class RemoteDesktopLinuxApplier:
         run=None,
         program: str = REMOTE_DESKTOP_LINUX_PROGRAM,
         unit_path: str = REMOTE_DESKTOP_LINUX_UNIT_PATH,
+        drm_library: str = REMOTE_DESKTOP_LINUX_DRM_LIBRARY,
+        drm_link: str = REMOTE_DESKTOP_LINUX_DRM_LINK,
         proc_dir: str = PROC_DIR,
         kill=os.kill,
         sleep=time.sleep,
@@ -79,6 +85,8 @@ class RemoteDesktopLinuxApplier:
                 runs it.
             program: The agent's copy.
             unit_path: Where the agent's unit is written.
+            drm_library: The copy's display library.
+            drm_link: Where RustDesk's service loads that library from.
             proc_dir: The process table.
             kill: Sends a signal to a pid.
             sleep: Waits a number of seconds.
@@ -87,6 +95,8 @@ class RemoteDesktopLinuxApplier:
         self._kept_dir = kept_dir
         self._run = run if run is not None else run_command
         self._unit_path = unit_path
+        self._drm_library = drm_library
+        self._drm_link = drm_link
         self._proc_dir = proc_dir
         self._kill = kill
         self._sleep = sleep
@@ -164,14 +174,16 @@ class RemoteDesktopLinuxApplier:
         self._end(self.host_pids())
 
     def register(self) -> None:
-        """Write, enable and load the agent's unit.
+        """Write, enable and load the agent's unit, and link the display
+        library where RustDesk's service loads it.
 
         A packaged unit of the same name is disabled first, so its links do
         not stand in the way of the agent's; :meth:`restore` enables it
-        again when it was.
+        again when it was. A file already at the library's path, a person's
+        own RustDesk's, stays.
 
         Raises:
-            OSError: When the file cannot be written.
+            OSError: When the file or the link cannot be written.
             subprocess.CalledProcessError: When systemd refuses.
         """
         self._run(["systemctl", "disable", REMOTE_DESKTOP_LINUX_UNIT], is_checked=False)
@@ -180,6 +192,9 @@ class RemoteDesktopLinuxApplier:
             stream.write(REMOTE_DESKTOP_LINUX_UNIT_TEXT.format(program=self.program))
         self._run(["systemctl", "daemon-reload"])
         self._run(["systemctl", "enable", REMOTE_DESKTOP_LINUX_UNIT])
+        if os.path.isfile(self._drm_library) and not os.path.lexists(self._drm_link):
+            os.makedirs(os.path.dirname(self._drm_link), exist_ok=True)
+            os.symlink(self._drm_library, self._drm_link)
 
     def start(self, seat_uid: "int | None") -> None:
         """Start the agent's unit.
@@ -193,9 +208,12 @@ class RemoteDesktopLinuxApplier:
         self._run(["systemctl", "restart", REMOTE_DESKTOP_LINUX_UNIT])
 
     def unregister(self) -> None:
-        """Disable, stop and delete the agent's unit; end its copy's hosts.
+        """Disable, stop and delete the agent's unit; end its copy's hosts;
+        remove the agent's link to the display library, and its folder when
+        that is left empty.
 
         Raises:
+            OSError: When the link cannot be removed.
             subprocess.CalledProcessError: When systemd refuses.
         """
         if self._is_own_unit(self._unit_path):
@@ -209,6 +227,14 @@ class RemoteDesktopLinuxApplier:
                 os.unlink(self._unit_path)
             self._run(["systemctl", "daemon-reload"])
         self._end(self.copy_pids())
+        try:
+            is_own_link = os.readlink(self._drm_link) == self._drm_library
+        except OSError:
+            is_own_link = False
+        if is_own_link:
+            os.unlink(self._drm_link)
+            with contextlib.suppress(OSError):
+                os.rmdir(os.path.dirname(self._drm_link))
 
     def restore(self) -> None:
         """Put back what :meth:`keep_aside` kept, as it was.

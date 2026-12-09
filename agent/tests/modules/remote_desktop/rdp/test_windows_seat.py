@@ -80,6 +80,10 @@ def test_a_windows_screen_is_always_a_desktop_with_nothing_to_wait_on():
     assert seat.screen_attention("C:\\Users\\pat") == ""
 
 
+def test_windows_has_no_greeter_to_share():
+    assert WindowsSeat().shares_login_screen() is False
+
+
 NETSTAT_SAMPLE = """
 Active Connections
 

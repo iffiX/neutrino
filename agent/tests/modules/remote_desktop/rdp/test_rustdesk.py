@@ -61,6 +61,11 @@ def test_the_options_close_what_this_hub_does_not_publish():
     assert options["verification-method"] == "use-permanent-password"
 
 
+def test_the_options_turn_on_reading_the_screen_from_the_kernel():
+    """A Wayland seat and its greeter then share with nobody granting it."""
+    assert dict(REMOTE_DESKTOP_OPTIONS)["allow-drm-capture"] == "Y"
+
+
 def test_a_rendered_file_carries_every_option_under_one_table():
     rendered = render_config("", REMOTE_DESKTOP_OPTIONS)
 
@@ -355,7 +360,7 @@ def test_folders_outside_the_home_are_made_as_this_process(monkeypatch, tmp_path
 
 # --- what RustDesk itself writes into RustDesk.toml ---
 
-# Sealed by libsodium's crypto_secretbox_easy as RustDesk 1.4.9 seals: the
+# Sealed by libsodium's crypto_secretbox_easy as RustDesk 1.5.5 seals: the
 # format byte 1, the nonce 01 02 .. 18, then the box, keyed by MACHINE_ID.
 MACHINE_ID = "0123456789abcdef0123456789abcdef"
 SEALED_SEAT_PASS = "00AQECAwQFBgcICQoLDA0ODxAREhMUFRYXGG2fyudFFP3NcbnInbL1TKs2qvqEDMktoUs="  # scan: allow

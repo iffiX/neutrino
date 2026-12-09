@@ -105,6 +105,11 @@ class WindowsSeat:
             separator=":",
         )
 
+    def shares_login_screen(self) -> bool:
+        """Whether a peer sees a display manager's greeter: there is none
+        here."""
+        return False
+
     def screen_attention(self, account_home: str) -> str:
         """What a peer would wait on at a seated screen: nothing on Windows.
 

@@ -123,6 +123,10 @@ def test_a_seated_mac_says_nothing_a_peer_would_wait_on(monkeypatch):
     assert DarwinSeat().screen_attention("/Users/pat") == ""
 
 
+def test_a_mac_has_no_greeter_to_share():
+    assert DarwinSeat().shares_login_screen() is False
+
+
 class SessionCommands:
     """subprocess.run for the session's commands, each held until released."""
 

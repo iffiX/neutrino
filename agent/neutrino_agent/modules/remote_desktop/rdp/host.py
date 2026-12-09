@@ -895,7 +895,8 @@ class RdpShareHost:
         if seated is not None and not seated:
             return RDP_ATTENTION_NOBODY_SEATED
         if account and account.split("@")[0] in RDP_GREETER_ACCOUNTS:
-            return RDP_ATTENTION_NOBODY_SEATED
+            if not self._seat.shares_login_screen():
+                return RDP_ATTENTION_NOBODY_SEATED
         return self._seat.screen_attention(self._account_home(account))
 
     def _account_home(self, account: str) -> str:

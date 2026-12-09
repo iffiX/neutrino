@@ -54,8 +54,9 @@ RDP_PROC_DIR = "/proc"
 # dialog only somebody sitting at that machine can answer.
 RDP_WAYLAND_TOKEN_OPTION = "wayland-restore-token"
 
-# The greeter's session owns a home on a tmpfs, so it can hold no such
-# permission and a peer would wait for a dialog nobody is there to answer.
+# The accounts a display manager's greeter runs as. A greeter is shared only
+# while RustDesk reads the screen from the kernel: its home holds no such
+# permission.
 RDP_GREETER_ACCOUNTS = ("gdm", "Debian-gdm", "gdm-greeter", "sddm", "lightdm", "greetd")
 
 # The first uid of a person's account on Linux and on a Mac.

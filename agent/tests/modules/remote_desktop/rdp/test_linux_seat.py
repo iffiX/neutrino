@@ -222,10 +222,11 @@ def test_an_account_the_machine_does_not_have_has_no_session(monkeypatch):
 
 
 def test_a_wayland_seat_without_the_permission_says_so(monkeypatch):
-    """RustDesk hands the screen out through a dialog on this machine's own
-    screen. A peer that dials before somebody answers it waits in
-    "connecting" forever, so the fleet is told first."""
+    """Without its display library RustDesk hands the screen out through a
+    dialog on this machine's own screen. A peer that dials before somebody
+    answers it waits in "connecting" forever, so the fleet is told first."""
     monkeypatch.setattr(seat_module, "is_wayland_seat", lambda: True)
+    monkeypatch.setattr(seat_module, "has_drm_capture", lambda: False)
     monkeypatch.setattr(
         seat_module, "has_screen_permission", lambda home, files=None: False
     )
@@ -237,6 +238,7 @@ def test_a_seat_that_already_granted_it_says_nothing(monkeypatch):
     """Once per person, not once per connection: RustDesk keeps the answer."""
     homes = []
     monkeypatch.setattr(seat_module, "is_wayland_seat", lambda: True)
+    monkeypatch.setattr(seat_module, "has_drm_capture", lambda: False)
     monkeypatch.setattr(
         seat_module,
         "has_screen_permission",
@@ -245,6 +247,40 @@ def test_a_seat_that_already_granted_it_says_nothing(monkeypatch):
 
     assert LinuxSeat().screen_attention("/home/pat") == ""
     assert homes == ["/home/pat"]
+
+
+def test_a_wayland_seat_read_from_the_kernel_needs_no_permission(monkeypatch):
+    """RustDesk reads the screen through the kernel's display driver with its
+    display library, and asks nobody at the screen."""
+    monkeypatch.setattr(seat_module, "is_wayland_seat", lambda: True)
+    monkeypatch.setattr(seat_module, "has_drm_capture", lambda: True)
+    monkeypatch.setattr(
+        seat_module, "has_screen_permission", lambda home, files=None: False
+    )
+
+    assert LinuxSeat().screen_attention("/home/pat") == ""
+
+
+def test_drm_capture_is_a_file_where_rustdesk_loads_its_display_library(
+    tmp_path, monkeypatch
+):
+    link = tmp_path / "libdrmtap.so.0"
+    monkeypatch.setattr(seat_module, "REMOTE_DESKTOP_LINUX_DRM_LINK", str(link))
+    assert seat_module.has_drm_capture() is False
+
+    os.symlink(tmp_path / "gone.so", link)
+    assert seat_module.has_drm_capture() is False
+
+    (tmp_path / "gone.so").write_bytes(b"\x7fELF")
+    assert seat_module.has_drm_capture() is True
+
+
+def test_the_login_screen_is_shared_while_rustdesk_reads_the_kernel(monkeypatch):
+    monkeypatch.setattr(seat_module, "has_drm_capture", lambda: True)
+    assert LinuxSeat().shares_login_screen() is True
+
+    monkeypatch.setattr(seat_module, "has_drm_capture", lambda: False)
+    assert LinuxSeat().shares_login_screen() is False
 
 
 def test_an_x11_seat_needs_no_permission(monkeypatch):

@@ -28,7 +28,8 @@ REMOTE_DESKTOP_PASSWORD_FILE = "RustDesk.toml"  # scan: allow
 
 # What a share writes into RustDesk2.toml: direct connection on the port
 # above with a permanent password, no rendezvous and no relay, file transfer
-# and the clipboard on, the channels the hub does not publish off.
+# and the clipboard on, the channels the hub does not publish off, and on
+# Linux the screen read from the kernel's display, the login screen's too.
 REMOTE_DESKTOP_SERVER_OPTIONS = (
     ("custom-rendezvous-server", REMOTE_DESKTOP_NO_SERVER),
     ("relay-server", REMOTE_DESKTOP_NO_SERVER),
@@ -42,6 +43,7 @@ REMOTE_DESKTOP_OPTIONS = REMOTE_DESKTOP_SERVER_OPTIONS + (
     ("enable-file-transfer", "Y"),
     ("enable-tunnel", "N"),
     ("enable-audio", "N"),
+    ("allow-drm-capture", "Y"),
 )
 
 # The flags a RustDesk process runs as a viewer with: one a person may be
@@ -75,6 +77,10 @@ REMOTE_DESKTOP_LINUX_UNIT = "rustdesk.service"
 REMOTE_DESKTOP_LINUX_UNIT_PATH = "/etc/systemd/system/rustdesk.service"
 REMOTE_DESKTOP_LINUX_ROOT_SETTINGS = "/root/.config/rustdesk"
 REMOTE_DESKTOP_LINUX_SEAT_SETTINGS = ".config/rustdesk"
+# The library RustDesk reads the kernel's display with, in the agent's copy,
+# and the one path RustDesk's root service loads it from.
+REMOTE_DESKTOP_LINUX_DRM_LIBRARY = "/usr/lib/neutrino/agent/rustdesk/lib/libdrmtap.so.0"
+REMOTE_DESKTOP_LINUX_DRM_LINK = "/usr/lib/rustdesk/libdrmtap.so.0"
 REMOTE_DESKTOP_LINUX_UNIT_TEXT = """# Written by the Neutrino agent while this machine's desktop is shared.
 [Unit]
 Description=RustDesk, the Neutrino agent's copy

@@ -2,8 +2,9 @@
 
 ``loginctl`` names the sessions and their owners, a seated account's display
 comes off its own processes in ``/proc``, the established connections come
-from ``/proc/net/tcp``, and on Wayland the screen permission RustDesk holds
-is read from the configuration it wrote.
+from ``/proc/net/tcp``, RustDesk reads the screen from the kernel while its
+display library is where its service loads it, and otherwise on Wayland the
+screen permission RustDesk holds is read from the configuration it wrote.
 
 Not pure: runs ``loginctl`` and reads ``/proc``.
 """
@@ -15,6 +16,9 @@ from __future__ import annotations
 import os
 import subprocess
 
+from neutrino_agent.modules.remote_desktop.constants import (
+    REMOTE_DESKTOP_LINUX_DRM_LINK,
+)
 from neutrino_agent.modules.remote_desktop.rdp import rustdesk
 from neutrino_agent.modules.shared.account_files import AccountFiles
 from neutrino_agent.modules.shared.account_service import read_regular
@@ -158,6 +162,13 @@ def is_wayland_seat() -> bool:
     return "wayland" in (shown or "")
 
 
+def has_drm_capture() -> bool:
+    """Whether RustDesk reads this machine's screen from the kernel, the
+    login screen's included: its display library is where its service loads
+    it."""
+    return os.path.isfile(REMOTE_DESKTOP_LINUX_DRM_LINK)
+
+
 def has_screen_permission(account_home: str, files=None) -> bool:
     """Whether RustDesk already holds this machine's screen permission.
 
@@ -264,6 +275,11 @@ class LinuxSeat:
         """
         return connected_count(port)
 
+    def shares_login_screen(self) -> bool:
+        """Whether a peer sees a display manager's greeter: while RustDesk
+        reads the screen from the kernel."""
+        return has_drm_capture()
+
     def screen_attention(self, account_home: str) -> str:
         """What a peer would wait on at a seated screen.
 
@@ -271,10 +287,11 @@ class LinuxSeat:
             account_home: The home of the account the share is for.
 
         Returns:
-            ``rdp_screen_not_allowed`` on a Wayland seat whose permission
-            RustDesk does not hold, else empty.
+            ``rdp_screen_not_allowed`` on a Wayland seat whose screen
+            RustDesk neither reads from the kernel nor holds the permission
+            for, else empty.
         """
-        if not is_wayland_seat():
+        if not is_wayland_seat() or has_drm_capture():
             return ""
         if has_screen_permission(account_home, self._account_files(account_home)):
             return ""
