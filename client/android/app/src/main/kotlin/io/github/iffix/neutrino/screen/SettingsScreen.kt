@@ -122,7 +122,7 @@ private fun AboutCard(deviceName: String, platform: String, version: String) {
         )
         for (core in CLIENT_CARRIED_CORES) {
             val links = buildList {
-                add(source to Edition.sourceUrlOf(core))
+                add(source to core.sourceUrl)
                 if (core.patchUrl.isNotEmpty()) {
                     add(patch to core.patchUrl.replace("{blob}", Edition.blobUrl).replace("{version}", version))
                 }

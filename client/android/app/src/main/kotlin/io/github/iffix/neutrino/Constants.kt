@@ -93,10 +93,7 @@ val CLIENT_TRANSPORT_MODULES: List<CarriedCore> = listOf(
     CarriedCore("golang.org/x/sys", "0.49.0", "BSD-3-Clause", "https://go.googlesource.com/sys/+/v0.49.0"),
 )
 
-/**
- * The cores every edition of the app carries, for the About card. The mainland edition links EasyTier's
- * own Gitee repository and Gitee's RustDesk mirror, each holding the same tag at the same commit.
- */
+/** The cores every edition of the app carries, for the About card. */
 val CLIENT_CARRIED_CORES: List<CarriedCore> = listOf(
     CarriedCore(
         "NetBird",
@@ -110,7 +107,6 @@ val CLIENT_CARRIED_CORES: List<CarriedCore> = listOf(
         "LGPL-3.0",
         "https://github.com/EasyTier/EasyTier/tree/v2.6.4",
         "{blob}/v{version}/packaging/build/build_core_easytier.patch",
-        "https://gitee.com/easytier/EasyTier/tree/v2.6.4",
     ),
     CarriedCore(
         CLIENT_RUSTDESK_CORE,
@@ -118,7 +114,6 @@ val CLIENT_CARRIED_CORES: List<CarriedCore> = listOf(
         "AGPL-3.0",
         CLIENT_RUSTDESK_SOURCE_URL,
         CLIENT_RUSTDESK_PATCH_URL,
-        "https://gitee.com/mirrors/rustdesk/tree/1.5.5",
     ),
 ) + CLIENT_TRANSPORT_MODULES
 
