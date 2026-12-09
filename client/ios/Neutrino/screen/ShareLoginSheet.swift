@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The login sheet of a share the first Open shows, titled Open with the share's name beside it: the user name, a
-/// picker over the share's users when it names several and a field otherwise, the password, Remember, then Cancel
-/// and Connect. Connect logs in; the sheet closes once the share page opens, and a refusal is worded under the
-/// fields.
+/// The login sheet of a share the first Open shows, titled Configure with the share's name beside it: the user
+/// name, a picker over the share's users when it names several and a field otherwise, the password, Remember, then
+/// Cancel and Connect. Connect logs in; the sheet closes once the share page opens, and a refusal is worded under
+/// the fields.
 struct ShareLoginSheet: View {
     @ObservedObject var core: ClientCore
 
@@ -21,7 +21,7 @@ struct ShareLoginSheet: View {
     var body: some View {
         let row = core.shareRows[target.id] ?? ShareRow()
         let isReady = !user.isEmpty && !password.isEmpty && !row.isOpening
-        DialogCard(title: words.word("ui.open"), subject: target.title) {
+        DialogCard(title: words.word("ui.configure"), subject: target.title) {
             if target.users.count > 1 {
                 MenuPickerRow(
                     label: words.word("ui.username_hint"), options: target.users, name: { $0 }, selection: $user)
