@@ -32,8 +32,8 @@ The document has these parts:
 | `hubs[].overlay` | `network` (the chosen engine), `networks[]` (what the hub publishes), `state` (`off` or `on`), `stage` (empty, or `login` while a connect runs), `address`, `error`, `is_auto_connect` (**Connect at start**, "Configure") |
 | `hubs[].paths[]` | one per path the hub has, in the rank order of "A network change starts a round": `path` (the word `reached_through` uses), `address` (the first candidate address of that path, `host:port`), `node` (a SakuraFrp or OpenFrp node's name, empty for any other path), `link` (`p2p` or `relayed` for NetBird and EasyTier while the engine reports the hub's peer, empty otherwise), `ip_version` (4 or 6 for `lan` and `direct`, 0 otherwise), `is_enabled` (the path's switch in **Configure**), `result` (the path in the last round: `won`, `closed`, `no_answer`, `refused`, `overlay_off`, `switched_off`, empty before the first round) and `handshake_ms` (null unless the path's handshake completed in that round) |
 | `hubs[].rtt_history[]` | the heartbeats of the last 10 minutes, oldest first: `at` (when the `ping` went) and `rtt_ms` (null for a `ping` whose `pong` did not come before the next `ping`) |
-| `hubs[].usage_today` | the bytes carried through the hub since local midnight, both directions together: `features` (`apps`, `desktops`, `files`, `ai`, `terminals`, `panel`) and `paths` (one count per path that carried any) |
-| `hubs[].test` | the last finished performance test, null before the first: `traffic_mb`, `started_at`, `finished_at`, `is_reach_only`, and `paths[]`, one per path tested: `path`, `result` (`closed` for a path whose handshake completed, else a code of `paths[].result`), `handshake_ms`, `rtt_p50_ms`, `rtt_p95_ms`, `rtt_p99_ms`, `jitter_ms`, `timeout_pct`, `down_mbps`, `up_mbps`, `loaded_rtt_p95_ms` (`idle`, `download`, `upload`); a reach-only test, or a path whose handshake failed, holds `result` and `handshake_ms` alone ("The performance test") |
+| `hubs[].usage_today` | the bytes carried through the hub since local midnight, both directions together: `features` (`apps`, `desktops`, `files`, `ai`, `terminals`, `panel`), `apps[]` (one per app opened through the hub today: `name`, the app's title, `machine`, its machine's name, and `bytes`) and `paths` (one count per path that carried any) |
+| `hubs[].test` | the last finished performance test, null before the first: `traffic_mb`, `round_trip_timeout_ms` (`RoundTripTimeout`, 3000), `started_at`, `finished_at`, `is_reach_only`, and `paths[]`, one per path tested: `path`, `result` (`closed` for a path whose handshake completed, else a code of `paths[].result`), `handshake_ms`, `rtt_p50_ms`, `rtt_p95_ms`, `rtt_p99_ms`, `jitter_ms`, `timeout_pct`, `down_mbps`, `up_mbps`, `down_loss_pct`, `up_loss_pct`, `loaded_rtt_p95_ms` (`idle`, `download`, `upload`); a round-trip figure past the timeout is null ("The performance test"); a reach-only test, or a path whose handshake failed, holds `result` and `handshake_ms` alone ("The performance test") |
 | `hubs[].test_run` | the test that runs, null when none: `traffic_mb`, `started_at`, `is_reach_only`, and `paths[]` with `path`, `stage` (`waiting`, `handshake`, `idle`, `download`, `upload`, `done`) and `progress` (0 to 1 through that path's steps) |
 | `hubs[].jobs` | `is_refreshing`, `overlay_job` (empty, `connecting`, `disconnecting`), `is_leaving`, `is_opening_panel`, `is_testing` |
 | `apps[]` | one per app the hub publishes to this client, with the hub's wire fields (`hub_id`, `id`, `title`, `source`, `device_id`, `device_name`, `local_name`), plus `job`, `last_error` and `is_in_use` (its forwards listen) |
@@ -490,15 +490,16 @@ performance test's **Start test**.
 | Card | A `connected` hub | A hub that is not `connected` |
 | --- | --- | --- |
 | **Connection**, its title followed by the hub's dot and state line as on the Hubs page, and the hub's error line as on its row | five figures: the path (`reached_through`, with the path's `node`, `link` or IP version after ` · `), the round trip, how long the session has lasted, and the session's bytes up and down; under them the round trip of `rtt_history` as a line over the last 10 minutes, a lost heartbeat a gap in it | two figures: when the hub was last connected (`last_connected_at`, as time ago, or `ui.details.never`) and the last session's path |
-| **Today's usage** | `usage_today` as two bar charts, by feature and by path, each bar's bytes at its end | not drawn |
+| **Today's usage** | `usage_today` as one bar chart under three tabs, **By feature** first, then **By app** and **By path**, each bar's bytes at its end; **By app** has a row per app, `<app> · <machine>`, the largest first, eight rows in view and the rest scrolling inside the card | not drawn |
 | **Paths** | a table of `paths[]`: the path with its address under it, its `result` (the dot and the word of the round's results table) and its `handshake_ms`; the title names `last_round_at` | the same |
 | **Performance test** | "The performance test" | the same, reach-only |
 
 | Rule | Reason |
 | --- | --- |
 | The figures, the round trips and the bytes come from the heartbeats and the streams the session carries anyway; the page asks for no number. | A page that measured as it opened would load the path it describes. |
-| `usage_today` counts each stream's bytes by the feature that opened it: an app's web and port entries are `apps`, a viewer `desktops`, a share `files`, the AI gateway `ai`, a terminal `terminals`, the panel's forward `panel`; it counts the same bytes by the path the channel was on. The counts are kept with the binding and start again at local midnight. | A person asks what used the hub today, and which way it went; a count kept in memory alone is lost at every restart. |
+| `usage_today` counts each stream's bytes by the feature that opened it: an app's web and port entries are `apps`, a viewer `desktops`, a share `files`, the AI gateway `ai`, a terminal `terminals`, the panel's forward `panel`; it counts an app's bytes again by the app, in `apps[]`, and the same bytes by the path the channel was on. The counts are kept with the binding and start again at local midnight. | A person asks what used the hub today, and which way it went; a count kept in memory alone is lost at every restart. |
 | A hub left takes its counts with it. | The counts belong to the binding. |
+| The tabs are the panel's AI tools tabs: a row of words over a faint rule, the chosen one in the text colour over a 2 px accent line, the others muted; their classes are `view_tabs` and `view_tab`. | One idiom for one view chosen of several, on the panel and on the client, and the client's AI dialog takes the same tabs. |
 
 ### The performance test
 
@@ -513,9 +514,9 @@ live session (`hello {is_probe: true}`, which comes with the 0.7.0 protocol):
 | Step | What it measures |
 | --- | --- |
 | `handshake` | the time from the dial to the completed handshake |
-| `idle` | 200 round trips of `ping` and `pong` on the quiet connection: p50, p95, p99, jitter (the mean difference between successive round trips) and the share that timed out |
-| `download` | a `bench` stream from the hub for 10 s, or until the traffic chosen, in Mbit/s; round trips go on beside it, and their p95 is the round trip under download |
-| `upload` | the same, to the hub |
+| `idle` | 200 round trips of `ping` and `pong` on the quiet connection, each waiting at most `RoundTripTimeout`, 3 s: p50, p95, p99, jitter (the mean difference between successive round trips that both came back) and the share that timed out |
+| `download` | a `bench` stream from the hub for 10 s, or until the traffic chosen: the bytes moved over the time spent, in Mbit/s, 0 at the least, and the loss, the hub's own count that its bench result reports; round trips go on beside it, and their p95 is the round trip under download |
+| `upload` | the same, to the hub, the loss from the client's own count |
 
 The traffic picker beside **Start test** offers about 1, 10 or 100 MB per
 path, 10 at first, and caps each direction at half of it. A path switched
@@ -528,7 +529,7 @@ number of paths, how long the test took):
 
 | Part | Shows |
 | --- | --- |
-| the summary table | per path: the handshake, p50, p95, p99, jitter, timeouts, down, up, and the p95 under download and under upload; a path whose handshake failed shows its result's word across the numbers |
+| the summary table | per path: the handshake, p50, p95, p99, jitter, timeouts, down, up, down loss (`ui.test.col_down_loss`, "Down loss", 「下行丢包」) and up loss (`ui.test.col_up_loss`, "Up loss", 「上行丢包」) in %, and the p95 under download and under upload; a path whose handshake failed shows its result's word across the numbers |
 | **Speed** | per path, down and up on one log scale of Mbit/s, joined by a line |
 | **Round-trip spread** | per path, a bar from p50 to p99 on one log scale of ms, p50 and p99 as dots and p95 as a tick |
 | **Round trip under load** | per path, the p95 idle, under download and under upload on one log scale of ms, the three dots on the path's one line |
@@ -537,6 +538,18 @@ number of paths, how long the test took):
 
 A reach-only test shows a table of the path with its address, its result and
 its handshake, as the **Paths** card does.
+
+Every path is TCP, so a lost segment shows as a retransmission. The loss of
+a direction is the sender's retransmitted over sent, from its TCP counters
+taken at the step's start and end: Linux and Android `TCP_INFO`
+(`tcpi_total_retrans` over `tcpi_segs_out`), macOS and iOS
+`TCP_CONNECTION_INFO` (`tcpi_txretransmitpackets` over `tcpi_txpackets`),
+Windows `SIO_TCP_INFO` (`BytesRetrans` over `BytesOut`, in bytes). The hub
+is the sender of the download and reports its count in the bench result;
+the client is the sender of the upload. On `ssh_relay`, `sakurafrp` and
+`openfrp` the sender's TCP connection ends at the relay server, so the loss
+covers that leg alone; the page says nothing of it. **What it suits** does
+not use the loss.
 
 The grades, each a dot of the status colours with its word: good (green),
 usable (amber), poor (red). A use with two measures takes the worse grade,
@@ -559,8 +572,8 @@ or account name.
 | `date` | the test's day, `YYYY-MM-DD`, and no time |
 | `client` | `version`, `os`, `arch` |
 | `hub` | `version`, `os` |
-| `test` | `traffic_mb`, `idle_round_trips` (200), `load_seconds` (10), `is_reach_only` |
-| `paths[]` | per path: `path`, then `provider` and `node` for SakuraFrp and OpenFrp, `link` for NetBird and EasyTier, `ip_version` for `lan` and `direct`, then `result` and the numbers of `test.paths[]` |
+| `test` | `traffic_mb`, `round_trip_timeout_ms` (3000), `idle_round_trips` (200), `load_seconds` (10), `is_reach_only` |
+| `paths[]` | per path: `path`, then `provider` and `node` for SakuraFrp and OpenFrp, `link` for NetBird and EasyTier, `ip_version` for `lan` and `direct`, then `result` and the numbers of `test.paths[]`: a figure past the timeout is null, as in `test`, and a figure the test did not measure is absent |
 
 | Rule | Reason |
 | --- | --- |
@@ -568,6 +581,17 @@ or account name.
 | One test runs per hub at a time, and the hub serves one `bench` stream at a time; a second gets `bench_busy` on the hub's error line. | A second test at once halves what each measures. |
 | A test survives a page switch and the Details page's closing; it ends with the hub's leaving or the client's quitting. | The test runs in the core, and the page is a view of it. |
 | The charts' colours are `--color-series-1` (`#338ced`), `--color-series-2` (`#e76624`) and `--color-series-3` (`#00a888` dark, `#009479` light), checked for colour blindness and contrast on each theme's surface; every chart with two series or more has a legend, every mark a tooltip, every dot a 2 px ring in the surface colour so a later dot over an earlier one leaves both seen, and the summary table holds every number a chart draws. | Colour alone tells no series apart for a person who cannot see it, and a number read off a log scale is a guess. |
+
+A round trip that has not come back within `RoundTripTimeout`, 3 s, is a
+timeout. It counts in `timeout_pct` alone, and is given no value.
+
+| Rule | Reason |
+| --- | --- |
+| p50, p95 and p99 are nearest-rank percentiles over every round trip, a timeout ranked longer than `RoundTripTimeout`. A percentile that falls on a timeout is null in `test` and reads `> 3000` on the page: p99 once more than 1% timed out, p95 once more than 5%, p50 once more than half. The p95 under download and under upload follow the same rule over their own round trips. | A made-up value for a lost round trip would set the figures, and a figure taken over the round trips that came back alone would make a path that loses them look fast. |
+| Jitter takes the pairs of successive round trips that both came back, and is null when no pair did. | A pair with a timeout in it has no difference. |
+| A path whose every round trip timed out reads `ui.test.all_timed_out` ("All timed out", 「全部超时」) across its numbers after the handshake in the summary table, and is left out of the charts and **What it suits**. | The summary table holds every number a chart draws. |
+| A chart draws a figure past the timeout at the plot's right edge, as a hollow dot with a small arrow pointing right, and never past the edge; its tooltip reads `> 3000 ms`. | The figure has no place on the scale, and the edge says it is beyond it. |
+| **What it suits** grades a figure past the timeout worse than any bound. | A round trip that never came back suits no use. |
 
 ## The Apps page
 
