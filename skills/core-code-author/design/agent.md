@@ -1435,7 +1435,9 @@ setting and that `welcome` waits for the `welcome`, at most
 hub whose own clock is set ends every agent's session
 ([transport.md](transport.md), "The redial"), and each agent takes the new
 offset from its next `welcome` the same way. A login a forwarder sets is
-judged by the machine's own clock, which also gave its expiry.
+judged by the machine's own clock, which also gave its expiry. Every wait
+that paces the agent's loop, a retry or a job counts its time on the
+monotonic clock ([python.md](../coding_style/python.md), "Timed waits").
 
 | Rule | Reason |
 | --- | --- |

@@ -99,3 +99,24 @@ def render(self, device=None, mode=None) -> dict:
   mechanisms, then stop. Details belong on the `Args:` entries or the method
   docstrings.
 - The shortest sentence that names the mechanism, the same rule as a comment.
+
+## Timed waits
+
+A wait that paces a loop, spaces a retry, or times a job, a heartbeat or a
+debounce counts its time on the monotonic clock. It waits on its package's
+`monotonic_wait.py`: `neutrino_hub/utils/`, `neutrino_agent/modules/shared/`
+or `neutrino_client/core/`. `MonotonicEvent`, `MonotonicTimer` and, in the
+hub, `MonotonicQueue` take the place of `threading.Event`, `threading.Timer`
+and `queue.Queue`. One thread per process, the module's `WallClockWatch`,
+compares the wall clock with the monotonic clock every second and wakes
+their waiters when the wall clock went back half a second or more; each
+waiter then waits again for what is left on the monotonic clock.
+
+A wait that ends on something that normally comes, an answer, a thread's
+end or a person's input, keeps `threading`'s own, and so does code that runs
+only on Windows. `time.sleep`, `select`, a socket's timeout,
+`subprocess`'s `wait` and asyncio already count on the monotonic clock.
+
+| Rule | Reason |
+| --- | --- |
+| A pacing, retry or job wait uses `MonotonicEvent`, `MonotonicTimer` or `MonotonicQueue`, never `threading.Event`, `threading.Timer` or `queue.Queue` with a timeout. | On Linux the bundled CPython ends a lock's timed wait at a time on the wall clock, so a wall clock set back stretches the wait by the same amount. A 3-second `Event.wait` took 23.6 seconds across a setting back of 20 seconds, while `time.sleep(3)` took 3.0 seconds; a loop paced by such a wait stops for as long as the clock went back. |
