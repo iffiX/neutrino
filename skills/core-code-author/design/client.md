@@ -372,6 +372,7 @@ on a virtual network is that engine's, the state's `ssh_relay_url`,
 
 | Rule | Reason |
 | --- | --- |
+| The binding keeps the last state's `ssh_relay_url`, `sakurafrp_url` and `openfrp_url`, as it keeps `urls`, and every round ranks its candidates by the binding's. | The first round after a start dials the binding's `urls` before any state arrives. A server's address ranked `lan` or `direct` there wins over a better path, and the channel stays on it. |
 | A round's winner is the best-ranked path among the handshakes completed by `RoundBetterPathWait`, 200 ms, after the round's first, the earliest among equals; the round stops waiting once no dial still running ranks higher ([transport.md](transport.md), "Where the port is reached"). | A `lan` answer a few milliseconds behind a virtual network's is the better channel, and a round whose first answer ranks highest waits for nothing. |
 | A round on a `connected` hub takes the channel only when its winner's path ranks higher than the live channel's, or ranks the same and its handshake took less time than the live channel's took when it won. | A change of network is the moment a better path can appear, and moving the channel costs every stream on it. |
 | A winner that is no better is closed before its `hello`, and the live channel stays where it is. | One admitted session per binding: a `hello` on the loser ends the channel that is working. |
