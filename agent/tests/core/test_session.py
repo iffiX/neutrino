@@ -115,8 +115,8 @@ def session_with(control=None, **kwargs) -> AgentSession:
     )
 
 
-def test_this_build_speaks_protocol_four():
-    assert PROTOCOL == 4
+def test_this_build_speaks_protocol_five():
+    assert PROTOCOL == 5
 
 
 def test_hello_is_the_identity_card_and_carries_no_token():
