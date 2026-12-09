@@ -105,6 +105,7 @@ an outbound rule for itself when it brings its device up.
 | In the sidebar layout the page body starts to the right of the sidebar and never under it. | Content under the sidebar is unreadable and untouchable. |
 | Every page body scrolls, Terminals included: on a phone the chips and the tab bar are always drawn in full, the terminal's box is as tall as the window under the top bar less the key row, so one screen holds the terminal and its keys and the chips scroll away above it; nothing collapses behind a tap, neither in landscape nor with the keyboard shown. On a desktop the terminal takes the height left under its chips and tabs. | A page squeezed to fit is a page that cannot be read; a line that must be tapped to see the page is a trap. |
 | A page changes with no transition animation. | A fade adds time to every press and tells nothing. |
+| The desktop window opens at 1080 by 640 pixels, cut to the screen's work area, and cannot be made smaller than 720 by 480. | At 720 the sidebar layout still holds a page beside the sidebar, and a window below it would cut the Details page's charts. |
 | A hub's connection shows on the Hubs page and on the hub's Details alone. Every other page draws no row for a hub that is not connected, so `ui.state.connecting`, `ui.state.hub_silent` and the other state lines of the Hubs table are on no other page; a page left with no entry shows its `ui.empty_<page>` sentence. The entries a page does draw keep their own dots, words and disabled buttons. | The Hubs page is where a connection is read and acted on, and a row with no action repeating it on every page stands between the person and the entries. |
 | In the desktop window a dialog covers the whole window above every other layer. The page under it is blurred and inert, a dialog opened from a dialog lies above its parent, and Escape closes an open list, else the top dialog. | A dialog interrupts the person until they choose, as in the panel ([ui_behavior.md](ui_behavior.md), "Modals, and where a record's detail lives"). |
 | Every dialog's title is the grey label of a panel (`panel_title`) over its rule, what the dialog acts on beside it in mono in the same grey; a card's title keeps the card-title style. A dialog with **Save** lights its frame amber once anything in it differs from what it opened on, and **Cancel** and **Save** sit at its bottom right, in that order. | One dialog idiom on every page, on the phone and in the panel, and a lit frame tells the person that **Cancel** would drop something. |
@@ -308,7 +309,10 @@ the transport closes it then, before any `hello` on it. The round ends
 ([transport.md](transport.md), "Where the port is reached").
 
 Each round leaves one `result` per path in `paths[]`, the best of that
-path's candidates, and `handshake_ms` for a path whose handshake completed.
+path's candidates in the order `won`, `closed`, `refused`, `no_answer`, and
+`handshake_ms` for a path whose handshake completed; the transport's
+`round_paths` names each candidate's ([transport.md](transport.md), "The
+client's local channel").
 The Details page shows them ("Details"):
 
 | `result` | The path in the round | English | Chinese |
@@ -478,7 +482,8 @@ press on the backdrop or Escape closes it as **Cancel** does.
 | Rule | Reason |
 | --- | --- |
 | A **Save** that changes the paths is a network change: a round starts at once ("A network change starts a round"), and a channel on a path switched off moves to the round's winner whatever its rank. A round already dialling keeps its candidates. | The person switched the path off to stop using it, and a round that dropped a dial halfway would be neither the old one nor the new one. |
-| **Connect at start** is on for one hub at a time, and the core refuses a second with `overlay_auto_connect_other`. | The machine is on one hub's network at a time, so two hubs asking for it at start would race for it. |
+| **Connect at start** is on for one hub at a time, and the core refuses a second with `overlay_auto_connect_other {hub}`. A **Save** that leaves no path on is refused `path_last`. | The machine is on one hub's network at a time, so two hubs asking for it at start would race for it. |
+| The paths switched off and **Connect at start** are kept with the binding, and a hub left takes them with it. | They are this client's choices for that hub. |
 | **Connect** applied at **Save** shows its progress on the row's virtual network line, never in the dialog. | The dialog closes at **Save**, and the line is where the network's state is read. |
 | The picker does not change the engine of a network that is `on` or connecting. | Changing the engine under a running one is the switch that hangs. |
 
@@ -501,6 +506,8 @@ performance test's **Start test**.
 | The figures, the round trips and the bytes come from the heartbeats and the streams the session carries anyway; the page asks for no number. | A page that measured as it opened would load the path it describes. |
 | `usage_today` counts each stream's bytes by the feature that opened it: an app's web and port entries are `apps`, a viewer `desktops`, a share `files`, the AI gateway `ai`, a terminal `terminals`, the panel's forward `panel`; it counts an app's bytes again by the app, in `apps[]`, and the same bytes by the path the channel was on. The counts are kept with the binding and start again at local midnight. | A person asks what used the hub today, and which way it went; a count kept in memory alone is lost at every restart. |
 | A hub left takes its counts with it. | The counts belong to the binding. |
+| The core reads the counts from its transport's `usage` every `CLIENT_USAGE_INTERVAL_S`, 10 seconds ([transport.md](transport.md), "The client's local channel"), and maps each stream to its feature by the entry its `open` names. Every stream of every feature passes the client's transport, so every byte the hub carries for the client is counted; traffic on a virtual network that goes to a machine past the hub is no stream of the hub's and is not. | The transport carries every stream, a forward's and a window's alike, and the core keeps what the transport forgets at a restart. |
+| `session_up_bytes` and `session_down_bytes` are what the session's TCP connection carried, its control frames and its encryption included. | The bytes the path carried are the bytes the path was paid in. |
 | The tabs are the panel's AI tools tabs: a row of words over a faint rule, the chosen one in the text colour over a 2 px accent line, the others muted; their classes are `view_tabs` and `view_tab`. | One idiom for one view chosen of several, on the panel and on the client, and the client's AI dialog takes the same tabs. |
 
 ### The performance test
@@ -580,7 +587,10 @@ or account name.
 | Rule | Reason |
 | --- | --- |
 | The page draws the charts from `test` and grades the uses by the table above; the three clients grade alike. | A grade is a reading of the numbers, and two clients reading one test differently would contradict each other. |
-| One test runs per hub at a time, and the hub serves one `bench` stream at a time; a second gets `bench_busy` on the hub's error line. | A second test at once halves what each measures. |
+| One test runs per hub at a time, and the hub serves one `bench` stream at a time; a second gets `bench_busy` on the hub's error line. The paths after it are not run, and the last finished test stays. | A second test at once halves what each measures. |
+| The core runs the paths one after another in the rank order of "A network change starts a round", each through its transport's `path_test`, which measures every figure ([transport.md](transport.md), "The performance test, in the transport"). A path whose virtual network is not `on` is `overlay_off` and is not dialled. | One path at a time leaves each path the line to itself, and one transport measures for the three clients. |
+| A hub whose `welcome` named `protocol` 4 gets the live path's test: the path the channel is on, its `handshake_ms` from the last round and its `idle` step on the live session, with no download, no upload and no other path. | A hub of 0.6 reads no probe and serves no `bench` ([transport.md](transport.md), "A client of 5 and a hub of 4"). |
+| A test of a hub that is not `connected` dials each path's candidates and closes each connection at its handshake, before any `hello`. | A hub out of reach is asked nothing but whether each path reaches it. |
 | A test survives a page switch and the Details page's closing; it ends with the hub's leaving or the client's quitting. | The test runs in the core, and the page is a view of it. |
 | The charts' colours are `--color-series-1` (`#338ced`), `--color-series-2` (`#e76624`) and `--color-series-3` (`#00a888` dark, `#009479` light), checked for colour blindness and contrast on each theme's surface; every chart with two series or more has a legend, every mark a tooltip, every dot a 2 px ring in the surface colour so a later dot over an earlier one leaves both seen, and the summary table holds every number a chart draws. | Colour alone tells no series apart for a person who cannot see it, and a number read off a log scale is a guess. |
 
@@ -1193,6 +1203,11 @@ follow the window's pages, with the program itself and `ssh` above them:
 | `hub join <link>` | joins a hub with a link, as **Join a hub** does | 0, 1 for a refusal |
 | `hub leave <hub> [--yes]` | leaves a hub, as **Leave** does, after a `[y/N]` question that `--yes` answers | 0, 1 for a refusal |
 | `hub open <hub>` | opens the hub's panel in the browser, as **Panel** does | 0, 1 for a refusal |
+| `hub show <hub>` | prints the hub's **Details**: its connection, the live session's path, round trip, length and bytes, today's usage by feature, each path's address and result in the last round, and the last test's summary | 0, 1 for a hub that matches nothing |
+| `hub set <hub> [--path <path>=on\|off] [--auto-connect on\|off]` | changes the switches of the hub's **Configure** but **Connect**: the paths a round dials and **Connect at start**; `--path` repeats | 0, 1 for a refusal |
+| `hub test <hub> [--traffic 1\|10\|100] [--export <file>]` | runs the performance test, as **Start test** does, prints the summary table once it ends, and with `--export` writes the report to the file | 0, 1 for a refusal |
+| `update check` | reads the release sites for a newer client, as **Check for updates** does, and prints this client's version and the newer one | 0, 1 for a refusal |
+| `update install [--yes]` | downloads the newer client and hands it to the system's installer, as **Update** does, after a `[y/N]` question that `--yes` answers | 0, 1 for a refusal |
 | `app list` | prints each machine's apps: the app, its source, each entry's kind and local address, and whether it is in use | 0 |
 | `app use <app>` | uses an app, as **Use** does: makes every entry's forward and prints each entry's local address, opening nothing | 0, 1 for a refusal |
 | `app open <app>` | opens the browser at the app's first `http` or `https` entry, as **Open** does; refused `app_not_in_use` for an app not in use and `app_no_page` for an app with no such entry | 0, 1 for a refusal |

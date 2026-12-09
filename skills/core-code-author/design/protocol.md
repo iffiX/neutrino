@@ -433,6 +433,13 @@ walk theirs. A new code and its wording are one change.
 | `entry_unknown` | `{entry_id}` | 404 of `service/entry/open`, an id that names no `web` entry the hub publishes now ("The app forwards") | added |
 | `forward_port_unavailable` | `{minimum, maximum}` | 409 of `service/entry/open`, no port of the app forwards' range free | added |
 
+### The codes 0.7.0 adds
+
+| Code | `params` | Where |
+| --- | --- | --- |
+| `bench_busy` | `{retry_after_s}` | a `bench` stream's refusing `close`, another `bench` running on the hub ("The kinds"); the client's test writes it on the hub's error line ([client.md](client.md), "The performance test") |
+| `overlay_auto_connect_other` | `{hub}` | a client's own: **Connect at start** asked for a hub while another hub, `hub`, has it on ([client.md](client.md), "Configure") |
+
 ## What exists
 
 The pages of the hub group come first, in sidebar order. The machine page of
@@ -1061,6 +1068,8 @@ The `hello` and the `welcome` are identity cards of one shape.
 | `name` | the hostname, or the binding's name | the hub's name from `identity.json` |
 | `software` | `neutrino_agent/0.6.0`, `neutrino_client/0.6.0` | `neutrino_hub/0.6.0` |
 | `time` | absent | the hub's clock as it sends the card, in seconds since the epoch, with a fraction |
+| `is_probe` | `true` on a client's probe session ("The probe session"), absent otherwise | absent |
+| `hub_os` | absent | the hub's system, `linux`, `darwin` or `windows` |
 
 An agent takes the offset between `time` and its own clock and checks every
 token the hub minted against the hub's time ([agent.md](agent.md), "Every
@@ -1101,6 +1110,21 @@ sets `rtt_ms`; a `pong` with another `nonce` is dropped. The transport
 answers any admitted peer, agent or client, and stores nothing. Keepalive is
 yamux's own ping, which every side sends every `KeepAliveInterval`.
 
+### The probe session
+
+A probe session is a session of a client's binding whose `hello` carries
+`is_probe: true`. The hub admits it beside the binding's live session, and
+the client measures one path on it in the performance test
+([client.md](client.md), "The performance test").
+
+| Rule | Reason |
+| --- | --- |
+| A probe's `hello` is judged as any `hello` is and answered with `welcome`, or with the refusal any `hello` gets. The probe never becomes the binding's session: the live session stays, and the hub's Python keeps no record of the probe and pushes it no state. | The test measures a path while the person's streams stay on the channel they are on. |
+| A binding holds at most one probe. The `welcome` of a second probe ends the first with `refused {code: replaced}`. | A client tests one path at a time, and a probe left behind by a client that quit gives way to the next one. |
+| A probe carries `ping` and the `bench` stream and nothing else: the hub's transport answers `ping` with `pong`, serves `bench` itself ("The kinds"), drops every other frame after `hello`, and closes every other stream `kind_unknown`. | A probe exists to be measured; a stream that reached a machine through it would bypass the session the hub judges. |
+| The hub's transport ends a probe `ProbeSessionMax`, 60 s, after its `welcome`, with no refusal. | One path's steps take about 30 s, and a probe a client never closed holds nothing past its minute. |
+| A client sends `is_probe` only to a hub whose `welcome` named `protocol` 5 or more. | A hub of 4 reads the probe's `hello` as the binding's session, and ends the live one with `replaced`. |
+
 ### The timings
 
 Every interval the Python sides run on is a constant named here, in the
@@ -1111,6 +1135,7 @@ Every interval the Python sides run on is a constant named here, in the
 | --- | --- | --- | --- |
 | a report while nothing changes | | `AGENT_REPORT_INTERVAL_S` 5 | `CLIENT_REPORT_INTERVAL_S` 30 |
 | the client's round-trip probe | | | `CLIENT_PING_INTERVAL_S` 20, the client's `ping` frame, whose `pong` sets `rtt_ms` |
+| the client's read of its transport's byte counts | | | `CLIENT_USAGE_INTERVAL_S` 10 ([client.md](client.md), "Details") |
 | a `reply` to a `service`, `persist` or `stop_session` | `CHANNEL_REPLY_TIMEOUT_S` 15 | | `CLIENT_STREAM_TIMEOUT_S` 15 |
 | a hub thread's call onto the loop | `CHANNEL_CALL_TIMEOUT_S` 15 | | |
 | the least time between two log lines for a binding's `control_unavailable` refusals | | `AGENT_REFUSAL_LOG_INTERVAL_S` 60 | `CLIENT_REFUSAL_LOG_INTERVAL_S` 60 |
@@ -2226,6 +2251,7 @@ the transport gives whole to the Python on its side.
 | client, to the hub | `connect` | `{id}`, one published entry by the id a `service` frame takes, or `{is_panel: true}`, the hub's own panel: one TCP connection to that service, or every datagram of one UDP `port` entry. Relayed to an agent's `connect`, or dialled by the hub's transport itself; closed with a refusal's code before its `accept`. "The connect stream" has the checks, the far ends and the codes |
 | agent, to the hub | `connect` | `{id: ai}`, the `ai` entry's id, as a client's AI forward opens it: one TCP connection from the machine's AI tools, opened for each connection the agent's AI gateway forward accepts ([agent.md](agent.md), "The AI gateway forward"); the hub's transport dials the gateway on `127.0.0.1` at its `listen_port` and relays the bytes; refused `service_unknown {service_id}` for any other `id`, and `permission_denied {kind: ai}` while that machine's AI tools setting is off and no module that uses the gateway, a container module or SiYuan, is installed there; no `connect_limit` holds on an agent's session; `connect_failed {reason}` when the dial fails |
 | hub, to an agent | `connect` | `{port, protocol}`, `protocol` being `tcp` or `udp` and `tcp` when absent: one TCP connection to `127.0.0.1:<port>` on the machine, or every datagram of one UDP entry to that port, a port the machine publishes now on that protocol; the agent's transport asks the agent's Python whether the port is published and dials it itself; refused `port_not_published {port}` for any other port or protocol, `connect_failed {reason}` when the dial fails |
+| a client, to the hub | `bench` | `{direction, bytes}`, on a probe session alone ("The probe session"), served by the hub's transport itself and refused `kind_unknown` on any other session. `down`: the transport sends `bytes`, at most `BenchBytesMax`, as `data` records, and stops `BenchSeconds` after its `accept` whatever it has sent; it closes with `params: {bytes, sent, retransmitted}`: the bytes it sent, and how much its own TCP counters of the session's connection grew over the stream, in segments on Linux and macOS and in bytes on Windows ([client.md](client.md), "The performance test"). `up`: the client sends `data` records and then `eof`; the transport reads and drops them, and closes with `params: {bytes}`, the bytes it read, once `bytes` arrived, at the `eof`, or `BenchSeconds` after its `accept`. One `bench` runs on the hub at a time, and another is refused `bench_busy {retry_after_s}`, the whole seconds until the running one ends at the latest |
 
 Installing and uninstalling are no kind and no verb: they follow from `want`.
 
@@ -2671,6 +2697,7 @@ more or one fewer fails. Changing a channel model fails that test until
 | 2 | 0.4.0 |
 | 3 | 0.5.0 |
 | 4 | 0.6.0 |
+| 5 | 0.7.0 |
 
 3 renamed the link's and the client state's `overlay`, one object or null,
 to `overlays`, a list. A 0.3 or 0.4 agent or client is refused
@@ -2694,3 +2721,11 @@ artifact, digest}` ("The modules section, one entry per module").
 `PROTOCOL_MIN` is 4. An agent or a client of 0.5 speaks TLS, which the
 port refuses, and is installed again with 0.6 and joins again
 ([transport.md](transport.md), "A peer of 0.5").
+
+5 changes what a hub of 4 does with a client's `hello`: a `hello` with
+`is_probe: true` is a probe session beside the live one ("The probe
+session"), where a hub of 4 takes it for the binding's session and ends the
+live one. 5 adds the `bench` kind on a probe, and `hub_os` in `welcome`.
+`PROTOCOL_MIN` stays 4, so a hub of 0.7 admits the agents and clients of
+0.6, and a client of 0.7 speaks 4 to a hub of 0.6 ([transport.md](transport.md),
+"The numbers").

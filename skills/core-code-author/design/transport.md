@@ -377,7 +377,7 @@ questions to the hub's Python ("The local channel").
 | 2 | `accept` | empty, but JSON `{id}`, the share's id, answering a guest's first message ("The guest path") |
 | 3 | `data` | bytes: a terminal's both ways, a process's stdin up and its stdout down, a file listing's entries, one JSON entry per line, a log's lines, a package's bytes, the control stream's frames |
 | 4 | `stderr` | the bytes a process wrote to stderr, on an `exec` stream opened without `is_tty` |
-| 5 | `eof` | empty: no more input follows from this side, on an `exec` stream alone |
+| 5 | `eof` | empty: no more input follows from this side, on an `exec` stream and on a `bench` stream of `direction` `up` |
 | 6 | `resize` | JSON `{cols, rows}`, on a `shell` stream and on an `exec` stream opened with `is_tty` |
 | 7 | `datagram` | `<u16 source, big-endian><one datagram>`, on a UDP `connect` stream |
 | 8 | `close` | JSON `{code, params}` |
@@ -442,7 +442,7 @@ link's and the state's `urls` and changes nothing else about the port.
 | Direct opens the agent port alone, to every sender on an enabled interface. The panel and the hub's other ports keep the exposure the **Network** page gives them ([hub_components/network.md](hub_components/network.md), "What answers, and where"). | The agent port writes nothing until a knock made with the hub's static key, or a Binding Request signed with a live share's pwd, arrives. It admits a peer by its own static key and its binding, and a guest to one app by its share's ticket. The panel admits a browser by a password, and a password on a public address is open to guessing. |
 | A change of the port's number reaches every online client and agent in `urls` first, and the port moves at once after. A peer offline at that moment joins again with a new link. | A peer reaches the hub only at an address it was given, so the new one is given before the old one closes. |
 | The port treats a peer the same on every way in. No rule on it depends on the address a peer arrives from or the listener it arrives on; the listener names the way in and nothing else. | Through the relay and the frp nodes every peer arrives from loopback, so an address says nothing about the peer. |
-| A client dials every candidate address of the hub at once, at every round: the hub's address on each virtual network that is up, the hub's name, and `urls`. The first connection whose handshake completes under the binding's `hub_key` carries the round's one `hello`, and the client closes the others before any `hello` on them ([client.md](client.md), "The Hubs page"). No address is preferred for having worked last, no prober runs between rounds, and each address keeps its own connect time; an address that refuses is dialled again every second until the round's connect time ends. A network change (a virtual network turning on, the device's connectivity changing, or new `urls` in the state) starts one round at once, and its winner takes a live channel only on a better path. | Under an order, a client on a network the first addresses do not reach waits out each of their connect times before the address that works. Dialling at once costs the hub one unadmitted connection per address for a few seconds. |
+| A client dials every candidate address of the hub at once, at every round: the hub's address on each virtual network that is up, the hub's name, and `urls`. The first connection whose handshake completes under the binding's `hub_key` carries the round's one `hello`. Each other connection runs on until its handshake completes or its `DialTimeout` ends, and the client's transport closes it then, before any `hello` on it, so the round names a result and a handshake time for every candidate ([client.md](client.md), "The Hubs page"). No address is preferred for having worked last, no prober runs between rounds, and each address keeps its own connect time; an address that refuses is dialled again every second until the round's connect time ends. A network change (a virtual network turning on, the device's connectivity changing, or new `urls` in the state) starts one round at once, and its winner takes a live channel only on a better path. | Under an order, a client on a network the first addresses do not reach waits out each of their connect times before the address that works. Dialling at once costs the hub one unadmitted connection per address for a few seconds. |
 | An agent dials every address of the hub at once, at every round, its first connect as every reconnect: the hub's name, `urls`, and the address that last answered. The first connection whose handshake completes under the binding's `hub_key` carries the round's one `hello`. The agent's transport closes the others before any `hello` on them. No address is preferred for having worked last, and each address keeps its own connect time. An address that refuses is dialled again every second until the round's connect time ends. A connected channel is not moved because another address answers. | Under an order, an agent waits out the connect time of each address before the one that works. In the lab, its first session took 13.5 seconds. An agent runs no round beside a live session, so its channel moves only when the session ends. |
 | The hub treats each connection of a peer's round as any connection: it counts among the unadmitted ones until it closes or its `hello` is admitted. A second admitted session of one binding replaces the earlier one, which the hub ends with `refused {code: replaced}` ("What a refusal does to the binding"). | A binding holds one session. A peer sends one `hello` per round, so its own round never replaces itself. |
 
@@ -562,6 +562,9 @@ are in [protocol.md](protocol.md), "The timings".
 | a session's first frame, from the answer | `HelloTimeout` 10 s |
 | a connection's admission, from the accept to an admitted `hello` | `AdmissionTimeout` 30 s |
 | a dial and the handshake on it | `DialTimeout` 10 s |
+| a probe session, from its `welcome` | `ProbeSessionMax` 60 s |
+| one `bench` stream, from its `accept` | `BenchSeconds` 10 s, and at most `BenchBytesMax` 64 MiB |
+| a round trip of the performance test | a `ping` every `ProbeRoundTripInterval` 20 ms, each waiting at most `RoundTripTimeout` 3 s for its `pong` |
 | keepalive | `KeepAliveInterval` 20 s between yamux pings, `KeepAliveTimeout` 60 s for the answer |
 | a refused session's end, after the peer acknowledged every byte written to it | `RelayEndGrace` 2 s |
 | redial backoff | `RedialBackoffMin` 5 s, doubled to `RedialBackoffMax` 60 s |
@@ -681,11 +684,13 @@ and `name` from `welcome`.
 The agent's and the client's `constants.py`, the hub's
 `modules/channel/constants.py` and the transport's constants have
 `PROTOCOL`, the integer this build speaks, which is 1 in every 0.3 package,
-2 in every 0.4 package, 3 in every 0.5 package and 4 from 0.6.0. The agent
+2 in every 0.4 package, 3 in every 0.5 package, 4 in every 0.6 package and
+5 from 0.7.0. The agent
 and the client send theirs in the knock, in `join` and in `hello`, and the
 hub sends its own in `welcome`. The hub alone also has `PROTOCOL_MIN`, the
 oldest number it admits to the channel's whole use: 4 from 0.6.0, for agents
-and clients alike. An agent or a client speaks one number; the hub meets
+and clients alike, kept at 4 by 0.7.0. An agent speaks one number, and a
+client speaks its own and 4 ("A client of 5 and a hub of 4"); the hub meets
 peers from different releases and needs a range, `PROTOCOL_MIN <= protocol
 <= PROTOCOL`:
 
@@ -704,14 +709,24 @@ A peer of 0.5 or earlier speaks TLS and never reaches `join` or `hello` ("A
 peer of 0.5"). A client refused `protocol_too_old` keeps its binding, and its
 Hubs row reads that the client is too old and says to update it
 ([client.md](client.md), "The Hubs page"). The person installs the new
-client, since a client does not update itself. A new client keeps the old
+client, with **Update** on a desktop and on Android or by hand
+([client.md](client.md), "The Settings page"). A new client keeps the old
 one's state, so the binding stays and the next round connects.
+
+A client of 5 and a hub of 4:
+
+| Rule | Reason |
+| --- | --- |
+| A client's transport knocks with `PROTOCOL` at every round, join and leave. A refusal `protocol_too_new` whose `hub` is 4 starts the same round, join or leave again at once with 4 in the knock and in the `join`, and the session speaks 4. The next round knocks with `PROTOCOL` again. | A hub of 0.6 admits 4 alone, and a hub upgraded since the last round admits 5 at the next one. A refused knock costs one handshake and spends no ticket. |
+| `session_open` names the number the session speaks as `protocol`; the client's `hello` names it, and on a session of 4 the client sends nothing 5 adds: no probe and no `bench` ([protocol.md](protocol.md), "The probe session"). | A hub of 4 reads a probe's `hello` as the binding's session. |
+| An agent speaks `PROTOCOL` alone. | An agent takes its package from its hub, so an agent newer than its hub is one installed by hand, and installed again with the hub's. |
 
 Package versions take no part in admission. An agent whose `welcome` names a
 newer `software` than its own upgrades itself with the package the hub keeps.
 The agent stays as it is when the hub's version does not parse or ends in
 `+dev`, so a hub of `+dev` offers no update. The hub's `software` is always
-`neutrino_hub/{HUB_VERSION}`, and the client has no self-upgrade.
+`neutrino_hub/{HUB_VERSION}`. A client takes its update from the release
+sites and never from the hub.
 
 ### A peer of 0.5
 
@@ -893,7 +908,7 @@ These six are the commands. Besides them the Python sends frames: `welcome`,
 | --- | --- | --- |
 | `session_open` | `{session, binding_id, role, address, local_address, listener}`, `role` `guest` for a guest | a handshake completed for a key `peer` admitted, or a guest's open record was accepted, `local_address` being the hub's own address the peer's connection reached; the session's frames follow. On a new control connection it comes once for every live session, followed by that session's `hello`; the Python then sends no second `welcome`, and pushes the state at the session's next report as on a first report |
 | `session_end` | `{session, reason}` | the session ended |
-| a frame | `{frame, session}` | each frame of a session `session_open` named, but `ping` and a client's `service`: `hello`, `report`, `leave`, a client's `persist` and `stop_session`, an agent's `reply` |
+| a frame | `{frame, session}` | each frame of a session `session_open` named, but `ping`, a client's `service` and a probe's frames after its `hello`: `hello`, `report`, `leave`, a client's `persist` and `stop_session`, an agent's `reply` |
 | `stream` | `{stream, session, open}` | an agent opened `log` or `package`, which the Python takes with `attach` |
 
 The hub's Python opens its own streams to an agent, a container's `shell`,
@@ -943,14 +958,38 @@ binding's id, and the client writes every frame of each, `hello` first.
 | `join`, `leave` | the agent's fields, with `binding`: on a `join` the client's own label for the binding it has no id for yet, which no event carries; the answer's `id` is the binding's | as on the agent |
 | `forward_start` | `{binding, listen, protocol, open}` | listens on `listen` and opens a stream with `open` on that hub's session for each TCP connection, or one stream for a UDP listener, relaying its bytes; while the hub has no session the listener accepts nothing new; answers `{id, listen}`, the address bound, so a `listen` whose port is 0 gets the system's pick. A program that keeps a listener of its own opens each connection with an `open` connection instead, `{op: open, binding, open: {kind: connect, id}}` |
 | `forward_stop` | `{listen, protocol}` | closes that listener and its streams; a TCP and a UDP forward may hold one number |
+| `path_test` | `{binding, candidates, hello, down_bytes, up_bytes, is_live}`, the candidates of one path | runs one path's steps of the performance test ([client.md](client.md), "The performance test") and answers with the path's figures, the fields of `test.paths[]` but `path`: `{result, handshake_ms, rtt_p50_ms, rtt_p95_ms, rtt_p99_ms, jitter_ms, timeout_pct, down_mbps, up_mbps, down_loss_pct, up_loss_pct, loaded_rtt_p95_ms}`, or `{result, handshake_ms, code, params}` for a path it could not finish ("The performance test, in the transport") |
+| `usage` | `{binding}` | answers `{session_up_bytes, session_down_bytes, streams}`: the bytes the live session's connection carried each way since it opened, 0 with no session, and `streams`, one `{path, kind, id, is_panel, up, down}` for each stream kind, entry and path whose streams carried bytes since the last `usage` of the binding, a forward's and an `open` connection's alike |
 
 | Event | Fields | When |
 | --- | --- | --- |
-| `session_open` | `{binding, address, path, handshake_ms}` | a round's winner completed its handshake and opened its control stream; the client then writes `hello`. For a binding whose session is live it is a move to a better path ([client.md](client.md), "A network change starts a round"): the client writes `hello` on the new session, and the transport drops every frame of the session it moved off, its `refused replaced` among them, and sends no `session_end` for it, so a `replaced` the client reads is another client taking the binding |
+| `session_open` | `{binding, address, path, handshake_ms, protocol}` | a round's winner completed its handshake and opened its control stream; the client then writes `hello`, naming `protocol` ("A client of 5 and a hub of 4"). For a binding whose session is live it is a move to a better path ([client.md](client.md), "A network change starts a round"): the client writes `hello` on the new session, and the transport drops every frame of the session it moved off, its `refused replaced` among them, and sends no `session_end` for it, so a `replaced` the client reads is another client taking the binding |
 | `round_end` | `{binding, code, params, next_round_s}` | a round ended with no session, with the code the client's Hubs row words: `hub_unreachable {detail}` when no address answered or completed a handshake, `detail` the last address's error, `hub_untrusted` when an address answered under neither psk, else the hub's own `refused`; and the seconds until the transport's next round, 0 when none follows |
 | `session_end` | `{binding, code, params}` | a session ended, with the refusal that ended it, if any |
+| `round_paths` | `{binding, candidates}`, each `{address, path, result, handshake_ms}` | every dial of a round ended, whatever the round ended in: `result` is `won`, `closed` (its handshake completed and it was closed before any `hello`), `refused` or `no_answer`, and `handshake_ms` is null unless the handshake completed |
+| `path_test_step` | `{binding, stage, progress}` | a `path_test` moved: `stage` `handshake`, `idle`, `download` or `upload`, and `progress` from 0 to 1 through the path's steps |
 | a frame | `{frame, binding}` | each frame from the hub, `pong` included: the client sets `rtt_ms` from the `pong` whose `nonce` is its last `ping` ([protocol.md](protocol.md), "The control stream") |
 | `forward_end` | `{listen, protocol, code, params}` | a listener stopped: a UDP forward whose one stream the hub or the agent closed with a code ends with that code, `permission_denied`, `agent_offline` and `port_not_published` among them, and the client starts it again when it wants it; a TCP forward's refused stream closes that one connection and ends nothing. A listener that cannot start is the answer to its `forward_start`, `port_taken {port}` among the codes |
+
+### The performance test, in the transport
+
+The client's transport runs one path of the performance test at a
+`path_test` and measures every figure itself, so the three clients measure
+alike and no number crosses the local channel twice.
+
+| Step | The transport |
+| --- | --- |
+| `handshake` | dials the candidates at once, as a round does, and takes the first whose handshake completes; `handshake_ms` is its handshake time. With no `hello` in the command, the reach-only test, it closes the connection there. Otherwise it writes the `hello` it was given, `is_probe: true` in it, and reads the `welcome`; a refusal ends the path with its code |
+| `idle` | sends 200 `ping` frames on the probe's control stream, one every `ProbeRoundTripInterval`, each with a nonce of its own, and waits up to `RoundTripTimeout` for each `pong` |
+| `download` | opens `bench {direction: down, bytes: down_bytes}`, counts the bytes from the `accept` to the hub's `close`, and sends `ping` frames on their interval meanwhile; the loss is the hub's `retransmitted` over its `sent` |
+| `upload` | opens `bench {direction: up, bytes: up_bytes}`, writes `data` records until `up_bytes` or `BenchSeconds`, then `eof`, counts the time to the hub's `close`, and pings meanwhile; the loss is its own counters' growth over the stream |
+
+| Rule | Reason |
+| --- | --- |
+| The figures are computed as [client.md](client.md), "The performance test", says: nearest-rank percentiles with a timeout ranked past `RoundTripTimeout` and null where one falls on a timeout, jitter over the pairs that both came back, Mbit/s as bytes over the step's time. | One computation for the three clients. |
+| A TCP counter is read from the session's own socket: `TCP_INFO` on Linux and Android, `TCP_CONNECTION_INFO` on macOS and iOS, `SIO_TCP_INFO` on Windows. A system that answers neither leaves the loss null. | The loss is the sender's own retransmissions, which only the kernel counts. |
+| With `is_live` the path is the live session's: no dial, no probe, no `bench`; the `idle` step runs on the live control stream, and the transport keeps its own `pong` frames from the client. It is the test of a hub of 4 ("A client of 5 and a hub of 4"). | The hub of 4 reads no probe and serves no `bench`. |
+| The transport closes the probe once the path's steps end, and a `path_test` ends with the binding's `undial` or the transport's end. | A probe the client is done with frees the binding's one probe at once. |
 
 ## Streams on the connection
 
