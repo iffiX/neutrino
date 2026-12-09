@@ -21,6 +21,7 @@ const (
 	EndClosedByHub      = "closed_by_hub"
 	EndFrameTooLarge    = "frame_too_large"
 	EndReadError        = "read_error"
+	EndClockSet         = "clock_set"
 )
 
 // RelaySession is one admitted session on the hub: the peer's binding, its

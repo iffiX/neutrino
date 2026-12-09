@@ -25,6 +25,12 @@ const (
 	// RelayControlRetryAfter is the retry_after_s of every
 	// control_unavailable the hub's transport makes.
 	RelayControlRetryAfter = 5 * time.Second
+	// RelayClockWatchInterval is how often the hub's transport looks at its
+	// own clock.
+	RelayClockWatchInterval = time.Second
+	// RelayClockJumpMin is the least difference between how far the wall
+	// clock and the monotonic clock moved that is a setting of the clock.
+	RelayClockJumpMin = 2 * time.Second
 	// RelayLoopback is the address the frp listeners listen on.
 	RelayLoopback = "127.0.0.1"
 	// RelayListenerMain names the agent port's own listener.

@@ -77,6 +77,10 @@ type Hub struct {
 	ledger  *knock.KnockLedger
 	replay  *knock.ReplayWindow
 	handOff *HandOff
+	clock   *ClockWatch
+	// watchCtx ends the clock's watch, and stopWatch ends it at Close.
+	watchCtx  context.Context
+	stopWatch context.CancelFunc
 
 	// keyMu guards key and jar.
 	keyMu sync.RWMutex
@@ -143,6 +147,7 @@ func NewHub(config HubConfig, python Python) (*Hub, error) {
 	if config.Certificate != nil {
 		webrtcGate = gate.New(*config.Certificate)
 	}
+	watchCtx, stopWatch := context.WithCancel(context.Background())
 	return &Hub{
 		python:          python,
 		gate:            webrtcGate,
@@ -154,6 +159,9 @@ func NewHub(config HubConfig, python Python) (*Hub, error) {
 		ledger:          knock.NewKnockLedger(),
 		replay:          knock.NewReplayWindow(knock.KnockReplayKeysMax),
 		handOff:         NewHandOff(ControlQuestionTimeout),
+		clock:           NewClockWatch(),
+		watchCtx:        watchCtx,
+		stopWatch:       stopWatch,
 		key:             config.Key,
 		jar:             jar,
 		sessions:        make(map[string]*RelaySession),
@@ -193,8 +201,9 @@ func (h *Hub) SetShares(shares []gate.Share) {
 }
 
 // Listen opens the agent port on IPv4 and IPv6 and each frp loopback
-// listener. It returns an error when the agent port cannot be opened on
-// either family; a frp listener another program holds is one log line.
+// listener, and starts the watch on the hub's clock. It returns an error
+// when the agent port cannot be opened on either family; a frp listener
+// another program holds is one log line.
 func (h *Hub) Listen() error {
 	var listeners []net.Listener
 	var names []string
@@ -230,6 +239,7 @@ func (h *Hub) Listen() error {
 	for i, listener := range listeners {
 		go h.accept(listener, names[i])
 	}
+	go h.watchClock()
 	return nil
 }
 
@@ -244,8 +254,10 @@ func (h *Hub) Addrs() []net.Addr {
 	return addrs
 }
 
-// Close closes every listener and ends every session.
+// Close closes every listener, ends every session and stops the clock's
+// watch.
 func (h *Hub) Close() {
+	h.stopWatch()
 	h.mu.Lock()
 	listeners := h.listeners
 	h.listeners = nil
@@ -259,6 +271,37 @@ func (h *Hub) Close() {
 	}
 	for _, rs := range sessions {
 		rs.end(EndClosedByHub)
+	}
+}
+
+// watchClock checks the hub's clock every RelayClockWatchInterval until
+// Close.
+func (h *Hub) watchClock() {
+	ticker := time.NewTicker(RelayClockWatchInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-h.watchCtx.Done():
+			return
+		case <-ticker.C:
+			h.checkClock()
+		}
+	}
+}
+
+// checkClock ends every agent's session with no refusal when the hub's
+// clock was set by RelayClockJumpMin or more since the last check. A
+// client's and a guest's session stay.
+func (h *Hub) checkClock() {
+	jump := h.clock.Jump()
+	if jump.Abs() < RelayClockJumpMin {
+		return
+	}
+	h.log("clock_set", "jump_s", strconv.FormatFloat(jump.Seconds(), 'f', 1, 64))
+	for _, rs := range h.LiveSessions() {
+		if rs.Role == RelayRoleAgent {
+			rs.end(EndClockSet)
+		}
 	}
 }
 
