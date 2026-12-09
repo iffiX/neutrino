@@ -27,6 +27,7 @@ from neutrino_agent.ai_tools.constants import (
 from neutrino_agent.modules.shared.unpacked_tree import (
     extract_archive,
     remove_tree,
+    replace_when_free,
     seal_tree,
 )
 
@@ -99,7 +100,7 @@ def install_copy(
         ) as stream:
             stream.write(version)
         remove_tree(target)
-        os.replace(staging, target)
+        replace_when_free(staging, target)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
     seal_tree(target)

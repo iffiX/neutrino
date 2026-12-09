@@ -124,7 +124,7 @@ def test_verify_passes_runs_the_recipes_command_and_reads_its_exit(monkeypatch):
         seen.append(command)
         return subprocess.CompletedProcess(command, 0 if "ok" in command else 1)
 
-    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr(package_module, "run_shell_command", fake_run)
 
     assert verify_passes("smbd -V ok") is True
     assert verify_passes("smbd -V") is False
@@ -138,10 +138,10 @@ def test_a_verify_command_has_120_seconds_and_600_right_after_an_install(
     timeouts: list = []
 
     def fake_run(command, **kwargs):
-        timeouts.append(kwargs["timeout"])
+        timeouts.append(kwargs["timeout_s"])
         return subprocess.CompletedProcess(command, 0)
 
-    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr(package_module, "run_shell_command", fake_run)
 
     assert verify_passes("claude.exe --version") is True
     assert verify_detail("claude.exe --version") == ""

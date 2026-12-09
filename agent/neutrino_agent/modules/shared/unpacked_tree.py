@@ -26,6 +26,7 @@ import stat
 import subprocess
 import tarfile
 import tempfile
+import time
 import zipfile
 
 from neutrino_agent.constants import (
@@ -36,6 +37,7 @@ from neutrino_agent.constants import (
     AGENT_ARTIFACT_KIND_ZIP,
 )
 from neutrino_agent.modules.shared.seven_zip import extract_embedded
+from neutrino_agent.platforms import win32
 
 # How long attaching, copying out of and detaching a disk image may take.
 DMG_STEP_TIMEOUT_S = 600
@@ -45,6 +47,10 @@ STAGING_PREFIX = ".unpack_"
 # and the most of its errors a failure names.
 ZSTD_COMMAND = ("zstd", "-dcq")
 ZSTD_ERROR_BYTES = 400
+# How often, and how far apart, a rename is tried while another process holds
+# a file in the tree.
+RENAME_BUSY_ATTEMPTS = 5
+RENAME_BUSY_WAIT_S = 1.0
 
 
 def extract_archive(path: str, kind: str, directory: str, *, member: str = "") -> None:
@@ -218,7 +224,7 @@ def unpack_into(path: str, kind: str, directory: str, *, member: str = "") -> No
     try:
         source = _unpacked_top(path, kind, staging, member)
         remove_tree(directory)
-        os.replace(source, directory)
+        replace_when_free(source, directory)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
     seal_tree(directory)
@@ -260,7 +266,7 @@ def unpack_beside(path: str, kind: str, directory: str, *, member: str = "") -> 
             elif os.path.lexists(target):
                 _unseal_file(target)
                 os.unlink(target)
-            os.replace(os.path.join(source, name), target)
+            replace_when_free(os.path.join(source, name), target)
             placed.append(target)
     finally:
         shutil.rmtree(staging, ignore_errors=True)
@@ -270,6 +276,28 @@ def unpack_beside(path: str, kind: str, directory: str, *, member: str = "") -> 
         else:
             _seal_file(target)
     return placed
+
+
+def replace_when_free(source: str, target: str) -> None:
+    """Rename a path over another, tried again while another process holds a file in it.
+
+    Args:
+        source: The path moved.
+        target: Where it goes.
+
+    Raises:
+        OSError: When the rename fails, the last try's error once a file
+            stayed held through every try.
+    """
+    for attempt in range(1, RENAME_BUSY_ATTEMPTS + 1):
+        try:
+            os.replace(source, target)
+            return
+        except OSError as error:
+            is_held = getattr(error, "winerror", None) == win32.ERROR_SHARING_VIOLATION
+            if not is_held or attempt == RENAME_BUSY_ATTEMPTS:
+                raise
+        time.sleep(RENAME_BUSY_WAIT_S)
 
 
 def make_staging(parent: str) -> str:

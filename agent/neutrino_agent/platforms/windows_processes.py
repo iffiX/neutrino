@@ -142,6 +142,21 @@ def lineage(entries: list, pid: int) -> list:
     return chain
 
 
+def end_tree(pid: int, table: "WindowsProcessTable | None" = None) -> None:
+    """End a process and every process it started.
+
+    Args:
+        pid: The process.
+        table: The process table; None reads the machine's.
+    """
+    table = table or WindowsProcessTable()
+    try:
+        entries = table.entries()
+    except OSError:
+        entries = []
+    table.end(process_tree(entries, [pid]) or [pid])
+
+
 def terminate_process(kernel32, pid: int) -> None:
     """End one process at once through ``TerminateProcess``.
 

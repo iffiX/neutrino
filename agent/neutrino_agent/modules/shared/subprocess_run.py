@@ -13,15 +13,20 @@ Not pure: runs commands.
 # agent still imports on the Python 3.9 that older Raspbian ships.
 from __future__ import annotations
 
+import contextlib
 import os
 import subprocess
 from dataclasses import dataclass
 
 from neutrino_agent.constants import AGENT_MODULE_OUTPUT_LIMIT_BYTES
+from neutrino_agent.platforms.windows_processes import end_tree
 
 RUN_TIMEOUT_S = 120
 # What stands for the words a bounded detail leaves out.
 DETAIL_ELLIPSIS = "... "
+# How long the output of a shell that ran out of time is read once it ended.
+SHELL_END_GRACE_S = 5
+IS_WINDOWS = os.name == "nt"
 
 
 @dataclass
@@ -118,6 +123,51 @@ def run(
             stderr=result.stderr,
         )
     return result
+
+
+def run_shell_command(
+    command: str,
+    *,
+    timeout_s: float,
+    env: "dict | None" = None,
+    is_text: bool = False,
+) -> subprocess.CompletedProcess:
+    """Run one shell command with its output kept, ending all it started once it runs out of time.
+
+    On Windows every process of the shell's tree ends with it.
+
+    Args:
+        command: The shell command.
+        timeout_s: How long it runs at most.
+        env: The whole environment it runs with; None is the agent's.
+        is_text: Whether its output is read as text rather than bytes.
+
+    Returns:
+        The completed process, both outputs captured.
+
+    Raises:
+        subprocess.TimeoutExpired: When it runs past the timeout, once it
+            and what it started ended.
+        OSError: When the shell cannot start.
+    """
+    process = subprocess.Popen(
+        command,
+        shell=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=is_text,
+        env=env,
+    )
+    try:
+        stdout, stderr = process.communicate(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        if IS_WINDOWS:
+            end_tree(process.pid)
+        process.kill()
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            process.communicate(timeout=SHELL_END_GRACE_S)
+        raise
+    return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
 
 
 def _run_reporting_start(

@@ -23,6 +23,7 @@ from neutrino_agent.constants import (
     AGENT_UPDATE_MSI_REBOOT_CODE,
 )
 from neutrino_agent.exceptions import InstallError, ModuleApplyError
+from neutrino_agent.modules.shared.subprocess_run import run_shell_command
 
 INSTALL_TIMEOUT_S = 1800
 COMMAND_TIMEOUT_S = 120
@@ -240,13 +241,8 @@ def run_shell(command: str, *, timeout_s: int = INSTALL_TIMEOUT_S) -> str:
         InstallError: If the step fails or times out.
     """
     try:
-        result = subprocess.run(
-            command,
-            shell=True,
-            capture_output=True,
-            text=True,
-            timeout=timeout_s,
-            env=_apt_env(),
+        result = run_shell_command(
+            command, timeout_s=timeout_s, env=_apt_env(), is_text=True
         )
     except (OSError, subprocess.SubprocessError) as error:
         raise InstallError(f"step could not run: {error}")

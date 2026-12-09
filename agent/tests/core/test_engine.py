@@ -346,10 +346,10 @@ def test_the_verify_after_an_install_has_600_seconds_and_logs_why_it_failed(
     codes = [7, 0]
 
     def fake_run(command, **kwargs):
-        timeouts.append(kwargs["timeout"])
+        timeouts.append(kwargs["timeout_s"])
         return subprocess.CompletedProcess(command, codes.pop(0), b"", b"still busy")
 
-    monkeypatch.setattr(package_module.subprocess, "run", fake_run)
+    monkeypatch.setattr(package_module, "run_shell_command", fake_run)
     engine = bare_engine(tmp_path=tmp_path)
     lines: list = []
 

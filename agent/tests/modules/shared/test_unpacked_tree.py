@@ -25,10 +25,12 @@ from neutrino_agent.modules.shared import unpacked_tree
 from neutrino_agent.modules.shared.unpacked_tree import (
     extract_archive,
     remove_tree,
+    replace_when_free,
     seal_tree,
     unpack_beside,
     unpack_into,
 )
+from neutrino_agent.platforms import win32
 
 
 def _tarball(path, members: dict) -> str:
@@ -431,3 +433,61 @@ def test_a_relative_link_is_judged_from_its_own_folder(tmp_path):
     outside = _linked_tarball(tmp_path / "outside.tar.gz", "../../../../../etc/passwd")
     with pytest.raises((ValueError, tarfile.TarError)):
         unpack_into(outside, "tar_gz", str(tmp_path / "other"))
+
+
+def held_rename(monkeypatch, failures: int, code: int = win32.ERROR_SHARING_VIOLATION):
+    """``os.replace`` failing its first calls as Windows does on a held file."""
+    real_replace = os.replace
+    calls: list = []
+    waits: list = []
+
+    def replace(source, target):
+        calls.append(os.path.basename(target))
+        if len(calls) <= failures:
+            error = PermissionError(13, "held by another process")
+            error.winerror = code
+            raise error
+        real_replace(source, target)
+
+    monkeypatch.setattr(unpacked_tree.os, "replace", replace)
+    monkeypatch.setattr(unpacked_tree.time, "sleep", waits.append)
+    return calls, waits
+
+
+def test_a_rename_held_by_another_process_is_tried_again(tmp_path, monkeypatch):
+    (tmp_path / "a").write_text("x")
+    calls, waits = held_rename(monkeypatch, failures=2)
+
+    replace_when_free(str(tmp_path / "a"), str(tmp_path / "b"))
+
+    assert (tmp_path / "b").read_text() == "x"
+    assert calls == ["b", "b", "b"]
+    assert waits == [unpacked_tree.RENAME_BUSY_WAIT_S] * 2
+
+
+def test_a_rename_held_through_every_try_or_refused_otherwise_fails(
+    tmp_path, monkeypatch
+):
+    (tmp_path / "a").write_text("x")
+    calls, waits = held_rename(monkeypatch, failures=99)
+
+    with pytest.raises(PermissionError):
+        replace_when_free(str(tmp_path / "a"), str(tmp_path / "b"))
+    assert len(calls) == unpacked_tree.RENAME_BUSY_ATTEMPTS
+    assert len(waits) == unpacked_tree.RENAME_BUSY_ATTEMPTS - 1
+
+    calls, waits = held_rename(monkeypatch, failures=1, code=5)
+    with pytest.raises(PermissionError):
+        replace_when_free(str(tmp_path / "a"), str(tmp_path / "b"))
+    assert (calls, waits) == (["b"], [])
+
+
+def test_an_unpack_whose_rename_is_held_a_moment_still_lands(tmp_path, monkeypatch):
+    archive = _tarball(tmp_path / "a.tar.gz", {"package/cli.js": b"js"})
+    calls, waits = held_rename(monkeypatch, failures=1)
+
+    unpack_beside(archive, "tar_gz", str(tmp_path / "gemini_cli"))
+
+    assert (tmp_path / "gemini_cli" / "cli.js").read_bytes() == b"js"
+    assert calls == ["cli.js", "cli.js"]
+    assert len(waits) == 1

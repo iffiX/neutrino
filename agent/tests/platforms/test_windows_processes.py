@@ -20,6 +20,7 @@ from neutrino_agent.platforms import win32
 from neutrino_agent.platforms.windows_processes import (
     WindowsProcessEntry,
     WindowsProcessTable,
+    end_tree,
     lineage,
     process_entries,
     process_tree,
@@ -259,3 +260,35 @@ def test_off_windows_no_parameter_is_read():
     assert WindowsProcessTable().command_line(4) == ""
     with pytest.raises(OSError):
         WindowsProcessTable().entries()
+
+
+class TreeTable:
+    def __init__(self, entries):
+        self._entries = entries
+        self.ended: list = []
+
+    def entries(self):
+        if self._entries is None:
+            raise OSError(5, "denied")
+        return self._entries
+
+    def end(self, pids):
+        self.ended.append(list(pids))
+
+
+def test_ending_a_tree_ends_the_process_and_all_it_started():
+    table = TreeTable(
+        [entry(4, 0, 1), entry(30, 4, 100), entry(31, 30, 101), entry(40, 4, 100)]
+    )
+
+    end_tree(30, table)
+
+    assert table.ended == [[30, 31]]
+
+
+def test_a_tree_the_table_cannot_read_ends_its_root_alone():
+    table = TreeTable(None)
+
+    end_tree(30, table)
+
+    assert table.ended == [[30]]

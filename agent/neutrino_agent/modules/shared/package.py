@@ -48,8 +48,10 @@ from neutrino_agent.constants import (
 )
 from neutrino_agent.exceptions import ModuleApplyError
 from neutrino_agent.modules.shared.git_tree import archive_tree
+from neutrino_agent.modules.shared.subprocess_run import run_shell_command
 from neutrino_agent.modules.shared.unpacked_tree import (
     remove_tree,
+    replace_when_free,
     unpack_beside,
     unpack_into,
 )
@@ -80,12 +82,8 @@ def verify_passes(command: str, environment: "dict | None" = None) -> bool:
     if not command:
         return False
     try:
-        result = subprocess.run(
-            command,
-            shell=True,
-            capture_output=True,
-            timeout=VERIFY_TIMEOUT_S,
-            env=_with_variables(environment),
+        result = run_shell_command(
+            command, timeout_s=VERIFY_TIMEOUT_S, env=_with_variables(environment)
         )
     except (OSError, subprocess.SubprocessError):
         return False
@@ -140,12 +138,8 @@ def verify_detail(
     if not command:
         return "no verify command"
     try:
-        result = subprocess.run(
-            command,
-            shell=True,
-            capture_output=True,
-            timeout=timeout_s,
-            env=_with_variables(environment),
+        result = run_shell_command(
+            command, timeout_s=timeout_s, env=_with_variables(environment)
         )
     except subprocess.TimeoutExpired:
         return f"no end within {timeout_s:g} seconds"
@@ -582,8 +576,8 @@ def swap_in(pairs: list) -> list:
                 os.chmod(parent, stat.S_IMODE(os.stat(parent).st_mode) | 0o700)
             if os.path.lexists(target):
                 remove_path(target + REPLACED_SUFFIX)
-                os.replace(target, target + REPLACED_SUFFIX)
-            os.replace(staged, target)
+                replace_when_free(target, target + REPLACED_SUFFIX)
+            replace_when_free(staged, target)
             swapped.append((target, staged))
     except OSError as error:
         error.swapped = swapped
@@ -601,7 +595,7 @@ def swap_back(pairs: list) -> None:
         remove_path(target)
         if os.path.lexists(target + REPLACED_SUFFIX):
             with contextlib.suppress(OSError):
-                os.replace(target + REPLACED_SUFFIX, target)
+                replace_when_free(target + REPLACED_SUFFIX, target)
 
 
 def drop_replaced(pairs: list) -> None:

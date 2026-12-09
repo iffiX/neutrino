@@ -10,6 +10,7 @@ from neutrino_agent.modules.shared.subprocess_run import (
     bounded_detail,
     command_detail,
     run,
+    run_shell_command,
     unit_state,
     units_journal,
 )
@@ -203,3 +204,67 @@ def test_words_with_no_short_lead_keep_their_end_alone():
     text = "y" * 300 + "\nlast words"
 
     assert bounded_detail(text, 40) == "... last words"
+
+
+class SlowShell:
+    """``subprocess.Popen`` standing in for a shell whose program outlives its time."""
+
+    def __init__(self, events: list):
+        self.pid = 4321
+        self.returncode = None
+        self._events = events
+        self._calls = 0
+
+    def communicate(self, timeout=None):
+        self._events.append(("communicate", timeout))
+        self._calls += 1
+        if self._calls == 1:
+            raise subprocess.TimeoutExpired("shell", timeout)
+        return b"", b""
+
+    def kill(self):
+        self._events.append(("kill", self.pid))
+
+
+def slow_shell(monkeypatch, *, is_windows: bool) -> list:
+    events: list = []
+    monkeypatch.setattr(subprocess_run, "IS_WINDOWS", is_windows)
+    monkeypatch.setattr(
+        subprocess_run.subprocess, "Popen", lambda *a, **k: SlowShell(events)
+    )
+    monkeypatch.setattr(
+        subprocess_run, "end_tree", lambda pid: events.append(("end_tree", pid))
+    )
+    return events
+
+
+def test_a_shell_command_answers_its_exit_and_both_outputs():
+    result = run_shell_command("echo out; echo said >&2; exit 3", timeout_s=10)
+
+    assert result.returncode == 3
+    assert result.stdout == b"out\n"
+    assert result.stderr == b"said\n"
+
+
+def test_a_shell_command_out_of_time_on_windows_ends_its_whole_tree(monkeypatch):
+    events = slow_shell(monkeypatch, is_windows=True)
+
+    with pytest.raises(subprocess.TimeoutExpired):
+        run_shell_command("antigravity.exe --version", timeout_s=600)
+
+    assert events == [
+        ("communicate", 600),
+        ("end_tree", 4321),
+        ("kill", 4321),
+        ("communicate", subprocess_run.SHELL_END_GRACE_S),
+    ]
+
+
+def test_a_shell_command_out_of_time_elsewhere_ends_the_shell(monkeypatch):
+    events = slow_shell(monkeypatch, is_windows=False)
+
+    with pytest.raises(subprocess.TimeoutExpired):
+        run_shell_command("sleep 900", timeout_s=120)
+
+    assert ("end_tree", 4321) not in events
+    assert ("kill", 4321) in events

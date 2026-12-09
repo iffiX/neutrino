@@ -20,6 +20,7 @@ DWORD = ctypes.c_uint32
 GENERIC_READ = 0x80000000
 GENERIC_WRITE = 0x40000000
 OPEN_EXISTING = 3
+ERROR_SHARING_VIOLATION = 32
 # As the unsigned value a c_void_p restype hands back.
 INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
 
