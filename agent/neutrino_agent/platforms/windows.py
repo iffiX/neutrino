@@ -265,9 +265,9 @@ def run_as_script(
 def session_script(directory: str) -> str:
     """The PowerShell script an account's session task runs.
 
-    It runs ``command.<n>.cmd`` in the folder with ``cmd.exe``, from 0 up,
-    each once it is there and the one before it has ended, until the task
-    is stopped.
+    It starts ``command.<n>.cmd`` in the folder with ``cmd.exe``, from 0
+    up, each once it is there, until the task is stopped. The agent writes
+    a command's script only after the one before it has ended.
 
     Args:
         directory: The account's folder of SYSTEM's.
@@ -281,7 +281,7 @@ def session_script(directory: str) -> str:
         "while ($true) {",
         f"    $command = '{folder}\\command.' + $n + '.cmd'",
         "    if (Test-Path -LiteralPath $command) {",
-        "        Start-Process -FilePath 'cmd.exe' -NoNewWindow -Wait `",
+        "        Start-Process -FilePath 'cmd.exe' -NoNewWindow `",
         "            -ArgumentList ('/d /c \"' + $command + '\"')",
         "        $n += 1",
         "    } else {",

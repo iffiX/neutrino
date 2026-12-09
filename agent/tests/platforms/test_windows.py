@@ -1926,8 +1926,8 @@ def test_the_session_script_runs_each_numbered_command_in_turn_then_waits(tmp_pa
     )
 
     assert log.read_text().splitlines() == [
-        f'cmd.exe /d /c "{tmp_path}\\command.0.cmd" True',
-        f'cmd.exe /d /c "{tmp_path}\\command.1.cmd" True',
+        f'cmd.exe /d /c "{tmp_path}\\command.0.cmd" False',
+        f'cmd.exe /d /c "{tmp_path}\\command.1.cmd" False',
         "sleep 50",
     ]
 
