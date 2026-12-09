@@ -175,6 +175,9 @@ def test_a_join_stores_the_binding_at_once_with_a_key_of_its_own():
         "hub_name": "",
         "gateway_url": "tcp://hub:8443",
         "gateway_urls": ["tcp://hub:8443", "tcp://10.0.0.1:8443"],
+        "ssh_relay_url": "",
+        "sakurafrp_url": "",
+        "openfrp_url": "",
         "hub_key": KEY,
         "private_key": binding["private_key"],
         "fingerprint": "",
@@ -497,6 +500,28 @@ def test_the_notes_write_the_addresses_onto_one_binding():
     first, second = enrollment.bindings()
     assert first["gateway_url"] == OVERLAY_URL
     assert first["gateway_urls"] == [LAN_URL, OVERLAY_URL]
+    assert second == SECOND
+
+
+def test_the_servers_addresses_are_kept_on_one_binding():
+    enrollment.add_binding(BINDING)
+    enrollment.add_binding(SECOND)
+
+    enrollment.note_server_urls(
+        "c1",
+        {
+            "ssh_relay_url": "tcp://relay.example:9443",
+            "sakurafrp_url": "",
+            "openfrp_url": "tcp://frp.example:30443",
+        },
+    )
+
+    first, second = enrollment.bindings()
+    assert (
+        first["ssh_relay_url"],
+        first["sakurafrp_url"],
+        first["openfrp_url"],
+    ) == ("tcp://relay.example:9443", "", "tcp://frp.example:30443")
     assert second == SECOND
 
 

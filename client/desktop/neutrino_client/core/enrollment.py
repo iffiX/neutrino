@@ -11,9 +11,10 @@ characters, which every handshake pins. A link whose ``role`` is not
 
 The bindings live in ``client.json`` in the person's own configuration
 directory, mode 0600, one per hub joined: ``{"bindings": [{id, name, hub_id,
-hub_name, gateway_url, gateway_urls, hub_key, private_key, token, ticket,
-is_pending, overlays, is_overlay_on, overlay_pick, is_auto_connect,
-paths_off, usage, test}], "exit_hub_id"}``,
+hub_name, gateway_url, gateway_urls, ssh_relay_url, sakurafrp_url,
+openfrp_url, hub_key, private_key, token, ticket, is_pending, overlays,
+is_overlay_on, overlay_pick, is_auto_connect, paths_off, usage, test}],
+"exit_hub_id"}``,
 ``ticket`` and ``is_pending`` only on a pending join. ``private_key`` is this
 client's own static key for the hub, made when the link is read. A join
 stores its binding at once, ``is_pending`` with the link's ``ticket``, no
@@ -21,7 +22,9 @@ token and an id of this machine's own; the session spends the ticket
 through the transport at the first address that answers, and the binding
 then holds the hub's id and token and no ticket. ``gateway_urls`` is every
 address the hub answers on, from the link and then from each ``state``
-frame; ``gateway_url`` is the one that last answered. ``overlays`` is how
+frame; ``gateway_url`` is the one that last answered. ``ssh_relay_url``,
+``sakurafrp_url`` and ``openfrp_url`` are the SSH relay's, SakuraFrp's and
+OpenFrp's address among them, from the last ``state``. ``overlays`` is how
 this machine joins each of the hub's virtual networks, the hub's preferred
 first, from the link and then from each ``state``: one provider's own fields
 each, the secret among them, which is why the file is 0600.
@@ -76,6 +79,9 @@ BINDING_KEYS = (
     "hub_name",
     "gateway_url",
     "gateway_urls",
+    "ssh_relay_url",
+    "sakurafrp_url",
+    "openfrp_url",
     "hub_key",
     "private_key",
     "fingerprint",
@@ -463,6 +469,20 @@ def note_urls(binding_id: str, gateway_urls: list) -> None:
         OSError: When the file cannot be written.
     """
     _note(binding_id, gateway_urls=clean_urls(gateway_urls))
+
+
+def note_server_urls(binding_id: str, server_urls: dict) -> None:
+    """Record the address of each server the hub's state names, on one binding.
+
+    Args:
+        binding_id: The binding the state arrived on.
+        server_urls: ``{ssh_relay_url, sakurafrp_url, openfrp_url}``, each
+            empty while the state names none.
+
+    Raises:
+        OSError: When the file cannot be written.
+    """
+    _note(binding_id, **{key: str(url) for key, url in server_urls.items()})
 
 
 def note_overlays(binding_id: str, overlays: list) -> None:

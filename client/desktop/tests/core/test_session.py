@@ -67,6 +67,7 @@ STATE = {"type": "state", "hash": "s1", "is_disabled": False, "services": HUB_SE
 PLATFORM = {"os": "linux", "family": "debian", "arch": "amd64"}
 HUB_URL = "tcp://192.168.1.2:8443"
 DIRECT_URL = "tcp://203.0.113.9:8443"
+RELAY_URL = "tcp://192.168.1.2:9443"
 
 
 def wait_for(condition, timeout_s: float = WAIT_S) -> bool:
@@ -360,6 +361,24 @@ def test_a_relay_address_is_ranked_as_the_relays_path(harness):
     assert {"address": "tcp://relay.example:9443", "path": "ssh_relay"} in dial[
         "candidates"
     ]
+    kept = enrollment.load_config()["bindings"][0]
+    assert kept["ssh_relay_url"] == "tcp://relay.example:9443"
+
+
+def test_a_relay_address_the_binding_keeps_is_ranked_before_any_state(config_path):
+    binding = dict(
+        BINDING,
+        gateway_url=HUB_URL,
+        gateway_urls=[HUB_URL, RELAY_URL],
+        ssh_relay_url=RELAY_URL,
+    )
+    bind(config_path, bindings=[binding])
+    made = Harness(enrollment.bindings()[0])
+    try:
+        dial = made.transport.next_command("dial")
+        assert {"address": RELAY_URL, "path": "ssh_relay"} in dial["candidates"]
+    finally:
+        made.close()
 
 
 def test_the_hub_switching_the_client_off_is_told_once(harness):

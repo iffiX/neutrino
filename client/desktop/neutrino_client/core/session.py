@@ -514,9 +514,6 @@ class ClientHubSession:
         self._overlay_host = ""
         self._overlay_provider = ""
         self._is_overlay_on = False
-        # The members of the state's ``urls`` that are a server's address,
-        # by the path each reaches the hub by.
-        self._server_urls: dict = {path: "" for path in CLIENT_SERVER_PATHS}
         if enrollment.is_legacy(binding):
             self._wait_reason = WAIT_JOIN_REFUSED
             self._wait_code = {"code": CODE_HUB_KEY_MISSING, "params": {}}
@@ -1705,19 +1702,14 @@ class ClientHubSession:
         is_moved = isinstance(urls, list) and self._note_urls(urls)
         if "overlays" in message:
             self._note_overlays(message.get("overlays"))
+        is_moved = self._note_server_urls(message) or is_moved
         is_disabled = bool(message.get("is_disabled"))
-        server_urls = {
-            path: str(message.get(f"{path}_url", "") or "")
-            for path in CLIENT_SERVER_PATHS
-        }
         with self._lock:
             self._services_list = [
                 dict(entry) for entry in services if isinstance(entry, dict)
             ]
             self._apps_list = _clean_apps(message.get("apps"))
             self._reached_through = str(message.get("reached_through", "") or "")
-            is_moved = is_moved or server_urls != self._server_urls
-            self._server_urls = server_urls
             self._is_panel_allowed = message.get("is_panel_allowed") is True
             self._terminals = clean_terminals(message.get("terminals", []))
             self._state_hash = str(message.get("hash", "") or "")
@@ -1919,12 +1911,15 @@ class ClientHubSession:
         """The path one stored address reaches the hub by.
 
         Returns:
-            ``ssh_relay``, ``sakurafrp`` or ``openfrp`` for the state's
+            ``ssh_relay``, ``sakurafrp`` or ``openfrp`` for the binding's
             ``<path>_url``, ``lan`` for an address inside a network this
             machine holds an address in, and ``direct`` for any other.
         """
         with self._lock:
-            server_urls = dict(self._server_urls)
+            server_urls = {
+                path: str(self._binding.get(f"{path}_url", "") or "")
+                for path in CLIENT_SERVER_PATHS
+            }
         for path, server_url in server_urls.items():
             if server_url and server_url.rstrip("/") == url:
                 return path
@@ -2113,6 +2108,30 @@ class ClientHubSession:
             self._log(f"could not record the hub's addresses: {error}")
             with self._lock:
                 self._binding["gateway_urls"] = previous
+        return True
+
+    def _note_server_urls(self, message: dict) -> bool:
+        """Write the state's address of each server onto the binding, when it changed.
+
+        Returns:
+            Whether any address differs from the binding's.
+        """
+        server_urls = {
+            f"{path}_url": str(message.get(f"{path}_url", "") or "")
+            for path in CLIENT_SERVER_PATHS
+        }
+        with self._lock:
+            previous = {key: self._binding.get(key, "") for key in server_urls}
+            if previous == server_urls:
+                return False
+            self._binding.update(server_urls)
+            binding_id = self._binding.get("id", "")
+        try:
+            enrollment.note_server_urls(binding_id, server_urls)
+        except OSError as error:
+            self._log(f"could not record the hub's server addresses: {error}")
+            with self._lock:
+                self._binding.update(previous)
         return True
 
     def _note_overlays(self, overlays) -> None:
