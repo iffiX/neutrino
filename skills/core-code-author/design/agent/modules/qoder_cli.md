@@ -41,17 +41,28 @@ seconds of its press, beside Grok Build's and MiniMax Code's, and left 172 MB.
 `qoder_cli/bin/qodercli`, `qodercli.cmd` on Windows, starts the running
 account's own `npm/node_modules/@qoder-ai/qodercli/bundle/qodercli.js` with
 the module's Node.js and sets nothing. Qoder CLI keeps its settings and
-sessions in the account's `~/.qoder`.
+sessions in the account's `~/.qoder`, `%USERPROFILE%\.qoder` on Windows.
+
+## The updater off in the account's settings
+
+Each `account {account}` step writes `general.enableAutoUpdate: false` into
+the account's `~/.qoder/settings.json`, as the account through
+`account_files.py` ([../module_template.md](../module_template.md), "What
+`modules/shared/` holds").
 
 | Rule | Reason |
 | --- | --- |
-| The launcher sets no switch for Qoder CLI's updater. | Qoder CLI has no variable for it. Its updater reads `general.enableAutoUpdate` in the account's `~/.qoder/settings.json`, which the module does not write, and takes the module's copy for an npm one by its `node_modules/@qoder-ai/qodercli/` path: its update runs `npm install -g` with the `npm` the account's `PATH` names, which installs into that npm's own prefix and never into the module's. |
+| The step reads the file, sets the one key and writes the file back whole, every other key and value as it was; a file that is not there is written holding the one key. A file that already holds the key `false` is not written. | Qoder CLI has no variable for its updater: it reads `general.enableAutoUpdate`, `true` where absent, from this file alone. The rest of the file is the person's. |
+| A file that is no JSON object, or whose `general` is no object, is left as it is, and the agent's log names it. A file holding comments is one, since Qoder CLI reads comments in it and Python's JSON reader does not. | A write would drop what the person wrote. |
+| Each `account {account}` step writes the key again, so a `true` the person set is `false` after the module's next task. | Each tool's own updater is off: the hub's version list is the one updater ([../module_install.md](../module_install.md), "Module versions"). With the key `true`, Qoder CLI's update runs `npm install -g` with the `npm` the account's `PATH` names, which installs into that npm's own prefix and never into the module's, and the account's `qodercli` would still be the module's copy. |
+| A failed read or write fails the step `apply_failed {detail}`. | The module promises the updater off. |
+| An uninstall leaves the file as it is, the key with it. | The file is the account's settings, which stay as the rest of `~/.qoder` does. |
 
 **The version moves in the hub.** The versions come from the `npm` feed of
 `@qoder-ai/qodercli`: its dotted versions, which leave the beta versions
 out.
 
-**The gateway is not wired.** The module writes no settings file.
+**The gateway is not wired.** The module writes no key of the gateway.
 
 **An uninstall keeps every account's own files.** Its line in the uninstall
 dialog is "Each account's settings and sessions in ~/.qoder stay, and so

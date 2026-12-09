@@ -452,7 +452,7 @@ the first failure in `APPLY_ORDER`.
 | `verify` | the method's presence check; a `hub` module's version is kept | `install_failed` |
 | `switch {version}` | the whole version switch: stage, stop, swap, `verify`, start ([module_install.md](agent/module_install.md), "Module versions") | `failed` |
 | `configure` | the runner's apply of the configuration | `failed` |
-| `account {account}` | one enabled account of a program run as an account, its preparation, its service written and started; Gitea's, Ollama's and ComfyUI's system account; one enabled account of a command line program, the module's copy put first on its `PATH` at its first enabling and the copy its shell runs read, as that account | `failed` |
+| `account {account}` | one enabled account of a program run as an account, its preparation, its service written and started; Gitea's, Ollama's and ComfyUI's system account; one enabled account of a command line program, the module's copy put first on its `PATH` at its first enabling, the copy its shell runs read, and Qoder CLI's updater switched off in its settings, as that account | `failed` |
 | `npm {account}` | the npm of CloudCLI, DeepSeek Harness, CodeBuddy Code, Grok Build, MiniMax Code or Qoder CLI for one account | `failed` |
 | `start`, `stop` | the runner's start or stop | `failed` |
 | `uninstall` | the module stopped, the hub's configuration removed, an install still running stopped ([modules/cloudcli.md](agent/modules/cloudcli.md), "An uninstall stops what still installs"), the software, `post_uninstall`, and the data where the recipe says | `failed` |
@@ -755,7 +755,7 @@ the kind chip").
 | Rule | Reason |
 | --- | --- |
 | The module's own copy, at the version the hub sets, is on the machine while the module is installed, whatever copies the accounts have, and its source chip reads Upstream. | Every enabled account runs the module's copy, and the module installs what the press names. |
-| The module's copy never updates itself. Its version moves in the hub, as every `hub` module's does ([agent/module_install.md](agent/module_install.md), "Module versions"), and the launcher sets what the program reads to leave its updater off. | The unpack is root's and read-only, and a program whose updater writes beside it in the account's home ends with a copy the hub never chose. |
+| The module's copy never updates itself. Its version moves in the hub, as every `hub` module's does ([agent/module_install.md](agent/module_install.md), "Module versions"), and the launcher sets what the program reads to leave its updater off, or, for a program that reads it from no variable, each `account {account}` step writes it into the account's own settings file as the account, as Qoder CLI's does ([agent/modules/qoder_cli.md](agent/modules/qoder_cli.md)). | The unpack is root's and read-only, and a program whose updater writes beside it in the account's home ends with a copy the hub never chose. |
 | Installing a command line program changes no account's AI tools switch. Its tab shows each account's switch as the account's form set it. | The switch is the person's choice per account, and one mechanism, the machine's AI tools setting, writes the gateway into the tools' files ([agent/ai_tools.md](agent/ai_tools.md)). |
 
 Terminal, Remote desktop and the SSH server install nothing: their platform
