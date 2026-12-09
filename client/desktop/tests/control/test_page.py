@@ -2827,6 +2827,19 @@ def test_each_use_is_graded_by_the_bounds_of_client_md():
     ]
 
 
+def test_the_test_offers_1_10_or_100_mb_per_path_and_10_at_first():
+    assert "const TEST_TRAFFIC_MB = [1, 10, 100];" in PAGE_JS
+    assert "const TEST_TRAFFIC_DEFAULT_MB = 10;" in PAGE_JS
+
+
+def test_the_loaded_round_trips_sit_on_the_paths_one_line_each_dot_ringed():
+    loaded = body_of("loadedChart")
+    assert loaded.count("{ kind: 'dot', at: loaded.") == 3
+    assert "dy" not in loaded and "marginTop" not in body_of("plotChart")
+    dot = PAGE_CSS.split(".plot_dot {")[1].split("}")[0]
+    assert "border: 2px solid var(--color-surface);" in dot
+
+
 def test_details_is_reached_from_hubs_and_its_back_arrow_returns_there():
     assert "return openTab === HUB_PAGE ? 'hubs' : '';" in body_of("backPage")
     back = body_of("drawBack")

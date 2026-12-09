@@ -1234,8 +1234,8 @@ const PATH_RESULTS = ['won', 'closed', 'no_answer', 'refused', 'overlay_off', 's
 // The steps a path of a running test goes through.
 const TEST_STAGES = ['waiting', 'handshake', 'idle', 'download', 'upload', 'done'];
 // The traffic a test may spend per path, in MB, and the first choice.
-const TEST_TRAFFIC_MB = [30, 100, 300];
-const TEST_TRAFFIC_DEFAULT_MB = 100;
+const TEST_TRAFFIC_MB = [1, 10, 100];
+const TEST_TRAFFIC_DEFAULT_MB = 10;
 // The features today's usage counts, in the order the core names them.
 const USAGE_FEATURES = ['apps', 'desktops', 'files', 'ai', 'terminals', 'panel'];
 // The bounds of What it suits, good then usable, per measure.
@@ -1251,8 +1251,6 @@ const FIT_TONES = { good: 'ok', usable: 'wait', poor: 'bad' };
 // The three colours of the charts' series, from the stylesheet.
 const SERIES = ['var(--color-series-1)', 'var(--color-series-2)', 'var(--color-series-3)'];
 const SERIES_QUIET = 'var(--color-text-muted)';
-// How far the three dots of one row of Round trip under load sit apart.
-const LOADED_DOT_OFFSET_PX = 5;
 // The room a bar leaves at its track's end for its bytes.
 const BAR_VALUE_ROOM_PX = 76;
 const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -1690,8 +1688,8 @@ function loadedChart(paths) {
       marks: [
         { kind: 'span', from: Math.min(...values), to: Math.max(...values) },
         { kind: 'dot', at: loaded.idle, color: SERIES[0] },
-        { kind: 'dot', at: loaded.download, color: SERIES[1], dy: -LOADED_DOT_OFFSET_PX },
-        { kind: 'dot', at: loaded.upload, color: SERIES[2], dy: LOADED_DOT_OFFSET_PX },
+        { kind: 'dot', at: loaded.download, color: SERIES[1] },
+        { kind: 'dot', at: loaded.upload, color: SERIES[2] },
       ],
       tip: [
         [SERIES[0], msText(loaded.idle), t('ui.test.idle')],
@@ -1860,7 +1858,6 @@ function plotChart(title, note, series, rows) {
         point.className = mark.kind === 'tick' ? 'plot_tick' : 'plot_dot';
         point.style.left = scale.at(mark.at) + '%';
         point.style.background = mark.color;
-        if (mark.dy) point.style.marginTop = mark.dy + 'px';
         track.appendChild(point);
       }
     }
