@@ -688,7 +688,17 @@ def test_a_list_that_leaves_the_default_out_is_refused(api, tmp_path):
     assert runtime.agent_sessions.pushes == []
 
 
-@pytest.mark.parametrize("module", ["claude_code", "codex", "opencode"])
+PROGRAM_TOOLS = {
+    "claude_code": "claude",
+    "codex": "codex",
+    "opencode": "opencode",
+    "grok_build": "grokbuild",
+    "minimax_code": "mcode",
+    "qoder_cli": "qoder",
+}
+
+
+@pytest.mark.parametrize("module", list(PROGRAM_TOOLS))
 def test_a_command_line_program_s_rows_carry_each_account_s_ai_tools_switch(
     api, module
 ):
@@ -696,7 +706,7 @@ def test_a_command_line_program_s_rows_carry_each_account_s_ai_tools_switch(
     row of the program's tool as its form set it, so a failed switch back
     reads as one."""
     client, runtime = api
-    tool = {"claude_code": "claude", "codex": "codex", "opencode": "opencode"}
+    tool = PROGRAM_TOOLS
     DeviceAccountStore(DesiredStateStore()).add(
         DEVICE,
         DeviceAccount(

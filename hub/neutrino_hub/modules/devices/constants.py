@@ -445,11 +445,14 @@ DEVICE_AI_TOOL_CONFIG_KEYS = {
     row: DEVICE_AI_OWN_CHOICES.get(row, (DEVICE_AI_MODEL_KEY,))
     for row in DEVICE_AI_CODING_TOOLS + DEVICE_AI_OTHER_APPS
 }
-# The row each command line program's tab reads its AI tools switch from.
+# The tool row each command line program's tab reads as the account's AI tools.
 DEVICE_AI_PROGRAM_TOOLS = {
     "claude_code": "claude",
     "codex": "codex",
     "opencode": "opencode",
+    "grok_build": "grokbuild",
+    "minimax_code": "mcode",
+    "qoder_cli": "qoder",
 }
 # The account switch of 0.6.4, and the rows a row with it on comes up with
 # on: on every account, and on the default account beside them.
