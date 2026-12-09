@@ -12,7 +12,9 @@ import pytest
 import build_sources
 from shared import install_script_stamp
 from shared.constants import (
+    PACKAGING_CLIENT_RELEASE_SITES,
     PACKAGING_CN_LEFT_OUT_PATHS,
+    PACKAGING_INSTALL_CLIENT_SITES_LINES,
     PACKAGING_INSTALL_EDITION_LINES,
     PACKAGING_INSTALL_SITES_LINES,
     PACKAGING_RELEASE_SITES,
@@ -23,7 +25,8 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def intl_tree(root: Path) -> Path:
-    """A tree holding every left-out path, the edition file and both scripts."""
+    """A tree holding every left-out path, the edition file and both scripts,
+    each with its three committed lines."""
     for relative in PACKAGING_CN_LEFT_OUT_PATHS:
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -37,7 +40,8 @@ def intl_tree(root: Path) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
             f"# a script\n{line.format(edition='intl')}\n"
-            f"{PACKAGING_INSTALL_SITES_LINES[relative].format(sites='')}\n",
+            f"{PACKAGING_INSTALL_SITES_LINES[relative].format(sites='')}\n"
+            f"{PACKAGING_INSTALL_CLIENT_SITES_LINES[relative].format(sites='')}\n",
             "utf-8",
         )
     (root / "EDITION").write_text("intl\n", encoding="utf-8")
@@ -67,8 +71,11 @@ def test_the_mainland_tree_holds_none_of_the_listed_paths(tmp_path):
     check_tree(root, "cn")
 
 
-def test_both_install_scripts_are_stamped_cn_with_the_cnb_site_alone(tmp_path):
-    """CNB serves the mainland tree's scripts, so they name the cn site."""
+def test_both_install_scripts_are_stamped_cn_with_the_cnb_site_and_every_client_site(
+    tmp_path,
+):
+    """CNB serves the mainland tree's scripts, so they take a hub or an agent
+    from the cn site alone, and a client from every site."""
     root = intl_tree(tmp_path)
 
     make_cn_tree(root)
@@ -81,7 +88,14 @@ def test_both_install_scripts_are_stamped_cn_with_the_cnb_site_alone(tmp_path):
         sites = install_script_stamp.sites_text(relative, PACKAGING_RELEASE_SITES["cn"])
         assert PACKAGING_INSTALL_SITES_LINES[relative].format(sites=sites) in lines
         assert "https://cnb.cool/" in sites
-        assert "https://github.com/" not in text
+        assert "https://github.com/" not in sites
+        every = install_script_stamp.sites_text(
+            relative, PACKAGING_CLIENT_RELEASE_SITES
+        )
+        assert PACKAGING_INSTALL_CLIENT_SITES_LINES[relative].format(sites=every) in (
+            lines
+        )
+        assert every.index("https://github.com/") < every.index("https://cnb.cool/")
 
 
 def test_the_mainland_readme_is_the_cnb_one_and_the_only_one(tmp_path):
@@ -165,7 +179,8 @@ def test_the_cn_archive_carries_no_upstream_source_of_a_left_out_feature():
 
 
 def test_both_archives_carry_the_source_of_the_pinned_cc_switch():
-    """The client's packages carry cc-switch-headless in both editions."""
+    """The client's packages carry cc-switch-headless, and both sites hold
+    them."""
     from shared.constants import (
         PACKAGING_CC_SWITCH_SOURCE_SHA256,
         PACKAGING_CC_SWITCH_UPSTREAM_VERSION,
