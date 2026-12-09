@@ -359,6 +359,19 @@ func (l *clientLink) roundNow() {
 	}
 }
 
+// hasPath reports whether the link's candidates still hold a path: a live
+// session on a path no candidate holds now moves to any round's winner.
+func (l *clientLink) hasPath(path string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, c := range l.candidates {
+		if c.Path == path {
+			return true
+		}
+	}
+	return false
+}
+
 func (l *clientLink) snapshot() (dialSettings, []candidate) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -480,7 +493,7 @@ func (l *clientLink) announce(live *PeerSession) {
 // returns the refusal that ended it, if any.
 func (l *clientLink) serveLive(live *PeerSession) *session.Refusal {
 	winners := make(chan *PeerSession, 1)
-	isRoundRunning := false
+	isRoundRunning, isRoundAgain := false, false
 	for {
 		select {
 		case <-l.ctx.Done():
@@ -496,6 +509,7 @@ func (l *clientLink) serveLive(live *PeerSession) *session.Refusal {
 			return refusal
 		case <-l.wake:
 			if isRoundRunning {
+				isRoundAgain = true
 				continue
 			}
 			isRoundRunning = true
@@ -506,10 +520,14 @@ func (l *clientLink) serveLive(live *PeerSession) *session.Refusal {
 			}()
 		case winner := <-winners:
 			isRoundRunning = false
+			if isRoundAgain {
+				isRoundAgain = false
+				l.roundNow()
+			}
 			if winner == nil {
 				continue
 			}
-			if !isBetter(winner, live) {
+			if !isBetter(winner, live) && l.hasPath(live.Path) {
 				winner.Close()
 				continue
 			}

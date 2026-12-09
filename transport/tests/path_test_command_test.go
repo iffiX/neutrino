@@ -102,6 +102,27 @@ func TestARoundNamesEveryCandidatesResult(t *testing.T) {
 	}
 }
 
+func TestALiveSessionMovesOffAPathNoCandidateHolds(t *testing.T) {
+	dir := shortTempDir(t)
+	hub := startHub(t, dir, freePort(t))
+	client, binding, psk := joinedClient(t, dir, hub, "t5", []map[string]any{{"address": hub.address(), "path": "lan"}})
+	client.python.waitEvent("session_open")
+	hello := map[string]any{"type": "hello", "protocol": knock.PROTOCOL, "role": "client", "id": binding, "name": "c", "software": "neutrino_client/0.7.0"}
+	client.python.frame(hello, "binding", binding)
+	hub.welcomeAs(t, knock.PROTOCOL)
+	client.python.waitFrame("welcome")
+
+	fields := map[string]any{"hub_key": hub.keyHex, "private_key": client.private, "psk": psk, "role": "client", "protocol": knock.PROTOCOL, "binding": binding, "candidates": []map[string]any{{"address": hub.address(), "path": "direct"}}}
+	if answer := client.python.command("dial", fields); answer["code"] != nil {
+		t.Fatalf("dial refused: %v", answer)
+	}
+	client.python.command("round", map[string]any{"binding": binding})
+	moved := client.python.waitEvent("session_open")
+	if moved["path"] != "direct" {
+		t.Fatalf("session_open %v", moved)
+	}
+}
+
 func TestAPathTestMeasuresAProbeBesideTheLiveSession(t *testing.T) {
 	dir := shortTempDir(t)
 	hub := startHub(t, dir, freePort(t))
