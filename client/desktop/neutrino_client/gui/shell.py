@@ -5,9 +5,11 @@ WebView2 on Windows and WKWebView on macOS, loads the page, registers the messag
 page's bridge adapter posts to, and puts an icon in the status area. The
 window is built in the language it is opened with; a language picked later
 reaches the page and the window title at once and the tray at the next start. The
-toolkit imports are guarded at call time, so a machine without one still
-imports the client, and opening the window there refuses with a typed code
-naming what to install.
+window opens at its default size cut to the screen and is never made smaller
+than its minimum. Each shell hands back a saver that asks where to save a
+file through the system's save dialog. The toolkit imports are guarded at
+call time, so a machine without one still imports the client, and opening
+the window there refuses with a typed code naming what to install.
 """
 
 from neutrino_client.constants import (
@@ -40,6 +42,26 @@ def window_size(work_width: int, work_height: int) -> tuple:
     return sizes[0], sizes[1]
 
 
+def save_chosen(path: str, text: str) -> str:
+    """Write a file where the save dialog pointed.
+
+    Args:
+        path: The path the person chose; empty when they cancelled.
+        text: The file's text.
+
+    Returns:
+        The path written, empty when the dialog was cancelled.
+
+    Raises:
+        OSError: When the file cannot be written.
+    """
+    if not path:
+        return ""
+    with open(path, "w", encoding="utf-8") as stream:
+        stream.write(text)
+    return path
+
+
 def open_shell_window(
     *,
     os_name: str,
@@ -54,6 +76,7 @@ def open_shell_window(
     on_push_ready=None,
     on_tray_ready=None,
     on_title_ready=None,
+    on_saver_ready=None,
 ):
     """Open the platform's window and block until its Quit ends the loop.
 
@@ -73,6 +96,10 @@ def open_shell_window(
             safe to call from any thread.
         on_title_ready: Called with a callable that sets the window title,
             safe to call from any thread.
+        on_saver_ready: Called with ``save(name, text)``, which asks where
+            to save through the system's save dialog, writes the file and
+            returns its path, empty when the person cancelled; it blocks
+            its caller, which must not be the window's own thread.
 
     Raises:
         GuiShellUnavailableError: When the platform has no shell, or its
@@ -93,6 +120,7 @@ def open_shell_window(
         on_push_ready=on_push_ready,
         on_tray_ready=on_tray_ready,
         on_title_ready=on_title_ready,
+        on_saver_ready=on_saver_ready,
     )
 
 

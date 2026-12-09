@@ -15,12 +15,14 @@ import json
 from neutrino_client import words
 from neutrino_client.constants import (
     CLIENT_DEFAULT_LANGUAGE,
+    CLIENT_GUI_WINDOW_MIN_HEIGHT,
+    CLIENT_GUI_WINDOW_MIN_WIDTH,
     CLIENT_TRAY_OPEN_LABEL_KEY,
     CLIENT_TRAY_QUIT_LABEL_KEY,
 )
 from neutrino_client.exceptions import GuiShellUnavailableError
 from neutrino_client.gui.bridge import GuiWindowApi
-from neutrino_client.gui.shell import window_size
+from neutrino_client.gui.shell import save_chosen, window_size
 from neutrino_client.gui.tray_windows import WindowsTrayIcon
 
 WEBVIEW2_RUNTIME = "the Microsoft Edge WebView2 Runtime"
@@ -39,6 +41,7 @@ def open_window(
     on_push_ready=None,
     on_tray_ready=None,
     on_title_ready=None,
+    on_saver_ready=None,
 ) -> None:
     """Open the window and block until Quit ends the loop.
 
@@ -59,6 +62,8 @@ def open_window(
             safe to call from any thread.
         on_title_ready: Called with a callable that sets the window title,
             safe to call from any thread.
+        on_saver_ready: Called with a callable that saves a file where the
+            system's save dialog points, from any thread but the window's.
 
     Raises:
         GuiShellUnavailableError: When the embedding library is not in this
@@ -77,6 +82,7 @@ def open_window(
         js_api=GuiWindowApi(bridge),
         width=width,
         height=height,
+        min_size=(CLIENT_GUI_WINDOW_MIN_WIDTH, CLIENT_GUI_WINDOW_MIN_HEIGHT),
         hidden=is_hidden,
     )
 
@@ -120,6 +126,15 @@ def open_window(
         on_tray_ready(tray.set_icon)
     if on_title_ready is not None:
         on_title_ready(window.set_title)
+    if on_saver_ready is not None:
+
+        def save_file(name: str, text: str) -> str:
+            chosen = window.create_file_dialog(
+                webview.FileDialog.SAVE, save_filename=name
+            )
+            return save_chosen(str(chosen[0]) if chosen else "", text)
+
+        on_saver_ready(save_file)
     try:
         webview.start(gui="edgechromium")
     finally:

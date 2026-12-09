@@ -273,6 +273,7 @@ def _open(os_name: str, resident, *, is_hidden: bool) -> int:
             on_push_ready=register_push,
             on_tray_ready=register_tray,
             on_title_ready=register_title,
+            on_saver_ready=resident.set_file_saver,
         )
     except GuiShellUnavailableError as error:
         print(wording.word_code(error.code, error.params), file=sys.stderr)

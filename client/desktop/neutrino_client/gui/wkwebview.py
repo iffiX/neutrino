@@ -21,11 +21,13 @@ import threading
 from neutrino_client import words
 from neutrino_client.constants import (
     CLIENT_DEFAULT_LANGUAGE,
+    CLIENT_GUI_WINDOW_MIN_HEIGHT,
+    CLIENT_GUI_WINDOW_MIN_WIDTH,
     CLIENT_TRAY_OPEN_LABEL_KEY,
     CLIENT_TRAY_QUIT_LABEL_KEY,
 )
 from neutrino_client.exceptions import GuiShellUnavailableError
-from neutrino_client.gui.shell import window_size
+from neutrino_client.gui.shell import save_chosen, window_size
 from neutrino_client.gui.tray_macos import MacosTrayIcon
 
 # The distributions the import guard names when the bindings are absent.
@@ -49,6 +51,7 @@ def open_window(
     on_push_ready=None,
     on_tray_ready=None,
     on_title_ready=None,
+    on_saver_ready=None,
 ) -> None:
     """Open the window and run the application loop until Quit ends it.
 
@@ -68,6 +71,8 @@ def open_window(
             icon, safe to call from any thread.
         on_title_ready: Called with a callable that sets the window title,
             safe to call from any thread.
+        on_saver_ready: Called with a callable that saves a file where the
+            system's save dialog points, from any thread but the window's.
 
     Raises:
         GuiShellUnavailableError: When pyobjc is not in this install.
@@ -95,6 +100,9 @@ def open_window(
         frame, _window_style(AppKit), AppKit.NSBackingStoreBuffered, False
     )
     window.setTitle_(title)
+    window.setContentMinSize_(
+        Foundation.NSMakeSize(CLIENT_GUI_WINDOW_MIN_WIDTH, CLIENT_GUI_WINDOW_MIN_HEIGHT)
+    )
     window.setReleasedWhenClosed_(False)
     window.setContentView_(view)
     window.center()
@@ -183,6 +191,26 @@ def open_window(
             on_main(window.setTitle_, text)
 
         on_title_ready(set_window_title)
+    if on_saver_ready is not None:
+
+        def save_file(name: str, text: str) -> str:
+            chosen = {"path": ""}
+            done = threading.Event()
+
+            def ask() -> None:
+                try:
+                    panel = AppKit.NSSavePanel.savePanel()
+                    panel.setNameFieldStringValue_(name)
+                    if panel.runModal() == AppKit.NSModalResponseOK:
+                        chosen["path"] = str(panel.URL().path())
+                finally:
+                    done.set()
+
+            on_main(ask)
+            done.wait()
+            return save_chosen(chosen["path"], text)
+
+        on_saver_ready(save_file)
     # macOS naps an app behind others that drew nothing lately, and a napped
     # app's timers run up to 10 seconds late. This local keeps the activity
     # held for as long as the loop runs.

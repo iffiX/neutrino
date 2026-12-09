@@ -37,13 +37,16 @@ CLIENT_ROOT = Path(__file__).resolve().parents[2]
 class FakeWebviewWindow:
     """A pywebview window that records what was done to it."""
 
-    def __init__(self, *, title, html, js_api, width, height, hidden):
+    def __init__(self, *, title, html, js_api, width, height, min_size, hidden):
         self.title = title
         self.html = html
         self.js_api = js_api
         self.width = width
         self.height = height
+        self.min_size = min_size
         self.is_hidden = hidden
+        self.dialogs = []
+        self.dialog_answer = None
         self.is_destroyed = False
         self.events = FakeWindowEvents()
         self.evaluated = []
@@ -62,6 +65,10 @@ class FakeWebviewWindow:
 
     def set_title(self, title: str) -> None:
         self.title = title
+
+    def create_file_dialog(self, dialog_type, *, save_filename=""):
+        self.dialogs.append((dialog_type, save_filename))
+        return self.dialog_answer
 
 
 class FakeWindowEvents:
@@ -85,20 +92,29 @@ class FakeEvent:
         return [handler() for handler in self.handlers]
 
 
+class FakeFileDialog:
+    SAVE = 30
+
+
 class FakeWebviewModule:
     """A pywebview stand-in that records the one window it is asked for."""
+
+    FileDialog = FakeFileDialog
 
     def __init__(self):
         self.windows = []
         self.started = []
 
-    def create_window(self, title, *, html, js_api, width, height, hidden=False):
+    def create_window(
+        self, title, *, html, js_api, width, height, min_size=(200, 100), hidden=False
+    ):
         window = FakeWebviewWindow(
             title=title,
             html=html,
             js_api=js_api,
             width=width,
             height=height,
+            min_size=min_size,
             hidden=hidden,
         )
         self.windows.append(window)
@@ -155,6 +171,7 @@ def test_each_platform_dispatches_to_its_own_shell(monkeypatch, os_name, module_
             "on_push_ready": None,
             "on_tray_ready": None,
             "on_title_ready": None,
+            "on_saver_ready": None,
         }
     ]
 
@@ -773,8 +790,12 @@ class FakeCocoaWindow(FakeNSObject):
         self.shows = 0
         self.hides = 0
         self.is_centered = False
+        self.min_size = ()
         FakeCocoaWindow.made.append(self)
         return self
+
+    def setContentMinSize_(self, size) -> None:
+        self.min_size = size
 
     def setTitle_(self, title: str) -> None:
         self.title = title
@@ -884,6 +905,8 @@ class FakeCocoaAppKit(FakeAppKit):
     NSViewWidthSizable = 2
     NSViewHeightSizable = 16
     NSTerminateNow = 1
+    NSModalResponseOK = 1
+    NSSavePanel = None
 
 
 class FakeProcessInfo:
@@ -913,6 +936,10 @@ class FakeFoundation:
     @staticmethod
     def NSMakeRect(x, y, width, height):
         return (x, y, width, height)
+
+    @staticmethod
+    def NSMakeSize(width, height):
+        return (width, height)
 
 
 class FakeWebKit:
@@ -1260,3 +1287,181 @@ def test_the_windows_window_fits_the_first_screen(monkeypatch):
 
     window = fake.windows[0]
     assert (window.width, window.height) == (976, 640)
+
+
+# --- the minimum size and the save dialog ---
+
+
+def test_the_linux_window_is_never_smaller_than_its_minimum(monkeypatch):
+    _glib, gtk = linux_toolkit(monkeypatch)
+
+    webkitgtk.open_window(title="t", html="<html>", bridge=None)
+
+    assert gtk.windows[0].min_size == (720, 480)
+
+
+def test_the_windows_window_is_never_smaller_than_its_minimum(monkeypatch):
+    fake = windows_toolkit(monkeypatch)
+
+    webview2.open_window(title="t", html="<html>", bridge=None)
+
+    assert fake.windows[0].min_size == (720, 480)
+
+
+def test_the_macos_window_is_never_smaller_than_its_minimum(monkeypatch):
+    macos_toolkit(monkeypatch)
+
+    wkwebview.open_window(title="t", html="<html>", bridge=None)
+
+    assert FakeCocoaWindow.made[0].min_size == (720, 480)
+
+
+class FakeNativeChooser:
+    """GTK's native file chooser, answering as a test sets it.
+
+    Attributes:
+        made: Every chooser opened.
+        answer: The file the person picks; empty cancels.
+    """
+
+    made: list = []
+    answer = ""
+
+    def __init__(self, title, parent, action):
+        self.title = title
+        self.parent = parent
+        self.action = action
+        self.name = ""
+        self.is_overwrite_asked = False
+        self.is_destroyed = False
+
+    @classmethod
+    def new(cls, title, parent, action, accept_label, cancel_label):
+        chooser = cls(title, parent, action)
+        cls.made.append(chooser)
+        return chooser
+
+    def set_do_overwrite_confirmation(self, flag: bool) -> None:
+        self.is_overwrite_asked = flag
+
+    def set_current_name(self, name: str) -> None:
+        self.name = name
+
+    def run(self) -> str:
+        return "accept" if FakeNativeChooser.answer else "cancel"
+
+    def get_filename(self) -> str:
+        return FakeNativeChooser.answer
+
+    def destroy(self) -> None:
+        self.is_destroyed = True
+
+
+class FakeChooserAction:
+    SAVE = "save"
+
+
+class FakeResponseType:
+    ACCEPT = "accept"
+
+
+def test_the_linux_saver_asks_through_the_native_chooser(monkeypatch, tmp_path):
+    _glib, gtk = linux_toolkit(monkeypatch)
+    gtk.FileChooserNative = FakeNativeChooser
+    gtk.FileChooserAction = FakeChooserAction
+    gtk.ResponseType = FakeResponseType
+    FakeNativeChooser.made = []
+    savers = []
+    webkitgtk.open_window(
+        title="t", html="<html>", bridge=None, on_saver_ready=savers.append
+    )
+    (save,) = savers
+    target = tmp_path / "chosen.json"
+
+    FakeNativeChooser.answer = str(target)
+    assert save("neutrino-path-test-2026-12-09.json", "{}\n") == str(target)
+    FakeNativeChooser.answer = ""
+    assert save("again.json", "{}\n") == ""
+
+    first = FakeNativeChooser.made[0]
+    assert (first.action, first.name, first.is_overwrite_asked) == (
+        "save",
+        "neutrino-path-test-2026-12-09.json",
+        True,
+    )
+    assert first.parent is gtk.windows[0] and first.is_destroyed
+    assert first.title == word(CLIENT_DEFAULT_LANGUAGE, "ui.test.export")
+    assert target.read_text() == "{}\n"
+
+
+def test_the_windows_saver_asks_through_pywebviews_save_dialog(monkeypatch, tmp_path):
+    fake = windows_toolkit(monkeypatch)
+    savers = []
+    webview2.open_window(
+        title="t", html="<html>", bridge=None, on_saver_ready=savers.append
+    )
+    (save,) = savers
+    window = fake.windows[0]
+    target = tmp_path / "chosen.json"
+
+    window.dialog_answer = (str(target),)
+    assert save("report.json", "{}") == str(target)
+    window.dialog_answer = None
+    assert save("report.json", "{}") == ""
+
+    assert window.dialogs == [(30, "report.json"), (30, "report.json")]
+    assert target.read_text() == "{}"
+
+
+class FakeURL:
+    def __init__(self, path: str):
+        self._path = path
+
+    def path(self) -> str:
+        return self._path
+
+
+class FakeSavePanel:
+    """AppKit's save panel, answering as a test sets it."""
+
+    made: list = []
+    answer = ""
+
+    @classmethod
+    def savePanel(cls):
+        panel = cls()
+        cls.made.append(panel)
+        return panel
+
+    def setNameFieldStringValue_(self, name: str) -> None:
+        self.name = name
+
+    def runModal(self) -> int:
+        return 1 if FakeSavePanel.answer else 0
+
+    def URL(self):
+        return FakeURL(FakeSavePanel.answer)
+
+
+def test_the_macos_saver_asks_through_the_save_panel_on_the_main_queue(
+    monkeypatch, tmp_path
+):
+    macos_toolkit(monkeypatch)
+    monkeypatch.setattr(FakeCocoaAppKit, "NSSavePanel", FakeSavePanel)
+    FakeSavePanel.made = []
+    savers = []
+    wkwebview.open_window(
+        title="t", html="<html>", bridge=None, on_saver_ready=savers.append
+    )
+    (save,) = savers
+    target = tmp_path / "chosen.json"
+    queued = len(FakeOperationQueue.blocks)
+
+    FakeSavePanel.answer = str(target)
+    assert save("report.json", "{}") == str(target)
+    FakeSavePanel.answer = ""
+    assert save("report.json", "{}") == ""
+
+    assert len(FakeOperationQueue.blocks) == queued + 2
+    assert [panel.name for panel in FakeSavePanel.made] == ["report.json"] * 2
+    assert target.read_text() == "{}"

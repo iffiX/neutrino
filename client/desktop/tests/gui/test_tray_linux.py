@@ -138,6 +138,7 @@ class FakeGtkWindow(FakeSignalled):
         super().__init__()
         self.title = kwargs.get("title", "")
         self.size = ()
+        self.min_size = ()
         self.icon_path = ""
         self.child = None
         self.shows = 0
@@ -149,6 +150,9 @@ class FakeGtkWindow(FakeSignalled):
 
     def set_default_size(self, width, height) -> None:
         self.size = (width, height)
+
+    def set_size_request(self, width, height) -> None:
+        self.min_size = (width, height)
 
     def set_icon_from_file(self, path) -> None:
         self.icon_path = path

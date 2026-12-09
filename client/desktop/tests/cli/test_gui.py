@@ -517,3 +517,20 @@ def test_a_resident_that_holds_the_machine_keeps_asking(
     assert asked == ["hold"]
     assert renewed == [1]
     assert residents.made[0].started == 1
+
+
+def test_the_windows_save_dialog_is_where_the_resident_saves(
+    platform, residents, monkeypatch
+):
+    def save(name, text):
+        return ""
+
+    def fake_shell(*, on_saver_ready, **rest):
+        on_saver_ready(save)
+
+    monkeypatch.setattr(gui_cli, "open_shell_window", fake_shell)
+
+    assert gui_cli.main() == 0
+
+    (resident,) = residents.made
+    assert resident.file_saver is save

@@ -23,12 +23,15 @@ from neutrino_client import words
 from neutrino_client.constants import (
     CLIENT_DEFAULT_LANGUAGE,
     CLIENT_DESKTOP_NAME,
+    CLIENT_GUI_SAVE_TITLE_KEY,
+    CLIENT_GUI_WINDOW_MIN_HEIGHT,
+    CLIENT_GUI_WINDOW_MIN_WIDTH,
     CLIENT_TRAY_OPEN_LABEL_KEY,
     CLIENT_TRAY_QUIT_LABEL_KEY,
     CLIENT_WEBKITGTK_ABIS,
 )
 from neutrino_client.exceptions import GuiShellUnavailableError
-from neutrino_client.gui.shell import window_size
+from neutrino_client.gui.shell import save_chosen, window_size
 from neutrino_client.gui.tray_linux import LinuxTrayIcon
 
 # The distribution packages the import guard names when neither ABI's C
@@ -52,6 +55,7 @@ def open_window(
     on_push_ready=None,
     on_tray_ready=None,
     on_title_ready=None,
+    on_saver_ready=None,
 ) -> None:
     """Open the window and run the GTK main loop until Quit ends it.
 
@@ -71,6 +75,8 @@ def open_window(
             safe to call from any thread.
         on_title_ready: Called with a callable that sets the window title,
             safe to call from any thread.
+        on_saver_ready: Called with a callable that saves a file where the
+            system's save dialog points, from any thread but the window's.
 
     Raises:
         GuiShellUnavailableError: When neither WebKit2 ABI is on the
@@ -85,6 +91,7 @@ def open_window(
     GLib.set_application_name(title)
     window = Gtk.Window(title=title)
     window.set_default_size(*window_size(*_work_area(window)))
+    window.set_size_request(CLIENT_GUI_WINDOW_MIN_WIDTH, CLIENT_GUI_WINDOW_MIN_HEIGHT)
     if icon_path:
         try:
             window.set_icon_from_file(icon_path)
@@ -171,6 +178,35 @@ def open_window(
             GLib.idle_add(window.set_title, text)
 
         on_title_ready(set_window_title)
+    if on_saver_ready is not None:
+
+        def save_file(name: str, text: str) -> str:
+            chosen = {"path": ""}
+            done = threading.Event()
+
+            def ask() -> bool:
+                try:
+                    dialog = Gtk.FileChooserNative.new(
+                        words.word(language, CLIENT_GUI_SAVE_TITLE_KEY),
+                        window,
+                        Gtk.FileChooserAction.SAVE,
+                        None,
+                        None,
+                    )
+                    dialog.set_do_overwrite_confirmation(True)
+                    dialog.set_current_name(name)
+                    if dialog.run() == Gtk.ResponseType.ACCEPT:
+                        chosen["path"] = dialog.get_filename() or ""
+                    dialog.destroy()
+                finally:
+                    done.set()
+                return False
+
+            GLib.idle_add(ask)
+            done.wait()
+            return save_chosen(chosen["path"], text)
+
+        on_saver_ready(save_file)
     Gtk.main()
 
 
