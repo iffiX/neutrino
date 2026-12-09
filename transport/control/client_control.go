@@ -242,7 +242,7 @@ func (c *ClientControl) joinOrLeave(line *LineConnection, parsed peerLine) {
 		candidates = append(candidates, candidate{Address: address})
 	}
 	for {
-		result := dialAtOnce(c.ctx, candidates, settings, nil)
+		result := dialAtOnce(c.ctx, candidates, settings, nil, nil)
 		refusal := result.refusal
 		var extra map[string]any
 		if refusal == nil {
@@ -392,7 +392,7 @@ func (l *clientLink) run() {
 			}
 		}
 		settings, candidates := l.snapshot()
-		result := l.round(settings, candidates)
+		result := l.round(settings, candidates, nil)
 		if l.ctx.Err() != nil {
 			return
 		}
@@ -448,8 +448,9 @@ func (l *clientLink) run() {
 
 // round dials one round with the link's settings, telling the client each
 // candidate's result once all ended, and dials it again at once at 4 when a
-// hub of 4 refused its number.
-func (l *clientLink) round(settings dialSettings, candidates []candidate) roundResult {
+// hub of 4 refused its number. accept is dialAtOnce's, nil for a round with
+// no live channel.
+func (l *clientLink) round(settings dialSettings, candidates []candidate, accept func(*PeerSession) bool) roundResult {
 	for {
 		serial := l.roundSerial.Add(1)
 		onPaths := func(results []candidateResult) {
@@ -458,7 +459,7 @@ func (l *clientLink) round(settings dialSettings, candidates []candidate) roundR
 			}
 			l.control.event(EventRoundPaths, map[string]any{"binding": l.binding, "candidates": results})
 		}
-		result := dialAtOnce(l.ctx, candidates, settings, onPaths)
+		result := dialAtOnce(l.ctx, candidates, settings, onPaths, accept)
 		previous, isAgain := withPrevious(result.refusal, settings)
 		if !isAgain {
 			return result
@@ -514,8 +515,11 @@ func (l *clientLink) serveLive(live *PeerSession) *session.Refusal {
 			}
 			isRoundRunning = true
 			settings, candidates := l.snapshot()
+			current := live
 			go func() {
-				result := l.round(settings, candidates)
+				result := l.round(settings, candidates, func(winner *PeerSession) bool {
+					return isBetter(winner, current) || !l.hasPath(current.Path)
+				})
 				winners <- result.session
 			}()
 		case winner := <-winners:
@@ -525,10 +529,6 @@ func (l *clientLink) serveLive(live *PeerSession) *session.Refusal {
 				l.roundNow()
 			}
 			if winner == nil {
-				continue
-			}
-			if !isBetter(winner, live) && l.hasPath(live.Path) {
-				winner.Close()
 				continue
 			}
 			old := live

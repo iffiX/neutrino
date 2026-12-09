@@ -247,6 +247,85 @@ func TestALiveSessionMovesOffAPathNoCandidateHolds(t *testing.T) {
 	}
 }
 
+func TestARoundBesideALiveChannelNamesItsWinnerWonOnlyWhenItTakesTheChannel(t *testing.T) {
+	cases := []struct {
+		name       string
+		livePath   string
+		candidates func(t *testing.T, hub *hubSide) []map[string]any
+		results    map[string]string
+		movedPath  string
+	}{
+		{
+			name:     "a winner no better than the live channel is closed",
+			livePath: "lan",
+			candidates: func(t *testing.T, hub *hubSide) []map[string]any {
+				return []map[string]any{
+					{"address": delayedForward(t, hub, 5*session.RoundBetterPathWait), "path": "lan"},
+					{"address": hub.address(), "path": "direct"},
+				}
+			},
+			results: map[string]string{"lan": "closed", "direct": "closed"},
+		},
+		{
+			name:     "a better winner is won and takes the channel",
+			livePath: "direct",
+			candidates: func(t *testing.T, hub *hubSide) []map[string]any {
+				return []map[string]any{
+					{"address": hub.address(), "path": "lan"},
+					{"address": delayedForward(t, hub, session.RoundBetterPathWait/4), "path": "direct"},
+				}
+			},
+			results:   map[string]string{"lan": "won", "direct": "closed"},
+			movedPath: "lan",
+		},
+	}
+	for index, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := shortTempDir(t)
+			hub := startHub(t, dir, freePort(t))
+			client, binding, psk := joinedClient(t, dir, hub, "t8"+itoa(index), []map[string]any{{"address": hub.address(), "path": c.livePath}})
+			client.python.waitEvent("session_open")
+			client.python.frame(map[string]any{"type": "hello", "protocol": knock.PROTOCOL, "role": "client", "id": binding, "name": "c", "software": "neutrino_client/0.7.0"}, "binding", binding)
+			hub.welcomeAs(t, knock.PROTOCOL)
+			client.python.waitFrame("welcome")
+
+			fields := map[string]any{"hub_key": hub.keyHex, "private_key": client.private, "psk": psk, "role": "client", "protocol": knock.PROTOCOL, "binding": binding, "candidates": c.candidates(t, hub)}
+			if answer := client.python.command("dial", fields); answer["code"] != nil {
+				t.Fatalf("dial refused: %v", answer)
+			}
+			client.python.command("round", map[string]any{"binding": binding})
+			seen := map[string]map[string]any{}
+			deadline := time.After(20 * time.Second)
+			for seen["round_paths"] == nil || (c.movedPath != "" && seen["session_open"] == nil) {
+				select {
+				case event := <-client.python.events:
+					seen[event["event"].(string)] = event
+				case <-deadline:
+					t.Fatalf("events seen: %v", seen)
+				}
+			}
+			results := map[string]string{}
+			for _, raw := range seen["round_paths"]["candidates"].([]any) {
+				candidate := raw.(map[string]any)
+				results[candidate["path"].(string)] = candidate["result"].(string)
+			}
+			for path, result := range c.results {
+				if results[path] != result {
+					t.Fatalf("results %v", results)
+				}
+			}
+			if c.movedPath == "" {
+				if seen["session_open"] != nil {
+					t.Fatalf("moved: %v", seen["session_open"])
+				}
+				client.python.noEvent("session_open", 500*time.Millisecond)
+			} else if seen["session_open"]["path"] != c.movedPath {
+				t.Fatalf("session_open %v", seen["session_open"])
+			}
+		})
+	}
+}
+
 func TestAPathTestMeasuresAProbeBesideTheLiveSession(t *testing.T) {
 	dir := shortTempDir(t)
 	hub := startHub(t, dir, freePort(t))

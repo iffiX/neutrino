@@ -25,8 +25,9 @@ type candidateResult struct {
 }
 
 // roundResult is what a round ends with: a session, or the refusal that
-// names why there is none, with the handshake's time where one completed,
-// and the best result of a round no candidate's handshake completed in.
+// names why there is none, or neither when accept turned the winner down,
+// with the handshake's time where one completed, and the best result of a
+// round no candidate's handshake completed in.
 type roundResult struct {
 	session       *PeerSession
 	refusal       *session.Refusal
@@ -60,7 +61,11 @@ type dialOutcome struct {
 // handshake completes or their DialTimeout ends, and onPaths receives every
 // candidate's result once all of them ended; the round's outcome returns
 // before that.
-func dialAtOnce(ctx context.Context, candidates []candidate, settings dialSettings, onPaths func([]candidateResult)) roundResult {
+//
+// With accept set, a round beside a live channel, the winner carries the
+// channel only when accept returns true for it. A winner turned down is
+// closed and named closed, and the round returns no session.
+func dialAtOnce(ctx context.Context, candidates []candidate, settings dialSettings, onPaths func([]candidateResult), accept func(*PeerSession) bool) roundResult {
 	ctx, cancel := context.WithTimeout(ctx, session.DialTimeout)
 	results := make(chan dialOutcome, len(candidates))
 	pending := make(map[int]bool, len(candidates))
@@ -145,9 +150,15 @@ func dialAtOnce(ctx context.Context, candidates []candidate, settings dialSettin
 	if betterPathWait != nil {
 		betterPathWait.Stop()
 	}
+	isTurnedDown := false
 	if winner != nil {
 		isDecided = true
-		collected[winnerIndex] = resultOf(candidates[winnerIndex], decidedBy, true)
+		isTurnedDown = accept != nil && !accept(winner)
+		collected[winnerIndex] = resultOf(candidates[winnerIndex], decidedBy, !isTurnedDown)
+		if isTurnedDown {
+			winner.Close()
+			winner = nil
+		}
 	}
 	finish := func(remaining int) {
 		for i := 0; i < remaining; i++ {
@@ -181,6 +192,7 @@ func dialAtOnce(ctx context.Context, candidates []candidate, settings dialSettin
 	switch {
 	case winner != nil:
 		decided.session = winner
+	case isTurnedDown:
 	case refusal != nil:
 		decided.refusal = refusal
 	case isUntrustedSeen:

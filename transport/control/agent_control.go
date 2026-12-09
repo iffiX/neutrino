@@ -265,7 +265,7 @@ func (a *AgentControl) joinOrLeave(line *LineConnection, parsed peerLine) {
 		a.answer(line, parsed.ID, refusal, nil)
 		return
 	}
-	result := dialAtOnce(a.ctx, candidatesOf(command.Addresses), settings, nil)
+	result := dialAtOnce(a.ctx, candidatesOf(command.Addresses), settings, nil, nil)
 	if result.refusal != nil {
 		a.answer(line, parsed.ID, result.refusal, nil)
 		return
@@ -385,7 +385,7 @@ func newAgentLink(control *AgentControl, settings dialSettings, addresses []stri
 func (l *agentLink) run() {
 	wait := newBackoff()
 	for l.ctx.Err() == nil {
-		result := dialAtOnce(l.ctx, candidatesOf(l.addresses), l.settings, nil)
+		result := dialAtOnce(l.ctx, candidatesOf(l.addresses), l.settings, nil, nil)
 		if l.ctx.Err() != nil {
 			return
 		}

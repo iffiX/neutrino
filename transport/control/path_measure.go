@@ -96,7 +96,7 @@ func (m *pathMeasure) runProbe() {
 	settings.protocol = knock.PROTOCOL
 	settings.isJoin = false
 	m.step(StageHandshake, 0)
-	round := dialAtOnce(m.link.ctx, m.command.Candidates, settings, nil)
+	round := dialAtOnce(m.link.ctx, m.command.Candidates, settings, nil, nil)
 	if round.session == nil {
 		m.answer["result"] = round.failure
 		if round.isHandshaken {
