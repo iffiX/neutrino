@@ -172,6 +172,17 @@ launch token and sets its cookie as 0.2.2-rc.5 does:
 | `modules/dsh/test_hooks.py`, the forwarder | A good token exchanged for DSH's cookie with the launch token of the current start's last `dsh web:` line, read from a faked journal on Linux and from the log file on macOS and Windows, under the browser's `Host` with no `Cookie` and no `Origin`, the browser given it under `cookie_name` and sent to the path without the token; a token that does not verify, has expired or was spent 401; `cookie_name` passed on renamed to DSH's name for the `Host`, every `dsh-auth-` cookie of the browser's dropped and a `dsh-auth-` cookie DSH sets renamed, the WebSocket included; a `token=` query on any path and `/connect` 401; neither 401; an exchange with no cookie, with another name or with no line of the current start 502; a restarted DSH's new token read at the next exchange. |
 | `modules/dsh/test_hooks.py`, the gateway | With a key: `.env`'s one line at mode 600 and the script run as the account for each of the four profiles with the provider, its models and their two numbers, and the model keys the record keeps from a take-out; no provider while `models` is empty; a new key stopping and starting the instance and new models or lengths restarting nothing; the record root's alone with the files and folders the agent made. The take-out at a switch off, a disabled account and an uninstall: the provider and the key's line handed to the script to take out and nothing else changed, the person's model keys the script reports kept in the record alone and handed back at the next write, a person's provider saved meanwhile kept, a file or a folder the agent made removed once it holds nothing else, and a write or a take-out that fails ending `dsh_gateway_failed`, the take-out keeping the record and an uninstall then removing nothing. |
 
+The command line programs Copilot CLI, Gemini CLI, pi and Antigravity CLI,
+and Kimi Code ([agent/modules/kimi_code.md](agent/modules/kimi_code.md)),
+owe these agent tests:
+
+| File | What its tests pin |
+| --- | --- |
+| `modules/shared/test_programs.py` | A launcher that starts the copy through the module's runtime, and quotes each value for its shell, on Linux, macOS and Windows; a file the module writes beside the launcher; `verify` run with every variable the launcher sets and the home folder; a copy with no `package.json` reading its version from the program once for each copy; one account let go of and put first on its own. |
+| `modules/<module>/test_config.py` and `test_hooks.py` of `copilot_cli`, `gemini_cli`, `pi` and `agy` | The program's path in the copy on each system, the launcher's variables, the home folder variable or none, Gemini CLI's Node.js and its system settings file. |
+| `modules/kimi_code/test_config.py` | Each instance's fields; the first problem refused by its code; the instance token and the cookie's key derived from the secret apart. |
+| `modules/kimi_code/test_hooks.py` | `kimi` with its update off through the shared runner of the command line programs, the account's `PATH` given back when an instance goes; the token written as the account, its folder 700 and the file 600, only when it differs; `kimi web` from the Linux template's environment and with its port and host on the command on macOS and Windows, no `--allowed-host` without a local name; a good token traded for the cookie and a redirect whose fragment hands the page the instance token, a bad one 401, the instance token as Bearer or subprotocol and a good cookie passed, everything else 401; the journal read from Kimi Code's own log as the account. |
+
 ## The client block
 
 The same shape under `client/desktop/tests/`:
@@ -310,6 +321,15 @@ hub tests, each in the file its source mirrors:
 | `modules/devices/test_manifests.py` | Each `uv_lock` digest equal to the sha256 of its lock beside the manifest; a `git-tree:` digest accepted on a `tar_gz` alone; a `hub` entry naming a `uv_lock` refused with `releases`; ComfyUI's entries `linux-amd64`, `linux-arm64`, `windows-amd64` and `darwin-arm64` with `min_version` 14, and none for an Intel Mac. |
 | `modules/devices/test_source_sets.py` | The `pytorch` set's sources and probe, and no variable. |
 | `web/routers/agent/test_module_comfyui.py` | The view's `torch_builds` of each platform, `idle_unload` `30m` while none is stored, and `set` refusing `body_invalid` for a build the machine's entry has no lock of and for an `idle_unload` outside the five. |
+
+Copilot CLI, Gemini CLI, pi, Antigravity CLI and Kimi Code owe these hub
+tests, each in the file its source mirrors:
+
+| File | What its tests pin |
+| --- | --- |
+| `modules/devices/test_manifests.py` | Each module's six platform entries: its tested version, each artifact's file, kind, digest and sources, its feed, and its `verify`; Gemini CLI's Node.js the release DeepSeek Harness pins, with `min_version` 13.5 on macOS; Kimi Code's two sources and its `web_share`. |
+| `modules/devices/test_module_table.py` | The rows in order with their kinds and kind chips, Kimi Code's sealed secret, its entry and `has_launcher`, and the launcher modules in table order. |
+| `web/routers/agent/test_module_instances.py` | Kimi Code among an account's `programs` while its `want` is not `absent`; the row of each of the four programs of the account's tool; no AI tools state on the rows of Kimi Code. |
 
 DeepSeek Harness ([agent/modules/dsh.md](agent/modules/dsh.md)) owes these
 hub tests, each in the file its source mirrors:

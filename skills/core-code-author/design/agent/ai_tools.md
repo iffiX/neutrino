@@ -221,10 +221,10 @@ The switch back runs in this order, as the account:
    own that a kept file absent before was put in, is taken away once it is
    empty, OpenCode's `~/.config` among them.
 5. A tool whose file a module of the machine also writes into, Qoder CLI's
-   `settings.json`, gets the module's settings written into it again, as
-   the account, while the module is installed and enables the account
-   ([modules/qoder_cli.md](modules/qoder_cli.md), "The updater off in the
-   account's settings"). A write that fails is in the agent's log, and the
+   `settings.json` and Gemini CLI's, gets the module's settings written
+   into it again, as the account, while the module is installed and enables
+   the account ([modules/qoder_cli.md](modules/qoder_cli.md), "The updater off
+   in the account's settings", [modules/gemini_cli.md](modules/gemini_cli.md)). A write that fails is in the agent's log, and the
    switch back stands.
 
 | Rule | Reason |

@@ -42,7 +42,7 @@ never to the agent.
 hub's pages, in the agent, and in the client:
 
 - **Modules** are software the hub administers on a machine: Samba, Gitea,
-  Ollama, ComfyUI, Podman, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, and the two the
+  Ollama, ComfyUI, Podman, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi, Antigravity CLI, and the two the
   agent's own package carries, Terminal, Remote desktop and the SSH server, of the kinds
   in "The kinds of module". The hub says what is wanted and sends
   the bytes; the agent observes, installs and configures. A device's Modules
@@ -124,7 +124,7 @@ module's actual state equal its `want`:
 | `stopped` | the package is present, the configuration is applied, the unit is stopped |
 | `running` | the package is present, the configuration is applied, the unit is active |
 
-A command line program, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code or Qoder CLI, has no unit ("The kinds of
+A command line program, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi or Antigravity CLI, has no unit ("The kinds of
 module"). Its `want` is `absent` or `running`, and `running` means that the
 module's copy is on the machine and each enabled account's `PATH` names its
 launcher folder first ("Parallel, never take over"). Its **Install** writes
@@ -146,8 +146,8 @@ before it runs and lets them go when it ends ("Step locks"). A newer entry
 for a module whose task runs replaces the plan at the next step boundary.
 `APPLY_ORDER` is the order tasks are made in and rows and the state error
 are read in: the file share, Terminal, the SSH server, Gitea, Ollama, ComfyUI, Containers,
-Hermes WebUI, Ayakaleaf, AstrBot, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Claude Code,
-Codex, OpenCode, Grok Build, MiniMax Code, Qoder CLI, SiYuan, Remote desktop. A module whose task has not run its first step, since that
+Hermes WebUI, Ayakaleaf, AstrBot, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, Claude Code,
+Codex, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi, Antigravity CLI, SiYuan, Remote desktop. A module whose task has not run its first step, since that
 step waits for a step lock, reads `queued` with the lock's code. A module
 whose task installs it or switches its version reads `installing` until the
 task ends, one whose task uninstalls it reads `uninstalling`, and a read of
@@ -166,7 +166,7 @@ A module installed is a service: **Start** starts it and **Stop** stops it,
 whatever instances it has. An account, a share, a setting and **Configure**
 never start one. Terminal, Remote desktop and the SSH server have no **Start**
 or **Stop**: their panel's apply runs them. Codex, Claude Code, OpenCode,
-Grok Build, MiniMax Code and Qoder CLI are command line programs, which a person runs from a shell: their tab has no
+Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi and Antigravity CLI are command line programs, which a person runs from a shell: their tab has no
 **Start** or **Stop**, the routes refuse both `module_not_service {module}`,
 and **Install** and their panel's apply make them ready for each enabled
 account. **Install** on a module that
@@ -184,7 +184,7 @@ that before it starts anything:
 | The file share's **Stop** stops the SMB server on every system and on a person's Samba too: `smbd` and `nmbd` on Linux, `LanmanServer` on Windows and `com.apple.smbd` on macOS. On every system a **Stop** of the person's server, on a machine whose record keeps nothing of it and on a row that does not read running, leaves the server as it is, and Containers' **Stop** leaves a person's `podman.socket` and `podman.service` the same way ([agent/modules/containers.md](agent/modules/containers.md), "A person's Podman on Linux"). An **Uninstall** puts it back as the first **Start** found it ([agent/modules/file_share.md](agent/modules/file_share.md), "A person's Samba and the module's, on Linux", "Windows and macOS"). | The module is a service, and **Stop** stops it. A join adopts a server that does not run `stopped` and changes nothing on the machine: on the lab's Fedora 42 the join's stop disabled the `podman.socket` the person had enabled for the next boot. |
 | An apply of a module's configuration on the panel writes no `want`, on a module reading `installed` or `stopped` and on one with no `want` at all: the enabled accounts of the account layer, the file share's folder shares and Containers' Run settings among them. On a module with no `want` that reads `running` right then, the apply writes `running`, since that records what already runs. The change takes effect at the next **Start** ([protocol.md](protocol.md), "The modules section, one entry per module"). On a running module it takes effect at once, starting that one instance or reloading. | A module starts only on a **Start**. |
 | On Windows every scheduled task a module's **Stop** stops is disabled with `Disable-ScheduledTask`, and **Start** runs `Enable-ScheduledTask` before it starts the task; a service a module made, Gitea's, gets the start type `disabled` at **Stop** and `auto` at **Start**. | A task triggered at startup runs at boot until it is disabled, and a service of start type `auto` starts at boot. |
-| The account service layer holds the disable and the enable for every program run as an account: VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, SiYuan, the SSH server's instances and Containers' keeper ([module_template.md](agent/module_template.md), "The run"). | One place for every account service, on every system. |
+| The account service layer holds the disable and the enable for every program run as an account: VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, SiYuan, the SSH server's instances and Containers' keeper ([module_template.md](agent/module_template.md), "The run"). | One place for every account service, on every system. |
 | A stopped module's forwarder does not listen, after its **Stop**, after Containers' **Stop** and after a restart of the agent. Each instance's record keeps the stopped mark, and its forwarder comes back at the module's **Start** with the same port. Containers' `stop` step marks each container module's record the same way, and the state that starts Containers again plans the start of each one whose `want` is `running`. | A forwarder in front of a stopped page holds its port for nothing. In the lab 3101 and 3102 came back at a reboot, and 8787 and 8900 stayed after Containers' **Stop**. |
 
 **The agent is handed conclusions, never a table to search.** The recipes it
@@ -486,8 +486,9 @@ that can pass 30 seconds by the lab's times:
 | AstrBot | `wait_module podman`, `pull astrbot`, `verify`, `settings`, `render`, `start`, `first_start` | `pull astrbot` 77 seconds on Linux and 198 on Windows, `first_start` 50 seconds on Windows |
 | VS Code, code-server, Codeg, SiYuan | `artifact <name>` per archive, `verify`, `configure`, then `account {account}` per enabled account | an archive, up to 42 seconds for Codeg's |
 | CloudCLI, DeepSeek Harness, CodeBuddy Code | the same, with `npm {account}` before each `account {account}` | `npm`, 2 to 3.5 minutes on Linux for CloudCLI and 40 seconds for DeepSeek Harness |
-| Codex, Claude Code, OpenCode | `artifact <name>` and `verify` while the module's copy is missing, `configure`, then `account {account}` per enabled account | the tarball, 127 MiB for Claude Code, 164 MiB for Codex and 75.5 MiB for OpenCode on Linux amd64 |
+| Codex, Claude Code, OpenCode, Copilot CLI, Gemini CLI, pi, Antigravity CLI | `artifact <name>` and `verify` while the module's copy is missing, `configure`, then `account {account}` per enabled account | the tarball, 127 MiB for Claude Code, 164 MiB for Codex and 75.5 MiB for OpenCode on Linux amd64; Copilot CLI's `verify` unpacks its 357 MB once ([modules/copilot_cli.md](agent/modules/copilot_cli.md)) |
 | Grok Build, MiniMax Code, Qoder CLI | `artifact node` and `verify` while the module's Node.js is missing, `configure`, then `npm {account}` and `account {account}` per enabled account | `npm` |
+| Kimi Code | `artifact kimi`, `verify`, `configure`, then `account {account}` per enabled account, which also puts `kimi` first on the account's `PATH` | the tarball, 62 MiB on Linux amd64 |
 
 Gitea's `account` is a step apart from its `configure`, so `system_accounts`
 is held for the one command that makes the account and not for Gitea's
@@ -719,7 +720,7 @@ On macOS the line names `$HOME/Library/Application Support/Neutrino/agent/env.sh
 | fish gets a line and `env.fish` of its own, at the end of `config.fish`. | fish reads no `sh` script, and a file in `conf.d/` runs before `config.fish`, where no line can be moved after the person's. |
 | A file that is missing is made with the line alone, and a file whose last byte is no newline gets one before the line. `program_path.json` under the state root keeps, per account and per file, whether the module made the file and whether it added the newline, and removing the line removes those too. | Each file is then byte for byte what it was. |
 | Every read and write of the account's files runs as the account, and a startup file is written in place. | A link in the account's home cannot point the agent at a file of root's, and a startup file that is a link into the person's own dotfiles stays a link. |
-| The line and `env.sh` are the account's and shared by every command line program and CodeBuddy Code. The first program enabled writes them, each program writes `env.sh` again with the folders it names, and the last one let go removes them. `program_path.json` records, per account, the programs `env.sh` names and the files the line is in. | One file and one line serve every program, and the files the line went in are removed from even after the login shell changed. |
+| The line and `env.sh` are the account's and shared by every command line program, CodeBuddy Code and Kimi Code. The first program enabled writes them, each program writes `env.sh` again with the folders it names, and the last one let go removes them. `program_path.json` records, per account, the programs `env.sh` names and the files the line is in. | One file and one line serve every program, and the files the line went in are removed from even after the login shell changed. |
 | The account's Neutrino tree and its own folders are removed with `env.sh` when nothing else is in them. A folder above the tree, `~/.local/share`, `~/.local` or `~/.config/fish`, stays, whether the module made it or not ([agent/module_install.md](agent/module_install.md), "What an uninstall removes"). | A shared folder may have been taken into use by anything since. |
 
 ## The kinds of module
@@ -737,9 +738,9 @@ linked from the table.
 | carried by the agent | [Terminal](agent/modules/terminal.md), [Remote desktop](agent/modules/remote_desktop.md), which also detects a person's own AnyDesk and TeamViewer, and the [SSH server](agent/modules/ssh_server.md), the agent's own Go program run once per enabled account | `agent`, on every system | the module's own applier per system; the SSH server's instances through the account service layer |
 | software the module configures | [File share](agent/modules/file_share.md), [Containers](agent/modules/containers.md) | `system`; on Windows and macOS the file share's SMB server is `builtin`, and Containers is `hub` | the module's own applier; for Containers on Windows and macOS, inside a Podman machine of one account |
 | a service with a system account of its own | [Gitea](agent/modules/gitea.md), [Ollama](agent/modules/ollama.md), [ComfyUI](agent/modules/comfyui.md) | `hub` | the account and the service the module makes, in the publisher's layout on every system; ComfyUI's forwarder in front of its page |
-| a program run as a person's account | [VS Code](agent/modules/vscode.md), [code-server](agent/modules/code_server.md), [CloudCLI](agent/modules/cloudcli.md), [Codeg](agent/modules/codeg.md), [DeepSeek Harness](agent/modules/dsh.md), [SiYuan](agent/modules/siyuan.md) | `hub`, each archive unpacked and sealed under `agent/<module>/<directory>/` | one account service per enabled account, the forwarder in front of it, one app per running instance |
+| a program run as a person's account | [VS Code](agent/modules/vscode.md), [code-server](agent/modules/code_server.md), [CloudCLI](agent/modules/cloudcli.md), [Codeg](agent/modules/codeg.md), [DeepSeek Harness](agent/modules/dsh.md), [Kimi Code](agent/modules/kimi_code.md), [SiYuan](agent/modules/siyuan.md) | `hub`, each archive unpacked and sealed under `agent/<module>/<directory>/` | one account service per enabled account, the forwarder in front of it, one app per running instance; Kimi Code's command also first on each enabled account's `PATH` |
 | container images | [Hermes WebUI](agent/modules/hermes_webui.md), [Ayakaleaf](agent/modules/ayakaleaf.md), [AstrBot](agent/modules/astrbot.md) | `container`, pulled by the Containers module's Podman | hub containers on the Containers module, which the module needs |
-| a command line program per account | [Codex](agent/modules/codex.md), [Claude Code](agent/modules/claude_code.md), [OpenCode](agent/modules/opencode.md), [Grok Build](agent/modules/grok_build.md), [MiniMax Code](agent/modules/minimax_code.md), [Qoder CLI](agent/modules/qoder_cli.md) | `hub`, the module's own copy unpacked and sealed under `agent/<module>/<directory>/`, or for Grok Build, MiniMax Code and Qoder CLI the module's Node.js there and each account's own copy installed by npm | nothing runs until a person runs the program: each enabled account's `PATH` reaches the module's copy first |
+| a command line program per account | [Codex](agent/modules/codex.md), [Claude Code](agent/modules/claude_code.md), [OpenCode](agent/modules/opencode.md), [Grok Build](agent/modules/grok_build.md), [MiniMax Code](agent/modules/minimax_code.md), [Qoder CLI](agent/modules/qoder_cli.md), [Copilot CLI](agent/modules/copilot_cli.md), [Gemini CLI](agent/modules/gemini_cli.md), [pi](agent/modules/pi.md), [Antigravity CLI](agent/modules/agy.md) | `hub`, the module's own copy unpacked and sealed under `agent/<module>/<directory>/`, or for Grok Build, MiniMax Code and Qoder CLI the module's Node.js there and each account's own copy installed by npm | nothing runs until a person runs the program: each enabled account's `PATH` reaches the module's copy first |
 
 Each module's kind chip, install method and the accounts it serves are one
 table, [agent/accounts.md](agent/accounts.md), "Which modules serve which
@@ -793,8 +794,8 @@ runs as root, SYSTEM on Windows: installs, system services, Containers, the
 SMB server and the remote desktop service. The account layer runs as one of
 the machine's own accounts, each process being that account and nothing
 more: the terminal, the SSH server, VS Code, code-server, CloudCLI, Codeg,
-DeepSeek Harness, CodeBuddy Code, SiYuan, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code,
-Qoder CLI, the AI tools and the account's file share.
+DeepSeek Harness, CodeBuddy Code, Kimi Code, SiYuan, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code,
+Qoder CLI, Copilot CLI, Gemini CLI, pi, Antigravity CLI, the AI tools and the account's file share.
 
 The available accounts, the machine's default account, which modules serve
 several accounts, one or none, and what follows each account's AI tools rows
@@ -854,7 +855,7 @@ protocol:
 | the desktop is shared | the RustDesk direct port the `desktop` section reports |
 | the Gitea module reports its URL | that URL's port, and `ssh_listen_port`, its own SSH server's |
 | the Ollama module reads `installed`, `stopped` or `running` and its details name its port, the module's own server or a person's ([modules/ollama.md](agent/modules/ollama.md)) | 11434 |
-| a VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code or SiYuan instance is configured | the instance's port |
+| a VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code or SiYuan instance is configured | the instance's port |
 | the ComfyUI module is configured ([modules/comfyui.md](agent/modules/comfyui.md)) | its forwarder's port |
 | an instance of the SSH server runs | the instance's port |
 | a container module with a page, Hermes WebUI, Ayakaleaf or AstrBot, is configured | its forwarder's port |
@@ -902,8 +903,9 @@ connection"), and each also answers the agent's dial on loopback:
 | RustDesk's direct port | every address, as RustDesk opens it; the share is declared once the port answers on `127.0.0.1` |
 | a Podman container's published port | every address, or the one address it is published on, which the agent dials; on Windows `127.0.0.1` alone, through WSL's forwarding from the Podman machine, and on macOS where Podman's forwarder listens, `127.0.0.1` among them |
 | VS Code | `127.0.0.1` alone |
-| the CloudCLI, code-server, Codeg, DeepSeek Harness, CodeBuddy Code and SiYuan forwarders | `127.0.0.1` alone, in front of CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code and SiYuan on loopback and code-server on its account's socket |
+| the CloudCLI, code-server, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code and SiYuan forwarders | `127.0.0.1` alone, in front of CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code and SiYuan on loopback and code-server on its account's socket |
 | DeepSeek Harness | `127.0.0.1` alone, at the page port the agent picks, behind its launch token ([modules/dsh.md](agent/modules/dsh.md), "The forwarder trades a token for DSH's own login") |
+| Kimi Code | `127.0.0.1` alone, at the page port the agent picks, its API behind the token the agent writes in the account's home ([modules/kimi_code.md](agent/modules/kimi_code.md), "The token and the fence") |
 | SiYuan's kernel | `127.0.0.1` alone, at the port the agent picks and at 6806 while that is free, both behind its access code ([modules/siyuan.md](agent/modules/siyuan.md)) |
 | the Hermes WebUI, Ayakaleaf and AstrBot forwarders | `127.0.0.1` alone, each in front of its page's port published on loopback ([modules/hermes_webui.md](agent/modules/hermes_webui.md), [modules/ayakaleaf.md](agent/modules/ayakaleaf.md), [modules/astrbot.md](agent/modules/astrbot.md)) |
 
@@ -1000,7 +1002,7 @@ The agent is root, so reaching down to an account is `runuser -u <account>
 that follow and in no other. One is the seat
 whose desktop is shared, whose RustDesk configuration lives in that
 account's own session. Another is the programs run as an account, VS Code,
-code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code and SiYuan, whose instances the account service layer,
+code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code and SiYuan, whose instances the account service layer,
 `modules/shared/account_service/`, starts through the system's own service
 manager: a systemd unit with `User=` on Linux, a LaunchDaemon with
 `UserName` on macOS, and on Windows a scheduled task registered with the
@@ -1086,8 +1088,8 @@ system carries, with nothing to install or uninstall; there, any other
 module the state names reads `unsupported`, never `failed`, beside the
 Terminal, Remote desktop and SSH server rows every platform has. A platform with
 `hub_packages` gets Gitea, Ollama and the programs run as an account, VS Code,
-CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code and SiYuan, and macOS code-server beside them, the command
-line programs, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code and Qoder CLI, and Containers as
+CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code and SiYuan, and macOS code-server beside them, the command
+line programs, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi and Antigravity CLI, and Containers as
 `PodmanMachineModuleRunner`, runner `podman_machine`, which runs Podman inside
 a Podman machine of one account; on Linux all of them are among the runners
 `packages` builds, Containers as `PodmanModuleRunner`, runner `podman`, by
@@ -1102,7 +1104,7 @@ only POSIX has is guarded, so one package imports on all three systems.
 | --- | --- | --- | --- |
 | Program | `/opt/neutrino/agent` | `C:\Program Files\Neutrino\agent` | `/Library/Application Support/Neutrino/agent/app` |
 | Configuration root: the binding, the credentials, the desired state | `/etc/neutrino/agent` | `%ProgramData%\Neutrino\agent\config`, under `%ProgramData%\Neutrino\agent`, whose ACL, SYSTEM and the administrators alone, the `.msi` sets | `/Library/Application Support/Neutrino/agent/config`, mode 700 |
-| State root: configured marks, the modules' kept failures, packages, the last reinstall, `vscode/`, `code_server/`, `cloudcli/`, `codeg/`, `dsh/`, `codebuddy_code/`, `siyuan/`, `codex/`, `claude_code/`, `opencode/`, `grok_build/`, `minimax_code/`, `qoder_cli/`, `ai_tools/`, `podman/`, `ollama/` and `ollama_data/`, `comfyui/` and `comfyui_data/`, on Windows and macOS `gitea/` and `gitea_data/`, and on Windows `batch_logon.json`, the accounts the agent granted the batch logon right ([module_template.md](agent/module_template.md), "The run") | `/var/lib/neutrino/agent` | `%ProgramData%\Neutrino\agent\state` | `/Library/Application Support/Neutrino/agent/state`, mode 755 |
+| State root: configured marks, the modules' kept failures, packages, the last reinstall, `vscode/`, `code_server/`, `cloudcli/`, `codeg/`, `dsh/`, `codebuddy_code/`, `kimi_code/`, `siyuan/`, `codex/`, `claude_code/`, `opencode/`, `grok_build/`, `minimax_code/`, `qoder_cli/`, `copilot_cli/`, `gemini_cli/`, `pi/`, `agy/`, `ai_tools/`, `podman/`, `ollama/` and `ollama_data/`, `comfyui/` and `comfyui_data/`, on Windows and macOS `gitea/` and `gitea_data/`, and on Windows `batch_logon.json`, the accounts the agent granted the batch logon right ([module_template.md](agent/module_template.md), "The run") | `/var/lib/neutrino/agent` | `%ProgramData%\Neutrino\agent\state` | `/Library/Application Support/Neutrino/agent/state`, mode 755 |
 | Log | the journal | `%ProgramData%\Neutrino\agent\log\agent.log` | `/Library/Logs/Neutrino/agent/agent.log` |
 | Service | systemd `neutrino_agent.service` runs `nagent run` | the `neutrino_agent` service, LocalSystem, runs `nagent service run` | the `com.neutrino.agent` LaunchDaemon runs `nagent run` |
 | Control transport | Unix socket `/run/neutrino/agent/agent.sock` | named pipe `\\.\pipe\neutrino_agent`, its descriptor SYSTEM and the administrators | Unix socket `/var/run/neutrino/agent/agent.sock` |
@@ -1196,12 +1198,17 @@ module a system cannot run is left out on that system.
 | [Codeg](agent/modules/codeg.md) | glibc 2.34, the agent's own floor, amd64 and arm64 | amd64 | arm64 and amd64 |
 | [DeepSeek Harness](agent/modules/dsh.md) | amd64 and arm64 | amd64 and arm64 | arm64 and amd64, macOS 13.5 or later |
 | [CodeBuddy Code](agent/modules/codebuddy_code.md) | amd64 and arm64 | amd64 and arm64 | arm64 and amd64, macOS 13.5 or later |
+| [Kimi Code](agent/modules/kimi_code.md) | amd64 and arm64 | amd64 and arm64 | arm64 and amd64 |
 | [Codex](agent/modules/codex.md) | amd64 and arm64 | amd64 and arm64 | arm64 and amd64 |
 | [Claude Code](agent/modules/claude_code.md) | amd64 and arm64 | amd64 and arm64, Windows 10 1809 or later | arm64 and amd64, macOS 13 or later |
 | [OpenCode](agent/modules/opencode.md) | amd64 and arm64 | amd64 and arm64 | arm64 and amd64 |
 | [Grok Build](agent/modules/grok_build.md) | amd64 and arm64 | amd64 and arm64 | arm64 and amd64, macOS 13.5 or later |
 | [MiniMax Code](agent/modules/minimax_code.md) | amd64 and arm64 | amd64 and arm64 | arm64 and amd64, macOS 13.5 or later |
 | [Qoder CLI](agent/modules/qoder_cli.md) | amd64 and arm64 | amd64 and arm64 | arm64 and amd64, macOS 13.5 or later |
+| [Copilot CLI](agent/modules/copilot_cli.md) | amd64 and arm64 | amd64 and arm64 | arm64 and amd64 |
+| [Gemini CLI](agent/modules/gemini_cli.md) | amd64 and arm64 | amd64 and arm64 | arm64 and amd64, macOS 13.5 or later |
+| [pi](agent/modules/pi.md) | amd64 and arm64 | amd64 and arm64 | arm64 and amd64 |
+| [Antigravity CLI](agent/modules/agy.md) | amd64 and arm64 | amd64 and arm64 | arm64 and amd64 |
 | [SiYuan](agent/modules/siyuan.md) | amd64 and arm64 | amd64 | arm64 and amd64 |
 | [Hermes WebUI](agent/modules/hermes_webui.md) | wherever Containers runs, amd64 and arm64 | amd64, on Containers | arm64 and amd64, on Containers |
 | [Ayakaleaf](agent/modules/ayakaleaf.md) | wherever Containers runs, amd64 and arm64 | amd64, on Containers | arm64 and amd64, on Containers |
@@ -1232,6 +1239,7 @@ page: [file_share.md](agent/modules/file_share.md),
 [cloudcli.md](agent/modules/cloudcli.md),
 [codeg.md](agent/modules/codeg.md),
 [dsh.md](agent/modules/dsh.md),
+[kimi_code.md](agent/modules/kimi_code.md),
 [siyuan.md](agent/modules/siyuan.md),
 [hermes_webui.md](agent/modules/hermes_webui.md) and
 [ayakaleaf.md](agent/modules/ayakaleaf.md).
@@ -1540,14 +1548,15 @@ each relay with a firewall rule scoped to that interface; anything inside
 WSL on the computer reaches the adapter's address as a container does. On
 macOS gvproxy gives every container in the Podman machine every port on the
 Mac's loopback, the agent's listeners and every other program's loopback
-service alike. The CloudCLI, code-server, Codeg, DeepSeek Harness, SiYuan, Hermes WebUI,
+service alike. The CloudCLI, code-server, Codeg, DeepSeek Harness, Kimi Code, SiYuan, Hermes WebUI,
 Ayakaleaf and AstrBot forwarders answer 401 to a request holding neither a token the hub
 generated nor a login the forwarder set, so neither the account, nor a
 website in their browser, nor a process in a container reaches an instance
 through them. Hermes WebUI's own password and Ayakaleaf's and AstrBot's own
 logins guard the port each page is published at behind its forwarder, and
-SiYuan's access code guards its kernel's two ports, and DeepSeek Harness's launch token its page
-port ([modules/dsh.md](agent/modules/dsh.md), "The service"); any account on the machine can still end
+SiYuan's access code guards its kernel's two ports, DeepSeek Harness's launch token its page
+port ([modules/dsh.md](agent/modules/dsh.md), "The service"), and Kimi Code's token, in a file
+its account alone reads, its page's API ([modules/kimi_code.md](agent/modules/kimi_code.md), "The token and the fence"); any account on the machine can still end
 a SiYuan instance, which its service starts again
 ([modules/siyuan.md](agent/modules/siyuan.md), "The service"). AstrBot's OneBot port,
 `127.0.0.1:6199`, admits a program on the machine with the adapter's token,

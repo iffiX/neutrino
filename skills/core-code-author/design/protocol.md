@@ -382,7 +382,7 @@ walk theirs. A new code and its wording are one change.
 | `account_no_login` | `{account}` | 400 of `account/add`, of `account/set` and of the setup's `account/test`: on Linux and macOS an account whose login shell is `nologin` or `false`, or whose home does not exist ([agent/accounts.md](agent/accounts.md), "Available accounts") | added |
 | `account_is_default` | `{account}` | 400 of `account/remove` naming the machine's default account, and of `<name>/set` with a list that leaves it out ([agent/accounts.md](agent/accounts.md), "The default account") | added |
 | `default_account_missing` | none | 409 of every write of the machine page but the account routes, while the machine has no default account ([agent/accounts.md](agent/accounts.md), "A machine with no default") | added |
-| `account_no_profile` | `{account}` | an apply of `ssh_server`, `vscode`, `code_server`, `cloudcli`, `codeg`, `dsh` or `siyuan` on Windows, or an account's result in the report's `ai_tools`: an account the machine has that never signed in, so it has no profile and no home | added |
+| `account_no_profile` | `{account}` | an apply of `ssh_server`, `vscode`, `code_server`, `cloudcli`, `codeg`, `dsh`, `kimi_code` or `siyuan` on Windows, or an account's result in the report's `ai_tools`: an account the machine has that never signed in, so it has no profile and no home | added |
 | `samba_hosts_allow_no_loopback`, `samba_interfaces_no_loopback`, `samba_domain_member` | none | the `code` of the `samba` module row on Linux, a `hosts allow` of the person's `[global]` that leaves out the loopback, a `bind interfaces only` whose `interfaces` leaves out `lo`, and a domain member's `security` or `server role`, each a setting of the person's the module never changes ([agent/modules/file_share.md](agent/modules/file_share.md), "Linux") | added |
 | `share_users_unknown` | `{shares}` | the `code` of a `running` or `stopped` `samba` row, the folder shares with no account, which the module leaves off the server ([agent/modules/file_share.md](agent/modules/file_share.md)) | added |
 | `share_path_missing` | `{name, path}` | the `code` of a `running` or `stopped` `samba` row, the first share whose folder does not exist, which the module leaves off the server and makes no folder for while the hub keeps the share, and serves again once a read at the report finds the folder back; and 400 of the routes that name a share's folder, a path the agent's `folder` verb reads as no folder ([agent/modules/file_share.md](agent/modules/file_share.md), "A share's folder") | added |
@@ -852,8 +852,8 @@ to pick one.
 | `POST /api/agent/module/account/add` | `{device_id, account, password, share_path, shell_path, tool_configs}`, `password` on a Windows machine alone, `share_path` and `shell_path` empty for the defaults, `tool_configs` the rows, a key the form does not send off, each choice empty for the gateway's default | adds the account: first the agent's `account_test {account, password}` ([agent/accounts.md](agent/accounts.md), "Available accounts"), then on Windows stores `password` as a vault login and names it `login_id`, turns on the rows asked for, and pushes the state; on a machine with no default the account becomes the default: it is enabled first in Terminal, the SSH server and every module of the account layer whose `want` is neither empty nor `absent`, with its secrets generated, and Hermes WebUI, Ayakaleaf and AstrBot follow its rows ([agent/accounts.md](agent/accounts.md), "The default account"), the agent checking each changed module's section first and nothing written on a refusal; `AccountListView`; 400 `account_unknown {account}` for an account the machine does not report, `account_duplicate {account}`, `credential_missing {account}` for a Windows account with no password, the test's `credential_invalid {account}`, `account_logon_refused {account, detail}` and `account_no_login {account}`, with nothing written, `path_invalid {path}` for a path that is not absolute, the agent's own `shell_program_unusable {path}`, `share_path_missing {name, path}` and `share_path_link {name, path}` for a `share_path` the agent's `folder` verb reads as no real folder, `name` the account, `vault_locked`; 409 `gateway_not_serving` for a row turned on while the gateway serves no model, `agent_offline` |
 | `POST /api/agent/module/account/set` | the fields of `add`, `password` empty to keep the login | replaces the account's row; a new password is tested as `add` tests one, and becomes a new login, the old one deleted; a tool's row turned on mints the device's gateway key when it has none, and the last one turned off revokes it; a `siyuan` or `dsh` row changed settles the account's SiYuan and DeepSeek Harness keys, and on the default account a container module's row its key and `is_gateway_used`; `AccountListView`; the refusals of `add`, the `folder` verb asked also of the account's home for an empty `share_path` while the file share enables the account |
 | `POST /api/agent/module/account/remove` | `{device_id, account}` | removes the account from every module that enables it and from every folder share, switches its AI tools back, deletes its login and the secrets its modules generated, and pushes the state; `AccountListView`; 400 `account_is_default {account}` for the machine's default account |
-| `GET /api/agent/module/<name>` for `terminal`, `samba`, `ssh_server`, `vscode`, `code_server`, `cloudcli`, `codeg`, `dsh`, `codebuddy_code`, `siyuan`, `codex`, `claude_code`, `opencode`, `grok_build`, `minimax_code` and `qoder_cli` | `?device_id=` | `EnabledAccountsView`: the fields of every module view; `default_account`, as `account` gives it; and `accounts`, every available account in the machine page's order, each `{account, is_enabled, port, is_running, code, params}` with the last four as last reported, and on each row the module's own field: `shell_path` on `terminal`, `share_path` and `user`, the SMB user, on `samba`, where the row of an enabled account left out of the state for a missing home carries `account_home_unknown {account}` as its `code` and `params` ("The account layer in the state"); on each command line program, `claude_code`, `codex`, `opencode`, `grok_build`, `minimax_code` and `qoder_cli`, each row adds `ai_tools`, the account's last AI tools result as `account` gives it, and `is_ai_tools_enabled`, the `is_enabled` of the account's row of the program's tool, `claude`, `codex`, `opencode`, `grokbuild`, `mcode` or `qoder`; on `ssh_server` `shell_path` and `host_key_fingerprint`, the account instance's host key as last reported; `vscode` adds `is_terms_accepted` and `terms_url` to the view |
-| `POST /api/agent/module/<name>/set` for the same sixteen | `{device_id, accounts}`, the names of the enabled accounts, in the order they were checked | replaces the module's enabled accounts, generating each newly enabled account's secrets, and writes no `want` except as "The modules section, one entry per module" says; `EnabledAccountsView`; 400 `account_unknown {account}` for an account that is not available, `account_duplicate {account}`, `account_is_default {account}` for a list that leaves the machine's default account out; 409 `terms_not_accepted {module}` for `vscode` before its terms, `agent_offline`; the agent's own refusals as 400. On `samba` an account left unchecked leaves every folder share in the same write, an account checked whose name a folder share has is refused 400 `share_name_taken {name}`, and each account newly checked has its share path, or its home for an empty one, read by the agent's `folder` verb, refused 400 `share_path_missing {name, path}` or `share_path_link {name, path}` with `name` the account |
+| `GET /api/agent/module/<name>` for `terminal`, `samba`, `ssh_server`, `vscode`, `code_server`, `cloudcli`, `codeg`, `dsh`, `codebuddy_code`, `kimi_code`, `siyuan`, `codex`, `claude_code`, `opencode`, `grok_build`, `minimax_code`, `qoder_cli`, `copilot_cli`, `gemini_cli`, `pi` and `agy` | `?device_id=` | `EnabledAccountsView`: the fields of every module view; `default_account`, as `account` gives it; and `accounts`, every available account in the machine page's order, each `{account, is_enabled, port, is_running, code, params}` with the last four as last reported, and on each row the module's own field: `shell_path` on `terminal`, `share_path` and `user`, the SMB user, on `samba`, where the row of an enabled account left out of the state for a missing home carries `account_home_unknown {account}` as its `code` and `params` ("The account layer in the state"); on each command line program, `claude_code`, `codex`, `opencode`, `grok_build`, `minimax_code` and `qoder_cli`, each row adds `ai_tools`, the account's last AI tools result as `account` gives it, and `is_ai_tools_enabled`, the `is_enabled` of the account's row of the program's tool, `claude`, `codex`, `opencode`, `grokbuild`, `mcode` or `qoder`; on `ssh_server` `shell_path` and `host_key_fingerprint`, the account instance's host key as last reported; `vscode` adds `is_terms_accepted` and `terms_url` to the view |
+| `POST /api/agent/module/<name>/set` for the same twenty-one | `{device_id, accounts}`, the names of the enabled accounts, in the order they were checked | replaces the module's enabled accounts, generating each newly enabled account's secrets, and writes no `want` except as "The modules section, one entry per module" says; `EnabledAccountsView`; 400 `account_unknown {account}` for an account that is not available, `account_duplicate {account}`, `account_is_default {account}` for a list that leaves the machine's default account out; 409 `terms_not_accepted {module}` for `vscode` before its terms, `agent_offline`; the agent's own refusals as 400. On `samba` an account left unchecked leaves every folder share in the same write, an account checked whose name a folder share has is refused 400 `share_name_taken {name}`, and each account newly checked has its share path, or its home for an empty one, read by the agent's `folder` verb, refused 400 `share_path_missing {name, path}` or `share_path_link {name, path}` with `name` the account |
 | `POST /api/agent/module/vscode/terms/set` | `{device_id, is_accepted}` | records, with `is_accepted` true, that the person accepted the terms for this machine, as `terms_accepted_at` in `config/devices/<id>/vscode.json`; false deletes the record; `EnabledAccountsView`. The panel sends true alone, from the press that opens the terms. Until the record exists, `module/install`, `module/start` and `vscode/set` naming `vscode` on that machine are refused 409 `terms_not_accepted {module}` |
 | `GET /api/agent/module/samba/status` | `?device_id=` | `SambaStatusView`: whether the unit is active, the sessions open and how full each share's disk is, as last reported |
 | `GET /api/agent/module/samba/folder_share` | `?device_id=` | `FolderShareListView`: `shares`, the machine's folder shares in the order they were added, each `{name, path, accounts}`, `accounts` the accounts checked for it in the file share's order; and `accounts`, the file share's enabled accounts in their order, the ones a folder share can name |
@@ -967,7 +967,7 @@ None of them is keyed by the peer's address.
 | Directory | Files |
 | --- | --- |
 | `web/routers/hub/` | `setup.py`, `auth.py`, `display.py`, `dashboard.py`, `network.py`, `overlay.py` with `overlay_direct.py`, `overlay_netbird.py`, `overlay_easytier.py`, `overlay_relay.py`, `overlay_sakurafrp.py` and `overlay_openfrp.py`, `proxy.py` with `proxy_node.py`, `ai.py` with `ai_gateway.py`, `device.py`, `client.py`, `service.py`, `credential.py`, `setting.py` |
-| `web/routers/agent/` | `file.py`, `module.py` with `module_account.py`, `module_instances.py` (Terminal, the file share, the SSH server, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, SiYuan and the command line programs) with `module_vscode_terms.py`, `module_samba.py` (its status), `module_remote_desktop.py`, `module_gitea.py`, `module_ollama.py`, `module_comfyui.py`, `module_podman.py`, `module_hermes_webui.py`, `module_ayakaleaf.py` and `module_astrbot.py` |
+| `web/routers/agent/` | `file.py`, `module.py` with `module_account.py`, `module_instances.py` (Terminal, the file share, the SSH server, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, SiYuan and the command line programs) with `module_vscode_terms.py`, `module_samba.py` (its status), `module_remote_desktop.py`, `module_gitea.py`, `module_ollama.py`, `module_comfyui.py`, `module_podman.py`, `module_hermes_webui.py`, `module_ayakaleaf.py` and `module_astrbot.py` |
 | `web/` | `ws.py`, both socket groups |
 
 Each router's test is `hub/tests/web/routers/{hub,agent}/test_<page>.py`
@@ -1514,7 +1514,7 @@ report on the same session takes over no module an earlier one carried.
 
 A module with no `want` that the machine reports `installed`, `stopped` or
 `running`, one with no import such as the file share, the container modules, VS Code,
-code-server, CloudCLI, Codeg, DeepSeek Harness and SiYuan, or one whose import found nothing, is the person's from their first press: its
+code-server, CloudCLI, Codeg, DeepSeek Harness, Kimi Code and SiYuan, or one whose import found nothing, is the person's from their first press: its
 **Start** is live. An apply of a configuration (`POST
 /api/agent/module/<name>/set` and the like) starts nothing, and writes no
 `want` on this module or on one whose `want` is `installed` or `stopped`,
@@ -1658,19 +1658,37 @@ is_running, code}]}`. A failed install is `download_failed {file, sources}`,
 is taken reads `codebuddy_code_port_taken {account, port}`. An apply refuses
 what Codeg's refuses.
 
-The `codex`, `claude_code`, `opencode`, `grok_build`, `minimax_code` and
-`qoder_cli` modules are command line programs
+The `kimi_code` module runs Kimi Code's `kimi web` once per enabled
+account, and puts its `kimi` first on each enabled account's `PATH` as
+CodeBuddy Code puts its program, on Linux, macOS and Windows ([agent/modules/kimi_code.md](agent/modules/kimi_code.md)).
+Its configuration is `{instances: [{account, secret, password, local_name,
+cookie_name}]}`: `secret` the instance's token secret, generated by the
+hub, kept sealed in `config/devices/<id>/kimi_code.json` and sent opened
+inside the state, from which the agent derives the token it writes for Kimi
+Code's server; `password` the login of a Windows account, as VS Code's. Its
+recipe names one artifact, the program's archive, which the agent opens
+`package {module: kimi_code, artifact, digest}` for. `details` is
+`{version, instances: [{account, port, is_running, code}]}`, and an apply
+refuses what Codeg's refuses. The module is added and keeps `PROTOCOL` 4.
+
+The `codex`, `claude_code`, `opencode`, `grok_build`, `minimax_code`,
+`qoder_cli`, `copilot_cli`, `gemini_cli`, `pi` and `agy` modules are command
+line programs
 ([agent/modules/codex.md](agent/modules/codex.md),
 [agent/modules/claude_code.md](agent/modules/claude_code.md),
 [agent/modules/opencode.md](agent/modules/opencode.md),
 [agent/modules/grok_build.md](agent/modules/grok_build.md),
 [agent/modules/minimax_code.md](agent/modules/minimax_code.md),
-[agent/modules/qoder_cli.md](agent/modules/qoder_cli.md)). Each one's
+[agent/modules/qoder_cli.md](agent/modules/qoder_cli.md),
+[agent/modules/copilot_cli.md](agent/modules/copilot_cli.md),
+[agent/modules/gemini_cli.md](agent/modules/gemini_cli.md),
+[agent/modules/pi.md](agent/modules/pi.md),
+[agent/modules/agy.md](agent/modules/agy.md)). Each one's
 configuration is `{accounts: [{account, password}]}` ("The account layer in
 the state"), and its `want` is `absent` or `running`. Its recipe's method is
-`hub`, with one artifact of kind `tar_gz`, the tool's npm tarball for the
-platform, which the agent opens `package {module, artifact,
-digest}` for; Grok Build's, MiniMax Code's and Qoder CLI's name Node.js and
+`hub`, with the tool's npm tarball or release archive for the platform, and
+Gemini CLI's Node.js beside its bundle, each of which the agent opens
+`package {module, artifact, digest}` for; Grok Build's, MiniMax Code's and Qoder CLI's name Node.js and
 the npm package, which npm installs for each enabled account as DeepSeek
 Harness's does, with `<module>_npm_install_failed {account, detail}` and
 `<module>_install_out_of_memory {account}` as its failures. `details` is
@@ -2002,7 +2020,7 @@ the hub generated for each, sealed under the vault's data key:
 
 | Module | `config/devices/<id>/<module>.json` | The module's `config` in the state |
 | --- | --- | --- |
-| `terminal` | `{accounts: [{account}]}` | `{accounts: [{account, shell_path, password, programs}]}`, `programs` the command line programs, `codex`, `claude_code`, `opencode`, `grok_build`, `minimax_code` and `qoder_cli`, and `codebuddy_code`, whose `want` is not `absent` and which enable the account, in the description table's order |
+| `terminal` | `{accounts: [{account}]}` | `{accounts: [{account, shell_path, password, programs}]}`, `programs` the command line programs, `codex`, `claude_code`, `opencode`, `grok_build`, `minimax_code`, `qoder_cli`, `copilot_cli`, `gemini_cli`, `pi` and `agy`, and `codebuddy_code` and `kimi_code`, whose `want` is not `absent` and which enable the account, in the description table's order |
 | `samba` | `{accounts: [{account, password_sealed}], shares}`, `shares` the folder shares in the order they were added, each `{name, path, accounts}`, `accounts` the enabled accounts checked for it | `{shares, users, passwords}`: for each enabled account a Home share `{name: <account>, path, comment: "", is_read_only: false, valid_users: [<user>], force_user: <account>}`, its user's name in `users`, and `passwords`, `{<user>: <password>}`, the user being the account's SMB user `neutrino_<account>` ([agent.md](agent.md), "The file share's accounts"), and `force_user` the account the share's files are written as on Linux; then each folder share `{name, path, comment: "", is_read_only: false, valid_users}`, `valid_users` the SMB users of its accounts in their order and empty when it has none, with no `force_user`, its files being written as the connected user's account through the per-user include ([agent/modules/file_share.md](agent/modules/file_share.md)); the agent sets each user's password from `passwords` at every apply whose password differs, in place of the `set_password` verb of 0.5 |
 | `vscode` | `{terms_accepted_at, accounts: [{account, token_sealed}]}` | `{address, instances: [{account, token, password}]}` |
 | `code_server` | `{accounts: [{account, secret_sealed}]}` | `{instances: [{account, secret, local_name, cookie_name}]}` |
@@ -2012,13 +2030,14 @@ the hub generated for each, sealed under the vault's data key:
 | `siyuan` | `{accounts: [{account, secret_sealed, access_code_sealed, gateway_key_sealed}]}`, `gateway_key_sealed` present while the account is enabled and its `siyuan` row is on | `{instances: [{account, secret, access_code, gateway_key, password, local_name, cookie_name}], gateway_url, models, model, context_lengths}` |
 | `ssh_server` | `{accounts: [{account, private_key_sealed}]}` | `{instances: [{account, authorized_key, shell_path, password, programs}]}`, `authorized_key` the public half of the sealed key and `programs` as the Terminal's |
 | `codebuddy_code` | `{accounts: [{account, secret_sealed}]}` | `{instances: [{account, secret, password, local_name, cookie_name}]}` |
-| `codex`, `claude_code`, `opencode`, `grok_build`, `minimax_code`, `qoder_cli` | `{accounts: [{account}]}` | `{accounts: [{account, password}]}` |
+| `kimi_code` | `{accounts: [{account, secret_sealed}]}` | `{instances: [{account, secret, password, local_name, cookie_name}]}` |
+| `codex`, `claude_code`, `opencode`, `grok_build`, `minimax_code`, `qoder_cli`, `copilot_cli`, `gemini_cli`, `pi`, `agy` | `{accounts: [{account}]}` | `{accounts: [{account, password}]}` |
 
 | Rule | Reason |
 | --- | --- |
 | The share's `path` is the account row's `share_path`, and the hub writes the account's `home` from the machine's `account_details` for an empty one. An enabled account whose `share_path` is empty while the machine reports an empty `home` for it is left out of `shares`, `users` and `passwords` until a report brings its home, and its row on the module's page carries `account_home_unknown {account}`; the hub composes no path from a home it has not been told. `shell_path` goes as the row holds it, and the agent starts the account's login shell, PowerShell on Windows, for an empty one. `password` is the account's login, sent to a Windows machine alone. | One form per account holds them ([agent/accounts.md](agent/accounts.md), "Available accounts"), and each side fills in the default it knows. An account that never signed in on Windows has no profile folder; a folder the hub makes under the expected name first makes Windows put the profile beside it under another name. |
 | The hub generates a module's secret for an account the first time that account is enabled, and keeps it when the account is disabled and enabled again; removing the available account deletes it. SiYuan's and DeepSeek Harness's gateway keys alone are voided when the account is disabled or its row turns off, and a new one is generated when both hold again. | A browser's login, a mounted share's password and a key a client wrote stay valid across a toggle. |
-| Every instance with a forwarder in front of it, code-server's, CloudCLI's, Codeg's, DeepSeek Harness's and SiYuan's, also carries `local_name`, its app's, and `cookie_name`, its entry's, `neutrino_` and the first 12 hex characters of the SHA-256 of the entry's id ([agent/module_template.md](agent/module_template.md), "The run"); the Hermes WebUI and Ayakaleaf modules carry `local_name` beside their own `cookie_name`, and the AstrBot and ComfyUI modules carry both, each `cookie_name` the forwarder's by the same rule. | The forwarder accepts a `Host` of `127.0.0.1`, `[::1]`, `localhost` or `local_name`, and names its login cookie `cookie_name`. |
+| Every instance with a forwarder in front of it, code-server's, CloudCLI's, Codeg's, DeepSeek Harness's, Kimi Code's and SiYuan's, also carries `local_name`, its app's, and `cookie_name`, its entry's, `neutrino_` and the first 12 hex characters of the SHA-256 of the entry's id ([agent/module_template.md](agent/module_template.md), "The run"); the Hermes WebUI and Ayakaleaf modules carry `local_name` beside their own `cookie_name`, and the AstrBot and ComfyUI modules carry both, each `cookie_name` the forwarder's by the same rule. | The forwarder accepts a `Host` of `127.0.0.1`, `[::1]`, `localhost` or `local_name`, and names its login cookie `cookie_name`. |
 | No instance names a port. The agent takes a free port on `127.0.0.1` for each instance at its first start, from the module's base port in its `constants.py` up, keeps it in the instance's root-only record under its state root, across a disable and an enable, and reports it in `details`, the port a `connect` reaches, the forwarder's where the module has one; the hub publishes the entry at the reported port. A kept port another program holds at a start is replaced by the next free one and reported. | A port the person never sees needs no field, and the machine is the one that knows which ports are free. |
 | An account that is not available is not composed into any module. An available account the machine does not report is composed, and the agent's own `validate` refuses the module's apply with `account_unknown {account}`. | A module never starts a process for an account the machine page does not list, and only the agent reads which accounts the machine has. |
 
@@ -2032,7 +2051,7 @@ what the entry's `payload` names:
 
 | `type` | `payload` | An entry is in the list while |
 | --- | --- | --- |
-| `web` | `{url, is_token_required}`, `is_token_required` present and true only on a VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code or SiYuan instance and on Hermes WebUI, Ayakaleaf, AstrBot and ComfyUI, the pages a forwarder of the agent's serves, which open with a token the `service` frame hands | a device's Gitea module reports a URL, a device's VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness or SiYuan module runs an instance, a device's Hermes WebUI, Ayakaleaf, AstrBot or ComfyUI module reads `running`, a device's Podman container publishes a TCP port whose service is web, chosen or detected (`http` or `https` under `auto`), with `url` `<scheme>://<host>:<port>/`, or a declared app names a `web` entry |
+| `web` | `{url, is_token_required}`, `is_token_required` present and true only on a VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code or SiYuan instance and on Hermes WebUI, Ayakaleaf, AstrBot and ComfyUI, the pages a forwarder of the agent's serves, which open with a token the `service` frame hands | a device's Gitea module reports a URL, a device's VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, Kimi Code or SiYuan module runs an instance, a device's Hermes WebUI, Ayakaleaf, AstrBot or ComfyUI module reads `running`, a device's Podman container publishes a TCP port whose service is web, chosen or detected (`http` or `https` under `auto`), with `url` `<scheme>://<host>:<port>/`, or a declared app names a `web` entry |
 | `port` | `{host, port, protocol}`, `protocol` being `tcp` or `udp`, `tcp` when absent. One entry has one protocol, so a number published on both is two entries | a device's Podman container publishes a host port whose service is port, chosen or under `auto` on a TCP binding detected `tcp` or not yet detected and on every UDP binding, one entry for each item of its `host_bindings` (a report with no `host_bindings`, from an agent before 0.5.0, gives each `host_ports` number as `tcp`), or a declared app names a `port` entry |
 | `ssh` | `{host, port, account, host_key_fingerprint, account_key_fingerprint}`: `port` the loopback port the account's instance of the machine's SSH server listens on, `account` the account it runs as, `host_key_fingerprint` the host key of the account's instance and `account_key_fingerprint` the account's key the hub made, each as `SHA256:<base64>` | a device's SSH server module enables that account ([agent/modules/ssh_server.md](agent/modules/ssh_server.md)); the hub lists a machine's `ssh` entries in the order the module enables the accounts |
 | `ai` | `{endpoint, protocol, models, model, context_lengths}`, `protocol` being `openai`, `model` the default model ([hub_components/ai.md](hub_components/ai.md), "The default model") and `context_lengths` `{<name>: {context_length, input_limit, output_limit}}` for every name of `models` ([hub_components/ai.md](hub_components/ai.md), "Each model's context length"), an added field that keeps `PROTOCOL` | the AI gateway is installed and enabled |
@@ -2090,6 +2109,7 @@ its own language:
 | `code_server_module` | `{host, account}`; the same |
 | `codeg_module` | `{host, account}`; the same |
 | `dsh_module` | `{host, account}`; the same |
+| `kimi_code_module` | `{host, account}`; the same |
 | `siyuan_module` | `{host, account}`; the same |
 | `hermes_webui_module` | `{host}`; the entry exists only while the device reports the module `running` |
 | `ayakaleaf_module` | `{host}`; the same |
@@ -2135,7 +2155,7 @@ source, device_id, device_name, local_name}`:
 
 | The app | `id` | `title` | `source` | Its entries, by `name` |
 | --- | --- | --- | --- | --- |
-| an instance of VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code or SiYuan | `<module>_<device id>_<account>` | `<module title> (<account>)` | `module` | `web` |
+| an instance of VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code or SiYuan | `<module>_<device id>_<account>` | `<module title> (<account>)` | `module` | `web` |
 | Gitea | `gitea_<device id>` | `Gitea` | `module` | `web`, and `ssh`, a TCP `port` entry for Gitea's own SSH server ([agent/modules/gitea.md](agent/modules/gitea.md)) |
 | Ollama | `ollama_<device id>` | `Ollama` | `module` | `api`, a TCP `port` entry for Ollama's API at 11434 ([agent/modules/ollama.md](agent/modules/ollama.md)) |
 | ComfyUI | `comfyui_<device id>` | `ComfyUI` | `module` | `web`, its forwarder's page ([agent/modules/comfyui.md](agent/modules/comfyui.md), "The page") |
@@ -2221,7 +2241,7 @@ verb: validate, config}`, checks a configuration before it is saved, `config`
 being the module's section as the state will carry it, composed by the same
 step (Samba's with the networks its shares answer, Gitea's with its address
 and secrets, the tokens and logins of VS Code, code-server, CloudCLI, Codeg,
-DeepSeek Harness and SiYuan opened, SiYuan's and DeepSeek Harness's gateway
+DeepSeek Harness, Kimi Code and SiYuan opened, SiYuan's and DeepSeek Harness's gateway
 keys among them); and
 `journal`, as `command {module: <name>, verb: journal, lines}`, sends the
 tail of the module's log up, each line one `data` record in order, and
@@ -2299,7 +2319,7 @@ first that fails gives the reply its code; the panel's are
 | `service_unknown` | the id names no entry in the list resolved for this client |
 | `permission_denied` | the client's permission does not allow the entry: `is_permitted` refuses its type, its device and its row (`/api/hub/client`) |
 | `rdp_not_shared` | the entry is an `rdp` one and its machine has stopped reporting the share |
-| `vault_locked` | the entry is the `ai` one and the vault is locked, so this client's gateway key cannot be opened or generated; or it is a VS Code instance whose token does not open, a code-server, CloudCLI, Codeg, DeepSeek Harness or SiYuan instance, Hermes WebUI, Ayakaleaf, AstrBot or ComfyUI whose secret does not open, an `ssh` entry whose key does not open, or a `file` entry whose password does not open |
+| `vault_locked` | the entry is the `ai` one and the vault is locked, so this client's gateway key cannot be opened or generated; or it is a VS Code instance whose token does not open, a code-server, CloudCLI, Codeg, DeepSeek Harness, Kimi Code or SiYuan instance, Hermes WebUI, Ayakaleaf, AstrBot or ComfyUI whose secret does not open, an `ssh` entry whose key does not open, or a `file` entry whose password does not open |
 | `control_unavailable` | the hub's Python did not answer the transport within `ControlQuestionTimeout` |
 
 `service_unknown` and `rdp_not_shared` put the id in `params` as
@@ -2314,7 +2334,7 @@ type:
 | `rdp` | `{password}`: the seat password of the machine sharing the desktop |
 | `ai` | `{api_key, model}`: this client's own gateway key, which the gateway checks on every request, and the default model |
 | `web` with `description_code` `vscode_module` | `{token}`: the instance's connection token |
-| `web` with `description_code` `code_server_module`, `cloudcli_module`, `codeg_module`, `dsh_module`, `siyuan_module`, `hermes_webui_module`, `ayakaleaf_module`, `astrbot_module` or `comfyui_module` | `{token}`: `base64url(expiry \|\| nonce \|\| HMAC-SHA256(secret, expiry \|\| nonce))`, minted by the hub for this answer alone with `expiry` 60 seconds ahead by the hub's clock and `secret` the instance's own, or the container module's ([agent/module_template.md](agent/module_template.md), "The run"); it works once, and the agent judges its expiry by the hub's time ("The control stream") |
+| `web` with `description_code` `code_server_module`, `cloudcli_module`, `codeg_module`, `dsh_module`, `kimi_code_module`, `siyuan_module`, `hermes_webui_module`, `ayakaleaf_module`, `astrbot_module` or `comfyui_module` | `{token}`: `base64url(expiry \|\| nonce \|\| HMAC-SHA256(secret, expiry \|\| nonce))`, minted by the hub for this answer alone with `expiry` 60 seconds ahead by the hub's clock and `secret` the instance's own, or the container module's ([agent/module_template.md](agent/module_template.md), "The run"); it works once, and the agent judges its expiry by the hub's time ("The control stream") |
 | `ssh` | `{account, private_key, host_key}`: the private half of the key the hub made for that account on that machine, in OpenSSH form, and the public host key of that account's instance in OpenSSH form, which the client writes into Neutrino's own known_hosts ([agent/modules/ssh_server.md](agent/modules/ssh_server.md), "Keys") |
 | `file` of a device's Samba module | `{user, password}`: the SMB user of the entry's account, the Home share's own account or a folder share entry's `account`, and the password the hub generated for it ([agent.md](agent.md), "The file share's accounts"), which the client mounts with and asks the person nothing |
 | `web` with no token, `port`, a declared `file` | empty: the entry's `payload` is already everything the client needs; a declared share's login is the person's, typed on the client |
@@ -2487,7 +2507,7 @@ of any app: `guest_login` is `app` for a declared app's or a container's
 ([agent/module_install.md](agent/module_install.md), "The manifest"), and
 an entry of another type has none. For `run_account` the entry's
 `visitor_account` in `web_share_entries` is the account the app runs as: the
-instance's account for code-server, VS Code, Codeg, CloudCLI, DeepSeek Harness and SiYuan, and
+instance's account for code-server, VS Code, Codeg, CloudCLI, DeepSeek Harness, Kimi Code and SiYuan, and
 `hermeswebui`, the user its webui runs as, for Hermes WebUI, which runs as
 no account of the machine ([agent/modules/hermes_webui.md](agent/modules/hermes_webui.md),
 "The containers"), and `astrbot`, its dashboard's one user, for AstrBot

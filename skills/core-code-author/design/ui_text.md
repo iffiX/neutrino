@@ -190,12 +190,17 @@ Chinese: SiYuan is 思源笔记.
 | `codeg` | Codeg | Codeg |
 | `dsh` | DeepSeek Harness | DeepSeek Harness |
 | `codebuddy_code` | CodeBuddy Code | CodeBuddy Code |
+| `kimi_code` | Kimi Code | Kimi Code |
 | `codex` | Codex | Codex |
 | `claude_code` | Claude Code | Claude Code |
 | `opencode` | OpenCode | OpenCode |
 | `grok_build` | Grok Build | Grok Build |
 | `minimax_code` | MiniMax Code | MiniMax Code |
 | `qoder_cli` | Qoder CLI | Qoder CLI |
+| `copilot_cli` | Copilot CLI | Copilot CLI |
+| `gemini_cli` | Gemini CLI | Gemini CLI |
+| `pi` | pi | pi |
+| `agy` | Antigravity CLI | Antigravity CLI |
 | `hermes_webui` | Hermes WebUI | Hermes WebUI |
 | `ayakaleaf` | Ayakaleaf | Ayakaleaf |
 | `astrbot` | AstrBot | AstrBot |
@@ -626,7 +631,8 @@ which takes no step of its own:
 | `ui.modules.step.artifact.podman.wsl` | Install WSL | 安装 WSL |
 | `ui.modules.step.artifact.podman.podman` | Install Podman | 安装 Podman |
 | `ui.modules.step.artifact.podman.image` | Download the machine image | 下载虚拟机映像 |
-| `ui.modules.step.artifact.cloudcli.node`, `ui.modules.step.artifact.codeg.node`, `ui.modules.step.artifact.dsh.node`, `ui.modules.step.artifact.grok_build.node`, `ui.modules.step.artifact.minimax_code.node`, `ui.modules.step.artifact.codebuddy_code.node`, `ui.modules.step.artifact.qoder_cli.node` | Install Node.js | 安装 Node.js |
+| `ui.modules.step.artifact.cloudcli.node`, `ui.modules.step.artifact.codeg.node`, `ui.modules.step.artifact.dsh.node`, `ui.modules.step.artifact.grok_build.node`, `ui.modules.step.artifact.minimax_code.node`, `ui.modules.step.artifact.codebuddy_code.node`, `ui.modules.step.artifact.qoder_cli.node`, `ui.modules.step.artifact.gemini_cli.node` | Install Node.js | 安装 Node.js |
+| `ui.modules.step.artifact.gemini_cli.gemini` | Install Gemini CLI | 安装 Gemini CLI |
 | `ui.modules.step.artifact.codeg.server` | Install the Codeg server | 安装 Codeg 服务端 |
 | `ui.modules.step.artifact.gitea.git` | Install Git | 安装 Git |
 | `ui.modules.step.artifact.gitea.gitea` | Install Gitea | 安装 Gitea |
@@ -701,6 +707,11 @@ machine's system.
 | `minimax_code` | no | Each account's settings and sessions in ~/.minimax stay, and so does its copy of MiniMax Code in {data_dir}. | 每个账户在 ~/.minimax 里的设置和会话都保留，{data_dir} 里它的 MiniMax Code 也保留。 |
 | `codebuddy_code` | no | Each account's settings and sessions in ~/.codebuddy stay, and so does its copy of CodeBuddy Code in {data_dir}. | 每个账户在 ~/.codebuddy 里的设置和会话都保留，{data_dir} 里它的 CodeBuddy Code 也保留。 |
 | `qoder_cli` | no | Each account's settings and sessions in ~/.qoder stay, and so does its copy of Qoder CLI in {data_dir}. | 每个账户在 ~/.qoder 里的设置和会话都保留，{data_dir} 里它的 Qoder CLI 也保留。 |
+| `copilot_cli` | no | Each account's settings in ~/.copilot stay, and so does a copy of Copilot CLI installed outside this module. | 每个账户在 ~/.copilot 里的设置都保留，在本模块之外安装的 Copilot CLI 也保留。 |
+| `gemini_cli` | no | Each account's settings in ~/.gemini stay, and so does a copy of Gemini CLI installed outside this module. | 每个账户在 ~/.gemini 里的设置都保留，在本模块之外安装的 Gemini CLI 也保留。 |
+| `pi` | no | Each account's settings in ~/.pi stay, and so does a copy of pi installed outside this module. | 每个账户在 ~/.pi 里的设置都保留，在本模块之外安装的 pi 也保留。 |
+| `agy` | no | Each account's settings in ~/.gemini/antigravity-cli stay, and so does a copy of Antigravity CLI installed outside this module. | 每个账户在 ~/.gemini/antigravity-cli 里的设置都保留，在本模块之外安装的 Antigravity CLI 也保留。 |
+| `kimi_code` | no | Each account's settings and sessions in ~/.kimi-code stay, and so does a copy of Kimi Code installed outside this module. | 每个账户在 ~/.kimi-code 里的设置和会话都保留，在本模块之外安装的 Kimi Code 也保留。 |
 | `siyuan` | no | Each account's notes stay in {data_dir}. | 每个账户的笔记留在 {data_dir}。 |
 | `hermes_webui` | yes | The conversations, settings and workspace files are deleted and cannot be recovered. | 对话、设置和工作区里的文件都会删除，无法恢复。 |
 | `ayakaleaf` | yes | The papers and projects are deleted and cannot be recovered. | 论文和项目都会删除，无法恢复。 |
@@ -747,8 +758,8 @@ account and the shell program it set before.
 
 ## The command line programs' words
 
-The tabs of Codex, Claude Code, OpenCode, Grok Build, MiniMax Code and Qoder
-CLI ([ui_behavior.md](ui_behavior.md), "The machine page"). The `ui.*` keys are in `locales/<language>/modules.json`
+The tabs of Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder
+CLI, Copilot CLI, Gemini CLI, pi and Antigravity CLI ([ui_behavior.md](ui_behavior.md), "The machine page"). The `ui.*` keys are in `locales/<language>/modules.json`
 and the `code.*` keys in `codes.json`. The catalog's one entry
 `ai_cli` goes, with `ui.module_catalog.ai_cli` and `ui.module_title.ai_cli`,
 whose line named Gemini; each tool is one entry of the `ai_agent` category.
@@ -761,12 +772,20 @@ whose line named Gemini; each tool is one entry of the `ai_agent` category.
 | `ui.module_catalog.grok_build` | xAI's Grok Build on the command line, for each account. | 命令行里 xAI 的 Grok Build，每个账户都能用。 |
 | `ui.module_catalog.minimax_code` | MiniMax Code on the command line, for each account. | 命令行里的 MiniMax Code，每个账户都能用。 |
 | `ui.module_catalog.qoder_cli` | Qoder CLI, its international edition, on the command line, for each account. | 命令行里的 Qoder CLI 国际版，每个账户都能用。 |
+| `ui.module_catalog.copilot_cli` | Copilot CLI on the command line, for each account. | 命令行里的 Copilot CLI，每个账户都能用。 |
+| `ui.module_catalog.gemini_cli` | Gemini CLI on the command line, for each account. | 命令行里的 Gemini CLI，每个账户都能用。 |
+| `ui.module_catalog.pi` | pi on the command line, for each account. | 命令行里的 pi，每个账户都能用。 |
+| `ui.module_catalog.agy` | Antigravity CLI on the command line as agy, for each account. | 命令行里的 Antigravity CLI，命令是 agy，每个账户都能用。 |
 | `ui.codex.apply` | Apply Codex | 应用 Codex |
 | `ui.claude_code.apply` | Apply Claude Code | 应用 Claude Code |
 | `ui.opencode.apply` | Apply OpenCode | 应用 OpenCode |
 | `ui.grok_build.apply` | Apply Grok Build | 应用 Grok Build |
 | `ui.minimax_code.apply` | Apply MiniMax Code | 应用 MiniMax Code |
 | `ui.qoder_cli.apply` | Apply Qoder CLI | 应用 Qoder CLI |
+| `ui.copilot_cli.apply` | Apply Copilot CLI | 应用 Copilot CLI |
+| `ui.gemini_cli.apply` | Apply Gemini CLI | 应用 Gemini CLI |
+| `ui.pi.apply` | Apply pi | 应用 pi |
+| `ui.agy.apply` | Apply Antigravity CLI | 应用 Antigravity CLI |
 | `code.grok_build_npm_install_failed` | Installing Grok Build for {account} with npm failed: {detail} | 用 npm 为 {account} 安装 Grok Build 失败了：{detail} |
 | `code.grok_build_install_out_of_memory` | The machine ran out of memory while npm installed Grok Build for {account}. It needs more free memory before Grok Build can install. | npm 为 {account} 安装 Grok Build 时，这个系统的内存用完了。要先腾出更多内存，Grok Build 才能装上。 |
 | `code.minimax_code_npm_install_failed` | Installing MiniMax Code for {account} with npm failed: {detail} | 用 npm 为 {account} 安装 MiniMax Code 失败了：{detail} |
@@ -812,6 +831,19 @@ Services page's line in `devices.json`.
 | `code.codebuddy_code_npm_install_failed` | Installing CodeBuddy Code for {account} with npm failed: {detail} | 用 npm 为 {account} 安装 CodeBuddy Code 失败了：{detail} |
 | `code.codebuddy_code_install_out_of_memory` | The machine ran out of memory while npm installed CodeBuddy Code for {account}. It needs more free memory before CodeBuddy Code can install. | npm 为 {account} 安装 CodeBuddy Code 时，这个系统的内存用完了。要先腾出更多内存，CodeBuddy Code 才能装上。 |
 | `code.codebuddy_code_port_taken` | Port {port} on the machine is taken, so CodeBuddy Code of {account} has nowhere to listen. | 这个系统的端口 {port} 已被占用，{account} 的 CodeBuddy Code 无法在上面监听。 |
+
+## The Kimi Code tab's words
+
+[ui_behavior.md](ui_behavior.md), "The machine page", places them. The keys
+are in `locales/<language>/modules.json`, and the Services page's line in
+`devices.json`.
+
+| Key | English | Chinese |
+| --- | --- | --- |
+| `ui.module_catalog.kimi_code`, in the `ai_agent` category | Kimi Code on the command line and in the browser, one page per account. | 命令行和浏览器里的 Kimi Code，每个账户一个页面。 |
+| `ui.kimi_code.apply` | Apply Kimi Code | 应用 Kimi Code |
+| `ui.kimi_code.apply_hint` | Starts Kimi Code for each checked account on this machine. | 在这个系统上为每个勾选的账户启动 Kimi Code。 |
+| `ui.services.description_kimi_code_module`, the Services page's provenance line of the `web` entry | published by the Kimi Code module on {host} for {account} | 由 {host} 上的 Kimi Code 模块为 {account} 发布 |
 
 ## The Ollama tab's words
 
