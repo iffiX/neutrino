@@ -139,6 +139,24 @@ final class HubSessionTests: XCTestCase {
         XCTAssertEqual(store.get("b1")?.serverPaths, [relay: .sshRelay])
     }
 
+    func testAStateNamingANewServerAddressStartsARoundAndOneWithNothingNewDoesNot() throws {
+        var binding = Samples.binding
+        binding.gatewayUrls = [lan, relay]
+        let session = try self.session(binding)
+        connected(session)
+        let state = Samples.state(
+            hash: "h9", ["urls": .array([.string(lan), .string(relay)]), "ssh_relay_url": .string(relay)])
+        fake.frame("b1", state)
+        XCTAssertTrue(RunLoopWait.until { self.fake.sent("round").count == 1 })
+        let candidates = (fake.sent("dial").last?["candidates"]?.arrayValue ?? []).compactMap(\.objectValue).map {
+            "\($0.text("address")) \($0.text("path"))"
+        }
+        XCTAssertTrue(candidates.contains("\(relay) ssh_relay"))
+        fake.frame("b1", state)
+        RunLoopWait.turn()
+        XCTAssertEqual(fake.sent("round").count, 1)
+    }
+
     func testARelayAddressTheBindingKeepsIsRankedBeforeAnyState() throws {
         var binding = Samples.binding
         binding.gatewayUrls = [lan, relay]

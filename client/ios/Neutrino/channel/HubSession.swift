@@ -754,7 +754,11 @@ final class HubSession {
 
     private func takeState(_ state: ChannelClientState) {
         stateHash = state.hash
-        let isNewUrls = !state.urls.isEmpty && Set(state.urls) != Set(view.binding.gatewayUrls)
+        let known = view.binding
+        let isNewUrls = !state.urls.isEmpty && Set(state.urls) != Set(known.gatewayUrls)
+        let isNewServers =
+            [state.sshRelayUrl, state.sakurafrpUrl, state.openfrpUrl]
+            != [known.sshRelayUrl, known.sakurafrpUrl, known.openfrpUrl]
         note { binding in
             if !state.urls.isEmpty { binding.gatewayUrls = state.urls }
             binding.sshRelayUrl = state.sshRelayUrl
@@ -771,7 +775,7 @@ final class HubSession {
         view.terminals = state.terminals
         view.reachedThrough = state.reachedThrough
         view.isPanelAllowed = state.isPanelAllowed
-        if isNewUrls { networkChanged() }
+        if isNewUrls || isNewServers { networkChanged() }
     }
 
     @discardableResult
