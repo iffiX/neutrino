@@ -47,10 +47,13 @@ type dialOutcome struct {
 
 // dialAtOnce is a round of an agent or a client: every candidate at once,
 // each within DialTimeout from the round's start, an address refusing the
-// connection dialled again every RedialInterval. The first handshake that
-// completes wins and every other connection is closed before any hello. At a
-// join, an answer under neither psk before the winner ends the round with
-// hub_untrusted.
+// connection dialled again every RedialInterval. Once a handshake completed,
+// the round waits up to RoundBetterPathWait for one on a path that ranks
+// higher, and stops waiting when no dial still running ranks higher. The
+// completed handshake on the best-ranked path wins, the earliest among
+// equals, and every other connection is closed before any hello. A refusal
+// or, at a join, an answer under neither psk ends the round when it comes
+// before any handshake completed.
 //
 // With onPaths nil the other dials are cut at the round's outcome. With
 // onPaths set, a client's round, the other dials run on until their
@@ -60,12 +63,12 @@ type dialOutcome struct {
 func dialAtOnce(ctx context.Context, candidates []candidate, settings dialSettings, onPaths func([]candidateResult)) roundResult {
 	ctx, cancel := context.WithTimeout(ctx, session.DialTimeout)
 	results := make(chan dialOutcome, len(candidates))
-	started := make([]int, 0, len(candidates))
+	pending := make(map[int]bool, len(candidates))
 	for index, c := range candidates {
 		if _, err := session.ParseAddress(c.Address); err != nil {
 			continue
 		}
-		started = append(started, index)
+		pending[index] = true
 		go func(index int, c candidate) {
 			for {
 				dialed := connectSession(ctx, c.Address, c.Path, settings)
@@ -91,9 +94,61 @@ func dialAtOnce(ctx context.Context, candidates []candidate, settings dialSettin
 	var lastErr error
 	isUntrustedSeen := false
 	var winner *PeerSession
+	winnerIndex := -1
 	var refusal *session.Refusal
 	var decidedBy dialOutcome
 	isDecided := false
+	var betterPathWait *time.Timer
+	var betterPathWaitEnd <-chan time.Time
+	for len(pending) > 0 && !isDecided {
+		var outcome dialOutcome
+		select {
+		case outcome = <-results:
+		case <-betterPathWaitEnd:
+			isDecided = true
+			continue
+		}
+		delete(pending, outcome.index)
+		collected[outcome.index] = resultOf(candidates[outcome.index], outcome, false)
+		switch {
+		case outcome.session != nil:
+			if winner == nil || pathRank(candidates[outcome.index].Path) < pathRank(candidates[winnerIndex].Path) {
+				if winner != nil {
+					winner.Close()
+				}
+				winner, winnerIndex, decidedBy = outcome.session, outcome.index, outcome
+			} else {
+				outcome.session.Close()
+			}
+			if !hasBetterPending(candidates, pending, candidates[winnerIndex].Path) {
+				isDecided = true
+			} else if betterPathWait == nil {
+				betterPathWait = time.NewTimer(session.RoundBetterPathWait)
+				betterPathWaitEnd = betterPathWait.C
+			}
+		case outcome.refusal != nil:
+			if winner == nil {
+				refusal = outcome.refusal
+				decidedBy = outcome
+				isDecided = true
+			}
+		case isUntrusted(outcome.err):
+			isUntrustedSeen = true
+			if settings.isJoin && winner == nil {
+				refusal = session.NewRefusal(session.CodeHubUntrusted, nil)
+				isDecided = true
+			}
+		default:
+			lastErr = outcome.err
+		}
+	}
+	if betterPathWait != nil {
+		betterPathWait.Stop()
+	}
+	if winner != nil {
+		isDecided = true
+		collected[winnerIndex] = resultOf(candidates[winnerIndex], decidedBy, true)
+	}
 	finish := func(remaining int) {
 		for i := 0; i < remaining; i++ {
 			outcome := <-results
@@ -107,45 +162,6 @@ func dialAtOnce(ctx context.Context, candidates []candidate, settings dialSettin
 			onPaths(collected)
 		}
 	}
-	for i := 0; i < len(started); i++ {
-		outcome := <-results
-		collected[outcome.index] = resultOf(candidates[outcome.index], outcome, outcome.session != nil && !isDecided)
-		switch {
-		case outcome.session != nil:
-			if !isDecided {
-				winner = outcome.session
-				decidedBy = outcome
-				isDecided = true
-			} else {
-				outcome.session.Close()
-			}
-		case outcome.refusal != nil:
-			if !isDecided {
-				refusal = outcome.refusal
-				decidedBy = outcome
-				isDecided = true
-			}
-		case isUntrusted(outcome.err):
-			isUntrustedSeen = true
-			if settings.isJoin && !isDecided {
-				refusal = session.NewRefusal(session.CodeHubUntrusted, nil)
-				isDecided = true
-			}
-		default:
-			lastErr = outcome.err
-		}
-		if !isDecided {
-			continue
-		}
-		remaining := len(started) - i - 1
-		if onPaths == nil || remaining == 0 {
-			cancel()
-			finish(remaining)
-		} else {
-			go finish(remaining)
-		}
-		break
-	}
 	failure := ResultNoAnswer
 	if !isDecided {
 		for _, result := range collected {
@@ -153,7 +169,13 @@ func dialAtOnce(ctx context.Context, candidates []candidate, settings dialSettin
 				failure = ResultRefused
 			}
 		}
-		finish(0)
+	}
+	remaining := len(pending)
+	if onPaths == nil || remaining == 0 {
+		cancel()
+		finish(remaining)
+	} else {
+		go finish(remaining)
 	}
 	decided := roundResult{handshakeTime: decidedBy.handshakeTime, isHandshaken: decidedBy.isHandshaken, failure: failure}
 	switch {
@@ -167,6 +189,17 @@ func dialAtOnce(ctx context.Context, candidates []candidate, settings dialSettin
 		decided.refusal = hubUnreachable(lastErr)
 	}
 	return decided
+}
+
+// hasBetterPending reports whether a dial still running is on a path that
+// ranks higher than path.
+func hasBetterPending(candidates []candidate, pending map[int]bool, path string) bool {
+	for index := range pending {
+		if pathRank(candidates[index].Path) < pathRank(path) {
+			return true
+		}
+	}
+	return false
 }
 
 // resultOf words one dial's outcome: the round's winner, a handshake that

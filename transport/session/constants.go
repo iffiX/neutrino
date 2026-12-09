@@ -33,6 +33,9 @@ const (
 	RedialBackoffMax = 60 * time.Second
 	// RedialInterval is a peer's redial of an address refused within a round.
 	RedialInterval = time.Second
+	// RoundBetterPathWait is how long a round waits, after its first
+	// handshake completed, for one on a path that ranks higher.
+	RoundBetterPathWait = 200 * time.Millisecond
 	// ConnectDialTimeout bounds dialling the far end of a connect stream.
 	ConnectDialTimeout = 10 * time.Second
 	// ConnectStreamsMax bounds the open connect streams on one client session.

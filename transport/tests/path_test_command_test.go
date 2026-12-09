@@ -70,6 +70,37 @@ func lateForward(t *testing.T, hub *hubSide, wait time.Duration) string {
 	return "tcp://" + net.JoinHostPort("127.0.0.1", itoa(port))
 }
 
+// delayedForward is an address that accepts at once and forwards to the hub
+// what arrives, wait late.
+func delayedForward(t *testing.T, hub *hubSide, wait time.Duration) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { listener.Close() })
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				time.Sleep(wait)
+				far, err := net.Dial("tcp", net.JoinHostPort("127.0.0.1", itoa(hub.port)))
+				if err != nil {
+					conn.Close()
+					return
+				}
+				go func() { _, _ = io.Copy(far, conn); far.Close() }()
+				_, _ = io.Copy(conn, far)
+				conn.Close()
+			}()
+		}
+	}()
+	return "tcp://" + listener.Addr().String()
+}
+
 // slowForward is an address that forwards to the hub, carrying what the
 // client sends at rate bytes a second and the hub's answers at full speed.
 func slowForward(t *testing.T, hub *hubSide, rate int) string {
@@ -142,6 +173,56 @@ func TestARoundNamesEveryCandidatesResult(t *testing.T) {
 	}
 	if opened["path"] != "lan" || results["lan"] != "won" || results["direct"] != "closed" || results["ssh_relay"] != "refused" {
 		t.Fatalf("results %v", results)
+	}
+}
+
+// roundWinner runs a client's first round over candidates and answers the
+// path its session opened on and every candidate's result by path.
+func roundWinner(t *testing.T, name string, candidates func(hub *hubSide) []map[string]any) (string, map[string]string) {
+	t.Helper()
+	dir := shortTempDir(t)
+	hub := startHub(t, dir, freePort(t))
+	client, _, _ := joinedClient(t, dir, hub, name, candidates(hub))
+	seen := map[string]map[string]any{}
+	deadline := time.After(20 * time.Second)
+	for seen["session_open"] == nil || seen["round_paths"] == nil {
+		select {
+		case event := <-client.python.events:
+			seen[event["event"].(string)] = event
+		case <-deadline:
+			t.Fatalf("events seen: %v", seen)
+		}
+	}
+	opened, paths := seen["session_open"], seen["round_paths"]
+	results := map[string]string{}
+	for _, raw := range paths["candidates"].([]any) {
+		candidate := raw.(map[string]any)
+		results[candidate["path"].(string)] = candidate["result"].(string)
+	}
+	return opened["path"].(string), results
+}
+
+func TestARoundTakesABetterPathAnsweringSoonAfterTheFirst(t *testing.T) {
+	path, results := roundWinner(t, "t6", func(hub *hubSide) []map[string]any {
+		return []map[string]any{
+			{"address": hub.address(), "path": "netbird"},
+			{"address": delayedForward(t, hub, session.RoundBetterPathWait/4), "path": "lan"},
+		}
+	})
+	if path != "lan" || results["lan"] != "won" || results["netbird"] != "closed" {
+		t.Fatalf("opened on %s, results %v", path, results)
+	}
+}
+
+func TestARoundTakesTheFirstWhenTheBetterPathAnswersPastTheWait(t *testing.T) {
+	path, results := roundWinner(t, "t7", func(hub *hubSide) []map[string]any {
+		return []map[string]any{
+			{"address": hub.address(), "path": "netbird"},
+			{"address": delayedForward(t, hub, 5*session.RoundBetterPathWait), "path": "lan"},
+		}
+	})
+	if path != "netbird" || results["netbird"] != "won" || results["lan"] != "closed" {
+		t.Fatalf("opened on %s, results %v", path, results)
 	}
 }
 
