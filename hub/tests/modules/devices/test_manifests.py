@@ -802,22 +802,22 @@ OLLAMA_BUILDS = {
     "linux-amd64": (
         "ollama-linux-amd64.tar.zst",
         "tar_zst",
-        "sha256:87bfafb2acbc89b2e6a1be0a9043de6aa75fb450696f86bc426e65fc448f788d",  # scan: allow
+        "sha256:cd138f8e33433ad7d5c227859e7dc04f6333e69fb1ad1729da5d972602064d7b",  # scan: allow
     ),
     "linux-arm64": (
         "ollama-linux-arm64.tar.zst",
         "tar_zst",
-        "sha256:e45b8e6dcb86cb9f3057396351655079c9a4879b4ced2678c9350d375dcbc224",  # scan: allow
+        "sha256:3c1ea88ea926ff2996ded5d2062a4fca3cccde198b2b3997603b10d121a8be67",  # scan: allow
     ),
     "windows-amd64": (
         "ollama-windows-amd64.zip",
         "zip",
-        "sha256:50fcf5ad54277f2fa5d173ebfc93bcb017adbc0c9ef2314daabc96ca9e6aa64e",  # scan: allow
+        "sha256:fa72024c5efea1161a595d09838e045f2a100feb8ab0c01f4d5b3c9d92c64130",  # scan: allow
     ),
     "darwin": (
         "ollama-darwin.tgz",
         "tar_gz",
-        "sha256:a743717494315da7cd352982b805f6b992d4b4452ca117fd5fbf86c4ee46fca0",  # scan: allow
+        "sha256:f6eb3742fafa6ed9bfe337ddcb8047a4fc369bb75f4eb4097761624e19c012ac",  # scan: allow
     ),
 }
 
@@ -835,7 +835,7 @@ def test_ollama_pins_the_publishers_release_archive_per_platform_from_github_and
         params = entry_params(entry)
         assert entry["runner"] == "ollama"
         assert entry["install"]["method"] == "hub"
-        assert params["version"] == "0.40.16"
+        assert params["version"] == "0.40.21"
         assert params["releases"] == [
             {
                 "kind": "github",

@@ -17,7 +17,7 @@
       "install": {
         "method": "hub",
         "params": {
-          "version": "0.40.16",
+          "version": "0.40.21",
           "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "ollama/ollama", "tag": "v{version}"}],
           "artifacts": [
             {
@@ -25,7 +25,7 @@
               "kind": "tar_zst",
               "directory": "ollama",
               "file": "ollama-linux-amd64.tar.zst",
-              "digest": "sha256:87bfafb2acbc89b2e6a1be0a9043de6aa75fb450696f86bc426e65fc448f788d", "_digest_scan": "scan: allow",
+              "digest": "sha256:cd138f8e33433ad7d5c227859e7dc04f6333e69fb1ad1729da5d972602064d7b", "_digest_scan": "scan: allow",
               "sources": ["https://github.com/ollama/ollama/releases/download/v{version}/{file}", "https://downloads.sourceforge.net/project/ollama.mirror/v{version}/{file}"], "_sources_scan": "scan: allow"
             }
           ],
@@ -40,7 +40,7 @@
       "install": {
         "method": "hub",
         "params": {
-          "version": "0.40.16",
+          "version": "0.40.21",
           "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "ollama/ollama", "tag": "v{version}"}],
           "artifacts": [
             {
@@ -48,7 +48,7 @@
               "kind": "tar_zst",
               "directory": "ollama",
               "file": "ollama-linux-arm64.tar.zst",
-              "digest": "sha256:e45b8e6dcb86cb9f3057396351655079c9a4879b4ced2678c9350d375dcbc224", "_digest_scan": "scan: allow",
+              "digest": "sha256:3c1ea88ea926ff2996ded5d2062a4fca3cccde198b2b3997603b10d121a8be67", "_digest_scan": "scan: allow",
               "sources": ["https://github.com/ollama/ollama/releases/download/v{version}/{file}", "https://downloads.sourceforge.net/project/ollama.mirror/v{version}/{file}"], "_sources_scan": "scan: allow"
             }
           ],
@@ -63,7 +63,7 @@
       "install": {
         "method": "hub",
         "params": {
-          "version": "0.40.16",
+          "version": "0.40.21",
           "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "ollama/ollama", "tag": "v{version}"}],
           "artifacts": [
             {
@@ -71,7 +71,7 @@
               "kind": "zip",
               "directory": "ollama",
               "file": "ollama-windows-amd64.zip",
-              "digest": "sha256:50fcf5ad54277f2fa5d173ebfc93bcb017adbc0c9ef2314daabc96ca9e6aa64e", "_digest_scan": "scan: allow",
+              "digest": "sha256:fa72024c5efea1161a595d09838e045f2a100feb8ab0c01f4d5b3c9d92c64130", "_digest_scan": "scan: allow",
               "sources": ["https://github.com/ollama/ollama/releases/download/v{version}/{file}", "https://downloads.sourceforge.net/project/ollama.mirror/v{version}/{file}"], "_sources_scan": "scan: allow"
             }
           ],
@@ -86,7 +86,7 @@
       "install": {
         "method": "hub",
         "params": {
-          "version": "0.40.16",
+          "version": "0.40.21",
           "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "ollama/ollama", "tag": "v{version}"}],
           "artifacts": [
             {
@@ -94,7 +94,7 @@
               "kind": "tar_gz",
               "directory": "ollama",
               "file": "ollama-darwin.tgz",
-              "digest": "sha256:a743717494315da7cd352982b805f6b992d4b4452ca117fd5fbf86c4ee46fca0", "_digest_scan": "scan: allow",
+              "digest": "sha256:f6eb3742fafa6ed9bfe337ddcb8047a4fc369bb75f4eb4097761624e19c012ac", "_digest_scan": "scan: allow",
               "sources": ["https://github.com/ollama/ollama/releases/download/v{version}/{file}", "https://downloads.sourceforge.net/project/ollama.mirror/v{version}/{file}"], "_sources_scan": "scan: allow"
             }
           ],
