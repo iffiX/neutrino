@@ -753,3 +753,27 @@ def test_a_daemon_sockets_peer_is_its_account_and_process(monkeypatch):
 
     assert peer == {"account": "alice", "pid": 4321}
     assert (darwin_module.SOL_LOCAL, darwin_module.LOCAL_PEERPID) in connection.asked
+
+
+# --- the update ---
+
+
+def test_an_update_hands_the_pkg_to_installer_and_waits(monkeypatch):
+    recorder = CommandRecorder([completed()])
+    monkeypatch.setattr(darwin_module.subprocess, "run", recorder)
+
+    DarwinPlatform().install_update("/tmp/u/client.pkg", kind="macos")
+
+    assert recorder.commands == [["open", "-W", "/tmp/u/client.pkg"]]
+
+
+def test_a_pkg_open_refuses_is_an_install_failure(monkeypatch):
+    monkeypatch.setattr(
+        darwin_module.subprocess, "run", CommandRecorder([completed(returncode=1)])
+    )
+
+    with pytest.raises(darwin_module.ClientUpdateError) as caught:
+        DarwinPlatform().install_update("/tmp/u/client.pkg", kind="macos")
+
+    assert caught.value.code == "update_install_failed"
+    assert caught.value.params == {"exit_code": 1}

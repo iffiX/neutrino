@@ -588,3 +588,129 @@ def test_a_folder_with_no_xdg_open_is_an_os_error(monkeypatch):
 
     with pytest.raises(OSError):
         LinuxPlatform().open_folder(location="/home/lab/remote/lab-media")
+
+
+# --- the update ---
+
+
+@pytest.mark.parametrize(
+    ("kind", "tool"),
+    [
+        (
+            "deb",
+            [
+                "env",
+                "LC_ALL=C",
+                "apt-get",
+                "install",
+                "-y",
+                "-o",
+                "DPkg::Lock::Timeout=300",
+            ],
+        ),
+        ("rpm", ["dnf", "install", "-y"]),
+        ("arch", ["env", "LC_ALL=C", "pacman", "-U", "--noconfirm"]),
+    ],
+)
+def test_the_package_tool_runs_under_pkexec_as_install_sh_runs_it(kind, tool):
+    assert linux_module.update_command(kind, "/tmp/u/client.pkg") == (
+        ["pkexec"] + tool + ["/tmp/u/client.pkg"]
+    )
+
+
+def test_the_runner_s_result_is_read_back_beside_the_package(tmp_path):
+    package = str(tmp_path / "client.deb")
+
+    assert linux_module.read_update_result(package) is None
+    linux_module.write_update_result(package, 100)
+
+    assert linux_module.read_update_result(package) == 100
+
+
+@pytest.mark.parametrize(
+    ("status", "code"),
+    [
+        (0, None),
+        (126, "update_declined"),
+        (127, "update_declined"),
+        (100, "update_install_failed"),
+        (None, "update_install_failed"),
+    ],
+)
+def test_the_tool_s_status_is_the_update_s_outcome(status, code):
+    failure = linux_module.update_failure(status)
+
+    assert (failure.code if failure is not None else None) == code
+
+
+class RunnerRecorder:
+    """Stands in for ``subprocess.Popen`` of the update runner."""
+
+    def __init__(self, status: int, written=None):
+        self.status = status
+        self.written = written
+        self.calls = []
+
+    def __call__(self, argv, **kwargs):
+        self.calls.append((argv, kwargs))
+        recorder = self
+
+        class Runner:
+            def wait(self):
+                if recorder.written is not None:
+                    linux_module.write_update_result(argv[-1], recorder.written)
+                return recorder.status
+
+        return Runner()
+
+
+def test_an_update_starts_the_runner_apart_and_reads_its_result(monkeypatch, tmp_path):
+    package = str(tmp_path / "client.deb")
+    recorder = RunnerRecorder(0, written=0)
+    monkeypatch.setattr(linux_module.subprocess, "Popen", recorder)
+
+    LinuxPlatform().install_update(package, kind="deb")
+
+    ((argv, kwargs),) = recorder.calls
+    assert argv == [
+        "/opt/neutrino/client/nclient",
+        "update-runner",
+        "--kind",
+        "deb",
+        "--file",
+        package,
+    ]
+    assert kwargs["start_new_session"] is True
+
+
+def test_a_declined_consent_reads_as_declined(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        linux_module.subprocess, "Popen", RunnerRecorder(1, written=126)
+    )
+
+    with pytest.raises(linux_module.ClientUpdateError) as caught:
+        LinuxPlatform().install_update(str(tmp_path / "client.deb"), kind="deb")
+
+    assert caught.value.code == "update_declined"
+
+
+def test_a_runner_that_wrote_nothing_failed_with_its_own_status(monkeypatch, tmp_path):
+    monkeypatch.setattr(linux_module.subprocess, "Popen", RunnerRecorder(3))
+
+    with pytest.raises(linux_module.ClientUpdateError) as caught:
+        LinuxPlatform().install_update(str(tmp_path / "client.deb"), kind="rpm")
+
+    assert caught.value.code == "update_install_failed"
+    assert caught.value.params == {"exit_code": 3}
+
+
+def test_an_update_with_no_pkexec_is_refused_before_anything(monkeypatch, tmp_path):
+    monkeypatch.setattr(linux_module.shutil, "which", lambda name, *a, **k: None)
+    recorder = RunnerRecorder(0)
+    monkeypatch.setattr(linux_module.subprocess, "Popen", recorder)
+
+    with pytest.raises(linux_module.ClientUpdateError) as caught:
+        LinuxPlatform().install_update(str(tmp_path / "client.deb"), kind="deb")
+
+    assert caught.value.code == "update_pkexec_missing"
+    assert recorder.calls == []

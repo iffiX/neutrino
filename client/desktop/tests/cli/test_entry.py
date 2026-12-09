@@ -217,6 +217,9 @@ DISPATCHED = [
         ("language", "zh-CN"),
         {},
     ),
+    (["update", "check"], "update", "main_check", (), {}),
+    (["update", "install"], "update", "main_install", (), {"is_forced": False}),
+    (["update", "install", "--yes"], "update", "main_install", (), {"is_forced": True}),
 ]
 
 
@@ -266,6 +269,22 @@ def test_a_bare_machine_with_the_hub_named_first_is_open(person, monkeypatch):
 
     assert run(monkeypatch, ["terminal", "--hub", "home", "gpu"]) == 0
     assert seen == [("gpu", "home")]
+
+
+def test_the_update_runner_reaches_its_command_with_no_hold_asked(monkeypatch):
+    seen = []
+    monkeypatch.setattr(
+        entry.update_runner,
+        "main",
+        lambda **kwargs: seen.append(kwargs) or 0,
+    )
+    monkeypatch.setattr(
+        entry.wording, "other_holder", lambda: pytest.fail("a hold was asked")
+    )
+
+    argv = ["update-runner", "--kind", "deb", "--file", "/tmp/u/client.deb"]
+    assert run(monkeypatch, argv) == 0
+    assert seen == [{"kind": "deb", "path": "/tmp/u/client.deb"}]
 
 
 def test_the_gui_and_quit_reach_their_commands(person, monkeypatch):

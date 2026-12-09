@@ -12,6 +12,7 @@ socket, which needs no root of the person. Nothing else here needs root.
 from __future__ import annotations
 
 import errno
+import json
 import os
 import select
 import shutil
@@ -37,8 +38,16 @@ from neutrino_client.constants import (
     CLIENT_MOUNT_HELPER_EXIT_CODES,
     CLIENT_MOUNT_HELPER_PATH,
     CLIENT_PKEXEC_REFUSAL_EXIT_CODES,
+    CLIENT_PROGRAM_LINUX,
+    CLIENT_UPDATE_LINUX_COMMANDS,
+    CLIENT_UPDATE_RESULT_NAME,
+    CLIENT_UPDATE_RUNNER_VERB,
 )
-from neutrino_client.exceptions import ControlSocketUnavailableError, ShareAttachError
+from neutrino_client.exceptions import (
+    ClientUpdateError,
+    ControlSocketUnavailableError,
+    ShareAttachError,
+)
 from neutrino_client.platforms.base import (
     ClientPlatform,
     ip_json_networks,
@@ -103,6 +112,82 @@ def mount_helper_arguments(
 
 # What runs the mount helper as root, on the person's own approval.
 PKEXEC = "pkexec"
+# The field of the runner's result file that holds the package tool's exit
+# status.
+RESULT_EXIT_CODE = "exit_code"
+
+
+def update_command(kind: str, path: str) -> list:
+    """What the update runner runs: the family's package tool under pkexec.
+
+    Args:
+        kind: ``deb``, ``rpm`` or ``arch``.
+        path: The checked package.
+
+    Returns:
+        The argument vector, ``pkexec`` first.
+
+    Raises:
+        KeyError: For a kind no Linux family installs.
+    """
+    words = CLIENT_UPDATE_LINUX_COMMANDS[kind]
+    return [PKEXEC] + [word.replace("{file}", path) for word in words]
+
+
+def update_result_path(path: str) -> str:
+    """The file beside the package the runner writes its outcome into."""
+    return os.path.join(os.path.dirname(path), CLIENT_UPDATE_RESULT_NAME)
+
+
+def write_update_result(path: str, exit_code: int) -> None:
+    """Write the package tool's exit status beside the package.
+
+    Args:
+        path: The package.
+        exit_code: The tool's exit status, pkexec's own among them.
+
+    Raises:
+        OSError: When the file cannot be written.
+    """
+    with open(update_result_path(path), "w", encoding="utf-8") as stream:
+        json.dump({RESULT_EXIT_CODE: int(exit_code)}, stream)
+
+
+def read_update_result(path: str) -> "int | None":
+    """The exit status the runner wrote beside the package.
+
+    Args:
+        path: The package.
+
+    Returns:
+        The status; None when the runner wrote none.
+    """
+    try:
+        with open(update_result_path(path), "r", encoding="utf-8") as stream:
+            value = json.load(stream).get(RESULT_EXIT_CODE)
+    except (OSError, ValueError, AttributeError):
+        return None
+    return value if isinstance(value, int) else None
+
+
+def update_failure(exit_code: "int | None") -> "ClientUpdateError | None":
+    """What an update whose package tool ended so failed with.
+
+    Args:
+        exit_code: The status the runner wrote, None for none.
+
+    Returns:
+        None for 0; ``update_declined`` for pkexec's own 126 and 127, the
+        person declining or not being allowed; ``update_install_failed``
+        otherwise.
+    """
+    if exit_code == 0:
+        return None
+    if exit_code in CLIENT_PKEXEC_REFUSAL_EXIT_CODES:
+        return ClientUpdateError("update_declined")
+    return ClientUpdateError(
+        "update_install_failed", {"exit_code": -1 if exit_code is None else exit_code}
+    )
 
 
 class LinuxPlatform(ClientPlatform):
@@ -396,6 +481,48 @@ class LinuxPlatform(ClientPlatform):
     def easytier_log_dir(self) -> str:
         """``/var/log/neutrino/client``."""
         return CLIENT_LOG_DIR_LINUX
+
+    def install_update(self, path: str, *, kind: str) -> None:
+        """Hand the package to the update runner and wait for it.
+
+        The runner, ``nclient update-runner`` in a process group of its own,
+        runs the family's package tool under ``pkexec`` and writes its exit
+        status beside the package; the package's scripts end this resident,
+        and the runner starts the new client after a 0.
+
+        Args:
+            path: The checked package.
+            kind: ``deb``, ``rpm`` or ``arch``.
+
+        Raises:
+            ClientUpdateError: ``update_pkexec_missing`` with no ``pkexec``,
+                ``update_declined`` or ``update_install_failed {exit_code}``
+                as the runner's result says.
+        """
+        if shutil.which(PKEXEC) is None:
+            raise ClientUpdateError("update_pkexec_missing")
+        try:
+            runner = subprocess.Popen(
+                [
+                    CLIENT_PROGRAM_LINUX,
+                    CLIENT_UPDATE_RUNNER_VERB,
+                    "--kind",
+                    kind,
+                    "--file",
+                    path,
+                ],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        except OSError:
+            raise ClientUpdateError("update_install_failed", {"exit_code": -1})
+        status = runner.wait()
+        written = read_update_result(path)
+        failure = update_failure(status if written is None else written)
+        if failure is not None:
+            raise failure
 
     def _run_mount_helper(self, arguments: list, *, failure_code: str) -> None:
         """Run the mount helper and judge its exit status.

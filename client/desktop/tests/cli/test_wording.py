@@ -48,6 +48,7 @@ CODES_KEEPING_COMPUTER_WORD = {
     "mount_tooling_missing": "the computer the client runs on",
     "crashed": "the computer the client runs on",
     "unsupported_platform": "the computer the client runs on",
+    "update_pkexec_missing": "the computer the client runs on",
 }
 
 

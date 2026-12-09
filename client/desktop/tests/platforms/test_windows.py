@@ -956,3 +956,63 @@ def test_a_drive_the_shell_cannot_open_is_an_os_error(monkeypatch):
 
     with pytest.raises(OSError):
         WindowsPlatform(win32=FakeWin32()).open_folder(location="Z:")
+
+
+# --- the update ---
+
+
+class ElevatedWin32(FakeWin32):
+    """The seam's elevated start, scripted: an exit code or a refusal."""
+
+    def __init__(self, *, exit_code=0, error=None):
+        super().__init__()
+        self.exit_code = exit_code
+        self.error = error
+        self.started = []
+
+    def run_elevated(self, program, parameters):
+        self.started.append((program, parameters))
+        if self.error is not None:
+            raise self.error
+        return self.exit_code
+
+
+@pytest.mark.parametrize("exit_code", [0, 3010])
+def test_an_update_runs_msiexec_elevated_as_install_ps1_runs_it(exit_code):
+    api = ElevatedWin32(exit_code=exit_code)
+
+    WindowsPlatform(win32=api).install_update("C:\\Temp\\u\\client.msi", kind="msi")
+
+    assert api.started == [
+        ("msiexec.exe", '/i "C:\\Temp\\u\\client.msi" /qn /norestart')
+    ]
+
+
+def test_a_consent_refused_is_declined():
+    refused = OSError(13, "The operation was canceled by the user")
+    refused.winerror = 1223
+    api = ElevatedWin32(error=refused)
+
+    with pytest.raises(windows_module.ClientUpdateError) as caught:
+        WindowsPlatform(win32=api).install_update("C:\\u.msi", kind="msi")
+
+    assert caught.value.code == "update_declined"
+
+
+def test_msiexec_ending_in_an_error_names_its_code():
+    api = ElevatedWin32(exit_code=1603)
+
+    with pytest.raises(windows_module.ClientUpdateError) as caught:
+        WindowsPlatform(win32=api).install_update("C:\\u.msi", kind="msi")
+
+    assert caught.value.code == "update_install_failed"
+    assert caught.value.params == {"exit_code": 1603}
+
+
+def test_msiexec_that_cannot_start_is_an_install_failure():
+    api = ElevatedWin32(error=OSError(2, "not found"))
+
+    with pytest.raises(windows_module.ClientUpdateError) as caught:
+        WindowsPlatform(win32=api).install_update("C:\\u.msi", kind="msi")
+
+    assert caught.value.params == {"exit_code": -1}

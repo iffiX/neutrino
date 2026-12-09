@@ -401,3 +401,61 @@ CLIENT_FILES_DAEMON_TICK_S = 1
 CLIENT_FILES_SOCKS_HANDSHAKE_TIMEOUT_S = 10
 # The most one relay read takes from either side.
 CLIENT_FILES_RELAY_CHUNK_BYTES = 64 * 1024
+
+# The client's update: how often the release sites are read for a newer
+# client, how long one read of a document may take, how long a package's
+# download may receive nothing before its site counts as stalled, the most
+# a document may weigh, the size of one read, and what every request says it
+# is. A release's tag is its version after the prefix; the two files a
+# release holds beside its packages are named here.
+CLIENT_UPDATE_CHECK_INTERVAL_S = 86400
+CLIENT_UPDATE_DOCUMENT_TIMEOUT_S = 15
+CLIENT_UPDATE_STALL_S = 20
+CLIENT_UPDATE_DOCUMENT_LIMIT_BYTES = 1024 * 1024
+CLIENT_UPDATE_CHUNK_BYTES = 256 * 1024
+CLIENT_UPDATE_HEADERS = {"User-Agent": "neutrino-client"}
+CLIENT_UPDATE_TAG_PREFIX = "v"
+CLIENT_UPDATE_LATEST_NAME = "latest.json"
+CLIENT_UPDATE_CHECKSUMS_NAME = "SHA256SUMS"
+# The certificate authorities a macOS interpreter whose own store is empty
+# verifies the release sites against.
+CLIENT_UPDATE_SYSTEM_CA_FILE = "/etc/ssl/cert.pem"
+# The directory a downloaded package lies in, under the system's temporary
+# directory, until the next start removes it; and the file beside the
+# package the Linux runner writes the package tool's exit status into.
+CLIENT_UPDATE_DIR_PREFIX = "neutrino_client_update_"
+CLIENT_UPDATE_RESULT_NAME = "result.json"
+# The hidden command an update runs on Linux, which hands the package to
+# the package tool under pkexec and starts the client again after it.
+CLIENT_UPDATE_RUNNER_VERB = "update-runner"
+# The client's own program on Linux, which the runner starts again.
+CLIENT_PROGRAM_LINUX = CLIENT_INSTALL_PREFIX_LINUX + "/nclient"
+# What each Linux family's package tool runs under pkexec, as install.sh
+# runs it under sudo, ``{file}`` the package; and how long apt waits for
+# another program's lock.
+CLIENT_UPDATE_LOCK_WAIT_S = 300
+CLIENT_UPDATE_LINUX_COMMANDS = {
+    "deb": (
+        "env",
+        "LC_ALL=C",
+        "apt-get",
+        "install",
+        "-y",
+        "-o",
+        f"DPkg::Lock::Timeout={CLIENT_UPDATE_LOCK_WAIT_S}",
+        "{file}",
+    ),
+    "rpm": ("dnf", "install", "-y", "{file}"),
+    "arch": ("env", "LC_ALL=C", "pacman", "-U", "--noconfirm", "{file}"),
+}
+# What msiexec is given on Windows, as install.ps1 gives it, ``{file}`` the
+# package; the verb that asks User Account Control; what ShellExecuteEx
+# answers for a consent refused; and what msiexec answers for a finished
+# install, with and without a reboot owed.
+CLIENT_UPDATE_MSIEXEC = "msiexec.exe"
+CLIENT_UPDATE_MSIEXEC_ARGUMENTS = '/i "{file}" /qn /norestart'
+CLIENT_UPDATE_RUNAS_VERB = "runas"
+CLIENT_UPDATE_WINDOWS_CANCELLED = 1223
+CLIENT_UPDATE_MSIEXEC_DONE_CODES = (0, 3010)
+# What macOS hands a .pkg to Installer with, waiting for Installer to end.
+CLIENT_UPDATE_OPEN_DARWIN = ("open", "-W", "{file}")

@@ -38,8 +38,9 @@ from neutrino_client.constants import (
     CLIENT_LOCAL_NETWORKS_TIMEOUT_S,
     CLIENT_LOG_DIR_DARWIN,
     CLIENT_TRANSPORT_SOCKET_NAME,
+    CLIENT_UPDATE_OPEN_DARWIN,
 )
-from neutrino_client.exceptions import ShareAttachError
+from neutrino_client.exceptions import ClientUpdateError, ShareAttachError
 from neutrino_client.platforms.base import (
     ClientPlatform,
     ifconfig_networks,
@@ -429,6 +430,34 @@ class DarwinPlatform(ClientPlatform):
             run_quietly([OPEN_TOOL, url], timeout_s=OPEN_TIMEOUT_S)
         except (OSError, subprocess.SubprocessError):
             super().open_url(url)
+
+    def install_update(self, path: str, *, kind: str) -> None:
+        """Hand the ``.pkg`` to Installer, and wait until Installer ends.
+
+        Installer asks for the administrator's password; the package's
+        preinstall asks this client to quit, and its postinstall opens the
+        new one for the person at the screen.
+
+        Args:
+            path: The checked package.
+            kind: ``macos``.
+
+        Raises:
+            ClientUpdateError: ``update_install_failed {exit_code}`` when the
+                package cannot be handed to Installer.
+        """
+        argv = [word.replace("{file}", path) for word in CLIENT_UPDATE_OPEN_DARWIN]
+        try:
+            exit_code = subprocess.run(
+                argv,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            ).returncode
+        except OSError:
+            exit_code = -1
+        if exit_code != 0:
+            raise ClientUpdateError("update_install_failed", {"exit_code": exit_code})
 
     def open_folder(self, *, location: str) -> None:
         """Show a folder in the Finder, through ``open``.

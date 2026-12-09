@@ -4213,7 +4213,8 @@ function updateCard(state) {
   line.appendChild(key);
   line.appendChild(value);
   card.appendChild(line);
-  if (!update.version && !update.job && typeof update.checked_at === 'number') {
+  if (!update.version && !update.job && !update.last_error
+    && typeof update.checked_at === 'number') {
     card.appendChild(noteLine(t('ui.update.on_newest')));
   }
   if (update.last_error) card.appendChild(errorLine(wordError(update.last_error)));

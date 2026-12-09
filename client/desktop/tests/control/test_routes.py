@@ -293,6 +293,33 @@ def test_the_state_names_the_versions_the_package_carries():
     assert "edition" not in state
 
 
+def test_the_state_carries_the_update_card_s_row():
+    resident = FakeResident()
+    resident.update_row = {
+        "version": "0.7.0",
+        "job": "",
+        "checked_at": 1000.0,
+        "last_error": None,
+    }
+
+    _status, state = routes.dispatch("GET", "/api/state", None, resident)
+
+    assert state["client_update"] == resident.update_row
+
+
+@pytest.mark.parametrize(
+    ("route", "call"),
+    [("/api/client/check", "check"), ("/api/client/update", "update")],
+)
+def test_the_update_card_s_presses_reach_the_resident_and_answer_the_state(route, call):
+    resident = FakeResident()
+
+    status, state = routes.dispatch("POST", route, {}, resident)
+
+    assert status == 200 and "client_update" in state
+    assert resident.update_calls == [call]
+
+
 def test_starting_the_session_takes_a_replaced_binding_back():
     resident = FakeResident()
     resident.hubs_value[0]["connection"] = "replaced"

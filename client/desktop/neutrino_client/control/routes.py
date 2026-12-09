@@ -57,8 +57,9 @@ def state_payload(resident) -> dict:
         ``services``, each with its job, the machines they offer a
         terminal on, each with its enabled accounts, and the
         sessions they list as ``terminals`` ``{machines, sessions}``, each
-        stamped with its ``hub_id``, the notices above the hubs, then every
-        handler's state; no token, password or network secret is in it.
+        stamped with its ``hub_id``, the notices above the hubs, the
+        Update card's ``client_update``, then every handler's state; no
+        token, password or network secret is in it.
     """
     state = {
         "version": CLIENT_VERSION,
@@ -83,6 +84,7 @@ def state_payload(resident) -> dict:
             "machines": resident.terminal_entries(),
             "sessions": resident.terminal_sessions(),
         },
+        "client_update": resident.client_update(),
     }
     state.update(resident.service_states())
     return state
@@ -228,6 +230,12 @@ def dispatch(method: str, path: str, body: "dict | None", resident):
             return 200, {}
         if route == "/api/open_link":
             return _open_link(resident, payload)
+        if route == "/api/client/check":
+            resident.check_client_update()
+            return 200, state_payload(resident)
+        if route == "/api/client/update":
+            resident.update_client()
+            return 200, state_payload(resident)
         if route == "/api/quit":
             return _quit(resident, payload)
         return 404, {"code": "unknown_request", "params": {}}

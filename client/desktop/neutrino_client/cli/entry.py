@@ -13,11 +13,13 @@ follow the window's pages, with the program itself and ``ssh`` above them:
     nclient terminal list | open | attach | exec | set | stop
     nclient rdp list | connect
     nclient settings show | set
+    nclient update check | install
 
 Every level prints its help with ``-h``, in the client's language. The
 client runs as a person and never as root. The exceptions are ``nclient
 easytier-daemon`` and ``nclient files-daemon``, the services the package
-installs, which no person runs.
+installs, which no person runs; ``nclient update-runner``, what an update
+runs on Linux, runs as the person and no person types it either.
 """
 
 import argparse
@@ -39,11 +41,14 @@ from neutrino_client.cli import (
     settings,
     ssh,
     terminal,
+    update,
+    update_runner,
     wording,
 )
 from neutrino_client.constants import (
     CLIENT_EASYTIER_DAEMON_VERB,
     CLIENT_FILES_DAEMON_VERB,
+    CLIENT_UPDATE_RUNNER_VERB,
 )
 
 # What separates a command's own arguments from the command it runs.
@@ -142,6 +147,8 @@ def main() -> int:
         return easytier_daemon.main(is_service=arguments.service)
     if arguments.command == CLIENT_FILES_DAEMON_VERB:
         return files_daemon.main(is_service=arguments.service)
+    if arguments.command == CLIENT_UPDATE_RUNNER_VERB:
+        return update_runner.main(kind=arguments.kind, path=arguments.file)
     if hasattr(os, "geteuid") and os.geteuid() == 0:
         wording.refuse("root_refused")
         return 2
@@ -277,10 +284,20 @@ def _parser():
     settings_set.add_argument("name")
     settings_set.add_argument("value")
 
+    update_parser = _group(commands, levels, "update")
+    verbs = update_parser.add_subparsers(dest="verb")
+    _leaf(verbs, "update", "check", has_hub=False)
+    _leaf(verbs, "update", "install", has_hub=False).add_argument(
+        "--yes", action="store_true"
+    )
+
     daemon_parser = commands.add_parser(CLIENT_EASYTIER_DAEMON_VERB, level="")
     daemon_parser.add_argument("--service", action="store_true")
     files_daemon_parser = commands.add_parser(CLIENT_FILES_DAEMON_VERB, level="")
     files_daemon_parser.add_argument("--service", action="store_true")
+    runner_parser = commands.add_parser(CLIENT_UPDATE_RUNNER_VERB, level="")
+    runner_parser.add_argument("--kind", default="")
+    runner_parser.add_argument("--file", default="")
     return parser, levels
 
 
@@ -444,6 +461,14 @@ def _run_settings_set(arguments, hub_name: str, command: list) -> int:
     return settings.main_set(arguments.name, arguments.value)
 
 
+def _run_update_check(arguments, hub_name: str, command: list) -> int:
+    return update.main_check()
+
+
+def _run_update_install(arguments, hub_name: str, command: list) -> int:
+    return update.main_install(is_forced=arguments.yes)
+
+
 # Each verb's runner, by its group and its verb.
 DISPATCH = {
     ("ssh", "list"): _run_ssh_list,
@@ -477,6 +502,8 @@ DISPATCH = {
     ("rdp", "connect"): _run_rdp_connect,
     ("settings", "show"): _run_settings_show,
     ("settings", "set"): _run_settings_set,
+    ("update", "check"): _run_update_check,
+    ("update", "install"): _run_update_install,
 }
 
 

@@ -50,6 +50,7 @@ CODE_PATTERNS = (
     re.compile(r'EnrollmentError\(\s*\n?\s*"([a-z][a-z0-9_]*)"'),
     re.compile(r'GuiShellUnavailableError\(\s*\n?\s*"([a-z][a-z0-9_]*)"'),
     re.compile(r'OverlayControlError\(\s*\n?\s*"([a-z][a-z0-9_]*)"'),
+    re.compile(r'ClientUpdateError\(\s*\n?\s*"([a-z][a-z0-9_]*)"'),
     re.compile(r'_failure\(\s*"([a-z][a-z0-9_]*)"'),
     re.compile(r'word_code\(\s*"([a-z][a-z0-9_]*)"'),
     re.compile(r'"([a-z][a-z0-9_]*)",\s+# exit code'),
@@ -3304,6 +3305,7 @@ KEYS_KEEPING_COMPUTER_WORD = {
     "code.mount_tooling_missing": "the computer the client runs on",
     "code.crashed": "the computer the client runs on",
     "code.unsupported_platform": "the computer the client runs on",
+    "code.update_pkexec_missing": "the computer the client runs on",
 }
 
 

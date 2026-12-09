@@ -264,6 +264,20 @@ CLIENT_CODE_WORDS = {
         "rdp_no_address": "that machine published no address to connect to",
         "rdp_viewer_open": ("a viewer is already open on this desktop; close it first"),
         "unsupported_platform": "this machine cannot do this",
+        "update_not_packaged": (
+            "this client was not built as a release package, so it does not "
+            "update itself"
+        ),
+        "update_no_package": "the newest release has no client package for {os} {arch}",
+        "update_declined": (
+            "the administrator's consent was not given; nothing was installed"
+        ),
+        "update_install_failed": "the system's installer ended with error {exit_code}",
+        "update_pkexec_missing": (
+            "this machine has no pkexec, which an update goes through; install "
+            "pkexec, or install the new client by hand"
+        ),
+        "download_failed": "no release site served {file}; try again later",
         "gui_webkitgtk_missing": (
             "the window needs WebKitGTK; install it: sudo apt install {packages}"
         ),
@@ -417,6 +431,14 @@ CLIENT_CODE_WORDS = {
         "rdp_no_address": "那个系统没有发布可连接的地址",
         "rdp_viewer_open": "这台桌面已经开着一个查看器，请先关掉它",
         "unsupported_platform": "这台电脑不支持此操作",
+        "update_not_packaged": "这台客户端不是发布的安装包，不会自己更新",
+        "update_no_package": "最新发布里没有 {os} {arch} 的客户端安装包",
+        "update_declined": "没有得到管理员授权，什么都没有安装",
+        "update_install_failed": "系统的安装程序出错退出（{exit_code}）",
+        "update_pkexec_missing": (
+            "这台电脑没有 pkexec，更新要经过它；请安装 pkexec，或者手动安装新版客户端"
+        ),
+        "download_failed": "没有发布站给出 {file}，稍后再试",
         "gui_webkitgtk_missing": (
             "窗口需要 WebKitGTK，请安装：sudo apt install {packages}"
         ),
@@ -563,6 +585,17 @@ CLIENT_LINES = {
         "terminal_shared": "SHARED",
         "terminal_attached": "ATTACHED",
         "see_help": "see {command} -h",
+        "update_newer": "this client is {current}; {version} is out",
+        "update_on_newest": "this client is {current}, the newest version",
+        "update_question": (
+            "update this client from {current} to {version}? The installer "
+            "closes it and starts the new one [y/N] "
+        ),
+        "update_downloading": "downloading {version}",
+        "update_handed_over": (
+            "the system's installer took {version}; the client starts again "
+            "once it is installed"
+        ),
     },
     CLIENT_LANGUAGE_CHINESE: {
         "not_joined": "这个客户端还没有加入中枢",
@@ -631,6 +664,13 @@ CLIENT_LINES = {
         "terminal_shared": "共享",
         "terminal_attached": "在看",
         "see_help": "看 {command} -h",
+        "update_newer": "这台客户端是 {current}；{version} 已发布",
+        "update_on_newest": "这台客户端是 {current}，已是最新版",
+        "update_question": (
+            "把这台客户端从 {current} 更新到 {version}？安装程序会关掉它再启动新版 [y/N] "
+        ),
+        "update_downloading": "正在下载 {version}",
+        "update_handed_over": "系统的安装程序已接手 {version}；装好后客户端会再启动",
     },
 }
 

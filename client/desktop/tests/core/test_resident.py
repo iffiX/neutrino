@@ -1131,6 +1131,30 @@ def test_the_hubs_name_written_by_the_welcome_restarts_nothing(config_path, tran
         resident.shutdown()
 
 
+def test_the_update_card_s_check_runs_as_a_job_and_a_checkout_says_so(transport):
+    resident = ClientResident(
+        log=discard,
+        platform=FakeClientPlatform(),
+        transport=transport,
+        start_thread=lambda target: target(),
+    )
+    try:
+        assert resident.client_update() == {
+            "version": "",
+            "job": "",
+            "checked_at": None,
+            "last_error": None,
+        }
+
+        resident.check_client_update()
+
+        row = resident.client_update()
+        assert row["job"] == "" and isinstance(row["checked_at"], float)
+        assert row["last_error"] == {"code": "update_not_packaged", "params": {}}
+    finally:
+        resident.shutdown()
+
+
 def test_an_external_binding_is_adopted_and_an_unbound_resident_idles(
     config_path, transport
 ):

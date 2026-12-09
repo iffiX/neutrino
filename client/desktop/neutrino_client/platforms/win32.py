@@ -107,6 +107,12 @@ INFINITE = 0xFFFFFFFF
 SYNCHRONIZE = 0x00100000
 PROCESS_QUERY_LIMITED_INFORMATION = 0x00001000
 WAIT_TIMEOUT = 0x00000102
+# Starting a program through the shell with a verb, the update's msiexec
+# under User Account Control: keep its process handle, wait for the start,
+# and show it no window.
+SEE_MASK_NOCLOSEPROCESS = 0x00000040
+SEE_MASK_NOASYNC = 0x00000100
+SW_HIDE = 0
 
 # Windows, icons and menus for the tray.
 WS_POPUP = 0x80000000
@@ -532,6 +538,28 @@ class JobObjectBasicAccountingInformation(ctypes.Structure):
     ]
 
 
+class ShellExecuteInfo(ctypes.Structure):
+    """SHELLEXECUTEINFOW, what ShellExecuteExW starts a program from."""
+
+    _fields_ = [
+        ("cbSize", DWORD),
+        ("fMask", DWORD),
+        ("hwnd", ctypes.c_void_p),
+        ("lpVerb", ctypes.c_wchar_p),
+        ("lpFile", ctypes.c_wchar_p),
+        ("lpParameters", ctypes.c_wchar_p),
+        ("lpDirectory", ctypes.c_wchar_p),
+        ("nShow", ctypes.c_int),
+        ("hInstApp", ctypes.c_void_p),
+        ("lpIDList", ctypes.c_void_p),
+        ("lpClass", ctypes.c_wchar_p),
+        ("hkeyClass", ctypes.c_void_p),
+        ("dwHotKey", DWORD),
+        ("hIconOrMonitor", ctypes.c_void_p),
+        ("hProcess", ctypes.c_void_p),
+    ]
+
+
 class Win32Libraries:
     """Every DLL the client calls, with its prototypes set once.
 
@@ -614,6 +642,10 @@ class Win32Libraries:
         self.kernel32.GetUserDefaultUILanguage.argtypes = []
         self.kernel32.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
         self.kernel32.WaitForSingleObject.restype = DWORD
+        self.kernel32.GetExitCodeProcess.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(DWORD),
+        ]
         self.kernel32.OpenProcess.restype = ctypes.c_void_p
         self.kernel32.OpenProcess.argtypes = [DWORD, ctypes.c_int, DWORD]
         self.kernel32.GetNamedPipeClientProcessId.argtypes = [
@@ -745,6 +777,8 @@ class Win32Libraries:
             ctypes.c_wchar_p,
         ]
         self.shell32.Shell_NotifyIconW.argtypes = [ctypes.c_ulong, ctypes.c_void_p]
+        self.shell32.ShellExecuteExW.argtypes = [ctypes.c_void_p]
+        self.shell32.ShellExecuteExW.restype = ctypes.c_int
 
     def _describe_user32(self) -> None:
         """Prototype the user32 calls."""

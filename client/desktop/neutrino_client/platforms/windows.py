@@ -50,9 +50,15 @@ from neutrino_client.constants import (
     CLIENT_LOG_SUBDIR_WINDOWS,
     CLIENT_STATE_SUBDIR_WINDOWS,
     CLIENT_TRANSPORT_PIPE_NAME_PREFIX,
+    CLIENT_UPDATE_MSIEXEC,
+    CLIENT_UPDATE_MSIEXEC_ARGUMENTS,
+    CLIENT_UPDATE_MSIEXEC_DONE_CODES,
+    CLIENT_UPDATE_RUNAS_VERB,
+    CLIENT_UPDATE_WINDOWS_CANCELLED,
 )
 from neutrino_client.platforms import win32
 from neutrino_client.exceptions import (
+    ClientUpdateError,
     PlatformUnsupportedError,
     ShareAttachError,
 )
@@ -682,6 +688,34 @@ class WindowsPlatform(ClientPlatform):
         except (OSError, subprocess.SubprocessError):
             pass
 
+    def install_update(self, path: str, *, kind: str) -> None:
+        """Hand the ``.msi`` to the Windows Installer under User Account Control.
+
+        msiexec runs as ``install.ps1`` runs it, started with the ``runas``
+        verb; the package asks this client to quit for an upgrade and
+        starts it again ("A client upgraded while it runs comes back").
+
+        Args:
+            path: The checked package.
+            kind: ``msi``.
+
+        Raises:
+            ClientUpdateError: ``update_declined`` when the consent is
+                refused, ``update_install_failed {exit_code}`` when msiexec
+                cannot start or ends in an error.
+        """
+        try:
+            exit_code = self._win32().run_elevated(
+                CLIENT_UPDATE_MSIEXEC,
+                CLIENT_UPDATE_MSIEXEC_ARGUMENTS.replace("{file}", path),
+            )
+        except OSError as error:
+            if getattr(error, "winerror", None) == CLIENT_UPDATE_WINDOWS_CANCELLED:
+                raise ClientUpdateError("update_declined")
+            raise ClientUpdateError("update_install_failed", {"exit_code": -1})
+        if exit_code not in CLIENT_UPDATE_MSIEXEC_DONE_CODES:
+            raise ClientUpdateError("update_install_failed", {"exit_code": exit_code})
+
     def daemon_peer(self, connection) -> dict:
         """A daemon pipe's peer: its account and its process.
 
@@ -909,6 +943,42 @@ class _WindowsApi:
 
     def __init__(self):
         self._identity = WindowsIdentityApi()
+
+    def run_elevated(self, program: str, parameters: str) -> int:
+        """Start a program elevated through User Account Control and wait for it.
+
+        Args:
+            program: The program, found on the system's path.
+            parameters: Its command line after the program.
+
+        Returns:
+            The program's exit code.
+
+        Raises:
+            OSError: When the shell refuses to start it, ``winerror`` 1223
+                for a consent refused.
+        """
+        libraries = win32.libraries()
+        info = win32.ShellExecuteInfo()
+        info.cbSize = ctypes.sizeof(win32.ShellExecuteInfo)
+        info.fMask = win32.SEE_MASK_NOCLOSEPROCESS | win32.SEE_MASK_NOASYNC
+        info.lpVerb = CLIENT_UPDATE_RUNAS_VERB
+        info.lpFile = program
+        info.lpParameters = parameters
+        info.nShow = win32.SW_HIDE
+        if not libraries.shell32.ShellExecuteExW(ctypes.byref(info)):
+            raise win32.last_error()
+        if not info.hProcess:
+            return 0
+        kernel32 = libraries.kernel32
+        try:
+            kernel32.WaitForSingleObject(info.hProcess, win32.INFINITE)
+            code = win32.DWORD()
+            if not kernel32.GetExitCodeProcess(info.hProcess, ctypes.byref(code)):
+                raise win32.last_error()
+            return int(code.value)
+        finally:
+            kernel32.CloseHandle(info.hProcess)
 
     def protect_directory(self, path: str, sddl: str) -> None:
         """Set a directory's access list whole, cut off from its parent's.

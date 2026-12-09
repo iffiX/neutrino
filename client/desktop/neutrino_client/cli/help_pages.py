@@ -33,6 +33,7 @@ Pages
   terminal     terminals: sessions on a machine
   rdp          desktops: remote desktop
   settings     settings: the client's own settings
+  update       update: check for a newer client and install it
 
 Options
   -h, --help     print this help
@@ -302,6 +303,27 @@ One line per setting: its name, its value, and the values it takes.""",
         "settings set": """Usage: nclient settings set <name> <value>
 
 Change one setting. The names and the values they take are in nclient settings show.""",
+        "update": """Usage: nclient update <command> [arguments]
+
+A newer client, the same as the Update card of the Settings page.
+
+  check        read the release site for a newer client
+  install      download the newer client and install it
+
+Example: nclient update install""",
+        "update check": """Usage: nclient update check
+
+Read the release site for a newer client. Prints this client's version, and
+the newer one when there is one.""",
+        "update install": """Usage: nclient update install [--yes]
+
+Download the newer client, check it against the release's SHA256SUMS, and hand
+it to the system's installer, which asks for the administrator's consent. The
+installer closes this client and starts the new one.
+
+  --yes        install without asking first
+
+Example: nclient update install --yes""",
     },
     wording.CLIENT_LANGUAGE_CHINESE: {
         "": """用法：nclient <命令> [参数]
@@ -323,6 +345,7 @@ Change one setting. The names and the values they take are in nclient settings s
   terminal     终端：被控端上的会话
   rdp          桌面：远程桌面
   settings     设置：客户端自己的设置项
+  update       更新：检查有没有新版客户端，并安装它
 
 选项
   -h, --help     看这份帮助
@@ -573,6 +596,25 @@ Linux 和 macOS 是 ~/remote/<系统-共享>，文件夹共享再加 -<账户>�
         "settings set": """用法：nclient settings set <项> <值>
 
 改一项。项名和可选值看 nclient settings show。""",
+        "update": """用法：nclient update <命令> [参数]
+
+新版客户端，和设置页的更新卡片一一对应。
+
+  check        到发布站检查有没有新版客户端
+  install      下载新版客户端并安装
+
+例子：nclient update install""",
+        "update check": """用法：nclient update check
+
+到发布站检查有没有新版客户端。打印这台客户端的版本，有新版时也打印新版本号。""",
+        "update install": """用法：nclient update install [--yes]
+
+下载新版客户端，用发布的 SHA256SUMS 校验，交给系统的安装程序，由它向管理员要授权。
+安装程序会关掉这台客户端，再启动新版。
+
+  --yes        不先问，直接安装
+
+例子：nclient update install --yes""",
     },
 }
 

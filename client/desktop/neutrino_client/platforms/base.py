@@ -668,6 +668,24 @@ class ClientPlatform:
     def forget_relaunch(self) -> None:
         """Drop a start an earlier quit arranged. Nothing here."""
 
+    def install_update(self, path: str, *, kind: str) -> None:
+        """Hand a downloaded client package to the system's installer.
+
+        The installer asks for the administrator's consent, closes this
+        client and brings the new one back; this returns when the hand-over
+        ended while the client still runs.
+
+        Args:
+            path: The checked package.
+            kind: ``deb``, ``rpm``, ``arch``, ``msi`` or ``macos``.
+
+        Raises:
+            PlatformUnsupportedError: Here, where no installer is known.
+            ClientUpdateError: Where one is, when the consent is refused or
+                the installer ends in an error.
+        """
+        raise PlatformUnsupportedError("no installer on this platform")
+
     def daemon_peer(self, connection) -> dict:
         """Who is on the other end of a daemon's socket or pipe.
 

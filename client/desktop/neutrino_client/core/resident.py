@@ -35,7 +35,7 @@ import threading
 import time
 import uuid
 
-from neutrino_client import CLIENT_VERSION
+from neutrino_client import CLIENT_RELEASE_SITES, CLIENT_VERSION
 from neutrino_client.bundled import bundled_path
 from neutrino_client.constants import (
     CLIENT_DEFAULT_LANGUAGE,
@@ -56,6 +56,7 @@ from neutrino_client.constants import (
     CLIENT_TRANSPORT_START_TIMEOUT_S,
 )
 from neutrino_client.core import enrollment
+from neutrino_client.core.client_update import ClientUpdater
 from neutrino_client.core.monotonic_wait import MonotonicEvent, MonotonicTimer
 from neutrino_client.core.overlay import OverlayMemberships
 from neutrino_client.core.session import (
@@ -359,6 +360,15 @@ class ClientResident:
                 ),
             )
         }
+        self._updater = ClientUpdater(
+            version=CLIENT_VERSION,
+            sites=CLIENT_RELEASE_SITES,
+            machine=self._platform_tuple,
+            platform=self.platform,
+            log=log,
+            on_change=self.notify,
+            start_thread=self._start_thread,
+        )
         self._overlay = OverlayMemberships(
             platform=self.platform,
             bindings_of=self._overlay_bindings,
@@ -532,6 +542,18 @@ class ClientResident:
                 }
             )
         return rows
+
+    def client_update(self) -> dict:
+        """The Update card's row: ``{version, job, checked_at, last_error}``."""
+        return self._updater.row()
+
+    def check_client_update(self) -> None:
+        """**Check for updates**: a job that reads the release sites now."""
+        self._updater.check()
+
+    def update_client(self) -> None:
+        """**Update to <version>**: a job that installs the newer client."""
+        self._updater.update()
 
     def notices(self) -> list:
         """What the page shows above the hubs for a while.
@@ -1728,6 +1750,7 @@ class ClientResident:
         for handler in self._services.values():
             handler.start()
         self._overlay.start()
+        self._updater.start()
         with self._lock:
             self._is_started = True
             sessions = list(self._sessions.values())
@@ -1777,6 +1800,7 @@ class ClientResident:
             sessions = list(self._sessions.values())
         self._stop.set()
         self._news.set()
+        self._updater.stop()
         for session in sessions:
             session.stop()
         self._overlay.stop()

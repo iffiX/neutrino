@@ -149,6 +149,26 @@ class ToolSwitchError(RuntimeError):
     """Raised when cc-switch refuses, or a configuration cannot be kept."""
 
 
+class ClientUpdateError(RuntimeError):
+    """Raised when a check for a newer client, or the update to it, fails.
+
+    Attributes:
+        code: The typed reason, one of the ``update_*`` codes or
+            ``download_failed``.
+        params: What its wording names.
+    """
+
+    def __init__(self, code: str, params: "dict | None" = None):
+        """
+        Args:
+            code: The typed reason.
+            params: Its parameters.
+        """
+        super().__init__(code)
+        self.code = code
+        self.params = dict(params or {})
+
+
 class OverlayControlError(OSError):
     """Raised when a virtual network cannot be joined, left or read.
 

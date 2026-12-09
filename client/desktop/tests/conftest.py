@@ -1104,6 +1104,13 @@ class FakeResident:
         self.clipboard_written = []
         self.clipboard_write_reply = {}
         self.notices_value = []
+        self.update_row = {
+            "version": "",
+            "job": "",
+            "checked_at": None,
+            "last_error": None,
+        }
+        self.update_calls = []
         self.terminal_calls = []
         self.terminal_reply = {"terminal_id": "t1"}
         self.session_reply = {}
@@ -1209,6 +1216,15 @@ class FakeResident:
 
     def service_states(self) -> dict:
         return json.loads(json.dumps(self.states))
+
+    def client_update(self) -> dict:
+        return dict(self.update_row)
+
+    def check_client_update(self) -> None:
+        self.update_calls.append("check")
+
+    def update_client(self) -> None:
+        self.update_calls.append("update")
 
     def terminal_entries(self) -> list:
         return json.loads(json.dumps(TERMINALS)) if self.is_bound else []
