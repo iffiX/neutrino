@@ -82,6 +82,7 @@ fun AppsScreen(
         val bindingId = hub.binding.id
         LocalPortDialog(
             title = app.title,
+            machine = app.deviceName,
             entries = entriesOf(hub, app),
             numbers = remember(bindingId, app.id) { actions?.appNumbersOf(bindingId, app.id).orEmpty() },
             onSave = { actions?.configureApp(bindingId, app.id, it) ?: ChannelResult.Ok(Unit) },

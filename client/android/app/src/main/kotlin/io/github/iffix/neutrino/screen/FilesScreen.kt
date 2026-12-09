@@ -1,6 +1,5 @@
 package io.github.iffix.neutrino.screen
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,6 +29,7 @@ import io.github.iffix.neutrino.design.AppIcon
 import io.github.iffix.neutrino.design.ArmedButton
 import io.github.iffix.neutrino.design.Badge
 import io.github.iffix.neutrino.design.ButtonTier
+import io.github.iffix.neutrino.design.DialogFrame
 import io.github.iffix.neutrino.design.FeatureRow
 import io.github.iffix.neutrino.design.InputField
 import io.github.iffix.neutrino.design.NeutrinoButton
@@ -43,8 +43,8 @@ import kotlinx.coroutines.launch
 /**
  * The shares the joined hubs publish, each a place in the system's Files. A machine's share opens
  * with the login the hub hands at every connect, and asks nothing; a declared share's password is
- * asked once, here, and kept in the Keystore when the person says so; Forget password arms and
- * removes it.
+ * asked once, in a dialog titled with the share's name, and kept in the Keystore when the person
+ * says so; Forget password arms and removes it.
  *
  * @param hubs Every hub joined.
  * @param hasLogin Whether a share has a login already, by its root id.
@@ -70,29 +70,25 @@ fun FilesScreen(
         FeatureRow(
             marker = entryTone(hub, entry),
             hasDivider = hasDivider,
-            actions = if (asking == root.key) {
-                null
-            } else {
-                {
-                    NeutrinoButton(
-                        words.word("ui.open_in_files"),
-                        { if (isKept) onOpen(root.key) else asking = root.key },
-                        icon = AppIcon.FOLDER,
-                        isSmall = true,
-                        isEnabled = isUsable,
+            actions = {
+                NeutrinoButton(
+                    words.word("ui.open_in_files"),
+                    { if (isKept) onOpen(root.key) else asking = root.key },
+                    icon = AppIcon.FOLDER,
+                    isSmall = true,
+                    isEnabled = isUsable,
+                )
+                if (isKept && root.isDeclared) {
+                    ArmedButton(
+                        key = "forget-${root.key}",
+                        label = words.word("ui.forget_password"),
+                        armedLabel = words.word("ui.forget_password_arm"),
+                        onAct = {
+                            onForget(root.key)
+                            forgets += 1
+                        },
+                        isEnabled = !hub.jobs.isRefreshing,
                     )
-                    if (isKept && root.isDeclared) {
-                        ArmedButton(
-                            key = "forget-${root.key}",
-                            label = words.word("ui.forget_password"),
-                            armedLabel = words.word("ui.forget_password_arm"),
-                            onAct = {
-                                onForget(root.key)
-                                forgets += 1
-                            },
-                            isEnabled = !hub.jobs.isRefreshing,
-                        )
-                    }
                 }
             },
         ) {
@@ -105,7 +101,7 @@ fun FilesScreen(
             BasicText(providedBy(hub, entry, root.host), style = NeutrinoTheme.note)
             if (!hub.jobs.isRefreshing) ReasonLine(openInFilesReasonKey(entry)?.let { words.word(it) })
             if (asking == root.key) {
-                LoginForm(root, onLogin, onDone = {
+                LoginDialog(root, onLogin, onDone = {
                     asking = ""
                     onOpen(root.key)
                 }) { asking = "" }
@@ -124,7 +120,7 @@ internal fun openInFilesReasonKey(entry: ChannelServiceEntry): String? =
     "ui.reason.unhealthy".takeIf { entry.isHealthy == false }
 
 @Composable
-private fun LoginForm(
+private fun LoginDialog(
     root: ShareRoot,
     onLogin: suspend (ShareRoot, ShareLogin, Boolean) -> ChannelResult<Unit>,
     onDone: () -> Unit,
@@ -138,7 +134,6 @@ private fun LoginForm(
     var isKept by remember { mutableStateOf(true) }
     var isTrying by remember { mutableStateOf(false) }
     var refusal by remember { mutableStateOf<ChannelResult.Refused?>(null) }
-    val shape = RoundedCornerShape(10.dp)
     val connect = {
         if (password.isNotEmpty() && user.isNotEmpty() && !isTrying) {
             isTrying = true
@@ -150,15 +145,20 @@ private fun LoginForm(
             }
         }
     }
-    Column(
-        modifier = Modifier
-            .padding(top = 12.dp)
-            .fillMaxWidth()
-            .clip(shape)
-            .background(palette.bg)
-            .border(1.dp, palette.border, shape)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    DialogFrame(
+        title = words.word("ui.configure"),
+        subject = root.title,
+        onDismiss = { if (!isTrying) onCancel() },
+        buttons = {
+            NeutrinoButton(words.word("ui.cancel"), onCancel, tier = ButtonTier.GHOST, isEnabled = !isTrying)
+            NeutrinoButton(
+                words.word(if (isTrying) "ui.job.connecting" else "ui.port_connect"),
+                { connect() },
+                tier = ButtonTier.PRIMARY,
+                isEnabled = password.isNotEmpty() && user.isNotEmpty() && !isTrying,
+                isBusy = isTrying,
+            )
+        },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             BasicText(words.word("ui.username_hint"), style = NeutrinoTheme.fieldLabel)
@@ -197,20 +197,6 @@ private fun LoginForm(
         }
         refusal?.let {
             BasicText(words.refusal(it.code, it.wordParams), style = NeutrinoTheme.note.copy(color = palette.error))
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            NeutrinoButton(words.word("ui.cancel"), onCancel, tier = ButtonTier.GHOST, isEnabled = !isTrying)
-            NeutrinoButton(
-                words.word(if (isTrying) "ui.job.connecting" else "ui.port_connect"),
-                { connect() },
-                tier = ButtonTier.PRIMARY,
-                isEnabled = password.isNotEmpty() && user.isNotEmpty() && !isTrying,
-                isBusy = isTrying,
-            )
         }
     }
 }
