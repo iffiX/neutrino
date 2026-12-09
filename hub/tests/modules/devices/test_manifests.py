@@ -498,12 +498,17 @@ def test_the_manifests_come_back_in_the_order_every_list_of_modules_shows():
         "codeg",
         "dsh",
         "codebuddy_code",
+        "kimi_code",
         "claude_code",
         "codex",
         "opencode",
         "grok_build",
         "minimax_code",
         "qoder_cli",
+        "copilot_cli",
+        "gemini_cli",
+        "pi",
+        "agy",
         "siyuan",
         "podman",
         "hermes_webui",
@@ -546,6 +551,11 @@ def test_every_shipped_entry_names_its_runner_and_method():
         ("codex", CODEX_BUILDS),
         ("claude_code", CLAUDE_CODE_BUILDS),
         ("opencode", OPENCODE_BUILDS),
+        ("copilot_cli", COPILOT_CLI_BUILDS),
+        ("gemini_cli", DSH_NODE_BUILDS),
+        ("pi", PI_BUILDS),
+        ("agy", AGY_BUILDS),
+        ("kimi_code", KIMI_CODE_BUILDS),
     ):
         assert shipped[name] == {key: (name, "hub") for key in keys}, name
 
@@ -577,6 +587,11 @@ def test_every_shipped_manifest_names_its_publisher():
         "minimax_code": "MiniMax",
         "codebuddy_code": "Tencent",
         "qoder_cli": "Qoder",
+        "copilot_cli": "GitHub",
+        "gemini_cli": "Google",
+        "pi": "earendil-works/pi",
+        "agy": "Google",
+        "kimi_code": "MoonshotAI/kimi-code",
         "siyuan": "siyuan-note/siyuan",
         "hermes_webui": "nesquena/hermes-webui and NousResearch/hermes-agent",
         "ayakaleaf": "ayaka-notes/ayakaleaf-pro",
@@ -1424,7 +1439,329 @@ def test_opencode_pins_the_publishers_npm_package_per_platform_from_the_npm_set(
         assert params["uninstall"] == {"post_uninstall": [], "is_data_kept": True}
 
 
-@pytest.mark.parametrize("name", ["codex", "claude_code", "opencode"])
+# Copilot CLI's npm package per platform, and npm's integrity for 1.0.123,
+# as registry.npmjs.org's document of each platform package names it.
+COPILOT_CLI_VERSION = "1.0.123"
+COPILOT_CLI_BUILDS = {
+    "linux-amd64": (
+        "linux-x64",
+        "sha512-kbSksDyFLEId44E/rfwhpTQpzLyDmEKlUxf4l04UO0sd1f3WJs+GKqaJzmylG55WBNLQ4o6HS2YAgAVFzU4Ghw==",  # scan: allow
+    ),
+    "linux-arm64": (
+        "linux-arm64",
+        "sha512-dC4m3Hc6w119dwbw48IJNrcetS0XArFmC3PtemqrEoJHTRzie9lw5NJKksFqTGI+ihXQomM/e6ANjcUrDP4lSQ==",  # scan: allow
+    ),
+    "darwin-amd64": (
+        "darwin-x64",
+        "sha512-A/Nv3AdG4oltH/Xob1+W01JcPJpw9pwJTeeblEfPujd2mv1K10KPo2tqbxbWH40arslmMVzAT8U3eA37n28jIQ==",  # scan: allow
+    ),
+    "darwin-arm64": (
+        "darwin-arm64",
+        "sha512-a02WPjeSSRTM9bKiMTSRv4072B0dJJAOqIrPkhqpqhsQl+feLo1fArX80npQY3sY+4PLdZmVLMPeplDiUf1ThA==",  # scan: allow
+    ),
+    "windows-amd64": (
+        "win32-x64",
+        "sha512-8Mm3yjUnvTlUTo7HL7QliOmYGaNzopk40a3vxm0jSq4/RhvoV3Lr9U/LjOquxhbwb12gd2CHYAX+qTQiDU10Yw==",  # scan: allow
+    ),
+    "windows-arm64": (
+        "win32-arm64",
+        "sha512-hba4P34dWAW48XjXg92gVjiNHWIzPDqqxtELhPcW92q1Rx6ImgUYlO6x2sePP87Lj2SxiA8MdJNoTwoPG3/uZw==",  # scan: allow
+    ),
+}
+# Gemini CLI 0.73.0 and npm's integrity of @google/gemini-cli at it.
+GEMINI_CLI_VERSION = "0.73.0"
+GEMINI_CLI_INTEGRITY = "sha512-g5hKCU8IxLlS8PTDfyd91jkEO9t5hM64jgaHqit0EILvb5XPpamR271DTwF8I1eWsJ1z189DeM9kd0hiCGCtCQ=="  # scan: allow
+# pi's archive per platform at 1.8.0, and the digest GitHub's API gives it.
+PI_VERSION = "1.8.0"
+PI_BUILDS = {
+    "linux-amd64": (
+        "pi-linux-x64.tar.gz",
+        "acb943e33e71fe6f4db786f869724d3f43fa20dccac5d6b6b7e0d7461831a2f0",  # scan: allow
+    ),
+    "linux-arm64": (
+        "pi-linux-arm64.tar.gz",
+        "028f26cc2d025091b994193660d5dc08ad50a71b4ec14928661ae3c9ab6e2f9e",  # scan: allow
+    ),
+    "darwin-amd64": (
+        "pi-darwin-x64.tar.gz",
+        "54f3bfabcac202c0787aa80e5948798e4d35afeed8e492dab8e11e1cad21eccb",  # scan: allow
+    ),
+    "darwin-arm64": (
+        "pi-darwin-arm64.tar.gz",
+        "d5e34f47eea56ec0aad6ef1a3bebb7256dc33392cae5b642f51a35a8443604c4",  # scan: allow
+    ),
+    "windows-amd64": (
+        "pi-windows-x64.zip",
+        "0281e77aa0f6f0c7d7dbdc06dd1506595641fc33668bade8ab5e319d686ed879",  # scan: allow
+    ),
+    "windows-arm64": (
+        "pi-windows-arm64.zip",
+        "d7360bf2c005df7c263385b7de5673f3cdc0cf3ec82aa4f19715f3ab8631f44c",  # scan: allow
+    ),
+}
+# Antigravity CLI's archive per platform at 1.5.27, the glibc build on
+# Linux, and the digest GitHub's API gives it.
+AGY_VERSION = "1.5.27"
+AGY_BUILDS = {
+    "linux-amd64": (
+        "agy_cli_linux_x64.tar.gz",
+        "7265b9b1ce68fce4e5b29e12bcfbb2c67a04c675d5b1f7698ed6d693e93422d2",  # scan: allow
+    ),
+    "linux-arm64": (
+        "agy_cli_linux_arm64.tar.gz",
+        "bd48b7c4d813475221540ed0dc6e1b7bdc5403f7a7542dab0a7f420bd44ae54d",  # scan: allow
+    ),
+    "darwin-amd64": (
+        "agy_cli_mac_x64.tar.gz",
+        "b6f9534b1cf31b9c9bb9c342c6171fecbf319c789ef21ae8518325cfaf29e3f9",  # scan: allow
+    ),
+    "darwin-arm64": (
+        "agy_cli_mac_arm64.tar.gz",
+        "911dbc2c047cda9bf7fd70e383fe4d6f6ca57d051d17104a1b357ed70ba4ac18",  # scan: allow
+    ),
+    "windows-amd64": (
+        "agy_cli_windows_x64.zip",
+        "594a332fc9cc3925c0f4ef2fde72e1a2f7503522cf79ae0afc135273353f2bd4",  # scan: allow
+    ),
+    "windows-arm64": (
+        "agy_cli_windows_arm64.zip",
+        "f7c190db4b2438b4e30c24f9aa09354d3fbece5a3c8dc6079e9b32670656a2ef",  # scan: allow
+    ),
+}
+# Kimi Code's tarball per platform at 2.9.1, and the digest GitHub's API
+# gives it.
+KIMI_CODE_VERSION = "2.9.1"
+KIMI_CODE_BUILDS = {
+    "linux-amd64": (
+        "linux-x64",
+        "a7200042b866fb4612fb57e4dfc93fb543206b09dd58ecfcf78609521add4f88",  # scan: allow
+    ),
+    "linux-arm64": (
+        "linux-arm64",
+        "7fe4185d6a7f1a6a685242212d91bb36a87320b0ad1e85ed940d46697bd9a8a5",  # scan: allow
+    ),
+    "darwin-amd64": (
+        "darwin-x64",
+        "453387ce68017376dd468079f5c95e3c475d4ee1c85af2fb193e732557b6f4fa",  # scan: allow
+    ),
+    "darwin-arm64": (
+        "darwin-arm64",
+        "9bbcf6f9d5fe80e4d6bb7ef604c7a14105b03ed1bf6523b10742fc6b57d526dd",  # scan: allow
+    ),
+    "windows-amd64": (
+        "win32-x64",
+        "8aa0fb039bb665ae7650eef3bd2b9f2d4e967e6fae786bf22a92c9298350098d",  # scan: allow
+    ),
+    "windows-arm64": (
+        "win32-arm64",
+        "00d1214f759be14285cf372bf148d56bb7df7eb6790221fe1235162277172e76",  # scan: allow
+    ),
+}
+
+
+def _verify_of(key: str, *paths) -> str:
+    """A verify line: each path quoted off Linux, then ``--version``."""
+    is_quoted = not key.startswith("linux")
+    words = [f'"{path}"' if is_quoted else path for path in paths]
+    return " ".join(words) + " --version"
+
+
+def _exe(key: str, name: str) -> str:
+    return f"{name}.exe" if key.startswith("windows") else name
+
+
+def test_copilot_cli_pins_githubs_npm_package_per_platform_from_the_npm_set():
+    """One tarball per platform, @github/copilot-<platform> under npm's
+    integrity, fetched from the npm set alone and unpacked into
+    copilot_cli/package; the versions from each platform package's own npm
+    feed."""
+    manifest = load_module_manifests()["copilot_cli"]
+
+    assert manifest["title"] == "Copilot CLI"
+    assert set(manifest["platforms"]) == set(COPILOT_CLI_BUILDS)
+    for key, (build, integrity) in COPILOT_CLI_BUILDS.items():
+        entry = manifest["platforms"][key]
+        package = f"@github/copilot-{build}"
+        assert "min_version" not in entry and "requires" not in entry
+        params = entry_params(entry)
+        assert params["version"] == COPILOT_CLI_VERSION
+        assert params["releases"] == [
+            {
+                "kind": "npm",
+                "sources": ["https://registry.npmjs.org"],
+                "package": package,
+            }
+        ]
+        (artifact,) = entry_artifacts(manifest, entry)
+        assert artifact == {
+            "name": "copilot",
+            "kind": "tar_gz",
+            "directory": "package",
+            "file": f"{package}/-/copilot-{build}-{{version}}.tgz",
+            "digest": integrity,
+            "source_set": "npm",
+        }
+        assert artifact_sources(artifact, COPILOT_CLI_VERSION) == [
+            f"{registry}/{package}/-/copilot-{build}-{COPILOT_CLI_VERSION}.tgz"
+            for registry in NPM_REGISTRIES
+        ]
+        path = _state_path(key, "copilot_cli", "package", _exe(key, "copilot"))
+        assert params["verify"] == _verify_of(key, path)
+        assert params["uninstall"] == {"post_uninstall": [], "is_data_kept": True}
+
+
+def test_gemini_cli_pins_node_24_and_the_npm_bundle_on_six_platforms():
+    """Node.js 24 at DeepSeek Harness's release unpacks under
+    ``gemini_cli/node``; the bundle's tarball comes from the npm set under
+    npm's integrity into ``gemini_cli/package``; verify runs the bundle
+    with that Node.js, and macOS starts at 13.5."""
+    manifest = load_module_manifests()["gemini_cli"]
+
+    assert manifest["title"] == "Gemini CLI"
+    assert set(manifest["platforms"]) == set(DSH_NODE_BUILDS)
+    for key, (build, digest) in DSH_NODE_BUILDS.items():
+        entry = manifest["platforms"][key]
+        params = entry_params(entry)
+        assert params["version"] == GEMINI_CLI_VERSION
+        assert params["releases"] == [
+            {
+                "kind": "npm",
+                "sources": ["https://registry.npmjs.org"],
+                "package": "@google/gemini-cli",
+            }
+        ]
+        assert entry.get("min_version") == (
+            "13.5" if key.startswith("darwin") else None
+        ), key
+        node, bundle = entry_artifacts(manifest, entry)
+        assert (node["name"], node["directory"]) == ("node", "node")
+        assert node["file"] == f"node-v{DSH_NODE_VERSION}-{build}"
+        assert node["digest"] == f"sha256:{digest}"
+        assert node["sources"] == DSH_NODE_SOURCES
+        assert bundle == {
+            "name": "gemini",
+            "kind": "tar_gz",
+            "directory": "package",
+            "file": "@google/gemini-cli/-/gemini-cli-{version}.tgz",
+            "digest": GEMINI_CLI_INTEGRITY,
+            "source_set": "npm",
+        }
+        runtime = (
+            ("node", "node.exe")
+            if key.startswith("windows")
+            else ("node", "bin", "node")
+        )
+        assert params["verify"] == _verify_of(
+            key,
+            _state_path(key, "gemini_cli", *runtime),
+            _state_path(key, "gemini_cli", "package", "bundle", "gemini.js"),
+        )
+        assert params["uninstall"] == {"post_uninstall": [], "is_data_kept": True}
+
+
+@pytest.mark.parametrize(
+    "name, title, repository, tag, builds, version, program, source",
+    [
+        (
+            "pi",
+            "pi",
+            "earendil-works/pi",
+            "v{version}",
+            PI_BUILDS,
+            PI_VERSION,
+            "pi",
+            "https://github.com/earendil-works/pi/releases/download/v{version}/{file}",
+        ),
+        (
+            "agy",
+            "Antigravity CLI",
+            "google-antigravity/antigravity-cli",
+            "{version}",
+            AGY_BUILDS,
+            AGY_VERSION,
+            "antigravity",
+            "https://github.com/google-antigravity/antigravity-cli/releases/download/"
+            "{version}/{file}",
+        ),
+    ],
+)
+def test_a_github_program_pins_each_platform_s_archive_from_its_release(
+    name, title, repository, tag, builds, version, program, source
+):
+    """One archive per platform under the digest GitHub's API gives it, a
+    zip on Windows, fetched from the GitHub release alone and unpacked into
+    ``<module>/package``; the versions from the repository's GitHub feed."""
+    manifest = load_module_manifests()[name]
+
+    assert manifest["title"] == title
+    assert set(manifest["platforms"]) == set(builds)
+    for key, (file, digest) in builds.items():
+        entry = manifest["platforms"][key]
+        params = entry_params(entry)
+        assert params["version"] == version
+        assert params["releases"] == [
+            {
+                "kind": "github",
+                "sources": ["https://api.github.com"],
+                "repository": repository,
+                "tag": tag,
+            }
+        ]
+        (artifact,) = entry_artifacts(manifest, entry)
+        assert artifact == {
+            "name": name,
+            "kind": "zip" if key.startswith("windows") else "tar_gz",
+            "directory": "package",
+            "file": file,
+            "digest": f"sha256:{digest}",
+            "sources": [source],
+        }
+        path = _state_path(key, name, "package", _exe(key, program))
+        assert params["verify"] == _verify_of(key, path)
+        assert params["uninstall"] == {"post_uninstall": [], "is_data_kept": True}
+
+
+def test_kimi_code_pins_each_platform_s_tarball_from_github_and_code_kimi_com():
+    """One tarball per platform under the digest GitHub's API gives it, from
+    the release's tag ``@moonshot-ai/kimi-code@<version>`` and then the
+    publisher's code.kimi.com, unpacked into ``kimi_code/package``; its page
+    signs an App share's visitor in as the account it runs as."""
+    manifest = load_module_manifests()["kimi_code"]
+
+    assert manifest["title"] == "Kimi Code"
+    assert manifest["web_share"] == {"guest_login": "run_account"}
+    assert set(manifest["platforms"]) == set(KIMI_CODE_BUILDS)
+    for key, (build, digest) in KIMI_CODE_BUILDS.items():
+        entry = manifest["platforms"][key]
+        params = entry_params(entry)
+        assert params["version"] == KIMI_CODE_VERSION
+        assert params["releases"] == [
+            {
+                "kind": "github",
+                "sources": ["https://api.github.com"],
+                "repository": "MoonshotAI/kimi-code",
+                "tag": "@moonshot-ai/kimi-code@{version}",
+            }
+        ]
+        (artifact,) = entry_artifacts(manifest, entry)
+        file = f"kimi-code-{build}.tar.gz"
+        assert (artifact["name"], artifact["kind"], artifact["file"]) == (
+            "kimi",
+            "tar_gz",
+            file,
+        )
+        assert artifact["digest"] == f"sha256:{digest}"
+        assert artifact_sources(artifact, KIMI_CODE_VERSION) == [
+            "https://github.com/MoonshotAI/kimi-code/releases/download/"
+            f"%40moonshot-ai%2Fkimi-code%40{KIMI_CODE_VERSION}/{file}",
+            f"https://code.kimi.com/kimi-code/binaries/{KIMI_CODE_VERSION}/{file}",
+        ]
+        path = _state_path(key, "kimi_code", "package", _exe(key, "kimi"))
+        assert params["verify"] == _verify_of(key, path)
+        assert params["uninstall"] == {"post_uninstall": [], "is_data_kept": True}
+
+
+@pytest.mark.parametrize("name", ["codex", "claude_code", "opencode", "copilot_cli"])
 def test_a_command_line_program_names_the_npm_set_as_its_one_source(name):
     manifest = load_module_manifests()[name]
 
@@ -1635,6 +1972,38 @@ SHIPPED_UNINSTALL_LINES = {
         "Each account's settings and sessions in ~/.qoder stay, and so does"
         " its copy of Qoder CLI in {data_dir}.",
         "每个账户在 ~/.qoder 里的设置和会话都保留，{data_dir} 里它的 Qoder CLI 也保留。",
+    ),
+    "copilot_cli": (
+        False,
+        "Each account's settings in ~/.copilot stay, and so does a copy of "
+        "Copilot CLI installed outside this module.",
+        "每个账户在 ~/.copilot 里的设置都保留，在本模块之外安装的 Copilot CLI 也保留。",
+    ),
+    "gemini_cli": (
+        False,
+        "Each account's settings in ~/.gemini stay, and so does a copy of Gemini "
+        "CLI installed outside this module.",
+        "每个账户在 ~/.gemini 里的设置都保留，在本模块之外安装的 Gemini CLI 也保留。",
+    ),
+    "pi": (
+        False,
+        "Each account's settings in ~/.pi stay, and so does a copy of pi installed "
+        "outside this module.",
+        "每个账户在 ~/.pi 里的设置都保留，在本模块之外安装的 pi 也保留。",
+    ),
+    "agy": (
+        False,
+        "Each account's settings in ~/.gemini/antigravity-cli stay, and so does a "
+        "copy of Antigravity CLI installed outside this module.",
+        "每个账户在 ~/.gemini/antigravity-cli 里的设置都保留，在本模块之外安装的 "
+        "Antigravity CLI 也保留。",
+    ),
+    "kimi_code": (
+        False,
+        "Each account's settings and sessions in ~/.kimi-code stay, and so does a "
+        "copy of Kimi Code installed outside this module.",
+        "每个账户在 ~/.kimi-code 里的设置和会话都保留，在本模块之外安装的 Kimi "
+        "Code 也保留。",
     ),
     "siyuan": (
         False,
@@ -2756,6 +3125,7 @@ SHIPPED_GUEST_LOGINS = {
     "codeg": "run_account",
     "dsh": "run_account",
     "codebuddy_code": "run_account",
+    "kimi_code": "run_account",
     "hermes_webui": "run_account",
     "astrbot": "run_account",
     "siyuan": "run_account",

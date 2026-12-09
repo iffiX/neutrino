@@ -5,7 +5,7 @@ file under ``config/devices/<id>/``, the accounts it serves (several, the
 account layer, one instance per enabled account; one, the machine's default
 account; or none), the fields the vault seals in each
 account's record, the published entry's ``description_code`` and title, and
-the panel the machine page draws it with. The twelve account-layer modules
+the panel the machine page draws it with. The seventeen account-layer modules
 share one router, one panel and one state composition, each driven by its
 row; every other kind has its own router and panel and reads its row for the
 rest.
@@ -14,6 +14,7 @@ rest.
 from dataclasses import dataclass
 
 from neutrino_hub.modules.devices.constants import (
+    DEVICE_AGY_MODULE,
     DEVICE_ASTRBOT_MODULE,
     DEVICE_ASTRBOT_PASSWORD_AAD,
     DEVICE_ASTRBOT_PASSWORD_KEY,
@@ -54,10 +55,12 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_COMFYUI_SECRET_AAD,
     DEVICE_COMFYUI_SECRET_BYTES,
     DEVICE_COMFYUI_SECRET_KEY,
+    DEVICE_COPILOT_CLI_MODULE,
     DEVICE_DSH_MODULE,
     DEVICE_DSH_SECRET_AAD,
     DEVICE_DSH_SECRET_BYTES,
     DEVICE_DSH_SECRET_KEY,
+    DEVICE_GEMINI_CLI_MODULE,
     DEVICE_GITEA_MODULE,
     DEVICE_GROK_BUILD_MODULE,
     DEVICE_HERMES_WEBUI_MODULE,
@@ -66,6 +69,10 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_HERMES_WEBUI_SECRET_AAD,
     DEVICE_HERMES_WEBUI_SECRET_BYTES,
     DEVICE_HERMES_WEBUI_SECRET_KEY,
+    DEVICE_KIMI_CODE_MODULE,
+    DEVICE_KIMI_CODE_SECRET_AAD,
+    DEVICE_KIMI_CODE_SECRET_BYTES,
+    DEVICE_KIMI_CODE_SECRET_KEY,
     DEVICE_KIND_ACCOUNT_SERVICE,
     DEVICE_KIND_PROGRAM,
     DEVICE_KIND_SYSTEM_SERVICE,
@@ -79,6 +86,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_MODULE_PANEL_INSTANCES,
     DEVICE_OLLAMA_MODULE,
     DEVICE_OPENCODE_MODULE,
+    DEVICE_PI_MODULE,
     DEVICE_PODMAN_MODULE,
     DEVICE_QODER_CLI_MODULE,
     DEVICE_REMOTE_DESKTOP_MODULE,
@@ -119,6 +127,7 @@ from neutrino_hub.modules.services.constants import (
     SERVICES_DESCRIPTION_DSH_MODULE,
     SERVICES_DESCRIPTION_GITEA_MODULE,
     SERVICES_DESCRIPTION_HERMES_WEBUI_MODULE,
+    SERVICES_DESCRIPTION_KIMI_CODE_MODULE,
     SERVICES_DESCRIPTION_OLLAMA_MODULE,
     SERVICES_DESCRIPTION_SAMBA_MODULE,
     SERVICES_DESCRIPTION_SIYUAN_MODULE,
@@ -474,6 +483,28 @@ DEVICE_MODULE_ROWS = (
         has_launcher=True,
     ),
     _row(
+        DEVICE_KIMI_CODE_MODULE,
+        DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
+        kind_chip=DEVICE_KIND_ACCOUNT_SERVICE,
+        accounts=DEVICE_SERVES_SEVERAL,
+        sealed_fields=(
+            SealedField(
+                key=DEVICE_KIMI_CODE_SECRET_KEY,
+                opened_key="secret",
+                aad=DEVICE_KIMI_CODE_SECRET_AAD,
+                secret_bytes=DEVICE_KIMI_CODE_SECRET_BYTES,
+            ),
+        ),
+        description_code=SERVICES_DESCRIPTION_KIMI_CODE_MODULE,
+        entry_title="Kimi Code ({account})",
+        panel=DEVICE_MODULE_PANEL_INSTANCES,
+        is_login_named=True,
+        has_forwarder=True,
+        token_field=DEVICE_KIMI_CODE_SECRET_KEY,
+        is_token_minted=True,
+        has_launcher=True,
+    ),
+    _row(
         DEVICE_CLAUDE_CODE_MODULE,
         DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
         kind_chip=DEVICE_KIND_PROGRAM,
@@ -515,6 +546,38 @@ DEVICE_MODULE_ROWS = (
     ),
     _row(
         DEVICE_QODER_CLI_MODULE,
+        DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        kind_chip=DEVICE_KIND_PROGRAM,
+        accounts=DEVICE_SERVES_SEVERAL,
+        panel=DEVICE_MODULE_PANEL_INSTANCES,
+        is_login_named=True,
+    ),
+    _row(
+        DEVICE_COPILOT_CLI_MODULE,
+        DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        kind_chip=DEVICE_KIND_PROGRAM,
+        accounts=DEVICE_SERVES_SEVERAL,
+        panel=DEVICE_MODULE_PANEL_INSTANCES,
+        is_login_named=True,
+    ),
+    _row(
+        DEVICE_GEMINI_CLI_MODULE,
+        DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        kind_chip=DEVICE_KIND_PROGRAM,
+        accounts=DEVICE_SERVES_SEVERAL,
+        panel=DEVICE_MODULE_PANEL_INSTANCES,
+        is_login_named=True,
+    ),
+    _row(
+        DEVICE_PI_MODULE,
+        DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        kind_chip=DEVICE_KIND_PROGRAM,
+        accounts=DEVICE_SERVES_SEVERAL,
+        panel=DEVICE_MODULE_PANEL_INSTANCES,
+        is_login_named=True,
+    ),
+    _row(
+        DEVICE_AGY_MODULE,
         DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
         kind_chip=DEVICE_KIND_PROGRAM,
         accounts=DEVICE_SERVES_SEVERAL,

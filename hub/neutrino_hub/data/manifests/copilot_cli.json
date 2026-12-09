@@ -1,0 +1,148 @@
+{
+  "_comment": "Copilot CLI, GitHub's coding agent for the terminal, as a command line program per account. One artifact per platform, the tarball of @github/copilot-<platform>, GitHub's npm package of the program for that platform, one executable that holds Node.js and the program's own files; its source set is npm and its digest the integrity registry.npmjs.org names. The agent unpacks it without package/ into copilot_cli/package, so the program is package/copilot. Its first start unpacks the program's files into COPILOT_PKG_CACHE_HOME, which the launcher and verify set to copilot_cli/package, so verify makes that one copy every account reads. The versions and their digests come from the npm feed of each platform's own package.",
+  "name": "copilot_cli",
+  "title": "Copilot CLI",
+  "description": "GitHub's coding agent on the command line, for each account",
+  "publisher": "GitHub",
+  "uninstall_data": {
+    "is_deleted": false,
+    "text": {
+      "en": "Each account's settings in ~/.copilot stay, and so does a copy of Copilot CLI installed outside this module.",
+      "zh-CN": "每个账户在 ~/.copilot 里的设置都保留，在本模块之外安装的 Copilot CLI 也保留。"
+    }
+  },
+  "platforms": {
+    "linux-amd64": {
+      "runner": "copilot_cli",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "1.0.123",
+          "releases": [{"kind": "npm", "sources": ["https://registry.npmjs.org"], "package": "@github/copilot-linux-x64"}],
+          "artifacts": [
+            {
+              "name": "copilot",
+              "kind": "tar_gz",
+              "directory": "package",
+              "file": "@github/copilot-linux-x64/-/copilot-linux-x64-{version}.tgz",
+              "digest": "sha512-kbSksDyFLEId44E/rfwhpTQpzLyDmEKlUxf4l04UO0sd1f3WJs+GKqaJzmylG55WBNLQ4o6HS2YAgAVFzU4Ghw==", "_digest_scan": "scan: allow",
+              "source_set": "npm"
+            }
+          ],
+          "verify": "/var/lib/neutrino/agent/copilot_cli/package/copilot --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "linux-arm64": {
+      "runner": "copilot_cli",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "1.0.123",
+          "releases": [{"kind": "npm", "sources": ["https://registry.npmjs.org"], "package": "@github/copilot-linux-arm64"}],
+          "artifacts": [
+            {
+              "name": "copilot",
+              "kind": "tar_gz",
+              "directory": "package",
+              "file": "@github/copilot-linux-arm64/-/copilot-linux-arm64-{version}.tgz",
+              "digest": "sha512-dC4m3Hc6w119dwbw48IJNrcetS0XArFmC3PtemqrEoJHTRzie9lw5NJKksFqTGI+ihXQomM/e6ANjcUrDP4lSQ==", "_digest_scan": "scan: allow",
+              "source_set": "npm"
+            }
+          ],
+          "verify": "/var/lib/neutrino/agent/copilot_cli/package/copilot --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "darwin-amd64": {
+      "runner": "copilot_cli",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "1.0.123",
+          "releases": [{"kind": "npm", "sources": ["https://registry.npmjs.org"], "package": "@github/copilot-darwin-x64"}],
+          "artifacts": [
+            {
+              "name": "copilot",
+              "kind": "tar_gz",
+              "directory": "package",
+              "file": "@github/copilot-darwin-x64/-/copilot-darwin-x64-{version}.tgz",
+              "digest": "sha512-A/Nv3AdG4oltH/Xob1+W01JcPJpw9pwJTeeblEfPujd2mv1K10KPo2tqbxbWH40arslmMVzAT8U3eA37n28jIQ==", "_digest_scan": "scan: allow",
+              "source_set": "npm"
+            }
+          ],
+          "verify": "\"/Library/Application Support/Neutrino/agent/state/copilot_cli/package/copilot\" --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "darwin-arm64": {
+      "runner": "copilot_cli",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "1.0.123",
+          "releases": [{"kind": "npm", "sources": ["https://registry.npmjs.org"], "package": "@github/copilot-darwin-arm64"}],
+          "artifacts": [
+            {
+              "name": "copilot",
+              "kind": "tar_gz",
+              "directory": "package",
+              "file": "@github/copilot-darwin-arm64/-/copilot-darwin-arm64-{version}.tgz",
+              "digest": "sha512-a02WPjeSSRTM9bKiMTSRv4072B0dJJAOqIrPkhqpqhsQl+feLo1fArX80npQY3sY+4PLdZmVLMPeplDiUf1ThA==", "_digest_scan": "scan: allow",
+              "source_set": "npm"
+            }
+          ],
+          "verify": "\"/Library/Application Support/Neutrino/agent/state/copilot_cli/package/copilot\" --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "windows-amd64": {
+      "runner": "copilot_cli",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "1.0.123",
+          "releases": [{"kind": "npm", "sources": ["https://registry.npmjs.org"], "package": "@github/copilot-win32-x64"}],
+          "artifacts": [
+            {
+              "name": "copilot",
+              "kind": "tar_gz",
+              "directory": "package",
+              "file": "@github/copilot-win32-x64/-/copilot-win32-x64-{version}.tgz",
+              "digest": "sha512-8Mm3yjUnvTlUTo7HL7QliOmYGaNzopk40a3vxm0jSq4/RhvoV3Lr9U/LjOquxhbwb12gd2CHYAX+qTQiDU10Yw==", "_digest_scan": "scan: allow",
+              "source_set": "npm"
+            }
+          ],
+          "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\copilot_cli\\package\\copilot.exe\" --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "windows-arm64": {
+      "runner": "copilot_cli",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "1.0.123",
+          "releases": [{"kind": "npm", "sources": ["https://registry.npmjs.org"], "package": "@github/copilot-win32-arm64"}],
+          "artifacts": [
+            {
+              "name": "copilot",
+              "kind": "tar_gz",
+              "directory": "package",
+              "file": "@github/copilot-win32-arm64/-/copilot-win32-arm64-{version}.tgz",
+              "digest": "sha512-hba4P34dWAW48XjXg92gVjiNHWIzPDqqxtELhPcW92q1Rx6ImgUYlO6x2sePP87Lj2SxiA8MdJNoTwoPG3/uZw==", "_digest_scan": "scan: allow",
+              "source_set": "npm"
+            }
+          ],
+          "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\copilot_cli\\package\\copilot.exe\" --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    }
+  }
+}

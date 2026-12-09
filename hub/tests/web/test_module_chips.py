@@ -6,9 +6,9 @@ reads the source chip from the row's ``source`` and the kind chip from its
 ``kind``, the words the hub sends, each word its own key and a word outside
 the table no chip; so every shipped module on Linux, Windows and macOS shows
 the chips ui_behavior.md gives it, its kind chip System service, Account
-service or Program as module_install.md names it, Codex, Claude Code and
-OpenCode reading Program and Upstream whatever the machine reports of their
-copy; the two chips
+service or Program as module_install.md names it, each command line program
+reading Program and Upstream whatever the machine reports of its copy; the
+two chips
 sit between the title and the state; and the words say in both languages what
 ui_text.md writes.
 """
@@ -43,12 +43,17 @@ ORDER = [
     "codeg",
     "dsh",
     "codebuddy_code",
+    "kimi_code",
     "claude_code",
     "codex",
     "opencode",
     "grok_build",
     "minimax_code",
     "qoder_cli",
+    "copilot_cli",
+    "gemini_cli",
+    "pi",
+    "agy",
     "siyuan",
     "podman",
     "hermes_webui",
@@ -63,6 +68,10 @@ PROGRAMS = (
     "grok_build",
     "minimax_code",
     "qoder_cli",
+    "copilot_cli",
+    "gemini_cli",
+    "pi",
+    "agy",
 )
 # Each module's kind chip, as module_install.md names it.
 KINDS = {
@@ -79,12 +88,17 @@ KINDS = {
     "codeg": "kind_account_service",
     "dsh": "kind_account_service",
     "codebuddy_code": "kind_account_service",
+    "kimi_code": "kind_account_service",
     "claude_code": "kind_program",
     "codex": "kind_program",
     "opencode": "kind_program",
     "grok_build": "kind_program",
     "minimax_code": "kind_program",
     "qoder_cli": "kind_program",
+    "copilot_cli": "kind_program",
+    "gemini_cli": "kind_program",
+    "pi": "kind_program",
+    "agy": "kind_program",
     "siyuan": "kind_account_service",
     "podman": "kind_system_service",
     "hermes_webui": "kind_system_service",
@@ -128,6 +142,7 @@ SOURCES = {
     "cloudcli": ("source_upstream",) * 3,
     "codeg": ("source_upstream",) * 3,
     "dsh": ("source_upstream",) * 3,
+    "kimi_code": ("source_upstream",) * 3,
     "claude_code": ("source_upstream",) * 3,
     "codex": ("source_upstream",) * 3,
     "opencode": ("source_upstream",) * 3,
@@ -135,6 +150,10 @@ SOURCES = {
     "minimax_code": ("source_upstream",) * 3,
     "codebuddy_code": ("source_upstream",) * 3,
     "qoder_cli": ("source_upstream",) * 3,
+    "copilot_cli": ("source_upstream",) * 3,
+    "gemini_cli": ("source_upstream",) * 3,
+    "pi": ("source_upstream",) * 3,
+    "agy": ("source_upstream",) * 3,
     "siyuan": ("source_upstream",) * 3,
     "podman": ("source_system", "source_upstream", "source_upstream"),
     "hermes_webui": ("source_container",) * 3,

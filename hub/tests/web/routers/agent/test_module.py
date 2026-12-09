@@ -1076,6 +1076,7 @@ SUPPORTED_OFF_LINUX = {
     "code_server": (False, True),
     "codeg": (True, True),
     "dsh": (True, True),
+    "kimi_code": (True, True),
     "claude_code": (True, True),
     "codex": (True, True),
     "opencode": (True, True),
@@ -1083,6 +1084,10 @@ SUPPORTED_OFF_LINUX = {
     "minimax_code": (True, True),
     "codebuddy_code": (True, True),
     "qoder_cli": (True, True),
+    "copilot_cli": (True, True),
+    "gemini_cli": (True, True),
+    "pi": (True, True),
+    "agy": (True, True),
     "siyuan": (True, True),
     "gitea": (True, True),
     "ollama": (True, True),
@@ -2464,7 +2469,10 @@ def test_dsh_reads_locked_at_its_tested_version(shipped, tmp_path):
     assert [row["version"] for row in view["versions"]] == ["0.2.2-rc.5"]
 
 
-@pytest.mark.parametrize("module", ["claude_code", "codex", "opencode"])
+@pytest.mark.parametrize(
+    "module",
+    ["claude_code", "codex", "opencode", "copilot_cli", "gemini_cli", "pi", "agy"],
+)
 def test_install_writes_running_on_a_command_line_program(shipped, tmp_path, module):
     client, runtime = shipped
 
@@ -2480,7 +2488,10 @@ def test_install_writes_running_on_a_command_line_program(shipped, tmp_path, mod
 
 
 @pytest.mark.parametrize("press", ["start", "stop"])
-@pytest.mark.parametrize("module", ["claude_code", "codex", "opencode"])
+@pytest.mark.parametrize(
+    "module",
+    ["claude_code", "codex", "opencode", "copilot_cli", "gemini_cli", "pi", "agy"],
+)
 def test_start_and_stop_are_refused_on_a_command_line_program(
     shipped, tmp_path, press, module
 ):
@@ -2522,6 +2533,7 @@ def rows_by_name(client) -> dict:
                 "cloudcli": "upstream",
                 "codeg": "upstream",
                 "dsh": "upstream",
+                "kimi_code": "upstream",
                 "claude_code": "upstream",
                 "codex": "upstream",
                 "opencode": "upstream",
@@ -2529,6 +2541,10 @@ def rows_by_name(client) -> dict:
                 "minimax_code": "upstream",
                 "codebuddy_code": "upstream",
                 "qoder_cli": "upstream",
+                "copilot_cli": "upstream",
+                "gemini_cli": "upstream",
+                "pi": "upstream",
+                "agy": "upstream",
                 "siyuan": "upstream",
                 "podman": "system",
                 "hermes_webui": "container",
@@ -2551,6 +2567,7 @@ def rows_by_name(client) -> dict:
                 "cloudcli": "upstream",
                 "codeg": "upstream",
                 "dsh": "upstream",
+                "kimi_code": "upstream",
                 "claude_code": "upstream",
                 "codex": "upstream",
                 "opencode": "upstream",
@@ -2558,6 +2575,10 @@ def rows_by_name(client) -> dict:
                 "minimax_code": "upstream",
                 "codebuddy_code": "upstream",
                 "qoder_cli": "upstream",
+                "copilot_cli": "upstream",
+                "gemini_cli": "upstream",
+                "pi": "upstream",
+                "agy": "upstream",
                 "siyuan": "upstream",
                 "podman": "upstream",
                 "hermes_webui": "container",

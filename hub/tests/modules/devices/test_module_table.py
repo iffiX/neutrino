@@ -3,11 +3,14 @@
 What these pin: the rows come in the order the machine page lists them,
 every row's kind is one of the six and its kind chip the one
 module_install.md names for the module; the account-layer rows are the
-sixteen the shared router, the accounts form and the state composition are
-driven by, each with the fields it seals; the programs run as an account
-are seven of them and the command line programs six, sealing nothing; a row's file and panel are named after the module unless the table
-says otherwise; the modules that use the AI gateway are the rows that say
-so; and a name the table does not hold is a ``KeyError``.
+twenty-one the shared router, the accounts form and the state composition
+are driven by, each with the fields it seals; the programs run as an
+account are eight of them and the command line programs ten, sealing
+nothing; the modules with a launcher are the command line programs,
+CodeBuddy Code and Kimi Code; a row's file and panel are named after the
+module unless the table says otherwise; the modules that use the AI
+gateway are the rows that say so; and a name the table does not hold is a
+``KeyError``.
 """
 
 import dataclasses
@@ -59,12 +62,17 @@ def test_the_rows_come_in_the_order_every_list_of_modules_shows():
         "codeg",
         "dsh",
         "codebuddy_code",
+        "kimi_code",
         "claude_code",
         "codex",
         "opencode",
         "grok_build",
         "minimax_code",
         "qoder_cli",
+        "copilot_cli",
+        "gemini_cli",
+        "pi",
+        "agy",
         "siyuan",
         "podman",
         "hermes_webui",
@@ -95,12 +103,17 @@ def test_every_row_is_one_of_the_six_kinds():
         "codeg": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
         "dsh": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
         "codebuddy_code": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
+        "kimi_code": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
         "claude_code": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
         "codex": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
         "opencode": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
         "grok_build": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
         "minimax_code": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
         "qoder_cli": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        "copilot_cli": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        "gemini_cli": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        "pi": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        "agy": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
         "siyuan": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
         "podman": DEVICE_MODULE_KIND_SYSTEM_PACKAGE,
         "hermes_webui": DEVICE_MODULE_KIND_CONTAINER,
@@ -124,12 +137,17 @@ def test_every_row_names_the_kind_chip_of_its_module():
         "codeg": DEVICE_KIND_ACCOUNT_SERVICE,
         "dsh": DEVICE_KIND_ACCOUNT_SERVICE,
         "codebuddy_code": DEVICE_KIND_ACCOUNT_SERVICE,
+        "kimi_code": DEVICE_KIND_ACCOUNT_SERVICE,
         "claude_code": DEVICE_KIND_PROGRAM,
         "codex": DEVICE_KIND_PROGRAM,
         "opencode": DEVICE_KIND_PROGRAM,
         "grok_build": DEVICE_KIND_PROGRAM,
         "minimax_code": DEVICE_KIND_PROGRAM,
         "qoder_cli": DEVICE_KIND_PROGRAM,
+        "copilot_cli": DEVICE_KIND_PROGRAM,
+        "gemini_cli": DEVICE_KIND_PROGRAM,
+        "pi": DEVICE_KIND_PROGRAM,
+        "agy": DEVICE_KIND_PROGRAM,
         "siyuan": DEVICE_KIND_ACCOUNT_SERVICE,
         "podman": DEVICE_KIND_SYSTEM_SERVICE,
         "hermes_webui": DEVICE_KIND_SYSTEM_SERVICE,
@@ -138,7 +156,7 @@ def test_every_row_names_the_kind_chip_of_its_module():
     }
 
 
-def test_the_account_layer_is_sixteen_rows_in_table_order():
+def test_the_account_layer_is_twenty_one_rows_in_table_order():
     assert account_layer_names() == (
         "terminal",
         "ssh_server",
@@ -149,12 +167,17 @@ def test_the_account_layer_is_sixteen_rows_in_table_order():
         "codeg",
         "dsh",
         "codebuddy_code",
+        "kimi_code",
         "claude_code",
         "codex",
         "opencode",
         "grok_build",
         "minimax_code",
         "qoder_cli",
+        "copilot_cli",
+        "gemini_cli",
+        "pi",
+        "agy",
         "siyuan",
     )
     assert command_line_program_names() == (
@@ -164,15 +187,15 @@ def test_the_account_layer_is_sixteen_rows_in_table_order():
         "grok_build",
         "minimax_code",
         "qoder_cli",
+        "copilot_cli",
+        "gemini_cli",
+        "pi",
+        "agy",
     )
     assert launcher_program_names() == (
         "codebuddy_code",
-        "claude_code",
-        "codex",
-        "opencode",
-        "grok_build",
-        "minimax_code",
-        "qoder_cli",
+        "kimi_code",
+        *command_line_program_names(),
     )
     assert [row.name for row in account_layer_rows()] == list(account_layer_names())
     assert account_program_names() == (
@@ -182,6 +205,7 @@ def test_the_account_layer_is_sixteen_rows_in_table_order():
         "codeg",
         "dsh",
         "codebuddy_code",
+        "kimi_code",
         "siyuan",
     )
     assert [row.name for row in account_program_rows()] == list(account_program_names())
@@ -194,8 +218,8 @@ def test_the_account_layer_is_sixteen_rows_in_table_order():
 
 def test_each_account_layer_row_seals_its_own_fields():
     """The file share its password, VS Code its token, code-server its
-    secret, CloudCLI its password and its secret, Codeg, DeepSeek Harness
-    and CodeBuddy Code their secret, SiYuan its secret and its access code, the SSH server the
+    secret, CloudCLI its password and its secret, Codeg, DeepSeek Harness,
+    CodeBuddy Code and Kimi Code their secret, SiYuan its secret and its access code, the SSH server the
     account's private key; the terminal seals nothing."""
     sealed = {
         row.name: [(field.key, field.opened_key) for field in row.sealed_fields]
@@ -215,12 +239,17 @@ def test_each_account_layer_row_seals_its_own_fields():
         "codeg": [("secret_sealed", "secret")],
         "dsh": [("secret_sealed", "secret")],
         "codebuddy_code": [("secret_sealed", "secret")],
+        "kimi_code": [("secret_sealed", "secret")],
         "claude_code": [],
         "codex": [],
         "opencode": [],
         "grok_build": [],
         "minimax_code": [],
         "qoder_cli": [],
+        "copilot_cli": [],
+        "gemini_cli": [],
+        "pi": [],
+        "agy": [],
         "siyuan": [
             ("secret_sealed", "secret"),
             ("access_code_sealed", "access_code"),
@@ -241,6 +270,10 @@ def test_each_account_layer_row_seals_its_own_fields():
     assert module_row("codebuddy_code").sealed_field("secret_sealed").aad == (
         b"device_codebuddy_code:secret"
     )
+    assert module_row("kimi_code").sealed_field("secret_sealed").aad == (
+        b"device_kimi_code:secret"
+    )
+    assert module_row("kimi_code").sealed_field("secret_sealed").secret_bytes == 32
     assert all(
         not row.sealed_fields
         for row in DEVICE_MODULE_ROWS
@@ -331,6 +364,7 @@ def test_each_program_run_as_an_account_names_its_token_its_login_and_its_forwar
         "codeg": ("secret_sealed", True),
         "dsh": ("secret_sealed", True),
         "codebuddy_code": ("secret_sealed", True),
+        "kimi_code": ("secret_sealed", True),
         "siyuan": ("secret_sealed", True),
     }
     assert {name: row.is_login_named for name, row in rows.items()} == {
@@ -340,6 +374,7 @@ def test_each_program_run_as_an_account_names_its_token_its_login_and_its_forwar
         "codeg": True,
         "dsh": True,
         "codebuddy_code": True,
+        "kimi_code": True,
         "siyuan": True,
     }
     assert {name: row.has_forwarder for name, row in rows.items()} == {
@@ -349,6 +384,7 @@ def test_each_program_run_as_an_account_names_its_token_its_login_and_its_forwar
         "codeg": True,
         "dsh": True,
         "codebuddy_code": True,
+        "kimi_code": True,
         "siyuan": True,
     }
     assert rows["vscode"].config_head == (("address", ""),)
@@ -356,8 +392,10 @@ def test_each_program_run_as_an_account_names_its_token_its_login_and_its_forwar
     assert rows["dsh"].config_head == ()
     assert rows["dsh"].is_gateway_used is True
     assert rows["codebuddy_code"].is_gateway_used is False
+    assert rows["kimi_code"].is_gateway_used is False
     assert {name for name, row in rows.items() if row.has_launcher} == {
-        "codebuddy_code"
+        "codebuddy_code",
+        "kimi_code",
     }
 
 
@@ -380,12 +418,17 @@ def test_each_row_names_its_published_entry():
         "codeg": ("codeg_module", "Codeg ({account})"),
         "dsh": ("dsh_module", "DeepSeek Harness ({account})"),
         "codebuddy_code": ("codebuddy_code_module", "CodeBuddy Code ({account})"),
+        "kimi_code": ("kimi_code_module", "Kimi Code ({account})"),
         "claude_code": ("", ""),
         "codex": ("", ""),
         "opencode": ("", ""),
         "grok_build": ("", ""),
         "minimax_code": ("", ""),
         "qoder_cli": ("", ""),
+        "copilot_cli": ("", ""),
+        "gemini_cli": ("", ""),
+        "pi": ("", ""),
+        "agy": ("", ""),
         "siyuan": ("siyuan_module", "SiYuan ({account})"),
         "podman": ("container", ""),
         "hermes_webui": ("hermes_webui_module", "Hermes WebUI"),
@@ -442,12 +485,17 @@ SERVES = {
     "codeg": "several",
     "dsh": "several",
     "codebuddy_code": "several",
+    "kimi_code": "several",
     "claude_code": "several",
     "codex": "several",
     "opencode": "several",
     "grok_build": "several",
     "minimax_code": "several",
     "qoder_cli": "several",
+    "copilot_cli": "several",
+    "gemini_cli": "several",
+    "pi": "several",
+    "agy": "several",
     "siyuan": "several",
     "podman": "one",
     "hermes_webui": "one",

@@ -10,9 +10,11 @@ newly enabled account's secrets once and keeps them across a disable,
 checks the section on the agent as the state will carry it, wants the
 module running and pushes; a set on a stopped module keeps it stopped and
 pushes; an account that is not available or named twice is refused; VS Code's set waits for its terms; the terms route
-answers the same view; an apply on a failed module of any of the sixteen
-puts a retry mark and pushes; a command line program's rows carry each
-account's last AI tools result and serve no ``copy`` and no ``prefer``; the
+answers the same view; an apply on a failed module of any of the twenty-one
+puts a retry mark and pushes; the rows of a command line program whose
+settings the AI tools switch writes carry each account's last AI tools
+result, no module serves ``copy`` or ``prefer``, and CodeBuddy Code and Kimi
+Code are among an account's programs; the
 view names the machine's default account, a set puts it first, and a list
 that leaves it out is refused ``account_is_default``; SiYuan's and
 DeepSeek Harness's key is held by an enabled account whose AI switch is on
@@ -31,7 +33,7 @@ from tests.conftest import unlock_vault
 from tests.web.module_api_box import DEVICE, OFFLINE, module_box
 
 ACCEPTED_AT = "2026-10-05T08:00:00+00:00"
-SIXTEEN = [
+TWENTY_ONE = [
     "terminal",
     "ssh_server",
     "samba",
@@ -41,12 +43,17 @@ SIXTEEN = [
     "codeg",
     "dsh",
     "codebuddy_code",
+    "kimi_code",
     "claude_code",
     "codex",
     "opencode",
     "grok_build",
     "minimax_code",
     "qoder_cli",
+    "copilot_cli",
+    "gemini_cli",
+    "pi",
+    "agy",
     "siyuan",
 ]
 
@@ -78,13 +85,13 @@ def stored(tmp_path, module: str) -> dict:
     return json.loads(path.read_text())
 
 
-def test_the_table_gives_the_sixteen_account_layer_modules_a_router_and_no_other():
-    assert list(module_instances.ROUTERS) == SIXTEEN
+def test_the_table_gives_the_twenty_one_account_layer_modules_a_router_and_no_other():
+    assert list(module_instances.ROUTERS) == TWENTY_ONE
     assert "gitea" not in module_instances.ROUTERS
     assert "remote_desktop" not in module_instances.ROUTERS
 
 
-@pytest.mark.parametrize("module", SIXTEEN)
+@pytest.mark.parametrize("module", TWENTY_ONE)
 def test_each_router_serves_the_read_the_apply_and_the_set_at_its_own_path(module):
     paths = sorted(
         (sorted(route.methods - {"HEAD", "OPTIONS"})[0], route.path)
@@ -101,7 +108,7 @@ def test_each_router_serves_the_read_the_apply_and_the_set_at_its_own_path(modul
 
 
 @pytest.mark.parametrize("state", ["failed", "install_failed"])
-@pytest.mark.parametrize("module", SIXTEEN)
+@pytest.mark.parametrize("module", TWENTY_ONE)
 def test_an_apply_on_a_failed_module_puts_a_retry_mark_and_pushes(api, module, state):
     client, runtime = api
     runtime.report(DEVICE, module, state=state)
@@ -448,6 +455,24 @@ def test_the_terminal_and_the_ssh_server_carry_each_account_s_programs(api):
     }
 
 
+def test_kimi_code_s_launcher_is_among_an_account_s_programs_first(api):
+    """protocol.md: ``programs`` names Kimi Code, whose program is on the
+    account's ``PATH`` beside its page, before the command line programs."""
+    client, runtime = api
+    for module in ("pi", "kimi_code", "terminal"):
+        client.post(
+            f"/api/agent/module/{module}/set",
+            json={"device_id": DEVICE, "accounts": ["alice"]},
+        )
+    store = runtime.desired_states
+    store.set_want(DEVICE, "pi", "running")
+    store.set_want(DEVICE, "kimi_code", "stopped")
+
+    assert store.programs_of(DEVICE) == {"alice": ["kimi_code", "pi"]}
+    store.set_want(DEVICE, "kimi_code", "absent")
+    assert store.programs_of(DEVICE) == {"alice": ["pi"]}
+
+
 def test_an_account_that_is_not_available_or_named_twice_is_refused(api, tmp_path):
     client, runtime = api
 
@@ -614,7 +639,9 @@ def test_a_stopped_file_shares_rows_run_none_of_its_home_shares(api):
     assert [row["is_running"] for row in rows] == [False, False]
 
 
-@pytest.mark.parametrize("module", ["claude_code", "codex", "opencode"])
+@pytest.mark.parametrize(
+    "module", ["claude_code", "codex", "opencode", "gemini_cli", "pi"]
+)
 def test_a_command_line_program_s_rows_carry_each_account_s_ai_tools(api, module):
     """protocol.md: ``ai_tools`` as the account form gives it; an account the
     report does not name reads empty, and no row carries a copy's code."""
@@ -695,6 +722,10 @@ PROGRAM_TOOLS = {
     "grok_build": "grokbuild",
     "minimax_code": "mcode",
     "qoder_cli": "qoder",
+    "copilot_cli": "copilot",
+    "gemini_cli": "gemini",
+    "pi": "pi",
+    "agy": "agy",
 }
 
 
@@ -715,7 +746,7 @@ def test_a_command_line_program_s_rows_carry_each_account_s_ai_tools_switch(
     )
     DeviceAccountStore(DesiredStateStore()).add(
         DEVICE,
-        DeviceAccount(account="dave", tool_configs={"gemini": {"is_enabled": True}}),
+        DeviceAccount(account="dave", tool_configs={"omp": {"is_enabled": True}}),
     )
     client.post(
         f"/api/agent/module/{module}/set",
@@ -730,10 +761,19 @@ def test_a_command_line_program_s_rows_carry_each_account_s_ai_tools_switch(
     assert switches == {"alice": False, "bob": False, "carol": True, "dave": False}
 
 
-def test_a_row_of_another_module_names_no_ai_tools(api):
+@pytest.mark.parametrize("module", ["codeg", "codebuddy_code", "kimi_code"])
+def test_a_row_of_another_module_names_no_ai_tools(api, module):
+    """A row of a module that is no command line program, one with a launcher
+    among them, carries no AI tools state."""
     client, _ = api
+    client.post(
+        f"/api/agent/module/{module}/set",
+        json={"device_id": DEVICE, "accounts": ["alice"]},
+    )
 
-    body = client.get("/api/agent/module/codeg", params={"device_id": DEVICE}).json()
+    body = client.get(
+        f"/api/agent/module/{module}", params={"device_id": DEVICE}
+    ).json()
 
     assert all(
         row["ai_tools"] is None and row["is_ai_tools_enabled"] is None

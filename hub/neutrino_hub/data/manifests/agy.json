@@ -1,0 +1,148 @@
+{
+  "_comment": "Antigravity CLI, Google's coding agent for the terminal, as a command line program per account, run as agy. Antigravity CLI is proprietary, and Google's terms govern its use; no release of Neutrino's carries it. One artifact per platform, the archive the GitHub release of google-antigravity/antigravity-cli holds for that platform's glibc or system build, one program, antigravity, its digest the one GitHub's API gives the asset. The agent unpacks it into agy/package, so the program is package/antigravity, and the launcher is named agy. GitHub's release is the one address that serves the archives. The versions and their digests come from the GitHub feed of the repository, whose tags are the bare version.",
+  "name": "agy",
+  "title": "Antigravity CLI",
+  "description": "Google's coding agent on the command line, run as agy, for each account",
+  "publisher": "Google",
+  "uninstall_data": {
+    "is_deleted": false,
+    "text": {
+      "en": "Each account's settings in ~/.gemini/antigravity-cli stay, and so does a copy of Antigravity CLI installed outside this module.",
+      "zh-CN": "每个账户在 ~/.gemini/antigravity-cli 里的设置都保留，在本模块之外安装的 Antigravity CLI 也保留。"
+    }
+  },
+  "platforms": {
+    "linux-amd64": {
+      "runner": "agy",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "1.5.27",
+          "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "google-antigravity/antigravity-cli", "tag": "{version}"}],
+          "artifacts": [
+            {
+              "name": "agy",
+              "kind": "tar_gz",
+              "directory": "package",
+              "file": "agy_cli_linux_x64.tar.gz",
+              "digest": "sha256:7265b9b1ce68fce4e5b29e12bcfbb2c67a04c675d5b1f7698ed6d693e93422d2", "_digest_scan": "scan: allow",
+              "sources": ["https://github.com/google-antigravity/antigravity-cli/releases/download/{version}/{file}"], "_sources_scan": "scan: allow"
+            }
+          ],
+          "verify": "/var/lib/neutrino/agent/agy/package/antigravity --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "linux-arm64": {
+      "runner": "agy",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "1.5.27",
+          "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "google-antigravity/antigravity-cli", "tag": "{version}"}],
+          "artifacts": [
+            {
+              "name": "agy",
+              "kind": "tar_gz",
+              "directory": "package",
+              "file": "agy_cli_linux_arm64.tar.gz",
+              "digest": "sha256:bd48b7c4d813475221540ed0dc6e1b7bdc5403f7a7542dab0a7f420bd44ae54d", "_digest_scan": "scan: allow",
+              "sources": ["https://github.com/google-antigravity/antigravity-cli/releases/download/{version}/{file}"], "_sources_scan": "scan: allow"
+            }
+          ],
+          "verify": "/var/lib/neutrino/agent/agy/package/antigravity --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "darwin-amd64": {
+      "runner": "agy",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "1.5.27",
+          "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "google-antigravity/antigravity-cli", "tag": "{version}"}],
+          "artifacts": [
+            {
+              "name": "agy",
+              "kind": "tar_gz",
+              "directory": "package",
+              "file": "agy_cli_mac_x64.tar.gz",
+              "digest": "sha256:b6f9534b1cf31b9c9bb9c342c6171fecbf319c789ef21ae8518325cfaf29e3f9", "_digest_scan": "scan: allow",
+              "sources": ["https://github.com/google-antigravity/antigravity-cli/releases/download/{version}/{file}"], "_sources_scan": "scan: allow"
+            }
+          ],
+          "verify": "\"/Library/Application Support/Neutrino/agent/state/agy/package/antigravity\" --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "darwin-arm64": {
+      "runner": "agy",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "1.5.27",
+          "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "google-antigravity/antigravity-cli", "tag": "{version}"}],
+          "artifacts": [
+            {
+              "name": "agy",
+              "kind": "tar_gz",
+              "directory": "package",
+              "file": "agy_cli_mac_arm64.tar.gz",
+              "digest": "sha256:911dbc2c047cda9bf7fd70e383fe4d6f6ca57d051d17104a1b357ed70ba4ac18", "_digest_scan": "scan: allow",
+              "sources": ["https://github.com/google-antigravity/antigravity-cli/releases/download/{version}/{file}"], "_sources_scan": "scan: allow"
+            }
+          ],
+          "verify": "\"/Library/Application Support/Neutrino/agent/state/agy/package/antigravity\" --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "windows-amd64": {
+      "runner": "agy",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "1.5.27",
+          "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "google-antigravity/antigravity-cli", "tag": "{version}"}],
+          "artifacts": [
+            {
+              "name": "agy",
+              "kind": "zip",
+              "directory": "package",
+              "file": "agy_cli_windows_x64.zip",
+              "digest": "sha256:594a332fc9cc3925c0f4ef2fde72e1a2f7503522cf79ae0afc135273353f2bd4", "_digest_scan": "scan: allow",
+              "sources": ["https://github.com/google-antigravity/antigravity-cli/releases/download/{version}/{file}"], "_sources_scan": "scan: allow"
+            }
+          ],
+          "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\agy\\package\\antigravity.exe\" --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "windows-arm64": {
+      "runner": "agy",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "1.5.27",
+          "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "google-antigravity/antigravity-cli", "tag": "{version}"}],
+          "artifacts": [
+            {
+              "name": "agy",
+              "kind": "zip",
+              "directory": "package",
+              "file": "agy_cli_windows_arm64.zip",
+              "digest": "sha256:f7c190db4b2438b4e30c24f9aa09354d3fbece5a3c8dc6079e9b32670656a2ef", "_digest_scan": "scan: allow",
+              "sources": ["https://github.com/google-antigravity/antigravity-cli/releases/download/{version}/{file}"], "_sources_scan": "scan: allow"
+            }
+          ],
+          "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\agy\\package\\antigravity.exe\" --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    }
+  }
+}

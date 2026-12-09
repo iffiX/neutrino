@@ -1,8 +1,9 @@
 """The command line programs' words and catalog entries, held against the standard.
 
-What these pin: Codex, Claude Code and OpenCode are one catalog entry each,
-the first three of the ``ai_agent`` category, the one ``ai_cli`` entry and
-its words gone in both languages; each title is the fixed name; and every key of
+What these pin: the command line programs are one catalog entry each in the
+``ai_agent`` category, Codex, Claude Code and OpenCode its first three, the
+one ``ai_cli`` entry and its words gone in both languages; each title is the
+fixed name; and every key of
 ui_text.md's "The command line programs' words" says in both languages what
 the standard writes, the ``ui.*`` keys in ``modules.json`` and the
 ``code.*`` keys in ``codes.json``; the words of the read of a person's copy
@@ -21,7 +22,25 @@ HUB_DIR = Path(__file__).resolve().parents[2]
 LOCALES_DIR = HUB_DIR / "frontend/src/locales"
 UI_TEXT = HUB_DIR.parent / "skills/core-code-author/design/ui_text.md"
 LANGUAGES = ("en", "zh-CN")
-PROGRAMS = ("claude_code", "codex", "opencode")
+PROGRAMS = (
+    "claude_code",
+    "codex",
+    "opencode",
+    "copilot_cli",
+    "gemini_cli",
+    "pi",
+    "agy",
+)
+# Each program's fixed title.
+TITLES = {
+    "claude_code": "Claude Code",
+    "codex": "Codex",
+    "opencode": "OpenCode",
+    "copilot_cli": "Copilot CLI",
+    "gemini_cli": "Gemini CLI",
+    "pi": "pi",
+    "agy": "Antigravity CLI",
+}
 ROW_PATTERN = re.compile(r"^\| `([a-z_.]+)` \| (.+) \| (.+) \|$")
 # The words ui_text.md deletes with the read of a person's copy.
 GONE_KEYS = (
@@ -64,7 +83,8 @@ def test_each_program_is_one_of_the_first_entries_of_the_ai_agent_category():
     ]
 
     assert "ai_cli" not in names
-    assert sorted(agents[:3]) == sorted(PROGRAMS)
+    assert sorted(agents[:3]) == sorted(PROGRAMS[:3])
+    assert set(PROGRAMS) <= set(agents)
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
@@ -80,19 +100,14 @@ def test_the_ai_cli_entry_and_its_gemini_line_are_gone(language):
 def test_each_program_s_title_is_its_fixed_name(language):
     held = words(language, "modules.json")
 
-    assert held["ui.module_title.claude_code"] == "Claude Code"
-    assert held["ui.module_title.codex"] == "Codex"
-    assert held["ui.module_title.opencode"] == "OpenCode"
+    for name, title in TITLES.items():
+        assert held[f"ui.module_title.{name}"] == title
 
 
 def test_the_standard_names_every_key_of_the_programs():
     assert set(standard_rows()) == {
-        "ui.module_catalog.codex",
-        "ui.module_catalog.claude_code",
-        "ui.module_catalog.opencode",
-        "ui.codex.apply",
-        "ui.claude_code.apply",
-        "ui.opencode.apply",
+        *(f"ui.module_catalog.{name}" for name in PROGRAMS),
+        *(f"ui.{name}.apply" for name in PROGRAMS),
         "ui.program.apply_hint",
         "code.module_not_service",
         *(

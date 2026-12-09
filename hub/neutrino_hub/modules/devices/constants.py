@@ -224,12 +224,17 @@ DEVICE_MODULE_NAMES = (
     "codeg",
     "dsh",
     "codebuddy_code",
+    "kimi_code",
     "claude_code",
     "codex",
     "opencode",
     "grok_build",
     "minimax_code",
     "qoder_cli",
+    "copilot_cli",
+    "gemini_cli",
+    "pi",
+    "agy",
     "siyuan",
 )
 # The directory under ``config/`` that holds one directory per device.
@@ -453,6 +458,10 @@ DEVICE_AI_PROGRAM_TOOLS = {
     "grok_build": "grokbuild",
     "minimax_code": "mcode",
     "qoder_cli": "qoder",
+    "copilot_cli": "copilot",
+    "gemini_cli": "gemini",
+    "pi": "pi",
+    "agy": "agy",
 }
 # The account switch of 0.6.4, and the rows a row with it on comes up with
 # on: on every account, and on the default account beside them.
@@ -706,9 +715,9 @@ DEVICE_CODEG_MODULE = "codeg"
 DEVICE_CODEG_SECRET_KEY = "secret_sealed"  # scan: allow
 DEVICE_CODEG_SECRET_AAD = b"device_codeg:secret"
 DEVICE_CODEG_SECRET_BYTES = 32
-# Claude Code, Codex and OpenCode, the command line programs: each enabled
-# account's record holds the account alone, and on Windows the state sends
-# its login.
+# Claude Code, Codex, OpenCode, Copilot CLI, Gemini CLI, pi and Antigravity
+# CLI, the command line programs: each enabled account's record holds the
+# account alone, and on Windows the state sends its login.
 DEVICE_CLAUDE_CODE_MODULE = "claude_code"
 DEVICE_CODEX_MODULE = "codex"
 DEVICE_OPENCODE_MODULE = "opencode"
@@ -717,6 +726,10 @@ DEVICE_OPENCODE_MODULE = "opencode"
 DEVICE_GROK_BUILD_MODULE = "grok_build"
 DEVICE_MINIMAX_CODE_MODULE = "minimax_code"
 DEVICE_QODER_CLI_MODULE = "qoder_cli"
+DEVICE_COPILOT_CLI_MODULE = "copilot_cli"
+DEVICE_GEMINI_CLI_MODULE = "gemini_cli"
+DEVICE_PI_MODULE = "pi"
+DEVICE_AGY_MODULE = "agy"
 # SiYuan, once per account. Each enabled account's record holds, beside the
 # account, the secret its tokens are signed with and the kernel's access
 # code, which the hub generates once and keeps sealed, and while the account
@@ -745,11 +758,18 @@ DEVICE_CODEBUDDY_CODE_MODULE = "codebuddy_code"
 DEVICE_CODEBUDDY_CODE_SECRET_KEY = "secret_sealed"  # scan: allow
 DEVICE_CODEBUDDY_CODE_SECRET_AAD = b"device_codebuddy_code:secret"
 DEVICE_CODEBUDDY_CODE_SECRET_BYTES = 32
+# Kimi Code, once per account. Each enabled account's record holds, beside
+# the account, the secret its tokens are signed with and its page's bearer
+# token is derived from, which the hub generates once and keeps sealed.
+DEVICE_KIMI_CODE_MODULE = "kimi_code"
+DEVICE_KIMI_CODE_SECRET_KEY = "secret_sealed"  # scan: allow
+DEVICE_KIMI_CODE_SECRET_AAD = b"device_kimi_code:secret"
+DEVICE_KIMI_CODE_SECRET_BYTES = 32
 # Where a program run as an account reaches the AI gateway on a managed
 # machine: the agent's forward on its loopback.
 DEVICE_INSTANCE_GATEWAY_FORWARD_URL = "http://127.0.0.1:8317"
-# A token a CloudCLI, code-server, Codeg, DeepSeek Harness, CodeBuddy Code or
-# SiYuan instance's forwarder takes once:
+# A token a CloudCLI, code-server, Codeg, DeepSeek Harness, CodeBuddy Code,
+# Kimi Code or SiYuan instance's forwarder takes once:
 # ``base64url(expiry || nonce || HMAC-SHA256(secret, expiry || nonce))``,
 # the expiry eight bytes big-endian in seconds since the epoch, minted for
 # one ``service`` answer; the agent's forwarder checks the same layout.

@@ -331,8 +331,8 @@ def account_layer_agent_config(
             also give the default model it is sent.
         context_lengths: Each served name's ``{context_length,
             input_limit, output_limit}``, for such a module; None names none.
-        programs_of: Account to the command line programs it is enabled in,
-            which the Terminal's accounts and the SSH server's instances
+        programs_of: Account to the modules with a launcher it is enabled
+            in, which the Terminal's accounts and the SSH server's instances
             carry; None names none.
 
     Returns:
@@ -1290,7 +1290,7 @@ class DesiredStateStore:
         return self.set_enabled_accounts(key, module, [default, *others])
 
     def programs_of(self, key: str, wanted: "dict | None" = None) -> dict:
-        """The command line programs each account of one device is enabled in.
+        """The modules with a launcher each account of one device is enabled in.
 
         Args:
             key: The device key.

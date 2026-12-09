@@ -3,10 +3,11 @@
 ``GET /api/agent/module/<module>`` and ``POST /api/agent/module/<module>/set``
 are served for each account-layer row of the description table: Terminal,
 the file share, the SSH server, VS Code, code-server, CloudCLI, Codeg,
-DeepSeek Harness, Claude Code, Codex, OpenCode and SiYuan. The view lists
-every available account with whether the module enables it and what the
-machine reports of its instance, or for a command line program its last AI
-tools result, beside the machine's default account. The set replaces the
+DeepSeek Harness, Kimi Code, Claude Code, Codex, OpenCode, Copilot CLI,
+Gemini CLI, pi, Antigravity CLI and SiYuan. The view lists every available
+account with whether the module enables it and what the machine reports of
+its instance, or for a command line program its last AI tools result,
+beside the machine's default account. The set replaces the
 enabled accounts, the default always among them and first, generating each
 newly enabled account's secrets, a SiYuan or DeepSeek Harness account's
 gateway key among them while its row is on and voided for an account

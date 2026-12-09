@@ -1,0 +1,148 @@
+{
+  "_comment": "pi, Earendil's open source minimal coding agent for the terminal, as a command line program per account. One artifact per platform, the archive pi's GitHub release builds for that platform, a tarball on Linux and macOS and a zip on Windows, its digest the one GitHub's API gives the asset. The agent unpacks it without its top directory into pi/package, so the program is package/pi beside its package.json. GitHub's release is the one address that serves the archives. The versions and their digests come from the GitHub feed of earendil-works/pi.",
+  "name": "pi",
+  "title": "pi",
+  "description": "Earendil's open source minimal coding agent on the command line, for each account",
+  "publisher": "earendil-works/pi",
+  "uninstall_data": {
+    "is_deleted": false,
+    "text": {
+      "en": "Each account's settings in ~/.pi stay, and so does a copy of pi installed outside this module.",
+      "zh-CN": "每个账户在 ~/.pi 里的设置都保留，在本模块之外安装的 pi 也保留。"
+    }
+  },
+  "platforms": {
+    "linux-amd64": {
+      "runner": "pi",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "1.8.0",
+          "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "earendil-works/pi", "tag": "v{version}"}],
+          "artifacts": [
+            {
+              "name": "pi",
+              "kind": "tar_gz",
+              "directory": "package",
+              "file": "pi-linux-x64.tar.gz",
+              "digest": "sha256:acb943e33e71fe6f4db786f869724d3f43fa20dccac5d6b6b7e0d7461831a2f0", "_digest_scan": "scan: allow",
+              "sources": ["https://github.com/earendil-works/pi/releases/download/v{version}/{file}"], "_sources_scan": "scan: allow"
+            }
+          ],
+          "verify": "/var/lib/neutrino/agent/pi/package/pi --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "linux-arm64": {
+      "runner": "pi",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "1.8.0",
+          "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "earendil-works/pi", "tag": "v{version}"}],
+          "artifacts": [
+            {
+              "name": "pi",
+              "kind": "tar_gz",
+              "directory": "package",
+              "file": "pi-linux-arm64.tar.gz",
+              "digest": "sha256:028f26cc2d025091b994193660d5dc08ad50a71b4ec14928661ae3c9ab6e2f9e", "_digest_scan": "scan: allow",
+              "sources": ["https://github.com/earendil-works/pi/releases/download/v{version}/{file}"], "_sources_scan": "scan: allow"
+            }
+          ],
+          "verify": "/var/lib/neutrino/agent/pi/package/pi --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "darwin-amd64": {
+      "runner": "pi",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "1.8.0",
+          "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "earendil-works/pi", "tag": "v{version}"}],
+          "artifacts": [
+            {
+              "name": "pi",
+              "kind": "tar_gz",
+              "directory": "package",
+              "file": "pi-darwin-x64.tar.gz",
+              "digest": "sha256:54f3bfabcac202c0787aa80e5948798e4d35afeed8e492dab8e11e1cad21eccb", "_digest_scan": "scan: allow",
+              "sources": ["https://github.com/earendil-works/pi/releases/download/v{version}/{file}"], "_sources_scan": "scan: allow"
+            }
+          ],
+          "verify": "\"/Library/Application Support/Neutrino/agent/state/pi/package/pi\" --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "darwin-arm64": {
+      "runner": "pi",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "1.8.0",
+          "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "earendil-works/pi", "tag": "v{version}"}],
+          "artifacts": [
+            {
+              "name": "pi",
+              "kind": "tar_gz",
+              "directory": "package",
+              "file": "pi-darwin-arm64.tar.gz",
+              "digest": "sha256:d5e34f47eea56ec0aad6ef1a3bebb7256dc33392cae5b642f51a35a8443604c4", "_digest_scan": "scan: allow",
+              "sources": ["https://github.com/earendil-works/pi/releases/download/v{version}/{file}"], "_sources_scan": "scan: allow"
+            }
+          ],
+          "verify": "\"/Library/Application Support/Neutrino/agent/state/pi/package/pi\" --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "windows-amd64": {
+      "runner": "pi",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "1.8.0",
+          "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "earendil-works/pi", "tag": "v{version}"}],
+          "artifacts": [
+            {
+              "name": "pi",
+              "kind": "zip",
+              "directory": "package",
+              "file": "pi-windows-x64.zip",
+              "digest": "sha256:0281e77aa0f6f0c7d7dbdc06dd1506595641fc33668bade8ab5e319d686ed879", "_digest_scan": "scan: allow",
+              "sources": ["https://github.com/earendil-works/pi/releases/download/v{version}/{file}"], "_sources_scan": "scan: allow"
+            }
+          ],
+          "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\pi\\package\\pi.exe\" --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "windows-arm64": {
+      "runner": "pi",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "1.8.0",
+          "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "earendil-works/pi", "tag": "v{version}"}],
+          "artifacts": [
+            {
+              "name": "pi",
+              "kind": "zip",
+              "directory": "package",
+              "file": "pi-windows-arm64.zip",
+              "digest": "sha256:d7360bf2c005df7c263385b7de5673f3cdc0cf3ec82aa4f19715f3ab8631f44c", "_digest_scan": "scan: allow",
+              "sources": ["https://github.com/earendil-works/pi/releases/download/v{version}/{file}"], "_sources_scan": "scan: allow"
+            }
+          ],
+          "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\pi\\package\\pi.exe\" --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    }
+  }
+}

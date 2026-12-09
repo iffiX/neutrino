@@ -1,4 +1,4 @@
-"""The tab of a command line program, Codex, Claude Code or OpenCode, held against the standard.
+"""The tab of a command line program, such as Codex, held against the standard.
 
 What these pin: no `find` step's words, the programs' section of ui_text.md
 being test_program_wording.py's; each tool a module of the account layer
@@ -7,9 +7,10 @@ state alone; no Start and no Stop on a program, whose state line reads
 `state.ready` with a dot that does not pulse; Install live on a program
 with no want and on a failed one wanting `running`; the version line only while the module's own copy is on the
 machine; a check that acts at once, with no read of another copy and no
-dialog; each enabled account's row showing the module copy's version and its
-AI tools state in the words of its row under Available accounts, read with
-the account's switch and with no switch of its own, and no code of a copy;
+dialog; each enabled account's row showing the module copy's version and,
+where the hub sends one, its AI tools state in the words of its row under
+Available accounts, read with the account's switch and with no switch of its
+own, and no code of a copy;
 and no path line and no ~/.local/bin line on the tab.
 """
 
@@ -32,6 +33,10 @@ PROGRAMS = (
     "grok_build",
     "minimax_code",
     "qoder_cli",
+    "copilot_cli",
+    "gemini_cli",
+    "pi",
+    "agy",
 )
 ROW_PATTERN = re.compile(
     r"^\| `((?:ui|code|state)\.[a-z0-9_.]+)` \| (.+?) \| (.+?) \|$"
@@ -159,9 +164,10 @@ def test_ui_behavior_draws_the_tab_as_these_check():
     ) in text
     assert (
         "with its apply bar, `ui.codex.apply`, `ui.claude_code.apply`, "
-        "`ui.opencode.apply`, `ui.grok_build.apply`, `ui.minimax_code.apply` or "
-        "`ui.qoder_cli.apply` its button and `ui.program.apply_hint` its hint; the "
-        "apply waits for the module's state alone"
+        "`ui.opencode.apply`, `ui.grok_build.apply`, `ui.minimax_code.apply`, "
+        "`ui.qoder_cli.apply`, `ui.copilot_cli.apply`, `ui.gemini_cli.apply`, "
+        "`ui.pi.apply` or `ui.agy.apply` its button and `ui.program.apply_hint` "
+        "its hint; the apply waits for the module's state alone"
     ) in text
 
 

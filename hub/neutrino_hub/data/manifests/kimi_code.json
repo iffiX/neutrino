@@ -1,0 +1,151 @@
+{
+  "_comment": "Kimi Code, Moonshot AI's open source coding agent, as a command line program on each enabled account's PATH and its web page, kimi web, run per account and opened from a client with a token. One artifact per platform, the tarball the GitHub release of MoonshotAI/kimi-code builds for that platform, one program, kimi, its digest the one GitHub's API gives the asset. The agent unpacks it into kimi_code/package, so the program is package/kimi. The publisher's code.kimi.com serves the same files from its own CDN. The versions and their digests come from the GitHub feed of the repository, whose command line releases are tagged @moonshot-ai/kimi-code@<version> among the desktop app's.",
+  "name": "kimi_code",
+  "title": "Kimi Code",
+  "description": "Moonshot AI's open source coding agent on the command line and in the browser, one page per account, opened from a client with a token",
+  "publisher": "MoonshotAI/kimi-code",
+  "uninstall_data": {
+    "is_deleted": false,
+    "text": {
+      "en": "Each account's settings and sessions in ~/.kimi-code stay, and so does a copy of Kimi Code installed outside this module.",
+      "zh-CN": "每个账户在 ~/.kimi-code 里的设置和会话都保留，在本模块之外安装的 Kimi Code 也保留。"
+    }
+  },
+  "web_share": {
+    "guest_login": "run_account"
+  },
+  "platforms": {
+    "linux-amd64": {
+      "runner": "kimi_code",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "2.9.1",
+          "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "MoonshotAI/kimi-code", "tag": "@moonshot-ai/kimi-code@{version}"}],
+          "artifacts": [
+            {
+              "name": "kimi",
+              "kind": "tar_gz",
+              "directory": "package",
+              "file": "kimi-code-linux-x64.tar.gz",
+              "digest": "sha256:a7200042b866fb4612fb57e4dfc93fb543206b09dd58ecfcf78609521add4f88", "_digest_scan": "scan: allow",
+              "sources": ["https://github.com/MoonshotAI/kimi-code/releases/download/%40moonshot-ai%2Fkimi-code%40{version}/{file}", "https://code.kimi.com/kimi-code/binaries/{version}/{file}"], "_sources_scan": "scan: allow"
+            }
+          ],
+          "verify": "/var/lib/neutrino/agent/kimi_code/package/kimi --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "linux-arm64": {
+      "runner": "kimi_code",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "2.9.1",
+          "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "MoonshotAI/kimi-code", "tag": "@moonshot-ai/kimi-code@{version}"}],
+          "artifacts": [
+            {
+              "name": "kimi",
+              "kind": "tar_gz",
+              "directory": "package",
+              "file": "kimi-code-linux-arm64.tar.gz",
+              "digest": "sha256:7fe4185d6a7f1a6a685242212d91bb36a87320b0ad1e85ed940d46697bd9a8a5", "_digest_scan": "scan: allow",
+              "sources": ["https://github.com/MoonshotAI/kimi-code/releases/download/%40moonshot-ai%2Fkimi-code%40{version}/{file}", "https://code.kimi.com/kimi-code/binaries/{version}/{file}"], "_sources_scan": "scan: allow"
+            }
+          ],
+          "verify": "/var/lib/neutrino/agent/kimi_code/package/kimi --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "darwin-amd64": {
+      "runner": "kimi_code",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "2.9.1",
+          "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "MoonshotAI/kimi-code", "tag": "@moonshot-ai/kimi-code@{version}"}],
+          "artifacts": [
+            {
+              "name": "kimi",
+              "kind": "tar_gz",
+              "directory": "package",
+              "file": "kimi-code-darwin-x64.tar.gz",
+              "digest": "sha256:453387ce68017376dd468079f5c95e3c475d4ee1c85af2fb193e732557b6f4fa", "_digest_scan": "scan: allow",
+              "sources": ["https://github.com/MoonshotAI/kimi-code/releases/download/%40moonshot-ai%2Fkimi-code%40{version}/{file}", "https://code.kimi.com/kimi-code/binaries/{version}/{file}"], "_sources_scan": "scan: allow"
+            }
+          ],
+          "verify": "\"/Library/Application Support/Neutrino/agent/state/kimi_code/package/kimi\" --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "darwin-arm64": {
+      "runner": "kimi_code",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "2.9.1",
+          "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "MoonshotAI/kimi-code", "tag": "@moonshot-ai/kimi-code@{version}"}],
+          "artifacts": [
+            {
+              "name": "kimi",
+              "kind": "tar_gz",
+              "directory": "package",
+              "file": "kimi-code-darwin-arm64.tar.gz",
+              "digest": "sha256:9bbcf6f9d5fe80e4d6bb7ef604c7a14105b03ed1bf6523b10742fc6b57d526dd", "_digest_scan": "scan: allow",
+              "sources": ["https://github.com/MoonshotAI/kimi-code/releases/download/%40moonshot-ai%2Fkimi-code%40{version}/{file}", "https://code.kimi.com/kimi-code/binaries/{version}/{file}"], "_sources_scan": "scan: allow"
+            }
+          ],
+          "verify": "\"/Library/Application Support/Neutrino/agent/state/kimi_code/package/kimi\" --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "windows-amd64": {
+      "runner": "kimi_code",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "2.9.1",
+          "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "MoonshotAI/kimi-code", "tag": "@moonshot-ai/kimi-code@{version}"}],
+          "artifacts": [
+            {
+              "name": "kimi",
+              "kind": "tar_gz",
+              "directory": "package",
+              "file": "kimi-code-win32-x64.tar.gz",
+              "digest": "sha256:8aa0fb039bb665ae7650eef3bd2b9f2d4e967e6fae786bf22a92c9298350098d", "_digest_scan": "scan: allow",
+              "sources": ["https://github.com/MoonshotAI/kimi-code/releases/download/%40moonshot-ai%2Fkimi-code%40{version}/{file}", "https://code.kimi.com/kimi-code/binaries/{version}/{file}"], "_sources_scan": "scan: allow"
+            }
+          ],
+          "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\kimi_code\\package\\kimi.exe\" --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "windows-arm64": {
+      "runner": "kimi_code",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "2.9.1",
+          "releases": [{"kind": "github", "sources": ["https://api.github.com"], "repository": "MoonshotAI/kimi-code", "tag": "@moonshot-ai/kimi-code@{version}"}],
+          "artifacts": [
+            {
+              "name": "kimi",
+              "kind": "tar_gz",
+              "directory": "package",
+              "file": "kimi-code-win32-arm64.tar.gz",
+              "digest": "sha256:00d1214f759be14285cf372bf148d56bb7df7eb6790221fe1235162277172e76", "_digest_scan": "scan: allow",
+              "sources": ["https://github.com/MoonshotAI/kimi-code/releases/download/%40moonshot-ai%2Fkimi-code%40{version}/{file}", "https://code.kimi.com/kimi-code/binaries/{version}/{file}"], "_sources_scan": "scan: allow"
+            }
+          ],
+          "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\kimi_code\\package\\kimi.exe\" --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    }
+  }
+}
