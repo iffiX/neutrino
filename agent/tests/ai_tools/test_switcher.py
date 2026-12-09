@@ -366,6 +366,20 @@ def test_every_file_a_switch_writes_comes_back_byte_for_byte(tmp_path):
     assert not session.has_dir("/home/ann/.gemini")
 
 
+def test_a_file_with_a_byte_order_mark_comes_back_with_it(tmp_path):
+    toml = '﻿model = "mine"\r\n\r\n[tui]\r\nnotifications = true\r\n'
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(
+        tmp_path, cc_switch, {"/home/ann/.codex/config.toml": toml}
+    )
+    activate(switcher)
+    assert switcher.read_record("codex")["kept"]["config.toml"] == toml
+
+    switcher.deactivate()
+
+    assert session.files["/home/ann/.codex/config.toml"] == toml
+
+
 def test_codex_and_gemini_must_end_up_naming_the_hub(tmp_path):
     cc_switch = FakeCcSwitch()
     switcher, session = switcher_for(tmp_path, cc_switch)

@@ -827,7 +827,7 @@ class AiToolsAccountSwitcher:
         for name in AI_TOOLS_APP_KEPT_FILES[app]:
             path = self._kept_path(app, name)
             is_there = self._session.is_file(path)
-            kept[name] = self._session.read_text(path) if is_there else None
+            kept[name] = self._session.read_kept(path) if is_there else None
             mode = self._session.mode_of(path) if is_there else None
             if mode is not None:
                 kept_modes[name] = mode
@@ -1040,7 +1040,7 @@ class AiToolsAccountSwitcher:
                 if is_there:
                     self._session.remove(path)
                 continue
-            if not is_there or self._session.read_text(path) != original:
+            if not is_there or self._session.read_kept(path) != original:
                 self._session.write_text(path, original)
             mode = modes.get(name)
             if isinstance(mode, int) and self._session.mode_of(path) != mode:

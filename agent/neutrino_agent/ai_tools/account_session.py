@@ -97,6 +97,27 @@ def _step_read(path: str) -> "str | None":
             data = stream.read()
     except OSError:
         return None
+    return _decoded(data)
+
+
+def _step_read_kept(path: str) -> "str | None":
+    """A file's text as a switch back writes it again; None when it cannot be read.
+
+    A UTF-8 byte order mark stays in the text as its character, so the
+    write puts the same bytes back.
+    """
+    try:
+        with open(path, "rb") as stream:
+            data = stream.read()
+    except OSError:
+        return None
+    if data.startswith(codecs.BOM_UTF8):
+        return data.decode("utf-8", "replace")
+    return _decoded(data)
+
+
+def _decoded(data: bytes) -> str:
+    """A file's bytes as text, its byte order mark read."""
     if data.startswith(codecs.BOM_UTF8):
         return data[len(codecs.BOM_UTF8) :].decode("utf-8", "replace")
     if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
@@ -251,6 +272,16 @@ class AiToolsAccountSession:
             return self._as_account(_step_read, path) or ""
         result = self._run(["cat", "--", path])
         return (result.stdout or "") if result.returncode == 0 else ""
+
+    def read_kept(self, path: str) -> str:
+        """One file of the account's as a switch back writes it again, read as the account; empty when absent.
+
+        On Windows a UTF-8 byte order mark stays in the text; on Linux and
+        macOS ``cat`` keeps every byte.
+        """
+        if self._is_windows:
+            return self._as_account(_step_read_kept, path) or ""
+        return self.read_text(path)
 
     def is_file(self, path: str) -> bool:
         """Whether a file of the account's is there, as the account sees it."""

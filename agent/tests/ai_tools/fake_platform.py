@@ -21,6 +21,7 @@ from tests.ai_tools.fake_cc_switch import FakeCcSwitch, has_dir
 # the verb the home in memory answers.
 WINDOWS_STEP_VERBS = {
     "_step_read": "read",
+    "_step_read_kept": "read",
     "_step_is_file": "is_file",
     "_step_is_dir": "is_dir",
     "_step_make_dir": "make_dir",

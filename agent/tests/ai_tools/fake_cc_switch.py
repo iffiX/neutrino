@@ -336,6 +336,10 @@ class FakeSession:
 
     def read_text(self, path):
         self.file_calls.append(("read", path))
+        return self.files.get(path, "").lstrip("﻿")
+
+    def read_kept(self, path):
+        self.file_calls.append(("read", path))
         return self.files.get(path, "")
 
     def is_file(self, path):

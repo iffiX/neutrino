@@ -5,8 +5,10 @@ a refusal is the command's own error and its words; on Linux and macOS a
 file is read with ``cat``, tested with ``test -f``, written by ``sh`` from
 standard input and removed with ``rm -f``; on Windows each is a step of the
 agent's own code run while the thread acts as the account, and the steps do
-to real files what the tools do; the login rides along on Windows; a login
-Windows refuses is ``credential_invalid``; anything else that stops a run or
+to real files what the tools do, a kept file's read keeping its UTF-8 byte
+order mark so its write back gives the same bytes; the login rides along on
+Windows; a login Windows refuses is ``credential_invalid``; anything else
+that stops a run or
 a step is ``switch_failed`` with the account. The payload lives in the
 account's own Neutrino tree on each system, and its removal, as the
 account, takes the tree's directories left empty and stops at the first
@@ -254,6 +256,42 @@ def test_a_windows_read_takes_the_byte_order_mark_off(tmp_path, data, text):
     (tmp_path / "f").write_bytes(data)
 
     assert account_session._step_read(str(tmp_path / "f")) == text
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        codecs.BOM_UTF8 + b'{\r\n  "theme": "dark"\r\n}\r\n',
+        codecs.BOM_UTF8 + "model = \u00e9\n".encode("utf-8"),
+        b"plain\r\n",
+    ],
+)
+def test_a_kept_windows_file_is_written_back_byte_for_byte(tmp_path, data):
+    path = str(tmp_path / "f")
+    (tmp_path / "f").write_bytes(data)
+
+    kept = account_session._step_read_kept(path)
+    (tmp_path / "f").write_bytes(b"{}")
+    assert account_session._step_write(path, kept) == ""
+
+    assert (tmp_path / "f").read_bytes() == data
+    assert account_session._step_read_kept(str(tmp_path / "absent")) is None
+
+
+def test_a_kept_file_is_read_by_its_own_step_on_windows_and_by_cat_elsewhere():
+    windows = RecordingPlatform("windows")
+    windows.step_answer = "\ufeffmodel = 0"
+    linux = RecordingPlatform(out="\ufeffmodel = 0")
+
+    assert session_on(windows, "C:\\Users\\ann", "pw").read_kept("C:\\x") == (
+        "\ufeffmodel = 0"
+    )
+    assert session_on(linux).read_kept("/home/ann/x") == "\ufeffmodel = 0"
+
+    assert [(step["step"], step["arguments"]) for step in windows.steps] == [
+        ("_step_read_kept", ["C:\\x"])
+    ]
+    assert [run["argv"] for run in linux.runs] == [["cat", "--", "/home/ann/x"]]
 
 
 @pytest.mark.parametrize(
