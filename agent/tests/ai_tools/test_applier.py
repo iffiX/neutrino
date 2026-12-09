@@ -22,7 +22,10 @@ hub's ``download_failed`` and nothing run, and the same state is tried
 again; bytes that are not the artifact's are ``package_digest_mismatch``,
 an archive that does not unpack ``download_failed``, and a section naming
 no artifact ``no_platform_build``; an unreachable hub is
-``hub_unreachable``; once the binding is gone no switch is made.
+``hub_unreachable``; once the binding is gone no switch is made. Once a
+switch back puts Qoder CLI's file back, by its row turned off or the
+account's whole switch back, the module writes its settings into it again,
+and a write that fails leaves the switch back as it is.
 """
 
 import io
@@ -437,6 +440,73 @@ def test_the_switch_back_before_the_agent_goes_takes_every_account(tmp_path, bin
         ("bob", "switched_back"),
     ]
     assert leaving.switched_accounts() == []
+
+
+QODER_CONFIGS = {**CONFIGS, "qoder": {"model": "m1"}}
+
+
+def with_module_settings(tmp_path, *, error=None):
+    platform = FakeAccountPlatform(root=str(tmp_path / "state"))
+    written: list = []
+
+    def module_settings(module, account):
+        written.append((module, account))
+        if error is not None:
+            raise error
+        return ["turned the updater off"]
+
+    lines: list = []
+    applier = AiToolsApplier(
+        platform=platform, log=lines.append, module_settings=module_settings
+    )
+    return applier, written, lines
+
+
+def test_a_row_turned_off_has_qoder_cli_write_its_settings_again(tmp_path, binary):
+    applier, written, lines = with_module_settings(tmp_path)
+    applier.apply(section("ann", configs={"ann": QODER_CONFIGS}), "h1")
+    applier.apply(
+        section(
+            "ann",
+            configs={
+                "ann": {
+                    "claude": CONFIGS["claude"],
+                    "gemini": {},
+                    "qoder": {"model": "m1"},
+                }
+            },
+        ),
+        "h2",
+    )
+    assert written == []
+
+    applier.apply(section("ann", configs={"ann": CONFIGS}), "h3")
+
+    assert written == [("qoder_cli", "ann")]
+    assert "qoder_cli: turned the updater off" in lines
+
+
+def test_the_account_s_switch_back_has_qoder_cli_write_its_settings_again(
+    tmp_path, binary
+):
+    applier, written, _lines = with_module_settings(tmp_path)
+    applier.apply(section("ann", configs={"ann": QODER_CONFIGS}), "h1")
+
+    applier.apply({"is_enabled": False}, "h2")
+
+    assert written == [("qoder_cli", "ann")]
+    assert states(applier) == {"ann": ("switched_back", "")}
+
+
+def test_a_settings_write_that_fails_leaves_the_switch_back_as_it_is(tmp_path, binary):
+    applier, written, lines = with_module_settings(tmp_path, error=OSError("read-only"))
+    applier.apply(section("ann", configs={"ann": QODER_CONFIGS}), "h1")
+
+    applier.apply({"is_enabled": False}, "h2")
+
+    assert written == [("qoder_cli", "ann")]
+    assert states(applier) == {"ann": ("switched_back", "")}
+    assert "ai_tools: ann: qoder_cli settings not written: read-only" in lines
 
 
 def archive(tmp_path, *, name="cc-switch-headless") -> str:

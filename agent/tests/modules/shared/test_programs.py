@@ -8,7 +8,9 @@ Windows the ``PATH`` entry is one run as the account, the entry's change
 keeping every other entry; the ``account`` step writes Qoder CLI's updater
 off into the account's settings as the account, writes nothing when it is
 off already, leaves a file it cannot read as JSON as it is, and fails
-``apply_failed`` when the file cannot be written; and an uninstall removes
+``apply_failed`` when the file cannot be written; the AI tools' rewrite
+after a switch back writes the updater off again for an enabled account
+alone; and an uninstall removes
 the module's directory, gives every account's ``PATH`` back, and leaves the
 account's settings as they are.
 """
@@ -492,6 +494,25 @@ def test_settings_that_cannot_be_written_fail_the_account_step(tmp_path):
         account_step(runner, index=2)
 
     assert raised.value.code == "apply_failed"
+
+
+def test_the_rewrite_after_a_switch_back_writes_an_enabled_account_s_settings_alone(
+    tmp_path,
+):
+    runner, _platform = runner_for(tmp_path, hooks=QoderCliHooks)
+    runner.take_config(CONFIG)
+    path = qoder_settings(tmp_path)
+    os.makedirs(os.path.dirname(path))
+    with open(path, "w", encoding="utf-8") as stream:
+        stream.write('{"general": {"enableAutoUpdate": true}}')
+
+    assert runner.write_account_settings("bob") == []
+    notes = runner.write_account_settings("ann")
+
+    with open(path, encoding="utf-8") as stream:
+        assert json.load(stream) == {"general": {"enableAutoUpdate": False}}
+    assert notes == [f"turned Qoder CLI's updater off in {path}"]
+    assert not os.path.exists(os.path.join(home_of(tmp_path, "bob"), ".qoder"))
 
 
 def test_an_uninstall_leaves_qoder_cli_s_settings_as_they_are(tmp_path, monkeypatch):

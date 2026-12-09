@@ -82,6 +82,7 @@ from neutrino_agent.exceptions import (
 )
 from neutrino_agent.modules.podman.constants import PODMAN_BINARY, PODMAN_MODULE_NAME
 from neutrino_agent.modules.podman.machine_runner import PodmanMachineModuleRunner
+from neutrino_agent.modules.shared.programs import ProgramsModuleRunner
 from neutrino_agent.modules.remote_desktop.constants import REMOTE_DESKTOP_NAME
 from neutrino_agent.modules.remote_desktop.rdp.host import RdpShareHost
 from neutrino_agent.modules.shared.hub_clock import hub_clock
@@ -278,7 +279,10 @@ class Agent:
         self._engine.module_runners[REMOTE_DESKTOP_NAME].bind_host(self._rdp)
         # The machine's AI tools, switched as each account the state names.
         self._ai_tools = AiToolsApplier(
-            platform=self._platform, log=log, is_bound=enrollment.is_bound
+            platform=self._platform,
+            log=log,
+            is_bound=enrollment.is_bound,
+            module_settings=self._write_module_settings,
         )
         # The machine's AI tools reach the hub's gateway through it.
         self._ai_forward = AiGatewayForward(command=self._command, log=log)
@@ -437,6 +441,28 @@ class Agent:
     def report_soon(self) -> None:
         """Send the next report now rather than at the end of the interval."""
         self._news.set()
+
+    def _write_module_settings(self, module: str, account: str) -> list:
+        """Write again what an installed command line program keeps in an account's files.
+
+        Args:
+            module: The module, a command line program.
+            account: The account whose file the AI tools put back.
+
+        Returns:
+            What was written or left, one line each; empty while the
+            module is not installed or does not enable the account.
+
+        Raises:
+            OSError: When a file cannot be read or written.
+            ModuleApplyError: When the account cannot be run as.
+        """
+        runner = self._engine.runner_of(module)
+        if not isinstance(runner, ProgramsModuleRunner):
+            return []
+        if not self._engine.is_installed(module):
+            return []
+        return runner.write_account_settings(account)
 
     def _report_module_now(self, module: str) -> None:
         """Read every module again and report at once, after a command took.

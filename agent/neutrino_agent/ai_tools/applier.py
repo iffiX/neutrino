@@ -58,6 +58,7 @@ from neutrino_agent.ai_tools.constants import (
     AI_TOOLS_DIR_NAME,
     AI_TOOLS_LOCK_DIR_NAME,
     AI_TOOLS_LOGIN_NAME,
+    AI_TOOLS_MODULE_SETTINGS,
     AI_TOOLS_RECORD_SUFFIX,
     AI_TOOLS_STATE_FAILED,
     AI_TOOLS_STATE_SWITCHED,
@@ -86,7 +87,15 @@ def result(
 class AiToolsApplier:
     """Switches the named accounts' AI tools to the hub and back."""
 
-    def __init__(self, *, platform, log=print, root_dir: str = "", is_bound=None):
+    def __init__(
+        self,
+        *,
+        platform,
+        log=print,
+        root_dir: str = "",
+        is_bound=None,
+        module_settings=None,
+    ):
         """
         Args:
             platform: The machine's platform, which runs as an account.
@@ -95,6 +104,11 @@ class AiToolsApplier:
                 empty is ``ai_tools`` under the state root.
             is_bound: Says whether the machine still has a binding; a
                 switch is made only while it does. None makes every switch.
+            module_settings: Called with a module and an account once a
+                switch back put back the file of the module's tool;
+                writes the module's settings into the account's files
+                again while the module is installed for the account, and
+                returns what it wrote, one line each. None writes nothing.
         """
         self._platform = platform
         self._log = log
@@ -103,6 +117,7 @@ class AiToolsApplier:
         )
         self._binary = switcher_copy.binary_path(self._root, platform.os_name)
         self._is_bound = is_bound
+        self._module_settings = module_settings
         self._lock = threading.Lock()
         self._applied_hash: "str | None" = None
         self._results: "list | None" = None
@@ -385,6 +400,7 @@ class AiToolsApplier:
             return result(account, AI_TOOLS_STATE_SWITCHED)
         if password:
             self._write_login(account, password)
+        held = self._module_settings_held(account)
         try:
             switched = switcher.activate(
                 base_url=base_url,
@@ -398,6 +414,8 @@ class AiToolsApplier:
         except Exception as error:  # noqa: BLE001 - reported, never raised
             self._drop_unswitched(account)
             return self._failed(account, error)
+        finally:
+            self._write_module_settings(account, held)
         self._log(
             f"ai_tools: {account} switched {', '.join(switched)}"
             if switched
@@ -421,12 +439,15 @@ class AiToolsApplier:
         switcher = AiToolsAccountSwitcher(
             session=session, record_dir=self._account_dir(account)
         )
+        held = self._module_settings_held(account)
         try:
             notes = switcher.deactivate()
         except ToolSwitchError as error:
             return self._refused(account, error)
         except Exception as error:  # noqa: BLE001 - reported, never raised
             return self._failed(account, error)
+        finally:
+            self._write_module_settings(account, held)
         shutil.rmtree(self._account_dir(account), ignore_errors=True)
         self._log(f"ai_tools: {account} switched back: {', '.join(notes)}")
         return result(account, AI_TOOLS_STATE_SWITCHED_BACK)
@@ -580,6 +601,34 @@ class AiToolsApplier:
             )
             for app in AI_TOOLS_APPS
         )
+
+    def _module_settings_held(self, account: str) -> list:
+        """The tools of :data:`AI_TOOLS_MODULE_SETTINGS` with a record for one account."""
+        return [
+            app
+            for app in AI_TOOLS_MODULE_SETTINGS
+            if os.path.isfile(
+                os.path.join(self._account_dir(account), app + AI_TOOLS_RECORD_SUFFIX)
+            )
+        ]
+
+    def _write_module_settings(self, account: str, held: list) -> None:
+        """Have each module write its settings again into a tool's file put back since ``held``."""
+        if self._module_settings is None:
+            return
+        for app in held:
+            if app in self._module_settings_held(account):
+                continue
+            module = AI_TOOLS_MODULE_SETTINGS[app]
+            try:
+                notes = self._module_settings(module, account)
+            except (OSError, ModuleApplyError) as error:
+                self._log(
+                    f"ai_tools: {account}: {module} settings not written: {error}"
+                )
+                continue
+            for note in notes:
+                self._log(f"{module}: {note}")
 
     def _drop_unswitched(self, account: str) -> None:
         """Remove an account's directory when no tool of it has a record."""

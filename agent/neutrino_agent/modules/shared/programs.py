@@ -940,6 +940,30 @@ class ProgramsModuleRunner(ModuleRunner):
             )
         return planned
 
+    def write_account_settings(self, account: str) -> list:
+        """Write again what the module keeps in an enabled account's own files, as the account.
+
+        Args:
+            account: The account.
+
+        Returns:
+            What was written or left, one line each; empty for an
+            account the configuration the state names does not enable.
+
+        Raises:
+            OSError: When a file cannot be read or written.
+            ModuleApplyError: ``account_unknown {account}``,
+                ``account_no_profile {account}`` or ``credential_invalid
+                {account}``.
+        """
+        try:
+            item = self._account_of(self._config, account)
+        except ModuleApplyError:
+            return []
+        return self._hooks.write_account_settings(
+            item, self._way_in.entry_of(account).home
+        )
+
     def validate(self, config: dict) -> None:
         """Parse and check a configuration for this system.
 

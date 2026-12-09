@@ -21,7 +21,9 @@ line in the agent's log, written for every command but a read; a leave, a
 join, ``sync`` and the status ``probe``; a leave and a join another process
 wrote emptying the applied hash; a binding ended by ``binding_unknown``,
 removed or written over stopping the modules once; a binding of 0.5 taking
-the hub's key; and the relays run with the loop. Nothing here talks to a network beyond
+the hub's key; an AI tools switch back having an installed command line
+program write its account settings again; and the relays run with the
+loop. Nothing here talks to a network beyond
 a Unix socket in a temporary directory.
 """
 
@@ -52,6 +54,7 @@ from neutrino_agent.exceptions import GatewayUnreachable, PlatformUnsupportedErr
 from neutrino_agent.modules.podman.constants import PODMAN_BINARY
 from neutrino_agent.modules.podman.machine_runner import PodmanMachineModuleRunner
 from neutrino_agent.modules.shared.hub_clock import HubClock, hub_time
+from neutrino_agent.modules.shared.programs import ProgramsModuleRunner
 from neutrino_agent.platforms.base import AgentPlatform
 from neutrino_agent.streams.shell_session import ShellSession
 from tests.conftest import (
@@ -529,6 +532,36 @@ def test_a_containers_shell_runs_through_the_machines_read_command_where_it_runs
 
     assert on_linux == (PODMAN_BINARY,)
     assert on_a_machine[2] == MACHINE_URL
+
+
+def test_a_tool_put_back_has_an_installed_program_write_its_settings_again(
+    fake, config_path, monkeypatch
+):
+    agent = agent_on(fake, config=config_path)
+    asked: list = []
+
+    class Program(ProgramsModuleRunner):
+        def __init__(self):
+            pass
+
+        def write_account_settings(self, account):
+            asked.append(account)
+            return ["updater off"]
+
+    monkeypatch.setitem(agent._engine._module_runners, "qoder_cli", Program())
+    installed = {"qoder_cli": False}
+    monkeypatch.setattr(
+        agent._engine,
+        "is_installed",
+        lambda name, entry=None: installed.get(name, False),
+    )
+
+    assert agent._ai_tools._module_settings == agent._write_module_settings
+    assert agent._write_module_settings("qoder_cli", "ann") == []
+    installed["qoder_cli"] = True
+    assert agent._write_module_settings("qoder_cli", "ann") == ["updater off"]
+    assert agent._write_module_settings("dsh", "ann") == []
+    assert asked == ["ann"]
 
 
 def test_a_stream_the_hub_opens_is_attached_and_a_kind_unknown_closed(
