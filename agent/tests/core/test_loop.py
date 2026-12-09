@@ -9,7 +9,8 @@ addresses change while no session is up; ``hello`` written on each
 ``account_details`` among them, the link the session's own address; the
 welcome's time setting the hub clock's offset and its address written back
 as the binding's; a setting of this machine's clock either way ending the
-session and the wait, then dialling again for a fresh welcome; the state's ``urls`` kept on disk; what each refusal does
+session, then dialling again for a fresh welcome, and the clock's watch
+waking the loop at a setting; the state's ``urls`` kept on disk; what each refusal does
 to the binding, ``binding_unknown`` deleting it, switching the AI tools
 back and turning the desktop share off, ``replaced`` dialling no more until
 a person acts, and every other code kept while the transport dials again; a
@@ -492,23 +493,26 @@ def test_a_setting_of_this_machines_clock_ends_the_session_and_dials_again(
     assert len(commands_named(fake, "dial")) == 2
 
 
-def test_a_setting_of_this_machines_clock_ends_the_wait(config_path, monkeypatch):
+def test_the_clock_watch_wakes_the_loop_at_a_setting_of_this_machines_clock(
+    config_path, monkeypatch
+):
     monkeypatch.setattr(loop_module, "IDLE_POLL_INTERVAL_S", 0.05)
     clocks = SetClocks()
     clock = HubClock(clock=clocks.machine, monotonic=clocks.monotonic)
     monkeypatch.setattr(hub_clock_module, "_HUB_CLOCK", clock)
     agent = Agent(log=lambda m: None, platform=default_platform())
-    started = time.monotonic()
+    watch = threading.Thread(target=agent._watch_clock, daemon=True)
+    watch.start()
+    time.sleep(0.2)
+    assert not agent._news.is_set()
 
-    def later():
-        time.sleep(0.2)
-        clocks.machine_now -= 14 * 3600.0
+    clocks.machine_now -= 14 * 3600.0
 
-    threading.Thread(target=later, daemon=True).start()
-    agent._wait_out(AGENT_REPORT_INTERVAL_S * 4)
-
-    assert time.monotonic() - started < AGENT_REPORT_INTERVAL_S
+    assert agent._news.wait(timeout=AGENT_REPORT_INTERVAL_S)
     assert clock.jumps == 1
+    agent.stop()
+    watch.join(timeout=AGENT_REPORT_INTERVAL_S)
+    assert not watch.is_alive()
 
 
 def test_a_state_frame_reaches_the_applier(fake, config_path):

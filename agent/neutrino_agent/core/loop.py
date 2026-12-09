@@ -521,6 +521,9 @@ class Agent:
         threading.Thread(
             target=self._rdp.settle_at_start, name="rdp_resume", daemon=True
         ).start()
+        threading.Thread(
+            target=self._watch_clock, name="hub_clock_watch", daemon=True
+        ).start()
         self._relays.start()
         try:
             while not self._is_stop_asked.is_set():
@@ -724,6 +727,20 @@ class Agent:
             return
         with self._lock:
             self._dialed = fields
+
+    def _watch_clock(self) -> None:
+        """Read the hub clock every :data:`IDLE_POLL_INTERVAL_S` until the
+        stop, and wake the loop at a setting of this machine's clock.
+
+        The pause is a sleep on the monotonic clock. A wait on an event
+        follows this machine's clock, so the loop's own wait sleeps through
+        a setting back.
+        """
+        while not self._is_stop_asked.is_set():
+            time.sleep(IDLE_POLL_INTERVAL_S)
+            hub_clock().now()
+            if self._is_clock_set():
+                self._news.set()
 
     def _is_clock_set(self) -> bool:
         """Whether this machine's clock was set since the session last ended
@@ -1162,12 +1179,11 @@ class Agent:
 
     def _wait_out(self, delay: float) -> None:
         """Wait for the next turn: the delay, news, a binding written on
-        disk, a setting of this machine's clock, or a network change.
+        disk, or a network change.
 
-        The binding file and the hub clock are looked at every
-        :data:`IDLE_POLL_INTERVAL_S`, so a ``nagent join`` from another
-        process or a setting of the clock is taken within seconds; the route
-        to the hub is looked at every report interval.
+        The binding file is looked at every :data:`IDLE_POLL_INTERVAL_S`, so
+        a ``nagent join`` from another process is taken within seconds; the
+        route to the hub is looked at every report interval.
 
         Args:
             delay: How long the turn asked to wait.
@@ -1179,9 +1195,6 @@ class Agent:
             if remaining <= 0:
                 return
             if self._news.wait(timeout=min(remaining, IDLE_POLL_INTERVAL_S)):
-                return
-            hub_clock().now()
-            if self._is_clock_set():
                 return
             is_changed = self._is_binding_rewritten()
             if not is_changed and time.monotonic() - network_at >= (
