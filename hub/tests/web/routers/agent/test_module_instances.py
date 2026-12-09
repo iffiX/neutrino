@@ -10,7 +10,7 @@ newly enabled account's secrets once and keeps them across a disable,
 checks the section on the agent as the state will carry it, wants the
 module running and pushes; a set on a stopped module keeps it stopped and
 pushes; an account that is not available or named twice is refused; VS Code's set waits for its terms; the terms route
-answers the same view; an apply on a failed module of any of the twelve
+answers the same view; an apply on a failed module of any of the sixteen
 puts a retry mark and pushes; a command line program's rows carry each
 account's last AI tools result and serve no ``copy`` and no ``prefer``; the
 view names the machine's default account, a set puts it first, and a list
@@ -31,7 +31,7 @@ from tests.conftest import unlock_vault
 from tests.web.module_api_box import DEVICE, OFFLINE, module_box
 
 ACCEPTED_AT = "2026-10-05T08:00:00+00:00"
-TWELVE = [
+SIXTEEN = [
     "terminal",
     "ssh_server",
     "samba",
@@ -40,9 +40,13 @@ TWELVE = [
     "cloudcli",
     "codeg",
     "dsh",
+    "codebuddy_code",
     "claude_code",
     "codex",
     "opencode",
+    "grok_build",
+    "minimax_code",
+    "qoder_cli",
     "siyuan",
 ]
 
@@ -74,13 +78,13 @@ def stored(tmp_path, module: str) -> dict:
     return json.loads(path.read_text())
 
 
-def test_the_table_gives_the_twelve_account_layer_modules_a_router_and_no_other():
-    assert list(module_instances.ROUTERS) == TWELVE
+def test_the_table_gives_the_sixteen_account_layer_modules_a_router_and_no_other():
+    assert list(module_instances.ROUTERS) == SIXTEEN
     assert "gitea" not in module_instances.ROUTERS
     assert "remote_desktop" not in module_instances.ROUTERS
 
 
-@pytest.mark.parametrize("module", TWELVE)
+@pytest.mark.parametrize("module", SIXTEEN)
 def test_each_router_serves_the_read_the_apply_and_the_set_at_its_own_path(module):
     paths = sorted(
         (sorted(route.methods - {"HEAD", "OPTIONS"})[0], route.path)
@@ -97,7 +101,7 @@ def test_each_router_serves_the_read_the_apply_and_the_set_at_its_own_path(modul
 
 
 @pytest.mark.parametrize("state", ["failed", "install_failed"])
-@pytest.mark.parametrize("module", TWELVE)
+@pytest.mark.parametrize("module", SIXTEEN)
 def test_an_apply_on_a_failed_module_puts_a_retry_mark_and_pushes(api, module, state):
     client, runtime = api
     runtime.report(DEVICE, module, state=state)
@@ -433,6 +437,15 @@ def test_the_terminal_and_the_ssh_server_carry_each_account_s_programs(api):
     store.set_want(DEVICE, "claude_code", "running")
     assert section("terminal")["accounts"][0]["programs"] == ["claude_code", "codex"]
     assert store.programs_of(DEVICE) == {"alice": ["claude_code", "codex"]}
+    for module in ("codebuddy_code", "grok_build"):
+        client.post(
+            f"/api/agent/module/{module}/set",
+            json={"device_id": DEVICE, "accounts": ["alice"]},
+        )
+        store.set_want(DEVICE, module, "running")
+    assert store.programs_of(DEVICE) == {
+        "alice": ["codebuddy_code", "claude_code", "codex", "grok_build"]
+    }
 
 
 def test_an_account_that_is_not_available_or_named_twice_is_refused(api, tmp_path):

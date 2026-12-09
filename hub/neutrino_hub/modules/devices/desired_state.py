@@ -150,7 +150,7 @@ from neutrino_hub.modules.devices.module_table import (
     SEALED_KIND_SSH_KEY,
     DeviceModuleRow,
     account_layer_rows,
-    command_line_program_names,
+    launcher_program_names,
     gateway_container_names,
     gateway_instance_names,
     module_row,
@@ -1269,11 +1269,13 @@ class DesiredStateStore:
 
         Returns:
             Account to the programs whose ``want`` is neither empty nor
-            ``absent`` and which enable it, in the description table's order.
+            ``absent`` and which enable it, in the description table's order:
+            the command line programs and every program run as an account
+            that also puts its command on ``PATH``.
         """
         held = wanted if wanted is not None else self.modules(key)
         programs: dict = {}
-        for name in command_line_program_names():
+        for name in launcher_program_names():
             want = str((held.get(name) or {}).get("want", "") or "")
             if want in ("", CHANNEL_MODULE_STATE_ABSENT):
                 continue

@@ -42,9 +42,13 @@ ORDER = [
     "cloudcli",
     "codeg",
     "dsh",
+    "codebuddy_code",
     "claude_code",
     "codex",
     "opencode",
+    "grok_build",
+    "minimax_code",
+    "qoder_cli",
     "siyuan",
     "podman",
     "hermes_webui",
@@ -52,7 +56,14 @@ ORDER = [
     "astrbot",
 ]
 # The command line programs, whose kind chip reads Program.
-PROGRAMS = ("claude_code", "codex", "opencode")
+PROGRAMS = (
+    "claude_code",
+    "codex",
+    "opencode",
+    "grok_build",
+    "minimax_code",
+    "qoder_cli",
+)
 # Each module's kind chip, as module_install.md names it.
 KINDS = {
     "terminal": "kind_account_service",
@@ -67,9 +78,13 @@ KINDS = {
     "cloudcli": "kind_account_service",
     "codeg": "kind_account_service",
     "dsh": "kind_account_service",
+    "codebuddy_code": "kind_account_service",
     "claude_code": "kind_program",
     "codex": "kind_program",
     "opencode": "kind_program",
+    "grok_build": "kind_program",
+    "minimax_code": "kind_program",
+    "qoder_cli": "kind_program",
     "siyuan": "kind_account_service",
     "podman": "kind_system_service",
     "hermes_webui": "kind_system_service",
@@ -116,6 +131,10 @@ SOURCES = {
     "claude_code": ("source_upstream",) * 3,
     "codex": ("source_upstream",) * 3,
     "opencode": ("source_upstream",) * 3,
+    "grok_build": ("source_upstream",) * 3,
+    "minimax_code": ("source_upstream",) * 3,
+    "codebuddy_code": ("source_upstream",) * 3,
+    "qoder_cli": ("source_upstream",) * 3,
     "siyuan": ("source_upstream",) * 3,
     "podman": ("source_system", "source_upstream", "source_upstream"),
     "hermes_webui": ("source_container",) * 3,

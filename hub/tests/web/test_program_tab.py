@@ -25,7 +25,14 @@ COMPONENTS_DIR = FRONTEND_SRC_DIR / "components"
 LOCALES_DIR = FRONTEND_SRC_DIR / "locales"
 DESIGN_DIR = HUB_DIR.parent / "skills/core-code-author/design"
 LANGUAGES = ("en", "zh-CN")
-PROGRAMS = ("claude_code", "codex", "opencode")
+PROGRAMS = (
+    "claude_code",
+    "codex",
+    "opencode",
+    "grok_build",
+    "minimax_code",
+    "qoder_cli",
+)
 ROW_PATTERN = re.compile(
     r"^\| `((?:ui|code|state)\.[a-z0-9_.]+)` \| (.+?) \| (.+?) \|$"
 )
@@ -148,9 +155,10 @@ def test_ui_behavior_draws_the_tab_as_these_check():
         "| The version line | shown while the module's own copy is on the machine;"
     ) in text
     assert (
-        "with its apply bar, `ui.codex.apply`, `ui.claude_code.apply` or "
-        "`ui.opencode.apply` its button and `ui.program.apply_hint` its hint; the apply waits for the "
-        "module's state alone"
+        "with its apply bar, `ui.codex.apply`, `ui.claude_code.apply`, "
+        "`ui.opencode.apply`, `ui.grok_build.apply`, `ui.minimax_code.apply` or "
+        "`ui.qoder_cli.apply` its button and `ui.program.apply_hint` its hint; the "
+        "apply waits for the module's state alone"
     ) in text
 
 

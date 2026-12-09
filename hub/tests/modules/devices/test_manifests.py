@@ -497,9 +497,13 @@ def test_the_manifests_come_back_in_the_order_every_list_of_modules_shows():
         "cloudcli",
         "codeg",
         "dsh",
+        "codebuddy_code",
         "claude_code",
         "codex",
         "opencode",
+        "grok_build",
+        "minimax_code",
+        "qoder_cli",
         "siyuan",
         "podman",
         "hermes_webui",
@@ -569,6 +573,10 @@ def test_every_shipped_manifest_names_its_publisher():
         "codex": "OpenAI",
         "claude_code": "Anthropic",
         "opencode": "Anomaly",
+        "grok_build": "xAI",
+        "minimax_code": "MiniMax",
+        "codebuddy_code": "Tencent",
+        "qoder_cli": "Qoder",
         "siyuan": "siyuan-note/siyuan",
         "hermes_webui": "nesquena/hermes-webui and NousResearch/hermes-agent",
         "ayakaleaf": "ayaka-notes/ayakaleaf-pro",
@@ -1073,6 +1081,99 @@ def test_dsh_pins_node_24_pnpm_and_its_npm_package_on_six_platforms_locked():
     )
 
 
+# The command line programs npm installs into each enabled account, and
+# CodeBuddy Code, with DeepSeek Harness's Node.js 24: npm's package, its
+# tested version and the integrity registry.npmjs.org gives that version.
+NPM_ACCOUNT_PACKAGES = {
+    "grok_build": (
+        "@xai-official/grok",
+        "1.0.106",
+        "sha512-ng2XjGXHLKWG0eXkBslLYJ50RKSDJ9qCyC2k0NWhZLTqSLOSrMZRIZ180/3maDshzT8Uvh0mf+AL+dFtUXgRHw==",  # scan: allow
+    ),
+    "minimax_code": (
+        "@minimax-ai/code",
+        "0.8.5",
+        "sha512-gfQ65UZExEyujoBoQ9i+vtSChVm5xMY1+oGa7uavw+8V5EIHPddIODh2bqM9IZsMgb3oNs/+F9a3Hf/zZprxqA==",  # scan: allow
+    ),
+    "codebuddy_code": (
+        "@tencent-ai/codebuddy-code",
+        "2.190.0",
+        "sha512-LwdkbqcHKvNdYO48/PnsodRCNwWLizYAq6HtBQYctQaOIXia926OVCCV9VctZzl6k7gCwYybnvWbqNC7ijXh8Q==",  # scan: allow
+    ),
+    "qoder_cli": (
+        "@qoder-ai/qodercli",
+        "1.1.108",
+        "sha512-i5jDSLeJfD6DNC8PVCP7JnoiY36MpYOcV79hJYjyW0Nujy2e4992m1YdJz8Frl1QC64aklF0TKYkqv7lWKhSEQ==",  # scan: allow
+    ),
+}
+# MiniMax Code's better-sqlite3 12.11.1 for Node.js 24's ABI 137.
+MINIMAX_SQLITE_PROBE = "/v12.11.1/better-sqlite3-v12.11.1-node-v137-linux-x64.tar.gz"
+
+
+@pytest.mark.parametrize("name", sorted(NPM_ACCOUNT_PACKAGES))
+def test_each_npm_account_module_pins_node_24_and_lists_its_package_s_versions(name):
+    """DeepSeek Harness's Node.js under ``<module>/node`` on six platforms,
+    the npm package on the ``npm`` set at its tested version, and an ``npm``
+    feed of the same package; macOS starts at 13.5. MiniMax Code's package
+    also names better-sqlite3's binary hosts."""
+    package_name, version, integrity = NPM_ACCOUNT_PACKAGES[name]
+    manifest = load_module_manifests()[name]
+
+    assert set(manifest["platforms"]) == set(DSH_NODE_BUILDS)
+    assert ("web_share" in manifest) is (name == "codebuddy_code")
+    assert "is_data_forward_only" not in manifest
+    for key, (build, digest) in DSH_NODE_BUILDS.items():
+        entry = manifest["platforms"][key]
+        params = entry_params(entry)
+        assert entry["runner"] == name
+        assert params["version"] == version
+        assert params["releases"] == [
+            {
+                "kind": "npm",
+                "sources": ["https://registry.npmjs.org"],
+                "package": package_name,
+            }
+        ]
+        assert entry.get("min_version") == (
+            "13.5" if key.startswith("darwin") else None
+        ), key
+        node, package = entry_artifacts(manifest, entry)
+        assert node["file"] == f"node-v{DSH_NODE_VERSION}-{build}"
+        assert node["digest"] == f"sha256:{digest}"
+        assert node["sources"] == DSH_NODE_SOURCES
+        hosts = {
+            key: package.pop(key) for key in ("hosts", "hosts_probe") if key in package
+        }
+        assert package == {
+            "name": name,
+            "kind": "npm",
+            "package": package_name,
+            "digest": integrity,
+            "source_set": "npm",
+        }
+        if name == "minimax_code":
+            assert hosts == {
+                "hosts": {
+                    "npm_config_better_sqlite3_binary_host": [
+                        "https://github.com/WiseLibs/better-sqlite3/releases/download",
+                        "https://registry.npmmirror.com/-/binary/better-sqlite3",
+                    ]
+                },
+                "hosts_probe": {
+                    "npm_config_better_sqlite3_binary_host": MINIMAX_SQLITE_PROBE
+                },
+            }
+        else:
+            assert hosts == {}
+        assert params["uninstall"] == {"post_uninstall": [], "is_data_kept": True}
+    assert entry_params(manifest["platforms"]["linux-arm64"])["verify"] == (
+        f"/var/lib/neutrino/agent/{name}/node/bin/node --version"
+    )
+    assert entry_params(manifest["platforms"]["windows-arm64"])["verify"] == (
+        f'"%ProgramData%\\Neutrino\\agent\\state\\{name}\\node\\node.exe" --version'
+    )
+
+
 # Codex's npm build per platform: npm's platform name, the target the
 # tarball's vendor/ holds, and npm's integrity for 0.166.0, as
 # registry.npmjs.org's document of @openai/codex names it.
@@ -1510,6 +1611,30 @@ SHIPPED_UNINSTALL_LINES = {
         "Each account's settings in ~/.config/opencode stay, and so does a copy of "
         "OpenCode installed outside this module.",
         "每个账户在 ~/.config/opencode 里的设置都保留，在本模块之外安装的 OpenCode 也保留。",
+    ),
+    "grok_build": (
+        False,
+        "Each account's settings and sessions in ~/.grok stay, and so does"
+        " its copy of Grok Build in {data_dir}.",
+        "每个账户在 ~/.grok 里的设置和会话都保留，{data_dir} 里它的 Grok Build 也保留。",
+    ),
+    "minimax_code": (
+        False,
+        "Each account's settings and sessions in ~/.minimax stay, and so does"
+        " its copy of MiniMax Code in {data_dir}.",
+        "每个账户在 ~/.minimax 里的设置和会话都保留，{data_dir} 里它的 MiniMax Code 也保留。",
+    ),
+    "codebuddy_code": (
+        False,
+        "Each account's settings and sessions in ~/.codebuddy stay, and so does"
+        " its copy of CodeBuddy Code in {data_dir}.",
+        "每个账户在 ~/.codebuddy 里的设置和会话都保留，{data_dir} 里它的 CodeBuddy Code 也保留。",
+    ),
+    "qoder_cli": (
+        False,
+        "Each account's settings and sessions in ~/.qoder stay, and so does"
+        " its copy of Qoder CLI in {data_dir}.",
+        "每个账户在 ~/.qoder 里的设置和会话都保留，{data_dir} 里它的 Qoder CLI 也保留。",
     ),
     "siyuan": (
         False,
@@ -2630,6 +2755,7 @@ SHIPPED_GUEST_LOGINS = {
     "cloudcli": "run_account",
     "codeg": "run_account",
     "dsh": "run_account",
+    "codebuddy_code": "run_account",
     "hermes_webui": "run_account",
     "astrbot": "run_account",
     "siyuan": "run_account",

@@ -223,9 +223,13 @@ DEVICE_MODULE_NAMES = (
     "cloudcli",
     "codeg",
     "dsh",
+    "codebuddy_code",
     "claude_code",
     "codex",
     "opencode",
+    "grok_build",
+    "minimax_code",
+    "qoder_cli",
     "siyuan",
 )
 # The directory under ``config/`` that holds one directory per device.
@@ -654,6 +658,11 @@ DEVICE_CODEG_SECRET_BYTES = 32
 DEVICE_CLAUDE_CODE_MODULE = "claude_code"
 DEVICE_CODEX_MODULE = "codex"
 DEVICE_OPENCODE_MODULE = "opencode"
+# Grok Build, MiniMax Code and Qoder CLI, the command line programs npm
+# installs into each enabled account, hold what the programs above hold.
+DEVICE_GROK_BUILD_MODULE = "grok_build"
+DEVICE_MINIMAX_CODE_MODULE = "minimax_code"
+DEVICE_QODER_CLI_MODULE = "qoder_cli"
 # SiYuan, once per account. Each enabled account's record holds, beside the
 # account, the secret its tokens are signed with and the kernel's access
 # code, which the hub generates once and keeps sealed, and while the account
@@ -675,11 +684,18 @@ DEVICE_DSH_MODULE = "dsh"
 DEVICE_DSH_SECRET_KEY = "secret_sealed"  # scan: allow
 DEVICE_DSH_SECRET_AAD = b"device_dsh:secret"
 DEVICE_DSH_SECRET_BYTES = 32
+# CodeBuddy Code, once per account. Each enabled account's record holds,
+# beside the account, the secret its tokens are signed with and its page's
+# password is derived from, which the hub generates once and keeps sealed.
+DEVICE_CODEBUDDY_CODE_MODULE = "codebuddy_code"
+DEVICE_CODEBUDDY_CODE_SECRET_KEY = "secret_sealed"  # scan: allow
+DEVICE_CODEBUDDY_CODE_SECRET_AAD = b"device_codebuddy_code:secret"
+DEVICE_CODEBUDDY_CODE_SECRET_BYTES = 32
 # Where a program run as an account reaches the AI gateway on a managed
 # machine: the agent's forward on its loopback.
 DEVICE_INSTANCE_GATEWAY_FORWARD_URL = "http://127.0.0.1:8317"
-# A token a CloudCLI, code-server, Codeg, DeepSeek Harness or SiYuan
-# instance's forwarder takes once:
+# A token a CloudCLI, code-server, Codeg, DeepSeek Harness, CodeBuddy Code or
+# SiYuan instance's forwarder takes once:
 # ``base64url(expiry || nonce || HMAC-SHA256(secret, expiry || nonce))``,
 # the expiry eight bytes big-endian in seconds since the epoch, minted for
 # one ``service`` answer; the agent's forwarder checks the same layout.

@@ -37,6 +37,10 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_CLOUDCLI_SECRET_AAD,
     DEVICE_CLOUDCLI_SECRET_BYTES,
     DEVICE_CLOUDCLI_SECRET_KEY,
+    DEVICE_CODEBUDDY_CODE_MODULE,
+    DEVICE_CODEBUDDY_CODE_SECRET_AAD,
+    DEVICE_CODEBUDDY_CODE_SECRET_BYTES,
+    DEVICE_CODEBUDDY_CODE_SECRET_KEY,
     DEVICE_CODE_SERVER_MODULE,
     DEVICE_CODE_SERVER_SECRET_AAD,
     DEVICE_CODE_SERVER_SECRET_BYTES,
@@ -55,6 +59,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_DSH_SECRET_BYTES,
     DEVICE_DSH_SECRET_KEY,
     DEVICE_GITEA_MODULE,
+    DEVICE_GROK_BUILD_MODULE,
     DEVICE_HERMES_WEBUI_MODULE,
     DEVICE_HERMES_WEBUI_PASSWORD_AAD,
     DEVICE_HERMES_WEBUI_PASSWORD_KEY,
@@ -70,10 +75,12 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_MODULE_KIND_CONTAINER,
     DEVICE_MODULE_KIND_SERVICE_ACCOUNT,
     DEVICE_MODULE_KIND_SYSTEM_PACKAGE,
+    DEVICE_MINIMAX_CODE_MODULE,
     DEVICE_MODULE_PANEL_INSTANCES,
     DEVICE_OLLAMA_MODULE,
     DEVICE_OPENCODE_MODULE,
     DEVICE_PODMAN_MODULE,
+    DEVICE_QODER_CLI_MODULE,
     DEVICE_REMOTE_DESKTOP_MODULE,
     DEVICE_SAMBA_MODULE,
     DEVICE_SAMBA_PASSWORD_AAD,
@@ -104,6 +111,7 @@ from neutrino_hub.modules.services.constants import (
     SERVICES_DESCRIPTION_ASTRBOT_MODULE,
     SERVICES_DESCRIPTION_AYAKALEAF_MODULE,
     SERVICES_DESCRIPTION_CLOUDCLI_MODULE,
+    SERVICES_DESCRIPTION_CODEBUDDY_CODE_MODULE,
     SERVICES_DESCRIPTION_CODE_SERVER_MODULE,
     SERVICES_DESCRIPTION_CODEG_MODULE,
     SERVICES_DESCRIPTION_COMFYUI_MODULE,
@@ -191,6 +199,9 @@ class DeviceModuleRow:
             installed; a container module's containers also have the
             gateway's port relayed on the hub's own machine, and a program
             run as an account holds one key per enabled account.
+        has_launcher: Whether a program run as an account also puts its
+            command first on each enabled account's ``PATH``, as every
+            command line program does.
     """
 
     name: str
@@ -209,6 +220,7 @@ class DeviceModuleRow:
     is_token_minted: bool = False
     config_head: tuple = ()
     is_gateway_used: bool = False
+    has_launcher: bool = False
 
     @property
     def is_account_layer(self) -> bool:
@@ -440,6 +452,28 @@ DEVICE_MODULE_ROWS = (
         is_gateway_used=True,
     ),
     _row(
+        DEVICE_CODEBUDDY_CODE_MODULE,
+        DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
+        kind_chip=DEVICE_KIND_ACCOUNT_SERVICE,
+        accounts=DEVICE_SERVES_SEVERAL,
+        sealed_fields=(
+            SealedField(
+                key=DEVICE_CODEBUDDY_CODE_SECRET_KEY,
+                opened_key="secret",
+                aad=DEVICE_CODEBUDDY_CODE_SECRET_AAD,
+                secret_bytes=DEVICE_CODEBUDDY_CODE_SECRET_BYTES,
+            ),
+        ),
+        description_code=SERVICES_DESCRIPTION_CODEBUDDY_CODE_MODULE,
+        entry_title="CodeBuddy Code ({account})",
+        panel=DEVICE_MODULE_PANEL_INSTANCES,
+        is_login_named=True,
+        has_forwarder=True,
+        token_field=DEVICE_CODEBUDDY_CODE_SECRET_KEY,
+        is_token_minted=True,
+        has_launcher=True,
+    ),
+    _row(
         DEVICE_CLAUDE_CODE_MODULE,
         DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
         kind_chip=DEVICE_KIND_PROGRAM,
@@ -457,6 +491,30 @@ DEVICE_MODULE_ROWS = (
     ),
     _row(
         DEVICE_OPENCODE_MODULE,
+        DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        kind_chip=DEVICE_KIND_PROGRAM,
+        accounts=DEVICE_SERVES_SEVERAL,
+        panel=DEVICE_MODULE_PANEL_INSTANCES,
+        is_login_named=True,
+    ),
+    _row(
+        DEVICE_GROK_BUILD_MODULE,
+        DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        kind_chip=DEVICE_KIND_PROGRAM,
+        accounts=DEVICE_SERVES_SEVERAL,
+        panel=DEVICE_MODULE_PANEL_INSTANCES,
+        is_login_named=True,
+    ),
+    _row(
+        DEVICE_MINIMAX_CODE_MODULE,
+        DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        kind_chip=DEVICE_KIND_PROGRAM,
+        accounts=DEVICE_SERVES_SEVERAL,
+        panel=DEVICE_MODULE_PANEL_INSTANCES,
+        is_login_named=True,
+    ),
+    _row(
+        DEVICE_QODER_CLI_MODULE,
         DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
         kind_chip=DEVICE_KIND_PROGRAM,
         accounts=DEVICE_SERVES_SEVERAL,
@@ -689,6 +747,20 @@ def command_line_program_names() -> tuple:
     """
     return tuple(
         row.name for row in rows_of_kind(DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM)
+    )
+
+
+def launcher_program_names() -> tuple:
+    """The names of the modules each enabled account's ``PATH`` reaches first, in the table's order.
+
+    Returns:
+        The command line programs and every program run as an account that
+        also puts its command on ``PATH``.
+    """
+    return tuple(
+        row.name
+        for row in DEVICE_MODULE_ROWS
+        if row.kind == DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM or row.has_launcher
     )
 
 

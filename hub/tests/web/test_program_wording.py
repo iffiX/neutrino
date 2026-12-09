@@ -95,6 +95,16 @@ def test_the_standard_names_every_key_of_the_programs():
         "ui.opencode.apply",
         "ui.program.apply_hint",
         "code.module_not_service",
+        *(
+            key
+            for name in ("grok_build", "minimax_code", "qoder_cli")
+            for key in (
+                f"ui.module_catalog.{name}",
+                f"ui.{name}.apply",
+                f"code.{name}_npm_install_failed",
+                f"code.{name}_install_out_of_memory",
+            )
+        ),
     }
 
 

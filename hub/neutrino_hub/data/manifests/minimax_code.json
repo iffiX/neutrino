@@ -1,0 +1,204 @@
+{
+  "_comment": "MiniMax Code, MiniMax's coding agent for the terminal, the npm package @minimax-ai/code, installed per account with the module's own Node.js as a command line program. The node artifact is the nodejs.org standalone build of Node.js 24 at one pinned release for every version, DeepSeek Harness's, unpacked under minimax_code/node without the archive's top directory; each digest is what nodejs.org/dist/v24.22.3/SHASUMS256.txt names, and npmmirror serves the same files. The minimax_code artifact is the npm package, fetched from the npm source set, its digest the integrity registry.npmjs.org gives the tested version; its hosts are the ones better-sqlite3's prebuild-install fetches its binary from, the GitHub release first.",
+  "name": "minimax_code",
+  "title": "MiniMax Code",
+  "description": "MiniMax's coding agent on the command line, for each account",
+  "publisher": "MiniMax",
+  "uninstall_data": {
+    "is_deleted": false,
+    "text": {
+      "en": "Each account's settings and sessions in ~/.minimax stay, and so does its copy of MiniMax Code in {data_dir}.",
+      "zh-CN": "每个账户在 ~/.minimax 里的设置和会话都保留，{data_dir} 里它的 MiniMax Code 也保留。"
+    }
+  },
+  "platforms": {
+    "linux-amd64": {
+      "runner": "minimax_code",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "0.8.5",
+          "releases": [{"kind": "npm", "sources": ["https://registry.npmjs.org"], "package": "@minimax-ai/code"}],
+          "artifacts": [
+            {
+              "name": "node",
+              "kind": "tar_gz",
+              "directory": "node",
+              "file": "node-v24.22.3-linux-x64.tar.gz",
+              "digest": "sha256:061ec3e3062115705b56b51fa9cc330ab50d34b6969387d4e4b1a50c6809acc2", "_digest_scan": "scan: allow",
+              "sources": ["https://nodejs.org/dist/v24.22.3/{file}", "https://registry.npmmirror.com/-/binary/node/v24.22.3/{file}"], "_sources_scan": "scan: allow"
+            },
+            {
+              "name": "minimax_code",
+              "kind": "npm",
+              "package": "@minimax-ai/code",
+              "digest": "sha512-gfQ65UZExEyujoBoQ9i+vtSChVm5xMY1+oGa7uavw+8V5EIHPddIODh2bqM9IZsMgb3oNs/+F9a3Hf/zZprxqA==", "_digest_scan": "scan: allow",
+              "source_set": "npm",
+              "hosts": {"npm_config_better_sqlite3_binary_host": ["https://github.com/WiseLibs/better-sqlite3/releases/download", "https://registry.npmmirror.com/-/binary/better-sqlite3"]}, "_hosts_scan": "scan: allow",
+              "hosts_probe": {"npm_config_better_sqlite3_binary_host": "/v12.11.1/better-sqlite3-v12.11.1-node-v137-linux-x64.tar.gz"}
+            }
+          ],
+          "verify": "/var/lib/neutrino/agent/minimax_code/node/bin/node --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "linux-arm64": {
+      "runner": "minimax_code",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "0.8.5",
+          "releases": [{"kind": "npm", "sources": ["https://registry.npmjs.org"], "package": "@minimax-ai/code"}],
+          "artifacts": [
+            {
+              "name": "node",
+              "kind": "tar_gz",
+              "directory": "node",
+              "file": "node-v24.22.3-linux-arm64.tar.gz",
+              "digest": "sha256:261af2af250dfd7e9f25cf151d1b2713a0adf8f10a9ad116c4947f68627affe8", "_digest_scan": "scan: allow",
+              "sources": ["https://nodejs.org/dist/v24.22.3/{file}", "https://registry.npmmirror.com/-/binary/node/v24.22.3/{file}"], "_sources_scan": "scan: allow"
+            },
+            {
+              "name": "minimax_code",
+              "kind": "npm",
+              "package": "@minimax-ai/code",
+              "digest": "sha512-gfQ65UZExEyujoBoQ9i+vtSChVm5xMY1+oGa7uavw+8V5EIHPddIODh2bqM9IZsMgb3oNs/+F9a3Hf/zZprxqA==", "_digest_scan": "scan: allow",
+              "source_set": "npm",
+              "hosts": {"npm_config_better_sqlite3_binary_host": ["https://github.com/WiseLibs/better-sqlite3/releases/download", "https://registry.npmmirror.com/-/binary/better-sqlite3"]}, "_hosts_scan": "scan: allow",
+              "hosts_probe": {"npm_config_better_sqlite3_binary_host": "/v12.11.1/better-sqlite3-v12.11.1-node-v137-linux-x64.tar.gz"}
+            }
+          ],
+          "verify": "/var/lib/neutrino/agent/minimax_code/node/bin/node --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "windows-amd64": {
+      "runner": "minimax_code",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "0.8.5",
+          "releases": [{"kind": "npm", "sources": ["https://registry.npmjs.org"], "package": "@minimax-ai/code"}],
+          "artifacts": [
+            {
+              "name": "node",
+              "kind": "zip",
+              "directory": "node",
+              "file": "node-v24.22.3-win-x64.zip",
+              "digest": "sha256:e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f", "_digest_scan": "scan: allow",
+              "sources": ["https://nodejs.org/dist/v24.22.3/{file}", "https://registry.npmmirror.com/-/binary/node/v24.22.3/{file}"], "_sources_scan": "scan: allow"
+            },
+            {
+              "name": "minimax_code",
+              "kind": "npm",
+              "package": "@minimax-ai/code",
+              "digest": "sha512-gfQ65UZExEyujoBoQ9i+vtSChVm5xMY1+oGa7uavw+8V5EIHPddIODh2bqM9IZsMgb3oNs/+F9a3Hf/zZprxqA==", "_digest_scan": "scan: allow",
+              "source_set": "npm",
+              "hosts": {"npm_config_better_sqlite3_binary_host": ["https://github.com/WiseLibs/better-sqlite3/releases/download", "https://registry.npmmirror.com/-/binary/better-sqlite3"]}, "_hosts_scan": "scan: allow",
+              "hosts_probe": {"npm_config_better_sqlite3_binary_host": "/v12.11.1/better-sqlite3-v12.11.1-node-v137-linux-x64.tar.gz"}
+            }
+          ],
+          "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\minimax_code\\node\\node.exe\" --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "windows-arm64": {
+      "runner": "minimax_code",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "0.8.5",
+          "releases": [{"kind": "npm", "sources": ["https://registry.npmjs.org"], "package": "@minimax-ai/code"}],
+          "artifacts": [
+            {
+              "name": "node",
+              "kind": "zip",
+              "directory": "node",
+              "file": "node-v24.22.3-win-arm64.zip",
+              "digest": "sha256:b3cc74a295b39d4f273271e96f58c06dd2b35757ca12abec64c7d0598b434f14", "_digest_scan": "scan: allow",
+              "sources": ["https://nodejs.org/dist/v24.22.3/{file}", "https://registry.npmmirror.com/-/binary/node/v24.22.3/{file}"], "_sources_scan": "scan: allow"
+            },
+            {
+              "name": "minimax_code",
+              "kind": "npm",
+              "package": "@minimax-ai/code",
+              "digest": "sha512-gfQ65UZExEyujoBoQ9i+vtSChVm5xMY1+oGa7uavw+8V5EIHPddIODh2bqM9IZsMgb3oNs/+F9a3Hf/zZprxqA==", "_digest_scan": "scan: allow",
+              "source_set": "npm",
+              "hosts": {"npm_config_better_sqlite3_binary_host": ["https://github.com/WiseLibs/better-sqlite3/releases/download", "https://registry.npmmirror.com/-/binary/better-sqlite3"]}, "_hosts_scan": "scan: allow",
+              "hosts_probe": {"npm_config_better_sqlite3_binary_host": "/v12.11.1/better-sqlite3-v12.11.1-node-v137-linux-x64.tar.gz"}
+            }
+          ],
+          "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\minimax_code\\node\\node.exe\" --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "darwin-amd64": {
+      "runner": "minimax_code",
+      "min_version": "13.5",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "0.8.5",
+          "releases": [{"kind": "npm", "sources": ["https://registry.npmjs.org"], "package": "@minimax-ai/code"}],
+          "artifacts": [
+            {
+              "name": "node",
+              "kind": "tar_gz",
+              "directory": "node",
+              "file": "node-v24.22.3-darwin-x64.tar.gz",
+              "digest": "sha256:977614af0504c81045e7fd85596dbca0e5f951b96681516dadafedcca8c447f7", "_digest_scan": "scan: allow",
+              "sources": ["https://nodejs.org/dist/v24.22.3/{file}", "https://registry.npmmirror.com/-/binary/node/v24.22.3/{file}"], "_sources_scan": "scan: allow"
+            },
+            {
+              "name": "minimax_code",
+              "kind": "npm",
+              "package": "@minimax-ai/code",
+              "digest": "sha512-gfQ65UZExEyujoBoQ9i+vtSChVm5xMY1+oGa7uavw+8V5EIHPddIODh2bqM9IZsMgb3oNs/+F9a3Hf/zZprxqA==", "_digest_scan": "scan: allow",
+              "source_set": "npm",
+              "hosts": {"npm_config_better_sqlite3_binary_host": ["https://github.com/WiseLibs/better-sqlite3/releases/download", "https://registry.npmmirror.com/-/binary/better-sqlite3"]}, "_hosts_scan": "scan: allow",
+              "hosts_probe": {"npm_config_better_sqlite3_binary_host": "/v12.11.1/better-sqlite3-v12.11.1-node-v137-linux-x64.tar.gz"}
+            }
+          ],
+          "verify": "\"/Library/Application Support/Neutrino/agent/state/minimax_code/node/bin/node\" --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    },
+    "darwin-arm64": {
+      "runner": "minimax_code",
+      "min_version": "13.5",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "0.8.5",
+          "releases": [{"kind": "npm", "sources": ["https://registry.npmjs.org"], "package": "@minimax-ai/code"}],
+          "artifacts": [
+            {
+              "name": "node",
+              "kind": "tar_gz",
+              "directory": "node",
+              "file": "node-v24.22.3-darwin-arm64.tar.gz",
+              "digest": "sha256:ff6e17d4874b76d272212b908cc020d6e815fba5a6c7eaaa06add725840307fd", "_digest_scan": "scan: allow",
+              "sources": ["https://nodejs.org/dist/v24.22.3/{file}", "https://registry.npmmirror.com/-/binary/node/v24.22.3/{file}"], "_sources_scan": "scan: allow"
+            },
+            {
+              "name": "minimax_code",
+              "kind": "npm",
+              "package": "@minimax-ai/code",
+              "digest": "sha512-gfQ65UZExEyujoBoQ9i+vtSChVm5xMY1+oGa7uavw+8V5EIHPddIODh2bqM9IZsMgb3oNs/+F9a3Hf/zZprxqA==", "_digest_scan": "scan: allow",
+              "source_set": "npm",
+              "hosts": {"npm_config_better_sqlite3_binary_host": ["https://github.com/WiseLibs/better-sqlite3/releases/download", "https://registry.npmmirror.com/-/binary/better-sqlite3"]}, "_hosts_scan": "scan: allow",
+              "hosts_probe": {"npm_config_better_sqlite3_binary_host": "/v12.11.1/better-sqlite3-v12.11.1-node-v137-linux-x64.tar.gz"}
+            }
+          ],
+          "verify": "\"/Library/Application Support/Neutrino/agent/state/minimax_code/node/bin/node\" --version",
+          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+        }
+      }
+    }
+  }
+}

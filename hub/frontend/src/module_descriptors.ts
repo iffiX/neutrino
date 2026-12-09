@@ -82,6 +82,12 @@ export const MODULE_DESCRIPTORS: Record<string, ModuleDescriptor> = {
     applyHint: "ui.dsh.apply_hint",
     field: null,
   },
+  codebuddy_code: {
+    name: "codebuddy_code",
+    apply: "ui.codebuddy_code.apply",
+    applyHint: "ui.codebuddy_code.apply_hint",
+    field: null,
+  },
   claude_code: {
     name: "claude_code",
     apply: "ui.claude_code.apply",
@@ -99,6 +105,27 @@ export const MODULE_DESCRIPTORS: Record<string, ModuleDescriptor> = {
   opencode: {
     name: "opencode",
     apply: "ui.opencode.apply",
+    applyHint: "ui.program.apply_hint",
+    field: null,
+    isProgram: true,
+  },
+  grok_build: {
+    name: "grok_build",
+    apply: "ui.grok_build.apply",
+    applyHint: "ui.program.apply_hint",
+    field: null,
+    isProgram: true,
+  },
+  minimax_code: {
+    name: "minimax_code",
+    apply: "ui.minimax_code.apply",
+    applyHint: "ui.program.apply_hint",
+    field: null,
+    isProgram: true,
+  },
+  qoder_cli: {
+    name: "qoder_cli",
+    apply: "ui.qoder_cli.apply",
     applyHint: "ui.program.apply_hint",
     field: null,
     isProgram: true,
