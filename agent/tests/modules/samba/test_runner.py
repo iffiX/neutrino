@@ -1495,6 +1495,11 @@ def linux(runner, monkeypatch, tmp_path):
         lambda command, environment=None: samba.verify({}),
     )
     monkeypatch.setattr(
+        engine_module,
+        "verify_detail",
+        lambda command, environment=None: "" if samba.verify({}) else "exit 1",
+    )
+    monkeypatch.setattr(
         runner_module,
         "SambaStatusReader",
         lambda: type(

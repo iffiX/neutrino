@@ -326,9 +326,11 @@ def test_a_waiting_step_runs_again_until_it_takes_and_holds_no_lock_between():
 
 def test_a_newer_entry_is_taken_at_the_next_boundary():
     gate = threading.Event()
+    started = threading.Event()
     ran: list = []
 
     def long_step(context):
+        started.set()
         gate.wait(SETTLE_S)
         ran.append("long")
 
@@ -340,6 +342,7 @@ def test_a_newer_entry_is_taken_at_the_next_boundary():
     )
     task = task_of(owner)
     task.start()
+    assert started.wait(SETTLE_S)
     task.offer({"want": "absent"}, "h2")
     gate.set()
     assert task.ended.wait(SETTLE_S)
