@@ -22,6 +22,7 @@ private val ENTRY_MODULES = mapOf(
     "codeg_module" to "Codeg",
     "dsh_module" to "DeepSeek Harness",
     "codebuddy_code_module" to "CodeBuddy Code",
+    "kimi_code_module" to "Kimi Code",
 )
 
 /** The catalog keys of the module titles the panel translates, by origin code. */
