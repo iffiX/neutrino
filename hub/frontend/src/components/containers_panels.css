@@ -208,18 +208,20 @@
   background: var(--color-elevated);
 }
 
+/* The title, as every dialog's: what the shell acts on, in mono, in the
+   grey of a section's label. */
 .container_shell_title {
   display: flex;
   gap: var(--space-2);
   align-items: center;
   min-width: 0;
+  color: var(--color-text-muted);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 11px;
 }
 
 .container_shell_target {
   overflow: hidden;
-  color: var(--color-accent);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

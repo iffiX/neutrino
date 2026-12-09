@@ -26,9 +26,14 @@
   border-bottom: 1px solid var(--color-border);
 }
 
+/* The title, as every dialog's: the grey label of a section. */
 .directory_picker_head h2 {
   margin: 0;
-  font-size: 15px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
 }
 
 /* The browser's own frame would sit inside this one, so it gives it up. */

@@ -24,10 +24,15 @@
   border-bottom: 1px solid var(--color-border);
 }
 
+/* The title, as every dialog's: the grey label of a section. */
 .confirm_head h2 {
   min-width: 0;
   margin: 0;
-  font-size: 15px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
   overflow-wrap: anywhere;
 }
 
