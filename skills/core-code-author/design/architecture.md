@@ -314,7 +314,7 @@ The mechanical placement rules are in
 A left-out feature is a feature the mainland edition `cn` builds without,
 by deleting its files from the tree: the proxy, and with it the side
 gateway mode ([../agent_work_rule/release.md](../agent_work_rule/release.md),
-"Two editions from one source"). The code that stays must import, start and
+"Two editions of the hub from one source"). The code that stays must import, start and
 pass its tests in a tree without those files, so it reaches a left-out
 feature through one table and through no other import.
 
@@ -332,15 +332,11 @@ feature through one table and through no other import.
 
 The hub is the one package that leaves something out, and its one table is
 `hub/neutrino_hub/edition.py`. `has_feature(<name>)` answers whether a
-feature is present, by the name `proxy`. The desktop client, the Android app
-and the agent leave nothing out: NetBird is in every edition of each, so the
-desktop client and the Android app keep no NetBird hook table in
-`edition.py` or `Edition.kt`, no source set added only when its directory
-exists, and no part script inlined only when the tree holds it. Their
-`EDITION` stamp stays for what reads it, the repository a client's
-**Source** links open ([client.md](client.md), "The Settings page"); no
-download reads it ([agent/module_install.md](agent/module_install.md),
-"Sources").
+feature is present, by the name `proxy`. The agent leaves nothing out,
+and the desktop client, the Android app and the iOS app have one edition,
+built from the full tree, so none of them keeps a hook table, a source set
+added only when its directory exists, or a part script inlined only when
+the tree holds it.
 
 Every place the hub registers something today takes a left-out feature's
 part from the table:

@@ -41,7 +41,7 @@ The document has these parts:
 | `mounts[]` | the desktop's mount records, one per share mounted or being mounted |
 | `terminals` | `machines[]`, each with its enabled `accounts`, and `sessions[]`, as the hub sends them |
 | `language`, `theme`, `terminal_font_size`, `is_ssh_include_enabled` | the client's own settings, at the top level; the last on a desktop alone ("SSH for other programs") |
-| `client_update` | `version` (the newest client of this edition when it is newer than this one, else empty), `job` (empty, `checking` or `updating`), `checked_at` (when the last check ended; null before the first) and `last_error`; on a desktop and on Android ("The Settings page") |
+| `client_update` | `version` (the newest client when it is newer than this one, else empty), `job` (empty, `checking` or `updating`), `checked_at` (when the last check ended; null before the first) and `last_error`; on a desktop and on Android ("The Settings page") |
 
 `apps[].job`, `services[].job`, `hubs[].jobs` and `client_update.job` are
 the only places a running action is recorded. A button reads its own job from there and from nowhere else.
@@ -1239,11 +1239,11 @@ row per core the client carries (`<name> <version>` at the left, `<licence>
 — Source` at the right, with ` · Patch` after it where the client carries a
 patch), where **Source** and **Patch** are short link words that open the
 repository or the patch in the browser; no URL is ever written out. The
-client's own **Source** and its patches open the repository of the client's
-edition: GitHub for `intl`, and `https://cnb.cool/iffi-X/neutrino` on CNB
-for `cn`; the desktop window reads the
-edition from the `edition` field of its state document. A carried core's
-**Source** opens its upstream repository at its tag in both editions. A row
+client's own **Source** and its patches open its repository on GitHub,
+`https://github.com/iffiX/neutrino`, in every client: CNB only distributes
+the files ([../agent_work_rule/release.md](../agent_work_rule/release.md),
+"Release sites"). A carried core's **Source** opens its upstream repository
+at its tag. A row
 is the label at the left in the muted colour and the value in mono at the
 right, rows parted by the panel's faint rule. The last card, titled
 `ui.settings_title`, holds a **Language** picker, a **Theme** picker (System, Dark, Light), on a desktop
@@ -1268,7 +1268,8 @@ panel's Settings cards do.
 
 | Rule | Reason |
 | --- | --- |
-| The core reads the release sites' `latest.json`, as the hub's update does ([architecture.md](architecture.md)), at start, every 24 hours and at **Check for updates**, and sets `client_update.version` when the newest client of its edition is newer than itself. | A person learns of a new client where its version is written, without a server of Neutrino's. |
+| The core reads `latest.json` from every release site its build stamped, GitHub and CNB ([../agent_work_rule/release.md](../agent_work_rule/release.md), "Release sites"), as the hub's update reads its own ([architecture.md](architecture.md)), at start, every 24 hours and at **Check for updates**, and sets `client_update.version` when the newest client is newer than itself. A build that stamped no site checks nothing. | A person learns of a new client where its version is written, without a server of Neutrino's. Both sites hold the one client, which works with a hub of either edition. |
+| The core fetches `SHA256SUMS` and the package from the same sites, ranked and moved between as every download is ([agent/module_install.md](agent/module_install.md), "Choosing a source"). | A person in the mainland reaches CNB faster, and anyone else GitHub; the digest makes the two equal. |
 | On a desktop, **Update** downloads the release's package of this system, its family and its architecture, checks it against the release's `SHA256SUMS`, and hands it to the system's installer, which asks for the administrator's consent as any install does; the installer closes the client and brings it back ("A client upgraded while it runs comes back"). | The update is the install a person would run by hand, with its one consent. |
 | On Android, **Update** downloads the release's APK, checks it against `SHA256SUMS`, and hands it to the system's package installer, which asks the person once to allow installs from the app and to confirm every install. | Android installs an app's update only through its own installer and with the person's confirmation. |
 | The iOS app has no **Update** card. | The person signs the `.ipa` with their own Apple ID, and only they can install it again ("The iOS app"). |

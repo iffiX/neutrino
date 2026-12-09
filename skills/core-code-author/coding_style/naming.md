@@ -37,8 +37,8 @@ def is_enabled(self) -> bool: ...   # can_/should_ allowed where they read bette
   underscores. Two exceptions: `PROTOCOL` and `PROTOCOL_MIN` have no prefix in
   any package, because one number has one name across the hub, the agent and
   the client ([design/protocol.md](../design/protocol.md)); and `EDITION` has
-  none in any package's `_version.py`, because one edition has one name
-  across every package ([agent_work_rule/release.md](../agent_work_rule/release.md)).
+  none in the hub's and the agent's `_version.py`, because one edition has one
+  name across both packages ([agent_work_rule/release.md](../agent_work_rule/release.md)).
 - No misleading terms: no "DB" for something that is not a database, no `env`
   for an environment-variable dict when it is really something else, no
   abbreviation that collides with another concept. Say the concrete role

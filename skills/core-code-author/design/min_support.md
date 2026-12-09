@@ -62,8 +62,8 @@ satisfies it, and RHEL 9 has 4.0 (`client/desktop/packaging/build_rpm.py:54`).
 The introspection library on RHEL 9 is older than the bindings need, so the
 package installs its own (`client/desktop/packaging/payload.py:127`).
 
-The amd64 macOS packages are built on GitHub's `macos-15-intel` runner, in
-both editions. GitHub provides its Intel macOS runners until autumn 2027, and
+The amd64 macOS packages are built on GitHub's `macos-15-intel` runner, the
+hub's and the agent's in both editions. GitHub provides its Intel macOS runners until autumn 2027, and
 macOS Tahoe 26 is the last macOS for Intel Macs; whether the amd64 packages
 continue is decided then.
 

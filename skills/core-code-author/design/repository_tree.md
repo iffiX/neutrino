@@ -193,8 +193,6 @@ client/desktop/
                      Win32 helpers.
     bundled.py       Where the carried tools (cc-switch, the RustDesk
                      viewer) are found.
-    edition.py       The edition the client was built as, `EDITION`,
-                     which chooses where its Source links open.
     netbird/         NetBird's driver and constants.
     data/            Ships inside the package: desktop/ its .desktop entry,
                      polkit/ the policy for the mount helper.
@@ -219,7 +217,7 @@ tests pin, so one commit changes the channel for all three clients.
 client/android/      Gradle project, Kotlin and Jetpack Compose, minSdk 26
                      (Android 8), applicationId `io.github.iffix.neutrino`.
                      Style: ../coding_style/kotlin.md. NetBird's
-                     Kotlin is in the main source set, in every edition.
+                     Kotlin is in the main source set.
 client/ios/          Swift and SwiftUI, iOS 16, bundle id
                      `io.github.iffix.neutrino`. project.yml, the XcodeGen
                      spec, is the committed project; the .xcodeproj is

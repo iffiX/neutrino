@@ -28,12 +28,12 @@ upgraded when its person installs the new package.
 Every package reads its version from package metadata. It is never written
 into the source twice.
 
-## Two editions from one source
+## Two editions of the hub from one source
 
 An edition is the set of features a package is built with. One tag builds
-every package in two editions from the one source on GitHub, at the same
-version and the same `PROTOCOL`, and each edition is released on its own
-site, `intl` on GitHub and `cn` on CNB ("Release sites"):
+the hub and the agent in two editions from the one source on GitHub, at the
+same version and the same `PROTOCOL`, and each edition is released on its
+own site, `intl` on GitHub and `cn` on CNB ("Release sites"):
 
 | Edition | Features |
 | --- | --- |
@@ -47,29 +47,30 @@ the proxy out:
 | Package | What `cn` leaves out |
 | --- | --- |
 | hub | the proxy: xray, the proxy TUN and its `tun2socks`, the geodata, the **Proxy** page, the proxy scopes of the network modes, and the `side_gateway` mode |
-| desktop client | nothing |
-| Android app | nothing |
-| iOS app | nothing |
 | agent | nothing |
 
-`cn` keeps NetBird in the hub, the desktop client and the Android app, and
-keeps EasyTier, the SSH relay, SakuraFrp and OpenFrp with the frpc they
-run, the client's files adapter, VS Code,
-code-server, CloudCLI, Codeg, Gitea, Samba, Podman and the AI gateway.
+`cn` keeps NetBird in the hub, and keeps EasyTier, the SSH relay, SakuraFrp
+and OpenFrp with the frpc they run, VS Code, code-server, CloudCLI, Codeg,
+Gitea, Samba, Podman and the AI gateway. Each edition of the hub has its own
+upgrade line, and the agent follows its hub in either.
 
-The build writes the edition into each package as `EDITION`, `intl` or `cn`,
-beside the version in `neutrino_hub/_version.py`,
-`neutrino_agent/_version.py` and `neutrino_client/_version.py`, into the
-Android app as `BuildConfig.EDITION`, and into the iOS app's `Info.plist` as
-`NeutrinoEdition`. The agent's `_version.py` also holds `AGENT_BUILT_AT`,
-the UTC time the build staged the tree, which tells two builds of one
-version apart ([../design/agent.md](../design/agent.md), "A retry is the
-same press again"). A checkout has no stamp and reads
-the file `EDITION` at the repository's root, one line holding `intl` in the
-GitHub repository; the two phone builds read the same file. The stamp, or
-that file, names which edition's package an update or an install script
-takes. A build stamps its edition's release sites ("Release sites"), and no
-other download address follows the edition
+The clients have one edition. The desktop client, the Android app and the
+iOS app are built once per tag from the full tree, with no edition stamped,
+and both release sites publish the same files under the same names
+("Release sites"). A client works with a hub of either edition, since
+`PROTOCOL` carries no edition, and links its source on GitHub alone
+([../design/client.md](../design/client.md), "The Settings page").
+
+The build writes the edition into the hub and the agent as `EDITION`,
+`intl` or `cn`, beside the version in `neutrino_hub/_version.py` and
+`neutrino_agent/_version.py`. The agent's `_version.py` also holds
+`AGENT_BUILT_AT`, the UTC time the build staged the tree, which tells two
+builds of one version apart ([../design/agent.md](../design/agent.md), "A
+retry is the same press again"). A checkout has no stamp and reads the file
+`EDITION` at the repository's root, one line holding `intl` in the GitHub
+repository. The stamp, or that file, names which edition's package an
+update or an install script takes. A build stamps its edition's release
+sites ("Release sites"), and no other download address follows the edition
 ([../design/agent/module_install.md](../design/agent/module_install.md),
 "Sources"). Which features a package has follows from the files
 its tree holds ([../design/architecture.md](../design/architecture.md), "A
@@ -77,13 +78,15 @@ left-out feature is reached through one table").
 
 Every script under `packaging/build/` takes `--edition intl` or
 `--edition cn`, `intl` when absent; a build that runs in a container passes
-it in as `NEUTRINO_EDITION`. The three phone core scripts,
-`build_core_netbird.py`, `build_core_easytier.py` and
-`build_core_rustdesk.py`, take none: a core is the same in both editions,
+it in as `NEUTRINO_EDITION`. Two kinds take none. The five client scripts,
+`build_client_desktop.py`, `build_client_windows.py`,
+`build_client_macos.py`, `build_client_android.py` and
+`build_client_ios.py`, build the one edition of each client. The phone core
+scripts, `build_core_*.py`, build a core that is the same for every client,
 and its cache is named by the digest of the script's own bytes, so an
-option added to them would rebuild every core. A package of an edition upgrades only to a
-package of the same edition, which the update check and the install scripts
-tell apart by the file's name.
+option added to them would rebuild every core. A hub or an agent of an
+edition upgrades only to a package of the same edition, which the hub's
+update and the install scripts tell apart by the file's name.
 
 ## The mainland source tree
 
@@ -102,7 +105,7 @@ all read `cn`, and `third_party/` holding the upstream
 source of what the `cn` packages hold. Its `README.md` is the
 repository's `README.zh-CN-CNB.md`, the page CNB shows, and its root
 holds no other README, so a tree holding `README.zh-CN-CNB.md` is a full
-tree. Every `cn` package is built from
+tree. Every `cn` package, a hub or an agent, is built from
 this tree, unpacked, and never from the full checkout.
 
 A `cn` build exits with one sentence naming the path when any listed path
@@ -187,16 +190,17 @@ platform in words, not only in the filename.
 | Android 8 or newer | none | none | `.apk` |
 | iOS 16 or newer | none | none | `.ipa`, unsigned |
 
-Every platform is built in both editions.
+Every hub and agent platform is built in both editions, and every client
+platform once.
 
 `install.sh` and `install.ps1`, and `install-cn.sh` and `install-cn.ps1` for
 `cn`, are published beside the packages and install any of the three by one
 command ("Install scripts"). A `cn` file's name holds `-cn`: before the
 extension of a package or a script, such as
 `neutrino-hub_<version>_amd64-cn.deb` and `install-cn.sh`, and as
-`neutrino-<version>-cn-source.tar.xz` for the source tree. GitHub's release
-of a tag holds the `intl` files, and CNB's release the `cn` files ("Release
-sites").
+`neutrino-<version>-cn-source.tar.xz` for the source tree. A client's file
+names no edition. GitHub's release of a tag holds the `intl` files, CNB's
+release the `cn` files, and both hold the client's files ("Release sites").
 
 ### Hub
 
@@ -325,10 +329,10 @@ The client runs in a person's own session, never as root, on Linux, Windows
 and macOS. It is compiled with Nuitka, so the packages carry no interpreter
 of their own; each carries cc-switch-headless, the RustDesk viewer and
 `neutrino_transport`. The Windows
-packages of both editions also carry tun2socks for the files adapter. Its
-pin is `PACKAGING_TUN2SOCKS_*` in `packaging/shared/constants.py`, which the
-mainland tree holds, and the hub's macOS and Windows packages of `intl` take
-the same pin for the proxy's TUN. The Linux
+package also carries tun2socks for the files adapter. Its pin is
+`PACKAGING_TUN2SOCKS_*` in `packaging/shared/constants.py`, and the hub's
+macOS and Windows packages of `intl` take the same pin for the proxy's
+TUN. The Linux
 packages depend on the WebKitGTK stack and the appindicator library for the
 window and the tray.
 
@@ -345,7 +349,7 @@ window and the tray.
 
 Windows is x86-64 only: RustDesk publishes no Windows ARM64 build of the
 viewer the client carries. Every macOS package is published for
-both architectures in both editions, `arm64` built on GitHub's `macos-15`
+both architectures, `arm64` built on GitHub's `macos-15`
 runner and `amd64` on `macos-15-intel`; how long the Intel one lasts is in
 [../design/min_support.md](../design/min_support.md).
 
@@ -362,7 +366,7 @@ AGPL-3.0 by `client/android/LICENSE`. A tag build and a `workflow_dispatch` buil
 signed with the project's release key, so a phone upgrades from one to the
 other in place; a pull request build uses the debug key. The workflow
 checks the signing certificate's
-fingerprint before it attaches the file. In both editions the apk stores its
+fingerprint before it attaches the file. The apk stores its
 native libraries compressed (`packaging.jniLibs.useLegacyPackaging = true`
 in `client/android/app/build.gradle.kts`), which halves the file; the phone
 unpacks them at install.
@@ -422,8 +426,11 @@ the next release's `.ipa`, signed and installed over the app.
 
 `packaging/install/install.sh` and `packaging/install/install.ps1` hold
 their edition as `EDITION` near their top, `intl` in the committed files,
-and the release sites the build stamps for that edition; the build writes
-the two `cn` scripts with `cn` and CNB. A person fetches a script
+the release sites the build stamps for that edition, and the client's
+sites, every site of both editions, which the build stamps alike in the
+scripts of both; the build writes the two `cn` scripts with `cn` and CNB.
+A hub or an agent comes from the script's own edition's sites, and a client
+from every site, under its one name. A person fetches a script
 from GitHub's address of the latest release, or the mainland one from the
 CNB repository, under `packaging/install/` of the mainland tree ("The
 mainland site on CNB"):
@@ -446,8 +453,8 @@ irm https://github.com/iffiX/neutrino/releases/latest/download/install.ps1 | iex
 A script reads the system and the architecture (`uname -s` and `uname -m`,
 `x86_64` naming `amd64`; on Linux `/etc/os-release` picks the deb, the rpm or
 the Arch package). It reads the latest tag from `latest.json` on the release
-sites unless `NEUTRINO_VERSION` names one, then fetches `SHA256SUMS` and its
-edition's package into a temporary directory and checks the package against
+sites unless `NEUTRINO_VERSION` names one, then fetches `SHA256SUMS` and the
+package into a temporary directory and checks the package against
 it. It probes every site, ranks the sites that answered by the one score
 every source has, half the speed score and half the latency score, starts
 on the first and moves to the next on a stall, with no measures while a file
@@ -532,24 +539,26 @@ carry the tree alone.
 `neutrino-<version>-cn-source.tar.xz` is the same for `cn`: the mainland tree
 of "The mainland source tree", with the upstream source of what the `cn`
 packages hold. It is attached to CNB's release, as the full tree's is to
-GitHub's, and every `cn` package is built from it.
+GitHub's, and every `cn` hub and agent package is built from it.
 
 ## Every asset carries a checksum
 
 Each release site's `SHA256SUMS` is attached beside the packages and covers
-every file that site's release holds: its edition's packages, its two
-install scripts, its source archive, the cc-switch-headless archives and
-`latest.json`.
+every file that site's release holds: its edition's hub and agent
+packages, the client's packages, its two install scripts, its source
+archive, the cc-switch-headless archives and `latest.json`.
 The hub checks an agent package before it installs it on a device, so a cut
 or changed download fails with its code and installs nothing.
 
 ## Release sites
 
 A release site is an address that holds every file of one edition's
-releases, under the names the release gives them. GitHub is the `intl`
-site and CNB the `cn` site, the mainland one. `PACKAGING_RELEASE_SITES` in
-`packaging/shared/constants.py` lists the sites of each edition, each site
-as two addresses:
+releases and the client's files, under the names the release gives them.
+GitHub is the `intl` site and CNB the `cn` site, the mainland one.
+`PACKAGING_RELEASE_SITES` in `packaging/shared/constants.py` lists the sites
+of each edition, each site as two addresses, and
+`PACKAGING_CLIENT_RELEASE_SITES` beside it every site of both, GitHub
+first:
 
 | Edition | Site | A tag's files | `latest.json` |
 | --- | --- | --- | --- |
@@ -558,9 +567,11 @@ as two addresses:
 
 | Rule | Reason |
 | --- | --- |
-| GitHub's release of a tag holds the `intl` files, and CNB's the `cn` files, those whose name holds `-cn` ("What goes in a release"). Neither holds a file of the other edition. | Each site carries the edition its readers install. |
+| GitHub's release of a tag holds the `intl` files, and CNB's the `cn` files, those whose name holds `-cn` ("What goes in a release"). Neither holds a hub, an agent, a script or a source archive of the other edition. | Each site carries the edition its readers install. |
+| Both sites' releases of a tag hold the client's files, the same bytes under the same names, which name no edition. | A client is the same for a hub of either edition, and a person anywhere gets it from the faster site. |
 | Each edition has one list of its sites, and a site joins it by one line. | A mirror holding the same files is one more source of each of them. |
-| A build stamps its own edition's list alone into the hub's `_version.py` as `HUB_RELEASE_SITES`, and into its edition's install scripts: an `intl` build names GitHub, a `cn` build names CNB. A checkout has no stamp and names no site. | The hub and the scripts learn the sites from the build alone ([../design/agent/module_install.md](../design/agent/module_install.md), "Sources"), and every file a package fetches is one its own edition's site holds. |
+| A build stamps its own edition's list alone into the hub's `_version.py` as `HUB_RELEASE_SITES`, and into its edition's install scripts: an `intl` build names GitHub, a `cn` build names CNB. A checkout has no stamp and names no site. | The hub and the scripts learn the sites from the build alone ([../design/agent/module_install.md](../design/agent/module_install.md), "Sources"), and every file a hub or an agent fetches is one its own edition's site holds. |
+| A client's sites are every site, `PACKAGING_CLIENT_RELEASE_SITES`. Every build of the install scripts stamps them into the scripts of both editions for a client install. A tag's build of a client, the one run with `--release-sites` as the hub's is, stamps them into the desktop client's `_version.py` as `CLIENT_RELEASE_SITES` and into the Android app as `BuildConfig.RELEASE_SITES`; a checkout and any other build name no site, and the iOS app takes none. | A client's update and its install read `latest.json`, `SHA256SUMS` and the package from every site, ranked as every download ranks its sources ([../design/agent/module_install.md](../design/agent/module_install.md), "Choosing a source"); the iOS app has no update ([../design/client.md](../design/client.md), "The Settings page"). |
 | Each site's release holds its own `SHA256SUMS`, over every file it holds and no other. | An install script and the hub read the `SHA256SUMS` of the site they fetch from, and the digest makes each site of an edition equal, so the fastest one serves. |
 | `latest.json` at a site's fixed address names the latest release as `{tag, version}`, and each site's release holds its own. On CNB it is a file of the repository. | CNB answers no API read without a login, and a file of its repository reads with no login. |
 | Every release on both sites holds the five cc-switch-headless archives its own run built, each with its licence inside ([../design/cc_switch_headless.md](../design/cc_switch_headless.md), "How it ships"). | The hub's cache of either edition fetches cc-switch-headless from its own edition's release sites. |
@@ -704,7 +715,7 @@ git push origin v0.4.0
 architectures in containers, the client's Linux packages on native runners of
 each architecture, the Windows installers, the macOS installers for both
 architectures, the apk, the unsigned `.ipa` and the source archive, generates `latest.json` and `SHA256SUMS` over all
-of it, the two install scripts and the cc-switch-headless archives of its five targets, and opens a draft release of the `intl` files. Each job runs one `packaging/build/` script and then
+of it, the two install scripts and the cc-switch-headless archives of its five targets, and opens a draft release of the GitHub site's files. Each job runs one `packaging/build/` script and then
 `packaging/ci/check.py` on what it built, so a broken package fails the build
 rather than the person who downloads it: every Linux package is installed in
 a fresh container of its family and its command answers `--version`; the
@@ -726,12 +737,13 @@ and the hub and client jobs for the `cc_switch_headless` jobs, whose archives
 the clients carry and the hubs stamp.
 
 The same workflow builds `cn`. The `sources_cn` job writes the mainland
-source tree, and each build job runs a second time for `cn`, for every
-platform: it downloads that tree, unpacks it, and runs its
+source tree, and each hub and agent job runs a second time for `cn`, for
+every platform: it downloads that tree, unpacks it, and runs its
 `packaging/build/` script inside it with `--edition cn`, then
-`packaging/ci/check.py`. The `cc_switch_headless` jobs run once for both
-editions. The `draft` job collects every file the build jobs made, the
-cc-switch-headless archives among them. `build_checksums.py` takes from
+`packaging/ci/check.py`. The client jobs, the `go_programs` jobs and the
+`cc_switch_headless` jobs run once for both editions, in the full tree. The
+`draft` job collects every file the build jobs made, the client's packages
+and the cc-switch-headless archives among them. `build_checksums.py` takes from
 them, by name, the files of one
 edition's site and writes that site's `latest.json` and `SHA256SUMS` over
 them. The `intl` site's files make the draft and the run's artifact
@@ -771,9 +783,9 @@ what the release is for.
 
 `https://cnb.cool/iffi-X/neutrino` is the `cn` release site. Its `main`
 holds the mainland source tree of the latest release, with `latest.json` at
-its root, and its release of each tag holds the `cn` files, the
-cc-switch-headless archives, and the `cn` `SHA256SUMS` and `latest.json`, and
-no `intl` file.
+its root, and its release of each tag holds the `cn` files, the client's
+files, the cc-switch-headless archives, and the `cn` `SHA256SUMS` and
+`latest.json`, and no `intl` file.
 
 `packaging/ci/publish_cn.py` publishes a tag there, for a tag with no
 suffix; a pre-release is published on GitHub alone, and its `cn` files stay

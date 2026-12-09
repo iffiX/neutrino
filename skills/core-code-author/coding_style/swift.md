@@ -58,9 +58,9 @@ final class ChannelSocketClient {
   in `client/ios/rustdesk_core/`, and every call into it is under
   `#if NEUTRINO_RUSTDESK`, which only a device build that links the library
   sets.
-- The version and the edition reach the build as `xcodebuild` build
-  settings from `packaging/build/build_client_ios.py`, and are never
-  written into `project.yml`.
+- The version reaches the build as `xcodebuild` build settings from
+  `packaging/build/build_client_ios.py`, and is never written into
+  `project.yml`.
 
 ## Files and directories
 
