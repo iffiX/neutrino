@@ -1097,7 +1097,11 @@ def test_a_hub_provider_with_nothing_to_go_to_is_forgotten(tmp_path):
 
     switcher.deactivate()
 
-    assert ("ann", "agy", ("provider", "forget", "neutrino")) in cc_switch.calls
+    assert (
+        "ann",
+        "agy",
+        ("provider", "forget", "neutrino", "--yes"),
+    ) in cc_switch.calls
     assert "neutrino" not in cc_switch.providers["agy"]
     assert not switcher.has_records()
     assert session.files == {}

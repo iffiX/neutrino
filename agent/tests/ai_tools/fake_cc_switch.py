@@ -14,7 +14,8 @@ file from ``provider add`` on, with none current; OpenCode takes its
 provider whole as ``--config``, with each model's ``limit.input`` dropped.
 ``provider delete`` takes ``--yes`` and refuses the current provider, and
 Kimi Code's and Qoder CLI's while their file names the hub's model as the
-default; ``provider forget`` takes a provider out of the store alone.
+default; ``provider forget`` takes a provider out of the store alone; both ask
+and change nothing without ``--yes``.
 ``--json provider list`` prints
 ``{app, current, providers: [{id, name, category, is_current}]}``.
 """
@@ -37,8 +38,9 @@ from neutrino_agent.exceptions import ToolSwitchError
 APPS_BY_CC_SWITCH_NAME = {name: app for app, name in AI_TOOLS_CC_SWITCH_APPS.items()}
 # The tools whose files cc-switch writes only into a directory that is there.
 DIR_BOUND_APPS = ("claude", "codex", "gemini")
-# What cc-switch says to a delete without ``--yes`` on a pipe.
-NO_TTY = "Error: The input device is not a TTY"
+# What cc-switch-headless says to a delete or a forget without ``--yes``
+# whose standard input gives no answer; it exits 0 and changes nothing.
+CANCELLED = "Cancelled"
 # The tools that refuse to delete the provider their file names as the default.
 DEFAULT_HOLDING_APPS = ("kimi", "qoder")
 
@@ -132,6 +134,8 @@ class FakeCcSwitch:
         if key[:2] == ("provider", "delete"):
             return self._delete(session, key, app)
         if key[:2] == ("provider", "forget"):
+            if "--yes" not in key:
+                return 0, CANCELLED, ""
             self.providers[app].discard(key[2])
             if self.current[app] == key[2]:
                 self.current[app] = ""
@@ -247,7 +251,7 @@ class FakeCcSwitch:
         """``provider delete ID --yes``."""
         identifier = key[2]
         if "--yes" not in key:
-            return 1, "", NO_TTY
+            return 0, CANCELLED, ""
         if self.current[app] == identifier:
             return 1, "", "Error: cannot delete the provider in use"
         live = self.live(session, app)

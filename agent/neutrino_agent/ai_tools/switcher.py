@@ -1000,7 +1000,11 @@ class AiToolsAccountSwitcher:
             words = self._delete_hub(app, provider)
             listed = self._providers(app, is_checked=True)
         if listed.get(provider):
-            self._session.cc(["provider", "forget", provider], app, is_checked=False)
+            self._session.cc(
+                ["provider", "forget", provider, AI_TOOLS_DELETE_FLAG],
+                app,
+                is_checked=False,
+            )
             listed = self._providers(app, is_checked=True)
         if provider in listed:
             raise self._session.failure(
