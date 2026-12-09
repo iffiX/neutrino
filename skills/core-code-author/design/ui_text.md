@@ -626,7 +626,8 @@ which takes no step of its own:
 | `ui.modules.step.artifact.comfyui.python` | Install Python | 安装 Python |
 | `ui.modules.step.artifact.comfyui.uv` | Install uv | 安装 uv |
 | `ui.modules.step.artifact.comfyui.source` | Install ComfyUI | 安装 ComfyUI |
-| `ui.modules.step.artifact.comfyui.vc_runtime` | Install the Visual C++ runtime | 安装 Visual C++ 运行库 |
+| `ui.modules.step.artifact.comfyui.vc_runtime`, `ui.modules.step.artifact.dsh.vc_runtime` | Install the Visual C++ runtime | 安装 Visual C++ 运行库 |
+| `ui.modules.step.artifact.dsh.pnpm` | Install pnpm | 安装 pnpm |
 | `ui.modules.step.artifact.comfyui.mcp` | Install comfy-mcp | 安装 comfy-mcp |
 | `ui.modules.step.artifact.comfyui.venv` | Install ComfyUI's Python packages | 安装 ComfyUI 的 Python 软件包 |
 | `ui.modules.step.pull.ayakaleaf.app` | Pull the Ayakaleaf image | 拉取 Ayakaleaf 镜像 |

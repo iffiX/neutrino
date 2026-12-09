@@ -18,11 +18,14 @@ after DeepSeek's whale ([module_template.md](../module_template.md),
 
 ## Node.js, and DSH installed per account as CloudCLI is
 
-`data/manifests/dsh.json` names two artifacts on every platform:
+`data/manifests/dsh.json` names three artifacts on every platform and a
+fourth on Windows:
 
 | Artifact | `kind` | What it is | Where it lands |
 | --- | --- | --- | --- |
 | `node` | `tar_gz` on Linux and macOS, `zip` on Windows | the nodejs.org build of Node.js 24.22.3 for the platform, its digest from `SHASUMS256.txt`, its sources nodejs.org and then npmmirror's copy | `dsh/node/` in the state root, without the archive's top directory, read and run by every account, as CloudCLI's Node.js ([cloudcli.md](cloudcli.md)) |
+| `pnpm` | `tar_gz`, `source_set` `npm` | npm's tarball of `pnpm` 11.28.5, `pnpm/-/pnpm-11.28.5.tgz`, its digest npm's `integrity` | `dsh/pnpm/` in the state root, without the tarball's `package/` directory, read and run by every account with the module's Node.js |
+| `vc_runtime`, on Windows alone | `zip`, `member` `msvc_runtime-14.51.36231.data/data/Scripts` | PyPI's `msvc-runtime` wheel 14.51.36231 for the platform, `cp313-cp313-win_amd64` or `win_arm64`, its digest PyPI's sha256 | the files of that folder, the Visual C++ runtime's 12 DLLs, in `dsh\vc_runtime\` in the state root |
 | `dsh` | `npm`, `package` `@deepseek-ai/dsh`, `source_set` `npm` | the package at the module's version, its digest npm's `integrity` | `npm/` in each enabled account's DSH directory, installed by npm run as the account |
 
 **DSH is installed per account, by CloudCLI's rules.** The step
@@ -52,7 +55,12 @@ cache of 294 MB in each account.
 | The module holds its own Node.js 24, never CloudCLI's or Codeg's Node.js 22. | The package names `engines.node` `>=24.9.0`, and two modules that need one runtime each hold it ([../module_install.md](../module_install.md), "Dependencies"). |
 | The macOS entries name `min_version` 13.5. The Linux entries name none. | Node.js 24's builds run on macOS 13.5 or later and on glibc 2.28 or later (`BUILDING.md` of v24.22.3), and the agent's own floor is glibc 2.34. |
 | The entries name no `releases`, so the module has one version, 0.2.2-rc.5, locked, and a new tested version reaches the machines in a hub release, as ComfyUI's does ([../module_install.md](../module_install.md), "Module versions"). | Every feed lists dotted numbers alone, and the publisher has released 49 versions, each an alpha or a release candidate. |
-| The Windows entries name no Windows-only artifact. | The package's tree carries Windows' own parts, `dsh-pwsh-local` and `dsh-sandbox-windows-acl`. Its native `node-addon-system` has builds for Linux and macOS alone and is loaded there alone: on Windows the session store locks a session with a Win32 semaphore through Koffi, whose package holds `win32-x64` and `win32-arm64` builds. |
+| The Windows entries name one Windows-only artifact, `vc_runtime`. | The package's tree carries Windows' own parts, `dsh-pwsh-local` and `dsh-sandbox-windows-acl`. Its native `node-addon-system` has builds for Linux and macOS alone and is loaded there alone: on Windows the session store locks a session with a Win32 semaphore through Koffi, whose package holds `win32-x64` and `win32-arm64` builds. The office engine is the one part that needs the system's Visual C++ runtime (below). |
+| DSH's plugin manager finds pnpm on the service's `PATH`, where the module puts its own: the agent writes the launcher `bin/pnpm`, `bin\pnpm.cmd` on Windows, in the module's directory, root's and read by every account, and it runs `pnpm/bin/pnpm.mjs` with the module's Node.js. | The **Add plugin** of DSH's **Plugins** page and its on-demand plugins, the Codex sub-agent among them, run `pnpm view` and `pnpm add`, and with no pnpm on the `PATH` both failed on 0.6.4, `'pnpm' is not recognized` on Windows. `dsh-plugin-manager` of 0.2.2-rc.5 runs its entry's `pnpmCommand`, `pnpm` unless set, through the `PATH`. An account cannot `npm i -g pnpm` into the module's Node.js, which is root's. The `PATH` is where the module already puts its Node.js, and `pnpmCommand` would be one more key the agent writes into each profile's patch and takes out again. |
+| pnpm's version is the one DSH's repository names in `packageManager`, and it moves with DSH's version. | `pnpm@11.28.5` at the tag `dsh-v0.2.2-rc.5`, the pnpm the plugin manager is built and tested with. |
+| pnpm is npm's tarball run by the module's Node.js, never one of pnpm's standalone builds. | pnpm 11.28.5 publishes no standalone build for macOS on Intel, and each build is 37 to 52 MB, where the one tarball, 5.7 MB, serves every platform. Its `engines.node` is `>=22.13`. |
+| On Windows the service's `PATH` names `vc_runtime\`, the DLLs of PyPI's `msvc-runtime` wheel ComfyUI also takes ([comfyui.md](comfyui.md)), and nothing is installed for the system. | DSH's office engine, `dsoffice.exe` of `@deepseek-ai/libreoffice-kit-win32-x64`, needs the Visual C++ v14 runtime of Node's architecture and does not carry it (`README.md` of libreoffice-kit 0.2.3). On a Windows with none it exited `0xC0000135` under 0.6.4, and the office recalculation, conversion and Word and PowerPoint preview failed. The engine inherits DSH's `PATH`, and Windows looks in the system folder before the `PATH`, so a system with the runtime runs its own. Microsoft's `vc_redist.x64.exe` installs for the whole system and publishes no hash. The wheel's `data/Scripts/` holds the 12 DLLs; its `data/` lacks `vcruntime140.dll` and `vcruntime140_1.dll`, which a Python carries. |
+| An installed module whose recipe names an archive that is not in its directory installs it at the module's next apply, and the archives in place stay as they are. | A hub release that adds an archive, as 0.6.5 added `pnpm` and `vc_runtime`, reaches a module installed before it, and on Windows Node.js's files, open while an instance runs, are not replaced. |
 
 ## The data is the account's own `~/.dsh`
 
@@ -84,9 +92,10 @@ first start, from 15000 up past the ports any module keeps, and keeps in the
 instance's record, as SiYuan's kernel port is ([siyuan.md](siyuan.md), "The
 service"). `--trusted-host` is left out while the state carries no
 `local_name`. The environment is written from scratch: `PATH` is the
-module's Node.js directory, then the account's `~/.local/bin` and `~/bin`,
-then the system's directories as CloudCLI lists them, and on Windows the
-module's Node.js directory, then the account's own `PATH`. DSH's output goes
+module's Node.js directory, then the module's `bin/` with pnpm's launcher,
+then the account's `~/.local/bin` and `~/bin`, then the system's directories
+as CloudCLI lists them, and on Windows the module's Node.js directory, its
+`bin\` and its `vc_runtime\`, then the account's own `PATH`. DSH's output goes
 where every account service's goes: the unit's journal on Linux, and the
 instance's log file on macOS and Windows. In R226 an idle instance held
 370 MB.
@@ -155,7 +164,7 @@ account"), as it writes SiYuan's `conf.json`:
 | File | What the agent writes |
 | --- | --- |
 | `~/.dsh/.env` | the line `NEUTRINO_GATEWAY_KEY=<gateway_key>`, added, or put in place of the line of that name, with every other line as it was |
-| `~/.dsh/profiles/<profile>/cordis.patch.yml` for the profiles `web`, `headless`, `acp` and `desktop` | the provider `neutrino` under `config.providers` of the entry whose `id` is `llm-pi-ai`: `{displayName: Neutrino, api: openai-completions, baseURL: <gateway_url>/v1, apiKeyEnv: NEUTRINO_GATEWAY_KEY, compat: {supportsDeveloperRole: false, maxTokensField: max_tokens}, models}`, one `{id, contextWindow, maxTokens}` per name of `models`; a file with no such entry gains one that holds the provider alone |
+| `~/.dsh/profiles/<profile>/cordis.patch.yml` for the profiles `web`, `headless`, `acp` and `desktop` | the provider `neutrino` under `config.providers` of the entry whose `id` is `llm-pi-ai`: `{displayName: Neutrino, api: openai-completions, baseURL: <gateway_url>/v1, apiKeyEnv: NEUTRINO_GATEWAY_KEY, compat: {supportsDeveloperRole: false, maxTokensField: max_tokens}, models}`, one `{id, contextWindow, maxTokens}` per name of `models` with every other key the model held in the provider before; a file with no such entry gains one that holds the provider alone |
 
 | Rule | Reason |
 | --- | --- |
@@ -168,6 +177,8 @@ account"), as it writes SiYuan's `conf.json`:
 | `.env` is set to mode 600 as the account after each write; on Windows a profile's files are its owner's by their access list, and no mode is set. | It holds the gateway key, as the AI tools' files that hold it are 600 ([../ai_tools.md](../ai_tools.md)). |
 | The hook writes the files before the instance's first start, and again whenever the key, `gateway_url`, `models` or `context_lengths` differ from what the account's record holds. A write or a take-out that changes `.env` stops and starts a running instance; one of the patch files alone restarts nothing. | DSH reads `.env` at its start, and its loader reads a changed patch file again and applies it while it runs. |
 | The agent writes no default model. | A model picked in DSH's picker becomes its default for new sessions, and DSH keeps it in its own settings. |
+| Of each model the agent writes `id`, `contextWindow` and `maxTokens`. Every other key a model of the `neutrino` provider holds, such as `input: [text, image]` ticked in DSH's **Models** page, stays on it while the hub serves the model, and a model the hub no longer serves goes with its keys. | The page saves a model's options, its input types, display name and reasoning, on the model's entry in the provider, and a write of the whole provider at a new key, address, model or length dropped them on 0.6.4. |
+| The agent writes no `input`. | The hub keeps no record of which models take images: its table of known models and the gateway's catalog read hold lengths alone ([../../hub_components/ai.md](../../hub_components/ai.md), "Each model's context length"). |
 
 **The gateway comes out as SiYuan's provider does.** When the account's
 switch turns off, when the account is disabled or removed, and at the
@@ -180,11 +191,15 @@ state root, keeps the files and the folders the agent made; one that the
 take-out leaves holding nothing else goes too, as the AI tools' switch back
 takes away a file that was absent and a directory it made
 ([../ai_tools.md](../ai_tools.md), "The account's own files come back byte
-for byte").
+for byte"). Each model's keys other than the agent's three leave the files
+with the provider and stay in the record, as `model_fields` by file and
+model, and the next write puts them back on each model the hub still
+serves.
 
 | Rule | Reason |
 | --- | --- |
 | Only what the agent put in comes out, whatever else changed in the file since. | The module's own page writes the `web` patch, and a provider the person saved there while the switch was on is the person's. A byte-for-byte restore of the text before the first write would delete it. |
+| The person's keys of the provider's models are kept in the record, never in the files, while the switch is off. | The provider cannot stay in a file without the key it calls the gateway with, and a switch off and on took the ticked image input away with it on 0.6.4. |
 | A write or a take-out that cannot run fails the step with `dsh_gateway_failed {account, detail}`. A failed take-out keeps the record, and the module's next apply tries it again. At an uninstall it fails the `uninstall` step and removes nothing, and the next **Uninstall** tries again; an account the machine no longer has is passed over. | The record is the one list of what the agent made in the account's files, and an uninstall that went on would delete it with the module's directory. An account the system deleted has no files left to take the gateway out of. |
 
 A disabled account's files lose the provider with its voided key, and the
