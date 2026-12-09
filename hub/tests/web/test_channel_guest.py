@@ -19,6 +19,7 @@ import time
 
 import pytest
 
+from neutrino_hub.modules.channel.constants import PROTOCOL, PROTOCOL_MIN
 from neutrino_hub.modules.clients.web_shares import WebShareRegistry, make_share
 from neutrino_hub.modules.devices.module_table import (
     DEVICE_MODULE_ROWS,
@@ -224,7 +225,7 @@ def test_the_guest_question_admits_a_live_shares_ticket_alone(
     assert expired == unknown_share
     assert old == {
         "code": "protocol_too_old",
-        "params": {"peer": 3, "hub": 4, "min": 4},
+        "params": {"peer": 3, "hub": PROTOCOL, "min": PROTOCOL_MIN},
     }
 
 
