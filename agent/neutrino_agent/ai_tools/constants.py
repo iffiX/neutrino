@@ -169,10 +169,15 @@ AI_TOOLS_CODEX_WINDOW_KEY = "model_context_window"
 AI_TOOLS_CLAUDE_WINDOW_VARIABLE = "CLAUDE_CODE_MAX_CONTEXT_TOKENS"
 AI_TOOLS_CLAUDE_WINDOW_KEY = "max_context_tokens"
 AI_TOOLS_CLAUDE_OWN_PREFIX = "claude-"
-# The gateway serves the OpenAI API under ``/v1``; these tools speak
-# Anthropic's or Google's protocol at the address itself.
+# The gateway serves the OpenAI API under ``/v1``; these tools add their
+# protocol's own path to the address.
 AI_TOOLS_ENDPOINT_SUFFIX = "/v1"
 AI_TOOLS_BARE_ENDPOINT_APPS = ("claude", "claude_desktop", "gemini", "agy")
+# The API format cc-switch writes a tool's provider in, where its default is
+# not the one wanted: Antigravity CLI's ``openai_chat`` is ``wireProtocol``
+# ``openai`` in its ``config.json``.
+AI_TOOLS_API_FORMAT_FLAG = "--api-format"
+AI_TOOLS_API_FORMATS = {"agy": "openai_chat"}
 # The keys cc-switch's common snippet would carry from a tool's own file
 # that belong to the provider, not to the person.
 AI_TOOLS_COMMON_OWN_KEYS = {

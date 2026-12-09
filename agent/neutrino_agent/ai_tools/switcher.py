@@ -44,6 +44,8 @@ import subprocess
 import tempfile
 
 from neutrino_agent.ai_tools.constants import (
+    AI_TOOLS_API_FORMAT_FLAG,
+    AI_TOOLS_API_FORMATS,
     AI_TOOLS_APP_DIRS,
     AI_TOOLS_APP_DIRS_BY_OS,
     AI_TOOLS_APP_KEPT_FILES,
@@ -121,6 +123,23 @@ def model_flags(app: str, config: dict) -> list:
     model = str(config.get("model", "") or "")
     if model:
         flags.append("--model=" + model)
+    return flags
+
+
+def provider_flags(app: str, config: dict) -> list:
+    """The provider-add flags after the endpoint and the key.
+
+    Args:
+        app: Which tool.
+        config: The tool's choices.
+
+    Returns:
+        The model flags, then ``--api-format`` for a tool whose provider
+        cc-switch writes in another format than its default.
+    """
+    flags = model_flags(app, config)
+    if app in AI_TOOLS_API_FORMATS:
+        flags.append(AI_TOOLS_API_FORMAT_FLAG + "=" + AI_TOOLS_API_FORMATS[app])
     return flags
 
 
@@ -408,7 +427,7 @@ def wanted(
         "key_digest": hashlib.sha256(api_key.encode("utf-8")).hexdigest()[
             :AI_TOOLS_KEY_DIGEST_CHARS
         ],
-        "flags": model_flags(app, config),
+        "flags": provider_flags(app, config),
         "effort": (
             str(config.get(AI_TOOLS_CODEX_EFFORT_KEY, "") or "")
             if app == "codex"
@@ -761,7 +780,7 @@ class AiToolsAccountSwitcher:
                 "--base-url=" + endpoint_for(app, base_url),
                 "--api-key=" + api_key,
             ]
-            arguments += model_flags(app, config)
+            arguments += provider_flags(app, config)
             if app in AI_TOOLS_COMMON_APPS and self._common_snippet(app):
                 arguments.append("--common-config")
         directory = self._dir(app)

@@ -9,6 +9,8 @@ A switching tool has one current provider and the seeded official one;
 ``use`` writes the hub's settings into the tool's files, for Claude Code,
 Codex and Gemini only into a tool directory that is there, and switching
 to another provider writes that provider's settings laid out its own way.
+Antigravity CLI's file names ``wireProtocol`` ``openai`` for a provider
+added with ``--api-format openai_chat``, and ``genai`` otherwise.
 An additive tool keeps the hub's provider beside the account's own in its
 file from ``provider add`` on, with none current; OpenCode takes its
 provider whole as ``--config``, with each model's ``limit.input`` dropped.
@@ -38,6 +40,9 @@ from neutrino_agent.exceptions import ToolSwitchError
 APPS_BY_CC_SWITCH_NAME = {name: app for app, name in AI_TOOLS_CC_SWITCH_APPS.items()}
 # The tools whose files cc-switch writes only into a directory that is there.
 DIR_BOUND_APPS = ("claude", "codex", "gemini")
+# Antigravity CLI's ``wireProtocol`` by the API format its provider was added
+# in; ``genai`` for none.
+AGY_WIRE_PROTOCOLS = {"openai_chat": "openai", "gemini_native": "genai"}
 # What cc-switch-headless says to a delete or a forget without ``--yes``
 # whose standard input gives no answer; it exits 0 and changes nothing.
 CANCELLED = "Cancelled"
@@ -242,9 +247,12 @@ class FakeCcSwitch:
             )
             session.files[self.live(session, app, "settings.json")] = "{}"
         else:
-            session.files[self.live(session, app)] = json.dumps(
-                {"url": given["--base-url"], "apiKey": given["--api-key"]}
-            )
+            document = {"url": given["--base-url"], "apiKey": given["--api-key"]}
+            if app == "agy":
+                document["wireProtocol"] = AGY_WIRE_PROTOCOLS.get(
+                    given.get("--api-format", ""), "genai"
+                )
+            session.files[self.live(session, app)] = json.dumps(document)
         return 0, "", ""
 
     def _delete(self, session, key, app) -> tuple:
