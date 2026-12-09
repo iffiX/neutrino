@@ -108,8 +108,8 @@ const PHONE_SOURCE_URL = "https://cnb.cool/iffi-X/neutrino";
 const PHONE_BLOB_URL = "https://cnb.cool/iffi-X/neutrino/-/blob";
 const PHONE_LICENCE = "AGPL-3.0";
 const PHONE_PLATFORM_TAIL = " · Android 15";
-// What the Android app carries, its About card's rows. A mirror where the
-// mainland edition links one, and a patch where the app patches the core.
+// What the Android app carries, its About card's rows, and a patch where the
+// app patches the core.
 const PHONE_CORES = [
   [
     "NetBird",
@@ -122,14 +122,14 @@ const PHONE_CORES = [
     "EasyTier",
     "2.6.4",
     "LGPL-3.0",
-    "https://gitee.com/easytier/EasyTier/tree/v2.6.4",
+    "https://github.com/EasyTier/EasyTier/tree/v2.6.4",
     "build_core_easytier.patch",
   ],
   [
     "RustDesk",
     "1.5.5",
     "AGPL-3.0",
-    "https://gitee.com/mirrors/rustdesk/tree/1.5.5",
+    "https://github.com/rustdesk/rustdesk/tree/1.5.5",
     "build_core_rustdesk.patch",
   ],
   [
