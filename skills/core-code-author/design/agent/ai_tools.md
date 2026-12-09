@@ -71,6 +71,7 @@ cc-switch lists that provider. Every model the person left at
 | The hub's provider goes in by `provider add --base-url --api-key` with the model flags, `--model` and, for Claude Code, `--opus-model`, `--sonnet-model` and `--haiku-model`. OpenCode's goes in whole as `--config` ([../hub_components/ai.md](../hub_components/ai.md), "How a client points its tools at the gateway"). | cc-switch builds every other tool's provider from those fields, as its own link import builds it. |
 | The endpoint is the gateway's address with `/v1` for every tool but Claude Code, Claude Desktop, Gemini CLI and Antigravity CLI, which add their own paths. | Those four speak Anthropic's and Google's protocols at the address itself; every other tool asks for `<base>/chat/completions` or `<base>/responses`. |
 | Claude Desktop takes only a model whose name starts with `claude-`; cc-switch refuses another, and the row's result is that refusal. | A Claude Desktop provider that names another model needs the desktop app's local router, which the headless command does not run. |
+| The hub's provider is `neutrino` for every tool but CodeBuddy Code, whose provider is the tool's model, and the record keeps the provider it added as `provider_id`. | cc-switch makes a CodeBuddy Code provider's id the `id` of its entry in `models.json`, and CodeBuddy Code sends that `id` as the model; the gateway answered the model `neutrino` with 400 `unknown provider for model neutrino` (R234, CodeBuddy Code 2.190.0). |
 
 Three tools start on a model their file names. cc-switch adds the hub's
 provider to each and names no model, so the switch writes the top-level
@@ -81,7 +82,7 @@ names none, and the record keeps it as `written_model`:
 | --- | --- | --- |
 | OpenCode | `opencode.json` | `neutrino/<model>` |
 | Copilot CLI | `settings.json` | `neutrino/<model>` |
-| CodeBuddy Code | `settings.json` | `neutrino`, the hub's entry in `models.json` |
+| CodeBuddy Code | `settings.json` | `<model>`, the hub's entry in `models.json` |
 
 The rules of OpenCode's `model` hold for all three: a `model` the person
 wrote stays, a `model` the switch wrote follows the tool's model, and the
@@ -208,10 +209,11 @@ The switch back runs in this order, as the account:
    `gemini-official`, `grokbuild-official`).
 2. Each kept file is written back as it was, with its own mode, and each
    that was absent is taken away.
-3. The hub's provider is deleted with `provider delete neutrino --yes`. A
-   tool whose hub provider is still current, Antigravity CLI with nothing
-   before it, has the row forgotten with `provider forget neutrino`, which
-   removes it from the store alone.
+3. The hub's provider is deleted with `provider delete neutrino --yes`,
+   CodeBuddy Code's by the `provider_id` its record keeps. A tool whose hub
+   provider is still current, Antigravity CLI with nothing before it, has
+   the row forgotten with `provider forget neutrino`, which removes it from
+   the store alone.
 4. Each kept file is written back once more where the delete changed it,
    OpenCode's `opencode.json.tui-migration.bak` is taken away when its
    `provider` names `neutrino` ([modules/opencode.md](modules/opencode.md)),
