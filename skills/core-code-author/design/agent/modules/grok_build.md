@@ -65,8 +65,10 @@ out xAI's alpha builds, dotted numbers above `latest` under the `alpha` tag,
 1.0.107 to 1.0.109 beside the tested 1.0.106 on 2026-12-09
 ([../module_install.md](../module_install.md), "Module versions").
 
-**The gateway is not wired.** The module writes no settings file, and the
-machine's AI tools setting does not reach Grok Build yet.
+**The gateway is the machine's AI tools setting.** The module writes no
+settings file: every copy of Grok Build an account runs reads the
+account's `~/.grok/config.toml`, which the setting writes while the
+account's `grokbuild` row is on ([../ai_tools.md](../ai_tools.md)).
 
 **An uninstall keeps every account's own files.** It removes
 `grok_build/` under the state root, the record, and each enabled account's

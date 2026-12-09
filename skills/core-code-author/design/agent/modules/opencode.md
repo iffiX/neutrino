@@ -82,7 +82,7 @@ account's own and never writes the module's, which is root's.
 **The gateway is the machine's AI tools setting.** The module writes no
 settings file: both copies read the account's
 `~/.config/opencode/opencode.json`, to which the setting adds the hub as the
-provider `neutrino` when the account's switch is on, and the top-level
+provider `neutrino` while the account's `opencode` row is on, and the top-level
 `model`, `neutrino/<model>`, when the file names no `model`, so either copy
 starts on the account's model ([../ai_tools.md](../ai_tools.md)). OpenCode 2
 reads `opencode.json` and then `opencode.jsonc` in that folder, the second

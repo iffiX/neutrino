@@ -136,7 +136,7 @@ row turns off, and at the module's uninstall
 ([../../hub_components/ai.md](../../hub_components/ai.md), "A key per device
 as well as per client"). `gateway_url` is `http://127.0.0.1:8317` on a
 managed machine, the agent's AI gateway forward, which is open while the
-account's switch is on ([../../agent.md](../../agent.md), "The AI gateway
+account's `siyuan` row is on ([../../agent.md](../../agent.md), "The AI gateway
 forward"), and the gateway's `listen_port` in place of 8317 on
 the hub's own machine. `models` is the hub's served list
 ([../../hub_components/ai.md](../../hub_components/ai.md), "The served

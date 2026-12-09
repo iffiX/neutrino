@@ -75,7 +75,7 @@ program is reached by its full path only.
 **The gateway is the machine's AI tools setting.** The module writes no
 settings file: every copy of Claude Code an account runs, the person's, the
 module's and the Agent SDK's, reads the account's `~/.claude/settings.json`,
-which the setting writes when the account's switch is on
+which the setting writes while the account's `claude` row is on
 ([../ai_tools.md](../ai_tools.md)).
 
 **CloudCLI and Codeg run their own Claude Code.** The Agent SDK in each

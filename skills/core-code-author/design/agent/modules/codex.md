@@ -81,7 +81,7 @@ versions does not always hold.
 
 **The gateway is the machine's AI tools setting.** The module writes no
 settings file: both copies read the account's `~/.codex/config.toml` and
-`auth.json`, which the setting writes when the account's switch is on
+`auth.json`, which the setting writes while the account's `codex` row is on
 ([../ai_tools.md](../ai_tools.md)).
 
 **CloudCLI and Codeg run their own Codex.** CloudCLI's npm package depends

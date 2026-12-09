@@ -47,7 +47,10 @@ the account's `~/.minimax`.
 **The version moves in the hub.** The versions come from the `npm` feed of
 `@minimax-ai/code`.
 
-**The gateway is not wired.** The module writes no settings file.
+**The gateway is the machine's AI tools setting.** The module writes no
+settings file: every copy of MiniMax Code an account runs reads the
+account's `~/.minimax/config.yaml`, which the setting writes while the
+account's `mcode` row is on ([../ai_tools.md](../ai_tools.md)).
 
 **An uninstall keeps every account's own files.** Its line in the uninstall
 dialog is "Each account's settings and sessions in ~/.minimax stay, and so

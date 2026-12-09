@@ -93,8 +93,11 @@ whose name does not start with a dot as an instance. CodeBuddy
 Code keeps its settings and sessions in the account's `~/.codebuddy`,
 which the page and the command share.
 
-**The gateway is not wired.** The module writes no settings file, and the
-state carries no gateway key for it.
+**The gateway is the machine's AI tools setting.** The module writes no
+settings file, and the state carries no gateway key for it: the page and
+the command of each account read the account's `~/.codebuddy/models.json`
+and `settings.json`, which the setting writes while the account's
+`codebuddy` row is on ([../ai_tools.md](../ai_tools.md)).
 
 **An uninstall keeps every account's own files.** Its line in the uninstall
 dialog is "Each account's settings and sessions in ~/.codebuddy stay, and

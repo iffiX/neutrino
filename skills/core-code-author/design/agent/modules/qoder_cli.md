@@ -56,13 +56,17 @@ the account's `~/.qoder/settings.json`, as the account through
 | A file that is no JSON object, or whose `general` is no object, is left as it is, and the agent's log names it. A file holding comments is one, since Qoder CLI reads comments in it and Python's JSON reader does not. | A write would drop what the person wrote. |
 | Each `account {account}` step writes the key again, so a `true` the person set is `false` after the module's next task. | Each tool's own updater is off: the hub's version list is the one updater ([../module_install.md](../module_install.md), "Module versions"). With the key `true`, Qoder CLI's update runs `npm install -g` with the `npm` the account's `PATH` names, which installs into that npm's own prefix and never into the module's, and the account's `qodercli` would still be the module's copy. |
 | A failed read or write fails the step `apply_failed {detail}`. | The module promises the updater off. |
+| A switch back of the account's `qoder` row writes the file back as it was before the row's first switch, the key as it stood then; the module's next `account {account}` step writes the key again. | The AI tools setting puts back each file it switched byte for byte ([../ai_tools.md](../ai_tools.md), "The account's own files come back byte for byte"). |
 | An uninstall leaves the file as it is, the key with it. | The file is the account's settings, which stay as the rest of `~/.qoder` does. |
 
 **The version moves in the hub.** The versions come from the `npm` feed of
 `@qoder-ai/qodercli`: its dotted versions, which leave the beta versions
 out.
 
-**The gateway is not wired.** The module writes no key of the gateway.
+**The gateway is the machine's AI tools setting.** The module writes no
+key of the gateway: Qoder CLI reads the hub's provider from the account's
+`~/.qoder/settings.json`, which the setting writes while the account's
+`qoder` row is on ([../ai_tools.md](../ai_tools.md)).
 
 **An uninstall keeps every account's own files.** Its line in the uninstall
 dialog is "Each account's settings and sessions in ~/.qoder stay, and so
