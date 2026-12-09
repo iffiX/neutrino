@@ -399,7 +399,9 @@ class AiToolsApplier:
             self._drop_unswitched(account)
             return self._failed(account, error)
         self._log(
-            f"ai_tools: {account} switched {', '.join(switched) or 'nothing new'}"
+            f"ai_tools: {account} switched {', '.join(switched)}"
+            if switched
+            else f"ai_tools: {account} switched back the tools turned off"
         )
         return result(account, AI_TOOLS_STATE_SWITCHED)
 
