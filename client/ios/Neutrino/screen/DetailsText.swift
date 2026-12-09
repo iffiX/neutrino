@@ -203,7 +203,7 @@ enum DetailsText {
         let row: (String, Int64) -> BarRow = { label, value in BarRow(label: label, value: value, text: bytes(value)) }
         switch view {
         case HubDetails.usageViewApp:
-            return usage.apps.map { row($0.name + " · " + $0.machine, $0.bytes) }
+            return usage.apps.map { row($0.machine.isEmpty ? $0.name : $0.name + " · " + $0.machine, $0.bytes) }
         case HubDetails.usageViewPath:
             return HubDetails.pathOrder.compactMap { path in
                 guard let value = usage.paths[path], value > 0 else { return nil }

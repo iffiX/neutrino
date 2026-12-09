@@ -50,14 +50,17 @@ final class DetailsTextTests: XCTestCase {
     func testTodaysUsageHasEveryFeatureEachAppAndOnlyThePathsThatCarriedAny() {
         let usage = HubUsage(
             day: "2026-12-09", features: ["apps": 1_237_000_000, "files": 2_000],
-            apps: [HubAppUsage(name: "Gitea", machine: "nmxrel", bytes: 820_000_000)],
+            apps: [
+                HubAppUsage(name: "Gitea", machine: "nmxrel", bytes: 820_000_000),
+                HubAppUsage(name: "Wiki", machine: "", bytes: 1_000),
+            ],
             paths: ["direct": 5_000, "lan": 9_000, "netbird": 0])
         let features = DetailsText.usageRows(usage, view: "feature", words: words)
         XCTAssertEqual(features.map(\.label), HubDetails.usageFeatures.map { words.word("ui.feature.\($0)") })
         XCTAssertEqual(features.first?.text, "1.2 GB")
         XCTAssertEqual(features.last?.value, 0)
         let apps = DetailsText.usageRows(usage, view: HubDetails.usageViewApp, words: words)
-        XCTAssertEqual(apps.map(\.label), ["Gitea · nmxrel"])
+        XCTAssertEqual(apps.map(\.label), ["Gitea · nmxrel", "Wiki"])
         let paths = DetailsText.usageRows(usage, view: HubDetails.usageViewPath, words: words)
         XCTAssertEqual(paths.map(\.label), ["LAN", "Direct"])
         XCTAssertEqual(paths.map(\.text), ["9 KB", "5 KB"])

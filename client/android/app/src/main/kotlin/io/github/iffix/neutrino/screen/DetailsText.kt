@@ -152,6 +152,15 @@ fun detailsDateTime(at: Double, language: String, zone: ZoneId): String {
 }
 
 /**
+ * An app's row in Today's usage.
+ *
+ * @param name The app's title.
+ * @param machine Its machine's name, empty where the hub names none.
+ * @return `<app> · <machine>`, or the app alone.
+ */
+fun detailsAppLabel(name: String, machine: String): String = if (machine.isEmpty()) name else "$name · $machine"
+
+/**
  * A path's word.
  *
  * @param path The path.

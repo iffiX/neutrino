@@ -87,6 +87,12 @@ class DetailsTextTest {
     }
 
     @Test
+    fun anAppIsNamedWithItsMachineOrAloneWhereTheHubNamesNone() {
+        assertEquals("Gitea · nas", detailsAppLabel("Gitea", "nas"))
+        assertEquals("Gitea", detailsAppLabel("Gitea", ""))
+    }
+
+    @Test
     fun aResultsDotFollowsTheRoundsResultsTable() {
         assertEquals(DotTone.OK, detailsResultTone("won"))
         assertEquals(DotTone.OK, detailsResultTone("closed"))

@@ -230,7 +230,7 @@ private fun UsageCard(hub: HubView) {
             ViewTabs(USAGE_VIEWS.map { it to words.word("ui.details.by_$it") }, view, onPick = { view = it })
             Spacer(Modifier.height(8.dp))
             val rows = when (view) {
-                "app" -> usage.apps.map { "${it.name} · ${it.machine}" to it.bytes }
+                "app" -> usage.apps.map { detailsAppLabel(it.name, it.machine) to it.bytes }
 
                 "path" -> CLIENT_REACHED_THROUGH.filter { (usage.paths[it] ?: 0) > 0 }
                     .map { detailsPathWord(it, words) to (usage.paths[it] ?: 0) }
