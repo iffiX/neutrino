@@ -7,19 +7,26 @@ import { apiPath, apiPost, describeError } from "../api_client";
 import { t, useLanguage } from "../i18n";
 import { useApiResource } from "../use_api_resource";
 import { HUB_EVENT_CONFIG, HUB_EVENT_DEVICE_REPORT } from "../use_hub_events";
-import type { ModuleVersionSetRequest, ModuleVersionView } from "../api_types";
+import type {
+  ModuleAutoUpdateSetRequest,
+  ModuleVersionSetRequest,
+  ModuleVersionView,
+} from "../api_types";
 
 import "./module_version_block.css";
 
 /**
  * An installed module's version line: the version installed, the newest
- * listed where the two differ, **Update** to the newest, and **Install
- * another version…**, a dialog of the listed versions newest first with
- * **Follow the tested version** at its top.
+ * listed where the two differ, **Update** to the newest, **Install another
+ * version…**, a dialog of the listed versions newest first with **Follow the
+ * tested version** at its top, and **Automatic update**, a check box in a
+ * button. While a version switch runs, the line names the version the switch
+ * moves to in place of the newest.
  *
  * A locked version, a module whose version follows the system or its image,
- * shows the same line with Update dead and the dialog holding its one
- * version, which cannot be pressed. On a module that moves its data forward,
+ * shows the same line with Update dead, the dialog holding its one version,
+ * which cannot be pressed, and no Automatic update. On a module that moves
+ * its data forward,
  * a version older than the newest run cannot be pressed, nor Follow the
  * tested version while the tested one is such a version. A failed row with
  * no version reported shows no line, Update dead and the dialog.
@@ -38,6 +45,8 @@ interface ModuleVersionBlockProps {
   /** Whether a press can be sent: the machine online and the module not in
    * transit. */
   canPress: boolean;
+  /** Whether a version switch runs on the module. */
+  isSwitching: boolean;
 }
 
 export function ModuleVersionBlock({
@@ -45,6 +54,7 @@ export function ModuleVersionBlock({
   module,
   title,
   canPress,
+  isSwitching,
 }: ModuleVersionBlockProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
@@ -59,6 +69,7 @@ export function ModuleVersionBlock({
   );
   const [isPicking, setIsPicking] = useState(false);
   const [busyVersion, setBusyVersion] = useState<string | null>(null);
+  const [isTogglingAuto, setIsTogglingAuto] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const view = resource.data;
 
@@ -76,6 +87,31 @@ export function ModuleVersionBlock({
   const isTestedOlderThanRun = view.versions.some(
     (entry) => entry.is_tested && entry.is_older_than_run,
   );
+  const switchTarget = view.chosen !== "" ? view.chosen : view.tested;
+  const isUpdating =
+    isSwitching && isReported && switchTarget !== view.installed;
+
+  const toggleAutoUpdate = async () => {
+    setIsTogglingAuto(true);
+    setError(null);
+    const request: ModuleAutoUpdateSetRequest = {
+      device_id: deviceId,
+      module,
+      is_auto_update: !view.is_auto_update,
+    };
+    try {
+      resource.setData(
+        await apiPost<ModuleVersionView>(
+          `${VERSION_PATH}/auto_update/set`,
+          request,
+        ),
+      );
+    } catch (cause: unknown) {
+      setError(describeError(cause));
+    } finally {
+      setIsTogglingAuto(false);
+    }
+  };
 
   const choose = async (version: string) => {
     setBusyVersion(version);
@@ -102,11 +138,21 @@ export function ModuleVersionBlock({
       {isReported && (
         <span className="module_version_line mono">
           {t("ui.modules.version_installed", { version: view.installed })}
-          {isNewer && (
-            <span className="faint">
+          {isUpdating ? (
+            <>
               {" · "}
-              {t("ui.modules.version_newest", { version: view.newest })}
-            </span>
+              <span className="module_version_updating">
+                <Spinner size={11} />
+                {t("ui.modules.version_updating", { version: switchTarget })}
+              </span>
+            </>
+          ) : (
+            isNewer && (
+              <span className="faint">
+                {" · "}
+                {t("ui.modules.version_newest", { version: view.newest })}
+              </span>
+            )
           )}
         </span>
       )}
@@ -134,6 +180,22 @@ export function ModuleVersionBlock({
         >
           {t("ui.modules.install_version")}
         </button>
+        {!view.is_locked && (
+          <button
+            type="button"
+            className={
+              view.is_auto_update
+                ? "button button--small module_version_auto module_version_auto--on"
+                : "button button--small module_version_auto"
+            }
+            aria-pressed={view.is_auto_update}
+            disabled={!canPress || isTogglingAuto}
+            onClick={() => void toggleAutoUpdate()}
+          >
+            <span className="module_version_box" aria-hidden="true" />
+            {t("ui.modules.auto_update")}
+          </button>
+        )}
       </span>
       {error !== null && !isPicking && (
         <span className="field_error module_version_error">{error}</span>

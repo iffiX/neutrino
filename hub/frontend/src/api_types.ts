@@ -1554,6 +1554,8 @@ export interface ModuleVersionView {
   is_data_forward_only: boolean;
   /** The newest version the module has run at; empty for none. */
   newest_run: string;
+  /** The switch of the module's automatic update. */
+  is_auto_update: boolean;
   /** When the feeds were last read. */
   read_at: string;
 }
@@ -1563,6 +1565,13 @@ export interface ModuleVersionSetRequest {
   device_id: string;
   module: string;
   version: string;
+}
+
+/** A module's automatic update switched on or off. */
+export interface ModuleAutoUpdateSetRequest {
+  device_id: string;
+  module: string;
+  is_auto_update: boolean;
 }
 
 // --- Available accounts ---

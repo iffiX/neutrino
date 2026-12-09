@@ -837,6 +837,9 @@ export function MachineModules({
                     module={activeRow.name}
                     title={moduleTitle(activeRow.name, activeRow.title)}
                     canPress={isLive && !isInTransit}
+                    isSwitching={
+                      reportedRow !== undefined && isVersionSwitch(reportedRow)
+                    }
                   />
                 )}
               {!isAgentOnline && (
@@ -1286,6 +1289,16 @@ function runningPlan(row: DeviceModuleView): string[] {
   return row.task !== null && row.task.is_running
     ? row.task.steps.map((step) => step.name)
     : [];
+}
+
+/** Whether a row's running plan switches its version: a `hub` module's
+ * `switch`, or a container module's `pull` and `start`. */
+function isVersionSwitch(row: DeviceModuleView): boolean {
+  const plan = runningPlan(row);
+  return (
+    plan.includes(VERSION_SWITCH_STEP) ||
+    IMAGE_CHANGE_STEPS.every((step) => plan.includes(step))
+  );
 }
 
 /** Whether a module's first install runs, or its first start with a long

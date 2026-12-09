@@ -15,6 +15,40 @@
   gap: var(--space-2);
 }
 
+/* The version a running switch moves to, in place of the newest. */
+.module_version_updating {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  color: var(--color-accent);
+}
+
+/* Automatic update's check box: empty while off, the accent and a tick
+   while on. */
+.module_version_box {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  border: 1px solid var(--color-text-faint);
+  border-radius: 3px;
+}
+
+.module_version_auto--on .module_version_box {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.module_version_auto--on .module_version_box::after {
+  content: "";
+  width: 7px;
+  height: 4px;
+  border: solid var(--color-bg);
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+
 .module_version_error {
   flex: 1 0 100%;
 }
