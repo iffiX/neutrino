@@ -757,7 +757,8 @@ def test_the_check_runs_one_step_per_phase_each_with_its_evidence_uploaded(artif
 
 def test_no_check_evidence_reaches_a_release():
     """The draft copies every artifact of both editions but the checks'
-    evidence, whose every name starts with check_."""
+    evidence, whose every name starts with check_, and the test builds,
+    whose every name starts with test_."""
     workflow = (
         Path(payload.__file__).resolve().parents[3]
         / ".github"
@@ -765,7 +766,7 @@ def test_no_check_evidence_reaches_a_release():
         / "release.yml"
     ).read_text(encoding="utf-8")
 
-    assert "              check_* | go_*) continue ;;" in workflow
+    assert "              check_* | go_* | test_*) continue ;;" in workflow
     for job in windows_client_jobs().values():
         lines = job.splitlines()
         uploads = [
