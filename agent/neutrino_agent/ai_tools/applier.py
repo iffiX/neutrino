@@ -402,12 +402,13 @@ class AiToolsApplier:
             self._write_login(account, password)
         held = self._module_settings_held(account)
         try:
-            switched = switcher.activate(
-                base_url=base_url,
-                api_key=api_key,
-                tool_configs=configs,
-                context_lengths=lengths,
-            )
+            with self._platform.account_session(account, password=password):
+                switched = switcher.activate(
+                    base_url=base_url,
+                    api_key=api_key,
+                    tool_configs=configs,
+                    context_lengths=lengths,
+                )
         except ToolSwitchError as error:
             self._drop_unswitched(account)
             return self._refused(account, error)
@@ -433,7 +434,8 @@ class AiToolsApplier:
 
     def _switch_back_held(self, account: str) -> dict:
         """Put one account's tools back, and forget its records once that took."""
-        session = self._session(account, self._read_login(account))
+        password = self._read_login(account)
+        session = self._session(account, password)
         if isinstance(session, dict):
             return session
         switcher = AiToolsAccountSwitcher(
@@ -441,7 +443,8 @@ class AiToolsApplier:
         )
         held = self._module_settings_held(account)
         try:
-            notes = switcher.deactivate()
+            with self._platform.account_session(account, password=password):
+                notes = switcher.deactivate()
         except ToolSwitchError as error:
             return self._refused(account, error)
         except Exception as error:  # noqa: BLE001 - reported, never raised

@@ -16,6 +16,7 @@ capabilities are not advertised.
 # agent still imports on the Python 3.9 that older Raspbian ships.
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import errno
 import ntpath
@@ -36,6 +37,11 @@ from neutrino_agent.constants import (
     AGENT_RUN_AS_DIR_NAME,
     AGENT_RUN_AS_ENDS_DIR_NAME,
     AGENT_RUN_AS_POLL_S,
+    AGENT_RUN_AS_SESSION_ARGUMENTS,
+    AGENT_RUN_AS_SESSION_LIMIT_S,
+    AGENT_RUN_AS_SESSION_POLL_S,
+    AGENT_RUN_AS_SESSION_PROGRAM,
+    AGENT_RUN_AS_SESSION_SCRIPT_NAME,
     AGENT_RUN_AS_TASK_PREFIX,
     AGENT_RUN_AS_TIMEOUT_MIN_S,
     AGENT_STEP_DOWN_TIMEOUT_S,
@@ -256,6 +262,36 @@ def run_as_script(
     return "\r\n".join(lines) + "\r\n"
 
 
+def session_script(directory: str) -> str:
+    """The PowerShell script an account's session task runs.
+
+    It runs ``command.<n>.cmd`` in the folder with ``cmd.exe``, from 0 up,
+    each once it is there and the one before it has ended, until the task
+    is stopped.
+
+    Args:
+        directory: The account's folder of SYSTEM's.
+
+    Returns:
+        The script's text, CRLF line ends.
+    """
+    folder = directory.replace("'", "''")
+    lines = [
+        "$n = 0",
+        "while ($true) {",
+        f"    $command = '{folder}\\command.' + $n + '.cmd'",
+        "    if (Test-Path -LiteralPath $command) {",
+        "        Start-Process -FilePath 'cmd.exe' -NoNewWindow -Wait `",
+        "            -ArgumentList ('/d /c \"' + $command + '\"')",
+        "        $n += 1",
+        "    } else {",
+        f"        Start-Sleep -Milliseconds {round(AGENT_RUN_AS_SESSION_POLL_S * 1000)}",
+        "    }",
+        "}",
+    ]
+    return "\r\n".join(lines) + "\r\n"
+
+
 def agent_program_path() -> str:
     """The agent's own program, ``nagent.exe``, under Program Files."""
     return ntpath.join(agent_program_dir(), AGENT_WINDOWS_BINARY_NAME)
@@ -297,8 +333,14 @@ def _exit_code_in(path: str) -> "int | None":
         return None
 
 
-def _wait_for_end(done: str, output: str, timeout_s: float, sleep) -> tuple:
-    """A one-shot task's exit code and output, waited for; run acting as the account.
+def _wait_for_end(
+    done: str,
+    output: str,
+    timeout_s: float,
+    sleep,
+    poll_s: float = AGENT_RUN_AS_POLL_S,
+) -> tuple:
+    """A command's exit code and output, waited for; run acting as the account.
 
     Returns:
         ``(code, output)``; the code None when the script never wrote its
@@ -308,7 +350,7 @@ def _wait_for_end(done: str, output: str, timeout_s: float, sleep) -> tuple:
     # The script's redirection makes the file before its echo fills it.
     code = _exit_code_in(done)
     while code is None and time.monotonic() < deadline:
-        sleep(AGENT_RUN_AS_POLL_S)
+        sleep(poll_s)
         code = _exit_code_in(done)
     return code, _file_text(output)
 
@@ -350,6 +392,24 @@ def _is_hardware_gpu(kind: int) -> bool:
             | win32.D3DKMT_ADAPTERTYPE_COMPUTE_ONLY
         )
     )
+
+
+class WindowsAccountSession:
+    """One account's session: the commands run as it, one after another, in one task."""
+
+    def __init__(self, *, account: str, password: str):
+        """
+        Args:
+            account: The account.
+            password: The account's login.
+        """
+        self.account = account
+        self.password = password
+        # Whether a task was registered for the session and not yet removed,
+        # when it started, and how many commands it was handed.
+        self.is_task_held = False
+        self.started_at = 0.0
+        self.count = 0
 
 
 class WindowsPlatform(AgentPlatform):
@@ -445,6 +505,8 @@ class WindowsPlatform(AgentPlatform):
         # its directory.
         self._run_as_locks: dict = {}
         self._run_as_locks_guard = threading.Lock()
+        # The sessions each thread holds, by the account's lower-case name.
+        self._sessions = threading.local()
         self.powershell_host = powershell if powershell is not None else agent_host()
         self.process_table = (
             processes
@@ -600,7 +662,9 @@ class WindowsPlatform(AgentPlatform):
         code is read. The account holds the batch logon right while the task
         runs. Two runs for one account take turns, the second waiting
         until the first's task and files are removed; runs for two
-        accounts do not wait on each other.
+        accounts do not wait on each other. Inside :meth:`account_session`
+        for the account on this thread, the command runs in the session's
+        task.
 
         Args:
             account: The account.
@@ -625,11 +689,13 @@ class WindowsPlatform(AgentPlatform):
                 logon right, or the host cannot register or start the task.
         """
         timeout_s = max(int(timeout_s), AGENT_RUN_AS_TIMEOUT_MIN_S)
-        with self._run_as_lock(account):
-            directory = ntpath.join(
-                self.agent_var_dir(), AGENT_RUN_AS_DIR_NAME, account
+        session = self._held_sessions().get(account.lower())
+        if session is not None:
+            return self._run_in_session(
+                session, argv, stdin=stdin, timeout_s=timeout_s, environment=environment
             )
-            ends = ntpath.join(directory, AGENT_RUN_AS_ENDS_DIR_NAME)
+        with self._run_as_lock(account):
+            directory, ends = self._run_as_dirs(account)
             paths = {
                 name: ntpath.join(directory, f"command.{name}")
                 for name in ("cmd", "input")
@@ -701,6 +767,178 @@ class WindowsPlatform(AgentPlatform):
                     WINDOWS_RUN_AS_NO_EXIT_ERROR.format(timeout_s=timeout_s),
                 )
             return subprocess.CompletedProcess(list(argv), code, output, "")
+
+    @contextlib.contextmanager
+    def account_session(self, account: str, *, password: str = ""):
+        """Run every command as an account inside the block in one scheduled task.
+
+        The task starts at the block's first command and runs each in turn;
+        it is removed with its files when the block ends. A command that
+        never ends in its time removes the task, and so does one whose time
+        would pass the task's limit; the next command starts a new one. Runs
+        for the account from other threads wait until the block ends, and a
+        block inside one for the same account adds nothing.
+
+        Args:
+            account: The account.
+            password: The account's login.
+
+        Yields:
+            Nothing; :meth:`run_as_account` for the account on this thread
+            runs in the session's task.
+        """
+        held = self._held_sessions()
+        key = account.lower()
+        if key in held:
+            yield
+            return
+        with self._run_as_lock(account):
+            session = WindowsAccountSession(account=account, password=password)
+            held[key] = session
+            try:
+                yield
+            finally:
+                del held[key]
+                self._end_session_task(session)
+
+    def _held_sessions(self) -> dict:
+        """The sessions this thread holds, by the account's lower-case name."""
+        held = getattr(self._sessions, "held", None)
+        if held is None:
+            held = self._sessions.held = {}
+        return held
+
+    def _run_as_dirs(self, account: str) -> tuple:
+        """An account's folder of SYSTEM's under ``run_as``, and the output folder under it."""
+        directory = ntpath.join(self.agent_var_dir(), AGENT_RUN_AS_DIR_NAME, account)
+        return directory, ntpath.join(directory, AGENT_RUN_AS_ENDS_DIR_NAME)
+
+    def _run_in_session(
+        self,
+        session: WindowsAccountSession,
+        argv: list,
+        *,
+        stdin: str,
+        timeout_s: int,
+        environment: "dict | None",
+    ) -> "subprocess.CompletedProcess":
+        """Run one command in a session's task, the task started when none runs.
+
+        Raises:
+            ModuleApplyError: ``credential_invalid {account}`` when Windows
+                refuses the login.
+            OSError: When the files cannot be written, or the task cannot be
+                started.
+        """
+        if session.is_task_held and (
+            time.monotonic() - session.started_at + timeout_s
+            > AGENT_RUN_AS_SESSION_LIMIT_S
+        ):
+            self._end_session_task(session)
+        if not session.is_task_held:
+            self._start_session_task(session)
+        directory, ends = self._run_as_dirs(session.account)
+        number = session.count
+        session.count += 1
+        script = ntpath.join(directory, f"command.{number}.cmd")
+        given = ntpath.join(directory, f"command.{number}.input")
+        output = ntpath.join(ends, f"command.{number}.output")
+        done = ntpath.join(ends, f"command.{number}.done")
+        write_text(given, stdin)
+        # The script appears whole: the session's task runs it once it is there.
+        write_text(
+            script + ".new",
+            run_as_script(
+                argv,
+                input_path=given,
+                output_path=output,
+                done_path=done,
+                environment=environment,
+            ),
+        )
+        os.replace(script + ".new", script)
+        code, printed = self.as_account(
+            session.account,
+            _wait_for_end,
+            done,
+            output,
+            timeout_s,
+            self._sleep,
+            AGENT_RUN_AS_SESSION_POLL_S,
+            password=session.password,
+        )
+        if code is None:
+            self._end_session_task(session)
+            return subprocess.CompletedProcess(
+                list(argv),
+                WINDOWS_RUN_AS_NO_EXIT,
+                printed,
+                WINDOWS_RUN_AS_NO_EXIT_ERROR.format(timeout_s=timeout_s),
+            )
+        return subprocess.CompletedProcess(list(argv), code, printed, "")
+
+    def _start_session_task(self, session: WindowsAccountSession) -> None:
+        """Make a session's folders and script, and start its task under the account's login.
+
+        Raises:
+            ModuleApplyError: ``credential_invalid {account}`` when Windows
+                refuses the login.
+            OSError: When a folder or the script cannot be made, or the host
+                cannot register or start the task; what was made is removed.
+        """
+        account = session.account
+        directory, ends = self._run_as_dirs(account)
+        task = AGENT_RUN_AS_TASK_PREFIX + account
+        script = ntpath.join(directory, AGENT_RUN_AS_SESSION_SCRIPT_NAME)
+        self._leave_folder(directory, account, "R")
+        self._empty_ends(ends, account, session.password)
+        os.mkdir(ends)
+        self._leave_folder(ends, account, "M")
+        session.is_task_held = True
+        session.count = 0
+        try:
+            write_text(script, "﻿" + session_script(directory))
+            self.batch_logon.hold(account, task, session.password)
+            self.powershell_host.call(
+                "task_run_once",
+                {
+                    "task": task,
+                    "program": AGENT_RUN_AS_SESSION_PROGRAM,
+                    "arguments": AGENT_RUN_AS_SESSION_ARGUMENTS.format(script=script),
+                    "account": account,
+                    "password": session.password,
+                    "timeout_s": AGENT_RUN_AS_SESSION_LIMIT_S,
+                },
+            )
+        except BaseException:
+            self._end_session_task(session)
+            raise
+        session.started_at = time.monotonic()
+
+    def _end_session_task(self, session: WindowsAccountSession) -> None:
+        """Remove a session's task, its account's batch logon hold, its script and every command's files."""
+        if not session.is_task_held:
+            return
+        session.is_task_held = False
+        account = session.account
+        directory, ends = self._run_as_dirs(account)
+        task = AGENT_RUN_AS_TASK_PREFIX + account
+        try:
+            self.powershell_host.call("task_remove", {"task": task})
+        except (OSError, ModuleApplyError):
+            pass
+        try:
+            self.batch_logon.release(account, task)
+        except OSError:
+            pass
+        remove_path(ntpath.join(directory, AGENT_RUN_AS_SESSION_SCRIPT_NAME))
+        for number in range(session.count):
+            for suffix in ("cmd", "cmd.new", "input"):
+                remove_path(ntpath.join(directory, f"command.{number}.{suffix}"))
+        try:
+            self._empty_ends(ends, account, session.password)
+        except (OSError, ModuleApplyError):
+            pass
 
     def _leave_folder(self, directory: str, account: str, right: str) -> None:
         """Make a folder of SYSTEM's and leave it to one account, its access list set on its handle.

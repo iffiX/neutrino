@@ -364,6 +364,32 @@ def test_windows_needs_the_account_s_login_and_keeps_it_for_the_switch_back(
     assert not login.exists()
 
 
+def test_each_account_s_switch_and_switch_back_run_in_one_session_with_its_login(
+    tmp_path, binary
+):
+    applier, platform = make(
+        tmp_path,
+        binary,
+        os_name="windows",
+        homes={"ann": "C:\\Users\\ann", "bob": "C:\\Users\\bob"},
+    )
+
+    applier.apply(section("ann", "bob", password="pw"), "h1")  # scan: allow
+
+    assert platform.sessions == [("ann", "pw"), ("bob", "pw")]  # scan: allow
+    assert platform.runs and platform.runs_outside_session == []
+
+    platform.sessions.clear()
+    applier.apply({"is_enabled": False}, "h2")
+
+    assert states(applier) == {
+        "ann": ("switched_back", ""),
+        "bob": ("switched_back", ""),
+    }
+    assert platform.sessions == [("ann", "pw"), ("bob", "pw")]  # scan: allow
+    assert platform.runs_outside_session == []
+
+
 def test_a_login_windows_refuses_is_credential_invalid(tmp_path, binary):
     applier, platform = make(tmp_path, binary, os_name="windows")
     platform.refusal = ModuleApplyError("credential_invalid", {"account": "ann"})

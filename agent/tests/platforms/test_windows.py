@@ -15,6 +15,7 @@ import contextlib
 import errno
 import os
 import ctypes
+import shutil
 import subprocess
 import threading
 
@@ -1852,6 +1853,259 @@ def test_runs_for_two_accounts_do_not_wait_on_each_other(monkeypatch, tmp_path):
     first.join(5)
     second.join(5)
     assert task.host.ops().count("task_remove") == 2
+
+
+class SessionTask:
+    """The host's session task: each look for a command's end runs every
+    numbered command script that is there, writing its output and its exit
+    code, and records each request."""
+
+    def __init__(self, *, codes=None):
+        self.host = RecordingHost({"task_run_once": self.start})
+        self.codes = dict(codes or {})
+        self.directory = ""
+        self.ran: list = []
+        self.next = 0
+
+    def start(self, args):
+        script = args["arguments"].split('-File "', 1)[1][:-1]
+        with open(script, encoding="utf-8-sig", newline="") as stream:
+            self.script = stream.read()
+        self.directory = script[: -len("\\session.ps1")]
+        self.next = 0
+        return {}
+
+    def tick(self, _seconds=0.0):
+        while os.path.exists(f"{self.directory}\\command.{self.next}.cmd"):
+            number = self.next
+            with open(
+                f"{self.directory}\\command.{number}.cmd", encoding="utf-8", newline=""
+            ) as stream:
+                self.ran.append(stream.read().split("\r\n")[-3])
+            code = self.codes.get(len(self.ran))
+            if code != "never":
+                ends = f"{self.directory}\\out\\command.{number}"
+                with open(ends + ".output", "w", encoding="utf-8") as stream:
+                    stream.write(f"printed {len(self.ran)}")
+                with open(ends + ".done", "w", encoding="utf-8") as stream:
+                    stream.write(f"{code or 0}\r\n")
+            self.next += 1
+
+
+# Stand in for cmd.exe and the wait in PowerShell: each start is a line in the
+# log, and the first wait ends the script.
+SESSION_STAND_INS = """
+function Start-Process {
+    param($FilePath, $ArgumentList, [switch]$NoNewWindow, [switch]$Wait)
+    Add-Content -LiteralPath $env:FAKE_LOG -Value "$FilePath $ArgumentList $Wait"
+}
+function Start-Sleep {
+    param($Milliseconds)
+    Add-Content -LiteralPath $env:FAKE_LOG -Value "sleep $Milliseconds"
+    exit 0
+}
+"""
+
+
+@pytest.mark.skipif(shutil.which("pwsh") is None, reason="needs pwsh")
+def test_the_session_script_runs_each_numbered_command_in_turn_then_waits(tmp_path):
+    for number in (0, 1, 3):
+        (tmp_path / f"command.{number}.cmd").write_text("")
+    script = tmp_path / "session.ps1"
+    script.write_text(
+        SESSION_STAND_INS + windows_module.session_script(str(tmp_path)),
+        encoding="utf-8",
+    )
+    log = tmp_path / "log"
+
+    subprocess.run(
+        ["pwsh", "-NoProfile", "-NonInteractive", "-File", str(script)],
+        env={**os.environ, "FAKE_LOG": str(log)},
+        timeout=60,
+        check=True,
+    )
+
+    assert log.read_text().splitlines() == [
+        f'cmd.exe /d /c "{tmp_path}\\command.0.cmd" True',
+        f'cmd.exe /d /c "{tmp_path}\\command.1.cmd" True',
+        "sleep 50",
+    ]
+
+
+def session_platform(task, batch_logon=None):
+    return RunAsPlatform(
+        kernel32=FakeKernel32(),
+        powershell=task.host,
+        run=Icacls(),
+        sleep=task.tick,
+        batch_logon=batch_logon if batch_logon is not None else FakeBatchLogon(),
+    )
+
+
+def test_a_session_runs_every_command_of_the_block_in_one_task(monkeypatch, tmp_path):
+    monkeypatch.setenv("ProgramData", f"{tmp_path}/")
+    task = SessionTask(codes={2: 4})
+    platform = session_platform(task, FakeBatchLogon(task.host.calls))
+
+    with platform.account_session("ann", password="pw"):  # scan: allow
+        first = platform.run_as_account("ann", ["cc.exe", "one"], password="pw")
+        second = platform.run_as_account("Ann", ["cc.exe", "two"], stdin="in")
+        assert not os.path.exists(f"{task.directory}\\command.0.cmd.new")
+
+    assert (first.returncode, first.stdout) == (0, "printed 1")
+    assert (second.returncode, second.stdout) == (4, "printed 2")
+    directory = f"{tmp_path}/Neutrino\\agent\\state\\run_as\\ann"
+    assert task.host.calls == [
+        ("batch_logon_hold", {"account": "ann", "task": "neutrino_run_as_ann"}),
+        (
+            "task_run_once",
+            {
+                "task": "neutrino_run_as_ann",
+                "program": "powershell.exe",
+                "arguments": "-NoProfile -NonInteractive -ExecutionPolicy Bypass "
+                f'-File "{directory}\\session.ps1"',
+                "account": "ann",
+                "password": "pw",  # scan: allow
+                "timeout_s": 3600,
+            },
+        ),
+        ("task_remove", {"task": "neutrino_run_as_ann"}),
+        ("batch_logon_release", {"account": "ann", "task": "neutrino_run_as_ann"}),
+    ]
+    assert task.ran == [
+        f'"cc.exe" "one" < "{directory}\\command.0.input" > '
+        f'"{directory}\\out\\command.0.output" 2>&1',
+        f'"cc.exe" "two" < "{directory}\\command.1.input" > '
+        f'"{directory}\\out\\command.1.output" 2>&1',
+    ]
+    assert f"$command = '{directory}\\command.' + $n + '.cmd'" in task.script
+    assert "-ArgumentList ('/d /c \"' + $command + '\"')" in task.script
+    assert sorted(path.name for path in tmp_path.iterdir() if path.is_dir()) == [
+        "Neutrino\\agent\\state\\run_as\\ann"
+    ]
+    assert not [
+        path.name
+        for path in tmp_path.iterdir()
+        if path.name.endswith((".cmd", ".new", ".input", ".ps1"))
+    ]
+
+
+def test_a_block_with_no_command_starts_no_task(monkeypatch, tmp_path):
+    monkeypatch.setenv("ProgramData", f"{tmp_path}/")
+    task = SessionTask()
+    platform = session_platform(task)
+
+    with platform.account_session("ann", password="pw"):  # scan: allow
+        pass
+
+    assert task.host.calls == []
+
+
+def test_a_command_that_never_ends_removes_the_task_and_the_next_starts_one(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setenv("ProgramData", f"{tmp_path}/")
+    task = SessionTask(codes={1: "never"})
+    clock = [0.0]
+    monkeypatch.setattr(windows_module.time, "monotonic", lambda: clock[0])
+
+    def sleep(seconds):
+        clock[0] += seconds
+        task.tick()
+
+    platform = RunAsPlatform(
+        kernel32=FakeKernel32(),
+        powershell=task.host,
+        run=Icacls(),
+        sleep=sleep,
+        batch_logon=FakeBatchLogon(),
+    )
+
+    with platform.account_session("ann", password="pw"):  # scan: allow
+        lost = platform.run_as_account("ann", ["cc.exe"], timeout_s=3)
+        after = platform.run_as_account("ann", ["cc.exe"])
+
+    assert (lost.returncode, lost.stderr) == (-1, "no exit code within 600 seconds")
+    assert (after.returncode, after.stdout) == (0, "printed 2")
+    assert task.host.ops() == [
+        "task_run_once",
+        "task_remove",
+        "task_run_once",
+        "task_remove",
+    ]
+
+
+def test_a_command_whose_time_would_pass_the_task_s_limit_starts_a_new_task(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setenv("ProgramData", f"{tmp_path}/")
+    task = SessionTask()
+    clock = [0.0]
+    monkeypatch.setattr(windows_module.time, "monotonic", lambda: clock[0])
+    platform = session_platform(task)
+
+    with platform.account_session("ann", password="pw"):  # scan: allow
+        platform.run_as_account("ann", ["cc.exe"])
+        clock[0] = 3000.0
+        platform.run_as_account("ann", ["cc.exe"])
+        platform.run_as_account("ann", ["cc.exe"], timeout_s=601)
+
+    assert task.host.ops() == [
+        "task_run_once",
+        "task_remove",
+        "task_run_once",
+        "task_remove",
+    ]
+
+
+def test_a_session_holds_the_account_s_turn_until_the_block_ends(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setenv("ProgramData", f"{tmp_path}/")
+    task = SessionTask()
+    platform = session_platform(task)
+    entered = threading.Event()
+
+    def second_block():
+        with platform.account_session("Ann", password="pw"):  # scan: allow
+            entered.set()
+
+    with platform.account_session("ann", password="pw"):  # scan: allow
+        platform.run_as_account("ann", ["cc.exe"])
+        other = threading.Thread(target=second_block, daemon=True)
+        other.start()
+        assert entered.wait(0.3) is False
+    other.join(5)
+
+    assert entered.is_set()
+    assert task.host.ops() == ["task_run_once", "task_remove"]
+
+
+def test_a_login_windows_refuses_at_the_session_s_start_is_credential_invalid(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setenv("ProgramData", f"{tmp_path}/")
+    refusal = ModuleApplyError("credential_invalid", {"account": "ann"})
+    host = RecordingHost({"task_run_once": refusal})
+    batch_logon = FakeBatchLogon(host.calls)
+    platform = RunAsPlatform(
+        kernel32=FakeKernel32(),
+        powershell=host,
+        run=Icacls(),
+        sleep=lambda seconds: None,
+        batch_logon=batch_logon,
+    )
+
+    with pytest.raises(ModuleApplyError):
+        with platform.account_session("ann", password="old"):  # scan: allow
+            platform.run_as_account("ann", ["cc.exe"])
+
+    assert [call[0] for call in host.calls] == [
+        "batch_logon_hold",
+        "task_run_once",
+        "task_remove",
+        "batch_logon_release",
+    ]
 
 
 # --- the relays ---

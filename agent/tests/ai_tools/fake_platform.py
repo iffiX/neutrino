@@ -8,6 +8,7 @@ the same home, each named by the step it is. Every run and every step is
 recorded with the account and the login.
 """
 
+import contextlib
 import subprocess
 
 from neutrino_agent.ai_tools.account_session import (
@@ -49,6 +50,9 @@ class FakeAccountPlatform:
         self.steps: list = []
         self.refusal = None
         self.opened: list = []
+        self.sessions: list = []
+        self.held_session = ""
+        self.runs_outside_session: list = []
         self._root = root
 
     def store(self, account) -> FakeCcSwitch:
@@ -77,6 +81,8 @@ class FakeAccountPlatform:
         self, account, argv, *, stdin="", timeout_s=0, password="", environment=None
     ):
         self.runs.append((account, password, list(argv)))
+        if self.held_session != account:
+            self.runs_outside_session.append((account, list(argv)))
         self.environments.append(dict(environment or {}))
         if self.refusal is not None:
             raise self.refusal
@@ -87,6 +93,15 @@ class FakeAccountPlatform:
             verb, path = self._file_operation(argv)
             code, out, err = self._file_step(verb, path, stdin, argv)
         return subprocess.CompletedProcess(argv, code, out, err)
+
+    @contextlib.contextmanager
+    def account_session(self, account, *, password=""):
+        self.sessions.append((account, password))
+        self.held_session = account
+        try:
+            yield
+        finally:
+            self.held_session = ""
 
     def as_account(self, account, step, *arguments, password=""):
         self.steps.append((account, password, step.__name__, list(arguments)))

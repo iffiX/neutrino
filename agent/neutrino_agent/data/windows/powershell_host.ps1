@@ -153,12 +153,13 @@ function Invoke-NeutrinoServiceOneShotTask($Request) {
 }
 
 # Registers a one-shot task under the account's login with a time limit and a
-# limited token, and starts it.
+# limited token, and starts it. A run of the task still going is stopped first.
 function Invoke-NeutrinoOneShotTask($Request) {
     $action = New-ScheduledTaskAction -Execute $Request.program -Argument $Request.arguments
     $settings = New-ScheduledTaskSettingsSet `
         -ExecutionTimeLimit (New-TimeSpan -Seconds $Request.timeout_s) `
         -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    Stop-ScheduledTask -TaskName $Request.task -ErrorAction SilentlyContinue | Out-Null
     try {
         Register-ScheduledTask -TaskName $Request.task -Action $action -Settings $settings `
             -User $Request.account -Password $Request.password -RunLevel Limited -Force | Out-Null

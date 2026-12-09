@@ -136,6 +136,9 @@ def test_a_one_shot_task_has_a_time_limit_and_starts_once_registered():
     assert "-RunLevel Limited" in once
     assert "Trigger" not in once
     assert once.index("Register-ScheduledTask") < once.index("Start-ScheduledTask")
+    assert once.index("Stop-ScheduledTask -TaskName $Request.task") < once.index(
+        "Register-ScheduledTask"
+    )
     assert "Test-NeutrinoLogonRefused $_" in once
 
 

@@ -255,6 +255,16 @@ AGENT_RUN_AS_POLL_S = 0.5
 # The least time a command run as an account on Windows is waited for, and
 # its one-shot task's time limit with it.
 AGENT_RUN_AS_TIMEOUT_MIN_S = 600
+# An account's session on Windows: its task's time limit, how often its
+# script and the agent look for the next command and its end, the script's
+# name, and the program and arguments the task starts it with.
+AGENT_RUN_AS_SESSION_LIMIT_S = 3600
+AGENT_RUN_AS_SESSION_POLL_S = 0.05
+AGENT_RUN_AS_SESSION_SCRIPT_NAME = "session.ps1"
+AGENT_RUN_AS_SESSION_PROGRAM = "powershell.exe"
+AGENT_RUN_AS_SESSION_ARGUMENTS = (
+    '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{script}"'
+)
 # The right a task under an account's login signs in with on Windows, and
 # the record under the state root of the accounts the agent granted it.
 AGENT_BATCH_LOGON_RIGHT = "SeBatchLogonRight"

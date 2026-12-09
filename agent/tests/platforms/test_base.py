@@ -74,6 +74,7 @@ BASE_IMPLEMENTED = {
     "account_details": "accounts",
     "has_account": "accounts",
     "check_account": "accounts",
+    "account_session": "",
     "agent_data_dir": "",
     "agent_var_dir": "",
     "agent_service_start_hint": "agent_service",

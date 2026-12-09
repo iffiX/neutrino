@@ -21,6 +21,7 @@ Invoking one it does not have raises :class:`PlatformUnsupportedError`, whose
 # agent still imports on the Python 3.9 that older Raspbian ships.
 from __future__ import annotations
 
+import contextlib
 import ntpath
 import os
 import posixpath
@@ -387,6 +388,19 @@ class AgentPlatform:
             PlatformUnsupportedError: When the platform cannot step down.
         """
         raise PlatformUnsupportedError("cannot run as another account here")
+
+    @contextlib.contextmanager
+    def account_session(self, account: str, *, password: str = ""):
+        """Group the commands run as an account inside the block; each runs on its own here.
+
+        Args:
+            account: The account.
+            password: The account's login.
+
+        Yields:
+            Nothing.
+        """
+        yield
 
     def account_process(self, account: str, argv: list) -> tuple:
         """How a long-lived process starts as an account, the way ``run_as_account`` steps down.
