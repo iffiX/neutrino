@@ -232,6 +232,7 @@ The switch back runs in this order, as the account:
 | The files go back before the delete. | Kimi Code and Qoder CLI refuse to delete a provider that holds their default model, and their files name the hub's model as the default until the person's own file is back. |
 | Antigravity CLI's row is forgotten, never deleted, while it is current. | cc-switch seeds no provider for Antigravity CLI and refuses to delete the current one, so with nothing before the hub the row would stay. |
 | The kept files are written back after the delete as well. | cc-switch's own switch back re-writes a file in its own layout, so its result is never what is left. |
+| On Windows a kept file's text holds its UTF-8 byte order mark as its first character, and every other read there takes the mark off. | Every other read there takes the mark off so a file reads as JSON or TOML. A kept text read that way was written back without the mark, three bytes short of the person's file (R243). |
 
 A switch back that cannot run cc-switch, or cannot read its list of
 providers, is the account's `failed` with `switch_failed {account, detail}`,
