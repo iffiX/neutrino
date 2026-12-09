@@ -379,6 +379,230 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    func testTheHubsRowsAndTheConfigureDialogWithTwoPaths() throws {
+        let directory = try directory()
+        let screen = try screenSize()
+        let suite = "neutrino.screens.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let core = try connectedCore(
+            defaults, urls: ["tcp://192.168.1.1:8443", "tcp://203.0.113.7:8443"],
+            localNetworks: [ChannelLocalNetwork(address: [192, 168, 1, 7], prefix: 24)])
+        let hub = try XCTUnwrap(core.hubs.first)
+        XCTAssertEqual(hub.paths.map(\.path), ["lan", "direct"])
+        let page = portrait(HubsScreen(core: core, onJoin: {}, onDetails: { _ in }), .hubs, core: core)
+        try save(try show(UIHostingController(rootView: page), .light, size: screen), "hubs_rows", in: directory)
+        for (name, palette) in [("hub_configure_light", NeutrinoPalette.light), ("hub_configure_dark", .dark)] {
+            let dialog = HubConfigDialog(core: core, target: HubConfigTarget(id: hub.id))
+                .environment(\.palette, palette)
+                .environment(\.words, core.words)
+            let shown = try show(UIHostingController(rootView: dialog), palette.isDark ? .dark : .light, size: screen)
+            try save(shown, name, in: directory)
+        }
+        core.configureHub(hub.id, disabledPaths: ["direct"])
+        XCTAssertEqual(core.hubs.first?.binding.disabledPaths, ["direct"])
+        let dialog = HubConfigDialog(core: core, target: HubConfigTarget(id: hub.id))
+            .environment(\.palette, NeutrinoPalette.light)
+            .environment(\.words, core.words)
+        let shown = try show(UIHostingController(rootView: dialog), .light, size: screen)
+        try save(shown, "hub_configure_last_path_held", in: directory)
+    }
+
+    func testTheDetailsOfAConnectedHubWithTheDemosTestInBothThemes() throws {
+        let directory = try directory()
+        let screen = try screenSize()
+        let suite = "neutrino.screens.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let core = try connectedCore(defaults)
+        let now = Date().timeIntervalSince1970
+        let hub = Self.detailed(try XCTUnwrap(core.hubs.first), now: now)
+        for (theme, palette) in [("light", NeutrinoPalette.light), ("dark", NeutrinoPalette.dark)] {
+            let page = details(HubDetailsScreen(core: core, hub: hub), hub, core: core, palette: palette)
+            let shown = try show(UIHostingController(rootView: page), palette.isDark ? .dark : .light, size: screen)
+            try saveScrolled(shown, "details_connected_\(theme)", in: directory)
+        }
+
+        let usage = ScrollView {
+            DetailsUsageCard(hub: hub, view: .constant(HubDetails.usageViewApp), openTip: .constant(nil)).padding(16)
+        }
+        let byApp = details(usage, hub, core: core, palette: .light)
+        try save(
+            try show(UIHostingController(rootView: byApp), .light, size: screen), "details_usage_by_app", in: directory)
+
+        let test = try XCTUnwrap(hub.test)
+        let tip = ScrollView {
+            DetailsTestResults(hub: hub, test: test, openTip: .constant("spread/SSH relay"), onExport: {}).padding(16)
+        }
+        let tipped = details(tip, hub, core: core, palette: .light)
+        try save(
+            try show(UIHostingController(rootView: tipped), .light, size: screen), "details_tooltip", in: directory)
+
+        var running = hub
+        running.jobs.isTesting = true
+        running.testRun = HubTestRun(
+            trafficMb: 10, startedAt: now - 40, isReachOnly: false,
+            paths: [
+                HubTestRunPath(path: "lan", stage: "done", progress: 1),
+                HubTestRunPath(path: "direct", stage: "download", progress: 0.52),
+                HubTestRunPath(path: "netbird"), HubTestRunPath(path: "ssh_relay"),
+            ])
+        let card = ScrollView {
+            DetailsTestCard(
+                core: core, hub: running, language: "en", trafficMb: .constant(nil), openTip: .constant(nil),
+                onExport: {}
+            )
+            .padding(16)
+        }
+        let testing = details(card, running, core: core, palette: .light)
+        try save(
+            try show(UIHostingController(rootView: testing), .light, size: screen), "details_testing", in: directory)
+    }
+
+    func testTheDetailsOfAHubOutOfReachWithAReachOnlyTest() throws {
+        let directory = try directory()
+        let screen = try screenSize()
+        let suite = "neutrino.screens.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let core = try connectedCore(defaults)
+        let now = Date().timeIntervalSince1970
+        var hub = Self.detailed(try XCTUnwrap(core.hubs.first), now: now)
+        hub.connection = .waiting
+        hub.waitReason = .hubSilent
+        hub.nextRoundAt = now + 25
+        hub.connectedAt = nil
+        hub.lastConnectedAt = now - 7200
+        hub.rttMs = nil
+        hub.sessionUpBytes = 0
+        hub.sessionDownBytes = 0
+        hub.test = HubTest(
+            trafficMb: 0, startedAt: now - 70, finishedAt: now - 58, isReachOnly: true,
+            paths: [
+                HubTestPath(path: "lan", result: HubDetails.resultNoAnswer),
+                HubTestPath(path: "direct", result: HubDetails.resultRefused),
+                HubTestPath(path: "netbird", result: HubDetails.resultClosed, handshakeMs: 61),
+                HubTestPath(path: "ssh_relay", result: HubDetails.resultClosed, handshakeMs: 204),
+            ])
+        let page = details(HubDetailsScreen(core: core, hub: hub), hub, core: core, palette: .light)
+        let shown = try show(UIHostingController(rootView: page), .light, size: screen)
+        try saveScrolled(shown, "details_not_connected", in: directory)
+    }
+
+    /// A hub's view filled with the demo's numbers: seven paths with the last round's results, ten minutes of
+    /// heartbeats, today's usage, and a finished test with one path refused and one whose every round trip timed
+    /// out.
+    private static func detailed(_ hub: HubView, now: Double) -> HubView {
+        var sample = hub
+        let round: [(String, String, String, Double?)] = [
+            ("lan", "192.168.1.1:8443", HubDetails.resultWon, 3),
+            ("direct", "203.0.113.7:8443", HubDetails.resultClosed, 38),
+            ("netbird", "100.92.14.3:8443", HubDetails.resultClosed, 52),
+            ("easytier", "10.144.144.1:8443", HubDetails.resultOverlayOff, nil),
+            ("ssh_relay", "relay.example.net:7022", HubDetails.resultClosed, 180),
+            ("sakurafrp", "frp-sh.example.net:38443", HubDetails.resultNoAnswer, nil),
+            ("openfrp", "frp-hk.example.net:38443", HubDetails.resultSwitchedOff, nil),
+        ]
+        sample.paths = round.map { item -> HubPath in
+            let (path, address, result, handshake) = item
+            var entry = HubPath(path: path, address: address, result: result, handshakeMs: handshake)
+            entry.ipVersion = HubDetails.addressPaths.contains(path) ? 4 : 0
+            entry.link = path == "netbird" ? "p2p" : path == "easytier" ? "relayed" : ""
+            entry.node = path == "sakurafrp" ? "Shanghai 3" : ""
+            entry.isEnabled = result != HubDetails.resultSwitchedOff
+            return entry
+        }
+        sample.reachedThrough = "lan"
+        sample.rttMs = 3
+        sample.connectedAt = now - 11_520
+        sample.lastRoundAt = now - 11_520
+        sample.sessionUpBytes = 182_400_000
+        sample.sessionDownBytes = 4_120_000_000
+        sample.hubOs = "linux"
+        let shape: [Double?] = [1, 1.1, 0.9, 1.3, 1, 0.8, 1.2, 1, nil, 1.4, 1.1, 0.9, 1, 2.6, 1.2, 1, 0.9, 1.1, 1, 1.3]
+        sample.rttHistory = (0..<30).map { index in
+            HubHeartbeat(at: now - Double(29 - index) * 20, rttMs: shape[index % shape.count].map { $0 * 3 })
+        }
+        let apps = [
+            ("Gitea", "nmxrel", 820_000_000), ("Hermes WebUI", "nmxwin", 214_000_000),
+            ("Postgres", "nmxrel", 96_000_000),
+            ("SiYuan", "nmxrel", 48_000_000), ("ComfyUI", "nmxwin", 31_000_000), ("Ollama", "nmxwin", 18_500_000),
+            ("code-server", "nmxrel", 6_400_000), ("CloudCLI", "nmxrel", 2_100_000), ("Codeg", "nmxwin", 840_000),
+            ("AstrBot", "nmxrel", 120_000),
+        ]
+        sample.usageToday = HubUsage(
+            day: HubUsage.day(of: now),
+            features: [
+                "apps": 1_237_000_000, "desktops": 386_000_000, "files": 2_410_000_000, "terminals": 4_200_000,
+                "panel": 12_600_000,
+            ],
+            apps: apps.map { HubAppUsage(name: $0.0, machine: $0.1, bytes: Int64($0.2)) },
+            paths: ["lan": 3_910_000_000, "direct": 139_800_000])
+        let samples: [(String, [Double?])] = [
+            ("lan", [3, 1.1, 2.6, 4.8, 0.4, 0, 812, 640, 0, 0, 2.6, 9.5, 7.2]),
+            ("direct", [38, 31, 44, 63, 4.1, 0, 94, 38, 0.2, 0.1, 44, 180, 96]),
+            ("netbird", [52, 33, 49, 78, 5.2, 0, 71, 35, 0.3, 0.2, 49, 210, 120]),
+            ("ssh_relay", [180, 142, 198, nil, 24, 3, 11, 6.2, 1.8, 1.2, 198, 690, 510]),
+        ]
+        var tested = samples.map { testPath($0.0, $0.1) }
+        tested.insert(HubTestPath(path: "easytier", result: HubDetails.resultOverlayOff), at: 3)
+        var silent = HubTestPath(path: "sakurafrp", result: HubDetails.resultClosed, handshakeMs: 96)
+        silent.isMeasured = true
+        silent.timeoutPct = 100
+        tested.append(silent)
+        sample.test = HubTest(
+            trafficMb: 10, startedAt: now - 400, finishedAt: now - 300, isReachOnly: false, paths: tested)
+        return sample
+    }
+
+    /// A tested path from the demo's 13 numbers: the handshake, p50, p95, p99, jitter, timeouts, down, up, down loss,
+    /// up loss, and the p95 idle, under download and under upload.
+    private static func testPath(_ path: String, _ numbers: [Double?]) -> HubTestPath {
+        var tested = HubTestPath(path: path, result: HubDetails.resultClosed, handshakeMs: numbers[0])
+        tested.isMeasured = true
+        tested.rttP50Ms = numbers[1]
+        tested.rttP95Ms = numbers[2]
+        tested.rttP99Ms = numbers[3]
+        tested.jitterMs = numbers[4]
+        tested.timeoutPct = numbers[5]
+        tested.downMbps = numbers[6]
+        tested.upMbps = numbers[7]
+        tested.downLossPct = numbers[8]
+        tested.upLossPct = numbers[9]
+        tested.loadedIdleMs = numbers[10]
+        tested.loadedDownloadMs = numbers[11]
+        tested.loadedUploadMs = numbers[12]
+        return tested
+    }
+
+    private func details<Page: View>(_ page: Page, _ hub: HubView, core: ClientCore, palette: NeutrinoPalette)
+        -> some View
+    {
+        VStack(spacing: 0) {
+            TopBar(title: hub.binding.title, onBack: {}, isRefreshing: false) {}
+            page.frame(maxWidth: .infinity, maxHeight: .infinity)
+            PageBar(isSidebar: false, selected: .constant(AppScreen.details))
+        }
+        .background(palette.bg.ignoresSafeArea())
+        .environment(\.palette, palette)
+        .environment(\.words, core.words)
+        .environmentObject(ArmState())
+    }
+
+    /// Save the page from its top, then once more after each scroll of most of a screen, to its end.
+    private func saveScrolled(_ shown: UIWindow, _ name: String, in directory: URL) throws {
+        try save(shown, "\(name)_1", in: directory)
+        guard let scroll = pageScroll(in: shown) else { return }
+        var step = 1
+        while scroll.contentOffset.y < end(of: scroll) - 1 && step < 12 {
+            step += 1
+            let next = min(scroll.contentOffset.y + scroll.bounds.height * 0.75, end(of: scroll))
+            scroll.setContentOffset(CGPoint(x: 0, y: next), animated: false)
+            settle()
+            try save(shown, "\(name)_\(step)", in: directory)
+        }
+    }
+
     private func useGitea(_ core: ClientCore) throws {
         let hub = try XCTUnwrap(core.hubs.first)
         core.useApp(bindingId: hub.binding.id, app: try XCTUnwrap(hub.apps.first { $0.id == "gitea" }))
@@ -399,12 +623,12 @@ final class ScreenshotTests: XCTestCase {
         core.newTerminal()
         let pages: [(String, AppScreen)] = [
             ("hubs", .hubs), ("apps", .apps), ("files", .files), ("terminals", .terminals),
-            ("desktops", .desktops), ("settings", .settings),
+            ("desktops", .desktops), ("settings", .settings), ("details", .details),
         ]
         for (theme, palette) in [("light", NeutrinoPalette.light), ("dark", NeutrinoPalette.dark)] {
             core.save(ClientSettings(language: "zh-CN", theme: theme))
             for (name, page) in pages {
-                let shell = AppShell(core: core, cache: cache, screen: page)
+                let shell = AppShell(core: core, cache: cache, screen: page, detailId: bindingId)
                     .environment(\.palette, palette)
                     .environment(\.words, core.words)
                     .environmentObject(ArmState())
@@ -429,18 +653,22 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    private func makeCore(_ defaults: UserDefaults, transport: FakeTransport = FakeTransport()) -> ClientCore {
+    private func makeCore(
+        _ defaults: UserDefaults, transport: FakeTransport = FakeTransport(), localNetworks: [ChannelLocalNetwork] = []
+    ) -> ClientCore {
         ClientCore(
             secrets: FakeSecretStore(),
             transport: ClientTransport(
                 library: transport, directory: "/data", dialerOf: { _ in transport }, clock: FakeClientClock()),
             clock: FakeClientClock(), defaults: defaults, device: Samples.device,
-            hasNetwork: { true }, resolveHubName: { $0(nil) }, localNetworks: { [] },
+            hasNetwork: { true }, resolveHubName: { $0(nil) }, localNetworks: { localNetworks },
             shareClient: { FakeShareClient() }, remoteDesktop: FakeRemoteDesktopCore(),
             bundle: Bundle(for: ClientCore.self))
     }
 
-    private func connectedCore(_ defaults: UserDefaults) throws -> ClientCore {
+    private func connectedCore(
+        _ defaults: UserDefaults, urls: [String] = ["tcp://192.168.1.1:8443"], localNetworks: [ChannelLocalNetwork] = []
+    ) throws -> ClientCore {
         let transport = FakeTransport()
         transport.answer = { line in
             switch line.text("command") {
@@ -449,10 +677,10 @@ final class ScreenshotTests: XCTestCase {
             default: return [:]
             }
         }
-        let core = makeCore(defaults, transport: transport)
+        let core = makeCore(defaults, transport: transport, localNetworks: localNetworks)
         core.join(
             Samples.link([
-                "urls": .array([.string("tcp://192.168.1.1:8443")]), "token": .string("TICKET"),
+                "urls": .array(urls.map { .string($0) }), "token": .string("TICKET"),
                 "key": .string(Samples.hubKey), "role": .string("client"),
             ]))
         let id = try XCTUnwrap(core.joining.joinedId)

@@ -6,8 +6,8 @@ import SwiftUI
 /// are the one floating button in both layouts. With the keyboard shown the bottom bar stays under it, and the
 /// page ends at the keyboard, following its slide frame by frame. In landscape the sidebar keeps the safe area only
 /// on the camera housing's side.
-/// The Files page shows the share page while a share is open, and the remote desktop viewer covers the whole
-/// screen while it is open.
+/// The Files page shows the share page while a share is open, a hub's Details goes back to Hubs once the hub is
+/// gone, and the remote desktop viewer covers the whole screen while it is open.
 struct AppShell: View {
     @ObservedObject var core: ClientCore
 
@@ -17,6 +17,7 @@ struct AppShell: View {
     @Environment(\.words) private var words
     @Environment(\.palette) private var palette
     @State private var screen = AppScreen.hubs
+    @State private var detailId = ""
     @State private var pageAction: PageAction?
     @StateObject private var orientation = ShellOrientation()
     @ObservedObject private var keyboard: KeyboardMotion
@@ -27,10 +28,12 @@ struct AppShell: View {
     ///   - core: The app core.
     ///   - cache: The views of every terminal tab.
     ///   - screen: The page shown first.
-    init(core: ClientCore, cache: TerminalViewCache, screen: AppScreen = .hubs) {
+    ///   - detailId: The binding of the hub whose Details `.details` shows.
+    init(core: ClientCore, cache: TerminalViewCache, screen: AppScreen = .hubs, detailId: String = "") {
         _core = ObservedObject(wrappedValue: core)
         self.cache = cache
         _screen = State(initialValue: screen)
+        _detailId = State(initialValue: detailId)
         _keyboard = ObservedObject(wrappedValue: cache.keyboard)
     }
 
@@ -112,7 +115,13 @@ struct AppShell: View {
             BrowserWebView(target: browser).id(browser.url)
         } else {
             switch screen {
-            case .hubs: HubsScreen(core: core) { screen = .join }
+            case .hubs:
+                HubsScreen(core: core) {
+                    screen = .join
+                } onDetails: { id in
+                    detailId = id
+                    screen = .details
+                }
             case .apps: AppsScreen(core: core)
             case .files:
                 if let share = core.share {
@@ -124,6 +133,12 @@ struct AppShell: View {
             case .desktops: RemoteDesktopScreen(core: core)
             case .settings: SettingsScreen(core: core)
             case .join: JoinScreen(core: core) { screen = .hubs }
+            case .details:
+                if let hub = detailHub {
+                    HubDetailsScreen(core: core, hub: hub).id(hub.id)
+                } else {
+                    Color.clear.onAppear { screen = .hubs }
+                }
             }
         }
     }
@@ -133,8 +148,11 @@ struct AppShell: View {
         if screen == .files, let share = core.share {
             return share.path.parts.isEmpty ? share.target.title : share.path.name
         }
+        if screen == .details, let hub = detailHub { return hub.binding.title }
         return words.word(screen.titleKey)
     }
+
+    private var detailHub: HubView? { core.hubs.first { $0.id == detailId } }
 
     private var onBack: (() -> Void)? {
         if core.browser != nil { return { core.browser = nil } }

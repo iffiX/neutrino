@@ -544,8 +544,20 @@ enum HubDetails {
     /// A path switched off in Configure.
     static let resultSwitchedOff = "switched_off"
 
+    /// A path of a virtual network that is off.
+    static let resultOverlayOff = "overlay_off"
+
     /// How far back the round trip line of the Connection card reaches.
     static let rttHistorySeconds = 600.0
+
+    /// The views of today's usage, in the order its tabs stand; the first is shown as the page opens.
+    static let usageViews = ["feature", "app", "path"]
+
+    /// The view of today's usage by app, with a row per app.
+    static let usageViewApp = "app"
+
+    /// The view of today's usage by path.
+    static let usageViewPath = "path"
 
     /// The features today's usage counts, in the order the page draws them.
     static let usageFeatures = ["apps", "desktops", "files", "ai", "terminals", "panel"]
@@ -595,6 +607,9 @@ enum HubDetails {
     /// The bytes of the MB a test's traffic is counted in.
     static let bytesPerMb = 1_000_000
 
+    /// The steps a path of a running test is in, as `test_run.paths[].stage` names them.
+    static let testStages = ["waiting", "handshake", "idle", "download", "upload", "done"]
+
     /// The share of a path's progress at which each step of a test starts.
     static let stepStarts = ["handshake": 0.0, "idle": 0.1, "download": 0.4, "upload": 0.7]
 
@@ -621,6 +636,21 @@ enum HubDetails {
 
     /// Files: the download at least which the use is good, then usable.
     static let fitFilesDownMbps = [50.0, 10.0]
+
+    /// The width of a chart row's words, in points.
+    static let chartLabelWidth = 84.0
+
+    /// The width of a row's words in today's usage by app, in points.
+    static let chartLongLabelWidth = 150.0
+
+    /// The room a bar of today's usage leaves at its track's end for its bytes, in points.
+    static let barValueRoom = 76.0
+
+    /// The width of the step a path of a running test is in, in points.
+    static let stageWidth = 72.0
+
+    /// The height of one row of a chart, in points.
+    static let chartRowHeight = 30.0
 
     /// The units a count of bytes is written in, each a thousand of the one before.
     static let byteUnits = ["B", "KB", "MB", "GB", "TB"]

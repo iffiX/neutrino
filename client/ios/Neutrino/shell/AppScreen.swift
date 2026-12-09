@@ -9,6 +9,7 @@ enum AppScreen: String, CaseIterable, Identifiable {
     case desktops
     case settings
     case join
+    case details
 
     /// The pages in the bar, in the order the bars draw them.
     static let tabs: [AppScreen] = [.hubs, .apps, .files, .terminals, .desktops, .settings]
@@ -26,6 +27,7 @@ enum AppScreen: String, CaseIterable, Identifiable {
         case .desktops: return "ui.panel_desktops"
         case .settings: return "ui.settings"
         case .join: return "ui.add_hub"
+        case .details: return "ui.hub_details"
         }
     }
 
@@ -42,9 +44,10 @@ enum AppScreen: String, CaseIterable, Identifiable {
         case .desktops: return "display"
         case .settings: return "gearshape"
         case .join: return "plus"
+        case .details: return "info.circle"
         }
     }
 
     /// The bar entry a page reached from another page belongs to, for its back arrow; nil for a bar page.
-    var parent: AppScreen? { self == .join ? .hubs : nil }
+    var parent: AppScreen? { self == .join || self == .details ? .hubs : nil }
 }

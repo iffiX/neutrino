@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// One hub's row: its dot, its title and tags, its state line, its address, and Panel, Reconnect and Leave.
+/// One hub's row: its dot, its title and tags, its state line, its address, and Panel, Reconnect, Details,
+/// Configure and Leave; a hub that refused this phone keeps Leave alone.
 struct HubRow: View {
     @ObservedObject var core: ClientCore
 
@@ -9,6 +10,12 @@ struct HubRow: View {
 
     /// Whether a rule parts it from the row under it.
     let hasDivider: Bool
+
+    /// What pressing Details does.
+    let onDetails: () -> Void
+
+    /// What pressing Configure does.
+    let onConfigure: () -> Void
 
     @Environment(\.words) private var words
 
@@ -44,6 +51,14 @@ struct HubRow: View {
             }
             if hub.waitReason == .replaced {
                 NeutrinoButton(label: words.word("ui.reconnect")) { core.reconnect(id) }
+            }
+            if !hub.isLeaveOnly {
+                NeutrinoButton(
+                    label: words.word("ui.hub_details"), tier: .ghost, isEnabled: !hub.jobs.isLeaving,
+                    action: onDetails)
+                NeutrinoButton(
+                    label: words.word("ui.configure"), tier: .ghost, isEnabled: !hub.jobs.isLeaving,
+                    action: onConfigure)
             }
             ArmedButton(
                 key: "leave-\(id)",
