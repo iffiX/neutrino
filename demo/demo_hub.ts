@@ -169,6 +169,12 @@ interface DemoModuleState {
   isShown: boolean;
   task: ModuleTask | null;
   isTermsAccepted: boolean;
+  /** The version installed; empty for the module's sample version. */
+  version: string;
+  /** The machine's choice; empty while it follows the tested version. */
+  chosen: string;
+  /** The switch of the automatic update; null for the default. */
+  isAutoUpdate: boolean | null;
 }
 
 interface DemoDevice {
@@ -211,6 +217,23 @@ const FORWARD_ONLY_MODULES = new Set([
   "astrbot",
   "dsh",
 ]);
+// The modules of the catalog category `ai_agent`, whose automatic update is
+// on by default.
+const AUTO_UPDATE_MODULES = new Set([
+  "claude_code",
+  "codex",
+  "opencode",
+  "dsh",
+]);
+// The modules whose one version is locked beside those of a locked method.
+const LOCKED_MODULES = new Set(["comfyui", "dsh", "hermes_webui"]);
+const LOCKED_METHODS = new Set(["agent", "builtin", "system"]);
+// The newest version the sample feeds list, where it is newer than the
+// module's sample version.
+const NEWEST_VERSIONS: Record<string, string> = {
+  ollama: "0.40.21",
+  code_server: "4.105.0",
+};
 const STEP_MS = 1100;
 const MINIMUM_ANSWER_MS = 40;
 const APPLY_MS = 600;
@@ -285,7 +308,20 @@ function moduleState(
     isShown: state !== "absent",
     task: null,
     isTermsAccepted,
+    version: "",
+    chosen: "",
+    isAutoUpdate: null,
   };
+}
+
+/** The version a module runs on a machine. */
+function installedVersion(held: DemoModuleState, spec: DemoModuleSpec): string {
+  return held.version !== "" ? held.version : spec.version;
+}
+
+/** The newest version the sample feeds list for a module. */
+function newestVersion(spec: DemoModuleSpec): string {
+  return NEWEST_VERSIONS[spec.name] ?? spec.version;
 }
 
 function modulesWith(running: string[]): Record<string, DemoModuleState> {
@@ -938,6 +974,10 @@ export class DemoHub {
         this.setPodmanMachine(body),
       "/agent/module/install": (_query, body) =>
         this.pressModule(body, "install"),
+      "/agent/module/version/set": (_query, body) =>
+        this.setModuleVersion(body),
+      "/agent/module/version/auto_update/set": (_query, body) =>
+        this.setAutoUpdate(body),
       "/agent/module/start": (_query, body) => this.pressModule(body, "start"),
       "/agent/module/stop": (_query, body) => this.pressModule(body, "stop"),
       "/agent/module/uninstall": (_query, body) =>
@@ -1401,7 +1441,7 @@ export class DemoHub {
       state: held.state,
       is_active: held.state === "running",
       is_data_forward_only: FORWARD_ONLY_MODULES.has(spec.name),
-      version: held.state === "absent" ? "" : spec.version,
+      version: held.state === "absent" ? "" : installedVersion(held, spec),
       code: "",
       params: {},
       details: this.moduleDetails(device, spec),
@@ -1427,26 +1467,24 @@ export class DemoHub {
   ): Record<string, unknown> {
     const held = device.modules[spec.name];
     const isPresent = held !== undefined && held.state !== "absent";
+    const version = isPresent ? installedVersion(held, spec) : "";
     if (spec.name === OLLAMA_MODULE) {
       return {
         is_running: this.isOllamaRunning(device),
         port: OLLAMA_PORT,
-        version: isPresent ? spec.version : "",
+        version,
         found: "",
         has_package_mark: true,
       };
     }
     if (spec.kind === "program") {
-      return {
-        has_module_copy: isPresent,
-        version: isPresent ? spec.version : "",
-      };
+      return { has_module_copy: isPresent, version };
     }
     if (spec.name === COMFYUI_MODULE) {
       return {
         is_running: device.isOnline && held?.state === "running",
         port: spec.web?.port ?? 0,
-        version: isPresent ? spec.version : "",
+        version,
       };
     }
     return {};
@@ -1950,29 +1988,108 @@ export class DemoHub {
   }
 
   private moduleVersion(deviceId: string, name: string): ModuleVersionView {
-    const version = demoModule(name)?.version ?? "";
     const device = this.device(deviceId);
-    const isPresent =
-      device.modules[name] !== undefined &&
-      device.modules[name]?.state !== "absent";
+    const spec = demoModule(name);
+    const held = device.modules[name] ?? moduleState("absent");
+    const tested = spec?.version ?? "";
+    const isLocked = spec === null || this.isVersionLocked(device, spec);
+    const newest = spec === null || isLocked ? tested : newestVersion(spec);
+    const installed =
+      spec !== null && held.state !== "absent"
+        ? installedVersion(held, spec)
+        : "";
+    const listed = [newest, tested].filter(
+      (version, place, all) => version !== "" && all.indexOf(version) === place,
+    );
     return {
-      installed: isPresent ? version : "",
-      chosen: "",
-      tested: version,
-      newest: version,
-      is_locked: false,
-      versions: [
-        {
-          version,
-          is_tested: true,
-          is_untested: false,
-          is_older_than_run: false,
-        },
-      ],
+      installed,
+      chosen: held.chosen,
+      tested,
+      newest,
+      is_locked: isLocked,
+      versions: listed.map((version) => ({
+        version,
+        is_tested: version === tested,
+        is_untested: version !== tested,
+        is_older_than_run: false,
+      })),
       is_data_forward_only: FORWARD_ONLY_MODULES.has(name),
-      newest_run: isPresent ? version : "",
+      newest_run: installed,
+      is_auto_update: held.isAutoUpdate ?? AUTO_UPDATE_MODULES.has(name),
       read_at: secondsAgo(3600),
     };
+  }
+
+  /** Whether a module's one version is locked on a machine. */
+  private isVersionLocked(device: DemoDevice, spec: DemoModuleSpec): boolean {
+    const method = spec.methodByOs?.[device.platformOs] ?? spec.method;
+    return LOCKED_METHODS.has(method) || LOCKED_MODULES.has(spec.name);
+  }
+
+  /** A version chosen; the machine switches to it. A version other than the
+   * newest turns the automatic update off. */
+  private setModuleVersion(body: DemoBody): ModuleVersionView {
+    const device = this.device(textField(body, "device_id"));
+    const name = textField(body, "module");
+    const spec = demoModule(name);
+    const held = device.modules[name];
+    if (spec !== null && held !== undefined) {
+      const version = textField(body, "version");
+      const target = version !== "" ? version : spec.version;
+      held.chosen = version;
+      if (target !== newestVersion(spec)) {
+        held.isAutoUpdate = false;
+      }
+      this.switchVersion(device, spec, target);
+    }
+    return this.moduleVersion(device.id, name);
+  }
+
+  /** The automatic update turned on or off. Turned on, it moves the module
+   * to the newest version. */
+  private setAutoUpdate(body: DemoBody): ModuleVersionView {
+    const device = this.device(textField(body, "device_id"));
+    const name = textField(body, "module");
+    const spec = demoModule(name);
+    const held = device.modules[name];
+    if (spec !== null && held !== undefined) {
+      held.isAutoUpdate = body.is_auto_update === true;
+      if (held.isAutoUpdate) {
+        const newest = newestVersion(spec);
+        if (newest !== installedVersion(held, spec)) {
+          held.chosen = newest;
+        }
+        this.switchVersion(device, spec, newest);
+      }
+    }
+    this.publish("config", name);
+    return this.moduleVersion(device.id, name);
+  }
+
+  /** A version switch's task, which leaves the module at the version. */
+  private switchVersion(
+    device: DemoDevice,
+    spec: DemoModuleSpec,
+    version: string,
+  ): void {
+    const held = device.modules[spec.name];
+    if (
+      held === undefined ||
+      held.state === "absent" ||
+      version === installedVersion(held, spec)
+    ) {
+      return;
+    }
+    const steps: ModuleTask["steps"] = [
+      { name: "switch", params: { version } },
+      { name: "configure", params: {} },
+    ];
+    if (held.state === "running" && spec.kind !== "program") {
+      steps.push({ name: "start", params: {} });
+    }
+    this.runTask(device, spec, held.state, steps, held.state, () => {
+      held.version = version;
+    });
   }
 
   private moduleJournal(deviceId: string, name: string): string {
@@ -2155,6 +2272,7 @@ export class DemoHub {
     busyState: string,
     steps: ModuleTask["steps"],
     endState: string,
+    onEnd?: () => void,
   ): void {
     const held = device.modules[spec.name];
     if (held === undefined) {
@@ -2184,6 +2302,7 @@ export class DemoHub {
       window.clearInterval(timer);
       held.task = { ...task, is_running: false };
       held.state = endState;
+      onEnd?.();
       this.publish("device_report", device.id);
       this.publish("task", spec.name);
       this.publish("services", "");
