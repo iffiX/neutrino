@@ -81,7 +81,10 @@ The module writes the launcher `codebuddy_code/bin/codebuddy`,
 `bin/codebuddy` with the module's Node.js and `DISABLE_AUTOUPDATER=1`, and
 puts its folder first on each enabled account's `PATH` as a command line
 program does ([../module_template.md](../module_template.md), "The launcher
-and the account's `PATH`"). Its record is the instances' record. CodeBuddy
+and the account's `PATH`"). Its record of each account's way in is
+`.path_record.json` in the module's directory, apart from the instances'
+records, `<account>.json`, since the record store reads every `.json` there
+whose name does not start with a dot as an instance. CodeBuddy
 Code keeps its settings and sessions in the account's `~/.codebuddy`,
 which the page and the command share.
 
