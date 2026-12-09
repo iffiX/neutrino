@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// An app's Configure dialog: one line per entry, its name and its kind, and a number field that starts at the
-/// entry's number, the person's or else the hub's, then Cancel and Save. A number of the person's, from 1024 to
-/// 65535, replaces the hub's on this phone alone, and an empty field goes back to the hub's; a refused number is
-/// worded under the fields.
+/// An app's Configure dialog, titled with the app's machine beside it: one line per entry, its name and its kind,
+/// and a number field that starts at the entry's number, the person's or else the hub's, then Cancel and Save. A
+/// number of the person's, from 1024 to 65535, replaces the hub's on this phone alone, and an empty field goes back
+/// to the hub's; a refused number is worded under the fields.
 struct LocalPortDialog: View {
     @ObservedObject var core: ClientCore
 
@@ -14,12 +14,15 @@ struct LocalPortDialog: View {
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
     @State private var typed: [String: String] = [:]
+    @State private var opened: [String: String] = [:]
     @State private var refusal: ClientError?
     @State private var isLoaded = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            RowText(text: words.word("ui.app.port_dialog_title", ["app": target.title]), style: .title)
+        DialogCard(
+            title: words.word("ui.app.port_dialog_title", ["app": target.title]), subject: target.machine,
+            isDirty: typed != opened
+        ) {
             ForEach(target.entries) { entry in
                 HStack(spacing: 8) {
                     RowText(
@@ -43,19 +46,14 @@ struct LocalPortDialog: View {
             } else if let key = Self.reasonKey(Array(typed.values)) {
                 RowText(text: words.word(key), style: .reason)
             }
-            HStack(spacing: 8) {
-                Spacer()
-                NeutrinoButton(label: words.word("ui.cancel"), tier: .ghost) { dismiss() }
-                NeutrinoButton(
-                    label: words.word("ui.save"), tier: .primary,
-                    isEnabled: Self.reasonKey(Array(typed.values)) == nil
-                ) { save() }
-            }
-            Spacer()
+        } buttons: {
+            NeutrinoButton(label: words.word("ui.cancel"), tier: .ghost) { dismiss() }
+            NeutrinoButton(
+                label: words.word("ui.save"), tier: .primary,
+                isEnabled: Self.reasonKey(Array(typed.values)) == nil
+            ) { save() }
         }
-        .padding(16)
         .background(KeyboardClosingLayer())
-        .background(palette.bg.ignoresSafeArea())
         .presentationDetents([.medium, .large])
         .onAppear(perform: load)
     }
@@ -99,6 +97,7 @@ struct LocalPortDialog: View {
         for entry in target.entries {
             typed[entry.id] = "\((numbers[entry.id] ?? nil) ?? entry.localPort)"
         }
+        opened = typed
     }
 
     private func save() {

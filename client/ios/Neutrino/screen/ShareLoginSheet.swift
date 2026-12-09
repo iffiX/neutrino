@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// The login sheet of a share the first Open shows: the user name, a picker over the share's users when it names
-/// several and a field otherwise, the password, Remember, then Cancel and Connect. Connect logs in; the sheet
-/// closes once the share page opens, and a refusal is worded under the fields.
+/// The login sheet of a share the first Open shows, titled Open with the share's name beside it: the user name, a
+/// picker over the share's users when it names several and a field otherwise, the password, Remember, then Cancel
+/// and Connect. Connect logs in; the sheet closes once the share page opens, and a refusal is worded under the
+/// fields.
 struct ShareLoginSheet: View {
     @ObservedObject var core: ClientCore
 
@@ -20,8 +21,7 @@ struct ShareLoginSheet: View {
     var body: some View {
         let row = core.shareRows[target.id] ?? ShareRow()
         let isReady = !user.isEmpty && !password.isEmpty && !row.isOpening
-        VStack(alignment: .leading, spacing: 16) {
-            RowText(text: target.title, style: .title)
+        DialogCard(title: words.word("ui.open"), subject: target.title) {
             if target.users.count > 1 {
                 MenuPickerRow(
                     label: words.word("ui.username_hint"), options: target.users, name: { $0 }, selection: $user)
@@ -38,19 +38,14 @@ struct ShareLoginSheet: View {
             if let error = row.error {
                 RowText(text: words.refusal(error), style: .error)
             }
-            HStack(spacing: 8) {
-                Spacer()
-                NeutrinoButton(label: words.word("ui.cancel"), tier: .ghost, isEnabled: !row.isOpening) { dismiss() }
-                NeutrinoButton(
-                    label: words.word(row.isOpening ? "ui.job.connecting" : "ui.port_connect"), tier: .primary,
-                    isBusy: row.isOpening, isEnabled: isReady
-                ) { connect(isReady) }
-            }
-            Spacer()
+        } buttons: {
+            NeutrinoButton(label: words.word("ui.cancel"), tier: .ghost, isEnabled: !row.isOpening) { dismiss() }
+            NeutrinoButton(
+                label: words.word(row.isOpening ? "ui.job.connecting" : "ui.port_connect"), tier: .primary,
+                isBusy: row.isOpening, isEnabled: isReady
+            ) { connect(isReady) }
         }
-        .padding(16)
         .background(KeyboardClosingLayer())
-        .background(palette.bg.ignoresSafeArea())
         .presentationDetents([.medium, .large])
         .onAppear(perform: load)
         .onChange(of: core.share?.target.id) { opened in

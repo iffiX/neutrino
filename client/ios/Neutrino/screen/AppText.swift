@@ -54,8 +54,18 @@ enum AppText {
         -> String
     {
         let source = sources.contains(app.source) ? words.word("ui.app_source.\(app.source)") : ""
-        let machine = app.deviceName.isEmpty ? entries.first.map(host) ?? "" : app.deviceName
-        return words.word("ui.app_provided_by", ["hub": hub.binding.title, "machine": machine, "source": source])
+        return words.word(
+            "ui.app_provided_by", ["hub": hub.binding.title, "machine": machine(app, entries), "source": source])
+    }
+
+    /// The machine an app is on: the one the hub names, else the host its first entry points at.
+    ///
+    /// - Parameters:
+    ///   - app: The app.
+    ///   - entries: The app's entries.
+    /// - Returns: The machine's name or host, empty when neither is known.
+    static func machine(_ app: ChannelApp, _ entries: [ChannelServiceEntry]) -> String {
+        app.deviceName.isEmpty ? entries.first.map(host) ?? "" : app.deviceName
     }
 
     /// The sources an app's provider line words, as the hub names them.

@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// A hub's Configure dialog: its title with the hub's name beside it, then one switch per path the hub has with its
-/// address, the last one on held on with its reason, then Cancel and Save. Its frame is lit amber while it differs
-/// from what the app holds, and nothing acts before Save. It has no virtual network part.
+/// A hub's Configure dialog: one switch per path the hub has with its address, the last one on held on with its
+/// reason, then Cancel and Save. Nothing acts before Save. It has no virtual network part.
 struct HubConfigDialog: View {
     @ObservedObject var core: ClientCore
 
@@ -13,39 +12,31 @@ struct HubConfigDialog: View {
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
     @State private var disabled: Set<String> = []
+    @State private var opened: Set<String> = []
     @State private var isLoaded = false
 
     var body: some View {
         let hub = core.hubs.first { $0.binding.id == target.id }
         let paths = hub?.paths ?? []
-        let isChanged = disabled != Set(hub?.binding.disabledPaths ?? [])
+        let isChanged = disabled != opened
         let onCount = paths.filter { !disabled.contains($0.path) }.count
-        ScrollView {
-            SurfaceCard(isDirty: isChanged) {
-                VStack(alignment: .leading, spacing: 14) {
-                    DialogTitle(title: words.word("ui.configure"), subject: hub?.binding.title ?? "")
-                    Text(words.word("ui.config.paths").uppercased())
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(palette.textMuted)
-                    ForEach(paths, id: \.path) { path in
-                        let isOn = !disabled.contains(path.path)
-                        line(path, isOn: isOn, isLast: isOn && onCount == 1)
-                    }
-                    HStack(spacing: 8) {
-                        Spacer()
-                        NeutrinoButton(label: words.word("ui.cancel"), tier: .ghost) { dismiss() }
-                        NeutrinoButton(label: words.word("ui.save"), tier: .primary, isEnabled: isChanged) {
-                            core.configureHub(
-                                target.id, disabledPaths: HubDetails.pathOrder.filter { disabled.contains($0) })
-                            dismiss()
-                        }
-                    }
-                }
-                .padding(16)
+        DialogCard(title: words.word("ui.configure"), subject: hub?.binding.title ?? "", isDirty: isChanged) {
+            Text(words.word("ui.config.paths"))
+                .font(.system(size: 11, weight: .semibold))
+                .kerning(1)
+                .foregroundColor(palette.textMuted)
+                .textCase(.uppercase)
+            ForEach(paths, id: \.path) { path in
+                let isOn = !disabled.contains(path.path)
+                line(path, isOn: isOn, isLast: isOn && onCount == 1)
             }
-            .padding(16)
+        } buttons: {
+            NeutrinoButton(label: words.word("ui.cancel"), tier: .ghost) { dismiss() }
+            NeutrinoButton(label: words.word("ui.save"), tier: .primary, isEnabled: isChanged) {
+                core.configureHub(target.id, disabledPaths: HubDetails.pathOrder.filter { disabled.contains($0) })
+                dismiss()
+            }
         }
-        .background(palette.bg.ignoresSafeArea())
         .presentationDetents([.medium, .large])
         .onAppear(perform: load)
     }
@@ -83,6 +74,7 @@ struct HubConfigDialog: View {
     private func load() {
         guard !isLoaded else { return }
         isLoaded = true
-        disabled = Set(core.hubs.first { $0.binding.id == target.id }?.binding.disabledPaths ?? [])
+        opened = Set(core.hubs.first { $0.binding.id == target.id }?.binding.disabledPaths ?? [])
+        disabled = opened
     }
 }

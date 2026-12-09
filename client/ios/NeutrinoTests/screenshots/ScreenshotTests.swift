@@ -147,7 +147,8 @@ final class ScreenshotTests: XCTestCase {
             try save(shown, name, in: directory)
         }
         let entries = AppForwards.entries(of: hub, app: try XCTUnwrap(hub.apps.first))
-        let target = LocalPortTarget(bindingId: hub.binding.id, appId: "gitea", title: "Gitea", entries: entries)
+        let target = LocalPortTarget(
+            bindingId: hub.binding.id, appId: "gitea", title: "Gitea", machine: "nmxrel", entries: entries)
         let dialog = LocalPortDialog(core: core, target: target)
             .environment(\.palette, NeutrinoPalette.light)
             .environment(\.words, core.words)
@@ -642,9 +643,10 @@ final class ScreenshotTests: XCTestCase {
             }
             let hub = try XCTUnwrap(core.hubs.first)
             let app = try XCTUnwrap(hub.apps.first { $0.id == "hermes" })
+            let entries = AppForwards.entries(of: hub, app: app)
             let target = LocalPortTarget(
-                bindingId: hub.binding.id, appId: app.id, title: app.title,
-                entries: AppForwards.entries(of: hub, app: app))
+                bindingId: hub.binding.id, appId: app.id, title: app.title, machine: AppText.machine(app, entries),
+                entries: entries)
             let dialog = LocalPortDialog(core: core, target: target)
                 .environment(\.palette, palette)
                 .environment(\.words, core.words)

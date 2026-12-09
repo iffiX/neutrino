@@ -81,7 +81,8 @@ struct AppsScreen: View {
             }
             NeutrinoButton(label: words.word("ui.app.configure"), isEnabled: isFree && !row.isInUse) {
                 configuring = LocalPortTarget(
-                    bindingId: hub.binding.id, appId: app.id, title: app.title, entries: entries)
+                    bindingId: hub.binding.id, appId: app.id, title: app.title,
+                    machine: AppText.machine(app, entries), entries: entries)
             }
             if hasPage && row.isInUse {
                 NeutrinoButton(
