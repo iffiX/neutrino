@@ -1,4 +1,4 @@
-RustDesk 1.4.9 for the Neutrino Android and iOS apps: a C interface to one
+RustDesk 1.5.5 for the Neutrino Android and iOS apps: a C interface to one
 remote desktop session, for a host with no Dart. Applied by
 build_core_rustdesk.py and build_core_rustdesk_ios.py with `patch -p1` at the
 root of the source tree.
@@ -57,8 +57,8 @@ build.
  vram = ["scrap/vram"]
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -29,8 +29,13 @@
- pub mod ui;
+@@ -35,8 +35,13 @@
+ mod manual_update;
  mod version;
  pub use version::*;
 -#[cfg(any(target_os = "android", target_os = "ios", feature = "flutter"))]
@@ -74,7 +74,7 @@ build.
  #[cfg(any(target_os = "android", target_os = "ios", feature = "flutter"))]
 --- a/src/client/io_loop.rs
 +++ b/src/client/io_loop.rs
-@@ -1479,8 +1479,19 @@
+@@ -1910,8 +1910,19 @@
                                  self.handler.clipboard(content);
                              }
                          }
@@ -95,7 +95,7 @@ build.
                      }
                  }
                  Some(message::Union::MultiClipboards(_mcb)) => {
-@@ -1508,8 +1519,23 @@
+@@ -1954,8 +1965,23 @@
                                  }
                              }
                          }
@@ -847,7 +847,7 @@ build.
 +    };
 +    {
 +        let mut lc = session.lc.write().unwrap();
-+        lc.initialize(id, ConnType::DEFAULT_CONN, None, false, None, None, None);
++        lc.initialize(id, ConnType::DEFAULT_CONN, None, false, None, None, None, "");
 +        let mut peer = lc.load_config();
 +        peer.disable_clipboard.v = false;
 +        for (name, value) in OPTIONS.lock().unwrap().iter() {

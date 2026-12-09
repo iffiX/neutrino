@@ -58,9 +58,9 @@ CN_LEFT_OUT_SOURCES = ("xray-core-",)
 # shared.constants. Each goes into the release's source archive unmodified.
 SOURCE_ARCHIVES = (
     (
-        "rustdesk-1.4.9-source.tar.gz",
-        "https://github.com/rustdesk/rustdesk/archive/refs/tags/1.4.9.tar.gz",
-        "1769fcc51751aab91bc0cfa691723722f51d3693ce3ddea3d92cfb1c319100e0",  # scan: allow
+        "rustdesk-1.5.5-source.tar.gz",
+        "https://github.com/rustdesk/rustdesk/archive/refs/tags/1.5.5.tar.gz",
+        "a691af58eedc9b8110335767d7232e6028e15ff2de13294f5ae435e3a11161a1",  # scan: allow
     ),
     (
         "easytier-2.6.4-source.tar.gz",

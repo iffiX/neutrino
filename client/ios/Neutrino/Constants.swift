@@ -105,7 +105,7 @@ enum Client {
     static let rustDeskName = "RustDesk"
 
     /// The RustDesk release `packaging/build/build_core_rustdesk.py` pins.
-    static let rustDeskVersion = "1.4.9"
+    static let rustDeskVersion = "1.5.5"
 
     /// RustDesk's licence.
     static let rustDeskLicence = "AGPL-3.0"
@@ -113,8 +113,8 @@ enum Client {
     /// RustDesk's source at the pinned release, by edition: the mainland edition links Gitee's mirror, which holds
     /// the same tag at the same commit.
     static let rustDeskSourceUrls = [
-        editionIntl: "https://github.com/rustdesk/rustdesk/tree/1.4.9",
-        editionCn: "https://gitee.com/mirrors/rustdesk/tree/1.4.9",
+        editionIntl: "https://github.com/rustdesk/rustdesk/tree/1.5.5",
+        editionCn: "https://gitee.com/mirrors/rustdesk/tree/1.5.5",
     ]
 
     /// The patch the core is built with, at the app's release tag `v{version}` under the edition's `{blob}`.

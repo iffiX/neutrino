@@ -289,7 +289,7 @@ def test_the_macos_staging_puts_both_under_the_bundles_resources(
     assert (contents / "Resources" / "easytier" / "easytier-core").is_file()
     assert (contents / "Resources" / "easytier" / "easytier-cli").is_file()
     names = [url.rsplit("/", 1)[-1] for url in downloads]
-    assert names[0] == "rustdesk-1.4.9-aarch64.dmg"
+    assert names[0] == "rustdesk-1.5.5-aarch64.dmg"
     assert names[-1] == "easytier-macos-aarch64-v2.6.4.zip"
     assert len(names) == 3
 
@@ -298,7 +298,7 @@ def test_an_intel_mac_takes_the_x86_64_builds(tmp_path, downloads, attached_imag
     bundled.stage_darwin_binaries(tmp_path / "Contents", "amd64")
 
     names = [url.rsplit("/", 1)[-1] for url in downloads]
-    assert names[0] == "rustdesk-1.4.9-x86_64.dmg"
+    assert names[0] == "rustdesk-1.5.5-x86_64.dmg"
     assert names[-1] == "easytier-macos-x86_64-v2.6.4.zip"
 
 

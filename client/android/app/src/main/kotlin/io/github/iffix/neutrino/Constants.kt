@@ -70,7 +70,7 @@ val CLIENT_BLOB_URLS: Map<String, String> = mapOf(
 const val CLIENT_RUSTDESK_CORE = "RustDesk"
 
 /** RustDesk's source at the tag the app's core is built from. */
-const val CLIENT_RUSTDESK_SOURCE_URL = "https://github.com/rustdesk/rustdesk/tree/1.4.9"
+const val CLIENT_RUSTDESK_SOURCE_URL = "https://github.com/rustdesk/rustdesk/tree/1.5.5"
 
 /**
  * The patch the app's RustDesk core is built with, in the app's source at its release tag `v{version}`,
@@ -114,11 +114,11 @@ val CLIENT_CARRIED_CORES: List<CarriedCore> = listOf(
     ),
     CarriedCore(
         CLIENT_RUSTDESK_CORE,
-        "1.4.9",
+        "1.5.5",
         "AGPL-3.0",
         CLIENT_RUSTDESK_SOURCE_URL,
         CLIENT_RUSTDESK_PATCH_URL,
-        "https://gitee.com/mirrors/rustdesk/tree/1.4.9",
+        "https://gitee.com/mirrors/rustdesk/tree/1.5.5",
     ),
 ) + CLIENT_TRANSPORT_MODULES
 

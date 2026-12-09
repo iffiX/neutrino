@@ -43,7 +43,7 @@ class RemoteDesktopKeyTest {
     }
 
     private companion object {
-        // From KEY_MAP in RustDesk 1.4.9's src/client.rs.
+        // From KEY_MAP in RustDesk 1.5.5's src/client.rs.
         val RUSTDESK_KEY_NAMES = setOf(
             "VK_ESCAPE",
             "VK_TAB",

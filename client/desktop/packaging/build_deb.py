@@ -83,7 +83,6 @@ RUNTIME_DEPENDENCIES = (
     "libva-drm2",
     "libva-x11-2",
     "libgstreamer-plugins-base1.0-0",
-    "libpam0g",
     "gstreamer1.0-pipewire",
 )
 

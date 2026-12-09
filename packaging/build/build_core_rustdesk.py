@@ -16,7 +16,8 @@ anything is built. ``build_core_rustdesk.patch`` beside this file is then applie
 it adds a small C interface (``src/native_ffi.rs``) behind a ``native``
 feature, which also drops the Dart bridge the Flutter build generates. The
 codec libraries are built with vcpkg at the commit RustDesk pins, with
-RustDesk's own overlay ports, as ``flutter/build_android_deps.sh`` does. The
+RustDesk's own overlay ports and Android triplets, as
+``flutter/build_android_deps.sh`` does. The
 two libraries of each machine, ``librustdesk.so`` and the NDK's
 ``libc++_shared.so``, are cached under
 ``~/.cache/neutrino/cores/rustdesk-<commit>-<abi>-<recipe>/``, the recipe
@@ -51,24 +52,24 @@ from shared import cores_cache  # noqa: E402
 from shared import download  # noqa: E402
 
 # --- the pinned source ---
-RUSTDESK_MOBILE_TAG = "1.4.9"
-RUSTDESK_MOBILE_COMMIT = "6c578292e8ebbbec708b76986ba8c4bc7c509747"  # scan: allow
+RUSTDESK_MOBILE_TAG = "1.5.5"
+RUSTDESK_MOBILE_COMMIT = "c8fcee54fa301850cbe22190e0c2dc38ba4f67bf"  # scan: allow
 RUSTDESK_MOBILE_ARCHIVE_URL = (
-    "https://github.com/rustdesk/rustdesk/archive/refs/tags/1.4.9.tar.gz"
+    "https://github.com/rustdesk/rustdesk/archive/refs/tags/1.5.5.tar.gz"
 )
 RUSTDESK_MOBILE_ARCHIVE_SHA256 = (
-    "1769fcc51751aab91bc0cfa691723722f51d3693ce3ddea3d92cfb1c319100e0"  # scan: allow
+    "a691af58eedc9b8110335767d7232e6028e15ff2de13294f5ae435e3a11161a1"  # scan: allow
 )
 # The libs/hbb_common submodule at the commit the tag records.
 RUSTDESK_MOBILE_HBB_COMMON_COMMIT = (
-    "7e1c392c62d39c364127307cd408421dd5f8cfb0"  # scan: allow
+    "4aa4ed26519b15ede45ca3fa5b955c687b4cd3ae"  # scan: allow
 )
 RUSTDESK_MOBILE_HBB_COMMON_URL = (
     "https://github.com/rustdesk/hbb_common/archive/"
     f"{RUSTDESK_MOBILE_HBB_COMMON_COMMIT}.tar.gz"
 )
 RUSTDESK_MOBILE_HBB_COMMON_SHA256 = (
-    "e108a197f00ae5b77a810a213d391469f8659ef51d7c975d858e5c1e0e22a899"  # scan: allow
+    "b787fdf02a5c8b9254e7c85211e8f3dc3385ea158132d812c46a171efa55460d"  # scan: allow
 )
 
 # --- the toolchain RustDesk's CI pins (.github/workflows/flutter-build.yml) ---
@@ -80,12 +81,12 @@ RUSTDESK_MOBILE_NDK_SHA256 = (
     "dfb20d396df28ca02a8c708314b814a4d961dc9074f9a161932746f815aa552f"  # scan: allow
 )
 RUSTDESK_MOBILE_RUST_TOOLCHAIN = "1.75"
-RUSTDESK_MOBILE_VCPKG_COMMIT = "120deac3062162151622ca4860575a33844ba10b"  # scan: allow
+RUSTDESK_MOBILE_VCPKG_COMMIT = "9e593bb18ea69cc5095e012465dcd675a822ed0d"  # scan: allow
 RUSTDESK_MOBILE_VCPKG_URL = (
     f"https://github.com/microsoft/vcpkg/archive/{RUSTDESK_MOBILE_VCPKG_COMMIT}.tar.gz"
 )
 RUSTDESK_MOBILE_VCPKG_SHA256 = (
-    "f3b1ec711fa1ba291efd75e27983898a37be15760dfe129a406448fa7377b31d"  # scan: allow
+    "e9255b62719c659f224fcc639b1bf4a6226e4996ad3fb006e18e1533cad77725"  # scan: allow
 )
 # The ports vcpkg.json names for Android, built for the target alone.
 RUSTDESK_MOBILE_VCPKG_PORTS = (
@@ -95,7 +96,6 @@ RUSTDESK_MOBILE_VCPKG_PORTS = (
     "libjpeg-turbo",
     "libvpx",
     "libyuv",
-    "oboe",
     "opus",
 )
 
@@ -251,7 +251,8 @@ def build_vcpkg_ports(source: Path, ndk: Path) -> Path:
     """Build the codec libraries for every machine, once per source commit.
 
     Args:
-        source: The RustDesk tree, whose ``res/vcpkg`` overlay ports are used.
+        source: The RustDesk tree, whose ``res/vcpkg`` overlay ports and
+            ``res/vcpkg-triplets`` triplets are used.
         ndk: The NDK's root.
 
     Returns:
@@ -265,6 +266,7 @@ def build_vcpkg_ports(source: Path, ndk: Path) -> Path:
             continue
         command = ["./vcpkg", "install", "--classic", "--triplet", triplet]
         command += [f"--overlay-ports={source / 'res' / 'vcpkg'}"]
+        command += [f"--overlay-triplets={source / 'res' / 'vcpkg-triplets'}"]
         command += [*RUSTDESK_MOBILE_VCPKG_PORTS, *extra_ports]
         _run(command, root, environment)
         stamp.touch()

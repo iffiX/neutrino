@@ -64,7 +64,6 @@ RUNTIME_DEPENDS = (
     "curl",
     "libva",
     "gst-plugins-base",
-    "pam",
     "gst-plugin-pipewire",
 )
 

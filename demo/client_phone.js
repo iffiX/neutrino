@@ -127,9 +127,9 @@ const PHONE_CORES = [
   ],
   [
     "RustDesk",
-    "1.4.9",
+    "1.5.5",
     "AGPL-3.0",
-    "https://gitee.com/mirrors/rustdesk/tree/1.4.9",
+    "https://gitee.com/mirrors/rustdesk/tree/1.5.5",
     "build_core_rustdesk.patch",
   ],
   [

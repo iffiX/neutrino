@@ -69,7 +69,6 @@ RUNTIME_REQUIRES = (
     "curl",
     "libva",
     "gstreamer1-plugins-base",
-    "pam",
     "pipewire-gstreamer",
 )
 

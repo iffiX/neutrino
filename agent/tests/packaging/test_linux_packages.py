@@ -191,7 +191,7 @@ def test_the_deb_carries_the_licence_of_what_it_ships(tmp_path, carried):
     licence = tmp_path / "usr/share/doc/neutrino-agent/licenses/rustdesk.txt"
 
     assert "GNU AFFERO GENERAL PUBLIC LICENSE" in licence.read_text()
-    assert "https://github.com/rustdesk/rustdesk/tree/1.4.9" in licence.read_text()
+    assert "https://github.com/rustdesk/rustdesk/tree/1.5.5" in licence.read_text()
 
 
 def test_the_deb_compiles_the_tree_at_the_path_it_installs_it_at(tmp_path, carried):

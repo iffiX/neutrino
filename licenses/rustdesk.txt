@@ -1,5 +1,5 @@
-RustDesk 1.4.9, carried in the Neutrino agent packages under the terms below.
-Corresponding source: https://github.com/rustdesk/rustdesk/tree/1.4.9
+RustDesk 1.5.5, carried in the Neutrino agent packages under the terms below.
+Corresponding source: https://github.com/rustdesk/rustdesk/tree/1.5.5
 
                     GNU AFFERO GENERAL PUBLIC LICENSE
                        Version 3, 19 November 2007

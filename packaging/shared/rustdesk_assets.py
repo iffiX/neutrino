@@ -25,7 +25,7 @@ from shared.download import read_url
 
 # The Flutter builds of one release. The same release publishes `-sciter`
 # assets of the old frontend, which are carried nowhere.
-RUSTDESK_VERSION = "1.4.9"
+RUSTDESK_VERSION = "1.5.5"
 RUSTDESK_URL = (
     "https://github.com/rustdesk/rustdesk/releases/download/"
     "{version}/rustdesk-{version}{suffix}"
@@ -33,23 +33,23 @@ RUSTDESK_URL = (
 RUSTDESK_ASSETS = {
     ("linux", "x86_64"): (
         "-x86_64.deb",
-        "7244ba47c40e804172044bfbe659467c54ce46554c98e78c8c0406f1d612fda3",  # scan: allow
+        "351ad84e10042e061170287ef5332c9fd8d2c8a41596441ea1fefbc452f4f26f",  # scan: allow
     ),
     ("linux", "aarch64"): (
         "-aarch64.deb",
-        "ce62c996f14d33f3bbe3a330e953644a44bace7f05885a7953f7395d69fb49c0",  # scan: allow
+        "3d9e5f106b7844a306f6b7041075c47510693b62b3aff3b37d69edb99e5d2520",  # scan: allow
     ),
     ("windows", "x86_64"): (
         "-x86_64.exe",
-        "eaedeb0088e687bf46f7c46a9c6ea5493ce51f3134dfd6acbedb47b5b9136274",  # scan: allow
+        "24102101febd3cecd44a31b015c36221bb21bd5369a580435252b43353888cd9",  # scan: allow
     ),
     ("darwin", "aarch64"): (
         "-aarch64.dmg",
-        "f7935597b247d42c8f2a2ed71176a9f5868018cd9e1a33b8096418a668c8caf0",  # scan: allow
+        "9ba7e31579d205f8e45aa2701f476f0bd42800f816a98167adec51202c98eb0a",  # scan: allow
     ),
     ("darwin", "x86_64"): (
         "-x86_64.dmg",
-        "fa1129a0635019f9c5841937942cc2b08be028a192f47c009edde7e53812904e",  # scan: allow
+        "394f9951c073bc5c6e26a99fe91da84f97287fb4ba933f626bd1afeb90a0120c",  # scan: allow
     ),
 }
 RUSTDESK_WINDOWS_BINARY_NAME = "rustdesk.exe"

@@ -81,7 +81,7 @@ PYTHON_SHA256 = {
 # out of the upstream package at build time and installed under
 # :data:`VENDOR_PREFIX`, so a device has the host from the install and
 # fetches nothing at runtime.
-RUSTDESK_VERSION = "1.4.9"
+RUSTDESK_VERSION = "1.5.5"
 RUSTDESK_URL = (
     "https://github.com/rustdesk/rustdesk/releases/download/"
     "{version}/rustdesk-{version}{suffix}"
@@ -91,27 +91,27 @@ RUSTDESK_URL = (
 RUSTDESK_ASSETS = {
     ("deb", "x86_64"): (
         "-x86_64.deb",
-        "7244ba47c40e804172044bfbe659467c54ce46554c98e78c8c0406f1d612fda3",  # scan: allow
+        "351ad84e10042e061170287ef5332c9fd8d2c8a41596441ea1fefbc452f4f26f",  # scan: allow
     ),
     ("deb", "aarch64"): (
         "-aarch64.deb",
-        "ce62c996f14d33f3bbe3a330e953644a44bace7f05885a7953f7395d69fb49c0",  # scan: allow
+        "3d9e5f106b7844a306f6b7041075c47510693b62b3aff3b37d69edb99e5d2520",  # scan: allow
     ),
     ("rpm", "x86_64"): (
         "-0.x86_64.rpm",
-        "eb1b053ac5b2f774f2271f7fbbfd2ea475899f7a55135c5e172bc54b9388f108",  # scan: allow
+        "0173b9749837c4a8cd6cf76de70788702d190189fbbb14b88cdcaf9ab3a5ca0e",  # scan: allow
     ),
     ("rpm", "aarch64"): (
         "-0.aarch64.rpm",
-        "3e523df7ceb6f3804b047a3cac797354c4bf46ec19f2d7ff5e198787003cb092",  # scan: allow
+        "f2795deb6851b77a5df725252b938e71d3fed99d381772a8ddc0c56151acebb1",  # scan: allow
     ),
     ("pkg", "x86_64"): (
         "-0-x86_64.pkg.tar.zst",
-        "679760e1a1f1b930529069edfaec219afa16b5efe44c1bc593cede0e65576c11",  # scan: allow
+        "f77ae8e958b41cc395b74c5f64536761e961cb19c421642fae3fd443045a3501",  # scan: allow
     ),
 }
 # Where what the agent packages vendor is installed. Under /usr because
-# RustDesk 1.4.9 answers `--password` only when its own `is_installed()`
+# RustDesk 1.5.5 answers `--password` only when its own `is_installed()`
 # holds, and that reads the prefix of `current_exe`: anywhere else the call
 # is refused with "Installation and administrative privileges required!".
 # `current_exe` resolves symlinks, so a link from /usr into another prefix
@@ -124,6 +124,11 @@ RUSTDESK_VENDOR_DIR = VENDOR_PREFIX / "rustdesk"
 # and is not carried.
 RUSTDESK_UPSTREAM_DIR = "usr/share/rustdesk"
 RUSTDESK_BINARY_NAME = "rustdesk"
+# The library RustDesk reads the screen from the kernel with, under the name
+# its service loads, and where the copy carries it: the agent links upstream's
+# path to it while the share is on.
+RUSTDESK_UPSTREAM_DRM_LIBRARY = "usr/lib/rustdesk/libdrmtap.so.0"
+RUSTDESK_DRM_LIBRARY = "lib/libdrmtap.so.0"
 # RustDesk finds its own files through ``current_exe``, but some of its paths
 # still assume the name on PATH.
 # The unit the agent's packages before the Remote desktop module installed
@@ -144,6 +149,8 @@ GO_ARCHITECTURES = {"x86_64": "amd64", "aarch64": "arm64"}
 # in the repository's own ``licenses/``: RustDesk's, and the notice of the Go
 # modules compiled into the two Go programs.
 CARRIED_LICENSES = ("rustdesk.txt", "go_notices.txt")
+# The Linux packages also carry RustDesk's display library.
+LINUX_CARRIED_LICENSES = CARRIED_LICENSES + ("libdrmtap.txt",)
 
 # What each packaging format calls the machine, mapped to what the interpreter
 # release calls it. 32-bit ARM is not on the list: no interpreter is published
@@ -319,8 +326,9 @@ def stage_rustdesk(tree: Path, architecture: str, kind: str) -> None:
 
     The upstream package is fetched and opened here, and only its host
     directory is carried: the binary, its libraries and its data, under
-    :data:`VENDOR_PREFIX`. Nothing on PATH names it and no unit runs it: the
-    agent registers it when the hub's Remote desktop switch is on.
+    :data:`VENDOR_PREFIX`, with the display library beside the libraries.
+    Nothing on PATH names it and no unit runs it: the agent registers it when
+    the hub's Remote desktop switch is on.
 
     Args:
         tree: The staging directory standing in for the filesystem root.
@@ -329,7 +337,8 @@ def stage_rustdesk(tree: Path, architecture: str, kind: str) -> None:
 
     Raises:
         SystemExit: When there is no asset pinned for the machine, when what
-            arrived is not what was pinned, or when it carries no host.
+            arrived is not what was pinned, or when it carries no host or no
+            display library.
     """
     machine = machine_name(architecture)
     asset = RUSTDESK_ASSETS.get((kind, machine))
@@ -355,8 +364,12 @@ def stage_rustdesk(tree: Path, architecture: str, kind: str) -> None:
             raise SystemExit(
                 f"{url} carries no {RUSTDESK_UPSTREAM_DIR}/{RUSTDESK_BINARY_NAME}"
             )
+        library = opened / RUSTDESK_UPSTREAM_DRM_LIBRARY
+        if not library.is_file():
+            raise SystemExit(f"{url} carries no {RUSTDESK_UPSTREAM_DRM_LIBRARY}")
         staged.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(carried, staged)
+        shutil.copyfile(library, staged / RUSTDESK_DRM_LIBRARY)
 
 
 def go_target(system: str, architecture: str) -> str:
@@ -431,7 +444,7 @@ def stage_licenses(tree: Path) -> None:
     """
     destination = tree / "usr/share/doc" / PACKAGE_NAME / "licenses"
     destination.mkdir(parents=True, exist_ok=True)
-    for name in CARRIED_LICENSES:
+    for name in LINUX_CARRIED_LICENSES:
         source = REPO_ROOT / "licenses" / name
         if not source.is_file():
             raise SystemExit(
@@ -701,7 +714,15 @@ def _unpack_package(package: Path, into: Path, kind: str) -> None:
         return
     if kind == "pkg":
         _run_tool(
-            ["bsdtar", "-xf", str(package), "-C", str(into), RUSTDESK_UPSTREAM_DIR],
+            [
+                "bsdtar",
+                "-xf",
+                str(package),
+                "-C",
+                str(into),
+                RUSTDESK_UPSTREAM_DIR,
+                str(Path(RUSTDESK_UPSTREAM_DRM_LIBRARY).parent),
+            ],
             into,
         )
         return
