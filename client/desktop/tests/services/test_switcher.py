@@ -1038,6 +1038,23 @@ def test_a_tool_the_state_no_longer_names_is_switched_back_alone(tmp_path):
     assert cc_switch.current["codex"] == "neutrino"
 
 
+def test_antigravity_s_provider_goes_in_as_openai_chat(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+
+    activate(switcher, {"agy": {"model": "m1"}})
+
+    assert "--api-format=openai_chat" in cc_switch.added["agy"]
+    assert "--base-url=" + HUB in cc_switch.added["agy"]
+    live = json.loads(session.files["/home/ann/.gemini/config/config.json"])
+    assert live["wireProtocol"] == "openai"
+    assert switcher.read_record("agy")["added"]["flags"] == [
+        "--model=m1",
+        "--api-format=openai_chat",
+    ]
+    assert "--api-format=openai_chat" not in cc_switch.added.get("codex", ())
+
+
 def test_a_hub_provider_with_nothing_to_go_to_is_forgotten(tmp_path):
     cc_switch = FakeCcSwitch(current="")
     switcher, session = switcher_for(tmp_path, cc_switch)

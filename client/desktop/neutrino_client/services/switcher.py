@@ -257,10 +257,15 @@ CODEX_WINDOW_KEY = "model_context_window"
 CLAUDE_WINDOW_VARIABLE = "CLAUDE_CODE_MAX_CONTEXT_TOKENS"
 CLAUDE_WINDOW_KEY = "max_context_tokens"
 CLAUDE_OWN_PREFIX = "claude-"
-# The gateway serves the OpenAI API under ``/v1``; these tools speak
-# Anthropic's or Google's protocol at the address itself.
+# The gateway serves the OpenAI API under ``/v1``; these tools add their
+# protocol's own path to the address.
 ENDPOINT_SUFFIX = "/v1"
 BARE_ENDPOINT_APPS = ("claude", "claude_desktop", "gemini", "agy")
+# The API format cc-switch writes a tool's provider in, where its default is
+# not the one wanted: Antigravity CLI's ``openai_chat`` is ``wireProtocol``
+# ``openai`` in its ``config.json``.
+API_FORMAT_FLAG = "--api-format"
+API_FORMATS = {"agy": "openai_chat"}
 
 # The keys a tool's own file holds that belong to the provider, not to the
 # person: cc-switch's common snippet would carry them onto the hub and back.
@@ -411,6 +416,23 @@ def model_flags(app: str, config: dict) -> list:
     model = str(config.get("model", "") or "")
     if model:
         flags.append("--model=" + model)
+    return flags
+
+
+def provider_flags(app: str, config: dict) -> list:
+    """The provider-add flags after the endpoint and the key.
+
+    Args:
+        app: Which tool.
+        config: The tool's choices.
+
+    Returns:
+        The model flags, then ``--api-format`` for a tool whose provider
+        cc-switch writes in another format than its default.
+    """
+    flags = model_flags(app, config)
+    if app in API_FORMATS:
+        flags.append(API_FORMAT_FLAG + "=" + API_FORMATS[app])
     return flags
 
 
@@ -734,7 +756,7 @@ def wanted(
     settings = {
         "base_url": endpoint_for(app, base_url),
         "key_digest": hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:16],
-        "flags": model_flags(app, config),
+        "flags": provider_flags(app, config),
         "effort": str(config.get(CODEX_EFFORT_KEY, "") or "") if app == "codex" else "",
     }
     if app == "codex":
@@ -1213,7 +1235,7 @@ class ClientToolSwitcher:
                 "--base-url=" + endpoint_for(app, base_url),
                 "--api-key=" + api_key,
             ]
-            arguments += model_flags(app, config)
+            arguments += provider_flags(app, config)
             if app in SWITCHER_COMMON_APPS and self._common_snippet(app):
                 arguments.append("--common-config")
         directory = self._dir(app)
