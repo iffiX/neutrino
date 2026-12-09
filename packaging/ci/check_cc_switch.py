@@ -139,7 +139,9 @@ def main() -> int:
     parser.add_argument("archive", help="a cc-switch-headless archive")
     parser.add_argument("--run-dir", default="", help="keep the run here")
     arguments = parser.parse_args()
-    run_dir = Path(arguments.run_dir or tempfile.mkdtemp(prefix="cc_switch_check_"))
+    run_dir = Path(
+        arguments.run_dir or tempfile.mkdtemp(prefix="cc_switch_check_")
+    ).absolute()
     if run_dir.exists():
         shutil.rmtree(run_dir)
     run_dir.mkdir(parents=True)
