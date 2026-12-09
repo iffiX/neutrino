@@ -104,6 +104,10 @@ hub's provider, Codex's `model_context_window` and Claude Code's
 `CLAUDE_CODE_MAX_CONTEXT_TOKENS` ([hub_components/ai.md](../hub_components/ai.md),
 "Each model's context length"). A tool whose record already
 carries the wanted settings, the lengths among them, is not run again.
+On Windows every cc-switch run of one account's switch or switch back
+happens in one session of the account, one scheduled task under its login
+that runs the commands one after another ([../agent.md](../agent.md), "The
+platform layer").
 
 Each tool is switched on its own. A tool that fails is put back and named in
 the account's `switch_failed`; the tools switched beside it stay on the hub.
@@ -254,7 +258,7 @@ first step to its last: the file `ai_tools/.locks/<account>` under the state
 root, locked with `flock` on Linux and macOS and `msvcrt.locking` on
 Windows, so the service and a `nagent leave` or `nagent service uninstall`
 never run cc-switch for one account at once, nor replace each other's
-one-shot task on Windows. A run that finds the lock held waits up to five
+task on Windows. A run that finds the lock held waits up to five
 minutes and then fails as `switch_failed` with the detail `another run holds
 the account`, and since the system frees a lock when its process ends, a
 file a killed process left behind blocks no one. Holding the lock, the agent

@@ -291,9 +291,11 @@ overrides both, which is what makes a second instance testable. Details of the f
                             and run by every account
         run_as/             Windows only: per account, SYSTEM's folder the
                             account reads, the script and input of one
-                            one-shot task, and out/ under it, made afresh
-                            for each run, the output and exit code the
-                            account writes; removed once the task ends
+                            one-shot task, or a session's session.ps1 and
+                            each command's numbered script and input, and
+                            out/ under it, made afresh for each task, the
+                            output and exit code the account writes;
+                            removed once the task ends
         ssh_server/         run/<account>/, what each instance reads: its
                             own instance_host_key, its authorized key and
                             path_folders, root's, which the account reads
@@ -384,9 +386,9 @@ down which units those were, so handing the machine back starts exactly
 those. Losing the file costs one `systemctl unmask` by hand.
 
 `agent/run_as/<account>/out/` is the one place under the agent's state an
-account writes: SYSTEM makes it afresh for each run and its access list,
+account writes: SYSTEM makes it afresh for each task and its access list,
 set whole on its handle, grants that account modify, so the account's
-one-shot task can write its output and exit code there. `run_as/<account>/`
+task can write each command's output and exit code there. `run_as/<account>/`
 above it is SYSTEM's, its access list set the same way, and the account
 reads its script and input there and changes nothing. SYSTEM reads and
 removes what `out/` holds only acting as the account, and removes `out/`

@@ -672,7 +672,7 @@ what follows them").
 | | On a person's computer | On a managed machine |
 | --- | --- | --- |
 | Who runs the steps | the client | the agent |
-| As whom | the person, in their own session | each account the hub names, never root or SYSTEM: `runuser -u <account> --` on Linux, a process with the account's uid and groups on macOS, a one-shot scheduled task under the account's login on Windows ([../agent/ai_tools.md](../agent/ai_tools.md)) |
+| As whom | the person, in their own session | each account the hub names, never root or SYSTEM: `runuser -u <account> --` on Linux, a process with the account's uid and groups on macOS, on Windows one scheduled task under the account's login for each account's switch ([../agent/ai_tools.md](../agent/ai_tools.md)) |
 | The tools | each row on in the **Configure** dialog | each row on in the account's form, sent in the state with its own choices |
 | DeepSeek Harness | one more tool of cc-switch | the DeepSeek Harness module's own hook |
 | The endpoint | `http://127.0.0.1:<local-port><path>`, the client's forward | `http://127.0.0.1:8317`, the agent's own forward, which relays each connection to the hub over the agent's channel ([../agent.md](../agent.md), "The AI gateway forward"); on the hub's own machine `http://127.0.0.1:<listen-port>`, the gateway itself |
