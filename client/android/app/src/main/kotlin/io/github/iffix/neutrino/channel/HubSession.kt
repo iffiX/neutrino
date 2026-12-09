@@ -748,7 +748,11 @@ class HubSession(
 
     private fun takeState(state: ChannelClientState) {
         stateHash = state.hash
-        val isNewUrls = state.urls.isNotEmpty() && state.urls.toSet() != current.value.binding.gatewayUrls.toSet()
+        val known = current.value.binding
+        val isNewUrls = state.urls.isNotEmpty() && state.urls.toSet() != known.gatewayUrls.toSet()
+        val isNewServers = state.sshRelayUrl != known.sshRelayUrl ||
+            state.sakurafrpUrl != known.sakurafrpUrl ||
+            state.openfrpUrl != known.openfrpUrl
         note { binding ->
             binding.copy(
                 gatewayUrls = state.urls.ifEmpty { binding.gatewayUrls },
@@ -771,7 +775,7 @@ class HubSession(
                 isPanelAllowed = state.isPanelAllowed,
             )
         }
-        if (isNewUrls) networkChanged()
+        if (isNewUrls || isNewServers) networkChanged()
     }
 
     private fun report(isRefresh: Boolean = false): Boolean =

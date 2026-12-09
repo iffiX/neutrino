@@ -275,6 +275,31 @@ class HubSessionTest {
     }
 
     @Test
+    fun aStateNamingANewServerAddressStartsARoundAndOneWithNothingNewDoesNot() {
+        val (session, _) = session(binding = Samples.binding.copy(gatewayUrls = listOf(lanUrl, relayUrl)))
+        assertTrue(candidatesOf(connected(session)).contains(relayUrl to "lan"))
+        fake.nextFrame("report")
+        val state = buildJsonObject {
+            put("type", "state")
+            put("hash", "h10")
+            put(
+                "urls",
+                buildJsonArray {
+                    add(lanUrl)
+                    add(relayUrl)
+                },
+            )
+            put("ssh_relay_url", relayUrl)
+        }
+        fake.frame("b1", state)
+        val dial = fake.nextCommand("dial") ?: error("no dial")
+        assertTrue(candidatesOf(dial).contains(relayUrl to "ssh_relay"))
+        assertTrue(fake.nextCommand("round") != null)
+        fake.frame("b1", state)
+        assertNull(fake.nextCommand("round", 1))
+    }
+
+    @Test
     fun aRelayAddressTheBindingKeepsIsRankedBeforeAnyState() {
         session(binding = Samples.binding.copy(gatewayUrls = listOf(lanUrl, relayUrl), sshRelayUrl = relayUrl))
         val dial = fake.nextCommand("dial") ?: error("no dial")
