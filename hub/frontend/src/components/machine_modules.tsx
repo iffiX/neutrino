@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 
 import { apiGet, apiPath, apiPost, describeError } from "../api_client";
 import { codeParams } from "../code_params";
-import { AyakaleafPanels } from "./ayakaleaf_panels";
 import { ComfyuiPanels } from "./comfyui_panels";
 import { ContainersAccountModal } from "./containers_account_modal";
 import { ContainersPanels } from "./containers_panels";
@@ -192,14 +191,6 @@ const MODULE_PANELS: Record<string, (target: PanelTarget) => ReactNode> = {
       deviceId={target.deviceId}
       basePath={target.basePath}
       blockedHint={target.blockedHint}
-    />
-  ),
-  ayakaleaf: (target) => (
-    <AyakaleafPanels
-      deviceId={target.deviceId}
-      basePath={target.basePath}
-      blockedHint={target.blockedHint}
-      want={target.want}
     />
   ),
 };

@@ -39,7 +39,6 @@ PANEL_BARS = {
         't("ui.containers.mirrors_apply_hint")',
         't("ui.containers.containers_apply_hint")',
     ],
-    "ayakaleaf_panels.tsx": ['t("ui.ayakaleaf.model_hint")'],
     "ollama_settings.tsx": ['t("ui.ollama.settings_apply_hint")'],
     "comfyui_settings.tsx": ['t("ui.comfyui.settings_apply_hint")'],
 }
@@ -183,17 +182,11 @@ def test_configure_on_any_module_opens_its_panel_and_posts_no_start():
     assert '"configure"' not in flat(page).split("const PRESSED_STATES")[1][:200]
 
 
-def test_a_new_ayakaleaf_model_waits_for_running_only_under_running():
-    panel = flat(source("ayakaleaf_panels.tsx"))
+def test_the_ayakaleaf_tab_has_no_panel():
+    page = flat(source("machine_modules.tsx"))
 
-    assert "const isRestarted = want === WANT_RUNNING;" in panel
-    assert (
-        "if (isRestarted) { setWait({ at: Date.now(), hasLeftRunning: false }); }"
-        in panel
-    )
-    assert (
-        'warning={isRestarted ? t("ui.ayakaleaf.apply_warning") : undefined}' in panel
-    )
+    assert not (COMPONENTS_DIR / "ayakaleaf_panels.tsx").exists()
+    assert "AyakaleafPanels" not in page
 
 
 @pytest.mark.parametrize(

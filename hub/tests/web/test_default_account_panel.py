@@ -74,7 +74,6 @@ MODULE_BAR_FILES = (
     "gitea_panels.tsx",
     "remote_desktop_panels.tsx",
     "ollama_settings.tsx",
-    "ayakaleaf_panels.tsx",
     "containers_panels.tsx",
     "containers_run_settings.tsx",
 )
@@ -235,7 +234,8 @@ def test_the_first_account_s_save_asks_first():
     assert 'body: t("ui.accounts.default_body", { account: name }),' in ask
     assert 'confirmLabel: t("ui.accounts.make_default"),' in ask
     assert "onConfirm: () => void save()," in ask
-    assert "disabled={!isReady} onClick={askSave}" in form
+    assert "isApplyDisabled={!isReady}" in form
+    assert "onApply={askSave}" in form
     assert "{confirm.modal}" in form
 
 

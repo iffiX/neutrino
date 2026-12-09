@@ -150,7 +150,10 @@ def test_ui_behavior_draws_the_tab_as_these_check():
     assert (
         "`state.ai_tools_switched_back` for an account the machine has not " "reported"
     ) in text
-    assert "read with the account's switch, `is_ai_tools_enabled`" in text
+    assert (
+        "read with the module's own tool row of the account, `is_ai_tools_enabled` "
+        "on the module's row"
+    ) in text
     assert (
         "| The version line | shown while the module's own copy is on the machine;"
     ) in text
@@ -303,8 +306,9 @@ def test_the_ai_tools_state_reads_as_its_row_under_available_accounts():
     assert 'from "../ai_tools_words"' in instances
     assert 'from "../ai_tools_words"' in accounts
     assert (
-        "label={aiToolsWords( account.account, account.ai_tools, "
-        "account.is_ai_tools_enabled, )}"
+        "{hasSwitchedToolOn(account.tool_configs) && ( <StatusDot "
+        'tone={AI_TOOLS_TONES[account.ai_tools.state] ?? "idle"} '
+        "label={aiToolsWords( account.account, account.ai_tools, true, )} />"
     ) in accounts
     assert (
         '<span className="instances_row_tools"> '

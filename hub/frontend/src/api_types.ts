@@ -1576,9 +1576,27 @@ export interface ModuleAutoUpdateSetRequest {
 
 // --- Available accounts ---
 
-/** A tool's choices: Claude's slots, Codex's model and effort, Gemini's and
- * OpenCode's model. */
-export type AiToolConfigs = Record<string, Record<string, string>>;
+/** One AI tools row of an account: whether it is on and its choices, each
+ * left out for the gateway's default. */
+export interface AiToolRow {
+  is_enabled: boolean;
+  /** Every tool's model but Claude Code's. */
+  model?: string;
+  /** Codex's reasoning effort. */
+  model_reasoning_effort?: string;
+  /** Claude Code's four slots. */
+  default?: string;
+  opus?: string;
+  sonnet?: string;
+  haiku?: string;
+}
+
+/** A choice of an AI tools row. */
+export type AiToolChoice = Exclude<keyof AiToolRow, "is_enabled">;
+
+/** An account's AI tools rows by key: every coding agent tool and every
+ * other app, in the order the hub keeps. */
+export type AiToolConfigs = Record<string, AiToolRow>;
 
 /** An account's last AI tools result, as the machine reported it. */
 export interface AccountAiToolsView {
@@ -1597,7 +1615,6 @@ export interface AvailableAccountView {
   share_path: string;
   /** Empty for the account's login shell. */
   shell_path: string;
-  is_ai_tools_enabled: boolean;
   tool_configs: AiToolConfigs;
   /** The modules that enable it. */
   modules: string[];
@@ -1616,6 +1633,9 @@ export interface AccountListView {
   default_account: string;
   /** In the order they were added. */
   accounts: AvailableAccountView[];
+  /** The Other apps rows the default account lists: Hermes WebUI, Ayakaleaf
+   * and AstrBot while their modules are installed. */
+  other_apps: string[];
   system_accounts: SystemAccountView[];
   platform_os: string;
   /** The names the gateway serves, for the model pickers. */
@@ -1631,7 +1651,6 @@ export interface AccountSetRequest {
   password: string;
   share_path: string;
   shell_path: string;
-  is_ai_tools_enabled: boolean;
   tool_configs: AiToolConfigs;
 }
 
@@ -1659,8 +1678,8 @@ export interface EnabledAccountView {
   /** A command line program's: the account's last AI tools result; null on
    * every other module. */
   ai_tools?: AccountAiToolsView | null;
-  /** A command line program's: the account's AI tools switch; null on every
-   * other module. */
+  /** A command line program's: the account's row of the program's own
+   * tool; null on every other module. */
   is_ai_tools_enabled?: boolean | null;
 }
 
@@ -2255,29 +2274,17 @@ export interface ComfyuiDeviceView extends ModuleDeviceState {
   models_dir: string;
 }
 
-/** One machine's Ayakaleaf: the forwarder's port, the AI model and where the
- * module stands. */
+/** One machine's Ayakaleaf: the forwarder's port and where the module
+ * stands. */
 export interface AyakaleafDeviceView extends ModuleDeviceState {
   device_id: string;
   host: string;
   /** The forwarder's port as the machine reports it. */
   port: number;
-  /** The tab's AI model; empty for the gateway's default model. */
-  model: string;
-  /** The names the gateway serves, for the picker. */
-  models: string[];
-  is_gateway_serving: boolean;
   /** The version the machine reports; empty before it reports one. */
   version: string;
   /** What the machine last reported: `{version, port, guests}`. */
   details: Record<string, unknown>;
-}
-
-/** The AI model Ayakaleaf's app uses on one machine; empty for the gateway's
- * first. */
-export interface AyakaleafModelUpdate {
-  device_id: string;
-  model: string;
 }
 
 export interface GiteaConfigUpdate {

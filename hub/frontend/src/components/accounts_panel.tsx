@@ -4,6 +4,7 @@ import { AccountForm } from "./account_form";
 import { ErrorPanel } from "./error_panel";
 import { Icon } from "./icon";
 import { StatusDot } from "./status_dot";
+import { hasSwitchedToolOn } from "../ai_tool_rows";
 import { AI_TOOLS_TONES, aiToolsWords } from "../ai_tools_words";
 import { apiPath, apiPost, describeError } from "../api_client";
 import { codeParams } from "../code_params";
@@ -25,7 +26,7 @@ import "./accounts_panel.css";
  *
  * **Add** opens the inline form under the list, lit with the accent frame;
  * **Edit** opens the same form in the row's place. A row is the account's
- * name and, while its AI tools switch is on, the machine's last result as a
+ * name and, while one of its tools is on, the machine's last result as a
  * dot and a word. **Remove** asks first, naming the modules that lose the
  * account. The default account's row carries the Default chip and **Edit**
  * alone. Each write acts at once.
@@ -150,13 +151,13 @@ export function AccountsPanel({ deviceId, isEditable }: AccountsPanelProps) {
                     {account.account === view.default_account && (
                       <span className="badge">{t("ui.accounts.default")}</span>
                     )}
-                    {account.is_ai_tools_enabled && (
+                    {hasSwitchedToolOn(account.tool_configs) && (
                       <StatusDot
                         tone={AI_TOOLS_TONES[account.ai_tools.state] ?? "idle"}
                         label={aiToolsWords(
                           account.account,
                           account.ai_tools,
-                          account.is_ai_tools_enabled,
+                          true,
                         )}
                       />
                     )}
