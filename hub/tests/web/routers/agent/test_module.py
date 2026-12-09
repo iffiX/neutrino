@@ -2071,10 +2071,10 @@ def test_the_catalog_sends_a_card_only_for_a_module_with_a_manifest(api, monkeyp
         device_modules,
         "read_module_catalog",
         lambda: {
-            "categories": ["code"],
+            "categories": ["ai_editor"],
             "modules": [
-                {"name": "fakedesk", "category": "code"},
-                {"name": "unbuilt", "category": "code"},
+                {"name": "fakedesk", "category": "ai_editor"},
+                {"name": "unbuilt", "category": "ai_editor"},
             ],
         },
     )

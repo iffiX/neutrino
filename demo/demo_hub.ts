@@ -1465,16 +1465,22 @@ export class DemoHub {
     const device = this.device(deviceId);
     return {
       categories: DEMO_MODULE_CATEGORIES,
-      modules: DEMO_MODULES.map((spec) => ({
-        name: spec.name,
-        title: spec.title,
-        category: spec.category,
-        is_supported: true,
-        is_carried: spec.isCarried,
-        is_shown: device.modules[spec.name]?.isShown ?? false,
-        state: device.modules[spec.name]?.state ?? "absent",
-        requires: spec.requires,
-      })),
+      modules: [...DEMO_MODULES]
+        .sort(
+          (one, other) =>
+            DEMO_MODULE_CATEGORIES.indexOf(one.category) -
+            DEMO_MODULE_CATEGORIES.indexOf(other.category),
+        )
+        .map((spec) => ({
+          name: spec.name,
+          title: spec.title,
+          category: spec.category,
+          is_supported: true,
+          is_carried: spec.isCarried,
+          is_shown: device.modules[spec.name]?.isShown ?? false,
+          state: device.modules[spec.name]?.state ?? "absent",
+          requires: spec.requires,
+        })),
     };
   }
 

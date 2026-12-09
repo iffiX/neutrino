@@ -1,8 +1,8 @@
 """The command line programs' words and catalog entries, held against the standard.
 
-What these pin: Codex, Claude Code and OpenCode are one catalog entry each in the
-``code`` category, where the one ``ai_cli`` entry stood, and its words are
-gone in both languages; each title is the fixed name; and every key of
+What these pin: Codex, Claude Code and OpenCode are one catalog entry each,
+the first three of the ``ai_agent`` category, the one ``ai_cli`` entry and
+its words gone in both languages; each title is the fixed name; and every key of
 ui_text.md's "The command line programs' words" says in both languages what
 the standard writes, the ``ui.*`` keys in ``modules.json`` and the
 ``code.*`` keys in ``codes.json``; the words of the read of a person's copy
@@ -56,16 +56,15 @@ def standard_rows() -> dict:
     return rows
 
 
-def test_each_program_is_one_entry_of_the_code_category_where_ai_cli_stood():
+def test_each_program_is_one_of_the_first_entries_of_the_ai_agent_category():
     catalog = json.loads(DEVICE_MODULE_CATALOG_PATH.read_text(encoding="utf-8"))
     names = [item["name"] for item in catalog["modules"]]
-    categories = {item["name"]: item["category"] for item in catalog["modules"]}
+    agents = [
+        item["name"] for item in catalog["modules"] if item["category"] == "ai_agent"
+    ]
 
     assert "ai_cli" not in names
-    assert names[names.index("hermes_webui") + 1 :][:3] == list(PROGRAMS)
-    assert {name: categories[name] for name in PROGRAMS} == dict.fromkeys(
-        PROGRAMS, "code"
-    )
+    assert sorted(agents[:3]) == sorted(PROGRAMS)
 
 
 @pytest.mark.parametrize("language", LANGUAGES)

@@ -13,12 +13,18 @@ export const DEMO_ACCOUNT = "xiaoming";
 
 /** The catalog's activity filters, in their order. */
 export const DEMO_MODULE_CATEGORIES = [
-  "code",
-  "paper",
-  "notes",
-  "files",
-  "remote",
-  "other",
+  "ai_agent",
+  "ai_harness",
+  "ai_assistant",
+  "ai_chatbot",
+  "ai_local_model",
+  "ai_image_video",
+  "ai_editor",
+  "ai_paper",
+  "ai_notes",
+  "code_hosting",
+  "system_access",
+  "containers",
 ];
 
 /** The page a module publishes. */
@@ -74,7 +80,7 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
   {
     name: "terminal",
     title: "Terminal",
-    category: "code",
+    category: "system_access",
     method: "agent",
     version: "",
     isCarried: true,
@@ -87,7 +93,7 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
   {
     name: "ssh_server",
     title: "SSH server",
-    category: "code",
+    category: "system_access",
     method: "agent",
     version: "",
     isCarried: true,
@@ -100,7 +106,7 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
   {
     name: "remote_desktop",
     title: "Remote desktop",
-    category: "remote",
+    category: "system_access",
     method: "agent",
     version: "",
     isCarried: true,
@@ -113,7 +119,7 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
   {
     name: "samba",
     title: "File share",
-    category: "files",
+    category: "system_access",
     method: "system",
     methodByOs: { windows: "builtin", darwin: "builtin" },
     version: "4.19.5",
@@ -130,7 +136,7 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
   {
     name: "gitea",
     title: "Gitea",
-    category: "code",
+    category: "code_hosting",
     method: "hub",
     version: "1.24.6",
     isCarried: false,
@@ -158,7 +164,7 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
   {
     name: "ollama",
     title: "Ollama",
-    category: "code",
+    category: "ai_local_model",
     method: "hub",
     version: "0.40.16",
     isCarried: false,
@@ -178,7 +184,7 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
   {
     name: "comfyui",
     title: "ComfyUI",
-    category: "other",
+    category: "ai_image_video",
     method: "hub",
     version: "0.46.0",
     isCarried: false,
@@ -209,7 +215,7 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
   {
     name: "vscode",
     title: "VS Code",
-    category: "code",
+    category: "ai_editor",
     method: "hub",
     version: "1.105.1",
     isCarried: false,
@@ -237,7 +243,7 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
   {
     name: "code_server",
     title: "code-server",
-    category: "code",
+    category: "ai_editor",
     method: "hub",
     version: "4.104.3",
     isCarried: false,
@@ -265,7 +271,7 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
   {
     name: "cloudcli",
     title: "CloudCLI",
-    category: "code",
+    category: "ai_harness",
     method: "hub",
     version: "1.8.4",
     isCarried: false,
@@ -293,7 +299,7 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
   {
     name: "codeg",
     title: "Codeg",
-    category: "code",
+    category: "ai_harness",
     method: "hub",
     version: "0.49.0",
     isCarried: false,
@@ -321,7 +327,7 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
   {
     name: "dsh",
     title: "DeepSeek Harness",
-    category: "code",
+    category: "ai_agent",
     method: "hub",
     version: "0.2.2-rc.5",
     isCarried: false,
@@ -350,7 +356,7 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
   {
     name: "opencode",
     title: "OpenCode",
-    category: "code",
+    category: "ai_agent",
     method: "hub",
     version: "2.4.2",
     isCarried: false,
@@ -371,7 +377,7 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
   {
     name: "siyuan",
     title: "SiYuan",
-    category: "notes",
+    category: "ai_notes",
     method: "hub",
     version: "3.3.5",
     isCarried: false,
@@ -399,7 +405,7 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
   {
     name: "podman",
     title: "Containers",
-    category: "other",
+    category: "containers",
     method: "system",
     methodByOs: { windows: "hub", darwin: "hub" },
     version: "5.6.2",
@@ -416,7 +422,7 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
   {
     name: "hermes_webui",
     title: "Hermes WebUI",
-    category: "code",
+    category: "ai_assistant",
     method: "container",
     version: "0.4.1",
     isCarried: false,
@@ -446,7 +452,7 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
   {
     name: "ayakaleaf",
     title: "Ayakaleaf",
-    category: "paper",
+    category: "ai_paper",
     method: "container",
     version: "2.1.0",
     isCarried: false,
@@ -479,7 +485,7 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
   {
     name: "astrbot",
     title: "AstrBot",
-    category: "other",
+    category: "ai_chatbot",
     method: "container",
     version: "4.29.4",
     isCarried: false,
