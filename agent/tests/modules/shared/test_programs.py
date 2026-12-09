@@ -17,9 +17,10 @@ import subprocess
 
 import pytest
 
-from neutrino_agent.exceptions import ModuleApplyError
+from neutrino_agent.exceptions import ModuleApplyError, ModuleInstallPending
 from neutrino_agent.modules.claude_code.hooks import ClaudeCodeHooks
 from neutrino_agent.modules.codex.hooks import CodexHooks
+from neutrino_agent.modules.grok_build.hooks import GrokBuildHooks
 from neutrino_agent.modules.opencode.hooks import OpencodeHooks
 from neutrino_agent.modules.shared.account_service import (
     AccountEntry,
@@ -650,3 +651,80 @@ def test_the_details_name_the_module_copy_s_version(tmp_path):
     module_copy(runner)
 
     assert runner.details({})["version"] == "2.1.311"
+
+
+# --- a program npm installs into each account ---
+
+
+def npm_runner(tmp_path):
+    """Grok Build's runner, its Node.js unpacked and its npm faked."""
+    runner, platform = runner_for(tmp_path, hooks=GrokBuildHooks)
+    node = os.path.join(runner.module_dir, "node", "bin", "node")
+    os.makedirs(os.path.dirname(node), exist_ok=True)
+    open(node, "w").close()
+    runner.take_recipe(
+        {
+            "runner": "grok_build",
+            "method": "hub",
+            "params": {
+                "version": "1.0.106",
+                "artifacts": [
+                    {"name": "node", "kind": "tar_gz", "directory": "node"},
+                    {
+                        "name": "grok_build",
+                        "kind": "npm",
+                        "package": "@xai-official/grok",
+                    },
+                ],
+            },
+        }
+    )
+    return runner, platform
+
+
+def test_an_npm_program_plans_npm_before_each_account_step(tmp_path):
+    runner, _platform = npm_runner(tmp_path)
+
+    steps = runner.configure_steps(
+        {"accounts": [{"account": "ann"}, {"account": "bob"}]}, "running", []
+    )
+
+    assert [(step.name, step.params) for step in steps] == [
+        ("configure", {}),
+        ("npm", {"account": "ann"}),
+        ("account", {"account": "ann"}),
+        ("npm", {"account": "bob"}),
+        ("account", {"account": "bob"}),
+    ]
+    assert runner.program_path.endswith(os.path.join("node", "bin", "node"))
+    assert runner.has_module_copy()
+
+
+def test_an_npm_step_waits_while_the_account_s_install_runs(tmp_path, monkeypatch):
+    runner, _platform = npm_runner(tmp_path)
+    installer = runner._installer
+
+    def prepare(parsed, item, entry):
+        installer.installing = frozenset({item.account})
+        return []
+
+    monkeypatch.setattr(installer, "prepare", prepare)
+    runner.take_config(CONFIG)
+
+    with pytest.raises(ModuleInstallPending):
+        runner.configure_steps(CONFIG, "running", [])[1].run(None)
+    assert runner.is_installing()
+
+
+def test_an_npm_program_s_launcher_starts_the_account_s_own_copy(tmp_path):
+    runner, _platform = npm_runner(tmp_path)
+    runner.take_config(CONFIG)
+
+    runner.configure_steps(CONFIG, "running", [])[0].run(None)
+
+    with open(runner.launcher_path, encoding="utf-8") as stream:
+        lines = stream.read().splitlines()
+    assert lines[-1] == (
+        'exec "$HOME/.local/share/neutrino/agent/grok_build/grok_home/bin/grok" "$@"'
+    )
+    assert "GROK_DISABLE_AUTOUPDATER=1" in lines

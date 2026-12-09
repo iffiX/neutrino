@@ -95,12 +95,15 @@ from neutrino_agent.modules.claude_code.hooks import ClaudeCodeHooks
 from neutrino_agent.modules.cloudcli.hooks import CloudcliHooks
 from neutrino_agent.modules.dsh.hooks import DshHooks
 from neutrino_agent.modules.code_server.hooks import CodeServerHooks
+from neutrino_agent.modules.codebuddy_code.hooks import CodebuddyCodeHooks
 from neutrino_agent.modules.codeg.hooks import CodegHooks
 from neutrino_agent.modules.codex.hooks import CodexHooks
 from neutrino_agent.modules.gitea.runner import GiteaModuleRunner
+from neutrino_agent.modules.grok_build.hooks import GrokBuildHooks
 from neutrino_agent.modules.hermes_webui.constants import HERMES_WEBUI_NAME
 from neutrino_agent.modules.hermes_webui.hooks import HermesWebuiHooks
 from neutrino_agent.modules.comfyui.runner import ComfyuiModuleRunner
+from neutrino_agent.modules.minimax_code.hooks import MinimaxCodeHooks
 from neutrino_agent.modules.ollama.runner import OllamaModuleRunner
 from neutrino_agent.modules.opencode.hooks import OpencodeHooks
 from neutrino_agent.modules.podman.container_runner import (
@@ -109,6 +112,7 @@ from neutrino_agent.modules.podman.container_runner import (
 )
 from neutrino_agent.modules.podman.machine_runner import PodmanMachineModuleRunner
 from neutrino_agent.modules.podman.runner import PodmanModuleRunner
+from neutrino_agent.modules.qoder_cli.hooks import QoderCliHooks
 from neutrino_agent.modules.remote_desktop.runner import RemoteDesktopModuleRunner
 from neutrino_agent.modules.samba.runner import (
     SambaModuleRunner,
@@ -178,6 +182,9 @@ CloudcliModuleRunner = functools.partial(
 CodegModuleRunner = functools.partial(InstancesModuleRunner, hooks_class=CodegHooks)
 SiyuanModuleRunner = functools.partial(InstancesModuleRunner, hooks_class=SiyuanHooks)
 DshModuleRunner = functools.partial(InstancesModuleRunner, hooks_class=DshHooks)
+CodebuddyCodeModuleRunner = functools.partial(
+    InstancesModuleRunner, hooks_class=CodebuddyCodeHooks
+)
 SshServerModuleRunner = functools.partial(
     InstancesModuleRunner, hooks_class=SshServerHooks
 )
@@ -189,6 +196,15 @@ ClaudeCodeModuleRunner = functools.partial(
 CodexModuleRunner = functools.partial(ProgramsModuleRunner, hooks_class=CodexHooks)
 OpencodeModuleRunner = functools.partial(
     ProgramsModuleRunner, hooks_class=OpencodeHooks
+)
+GrokBuildModuleRunner = functools.partial(
+    ProgramsModuleRunner, hooks_class=GrokBuildHooks
+)
+MinimaxCodeModuleRunner = functools.partial(
+    ProgramsModuleRunner, hooks_class=MinimaxCodeHooks
+)
+QoderCliModuleRunner = functools.partial(
+    ProgramsModuleRunner, hooks_class=QoderCliHooks
 )
 # The container modules with hooks of their own, which the container runner
 # reads by module name.
@@ -371,9 +387,13 @@ class ModuleEngine(ReconcileWorker):
                 CloudcliModuleRunner,
                 CodegModuleRunner,
                 DshModuleRunner,
+                CodebuddyCodeModuleRunner,
                 ClaudeCodeModuleRunner,
                 CodexModuleRunner,
                 OpencodeModuleRunner,
+                GrokBuildModuleRunner,
+                MinimaxCodeModuleRunner,
+                QoderCliModuleRunner,
                 SiyuanModuleRunner,
             ]
         else:
@@ -389,9 +409,13 @@ class ModuleEngine(ReconcileWorker):
                 kinds.append(CloudcliModuleRunner)
                 kinds.append(CodegModuleRunner)
                 kinds.append(DshModuleRunner)
+                kinds.append(CodebuddyCodeModuleRunner)
                 kinds.append(ClaudeCodeModuleRunner)
                 kinds.append(CodexModuleRunner)
                 kinds.append(OpencodeModuleRunner)
+                kinds.append(GrokBuildModuleRunner)
+                kinds.append(MinimaxCodeModuleRunner)
+                kinds.append(QoderCliModuleRunner)
                 kinds.append(SiyuanModuleRunner)
                 if platform.os_name in ("windows", "darwin"):
                     kinds.append(PodmanMachineModuleRunner)

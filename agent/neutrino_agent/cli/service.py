@@ -36,8 +36,12 @@ from neutrino_agent.control.server import ControlServer
 from neutrino_agent.core.desired_state import DesiredStateStore
 from neutrino_agent.core.engine import (
     ClaudeCodeModuleRunner,
+    CodebuddyCodeModuleRunner,
     CodexModuleRunner,
+    GrokBuildModuleRunner,
+    MinimaxCodeModuleRunner,
     OpencodeModuleRunner,
+    QoderCliModuleRunner,
 )
 from neutrino_agent.core.loop import Agent
 from neutrino_agent.core.store import MachineStateStore
@@ -151,7 +155,7 @@ def main_uninstall(*, is_forced: bool) -> int:
 
 
 def remove_program_ways_in(platform) -> list:
-    """Give back every account's ``PATH`` from the command line programs: the line in each startup file, ``env.sh`` and each Windows entry.
+    """Give back every account's ``PATH`` from the command line programs and CodeBuddy Code: the line in each startup file, ``env.sh`` and each Windows entry.
 
     The package's removal takes away the module's copy they reach.
 
@@ -166,9 +170,14 @@ def remove_program_ways_in(platform) -> list:
         ClaudeCodeModuleRunner,
         CodexModuleRunner,
         OpencodeModuleRunner,
+        GrokBuildModuleRunner,
+        MinimaxCodeModuleRunner,
+        QoderCliModuleRunner,
     ):
         runner = runner_class(platform=platform, log=print)
         lines += runner.remove_ways_in()
+    runner = CodebuddyCodeModuleRunner(platform=platform, log=print)
+    lines += runner.hooks.remove_ways_in()
     return lines
 
 

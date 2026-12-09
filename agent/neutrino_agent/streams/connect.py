@@ -26,7 +26,15 @@ SCHEME_PORTS = {"http": 80, "https": 443}
 CONFIGURED_STATES = ("stopped", "running")
 # The modules whose configured instances each answer on the port the agent
 # took for them, which their details report.
-INSTANCE_MODULES = ("vscode", "cloudcli", "code_server", "codeg", "dsh", "siyuan")
+INSTANCE_MODULES = (
+    "vscode",
+    "cloudcli",
+    "code_server",
+    "codeg",
+    "dsh",
+    "codebuddy_code",
+    "siyuan",
+)
 # The modules whose instances publish their port only while they run.
 RUNNING_INSTANCE_MODULES = ("ssh_server",)
 # The modules whose page the agent's forwarder serves at the port their

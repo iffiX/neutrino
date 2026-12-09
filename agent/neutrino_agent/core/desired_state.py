@@ -115,9 +115,13 @@ APPLY_ORDER = (
     "cloudcli",
     "codeg",
     "dsh",
+    "codebuddy_code",
     "claude_code",
     "codex",
     "opencode",
+    "grok_build",
+    "minimax_code",
+    "qoder_cli",
     "siyuan",
     "remote_desktop",
 )

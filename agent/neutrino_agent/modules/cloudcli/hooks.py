@@ -686,6 +686,7 @@ def render_install_script(
     version: str,
     attempts: list,
     native_check: str = NATIVE_CHECK_SCRIPT,
+    variables: "dict | None" = None,
 ) -> str:
     """The script an account's Windows install task runs.
 
@@ -699,6 +700,7 @@ def render_install_script(
             install takes.
         native_check: The script that loads the native modules in the
             prefix; empty for a package with none to check.
+        variables: More names npm and the package's scripts run with.
 
     Returns:
         The ``.cmd`` text, CRLF line ends: the account's directory and the
@@ -712,6 +714,7 @@ def render_install_script(
     environment = {
         "PATH": ";".join([ntpath.dirname(node), *CLOUDCLI_WINDOWS_NPM_PATH]),
         **npm_environment(directory, join=ntpath.join),
+        **(variables or {}),
     }
     lines = [
         "@echo off",
@@ -1237,6 +1240,18 @@ class CloudcliHooks(InstanceHooks):
             timeout=AGENT_FORWARD_UPSTREAM_TIMEOUT_S,
         )
 
+    def install_variables(self, directory: str) -> dict:
+        """More names an account's npm and the package's scripts run with.
+
+        Args:
+            directory: The account's directory of the module, which holds
+                the prefix.
+
+        Returns:
+            Name to value; none for CloudCLI.
+        """
+        return {}
+
     def install_log(self, account: str) -> str:
         """The log of the Windows install task that runs for one account.
 
@@ -1392,6 +1407,7 @@ class CloudcliHooks(InstanceHooks):
             "PATH": ":".join([node_bin, *CLOUDCLI_INSTALL_PATH["linux"]]),
             "RES_OPTIONS": CLOUDCLI_INSTALL_RESOLVER_OPTIONS,
             **npm_environment(directory, extra=settings),
+            **self.install_variables(directory),
         }
         prefix_dir = os.path.join(directory, CLOUDCLI_NPM_DIR_NAME)
         prefix = ["runuser", "-u", account, "--", "env", "-i"] + [
@@ -1490,6 +1506,7 @@ class CloudcliHooks(InstanceHooks):
             "LOGNAME": account,
             "PATH": ":".join([node_bin, *CLOUDCLI_INSTALL_PATH["darwin"]]),
             **npm_environment(directory, extra=settings),
+            **self.install_variables(directory),
         }
         prefix_dir = os.path.join(directory, CLOUDCLI_NPM_DIR_NAME)
         npm = npm_path(os.path.dirname(node_bin), "darwin")
@@ -1569,6 +1586,7 @@ class CloudcliHooks(InstanceHooks):
                 version=self._version,
                 attempts=attempts,
                 native_check=self.native_check if self.native_modules else "",
+                variables=self.install_variables(directory),
             ),
         )
         write_text(log_file, "")

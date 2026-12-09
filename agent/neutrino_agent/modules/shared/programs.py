@@ -1,16 +1,20 @@
-"""The runner every command line program shares.
+"""The runner every command line program shares, and each account's way to a program.
 
 A command line program runs nothing of its own. Its copy is unpacked under
-the module's directory and started by the module's launcher, and each
-enabled account's ``PATH`` names the launcher's folder first. A task
-installs the copy as any ``hub`` module's does, then ``configure`` writes
-the launcher and lets go of every account no longer enabled, then one
-``account {account}`` per enabled account puts the launcher's folder first
-on the account's ``PATH`` at its first enabling: through ``env.sh`` and a
-marked line in each startup file on Linux and macOS, and an entry at the
-front of the user ``PATH`` on Windows. The module's :class:`ProgramHooks`
-names what differs: the program's name, where the program sits in the
-module's copy, and what the launcher sets.
+the module's directory, or npm installs it into each enabled account's own
+directory with the module's own Node.js, and the module's launcher starts
+it; each enabled account's ``PATH`` names the launcher's folder first. A
+task installs the module's copy, or its Node.js, as any ``hub`` module's
+install does, then ``configure`` writes the launcher and lets go of every
+account no longer enabled, then per enabled account ``npm {account}`` where
+npm installs the program, and ``account {account}``, which puts the
+launcher's folder first on the account's ``PATH`` at its first enabling:
+through ``env.sh`` and a marked line in each startup file on Linux and
+macOS, and an entry at the front of the user ``PATH`` on Windows. The
+module's :class:`ProgramHooks` names what differs: the program's name,
+where the program sits, how npm installs it, and what the launcher sets.
+:class:`ProgramWayIn` is the launcher and the ways in alone, which a program
+run as an account that also puts its command on ``PATH`` holds too.
 
 Not pure: runs commands as the accounts and writes files.
 """
@@ -41,9 +45,10 @@ from neutrino_agent.constants import (
     AGENT_SERVICE_NAME,
     AGENT_STEP_ACCOUNT,
     AGENT_STEP_CONFIGURE,
+    AGENT_STEP_NPM,
     AGENT_TASK_LINE_PATTERN,
 )
-from neutrino_agent.exceptions import ModuleApplyError
+from neutrino_agent.exceptions import ModuleApplyError, ModuleInstallPending
 from neutrino_agent.modules.shared import subprocess_run
 from neutrino_agent.modules.shared.account_service import (
     AccountEntry,
@@ -52,7 +57,7 @@ from neutrino_agent.modules.shared.account_service import (
 )
 from neutrino_agent.modules.shared.base import ModuleRunner, ModuleStep
 from neutrino_agent.modules.shared.instances import machine_for
-from neutrino_agent.modules.shared.package import joiner
+from neutrino_agent.modules.shared.package import joiner, unpacked_paths
 from neutrino_agent.modules.shared.program_path import (
     ProgramPathApplier,
     file_stamp,
@@ -78,6 +83,9 @@ ENTRY_VERB_FIRST = "first"
 ENTRY_VERB_REMOVE = "remove"
 # How much of a failed command's words an ``apply_failed`` keeps.
 DETAIL_CHARS = 500
+# What an account launcher names the account's home by, by system.
+HOME_REFERENCES = {"windows": "%USERPROFILE%"}
+HOME_REFERENCE = "$HOME"
 
 
 @dataclass
@@ -158,7 +166,7 @@ def first_version(text: str) -> str:
 
 
 def launcher_text(program: str, variables, os_name: str) -> str:
-    """The launcher a module writes for its copy. Pure.
+    """The launcher a module writes for its unpacked copy. Pure.
 
     Args:
         program: The unpacked program, by its full path.
@@ -170,15 +178,48 @@ def launcher_text(program: str, variables, os_name: str) -> str:
         with CRLF line ends.
     """
     if os_name == "windows":
+        program = program.replace("%", "%%")
+    return _launcher([f'"{program}"'], variables, os_name)
+
+
+def account_launcher_text(
+    node: str, entry_parts: tuple, variables, os_name: str
+) -> str:
+    """The launcher a module writes for a program npm installs into each account. Pure.
+
+    Args:
+        node: The module's Node.js, which runs the account's file; empty for
+            a file that is a program of the platform's own.
+        entry_parts: The file under the account's home.
+        variables: ``(name, value)`` pairs the launcher sets.
+        os_name: The system.
+
+    Returns:
+        A ``sh`` script on Linux and macOS that names the file under
+        ``$HOME``; on Windows a ``.cmd`` script with CRLF line ends that
+        names it under ``%USERPROFILE%``.
+    """
+    separator = "\\" if os_name == "windows" else "/"
+    reference = HOME_REFERENCES.get(os_name, HOME_REFERENCE)
+    words = ['"{}"'.format(separator.join([reference, *entry_parts]))]
+    if node:
+        quoted = node.replace("%", "%%") if os_name == "windows" else node
+        words.insert(0, f'"{quoted}"')
+    return _launcher(words, variables, os_name)
+
+
+def _launcher(words: list, variables, os_name: str) -> str:
+    """A launcher that sets the variables and starts the quoted words with its own arguments. Pure."""
+    if os_name == "windows":
         lines = ["@echo off", "setlocal"]
         lines += [f'set "{name}={value}"' for name, value in variables]
-        lines.append('"{}" %*'.format(program.replace("%", "%%")))
+        lines.append(" ".join(words) + " %*")
         lines.append("exit /b %ERRORLEVEL%")
         return "\r\n".join(lines) + "\r\n"
     lines = ["#!/bin/sh"]
     for name, value in variables:
         lines += [f"{name}={value}", f"export {name}"]
-    lines.append(f'exec "{program}" "$@"')
+    lines.append("exec " + " ".join(words) + ' "$@"')
     return "\n".join(lines) + "\n"
 
 
@@ -210,6 +251,10 @@ class ProgramHooks:
             own files in, which its ``verify`` points into the module's
             directory; empty for a program that needs none.
         config_class: The module's configuration, with ``from_dict``.
+        installer_class: The module's per-account npm install, made with
+            ``platform`` and ``log`` and bound to the module's machine; None
+            for a program whose copy is unpacked under the module's
+            directory.
     """
 
     name = ""
@@ -219,6 +264,7 @@ class ProgramHooks:
     launcher_variables: tuple = ()
     home_variable = ""
     config_class = ProgramConfig
+    installer_class = None
 
     def __init__(self, *, platform):
         """
@@ -255,233 +301,203 @@ class ProgramHooks:
         raise NotImplementedError(f"{self.name}: program_parts")
 
 
-class ProgramsModuleRunner(ModuleRunner):
-    """Makes a command line program the first copy on each enabled account's ``PATH``."""
+class ProgramWayIn:
+    """A program's launcher, and each enabled account's ``PATH`` led by the launcher's folder.
 
-    is_service = False
+    The launcher is ``bin/<program>`` in the module's directory, the one file
+    there. An account's way in is ``env.sh`` and the marked line in its
+    startup files on Linux and macOS, and an entry at the front of its user
+    ``PATH`` on Windows, put first at the account's first enabling. The
+    root-only record keeps each account's way in, and on Windows the login
+    its entry is taken away with.
+    """
 
     def __init__(
         self,
         *,
-        hooks_class,
         platform,
+        name: str,
+        program: str,
+        machine: ServiceMachine,
         log=print,
-        publish=None,
         run=subprocess_run.run,
-        journal=subprocess_run.units_journal,
-        machine: "ServiceMachine | None" = None,
     ):
         """
         Args:
-            hooks_class: The module's :class:`ProgramHooks` subclass, made
-                with ``platform``.
             platform: The machine's platform.
+            name: The module's name.
+            program: The name a shell runs the program by.
+            machine: The machine, with the module's directory and its
+                account lookup.
             log: Callable used for progress messages.
-            publish: Called with ``(name, status)`` for transient states.
             run: Runs one command as :func:`subprocess_run.run` does.
-            journal: Reads the tail of units' journals as
-                :func:`subprocess_run.units_journal` does.
-            machine: The machine, with its account lookup; None is the
-                platform's own.
         """
-        super().__init__(platform=platform, log=log, publish=publish)
-        self._hooks = hooks_class(platform=platform)
-        self.name = self._hooks.name
-        self.runner = self._hooks.runner
+        self._platform = platform
         self._os_name = platform.os_name
         self._join = joiner(self._os_name)
+        self.name = name
+        self._program = program
+        self._machine = machine
+        self._log = log
         self._run = run
-        self._journal = journal
-        self._machine = (
-            machine if machine is not None else machine_for(platform, self.name)
-        )
         self._path = ProgramPathApplier(
-            platform=platform, lookup_account=self._machine.lookup_account, log=log
+            platform=platform, lookup_account=machine.lookup_account, log=log
         )
-        self._recipe: dict = {}
-        self._config: dict = {}
         # One read or write of the record at a time.
         self._lock = threading.Lock()
-        # The module copy's version, by the stamp of the file it was read from.
-        self._version_read: tuple = (None, "")
-
-    @property
-    def hooks(self) -> ProgramHooks:
-        """The module's hooks."""
-        return self._hooks
-
-    @property
-    def package_dir(self) -> str:
-        """The module's own copy, unpacked."""
-        return self._join(self.module_dir, AGENT_PROGRAM_PACKAGE_DIR_NAME)
-
-    @property
-    def program_path(self) -> str:
-        """The program in the module's own copy."""
-        return self._join(self.package_dir, *self._hooks.program_parts())
 
     @property
     def launcher_dir(self) -> str:
         """The launcher's folder, the one folder a ``PATH`` names."""
-        return self._join(self.module_dir, AGENT_PROGRAM_LAUNCHER_DIR_NAME)
+        return self._join(self._machine.module_dir, AGENT_PROGRAM_LAUNCHER_DIR_NAME)
 
     @property
     def launcher_path(self) -> str:
-        """The launcher of the module's copy."""
+        """The launcher."""
         suffix = ".cmd" if self._os_name == "windows" else ""
-        return self._join(self.launcher_dir, self._hooks.program + suffix)
+        return self._join(self.launcher_dir, self._program + suffix)
 
     @property
     def record_path(self) -> str:
         """The record of each enabled account."""
-        return self._join(self.module_dir, AGENT_PROGRAM_RECORD_NAME)
+        return self._join(self._machine.module_dir, AGENT_PROGRAM_RECORD_NAME)
 
-    def take_recipe(self, recipe: dict) -> None:
-        """Keep the recipe the state names.
-
-        Args:
-            recipe: ``{runner, method, params}``.
-        """
-        self._recipe = dict(recipe)
-
-    def take_config(self, config: dict) -> None:
-        """Keep the configuration the state names.
+    def write_launcher(self, text: str, labelled: tuple = ()) -> bool:
+        """Write the launcher, label it and the folders named, and open the module's directory to every account.
 
         Args:
-            config: ``{accounts: [{account, password}]}``.
-        """
-        self._config = dict(config)
+            text: The launcher's text.
+            labelled: The folders SELinux labels as programs beside the
+                launcher's.
 
-    def verify(self, recipe: dict) -> bool:
-        """Whether the module's own copy is in the module's directory.
+        Returns:
+            Whether the launcher changed.
+
+        Raises:
+            OSError: When it cannot be written or opened to every account.
+            subprocess.SubprocessError: When SELinux's label cannot be set.
+        """
+        folder = self.launcher_dir
+        os.makedirs(folder, exist_ok=True)
+        if self._os_name == "windows":
+            is_changed = _write_bytes_if_changed(
+                self.launcher_path, text.encode("utf-8")
+            )
+        else:
+            os.chmod(folder, 0o755)
+            is_changed = write_if_changed(self.launcher_path, text, 0o755)
+        for path in labelled:
+            self._platform.label_programs(path)
+        self._platform.label_programs(folder)
+        self._platform.open_to_accounts(self._machine.module_dir)
+        return is_changed
+
+    def let_go_of_others(self, enabled: set) -> list:
+        """Give back the ``PATH`` of every account the record names that is not enabled, and forget it.
+
+        An account whose ``PATH`` cannot be given back is a log line, and
+        the others go on.
 
         Args:
-            recipe: The module's recipe, empty for a module the state does
-                not name.
+            enabled: The enabled accounts.
 
         Returns:
-            True while the program's file is there.
+            One note per account let go of.
+
+        Raises:
+            OSError: When the record cannot be written.
         """
-        return os.path.isfile(self.program_path)
+        with self._lock:
+            held = self._read_record()
+        notes = []
+        for account, record in held.items():
+            if account in enabled:
+                continue
+            if record.get("is_path_set"):
+                try:
+                    self._let_go(account, record, str(record.get("password", "") or ""))
+                except (ModuleApplyError, OSError, subprocess.SubprocessError) as error:
+                    self._log(
+                        f"{self.name}: the PATH of {account} stays: {_said(error)}"
+                    )
+            notes.append(f"let go of {account}")
+        with self._lock:
+            held = self._read_record()
+            self._write_record(
+                {name: record for name, record in held.items() if name in enabled}
+            )
+        return notes
 
-    def verify_environment(self) -> dict:
-        """The variables the recipe's ``verify`` runs with: the program's home folder in the module's directory.
-
-        The folder is made root-only while the module's copy is there and
-        the folder is missing. A folder that is not there is still named,
-        and the program then writes no file of its own.
-
-        Returns:
-            ``{<home variable>: <module>/verify_home}``; empty for a program
-            that names no home variable.
-        """
-        name = self._hooks.home_variable
-        if not name:
-            return {}
-        folder = self._join(self.module_dir, AGENT_PROGRAM_VERIFY_HOME_DIR_NAME)
-        if self.has_module_copy():
-            with contextlib.suppress(OSError):
-                os.makedirs(folder, mode=0o700, exist_ok=True)
-        return {name: folder}
-
-    def has_module_copy(self) -> bool:
-        """Whether the module's own copy is in the module's directory.
-
-        Returns:
-            True while the program's file is there.
-        """
-        return os.path.isfile(self.program_path)
-
-    def configure_steps(self, config: dict, want: str, steps: list) -> list:
-        """``configure``, then one ``account {account}`` per enabled account.
+    def let_go(self, account: str) -> None:
+        """Give back one account's ``PATH`` with the login its record keeps, and forget the account.
 
         Args:
-            config: The configuration the task's entry carries.
-            want: The module's ``want``; a command line program starts
-                nothing.
-            steps: The core's ``configure`` and ``start`` or ``stop``.
+            account: The account.
 
-        Returns:
-            The steps, with no ``start`` and no ``stop``.
+        Raises:
+            ModuleApplyError: ``credential_missing {account}``,
+                ``credential_invalid {account}`` or ``apply_failed
+                {detail}`` on Windows; the record then keeps the account.
+            OSError: When a file cannot be written or the command cannot run.
+            subprocess.SubprocessError: When it does not finish.
         """
+        with self._lock:
+            record = dict(self._read_record().get(account) or {})
+        if record.get("is_path_set"):
+            self._let_go(account, record, str(record.get("password", "") or ""))
+        with self._lock:
+            held = self._read_record()
+            held.pop(account, None)
+            self._write_record(held)
+
+    def put_first(self, item: ProgramAccount, **fields) -> None:
+        """Put the launcher's folder first on an account's ``PATH`` at its first enabling, and keep the record.
+
+        Args:
+            item: The account and, on Windows, its login.
+            **fields: More of the account's record, kept with it.
+
+        Raises:
+            ModuleApplyError: ``account_unknown {account}``,
+                ``account_no_profile {account}``, ``credential_missing
+                {account}``, ``credential_invalid {account}``, or
+                ``apply_failed {detail}`` when the ``PATH`` cannot be set.
+        """
+        with self._lock:
+            held = self._read_record().get(item.account) or {}
         try:
-            accounts = [held.account for held in self._hooks.parse(config).accounts]
-        except ModuleApplyError:
-            accounts = []
-        planned = [
-            ModuleStep(
-                name=AGENT_STEP_CONFIGURE,
-                run=functools.partial(self._run_configure, dict(config)),
+            self._set_way_in(
+                item, is_put_first=not held.get("is_path_set"), fields=fields
             )
-        ]
-        planned += [
-            ModuleStep(
-                name=AGENT_STEP_ACCOUNT,
-                params={"account": account},
-                run=functools.partial(self._run_account, dict(config), account),
-            )
-            for account in accounts
-        ]
-        return planned
+        except (OSError, subprocess.SubprocessError) as error:
+            raise ModuleApplyError(
+                "apply_failed", {"detail": str(error)[:DETAIL_CHARS]}
+            ) from None
 
-    def validate(self, config: dict) -> None:
-        """Parse and check a configuration for this system.
-
-        Args:
-            config: The desired configuration.
-
-        Raises:
-            ModuleApplyError: Naming the first problem found.
-        """
-        self._hooks.parse(config)
-
-    def apply(self, config: dict) -> None:
-        """Write the launcher and let go of every account no longer enabled.
-
-        Args:
-            config: The desired configuration.
-
-        Raises:
-            ModuleApplyError: When the configuration is refused or the
-                machine will not take it.
-        """
-        self._run_configure(dict(config), None)
-
-    def is_active(self) -> bool:
-        """A command line program reads running once configured.
+    def records(self) -> dict:
+        """Each account's record, by account.
 
         Returns:
-            True.
+            The records; empty when the file is not there or cannot be read.
         """
-        return True
+        with self._lock:
+            return self._read_record()
 
-    def remove_configuration(self) -> None:
-        """Take every account the record names off the module: its ``PATH`` given back."""
-        for line in self.remove_ways_in():
-            self._log(line)
-
-    def uninstall(self, recipe: dict) -> None:
-        """Give every account's ``PATH`` back, then remove the module's directory: its copy, its launcher and its record.
-
-        Args:
-            recipe: The module's recipe.
-        """
-        for line in self.remove_ways_in():
-            self._log(line)
-        self._remove_module_dir()
-
-    def remove_ways_in(self) -> list:
+    def remove_ways_in(self, passwords: dict) -> list:
         """Give back the ``PATH`` of every account the record names.
 
         An account whose ``PATH`` cannot be given back is a line, and the
         others go on.
+
+        Args:
+            passwords: Each account's login the latest state names, taken
+                before the one the record keeps.
 
         Returns:
             What was given back or left, one line each.
         """
         with self._lock:
             records = self._read_record()
-        passwords = self._passwords()
         lines = []
         for account, record in records.items():
             if not record.get("is_path_set"):
@@ -502,106 +518,32 @@ class ProgramsModuleRunner(ModuleRunner):
                     self._write_record(held)
         return lines
 
-    def details(self, recipe: dict) -> dict:
-        """Whether the module's copy is there, and its version.
+    def entry_of(self, account: str) -> AccountEntry:
+        """One account as the machine has it.
 
         Args:
-            recipe: The module's recipe, empty for a module the state does
-                not name.
+            account: The account.
 
         Returns:
-            ``{has_module_copy, version}``, ``version`` the module copy's and
-            empty while it has none.
-        """
-        return {
-            "has_module_copy": self.has_module_copy(),
-            "version": self._module_version(),
-        }
-
-    def journal_text(self, lines: int) -> list:
-        """The agent's own lines that name the module, its journal on Linux and its log elsewhere.
-
-        Args:
-            lines: How many lines to return at most.
-
-        Returns:
-            The lines, oldest first.
-        """
-        if self._os_name != "linux":
-            return self._agent_log_lines(lines)
-        pattern = re.compile(AGENT_TASK_LINE_PATTERN)
-        named = [
-            line
-            for line in self._journal(
-                [AGENT_SERVICE_NAME], AGENT_PROGRAM_JOURNAL_SCAN_LINES
-            )
-            if self.name in line and not pattern.search(line)
-        ]
-        return named[-lines:]
-
-    # --- the steps ---
-
-    def _run_configure(self, config: dict, context) -> None:
-        """The ``configure`` step: every account no longer enabled let go, and the launcher written.
+            The account.
 
         Raises:
-            ModuleApplyError: The configuration's refusal, and ``apply_failed
-                {detail}`` when the launcher cannot be written.
+            ModuleApplyError: ``account_unknown {account}`` for one it lacks,
+                ``account_no_profile {account}`` for one with no profile yet.
         """
-        parsed = self._hooks.parse(config)
-        enabled = {item.account for item in parsed.accounts}
-        with self._lock:
-            held = self._read_record()
-        notes = []
-        for account, record in held.items():
-            if account in enabled:
-                continue
-            if record.get("is_path_set"):
-                try:
-                    self._let_go(account, record, str(record.get("password", "") or ""))
-                except (ModuleApplyError, OSError, subprocess.SubprocessError) as error:
-                    self._log(
-                        f"{self.name}: the PATH of {account} stays: {_said(error)}"
-                    )
-            notes.append(f"let go of {account}")
-        with self._lock:
-            held = self._read_record()
-            self._write_record(
-                {name: record for name, record in held.items() if name in enabled}
+        try:
+            return self._machine.lookup_account(account)
+        except KeyError:
+            code = (
+                "account_no_profile"
+                if self._os_name == "windows" and self._platform.has_account(account)
+                else "account_unknown"
             )
-        try:
-            if self._write_launcher():
-                notes.append("wrote the launcher")
-        except (OSError, subprocess.SubprocessError) as error:
-            raise ModuleApplyError(
-                "apply_failed", {"detail": str(error)[:DETAIL_CHARS]}
-            ) from None
-        self._log(f"{self.name}: " + "; ".join(notes or ["unchanged"]))
+            raise ModuleApplyError(code, {"account": account}) from None
 
-    def _run_account(self, config: dict, account: str, context) -> None:
-        """The ``account {account}`` step: the module's copy put first at the account's first enabling.
-
-        Raises:
-            ModuleApplyError: ``account_unknown {account}``,
-                ``account_no_profile {account}``, ``credential_invalid
-                {account}``, or ``apply_failed {detail}`` when the ``PATH``
-                cannot be set.
-        """
-        parsed = self._hooks.parse(config)
-        item = next((each for each in parsed.accounts if each.account == account), None)
-        if item is None:
-            raise ModuleApplyError("account_unknown", {"account": account})
-        with self._lock:
-            is_set = bool((self._read_record().get(account) or {}).get("is_path_set"))
-        try:
-            self._set_way_in(item, is_put_first=not is_set)
-        except (OSError, subprocess.SubprocessError) as error:
-            raise ModuleApplyError(
-                "apply_failed", {"detail": str(error)[:DETAIL_CHARS]}
-            ) from None
-        self._log(f"{self.name}: {account} runs the module's copy first")
-
-    def _set_way_in(self, item: ProgramAccount, *, is_put_first: bool) -> None:
+    def _set_way_in(
+        self, item: ProgramAccount, *, is_put_first: bool, fields: dict
+    ) -> None:
         """Put the launcher's folder first on an account's ``PATH`` where asked, and keep the record.
 
         Raises:
@@ -613,10 +555,10 @@ class ProgramsModuleRunner(ModuleRunner):
             subprocess.SubprocessError: When a command does not finish.
         """
         account = item.account
-        entry = self._entry_of(account)
+        entry = self.entry_of(account)
         with self._lock:
             held = dict(self._read_record().get(account) or {})
-        record = {"account": account}
+        record = {"account": account, **fields}
         if self._os_name == "windows":
             if not item.password:
                 raise ModuleApplyError("credential_missing", {"account": account})
@@ -638,8 +580,6 @@ class ProgramsModuleRunner(ModuleRunner):
             held = self._read_record()
             held[account] = record
             self._write_record(held)
-
-    # --- the ways in ---
 
     def _let_go(self, account: str, record: dict, password: str) -> None:
         """Give an account's ``PATH`` back: on Windows its entry taken out, elsewhere the module's folder out of ``env.sh``, and the line with the last program.
@@ -694,138 +634,6 @@ class ProgramsModuleRunner(ModuleRunner):
             )
         return answer
 
-    # --- the files ---
-
-    def _write_launcher(self) -> bool:
-        """Write the launcher beside the module's copy while the copy is there.
-
-        Returns:
-            Whether the launcher changed.
-
-        Raises:
-            OSError: When it cannot be written or opened to every account.
-            subprocess.SubprocessError: When SELinux's label cannot be set.
-        """
-        if not self.has_module_copy():
-            return False
-        folder = self.launcher_dir
-        os.makedirs(folder, exist_ok=True)
-        text = launcher_text(
-            self.program_path, self._hooks.launcher_variables, self._os_name
-        )
-        if self._os_name == "windows":
-            is_changed = _write_bytes_if_changed(
-                self.launcher_path, text.encode("utf-8")
-            )
-        else:
-            os.chmod(folder, 0o755)
-            is_changed = write_if_changed(self.launcher_path, text, 0o755)
-        self._platform.label_programs(self.package_dir)
-        self._platform.label_programs(folder)
-        self._platform.open_to_accounts(self.module_dir)
-        return is_changed
-
-    def _read_record(self) -> dict:
-        """Each account's record, by account. Call under the lock.
-
-        Returns:
-            The records; empty when the file is not there or cannot be read.
-        """
-        try:
-            with open(self.record_path, "r", encoding="utf-8") as stream:
-                held = json.load(stream)
-        except (OSError, ValueError):
-            return {}
-        accounts = held.get("accounts") if isinstance(held, dict) else None
-        if not isinstance(accounts, dict):
-            return {}
-        return {
-            str(name): dict(record)
-            for name, record in accounts.items()
-            if isinstance(record, dict)
-        }
-
-    def _write_record(self, records: dict) -> None:
-        """Keep each account's record, root-only, whole or not at all. Call under the lock.
-
-        Raises:
-            OSError: When the file cannot be written.
-        """
-        os.makedirs(self.module_dir, exist_ok=True)
-        handle, temporary = tempfile.mkstemp(dir=self.module_dir, prefix=".record_")
-        try:
-            if self._os_name == "windows":
-                leave_to_system(self._run, temporary)
-            with os.fdopen(handle, "w", encoding="utf-8") as stream:
-                json.dump({"accounts": records}, stream, sort_keys=True)
-            os.chmod(temporary, 0o600)
-            os.replace(temporary, self.record_path)
-        except BaseException:
-            with contextlib.suppress(OSError):
-                os.unlink(temporary)
-            raise
-
-    def _remove_module_dir(self) -> None:
-        """Delete the module's directory, trying again while a file of it stays."""
-        directory = self.module_dir
-        for _turn in range(REMOVE_TRIES):
-            remove_tree(directory)
-            if not os.path.exists(directory):
-                return
-            time.sleep(REMOVE_RETRY_S)
-
-    # --- what the state names ---
-
-    def _enabled(self) -> list:
-        """The enabled accounts of the latest state, in their order; none when it does not parse."""
-        try:
-            return [held.account for held in self._hooks.parse(self._config).accounts]
-        except ModuleApplyError:
-            return []
-
-    def _passwords(self) -> dict:
-        """Each enabled account's password the latest state names."""
-        accounts = self._config.get("accounts")
-        return {
-            str(entry.get("account", "") or ""): str(entry.get("password", "") or "")
-            for entry in (accounts if isinstance(accounts, list) else [])
-            if isinstance(entry, dict)
-        }
-
-    def _module_version(self) -> str:
-        """The version of the module's own copy, empty while it has none."""
-        path = self._join(self.package_dir, "package.json")
-        stamp = file_stamp(path)
-        if stamp is None:
-            return ""
-        held_stamp, held_version = self._version_read
-        if held_stamp == stamp:
-            return held_version
-        try:
-            with open(path, "r", encoding="utf-8") as stream:
-                version = first_version(str(json.load(stream).get("version", "") or ""))
-        except (OSError, ValueError, AttributeError):
-            version = ""
-        self._version_read = (stamp, version)
-        return version
-
-    def _entry_of(self, account: str) -> AccountEntry:
-        """One account as the machine has it.
-
-        Raises:
-            ModuleApplyError: ``account_unknown {account}`` for one it lacks,
-                ``account_no_profile {account}`` for one with no profile yet.
-        """
-        try:
-            return self._machine.lookup_account(account)
-        except KeyError:
-            code = (
-                "account_no_profile"
-                if self._os_name == "windows" and self._platform.has_account(account)
-                else "account_unknown"
-            )
-            raise ModuleApplyError(code, {"account": account}) from None
-
     def _windows_run(
         self, account: str, password: str, parts: tuple, request: dict
     ) -> dict:
@@ -869,6 +677,518 @@ class ProgramsModuleRunner(ModuleRunner):
         raise ModuleApplyError(
             "apply_failed", {"detail": f"{account}: {said[-DETAIL_CHARS:]}"}
         )
+
+    def _read_record(self) -> dict:
+        """Each account's record, by account. Call under the lock.
+
+        Returns:
+            The records; empty when the file is not there or cannot be read.
+        """
+        try:
+            with open(self.record_path, "r", encoding="utf-8") as stream:
+                held = json.load(stream)
+        except (OSError, ValueError):
+            return {}
+        accounts = held.get("accounts") if isinstance(held, dict) else None
+        if not isinstance(accounts, dict):
+            return {}
+        return {
+            str(name): dict(record)
+            for name, record in accounts.items()
+            if isinstance(record, dict)
+        }
+
+    def _write_record(self, records: dict) -> None:
+        """Keep each account's record, root-only, whole or not at all. Call under the lock.
+
+        Raises:
+            OSError: When the file cannot be written.
+        """
+        directory = self._machine.module_dir
+        os.makedirs(directory, exist_ok=True)
+        handle, temporary = tempfile.mkstemp(dir=directory, prefix=".record_")
+        try:
+            if self._os_name == "windows":
+                leave_to_system(self._run, temporary)
+            with os.fdopen(handle, "w", encoding="utf-8") as stream:
+                json.dump({"accounts": records}, stream, sort_keys=True)
+            os.chmod(temporary, 0o600)
+            os.replace(temporary, self.record_path)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.unlink(temporary)
+            raise
+
+
+class ProgramsModuleRunner(ModuleRunner):
+    """Makes a command line program the first copy on each enabled account's ``PATH``."""
+
+    is_service = False
+
+    def __init__(
+        self,
+        *,
+        hooks_class,
+        platform,
+        log=print,
+        publish=None,
+        run=subprocess_run.run,
+        journal=subprocess_run.units_journal,
+        machine: "ServiceMachine | None" = None,
+    ):
+        """
+        Args:
+            hooks_class: The module's :class:`ProgramHooks` subclass, made
+                with ``platform``.
+            platform: The machine's platform.
+            log: Callable used for progress messages.
+            publish: Called with ``(name, status)`` for transient states.
+            run: Runs one command as :func:`subprocess_run.run` does.
+            journal: Reads the tail of units' journals as
+                :func:`subprocess_run.units_journal` does.
+            machine: The machine, with its account lookup; None is the
+                platform's own.
+        """
+        super().__init__(platform=platform, log=log, publish=publish)
+        self._hooks = hooks_class(platform=platform)
+        self.name = self._hooks.name
+        self.runner = self._hooks.runner
+        self._os_name = platform.os_name
+        self._join = joiner(self._os_name)
+        self._run = run
+        self._journal = journal
+        self._machine = (
+            machine if machine is not None else machine_for(platform, self.name)
+        )
+        self._way_in = ProgramWayIn(
+            platform=platform,
+            name=self.name,
+            program=self._hooks.program,
+            machine=self._machine,
+            log=log,
+            run=run,
+        )
+        self._installer = None
+        if self._hooks.installer_class is not None:
+            self._installer = self._hooks.installer_class(platform=platform, log=log)
+            self._installer.bind(self._machine, None)
+        self._recipe: dict = {}
+        self._config: dict = {}
+        # The module copy's version, by the stamp of the file it was read from.
+        self._version_read: tuple = (None, "")
+
+    @property
+    def hooks(self) -> ProgramHooks:
+        """The module's hooks."""
+        return self._hooks
+
+    @property
+    def package_dir(self) -> str:
+        """The module's own copy, unpacked."""
+        return self._join(self.module_dir, AGENT_PROGRAM_PACKAGE_DIR_NAME)
+
+    @property
+    def program_path(self) -> str:
+        """The program in the module's own copy; the module's Node.js for a program npm installs into each account."""
+        if self._installer is not None:
+            return self._installer.node
+        return self._join(self.package_dir, *self._hooks.program_parts())
+
+    @property
+    def launcher_dir(self) -> str:
+        """The launcher's folder, the one folder a ``PATH`` names."""
+        return self._way_in.launcher_dir
+
+    @property
+    def launcher_path(self) -> str:
+        """The launcher of the module's copy."""
+        return self._way_in.launcher_path
+
+    @property
+    def record_path(self) -> str:
+        """The record of each enabled account."""
+        return self._way_in.record_path
+
+    def take_recipe(self, recipe: dict) -> None:
+        """Keep the recipe the state names, and hand it to the per-account install.
+
+        Args:
+            recipe: ``{runner, method, params}``.
+        """
+        self._recipe = dict(recipe)
+        if self._installer is not None:
+            self._installer.take_recipe(recipe)
+
+    def take_source_sets(self, source_sets: dict) -> None:
+        """Hand the state's ``source_sets`` section to the per-account install.
+
+        Args:
+            source_sets: ``{name: {probe, sources, variables}}``.
+        """
+        if self._installer is not None:
+            self._installer.take_source_sets(source_sets)
+
+    def take_config(self, config: dict) -> None:
+        """Keep the configuration the state names.
+
+        Args:
+            config: ``{accounts: [{account, password}]}``.
+        """
+        self._config = dict(config)
+
+    def verify(self, recipe: dict) -> bool:
+        """Whether the module's own copy, or its Node.js, is in the module's directory.
+
+        Args:
+            recipe: The module's recipe, empty for a module the state does
+                not name.
+
+        Returns:
+            True while the program's file is there.
+        """
+        return self.has_module_copy()
+
+    def verify_environment(self) -> dict:
+        """The variables the recipe's ``verify`` runs with: the program's home folder in the module's directory.
+
+        The folder is made root-only while the module's copy is there and
+        the folder is missing. A folder that is not there is still named,
+        and the program then writes no file of its own.
+
+        Returns:
+            ``{<home variable>: <module>/verify_home}``; empty for a program
+            that names no home variable.
+        """
+        name = self._hooks.home_variable
+        if not name:
+            return {}
+        folder = self._join(self.module_dir, AGENT_PROGRAM_VERIFY_HOME_DIR_NAME)
+        if self.has_module_copy():
+            with contextlib.suppress(OSError):
+                os.makedirs(folder, mode=0o700, exist_ok=True)
+        return {name: folder}
+
+    def has_module_copy(self) -> bool:
+        """Whether the module's own copy, or its Node.js, is in the module's directory.
+
+        Returns:
+            True while the program's file is there.
+        """
+        path = self.program_path
+        return bool(path) and os.path.isfile(path)
+
+    def configure_steps(self, config: dict, want: str, steps: list) -> list:
+        """``configure``, then per enabled account its ``npm {account}`` where npm installs the program, and its ``account {account}``.
+
+        Args:
+            config: The configuration the task's entry carries.
+            want: The module's ``want``; a command line program starts
+                nothing.
+            steps: The core's ``configure`` and ``start`` or ``stop``.
+
+        Returns:
+            The steps, with no ``start`` and no ``stop``.
+        """
+        try:
+            accounts = [held.account for held in self._hooks.parse(config).accounts]
+        except ModuleApplyError:
+            accounts = []
+        planned = [
+            ModuleStep(
+                name=AGENT_STEP_CONFIGURE,
+                run=functools.partial(self._run_configure, dict(config)),
+            )
+        ]
+        for account in accounts:
+            if self._installer is not None:
+                planned.append(
+                    ModuleStep(
+                        name=AGENT_STEP_NPM,
+                        params={"account": account},
+                        run=functools.partial(self._run_npm, dict(config), account),
+                    )
+                )
+            planned.append(
+                ModuleStep(
+                    name=AGENT_STEP_ACCOUNT,
+                    params={"account": account},
+                    run=functools.partial(self._run_account, dict(config), account),
+                )
+            )
+        return planned
+
+    def validate(self, config: dict) -> None:
+        """Parse and check a configuration for this system.
+
+        Args:
+            config: The desired configuration.
+
+        Raises:
+            ModuleApplyError: Naming the first problem found.
+        """
+        self._hooks.parse(config)
+
+    def apply(self, config: dict) -> None:
+        """Write the launcher and let go of every account no longer enabled.
+
+        Args:
+            config: The desired configuration.
+
+        Raises:
+            ModuleApplyError: When the configuration is refused or the
+                machine will not take it.
+        """
+        self._run_configure(dict(config), None)
+
+    def is_active(self) -> bool:
+        """A command line program reads running once configured.
+
+        Returns:
+            True.
+        """
+        return True
+
+    def is_installing(self) -> bool:
+        """Whether an account's npm install runs or is waited on."""
+        return self._installer is not None and bool(self._installer.installing)
+
+    def remove_configuration(self) -> None:
+        """Take every account the record names off the module: its ``PATH`` given back."""
+        for line in self.remove_ways_in():
+            self._log(line)
+
+    def uninstall(self, recipe: dict) -> None:
+        """Stop every install still running, give every account's ``PATH`` back, then remove the module's directory.
+
+        The module's directory holds its copy or its Node.js, its launcher
+        and its record.
+
+        Args:
+            recipe: The module's recipe.
+
+        Raises:
+            OSError: When the system will not stop an install.
+        """
+        if self._installer is not None:
+            self._installer.stop_installs()
+        for line in self.remove_ways_in():
+            self._log(line)
+        self._remove_module_dir()
+
+    def remove_ways_in(self) -> list:
+        """Give back the ``PATH`` of every account the record names.
+
+        An account whose ``PATH`` cannot be given back is a line, and the
+        others go on.
+
+        Returns:
+            What was given back or left, one line each.
+        """
+        return self._way_in.remove_ways_in(self._passwords())
+
+    def details(self, recipe: dict) -> dict:
+        """Whether the module's copy is there, and its version.
+
+        Args:
+            recipe: The module's recipe, empty for a module the state does
+                not name.
+
+        Returns:
+            ``{has_module_copy, version}``: ``version`` the module copy's,
+            or for a program npm installs into each account the oldest
+            version an account's npm step installed; empty while there is
+            none.
+        """
+        return {
+            "has_module_copy": self.has_module_copy(),
+            "version": self._module_version(),
+        }
+
+    def journal_text(self, lines: int) -> list:
+        """The agent's own lines that name the module, its journal on Linux and its log elsewhere.
+
+        Args:
+            lines: How many lines to return at most.
+
+        Returns:
+            The lines, oldest first.
+        """
+        if self._os_name != "linux":
+            return self._agent_log_lines(lines)
+        pattern = re.compile(AGENT_TASK_LINE_PATTERN)
+        named = [
+            line
+            for line in self._journal(
+                [AGENT_SERVICE_NAME], AGENT_PROGRAM_JOURNAL_SCAN_LINES
+            )
+            if self.name in line and not pattern.search(line)
+        ]
+        return named[-lines:]
+
+    # --- the steps ---
+
+    def _run_configure(self, config: dict, context) -> None:
+        """The ``configure`` step: every account no longer enabled let go, and the launcher written.
+
+        Raises:
+            ModuleApplyError: The configuration's refusal, and ``apply_failed
+                {detail}`` when the launcher cannot be written.
+        """
+        parsed = self._hooks.parse(config)
+        enabled = {item.account for item in parsed.accounts}
+        try:
+            notes = self._way_in.let_go_of_others(enabled)
+            if self._installer is not None:
+                notes += self._installer.prepare_module()
+            if self._write_launcher():
+                notes.append("wrote the launcher")
+        except (OSError, subprocess.SubprocessError) as error:
+            raise ModuleApplyError(
+                "apply_failed", {"detail": str(error)[:DETAIL_CHARS]}
+            ) from None
+        self._log(f"{self.name}: " + "; ".join(notes or ["unchanged"]))
+
+    def _run_npm(self, config: dict, account: str, context) -> None:
+        """The ``npm {account}`` step: the program installed into the account's own directory unless a whole install is there.
+
+        Raises:
+            ModuleApplyError: ``account_unknown {account}``,
+                ``account_no_profile {account}``, the install's failure
+                under the module's codes, and ``apply_failed {detail}`` for
+                a failure of the system.
+            ModuleInstallPending: While the account's install still runs.
+        """
+        item = self._account_of(config, account)
+        entry = self._way_in.entry_of(account)
+        try:
+            notes = self._installer.prepare(None, item, entry)
+        except (OSError, subprocess.SubprocessError) as error:
+            raise ModuleApplyError(
+                "apply_failed", {"detail": str(error)[:DETAIL_CHARS]}
+            ) from None
+        if account in self._installer.installing:
+            raise ModuleInstallPending(account)
+        for note in notes:
+            self._log(f"{self.name}: {note}")
+
+    def _run_account(self, config: dict, account: str, context) -> None:
+        """The ``account {account}`` step: the module's copy put first at the account's first enabling.
+
+        Raises:
+            ModuleApplyError: ``account_unknown {account}``,
+                ``account_no_profile {account}``, ``credential_invalid
+                {account}``, or ``apply_failed {detail}`` when the ``PATH``
+                cannot be set.
+        """
+        item = self._account_of(config, account)
+        fields = {}
+        if self._installer is not None:
+            held = self._way_in.records().get(account) or {}
+            fields["version"] = self._installer.installed(account) or str(
+                held.get("version", "") or ""
+            )
+        self._way_in.put_first(item, **fields)
+        self._log(f"{self.name}: {account} runs the module's copy first")
+
+    def _account_of(self, config: dict, account: str) -> ProgramAccount:
+        """One enabled account the configuration names.
+
+        Raises:
+            ModuleApplyError: The configuration's refusal, and
+                ``account_unknown {account}`` for an account it does not
+                name.
+        """
+        parsed = self._hooks.parse(config)
+        for item in parsed.accounts:
+            if item.account == account:
+                return item
+        raise ModuleApplyError("account_unknown", {"account": account})
+
+    # --- the files ---
+
+    def _write_launcher(self) -> bool:
+        """Write the launcher beside the module's copy while the copy is there.
+
+        Returns:
+            Whether the launcher changed.
+
+        Raises:
+            OSError: When it cannot be written or opened to every account.
+            subprocess.SubprocessError: When SELinux's label cannot be set.
+        """
+        if not self.has_module_copy():
+            return False
+        variables = self._hooks.launcher_variables
+        if self._installer is None:
+            return self._way_in.write_launcher(
+                launcher_text(self.program_path, variables, self._os_name),
+                (self.package_dir,),
+            )
+        return self._way_in.write_launcher(
+            self._installer.launcher_text(variables),
+            tuple(
+                unpacked_paths(
+                    self._recipe, module_dir=self.module_dir, join=self._join
+                )
+            ),
+        )
+
+    def _remove_module_dir(self) -> None:
+        """Delete the module's directory, trying again while a file of it stays."""
+        directory = self.module_dir
+        for _turn in range(REMOVE_TRIES):
+            remove_tree(directory)
+            if not os.path.exists(directory):
+                return
+            time.sleep(REMOVE_RETRY_S)
+
+    # --- what the state names ---
+
+    def _passwords(self) -> dict:
+        """Each enabled account's password the latest state names."""
+        accounts = self._config.get("accounts")
+        return {
+            str(entry.get("account", "") or ""): str(entry.get("password", "") or "")
+            for entry in (accounts if isinstance(accounts, list) else [])
+            if isinstance(entry, dict)
+        }
+
+    def _module_version(self) -> str:
+        """The module copy's version, or the oldest an account's npm step installed; empty while there is none."""
+        if self._installer is not None:
+            versions = [
+                str(record.get("version", "") or "")
+                for record in self._way_in.records().values()
+                if first_version(str(record.get("version", "") or ""))
+            ]
+            return min(versions, key=version_numbers) if versions else ""
+        path = self._join(self.package_dir, "package.json")
+        stamp = file_stamp(path)
+        if stamp is None:
+            return ""
+        held_stamp, held_version = self._version_read
+        if held_stamp == stamp:
+            return held_version
+        try:
+            with open(path, "r", encoding="utf-8") as stream:
+                version = first_version(str(json.load(stream).get("version", "") or ""))
+        except (OSError, ValueError, AttributeError):
+            version = ""
+        self._version_read = (stamp, version)
+        return version
+
+
+def version_numbers(version: str) -> tuple:
+    """The numbers of a version's first dotted number, which orders versions. Pure.
+
+    Args:
+        version: Such as ``1.0.106``.
+
+    Returns:
+        Its numbers; none for a version with no dotted number.
+    """
+    found = first_version(version)
+    return tuple(int(part) for part in found.split(".")) if found else ()
 
 
 def _said(error: BaseException) -> str:

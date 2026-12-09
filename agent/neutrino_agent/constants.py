@@ -379,9 +379,18 @@ AGENT_STEP_SETTINGS = "settings"
 # steps after it.
 AGENT_PLANNED_ONCE_STEPS = (AGENT_STEP_WAIT_MODULE, AGENT_STEP_SETTINGS)
 
-# The command line programs, in the order every Neutrino session's PATH
+# The command line programs, and the programs run as an account that also
+# put their command on PATH, in the order every Neutrino session's PATH
 # starts with the launcher folders of those an account is enabled in.
-AGENT_PROGRAM_MODULES = ("claude_code", "codex", "opencode")
+AGENT_PROGRAM_MODULES = (
+    "claude_code",
+    "codex",
+    "opencode",
+    "grok_build",
+    "minimax_code",
+    "qoder_cli",
+    "codebuddy_code",
+)
 # Under a command line program's directory in the state root: the module's
 # own copy, the launcher's folder, the record of each account, and the
 # folder its verify points the program's own home folder at.
