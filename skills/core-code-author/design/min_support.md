@@ -17,7 +17,7 @@ new floor is written down.
 | hub `.deb`, `.rpm` | 2.34 | the cryptography and bcrypt extensions in the environment the package installs (`hub/packaging/venv_tree.py:80`) | Debian 12, Ubuntu 22.04, RHEL 9 |
 | hub `.msi` | none | the agent `.msi` it carries and installs on its own machine at setup | Windows 10 1809 |
 | hub `.pkg` | none | `neutrino_transport`, built by Go 1.27, which names macOS 13 as its least system ("The Go programs") | macOS 13, arm64 and amd64 |
-| agent `.deb`, `.rpm` | 2.34 | the same floor as the hub's (`agent/packaging/constants.py`), chosen so the two packages require one system; the RustDesk host binary needs 2.27 and Codeg's binaries 2.34 | Debian 12, Ubuntu 22.04, RHEL 9 |
+| agent `.deb`, `.rpm` | 2.34 | the same floor as the hub's (`agent/packaging/constants.py`), chosen so the two packages require one system; RustDesk's host needs 2.27, and its display library `libdrmtap.so.0` and Codeg's binaries 2.34 | Debian 12, Ubuntu 22.04, RHEL 9 |
 | agent Arch package | 2.34 | the same tree and floor check as the `.deb`, RustDesk's host out of upstream's Arch package (`agent/packaging/build_pkg.py`) | Arch, a rolling release, x86-64 |
 | agent `.msi` | none | the pseudo console the shell stream runs PowerShell on (`agent/neutrino_agent/streams/windows_shell.py:76`) | Windows 10 1809 |
 | agent `.pkg` | none | `neutrino_transport` and `neutrino_ssh_server`, built by Go 1.27 for macOS 13; the RustDesk app asks for 12.3 (`packaging/shared/rustdesk_assets.py:41`) | macOS 13, arm64 and amd64 |
@@ -145,11 +145,16 @@ downgrade of the hub's machine, installs none.
 The Arch package's `depends=` is the list the `.deb` and the `.rpm` name for
 the RustDesk host, under the Arch names upstream's Arch package uses:
 `gtk3`, `libxcb`, `xdotool`, `libxfixes`, `alsa-lib`, `systemd-libs`, `curl`,
-`libva`, `gst-plugins-base`, `pam` and `gst-plugin-pipewire`, with `systemd`
+`libva`, `gst-plugins-base` and `gst-plugin-pipewire`, with `systemd`
 (`agent/packaging/build_pkg.py`), and names no `acl`: Arch's `systemd`
 depends on `acl`, which holds `setfacl` and `getfacl`. It adds `libpulse`: `librustdesk.so` links
 `libpulse.so.0` and `libpulse-simple.so.0`, which upstream's list leaves out
 and nothing else on that list brings on an Arch cloud image.
+
+RustDesk's display library, `libdrmtap.so.0`, loads `libdrm.so.2`,
+`libEGL.so.1` and `libGLESv2.so.2` when it runs. No agent package depends on
+them: every machine with a desktop to share has them, and upstream's own
+packages only recommend them.
 
 The interpreter is held because the system's is no fit. The agent is
 standard library only, so one architecture-independent package once ran on

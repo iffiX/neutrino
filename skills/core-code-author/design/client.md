@@ -901,7 +901,7 @@ word. The controls:
 
 | Control | Enabled | Does |
 | --- | --- | --- |
-| **Connect** | when the entry is not unhealthy, the hub is not disabled and no viewer runs on it | job `ui.job.connecting`: reads `{password}` with the `service` frame and makes the entry's forward; on a desktop starts the viewer at `127.0.0.1:<local-port>` with the seat password on its command line, the one channel RustDesk 1.4.9 has for a connect password (its peer file takes only a hash salted by the host), and follows the viewer process, on Windows the copy the bundled viewer starts of itself from its own data directory; on a phone opens the viewer page, whose core dials the same forward. The forward ends with the viewer. The command line is `nclient rdp connect <machine>` |
+| **Connect** | when the entry is not unhealthy, the hub is not disabled and no viewer runs on it | job `ui.job.connecting`: reads `{password}` with the `service` frame and makes the entry's forward; on a desktop starts the viewer at `127.0.0.1:<local-port>` with the seat password on its command line, the one channel RustDesk 1.5.5 has for a connect password (its peer file takes only a hash salted by the host), and follows the viewer process, on Windows the copy the bundled viewer starts of itself from its own data directory; on a phone opens the viewer page, whose core dials the same forward. The forward ends with the viewer. The command line is `nclient rdp connect <machine>` |
 | the viewer | | on a desktop a separate window, and the row then shows `ui.rdp_open`; on a phone a page of the app whose three round buttons open the keyboard, the key bar of Esc, Tab, Ctrl, Shift, Alt, Win, **Paste** and the arrows, and close the session |
 | **Configure** | on a phone, when the entry is not unhealthy | the dialog of the inline-form idiom with two pickers: **Codec** (Auto, then each codec the core offers) and **Quality** (Balanced, Low bandwidth, Best); **Save** and **Cancel**; the choice is kept per entry in the app's settings and applied at the next connect |
 
@@ -1193,7 +1193,7 @@ alone.
 
 | Rule | Reason |
 | --- | --- |
-| The RustDesk core, RustDesk 1.4.9 with the patch the Android core has, is a static library linked into a device build alone. A Simulator build carries no core, and its viewer stops at once with `rdp_core_missing`. | RustDesk publishes no library for an app without Flutter, and the unit tests on the Simulator need no core. |
+| The RustDesk core, RustDesk 1.5.5 with the patch the Android core has, is a static library linked into a device build alone. A Simulator build carries no core, and its viewer stops at once with `rdp_core_missing`. | RustDesk publishes no library for an app without Flutter, and the unit tests on the Simulator need no core. |
 | **Connect** reads `{password}` with the `service` frame and makes the viewer's forward, a forward of the app's own as the share page's is: a listener on `127.0.0.1` at a port the system picks, each accepted connection a `connect` stream naming the entry, accepting nothing while the hub has no channel, in no local port table, and ended with the viewer. The core dials `127.0.0.1:<port>`. One viewer is open at a time. | Only the core dials the port, so no person needs its number to stay put, and the share page and the viewer hold a forward the one way. |
 | The space above the keyboard and the key bar ends at the key bar's top edge while the key bar shows, and at the keyboard's top edge while the keyboard alone does. A keyboard iOS floats over the picture, as on an iPad, takes no space, and only the key bar does. | The key bar sits on a docked keyboard, or above the home indicator with the keyboard down, and a floating keyboard covers no strip of the screen's bottom. |
 | **Configure** offers Auto, VP8, VP9 and AV1, and no H264 or H265. | RustDesk decodes H264 and H265 in software on iOS, so they bring no hardware decoder to choose. |
@@ -1218,7 +1218,7 @@ alone.
 | Rule | Reason |
 | --- | --- |
 | **This machine** on the About card shows the device name iOS gives the app, which on iOS 16 and newer is the model, such as `iPhone`. | iOS gives the name the person set only to an app holding an entitlement Apple grants on request. |
-| The **Carried** group on the About card lists SwiftTerm, the MIT-licensed terminal view the Terminals page draws with, then AMSMB2 and libsmb2, the LGPL-2.1 SMB client of the share page, each with its version and its **Source** link, then RustDesk 1.4.9, the AGPL-3.0 core of the remote desktop viewer, with its **Source** and **Patch** links as on Android. | A library the app contains is credited where the app's own version is. |
+| The **Carried** group on the About card lists SwiftTerm, the MIT-licensed terminal view the Terminals page draws with, then AMSMB2 and libsmb2, the LGPL-2.1 SMB client of the share page, each with its version and its **Source** link, then RustDesk 1.5.5, the AGPL-3.0 core of the remote desktop viewer, with its **Source** and **Patch** links as on Android. | A library the app contains is credited where the app's own version is. |
 
 ### The pickers
 

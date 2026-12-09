@@ -29,7 +29,9 @@ service names:
 1. It writes the settings files with the host stopped: the direct
    connection on port 21118, the rendezvous and relay servers set to the
    machine's own loopback, `127.0.0.1`, because an empty value means
-   upstream's public server; and the seat password as `password = '<p>'` in
+   upstream's public server; `allow-drm-capture` on, which on Linux has
+   RustDesk read the screen from the kernel's display and on Windows and
+   macOS is read by nothing; and the seat password as `password = '<p>'` in
    the service's own `RustDesk.toml`, since `--password` from a copy outside
    the standard place sets nothing. On Linux and macOS that file also gets an
    id and a key pair when it holds none, whoever is at the screen. The options
@@ -40,6 +42,23 @@ service names:
 1. It registers and starts its copy under RustDesk's names, as the
    platform table's "RustDesk" row says for each system, so the system's own
    service manager brings the host back after a restart and at each login.
+   On Linux it also links `/usr/lib/rustdesk/libdrmtap.so.0` to its copy's
+   `lib/libdrmtap.so.0` when nothing is at that path, and the switch off
+   removes that link.
+
+**RustDesk reads a Linux screen from the kernel.** RustDesk 1.5.5 reads what
+the display shows through the kernel's display driver, from its root service,
+and hands each frame to the session's host. A Wayland session then shows a
+peer its desktop with nobody at the screen granting anything, and a display
+manager's greeter is shared as well, so a peer signs in through it. The root
+service loads the library that does this, `libdrmtap.so.0`, from
+`/usr/lib/rustdesk/` alone. The agent's package carries it inside its own
+prefix and links it there at the switch on, because upstream's own package
+installs the same file at that path and two packages cannot own one file. A
+file a person's own RustDesk put there stays, and RustDesk loads that one.
+Without the library RustDesk asks through the desktop portal: the person at a
+Wayland screen has to allow the capture once, and a Wayland greeter shows a
+peer nothing.
 
 **A session's host takes the service's settings or sends its own.** On Linux
 and macOS RustDesk's service starts a second process, the session's host, as
@@ -75,7 +94,7 @@ the loopback, and stay otherwise, with the same skips.
 | Rule | Reason |
 | --- | --- |
 | Every read, write and removal of a settings file under a home, the seat's and every other account's, runs as the home's account through the platform's step-down: the copy to `kept/` is read as the account, a file is written whole beside its place and renamed in as the account with the mode it had, 644 when it is new, and put back at the switch off as the account. A file under no home of the machine's any more is not put back. Root's own two files are written by root. | The account can put a link where root would write, and as the account the write reaches only what the account reaches itself ([../../privilege.md](../../privilege.md), "The agent touches an account's files as that account"). |
-| On a Wayland seat the account's `RustDesk2.toml`, where RustDesk stores the screen permission, is read as the account; root's is read through no link and waiting on no pipe. | The seat's attention is read every 15 seconds, and a pipe at that path would stop the agent. |
+| On a Wayland seat whose screen RustDesk does not read from the kernel, the account's `RustDesk2.toml`, where RustDesk stores the screen permission, is read as the account; root's is read through no link and waiting on no pipe. | The seat's attention is read every 15 seconds, and a pipe at that path would stop the agent. |
 
 While the switch is on, the agent reads the service's two settings files when
 it starts, before any host starts, and at each report. When `RustDesk2.toml`
@@ -123,11 +142,11 @@ one reply, and the viewer is spawned with it.
 
 **What leaves the machine.** With the rendezvous and relay servers on the
 loopback the host sends nothing to RustDesk's servers. One thing remains
-that no option of RustDesk 1.4.9 turns off: when its server starts on a
-machine with a global IPv6 address, it asks three public STUN servers
-(`stun.l.google.com`, `stun.cloudflare.com`, `stun.nextcloud.com`) for
-that address, and on every machine it looks their names up. The request
-carries no id and registers nothing.
+that no option of RustDesk 1.5.5 turns off: when its server starts on a
+machine with a global IPv6 address, it asks four public STUN servers
+(`stun.cloudflare.com`, `stun.l.google.com`, `stun.antisip.com`,
+`stun.nextcloud.com`) for that address, and on every machine it looks their
+names up. The request carries no id and registers nothing.
 
 The module reads `running` while the agent's RustDesk service runs under
 RustDesk's names, whether anybody sits at the screen or not, so a headless
@@ -140,7 +159,10 @@ is logged in at the seat, and that process is what listens. The agent reads
 the system's socket table, as the platform table's "Seat" row does, for its
 copy listening on 21118; it opens no connection to the host. So a machine
 with nobody logged in has nothing listening, which `rdp_nobody_seated`
-refuses in front of, and a Wayland session that has not granted screen
+refuses in front of. A display manager's greeter is a seat like a person's
+session while RustDesk reads the screen from the kernel, that is while a
+file is at `/usr/lib/rustdesk/libdrmtap.so.0`; without one, a greeter reads
+`rdp_nobody_seated`, and a Wayland session that has not granted screen
 capture reports `rdp_screen_not_allowed` instead of a desktop nobody can
 see. An account signed in over SSH on a machine with nobody at the screen also
 starts that process, so the share listens with `rdp_nobody_seated` until that
