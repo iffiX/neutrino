@@ -13,10 +13,8 @@ plugins {
 val neutrinoVersion: String = providers.gradleProperty("neutrinoVersion").get()
 val repositoryRoot: File = rootDir.resolve("../..")
 
-// The edition, intl or cn, from the file the repository's root holds.
-val neutrinoEdition: String =
-    repositoryRoot.resolve("EDITION").takeIf { it.isFile }?.readText()?.trim()
-        ?: error("the repository holds no EDITION file at its root")
+// The release sites a tag's build stamps, each site's two addresses parted by a space; none in any other build.
+val neutrinoReleaseSites: String = providers.gradleProperty("neutrinoReleaseSites").getOrElse("")
 
 // 0.5.0 is 500: two digits each for the minor and the patch.
 fun versionCodeOf(version: String): Int {
@@ -45,7 +43,7 @@ android {
         targetSdk = 35
         versionName = neutrinoVersion
         versionCode = versionCodeOf(neutrinoVersion)
-        buildConfigField("String", "EDITION", "\"$neutrinoEdition\"")
+        buildConfigField("String", "RELEASE_SITES", "\"$neutrinoReleaseSites\"")
     }
 
     signingConfigs {

@@ -1,7 +1,7 @@
 # The iOS app's project. `xcodegen generate` writes Neutrino.xcodeproj from
-# this file before every build; the version and the edition come in as the
-# build settings MARKETING_VERSION, CURRENT_PROJECT_VERSION and
-# NEUTRINO_EDITION, which packaging/build/build_client_ios.py passes. The app
+# this file before every build; the version comes in as the build settings
+# MARKETING_VERSION and CURRENT_PROJECT_VERSION, which
+# packaging/build/build_client_ios.py passes. The app
 # target also reads Neutrino.xcconfig, which links the RustDesk core into a
 # device build when cores/rustdesk/ holds it. Every target finds the
 # transport's Mobile.xcframework once packaging/build/build_core_transport.py
@@ -56,7 +56,6 @@ targets:
         CFBundleLocalizations: [en, zh-Hans]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NeutrinoEdition: $(NEUTRINO_EDITION)
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
         UIApplicationSceneManifest:

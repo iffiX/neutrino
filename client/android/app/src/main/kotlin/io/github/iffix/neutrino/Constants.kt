@@ -48,23 +48,11 @@ const val ICON_STROKE_WIDTH = 1.6f
 /** The app's licence, for the About card. */
 const val CLIENT_LICENCE = "AGPL-3.0"
 
-/** The edition released on GitHub, as `BuildConfig.EDITION` names it. */
-const val EDITION_INTL = "intl"
+/** The app's source, on GitHub. */
+const val CLIENT_SOURCE_URL = "https://github.com/iffiX/neutrino"
 
-/** The mainland edition, released on CNB. */
-const val EDITION_CN = "cn"
-
-/** The app's source, by edition: the repository each edition is released from. */
-val CLIENT_SOURCE_URLS: Map<String, String> = mapOf(
-    EDITION_INTL to "https://github.com/iffiX/neutrino",
-    EDITION_CN to "https://cnb.cool/iffi-X/neutrino",
-)
-
-/** Where the app's source shows a file, by edition: `{blob}/<tag>/<path>` is the file at that tag. */
-val CLIENT_BLOB_URLS: Map<String, String> = mapOf(
-    EDITION_INTL to "https://github.com/iffiX/neutrino/blob",
-    EDITION_CN to "https://cnb.cool/iffi-X/neutrino/-/blob",
-)
+/** Where the app's source shows a file: `{blob}/<tag>/<path>` is the file at that tag. */
+const val CLIENT_BLOB_URL = "https://github.com/iffiX/neutrino/blob"
 
 /** The carried core whose source and patch the About card links. */
 const val CLIENT_RUSTDESK_CORE = "RustDesk"
@@ -74,7 +62,7 @@ const val CLIENT_RUSTDESK_SOURCE_URL = "https://github.com/rustdesk/rustdesk/tre
 
 /**
  * The patch the app's RustDesk core is built with, in the app's source at its release tag `v{version}`,
- * under the edition's `{blob}`.
+ * under [CLIENT_BLOB_URL] as `{blob}`.
  */
 const val CLIENT_RUSTDESK_PATCH_URL = "{blob}/v{version}/packaging/build/build_core_rustdesk.patch"
 
@@ -93,7 +81,7 @@ val CLIENT_TRANSPORT_MODULES: List<CarriedCore> = listOf(
     CarriedCore("golang.org/x/sys", "0.49.0", "BSD-3-Clause", "https://go.googlesource.com/sys/+/v0.49.0"),
 )
 
-/** The cores every edition of the app carries, for the About card. */
+/** The cores the app carries, for the About card. */
 val CLIENT_CARRIED_CORES: List<CarriedCore> = listOf(
     CarriedCore(
         "NetBird",

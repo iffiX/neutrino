@@ -434,7 +434,7 @@ final class ScreenshotTests: XCTestCase {
             secrets: FakeSecretStore(),
             transport: ClientTransport(
                 library: transport, directory: "/data", dialerOf: { _ in transport }, clock: FakeClientClock()),
-            clock: FakeClientClock(), defaults: defaults, device: Samples.device, edition: Client.editionIntl,
+            clock: FakeClientClock(), defaults: defaults, device: Samples.device,
             hasNetwork: { true }, resolveHubName: { $0(nil) }, localNetworks: { [] },
             shareClient: { FakeShareClient() }, remoteDesktop: FakeRemoteDesktopCore(),
             bundle: Bundle(for: ClientCore.self))

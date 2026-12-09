@@ -41,26 +41,11 @@ enum Client {
     /// The app's licence, for the About card.
     static let licence = "AGPL-3.0"
 
-    /// The edition released on GitHub, as `NeutrinoEdition` names it.
-    static let editionIntl = "intl"
+    /// The app's source, on GitHub.
+    static let sourceUrl = "https://github.com/iffiX/neutrino"
 
-    /// The mainland edition.
-    static let editionCn = "cn"
-
-    /// The Info.plist key the build writes the edition under.
-    static let editionInfoKey = "NeutrinoEdition"
-
-    /// The app's source, by edition.
-    static let sourceUrls = [
-        editionIntl: "https://github.com/iffiX/neutrino",
-        editionCn: "https://cnb.cool/iffi-X/neutrino",
-    ]
-
-    /// Where the app's source shows a file, by edition: `{blob}/<tag>/<path>` is the file at that tag.
-    static let blobUrls = [
-        editionIntl: "https://github.com/iffiX/neutrino/blob",
-        editionCn: "https://cnb.cool/iffi-X/neutrino/-/blob",
-    ]
+    /// Where the app's source shows a file: `{blob}/<tag>/<path>` is the file at that tag.
+    static let blobUrl = "https://github.com/iffiX/neutrino/blob"
 
     /// The terminal view the app carries, for the About card.
     static let swiftTermName = "SwiftTerm"
@@ -113,7 +98,7 @@ enum Client {
     /// RustDesk's source at the pinned release.
     static let rustDeskSourceUrl = "https://github.com/rustdesk/rustdesk/tree/1.5.5"
 
-    /// The patch the core is built with, at the app's release tag `v{version}` under the edition's `{blob}`.
+    /// The patch the core is built with, at the app's release tag `v{version}` under `blobUrl` as `{blob}`.
     static let rustDeskPatchUrl = "{blob}/v{version}/packaging/build/build_core_rustdesk.patch"
 
     /// The Go modules compiled into the transport library the app embeds, as `transport/go.mod` pins them, for

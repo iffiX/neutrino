@@ -51,7 +51,7 @@ struct SettingsScreen: View {
             sectionLabel(words.word("ui.about_carried"))
             creditRow(
                 "Neutrino client \(core.machine.version)", licence: Client.licence,
-                source: Client.sourceUrls[core.edition] ?? Client.sourceUrls[Client.editionIntl] ?? "")
+                source: Client.sourceUrl)
             creditRow(
                 "\(Client.swiftTermName) \(Client.swiftTermVersion)", licence: Client.swiftTermLicence,
                 source: Client.swiftTermSourceUrl)
@@ -89,8 +89,7 @@ struct SettingsScreen: View {
     }
 
     private var rustDeskPatch: String {
-        let blob = Client.blobUrls[core.edition] ?? Client.blobUrls[Client.editionIntl] ?? ""
-        return Client.rustDeskPatchUrl.replacingOccurrences(of: "{blob}", with: blob)
+        Client.rustDeskPatchUrl.replacingOccurrences(of: "{blob}", with: Client.blobUrl)
             .replacingOccurrences(of: "{version}", with: core.machine.version)
     }
 

@@ -103,8 +103,8 @@ KINDS.find((kind) => kind[0] === "file")[2] = drawPhoneFileEntry;
 
 // --- the Settings page: About, then the language and the theme ---
 
-const PHONE_SOURCE_URL = "https://cnb.cool/iffi-X/neutrino";
-const PHONE_BLOB_URL = "https://cnb.cool/iffi-X/neutrino/-/blob";
+const PHONE_SOURCE_URL = "https://github.com/iffiX/neutrino";
+const PHONE_BLOB_URL = "https://github.com/iffiX/neutrino/blob";
 const PHONE_LICENCE = "AGPL-3.0";
 const PHONE_PLATFORM_TAIL = " · Android 15";
 // What the Android app carries, its About card's rows, and a patch where the

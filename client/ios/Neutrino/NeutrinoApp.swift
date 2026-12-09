@@ -14,7 +14,6 @@ struct NeutrinoApp: App {
     init() {
         let network = ClientNetworkMonitor()
         let info = Bundle.main.infoDictionary ?? [:]
-        let edition = (info[Client.editionInfoKey] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? Client.editionIntl
         let device = ClientDevice(
             name: UIDevice.current.name,
             arch: Self.architecture,
@@ -28,7 +27,6 @@ struct NeutrinoApp: App {
             clock: SystemClientClock(),
             defaults: .standard,
             device: device,
-            edition: edition,
             hasNetwork: { network.hasNetwork },
             resolveHubName: HubNameResolver.resolve,
             localNetworks: ChannelLocalNetwork.deviceNetworks,

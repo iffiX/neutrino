@@ -8,7 +8,7 @@ package io.github.iffix.neutrino
  * @property licence Its licence.
  * @property sourceUrl Its source at that version.
  * @property patchUrl The patch it is built with, in the app's source at its release tag `v{version}`,
- *   under the edition's `{blob}`; empty for none.
+ *   under [CLIENT_BLOB_URL] as `{blob}`; empty for none.
  */
 data class CarriedCore(
     val name: String,

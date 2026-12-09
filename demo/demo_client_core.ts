@@ -666,7 +666,6 @@ export class DemoClientCore {
     return {
       version: DEMO_HUB_VERSION,
       carried_versions: {},
-      edition: "cn",
       language: this.language,
       theme: this.theme,
       terminal_font_size: this.terminalFontSize,

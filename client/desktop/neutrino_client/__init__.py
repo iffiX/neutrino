@@ -31,3 +31,9 @@ try:  # The versions of the programs a package carries, by name.
     from neutrino_client._version import CLIENT_CARRIED_VERSIONS
 except ImportError:
     CLIENT_CARRIED_VERSIONS: dict = {}
+
+try:  # The release sites a tag's build stamped, each ``{files, latest}``.
+    from neutrino_client._version import CLIENT_RELEASE_SITES
+except ImportError:
+    # A checkout has no stamp and names no release site.
+    CLIENT_RELEASE_SITES: tuple = ()

@@ -7,9 +7,6 @@ final class ClientCore: ObservableObject {
     /// What this phone says about itself.
     let machine: ClientMachine
 
-    /// `intl` or `cn`, as the build stamped it.
-    let edition: String
-
     /// Every hub joined, in the order joined.
     @Published private(set) var hubs: [HubView] = []
 
@@ -87,7 +84,6 @@ final class ClientCore: ObservableObject {
     ///   - clock: The time and the timers.
     ///   - defaults: Where the settings and the local port table are kept.
     ///   - device: The device's name, the system's version, the architecture and the app's version.
-    ///   - edition: `intl` or `cn`.
     ///   - hasNetwork: Whether the phone has a network at all.
     ///   - resolveHubName: Calls back with the address `hub.neutrino.internal` resolves to here, or nil.
     ///   - localNetworks: The networks this phone holds an address in.
@@ -96,7 +92,7 @@ final class ClientCore: ObservableObject {
     ///   - bundle: Where the word catalogs are.
     init(
         secrets: SecretStore, transport: ClientTransport, clock: ClientClock, defaults: UserDefaults,
-        device: ClientDevice, edition: String, hasNetwork: @escaping () -> Bool,
+        device: ClientDevice, hasNetwork: @escaping () -> Bool,
         resolveHubName: @escaping (@escaping (String?) -> Void) -> Void,
         localNetworks: @escaping () -> [ChannelLocalNetwork], shareClient: @escaping () -> ShareClient,
         remoteDesktop: RemoteDesktopCore, bundle: Bundle = .main
@@ -109,7 +105,6 @@ final class ClientCore: ObservableObject {
         let settings = settingsStore.settings
         self.store = store
         self.machine = machine
-        self.edition = edition
         self.settingsStore = settingsStore
         self.settings = settings
         self.bundle = bundle

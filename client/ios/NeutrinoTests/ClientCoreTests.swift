@@ -36,7 +36,7 @@ final class ClientCoreTests: XCTestCase {
         let client = ClientTransport(library: fake, directory: "/data", dialerOf: { _ in fake }, clock: clock)
         return ClientCore(
             secrets: FakeSecretStore(), transport: client, clock: clock, defaults: defaults, device: Samples.device,
-            edition: Client.editionIntl, hasNetwork: { true }, resolveHubName: { $0(nil) }, localNetworks: { [] },
+            hasNetwork: { true }, resolveHubName: { $0(nil) }, localNetworks: { [] },
             shareClient: { self.share }, remoteDesktop: desktop, bundle: Bundle(for: ClientCore.self))
     }
 

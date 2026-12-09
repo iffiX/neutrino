@@ -42,16 +42,12 @@ const AI_TOOLS_ROWS_SHOWN = 8;
 // Every module glyph's markup by name, inlined by the loader like the words.
 const TOOL_ICONS = JSON.parse(document.getElementById('tool_icons').textContent);
 
-// The licence the client ships under and where its source is, by the edition
-// the state names; the programs the package carries, each with the key its
-// version is stamped under, its licence, its repository, the mainland
-// edition's repository where it differs, the tag a version is released under
-// and, for one only a system's package carries, that system.
+// The licence the client ships under and where its source is; the programs
+// the package carries, each with the key its version is stamped under, its
+// licence, its repository, the tag a version is released under and, for one
+// only a system's package carries, that system.
 const CLIENT_LICENCE = 'MIT';
-const CLIENT_SOURCES = {
-  intl: 'https://github.com/iffiX/neutrino',
-  cn: 'https://cnb.cool/iffi-X/neutrino',
-};
+const CLIENT_SOURCE = 'https://github.com/iffiX/neutrino';
 const CARRIED = [
   { name: 'NetBird', key: 'netbird', licence: 'BSD-3-Clause',
     repository: 'https://github.com/netbirdio/netbird', tag: 'v{version}' },
@@ -65,8 +61,7 @@ const CARRIED = [
     repository: 'https://github.com/xjasonlyu/tun2socks', tag: 'v{version}',
     os: 'windows' },
   { name: 'neutrino_transport', key: 'neutrino_transport', licence: 'MIT',
-    repository: 'https://github.com/iffiX/neutrino',
-    mainland: 'https://cnb.cool/iffi-X/neutrino', tag: 'v{version}' },
+    repository: CLIENT_SOURCE, tag: 'v{version}' },
 ];
 
 function fill(template, params) {
@@ -4176,12 +4171,12 @@ function aboutSection(state) {
   const source = t('ui.about_source_link');
   aboutGroup(about, t('ui.about_carried'), [
     ['Neutrino Client ' + state.version, CLIENT_LICENCE,
-      [[source, CLIENT_SOURCES[state.edition] || CLIENT_SOURCES.intl]]],
+      [[source, CLIENT_SOURCE]]],
   ].concat(CARRIED.filter((core) => !core.os || core.os === platform.os)
     .map((core) => {
     const version = versions[core.key];
     return [version ? core.name + ' ' + version : core.name, core.licence,
-      [[source, carriedSource(core, version, state.edition)]]];
+      [[source, carriedSource(core, version)]]];
   })));
   card.appendChild(about);
   return card;
@@ -4286,10 +4281,9 @@ function aboutLink(word, url) {
 
 // A carried program's source: at the tag of the version the package
 // carries, its repository when no version is stamped.
-function carriedSource(core, version, edition) {
-  const repository = (edition === 'cn' && core.mainland) || core.repository;
-  if (!version) return repository;
-  return repository + '/tree/' + fill(core.tag, { version: version });
+function carriedSource(core, version) {
+  if (!version) return core.repository;
+  return core.repository + '/tree/' + fill(core.tag, { version: version });
 }
 
 // --- the one picker, and the dialogs ---
