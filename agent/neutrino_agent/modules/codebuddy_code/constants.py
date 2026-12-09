@@ -37,6 +37,9 @@ CODEBUDDY_CODE_INSTALL_TASK_PREFIX = "neutrino_codebuddy_code_install_"
 
 # What the launcher and the service set: the program's own updater off.
 CODEBUDDY_CODE_LAUNCHER_VARIABLES = (("DISABLE_AUTOUPDATER", "1"),)
+# The record of each account's way in to the launcher, a dot file beside the
+# instances' records, which the record store reads as every other ``.json``.
+CODEBUDDY_CODE_PATH_RECORD_NAME = ".path_record.json"
 
 # The page listens on loopback alone, on a port the agent picks, and the
 # forwarder's port is taken from this one up.

@@ -14,6 +14,7 @@ starts the account's own ``bin/codebuddy`` with the updater off; a record
 keeps the version npm installed.
 """
 
+import json
 import os
 
 import pytest
@@ -29,6 +30,7 @@ from neutrino_agent.modules.codebuddy_code.hooks import (
 )
 from neutrino_agent.modules.shared.account_service import AccountEntry, ServiceMachine
 from neutrino_agent.modules.shared.http_forward import RELAY, ForwardRequest
+from neutrino_agent.modules.shared.record_store import InstanceRecordStore
 from neutrino_agent.modules.shared.subprocess_run import CommandResult
 from neutrino_agent.platforms.base import AgentPlatform
 
@@ -300,3 +302,17 @@ def test_a_record_keeps_the_version_npm_installed(tmp_path):
         "cookie_name": COOKIE,
         "version": "2.189.0",
     }
+
+
+def test_the_path_record_stays_apart_from_the_instances_records(tmp_path):
+    hooks, _, _ = hooks_for(tmp_path)
+    module_dir = hooks.machine.module_dir
+    store = InstanceRecordStore(directory=module_dir, fields=hooks.record_fields)
+    with open(os.path.join(module_dir, "ann.json"), "w", encoding="utf-8") as stream:
+        json.dump(RECORD, stream)
+    with open(hooks.way_in.record_path, "w", encoding="utf-8") as stream:
+        json.dump({"accounts": {"ann": {"account": "ann"}}}, stream)
+
+    assert os.path.basename(hooks.way_in.record_path) == ".path_record.json"
+    assert store.accounts() == ["ann"]
+    assert [record["account"] for record in store.read_all()] == ["ann"]

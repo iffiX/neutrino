@@ -321,6 +321,7 @@ class ProgramWayIn:
         machine: ServiceMachine,
         log=print,
         run=subprocess_run.run,
+        record_name: str = AGENT_PROGRAM_RECORD_NAME,
     ):
         """
         Args:
@@ -331,6 +332,7 @@ class ProgramWayIn:
                 account lookup.
             log: Callable used for progress messages.
             run: Runs one command as :func:`subprocess_run.run` does.
+            record_name: The record's file name in the module's directory.
         """
         self._platform = platform
         self._os_name = platform.os_name
@@ -340,6 +342,7 @@ class ProgramWayIn:
         self._machine = machine
         self._log = log
         self._run = run
+        self._record_name = record_name
         self._path = ProgramPathApplier(
             platform=platform, lookup_account=machine.lookup_account, log=log
         )
@@ -360,7 +363,7 @@ class ProgramWayIn:
     @property
     def record_path(self) -> str:
         """The record of each enabled account."""
-        return self._join(self._machine.module_dir, AGENT_PROGRAM_RECORD_NAME)
+        return self._join(self._machine.module_dir, self._record_name)
 
     def write_launcher(self, text: str, labelled: tuple = ()) -> bool:
         """Write the launcher, label it and the folders named, and open the module's directory to every account.

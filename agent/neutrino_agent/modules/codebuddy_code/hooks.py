@@ -58,6 +58,7 @@ from neutrino_agent.modules.codebuddy_code.constants import (
     CODEBUDDY_CODE_STATUS_PATH,
     CODEBUDDY_CODE_NAME,
     CODEBUDDY_CODE_PACKAGE_PARTS,
+    CODEBUDDY_CODE_PATH_RECORD_NAME,
     CODEBUDDY_CODE_PROGRAM,
     CODEBUDDY_CODE_RECORD_FIELDS,
     CODEBUDDY_CODE_RUNNER,
@@ -209,6 +210,7 @@ class CodebuddyCodeHooks(NpmPackageInstall):
             machine=machine,
             log=self._log,
             run=machine.run,
+            record_name=CODEBUDDY_CODE_PATH_RECORD_NAME,
         )
 
     @property
