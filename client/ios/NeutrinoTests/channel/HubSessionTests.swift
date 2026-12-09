@@ -656,6 +656,16 @@ final class HubSessionTests: XCTestCase {
         XCTAssertTrue(RunLoopWait.until { self.fake.sent("usage").count == 2 })
     }
 
+    func testAFinishedTestIsKeptWithTheBinding() throws {
+        let session = try self.session()
+        let test = HubTest(
+            trafficMb: 10, startedAt: 100, finishedAt: 160, isReachOnly: true,
+            paths: [HubTestPath(path: "lan", result: HubDetails.resultClosed, handshakeMs: 4)])
+        session.keepTest(test)
+        XCTAssertEqual(store.get("b1")?.test, test)
+        XCTAssertEqual(session.view.binding.test, test)
+    }
+
     func testAPathTestStepGoesToTheTest() throws {
         let session = try self.session()
         var steps: [String] = []

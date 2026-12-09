@@ -48,6 +48,38 @@ final class BindingStoreTests: XCTestCase {
         XCTAssertEqual(try store.dropRepeatedHubs(), [])
     }
 
+    func testTheLastTestIsKeptWithItsBindingAndOneThatDoesNotReadIsDropped() throws {
+        let secrets = FakeSecretStore()
+        let store = BindingStore(secrets: secrets)
+        try store.put(Samples.binding)
+        let lan = HubTestPath.of(
+            path: "lan",
+            answer: [
+                "result": .string("closed"), "handshake_ms": .int(3), "rtt_p99_ms": .null,
+                "loaded_rtt_p95_ms": .object(["idle": .double(2.6)]),
+            ])
+        let test = HubTest(
+            trafficMb: 10, startedAt: 100, finishedAt: 160, isReachOnly: false,
+            paths: [lan, HubTestPath(path: "direct", result: HubDetails.resultRefused)])
+        try store.update("b1") { $0.test = test }
+        let kept = try XCTUnwrap(BindingStore(secrets: secrets).get("b1")?.test)
+        XCTAssertEqual(kept.trafficMb, 10)
+        XCTAssertEqual(kept.finishedAt, 160)
+        XCTAssertEqual(kept.paths.map(\.result), ["closed", "refused"])
+        XCTAssertEqual(kept.paths[0].rttP99Ms, .infinity)
+        XCTAssertNil(kept.paths[0].rttP50Ms)
+        XCTAssertEqual(kept.paths[0].loadedIdleMs, 2.6)
+        XCTAssertNil(kept.paths[1].handshakeMs)
+
+        let text = String(decoding: try XCTUnwrap(secrets.read(account: Client.bindingsAccount)), as: UTF8.self)
+        XCTAssertTrue(text.contains("\"traffic_mb\":10"))
+        let broken = text.replacingOccurrences(of: "\"traffic_mb\":10", with: "\"traffic_mb\":\"ten\"")
+        try secrets.write(account: Client.bindingsAccount, data: Data(broken.utf8))
+        let binding = try XCTUnwrap(BindingStore(secrets: secrets).get("b1"))
+        XCTAssertNil(binding.test)
+        XCTAssertEqual(binding.hubKey, Samples.hubKey)
+    }
+
     func testAnItemThatDoesNotReadIsNoBinding() throws {
         let secrets = FakeSecretStore()
         try secrets.write(account: Client.bindingsAccount, data: Data("not json".utf8))

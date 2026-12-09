@@ -1,7 +1,7 @@
 import Foundation
 
-/// A hub's last finished performance test: `hubs[].test`.
-struct HubTest: Equatable {
+/// A hub's last finished performance test: `hubs[].test`, kept with the binding in the same shape.
+struct HubTest: Codable, Equatable {
     /// The traffic chosen per path, in MB.
     var trafficMb: Int
 
@@ -19,4 +19,13 @@ struct HubTest: Equatable {
 
     /// One entry per path tested, in rank order.
     var paths: [HubTestPath]
+
+    private enum CodingKeys: String, CodingKey {
+        case trafficMb = "traffic_mb"
+        case roundTripTimeoutMs = "round_trip_timeout_ms"
+        case startedAt = "started_at"
+        case finishedAt = "finished_at"
+        case isReachOnly = "is_reach_only"
+        case paths
+    }
 }

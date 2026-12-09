@@ -48,6 +48,9 @@ struct HubBinding: Codable, Equatable {
     /// The way the last session reached the hub, empty before any session.
     var lastReachedThrough = ""
 
+    /// The last finished performance test, nil before the first.
+    var test: HubTest?
+
     private enum CodingKeys: String, CodingKey {
         case id
         case name
@@ -64,6 +67,7 @@ struct HubBinding: Codable, Equatable {
         case disabledPaths = "disabled_paths"
         case lastConnectedAt = "last_connected_at"
         case lastReachedThrough = "last_reached_through"
+        case test
     }
 
     /// Every address the binding holds: the hub's list, and the one that last answered when it is not in it.
@@ -117,5 +121,6 @@ extension HubBinding {
         disabledPaths = try container.decodeIfPresent([String].self, forKey: .disabledPaths) ?? []
         lastConnectedAt = try container.decodeIfPresent(Double.self, forKey: .lastConnectedAt) ?? 0
         lastReachedThrough = try container.decodeIfPresent(String.self, forKey: .lastReachedThrough) ?? ""
+        test = (try? container.decodeIfPresent(HubTest.self, forKey: .test)) ?? nil
     }
 }

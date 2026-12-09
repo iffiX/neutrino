@@ -239,6 +239,18 @@ final class HubSession {
         return transport.open(bindingId, open: open, carriage: carriage)
     }
 
+    /// Keep a finished performance test with the binding, in place of the last one.
+    ///
+    /// - Parameter test: The test.
+    func keepTest(_ test: HubTest) {
+        do {
+            guard let kept = try store.update(bindingId, { binding in binding.test = test }) else { return }
+            view.binding = kept
+        } catch {
+            log("the finished test was not kept with the binding: \(error)")
+        }
+    }
+
     /// What Start test runs on this hub now: each path switched on, with the probe's `hello`; the live path alone
     /// on the live session while the hub's welcome named a protocol below `probeProtocolMin`; each path's handshake
     /// alone while the hub is not connected.

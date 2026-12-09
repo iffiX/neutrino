@@ -2,8 +2,8 @@ import Foundation
 
 /// One path of a finished performance test: `hubs[].test.paths[]`, its figures as the transport's `path_test`
 /// answered them. A figure the test did not measure is absent; a round-trip figure past the timeout is null, which
-/// reads as infinity here, longer than any bound.
-struct HubTestPath: Equatable {
+/// reads as infinity here, longer than any bound. The binding keeps it as one object, `{path, result, ...figures}`.
+struct HubTestPath: Codable, Equatable {
     /// The path's word.
     var path: String
 
@@ -38,6 +38,26 @@ struct HubTestPath: Equatable {
             if let value = answer[field] { tested.figures[field] = value }
         }
         return tested
+    }
+
+    /// Read a path the binding kept.
+    ///
+    /// - Parameter decoder: The binding's decoder.
+    /// - Throws: `DecodingError` when the value is no JSON.
+    init(from decoder: Decoder) throws {
+        let object = try JSONValue(from: decoder).objectValue ?? [:]
+        self = Self.of(path: object.text("path"), answer: object)
+    }
+
+    /// Write the path into its binding.
+    ///
+    /// - Parameter encoder: The binding's encoder.
+    /// - Throws: `EncodingError` when the encoder refuses a value.
+    func encode(to encoder: Encoder) throws {
+        var object = figures
+        object["path"] = .string(path)
+        object["result"] = .string(result)
+        try JSONValue.object(object).encode(to: encoder)
     }
 
     /// The handshake's time, in milliseconds; nil when it did not complete.

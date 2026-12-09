@@ -163,6 +163,7 @@ final class ClientCore: ObservableObject {
         shares.onChange = { [weak self] in self?.sharesChanged() }
         usage.onChange = { [weak self] in self?.hubsChanged() }
         tester.onChange = { [weak self] in self?.hubsChanged() }
+        tester.onFinish = { bindingId, test in connections.keepTest(bindingId, test) }
         connections.onUsage = { bindingId, feature, app, path, bytes in
             usage.add(bytes, bindingId: bindingId, feature: feature, app: app, path: path)
         }
@@ -491,7 +492,7 @@ final class ClientCore: ObservableObject {
             let id = view.binding.id
             var next = view
             next.usageToday = usage.usage(of: id)
-            next.test = tester.tests[id]
+            next.test = tester.tests[id] ?? next.binding.test
             next.testRun = tester.runs[id]
             next.jobs.isTesting = tester.runs[id] != nil
             if next.jobError == nil { next.jobError = tester.errors[id] }

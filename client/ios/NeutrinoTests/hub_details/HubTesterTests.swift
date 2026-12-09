@@ -49,9 +49,12 @@ final class HubTesterTests: XCTestCase {
             "params": .object([:]),
         ]
         let tester = HubTester(transport: try XCTUnwrap(transport), clock: clock)
+        var finished: [String: HubTest] = [:]
+        tester.onFinish = { finished[$0] = $1 }
         tester.start(bindingId: "b1", plan: plan(["lan", "netbird"]), trafficMb: 10)
         XCTAssertEqual(tester.runs["b1"]?.paths.map(\.stage), ["handshake", "waiting"])
         XCTAssertTrue(RunLoopWait.until { tester.tests["b1"] != nil })
+        XCTAssertEqual(finished["b1"], tester.tests["b1"])
         let sent = fake.sent("path_test")
         XCTAssertEqual(sent.count, 2)
         XCTAssertEqual(sent[0].text("binding"), "b1")
@@ -108,7 +111,7 @@ final class HubTesterTests: XCTestCase {
         XCTAssertNil(tester.errors["b1"])
     }
 
-    func testAReachOnlyTestSendsNoHelloAndAHubOf4GetsTheLivePath() throws {
+    func testReachOnlyHasNoHelloAndAHubOf4TestsLive() throws {
         answers["lan"] = ["result": .string("closed"), "handshake_ms": .int(5)]
         let tester = HubTester(transport: try XCTUnwrap(transport), clock: clock)
         tester.start(bindingId: "b1", plan: plan(["lan"], hello: nil, isReachOnly: true), trafficMb: 10)

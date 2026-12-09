@@ -188,6 +188,15 @@ final class HubConnections {
         sessions[bindingId]?.pathsChanged()
     }
 
+    /// Keep a hub's finished performance test with its binding, for the Details page after a restart.
+    ///
+    /// - Parameters:
+    ///   - bindingId: The hub.
+    ///   - test: The test.
+    func keepTest(_ bindingId: String, _ test: HubTest) {
+        sessions[bindingId]?.keepTest(test)
+    }
+
     /// The phone's network changed: every session runs a round now.
     func networkChanged() {
         for session in sessions.values { session.networkChanged() }

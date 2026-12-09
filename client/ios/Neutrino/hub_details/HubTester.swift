@@ -24,6 +24,9 @@ final class HubTester {
     /// Called after every change.
     var onChange: (() -> Void)?
 
+    /// Called with each finished test and its hub, for the binding to keep.
+    var onFinish: ((String, HubTest) -> Void)?
+
     /// Prepare the tests.
     ///
     /// - Parameters:
@@ -144,9 +147,11 @@ final class HubTester {
     }
 
     private func finish(_ bindingId: String, run: HubTestRun) {
-        tests[bindingId] = HubTest(
+        let test = HubTest(
             trafficMb: run.trafficMb, startedAt: run.startedAt, finishedAt: clock.now, isReachOnly: run.isReachOnly,
             paths: done[bindingId] ?? [])
+        tests[bindingId] = test
+        onFinish?(bindingId, test)
         close(bindingId)
     }
 
