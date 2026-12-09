@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"sync"
 	"time"
@@ -27,17 +28,24 @@ type PeerSession struct {
 	Path string
 	// HandshakeTime is the time from the connect to message 2.
 	HandshakeTime time.Duration
+	// Protocol is the number the session speaks, its knock's.
+	Protocol int
+	// usage counts the bytes of the streams opened on the session, where
+	// the client's transport keeps them.
+	usage *usageCounter
 
 	session *session.Session
 	control *session.ControlStream
 
-	// mu guards refusal, isMoved, isEnded and hubFrames.
+	// mu guards refusal, isMoved, isEnded, hubFrames and pongSink.
 	mu        sync.Mutex
 	refusal   *session.Refusal
 	isMoved   bool
 	isEnded   bool
 	hubFrames chan struct{}
 	ended     chan struct{}
+	// pongSink takes the pongs of a test's pings on the live session.
+	pongSink func([]byte, time.Time) bool
 }
 
 // dialSettings is what every dial of the hub shares.
@@ -53,18 +61,29 @@ type dialSettings struct {
 	knockTime func() int64
 }
 
+// dialed is one dial's outcome: a session, or the refusal the hub said
+// under the zero psk, or the dial's error, handshake.ErrHubUntrusted among
+// them; with the handshake's time once it completed.
+type dialed struct {
+	session       *PeerSession
+	refusal       *session.Refusal
+	err           error
+	handshakeTime time.Duration
+	isHandshaken  bool
+}
+
 // connectSession dials one address, runs the handshake and opens the control
-// stream. It returns the session, or the refusal the hub said under the zero
-// psk, or the dial's error, handshake.ErrHubUntrusted among them.
-func connectSession(ctx context.Context, address, path string, settings dialSettings) (*PeerSession, *session.Refusal, error) {
+// stream.
+func connectSession(ctx context.Context, address, path string, settings dialSettings) dialed {
 	result, err := session.Dial(ctx, address, session.DialOptions{
 		Static: settings.static, HubPublic: settings.hubPublic, Psk: settings.psk,
 		Protocol: settings.protocol, Role: settings.role, IsJoin: settings.isJoin,
 		KnockTime: settings.knockTime,
 	})
 	if err != nil {
-		return nil, nil, err
+		return dialed{err: err}
 	}
+	outcome := dialed{handshakeTime: result.HandshakeTime, isHandshaken: true}
 	timings := settings.timings
 	if timings.KeepAliveInterval == 0 {
 		timings = session.DefaultTimings
@@ -72,47 +91,56 @@ func connectSession(ctx context.Context, address, path string, settings dialSett
 	sess, err := session.NewPeerSession(result.Conn, timings)
 	if err != nil {
 		result.Conn.Close()
-		return nil, nil, err
+		outcome.err = err
+		return outcome
 	}
 	stream, err := sess.OpenStream(ctx)
 	if err != nil {
 		sess.Close()
-		return nil, nil, err
+		outcome.err = err
+		return outcome
 	}
 	if _, err := stream.Write(session.OpenRecord(session.KindControl, nil)); err != nil {
 		sess.Close()
-		return nil, nil, fmt.Errorf("open control stream: %w", err)
+		outcome.err = fmt.Errorf("open control stream: %w", err)
+		return outcome
 	}
 	control := session.NewControlStream(stream)
 	_ = stream.SetReadDeadline(time.Now().Add(session.HelloTimeout))
 	answer, err := control.ReadAnswer()
 	if err != nil {
 		sess.Close()
-		return nil, nil, fmt.Errorf("control stream: %w", err)
+		outcome.err = fmt.Errorf("control stream: %w", err)
+		return outcome
 	}
 	if answer != nil {
 		sess.Close()
-		return nil, answer, nil
+		outcome.refusal = answer
+		return outcome
 	}
 	if result.IsRefusal {
 		frame, err := control.ReadFrame()
 		sess.Close()
 		if err != nil {
-			return nil, nil, fmt.Errorf("refusal: %w", err)
+			outcome.err = fmt.Errorf("refusal: %w", err)
+			return outcome
 		}
-		return nil, session.ParseRefused(frame), nil
+		outcome.refusal = session.ParseRefused(frame)
+		return outcome
 	}
 	_ = stream.SetReadDeadline(time.Time{})
-	return &PeerSession{
+	outcome.session = &PeerSession{
 		Address:       address,
 		LocalAddress:  localAddress(result.Conn.LocalAddr()),
 		Path:          path,
 		HandshakeTime: result.HandshakeTime,
+		Protocol:      settings.protocol,
 		session:       sess,
 		control:       control,
 		hubFrames:     make(chan struct{}),
 		ended:         make(chan struct{}),
-	}, nil, nil
+	}
+	return outcome
 }
 
 func localAddress(address net.Addr) string {
@@ -151,6 +179,28 @@ func (p *PeerSession) ReadFrame() ([]byte, error) {
 		p.mu.Unlock()
 	}
 	return frame, nil
+}
+
+// setPongSink hands the pongs sink claims to it; nil hands none.
+func (p *PeerSession) setPongSink(sink func([]byte, time.Time) bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.pongSink = sink
+}
+
+// isTestPong reports whether a frame is a pong the live session's test
+// took.
+func (p *PeerSession) isTestPong(frame []byte) bool {
+	p.mu.Lock()
+	sink := p.pongSink
+	p.mu.Unlock()
+	if sink == nil {
+		return false
+	}
+	if kind, _ := session.FrameType(frame); kind != session.FramePong {
+		return false
+	}
+	return sink(frame, time.Now())
 }
 
 // HubFrames is closed once the first frame from the hub was read.
@@ -192,12 +242,12 @@ func (p *PeerSession) OpenStream(ctx context.Context, open json.RawMessage) (*re
 	if err != nil {
 		return nil, nil, err
 	}
-	return relay.OpenOn(stream, open)
+	return relay.OpenOn(p.counted(stream, open), open)
 }
 
 // OpenRaw opens a stream and writes the open record, leaving the answer to
 // the caller.
-func (p *PeerSession) OpenRaw(ctx context.Context, open json.RawMessage) (*yamux.Stream, error) {
+func (p *PeerSession) OpenRaw(ctx context.Context, open json.RawMessage) (io.ReadWriteCloser, error) {
 	stream, err := p.session.OpenStream(ctx)
 	if err != nil {
 		return nil, err
@@ -206,7 +256,25 @@ func (p *PeerSession) OpenRaw(ctx context.Context, open json.RawMessage) (*yamux
 		stream.Close()
 		return nil, err
 	}
-	return stream, nil
+	return p.counted(stream, open), nil
+}
+
+// counted is a stream whose bytes count toward the binding's usage, by the
+// path the session is on and the entry its open names.
+func (p *PeerSession) counted(stream *yamux.Stream, open json.RawMessage) io.ReadWriteCloser {
+	if p.usage == nil {
+		return stream
+	}
+	return p.usage.wrap(stream, usageKeyOf(p.Path, open))
+}
+
+// WireBytes is what the session's connection carried each way since it
+// opened, lengths and encryption included.
+func (p *PeerSession) WireBytes() (up, down uint64) {
+	if wire, ok := p.session.Conn().(interface{ WireBytes() (uint64, uint64) }); ok {
+		return wire.WireBytes()
+	}
+	return 0, 0
 }
 
 // Close ends the session.

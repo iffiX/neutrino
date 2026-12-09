@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"sync"
+	"sync/atomic"
 
 	"github.com/iffiX/neutrino/transport/handshake"
 )
@@ -25,6 +26,11 @@ type NoiseConn struct {
 
 	readBuffer []byte
 	plain      []byte
+
+	// wireWritten and wireRead count the bytes the connection carried each
+	// way, lengths and tags included.
+	wireWritten atomic.Uint64
+	wireRead    atomic.Uint64
 }
 
 // NewNoiseConn wraps conn, whose unread bytes reader holds, under keys.
@@ -50,6 +56,7 @@ func (c *NoiseConn) Read(p []byte) (int, error) {
 		if _, err := io.ReadFull(c.reader, c.readBuffer[:size]); err != nil {
 			return 0, err
 		}
+		c.wireRead.Add(uint64(NoiseLengthBytes + size))
 		plain, err := c.keys.Receive.Decrypt(c.readBuffer[:0], nil, c.readBuffer[:size])
 		if err != nil {
 			return 0, fmt.Errorf("open noise message: %w", err)
@@ -77,10 +84,21 @@ func (c *NoiseConn) Write(p []byte) (int, error) {
 		if _, err := c.Conn.Write(c.writeBuffer[:NoiseLengthBytes+len(sealed)]); err != nil {
 			return written, err
 		}
+		c.wireWritten.Add(uint64(NoiseLengthBytes + len(sealed)))
 		written += chunk
 		p = p[chunk:]
 	}
 	return written, nil
+}
+
+// NetConn is the TCP connection under the Noise messages.
+func (c *NoiseConn) NetConn() net.Conn {
+	return c.Conn
+}
+
+// WireBytes is what the connection carried each way since it opened.
+func (c *NoiseConn) WireBytes() (written, read uint64) {
+	return c.wireWritten.Load(), c.wireRead.Load()
 }
 
 // WriteLengthPrefixed writes one message as the handshake frames it: a

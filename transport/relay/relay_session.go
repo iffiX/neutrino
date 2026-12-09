@@ -22,6 +22,7 @@ const (
 	EndFrameTooLarge    = "frame_too_large"
 	EndReadError        = "read_error"
 	EndClockSet         = "clock_set"
+	EndProbeOver        = "probe_over"
 )
 
 // RelaySession is one admitted session on the hub: the peer's binding, its
@@ -36,6 +37,8 @@ type RelaySession struct {
 	LocalAddress string
 	Listener     string
 	PublicKey    string
+	// IsProbe is a client's probe session, whose hello said is_probe.
+	IsProbe bool
 
 	hub     *Hub
 	session *session.Session
@@ -203,6 +206,7 @@ func (rs *RelaySession) readFrames() {
 		switch {
 		case frameType == session.FramePing:
 			_ = rs.control.WriteFrame(session.PongFrame(frame))
+		case rs.IsProbe:
 		case frameType == session.FrameService && rs.isClientOrGuest():
 			go rs.answerService(frame)
 		default:
@@ -276,6 +280,11 @@ func (rs *RelaySession) handleStream(stream *yamux.Stream) {
 		return
 	}
 	switch {
+	case rs.IsProbe && kind == session.KindBench:
+		rs.serveBench(record, open.Payload)
+	case rs.IsProbe:
+		_, _ = stream.Write(session.CloseRecord(session.CodeKindUnknown, map[string]any{"kind": kind}))
+		stream.Close()
 	case rs.isClientOrGuest() && kind == session.KindConnect:
 		rs.relayConnect(record, open.Payload)
 	case rs.Role == RelayRoleClient && (kind == session.KindShell || kind == session.KindExec):

@@ -126,6 +126,9 @@ func (c *HubControl) serveControl(line *LineConnection) {
 	}
 	c.log("control_connected")
 	for _, rs := range c.hub.LiveSessions() {
+		if rs.IsProbe {
+			continue
+		}
 		c.Event(EventSessionOpen, rs.OpenEvent())
 		if hello := rs.Hello(); hello != nil {
 			c.Frame(rs.ID, hello)

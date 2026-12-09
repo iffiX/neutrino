@@ -93,6 +93,8 @@ type Hub struct {
 	mu        sync.Mutex
 	sessions  map[string]*RelaySession
 	byBinding map[string]*RelaySession
+	// probes holds each binding's one probe session.
+	probes map[string]*RelaySession
 	// readyWaiters holds, by binding id, the channel a binding with no
 	// admitted session closes at its next welcome.
 	readyWaiters    map[string]chan struct{}
@@ -112,6 +114,9 @@ type Hub struct {
 	unavailableLogged  time.Time
 	isUnavailableRun   bool
 	config             HubConfig
+
+	// bench lets one bench stream run on the hub at a time.
+	bench benchGate
 }
 
 // NewHub makes the service from config, answering to python.
@@ -166,6 +171,7 @@ func NewHub(config HubConfig, python Python) (*Hub, error) {
 		jar:             jar,
 		sessions:        make(map[string]*RelaySession),
 		byBinding:       make(map[string]*RelaySession),
+		probes:          make(map[string]*RelaySession),
 		readyWaiters:    make(map[string]chan struct{}),
 		unadmitted:      make(map[*knock.Unadmitted]*doorCloser),
 		keepAliveLogged: make(map[string]time.Time),
@@ -364,10 +370,24 @@ func (h *Hub) WriteFrame(sessionID string, frame []byte, isLast bool) error {
 }
 
 // welcome records a session as admitted and ends the earlier session of its
-// binding with refused replaced; a share admits any number of guests.
+// binding with refused replaced; a share admits any number of guests. A
+// probe replaces the binding's earlier probe alone, and ends
+// ProbeSessionMax later.
 func (h *Hub) welcome(rs *RelaySession) {
 	if rs.Role == RelayRoleGuest {
 		rs.markWelcomed()
+		return
+	}
+	if rs.IsProbe {
+		h.mu.Lock()
+		earlier := h.probes[rs.BindingID]
+		h.probes[rs.BindingID] = rs
+		h.mu.Unlock()
+		rs.markWelcomed()
+		if earlier != nil && earlier != rs {
+			earlier.refuse(session.NewRefusal(session.CodeReplaced, nil), EndReplaced)
+		}
+		time.AfterFunc(session.ProbeSessionMax, func() { rs.end(EndProbeOver) })
 		return
 	}
 	h.mu.Lock()
@@ -580,6 +600,9 @@ func (h *Hub) unregister(rs *RelaySession) {
 	delete(h.sessions, rs.ID)
 	if h.byBinding[rs.BindingID] == rs {
 		delete(h.byBinding, rs.BindingID)
+	}
+	if h.probes[rs.BindingID] == rs {
+		delete(h.probes, rs.BindingID)
 	}
 	others := make([]*RelaySession, 0, len(h.sessions))
 	for _, other := range h.sessions {

@@ -167,7 +167,7 @@ func TestPaddedKnockVector(t *testing.T) {
 
 func TestPayload(t *testing.T) {
 	data := Payload{Protocol: PROTOCOL, Role: KnockRoleClient, IsJoin: true, Time: 1234}.Marshal()
-	if string(data) != `{"protocol":4,"role":"client","is_join":true,"time":1234}` {
+	if string(data) != `{"protocol":5,"role":"client","is_join":true,"time":1234}` {
 		t.Fatalf("payload %s", data)
 	}
 	payload, err := ParsePayload(data)

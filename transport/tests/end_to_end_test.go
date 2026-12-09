@@ -66,6 +66,9 @@ type hubRecords struct {
 	entries  map[string]map[string]any
 	sessions map[string]string // binding id -> session id
 	shares   map[string]shareRecord
+	// protocolMax, when set, is the hub's own number: a knock above it is
+	// refused protocol_too_new, as a hub of 0.6 refuses 5.
+	protocolMax int
 }
 
 // takeHello records a hello's session as its binding's before the next line
@@ -108,6 +111,9 @@ func (r *hubRecords) answer(question string, fields map[string]any) map[string]a
 	defer r.mu.Unlock()
 	switch question {
 	case "peer":
+		if protocol, _ := fields["protocol"].(float64); r.protocolMax > 0 && int(protocol) > r.protocolMax {
+			return map[string]any{"code": "protocol_too_new", "params": map[string]any{"peer": protocol, "hub": r.protocolMax, "min": r.protocolMax}}
+		}
 		key, _ := fields["public_key"].(string)
 		found, ok := r.bindings[key]
 		if !ok {

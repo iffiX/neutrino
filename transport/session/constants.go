@@ -53,6 +53,21 @@ const (
 	SessionReadBufferBytes = 64 * 1024
 	// PingNonceCharsMax is how much of a ping's nonce a pong echoes.
 	PingNonceCharsMax = 64
+	// ProbeSessionMax is how long the hub keeps a probe session after its
+	// welcome.
+	ProbeSessionMax = 60 * time.Second
+	// BenchSeconds bounds one bench stream from its accept.
+	BenchSeconds = 10 * time.Second
+	// BenchBytesMax bounds the bytes one bench stream moves.
+	BenchBytesMax = 64 * 1024 * 1024
+	// BenchRecordBytes is the payload of each data record a bench writes.
+	BenchRecordBytes = 32 * 1024
+	// ProbeRoundTripInterval is the time between two pings of the test.
+	ProbeRoundTripInterval = 20 * time.Millisecond
+	// RoundTripTimeout is the longest wait for a test ping's pong.
+	RoundTripTimeout = 3 * time.Second
+	// ProbeIdleRoundTrips is how many pings the test's idle step sends.
+	ProbeIdleRoundTrips = 200
 )
 
 // The Noise transport message layout.
@@ -90,6 +105,7 @@ const (
 	KindPackage = "package"
 	KindLog     = "log"
 	KindConnect = "connect"
+	KindBench   = "bench"
 )
 
 // The protocols a connect stream names.
@@ -133,6 +149,14 @@ const (
 	CodeAgentOffline       = "agent_offline"
 	CodePortTaken          = "port_taken"
 	CodeSchemeUnknown      = "scheme_unknown"
+	CodeBenchBusy          = "bench_busy"
+	CodeProtocolTooNew     = "protocol_too_new"
+)
+
+// The directions of a bench stream.
+const (
+	BenchDown = "down"
+	BenchUp   = "up"
 )
 
 // The reasons a connect_failed names.

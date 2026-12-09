@@ -265,19 +265,20 @@ func (a *AgentControl) joinOrLeave(line *LineConnection, parsed peerLine) {
 		a.answer(line, parsed.ID, refusal, nil)
 		return
 	}
-	result := dialAtOnce(a.ctx, candidatesOf(command.Addresses), settings)
+	result := dialAtOnce(a.ctx, candidatesOf(command.Addresses), settings, nil)
 	if result.refusal != nil {
 		a.answer(line, parsed.ID, result.refusal, nil)
 		return
 	}
-	extra, refusal := sendJoinOrLeave(result.session, parsed.raw, isJoin)
+	extra, refusal := sendJoinOrLeave(result.session, parsed.raw, isJoin, settings.protocol)
 	a.answer(line, parsed.ID, refusal, extra)
 }
 
 // sendJoinOrLeave writes the join or leave frame on a fresh session and reads
-// the hub's answer, then closes the session. It returns the join's
-// {binding_id, token}, or the refusal.
-func sendJoinOrLeave(peer *PeerSession, raw []byte, isJoin bool) (map[string]any, *session.Refusal) {
+// the hub's answer, then closes the session. A join names protocol, the
+// number its knock spoke. It returns the join's {binding_id, token}, or the
+// refusal.
+func sendJoinOrLeave(peer *PeerSession, raw []byte, isJoin bool, protocol int) (map[string]any, *session.Refusal) {
 	defer peer.Close()
 	var fields map[string]any
 	_ = json.Unmarshal(raw, &fields)
@@ -287,6 +288,7 @@ func sendJoinOrLeave(peer *PeerSession, raw []byte, isJoin bool) (map[string]any
 	frameType := session.FrameLeave
 	if isJoin {
 		frameType = session.FrameJoin
+		fields["protocol"] = protocol
 	} else {
 		fields = map[string]any{}
 	}
@@ -383,7 +385,7 @@ func newAgentLink(control *AgentControl, settings dialSettings, addresses []stri
 func (l *agentLink) run() {
 	wait := newBackoff()
 	for l.ctx.Err() == nil {
-		result := dialAtOnce(l.ctx, candidatesOf(l.addresses), l.settings)
+		result := dialAtOnce(l.ctx, candidatesOf(l.addresses), l.settings, nil)
 		if l.ctx.Err() != nil {
 			return
 		}

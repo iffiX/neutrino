@@ -4,7 +4,10 @@ import "time"
 
 // PROTOCOL is the channel number this build speaks. One number has one name
 // in every package, so it carries no prefix.
-const PROTOCOL = 4
+const PROTOCOL = 5
+
+// ProtocolPrevious is the number a client also speaks, to a hub of 0.6.
+const ProtocolPrevious = 4
 
 const (
 	// KnockVersion is the version every message of the member path carries,

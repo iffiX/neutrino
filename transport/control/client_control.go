@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/libp2p/go-yamux/v4"
@@ -140,6 +141,25 @@ func (c *ClientControl) handleLine(line *LineConnection, parsed peerLine) {
 		var command forwardCommand
 		_ = json.Unmarshal(parsed.raw, &command)
 		c.answer(line, parsed.ID, c.stopForward(command.Listen, command.Protocol), nil)
+	case CommandPathTest:
+		var command pathTestCommand
+		if err := json.Unmarshal(parsed.raw, &command); err != nil {
+			c.answer(line, parsed.ID, session.NewRefusal(CodeBodyInvalid, nil), nil)
+			return
+		}
+		link := c.link(command.Binding)
+		if link == nil {
+			c.answer(line, parsed.ID, session.NewRefusal(CodeBindingUnknown, map[string]any{"binding": command.Binding}), nil)
+			return
+		}
+		go func() { c.answer(line, parsed.ID, nil, link.runPathTest(command)) }()
+	case CommandUsage:
+		link := c.link(parsed.Binding)
+		if link == nil {
+			c.answer(line, parsed.ID, session.NewRefusal(CodeBindingUnknown, map[string]any{"binding": parsed.Binding}), nil)
+			return
+		}
+		c.answer(line, parsed.ID, nil, link.takeUsage())
 	default:
 		c.answer(line, parsed.ID, session.NewRefusal(CodeCommandUnknown, map[string]any{"command": parsed.Command}), nil)
 	}
@@ -221,13 +241,20 @@ func (c *ClientControl) joinOrLeave(line *LineConnection, parsed peerLine) {
 	for _, address := range command.Addresses {
 		candidates = append(candidates, candidate{Address: address})
 	}
-	result := dialAtOnce(c.ctx, candidates, settings)
-	if result.refusal != nil {
-		c.answer(line, parsed.ID, result.refusal, nil)
+	for {
+		result := dialAtOnce(c.ctx, candidates, settings, nil)
+		refusal := result.refusal
+		var extra map[string]any
+		if refusal == nil {
+			extra, refusal = sendJoinOrLeave(result.session, parsed.raw, isJoin, settings.protocol)
+		}
+		if previous, isAgain := withPrevious(refusal, settings); isAgain {
+			settings = previous
+			continue
+		}
+		c.answer(line, parsed.ID, refusal, extra)
 		return
 	}
-	extra, refusal := sendJoinOrLeave(result.session, parsed.raw, isJoin)
-	c.answer(line, parsed.ID, refusal, extra)
 }
 
 func (c *ClientControl) startForward(command forwardCommand) (string, *session.Refusal) {
@@ -293,13 +320,19 @@ type clientLink struct {
 	isDialling bool
 	current    *PeerSession
 	ready      chan struct{}
+
+	// usage counts the bytes of the streams the binding's sessions carry.
+	usage *usageCounter
+	// roundSerial numbers the rounds; a round's paths are told only while
+	// no newer round started.
+	roundSerial atomic.Uint64
 }
 
 // newClientLink makes a link that holds no session and dials nothing until
 // start.
 func newClientLink(control *ClientControl, binding string) *clientLink {
 	ctx, cancel := context.WithCancel(control.ctx)
-	return &clientLink{control: control, binding: binding, ctx: ctx, cancel: cancel, wake: make(chan struct{}, 1), ready: make(chan struct{})}
+	return &clientLink{control: control, binding: binding, ctx: ctx, cancel: cancel, wake: make(chan struct{}, 1), ready: make(chan struct{}), usage: newUsageCounter()}
 }
 
 // start gives the link its settings and candidates. It returns true the
@@ -346,7 +379,7 @@ func (l *clientLink) run() {
 			}
 		}
 		settings, candidates := l.snapshot()
-		result := dialAtOnce(l.ctx, candidates, settings)
+		result := l.round(settings, candidates)
 		if l.ctx.Err() != nil {
 			return
 		}
@@ -400,12 +433,43 @@ func (l *clientLink) run() {
 	}
 }
 
+// round dials one round with the link's settings, telling the client each
+// candidate's result once all ended, and dials it again at once at 4 when a
+// hub of 4 refused its number.
+func (l *clientLink) round(settings dialSettings, candidates []candidate) roundResult {
+	for {
+		serial := l.roundSerial.Add(1)
+		onPaths := func(results []candidateResult) {
+			if l.roundSerial.Load() != serial || l.ctx.Err() != nil {
+				return
+			}
+			l.control.event(EventRoundPaths, map[string]any{"binding": l.binding, "candidates": results})
+		}
+		result := dialAtOnce(l.ctx, candidates, settings, onPaths)
+		previous, isAgain := withPrevious(result.refusal, settings)
+		if !isAgain {
+			return result
+		}
+		settings = previous
+	}
+}
+
+// takeUsage is the usage command's answer: the live session's bytes since
+// it opened, and every stream key's bytes since the last take.
+func (l *clientLink) takeUsage() map[string]any {
+	up, down := uint64(0), uint64(0)
+	if peer := l.session(); peer != nil {
+		up, down = peer.WireBytes()
+	}
+	return map[string]any{"session_up_bytes": up, "session_down_bytes": down, "streams": l.usage.take()}
+}
+
 // announce tells the client a session is open and starts serving it.
 func (l *clientLink) announce(live *PeerSession) {
 	l.control.log("session_open", "binding", l.binding, "address", live.Address, "path", live.Path)
 	l.control.event(EventSessionOpen, map[string]any{
 		"binding": l.binding, "address": live.Address, "path": live.Path,
-		"handshake_ms": live.HandshakeTime.Milliseconds(),
+		"handshake_ms": live.HandshakeTime.Milliseconds(), "protocol": live.Protocol,
 	})
 	go l.readFrames(live)
 	go l.closeStreams(live)
@@ -437,7 +501,7 @@ func (l *clientLink) serveLive(live *PeerSession) *session.Refusal {
 			isRoundRunning = true
 			settings, candidates := l.snapshot()
 			go func() {
-				result := dialAtOnce(l.ctx, candidates, settings)
+				result := l.round(settings, candidates)
 				winners <- result.session
 			}()
 		case winner := <-winners:
@@ -476,7 +540,7 @@ func (l *clientLink) readFrames(peer *PeerSession) {
 		if err != nil {
 			return
 		}
-		if peer.IsMoved() {
+		if peer.IsMoved() || peer.isTestPong(frame) {
 			continue
 		}
 		l.control.frame(frame, "binding", l.binding)
@@ -501,6 +565,9 @@ func (l *clientLink) closeStreams(peer *PeerSession) {
 func (l *clientLink) setSession(peer *PeerSession) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if peer != nil {
+		peer.usage = l.usage
+	}
 	wasLive := l.current != nil
 	l.current = peer
 	if peer != nil && !wasLive {

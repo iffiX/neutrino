@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/iffiX/neutrino/transport/knock"
 	"github.com/iffiX/neutrino/transport/session"
 )
 
@@ -13,11 +14,35 @@ type candidate struct {
 	Path    string `json:"path"`
 }
 
+// candidateResult is what one candidate did in a round.
+type candidateResult struct {
+	Address string `json:"address"`
+	Path    string `json:"path"`
+	// Result is won, closed, refused or no_answer.
+	Result string `json:"result"`
+	// HandshakeMs is null unless the handshake completed.
+	HandshakeMs *int64 `json:"handshake_ms"`
+}
+
 // roundResult is what a round ends with: a session, or the refusal that
-// names why there is none.
+// names why there is none, with the handshake's time where one completed,
+// and the best result of a round no candidate's handshake completed in.
 type roundResult struct {
-	session *PeerSession
-	refusal *session.Refusal
+	session       *PeerSession
+	refusal       *session.Refusal
+	handshakeTime time.Duration
+	isHandshaken  bool
+	failure       string
+}
+
+// dialOutcome is one candidate's dial in a round.
+type dialOutcome struct {
+	index         int
+	session       *PeerSession
+	refusal       *session.Refusal
+	err           error
+	handshakeTime time.Duration
+	isHandshaken  bool
 }
 
 // dialAtOnce is a round of an agent or a client: every candidate at once,
@@ -26,74 +51,154 @@ type roundResult struct {
 // completes wins and every other connection is closed before any hello. At a
 // join, an answer under neither psk before the winner ends the round with
 // hub_untrusted.
-func dialAtOnce(ctx context.Context, candidates []candidate, settings dialSettings) roundResult {
+//
+// With onPaths nil the other dials are cut at the round's outcome. With
+// onPaths set, a client's round, the other dials run on until their
+// handshake completes or their DialTimeout ends, and onPaths receives every
+// candidate's result once all of them ended; the round's outcome returns
+// before that.
+func dialAtOnce(ctx context.Context, candidates []candidate, settings dialSettings, onPaths func([]candidateResult)) roundResult {
 	ctx, cancel := context.WithTimeout(ctx, session.DialTimeout)
-	defer cancel()
-	type outcome struct {
-		session *PeerSession
-		refusal *session.Refusal
-		err     error
-	}
-	results := make(chan outcome, len(candidates))
-	started := 0
-	for _, c := range candidates {
+	results := make(chan dialOutcome, len(candidates))
+	started := make([]int, 0, len(candidates))
+	for index, c := range candidates {
 		if _, err := session.ParseAddress(c.Address); err != nil {
 			continue
 		}
-		started++
-		go func(c candidate) {
+		started = append(started, index)
+		go func(index int, c candidate) {
 			for {
-				peer, refusal, err := connectSession(ctx, c.Address, c.Path, settings)
-				if err != nil && isRefusedConnection(err) && ctx.Err() == nil {
+				dialed := connectSession(ctx, c.Address, c.Path, settings)
+				if dialed.err != nil && isRefusedConnection(dialed.err) && ctx.Err() == nil {
 					select {
 					case <-ctx.Done():
 					case <-time.After(session.RedialInterval):
 						continue
 					}
 				}
-				results <- outcome{session: peer, refusal: refusal, err: err}
+				results <- dialOutcome{
+					index: index, session: dialed.session, refusal: dialed.refusal, err: dialed.err,
+					handshakeTime: dialed.handshakeTime, isHandshaken: dialed.isHandshaken,
+				}
 				return
 			}
-		}(c)
+		}(index, c)
+	}
+	collected := make([]candidateResult, len(candidates))
+	for index, c := range candidates {
+		collected[index] = candidateResult{Address: c.Address, Path: c.Path, Result: ResultNoAnswer}
 	}
 	var lastErr error
 	isUntrustedSeen := false
 	var winner *PeerSession
 	var refusal *session.Refusal
-	for i := 0; i < started; i++ {
-		result := <-results
-		switch {
-		case result.session != nil:
-			if winner == nil && refusal == nil {
-				winner = result.session
-				cancel()
-			} else {
-				result.session.Close()
+	var decidedBy dialOutcome
+	isDecided := false
+	finish := func(remaining int) {
+		for i := 0; i < remaining; i++ {
+			outcome := <-results
+			collected[outcome.index] = resultOf(candidates[outcome.index], outcome, false)
+			if outcome.session != nil {
+				outcome.session.Close()
 			}
-		case result.refusal != nil:
-			if winner == nil && refusal == nil {
-				refusal = result.refusal
-				cancel()
-			}
-		case isUntrusted(result.err):
-			isUntrustedSeen = true
-			if settings.isJoin && winner == nil && refusal == nil {
-				refusal = session.NewRefusal(session.CodeHubUntrusted, nil)
-				cancel()
-			}
-		default:
-			lastErr = result.err
+		}
+		cancel()
+		if onPaths != nil {
+			onPaths(collected)
 		}
 	}
+	for i := 0; i < len(started); i++ {
+		outcome := <-results
+		collected[outcome.index] = resultOf(candidates[outcome.index], outcome, outcome.session != nil && !isDecided)
+		switch {
+		case outcome.session != nil:
+			if !isDecided {
+				winner = outcome.session
+				decidedBy = outcome
+				isDecided = true
+			} else {
+				outcome.session.Close()
+			}
+		case outcome.refusal != nil:
+			if !isDecided {
+				refusal = outcome.refusal
+				decidedBy = outcome
+				isDecided = true
+			}
+		case isUntrusted(outcome.err):
+			isUntrustedSeen = true
+			if settings.isJoin && !isDecided {
+				refusal = session.NewRefusal(session.CodeHubUntrusted, nil)
+				isDecided = true
+			}
+		default:
+			lastErr = outcome.err
+		}
+		if !isDecided {
+			continue
+		}
+		remaining := len(started) - i - 1
+		if onPaths == nil || remaining == 0 {
+			cancel()
+			finish(remaining)
+		} else {
+			go finish(remaining)
+		}
+		break
+	}
+	failure := ResultNoAnswer
+	if !isDecided {
+		for _, result := range collected {
+			if result.Result == ResultRefused {
+				failure = ResultRefused
+			}
+		}
+		finish(0)
+	}
+	decided := roundResult{handshakeTime: decidedBy.handshakeTime, isHandshaken: decidedBy.isHandshaken, failure: failure}
 	switch {
 	case winner != nil:
-		return roundResult{session: winner}
+		decided.session = winner
 	case refusal != nil:
-		return roundResult{refusal: refusal}
+		decided.refusal = refusal
 	case isUntrustedSeen:
-		return roundResult{refusal: session.NewRefusal(session.CodeHubUntrusted, nil)}
+		decided.refusal = session.NewRefusal(session.CodeHubUntrusted, nil)
+	default:
+		decided.refusal = hubUnreachable(lastErr)
 	}
-	return roundResult{refusal: hubUnreachable(lastErr)}
+	return decided
+}
+
+// resultOf words one dial's outcome: the round's winner, a handshake that
+// completed and was closed, a host that refused the connection, or none.
+func resultOf(c candidate, outcome dialOutcome, isWinner bool) candidateResult {
+	result := candidateResult{Address: c.Address, Path: c.Path, Result: ResultNoAnswer}
+	switch {
+	case isWinner:
+		result.Result = ResultWon
+	case outcome.isHandshaken:
+		result.Result = ResultClosed
+	case outcome.err != nil && isRefusedConnection(outcome.err):
+		result.Result = ResultRefused
+	}
+	if outcome.isHandshaken {
+		milliseconds := outcome.handshakeTime.Milliseconds()
+		result.HandshakeMs = &milliseconds
+	}
+	return result
+}
+
+// withPrevious is the settings of a client's dial again at the previous
+// number, and true, when a hub of 4 refused the last one protocol_too_new.
+func withPrevious(refusal *session.Refusal, settings dialSettings) (dialSettings, bool) {
+	if refusal == nil || refusal.Code != session.CodeProtocolTooNew || settings.protocol <= knock.ProtocolPrevious {
+		return settings, false
+	}
+	if hub, _ := refusal.Params["hub"].(float64); int(hub) != knock.ProtocolPrevious {
+		return settings, false
+	}
+	settings.protocol = knock.ProtocolPrevious
+	return settings, true
 }
 
 // candidatesOf is an agent's addresses as candidates with no path.

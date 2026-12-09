@@ -59,6 +59,8 @@ const (
 	CommandLeave        = "leave"
 	CommandForwardStart = "forward_start"
 	CommandForwardStop  = "forward_stop"
+	CommandPathTest     = "path_test"
+	CommandUsage        = "usage"
 )
 
 // The events the transport sends.
@@ -68,6 +70,25 @@ const (
 	EventStream      = "stream"
 	EventRoundEnd    = "round_end"
 	EventForwardEnd  = "forward_end"
+	EventRoundPaths  = "round_paths"
+	// EventPathTestStep is a path_test's progress.
+	EventPathTestStep = "path_test_step"
+)
+
+// The results a round names for each candidate.
+const (
+	ResultWon      = "won"
+	ResultClosed   = "closed"
+	ResultRefused  = "refused"
+	ResultNoAnswer = "no_answer"
+)
+
+// The steps of one path's test.
+const (
+	StageHandshake = "handshake"
+	StageIdle      = "idle"
+	StageDownload  = "download"
+	StageUpload    = "upload"
 )
 
 // The questions the transport asks.

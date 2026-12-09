@@ -53,6 +53,11 @@ func NewPeerSession(conn net.Conn, timings Timings) (*Session, error) {
 	return &Session{yamux: inner, conn: conn}, nil
 }
 
+// Conn is the connection the session runs on.
+func (s *Session) Conn() net.Conn {
+	return s.conn
+}
+
 // OpenStream opens a stream to the other side. It returns the session's
 // error when it is gone. It resets a stream whose first window takes the
 // memory cap's total past the cap and returns ErrMemoryExhausted.

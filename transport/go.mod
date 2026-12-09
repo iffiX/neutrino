@@ -11,6 +11,7 @@ require (
 	github.com/pion/sctp v1.12.0
 	github.com/pion/stun/v3 v3.1.7
 	golang.org/x/crypto v0.58.0
+	golang.org/x/sys v0.49.0
 )
 
 require (
@@ -22,7 +23,6 @@ require (
 	golang.org/x/mobile v0.0.0-20260816165457-f98cc9b3c733 // indirect
 	golang.org/x/mod v0.42.0 // indirect
 	golang.org/x/sync v0.24.0 // indirect
-	golang.org/x/sys v0.49.0 // indirect
 	golang.org/x/tools v0.52.0 // indirect
 )
 

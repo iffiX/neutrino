@@ -436,6 +436,7 @@ func (h *Hub) admit(d *door, conn net.Conn, facts peerFacts) {
 			rs.writeRefusedAndEnd(session.NewRefusal(session.CodeHelloInvalid, nil))
 			return
 		}
+		rs.IsProbe = rs.Role == RelayRoleClient && isProbeHello(frame)
 	case session.FrameLeave:
 		if rs.Role == RelayRoleGuest {
 			rs.writeRefusedAndEnd(session.NewRefusal(session.CodeHelloInvalid, nil))
@@ -473,6 +474,14 @@ func (rs *RelaySession) isHelloValid(frame []byte) bool {
 		return false
 	}
 	return hello.ID == rs.BindingID && hello.Protocol == rs.Protocol && hello.Role == rs.Role
+}
+
+// isProbeHello reports whether a hello asks for a probe session.
+func isProbeHello(frame []byte) bool {
+	var hello struct {
+		IsProbe bool `json:"is_probe"`
+	}
+	return json.Unmarshal(frame, &hello) == nil && hello.IsProbe
 }
 
 // answerJoin turns a join frame into the ticket question and writes the
