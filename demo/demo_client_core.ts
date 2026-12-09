@@ -117,7 +117,7 @@ const OFFICE_ROUND_MS = 10_000;
 // The home hub's last test: when it ran, how long it took, and its traffic.
 const HOME_TEST_AGO_S = 2 * 3600 + 40 * 60;
 const HOME_TEST_TOOK_S = 160;
-const TEST_TRAFFIC_MB = 100;
+const TEST_TRAFFIC_MB = 10;
 // How a test runs here: its tick, and the time one path takes in full and
 // when only its handshake is tried.
 const TEST_TICK_MS = 200;
