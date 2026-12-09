@@ -1,7 +1,8 @@
 """One desired state per device: what the hub wants a machine to host.
 
 ``config/devices/<id>/`` holds ``modules.json``, each module's ``want``, the
-version the machine chose, whether the machine has settled the want and
+version the machine chose, the switch of its automatic update, whether the
+machine has settled the want and
 whether the hub took the module over and no press has touched it since, one
 file per module with its configuration, ``accounts.json`` with the machine's
 available accounts, and ``rdp.json``, which seals the machine's seat
@@ -93,6 +94,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_TERMINAL_MODULE,
     DEVICE_RETRY_MARK_KEY,
     DEVICE_TAKEN_OVER_KEY,
+    DEVICE_AUTO_UPDATE_KEY,
     DEVICE_FORWARDER_TOKEN_EXPIRY_BYTES,
     DEVICE_FORWARDER_TOKEN_LIFETIME_S,
     DEVICE_FORWARDER_TOKEN_NONCE_BYTES,
@@ -818,7 +820,8 @@ class DesiredStateStore:
             modules ``modules.json`` names and no other; ``version`` is the
             machine's choice, empty while it follows the tested one.
             ``is_taken_over`` stands true beside them while the hub took
-            the module over and no press has touched it since.
+            the module over and no press has touched it since, and
+            ``is_auto_update`` where the file names the module's switch.
         """
         try:
             stored = read_config(self._path(key, DEVICE_MODULES_FILE))
@@ -838,6 +841,10 @@ class DesiredStateStore:
                 }
                 if entry.get(DEVICE_TAKEN_OVER_KEY) is True:
                     modules[str(name)][DEVICE_TAKEN_OVER_KEY] = True
+                if isinstance(entry.get(DEVICE_AUTO_UPDATE_KEY), bool):
+                    modules[str(name)][DEVICE_AUTO_UPDATE_KEY] = entry[
+                        DEVICE_AUTO_UPDATE_KEY
+                    ]
         return modules
 
     def named_versions(self) -> dict:
@@ -907,6 +914,8 @@ class DesiredStateStore:
                 "is_settled": False,
                 "version": held.get("version", ""),
             }
+            if DEVICE_AUTO_UPDATE_KEY in held:
+                modules[module][DEVICE_AUTO_UPDATE_KEY] = held[DEVICE_AUTO_UPDATE_KEY]
             if is_taken_over:
                 modules[module][DEVICE_TAKEN_OVER_KEY] = True
             write_config(self._path(key, DEVICE_MODULES_FILE), {"modules": modules})
@@ -990,6 +999,48 @@ class DesiredStateStore:
                 "is_settled": held.get("is_settled", False),
                 "version": str(version or ""),
             }
+            if DEVICE_AUTO_UPDATE_KEY in held:
+                modules[module][DEVICE_AUTO_UPDATE_KEY] = held[DEVICE_AUTO_UPDATE_KEY]
+            write_config(self._path(key, DEVICE_MODULES_FILE), {"modules": modules})
+
+    def auto_update_of(self, key: str, module: str) -> "bool | None":
+        """One device's stored switch of one module's automatic update.
+
+        Args:
+            key: The device key.
+            module: The module name.
+
+        Returns:
+            The stored switch; None while the file names none.
+        """
+        return self.modules(key).get(module, {}).get(DEVICE_AUTO_UPDATE_KEY)
+
+    def set_auto_update(
+        self,
+        key: str,
+        module: str,
+        is_auto_update: bool,
+        *,
+        unnamed_want: str = CHANNEL_MODULE_STATE_ABSENT,
+    ) -> None:
+        """Write one device's switch of one module's automatic update.
+
+        Args:
+            key: The device key.
+            module: The module name.
+            is_auto_update: The switch.
+            unnamed_want: The ``want`` of a module the file does not name yet;
+                ``absent`` is written settled, so the state names no such
+                module.
+        """
+        with CONFIG_WRITE_LOCK:
+            modules = self.modules(key)
+            held = modules.get(module) or {
+                "want": unnamed_want,
+                "is_settled": unnamed_want == CHANNEL_MODULE_STATE_ABSENT,
+                "version": "",
+            }
+            modules[module] = {**held, DEVICE_AUTO_UPDATE_KEY: bool(is_auto_update)}
             write_config(self._path(key, DEVICE_MODULES_FILE), {"modules": modules})
 
     def settle_want(self, key: str, module: str) -> bool:

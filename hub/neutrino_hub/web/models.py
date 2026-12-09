@@ -2687,6 +2687,9 @@ class ModuleVersionView(BaseModel):
     # The newest version the module has run at on the machine; empty while
     # it has run at none the hub knows of.
     newest_run: str = ""
+    # The switch of the module's automatic update: the stored one, else on
+    # for a module of the catalog category ai_agent.
+    is_auto_update: bool = False
     # When the feeds were last read; empty before the first time.
     read_at: str = ""
 
@@ -2697,6 +2700,14 @@ class ModuleVersionRequest(BaseModel):
     device_id: str
     module: str
     version: str = ""
+
+
+class ModuleAutoUpdateRequest(BaseModel):
+    """A machine's switch of a module's automatic update."""
+
+    device_id: str
+    module: str
+    is_auto_update: bool
 
 
 class DeviceInstallTaskView(BaseModel):

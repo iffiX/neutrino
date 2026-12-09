@@ -15,6 +15,7 @@ from neutrino_hub.exceptions import AgentOfflineError
 from neutrino_hub.modules.clients.permissions import ClientPermission
 from neutrino_hub.modules.clients.registry import ClientRegistry
 from neutrino_hub.modules.channel.sessions import ChannelSession
+from neutrino_hub.modules.devices.module_releases import ModuleReleaseStore
 from neutrino_hub.modules.devices.registry import ManagedDevice
 from neutrino_hub.modules.services.device_shares import DeviceShareRegistry
 from neutrino_hub.web import channel_serve
@@ -303,6 +304,7 @@ class AgentRuntime:
         self.ollama_gateway = StubOllamaGateway()
         self.ollama_kept = StubOllamaKeptModels()
         self.desired_states = StubDesiredStates()
+        self.module_releases = ModuleReleaseStore(path=None)
         self.device_shares = DeviceShareRegistry()
         self.device_metrics: dict = {}
         self.device_modules: dict = {}
@@ -393,3 +395,42 @@ def test_a_later_report_takes_over_no_module_an_earlier_one_carried(monkeypatch)
 
     assert runtime.desired_states.want_of(device.id, "podman") == ""
     assert runtime.pushed == []
+
+
+def test_a_connection_s_first_report_runs_the_automatic_update_before_its_state(
+    monkeypatch,
+):
+    """A machine offline at a feed read moves at its next connection, and a
+    later report of the same connection moves nothing."""
+    calls: list = []
+    monkeypatch.setattr(
+        channel_serve,
+        "auto_update_device",
+        lambda runtime, key: calls.append(("auto_update", key)),
+    )
+
+    def offer(runtime, session, state_hash):
+        calls.append(("offer", session.key))
+        session.offered_hash = "offered"
+
+    monkeypatch.setattr(channel_serve.channel_state, "offer_agent_state", offer)
+    runtime = AgentRuntime()
+    device = ManagedDevice(id="device-one", name="box")
+
+    async def take():
+        session = ChannelSession(
+            key=device.id,
+            role="agent",
+            session_id="s1",
+            channel=None,
+            loop=asyncio.get_running_loop(),
+        )
+        frames = channel_serve._AgentFrames(
+            runtime, session, device, hub_version="0.6.0"
+        )
+        await frames.take_report({"modules": {}})
+        await frames.take_report({"modules": {}})
+
+    asyncio.run(take())
+
+    assert calls == [("auto_update", device.id), ("offer", device.id)]

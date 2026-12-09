@@ -10,7 +10,8 @@ feed holds no list, the next read comes ``DEVICE_MODULE_RELEASES_RETRY_S``
 after the last, the wait doubling at each read that still leaves one without
 a list, up to ``DEVICE_MODULE_RELEASES_RETRY_MAX_S``. A panel's start counts
 its first wait from the last good read, and reads at once while the store
-lists no version. A read that fails leaves the last list.
+lists no version. A read that fails leaves the last list. After each read the
+sampler calls its ``on_read``, which runs the modules' automatic update.
 """
 
 import logging
@@ -43,6 +44,7 @@ class PanelReleaseSampler:
         retry_s: float = DEVICE_MODULE_RELEASES_RETRY_S,
         retry_max_s: float = DEVICE_MODULE_RELEASES_RETRY_MAX_S,
         feed_modules=modules_with_feeds,
+        on_read=None,
     ):
         """
         Args:
@@ -56,6 +58,8 @@ class PanelReleaseSampler:
                 without a list.
             retry_max_s: The most that wait doubles to.
             feed_modules: Returns the modules whose manifests name a feed.
+            on_read: Called with no argument after each read that did not
+                fail; None calls nothing.
         """
         self._store = store
         self._reader = ModuleReleaseReader(
@@ -70,6 +74,7 @@ class PanelReleaseSampler:
         self._retry_s = retry_s
         self._retry_max_s = retry_max_s
         self._feed_modules = feed_modules
+        self._on_read = on_read
         self._is_stopped = threading.Event()
         self._thread: "threading.Thread | None" = None
 
@@ -97,6 +102,8 @@ class PanelReleaseSampler:
         except (OSError, ValueError) as error:
             LOGGER.warning("module releases not read: %s", error)
             return False
+        if self._on_read is not None:
+            self._on_read()
         return True
 
     def _loop(self) -> None:

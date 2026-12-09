@@ -59,7 +59,6 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_HERMES_WEBUI_MODULE,
     DEVICE_METHOD_AGENT,
     DEVICE_METHOD_CONTAINER,
-    DEVICE_MODULE_CATALOG_PATH,
     DEVICE_OLLAMA_MODULE,
     DEVICE_PODMAN_MACHINE_KEY,
     DEVICE_PODMAN_MODULE,
@@ -69,6 +68,10 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_MODULE_COMMAND_TIMEOUT_S,
     DEVICE_MODULE_REPORT_WAIT_S,
     DEVICE_MODULE_VALIDATE_TIMEOUT_S,
+)
+from neutrino_hub.modules.devices.auto_update import (
+    auto_update_device,
+    is_auto_update,
 )
 from neutrino_hub.modules.devices.module_releases import (
     is_locked,
@@ -86,6 +89,7 @@ from neutrino_hub.modules.clients.ai_keys import (
 from neutrino_hub.modules.devices.catalog import (
     module_kind,
     module_source,
+    read_module_catalog,
     resolve_module,
 )
 from neutrino_hub.modules.devices import astrbot, ayakaleaf, comfyui, hermes_webui
@@ -126,6 +130,7 @@ from neutrino_hub.web.models import (
     DeviceModuleView,
     DeviceRequest,
     JournalView,
+    ModuleAutoUpdateRequest,
     ModuleCatalogEntryView,
     ModuleCatalogView,
     ModuleVersionEntryView,
@@ -379,17 +384,6 @@ def module_catalog(
     )
 
 
-def read_module_catalog() -> dict:
-    """The shipped catalog, ``{categories, modules}``."""
-    import json
-
-    try:
-        catalog = json.loads(DEVICE_MODULE_CATALOG_PATH.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {"categories": [], "modules": []}
-    return catalog if isinstance(catalog, dict) else {"categories": [], "modules": []}
-
-
 @router.get("/version", response_model=ModuleVersionView)
 def module_version(
     device_id: str, module: str, runtime: PanelRuntime = Depends(get_runtime)
@@ -451,9 +445,8 @@ def set_module_version(
     details = module_status(runtime, key, module, manifest=manifest)["details"]
     if is_locked(manifest, entry) or is_persons_package(details):
         raise _refusal(status.HTTP_409_CONFLICT, CODE_VERSION_LOCKED, module=module)
-    listed = {
-        row["version"] for row in runtime.module_releases.versions(module, platform)
-    }
+    versions = runtime.module_releases.versions(module, platform)
+    listed = {row["version"] for row in versions}
     if request.version and request.version not in listed:
         raise _refusal(
             status.HTTP_400_BAD_REQUEST, CODE_VERSION_UNKNOWN, version=request.version
@@ -470,16 +463,70 @@ def set_module_version(
         )
     if not runtime.agent_sessions.is_online(key):
         raise _refusal(status.HTTP_409_CONFLICT, CODE_AGENT_OFFLINE, device_id=key)
+    store = runtime.desired_states
     try:
-        runtime.desired_states.set_version(
-            key,
-            module,
-            request.version,
-            unnamed_want=_want_as_reported(runtime, key, module),
-        )
+        with CONFIG_WRITE_LOCK:
+            unnamed_want = _want_as_reported(runtime, key, module)
+            store.set_version(key, module, request.version, unnamed_want=unnamed_want)
+            is_newest = bool(versions) and target == versions[0]["version"]
+            if not is_newest and is_auto_update(store.modules(key).get(module), module):
+                store.set_auto_update(key, module, False, unnamed_want=unnamed_want)
     except OSError as error:
         raise _config_unwritable(error) from error
     push_state(runtime, key)
+    return _version_view(runtime, key, module, manifest)
+
+
+@router.post("/version/auto_update/set", response_model=ModuleVersionView)
+def set_module_auto_update(
+    request: ModuleAutoUpdateRequest, runtime: PanelRuntime = Depends(get_runtime)
+) -> ModuleVersionView:
+    """Write one machine's switch of a module's automatic update.
+
+    Turned on, the switch writes the newest listed version as the machine's
+    choice and pushes the state where the version moves the module forward
+    (module_install.md, "Module versions").
+
+    Args:
+        request: The device, the module and the switch.
+        runtime: The shared runtime.
+
+    Returns:
+        The versions afterwards.
+
+    Raises:
+        HTTPException: 404 ``device_unknown``, ``module_unknown``; 409
+            ``version_locked {module}`` for a module whose version is
+            locked, a person's Podman among them, ``agent_offline``; 500
+            ``config_unwritable``.
+    """
+    key = _require_device(request.device_id).id
+    module = request.module
+    manifest = load_module_manifests().get(module)
+    if manifest is None:
+        raise _refusal(status.HTTP_404_NOT_FOUND, CODE_MODULE_UNKNOWN, name=module)
+    platform = runtime.device_platform.get(key, {})
+    _, entry = resolve_platform_entry(manifest, platform)
+    details = module_status(runtime, key, module, manifest=manifest)["details"]
+    if is_locked(manifest, entry) or is_persons_package(details):
+        raise _refusal(status.HTTP_409_CONFLICT, CODE_VERSION_LOCKED, module=module)
+    if not runtime.agent_sessions.is_online(key):
+        raise _refusal(status.HTTP_409_CONFLICT, CODE_AGENT_OFFLINE, device_id=key)
+    try:
+        with CONFIG_WRITE_LOCK:
+            runtime.desired_states.set_auto_update(
+                key,
+                module,
+                request.is_auto_update,
+                unnamed_want=_want_as_reported(runtime, key, module),
+            )
+            written = request.is_auto_update and auto_update_device(
+                runtime, key, [module]
+            )
+    except OSError as error:
+        raise _config_unwritable(error) from error
+    if written:
+        push_state(runtime, key)
     return _version_view(runtime, key, module, manifest)
 
 
@@ -530,6 +577,9 @@ def _version_view(
         ],
         is_data_forward_only=manifest.get("is_data_forward_only") is True,
         newest_run=newest_run,
+        is_auto_update=is_auto_update(
+            runtime.desired_states.modules(key).get(module), module
+        ),
         read_at=runtime.module_releases.read_at(),
     )
 
@@ -1375,7 +1425,8 @@ def _set_want(
     voids the key. An install or a start of a module of
     the account layer enables the machine's default account in the module's
     file in the same hold of the lock, the file share's folder of it read
-    first.
+    first. An install or a start writes the newest listed version as the
+    machine's choice where the module's automatic update moves it.
 
     Args:
         runtime: The shared runtime.
@@ -1453,6 +1504,8 @@ def _set_want(
                     machine_gpus(runtime.device_metrics.get(key)),
                 )
             runtime.desired_states.set_want(key, module, want)
+            if is_present:
+                auto_update_device(runtime, key, [module])
             if is_retried:
                 DeviceRetryMarks().mark(key, module)
         if module in gateway_instance_names() and is_present:

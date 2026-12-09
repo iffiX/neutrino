@@ -86,6 +86,7 @@ from neutrino_hub.modules.clients.registry import ClientRegistry
 from neutrino_hub.modules.clients.services import panel_material, service_material
 from neutrino_hub.modules.devices.agent_module_cache import AgentModuleSendProgress
 from neutrino_hub.modules.devices.agent_package import platform_family
+from neutrino_hub.modules.devices.auto_update import auto_update_device
 from neutrino_hub.modules.devices.agent_reports import (
     record_hello,
     record_offline,
@@ -953,6 +954,14 @@ def _sessions_of(report: dict) -> list:
     return sessions if isinstance(sessions, list) else []
 
 
+def _auto_update(runtime, key: str) -> None:
+    """Run one machine's automatic update before its connection's first state."""
+    try:
+        auto_update_device(runtime, key)
+    except OSError as error:
+        LOGGER.warning("automatic update of %s not written: %s", key, error)
+
+
 def _is_panel_change(previous: dict, report: dict) -> bool:
     """Whether a report says anything new about what the panel draws."""
     return any(
@@ -1013,6 +1022,7 @@ class _AgentFrames:
             WEB_EVENT_METRICS, key, data=dict(runtime.device_metrics.get(key, {}))
         )
         if session.offered_hash is None:
+            await asyncio.to_thread(_auto_update, runtime, key)
             await asyncio.to_thread(
                 channel_state.offer_agent_state, runtime, session, session.state_hash
             )

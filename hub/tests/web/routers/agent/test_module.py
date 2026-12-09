@@ -28,6 +28,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from neutrino_hub.modules.devices import auto_update
 from neutrino_hub.modules.devices.manifests import (
     load_module_manifests as shipped_manifests,
 )
@@ -486,6 +487,199 @@ def test_a_module_without_the_flag_installs_an_older_version(
     assert answer.status_code == 200
     assert not any(row["is_older_than_run"] for row in answer.json()["versions"])
     assert modules_file(tmp_path)["fakedesk"]["version"] == "1.27.2"
+
+
+# --- a module's automatic update (module_install.md, "Module versions") ---
+
+
+def auto_updated(runtime, tmp_path, monkeypatch, *, row) -> None:
+    """fakedesk with a version list, 1.2.0 newest and the tested 1.0, outside
+    the category whose switch is on by default; the machine online on
+    Debian and reporting ``row``."""
+    monkeypatch.setattr(device_modules, "is_locked", lambda manifest, entry: False)
+    monkeypatch.setattr(auto_update, "is_locked", lambda manifest, entry: False)
+    monkeypatch.setattr(
+        auto_update,
+        "load_module_manifests",
+        lambda: {"fakedesk": device_box_manifest()},
+    )
+    runtime.module_releases = ModuleReleaseStore(path=tmp_path / "releases.json")
+    runtime.module_releases.versions = lambda module, platform: [
+        {"version": "1.2.0", "is_tested": False, "is_untested": True},
+        {"version": "1.0", "is_tested": True, "is_untested": False},
+    ]
+    runtime.device_platform[DEVICE] = {"os": "linux", "family": "debian"}
+    runtime.device_modules[DEVICE] = {"fakedesk": dict(row)}
+    runtime.agent_sessions.online.add(DEVICE)
+
+
+def set_auto_update(client, is_auto_update: bool):
+    return client.post(
+        f"{MODULE_PATH}/version/auto_update/set",
+        json={
+            "device_id": DEVICE,
+            "module": "fakedesk",
+            "is_auto_update": is_auto_update,
+        },
+    )
+
+
+RUNNING_TESTED = {"state": "running", "version": "1.0"}
+
+
+def test_the_version_view_carries_the_automatic_update_switch(
+    api, tmp_path, monkeypatch
+):
+    client, runtime = api
+    auto_updated(runtime, tmp_path, monkeypatch, row=RUNNING_TESTED)
+    params = {"device_id": DEVICE, "module": "fakedesk"}
+
+    before = client.get(f"{MODULE_PATH}/version", params=params).json()
+    runtime.desired_states.set_auto_update(DEVICE, "fakedesk", True)
+    after = client.get(f"{MODULE_PATH}/version", params=params).json()
+
+    assert before["is_auto_update"] is False
+    assert after["is_auto_update"] is True
+
+
+def test_turning_the_automatic_update_on_chooses_the_newest_version(
+    api, tmp_path, monkeypatch
+):
+    client, runtime = api
+    auto_updated(runtime, tmp_path, monkeypatch, row=RUNNING_TESTED)
+    runtime.desired_states.set_want(DEVICE, "fakedesk", "running")
+
+    answer = set_auto_update(client, True)
+
+    assert answer.status_code == 200
+    assert answer.json()["is_auto_update"] is True
+    assert answer.json()["chosen"] == "1.2.0"
+    assert modules_file(tmp_path)["fakedesk"] == {
+        "want": "running",
+        "is_settled": False,
+        "version": "1.2.0",
+        "is_auto_update": True,
+    }
+    assert len(runtime.agent_sessions.pushes) == 1
+
+
+def test_turning_the_automatic_update_off_writes_the_switch_alone(
+    api, tmp_path, monkeypatch
+):
+    client, runtime = api
+    auto_updated(runtime, tmp_path, monkeypatch, row=RUNNING_TESTED)
+    runtime.desired_states.set_want(DEVICE, "fakedesk", "running")
+
+    answer = set_auto_update(client, False)
+
+    assert answer.status_code == 200
+    assert answer.json()["is_auto_update"] is False
+    assert modules_file(tmp_path)["fakedesk"]["version"] == ""
+    assert modules_file(tmp_path)["fakedesk"]["is_auto_update"] is False
+    assert runtime.agent_sessions.pushes == []
+
+
+def test_a_switch_on_a_module_the_machine_has_not_keeps_it_out_of_the_state(
+    api, tmp_path, monkeypatch
+):
+    client, runtime = api
+    auto_updated(runtime, tmp_path, monkeypatch, row={"state": "absent"})
+
+    answer = set_auto_update(client, True)
+
+    assert answer.status_code == 200
+    assert modules_file(tmp_path)["fakedesk"] == {
+        "want": "absent",
+        "is_settled": True,
+        "version": "",
+        "is_auto_update": True,
+    }
+    assert runtime.agent_sessions.pushes == []
+
+
+def test_a_module_whose_version_is_locked_has_no_switch(api, tmp_path):
+    """fakedesk's entry names no ``releases``, so its one version is locked."""
+    client, runtime = api
+    runtime.module_releases = ModuleReleaseStore(path=tmp_path / "releases.json")
+    runtime.agent_sessions.online.add(DEVICE)
+
+    answer = set_auto_update(client, True)
+
+    assert answer.status_code == 409
+    assert answer.json()["detail"] == {
+        "code": "version_locked",
+        "params": {"module": "fakedesk"},
+    }
+    assert modules_file(tmp_path) == {}
+
+
+def test_a_switch_on_an_offline_machine_is_refused(api, tmp_path, monkeypatch):
+    client, runtime = api
+    auto_updated(runtime, tmp_path, monkeypatch, row=RUNNING_TESTED)
+    runtime.agent_sessions.online.discard(DEVICE)
+
+    answer = set_auto_update(client, True)
+
+    assert answer.status_code == 409
+    assert answer.json()["detail"]["code"] == "agent_offline"
+    assert modules_file(tmp_path) == {}
+
+
+@pytest.mark.parametrize(
+    "version, is_left_on", [("1.0", False), ("", False), ("1.2.0", True)]
+)
+def test_a_choice_other_than_the_newest_turns_the_switch_off(
+    api, tmp_path, monkeypatch, version, is_left_on
+):
+    client, runtime = api
+    auto_updated(runtime, tmp_path, monkeypatch, row=RUNNING_TESTED)
+    runtime.desired_states.set_want(DEVICE, "fakedesk", "running")
+    runtime.desired_states.set_auto_update(DEVICE, "fakedesk", True)
+
+    answer = client.post(
+        f"{MODULE_PATH}/version/set",
+        json={"device_id": DEVICE, "module": "fakedesk", "version": version},
+    )
+
+    assert answer.status_code == 200
+    assert answer.json()["is_auto_update"] is is_left_on
+    assert modules_file(tmp_path)["fakedesk"]["is_auto_update"] is is_left_on
+    assert modules_file(tmp_path)["fakedesk"]["version"] == version
+
+
+def test_an_install_takes_the_newest_version_while_the_switch_is_on(
+    api, tmp_path, monkeypatch
+):
+    client, runtime = api
+    auto_updated(runtime, tmp_path, monkeypatch, row={"state": "absent"})
+    runtime.desired_states.set_auto_update(DEVICE, "fakedesk", True)
+
+    answer = client.post(
+        f"{MODULE_PATH}/install", json={"device_id": DEVICE, "module": "fakedesk"}
+    )
+
+    assert answer.status_code == 200
+    assert modules_file(tmp_path)["fakedesk"] == {
+        "want": "installed",
+        "is_settled": False,
+        "version": "1.2.0",
+        "is_auto_update": True,
+    }
+    assert len(runtime.agent_sessions.pushes) == 1
+
+
+def test_an_install_follows_the_tested_version_while_the_switch_is_off(
+    api, tmp_path, monkeypatch
+):
+    client, runtime = api
+    auto_updated(runtime, tmp_path, monkeypatch, row={"state": "absent"})
+
+    answer = client.post(
+        f"{MODULE_PATH}/install", json={"device_id": DEVICE, "module": "fakedesk"}
+    )
+
+    assert answer.status_code == 200
+    assert modules_file(tmp_path)["fakedesk"]["version"] == ""
 
 
 @pytest.mark.parametrize("is_flagged", [True, False])

@@ -8,7 +8,8 @@ that leaves a module with a feed holding no list reads again in a minute,
 the wait doubling at each such read up to an hour, until every such module
 holds one; a new hub whose network comes up after the panel's start lists
 the versions within minutes on a fake clock, with one warning per failed
-read; and the feeds are read with a 30 second wait for data.
+read; the feeds are read with a 30 second wait for data; and each read that
+did not fail runs the modules' automatic update.
 """
 
 import json
@@ -373,3 +374,16 @@ def test_the_feeds_are_read_with_a_thirty_second_wait_for_data(store):
 
     assert sampler._reader._fetcher._document_wait_s == 30.0
     assert sampler._reader._fetcher._probe_timeout_s == 5.0
+
+
+@pytest.mark.parametrize("error, calls", [(None, 1), (OSError("no network"), 0)])
+def test_each_read_that_did_not_fail_runs_the_automatic_update(store, error, calls):
+    ran: list = []
+    sampler = PanelReleaseSampler(
+        store=store, fetcher=object(), on_read=lambda: ran.append(True)
+    )
+    sampler._reader = CountingReader(store, error=error)
+
+    sampler.read_once()
+
+    assert len(ran) == calls

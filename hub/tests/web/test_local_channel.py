@@ -34,6 +34,7 @@ from neutrino_hub.modules.channel.sessions import ChannelSessionRegistry
 from neutrino_hub.modules.channel.tickets import ChannelTicketRegistry
 from neutrino_hub.modules.clients.registry import ClientRegistry
 from neutrino_hub.modules.clients.services import ConnectTarget
+from neutrino_hub.modules.devices.module_releases import ModuleReleaseStore
 from neutrino_hub.modules.devices.registry import DeviceRegistry
 from neutrino_hub.modules.services.host_scope import link_scope
 from neutrino_hub.web import channel_entry, channel_serve, channel_shell, channel_state
@@ -44,6 +45,7 @@ from neutrino_hub.web.shell_bridge import ShellSessionLedger
 from neutrino_hub.web.task_stream import TaskStreamRegistry
 from neutrino_hub.web.web_share_access import WebShareGuestSessions
 from tests.conftest import (
+    StubDesiredStates,
     StubHubForwards,
     StubOllamaGateway,
     StubOllamaKeptModels,
@@ -73,6 +75,9 @@ class FakeRuntime:
         self.hub_forwards = StubHubForwards()
         self.ollama_gateway = StubOllamaGateway()
         self.ollama_kept = StubOllamaKeptModels()
+        self.desired_states = StubDesiredStates()
+        self.module_releases = ModuleReleaseStore(path=tmp_path / "releases.json")
+        self.device_modules: dict = {}
         self.device_platform: dict = {}
         self.device_hostname: dict = {}
         self.device_address: dict = {}

@@ -60,6 +60,7 @@ from neutrino_hub.modules.ai.model_prices import (
 )
 from neutrino_hub.modules.ai.vendors import load_vendors, vendor_endpoints
 from neutrino_hub.modules.ai.registry import AiProviderRegistry
+from neutrino_hub.modules.devices.auto_update import auto_update_device
 from neutrino_hub.modules.devices.catalog import DeviceCatalogCache
 from neutrino_hub.modules.clients.ai_keys import apply_keys, gateway_models
 from neutrino_hub.modules.devices.desired_state import (
@@ -387,7 +388,9 @@ class PanelRuntime:
         # it is sampled. The application starts it; a CLI run builds a runtime
         # and never wants the thread.
         self.link_sampler = PanelLinkSampler(runtime=self)
-        self.release_sampler = PanelReleaseSampler(store=self.module_releases)
+        self.release_sampler = PanelReleaseSampler(
+            store=self.module_releases, on_read=self.auto_update_online
+        )
         # A client row whose link expired unused is removed by a sweep.
         self.enrollment_sweeper = PanelEnrollmentSweeper(events=self.events)
         # An App share ends at its expiry by a sweep.
@@ -1122,6 +1125,22 @@ class PanelRuntime:
             StreamRefusedError: When the socket did not take it in time.
         """
         channel_state.push_state(self, CHANNEL_ROLE_AGENT, key)
+
+    def auto_update_online(self) -> None:
+        """Run the modules' automatic update on every online machine, and push each state it changed.
+
+        Call from a thread other than the channel's loop.
+        """
+        for session in self.agent_sessions.sessions():
+            try:
+                if auto_update_device(self, session.key):
+                    self.push_desired_state(session.key)
+            except (AgentOfflineError, StreamRefusedError):
+                continue
+            except OSError as error:
+                LOGGER.warning(
+                    "automatic update of %s not written: %s", session.key, error
+                )
 
     def ollama_address(self, device_id: str) -> str:
         """Where the hub reaches one machine's Ollama API: its forward on the hub's loopback.

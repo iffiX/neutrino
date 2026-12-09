@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from neutrino_hub.modules.channel.tickets import ChannelTicketRegistry
 from neutrino_hub.modules.devices.desired_state import DesiredStateStore
+from neutrino_hub.modules.devices.module_releases import ModuleReleaseStore
 from neutrino_hub.modules.devices.registry import (
     DeviceClientInfo,
     ManagedDevice,
@@ -106,6 +107,7 @@ class BoxRuntime:
         self.device_shares = DeviceShareRegistry()
         self.agent_sessions = FakeChannelSessions()
         self.desired_states = DesiredStateStore()
+        self.module_releases = ModuleReleaseStore(path=None)
         self.published_services = StubPublishedServices()
 
     def push_desired_state(self, key: str) -> None:

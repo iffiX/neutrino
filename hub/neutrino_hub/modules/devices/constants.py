@@ -125,6 +125,10 @@ DEVICE_RETRY_MARK_BYTES = 8
 # The key of the mark a module the hub took over carries, in ``modules.json``
 # and in its entry of the state, until the person's first press on it.
 DEVICE_TAKEN_OVER_KEY = "is_taken_over"
+# The key of a module's automatic update switch in ``modules.json``, and the
+# catalog category whose modules have it on where the key is absent.
+DEVICE_AUTO_UPDATE_KEY = "is_auto_update"
+DEVICE_AUTO_UPDATE_CATEGORY = "ai_agent"
 
 # Per platform key, ``{name, url, sha256, size}``. Stamped by the build that
 # seeded the cache: a release names every platform it publishes, with the URL

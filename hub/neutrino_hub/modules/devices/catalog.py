@@ -8,6 +8,9 @@ platform matches, which :func:`resolve_platform_entry` picks.
 
 The composed copy is kept per scope and platform, and dropped whole
 whenever the manifests or the list move.
+
+The shipped module catalog the Add module dialog draws names each module's
+category.
 """
 
 import hashlib
@@ -19,6 +22,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_METHOD_CONTAINER,
     DEVICE_METHOD_HUB,
     DEVICE_METHOD_SYSTEM,
+    DEVICE_MODULE_CATALOG_PATH,
     DEVICE_SOURCE_AGENT,
     DEVICE_SOURCE_CONTAINER,
     DEVICE_SOURCE_SYSTEM,
@@ -104,6 +108,31 @@ def module_kind(module: str) -> str:
         return module_row(module).kind_chip
     except KeyError:
         return ""
+
+
+def read_module_catalog() -> dict:
+    """The shipped module catalog the Add module dialog draws, ``{categories, modules}``."""
+    try:
+        catalog = json.loads(DEVICE_MODULE_CATALOG_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"categories": [], "modules": []}
+    return catalog if isinstance(catalog, dict) else {"categories": [], "modules": []}
+
+
+def module_category(module: str) -> str:
+    """One module's category in the shipped module catalog.
+
+    Args:
+        module: The module.
+
+    Returns:
+        The category the catalog names it under; empty for a module the
+        catalog does not hold.
+    """
+    for item in read_module_catalog().get("modules") or []:
+        if isinstance(item, dict) and item.get("name") == module:
+            return str(item.get("category", "") or "")
+    return ""
 
 
 def resolved_modules(platform: dict) -> dict:

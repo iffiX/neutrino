@@ -21,6 +21,7 @@ from starlette.websockets import WebSocketDisconnect
 from neutrino_hub.modules.channel.constants import CHANNEL_ROLE_AGENT, PROTOCOL
 from neutrino_hub.modules.channel.port_guard import ChannelPortGuard
 from neutrino_hub.modules.channel.sessions import ChannelSessionRegistry
+from neutrino_hub.modules.devices.module_releases import ModuleReleaseStore
 from neutrino_hub.modules.devices.registry import DEVICES_CONFIG_PATH, DeviceRegistry
 from neutrino_hub.modules.services.device_shares import DeviceShareRegistry
 from neutrino_hub.utils.json_file import set_config_write_hook, write_config
@@ -96,6 +97,7 @@ class FakeRuntime:
         self.ollama_gateway = StubOllamaGateway()
         self.ollama_kept = StubOllamaKeptModels()
         self.desired_states = StubDesiredStates()
+        self.module_releases = ModuleReleaseStore(path=None)
         self.agent_sessions = ChannelSessionRegistry(CHANNEL_ROLE_AGENT)
         self.web_share_guests = WebShareGuestSessions()
         self.agent_sessions.on_presence_change = self._publish_devices
