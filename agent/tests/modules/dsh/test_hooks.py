@@ -16,6 +16,11 @@ neither, and passes a request holding the entry's cookie; the gateway's key
 line and provider are written as the account once per change, and taken out
 alone at a switch off and at a retire, the files and folders the agent made
 with them, a failure ending ``dsh_gateway_failed`` with the record kept.
+pnpm's launcher in ``bin``
+runs the module's pnpm with its Node.js, the service's ``PATH`` names it
+after Node's directory and on Windows the Visual C++ runtime's folder after
+it, and an installed module owes the install of an archive not in its
+directory alone.
 """
 
 import json
@@ -38,6 +43,7 @@ from neutrino_agent.modules.shared.account_service import (
     AccountEntry,
     ServiceMachine,
 )
+from neutrino_agent.modules.shared.base import ModuleStep
 from neutrino_agent.modules.shared.http_forward import RELAY, ForwardRequest
 from neutrino_agent.modules.shared.subprocess_run import CommandResult
 from neutrino_agent.platforms.base import AgentPlatform
@@ -616,3 +622,80 @@ def test_the_version_is_the_oldest_record_s_a_release_candidate_among_them(tmp_p
     assert version_key("0.2.1") < version_key("0.2.2-rc.4") < version_key("0.2.2-rc.5")
     assert version_key("0.2.2-rc.5") < version_key("0.2.2")
     assert hooks.module_details([]) == {"version": ""}
+
+
+def test_pnpm_s_launcher_runs_the_module_s_pnpm_with_its_node(tmp_path):
+    hooks, _, _, _ = hooks_for(tmp_path)
+
+    hooks.prepare_module()
+
+    module_dir = hooks.machine.module_dir
+    launcher = os.path.join(module_dir, "bin", "pnpm")
+    script = os.path.join(module_dir, "pnpm", "bin", "pnpm.mjs")
+    with open(launcher) as stream:
+        assert stream.read() == f'#!/bin/sh\nexec "{hooks.node}" "{script}" "$@"\n'
+    assert oct(os.stat(launcher).st_mode & 0o777) == "0o755"
+
+
+def test_the_service_s_path_names_pnpm_s_launcher_and_on_windows_the_runtime(
+    tmp_path,
+):
+    hooks, entry, _, _ = hooks_for(tmp_path / "linux")
+    instance = config().instances[0]
+
+    linux = hooks.service(instance, entry, RECORD).environment["PATH"].split(":")
+
+    module_dir = hooks.machine.module_dir
+    assert linux[:3] == [
+        os.path.dirname(hooks.node),
+        os.path.join(module_dir, "bin"),
+        os.path.join(entry.home, ".local/bin"),
+    ]
+    hooks, entry, _, _ = hooks_for(tmp_path / "windows", os_name="windows")
+
+    windows = hooks.service(instance, entry, RECORD).environment["PATH"].split(";")
+
+    module_dir = hooks.machine.module_dir
+    assert windows[1:] == [
+        module_dir + "\\bin",
+        module_dir + "\\vc_runtime",
+        "%PATH%",
+    ]
+
+
+def test_an_installed_module_owes_the_archives_not_in_its_directory_alone(tmp_path):
+    hooks, _, _, _ = hooks_for(tmp_path)
+    recipe = {
+        **RECIPE,
+        "params": {
+            **RECIPE["params"],
+            "artifacts": RECIPE["params"]["artifacts"]
+            + [
+                {"name": "pnpm", "kind": "tar_gz", "directory": "pnpm"},
+                {"name": "vc_runtime", "kind": "zip", "directory": "vc_runtime"},
+            ],
+        },
+    }
+    steps = [
+        ModuleStep(name="artifact", run=None, params={"name": name})
+        for name in ("node", "pnpm", "vc_runtime")
+    ] + [ModuleStep(name="verify", run=None)]
+
+    def planned():
+        return [
+            (step.name, step.params.get("name"))
+            for step in hooks.install_steps(recipe, steps)
+        ]
+
+    assert hooks.is_install_owed(recipe)
+    assert planned() == [
+        ("artifact", "pnpm"),
+        ("artifact", "vc_runtime"),
+        ("verify", None),
+    ]
+    os.makedirs(os.path.join(hooks.machine.module_dir, "pnpm"))
+    os.makedirs(os.path.join(hooks.machine.module_dir, "vc_runtime"))
+    assert not hooks.is_install_owed(recipe)
+    os.unlink(hooks.node)
+    assert not hooks.is_install_owed(recipe)
+    assert hooks.install_steps(recipe, steps) == steps

@@ -10,8 +10,8 @@ the gateway's address on the machine, the models the gateway serves and each
 model's context lengths. On Windows an instance also carries the account's
 password, from the login the hub holds for it.
 
-Pure: parsing, validation, and the provider the agent writes into DSH's
-patch files.
+Pure: parsing, validation, the provider the agent writes into DSH's patch
+files, and the launcher that runs the module's pnpm.
 """
 
 # PEP 604 unions below are annotations only; this keeps them lazy so the
@@ -173,6 +173,28 @@ def provider(gateway_url: str, models: list, context_lengths: dict) -> dict:
         "baseURL": gateway_url.rstrip("/") + DSH_GATEWAY_PATH,
         "models": entries,
     }
+
+
+def pnpm_launcher_text(node: str, script: str, os_name: str) -> str:
+    """The launcher that runs the module's pnpm with the module's Node.js.
+
+    Args:
+        node: The module's Node.js, by its full path.
+        script: pnpm's ``bin/pnpm.mjs``, by its full path.
+        os_name: The system.
+
+    Returns:
+        A ``sh`` script on Linux and macOS; on Windows a ``.cmd`` script
+        with CRLF line ends.
+    """
+    if os_name == "windows":
+        lines = [
+            "@echo off",
+            '"{}" "{}" %*'.format(node.replace("%", "%%"), script.replace("%", "%%")),
+            "exit /b %ERRORLEVEL%",
+        ]
+        return "\r\n".join(lines) + "\r\n"
+    return f'#!/bin/sh\nexec "{node}" "{script}" "$@"\n'
 
 
 def gateway_digest(

@@ -209,6 +209,29 @@ DSH_NODE_SOURCES = [
     f"https://nodejs.org/dist/v{DSH_NODE_VERSION}/{{file}}",
     f"https://registry.npmmirror.com/-/binary/node/v{DSH_NODE_VERSION}/{{file}}",
 ]
+# pnpm at the version DSH's repository names in packageManager, and the
+# integrity registry.npmjs.org gives its tarball.
+DSH_PNPM = {
+    "name": "pnpm",
+    "kind": "tar_gz",
+    "directory": "pnpm",
+    "file": "pnpm/-/pnpm-11.28.5.tgz",
+    "digest": "sha512-SEVj0wtMKtJ8tIqpT/KzAtvOvI/2vyiBbCWJiG4UbOf3bzVPO8GkOOb16XaMMCqgpvet2CMpA81M+BQmy8FNng==",  # scan: allow
+    "source_set": "npm",
+}
+# PyPI's msvc-runtime wheel for each Windows build, its path and sha256.
+DSH_VC_RUNTIME_BUILDS = {
+    "windows-amd64": (
+        "win_amd64",
+        "c2/6e/7ba5696e9d8c1bcb01352f06e441497c308e84f75aba598400646ab31ca7",
+        "f3c3ac4f733a774f6ae209567e533bfde6f72dc1c10977733bfe09ce01e5b624",  # scan: allow
+    ),
+    "windows-arm64": (
+        "win_arm64",
+        "e3/ab/c21892fbc87d39ebd9763759d1ee499f9938ab4ce4e49e089ea020e6aaab",
+        "52f9fd6e089eac9d72607d3ac4ffebcd5f0d6f940fca83db8a9c12ca11b1c26c",  # scan: allow
+    ),
+}
 
 CODEG_VERSION = "0.49.0"
 # The sha256 of each server bundle, from the publisher's own .sha256 sidecar.
@@ -987,10 +1010,13 @@ def test_codeg_pins_the_server_bundle_and_cloudclis_node_per_platform():
     assert resolve_platform_entry(manifest, {**WINDOWS, "arch": "arm64"}) == ("", None)
 
 
-def test_dsh_pins_node_24_and_its_npm_package_on_six_platforms_locked():
+def test_dsh_pins_node_24_pnpm_and_its_npm_package_on_six_platforms_locked():
     """Node.js 24 unpacks under ``dsh/node`` with nodejs.org and npmmirror as
-    its sources; the npm package's digest is npm's integrity. No entry names
-    ``releases``, so the tested version is locked; macOS starts at 13.5."""
+    its sources, and pnpm's tarball from the npm set under ``dsh/pnpm``; on
+    Windows the Visual C++ runtime's DLLs of the msvc-runtime wheel land in
+    ``dsh/vc_runtime``; the npm package's digest is npm's integrity. No entry
+    names ``releases``, so the tested version is locked; macOS starts at
+    13.5."""
     manifest = load_module_manifests()["dsh"]
 
     assert manifest["title"] == "DeepSeek Harness"
@@ -1006,7 +1032,21 @@ def test_dsh_pins_node_24_and_its_npm_package_on_six_platforms_locked():
         assert entry.get("min_version") == (
             "13.5" if key.startswith("darwin") else None
         ), key
-        node, package = entry_artifacts(manifest, entry)
+        artifacts = entry_artifacts(manifest, entry)
+        node, pnpm, package = artifacts[0], artifacts[1], artifacts[-1]
+        assert len(artifacts) == (4 if key in DSH_VC_RUNTIME_BUILDS else 3), key
+        assert pnpm == DSH_PNPM
+        if key in DSH_VC_RUNTIME_BUILDS:
+            wheel, path, sha = DSH_VC_RUNTIME_BUILDS[key]
+            assert artifacts[2] == {
+                "name": "vc_runtime",
+                "kind": "zip",
+                "directory": "vc_runtime",
+                "member": "msvc_runtime-14.51.36231.data/data/Scripts",
+                "file": f"msvc_runtime-14.51.36231-cp313-cp313-{wheel}.whl",
+                "digest": f"sha256:{sha}",
+                "sources": [f"https://files.pythonhosted.org/packages/{path}/{{file}}"],
+            }
         assert (node["name"], node["directory"]) == ("node", "node")
         assert node["kind"] == ("zip" if build.endswith(".zip") else "tar_gz")
         assert node["file"] == f"node-v{DSH_NODE_VERSION}-{build}"

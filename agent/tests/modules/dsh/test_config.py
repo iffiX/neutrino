@@ -4,8 +4,9 @@ What these pin: an instance needs a valid account named once and its
 secret, and on Windows its password; the provider points at the gateway's
 ``/v1`` with the compatibility switches and one model per served name, each
 with OpenCode's two numbers where it has a length; the digest changes with
-what the files are to hold; and ``.env`` gains, keeps or loses the one line
-of the key with every other line as it was.
+what the files are to hold; ``.env`` gains, keeps or loses the one line
+of the key with every other line as it was; and pnpm's launcher runs
+``pnpm.mjs`` with the module's Node.js, a ``.cmd`` with CRLF on Windows.
 """
 
 import pytest
@@ -14,6 +15,7 @@ from neutrino_agent.exceptions import ModuleApplyError
 from neutrino_agent.modules.dsh.config import (
     DshConfig,
     gateway_digest,
+    pnpm_launcher_text,
     provider,
     with_key_line,
 )
@@ -119,4 +121,17 @@ def test_the_key_s_line_is_added_replaced_and_taken_out_alone():
     assert (
         with_key_line("export NEUTRINO_GATEWAY_KEY=x\n", "NEUTRINO_GATEWAY_KEY", "")
         == ""
+    )
+
+
+def test_pnpm_s_launcher_runs_pnpm_mjs_with_the_module_s_node():
+    assert pnpm_launcher_text(
+        "/s/dsh/node/bin/node", "/s/dsh/pnpm/bin/pnpm.mjs", "linux"
+    ) == ('#!/bin/sh\nexec "/s/dsh/node/bin/node" "/s/dsh/pnpm/bin/pnpm.mjs" "$@"\n')
+    assert pnpm_launcher_text(
+        "C:\\P%D\\dsh\\node\\node.exe", "C:\\P%D\\dsh\\pnpm\\bin\\pnpm.mjs", "windows"
+    ) == (
+        "@echo off\r\n"
+        '"C:\\P%%D\\dsh\\node\\node.exe" "C:\\P%%D\\dsh\\pnpm\\bin\\pnpm.mjs" %*\r\n'
+        "exit /b %ERRORLEVEL%\r\n"
     )

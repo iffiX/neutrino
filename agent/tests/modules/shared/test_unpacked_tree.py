@@ -1,7 +1,8 @@
 """A module's software from the hub, unpacked and sealed.
 
 What these pin: a tarball and a zip land whole, each zip member with the
-Unix mode its entry names; an unknown kind and a member outside the
+Unix mode its entry names; a zip's ``member`` folder places its own files
+alone, and a folder with none is refused; an unknown kind and a member outside the
 directory are refused; a sealed tree has no write bit
 left; removing a sealed tree takes all of it; and an archive placed beside
 what a directory holds replaces its namesakes and leaves the rest. A disk
@@ -70,6 +71,28 @@ def test_a_zip_members_unix_mode_survives_the_unpack_and_the_seal(tmp_path):
     assert mode("code") == 0o555
     assert mode("notes.txt") == 0o440
     assert mode("bare.txt") & 0o222 == 0
+
+
+def test_a_zip_s_member_folder_places_its_own_files_alone(tmp_path):
+    wheel = tmp_path / "msvc_runtime.whl"
+    with zipfile.ZipFile(wheel, "w") as archive:
+        archive.writestr("msvc_runtime.pyd", "p")
+        archive.writestr("msvc_runtime-1.data/data/msvcp140.dll", "data")
+        archive.writestr("msvc_runtime-1.data/data/Scripts/msvcp140.dll", "msvcp")
+        archive.writestr("msvc_runtime-1.data/data/Scripts/vcruntime140.dll", "vc")
+        archive.writestr("msvc_runtime-1.data/data/Scripts/deeper/x.dll", "x")
+        archive.writestr("msvc_runtime-1.dist-info/RECORD", "r")
+    target = tmp_path / "dsh" / "vc_runtime"
+
+    unpack_into(
+        str(wheel), "zip", str(target), member="msvc_runtime-1.data/data/Scripts"
+    )
+
+    assert sorted(os.listdir(target)) == ["msvcp140.dll", "vcruntime140.dll"]
+    assert (target / "msvcp140.dll").read_text() == "msvcp"
+    assert stat.S_IMODE((target / "vcruntime140.dll").stat().st_mode) & 0o222 == 0
+    with pytest.raises(ValueError):
+        unpack_into(str(wheel), "zip", str(tmp_path / "none"), member="absent")
 
 
 def test_an_unknown_kind_and_a_member_outside_are_refused(tmp_path):

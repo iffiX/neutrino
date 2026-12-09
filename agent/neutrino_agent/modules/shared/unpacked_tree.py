@@ -58,7 +58,8 @@ def extract_archive(path: str, kind: str, directory: str, *, member: str = "") -
         kind: ``tar_gz``, ``zip``, ``dmg``, ``nsis`` or ``tar_zst``.
         directory: Where it is unpacked.
         member: The folder a ``dmg`` holds the program in, relative to the
-            image's root; unread for the other kinds.
+            image's root, or the folder of a ``zip`` whose files alone are
+            unpacked; unread for the other kinds.
 
     Raises:
         ValueError: For an unknown kind, a member outside the directory, an
@@ -92,6 +93,9 @@ def extract_archive(path: str, kind: str, directory: str, *, member: str = "") -
             archive.extractall(directory)
     elif kind == AGENT_ARTIFACT_KIND_ZIP:
         with zipfile.ZipFile(path) as archive:
+            if member:
+                _extract_zip_folder(archive, member, directory)
+                return
             for name in archive.namelist():
                 _check_member(name, directory)
             archive.extractall(directory)
@@ -199,7 +203,8 @@ def unpack_into(path: str, kind: str, directory: str, *, member: str = "") -> No
         path: The archive on disk.
         kind: ``tar_gz``, ``zip``, ``dmg`` or ``nsis``.
         directory: The artifact's directory.
-        member: The folder a ``dmg`` holds the program in.
+        member: The folder a ``dmg`` holds the program in, or the folder of
+            a ``zip`` whose files alone are unpacked.
 
     Raises:
         ValueError: For an unknown kind or a member outside the directory.
@@ -230,7 +235,8 @@ def unpack_beside(path: str, kind: str, directory: str, *, member: str = "") -> 
         path: The archive on disk.
         kind: ``tar_gz``, ``zip``, ``dmg`` or ``nsis``.
         directory: The module's directory, made readable by every account.
-        member: The folder a ``dmg`` holds the program in.
+        member: The folder a ``dmg`` holds the program in, or the folder of
+            a ``zip`` whose files alone are unpacked.
 
     Returns:
         The paths placed, in name order.
@@ -363,6 +369,35 @@ def _unseal_file(path: str) -> None:
         return
     with contextlib.suppress(OSError):
         os.chmod(path, stat.S_IMODE(os.stat(path).st_mode) | stat.S_IWRITE)
+
+
+def _extract_zip_folder(archive: zipfile.ZipFile, member: str, directory: str) -> None:
+    """Unpack the files directly in one folder of a zip into a directory, and nothing else of it.
+
+    Raises:
+        ValueError: For a folder that holds no file, or a name outside the
+            directory.
+        OSError: When a file cannot be written.
+    """
+    folder = member.strip("/") + "/"
+    infos = [
+        info
+        for info in archive.infolist()
+        if info.filename.startswith(folder)
+        and info.filename[len(folder) :]
+        and "/" not in info.filename[len(folder) :]
+    ]
+    if not infos:
+        raise ValueError(f"the archive holds no files in {member}")
+    for info in infos:
+        name = info.filename[len(folder) :]
+        _check_member(name, directory)
+        target = os.path.join(directory, name)
+        with archive.open(info) as source, open(target, "wb") as written:
+            shutil.copyfileobj(source, written)
+        mode = (info.external_attr >> 16) & 0o777
+        if mode:
+            os.chmod(target, mode)
 
 
 def _keep_zip_modes(archive: zipfile.ZipFile, directory: str) -> None:

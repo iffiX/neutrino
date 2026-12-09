@@ -12,7 +12,9 @@ browser. While the account's AI switch is on, the agent writes the
 gateway's key into ``~/.dsh/.env`` and the ``neutrino`` provider into each
 profile's patch, as the account, the patches with DSH's own YAML library;
 it takes both out again when the switch turns off, the account is disabled
-and at the uninstall, and keeps what it made in a root-only record.
+and at the uninstall, and keeps what it made in a root-only record. The
+service's ``PATH`` names the module's pnpm launcher, and on Windows the
+Visual C++ runtime's DLLs.
 
 Not pure: writes files as the account, runs npm and Node.js as the account,
 reads the journal and talks to DSH.
@@ -34,7 +36,11 @@ import subprocess
 import time
 import urllib.parse
 
-from neutrino_agent.constants import AGENT_FORWARD_UPSTREAM_TIMEOUT_S, AGENT_STEP_NPM
+from neutrino_agent.constants import (
+    AGENT_FORWARD_UPSTREAM_TIMEOUT_S,
+    AGENT_STEP_ARTIFACT,
+    AGENT_STEP_NPM,
+)
 from neutrino_agent.exceptions import ModuleApplyError, PlatformUnsupportedError
 from neutrino_agent.modules.cloudcli.constants import CLOUDCLI_NPM_LOCK_NAME
 from neutrino_agent.modules.cloudcli.hooks import CloudcliHooks, npm_dir
@@ -42,6 +48,7 @@ from neutrino_agent.modules.dsh.config import (
     DshConfig,
     DshInstance,
     gateway_digest,
+    pnpm_launcher_text,
     provider,
     with_key_line,
 )
@@ -70,12 +77,17 @@ from neutrino_agent.modules.dsh.constants import (
     DSH_LAUNCH_LINE_PREFIX,
     DSH_LAUNCH_LOG_TAIL_BYTES,
     DSH_LAUNCH_TOKEN_PARAMETER,
+    DSH_LAUNCHER_DIR_NAME,
     DSH_NAME,
     DSH_PACKAGE_PARTS,
     DSH_PATCH_FILE_NAME,
     DSH_PATCH_SCRIPT,
     DSH_PATCH_SCRIPT_NAME,
     DSH_PATCH_TIMEOUT_S,
+    DSH_PNPM_DIR_NAME,
+    DSH_PNPM_LAUNCHER_NAME,
+    DSH_PNPM_LAUNCHER_NAME_WINDOWS,
+    DSH_PNPM_SCRIPT_PARTS,
     DSH_PROFILE_WEB,
     DSH_PROFILES,
     DSH_PROFILES_DIR_NAME,
@@ -85,6 +97,7 @@ from neutrino_agent.modules.dsh.constants import (
     DSH_TITLE,
     DSH_UMASK,
     DSH_UPSTREAM_HOST,
+    DSH_VC_RUNTIME_DIR_NAME,
 )
 from neutrino_agent.modules.shared import account_service
 from neutrino_agent.modules.shared.account_files import AccountFiles
@@ -99,6 +112,7 @@ from neutrino_agent.modules.shared.http_forward import (
     answered,
     refused,
 )
+from neutrino_agent.modules.shared.package import is_archive_kind, received_artifacts
 from neutrino_agent.modules.shared.record_store import InstanceRecordStore
 from neutrino_agent.modules.shared.subprocess_run import bounded_detail
 from neutrino_agent.modules.shared.windows_acl import leave_to_system
@@ -347,18 +361,57 @@ class DshHooks(CloudcliHooks):
         return parsed
 
     def prepare_module(self) -> list:
-        """CloudCLI's preparation, then the patch script written beside Node.js.
+        """CloudCLI's preparation, then the patch script written beside Node.js and pnpm's launcher in ``bin``.
 
         Returns:
             Nothing changed.
 
         Raises:
-            OSError: When the script cannot be written.
+            OSError: When the script or the launcher cannot be written.
         """
         notes = super().prepare_module()
-        if os.path.isdir(self.machine.module_dir):
+        module_dir = self.machine.module_dir
+        if os.path.isdir(module_dir):
             write_if_changed(self._script_path(), DSH_PATCH_SCRIPT, 0o644)
+        if os.path.isdir(module_dir) and self.node:
+            os.makedirs(self._launcher_dir(), mode=0o755, exist_ok=True)
+            script = self._join(module_dir, DSH_PNPM_DIR_NAME, *DSH_PNPM_SCRIPT_PARTS)
+            write_if_changed(
+                self._pnpm_launcher_path(),
+                pnpm_launcher_text(self.node, script, self._os_name),
+                0o755,
+            )
         return notes
+
+    def is_install_owed(self, recipe: dict) -> bool:
+        """Whether the module is installed and an archive its recipe names is not in its directory.
+
+        Args:
+            recipe: The module's recipe.
+
+        Returns:
+            True while Node.js is there and an archive's directory is not.
+        """
+        return self.verify() and bool(self._archives_away(recipe))
+
+    def install_steps(self, recipe: dict, steps: list) -> list:
+        """The install's steps; on a module already installed, the ``artifact`` steps of the archives not in its directory alone.
+
+        Args:
+            recipe: The module's recipe.
+            steps: The steps the install method plans.
+
+        Returns:
+            The steps.
+        """
+        if not self.verify():
+            return steps
+        away = self._archives_away(recipe)
+        return [
+            step
+            for step in steps
+            if step.name != AGENT_STEP_ARTIFACT or step.params.get("name") in away
+        ]
 
     def prepare(
         self, parsed: DshConfig, instance: DshInstance, entry: AccountEntry
@@ -458,9 +511,12 @@ class DshHooks(CloudcliHooks):
         environment = {}
         if instance.gateway_key:
             environment[DSH_KEY_VARIABLE] = instance.gateway_key
+        launchers = self._launcher_dir()
         if os_name == "windows":
             environment["PATH"] = ";".join(
-                ([node_dir] if node_dir else []) + list(WINDOWS_SERVICE_PATH)
+                ([node_dir] if node_dir else [])
+                + [launchers, join(self.machine.module_dir, DSH_VC_RUNTIME_DIR_NAME)]
+                + list(WINDOWS_SERVICE_PATH)
             )
             command = (
                 node,
@@ -473,6 +529,7 @@ class DshHooks(CloudcliHooks):
             environment["HOME"] = entry.home
             environment["PATH"] = ":".join(
                 ([node_dir] if node_dir else [])
+                + [launchers]
                 + [os.path.join(entry.home, part) for part in ACCOUNT_PATH_PARTS]
                 + list(SYSTEM_PATH.get(os_name, ()))
             )
@@ -905,6 +962,32 @@ class DshHooks(CloudcliHooks):
 
     def _script_path(self) -> str:
         return self._join(self.machine.module_dir, DSH_PATCH_SCRIPT_NAME)
+
+    def _launcher_dir(self) -> str:
+        """The module's ``bin``, the folder of pnpm's launcher."""
+        return self._join(self.machine.module_dir, DSH_LAUNCHER_DIR_NAME)
+
+    def _pnpm_launcher_path(self) -> str:
+        """pnpm's launcher, ``pnpm.cmd`` on Windows."""
+        name = (
+            DSH_PNPM_LAUNCHER_NAME_WINDOWS
+            if self._os_name == "windows"
+            else DSH_PNPM_LAUNCHER_NAME
+        )
+        return self._join(self._launcher_dir(), name)
+
+    def _archives_away(self, recipe: dict) -> set:
+        """The names of the recipe's archives whose directory is not in the module's."""
+        away = set()
+        for artifact in received_artifacts(recipe):
+            directory = str(artifact.get("directory", "") or "")
+            if not directory or not is_archive_kind(
+                str(artifact.get("kind", "") or "")
+            ):
+                continue
+            if not os.path.isdir(os.path.join(self.machine.module_dir, directory)):
+                away.add(str(artifact.get("name", "") or ""))
+        return away
 
     def _is_whole(self, prefix: str, instance: DshInstance) -> bool:
         """Whether an account's prefix holds npm's lockfile and DSH at the recipe's version, read as the account."""

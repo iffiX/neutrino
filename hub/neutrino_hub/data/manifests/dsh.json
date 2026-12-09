@@ -1,5 +1,5 @@
 {
-  "_comment": "DeepSeek Harness, the npm package @deepseek-ai/dsh, installed per account with the module's own Node.js. The node artifact is the nodejs.org standalone build of Node.js 24 at one pinned release, unpacked under dsh/node without the archive's top directory; each digest is what nodejs.org/dist/v24.22.3/SHASUMS256.txt names, and npmmirror serves the same files. The dsh artifact is the npm package, fetched from the npm source set, its digest the integrity registry.npmjs.org gives the tested version. No entry names releases, so the tested version is locked. Node.js 24 runs on macOS 13.5 or later.",
+  "_comment": "DeepSeek Harness, the npm package @deepseek-ai/dsh, installed per account with the module's own Node.js. The node artifact is the nodejs.org standalone build of Node.js 24 at one pinned release, unpacked under dsh/node without the archive's top directory; each digest is what nodejs.org/dist/v24.22.3/SHASUMS256.txt names, and npmmirror serves the same files. The pnpm artifact is npm's tarball of pnpm 11.28.5, the version DeepSeek Harness's repository names in packageManager, unpacked under dsh/pnpm and run with the module's Node.js; its digest is npm's integrity. On Windows the vc_runtime artifact is PyPI's msvc-runtime wheel, the one ComfyUI takes, whose data/Scripts DLLs land in dsh/vc_runtime on the service's PATH. The dsh artifact is the npm package, fetched from the npm source set, its digest the integrity registry.npmjs.org gives the tested version. No entry names releases, so the tested version is locked. Node.js 24 runs on macOS 13.5 or later.",
   "name": "dsh",
   "title": "DeepSeek Harness",
   "description": "Coding sessions in the browser with DeepSeek's agent, one per account, opened from a client with a token",
@@ -32,6 +32,14 @@
               "sources": ["https://nodejs.org/dist/v24.22.3/{file}", "https://registry.npmmirror.com/-/binary/node/v24.22.3/{file}"], "_sources_scan": "scan: allow"
             },
             {
+              "name": "pnpm",
+              "kind": "tar_gz",
+              "directory": "pnpm",
+              "file": "pnpm/-/pnpm-11.28.5.tgz",
+              "digest": "sha512-SEVj0wtMKtJ8tIqpT/KzAtvOvI/2vyiBbCWJiG4UbOf3bzVPO8GkOOb16XaMMCqgpvet2CMpA81M+BQmy8FNng==", "_digest_scan": "scan: allow",
+              "source_set": "npm"
+            },
+            {
               "name": "dsh",
               "kind": "npm",
               "package": "@deepseek-ai/dsh",
@@ -58,6 +66,14 @@
               "file": "node-v24.22.3-linux-arm64.tar.gz",
               "digest": "sha256:261af2af250dfd7e9f25cf151d1b2713a0adf8f10a9ad116c4947f68627affe8", "_digest_scan": "scan: allow",
               "sources": ["https://nodejs.org/dist/v24.22.3/{file}", "https://registry.npmmirror.com/-/binary/node/v24.22.3/{file}"], "_sources_scan": "scan: allow"
+            },
+            {
+              "name": "pnpm",
+              "kind": "tar_gz",
+              "directory": "pnpm",
+              "file": "pnpm/-/pnpm-11.28.5.tgz",
+              "digest": "sha512-SEVj0wtMKtJ8tIqpT/KzAtvOvI/2vyiBbCWJiG4UbOf3bzVPO8GkOOb16XaMMCqgpvet2CMpA81M+BQmy8FNng==", "_digest_scan": "scan: allow",
+              "source_set": "npm"
             },
             {
               "name": "dsh",
@@ -88,6 +104,23 @@
               "sources": ["https://nodejs.org/dist/v24.22.3/{file}", "https://registry.npmmirror.com/-/binary/node/v24.22.3/{file}"], "_sources_scan": "scan: allow"
             },
             {
+              "name": "pnpm",
+              "kind": "tar_gz",
+              "directory": "pnpm",
+              "file": "pnpm/-/pnpm-11.28.5.tgz",
+              "digest": "sha512-SEVj0wtMKtJ8tIqpT/KzAtvOvI/2vyiBbCWJiG4UbOf3bzVPO8GkOOb16XaMMCqgpvet2CMpA81M+BQmy8FNng==", "_digest_scan": "scan: allow",
+              "source_set": "npm"
+            },
+            {
+              "name": "vc_runtime",
+              "kind": "zip",
+              "directory": "vc_runtime",
+              "member": "msvc_runtime-14.51.36231.data/data/Scripts",
+              "file": "msvc_runtime-14.51.36231-cp313-cp313-win_amd64.whl",
+              "digest": "sha256:f3c3ac4f733a774f6ae209567e533bfde6f72dc1c10977733bfe09ce01e5b624", "_digest_scan": "scan: allow",
+              "sources": ["https://files.pythonhosted.org/packages/c2/6e/7ba5696e9d8c1bcb01352f06e441497c308e84f75aba598400646ab31ca7/{file}"], "_sources_scan": "scan: allow"
+            },
+            {
               "name": "dsh",
               "kind": "npm",
               "package": "@deepseek-ai/dsh",
@@ -114,6 +147,23 @@
               "file": "node-v24.22.3-win-arm64.zip",
               "digest": "sha256:b3cc74a295b39d4f273271e96f58c06dd2b35757ca12abec64c7d0598b434f14", "_digest_scan": "scan: allow",
               "sources": ["https://nodejs.org/dist/v24.22.3/{file}", "https://registry.npmmirror.com/-/binary/node/v24.22.3/{file}"], "_sources_scan": "scan: allow"
+            },
+            {
+              "name": "pnpm",
+              "kind": "tar_gz",
+              "directory": "pnpm",
+              "file": "pnpm/-/pnpm-11.28.5.tgz",
+              "digest": "sha512-SEVj0wtMKtJ8tIqpT/KzAtvOvI/2vyiBbCWJiG4UbOf3bzVPO8GkOOb16XaMMCqgpvet2CMpA81M+BQmy8FNng==", "_digest_scan": "scan: allow",
+              "source_set": "npm"
+            },
+            {
+              "name": "vc_runtime",
+              "kind": "zip",
+              "directory": "vc_runtime",
+              "member": "msvc_runtime-14.51.36231.data/data/Scripts",
+              "file": "msvc_runtime-14.51.36231-cp313-cp313-win_arm64.whl",
+              "digest": "sha256:52f9fd6e089eac9d72607d3ac4ffebcd5f0d6f940fca83db8a9c12ca11b1c26c", "_digest_scan": "scan: allow",
+              "sources": ["https://files.pythonhosted.org/packages/e3/ab/c21892fbc87d39ebd9763759d1ee499f9938ab4ce4e49e089ea020e6aaab/{file}"], "_sources_scan": "scan: allow"
             },
             {
               "name": "dsh",
@@ -145,6 +195,14 @@
               "sources": ["https://nodejs.org/dist/v24.22.3/{file}", "https://registry.npmmirror.com/-/binary/node/v24.22.3/{file}"], "_sources_scan": "scan: allow"
             },
             {
+              "name": "pnpm",
+              "kind": "tar_gz",
+              "directory": "pnpm",
+              "file": "pnpm/-/pnpm-11.28.5.tgz",
+              "digest": "sha512-SEVj0wtMKtJ8tIqpT/KzAtvOvI/2vyiBbCWJiG4UbOf3bzVPO8GkOOb16XaMMCqgpvet2CMpA81M+BQmy8FNng==", "_digest_scan": "scan: allow",
+              "source_set": "npm"
+            },
+            {
               "name": "dsh",
               "kind": "npm",
               "package": "@deepseek-ai/dsh",
@@ -172,6 +230,14 @@
               "file": "node-v24.22.3-darwin-arm64.tar.gz",
               "digest": "sha256:ff6e17d4874b76d272212b908cc020d6e815fba5a6c7eaaa06add725840307fd", "_digest_scan": "scan: allow",
               "sources": ["https://nodejs.org/dist/v24.22.3/{file}", "https://registry.npmmirror.com/-/binary/node/v24.22.3/{file}"], "_sources_scan": "scan: allow"
+            },
+            {
+              "name": "pnpm",
+              "kind": "tar_gz",
+              "directory": "pnpm",
+              "file": "pnpm/-/pnpm-11.28.5.tgz",
+              "digest": "sha512-SEVj0wtMKtJ8tIqpT/KzAtvOvI/2vyiBbCWJiG4UbOf3bzVPO8GkOOb16XaMMCqgpvet2CMpA81M+BQmy8FNng==", "_digest_scan": "scan: allow",
+              "source_set": "npm"
             },
             {
               "name": "dsh",

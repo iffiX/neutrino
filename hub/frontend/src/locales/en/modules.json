@@ -473,6 +473,8 @@
   "ui.modules.step.artifact.codeg.node": "Install Node.js",
   "ui.modules.step.artifact.codeg.server": "Install the Codeg server",
   "ui.modules.step.artifact.dsh.node": "Install Node.js",
+  "ui.modules.step.artifact.dsh.pnpm": "Install pnpm",
+  "ui.modules.step.artifact.dsh.vc_runtime": "Install the Visual C++ runtime",
   "ui.modules.step.artifact.gitea.git": "Install Git",
   "ui.modules.step.artifact.gitea.gitea": "Install Gitea",
   "ui.modules.step.artifact.comfyui.python": "Install Python",

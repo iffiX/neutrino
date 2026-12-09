@@ -316,8 +316,9 @@ def unpack_artifact(artifact: dict, path: str, *, module_dir: str, join) -> str:
     """Unpack an archive artifact under its directory in the module's, sealed.
 
     Args:
-        artifact: The recipe's artifact, of kind ``tar_gz``, ``zip``,
-            ``dmg``, with the ``member`` it copies out, or ``nsis``.
+        artifact: The recipe's artifact, of kind ``tar_gz``, ``zip`` or
+            ``dmg``, either of the two with the ``member`` it places, or
+            ``nsis``.
         path: The archive on disk.
         module_dir: The module's directory under the state root.
         join: How the system joins a path.

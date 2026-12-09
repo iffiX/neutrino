@@ -473,6 +473,8 @@
   "ui.modules.step.artifact.codeg.node": "安装 Node.js",
   "ui.modules.step.artifact.codeg.server": "安装 Codeg 服务端",
   "ui.modules.step.artifact.dsh.node": "安装 Node.js",
+  "ui.modules.step.artifact.dsh.pnpm": "安装 pnpm",
+  "ui.modules.step.artifact.dsh.vc_runtime": "安装 Visual C++ 运行库",
   "ui.modules.step.artifact.gitea.git": "安装 Git",
   "ui.modules.step.artifact.gitea.gitea": "安装 Gitea",
   "ui.modules.step.artifact.comfyui.python": "安装 Python",

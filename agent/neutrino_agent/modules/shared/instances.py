@@ -265,6 +265,29 @@ class InstanceHooks:
             OSError: When a file cannot be removed.
         """
 
+    def is_install_owed(self, recipe: dict) -> bool:
+        """Whether the install's steps are to run although the module's check finds it.
+
+        Args:
+            recipe: The module's recipe.
+
+        Returns:
+            False by default: the check alone decides.
+        """
+        return False
+
+    def install_steps(self, recipe: dict, steps: list) -> list:
+        """The steps of the module's install.
+
+        Args:
+            recipe: The module's recipe.
+            steps: The steps the install method plans.
+
+        Returns:
+            The steps; the method's own by default.
+        """
+        return steps
+
     def prepare_module(self) -> list:
         """What the machine needs before any instance runs, once per apply.
 
@@ -592,6 +615,29 @@ class InstancesModuleRunner(ModuleRunner):
             source_sets: ``{name: {probe, sources, variables}}``.
         """
         self._hooks.take_source_sets(source_sets)
+
+    def is_install_owed(self, recipe: dict) -> bool:
+        """Whether the install's steps are to run although the presence check passes, as the module's hooks say.
+
+        Args:
+            recipe: The module's recipe.
+
+        Returns:
+            The hooks' answer.
+        """
+        return bool(self._hooks.is_install_owed(recipe))
+
+    def install_steps(self, recipe: dict, steps: list) -> list:
+        """The steps of this module's install, as the module's hooks plan them.
+
+        Args:
+            recipe: The module's recipe.
+            steps: The steps the install method plans.
+
+        Returns:
+            The hooks' steps.
+        """
+        return self._hooks.install_steps(recipe, steps)
 
     def install_artifact(self, recipe: dict, artifact: dict, path: str) -> None:
         """Put one artifact on the machine as its kind says, then tidy the module's directory.

@@ -76,6 +76,17 @@ DSH_PATCH_SCRIPT_NAME = "patch.mjs"
 DSH_PATCH_TIMEOUT_S = 60
 # The gateway records, one per account, root's alone.
 DSH_RECORDS_DIR_NAME = "records"
+# pnpm, unpacked from npm's tarball under the module's directory, and the
+# launcher the agent writes in the folder the service's PATH names, which
+# runs pnpm with the module's Node.js.
+DSH_PNPM_DIR_NAME = "pnpm"
+DSH_PNPM_SCRIPT_PARTS = ("bin", "pnpm.mjs")
+DSH_LAUNCHER_DIR_NAME = "bin"
+DSH_PNPM_LAUNCHER_NAME = "pnpm"
+DSH_PNPM_LAUNCHER_NAME_WINDOWS = "pnpm.cmd"
+# The folder of the Visual C++ runtime's DLLs on Windows, which the
+# service's PATH names.
+DSH_VC_RUNTIME_DIR_NAME = "vc_runtime"
 # What a failed write or take-out of the gateway is, and how long its
 # detail runs.
 DSH_GATEWAY_FAILED = "dsh_gateway_failed"
