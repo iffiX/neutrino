@@ -349,13 +349,14 @@ A network change starts one round at once for every hub whose row is not
 `replaced` or `disabled`. Four events are network changes: a virtual network
 of the hub's turning `on`, the device's own connectivity changing (an
 interface coming up or going down, a phone moving from a mobile network to
-Wi-Fi), a state frame whose `urls` differ from the binding's, and the
-engine's peer list changing on a virtual network that is `on` (a peer
-appearing or going). For a hub that is not `connected`, the change ends
-the wait and the round in flight, if any, and the new round starts at once:
-a dial still waiting out its connect time is closed, not waited for. For a
-`connected` hub, the round runs beside the live channel, and the round trip
-measure follows on whichever session carries the channel afterwards.
+Wi-Fi), a state frame whose `urls`, `ssh_relay_url`, `sakurafrp_url` or
+`openfrp_url` differ from the binding's, and the engine's peer list
+changing on a virtual network that is `on` (a peer appearing or going).
+For a hub that is not `connected`, the change ends the wait and the round
+in flight, if any, and the new round starts at once: a dial still waiting
+out its connect time is closed, not waited for. For a `connected` hub, the
+round runs beside the live channel, and the round trip measure follows on
+whichever session carries the channel afterwards.
 
 The client knows each candidate's path before its `hello`: the hub's address
 on a virtual network is that engine's, the state's `ssh_relay_url`,
