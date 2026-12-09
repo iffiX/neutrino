@@ -1,16 +1,15 @@
 import { useState } from "react";
 
 import { AiToolsBlock } from "./ai_tools_block";
-import { ApplyBar } from "./apply_bar";
 import { DirectoryPickerModal } from "./directory_picker_modal";
 import { Icon } from "./icon";
 import { PasswordInput } from "./password_input";
 import { Picker } from "./picker";
+import { Spinner } from "./spinner";
 import { ACCOUNT_APP } from "../ai_tool_rows";
 import { apiPost, describeError } from "../api_client";
 import { t, useLanguage } from "../i18n";
 import { useConfirm } from "../use_confirm";
-import { useDraft } from "../use_draft";
 import type {
   AccountListView,
   AccountSetRequest,
@@ -23,10 +22,10 @@ import "./account_form.css";
 /**
  * The inline form of one available account: the system account, its
  * password on Windows, its share path and its shell each with Browse…, and
- * the AI tools block. Cancel and the apply bar close it.
+ * the AI tools block. Cancel and Save sit at its bottom right.
  *
  * An empty share path or shell sends empty, and the account's own default
- * holds; the field shows that default as its placeholder. The Apply of the
+ * holds; the field shows that default as its placeholder. The Save of the
  * first account on a machine with no default account asks first, since it
  * becomes the default.
  */
@@ -69,9 +68,7 @@ export function AccountForm({
 }: AccountFormProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
-  const seed = draftOf(account);
-  const { draft, setDraft, isDirty, reset } = useDraft(seed, sameDraft);
-  const form = draft ?? seed;
+  const [form, setForm] = useState<AccountDraft>(() => draftOf(account));
   const name = form.account;
   const [browsing, setBrowsing] = useState<BrowseField | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -101,7 +98,7 @@ export function AccountForm({
     isWindows && form.password === "" && account?.has_login !== true;
   const isReady = name !== "" && !isPasswordMissing && isEditable && !isSaving;
   const edit = (fields: Partial<AccountDraft>) => {
-    setDraft((held) => ({ ...held, ...fields }));
+    setForm((held) => ({ ...held, ...fields }));
   };
 
   const save = async () => {
@@ -205,7 +202,8 @@ export function AccountForm({
           edit({ tool_configs: configs });
         }}
       />
-      <div className="account_form_foot">
+      {error !== null && <span className="field_error">{error}</span>}
+      <div className="inline_form_actions">
         <button
           type="button"
           className="button button--ghost"
@@ -213,19 +211,15 @@ export function AccountForm({
         >
           {t("ui.accounts.cancel")}
         </button>
-        <ApplyBar
-          isDirty={isDirty}
-          isBusy={isSaving}
-          label={t("ui.accounts.apply", { account: name })}
-          hint={t("ui.accounts.apply_hint")}
-          isApplyDisabled={!isReady}
-          error={error}
-          onReset={() => {
-            reset();
-            setError(null);
-          }}
-          onApply={askSave}
-        />
+        <button
+          type="button"
+          className="button button--primary"
+          disabled={!isReady}
+          onClick={askSave}
+        >
+          {isSaving ? <Spinner size={13} /> : <Icon name="check" size={14} />}
+          {t("ui.accounts.save")}
+        </button>
       </div>
       {browsing !== null && (
         <DirectoryPickerModal
@@ -263,11 +257,6 @@ function draftOf(account: AvailableAccountView | null): AccountDraft {
     shell_path: account?.shell_path ?? "",
     tool_configs: account?.tool_configs ?? {},
   };
-}
-
-/** The draft as it is. */
-function sameDraft(held: AccountDraft): AccountDraft {
-  return held;
 }
 
 interface PathFieldProps {

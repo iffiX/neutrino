@@ -6,7 +6,7 @@ their ``on/total`` chips, no tab bar with one tab, **All on** and **All off**
 for the open tab, a row's switch, icon and name with its pickers only while
 on, an off row and **All on** held off while the gateway serves no model,
 and the list eight rows high; the account form's block, its Other apps rows,
-its **Cancel** before the apply bar and its request with no switch of its
+its **Cancel** and **Save** at its bottom right and its request with no switch of its
 own; the account row's dot while a switched tool is on; the Ayakaleaf model
 panel gone; and the words in both languages as ui_text.md writes them.
 """
@@ -241,16 +241,21 @@ def test_the_form_holds_the_block_and_sends_the_rows_alone():
     )
 
 
-def test_the_form_ends_in_cancel_and_the_apply_bar():
+def test_the_form_ends_in_cancel_and_save_at_its_bottom_right():
     form = source(COMPONENTS_DIR / "account_form.tsx")
-    foot = form[form.index('<div className="account_form_foot">') :]
-    foot = foot[: foot.index("/> </div>")]
+    foot = form[form.index('<div className="inline_form_actions">') :]
+    foot = foot[: foot.index("</div>")]
 
-    assert foot.index('{t("ui.accounts.cancel")}') < foot.index("<ApplyBar")
-    assert 'label={t("ui.accounts.apply", { account: name })}' in foot
-    assert 'hint={t("ui.accounts.apply_hint")}' in foot
-    assert "onReset={() => { reset(); setError(null); }}" in foot
-    assert "ui.accounts.save" not in form
+    assert (
+        '<button type="button" className="button button--ghost" '
+        'onClick={onCancel} > {t("ui.accounts.cancel")} </button>'
+    ) in foot
+    assert foot.index('{t("ui.accounts.cancel")}') < foot.index(
+        '{t("ui.accounts.save")}'
+    )
+    assert "disabled={!isReady} onClick={askSave}" in foot
+    assert "ApplyBar" not in form
+    assert "ui.accounts.apply" not in form
     assert "inline_form account_form" in form
 
 
@@ -283,8 +288,12 @@ def test_the_words_are_ui_text_s(language):
     held = words(language)
     column = 0 if language == "en" else 1
 
-    for key in ("ui.accounts.apply", "ui.accounts.apply_hint", "ui.accounts.cancel"):
-        assert held[key] == ui_text_row(key)[column]
+    foot = ui_text_row("ui.accounts.cancel")[column]
+    assert [held["ui.accounts.cancel"], held["ui.accounts.save"]] == (
+        re.split(r", |、", foot)
+    )
+    assert "ui.accounts.apply" not in held
+    assert "ui.accounts.apply_hint" not in held
     tabs = ui_text_row("ui.ai_tools.coding_agent")[column]
     assert [held["ui.ai_tools.coding_agent"], held["ui.ai_tools.other_apps"]] == (
         re.split(r", |、", tabs)

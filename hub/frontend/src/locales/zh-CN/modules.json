@@ -33,8 +33,6 @@
   "state.unsupported": "不支持",
   "ui.accounts.add": "添加",
   "ui.accounts.ai_tools": "AI 工具使用中枢网关",
-  "ui.accounts.apply": "应用到 {account}",
-  "ui.accounts.apply_hint": "写进这个账户的设置和它的工具配置。",
   "ui.accounts.browse": "浏览…",
   "ui.accounts.cancel": "取消",
   "ui.accounts.default": "默认",

@@ -33,8 +33,6 @@
   "state.unsupported": "unsupported",
   "ui.accounts.add": "Add",
   "ui.accounts.ai_tools": "AI tools use the hub's gateway",
-  "ui.accounts.apply": "Apply to {account}",
-  "ui.accounts.apply_hint": "Writes this account's settings and its tools' configuration.",
   "ui.accounts.browse": "Browse…",
   "ui.accounts.cancel": "Cancel",
   "ui.accounts.default": "Default",

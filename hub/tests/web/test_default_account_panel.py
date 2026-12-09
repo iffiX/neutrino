@@ -234,8 +234,7 @@ def test_the_first_account_s_save_asks_first():
     assert 'body: t("ui.accounts.default_body", { account: name }),' in ask
     assert 'confirmLabel: t("ui.accounts.make_default"),' in ask
     assert "onConfirm: () => void save()," in ask
-    assert "isApplyDisabled={!isReady}" in form
-    assert "onApply={askSave}" in form
+    assert "disabled={!isReady} onClick={askSave}" in form
     assert "{confirm.modal}" in form
 
 
