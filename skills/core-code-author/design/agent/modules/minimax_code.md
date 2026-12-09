@@ -21,7 +21,10 @@ each enabled account by CloudCLI's install with `minimax_code` in place of
 directory, `~/.local/share/neutrino/agent/minimax_code` on Linux and its
 equivalents on macOS and Windows. Its failures are `download_failed {file,
 sources}`, `minimax_code_npm_install_failed {account, detail}` and
-`minimax_code_install_out_of_memory {account}`.
+`minimax_code_install_out_of_memory {account}`. In R233 the install took
+40 seconds on Linux amd64, the module's Node.js included, and left 430 MB in
+the account's directory; on Windows 11 with Defender on it ended 305 seconds
+after its press, beside Grok Build's and Qoder CLI's, and left 414 MB.
 
 | Rule | Reason |
 | --- | --- |

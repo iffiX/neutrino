@@ -36,7 +36,11 @@ directory, `~/.local/share/neutrino/agent/grok_build` on Linux,
 `~/Library/Application Support/Neutrino/agent/grok_build` on macOS and
 `%LOCALAPPDATA%\Neutrino\agent\grok_build` on Windows, and the failures
 `download_failed {file, sources}`, `grok_build_npm_install_failed {account,
-detail}` and `grok_build_install_out_of_memory {account}`.
+detail}` and `grok_build_install_out_of_memory {account}`. In R233 the
+install took 46 seconds on Linux amd64, the module's Node.js included, and
+left 511 MB in the account's Grok Build directory; on Windows 11 with
+Defender on it took 183 seconds and left 639 MB, beside the installs of
+MiniMax Code and Qoder CLI pressed at the same time.
 
 | Rule | Reason |
 | --- | --- |

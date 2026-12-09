@@ -26,7 +26,10 @@ each enabled account by CloudCLI's install with `qoder_cli` in place of
 directory, `~/.local/share/neutrino/agent/qoder_cli` on Linux and its
 equivalents on macOS and Windows. Its failures are `download_failed {file,
 sources}`, `qoder_cli_npm_install_failed {account, detail}` and
-`qoder_cli_install_out_of_memory {account}`.
+`qoder_cli_install_out_of_memory {account}`. In R233 the install took 28
+seconds on Linux amd64, the module's Node.js included, and left 171 MB in the
+account's directory; on Windows 11 with Defender on it ended within 306
+seconds of its press, beside Grok Build's and MiniMax Code's, and left 172 MB.
 
 | Rule | Reason |
 | --- | --- |

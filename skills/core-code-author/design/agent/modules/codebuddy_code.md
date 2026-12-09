@@ -28,7 +28,9 @@ account into `npm/` of the account's CodeBuddy Code directory,
 `~/.local/share/neutrino/agent/codebuddy_code` on Linux and its equivalents
 on macOS and Windows, and the failures `download_failed {file, sources}`,
 `codebuddy_code_npm_install_failed {account, detail}` and
-`codebuddy_code_install_out_of_memory {account}`.
+`codebuddy_code_install_out_of_memory {account}`. In R233 the **Start** with
+the account's npm took 43 seconds on Linux amd64 and left 542 MB in the
+account's directory, and 446 seconds on Windows 11 with Defender on.
 
 | Rule | Reason |
 | --- | --- |
@@ -60,7 +62,7 @@ first start and keeps in its record, as DeepSeek Harness's is.
 
 | Rule | Reason |
 | --- | --- |
-| Another account of the machine reaches the page's port, and the page answers it only with the instance's password, which no account reads: the service's environment is root's alone, and its output is discarded. | `codebuddy --serve` listens on a TCP port, which any account can connect to, and prints its password at its start. |
+| Another account of the machine reaches the page's port, and the page answers it only with the instance's password, which no account reads: the service's environment is root's alone, and its output is discarded. | `codebuddy --serve` listens on a TCP port, which any account can connect to, and prints its password at its start. In R233 another account on Linux read `{"authEnabled":true,"authenticated":false}` from `/api/v1/auth/status` with no password and with a wrong one, 403 from `/api/v1/sessions`, `/api/v1/config`, `/api/v1/workspaces` and `/api/v1/files`, 401 from the login with a wrong password, and 401 from the forwarder with no token; the page's process environment refused it. A standard account on Windows 11 read the same status, 403, 401 and 401. |
 | The page's password is derived from the instance's secret, which the hub keeps sealed and sends in the state. | The forwarder needs the password at each login, and the secret is already the instance's one secret. |
 
 ## The forwarder trades a token for CodeBuddy Code's own login
@@ -73,6 +75,9 @@ The forwarder listens on `127.0.0.1` at the instance's port:
 | holds `?tkn=<token>` that does not verify, has expired or was spent | 401 |
 | holds the cookie `cookie_name` | passed on with that cookie renamed `gateway_session` |
 | holds neither | 401 |
+
+In R233 the panel's **Open** showed CodeBuddy Code's own sign-in page, past
+its login, 3.1 seconds after the press on Linux and 1.2 seconds on Windows 11.
 
 ## The command on `PATH`
 
