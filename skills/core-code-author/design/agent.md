@@ -1424,12 +1424,22 @@ key and its binding are the entire identity.
 keeps the offset between it and its own clock in
 `modules/shared/hub_clock.py`. Every check of a token the hub minted reads
 the hub's time, the machine's clock plus that offset, so a machine whose
-clock is hours off still accepts a fresh token. At each report interval and
-each token check the agent compares how far its clock moved with how far the
-monotonic clock moved since the last reading; a difference of
+clock is hours off still accepts a fresh token. Every 2 seconds and at each
+token check, the agent compares how far its clock moved with how far the
+monotonic clock moved since the last reading. A difference of
 `AGENT_HUB_CLOCK_JUMP_S`, 2 seconds, or more is the machine's clock being
-set, and the offset moves by it. A login a forwarder sets is judged by the
-machine's own clock, which also gave its expiry.
+set. The agent then ends its session, its transport dials again at once, and
+the next `welcome` gives the new offset. A token check made between the
+setting and that `welcome` waits for the `welcome`, at most
+`AGENT_HUB_CLOCK_SETTLE_S`, 10 seconds, before it reads the hub's time. A
+hub whose own clock is set ends every agent's session
+([transport.md](transport.md), "The redial"), and each agent takes the new
+offset from its next `welcome` the same way. A login a forwarder sets is
+judged by the machine's own clock, which also gave its expiry.
+
+| Rule | Reason |
+| --- | --- |
+| A setting of the machine's clock changes the offset only through a fresh `welcome`. | A hub on the same machine had its clock set too, and only the hub's own `time` shows whether it moved. An offset moved by the jump failed every token until the agent connected again. |
 
 ## What a refusal means to the agent
 

@@ -250,6 +250,8 @@ overrides both, which is what makes a second instance testable. Details of the f
         newest_run/         the newest version each module ran at, kept
                             while its data stays, root only
         packages/           the module packages the hub sent
+        knock_time          the latest knock time the agent's transport
+                            sent, root only
         vscode/             the VS Code CLI, read and run by every account
         code_server/        code-server's release, its own Node.js inside
                             it, read and run by every account

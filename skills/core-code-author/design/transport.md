@@ -135,8 +135,8 @@ after all of them pass.
 
 | Step | On the wire | Rule |
 | --- | --- | --- |
-| Knock | the peer's first bytes: the header with type 1, then `<u16 length><Noise message 1><mac1, 16 bytes><mac2, 16 bytes>`, `length` counting message 1 alone, big-endian, and the whole knock at most `KnockBytesMax`, 1088 bytes: 1024 and the padding's 64 | `mac1` is BLAKE2s-128 keyed by BLAKE2s-256 of the ASCII `mac1----` followed by the hub's public key's 32 bytes, over every byte before `mac1`, the header's included. `mac2` is BLAKE2s-128 keyed by the cookie the peer holds, over every byte before `mac2`, or 16 zero bytes while it holds none. Message 1's payload is JSON `{protocol, role, is_join, time}` followed by its padding, `time` being the peer's clock in Unix nanoseconds, an integer. |
-| Silence | nothing | A knock whose magic, version, type, length or `mac1` is wrong, whose message 1 does not open, or whose `time` is not later than the last one the transport accepted for the same static key is answered with no byte: the transport refuses the connection. |
+| Knock | the peer's first bytes: the header with type 1, then `<u16 length><Noise message 1><mac1, 16 bytes><mac2, 16 bytes>`, `length` counting message 1 alone, big-endian, and the whole knock at most `KnockBytesMax`, 1088 bytes: 1024 and the padding's 64 | `mac1` is BLAKE2s-128 keyed by BLAKE2s-256 of the ASCII `mac1----` followed by the hub's public key's 32 bytes, over every byte before `mac1`, the header's included. `mac2` is BLAKE2s-128 keyed by the cookie the peer holds, over every byte before `mac2`, or 16 zero bytes while it holds none. Message 1's payload is JSON `{protocol, role, is_join, time}` followed by its padding, `time` being an integer in Unix nanoseconds: the peer's clock, or one nanosecond past the last `time` the peer sent when its clock is not later ("Before a peer is admitted"). |
+| Silence | nothing | A knock whose magic, version, type, length or `mac1` is wrong, whose message 1 does not open, or whose `time` is not later than the last one the transport accepted for the same static key is answered with no byte: the transport refuses the connection. A peer's own `time` never goes back, so only a replayed knock fails the last check. |
 | Cookie | under load, the answer to a knock with a valid `mac1` and no valid `mac2`: the header with type 3, then `<24-byte nonce><the cookie sealed, 32 bytes>`, after which the transport closes the connection | The cookie is BLAKE2s-128 keyed by the transport's cookie secret, made afresh every `CookieSecretLifetime`, over the peer's address as the connection gives it. It is sealed with XChaCha20-Poly1305 under BLAKE2s-256 of the ASCII `cookie--` followed by the hub's public key, with the knock's `mac1` as associated data. The peer keeps the cookie for `CookieSecretLifetime` and knocks again on a new connection with `mac2` set; a cookie made under the secret before the current one no longer verifies, and the peer is sent a new one. |
 | Answer | the header with type 2, then `<u16 length><Noise message 2>`, its payload the padding | The transport mixes in the psk the table in "The handshake" names, after it asked the hub's Python whose the peer's static key is ("The local channel"). |
 | Session | every byte after the answer: Noise transport messages, each `<u16 length><ciphertext>` of at most 65535 bytes, carrying one go-yamux session | The hub is yamux's server and the peer its client, so the hub's streams have even ids and the peer's odd ones. A session is not rekeyed: it keeps its handshake's keys until it ends. |
@@ -471,10 +471,14 @@ address of the hub at once ("Where the port is reached").
 
 | The session ended | The transport |
 | --- | --- |
-| with no refusal: the connection dropped, a keepalive went unanswered | starts a round at once, then backs off from `RedialBackoffMin` doubling to `RedialBackoffMax` while rounds fail |
+| with no refusal: the connection dropped, a keepalive went unanswered, the hub's clock was set | starts a round at once, then backs off from `RedialBackoffMin` doubling to `RedialBackoffMax` while rounds fail |
 | `refused` with `retry_after_s` in its `params`, the hub transport's own `control_unavailable` among them | waits `retry_after_s` and dials again |
 | `refused` with any other code but the two below | waits `RedialBackoffMax` and dials again |
 | `refused` `replaced` or `binding_unknown` | dials no more until the next `dial`: `replaced` waits for a person, and `binding_unknown` ends the binding ("What a refusal does to the binding") |
+
+| Rule | Reason |
+| --- | --- |
+| Every `RelayClockWatchInterval`, 1 second, the hub's transport compares how far its wall clock moved with how far its monotonic clock moved. A difference of `RelayClockJumpMin`, 2 seconds, or more is the hub's clock being set, and the transport ends every agent's session with no refusal, `clock_set` its reason on the local channel. A client's and a guest's session stay. | An agent checks each token the hub mints by the offset its last `welcome` gave ([agent.md](agent.md), "The hub's time"), and an agent on another machine sees no setting of its own. Its next `welcome` gives the new offset. A client checks no token by the hub's time. |
 
 ## Before a peer is admitted
 
@@ -497,7 +501,8 @@ Python is a local question.
 
 | Rule | Reason |
 | --- | --- |
-| The replay window is per static key: the transport keeps, for each key it accepted a knock from, the latest `time` it accepted, for at most `KnockReplayKeysMax`, 65536, keys, the one used longest ago giving way. A knock whose `time` is not later is refused. A transport that starts again keeps no window, and the first knock of each key is accepted. | A captured knock replayed costs the hub one Diffie-Hellman and no answer. The peer's clock is the only clock it has, so the window compares a key with itself and never with the hub's time. |
+| The replay window is per static key: the transport keeps, for each key it accepted a knock from, the latest `time` it accepted, for at most `KnockReplayKeysMax`, 65536, keys, the one used longest ago giving way. A knock whose `time` is not later is refused. A transport that starts again keeps no window, and the first knock of each key is accepted. | A captured knock replayed costs the hub one Diffie-Hellman and no answer. A peer's `time` is the only clock the knock carries, so the window compares a key with itself and never with the hub's time. |
+| A peer's knock `time` never goes back. Each dialer stores the latest `time` it sent in `knock_time`, in its transport's state directory ("The local channel"), and sends its clock's time, or one nanosecond past the stored time when its clock is not later. It reads the file again before each knock, so the agent's service and a `nagent` command of the same machine, each with a transport of its own, share one order. A file that cannot be read counts as no time stored. | A peer whose clock is set back would knock with earlier times and meet silence until its clock passed the last time the hub accepted, and restarting the peer does not change that. The hub's check and the knock's shape stay as they are. |
 | A join's static key is new to the hub, so its knock is judged by the same window, and its ticket by the hub's Python in the `join` frame, inside the encrypted session. | The ticket never crosses the wire in a form a listener reads. |
 | A knock that names a key no binding holds is completed under the zero psk and refused `binding_unknown`, and counts as a failed admission. | The peer learns from a source it can trust that its binding is gone, and a search for keys pauses the joins like a search for tickets. |
 
@@ -562,6 +567,7 @@ are in [protocol.md](protocol.md), "The timings".
 | redial backoff | `RedialBackoffMin` 5 s, doubled to `RedialBackoffMax` 60 s |
 | the `retry_after_s` of every `control_unavailable` the hub's transport makes | `RelayControlRetryAfter` 5 s |
 | a peer's redial of an address refused within a round, until `DialTimeout` from the round's start | `RedialInterval` 1 s |
+| the hub transport's look at its own clock, and the difference of the wall clock from the monotonic clock that is a setting | `RelayClockWatchInterval` 1 s, `RelayClockJumpMin` 2 s |
 | a stream's window | `StreamWindowInitialBytes` 256 KiB, growing to `StreamWindowMaxBytes` 16 MiB |
 | one record's payload | `RecordBytesMax` 64 KiB |
 | one control frame | `ControlFrameBytesMax` 2 MiB |
@@ -804,7 +810,7 @@ asks nothing while bytes flow.
 | --- | --- |
 | The transport carries the data and the Python makes the decisions: every permission, ticket, token and secret is the Python's, and the transport holds none of them. | One record of who can do what, kept where `config/` is. |
 | A question the Python does not answer within `ControlQuestionTimeout`, 5 seconds, or one asked while no control connection is open, is a refusal, `control_unavailable`. The streams already open are not touched. | A Python that restarts or hangs stops new work and breaks none in flight. |
-| A transport that starts again has nothing to rebuild: its sessions end, every peer dials again, and the Python keeps every record. | The transport's memory is only what is live. |
+| A transport that starts again has nothing to rebuild: its sessions end, every peer dials again, and the Python keeps every record. A peer's transport keeps one file of its own, `knock_time` ("Before a peer is admitted"). | The transport's memory is only what is live. |
 
 ### The socket and its protection
 
@@ -827,6 +833,15 @@ second, is closed with nothing written.
 | hub on Linux | `control_secret` under the transport's state directory, 32 random bytes in hex, mode 0640, owned by root with the transport's group; the panel's process writes it when it is missing, and the transport reads it at its start, exiting when it is not there yet, so its unit starts it again |
 | hub on macOS and Windows, the agent, the desktop client, and a checkout | the first line on the transport's standard input, written by the process that starts the transport as its child, which makes the secret afresh at each start |
 | the Android and iOS apps | the argument of the library's `Start(directory, secret)`, which returns the socket's path; the library's whole surface beside `Stop()`. On Android the library is bound into one `.aar` with NetBird's, as the class `io.netbird.gomobile.mobile.Mobile` with `start` and `stop`; on iOS it is `Mobile.xcframework`, with `MobileStart` and `MobileStop` |
+
+A peer's transport keeps `knock_time` in a state directory named at its
+start:
+
+| Role | The state directory |
+| --- | --- |
+| agent | the agent's state root, `/var/lib/neutrino/agent` on Linux ([files.md](files.md)), named by `--state-dir` after `--listen` |
+| desktop client | the person's client directory, `~/.config/neutrino/client` on Linux, named by `--state-dir` after `--listen` |
+| the Android and iOS apps | the `directory` of `Start`: `noBackupFilesDir` on Android, the app's temporary directory on iOS |
 
 ### Connections and lines
 

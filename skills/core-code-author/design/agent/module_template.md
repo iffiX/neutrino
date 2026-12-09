@@ -304,7 +304,7 @@ under `modules/<module>/`, which the `container` runner calls.
 | `source_fetch.py` | probing and ranking the sources of an image, an npm registry or a host an npm setting names ([module_install.md](module_install.md), "Choosing a source") |
 | `http_forward.py` | what every forwarder in front of a module's page shares: the listener, the token check, the pass-through |
 | `guest_accounts.py` | the guest accounts of a module's App shares: the three hooks a `guest_account` module answers, and the making, the removing, the forwarder's lookup and the report every such module shares ("Guest accounts of an App share") |
-| `hub_clock.py` | the hub's time on this machine, which every token check reads: the machine's clock plus the offset the last `welcome` gave, moved by any jump of the machine's clock |
+| `hub_clock.py` | the hub's time on this machine, which every token check reads: the machine's clock plus the offset the last `welcome` gave; a setting of the machine's clock ends the session, and a token check waits for the next `welcome` |
 | `log_tail.py` | the last lines of a log file, and the mask every journal passes through |
 | `subprocess_run.py` | running one command for a module applier, with its output kept |
 | `windows_acl.py` | running `icacls.exe` for a module on Windows, the exit code read and the output dropped |
