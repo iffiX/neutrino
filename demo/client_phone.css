@@ -600,11 +600,6 @@ body > .kb {
 }
 
 /* A hub's Configure dialog: Cancel before Save, as a phone's forms put them. */
-.hub_config .form_actions {
-  flex-direction: row-reverse;
-  justify-content: flex-start;
-}
-
 .config_line {
   gap: 2px 12px;
 }

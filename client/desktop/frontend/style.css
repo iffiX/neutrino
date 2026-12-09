@@ -375,10 +375,12 @@ a.about_link { color: var(--color-accent); text-decoration: none; cursor: pointe
    switch, the glyph and the name, and while it is on its pickers in two
    aligned columns; eight rows, the rest scrolled inside the list's frame. */
 .modal.ai_modal { width: min(860px, calc(100vw - 40px)); gap: 14px; }
-.ai_dialog_title { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline;
-                   color: var(--color-text); font-weight: 600; }
-.ai_dialog_title small { color: var(--color-text-faint); font-weight: 400;
-                         font-family: var(--font-mono); font-size: 12px; }
+/* Every dialog's title of this shape, the AI page's, a hub's and a share's:
+   the title as a card's, what it acts on beside it in mono. */
+.dialog_title { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline;
+                color: var(--color-text); font-weight: 600; }
+.dialog_title small { color: var(--color-text-faint); font-weight: 400;
+                      font-family: var(--font-mono); font-size: 12px; }
 .ai_head { display: flex; gap: 2px; align-items: center; }
 .ai_title { margin-right: auto; color: var(--color-text); font-weight: 600; }
 .ai_head button.ghost { border-color: transparent; padding: 3px 8px;

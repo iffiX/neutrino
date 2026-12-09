@@ -1044,14 +1044,7 @@ function openHubConfigDialog(hub, hubs) {
     clearChildren(modal);
     const isChanged = JSON.stringify(saved) !== JSON.stringify(draft);
     modal.classList.toggle('dirty', isChanged);
-    const heading = document.createElement('div');
-    heading.className = 'panel_title';
-    heading.textContent = t('ui.configure');
-    modal.appendChild(heading);
-    const subject = document.createElement('div');
-    subject.className = 'note';
-    subject.textContent = hubName(hub);
-    modal.appendChild(subject);
+    modal.appendChild(dialogTitle(t('ui.configure'), hubName(hub)));
     modal.appendChild(sectionLabel(t('ui.config.paths')));
     const paths = hub.paths || [];
     const onCount = paths.filter((path) => draft.paths[path.path]).length;
@@ -1087,8 +1080,8 @@ function openHubConfigDialog(hub, hubs) {
     cancel.className = 'ghost';
     cancel.textContent = t('ui.cancel');
     cancel.onclick = close;
-    actions.appendChild(save);
     actions.appendChild(cancel);
+    actions.appendChild(save);
     modal.appendChild(actions);
   }
 
@@ -1156,6 +1149,18 @@ async function saveHubConfig(hub, saved, draft) {
       : job === 'connecting' ? '/api/overlay/cancel' : '/api/overlay/disconnect';
     await send(route, { hub_id: key });
   }
+}
+
+// A dialog's title as a card's, and what it acts on beside it in mono: the
+// AI page's gateway address, a hub's name, a share's name.
+function dialogTitle(title, subject) {
+  const heading = document.createElement('div');
+  heading.className = 'dialog_title';
+  heading.textContent = title;
+  const beside = document.createElement('small');
+  beside.textContent = subject;
+  heading.appendChild(beside);
+  return heading;
 }
 
 // A section's small uppercase label, as About's groups wear it.
@@ -3943,14 +3948,7 @@ function openFileDialog(entry, record) {
 
   function render() {
     clearChildren(modal);
-    const heading = document.createElement('div');
-    heading.className = 'panel_title';
-    heading.textContent = t('ui.configure');
-    modal.appendChild(heading);
-    const subject = document.createElement('div');
-    subject.className = 'note';
-    subject.textContent = fileTitle(entry);
-    modal.appendChild(subject);
+    modal.appendChild(dialogTitle(t('ui.configure'), fileTitle(entry)));
     if (entry.is_declared) {
       const users = ((entry.payload || {}).users || []).filter(
         (user) => typeof user === 'string' && user);
@@ -3985,8 +3983,8 @@ function openFileDialog(entry, record) {
     cancel.className = 'ghost';
     cancel.textContent = t('ui.cancel');
     cancel.onclick = close;
-    actions.appendChild(save);
     actions.appendChild(cancel);
+    actions.appendChild(save);
     modal.appendChild(actions);
     refresh();
   }
@@ -4395,13 +4393,7 @@ function openConfigDialog(staged, models, address, onSave) {
   overlay.className = 'overlay';
   const modal = document.createElement('div');
   modal.className = 'card modal ai_modal';
-  const heading = document.createElement('div');
-  heading.className = 'ai_dialog_title';
-  heading.textContent = t('ui.config_title');
-  const where = document.createElement('small');
-  where.textContent = address;
-  heading.appendChild(where);
-  modal.appendChild(heading);
+  modal.appendChild(dialogTitle(t('ui.config_title'), address));
   modal.appendChild(aiToolsBlock(draft, models));
 
   const actions = document.createElement('div');

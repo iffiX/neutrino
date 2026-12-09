@@ -667,9 +667,9 @@ def test_every_tool_s_glyph_is_a_module_glyph_the_page_carries():
 
 def test_the_configure_dialog_is_the_ai_tools_block_with_cancel_and_save():
     dialog = body_of("openConfigDialog")
-    assert "heading.className = 'ai_dialog_title';" in dialog
+    assert "modal.appendChild(dialogTitle(t('ui.config_title'), address));" in dialog
     assert "panel_title" not in dialog
-    assert "where.textContent = address;" in dialog
+    assert "heading.className = 'dialog_title';" in body_of("dialogTitle")
     assert "modal.appendChild(aiToolsBlock(draft, models));" in dialog
     assert dialog.index("actions.appendChild(cancel);") < dialog.index(
         "actions.appendChild(save);"
@@ -1822,6 +1822,7 @@ def run_hub_dialog(hubs: list, index: int) -> list:
             "  createTextNode: (text) => text};",
             "const clearChildren = (node) => { node.children = []; };",
             "const sectionLabel = (text) => ({label: text});",
+            "const dialogTitle = (title) => ({label: title});",
             "const flagSwitch = (label, isOn, isEnabled) =>",
             "  ({label: label, is_on: isOn, is_disabled: !isEnabled});",
             "const configLine = (control, beside, reason) =>",
@@ -3017,6 +3018,22 @@ def test_the_tabs_are_the_panels_ai_tools_tabs_under_plain_names():
     assert (
         "max-height: calc(8 * 32px);" in long_list and "overflow-y: auto;" in long_list
     )
+
+
+def test_the_hub_and_share_dialogs_wear_the_ai_dialogs_title_and_buttons():
+    for name, subject in (
+        ("openHubConfigDialog", "hubName(hub)"),
+        ("openFileDialog", "fileTitle(entry)"),
+    ):
+        dialog = body_of(name)
+        assert (
+            f"modal.appendChild(dialogTitle(t('ui.configure'), {subject}));" in dialog
+        )
+        assert "panel_title" not in dialog
+        assert dialog.index("actions.appendChild(cancel);") < dialog.index(
+            "actions.appendChild(save);"
+        )
+    assert "ai_dialog_title" not in PAGE_JS and "ai_dialog_title" not in PAGE_CSS
 
 
 def test_details_is_reached_from_hubs_and_its_back_arrow_returns_there():
