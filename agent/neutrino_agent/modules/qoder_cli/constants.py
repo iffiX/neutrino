@@ -28,3 +28,9 @@ QODER_CLI_ENTRY_PARTS = {
 # Windows: as a task of its own.
 QODER_CLI_INSTALL_UNIT_PREFIX = "neutrino_qoder_cli_install_"
 QODER_CLI_INSTALL_TASK_PREFIX = "neutrino_qoder_cli_install_"
+
+# The account's own Qoder CLI settings under its home, and the key in its
+# section the module writes there: Qoder CLI's own updater, off.
+QODER_CLI_SETTINGS_PARTS = (".qoder", "settings.json")
+QODER_CLI_SETTINGS_SECTION = "general"
+QODER_CLI_SETTINGS_UPDATER_KEY = "enableAutoUpdate"

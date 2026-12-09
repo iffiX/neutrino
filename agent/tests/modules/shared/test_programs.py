@@ -5,8 +5,12 @@ account's first enabling alone and keeps no code for the account;
 ``configure`` writes the launcher beside the module's copy alone and lets go
 of an account no longer enabled; the runner has no verb of its own; on
 Windows the ``PATH`` entry is one run as the account, the entry's change
-keeping every other entry; and an uninstall removes the module's directory
-and gives every account's ``PATH`` back.
+keeping every other entry; the ``account`` step writes Qoder CLI's updater
+off into the account's settings as the account, writes nothing when it is
+off already, leaves a file it cannot read as JSON as it is, and fails
+``apply_failed`` when the file cannot be written; and an uninstall removes
+the module's directory, gives every account's ``PATH`` back, and leaves the
+account's settings as they are.
 """
 
 import json
@@ -22,6 +26,7 @@ from neutrino_agent.modules.claude_code.hooks import ClaudeCodeHooks
 from neutrino_agent.modules.codex.hooks import CodexHooks
 from neutrino_agent.modules.grok_build.hooks import GrokBuildHooks
 from neutrino_agent.modules.opencode.hooks import OpencodeHooks
+from neutrino_agent.modules.qoder_cli.hooks import QoderCliHooks
 from neutrino_agent.modules.shared.account_service import (
     AccountEntry,
     ServiceMachine,
@@ -419,6 +424,88 @@ def test_the_second_program_shares_the_line_and_the_last_one_takes_it_away(
     assert os.listdir(local_bin) == []
     assert not os.path.exists(claude.module_dir)
     assert not os.path.exists(codex.module_dir)
+
+
+# --- the account's settings ---
+
+
+def qoder_settings(tmp_path) -> str:
+    return os.path.join(home_of(tmp_path), ".qoder", "settings.json")
+
+
+def test_the_account_step_turns_qoder_cli_s_updater_off_as_the_account(tmp_path):
+    runner, _platform = runner_for(tmp_path, hooks=QoderCliHooks)
+    path = qoder_settings(tmp_path)
+    os.makedirs(os.path.dirname(path))
+    with open(path, "w", encoding="utf-8") as stream:
+        stream.write(
+            '{"model": "auto", "general": {"vimMode": true, "enableAutoUpdate": true}}'
+        )
+
+    account_step(runner, index=2)
+
+    with open(path, encoding="utf-8") as stream:
+        assert json.load(stream) == {
+            "model": "auto",
+            "general": {"vimMode": True, "enableAutoUpdate": False},
+        }
+    assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+    assert f"qoder_cli: turned Qoder CLI's updater off in {path}" in LOG
+
+
+def test_an_account_step_writes_no_settings_already_off(tmp_path):
+    runner, _platform = runner_for(tmp_path, hooks=QoderCliHooks)
+    account_step(runner, index=2)
+    path = qoder_settings(tmp_path)
+    before = os.stat(path)
+    LOG.clear()
+
+    account_step(runner, index=2)
+
+    after = os.stat(path)
+    assert (after.st_ino, after.st_mtime_ns) == (before.st_ino, before.st_mtime_ns)
+    assert not [line for line in LOG if "updater" in line]
+
+
+def test_settings_with_a_comment_stay_as_they_are_and_the_log_says_so(tmp_path):
+    runner, _platform = runner_for(tmp_path, hooks=QoderCliHooks)
+    path = qoder_settings(tmp_path)
+    os.makedirs(os.path.dirname(path))
+    held = b'{\n  // mine\n  "general": {"enableAutoUpdate": true}\n}\n'
+    with open(path, "wb") as stream:
+        stream.write(held)
+
+    account_step(runner, index=2)
+
+    with open(path, "rb") as stream:
+        assert stream.read() == held
+    assert [line for line in LOG if line.startswith(f"qoder_cli: left {path}")]
+
+
+def test_settings_that_cannot_be_written_fail_the_account_step(tmp_path):
+    runner, _platform = runner_for(tmp_path, hooks=QoderCliHooks)
+    os.makedirs(home_of(tmp_path))
+    with open(os.path.join(home_of(tmp_path), ".qoder"), "w") as stream:
+        stream.write("a file where the folder goes")
+
+    with pytest.raises(ModuleApplyError) as raised:
+        account_step(runner, index=2)
+
+    assert raised.value.code == "apply_failed"
+
+
+def test_an_uninstall_leaves_qoder_cli_s_settings_as_they_are(tmp_path, monkeypatch):
+    runner, _platform = runner_for(tmp_path, hooks=QoderCliHooks)
+    monkeypatch.setattr(runner._installer, "stop_installs", lambda: None)
+    account_step(runner, index=2)
+    with open(qoder_settings(tmp_path), "rb") as stream:
+        held = stream.read()
+
+    runner.uninstall({})
+
+    with open(qoder_settings(tmp_path), "rb") as stream:
+        assert stream.read() == held
+    assert not os.path.exists(runner.module_dir)
 
 
 # --- the journal ---

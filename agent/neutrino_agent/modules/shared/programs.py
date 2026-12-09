@@ -10,9 +10,11 @@ account no longer enabled, then per enabled account ``npm {account}`` where
 npm installs the program, and ``account {account}``, which puts the
 launcher's folder first on the account's ``PATH`` at its first enabling:
 through ``env.sh`` and a marked line in each startup file on Linux and
-macOS, and an entry at the front of the user ``PATH`` on Windows. The
+macOS, and an entry at the front of the user ``PATH`` on Windows, and
+writes what the module keeps in the account's own settings. The
 module's :class:`ProgramHooks` names what differs: the program's name,
-where the program sits, how npm installs it, and what the launcher sets.
+where the program sits, how npm installs it, what the launcher sets, and
+what the account's settings hold.
 :class:`ProgramWayIn` is the launcher and the ways in alone, which a program
 run as an account that also puts its command on ``PATH`` holds too.
 
@@ -299,6 +301,24 @@ class ProgramHooks:
             NotImplementedError: For a module that names none.
         """
         raise NotImplementedError(f"{self.name}: program_parts")
+
+    def write_account_settings(self, item, home: str) -> list:
+        """Write what the program reads from an enabled account's own files, as the account.
+
+        Args:
+            item: The enabled account and, on Windows, its login.
+            home: The account's home.
+
+        Returns:
+            What was written or left, one line each; empty for a module
+            that writes nothing.
+
+        Raises:
+            OSError: When a file cannot be read or written.
+            ModuleApplyError: ``credential_invalid {account}`` when Windows
+                refuses the account's login.
+        """
+        return []
 
 
 class ProgramWayIn:
@@ -1075,13 +1095,13 @@ class ProgramsModuleRunner(ModuleRunner):
             self._log(f"{self.name}: {note}")
 
     def _run_account(self, config: dict, account: str, context) -> None:
-        """The ``account {account}`` step: the module's copy put first at the account's first enabling.
+        """The ``account {account}`` step: the module's copy put first at the account's first enabling, and the account's settings the module writes.
 
         Raises:
             ModuleApplyError: ``account_unknown {account}``,
                 ``account_no_profile {account}``, ``credential_invalid
                 {account}``, or ``apply_failed {detail}`` when the ``PATH``
-                cannot be set.
+                cannot be set or the settings cannot be written.
         """
         item = self._account_of(config, account)
         fields = {}
@@ -1091,6 +1111,16 @@ class ProgramsModuleRunner(ModuleRunner):
                 held.get("version", "") or ""
             )
         self._way_in.put_first(item, **fields)
+        try:
+            notes = self._hooks.write_account_settings(
+                item, self._way_in.entry_of(account).home
+            )
+        except (OSError, subprocess.SubprocessError) as error:
+            raise ModuleApplyError(
+                "apply_failed", {"detail": str(error)[:DETAIL_CHARS]}
+            ) from None
+        for note in notes:
+            self._log(f"{self.name}: {note}")
         self._log(f"{self.name}: {account} runs the module's copy first")
 
     def _account_of(self, config: dict, account: str) -> ProgramAccount:
