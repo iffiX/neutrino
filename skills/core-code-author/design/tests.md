@@ -299,7 +299,17 @@ The Android app also pins the Hubs row's word for every `reached_through`,
 `ssh_relay`, `sakurafrp` and `openfrp` among them, and a candidate's path
 read from the three server addresses of the state, as on the desktop, and an
 app's `web` forward and the panel's listening on `127.0.0.1` and `[::1]` at one
-number, as the iOS app's tests pin.
+number, as the iOS app's tests pin. For a hub's Details it pins each path's
+result from `round_paths`, a path switched off in **Configure** not dialled,
+today's usage by feature, app and path kept per binding and started again at
+local midnight, the performance test against a fake probe (the paths in rank
+order with half the traffic each way, `overlay_off` not dialled, a hub out of
+reach tested for reach alone, a hub of 4 on its live path, `bench_busy`
+ending the test with the last one kept), the report naming no address, and
+the grades of **What it suits**. For its update it pins `latest.json` read
+from every site, a `+dev` or unparsed version never behind, the APK picked
+from `SHA256SUMS` by its name and handed to the installer, `update_no_package`
+without one, and no check with no site.
 
 ## The hub block
 
