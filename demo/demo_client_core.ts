@@ -20,6 +20,7 @@ import {
 } from "./demo_fixtures";
 import { DEMO_ACCOUNT } from "./demo_modules";
 import { DemoShell } from "./demo_shell";
+import { CODING_AGENT_TOOLS } from "../hub/frontend/src/ai_tool_rows";
 import { demoWord } from "./demo_words";
 import type { DemoWordKey } from "./demo_words";
 
@@ -42,6 +43,8 @@ const TERMINAL_KEPT_CHARS = 100_000;
 const TERMINAL_FONT_DEFAULT = 13;
 const TERMINAL_FONT_MIN = 8;
 const TERMINAL_FONT_MAX = 24;
+// The client's AI tools on at first.
+const AI_TOOLS_ON = ["claude", "codex", "gemini", "opencode"];
 
 /** The running state of an app, by app id. */
 interface DemoAppRun {
@@ -328,7 +331,12 @@ export class DemoClientCore {
         [...this.openViewers].map((key) => [key, { is_running: true }]),
       ),
       ai: {},
-      ai_tool_configs: {},
+      ai_tool_configs: Object.fromEntries(
+        CODING_AGENT_TOOLS.map((tool) => [
+          tool,
+          { is_enabled: AI_TOOLS_ON.includes(tool) },
+        ]),
+      ),
       hubs: [
         ...(this.isJoined ? [this.hubRow(client !== null, networks)] : []),
         ...(this.isLabJoined ? [this.labHubRow()] : []),

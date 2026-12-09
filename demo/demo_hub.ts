@@ -234,6 +234,12 @@ const NEWEST_VERSIONS: Record<string, string> = {
   ollama: "0.40.21",
   code_server: "4.105.0",
 };
+// The account-layer modules that enable each demo account, SiYuan while
+// installed.
+const ACCOUNT_MODULES = ["terminal", "samba", "siyuan"];
+const SIYUAN_MODULE = "siyuan";
+// The modules the default account lists under Other apps while installed.
+const OTHER_APP_MODULES = ["hermes_webui", "ayakaleaf", "astrbot"];
 const STEP_MS = 1100;
 const MINIMUM_ANSWER_MS = 40;
 const APPLY_MS = 600;
@@ -322,6 +328,11 @@ function installedVersion(held: DemoModuleState, spec: DemoModuleSpec): string {
 /** The newest version the sample feeds list for a module. */
 function newestVersion(spec: DemoModuleSpec): string {
   return NEWEST_VERSIONS[spec.name] ?? spec.version;
+}
+
+/** Whether a module is on a machine in any state. */
+function isInstalled(device: DemoDevice, name: string): boolean {
+  return (device.modules[name]?.state ?? "absent") !== "absent";
 }
 
 function modulesWith(running: string[]): Record<string, DemoModuleState> {
@@ -1688,9 +1699,6 @@ export class DemoHub {
       device_id: device.id,
       host: device.address,
       port: demoModule("ayakaleaf")?.web?.port ?? 0,
-      model: "",
-      models: this.servedModels(),
-      is_gateway_serving: true,
       version: demoModule("ayakaleaf")?.version ?? "",
       details: {},
     };
@@ -2110,6 +2118,10 @@ export class DemoHub {
       device.platformOs,
       this.servedModels(),
       device.accounts,
+      ACCOUNT_MODULES.filter(
+        (name) => name !== SIYUAN_MODULE || isInstalled(device, name),
+      ),
+      OTHER_APP_MODULES.filter((name) => isInstalled(device, name)),
     );
   }
 

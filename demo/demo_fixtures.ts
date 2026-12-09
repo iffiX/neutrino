@@ -1,7 +1,9 @@
 import { DEMO_ACCOUNT } from "./demo_modules";
+import { TOOL_ICONS } from "../hub/frontend/src/ai_tool_rows";
 import type {
   AboutInfo,
   AccountListView,
+  AiToolConfigs,
   AiModelDefaultPrice,
   AiModelPrice,
   AiProvidersResponse,
@@ -979,15 +981,35 @@ export const DEMO_NEW_PODMAN_MACHINE: PodmanNewMachineView = {
   need_gib: 0,
 };
 
+/** The rows on in a demo account's AI tools, with their choices. */
+const DEMO_TOOL_ROWS_ON: AiToolConfigs = {
+  claude: { is_enabled: true },
+  codex: { is_enabled: true },
+  opencode: { is_enabled: true, model: DEMO_OPENCODE_MODEL },
+};
+
+/** Every AI tools row of a demo account, in the hub's order. */
+function demoToolConfigs(): AiToolConfigs {
+  return Object.fromEntries(
+    Object.keys(TOOL_ICONS).map((tool) => [
+      tool,
+      DEMO_TOOL_ROWS_ON[tool] ?? { is_enabled: false },
+    ]),
+  );
+}
+
 /**
- * A machine's available accounts, whose OpenCode uses a model of the
- * desktop's Ollama, on a machine that reports the one demo account.
+ * A machine's available accounts, whose Claude Code, Codex and OpenCode use
+ * the gateway, OpenCode a model of the desktop's Ollama, on a machine that
+ * reports the one demo account.
  *
  * Args:
  *   platformOs: The machine's system.
  *   models: The names the gateway serves.
  *   accounts: The available accounts in the order they were added, the
  *     first the default; none on a machine that is incomplete.
+ *   modules: The account-layer modules that enable each account.
+ *   otherApps: The Other apps rows of the default account.
  *
  * Returns:
  *   The accounts' view.
@@ -996,6 +1018,8 @@ export function demoAccounts(
   platformOs: string,
   models: string[],
   accounts: string[],
+  modules: string[],
+  otherApps: string[],
 ): AccountListView {
   const home =
     platformOs === "windows"
@@ -1008,11 +1032,11 @@ export function demoAccounts(
       has_login: true,
       share_path: "",
       shell_path: "",
-      is_ai_tools_enabled: true,
-      tool_configs: { opencode: { model: DEMO_OPENCODE_MODEL } },
-      modules: ["terminal", "samba"],
+      tool_configs: demoToolConfigs(),
+      modules,
       ai_tools: { state: "switched", code: "", params: {} },
     })),
+    other_apps: otherApps,
     system_accounts: [
       {
         account: DEMO_ACCOUNT,

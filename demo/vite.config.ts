@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "vite";
@@ -45,6 +45,9 @@ const DEMO_CLIENT_FILES = [
 ];
 const CLIENT_LANGUAGES = ["en", "zh-CN"];
 const CLIENT_WORDS_ELEMENT = '<script id="words" type="application/json">{}';
+const CLIENT_ICONS_ELEMENT =
+  '<script id="tool_icons" type="application/json">{}';
+const ICON_SUFFIX = ".svg";
 
 // The sidebar stays down to a phone's width. A half of a wide window is portrait
 // and would draw the bottom bar.
@@ -146,6 +149,20 @@ function demoPackages(): string[] {
   return Object.keys(manifest.dependencies as Record<string, string>);
 }
 
+/** Every module icon's markup by its name, as the client's resident
+ * inlines it. */
+function clientIcons(): Record<string, string> {
+  return Object.fromEntries(
+    readdirSync(MODULE_ICONS_DIR)
+      .filter((name) => name.endsWith(ICON_SUFFIX))
+      .sort()
+      .map((name) => [
+        name.slice(0, -ICON_SUFFIX.length),
+        readFileSync(`${MODULE_ICONS_DIR}/${name}`, "utf-8"),
+      ]),
+  );
+}
+
 function clientPage(): string {
   const demoWords = readJson(`${DEMO_DIR}client_words.json`);
   const catalogs = Object.fromEntries(
@@ -160,9 +177,12 @@ function clientPage(): string {
   );
   const words = JSON.stringify(catalogs).replaceAll("</", "<\\/");
   const opening = CLIENT_WORDS_ELEMENT.slice(0, -2);
+  const icons = JSON.stringify(clientIcons()).replaceAll("</", "<\\/");
+  const iconsOpening = CLIENT_ICONS_ELEMENT.slice(0, -2);
   return readFileSync(`${CLIENT_DIR}index.html`, "utf-8")
     .replace('lang="en" data-theme="dark"', 'lang="zh-CN" data-theme="light"')
     .replace(CLIENT_WORDS_ELEMENT, `${opening}${words}`)
+    .replace(CLIENT_ICONS_ELEMENT, `${iconsOpening}${icons}`)
     .replace(
       '<link rel="stylesheet" href="style.css">',
       '<link rel="stylesheet" href="style.css">\n<link rel="stylesheet" href="client_phone.css">\n<link rel="stylesheet" href="client_viewer.css">',
