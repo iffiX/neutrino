@@ -11,7 +11,7 @@ It is a program run as a person's account
 `{instances: [{account, secret, gateway_key, password}], gateway_url,
 models, context_lengths}`, and the agent takes each instance's port, the
 forwarder's, itself from 3080 up ([../../protocol.md](../../protocol.md),
-"The account layer in the state"). Its card is in the catalog's `code`
+"The account layer in the state"). Its card is in the catalog's `ai_agent`
 category, and its icon, `images/icons/modules/dsh.svg`, is a line glyph
 after DeepSeek's whale ([module_template.md](../module_template.md),
 "Icons").

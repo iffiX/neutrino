@@ -498,7 +498,7 @@ where they fit.
 | `ui.module_catalog.title` | Add module | 添加模块 |
 | `ui.module_catalog.search` | Search names and descriptions | 搜索名称或说明 |
 | `ui.module_catalog.close` | Close | 关闭 |
-| `ui.module_catalog.category_all`, `_code`, `_paper`, `_notes`, `_files`, `_remote`, `_other` | All, Coding, Writing papers, Notes, Files, Remote desktop, Other | 全部、写代码、写论文、笔记、文件、远程桌面、其它 |
+| `ui.module_catalog.category_all`, `_ai_agent`, `_ai_harness`, `_ai_assistant`, `_ai_chatbot`, `_ai_local_model`, `_ai_image_video`, `_ai_editor`, `_ai_paper`, `_ai_notes`, `_code_hosting`, `_system_access`, `_containers` | All, AI agents, AI harnesses, AI assistants, AI chat bots, AI local models, AI images and video, AI editors, AI paper writing, AI notes, Hosting code, System access, Containers | 全部、AI agent、AI harness、AI 助手、AI 聊天机器人、AI 本地模型、AI 生图和视频、AI 编辑器、AI 写论文、AI 笔记、放代码、系统访问、跑容器 |
 | `ui.module_catalog.<module>` | one line on the module, in each language | |
 | `ui.module_catalog.requires`, under the line of a module that requires another | Needs: {modules} | 需要：{modules} |
 | `ui.modules.install_title` | Install {module} on {device} | 在 {device} 上安装 {module} |
@@ -737,7 +737,7 @@ The tabs of Codex, Claude Code and OpenCode ([ui_behavior.md](ui_behavior.md), "
 machine page"). The `ui.*` keys are in `locales/<language>/modules.json`
 and the `code.*` keys in `codes.json`. The catalog's one entry
 `ai_cli` goes, with `ui.module_catalog.ai_cli` and `ui.module_title.ai_cli`,
-whose line named Gemini; each tool is one entry of the `code` category.
+whose line named Gemini; each tool is one entry of the `ai_agent` category.
 
 | Key | English | Chinese |
 | --- | --- | --- |

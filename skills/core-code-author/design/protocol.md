@@ -922,9 +922,11 @@ share ([agent/modules/file_share.md](agent/modules/file_share.md)).
 
 The module catalog is `data/module_catalog.json`: every module by the
 activity it serves, in the order of the catalog's dialog, `{categories:
-[id], modules: [{name, category}]}`, the categories `code`, `paper`,
-`notes`, `files`, `remote` and `other`, and only modules the hub has a
-manifest of. Checking a card adds its module to
+[id], modules: [{name, category}]}`, the categories `ai_agent`,
+`ai_harness`, `ai_assistant`, `ai_chatbot`, `ai_local_model`,
+`ai_image_video`, `ai_editor`, `ai_paper`, `ai_notes`, `code_hosting`,
+`system_access` and `containers`, and only modules the hub has a manifest
+of. Checking a card adds its module to
 `shown_module` and unchecking takes it out; a module that is not `absent` on
 the machine, and a carried one, stays checked. A module of the `container`
 method draws its tab's state, its log and its buttons from `GET

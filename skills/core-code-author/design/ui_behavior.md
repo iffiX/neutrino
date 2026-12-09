@@ -1009,6 +1009,24 @@ since the agent carries them, a module installed on the machine stays
 checked, and a module the machine cannot run is greyed out. The dialog's
 foot holds **Close** alone.
 
+The filters are the docs site's twelve categories, in its order, and the
+cards of each follow the README's order:
+
+| Filter | Modules |
+| --- | --- |
+| `ai_agent` | Claude Code, Codex, OpenCode, DeepSeek Harness |
+| `ai_harness` | CloudCLI, Codeg |
+| `ai_assistant` | Hermes WebUI |
+| `ai_chatbot` | AstrBot |
+| `ai_local_model` | Ollama |
+| `ai_image_video` | ComfyUI |
+| `ai_editor` | VS Code, code-server |
+| `ai_paper` | Ayakaleaf |
+| `ai_notes` | SiYuan |
+| `code_hosting` | Gitea |
+| `system_access` | Remote desktop, File share, Terminal, the SSH server |
+| `containers` | Containers |
+
 A tab of the account layer, File share, Terminal, the SSH server, VS Code,
 code-server, CloudCLI, Codeg, DeepSeek Harness, SiYuan, Codex, Claude Code and OpenCode, holds **Enabled accounts**
 (`ui.modules.enabled_accounts`) in its panel: one check row per available
