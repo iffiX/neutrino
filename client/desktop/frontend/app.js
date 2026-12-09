@@ -126,11 +126,9 @@ let pendingState = null;
 // What each AI tool points with, as the Configure dialog left it; sent with
 // the next switch, and null rebuilds it from the next server state.
 let aiStaged = null;
-// The staged file configs, one per service key: {is_open, username,
-// password, path, before, is_sent}. A closed stage is a saved form, sent by
-// Mount and kept until the share it sent is mounted; ``before`` is what
-// Cancel puts back. The password lives only here and in the requests that
-// send it.
+// The file configs Configure saved, one per service key: {username,
+// password, path, is_sent}, sent by Mount and kept until the share it sent
+// is mounted. The password lives only here and in the requests that send it.
 let fileStaged = {};
 // The join row while its link is checked, and the code a refused link left
 // under the input until the next press.
@@ -362,6 +360,10 @@ function jobButton(label, job, className) {
 // service with the terminals among them. The one open is kept across redraws.
 const TABS = ['hubs', 'apps', 'ai', 'file', 'terminals', 'rdp'];
 let openTab = 'hubs';
+// The page a hub row's Details opens, reached from the Hubs page, and the
+// hub it shows, by its key.
+const HUB_PAGE = 'hub';
+let detailHub = '';
 
 // Every kind of service a page of its own lists, in the order the sidebar
 // lists it: the type on the wire, its title's key, the function that draws
@@ -417,10 +419,13 @@ function draw(state) {
   isDrawOwed = false;
   setLanguage(state.language);
   setTheme(state.theme);
+  hideChartTip();
+  if (openTab === HUB_PAGE && !detailHubOf(state)) openTab = 'hubs';
   document.title = t('ui.window.title');
   document.querySelector('h1').textContent = t('ui.window.title');
   drawRefresh(state);
   drawTabs();
+  drawBack();
   document.getElementById('page_title').textContent = tabTitle(openTab);
   dropStaleFileStages(state);
   mergeSessions(state);
@@ -439,6 +444,8 @@ function draw(state) {
   clearChildren(content);
   if (openTab === 'hubs') {
     content.appendChild(drawHubs(state));
+  } else if (openTab === HUB_PAGE) {
+    content.appendChild(drawHubDetails(state, detailHubOf(state)));
   } else if (openTab === 'apps') {
     content.appendChild(drawApps(state));
   } else if (openTab === 'terminals') {
@@ -501,7 +508,8 @@ function drawTabs() {
 function tabButton(tab) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = tab === openTab ? 'tab on' : 'tab';
+  const isOn = tab === openTab || (tab === 'hubs' && openTab === HUB_PAGE);
+  button.className = isOn ? 'tab on' : 'tab';
   button.appendChild(icon(TAB_ICONS[tab], 17));
   const label = document.createElement('span');
   label.textContent = tabTitle(tab);
@@ -512,10 +520,33 @@ function tabButton(tab) {
 
 function tabTitle(tab) {
   if (tab === 'hubs') return t('ui.section_hubs');
+  if (tab === HUB_PAGE) return hubName(detailHubOf(lastState) || {});
   if (tab === 'apps') return t('ui.panel_apps');
   if (tab === 'terminals') return t('ui.panel_terminals');
   if (tab === 'settings') return t('ui.settings');
   return t(KINDS.filter((kind) => kind[0] === tab)[0][1]);
+}
+
+// The page the back arrow returns to; empty on a page of the bar.
+function backPage() {
+  return openTab === HUB_PAGE ? 'hubs' : '';
+}
+
+// The back arrow before the title, with the name of the page it returns to,
+// on a page reached from another page alone.
+function drawBack() {
+  const back = document.getElementById('back');
+  const target = backPage();
+  back.hidden = !target;
+  clearChildren(back);
+  if (!target) return;
+  back.title = t('ui.back');
+  back.setAttribute('aria-label', t('ui.back'));
+  back.appendChild(icon('chevron_left', 18));
+  const label = document.createElement('span');
+  label.textContent = tabTitle(target);
+  back.appendChild(label);
+  back.onclick = () => { openTab = target; redraw(); };
 }
 
 // The sidebar's glyph for each entry, drawn from the hub panel's icon set.
@@ -546,11 +577,13 @@ const ICON_SHAPES = {
     ['path', { d: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z' }],
   ],
   terminal: [['path', { d: 'm4 17 6-5-6-5' }], ['path', { d: 'M12 19h8' }]],
+  chevron_left: [['path', { d: 'm15 6-6 6 6 6' }]],
   desktop: [
     ['rect', { x: '3', y: '4', width: '18', height: '12', rx: '2' }],
     ['path', { d: 'M9 20h6' }],
     ['path', { d: 'M12 16v4' }],
   ],
+  refresh: [['path', { d: 'M21 12a9 9 0 1 1-2.6-6.4' }], ['path', { d: 'M21 3v6h-6' }]],
   settings: [
     ['path', { d: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3' }],
     ['path', { d: 'M1 14h6M9 8h6M17 16h6' }],
@@ -704,8 +737,7 @@ function drawHubs(state) {
   card.className = 'card';
   for (const notice of state.notices || []) card.appendChild(noticeLine(notice));
   const hubs = state.hubs || [];
-  const inUse = hubs.find(isNetworkInUse);
-  for (const hub of hubs) card.appendChild(hubRow(hub, !!inUse && inUse !== hub));
+  for (const hub of hubs) card.appendChild(hubRow(hub));
   if (hubs.length === 0) {
     card.appendChild(rowElement({ tone: 'off', title: t('ui.no_hubs') }));
   }
@@ -736,7 +768,7 @@ function noticeLine(notice) {
 function hubTone(hub) {
   const jobs = hub.jobs || {};
   if (jobs.is_refreshing || jobs.is_leaving || jobs.overlay_job
-    || jobs.is_opening_panel) return 'pulse';
+    || jobs.is_opening_panel || jobs.is_testing) return 'pulse';
   if (hub.connection === 'connecting') return 'pulse';
   if (hub.connection === 'connected') return 'ok';
   if (hub.connection === 'waiting') {
@@ -803,11 +835,10 @@ function hubTags(hub) {
 }
 
 // One hub: its name, its state word or its tags, its address, the AI
-// marker, its virtual network's line, the error line; and the picker, the
-// network button, Reconnect while replaced, and Leave. A hub that publishes
-// no virtual network has no network line, picker or button. Connect waits
-// while another hub's network is not off.
-function hubRow(hub, isOtherNetworkInUse) {
+// marker, its virtual network's line, the error line; and Panel, Reconnect
+// while replaced, Details, Configure and Leave. A hub that publishes no
+// virtual network has no network line.
+function hubRow(hub) {
   const jobs = hub.jobs || {};
   const software = hub.software ? ' · ' + t('ui.hub_software', { software: hub.software }) : '';
   const extras = [];
@@ -835,10 +866,6 @@ function hubRow(hub, isOtherNetworkInUse) {
     });
   }
   const actions = [];
-  const networkPicker = hasNetwork ? overlayPicker(hub) : null;
-  if (networkPicker) actions.push(networkPicker);
-  const network = hasNetwork ? overlayButton(hub, isOtherNetworkInUse) : null;
-  if (network) actions.push(network);
   if (hub.is_panel_allowed) actions.push(panelButton(hub));
   if (hub.connection === 'replaced') {
     const reconnect = document.createElement('button');
@@ -847,6 +874,8 @@ function hubRow(hub, isOtherNetworkInUse) {
     reconnect.onclick = () => send('/api/session/start', { hub_id: hubKey(hub) });
     actions.push(reconnect);
   }
+  actions.push(detailsButton(hub));
+  actions.push(configButton(hub));
   actions.push(leaveButton(hub));
   const tags = hubTags(hub);
   return rowElement({
@@ -857,8 +886,8 @@ function hubRow(hub, isOtherNetworkInUse) {
     stateKey: hubKey(hub),
     mono: hub.gateway_url + software,
     extras: extras,
-    reason: (!network || network.disabled) && !jobs.is_leaving
-      ? overlayReason(hub, isOtherNetworkInUse) : '',
+    reason: hub.connection === 'disabled' && !jobs.is_leaving
+      ? t('ui.reason.disabled') : '',
     actions: actions,
   });
 }
@@ -891,25 +920,33 @@ function leaveButton(hub) {
     () => send('/api/leave', { hub_id: hubKey(hub) }));
 }
 
-// The line for the hub's virtual network: the engine or the word for it,
-// then the connect job's word while one runs, else the state word with the
+// The line for the hub's virtual network: the word for it and the chosen
+// engine, then the job's word while one runs, else the state word with the
 // address while on.
 function overlayLine(hub) {
   const overlay = hub.overlay || {};
   const jobs = hub.jobs || {};
-  const networks = overlay.networks || [];
   const state = OVERLAY_STATES.indexOf(overlay.state) >= 0 ? overlay.state : 'off';
   const line = document.createElement('div');
   line.className = 'overlay_line';
   const tone = jobs.overlay_job ? 'pulse' : state === 'on' ? 'ok' : 'off';
   line.appendChild(marker(tone));
-  const name = networks.length === 1
-    ? (OVERLAY_TITLES[networks[0].provider] || networks[0].provider)
-    : t('ui.overlay');
-  const word = jobs.overlay_job === 'connecting' ? t('ui.job.connecting')
+  const name = t('ui.overlay') + ' ' + engineTitle(chosenEngine(hub));
+  const word = jobs.overlay_job ? t('ui.job.' + jobs.overlay_job)
     : t('ui.overlay.' + state, { address: overlay.address || '' });
   line.appendChild(document.createTextNode(name + ' · ' + word));
   return line;
+}
+
+// The engine a hub's network runs on: the one chosen, else the first the
+// hub publishes.
+function chosenEngine(hub) {
+  const overlay = hub.overlay || {};
+  return overlay.network || ((overlay.networks || [])[0] || {}).provider || '';
+}
+
+function engineTitle(provider) {
+  return OVERLAY_TITLES[provider] || provider;
 }
 
 // The stage a connect is in, as the line's reason: the engine logging in,
@@ -920,60 +957,13 @@ function overlayStage(overlay) {
   return t('ui.stage.login', { engine: OVERLAY_TITLES[overlay.network] || overlay.network });
 }
 
-// The engine picker, while the hub publishes two networks or more; it
-// picks only while the network is off, and names the engine otherwise.
-function overlayPicker(hub) {
-  const overlay = hub.overlay || {};
-  const networks = overlay.networks || [];
-  if (networks.length < 2) return null;
-  const options = networks.map((network) => ({
-    value: network.provider,
-    label: OVERLAY_TITLES[network.provider] || network.provider,
-  }));
-  const key = hubKey(hub);
-  const isLocked = overlay.state !== 'off' || !!(hub.jobs || {}).overlay_job
-    || hub.connection === 'disabled' || !!(hub.jobs || {}).is_leaving;
-  const wrap = picker('overlay_' + key, options, overlay.network, (provider) => {
-    send('/api/overlay/pick', { hub_id: key, provider: provider });
-  }, isLocked);
-  wrap.classList.add('overlay_pick');
-  wrap.title = t('ui.overlay_pick');
-  return wrap;
-}
-
 // Whether a hub's virtual network is not off: on, or a step running on it.
 function isNetworkInUse(hub) {
   return (hub.overlay || {}).state === 'on' || !!(hub.jobs || {}).overlay_job;
 }
 
-// The one network button: Connect while off, Cancel while connecting,
-// Disconnect while on; the step that stops the engine shows on it.
-function overlayButton(hub, isOtherNetworkInUse) {
-  const overlay = hub.overlay || {};
-  const jobs = hub.jobs || {};
-  const key = hubKey(hub);
-  if (jobs.overlay_job === 'disconnecting') return jobButton('', 'disconnecting');
-  const button = document.createElement('button');
-  button.type = 'button';
-  if (jobs.overlay_job === 'connecting') {
-    button.appendChild(spinner());
-    button.appendChild(document.createTextNode(t('ui.network_cancel')));
-    button.onclick = () => send('/api/overlay/cancel', { hub_id: key });
-    return button;
-  }
-  if (overlay.state === 'on') {
-    button.textContent = t('ui.network_disconnect');
-    button.onclick = () => send('/api/overlay/disconnect', { hub_id: key });
-  } else {
-    button.textContent = t('ui.network_connect');
-    button.onclick = () => send('/api/overlay/connect', { hub_id: key });
-  }
-  button.disabled = hub.connection === 'disabled' || !!jobs.is_leaving
-    || (overlay.state !== 'on' && !!isOtherNetworkInUse);
-  return button;
-}
-
-// Why the network button cannot act, and why a hub with no network is idle.
+// Why Connect cannot act: the hub switched this client off, or another
+// hub's network holds the machine.
 function overlayReason(hub, isOtherNetworkInUse) {
   if (hub.connection === 'disabled') return t('ui.reason.disabled');
   const networks = (hub.overlay || {}).networks || [];
@@ -985,6 +975,194 @@ function overlayReason(hub, isOtherNetworkInUse) {
     });
   }
   return '';
+}
+
+// --- Configure: a hub's paths and its virtual network, in a dialog ---
+
+// What a hub's dialog holds when nothing is changed: its paths' switches,
+// the chosen engine, whether its network is on or connecting, and whether
+// it connects at start.
+function savedHubConfig(hub) {
+  const overlay = hub.overlay || {};
+  const job = (hub.jobs || {}).overlay_job;
+  const paths = {};
+  for (const path of hub.paths || []) paths[path.path] = path.is_enabled !== false;
+  return {
+    paths: paths,
+    network: chosenEngine(hub),
+    is_connected: job === 'connecting' || (overlay.state === 'on' && job !== 'disconnecting'),
+    is_auto_connect: !!overlay.is_auto_connect,
+  };
+}
+
+// Configure: opens the hub's dialog.
+function configButton(hub) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'ghost';
+  button.textContent = t('ui.configure');
+  button.disabled = !!(hub.jobs || {}).is_leaving;
+  button.onclick = () => openHubConfigDialog(hub, lastState.hubs || []);
+  return button;
+}
+
+// Details: opens the hub's page, for a hub out of reach as well.
+function detailsButton(hub) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'ghost';
+  button.textContent = t('ui.hub_details');
+  button.disabled = !!(hub.jobs || {}).is_leaving;
+  button.onclick = () => {
+    detailHub = hubKey(hub);
+    openTab = HUB_PAGE;
+    redraw();
+    document.getElementById('content').scrollTop = 0;
+  };
+  return button;
+}
+
+// The hub's dialog: a switch per path with its address, the last one on
+// held on; the network's Connect, its picker with two engines or more, and
+// Connect at start, which one hub at a time may have on; then Save and
+// Cancel. Its frame is lit while it differs from what the client holds.
+function openHubConfigDialog(hub, hubs) {
+  const saved = savedHubConfig(hub);
+  const draft = JSON.parse(JSON.stringify(saved));
+  const inUse = hubs.find(isNetworkInUse);
+  const isOtherNetworkInUse = !!inUse && hubKey(inUse) !== hubKey(hub);
+  const holder = hubs.find((other) => hubKey(other) !== hubKey(hub)
+    && !!(other.overlay || {}).is_auto_connect);
+  const overlay = document.createElement('div');
+  overlay.className = 'overlay';
+  const modal = document.createElement('div');
+  modal.className = 'card modal hub_config';
+  const close = () => { closeDialog(overlay); redraw(); };
+
+  function render() {
+    clearChildren(modal);
+    const isChanged = JSON.stringify(saved) !== JSON.stringify(draft);
+    modal.classList.toggle('dirty', isChanged);
+    const heading = document.createElement('div');
+    heading.className = 'panel_title';
+    heading.textContent = t('ui.configure');
+    modal.appendChild(heading);
+    const subject = document.createElement('div');
+    subject.className = 'note';
+    subject.textContent = hubName(hub);
+    modal.appendChild(subject);
+    modal.appendChild(sectionLabel(t('ui.config.paths')));
+    const paths = hub.paths || [];
+    const onCount = paths.filter((path) => draft.paths[path.path]).length;
+    for (const path of paths) {
+      const isOn = !!draft.paths[path.path];
+      const isLast = isOn && onCount === 1;
+      modal.appendChild(configLine(flagSwitch(t('ui.through.' + path.path), isOn, !isLast,
+        () => { draft.paths[path.path] = !isOn; render(); }),
+      path.address || '', isLast ? t('ui.reason.last_path') : ''));
+    }
+    const networks = (hub.overlay || {}).networks || [];
+    if (networks.length > 0) {
+      modal.appendChild(sectionLabel(t('ui.overlay')));
+      const reason = overlayReason(hub, isOtherNetworkInUse);
+      const connect = flagSwitch(t('ui.network_connect'), draft.is_connected,
+        !reason && !(hub.jobs || {}).is_leaving,
+        () => { draft.is_connected = !draft.is_connected; render(); });
+      modal.appendChild(configLine(connect, enginePicker(hub, draft, render), reason));
+      modal.appendChild(configLine(flagSwitch(t('ui.config.auto_connect'),
+        draft.is_auto_connect, !holder,
+        () => { draft.is_auto_connect = !draft.is_auto_connect; render(); }),
+      '', holder ? t('ui.reason.auto_connect_other', { hub: hubName(holder) }) : ''));
+    }
+    const actions = document.createElement('div');
+    actions.className = 'form_actions';
+    const save = document.createElement('button');
+    save.type = 'button';
+    save.textContent = t('ui.save');
+    save.disabled = !isChanged;
+    save.onclick = () => { close(); saveHubConfig(hub, saved, draft); };
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'ghost';
+    cancel.textContent = t('ui.cancel');
+    cancel.onclick = close;
+    actions.appendChild(save);
+    actions.appendChild(cancel);
+    modal.appendChild(actions);
+  }
+
+  render();
+  overlay.appendChild(modal);
+  overlay.onclick = (event) => { if (event.target === overlay) close(); };
+  openDialog(overlay);
+}
+
+// One line of the dialog: its switch, then what stands beside it (an
+// address, a picker or an engine's name), then the reason it cannot act.
+function configLine(control, beside, reason) {
+  const line = document.createElement('div');
+  line.className = 'config_line';
+  line.appendChild(control);
+  if (typeof beside !== 'string') {
+    line.appendChild(beside);
+  } else if (beside) {
+    const text = document.createElement('span');
+    text.className = 'sub';
+    text.textContent = beside;
+    line.appendChild(text);
+  }
+  if (reason) line.appendChild(reasonLine(reason));
+  return line;
+}
+
+// The engine picker with two engines or more, which picks only while the
+// network is off with no step running; with one engine, its name.
+function enginePicker(hub, draft, onPick) {
+  const overlay = hub.overlay || {};
+  const networks = overlay.networks || [];
+  if (networks.length < 2) return engineTitle(chosenEngine(hub));
+  const jobs = hub.jobs || {};
+  const isLocked = overlay.state !== 'off' || !!jobs.overlay_job
+    || hub.connection === 'disabled' || !!jobs.is_leaving;
+  const options = networks.map((network) => ({
+    value: network.provider, label: engineTitle(network.provider),
+  }));
+  const wrap = picker('overlay_' + hubKey(hub), options, draft.network, (provider) => {
+    draft.network = provider;
+    onPick();
+  }, isLocked);
+  wrap.classList.add('overlay_pick');
+  wrap.title = t('ui.overlay_pick');
+  return wrap;
+}
+
+// Save: the switches of the paths and of Connect at start in one request,
+// then the engine, then Connect as the step it asks for; the row's network
+// line shows the step.
+async function saveHubConfig(hub, saved, draft) {
+  const key = hubKey(hub);
+  const job = (hub.jobs || {}).overlay_job;
+  if (JSON.stringify(saved.paths) !== JSON.stringify(draft.paths)
+    || saved.is_auto_connect !== draft.is_auto_connect) {
+    await send('/api/hub/config',
+      { hub_id: key, paths: draft.paths, is_auto_connect: draft.is_auto_connect });
+  }
+  if (saved.network !== draft.network) {
+    await send('/api/overlay/pick', { hub_id: key, provider: draft.network });
+  }
+  if (saved.is_connected !== draft.is_connected) {
+    const route = draft.is_connected ? '/api/overlay/connect'
+      : job === 'connecting' ? '/api/overlay/cancel' : '/api/overlay/disconnect';
+    await send(route, { hub_id: key });
+  }
+}
+
+// A section's small uppercase label, as About's groups wear it.
+function sectionLabel(text) {
+  const label = document.createElement('div');
+  label.className = 'section_label';
+  label.textContent = text;
+  return label;
 }
 
 // The row that is always there: paste a link, join one more hub.
@@ -1045,6 +1223,928 @@ function panelCard(title, isDirty) {
   heading.textContent = title;
   card.appendChild(heading);
   return card;
+}
+
+// --- a hub's Details: its connection, today's usage, its paths, the test ---
+
+// The paths in the order a round ranks them, best first.
+const PATH_ORDER = ['lan', 'direct', 'netbird', 'easytier', 'ssh_relay', 'sakurafrp', 'openfrp'];
+// What a path did in a round or a test, as the core names it.
+const PATH_RESULTS = ['won', 'closed', 'no_answer', 'refused', 'overlay_off', 'switched_off'];
+// The steps a path of a running test goes through.
+const TEST_STAGES = ['waiting', 'handshake', 'idle', 'download', 'upload', 'done'];
+// The traffic a test may spend per path, in MB, and the first choice.
+const TEST_TRAFFIC_MB = [30, 100, 300];
+const TEST_TRAFFIC_DEFAULT_MB = 100;
+// The features today's usage counts, in the order the core names them.
+const USAGE_FEATURES = ['apps', 'desktops', 'files', 'ai', 'terminals', 'panel'];
+// The bounds of What it suits, good then usable, per measure.
+const FIT_TERMINAL_P95_MS = [100, 250];
+const FIT_WEB_P95_MS = [80, 200];
+const FIT_WEB_DOWN_MBPS = [10, 3];
+const FIT_DESKTOP_DOWN_MBPS = [20, 8];
+const FIT_DESKTOP_LOADED_MS = [120, 300];
+const FIT_FILES_DOWN_MBPS = [50, 10];
+// The grades, best first, and the dot each wears.
+const FIT_GRADES = ['good', 'usable', 'poor'];
+const FIT_TONES = { good: 'ok', usable: 'wait', poor: 'bad' };
+// The three colours of the charts' series, from the stylesheet.
+const SERIES = ['var(--color-series-1)', 'var(--color-series-2)', 'var(--color-series-3)'];
+const SERIES_QUIET = 'var(--color-text-muted)';
+// How far the three dots of one row of Round trip under load sit apart.
+const LOADED_DOT_OFFSET_PX = 5;
+// The room a bar leaves at its track's end for its bytes.
+const BAR_VALUE_ROOM_PX = 76;
+const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
+const EMPTY_VALUE = '—';
+
+// The traffic picked for each hub's next test, by hub key.
+const testTraffic = {};
+
+function detailHubOf(state) {
+  if (!state) return null;
+  return (state.hubs || []).find((hub) => hubKey(hub) === detailHub) || null;
+}
+
+// The page: the connection, today's usage while connected, the paths of the
+// last round and the performance test.
+function drawHubDetails(state, hub) {
+  const page = document.createElement('div');
+  page.className = 'details_page';
+  const isConnected = hub.connection === 'connected';
+  page.appendChild(connectionCard(hub, isConnected));
+  if (isConnected) page.appendChild(usageCard(hub));
+  page.appendChild(pathsCard(hub));
+  page.appendChild(testCard(hub, isConnected));
+  return page;
+}
+
+// A card of the page: its title, then what stands beside the title.
+function detailCard(title, aside) {
+  const card = document.createElement('div');
+  card.className = 'card detail_card';
+  const head = document.createElement('div');
+  head.className = 'detail_head';
+  const name = document.createElement('span');
+  name.className = 'detail_title';
+  name.textContent = title;
+  head.appendChild(name);
+  if (aside) head.appendChild(aside);
+  card.appendChild(head);
+  return card;
+}
+
+function noteText(text) {
+  const note = document.createElement('span');
+  note.className = 'detail_note';
+  note.textContent = text;
+  return note;
+}
+
+// The hub's dot and state line as its row on the Hubs page draws them; a
+// waiting hub's countdown ticks here as there.
+function stateMark(hub) {
+  const mark = document.createElement('span');
+  mark.className = 'detail_state';
+  mark.dataset.stateLine = hubKey(hub);
+  mark.appendChild(marker(hubTone(hub)));
+  const tags = hubTags(hub);
+  const line = document.createElement('span');
+  if (tags) {
+    line.textContent = tags.join(' · ');
+  } else {
+    line.className = 'state_line';
+    line.textContent = hubWord(hub);
+  }
+  mark.appendChild(line);
+  return mark;
+}
+
+// Connection: the path, the round trip, how long, and the session's bytes,
+// over the last 10 minutes of heartbeats; for a hub out of reach, when it
+// was last connected and how. The hub's error line is its row's.
+function connectionCard(hub, isConnected) {
+  const card = detailCard(t('ui.details.connection'), stateMark(hub));
+  const stats = document.createElement('div');
+  stats.className = 'stats';
+  const now = Date.now() / 1000;
+  if (isConnected) {
+    stats.appendChild(stat(t('ui.details.path'), pathTitle(hub, hub.reached_through)));
+    const isMeasured = typeof hub.rtt_ms === 'number';
+    stats.appendChild(stat(t('ui.details.rtt'),
+      isMeasured ? fmtNumber(hub.rtt_ms) : EMPTY_VALUE, isMeasured ? 'ms' : ''));
+    stats.appendChild(stat(t('ui.details.connected_for'), typeof hub.connected_at === 'number'
+      ? durationWords(now - hub.connected_at) : EMPTY_VALUE));
+    stats.appendChild(byteStat(t('ui.details.session_up'), hub.session_up_bytes));
+    stats.appendChild(byteStat(t('ui.details.session_down'), hub.session_down_bytes));
+  } else {
+    stats.appendChild(stat(t('ui.details.last_connected'), typeof hub.last_connected_at === 'number'
+      ? agoWords(now - hub.last_connected_at) : t('ui.details.never')));
+    stats.appendChild(stat(t('ui.details.last_path'),
+      hub.reached_through ? pathTitle(hub, hub.reached_through) : EMPTY_VALUE));
+  }
+  card.appendChild(stats);
+  if (hub.last_error) card.appendChild(errorLine(wordError(hub.last_error)));
+  const history = hub.rtt_history || [];
+  if (isConnected && history.length > 1) card.appendChild(rttChart(history, now));
+  return card;
+}
+
+// One figure: its label, its value, and the unit after it.
+function stat(label, value, unit) {
+  const box = document.createElement('div');
+  box.className = 'stat';
+  const name = document.createElement('span');
+  name.textContent = label;
+  const figure = document.createElement('b');
+  figure.textContent = value;
+  if (unit) {
+    const small = document.createElement('small');
+    small.textContent = unit;
+    figure.appendChild(small);
+  }
+  box.appendChild(name);
+  box.appendChild(figure);
+  return box;
+}
+
+function byteStat(label, bytes) {
+  const [value, unit] = byteParts(bytes);
+  return stat(label, value, unit);
+}
+
+// A path's word, with its node, its link or its IP version after it.
+function pathTitle(hub, path) {
+  const word = THROUGH_WAYS.indexOf(path) >= 0 ? t('ui.through.' + path) : path;
+  const entry = (hub.paths || []).find((each) => each.path === path);
+  const detail = entry ? pathDetail(entry) : '';
+  return detail ? word + ' · ' + detail : word;
+}
+
+function pathDetail(entry) {
+  if (entry.node) return entry.node;
+  if (entry.link === 'p2p' || entry.link === 'relayed') return t('ui.link.' + entry.link);
+  if (entry.path === 'direct' && (entry.ip_version === 4 || entry.ip_version === 6)) {
+    return t('ui.ip.' + entry.ip_version);
+  }
+  return '';
+}
+
+function pathWord(path) {
+  return THROUGH_WAYS.indexOf(path) >= 0 ? t('ui.through.' + path) : path;
+}
+
+// Today's usage: the bytes by feature and by path, the largest first.
+function usageCard(hub) {
+  const card = detailCard(t('ui.details.usage'), noteText(t('ui.details.usage_note')));
+  const usage = hub.usage_today || {};
+  const features = usage.features || {};
+  const paths = usage.paths || {};
+  const charts = document.createElement('div');
+  charts.className = 'charts';
+  charts.appendChild(barChart(t('ui.details.by_feature'), USAGE_FEATURES.map(
+    (feature) => ({ label: t('ui.feature.' + feature), value: Number(features[feature]) || 0 }))));
+  charts.appendChild(barChart(t('ui.details.by_path'), PATH_ORDER
+    .filter((path) => Number(paths[path]) > 0)
+    .map((path) => ({ label: pathWord(path), value: Number(paths[path]) }))));
+  card.appendChild(charts);
+  return card;
+}
+
+// Paths: every path the hub has, with what it did in the last round.
+function pathsCard(hub) {
+  const note = typeof hub.last_round_at === 'number'
+    ? noteText(t('ui.details.last_round', { time: clockTime(hub.last_round_at) })) : null;
+  const card = detailCard(t('ui.details.paths'), note);
+  card.appendChild(resultTable(hub, hub.paths || []));
+  return card;
+}
+
+// A table of paths and what each did: its word with its address under it,
+// the result with its dot, and the handshake's time.
+function resultTable(hub, rows) {
+  const table = dataTable([
+    [t('ui.details.col_path'), ''], [t('ui.details.col_result'), ''],
+    [t('ui.details.col_handshake'), 'num'],
+  ]);
+  for (const row of rows) {
+    const entry = (hub.paths || []).find((each) => each.path === row.path) || {};
+    const path = document.createElement('div');
+    path.textContent = pathTitle(hub, row.path);
+    const address = document.createElement('div');
+    address.className = 'sub';
+    address.textContent = entry.address || '';
+    path.appendChild(address);
+    tableRow(table.body, [
+      [path, ''], [resultMark(row.result), ''], [msText(row.handshake_ms), 'num'],
+    ]);
+  }
+  return table.wrap;
+}
+
+// What a path did, as its dot and its word; the round's winner carries its tag.
+function resultMark(result) {
+  const mark = document.createElement('span');
+  mark.className = 'result';
+  if (PATH_RESULTS.indexOf(result) < 0) {
+    mark.textContent = EMPTY_VALUE;
+    return mark;
+  }
+  mark.appendChild(marker(resultTone(result)));
+  mark.appendChild(document.createTextNode(t('ui.path_result.' + result)));
+  if (result === 'won') mark.appendChild(badge(t('ui.path_result.won_tag')));
+  return mark;
+}
+
+function resultTone(result) {
+  if (result === 'won' || result === 'closed') return 'ok';
+  if (result === 'no_answer' || result === 'refused') return 'bad';
+  if (result === 'overlay_off') return 'wait';
+  return 'off';
+}
+
+// A table in a box of its own, which scrolls sideways where the card is too
+// narrow; the columns as [header, class, unit], the unit under the header.
+function dataTable(columns) {
+  const wrap = document.createElement('div');
+  wrap.className = 'table_wrap';
+  const table = document.createElement('table');
+  table.className = 'data_table';
+  const head = document.createElement('thead');
+  const line = document.createElement('tr');
+  for (const [title, className, unit] of columns) {
+    const cell = document.createElement('th');
+    if (className) cell.className = className;
+    cell.textContent = title;
+    if (unit) {
+      const small = document.createElement('small');
+      small.textContent = unit;
+      cell.appendChild(small);
+    }
+    line.appendChild(cell);
+  }
+  head.appendChild(line);
+  table.appendChild(head);
+  const body = document.createElement('tbody');
+  table.appendChild(body);
+  wrap.appendChild(table);
+  return { wrap: wrap, body: body };
+}
+
+// One row of a table: each cell a text or an element, with its class.
+function tableRow(body, cells) {
+  const line = document.createElement('tr');
+  for (const [content, className] of cells) {
+    const cell = document.createElement('td');
+    if (className) cell.className = className;
+    if (typeof content === 'string') cell.textContent = content;
+    else cell.appendChild(content);
+    line.appendChild(cell);
+  }
+  body.appendChild(line);
+  return line;
+}
+
+// The performance test: what it measures, the traffic picker and Start test,
+// the bars of a test that runs, then the last test's results.
+function testCard(hub, isConnected) {
+  const test = hub.test || null;
+  const run = hub.test_run || null;
+  const jobs = hub.jobs || {};
+  const key = hubKey(hub);
+  const note = test && typeof test.finished_at === 'number' ? noteText(t('ui.test.last', {
+    date: dateTime(test.finished_at),
+    count: (test.paths || []).length,
+    duration: durationWords(test.finished_at - test.started_at),
+  })) : null;
+  const card = detailCard(t('ui.test.title'), note);
+  const bar = document.createElement('div');
+  bar.className = 'test_bar';
+  const steps = document.createElement('span');
+  steps.className = 'sub';
+  steps.textContent = isConnected ? t('ui.test.steps') : t('ui.test.reach_only');
+  bar.appendChild(steps);
+  const controls = document.createElement('div');
+  controls.className = 'test_controls';
+  const traffic = () => testTraffic[key] || (test && test.traffic_mb) || TEST_TRAFFIC_DEFAULT_MB;
+  if (isConnected) {
+    const options = TEST_TRAFFIC_MB.map((mb) => ({
+      value: String(mb), label: t('ui.test.traffic', { mb: mb }),
+    }));
+    const pick = picker('test_traffic_' + key, options, String(traffic()),
+      (value) => { testTraffic[key] = Number(value); }, !!jobs.is_testing);
+    pick.classList.add('test_traffic');
+    controls.appendChild(pick);
+  }
+  const start = jobButton(t('ui.test.start'), jobs.is_testing ? 'testing' : '');
+  if (!jobs.is_testing) {
+    start.disabled = !!jobs.is_leaving;
+    start.onclick = () => send('/api/test/start',
+      { hub_id: key, traffic_mb: isConnected ? traffic() : 0 });
+  }
+  controls.appendChild(start);
+  bar.appendChild(controls);
+  card.appendChild(bar);
+  if (run) card.appendChild(testProgress(hub, run));
+  if (test && test.is_reach_only) card.appendChild(resultTable(hub, test.paths || []));
+  else if (test) card.appendChild(testResults(hub, test));
+  return card;
+}
+
+// A test that runs: one bar per path, with the step it is in.
+function testProgress(hub, run) {
+  const list = document.createElement('div');
+  list.className = 'test_progress';
+  for (const path of run.paths || []) {
+    const row = document.createElement('div');
+    row.className = 'progress_row';
+    const label = document.createElement('span');
+    label.textContent = pathWord(path.path);
+    const track = document.createElement('div');
+    track.className = 'progress_track';
+    const fill = document.createElement('i');
+    fill.style.width = Math.round(Math.max(0, Math.min(1, Number(path.progress) || 0)) * 100) + '%';
+    track.appendChild(fill);
+    const stage = document.createElement('span');
+    stage.className = 'sub';
+    stage.textContent = TEST_STAGES.indexOf(path.stage) >= 0 ? t('ui.test.stage.' + path.stage) : '';
+    row.appendChild(label);
+    row.appendChild(track);
+    row.appendChild(stage);
+    list.appendChild(row);
+  }
+  return list;
+}
+
+// A full test's results: the summary table, the three charts of the paths
+// whose handshake completed, What it suits, and Export JSON.
+function testResults(hub, test) {
+  const box = document.createElement('div');
+  box.className = 'test_results';
+  const paths = test.paths || [];
+  box.appendChild(summaryTable(hub, paths));
+  const measured = paths.filter((path) => path.result === 'closed'
+    && typeof path.rtt_p50_ms === 'number');
+  if (measured.length > 0) {
+    const charts = document.createElement('div');
+    charts.className = 'charts';
+    charts.appendChild(speedChart(measured));
+    charts.appendChild(spreadChart(measured));
+    charts.appendChild(loadedChart(measured));
+    box.appendChild(charts);
+    box.appendChild(fitTable(measured));
+  }
+  const actions = document.createElement('div');
+  actions.className = 'form_actions';
+  const exportButton = document.createElement('button');
+  exportButton.type = 'button';
+  exportButton.textContent = t('ui.test.export');
+  exportButton.onclick = () => api('/api/test/export', { hub_id: hubKey(hub) });
+  actions.appendChild(exportButton);
+  box.appendChild(actions);
+  return box;
+}
+
+// Every number the charts draw, one row per path; a path whose handshake
+// failed shows its result across the numbers.
+function summaryTable(hub, paths) {
+  const table = dataTable([
+    [t('ui.details.col_path'), ''], [t('ui.details.col_handshake'), 'num', 'ms'],
+    ['p50', 'num', 'ms'], ['p95', 'num', 'ms'], ['p99', 'num', 'ms'],
+    [t('ui.test.col_jitter'), 'num', 'ms'], [t('ui.test.col_timeouts'), 'num', '%'],
+    [t('ui.test.col_down'), 'num', 'Mbit/s'], [t('ui.test.col_up'), 'num', 'Mbit/s'],
+    [t('ui.test.col_loaded_down'), 'num', 'ms'], [t('ui.test.col_loaded_up'), 'num', 'ms'],
+  ]);
+  for (const path of paths) {
+    if (path.result !== 'closed') {
+      const line = tableRow(table.body, [[pathTitle(hub, path.path), ''], [resultMark(path.result), '']]);
+      line.lastChild.colSpan = 10;
+      continue;
+    }
+    const loaded = path.loaded_rtt_p95_ms || {};
+    tableRow(table.body, [
+      [pathTitle(hub, path.path), ''],
+      [fmtNumber(path.handshake_ms), 'num'],
+      [fmtNumber(path.rtt_p50_ms), 'num'], [fmtNumber(path.rtt_p95_ms), 'num'],
+      [fmtNumber(path.rtt_p99_ms), 'num'], [fmtNumber(path.jitter_ms), 'num'],
+      [fmtNumber(path.timeout_pct), 'num'],
+      [fmtNumber(path.down_mbps), 'num'], [fmtNumber(path.up_mbps), 'num'],
+      [fmtNumber(loaded.download), 'num'], [fmtNumber(loaded.upload), 'num'],
+    ]);
+  }
+  return table.wrap;
+}
+
+// Speed: down and up on one log scale, joined by a line.
+function speedChart(paths) {
+  return plotChart(t('ui.test.speed'), t('ui.test.speed_note'), [
+    { label: t('ui.test.col_down'), color: SERIES[0], shape: 'dot' },
+    { label: t('ui.test.col_up'), color: SERIES[1], shape: 'dot' },
+  ], paths.map((path) => ({
+    label: pathWord(path.path),
+    marks: [
+      { kind: 'span', from: path.down_mbps, to: path.up_mbps },
+      { kind: 'dot', at: path.up_mbps, color: SERIES[1] },
+      { kind: 'dot', at: path.down_mbps, color: SERIES[0] },
+    ],
+    tip: [
+      [SERIES[0], unitText(path.down_mbps, 'Mbit/s'), t('ui.test.col_down')],
+      [SERIES[1], unitText(path.up_mbps, 'Mbit/s'), t('ui.test.col_up')],
+    ],
+  })));
+}
+
+// Round-trip spread: a bar from p50 to p99, p95 a tick on it.
+function spreadChart(paths) {
+  return plotChart(t('ui.test.spread'), t('ui.test.spread_note'), [
+    { label: 'p50', color: SERIES[0], shape: 'dot' },
+    { label: 'p95', color: SERIES[0], shape: 'tick' },
+    { label: 'p99', color: SERIES_QUIET, shape: 'dot' },
+  ], paths.map((path) => ({
+    label: pathWord(path.path),
+    marks: [
+      { kind: 'span', from: path.rtt_p50_ms, to: path.rtt_p99_ms, isWash: true },
+      { kind: 'tick', at: path.rtt_p95_ms, color: SERIES[0] },
+      { kind: 'dot', at: path.rtt_p50_ms, color: SERIES[0] },
+      { kind: 'dot', at: path.rtt_p99_ms, color: SERIES_QUIET },
+    ],
+    tip: [
+      [SERIES[0], msText(path.rtt_p50_ms), 'p50'],
+      [SERIES[0], msText(path.rtt_p95_ms), 'p95'],
+      [SERIES_QUIET, msText(path.rtt_p99_ms), 'p99'],
+    ],
+  })));
+}
+
+// Round trip under load: the idle p95 and the p95 under download and upload.
+function loadedChart(paths) {
+  return plotChart(t('ui.test.loaded'), t('ui.test.loaded_note'), [
+    { label: t('ui.test.idle'), color: SERIES[0], shape: 'dot' },
+    { label: t('ui.test.downloading'), color: SERIES[1], shape: 'dot' },
+    { label: t('ui.test.uploading'), color: SERIES[2], shape: 'dot' },
+  ], paths.map((path) => {
+    const loaded = path.loaded_rtt_p95_ms || {};
+    const values = [loaded.idle, loaded.download, loaded.upload];
+    return {
+      label: pathWord(path.path),
+      marks: [
+        { kind: 'span', from: Math.min(...values), to: Math.max(...values) },
+        { kind: 'dot', at: loaded.idle, color: SERIES[0] },
+        { kind: 'dot', at: loaded.download, color: SERIES[1], dy: -LOADED_DOT_OFFSET_PX },
+        { kind: 'dot', at: loaded.upload, color: SERIES[2], dy: LOADED_DOT_OFFSET_PX },
+      ],
+      tip: [
+        [SERIES[0], msText(loaded.idle), t('ui.test.idle')],
+        [SERIES[1], msText(loaded.download), t('ui.test.downloading')],
+        [SERIES[2], msText(loaded.upload), t('ui.test.uploading')],
+      ],
+    };
+  }));
+}
+
+// What it suits: a grade per use, from the bounds client.md fixes.
+function fitTable(paths) {
+  const table = dataTable([
+    [t('ui.details.col_path'), ''], [t('ui.test.fit_terminal'), ''],
+    [t('ui.test.fit_web'), ''], [t('ui.test.fit_desktop'), ''], [t('ui.test.fit_files'), ''],
+  ]);
+  for (const path of paths) {
+    const loaded = path.loaded_rtt_p95_ms || {};
+    const p95 = [grade(path.rtt_p95_ms, FIT_TERMINAL_P95_MS, false), 'p95 ' + msText(path.rtt_p95_ms)];
+    const webP95 = [grade(path.rtt_p95_ms, FIT_WEB_P95_MS, false), 'p95 ' + msText(path.rtt_p95_ms)];
+    const webDown = [grade(path.down_mbps, FIT_WEB_DOWN_MBPS, true), unitText(path.down_mbps, 'Mbit/s')];
+    const desktopDown = [grade(path.down_mbps, FIT_DESKTOP_DOWN_MBPS, true), unitText(path.down_mbps, 'Mbit/s')];
+    const desktopLoaded = [grade(loaded.download, FIT_DESKTOP_LOADED_MS, false),
+      t('ui.test.fit_loaded', { ms: fmtNumber(loaded.download) })];
+    const files = [grade(path.down_mbps, FIT_FILES_DOWN_MBPS, true), unitText(path.down_mbps, 'Mbit/s')];
+    tableRow(table.body, [
+      [pathWord(path.path), ''],
+      [fitMark(p95), ''],
+      [fitMark(worseFit(webP95, webDown)), ''],
+      [fitMark(worseFit(desktopDown, desktopLoaded)), ''],
+      [fitMark(files), ''],
+    ]);
+  }
+  const chart = document.createElement('div');
+  chart.className = 'chart';
+  chart.appendChild(chartTitle(t('ui.test.fit'), ''));
+  chart.appendChild(table.wrap);
+  return chart;
+}
+
+// A measure's grade: good within the first bound, usable within the second.
+function grade(value, bounds, isHigherBetter) {
+  if (typeof value !== 'number') return 'poor';
+  const within = (bound) => (isHigherBetter ? value >= bound : value <= bound);
+  if (within(bounds[0])) return 'good';
+  if (within(bounds[1])) return 'usable';
+  return 'poor';
+}
+
+// Of a use's two measures, the worse grade with its number, the second on
+// a tie.
+function worseFit(first, second) {
+  return FIT_GRADES.indexOf(first[0]) > FIT_GRADES.indexOf(second[0]) ? first : second;
+}
+
+function fitMark(fit) {
+  const mark = document.createElement('span');
+  mark.className = 'fit';
+  mark.appendChild(marker(FIT_TONES[fit[0]]));
+  mark.appendChild(document.createTextNode(t('ui.test.grade.' + fit[0])));
+  const number = document.createElement('small');
+  number.textContent = fit[1];
+  mark.appendChild(number);
+  return mark;
+}
+
+// --- the charts: marks of HTML over a log or linear scale ---
+
+// A chart's title, and the faint line under it.
+function chartTitle(title, note) {
+  const head = document.createElement('div');
+  head.className = 'chart_head';
+  const name = document.createElement('div');
+  name.className = 'chart_title';
+  name.textContent = title;
+  head.appendChild(name);
+  if (note) head.appendChild(chartNote(note));
+  return head;
+}
+
+function chartNote(note) {
+  const line = document.createElement('div');
+  line.className = 'chart_note';
+  line.textContent = note;
+  return line;
+}
+
+// The legend of a chart with two series or more: each series' mark and word.
+function legend(series) {
+  const keys = document.createElement('div');
+  keys.className = 'legend';
+  for (const each of series) {
+    const item = document.createElement('span');
+    const key = document.createElement('i');
+    key.className = 'legend_' + each.shape;
+    key.style.background = each.color;
+    item.appendChild(key);
+    item.appendChild(document.createTextNode(each.label));
+    keys.appendChild(item);
+  }
+  return keys;
+}
+
+// A log scale over the values given, from the power of ten under the least
+// to the one over the most, with a tick at each power.
+function logScale(values) {
+  const positive = values.filter((value) => typeof value === 'number' && value > 0);
+  const least = positive.length ? Math.min(...positive) : 1;
+  const most = positive.length ? Math.max(...positive) : 10;
+  const low = Math.floor(Math.log10(least));
+  let high = Math.ceil(Math.log10(most));
+  if (high <= low) high = low + 1;
+  const ticks = [];
+  for (let power = low; power <= high; power += 1) ticks.push(Math.pow(10, power));
+  return {
+    ticks: ticks,
+    at: (value) => {
+      const place = (Math.log10(Math.max(value, ticks[0])) - low) / (high - low);
+      return Math.max(0, Math.min(1, place)) * 100;
+    },
+  };
+}
+
+function tickText(value) {
+  if (value >= 1000) return (value / 1000) + 'k';
+  return String(value);
+}
+
+// A chart of one row per path: the path's word, then its marks on one log
+// scale, with a grid line at each tick and the ticks under the rows. Each
+// row's tooltip lists every series of the row.
+function plotChart(title, note, series, rows) {
+  const chart = document.createElement('div');
+  chart.className = 'chart';
+  chart.appendChild(chartTitle(title, ''));
+  chart.appendChild(legend(series));
+  const values = [];
+  for (const row of rows) {
+    for (const mark of row.marks) values.push(mark.at, mark.from, mark.to);
+  }
+  const scale = logScale(values);
+  const plot = document.createElement('div');
+  plot.className = 'plot';
+  for (const row of rows) {
+    const line = document.createElement('div');
+    line.className = 'plot_row';
+    const label = document.createElement('span');
+    label.className = 'plot_label';
+    label.textContent = row.label;
+    line.appendChild(label);
+    const track = document.createElement('div');
+    track.className = 'plot_track';
+    for (const tick of scale.ticks) track.appendChild(gridLine(scale.at(tick)));
+    for (const mark of row.marks) {
+      if (mark.kind === 'span') {
+        if (typeof mark.from !== 'number' || typeof mark.to !== 'number') continue;
+        const from = scale.at(Math.min(mark.from, mark.to));
+        const to = scale.at(Math.max(mark.from, mark.to));
+        const span = document.createElement('i');
+        span.className = mark.isWash ? 'plot_span wash' : 'plot_span';
+        span.style.left = from + '%';
+        span.style.width = (to - from) + '%';
+        track.appendChild(span);
+      } else if (typeof mark.at === 'number') {
+        const point = document.createElement('i');
+        point.className = mark.kind === 'tick' ? 'plot_tick' : 'plot_dot';
+        point.style.left = scale.at(mark.at) + '%';
+        point.style.background = mark.color;
+        if (mark.dy) point.style.marginTop = mark.dy + 'px';
+        track.appendChild(point);
+      }
+    }
+    line.appendChild(track);
+    attachTip(line, row.label, row.tip);
+    plot.appendChild(line);
+  }
+  const axis = document.createElement('div');
+  axis.className = 'plot_axis';
+  axis.appendChild(document.createElement('span'));
+  const ticks = document.createElement('div');
+  ticks.className = 'plot_ticks';
+  for (const tick of scale.ticks) {
+    const text = document.createElement('span');
+    text.style.left = scale.at(tick) + '%';
+    text.textContent = tickText(tick);
+    ticks.appendChild(text);
+  }
+  axis.appendChild(ticks);
+  plot.appendChild(axis);
+  chart.appendChild(plot);
+  if (note) chart.appendChild(chartNote(note));
+  return chart;
+}
+
+function gridLine(left) {
+  const line = document.createElement('i');
+  line.className = 'plot_grid';
+  line.style.left = left + '%';
+  return line;
+}
+
+// Bars of one series from one baseline, each row's bytes at its bar's end.
+function barChart(title, rows) {
+  const chart = document.createElement('div');
+  chart.className = 'chart';
+  chart.appendChild(chartTitle(title, ''));
+  const list = document.createElement('div');
+  list.className = 'bars';
+  const most = Math.max(1, ...rows.map((row) => row.value));
+  for (const row of rows.slice().sort((a, b) => b.value - a.value)) {
+    const line = document.createElement('div');
+    line.className = 'bar_row';
+    const label = document.createElement('span');
+    label.className = 'plot_label';
+    label.textContent = row.label;
+    const track = document.createElement('div');
+    track.className = 'bar_track';
+    if (row.value > 0) {
+      const bar = document.createElement('i');
+      bar.className = 'bar';
+      bar.style.width = 'max(2px, calc((100% - ' + BAR_VALUE_ROOM_PX + 'px) * '
+        + (row.value / most).toFixed(4) + '))';
+      track.appendChild(bar);
+    }
+    const value = document.createElement('span');
+    value.className = 'bar_value';
+    value.textContent = fmtBytes(row.value);
+    track.appendChild(value);
+    line.appendChild(label);
+    line.appendChild(track);
+    attachTip(line, row.label, [[SERIES[0], fmtBytes(row.value), '']]);
+    list.appendChild(line);
+  }
+  chart.appendChild(list);
+  return chart;
+}
+
+// The round trip of the last heartbeats as one line on a linear scale from
+// 0, a lost heartbeat a gap; the pointer finds the nearest heartbeat.
+function rttChart(history, now) {
+  const chart = document.createElement('div');
+  chart.className = 'chart';
+  chart.appendChild(chartTitle(t('ui.details.rtt_chart'), t('ui.details.rtt_chart_note')));
+  const values = history.map((beat) => (typeof beat.rtt_ms === 'number' ? beat.rtt_ms : null));
+  const measured = values.filter((value) => value !== null);
+  const top = niceCeiling(Math.max(1, ...measured));
+  const place = (index) => (values.length > 1 ? index / (values.length - 1) * 100 : 0);
+  const height = (value) => (1 - value / top) * 100;
+  const box = document.createElement('div');
+  box.className = 'line_chart';
+  const axis = document.createElement('div');
+  axis.className = 'line_axis';
+  const plot = document.createElement('div');
+  plot.className = 'line_plot';
+  for (const tick of [top, top / 2, 0]) {
+    const text = document.createElement('span');
+    text.style.top = height(tick) + '%';
+    text.textContent = fmtNumber(tick) + ' ms';
+    axis.appendChild(text);
+    const grid = document.createElement('i');
+    grid.className = 'line_grid';
+    grid.style.top = height(tick) + '%';
+    plot.appendChild(grid);
+  }
+  const svg = document.createElementNS(SVG_NAMESPACE, 'svg');
+  svg.setAttribute('viewBox', '0 0 1000 1000');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  let path = '';
+  let isOpen = false;
+  values.forEach((value, index) => {
+    if (value === null) { isOpen = false; return; }
+    path += (isOpen ? 'L' : 'M') + (place(index) * 10).toFixed(1) + ' '
+      + (height(value) * 10).toFixed(1);
+    isOpen = true;
+  });
+  const line = document.createElementNS(SVG_NAMESPACE, 'path');
+  line.setAttribute('d', path);
+  line.setAttribute('class', 'line_path');
+  svg.appendChild(line);
+  plot.appendChild(svg);
+  const last = values.length - 1;
+  if (values[last] !== null) {
+    const dot = document.createElement('i');
+    dot.className = 'plot_dot';
+    dot.style.left = place(last) + '%';
+    dot.style.top = height(values[last]) + '%';
+    dot.style.background = SERIES[0];
+    plot.appendChild(dot);
+  }
+  const hair = document.createElement('i');
+  hair.className = 'line_hair';
+  hair.hidden = true;
+  plot.appendChild(hair);
+  const nearest = (event) => {
+    const rect = plot.getBoundingClientRect();
+    const share = rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0;
+    return Math.max(0, Math.min(last, Math.round(share * last)));
+  };
+  const show = (event) => {
+    const index = nearest(event);
+    hair.hidden = false;
+    hair.style.left = place(index) + '%';
+    const value = values[index];
+    showChartTip(event, agoWords(now - history[index].at),
+      [[SERIES[0], value === null ? t('ui.details.lost') : msText(value), '']]);
+  };
+  plot.dataset.tip = '1';
+  plot.addEventListener('pointermove', show);
+  plot.addEventListener('pointerdown', show);
+  plot.addEventListener('pointerleave', () => { hair.hidden = true; hideChartTip(); });
+  box.appendChild(axis);
+  box.appendChild(plot);
+  chart.appendChild(box);
+  return chart;
+}
+
+// The least of 1, 2 and 5 times a power of ten that holds the value.
+function niceCeiling(value) {
+  const power = Math.pow(10, Math.floor(Math.log10(value)));
+  for (const step of [1, 2, 5, 10]) {
+    if (step * power >= value) return step * power;
+  }
+  return 10 * power;
+}
+
+// --- the charts' one tooltip: the values first, each with its line key ---
+
+let chartTip = null;
+
+function hideChartTip() {
+  if (chartTip) chartTip.hidden = true;
+}
+
+// The tooltip at the pointer, kept inside the window: a title, then one
+// line per series, its value strong.
+function showChartTip(event, title, lines) {
+  if (!chartTip) {
+    chartTip = document.createElement('div');
+    chartTip.className = 'chart_tip';
+    document.body.appendChild(chartTip);
+  }
+  clearChildren(chartTip);
+  if (title) {
+    const head = document.createElement('div');
+    head.className = 'tip_title';
+    head.textContent = title;
+    chartTip.appendChild(head);
+  }
+  for (const [color, value, label] of lines) {
+    const line = document.createElement('div');
+    line.className = 'tip_line';
+    const key = document.createElement('i');
+    key.style.background = color;
+    const strong = document.createElement('b');
+    strong.textContent = value;
+    line.appendChild(key);
+    line.appendChild(strong);
+    if (label) line.appendChild(document.createTextNode(label));
+    chartTip.appendChild(line);
+  }
+  chartTip.hidden = false;
+  const margin = 8;
+  const width = chartTip.offsetWidth;
+  const height = chartTip.offsetHeight;
+  const left = Math.min(event.clientX + 12, window.innerWidth - width - margin);
+  const top = event.clientY + 14 + height > window.innerHeight - margin
+    ? event.clientY - height - 10 : event.clientY + 14;
+  chartTip.style.left = Math.max(margin, left) + 'px';
+  chartTip.style.top = Math.max(margin, top) + 'px';
+}
+
+// A mark's tooltip: on the pointer's move, on a touch, and on the keyboard's
+// focus at the mark.
+function attachTip(element, title, lines) {
+  element.dataset.tip = '1';
+  element.tabIndex = 0;
+  element.addEventListener('pointermove', (event) => showChartTip(event, title, lines));
+  element.addEventListener('pointerdown', (event) => showChartTip(event, title, lines));
+  element.addEventListener('pointerleave', hideChartTip);
+  element.addEventListener('focus', () => {
+    const rect = element.getBoundingClientRect();
+    showChartTip({ clientX: rect.left + rect.width / 2, clientY: rect.bottom }, title, lines);
+  });
+  element.addEventListener('blur', hideChartTip);
+}
+
+// A touch outside every mark, or a scroll, takes the tooltip away.
+document.addEventListener('pointerdown', (event) => {
+  const target = event.target;
+  if (!target || !target.closest || !target.closest('[data-tip]')) hideChartTip();
+}, true);
+document.addEventListener('scroll', hideChartTip, true);
+
+// --- the numbers, the bytes and the times of the Details page ---
+
+// A number as the page writes it: one decimal under 10, whole above.
+function fmtNumber(value) {
+  if (typeof value !== 'number' || !isFinite(value)) return EMPTY_VALUE;
+  if (Math.abs(value) >= 10) return String(Math.round(value));
+  return value.toFixed(1).replace(/\.0$/, '');
+}
+
+function msText(value) {
+  return unitText(value, 'ms');
+}
+
+function unitText(value, unit) {
+  return typeof value === 'number' ? fmtNumber(value) + ' ' + unit : EMPTY_VALUE;
+}
+
+// Bytes in decimal units, as [number, unit].
+function byteParts(bytes) {
+  let value = Math.max(0, Number(bytes) || 0);
+  let unit = 0;
+  while (value >= 1000 && unit < BYTE_UNITS.length - 1) {
+    value /= 1000;
+    unit += 1;
+  }
+  return [unit === 0 ? String(Math.round(value)) : fmtNumber(value), BYTE_UNITS[unit]];
+}
+
+function fmtBytes(bytes) {
+  return byteParts(bytes).join(' ');
+}
+
+// A length of time: hours and minutes, minutes and seconds, or seconds.
+function durationWords(seconds) {
+  const total = Math.max(0, Math.round(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = total % 60;
+  if (hours > 0) return t('ui.time.h_min', { h: hours, min: minutes });
+  if (minutes > 0 && rest > 0) return t('ui.time.min_s', { min: minutes, s: rest });
+  if (minutes > 0) return t('ui.time.min', { min: minutes });
+  return t('ui.time.s', { s: rest });
+}
+
+// How long ago a moment was, in its largest whole unit.
+function agoWords(seconds) {
+  if (seconds < 60) return t('ui.time.just_now');
+  if (seconds < 3600) return t('ui.time.minutes_ago', { n: Math.floor(seconds / 60) });
+  if (seconds < 86400) return t('ui.time.hours_ago', { n: Math.floor(seconds / 3600) });
+  return t('ui.time.days_ago', { n: Math.floor(seconds / 86400) });
+}
+
+function clockTime(at) {
+  return new Date(at * 1000).toLocaleTimeString(language,
+    { hour: '2-digit', minute: '2-digit' });
+}
+
+function dateTime(at) {
+  return new Date(at * 1000).toLocaleString(language,
+    { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 // --- the entries of the service pages ---
@@ -2538,7 +3638,7 @@ function dropStaleFileStages(state) {
 }
 
 // The codes a declared share's record leaves only with a new login: mounting
-// it again with the kept one would be refused again, so Mount opens the form.
+// it again with the kept one would be refused again, so Mount opens Configure.
 const LOGIN_CODES = ['share_login_rejected', 'share_access_denied', 'credentials_missing'];
 
 // Whether a staged form holds everything a mount needs: every place has its
@@ -2553,8 +3653,7 @@ function isLoginRefused(entry, record) {
   return !!entry.is_declared && !!record && LOGIN_CODES.indexOf(record.code) >= 0;
 }
 
-// The panel is marked dirty while any entry's form is open. A stage stays
-// through a failed mount and goes once the share is mounted.
+// A stage stays through a failed mount and goes once the share is mounted.
 function drawFileEntry(card, state, hub, entry) {
   const key = serviceKey(entry);
   const payload = entry.payload || {};
@@ -2562,24 +3661,16 @@ function drawFileEntry(card, state, hub, entry) {
     (record) => record.hub_id === entry.hub_id && record.entry_id === entry.id);
   const record = records[0];
   if (record && record.is_attached && !entry.job && fileStaged[key]
-    && fileStaged[key].is_sent && !fileStaged[key].is_open) {
+    && fileStaged[key].is_sent) {
     delete fileStaged[key];
   }
   const staged = fileStaged[key];
-  if (staged && staged.is_open) card.classList.add('dirty');
   const config = document.createElement('button');
   config.type = 'button';
   config.className = 'ghost';
   config.textContent = t('ui.configure');
   config.disabled = !isEntryFree(hub, entry);
-  config.onclick = () => {
-    if (staged && staged.is_open) {
-      cancelFileForm(key);
-    } else {
-      openFileForm(key, state, entry, record);
-    }
-    redraw();
-  };
+  config.onclick = () => openFileDialog(entry, record);
   const mount = mountButton(state, hub, entry, record, staged);
   const extras = [];
   for (const each of records) {
@@ -2590,26 +3681,12 @@ function drawFileEntry(card, state, hub, entry) {
       extras.push(noteLine(t('ui.mount_finder', { server: each.server || LOOPBACK_SERVER })));
     }
   }
-  let row = null;
-  if (staged && staged.is_open) {
-    // After a refused login, Save mounts with the new login at once.
-    const onSave = isLoginRefused(entry, record) && !entry.job
-      ? () => sendFileLogin(entry, record, staged) : null;
-    extras.push(drawFileForm(staged, state, entry, key, onSave, () => {
-      if (!entry.job && !(record && record.is_attached)) {
-        mount.disabled = !isEntryFree(hub, entry) || isUnhealthy(entry)
-          || !isMountFormFilled(staged, entry);
-      }
-      if (row) setReasonLine(row, mountReason(hub, entry, record, mount));
-    }));
-  }
   const actions = [mount, config];
   if (record && record.is_attached) actions.push(openFolderButton(hub, entry, record));
-  row = entryRow(hub, entry,
+  card.appendChild(entryRow(hub, entry,
     '//' + (payload.host || '') + '/' + (payload.share || ''),
     '', actions, mountReason(hub, entry, record, mount), extras,
-    fileTitle(entry));
-  card.appendChild(row);
+    fileTitle(entry)));
 }
 
 // Open: a mounted record's place in the system's file manager, at once and
@@ -2633,51 +3710,11 @@ function fileTitle(entry) {
 }
 
 // Why Mount cannot run, empty while it can: the hub, the share's health, or
-// a declared share's form with no user name.
+// a declared share's stage with no user name.
 function mountReason(hub, entry, record, mount) {
   if (!mount.disabled || entryWork(hub, entry)) return '';
   return entryReason(hub, entry, !(record && record.is_attached))
     || (entry.is_declared ? t('ui.reason.mount_user') : '');
-}
-
-// A row's faint reason line set to a text, or removed with none.
-function setReasonLine(row, text) {
-  const body = row.querySelector('.body');
-  const line = body.querySelector('.reason');
-  if (!text) {
-    if (line) line.remove();
-  } else if (line) {
-    line.textContent = text;
-  } else {
-    body.appendChild(reasonLine(text));
-  }
-}
-
-// Open an entry's form on its saved stage, else on the record's place and
-// login, else on the defaults; what it held before is what Cancel puts back.
-function openFileForm(key, state, entry, record) {
-  const staged = fileStaged[key];
-  if (staged) {
-    staged.before = Object.assign({}, staged);
-    staged.is_open = true;
-    return;
-  }
-  fileStaged[key] = {
-    is_open: true, username: record ? (record.username || '') : '',
-    password: '',
-    path: record && record.path ? record.path : (entry.mount_default || ''),
-    before: null,
-  };
-}
-
-// Close an entry's form on what its stage held before the form opened.
-function cancelFileForm(key) {
-  const staged = fileStaged[key];
-  if (staged && staged.before) {
-    fileStaged[key] = Object.assign({}, staged.before, { is_open: false });
-  } else {
-    delete fileStaged[key];
-  }
 }
 
 // The record's button, before Configure: Mount, its job while it mounts,
@@ -2685,7 +3722,7 @@ function cancelFileForm(key) {
 // A machine's share mounts at the first press at its default place; a stage
 // wins over a record not mounted: what it holds is sent as a fresh mount,
 // and it is kept until the share is mounted. After a refused login on a
-// declared share the press opens the form instead.
+// declared share the press opens Configure instead.
 function mountButton(state, hub, entry, record, staged) {
   if (entry.job) {
     return jobButton('', entry.job, entry.job === 'unmounting' ? 'danger' : '');
@@ -2707,15 +3744,11 @@ function mountButton(state, hub, entry, record, staged) {
       { action: 'unmount', hub_id: entry.hub_id, record_id: record.record_id });
     return button;
   }
-  const isRefused = isLoginRefused(entry, record);
-  if (staged && !staged.is_open && isRefused) {
+  if (isLoginRefused(entry, record)) {
+    // Nothing to retry with: the press opens Configure, the login prefilled.
     button.textContent = t('ui.mount');
     button.disabled = !isFree;
-    button.onclick = () => {
-      staged.before = Object.assign({}, staged);
-      staged.is_open = true;
-      redraw();
-    };
+    button.onclick = () => openFileDialog(entry, record);
     return button;
   }
   if (staged) {
@@ -2731,19 +3764,6 @@ function mountButton(state, hub, entry, record, staged) {
       { action: 'mount', hub_id: entry.hub_id, id: entry.id, path: '' });
     return button;
   }
-  if (isRefused) {
-    // Nothing to retry with: the press opens the form, the login prefilled.
-    button.textContent = t('ui.mount');
-    button.disabled = !isFree;
-    button.onclick = () => {
-      fileStaged[serviceKey(entry)] = {
-        is_open: true, username: record.username || '', password: '',
-        path: record.path || entry.mount_default || '', before: null,
-      };
-      redraw();
-    };
-    return button;
-  }
   button.textContent = t('ui.mount');
   button.disabled = !isFree || isUnhealthy(entry);
   button.onclick = () => serviceAction('file',
@@ -2751,13 +3771,11 @@ function mountButton(state, hub, entry, record, staged) {
   return button;
 }
 
-// A stage sent as a fresh mount: the form closes, and the stage is kept
-// until the share is mounted. A declared share sends the form's login; a
-// machine's share takes its login from the hub.
+// A stage sent as a fresh mount, kept until the share is mounted. A
+// declared share sends the stage's login; a machine's share takes its login
+// from the hub.
 function sendFileMount(entry, staged) {
-  staged.is_open = false;
   staged.is_sent = true;
-  staged.before = null;
   const body = { action: 'mount', hub_id: entry.hub_id, id: entry.id, path: staged.path };
   if (entry.is_declared) {
     body.username = staged.username;
@@ -2768,9 +3786,7 @@ function sendFileMount(entry, staged) {
 
 // A declared share's new login, saved on its record and mounted at once.
 function sendFileLogin(entry, record, staged) {
-  staged.is_open = false;
   staged.is_sent = true;
-  staged.before = null;
   serviceAction('file', {
     action: 'set', hub_id: entry.hub_id, record_id: record.record_id,
     username: staged.username, password: staged.password,
@@ -2799,67 +3815,100 @@ function drawMountRecord(record) {
   return line;
 }
 
-// The form's fields write the stage as typed, and onChange keeps the Mount
-// button and the reason line in step with them: a declared share's user name
-// and password, then the place. Save keeps the stage for the next Mount;
-// Cancel puts back what the stage held before the form opened.
-function drawFileForm(staged, state, entry, key, onSave, onChange) {
-  const form = document.createElement('div');
-  form.className = 'form';
-  if (entry.is_declared) {
-    const users = ((entry.payload || {}).users || []).filter(
-      (user) => typeof user === 'string' && user);
-    const fields = [
-      ['username', t('ui.username_hint'), 'text'],
-      ['password', t('ui.password_hint'), 'password'],
-    ];
-    for (const [name, hint, type] of fields) {
-      const line = document.createElement('div');
-      line.className = 'row';
-      const input = document.createElement('input');
-      input.type = type;
-      input.placeholder = hint;
-      input.value = staged[name];
-      input.oninput = () => { staged[name] = input.value; changed(); };
-      // Leaving the field lets a state that arrived while typing draw.
-      input.onblur = settle;
-      if (name === 'username' && users.length) {
-        line.appendChild(userList(input, users, 'users_' + key));
-      }
-      line.appendChild(input);
-      form.appendChild(line);
-    }
-  }
-  if ((state.mount_location_shape || 'path') === 'drive_letter') {
-    form.appendChild(driveLetterLine(staged, state, entry));
-  } else {
-    form.appendChild(mountPathLine(staged, changed));
-  }
-  const actions = document.createElement('div');
-  actions.className = 'form_actions';
+// Configure: the share's dialog, on its saved stage, else on the record's
+// place and login, else on the defaults: a declared share's user name and
+// password, then the place. Save keeps the stage for the next Mount, and
+// after a refused login mounts with the new login at once; Cancel keeps
+// nothing. The frame is lit while the dialog differs from what it opened on.
+function openFileDialog(entry, record) {
+  const key = serviceKey(entry);
+  const state = lastState;
+  const held = fileStaged[key];
+  const draft = held
+    ? { username: held.username, password: held.password, path: held.path }
+    : {
+      username: record ? (record.username || '') : '',
+      password: '',
+      path: record && record.path ? record.path : (entry.mount_default || ''),
+    };
+  const isDriveLetter = (state.mount_location_shape || 'path') === 'drive_letter';
+  if (isDriveLetter && !draft.path) draft.path = (state.mount_location_choices || [])[0] || '';
+  const opened = JSON.stringify(draft);
+  const overlay = document.createElement('div');
+  overlay.className = 'overlay';
+  const modal = document.createElement('div');
+  modal.className = 'card modal';
   const save = document.createElement('button');
   save.type = 'button';
   save.textContent = t('ui.save');
+  const close = () => { closeDialog(overlay); redraw(); };
   save.onclick = () => {
-    if (onSave && isMountFormFilled(staged, entry)) { onSave(); return; }
-    staged.is_open = false;
-    staged.before = null;
-    redraw();
+    if (!isMountFormFilled(draft, entry)) return;
+    const stage = Object.assign({}, draft);
+    fileStaged[key] = stage;
+    if (isLoginRefused(entry, record) && !entry.job) sendFileLogin(entry, record, stage);
+    close();
   };
-  const cancel = document.createElement('button');
-  cancel.type = 'button';
-  cancel.className = 'ghost';
-  cancel.textContent = t('ui.cancel');
-  cancel.onclick = () => { cancelFileForm(key); redraw(); };
-  actions.appendChild(save);
-  actions.appendChild(cancel);
-  form.appendChild(actions);
-  function changed() {
-    save.disabled = !isMountFormFilled(staged, entry);
-    onChange();
+
+  function refresh() {
+    modal.classList.toggle('dirty', JSON.stringify(draft) !== opened);
+    save.disabled = !isMountFormFilled(draft, entry);
   }
-  save.disabled = !isMountFormFilled(staged, entry);
-  return form;
+
+  function render() {
+    clearChildren(modal);
+    const heading = document.createElement('div');
+    heading.className = 'panel_title';
+    heading.textContent = t('ui.configure');
+    modal.appendChild(heading);
+    const subject = document.createElement('div');
+    subject.className = 'note';
+    subject.textContent = fileTitle(entry);
+    modal.appendChild(subject);
+    if (entry.is_declared) {
+      const users = ((entry.payload || {}).users || []).filter(
+        (user) => typeof user === 'string' && user);
+      const fields = [
+        ['username', t('ui.username_hint'), 'text'],
+        ['password', t('ui.password_hint'), 'password'],
+      ];
+      for (const [name, hint, type] of fields) {
+        const line = document.createElement('div');
+        line.className = 'row';
+        const input = document.createElement('input');
+        input.type = type;
+        input.placeholder = hint;
+        input.value = draft[name];
+        input.oninput = () => { draft[name] = input.value; refresh(); };
+        if (name === 'username' && users.length) {
+          line.appendChild(userList(input, users, 'users_' + key));
+        }
+        line.appendChild(input);
+        modal.appendChild(line);
+      }
+    }
+    if (isDriveLetter) {
+      modal.appendChild(driveLetterLine(draft, state, refresh));
+    } else {
+      modal.appendChild(mountPathLine(draft, refresh, render));
+    }
+    const actions = document.createElement('div');
+    actions.className = 'form_actions';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'ghost';
+    cancel.textContent = t('ui.cancel');
+    cancel.onclick = close;
+    actions.appendChild(save);
+    actions.appendChild(cancel);
+    modal.appendChild(actions);
+    refresh();
+  }
+
+  render();
+  overlay.appendChild(modal);
+  overlay.onclick = (event) => { if (event.target === overlay) close(); };
+  openDialog(overlay);
 }
 
 // The share's own users offered under the user name field, typed text
@@ -2879,21 +3928,20 @@ function userList(input, users, id) {
 // A directory under the home, with a Browse button that lists it as this
 // person. The default is ~/remote/<machine>-<share>, and
 // ~/remote/<machine>-<share>-<account> for a folder share's entry.
-function mountPathLine(staged, onChange) {
+function mountPathLine(draft, onChange, onBrowsed) {
   const pathLine = document.createElement('div');
   pathLine.className = 'row';
   const path = document.createElement('input');
   path.placeholder = t('ui.path_hint');
-  path.value = staged.path;
-  path.oninput = () => { staged.path = path.value; onChange(); };
-  path.onblur = settle;
+  path.value = draft.path;
+  path.oninput = () => { draft.path = path.value; onChange(); };
   const browse = document.createElement('button');
   browse.type = 'button';
   browse.className = 'ghost';
   browse.textContent = t('ui.browse');
-  browse.onclick = () => openBrowser(staged.path, (chosen) => {
-    staged.path = chosen;
-    redraw();
+  browse.onclick = () => openBrowser(draft.path, (chosen) => {
+    draft.path = chosen;
+    onBrowsed();
   });
   pathLine.appendChild(path);
   pathLine.appendChild(browse);
@@ -2902,15 +3950,14 @@ function mountPathLine(staged, onChange) {
 
 // A drive letter picked from the ones still free, the first free one by
 // default, with a caption naming where the share turns up.
-function driveLetterLine(staged, state, entry) {
+function driveLetterLine(draft, state, onChange) {
   const wrap = document.createElement('div');
   const letters = (state.mount_location_choices || []).slice();
-  if (staged.path && letters.indexOf(staged.path) < 0) letters.unshift(staged.path);
+  if (draft.path && letters.indexOf(draft.path) < 0) letters.unshift(draft.path);
   const options = letters.map((letter) => (
     { value: letter, label: t('ui.mount_drive_label') + ' ' + letter }));
-  staged.path = staged.path || entry.mount_default || (letters[0] || '');
-  const select = picker('mount_drive', options, staged.path,
-    (value) => { staged.path = value; redraw(); }, false);
+  const select = picker('mount_drive', options, draft.path,
+    (value) => { draft.path = value; onChange(); }, false);
   const caption = document.createElement('div');
   caption.className = 'feat';
   const note = document.createElement('div');
@@ -2935,6 +3982,7 @@ function drawSettings(state) {
   const page = document.createElement('div');
   page.className = 'settings_page';
   page.appendChild(aboutSection(state));
+  page.appendChild(updateCard(state));
   const saved = {
     language: language,
     theme: theme,
@@ -2943,8 +3991,9 @@ function drawSettings(state) {
   const draft = settingsDraft || saved;
   const isDirty = draft.language !== saved.language || draft.theme !== saved.theme
     || draft.is_ssh_include_enabled !== saved.is_ssh_include_enabled;
-  const card = panelCard(t('ui.settings_title'), isDirty);
-  card.classList.add('settings');
+  const card = document.createElement('div');
+  card.className = isDirty ? 'card settings dirty' : 'card settings';
+  card.appendChild(cardHeader(t('ui.settings_title')));
   function stage(key, value) {
     settingsDraft = Object.assign({}, draft, { [key]: value });
     redraw();
@@ -3004,12 +4053,7 @@ function drawSettings(state) {
 function aboutSection(state) {
   const card = document.createElement('div');
   card.className = 'card';
-  const header = document.createElement('div');
-  header.className = 'card_header';
-  const title = document.createElement('h2');
-  title.textContent = t('ui.about');
-  header.appendChild(title);
-  card.appendChild(header);
+  card.appendChild(cardHeader(t('ui.about')));
   const about = document.createElement('div');
   about.className = 'about';
   const platform = state.platform || {};
@@ -3029,6 +4073,63 @@ function aboutSection(state) {
       [[source, carriedSource(core, version, state.edition)]]];
   })));
   card.appendChild(about);
+  return card;
+}
+
+// A card's header: its title, as About, Update and Settings wear it.
+function cardHeader(title) {
+  const header = document.createElement('div');
+  header.className = 'card_header';
+  const heading = document.createElement('h2');
+  heading.textContent = title;
+  header.appendChild(heading);
+  return header;
+}
+
+// Update, under About: this client's version and the newer one once known,
+// then Check for updates, which becomes the update itself once a newer
+// client exists; each press is its job's indicator, a failure's code under
+// the line.
+function updateCard(state) {
+  const update = state.client_update || {};
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.appendChild(cardHeader(t('ui.update.title')));
+  const line = document.createElement('div');
+  line.className = 'about_row';
+  const key = document.createElement('span');
+  key.className = 'about_key';
+  key.textContent = t('ui.update.current');
+  const value = document.createElement('span');
+  value.className = 'about_value';
+  value.textContent = state.version + (update.version
+    ? ' · ' + t('ui.update.newer', { version: update.version }) : '');
+  line.appendChild(key);
+  line.appendChild(value);
+  card.appendChild(line);
+  if (!update.version && !update.job && typeof update.checked_at === 'number') {
+    card.appendChild(noteLine(t('ui.update.on_newest')));
+  }
+  if (update.last_error) card.appendChild(errorLine(wordError(update.last_error)));
+  const actions = document.createElement('div');
+  actions.className = 'form_actions';
+  let button;
+  if (update.version) {
+    button = jobButton(t('ui.update.to', { version: update.version }),
+      update.job === 'updating' ? 'updating' : '');
+    if (!update.job) button.onclick = () => send('/api/client/update', {});
+  } else if (update.job === 'checking') {
+    button = jobButton('', 'checking', 'ghost');
+  } else {
+    button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'ghost';
+    button.appendChild(icon('refresh', 14));
+    button.appendChild(document.createTextNode(t('ui.update.check')));
+    button.onclick = () => send('/api/client/check', {});
+  }
+  actions.appendChild(button);
+  card.appendChild(actions);
   return card;
 }
 

@@ -124,6 +124,10 @@ CLIENT_CODE_WORDS = {
         ),
         "overlay_engine_stopped": "the virtual network stopped",
         "overlay_withdrawn": "the hub no longer offers {network}",
+        "overlay_auto_connect_other": (
+            "{hub} already connects to its virtual network at start"
+        ),
+        "bench_busy": "the hub is already running a test; try again when it ends",
         "clipboard_unreadable": "the clipboard could not be read: {detail}",
         "clipboard_unwritable": "the clipboard could not be written: {detail}",
         "web_token_missing": "the hub sent no token for this page; try again",
@@ -328,6 +332,8 @@ CLIENT_CODE_WORDS = {
         "overlay_hub_unreachable": "中枢没有及时经虚拟网应答",
         "overlay_engine_stopped": "虚拟网停了",
         "overlay_withdrawn": "中枢不再提供 {network}",
+        "overlay_auto_connect_other": "{hub} 已在启动时自动连接它的虚拟网",
+        "bench_busy": "中枢正在跑另一个测试，等它结束再试",
         "clipboard_unreadable": "读不到剪贴板：{detail}",
         "clipboard_unwritable": "写不进剪贴板：{detail}",
         "web_token_missing": "中枢没有给出这个网页的令牌；请再试一次",

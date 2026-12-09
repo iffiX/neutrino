@@ -19,6 +19,9 @@
   --color-overlay: rgb(5 8 12 / 72%);
   --color-shadow: rgb(0 0 0 / 90%);
   --color-terminal-selection: rgba(34, 211, 238, 0.25);
+  --color-series-1: #338ced;
+  --color-series-2: #e76624;
+  --color-series-3: #00a888;
   --color-scheme: dark;
 }
 [data-theme="light"] {
@@ -40,6 +43,9 @@
   --color-overlay: rgb(15 23 42 / 45%);
   --color-shadow: rgb(15 23 42 / 22%);
   --color-terminal-selection: rgba(12, 106, 132, 0.25);
+  --color-series-1: #338ced;
+  --color-series-2: #e76624;
+  --color-series-3: #009479;
   --color-scheme: light;
 }
 /* The fixed-width face: each system's own monospace font, then the
@@ -84,6 +90,15 @@ button.tab.on::before { content: ""; position: absolute; top: 50%; left: -10px;
 .head { display: flex; align-items: center; justify-content: space-between;
         gap: 20px; height: 57px; box-sizing: border-box; padding: 0 20px;
         border-bottom: 1px solid var(--color-border); }
+/* The title, after the back arrow of a page reached from another page. */
+.head_title { flex: 1; min-width: 0; display: flex; gap: 6px; align-items: center; }
+.head_title h2 { min-width: 0; overflow: hidden; white-space: nowrap;
+                 text-overflow: ellipsis; }
+button.head_back { flex: none; display: inline-flex; gap: 2px; align-items: center;
+                   padding: 4px 8px 4px 2px; border: none; background: none;
+                   color: var(--color-text-muted); font-size: 13px; }
+button.head_back:hover { color: var(--color-text); }
+button.head_back[hidden] { display: none; }
 .actions { flex: none; display: flex; gap: 8px; align-items: center; }
 button.refresh { display: inline-flex; align-items: center; justify-content: center;
                  min-width: 28px; padding: 6px 10px;
@@ -400,3 +415,131 @@ a.about_link { color: var(--color-accent); text-decoration: none; cursor: pointe
 @media (max-width: 520px) {
   .ai_cell { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
+/* A hub's Configure dialog: a line per switch with what stands beside it. */
+.hub_config { gap: 4px; max-height: calc(100vh - 40px); }
+.hub_config .section_label { margin-top: 10px; }
+.config_line { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center;
+               min-height: 32px; }
+.config_line > button.switch { flex: 0 0 210px; color: var(--color-text); }
+.config_line > .sub { min-width: 0; overflow-wrap: anywhere; }
+.config_line > .picker.overlay_pick { flex: 0 1 220px; }
+
+/* A hub's Details: a column of cards, each its title, the note or the state
+   beside it, then its figures, charts and tables. */
+.details_page { display: flex; flex-direction: column; gap: 16px; }
+.detail_card { display: flex; flex-direction: column; gap: 14px; }
+.detail_head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.detail_title { font-weight: 600; }
+.detail_note { color: var(--color-text-faint); font-size: 12px; }
+.detail_state { display: inline-flex; gap: 8px; align-items: center;
+                color: var(--color-text-muted); font-size: 12px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+         gap: 10px; }
+.stat { min-width: 0; padding: 10px 12px; border: 1px solid var(--color-border);
+        border-radius: 10px; background: var(--color-bg); }
+.stat span { display: block; color: var(--color-text-muted); font-size: 12px; }
+.stat b { display: block; font-size: 17px; font-weight: 600;
+          font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat b small { margin-left: 3px; color: var(--color-text-muted); font-size: 12px;
+                font-weight: 400; }
+.charts { display: grid; gap: 20px 28px;
+          grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); }
+.chart { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.chart_title { font-size: 13px; font-weight: 600; }
+.chart_note { color: var(--color-text-faint); font-size: 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--color-text-muted);
+          font-size: 12px; }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+.legend_dot { width: 9px; height: 9px; border-radius: 50%; }
+.legend_tick { width: 3px; height: 12px; border-radius: 2px; }
+/* A row per path: its word, then its marks on one scale; the row is the
+   marks' hit target and lifts under the pointer. */
+.plot, .bars { display: flex; flex-direction: column; }
+.plot_row, .bar_row, .plot_axis { display: grid; gap: 12px; align-items: center;
+        grid-template-columns: 88px minmax(0, 1fr); }
+.plot_row, .bar_row { min-height: 32px; border-radius: 6px; outline: none; }
+.plot_row:hover, .bar_row:hover, .plot_row:focus-visible, .bar_row:focus-visible {
+  background: color-mix(in srgb, var(--color-text) 5%, transparent); }
+.plot_label { overflow: hidden; color: var(--color-text); font-size: 12px;
+              text-align: right; white-space: nowrap; text-overflow: ellipsis; }
+.plot_track, .plot_ticks { position: relative; margin: 0 10px; }
+.plot_track { height: 32px; }
+.plot_grid { position: absolute; top: 0; bottom: 0; width: 1px;
+             background: var(--color-border); }
+.plot_span { position: absolute; top: 50%; height: 2px; margin-top: -1px;
+             background: var(--color-border-strong); }
+.plot_span.wash { height: 6px; margin-top: -3px; border-radius: 3px;
+                  background: color-mix(in srgb, var(--color-series-1) 35%, transparent); }
+.plot_dot { position: absolute; top: 50%; width: 9px; height: 9px; border-radius: 50%;
+            border: 2px solid var(--color-surface); transform: translate(-50%, -50%); }
+.plot_tick { position: absolute; top: 50%; width: 3px; height: 16px; border-radius: 2px;
+             transform: translate(-50%, -50%); }
+.plot_ticks { height: 16px; }
+.plot_ticks span { position: absolute; transform: translateX(-50%);
+                   color: var(--color-text-muted); font-family: var(--font-mono);
+                   font-size: 11px; }
+.bar_track { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.bar { flex: none; height: 14px; border-radius: 0 4px 4px 0;
+       background: var(--color-series-1); }
+.bar_value { color: var(--color-text-muted); font-family: var(--font-mono);
+             font-size: 12px; white-space: nowrap; }
+/* The heartbeats' line: the ms ticks at the left, the line over its grid. */
+.line_chart { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px;
+              height: 96px; padding: 6px 0; }
+.line_axis, .line_plot { position: relative; }
+.line_plot { margin-right: 8px; }
+.line_axis span { position: absolute; right: 0; transform: translateY(-50%);
+                  color: var(--color-text-muted); font-family: var(--font-mono);
+                  font-size: 11px; white-space: nowrap; }
+.line_grid { position: absolute; left: 0; right: 0; height: 1px;
+             background: var(--color-border); }
+.line_plot svg { position: absolute; inset: 0; width: 100%; height: 100%;
+                 overflow: visible; }
+.line_path { fill: none; stroke: var(--color-series-1); stroke-width: 2;
+             stroke-linejoin: round; stroke-linecap: round;
+             vector-effect: non-scaling-stroke; }
+.line_hair { position: absolute; top: 0; bottom: 0; width: 1px;
+             background: var(--color-border-strong); }
+.line_hair[hidden] { display: none; }
+/* A table in its own box, which scrolls sideways where its card is narrower. */
+.table_wrap { min-width: 0; overflow-x: auto; }
+.data_table { width: 100%; border-collapse: collapse; font-size: 13px;
+              font-variant-numeric: tabular-nums; }
+.data_table th { padding: 6px 10px; border-bottom: 1px solid var(--color-border);
+                 color: var(--color-text-muted); font-size: 12px; font-weight: 500;
+                 text-align: left; white-space: nowrap; }
+.data_table td { padding: 8px 10px; border-bottom: 1px solid var(--color-border);
+                 white-space: nowrap; }
+.data_table tr:last-child td { border-bottom: none; }
+.data_table .num { text-align: right; }
+.data_table th small { display: block; color: var(--color-text-faint); font-size: 11px;
+                       font-weight: 400; }
+.result, .fit { display: inline-flex; gap: 6px; align-items: center; }
+.fit small { color: var(--color-text-faint); font-family: var(--font-mono);
+             font-size: 11px; }
+/* The test: what it measures, the traffic and Start test, then the bars of a
+   test that runs and the last test's results. */
+.test_bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.test_bar > .sub { flex: 1 1 240px; }
+.test_controls { display: flex; gap: 8px; align-items: center; margin-left: auto; }
+.test_controls button { display: inline-flex; gap: 8px; align-items: center; }
+.picker.test_traffic { flex: none; min-width: 150px; }
+.test_progress { display: flex; flex-direction: column; gap: 6px; }
+.progress_row { display: grid; grid-template-columns: 88px minmax(0, 1fr) 72px; gap: 10px;
+                align-items: center; font-size: 12.5px; }
+.progress_track { height: 6px; overflow: hidden; border-radius: 999px;
+                  background: var(--color-elevated); }
+.progress_track i { display: block; height: 100%; border-radius: 999px;
+                    background: var(--color-accent); }
+.test_results { display: flex; flex-direction: column; gap: 18px; }
+/* The charts' one tooltip: a value strong after its series' line key. */
+.chart_tip { position: fixed; z-index: 35; padding: 6px 10px; pointer-events: none;
+             border: 1px solid var(--color-border-strong); border-radius: 8px;
+             background: var(--color-elevated); color: var(--color-text-muted);
+             font-size: 12px; white-space: nowrap;
+             box-shadow: 0 10px 24px -12px var(--color-shadow); }
+.chart_tip[hidden] { display: none; }
+.tip_line { display: flex; gap: 6px; align-items: center; }
+.tip_line i { width: 10px; height: 2px; border-radius: 1px; }
+.tip_line b { color: var(--color-text); font-weight: 600;
+              font-variant-numeric: tabular-nums; }

@@ -124,6 +124,8 @@ CLIENT_MD_WORDS = {
     "ui.job.forwarding": "Forwarding…",
     "ui.job.switching": "Switching tools…",
     "ui.job.opening": "Opening…",
+    "ui.job.testing": "Testing…",
+    "ui.job.updating": "Updating…",
 }
 # The Chinese column of client.md's Hubs table.
 CLIENT_MD_CHINESE = {
@@ -512,7 +514,7 @@ def test_the_window_is_a_sidebar_beside_a_content_that_fills_the_width():
 
 
 def test_a_hub_row_carries_no_target_radio_and_names_the_hub_the_tools_use():
-    body = PAGE_JS.split("function hubRow(hub, isOtherNetworkInUse)")[1].split("\n}")[0]
+    body = body_of("hubRow")
 
     assert "radio" not in PAGE_JS
     assert "ui.hub_exit" not in EN_WORDS
@@ -522,7 +524,7 @@ def test_a_hub_row_carries_no_target_radio_and_names_the_hub_the_tools_use():
 
 def test_a_connected_hub_row_shows_its_way_in_and_its_round_trip_as_tags():
     tags = PAGE_JS.split("function hubTags(hub)")[1].split("\n}")[0]
-    row = PAGE_JS.split("function hubRow(hub, isOtherNetworkInUse)")[1].split("\n}")[0]
+    row = body_of("hubRow")
 
     assert "hub.connection !== 'connected'" in tags
     assert "t('ui.state.rtt', { ms: Math.round(hub.rtt_ms) })" in tags
@@ -564,8 +566,9 @@ def test_every_action_names_the_entrys_hub():
 
 
 def test_leaving_a_text_field_lets_a_held_state_draw():
-    # The join link, the login pair, and the mount path.
-    assert PAGE_JS.count("onblur = settle;") == 3
+    # The join link; the login pair and the mount path stand in a dialog,
+    # which holds every redraw until it closes.
+    assert PAGE_JS.count("onblur = settle;") == 1
 
 
 def test_one_tab_per_service_type():
@@ -949,31 +952,35 @@ def test_a_redraw_the_person_caused_always_happens():
     assert PAGE_JS.count("settle();") >= 2
 
 
-def test_a_sent_mount_keeps_its_form_until_the_share_is_mounted():
+def test_a_sent_mount_keeps_its_stage_until_the_share_is_mounted():
     button = body_of("mountButton")
     assert "staged.password = '';" not in PAGE_JS
     assert "delete fileStaged[serviceKey(entry)];" not in button
     assert "button.onclick = () => sendFileMount(entry, staged);" in button
-    sent = body_of("sendFileMount")
-    assert "staged.is_open = false;\n  staged.is_sent = true;" in sent
+    assert "staged.is_sent = true;" in body_of("sendFileMount")
     files = body_of("drawFileEntry")
     assert (
         "if (record && record.is_attached && !entry.job && fileStaged[key]\n"
-        "    && fileStaged[key].is_sent && !fileStaged[key].is_open) {\n"
+        "    && fileStaged[key].is_sent) {\n"
         "    delete fileStaged[key];" in files
     )
 
 
-def test_the_files_form_has_save_and_cancel_and_the_button_says_configure():
-    form = body_of("drawFileForm")
-    assert "save.textContent = t('ui.save');" in form
-    assert "cancel.textContent = t('ui.cancel');" in form
-    assert "cancel.onclick = () => { cancelFileForm(key); redraw(); };" in form
-    assert "staged.before = null;" in form
-    assert "Object.assign({}, staged.before, { is_open: false })" in body_of(
-        "cancelFileForm"
+def test_the_files_dialog_has_save_and_cancel_and_the_button_says_configure():
+    dialog = body_of("openFileDialog")
+    assert dialog.index("save.textContent = t('ui.save');") < dialog.index(
+        "cancel.textContent = t('ui.cancel');"
     )
-    assert "t('ui.configure')" in body_of("drawFileEntry")
+    assert "cancel.onclick = close;" in dialog
+    assert "fileStaged[key] = stage;" in dialog
+    assert "modal.classList.toggle('dirty', JSON.stringify(draft) !== opened);" in (
+        dialog
+    )
+    files = body_of("drawFileEntry")
+    assert "config.onclick = () => openFileDialog(entry, record);" in files
+    for gone in ("drawFileForm", "openFileForm", "cancelFileForm", "setReasonLine"):
+        assert gone not in PAGE_JS, gone
+    assert "t('ui.configure')" in files
     assert "t('ui.configure')" in body_of("drawAiEntry")
     assert "ui.config'" not in PAGE_JS
     assert "ui.config" not in EN_WORDS
@@ -984,9 +991,7 @@ def test_the_files_form_has_save_and_cancel_and_the_button_says_configure():
 def test_the_reason_line_follows_the_mount_button():
     reason = body_of("mountReason")
     assert "if (!mount.disabled || entryWork(hub, entry)) return '';" in reason
-    files = body_of("drawFileEntry")
-    assert "setReasonLine(row, mountReason(hub, entry, record, mount));" in files
-    assert "if (line) line.remove();" in body_of("setReasonLine")
+    assert "mountReason(hub, entry, record, mount), extras," in body_of("drawFileEntry")
 
 
 def test_the_page_offers_no_reassurance_prose():
@@ -1287,7 +1292,7 @@ def test_the_hub_dot_follows_the_colour_table():
     tone = body_of("hubTone")
     assert (
         "if (jobs.is_refreshing || jobs.is_leaving || jobs.overlay_job\n"
-        "    || jobs.is_opening_panel) return 'pulse';" in tone
+        "    || jobs.is_opening_panel || jobs.is_testing) return 'pulse';" in tone
     )
     assert "if (hub.connection === 'connecting') return 'pulse';" in tone
     assert "if (hub.connection === 'connected') return 'ok';" in tone
@@ -1359,15 +1364,22 @@ def test_a_failed_job_is_worded_on_its_rows_error_line():
 
 def test_a_hub_row_draws_its_word_its_network_line_and_its_controls_in_order():
     row = body_of("hubRow")
-    assert row.index("overlayPicker(hub)") < row.index(
-        "overlayButton(hub, isOtherNetworkInUse)"
-    )
-    assert row.index("overlayButton(hub, isOtherNetworkInUse)") < row.index(
-        "t('ui.reconnect')"
-    )
-    assert row.index("t('ui.reconnect')") < row.rindex("leaveButton(hub)")
+    controls = [
+        row.index(control)
+        for control in (
+            "panelButton(hub)",
+            "t('ui.reconnect')",
+            "detailsButton(hub)",
+            "configButton(hub)",
+            "actions.push(leaveButton(hub));",
+        )
+    ]
+    assert controls == sorted(controls)
     assert "if (hub.connection === 'replaced') {" in row
     assert "if (hub.is_exit) extras.push(noteLine(t('ui.hub_is_exit')));" in row
+    assert "extras.push(overlayLine(hub));" in row
+    for gone in ("overlayButton", "overlayPicker"):
+        assert gone not in PAGE_JS, gone
     word = body_of("hubWord")
     assert "if (jobs.is_leaving) return t('ui.job.leaving');" in word
     assert "if (jobs.is_refreshing) return t('ui.job.refreshing');" in word
@@ -1399,32 +1411,121 @@ def test_leave_arms_on_the_first_press_and_shows_its_job():
     assert "confirm(" not in PAGE_JS
 
 
-def test_the_network_button_is_connect_cancel_or_disconnect():
-    button = body_of("overlayButton")
-    assert (
-        "if (jobs.overlay_job === 'disconnecting') return jobButton('', 'disconnecting');"
-        in (button)
+def run_hub_save(hub: dict, changes: dict) -> list:
+    """The page's own savedHubConfig and saveHubConfig, run in node on a
+    hub's dialog with the changes made, returning every request Save sends."""
+    import json
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("no node to run the page's script")
+    script = "\n".join(
+        [
+            "const sent = [];",
+            "const send = async (path, body) => { sent.push([path, body]); };",
+            "const hubKey = (hub) => hub.hub_id;",
+            body_of("chosenEngine"),
+            body_of("savedHubConfig"),
+            "async " + body_of("saveHubConfig"),
+            "const hub = " + json.dumps(hub) + ";",
+            "const saved = savedHubConfig(hub);",
+            "const draft = Object.assign(JSON.parse(JSON.stringify(saved)), "
+            + json.dumps(changes)
+            + ");",
+            "saveHubConfig(hub, saved, draft).then(() => "
+            "console.log(JSON.stringify(sent)));",
+        ]
     )
-    assert "send('/api/overlay/cancel', { hub_id: key })" in button
-    assert "send('/api/overlay/disconnect', { hub_id: key })" in button
-    assert "send('/api/overlay/connect', { hub_id: key })" in button
+    result = subprocess.run(
+        [node, "-e", script], capture_output=True, text=True, timeout=30
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+SAVE_HUB = {
+    "hub_id": "h1",
+    "jobs": {},
+    "paths": [
+        {"path": "lan", "is_enabled": True},
+        {"path": "direct", "is_enabled": True},
+    ],
+    "overlay": {
+        "network": "netbird",
+        "networks": [{"provider": "netbird"}, {"provider": "easytier"}],
+        "state": "off",
+        "is_auto_connect": False,
+    },
+}
+
+
+@pytest.mark.parametrize(
+    "state, job, is_connected, route",
+    [
+        ("off", "", True, "/api/overlay/connect"),
+        ("off", "connecting", False, "/api/overlay/cancel"),
+        ("on", "", False, "/api/overlay/disconnect"),
+    ],
+)
+def test_save_sends_connect_cancel_or_disconnect_as_the_step_it_asks_for(
+    state, job, is_connected, route
+):
+    hub = dict(
+        SAVE_HUB,
+        jobs={"overlay_job": job} if job else {},
+        overlay=dict(SAVE_HUB["overlay"], state=state),
+    )
+
+    assert run_hub_save(hub, {"is_connected": is_connected}) == [
+        [route, {"hub_id": "h1"}]
+    ]
     assert "/api/overlay/join" not in PAGE_JS and "/api/overlay/leave" not in PAGE_JS
 
 
-def test_the_picker_shows_with_two_networks_and_picks_only_while_off():
-    chooser = body_of("overlayPicker")
-    assert "if (networks.length < 2) return null;" in chooser
-    assert (
-        "const isLocked = overlay.state !== 'off' || !!(hub.jobs || {}).overlay_job"
-        in (chooser)
+def test_save_sends_the_switches_then_the_engine_then_connect():
+    sent = run_hub_save(
+        SAVE_HUB,
+        {
+            "paths": {"lan": True, "direct": False},
+            "is_auto_connect": True,
+            "network": "easytier",
+            "is_connected": True,
+        },
     )
-    assert "send('/api/overlay/pick', { hub_id: key, provider: provider });" in chooser
+
+    assert sent == [
+        [
+            "/api/hub/config",
+            {
+                "hub_id": "h1",
+                "paths": {"lan": True, "direct": False},
+                "is_auto_connect": True,
+            },
+        ],
+        ["/api/overlay/pick", {"hub_id": "h1", "provider": "easytier"}],
+        ["/api/overlay/connect", {"hub_id": "h1"}],
+    ]
+    assert run_hub_save(SAVE_HUB, {}) == []
 
 
-def test_a_hub_with_one_network_names_that_engine_on_its_line():
+def test_the_picker_shows_with_two_networks_and_picks_only_while_off():
+    chooser = body_of("enginePicker")
+    assert "if (networks.length < 2) return engineTitle(chosenEngine(hub));" in chooser
+    assert "const isLocked = overlay.state !== 'off' || !!jobs.overlay_job" in chooser
+
+
+def test_the_network_line_names_the_engine_it_runs_on():
     line = body_of("overlayLine")
-    assert "const name = networks.length === 1" in line
+    assert "const name = t('ui.overlay') + ' ' + engineTitle(chosenEngine(hub));" in (
+        line
+    )
     assert "t('ui.overlay.' + state, { address: overlay.address || '' })" in line
+    assert (
+        "return overlay.network || ((overlay.networks || [])[0] || {}).provider || '';"
+        in body_of("chosenEngine")
+    )
 
 
 def test_a_disabled_network_button_says_why():
@@ -1436,8 +1537,8 @@ def test_a_disabled_network_button_says_why():
 
 
 def run_hub_row(hub: dict) -> dict:
-    """The page's own hubRow and overlayReason, run in node with the row's
-    pieces stubbed, returning what the row is drawn with."""
+    """The page's own hubRow and hubTags, run in node with the row's pieces
+    stubbed, returning what the row is drawn with."""
     import json
     import shutil
     import subprocess
@@ -1455,10 +1556,9 @@ def run_hub_row(hub: dict) -> dict:
             "const wordError = (error) => error.code;",
             "const overlayLine = () => 'network line';",
             "const overlayStage = () => '';",
-            "const overlayPicker = () => null;",
-            "const overlayButton = (hub) => ({name: 'network button',",
-            "  disabled: hub.connection === 'disabled'});",
             "const panelButton = () => ({name: 'panel'});",
+            "const detailsButton = () => ({name: 'details'});",
+            "const configButton = () => ({name: 'configure'});",
             "const leaveButton = () => ({name: 'leave'});",
             "const isLeaveOnly = () => false;",
             "const hubKey = (hub) => hub.hub_id || hub.binding_id;",
@@ -1466,13 +1566,8 @@ def run_hub_row(hub: dict) -> dict:
             "const hubName = (hub) => hub.hub_name;",
             "const hubWord = () => 'connected';",
             "const rowElement = (options) => options;",
-            "function hubTags(hub)" + function_body("function hubTags(hub)") + "\n}",
-            "function hubRow(hub, isOtherNetworkInUse)"
-            + function_body("function hubRow(hub, isOtherNetworkInUse)")
-            + "\n}",
-            "function overlayReason(hub, isOtherNetworkInUse)"
-            + function_body("function overlayReason(hub, isOtherNetworkInUse)")
-            + "\n}",
+            body_of("hubTags"),
+            body_of("hubRow"),
             "const row = hubRow(" + json.dumps(hub) + ");",
             "console.log(JSON.stringify({extras: row.extras, reason: row.reason,",
             "  actions: row.actions.map((action) => action.name),",
@@ -1656,7 +1751,11 @@ def test_a_hub_that_publishes_no_network_draws_no_network_line():
         dict(HUB_ROW, overlay={"networks": [], "state": "off", "error": None})
     )
 
-    assert (row["extras"], row["reason"], row["actions"]) == ([], "", ["leave"])
+    assert (row["extras"], row["reason"], row["actions"]) == (
+        [],
+        "",
+        ["details", "configure", "leave"],
+    )
 
 
 @pytest.mark.parametrize(
@@ -1674,26 +1773,33 @@ def test_only_a_connected_hub_row_carries_its_tags(changes, tags, word):
     assert (row["tags"], row["word"]) == (tags, word)
 
 
-def test_a_hub_that_publishes_a_network_draws_its_line_and_button():
+def test_a_hub_that_publishes_a_network_draws_its_line_and_no_button():
     row = run_hub_row(
         dict(HUB_ROW, overlay={"networks": [{"provider": "netbird"}], "state": "off"})
     )
 
     assert row["extras"] == ["network line"]
-    assert row["actions"] == ["network button", "leave"]
+    assert row["actions"] == ["details", "configure", "leave"]
+
+
+def test_a_hub_that_allows_the_panel_offers_it_first():
+    row = run_hub_row(dict(HUB_ROW, is_panel_allowed=True, overlay={"networks": []}))
+
+    assert row["actions"] == ["panel", "details", "configure", "leave"]
 
 
 def test_a_disabled_hub_with_no_network_still_says_it_is_switched_off():
     row = run_hub_row(dict(HUB_ROW, connection="disabled", overlay={"networks": []}))
 
     assert row["reason"] == "ui.reason.disabled"
-    assert row["actions"] == ["leave"]
+    assert row["actions"] == ["details", "configure", "leave"]
 
 
-def run_hubs_page(hubs: list) -> list:
-    """The page's own drawHubs, hubRow, overlayButton and overlayReason, run
-    in node with the English catalog, returning each row's network button
-    and reason."""
+def run_hub_dialog(hubs: list, index: int) -> list:
+    """The page's own openHubConfigDialog, savedHubConfig, isNetworkInUse and
+    overlayReason, run in node with the English catalog on one hub of the
+    list, returning each line of the dialog: its switch's label, whether it
+    is on, whether it is disabled, and its reason."""
     import json
     import shutil
     import subprocess
@@ -1704,59 +1810,39 @@ def run_hubs_page(hubs: list) -> list:
     script = "\n".join(
         [
             "const CATALOG = " + json.dumps(EN_WORDS) + ";",
-            "function fill(template, params)"
-            + function_body("function fill(template, params)")
-            + "\n}",
+            body_of("fill"),
             "const t = (key, params) => fill(CATALOG[key] || key, params);",
             "const hasWord = (key) => CATALOG[key] !== undefined;",
             "const DETAIL_CODES = [];",
             "const OVERLAY_TITLES = {};",
-            "function wordCode(code, params)"
-            + function_body("function wordCode(code, params)")
-            + "\n}",
-            "const element = () => ({children: [], disabled: false,",
+            body_of("wordCode"),
+            "const element = () => ({children: [], classList: {toggle() {}},",
             "  appendChild(child) { this.children.push(child); }});",
             "const document = {createElement: element,",
             "  createTextNode: (text) => text};",
-            "const send = () => {};",
-            "const spinner = () => 'spin';",
-            "const noticeLine = () => null;",
-            "const joinRow = () => null;",
-            "const noteLine = (text) => text;",
-            "const reasonLine = (text) => text;",
-            "const errorLine = (text) => text;",
-            "const wordError = (error) => error.code;",
-            "const overlayLine = () => 'network line';",
-            "const overlayStage = () => '';",
-            "const overlayPicker = () => null;",
-            "const panelButton = () => ({name: 'panel'});",
-            "const leaveButton = () => ({name: 'leave'});",
-            "const isLeaveOnly = () => false;",
+            "const clearChildren = (node) => { node.children = []; };",
+            "const sectionLabel = (text) => ({label: text});",
+            "const flagSwitch = (label, isOn, isEnabled) =>",
+            "  ({label: label, is_on: isOn, is_disabled: !isEnabled});",
+            "const configLine = (control, beside, reason) =>",
+            "  ({control: control, reason: reason});",
+            "const enginePicker = () => 'picker';",
+            "const closeDialog = () => {};",
+            "const redraw = () => {};",
+            "let opened = null;",
+            "const openDialog = (overlay) => { opened = overlay; };",
             "const hubKey = (hub) => hub.hub_id;",
-            "const hubTone = () => 'ok';",
             "const hubName = (hub) => hub.hub_name;",
-            "const hubWord = () => 'connected';",
-            "const hubTags = () => null;",
-            "const rowElement = (options) => options;",
-            "function drawHubs(state)"
-            + function_body("function drawHubs(state)")
-            + "\n}",
-            "function hubRow(hub, isOtherNetworkInUse)"
-            + function_body("function hubRow(hub, isOtherNetworkInUse)")
-            + "\n}",
-            "function isNetworkInUse(hub)"
-            + function_body("function isNetworkInUse(hub)")
-            + "\n}",
-            "function overlayButton(hub, isOtherNetworkInUse)"
-            + function_body("function overlayButton(hub, isOtherNetworkInUse)")
-            + "\n}",
-            "function overlayReason(hub, isOtherNetworkInUse)"
-            + function_body("function overlayReason(hub, isOtherNetworkInUse)")
-            + "\n}",
-            "const card = drawHubs({hubs: " + json.dumps(hubs) + "});",
-            "console.log(JSON.stringify(card.children.filter((row) => row)",
-            "  .map((row) => ({button: row.actions[0].textContent,",
-            "    is_disabled: row.actions[0].disabled, reason: row.reason}))));",
+            body_of("chosenEngine"),
+            body_of("savedHubConfig"),
+            body_of("isNetworkInUse"),
+            body_of("overlayReason"),
+            body_of("openHubConfigDialog"),
+            "const hubs = " + json.dumps(hubs) + ";",
+            f"openHubConfigDialog(hubs[{index}], hubs);",
+            "console.log(JSON.stringify(opened.children[0].children",
+            "  .filter((line) => line.control).map((line) => [line.control.label,",
+            "    line.control.is_on, line.control.is_disabled, line.reason])));",
         ]
     )
     result = subprocess.run(
@@ -1766,40 +1852,65 @@ def run_hubs_page(hubs: list) -> list:
     return json.loads(result.stdout)
 
 
-def network_hub(hub_id: str, state: str, job: str = "") -> dict:
-    """A connected hub row that publishes one EasyTier network."""
+def network_hub(hub_id: str, state: str, job: str = "", **overlay) -> dict:
+    """A connected hub that publishes one EasyTier network, reached on LAN."""
     return dict(
         HUB_ROW,
         hub_id=hub_id,
+        hub_name=hub_id,
         jobs={"overlay_job": job} if job else {},
-        overlay={
-            "network": "easytier",
-            "networks": [{"provider": "easytier", "network": hub_id + "-net"}],
-            "state": state,
-            "error": None,
-        },
+        paths=[{"path": "lan", "address": "192.168.1.10:8443", "is_enabled": True}],
+        overlay=dict(
+            {
+                "network": "easytier",
+                "networks": [{"provider": "easytier", "network": hub_id + "-net"}],
+                "state": state,
+                "error": None,
+            },
+            **overlay,
+        ),
     )
 
 
 @pytest.mark.parametrize("state, job", [("on", ""), ("off", "connecting")])
 def test_connect_on_another_hub_is_disabled_while_one_network_is_not_off(state, job):
-    rows = run_hubs_page([network_hub("h1", state, job), network_hub("h2", "off")])
+    hubs = [network_hub("h1", state, job), network_hub("h2", "off")]
 
-    assert rows[0]["is_disabled"] is False
-    assert rows[1] == {
-        "button": "Connect",
-        "is_disabled": True,
-        "reason": EN_WORDS["code.overlay_other_network"].replace("{network}", "h2-net"),
-    }
+    assert run_hub_dialog(hubs, 0)[1] == ["Connect", True, False, ""]
+    assert run_hub_dialog(hubs, 1)[1] == [
+        "Connect",
+        False,
+        True,
+        EN_WORDS["code.overlay_other_network"].replace("{network}", "h2-net"),
+    ]
 
 
 def test_connect_is_enabled_on_every_hub_while_every_network_is_off():
-    rows = run_hubs_page([network_hub("h1", "off"), network_hub("h2", "off")])
+    hubs = [network_hub("h1", "off"), network_hub("h2", "off")]
 
-    assert [(row["is_disabled"], row["reason"]) for row in rows] == [
-        (False, ""),
-        (False, ""),
+    assert [run_hub_dialog(hubs, index)[1] for index in (0, 1)] == [
+        ["Connect", False, False, ""],
+        ["Connect", False, False, ""],
     ]
+
+
+def test_the_last_path_on_and_connect_at_start_held_elsewhere_say_why():
+    hubs = [
+        network_hub("h1", "off", is_auto_connect=True),
+        network_hub("h2", "off"),
+    ]
+
+    lines = run_hub_dialog(hubs, 1)
+
+    assert lines[0] == ["LAN", True, True, EN_WORDS["ui.reason.last_path"]]
+    assert lines[2] == [
+        "Connect at start",
+        False,
+        True,
+        EN_WORDS["ui.reason.auto_connect_other"].replace("{hub}", "h1"),
+    ]
+    assert run_hub_dialog(hubs, 0)[2] == ["Connect at start", True, False, ""]
+    assert EN_WORDS["code.overlay_auto_connect_other"]
 
 
 def test_the_join_button_shows_joining_and_a_refusal_under_the_input():
@@ -1821,14 +1932,13 @@ def test_a_notice_stands_above_the_hubs_with_a_close_button():
     assert "close.onclick = () => send('/api/notice/close', { id: notice.id });" in line
 
 
-def test_the_network_line_reads_on_or_off_and_a_connect_is_its_job():
+def test_the_network_line_reads_on_or_off_and_a_step_is_its_job():
     line = body_of("overlayLine")
-    assert "jobs.overlay_job === 'connecting' ? t('ui.job.connecting')" in line
+    assert "const word = jobs.overlay_job ? t('ui.job.' + jobs.overlay_job)" in line
     assert "t('ui.overlay.' + state, { address: overlay.address || '' })" in line
     stage = body_of("overlayStage")
     assert "if (overlay.stage !== 'login') return '';" in stage
     assert "t('ui.reason.console_waiting')" in stage
-    assert "if (jobs.overlay_job === 'connecting') {" in body_of("overlayButton")
     for gone in ("stage_clock", "stage_since", "ui.stage.hub", "ui.overlay.connecting"):
         assert gone not in PAGE_JS
     for language in CLIENT_LANGUAGES:
@@ -1844,7 +1954,7 @@ def test_every_entry_is_one_row_with_its_provider_line():
 
 
 def test_a_folder_share_entry_s_row_names_its_account():
-    assert "fileTitle(entry));" in body_of("drawFileEntry")
+    assert "fileTitle(entry)));" in body_of("drawFileEntry")
     title = body_of("fileTitle")
     assert "const account = (entry.payload || {}).account || '';" in title
     assert "account ? entry.title + ' (' + account + ')' : entry.title" in title
@@ -1869,7 +1979,6 @@ def test_the_hub_row_says_the_way_in_and_offers_the_panel():
     assert "  return t('ui.state.' + connection);\n}" in word
     row = body_of("hubRow")
     assert "if (hub.is_panel_allowed) actions.push(panelButton(hub));" in row
-    assert row.index("actions.push(network);") < row.index("panelButton(hub)")
     assert row.index("panelButton(hub)") < row.index("actions.push(leaveButton(hub));")
     panel = body_of("panelButton")
     assert "jobs.is_opening_panel ? 'opening' : ''" in panel
@@ -1902,12 +2011,14 @@ def test_the_ai_row_shows_its_forward_and_that_the_tools_need_the_client():
 
 
 def test_after_a_refused_login_save_mounts_at_once():
-    files = body_of("drawFileEntry")
-    assert "const onSave = isLoginRefused(entry, record) && !entry.job" in files
-    assert "? () => sendFileLogin(entry, record, staged) : null;" in files
-    form = body_of("drawFileForm")
-    assert "if (onSave && isMountFormFilled(staged, entry)) { onSave(); return; }" in (
-        form
+    dialog = body_of("openFileDialog")
+    assert "if (!isMountFormFilled(draft, entry)) return;" in dialog
+    assert (
+        "if (isLoginRefused(entry, record) && !entry.job) "
+        "sendFileLogin(entry, record, stage);" in dialog
+    )
+    assert "button.onclick = () => openFileDialog(entry, record);" in body_of(
+        "mountButton"
     )
     refused = body_of("isLoginRefused")
     assert "!!entry.is_declared && !!record" in refused
@@ -1998,7 +2109,9 @@ def test_a_machines_share_mounts_at_the_first_press_and_a_declared_one_waits():
     )
     assert "{ action: 'mount', hub_id: entry.hub_id, id: entry.id, path: '' }" in button
     assert "!isMountFormFilled(staged, entry)" in button
-    assert "!isMountFormFilled(staged, entry)" in body_of("drawFileEntry")
+    assert "save.disabled = !isMountFormFilled(draft, entry);" in body_of(
+        "openFileDialog"
+    )
     assert "return !entry.is_declared || !!staged.username;" in body_of(
         "isMountFormFilled"
     )
@@ -2021,26 +2134,24 @@ def test_a_machines_share_mounts_at_the_first_press_and_a_declared_one_waits():
         assert gone not in EN_WORDS, gone
 
 
-def test_the_form_holds_the_place_and_a_declared_shares_login():
-    form = body_of("drawFileForm")
-    assert form.index("if (entry.is_declared) {") < form.index("['username',")
-    assert "form.appendChild(driveLetterLine(staged, state, entry));" in form
-    assert "form.appendChild(mountPathLine(staged, changed));" in form
-    assert "line.appendChild(userList(input, users, 'users_' + key));" in form
+def test_the_dialog_holds_the_place_and_a_declared_shares_login():
+    dialog = body_of("openFileDialog")
+    assert dialog.index("if (entry.is_declared) {") < dialog.index("['username',")
+    assert "modal.appendChild(driveLetterLine(draft, state, refresh));" in dialog
+    assert "modal.appendChild(mountPathLine(draft, refresh, render));" in dialog
+    assert "line.appendChild(userList(input, users, 'users_' + key));" in dialog
     users = body_of("userList")
     assert "document.createElement('datalist')" in users
     assert "option.value = user;" in users
-    opened = body_of("openFileForm")
     assert (
         "path: record && record.path ? record.path : (entry.mount_default || ''),"
-        in (opened)
+        in dialog
     )
-    drive = body_of("driveLetterLine")
     assert (
-        "staged.path = staged.path || entry.mount_default || (letters[0] || '');"
-        in (drive)
+        "if (isDriveLetter && !draft.path) "
+        "draft.path = (state.mount_location_choices || [])[0] || '';" in dialog
     )
-    assert "t('ui.mount_drive_caption')" in drive
+    assert "t('ui.mount_drive_caption')" in body_of("driveLetterLine")
 
 
 def test_a_mounted_share_on_a_mac_names_the_server_the_finder_lists_it_under():
@@ -2599,6 +2710,162 @@ def test_no_session_taken_handling_is_left():
 # --- the settings page ---
 
 
+# The words of client.md's table of round results: English, Chinese.
+PATH_RESULT_WORDS = {
+    "closed": ("Handshake completed, closed", "握手完成，已关闭"),
+    "no_answer": ("No answer in 10 s", "10 秒没有回应"),
+    "refused": ("Refused", "拒绝连接"),
+    "overlay_off": ("Virtual network off", "虚拟网没连"),
+    "switched_off": ("Switched off in Configure", "已在配置里关闭"),
+}
+
+
+def test_every_round_result_has_the_words_of_client_md():
+    listed = PAGE_JS.split("const PATH_RESULTS = [")[1].split("];")[0]
+    assert re.findall(r"'([a-z_]+)'", listed) == ["won"] + list(PATH_RESULT_WORDS)
+    for result, (english, chinese) in PATH_RESULT_WORDS.items():
+        assert EN_WORDS["ui.path_result." + result] == english
+        assert CATALOGS["zh-CN"]["ui.path_result." + result] == chinese
+    won = [
+        (
+            CATALOGS[language]["ui.path_result.won"],
+            CATALOGS[language]["ui.path_result.won_tag"],
+        )
+        for language in ("en", "zh-CN")
+    ]
+    assert won == [("Handshake completed", "won"), ("握手完成", "胜出")]
+    assert (
+        "if (result === 'won') mark.appendChild(badge(t('ui.path_result.won_tag')));"
+        in (body_of("resultMark"))
+    )
+
+
+def run_grades(cases: list) -> list:
+    """The page's own grade and worseFit, run in node on [value, bounds name,
+    is higher better] cases and on pairs of fits, returning each answer."""
+    import json
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("no node to run the page's script")
+    constants = "\n".join(
+        f"const {name} = " + PAGE_JS.split(f"const {name} = ")[1].split(";\n")[0] + ";"
+        for name in (
+            "FIT_TERMINAL_P95_MS",
+            "FIT_WEB_P95_MS",
+            "FIT_WEB_DOWN_MBPS",
+            "FIT_DESKTOP_DOWN_MBPS",
+            "FIT_DESKTOP_LOADED_MS",
+            "FIT_FILES_DOWN_MBPS",
+            "FIT_GRADES",
+        )
+    )
+    script = "\n".join(
+        [
+            constants,
+            body_of("grade"),
+            body_of("worseFit"),
+            "const cases = " + json.dumps(cases) + ";",
+            "console.log(JSON.stringify(cases.map((each) => each.length === 3",
+            "  ? grade(each[0], eval(each[1]), each[2]) : worseFit(each[0], each[1]))));",
+        ]
+    )
+    result = subprocess.run(
+        [node, "-e", script], capture_output=True, text=True, timeout=30
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def test_each_use_is_graded_by_the_bounds_of_client_md():
+    cases = [
+        [100, "FIT_TERMINAL_P95_MS", False],
+        [101, "FIT_TERMINAL_P95_MS", False],
+        [250, "FIT_TERMINAL_P95_MS", False],
+        [251, "FIT_TERMINAL_P95_MS", False],
+        [80, "FIT_WEB_P95_MS", False],
+        [200, "FIT_WEB_P95_MS", False],
+        [10, "FIT_WEB_DOWN_MBPS", True],
+        [3, "FIT_WEB_DOWN_MBPS", True],
+        [2.9, "FIT_WEB_DOWN_MBPS", True],
+        [20, "FIT_DESKTOP_DOWN_MBPS", True],
+        [8, "FIT_DESKTOP_DOWN_MBPS", True],
+        [120, "FIT_DESKTOP_LOADED_MS", False],
+        [300, "FIT_DESKTOP_LOADED_MS", False],
+        [50, "FIT_FILES_DOWN_MBPS", True],
+        [10, "FIT_FILES_DOWN_MBPS", True],
+        [9, "FIT_FILES_DOWN_MBPS", True],
+        [None, "FIT_FILES_DOWN_MBPS", True],
+        [["good", "a"], ["usable", "b"]],
+        [["poor", "a"], ["usable", "b"]],
+        [["usable", "a"], ["usable", "b"]],
+    ]
+
+    assert run_grades(cases) == [
+        "good",
+        "usable",
+        "usable",
+        "poor",
+        "good",
+        "usable",
+        "good",
+        "usable",
+        "poor",
+        "good",
+        "usable",
+        "good",
+        "usable",
+        "good",
+        "usable",
+        "poor",
+        "poor",
+        ["usable", "b"],
+        ["poor", "a"],
+        ["usable", "b"],
+    ]
+
+
+def test_details_is_reached_from_hubs_and_its_back_arrow_returns_there():
+    assert "return openTab === HUB_PAGE ? 'hubs' : '';" in body_of("backPage")
+    back = body_of("drawBack")
+    assert "back.hidden = !target;" in back
+    assert "label.textContent = tabTitle(target);" in back
+    assert "back.onclick = () => { openTab = target; redraw(); };" in back
+    assert 'id="back"' in PAGE_HTML
+    details = body_of("detailsButton")
+    assert "detailHub = hubKey(hub);" in details and "openTab = HUB_PAGE;" in details
+    assert "if (tab === HUB_PAGE) return hubName(detailHubOf(lastState) || {});" in (
+        body_of("tabTitle")
+    )
+
+
+def test_update_is_its_own_card_under_about_and_checks_before_it_updates():
+    settings = body_of("drawSettings")
+    cards = [
+        settings.index(line)
+        for line in (
+            "page.appendChild(aboutSection(state));",
+            "page.appendChild(updateCard(state));",
+            "page.appendChild(card);",
+        )
+    ]
+    assert cards == sorted(cards)
+    assert "card.appendChild(cardHeader(t('ui.settings_title')));" in settings
+    update = body_of("updateCard")
+    assert "card.appendChild(cardHeader(t('ui.update.title')));" in update
+    assert update.index("if (update.version) {") < update.index(
+        "send('/api/client/check', {})"
+    )
+    assert "button.onclick = () => send('/api/client/update', {});" in update
+    assert "button.appendChild(icon('refresh', 14));" in update
+    assert [
+        (EN_WORDS[key], CATALOGS["zh-CN"][key])
+        for key in ("ui.update.title", "ui.update.check", "ui.settings_title")
+    ] == [("Update", "更新"), ("Check for updates", "检查更新"), ("Settings", "设置")]
+
+
 def test_the_settings_card_carries_the_language_the_theme_and_the_ssh_switch():
     settings = body_of("drawSettings")
     assert settings.index("t('ui.language')") < settings.index("t('ui.theme')")
@@ -2618,8 +2885,10 @@ def test_the_settings_card_carries_the_language_the_theme_and_the_ssh_switch():
 
 def test_about_is_the_panels_card_of_two_groups_with_no_page_of_its_own():
     about = body_of("aboutSection")
-    assert "header.className = 'card_header';" in about
-    assert "document.createElement('h2')" in about
+    assert "card.appendChild(cardHeader(t('ui.about')));" in about
+    header = body_of("cardHeader")
+    assert "header.className = 'card_header';" in header
+    assert "document.createElement('h2')" in header
     groups = [
         about.index(f"t('{key}')")
         for key in ("ui.about_this_machine", "ui.about_carried")
@@ -2915,7 +3184,7 @@ def test_every_forms_button_row_is_one_row_at_the_bottom_right():
     """N54: Save and Cancel, Choose this folder: one style on every page."""
     actions = PAGE_CSS.split(".form_actions {")[1].split("}")[0]
     assert "justify-content: flex-end" in actions
-    assert PAGE_JS.count("actions.className = 'form_actions';") == 5
+    assert PAGE_JS.count("actions.className = 'form_actions';") == 8
     assert "actions.className = 'row';" not in PAGE_JS
     assert "actions.style.marginTop" not in PAGE_JS
 
@@ -3218,14 +3487,17 @@ def test_the_apps_page_lists_every_hubs_apps_and_their_web_and_port_entries():
     assert "if (tab === 'apps') return t('ui.panel_apps');" in body_of("tabTitle")
 
 
-def test_a_hubs_connection_is_drawn_on_the_hubs_page_alone():
+def test_a_hubs_connection_is_drawn_on_the_hubs_page_and_its_details_alone():
     drawers = [
         name
         for name in re.findall(r"\nfunction ([A-Za-z]+)\(", PAGE_JS)
         if re.search(r"(?<!function )(hubWord|hubTone)\(hub\)", body_of(name))
     ]
 
-    assert sorted(drawers) == ["hubRow", "hubTags", "tickCountdowns"]
+    assert sorted(drawers) == ["hubRow", "hubTags", "stateMark", "tickCountdowns"]
+    assert "detailCard(t('ui.details.connection'), stateMark(hub))" in body_of(
+        "connectionCard"
+    )
     assert "if (!isReachable(hub)) continue;" in body_of("kindTab")
     assert "if (!isReachable(hub)) continue;" in body_of("drawApps")
     assert "downRow" not in PAGE_JS
@@ -3299,15 +3571,9 @@ def run_file_row(entry: dict, records: list, hub=None, staged=None) -> dict:
             "const serviceAction = (type, body) => { sent.push([type, body]); };",
             "const redraw = () => {};",
             "const sendFileLogin = () => {};",
-            "const openFileForm = () => {};",
-            "const cancelFileForm = () => {};",
-            "const drawFileForm = (staged, state, entry, key, onSave, onChange) => {",
-            "  onChange();",
-            "  return element();",
-            "};",
+            "const openFileDialog = () => {};",
             "const drawMountRecord = (record) => ({textContent: record.path});",
             "const noteLine = (text) => ({textContent: text});",
-            "const setReasonLine = () => {};",
             "const fileTitle = (entry) => entry.title;",
             "function jobButton(label, job, className) {",
             "  const button = element();",
@@ -3419,9 +3685,9 @@ def test_open_waits_for_the_mount_and_is_held_while_the_row_works():
 UNMOUNT_MEDIA = ["file", {"action": "unmount", "hub_id": "h1", "record_id": "r1"}]
 
 
-@pytest.mark.parametrize("is_open", [False, True])
-def test_a_mounted_row_keeps_its_buttons_whatever_configure_holds(is_open):
-    staged = {"h1/share_media": {"is_open": is_open, "path": "/home/lab/elsewhere"}}
+@pytest.mark.parametrize("is_sent", [False, True])
+def test_a_mounted_row_keeps_its_buttons_whatever_configure_holds(is_sent):
+    staged = {"h1/share_media": {"is_sent": is_sent, "path": "/home/lab/elsewhere"}}
 
     row = run_file_row(MEDIA, [MEDIA_MOUNTED], staged=staged)
 
@@ -3433,9 +3699,9 @@ def test_a_mounted_row_keeps_its_buttons_whatever_configure_holds(is_open):
     assert row["actions"][0][3] == UNMOUNT_MEDIA
 
 
-def test_a_declared_shares_open_form_never_holds_its_unmount():
+def test_a_declared_shares_saved_stage_never_holds_its_unmount():
     declared = dict(MEDIA, is_declared=True)
-    staged = {"h1/share_media": {"is_open": True, "username": "", "path": "/x"}}
+    staged = {"h1/share_media": {"username": "", "path": "/x"}}
 
     row = run_file_row(declared, [MEDIA_MOUNTED], staged=staged)
 
@@ -3443,7 +3709,7 @@ def test_a_declared_shares_open_form_never_holds_its_unmount():
 
 
 def test_the_next_mount_takes_the_place_configure_saved():
-    staged = {"h1/share_media": {"is_open": False, "path": "/home/lab/elsewhere"}}
+    staged = {"h1/share_media": {"path": "/home/lab/elsewhere"}}
     detached = dict(MEDIA_MOUNTED, is_attached=False, state="detached")
 
     row = run_file_row(MEDIA, [detached], staged=staged)
