@@ -1428,11 +1428,14 @@ function usageCard(hub) {
 }
 
 // The bars of one view of Today's usage: each app as `<app> · <machine>`,
-// each path that carried any, or every feature.
+// or the app alone where the hub names no machine, each path that carried
+// any, or every feature.
 function usageRows(usage, view) {
   if (view === 'app') {
-    return (usage.apps || []).map((app) => (
-      { label: app.name + ' · ' + app.machine, value: Number(app.bytes) || 0 }));
+    return (usage.apps || []).map((app) => ({
+      label: app.machine ? app.name + ' · ' + app.machine : app.name,
+      value: Number(app.bytes) || 0,
+    }));
   }
   if (view === 'path') {
     const paths = usage.paths || {};

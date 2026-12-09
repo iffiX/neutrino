@@ -393,3 +393,33 @@ def test_a_reach_only_test_prints_each_paths_result(running, capsys):
 
     out = capsys.readouterr().out
     assert "Handshake completed, closed" in out and "p50" not in out
+
+
+def test_a_live_path_test_marks_what_it_did_not_measure_as_empty(running, capsys):
+    live = {
+        "traffic_mb": 10,
+        "round_trip_timeout_ms": 3000,
+        "started_at": 1000.0,
+        "finished_at": 1004.0,
+        "is_reach_only": False,
+        "paths": [
+            {
+                "path": "lan",
+                "result": "closed",
+                "handshake_ms": 1,
+                "rtt_p50_ms": 0.4,
+                "rtt_p95_ms": 0.5,
+                "rtt_p99_ms": 0.5,
+                "jitter_ms": 0.1,
+                "timeout_pct": 0,
+                "loaded_rtt_p95_ms": {"idle": 0.5},
+            }
+        ],
+    }
+    detailed(running, test=live)
+
+    assert hub.main_test("home") == 0
+
+    out = capsys.readouterr().out
+    assert "> 3000" not in out
+    assert out.splitlines()[-1].split()[-6:] == ["-", "-", "-", "-", "-", "-"]

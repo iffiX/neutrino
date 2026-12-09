@@ -3007,6 +3007,8 @@ def test_todays_usage_is_three_tabs_by_feature_first():
         "paths": {"lan": 4, "direct": 0, "sakurafrp": 1},
     }
     assert run_usage_rows(usage, "app") == [{"label": "Gitea · mini", "value": 5}]
+    nameless = dict(usage, apps=[{"name": "Wiki", "machine": "", "bytes": 3}])
+    assert run_usage_rows(nameless, "app") == [{"label": "Wiki", "value": 3}]
     assert run_usage_rows(usage, "path") == [
         {"label": "LAN", "value": 4},
         {"label": "SakuraFrp", "value": 1},

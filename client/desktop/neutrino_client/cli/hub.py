@@ -450,17 +450,17 @@ def _print_test(hub: dict, test: dict) -> None:
                 "",
                 title,
                 _ms(path.get("handshake_ms")),
-                _rtt(path.get("rtt_p50_ms"), limit),
-                _rtt(path.get("rtt_p95_ms"), limit),
-                _rtt(path.get("rtt_p99_ms"), limit),
+                _rtt(path, "rtt_p50_ms", limit),
+                _rtt(path, "rtt_p95_ms", limit),
+                _rtt(path, "rtt_p99_ms", limit),
                 _ms(path.get("jitter_ms")),
                 _unit(path.get("timeout_pct"), "%"),
                 _unit(path.get("down_mbps"), "Mbit/s"),
                 _unit(path.get("up_mbps"), "Mbit/s"),
                 _unit(path.get("down_loss_pct"), "%"),
                 _unit(path.get("up_loss_pct"), "%"),
-                _rtt(loaded.get("download"), limit),
-                _rtt(loaded.get("upload"), limit),
+                _rtt(loaded, "download", limit),
+                _rtt(loaded, "upload", limit),
             ]
         )
     width = len(header)
@@ -512,8 +512,15 @@ def _ms(value) -> str:
     return _unit(value, "ms")
 
 
-def _rtt(value, limit) -> str:
-    """A test's round-trip figure; one past the timeout, held as null, is ``> limit``."""
+def _rtt(figures: dict, key: str, limit) -> str:
+    """A test's round-trip figure.
+
+    ``> limit`` for one past the timeout, which the test holds as null, and
+    the empty mark for one the test did not measure.
+    """
+    if key not in figures:
+        return EMPTY_VALUE
+    value = figures[key]
     if value is None and _is_number(limit):
         return f"> {limit} ms"
     return _ms(value)
