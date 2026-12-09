@@ -45,6 +45,7 @@ class HubSessionTest {
     private val nanos = AtomicLong(0)
     private val lanUrl = "tcp://192.168.100.1:8443"
     private val directUrl = "tcp://100.72.4.1:8443"
+    private val relayUrl = "tcp://192.168.100.1:9443"
     private val lanNetwork = ChannelLocalNetwork(InetAddress.getByName("192.168.100.7"), 24)
 
     @After
@@ -105,6 +106,10 @@ class HubSessionTest {
         eventually("connected") { session.view.value.isConnected }
         assertTrue(hello.isNotEmpty())
         return dial
+    }
+
+    private fun candidatesOf(dial: JsonObject): List<Pair<String, String>> = (dial["candidates"] as JsonArray).map {
+        it.jsonObject["address"]!!.jsonPrimitive.content to it.jsonObject["path"]!!.jsonPrimitive.content
     }
 
     @Test
@@ -242,6 +247,38 @@ class HubSessionTest {
         assertEquals(listOf(lanUrl), store.get("b1")?.gatewayUrls)
         val report = fake.nextFrame("report")?.second ?: error("no report")
         assertEquals("h9", report["state_hash"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun aStatesServerAddressesAreKeptOnTheBinding() {
+        val (session, store) = session()
+        connected(session)
+        fake.nextFrame("report")
+        fake.frame(
+            "b1",
+            buildJsonObject {
+                put("type", "state")
+                put("hash", "h10")
+                put(
+                    "urls",
+                    buildJsonArray {
+                        add(lanUrl)
+                        add(relayUrl)
+                    },
+                )
+                put("ssh_relay_url", relayUrl)
+            },
+        )
+        eventually("kept") { store.get("b1")?.sshRelayUrl == relayUrl }
+        val dial = fake.nextCommand("dial") ?: error("no dial")
+        assertTrue(candidatesOf(dial).contains(relayUrl to "ssh_relay"))
+    }
+
+    @Test
+    fun aRelayAddressTheBindingKeepsIsRankedBeforeAnyState() {
+        session(binding = Samples.binding.copy(gatewayUrls = listOf(lanUrl, relayUrl), sshRelayUrl = relayUrl))
+        val dial = fake.nextCommand("dial") ?: error("no dial")
+        assertTrue(candidatesOf(dial).contains(relayUrl to "ssh_relay"))
     }
 
     @Test

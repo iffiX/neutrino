@@ -171,9 +171,6 @@ class HubSession(
     private var overlay: ChannelOverlayRoute? = null
 
     @Volatile
-    private var serverUrls: Map<ChannelPath, String> = emptyMap()
-
-    @Volatile
     private var pingNonce = ""
 
     @Volatile
@@ -751,10 +748,15 @@ class HubSession(
 
     private fun takeState(state: ChannelClientState) {
         stateHash = state.hash
-        serverUrls = state.serverUrls
         val isNewUrls = state.urls.isNotEmpty() && state.urls.toSet() != current.value.binding.gatewayUrls.toSet()
         note { binding ->
-            binding.copy(gatewayUrls = state.urls.ifEmpty { binding.gatewayUrls }, overlays = state.overlays)
+            binding.copy(
+                gatewayUrls = state.urls.ifEmpty { binding.gatewayUrls },
+                sshRelayUrl = state.sshRelayUrl,
+                sakurafrpUrl = state.sakurafrpUrl,
+                openfrpUrl = state.openfrpUrl,
+                overlays = state.overlays,
+            )
         }
         endRefresh()
         current.update {
@@ -788,6 +790,7 @@ class HubSession(
         val nameUrl = stored.firstOrNull()?.let { first -> resolveHubName()?.let { addressOn(first, it) } }.orEmpty()
         val route = overlay
         val networks = localNetworks()
+        val serverUrls = binding.serverUrls
         val offNetworks = binding.overlays.filter { it.provider != route?.provider }
             .associate { OverlayChoice.hubUrl(binding, it) to ChannelPath.ofEngine(it.provider).wireName }
             .filterKeys { it.isNotEmpty() }

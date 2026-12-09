@@ -101,12 +101,8 @@ class ChannelInboundTest {
         """.trimIndent()
         val state = (decode(text) as ChannelInbound.State).state
         assertEquals(
-            mapOf(
-                ChannelPath.SSH_RELAY to "tcp://203.0.113.5:18443",
-                ChannelPath.SAKURAFRP to "tcp://frp-cat.example.org:30443",
-                ChannelPath.OPENFRP to "",
-            ),
-            state.serverUrls,
+            listOf("tcp://203.0.113.5:18443", "tcp://frp-cat.example.org:30443", ""),
+            listOf(state.sshRelayUrl, state.sakurafrpUrl, state.openfrpUrl),
         )
         assertEquals("sakurafrp", state.reachedThrough)
     }

@@ -1,6 +1,7 @@
 package io.github.iffix.neutrino.binding
 
 import io.github.iffix.neutrino.channel.ChannelOverlay
+import io.github.iffix.neutrino.channel.ChannelPath
 import io.github.iffix.neutrino.pathtest.PathTest
 import java.security.MessageDigest
 import kotlinx.serialization.SerialName
@@ -16,6 +17,9 @@ import kotlinx.serialization.Serializable
  * @property hubName The hub's name from its welcome.
  * @property gatewayUrl The address that last answered.
  * @property gatewayUrls Every address the hub answers on, from the link and then each state.
+ * @property sshRelayUrl The member of [gatewayUrls] that is the SSH relay's address, from the last state.
+ * @property sakurafrpUrl The member of [gatewayUrls] that is SakuraFrp's address, from the last state.
+ * @property openfrpUrl The member of [gatewayUrls] that is OpenFrp's address, from the last state.
  * @property hubKey The hub's static public key, 64 lowercase hex characters; empty in a binding of 0.5.
  * @property privateKey This phone's static private key for the hub, 64 lowercase hex characters,
  *   made when the link was read.
@@ -39,6 +43,9 @@ data class HubBinding(
     @SerialName("hub_name") val hubName: String = "",
     @SerialName("gateway_url") val gatewayUrl: String,
     @SerialName("gateway_urls") val gatewayUrls: List<String> = emptyList(),
+    @SerialName("ssh_relay_url") val sshRelayUrl: String = "",
+    @SerialName("sakurafrp_url") val sakurafrpUrl: String = "",
+    @SerialName("openfrp_url") val openfrpUrl: String = "",
     @SerialName("hub_key") val hubKey: String = "",
     @SerialName("private_key") val privateKey: String = "",
     val token: String,
@@ -55,6 +62,14 @@ data class HubBinding(
     /** Every address the binding holds: the hub's list, and the one that last answered when it is not in it. */
     val storedUrls: List<String>
         get() = if (gatewayUrl in gatewayUrls || gatewayUrl.isEmpty()) gatewayUrls else gatewayUrls + gatewayUrl
+
+    /** The address of each path through a server, empty while the hub names none. */
+    val serverUrls: Map<ChannelPath, String>
+        get() = mapOf(
+            ChannelPath.SSH_RELAY to sshRelayUrl,
+            ChannelPath.SAKURAFRP to sakurafrpUrl,
+            ChannelPath.OPENFRP to openfrpUrl,
+        )
 
     /** Whether the binding waits for its ticket to be spent: no hello goes before. */
     val isPending: Boolean

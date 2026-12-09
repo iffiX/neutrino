@@ -34,12 +34,4 @@ data class ChannelClientState(
     val terminals: List<ChannelTerminal> = emptyList(),
     @SerialName("is_panel_allowed") val isPanelAllowed: Boolean = false,
     @SerialName("reached_through") val reachedThrough: String = "",
-) {
-    /** The address of each path through a server, empty while the hub names none. */
-    val serverUrls: Map<ChannelPath, String>
-        get() = mapOf(
-            ChannelPath.SSH_RELAY to sshRelayUrl,
-            ChannelPath.SAKURAFRP to sakurafrpUrl,
-            ChannelPath.OPENFRP to openfrpUrl,
-        )
-}
+)
