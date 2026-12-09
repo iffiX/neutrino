@@ -63,8 +63,7 @@ struct SettingsScreen: View {
                 source: Client.libsmb2SourceUrl)
             creditRow(
                 "\(Client.rustDeskName) \(Client.rustDeskVersion)", licence: Client.rustDeskLicence,
-                source: Client.rustDeskSourceUrls[core.edition] ?? Client.rustDeskSourceUrls[Client.editionIntl] ?? "",
-                patch: rustDeskPatch)
+                source: Client.rustDeskSourceUrl, patch: rustDeskPatch)
             ForEach(Array(Client.transportModules.enumerated()), id: \.offset) { entry in
                 creditRow(
                     "\(entry.element.name) \(entry.element.version)", licence: entry.element.licence,
