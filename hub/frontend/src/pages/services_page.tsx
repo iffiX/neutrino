@@ -141,6 +141,7 @@ const DESCRIPTION_KEYS: Record<string, string> = {
   codeg_module: "ui.services.description_codeg_module",
   dsh_module: "ui.services.description_dsh_module",
   codebuddy_code_module: "ui.services.description_codebuddy_code_module",
+  kimi_code_module: "ui.services.description_kimi_code_module",
   siyuan_module: "ui.services.description_siyuan_module",
   hermes_webui_module: "ui.services.description_hermes_webui_module",
   ayakaleaf_module: "ui.services.description_ayakaleaf_module",

@@ -26,7 +26,7 @@ export interface ModuleDescriptor {
   /** Whether the module runs no program until a person opens one. */
   isWithoutProgram?: boolean;
   /** Whether the module is a command line program: each row shows the copy
-   * its account uses. */
+   * its account uses, and its AI tools state where the hub sends one. */
   isProgram?: boolean;
 }
 
@@ -88,6 +88,12 @@ export const MODULE_DESCRIPTORS: Record<string, ModuleDescriptor> = {
     applyHint: "ui.codebuddy_code.apply_hint",
     field: null,
   },
+  kimi_code: {
+    name: "kimi_code",
+    apply: "ui.kimi_code.apply",
+    applyHint: "ui.kimi_code.apply_hint",
+    field: null,
+  },
   claude_code: {
     name: "claude_code",
     apply: "ui.claude_code.apply",
@@ -126,6 +132,34 @@ export const MODULE_DESCRIPTORS: Record<string, ModuleDescriptor> = {
   qoder_cli: {
     name: "qoder_cli",
     apply: "ui.qoder_cli.apply",
+    applyHint: "ui.program.apply_hint",
+    field: null,
+    isProgram: true,
+  },
+  copilot_cli: {
+    name: "copilot_cli",
+    apply: "ui.copilot_cli.apply",
+    applyHint: "ui.program.apply_hint",
+    field: null,
+    isProgram: true,
+  },
+  gemini_cli: {
+    name: "gemini_cli",
+    apply: "ui.gemini_cli.apply",
+    applyHint: "ui.program.apply_hint",
+    field: null,
+    isProgram: true,
+  },
+  pi: {
+    name: "pi",
+    apply: "ui.pi.apply",
+    applyHint: "ui.program.apply_hint",
+    field: null,
+    isProgram: true,
+  },
+  agy: {
+    name: "agy",
+    apply: "ui.agy.apply",
     applyHint: "ui.program.apply_hint",
     field: null,
     isProgram: true,

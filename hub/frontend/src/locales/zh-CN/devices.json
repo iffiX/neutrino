@@ -330,6 +330,7 @@
   "ui.services.description_codeg_module": "由 {host} 上的 Codeg 模块为 {account} 发布",
   "ui.services.description_dsh_module": "由 {host} 上的 DeepSeek Harness 模块为 {account} 发布",
   "ui.services.description_codebuddy_code_module": "由 {host} 上的 CodeBuddy Code 模块为 {account} 发布",
+  "ui.services.description_kimi_code_module": "由 {host} 上的 Kimi Code 模块为 {account} 发布",
   "ui.services.description_siyuan_module": "由 {host} 上的思源笔记模块为 {account} 发布",
   "ui.services.description_container": "由容器 {image} 发布",
   "ui.services.description_declared": "手动声明",
