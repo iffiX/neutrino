@@ -68,6 +68,21 @@ type hubRecords struct {
 	shares   map[string]shareRecord
 }
 
+// takeHello records a hello's session as its binding's before the next line
+// is read, as the hub's Python does. A stream the peer opened before its
+// hello asks for an entry right after the hello.
+func (r *hubRecords) takeHello(line map[string]any) {
+	frame, _ := line["frame"].(map[string]any)
+	bindingID, _ := frame["id"].(string)
+	sessionID, _ := line["session"].(string)
+	if frame["type"] != "hello" || bindingID == "" || sessionID == "" {
+		return
+	}
+	r.mu.Lock()
+	r.sessions[bindingID] = sessionID
+	r.mu.Unlock()
+}
+
 func newHubRecords() *hubRecords {
 	return &hubRecords{
 		bindings: make(map[string]map[string]any),
@@ -211,7 +226,7 @@ func startHubAway(t *testing.T, dir string, port int, log relay.EventFunc) *hubS
 // connectPython opens the faked hub Python's control connection.
 func (h *hubSide) connectPython(t *testing.T) {
 	t.Helper()
-	h.python = connectPython(t, h.socket, hubSecret, h.records.answer)
+	h.python = connectPythonSeeing(t, h.socket, hubSecret, h.records.answer, h.records.takeHello)
 }
 
 // freePort picks a port no listener holds.

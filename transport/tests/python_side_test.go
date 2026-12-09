@@ -28,12 +28,21 @@ type pythonSide struct {
 
 	// answer answers a question's fields, or returns a refusal as {code, params}.
 	answer func(question string, fields map[string]any) map[string]any
-	events chan map[string]any
-	frames chan map[string]any
+	// onFrame sees each frame line before the lines after it are read.
+	onFrame func(line map[string]any)
+	events  chan map[string]any
+	frames  chan map[string]any
 }
 
 // connectPython opens a control connection with the secret.
 func connectPython(t *testing.T, path, secret string, answer func(string, map[string]any) map[string]any) *pythonSide {
+	t.Helper()
+	return connectPythonSeeing(t, path, secret, answer, nil)
+}
+
+// connectPythonSeeing opens a control connection with the secret, onFrame
+// seeing each frame line in the order the lines arrive.
+func connectPythonSeeing(t *testing.T, path, secret string, answer func(string, map[string]any) map[string]any, onFrame func(map[string]any)) *pythonSide {
 	t.Helper()
 	conn, err := net.DialTimeout("unix", path, 5*time.Second)
 	if err != nil {
@@ -41,7 +50,7 @@ func connectPython(t *testing.T, path, secret string, answer func(string, map[st
 	}
 	side := &pythonSide{
 		t: t, conn: conn, reader: bufio.NewReaderSize(conn, 4*1024*1024),
-		pending: make(map[string]chan map[string]any), answer: answer,
+		pending: make(map[string]chan map[string]any), answer: answer, onFrame: onFrame,
 		events: make(chan map[string]any, 256), frames: make(chan map[string]any, 256),
 	}
 	side.write(map[string]any{"secret": secret, "op": "control"})
@@ -76,6 +85,9 @@ func (p *pythonSide) read() {
 		case object["event"] != nil:
 			p.events <- object
 		case object["frame"] != nil:
+			if p.onFrame != nil {
+				p.onFrame(object)
+			}
 			p.frames <- object
 		case object["id"] != nil:
 			id, _ := object["id"].(string)
