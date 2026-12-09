@@ -990,6 +990,7 @@ alike and no number crosses the local channel twice.
 | A TCP counter is read from the session's own socket: `TCP_INFO` on Linux and Android, `TCP_CONNECTION_INFO` on macOS and iOS, `SIO_TCP_INFO` on Windows. A system that answers neither leaves the loss null. | The loss is the sender's own retransmissions, which only the kernel counts. |
 | With `is_live` the path is the live session's: no dial, no probe, no `bench`; the `idle` step runs on the live control stream, and the transport keeps its own `pong` frames from the client. It is the test of a hub of 4 ("A client of 5 and a hub of 4"). | The hub of 4 reads no probe and serves no `bench`. |
 | The transport closes the probe once the path's steps end, and a `path_test` ends with the binding's `undial` or the transport's end. | A probe the client is done with frees the binding's one probe at once. |
+| A `bench` step's writes end at `BenchSeconds` from the `accept`, and its reads `RoundTripTimeout` after that; the hub stops reading an upload at its own `BenchSeconds`. | A link too slow for the traffic chosen would otherwise hold the client's write until the probe ends, a minute later, once the hub stopped reading. |
 
 ## Streams on the connection
 
