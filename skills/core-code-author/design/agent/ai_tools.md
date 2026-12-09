@@ -181,7 +181,7 @@ left empty.
 | Rule | Reason |
 | --- | --- |
 | A store that holds no `settings.json` first gets `settings set language en` and `settings set qoder-edition global`, before any other command. | With no language set the desktop picks Chinese, and with Chinese it manages Qoder CLI's China edition, whose files are `~/.qoder-cn`. |
-| Every command that reads a list runs with `--json`: `provider list` gives `[{id, name, isCurrent}]` and `provider current` `{id, name}`. | The table's drawing characters are cc-switch's to change, and its JSON is the shape both sides read. |
+| Every command that reads a list runs with `--json`: `provider list` gives `{app, current, providers: [{id, name, category, is_current}]}` and `provider current` `{app, id, name}` ([../cc_switch_headless.md](../cc_switch_headless.md), "Its commands"). | The table's drawing characters are cc-switch's to change, and its JSON is the shape both sides read. |
 | A store the 0.6.4 command line made is read and switched back by `cc-switch-headless` as it stands. | The lab read a store of cc-switch-cli 5.10.4 holding the hub for Claude Code, Codex, Gemini and OpenCode, switched each back and deleted the hub's provider. |
 
 **The account's own files come back byte for byte.** Before a tool's first
