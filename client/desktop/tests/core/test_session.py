@@ -61,10 +61,12 @@ WELCOME = {
     "name": "home",
     "software": "neutrino_hub/0.6.0",
     "time": 1.0,
+    "hub_os": "linux",
 }
 STATE = {"type": "state", "hash": "s1", "is_disabled": False, "services": HUB_SERVICES}
 PLATFORM = {"os": "linux", "family": "debian", "arch": "amd64"}
 HUB_URL = "tcp://192.168.1.2:8443"
+DIRECT_URL = "tcp://203.0.113.9:8443"
 
 
 def wait_for(condition, timeout_s: float = WAIT_S) -> bool:
@@ -115,7 +117,7 @@ class Harness:
         assert self.channel.wait_ready(WAIT_S)
         self.session.start()
 
-    def connect(self, label: str = "c1") -> dict:
+    def connect(self, label: str = "c1", welcome: dict = WELCOME) -> dict:
         """Take the dial, open a session, answer the hello with a welcome."""
         dial = self.transport.next_command("dial")
         self.transport.emit(
@@ -128,7 +130,7 @@ class Harness:
             }
         )
         self.transport.next_frame("hello")
-        self.transport.frame(label, WELCOME)
+        self.transport.frame(label, welcome)
         assert wait_for(lambda: self.session.connection() == CONNECTION_CONNECTED)
         self.transport.next_frame("report")
         return dial
@@ -1024,5 +1026,188 @@ def test_a_binding_of_05_waits_on_hub_key_missing_and_dials_nothing(config_path)
         with pytest.raises(queue.Empty):
             made.transport.next_command(timeout_s=1.5)
         assert made.session.tell_left() == {}
+    finally:
+        made.close()
+
+
+# --- the Details page, Configure and the test ---
+
+
+def two_paths(config_path, **kwargs) -> Harness:
+    """A session whose binding holds an address on this network and one past it."""
+    binding = dict(BINDING, gateway_url=HUB_URL, gateway_urls=[HUB_URL, DIRECT_URL])
+    bind(config_path, bindings=[binding])
+    return Harness(binding, **kwargs)
+
+
+def test_a_session_the_transport_opened_at_4_is_greeted_at_4(harness):
+    harness.transport.next_command("dial")
+    harness.transport.emit(
+        {"event": "session_open", "binding": "c1", "address": HUB_URL, "protocol": 4}
+    )
+
+    assert harness.transport.next_frame("hello")["frame"]["protocol"] == 4
+
+
+def test_the_welcome_names_the_hubs_system_and_starts_the_session(harness):
+    harness.connect()
+
+    row = harness.session.details_row()
+    assert row["hub_os"] == "linux"
+    assert row["connected_at"] is not None
+    assert row["last_connected_at"] is None
+
+
+def test_a_round_gives_each_path_its_best_result(harness):
+    harness.connect()
+    harness.transport.emit(
+        {
+            "event": "round_paths",
+            "binding": "c1",
+            "candidates": [
+                {
+                    "address": "tcp://hub.neutrino.internal:8443",
+                    "path": "lan",
+                    "result": "no_answer",
+                    "handshake_ms": None,
+                },
+                {"address": HUB_URL, "path": "lan", "result": "won", "handshake_ms": 3},
+            ],
+        }
+    )
+
+    assert wait_for(lambda: harness.session.path_rows()[0]["result"] == "won")
+    assert harness.session.path_rows() == [
+        {
+            "path": "lan",
+            "address": "hub.neutrino.internal:8443",
+            "node": "",
+            "link": "",
+            "ip_version": 4,
+            "is_enabled": True,
+            "result": "won",
+            "handshake_ms": 3,
+        }
+    ]
+    assert harness.session.details_row()["last_round_at"] is not None
+
+
+def test_a_path_switched_off_is_dialled_no_more_and_a_round_starts(config_path):
+    made = two_paths(config_path)
+    try:
+        made.connect()
+
+        assert made.session.configure({"lan": True, "direct": False}, True) == {}
+
+        dial = made.transport.next_command("dial")
+        assert {item["path"] for item in dial["candidates"]} == {"lan"}
+        assert made.transport.next_command("round")["binding"] == "c1"
+        kept = enrollment.load_config()["bindings"][0]
+        assert (kept["paths_off"], kept["is_auto_connect"]) == (["direct"], True)
+        rows = {row["path"]: row for row in made.session.path_rows()}
+        assert (rows["direct"]["result"], rows["direct"]["is_enabled"]) == (
+            "switched_off",
+            False,
+        )
+        assert made.session.is_auto_connect() is True
+    finally:
+        made.close()
+
+
+def test_a_save_that_leaves_no_path_on_is_path_last(harness):
+    assert harness.session.configure({"lan": False}, False) == {
+        "code": "path_last",
+        "params": {},
+    }
+
+
+def test_a_test_of_a_connected_hub_sends_the_probes_hello_and_keeps_its_result(
+    config_path,
+):
+    made = two_paths(
+        config_path,
+        answers={"path_test": lambda line: {"result": "closed", "handshake_ms": 4}},
+    )
+    try:
+        made.connect()
+        assert made.session.configure({"direct": False}, False) == {}
+
+        assert made.session.start_test(10) is True
+
+        sent = made.transport.next_command("path_test")
+        assert sent["hello"] == {
+            "type": "hello",
+            "protocol": PROTOCOL,
+            "role": CLIENT_ROLE,
+            "id": "c1",
+            "name": "box",
+            "software": f"{CLIENT_SOFTWARE_PREFIX}{CLIENT_VERSION}",
+            "is_probe": True,
+        }
+        assert {item["path"] for item in sent["candidates"]} == {"lan"}
+        assert (sent["down_bytes"], sent["up_bytes"]) == (5_000_000, 5_000_000)
+        assert wait_for(lambda: made.session.details_row()["test"] is not None)
+        test = made.session.details_row()["test"]
+        assert test["paths"] == [{"path": "lan", "result": "closed", "handshake_ms": 4}]
+        assert enrollment.load_config()["bindings"][0]["test"] == test
+    finally:
+        made.close()
+
+
+def test_a_test_of_a_hub_of_4_measures_the_live_session(config_path):
+    bind(config_path, url=HUB_URL)
+    made = Harness(
+        dict(BINDING, gateway_url=HUB_URL),
+        answers={"path_test": lambda line: {"result": "closed"}},
+    )
+    try:
+        made.connect(welcome=dict(WELCOME, protocol=4))
+
+        made.session.start_test(1)
+
+        sent = made.transport.next_command("path_test")
+        assert sent["is_live"] is True
+        assert "hello" not in sent
+    finally:
+        made.close()
+
+
+def test_a_test_of_a_hub_not_connected_is_reach_only(harness):
+    harness.transport.next_command("dial")
+
+    harness.session.start_test(1)
+
+    sent = harness.transport.next_command("path_test")
+    assert "hello" not in sent and "is_live" not in sent
+    assert wait_for(lambda: harness.session.details_row()["test"] is not None)
+    assert harness.session.details_row()["test"]["is_reach_only"] is True
+
+
+def test_the_transports_byte_counts_are_counted_and_kept(config_path):
+    bind(config_path, url=HUB_URL)
+    usage = {
+        "session_up_bytes": 10,
+        "session_down_bytes": 20,
+        "streams": [
+            {"kind": "shell", "id": "", "path": "lan", "is_panel": False, "up": 5}
+        ],
+    }
+    made = Harness(
+        dict(BINDING, gateway_url=HUB_URL), answers={"usage": lambda line: usage}
+    )
+    try:
+        made.connect()
+
+        assert wait_for(
+            lambda: made.session.details_row()["usage_today"]["features"]
+            == {"terminals": 5}
+        )
+        assert made.session.details_row()["session_up_bytes"] == 10
+        assert wait_for(
+            lambda: (enrollment.load_config()["bindings"][0].get("usage") or {}).get(
+                "features"
+            )
+            == {"terminals": 5}
+        )
     finally:
         made.close()

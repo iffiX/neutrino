@@ -199,9 +199,7 @@ def package_pattern(kind: str, arch: str) -> "re.Pattern | None":
         return None
     if kind == KIND_MSI and arch != "amd64":
         return None
-    return re.compile(
-        template.format(arch=arch, rpm_arch=RPM_ARCHITECTURES[arch])
-    )
+    return re.compile(template.format(arch=arch, rpm_arch=RPM_ARCHITECTURES[arch]))
 
 
 def find_package(listing: dict, kind: str, arch: str) -> tuple:

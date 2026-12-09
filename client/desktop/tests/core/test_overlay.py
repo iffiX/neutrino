@@ -22,7 +22,7 @@ connect in either stage and Disconnect a network that is on; a press that
 does not fit the state is dropped; the picker changes the engine only while
 off and nothing changes it by itself; a network the hub stops naming goes
 off with ``overlay_withdrawn``; an engine that stops by itself goes off with
-its code; a binding last on gets one connect at start; a hub's release stops
+its code; the one hub whose Connect at start is on gets one connect at start; a hub's release stops
 the engine only when no other hub is on it; a stop ends a connect still logging
 in with the network as it stands; a write onto a binding finishes before
 ``stop_keeping`` returns, and none starts after it.
@@ -521,6 +521,7 @@ class Hubs:
     Attributes:
         rows: ``{hub_id: [objects]}`` in join order.
         choices: ``{hub_id: (is_on, pick)}``.
+        auto_connect: The hub ids whose Connect at start is on.
         kept: Every ``(hub_id, is_on, pick)`` written onto a binding.
         routes: Every ``(hub_id, host, provider)`` a network turning on or
             off named.
@@ -531,6 +532,7 @@ class Hubs:
     def __init__(self, rows):
         self.rows = dict(rows)
         self.choices = {}
+        self.auto_connect = set()
         self.kept = []
         self.routes = []
         self.urls = {}
@@ -547,6 +549,7 @@ class Hubs:
                     "urls": list(self.urls.get(hub_id, [])),
                     "is_on": is_on,
                     "pick": pick,
+                    "is_auto_connect": hub_id in self.auto_connect,
                 }
             )
         return answer
@@ -871,9 +874,10 @@ def test_a_refresh_clears_the_error_and_nothing_else():
     assert subject.hub_row("h1")["state"] == "off"
 
 
-def test_a_binding_last_on_gets_one_connect_at_start_and_no_retry():
+def test_the_hub_with_connect_at_start_gets_one_connect_and_no_retry():
     subject, engines, hubs, steps = subject_for({"h1": [EASYTIER], "h2": [NETBIRD]})
-    hubs.choices = {"h1": (True, "easytier"), "h2": (False, "")}
+    hubs.choices = {"h1": (False, "easytier"), "h2": (True, "netbird")}
+    hubs.auto_connect = {"h1"}
     engines["easytier"].join_refusal = "overlay_join_failed"
 
     subject.resume()
@@ -884,6 +888,16 @@ def test_a_binding_last_on_gets_one_connect_at_start_and_no_retry():
     assert subject.hub_row("h1")["state"] == "off"
     assert hubs.choices["h1"] == (False, "easytier")
     assert subject.hub_row("h2")["state"] == "off"
+
+
+def test_a_hub_last_on_without_connect_at_start_stays_off_at_start():
+    subject, _engines, hubs, steps = subject_for({"h1": [EASYTIER]})
+    hubs.choices = {"h1": (True, "easytier")}
+
+    subject.resume()
+
+    assert steps == []
+    assert subject.hub_row("h1")["state"] == "off"
 
 
 def test_a_release_stops_the_engine_of_the_hub_left():

@@ -118,6 +118,9 @@ The hubs you joined.
   join         join a hub with a link
   leave        leave a hub
   open         open the hub's panel in the browser, through a forward
+  show         the hub's details: its session, today's usage, its paths, its last test
+  set          switch the hub's paths and Connect at start
+  test         measure each of the hub's paths
 
 Example: nclient hub join "neutrino://…\"""",
         "hub list": """Usage: nclient hub list
@@ -142,6 +145,34 @@ Open this hub's panel in the browser, through the client's forward. This client
 needs the panel permission.
 
   hub          the hub's name, or its number""",
+        "hub show": """Usage: nclient hub show <hub>
+
+Print the hub's details: its connection, the live session's path, round trip,
+length and bytes, today's usage by feature, each path's address and result in
+the last round, and the last test's summary.
+
+  hub          the hub's name, or its number""",
+        "hub set": """Usage: nclient hub set <hub> [--path <path>=on|off] [--auto-connect on|off]
+
+Change the switches of the hub's Configure: the paths a round dials, and
+Connect at start, which connects the hub's virtual network when the client
+starts. One path stays on, and one hub at a time has Connect at start on.
+
+  hub             the hub's name, or its number
+  --path          a path and on or off; repeat it for more paths
+  --auto-connect  on or off
+
+Example: nclient hub set home --path ssh_relay=off""",
+        "hub test": """Usage: nclient hub test <hub> [--traffic 1|10|100] [--export <file>]
+
+Measure each path of the hub in turn and print the summary table once the test
+ends. A hub that is not connected gets a test of whether each path connects.
+
+  hub          the hub's name, or its number
+  --traffic    about how many MB each path moves: 1, 10 (the default) or 100
+  --export     write the report, which names no address, to this file
+
+Example: nclient hub test home --export report.json""",
         "app": """Usage: nclient app <command> [arguments]
 
 The apps published on the machines. An app has one or more entries (web, port).
@@ -426,6 +457,9 @@ Example: nclient update install --yes""",
   join         用链接加入一个中枢
   leave        离开一个中枢
   open         经转发在浏览器打开中枢面板
+  show         中枢的详情：会话、今天的用量、各条通路、上次测试
+  set          开关中枢的通路和"启动时自动连接"
+  test         逐条测量中枢的通路
 
 例子：nclient hub join "neutrino://…\"""",
         "hub list": """用法：nclient hub list
@@ -447,6 +481,29 @@ Example: nclient update install --yes""",
 经客户端的转发在浏览器里打开这个中枢的面板。需要这个客户端有面板权限。
 
   中枢         中枢名，或序号""",
+        "hub show": """用法：nclient hub show <中枢>
+
+打印中枢的详情：连接状态，当前会话的通路、往返时间、时长和流量，今天按功能分的用量，上一轮里每条通路的地址和结果，以及上次测试的汇总。
+
+  中枢         中枢名，或序号""",
+        "hub set": """用法：nclient hub set <中枢> [--path <通路>=on|off] [--auto-connect on|off]
+
+改中枢"配置"里的开关：每轮连接拨哪些通路，以及"启动时自动连接"，即客户端启动时连上这个中枢的虚拟网。至少留一条通路开着，同一时间只有一个中枢能开"启动时自动连接"。
+
+  中枢            中枢名，或序号
+  --path          通路和 on 或 off；多条通路就写多次
+  --auto-connect  on 或 off
+
+例子：nclient hub set home --path ssh_relay=off""",
+        "hub test": """用法：nclient hub test <中枢> [--traffic 1|10|100] [--export <文件>]
+
+逐条测量中枢的每条通路，测完打印汇总表。中枢没连上时，只测每条通路能不能连通。
+
+  中枢         中枢名，或序号
+  --traffic    每条通路大约走多少 MB：1、10（默认）或 100
+  --export     把报告写到这个文件，报告里没有任何地址
+
+例子：nclient hub test home --export report.json""",
         "app": """用法：nclient app <命令> [参数]
 
 被控端上发布的应用。一个应用有一个或几个入口（网页、端口）。

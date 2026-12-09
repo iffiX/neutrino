@@ -4,9 +4,15 @@
 the way in and the round trip while connected, the reason and countdown
 while waiting. ``join`` posts the link, ``leave`` asks ``[y/N]`` unless
 ``--yes``, and ``open`` waits for the panel's job and words its failure.
-Every verb with no running client prints ``client_not_running`` and exits 1.
+``show`` prints the Details page's figures, its paths and the last test;
+``set`` posts every path's switch and Connect at start, refusing a path
+the hub has not got; ``test`` posts the traffic, waits for the test's job,
+prints the summary table with a figure past the timeout as ``> 3000 ms``,
+words ``bench_busy`` and writes the report with ``--export``. Every verb
+with no running client prints ``client_not_running`` and exits 1.
 """
 
+import json
 import time
 
 import pytest
@@ -164,6 +170,9 @@ def test_open_answered_with_a_refusal_exits_1(running, capsys):
         lambda: hub.main_join("neutrino://enroll/x"),
         lambda: hub.main_leave("home", is_forced=True),
         lambda: hub.main_open("home"),
+        lambda: hub.main_show("home"),
+        lambda: hub.main_set("home", paths=["lan=off"], auto_connect=None),
+        lambda: hub.main_test("home"),
     ],
 )
 def test_no_running_client_is_client_not_running(running, capsys, call):
@@ -171,3 +180,216 @@ def test_no_running_client_is_client_not_running(running, capsys, call):
 
     assert call() == 1
     assert capsys.readouterr().err.strip() == wording.word_code("client_not_running")
+
+
+PATHS = [
+    {
+        "path": "lan",
+        "address": "192.168.1.2:8443",
+        "node": "",
+        "link": "",
+        "ip_version": 4,
+        "is_enabled": True,
+        "result": "won",
+        "handshake_ms": 3,
+    },
+    {
+        "path": "ssh_relay",
+        "address": "relay.example:9443",
+        "node": "",
+        "link": "",
+        "ip_version": 0,
+        "is_enabled": True,
+        "result": "closed",
+        "handshake_ms": 80,
+    },
+]
+TEST = {
+    "traffic_mb": 10,
+    "round_trip_timeout_ms": 3000,
+    "started_at": 1000.0,
+    "finished_at": 1065.0,
+    "is_reach_only": False,
+    "paths": [
+        {
+            "path": "lan",
+            "result": "closed",
+            "handshake_ms": 3,
+            "rtt_p50_ms": 1.2,
+            "rtt_p95_ms": 2,
+            "rtt_p99_ms": None,
+            "jitter_ms": 0.3,
+            "timeout_pct": 1,
+            "down_mbps": 812.4,
+            "up_mbps": 640,
+            "down_loss_pct": 0,
+            "up_loss_pct": 0.1,
+            "loaded_rtt_p95_ms": {"idle": 2, "download": 9, "upload": 8},
+        },
+        {"path": "ssh_relay", "result": "no_answer", "handshake_ms": None},
+    ],
+}
+
+
+def detailed(running, **fields) -> dict:
+    home = running.state["hubs"][0]
+    home.update(
+        {
+            "paths": [dict(path) for path in PATHS],
+            "connected_at": time.time() - 125,
+            "last_connected_at": None,
+            "session_up_bytes": 1_500_000,
+            "session_down_bytes": 42,
+            "last_round_at": None,
+            "usage_today": {"features": {"apps": 3_000_000, "terminals": 900}},
+            "overlay": {"is_auto_connect": False},
+            "test": None,
+            **fields,
+        }
+    )
+    home["jobs"]["is_testing"] = False
+    return home
+
+
+def test_show_prints_the_session_its_usage_its_paths_and_the_last_test(running, capsys):
+    detailed(running, test=TEST)
+
+    assert hub.main_show("home") == 0
+
+    out = capsys.readouterr().out
+    lines = [line.split("  ") for line in out.splitlines()]
+    cells = [[cell.strip() for cell in line if cell.strip()] for line in lines]
+    assert ["Path", "LAN"] in cells
+    assert ["Connected for", "2 min 5 s"] in cells
+    assert ["Up this session", "1.5 MB"] in cells
+    assert ["Down this session", "42 B"] in cells
+    assert ["Apps", "3 MB"] in cells
+    assert ["Terminals", "900 B"] in cells
+    assert "192.168.1.2:8443" in out and "Handshake completed" in out
+    assert "Last test" in out and "took 1 min 5 s" in out
+    assert "> 3000 ms" in out and "812 Mbit/s" in out
+    assert "No answer in 10 s" in out
+
+
+def test_show_of_a_hub_not_connected_says_when_it_last_was(running, capsys):
+    running.state["hubs"][1].update(paths=[], last_connected_at=None)
+
+    assert hub.main_show("office") == 0
+
+    out = capsys.readouterr().out
+    assert "Last connected  Never" in out
+
+
+def test_set_posts_every_paths_switch_and_connect_at_start(running, capsys):
+    detailed(running)
+
+    assert hub.main_set("home", paths=["ssh_relay=off"], auto_connect=True) == 0
+
+    assert running.posts("/api/hub/config") == [
+        {
+            "hub_id": "h1",
+            "paths": {"lan": True, "ssh_relay": False},
+            "is_auto_connect": True,
+        }
+    ]
+    assert capsys.readouterr().out.strip() == "saved the switches of home"
+
+
+def test_set_keeps_connect_at_start_when_not_named(running):
+    detailed(running, overlay={"is_auto_connect": True})
+
+    assert hub.main_set("home", paths=["lan=on"], auto_connect=None) == 0
+
+    assert running.posts("/api/hub/config")[0]["is_auto_connect"] is True
+
+
+@pytest.mark.parametrize(
+    ("paths", "said"),
+    [
+        ([], "name --path <path>=on|off, --auto-connect on|off, or both"),
+        (["lan=maybe"], "give --path as <path>=on|off, not lan=maybe"),
+        (["netbird=off"], "no path named netbird; there are: lan, ssh_relay"),
+    ],
+)
+def test_set_refuses_what_it_cannot_send(running, capsys, paths, said):
+    detailed(running)
+
+    assert hub.main_set("home", paths=paths, auto_connect=None) == 1
+
+    assert capsys.readouterr().err.strip() == said
+    assert running.posts("/api/hub/config") == []
+
+
+def test_set_words_the_resident_s_refusal(running, capsys):
+    detailed(running)
+    running.answers["/api/hub/config"] = lambda body: (
+        400,
+        {"code": "overlay_auto_connect_other", "params": {"hub": "office"}},
+    )
+
+    assert hub.main_set("home", paths=[], auto_connect=True) == 1
+
+    assert capsys.readouterr().err.strip() == wording.word_code(
+        "overlay_auto_connect_other", {"hub": "office"}
+    )
+
+
+def test_test_waits_for_the_job_and_prints_the_summary(running, capsys, tmp_path):
+    detailed(running)
+    reads = []
+
+    def testing(state):
+        reads.append(1)
+        home = state["hubs"][0]
+        home["jobs"]["is_testing"] = len(reads) < 2
+        home["test"] = None if len(reads) < 2 else TEST
+
+    running.on_state = testing
+    report = {"format": "neutrino-path-test/1", "paths": []}
+    running.answers["/api/test/report"] = lambda body: (
+        200,
+        {"name": "neutrino-path-test-x.json", "report": report},
+    )
+    target = tmp_path / "report.json"
+
+    assert hub.main_test("home", traffic_mb=100, export=str(target)) == 0
+
+    assert running.posts("/api/test/start") == [{"hub_id": "h1", "traffic_mb": 100}]
+    out = capsys.readouterr().out
+    assert "p50" in out and "> 3000 ms" in out
+    assert out.strip().endswith(f"wrote the report to {target}")
+    assert json.loads(target.read_text()) == report
+
+
+def test_a_test_with_no_traffic_named_moves_10_mb(running):
+    detailed(running, test=TEST)
+
+    assert hub.main_test("home") == 0
+
+    assert running.posts("/api/test/start") == [{"hub_id": "h1", "traffic_mb": 10}]
+    assert running.posts("/api/test/report") == []
+
+
+def test_a_test_the_hub_was_busy_for_is_bench_busy(running, capsys):
+    detailed(running, last_error={"code": "bench_busy", "params": {}})
+
+    assert hub.main_test("home") == 1
+
+    assert capsys.readouterr().err.strip() == wording.word_code("bench_busy")
+
+
+def test_a_reach_only_test_prints_each_paths_result(running, capsys):
+    reach = {
+        "traffic_mb": 10,
+        "round_trip_timeout_ms": 3000,
+        "started_at": 1000.0,
+        "finished_at": 1003.0,
+        "is_reach_only": True,
+        "paths": [{"path": "lan", "result": "closed", "handshake_ms": 3}],
+    }
+    detailed(running, test=reach)
+
+    assert hub.main_test("home") == 0
+
+    out = capsys.readouterr().out
+    assert "Handshake completed, closed" in out and "p50" not in out

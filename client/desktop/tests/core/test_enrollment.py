@@ -184,6 +184,10 @@ def test_a_join_stores_the_binding_at_once_with_a_key_of_its_own():
         "overlays": [EASYTIER],
         "is_overlay_on": False,
         "overlay_pick": "",
+        "is_auto_connect": False,
+        "paths_off": [],
+        "usage": None,
+        "test": None,
     }
     assert enrollment.bindings() == [binding]
 

@@ -12,7 +12,8 @@ characters, which every handshake pins. A link whose ``role`` is not
 The bindings live in ``client.json`` in the person's own configuration
 directory, mode 0600, one per hub joined: ``{"bindings": [{id, name, hub_id,
 hub_name, gateway_url, gateway_urls, hub_key, private_key, token, ticket,
-is_pending, overlays, is_overlay_on, overlay_pick}], "exit_hub_id"}``,
+is_pending, overlays, is_overlay_on, overlay_pick, is_auto_connect,
+paths_off, usage, test}], "exit_hub_id"}``,
 ``ticket`` and ``is_pending`` only on a pending join. ``private_key`` is this
 client's own static key for the hub, made when the link is read. A join
 stores its binding at once, ``is_pending`` with the link's ``ticket``, no
@@ -25,8 +26,11 @@ this machine joins each of the hub's virtual networks, the hub's preferred
 first, from the link and then from each ``state``: one provider's own fields
 each, the secret among them, which is why the file is 0600.
 ``is_overlay_on`` is whether the hub's virtual network was last ``on``,
-which a start connects once, and ``overlay_pick`` the provider the person
-chose, empty for the first. A binding a 0.5 client kept holds the hub's
+``overlay_pick`` the provider the person chose, empty for the first, and
+``is_auto_connect`` whether a start connects it once. ``paths_off`` names
+the paths switched off in Configure, ``usage`` is today's byte counts and
+``test`` the last finished performance test, both as the Details page
+reads them. A binding a 0.5 client kept holds the hub's
 certificate ``fingerprint`` and no ``hub_key``, and nothing dials it.
 """
 
@@ -81,10 +85,18 @@ BINDING_KEYS = (
     "overlays",
     "is_overlay_on",
     "overlay_pick",
+    "is_auto_connect",
+    "paths_off",
+    "usage",
+    "test",
 )
 BINDING_URLS_KEY = "gateway_urls"
 BINDING_OVERLAYS_KEY = "overlays"
 BINDING_OVERLAY_ON_KEY = "is_overlay_on"
+BINDING_AUTO_CONNECT_KEY = "is_auto_connect"
+BINDING_PATHS_OFF_KEY = "paths_off"
+# The objects a binding keeps whole: today's usage and the last test.
+BINDING_OBJECT_KEYS = ("usage", "test")
 BINDING_PENDING_KEY = "is_pending"
 BINDING_TICKET_KEY = "ticket"
 # What a pending binding's own id starts with, before the hub names one.
@@ -466,6 +478,50 @@ def note_overlays(binding_id: str, overlays: list) -> None:
     _note(binding_id, overlays=clean_overlays(overlays))
 
 
+def note_hub_config(binding_id: str, paths_off: list, is_auto_connect: bool) -> None:
+    """Record the switches of a hub's Configure, on one binding.
+
+    Args:
+        binding_id: The binding to the hub.
+        paths_off: The paths switched off.
+        is_auto_connect: Whether a start connects the hub's virtual network.
+
+    Raises:
+        OSError: When the file cannot be written.
+    """
+    _note(
+        binding_id,
+        paths_off=sorted({str(path) for path in paths_off}),
+        is_auto_connect=bool(is_auto_connect),
+    )
+
+
+def note_usage(binding_id: str, usage: dict) -> None:
+    """Record today's byte counts, on one binding.
+
+    Args:
+        binding_id: The binding to the hub.
+        usage: The counts, as the session keeps them.
+
+    Raises:
+        OSError: When the file cannot be written.
+    """
+    _note(binding_id, usage=dict(usage))
+
+
+def note_test(binding_id: str, test: dict) -> None:
+    """Record the last finished performance test, on one binding.
+
+    Args:
+        binding_id: The binding to the hub.
+        test: The test, as the state document holds it.
+
+    Raises:
+        OSError: When the file cannot be written.
+    """
+    _note(binding_id, test=dict(test))
+
+
 def note_overlay_choice(binding_id: str, is_on: bool, pick: str) -> None:
     """Record where a hub's virtual network stands, and the engine chosen.
 
@@ -776,14 +832,24 @@ def replace_binding(binding_id: str, binding: dict) -> None:
 def _binding(raw: dict) -> dict:
     """One binding with every kept field, each a string but the lists and the
     flags; the ticket and the pending flag only while the join is pending."""
-    flags = (BINDING_OVERLAY_ON_KEY, BINDING_PENDING_KEY)
+    flags = (BINDING_OVERLAY_ON_KEY, BINDING_PENDING_KEY, BINDING_AUTO_CONNECT_KEY)
+    lists = (BINDING_URLS_KEY, BINDING_OVERLAYS_KEY, BINDING_PATHS_OFF_KEY)
     binding = {
         key: str(raw.get(key, "") or "")
         for key in BINDING_KEYS
-        if key not in (BINDING_URLS_KEY, BINDING_OVERLAYS_KEY) + flags
+        if key not in lists + flags + BINDING_OBJECT_KEYS
     }
     binding[BINDING_URLS_KEY] = clean_urls(raw.get(BINDING_URLS_KEY))
     binding[BINDING_OVERLAYS_KEY] = clean_overlays(raw.get(BINDING_OVERLAYS_KEY))
+    paths_off = raw.get(BINDING_PATHS_OFF_KEY)
+    binding[BINDING_PATHS_OFF_KEY] = (
+        sorted({str(path) for path in paths_off if isinstance(path, str)})
+        if isinstance(paths_off, list)
+        else []
+    )
+    for key in BINDING_OBJECT_KEYS:
+        value = raw.get(key)
+        binding[key] = dict(value) if isinstance(value, dict) else None
     for key in flags:
         binding[key] = raw.get(key) is True
     if not binding[BINDING_PENDING_KEY]:

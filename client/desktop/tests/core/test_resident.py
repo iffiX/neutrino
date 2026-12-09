@@ -584,20 +584,152 @@ def test_the_hub_rows_carry_each_sessions_standing(two_hubs_up):
             "is_waiting": False,
             "address": "",
             "error": None,
+            "is_auto_connect": False,
         },
         "jobs": {
             "is_refreshing": False,
             "overlay_job": "",
             "is_leaving": False,
             "is_opening_panel": False,
+            "is_testing": False,
         },
+        "hub_os": "",
+        "connected_at": home["connected_at"],
+        "last_connected_at": None,
+        "session_up_bytes": 0,
+        "session_down_bytes": 0,
+        "paths": [
+            {
+                "path": "lan",
+                "address": "hub.neutrino.internal:8443",
+                "node": "",
+                "link": "",
+                "ip_version": 0,
+                "is_enabled": True,
+                "result": "",
+                "handshake_ms": None,
+            },
+            {
+                "path": "direct",
+                "address": "hub.lan:8443",
+                "node": "",
+                "link": "",
+                "ip_version": 0,
+                "is_enabled": True,
+                "result": "",
+                "handshake_ms": None,
+            },
+        ],
+        "last_round_at": None,
+        "rtt_history": [],
+        "usage_today": {"features": {}, "apps": [], "paths": {}},
+        "test": None,
+        "test_run": None,
     }
+    assert isinstance(home["connected_at"], float)
     assert (office["hub_id"], office["gateway_url"], office["is_exit"]) == (
         "h2",
         OFFICE_URL,
         False,
     )
     assert "tok" not in json.dumps(resident.hubs())
+
+
+def test_configure_keeps_the_switches_and_connect_at_start_is_one_hubs(two_hubs_up):
+    resident, transport = two_hubs_up
+
+    assert resident.configure_hub("h1", {"direct": False}, True) == {}
+
+    home, office = resident.hubs()
+    assert home["overlay"]["is_auto_connect"] is True
+    assert {row["path"]: row["is_enabled"] for row in home["paths"]} == {
+        "lan": True,
+        "direct": False,
+    }
+    kept = enrollment.bindings()[0]
+    assert (kept["paths_off"], kept["is_auto_connect"]) == (["direct"], True)
+    assert resident.configure_hub("h2", {}, True) == {
+        "code": "overlay_auto_connect_other",
+        "params": {"hub": "home"},
+    }
+    assert office["overlay"]["is_auto_connect"] is False
+
+
+def test_a_save_that_leaves_no_path_on_is_refused(two_hubs_up):
+    resident, _transport = two_hubs_up
+
+    assert resident.configure_hub("h1", {"lan": False, "direct": False}, False) == {
+        "code": "path_last",
+        "params": {},
+    }
+    assert resident.configure_hub("nobody", {}, False)["code"] == "unknown_hub"
+
+
+def test_a_test_runs_on_its_hub_and_its_report_names_no_place(two_hubs_up, tmp_path):
+    resident, transport = two_hubs_up
+    transport.answers["path_test"] = lambda fields: {
+        "result": "closed",
+        "handshake_ms": 2,
+        "rtt_p50_ms": 1,
+    }
+    assert resident.last_test_report("h1") == {"code": "test_missing", "params": {}}
+
+    assert resident.start_test("h1", 7) == {}
+
+    wait_until(lambda: resident.hubs()[0]["test"] is not None)
+    home = resident.hubs()[0]
+    assert home["jobs"]["is_testing"] is False
+    assert home["test"]["traffic_mb"] == 10
+    (sent,) = transport.commands_of("path_test")
+    assert sent["is_live"] is True
+    outcome = resident.last_test_report("h1")
+    assert outcome["name"] == f"neutrino-path-test-{outcome['report']['date']}.json"
+    assert "hub.lan" not in json.dumps(outcome["report"])
+    saved = []
+
+    def saver(name, text):
+        target = tmp_path / name
+        target.write_text(text)
+        saved.append(name)
+        return str(target)
+
+    resident.set_file_saver(saver)
+    assert resident.export_test("h1") == {"path": str(tmp_path / outcome["name"])}
+    assert json.loads((tmp_path / outcome["name"]).read_text()) == outcome["report"]
+    resident.set_file_saver(lambda name, text: "")
+    assert resident.export_test("h1") == {}
+
+
+def test_an_export_that_cannot_write_is_export_failed(two_hubs_up):
+    resident, transport = two_hubs_up
+    transport.answers["path_test"] = lambda fields: {"result": "closed"}
+    resident.start_test("h1", 1)
+    wait_until(lambda: resident.hubs()[0]["test"] is not None)
+
+    def refuse(name, text):
+        raise OSError("read-only")
+
+    resident.set_file_saver(refuse)
+
+    assert resident.export_test("h1") == {
+        "code": "export_failed",
+        "params": {"detail": "read-only"},
+    }
+
+
+def test_bench_busy_is_the_hubs_error_and_the_last_test_stays(two_hubs_up):
+    resident, transport = two_hubs_up
+    transport.answers["path_test"] = lambda fields: {
+        "code": "bench_busy",
+        "params": {"retry_after_s": 4},
+    }
+
+    resident.start_test("h1", 10)
+
+    wait_until(lambda: resident.hubs()[0]["last_error"] is not None)
+    home = resident.hubs()[0]
+    assert home["last_error"] == {"code": "bench_busy", "params": {"retry_after_s": 4}}
+    assert home["test"] is None
 
 
 def test_the_merged_list_carries_every_entrys_hub(two_hubs_up):

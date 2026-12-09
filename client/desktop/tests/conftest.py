@@ -616,6 +616,10 @@ BINDING = {
     "overlays": [],
     "is_overlay_on": False,
     "overlay_pick": "",
+    "is_auto_connect": False,
+    "paths_off": [],
+    "usage": None,
+    "test": None,
 }
 OFFICE_BINDING = {
     "id": "c2",
@@ -631,6 +635,10 @@ OFFICE_BINDING = {
     "overlays": [],
     "is_overlay_on": False,
     "overlay_pick": "",
+    "is_auto_connect": False,
+    "paths_off": [],
+    "usage": None,
+    "test": None,
 }
 
 
@@ -1111,6 +1119,10 @@ class FakeResident:
             "last_error": None,
         }
         self.update_calls = []
+        self.hub_calls = []
+        self.hub_reply = {}
+        self.report_value = {"code": "test_missing", "params": {}}
+        self.file_saver = None
         self.terminal_calls = []
         self.terminal_reply = {"terminal_id": "t1"}
         self.session_reply = {}
@@ -1225,6 +1237,25 @@ class FakeResident:
 
     def update_client(self) -> None:
         self.update_calls.append("update")
+
+    def configure_hub(self, hub_id: str, paths: dict, is_auto_connect: bool) -> dict:
+        self.hub_calls.append(("config", hub_id, dict(paths), is_auto_connect))
+        return dict(self.hub_reply)
+
+    def start_test(self, hub_id: str, traffic_mb: int) -> dict:
+        self.hub_calls.append(("test", hub_id, traffic_mb))
+        return dict(self.hub_reply)
+
+    def export_test(self, hub_id: str) -> dict:
+        self.hub_calls.append(("export", hub_id))
+        return dict(self.hub_reply)
+
+    def last_test_report(self, hub_id: str) -> dict:
+        self.hub_calls.append(("report", hub_id))
+        return json.loads(json.dumps(self.report_value))
+
+    def set_file_saver(self, saver) -> None:
+        self.file_saver = saver
 
     def terminal_entries(self) -> list:
         return json.loads(json.dumps(TERMINALS)) if self.is_bound else []

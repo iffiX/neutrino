@@ -48,6 +48,7 @@ from neutrino_client.cli import (
 from neutrino_client.constants import (
     CLIENT_EASYTIER_DAEMON_VERB,
     CLIENT_FILES_DAEMON_VERB,
+    CLIENT_TEST_TRAFFIC_MB,
     CLIENT_UPDATE_RUNNER_VERB,
 )
 
@@ -217,6 +218,17 @@ def _parser():
     leave_parser.add_argument("hub_name")
     leave_parser.add_argument("--yes", action="store_true")
     _leaf(verbs, "hub", "open", has_hub=False).add_argument("hub_name")
+    _leaf(verbs, "hub", "show", has_hub=False).add_argument("hub_name")
+    hub_set = _leaf(verbs, "hub", "set", has_hub=False)
+    hub_set.add_argument("hub_name")
+    hub_set.add_argument("--path", action="append", default=[])
+    hub_set.add_argument("--auto-connect", choices=SWITCH_VALUES, default=None)
+    hub_test = _leaf(verbs, "hub", "test", has_hub=False)
+    hub_test.add_argument("hub_name")
+    hub_test.add_argument(
+        "--traffic", type=int, choices=CLIENT_TEST_TRAFFIC_MB, default=0
+    )
+    hub_test.add_argument("--export", default="")
 
     app_parser = _group(commands, levels, "app")
     verbs = app_parser.add_subparsers(dest="verb")
@@ -357,6 +369,24 @@ def _run_hub_open(arguments, hub_name: str, command: list) -> int:
     return hub.main_open(arguments.hub_name)
 
 
+def _run_hub_show(arguments, hub_name: str, command: list) -> int:
+    return hub.main_show(arguments.hub_name)
+
+
+def _run_hub_set(arguments, hub_name: str, command: list) -> int:
+    return hub.main_set(
+        arguments.hub_name,
+        paths=arguments.path,
+        auto_connect=_switch(arguments.auto_connect),
+    )
+
+
+def _run_hub_test(arguments, hub_name: str, command: list) -> int:
+    return hub.main_test(
+        arguments.hub_name, traffic_mb=arguments.traffic, export=arguments.export
+    )
+
+
 def _run_app_list(arguments, hub_name: str, command: list) -> int:
     return app.main_list(hub=hub_name)
 
@@ -481,6 +511,9 @@ DISPATCH = {
     ("hub", "join"): _run_hub_join,
     ("hub", "leave"): _run_hub_leave,
     ("hub", "open"): _run_hub_open,
+    ("hub", "show"): _run_hub_show,
+    ("hub", "set"): _run_hub_set,
+    ("hub", "test"): _run_hub_test,
     ("app", "list"): _run_app_list,
     ("app", "use"): _run_app_use,
     ("app", "open"): _run_app_open,

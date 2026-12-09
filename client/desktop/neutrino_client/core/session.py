@@ -56,7 +56,10 @@ from neutrino_client.constants import (
     CLIENT_JOIN_RETRY_MIN_S,
     CLIENT_JOIN_TIMEOUT_S,
     CLIENT_LEAVE_TELL_TIMEOUT_S,
+    CLIENT_OVERLAY_PATHS,
+    CLIENT_PATH_RANKS,
     CLIENT_PING_INTERVAL_S,
+    CLIENT_PROBE_PROTOCOL_MIN,
     CLIENT_PROTOCOL_REFUSAL_CODES,
     CLIENT_REFRESH_TIMEOUT_S,
     CLIENT_REFUSAL_CODE_ADMISSION_PAUSED,
@@ -72,10 +75,14 @@ from neutrino_client.constants import (
     CLIENT_STREAM_KIND_EXEC,
     CLIENT_STREAM_KIND_SHELL,
     CLIENT_STREAM_TIMEOUT_S,
+    CLIENT_USAGE_INTERVAL_S,
+    CLIENT_USAGE_SAVE_INTERVAL_S,
     PROTOCOL,
 )
 from neutrino_client.core import enrollment, protocol
+from neutrino_client.core.hub_details import HubDetails
 from neutrino_client.core.monotonic_wait import MonotonicEvent, MonotonicTimer
+from neutrino_client.core.performance import HubPathTest, report_of
 from neutrino_client.core.streams import ClientStream
 from neutrino_client.exceptions import (
     EnrollmentError,
@@ -451,9 +458,30 @@ class ClientHubSession:
         self._address = ""
         self._path = ""
         self._hub_software = ""
-        # The round trip the last pong measured, and the last ping sent.
+        # The round trip the last pong measured, and the last ping sent with
+        # its moment on the wall clock.
         self._rtt_ms: "int | None" = None
         self._ping_sent: "tuple[str, float] | None" = None
+        self._ping_wall_at = 0.0
+        # The number the live session speaks, the hub's own, and its system.
+        self._session_protocol = PROTOCOL
+        self._hub_protocol = 0
+        self._hub_os = ""
+        # The Details page's facts, the next read of the transport's byte
+        # counts and the last write of today's counts.
+        self._details = HubDetails(binding=binding, wall_clock=wall_clock)
+        self._next_usage_at = 0.0
+        self._usage_saved_at = 0.0
+        # The performance test, and the code that ended the last one early.
+        self._test = HubPathTest(
+            command=transport.command,
+            log=log,
+            on_change=self._changed,
+            on_done=self._test_done,
+            on_refused=self._test_refused,
+            wall_clock=wall_clock,
+        )
+        self._test_error: "dict | None" = None
         self._next_report_at = 0.0
         self._next_ping_at = 0.0
         # The questions waiting for a reply, by request.
@@ -1104,6 +1132,225 @@ class ClientHubSession:
             self._take_round_end(line)
         elif event == "session_end":
             self._take_session_end(line)
+        elif event == "round_paths":
+            candidates = line.get("candidates")
+            self._details.take_round(candidates if isinstance(candidates, list) else [])
+            self._on_change()
+        elif event == "path_test_step":
+            self._test.take_step(line)
+
+    # --- the Details page, Configure and the test ---
+
+    def details_row(self) -> dict:
+        """The fields of the hub's entry its Details page and Configure read.
+
+        Returns:
+            ``{hub_os, connected_at, last_connected_at, session_up_bytes,
+            session_down_bytes, paths, last_round_at, rtt_history,
+            usage_today, test, test_run, is_auto_connect, is_testing,
+            test_error}``.
+        """
+        with self._lock:
+            is_connected = self._connection() == CONNECTION_CONNECTED
+            hub_os = self._hub_os
+            test_error = dict(self._test_error) if self._test_error else None
+        row = {"hub_os": hub_os, **self._details.session_figures()}
+        row.update(
+            paths=self.path_rows(),
+            last_round_at=self._details.last_round_at(),
+            rtt_history=self._details.rtt_history() if is_connected else [],
+            usage_today=self._details.usage_today(),
+            test=self._details.test(),
+            test_run=self._test.run_row(),
+            is_auto_connect=self._details.is_auto_connect(),
+            is_testing=self._test.is_running(),
+            test_error=test_error,
+        )
+        return row
+
+    def path_rows(self) -> list:
+        """One row per path the hub has, in rank order, as ``paths[]`` holds it."""
+        paths_off = self._details.paths_off()
+        with self._lock:
+            overlay_provider = self._overlay_provider if self._overlay_host else ""
+        rows = []
+        for base in self._path_bases():
+            path = base["path"]
+            if path in paths_off:
+                result = {"result": "switched_off", "handshake_ms": None}
+            elif path in CLIENT_OVERLAY_PATHS and path != overlay_provider:
+                result = {"result": "overlay_off", "handshake_ms": None}
+            else:
+                result = self._details.result_of(path)
+            rows.append(
+                {
+                    "path": path,
+                    "address": base["address"],
+                    "node": "",
+                    "link": "",
+                    "ip_version": base["ip_version"],
+                    "is_enabled": path not in paths_off,
+                    **result,
+                }
+            )
+        return rows
+
+    def configure(self, paths: dict, is_auto_connect: bool) -> dict:
+        """Take Configure's Save of the path switches and Connect at start.
+
+        A change of the paths gives the transport the candidates again and
+        starts a round at once, which moves a channel off a path switched
+        off.
+
+        Args:
+            paths: ``{path: is_on}``, the switches the dialog shows.
+            is_auto_connect: Whether a start connects the hub's network.
+
+        Returns:
+            Empty; ``path_last`` for a Save that leaves no path on.
+
+        Raises:
+            OSError: When the binding file cannot be written.
+        """
+        known = [base["path"] for base in self._path_bases()]
+        paths_off = {
+            path for path, is_on in paths.items() if not is_on and path in known
+        }
+        if known and all(path in paths_off for path in known):
+            return {"code": "path_last", "params": {}}
+        with self._lock:
+            binding_id = self._binding.get("id", "")
+        enrollment.note_hub_config(binding_id, sorted(paths_off), is_auto_connect)
+        is_changed = self._details.set_config(paths_off, is_auto_connect)
+        with self._lock:
+            self._binding["paths_off"] = sorted(paths_off)
+            self._binding["is_auto_connect"] = bool(is_auto_connect)
+            if is_changed:
+                self._is_dial_due = self._is_dialed
+                self._is_round_due = True
+        self._news.set()
+        self._on_change()
+        return {}
+
+    def start_test(self, traffic_mb: int) -> bool:
+        """Start the performance test of this hub's paths.
+
+        Returns:
+            True when it started; False while one runs.
+        """
+        with self._lock:
+            is_connected = self._connection() == CONNECTION_CONNECTED
+            hub_protocol = self._hub_protocol
+            live_path = self._path
+            label = self._label
+            self._test_error = None
+        paths_off = self._details.paths_off()
+        candidates = self._all_candidates()
+        if is_connected and hub_protocol < CLIENT_PROBE_PROTOCOL_MIN:
+            plan_paths = [{"path": live_path, "candidates": []}]
+        else:
+            plan_paths = []
+            for row in self.path_rows():
+                if row["path"] in paths_off:
+                    continue
+                item = {
+                    "path": row["path"],
+                    "candidates": [c for c in candidates if c["path"] == row["path"]],
+                }
+                if row["result"] == "overlay_off":
+                    item["result"] = "overlay_off"
+                plan_paths.append(item)
+        hello = dict(self._hello(), protocol=PROTOCOL, is_probe=True)
+        return self._test.start(
+            {
+                "binding": label,
+                "traffic_mb": traffic_mb,
+                "is_reach_only": not is_connected,
+                "is_live": is_connected and hub_protocol < CLIENT_PROBE_PROTOCOL_MIN,
+                "hello": hello,
+                "paths": plan_paths,
+            }
+        )
+
+    def report(self, client: dict) -> "dict | None":
+        """The last test's report, None before the first.
+
+        Args:
+            client: ``{version, os, arch}`` of this client.
+        """
+        test = self._details.test()
+        if test is None:
+            return None
+        with self._lock:
+            hub = {
+                "version": self._hub_software.partition("/")[2],
+                "os": self._hub_os,
+            }
+        return report_of(test, client=client, hub=hub, paths=self.path_rows())
+
+    def is_auto_connect(self) -> bool:
+        """Whether a start connects this hub's virtual network."""
+        return self._details.is_auto_connect()
+
+    def _test_done(self, test: dict) -> None:
+        """Keep a finished test with the binding."""
+        with self._lock:
+            binding_id = self._binding.get("id", "")
+        try:
+            enrollment.note_test(binding_id, test)
+        except OSError as error:
+            self._log(f"could not keep the test: {error}")
+        self._details.set_test(test)
+
+    def _test_refused(self, code: dict) -> None:
+        """A test that ended with no result writes its code on the hub's row."""
+        with self._lock:
+            self._test_error = dict(code)
+
+    def _changed(self) -> None:
+        self._on_change()
+
+    def _path_bases(self) -> list:
+        """Each path the hub has, ``{path, address, ip_version}``, in rank order.
+
+        The paths of the candidates a round would dial, switched off or not,
+        and each virtual network the hub publishes, on or off.
+        """
+        by_path: dict = {}
+        for candidate in self._all_candidates():
+            by_path.setdefault(candidate["path"], []).append(candidate["address"])
+        with self._lock:
+            overlays = [dict(item) for item in self._binding.get("overlays") or []]
+            stored = enrollment.dialable_urls(enrollment.stored_urls(self._binding))
+        try:
+            port = urllib.parse.urlsplit(stored[0]).port or 0 if stored else 0
+        except ValueError:
+            port = 0
+        for material in overlays:
+            provider = str(material.get("provider", "") or "")
+            host = str(material.get("hub_address", "") or "")
+            if provider in CLIENT_OVERLAY_PATHS and provider not in by_path:
+                bracketed = f"[{host}]" if ":" in host else host
+                by_path[provider] = [
+                    f"tcp://{bracketed}:{port}" if host and port else ""
+                ]
+        bases = []
+        for path, addresses in by_path.items():
+            address = addresses[0]
+            literal = [item for item in addresses if _is_ip_address(item)]
+            ip_version = 0
+            if path in ("lan", "direct") and literal:
+                host = urllib.parse.urlsplit(literal[0]).hostname or ""
+                ip_version = 6 if ":" in host else 4
+            bases.append(
+                {
+                    "path": path,
+                    "address": address.partition("://")[2] if address else "",
+                    "ip_version": ip_version,
+                }
+            )
+        bases.sort(key=lambda base: CLIENT_PATH_RANKS.get(base["path"], 9))
+        return bases
 
     # --- the loop ---
 
@@ -1120,6 +1367,8 @@ class ClientHubSession:
         """Stop dialling the hub and end the session's thread. Idempotent."""
         self._stop.set()
         self._news.set()
+        self._test.stop()
+        self._save_usage(self._clock())
         label = self.label
         with self._lock:
             is_dialed = self._is_dialed
@@ -1300,6 +1549,8 @@ class ClientHubSession:
                 self._ping()
             except GatewayUnreachable:
                 pass
+        if now >= self._next_usage_at:
+            self._read_usage(now)
         if not is_look_due:
             return
         with self._lock:
@@ -1318,11 +1569,16 @@ class ClientHubSession:
         if address and "://" not in address:
             address = f"{CLIENT_ADDRESS_SCHEME}://{address}"
         path = str(line.get("path", "") or "")
+        try:
+            session_protocol = int(line.get("protocol") or PROTOCOL)
+        except (TypeError, ValueError):
+            session_protocol = PROTOCOL
         with self._lock:
             is_move = self._is_welcomed
             self._is_session_refused = False
             self._address = address
             self._path = path
+            self._session_protocol = session_protocol
             if not is_move:
                 self._wait_reason = ""
                 self._wait_code = None
@@ -1397,9 +1653,17 @@ class ClientHubSession:
         hub_id = str(welcome.get("id", "") or "")
         self._on_welcomed(self, hub_id)
         self._note_hub(welcome)
+        try:
+            hub_protocol = int(welcome.get("protocol") or 0)
+        except (TypeError, ValueError):
+            hub_protocol = 0
+        self._details.note_connected()
         with self._lock:
             self._is_welcomed = True
             self._hub_software = str(welcome.get("software", "") or "")
+            self._hub_protocol = hub_protocol
+            self._hub_os = str(welcome.get("hub_os", "") or "")
+            self._next_usage_at = 0.0
             is_run = self._unavailable_logged_at is not None
             unavailable_count = self._unavailable_count
             self._unavailable_count = 0
@@ -1489,6 +1753,9 @@ class ClientHubSession:
                 return
             self._ping_sent = None
             self._rtt_ms = round((self._clock() - sent_at) * 1000)
+            rtt_ms = self._rtt_ms
+            ping_wall_at = self._ping_wall_at
+        self._details.note_pong(ping_wall_at, rtt_ms)
         self._on_change()
 
     def _take_reply(self, message: dict) -> None:
@@ -1575,6 +1842,47 @@ class ClientHubSession:
 
     def _candidates(self) -> list:
         """Every address a round dials, each with its path, each once.
+
+        Returns:
+            ``[{address, path}]``: :meth:`_all_candidates` less the paths
+            switched off in Configure.
+        """
+        paths_off = self._details.paths_off()
+        return [c for c in self._all_candidates() if c["path"] not in paths_off]
+
+    def _read_usage(self, now: float) -> None:
+        """Count the transport's bytes since the last read, and keep them."""
+        with self._lock:
+            self._next_usage_at = now + CLIENT_USAGE_INTERVAL_S
+            label = self._label
+            entries = [dict(entry) for entry in self._services_list]
+            apps = [dict(app) for app in self._apps_list]
+            is_dialed = self._is_dialed
+        if not is_dialed:
+            return
+        answer = self._command("usage", {"binding": label})
+        if answer is None:
+            return
+        if self._details.take_usage(answer, entries, apps):
+            self._on_change()
+        if now - self._usage_saved_at >= CLIENT_USAGE_SAVE_INTERVAL_S:
+            self._save_usage(now)
+
+    def _save_usage(self, now: float) -> None:
+        """Write today's counts onto the binding when they grew."""
+        usage = self._details.usage_to_save()
+        if usage is None:
+            return
+        self._usage_saved_at = now
+        with self._lock:
+            binding_id = self._binding.get("id", "")
+        try:
+            enrollment.note_usage(binding_id, usage)
+        except OSError as error:
+            self._log(f"could not keep today's usage: {error}")
+
+    def _all_candidates(self) -> list:
+        """Every address a round could dial, each with its path, each once.
 
         Returns:
             ``[{address, path}]``: the hub's address on its virtual network
@@ -1712,9 +2020,10 @@ class ClientHubSession:
         """This client's identity card, the first frame on every session."""
         with self._lock:
             binding = dict(self._binding)
+            session_protocol = self._session_protocol
         return {
             "type": protocol.FRAME_HELLO,
-            "protocol": PROTOCOL,
+            "protocol": session_protocol,
             "role": CLIENT_ROLE,
             "id": binding.get("id", ""),
             "name": binding.get("name", ""),
@@ -1752,9 +2061,12 @@ class ClientHubSession:
             GatewayUnreachable: When the transport is not running.
         """
         nonce = secrets.token_urlsafe(8)
+        wall_at = self._wall_clock()
         with self._lock:
             self._ping_sent = (nonce, self._clock())
+            self._ping_wall_at = wall_at
             self._next_ping_at = self._clock() + CLIENT_PING_INTERVAL_S
+        self._details.note_ping(wall_at)
         self._send({"type": protocol.FRAME_PING, "nonce": nonce})
 
     def _relabel(self, binding_id: str) -> None:
@@ -1862,6 +2174,8 @@ class ClientHubSession:
 
     def _drop_session(self) -> None:
         """Forget the live session; the lock is held."""
+        if self._is_welcomed:
+            self._details.note_ended()
         self._is_welcomed = False
         self._channel_open.clear()
         self._rtt_ms = None
@@ -1975,6 +2289,16 @@ class ClientHubSession:
     def _is_offline(self) -> bool:
         """Whether this machine has no network at all, as its networks say."""
         return is_offline(self._local_networks())
+
+
+def _is_ip_address(address: str) -> bool:
+    """Whether a candidate's host is an IP address and not a name."""
+    host = urllib.parse.urlsplit(address).hostname or ""
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return True
 
 
 def _params_of(line: dict) -> dict:

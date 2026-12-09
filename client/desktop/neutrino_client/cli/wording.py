@@ -128,6 +128,10 @@ CLIENT_CODE_WORDS = {
             "{hub} already connects to its virtual network at start"
         ),
         "bench_busy": "the hub is already running a test; try again when it ends",
+        "path_last": "at least one path stays on",
+        "test_missing": "this hub has no finished test yet",
+        "export_failed": "the report could not be saved: {detail}",
+        "config_unwritable": "the client's settings could not be written: {detail}",
         "clipboard_unreadable": "the clipboard could not be read: {detail}",
         "clipboard_unwritable": "the clipboard could not be written: {detail}",
         "web_token_missing": "the hub sent no token for this page; try again",
@@ -348,6 +352,10 @@ CLIENT_CODE_WORDS = {
         "overlay_withdrawn": "中枢不再提供 {network}",
         "overlay_auto_connect_other": "{hub} 已在启动时自动连接它的虚拟网",
         "bench_busy": "中枢正在跑另一个测试，等它结束再试",
+        "path_last": "至少要留一条通路开着",
+        "test_missing": "这个中枢还没有做完的测试",
+        "export_failed": "报告没能保存：{detail}",
+        "config_unwritable": "客户端的设置写不进去：{detail}",
         "clipboard_unreadable": "读不到剪贴板：{detail}",
         "clipboard_unwritable": "写不进剪贴板：{detail}",
         "web_token_missing": "中枢没有给出这个网页的令牌；请再试一次",
@@ -596,6 +604,11 @@ CLIENT_LINES = {
             "the system's installer took {version}; the client starts again "
             "once it is installed"
         ),
+        "hub_flags_missing": "name --path <path>=on|off, --auto-connect on|off, or both",
+        "path_value_invalid": "give --path as <path>=on|off, not {value}",
+        "what_path": "path",
+        "hub_saved": "saved the switches of {hub}",
+        "test_exported": "wrote the report to {path}",
     },
     CLIENT_LANGUAGE_CHINESE: {
         "not_joined": "这个客户端还没有加入中枢",
@@ -671,6 +684,11 @@ CLIENT_LINES = {
         ),
         "update_downloading": "正在下载 {version}",
         "update_handed_over": "系统的安装程序已接手 {version}；装好后客户端会再启动",
+        "hub_flags_missing": "写 --path <通路>=on|off、--auto-connect on|off，或者两个都写",
+        "path_value_invalid": "--path 要写成 <通路>=on|off，不是 {value}",
+        "what_path": "通路",
+        "hub_saved": "已保存 {hub} 的开关",
+        "test_exported": "报告已写到 {path}",
     },
 }
 
@@ -795,6 +813,13 @@ def say(text: str, *, is_error: bool = False) -> None:
         is_error: Whether it goes to stderr.
     """
     print(console_text(text), file=sys.stderr if is_error else sys.stdout)
+
+
+def print_table(rows: list) -> None:
+    """Print rows of cells in columns two spaces apart."""
+    widths = [max(len(row[column]) for row in rows) for column in range(len(rows[0]))]
+    for row in rows:
+        say("  ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip())
 
 
 def refuse(code: str, params: "dict | None" = None) -> None:

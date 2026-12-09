@@ -21,7 +21,7 @@ CLIENT_TERMINAL_FONT_SIZE_MAX = 32
 
 # The protocol number this build speaks. The name has no package prefix:
 # one number has one name in every package.
-PROTOCOL = 4
+PROTOCOL = 5
 CLIENT_ROLE = "client"
 # What ``software`` reads in the join body and the hello, before the version.
 CLIENT_SOFTWARE_PREFIX = "neutrino_client/"
@@ -134,6 +134,34 @@ CLIENT_PATH_RANKS = {
 # The paths through a server outside the box, each the path of the address
 # the hub's state names as ``<path>_url``.
 CLIENT_SERVER_PATHS = ("ssh_relay", "sakurafrp", "openfrp")
+# The paths of a hub's virtual networks.
+CLIENT_OVERLAY_PATHS = ("netbird", "easytier")
+# A path's result in a round, best first, as the transport's round_paths
+# names each candidate's.
+CLIENT_ROUND_RESULTS = ("won", "closed", "refused", "no_answer")
+# How long the heartbeats of the Details page's round trip line reach back.
+CLIENT_RTT_HISTORY_S = 600
+# How often the client reads its transport's byte counts, and the least time
+# between two writes of today's counts onto the binding.
+CLIENT_USAGE_INTERVAL_S = 10
+CLIENT_USAGE_SAVE_INTERVAL_S = 60
+# The features today's usage counts, in the order the page shows them.
+CLIENT_USAGE_FEATURES = ("apps", "desktops", "files", "ai", "terminals", "panel")
+# The performance test: the traffic per path a person picks from, the one
+# picked first, the round trip timeout, the idle round trips and the seconds
+# each direction loads for, as the transport runs them.
+CLIENT_TEST_TRAFFIC_MB = (1, 10, 100)
+CLIENT_TEST_TRAFFIC_DEFAULT_MB = 10
+CLIENT_TEST_ROUND_TRIP_TIMEOUT_MS = 3000
+CLIENT_TEST_IDLE_ROUND_TRIPS = 200
+CLIENT_TEST_LOAD_SECONDS = 10
+# The longest one path's test may take before the core gives up on its answer.
+CLIENT_TEST_PATH_TIMEOUT_S = 90
+# The report's format and its file name's start.
+CLIENT_TEST_REPORT_FORMAT = "neutrino-path-test/1"
+CLIENT_TEST_REPORT_PREFIX = "neutrino-path-test-"
+# The protocol number of a hub that reads a probe and serves a bench.
+CLIENT_PROBE_PROTOCOL_MIN = 5
 # How long a ``service``, ``persist`` or ``stop_session`` frame waits for
 # the hub's reply.
 CLIENT_STREAM_TIMEOUT_S = 15
@@ -186,6 +214,10 @@ CLIENT_TRAY_FACES = (
 )
 CLIENT_GUI_WINDOW_WIDTH = 1080
 CLIENT_GUI_WINDOW_HEIGHT = 640
+CLIENT_GUI_WINDOW_MIN_WIDTH = 720
+CLIENT_GUI_WINDOW_MIN_HEIGHT = 480
+# The catalog key of the save dialog's title.
+CLIENT_GUI_SAVE_TITLE_KEY = "ui.test.export"
 # What the window's frame and title bar take beyond its page, kept free of
 # the screen's work area when the window opens smaller than its default.
 CLIENT_GUI_WINDOW_FRAME_ROOM = 48

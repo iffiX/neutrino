@@ -70,7 +70,6 @@ def updater(
     changes = []
     made = ClientUpdater(
         version=version,
-
         sites=sites,
         machine=kwargs.pop("machine", LINUX),
         platform=platform or Platform(),

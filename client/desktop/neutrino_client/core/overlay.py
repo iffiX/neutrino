@@ -753,16 +753,16 @@ class OverlayMemberships:
             self._is_keeping = False
 
     def resume(self) -> None:
-        """Connect once each hub whose network was last on and is off now."""
+        """Connect once the hub whose Connect at start is on."""
         self.refresh_bindings()
         with self._lock:
             hub_ids = [
                 hub_id
                 for hub_id, choice in self._choices.items()
-                if choice.get("is_on") and self._materials.get(hub_id)
+                if choice.get("is_auto_connect") and self._materials.get(hub_id)
             ]
-        for hub_id in hub_ids:
-            self._log(f"overlay: {hub_id} was on the network; connecting once")
+        for hub_id in hub_ids[:1]:
+            self._log(f"overlay: {hub_id} connects at start; connecting once")
             self.connect(hub_id)
 
     def refresh(self) -> None:
@@ -788,6 +788,7 @@ class OverlayMemberships:
             choices[hub_id] = {
                 "pick": str(row.get("pick", "") or ""),
                 "is_on": row.get("is_on") is True,
+                "is_auto_connect": row.get("is_auto_connect") is True,
             }
         with self._lock:
             is_changed = materials != self._materials

@@ -320,6 +320,65 @@ def test_the_update_card_s_presses_reach_the_resident_and_answer_the_state(route
     assert resident.update_calls == [call]
 
 
+def test_a_configure_save_reaches_the_resident_and_answers_the_state():
+    resident = FakeResident()
+
+    status, state = routes.dispatch(
+        "POST",
+        "/api/hub/config",
+        {"hub_id": "h1", "paths": {"direct": False}, "is_auto_connect": True},
+        resident,
+    )
+
+    assert status == 200 and "hubs" in state
+    assert resident.hub_calls == [("config", "h1", {"direct": False}, True)]
+
+
+def test_a_second_hubs_connect_at_start_is_refused_with_its_code():
+    resident = FakeResident()
+    resident.hub_reply = {
+        "code": "overlay_auto_connect_other",
+        "params": {"hub": "home"},
+    }
+
+    status, reply = routes.dispatch(
+        "POST", "/api/hub/config", {"hub_id": "h2", "is_auto_connect": True}, resident
+    )
+
+    assert status == 400
+    assert reply == resident.hub_reply
+
+
+def test_start_test_names_the_hub_and_the_traffic():
+    resident = FakeResident()
+
+    status, state = routes.dispatch(
+        "POST", "/api/test/start", {"hub_id": "h1", "traffic_mb": "100"}, resident
+    )
+
+    assert status == 200 and "hubs" in state
+    assert resident.hub_calls == [("test", "h1", 100)]
+
+
+def test_export_answers_empty_and_the_report_answers_its_document():
+    resident = FakeResident()
+    resident.report_value = {"name": "neutrino-path-test-2026-12-09.json", "report": {}}
+
+    assert routes.dispatch("POST", "/api/test/export", {"hub_id": "h1"}, resident) == (
+        200,
+        {},
+    )
+    assert routes.dispatch("POST", "/api/test/report", {"hub_id": "h1"}, resident) == (
+        200,
+        resident.report_value,
+    )
+    resident.report_value = {"code": "test_missing", "params": {}}
+    status, _reply = routes.dispatch(
+        "POST", "/api/test/report", {"hub_id": "h1"}, resident
+    )
+    assert status == 400
+
+
 def test_starting_the_session_takes_a_replaced_binding_back():
     resident = FakeResident()
     resident.hubs_value[0]["connection"] = "replaced"

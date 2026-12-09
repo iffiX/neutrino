@@ -91,7 +91,7 @@ def main_list(machine: str, *, hub: str = "") -> int:
         )
     ]
     rows = [header] + [_session_cells(row) for row in sessions]
-    _print_table(rows)
+    wording.print_table(rows)
     return EXIT_CLOSED
 
 
@@ -378,15 +378,6 @@ def _age(started_at) -> str:
 
 def _yes_no(value) -> str:
     return wording.line("yes") if value is True else wording.line("no")
-
-
-def _print_table(rows: list) -> None:
-    """Print rows in columns two spaces apart."""
-    widths = [max(len(row[column]) for row in rows) for column in range(len(rows[0]))]
-    for row in rows:
-        wording.say(
-            "  ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip()
-        )
 
 
 def _session_verb(machine: str, session: str, hub: str, path: str, flags: dict) -> int:

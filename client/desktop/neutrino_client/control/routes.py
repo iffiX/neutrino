@@ -230,6 +230,29 @@ def dispatch(method: str, path: str, body: "dict | None", resident):
             return 200, {}
         if route == "/api/open_link":
             return _open_link(resident, payload)
+        if route == "/api/hub/config":
+            paths = payload.get("paths")
+            return _answer(
+                resident,
+                resident.configure_hub(
+                    _hub_id(payload),
+                    paths if isinstance(paths, dict) else {},
+                    payload.get("is_auto_connect") is True,
+                ),
+            )
+        if route == "/api/test/start":
+            try:
+                traffic_mb = int(payload.get("traffic_mb") or 0)
+            except (TypeError, ValueError):
+                traffic_mb = 0
+            return _answer(resident, resident.start_test(_hub_id(payload), traffic_mb))
+        if route == "/api/test/export":
+            return _answer_empty(resident.export_test(_hub_id(payload)))
+        if route == "/api/test/report":
+            outcome = resident.last_test_report(_hub_id(payload))
+            if outcome.get("code"):
+                return refusal_status(str(outcome["code"])), outcome
+            return 200, outcome
         if route == "/api/client/check":
             resident.check_client_update()
             return 200, state_payload(resident)

@@ -27,6 +27,7 @@ does its own wording.
 from __future__ import annotations
 
 import functools
+import json
 import os
 import shutil
 import socket
@@ -49,6 +50,9 @@ from neutrino_client.constants import (
     CLIENT_STATE_FILE_NAME,
     CLIENT_STREAM_TIMEOUT_S,
     CLIENT_TERMINAL_FONT_SIZE,
+    CLIENT_TEST_REPORT_PREFIX,
+    CLIENT_TEST_TRAFFIC_DEFAULT_MB,
+    CLIENT_TEST_TRAFFIC_MB,
     CLIENT_THEMES,
     CLIENT_TRANSPORT_BIN_ENV,
     CLIENT_TRANSPORT_LOG_NAME,
@@ -387,6 +391,8 @@ class ClientResident:
         # failure the last press of Panel ended in.
         self._opening_panels: set = set()
         self._panel_errors: dict = {}
+        # What asks where an exported test is saved: the window's dialog.
+        self._file_saver = None
         # The step a press started on a service entry, and the failure the
         # last one ended in, by service key; the same for an app, by its hub
         # and its id.
@@ -512,7 +518,13 @@ class ClientResident:
             hub_id = binding.get("hub_id", "")
             key = session.local_key
             panel_port = self._forwards.port_of(hub_id, FORWARD_PANEL_ID)
-            panel_error = panel_errors.get(key)
+            details = session.details_row()
+            test_error = details.pop("test_error")
+            panel_error = panel_errors.get(key) or test_error
+            is_auto_connect = details.pop("is_auto_connect")
+            is_testing = details.pop("is_testing")
+            overlay = self._overlay.hub_row(key)
+            overlay["is_auto_connect"] = is_auto_connect
             waiting = session.waiting() or {}
             rows.append(
                 {
@@ -532,16 +544,141 @@ class ClientResident:
                     "is_pending": binding.get("is_pending") is True,
                     "last_error": dict(panel_error) if panel_error else None,
                     "is_exit": bool(hub_id) and hub_id == exit_hub_id,
-                    "overlay": self._overlay.hub_row(key),
+                    "overlay": overlay,
+                    **details,
                     "jobs": {
                         "is_refreshing": session.is_refreshing(),
                         "overlay_job": self._overlay.job(key),
                         "is_leaving": key in leaving,
                         "is_opening_panel": key in opening,
+                        "is_testing": is_testing,
                     },
                 }
             )
         return rows
+
+    def configure_hub(self, hub_id: str, paths: dict, is_auto_connect: bool) -> dict:
+        """Take a hub's Configure Save of its path switches and Connect at start.
+
+        Args:
+            hub_id: The hub, by its id or by its binding's id.
+            paths: ``{path: is_on}``.
+            is_auto_connect: Whether a start connects the hub's network.
+
+        Returns:
+            Empty; ``unknown_hub``, ``path_last``, or
+            ``overlay_auto_connect_other {hub}`` while another hub has
+            Connect at start on.
+        """
+        session = self._find_session(hub_id)
+        if session is None:
+            return {"code": "unknown_hub", "params": {"hub_id": hub_id}}
+        if is_auto_connect:
+            with self._lock:
+                others = [s for s in self._sessions.values() if s is not session]
+            for other in others:
+                if other.is_auto_connect():
+                    name = other.hub_name() or other.local_key
+                    return {
+                        "code": "overlay_auto_connect_other",
+                        "params": {"hub": name},
+                    }
+        try:
+            outcome = session.configure(dict(paths), bool(is_auto_connect))
+        except OSError as error:
+            return {"code": "config_unwritable", "params": {"detail": str(error)}}
+        if not outcome:
+            self._overlay.refresh_bindings()
+        return outcome
+
+    def start_test(self, hub_id: str, traffic_mb: int) -> dict:
+        """Start a hub's performance test; a press while one runs is dropped.
+
+        Args:
+            hub_id: The hub, by its id or by its binding's id.
+            traffic_mb: About how many MB each path moves, 1, 10 or 100.
+
+        Returns:
+            Empty; ``unknown_hub`` otherwise.
+        """
+        session = self._find_session(hub_id)
+        if session is None:
+            return {"code": "unknown_hub", "params": {"hub_id": hub_id}}
+        if traffic_mb not in CLIENT_TEST_TRAFFIC_MB:
+            traffic_mb = CLIENT_TEST_TRAFFIC_DEFAULT_MB
+        with self._lock:
+            self._panel_errors.pop(session.local_key, None)
+        if not session.start_test(traffic_mb):
+            self._log("a test press while the hub's test runs was dropped")
+        return {}
+
+    def last_test_report(self, hub_id: str) -> dict:
+        """The last test of a hub as its report, and the file name it takes.
+
+        Args:
+            hub_id: The hub, by its id or by its binding's id.
+
+        Returns:
+            ``{name, report}``; ``unknown_hub``, or ``test_missing`` before
+            the hub's first test.
+        """
+        session = self._find_session(hub_id)
+        if session is None:
+            return {"code": "unknown_hub", "params": {"hub_id": hub_id}}
+        platform = self.platform_tuple()
+        report = session.report(
+            {
+                "version": CLIENT_VERSION,
+                "os": platform.get("os", ""),
+                "arch": platform.get("arch", ""),
+            }
+        )
+        if report is None:
+            return {"code": "test_missing", "params": {}}
+        return {
+            "name": f"{CLIENT_TEST_REPORT_PREFIX}{report['date']}.json",
+            "report": report,
+        }
+
+    def export_test(self, hub_id: str) -> dict:
+        """Save a hub's last test where the person chooses.
+
+        Args:
+            hub_id: The hub, by its id or by its binding's id.
+
+        Returns:
+            ``{path}`` where it was saved, empty when the person cancelled;
+            ``unknown_hub``, ``test_missing`` or ``export_failed {detail}``.
+        """
+        outcome = self.last_test_report(hub_id)
+        if outcome.get("code"):
+            return outcome
+        text = json.dumps(outcome["report"], indent=2) + "\n"
+        try:
+            path = self._save_file(outcome["name"], text)
+        except OSError as error:
+            return {"code": "export_failed", "params": {"detail": str(error)}}
+        return {"path": path} if path else {}
+
+    def set_file_saver(self, saver) -> None:
+        """Name what asks where to save a file: the window's save dialog.
+
+        Args:
+            saver: ``saver(name, text)`` returns the path written, empty when
+                the person cancelled, raising OSError when it cannot write.
+        """
+        self._file_saver = saver
+
+    def _save_file(self, name: str, text: str) -> str:
+        """Save through the window's dialog, else into the home's Downloads."""
+        if self._file_saver is not None:
+            return self._file_saver(name, text)
+        folder = os.path.join(self.home(), "Downloads")
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, name)
+        with open(path, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        return path
 
     def client_update(self) -> dict:
         """The Update card's row: ``{version, job, checked_at, last_error}``."""
@@ -2277,6 +2414,7 @@ class ClientResident:
                     "urls": enrollment.stored_urls(session.binding()),
                     "is_on": is_on,
                     "pick": pick,
+                    "is_auto_connect": session.is_auto_connect(),
                 }
             )
         return rows
