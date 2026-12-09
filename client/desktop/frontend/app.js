@@ -28,10 +28,9 @@ const REASONING_EFFORTS = ['minimal', 'low', 'medium', 'high'];
 
 // The licence the client ships under and where its source is, by the edition
 // the state names; the programs the package carries, each with the key its
-// version is stamped under, its licence, its repository, the mirror the
-// mainland edition links instead where one holds the same tags, the tag a
-// version is released under and, for one only a system's package carries,
-// that system.
+// version is stamped under, its licence, its repository, the mainland
+// edition's repository where it differs, the tag a version is released under
+// and, for one only a system's package carries, that system.
 const CLIENT_LICENCE = 'MIT';
 const CLIENT_SOURCES = {
   intl: 'https://github.com/iffiX/neutrino',
@@ -41,11 +40,9 @@ const CARRIED = [
   { name: 'NetBird', key: 'netbird', licence: 'BSD-3-Clause',
     repository: 'https://github.com/netbirdio/netbird', tag: 'v{version}' },
   { name: 'EasyTier', key: 'easytier', licence: 'LGPL-3.0',
-    repository: 'https://github.com/EasyTier/EasyTier',
-    mainland: 'https://gitee.com/easytier/EasyTier', tag: 'v{version}' },
+    repository: 'https://github.com/EasyTier/EasyTier', tag: 'v{version}' },
   { name: 'RustDesk', key: 'rustdesk', licence: 'AGPL-3.0',
-    repository: 'https://github.com/rustdesk/rustdesk',
-    mainland: 'https://gitee.com/mirrors/rustdesk', tag: '{version}' },
+    repository: 'https://github.com/rustdesk/rustdesk', tag: '{version}' },
   { name: 'cc-switch', key: 'cc-switch', licence: 'MIT',
     repository: 'https://github.com/farion1231/cc-switch', tag: 'v{version}' },
   { name: 'tun2socks', key: 'tun2socks', licence: 'MIT',
