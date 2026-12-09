@@ -95,6 +95,7 @@ export function ClientsPage() {
   const [isLinkOpen, setIsLinkOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [isDefaultOpen, setIsDefaultOpen] = useState(false);
+  const [isDefaultDirty, setIsDefaultDirty] = useState(false);
   // The client whose name is being edited in its row, and the name typed.
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
@@ -429,6 +430,7 @@ export function ClientsPage() {
         <DialogFrame
           title={t("ui.clients.default_permission_title")}
           icon="lock"
+          isDirty={isDefaultDirty}
           onClose={() => {
             setIsDefaultOpen(false);
           }}
@@ -444,6 +446,7 @@ export function ClientsPage() {
             applied={defaultPermissionOf(listView)}
             devices={managedDevices}
             canFollowDefault={false}
+            onDirtyChange={setIsDefaultDirty}
             onSave={saveDefaultPermission}
             onCancel={() => {
               setIsDefaultOpen(false);

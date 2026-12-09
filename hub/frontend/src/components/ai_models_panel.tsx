@@ -376,6 +376,7 @@ function ModelDialog({ row, onSaved, onCancel }: ModelDialogProps) {
       title={t("ui.ai.model_configure_title", { model: row.model })}
       hasHeadClose={false}
       onClose={onCancel}
+      isDirty={isChanged}
       foot={
         <>
           <button

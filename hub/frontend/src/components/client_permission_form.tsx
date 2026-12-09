@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Icon } from "./icon";
 import { Spinner } from "./spinner";
@@ -78,6 +78,9 @@ interface ClientPermissionFormProps {
   /** Reports the permission after each change, null while it follows the
    * default. */
   onChange?: (value: PermissionValue | null) => void;
+  /** Told whether the form differs from the stored permission, after each
+   * change. */
+  onDirtyChange?: (isDirty: boolean) => void;
 }
 
 export function ClientPermissionForm({
@@ -91,6 +94,7 @@ export function ClientPermissionForm({
   onSave,
   onCancel,
   onChange,
+  onDirtyChange,
 }: ClientPermissionFormProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
@@ -111,6 +115,9 @@ export function ClientPermissionForm({
       : JSON.stringify(wanted) !==
         JSON.stringify(wantedOf(kinds, applied, true));
   const isClearingRows = !isFollowing && !isFineMode && hasRows(draft);
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
 
   const change = (next: PermissionValue, nextFineMode: boolean) => {
     setDraft(next);

@@ -13,6 +13,17 @@
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--color-accent) 18%, transparent),
     0 30px 80px -30px var(--color-shadow);
+  transition:
+    border-color var(--transition-base),
+    box-shadow var(--transition-base);
+}
+
+/* Unsaved changes light the frame, as a settings_group's do. */
+.dialog--dirty {
+  border-color: var(--color-warn);
+  box-shadow:
+    0 0 26px -16px var(--color-warn),
+    0 30px 80px -30px var(--color-shadow);
 }
 
 .dialog--wide {

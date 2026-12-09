@@ -25,6 +25,9 @@ interface DialogFrameProps {
   hasHeadClose?: boolean;
   /** `dialog--wide` for the catalog. */
   className?: string;
+  /** Whether anything in a dialog with Save differs from what it opened
+   * on, which lights its frame. */
+  isDirty?: boolean;
   /** The foot's buttons; no foot without them. */
   foot?: ReactNode;
   onClose: () => void;
@@ -37,6 +40,7 @@ export function DialogFrame({
   headAction,
   hasHeadClose = true,
   className = "",
+  isDirty = false,
   foot,
   onClose,
   children,
@@ -46,7 +50,7 @@ export function DialogFrame({
 
   return (
     <DialogLayer label={title} onDismiss={onClose}>
-      <div className={`dialog ${className}`}>
+      <div className={`dialog ${className} ${isDirty ? "dialog--dirty" : ""}`}>
         <div className="dialog_head">
           <div className="dialog_title">
             {icon !== undefined && <Icon name={icon} size={15} />}

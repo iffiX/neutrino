@@ -112,6 +112,11 @@ export function DeclareServiceModal({
     );
   };
 
+  const isDirty =
+    name !== "" ||
+    host !== "" ||
+    description !== "" ||
+    JSON.stringify(entries) !== JSON.stringify([NEW_ENTRY]);
   const isReady =
     name.trim() !== "" &&
     host.trim() !== "" &&
@@ -143,6 +148,7 @@ export function DeclareServiceModal({
     <DialogFrame
       title={t("ui.services.declare")}
       icon="plus"
+      isDirty={isDirty}
       onClose={onClose}
       foot={
         <>
