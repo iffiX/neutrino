@@ -90,9 +90,13 @@ chip"), in the description table's order.
 | CloudCLI | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account, with its own npm install |
 | Codeg | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account |
 | DeepSeek Harness | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account, with its own npm install and a gateway key while that account's AI switch is on |
+| CodeBuddy Code | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account, with its own npm install, and each enabled account's `PATH` reaches its own copy first |
 | Claude Code | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
 | Codex | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
 | OpenCode | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
+| Grok Build | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches its own copy first, which npm installs into the account |
+| MiniMax Code | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches its own copy first, which npm installs into the account |
+| Qoder CLI | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches its own copy first, which npm installs into the account |
 | SiYuan | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account, with a gateway key while that account's AI switch is on |
 | Containers | System service | software the module configures | `system` on Linux (System), `hub` on Windows and macOS (Upstream) | `one`: on Windows and macOS the default account's Podman machine; on Linux root, tied to no account |
 | Hermes WebUI | System service | container images | `container` (Container) | `one`: its gateway follows the default account's AI switch |

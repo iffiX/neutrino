@@ -71,7 +71,7 @@ the client's own pin.
 | `agent` | `{}` | the agent's own package | the agent's install | Terminal, Remote desktop, the SSH server |
 | `builtin` | `{}` | the system itself | nothing; the runner checks that the software is there | the file share on Windows and macOS |
 | `system` | `{version: "system", packages, pre_install, verify, uninstall: {packages, post_uninstall}}` | the system's package repositories | the system's package manager, run by the agent | the file share and Containers on Linux |
-| `hub` | `{version, releases, artifacts, packages, verify, uninstall: {post_uninstall, is_data_kept}}` | the publisher's release, fetched into the hub's cache | the agent, from the `package` stream | Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, SiYuan, Codex, Claude Code, OpenCode, Containers on Windows and macOS |
+| `hub` | `{version, releases, artifacts, packages, verify, uninstall: {post_uninstall, is_data_kept}}` | the publisher's release, fetched into the hub's cache | the agent, from the `package` stream | Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, SiYuan, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Containers on Windows and macOS |
 | `container` | `{version, releases, artifacts, source_sets}`, `releases` and `source_sets` optional | the registries each image's `sources` name | the Containers module's Podman | Hermes WebUI ([modules/hermes_webui.md](modules/hermes_webui.md)), Ayakaleaf ([modules/ayakaleaf.md](modules/ayakaleaf.md)), AstrBot ([modules/astrbot.md](modules/astrbot.md)) |
 
 `pre_install` is optional, for a system that needs a step before its package
@@ -130,13 +130,13 @@ software it holds. Where each class lands on each system is
 
 | Class | Kinds | What the agent does with it | Used today by |
 | --- | --- | --- | --- |
-| archive (压缩包) | `tar_gz`, `zip` | unpacks it into the module's directory and seals it | VS Code, code-server, Codeg's server, SiYuan on Linux, Codex, Claude Code, OpenCode, the Node.js of CloudCLI, Codeg and DeepSeek Harness, Gitea's MinGit on Windows, ComfyUI's Python, uv, source and, on Windows, Visual C++ runtime, and DeepSeek Harness's pnpm and, on Windows, Visual C++ runtime |
+| archive (压缩包) | `tar_gz`, `zip` | unpacks it into the module's directory and seals it | VS Code, code-server, Codeg's server, SiYuan on Linux, Codex, Claude Code, OpenCode, the Node.js of CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Grok Build, MiniMax Code and Qoder CLI, Gitea's MinGit on Windows, ComfyUI's Python, uv, source and, on Windows, Visual C++ runtime, and DeepSeek Harness's pnpm and, on Windows, Visual C++ runtime |
 | installer (安装包) | `msi`, `pkg` | keeps it in the module's directory and has the system's installer install it | Containers: Podman and WSL on Windows, Podman on macOS |
 | disk image (磁盘映像) | `dmg`, `nsis` | copies the program out of it into the module's directory and seals it; nothing in it runs | SiYuan on macOS and Windows |
 | machine image (虚拟机映像) | `tar_zst`, `raw_zst` | keeps it in the module's directory, and Podman builds its machine from it | Containers on Windows and macOS; Ollama's Linux archive is a `tar_zst` its module unpacks (below) |
 | container image (容器镜像) | `image` | has the Containers module's Podman pull it from a registry | Hermes WebUI, Ayakaleaf, AstrBot |
 | single program (单个程序文件) | `binary` | keeps the publisher's bytes as one program and makes it executable | Gitea |
-| npm package (npm 包) | `npm` | installs it with npm, run as the account the module runs as | CloudCLI, DeepSeek Harness |
+| npm package (npm 包) | `npm` | installs it with npm, run as the account the module runs as | CloudCLI, DeepSeek Harness, CodeBuddy Code, Grok Build, MiniMax Code, Qoder CLI |
 | Python environment (Python 环境) | `uv_lock` | installs the Python packages its lock names into a virtual environment with the module's own uv, each file checked against its hash | ComfyUI's environment and comfy-mcp's |
 
 | Rule | Reason |
@@ -187,12 +187,14 @@ lands.
 | Kind | How the npm package reaches the machine | Used today by |
 | --- | --- | --- |
 | System service | an `npm` artifact, installed by npm run as the module's service account | no module |
-| Account service | an `npm` artifact, installed by npm run as each enabled account, or the program's own npm run as the account | CloudCLI, DeepSeek Harness, and Codeg's adapters |
+| Account service | an `npm` artifact, installed by npm run as each enabled account, or the program's own npm run as the account | CloudCLI, DeepSeek Harness, CodeBuddy Code, and Codeg's adapters |
 | Program, and a tool a module's service runs | a `tar_gz` artifact on the `npm` set: the hub's cache fetches the package's tarball, and the agent unpacks it into the module's directory and seals it, with no npm run | Codex, Claude Code, OpenCode, and the pnpm DeepSeek Harness's service runs |
+| Program whose package runs an install script | an `npm` artifact, installed by npm run as each enabled account with the module's own Node.js, as an account service's | Grok Build, MiniMax Code, Qoder CLI ([modules/grok_build.md](modules/grok_build.md)) |
 
 | Rule | Reason |
 | --- | --- |
 | npm runs as the account the module runs as, never as root. A Program's package is unpacked by the agent, as every archive is. | A program writes in its environment as it runs, as Codeg's npm writes its adapters, and it writes only where its own account can. A Program is one copy that every account runs and none can change. |
+| A Program whose package makes its program in an install script is installed by npm as each enabled account, into that account's own prefix. | The agent is pure standard library and runs no Node.js: Grok Build's script unpacks a Brotli file, and MiniMax Code's fetches and checks a native binary. npm never runs as root, so the copy is the account's. |
 
 ### A Python environment
 
@@ -245,7 +247,7 @@ lands.
 | cc-switch-headless | the hub's cache | `{release}`, whose release built it ([../cc_switch_headless.md](../cc_switch_headless.md), "How it ships") |
 | another platform's agent package | the hub's agent cache | `{release}` ([../agent.md](../agent.md), "The agent's packages come from the hub") |
 | a container image | the agent, for Podman to pull | each image reference the artifact names, the publisher's registry first |
-| CloudCLI's and DeepSeek Harness's npm packages | the agent, for npm to install | the `npm` set |
+| CloudCLI's, DeepSeek Harness's, CodeBuddy Code's, Grok Build's, MiniMax Code's and Qoder CLI's npm packages | the agent, for npm to install | the `npm` set |
 | the packages a container's own tools fetch | the agent, into the container's environment | each set the module lists: Hermes WebUI's `pypi` |
 | ComfyUI's Python and uv | the hub's cache | python-build-standalone's and Astral's GitHub releases, each its one address ([modules/comfyui.md](modules/comfyui.md)) |
 | ComfyUI's source | the hub's cache | GitHub's archive of the tag on `codeload.github.com` |
@@ -253,7 +255,7 @@ lands.
 | the files of a Python environment's lock | the agent, for uv to install | the `pytorch` set for the files of PyTorch's own index, the `pypi` set for the rest ("A Python environment") |
 | the TeX packages Ayakaleaf's first start adds | the agent, for `tlmgr` in the app's container | the `ctan` set, its first ranked source on `tlmgr`'s command line ([modules/ayakaleaf.md](modules/ayakaleaf.md), "The first start") |
 | the Python packages AstrBot's plugins require | the agent, into `pypi_index_url` of AstrBot's settings file before its first start, for the pip AstrBot runs | the `pypi` set, its first ranked source ([modules/astrbot.md](modules/astrbot.md), "Plugin requirements") |
-| better-sqlite3's prebuilt binary | the agent, for prebuild-install to fetch | its GitHub releases, then npmmirror's copy ([modules/cloudcli.md](modules/cloudcli.md)) |
+| better-sqlite3's prebuilt binary | the agent, for prebuild-install to fetch | its GitHub releases, then npmmirror's copy ([modules/cloudcli.md](modules/cloudcli.md), [modules/minimax_code.md](modules/minimax_code.md)) |
 | a module's version list | the hub, once a day, and while a module holds no list a minute after the last read, the wait doubling up to an hour | the publisher's API ("Module versions") |
 | the hub's own update | the hub | its edition's release sites ([../architecture.md](../architecture.md), "The hub updates itself outside its own process") |
 | a package an install script installs | the install script | its edition's release sites ([../../agent_work_rule/release.md](../../agent_work_rule/release.md), "Install scripts") |
@@ -312,7 +314,7 @@ ecosystem's packages, such as PyPI's, for the whole system.
 | Rule | Reason |
 | --- | --- |
 | Each ecosystem has one set, and every download from it names the set: an artifact by `source_set`, a `container` entry by `source_sets`. | Two lists for one ecosystem drift apart, and a mirror added to one reaches half the modules. |
-| An artifact that names a set probes as its kind says: CloudCLI's and DeepSeek Harness's npm artifacts name `npm` and probe their own package's document, and Claude Code's, Codex's and OpenCode's tarballs and DeepSeek Harness's pnpm, of kind `tar_gz`, probe the tarball itself as any `hub` artifact does. | The package being installed is the document or the file that has to be there. |
+| An artifact that names a set probes as its kind says: CloudCLI's, DeepSeek Harness's, CodeBuddy Code's, Grok Build's, MiniMax Code's and Qoder CLI's npm artifacts name `npm` and probe their own package's document, and Claude Code's, Codex's and OpenCode's tarballs and DeepSeek Harness's pnpm, of kind `tar_gz`, probe the tarball itself as any `hub` artifact does. | The package being installed is the document or the file that has to be there. |
 | A `container` entry lists the sets its containers use in `source_sets`, and the hub copies the list into each hub container of the module. | The tools inside a container fetch from the network at their start, and the container's environment is where they read the address. |
 | Before the agent writes a hub container's environment file, it probes each set the container lists and writes every variable of the set, with the first ranked source, into the container's environment. | Which source is fastest depends on the machine's own network. |
 | An environment value `{<set>}`, such as `{pypi}`, is the first ranked source of that set, for a variable the set does not list. The set is one the module lists. | A tool that reads a variable of its own gets the same choice. |
@@ -327,8 +329,9 @@ ecosystem's packages, such as PyPI's, for the whole system.
 | The `ctan` set's first source is CTAN's own redirector, then the MIT mirror and the mirrors at Tsinghua, USTC, Aliyun, Tencent, SJTU and Nanjing. Its sources can hold snapshots of TeX Live a day apart, and `tlmgr` checks every package it installs against the signed package database of the one source it reads. | In the lab the eight sources served two `texlive.tlpdb.sha512` a day apart, so no digest names the same bytes on every source, and the signature makes each source safe alone. |
 
 better-sqlite3's prebuilt binary host serves that one package alone, so it
-stays in CloudCLI's artifact as `hosts`, and `hosts_probe` names the path a
-probe reads under each setting's hosts ([modules/cloudcli.md](modules/cloudcli.md)).
+stays in CloudCLI's and MiniMax Code's artifacts as `hosts`, and
+`hosts_probe` names the path a probe reads under each setting's hosts
+([modules/cloudcli.md](modules/cloudcli.md), [modules/minimax_code.md](modules/minimax_code.md)).
 
 ## Choosing a source
 
@@ -389,9 +392,9 @@ Each list names its probe file once, in the data file that holds the list.
 | `huggingface` | `/openai-community/gpt2/resolve/607a30d783dfa663caf39e06633721c8d4cfcd7e/tokenizer.json` | 1.4 MB | A file at a commit does not change. | <!-- scan: allow -->
 | `ctan` | `/systems/texlive/tlnet/tlpkg/texlive.tlpdb.xz` | 2.8 MB | The bytes change each day and the path does not: `tlmgr` reads this package database from the repository first. |
 | `pytorch` | `/cpu/torch/` | the page's; it grows with each release | The CPU build's index page of torch is a page every source of the set serves under the same path, and uv reads such a page first. |
-| better-sqlite3's hosts | `/v12.6.2/better-sqlite3-v12.6.2-node-v127-linux-x64.tar.gz` | 1.1 MB | A release's file does not change. |
+| better-sqlite3's hosts | `/v12.6.2/better-sqlite3-v12.6.2-node-v127-linux-x64.tar.gz` for CloudCLI, `/v12.11.1/better-sqlite3-v12.11.1-node-v137-linux-x64.tar.gz` for MiniMax Code | 1.1 MB | A release's file does not change. |
 | an image's registries | its largest layer, by its digest | the layer's | The digest names the bytes, and the layer goes only with the image. |
-| CloudCLI's and DeepSeek Harness's registries | the package's document | 220 to 296 KB for CloudCLI | The install needs this document, and the probe checks its integrity. |
+| CloudCLI's, DeepSeek Harness's, CodeBuddy Code's, Grok Build's, MiniMax Code's and Qoder CLI's registries | the package's document | 220 to 296 KB for CloudCLI | The install needs this document, and the probe checks its integrity. |
 | a `hub` artifact | the artifact | the artifact's | The download takes this file. |
 | Claude Code's, Codex's and OpenCode's tarballs and DeepSeek Harness's pnpm on the `npm` set | the tarball, `@anthropic-ai/claude-code-<platform>/-/claude-code-<platform>-{version}.tgz`, `@openai/codex/-/codex-{version}-<platform>.tgz`, `@opencode/cli-<platform>/-/cli-<platform>-{version}.tgz` and `pnpm/-/pnpm-11.28.5.tgz` | 127 MiB, 164 MiB and 124.1 MiB for linux-x64, and 5.5 MiB for pnpm on every platform | A published version's tarball does not change, and the download takes this file. |
 

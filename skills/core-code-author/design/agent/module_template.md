@@ -17,9 +17,9 @@ a module the agent has no runner for reads `unsupported`.
 | Carried by the agent | Terminal, `terminal`; Remote desktop, `remote_desktop`, which also detects a person's own AnyDesk and TeamViewer; the SSH server, `ssh_server` | runs the module's applier; the four presses are refused `module_not_optional` | its configuration file, its runner, one applier per system where the systems differ ([modules/terminal.md](modules/terminal.md), [modules/remote_desktop.md](modules/remote_desktop.md), [modules/ssh_server.md](modules/ssh_server.md)) |
 | Software the module configures | File share, `samba` on Linux and `samba_native` on Windows and macOS; Containers, `podman` on Linux and `podman_machine` on Windows and macOS | renders the module's files and drives the system's own service; on Windows and macOS the file share drives the system's SMB server, and Containers runs a Podman machine of one account | its configuration, its renderer and its applier ([modules/file_share.md](modules/file_share.md), [modules/containers.md](modules/containers.md)) |
 | A service with a system account of its own | Gitea, `gitea`; Ollama, `ollama`; ComfyUI, `comfyui` | makes the account and the service: Gitea in the publisher's layout on every system, Ollama and ComfyUI in the module's directory and its data directory under the state root, ComfyUI's Python environment in its data directory, and ComfyUI's forwarder | its configuration, one applier per system, Gitea's rendered `app.ini`, Ollama's and ComfyUI's environment, and ComfyUI's shared folders and comfy-mcp ([modules/gitea.md](modules/gitea.md), [modules/ollama.md](modules/ollama.md), [modules/comfyui.md](modules/comfyui.md)) |
-| A program run as a person's account | VS Code, `vscode`; code-server, `code_server`; CloudCLI, `cloudcli`; Codeg, `codeg`; DeepSeek Harness, `dsh`; SiYuan, `siyuan` | the whole flow of this page: one account service per instance, the forwarder, the `web` entry, the shared router and the shared panel | `config.py`, `constants.py` and `hooks.py` ([modules/vscode.md](modules/vscode.md), [modules/code_server.md](modules/code_server.md), [modules/cloudcli.md](modules/cloudcli.md), [modules/codeg.md](modules/codeg.md), [modules/dsh.md](modules/dsh.md), [modules/siyuan.md](modules/siyuan.md)) |
+| A program run as a person's account | VS Code, `vscode`; code-server, `code_server`; CloudCLI, `cloudcli`; Codeg, `codeg`; DeepSeek Harness, `dsh`; CodeBuddy Code, `codebuddy_code`; SiYuan, `siyuan` | the whole flow of this page: one account service per instance, the forwarder, the `web` entry, the shared router and the shared panel; for CodeBuddy Code also a command line program's launcher and `PATH` ([modules/codebuddy_code.md](modules/codebuddy_code.md)) | `config.py`, `constants.py` and `hooks.py` ([modules/vscode.md](modules/vscode.md), [modules/code_server.md](modules/code_server.md), [modules/cloudcli.md](modules/cloudcli.md), [modules/codeg.md](modules/codeg.md), [modules/dsh.md](modules/dsh.md), [modules/siyuan.md](modules/siyuan.md)) |
 | Container images | Hermes WebUI, Ayakaleaf and AstrBot, `container` | runs the images as hub containers on the Containers module, one network per module, and the forwarder where the module has a page | its images in the manifest, the containers it composes on the hub, and its `hooks.py` where it has a page or a step after its first start ([module_install.md](module_install.md), "From container images", [modules/hermes_webui.md](modules/hermes_webui.md), [modules/ayakaleaf.md](modules/ayakaleaf.md), [modules/astrbot.md](modules/astrbot.md)) |
-| A command line program per account | Codex, `codex`; Claude Code, `claude_code`; OpenCode, `opencode` | `modules/shared/programs.py` and `modules/shared/program_path.py`: the module's copy, the launcher, the record and each enabled account's `PATH` put first ([agent.md](../agent.md), "Parallel, never take over"); no service, no port, no forwarder and no published entry | `config.py`, `constants.py` and `hooks.py`: the program's name, how its version reads, and what its launcher sets ([modules/codex.md](modules/codex.md), [modules/claude_code.md](modules/claude_code.md), [modules/opencode.md](modules/opencode.md)) |
+| A command line program per account | Codex, `codex`; Claude Code, `claude_code`; OpenCode, `opencode`; Grok Build, `grok_build`; MiniMax Code, `minimax_code`; Qoder CLI, `qoder_cli` | `modules/shared/programs.py` and `modules/shared/program_path.py`: the module's copy, the launcher, the record and each enabled account's `PATH` put first ([agent.md](../agent.md), "Parallel, never take over"); for Grok Build, MiniMax Code and Qoder CLI, each account's own copy installed by CloudCLI's npm install; no service, no port, no forwarder and no published entry | `config.py`, `constants.py` and `hooks.py`: the program's name, how its version reads, and what its launcher sets ([modules/codex.md](modules/codex.md), [modules/claude_code.md](modules/claude_code.md), [modules/opencode.md](modules/opencode.md), [modules/grok_build.md](modules/grok_build.md), [modules/minimax_code.md](modules/minimax_code.md), [modules/qoder_cli.md](modules/qoder_cli.md)) |
 
 `runner` names the agent runner, and an agent that has no runner of that
 name reports the module `unsupported`. Where a module's software comes
@@ -27,6 +27,10 @@ from, its manifest, its install and what its uninstall removes are
 [module_install.md](module_install.md). A runner and an install method are
 independent: Containers runs one way on every system and installs by two
 methods.
+
+| Rule | Reason |
+| --- | --- |
+| A program published in two editions, an international one and a mainland one, is two modules, each with its own name, manifest, page and catalog card. Qoder CLI's international edition is `qoder_cli` ([modules/qoder_cli.md](modules/qoder_cli.md)). | The two editions sign in to two services with two accounts, and each machine needs the one its person holds an account of; one module holds one install, one version list and one updater. |
 
 ## The run
 
@@ -178,16 +182,20 @@ hub's app forward with the same token ([../protocol.md](../protocol.md),
 ## The launcher and the account's `PATH`
 
 A command line program's own copy is unpacked under its module's directory
-like any archive, and the module writes one launcher for it, `bin/<name>`
-in the module's directory, `bin\<name>.cmd` on Windows. The launcher is a
-script that sets what the module's page names and starts the copy with the
-arguments it was given. Each enabled account's `PATH` reaches the copy
+like any archive, or installed by npm into each enabled account's own
+prefix where its package must run an install script
+([module_install.md](module_install.md), "Artifacts"), and the module
+writes one launcher for it, `bin/<name>` in the module's directory,
+`bin\<name>.cmd` on Windows. The launcher is a script that sets what the
+module's page names and starts the copy with the arguments it was given. Each enabled account's `PATH` reaches the copy
 through the launcher's folder ([agent.md](../agent.md), "Parallel, never
 take over").
 
 | Rule | Reason |
 | --- | --- |
 | The launcher is the one file in `bin/`, root's and read-only to every account as the unpack is, and on Linux with SELinux `bin/` is labelled `bin_t` with the unpack ([module_install.md](module_install.md), "From the hub's cache"). | The folder a `PATH` names holds the program's name and none of its helpers. |
+| The launcher of a copy npm installs per account names the file under the running account's home, `$HOME` or `%USERPROFILE%`, run by the module's Node.js where the file is a script, so each account runs its own copy through the one launcher. | npm's install as the account puts each copy in that account's own prefix, and the folder a `PATH` names is one for every account. |
+| A program run as an account whose package also gives a person a command, CodeBuddy Code's, writes the same launcher and the same `PATH` entries for each enabled account, and gives an account's `PATH` back when its instance goes. | One mechanism puts every module's command on `PATH`. |
 | The launcher sets only what the module's copy needs, such as `DISABLE_UPDATES` for Claude Code. The gateway's address and key stay in the files the machine's AI tools setting writes ([ai_tools.md](ai_tools.md)). | One mechanism writes the gateway, and the person's copy reads the same files. |
 | On Linux and macOS `env.sh` in the account's Neutrino tree and the line in each startup file put the launcher's folder first ([agent.md](../agent.md), "The account's startup files"). The module makes no link, and `~/.local/bin` is not touched. | A folder at the front of `PATH` is found before every copy, where a link in `~/.local/bin` comes after every folder in front of it, and macOS puts `~/.local/bin` on no `PATH`. |
 | On Windows the account's user `PATH` gains the launcher's folder at its front, its full path spelled out. The value is read unexpanded with its own type, `REG_EXPAND_SZ` or `REG_SZ`, written back with that type and every other entry as it was, and Windows is told the environment changed, which processes started afterwards read. A value the module made is deleted once its entry goes and leaves it empty. | A write that expands or retypes the value breaks the person's entries that name `%USERPROFILE%` or another variable, and an account unchecked gets its value back as it was. |
@@ -206,7 +214,7 @@ configuration file name under `config/devices/<id>/`, the fields the vault seals
 entry's `description_code`, and the panel kind the machine page draws. The
 table's rows are in the one order every list of modules shows, and the
 manifest loader returns the modules in it ([ui_behavior.md](../ui_behavior.md),
-"The machine page"). The six programs run as an account and the three
+"The machine page"). The seven programs run as an account and the six
 command line programs share one router,
 `routers/agent/module_instances.py`, which serves `GET
 /api/agent/module/<module>` and `POST /api/agent/module/<module>/set` for
@@ -214,7 +222,7 @@ each from that table; VS Code's terms acceptance stays in
 `module_vscode_terms.py`. Their secrets, each enabled account's token secret,
 CloudCLI's password and SiYuan's access code, are generated the first time the account is enabled
 and kept sealed under the vault's data key in
-`config/devices/<id>/<module>.json`, and the state carries them opened. SiYuan's and DeepSeek Harness's gateway key per enabled account is generated while the account's AI switch is on, and voided when the account is disabled or its switch turns off ([modules/siyuan.md](modules/siyuan.md), "The gateway", [modules/dsh.md](modules/dsh.md), "The gateway"). A command line program generates no secret. The panel draws the nine with one `instances_panel.tsx`
+`config/devices/<id>/<module>.json`, and the state carries them opened. SiYuan's and DeepSeek Harness's gateway key per enabled account is generated while the account's AI switch is on, and voided when the account is disabled or its switch turns off ([modules/siyuan.md](modules/siyuan.md), "The gateway", [modules/dsh.md](modules/dsh.md), "The gateway"). A command line program generates no secret. A row that names `has_launcher`, CodeBuddy Code's, joins the command line programs in each enabled account's `programs` ([../protocol.md](../protocol.md), "The account layer in the state"). The panel draws the thirteen with one `instances_panel.tsx`
 ([ui_behavior.md](../ui_behavior.md), "The machine page").
 
 ## Guest accounts of an App share
@@ -295,7 +303,7 @@ under `modules/<module>/`, which the `container` runner calls.
 | `windows_acl.py` | running `icacls.exe` for a module on Windows, the exit code read and the output dropped |
 | `account_service/` | one file per system: write the service definition for an account, start, stop, disable, enable, remove and query it; its `__init__.py` also holds `write_if_changed`, which writes a file only when its text differs, so an apply that changes nothing rewrites no file |
 | `instances.py` | the generic runner of the account-program kind, which drives the hooks of each module |
-| `programs.py` | the generic runner of the command line program kind, which drives the hooks of each module: the module's copy, the launcher, the record, the `account` step and the Windows `PATH` entries ("The launcher and the account's `PATH`") |
+| `programs.py` | the generic runner of the command line program kind, which drives the hooks of each module: the module's copy or each account's npm install, the launcher, the record, the `npm` and `account` steps, and `ProgramWayIn`, the launcher, the record and the `PATH` entries, which a program run as an account with a command uses too ("The launcher and the account's `PATH`") |
 | `program_path.py` | each account's `env.sh`, its `env.fish`, and the marked line in its startup files on Linux and macOS, which every command line program shares, with their record `program_path.json` ([agent.md](../agent.md), "The account's startup files") |
 | `account_files.py` | the one way every module reads, writes, makes and removes a file or a folder in a place an account can write: as the account, through the platform's step-down on Linux and macOS and on a thread acting as the account under its login on Windows ([../agent.md](../agent.md), "Acting for an account") |
 | `handle_walk.py` | a path walked one folder at a time by open descriptor, following no link, on Linux and macOS: a folder made or opened in root's place, a tree another uid owns given to an account, and who can change a path, root or the account that owns a level of it |
@@ -356,7 +364,7 @@ and the kind chip"):
 | --- | --- | --- | --- |
 | System service | `npm/` and `npm_cache/` in the module's data directory, `<module>_data/` under the state root | `venv/` and `uv_cache/` in the module's data directory | the module's service account, as the rest of its data |
 | Account service | `npm/` and `npm_cache/` in the module's per-account data directory, the second row of the first table | `venv/` and `uv_cache/` in the module's per-account data directory | the account |
-| Program | the package's tarball unpacked into `<directory>/` in the module's directory and sealed, as every archive is | the environment made into `<directory>/` in the module's directory and sealed | root or SYSTEM, read-only to every account |
+| Program | the package's tarball unpacked into `<directory>/` in the module's directory and sealed, as every archive is; a package that must run an install script, `npm/` and `npm_cache/` in the module's per-account data directory, as an account service's | the environment made into `<directory>/` in the module's directory and sealed | root or SYSTEM, read-only to every account; a per-account npm install, the account |
 
 | Rule | Reason |
 | --- | --- |

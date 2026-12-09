@@ -1028,7 +1028,7 @@ cards of each follow the README's order:
 | `containers` | Containers |
 
 A tab of the account layer, File share, Terminal, the SSH server, VS Code,
-code-server, CloudCLI, Codeg, DeepSeek Harness, SiYuan, Codex, Claude Code and OpenCode, holds **Enabled accounts**
+code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, SiYuan, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code and Qoder CLI, holds **Enabled accounts**
 (`ui.modules.enabled_accounts`) in its panel: one check row per available
 account, Terminal's showing each account's shell and the file share's each
 account's share path. The default account's row comes first, checked and
@@ -1050,10 +1050,14 @@ machine layer,
 Remote desktop, Gitea, Ollama, ComfyUI, Containers and the container modules, hold no
 accounts. No module asks for a port: the agent takes them.
 
-The tab of a command line program, Codex, Claude Code or OpenCode
+The tab of a command line program, Codex, Claude Code, OpenCode, Grok Build,
+MiniMax Code or Qoder CLI
 ([agent/modules/codex.md](agent/modules/codex.md),
 [agent/modules/claude_code.md](agent/modules/claude_code.md),
-[agent/modules/opencode.md](agent/modules/opencode.md)), draws
+[agent/modules/opencode.md](agent/modules/opencode.md),
+[agent/modules/grok_build.md](agent/modules/grok_build.md),
+[agent/modules/minimax_code.md](agent/modules/minimax_code.md),
+[agent/modules/qoder_cli.md](agent/modules/qoder_cli.md)), draws
 **Install**, **Uninstall** and **Configure** alone at the bottom, since it
 has no **Start** or **Stop** ([agent.md](agent.md), "The
 kinds of module"). Its state line reads `state.ready` in place of
@@ -1065,7 +1069,7 @@ a program runs only when a person runs it. A program the machine reports
 
 | Part of the panel | Idiom |
 | --- | --- |
-| **Enabled accounts** | one check row per available account, configurable, with its apply bar, `ui.codex.apply`, `ui.claude_code.apply` or `ui.opencode.apply` its button and `ui.program.apply_hint` its hint; the apply waits for the module's state alone, since no account runs an instance |
+| **Enabled accounts** | one check row per available account, configurable, with its apply bar, `ui.codex.apply`, `ui.claude_code.apply`, `ui.opencode.apply`, `ui.grok_build.apply`, `ui.minimax_code.apply` or `ui.qoder_cli.apply` its button and `ui.program.apply_hint` its hint; the apply waits for the module's state alone, since no account runs an instance |
 | An enabled account's row | as last reported: the module copy's version; the account's AI tools state in the words of its row under **Available accounts**, shown and never set here |
 | The AI tools state | `state.ai_tools_switched` or `state.ai_tools_switched_back`, and `state.ai_tools_switched_back` for an account the machine has not reported, whose tools keep their own settings; a failure in its code's words, read with the account's switch, `is_ai_tools_enabled`, as the row under **Available accounts** reads it, so a failed switch back reads `ui.ai_tools.switch_back_failed` |
 | The version line | shown while the module's own copy is on the machine; **Install another version…** picks the version of that copy |
@@ -1315,11 +1319,11 @@ version on the version line.
 
 The rows of the module list, each a tab, come in one order, the modules
 every system runs first: Terminal, the SSH server, Remote desktop, File
-share, Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, Claude Code, Codex, OpenCode, SiYuan,
+share, Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Claude Code, Codex, OpenCode, Grok Build, MiniMax Code, Qoder CLI, SiYuan,
 Containers, Hermes WebUI, Ayakaleaf, AstrBot. The order is the row order of the hub's description table
 ([agent/module_template.md](agent/module_template.md), "The hub side"), in
 which `GET /api/agent/module` sends the rows, and the page keeps it. The
-twelve modules of the account layer are drawn by one `instances_panel.tsx`
+sixteen modules of the account layer are drawn by one `instances_panel.tsx`
 from the hub's description table. Its apply bar and frame
 are lit while the module reads `failed` or `install_failed`, and its apply with
 nothing changed sends `POST /api/agent/module/<name>/apply`. A module the machine cannot

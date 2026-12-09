@@ -44,6 +44,7 @@ What a user's own account holds, one tree per user with the same three names:
 | the client's control socket | `$XDG_RUNTIME_DIR/neutrino/client.sock` | `~/Library/Application Support/Neutrino/client/client.sock` | the pipe `neutrino_client_<user>` |
 | what the agent installs for the account (CloudCLI's app, its npm cache and database) | `~/.local/share/neutrino/agent/cloudcli` | `~/Library/Application Support/Neutrino/agent/cloudcli` | `%LOCALAPPDATA%\Neutrino\agent\cloudcli` |
 | what the agent installs for the account for DeepSeek Harness (its npm prefix and cache) | `~/.local/share/neutrino/agent/dsh` | `~/Library/Application Support/Neutrino/agent/dsh` | `%LOCALAPPDATA%\Neutrino\agent\dsh` |
+| what the agent installs for the account for CodeBuddy Code, Grok Build, MiniMax Code and Qoder CLI (each one's npm prefix and cache, and Grok Build's program under `grok_home/`) | `~/.local/share/neutrino/agent/<module>` | `~/Library/Application Support/Neutrino/agent/<module>` | `%LOCALAPPDATA%\Neutrino\agent\<module>` |
 | what Codeg writes for the account (its database, uploads and logs, and the prefix and cache of the npm packages it installs) | `~/.local/share/neutrino/agent/codeg` | `~/Library/Application Support/Neutrino/agent/codeg` | `%LOCALAPPDATA%\Neutrino\agent\codeg` |
 | SiYuan's workspace, the account's notes, under `workspace/`, and the kernel's own files under `.config/siyuan/` | `~/.local/share/neutrino/agent/siyuan` | `~/Library/Application Support/Neutrino/agent/siyuan` | `%LOCALAPPDATA%\Neutrino\agent\siyuan` |
 | the input of one cc-switch call, there only during that call | `~/.local/share/neutrino/agent/ai_tools/payload` | `~/Library/Application Support/Neutrino/agent/ai_tools/payload` | `%LOCALAPPDATA%\Neutrino\agent\ai_tools\payload` |
@@ -264,6 +265,10 @@ overrides both, which is what makes a second instance testable. Details of the f
                             gateway, root only
         siyuan/             SiYuan's desktop build under app/, read and
                             run by every account
+        codebuddy_code/,    the Node.js of each, under node/, and the
+        grok_build/,        launcher under bin/, read and run by every
+        minimax_code/,      account, and record.json, root only
+        qoder_cli/
         podman/env/         each declared and hub container's environment,
                             one file per container that its unit reads,
                             mode 0600 under 0700, root only

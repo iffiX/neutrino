@@ -189,9 +189,13 @@ Chinese: SiYuan is 思源笔记.
 | `cloudcli` | CloudCLI | CloudCLI |
 | `codeg` | Codeg | Codeg |
 | `dsh` | DeepSeek Harness | DeepSeek Harness |
+| `codebuddy_code` | CodeBuddy Code | CodeBuddy Code |
 | `codex` | Codex | Codex |
 | `claude_code` | Claude Code | Claude Code |
 | `opencode` | OpenCode | OpenCode |
+| `grok_build` | Grok Build | Grok Build |
+| `minimax_code` | MiniMax Code | MiniMax Code |
+| `qoder_cli` | Qoder CLI | Qoder CLI |
 | `hermes_webui` | Hermes WebUI | Hermes WebUI |
 | `ayakaleaf` | Ayakaleaf | Ayakaleaf |
 | `astrbot` | AstrBot | AstrBot |
@@ -200,15 +204,15 @@ Chinese: SiYuan is 思源笔记.
 
 ## Software the owner installs
 
-Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, SiYuan, Hermes WebUI,
-Ayakaleaf, AstrBot, Codex, Claude Code and OpenCode are programs the machine's owner installs on their own machine through a module. The text
+Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, SiYuan, Hermes WebUI,
+Ayakaleaf, AstrBot, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code and Qoder CLI are programs the machine's owner installs on their own machine through a module. The text
 rules follow from that:
 
 | Rule | Example |
 | --- | --- |
 | A module page names the publisher's terms only where the publisher asks for acceptance; VS Code is the one such module ([ui_behavior.md](ui_behavior.md), "Terms before a module opens"). No other module page carries a licence line or a line saying that the owner installs the software. | |
 | No surface says the hub downloads, provides, bundles or distributes third-party software, in either language (代为下载, 提供, 自带). A sentence about the mechanism, in a standard page or a code comment, makes the module's installer its subject. The source chip's 自带 marks the modules the agent carries alone, and never one of these programs ("The machine page's words"). | `The module's installer fetches the archive.`, never `The hub downloads VS Code.` |
-| The **About** card on the Settings page credits only the components the hub's own package carries on that system and in that edition, such as xray, CLIProxyAPI, NetBird, EasyTier, frp and tun2socks. Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, SiYuan, Hermes WebUI, Ayakaleaf, AstrBot, Codex, Claude Code and OpenCode are never on it. | |
+| The **About** card on the Settings page credits only the components the hub's own package carries on that system and in that edition, such as xray, CLIProxyAPI, NetBird, EasyTier, frp and tun2socks. Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, SiYuan, Hermes WebUI, Ayakaleaf, AstrBot, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code and Qoder CLI are never on it. | |
 
 The VS Code notice and its button:
 
@@ -553,7 +557,7 @@ kind chip", and which module reads as which kind is the one module table of
 | kind | Account service | 账户服务 |
 | kind | Program | 普通程序 |
 
-Codex, Claude Code and OpenCode read Program and Upstream.
+Codex, Claude Code, OpenCode, Grok Build, MiniMax Code and Qoder CLI read Program and Upstream, and CodeBuddy Code Account service and Upstream.
 
 The keys of the Modules page's machine picker and **Global configuration**,
 `ui.modules.no_pick`, `ui.modules.no_pick_hint`, `ui.modules.global_title`,
@@ -619,7 +623,7 @@ which takes no step of its own:
 | `ui.modules.step.artifact.podman.wsl` | Install WSL | 安装 WSL |
 | `ui.modules.step.artifact.podman.podman` | Install Podman | 安装 Podman |
 | `ui.modules.step.artifact.podman.image` | Download the machine image | 下载虚拟机映像 |
-| `ui.modules.step.artifact.cloudcli.node`, `ui.modules.step.artifact.codeg.node`, `ui.modules.step.artifact.dsh.node` | Install Node.js | 安装 Node.js |
+| `ui.modules.step.artifact.cloudcli.node`, `ui.modules.step.artifact.codeg.node`, `ui.modules.step.artifact.dsh.node`, `ui.modules.step.artifact.grok_build.node`, `ui.modules.step.artifact.minimax_code.node`, `ui.modules.step.artifact.codebuddy_code.node`, `ui.modules.step.artifact.qoder_cli.node` | Install Node.js | 安装 Node.js |
 | `ui.modules.step.artifact.codeg.server` | Install the Codeg server | 安装 Codeg 服务端 |
 | `ui.modules.step.artifact.gitea.git` | Install Git | 安装 Git |
 | `ui.modules.step.artifact.gitea.gitea` | Install Gitea | 安装 Gitea |
@@ -690,6 +694,10 @@ machine's system.
 | `codex` | no | Each account's settings in ~/.codex stay, and so does a copy of Codex installed outside this module. | 每个账户在 ~/.codex 里的设置都保留，在本模块之外安装的 Codex 也保留。 |
 | `claude_code` | no | Each account's settings in ~/.claude stay, and so does a copy of Claude Code installed outside this module. | 每个账户在 ~/.claude 里的设置都保留，在本模块之外安装的 Claude Code 也保留。 |
 | `opencode` | no | Each account's settings in ~/.config/opencode stay, and so does a copy of OpenCode installed outside this module. | 每个账户在 ~/.config/opencode 里的设置都保留，在本模块之外安装的 OpenCode 也保留。 |
+| `grok_build` | no | Each account's settings and sessions in ~/.grok stay, and so does its copy of Grok Build in {data_dir}. | 每个账户在 ~/.grok 里的设置和会话都保留，{data_dir} 里它的 Grok Build 也保留。 |
+| `minimax_code` | no | Each account's settings and sessions in ~/.minimax stay, and so does its copy of MiniMax Code in {data_dir}. | 每个账户在 ~/.minimax 里的设置和会话都保留，{data_dir} 里它的 MiniMax Code 也保留。 |
+| `codebuddy_code` | no | Each account's settings and sessions in ~/.codebuddy stay, and so does its copy of CodeBuddy Code in {data_dir}. | 每个账户在 ~/.codebuddy 里的设置和会话都保留，{data_dir} 里它的 CodeBuddy Code 也保留。 |
+| `qoder_cli` | no | Each account's settings and sessions in ~/.qoder stay, and so does its copy of Qoder CLI in {data_dir}. | 每个账户在 ~/.qoder 里的设置和会话都保留，{data_dir} 里它的 Qoder CLI 也保留。 |
 | `siyuan` | no | Each account's notes stay in {data_dir}. | 每个账户的笔记留在 {data_dir}。 |
 | `hermes_webui` | yes | The conversations, settings and workspace files are deleted and cannot be recovered. | 对话、设置和工作区里的文件都会删除，无法恢复。 |
 | `ayakaleaf` | yes | The papers and projects are deleted and cannot be recovered. | 论文和项目都会删除，无法恢复。 |
@@ -736,8 +744,8 @@ account and the shell program it set before.
 
 ## The command line programs' words
 
-The tabs of Codex, Claude Code and OpenCode ([ui_behavior.md](ui_behavior.md), "The
-machine page"). The `ui.*` keys are in `locales/<language>/modules.json`
+The tabs of Codex, Claude Code, OpenCode, Grok Build, MiniMax Code and Qoder
+CLI ([ui_behavior.md](ui_behavior.md), "The machine page"). The `ui.*` keys are in `locales/<language>/modules.json`
 and the `code.*` keys in `codes.json`. The catalog's one entry
 `ai_cli` goes, with `ui.module_catalog.ai_cli` and `ui.module_title.ai_cli`,
 whose line named Gemini; each tool is one entry of the `ai_agent` category.
@@ -747,9 +755,21 @@ whose line named Gemini; each tool is one entry of the `ai_agent` category.
 | `ui.module_catalog.codex` | Codex on the command line, for each account. | 命令行里的 Codex，每个账户都能用。 |
 | `ui.module_catalog.claude_code` | Claude Code on the command line, for each account. | 命令行里的 Claude Code，每个账户都能用。 |
 | `ui.module_catalog.opencode` | OpenCode on the command line, for each account. | 命令行里的 OpenCode，每个账户都能用。 |
+| `ui.module_catalog.grok_build` | xAI's Grok Build on the command line, for each account. | 命令行里 xAI 的 Grok Build，每个账户都能用。 |
+| `ui.module_catalog.minimax_code` | MiniMax Code on the command line, for each account. | 命令行里的 MiniMax Code，每个账户都能用。 |
+| `ui.module_catalog.qoder_cli` | Qoder CLI, its international edition, on the command line, for each account. | 命令行里的 Qoder CLI 国际版，每个账户都能用。 |
 | `ui.codex.apply` | Apply Codex | 应用 Codex |
 | `ui.claude_code.apply` | Apply Claude Code | 应用 Claude Code |
 | `ui.opencode.apply` | Apply OpenCode | 应用 OpenCode |
+| `ui.grok_build.apply` | Apply Grok Build | 应用 Grok Build |
+| `ui.minimax_code.apply` | Apply MiniMax Code | 应用 MiniMax Code |
+| `ui.qoder_cli.apply` | Apply Qoder CLI | 应用 Qoder CLI |
+| `code.grok_build_npm_install_failed` | Installing Grok Build for {account} with npm failed: {detail} | 用 npm 为 {account} 安装 Grok Build 失败了：{detail} |
+| `code.grok_build_install_out_of_memory` | The machine ran out of memory while npm installed Grok Build for {account}. It needs more free memory before Grok Build can install. | npm 为 {account} 安装 Grok Build 时，这个系统的内存用完了。要先腾出更多内存，Grok Build 才能装上。 |
+| `code.minimax_code_npm_install_failed` | Installing MiniMax Code for {account} with npm failed: {detail} | 用 npm 为 {account} 安装 MiniMax Code 失败了：{detail} |
+| `code.minimax_code_install_out_of_memory` | The machine ran out of memory while npm installed MiniMax Code for {account}. It needs more free memory before MiniMax Code can install. | npm 为 {account} 安装 MiniMax Code 时，这个系统的内存用完了。要先腾出更多内存，MiniMax Code 才能装上。 |
+| `code.qoder_cli_npm_install_failed` | Installing Qoder CLI for {account} with npm failed: {detail} | 用 npm 为 {account} 安装 Qoder CLI 失败了：{detail} |
+| `code.qoder_cli_install_out_of_memory` | The machine ran out of memory while npm installed Qoder CLI for {account}. It needs more free memory before Qoder CLI can install. | npm 为 {account} 安装 Qoder CLI 时，这个系统的内存用完了。要先腾出更多内存，Qoder CLI 才能装上。 |
 | `ui.program.apply_hint` | Puts this module's copy first on each checked account's PATH. | 让每个勾选账户的 PATH 先找到本模块安装的副本。 |
 | `code.module_not_service` | {module} is a program and has no Start or Stop. | “{module}”是普通程序，没有启动和停止。 |
 
@@ -773,6 +793,22 @@ are in `locales/<language>/modules.json`, and the Services page's line in
 | `ui.dsh.apply_hint` | Starts DeepSeek Harness for each checked account on this machine. | 在这个系统上为每个勾选的账户启动 DeepSeek Harness。 |
 | `ui.services.description_dsh_module`, the Services page's provenance line of the `web` entry | published by the DeepSeek Harness module on {host} for {account} | 由 {host} 上的 DeepSeek Harness 模块为 {account} 发布 |
 | `code.dsh_gateway_failed`, in `codes.json` | The gateway settings in ~/.dsh of {account} could not be changed: {detail} | 没能改动 {account} 的 ~/.dsh 里的网关设置：{detail} |
+
+## The CodeBuddy Code tab's words
+
+[ui_behavior.md](ui_behavior.md), "The machine page", places them. The keys
+are in `locales/<language>/modules.json`, the codes in `codes.json`, and the
+Services page's line in `devices.json`.
+
+| Key | English | Chinese |
+| --- | --- | --- |
+| `ui.module_catalog.codebuddy_code`, in the `ai_agent` category | Tencent's CodeBuddy Code on the command line and in the browser, one per account. | 命令行和浏览器里腾讯的 CodeBuddy Code，每个账户一个。 |
+| `ui.codebuddy_code.apply` | Apply CodeBuddy Code | 应用 CodeBuddy Code |
+| `ui.codebuddy_code.apply_hint` | Starts CodeBuddy Code for each checked account on this machine. | 在这个系统上为每个勾选的账户启动 CodeBuddy Code。 |
+| `ui.services.description_codebuddy_code_module`, the Services page's provenance line of the `web` entry | published by the CodeBuddy Code module on {host} for {account} | 由 {host} 上的 CodeBuddy Code 模块为 {account} 发布 |
+| `code.codebuddy_code_npm_install_failed` | Installing CodeBuddy Code for {account} with npm failed: {detail} | 用 npm 为 {account} 安装 CodeBuddy Code 失败了：{detail} |
+| `code.codebuddy_code_install_out_of_memory` | The machine ran out of memory while npm installed CodeBuddy Code for {account}. It needs more free memory before CodeBuddy Code can install. | npm 为 {account} 安装 CodeBuddy Code 时，这个系统的内存用完了。要先腾出更多内存，CodeBuddy Code 才能装上。 |
+| `code.codebuddy_code_port_taken` | Port {port} on the machine is taken, so CodeBuddy Code of {account} has nowhere to listen. | 这个系统的端口 {port} 已被占用，{account} 的 CodeBuddy Code 无法在上面监听。 |
 
 ## The Ollama tab's words
 
