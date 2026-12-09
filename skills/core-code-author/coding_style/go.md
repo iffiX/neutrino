@@ -70,6 +70,9 @@ func (r *RelaySession) OpenEntry(ctx context.Context, entry EntryID) (net.Conn, 
   `github.com/flynn/noise` for the Noise handshake,
   `github.com/libp2p/go-yamux/v4` for the sessions, `golang.org/x/crypto`
   for the primitives and, in the SSH server, its `ssh` package,
+  `golang.org/x/sys` for the TCP counters the performance test reads
+  ([../design/transport.md](../design/transport.md), "The performance test,
+  in the transport"),
   `github.com/pkg/sftp` for the SSH server's sftp subsystem,
   `golang.org/x/mobile` for the Android and iOS bindings, and for the
   guest path's gate four of pion's packages: `github.com/pion/stun/v3` for
