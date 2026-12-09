@@ -22,7 +22,7 @@ from neutrino_agent.transport.process import (
 # once its standard input ends.
 FAKE_PROGRAM = """#!{python}
 import socket, sys, threading
-role, option, listen = sys.argv[1:4]
+role, option, listen, state_option, state_dir = sys.argv[1:6]
 secret = sys.stdin.readline().strip()
 server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 server.bind(listen)
@@ -32,7 +32,10 @@ def accept():
         connection, _ = server.accept()
         connection.close()
 threading.Thread(target=accept, daemon=True).start()
-sys.stderr.write("listening as %s with a secret of %d\\n" % (role, len(secret)))
+sys.stderr.write(
+    "listening as %s with a secret of %d, %s %s\\n"
+    % (role, len(secret), state_option, state_dir)
+)
 sys.stderr.flush()
 sys.stdin.read()
 """
@@ -92,7 +95,9 @@ def test_a_start_writes_the_secret_waits_for_the_listener_and_relays_its_log(
     program, short_listen
 ):
     lines: list = []
-    transport = TransportProcess(program=program, listen=short_listen, log=lines.append)
+    transport = TransportProcess(
+        program=program, listen=short_listen, state_dir="/var/s", log=lines.append
+    )
 
     transport.start()
     try:
@@ -106,14 +111,18 @@ def test_a_start_writes_the_secret_waits_for_the_listener_and_relays_its_log(
         transport.stop()
 
     assert not transport.is_running()
-    assert "transport: listening as agent with a secret of 64" in lines
+    assert (
+        "transport: listening as agent with a secret of 64, --state-dir /var/s" in lines
+    )
 
 
 def test_a_program_that_exits_at_its_start_is_an_error(tmp_path, short_listen):
     path = tmp_path / "neutrino_transport"
     path.write_text(f"#!{sys.executable}\nraise SystemExit(3)\n")
     path.chmod(0o755)
-    transport = TransportProcess(program=str(path), listen=short_listen, log=print)
+    transport = TransportProcess(
+        program=str(path), listen=short_listen, state_dir="/var/s", log=print
+    )
 
     with pytest.raises(OSError, match="exited with 3"):
         transport.start()
@@ -121,7 +130,10 @@ def test_a_program_that_exits_at_its_start_is_an_error(tmp_path, short_listen):
 
 def test_a_missing_program_is_an_error(short_listen):
     transport = TransportProcess(
-        program="/nonexistent/neutrino_transport", listen=short_listen, log=print
+        program="/nonexistent/neutrino_transport",
+        listen=short_listen,
+        state_dir="/var/s",
+        log=print,
     )
 
     with pytest.raises(OSError):
@@ -133,7 +145,9 @@ def test_a_stale_socket_is_taken_away_before_the_start(program, short_listen):
     stale = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     stale.bind(short_listen)
     stale.close()
-    transport = TransportProcess(program=program, listen=short_listen, log=print)
+    transport = TransportProcess(
+        program=program, listen=short_listen, state_dir="/var/s", log=print
+    )
 
     transport.start()
     transport.stop()
@@ -144,7 +158,9 @@ def test_a_start_that_never_answers_is_an_error(monkeypatch, tmp_path, short_lis
     path.write_text(f"#!{sys.executable}\nimport sys\nsys.stdin.read()\n")
     path.chmod(0o755)
     monkeypatch.setattr(process_module, "TRANSPORT_START_TIMEOUT_S", 0.3)
-    transport = TransportProcess(program=str(path), listen=short_listen, log=print)
+    transport = TransportProcess(
+        program=str(path), listen=short_listen, state_dir="/var/s", log=print
+    )
 
     with pytest.raises(OSError, match="did not answer"):
         transport.start()

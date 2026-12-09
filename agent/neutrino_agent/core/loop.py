@@ -206,6 +206,7 @@ def start_transport(platform, log) -> TransportProcess:
     process = TransportProcess(
         program=program_path(platform),
         listen=listen_path(platform.os_name),
+        state_dir=platform.agent_var_dir(),
         log=log,
     )
     process.start()

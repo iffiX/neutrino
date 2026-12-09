@@ -1,10 +1,11 @@
 """The agent's transport, started as its child.
 
-The agent starts ``neutrino_transport agent --listen <listener>`` and writes
-a secret made afresh for this start as the first line of the child's
-standard input, which stays open: the transport exits when it ends, so it
-never outlives the agent. Every local connection then opens with that
-secret. The transport's own log lines go to the agent's log.
+The agent starts ``neutrino_transport agent --listen <listener> --state-dir
+<dir>`` and writes a secret made afresh for this start as the first line of
+the child's standard input, which stays open: the transport exits when it
+ends, so it never outlives the agent. Every local connection then opens with
+that secret. The transport stores the latest knock time it sent in the
+agent's state root. The transport's own log lines go to the agent's log.
 
 Not pure: starts a process.
 """
@@ -39,6 +40,7 @@ from neutrino_agent.transport.constants import (
     TRANSPORT_SOCKET_PATH_DARWIN,
     TRANSPORT_SOCKET_SUFFIX,
     TRANSPORT_START_POLL_S,
+    TRANSPORT_STATE_DIR_OPTION,
     TRANSPORT_START_TIMEOUT_S,
     TRANSPORT_STOP_TIMEOUT_S,
 )
@@ -100,16 +102,19 @@ class TransportProcess:
             characters; empty until it starts.
     """
 
-    def __init__(self, *, program: str, listen: str, log=print):
+    def __init__(self, *, program: str, listen: str, state_dir: str, log=print):
         """
         Args:
             program: The transport program.
             listen: The socket's path or the pipe's name.
+            state_dir: Where the transport stores the latest knock time it
+                sent.
             log: Callable used for the transport's own lines and the
                 agent's lines about it.
         """
         self._program = program
         self.listen = listen
+        self._state_dir = state_dir
         self._log = log
         self.secret = ""
         self._process: "subprocess.Popen | None" = None
@@ -138,6 +143,8 @@ class TransportProcess:
                 TRANSPORT_ROLE_ARGUMENT,
                 TRANSPORT_LISTEN_OPTION,
                 self.listen,
+                TRANSPORT_STATE_DIR_OPTION,
+                self._state_dir,
             ],
             stdin=subprocess.PIPE,
             stdout=subprocess.DEVNULL,
@@ -231,6 +238,7 @@ def one_shot_transport(platform, *, on_event=None, on_frame=None, log=print):
     process = TransportProcess(
         program=program_path(platform),
         listen=listen_path(platform.os_name, is_one_shot=True),
+        state_dir=platform.agent_var_dir(),
         log=log,
     )
     process.start()

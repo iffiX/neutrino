@@ -423,6 +423,7 @@ class ClientResident:
             process=ClientTransportProcess(
                 program=program or CLIENT_TRANSPORT_PROGRAM,
                 listen=listen,
+                state_dir=self.platform.config_dir(),
                 log_path=os.path.join(
                     self.platform.log_dir(), CLIENT_TRANSPORT_LOG_NAME
                 ),

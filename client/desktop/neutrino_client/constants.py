@@ -48,13 +48,15 @@ CLIENT_HUB_ROLE = "hub"
 
 # The client's transport: the Go program the resident runs as its child, in
 # the person's own account, which holds a session to every hub and every
-# forward. The resident starts it with the mode and the listener named below
-# and writes the local channel's secret, 64 hex characters, as the first
-# line of its standard input, which stays open: the transport ends when it
-# closes. ``NEUTRINO_TRANSPORT_BIN`` names another program.
+# forward. The resident starts it with the mode, the listener and the state
+# directory named below and writes the local channel's secret, 64 hex
+# characters, as the first line of its standard input, which stays open: the
+# transport ends when it closes. ``NEUTRINO_TRANSPORT_BIN`` names another
+# program.
 CLIENT_TRANSPORT_PROGRAM = "neutrino_transport"
 CLIENT_TRANSPORT_MODE = "client"
 CLIENT_TRANSPORT_LISTEN_FLAG = "--listen"
+CLIENT_TRANSPORT_STATE_DIR_FLAG = "--state-dir"
 CLIENT_TRANSPORT_BIN_ENV = "NEUTRINO_TRANSPORT_BIN"
 CLIENT_TRANSPORT_SOCKET_NAME = "transport.sock"
 CLIENT_TRANSPORT_PIPE_NAME_PREFIX = "neutrino_client_transport_"

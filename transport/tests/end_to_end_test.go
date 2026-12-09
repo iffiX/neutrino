@@ -272,7 +272,7 @@ func startAgent(t *testing.T, dir string, publishedPort int) *peerSide {
 	if err != nil {
 		t.Fatal(err)
 	}
-	agent := control.NewAgentControl(listener, agentSecret, timings, nil)
+	agent := control.NewAgentControl(listener, agentSecret, knock.NewKnockClock(filepath.Join(dir, knock.KnockTimeFileName), nil), timings, nil)
 	go agent.Serve()
 	t.Cleanup(agent.Close)
 	key, _ := handshake.GenerateKey()
@@ -295,7 +295,7 @@ func startClient(t *testing.T, dir string) *peerSide {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client := control.NewClientControl(listener, clientSecret, timings, nil)
+	client := control.NewClientControl(listener, clientSecret, knock.NewKnockClock(filepath.Join(dir, knock.KnockTimeFileName), nil), timings, nil)
 	go client.Serve()
 	t.Cleanup(client.Close)
 	key, _ := handshake.GenerateKey()

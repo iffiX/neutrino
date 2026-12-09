@@ -1,13 +1,14 @@
 """Fixed values of the local channel to the agent's transport."""
 
 # The program, under the platform's ``agent_bin_dir``, and how it is started
-# for the agent: ``neutrino_transport agent --listen <socket or pipe>``, the
-# secret as the first line of its standard input, which stays open; the
-# transport exits when it ends.
+# for the agent: ``neutrino_transport agent --listen <socket or pipe>
+# --state-dir <the agent's state root>``, the secret as the first line of its
+# standard input, which stays open; the transport exits when it ends.
 TRANSPORT_PROGRAM_NAME = "neutrino_transport"
 TRANSPORT_PROGRAM_NAME_WINDOWS = "neutrino_transport.exe"
 TRANSPORT_ROLE_ARGUMENT = "agent"
 TRANSPORT_LISTEN_OPTION = "--listen"
+TRANSPORT_STATE_DIR_OPTION = "--state-dir"
 # The listener the service's transport serves, by system.
 TRANSPORT_SOCKET_PATH = "/run/neutrino/agent/transport.sock"
 TRANSPORT_SOCKET_PATH_DARWIN = "/var/run/neutrino/agent/transport.sock"

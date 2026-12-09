@@ -548,7 +548,7 @@ func TestReplayedKnockIsSilence(t *testing.T) {
 	address := hub.listen(t)
 	agent := newPeer(t, hub, "dev3", "agent")
 	fixed := time.Unix(1700000000, 0)
-	options := session.DialOptions{Static: agent.key, HubPublic: hub.key.Public, Psk: agent.psk(), Protocol: knock.PROTOCOL, Role: "agent", Timeout: 2 * time.Second, Now: func() time.Time { return fixed }}
+	options := session.DialOptions{Static: agent.key, HubPublic: hub.key.Public, Psk: agent.psk(), Protocol: knock.PROTOCOL, Role: "agent", Timeout: 2 * time.Second, KnockTime: fixed.UnixNano}
 	first, err := session.Dial(context.Background(), address, options)
 	if err != nil {
 		t.Fatal(err)
@@ -557,7 +557,7 @@ func TestReplayedKnockIsSilence(t *testing.T) {
 	if _, err := session.Dial(context.Background(), address, options); err == nil || errors.Is(err, handshake.ErrHubUntrusted) {
 		t.Fatalf("a replayed time was answered: %v", err)
 	}
-	options.Now = func() time.Time { return fixed.Add(time.Second) }
+	options.KnockTime = fixed.Add(time.Second).UnixNano
 	later, err := session.Dial(context.Background(), address, options)
 	if err != nil {
 		t.Fatal(err)

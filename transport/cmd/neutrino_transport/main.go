@@ -2,14 +2,15 @@
 // the desktop client, one mode each, and probes an address for a hub.
 //
 //	neutrino_transport hub --config <transport.json> --key-dir <dir> [--secret-file <path>]
-//	neutrino_transport agent --listen <socket or pipe>
-//	neutrino_transport client --listen <socket or pipe>
+//	neutrino_transport agent --listen <socket or pipe> --state-dir <dir>
+//	neutrino_transport client --listen <socket or pipe> --state-dir <dir>
 //	neutrino_transport probe --key <public-key-hex> <address>
 //	neutrino_transport --version
 //
 // The agent and the client read the local channel's secret as the first
-// line of standard input and exit when standard input ends; the hub reads it
-// from --secret-file, or from standard input without one.
+// line of standard input and exit when standard input ends, and store the
+// latest knock time they sent in --state-dir; the hub reads the secret from
+// --secret-file, or from standard input without one.
 package main
 
 import (
@@ -21,6 +22,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -209,11 +211,12 @@ func runHub(args []string) int {
 func runPeer(role string, args []string) int {
 	flags := flag.NewFlagSet(role, flag.ContinueOnError)
 	listen := flags.String("listen", "", "the local channel's socket or pipe")
+	stateDir := flags.String("state-dir", "", "the directory of the latest knock time sent")
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
-	if *listen == "" {
-		fmt.Fprintf(os.Stderr, "%s: --listen is required\n", role)
+	if *listen == "" || *stateDir == "" {
+		fmt.Fprintf(os.Stderr, "%s: --listen and --state-dir are required\n", role)
 		return 2
 	}
 	stdin := bufio.NewReader(os.Stdin)
@@ -227,13 +230,14 @@ func runPeer(role string, args []string) int {
 		logLine("control_listen_failed", "path", *listen, "error", err.Error())
 		return 1
 	}
+	knockClock := knock.NewKnockClock(filepath.Join(*stateDir, knock.KnockTimeFileName), nil)
 	var serve func()
 	var stop func()
 	if role == control.RoleAgent {
-		agent := control.NewAgentControl(listener, secret, session.DefaultTimings, logLine)
+		agent := control.NewAgentControl(listener, secret, knockClock, session.DefaultTimings, logLine)
 		serve, stop = agent.Serve, agent.Close
 	} else {
-		client := control.NewClientControl(listener, secret, session.DefaultTimings, logLine)
+		client := control.NewClientControl(listener, secret, knockClock, session.DefaultTimings, logLine)
 		serve, stop = client.Serve, client.Close
 	}
 	logLine("started", "mode", role, "version", version, "control", *listen)

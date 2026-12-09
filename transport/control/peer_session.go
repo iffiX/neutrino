@@ -49,6 +49,8 @@ type dialSettings struct {
 	role      string
 	isJoin    bool
 	timings   session.Timings
+	// knockTime gives each knock's time.
+	knockTime func() int64
 }
 
 // connectSession dials one address, runs the handshake and opens the control
@@ -58,6 +60,7 @@ func connectSession(ctx context.Context, address, path string, settings dialSett
 	result, err := session.Dial(ctx, address, session.DialOptions{
 		Static: settings.static, HubPublic: settings.hubPublic, Psk: settings.psk,
 		Protocol: settings.protocol, Role: settings.role, IsJoin: settings.isJoin,
+		KnockTime: settings.knockTime,
 	})
 	if err != nil {
 		return nil, nil, err

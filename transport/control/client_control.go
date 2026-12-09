@@ -9,6 +9,7 @@ import (
 
 	"github.com/libp2p/go-yamux/v4"
 
+	"github.com/iffiX/neutrino/transport/knock"
 	"github.com/iffiX/neutrino/transport/relay"
 	"github.com/iffiX/neutrino/transport/session"
 )
@@ -17,9 +18,10 @@ import (
 // client is bound to, each named by its binding, and the client's commands.
 type ClientControl struct {
 	peerBase
-	timings session.Timings
-	ctx     context.Context
-	cancel  context.CancelFunc
+	timings    session.Timings
+	knockClock *knock.KnockClock
+	ctx        context.Context
+	cancel     context.CancelFunc
 
 	// linkMu guards links and forwards.
 	linkMu   sync.Mutex
@@ -34,19 +36,21 @@ type clientDialCommand struct {
 	Candidates []candidate `json:"candidates"`
 }
 
-// NewClientControl makes the client's local channel on listener.
-func NewClientControl(listener net.Listener, secret string, timings session.Timings, log relay.EventFunc) *ClientControl {
+// NewClientControl makes the client's local channel on listener, every
+// knock timed by knockClock.
+func NewClientControl(listener net.Listener, secret string, knockClock *knock.KnockClock, timings session.Timings, log relay.EventFunc) *ClientControl {
 	ctx, cancel := context.WithCancel(context.Background())
 	if timings.KeepAliveInterval == 0 {
 		timings = session.DefaultTimings
 	}
 	return &ClientControl{
-		peerBase: newPeerBase(listener, secret, log),
-		timings:  timings,
-		ctx:      ctx,
-		cancel:   cancel,
-		links:    make(map[string]*clientLink),
-		forwards: make(map[string]*relay.Forward),
+		peerBase:   newPeerBase(listener, secret, log),
+		timings:    timings,
+		knockClock: knockClock,
+		ctx:        ctx,
+		cancel:     cancel,
+		links:      make(map[string]*clientLink),
+		forwards:   make(map[string]*relay.Forward),
 	}
 }
 
@@ -94,7 +98,7 @@ func (c *ClientControl) handleLine(line *LineConnection, parsed peerLine) {
 		if command.Role == "" {
 			command.Role = RoleClient
 		}
-		settings, refusal := settingsOf(command.dialCommand, false, c.timings)
+		settings, refusal := settingsOf(command.dialCommand, false, c.timings, c.knockClock)
 		if refusal != nil {
 			c.answer(line, parsed.ID, refusal, nil)
 			return
@@ -208,7 +212,7 @@ func (c *ClientControl) joinOrLeave(line *LineConnection, parsed peerLine) {
 		command.Role = RoleClient
 	}
 	isJoin := parsed.Command == CommandJoin
-	settings, refusal := settingsOf(command.dialCommand, isJoin, c.timings)
+	settings, refusal := settingsOf(command.dialCommand, isJoin, c.timings, c.knockClock)
 	if refusal != nil {
 		c.answer(line, parsed.ID, refusal, nil)
 		return

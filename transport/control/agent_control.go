@@ -10,6 +10,7 @@ import (
 	"github.com/libp2p/go-yamux/v4"
 
 	"github.com/iffiX/neutrino/transport/handshake"
+	"github.com/iffiX/neutrino/transport/knock"
 	"github.com/iffiX/neutrino/transport/relay"
 	"github.com/iffiX/neutrino/transport/session"
 )
@@ -18,9 +19,10 @@ import (
 // session to its hub and serves the agent's commands and questions.
 type AgentControl struct {
 	peerBase
-	timings session.Timings
-	ctx     context.Context
-	cancel  context.CancelFunc
+	timings    session.Timings
+	knockClock *knock.KnockClock
+	ctx        context.Context
+	cancel     context.CancelFunc
 
 	// linkMu guards link, forwards and ready.
 	linkMu   sync.Mutex
@@ -49,19 +51,21 @@ type forwardCommand struct {
 	Binding  string          `json:"binding"`
 }
 
-// NewAgentControl makes the agent's local channel on listener.
-func NewAgentControl(listener net.Listener, secret string, timings session.Timings, log relay.EventFunc) *AgentControl {
+// NewAgentControl makes the agent's local channel on listener, every knock
+// timed by knockClock.
+func NewAgentControl(listener net.Listener, secret string, knockClock *knock.KnockClock, timings session.Timings, log relay.EventFunc) *AgentControl {
 	ctx, cancel := context.WithCancel(context.Background())
 	if timings.KeepAliveInterval == 0 {
 		timings = session.DefaultTimings
 	}
 	return &AgentControl{
-		peerBase: newPeerBase(listener, secret, log),
-		timings:  timings,
-		ctx:      ctx,
-		cancel:   cancel,
-		forwards: make(map[string]*relay.Forward),
-		ready:    make(chan struct{}),
+		peerBase:   newPeerBase(listener, secret, log),
+		timings:    timings,
+		knockClock: knockClock,
+		ctx:        ctx,
+		cancel:     cancel,
+		forwards:   make(map[string]*relay.Forward),
+		ready:      make(chan struct{}),
 	}
 }
 
@@ -143,7 +147,7 @@ func (a *AgentControl) handleLine(line *LineConnection, parsed peerLine) {
 			a.answer(line, parsed.ID, session.NewRefusal(CodeBodyInvalid, nil), nil)
 			return
 		}
-		settings, refusal := settingsOf(command, false, a.timings)
+		settings, refusal := settingsOf(command, false, a.timings, a.knockClock)
 		if refusal != nil {
 			a.answer(line, parsed.ID, refusal, nil)
 			return
@@ -222,9 +226,9 @@ func (a *AgentControl) startLink(settings dialSettings, addresses []string) {
 	go link.run()
 }
 
-// settingsOf reads a dial command's keys. It returns body_invalid for a key
-// that is not 64 hex characters.
-func settingsOf(command dialCommand, isJoin bool, timings session.Timings) (dialSettings, *session.Refusal) {
+// settingsOf reads a dial command's keys, each knock timed by knockClock. It
+// returns body_invalid for a key that is not 64 hex characters.
+func settingsOf(command dialCommand, isJoin bool, timings session.Timings, knockClock *knock.KnockClock) (dialSettings, *session.Refusal) {
 	static, err := handshake.KeyFromPrivate(command.PrivateKey)
 	if err != nil {
 		return dialSettings{}, session.NewRefusal(CodeBodyInvalid, map[string]any{"field": "private_key"})
@@ -244,7 +248,7 @@ func settingsOf(command dialCommand, isJoin bool, timings session.Timings) (dial
 	if role == "" {
 		role = RoleAgent
 	}
-	return dialSettings{static: static, hubPublic: hubPublic, psk: psk, protocol: command.Protocol, role: role, isJoin: isJoin, timings: timings}, nil
+	return dialSettings{static: static, hubPublic: hubPublic, psk: psk, protocol: command.Protocol, role: role, isJoin: isJoin, timings: timings, knockTime: knockClock.Next}, nil
 }
 
 // joinOrLeave dials a round and sends the one join or leave frame on its
@@ -256,7 +260,7 @@ func (a *AgentControl) joinOrLeave(line *LineConnection, parsed peerLine) {
 		return
 	}
 	isJoin := parsed.Command == CommandJoin
-	settings, refusal := settingsOf(command, isJoin, a.timings)
+	settings, refusal := settingsOf(command, isJoin, a.timings, a.knockClock)
 	if refusal != nil {
 		a.answer(line, parsed.ID, refusal, nil)
 		return

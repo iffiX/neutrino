@@ -9,8 +9,8 @@ goes out as ``{frame, binding}``; a stream opens on a connection of its own
 naming its binding and its open record; a control connection that drops
 fails every waiter, tells the listeners it was lost and, once it is open
 again, that it is back; and the program is started with ``client --listen
-<path>`` and the secret on the first line of its standard input, which
-stays open until the stop.
+<path> --state-dir <dir>`` and the secret on the first line of its standard
+input, which stays open until the stop.
 """
 
 import os
@@ -223,7 +223,7 @@ def test_no_stream_opens_while_the_transport_is_down(transport):
 
 FAKE_PROGRAM = """
 import sys
-with open(sys.argv[-1] + ".seen", "w") as out:
+with open(sys.argv[3] + ".seen", "w") as out:
     out.write(" ".join(sys.argv[1:]) + "\\n" + sys.stdin.readline())
 sys.stdin.read()
 """
@@ -239,13 +239,16 @@ def test_the_program_is_started_in_client_mode_with_the_secret_on_its_stdin(
     launcher.chmod(0o755)
     listen = str(tmp_path / "run" / "neutrino" / "transport.sock")
     process = ClientTransportProcess(
-        program=str(launcher), listen=listen, log_path=str(tmp_path / "t.log")
+        program=str(launcher),
+        listen=listen,
+        state_dir=str(tmp_path / "client"),
+        log_path=str(tmp_path / "t.log"),
     )
     secret = process.start()
     seen = listen + ".seen"
     assert wait_for(lambda: os.path.exists(seen) and open(seen).read().count("\n") == 2)
     arguments, line = open(seen).read().splitlines()
-    assert arguments == f"client --listen {listen}"
+    assert arguments == (f"client --listen {listen} --state-dir {tmp_path / 'client'}")
     assert line == secret
     assert process.is_running()
     process.stop()
@@ -265,6 +268,7 @@ def test_on_windows_the_program_starts_with_no_console_window(tmp_path, monkeypa
     process = ClientTransportProcess(
         program=str(tmp_path / "neutrino_transport.exe"),
         listen="\\\\.\\pipe\\neutrino_client_transport",
+        state_dir=str(tmp_path / "client"),
         log_path=str(tmp_path / "t.log"),
     )
 
@@ -279,6 +283,7 @@ def test_a_program_that_cannot_start_is_an_os_error(tmp_path):
     process = ClientTransportProcess(
         program=str(tmp_path / "missing"),
         listen=str(tmp_path / "t.sock"),
+        state_dir=str(tmp_path / "client"),
         log_path=str(tmp_path / "t.log"),
     )
     with pytest.raises(OSError):

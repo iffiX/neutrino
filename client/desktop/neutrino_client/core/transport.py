@@ -2,9 +2,10 @@
 
 The transport is the Go program that holds this person's session to every
 hub joined and every forward: the resident runs it as its own child, in its
-own account, with ``client --listen <socket>`` and the channel's secret on
-the first line of its standard input, made afresh at each start. Standard
-input stays open; the transport ends when it closes.
+own account, with ``client --listen <socket> --state-dir <dir>`` and the
+channel's secret on the first line of its standard input, made afresh at
+each start. Standard input stays open; the transport ends when it closes.
+It stores the latest knock time it sent in the state directory.
 
 One control connection carries JSON lines both ways: the resident's
 commands (``dial``, ``undial``, ``round``, ``join``, ``leave``,
@@ -43,6 +44,7 @@ from neutrino_client.constants import (
     CLIENT_TRANSPORT_RESTART_MIN_S,
     CLIENT_TRANSPORT_SECRET_BYTES,
     CLIENT_TRANSPORT_START_TIMEOUT_S,
+    CLIENT_TRANSPORT_STATE_DIR_FLAG,
     CLIENT_TRANSPORT_STOP_TIMEOUT_S,
 )
 from neutrino_client.core.streams import ClientStream
@@ -73,17 +75,27 @@ def _nobody(*_args) -> None:
 class ClientTransportProcess:
     """The transport program, run as the resident's child with a fresh secret at each start."""
 
-    def __init__(self, *, program: str, listen: str, log_path: str, bind_child=None):
+    def __init__(
+        self,
+        *,
+        program: str,
+        listen: str,
+        state_dir: str,
+        log_path: str,
+        bind_child=None,
+    ):
         """
         Args:
             program: The transport's executable.
             listen: The socket path or pipe name it listens on.
+            state_dir: Where it stores the latest knock time it sent.
             log_path: Where its output is written, appended to.
             bind_child: ``bind_child(process)`` ties the child's life to
                 this process where the system can; None ties nothing.
         """
         self._program = program
         self._listen = listen
+        self._state_dir = state_dir
         self._log_path = log_path
         self._bind_child = bind_child if bind_child is not None else _nobody
         self._process: "subprocess.Popen | None" = None
@@ -124,6 +136,8 @@ class ClientTransportProcess:
                     CLIENT_TRANSPORT_MODE,
                     CLIENT_TRANSPORT_LISTEN_FLAG,
                     self._listen,
+                    CLIENT_TRANSPORT_STATE_DIR_FLAG,
+                    self._state_dir,
                 ],
                 stdin=subprocess.PIPE,
                 stdout=log_file,

@@ -31,8 +31,9 @@ type DialOptions struct {
 	// Timeout bounds the connect and the handshake together; DialTimeout
 	// when zero.
 	Timeout time.Duration
-	// Now reads the clock for the knock's time; time.Now when nil.
-	Now func() time.Time
+	// KnockTime gives the knock's time in Unix nanoseconds; the clock's
+	// own when nil.
+	KnockTime func() int64
 }
 
 // DialResult is a connection whose handshake completed.
@@ -93,9 +94,9 @@ func Dial(ctx context.Context, address string, options DialOptions) (*DialResult
 // dialOnce makes one connection and one knock. It returns the result, or
 // the cookie the hub answered with, or an error.
 func dialOnce(ctx context.Context, hostPort string, options DialOptions, cookie []byte) (*DialResult, []byte, error) {
-	now := options.Now
-	if now == nil {
-		now = time.Now
+	knockTime := options.KnockTime
+	if knockTime == nil {
+		knockTime = func() int64 { return time.Now().UnixNano() }
 	}
 	started := time.Now()
 	var dialer net.Dialer
@@ -114,7 +115,7 @@ func dialOnce(ctx context.Context, hostPort string, options DialOptions, cookie 
 	}
 	stop := context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Now()) })
 	defer stop()
-	payload := knock.Payload{Protocol: options.Protocol, Role: options.Role, IsJoin: options.IsJoin, Time: now().UnixNano()}
+	payload := knock.Payload{Protocol: options.Protocol, Role: options.Role, IsJoin: options.IsJoin, Time: knockTime()}
 	initiator, err := handshake.NewInitiator(options.Static, options.HubPublic, options.Psk, append(payload.Marshal(), knock.Padding()...))
 	if err != nil {
 		return nil, nil, err

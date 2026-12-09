@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/iffiX/neutrino/transport/control"
+	"github.com/iffiX/neutrino/transport/knock"
 	"github.com/iffiX/neutrino/transport/session"
 )
 
@@ -34,8 +35,9 @@ var (
 // admitting connections that open with secret, and returns the socket's
 // path: in directory when the path fits the system's socket path limit, else
 // in a directory of the library's own under the system's temporary
-// directory. It returns ErrAlreadyRunning while a Start holds, and an error
-// when the socket cannot be bound.
+// directory. The latest knock time sent is stored in directory. It returns
+// ErrAlreadyRunning while a Start holds, and an error when the socket cannot
+// be bound.
 func Start(directory, secret string) (string, error) {
 	mu.Lock()
 	defer mu.Unlock()
@@ -45,6 +47,10 @@ func Start(directory, secret string) (string, error) {
 	if len(secret) != control.ControlSecretChars {
 		return "", fmt.Errorf("secret: %d characters, want %d", len(secret), control.ControlSecretChars)
 	}
+	stateDir, err := filepath.Abs(directory)
+	if err != nil {
+		return "", fmt.Errorf("directory: %w", err)
+	}
 	path, err := socketPath(directory)
 	if err != nil {
 		return "", err
@@ -53,7 +59,8 @@ func Start(directory, secret string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	client := control.NewClientControl(listener, secret, session.DefaultTimings, nil)
+	knockClock := knock.NewKnockClock(filepath.Join(stateDir, knock.KnockTimeFileName), nil)
+	client := control.NewClientControl(listener, secret, knockClock, session.DefaultTimings, nil)
 	running = client
 	go client.Serve()
 	return path, nil

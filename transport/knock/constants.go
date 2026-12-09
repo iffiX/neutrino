@@ -47,6 +47,9 @@ const (
 	// KnockRoleAgent and KnockRoleClient are the two roles a knock names.
 	KnockRoleAgent  = "agent"
 	KnockRoleClient = "client"
+	// KnockTimeFileName is the file in a peer's state directory that stores
+	// the latest knock time the peer sent.
+	KnockTimeFileName = "knock_time"
 )
 
 const (
