@@ -563,7 +563,7 @@ are in [protocol.md](protocol.md), "The timings".
 | a connection's admission, from the accept to an admitted `hello` | `AdmissionTimeout` 30 s |
 | a dial and the handshake on it | `DialTimeout` 10 s |
 | a probe session, from its `welcome` | `ProbeSessionMax` 60 s |
-| one `bench` stream, from its `accept` | `BenchSeconds` 10 s, and at most `BenchBytesMax` 64 MiB |
+| one `bench` stream, from its `accept` | `BenchDurationMax` 10 s, and at most `BenchBytesMax` 64 MiB |
 | a round trip of the performance test | a `ping` every `ProbeRoundTripInterval` 20 ms, each waiting at most `RoundTripTimeout` 3 s for its `pong` |
 | keepalive | `KeepAliveInterval` 20 s between yamux pings, `KeepAliveTimeout` 60 s for the answer |
 | a refused session's end, after the peer acknowledged every byte written to it | `RelayEndGrace` 2 s |
@@ -982,7 +982,7 @@ alike and no number crosses the local channel twice.
 | `handshake` | dials the candidates at once, as a round does, and takes the first whose handshake completes; `handshake_ms` is its handshake time. With no `hello` in the command, the reach-only test, it closes the connection there. Otherwise it writes the `hello` it was given, `is_probe: true` in it, and reads the `welcome`; a refusal ends the path with its code |
 | `idle` | sends 200 `ping` frames on the probe's control stream, one every `ProbeRoundTripInterval`, each with a nonce of its own, and waits up to `RoundTripTimeout` for each `pong` |
 | `download` | opens `bench {direction: down, bytes: down_bytes}`, counts the bytes from the `accept` to the hub's `close`, and sends `ping` frames on their interval meanwhile; the loss is the hub's `retransmitted` over its `sent` |
-| `upload` | opens `bench {direction: up, bytes: up_bytes}`, writes `data` records until `up_bytes` or `BenchSeconds`, then `eof`, counts the time to the hub's `close`, and pings meanwhile; the loss is its own counters' growth over the stream |
+| `upload` | opens `bench {direction: up, bytes: up_bytes}`, writes `data` records until `up_bytes` or `BenchDurationMax`, then `eof`, counts the time to the hub's `close`, and pings meanwhile; the loss is its own counters' growth over the stream |
 
 | Rule | Reason |
 | --- | --- |
@@ -990,7 +990,7 @@ alike and no number crosses the local channel twice.
 | A TCP counter is read from the session's own socket: `TCP_INFO` on Linux and Android, `TCP_CONNECTION_INFO` on macOS and iOS, `SIO_TCP_INFO` on Windows. A system that answers neither leaves the loss null. | The loss is the sender's own retransmissions, which only the kernel counts. |
 | With `is_live` the path is the live session's: no dial, no probe, no `bench`; the `idle` step runs on the live control stream, and the transport keeps its own `pong` frames from the client. It is the test of a hub of 4 ("A client of 5 and a hub of 4"). | The hub of 4 reads no probe and serves no `bench`. |
 | The transport closes the probe once the path's steps end, and a `path_test` ends with the binding's `undial` or the transport's end. | A probe the client is done with frees the binding's one probe at once. |
-| A `bench` step's writes end at `BenchSeconds` from the `accept`, and its reads `RoundTripTimeout` after that; the hub stops reading an upload at its own `BenchSeconds`. | A link too slow for the traffic chosen would otherwise hold the client's write until the probe ends, a minute later, once the hub stopped reading. |
+| A `bench` step's writes end at `BenchDurationMax` from the `accept`, and its reads `RoundTripTimeout` after that; the hub stops reading an upload at its own `BenchDurationMax`. | A link too slow for the traffic chosen would otherwise hold the client's write until the probe ends, a minute later, once the hub stopped reading. |
 
 ## Streams on the connection
 

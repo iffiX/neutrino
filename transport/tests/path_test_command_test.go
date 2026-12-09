@@ -260,7 +260,7 @@ func TestAnUploadTheLinkCannotCarryEndsAtTheBenchsEnd(t *testing.T) {
 	case <-time.After(40 * time.Second):
 		t.Fatal("no path_test answer")
 	}
-	if elapsed := time.Since(started); elapsed > session.BenchSeconds+12*time.Second {
+	if elapsed := time.Since(started); elapsed > session.BenchDurationMax+12*time.Second {
 		t.Fatalf("the path took %v", elapsed)
 	}
 	up, _ := answer["up_mbps"].(float64)

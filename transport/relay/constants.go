@@ -39,7 +39,7 @@ const (
 	RelayDatagramSourceBytes = 2
 	// RelayDatagramMaxBytes is the largest datagram one record carries.
 	RelayDatagramMaxBytes = 65507
-	// RelayBenchCloseGrace is the time past BenchSeconds a bench holds the
+	// RelayBenchCloseGrace is the time past BenchDurationMax a bench holds the
 	// hub's one bench for, writing its close.
 	RelayBenchCloseGrace = 2 * time.Second
 )

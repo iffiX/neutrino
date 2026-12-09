@@ -56,8 +56,8 @@ const (
 	// ProbeSessionMax is how long the hub keeps a probe session after its
 	// welcome.
 	ProbeSessionMax = 60 * time.Second
-	// BenchSeconds bounds one bench stream from its accept.
-	BenchSeconds = 10 * time.Second
+	// BenchDurationMax bounds one bench stream from its accept.
+	BenchDurationMax = 10 * time.Second
 	// BenchBytesMax bounds the bytes one bench stream moves.
 	BenchBytesMax = 64 * 1024 * 1024
 	// BenchRecordBytes is the payload of each data record a bench writes.

@@ -183,7 +183,7 @@ func TestASecondBenchIsBusyWhileOneRuns(t *testing.T) {
 	if refusal == nil || refusal.Code != session.CodeBenchBusy {
 		t.Fatalf("a second bench: %v", refusal)
 	}
-	if seconds, _ := refusal.Params["retry_after_s"].(float64); seconds < 1 || seconds > (session.BenchSeconds+RelayBenchCloseGrace).Seconds() {
+	if seconds, _ := refusal.Params["retry_after_s"].(float64); seconds < 1 || seconds > (session.BenchDurationMax+RelayBenchCloseGrace).Seconds() {
 		t.Fatalf("retry_after_s %v", refusal.Params)
 	}
 	hub.hub.bench.release()

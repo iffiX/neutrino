@@ -31,7 +31,7 @@ func (g *benchGate) take(now time.Time) (bool, time.Duration) {
 	if now.Before(g.until) {
 		return false, g.until.Sub(now)
 	}
-	g.until = now.Add(session.BenchSeconds + RelayBenchCloseGrace)
+	g.until = now.Add(session.BenchDurationMax + RelayBenchCloseGrace)
 	return true, 0
 }
 
@@ -65,7 +65,7 @@ func (rs *RelaySession) serveBench(record *RecordStream, open []byte) {
 	if _, err := stream.Write(session.AcceptRecord()); err != nil {
 		return
 	}
-	deadline := time.Now().Add(session.BenchSeconds)
+	deadline := time.Now().Add(session.BenchDurationMax)
 	var params map[string]any
 	if args.Direction == session.BenchDown {
 		params = rs.benchDown(record, bytes, deadline)

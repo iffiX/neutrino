@@ -540,7 +540,7 @@ const val PATH_TEST_IDLE_ROUND_TRIPS = 200
 /** How long one round trip of the test waits for its pong, in milliseconds: `RoundTripTimeout`. */
 const val PATH_TEST_ROUND_TRIP_TIMEOUT_MS = 3000L
 
-/** How long each load step of the test runs at most, in seconds: `BenchSeconds`. */
+/** How long each load step of the test runs at most, in seconds: `BenchDurationMax`. */
 const val PATH_TEST_LOAD_S = 10L
 
 /** The traffic per path the test offers, in MB. */

@@ -240,9 +240,9 @@ func (m *pathMeasure) download(probe *PeerSession, meter *roundTripMeter) (*floa
 	stop := make(chan struct{})
 	go meter.send(m.link.ctx, 0, stop)
 	done := make(chan struct{})
-	go m.tellProgress(StageDownload, pathProgressIdle, pathProgressDownload, session.BenchSeconds, done)
+	go m.tellProgress(StageDownload, pathProgressIdle, pathProgressDownload, session.BenchDurationMax, done)
 	accepted := time.Now()
-	benchDeadlines(stream.Stream, accepted.Add(session.BenchSeconds))
+	benchDeadlines(stream.Stream, accepted.Add(session.BenchDurationMax))
 	received := int64(0)
 	var closeParams map[string]any
 	for {
@@ -267,7 +267,7 @@ func (m *pathMeasure) download(probe *PeerSession, meter *roundTripMeter) (*floa
 	return figuresOf(meter.samples(m.link.ctx, start)).p95, nil
 }
 
-// upload writes a bench to the hub for its bytes or BenchSeconds, pinging
+// upload writes a bench to the hub for its bytes or BenchDurationMax, pinging
 // beside it, and records the speed and this side's loss. It returns the
 // p95 under load.
 func (m *pathMeasure) upload(probe *PeerSession, meter *roundTripMeter) (*float64, *session.Refusal) {
@@ -286,9 +286,9 @@ func (m *pathMeasure) upload(probe *PeerSession, meter *roundTripMeter) (*float6
 	stop := make(chan struct{})
 	go meter.send(m.link.ctx, 0, stop)
 	done := make(chan struct{})
-	go m.tellProgress(StageUpload, pathProgressDownload, pathProgressUpload, session.BenchSeconds, done)
+	go m.tellProgress(StageUpload, pathProgressDownload, pathProgressUpload, session.BenchDurationMax, done)
 	accepted := time.Now()
-	deadline := accepted.Add(session.BenchSeconds)
+	deadline := accepted.Add(session.BenchDurationMax)
 	benchDeadlines(stream.Stream, deadline)
 	full := session.EncodeRecord(session.RecordData, make([]byte, session.BenchRecordBytes))
 	sent := int64(0)
