@@ -212,7 +212,7 @@ The switch back runs in this order, as the account:
 3. The hub's provider is deleted with `provider delete neutrino --yes`,
    CodeBuddy Code's by the `provider_id` its record keeps. A tool whose hub
    provider is still current, Antigravity CLI with nothing before it, has
-   the row forgotten with `provider forget neutrino`, which removes it from
+   the row forgotten with `provider forget neutrino --yes`, which removes it from
    the store alone.
 4. Each kept file is written back once more where the delete changed it,
    OpenCode's `opencode.json.tui-migration.bak` is taken away when its
