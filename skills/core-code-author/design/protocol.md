@@ -2733,6 +2733,8 @@ port refuses, and is installed again with 0.6 and joins again
 `is_probe: true` is a probe session beside the live one ("The probe
 session"), where a hub of 4 takes it for the binding's session and ends the
 live one. 5 adds the `bench` kind on a probe, and `hub_os` in `welcome`.
+A hub of 5 takes a key's knocks out of order within `KnockReplaySpan`, each
+once ([transport.md](transport.md), "Before a peer is admitted").
 `PROTOCOL_MIN` stays 4, so a hub of 0.7 admits the agents and clients of
 0.6, and a client of 0.7 speaks 4 to a hub of 0.6 ([transport.md](transport.md),
 "The numbers").
