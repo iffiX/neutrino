@@ -174,14 +174,15 @@ launch token and sets its cookie as 0.2.2-rc.5 does:
 
 The command line programs Copilot CLI, Gemini CLI, pi and Antigravity CLI,
 and Kimi Code ([agent/modules/kimi_code.md](agent/modules/kimi_code.md)),
-owe these agent tests:
+owe these agent tests, beside Gemini CLI's settings written again after a
+switch back in `ai_tools/test_applier.py`:
 
 | File | What its tests pin |
 | --- | --- |
-| `modules/shared/test_programs.py` | A launcher that starts the copy through the module's runtime, and quotes each value for its shell, on Linux, macOS and Windows; a file the module writes beside the launcher; `verify` run with every variable the launcher sets and the home folder; a copy with no `package.json` reading its version from the program once for each copy; one account let go of and put first on its own. |
-| `modules/<module>/test_config.py` and `test_hooks.py` of `copilot_cli`, `gemini_cli`, `pi` and `agy` | The program's path in the copy on each system, the launcher's variables, the home folder variable or none, Gemini CLI's Node.js and its system settings file. |
+| `modules/shared/test_programs.py` | A launcher that starts the copy through the module's runtime, and quotes each value for its shell, on Linux, macOS and Windows; `verify` run with every variable the launcher sets and the home folder; a copy with no `package.json` reading its version from the program once for each copy; Gemini CLI's update check and automatic update turned off in the account's own `settings.json` as the account, every other key as it was. |
+| `modules/<module>/test_config.py` and `test_hooks.py` of `copilot_cli`, `gemini_cli`, `pi` and `agy` | The program's path in the copy on each system, the launcher's variables, the home folder variable or none, Gemini CLI's Node.js, and its settings with the updater off, every other key as it was, a file it cannot take refused. |
 | `modules/kimi_code/test_config.py` | Each instance's fields; the first problem refused by its code; the instance token and the cookie's key derived from the secret apart. |
-| `modules/kimi_code/test_hooks.py` | `kimi` with its update off through the shared runner of the command line programs, the account's `PATH` given back when an instance goes; the token written as the account, its folder 700 and the file 600, only when it differs; `kimi web` from the Linux template's environment and with its port and host on the command on macOS and Windows, no `--allowed-host` without a local name; a good token traded for the cookie and a redirect whose fragment hands the page the instance token, a bad one 401, the instance token as Bearer or subprotocol and a good cookie passed, everything else 401; the journal read from Kimi Code's own log as the account. |
+| `modules/kimi_code/test_hooks.py` | `kimi` in the module's copy on each system, its launcher written while the copy is there with its update off, its version what `kimi --version` prints, read once; the account's `PATH` given back when an instance goes and at the module's end, its record a dot file the instances' record store passes over; the token written as the account, its folder 700 and the file 600, only when it differs; `kimi web` from the Linux template's environment and with its port and host on the command on macOS and Windows, no `--allowed-host` without a local name; a good token traded for the cookie and a redirect whose fragment hands the page the instance token, a bad one 401, the instance token as Bearer or subprotocol and a good cookie passed, everything else 401; the journal read from Kimi Code's own log as the account. |
 
 ## The client block
 
