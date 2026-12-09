@@ -165,14 +165,23 @@ def test_the_cn_archive_carries_no_upstream_source_of_a_left_out_feature():
 
 
 def test_both_archives_carry_the_source_of_the_pinned_cc_switch():
-    """The client's packages carry cc-switch in both editions."""
-    from shared.constants import PACKAGING_CC_SWITCH_VERSION
+    """The client's packages carry cc-switch-headless in both editions."""
+    from shared.constants import (
+        PACKAGING_CC_SWITCH_SOURCE_SHA256,
+        PACKAGING_CC_SWITCH_UPSTREAM_VERSION,
+    )
 
-    name = f"cc-switch-cli-{PACKAGING_CC_SWITCH_VERSION}-source.tar.gz"
-    (url,) = [url for found, url, _ in build_sources.SOURCE_ARCHIVES if found == name]
+    name = f"cc-switch-{PACKAGING_CC_SWITCH_UPSTREAM_VERSION}-source.tar.gz"
+    ((url, digest),) = [
+        (url, digest)
+        for found, url, digest in build_sources.SOURCE_ARCHIVES
+        if found == name
+    ]
 
     assert not name.startswith(build_sources.CN_LEFT_OUT_SOURCES)
-    assert url.endswith(f"/v{PACKAGING_CC_SWITCH_VERSION}.tar.gz")
+    assert url.startswith("https://github.com/farion1231/cc-switch/")
+    assert url.endswith(f"/v{PACKAGING_CC_SWITCH_UPSTREAM_VERSION}.tar.gz")
+    assert digest == PACKAGING_CC_SWITCH_SOURCE_SHA256
 
 
 def test_both_archives_carry_the_source_of_the_pinned_frp():

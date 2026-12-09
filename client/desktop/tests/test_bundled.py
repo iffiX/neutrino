@@ -16,20 +16,20 @@ def test_a_checkout_carries_no_bundle(monkeypatch, tmp_path):
 def test_an_installed_bundle_is_found_under_the_prefix(monkeypatch, tmp_path):
     monkeypatch.setattr(bundled, "CLIENT_INSTALL_PREFIX_LINUX", str(tmp_path))
     monkeypatch.setattr(bundled.os, "name", "posix")
-    for relative in ("bin/cc-switch", "rustdesk/rustdesk"):
+    for relative in ("bin/cc-switch-headless", "rustdesk/rustdesk"):
         binary = tmp_path / relative
         binary.parent.mkdir(parents=True, exist_ok=True)
         binary.write_text("#!/bin/sh\n")
         binary.chmod(0o755)
 
-    assert bundled.cc_switch_path() == str(tmp_path / "bin" / "cc-switch")
+    assert bundled.cc_switch_path() == str(tmp_path / "bin" / "cc-switch-headless")
     assert bundled.rustdesk_path() == str(tmp_path / "rustdesk" / "rustdesk")
 
 
 def test_a_binary_that_cannot_run_is_not_found(monkeypatch, tmp_path):
     monkeypatch.setattr(bundled, "CLIENT_INSTALL_PREFIX_LINUX", str(tmp_path))
     monkeypatch.setattr(bundled.os, "name", "posix")
-    binary = tmp_path / "bin" / "cc-switch"
+    binary = tmp_path / "bin" / "cc-switch-headless"
     binary.parent.mkdir(parents=True)
     binary.write_text("")
     binary.chmod(0o644)
@@ -72,7 +72,7 @@ def test_macos_looks_under_the_bundles_resources(monkeypatch, tmp_path):
     assert bundled.cc_switch_path() == ""
 
     for relative in (
-        "Resources/bin/cc-switch",
+        "Resources/bin/cc-switch-headless",
         "Resources/rustdesk/RustDesk.app/Contents/MacOS/RustDesk",
     ):
         binary = contents / relative
@@ -80,7 +80,9 @@ def test_macos_looks_under_the_bundles_resources(monkeypatch, tmp_path):
         binary.write_text("#!/bin/sh\n")
         binary.chmod(0o755)
 
-    assert bundled.cc_switch_path() == str(contents / "Resources/bin/cc-switch")
+    assert bundled.cc_switch_path() == str(
+        contents / "Resources/bin/cc-switch-headless"
+    )
     assert bundled.rustdesk_path() == str(
         contents / "Resources/rustdesk/RustDesk.app/Contents/MacOS/RustDesk"
     )

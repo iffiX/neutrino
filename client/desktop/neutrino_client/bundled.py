@@ -39,7 +39,7 @@ def bundled_path(binary: str) -> str:
     """One carried binary's absolute path.
 
     Args:
-        binary: ``cc-switch``, ``rustdesk``, ``easytier-core``,
+        binary: ``cc-switch-headless``, ``rustdesk``, ``easytier-core``,
             ``easytier-cli`` or ``netbird``.
 
     Returns:
@@ -64,8 +64,8 @@ def bundled_path(binary: str) -> str:
 
 
 def cc_switch_path() -> str:
-    """The carried cc-switch CLI, empty when the bundle is absent."""
-    return bundled_path("cc-switch")
+    """The carried cc-switch-headless, empty when the bundle is absent."""
+    return bundled_path("cc-switch-headless")
 
 
 def rustdesk_path() -> str:

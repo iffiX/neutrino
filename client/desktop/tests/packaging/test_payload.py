@@ -104,7 +104,7 @@ def test_the_versions_of_what_the_package_carries_are_stamped_beside_it(tmp_path
         **netbird_payload.CARRIED_VERSIONS,
         "easytier": bundled.EASYTIER_VERSION,
         "rustdesk": rustdesk_assets.RUSTDESK_VERSION,
-        "cc-switch": constants.PACKAGING_CC_SWITCH_VERSION,
+        "cc-switch": constants.PACKAGING_CC_SWITCH_UPSTREAM_VERSION,
         "neutrino_transport": "9.9.9",
     }
     assert "tun2socks" not in stamped["CLIENT_CARRIED_VERSIONS"]

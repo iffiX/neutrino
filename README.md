@@ -259,7 +259,7 @@ API 密钥或者订阅账号在中枢上添加一次，每台电脑上的 AI 工
 - [NetBird](https://github.com/netbirdio/netbird)：带管理面的虚拟网
 - [EasyTier](https://github.com/EasyTier/EasyTier)：去中心化的虚拟网
 - [frp](https://github.com/fatedier/frp)：连 SakuraFrp 和 OpenFrp 的客户端
-- [cc-switch](https://github.com/SaladDay/cc-switch-cli)：切换 Claude Code、Codex 和 Gemini CLI 的配置
+- [cc-switch](https://github.com/farion1231/cc-switch)：切换 Claude Code、Codex、Gemini CLI 等编程助手的配置
 - [RustDesk](https://github.com/rustdesk/rustdesk)：远程桌面的主机和查看器
 - [dnsmasq](https://thekelleys.org.uk/dnsmasq/doc.html)：局域网的 DHCP 和 DNS
 - [hostapd](https://w1.fi/hostapd/)：无线接入点

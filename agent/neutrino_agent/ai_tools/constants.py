@@ -144,15 +144,15 @@ AI_TOOLS_LOCK_WAIT_S = 300
 AI_TOOLS_LOCK_POLL_S = 0.2
 AI_TOOLS_LOCK_HELD_DETAIL = "another run holds the account"
 
-# cc-switch as the hub serves it: the module the agent names on the package
-# stream, the section's key for the artifact of this machine's platform, the
-# program's name in the archive on each system, and the directory under the
-# records' directory that holds the copy with the version it was fetched for
-# beside it.
+# cc-switch-headless as the hub serves it: the module the agent names on the
+# package stream, the section's key for the artifact of this machine's
+# platform, the program's name in the archive on each system, and the
+# directory under the records' directory that holds the copy with the version
+# it was fetched for beside it.
 AI_TOOLS_CC_SWITCH_MODULE = "cc_switch"
 AI_TOOLS_CC_SWITCH_ARTIFACT_KEY = "cc_switch_artifact"
-AI_TOOLS_CC_SWITCH_NAMES = {"windows": "cc-switch.exe"}
-AI_TOOLS_CC_SWITCH_NAME = "cc-switch"
+AI_TOOLS_CC_SWITCH_NAMES = {"windows": "cc-switch-headless.exe"}
+AI_TOOLS_CC_SWITCH_NAME = "cc-switch-headless"
 AI_TOOLS_BIN_DIR_NAME = "bin"
 AI_TOOLS_VERSION_NAME = "version"
 

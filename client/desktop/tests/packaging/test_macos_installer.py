@@ -223,7 +223,7 @@ def test_the_package_root_carries_the_signed_bundle_and_the_link(monkeypatch, tm
     def stage_binaries(contents, architecture):
         order.append(("binaries", architecture))
         (contents / "Resources" / "bin").mkdir(parents=True)
-        (contents / "Resources" / "bin" / "cc-switch").write_text("")
+        (contents / "Resources" / "bin" / "cc-switch-headless").write_text("")
 
     def sign(app):
         order.append(("sign", app))
@@ -253,7 +253,7 @@ def test_the_package_root_carries_the_signed_bundle_and_the_link(monkeypatch, tm
     assert (
         contents / "MacOS" / "neutrino_client" / "data" / "gui" / "index.html"
     ).is_file()
-    assert (contents / "Resources" / "bin" / "cc-switch").is_file()
+    assert (contents / "Resources" / "bin" / "cc-switch-headless").is_file()
     assert sorted(
         path.name for path in (contents / "Resources" / "licenses").iterdir()
     ) == sorted(
@@ -475,7 +475,7 @@ def test_the_carried_binaries_land_where_the_runtime_looks():
     runtime resolver walks up to."""
     from neutrino_client.constants import CLIENT_BUNDLED_PATHS_DARWIN
 
-    assert CLIENT_BUNDLED_PATHS_DARWIN["cc-switch"].startswith(
+    assert CLIENT_BUNDLED_PATHS_DARWIN["cc-switch-headless"].startswith(
         bundled.DARWIN_RESOURCES_DIR + "/"
     )
     assert CLIENT_BUNDLED_PATHS_DARWIN["rustdesk"].startswith(

@@ -424,8 +424,7 @@ jobs:
             dist/*.pkg.tar.zst
           if-no-files-found: error
 
-  # x64 only: cc-switch upstream publishes no Windows arm64 build, so there
-  # is nothing to carry for that machine.
+  # x64 only: RustDesk publishes no Windows arm64 build of the viewer to carry.
   client_windows:
     name: client installer (Windows x64)
     if: inputs.editions != 'cn'
@@ -847,8 +846,8 @@ jobs:
             done
           done
 
-      # The pinned cc-switch files and their licence, which the hubs of both
-      # editions fetch from their release sites.
+      # The pinned cc-switch-headless files and their licence, which the hubs
+      # of both editions fetch from their release sites.
       - run: python3 packaging/build/build_cc_switch.py --output-dir collected
 
       # Each site's latest.json and SHA256SUMS over its files alone, so they

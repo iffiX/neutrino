@@ -1,16 +1,18 @@
-"""Write the pinned cc-switch release files, with their licence, into a
-directory of release files.
+"""Write the pinned cc-switch-headless release files, with their licence,
+into a directory of release files.
 
     python3 packaging/build/build_cc_switch.py --output-dir dist/
 
 Runs on: any machine with Python 3.11 or newer. Each file comes from the
-pinned upstream url in ``packaging/shared/constants.py``, under the name
-upstream gives it, and is checked against its pinned sha256; the licence goes
-beside them as ``cc-switch-cli-v<version>-LICENSE.txt``. Every release holds
-them all, for the hubs to fetch from the release sites. Run it before
-``build_checksums.py``, so ``SHA256SUMS`` lists them.
+pinned pre-release in ``packaging/shared/constants.py``, under the name the
+pre-release gives it, and is checked against its pinned sha256; the licence
+goes beside them as ``cc-switch-headless-v<version>-LICENSE.txt``. A pin not
+published yet, or built from another recipe than this tree's, stops it
+before any download. Every release holds them all, for the hubs to fetch
+from the release sites. Run it before ``build_checksums.py``, so
+``SHA256SUMS`` lists them.
 
-Not pure: downloads, writes files.
+Not pure: downloads, reads the tree, writes files.
 """
 
 import argparse

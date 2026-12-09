@@ -125,6 +125,7 @@ REFUSED_PROGRAMS = frozenset(
         "easytier-cli",
         "rustdesk",
         "cc-switch",
+        "cc-switch-headless",
         "ssh",
     }
 )

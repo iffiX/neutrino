@@ -63,9 +63,9 @@ def binary(tmp_path):
     """A copy of cc-switch already fetched, under each system's name."""
     directory = tmp_path / "state" / "ai_tools" / "bin"
     directory.mkdir(parents=True)
-    for name in ("cc-switch", "cc-switch.exe"):
+    for name in ("cc-switch-headless", "cc-switch-headless.exe"):
         (directory / name).write_text("")
-    return str(directory / "cc-switch")
+    return str(directory / "cc-switch-headless")
 
 
 def make(tmp_path, binary=None, **platform_extra):
@@ -432,7 +432,7 @@ def test_the_switch_back_before_the_agent_goes_takes_every_account(tmp_path, bin
     assert leaving.switched_accounts() == []
 
 
-def archive(tmp_path, *, name="cc-switch") -> str:
+def archive(tmp_path, *, name="cc-switch-headless") -> str:
     """cc-switch's release archive as upstream lays it out: the program at the top."""
     path = tmp_path / "cc.tar.gz"
     with tarfile.open(path, "w:gz") as bundle:
@@ -457,7 +457,9 @@ REFUSAL = {
 class Hub:
     """The package stream, answering each ask with a checked file or a refusal."""
 
-    def __init__(self, tmp_path, *, refusal=None, name="cc-switch", sha256=DIGEST):
+    def __init__(
+        self, tmp_path, *, refusal=None, name="cc-switch-headless", sha256=DIGEST
+    ):
         self.asked: list = []
         self._tmp_path = tmp_path
         self._refusal = refusal
@@ -494,14 +496,14 @@ def test_cc_switch_is_fetched_from_the_hub_and_run_from_the_state_root(tmp_path)
 
     copy = tmp_path / "state" / "ai_tools" / "bin"
     assert hub.asked == [ASKED]
-    assert (copy / "cc-switch").read_bytes() == b"#!cc-switch"
+    assert (copy / "cc-switch-headless").read_bytes() == b"#!cc-switch"
     assert (copy / "version").read_text() == "5.10.4"
     assert platform.opened == [str(copy)]
-    assert stat.S_IMODE(os.stat(copy / "cc-switch").st_mode) & 0o222 == 0
+    assert stat.S_IMODE(os.stat(copy / "cc-switch-headless").st_mode) & 0o222 == 0
     assert not (tmp_path / "cc.tar.gz").exists()
     assert states(applier) == {"ann": ("switched", "")}
     assert {argv[0] for _a, _p, argv in platform.runs if "--app" in argv} == {
-        str(copy / "cc-switch")
+        str(copy / "cc-switch-headless")
     }
 
 
@@ -523,7 +525,7 @@ def test_a_copy_of_another_version_is_replaced(tmp_path, binary):
 
     copy = tmp_path / "state" / "ai_tools" / "bin"
     assert hub.asked == [ASKED]
-    assert sorted(os.listdir(copy)) == ["cc-switch", "version"]
+    assert sorted(os.listdir(copy)) == ["cc-switch-headless", "version"]
     assert (copy / "version").read_text() == "5.10.4"
 
 

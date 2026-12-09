@@ -38,7 +38,7 @@ from shared import edition_build  # noqa: E402
 from shared import nuitka_build  # noqa: E402
 from shared.constants import (  # noqa: E402
     PACKAGING_CC_SWITCH_LICENSE,
-    PACKAGING_CC_SWITCH_VERSION,
+    PACKAGING_CC_SWITCH_UPSTREAM_VERSION,
     PACKAGING_TUN2SOCKS_LICENSE,
 )
 from constants import PACKAGING_GLIBC_FLOOR  # noqa: E402
@@ -371,7 +371,7 @@ def stage_client_tree(
         **netbird_payload.CARRIED_VERSIONS,
         "easytier": bundled.EASYTIER_VERSION,
         "rustdesk": bundled.rustdesk_assets.RUSTDESK_VERSION,
-        "cc-switch": PACKAGING_CC_SWITCH_VERSION,
+        "cc-switch": PACKAGING_CC_SWITCH_UPSTREAM_VERSION,
         TRANSPORT_PROGRAM: package_version,
     }
     if is_windows:

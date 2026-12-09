@@ -47,7 +47,7 @@ const CARRIED = [
     repository: 'https://github.com/rustdesk/rustdesk',
     mainland: 'https://gitee.com/mirrors/rustdesk', tag: '{version}' },
   { name: 'cc-switch', key: 'cc-switch', licence: 'MIT',
-    repository: 'https://github.com/SaladDay/cc-switch-cli', tag: 'v{version}' },
+    repository: 'https://github.com/farion1231/cc-switch', tag: 'v{version}' },
   { name: 'tun2socks', key: 'tun2socks', licence: 'MIT',
     repository: 'https://github.com/xjasonlyu/tun2socks', tag: 'v{version}',
     os: 'windows' },

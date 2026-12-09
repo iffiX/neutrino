@@ -37,7 +37,13 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "packaging"))
 from shared import download  # noqa: E402
 from shared import install_script_stamp  # noqa: E402
-from shared.constants import PACKAGING_EDITIONS, PACKAGING_RELEASE_SITES  # noqa: E402
+from shared.constants import (  # noqa: E402
+    PACKAGING_CC_SWITCH_SOURCE_SHA256,
+    PACKAGING_CC_SWITCH_SOURCE_URL,
+    PACKAGING_CC_SWITCH_UPSTREAM_VERSION,
+    PACKAGING_EDITIONS,
+    PACKAGING_RELEASE_SITES,
+)
 from shared.edition_tree import make_cn_tree  # noqa: E402
 
 # The upstream source the mainland packages do not carry, left out of its
@@ -47,9 +53,9 @@ CN_LEFT_OUT_SOURCES = ("xray-core-",)
 # The source of everything the packages carry, pinned to the archive at the
 # tag the binaries were built from: RustDesk (AGPL-3.0) in the agent and the
 # client, EasyTier (LGPL-3.0), NetBird (BSD-3), xray (MPL-2.0), CLIProxyAPI
-# (MIT) and frp (Apache-2.0) in the hub, cc-switch (MIT) in the client,
-# at the version of its pin in shared.constants. Each goes into
-# the release's source archive unmodified.
+# (MIT) and frp (Apache-2.0) in the hub, the desktop cc-switch (MIT) that
+# cc-switch-headless is built from in the client, at the version of its pin in
+# shared.constants. Each goes into the release's source archive unmodified.
 SOURCE_ARCHIVES = (
     (
         "rustdesk-1.4.9-source.tar.gz",
@@ -82,9 +88,11 @@ SOURCE_ARCHIVES = (
         "079f5fdebfbf8b8fa42c8b03245d169a7b5298697d754d7345ea25f09e496722",  # scan: allow
     ),
     (
-        "cc-switch-cli-5.10.4-source.tar.gz",
-        "https://github.com/SaladDay/cc-switch-cli/archive/refs/tags/v5.10.4.tar.gz",
-        "cb10c2742b5552bb4de4cf58663afdf8d79e96e05ea68b5533489a6ba0583dcb",  # scan: allow
+        f"cc-switch-{PACKAGING_CC_SWITCH_UPSTREAM_VERSION}-source.tar.gz",
+        PACKAGING_CC_SWITCH_SOURCE_URL.format(
+            version=PACKAGING_CC_SWITCH_UPSTREAM_VERSION
+        ),
+        PACKAGING_CC_SWITCH_SOURCE_SHA256,
     ),
 )
 

@@ -259,7 +259,7 @@ Neutrino Hub ships with:
 - [NetBird](https://github.com/netbirdio/netbird): a virtual network with a management plane
 - [EasyTier](https://github.com/EasyTier/EasyTier): a decentralised virtual network
 - [frp](https://github.com/fatedier/frp): the client for SakuraFrp and OpenFrp
-- [cc-switch](https://github.com/SaladDay/cc-switch-cli): switches the configuration of Claude Code, Codex and Gemini CLI
+- [cc-switch](https://github.com/farion1231/cc-switch): switches the configuration of Claude Code, Codex, Gemini CLI and the other coding agents
 - [RustDesk](https://github.com/rustdesk/rustdesk): the remote desktop host and viewer
 - [dnsmasq](https://thekelleys.org.uk/dnsmasq/doc.html): DHCP and DNS on the local network
 - [hostapd](https://w1.fi/hostapd/): the wireless access point

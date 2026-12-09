@@ -200,14 +200,14 @@ CLIENT_AGENT_PROGRAM_DIR_DARWIN = "/Library/Application Support/Neutrino/agent/a
 CLIENT_AGENT_PROGRAM_SUBDIR_WINDOWS = ("Neutrino", "agent")
 CLIENT_BUNDLED_PATHS_LINUX = {
     "neutrino_transport": "bin/neutrino_transport",
-    "cc-switch": "bin/cc-switch",
+    "cc-switch-headless": "bin/cc-switch-headless",
     "rustdesk": "rustdesk/rustdesk",
     "easytier-core": "easytier/easytier-core",
     "easytier-cli": "easytier/easytier-cli",
 }
 CLIENT_BUNDLED_PATHS_WINDOWS = {
     "neutrino_transport": "bin\\neutrino_transport.exe",
-    "cc-switch": "bin\\cc-switch.exe",
+    "cc-switch-headless": "bin\\cc-switch-headless.exe",
     "rustdesk": "bin\\rustdesk.exe",
     "easytier-core": "bin\\easytier-core.exe",
     "easytier-cli": "bin\\easytier-cli.exe",
@@ -217,7 +217,7 @@ CLIENT_BUNDLED_PATHS_WINDOWS = {
 # compiled package runs from.
 CLIENT_BUNDLED_PATHS_DARWIN = {
     "neutrino_transport": "Resources/bin/neutrino_transport",
-    "cc-switch": "Resources/bin/cc-switch",
+    "cc-switch-headless": "Resources/bin/cc-switch-headless",
     "rustdesk": "Resources/rustdesk/RustDesk.app/Contents/MacOS/RustDesk",
     "easytier-core": "Resources/easytier/easytier-core",
     "easytier-cli": "Resources/easytier/easytier-cli",

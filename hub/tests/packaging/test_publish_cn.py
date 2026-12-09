@@ -29,19 +29,21 @@ REPOSITORY = "iffi-X/neutrino"
 UPLOADS = "https://uploads.cnb.invalid"
 
 
-# Stand-ins for the five pinned cc-switch files, small and pinned by their own
-# hashes, so a release can hold them without a download.
+# Stand-ins for the five pinned cc-switch-headless files, small and pinned by
+# their own hashes, so a release can hold them without a download.
+CC_SWITCH_VERSION = "4.0.51-1a2b3c4d"
 CC_SWITCH_FILES = {
-    f"cc-switch-cli-v5.10.4-{asset}": asset.encode()
+    f"cc-switch-headless-v{CC_SWITCH_VERSION}-{asset}": asset.encode()
     for asset in (
-        "linux-x64-musl.tar.gz",
-        "linux-arm64-musl.tar.gz",
-        "windows-x64.zip",
-        "darwin-arm64.tar.gz",
-        "darwin-x64.tar.gz",
+        "linux-amd64.tar.gz",
+        "linux-arm64.tar.gz",
+        "windows-amd64.zip",
+        "windows-arm64.zip",
+        "darwin-universal.tar.gz",
     )
 }
-CC_SWITCH_LICENSE = "cc-switch-cli-v5.10.4-LICENSE.txt"
+CC_SWITCH_LICENSE = f"cc-switch-headless-v{CC_SWITCH_VERSION}-LICENSE.txt"
+CC_SWITCH_DARWIN = f"cc-switch-headless-v{CC_SWITCH_VERSION}-darwin-universal.tar.gz"
 
 
 @pytest.fixture(scope="module")
@@ -60,6 +62,9 @@ def pinned_cc_switch(publish_cn, monkeypatch):
         for name, data in CC_SWITCH_FILES.items()
     }
     monkeypatch.setattr(publish_cn.cc_switch_assets, "release_files", lambda: pins)
+    monkeypatch.setattr(
+        publish_cn.cc_switch_assets, "license_name", lambda: CC_SWITCH_LICENSE
+    )
     return pins
 
 
@@ -407,9 +412,9 @@ def test_a_latest_json_naming_another_tag_stops_before_anything(run, tmp_path):
 @pytest.mark.parametrize(
     "change, said",
     [
-        ("missing", "the release holds no cc-switch-cli-v5.10.4-darwin-x64.tar.gz"),
-        ("tampered", "cc-switch-cli-v5.10.4-darwin-x64.tar.gz hashes to "),
-        ("licence", "the release holds no cc-switch-cli-v5.10.4-LICENSE.txt"),
+        ("missing", f"the release holds no {CC_SWITCH_DARWIN}"),
+        ("tampered", f"{CC_SWITCH_DARWIN} hashes to "),
+        ("licence", f"the release holds no {CC_SWITCH_LICENSE}"),
     ],
 )
 def test_a_release_without_the_pinned_cc_switch_files_is_refused_before_anything(
@@ -418,9 +423,9 @@ def test_a_release_without_the_pinned_cc_switch_files_is_refused_before_anything
     cnb = FakeCnb()
     dist = _dist(tmp_path)
     if change == "missing":
-        (dist / "cc-switch-cli-v5.10.4-darwin-x64.tar.gz").unlink()
+        (dist / CC_SWITCH_DARWIN).unlink()
     elif change == "tampered":
-        (dist / "cc-switch-cli-v5.10.4-darwin-x64.tar.gz").write_bytes(b"changed")
+        (dist / CC_SWITCH_DARWIN).write_bytes(b"changed")
     else:
         (dist / CC_SWITCH_LICENSE).unlink()
     _write_checksums(dist)

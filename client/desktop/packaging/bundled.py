@@ -2,13 +2,14 @@
 
 The transport, which the resident runs as its child, is the release's own
 build of ``transport/``, taken from ``dist/go/<target>/``. Three more
-everywhere: the cc-switch CLI, which points a person's AI
-tools at the hub's gateway; the RustDesk viewer, which opens a desktop the
+everywhere: cc-switch-headless, which points a person's AI tools at the
+hub's gateway; the RustDesk viewer, which opens a desktop the
 fleet shares; and EasyTier, whose daemon the packages register as a service
 so the client can join a hub's virtual network, and NetBird, whose daemon
 they register the same way (:mod:`netbird_payload`). Windows adds
 tun2socks, which the files daemon runs on the files adapter, at the pin the
-hub's packages share. Each is fetched from its own upstream release and
+hub's packages share. Each is fetched from its own upstream release,
+cc-switch-headless from its pinned pre-release of this repository, and
 checked against a hash recorded here, so a build either produces the
 binaries this project was tested against or fails.
 
@@ -94,7 +95,7 @@ TUN2SOCKS_MACHINES = {"x86_64": "amd64", "aarch64": "arm64"}
 
 # Where each lands under the install prefix, matching what the runtime
 # resolver in ``neutrino_client.bundled`` looks for.
-CC_SWITCH_INSTALL_PATH = "bin/cc-switch"
+CC_SWITCH_INSTALL_PATH = "bin/cc-switch-headless"
 TRANSPORT_INSTALL_PATH = "bin/neutrino_transport"
 TRANSPORT_WINDOWS_NAME = "neutrino_transport.exe"
 RUSTDESK_INSTALL_DIR = "rustdesk"
@@ -201,7 +202,7 @@ def _asset(assets: dict, os_name: str, machine: str, what: str) -> tuple:
 
 
 def _stage_cc_switch(target: Path, os_name: str, machine: str) -> None:
-    """Unpack the pinned cc-switch binary to one path.
+    """Unpack the pinned cc-switch-headless binary to one path.
 
     Args:
         target: Where the binary belongs.
@@ -209,8 +210,8 @@ def _stage_cc_switch(target: Path, os_name: str, machine: str) -> None:
         machine: The interpreter release's name for the machine.
 
     Raises:
-        SystemExit: When there is no pin, what arrived is not what was
-            pinned, or the archive carries no binary.
+        SystemExit: When there is no pin, the pin is not published, what
+            arrived is not what was pinned, or the archive carries no binary.
     """
     cc_switch_assets.stage(target, os_name, machine)
 

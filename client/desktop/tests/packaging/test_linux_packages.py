@@ -62,7 +62,7 @@ def carried(monkeypatch, tmp_path):
     def stage_binaries(tree, architecture):
         prefix = tree / str(payload.INSTALL_PREFIX).lstrip("/")
         (prefix / "bin").mkdir(parents=True, exist_ok=True)
-        (prefix / "bin" / "cc-switch").write_text("")
+        (prefix / "bin" / "cc-switch-headless").write_text("")
         (prefix / "rustdesk" / "lib").mkdir(parents=True, exist_ok=True)
         (prefix / "rustdesk" / "rustdesk").write_text("")
 
@@ -231,7 +231,7 @@ def test_the_deb_lays_down_the_mount_helper_and_the_policy_that_gates_it(deb):
 
 
 def test_the_deb_carries_the_binaries_the_client_drives(deb):
-    assert (deb / "opt/neutrino/client/bin/cc-switch").is_file()
+    assert (deb / "opt/neutrino/client/bin/cc-switch-headless").is_file()
     assert (deb / "opt/neutrino/client/rustdesk/rustdesk").is_file()
 
 

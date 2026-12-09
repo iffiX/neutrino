@@ -1,6 +1,7 @@
-"""The copy of cc-switch the agent fetches from the hub and runs as each account.
+"""The copy of cc-switch-headless the agent fetches from the hub and runs as
+each account.
 
-The hub serves cc-switch's release archive on the ``package`` stream. The
+The hub serves cc-switch-headless's archive on the ``package`` stream. The
 agent unpacks it whole into ``bin`` under the records' directory, writes
 the version it was fetched for beside it, seals the tree as root's own with
 no write bit, and opens it to every account to read and run. A copy is
@@ -38,7 +39,8 @@ def binary_path(root: str, os_name: str) -> str:
         os_name: ``linux``, ``darwin`` or ``windows``.
 
     Returns:
-        ``bin/cc-switch``, ``bin\\cc-switch.exe`` on Windows, under the root.
+        ``bin/cc-switch-headless``, ``bin\\cc-switch-headless.exe`` on Windows,
+        under the root.
     """
     name = AI_TOOLS_CC_SWITCH_NAMES.get(os_name, AI_TOOLS_CC_SWITCH_NAME)
     return os.path.join(root, AI_TOOLS_BIN_DIR_NAME, name)

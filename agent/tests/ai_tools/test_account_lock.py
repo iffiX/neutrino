@@ -124,7 +124,7 @@ def test_the_lock_is_taken_again_once_given_back(tmp_path):
 def test_the_applier_reports_a_held_account_and_runs_nothing_as_it(
     tmp_path, monkeypatch
 ):
-    binary = tmp_path / "state" / "ai_tools" / "bin" / "cc-switch"
+    binary = tmp_path / "state" / "ai_tools" / "bin" / "cc-switch-headless"
     binary.parent.mkdir(parents=True)
     binary.write_text("")
     platform = FakeAccountPlatform(root=str(tmp_path / "state"))
