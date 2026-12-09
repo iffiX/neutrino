@@ -23,15 +23,24 @@ final class ChannelFramesTests: XCTestCase {
         XCTAssertEqual(GoldenSchema.protocolNumber, Channel.PROTOCOL)
     }
 
-    func testHelloIsTheGoldensHelloWithEveryFieldAndNoToken() {
+    func testHelloIsTheGoldensHelloWithEveryFieldButIsProbeAndNoToken() {
         let hello = ChannelFrames.hello(binding: Samples.binding, machine: Samples.machine)
         assertConforms(hello, "ChannelHello")
-        XCTAssertEqual(keys(hello), GoldenSchema.properties("ChannelHello"))
+        XCTAssertEqual(keys(hello), GoldenSchema.properties("ChannelHello").subtracting(["is_probe"]))
         XCTAssertEqual(hello.text("type"), "hello")
         XCTAssertEqual(hello.number("protocol"), Channel.PROTOCOL)
         XCTAssertEqual(hello.text("role"), "client")
         XCTAssertEqual(hello.text("software"), "neutrino_client/0.6.0")
         XCTAssertNil(hello["token"])
+    }
+
+    func testAProbesHelloIsTheGoldensHelloWithIsProbeTrue() {
+        let hello = ChannelFrames.hello(
+            binding: Samples.binding, machine: Samples.machine, protocolNumber: 4, isProbe: true)
+        assertConforms(hello, "ChannelHello")
+        XCTAssertEqual(keys(hello), GoldenSchema.properties("ChannelHello"))
+        XCTAssertEqual(hello["is_probe"], .bool(true))
+        XCTAssertEqual(hello.number("protocol"), 4)
     }
 
     func testReportIsTheGoldensClientReportWithItsMachine() {

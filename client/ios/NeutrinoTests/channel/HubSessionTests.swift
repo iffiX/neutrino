@@ -536,7 +536,7 @@ final class HubSessionTests: XCTestCase {
         XCTAssertTrue(RunLoopWait.until { !self.fake.written("hello").isEmpty })
         let hello = try XCTUnwrap(fake.written("hello").first)
         XCTAssertEqual(hello.number("protocol"), 5)
-        XCTAssertEqual(hello["is_probe"], .bool(false))
+        XCTAssertNil(hello["is_probe"])
         var welcome = Samples.welcome
         welcome["hub_os"] = .string("linux")
         fake.frame("b1", welcome)
