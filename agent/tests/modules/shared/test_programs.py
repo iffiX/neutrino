@@ -24,8 +24,11 @@ import subprocess
 import pytest
 
 from neutrino_agent.exceptions import ModuleApplyError, ModuleInstallPending
+from neutrino_agent.modules.agy.hooks import AgyHooks
 from neutrino_agent.modules.claude_code.hooks import ClaudeCodeHooks
 from neutrino_agent.modules.codex.hooks import CodexHooks
+from neutrino_agent.modules.copilot_cli.hooks import CopilotCliHooks
+from neutrino_agent.modules.gemini_cli.hooks import GeminiCliHooks
 from neutrino_agent.modules.grok_build.hooks import GrokBuildHooks
 from neutrino_agent.modules.opencode.hooks import OpencodeHooks
 from neutrino_agent.modules.qoder_cli.hooks import QoderCliHooks
@@ -245,6 +248,41 @@ def test_the_launchers_are_pinned():
     ) == (
         "#!/bin/sh\n"
         'exec "/var/lib/neutrino/agent/codex/package/vendor/x/bin/codex" "$@"\n'
+    )
+
+
+def test_a_launcher_starts_the_program_with_its_runtime_and_quotes_a_path():
+    """gemini_cli.md: the module's Node.js runs the bundle; copilot_cli.md: a
+    value with a space, macOS's state root, reaches the program whole."""
+    root = "/Library/Application Support/Neutrino/agent/state/gemini_cli"
+    assert launcher_text(
+        f"{root}/package/bundle/gemini.js", (), "darwin", f"{root}/node/bin/node"
+    ) == (
+        "#!/bin/sh\n"
+        f'exec "{root}/node/bin/node" "{root}/package/bundle/gemini.js" "$@"\n'
+    )
+    root = "/Library/Application Support/Neutrino/agent/state/copilot_cli"
+    assert launcher_text(
+        f"{root}/package/copilot",
+        (("COPILOT_PKG_CACHE_HOME", f"{root}/package"),),
+        "darwin",
+    ) == (
+        "#!/bin/sh\n"
+        f"COPILOT_PKG_CACHE_HOME='{root}/package'\n"
+        "export COPILOT_PKG_CACHE_HOME\n"
+        f'exec "{root}/package/copilot" "$@"\n'
+    )
+    root = "C:\\ProgramData\\Neutrino\\agent\\state\\gemini_cli"
+    assert launcher_text(
+        root + "\\package\\bundle\\gemini.js",
+        (),
+        "windows",
+        root + "\\node\\node.exe",
+    ) == (
+        "@echo off\r\n"
+        "setlocal\r\n"
+        f'"{root}\\node\\node.exe" "{root}\\package\\bundle\\gemini.js" %*\r\n'
+        "exit /b %ERRORLEVEL%\r\n"
     )
 
 
@@ -515,6 +553,29 @@ def test_the_rewrite_after_a_switch_back_writes_an_enabled_account_s_settings_al
     assert not os.path.exists(os.path.join(home_of(tmp_path, "bob"), ".qoder"))
 
 
+def test_the_account_step_turns_gemini_cli_s_updater_off_as_the_account(tmp_path):
+    """gemini_cli.md: the update check and the automatic update go off in the
+    account's own settings, every other key as it was."""
+    runner, _platform = runner_for(tmp_path, hooks=GeminiCliHooks)
+    path = os.path.join(home_of(tmp_path), ".gemini", "settings.json")
+    os.makedirs(os.path.dirname(path))
+    with open(path, "w", encoding="utf-8") as stream:
+        stream.write('{"security": {"auth": {"selectedType": "gemini-api-key"}}}')
+
+    account_step(runner)
+
+    with open(path, encoding="utf-8") as stream:
+        assert json.load(stream) == {
+            "security": {"auth": {"selectedType": "gemini-api-key"}},
+            "general": {
+                "enableAutoUpdate": False,
+                "enableAutoUpdateNotification": False,
+            },
+        }
+    assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+    assert f"gemini_cli: turned Gemini CLI's updater off in {path}" in LOG
+
+
 def test_an_uninstall_leaves_qoder_cli_s_settings_as_they_are(tmp_path, monkeypatch):
     runner, _platform = runner_for(tmp_path, hooks=QoderCliHooks)
     monkeypatch.setattr(runner._installer, "stop_installs", lambda: None)
@@ -738,19 +799,106 @@ def test_opencode_s_verify_runs_with_its_home_in_the_module_s_folder(tmp_path):
 
     assert runner.program_path.endswith("opencode/package/bin/opencode")
     assert runner.launcher_path.endswith("opencode/bin/opencode")
-    assert runner.verify_environment() == {"HOME": folder}
+    wanted = {"OPENCODE_DISABLE_AUTOUPDATE": "1", "HOME": folder}
+    assert runner.verify_environment() == wanted
     assert not os.path.exists(runner.module_dir)
 
     copy_at(runner.program_path, "1.19.5")
-    assert runner.verify_environment() == {"HOME": folder}
+    assert runner.verify_environment() == wanted
     assert stat.S_IMODE(os.stat(folder).st_mode) == 0o700
 
 
-def test_claude_code_s_verify_runs_with_no_variable_of_its_own(tmp_path):
+def test_claude_code_s_verify_runs_with_its_launcher_s_variable_alone(tmp_path):
+    """module_template.md: the verify runs the copy with what its launcher
+    sets, so a copy whose updater runs at any start never updates itself as
+    root; Claude Code names no home folder of its own."""
     runner, _platform = runner_for(tmp_path)
 
-    assert runner.verify_environment() == {}
+    assert runner.verify_environment() == {"DISABLE_UPDATES": "1"}
     assert not os.path.exists(os.path.join(runner.module_dir, "verify_home"))
+
+
+def test_copilot_s_launcher_and_verify_name_the_module_s_copy_as_its_package_cache(
+    tmp_path,
+):
+    """copilot_cli.md: the verify, run as root, unpacks Copilot's package
+    into the module's copy, and every account's launcher reads it there; both
+    run with the automatic update off."""
+    runner, _platform = runner_for(tmp_path, hooks=CopilotCliHooks)
+    copy_at(runner.program_path, "1.0.123")
+    runner.apply(CONFIG)
+
+    assert runner.program_path.endswith("copilot_cli/package/copilot")
+    assert runner.verify_environment() == {
+        "COPILOT_AUTO_UPDATE": "false",
+        "COPILOT_PKG_CACHE_HOME": runner.package_dir,
+        "HOME": os.path.join(runner.module_dir, "verify_home"),
+    }
+    with open(runner.launcher_path, "r", encoding="utf-8") as stream:
+        assert stream.read() == (
+            "#!/bin/sh\n"
+            "COPILOT_AUTO_UPDATE=false\n"
+            "export COPILOT_AUTO_UPDATE\n"
+            f"COPILOT_PKG_CACHE_HOME={runner.package_dir}\n"
+            "export COPILOT_PKG_CACHE_HOME\n"
+            f'exec "{runner.program_path}" "$@"\n'
+        )
+
+
+def test_gemini_s_copy_is_the_bundle_and_node(tmp_path):
+    """gemini_cli.md: the copy is there once both the bundle and the module's
+    Node.js are, and the launcher runs the bundle with that Node.js and sets
+    nothing."""
+    runner, _platform = runner_for(tmp_path, hooks=GeminiCliHooks)
+    copy_at(runner.program_path, "0.73.0")
+    runner.apply(CONFIG)
+    assert not runner.has_module_copy()
+    assert not os.path.exists(runner.launcher_path)
+
+    copy_at(runner.runtime_path, "v24.22.3")
+    runner.apply(CONFIG)
+
+    assert runner.runtime_path == os.path.join(runner.module_dir, "node", "bin", "node")
+    with open(runner.launcher_path, "r", encoding="utf-8") as stream:
+        assert stream.read() == (
+            "#!/bin/sh\n" f'exec "{runner.runtime_path}" "{runner.program_path}" "$@"\n'
+        )
+    assert runner.verify_environment() == {
+        "HOME": os.path.join(runner.module_dir, "verify_home")
+    }
+    assert os.listdir(runner.launcher_dir) == ["gemini"]
+
+
+def test_a_copy_with_no_package_json_reads_its_version_once_from_the_program(
+    tmp_path,
+):
+    """agy.md: the archive holds the program alone, so the version is what it
+    prints for ``--version``, run with the launcher's variables and read
+    again only once the program file changes."""
+    runner, _platform = runner_for(tmp_path, hooks=AgyHooks)
+    calls: list = []
+
+    def run(command, **kwargs):
+        calls.append((list(command), dict(kwargs)))
+        return CommandResult(list(command), 0, "1.5.27\n", "")
+
+    runner._run = run
+    copy_at(runner.program_path, "1.5.27")
+
+    assert runner.launcher_path.endswith("agy/bin/agy")
+    assert runner.program_path.endswith("agy/package/antigravity")
+    assert runner.details({}) == {"has_module_copy": True, "version": "1.5.27"}
+    assert runner.details({})["version"] == "1.5.27"
+    assert calls == [
+        (
+            [runner.program_path, "--version"],
+            {
+                "is_checked": False,
+                "timeout_s": 30,
+                "environment": {"AGY_CLI_DISABLE_AUTO_UPDATE": "true"},
+            },
+        )
+    ]
 
 
 def test_the_details_name_the_module_copy_s_version(tmp_path):

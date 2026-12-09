@@ -13,6 +13,7 @@ Not pure: runs commands.
 # agent still imports on the Python 3.9 that older Raspbian ships.
 from __future__ import annotations
 
+import os
 import subprocess
 from dataclasses import dataclass
 
@@ -53,6 +54,7 @@ def run(
     timeout_s: int = RUN_TIMEOUT_S,
     encoding: "str | None" = None,
     on_started=None,
+    environment: "dict | None" = None,
 ) -> CommandResult:
     """Run one command to completion.
 
@@ -68,6 +70,8 @@ def run(
         timeout_s: How long to wait.
         encoding: The encoding the command writes; None is the system's.
         on_started: Called with the process id once the command started.
+        environment: Variables the command runs with beside the agent's
+            own; None adds none.
 
     Returns:
         The result.
@@ -79,6 +83,7 @@ def run(
             timeout included.
         OSError: When the command cannot be started at all.
     """
+    env = None if environment is None else {**os.environ, **environment}
     if on_started is None:
         completed = subprocess.run(
             command,
@@ -88,6 +93,7 @@ def run(
             encoding=encoding,
             errors="replace",
             timeout=timeout_s,
+            env=env,
         )
     else:
         completed = _run_reporting_start(
@@ -96,6 +102,7 @@ def run(
             timeout_s=timeout_s,
             encoding=encoding,
             on_started=on_started,
+            env=env,
         )
     result = CommandResult(
         command=list(command),
@@ -120,6 +127,7 @@ def _run_reporting_start(
     timeout_s: int,
     encoding: "str | None",
     on_started,
+    env: "dict | None" = None,
 ) -> subprocess.CompletedProcess:
     """Run one command as :func:`subprocess.run` does, calling ``on_started`` with its process id."""
     with subprocess.Popen(
@@ -130,6 +138,7 @@ def _run_reporting_start(
         text=True,
         encoding=encoding,
         errors="replace",
+        env=env,
     ) as process:
         try:
             on_started(process.pid)

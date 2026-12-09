@@ -486,7 +486,7 @@ def test_a_row_turned_off_has_qoder_cli_write_its_settings_again(tmp_path, binar
     assert "qoder_cli: turned the updater off" in lines
 
 
-def test_the_account_s_switch_back_has_qoder_cli_write_its_settings_again(
+def test_the_account_s_switch_back_has_qoder_cli_and_gemini_cli_write_their_settings_again(
     tmp_path, binary
 ):
     applier, written, _lines = with_module_settings(tmp_path)
@@ -494,7 +494,7 @@ def test_the_account_s_switch_back_has_qoder_cli_write_its_settings_again(
 
     applier.apply({"is_enabled": False}, "h2")
 
-    assert written == [("qoder_cli", "ann")]
+    assert written == [("qoder_cli", "ann"), ("gemini_cli", "ann")]
     assert states(applier) == {"ann": ("switched_back", "")}
 
 
@@ -504,7 +504,7 @@ def test_a_settings_write_that_fails_leaves_the_switch_back_as_it_is(tmp_path, b
 
     applier.apply({"is_enabled": False}, "h2")
 
-    assert written == [("qoder_cli", "ann")]
+    assert written == [("qoder_cli", "ann"), ("gemini_cli", "ann")]
     assert states(applier) == {"ann": ("switched_back", "")}
     assert "ai_tools: ann: qoder_cli settings not written: read-only" in lines
 

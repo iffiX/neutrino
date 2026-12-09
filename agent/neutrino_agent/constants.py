@@ -380,7 +380,12 @@ AGENT_PROGRAM_MODULES = (
     "grok_build",
     "minimax_code",
     "qoder_cli",
+    "copilot_cli",
+    "gemini_cli",
+    "pi",
+    "agy",
     "codebuddy_code",
+    "kimi_code",
 )
 # Under a command line program's directory in the state root: the module's
 # own copy, the launcher's folder, the record of each account, and the

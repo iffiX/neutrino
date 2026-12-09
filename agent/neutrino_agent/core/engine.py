@@ -91,6 +91,7 @@ from neutrino_agent.modules.astrbot.constants import ASTRBOT_NAME
 from neutrino_agent.modules.astrbot.hooks import AstrbotHooks
 from neutrino_agent.modules.ayakaleaf.constants import AYAKALEAF_NAME
 from neutrino_agent.modules.ayakaleaf.hooks import AyakaleafHooks
+from neutrino_agent.modules.agy.hooks import AgyHooks
 from neutrino_agent.modules.claude_code.hooks import ClaudeCodeHooks
 from neutrino_agent.modules.cloudcli.hooks import CloudcliHooks
 from neutrino_agent.modules.dsh.hooks import DshHooks
@@ -98,13 +99,16 @@ from neutrino_agent.modules.code_server.hooks import CodeServerHooks
 from neutrino_agent.modules.codebuddy_code.hooks import CodebuddyCodeHooks
 from neutrino_agent.modules.codeg.hooks import CodegHooks
 from neutrino_agent.modules.codex.hooks import CodexHooks
+from neutrino_agent.modules.copilot_cli.hooks import CopilotCliHooks
 from neutrino_agent.modules.gitea.runner import GiteaModuleRunner
 from neutrino_agent.modules.grok_build.hooks import GrokBuildHooks
 from neutrino_agent.modules.hermes_webui.constants import HERMES_WEBUI_NAME
+from neutrino_agent.modules.gemini_cli.hooks import GeminiCliHooks
 from neutrino_agent.modules.hermes_webui.hooks import HermesWebuiHooks
 from neutrino_agent.modules.comfyui.runner import ComfyuiModuleRunner
 from neutrino_agent.modules.minimax_code.hooks import MinimaxCodeHooks
 from neutrino_agent.modules.ollama.runner import OllamaModuleRunner
+from neutrino_agent.modules.kimi_code.hooks import KimiCodeHooks
 from neutrino_agent.modules.opencode.hooks import OpencodeHooks
 from neutrino_agent.modules.podman.container_runner import (
     CONTAINER_MODULE_HOOKS,
@@ -146,6 +150,7 @@ from neutrino_agent.modules.shared.step_locks import (
     PACKAGE_MANAGER_LOCKS,
     ordered,
 )
+from neutrino_agent.modules.pi.hooks import PiHooks
 from neutrino_agent.modules.siyuan.hooks import SiyuanHooks
 from neutrino_agent.modules.ssh_server.hooks import SshServerHooks
 from neutrino_agent.modules.terminal.runner import TerminalModuleRunner
@@ -185,6 +190,9 @@ DshModuleRunner = functools.partial(InstancesModuleRunner, hooks_class=DshHooks)
 CodebuddyCodeModuleRunner = functools.partial(
     InstancesModuleRunner, hooks_class=CodebuddyCodeHooks
 )
+KimiCodeModuleRunner = functools.partial(
+    InstancesModuleRunner, hooks_class=KimiCodeHooks
+)
 SshServerModuleRunner = functools.partial(
     InstancesModuleRunner, hooks_class=SshServerHooks
 )
@@ -206,6 +214,14 @@ MinimaxCodeModuleRunner = functools.partial(
 QoderCliModuleRunner = functools.partial(
     ProgramsModuleRunner, hooks_class=QoderCliHooks
 )
+CopilotCliModuleRunner = functools.partial(
+    ProgramsModuleRunner, hooks_class=CopilotCliHooks
+)
+GeminiCliModuleRunner = functools.partial(
+    ProgramsModuleRunner, hooks_class=GeminiCliHooks
+)
+PiModuleRunner = functools.partial(ProgramsModuleRunner, hooks_class=PiHooks)
+AgyModuleRunner = functools.partial(ProgramsModuleRunner, hooks_class=AgyHooks)
 # The container modules with hooks of their own, which the container runner
 # reads by module name.
 CONTAINER_MODULE_HOOKS[HERMES_WEBUI_NAME] = HermesWebuiHooks
@@ -388,12 +404,17 @@ class ModuleEngine(ReconcileWorker):
                 CodegModuleRunner,
                 DshModuleRunner,
                 CodebuddyCodeModuleRunner,
+                KimiCodeModuleRunner,
                 ClaudeCodeModuleRunner,
                 CodexModuleRunner,
                 OpencodeModuleRunner,
                 GrokBuildModuleRunner,
                 MinimaxCodeModuleRunner,
                 QoderCliModuleRunner,
+                CopilotCliModuleRunner,
+                GeminiCliModuleRunner,
+                PiModuleRunner,
+                AgyModuleRunner,
                 SiyuanModuleRunner,
             ]
         else:
@@ -410,12 +431,17 @@ class ModuleEngine(ReconcileWorker):
                 kinds.append(CodegModuleRunner)
                 kinds.append(DshModuleRunner)
                 kinds.append(CodebuddyCodeModuleRunner)
+                kinds.append(KimiCodeModuleRunner)
                 kinds.append(ClaudeCodeModuleRunner)
                 kinds.append(CodexModuleRunner)
                 kinds.append(OpencodeModuleRunner)
                 kinds.append(GrokBuildModuleRunner)
                 kinds.append(MinimaxCodeModuleRunner)
                 kinds.append(QoderCliModuleRunner)
+                kinds.append(CopilotCliModuleRunner)
+                kinds.append(GeminiCliModuleRunner)
+                kinds.append(PiModuleRunner)
+                kinds.append(AgyModuleRunner)
                 kinds.append(SiyuanModuleRunner)
                 if platform.os_name in ("windows", "darwin"):
                     kinds.append(PodmanMachineModuleRunner)

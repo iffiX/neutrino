@@ -244,6 +244,14 @@ class InstanceHooks:
         """
         raise NotImplementedError(f"{self.name}: verify")
 
+    def verify_environment(self) -> dict:
+        """The variables the recipe's ``verify`` runs with beside the agent's own.
+
+        Returns:
+            Empty by default.
+        """
+        return {}
+
     def take_recipe(self, recipe: dict) -> None:
         """Take the recipe the state names for the module.
 
@@ -593,6 +601,14 @@ class InstancesModuleRunner(ModuleRunner):
             True when the hooks find it.
         """
         return bool(self._hooks.verify())
+
+    def verify_environment(self) -> dict:
+        """The variables the recipe's ``verify`` runs with, as the hooks name them.
+
+        Returns:
+            The hooks' variables.
+        """
+        return dict(self._hooks.verify_environment())
 
     @property
     def module_dir(self) -> str:

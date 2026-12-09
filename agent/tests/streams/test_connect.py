@@ -46,6 +46,7 @@ INSTANCES = {
         ("cloudcli", 3001),
         ("code_server", 8444),
         ("codeg", 3101),
+        ("kimi_code", 3200),
     )
 }
 SSH_SERVER = {
@@ -96,6 +97,7 @@ def test_every_kind_of_published_port_is_in_the_table():
         3001: "127.0.0.1",
         8444: "127.0.0.1",
         3101: "127.0.0.1",
+        3200: "127.0.0.1",
         22000: "127.0.0.1",
         8787: "127.0.0.1",
         8900: "127.0.0.1",
@@ -123,7 +125,7 @@ def test_a_module_the_hub_has_not_configured_publishes_nothing(state):
 def test_a_stopped_module_still_publishes_its_configured_ports():
     stopped = {name: dict(entry, state="stopped") for name, entry in INSTANCES.items()}
 
-    assert set(published_ports(stopped, {}, None)) == {8000, 3001, 8444, 3101}
+    assert set(published_ports(stopped, {}, None)) == {8000, 3001, 8444, 3101, 3200}
 
 
 def test_a_port_not_taken_yet_is_no_port():

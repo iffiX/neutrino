@@ -33,6 +33,7 @@ INSTANCE_MODULES = (
     "codeg",
     "dsh",
     "codebuddy_code",
+    "kimi_code",
     "siyuan",
 )
 # The modules whose instances publish their port only while they run.
@@ -67,7 +68,8 @@ def published_ports(
         Port to address. On TCP: 445 while the file share reports a share,
         the desktop's direct port while it is shared, the Gitea module's
         port and its own SSH server's while it reports a url, each
-        configured VS Code, code-server, CloudCLI, Codeg or SiYuan instance's port,
+        configured VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness,
+        Kimi Code or SiYuan instance's port,
         each running SSH server instance's port, the port of a container
         module's forwarder, Ollama's port while its row reads present, and
         each port a running container publishes on TCP. On UDP: each port a running container publishes on UDP, and

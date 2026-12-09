@@ -30,6 +30,7 @@ import functools
 import json
 import os
 import re
+import shlex
 import subprocess
 import tempfile
 import threading
@@ -85,6 +86,8 @@ ENTRY_VERB_FIRST = "first"
 ENTRY_VERB_REMOVE = "remove"
 # How much of a failed command's words an ``apply_failed`` keeps.
 DETAIL_CHARS = 500
+# How long a program may take to print its version.
+VERSION_TIMEOUT_S = 30
 # What an account launcher names the account's home by, by system.
 HOME_REFERENCES = {"windows": "%USERPROFILE%"}
 HOME_REFERENCE = "$HOME"
@@ -167,21 +170,24 @@ def first_version(text: str) -> str:
     return found.group(0) if found else ""
 
 
-def launcher_text(program: str, variables, os_name: str) -> str:
+def launcher_text(program: str, variables, os_name: str, runtime: str = "") -> str:
     """The launcher a module writes for its unpacked copy. Pure.
 
     Args:
         program: The unpacked program, by its full path.
         variables: ``(name, value)`` pairs the launcher sets.
         os_name: The system.
+        runtime: The interpreter that runs the program, by its full path;
+            empty for a program that runs itself.
 
     Returns:
         A ``sh`` script on Linux and macOS; on Windows a ``.cmd`` script
         with CRLF line ends.
     """
+    started = [runtime, program] if runtime else [program]
     if os_name == "windows":
-        program = program.replace("%", "%%")
-    return _launcher([f'"{program}"'], variables, os_name)
+        started = [part.replace("%", "%%") for part in started]
+    return _launcher([f'"{part}"' for part in started], variables, os_name)
 
 
 def account_launcher_text(
@@ -214,13 +220,16 @@ def _launcher(words: list, variables, os_name: str) -> str:
     """A launcher that sets the variables and starts the quoted words with its own arguments. Pure."""
     if os_name == "windows":
         lines = ["@echo off", "setlocal"]
-        lines += [f'set "{name}={value}"' for name, value in variables]
+        lines += [
+            'set "{}={}"'.format(name, value.replace("%", "%%"))
+            for name, value in variables
+        ]
         lines.append(" ".join(words) + " %*")
         lines.append("exit /b %ERRORLEVEL%")
         return "\r\n".join(lines) + "\r\n"
     lines = ["#!/bin/sh"]
     for name, value in variables:
-        lines += [f"{name}={value}", f"export {name}"]
+        lines += [f"{name}={shlex.quote(value)}", f"export {name}"]
     lines.append("exec " + " ".join(words) + ' "$@"')
     return "\n".join(lines) + "\n"
 
@@ -249,9 +258,15 @@ class ProgramHooks:
         runner: The name a recipe's ``runner`` chooses the module by.
         program: The name a shell runs the program by.
         launcher_variables: ``(name, value)`` pairs the launcher sets.
+        path_variables: ``(name, parts)`` pairs the launcher and the
+            ``verify`` both set, each value the path of ``parts`` in the
+            module's directory.
         home_variable: The variable naming the folder the program writes its
             own files in, which its ``verify`` points into the module's
             directory; empty for a program that needs none.
+        version_argument: What the program prints its version for, read
+            once per program file; empty reads ``package.json`` in the
+            module's copy.
         config_class: The module's configuration, with ``from_dict``.
         installer_class: The module's per-account npm install, made with
             ``platform`` and ``log`` and bound to the module's machine; None
@@ -264,7 +279,9 @@ class ProgramHooks:
     runner = ""
     program = ""
     launcher_variables: tuple = ()
+    path_variables: tuple = ()
     home_variable = ""
+    version_argument = ""
     config_class = ProgramConfig
     installer_class = None
 
@@ -301,6 +318,15 @@ class ProgramHooks:
             NotImplementedError: For a module that names none.
         """
         raise NotImplementedError(f"{self.name}: program_parts")
+
+    def runtime_parts(self) -> tuple:
+        """Where the interpreter that runs the program sits in the module's directory.
+
+        Returns:
+            The path's parts under the module's directory; empty for a
+            program that runs itself.
+        """
+        return ()
 
     def write_account_settings(self, item, home: str) -> list:
         """Write what the program reads from an enabled account's own files, as the account.
@@ -818,6 +844,12 @@ class ProgramsModuleRunner(ModuleRunner):
         return self._join(self.package_dir, *self._hooks.program_parts())
 
     @property
+    def runtime_path(self) -> str:
+        """The interpreter that runs the program; empty for a program that runs itself."""
+        parts = self._hooks.runtime_parts()
+        return self._join(self.module_dir, *parts) if parts else ""
+
+    @property
     def launcher_dir(self) -> str:
         """The launcher's folder, the one folder a ``PATH`` names."""
         return self._way_in.launcher_dir
@@ -872,33 +904,44 @@ class ProgramsModuleRunner(ModuleRunner):
         return self.has_module_copy()
 
     def verify_environment(self) -> dict:
-        """The variables the recipe's ``verify`` runs with: the program's home folder in the module's directory.
+        """The variables the recipe's ``verify`` runs with: what the launcher sets, and the program's home folder in the module's directory.
 
         The folder is made root-only while the module's copy is there and
         the folder is missing. A folder that is not there is still named,
         and the program then writes no file of its own.
 
         Returns:
+            What the launcher sets, its path variables among them, and
             ``{<home variable>: <module>/verify_home}``; empty for a program
-            that names no home variable.
+            that names none of them.
         """
+        environment = dict(
+            tuple(self._hooks.launcher_variables) + self._path_variables()
+        )
         name = self._hooks.home_variable
         if not name:
-            return {}
+            return environment
         folder = self._join(self.module_dir, AGENT_PROGRAM_VERIFY_HOME_DIR_NAME)
         if self.has_module_copy():
             with contextlib.suppress(OSError):
                 os.makedirs(folder, mode=0o700, exist_ok=True)
-        return {name: folder}
+        environment[name] = folder
+        return environment
 
     def has_module_copy(self) -> bool:
         """Whether the module's own copy, or its Node.js, is in the module's directory.
 
         Returns:
-            True while the program's file is there.
+            True while the program's file is there, and the interpreter
+            that runs it where the module names one.
         """
         path = self.program_path
-        return bool(path) and os.path.isfile(path)
+        runtime = self.runtime_path
+        return (
+            bool(path)
+            and os.path.isfile(path)
+            and (not runtime or os.path.isfile(runtime))
+        )
 
     def configure_steps(self, config: dict, want: str, steps: list) -> list:
         """``configure``, then per enabled account its ``npm {account}`` where npm installs the program, and its ``account {account}``.
@@ -1177,9 +1220,21 @@ class ProgramsModuleRunner(ModuleRunner):
             return False
         variables = self._hooks.launcher_variables
         if self._installer is None:
+            labelled = [self.package_dir] + [
+                path
+                for path in unpacked_paths(
+                    self._recipe, module_dir=self.module_dir, join=self._join
+                )
+                if path != self.package_dir
+            ]
             return self._way_in.write_launcher(
-                launcher_text(self.program_path, variables, self._os_name),
-                (self.package_dir,),
+                launcher_text(
+                    self.program_path,
+                    tuple(variables) + self._path_variables(),
+                    self._os_name,
+                    self.runtime_path,
+                ),
+                tuple(labelled),
             )
         return self._way_in.write_launcher(
             self._installer.launcher_text(variables),
@@ -1219,20 +1274,50 @@ class ProgramsModuleRunner(ModuleRunner):
                 if first_version(str(record.get("version", "") or ""))
             ]
             return min(versions, key=version_numbers) if versions else ""
-        path = self._join(self.package_dir, "package.json")
+        argument = self._hooks.version_argument
+        path = (
+            self.program_path
+            if argument
+            else self._join(self.package_dir, "package.json")
+        )
         stamp = file_stamp(path)
         if stamp is None:
             return ""
         held_stamp, held_version = self._version_read
         if held_stamp == stamp:
             return held_version
-        try:
-            with open(path, "r", encoding="utf-8") as stream:
-                version = first_version(str(json.load(stream).get("version", "") or ""))
-        except (OSError, ValueError, AttributeError):
-            version = ""
+        if argument:
+            version = self._printed_version(argument)
+        else:
+            try:
+                with open(path, "r", encoding="utf-8") as stream:
+                    version = first_version(
+                        str(json.load(stream).get("version", "") or "")
+                    )
+            except (OSError, ValueError, AttributeError):
+                version = ""
         self._version_read = (stamp, version)
         return version
+
+    def _printed_version(self, argument: str) -> str:
+        """The first dotted number the program prints for its version argument."""
+        try:
+            result = self._run(
+                [self.program_path, argument],
+                is_checked=False,
+                timeout_s=VERSION_TIMEOUT_S,
+                environment=self.verify_environment(),
+            )
+        except (OSError, subprocess.SubprocessError):
+            return ""
+        return first_version(getattr(result, "stdout", "") or "")
+
+    def _path_variables(self) -> tuple:
+        """Each path variable with its path in the module's directory."""
+        return tuple(
+            (name, self._join(self.module_dir, *parts))
+            for name, parts in self._hooks.path_variables
+        )
 
 
 def version_numbers(version: str) -> tuple:
