@@ -27,7 +27,7 @@ from neutrino_client.constants import (
     CLIENT_TRAY_QUIT_LABEL_KEY,
 )
 from neutrino_client.exceptions import GuiShellUnavailableError
-from neutrino_client.gui.shell import save_chosen, window_size
+from neutrino_client.gui.shell import downloads_folder, save_chosen, window_size
 from neutrino_client.gui.tray_macos import MacosTrayIcon
 
 # The distributions the import guard names when the bindings are absent.
@@ -201,6 +201,9 @@ def open_window(
                 try:
                     panel = AppKit.NSSavePanel.savePanel()
                     panel.setNameFieldStringValue_(name)
+                    panel.setDirectoryURL_(
+                        AppKit.NSURL.fileURLWithPath_(downloads_folder())
+                    )
                     if panel.runModal() == AppKit.NSModalResponseOK:
                         chosen["path"] = str(panel.URL().path())
                 finally:

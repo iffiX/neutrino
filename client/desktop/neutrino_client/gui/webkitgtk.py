@@ -31,7 +31,7 @@ from neutrino_client.constants import (
     CLIENT_WEBKITGTK_ABIS,
 )
 from neutrino_client.exceptions import GuiShellUnavailableError
-from neutrino_client.gui.shell import save_chosen, window_size
+from neutrino_client.gui.shell import downloads_folder, save_chosen, window_size
 from neutrino_client.gui.tray_linux import LinuxTrayIcon
 
 # The distribution packages the import guard names when neither ABI's C
@@ -194,6 +194,14 @@ def open_window(
                         None,
                     )
                     dialog.set_do_overwrite_confirmation(True)
+                    dialog.set_current_folder(
+                        downloads_folder(
+                            GLib.get_user_special_dir(
+                                GLib.UserDirectory.DIRECTORY_DOWNLOAD
+                            )
+                            or ""
+                        )
+                    )
                     dialog.set_current_name(name)
                     if dialog.run() == Gtk.ResponseType.ACCEPT:
                         chosen["path"] = dialog.get_filename() or ""

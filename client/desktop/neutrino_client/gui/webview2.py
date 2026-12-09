@@ -22,7 +22,7 @@ from neutrino_client.constants import (
 )
 from neutrino_client.exceptions import GuiShellUnavailableError
 from neutrino_client.gui.bridge import GuiWindowApi
-from neutrino_client.gui.shell import save_chosen, window_size
+from neutrino_client.gui.shell import downloads_folder, save_chosen, window_size
 from neutrino_client.gui.tray_windows import WindowsTrayIcon
 
 WEBVIEW2_RUNTIME = "the Microsoft Edge WebView2 Runtime"
@@ -130,7 +130,9 @@ def open_window(
 
         def save_file(name: str, text: str) -> str:
             chosen = window.create_file_dialog(
-                webview.FileDialog.SAVE, save_filename=name
+                webview.FileDialog.SAVE,
+                directory=downloads_folder(),
+                save_filename=name,
             )
             return save_chosen(str(chosen[0]) if chosen else "", text)
 

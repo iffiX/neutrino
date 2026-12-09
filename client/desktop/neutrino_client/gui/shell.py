@@ -12,6 +12,8 @@ call time, so a machine without one still imports the client, and opening
 the window there refuses with a typed code naming what to install.
 """
 
+import os
+
 from neutrino_client.constants import (
     CLIENT_DEFAULT_LANGUAGE,
     CLIENT_GUI_WINDOW_FRAME_ROOM,
@@ -40,6 +42,24 @@ def window_size(work_width: int, work_height: int) -> tuple:
         room = int(work or 0) - CLIENT_GUI_WINDOW_FRAME_ROOM
         sizes.append(min(default, room) if room > 0 else default)
     return sizes[0], sizes[1]
+
+
+def downloads_folder(named: str = "") -> str:
+    """The folder the save dialog opens in: the person's Downloads folder.
+
+    Args:
+        named: The Downloads folder the system names, such as XDG's on Linux;
+            empty to look for ``Downloads`` in the home folder.
+
+    Returns:
+        ``named`` or ``~/Downloads``, the first that exists, else the home
+        folder.
+    """
+    home = os.path.expanduser("~")
+    for folder in (named, os.path.join(home, "Downloads")):
+        if folder and os.path.isdir(folder):
+            return folder
+    return home
 
 
 def save_chosen(path: str, text: str) -> str:

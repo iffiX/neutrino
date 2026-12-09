@@ -25,7 +25,7 @@ from neutrino_client.constants import (
 )
 from neutrino_client.exceptions import GuiShellUnavailableError
 from neutrino_client.gui.bridge import GuiBridge
-from neutrino_client.gui.shell import open_shell_window
+from neutrino_client.gui.shell import downloads_folder, open_shell_window
 from neutrino_client.words import word
 from tests.gui.test_bridge import FakeGuiChannel
 from tests.gui.test_tray_linux import FakeGtk, FakeIndicatorModule
@@ -66,8 +66,8 @@ class FakeWebviewWindow:
     def set_title(self, title: str) -> None:
         self.title = title
 
-    def create_file_dialog(self, dialog_type, *, save_filename=""):
-        self.dialogs.append((dialog_type, save_filename))
+    def create_file_dialog(self, dialog_type, *, directory="", save_filename=""):
+        self.dialogs.append((dialog_type, directory, save_filename))
         return self.dialog_answer
 
 
@@ -438,11 +438,19 @@ class FakeGLib:
     Attributes:
         names: What the process and application were named.
         idles: Every callback handed to ``idle_add``, already run.
+        download_dir: The folder XDG names for downloads; None when none.
     """
+
+    class UserDirectory:
+        DIRECTORY_DOWNLOAD = "download"
 
     def __init__(self):
         self.names = {}
         self.idles = []
+        self.download_dir = None
+
+    def get_user_special_dir(self, directory: str):
+        return self.download_dir if directory == "download" else None
 
     def set_prgname(self, name: str) -> None:
         self.names["prgname"] = name
@@ -1347,6 +1355,9 @@ class FakeNativeChooser:
     def set_current_name(self, name: str) -> None:
         self.name = name
 
+    def set_current_folder(self, folder: str) -> None:
+        self.folder = folder
+
     def run(self) -> str:
         return "accept" if FakeNativeChooser.answer else "cancel"
 
@@ -1366,7 +1377,10 @@ class FakeResponseType:
 
 
 def test_the_linux_saver_asks_through_the_native_chooser(monkeypatch, tmp_path):
-    _glib, gtk = linux_toolkit(monkeypatch)
+    glib, gtk = linux_toolkit(monkeypatch)
+    named = tmp_path / "下载"
+    named.mkdir()
+    glib.download_dir = str(named)
     gtk.FileChooserNative = FakeNativeChooser
     gtk.FileChooserAction = FakeChooserAction
     gtk.ResponseType = FakeResponseType
@@ -1389,6 +1403,7 @@ def test_the_linux_saver_asks_through_the_native_chooser(monkeypatch, tmp_path):
         "neutrino-path-test-2026-12-09.json",
         True,
     )
+    assert first.folder == str(named)
     assert first.parent is gtk.windows[0] and first.is_destroyed
     assert first.title == word(CLIENT_DEFAULT_LANGUAGE, "ui.test.export")
     assert target.read_text() == "{}\n"
@@ -1396,6 +1411,9 @@ def test_the_linux_saver_asks_through_the_native_chooser(monkeypatch, tmp_path):
 
 def test_the_windows_saver_asks_through_pywebviews_save_dialog(monkeypatch, tmp_path):
     fake = windows_toolkit(monkeypatch)
+    (tmp_path / "Downloads").mkdir()
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
     savers = []
     webview2.open_window(
         title="t", html="<html>", bridge=None, on_saver_ready=savers.append
@@ -1409,7 +1427,8 @@ def test_the_windows_saver_asks_through_pywebviews_save_dialog(monkeypatch, tmp_
     window.dialog_answer = None
     assert save("report.json", "{}") == ""
 
-    assert window.dialogs == [(30, "report.json"), (30, "report.json")]
+    downloads = str(tmp_path / "Downloads")
+    assert window.dialogs == [(30, downloads, "report.json")] * 2
     assert target.read_text() == "{}"
 
 
@@ -1419,6 +1438,14 @@ class FakeURL:
 
     def path(self) -> str:
         return self._path
+
+
+class FakeNSURL:
+    """Foundation's URL, built from a path."""
+
+    @classmethod
+    def fileURLWithPath_(cls, path: str):
+        return FakeURL(path)
 
 
 class FakeSavePanel:
@@ -1436,6 +1463,9 @@ class FakeSavePanel:
     def setNameFieldStringValue_(self, name: str) -> None:
         self.name = name
 
+    def setDirectoryURL_(self, url) -> None:
+        self.folder = url.path()
+
     def runModal(self) -> int:
         return 1 if FakeSavePanel.answer else 0
 
@@ -1448,6 +1478,9 @@ def test_the_macos_saver_asks_through_the_save_panel_on_the_main_queue(
 ):
     macos_toolkit(monkeypatch)
     monkeypatch.setattr(FakeCocoaAppKit, "NSSavePanel", FakeSavePanel)
+    monkeypatch.setattr(FakeCocoaAppKit, "NSURL", FakeNSURL, raising=False)
+    (tmp_path / "Downloads").mkdir()
+    monkeypatch.setenv("HOME", str(tmp_path))
     FakeSavePanel.made = []
     savers = []
     wkwebview.open_window(
@@ -1464,4 +1497,20 @@ def test_the_macos_saver_asks_through_the_save_panel_on_the_main_queue(
 
     assert len(FakeOperationQueue.blocks) == queued + 2
     assert [panel.name for panel in FakeSavePanel.made] == ["report.json"] * 2
+    assert [panel.folder for panel in FakeSavePanel.made] == [
+        str(tmp_path / "Downloads")
+    ] * 2
     assert target.read_text() == "{}"
+
+
+def test_the_save_dialog_opens_in_the_downloads_folder_else_home(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+
+    assert downloads_folder() == str(tmp_path)
+    assert downloads_folder(str(tmp_path / "missing")) == str(tmp_path)
+    (tmp_path / "Downloads").mkdir()
+    assert downloads_folder() == str(tmp_path / "Downloads")
+    named = tmp_path / "下载"
+    named.mkdir()
+    assert downloads_folder(str(named)) == str(named)
