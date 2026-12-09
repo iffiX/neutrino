@@ -38,6 +38,7 @@ from neutrino_agent.exceptions import (
     PlatformUnsupportedError,
     StepSuperseded,
 )
+from neutrino_agent.modules.shared.monotonic_wait import MonotonicEvent
 from neutrino_agent.modules.shared.subprocess_run import bounded_detail
 
 # The kinds of plan, by what the task does to the module.
@@ -201,7 +202,7 @@ class ModuleTask:
                 the agent runs again.
         """
         self.name = name
-        self.ended = threading.Event()
+        self.ended = MonotonicEvent()
         self._owner = owner
         self._locks = locks
         self._log = log
@@ -211,7 +212,7 @@ class ModuleTask:
         self._hash = entry_hash
         # The newer entry handed over while the task runs, ``(entry, hash)``.
         self._newer: "tuple | None" = None
-        self._has_newer = threading.Event()
+        self._has_newer = MonotonicEvent()
         self._kind = PLAN_CONFIGURE
         self._steps: list = []
         self._index = 0

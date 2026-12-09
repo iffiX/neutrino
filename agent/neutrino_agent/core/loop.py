@@ -82,6 +82,7 @@ from neutrino_agent.exceptions import (
 )
 from neutrino_agent.modules.podman.constants import PODMAN_BINARY, PODMAN_MODULE_NAME
 from neutrino_agent.modules.podman.machine_runner import PodmanMachineModuleRunner
+from neutrino_agent.modules.shared.monotonic_wait import MonotonicEvent
 from neutrino_agent.modules.shared.programs import ProgramsModuleRunner
 from neutrino_agent.modules.remote_desktop.constants import REMOTE_DESKTOP_NAME
 from neutrino_agent.modules.remote_desktop.rdp.host import RdpShareHost
@@ -251,7 +252,7 @@ class Agent:
         )
         # Set whenever there is something new to report, so a report goes up
         # then rather than at the end of the interval.
-        self._news = threading.Event()
+        self._news = MonotonicEvent()
         # The shells kept by id, across sessions, for as long as this runs.
         self._shells = ShellSessionRegistry(on_change=self._news.set)
         var_dir = self._platform.agent_var_dir()

@@ -42,6 +42,7 @@ from neutrino_agent.constants import (
 from neutrino_agent.exceptions import InstallError, ModuleApplyError
 from neutrino_agent.modules.shared import installers
 from neutrino_agent.modules.shared.base import ModuleRunner
+from neutrino_agent.modules.shared.monotonic_wait import MonotonicTimer
 from neutrino_agent.modules.shared.package import params_of
 
 # What apt prints while another process holds dpkg's lock, and that
@@ -206,7 +207,7 @@ def _run_apt(command: list, timeout_s: int) -> tuple:
         )
     except OSError as error:
         raise InstallError(f"{command[0]} could not run: {error}")
-    killer = threading.Timer(timeout_s, process.kill)
+    killer = MonotonicTimer(timeout_s, process.kill)
     killer.daemon = True
     killer.start()
     held = []

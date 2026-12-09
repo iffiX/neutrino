@@ -64,6 +64,7 @@ from neutrino_agent.modules.samba.darwin_applier import tool_line
 from neutrino_agent.modules.shared.account_files import AccountFiles
 from neutrino_agent.modules.shared.account_service import write_if_changed
 from neutrino_agent.modules.shared.handle_walk import give_tree, make_dirs, open_dir
+from neutrino_agent.modules.shared.monotonic_wait import MonotonicEvent
 from neutrino_agent.modules.shared.subprocess_run import run as run_command
 from neutrino_agent.modules.shared.unpacked_tree import remove_tree
 
@@ -212,7 +213,7 @@ class OllamaDarwinApplier:
         self._kept_dir = os.path.join(self.module_dir, OLLAMA_KEPT_DIR_NAME)
         self._watch_lock = threading.Lock()
         self._watch = None
-        self._is_watch_ended = threading.Event()
+        self._is_watch_ended = MonotonicEvent()
 
     def person_unit_path(self) -> str:
         """Empty: a person's unit is Linux's."""

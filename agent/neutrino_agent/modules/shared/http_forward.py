@@ -62,6 +62,7 @@ from neutrino_agent.constants import (
     AGENT_FORWARD_TOKEN_PARAMETER,
 )
 from neutrino_agent.modules.shared.hub_clock import hub_time
+from neutrino_agent.modules.shared.monotonic_wait import MonotonicEvent
 
 HEAD_END = b"\r\n\r\n"
 # The answers a forwarder writes itself.
@@ -966,7 +967,7 @@ class InstanceForwarder:
         self._ready_poll_s = ready_poll_s
         self._retry_s = retry_s
         self._lock = threading.Lock()
-        self._closed = threading.Event()
+        self._closed = MonotonicEvent()
         self._server: "ForwarderServer | None" = None
         # Every socket of the connections being served: each browser's
         # connection and each connection to the page opened for one.

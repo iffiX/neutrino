@@ -567,6 +567,11 @@ AGENT_FORWARD_TOKEN_HORIZON_S = 300
 AGENT_HUB_CLOCK_JUMP_S = 2.0
 # The longest a token check waits for the welcome after such a setting.
 AGENT_HUB_CLOCK_SETTLE_S = 10.0
+# How often the wall clock watch of modules/shared/monotonic_wait.py compares
+# the wall clock with the monotonic clock, and how far back the wall clock
+# goes before it wakes the waiters.
+AGENT_WALL_CLOCK_WATCH_S = 1.0
+AGENT_WALL_CLOCK_BACK_MIN_S = 0.5
 # The install methods a module's recipe names.
 AGENT_METHOD_AGENT = "agent"
 AGENT_METHOD_BUILTIN = "builtin"

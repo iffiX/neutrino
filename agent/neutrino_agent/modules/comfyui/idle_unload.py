@@ -30,6 +30,7 @@ from neutrino_agent.modules.comfyui.constants import (
     COMFYUI_IDLE_POLL_S,
     COMFYUI_QUEUE_PATH,
 )
+from neutrino_agent.modules.shared.monotonic_wait import MonotonicEvent
 
 
 def api_call(port: int, path: str, body: "bytes | None" = None):
@@ -154,7 +155,7 @@ class ComfyuiIdleUnload:
         self._clock = clock
         self._poll_s = poll_s
         self._lock = threading.Lock()
-        self._wake = threading.Event()
+        self._wake = MonotonicEvent()
         self._port = 0
         self._idle_s: "int | None" = None
         self._freed = ""

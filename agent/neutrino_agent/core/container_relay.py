@@ -40,6 +40,7 @@ from neutrino_agent.constants import (
     AGENT_REPORT_INTERVAL_S,
     AGENT_RELAY_CHUNK_BYTES,
 )
+from neutrino_agent.modules.shared.monotonic_wait import MonotonicEvent
 from neutrino_agent.platforms.base import RelayAddress, RelayRule
 
 
@@ -265,7 +266,7 @@ class ContainerRelays:
         self._ruled: "frozenset | None" = None
         self._is_ruled = False
         self._ruled_at = 0.0
-        self._is_stopped = threading.Event()
+        self._is_stopped = MonotonicEvent()
         self._thread: "threading.Thread | None" = None
 
     @property
