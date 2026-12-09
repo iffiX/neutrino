@@ -10,7 +10,6 @@ import io.github.iffix.neutrino.design.FeatureRow
 import io.github.iffix.neutrino.design.NeutrinoTheme
 import io.github.iffix.neutrino.design.ScreenList
 import io.github.iffix.neutrino.design.cardRows
-import io.github.iffix.neutrino.design.gap
 import io.github.iffix.neutrino.words.WordCatalog
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -32,8 +31,8 @@ private val ENTRY_MODULE_KEYS = mapOf(
 )
 
 /**
- * A service screen's body: every connected hub's entries of one type in one card, a row for
- * each hub that is not connected, and one sentence when there is nothing to show.
+ * A service screen's body: every connected hub's entries of one type in one card, and one sentence
+ * when there is nothing to show. A hub that is not connected has no row; the Hubs screen alone shows it.
  *
  * @param hubs Every hub joined.
  * @param type The service type.
@@ -49,7 +48,6 @@ fun ServiceList(
 ) {
     val words = NeutrinoTheme.words
     val entries = hubs.flatMap { hub -> hub.servicesOf(type).map { hub to it } }
-    val down = hubs.filterNot { it.isConnected }
     ScreenList {
         when {
             hubs.isEmpty() -> sentence(words.word("ui.services_wait_join"))
@@ -60,15 +58,6 @@ fun ServiceList(
                 "${hub.binding.id}/${entry.id}"
             }) { (hub, entry), divider ->
                 row(hub, entry, divider)
-            }
-        }
-        if (down.isNotEmpty()) {
-            gap()
-            cardRows(down, key = { "down-${it.binding.id}" }) { hub, hasDivider ->
-                FeatureRow(marker = hubTone(hub), isGreyed = true, hasDivider = hasDivider) {
-                    BasicText(hub.binding.title, style = NeutrinoTheme.rowTitle)
-                    BasicText(hubStateWord(hub, words, System.currentTimeMillis()), style = NeutrinoTheme.note)
-                }
             }
         }
     }

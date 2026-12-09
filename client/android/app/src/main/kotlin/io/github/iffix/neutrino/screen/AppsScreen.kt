@@ -22,7 +22,6 @@ import io.github.iffix.neutrino.design.NeutrinoTheme
 import io.github.iffix.neutrino.design.ReasonLine
 import io.github.iffix.neutrino.design.ScreenList
 import io.github.iffix.neutrino.design.cardRows
-import io.github.iffix.neutrino.design.gap
 import io.github.iffix.neutrino.forward.PortForwardJob
 import io.github.iffix.neutrino.forward.PortForwardRow
 import io.github.iffix.neutrino.forward.PortForwards
@@ -58,7 +57,6 @@ fun AppsScreen(
     val apps = hubs.filter { it.isConnected }.flatMap { hub ->
         hub.apps.map { hub to it }.filter { (_, app) -> entriesOf(hub, app).isNotEmpty() }
     }
-    val down = hubs.filterNot { it.isConnected }
     ScreenList {
         when {
             hubs.isEmpty() -> sentence(words.word("ui.services_wait_join"))
@@ -77,15 +75,6 @@ fun AppsScreen(
                     onConfigure = { configuring = hub to app },
                     onStop = { actions?.stopApp(hub.binding.id, app.id) },
                 )
-            }
-        }
-        if (down.isNotEmpty()) {
-            gap()
-            cardRows(down, key = { "down-${it.binding.id}" }) { hub, hasDivider ->
-                FeatureRow(marker = hubTone(hub), isGreyed = true, hasDivider = hasDivider) {
-                    BasicText(hub.binding.title, style = NeutrinoTheme.rowTitle)
-                    BasicText(hubStateWord(hub, words, System.currentTimeMillis()), style = NeutrinoTheme.note)
-                }
             }
         }
     }

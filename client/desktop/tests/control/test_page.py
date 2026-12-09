@@ -3158,7 +3158,7 @@ def test_a_disabled_hub_holds_every_app_still():
 def test_the_apps_page_lists_every_hubs_apps_and_their_web_and_port_entries():
     page_body = body_of("drawApps")
     assert "if (hubs.length === 0) return waitCard();" in page_body
-    assert "card.appendChild(downRow(hub));" in page_body
+    assert "if (!isReachable(hub)) continue;" in page_body
     assert "if (count === 0) card.appendChild(emptyRow(t('ui.empty_apps')));" in (
         page_body
     )
@@ -3166,6 +3166,19 @@ def test_the_apps_page_lists_every_hubs_apps_and_their_web_and_port_entries():
     assert "(entry.type === 'web' || entry.type === 'port')" in entries
     assert "} else if (openTab === 'apps') {" in body_of("draw")
     assert "if (tab === 'apps') return t('ui.panel_apps');" in body_of("tabTitle")
+
+
+def test_a_hubs_connection_is_drawn_on_the_hubs_page_alone():
+    drawers = [
+        name
+        for name in re.findall(r"\nfunction ([A-Za-z]+)\(", PAGE_JS)
+        if re.search(r"(?<!function )(hubWord|hubTone)\(hub\)", body_of(name))
+    ]
+
+    assert sorted(drawers) == ["hubRow", "hubTags", "tickCountdowns"]
+    assert "if (!isReachable(hub)) continue;" in body_of("kindTab")
+    assert "if (!isReachable(hub)) continue;" in body_of("drawApps")
+    assert "downRow" not in PAGE_JS
 
 
 def test_the_port_dialog_sends_the_changed_fields_and_says_a_taken_port():

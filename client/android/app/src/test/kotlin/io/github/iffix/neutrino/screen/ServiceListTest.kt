@@ -1,5 +1,6 @@
 package io.github.iffix.neutrino.screen
 
+import io.github.iffix.neutrino.RepositoryFiles
 import io.github.iffix.neutrino.channel.ChannelServiceEntry
 import io.github.iffix.neutrino.channel.HubConnection
 import io.github.iffix.neutrino.channel.HubView
@@ -8,6 +9,7 @@ import io.github.iffix.neutrino.words.WordCatalog
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class ServiceListTest {
@@ -53,6 +55,19 @@ class ServiceListTest {
             "由 nmxhub:nmxhub:whoami:latest 提供",
             providerLine(hub, entry("nmxhub", "container", image = "docker.io/traefik/whoami:latest"), "", words),
         )
+    }
+
+    @Test
+    fun aHubsConnectionIsDrawnOnTheHubsScreenAlone() {
+        val sources = RepositoryFiles.file("client/android/app/src/main/kotlin").walk()
+            .filter { it.isFile && it.extension == "kt" && it.name != "HubsScreen.kt" }
+            .toList()
+
+        assertEquals(true, sources.any { it.name == "ServiceList.kt" })
+        for (source in sources) {
+            val text = source.readText()
+            assertFalse(source.name, "hubStateWord(" in text || "hubTone(" in text)
+        }
     }
 
     @Test

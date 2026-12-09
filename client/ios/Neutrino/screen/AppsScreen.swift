@@ -15,7 +15,6 @@ struct AppsScreen: View {
         let apps = core.hubs.filter(\.isConnected).flatMap { hub in
             hub.apps.filter { !AppForwards.entries(of: hub, app: $0).isEmpty }.map { (hub, $0) }
         }
-        let down = core.hubs.filter { !$0.isConnected }
         ScrollView {
             VStack(spacing: 16) {
                 SurfaceCard {
@@ -26,21 +25,6 @@ struct AppsScreen: View {
                     } else {
                         ForEach(Array(apps.enumerated()), id: \.element.1.id) { index, item in
                             row(item.0, item.1, hasDivider: index < apps.count - 1)
-                        }
-                    }
-                }
-                if !down.isEmpty {
-                    SurfaceCard {
-                        ForEach(Array(down.enumerated()), id: \.element.id) { index, hub in
-                            FeatureRow(marker: HubRowText.tone(hub), hasDivider: index < down.count - 1) {
-                                RowText(text: hub.binding.title, style: .title)
-                                RowText(
-                                    text: HubRowText.stateWord(hub, words: words, now: Date().timeIntervalSince1970),
-                                    style: .note)
-                            } actions: {
-                                EmptyView()
-                            }
-                            .opacity(0.6)
                         }
                     }
                 }

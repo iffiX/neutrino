@@ -660,30 +660,20 @@ function kindTab(state, kind) {
   const card = panelCard(t(titleKey), false);
   let count = 0;
   for (const hub of hubs) {
-    const entries = entriesOf(state, hub, type);
-    if (isReachable(hub)) {
-      for (const entry of entries) {
-        build(card, state, hub, entry);
-        count += 1;
-      }
-    } else {
-      card.appendChild(downRow(hub));
+    if (!isReachable(hub)) continue;
+    for (const entry of entriesOf(state, hub, type)) {
+      build(card, state, hub, entry);
+      count += 1;
     }
   }
   if (count === 0) card.appendChild(emptyRow(t(emptyKey)));
   return card;
 }
 
-// Whether a hub's socket is up, so its entries stand.
+// Whether a hub's socket is up, so its entries stand. The Hubs page alone
+// shows a hub whose socket is down.
 function isReachable(hub) {
   return hub.connection === 'connected' || hub.connection === 'disabled';
-}
-
-// A hub whose socket is down publishes nothing; its row in a panel says why.
-function downRow(hub) {
-  return rowElement({
-    tone: hubTone(hub), title: hubName(hub), word: hubWord(hub), stateKey: hubKey(hub),
-  });
 }
 
 function hubName(hub) {
@@ -1182,10 +1172,7 @@ function drawApps(state) {
   const card = panelCard(t('ui.panel_apps'), false);
   let count = 0;
   for (const hub of hubs) {
-    if (!isReachable(hub)) {
-      card.appendChild(downRow(hub));
-      continue;
-    }
+    if (!isReachable(hub)) continue;
     for (const app of appsOf(state, hub)) {
       if (appEntries(state, app).length === 0) continue;
       card.appendChild(appRow(state, hub, app));

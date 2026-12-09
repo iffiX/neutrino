@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A service page's body: every connected hub's entries of one type in one card, a row for each hub that is not
-/// connected, and one sentence when there is nothing to show.
+/// A service page's body: every connected hub's entries of one type in one card, and one sentence when there is
+/// nothing to show. A hub that is not connected has no row; the Hubs page alone shows it.
 struct ServiceList<Row: View>: View {
     private let hubs: [HubView]
     private let type: String
@@ -29,7 +29,6 @@ struct ServiceList<Row: View>: View {
 
     var body: some View {
         let entries = hubs.flatMap { hub in hub.services(of: type).map { ServiceListItem(hub: hub, entry: $0) } }
-        let down = hubs.filter { !$0.isConnected }
         ScrollView {
             VStack(spacing: 16) {
                 SurfaceCard {
@@ -48,21 +47,6 @@ struct ServiceList<Row: View>: View {
                     } else {
                         ForEach(Array(entries.enumerated()), id: \.element.id) { index, item in
                             row(item.hub, item.entry, index < entries.count - 1)
-                        }
-                    }
-                }
-                if !down.isEmpty {
-                    SurfaceCard {
-                        ForEach(Array(down.enumerated()), id: \.element.id) { index, hub in
-                            FeatureRow(marker: HubRowText.tone(hub), hasDivider: index < down.count - 1) {
-                                RowText(text: hub.binding.title, style: .title)
-                                RowText(
-                                    text: HubRowText.stateWord(hub, words: words, now: Date().timeIntervalSince1970),
-                                    style: .note)
-                            } actions: {
-                                EmptyView()
-                            }
-                            .opacity(0.6)
                         }
                     }
                 }
