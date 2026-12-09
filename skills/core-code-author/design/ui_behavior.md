@@ -303,6 +303,7 @@ interrupts the person until they choose.
 | Every dialog is drawn through `components/dialog_layer.tsx`, a child of the body at the one z-index `--layer-top`, covering the whole window. | A dialog inside the page body sits under the sidebar and the top bar, and a press on them navigates away. |
 | The sidebar, the top bar, the page and every dialog under the top one are blurred and `inert`. | A blurred thing that takes a press or the keyboard does not interrupt anybody. |
 | A dialog opened from a dialog lies above its parent, and Escape and the backdrop act on the top dialog alone. | The parent is still waiting on the person. |
+| Every dialog's title, a confirmation's included, is the grey label of a section (`.section_label`'s size, weight, spacing and capitals, in the muted colour) over the rule of the dialog's head; what the dialog acts on stands beside it in mono, in the same grey. A card's title keeps the card-title style. The dialog's buttons sit at its bottom right, **Cancel** before the action. | One dialog idiom in the panel and in the clients ([client.md](client.md), "The layout"), and a title that reads as a label leaves the eye on the form. |
 | A picker's list, a row menu and the device icon grid are dropdowns and no dialog. Each shares `--layer-top`, and the later child of the body lies above. | A dropdown opened from a dialog stays above that dialog, and one left open under a new dialog stays under it. |
 
 The desktop client's window follows the same rule ([client.md](client.md),
