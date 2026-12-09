@@ -38,16 +38,6 @@ struct ChannelClientState: Equatable {
     /// The way this phone's session reached the hub, as `reached_through` names it.
     let reachedThrough: String
 
-    /// The path each server's address of the state stands for.
-    var serverPaths: [String: ChannelPath] {
-        var paths: [String: ChannelPath] = [:]
-        for (url, path) in [(sshRelayUrl, ChannelPath.sshRelay), (sakurafrpUrl, .sakurafrp), (openfrpUrl, .openfrp)]
-        where !url.isEmpty {
-            paths[url] = path
-        }
-        return paths
-    }
-
     /// Read a state frame tolerantly: a section that is absent takes its empty value.
     ///
     /// - Parameter frame: The frame.

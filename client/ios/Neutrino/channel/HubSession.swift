@@ -43,7 +43,6 @@ final class HubSession {
     private var held: HubWaitReason?
     private var backoff = Channel.backoffMinSeconds
     private var stateHash = ""
-    private var serverPaths: [String: ChannelPath] = [:]
     private var sessionAddress = ""
     private var sessionPath = ""
     private var hubProtocol = 0
@@ -498,7 +497,7 @@ final class HubSession {
             completion(
                 urls.map { url in
                     let path = ChannelPath.of(
-                        url: url, overlays: binding.overlays, serverPaths: self.serverPaths, localNetworks: networks)
+                        url: url, overlays: binding.overlays, serverPaths: binding.serverPaths, localNetworks: networks)
                     return ChannelCandidate(address: url, path: path.rawValue)
                 })
         }
@@ -755,10 +754,12 @@ final class HubSession {
 
     private func takeState(_ state: ChannelClientState) {
         stateHash = state.hash
-        serverPaths = state.serverPaths
         let isNewUrls = !state.urls.isEmpty && Set(state.urls) != Set(view.binding.gatewayUrls)
         note { binding in
             if !state.urls.isEmpty { binding.gatewayUrls = state.urls }
+            binding.sshRelayUrl = state.sshRelayUrl
+            binding.sakurafrpUrl = state.sakurafrpUrl
+            binding.openfrpUrl = state.openfrpUrl
             binding.overlays = state.overlays
         }
         endRefresh()

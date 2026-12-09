@@ -12,6 +12,7 @@ final class HubSessionTests: XCTestCase {
 
     private let lan = "tcp://192.168.1.1:8443"
     private let wan = "tcp://203.0.113.7:8443"
+    private let relay = "tcp://192.168.1.1:9443"
 
     override func setUp() {
         fake = FakeTransport()
@@ -125,6 +126,31 @@ final class HubSessionTests: XCTestCase {
         XCTAssertEqual(session.view.terminals.first?.accounts, ["iffi"])
         XCTAssertEqual(store.get("b1")?.gatewayUrls, [lan])
         XCTAssertTrue(RunLoopWait.until { self.fake.written("report").contains { $0.text("state_hash") == "h9" } })
+    }
+
+    func testAStatesServerAddressesAreKeptOnTheBinding() throws {
+        let session = try self.session()
+        connected(session)
+        fake.frame(
+            "b1",
+            Samples.state(
+                hash: "h9", ["urls": .array([.string(lan), .string(relay)]), "ssh_relay_url": .string(relay)]))
+        XCTAssertTrue(RunLoopWait.until { self.store.get("b1")?.sshRelayUrl == self.relay })
+        XCTAssertEqual(store.get("b1")?.serverPaths, [relay: .sshRelay])
+    }
+
+    func testARelayAddressTheBindingKeepsIsRankedBeforeAnyState() throws {
+        var binding = Samples.binding
+        binding.gatewayUrls = [lan, relay]
+        binding.sshRelayUrl = relay
+        let session = try self.session(binding)
+        XCTAssertTrue(RunLoopWait.until { !self.fake.sent("dial").isEmpty })
+        let dial = try XCTUnwrap(fake.sent("dial").first)
+        let candidates = (dial["candidates"]?.arrayValue ?? []).compactMap(\.objectValue).map {
+            "\($0.text("address")) \($0.text("path"))"
+        }
+        XCTAssertTrue(candidates.contains("\(relay) ssh_relay"))
+        XCTAssertEqual(session.view.connection, .connecting)
     }
 
     func testAServiceFrameIsAnsweredByTheReplyOfItsRequest() throws {

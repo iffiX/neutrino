@@ -55,7 +55,8 @@ final class ChannelInboundTests: XCTestCase {
         XCTAssertEqual(state.hash, "h2")
         XCTAssertEqual(state.urls, ["tcp://192.168.1.1:8443", "tcp://relay.example:2222"])
         XCTAssertEqual(
-            state.serverPaths, ["tcp://relay.example:2222": .sshRelay, "tcp://frp.example:4000": .sakurafrp])
+            [state.sshRelayUrl, state.sakurafrpUrl, state.openfrpUrl],
+            ["tcp://relay.example:2222", "tcp://frp.example:4000", ""])
         XCTAssertEqual(state.overlays, [ChannelOverlay(provider: "easytier", hubAddress: "10.0.0.1")])
         XCTAssertEqual(state.terminals.first?.accounts, ["iffi", "lab"])
         XCTAssertEqual(state.terminals.first?.sessions.first?.account, "lab")
