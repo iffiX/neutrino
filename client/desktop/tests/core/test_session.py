@@ -1192,8 +1192,14 @@ def test_the_transports_byte_counts_are_counted_and_kept(config_path):
             {"kind": "shell", "id": "", "path": "lan", "is_panel": False, "up": 5}
         ],
     }
+    answers = [usage]
     made = Harness(
-        dict(BINDING, gateway_url=HUB_URL), answers={"usage": lambda line: usage}
+        dict(BINDING, gateway_url=HUB_URL),
+        answers={
+            "usage": lambda line: (
+                answers.pop() if answers else dict(usage, streams=[])
+            )
+        },
     )
     try:
         made.connect()
