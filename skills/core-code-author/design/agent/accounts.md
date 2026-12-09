@@ -9,7 +9,7 @@ serving accounts always enables, chosen once per machine and never changed.
 
 The hub keeps them per machine in `config/devices/<id>/accounts.json`,
 `{default_account, accounts: [{account, login_id, share_path, shell_path,
-is_ai_tools_enabled, tool_configs}]}`:
+tool_configs}]}`:
 
 | Field | Holds |
 | --- | --- |
@@ -18,8 +18,7 @@ is_ai_tools_enabled, tool_configs}]}`:
 | `login_id` | on Windows, the vault login that holds the account's password, which the form asks once; empty elsewhere |
 | `share_path` | the folder the account's share serves, absolute in the machine's own form; empty is the account's home |
 | `shell_path` | the shell the account's terminal and SSH server start, absolute; empty is the account's login shell, and PowerShell on Windows |
-| `is_ai_tools_enabled` | whether the account's AI tools use the hub's AI gateway ([ai_tools.md](ai_tools.md)); false on a new account |
-| `tool_configs` | the account's model choices, `{claude: {default, opus, sonnet, haiku}, codex: {model, model_reasoning_effort}, gemini: {model}, opencode: {model}}`, each empty for the gateway's default |
+| `tool_configs` | one entry per row of the account's AI tools, `{<key>: {is_enabled, <choices>}}`: `is_enabled` whether that tool or app uses the hub's AI gateway, false on a new account; the choices Claude Code's `default`, `opus`, `sonnet` and `haiku`, Codex's `model` and `model_reasoning_effort`, and every other tool's and Ayakaleaf's `model`, each empty for the gateway's default. The keys are the tools of [ai_tools.md](ai_tools.md), "The tools", then `siyuan`, and on the default account `hermes_webui`, `ayakaleaf` and `astrbot` ("The AI tools and what follows them") |
 
 A module of the account layer keeps its enabled accounts in its own file
 under `config/devices/<id>/`, each one an available account, the default
@@ -53,7 +52,7 @@ A machine has exactly one default account once it has any, and its row under
 | The default's row in a module is checked and cannot be cleared: `<name>/set` with a list that leaves it out is refused `account_is_default {account}`. | A module serving accounts always serves the account a client reaches with no account named. |
 | The SSH server runs one instance for the default on every machine that has one. On Windows a standard default account is granted the batch logon right with its task, and the right is taken back with its last task ([module_template.md](module_template.md), "The run"). | A client reaches a shell through the SSH server, and the default is the account it reaches. |
 | The default's Home share is always on: File share enables the default as every module serving several accounts does. Its **Install** first reads the default's share path, or its home for an empty one, with the agent's `folder` verb. | A share whose folder is missing or is a link is refused before anything is written ([modules/file_share.md](modules/file_share.md), "A share's folder"). |
-| On Windows and macOS Containers runs in the default account's Podman machine ([modules/containers.md](modules/containers.md), "The account and its machine"), and Hermes WebUI, Ayakaleaf and AstrBot use the gateway while the default account's AI switch is on ("The AI switch and what follows it"). ComfyUI gives the default account alone the write of its models, inputs and outputs, and names comfy-mcp in the default account's Claude Code, Codex and OpenCode alone ([modules/comfyui.md](modules/comfyui.md), "The shared folders", "comfy-mcp"). | Each serves one account, and the default is the one account every machine with any has. |
+| On Windows and macOS Containers runs in the default account's Podman machine ([modules/containers.md](modules/containers.md), "The account and its machine"), and Hermes WebUI, Ayakaleaf and AstrBot use the gateway while their rows on the default account are on ("The AI tools and what follows them"). ComfyUI gives the default account alone the write of its models, inputs and outputs, and names comfy-mcp in the default account's Claude Code, Codex and OpenCode alone ([modules/comfyui.md](modules/comfyui.md), "The shared folders", "comfy-mcp"). | Each serves one account, and the default is the one account every machine with any has. |
 | The default is never changed, and no route or control changes it. | A change is not lossless: Containers' data on Windows and macOS stays in the old account's Podman machine, and the gateway apps follow another switch. A wrong default, or one the system deleted, is undone by a new join ("A wrong default"). |
 | The hub's own machine gets its default at setup. Both wizards show one more screen after the proxy screen and before **Ready**, **Your account on this machine**: a picker over the machine's accounts and, on Windows, a password field, with the line that the account cannot be changed later. The review names it **Default account** ([../ui_behavior.md](../ui_behavior.md), "The setup page"). | A hub on one machine then needs no further step on its machine page. Linux and macOS step down from root and need no password, and Windows starts a process as another account only with its password. |
 | The hub reads the machine's accounts for that screen with the agent's rule, copied into `neutrino_hub/platforms/` and pinned by the agent's test cases. A machine where the rule finds none gets no screen, the review reads `—`, and the machine is incomplete until an account is added on its page. | The hub's own agent is installed after the questions are answered, and a root-only server has no account to pick. |
@@ -89,7 +88,7 @@ chip"), in the description table's order.
 | code-server | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account |
 | CloudCLI | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account, with its own npm install |
 | Codeg | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account |
-| DeepSeek Harness | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account, with its own npm install and a gateway key while that account's AI switch is on |
+| DeepSeek Harness | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account, with its own npm install and a gateway key while that account's `dsh` row is on |
 | CodeBuddy Code | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account, with its own npm install, and each enabled account's `PATH` reaches its own copy first |
 | Claude Code | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
 | Codex | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
@@ -97,11 +96,11 @@ chip"), in the description table's order.
 | Grok Build | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches its own copy first, which npm installs into the account |
 | MiniMax Code | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches its own copy first, which npm installs into the account |
 | Qoder CLI | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches its own copy first, which npm installs into the account |
-| SiYuan | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account, with a gateway key while that account's AI switch is on |
+| SiYuan | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account, with a gateway key while that account's `siyuan` row is on |
 | Containers | System service | software the module configures | `system` on Linux (System), `hub` on Windows and macOS (Upstream) | `one`: on Windows and macOS the default account's Podman machine; on Linux root, tied to no account |
-| Hermes WebUI | System service | container images | `container` (Container) | `one`: its gateway follows the default account's AI switch |
-| Ayakaleaf | System service | container images | `container` (Container) | `one`: its gateway follows the default account's AI switch |
-| AstrBot | System service | container images | `container` (Container) | `one`: its gateway follows the default account's AI switch |
+| Hermes WebUI | System service | container images | `container` (Container) | `one`: its gateway follows its row on the default account |
+| Ayakaleaf | System service | container images | `container` (Container) | `one`: its gateway follows its row on the default account |
+| AstrBot | System service | container images | `container` (Container) | `one`: its gateway follows its row on the default account |
 
 | Rule | Reason |
 | --- | --- |
@@ -109,33 +108,39 @@ chip"), in the description table's order.
 | A module whose `accounts` reads `one` holds no list of accounts and serves the default alone: the hub composes its tie from `default_account`. | It is one copy for the whole system, and the default is the one account every machine with any has. |
 | A module whose `accounts` reads `none` runs as no person's account: as its own system account, as root or SYSTEM, or at the seat. | Nothing it runs changes with the accounts. |
 
-## The AI switch and what follows it
+## The AI tools and what follows them
 
-Each available account's switch, **AI tools use the hub's gateway**, decides
-whether what runs as that account uses the gateway
-([ai_tools.md](ai_tools.md)). A system service that uses the gateway runs
-as no person's account, and the default account's switch decides for it.
+Each available account's form holds **AI tools use the hub's gateway**, one
+switch per tool or app, each deciding whether that tool or app uses the
+gateway for the account. Its **Coding agent** tab holds the tools of
+[ai_tools.md](ai_tools.md), "The tools". Its **Other apps** tab holds the apps
+that use the gateway and are no coding agent: SiYuan on an account the SiYuan
+module enables, and on the default account Hermes WebUI, Ayakaleaf and AstrBot
+while their modules are installed. A system service that uses the gateway runs
+as no person's account, and its row on the default account decides for it.
 
 | Rule | Reason |
 | --- | --- |
-| An account service, or a program run as an account, follows the AI switch of the account it runs as: the account's AI tools, Codeg's sessions through them, and the account's SiYuan and DeepSeek Harness instances. A system service that uses the gateway, Hermes WebUI, Ayakaleaf or AstrBot, follows the default account's switch. | Each account's switch is the one control over that account's files, and a system service has no account of its own. |
-| ComfyUI holds no gateway key and is composed no `is_gateway_used`. comfy-mcp runs inside the default account's Claude Code, Codex and OpenCode, and the models those tools drive it with follow the default account's switch, as every tool of the account does. | comfy-mcp calls no model itself; the tool that calls comfy-mcp is the one that reaches the gateway ([modules/comfyui.md](modules/comfyui.md), "comfy-mcp"). |
-| The state gives Hermes WebUI, Ayakaleaf and AstrBot `is_gateway_used` in their configuration: the default account's `is_ai_tools_enabled`, and true while the machine has no default. | The agent reads "off" from a field of its own, since an empty `model` already means the gateway serves nothing yet and leaves everything as it is. A machine with no default keeps the wiring it had. The field is added and keeps `PROTOCOL`, so an older agent ignores it and stays wired ([../protocol.md](../protocol.md), "Versioning"). |
-| While `is_gateway_used` is false, the hub composes no `NEUTRINO_GATEWAY_URL`, no `NEUTRINO_GATEWAY_KEY` and no `AI_` variable into the module's containers, and voids the module's gateway key. It generates a new key when the field turns true again. | No key works outside the switch, as the device's own key follows its accounts' switches ([../hub_components/ai.md](../hub_components/ai.md), "A key per device as well as per client"). |
+| An account service, or a program run as an account, follows its own row on the account it runs as: each AI tool, Codeg's sessions through Claude Code's and Codex's, and the account's SiYuan and DeepSeek Harness instances through the `siyuan` and `dsh` rows. A system service that uses the gateway, Hermes WebUI, Ayakaleaf or AstrBot, follows its row on the default account. | Each row is the one control over what that tool or app does with the account's files, and a system service has no account of its own. |
+| ComfyUI holds no gateway key and is composed no `is_gateway_used`. comfy-mcp runs inside the default account's Claude Code, Codex and OpenCode, and the models those tools drive it with follow their rows on the default account, as every tool of the account does. | comfy-mcp calls no model itself; the tool that calls comfy-mcp is the one that reaches the gateway ([modules/comfyui.md](modules/comfyui.md), "comfy-mcp"). |
+| The state gives Hermes WebUI, Ayakaleaf and AstrBot `is_gateway_used` in their configuration: the `is_enabled` of the module's row on the default account, and true while the machine has no default. | The agent reads "off" from a field of its own, since an empty `model` already means the gateway serves nothing yet and leaves everything as it is. A machine with no default keeps the wiring it had. |
+| While `is_gateway_used` is false, the hub composes no `NEUTRINO_GATEWAY_URL`, no `NEUTRINO_GATEWAY_KEY` and no `AI_` variable into the module's containers, and voids the module's gateway key. It generates a new key when the field turns true again. | No key works outside its row, as the device's own key follows its accounts' tool rows ([../hub_components/ai.md](../hub_components/ai.md), "A key per device as well as per client"). |
 | With the field true and no model served, the agent rewrites nothing: an empty served list is not off. | A gateway restart must not rewrite the apps' settings. |
-| SiYuan's and DeepSeek Harness's gateway key for an account exists while the account is enabled and its switch is on, and is voided when either turns off. `settle_instance_keys` runs for each of the two at every change of a switch as at every change of the enabled accounts. | The account's own switch decides that account's SiYuan and DeepSeek Harness, as it decides its AI tools. |
-| The agent's AI gateway forward is open on a managed machine while some account's switch is on, or while some container module is installed with `is_gateway_used` true; the hub's check of an `ai` stream reads the same. On the hub's own machine `gateway_port` is the gateway's `listen_port` while some container module is installed with `is_gateway_used` true, and 0 otherwise ([../agent.md](../agent.md), "The AI gateway forward"). | SiYuan's and DeepSeek Harness's keys exist only while their account's switch is on, which already opens the forward. The relay serves only an app that uses the gateway. |
+| SiYuan's and DeepSeek Harness's gateway key for an account exists while the account is enabled and its `siyuan` or `dsh` row is on, and is voided when either turns off. `settle_instance_keys` runs for each of the two at every change of the account's rows as at every change of the enabled accounts. | The account's own row decides that account's SiYuan and DeepSeek Harness, as it decides each of its AI tools. |
+| The agent's AI gateway forward is open on a managed machine while some account has a tool's row on, while a SiYuan or DeepSeek Harness instance holds a key, or while some container module is installed with `is_gateway_used` true; the hub's check of an `ai` stream reads the same. On the hub's own machine `gateway_port` is the gateway's `listen_port` while some container module is installed with `is_gateway_used` true, and 0 otherwise ([../agent.md](../agent.md), "The AI gateway forward"). | The relay serves only an app that uses the gateway. |
+| **Other apps** lists an app's row only where its module runs for the account: SiYuan where the SiYuan module enables the account, the three container modules on the default account while their `want` is neither empty nor `absent`. A row stored for an app not listed keeps its value. | A switch for an app the account does not have would change nothing. |
+| Once at the panel's start, beside `move_legacy_device_files`, each row of `accounts.json` that holds `is_ai_tools_enabled`, as 0.6.4 wrote it, is written in this shape: with the switch on, the rows of Claude Code, Codex, Gemini CLI, OpenCode, DeepSeek Harness and SiYuan are on, and on the default account those of Hermes WebUI, Ayakaleaf and AstrBot too; every other row is off; the old choices stay; and the default account's Ayakaleaf row takes the `model` of `ayakaleaf.json`, which leaves that file. | An account that used the gateway uses it for the same tools and apps after the upgrade. This step is the one transition code, deleted once 0.6.4 is no longer an upgrade source. |
 
 What each app holds while it uses the gateway, and what is taken out while
 it does not, is the app's own page:
 
-| App | While its switch is on | While it is off | What of the person's stays |
+| App | While its row is on | While it is off | What of the person's stays |
 | --- | --- | --- | --- |
-| Ayakaleaf | the four `AI_` variables and the two `NEUTRINO_GATEWAY_` ones, a change restarting the app ([modules/ayakaleaf.md](modules/ayakaleaf.md), "The model") | none of them, and the app restarts | the tab's **AI model**, kept in `ayakaleaf.json` for the next time the switch is on |
+| Ayakaleaf | the four `AI_` variables and the two `NEUTRINO_GATEWAY_` ones, a change restarting the app ([modules/ayakaleaf.md](modules/ayakaleaf.md), "The model") | none of them, and the app restarts | the row's model, kept on the default account's row for the next time it is on |
 | Hermes WebUI | the two variables, and the agent's six keys in `config.yaml` ([modules/hermes_webui.md](modules/hermes_webui.md), "The gateway") | no variable; each key that still holds what the agent wrote is unset, and `model_overrides.custom` goes | a default the person saved in the page, a chat's own model, every other key |
 | AstrBot | the gateway's source, the agent's provider and the default it set ([modules/astrbot.md](modules/astrbot.md), "The gateway") | the default reset where it names the agent's provider, the agent's provider deleted, and the source deleted while no provider of the person's is on it | the person's providers, a default naming one of them, the other profiles |
 | SiYuan, for each account | the module's provider in the account's `conf.json` ([modules/siyuan.md](modules/siyuan.md), "The gateway") | the provider taken out, and `ai.agent.modelId` and `ai.editing.modelId` emptied where they named one of its models | the person's providers, and a model id naming one of them |
-| DeepSeek Harness, for each account | the `neutrino` provider in the account's four profile patches and the key's line in `~/.dsh/.env` ([modules/dsh.md](modules/dsh.md), "The gateway") | the provider and the key's line taken out, and a file or a folder the agent made gone once it holds nothing else | the person's providers and keys, one saved in DSH's **Models** page while the switch was on among them, and every other line |
+| DeepSeek Harness, for each account | the `neutrino` provider in the account's four profile patches and the key's line in `~/.dsh/.env` ([modules/dsh.md](modules/dsh.md), "The gateway") | the provider and the key's line taken out, and a file or a folder the agent made gone once it holds nothing else | the person's providers and keys, one saved in DSH's **Models** page while the row was on among them, and every other line |
 
 ## A wrong default
 
@@ -153,4 +158,4 @@ it does not, is the app's own page:
 | The agent has nothing of its own for it: a joined machine with no available account runs the three modules the agent carries with no instance, and the SSH server reads `stopped`. | The agent carries out the state the hub sends it ([../agent.md](../agent.md), "Who may tell the agent what"). |
 | A machine online with no default is incomplete: the sidebar's machine group shows a `warn` dot and `state.incomplete` at the right of its row, where an offline machine shows `state.offline`, and offline wins. The machine page's header shows the same dot and word, and the Agents table the same dot, with the word in the row's last seen cell. `GET /api/hub/device` gives each row `default_account`, empty on an incomplete machine ([../ui_behavior.md](../ui_behavior.md), "The Agents page"). | One state has one word everywhere, and amber means a state that waits for the person ([../visual.md](../visual.md), "Colour carries one meaning each"). |
 | Once at the panel's start, beside `move_legacy_device_files`, each `accounts.json` with no `default_account` key, as 0.6.1 wrote it, gets the key: its first available account, the one added earliest, with no other condition and no question, and empty when it has none. That account moves first in every module file that enables it, and is added to Terminal, the SSH server and every module of the account layer whose `want` is neither empty nor `absent`; nothing new installs. | This step is the one transition code, deleted once 0.6.1 is no longer an upgrade source. A file that holds the key, empty included, is never read by it again. |
-| After that step Hermes WebUI, Ayakaleaf and AstrBot follow that account's switch: an off switch takes them off the gateway, and turning it on brings them back. A machine with no account is incomplete. | The default's switch is their one rule, and one press of the switch brings the gateway back. |
+| After that step Hermes WebUI, Ayakaleaf and AstrBot follow their rows on that account: an off row takes its app off the gateway, and turning it on brings it back. A machine with no account is incomplete. | The default's rows are their one rule, and one press of a row brings its app's gateway back. |

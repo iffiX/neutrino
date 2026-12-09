@@ -67,9 +67,8 @@ makes true for the accounts it names ([ai_tools.md](agent/ai_tools.md)).
 | Read and set up a person's own AnyDesk or TeamViewer | Read the binding and status |
 | | Start and stop the agent's service |
 
-Root is uid 0. `nagent` refuses any other account, with two exceptions:
-`nagent --version`, and `nagent answer`, which the agent runs as an account
-on Windows ([ai_tools.md](agent/ai_tools.md)).
+Root is uid 0. `nagent` refuses any other account, with one exception:
+`nagent --version`.
 
 ## One session, everything on it
 
@@ -756,7 +755,7 @@ the kind chip").
 | --- | --- |
 | The module's own copy, at the version the hub sets, is on the machine while the module is installed, whatever copies the accounts have, and its source chip reads Upstream. | Every enabled account runs the module's copy, and the module installs what the press names. |
 | The module's copy never updates itself. Its version moves in the hub, as every `hub` module's does ([agent/module_install.md](agent/module_install.md), "Module versions"), and the launcher sets what the program reads to leave its updater off, or, for a program that reads it from no variable, each `account {account}` step writes it into the account's own settings file as the account, as Qoder CLI's does ([agent/modules/qoder_cli.md](agent/modules/qoder_cli.md)). | The unpack is root's and read-only, and a program whose updater writes beside it in the account's home ends with a copy the hub never chose. |
-| Installing a command line program changes no account's AI tools switch. Its tab shows each account's switch as the account's form set it. | The switch is the person's choice per account, and one mechanism, the machine's AI tools setting, writes the gateway into the tools' files ([agent/ai_tools.md](agent/ai_tools.md)). |
+| Installing a command line program changes no account's AI tools row. Its tab shows each account's row as the account's form set it. | The row is the person's choice per account, and one mechanism, the machine's AI tools setting, writes the gateway into the tools' files ([agent/ai_tools.md](agent/ai_tools.md)). |
 
 Terminal, Remote desktop and the SSH server install nothing: their platform
 entries name the method `agent`, they are locked checked in the machine page's catalog,
@@ -798,7 +797,7 @@ DeepSeek Harness, CodeBuddy Code, SiYuan, Codex, Claude Code, OpenCode, Grok Bui
 Qoder CLI, the AI tools and the account's file share.
 
 The available accounts, the machine's default account, which modules serve
-several accounts, one or none, and what follows each account's AI switch
+several accounts, one or none, and what follows each account's AI tools rows
 are [agent/accounts.md](agent/accounts.md).
 
 ### The file share's accounts
@@ -925,10 +924,10 @@ AI forward opens; the hub joins it to the gateway on the hub's loopback
 | --- | --- |
 | The forward listens on `127.0.0.1`, and for the machine's containers on the Podman bridges on Linux and on WSL's vEthernet adapter on Windows, each relay with the firewall rule it needs there ("The listeners a container reaches"). It closes when its `is_forwarded` turns false. | The gateway serves the hub's own machine, its clients, its managed machines and their containers, and no other host on the LAN; a port on a LAN address opens it to the LAN. |
 | While the agent has no channel to the hub, the forward stops accepting new connections and stays bound; the connections waiting in its listen queue are served once the channel is back. | A client's forward does the same ([client.md](client.md), "The local port table"), for the same reason: a connection accepted with no channel can only be closed at once. |
-| The hub closes the stream `permission_denied {kind: ai}` while no account's AI tools switch is on on that machine and no container module installed there has `is_gateway_used` true. | The switches are the machine's permissions for the gateway, the default account's switch for the container modules ([agent/accounts.md](agent/accounts.md), "The AI switch and what follows it"). |
+| The hub closes the stream `permission_denied {kind: ai}` while no account of that machine has a tool's row on, no SiYuan or DeepSeek Harness instance there holds a key and no container module installed there has `is_gateway_used` true. | The rows are the machine's permissions for the gateway, the default account's rows for the container modules ([agent/accounts.md](agent/accounts.md), "The AI tools and what follows them"). |
 | The forward adds no key and reads none; each request holds the device's own key, which the switch wrote into the tool, and the gateway checks it. | The gateway's key check is the one gate on it, wherever a request comes from. |
 | The hub sends `is_forwarded` false to the agent on its own machine, which opens no forward. Its tools are pointed at the gateway's own loopback port, `listen_port`. | The gateway already listens on that machine's loopback, at 8317 by default, the port a forward there takes. The hub knows which device is its own machine by the machine id; the agent is told, and reads it from nothing else. |
-| On a managed machine `is_forwarded` is true while some account's AI tools switch is on, or while some container module is installed with `is_gateway_used` true. | A container module's key exists while the default account's switch is on, and SiYuan's and DeepSeek Harness's keys while their own account's is ([modules/containers.md](agent/modules/containers.md), "Reaching the machine", [modules/siyuan.md](agent/modules/siyuan.md), "The gateway", [modules/dsh.md](agent/modules/dsh.md), "The gateway"); the gateway's key check is the one gate on every request. |
+| On a managed machine `is_forwarded` is true while some account has a tool's row on, while a SiYuan or DeepSeek Harness instance holds a key, or while some container module is installed with `is_gateway_used` true. | A container module's key exists while its row on the default account is on, and SiYuan's and DeepSeek Harness's keys while their own rows are ([modules/containers.md](agent/modules/containers.md), "Reaching the machine", [modules/siyuan.md](agent/modules/siyuan.md), "The gateway", [modules/dsh.md](agent/modules/dsh.md), "The gateway"); the gateway's key check is the one gate on every request. |
 | A port the agent cannot listen on is one line in its log, and the agent tries it again every report interval while the section asks for the forward. | Another program can hold 8317 for a while, and the forward is there once it lets go. |
 | Bytes go both ways under yamux's window, and either side's end closes the stream. | It is a `connect` stream like any other, in the other direction. |
 
@@ -982,7 +981,6 @@ is its only client:
 | `sync` | sends a report now |
 | `start`, `stop` | start and stop the agent's service through systemd, the service control manager or launchd; the binding is not touched |
 | `run` | the foreground entry systemd and launchd start; `service run` is Windows' |
-| `answer --prompt <text> --answer <keys> -- <program…>` | starts the program on a terminal of its own, types the keys and Enter once the text shows, prints what the terminal drew, and exits with the program's code; it does not reach this socket, and any account may run it ([ai_tools.md](agent/ai_tools.md)) |
 
 Connections persist between requests and each is served on its own thread.
 Every refusal is `{"code": ...}`; a handler exception never drops the
@@ -1113,7 +1111,7 @@ only POSIX has is guarded, so one package imports on all three systems.
 | Machine id | `/etc/machine-id` | the registry's `MachineGuid` | `IOPlatformUUID` from `ioreg` |
 | Accounts | uid 1000 and above with a login shell and a home that exists | the enabled local accounts from `NetUserEnum` that have a profile, an entry under the account's SID in the registry's `ProfileList`, so an account that never signed in is left out, without Administrator, Guest, DefaultAccount, WDAGUtilityAccount and the file share's own; the home is that entry's `ProfileImagePath` | `dscl`, uid 501 and above with a login shell and a home under `/Users` that exists |
 | Power | `systemctl reboot` or `poweroff --force` | `shutdown /r` or `/s /t 0` | `shutdown -r` or `-h now` |
-| Running as an account | `runuser -u <account> --`, with the account's home and environment; an answered run on a pseudo-terminal the agent makes | a one-shot scheduled task `neutrino_run_as_<account>`, registered through the PowerShell host with the login the Credentials page holds for the account's instance and a limited token, started in the account's profile; the account holds the batch logon right while the task runs ([module_template.md](agent/module_template.md), "The run"); its script, standard input, output and exit code are files in `state\run_as\<account>\`, whose ACL grants the account modify and SYSTEM and the administrators full control; the task and the files are removed once the exit code is read, and an uninstall removes a task or files a stopped run left; two runs for one account take turns under a lock per account, since they share the task's name and its directory; a login Windows rejects at registration (`0x8007052E`) is `credential_invalid {account}`, an account with no login `credential_missing {account}`; an answered run is `nagent answer` inside the task. The exit code is the number the task's script writes last. The agent waits for the number until the command's timeout, at least 600 seconds, then reads -1 with the error `no exit code within <n> seconds`. | a child process with the account's uid and group and no other groups, in its home, with `HOME`, `USER` and `LOGNAME` set; an answered run on a pseudo-terminal the agent makes |
+| Running as an account | `runuser -u <account> --`, with the account's home and environment | a one-shot scheduled task `neutrino_run_as_<account>`, registered through the PowerShell host with the login the Credentials page holds for the account's instance and a limited token, started in the account's profile; the account holds the batch logon right while the task runs ([module_template.md](agent/module_template.md), "The run"); its script, standard input, output and exit code are files in `state\run_as\<account>\`, whose ACL grants the account modify and SYSTEM and the administrators full control; the task and the files are removed once the exit code is read, and an uninstall removes a task or files a stopped run left; two runs for one account take turns under a lock per account, since they share the task's name and its directory; a login Windows rejects at registration (`0x8007052E`) is `credential_invalid {account}`, an account with no login `credential_missing {account}`. The exit code is the number the task's script writes last. The agent waits for the number until the command's timeout, at least 600 seconds, then reads -1 with the error `no exit code within <n> seconds`. | a child process with the account's uid and group and no other groups, in its home, with `HOME`, `USER` and `LOGNAME` set |
 | Refused | nothing | packages | packages |
 | Kill | SIGTERM, then SIGKILL after two seconds | `OpenProcess` with `PROCESS_TERMINATE` and `TerminateProcess` | SIGTERM, then SIGKILL after two seconds |
 | Seat | `loginctl`, `/proc/net/tcp`, whether a file is at `/usr/lib/rustdesk/libdrmtap.so.0`, and without one the Wayland token | the console session's user through WTS, `netstat` | the system configuration's console user, `State:/Users/ConsoleUser` through `scutil`, the login window, root and no name being nobody, and the owner of `/dev/console` only when `scutil` cannot be asked, since under auto-login that owner stays root while a person is signed in; `netstat`; the privacy grants |

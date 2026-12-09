@@ -925,12 +925,32 @@ list, the panel add of "Inline forms", lit with the accent frame:
 | **Password** | on a Windows machine alone, a password field kept in the vault as the account's login; left empty on an edit, the login stays |
 | **Share path** | a text field showing the account's home as its placeholder, with **Browse…** opening the path window in its folder mode; left empty, it sends empty and the default holds |
 | **Shell** | a text field showing the account's login shell as its placeholder, PowerShell on Windows, with **Browse…** opening the path window in its file mode; left empty, it sends empty |
-| **AI tools use the hub's gateway** | a switch, off by default; turned on, it shows the model rows: Claude Code's four slots, Codex's model and its effort, Gemini's model and OpenCode's model, each picker's first choice `ui.ai_tools.gateway_default` |
+| **AI tools use the hub's gateway** (`ui.accounts.ai_tools`) | the AI tools block below |
 
-**Cancel** and **Save** sit at the form's bottom right. **Save** of a new
+The AI tools block holds one row per tool or app of the account's
+`tool_configs` ([agent/accounts.md](agent/accounts.md), "The AI tools and
+what follows them"), under two tabs:
+
+| Part | Holds |
+| --- | --- |
+| The tabs | **Coding agent** (`ui.ai_tools.coding_agent`), every tool of [agent/ai_tools.md](agent/ai_tools.md), "The tools", in that order; and **Other apps** (`ui.ai_tools.other_apps`), the apps that account has: SiYuan, and on the default account Hermes WebUI, Ayakaleaf and AstrBot. Each tab's label carries a count chip, the rows on and the rows in the tab, `on/total`; a tab with no row is not drawn, and with one tab left the bar shows no tab |
+| The bar | **All on** and **All off** (`ui.ai_tools.all_on`, `ui.ai_tools.all_off`), ghost buttons at the bar's right, turning every row of the open tab on or off |
+| A row | a `ToggleSwitch`, the tool's icon (`images/icons/modules/<module>.svg`, the generic glyph for a tool with none) and its name; while it is on, its pickers in two aligned columns of a fixed width: Claude Code's four slots over two lines, Codex's model and effort, every other tool's model and Ayakaleaf's; DeepSeek Harness, SiYuan, Hermes WebUI and AstrBot have none. Each picker's first choice is `ui.ai_tools.gateway_default` |
+| The list | the rows in a frame of their own, eight rows high, the rest scrolled inside it |
+
+While the gateway serves no model, a row that is off cannot be turned on,
+and `code.gateway_not_serving`'s words stand under the block.
+
+The form ends in the panel's apply bar, with **Cancel** before it: the hint
+`ui.accounts.apply_hint`, `Nothing changed here.` while the draft equals the
+account, **Reset**, which takes the draft back to the account's row, and
+**Apply to {account}** (`ui.accounts.apply`), for a new account once one is
+picked. **Cancel** closes the form and writes nothing. **Apply** of a new
 account, or of a new Windows password, has the agent test the account first,
 and a refused test keeps the form open with the words of its code under it.
-A row shows the account's name, and while its AI tools switch is on the result as a
+The form keeps its accent frame and lights no amber one: it is an entry of
+**Available accounts**, whose writes act at once ("Inline forms").
+A row shows the account's name, and while one of its tools' rows is on the result as a
 `StatusDot` with a word, with **Edit** and **Remove** at its right, its
 content centred; **Edit** opens the same form in the row's place. **Remove**
 asks through `useConfirm`, the body naming the modules that lose the
@@ -939,7 +959,7 @@ none enables it).
 
 The default account's row ([agent/accounts.md](agent/accounts.md), "The
 default account") carries `ui.accounts.default`, a plain `badge` after the
-name, and **Edit** alone. The **Save** of the first account added to a
+name, and **Edit** alone. The **Apply** of the first account added to a
 machine with no default asks through `useConfirm` first: the title
 `ui.accounts.default_title {account}`, the body
 `ui.accounts.default_body {account}`, and the confirming button
@@ -1071,7 +1091,7 @@ a program runs only when a person runs it. A program the machine reports
 | --- | --- |
 | **Enabled accounts** | one check row per available account, configurable, with its apply bar, `ui.codex.apply`, `ui.claude_code.apply`, `ui.opencode.apply`, `ui.grok_build.apply`, `ui.minimax_code.apply` or `ui.qoder_cli.apply` its button and `ui.program.apply_hint` its hint; the apply waits for the module's state alone, since no account runs an instance |
 | An enabled account's row | as last reported: the module copy's version; the account's AI tools state in the words of its row under **Available accounts**, shown and never set here |
-| The AI tools state | `state.ai_tools_switched` or `state.ai_tools_switched_back`, and `state.ai_tools_switched_back` for an account the machine has not reported, whose tools keep their own settings; a failure in its code's words, read with the account's switch, `is_ai_tools_enabled`, as the row under **Available accounts** reads it, so a failed switch back reads `ui.ai_tools.switch_back_failed` |
+| The AI tools state | `state.ai_tools_switched` or `state.ai_tools_switched_back`, and `state.ai_tools_switched_back` for an account the machine has not reported, whose tools keep their own settings; a failure in its code's words, read with the module's own tool row of the account, `is_ai_tools_enabled` on the module's row, so a failed switch back reads `ui.ai_tools.switch_back_failed` |
 | The version line | shown while the module's own copy is on the machine; **Install another version…** picks the version of that copy |
 
 | Rule | Reason |
@@ -1351,17 +1371,9 @@ with the token the hub hands ([agent/modules/hermes_webui.md](agent/modules/herm
 "The page").
 
 The Ayakaleaf tab draws its state, its log and its buttons, and holds no
-link to its page either. Its panel is one configurable `settings_group`
-with its own apply bar, `ui.ayakaleaf.apply`, around one field
-([agent/modules/ayakaleaf.md](agent/modules/ayakaleaf.md), "The model"):
-
-| Control | Idiom |
-| --- | --- |
-| **AI model** (`ui.ayakaleaf.model`) | the panel's picker over the view's `models`, its first row `ui.ai_tools.gateway_default`, with `ui.ayakaleaf.model_hint` under it; while `is_gateway_serving` is false the picker is disabled and `code.gateway_not_serving`'s words take the hint's place |
-
-While the module's `want` is `running`, the bar's warning on a dirty group is
-`ui.ayakaleaf.apply_warning`, and the bar stays busy after its press until the
-machine reports the module `running` again, at most two minutes.
+link to its page and no panel. Its model and its use of the gateway are its
+row on the default account's **Other apps** tab
+([agent/modules/ayakaleaf.md](agent/modules/ayakaleaf.md), "The model").
 
 The AstrBot tab draws its state, its log and its buttons, and the version
 line shows the version the machine reports, as the Hermes WebUI tab does. It
@@ -1534,7 +1546,7 @@ with a port added to **Ports** and goes with a port removed; the row is part
 of the editor's draft, and the apply bar writes it with the container
 ([protocol.md](protocol.md), "The modules section, one entry per module").
 
-The AI tools of each account are its switch and its model rows in its form
+The AI tools of each account are its rows in its form
 (**Available accounts** above), and the account's row shows its last result
 as a `StatusDot` with a word: `switched` `ok`, `switched_back` `idle`, and
 `failed` `error` with the code's words.

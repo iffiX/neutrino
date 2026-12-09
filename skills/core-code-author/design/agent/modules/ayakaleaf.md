@@ -17,8 +17,8 @@ against ([../module_template.md](../module_template.md), "The run"), and the
 guest accounts of the live App shares of the app ("The guest account"). The hub
 generates the secret, the password, and the app's session and invitation
 secrets the first time the module is installed, and seals them in
-`config/devices/<id>/ayakaleaf.json`, beside the module's gateway key and the
-model the tab names ("The model"). The module runs wherever Containers runs
+`config/devices/<id>/ayakaleaf.json`, beside the module's gateway key
+("The model"). The module runs wherever Containers runs
 ([containers.md](containers.md)).
 
 ## The three images
@@ -222,13 +222,15 @@ administrator's routes by its `user_id`, and leaves the record.
 ## The model
 
 The app's AI assistant reads one model from its environment and lists no
-other in the page. The tab's **AI model** field holds it, `model` in
-`config/devices/<id>/ayakaleaf.json` ([../../ui_behavior.md](../../ui_behavior.md),
+other in the page. The Ayakaleaf row of the default account's **Other
+apps** tab holds it with the row's switch, the `ayakaleaf` entry of the
+default account's `tool_configs` ([../accounts.md](../accounts.md), "The AI
+tools and what follows them"; [../../ui_behavior.md](../../ui_behavior.md),
 "The machine page").
 
 | Rule | Reason |
 | --- | --- |
-| `AI_MODEL` is the field's model, or the default model ([../../hub_components/ai.md](../../hub_components/ai.md), "The default model") while the field is empty. The hub writes `NEUTRINO_GATEWAY_URL` and `NEUTRINO_GATEWAY_KEY` while the configuration's `is_gateway_used` is true, the four `AI_` variables while it is true and the gateway serves a model, and none of them otherwise ([../accounts.md](../accounts.md), "The AI switch and what follows it"). | The app shows its AI features only with all four set, and keeps no AI setting outside its environment, so a restart without them takes the gateway out whole. The tab's **AI model** stays in `ayakaleaf.json` for the next time the switch is on. |
+| `AI_MODEL` is the row's model, or the default model ([../../hub_components/ai.md](../../hub_components/ai.md), "The default model") while the field is empty. The hub writes `NEUTRINO_GATEWAY_URL` and `NEUTRINO_GATEWAY_KEY` while the configuration's `is_gateway_used` is true, the four `AI_` variables while it is true and the gateway serves a model, and none of them otherwise ([../accounts.md](../accounts.md), "The AI tools and what follows them"). | The app shows its AI features only with all four set, and keeps no AI setting outside its environment, so a restart without them takes the gateway out whole. The row's model stays for the next time the row is on. |
 | A new model rewrites the app's environment, which restarts the app. | The app reads the model at its start alone. |
 | The app calls the gateway itself, at `host.containers.internal`, with the module's key. | In the lab a stand-in gateway logged the app container as the caller of the editor's AI chat. |
 | The hub gives the app no context length. | Ayakaleaf 6.3.2 reads none: its AI settings are `AI_ENABLED`, `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`, `AI_IMAGE_MODEL`, `AI_MAX_STEPS`, `AI_PROXY_URL`, `AI_TOKEN_QUOTA` and `AI_TOKEN_QUOTA_PERIOD` (`services/web/modules/workbench/index.mjs`), and it sends the whole conversation with each request ([../../hub_components/ai.md](../../hub_components/ai.md), "Each model's context length"). |

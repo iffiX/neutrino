@@ -126,12 +126,13 @@ host. The kernel needs no address of its own.
 ## The gateway
 
 Each instance calls the hub's AI gateway with a key of its own, written into
-the account's SiYuan settings, while that account's AI switch is on
-([../accounts.md](../accounts.md), "The AI switch and what follows it"). The
-hub generates the key while the account is enabled and its switch is on,
+the account's SiYuan settings, while that account's SiYuan row is on
+([../accounts.md](../accounts.md), "The AI tools and what follows them"). The
+row is the `siyuan` row of the account's **Other apps** tab. The
+hub generates the key while the account is enabled and its row is on,
 seals it in `siyuan.json`, registers it under the device, the module and the
 account, and voids it when the account is disabled or removed, when its
-switch turns off, and at the module's uninstall
+row turns off, and at the module's uninstall
 ([../../hub_components/ai.md](../../hub_components/ai.md), "A key per device
 as well as per client"). `gateway_url` is `http://127.0.0.1:8317` on a
 managed machine, the agent's AI gateway forward, which is open while the

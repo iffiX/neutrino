@@ -232,10 +232,8 @@ point a file of its home at a file only root reads
 hands cc-switch, `payload` under the account's `neutrino/agent/ai_tools/`,
 is written and removed as the account too. On Windows the login an
 account was switched with stays in the agent's state, which SYSTEM and the
-administrators alone open, until the account is switched back. `nagent
-answer`, which that account's task runs, is the one `nagent` verb an
-account runs, and it starts only the program it is given, with the
-account's own rights.
+administrators alone open, until the account is switched back. No
+`nagent` verb runs as an account.
 
 ## The agent touches an account's files as that account
 

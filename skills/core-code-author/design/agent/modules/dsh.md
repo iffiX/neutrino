@@ -145,20 +145,27 @@ token.
 ## The gateway
 
 Each instance's DSH calls the hub's AI gateway with a key of its own while
-its account's AI switch is on, as SiYuan's does
-([../accounts.md](../accounts.md), "The AI switch and what follows it"). The
-hub generates the key while the account is enabled and its switch is on,
+its account's DeepSeek Harness row is on, as SiYuan's does with its own
+([../accounts.md](../accounts.md), "The AI tools and what follows them"). The
+row is the `dsh` row of the account's **Coding agent** tab. The
+hub generates the key while the account is enabled and its row is on,
 seals it in `config/devices/<id>/dsh.json`, registers it under the device,
 the module and the account, and voids it when the account is disabled or
-removed, when its switch turns off, and at the module's uninstall
+removed, when its row turns off, and at the module's uninstall
 ([../../hub_components/ai.md](../../hub_components/ai.md), "A key per device
 as well as per client"). `gateway_url`, `models` and `context_lengths` are
 SiYuan's, `context_lengths` in the `ai_tools` section's shape,
 `{<name>: {context_length, input_limit, output_limit}}`
 ([siyuan.md](siyuan.md), "The gateway").
 
-cc-switch's command line cannot manage DSH, so the agent writes DSH's files
-itself, as the account ([../../agent.md](../../agent.md), "Acting for an
+cc-switch-headless manages DSH too, but on a managed machine the agent
+writes DSH's files itself, for what cc-switch's way would lose: the
+instance's own key and its usage row, `.env` and the restart a new key
+needs, and a provider the person saves on DSH's **Models** page while the
+row is on, which the AI tools' byte-for-byte switch back would delete. A
+client on a person's computer has no module and lets cc-switch write the
+same provider ([../../hub_components/ai.md](../../hub_components/ai.md),
+"How a client points its tools at the gateway"). The agent writes the files as the account ([../../agent.md](../../agent.md), "Acting for an
 account"), as it writes SiYuan's `conf.json`:
 
 | File | What the agent writes |
@@ -170,7 +177,7 @@ account"), as it writes SiYuan's `conf.json`:
 | --- | --- |
 | The provider goes into the entry the person's own providers are in, and every other provider, key and comment of the file stays as it was. | A patch entry replaces its row's whole `config`, so a second `llm-pi-ai` entry would hide the person's providers. The **Models** page writes the active profile's patch, and DSH's home patch outranks a profile's and refuses the page's writes under it. The base row of 0.2.2-rc.5 holds no `config`, so an entry with the provider alone loses nothing. |
 | The patch files are edited by a script the module's Node.js runs as the account, with the `yaml` package of the account's DSH install, the library DSH's config editor writes these files with. The script's text is in the module's `constants.py`, and the hook writes it as `patch.mjs` in the module's directory, root's and read by every account as `node/` is. `.env` is written by the agent itself. | The agent's own code is the standard library alone, which reads no YAML, and DSH has no command that edits its patch files. The account runs a script it cannot change, and the edit is the app's own library's, as the agent edits Hermes's `config.yaml` with Hermes's own `config set` ([hermes_webui.md](hermes_webui.md), "The gateway"). |
-| The four profiles are the ones cc-switch's desktop app writes DSH's provider into. | A `dsh` the person runs as `headless` or `acp` reads the provider too, and a later cc-switch that manages DSH writes the same shape. |
+| The four profiles are the ones cc-switch's desktop app writes DSH's provider into. | A `dsh` the person runs as `headless` or `acp` reads the provider too, and cc-switch writes the same shape on a person's computer. |
 | Each model's `contextWindow` is the model's one number, and `maxTokens` OpenCode's `output` ([../../hub_components/ai.md](../../hub_components/ai.md), "What each tool and app is given"). | pi-ai takes both from a model's entry, else `defaultContextWindow` 1000000 and `defaultMaxTokens` 128000 (`dsh-llm-pi-ai` of 0.2.2-rc.5). |
 | `compat` sends the system prompt as `system` and the answer's limit as `max_tokens`. | pi-ai sends `developer` and `max_completion_tokens` to an address it does not recognize, and many OpenAI-compatible gateways refuse both. |
 | The files hold the provider while the instance has a key and `models` holds a name, and the key line while it has a key. | pi-ai refuses a custom route with no models where it is written. |
@@ -181,7 +188,7 @@ account"), as it writes SiYuan's `conf.json`:
 | The agent writes no `input`. | The hub keeps no record of which models take images: its table of known models and the gateway's catalog read hold lengths alone ([../../hub_components/ai.md](../../hub_components/ai.md), "Each model's context length"). |
 
 **The gateway comes out as SiYuan's provider does.** When the account's
-switch turns off, when the account is disabled or removed, and at the
+row turns off, when the account is disabled or removed, and at the
 module's uninstall, the agent, as the account, takes the `neutrino`
 provider out of each profile patch and the `NEUTRINO_GATEWAY_KEY` line out
 of `.env`, and changes nothing else in them, as SiYuan's hook takes its
@@ -198,8 +205,8 @@ serves.
 
 | Rule | Reason |
 | --- | --- |
-| Only what the agent put in comes out, whatever else changed in the file since. | The module's own page writes the `web` patch, and a provider the person saved there while the switch was on is the person's. A byte-for-byte restore of the text before the first write would delete it. |
-| The person's keys of the provider's models are kept in the record, never in the files, while the switch is off. | The provider cannot stay in a file without the key it calls the gateway with, and a switch off and on took the ticked image input away with it on 0.6.4. |
+| Only what the agent put in comes out, whatever else changed in the file since. | The module's own page writes the `web` patch, and a provider the person saved there while the row was on is the person's. A byte-for-byte restore of the text before the first write would delete it. |
+| The person's keys of the provider's models are kept in the record, never in the files, while the row is off. | The provider cannot stay in a file without the key it calls the gateway with, and a switch off and on took the ticked image input away with it on 0.6.4. |
 | A write or a take-out that cannot run fails the step with `dsh_gateway_failed {account, detail}`. A failed take-out keeps the record, and the module's next apply tries it again. At an uninstall it fails the `uninstall` step and removes nothing, and the next **Uninstall** tries again; an account the machine no longer has is passed over. | The record is the one list of what the agent made in the account's files, and an uninstall that went on would delete it with the module's directory. An account the system deleted has no files left to take the gateway out of. |
 
 A disabled account's files lose the provider with its voided key, and the

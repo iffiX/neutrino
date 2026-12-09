@@ -460,6 +460,9 @@ where they fit.
 | `ui.accounts.share_path` | Share path | 文件共享路径 |
 | `ui.accounts.shell` | Shell | 默认 shell |
 | `ui.accounts.ai_tools` | AI tools use the hub's gateway | AI 工具使用中枢网关 |
+| `ui.accounts.apply`, the apply bar's button of an account's form | Apply to {account} | 应用到 {account} |
+| `ui.accounts.apply_hint`, the apply bar's hint of an account's form | Writes this account's settings and its tools' configuration. | 写进这个账户的设置和它的工具配置。 |
+| `ui.accounts.cancel` | Cancel | 取消 |
 | `ui.accounts.edit`, `ui.accounts.remove` | Edit, Remove | 编辑、移除 |
 | `ui.accounts.remove_title` | Remove {account} | 移除 {account} |
 | `ui.accounts.remove_body` | What runs as {account} stops: {modules}. Its AI tools go back to their own settings. | {modules} 不再以 {account} 运行，它的 AI 工具改回原来的设置。 |
@@ -519,7 +522,9 @@ where they fit.
 | `state.ai_tools_switched` | Uses the hub's AI gateway | 使用中枢的 AI 网关 |
 | `state.ai_tools_switched_back` | Uses its own settings | 使用自己原来的设置 |
 | `ui.ai_tools.switch_back_failed`, an account `failed` with `switch_failed` while its switch is off | cc-switch did not put the tools back to their own settings: {detail} | cc-switch 没能把工具改回原来的设置：{detail} |
-| `ui.ai_tools.tool_claude`, `ui.ai_tools.tool_codex`, `ui.ai_tools.tool_gemini`, `ui.ai_tools.tool_opencode` | Claude Code, Codex, Gemini, OpenCode | Claude Code、Codex、Gemini、OpenCode |
+| `ui.ai_tools.coding_agent`, `ui.ai_tools.other_apps`, the two tabs of an account's AI tools | Coding agent, Other apps | Coding agent、其它应用 |
+| `ui.ai_tools.all_on`, `ui.ai_tools.all_off` | All on, All off | 全开、全关 |
+| `ui.ai_tools.tool_<key>`, one per key of `tool_configs` | Claude Code, Claude Desktop, Codex, Gemini CLI, Grok Build, OpenCode, OpenClaw, Hermes Agent, pi, MiniMax Code, Kimi Code, DeepSeek Harness, Antigravity CLI, Oh My Pi, Copilot CLI, WorkBuddy, CodeBuddy Code, ZCode, Qoder CLI, SiYuan, Hermes WebUI, Ayakaleaf, AstrBot | the same names, SiYuan as 思源笔记 |
 | `ui.ai_tools.slot_default`, `ui.ai_tools.slot_opus`, `ui.ai_tools.slot_sonnet`, `ui.ai_tools.slot_haiku` | Default model, Opus slot, Sonnet slot, Haiku slot | 默认模型、Opus 档位、Sonnet 档位、Haiku 档位 |
 | `ui.ai_tools.codex_effort` | Reasoning effort | 推理强度 |
 | `code.gateway_not_serving` | The hub's AI gateway serves no model yet; set it up on the AI page first. | 中枢的 AI 网关还没有可用的模型，先到 AI 页设置好。 |
@@ -885,10 +890,6 @@ are in `locales/<language>/modules.json`, and the code's in `codes.json`.
 
 | Key | English | Chinese |
 | --- | --- | --- |
-| `ui.ayakaleaf.model` | AI model | AI 模型 |
-| `ui.ayakaleaf.model_hint` | The model the editor's AI assistant uses. | 编辑器里的 AI 助手用这个模型。 |
-| `ui.ayakaleaf.apply` | Apply Ayakaleaf | 应用 Ayakaleaf 设置 |
-| `ui.ayakaleaf.apply_warning` | Ayakaleaf restarts, and open editors connect again. | Ayakaleaf 会重启，打开着的编辑器会重新连接。 |
 | `code.ayakaleaf_setup_failed` | Ayakaleaf's first start stopped at {step}: {detail} | Ayakaleaf 首次启动停在 {step} 这一步：{detail} |
 | `code.ayakaleaf_guest_failed`, under an App share's row | Ayakaleaf could not make the guest account at {step}: {detail} | Ayakaleaf 在 {step} 这一步没能建好访客账户：{detail} |
 

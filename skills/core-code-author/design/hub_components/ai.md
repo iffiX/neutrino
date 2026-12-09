@@ -39,19 +39,19 @@ A managed device whose AI tools use the gateway has a gateway key of its
 own. `config/cliproxyapi/cliproxyapi.json` keeps `device_keys` beside
 `client_keys`, sealed the same way, and the renderer writes both lists into
 the gateway's `api-keys`. `ensure_device_key`, beside `ensure_client_key` in
-`modules/clients/ai_keys.py`, mints a device's key when the first of its
-accounts turns its AI tools switch on. The key is revoked when the last one
-turns it off and when the device is removed; every account of the device
-holds the same key. No module's state holds it: the device's `ai_tools`
+`modules/clients/ai_keys.py`, mints a device's key when the first row of an
+AI tool turns on among its accounts ([../agent/ai_tools.md](../agent/ai_tools.md), "The tools").
+The key is revoked when the last one turns off and when the device is
+removed; every account of the device holds the same key. No module's state holds it: the device's `ai_tools`
 section does ("How a managed machine's tools are pointed at the gateway").
 
 A container module that uses the gateway, Hermes WebUI, Ayakaleaf or AstrBot, has a
-key of its own on each device while the default account's AI switch is on,
+key of its own on each device while its row on the default account is on,
 `is_gateway_used` in the module's configuration
-([../agent/accounts.md](../agent/accounts.md), "The AI switch and what
-follows it"). The hub generates it then, seals it in that module's
+([../agent/accounts.md](../agent/accounts.md), "The AI tools and what
+follows them"). The hub generates it then, seals it in that module's
 `config/devices/<id>/<module>.json`, registers it under the device and the
-module, and voids it when that switch turns off and at the module's
+module, and voids it when that row turns off and at the module's
 uninstall. The renderer writes it into `api-keys` beside the keys of
 `cliproxyapi.json`, reading every such module file, and the module's
 containers receive it in their environment while it exists
@@ -60,16 +60,16 @@ containers receive it in their environment while it exists
 the module.
 
 SiYuan, a program run as each enabled account, has a key of its own for each
-account it enables while that account's AI switch is on. The hub generates
+account it enables while that account's `siyuan` row is on. The hub generates
 it then, seals it in `config/devices/<id>/siyuan.json`, registers it under
 the device, the module and the account, and voids it when the account is
-disabled or removed, when its switch turns off, and at the module's
+disabled or removed, when its row turns off, and at the module's
 uninstall; the renderer writes it into `api-keys` as it writes a container
 module's. The agent writes it into the account's own SiYuan settings
 ([../agent/modules/siyuan.md](../agent/modules/siyuan.md), "The gateway").
 Its usage is a row of its own under the device, the module and the account.
 DeepSeek Harness has a key of its own for each account it enables on the
-same terms, sealed in `config/devices/<id>/dsh.json`, which the agent writes
+same terms, with the account's `dsh` row, sealed in `config/devices/<id>/dsh.json`, which the agent writes
 into the account's `~/.dsh/.env`
 ([../agent/modules/dsh.md](../agent/modules/dsh.md), "The gateway").
 
@@ -331,7 +331,7 @@ Access panel ([../ui_behavior.md](../ui_behavior.md), "The Access panel of
 the AI page"), and the hub keeps the pick as `default_model` in
 `config/cliproxyapi/cliproxyapi.json`, empty until a person picks one. Its
 readers are the unchosen models of the AI tools, on a managed machine and on
-a client; Ayakaleaf's model while its tab names none; Hermes WebUI's `model`;
+a client; Ayakaleaf's model while its row on the default account names none; Hermes WebUI's `model`;
 AstrBot's `model`; and SiYuan's `model`.
 
 | Rule | Reason |
@@ -467,7 +467,7 @@ model's one number.
 | OpenCode | `limit` on the model of the hub's provider in `opencode.json`, `{context, output}` | `context` the model's one number; `output` the smaller of its `output_limit` and half of `context`, or, where `output_limit` is 0, the smaller of 32000 and half of `context` |
 | Codex | the top-level `model_context_window` of `config.toml` | the model's one number |
 | Claude Code | `CLAUDE_CODE_MAX_CONTEXT_TOKENS` in the `env` of `settings.json` | the smallest one number of the models of its four slots whose name does not start with `claude-`; absent while every slot names a `claude-` model |
-| Gemini | nothing | |
+| Gemini CLI, and every other tool of [../agent/ai_tools.md](../agent/ai_tools.md), "The tools" | nothing | |
 | Hermes WebUI | `model_overrides.custom` in Hermes's `config.yaml`, `{<name>: {context_window}}` ([../agent/modules/hermes_webui.md](../agent/modules/hermes_webui.md), "The gateway") | every served name's one number |
 | SiYuan | `contextLength` on each model of the module's provider in the account's `conf.json` ([../agent/modules/siyuan.md](../agent/modules/siyuan.md), "The gateway") | each model's one number |
 | DeepSeek Harness | `contextWindow` and `maxTokens` on each model of the `neutrino` provider in the account's profile patches ([../agent/modules/dsh.md](../agent/modules/dsh.md), "The gateway") | `contextWindow` each model's one number, and `maxTokens` OpenCode's `output` for it |
@@ -480,7 +480,7 @@ model's one number.
 | OpenCode's `limit` holds `context` and `output` and no `input`, `context` being the model's one number. | cc-switch 5.10.4 drops `limit.input` from the provider it is given when it writes the live file at `add`, and the one number already takes the longest prompt where the vendor states one. |
 | OpenCode's `limit` always holds an `output`. Where the model states no longest answer, `output` is the smaller of 32000 and half of `context`. | OpenCode 1.19.5 refuses a `limit` with no `output`, and the whole `opencode.json` goes invalid. An Ollama name states no longest answer. 32000 is OpenCode's own `output` without a `limit`, and half of `context` leaves the rest of a small window to the conversation. |
 | OpenCode's `output` is never more than half of `context`, a vendor's longest answer above it included. | A length a person sets can be smaller than the vendor's longest answer: `lab-mini` set to 100000 got 128000 in the lab, more than the window. OpenCode asks for at most `output`, and an answer that size leaves no room for the conversation in the window. |
-| Codex's `model_context_window` and Claude Code's variable are written into the tool's file after `use`, as Codex's reasoning effort is. | cc-switch 5.10.4 has no flag for either. |
+| Codex's `model_context_window` and Claude Code's variable are written into the tool's file after `use`, as Codex's reasoning effort is. | cc-switch has no flag for either. |
 | A tool with one number gets the longest prompt where the vendor states one. | The vendor rejects a prompt longer than that inside the window, and Aliyun's own Claude Code guide sets 983616 for `qwen4-max`. |
 | Claude Code's variable is one number for its four slots. A `claude-` name gets no number of its own. | The variable applies to a model ID Claude Code does not recognize; a name it recognizes resolves to that Claude model, whose window it knows, and ignores the variable unless compaction is turned off (code.claude.com/docs/en/model-config, "Which IDs `CLAUDE_CODE_MAX_CONTEXT_TOKENS` applies to"). From 2.1.323 a name it does not know counts as 1000000. |
 | Each tool's `added` in its record also holds the lengths the switch writes: OpenCode's `limit`, Codex's `model_context_window` and Claude Code's `max_context_tokens`, 0 or empty for none. A record whose `added` lacks them does not carry the wanted settings. | A changed length differs from the record, so the tool is switched again, as a changed model is. A tool switched by an earlier build is switched once more and gets its lengths. |
@@ -520,17 +520,26 @@ the new one.
 | Providers | API-key provider records, their aliases, their serving order, enable/disable — staged behind the panel's apply, with the gateway-behind signal; and a read-only row for each provider generated from a machine's Ollama ("Every machine's Ollama") |
 | Accounts | Subscription sign-in (redirect flows finish by pasting the dead callback page's address; device flows show a pairing code; a timeout keeps the dialog open, [../ui_behavior.md](../ui_behavior.md), "Account sign-in on the AI page"), status, each window's quota and the time an account is limited until ("Quota on an account row"), **Refresh**, **Pause** and **Resume**, revocation; each immediate, never staged |
 | Models | The length every served name gives the AI tools ("Each model's context length") and the price each cloud name costs ("A price a person sets"): a cloud name's set length and its set input and output price, written by the **Save** of the dialog its row's **Configure** opens; an Ollama name's computed length, read-only, with each machine's setting and the model's trained length, and no price; and each name's **Details**, its use over the Activity panel's range and each source's use and price, read-only |
-| Access | Keys for a tool on the hub's machine or one using an SSH tunnel to it, plus the endpoint line, which names the gateway on the hub's loopback, and the default model, staged behind the panel's apply while a key's generate and revoke write at once; a managed device is keyed when the first of its accounts turns its AI tools switch on, on the machine page, and its key reaches it over the agent channel. The hub holds a key of its own beside them, minted on the first apply and shown nowhere: it is what the hub probes `/v1/models` with, and it keeps the gateway's key list from ever being empty, since CLIProxyAPI with no key configured asks nobody for one |
+| Access | Keys for a tool on the hub's machine or one using an SSH tunnel to it, plus the endpoint line, which names the gateway on the hub's loopback, and the default model, staged behind the panel's apply while a key's generate and revoke write at once; a managed device is keyed when the first row of an AI tool turns on among its accounts, on the machine page, and its key reaches it over the agent channel. The hub holds a key of its own beside them, minted on the first apply and shown nowhere: it is what the hub probes `/v1/models` with, and it keeps the gateway's key list from ever being empty, since CLIProxyAPI with no key configured asks nobody for one |
 | Gateway port | `listen_port`, staged behind its own apply |
 
 ## How a client points its tools at the gateway
 
 The client does not write a tool's configuration itself. It hands the hub
-to cc-switch as one more provider and lets cc-switch write Claude Code's
-`settings.json`, Codex's `config.toml`, Gemini's `.env` and OpenCode's
-`opencode.json`, in each tool's own format. What the client owns is the order of operations, because
-cc-switch replaces a tool's file whole when it switches and would otherwise
+to cc-switch as one more provider and lets cc-switch write each tool's files
+in the tool's own format ([../agent/ai_tools.md](../agent/ai_tools.md), "The
+tools"). The cc-switch is `cc-switch-headless`, the desktop cc-switch's own
+library built as a command with no window, which supports every app the
+desktop app does. What the client owns is the order of operations, because
+cc-switch replaces a switching tool's file whole when it switches and would otherwise
 drop what the person had in it.
+
+The client switches each tool whose row is on in its **Configure** dialog
+and switches back each tool whose row it turned off ([../client.md](../client.md),
+"The AI page"). On a person's computer DeepSeek Harness is one more tool
+of cc-switch; on a managed machine its row decides the DeepSeek Harness
+module's own gateway ([../agent/modules/dsh.md](../agent/modules/dsh.md),
+"The gateway").
 
 The endpoint a tool is given is the client's own local port,
 `http://127.0.0.1:<local-port><path>`, `<path>` being the path of the `ai`
@@ -542,7 +551,7 @@ gateway checks it on every request. A tool works only while the client
 runs, and the client's AI page says so ([../client.md](../client.md), "The
 AI page").
 
-Before the hub is ever made current for a tool, the client hands cc-switch
+Before the hub is ever made current for Claude Code, Codex or Gemini CLI, the client hands cc-switch
 what the person already had, through cc-switch's own stores:
 
 | Step | cc-switch command | What it keeps |
@@ -552,29 +561,37 @@ what the person already had, through cc-switch's own stores:
 | Shared settings | `config common extract` on the live file, then `config common set` | Claude's `permissions`, `hooks`, `statusLine`; Codex's `approval_policy`, `sandbox_mode`; Gemini's own variables |
 | The hub | `provider add --common-config` with the endpoint, key and model flags, then `use` | The hub's provider carries the shared settings, so both stand in the file at once |
 
-Of these steps OpenCode takes the list and the hub alone. cc-switch
-5.10.4 adds a provider to OpenCode's `~/.config/opencode/opencode.json`
-beside every provider and setting the person has there, and keeps no
-current one, so nothing of the person's has to pass through its stores:
+Every other tool takes the list and the hub alone. An additive tool's file
+keeps every provider and setting the person has there beside the hub's, so
+nothing of the person's has to pass through cc-switch's stores. OpenCode's
+provider goes in whole:
 
 | Step | cc-switch command | What it writes |
 | --- | --- | --- |
 | The hub | `provider add --config` with the whole provider, `{npm: "@ai-sdk/openai-compatible", name, options: {baseURL, apiKey}, models: {<model>: {name, limit}}}`, `limit` the model's `{context, output}` ("Each model's context length"), then `use` | `provider.neutrino` in the file, every other key's value as it was |
 | The model | none: the client writes the file itself after `use` | the top-level `model`, `neutrino/<model>`, when the file names no `model` |
-| Switching back | `provider delete` | the file without `provider.neutrino` |
+| Switching back | the kept file written back, then `provider delete neutrino --yes` | the file as the person had it |
+
+On a person's computer DeepSeek Harness's provider goes in whole as well:
+`{name, api: "openai-completions", options: {baseURL, apiKey}, compat:
+{supportsDeveloperRole: false, maxTokensField: "max_tokens"}, models}`,
+`models` every name the `ai` entry lists, each with its `limit`, as the
+module's hook writes it on a managed machine, and its row has no model
+picker. cc-switch writes it into DSH's profile patches and its key into
+`~/.dsh/.credentials.yaml`, the files the client keeps for that tool.
 
 | Rule | Reason |
 | --- | --- |
-| The hub's provider names one model, the tool's model. When the file names no top-level `model`, the client sets `model` to `neutrino/<model>` after `use`. | OpenCode starts on the file's own `model` when it names one. Without one, OpenCode 1.19.5 opened on its own built-in model, Big Pickle, on a new account with the hub's provider in the file and no `~/.local/state/opencode`, `~/.local/share/opencode` or `~/.cache/opencode`. cc-switch 5.10.4 writes no `model` for OpenCode, and its `provider set-default` refuses OpenCode: "Only Hermes and OpenClaw support setting a default provider/model". |
-| A `model` the person wrote stays as it is. | It is the model the person chose to start on, and the hub's model is in OpenCode's model list beside it. |
+| The hub's provider names one model, the tool's model. When the file names no top-level `model`, the client sets `model` to `neutrino/<model>` after `use`, and so for Copilot CLI's `settings.json`; CodeBuddy Code's `settings.json` gets `neutrino`, the hub's entry ([../agent/ai_tools.md](../agent/ai_tools.md), "The tools"). | OpenCode starts on the file's own `model` when it names one. Without one, OpenCode 1.19.5 opened on its own built-in model, Big Pickle, on a new account with the hub's provider in the file and no `~/.local/state/opencode`, `~/.local/share/opencode` or `~/.cache/opencode`. cc-switch writes no default model for OpenCode, Copilot CLI or CodeBuddy Code. |
+| A `model` the person wrote stays as it is. | It is the model the person chose to start on, and the hub's model is in the tool's model list beside it. |
 | The record keeps `written_model`, the `model` the client wrote, empty when it wrote none. A `model` in the file other than `written_model` is the person's. | A `model` that names `neutrino/` can be the person's own, so the file alone does not tell who wrote it. |
-| When the tool's model changes, a `model` equal to `written_model` is set to the new `neutrino/<model>`, and taken away when the tool has no model. A `model` the person wrote stays. | The `model` the client wrote stands for the tool's model. Left as it was, it names a model the hub's provider no longer lists. |
+| When the tool's model changes, a `model` equal to `written_model` is set to the new one, and taken away when the tool has no model. A `model` the person wrote stays. | The `model` the client wrote stands for the tool's model. Left as it was, it names a model the hub's provider no longer lists. |
 | The client reads the file as JSON and writes it back as JSON with two-space indentation, every other key's value as cc-switch left it. | cc-switch writes the file that way, and it refuses a file it cannot read as JSON at its next run. |
-| OpenCode's `added` also holds `model`, the top-level `model` the client wants, `neutrino/<model>` or empty. | A record whose `added` lacks it does not carry the wanted settings, so its tool is switched once more and its file gets the `model`. |
+| The tool's `added` also holds `model`, the top-level `model` the client wants, or empty. | A record whose `added` lacks it does not carry the wanted settings, so its tool is switched once more and its file gets the `model`. |
 | The switch back takes away `opencode.json.tui-migration.bak` beside the file when its `provider` names `neutrino`, and leaves one that does not. | OpenCode 1.19.5, starting on an `opencode.json` that holds TUI settings such as `theme`, moves them into `tui.json` and keeps the file as it was in that backup, with the person's own file mask, mode 664 on Ubuntu 22.04. While the tool is switched, the file it keeps holds the hub's provider with the gateway key. A backup without the hub's provider is the person's own. |
-| The provider goes in whole as `--config`. | cc-switch 5.10.4 refuses `--base-url`, `--api-key` and `--model` for OpenCode: "provider add for opencode requires raw config via --config or --config-file". |
-| The file keeps the keys cc-switch writes, `provider` and a string `model`, for OpenCode 1.x and 2 alike. | OpenCode 2 reads `provider` and `model` as its own `providers` and `model`, and leaves the file as it is. cc-switch 5.10.4 and 5.11.4 write `provider` alone. |
-| For OpenCode the hub is current while cc-switch lists its provider. | `provider current` fails for OpenCode, with "Current provider '' not found". |
+| OpenCode's provider goes in whole as `--config`. | It carries OpenCode's `limit` on the model, which no flag of `provider add` sets. |
+| The file keeps the keys cc-switch writes, `provider` and a string `model`, for OpenCode 1.x and 2 alike. | OpenCode 2 reads `provider` and `model` as its own `providers` and `model`, and leaves the file as it is. |
+| For an additive tool the hub is current while cc-switch lists its provider. | An additive tool has no current provider in cc-switch. |
 | A file cc-switch cannot read as JSON fails the switch. | OpenCode accepts comments in `opencode.json`, and cc-switch refuses a file holding one. |
 
 A common snippet the person already set is never replaced. cc-switch's
@@ -582,55 +599,52 @@ extract counts the provider's own model as shared for Gemini (`GEMINI_MODEL`)
 and, defensively, Codex (`model`); the client takes those keys out of the
 snippet before saving it, or the snippet would override the hub's choice.
 
-Four things stay the client's own. Codex's reasoning effort and its
+Three things stay the client's own. Codex's reasoning effort and its
 `model_context_window` have no flag in cc-switch's `provider add`, so a
 chosen effort and the model's context length are set as top-level keys of
 `config.toml` after the switch. Claude Code's `CLAUDE_CODE_MAX_CONTEXT_TOKENS`
 has none either, so the client sets it in the `env` of `settings.json`
-after the switch while the tool is given one. OpenCode's top-level `model` has none
+after the switch while the tool is given one. A tool's top-level `model` has none
 either, so the client writes it after `use` as the rules above say. The
 switch back writes the kept file back byte for byte, so no `model` the
-client wrote stays. And cc-switch's `provider delete` asks
-`(y/N)` on its terminal with no flag in the prompt's place, so the client
-runs it on a terminal of its own (a pty on Linux, a pseudo console on
-Windows) and answers `y`.
+client wrote stays. Codex's key goes into `config.toml` as
+`experimental_bearer_token` beside `requires_openai_auth = false`, and
+cc-switch writes no `auth.json` for the hub.
 
 The client records, per tool, which provider was current before the hub,
 whether the tool had a configuration file and a directory at all, and the
 bytes of every file a switch may write as they were before the first
-switch, or that the file was absent: Claude Code's `~/.claude/settings.json`,
-Codex's `~/.codex/config.toml` and `auth.json`, Gemini's `~/.gemini/.env` and
-`settings.json`, and OpenCode's `~/.config/opencode/opencode.json`. The
-record is `{is_present, is_dir_present, kept, kept_modes, previous, added}`,
-`kept_modes` being each kept file's own mode outside Windows and `added` the
-provider settings last written, and OpenCode's also holds
-`is_parent_present`, whether `~/.config` was there, and `written_model`,
-the top-level `model` the client wrote. A tool whose
+switch, or that the file was absent ([../agent/ai_tools.md](../agent/ai_tools.md),
+"The tools"). The record is `{is_present, is_dir_present, kept, kept_modes,
+previous, added}`, `kept_modes` being each kept file's own mode outside
+Windows and `added` the provider settings last written; a directory of two
+parts also holds `is_parent_present`, whether the first part was there, and
+a tool that gets a `model` holds `written_model`, the top-level `model` the
+client wrote. A tool whose
 record says it already carries the wanted settings is not run again, so
-nothing runs when nothing changed.
+nothing runs when nothing changed. Each tool is switched on its own: a tool
+that fails is put back and named in the failure, and the others stay on the
+hub.
 
-cc-switch writes a tool's files only into a directory that is there, and
-says nothing else when it skips one, so a switch makes the directory of a
-tool that has none, and every tool named as switched has its file read back
-naming the hub: Claude Code's endpoint, key and model, Codex's, Gemini's
-and OpenCode's endpoint. cc-switch writes those files with the person's own
-file mask, so every file that then holds the gateway key, Claude Code's
-`settings.json`, Codex's `auth.json`, Gemini's `.env` and OpenCode's
-`opencode.json`, is set to mode 600 outside Windows. Deactivating switches back to the recorded provider, deletes the
-hub's entry, then writes each kept file back byte for byte with its own
-mode, takes away each
-that was absent, takes away OpenCode's `opencode.json.tui-migration.bak`
-that holds the hub's provider, and takes away a directory the switch made once it is
-empty, OpenCode's `~/.config` among them; cc-switch's own switch back re-writes a file in its own layout, so
-its result is never what is left. A switch back that cannot run cc-switch,
+A switch makes the directory of a
+tool that has none, and every tool named as switched has its first file read back
+naming the hub's endpoint, and Claude Code's settings its key and model.
+cc-switch writes some files with the person's own
+file mask, so every file that then holds the gateway key is set to mode 600 outside Windows.
+Deactivating runs the switch back of
+[../agent/ai_tools.md](../agent/ai_tools.md), "The account's own files come
+back byte for byte": the switch to the previous provider, the kept files
+written back, the hub's entry deleted with `--yes`, or forgotten where it
+is still current, and the kept files and the directories settled again. A switch back that cannot run cc-switch,
 or cannot read its list of providers, fails and keeps the records, so the
 person's own files are still there to put back at the next try. What the
 adoption imported into cc-switch's MCP store and common snippet is in a
 store of the client's own: every cc-switch the client starts has
 `CC_SWITCH_CONFIG_DIR` set to `cc_switch` under the client's own directory,
 mode 700, so the person's `~/.cc-switch` and the CC Switch app that keeps
-its store there are never read or written, and deactivating removes that
-store. A tool's record says `is_own_store`; a tool switched before the
+its store there are never read or written, and deactivating the last tool removes that
+store. A new store first gets `settings set language en` and `settings set
+qoder-edition global`. A tool's record says `is_own_store`; a tool switched before the
 store existed is switched back in `~/.cc-switch`, where it was switched.
 
 ## How a managed machine's tools are pointed at the gateway
@@ -640,26 +654,25 @@ client's section above, run by the agent: the same cc-switch, the same
 commands in the same order, the same record per tool, the same switch back.
 This section states only what differs, so the two cannot drift.
 
-The setting is one per available account of the machine, in the account's
+The setting is one row per tool per available account of the machine, in the account's
 form on the machine page ([../agent/accounts.md](../agent/accounts.md),
-"Available accounts"): whether that account's AI tools use the gateway, and the
-account's tool configuration (`{claude: {default, opus, sonnet, haiku},
-codex: {model, model_reasoning_effort}, gemini: {model}, opencode:
-{model}}`), each model
-picker's first choice being the gateway's default. It is off on a new
-account. The hub keeps it on the account's row in
-`config/devices/<id>/accounts.json` and sends it in the device's `ai_tools`
+"Available accounts"): whether that tool uses the gateway for the account, and the
+tool's choices, each model
+picker's first choice being the gateway's default. Every row is off on a new
+account. The hub keeps them in the account's `tool_configs` in
+`config/devices/<id>/accounts.json` and sends the tools that are on in the device's `ai_tools`
 section ([../protocol.md](../protocol.md), "The
-sections"). The same switch decides the account's SiYuan instance, and the
-default account's switch decides Hermes WebUI, Ayakaleaf and AstrBot on the
-machine ([../agent/accounts.md](../agent/accounts.md), "The AI switch and
-what follows it").
+sections"). The `dsh` and `siyuan` rows decide the account's DeepSeek Harness and SiYuan instances, and the
+default account's rows decide Hermes WebUI, Ayakaleaf and AstrBot on the
+machine ([../agent/accounts.md](../agent/accounts.md), "The AI tools and
+what follows them").
 
 | | On a person's computer | On a managed machine |
 | --- | --- | --- |
 | Who runs the steps | the client | the agent |
 | As whom | the person, in their own session | each account the hub names, never root or SYSTEM: `runuser -u <account> --` on Linux, a process with the account's uid and groups on macOS, a one-shot scheduled task under the account's login on Windows ([../agent/ai_tools.md](../agent/ai_tools.md)) |
-| The accounts | the person's own | every available account whose switch is on, sent in the state with its own tool configuration |
+| The tools | each row on in the **Configure** dialog | each row on in the account's form, sent in the state with its own choices |
+| DeepSeek Harness | one more tool of cc-switch | the DeepSeek Harness module's own hook |
 | The endpoint | `http://127.0.0.1:<local-port><path>`, the client's forward | `http://127.0.0.1:8317`, the agent's own forward, which relays each connection to the hub over the agent's channel ([../agent.md](../agent.md), "The AI gateway forward"); on the hub's own machine `http://127.0.0.1:<listen-port>`, the gateway itself |
 | A tool works | while the client runs and its channel to the hub is up | while the agent runs and its channel to the hub is up |
 | The key | the client's own, from the `service` frame | the device's own, from the `ai_tools` section |
@@ -667,17 +680,17 @@ what follows it").
 | The context lengths | the `ai` entry's `context_lengths`, from the state ("Each model's context length") | the section's `context_lengths`, for the models its accounts use |
 | The cc-switch | the copy the client's package carries | the copy the agent fetches from the hub into `ai_tools/bin/` under its state root, the same pinned version |
 | The record per tool | `original/<tool>.json` under the client's configuration | `ai_tools/<account>/<tool>.json` under the agent's state root, never in the account's home ([../agent/ai_tools.md](../agent/ai_tools.md)) |
-| Switched back | when the chip goes off | when the account's switch goes off, when the account is removed from the machine page, before `nagent service uninstall`, and when the machine leaves the hub |
+| Switched back | when its row goes off, and every tool when the chip goes off | when its row goes off, every tool of the account when the account is removed from the machine page, before `nagent service uninstall`, and when the machine leaves the hub |
 
 cc-switch runs on a store of the agent's own in the account's Neutrino
 tree, as the client's runs on a store of the client's own, so the
-account's `~/.cc-switch` is never read or written ([../agent/ai_tools.md](../agent/ai_tools.md)). An account whose switch turns on is
+account's `~/.cc-switch` is never read or written ([../agent/ai_tools.md](../agent/ai_tools.md)). A tool whose row turns on is
 switched at the next state. While the served list is empty ("The served
 list"), the hub sends the setting as off, so every account is switched back;
-the stored setting and the device's key stay, and the next state after the
+the stored rows and the device's key stay, and the next state after the
 list holds a name switches the accounts back to the hub. Codeg's Claude Code and Codex
 entries are the ACP adapters `claude-agent-acp` and `codex-acp`, which read
-the same files cc-switch writes, so the setting covers Codeg's sessions
+the same files cc-switch writes, so the Claude Code and Codex rows cover Codeg's sessions
 ([../agent/modules/codeg.md](../agent/modules/codeg.md)).
 
 A desktop client on a managed machine leaves its AI page to the agent

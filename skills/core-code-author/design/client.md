@@ -531,8 +531,24 @@ the forward listens. The desktop controls:
 
 | Control | Enabled | Does |
 | --- | --- | --- |
-| **AI tools use this gateway** (a chip) | when the entry is not unhealthy, the hub is not disabled and no switch runs | job `ui.job.switching`: makes the entry's forward, reads this client's key with the `service` frame, and points Claude Code, Codex, Gemini and OpenCode at `http://127.0.0.1:<local-port>` with that key ([hub_components/ai.md](hub_components/ai.md)); one hub is the exit at a time, and only a chip the person turned on makes it so: with no chip turned on no hub is the exit; the chip of the other hub turns off in the same push, and its forward ends |
-| **Configure** | the same | opens the configuration dialog: a picker per tool for its model and, for Codex, its effort, each picker's first row `ui.gateway_default`; **Save** and **Cancel**; the dialog is the inline-form idiom with a dirty frame |
+| **AI tools use this gateway** (a chip) | when the entry is not unhealthy, the hub is not disabled and no switch runs | job `ui.job.switching`: makes the entry's forward, reads this client's key with the `service` frame, and points each tool whose row is on in **Configure** at `http://127.0.0.1:<local-port>` with that key ([hub_components/ai.md](hub_components/ai.md)); one hub is the exit at a time, and only a chip the person turned on makes it so: with no chip turned on no hub is the exit; the chip of the other hub turns off in the same push, and its forward ends |
+| **Configure** | the same | opens the configuration dialog, titled `ui.config_title` with the gateway's address beside it in mono: the AI tools block under the title `ui.ai_tools.coding_agent`, and **Cancel** and **Save** at its foot; **Save** keeps the rows and, while the chip is on, switches at once |
+
+The AI tools block is the panel's own block of an account's form
+([ui_behavior.md](ui_behavior.md), "The machine page"), drawn by the page's
+own code in the same shape, with one tab and no tab bar:
+
+| Part | Holds |
+| --- | --- |
+| The bar | **All on** and **All off**, ghost buttons at its right, turning every row of the list on or off |
+| The list | one row per tool of [agent/ai_tools.md](agent/ai_tools.md), "The tools", in that order: a switch, the tool's icon, its name, and while the row is on its pickers in two aligned columns, Claude Code's four slots, Codex's model and effort, every other tool's model, DeepSeek Harness none; each picker's first row `ui.gateway_default` |
+| Its height | eight rows, the rest scrolled inside the list's frame |
+
+| Rule | Reason |
+| --- | --- |
+| A tool the client holds no row for reads on for Claude Code, Codex, Gemini CLI and OpenCode, and off for every other tool. | A client of 0.6.4 pointed those four at the hub with one chip, and a new client's chip does what it did. |
+| A row turned off keeps its models, and the next **Save** with it on uses them again. | A person turns a tool off for a while; the models are the person's choice. |
+| The chip off switches every tool back; a row off with the chip on switches that tool back alone. | The chip says which hub is the exit, and a row says which tools follow it. |
 
 A model left at `ui.gateway_default` is the hub's default model, the
 `model` of the `ai` material of the `service` frame
@@ -558,7 +574,7 @@ resident checks at its start and each time it takes a state from a hub.
 
 | Rule | Reason |
 | --- | --- |
-| With the agent installed, the chip and **Configure** are disabled, with the reason `ui.reason.ai_managed` under the controls; the row, its address and its forward line still show. | The agent and the client would both write the provider `neutrino` into the same account's cc-switch store, with different endpoints. |
+| With the agent installed, the chip and **Configure** are disabled, with the reason `ui.reason.ai_managed` under the controls; the row, its address and its forward line still show. | The agent and the client would both write the provider `neutrino` into the same account's tools, with different endpoints. |
 | A client whose chip is on when it first sees the agent turns the chip off and runs its deactivation once, as a press of the chip would; the chip stays off and disabled from then on. | The person's tools go back to what they had, and the agent's setting is the one that points them at the hub afterwards. |
 | `nclient ai set` exits with `ai_tools_managed`, the code worded as the reason is; `nclient ai show` still answers. | The command line is the same switch as the chip. |
 
