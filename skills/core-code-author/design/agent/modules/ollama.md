@@ -79,7 +79,8 @@ sends it down `package {module: ollama, artifact, digest}`.
 | A version switch on Linux unpacks the new archive in a staging directory and replaces `ollama/` in one rename while the server is stopped, as an install does; the old files are gone once the rename took. | The engine stages archive kinds alone, and a `tar_zst` artifact is the module's to place. |
 | The macOS entry names `min_version` 14. | Ollama's floor is macOS 14, above the agent's 13 ([../../min_support.md](../../min_support.md)). |
 | No entry names the ROCm archive. | An AMD GPU runs on the main archive through Vulkan, and the ROCm archive adds 1 GB to every Linux install. |
-| Each archive passes through the hub's cache under its 2 GiB limit: 1.55 GB on Linux amd64, 1.60 GB on arm64, 1.62 GB on Windows and 186 MB on macOS for 0.40.16. | The cache refuses a larger file `module_fetch_too_large`. |
+| Each archive passes through the hub's cache under its 2 GiB limit: 1.68 GB on Linux amd64, 1.74 GB on arm64, 1.74 GB on Windows and 191 MB on macOS for 0.40.21. | The cache refuses a larger file `module_fetch_too_large`. |
+| The tested version is one SourceForge's mirror still holds. | The mirror keeps the newest releases alone: on 2026-12-09 it held 0.40.17 to 0.40.21, and the tested 0.40.16 answered 404, so it downloaded from GitHub alone (R237). |
 
 **A person's own Ollama never runs beside the module's**
 ([../../agent.md](../../agent.md), "Parallel, never take over"). Ollama is a
