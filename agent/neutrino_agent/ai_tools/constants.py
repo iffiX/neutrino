@@ -106,7 +106,7 @@ AI_TOOLS_APP_KEPT_FILES = {
     "claude": ("settings.json",),
     "claude_desktop": (
         AI_TOOLS_CLAUDE_DESKTOP_PROFILE,
-        "Claude-3p/configLibrary/_meta.json",
+        "Claude-3p/configLibrary/_meta.json",  # scan: allow
         "Claude-3p/claude_desktop_config.json",
         "Claude/claude_desktop_config.json",
     ),
