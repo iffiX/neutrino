@@ -541,7 +541,6 @@ button.view_tab.on { border-bottom-color: var(--color-accent); color: var(--colo
 /* The test's summary: thirteen columns, held narrow enough for the window. */
 .test_results > .table_wrap th, .test_results > .table_wrap td { padding-right: 6px;
                                                                  padding-left: 6px; }
-.test_results > .table_wrap th { white-space: normal; }
 .result, .fit { display: inline-flex; gap: 6px; align-items: center; }
 .fit small { color: var(--color-text-faint); font-family: var(--font-mono);
              font-size: 11px; }
