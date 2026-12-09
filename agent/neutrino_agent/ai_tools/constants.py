@@ -5,26 +5,60 @@
 AI_TOOLS_PROVIDER_ID = "neutrino"
 AI_TOOLS_PROVIDER_NAME = "Neutrino Hub"
 
-# The tools cc-switch can point at the hub, and where each keeps the file
-# that switching replaces, below the account's home.
-AI_TOOLS_APPS = ("claude", "codex", "gemini", "opencode")
-AI_TOOLS_APP_FILES = {
-    "claude": (".claude", "settings.json"),
-    "codex": (".codex", "config.toml"),
-    "gemini": (".gemini", ".env"),
-    "opencode": (".config", "opencode", "opencode.json"),
-}
-# cc-switch's own name of a tool, where it differs from the tool's name here.
-AI_TOOLS_CC_SWITCH_APPS = {"opencode": "open-code"}
-# The tools cc-switch adds the hub to beside the account's own providers,
-# with no provider current: no adoption step but the list, the provider
-# given whole as ``--config``.
-AI_TOOLS_ADDITIVE_APPS = ("opencode",)
+# The tools cc-switch points at the hub for an account, by the key the
+# state names each with, in cc-switch's own order. DeepSeek Harness is the
+# module's own (modules/dsh.md, "The gateway").
+AI_TOOLS_APPS = (
+    "claude",
+    "claude_desktop",
+    "codex",
+    "gemini",
+    "grokbuild",
+    "opencode",
+    "openclaw",
+    "hermes",
+    "pi",
+    "mcode",
+    "kimi",
+    "agy",
+    "omp",
+    "copilot",
+    "workbuddy",
+    "codebuddy",
+    "zcode",
+    "qoder",
+)
+# cc-switch's own name of a tool, where it differs from the tool's key.
+AI_TOOLS_CC_SWITCH_APPS = {"claude_desktop": "claude-desktop"}
+# The tools with one current provider in cc-switch; every other tool keeps
+# the hub's provider beside the account's own, with none current, and is
+# given no adoption step beside the list.
+AI_TOOLS_SWITCHING_APPS = (
+    "claude",
+    "claude_desktop",
+    "codex",
+    "gemini",
+    "grokbuild",
+    "agy",
+)
+# The tools whose live MCP servers and shared settings go into cc-switch's
+# stores before the hub is first made current.
+AI_TOOLS_COMMON_APPS = ("claude", "codex", "gemini")
+# The tools whose provider is given whole as ``--config``.
+AI_TOOLS_CONFIG_APPS = ("opencode",)
 # OpenCode's provider package for an endpoint of the OpenAI API.
 AI_TOOLS_OPENCODE_NPM = "@ai-sdk/openai-compatible"
-# OpenCode's top-level key naming the model it starts on, as
-# ``<provider>/<model>``. cc-switch writes none.
-AI_TOOLS_OPENCODE_MODEL_KEY = "model"
+# The top-level key a tool's file names the model it starts on with, which
+# cc-switch writes for none of the tools here: each tool's file below its
+# directory, and the tools whose value is the hub's entry rather than
+# ``<provider>/<model>``.
+AI_TOOLS_MODEL_KEY = "model"
+AI_TOOLS_MODEL_FILES = {
+    "opencode": "opencode.json",
+    "copilot": "settings.json",
+    "codebuddy": "settings.json",
+}
+AI_TOOLS_MODEL_ENTRY_APPS = ("codebuddy",)
 # The key of the hub's model in OpenCode's provider holding its window and
 # its longest answer, ``{context, output}``, kept in the record's ``added``
 # under the same name; and the most ``output`` a model that states no
@@ -34,28 +68,86 @@ AI_TOOLS_OPENCODE_OUTPUT_MAX = 32000
 # OpenCode's copy of its file from before it moves TUI settings into
 # ``tui.json``, beside the file.
 AI_TOOLS_OPENCODE_MIGRATION_BACKUP = "opencode.json.tui-migration.bak"
-# The directory cc-switch writes a tool's files into only once it is there,
-# and every file a switch may write in it, below the account's home: what
-# is kept aside before the first switch and put back after the switch back.
+# Each tool's directory below the account's home, where a system's own
+# place differs, and every file a switch may write below it: what is kept
+# aside before the first switch and put back after the switch back. The
+# first file is the one read back naming the hub.
 AI_TOOLS_APP_DIRS = {
     "claude": (".claude",),
+    "claude_desktop": (".config",),
     "codex": (".codex",),
     "gemini": (".gemini",),
+    "grokbuild": (".grok",),
     "opencode": (".config", "opencode"),
+    "openclaw": (".openclaw",),
+    "hermes": (".hermes",),
+    "pi": (".pi", "agent"),
+    "mcode": (".minimax",),
+    "kimi": (".kimi-code",),
+    "agy": (".gemini", "config"),
+    "omp": (".omp", "agent"),
+    "copilot": (".copilot",),
+    "workbuddy": (".workbuddy",),
+    "codebuddy": (".codebuddy",),
+    "zcode": (".zcode", "v2"),
+    "qoder": (".qoder",),
 }
+AI_TOOLS_APP_DIRS_BY_OS = {
+    "darwin": {"claude_desktop": ("Library", "Application Support")},
+    "windows": {
+        "claude_desktop": ("AppData", "Local"),
+        "hermes": ("AppData", "Local", "hermes"),
+    },
+}
+AI_TOOLS_CLAUDE_DESKTOP_PROFILE = (
+    "Claude-3p/configLibrary/00000000-0000-4000-8000-000000157210.json"
+)
 AI_TOOLS_APP_KEPT_FILES = {
     "claude": ("settings.json",),
+    "claude_desktop": (
+        AI_TOOLS_CLAUDE_DESKTOP_PROFILE,
+        "Claude-3p/configLibrary/_meta.json",
+        "Claude-3p/claude_desktop_config.json",
+        "Claude/claude_desktop_config.json",
+    ),
     "codex": ("config.toml", "auth.json"),
     "gemini": (".env", "settings.json"),
+    "grokbuild": ("config.toml",),
     "opencode": ("opencode.json",),
+    "openclaw": ("openclaw.json",),
+    "hermes": ("config.yaml",),
+    "pi": ("models.json",),
+    "mcode": ("config.yaml",),
+    "kimi": ("config.toml",),
+    "agy": ("config.json",),
+    "omp": ("models.yml",),
+    "copilot": ("providers.json", "settings.json"),
+    "workbuddy": ("models.json",),
+    "codebuddy": ("models.json", "settings.json"),
+    "zcode": ("provider_config.json",),
+    "qoder": ("settings.json",),
 }
 # The files of a tool that hold the gateway key once it is switched, and
 # the mode each is left with: the account alone reads and writes it.
 AI_TOOLS_APP_KEY_FILES = {
     "claude": ("settings.json",),
-    "codex": ("auth.json",),
+    "claude_desktop": (AI_TOOLS_CLAUDE_DESKTOP_PROFILE,),
+    "codex": ("config.toml",),
     "gemini": (".env",),
+    "grokbuild": ("config.toml",),
     "opencode": ("opencode.json",),
+    "openclaw": ("openclaw.json",),
+    "hermes": ("config.yaml",),
+    "pi": ("models.json",),
+    "mcode": ("config.yaml",),
+    "kimi": ("config.toml",),
+    "agy": ("config.json",),
+    "omp": ("models.yml",),
+    "copilot": ("providers.json",),
+    "workbuddy": ("models.json",),
+    "codebuddy": ("models.json",),
+    "zcode": ("provider_config.json",),
+    "qoder": ("settings.json",),
 }
 AI_TOOLS_KEY_FILE_MODE = 0o600
 
@@ -77,10 +169,10 @@ AI_TOOLS_CODEX_WINDOW_KEY = "model_context_window"
 AI_TOOLS_CLAUDE_WINDOW_VARIABLE = "CLAUDE_CODE_MAX_CONTEXT_TOKENS"
 AI_TOOLS_CLAUDE_WINDOW_KEY = "max_context_tokens"
 AI_TOOLS_CLAUDE_OWN_PREFIX = "claude-"
-# Codex asks for ``<base>/responses`` and OpenCode for
-# ``<base>/chat/completions``; the gateway serves both under ``/v1``. Claude
-# Code and Gemini add their own versioned paths.
-AI_TOOLS_ENDPOINT_SUFFIXES = {"codex": "/v1", "opencode": "/v1"}
+# The gateway serves the OpenAI API under ``/v1``; these tools speak
+# Anthropic's or Google's protocol at the address itself.
+AI_TOOLS_ENDPOINT_SUFFIX = "/v1"
+AI_TOOLS_BARE_ENDPOINT_APPS = ("claude", "claude_desktop", "gemini", "agy")
 # The keys cc-switch's common snippet would carry from a tool's own file
 # that belong to the provider, not to the person.
 AI_TOOLS_COMMON_OWN_KEYS = {
@@ -88,20 +180,26 @@ AI_TOOLS_COMMON_OWN_KEYS = {
     "codex": ("model",),
     "gemini": ("GEMINI_MODEL",),
 }
-# The provider cc-switch itself seeds for each tool, there to switch to when
-# nothing of the account's own was current before the hub.
+# The provider cc-switch itself seeds for each switching tool, there to
+# switch to when nothing of the account's own was current before the hub.
 AI_TOOLS_OFFICIAL_PROVIDERS = {
     "claude": "claude-official",
+    "claude_desktop": "claude-desktop-official",
     "codex": "codex-official",
     "gemini": "gemini-official",
+    "grokbuild": "grokbuild-official",
 }
-# What cc-switch asks before deleting a provider, and the answer.
-AI_TOOLS_DELETE_PROMPT = "(y/N)"
-AI_TOOLS_DELETE_ANSWER = "y\n"
-# What cc-switch draws its provider table with.
-AI_TOOLS_TABLE_SEPARATOR = "┆"
-# How long one cc-switch call may take, and how much of a console's or a
-# refusal's words a code's detail carries.
+# cc-switch's flags: the lists read as JSON, and the delete with no question.
+AI_TOOLS_JSON_FLAG = "--json"
+AI_TOOLS_DELETE_FLAG = "--yes"
+# The settings a store of the agent's own is given before any other run,
+# once, while it holds no settings file: English messages, and Qoder
+# CLI's global edition, which the desktop leaves for the China one
+# without a language.
+AI_TOOLS_STORE_SETTINGS_NAME = "settings.json"
+AI_TOOLS_STORE_SETTINGS = (("language", "en"), ("qoder-edition", "global"))
+# How long one cc-switch call may take, and how much of a refusal's words a
+# code's detail carries.
 AI_TOOLS_COMMAND_TIMEOUT_S = 120
 AI_TOOLS_WORDS_LIMIT = 200
 AI_TOOLS_DETAIL_LIMIT = 300

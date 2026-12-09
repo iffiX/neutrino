@@ -203,7 +203,7 @@ class AiToolsAccountSession:
         self._platform = platform
         self._binary = binary
         self._password = password
-        self._os_name = platform.os_name
+        self.os_name = platform.os_name
         self._is_windows = platform.os_name == "windows"
         # Whether cc-switch runs on the store in the account's Neutrino tree;
         # a tool switched before that store existed is switched back in the
@@ -244,41 +244,6 @@ class AiToolsAccountSession:
                 result.returncode, command, output=result.stdout, stderr=result.stderr
             )
         return result.stdout or ""
-
-    def cc_answering(
-        self, arguments: list, app: str, *, prompt: str, answer: str
-    ) -> str:
-        """Run cc-switch as the account on a terminal of its own, answering its question.
-
-        Args:
-            arguments: Arguments after the app selector.
-            app: Which tool's configuration to act on.
-            prompt: The question's text.
-            answer: The answer, newline included.
-
-        Returns:
-            What the terminal drew.
-
-        Raises:
-            ToolSwitchError: When no terminal can be made or it cannot run
-                as the account.
-        """
-        command = [self._binary, "--app", cc_switch_app(app)] + list(arguments)
-        try:
-            _code, printed = self._platform.run_as_account_answering(
-                self.account,
-                command,
-                prompt=prompt,
-                answer=answer,
-                timeout_s=AI_TOOLS_COMMAND_TIMEOUT_S,
-                password=self._password,
-                environment=self._store_environment(),
-            )
-        except ModuleApplyError as error:
-            raise self._refused(error) from error
-        except (PlatformUnsupportedError, OSError) as error:
-            raise self.failure(f"could not answer cc-switch: {error}") from error
-        return str(printed or "")
 
     def read_text(self, path: str) -> str:
         """One file of the account's, read as the account; empty when absent."""
@@ -392,6 +357,10 @@ class AiToolsAccountSession:
         """cc-switch's store for the agent's runs, in the account's Neutrino tree."""
         return self._join(self._payload_dirs()[0], AI_TOOLS_STORE_NAME)
 
+    def store_file(self, name: str) -> str:
+        """One file of cc-switch's store for the agent's runs."""
+        return self._join(self.store_path(), name)
+
     def prepare_store(self) -> None:
         """Make cc-switch's store as the account, the account's alone.
 
@@ -433,7 +402,7 @@ class AiToolsAccountSession:
 
     def _payload_dirs(self) -> list:
         """The payload's tree in the account's home, deepest directory first."""
-        key = self._os_name if self._os_name in AI_TOOLS_PAYLOAD_TREE else "linux"
+        key = self.os_name if self.os_name in AI_TOOLS_PAYLOAD_TREE else "linux"
         base = AI_TOOLS_PAYLOAD_BASE[key]
         tree = AI_TOOLS_PAYLOAD_TREE[key]
         return [self.path(*base, *tree[:depth]) for depth in range(len(tree), 0, -1)]

@@ -51,7 +51,6 @@ from neutrino_agent.modules.samba.constants import (
     SAMBA_DARWIN_PF_RULES_NAME,
 )
 from neutrino_agent.modules.samba.darwin_applier import SambaDarwinApplier
-from neutrino_agent.platforms.answered_run import run_on_pty
 from neutrino_agent.platforms.base import (
     AgentPlatform,
     is_added_name,
@@ -479,49 +478,6 @@ class DarwinPlatform(AgentPlatform):
             KeyError: When the account database has no such account.
         """
         return list(argv), self._account_process(account)
-
-    def run_as_account_answering(
-        self,
-        account: str,
-        argv: list,
-        *,
-        prompt: str,
-        answer: str,
-        timeout_s: int = AGENT_STEP_DOWN_TIMEOUT_S,
-        password: str = "",
-        environment: "dict | None" = None,
-    ) -> tuple:
-        """Run a process as an account on a pseudo-terminal, answering one question.
-
-        Args:
-            account: The account.
-            argv: Argument vector.
-            prompt: The text the answer follows.
-            answer: The keystrokes to send, newline included.
-            timeout_s: How long to wait.
-            password: Unused here; Windows needs it.
-            environment: Variables set for the process beside the account's
-                own; None sets none.
-
-        Returns:
-            ``(returncode, output)``; 127 when it could not start.
-
-        Raises:
-            KeyError: When the account database has no such account.
-        """
-        extra = self._account_process(account)
-        if environment:
-            extra["env"] = dict(extra["env"], **environment)
-        return run_on_pty(
-            list(argv),
-            prompt=prompt,
-            answer=answer,
-            timeout_s=timeout_s,
-            env=extra["env"],
-            cwd=extra["cwd"],
-            user=extra["user"],
-            group=extra["group"],
-        )
 
     def control_socket_path(self) -> str:
         """Where the agent's control socket lives on a Mac.

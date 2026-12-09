@@ -243,24 +243,15 @@ AGENT_KILL_PROTECTED_PIDS = frozenset({0, 1, 4})
 
 # How long a stepped-down account command may take.
 AGENT_STEP_DOWN_TIMEOUT_S = 120
-# A program answered on a terminal of its own: how long its question may
-# take to show, how long its exit is waited for after the terminal ends, and
-# how much one read takes.
-AGENT_ANSWER_PROMPT_TIMEOUT_S = 10
-AGENT_ANSWER_EXIT_TIMEOUT_S = 5
-AGENT_ANSWER_READ_BYTES = 4096
 # Windows runs a command as an account in a one-shot scheduled task: the
 # task's name prefix, the directory under the state root that holds each
-# account's script, input and output, how often the end is looked for, and
-# the verb of the agent's own program that answers a question on a pseudo
-# console inside such a task.
+# account's script, input and output, and how often the end is looked for.
 AGENT_RUN_AS_TASK_PREFIX = "neutrino_run_as_"
 AGENT_RUN_AS_DIR_NAME = "run_as"
 # The folder under an account's one-shot task folder that its run writes
 # its output and its exit code into, made afresh for each run.
 AGENT_RUN_AS_ENDS_DIR_NAME = "out"
 AGENT_RUN_AS_POLL_S = 0.5
-AGENT_ANSWER_VERB = "answer"
 # The least time a command run as an account on Windows is waited for, and
 # its one-shot task's time limit with it.
 AGENT_RUN_AS_TIMEOUT_MIN_S = 600

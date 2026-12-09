@@ -1,8 +1,7 @@
 """Reaching an account: cc-switch and the account's own files, as the account.
 
 What these pin: cc-switch runs as the account with the app selector first;
-a refusal is the command's own error and its words; the delete is answered
-on a terminal with the client's prompt and answer; on Linux and macOS a
+a refusal is the command's own error and its words; on Linux and macOS a
 file is read with ``cat``, tested with ``test -f``, written by ``sh`` from
 standard input and removed with ``rm -f``; on Windows each is a step of the
 agent's own code run while the thread acts as the account, and the steps do
@@ -35,7 +34,6 @@ class RecordingPlatform:
         self.os_name = os_name
         self.runs: list = []
         self.steps: list = []
-        self.answered: list = []
         self.step_answer = None
         self._result = (code, out, err)
         self._refusal = refusal
@@ -70,23 +68,6 @@ class RecordingPlatform:
             raise self._refusal
         return self.step_answer
 
-    def run_as_account_answering(
-        self,
-        account,
-        argv,
-        *,
-        prompt,
-        answer,
-        timeout_s=0,
-        password="",
-        environment=None,
-    ):
-        self.answered.append((account, list(argv), prompt, answer, password))
-        self.answered_environment = environment
-        if self._refusal is not None:
-            raise self._refusal
-        return 0, "drawn"
-
 
 def session_on(platform, home="/home/ann", password=""):
     return AiToolsAccountSession(
@@ -114,13 +95,13 @@ def test_cc_switch_runs_as_the_account_with_the_app_first():
     ]
 
 
-def test_opencode_is_named_to_cc_switch_by_its_own_name():
+def test_claude_desktop_is_named_to_cc_switch_by_its_own_name():
     platform = RecordingPlatform(out="listed")
 
-    session_on(platform).cc(["provider", "list"], "opencode")
+    session_on(platform).cc(["provider", "list"], "claude_desktop")
 
     (run,) = platform.runs
-    assert run["argv"][1:3] == ["--app", "open-code"]
+    assert run["argv"][1:3] == ["--app", "claude-desktop"]
 
 
 def test_a_refusal_is_the_command_s_own_error_unless_unchecked():
@@ -131,32 +112,6 @@ def test_a_refusal_is_the_command_s_own_error_unless_unchecked():
         session.cc(["use", "x"], "claude")
     assert caught.value.stderr == "no store"
     assert session.cc(["use", "x"], "claude", is_checked=False) == ""
-
-
-def test_the_delete_is_answered_on_a_terminal_as_the_account():
-    platform = RecordingPlatform("windows")
-
-    printed = session_on(platform, "C:\\Users\\ann", "pw").cc_answering(
-        ["provider", "delete", "neutrino"], "claude", prompt="(y/N)", answer="y\n"
-    )
-
-    assert printed == "drawn"
-    assert platform.answered == [
-        (
-            "ann",
-            [
-                "/opt/neutrino/agent/bin/cc-switch",
-                "--app",
-                "claude",
-                "provider",
-                "delete",
-                "neutrino",
-            ],
-            "(y/N)",
-            "y\n",
-            "pw",
-        )
-    ]
 
 
 def test_posix_files_are_reached_with_the_system_s_own_tools():
@@ -495,15 +450,12 @@ def test_cc_switch_runs_on_the_store_in_the_account_s_neutrino_tree():
     session = session_on(platform)
 
     session.cc(["provider", "list"], "claude")
-    session.cc_answering(
-        ["provider", "delete", "neutrino"], "claude", prompt="(y/N)", answer="y\n"
-    )
     session.is_own_store = False
     session.cc(["provider", "list"], "claude")
 
     assert session.store_path() == STORE
+    assert session.store_file("settings.json") == STORE + "/settings.json"
     assert platform.runs[0]["environment"] == {"CC_SWITCH_CONFIG_DIR": STORE}
-    assert platform.answered_environment == {"CC_SWITCH_CONFIG_DIR": STORE}
     assert platform.runs[1]["environment"] is None
 
 

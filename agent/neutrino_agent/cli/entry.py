@@ -9,7 +9,6 @@
     nagent run
     nagent service run
     nagent service uninstall [--yes]
-    nagent answer --prompt <text> --answer <keys> -- <program> [arguments]
     nagent step-down --uid <uid> --gid <gid> -- <program> [arguments]
 
 The shape is settled in ../../../docs/reference/nagent.md.
@@ -23,7 +22,6 @@ import sys
 
 from neutrino_agent import AGENT_VERSION
 from neutrino_agent.cli import (
-    answer,
     join,
     leave,
     run,
@@ -113,18 +111,6 @@ def main() -> int:
     uninstall_parser.add_argument(
         "--yes", action="store_true", help="remove without asking first"
     )
-    answer_parser = subparsers.add_parser(
-        "answer",
-        help="run a program on a terminal of its own and answer one question; "
-        "the agent runs it as an account",
-    )
-    answer_parser.add_argument("--prompt", required=True, help="the question's text")
-    answer_parser.add_argument(
-        "--answer", required=True, help="what to type before Enter"
-    )
-    answer_parser.add_argument(
-        "program", nargs=argparse.REMAINDER, help="-- then the program"
-    )
     step_down_parser = subparsers.add_parser(
         "step-down",
         help="drop to an account and run one program as it; the agent runs it "
@@ -156,13 +142,6 @@ def main() -> int:
         return run.main()
     if arguments.command == "sync":
         return sync.main()
-    if arguments.command == "answer":
-        program = list(arguments.program)
-        if program[:1] == ["--"]:
-            program = program[1:]
-        return answer.main(
-            prompt=arguments.prompt, answer=arguments.answer, argv=program
-        )
     if arguments.command == "step-down":
         program = list(arguments.program)
         if program[:1] == ["--"]:

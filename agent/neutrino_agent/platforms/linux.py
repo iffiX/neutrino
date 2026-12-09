@@ -40,7 +40,6 @@ from neutrino_agent.core.metrics import (
     read_nvidia_gpus,
 )
 from neutrino_agent.modules.shared.system_package import run_package_manager
-from neutrino_agent.platforms.answered_run import run_on_pty
 from neutrino_agent.platforms.base import (
     AgentPlatform,
     is_added_name,
@@ -279,47 +278,6 @@ class LinuxPlatform(AgentPlatform):
         if os.geteuid() == 0:
             command = ["runuser", "-u", account, "--"] + command
         return command, {"cwd": entry.pw_dir, "env": self._account_env(account)}
-
-    def run_as_account_answering(
-        self,
-        account: str,
-        argv: list,
-        *,
-        prompt: str,
-        answer: str,
-        timeout_s: int = AGENT_STEP_DOWN_TIMEOUT_S,
-        password: str = "",
-        environment: "dict | None" = None,
-    ) -> tuple:
-        """Run a process as an account on a pseudo-terminal, answering one question.
-
-        Args:
-            account: The account.
-            argv: Argument vector.
-            prompt: The text the answer follows.
-            answer: The keystrokes to send, newline included.
-            timeout_s: How long to wait.
-            password: Unused here; Windows needs it.
-            environment: Variables set for the process beside the account's
-                own; None sets none.
-
-        Returns:
-            ``(returncode, output)``; 127 when it could not start.
-
-        Raises:
-            PlatformUnsupportedError: Where this interpreter has no
-                pseudo-terminal.
-        """
-        command = list(argv)
-        env = None
-        if account and os.geteuid() == 0:
-            command = ["runuser", "-u", account, "--"] + command
-            env = self._account_env(account)
-        if environment:
-            env = dict(env if env is not None else os.environ, **environment)
-        return run_on_pty(
-            command, prompt=prompt, answer=answer, timeout_s=timeout_s, env=env
-        )
 
     def install_system_packages(self, names: list) -> str:
         """Install packages by name with apt, pacman, dnf or yum.

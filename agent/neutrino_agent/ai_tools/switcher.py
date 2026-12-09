@@ -7,38 +7,27 @@ switch back. What differs is only where things are done: cc-switch and every
 file of the account's are reached as the account, and the records are kept
 under the agent's state root, root's own, never in the account's home.
 
-Before the hub is ever made current for a tool, cc-switch is handed what the
-account already had: listing takes a configuration it has never seen into
-its store, the live MCP servers go into its MCP store, and the settings that
-belong to no provider go into its common snippet, unless one is set. That
-adoption happens once per tool and is recorded; every activation after it is
-add and use, and none at all when nothing changed. The provider that was
-current beforehand is remembered; switching back makes it current again and
-deletes the hub's entry. Every file of the tool's that a switch may write
-is kept in the record as it was before the first switch, or as absent, and
-the switch back puts each back as it was, byte for byte: a file that was
-there gets its own text again, one that was absent is taken away, and a
-tool directory the switch had to make is taken away once it is empty.
-cc-switch writes a tool's files only into a directory that is there, so
-the switch makes it, as the account, for a tool that has none. A switch
-back that cannot run cc-switch is a failure, and the records stay.
+Each tool of the state's ``tool_configs`` is switched on its own, and each
+tool with a record that the state no longer names is switched back. Before
+the hub is ever made current for Claude Code, Codex or Gemini CLI,
+cc-switch is handed what the account already had: listing takes a
+configuration it has never seen into its store, the live MCP servers go
+into its MCP store, and the settings that belong to no provider go into its
+common snippet, unless one is set. Every other tool takes the list alone.
+The provider that was current beforehand is remembered. Every file of the
+tool's that a switch may write is kept in the record as it was before the
+first switch, or as absent, and the switch back puts each back as it was,
+byte for byte, before and after it deletes the hub's provider.
 
-OpenCode is additive: cc-switch adds the hub's provider to its file beside
-the account's own and keeps no provider current, so its adoption is the
-list alone, its provider goes in whole as ``--config``, and the hub is
-current while cc-switch lists its provider. Its top-level ``model`` is
-written after the switch when the file names none, and the record keeps it.
-The switch back takes away OpenCode's migration backup holding the hub's
-provider.
-
-Activation is all or nothing: a tool that refuses has itself, once its
-record was started, and every tool switched before it put back, and the
-refusal is the answer. Codex's reasoning effort and its
-``model_context_window`` have no flag in cc-switch and are settled into
-``config.toml`` after the switch, and so is Claude Code's
+A switching tool has one current provider in cc-switch; an additive tool
+keeps the hub's provider beside the account's own, and the hub stands for
+it while cc-switch lists that provider. OpenCode's provider goes in whole
+as ``--config``. OpenCode's, Copilot CLI's and CodeBuddy Code's top-level
+``model`` is written after the switch when the file names none, and the
+record keeps it. Codex's reasoning effort and its ``model_context_window``
+are settled into ``config.toml`` after the switch, and so is Claude Code's
 ``CLAUDE_CODE_MAX_CONTEXT_TOKENS`` into the ``env`` of ``settings.json``
 while a slot names a model whose name does not start with ``claude-``.
-OpenCode's ``limit`` goes in with its provider.
 
 Not pure: runs cc-switch as the account and writes the records.
 """
@@ -55,13 +44,12 @@ import subprocess
 import tempfile
 
 from neutrino_agent.ai_tools.constants import (
-    AI_TOOLS_ADDITIVE_APPS,
     AI_TOOLS_APP_DIRS,
-    AI_TOOLS_APP_FILES,
+    AI_TOOLS_APP_DIRS_BY_OS,
     AI_TOOLS_APP_KEPT_FILES,
     AI_TOOLS_APP_KEY_FILES,
-    AI_TOOLS_KEY_FILE_MODE,
     AI_TOOLS_APPS,
+    AI_TOOLS_BARE_ENDPOINT_APPS,
     AI_TOOLS_CLAUDE_OWN_PREFIX,
     AI_TOOLS_CLAUDE_SLOT_FLAGS,
     AI_TOOLS_CLAUDE_WINDOW_KEY,
@@ -69,21 +57,28 @@ from neutrino_agent.ai_tools.constants import (
     AI_TOOLS_CODE_SWITCH_FAILED,
     AI_TOOLS_CODEX_EFFORT_KEY,
     AI_TOOLS_CODEX_WINDOW_KEY,
+    AI_TOOLS_COMMON_APPS,
     AI_TOOLS_COMMON_OWN_KEYS,
-    AI_TOOLS_DELETE_ANSWER,
-    AI_TOOLS_DELETE_PROMPT,
-    AI_TOOLS_ENDPOINT_SUFFIXES,
+    AI_TOOLS_CONFIG_APPS,
+    AI_TOOLS_DELETE_FLAG,
+    AI_TOOLS_ENDPOINT_SUFFIX,
+    AI_TOOLS_JSON_FLAG,
     AI_TOOLS_KEY_DIGEST_CHARS,
+    AI_TOOLS_KEY_FILE_MODE,
+    AI_TOOLS_MODEL_ENTRY_APPS,
+    AI_TOOLS_MODEL_FILES,
+    AI_TOOLS_MODEL_KEY,
     AI_TOOLS_OFFICIAL_PROVIDERS,
     AI_TOOLS_OPENCODE_LIMIT_KEY,
     AI_TOOLS_OPENCODE_MIGRATION_BACKUP,
-    AI_TOOLS_OPENCODE_MODEL_KEY,
     AI_TOOLS_OPENCODE_NPM,
     AI_TOOLS_OPENCODE_OUTPUT_MAX,
     AI_TOOLS_PROVIDER_ID,
     AI_TOOLS_PROVIDER_NAME,
     AI_TOOLS_RECORD_SUFFIX,
-    AI_TOOLS_TABLE_SEPARATOR,
+    AI_TOOLS_STORE_SETTINGS,
+    AI_TOOLS_STORE_SETTINGS_NAME,
+    AI_TOOLS_SWITCHING_APPS,
     AI_TOOLS_WORDS_LIMIT,
 )
 from neutrino_agent.exceptions import ToolSwitchError
@@ -93,19 +88,24 @@ from neutrino_agent.modules.comfyui.mcp_entries import (
     entry_in,
     without_entry,
 )
-from neutrino_agent.platforms.answered_run import plain_text
 
 
 def endpoint_for(app: str, base_url: str) -> str:
     """The hub's endpoint as one tool's provider must carry it."""
-    return base_url.rstrip("/") + AI_TOOLS_ENDPOINT_SUFFIXES.get(app, "")
+    suffix = "" if app in AI_TOOLS_BARE_ENDPOINT_APPS else AI_TOOLS_ENDPOINT_SUFFIX
+    return base_url.rstrip("/") + suffix
+
+
+def app_dir(app: str, os_name: str) -> tuple:
+    """One tool's directory below the account's home, as the system places it."""
+    return AI_TOOLS_APP_DIRS_BY_OS.get(os_name, {}).get(app) or AI_TOOLS_APP_DIRS[app]
 
 
 def model_flags(app: str, config: dict) -> list:
     """The provider-add flags carrying the chosen models.
 
     Args:
-        app: Which tool, in cc-switch's vocabulary.
+        app: Which tool.
         config: The tool's choices.
 
     Returns:
@@ -209,21 +209,28 @@ def opencode_limit_of(text: str, model: str) -> dict:
     return limit if isinstance(limit, dict) else {}
 
 
-def opencode_model(config: dict) -> str:
-    """OpenCode's top-level ``model`` naming the tool's model in the hub's provider.
+def default_model(app: str, config: dict) -> str:
+    """The top-level ``model`` a tool is to start on.
 
     Args:
+        app: Which tool.
         config: The tool's choices.
 
     Returns:
-        ``neutrino/<model>``, empty when the tool has no model.
+        ``neutrino/<model>``, or ``neutrino`` for CodeBuddy Code, whose
+        ``models.json`` entry is the hub's; empty for a tool that gets none
+        and for no model.
     """
     model = str(config.get("model", "") or "")
-    return f"{AI_TOOLS_PROVIDER_ID}/{model}" if model else ""
+    if app not in AI_TOOLS_MODEL_FILES or not model:
+        return ""
+    if app in AI_TOOLS_MODEL_ENTRY_APPS:
+        return AI_TOOLS_PROVIDER_ID
+    return f"{AI_TOOLS_PROVIDER_ID}/{model}"
 
 
-def with_opencode_model(text: str, model: str, written: str) -> "tuple[str, str]":
-    """OpenCode's file with its top-level ``model`` set to the hub's model.
+def with_default_model(text: str, model: str, written: str) -> "tuple[str, str]":
+    """A tool's JSON file with its top-level ``model`` set to the hub's model.
 
     A ``model`` the file names other than ``written`` is the account's own and
     stays. The one written before follows ``model``, and goes when it is empty.
@@ -243,16 +250,16 @@ def with_opencode_model(text: str, model: str, written: str) -> "tuple[str, str]
         return text, ""
     if not isinstance(document, dict):
         return text, ""
-    current = document.get(AI_TOOLS_OPENCODE_MODEL_KEY)
-    if AI_TOOLS_OPENCODE_MODEL_KEY in document and (not written or current != written):
+    current = document.get(AI_TOOLS_MODEL_KEY)
+    if AI_TOOLS_MODEL_KEY in document and (not written or current != written):
         return text, ""
     if current == model or (current is None and not model):
         return text, model
     if model:
-        document[AI_TOOLS_OPENCODE_MODEL_KEY] = model
+        document[AI_TOOLS_MODEL_KEY] = model
     else:
-        document.pop(AI_TOOLS_OPENCODE_MODEL_KEY, None)
-    ending = "\n" if text.endswith("\n") else ""
+        document.pop(AI_TOOLS_MODEL_KEY, None)
+    ending = "\n" if text.endswith("\n") or not text else ""
     return json.dumps(document, indent=2, ensure_ascii=False) + ending, model
 
 
@@ -279,7 +286,7 @@ def tool_window(app: str, config: dict, lengths: "dict | None") -> int:
     """The context length a tool with one number is given.
 
     Args:
-        app: Which tool, in cc-switch's vocabulary.
+        app: Which tool.
         config: The tool's choices.
         lengths: Each model's ``{context_length, input_limit,
             output_limit}``; None names none.
@@ -364,7 +371,7 @@ def wanted(
     """What the hub's provider should carry, as the record remembers it.
 
     Args:
-        app: Which tool, in cc-switch's vocabulary.
+        app: Which tool.
         base_url: The gateway's endpoint.
         api_key: The device's gateway key.
         config: The tool's choices.
@@ -374,8 +381,9 @@ def wanted(
     Returns:
         The endpoint, a digest of the key, the flags, Codex's effort and
         ``model_context_window``, Claude Code's ``max_context_tokens``, 0
-        for none, and OpenCode's top-level ``model`` and ``limit``, empty
-        for none; the key itself is never written down.
+        for none, the top-level ``model`` of a tool that gets one and
+        OpenCode's ``limit``, empty for none; the key itself is never
+        written down.
     """
     settings = {
         "base_url": endpoint_for(app, base_url),
@@ -393,8 +401,9 @@ def wanted(
         settings[AI_TOOLS_CODEX_WINDOW_KEY] = tool_window(app, config, lengths)
     if app == "claude":
         settings[AI_TOOLS_CLAUDE_WINDOW_KEY] = tool_window(app, config, lengths)
+    if app in AI_TOOLS_MODEL_FILES:
+        settings[AI_TOOLS_MODEL_KEY] = default_model(app, config)
     if app == "opencode":
-        settings[AI_TOOLS_OPENCODE_MODEL_KEY] = opencode_model(config)
         settings[AI_TOOLS_OPENCODE_LIMIT_KEY] = opencode_limit(config, lengths)
     return settings
 
@@ -413,7 +422,7 @@ def without_own_keys(app: str, snippet: str) -> str:
     """A common snippet with the provider's own keys taken out.
 
     Args:
-        app: Which tool, in cc-switch's vocabulary.
+        app: Which tool.
         snippet: What cc-switch extracted, in the tool's snippet format.
 
     Returns:
@@ -480,19 +489,27 @@ def refusal_words(error: "subprocess.CalledProcessError") -> str:
     return output[-AI_TOOLS_WORDS_LIMIT:] or "cc-switch refused"
 
 
-def console_words(printed: str) -> str:
-    """The end of what a console printed, as words.
+def providers_of(printed: str) -> dict:
+    """cc-switch's provider list, read from its JSON.
 
     Args:
-        printed: The console's output, escape sequences included.
+        printed: What ``--json provider list`` printed.
 
     Returns:
-        Its last words with the sequences taken out and the whitespace
-        collapsed, or a note that nothing was printed.
+        Each provider's id to whether it is current; empty for anything
+        that is not a JSON list.
     """
-    text = plain_text(printed.encode("utf-8", "replace")).decode("utf-8", "replace")
-    words = " ".join(text.split())
-    return words[-AI_TOOLS_WORDS_LIMIT:] if words else "it printed nothing"
+    try:
+        rows = json.loads(printed or "[]")
+    except ValueError:
+        return {}
+    if not isinstance(rows, list):
+        return {}
+    return {
+        str(row.get("id", "")): row.get("isCurrent") is True
+        for row in rows
+        if isinstance(row, dict) and row.get("id")
+    }
 
 
 def _count(value) -> int:
@@ -514,6 +531,7 @@ class AiToolsAccountSwitcher:
         """
         self._session = session
         self._record_dir = record_dir
+        self._os_name = session.os_name
 
     def is_current(
         self,
@@ -523,12 +541,12 @@ class AiToolsAccountSwitcher:
         tool_configs: dict,
         context_lengths: "dict | None" = None,
     ) -> bool:
-        """Whether every tool's record already carries the wanted settings.
+        """Whether every tool named carries the wanted settings and no other tool has a record.
 
         Args:
             base_url: The gateway's endpoint.
             api_key: The device's gateway key.
-            tool_configs: Each tool's choices.
+            tool_configs: The choices of each tool that is on.
             context_lengths: Each model's length; None names none.
 
         Returns:
@@ -536,6 +554,10 @@ class AiToolsAccountSwitcher:
         """
         for app in AI_TOOLS_APPS:
             record = self.read_record(app)
+            if app not in tool_configs:
+                if record is not None:
+                    return False
+                continue
             config = tool_configs.get(app) or {}
             if record is None or record.get("added") != wanted(
                 app, base_url, api_key, config, context_lengths
@@ -551,32 +573,41 @@ class AiToolsAccountSwitcher:
         tool_configs: dict,
         context_lengths: "dict | None" = None,
     ) -> list:
-        """Register the hub in the account's cc-switch and switch every tool to it.
+        """Switch each tool named to the hub and each other tool with a record back.
 
         Args:
             base_url: The gateway's endpoint.
             api_key: The device's gateway key.
-            tool_configs: Each tool's choices.
+            tool_configs: The choices of each tool that is on.
             context_lengths: Each model's length; None names none.
 
         Returns:
             The tools switched this time; empty when every tool already
-            stood on the hub as asked.
+            stood as asked.
 
         Raises:
-            ToolSwitchError: If cc-switch refuses for any tool; the tools
-                switched before it are put back first.
+            ToolSwitchError: ``switch_failed`` naming each tool that failed;
+                a tool that failed is put back, and the others stand as
+                switched.
         """
-        done = []
         switched = []
+        problems = []
         self._session.is_own_store = True
         try:
-            self._session.prepare_store()
+            self._settle_store()
         except ToolSwitchError:
             if not self.has_records():
                 self._session.remove_store()
             raise
         for app in AI_TOOLS_APPS:
+            if app not in tool_configs:
+                if self.read_record(app) is None:
+                    continue
+                try:
+                    self._point_away(app)
+                except ToolSwitchError as error:
+                    problems.append(f"{app}: {error.params.get('detail', error.code)}")
+                continue
             try:
                 if self._point_at_hub(
                     app,
@@ -587,31 +618,27 @@ class AiToolsAccountSwitcher:
                 ):
                     switched.append(app)
             except ToolSwitchError as error:
-                undone = []
-                if self.read_record(app) is not None:
-                    done.append(app)
-                for earlier in done:
-                    try:
-                        self._point_away(earlier)
-                    except ToolSwitchError as failure:
-                        undone.append(
-                            f"{earlier}: {failure.params.get('detail', failure.code)}"
-                        )
-                self._session.is_own_store = True
-                if not self.has_records():
-                    self._session.remove_store()
                 if error.code != AI_TOOLS_CODE_SWITCH_FAILED:
                     raise
                 problem = f"{app}: {error.params.get('detail', '')}"
-                if undone:
-                    problem += "; not put back: " + "; ".join(undone)
-                raise self._session.failure(problem) from error
-            done.append(app)
+                if self.read_record(app) is not None:
+                    try:
+                        self._point_away(app)
+                    except ToolSwitchError as failure:
+                        problem += "; not put back: " + str(
+                            failure.params.get("detail", failure.code)
+                        )
+                problems.append(problem)
         self._drop_gone_comfyui()
+        if not self.has_records():
+            self._session.is_own_store = True
+            self._session.remove_store()
+        if problems:
+            raise self._session.failure("; ".join(problems))
         return switched
 
     def deactivate(self) -> list:
-        """Put every tool back on the provider it had before the hub.
+        """Put every tool with a record back on the provider it had before the hub.
 
         Returns:
             ``<tool> → <provider>`` for each tool, ``unset`` where none was
@@ -624,6 +651,8 @@ class AiToolsAccountSwitcher:
         """
         notes = []
         for app in AI_TOOLS_APPS:
+            if self.read_record(app) is None:
+                continue
             previous = self._point_away(app)
             notes.append(f"{app} → {previous or 'unset'}")
         self._drop_gone_comfyui()
@@ -644,6 +673,23 @@ class AiToolsAccountSwitcher:
             return None
         return record if isinstance(record, dict) and record else None
 
+    def _settle_store(self) -> None:
+        """Make the store as the account, and give a new one its settings.
+
+        Raises:
+            ToolSwitchError: When it cannot be made or set.
+        """
+        self._session.prepare_store()
+        if self._session.is_file(
+            self._session.store_file(AI_TOOLS_STORE_SETTINGS_NAME)
+        ):
+            return
+        for name, value in AI_TOOLS_STORE_SETTINGS:
+            try:
+                self._session.cc(["settings", "set", name, value], AI_TOOLS_APPS[0])
+            except subprocess.CalledProcessError as error:
+                raise self._session.failure(refusal_words(error)) from error
+
     def _point_at_hub(
         self,
         app: str,
@@ -659,8 +705,8 @@ class AiToolsAccountSwitcher:
             the hub as asked.
 
         Raises:
-            ToolSwitchError: If cc-switch refuses, or if Claude Code's
-                settings did not end up naming the hub.
+            ToolSwitchError: If cc-switch refuses, or if the tool's file did
+                not end up naming the hub.
         """
         record = self.read_record(app)
         self._session.is_own_store = record is None or bool(record.get("is_own_store"))
@@ -673,7 +719,7 @@ class AiToolsAccountSwitcher:
             self._verify(app, base_url, api_key, config, window, limit)
             return False
 
-        self._drop_provider(app, record.get("previous", ""))
+        self._remove_hub(app, record, is_switch_back=False)
         arguments = [
             "provider",
             "add",
@@ -682,7 +728,7 @@ class AiToolsAccountSwitcher:
             "--name",
             AI_TOOLS_PROVIDER_NAME,
         ]
-        if app in AI_TOOLS_ADDITIVE_APPS:
+        if app in AI_TOOLS_CONFIG_APPS:
             arguments.append(
                 "--config=" + provider_config(app, base_url, api_key, config, lengths)
             )
@@ -692,9 +738,9 @@ class AiToolsAccountSwitcher:
                 "--api-key=" + api_key,
             ]
             arguments += model_flags(app, config)
-            if self._common_snippet(app):
+            if app in AI_TOOLS_COMMON_APPS and self._common_snippet(app):
                 arguments.append("--common-config")
-        directory = self._session.path(*AI_TOOLS_APP_DIRS[app])
+        directory = self._dir(app)
         if not self._session.is_dir(directory):
             self._session.make_dir(directory)
         try:
@@ -711,23 +757,23 @@ class AiToolsAccountSwitcher:
             if window:
                 values[AI_TOOLS_CODEX_WINDOW_KEY] = window
             if values:
-                path = self._app_file(app)
+                path = self._main_file(app)
                 self._session.write_text(
                     path,
                     merge_toml_top_level(self._session.read_text(path), values),
                 )
         if app == "claude" and window:
-            path = self._app_file(app)
+            path = self._main_file(app)
             text = self._session.read_text(path)
             merged = with_claude_window(text, window)
             if merged != text:
                 self._session.write_text(path, merged)
-        if app == "opencode":
-            path = self._app_file(app)
+        if app in AI_TOOLS_MODEL_FILES:
+            path = self._kept_path(app, AI_TOOLS_MODEL_FILES[app])
             text = self._session.read_text(path)
-            merged, written = with_opencode_model(
+            merged, written = with_default_model(
                 text,
-                opencode_model(config),
+                default_model(app, config),
                 str(record.get("written_model", "") or ""),
             )
             if merged != text:
@@ -749,8 +795,8 @@ class AiToolsAccountSwitcher:
         parent below the home where it has one, and each file a switch may
         write as it was, None for one that was absent.
         """
-        is_present = self._session.is_file(self._app_file(app))
-        dirs = AI_TOOLS_APP_DIRS[app]
+        is_present = self._session.is_file(self._main_file(app))
+        dirs = app_dir(app, self._os_name)
         is_dir_present = self._session.is_dir(self._session.path(*dirs))
         kept = {}
         kept_modes = {}
@@ -761,11 +807,12 @@ class AiToolsAccountSwitcher:
             mode = self._session.mode_of(path) if is_there else None
             if mode is not None:
                 kept_modes[name] = mode
-        self._session.cc(["provider", "list"], app, is_checked=False)
-        is_additive = app in AI_TOOLS_ADDITIVE_APPS
-        if is_present and not is_additive:
+        listed = self._providers(app)
+        if is_present and app in AI_TOOLS_COMMON_APPS:
             self._adopt(app)
-        current = "" if is_additive else self._current_provider(app)
+        current = ""
+        if app in AI_TOOLS_SWITCHING_APPS:
+            current = next((key for key, is_on in listed.items() if is_on), "")
         record = {
             "is_present": is_present,
             "is_dir_present": is_dir_present,
@@ -791,17 +838,17 @@ class AiToolsAccountSwitcher:
         window: int = 0,
         limit: "dict | None" = None,
     ) -> None:
-        """Read a tool's file back and refuse when it does not name the hub.
+        """Read a tool's first file back and refuse when it does not name the hub.
 
         Raises:
             ToolSwitchError: When Claude Code's settings do not carry the
-                hub's endpoint, key and model, or Codex's, Gemini's or
-                OpenCode's file does not name the hub's endpoint, or Codex's
-                or Claude Code's does not hold the context length given, or
-                OpenCode's the ``context`` and ``output`` of its ``limit``.
+                hub's endpoint, key and model, or another tool's file does
+                not name the hub's endpoint, or Codex's or Claude Code's
+                does not hold the context length given, or OpenCode's the
+                ``context`` and ``output`` of its ``limit``.
         """
+        text = self._session.read_text(self._main_file(app))
         if app != "claude":
-            text = self._session.read_text(self._app_file(app))
             if endpoint_for(app, base_url) not in text:
                 raise self._session.failure(
                     "the settings file did not take the hub's endpoint"
@@ -822,7 +869,7 @@ class AiToolsAccountSwitcher:
                     )
             return
         try:
-            settings = json.loads(self._session.read_text(self._app_file(app)) or "{}")
+            settings = json.loads(text or "{}")
         except ValueError:
             settings = {}
         env = settings.get("env", {}) if isinstance(settings, dict) else {}
@@ -854,26 +901,99 @@ class AiToolsAccountSwitcher:
         record = self.read_record(app) or {}
         self._session.is_own_store = not record or bool(record.get("is_own_store"))
         if self._session.is_own_store:
-            self._session.prepare_store()
-        previous = str(record.get("previous", "") or "")
-        returned_to = self._drop_provider(app, previous)
+            self._settle_store()
+        returned_to = self._remove_hub(app, record, is_switch_back=True)
         if app == "opencode":
             self._remove_migration_backup(app)
         kept = record.get("kept")
+        dirs = app_dir(app, self._os_name)
         if isinstance(kept, dict):
-            self._put_back(app, kept, record.get("kept_modes") or {})
-            dirs = AI_TOOLS_APP_DIRS[app]
+            self._remove_made_dirs(app, kept)
             if record.get("is_dir_present") is False:
                 self._session.remove_empty_dir(self._session.path(*dirs))
             if record.get("is_parent_present") is False:
                 self._session.remove_empty_dir(self._session.path(*dirs[:-1]))
         else:
-            path = self._app_file(app)
+            path = self._main_file(app)
             if record and not record.get("is_present") and self._session.is_file(path):
                 self._session.remove(path)
         with contextlib.suppress(OSError):
             os.remove(self._record_path(app))
         return returned_to
+
+    def _remove_hub(self, app: str, record: dict, *, is_switch_back: bool) -> str:
+        """Take the hub's provider out of cc-switch.
+
+        A switching tool on the hub goes to the provider before it, or the
+        one cc-switch seeds. On a switch back the kept files go back before
+        the delete and again after it; before a new add they go back only
+        when the tool refuses to delete the provider its file names as the
+        default. A provider still current afterwards is forgotten.
+
+        Args:
+            app: Which tool.
+            record: Its record.
+            is_switch_back: Whether the tool is being switched back, or is
+                to be added again with new settings.
+
+        Returns:
+            The provider switched to, empty when no switch was made.
+
+        Raises:
+            ToolSwitchError: When cc-switch cannot list, the provider is
+                still there afterwards, or a file cannot be put back.
+        """
+        kept = record.get("kept")
+        kept = kept if isinstance(kept, dict) else None
+        modes = record.get("kept_modes") or {}
+        is_putting_back = is_switch_back and kept is not None
+        listed = self._providers(app, is_checked=True)
+        if AI_TOOLS_PROVIDER_ID not in listed:
+            if is_putting_back:
+                self._put_back(app, kept, modes)
+            return ""
+        returned_to = ""
+        if app in AI_TOOLS_SWITCHING_APPS and listed[AI_TOOLS_PROVIDER_ID]:
+            target = str(record.get("previous", "") or "")
+            target = target or AI_TOOLS_OFFICIAL_PROVIDERS.get(app, "")
+            if target and target in listed:
+                self._session.cc(["use", target], app, is_checked=False)
+                returned_to = target
+        if is_putting_back:
+            self._put_back(app, kept, modes)
+        words = self._delete_hub(app)
+        listed = self._providers(app, is_checked=True)
+        if (
+            AI_TOOLS_PROVIDER_ID in listed
+            and not listed[AI_TOOLS_PROVIDER_ID]
+            and not is_switch_back
+            and kept is not None
+        ):
+            self._put_back(app, kept, modes)
+            words = self._delete_hub(app)
+            listed = self._providers(app, is_checked=True)
+        if listed.get(AI_TOOLS_PROVIDER_ID):
+            self._session.cc(
+                ["provider", "forget", AI_TOOLS_PROVIDER_ID], app, is_checked=False
+            )
+            listed = self._providers(app, is_checked=True)
+        if AI_TOOLS_PROVIDER_ID in listed:
+            raise self._session.failure(
+                f"cc-switch kept the hub's provider: {words or 'it printed nothing'}"
+            )
+        if is_putting_back:
+            self._put_back(app, kept, modes)
+        return returned_to
+
+    def _delete_hub(self, app: str) -> str:
+        """Delete the hub's provider with no question; what cc-switch printed."""
+        try:
+            printed = self._session.cc(
+                ["provider", "delete", AI_TOOLS_PROVIDER_ID, AI_TOOLS_DELETE_FLAG], app
+            )
+        except subprocess.CalledProcessError as error:
+            return refusal_words(error)
+        return printed.strip()[-AI_TOOLS_WORDS_LIMIT:]
 
     def _put_back(self, app: str, kept: dict, modes: dict) -> None:
         """Put each file a switch may write back as it was before the first switch.
@@ -897,13 +1017,26 @@ class AiToolsAccountSwitcher:
             if isinstance(mode, int) and self._session.mode_of(path) != mode:
                 self._session.set_mode(path, mode)
 
+    def _remove_made_dirs(self, app: str, kept: dict) -> None:
+        """Take away each directory below the tool's own that held only a file absent before, once empty."""
+        made = set()
+        for name, original in kept.items():
+            parts = name.split("/")[:-1]
+            if original is not None:
+                continue
+            for depth in range(len(parts), 0, -1):
+                made.add(tuple(parts[:depth]))
+        for parts in sorted(made, key=len, reverse=True):
+            self._session.remove_empty_dir(
+                self._session.path(*self._dir_parts(app), *parts)
+            )
+
     def _drop_gone_comfyui(self) -> None:
         """Take a ``comfyui`` MCP server whose program is gone out of Claude Code's, Codex's and OpenCode's files.
 
-        cc-switch writes its own store's MCP servers into every tool's file
-        at each run, the ``comfyui`` entry of a ComfyUI uninstalled since
-        among them, so this runs after the last run of a switch or a switch
-        back.
+        cc-switch writes its own store's MCP servers into a tool's file at
+        each run, the ``comfyui`` entry of a ComfyUI uninstalled since among
+        them, so this runs after the last run of a switch or a switch back.
 
         Raises:
             ToolSwitchError: When a file cannot be written.
@@ -932,71 +1065,43 @@ class AiToolsAccountSwitcher:
         ):
             self._session.remove(path)
 
+    def _dir_parts(self, app: str) -> tuple:
+        """One tool's directory below the account's home, as parts."""
+        return app_dir(app, self._os_name)
+
+    def _dir(self, app: str) -> str:
+        """One tool's directory below the account's home."""
+        return self._session.path(*self._dir_parts(app))
+
     def _kept_path(self, app: str, name: str) -> str:
         """One file a switch may write, below the account's home."""
-        return self._session.path(*AI_TOOLS_APP_DIRS[app], name)
+        return self._session.path(*self._dir_parts(app), *name.split("/"))
 
-    def _drop_provider(self, app: str, previous: str) -> str:
-        """Remove the hub's provider, switching away first if it is current.
+    def _main_file(self, app: str) -> str:
+        """The file of a tool read back naming the hub."""
+        return self._kept_path(app, AI_TOOLS_APP_KEPT_FILES[app][0])
 
-        Returns:
-            The provider switched to, empty when no switch was needed.
-
-        Raises:
-            ToolSwitchError: If the provider is still there afterwards.
-        """
-        if not self._has_provider(app):
-            return ""
-        returned_to = ""
-        if app not in AI_TOOLS_ADDITIVE_APPS and self._is_active_for(app):
-            returned_to = previous or AI_TOOLS_OFFICIAL_PROVIDERS.get(app, "")
-            if returned_to:
-                self._session.cc(["use", returned_to], app, is_checked=False)
-        printed = self._session.cc_answering(
-            ["provider", "delete", AI_TOOLS_PROVIDER_ID],
-            app,
-            prompt=AI_TOOLS_DELETE_PROMPT,
-            answer=AI_TOOLS_DELETE_ANSWER,
-        )
-        if self._has_provider(app):
-            raise self._session.failure(
-                f"cc-switch kept the hub's provider: {console_words(printed)}"
-            )
-        return returned_to
-
-    def _has_provider(self, app: str) -> bool:
-        """Whether the hub's provider is in cc-switch's list for a tool.
+    def _providers(self, app: str, *, is_checked: bool = False) -> dict:
+        """cc-switch's providers for a tool, each id to whether it is current.
 
         Raises:
-            ToolSwitchError: When cc-switch cannot list, so nothing can be
-                said of the hub's provider.
+            ToolSwitchError: While checked, when cc-switch cannot list, so
+                nothing can be said of the hub's provider.
         """
         try:
-            output = self._session.cc(["provider", "list"], app)
+            printed = self._session.cc(
+                [AI_TOOLS_JSON_FLAG, "provider", "list"], app, is_checked=is_checked
+            )
         except subprocess.CalledProcessError as error:
             raise self._session.failure(refusal_words(error)) from error
-        for line in output.splitlines():
-            if AI_TOOLS_TABLE_SEPARATOR not in line:
-                continue
-            cells = [cell.strip() for cell in line.split(AI_TOOLS_TABLE_SEPARATOR)]
-            if len(cells) > 1 and cells[1] == AI_TOOLS_PROVIDER_ID:
-                return True
-        return False
+        return providers_of(printed)
 
     def _is_active_for(self, app: str) -> bool:
         """Whether cc-switch points one tool at the hub: its provider current, or listed for an additive tool."""
-        if app in AI_TOOLS_ADDITIVE_APPS:
-            return self._has_provider(app)
-        return self._current_provider(app) == AI_TOOLS_PROVIDER_ID
-
-    def _current_provider(self, app: str) -> str:
-        """The provider cc-switch has current for a tool, empty when none."""
-        output = self._session.cc(["provider", "current"], app, is_checked=False)
-        for line in output.splitlines():
-            stripped = line.strip()
-            if stripped.startswith("ID:"):
-                return stripped[3:].strip()
-        return ""
+        listed = self._providers(app)
+        if app in AI_TOOLS_SWITCHING_APPS:
+            return listed.get(AI_TOOLS_PROVIDER_ID) is True
+        return AI_TOOLS_PROVIDER_ID in listed
 
     def _adopt(self, app: str) -> None:
         """Hand cc-switch what the account already had, through its own stores."""
@@ -1022,7 +1127,7 @@ class AiToolsAccountSwitcher:
 
     def _live_payload(self, app: str) -> str:
         """A tool's live configuration in the shape cc-switch's extract reads."""
-        text = self._session.read_text(self._app_file(app))
+        text = self._session.read_text(self._main_file(app))
         if app == "claude":
             return text or "{}"
         if app == "codex":
@@ -1042,10 +1147,6 @@ class AiToolsAccountSwitcher:
             if line.strip().startswith("App:"):
                 return "\n".join(lines[at + 1 :]).strip()
         return ""
-
-    def _app_file(self, app: str) -> str:
-        """Where one tool keeps the file switching replaces, below the account's home."""
-        return self._session.path(*AI_TOOLS_APP_FILES[app])
 
     def _record_path(self, app: str) -> str:
         return os.path.join(self._record_dir, app + AI_TOOLS_RECORD_SUFFIX)

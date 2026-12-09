@@ -28,7 +28,6 @@ import time
 
 from neutrino_agent.constants import (
     AGENT_ADDED_NAME_PREFIX,
-    AGENT_ANSWER_VERB,
     AGENT_BATCH_LOGON_RECORD_NAME,
     AGENT_BIN_DIR_NAME,
     AGENT_RELAY_RULE_PREFIX,
@@ -738,61 +737,6 @@ class WindowsPlatform(AgentPlatform):
         if not is_reparse_point(ends):
             self.as_account(account, _empty_folder, ends, password=password)
         os.rmdir(ends)
-
-    def run_as_account_answering(
-        self,
-        account: str,
-        argv: list,
-        *,
-        prompt: str,
-        answer: str,
-        timeout_s: int = AGENT_STEP_DOWN_TIMEOUT_S,
-        password: str = "",
-        environment: "dict | None" = None,
-    ) -> tuple:
-        """Run a command as an account on a pseudo console, answering one question.
-
-        The one-shot task runs the agent's own ``nagent answer``, which makes
-        the console inside the account's task and answers there.
-
-        Args:
-            account: The account.
-            argv: Argument vector.
-            prompt: The text the answer follows.
-            answer: The keystrokes to send, newline included; the console's
-                own Enter replaces the newline.
-            timeout_s: How long to wait, at least
-                ``AGENT_RUN_AS_TIMEOUT_MIN_S``.
-            password: The account's login.
-            environment: Variables the task's script sets before the
-                command; None sets none.
-
-        Returns:
-            ``(returncode, output)``, the output as the console drew it.
-
-        Raises:
-            ModuleApplyError: ``credential_invalid {account}`` when Windows
-                refuses the login.
-            OSError: When the host cannot register or run the task.
-        """
-        command = [
-            agent_program_path(),
-            AGENT_ANSWER_VERB,
-            "--prompt",
-            prompt,
-            "--answer",
-            answer.rstrip("\r\n"),
-            "--",
-            *argv,
-        ]
-        done = self.run_as_account(
-            account,
-            command,
-            timeout_s=timeout_s,
-            password=password,
-            environment=environment,
-        )
-        return done.returncode, done.stdout
 
     def as_account(self, account: str, step, *arguments, password: str = ""):
         """Run one step of the agent's own code on this thread, as an account.

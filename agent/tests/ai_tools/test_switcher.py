@@ -1,15 +1,21 @@
 """The client's steps, for one account of a managed machine.
 
 What these pin: the order of the adoption and the switch is the client's
-(list, MCP import, the common snippet extracted and set, add, use); a
-snippet already set is never replaced; the provider current before is
-recorded once and the record never holds the key; an account whose records
-carry the wanted settings is not run; Codex's effort is settled after the
-switch; Claude Code's file must name the hub; activation is all or nothing;
-switching back returns to the provider before, deletes the hub's entry on a
-terminal with the client's answer and takes away a file cc-switch made; a
-delete that did not take is a refusal carrying the console's words; the
-records are kept under the state root and never in the account's home.
+(the store's two settings once, list, MCP import, the common snippet
+extracted and set, add, use); a snippet already set is never replaced; the
+provider current before is recorded once and the record never holds the
+key; an account whose records carry the wanted settings is not run; Codex's
+effort is settled after the switch; Claude Code's file must name the hub;
+each tool is switched on its own, a tool that fails is put back and the
+others stay switched, and a tool the state no longer names is switched back
+alone; switching back returns to the provider before, deletes the hub's
+entry with ``--yes`` and takes away a file cc-switch made; a hub provider
+still current with nothing to go to is forgotten; Kimi Code's file is put
+back before its delete; Copilot CLI's default model is ``neutrino/<model>``
+and CodeBuddy Code's ``neutrino``; every one of the eighteen tools is
+switched on and back alone to the files it had; a delete that did not take
+is a refusal carrying the console's words; the records are kept under the
+state root and never in the account's home.
 A tool with no directory gets one made as the account, its files written,
 and both taken away again on the switch back; every file a switch may write
 comes back byte for byte; Codex's and Gemini's files must name the hub; a
@@ -38,12 +44,14 @@ import stat
 import pytest
 
 from neutrino_agent.ai_tools import switcher as switcher_module
+from neutrino_agent.ai_tools.constants import AI_TOOLS_APPS
 from neutrino_agent.ai_tools.switcher import (
     AiToolsAccountSwitcher,
+    app_dir,
     merge_toml_top_level,
     opencode_limit,
     tool_window,
-    with_opencode_model,
+    with_default_model,
     without_own_keys,
 )
 from neutrino_agent.exceptions import ToolSwitchError
@@ -82,17 +90,19 @@ def test_a_tool_is_adopted_once_and_the_hub_added_with_its_snippet(tmp_path):
     assert activate(switcher) == ["claude", "codex", "gemini", "opencode"]
 
     assert cc_switch.made("claude") == [
+        "settings set",
+        "settings set",
         "provider list",
         "mcp import",
         "config common show",
         "config common extract",
         "config common set",
-        "provider current",
         "provider list",
         "config common show",
         "provider add",
         "use neutrino",
     ]
+    assert cc_switch.settings == {"language": "en", "qoder-edition": "global"}
     assert cc_switch.snippet["claude"] == '{\n  "hooks": {\n    "x": 1\n  }\n}'
     added = cc_switch.added["claude"]
     assert added[:6] == (
@@ -197,7 +207,7 @@ def test_claude_must_end_up_naming_the_hub(tmp_path):
     assert "did not take the hub's endpoint" in caught.value.params["detail"]
 
 
-def test_activation_is_all_or_nothing(tmp_path):
+def test_a_tool_that_fails_is_put_back_and_the_others_stay_switched(tmp_path):
     cc_switch = FakeCcSwitch()
     switcher, _session = switcher_for(tmp_path, cc_switch)
     original = cc_switch.answer
@@ -217,10 +227,11 @@ def test_activation_is_all_or_nothing(tmp_path):
         "account": "ann",
         "detail": "gemini: gemini store is locked",
     }
-    assert cc_switch.current["claude"] == "default"
-    assert cc_switch.current["codex"] == "default"
-    assert "neutrino" not in cc_switch.providers["claude"]
-    assert not (tmp_path / "ai_tools" / "ann" / "claude.json").exists()
+    assert cc_switch.current["claude"] == "neutrino"
+    assert cc_switch.current["gemini"] == "default"
+    assert "neutrino" not in cc_switch.providers["gemini"]
+    assert (tmp_path / "ai_tools" / "ann" / "claude.json").exists()
+    assert not (tmp_path / "ai_tools" / "ann" / "gemini.json").exists()
 
 
 def test_switching_back_returns_to_the_provider_before_and_deletes_the_hub(tmp_path):
@@ -233,10 +244,8 @@ def test_switching_back_returns_to_the_provider_before_and_deletes_the_hub(tmp_p
     assert notes[0] == "claude → mine"
     assert cc_switch.current["claude"] == "mine"
     assert "neutrino" not in cc_switch.providers["claude"]
-    assert session.answered[0] == (
-        ("provider", "delete", "neutrino"),
-        "(y/N)",
-        "y\n",
+    assert ("ann", "claude", ("provider", "delete", "neutrino", "--yes")) in (
+        cc_switch.calls
     )
     assert not switcher.has_records()
 
@@ -322,7 +331,8 @@ def test_a_tool_with_no_directory_gets_one_and_loses_it_again(tmp_path):
     assert ("make_dir", "/home/ann/.claude") in session.file_calls
     assert json.loads(session.files[SETTINGS])["env"]["ANTHROPIC_BASE_URL"] == HUB
     assert HUB + "/v1" in session.files["/home/ann/.codex/config.toml"]
-    assert KEY in session.files["/home/ann/.codex/auth.json"]
+    assert KEY in session.files["/home/ann/.codex/config.toml"]
+    assert "/home/ann/.codex/auth.json" not in session.files
     assert HUB in session.files["/home/ann/.gemini/.env"]
 
     switcher.deactivate()
@@ -414,15 +424,19 @@ def test_a_tool_that_refuses_is_put_back_itself(tmp_path):
     with pytest.raises(ToolSwitchError) as caught:
         activate(switcher)
 
-    assert "did not take the hub's endpoint" in caught.value.params["detail"]
+    assert caught.value.params["detail"].startswith(
+        "claude: the settings file did not take the hub's endpoint"
+    )
     assert session.files[SETTINGS] == own
-    assert not switcher.has_records()
+    assert switcher.read_record("claude") is None
     assert "neutrino" not in cc_switch.providers["claude"]
+    assert switcher.read_record("codex") is not None
+    assert cc_switch.current["codex"] == "neutrino"
 
 
 KEY_FILES = (
     SETTINGS,
-    "/home/ann/.codex/auth.json",
+    "/home/ann/.codex/config.toml",
     "/home/ann/.gemini/.env",
     OPENCODE,
 )
@@ -437,7 +451,6 @@ def test_every_file_holding_the_key_is_the_account_s_alone_while_switched(tmp_pa
     assert {path: session.modes.get(path) for path in KEY_FILES} == {
         path: 0o600 for path in KEY_FILES
     }
-    assert "/home/ann/.codex/config.toml" not in session.modes
 
 
 def test_the_switch_back_puts_each_file_s_own_mode_back(tmp_path):
@@ -635,7 +648,9 @@ def test_an_opencode_file_cc_switch_cannot_read_fails_the_switch(tmp_path):
         activate(switcher)
 
     assert refused.value.params["detail"].startswith("opencode: Error: JSON")
-    assert not switcher.has_records()
+    assert switcher.read_record("opencode") is None
+    assert session.files[OPENCODE] == '{\n  // mine\n  "model": "a/b"\n}\n'
+    assert switcher.read_record("claude") is not None
 
 
 def test_opencode_with_no_model_of_its_own_starts_on_the_hub_s_model(tmp_path):
@@ -706,15 +721,15 @@ def test_the_switch_back_takes_the_written_model_away_byte_for_byte(tmp_path):
 def test_the_opencode_model_is_written_as_json_in_cc_switch_s_layout():
     text = '{\n  "$schema": "s",\n  "provider": {\n    "neutrino": {}\n  }\n}'
 
-    merged, written = with_opencode_model(text, "neutrino/m4", "")
+    merged, written = with_default_model(text, "neutrino/m4", "")
 
     assert merged == (
         '{\n  "$schema": "s",\n  "provider": {\n    "neutrino": {}\n  },\n'
         '  "model": "neutrino/m4"\n}'
     )
     assert written == "neutrino/m4"
-    assert with_opencode_model(text + "\n", "neutrino/m4", "")[0] == merged + "\n"
-    assert with_opencode_model(merged, "neutrino/m4", "neutrino/m4") == (
+    assert with_default_model(text + "\n", "neutrino/m4", "")[0] == merged + "\n"
+    assert with_default_model(merged, "neutrino/m4", "neutrino/m4") == (
         merged,
         "neutrino/m4",
     )
@@ -723,9 +738,9 @@ def test_the_opencode_model_is_written_as_json_in_cc_switch_s_layout():
 def test_the_written_opencode_model_goes_when_the_tool_has_no_model():
     text = '{\n  "model": "neutrino/m4"\n}'
 
-    assert with_opencode_model(text, "", "neutrino/m4") == ("{}", "")
-    assert with_opencode_model(text, "", "") == (text, "")
-    assert with_opencode_model("{}", "", "") == ("{}", "")
+    assert with_default_model(text, "", "neutrino/m4") == ("{}", "")
+    assert with_default_model(text, "", "") == (text, "")
+    assert with_default_model("{}", "", "") == ("{}", "")
 
 
 BACKUP = "/home/ann/.config/opencode/opencode.json.tui-migration.bak"
@@ -1034,3 +1049,120 @@ def test_the_switch_back_takes_out_a_comfyui_entry_whose_program_is_gone(tmp_pat
     assert json.loads(session.files["/home/ann/.claude.json"]) == {
         "mcpServers": {"x": {}}
     }
+
+
+def test_the_store_s_settings_are_set_once_per_store(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+
+    activate(switcher)
+    activate(switcher, {**CONFIGS, "gemini": {"model": "m9"}})
+
+    settings = [key for _a, _app, key in cc_switch.calls if key[:1] == ("settings",)]
+    assert settings == [
+        ("settings", "set", "language", "en"),
+        ("settings", "set", "qoder-edition", "global"),
+    ]
+    assert json.loads(session.files[session.store_file("settings.json")]) == {
+        "language": "en",
+        "qoder-edition": "global",
+    }
+
+
+def test_a_tool_the_state_no_longer_names_is_switched_back_alone(tmp_path):
+    own = '{"permissions": {}}\n'
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch, {SETTINGS: own})
+    activate(switcher)
+    codex = session.files["/home/ann/.codex/config.toml"]
+
+    assert activate(switcher, {"codex": CONFIGS["codex"]}) == []
+
+    assert session.files[SETTINGS] == own
+    assert switcher.read_record("claude") is None
+    assert "neutrino" not in cc_switch.providers["claude"]
+    assert session.files["/home/ann/.codex/config.toml"] == codex
+    assert cc_switch.current["codex"] == "neutrino"
+    assert switcher.is_current(
+        base_url=HUB, api_key=KEY, tool_configs={"codex": CONFIGS["codex"]}
+    )
+
+
+def test_a_hub_provider_with_nothing_to_go_to_is_forgotten(tmp_path):
+    cc_switch = FakeCcSwitch(current="")
+    switcher, session = switcher_for(tmp_path, cc_switch)
+    activate(switcher, {"agy": {"model": "m1"}})
+    assert cc_switch.current["agy"] == "neutrino"
+
+    switcher.deactivate()
+
+    assert ("ann", "agy", ("provider", "forget", "neutrino")) in cc_switch.calls
+    assert "neutrino" not in cc_switch.providers["agy"]
+    assert not switcher.has_records()
+    assert session.files == {}
+
+
+def test_kimi_s_file_is_put_back_before_its_delete_and_on_a_new_model(tmp_path):
+    own = '{"default_model": "mine/k2", "providers": {"mine": {}}}'
+    kimi = "/home/ann/.kimi-code/config.toml"
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch, {kimi: own})
+
+    activate(switcher, {"kimi": {"model": "m1"}})
+    assert json.loads(session.files[kimi])["default_model"] == "neutrino/m1"
+    activate(switcher, {"kimi": {"model": "m2"}})
+    assert json.loads(session.files[kimi])["default_model"] == "neutrino/m2"
+    assert "mine" in json.loads(session.files[kimi])["providers"]
+
+    switcher.deactivate()
+
+    assert session.files[kimi] == own
+    assert "neutrino" not in cc_switch.providers["kimi"]
+
+
+def test_copilot_and_codebuddy_start_on_the_hub_s_model(tmp_path):
+    copilot = "/home/ann/.copilot/settings.json"
+    codebuddy = "/home/ann/.codebuddy/settings.json"
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch, {copilot: "{}"})
+
+    activate(switcher, {"copilot": {"model": "m1"}, "codebuddy": {"model": "m2"}})
+
+    assert json.loads(session.files[copilot])["model"] == "neutrino/m1"
+    assert json.loads(session.files[codebuddy])["model"] == "neutrino"
+    assert switcher.read_record("copilot")["written_model"] == "neutrino/m1"
+
+    switcher.deactivate()
+
+    assert session.files[copilot] == "{}"
+    assert codebuddy not in session.files
+
+
+@pytest.mark.parametrize("app", AI_TOOLS_APPS)
+def test_each_tool_is_switched_on_and_back_alone(tmp_path, app):
+    folder = "/".join(("/home/ann",) + app_dir(app, "linux"))
+    own = {f"{folder}/own.txt": "mine"}
+    config = {"default": "m1"} if app == "claude" else {"model": "claude-m1"}
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch, dict(own))
+
+    assert activate(switcher, {app: config}) == [app]
+
+    assert [path for path in session.files if path not in own] != []
+    assert switcher.read_record(app) is not None
+    assert [name for name in os.listdir(tmp_path / "ai_tools" / "ann")] == [
+        app + ".json"
+    ]
+
+    switcher.deactivate()
+
+    assert session.files == own
+    assert "neutrino" not in cc_switch.providers[app]
+
+
+def test_each_system_has_its_own_folder_for_some_tools():
+    assert app_dir("claude_desktop", "linux") == (".config",)
+    assert app_dir("claude_desktop", "darwin") == ("Library", "Application Support")
+    assert app_dir("claude_desktop", "windows") == ("AppData", "Local")
+    assert app_dir("hermes", "windows") == ("AppData", "Local", "hermes")
+    assert app_dir("hermes", "darwin") == (".hermes",)

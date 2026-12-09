@@ -1736,33 +1736,6 @@ def test_the_run_s_output_is_read_and_removed_only_acting_as_the_account(
     assert read_as_system == []
 
 
-def test_windows_answers_a_question_through_its_own_program_inside_the_task(
-    monkeypatch, tmp_path
-):
-    monkeypatch.setenv("ProgramData", f"{tmp_path}/")
-    monkeypatch.setenv("ProgramFiles", "C:\\Program Files")
-    task = OneShotTask(exit_text="0", output="Deleted")
-    platform = run_as_platform(task)
-
-    answered = platform.run_as_account_answering(
-        "ann",
-        ["cc.exe", "provider", "delete", "neutrino"],
-        prompt="(y/N)",
-        answer="y\n",
-        password="pw",
-    )
-
-    assert answered == (0, "Deleted")
-    assert (
-        task.seen["script"]
-        .split("\r\n")[2]
-        .startswith(
-            '"C:\\Program Files\\Neutrino\\agent\\nagent.exe" "answer" "--prompt" "(y/N)" '
-            '"--answer" "y" "--" "cc.exe" "provider" "delete" "neutrino" <'
-        )
-    )
-
-
 def test_every_argument_of_a_task_s_command_is_quoted_and_expands_nothing():
     assert cmd_argument("a&b") == '"a&b"'
     assert cmd_argument("50%") == '"50%%"'

@@ -32,13 +32,10 @@ from __future__ import annotations
 import contextlib
 import ctypes
 import ntpath
-import queue
 import subprocess
 import threading
-import time
 
 from neutrino_agent.constants import (
-    AGENT_ANSWER_PROMPT_TIMEOUT_S,
     AGENT_SHELL_KILL_TIMEOUT_S,
     AGENT_SHELL_READ_BYTES,
     AGENT_SHELL_WINDOWS_ACCOUNT,
@@ -54,7 +51,6 @@ from neutrino_agent.modules.terminal.constants import (
     TERMINAL_CODE_CREDENTIAL_MISSING,
 )
 from neutrino_agent.platforms import win32
-from neutrino_agent.platforms.answered_run import answer_on_prompt
 from neutrino_agent.platforms.windows import WindowsPlatform
 from neutrino_agent.platforms.windows_accounts import account_sid
 from neutrino_agent.platforms.windows_logon import WindowsAccountLogon
@@ -380,72 +376,6 @@ class ConsoleTerminal:
         logon, self._logon = self._logon, None
         if logon is not None:
             logon.close()
-
-
-def run_answering(
-    argv: list,
-    *,
-    prompt: str,
-    answer: str,
-    timeout_s: float,
-    start_dir: str,
-    kernel32=None,
-) -> tuple:
-    """Run a program on a pseudo console of its own and answer one question.
-
-    Args:
-        argv: Argument vector.
-        prompt: The text the answer follows.
-        answer: The keystrokes to send; Enter on a console is a carriage
-            return.
-        timeout_s: How long the whole run may take.
-        start_dir: The program's working directory.
-        kernel32: The bound kernel32; None binds the real one.
-
-    Returns:
-        ``(returncode, output)``, the output as the console drew it.
-
-    Raises:
-        OSError: When the console or the program cannot be made.
-    """
-    kernel32 = kernel32 if kernel32 is not None else win32.libraries().kernel32
-    terminal = ConsoleTerminal(
-        kernel32,
-        cols=WINDOWS_ANSWER_COLUMNS,
-        rows=WINDOWS_ANSWER_ROWS,
-        start_dir=start_dir,
-        argv=argv,
-    )
-    terminal.start()
-    chunks: "queue.Queue[bytes]" = queue.Queue()
-
-    def pump() -> None:
-        while True:
-            chunk = terminal.read()
-            chunks.put(chunk)
-            if not chunk:
-                return
-
-    def read(wait_s: float):
-        try:
-            return chunks.get(timeout=wait_s)
-        except queue.Empty:
-            return None
-
-    threading.Thread(target=pump, name="agent_answer_console", daemon=True).start()
-    started = time.monotonic()
-    try:
-        output = answer_on_prompt(
-            read,
-            terminal.write,
-            prompt=prompt,
-            answer=answer,
-            deadline=started + timeout_s,
-            prompt_deadline=started + min(timeout_s, AGENT_ANSWER_PROMPT_TIMEOUT_S),
-        )
-    finally:
-        terminal.terminate()
-    return terminal.finish(), output.decode("utf-8", "replace")
 
 
 def account_logon(held, *, logon_class=WindowsAccountLogon, find_sid=None):

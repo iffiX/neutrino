@@ -102,7 +102,6 @@ def test_each_named_account_is_switched_as_itself(tmp_path, binary):
         "claude.json",
         "codex.json",
         "gemini.json",
-        "opencode.json",
     ]
     assert stat.S_IMODE(os.stat(record_dir).st_mode) == 0o700
     assert not [path for path in platform.files if path.endswith("/payload")]
@@ -176,13 +175,18 @@ def test_an_account_no_longer_named_is_switched_back(tmp_path, binary):
         tmp_path, binary, homes={"ann": "/home/ann", "bob": "/home/bob"}
     )
     applier.apply(section("ann", "bob"), "h1")
-    platform.answered.clear()
+    platform.runs.clear()
 
     applier.apply(section("ann"), "h2")
 
     assert states(applier) == {"ann": ("switched", ""), "bob": ("switched_back", "")}
     assert not (tmp_path / "state" / "ai_tools" / "bob").exists()
-    assert [answered[0] for answered in platform.answered] == ["bob"] * 4
+    deleted = [
+        (account, argv[2])
+        for account, _password, argv in platform.runs
+        if argv[3:] == ["provider", "delete", "neutrino", "--yes"]
+    ]
+    assert deleted == [("bob", "claude"), ("bob", "codex"), ("bob", "gemini")]
 
 
 def test_the_section_off_switches_every_account_back(tmp_path, binary):
@@ -270,14 +274,15 @@ def test_a_refusing_account_keeps_its_tools_and_the_next_is_switched(tmp_path, b
     assert report["ann"]["code"] == "switch_failed"
     assert report["ann"]["params"] == {
         "account": "ann",
-        "detail": "claude: store is locked",
+        "detail": (
+            "claude: store is locked; codex: store is locked; gemini: store is locked"
+        ),
     }
     assert report["bob"]["state"] == "switched"
-    assert store.current == {
+    assert {app: store.current[app] for app in ("claude", "codex", "gemini")} == {
         "claude": "default",
         "codex": "default",
         "gemini": "default",
-        "opencode": "",
     }
 
 
@@ -324,8 +329,12 @@ def test_windows_needs_the_account_s_login_and_keeps_it_for_the_switch_back(
         {
             **section("ann"),
             "accounts": [
-                {"account": "ann", "password": "pw-ann"},  # scan: allow
-                {"account": "bob", "password": ""},
+                {
+                    "account": "ann",
+                    "password": "pw-ann",  # scan: allow
+                    "tool_configs": CONFIGS,
+                },
+                {"account": "bob", "password": "", "tool_configs": CONFIGS},
             ],
         },
         "h1",
@@ -348,9 +357,7 @@ def test_windows_needs_the_account_s_login_and_keeps_it_for_the_switch_back(
     applier.apply({"is_enabled": False}, "h2")
 
     assert states(applier) == {"ann": ("switched_back", "")}
-    assert {password for _account, password, _argv, _p, _a in platform.answered} == {
-        "pw-ann"
-    }
+    assert {password for _account, password, _argv in platform.runs} == {"pw-ann"}
     assert not login.exists()
 
 

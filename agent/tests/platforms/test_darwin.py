@@ -682,30 +682,6 @@ def test_a_mac_runs_as_the_account_with_its_uid_its_group_and_no_other(monkeypat
     assert seen["input"] == "x"
 
 
-def test_a_mac_answers_a_question_as_the_account_on_a_pty(monkeypatch):
-    monkeypatch.setattr(
-        darwin_module.pwd,
-        "getpwnam",
-        lambda name: AccountEntry("alice", 501, 20, "/Users/alice"),
-    )
-    seen = {}
-
-    def on_pty(argv, **kwargs):
-        seen["argv"] = list(argv)
-        seen.update(kwargs)
-        return 0, "Deleted"
-
-    monkeypatch.setattr(darwin_module, "run_on_pty", on_pty)
-
-    answered = DarwinPlatform().run_as_account_answering(
-        "alice", ["cc-switch"], prompt="(y/N)", answer="y\n"
-    )
-
-    assert answered == (0, "Deleted")
-    assert (seen["user"], seen["group"], seen["cwd"]) == (501, 20, "/Users/alice")
-    assert seen["env"]["USER"] == "alice"
-
-
 def test_a_mac_account_the_database_lacks_is_a_key_error(monkeypatch):
     def lacks(name):
         raise KeyError(name)

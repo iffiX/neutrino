@@ -33,11 +33,6 @@ CONTRACT_CALLS = {
     "account_home": ("accounts", ("alice",), {}),
     "control_socket_path": ("control_socket", (), {}),
     "run_as_account": ("run_as", ("alice", ["id"]), {}),
-    "run_as_account_answering": (
-        "run_as",
-        ("alice", ["id"]),
-        {"prompt": "(y/N)", "answer": "y\n"},
-    ),
     "account_process": ("account_shell", ("alice", ["id"]), {}),
     "as_account": ("act_as", ("alice", len, "x"), {"password": "pw"}),
     "install_system_packages": ("system_packages", (["cifs-utils"],), {}),

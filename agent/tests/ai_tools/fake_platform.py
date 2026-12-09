@@ -46,7 +46,6 @@ class FakeAccountPlatform:
         self.modes: dict = {}
         self.runs: list = []
         self.steps: list = []
-        self.answered: list = []
         self.refusal = None
         self.opened: list = []
         self._root = root
@@ -103,22 +102,6 @@ class FakeAccountPlatform:
         if verb in ("make_dir", "write"):
             return ""
         return None
-
-    def run_as_account_answering(
-        self,
-        account,
-        argv,
-        *,
-        prompt,
-        answer,
-        timeout_s=0,
-        password="",
-        environment=None,
-    ):
-        self.environments.append(dict(environment or {}))
-        self.answered.append((account, password, list(argv), prompt, answer))
-        home = _Account(self, account)
-        return 0, self.store(account).answer(home, argv[3:], argv[2])[1]
 
     def _file_step(self, verb, path, stdin, argv) -> tuple:
         """``(code, stdout, stderr)`` of one file operation on the home."""
@@ -194,6 +177,15 @@ class _Account:
     def path(self, *parts):
         separator = "\\" if platform_is_windows(self.home) else "/"
         return separator.join([self.home, *parts])
+
+    def store_path(self):
+        if platform_is_windows(self.home):
+            return self.path(
+                "AppData", "Local", "Neutrino", "agent", "ai_tools", "cc_switch"
+            )
+        return self.path(
+            ".local", "share", "neutrino", "agent", "ai_tools", "cc_switch"
+        )
 
 
 def platform_is_windows(home: str) -> bool:
