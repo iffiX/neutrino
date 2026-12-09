@@ -76,8 +76,9 @@ version whole. The directory is root's own: every account may read and run
 what is in it and none may write it, as with any software the hub sends
 ([agent.md](../agent.md), "The platform layer"). A switch back while the
 section is off runs whatever copy is there, and fetches the version the
-section names when none is. The hub's cache fetches cc-switch-headless from its
-pinned pre-release and from the release sites, which hold the same files
+section names when none is. The hub's cache fetches cc-switch-headless from the
+release sites of the hub's own release, which built it, and checks each file
+against the digest the hub's build stamped
 ([module_install.md](module_install.md), "Sources";
 [../cc_switch_headless.md](../cc_switch_headless.md), "How it ships"). A download or an
 unpack that fails gives every account the section names, and every account

@@ -101,8 +101,9 @@ python3 packaging/build/build_cc_switch_headless.py --target linux-amd64 --outpu
 The script fetches the pinned upstream archive and checks its sha256, then
 unpacks it. It applies Neutrino's changes to that checkout and builds the
 binary for one target. It checks the binary, then writes
-`cc-switch-headless-v<version>-<target>.tar.gz`, `.zip` for Windows, with the
-binary at its top. `--test` runs the unit tests instead, and
+`dist/cc_switch_headless/cc-switch-headless-v<version>-<target>.tar.gz`,
+`.zip` for Windows, with the binary at its top and the desktop's licence
+beside it as `LICENSE.txt`. `--test` runs the unit tests instead, and
 `--upstream-tag` builds another tag, unpinned, for the weekly check.
 
 The changes it makes to the checkout:
@@ -139,27 +140,30 @@ The changes it makes to the checkout:
 
 | Rule | Reason |
 | --- | --- |
-| `packaging/shared/constants.py` pins one build per Neutrino release, `PACKAGING_CC_SWITCH_*`. It holds the upstream tag, commit and archive digest, the recipe, and each target archive's sha256. | Every package of a release carries the same binary, and the hub serves its agents that binary. |
-| The pinned build is a pre-release of this repository tagged `cc-switch-headless-v<version>`, holding the five archives and the licence. | GitHub's latest release skips a pre-release, so the hub's update check and the install scripts never meet it. `release.yml` builds only tags that start with `v`. |
-| Every Neutrino release holds the same files under the same names, with the licence beside them. `build_cc_switch.py` fetches them in the `draft` job and refuses a pin whose recipe is not the tree's. | A release never ships a binary built from other code than its own tree. |
-| The client's packages carry the binary as `bin/cc-switch-headless`, `bin\cc-switch-headless.exe` on Windows, `Resources/bin/cc-switch-headless` on macOS. The client's **About** card credits cc-switch at its upstream tag. | Neutrino's part is in this repository's source, under its MIT licence. |
-| The hub's `data/manifests/cc_switch.json` names the same version, files and digests, and a hub test keeps the two the same. The hub's cache fetches a file from the pinned pre-release, then from `{release}` ([agent/module_install.md](agent/module_install.md), "Sources"). | The agent's package carries no copy, and an agent fetches the one its hub serves ([agent/ai_tools.md](agent/ai_tools.md)). |
-| `licenses/cc_switch.txt` is the desktop's MIT licence with the version and the source address above it, and the source archive's `third_party/` holds the desktop's archive at the pinned tag. | The client's packages and both release sites carry the binary. |
+| `packaging/shared/constants.py` pins the upstream tag, `PACKAGING_CC_SWITCH_*`: its version, its commit and its archive's sha256. Nothing pins a built file. | The release builds every file from its own tree, so no digest exists before the release. |
+| `release.yml` builds the five targets in its `cc_switch_headless` jobs, as it builds the Go programs, and each job keeps its archive as the artifact `cc_switch_headless_<target>`. The client's and the hub's jobs of both editions wait for them and download the archives into `dist/cc_switch_headless/`. | Every package of a release carries or names the binary its own run built. |
+| The `draft` job collects the five archives with the other release files, so the release on both sites holds them. | The hubs of both editions fetch them from their own release sites. |
+| The client's packages carry the binary of their target as `bin/cc-switch-headless`, `bin\cc-switch-headless.exe` on Windows, `Resources/bin/cc-switch-headless` on macOS, from the one archive of the target under `dist/cc_switch_headless/`. The client's **About** card credits cc-switch at its upstream tag. | Neutrino's part is in this repository's source, under its MIT licence. |
+| The hub's `data/manifests/cc_switch.json` names each platform's file and `{release}/{file}`, and no version and no digest. The hub's build reads the archives under `dist/cc_switch_headless/` and stamps their version and each file's sha256 into `_version.py` as `HUB_BUILT_TOOLS`, and the hub's loader fills the manifest from it ([agent/module_install.md](agent/module_install.md), "The manifest"). | Packaging knowledge reaches the running hub through the build's stamp alone. The agent's package carries no copy, and an agent fetches the one its hub serves ([agent/ai_tools.md](agent/ai_tools.md)). |
+| A hub with no stamp, a checkout, holds no cc-switch-headless, and a platform whose file the stamp does not name is left out. | A hub serves only a file whose digest it was built with. |
+| `licenses/cc_switch.txt` is the desktop's MIT licence with the version and the source address above it. Each archive carries it as `LICENSE.txt`, the client's packages carry it with the other licences, and the source archive's `third_party/` holds the desktop's archive at the pinned tag. | The licence goes with every copy of the binary. |
 
 ## Taking a new upstream tag
 
 The weekly run of `cc_switch_headless.yml` builds the newest upstream tag for
-Linux amd64 and runs the unit tests and the proofs on it. A failure there
-says what a new tag breaks before a release depends on it.
+Linux amd64 and runs the unit tests and the check on it. A failure there
+says what a new tag breaks before a release depends on it. A run by hand
+builds all five targets of the pinned tag, or of the tag it is given, and
+keeps them as the run's artifacts; it publishes nothing.
 
 To pin a tag:
 
-1. Run `cc_switch_headless.yml` by hand with the tag and `publish` on. It
-   builds the five targets, tests and proves the Linux amd64 build, and
-   publishes the pre-release. Its summary prints the new pins.
-1. Write the pins into `PACKAGING_CC_SWITCH_*` and the digests into
-   `cc_switch.json`, with the tag's archive in `build_sources.py` and the
-   version above `licenses/cc_switch.txt`.
+1. Run `cc_switch_headless.yml` by hand with the tag, and see the five
+   targets build and the check pass.
+1. Write the tag's version, commit and archive sha256 into
+   `PACKAGING_CC_SWITCH_*`, and the version above `licenses/cc_switch.txt`.
+   `build_sources.py` takes the tag's archive from the same pin.
 
-A change to `cc_switch_headless/` or to the build script changes the recipe,
-so it takes the same run and the same pins before the next release.
+The next release builds the binary from the new pin. A change to
+`cc_switch_headless/` or to the build script changes the recipe, and so the
+version the next release builds.

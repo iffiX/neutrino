@@ -496,8 +496,8 @@ Linux and macOS; on Windows Gitea runs as LocalSystem and has no `account`
 step. CloudCLI's and DeepSeek Harness's `npm {account}` and every program's `account {account}`
 run under `running` alone, so a stop of a program run as an account starts
 no instance. The `ai_tools` section's task is `artifact cc_switch` while the
-pinned cc-switch is missing, then `tools {account}` per account the section
-names.
+copy of cc-switch the section names is missing, then `tools {account}` per
+account the section names.
 
 | Task | Its steps |
 | --- | --- |

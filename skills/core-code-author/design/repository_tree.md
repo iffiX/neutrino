@@ -67,7 +67,7 @@ images/              Source artwork: icons/ the one icon source, the wolf's face
                      web/ the README's images.
 licenses/            The upstream licences of the software the packages carry.
 .github/workflows/   Continuous integration, the release build, the
-                     documentation site, and cc-switch-headless's builds
+                     documentation site, and cc-switch-headless's tests
                      and weekly upstream check.
 ```
 

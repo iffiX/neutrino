@@ -124,10 +124,9 @@ the hub's state says what the machine hosts. The package holds an
 interpreter under `/opt/neutrino/agent` with the agent installed beside it,
 and the RustDesk host, both built for one machine. It holds no cc-switch:
 the agent fetches it from the hub the first time the machine's AI tools
-setting needs it ([agent/ai_tools.md](agent/ai_tools.md)). The hub's
-`data/manifests/cc_switch.json` pins the client's version, the one
-`packaging/shared/constants.py` holds, with the same files and digests, and
-a hub test keeps the two the same. The agent draws no window, so it holds no
+setting needs it ([agent/ai_tools.md](agent/ai_tools.md)). The hub's build
+stamps the version and the digests of the files the same release built for
+the client. The agent draws no window, so it holds no
 bindings and depends on nothing named `python`.
 
 The `.deb` and the `.rpm` depend on `acl` as well, the package of `setfacl`
@@ -168,8 +167,9 @@ tree and none depends on one: `nclient` on Linux under `/opt/neutrino/client`
 with the root mount helper compiled under its `libexec` at the path polkit
 pins, `nclient.exe` from the Windows installer, `Neutrino Client.app` from
 the macOS one. Beside the binary are the two tools it drives,
-cc-switch-headless and the RustDesk viewer, pinned by digest; the hub's
-manifest for the agent's copy of cc-switch-headless repeats the same pin.
+cc-switch-headless, built by the same release, and the RustDesk viewer,
+pinned by digest; the hub's build stamps the digests of the same
+cc-switch-headless files for the agent's copy.
 
 A machine still supplies the window's toolkit. On Linux that is the
 WebKitGTK 4.1 stack and the appindicator library, plain dependencies of the

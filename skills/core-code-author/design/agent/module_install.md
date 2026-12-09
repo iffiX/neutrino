@@ -52,9 +52,14 @@ A platform entry is `{runner, min_version, install, requires}`:
 | The loader refuses a `memory_mib` that is no whole number above 0, and one named by a manifest with no `container` entry. | The sum counts container modules alone, since their containers share the one Podman machine on Windows and macOS. |
 
 `cc_switch.json` describes a tool and no module: it names `is_module: false`,
-its version at the top level, and `artifacts` alone in each platform entry,
-with no runner and no method. The catalog leaves it out, and the agent takes
-it from the hub's cache for the machine's AI tools ([ai_tools.md](ai_tools.md)).
+and `artifacts` alone in each platform entry, with no runner and no method.
+The release builds its files, so it names no version and no digest: the
+hub's build stamps both into `_version.py` as `HUB_BUILT_TOOLS`, and the
+loader fills them in. A hub with no stamp holds no such tool, and a
+platform whose file the stamp does not name is left out
+([../cc_switch_headless.md](../cc_switch_headless.md), "How it ships").
+The catalog leaves it out, and the agent takes it from the hub's cache for
+the machine's AI tools ([ai_tools.md](ai_tools.md)).
 It names no licence and no source address either: the client's package
 carries cc-switch-headless, and the client's **About** card credits it from
 the client's own pin.
@@ -237,7 +242,7 @@ lands.
 | Gitea's MinGit on Windows | the hub's cache | Git for Windows' GitHub release, then npmmirror's copy ([modules/gitea.md](modules/gitea.md)) |
 | VS Code's CLI | the hub's cache | Microsoft's address alone, a list of one |
 | Podman, its machine image and WSL | the hub's cache | each publisher's GitHub release |
-| cc-switch-headless | the hub's cache | the pinned pre-release of this repository, then `{release}` ([../cc_switch_headless.md](../cc_switch_headless.md), "How it ships") |
+| cc-switch-headless | the hub's cache | `{release}`, whose release built it ([../cc_switch_headless.md](../cc_switch_headless.md), "How it ships") |
 | another platform's agent package | the hub's agent cache | `{release}` ([../agent.md](../agent.md), "The agent's packages come from the hub") |
 | a container image | the agent, for Podman to pull | each image reference the artifact names, the publisher's registry first |
 | CloudCLI's and DeepSeek Harness's npm packages | the agent, for npm to install | the `npm` set |
@@ -420,7 +425,7 @@ owner:
 
 | Rule | Reason |
 | --- | --- |
-| The cache names each file by its digest, and keeps every file of a version some machine names, with cc-switch's pinned files. It deletes the other files after it places a new one. | Two machines can run two versions of one module at once. |
+| The cache names each file by its digest, and keeps every file of a version some machine names, with cc-switch-headless's stamped files. It deletes the other files after it places a new one. | Two machines can run two versions of one module at once. |
 | A machine names a module's version while its `modules.json` names the module with a `want` other than a settled `absent`: its chosen `version`, or the tested one while that is empty. | A machine that chose nothing follows the tested version. |
 | On Windows `cmd.exe` runs `verify`, which is the program's quoted path with `--version`, such as `"%ProgramData%\Neutrino\agent\state\vscode\code.exe" --version`. | It fails when the file is missing. |
 | On Linux, where SELinux is enforcing or permissive, the agent labels each module's unpack `bin_t` with `chcon -R -t bin_t` right after the unpack and at every apply of the module; the unpack of an artifact that names no directory is the module's directory. Where SELinux is disabled or absent, nothing is labelled. | The unpack under `/var/lib/neutrino/agent` is labelled `var_lib_t`, which systemd does not run: on Rocky 9 code-server, Codeg and VS Code exited 203/EXEC. A relabel of the whole system puts `var_lib_t` back, and the next apply undoes it. |

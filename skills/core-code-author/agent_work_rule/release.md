@@ -538,7 +538,8 @@ GitHub's, and every `cn` package is built from it.
 
 Each release site's `SHA256SUMS` is attached beside the packages and covers
 every file that site's release holds: its edition's packages, its two
-install scripts, its source archive, the cc-switch files and `latest.json`.
+install scripts, its source archive, the cc-switch-headless archives and
+`latest.json`.
 The hub checks an agent package before it installs it on a device, so a cut
 or changed download fails with its code and installs nothing.
 
@@ -562,7 +563,7 @@ as two addresses:
 | A build stamps its own edition's list alone into the hub's `_version.py` as `HUB_RELEASE_SITES`, and into its edition's install scripts: an `intl` build names GitHub, a `cn` build names CNB. A checkout has no stamp and names no site. | The hub and the scripts learn the sites from the build alone ([../design/agent/module_install.md](../design/agent/module_install.md), "Sources"), and every file a package fetches is one its own edition's site holds. |
 | Each site's release holds its own `SHA256SUMS`, over every file it holds and no other. | An install script and the hub read the `SHA256SUMS` of the site they fetch from, and the digest makes each site of an edition equal, so the fastest one serves. |
 | `latest.json` at a site's fixed address names the latest release as `{tag, version}`, and each site's release holds its own. On CNB it is a file of the repository. | CNB answers no API read without a login, and a file of its repository reads with no login. |
-| Every release on both sites holds the cc-switch-headless files `PACKAGING_CC_SWITCH_ASSETS` pins, under the names of the pinned pre-release, and their licence ([../design/cc_switch_headless.md](../design/cc_switch_headless.md), "How it ships"). | The hub's cache of either edition fetches cc-switch-headless from the pinned pre-release and from its own edition's release sites. |
+| Every release on both sites holds the five cc-switch-headless archives its own run built, each with its licence inside ([../design/cc_switch_headless.md](../design/cc_switch_headless.md), "How it ships"). | The hub's cache of either edition fetches cc-switch-headless from its own edition's release sites. |
 | A site that has lost a file is one failed source among the others. | The fetch goes on to the next site, and the failure names each site only when every one fails. |
 
 
@@ -592,8 +593,7 @@ answer 504 at times; a 404 or a digest mismatch fails at once.
 | `build_core_netbird.py`, `build_core_easytier.py`, `build_core_rustdesk.py` | one core the phones carry | Linux |
 | `build_core_rustdesk_ios.py` | the RustDesk core of the iOS app, a static library for a device | macOS with Xcode |
 | `build_sources.py`, `build_checksums.py` | the source archive, or with `--edition cn` the mainland source tree; `latest.json` and `SHA256SUMS` over the files of one edition's site, taken by name from the files of both, and a file of the other edition refused | anywhere |
-| `build_cc_switch.py` | the pinned cc-switch-headless files under the pre-release's names, each checked against its pin, and their licence; it refuses a pin whose recipe is not the tree's | anywhere |
-| `build_cc_switch_headless.py` | cc-switch-headless for one target, `--target linux-amd64` and the like, from the pinned upstream archive and `cc_switch_headless/`, into `dist/` as the archive the pre-release holds; `--test` runs its unit tests ([../design/cc_switch_headless.md](../design/cc_switch_headless.md)) | Linux with podman or docker for `linux-amd64`, `linux-arm64` and `--test`, on a machine of the target's architecture; macOS with Xcode for `darwin-universal`; Windows with MSVC for `windows-amd64` and `windows-arm64` |
+| `build_cc_switch_headless.py` | cc-switch-headless for one target, `--target linux-amd64` and the like, from the pinned upstream archive and `cc_switch_headless/`, into `dist/cc_switch_headless/` as the archive the release holds, which the client's and the hub's builds read there; `--test` runs its unit tests ([../design/cc_switch_headless.md](../design/cc_switch_headless.md)) | Linux with podman or docker for `linux-amd64`, `linux-arm64` and `--test`, on a machine of the target's architecture; macOS with Xcode for `darwin-universal`; Windows with MSVC for `windows-amd64` and `windows-arm64` |
 | `build_transport.py` | `neutrino_transport` for one system and architecture, `--target linux-amd64` and the like, cross-compiled from `transport/` with `CGO_ENABLED=0` and the version stamped by `-ldflags "-X"`, into `dist/go/<target>/` | anywhere with the pinned Go |
 | `build_ssh_server.py` | `neutrino_ssh_server` from `agent/sshserver/`, the same way | anywhere with the pinned Go |
 | `build_core_transport.py` | the transport's library for the phones: `Mobile.xcframework` for iOS, its device and Simulator slices, by gomobile `bind -target ios,iossimulator -iosversion 16.0`, cached as every core is and put into the app by `build_client_ios.py` beside the RustDesk core; on Android the transport is bound into NetBird's `.aar` by `build_core_netbird.py`, one gomobile `bind` over both modules with `-androidapi 26`, because an app loads one gomobile library | Linux or macOS with the pinned Go and gomobile, and Xcode for iOS |
@@ -704,7 +704,7 @@ git push origin v0.4.0
 architectures in containers, the client's Linux packages on native runners of
 each architecture, the Windows installers, the macOS installers for both
 architectures, the apk, the unsigned `.ipa` and the source archive, generates `latest.json` and `SHA256SUMS` over all
-of it, the two install scripts and the cc-switch files, and opens a draft release of the `intl` files. Each job runs one `packaging/build/` script and then
+of it, the two install scripts and the cc-switch-headless archives of its five targets, and opens a draft release of the `intl` files. Each job runs one `packaging/build/` script and then
 `packaging/ci/check.py` on what it built, so a broken package fails the build
 rather than the person who downloads it: every Linux package is installed in
 a fresh container of its family and its command answers `--version`; the
@@ -721,15 +721,18 @@ installed and launched once in an emulator; the `.ipa` is unpacked and its
 one `Payload/Neutrino.app` must name the release's version and the bundle
 id `io.github.iffix.neutrino` in its `Info.plist`; the hub's macOS and Windows jobs
 set a hub up from the package and from the install script
-([../design/tests.md](../design/tests.md)). The hub jobs wait for the agent's.
+([../design/tests.md](../design/tests.md)). The hub jobs wait for the agent's,
+and the hub and client jobs for the `cc_switch_headless` jobs, whose archives
+the clients carry and the hubs stamp.
 
 The same workflow builds `cn`. The `sources_cn` job writes the mainland
 source tree, and each build job runs a second time for `cn`, for every
 platform: it downloads that tree, unpacks it, and runs its
 `packaging/build/` script inside it with `--edition cn`, then
-`packaging/ci/check.py`. The `draft` job collects every file the build
-jobs made, with the cc-switch files `build_cc_switch.py` fetches at their
-pin. `build_checksums.py` takes from them, by name, the files of one
+`packaging/ci/check.py`. The `cc_switch_headless` jobs run once for both
+editions. The `draft` job collects every file the build jobs made, the
+cc-switch-headless archives among them. `build_checksums.py` takes from
+them, by name, the files of one
 edition's site and writes that site's `latest.json` and `SHA256SUMS` over
 them. The `intl` site's files make the draft and the run's artifact
 `release_dist`. The `cn` site's files, taken with `--edition cn` inside the
@@ -768,9 +771,9 @@ what the release is for.
 
 `https://cnb.cool/iffi-X/neutrino` is the `cn` release site. Its `main`
 holds the mainland source tree of the latest release, with `latest.json` at
-its root, and its release of each tag holds the `cn` files, the cc-switch
-files and their licence, and the `cn` `SHA256SUMS` and `latest.json`, and no
-`intl` file.
+its root, and its release of each tag holds the `cn` files, the
+cc-switch-headless archives, and the `cn` `SHA256SUMS` and `latest.json`, and
+no `intl` file.
 
 `packaging/ci/publish_cn.py` publishes a tag there, for a tag with no
 suffix; a pre-release is published on GitHub alone, and its `cn` files stay
@@ -779,8 +782,8 @@ in the run's artifact `release_dist_cn`. The script:
 1. Takes the files of the artifact `release_dist_cn` from the workflow run
    that built the tag, and stops with one sentence before any change when
    one of them is an `intl` file, `SHA256SUMS` does not list exactly the
-   others, `latest.json` names another tag, or a cc-switch file is missing
-   or not its pin.
+   others, `latest.json` names another tag, or a cc-switch-headless archive
+   of a target is missing.
 1. Commits the mainland source tree, without `third_party/`, and
    `latest.json` as one commit on `main`, and pushes the tag on it.
 1. Creates the tag's release, or reuses the one the tag already has.
