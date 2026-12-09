@@ -39,6 +39,10 @@ def test_a_missing_number_reads_as_zero_and_is_too_old():
 
 @pytest.mark.parametrize("protocol", [1, 2, 3])
 def test_a_peer_before_0_6_is_too_old(protocol):
-    """0.6.0 speaks 4 and raises the floor to its own number."""
-    assert (PROTOCOL, PROTOCOL_MIN) == (4, 4)
+    """0.7.0 speaks 5 and keeps 0.6.0's floor, its own 4."""
+    assert (PROTOCOL, PROTOCOL_MIN) == (5, 4)
     assert admit(protocol)["code"] == "protocol_too_old"
+
+
+def test_a_peer_of_0_6_is_admitted():
+    assert admit(4) is None

@@ -2051,6 +2051,8 @@ class ChannelHello(BaseModel):
     id: str = ""
     name: str = ""
     software: str = ""
+    # True on a client's probe session, which never replaces the live one.
+    is_probe: bool = False
 
 
 class ChannelWelcome(BaseModel):
@@ -2063,6 +2065,8 @@ class ChannelWelcome(BaseModel):
     software: str
     # The hub's clock as it sends the card, in seconds since the epoch.
     time: float = 0.0
+    # The hub's system: linux, darwin or windows.
+    hub_os: str = ""
 
 
 class ChannelRefused(BaseModel):

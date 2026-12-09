@@ -95,6 +95,7 @@ from neutrino_hub.modules.devices.agent_reports import (
 from neutrino_hub.modules.devices.manifests import load_module_manifests
 from neutrino_hub.modules.devices.registry import DeviceRegistry
 from neutrino_hub.modules.frp.constants import FRP_LOOPBACK_PORTS
+from neutrino_hub.platforms.detect import hub_os
 from neutrino_hub.system.machine import machine_id
 from neutrino_hub.utils.owned_tasks import start_owned_task
 from neutrino_hub.utils.peer_address import unmapped
@@ -465,6 +466,9 @@ class ChannelControlHandler:
         if client is None:
             await session.refuse(CHANNEL_CODE_BINDING_UNKNOWN, {})
             return
+        if hello.is_probe:
+            await session.send_json(await asyncio.to_thread(welcome_frame))
+            return
         runtime.client_sessions.attach(session)
         await asyncio.to_thread(
             channel_state.note_client_scope,
@@ -563,6 +567,7 @@ def welcome_frame() -> dict:
         "name": hub_name(),
         "software": f"neutrino_hub/{HUB_VERSION}",
         "time": time.time(),
+        "hub_os": hub_os(),
     }
 
 

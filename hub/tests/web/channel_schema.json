@@ -1,5 +1,5 @@
 {
-  "protocol": 4,
+  "protocol": 5,
   "models": {
     "ChannelAccountDetail": {
       "description": "One of the machine's accounts, with the defaults its form shows.",
@@ -1486,6 +1486,11 @@
           "default": "",
           "title": "Software",
           "type": "string"
+        },
+        "is_probe": {
+          "default": false,
+          "title": "Is Probe",
+          "type": "boolean"
         }
       },
       "title": "ChannelHello",
@@ -2729,6 +2734,11 @@
           "default": 0.0,
           "title": "Time",
           "type": "number"
+        },
+        "hub_os": {
+          "default": "",
+          "title": "Hub Os",
+          "type": "string"
         }
       },
       "required": [

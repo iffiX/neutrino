@@ -4,7 +4,7 @@ from neutrino_hub.utils.constants import UTILS_STATE_ROOT
 
 # The protocol number this hub speaks, and the oldest it still accepts. One
 # number has one name in every package, so neither carries a package prefix.
-PROTOCOL = 4
+PROTOCOL = 5
 PROTOCOL_MIN = 4
 
 # An enrolment ticket: its size in bytes before encoding, and how long it

@@ -414,6 +414,54 @@ def test_a_hello_on_an_opened_session_is_welcomed_and_puts_the_device_online(
     assert seen["offline"] == [(device_id_of(seen), False)]
 
 
+def test_a_clients_probe_hello_is_welcomed_and_never_becomes_its_session(
+    config, recorded, tmp_path
+):
+    async def scenario():
+        runtime = FakeRuntime(tmp_path)
+        client_id = bound_client(config)
+        fake, channel, task = await started(tmp_path, runtime)
+        try:
+            await fake.event(
+                "session_open",
+                session="p1",
+                binding_id=client_id,
+                role="client",
+                address="192.168.100.20",
+                listener="main",
+            )
+            await fake.frame(
+                "p1",
+                {
+                    "type": "hello",
+                    "protocol": 5,
+                    "role": "client",
+                    "id": client_id,
+                    "name": "laptop",
+                    "software": "neutrino_client/0.7.0",
+                    "is_probe": True,
+                },
+            )
+            welcome = await fake.next_frame()
+            is_online = runtime.client_sessions.is_online(client_id)
+        finally:
+            await stopped(fake, channel, task)
+        return welcome, is_online
+
+    welcome, is_online = asyncio.run(scenario())
+    assert welcome["session"] == "p1" and welcome["frame"]["type"] == "welcome"
+    assert is_online is False
+
+
+def test_the_welcome_names_the_hubs_number_and_system(monkeypatch):
+    monkeypatch.setattr(channel_serve, "hub_id", lambda: "hub-1")
+    monkeypatch.setattr(channel_serve, "hub_name", lambda: "home")
+    welcome = channel_serve.welcome_frame()
+
+    assert welcome["protocol"] == 5
+    assert welcome["hub_os"] in ("linux", "darwin", "windows")
+
+
 def device_id_of(seen) -> str:
     return seen["hello"][0][0]
 
