@@ -561,7 +561,9 @@ what the person already had, through cc-switch's own stores:
 | Shared settings | `config common extract` on the live file, then `config common set` | Claude's `permissions`, `hooks`, `statusLine`; Codex's `approval_policy`, `sandbox_mode`; Gemini's own variables |
 | The hub | `provider add --common-config` with the endpoint, key and model flags, then `use` | The hub's provider carries the shared settings, so both stand in the file at once |
 
-Every other tool takes the list and the hub alone. An additive tool's file
+Every other tool takes the list and the hub alone, Antigravity CLI's hub
+with `--api-format openai_chat` ([../agent/ai_tools.md](../agent/ai_tools.md),
+"The tools"). An additive tool's file
 keeps every provider and setting the person has there beside the hub's, so
 nothing of the person's has to pass through cc-switch's stores. OpenCode's
 provider goes in whole:
