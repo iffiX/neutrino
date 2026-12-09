@@ -557,7 +557,7 @@ version list can be read.
 | `github` | `repository`, `tag` such as `v{version}` | the repository's releases, drafts and prereleases left out | each asset's `digest` |
 | `vscode_update` | `platform`, Microsoft's platform name such as `cli-alpine-x64` | Microsoft's list of stable releases | `sha256hash` for that version and platform |
 | `oci` | `repository`, `tag` such as `{version}` | the registry's tags | the manifest digest the registry gives the tag |
-| `npm` | `package` | the registry's versions of the package | `dist.integrity`, read from `registry.npmjs.org`: an `npm` artifact's from the version itself, and a `tar_gz` artifact's from the version whose `dist.tarball` path is the artifact's `file`, such as `0.166.0-linux-x64` for Codex's linux-x64 tarball at 0.166.0 ([modules/codex.md](modules/codex.md)) |
+| `npm` | `package` | the registry's versions of the package, none above its `latest` | `dist.integrity`, read from `registry.npmjs.org`: an `npm` artifact's from the version itself, and a `tar_gz` artifact's from the version whose `dist.tarball` path is the artifact's `file`, such as `0.166.0-linux-x64` for Codex's linux-x64 tarball at 0.166.0 ([modules/codex.md](modules/codex.md)) |
 
 A feed's `sources` are the publisher's API addresses, such as
 `https://api.github.com`.
@@ -565,6 +565,7 @@ A feed's `sources` are the publisher's API addresses, such as
 | Rule | Reason |
 | --- | --- |
 | An `npm` feed asks for the package's short document, with `Accept: application/vnd.npm.install-v1+json`, which still holds each version's `dist`. | On 2026-11-04 the whole document of `@openai/codex` was 18.5 MB and its short document 5.4 MB, each naming 5,702 versions. |
+| An `npm` feed lists no version above the one the document's `dist-tags` name `latest`. A document whose `dist-tags` name no `latest`, or a `latest` that is no dotted number, lists every version that is a dotted number. | A publisher names its release `latest` and can publish a build before its release under another tag as a dotted number above it, which the hub would list and a module's automatic update would install. On 2026-12-09 the `alpha` tag of `@xai-official/grok` named 1.0.109, with 1.0.107 and 1.0.108 also above `latest` 1.0.106, and the `next` tag of `@anthropic-ai/claude-code-linux-x64` named 2.1.340, with 2.1.339 also above `latest` 2.1.337. |
 
 Installing another version of a `hub` module replaces its files as one step:
 

@@ -60,9 +60,10 @@ reads `GROK_HOME` unset, so the account's settings and sessions stay in its
 | `GROK_DISABLE_AUTOUPDATER=1` is Grok Build's own switch off. | The hub's version list is the one updater ([../module_install.md](../module_install.md), "Module versions"). |
 
 **The version moves in the hub.** The versions come from the `npm` feed of
-`@xai-official/grok`: its dotted versions, which leave out none of xAI's,
-since its alpha builds, 1.0.107 and 1.0.108 on 2026-12-09, are dotted
-numbers too and list as untested beside the tested 1.0.106.
+`@xai-official/grok`: its dotted versions up to its `latest`, which leaves
+out xAI's alpha builds, dotted numbers above `latest` under the `alpha` tag,
+1.0.107 to 1.0.109 beside the tested 1.0.106 on 2026-12-09
+([../module_install.md](../module_install.md), "Module versions").
 
 **The gateway is not wired.** The module writes no settings file, and the
 machine's AI tools setting does not reach Grok Build yet.
