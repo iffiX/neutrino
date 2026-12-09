@@ -46,8 +46,8 @@ prints the version.
 | `provider current` | Names the app's current provider. | `{"app", "id", "name"}`, `id` empty when there is none |
 | `provider add --id <id> [--name <name>] [--base-url <url>] [--api-key <key>] [--model <m>] [--opus-model <m>] [--sonnet-model <m>] [--haiku-model <m>] [--api-format <format>] [--config <json>] [--common-config]` | Adds a provider, built as the window's `ccswitch://` import builds it from the same fields, under the given id. An additive app gets it written into its live file at once. `--config` takes the provider's settings whole. CodeBuddy has no link import and gets the one `models.json` entry the window's form writes. | `{"app", "id"}` |
 | `provider use <id>`, also `use <id>` | Makes the provider current, or enables it in an additive app. | `{"app", "id", "warnings"}` |
-| `provider delete <id> [--yes]` | Deletes the provider and takes it out of the app's live file. Without `--yes` it asks `(y/N)` on standard input. | `{"app", "id"}` |
-| `provider forget <id> [--yes]` | Deletes the provider's row from the store alone, and clears the app's current pointer when it names that provider. Live files are untouched. | `{"app", "id"}` |
+| `provider delete <id> [--yes]` | Deletes the provider and takes it out of the app's live file. Without `--yes` it asks `(y/N)` on standard input, and with no answer there it prints `Cancelled`, changes nothing and exits 0. | `{"app", "id"}` |
+| `provider forget <id> [--yes]` | Deletes the provider's row from the store alone, and clears the app's current pointer when it names that provider. Live files are untouched. Without `--yes` it asks as `provider delete` does, and with no answer it prints `Cancelled`, changes nothing and exits 0. | `{"app", "id"}` |
 | `provider import-link <url>` | Runs the window's own `ccswitch://` import, past its confirmation. | `{"app", "id"}` |
 | `mcp import` | Takes the app's live MCP servers into the store. | `{"app", "count"}` |
 | `config common show` | Prints the app's common snippet. | `{"app", "snippet"}` |
@@ -60,6 +60,7 @@ prints the version.
 | --- | --- |
 | The command shapes are the CLI fork's, `--app`, `provider add`, `use` and `config common`, with `--json` and `--yes` added. | The client's and the agent's sequences keep their steps. |
 | With `--json`, a `provider delete` or `provider forget` without `--yes` is refused with `confirmation_needed` and asks nothing. | One JSON document on standard output leaves no room for a question. |
+| The client and the agent pass `--yes` to every `provider delete` and `provider forget`. | Without `--json` and `--yes` the command changes nothing and exits 0, so the run reads as a success that deleted nothing. |
 | A store with no language set picks one from the system's locale, and Chinese with no locale at all; with Chinese it manages Qoder's China edition. `settings set language en` and `settings set qoder-edition global` set both once per store. | An account run by the agent has no locale, and its Qoder CLI then gets the China edition's settings. |
 | `provider forget` exists for Antigravity's switch back on an account that had no provider before. | The desktop's delete of Antigravity's current provider fails, and a switch away needs another provider to switch to. Kimi Code's and Qoder's delete succeeds once the person's files are written back. |
 
