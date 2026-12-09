@@ -79,6 +79,7 @@ from neutrino_hub.utils.constants import (
     is_dev_root_set,
 )
 from neutrino_hub.utils.json_file import write_generated
+from neutrino_hub.utils.monotonic_wait import MonotonicEvent
 
 # One apply at a time, each on the file as it stands when it runs.
 OVERLAY_RELAY_APPLY_LOCK = threading.Lock()
@@ -533,7 +534,7 @@ class OverlayRelayMonitor:
         self._check = check
         self._clock = clock
         self._lock = threading.Lock()
-        self._stopping = threading.Event()
+        self._stopping = MonotonicEvent()
         self._process_id = 0
         self._started_at = 0.0
         self._checked_at = 0.0

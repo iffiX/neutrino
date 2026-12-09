@@ -27,6 +27,7 @@ from neutrino_hub.modules.devices.module_releases import (
     ModuleReleaseReader,
     modules_with_feeds,
 )
+from neutrino_hub.utils.monotonic_wait import MonotonicEvent
 from neutrino_hub.utils.source_fetch import SourceFetcher
 
 LOGGER = logging.getLogger(__name__)
@@ -75,7 +76,7 @@ class PanelReleaseSampler:
         self._retry_max_s = retry_max_s
         self._feed_modules = feed_modules
         self._on_read = on_read
-        self._is_stopped = threading.Event()
+        self._is_stopped = MonotonicEvent()
         self._thread: "threading.Thread | None" = None
 
     def start(self) -> None:

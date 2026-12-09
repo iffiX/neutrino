@@ -23,6 +23,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_OLLAMA_LOAD_TIMEOUT_S,
 )
 from neutrino_hub.modules.devices.ollama_models import OllamaApiClient, model_names
+from neutrino_hub.utils.monotonic_wait import MonotonicEvent
 
 LOGGER = logging.getLogger(__name__)
 
@@ -56,7 +57,7 @@ class OllamaKeptModelController:
         self._retry_s = retry_s
         self._clock = clock
         self._lock = threading.Lock()
-        self._wake = threading.Event()
+        self._wake = MonotonicEvent()
         self._is_stopped = threading.Event()
         self._thread: "threading.Thread | None" = None
         # The forward address of each machine whose Ollama runs, by device id.

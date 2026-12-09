@@ -36,6 +36,7 @@ from neutrino_hub.modules.cliproxyapi.ops import (
 )
 from neutrino_hub.modules.cliproxyapi.renderer import ollama_entry_name
 from neutrino_hub.modules.cliproxyapi.usage_store import CliproxyApiUsageStore
+from neutrino_hub.utils.monotonic_wait import MonotonicEvent
 
 LOGGER = logging.getLogger(__name__)
 
@@ -78,7 +79,7 @@ class PanelUsageCollector:
         # None until the first tick, so starting the panel is not itself a
         # change anybody is told about.
         self._served: "tuple | None" = None
-        self._is_stopped = threading.Event()
+        self._is_stopped = MonotonicEvent()
         self._thread: threading.Thread | None = None
         # The last resolvable upstream-key map, kept across a locked vault so
         # records keep landing on their providers instead of on nothing. The

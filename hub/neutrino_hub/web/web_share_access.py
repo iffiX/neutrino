@@ -57,6 +57,7 @@ from neutrino_hub.modules.services.constants import (
     SERVICES_SOURCE_MODULE,
     SERVICES_TYPE_WEB,
 )
+from neutrino_hub.utils.monotonic_wait import MonotonicEvent
 from neutrino_hub.web.channel_addresses import (
     channel_url,
     channel_urls,
@@ -520,7 +521,7 @@ class PanelWebShareSweeper:
         """
         self._runtime = runtime
         self._interval_s = interval_s
-        self._is_stopped = threading.Event()
+        self._is_stopped = MonotonicEvent()
         self._thread: "threading.Thread | None" = None
 
     def start(self) -> None:

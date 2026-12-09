@@ -88,6 +88,7 @@ from neutrino_hub.platforms.detect import hub_platform, is_linux, process_contro
 from neutrino_hub.platforms.windows import quiet_connection_resets
 from neutrino_hub.system.child_supervisor import ChildStartLine
 from neutrino_hub.system.systemd_ctl import notify_ready, take_notify_address
+from neutrino_hub.utils.monotonic_wait import MonotonicQueue
 from neutrino_hub.utils.subprocess_run import command_failure_text
 from neutrino_hub.utils.constants import (
     UTILS_CONFIG_DIR,
@@ -918,7 +919,7 @@ def _serve_router() -> int:
         print("router: nothing is configured, so there is nothing to keep", flush=True)
         return 0
 
-    changes: queue.Queue = queue.Queue()
+    changes: queue.Queue = MonotonicQueue()
     monitor = RouterLinkMonitor(
         on_change=lambda: changes.put(True), on_gone=lambda: changes.put(False)
     )

@@ -18,6 +18,7 @@ from neutrino_hub.modules.xray.constants import (
     XRAY_LOG_POLL_S,
 )
 from neutrino_hub.modules.xray.log_filter import failed_dial
+from neutrino_hub.utils.monotonic_wait import MonotonicEvent
 
 LOGGER = logging.getLogger(__name__)
 
@@ -48,7 +49,7 @@ class XrayDialWatcher:
         self.on_failed_dial = on_failed_dial
         self.log_path = log_path
         self._command = list(command or XRAY_LOG_FOLLOW_COMMAND)
-        self._is_stopped = threading.Event()
+        self._is_stopped = MonotonicEvent()
         self._process: "subprocess.Popen | None" = None
         self._thread: "threading.Thread | None" = None
 

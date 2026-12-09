@@ -32,6 +32,7 @@ from neutrino_hub.system.constants import (
     SYSTEM_CHILD_STOP_TIMEOUT_S,
     SYSTEM_CHILD_TICK_S,
 )
+from neutrino_hub.utils.monotonic_wait import MonotonicEvent
 
 
 def start_child_process(
@@ -184,7 +185,7 @@ class ChildProcessSupervisor:
         self._lock = threading.RLock()
         self._children: dict = {}
         self._loggers: dict = {}
-        self._stopping = threading.Event()
+        self._stopping = MonotonicEvent()
         self._thread = None
 
     def set_watcher(self, watcher) -> None:

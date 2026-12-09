@@ -45,6 +45,7 @@ from neutrino_hub.modules.xray.constants import (
     XRAY_PROBE_WORKER_LIMIT,
 )
 from neutrino_hub.modules.xray.node_health import XrayNodeHealth
+from neutrino_hub.utils.monotonic_wait import MonotonicEvent
 
 LOGGER = logging.getLogger(__name__)
 
@@ -155,7 +156,7 @@ class XrayExitController:
         # Held while a measurement a failed dial started runs.
         self._check_lock = threading.Lock()
         self._is_stopped = threading.Event()
-        self._wake = threading.Event()
+        self._wake = MonotonicEvent()
         self._thread: "threading.Thread | None" = None
         # What the last sync check found, so a mismatch is said once rather
         # than every round.

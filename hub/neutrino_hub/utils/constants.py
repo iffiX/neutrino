@@ -195,3 +195,9 @@ UTILS_RELEASE_TAG_PREFIX = "v"
 # The IPv6 loopback address a listener a browser opens binds beside its IPv4
 # address.
 UTILS_LOOPBACK_IPV6 = "::1"
+
+# How often the wall clock watch of utils/monotonic_wait.py compares the wall
+# clock with the monotonic clock, and how far back the wall clock goes before
+# it wakes the waiters.
+UTILS_WALL_CLOCK_WATCH_S = 1.0
+UTILS_WALL_CLOCK_BACK_MIN_S = 0.5

@@ -27,6 +27,7 @@ from neutrino_hub.system.constants import (
     SYSTEM_SUPERVISED_WEB,
 )
 from neutrino_hub.utils.json_file import write_generated
+from neutrino_hub.utils.monotonic_wait import MonotonicEvent, MonotonicTimer
 
 ALLOWED_ACTIONS = ("start", "stop", "restart", "enable", "disable")
 
@@ -319,7 +320,7 @@ class SupervisedProcessController(ProcessController):
         self._is_service_held = False
         self._own_start_lines: set = set()
         self._seen_enabled: set = set()
-        self._stopping = threading.Event()
+        self._stopping = MonotonicEvent()
 
     @property
     def is_supervising(self) -> bool:
@@ -623,7 +624,7 @@ class SupervisedProcessController(ProcessController):
             self._supervisor.stop_all()
             self._exit(status)
 
-        timer = threading.Timer(self._restart_delay_s, end)
+        timer = MonotonicTimer(self._restart_delay_s, end)
         timer.daemon = True
         timer.start()
 

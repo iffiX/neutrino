@@ -12,6 +12,7 @@ import time
 
 from neutrino_hub.modules.channel.constants import ENROLLMENT_SWEEP_INTERVAL_S
 from neutrino_hub.modules.clients.registry import ClientRegistry
+from neutrino_hub.utils.monotonic_wait import MonotonicEvent
 from neutrino_hub.web.constants import WEB_EVENT_CLIENTS
 
 LOGGER = logging.getLogger(__name__)
@@ -28,7 +29,7 @@ class PanelEnrollmentSweeper:
         """
         self._events = events
         self._interval_s = interval_s
-        self._is_stopped = threading.Event()
+        self._is_stopped = MonotonicEvent()
         self._thread: "threading.Thread | None" = None
 
     def start(self) -> None:

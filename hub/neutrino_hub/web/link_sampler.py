@@ -9,6 +9,7 @@ publishes ``links`` when the reading is not the one it read last.
 import logging
 import threading
 
+from neutrino_hub.utils.monotonic_wait import MonotonicEvent
 from neutrino_hub.web.constants import WEB_EVENT_LINKS, WEB_LINK_SAMPLE_INTERVAL_S
 
 LOGGER = logging.getLogger(__name__)
@@ -41,7 +42,7 @@ class PanelLinkSampler:
         """
         self._runtime = runtime
         self._interval_s = interval_s
-        self._is_stopped = threading.Event()
+        self._is_stopped = MonotonicEvent()
         self._thread: "threading.Thread | None" = None
         # None until the first sample, so starting the panel is not itself a
         # change anybody is told about.

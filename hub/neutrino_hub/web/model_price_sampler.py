@@ -21,6 +21,7 @@ from neutrino_hub.modules.ai.model_prices import (
     seconds_until_due,
 )
 from neutrino_hub.modules.ai.vendors import load_vendors
+from neutrino_hub.utils.monotonic_wait import MonotonicEvent
 
 LOGGER = logging.getLogger(__name__)
 
@@ -48,7 +49,7 @@ class PanelModelPriceSampler:
         self._retry_s = retry_s
         self._refresh = refresh
         self._fetched_at = fetched_at or _fetched_at_in_force
-        self._is_stopped = threading.Event()
+        self._is_stopped = MonotonicEvent()
         self._thread: "threading.Thread | None" = None
 
     def start(self) -> None:

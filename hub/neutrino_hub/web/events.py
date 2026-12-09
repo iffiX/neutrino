@@ -17,6 +17,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
+from neutrino_hub.utils.monotonic_wait import MonotonicTimer
 from neutrino_hub.web.constants import (
     WEB_EVENT_COALESCE_WINDOW_S,
     WEB_EVENT_QUEUE_LIMIT,
@@ -140,7 +141,7 @@ class PanelEventBus:
             ):
                 if pair not in self._trailing:
                     self._trailing.add(pair)
-                    timer = threading.Timer(
+                    timer = MonotonicTimer(
                         WEB_EVENT_COALESCE_WINDOW_S - (now - published_at),
                         self._trail,
                         args=pair,

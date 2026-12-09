@@ -87,6 +87,7 @@ from neutrino_hub.utils.constants import (
     is_dev_root_set,
 )
 from neutrino_hub.utils.json_file import write_generated
+from neutrino_hub.utils.monotonic_wait import MonotonicEvent
 
 LOGGER = logging.getLogger(__name__)
 
@@ -572,7 +573,7 @@ class FrpMonitor:
         self._check = check
         self._clock = clock
         self._lock = threading.Lock()
-        self._stopping = threading.Event()
+        self._stopping = MonotonicEvent()
         self._process_id = 0
         self._started_at = 0.0
         self._checked_at = 0.0
@@ -768,7 +769,7 @@ class OpenFrpLogin:
         self._spawn = spawn or _spawn_thread
         self._lock = threading.Lock()
         self._generation = 0
-        self._cancelled = threading.Event()
+        self._cancelled = MonotonicEvent()
         self._state = FRP_LOGIN_IDLE
         self._authorization_url = ""
         self.is_expired = False
@@ -801,7 +802,7 @@ class OpenFrpLogin:
             self._generation += 1
             generation = self._generation
             self._cancelled.set()
-            self._cancelled = threading.Event()
+            self._cancelled = MonotonicEvent()
             cancelled = self._cancelled
         try:
             url, request_uuid = api.request_login(public)
@@ -832,7 +833,7 @@ class OpenFrpLogin:
         request_uuid: str,
         private_key: bytes,
         generation: int,
-        cancelled: threading.Event,
+        cancelled: MonotonicEvent,
     ) -> None:
         """Poll every ``FRP_OPENFRP_LOGIN_POLL_S`` for at most
         ``FRP_OPENFRP_LOGIN_TIMEOUT_S``, and store what the person confirmed.
@@ -862,7 +863,7 @@ class OpenFrpLogin:
                 self._settle(generation, FRP_LOGIN_TIMED_OUT)
                 return
 
-    def _is_waited_out(self, cancelled: threading.Event) -> bool:
+    def _is_waited_out(self, cancelled: MonotonicEvent) -> bool:
         """Wait one poll interval; True when the login ended meanwhile."""
         if self._wait is not None:
             return self._wait(FRP_OPENFRP_LOGIN_POLL_S)

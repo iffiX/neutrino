@@ -33,6 +33,7 @@ from neutrino_hub.modules.devices.ollama_lengths import (
     write_ollama_lengths,
 )
 from neutrino_hub.modules.devices.ollama_models import OllamaApiClient
+from neutrino_hub.utils.monotonic_wait import MonotonicEvent
 
 LOGGER = logging.getLogger(__name__)
 
@@ -61,7 +62,7 @@ class OllamaGatewayProviderTable:
         self._client_class = client_class
         self._period_s = period_s
         self._lock = threading.Lock()
-        self._wake = threading.Event()
+        self._wake = MonotonicEvent()
         self._is_stopped = threading.Event()
         self._thread: "threading.Thread | None" = None
         # The forward address of each machine whose Ollama runs, by device id.

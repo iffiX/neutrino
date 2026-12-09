@@ -18,6 +18,7 @@ from neutrino_hub.modules.cliproxyapi.constants import (
 from neutrino_hub.modules.cliproxyapi.management_key import read_management_key
 from neutrino_hub.modules.cliproxyapi.model_catalog import refresh_model_catalog
 from neutrino_hub.modules.cliproxyapi.ops import load_config
+from neutrino_hub.utils.monotonic_wait import MonotonicEvent
 
 LOGGER = logging.getLogger(__name__)
 
@@ -46,7 +47,7 @@ class PanelModelCatalogSampler:
         self._interval_s = interval_s
         self._retry_s = retry_s
         self._refresh = refresh
-        self._wake = threading.Event()
+        self._wake = MonotonicEvent()
         self._is_stopped = threading.Event()
         self._thread: "threading.Thread | None" = None
 

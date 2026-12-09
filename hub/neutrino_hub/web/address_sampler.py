@@ -17,6 +17,7 @@ certificate again when the names in it are no longer the set.
 import logging
 import threading
 
+from neutrino_hub.utils.monotonic_wait import MonotonicEvent
 from neutrino_hub.web import panel_tls
 from neutrino_hub.web.channel_addresses import channel_urls
 from neutrino_hub.web.constants import WEB_ADDRESS_SAMPLE_INTERVAL_S
@@ -35,7 +36,7 @@ class PanelAddressSampler:
         """
         self._runtime = runtime
         self._interval_s = interval_s
-        self._is_stopped = threading.Event()
+        self._is_stopped = MonotonicEvent()
         self._thread: "threading.Thread | None" = None
         # None until the first sample: a peer's first report is where the
         # set the panel started with is handed down.

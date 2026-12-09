@@ -29,6 +29,7 @@ from neutrino_hub.modules.router.constants import (
 )
 from neutrino_hub.system.interface_traffic import all_interface_counters
 from neutrino_hub.utils.json_file import write_generated
+from neutrino_hub.utils.monotonic_wait import MonotonicEvent
 
 LOGGER = logging.getLogger(__name__)
 
@@ -148,7 +149,7 @@ class RouterTrafficHistory:
         self._interval_s = interval_s
         self._drawn_interface = drawn_interface
         self._lock = threading.Lock()
-        self._is_stopped = threading.Event()
+        self._is_stopped = MonotonicEvent()
         self._thread: "threading.Thread | None" = None
         # Interface name to period to label to ``[received, sent]``.
         self._totals: dict[str, dict[str, dict[str, list[int]]]] = {}
