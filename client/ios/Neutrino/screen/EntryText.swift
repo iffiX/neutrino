@@ -10,6 +10,7 @@ enum EntryText {
         "cloudcli_module": "CloudCLI",
         "codeg_module": "Codeg",
         "dsh_module": "DeepSeek Harness",
+        "codebuddy_code_module": "CodeBuddy Code",
     ]
 
     /// The catalog keys of the module titles the panel translates, by origin code.
