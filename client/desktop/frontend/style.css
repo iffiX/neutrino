@@ -304,8 +304,16 @@ button.switch:disabled .switch_thumb { background: var(--color-text-faint); }
            -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
            display: flex; align-items: center; justify-content: center;
            z-index: 40; }
-.modal { width: min(500px, calc(100vw - 40px)); max-height: 76vh;
-         overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+/* A dialog never scrolls as a whole: its title and its buttons stay in
+   view, and its one long part, the body or a list, scrolls and shrinks
+   first when the window is short. */
+.modal { width: min(500px, calc(100vw - 40px)); max-height: calc(100vh - 40px);
+         overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
+.modal > * { flex: none; }
+.modal > .modal_body { flex: 0 1 auto; min-height: 0; overflow-y: auto;
+                       overscroll-behavior: contain; display: flex;
+                       flex-direction: column; gap: 10px; }
+.modal > .dirlist { flex: 0 1 auto; }
 .modal label, .settings label { color: var(--color-text-muted); font-size: 12px; }
 .settings { display: flex; flex-direction: column; gap: 10px; }
 .settings button.switch { margin-top: 6px; }
@@ -375,18 +383,19 @@ a.about_link { color: var(--color-accent); text-decoration: none; cursor: pointe
    switch, the glyph and the name, and while it is on its pickers in two
    aligned columns; eight rows, the rest scrolled inside the list's frame. */
 .modal.ai_modal { width: min(860px, calc(100vw - 40px)); gap: 14px; }
-/* Every dialog's title of this shape, the AI page's, a hub's and a share's:
-   the title as a card's, what it acts on beside it in mono. */
-.dialog_title { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline;
-                color: var(--color-text); font-weight: 600; }
-.dialog_title small { color: var(--color-text-faint); font-weight: 400;
-                      font-family: var(--font-mono); font-size: 12px; }
+/* What a dialog acts on, beside its title in the same grey, in mono. */
+.panel_title small { margin-left: 10px; font-family: var(--font-mono); font-size: inherit;
+                     letter-spacing: 0; text-transform: none; }
 .ai_head { display: flex; gap: 2px; align-items: center; }
 .ai_title { margin-right: auto; color: var(--color-text); font-weight: 600; }
 .ai_head button.ghost { border-color: transparent; padding: 3px 8px;
                         color: var(--color-text-faint); font-size: 12px; }
 .ai_head button.ghost:hover { color: var(--color-text); }
-.ai_list { margin-top: 10px; overflow-y: auto; overscroll-behavior: contain;
+.modal > .ai_block { flex: 0 1 auto; min-height: 0; display: flex;
+                     flex-direction: column; }
+.ai_head { flex: none; }
+.ai_list { flex: 0 1 auto; min-height: 0;
+           margin-top: 10px; overflow-y: auto; overscroll-behavior: contain;
            border: 1px solid var(--color-border); border-radius: 10px;
            background: var(--color-bg); }
 .ai_row { display: grid; grid-template-columns: 34px 180px minmax(0, 1fr);
@@ -418,8 +427,8 @@ a.about_link { color: var(--color-accent); text-decoration: none; cursor: pointe
   .ai_cell { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
 /* A hub's Configure dialog: a line per switch with what stands beside it. */
-.hub_config { gap: 4px; max-height: calc(100vh - 40px); }
-.hub_config .section_label { margin-top: 10px; }
+.hub_config .modal_body { gap: 4px; }
+.hub_config .section_label:not(:first-child) { margin-top: 10px; }
 .config_line { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center;
                min-height: 32px; }
 .config_line > button.switch { flex: 0 0 210px; color: var(--color-text); }

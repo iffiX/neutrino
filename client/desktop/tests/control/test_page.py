@@ -669,8 +669,8 @@ def test_the_configure_dialog_is_the_ai_tools_block_with_cancel_and_save():
     dialog = body_of("openConfigDialog")
     assert "modal.appendChild(dialogTitle(t('ui.config_title'), address));" in dialog
     assert "panel_title" not in dialog
-    assert "heading.className = 'dialog_title';" in body_of("dialogTitle")
-    assert "modal.appendChild(aiToolsBlock(draft, models));" in dialog
+    assert "heading.className = 'panel_title';" in body_of("dialogTitle")
+    assert "modal.appendChild(aiToolsBlock(draft, models," in dialog
     assert dialog.index("actions.appendChild(cancel);") < dialog.index(
         "actions.appendChild(save);"
     )
@@ -683,6 +683,12 @@ def test_the_configure_dialog_is_the_ai_tools_block_with_cancel_and_save():
     assert "t('ui.ai_tools.tool_' + tool)" in row
     pickers = body_of("aiToolPickers")
     assert "if (tool === 'dsh') return [];" in pickers
+    assert "(value) => { config[knob] = value; onChange(); }" in pickers
+    assert (
+        "() => modal.classList.toggle('dirty', JSON.stringify(draft) !== opened)"
+        in dialog
+    )
+    assert "    onChange();\n  }" in block
 
 
 def test_the_desktops_panel_only_connects():
@@ -1823,6 +1829,9 @@ def run_hub_dialog(hubs: list, index: int) -> list:
             "const clearChildren = (node) => { node.children = []; };",
             "const sectionLabel = (text) => ({label: text});",
             "const dialogTitle = (title) => ({label: title});",
+            "const modalBodyScroll = () => 0;",
+            "const modalBody = (modal) => { const body = element();",
+            "  modal.appendChild(body); return body; };",
             "const flagSwitch = (label, isOn, isEnabled) =>",
             "  ({label: label, is_on: isOn, is_disabled: !isEnabled});",
             "const configLine = (control, beside, reason) =>",
@@ -1842,6 +1851,7 @@ def run_hub_dialog(hubs: list, index: int) -> list:
             "const hubs = " + json.dumps(hubs) + ";",
             f"openHubConfigDialog(hubs[{index}], hubs);",
             "console.log(JSON.stringify(opened.children[0].children",
+            "  .flatMap((part) => part.children || [part])",
             "  .filter((line) => line.control).map((line) => [line.control.label,",
             "    line.control.is_on, line.control.is_disabled, line.reason])));",
         ]
@@ -2138,8 +2148,8 @@ def test_a_machines_share_mounts_at_the_first_press_and_a_declared_one_waits():
 def test_the_dialog_holds_the_place_and_a_declared_shares_login():
     dialog = body_of("openFileDialog")
     assert dialog.index("if (entry.is_declared) {") < dialog.index("['username',")
-    assert "modal.appendChild(driveLetterLine(draft, state, refresh));" in dialog
-    assert "modal.appendChild(mountPathLine(draft, refresh, render));" in dialog
+    assert "body.appendChild(driveLetterLine(draft, state, refresh));" in dialog
+    assert "body.appendChild(mountPathLine(draft, refresh, render));" in dialog
     assert "line.appendChild(userList(input, users, 'users_' + key));" in dialog
     users = body_of("userList")
     assert "document.createElement('datalist')" in users
@@ -3034,6 +3044,31 @@ def test_the_hub_and_share_dialogs_wear_the_ai_dialogs_title_and_buttons():
             "actions.appendChild(save);"
         )
     assert "ai_dialog_title" not in PAGE_JS and "ai_dialog_title" not in PAGE_CSS
+    ports = body_of("openAppPortDialog")
+    assert "modal.appendChild(dialogTitle(t('ui.app.port_dialog_title'" in ports
+    assert ports.index("actions.appendChild(cancel);") < ports.index(
+        "actions.appendChild(save);"
+    )
+    assert "modal.classList.toggle('dirty', isDirty);" in ports
+    assert PAGE_JS.count("heading.className = 'panel_title';") == 2
+    assert "heading.className = 'panel_title';" in body_of("panelCard")
+    assert "heading.className = 'panel_title';" in body_of("dialogTitle")
+    assert "dialog_title" not in PAGE_CSS
+
+
+def test_a_dialog_never_scrolls_as_a_whole_and_its_long_part_does():
+    modal = PAGE_CSS.split(".modal { ")[1].split("}")[0]
+    assert "max-height: calc(100vh - 40px);" in modal and "overflow: hidden;" in modal
+    body = PAGE_CSS.split(".modal > .modal_body {")[1].split("}")[0]
+    assert "overflow-y: auto;" in body and "min-height: 0;" in body
+    assert ".modal > * { flex: none; }" in PAGE_CSS
+    for name in ("openHubConfigDialog", "openFileDialog", "openAppPortDialog"):
+        assert "const body = modalBody(modal);" in body_of(name), name
+    fit = body_of("fitAiRows")
+    assert (
+        "last.getBoundingClientRect().bottom - list.getBoundingClientRect().top" in fit
+    )
+    assert "const AI_TOOLS_ROWS_SHOWN = 8;" in PAGE_JS
 
 
 def test_details_is_reached_from_hubs_and_its_back_arrow_returns_there():
@@ -3432,6 +3467,7 @@ def run_app_row(app: dict, entries: list, os_name: str = "linux", hub=None) -> d
             "isAppUnhealthy",
             "appTone",
             "appProviderLine",
+            "appMachine",
             "localHost",
             "localAddress",
             "entryLine",

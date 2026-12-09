@@ -1041,29 +1041,31 @@ function openHubConfigDialog(hub, hubs) {
   const close = () => { closeDialog(overlay); redraw(); };
 
   function render() {
+    const scrolled = modalBodyScroll(modal);
     clearChildren(modal);
     const isChanged = JSON.stringify(saved) !== JSON.stringify(draft);
     modal.classList.toggle('dirty', isChanged);
     modal.appendChild(dialogTitle(t('ui.configure'), hubName(hub)));
-    modal.appendChild(sectionLabel(t('ui.config.paths')));
+    const body = modalBody(modal);
+    body.appendChild(sectionLabel(t('ui.config.paths')));
     const paths = hub.paths || [];
     const onCount = paths.filter((path) => draft.paths[path.path]).length;
     for (const path of paths) {
       const isOn = !!draft.paths[path.path];
       const isLast = isOn && onCount === 1;
-      modal.appendChild(configLine(flagSwitch(t('ui.through.' + path.path), isOn, !isLast,
+      body.appendChild(configLine(flagSwitch(t('ui.through.' + path.path), isOn, !isLast,
         () => { draft.paths[path.path] = !isOn; render(); }),
       path.address || '', isLast ? t('ui.reason.last_path') : ''));
     }
     const networks = (hub.overlay || {}).networks || [];
     if (networks.length > 0) {
-      modal.appendChild(sectionLabel(t('ui.overlay')));
+      body.appendChild(sectionLabel(t('ui.overlay')));
       const reason = overlayReason(hub, isOtherNetworkInUse);
       const connect = flagSwitch(t('ui.network_connect'), draft.is_connected,
         !reason && !(hub.jobs || {}).is_leaving,
         () => { draft.is_connected = !draft.is_connected; render(); });
-      modal.appendChild(configLine(connect, enginePicker(hub, draft, render), reason));
-      modal.appendChild(configLine(flagSwitch(t('ui.config.auto_connect'),
+      body.appendChild(configLine(connect, enginePicker(hub, draft, render), reason));
+      body.appendChild(configLine(flagSwitch(t('ui.config.auto_connect'),
         draft.is_auto_connect, !holder,
         () => { draft.is_auto_connect = !draft.is_auto_connect; render(); }),
       '', holder ? t('ui.reason.auto_connect_other', { hub: hubName(holder) }) : ''));
@@ -1083,6 +1085,7 @@ function openHubConfigDialog(hub, hubs) {
     actions.appendChild(cancel);
     actions.appendChild(save);
     modal.appendChild(actions);
+    body.scrollTop = scrolled;
   }
 
   render();
@@ -1151,11 +1154,27 @@ async function saveHubConfig(hub, saved, draft) {
   }
 }
 
-// A dialog's title as a card's, and what it acts on beside it in mono: the
-// AI page's gateway address, a hub's name, a share's name.
+// A dialog's one scrolling part, between its title and its buttons, which
+// stay in view: the dialog itself never scrolls.
+function modalBody(modal) {
+  const body = document.createElement('div');
+  body.className = 'modal_body';
+  modal.appendChild(body);
+  return body;
+}
+
+// How far a dialog's scrolling part is scrolled, kept across a redraw.
+function modalBodyScroll(modal) {
+  const body = modal.querySelector('.modal_body');
+  return body ? body.scrollTop : 0;
+}
+
+// A dialog's title, the grey label of a panel over its rule, and what the
+// dialog acts on beside it in mono: the AI page's gateway address, a hub's
+// name, a share's name, an app's machine.
 function dialogTitle(title, subject) {
   const heading = document.createElement('div');
-  heading.className = 'dialog_title';
+  heading.className = 'panel_title';
   heading.textContent = title;
   const beside = document.createElement('small');
   beside.textContent = subject;
@@ -2422,8 +2441,13 @@ function appTone(hub, app, entries) {
 // at no machine the hub knows names the address its entries point at.
 function appProviderLine(hub, app, entries) {
   const source = APP_SOURCES.indexOf(app.source) >= 0 ? t('ui.app_source.' + app.source) : '';
-  const machine = app.device_name || (entries.length ? entryHost(entries[0]) : '');
-  return t('ui.app_provided_by', { hub: hubName(hub), machine: machine, source: source });
+  return t('ui.app_provided_by',
+    { hub: hubName(hub), machine: appMachine(app, entries), source: source });
+}
+
+// The machine an app is on, else the address its entries point at.
+function appMachine(app, entries) {
+  return app.device_name || (entries.length ? entryHost(entries[0]) : '');
 }
 
 // The host a web entry's address names: its app's local name, or on macOS,
@@ -2544,16 +2568,15 @@ function openAppPortDialog(app, entries) {
   overlay.className = 'overlay';
   const modal = document.createElement('div');
   modal.className = 'card modal';
-  const heading = document.createElement('div');
-  heading.className = 'panel_title';
-  heading.textContent = t('ui.app.port_dialog_title', { app: app.title });
-  modal.appendChild(heading);
+  modal.appendChild(dialogTitle(t('ui.app.port_dialog_title', { app: app.title }),
+    appMachine(app, entries)));
+  const body = modalBody(modal);
   const fields = [];
   for (const entry of entries) {
     const label = document.createElement('label');
     label.textContent = entry.name + ' · ' + t('ui.entry_kind.' + entry.type)
       + protocolSuffix(entry);
-    modal.appendChild(label);
+    body.appendChild(label);
     const number = document.createElement('input');
     number.type = 'number';
     number.min = String(PORT_FIRST);
@@ -2561,7 +2584,7 @@ function openAppPortDialog(app, entries) {
     const saved = typeof entry.local_port === 'number' ? String(entry.local_port) : '';
     number.value = saved;
     number.oninput = check;
-    modal.appendChild(number);
+    body.appendChild(number);
     fields.push({ name: entry.name, input: number, saved: saved });
   }
   const why = reasonLine('');
@@ -2575,8 +2598,8 @@ function openAppPortDialog(app, entries) {
   cancel.type = 'button';
   cancel.className = 'ghost';
   cancel.textContent = t('ui.cancel');
-  actions.appendChild(save);
   actions.appendChild(cancel);
+  actions.appendChild(save);
   modal.appendChild(actions);
 
   function changes() {
@@ -3947,8 +3970,10 @@ function openFileDialog(entry, record) {
   }
 
   function render() {
+    const scrolled = modalBodyScroll(modal);
     clearChildren(modal);
     modal.appendChild(dialogTitle(t('ui.configure'), fileTitle(entry)));
+    const body = modalBody(modal);
     if (entry.is_declared) {
       const users = ((entry.payload || {}).users || []).filter(
         (user) => typeof user === 'string' && user);
@@ -3968,13 +3993,13 @@ function openFileDialog(entry, record) {
           line.appendChild(userList(input, users, 'users_' + key));
         }
         line.appendChild(input);
-        modal.appendChild(line);
+        body.appendChild(line);
       }
     }
     if (isDriveLetter) {
-      modal.appendChild(driveLetterLine(draft, state, refresh));
+      body.appendChild(driveLetterLine(draft, state, refresh));
     } else {
-      modal.appendChild(mountPathLine(draft, refresh, render));
+      body.appendChild(mountPathLine(draft, refresh, render));
     }
     const actions = document.createElement('div');
     actions.className = 'form_actions';
@@ -3986,6 +4011,7 @@ function openFileDialog(entry, record) {
     actions.appendChild(cancel);
     actions.appendChild(save);
     modal.appendChild(actions);
+    body.scrollTop = scrolled;
     refresh();
   }
 
@@ -4389,12 +4415,14 @@ function openConfigDialog(staged, models, address, onSave) {
       row.is_enabled = AI_TOOLS_ON_BY_DEFAULT.indexOf(tool) >= 0;
     }
   }
+  const opened = JSON.stringify(draft);
   const overlay = document.createElement('div');
   overlay.className = 'overlay';
   const modal = document.createElement('div');
   modal.className = 'card modal ai_modal';
   modal.appendChild(dialogTitle(t('ui.config_title'), address));
-  modal.appendChild(aiToolsBlock(draft, models));
+  modal.appendChild(aiToolsBlock(draft, models,
+    () => modal.classList.toggle('dirty', JSON.stringify(draft) !== opened)));
 
   const actions = document.createElement('div');
   actions.className = 'form_actions';
@@ -4425,7 +4453,8 @@ function openConfigDialog(staged, models, address, onSave) {
 // The AI tools block, the panel's account form block with one tab: its
 // title with All on and All off, then one row per tool, a switch, the
 // tool's glyph, its name and, while it is on, its pickers in two columns.
-function aiToolsBlock(draft, models) {
+// Every change calls onChange.
+function aiToolsBlock(draft, models, onChange) {
   const block = document.createElement('div');
   block.className = 'ai_block';
   const head = document.createElement('div');
@@ -4439,9 +4468,10 @@ function aiToolsBlock(draft, models) {
   function fill() {
     const scrolled = list.scrollTop;
     list.replaceChildren(...AI_TOOLS.map(([tool, icon]) =>
-      aiToolRow(tool, icon, draft[tool], models, fill)));
+      aiToolRow(tool, icon, draft[tool], models, fill, onChange)));
     fitAiRows(list);
     list.scrollTop = scrolled;
+    onChange();
   }
   for (const [word, isOn] of [['ui.ai_tools.all_on', true],
     ['ui.ai_tools.all_off', false]]) {
@@ -4461,7 +4491,7 @@ function aiToolsBlock(draft, models) {
   return block;
 }
 
-function aiToolRow(tool, icon, config, models, refill) {
+function aiToolRow(tool, icon, config, models, refill, onChange) {
   const isOn = !!config.is_enabled;
   const row = document.createElement('div');
   row.className = isOn ? 'ai_row' : 'ai_row ai_off';
@@ -4484,7 +4514,7 @@ function aiToolRow(tool, icon, config, models, refill) {
   const cells = document.createElement('div');
   cells.className = 'ai_cells';
   if (isOn) {
-    for (const [label, control] of aiToolPickers(tool, config, models)) {
+    for (const [label, control] of aiToolPickers(tool, config, models, onChange)) {
       const cell = document.createElement('div');
       cell.className = 'ai_cell';
       const word = document.createElement('span');
@@ -4502,9 +4532,9 @@ function aiToolRow(tool, icon, config, models, refill) {
 
 // One tool's pickers: Claude Code's four slots, Codex's model and effort,
 // DeepSeek Harness none, every other tool's model.
-function aiToolPickers(tool, config, models) {
+function aiToolPickers(tool, config, models, onChange) {
   const pick = (knob) => modelSelect('ai_' + tool + '_' + knob, models,
-    config[knob] || '', (value) => { config[knob] = value; });
+    config[knob] || '', (value) => { config[knob] = value; onChange(); });
   if (tool === 'dsh') return [];
   if (tool === 'claude') {
     const slotLabels = {
@@ -4523,7 +4553,7 @@ function aiToolPickers(tool, config, models) {
       config.model_reasoning_effort) >= 0 ? config.model_reasoning_effort : '';
     pickers.push([t('ui.codex_effort'), picker(
       'ai_codex_effort', effortOptions, effortValue,
-      (value) => { config.model_reasoning_effort = value; }, false)]);
+      (value) => { config.model_reasoning_effort = value; onChange(); }, false)]);
   }
   return pickers;
 }
@@ -4535,7 +4565,8 @@ function fitAiRows(list) {
   list.style.maxHeight = '';
   if (rows.length <= AI_TOOLS_ROWS_SHOWN) return;
   const last = rows[AI_TOOLS_ROWS_SHOWN - 1];
-  list.style.maxHeight = (last.offsetTop + last.offsetHeight + 2) + 'px';
+  const bottom = last.getBoundingClientRect().bottom - list.getBoundingClientRect().top;
+  list.style.maxHeight = (bottom + list.scrollTop + 1) + 'px';
 }
 
 function openDialog(overlay) {

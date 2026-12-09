@@ -551,29 +551,25 @@ function openDesktopDialog(entry) {
     { codec: "auto", quality: "balanced" },
     desktopChoices[key],
   );
+  const opened = JSON.stringify(draft);
   const overlay = document.createElement("div");
   overlay.className = "overlay";
   const modal = document.createElement("div");
   modal.className = "card modal";
-  const heading = document.createElement("div");
-  heading.className = "panel_title";
-  heading.textContent = t("ui.rdp_configure_title");
-  modal.appendChild(heading);
-  const subject = document.createElement("div");
-  subject.className = "note";
-  subject.textContent = entry.title;
-  modal.appendChild(subject);
+  modal.appendChild(dialogTitle(t("ui.rdp_configure_title"), entry.title));
+  const body = modalBody(modal);
   function field(label, id, options, chosen, name) {
     const title = document.createElement("label");
     title.textContent = label;
-    modal.appendChild(title);
-    modal.appendChild(
+    body.appendChild(title);
+    body.appendChild(
       picker(
         id,
         options,
         chosen,
         (value) => {
           draft[name] = value;
+          modal.classList.toggle("dirty", JSON.stringify(draft) !== opened);
         },
         false,
       ),
