@@ -941,15 +941,11 @@ what follows them"), under two tabs:
 While the gateway serves no model, a row that is off cannot be turned on,
 and `code.gateway_not_serving`'s words stand under the block.
 
-The form ends in the panel's apply bar, with **Cancel** before it: the hint
-`ui.accounts.apply_hint`, `Nothing changed here.` while the draft equals the
-account, **Reset**, which takes the draft back to the account's row, and
-**Apply to {account}** (`ui.accounts.apply`), for a new account once one is
-picked. **Cancel** closes the form and writes nothing. **Apply** of a new
-account, or of a new Windows password, has the agent test the account first,
-and a refused test keeps the form open with the words of its code under it.
-The form keeps its accent frame and lights no amber one: it is an entry of
-**Available accounts**, whose writes act at once ("Inline forms").
+**Cancel** and **Save** sit at the form's bottom right. **Cancel** drops
+the edits and closes the form; **Save** writes the account and closes it.
+**Save** of a new account, or of a new Windows password, has the agent test
+the account first, and a refused test keeps the form open with the words of
+its code under it.
 A row shows the account's name, and while one of its tools' rows is on the result as a
 `StatusDot` with a word, with **Edit** and **Remove** at its right, its
 content centred; **Edit** opens the same form in the row's place. **Remove**
@@ -959,7 +955,7 @@ none enables it).
 
 The default account's row ([agent/accounts.md](agent/accounts.md), "The
 default account") carries `ui.accounts.default`, a plain `badge` after the
-name, and **Edit** alone. The **Apply** of the first account added to a
+name, and **Edit** alone. The **Save** of the first account added to a
 machine with no default asks through `useConfirm` first: the title
 `ui.accounts.default_title {account}`, the body
 `ui.accounts.default_body {account}`, and the confirming button

@@ -460,9 +460,7 @@ where they fit.
 | `ui.accounts.share_path` | Share path | 文件共享路径 |
 | `ui.accounts.shell` | Shell | 默认 shell |
 | `ui.accounts.ai_tools` | AI tools use the hub's gateway | AI 工具使用中枢网关 |
-| `ui.accounts.apply`, the apply bar's button of an account's form | Apply to {account} | 应用到 {account} |
-| `ui.accounts.apply_hint`, the apply bar's hint of an account's form | Writes this account's settings and its tools' configuration. | 写进这个账户的设置和它的工具配置。 |
-| `ui.accounts.cancel` | Cancel | 取消 |
+| `ui.accounts.cancel`, `ui.accounts.save`, the foot of an account's form | Cancel, Save | 取消、保存 |
 | `ui.accounts.edit`, `ui.accounts.remove` | Edit, Remove | 编辑、移除 |
 | `ui.accounts.remove_title` | Remove {account} | 移除 {account} |
 | `ui.accounts.remove_body` | What runs as {account} stops: {modules}. Its AI tools go back to their own settings. | {modules} 不再以 {account} 运行，它的 AI 工具改回原来的设置。 |
