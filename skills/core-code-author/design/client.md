@@ -1332,7 +1332,7 @@ How each system takes the package:
 | terminal input | right-click menu, shortcuts, middle click | the key row, long press |
 | frame | sidebar, tray | bottom bar in portrait; a sidebar in landscape, and in portrait on a tablet at least 720 dp wide |
 | a hub's Details | two charts side by side where the card holds two at least 360 px wide, one under the other otherwise | one chart per line; a table wider than its card scrolls inside its own box, and the page never scrolls sideways |
-| **Export JSON** | the system's save dialog | the system's share sheet on Android, and the system's export picker on iOS |
+| **Export JSON** | the system's save dialog, opened in the person's Downloads folder (the home folder where there is none) | the system's share sheet on Android, and the system's export picker on iOS |
 | **Update** | the release's package, through the system's installer | Android: the release's APK, through the system's package installer; iOS: none |
 
 Everything else is the same: the order of the pages a phone has, the words,
