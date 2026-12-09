@@ -193,11 +193,11 @@ class ServiceMachine:
 
 
 def write_if_changed(path: str, text: str, mode: int) -> bool:
-    """Write a file whole unless it already holds this text.
+    """Write a file whole as UTF-8 unless it already holds this text's bytes.
 
     Args:
         path: The file.
-        text: What it holds afterwards.
+        text: What it holds afterwards, line ends as given.
         mode: Its permission bits.
 
     Returns:
@@ -206,15 +206,16 @@ def write_if_changed(path: str, text: str, mode: int) -> bool:
     Raises:
         OSError: When the file cannot be written.
     """
+    data = text.encode("utf-8")
     try:
-        with open(path, "r", encoding="utf-8") as stream:
-            if stream.read() == text:
+        with open(path, "rb") as stream:
+            if stream.read() == data:
                 return False
     except OSError:
         pass
     temporary = path + ".new"
-    with open(temporary, "w", encoding="utf-8") as stream:
-        stream.write(text)
+    with open(temporary, "wb") as stream:
+        stream.write(data)
     os.chmod(temporary, mode)
     os.replace(temporary, path)
     return True

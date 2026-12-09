@@ -56,6 +56,17 @@ def test_a_file_is_written_only_when_its_text_changes(tmp_path):
     assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
 
 
+def test_a_file_that_holds_crlf_is_its_text_s_bytes_and_left_when_the_same(tmp_path):
+    path = tmp_path / "run.cmd"
+    path.write_bytes(b"@echo off\r\nexit /b 0\r\n")
+
+    assert write_if_changed(str(path), "@echo off\r\nexit /b 0\r\n", 0o644) is False
+    assert write_if_changed(str(path), "@echo off\r\nexit /b 1\r\n", 0o644) is True
+    assert path.read_bytes() == b"@echo off\r\nexit /b 1\r\n"
+    assert write_if_changed(str(path), "line\n", 0o644) is True
+    assert path.read_bytes() == b"line\n"
+
+
 def test_the_accounts_files_and_directories_are_its_own(tmp_path):
     owners = []
     machine = machine_for(

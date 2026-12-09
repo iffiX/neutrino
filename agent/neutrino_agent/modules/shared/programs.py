@@ -428,13 +428,9 @@ class ProgramWayIn:
         """
         folder = self.launcher_dir
         os.makedirs(folder, exist_ok=True)
-        if self._os_name == "windows":
-            is_changed = _write_bytes_if_changed(
-                self.launcher_path, text.encode("utf-8")
-            )
-        else:
+        if self._os_name != "windows":
             os.chmod(folder, 0o755)
-            is_changed = write_if_changed(self.launcher_path, text, 0o755)
+        is_changed = write_if_changed(self.launcher_path, text, 0o755)
         for path in labelled:
             self._platform.label_programs(path)
         self._platform.label_programs(folder)
@@ -1343,25 +1339,3 @@ def _said(error: BaseException) -> str:
     if isinstance(error, ModuleApplyError):
         return error.code
     return str(error)[:DETAIL_CHARS]
-
-
-def _write_bytes_if_changed(path: str, data: bytes) -> bool:
-    """Write a file whole unless it already holds these bytes.
-
-    Returns:
-        Whether it changed.
-
-    Raises:
-        OSError: When the file cannot be written.
-    """
-    try:
-        with open(path, "rb") as stream:
-            if stream.read() == data:
-                return False
-    except OSError:
-        pass
-    temporary = path + ".new"
-    with open(temporary, "wb") as stream:
-        stream.write(data)
-    os.replace(temporary, path)
-    return True
