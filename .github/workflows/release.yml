@@ -1,13 +1,15 @@
 name: release
 
-# A tag builds every platform in both editions and opens a draft of the intl
-# files, with their install scripts, the cc-switch-headless archives, and their
-# own latest.json and SHA256SUMS; the notes are written by a person. The cn
-# files, the same archives and their own latest.json and SHA256SUMS go to the
-# artifact release_dist_cn, for publish.yml to publish to CNB. A
-# workflow_dispatch builds the same files and attaches them as the artifacts
-# release_dist and release_dist_cn without touching releases, which is how the
-# pipeline is tried out; its editions input cuts a trial to one edition.
+# A tag builds every hub and agent platform in both editions and every client
+# platform once, and opens a draft of the intl files and the clients, with
+# their install scripts, the cc-switch-headless archives, and their own
+# latest.json and SHA256SUMS; the notes are written by a person. The cn
+# files, the same clients, the same archives and their own latest.json and
+# SHA256SUMS go to the artifact release_dist_cn, for publish.yml to publish to
+# CNB. A workflow_dispatch builds the same files and attaches them as the
+# artifacts release_dist and release_dist_cn without touching releases, which
+# is how the pipeline is tried out; its editions input cuts a trial to one
+# edition of the hub and the agent, and the clients are built in either.
 #
 # Each job sets up its host, then runs one script under packaging/build and
 # checks what it built with packaging/ci/check.py; both run the same way on a
@@ -28,7 +30,8 @@ permissions:
   contents: write
 
 # A tag's hub packages hold their edition's release sites, from which a hub
-# fetches the agent packages it does not carry; a dispatch build's hold none.
+# fetches the agent packages it does not carry, and its desktop and Android
+# clients every site, which their update reads; a dispatch build's hold none.
 env:
   RELEASE_SITES: ${{ startsWith(github.ref, 'refs/tags/') && '--release-sites' || '' }}
 
@@ -458,7 +461,6 @@ jobs:
   # native.
   client:
     name: client .deb, .rpm and Arch (${{ matrix.architecture }})
-    if: inputs.editions != 'cn'
     needs: [go_programs, cc_switch_headless]
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -486,6 +488,7 @@ jobs:
           python3 packaging/build/build_client_desktop.py
           --architecture ${{ matrix.architecture }}
           --output-dir dist
+          ${{ env.RELEASE_SITES }}
 
       - run: >
           for package in dist/*.deb dist/*.rpm dist/*.pkg.tar.zst; do
@@ -505,7 +508,6 @@ jobs:
   # x64 only: RustDesk publishes no Windows arm64 build of the viewer to carry.
   client_windows:
     name: client installer (Windows x64)
-    if: inputs.editions != 'cn'
     needs: [go_programs, cc_switch_headless]
     runs-on: windows-2025
     permissions:
@@ -548,7 +550,7 @@ jobs:
           cl /nologo /O2 /LD client/desktop/packaging/packet_stub.c /Fe:build/packet_stub/packet.dll /Fo:build/packet_stub/
           if ($LASTEXITCODE -ne 0) { throw "cl exited $LASTEXITCODE" }
 
-      - run: python packaging/build/build_client_windows.py --output-dir dist --architecture x64 --packet-dll build/packet_stub/packet.dll
+      - run: python packaging/build/build_client_windows.py --output-dir dist --architecture x64 --packet-dll build/packet_stub/packet.dll ${{ env.RELEASE_SITES }}
 
       # Uploaded before any check, so a package that fails its check can
       # still be downloaded; the draft waits on this job's result.
@@ -655,7 +657,6 @@ jobs:
   # Both Macs, as the agent's job builds them.
   client_macos:
     name: client installer (macOS ${{ matrix.arch }})
-    if: inputs.editions != 'cn'
     needs: [go_programs, cc_switch_headless]
     runs-on: ${{ matrix.runs-on }}
     strategy:
@@ -683,7 +684,7 @@ jobs:
         with:
           python-version: "3.13"
 
-      - run: python3 packaging/build/build_client_macos.py --output-dir dist --architecture ${{ matrix.arch }}
+      - run: python3 packaging/build/build_client_macos.py --output-dir dist --architecture ${{ matrix.arch }} ${{ env.RELEASE_SITES }}
 
       - run: python3 packaging/ci/check.py client_macos dist/*.pkg
 
@@ -700,7 +701,6 @@ jobs:
   # test_client_android_x86_64 for emulator tests, never a release file.
   client_android:
     name: client .apk (Android)
-    if: inputs.editions != 'cn'
     runs-on: ubuntu-24.04
     env:
       # The release certificate's SHA-256, as apksigner prints it.
@@ -760,6 +760,7 @@ jobs:
           python3 packaging/build/build_client_android.py
           --variant ${{ (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && 'release' || 'debug' }}
           --output-dir dist
+          ${{ env.RELEASE_SITES }}
 
       - name: Check the release signature
         if: (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')
@@ -801,7 +802,6 @@ jobs:
   # The iOS app, unsigned: each person signs their own copy.
   client_ios:
     name: client .ipa (iOS)
-    if: inputs.editions != 'cn'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
@@ -870,14 +870,13 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  # Each edition's site apart: every file the build jobs made, the
-  # cc-switch-headless archives among them, is collected, and
-  # build_checksums.py takes the files of each edition's site from them and
-  # writes that site's
-  # latest.json and SHA256SUMS. The intl site's files make the draft and the
-  # artifact release_dist; the cn site's, taken inside the mainland tree, the
-  # artifact release_dist_cn. A dispatch run that built one edition holds that
-  # edition alone.
+  # Each edition's site apart: every file the build jobs made, the clients
+  # and the cc-switch-headless archives among them, is collected, and
+  # build_checksums.py takes the files of each edition's site from them, the
+  # clients' in both, and writes that site's latest.json and SHA256SUMS. The
+  # intl site's files make the draft and the artifact release_dist; the cn
+  # site's, taken inside the mainland tree, the artifact release_dist_cn. A
+  # dispatch run that built one edition holds that edition alone.
   draft:
     name: checksums and draft release
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
@@ -903,11 +902,6 @@ jobs:
         agent_cn,
         agent_windows_cn,
         agent_macos_cn,
-        client_cn,
-        client_windows_cn,
-        client_macos_cn,
-        client_android_cn,
-        client_ios_cn,
       ]
     runs-on: ubuntu-24.04
     steps:
@@ -1369,427 +1363,3 @@ jobs:
       - run: python packaging/ci/check.py hub_windows dist/*.msi
         shell: bash
         working-directory: cn
-
-  client_cn:
-    name: cn client .deb, .rpm and Arch (${{ matrix.architecture }})
-    needs: [go_programs, cc_switch_headless, sources_cn]
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - architecture: amd64
-            runner: ubuntu-24.04
-          - architecture: arm64
-            runner: ubuntu-24.04-arm
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: cn_sources
-          path: cn_sources
-
-      - name: Unpack the mainland source tree
-        run: mkdir cn && tar -xf cn_sources/*-cn-source.tar.xz -C cn --strip-components=1
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: go_linux-${{ matrix.architecture }}
-          path: cn/dist/go/linux-${{ matrix.architecture }}
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: cc_switch_headless_linux-${{ matrix.architecture }}
-          path: cn/dist/cc_switch_headless
-
-      - run: >
-          python3 packaging/build/build_client_desktop.py
-          --edition cn
-          --architecture ${{ matrix.architecture }}
-          --output-dir dist
-        working-directory: cn
-
-      - run: >
-          for package in dist/*.deb dist/*.rpm dist/*.pkg.tar.zst; do
-          [ -e "$package" ] || continue;
-          python3 packaging/ci/check.py linux "$package";
-          done
-        working-directory: cn
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: cn_client_${{ matrix.architecture }}
-          path: |
-            cn/dist/*.deb
-            cn/dist/*.rpm
-            cn/dist/*.pkg.tar.zst
-          if-no-files-found: error
-
-  client_windows_cn:
-    name: cn client installer (Windows x64)
-    needs: [go_programs, cc_switch_headless, sources_cn]
-    runs-on: windows-2025
-    permissions:
-      contents: read
-      statuses: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: cn_sources
-          path: cn_sources
-
-      - name: Unpack the mainland source tree
-        shell: bash
-        run: mkdir cn && tar -xf cn_sources/*-cn-source.tar.xz -C cn --strip-components=1
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: go_windows-amd64
-          path: cn/dist/go/windows-amd64
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: cc_switch_headless_windows-amd64
-          path: cn/dist/cc_switch_headless
-
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-
-      - run: dotnet tool install --global wix --version 6.0.2
-      - run: wix extension add -g WixToolset.Util.wixext/6.0.2
-      - run: wix extension add -g WixToolset.UI.wixext/6.0.2
-
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Build the stand-in packet.dll
-        shell: pwsh
-        working-directory: cn
-        run: |
-          New-Item -ItemType Directory -Force build/packet_stub | Out-Null
-          cl /nologo /O2 /LD client/desktop/packaging/packet_stub.c /Fe:build/packet_stub/packet.dll /Fo:build/packet_stub/
-          if ($LASTEXITCODE -ne 0) { throw "cl exited $LASTEXITCODE" }
-
-      - run: python packaging/build/build_client_windows.py --edition cn --output-dir dist --architecture x64 --packet-dll build/packet_stub/packet.dll
-        working-directory: cn
-
-      # Uploaded before any check, so a package that fails its check can
-      # still be downloaded; the draft waits on this job's result.
-      - uses: actions/upload-artifact@v7
-        with:
-          name: cn_client_windows_amd64
-          path: cn/dist/*.msi
-          if-no-files-found: error
-
-      # One step per phase, so the step list says which phase a lost
-      # runner died in; after each, what the phase wrote so far: its
-      # progress, its msiexec log and a snapshot of the machine. Each
-      # phase also posts its progress as a commit status.
-      - name: "Check: install over the released 0.4.0"
-        run: python packaging/ci/check.py client_windows dist/*.msi --phase upgrade --evidence-dir ci_evidence
-        shell: bash
-        working-directory: cn
-        timeout-minutes: 30
-        env:
-          PYTHONUNBUFFERED: "1"
-          GITHUB_TOKEN: ${{ github.token }}
-
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: check_cn_client_windows_amd64_upgrade
-          path: cn/ci_evidence/*
-          if-no-files-found: ignore
-
-      - name: "Check: install"
-        run: python packaging/ci/check.py client_windows dist/*.msi --phase install --evidence-dir ci_evidence
-        shell: bash
-        working-directory: cn
-        timeout-minutes: 30
-        env:
-          PYTHONUNBUFFERED: "1"
-          GITHUB_TOKEN: ${{ github.token }}
-
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: check_cn_client_windows_amd64_install
-          path: cn/ci_evidence/*
-          if-no-files-found: ignore
-
-      - name: "Check: what the install left"
-        run: python packaging/ci/check.py client_windows dist/*.msi --phase installed --evidence-dir ci_evidence
-        shell: bash
-        working-directory: cn
-        timeout-minutes: 30
-        env:
-          PYTHONUNBUFFERED: "1"
-          GITHUB_TOKEN: ${{ github.token }}
-
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: check_cn_client_windows_amd64_installed
-          path: cn/ci_evidence/*
-          if-no-files-found: ignore
-
-      - name: "Check: plant the relaunch task and run the repair"
-        run: python packaging/ci/check.py client_windows dist/*.msi --phase repair --evidence-dir ci_evidence
-        shell: bash
-        working-directory: cn
-        timeout-minutes: 30
-        env:
-          PYTHONUNBUFFERED: "1"
-          GITHUB_TOKEN: ${{ github.token }}
-
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: check_cn_client_windows_amd64_repair
-          path: cn/ci_evidence/*
-          if-no-files-found: ignore
-
-      - name: "Check: wait for the relaunch task"
-        run: python packaging/ci/check.py client_windows dist/*.msi --phase marker --evidence-dir ci_evidence
-        shell: bash
-        working-directory: cn
-        timeout-minutes: 30
-        env:
-          PYTHONUNBUFFERED: "1"
-          GITHUB_TOKEN: ${{ github.token }}
-
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: check_cn_client_windows_amd64_marker
-          path: cn/ci_evidence/*
-          if-no-files-found: ignore
-
-      - name: "Check: removal"
-        run: python packaging/ci/check.py client_windows dist/*.msi --phase remove --evidence-dir ci_evidence
-        shell: bash
-        working-directory: cn
-        timeout-minutes: 30
-        env:
-          PYTHONUNBUFFERED: "1"
-          GITHUB_TOKEN: ${{ github.token }}
-
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: check_cn_client_windows_amd64_remove
-          path: cn/ci_evidence/*
-          if-no-files-found: ignore
-
-  # Both Macs, as the intl job builds them.
-  client_macos_cn:
-    name: cn client installer (macOS ${{ matrix.arch }})
-    needs: [go_programs, cc_switch_headless, sources_cn]
-    runs-on: ${{ matrix.runs-on }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runs-on: macos-15
-            arch: arm64
-          - runs-on: macos-15-intel
-            arch: amd64
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: cn_sources
-          path: cn_sources
-
-      - name: Unpack the mainland source tree
-        run: mkdir cn && tar -xf cn_sources/*-cn-source.tar.xz -C cn --strip-components=1
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: go_darwin-${{ matrix.arch }}
-          path: cn/dist/go/darwin-${{ matrix.arch }}
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: cc_switch_headless_darwin-universal
-          path: cn/dist/cc_switch_headless
-
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-
-      - run: python3 packaging/build/build_client_macos.py --edition cn --output-dir dist --architecture ${{ matrix.arch }}
-        working-directory: cn
-
-      - run: python3 packaging/ci/check.py client_macos dist/*.pkg
-        working-directory: cn
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: cn_client_macos_${{ matrix.arch }}
-          path: cn/dist/*.pkg
-          if-no-files-found: error
-
-  # The cn apk, with the same cores, signed and checked as the intl one is.
-  client_android_cn:
-    name: cn client .apk (Android)
-    needs: [sources_cn]
-    runs-on: ubuntu-24.04
-    env:
-      ANDROID_RELEASE_CERT_SHA256: 0e20b8b4542f329c4d3ed91632f3ea90730cb99472c46c31585780d046ee612d  # scan: allow
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: cn_sources
-          path: cn_sources
-
-      - name: Unpack the mainland source tree
-        run: mkdir cn && tar -xf cn_sources/*-cn-source.tar.xz -C cn --strip-components=1
-
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - uses: android-actions/setup-android@v4
-
-      - name: Name the cores
-        id: cores_key
-        working-directory: cn
-        run: echo "key=$(python3 packaging/build/build_client_android.py --edition cn --cache-key)" >> "$GITHUB_OUTPUT"
-
-      # The cores are the same in both editions, so the key is the intl one's.
-      - name: Cache the phone cores
-        id: cores
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/neutrino/cores
-          key: ${{ steps.cores_key.outputs.key }}
-
-      - name: Install the NDK and CMake the app builds with
-        run: sdkmanager "ndk;27.2.12479018" "cmake;3.22.1"
-
-      - uses: actions/setup-go@v7
-        if: steps.cores.outputs.cache-hit != 'true'
-        with:
-          go-version: "1.27.3"
-
-      - name: Install what building the cores needs
-        if: steps.cores.outputs.cache-hit != 'true'
-        run: |
-          sdkmanager "ndk;27.2.12479018"
-          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/27.2.12479018" >> "$GITHUB_ENV"
-          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20260816165457-f98cc9b3c733
-          go install golang.org/x/mobile/cmd/gobind@v0.0.0-20260816165457-f98cc9b3c733
-          export PATH="$(go env GOPATH)/bin:${PATH}"
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-          gomobile init
-          cargo install cargo-ndk --locked
-          sudo apt-get install -y nasm
-
-      - name: Build the apk
-        working-directory: cn
-        env:
-          ANDROID_KEYSTORE_B64: ${{ (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && secrets.ANDROID_KEYSTORE_B64 || '' }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
-          ANDROID_KEY_PASSWORD: ${{ (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && secrets.ANDROID_KEY_PASSWORD || '' }}
-          ANDROID_KEY_ALIAS: ${{ (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && secrets.ANDROID_KEY_ALIAS || '' }}
-        run: >
-          python3 packaging/build/build_client_android.py
-          --edition cn
-          --variant ${{ (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && 'release' || 'debug' }}
-          --output-dir dist
-
-      - name: Check the release signature
-        if: (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch')
-        working-directory: cn
-        run: |
-          apksigner="$(ls "${ANDROID_HOME}"/build-tools/*/apksigner | sort -V | tail -1)"
-          digest="$("${apksigner}" verify --print-certs dist/*-android-cn.apk \
-            | sed -n -E 's/^(Signer #1|V[0-9.]+ Signer:) certificate SHA-256 digest: //p' | head -1)"
-          echo "signed by ${digest}"
-          test "${digest}" = "${ANDROID_RELEASE_CERT_SHA256}"
-
-      - name: Allow the emulator KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
-            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - name: Install and launch once in an emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          target: google_apis
-          working-directory: cn
-          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
-          script: python3 packaging/ci/check.py client_android dist/neutrino-client-*-android-x86_64-cn.apk
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: cn_client_android
-          path: cn/dist/*-android-cn.apk
-          if-no-files-found: error
-
-  # The cn .ipa, built in the mainland tree as the intl one is.
-  client_ios_cn:
-    name: cn client .ipa (iOS)
-    needs: [sources_cn]
-    runs-on: macos-15
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: cn_sources
-          path: cn_sources
-
-      - name: Unpack the mainland source tree
-        run: mkdir cn && tar -xf cn_sources/*-cn-source.tar.xz -C cn --strip-components=1
-
-      - name: Name the core
-        id: core_key
-        working-directory: cn
-        run: echo "key=$(python3 packaging/build/build_client_ios.py --edition cn --cache-key)" >> "$GITHUB_OUTPUT"
-
-      # The core is the same in both editions, so the key is the intl one's.
-      - name: Restore the core
-        id: core
-        uses: actions/cache/restore@v6
-        with:
-          path: ~/.cache/neutrino/cores
-          key: ${{ steps.core_key.outputs.key }}
-
-      - name: Install what building the core needs
-        if: steps.core.outputs.cache-hit != 'true'
-        run: brew install nasm
-
-      - name: Put the core into the app
-        working-directory: cn
-        run: python3 packaging/build/build_core_rustdesk_ios.py
-
-      # The transport's framework, the second core the cache key names.
-      - uses: actions/setup-go@v7
-        with:
-          go-version: "1.27.3"
-
-      - name: Put the transport into the app
-        working-directory: cn
-        run: python3 packaging/build/build_core_transport.py
-
-      - name: Save the cores
-        if: steps.core.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: ~/.cache/neutrino/cores
-          key: ${{ steps.core_key.outputs.key }}
-
-      - run: brew install xcodegen
-
-      - run: python3 packaging/build/build_client_ios.py --edition cn --output-dir dist
-        working-directory: cn
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: cn_client_ios
-          path: cn/dist/*-ios-cn.ipa
-          if-no-files-found: error

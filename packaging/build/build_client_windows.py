@@ -4,7 +4,8 @@
         --packet-dll build/packet_stub/packet.dll
 
 Runs on: Windows of the architecture being built, with Python 3.13 and
-WiX 6.
+WiX 6. The client has one edition and takes no ``--edition``;
+``--release-sites`` stamps every release site, as a tag's build does.
 
 The installer carries the client compiled: Nuitka turns the package, the
 interpreter it runs on and the window's Python side into ``nclient.exe`` for
@@ -77,6 +78,7 @@ from shared import icons  # noqa: E402
 from shared import nuitka_build  # noqa: E402
 import netbird_payload  # noqa: E402
 import payload  # noqa: E402
+from shared import release_sites  # noqa: E402
 from shared import wix_build  # noqa: E402
 
 # The service names and the portal are the client's own, named here so the
@@ -708,7 +710,6 @@ def main() -> int:
         The process exit status.
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    edition_build.add_edition_argument(parser)
     parser.add_argument("--output-dir", default="dist", help="where to write the .msi")
     parser.add_argument(
         "--architecture", default="x64", help="the architecture to build for"
@@ -728,8 +729,9 @@ def main() -> int:
         default="",
         help="the stand-in packet.dll built from packet_stub.c",
     )
+    release_sites.add_release_sites_argument(parser)
     arguments = parser.parse_args()
-    edition_build.require_edition_tree(arguments.edition)
+    release_sites.name_release_sites(arguments.has_release_sites)
     _check_tools(arguments.stage_only)
 
     version = payload.version()

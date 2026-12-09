@@ -1,9 +1,10 @@
 """The one-command install scripts a release publishes.
 
 ``packaging/install/install.sh`` and ``packaging/install/install.ps1`` hold
-their edition and the release sites on one line each near their top:
-``intl`` and no site in the committed files. A build stamps both lines, and
-a release publishes each script under its edition's name: ``install.sh`` and
+their edition, its release sites and the client's sites on one line each
+near their top: ``intl`` and no site in the committed files. A build stamps
+the three lines, the client's sites alike in both editions, and a release
+publishes each script under its edition's name: ``install.sh`` and
 ``install.ps1`` for ``intl``, ``install-cn.sh`` and ``install-cn.ps1`` for
 ``cn``.
 
@@ -13,7 +14,9 @@ Not pure: reads and writes the scripts.
 from pathlib import Path
 
 from shared.constants import (
+    PACKAGING_CLIENT_RELEASE_SITES,
     PACKAGING_EDITION_SUFFIXES,
+    PACKAGING_INSTALL_CLIENT_SITES_LINES,
     PACKAGING_INSTALL_EDITION_LINES,
     PACKAGING_INSTALL_SITES_LINES,
 )
@@ -60,27 +63,37 @@ def stamped_text(text: str, relative: str, *, edition: str, sites: tuple) -> str
         text: The script as committed: ``intl`` and no site.
         relative: Its path in the tree.
         edition: ``intl`` or ``cn``.
-        sites: ``{files, latest}`` per site.
+        sites: ``{files, latest}`` per site of the edition.
 
     Returns:
-        The text with both lines stamped.
+        The text with the edition, its sites and the client's sites,
+        ``PACKAGING_CLIENT_RELEASE_SITES``, stamped.
 
     Raises:
         SystemExit: When the text holds no committed line to stamp.
     """
     edition_line = PACKAGING_INSTALL_EDITION_LINES[relative]
     sites_line = PACKAGING_INSTALL_SITES_LINES[relative]
+    client_sites_line = PACKAGING_INSTALL_CLIENT_SITES_LINES[relative]
     text = _replace_line(
         text,
         relative,
         edition_line.format(edition="intl"),
         edition_line.format(edition=edition),
     )
-    return _replace_line(
+    text = _replace_line(
         text,
         relative,
         sites_line.format(sites=""),
         sites_line.format(sites=sites_text(relative, sites)),
+    )
+    return _replace_line(
+        text,
+        relative,
+        client_sites_line.format(sites=""),
+        client_sites_line.format(
+            sites=sites_text(relative, PACKAGING_CLIENT_RELEASE_SITES)
+        ),
     )
 
 

@@ -16,12 +16,11 @@ from shared.constants import (
 )
 
 # One release's files as the release workflow collects them: both editions'
-# packages, scripts and source archives, and the cc-switch-headless
-# archives.
+# hubs, agents, scripts and source archives, the one set of client files,
+# and the cc-switch-headless archives.
 INTL_FILES = (
     "neutrino-hub_9.9.9_amd64.deb",
     "neutrino-agent-9.9.9-1-x86_64.pkg.tar.zst",
-    "neutrino-client-9.9.9-android.apk",
     "install.sh",
     "install.ps1",
     "neutrino-9.9.9-source.tar.xz",
@@ -29,10 +28,17 @@ INTL_FILES = (
 CN_FILES = (
     "neutrino-hub_9.9.9_amd64-cn.deb",
     "neutrino-agent-9.9.9-1-x86_64-cn.pkg.tar.zst",
-    "neutrino-client-9.9.9-android-cn.apk",
     "install-cn.sh",
     "install-cn.ps1",
     "neutrino-9.9.9-cn-source.tar.xz",
+)
+CLIENT_FILES = (
+    "neutrino-client_9.9.9_amd64.deb",
+    "neutrino-client-9.9.9-1.x86_64.rpm",
+    "neutrino-client-9.9.9-windows-amd64.msi",
+    "neutrino-client-9.9.9-macos-arm64.pkg",
+    "neutrino-client-9.9.9-android.apk",
+    "neutrino-client-9.9.9-ios.ipa",
 )
 CC_SWITCH_FILES = tuple(
     f"cc-switch-headless-v{PACKAGING_CC_SWITCH_UPSTREAM_VERSION}-1a2b3c4d-{asset}"
@@ -45,7 +51,7 @@ def collected(tmp_path):
     """A directory of every file the release's jobs made."""
     directory = tmp_path / "collected"
     directory.mkdir()
-    for name in INTL_FILES + CN_FILES + CC_SWITCH_FILES:
+    for name in INTL_FILES + CN_FILES + CLIENT_FILES + CC_SWITCH_FILES:
         (directory / name).write_bytes(name.encode())
     return directory
 
@@ -99,17 +105,29 @@ def test_the_github_site_takes_no_cn_file(collected, tmp_path):
 
     names = sorted(path.name for path in site.iterdir())
     assert [name for name in names if "-cn" in name] == []
-    assert names == sorted(INTL_FILES + CC_SWITCH_FILES + ("SHA256SUMS", "latest.json"))
+    assert names == sorted(
+        INTL_FILES + CLIENT_FILES + CC_SWITCH_FILES + ("SHA256SUMS", "latest.json")
+    )
 
 
-def test_the_cnb_site_takes_the_cn_files_and_the_cc_switch_files_alone(
+def test_the_cnb_site_takes_the_cn_files_the_clients_and_the_cc_switch_files_alone(
     collected, tmp_path
 ):
     site = _site(collected, tmp_path, "cn")
 
     names = sorted(path.name for path in site.iterdir())
-    assert names == sorted(CN_FILES + CC_SWITCH_FILES + ("SHA256SUMS", "latest.json"))
+    assert names == sorted(
+        CN_FILES + CLIENT_FILES + CC_SWITCH_FILES + ("SHA256SUMS", "latest.json")
+    )
     assert [name for name in names if name in INTL_FILES] == []
+
+
+def test_both_sites_list_each_client_file_with_the_same_digest(collected, tmp_path):
+    github = _listed(_site(collected, tmp_path, "intl"))
+    cnb = _listed(_site(collected, tmp_path, "cn"))
+
+    for name in CLIENT_FILES:
+        assert github[name] == cnb[name]
 
 
 @pytest.mark.parametrize("edition", ["intl", "cn"])
@@ -141,6 +159,8 @@ def test_a_collection_s_own_two_files_are_written_again_not_taken(collected, tmp
     [
         ("intl", "neutrino-hub_9.9.9_amd64-cn.deb"),
         ("cn", "neutrino-hub_9.9.9_amd64.deb"),
+        ("intl", "neutrino-client-9.9.9-android-cn.apk"),
+        ("cn", "neutrino-client-9.9.9-android-cn.apk"),
     ],
 )
 def test_a_site_holding_a_file_of_the_other_edition_is_refused(

@@ -613,8 +613,9 @@ jobs:
 
       - run: python packaging/ci/check_demo.py demo/dist
 
-  # The mainland tree build_sources.py --edition cn writes: the hub's and the
-  # client's suites again where the features cn leaves out are not there.
+  # The mainland tree build_sources.py --edition cn writes: the hub's suite
+  # again where the features cn leaves out are not there. The clients are
+  # built from the full tree alone.
   mainland_tree:
     name: mainland source tree
     runs-on: ubuntu-24.04
@@ -652,28 +653,6 @@ jobs:
 
       - run: pytest -q -n 8 --dist loadgroup
         working-directory: cn/hub
-
-  mainland_client:
-    name: mainland tree, client tests
-    needs: [mainland_tree]
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: cn_sources
-          path: cn_sources
-
-      - name: Unpack the mainland source tree
-        run: mkdir cn && tar -xf cn_sources/*-cn-source.tar.xz -C cn --strip-components=1
-
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-
-      - run: pip install -e cn/client/desktop pytest pytest-xdist
-
-      - run: pytest -q -n 4 --dist loadgroup
-        working-directory: cn/client/desktop
 
   mainland_frontend:
     name: mainland tree, frontend build

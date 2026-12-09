@@ -3,7 +3,9 @@
     python3 packaging/build/build_client_macos.py --output-dir dist/
 
 Runs on: macOS on Apple silicon or on Intel, the machine the package is
-for, with Python 3.13 and the Xcode command line tools.
+for, with Python 3.13 and the Xcode command line tools. The client has one
+edition and takes no ``--edition``; ``--release-sites`` stamps every
+release site, as a tag's build does.
 
 The installer carries the client compiled into an app bundle: Nuitka turns
 the package, the interpreter it runs on and the window's Python side into
@@ -52,6 +54,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "packaging"))
 import bundled  # noqa: E402
 from shared import edition_build  # noqa: E402
 from shared import icons  # noqa: E402
+from shared import release_sites  # noqa: E402
 from shared import nuitka_build  # noqa: E402
 import netbird_payload  # noqa: E402
 import payload  # noqa: E402
@@ -243,7 +246,6 @@ def main() -> int:
         The process exit status.
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    edition_build.add_edition_argument(parser)
     parser.add_argument("--output-dir", default="dist", help="where to write the .pkg")
     parser.add_argument(
         "--architecture", default="arm64", help="the architecture to build for"
@@ -253,8 +255,9 @@ def main() -> int:
         action="store_true",
         help="write and check the package root, then stop before pkgbuild",
     )
+    release_sites.add_release_sites_argument(parser)
     arguments = parser.parse_args()
-    edition_build.require_edition_tree(arguments.edition)
+    release_sites.name_release_sites(arguments.has_release_sites)
     _check_tools(arguments.stage_only)
 
     version = payload.version()

@@ -6,8 +6,10 @@
 #   curl -fsSL https://github.com/iffiX/neutrino/releases/latest/download/install.sh | sh -s -- agent
 #   curl -fsSL https://cnb.cool/iffi-X/neutrino/-/git/raw/main/packaging/install/install.sh | sh
 #
-# EDITION is the edition whose package this script installs, and
-# RELEASE_SITES the release sites its build stamped; a checkout names none.
+# EDITION is the edition whose hub or agent this script installs, and
+# RELEASE_SITES that edition's release sites its build stamped. The client
+# names no edition and comes from CLIENT_RELEASE_SITES, every site of both
+# editions. A checkout names no site.
 # The latest release's tag is read from latest.json on the sites, and each
 # file comes from the fastest site, the script moving to the next one on a
 # stall. NEUTRINO_VERSION names the release, such as v0.5.0; the latest when
@@ -29,8 +31,10 @@ set -eu
 # The edition this script installs; the mainland source tree stamps it cn.
 EDITION="intl"
 # The release sites, each as the address of a tag's files, {tag} in it, then
-# the address of latest.json, every address parted by a space.
+# the address of latest.json, every address parted by a space: the
+# edition's, and the client's.
 RELEASE_SITES=""
+CLIENT_RELEASE_SITES=""
 # How long a probe or a read of latest.json waits for a site, how long a
 # download may receive nothing before its site counts as stalled, in seconds,
 # and how many bytes a probe asks for.
@@ -329,9 +333,10 @@ enable_epel() {
     esac
 }
 
-# What this script's edition's file names hold before the extension.
+# What this script's edition's file names hold before the extension; a
+# client's hold nothing.
 edition_suffix() {
-    if [ "$EDITION" = cn ]; then
+    if [ "$EDITION" = cn ] && [ "$1" != client ]; then
         echo "-cn"
     fi
 }
@@ -341,7 +346,7 @@ asset_pattern() {
     component=$1
     kind=$2
     machine=$3
-    suffix=$(edition_suffix)
+    suffix=$(edition_suffix "$component")
     case "$kind" in
         macos) echo "neutrino-$component-[0-9][^ ]*-macos-$machine$suffix\\.pkg" ;;
         deb) echo "neutrino-${component}_[0-9][^_ ]*_$machine$suffix\\.deb" ;;
@@ -623,6 +628,9 @@ main() {
         hub | agent | client) ;;
         *) fail "Name hub, agent or client to install, not $component." ;;
     esac
+    if [ "$component" = client ]; then
+        RELEASE_SITES=$CLIENT_RELEASE_SITES
+    fi
 
     system=$(uname -s)
     machine=$(machine_name "$(uname -m)") \

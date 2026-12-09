@@ -207,6 +207,7 @@ def stand_ins(tmp_path, release_sites):
         environment=None,
         edition="intl",
         sites=None,
+        client_sites=None,
         script=SCRIPT,
         lock_wait_s=300,
         proc_dir=None,
@@ -224,9 +225,9 @@ def stand_ins(tmp_path, release_sites):
         )
         assert text.rstrip().endswith('main "$@"')
         functions.write_text(text.rstrip()[: -len('main "$@"')])
-        addresses = " ".join(
-            f"{site.files} {site.latest}" if hasattr(site, "files") else " ".join(site)
-            for site in ((first, second) if sites is None else sites)
+        addresses = _addresses((first, second) if sites is None else sites)
+        client_addresses = _addresses(
+            (first, second) if client_sites is None else client_sites
         )
         env = {
             "PATH": f"{bin_dir}:/usr/bin:/bin",
@@ -244,6 +245,7 @@ def stand_ins(tmp_path, release_sites):
                 "sh",
                 "-c",
                 f'. "{functions}"; RELEASE_SITES="{addresses}"; '
+                f'CLIENT_RELEASE_SITES="{client_addresses}"; '
                 "PROBE_WAIT_S=1; STALL_S=2; "
                 f'OS_RELEASE="{release_file}"; '
                 f'AGENT_BINDING_LINUX="{tmp_path}/agent.json"; '
@@ -290,6 +292,15 @@ def stand_ins(tmp_path, release_sites):
     run.nhub = programs / "nhub"
     run.settings = tmp_path / "settings.json"
     return run
+
+
+def _addresses(sites):
+    """Sites as install.sh spells them: each site's two addresses, parted by
+    spaces."""
+    return " ".join(
+        f"{site.files} {site.latest}" if hasattr(site, "files") else " ".join(site)
+        for site in sites
+    )
 
 
 def _installs(asked):
@@ -676,6 +687,20 @@ def test_the_tree_s_script_names_the_sites_of_its_edition():
     assert f'\nRELEASE_SITES="{sites}"\n' in SCRIPT.read_text()
 
 
+def test_the_tree_s_script_names_every_site_for_a_client_or_none():
+    """The GitHub checkout's script names none; the mainland tree's names
+    every site, as each release's scripts do."""
+    sites = (
+        install_script_stamp.sites_text(
+            RELATIVE, PACKAGING_RELEASE_SITES["intl"] + PACKAGING_RELEASE_SITES["cn"]
+        )
+        if TREE_EDITION == "cn"
+        else ""
+    )
+
+    assert f'\nCLIENT_RELEASE_SITES="{sites}"\n' in SCRIPT.read_text()
+
+
 def test_the_fastest_site_serves_the_package(stand_ins):
     name = "neutrino-hub_9.9.9_amd64.deb"
     _publish(stand_ins.served, name, os.urandom(1536 * 1024))
@@ -890,6 +915,67 @@ def test_a_cn_script_takes_the_cn_package_of_the_same_release(
     assert f"/{name}" in install
 
 
+@pytest.mark.parametrize("edition", ["intl", "cn"])
+@pytest.mark.parametrize(
+    "os_release, system, machine, name",
+    [
+        ("fedora", "Linux", "x86_64", "neutrino-client-9.9.9-1.x86_64.rpm"),
+        ("arch", "Linux", "x86_64", "neutrino-client-9.9.9-1-x86_64.pkg.tar.zst"),
+        ("ubuntu", "Darwin", "x86_64", "neutrino-client-9.9.9-macos-amd64.pkg"),
+    ],
+)
+def test_a_script_of_either_edition_takes_the_one_client_package(
+    stand_ins, edition, os_release, system, machine, name
+):
+    result, asked = stand_ins(
+        "client", edition=edition, os_release=os_release, system=system, machine=machine
+    )
+
+    assert result.returncode == 0, result.stderr
+    (install,) = _installs(asked)
+    assert f"/{name}" in install
+
+
+def test_a_client_comes_from_the_client_s_sites(stand_ins):
+    result, asked = stand_ins(
+        "client",
+        edition="cn",
+        os_release="fedora",
+        sites=(stand_ins.dead,),
+        client_sites=(stand_ins.first, stand_ins.second),
+    )
+
+    assert result.returncode == 0, result.stderr
+    (install,) = _installs(asked)
+    assert install.endswith("/neutrino-client-9.9.9-1.x86_64.rpm")
+
+
+def test_a_hub_comes_from_its_edition_s_sites_alone(stand_ins):
+    result, asked = stand_ins(
+        edition="cn",
+        sites=(stand_ins.dead,),
+        client_sites=(stand_ins.first, stand_ins.second),
+    )
+
+    assert result.returncode == 1
+    assert _said(result) == (
+        f"No release site named the latest release: {stand_ins.dead_host} "
+        "(unreachable)."
+    )
+    assert _installs(asked) == []
+
+
+def test_a_script_with_no_client_site_installs_no_client(stand_ins):
+    result, asked = stand_ins("client", os_release="fedora", client_sites=())
+
+    assert result.returncode == 1
+    assert _said(result) == (
+        "This script names no release site; take it from a release, or set "
+        "NEUTRINO_ASSET_DIR."
+    )
+    assert asked == []
+
+
 def test_an_intl_script_never_takes_a_cn_package(stand_ins):
     (stand_ins.served / "neutrino-hub_9.9.9_amd64.deb").unlink()
     _write_sums(stand_ins.served)
@@ -923,6 +1009,16 @@ def test_a_release_build_stamps_the_edition_and_its_own_site_alone(edition, host
     assert f'\nRELEASE_SITES="{sites}"\n' in text
     assert len(sites.split()) == 2
     assert all(address.startswith(host) for address in sites.split())
+    every = install_script_stamp.sites_text(
+        RELATIVE, PACKAGING_RELEASE_SITES["intl"] + PACKAGING_RELEASE_SITES["cn"]
+    )
+    assert f'\nCLIENT_RELEASE_SITES="{every}"\n' in text
+    assert [address.split("/")[2] for address in every.split()] == [
+        "github.com",
+        "github.com",
+        "cnb.cool",
+        "cnb.cool",
+    ]
 
 
 @pytest.fixture(scope="module")

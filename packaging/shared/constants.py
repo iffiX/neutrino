@@ -8,7 +8,7 @@ them from the stamp its build writes into ``neutrino_hub/_version.py``.
 # The file each format writes, and so the name the hub asks a release for
 # when it updates itself. `name` is the package, `version` the release,
 # `architecture` the machine as that format spells it, and `suffix` the
-# edition's, from PACKAGING_EDITION_SUFFIXES.
+# edition's, from PACKAGING_EDITION_SUFFIXES, empty for the client.
 PACKAGING_ASSET_PATTERNS = {
     "deb": "{name}_{version}_{architecture}{suffix}.deb",
     "rpm": "{name}-{version}-1.{architecture}{suffix}.rpm",
@@ -51,6 +51,14 @@ PACKAGING_RELEASE_SITES = {
         },
     ),
 }
+# The client's package, built once for both editions: its files name no
+# edition and every site holds them. Its sites are every site of both
+# editions, GitHub first, stamped into a tag's build of the client and into
+# the install scripts of both editions for a client install.
+PACKAGING_CLIENT_PACKAGE = "neutrino-client"
+PACKAGING_CLIENT_RELEASE_SITES = tuple(
+    site for sites in PACKAGING_RELEASE_SITES.values() for site in sites
+)
 # The two files each site's release writes over its others: the one that
 # names the release and the one that lists every file's sha256; and the
 # variable a build in a container reads as "1" when it stamps the release
@@ -181,8 +189,8 @@ PACKAGING_CC_SWITCH_WINDOWS_BINARY_NAME = "cc-switch-headless.exe"
 PACKAGING_CC_SWITCH_LICENSE = "cc_switch.txt"
 
 # The lines of each one-command install script a build stamps: the edition,
-# `cn` in the mainland source tree, and the release sites, none in the
-# committed files.
+# `cn` in the mainland source tree, the edition's release sites and the
+# client's, none in the committed files.
 PACKAGING_INSTALL_EDITION_LINES = {
     "packaging/install/install.sh": 'EDITION="{edition}"',
     "packaging/install/install.ps1": "$script:NeutrinoEdition = '{edition}'",
@@ -190,6 +198,10 @@ PACKAGING_INSTALL_EDITION_LINES = {
 PACKAGING_INSTALL_SITES_LINES = {
     "packaging/install/install.sh": 'RELEASE_SITES="{sites}"',
     "packaging/install/install.ps1": "$script:NeutrinoReleaseSites = @({sites})",
+}
+PACKAGING_INSTALL_CLIENT_SITES_LINES = {
+    "packaging/install/install.sh": 'CLIENT_RELEASE_SITES="{sites}"',
+    "packaging/install/install.ps1": "$script:NeutrinoClientReleaseSites = @({sites})",
 }
 
 # The variable a build in a container reads its edition from.

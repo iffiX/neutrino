@@ -6,8 +6,9 @@ Runs on: Linux or macOS with JDK 17 and the Android SDK, ``ANDROID_HOME``
 naming it. The NetBird, EasyTier and RustDesk cores come from the cores
 cache, or are built when it does not have them, which needs what
 ``build_core_netbird.py``, ``build_core_easytier.py`` and
-``build_core_rustdesk.py`` name. ``--edition cn`` runs in the mainland
-source tree, and its apk carries the same three cores.
+``build_core_rustdesk.py`` name. The app has one edition and takes no
+``--edition``; ``--release-sites`` stamps every release site into it as
+``BuildConfig.RELEASE_SITES``, as a tag's build does.
 
 Then ``gradlew assembleDebug`` or ``assembleRelease`` runs in
 ``client/android``. A release build is signed when the four variables
@@ -16,7 +17,7 @@ Then ``gradlew assembleDebug`` or ``assembleRelease`` runs in
 otherwise. The arm64-v8a apk is written as
 ``neutrino-client-<version>-android.apk``, the one published, and the x86_64
 apk beside it as ``neutrino-client-<version>-android-x86_64.apk``, the one an
-emulator runs; a ``cn`` build names both with ``-cn`` before ``.apk``. ``--cache-key`` prints the one name the cores are cached
+emulator runs. ``--cache-key`` prints the one name the cores are cached
 under in CI and builds nothing.
 
 Not pure: runs the core builds and Gradle, writes the apks.
@@ -32,6 +33,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "packaging"))
 from shared import edition_build  # noqa: E402
+from shared import release_sites  # noqa: E402
 BUILD_DIR = Path(__file__).resolve().parent
 ANDROID_DIR = REPO_ROOT / "client" / "android"
 
@@ -55,6 +57,9 @@ PUBLISHED_ABI = "arm64-v8a"
 EMULATOR_ABI = "x86_64"
 # The package the apk files are named after.
 PACKAGE_NAME = "neutrino-client"
+# The Gradle property the release sites reach the app by, each site's two
+# addresses parted by a space, as install.sh spells them; empty for none.
+GRADLE_SITES_PROPERTY = "neutrinoReleaseSites"
 
 
 def main() -> int:
@@ -64,7 +69,6 @@ def main() -> int:
         The process exit status.
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    edition_build.add_edition_argument(parser)
     parser.add_argument(
         "--variant", choices=("debug", "release"), default="debug", help="what to build"
     )
@@ -72,8 +76,9 @@ def main() -> int:
     parser.add_argument(
         "--cache-key", action="store_true", help="print the cores' cache name and stop"
     )
+    release_sites.add_release_sites_argument(parser)
     arguments = parser.parse_args()
-    edition_build.require_edition_tree(arguments.edition)
+    release_sites.name_release_sites(arguments.has_release_sites)
     if arguments.cache_key:
         keys = [_run_core(script, "--cache-key") for script in CORE_SCRIPTS]
         print("cores-" + "-".join(" ".join(keys).split()))
@@ -86,8 +91,17 @@ def main() -> int:
     if arguments.variant == "release" and len(signing) != len(SIGNING_VARIABLES):
         print("the four signing variables are not all set; the release is unsigned")
     task = f"assemble{arguments.variant.capitalize()}"
+    sites = " ".join(
+        f"{site['files']} {site['latest']}"
+        for site in release_sites.stamped_client_sites()
+    )
     result = subprocess.run(
-        [str(ANDROID_DIR / "gradlew"), "--no-daemon", task],
+        [
+            str(ANDROID_DIR / "gradlew"),
+            "--no-daemon",
+            f"-P{GRADLE_SITES_PROPERTY}={sites}",
+            task,
+        ],
         cwd=ANDROID_DIR,
         check=False,
     )
@@ -112,8 +126,7 @@ def main() -> int:
 def _run_core(script: str, *arguments: str) -> str:
     """Run one core script, which puts its core into the app.
 
-    The core scripts take no edition: a core is the same in both, and the
-    script's own bytes are what its cache name digests.
+    The script's own bytes are what its cache name digests.
 
     Args:
         script: The script's name in this directory.

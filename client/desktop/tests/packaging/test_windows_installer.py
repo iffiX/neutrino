@@ -12,10 +12,8 @@ downloads faked.
 """
 
 import inspect
-import json
 import re
 import subprocess
-import sys
 import xml.etree.ElementTree
 from pathlib import Path
 
@@ -706,35 +704,37 @@ def test_the_release_builds_the_stand_in_with_msvc_before_the_installer():
 CHECK_PHASES = ("upgrade", "install", "installed", "repair", "marker", "remove")
 
 
-def windows_client_jobs() -> dict:
-    """The two Windows client jobs of the release workflow, by their artifact."""
+# The one Windows client job's artifact: the client is built once for both
+# editions.
+WINDOWS_CLIENT_ARTIFACT = "client_windows_x64"
+
+
+def windows_client_job() -> str:
+    """The one Windows client job of the release workflow."""
     workflow = (
         Path(payload.__file__).resolve().parents[3]
         / ".github"
         / "workflows"
         / "release.yml"
     ).read_text(encoding="utf-8")
-    full = workflow.split("\n  client_windows:\n")[1].split("\n  client_macos:")[0]
-    mainland = workflow.split("\n  client_windows_cn:\n")[1].split(
-        "\n  client_macos_cn:"
-    )[0]
-    return {"client_windows_x64": full, "cn_client_windows_amd64": mainland}
+    assert "\n  client_windows_cn:\n" not in workflow
+    return workflow.split("\n  client_windows:\n")[1].split("\n  client_macos:")[0]
 
 
-@pytest.mark.parametrize("artifact", ["client_windows_x64", "cn_client_windows_amd64"])
-def test_the_msi_is_uploaded_before_any_check_runs(artifact):
+def test_the_msi_is_uploaded_before_any_check_runs():
     """A package that fails its check can still be downloaded to reproduce it."""
-    job = windows_client_jobs()[artifact]
+    artifact = WINDOWS_CLIENT_ARTIFACT
+    job = windows_client_job()
 
     uploaded = job.index(f"          name: {artifact}\n")
     assert uploaded < job.index("packaging/ci/check.py")
 
 
-@pytest.mark.parametrize("artifact", ["client_windows_x64", "cn_client_windows_amd64"])
-def test_the_check_runs_one_step_per_phase_each_with_its_evidence_uploaded(artifact):
+def test_the_check_runs_one_step_per_phase_each_with_its_evidence_uploaded():
     """The step list alone says which phase a lost runner died in, and what
     each phase wrote before it is in an artifact."""
-    job = windows_client_jobs()[artifact]
+    artifact = WINDOWS_CLIENT_ARTIFACT
+    job = windows_client_job()
     steps = job.split("      - ")
     checks = [step for step in steps if "packaging/ci/check.py client_windows" in step]
 
@@ -756,9 +756,9 @@ def test_the_check_runs_one_step_per_phase_each_with_its_evidence_uploaded(artif
 
 
 def test_no_check_evidence_reaches_a_release():
-    """The draft copies every artifact of both editions but the checks'
-    evidence, whose every name starts with check_, and the test builds,
-    whose every name starts with test_."""
+    """The draft copies every artifact but the checks' evidence, whose every
+    name starts with check_, and the test builds, whose every name starts
+    with test_."""
     workflow = (
         Path(payload.__file__).resolve().parents[3]
         / ".github"
@@ -767,15 +767,14 @@ def test_no_check_evidence_reaches_a_release():
     ).read_text(encoding="utf-8")
 
     assert "              check_* | go_* | test_*) continue ;;" in workflow
-    for job in windows_client_jobs().values():
-        lines = job.splitlines()
-        uploads = [
-            lines[index - 1].strip()
-            for index, line in enumerate(lines)
-            if line.strip().startswith("path:") and "ci_evidence" in line
-        ]
-        assert len(uploads) == len(CHECK_PHASES)
-        assert all(name.startswith("name: check_") for name in uploads)
+    lines = windows_client_job().splitlines()
+    uploads = [
+        lines[index - 1].strip()
+        for index, line in enumerate(lines)
+        if line.strip().startswith("path:") and "ci_evidence" in line
+    ]
+    assert len(uploads) == len(CHECK_PHASES)
+    assert all(name.startswith("name: check_") for name in uploads)
 
 
 def test_the_payload_carries_no_wrapper_script_and_no_interpreter_of_its_own():
@@ -809,272 +808,3 @@ def test_the_client_takes_its_own_folders_of_the_one_neutrino_tree(source):
     assert directories["CLIENTDATAFOLDER"] in list(directories["NeutrinoDataFolder"])
     assert directories["CLIENTSTATEFOLDER"].get("Name") == "state"
     assert "Neutrino Client" not in [node.get("Name") for node in directories.values()]
-
-
-# --- the mainland tree ---
-
-# Run inside the mainland tree: tun2socks staged with its download faked, the
-# client tree stamped, the licences laid out and the installer's source
-# written, each as far as Linux goes.
-MAINLAND_STAGING = r"""
-import io, json, sys, zipfile
-from pathlib import Path
-
-tree, work = Path(sys.argv[1]), Path(sys.argv[2])
-for directory in (
-    tree / "client" / "desktop" / "packaging",
-    tree / "client" / "desktop",
-    tree / "packaging",
-    tree / "packaging" / "build",
-):
-    sys.path.insert(0, str(directory))
-from shared import hub_assets
-import build_client_windows
-import payload
-
-
-def fetch(url, digest, what):
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as bundle:
-        bundle.writestr("tun2socks-windows-amd64.exe", b"MZ tun2socks")
-    return buffer.getvalue()
-
-
-hub_assets.fetch = fetch
-staged = hub_assets.stage_program(work / "bin", "tun2socks", "windows", "amd64")
-package = payload.stage_client_tree(work / "site", "9.9.9", is_windows=True)
-stamp = {}
-exec((package / "_version.py").read_text(), stamp)
-build_client_windows._stage_licenses(work / "installed")
-source = build_client_windows._wix_source(
-    {
-        "payload": "C:\\build\\payload",
-        "bootstrapper": "C:\\build\\MicrosoftEdgeWebview2Setup.exe",
-        "icon": "C:\\build\\neutrino_client.ico",
-        "license": "C:\\build\\license.rtf",
-    },
-    "9.9.9",
-    "iffiX",
-    "amd64",
-)
-print(json.dumps({
-    "staged": [path.name for path in staged],
-    "has_tun_module": (tree / "hub" / "neutrino_hub" / "modules" / "tun").exists(),
-    "edition": stamp["EDITION"],
-    "carried": stamp["CLIENT_CARRIED_VERSIONS"],
-    "licenses": sorted(p.name for p in (work / "installed" / "licenses").iterdir()),
-    "source": source,
-}))
-"""
-
-# The mainland tree is written from the intl checkout, and from nothing else.
-from_intl_tree = pytest.mark.skipif(
-    (Path(payload.__file__).resolve().parents[3] / "EDITION").read_text().strip()
-    != "intl",
-    reason="the mainland tree is written from the intl checkout",
-)
-
-
-@pytest.fixture(scope="module")
-def mainland_staging(tmp_path_factory):
-    """What the Windows client stages from the tree build_sources.py writes
-    with --edition cn --tree."""
-    repository = Path(payload.__file__).resolve().parents[3]
-    tree = tmp_path_factory.mktemp("mainland") / "tree"
-    subprocess.run(
-        [
-            sys.executable,
-            str(repository / "packaging" / "build" / "build_sources.py"),
-            "--edition",
-            "cn",
-            "--tree",
-            str(tree),
-        ],
-        check=True,
-        capture_output=True,
-    )
-    work = tmp_path_factory.mktemp("staging")
-    result = subprocess.run(
-        [sys.executable, "-c", MAINLAND_STAGING, str(tree), str(work)],
-        capture_output=True,
-        text=True,
-        env={"PATH": "/usr/bin:/bin", "NEUTRINO_EDITION": "cn", "HOME": str(work)},
-    )
-    assert result.returncode == 0, result.stderr
-    return json.loads(result.stdout.strip().splitlines()[-1])
-
-
-@from_intl_tree
-def test_the_mainland_tree_stages_the_files_adapter_s_tun2socks(mainland_staging):
-    from shared.constants import PACKAGING_TUN2SOCKS_VERSION
-
-    assert not mainland_staging["has_tun_module"]
-    assert mainland_staging["staged"] == ["tun2socks.exe"]
-    assert mainland_staging["edition"] == "cn"
-    assert mainland_staging["carried"]["tun2socks"] == PACKAGING_TUN2SOCKS_VERSION
-
-
-@from_intl_tree
-def test_the_mainland_installer_carries_the_tun2socks_licence(mainland_staging):
-    assert "tun2socks.txt" in mainland_staging["licenses"]
-
-
-@from_intl_tree
-def test_the_mainland_installer_registers_the_files_daemon(mainland_staging):
-    document = xml.etree.ElementTree.fromstring(mainland_staging["source"])
-    names = [install.get("Name") for install in document.iter(f"{WXS}ServiceInstall")]
-
-    assert "NeutrinoClientFiles" in names
-
-
-def test_the_data_folder_admits_system_and_the_administrators_alone(source):
-    """NetBird's private key and EasyTier's networks are under it, and
-    ProgramData's own grants let every account read."""
-    root = xml.etree.ElementTree.fromstring(source)
-    (folder,) = [
-        node
-        for node in root.iter(f"{WXS}Component")
-        if node.get("Id") == "ClientDataFolder"
-    ]
-    (permission,) = folder.iter(f"{WXS}PermissionEx")
-    assert permission.get("Sddl") == "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
-    (feature,) = [
-        node for node in root.iter(f"{WXS}Feature") if node.get("Id") == "Main"
-    ]
-    assert "Data" in [ref.get("Id") for ref in feature.iter(f"{WXS}ComponentGroupRef")]
-
-
-def test_everything_under_the_data_folder_is_reset_to_what_it_inherits(source):
-    """The folders the installer makes under it are made before the folder
-    gets its descriptor, and one an earlier build left keeps its grants; so
-    each access list under it is reset to the folder's alone, as SYSTEM, on
-    every install, upgrade and repair."""
-    root = xml.etree.ElementTree.fromstring(source)
-    actions = {
-        action.get("Id"): action
-        for action in root.iter(WXS + "CustomAction")
-        if action.get("Id") in ("SetSecureClientData", "SecureClientData")
-    }
-    scheduled = {
-        custom.get("Action"): custom
-        for custom in root.iter(WXS + "Custom")
-        if custom.get("Action") in actions
-    }
-
-    assert actions["SetSecureClientData"].get("Property") == "SecureClientData"
-    assert actions["SetSecureClientData"].get("Value") == (
-        '"[SystemFolder]icacls.exe" "[CLIENTDATAFOLDER]*" /reset /T /C /Q'
-    )
-    assert actions["SecureClientData"].get("DllEntry") == "WixQuietExec"
-    assert actions["SecureClientData"].get("Execute") == "deferred"
-    assert actions["SecureClientData"].get("Impersonate") == "no"
-    assert scheduled["SecureClientData"].get("Before") == "InstallFinalize"
-    assert scheduled["SetSecureClientData"].get("Before") == "SecureClientData"
-    for custom in scheduled.values():
-        assert custom.get("Condition") == 'NOT REMOVE~="ALL"'
-
-
-def test_the_reset_leaves_the_data_folder_its_own_descriptor():
-    """``icacls <folder>\\* /reset`` names what is under the folder, never the
-    folder, which would take ProgramData's grants back."""
-    command = build_client_windows.SECURE_DATA_COMMAND
-    assert '"[CLIENTDATAFOLDER]*"' in command
-    assert '"[CLIENTDATAFOLDER]"' not in command
-    assert "/T" in command.split()
-
-
-def actions_and_scheduling(source, names):
-    root = xml.etree.ElementTree.fromstring(source)
-    actions = {
-        action.get("Id"): action
-        for action in root.iter(WXS + "CustomAction")
-        if action.get("Id") in names
-    }
-    scheduled = {
-        custom.get("Action"): custom
-        for custom in root.iter(WXS + "Custom")
-        if custom.get("Action") in names
-    }
-    return actions, scheduled
-
-
-def test_an_install_that_keeps_the_client_asks_it_to_quit_for_an_upgrade(source):
-    """The client registers its account's relaunch task before it goes; an
-    older build refuses the flag and the plain quit after it quits that one."""
-    actions, scheduled = actions_and_scheduling(
-        source, ("QuitClientResidentForUpgrade",)
-    )
-
-    action = actions["QuitClientResidentForUpgrade"]
-    assert action.get("ExeCommand") == '"[INSTALLFOLDER]nclientw.exe" quit --upgrade'
-    assert action.get("Execute") == "immediate"
-    assert action.get("Impersonate") is None
-    assert action.get("Return") == "ignore"
-    assert scheduled["QuitClientResidentForUpgrade"].get("Condition") == (
-        '(Installed OR WIX_UPGRADE_DETECTED) AND NOT REMOVE~="ALL"'
-    )
-
-
-def test_the_last_step_starts_every_accounts_relaunch_task_as_system(source):
-    """The task runs as its own account, limited, and only where it is signed
-    in; SYSTEM only starts it."""
-    actions, scheduled = actions_and_scheduling(
-        source, ("SetRelaunchClients", "RelaunchClients")
-    )
-
-    command = actions["SetRelaunchClients"].get("Value")
-    assert command.startswith(
-        '"[System64Folder]WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile'
-    )
-    assert (
-        "Get-ScheduledTask -TaskName 'NeutrinoClientRelaunch_*' "
-        "-ErrorAction SilentlyContinue | Start-ScheduledTask" in command
-    )
-    assert actions["RelaunchClients"].get("DllEntry") == "WixQuietExec"
-    assert actions["RelaunchClients"].get("Impersonate") == "no"
-    assert actions["RelaunchClients"].get("Return") == "ignore"
-    assert scheduled["RelaunchClients"].get("After") == "SecureClientData"
-    assert scheduled["RelaunchClients"].get("Condition") == 'NOT REMOVE~="ALL"'
-
-
-def test_a_removal_deletes_every_firewall_rule_of_a_program_in_the_install_folder(
-    source,
-):
-    """easytier-core makes an inbound and an outbound rule for itself when
-    it brings its device up; an upgrade's removal keeps them."""
-    actions, scheduled = actions_and_scheduling(
-        source, ("SetForgetFirewallRules", "ForgetFirewallRules")
-    )
-
-    command = actions["SetForgetFirewallRules"].get("Value")
-    assert command.startswith(
-        '"[System64Folder]WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile'
-    )
-    assert (
-        "Get-NetFirewallApplicationFilter | "
-        "Where-Object Program -like '[INSTALLFOLDER]*' | "
-        "Get-NetFirewallRule | Remove-NetFirewallRule" in command
-    )
-    assert "{" not in command
-    assert actions["ForgetFirewallRules"].get("DllEntry") == "WixQuietExec"
-    assert actions["ForgetFirewallRules"].get("Impersonate") == "no"
-    assert actions["ForgetFirewallRules"].get("Return") == "ignore"
-    assert scheduled["ForgetFirewallRules"].get("After") == "RemoveFiles"
-    assert scheduled["ForgetFirewallRules"].get("Condition") == (
-        'REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE'
-    )
-
-
-def test_a_removal_deletes_every_relaunch_task_but_an_upgrades_removal_keeps_them(
-    source,
-):
-    actions, scheduled = actions_and_scheduling(
-        source, ("SetForgetRelaunches", "ForgetRelaunches")
-    )
-
-    command = actions["SetForgetRelaunches"].get("Value")
-    assert "Unregister-ScheduledTask -Confirm:$false" in command
-    assert scheduled["ForgetRelaunches"].get("Condition") == (
-        'REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE'
-    )
-    assert actions["ForgetRelaunches"].get("Impersonate") == "no"

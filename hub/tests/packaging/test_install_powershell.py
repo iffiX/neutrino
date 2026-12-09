@@ -127,6 +127,7 @@ def run(tmp_path, release_sites):
         env=None,
         edition="intl",
         sites=None,
+        client_sites=None,
         script=SCRIPT,
         busy=0,
         lock_wait_s=300,
@@ -144,10 +145,13 @@ def run(tmp_path, release_sites):
         driver = tmp_path / "driver.ps1"
         quoted = ", ".join(f"'{argument}'" for argument in arguments)
         given = (first, second) if sites is None else sites
+        given_client = (first, second) if client_sites is None else client_sites
         driver.write_text(
             f". '{functions}'\n"
             + STAND_INS
             + f"$script:NeutrinoReleaseSites = @({_sites_text(given)})\n"
+            + "$script:NeutrinoClientReleaseSites = "
+            + f"@({_sites_text(given_client)})\n"
             + "$script:NeutrinoProbeWaitSeconds = 1\n"
             + "$script:NeutrinoStallSeconds = 2\n"
             + f"$script:NeutrinoLockWaitSeconds = {lock_wait_s}\n"
@@ -436,6 +440,34 @@ def test_a_cn_script_takes_the_cn_msi_of_the_same_release(run):
 
     assert outcome == "ok"
     assert asked[0].endswith('neutrino-hub-9.9.9-windows-amd64-cn.msi" /qn /norestart')
+
+
+@pytest.mark.parametrize("edition", ["intl", "cn"])
+def test_a_script_of_either_edition_takes_the_one_client_msi(run, edition):
+    _publish_client(run.served)
+
+    outcome, asked = run("client", edition=edition)
+
+    assert outcome == "ok"
+    assert asked[0].endswith('neutrino-client-9.9.9-windows-amd64.msi" /qn /norestart')
+
+
+def test_a_client_comes_from_the_client_s_sites_and_a_hub_from_its_edition_s(run):
+    _publish_client(run.served)
+
+    outcome, asked = run(
+        "client", edition="cn", sites=(run.dead,), client_sites=(run.first,)
+    )
+
+    assert outcome == "ok"
+    assert asked[0].endswith('neutrino-client-9.9.9-windows-amd64.msi" /qn /norestart')
+
+    outcome, asked = run(edition="cn", sites=(run.dead,), client_sites=(run.first,))
+
+    assert outcome == (
+        f"No release site named the latest release: {run.dead_host} (unreachable)."
+    )
+    assert asked == []
 
 
 def test_an_intl_script_never_takes_a_cn_msi(run):

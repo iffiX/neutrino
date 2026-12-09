@@ -7,8 +7,10 @@
 # Run in any PowerShell. Started without administrator rights, the script
 # asks Windows for them once and goes on in the window Windows opens, which
 # stays open for the next command. $NeutrinoEdition is the edition whose
-# package this script installs, and $NeutrinoReleaseSites the release sites
-# its build stamped; a checkout names none. The latest release's tag is read
+# hub or agent this script installs, and $NeutrinoReleaseSites that
+# edition's release sites its build stamped. The client names no edition and
+# comes from $NeutrinoClientReleaseSites, every site of both editions. A
+# checkout names no site. The latest release's tag is read
 # from latest.json on the sites, and each file comes from the fastest site,
 # the script moving to the next one on a stall. $env:NEUTRINO_VERSION names
 # the release, such as v0.5.0; the latest when unset. $env:NEUTRINO_ASSET_DIR
@@ -21,8 +23,9 @@ $ProgressPreference = 'SilentlyContinue'
 # The edition this script installs; the mainland source tree stamps it cn.
 $script:NeutrinoEdition = 'intl'
 # The release sites, each the address of a tag's files, {tag} in it, and the
-# address of latest.json.
+# address of latest.json: the edition's, and the client's.
 $script:NeutrinoReleaseSites = @()
+$script:NeutrinoClientReleaseSites = @()
 # How long a probe or a read of latest.json waits for a site, how long a
 # download may receive nothing before its site counts as stalled, in
 # seconds, and how many bytes a probe asks for.
@@ -122,7 +125,7 @@ function Get-NeutrinoMachine {
 
 function Find-NeutrinoAsset {
     param([string]$Sums, [string]$Component, [string]$Machine)
-    $suffix = if ($script:NeutrinoEdition -eq 'cn') { '-cn' } else { '' }
+    $suffix = if ($script:NeutrinoEdition -eq 'cn' -and $Component -ne 'client') { '-cn' } else { '' }
     $pattern = "^([0-9a-f]{64}) [ *]?(neutrino-$Component-[0-9][^ ]*-windows-$Machine$suffix\.msi)$"
     foreach ($line in Get-Content -LiteralPath $Sums) {
         if ($line -match $pattern) {
@@ -432,6 +435,9 @@ function Install-Neutrino {
 
     if ($Component -notin @('hub', 'agent', 'client')) {
         throw "Name hub, agent or client to install, not $Component."
+    }
+    if ($Component -eq 'client') {
+        $script:NeutrinoReleaseSites = $script:NeutrinoClientReleaseSites
     }
     $machine = Get-NeutrinoMachine -Architecture $env:PROCESSOR_ARCHITECTURE
     if (-not $machine) {

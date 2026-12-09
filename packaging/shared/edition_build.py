@@ -1,14 +1,15 @@
 """Which edition a build makes, the check that its tree holds that edition,
 and the names its files take.
 
-Every script under ``packaging/build`` takes ``--edition intl`` or
-``--edition cn``. Before it builds anything it checks the tree it runs in
-with :func:`shared.edition_tree.check_tree`, then names the edition in
+Every script under ``packaging/build`` but the client's and the phone
+cores' takes ``--edition intl`` or ``--edition cn``. Before it builds
+anything it checks the tree it runs in with
+:func:`shared.edition_tree.check_tree`, then names the edition in
 ``NEUTRINO_EDITION``, which a build in a container is handed and which the
-step writing each package's ``_version.py`` reads. A ``cn`` file's name
-holds ``-cn`` before its extension, or before ``-source`` for the mainland
-source tree, and the name alone tells the files of the two release sites
-apart.
+step writing the hub's and the agent's ``_version.py`` reads. A ``cn``
+file's name holds ``-cn`` before its extension, or before ``-source`` for
+the mainland source tree; a client's file names no edition and is a file of
+both. The name alone tells the files of the two release sites apart.
 
 Not pure: reads the tree and sets the process's environment.
 """
@@ -18,6 +19,7 @@ from pathlib import Path
 
 from shared.constants import (
     PACKAGING_ASSET_PATTERNS,
+    PACKAGING_CLIENT_PACKAGE,
     PACKAGING_EDITION_ENV,
     PACKAGING_EDITION_SUFFIXES,
     PACKAGING_EDITIONS,
@@ -78,7 +80,7 @@ def build_edition() -> str:
 
 
 def asset_name(kind: str, *, name: str, version: str, architecture: str = "") -> str:
-    """The file a build of the running edition writes, as a release holds it.
+    """The file a build writes, as a release holds it.
 
     Args:
         kind: A key of :data:`PACKAGING_ASSET_PATTERNS`.
@@ -88,17 +90,19 @@ def asset_name(kind: str, *, name: str, version: str, architecture: str = "") ->
             and the ipa.
 
     Returns:
-        The file name, ``-cn`` before the extension for ``cn``.
+        The file name: for the client, no edition; for a hub or an agent,
+        ``-cn`` before the extension when the running edition is ``cn``.
 
     Raises:
         KeyError: When ``kind`` is no format the project builds.
         SystemExit: When ``NEUTRINO_EDITION`` names no edition.
     """
+    if name == PACKAGING_CLIENT_PACKAGE:
+        suffix = ""
+    else:
+        suffix = PACKAGING_EDITION_SUFFIXES[build_edition()]
     return PACKAGING_ASSET_PATTERNS[kind].format(
-        name=name,
-        version=version,
-        architecture=architecture,
-        suffix=PACKAGING_EDITION_SUFFIXES[build_edition()],
+        name=name, version=version, architecture=architecture, suffix=suffix
     )
 
 
@@ -130,10 +134,16 @@ def is_edition_file(name: str, edition: str) -> bool:
         edition: ``intl`` or ``cn``.
 
     Returns:
-        True for a name holding ``-cn`` before its extension or before
+        For a client's file, True in both editions when the name holds no
+        ``-cn``, and False in both when it does. For any other file, True
+        for a name holding ``-cn`` before its extension or before
         ``-source.``, as the mainland source tree's does, when the edition
         is ``cn``, and for a name holding neither when it is ``intl``.
     """
     suffix = PACKAGING_EDITION_SUFFIXES["cn"]
     is_cn = f"{suffix}." in name or f"{suffix}-source." in name
+    if name.startswith(
+        (f"{PACKAGING_CLIENT_PACKAGE}-", f"{PACKAGING_CLIENT_PACKAGE}_")
+    ):
+        return not is_cn
     return is_cn == (edition == "cn")

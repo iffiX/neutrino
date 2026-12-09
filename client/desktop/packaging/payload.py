@@ -34,8 +34,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "packaging"))
 from shared import download  # noqa: E402
-from shared import edition_build  # noqa: E402
 from shared import nuitka_build  # noqa: E402
+from shared import release_sites  # noqa: E402
 from shared.constants import (  # noqa: E402
     PACKAGING_CC_SWITCH_LICENSE,
     PACKAGING_CC_SWITCH_UPSTREAM_VERSION,
@@ -344,7 +344,8 @@ def stage_client_tree(
     ``importlib.metadata`` cannot answer for a packaged one; the hub compares
     the stamped value against its own. The versions of the programs the
     package carries are stamped beside it, for the About card, and the
-    edition the build was asked for.
+    release sites a tag's build stamps, every site of both editions, for the
+    client's update.
 
     Args:
         parent: The directory the ``neutrino_client`` package belongs in.
@@ -354,9 +355,6 @@ def stage_client_tree(
 
     Returns:
         The copied package directory.
-
-    Raises:
-        SystemExit: When ``NEUTRINO_EDITION`` names no edition.
     """
     package_dir = parent / "neutrino_client"
     parent.mkdir(parents=True, exist_ok=True)
@@ -382,7 +380,7 @@ def stage_client_tree(
         '"""Written by the packaging build. Do not edit."""\n\n'
         f'CLIENT_VERSION = "{package_version}"\n'
         f"CLIENT_CARRIED_VERSIONS = {carried!r}\n"
-        f'EDITION = "{edition_build.build_edition()}"\n',
+        f"CLIENT_RELEASE_SITES = {release_sites.stamped_client_sites()!r}\n",
         encoding="utf-8",
     )
     stage_gui(package_dir)

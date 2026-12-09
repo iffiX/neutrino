@@ -5,7 +5,8 @@
 Runs on: a Linux machine of the architecture being built, with podman or
 docker. The client is compiled with Nuitka inside the container, and Nuitka
 under emulation takes hours, so an arm64 package is built on an arm64
-machine.
+machine. The client has one edition and takes no ``--edition``;
+``--release-sites`` stamps every release site, as a tag's build does.
 
 Not pure: runs container and packaging tools.
 """
@@ -17,8 +18,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "packaging"))
 from shared import cc_switch_assets  # noqa: E402
-from shared import edition_build  # noqa: E402
 from shared import container_build  # noqa: E402
+from shared import release_sites  # noqa: E402
 
 # What builds the client for each format, and what the container needs
 # installed first. The window's bindings are compiled here and the client is
@@ -149,7 +150,6 @@ def main() -> int:
         The process exit status.
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    edition_build.add_edition_argument(parser)
     parser.add_argument("--output-dir", default="dist", help="where to write packages")
     parser.add_argument(
         "--architecture",
@@ -161,8 +161,8 @@ def main() -> int:
         default=",".join(container_build.CONTAINER_FAMILIES),
         help="which distribution families to build for",
     )
+    release_sites.add_release_sites_argument(parser)
     arguments = parser.parse_args()
-    edition_build.require_edition_tree(arguments.edition)
     require_transport(arguments.architecture)
     require_cc_switch(arguments.architecture)
     if container_build.container_engine() is None:
@@ -187,7 +187,7 @@ def main() -> int:
             output_dir,
             arguments.architecture,
             family,
-            edition=arguments.edition,
+            has_release_sites=arguments.has_release_sites,
         )
     return 0
 

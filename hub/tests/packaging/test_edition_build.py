@@ -1,8 +1,10 @@
-"""The edition every build is asked for, and the check on the tree it runs in.
+"""The edition every build of the hub and the agent is asked for, and the
+check on the tree it runs in.
 
 A build stops on a tree that is not its edition's, by
 ``shared.edition_tree.check_tree``; the edition reaches the step that writes
-``_version.py`` through ``NEUTRINO_EDITION``.
+``_version.py`` through ``NEUTRINO_EDITION``. The clients have one edition:
+their scripts take none and their files name none.
 """
 
 import argparse
@@ -16,15 +18,19 @@ from shared import edition_build
 from shared.constants import PACKAGING_EDITION_ENV, PACKAGING_INSTALL_EDITION_LINES
 import venv_tree
 
-# The phone core scripts take no edition: a core is the same in both, and
-# each script's own bytes name its cache.
-BUILD_SCRIPTS = sorted(
-    path
-    for path in (Path(__file__).resolve().parents[3] / "packaging" / "build").glob(
-        "build_*.py"
-    )
-    if not path.name.startswith("build_core_")
+# The client scripts take no edition, the client having one; nor do the
+# phone core scripts, each script's own bytes naming its cache.
+ALL_BUILD_SCRIPTS = sorted(
+    (Path(__file__).resolve().parents[3] / "packaging" / "build").glob("build_*.py")
 )
+BUILD_SCRIPTS = [
+    path
+    for path in ALL_BUILD_SCRIPTS
+    if not path.name.startswith(("build_core_", "build_client_"))
+]
+CLIENT_SCRIPTS = [
+    path for path in ALL_BUILD_SCRIPTS if path.name.startswith("build_client_")
+]
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -126,6 +132,20 @@ def test_every_build_script_takes_the_edition(script):
     assert "--edition {intl,cn}" in result.stdout
 
 
+def test_the_five_client_scripts_take_no_edition():
+    assert [path.name for path in CLIENT_SCRIPTS] == [
+        "build_client_android.py",
+        "build_client_desktop.py",
+        "build_client_ios.py",
+        "build_client_macos.py",
+        "build_client_windows.py",
+    ]
+    for script in CLIENT_SCRIPTS:
+        text = script.read_text()
+        assert "add_edition_argument" not in text, script.name
+        assert "require_edition_tree" not in text, script.name
+
+
 @pytest.mark.parametrize("edition", ["intl", "cn"])
 def test_the_hub_stamp_carries_the_edition(monkeypatch, edition):
     monkeypatch.setenv(PACKAGING_EDITION_ENV, edition)
@@ -176,6 +196,40 @@ def test_a_cn_file_name_holds_cn_before_its_extension(
 
 
 OTHER_OF = {"intl": "cn", "cn": "intl"}
+
+
+@pytest.mark.parametrize(
+    ("kind", "architecture", "expected"),
+    [
+        ("deb", "amd64", "neutrino-client_1.0_amd64.deb"),
+        ("rpm", "x86_64", "neutrino-client-1.0-1.x86_64.rpm"),
+        ("pkg", "x86_64", "neutrino-client-1.0-1-x86_64.pkg.tar.zst"),
+        ("msi", "amd64", "neutrino-client-1.0-windows-amd64.msi"),
+        ("macos_pkg", "arm64", "neutrino-client-1.0-macos-arm64.pkg"),
+        ("apk", "", "neutrino-client-1.0-android.apk"),
+        ("ipa", "", "neutrino-client-1.0-ios.ipa"),
+    ],
+)
+def test_a_client_file_names_no_edition_and_is_a_file_of_both(
+    monkeypatch, kind, architecture, expected
+):
+    for edition in ("intl", "cn"):
+        monkeypatch.setenv(PACKAGING_EDITION_ENV, edition)
+
+        found = edition_build.asset_name(
+            kind, name="neutrino-client", version="1.0", architecture=architecture
+        )
+
+        assert found == expected
+        assert edition_build.is_edition_file(found, "intl")
+        assert edition_build.is_edition_file(found, "cn")
+
+
+def test_a_client_file_named_for_an_edition_is_a_file_of_neither():
+    for edition in ("intl", "cn"):
+        assert not edition_build.is_edition_file(
+            "neutrino-client_1.0_amd64-cn.deb", edition
+        )
 
 
 @pytest.mark.parametrize(

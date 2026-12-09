@@ -2,8 +2,9 @@
 
 The fake keeps releases and their files in memory and records every call;
 a bare repository in a temporary directory stands in for CNB's git. What is
-asserted is every file of the cn site uploaded to the tag's release, an intl
-file or a ``SHA256SUMS`` listing other files refused before anything, the
+asserted is every file of the cn site uploaded to the tag's release, the
+client's files among them, an intl file or a ``SHA256SUMS`` listing other
+files refused before anything, the
 mainland tree and ``latest.json`` committed on ``main`` with the tag on it,
 and a second run for the same tag reusing its release and uploading nothing
 twice.
@@ -169,6 +170,8 @@ def _dist(tmp_path, *, latest_tag=TAG):
         archive.add(tree, arcname="neutrino-9.9.9")
     (dist / "neutrino-hub_9.9.9_amd64-cn.deb").write_bytes(b"cn hub package")
     (dist / "neutrino-agent_9.9.9_amd64-cn.deb").write_bytes(b"cn agent package")
+    (dist / "neutrino-client_9.9.9_amd64.deb").write_bytes(b"the one client")
+    (dist / "neutrino-client-9.9.9-android.apk").write_bytes(b"the one app")
     (dist / "install-cn.sh").write_bytes(b'EDITION="cn"\n')
     for name, data in CC_SWITCH_FILES.items():
         (dist / name).write_bytes(data)
@@ -251,7 +254,9 @@ def test_every_file_of_the_cn_site_goes_up_to_the_tags_release(run, tmp_path):
     assert ("POST", "") in cnb.changes()
 
 
-def test_the_cnb_release_holds_cn_files_cc_switch_and_its_own_two_alone(run, tmp_path):
+def test_the_cnb_release_holds_cn_files_the_clients_cc_switch_and_its_own_two_alone(
+    run, tmp_path
+):
     cnb = FakeCnb()
 
     run(cnb, _dist(tmp_path))
@@ -261,13 +266,20 @@ def test_the_cnb_release_holds_cn_files_cc_switch_and_its_own_two_alone(run, tmp
         "install-cn.sh",
         "neutrino-9.9.9-cn-source.tar.xz",
         "neutrino-agent_9.9.9_amd64-cn.deb",
+        "neutrino-client-9.9.9-android.apk",
+        "neutrino-client_9.9.9_amd64.deb",
         "neutrino-hub_9.9.9_amd64-cn.deb",
     ]
 
 
 @pytest.mark.parametrize(
     "stray",
-    ["neutrino-hub_9.9.9_amd64.deb", "install.sh", "neutrino-9.9.9-source.tar.xz"],
+    [
+        "neutrino-hub_9.9.9_amd64.deb",
+        "install.sh",
+        "neutrino-9.9.9-source.tar.xz",
+        "neutrino-client-9.9.9-android-cn.apk",
+    ],
 )
 def test_a_directory_holding_an_intl_file_is_refused_before_anything(
     publish_cn, tmp_path, stray

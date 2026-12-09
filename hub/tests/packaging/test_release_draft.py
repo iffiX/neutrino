@@ -3,8 +3,9 @@
 The job collects every file the build jobs made, then writes each edition's
 site apart with ``build_checksums.py``. What is asserted is the collection
 step run under bash over stand-in artifacts, the draft opened from the intl
-site's files alone, and the cn site's files written inside the mainland tree
-into the artifact ``publish_cn.py`` reads.
+site's files alone, the cn site's files written inside the mainland tree
+into the artifact ``publish_cn.py`` reads, and each client built once, in
+the full tree, for both.
 """
 
 import importlib.util
@@ -19,6 +20,14 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "release.yml"
 PUBLISH = REPO_ROOT / "packaging" / "ci" / "publish_cn.py"
 CHECKSUMS = "python3 packaging/build/build_checksums.py"
+# The jobs that build the clients, once for both editions.
+CLIENT_JOBS = (
+    "client",
+    "client_windows",
+    "client_macos",
+    "client_android",
+    "client_ios",
+)
 
 
 def draft_steps() -> list:
@@ -61,6 +70,7 @@ def test_the_collection_takes_every_job_s_files_but_checks_and_go_programs(
     artifacts = {
         "hub_amd64": ["neutrino-hub_9.9.9_amd64.deb"],
         "cn_hub_amd64": ["neutrino-hub_9.9.9_amd64-cn.deb"],
+        "client_amd64": ["neutrino-client_9.9.9_amd64.deb"],
         "sources": ["neutrino-9.9.9-source.tar.xz", "install.sh"],
         "cn_sources": ["neutrino-9.9.9-cn-source.tar.xz", "install-cn.sh"],
         "check_client_windows_x64_install": ["check.log"],
@@ -90,9 +100,36 @@ def test_the_collection_takes_every_job_s_files_but_checks_and_go_programs(
         "install.sh",
         "neutrino-9.9.9-cn-source.tar.xz",
         "neutrino-9.9.9-source.tar.xz",
+        "neutrino-client_9.9.9_amd64.deb",
         "neutrino-hub_9.9.9_amd64-cn.deb",
         "neutrino-hub_9.9.9_amd64.deb",
     ]
+
+
+def test_each_client_is_built_once_in_the_full_tree_for_both_editions():
+    jobs = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
+
+    assert sorted(name for name in jobs if "client" in name) == sorted(CLIENT_JOBS)
+    for name in CLIENT_JOBS:
+        job = jobs[name]
+        commands = " ".join(str(step.get("run", "")) for step in job["steps"])
+        assert "if" not in job, name
+        assert "--edition" not in commands, name
+        assert "working-directory" not in str(job["steps"]), name
+        assert name in jobs["draft"]["needs"]
+
+
+def test_a_tag_s_desktop_and_android_clients_stamp_the_release_sites():
+    jobs = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
+
+    for name in ("client", "client_windows", "client_macos", "client_android"):
+        (build,) = [
+            step
+            for step in jobs[name]["steps"]
+            if "packaging/build/build_client_" in str(step.get("run", ""))
+            and "--cache-key" not in str(step.get("run", ""))
+        ]
+        assert "${{ env.RELEASE_SITES }}" in build["run"], name
 
 
 def test_the_draft_waits_for_every_cc_switch_headless_build():

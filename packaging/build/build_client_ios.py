@@ -10,13 +10,13 @@ needs what those scripts name. ``xcodegen generate``
 writes the project from ``client/ios/project.yml``, ``xcodebuild`` builds the
 app for ``generic/platform=iOS`` with code signing off, the app's binary must
 define ``_nd_start``, and the ``.app`` is zipped under ``Payload/`` as
-``neutrino-client-<version>-ios.ipa``, ``-cn`` before ``.ipa`` in a ``cn``
-build. Before the zip,
+``neutrino-client-<version>-ios.ipa``, the one file of both editions.
+Before the zip,
 the app's icon, the client's wink on opaque black, is put into an asset
 catalog under ``client/ios/build/icon`` and compiled into the ``.app`` by
 ``actool``, its keys merged into the app's ``Info.plist``. The version, read
-off the hub's pyproject, and the edition reach the app as the build settings
-``MARKETING_VERSION``, ``CURRENT_PROJECT_VERSION`` and ``NEUTRINO_EDITION``.
+off the hub's pyproject, reaches the app as the build settings
+``MARKETING_VERSION`` and ``CURRENT_PROJECT_VERSION``.
 ``--build-settings`` prints those settings, one ``NAME=value`` per line, for
 the CI jobs' ``xcodebuild``, and builds nothing; ``--cache-key`` prints the
 one name the two cores are cached under in CI, and builds nothing.
@@ -73,19 +73,17 @@ def main() -> int:
         The process exit status.
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    edition_build.add_edition_argument(parser)
     parser.add_argument("--output-dir", default="dist", help="where to write the .ipa")
     parser.add_argument(
         "--build-settings",
         action="store_true",
-        help="print the version and edition settings and stop",
+        help="print the version settings and stop",
     )
     parser.add_argument(
         "--cache-key", action="store_true", help="print the core's cache name and stop"
     )
     arguments = parser.parse_args()
-    edition_build.require_edition_tree(arguments.edition)
-    settings = build_settings(_version(), arguments.edition)
+    settings = build_settings(_version())
     if arguments.build_settings:
         print("\n".join(settings))
         return 0
@@ -139,12 +137,11 @@ def main() -> int:
     return 0
 
 
-def build_settings(version: str, edition: str) -> list:
-    """The xcodebuild settings that stamp the version and the edition.
+def build_settings(version: str) -> list:
+    """The xcodebuild settings that stamp the version.
 
     Args:
         version: The release's version.
-        edition: ``intl`` or ``cn``.
 
     Returns:
         ``NAME=value`` strings.
@@ -152,7 +149,6 @@ def build_settings(version: str, edition: str) -> list:
     return [
         f"MARKETING_VERSION={version}",
         f"CURRENT_PROJECT_VERSION={version}",
-        f"NEUTRINO_EDITION={edition}",
     ]
 
 
@@ -212,8 +208,7 @@ def _add_icon(app: Path) -> None:
 def _run_core(script: str, *arguments: str) -> str:
     """Run one core script, which puts its core into the app.
 
-    The scripts take no edition: the cores are the same in both, and each
-    script's own bytes are part of what its cache name digests.
+    Each script's own bytes are part of what its cache name digests.
 
     Args:
         script: The script under ``packaging/build``.

@@ -80,16 +80,37 @@ def test_the_client_tree_is_staged_with_its_version_stamped_in(tmp_path):
 
 
 @pytest.mark.parametrize("edition", ["intl", "cn"])
-def test_the_edition_the_build_was_asked_for_is_stamped_beside_it(
+def test_a_tag_s_build_stamps_every_release_site_and_no_edition(
     tmp_path, monkeypatch, edition
 ):
+    from shared.constants import (
+        PACKAGING_RELEASE_SITES,
+        PACKAGING_RELEASE_SITES_ENV,
+    )
+
     monkeypatch.setenv("NEUTRINO_EDITION", edition)
+    monkeypatch.setenv(PACKAGING_RELEASE_SITES_ENV, "1")
     namespace = {}
 
     staged = payload.stage_client_tree(tmp_path / "site-packages", "9.9.9")
 
     exec((staged / "_version.py").read_text(), namespace)  # noqa: S102
-    assert namespace["EDITION"] == edition
+    assert "EDITION" not in namespace
+    assert namespace["CLIENT_RELEASE_SITES"] == (
+        PACKAGING_RELEASE_SITES["intl"] + PACKAGING_RELEASE_SITES["cn"]
+    )
+
+
+def test_any_other_build_stamps_no_release_site(tmp_path, monkeypatch):
+    from shared.constants import PACKAGING_RELEASE_SITES_ENV
+
+    monkeypatch.setenv(PACKAGING_RELEASE_SITES_ENV, "")
+    namespace = {}
+
+    staged = payload.stage_client_tree(tmp_path / "site-packages", "9.9.9")
+
+    exec((staged / "_version.py").read_text(), namespace)  # noqa: S102
+    assert namespace["CLIENT_RELEASE_SITES"] == ()
 
 
 def test_the_versions_of_what_the_package_carries_are_stamped_beside_it(tmp_path):

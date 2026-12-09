@@ -1,5 +1,6 @@
 """The install scripts as a release publishes them: each stamped with its
-edition and the release sites, under its edition's name."""
+edition, its edition's release sites and the client's, every site of both,
+under its edition's name."""
 
 from pathlib import Path
 
@@ -7,6 +8,8 @@ import pytest
 
 from shared import install_script_stamp
 from shared.constants import (
+    PACKAGING_CLIENT_RELEASE_SITES,
+    PACKAGING_INSTALL_CLIENT_SITES_LINES,
     PACKAGING_INSTALL_EDITION_LINES,
     PACKAGING_INSTALL_SITES_LINES,
     PACKAGING_RELEASE_SITES,
@@ -55,7 +58,7 @@ def test_the_powershell_script_names_each_site_as_a_hashtable():
 @from_intl_tree
 @pytest.mark.parametrize("relative", sorted(PACKAGING_INSTALL_EDITION_LINES))
 @pytest.mark.parametrize("edition", ["intl", "cn"])
-def test_the_committed_script_is_stamped_on_its_two_lines_alone(relative, edition):
+def test_the_committed_script_is_stamped_on_its_three_lines_alone(relative, edition):
     committed = (REPO_ROOT / relative).read_text(encoding="utf-8")
 
     stamped = install_script_stamp.stamped_text(
@@ -65,6 +68,9 @@ def test_the_committed_script_is_stamped_on_its_two_lines_alone(relative, editio
     sites = install_script_stamp.sites_text(relative, PACKAGING_RELEASE_SITES[edition])
     edition_line = PACKAGING_INSTALL_EDITION_LINES[relative].format(edition=edition)
     sites_line = PACKAGING_INSTALL_SITES_LINES[relative].format(sites=sites)
+    client_sites_line = PACKAGING_INSTALL_CLIENT_SITES_LINES[relative].format(
+        sites=install_script_stamp.sites_text(relative, PACKAGING_CLIENT_RELEASE_SITES)
+    )
     changed = [
         (before, after)
         for before, after in zip(committed.splitlines(), stamped.splitlines())
@@ -72,7 +78,9 @@ def test_the_committed_script_is_stamped_on_its_two_lines_alone(relative, editio
     ]
     assert len(committed.splitlines()) == len(stamped.splitlines())
     assert [after for _before, after in changed] == (
-        [sites_line] if edition == "intl" else [edition_line, sites_line]
+        [sites_line, client_sites_line]
+        if edition == "intl"
+        else [edition_line, sites_line, client_sites_line]
     )
 
 
@@ -108,6 +116,10 @@ def test_a_tree_s_scripts_are_written_stamped_under_their_release_names(tmp_path
     shell = (output / "install-cn.sh").read_text(encoding="utf-8")
     assert '\nEDITION="cn"\n' in shell
     assert '\nRELEASE_SITES="https://one.invalid/d/{tag}/ ' in shell
+    assert (
+        '\nCLIENT_RELEASE_SITES="https://github.com/iffiX/neutrino/releases/download/'
+        in shell
+    )
     assert (tmp_path / "packaging/install/install.sh").read_text(encoding="utf-8") == (
         (REPO_ROOT / "packaging/install/install.sh").read_text(encoding="utf-8")
     )
