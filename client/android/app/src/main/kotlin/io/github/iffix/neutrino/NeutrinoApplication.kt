@@ -52,6 +52,7 @@ import io.github.iffix.neutrino.update.HttpUpdateFetcher
 import io.github.iffix.neutrino.usage.HubUsageLine
 import io.github.iffix.neutrino.usage.HubUsageMeter
 import java.io.File
+import java.io.IOException
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.UnknownHostException
@@ -152,8 +153,16 @@ class NeutrinoApplication : Application() {
         )
     }
 
-    /** Each hub's performance test. */
-    val pathTests: PathTests by lazy { PathTests(TransportPathTestProbe(transport), scope) }
+    /** Each hub's performance test, the last finished one kept with the binding. */
+    val pathTests: PathTests by lazy {
+        PathTests(TransportPathTestProbe(transport), scope, keep = { bindingId, test ->
+            try {
+                bindingStore.update(bindingId) { it.copy(test = test) }
+            } catch (error: IOException) {
+                Log.w(CLIENT_LOG_TAG, "the test of $bindingId was not kept: ${error.message}")
+            }
+        })
+    }
 
     /** Each hub's virtual network, and the one network the VPN runs. */
     val overlays: OverlayController by lazy {
@@ -195,7 +204,7 @@ class NeutrinoApplication : Application() {
                     usageToday = count.today,
                     sessionUpBytes = if (view.isConnected) count.sessionUpBytes else 0,
                     sessionDownBytes = if (view.isConnected) count.sessionDownBytes else 0,
-                    test = test.test,
+                    test = test.test ?: view.binding.test,
                     testRun = test.run,
                 )
             }

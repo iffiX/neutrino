@@ -1,5 +1,8 @@
 package io.github.iffix.neutrino.pathtest
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
 /**
  * One path of a finished performance test: an entry of the state document's `test.paths[]`.
  *
@@ -23,21 +26,22 @@ package io.github.iffix.neutrino.pathtest
  * @property loadedRttP95Ms The p95 of the round trips `idle`, under `download` and under `upload`: a key absent
  *   where the step did not run, its value null past the timeout.
  */
+@Serializable
 data class PathTestPath(
     val path: String,
     val result: String,
-    val handshakeMs: Double? = null,
-    val isMeasured: Boolean = false,
-    val rttP50Ms: Double? = null,
-    val rttP95Ms: Double? = null,
-    val rttP99Ms: Double? = null,
-    val jitterMs: Double? = null,
-    val timeoutPct: Double? = null,
-    val downMbps: Double? = null,
-    val upMbps: Double? = null,
-    val downLossPct: Double? = null,
-    val upLossPct: Double? = null,
-    val loadedRttP95Ms: Map<String, Double?> = emptyMap(),
+    @SerialName("handshake_ms") val handshakeMs: Double? = null,
+    @SerialName("is_measured") val isMeasured: Boolean = false,
+    @SerialName("rtt_p50_ms") val rttP50Ms: Double? = null,
+    @SerialName("rtt_p95_ms") val rttP95Ms: Double? = null,
+    @SerialName("rtt_p99_ms") val rttP99Ms: Double? = null,
+    @SerialName("jitter_ms") val jitterMs: Double? = null,
+    @SerialName("timeout_pct") val timeoutPct: Double? = null,
+    @SerialName("down_mbps") val downMbps: Double? = null,
+    @SerialName("up_mbps") val upMbps: Double? = null,
+    @SerialName("down_loss_pct") val downLossPct: Double? = null,
+    @SerialName("up_loss_pct") val upLossPct: Double? = null,
+    @SerialName("loaded_rtt_p95_ms") val loadedRttP95Ms: Map<String, Double?> = emptyMap(),
 ) {
     /** Whether every idle round trip timed out: the summary says so, and no chart draws the path. */
     val isAllTimedOut: Boolean

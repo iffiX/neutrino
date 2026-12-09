@@ -1,5 +1,8 @@
 package io.github.iffix.neutrino.pathtest
 
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
 /**
  * A finished performance test of one hub: the state document's `test`.
  *
@@ -10,11 +13,12 @@ package io.github.iffix.neutrino.pathtest
  * @property isReachOnly Whether the hub was out of reach and each path's handshake alone ran.
  * @property paths One per path tested, in rank order.
  */
+@Serializable
 data class PathTest(
-    val trafficMb: Int,
-    val roundTripTimeoutMs: Long,
-    val startedAt: Double,
-    val finishedAt: Double,
-    val isReachOnly: Boolean,
+    @SerialName("traffic_mb") val trafficMb: Int,
+    @SerialName("round_trip_timeout_ms") val roundTripTimeoutMs: Long,
+    @SerialName("started_at") val startedAt: Double,
+    @SerialName("finished_at") val finishedAt: Double,
+    @SerialName("is_reach_only") val isReachOnly: Boolean,
     val paths: List<PathTestPath>,
 )

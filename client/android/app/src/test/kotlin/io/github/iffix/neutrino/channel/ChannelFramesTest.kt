@@ -23,15 +23,23 @@ class ChannelFramesTest {
     }
 
     @Test
-    fun helloIsTheGoldensHelloWithEveryFieldAndNoToken() {
+    fun helloIsTheGoldensHelloWithEveryFieldButIsProbeAndNoToken() {
         val hello = ChannelFrames.hello(Samples.binding, Samples.machine)
         assertConforms(hello, "ChannelHello")
-        assertEquals(GoldenSchema.properties("ChannelHello"), hello.keys - "type")
+        assertEquals(GoldenSchema.properties("ChannelHello") - "is_probe", hello.keys - "type")
         assertEquals("hello", hello["type"]!!.jsonPrimitive.content)
         assertEquals(PROTOCOL, hello["protocol"]!!.jsonPrimitive.int)
         assertEquals("client", hello["role"]!!.jsonPrimitive.content)
         assertEquals("neutrino_client/0.6.0", hello["software"]!!.jsonPrimitive.content)
         assertEquals(null, hello["token"])
+    }
+
+    @Test
+    fun aProbesHelloIsTheGoldensHelloWithIsProbe() {
+        val hello = ChannelFrames.hello(Samples.binding, Samples.machine, isProbe = true)
+        assertConforms(hello, "ChannelHello")
+        assertEquals(GoldenSchema.properties("ChannelHello"), hello.keys - "type")
+        assertEquals(true, hello["is_probe"]!!.jsonPrimitive.boolean)
     }
 
     @Test

@@ -1,6 +1,7 @@
 package io.github.iffix.neutrino.binding
 
 import io.github.iffix.neutrino.channel.ChannelOverlay
+import io.github.iffix.neutrino.pathtest.PathTest
 import java.security.MessageDigest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -28,6 +29,7 @@ import kotlinx.serialization.Serializable
  * @property disabledPaths The paths switched off in Configure, which no round dials.
  * @property lastConnectedAt When the last session ended, in seconds since the epoch; null before any.
  * @property lastReachedThrough The way the last session reached the hub, empty before any.
+ * @property test The hub's last finished performance test, null before the first.
  */
 @Serializable
 data class HubBinding(
@@ -48,6 +50,7 @@ data class HubBinding(
     @SerialName("disabled_paths") val disabledPaths: List<String> = emptyList(),
     @SerialName("last_connected_at") val lastConnectedAt: Double? = null,
     @SerialName("last_reached_through") val lastReachedThrough: String = "",
+    val test: PathTest? = null,
 ) {
     /** Every address the binding holds: the hub's list, and the one that last answered when it is not in it. */
     val storedUrls: List<String>

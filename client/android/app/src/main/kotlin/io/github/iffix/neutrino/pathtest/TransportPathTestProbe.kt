@@ -43,7 +43,7 @@ class TransportPathTestProbe(private val transport: ClientTransport) : PathTestP
             if (hello != null) put("hello", hello)
             put("down_bytes", downBytes)
             put("up_bytes", upBytes)
-            put("is_live", isLive)
+            if (isLive) put("is_live", true)
         }
         return transport.command("path_test", fields, PATH_TEST_COMMAND_TIMEOUT_S * 1000)
     }

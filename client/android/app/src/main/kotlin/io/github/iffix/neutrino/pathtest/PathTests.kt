@@ -33,12 +33,14 @@ import kotlinx.serialization.json.doubleOrNull
  * @param scope Where the tests run.
  * @param clock The time in milliseconds.
  * @param writeLog Writes one log line.
+ * @param keep Keeps a hub's finished test with its binding.
  */
 class PathTests(
     private val probe: PathTestProbe,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
     private val writeLog: (String) -> Unit = { Log.i(CLIENT_LOG_TAG, it) },
+    private val keep: (String, PathTest) -> Unit = { _, _ -> },
 ) {
     private val current = MutableStateFlow<Map<String, PathTestLine>>(emptyMap())
     private val running = ConcurrentHashMap<String, Job>()
@@ -142,6 +144,7 @@ class PathTests(
         )
         writeLog("the test of $bindingId ended: ${done.joinToString { "${it.path} ${it.result}" }}")
         put(bindingId) { PathTestLine(test = test) }
+        keep(bindingId, test)
     }
 
     private fun step(step: PathTestStep) {

@@ -69,7 +69,7 @@ object ChannelFrames {
         put("id", binding.boundId)
         put("name", binding.name.ifEmpty { machine.hostname })
         put("software", machine.software)
-        put("is_probe", isProbe)
+        if (isProbe) put("is_probe", true)
     }
 
     /**

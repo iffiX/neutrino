@@ -323,7 +323,7 @@ class HubSession(
 
             sessionProtocol < PROTOCOL -> PathTestPlan(
                 enabled.filter { it.path == sessionPath },
-                candidates,
+                emptyMap(),
                 hello = null,
                 isLive = true,
             )

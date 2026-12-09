@@ -1,6 +1,8 @@
 package io.github.iffix.neutrino.binding
 
 import io.github.iffix.neutrino.channel.Samples
+import io.github.iffix.neutrino.pathtest.PathTest
+import io.github.iffix.neutrino.pathtest.PathTestPath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -67,6 +69,18 @@ class BindingStoreTest {
         assertEquals(true, store.update("b1") { it.copy(isAutoConnect = true) }?.isAutoConnect)
         assertNull(store.update("nobody") { it })
         assertEquals(true, store().get("b1")?.isAutoConnect)
+        val test = PathTest(
+            10,
+            3000,
+            1.0,
+            2.0,
+            false,
+            listOf(
+                PathTestPath("lan", "closed", 3.0, isMeasured = true, loadedRttP95Ms = mapOf("download" to null)),
+            ),
+        )
+        store.update("b1") { it.copy(test = test) }
+        assertEquals(test, store().get("b1")?.test)
     }
 
     @Test

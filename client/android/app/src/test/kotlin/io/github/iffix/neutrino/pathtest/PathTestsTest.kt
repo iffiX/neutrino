@@ -63,7 +63,10 @@ class PathTestsTest {
         isLive,
     )
 
-    private fun TestScope.tests() = PathTests(probe, backgroundScope, { 1_000_000 }, writeLog = {})
+    private val kept = mutableListOf<Pair<String, PathTest>>()
+
+    private fun TestScope.tests() =
+        PathTests(probe, backgroundScope, { 1_000_000 }, writeLog = {}, keep = { id, test -> kept += id to test })
 
     @Test
     fun thePathsRunInRankOrderWithHalfTheTrafficEachWay() = runTest {
@@ -89,6 +92,7 @@ class PathTestsTest {
         assertEquals("overlay_off", test.paths[1].result)
         assertEquals(10, test.trafficMb)
         assertFalse(test.isReachOnly)
+        assertEquals(listOf("b1" to test), kept)
     }
 
     @Test
@@ -130,6 +134,7 @@ class PathTestsTest {
         val line = tests.lines.value.getValue("b1")
         assertEquals("bench_busy", line.error?.code)
         assertEquals(last, line.test)
+        assertEquals(1, kept.size)
         assertNull(line.run)
         tests.clearErrors()
         assertNull(tests.lines.value.getValue("b1").error)

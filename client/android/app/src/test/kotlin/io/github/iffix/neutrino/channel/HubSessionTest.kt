@@ -178,6 +178,7 @@ class HubSessionTest {
         val live = session.testPlan()
         assertEquals(true, live.isLive)
         assertEquals(listOf("lan"), live.paths.map { it.path })
+        assertEquals(emptyMap<String, Any>(), live.candidates)
     }
 
     @Test
@@ -189,7 +190,7 @@ class HubSessionTest {
         val (binding, hello) = fake.nextFrame("hello") ?: error("no hello")
         assertEquals("b1", binding)
         assertEquals(emptyList<String>(), GoldenSchema.problems(JsonObject(hello - "type"), "ChannelHello"))
-        assertEquals(GoldenSchema.properties("ChannelHello"), hello.keys - "type")
+        assertEquals(GoldenSchema.properties("ChannelHello") - "is_probe", hello.keys - "type")
         fake.frame("b1", welcome())
         eventually("connected") { session.view.value.isConnected }
         assertEquals(listOf("b1" to "hub-1"), seen)
