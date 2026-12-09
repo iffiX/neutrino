@@ -11,18 +11,15 @@ final class DetailsGridTests: XCTestCase {
     ]
 
     private func measured(_ path: String, p99: Double?, down: Double, loadedDown: Double?) -> HubTestPath {
-        var tested = HubTestPath(path: path, result: HubDetails.resultClosed, handshakeMs: 180)
-        tested.isMeasured = true
-        tested.rttP50Ms = 142
-        tested.rttP95Ms = 198
-        tested.rttP99Ms = p99
-        tested.timeoutPct = 3
-        tested.downMbps = down
-        tested.upMbps = 6.2
-        tested.loadedIdleMs = 198
-        tested.loadedDownloadMs = loadedDown
-        tested.loadedUploadMs = 510
-        return tested
+        let figure: (Double?) -> JSONValue = { $0.map { .double($0) } ?? .null }
+        return HubTestPath.of(
+            path: path,
+            answer: [
+                "result": .string("closed"), "handshake_ms": .int(180), "rtt_p50_ms": .int(142),
+                "rtt_p95_ms": .int(198),
+                "rtt_p99_ms": figure(p99), "timeout_pct": .int(3), "down_mbps": .double(down), "up_mbps": .double(6.2),
+                "loaded_rtt_p95_ms": .object(["idle": .int(198), "download": figure(loadedDown), "upload": .int(510)]),
+            ])
     }
 
     func testThePathsTableHasTheAddressUnderThePathTheResultAndTheHandshake() {
@@ -40,14 +37,23 @@ final class DetailsGridTests: XCTestCase {
     }
 
     func testTheSummaryHoldsThirteenColumnsAndAFailedOrSilentPathReadsAcross() {
-        var silent = HubTestPath(path: "lan", result: HubDetails.resultClosed, handshakeMs: 3)
-        silent.isMeasured = true
-        silent.timeoutPct = 100
+        let silent = HubTestPath.of(
+            path: "lan",
+            answer: [
+                "result": .string("closed"), "handshake_ms": .int(3), "rtt_p50_ms": .null, "timeout_pct": .int(100),
+                "loaded_rtt_p95_ms": .object(["idle": .null]),
+            ])
+        let live = HubTestPath.of(
+            path: "direct",
+            answer: [
+                "result": .string("closed"), "handshake_ms": .int(38), "rtt_p95_ms": .int(44),
+                "loaded_rtt_p95_ms": .object(["idle": .int(44)]),
+            ])
         let test = HubTest(
             trafficMb: 10, startedAt: 0, finishedAt: 100, isReachOnly: false,
             paths: [
                 measured("ssh_relay", p99: nil, down: 11, loadedDown: 690),
-                HubTestPath(path: "netbird", result: HubDetails.resultRefused), silent,
+                HubTestPath(path: "netbird", result: HubDetails.resultRefused), silent, live,
             ])
         let grid = DetailsGrid.summary(test, paths: paths, words: words)
         XCTAssertEqual(grid.columns.count, 13)
@@ -62,7 +68,12 @@ final class DetailsGridTests: XCTestCase {
         XCTAssertEqual(grid.rows[1][1].kind, .result(HubDetails.resultRefused))
         XCTAssertEqual(grid.rows[2].map(\.span), [1, 1, 11])
         XCTAssertEqual(grid.rows[2][2].kind, .text("All timed out"))
-        XCTAssertTrue(test.paths.filter(\.isCharted).map(\.path) == ["ssh_relay"])
+        let liveRow = grid.rows[3].map(\.kind)
+        XCTAssertEqual(liveRow[3], .text("44"))
+        XCTAssertEqual(liveRow[2], .text("—"))
+        XCTAssertEqual(liveRow[7], .text("—"))
+        XCTAssertEqual(liveRow[11], .text("—"))
+        XCTAssertEqual(test.paths.filter(\.isCharted).map(\.path), ["ssh_relay", "direct"])
     }
 
     func testWhatItSuitsGradesEachUseWithTheNumberBehindIt() {

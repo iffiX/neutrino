@@ -19,9 +19,12 @@ final class HubConnections {
     /// Called after every change of a hub's view or of the join.
     var onChange: (() -> Void)?
 
-    /// Called with the bytes each stream of a hub carries: the binding's id, the feature that opened it, its app's
-    /// title and machine for an app's entry, the path the channel is on, and the bytes.
-    var onTraffic: ((String, String, (name: String, machine: String)?, String, Int64) -> Void)?
+    /// Called with the bytes the transport counted for a hub's streams since its last read: the binding's id, the
+    /// feature, the app's title and machine for an app's entry, the path, and the bytes, both ways together.
+    var onUsage: ((String, String, (name: String, machine: String)?, String, Int64) -> Void)?
+
+    /// Called with each `path_test_step` of a hub: the binding's id, the step, and the progress.
+    var onTestStep: ((String, String, Double) -> Void)?
 
     /// The join a person started from the Join page.
     private(set) var join = HubJoin() {
@@ -276,9 +279,10 @@ final class HubConnections {
                 onWelcomed: { [weak self] id, hubId in self?.welcomed(id, hubId: hubId) })
             session.onChange = { [weak self] _ in self?.onChange?() }
             let id = binding.id
-            session.onTraffic = { [weak self] feature, app, path, bytes in
-                self?.onTraffic?(id, feature, app, path, bytes)
+            session.onUsage = { [weak self] feature, app, path, bytes in
+                self?.onUsage?(id, feature, app, path, bytes)
             }
+            session.onTestStep = { [weak self] stage, progress in self?.onTestStep?(id, stage, progress) }
             sessions[binding.id] = session
             session.start()
             if isSuspended { session.suspend() }

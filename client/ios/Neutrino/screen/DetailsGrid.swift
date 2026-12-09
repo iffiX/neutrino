@@ -62,9 +62,7 @@ struct DetailsGrid: Equatable {
             let title = DetailsCell(kind: .text(DetailsText.pathTitle(path.path, paths: paths, words: words)))
             let text: (String) -> DetailsCell = { DetailsCell(kind: .text($0)) }
             let number: (Double?) -> DetailsCell = { text(DetailsText.number($0)) }
-            let rtt: (Double?) -> DetailsCell = { value in
-                text(path.isMeasured ? DetailsText.rtt(value, limit: limit) : HubDetails.emptyValue)
-            }
+            let rtt: (Double?) -> DetailsCell = { text(DetailsText.rtt($0, limit: limit)) }
             if path.result != HubDetails.resultClosed {
                 return [title, DetailsCell(kind: .result(path.result), span: columns.count - 1)]
             }

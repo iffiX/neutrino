@@ -36,20 +36,26 @@ enum ChannelFrames {
     /// The answer to a `service`, `persist` or `stop_session`.
     static let typeReply = "reply"
 
-    /// The first frame of a session: this phone's identity card.
+    /// The first frame of a session: this phone's identity card, with every field of the hub's `ChannelHello`;
+    /// `is_probe` is true on a performance test's probe and false on the live session.
     ///
     /// - Parameters:
     ///   - binding: The binding the session is for.
     ///   - machine: This phone.
+    ///   - protocolNumber: The protocol the session speaks, as `session_open` named it.
+    ///   - isProbe: Whether the session is a performance test's probe.
     /// - Returns: The frame.
-    static func hello(binding: HubBinding, machine: ClientMachine) -> [String: JSONValue] {
+    static func hello(
+        binding: HubBinding, machine: ClientMachine, protocolNumber: Int = Channel.PROTOCOL, isProbe: Bool = false
+    ) -> [String: JSONValue] {
         [
             "type": .string(typeHello),
-            "protocol": .int(Channel.PROTOCOL),
+            "protocol": .int(protocolNumber),
             "role": .string(Client.role),
             "id": .string(binding.boundId),
             "name": .string(binding.name.isEmpty ? machine.hostname : binding.name),
             "software": .string(machine.software),
+            "is_probe": .bool(isProbe),
         ]
     }
 

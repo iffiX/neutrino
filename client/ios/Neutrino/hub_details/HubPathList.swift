@@ -64,35 +64,22 @@ enum HubPathList {
         return enabled.isEmpty ? candidates : enabled
     }
 
-    /// The paths after a round whose winner opened a session: the winner `won` with its handshake, every other
-    /// path switched on with no result until the transport reports it.
+    /// The paths after a round, from the transport's `round_paths`: each path switched on takes the best result of
+    /// its candidates, in the order `won`, `closed`, `refused`, `no_answer`, and the shortest handshake among the
+    /// candidates of that result; a path the round did not dial has none.
     ///
     /// - Parameters:
     ///   - paths: The paths.
-    ///   - winner: The winner's path.
-    ///   - handshakeMs: The winner's handshake, in milliseconds.
+    ///   - candidates: What each dial of the round did.
     /// - Returns: The paths.
-    static func won(_ paths: [HubPath], winner: String, handshakeMs: Double) -> [HubPath] {
+    static func results(_ paths: [HubPath], candidates: [TransportRoundCandidate]) -> [HubPath] {
         paths.map { entry in
             guard entry.isEnabled else { return entry }
+            let dials = candidates.filter { $0.path == entry.path }
+            let best = HubDetails.roundResults.first { result in dials.contains { $0.result == result } } ?? ""
             var next = entry
-            next.result = entry.path == winner ? HubDetails.resultWon : ""
-            next.handshakeMs = entry.path == winner ? handshakeMs : nil
-            return next
-        }
-    }
-
-    /// The paths after a round that ended with no session: every path switched on with no result until the
-    /// transport reports it.
-    ///
-    /// - Parameter paths: The paths.
-    /// - Returns: The paths.
-    static func lost(_ paths: [HubPath]) -> [HubPath] {
-        paths.map { entry in
-            guard entry.isEnabled else { return entry }
-            var next = entry
-            next.result = ""
-            next.handshakeMs = nil
+            next.result = best
+            next.handshakeMs = dials.filter { $0.result == best }.compactMap(\.handshakeMs).min()
             return next
         }
     }

@@ -35,9 +35,6 @@ final class TransportStream {
     /// close. A close from this side calls nothing.
     var onEnd: ((ClientError?) -> Void)?
 
-    /// Called with the bytes of each send, up, and of each delivery, down; the records' framing is not counted.
-    var onTraffic: ((_ up: Int64, _ down: Int64) -> Void)?
-
     /// The params of a `close` that carried a result, once the stream ended with one.
     private(set) var result: [String: JSONValue] = [:]
 
@@ -83,7 +80,6 @@ final class TransportStream {
     ///   - completion: Called with true once the transport has taken them, false when the stream ended first.
     func send(_ data: Data, completion: ((Bool) -> Void)? = nil) {
         let bytes = carriage == .raw ? data : TransportRecord.encode(type: Transport.recordData, payload: data)
-        if !isDone { onTraffic?(Int64(data.count), 0) }
         write(bytes, completion: completion)
     }
 
@@ -105,7 +101,6 @@ final class TransportStream {
         failHeld()
         onBytes = nil
         onEnd = nil
-        onTraffic = nil
         link.close()
     }
 
@@ -170,7 +165,6 @@ final class TransportStream {
     }
 
     private func down(_ data: Data) {
-        onTraffic?(0, Int64(data.count))
         if let onBytes {
             onBytes(data)
         } else {

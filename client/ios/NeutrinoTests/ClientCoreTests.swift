@@ -267,28 +267,41 @@ final class ClientCoreTests: XCTestCase {
         XCTAssertEqual(core.hubs.first?.paths.first?.isEnabled, true)
     }
 
-    func testATestWithNoProbeEndsOnTheHubsErrorLineAndARefreshClearsIt() throws {
+    func testABenchBusyTestEndsOnTheHubsErrorLineAndARefreshClearsIt() throws {
         let core = self.core()
         let id = try joinAndConnect(core)
+        transport.answer = { line in
+            line.text("command") == "path_test"
+                ? ["result": .string("closed"), "handshake_ms": .int(3), "code": .string("bench_busy")] : [:]
+        }
         core.startTest(id, trafficMb: 10)
-        XCTAssertEqual(core.hubs.first?.jobError?.code, Transport.codeMissing)
+        XCTAssertEqual(core.hubs.first?.jobs.isTesting, true)
+        XCTAssertTrue(RunLoopWait.until { core.hubs.first?.jobError?.code == "bench_busy" })
         XCTAssertEqual(core.hubs.first?.jobs.isTesting, false)
+        XCTAssertNil(core.hubs.first?.test)
         core.refresh()
         XCTAssertNil(core.hubs.first?.jobError)
     }
 
     func testAFinishedTestIsInTheStateAndItsReportIsWritten() throws {
-        let fake = transport
-        let client = ClientTransport(library: fake, directory: "/data", dialerOf: { _ in fake }, clock: clock)
-        let core = ClientCore(
-            secrets: FakeSecretStore(), transport: client, clock: clock, defaults: defaults, device: Samples.device,
-            hasNetwork: { true }, resolveHubName: { $0(nil) }, localNetworks: { [] },
-            shareClient: { self.share }, remoteDesktop: desktop, testProbe: FakeHubTestProbe(),
-            bundle: Bundle(for: ClientCore.self))
+        let core = self.core()
         let id = try joinAndConnect(core)
+        transport.answer = { line in
+            guard line.text("command") == "path_test" else { return [:] }
+            return [
+                "result": .string("closed"), "handshake_ms": .int(38), "rtt_p50_ms": .int(31), "rtt_p95_ms": .int(44),
+                "rtt_p99_ms": .null, "timeout_pct": .int(2), "down_mbps": .int(94), "up_mbps": .int(38),
+            ]
+        }
         core.startTest(id, trafficMb: 10)
+        XCTAssertTrue(RunLoopWait.until { core.hubs.first?.test != nil })
         let test = try XCTUnwrap(core.hubs.first?.test)
-        XCTAssertEqual(test.paths.map(\.path), ["direct"])
+        XCTAssertEqual(test.paths.map(\.path), ["lan"])
+        XCTAssertEqual(test.paths.first?.rttP99Ms, .infinity)
+        let sent = try XCTUnwrap(transport.sent("path_test").first)
+        XCTAssertEqual(sent.number("down_bytes"), 5_000_000)
+        XCTAssertNil(sent["hello"])
+        XCTAssertEqual(sent["is_live"], .bool(true))
         let file = try XCTUnwrap(core.exportTest(id))
         XCTAssertTrue(file.lastPathComponent.hasPrefix(HubDetails.reportFilePrefix))
         let text = try String(contentsOf: file, encoding: .utf8)

@@ -150,7 +150,11 @@ enum Client {
 enum Channel {
     // swift-format-ignore: AlwaysUseLowerCamelCase
     /// The protocol number this build speaks, under the one name it has in every package.
-    static let PROTOCOL = 4
+    static let PROTOCOL = 5
+
+    /// The protocol number of a hub that reads a probe's `hello` and serves `bench`; a hub that welcomes with a
+    /// lower one gets the live path's test.
+    static let probeProtocolMin = 5
 
     /// What a pasted or scanned link starts with.
     static let linkPrefix = "neutrino://enroll/"
@@ -185,6 +189,9 @@ enum Channel {
     /// How often the live session sends this phone's `ping` frame, whose `pong` measures the round trip.
     static let pingIntervalSeconds = 20.0
 
+    /// `CLIENT_USAGE_INTERVAL_S`: how often the transport's byte counts are read while the hub is dialled.
+    static let usageIntervalSeconds = 10.0
+
     /// The first wait after a broken wire, doubled on each failure.
     static let backoffMinSeconds = 5.0
 
@@ -202,6 +209,9 @@ enum Channel {
 
     /// A shell on a managed machine.
     static let kindShell = "shell"
+
+    /// One command run on a managed machine.
+    static let kindExec = "exec"
 
     /// One TCP connection to a published entry or to the hub's panel, carried by the hub.
     static let kindConnect = "connect"
@@ -529,6 +539,9 @@ enum HubDetails {
     /// What a path did in a round or a test, as `paths[].result` names it.
     static let pathResults = ["won", "closed", "no_answer", "refused", "overlay_off", "switched_off"]
 
+    /// The results a dial of a round ends in, best first: a path's result is the best of its candidates'.
+    static let roundResults = ["won", "closed", "refused", "no_answer"]
+
     /// A path whose handshake completed first in a round.
     static let resultWon = "won"
 
@@ -577,6 +590,15 @@ enum HubDetails {
     /// The feature of the hub's panel.
     static let featurePanel = "panel"
 
+    /// The feature of the AI gateway.
+    static let featureAi = "ai"
+
+    /// The feature each entry type's streams count under; an entry of no type here counts under apps.
+    static let featureOfType = [
+        "web": featureApps, "port": featureApps, "rdp": featureDesktops, "file": featureFiles, "ai": featureAi,
+        "ssh": featureTerminals,
+    ]
+
     /// The file today's usage is kept in, under the app's Application Support.
     static let usageFileName = "usage.json"
 
@@ -610,8 +632,26 @@ enum HubDetails {
     /// The steps a path of a running test is in, as `test_run.paths[].stage` names them.
     static let testStages = ["waiting", "handshake", "idle", "download", "upload", "done"]
 
-    /// The share of a path's progress at which each step of a test starts.
-    static let stepStarts = ["handshake": 0.0, "idle": 0.1, "download": 0.4, "upload": 0.7]
+    /// The steps the transport's `path_test_step` names, in their order.
+    static let testSteps = ["handshake", "idle", "download", "upload"]
+
+    /// The step a path of a running test waits in before its turn.
+    static let stageWaiting = "waiting"
+
+    /// The step a path of a running test ends at.
+    static let stageDone = "done"
+
+    /// `CLIENT_TEST_PATH_TIMEOUT_S`: the longest one path's `path_test` may take before its answer is given up.
+    static let testPathTimeoutSeconds = 90.0
+
+    /// The code that ends a test: the hub serves another test's `bench`.
+    static let codeBenchBusy = "bench_busy"
+
+    /// The figures a path's `path_test` answer may carry, as `test.paths[]` holds them.
+    static let figureFields = [
+        "handshake_ms", "rtt_p50_ms", "rtt_p95_ms", "rtt_p99_ms", "jitter_ms", "timeout_pct", "down_mbps", "up_mbps",
+        "down_loss_pct", "up_loss_pct", "loaded_rtt_p95_ms",
+    ]
 
     /// The report's `format`.
     static let reportFormat = "neutrino-path-test/1"

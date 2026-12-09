@@ -61,13 +61,55 @@ final class ClientTransportTests: XCTestCase {
         XCTAssertTrue(RunLoopWait.until { answer != nil })
         fake.event(
             "session_open", "b1",
-            ["address": .string("tcp://192.168.1.1:8443"), "path": .string("lan"), "handshake_ms": .int(3)])
+            [
+                "address": .string("tcp://192.168.1.1:8443"), "path": .string("lan"), "handshake_ms": .int(3),
+                "protocol": .int(4),
+            ])
         fake.event("round_end", "b2", ["code": .string("hub_unreachable"), "next_round_s": .int(10)])
         fake.frame("b1", ["type": .string("pong"), "nonce": .string("n")])
-        XCTAssertTrue(RunLoopWait.until { first.count == 2 && second.count == 1 })
-        XCTAssertEqual(first[0], .sessionOpen(address: "tcp://192.168.1.1:8443", path: "lan", handshakeMs: 3))
+        fake.event(
+            "round_paths", "b1",
+            [
+                "candidates": .array([
+                    .object([
+                        "address": .string("tcp://192.168.1.1:8443"), "path": .string("lan"), "result": .string("won"),
+                        "handshake_ms": .int(3),
+                    ]),
+                    .object([
+                        "address": .string("tcp://203.0.113.7:8443"), "path": .string("direct"),
+                        "result": .string("no_answer"), "handshake_ms": .null,
+                    ]),
+                ])
+            ])
+        fake.event("path_test_step", "b2", ["stage": .string("upload"), "progress": .double(0.8)])
+        XCTAssertTrue(RunLoopWait.until { first.count == 3 && second.count == 2 })
+        XCTAssertEqual(
+            first[0], .sessionOpen(address: "tcp://192.168.1.1:8443", path: "lan", handshakeMs: 3, protocolNumber: 4))
         XCTAssertEqual(first[1], .frame(["type": .string("pong"), "nonce": .string("n")]))
+        XCTAssertEqual(
+            first[2],
+            .roundPaths([
+                TransportRoundCandidate(address: "tcp://192.168.1.1:8443", path: "lan", result: "won", handshakeMs: 3),
+                TransportRoundCandidate(
+                    address: "tcp://203.0.113.7:8443", path: "direct", result: "no_answer", handshakeMs: nil),
+            ]))
         XCTAssertEqual(second[0], .roundEnd(.refusal("hub_unreachable"), nextRoundSeconds: 10))
+        XCTAssertEqual(second[1], .pathTestStep(stage: "upload", progress: 0.8))
+    }
+
+    func testAWholeAnswerKeepsItsCodeBesideItsFields() {
+        let transport = started()
+        fake.answer = { _ in ["result": .string("closed"), "handshake_ms": .int(9), "code": .string("welcome_refused")]
+        }
+        var whole: Result<[String: JSONValue], ClientError>?
+        var refused: Result<[String: JSONValue], ClientError>?
+        transport.command("path_test", [:], isWhole: true) { whole = $0 }
+        transport.command("join", [:]) { refused = $0 }
+        XCTAssertTrue(RunLoopWait.until { whole != nil && refused != nil })
+        XCTAssertEqual(try whole?.get().text("result"), "closed")
+        XCTAssertEqual(try whole?.get().text("code"), "welcome_refused")
+        guard case .failure(let refusal)? = refused else { return XCTFail("the code was not the refusal") }
+        XCTAssertEqual(refusal.code, "welcome_refused")
     }
 
     func testAFrameLineNamesItsBinding() {

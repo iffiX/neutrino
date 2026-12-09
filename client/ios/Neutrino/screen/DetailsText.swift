@@ -27,21 +27,21 @@ enum DetailsText {
     /// A round-trip figure of a test.
     ///
     /// - Parameters:
-    ///   - value: The figure in milliseconds; nil past the timeout.
+    ///   - value: The figure in milliseconds; infinity past the timeout, nil when the test did not measure it.
     ///   - limit: The test's timeout, in milliseconds.
-    /// - Returns: The number, or `> <timeout>` past it.
+    /// - Returns: The number, `> <timeout>` past it, or `—`.
     static func rtt(_ value: Double?, limit: Double) -> String {
-        value.map { number($0) } ?? "> \(Int(limit))"
+        value == .infinity ? "> \(Int(limit))" : number(value)
     }
 
     /// A round-trip figure of a test with its unit, as a tooltip and What it suits write it.
     ///
     /// - Parameters:
-    ///   - value: The figure in milliseconds; nil past the timeout.
+    ///   - value: The figure in milliseconds; infinity past the timeout, nil when the test did not measure it.
     ///   - limit: The test's timeout, in milliseconds.
-    /// - Returns: `<number> ms`, or `> <timeout> ms` past it.
+    /// - Returns: `<number> ms`, `> <timeout> ms` past it, or `—`.
     static func rttUnit(_ value: Double?, limit: Double) -> String {
-        rtt(value, limit: limit) + " ms"
+        value == nil ? HubDetails.emptyValue : rtt(value, limit: limit) + " ms"
     }
 
     /// Bytes in decimal units.

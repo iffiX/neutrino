@@ -92,14 +92,13 @@ final class ClientCore: ObservableObject {
     ///   - shareClient: Makes the SMB client of one share's connection.
     ///   - remoteDesktop: What the remote desktop viewer draws and sends input with.
     ///   - usageFile: Where today's usage is kept; nil keeps it in memory alone.
-    ///   - testProbe: The transport's calls of the performance test.
     ///   - bundle: Where the word catalogs are.
     init(
         secrets: SecretStore, transport: ClientTransport, clock: ClientClock, defaults: UserDefaults,
         device: ClientDevice, hasNetwork: @escaping () -> Bool,
         resolveHubName: @escaping (@escaping (String?) -> Void) -> Void,
         localNetworks: @escaping () -> [ChannelLocalNetwork], shareClient: @escaping () -> ShareClient,
-        remoteDesktop: RemoteDesktopCore, usageFile: URL? = nil, testProbe: HubTestProbe = MissingHubTestProbe(),
+        remoteDesktop: RemoteDesktopCore, usageFile: URL? = nil,
         bundle: Bundle = .main
     ) {
         let store = BindingStore(secrets: secrets)
@@ -123,7 +122,7 @@ final class ClientCore: ObservableObject {
         self.transport = transport
         let usage = HubUsageStore(file: usageFile, clock: clock)
         self.usage = usage
-        tester = HubTester(probe: testProbe, clock: clock)
+        tester = HubTester(transport: transport, clock: clock)
         let openConnect: (String, [String: JSONValue]) -> Result<TransportStream, ClientError> = { bindingId, args in
             var open = args
             open["kind"] = .string(Channel.kindConnect)
@@ -164,8 +163,11 @@ final class ClientCore: ObservableObject {
         shares.onChange = { [weak self] in self?.sharesChanged() }
         usage.onChange = { [weak self] in self?.hubsChanged() }
         tester.onChange = { [weak self] in self?.hubsChanged() }
-        connections.onTraffic = { bindingId, feature, app, path, bytes in
+        connections.onUsage = { bindingId, feature, app, path, bytes in
             usage.add(bytes, bindingId: bindingId, feature: feature, app: app, path: path)
+        }
+        connections.onTestStep = { [weak self] bindingId, stage, progress in
+            self?.tester.step(bindingId, stage: stage, progress: progress)
         }
         shareLogins = shares.heldLogins
         transport.onForwardEnd = { [weak self] ended in self?.forwards.ended(ended) }
@@ -218,15 +220,17 @@ final class ClientCore: ObservableObject {
         }
     }
 
-    /// Press Start test on a hub's Details: every path switched on, in turn; the handshake alone while the hub is
-    /// not connected.
+    /// Press Start test on a hub's Details: every path switched on, in turn, through the transport's `path_test`;
+    /// the handshake alone while the hub is not connected, and the live path alone on a hub of protocol 4.
     ///
     /// - Parameters:
     ///   - bindingId: The hub.
     ///   - trafficMb: The traffic per path, in MB.
     func startTest(_ bindingId: String, trafficMb: Int) {
-        guard let hub = hubs.first(where: { $0.binding.id == bindingId }), !hub.jobs.isLeaving else { return }
-        tester.start(hub: hub, trafficMb: trafficMb)
+        guard let hub = hubs.first(where: { $0.binding.id == bindingId }), !hub.jobs.isLeaving,
+            let session = connections.session(bindingId)
+        else { return }
+        tester.start(bindingId: bindingId, plan: session.testPlan(), trafficMb: trafficMb)
     }
 
     /// Write a hub's last test's report into the temporary directory, for the export picker.

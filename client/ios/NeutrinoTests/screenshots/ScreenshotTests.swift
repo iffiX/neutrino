@@ -547,33 +547,31 @@ final class ScreenshotTests: XCTestCase {
         ]
         var tested = samples.map { testPath($0.0, $0.1) }
         tested.insert(HubTestPath(path: "easytier", result: HubDetails.resultOverlayOff), at: 3)
-        var silent = HubTestPath(path: "sakurafrp", result: HubDetails.resultClosed, handshakeMs: 96)
-        silent.isMeasured = true
-        silent.timeoutPct = 100
-        tested.append(silent)
+        tested.append(
+            HubTestPath.of(
+                path: "sakurafrp",
+                answer: [
+                    "result": .string("closed"), "handshake_ms": .int(96), "rtt_p50_ms": .null, "rtt_p95_ms": .null,
+                    "rtt_p99_ms": .null, "jitter_ms": .null, "timeout_pct": .int(100),
+                    "loaded_rtt_p95_ms": .object(["idle": .null]),
+                ]))
         sample.test = HubTest(
             trafficMb: 10, startedAt: now - 400, finishedAt: now - 300, isReachOnly: false, paths: tested)
         return sample
     }
 
-    /// A tested path from the demo's 13 numbers: the handshake, p50, p95, p99, jitter, timeouts, down, up, down loss,
-    /// up loss, and the p95 idle, under download and under upload.
+    /// A tested path from the demo's 13 numbers, as the transport answers them: the handshake, p50, p95, p99,
+    /// jitter, timeouts, down, up, down loss, up loss, and the p95 idle, under download and under upload; nil is a
+    /// round trip past the timeout.
     private static func testPath(_ path: String, _ numbers: [Double?]) -> HubTestPath {
-        var tested = HubTestPath(path: path, result: HubDetails.resultClosed, handshakeMs: numbers[0])
-        tested.isMeasured = true
-        tested.rttP50Ms = numbers[1]
-        tested.rttP95Ms = numbers[2]
-        tested.rttP99Ms = numbers[3]
-        tested.jitterMs = numbers[4]
-        tested.timeoutPct = numbers[5]
-        tested.downMbps = numbers[6]
-        tested.upMbps = numbers[7]
-        tested.downLossPct = numbers[8]
-        tested.upLossPct = numbers[9]
-        tested.loadedIdleMs = numbers[10]
-        tested.loadedDownloadMs = numbers[11]
-        tested.loadedUploadMs = numbers[12]
-        return tested
+        let figure: (Double?) -> JSONValue = { $0.map { .double($0) } ?? .null }
+        let fields = HubDetails.figureFields.prefix(10)
+        var answer = Dictionary(uniqueKeysWithValues: zip(fields, numbers.prefix(10).map(figure)))
+        answer["result"] = .string(HubDetails.resultClosed)
+        answer["loaded_rtt_p95_ms"] = .object([
+            "idle": figure(numbers[10]), "download": figure(numbers[11]), "upload": figure(numbers[12]),
+        ])
+        return HubTestPath.of(path: path, answer: answer)
     }
 
     private func details<Page: View>(_ page: Page, _ hub: HubView, core: ClientCore, palette: NeutrinoPalette)

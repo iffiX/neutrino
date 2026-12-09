@@ -84,26 +84,7 @@ struct HubTestReport {
         if HubDetails.addressPaths.contains(tested.path), let version = kind?.ipVersion, version != 0 {
             fields["ip_version"] = .int(version)
         }
-        fields["handshake_ms"] = number(tested.handshakeMs)
-        guard tested.isMeasured else { return .object(fields) }
-        fields["rtt_p50_ms"] = number(tested.rttP50Ms)
-        fields["rtt_p95_ms"] = number(tested.rttP95Ms)
-        fields["rtt_p99_ms"] = number(tested.rttP99Ms)
-        fields["jitter_ms"] = number(tested.jitterMs)
-        fields["timeout_pct"] = number(tested.timeoutPct)
-        fields["down_mbps"] = number(tested.downMbps)
-        fields["up_mbps"] = number(tested.upMbps)
-        fields["down_loss_pct"] = number(tested.downLossPct)
-        fields["up_loss_pct"] = number(tested.upLossPct)
-        fields["loaded_rtt_p95_ms"] = .object([
-            "idle": number(tested.loadedIdleMs),
-            "download": number(tested.loadedDownloadMs),
-            "upload": number(tested.loadedUploadMs),
-        ])
+        fields.merge(tested.figures) { kept, _ in kept }
         return .object(fields)
-    }
-
-    private func number(_ value: Double?) -> JSONValue {
-        value.map { .double($0) } ?? .null
     }
 }

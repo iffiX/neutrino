@@ -59,15 +59,15 @@ struct PlotChart: View {
 
     private var values: [Double] {
         let all = rows.flatMap { $0.marks.flatMap(\.values) }
-        let isBeyond = all.contains { $0 == nil }
-        return all.compactMap { $0 } + (isBeyond ? [limit] : [])
+        let isBeyond = all.contains { $0.isInfinite }
+        return all.filter(\.isFinite) + (isBeyond ? [limit] : [])
     }
 
     private func track(_ row: PlotRow, _ scale: PlotScale) -> some View {
         GeometryReader { geometry in
             let width = Double(geometry.size.width)
             let middle = Double(geometry.size.height) / 2
-            let place: (Double?) -> Double = { value in value.map { scale.at($0) * width } ?? width }
+            let place: (Double) -> Double = { value in value.isInfinite ? width : scale.at(value) * width }
             ZStack(alignment: .topLeading) {
                 ForEach(Array(scale.ticks.enumerated()), id: \.offset) { _, tick in
                     Rectangle().fill(palette.border).frame(width: 1).position(x: scale.at(tick) * width, y: middle)
@@ -82,14 +82,14 @@ struct PlotChart: View {
                             .frame(width: max(right - left, 0), height: isWash ? 6 : 2)
                             .position(x: (left + right) / 2, y: middle)
                     case .dot(let at, let color):
-                        if let at {
-                            dot(color).position(x: scale.at(at) * width, y: middle)
-                        } else {
+                        if at.isInfinite {
                             beyond(color).position(x: width - 8, y: middle)
+                        } else {
+                            dot(color).position(x: scale.at(at) * width, y: middle)
                         }
                     case .tick(let at, let color):
                         Capsule().fill(color).frame(width: 3, height: 14)
-                            .position(x: at.map { scale.at($0) * width } ?? width - 1, y: middle)
+                            .position(x: at.isInfinite ? width - 1 : scale.at(at) * width, y: middle)
                     }
                 }
             }

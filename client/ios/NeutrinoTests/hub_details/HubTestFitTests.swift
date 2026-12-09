@@ -4,11 +4,13 @@ import XCTest
 
 final class HubTestFitTests: XCTestCase {
     private func path(p95: Double?, down: Double, loaded: Double?) -> HubTestPath {
-        var path = HubTestPath(path: "lan", result: HubDetails.resultClosed, handshakeMs: 3, isMeasured: true)
-        path.rttP95Ms = p95
-        path.downMbps = down
-        path.loadedDownloadMs = loaded
-        return path
+        let figure: (Double?) -> JSONValue = { $0.map { .double($0) } ?? .null }
+        return HubTestPath.of(
+            path: "lan",
+            answer: [
+                "result": .string("closed"), "handshake_ms": .int(3), "rtt_p95_ms": figure(p95),
+                "down_mbps": .double(down), "loaded_rtt_p95_ms": .object(["download": figure(loaded)]),
+            ])
     }
 
     func testEachUseIsGradedByItsBounds() {
@@ -30,7 +32,10 @@ final class HubTestFitTests: XCTestCase {
     }
 
     func testAFigurePastTheTimeoutIsPoor() {
-        XCTAssertEqual(HubTestFit.terminal(path(p95: nil, down: 50, loaded: nil)).grade, .poor)
+        let lost = path(p95: nil, down: 50, loaded: nil)
+        XCTAssertEqual(lost.rttP95Ms, .infinity)
+        XCTAssertEqual(HubTestFit.terminal(lost).grade, .poor)
+        XCTAssertEqual(HubTestFit.desktop(lost).grade, .poor)
         XCTAssertEqual(HubTestGrade.of(nil, bounds: [1, 2], isHigherBetter: true), .poor)
     }
 }

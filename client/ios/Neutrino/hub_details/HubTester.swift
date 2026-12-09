@@ -1,11 +1,12 @@
 import Foundation
 
-/// The performance test of every hub, one at a time per hub: each path switched on, in rank order, through its
-/// handshake, 200 idle round trips, the download and the upload, or the handshake alone for a hub that is not
-/// connected. A failed handshake is that path's result; any other refusal ends the test with the code on the
-/// hub's error line. Every call runs on the main queue.
+/// The performance test of every hub, one at a time per hub: each path of the plan in turn through the
+/// transport's `path_test`, which measures every figure and answers with the path's row. The transport's
+/// `path_test_step` events move the running path's bar. A `bench_busy` ends the test with the code on the hub's
+/// error line, the paths after it untested and the last finished test kept; any other code is the path's own row.
+/// Every call runs on the main queue.
 final class HubTester {
-    private let probe: HubTestProbe
+    private let transport: ClientTransport
     private let clock: ClientClock
     private var tokens: [String: Int] = [:]
     private var lastToken = 0
@@ -26,34 +27,45 @@ final class HubTester {
     /// Prepare the tests.
     ///
     /// - Parameters:
-    ///   - probe: The transport's calls.
+    ///   - transport: The transport that measures.
     ///   - clock: The time.
-    init(probe: HubTestProbe, clock: ClientClock) {
-        self.probe = probe
+    init(transport: ClientTransport, clock: ClientClock) {
+        self.transport = transport
         self.clock = clock
     }
 
-    /// Press Start test: every path switched on is tested in turn. A press while the hub's test runs is dropped.
+    /// Press Start test. A press while the hub's test runs is dropped.
     ///
     /// - Parameters:
-    ///   - hub: The hub, with its paths.
+    ///   - bindingId: The hub.
+    ///   - plan: The paths and how each is measured.
     ///   - trafficMb: The traffic per path, in MB, half of it each way.
-    func start(hub: HubView, trafficMb: Int) {
-        let bindingId = hub.binding.id
+    func start(bindingId: String, plan: HubTestPlan, trafficMb: Int) {
         if runs[bindingId] != nil {
             ClientLog.info("a test of \(bindingId) runs; the second press is dropped")
             return
         }
-        let paths = hub.paths.filter(\.isEnabled)
         lastToken += 1
         tokens[bindingId] = lastToken
         errors[bindingId] = nil
         done[bindingId] = []
         runs[bindingId] = HubTestRun(
-            trafficMb: hub.isConnected ? trafficMb : 0, startedAt: clock.now, isReachOnly: !hub.isConnected,
-            paths: paths.map { HubTestRunPath(path: $0.path) })
+            trafficMb: plan.isReachOnly ? 0 : trafficMb, startedAt: clock.now, isReachOnly: plan.isReachOnly,
+            paths: plan.paths.map { HubTestRunPath(path: $0) })
         onChange?()
-        next(bindingId, token: lastToken, paths: paths)
+        next(bindingId, token: lastToken, plan: plan)
+    }
+
+    /// Take the transport's `path_test_step` of the hub's running path.
+    ///
+    /// - Parameters:
+    ///   - bindingId: The hub.
+    ///   - stage: `handshake`, `idle`, `download` or `upload`.
+    ///   - progress: From 0 to 1 through the path's steps.
+    func step(_ bindingId: String, stage: String, progress: Double) {
+        guard runs[bindingId] != nil else { return }
+        let index = done[bindingId]?.count ?? 0
+        mark(bindingId, index, stage: HubDetails.testSteps.contains(stage) ? stage : nil, progress: progress)
     }
 
     /// Drop a hub's tests, as its binding goes: a running test ends and nothing is kept.
@@ -75,105 +87,60 @@ final class HubTester {
         onChange?()
     }
 
-    private func next(_ bindingId: String, token: Int, paths: [HubPath]) {
+    private func next(_ bindingId: String, token: Int, plan: HubTestPlan) {
         guard tokens[bindingId] == token, let run = runs[bindingId] else { return }
-        let finished = done[bindingId]?.count ?? 0
-        guard finished < paths.count else {
+        let index = done[bindingId]?.count ?? 0
+        guard index < plan.paths.count else {
             finish(bindingId, run: run)
             return
         }
-        let path = paths[finished]
-        stage(bindingId, path.path, "handshake")
-        let candidate = ChannelCandidate(address: Channel.addressScheme + "://" + path.address, path: path.path)
-        probe.handshake(bindingId: bindingId, candidate: candidate) { [weak self] answer in
+        let path = plan.paths[index]
+        mark(bindingId, index, stage: HubDetails.testSteps[0], progress: 0)
+        let bytes = run.trafficMb * HubDetails.bytesPerMb / 2
+        var fields: [String: JSONValue] = [
+            "binding": .string(bindingId),
+            "candidates": .array(
+                plan.candidates.filter { $0.path == path }.map {
+                    .object(["address": .string($0.address), "path": .string($0.path)])
+                }),
+            "down_bytes": .int(bytes),
+            "up_bytes": .int(bytes),
+        ]
+        if plan.isLive {
+            fields["is_live"] = .bool(true)
+        } else if let hello = plan.hello {
+            fields["hello"] = .object(hello)
+        }
+        transport.command("path_test", fields, timeout: HubDetails.testPathTimeoutSeconds, isWhole: true) {
+            [weak self] answer in
             guard let self, self.tokens[bindingId] == token else { return }
+            let line: [String: JSONValue]
             switch answer {
-            case .failure(let refusal)
-            where [HubDetails.resultNoAnswer, HubDetails.resultRefused].contains(refusal.code):
-                self.record(bindingId, HubTestPath(path: path.path, result: refusal.code), token: token, paths: paths)
+            case .success(let whole):
+                line = whole
             case .failure(let refusal):
-                self.end(bindingId, refusal)
-            case .success(let handshakeMs):
-                if run.isReachOnly {
-                    self.probe.close(bindingId: bindingId, path: path.path)
-                    let tested = HubTestPath(
-                        path: path.path, result: HubDetails.resultClosed, handshakeMs: handshakeMs)
-                    self.record(bindingId, tested, token: token, paths: paths)
-                } else {
-                    self.idle(bindingId, path: path.path, handshakeMs: handshakeMs, token: token, paths: paths)
-                }
+                line = [
+                    "result": .string(HubDetails.resultNoAnswer), "code": .string(refusal.code),
+                    "params": .object(refusal.params),
+                ]
             }
+            if line.text("code") == HubDetails.codeBenchBusy {
+                self.end(bindingId, .refused(code: HubDetails.codeBenchBusy, params: line.object("params")))
+                return
+            }
+            let tested = HubTestPath.of(path: path, answer: line)
+            let code = line.text("code")
+            ClientLog.info("the test of \(bindingId): \(path) \(tested.result)\(code.isEmpty ? "" : " (\(code))")")
+            self.done[bindingId, default: []].append(tested)
+            self.mark(bindingId, index, stage: HubDetails.stageDone, progress: 1)
+            self.next(bindingId, token: token, plan: plan)
         }
     }
 
-    private func idle(_ bindingId: String, path: String, handshakeMs: Double, token: Int, paths: [HubPath]) {
-        stage(bindingId, path, "idle")
-        probe.roundTrips(
-            bindingId: bindingId, path: path, count: HubDetails.idleRoundTrips, timeoutMs: HubDetails.roundTripTimeoutMs
-        ) { [weak self] answer in
-            guard let self, self.tokens[bindingId] == token else { return }
-            switch answer {
-            case .failure(let refusal):
-                self.probe.close(bindingId: bindingId, path: path)
-                self.end(bindingId, refusal)
-            case .success(let trips):
-                var tested = HubTestPath(
-                    path: path, result: HubDetails.resultClosed, handshakeMs: handshakeMs, isMeasured: true)
-                tested.rttP50Ms = HubTestStats.percentile(trips, 50)
-                tested.rttP95Ms = HubTestStats.percentile(trips, 95)
-                tested.rttP99Ms = HubTestStats.percentile(trips, 99)
-                tested.jitterMs = HubTestStats.jitter(trips)
-                tested.timeoutPct = HubTestStats.timeoutPct(trips)
-                tested.loadedIdleMs = tested.rttP95Ms
-                self.load(bindingId, tested, direction: "down", token: token, paths: paths)
-            }
-        }
-    }
-
-    private func load(_ bindingId: String, _ tested: HubTestPath, direction: String, token: Int, paths: [HubPath]) {
-        let isDown = direction == "down"
-        stage(bindingId, tested.path, isDown ? "download" : "upload")
-        let bytes = Int64((runs[bindingId]?.trafficMb ?? 0) * HubDetails.bytesPerMb / 2)
-        probe.bench(
-            bindingId: bindingId, path: tested.path, direction: direction, bytes: bytes,
-            seconds: HubDetails.loadSeconds
-        ) { [weak self] answer in
-            guard let self, self.tokens[bindingId] == token else { return }
-            switch answer {
-            case .failure(let refusal):
-                self.probe.close(bindingId: bindingId, path: tested.path)
-                self.end(bindingId, refusal)
-            case .success(let moved):
-                var next = tested
-                let speed = HubTestStats.mbps(bytes: moved.bytes, seconds: moved.seconds)
-                let loss = HubTestStats.lossPct(sent: moved.sent, retransmitted: moved.retransmitted)
-                let loaded = HubTestStats.percentile(moved.roundTrips, 95)
-                if isDown {
-                    next.downMbps = speed
-                    next.downLossPct = loss
-                    next.loadedDownloadMs = loaded
-                    self.load(bindingId, next, direction: "up", token: token, paths: paths)
-                } else {
-                    next.upMbps = speed
-                    next.upLossPct = loss
-                    next.loadedUploadMs = loaded
-                    self.probe.close(bindingId: bindingId, path: tested.path)
-                    self.record(bindingId, next, token: token, paths: paths)
-                }
-            }
-        }
-    }
-
-    private func record(_ bindingId: String, _ tested: HubTestPath, token: Int, paths: [HubPath]) {
-        done[bindingId, default: []].append(tested)
-        stage(bindingId, tested.path, "done")
-        next(bindingId, token: token, paths: paths)
-    }
-
-    private func stage(_ bindingId: String, _ path: String, _ stage: String) {
-        guard var run = runs[bindingId], let index = run.paths.firstIndex(where: { $0.path == path }) else { return }
-        run.paths[index].stage = stage
-        run.paths[index].progress = stage == "done" ? 1 : HubDetails.stepStarts[stage] ?? 0
+    private func mark(_ bindingId: String, _ index: Int, stage: String?, progress: Double) {
+        guard var run = runs[bindingId], run.paths.indices.contains(index) else { return }
+        if let stage { run.paths[index].stage = stage }
+        run.paths[index].progress = min(max(progress, 0), 1)
         runs[bindingId] = run
         onChange?()
     }

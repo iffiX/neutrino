@@ -16,6 +16,7 @@ final class ClientTransport {
     private var buffer = Data()
     private var waiting: [Data] = []
     private var answers: [String: (Result<[String: JSONValue], ClientError>) -> Void] = [:]
+    private var wholeAnswers: Set<String> = []
     private var handlers: [String: (TransportEvent) -> Void] = [:]
     private var nextId = 0
     private var isStarted = false
@@ -93,11 +94,13 @@ final class ClientTransport {
     ///   - name: The command, such as `dial` or `forward_start`.
     ///   - fields: Its fields.
     ///   - timeout: How long the answer may take, in seconds.
+    ///   - isWhole: Whether an answer with a `{code, params}` comes back whole, as `path_test`'s answer for a path
+    ///     that ended early does, rather than as the refusal.
     ///   - completion: Called with the answer, its `{code, params}` as the refusal, `transport_missing` in a build
     ///     with no transport, or `hub_unreachable {detail}` when no answer comes in time.
     func command(
         _ name: String, _ fields: [String: JSONValue], timeout: Double = Transport.commandTimeoutSeconds,
-        completion: @escaping (Result<[String: JSONValue], ClientError>) -> Void
+        isWhole: Bool = false, completion: @escaping (Result<[String: JSONValue], ClientError>) -> Void
     ) {
         if let failure {
             completion(.failure(failure))
@@ -109,7 +112,9 @@ final class ClientTransport {
         line["id"] = .string(id)
         line["command"] = .string(name)
         answers[id] = completion
+        if isWhole { wholeAnswers.insert(id) }
         clock.schedule(after: timeout) { [weak self] in
+            self?.wholeAnswers.remove(id)
             guard let call = self?.answers.removeValue(forKey: id) else { return }
             call(.failure(.refusal(Channel.codeHubUnreachable, ["detail": "the transport did not answer \(name)"])))
         }
@@ -228,12 +233,22 @@ final class ClientTransport {
             handlers[binding]?(
                 .sessionOpen(
                     address: line.text("address"), path: line.text("path"),
-                    handshakeMs: line["handshake_ms"]?.intValue ?? 0))
+                    handshakeMs: line["handshake_ms"]?.intValue ?? 0,
+                    protocolNumber: line.number("protocol") ?? Channel.PROTOCOL))
         case "round_end":
             let next = line["next_round_s"].map { Double($0.text) ?? 0 } ?? 0
             handlers[binding]?(.roundEnd(refusal(line), nextRoundSeconds: next))
         case "session_end":
             handlers[binding]?(.sessionEnd(refusal(line)))
+        case "round_paths":
+            let candidates = (line["candidates"]?.arrayValue ?? []).compactMap(\.objectValue).map { candidate in
+                TransportRoundCandidate(
+                    address: candidate.text("address"), path: candidate.text("path"), result: candidate.text("result"),
+                    handshakeMs: candidate["handshake_ms"]?.doubleValue)
+            }
+            handlers[binding]?(.roundPaths(candidates))
+        case "path_test_step":
+            handlers[binding]?(.pathTestStep(stage: line.text("stage"), progress: line["progress"]?.doubleValue ?? 0))
         case "forward_end":
             let protocolName = line.text("protocol")
             onForwardEnd?(
@@ -241,8 +256,11 @@ final class ClientTransport {
                     listen: line.text("listen"), protocol: protocolName.isEmpty ? "tcp" : protocolName,
                     refusal: refusal(line)))
         case "":
-            guard line["question"] == nil, let call = answers.removeValue(forKey: line.text("id")) else { return }
-            if let refused = refusal(line) {
+            let id = line.text("id")
+            guard line["question"] == nil, let call = answers.removeValue(forKey: id) else { return }
+            if wholeAnswers.remove(id) != nil {
+                call(.success(line))
+            } else if let refused = refusal(line) {
                 call(.failure(refused))
             } else {
                 call(.success(line))

@@ -6,15 +6,18 @@ final class HubTestReportTests: XCTestCase {
     private let utc = TimeZone(identifier: "UTC") ?? .current
 
     private func report() -> HubTestReport {
-        var lan = HubTestPath(path: "lan", result: HubDetails.resultClosed, handshakeMs: 3, isMeasured: true)
-        lan.rttP50Ms = 1.1
-        lan.rttP95Ms = 2.6
-        lan.rttP99Ms = 4.8
-        lan.timeoutPct = 0
-        lan.downMbps = 812
-        lan.upMbps = 640
-        var relay = HubTestPath(path: "ssh_relay", result: HubDetails.resultClosed, handshakeMs: 180, isMeasured: true)
-        relay.rttP95Ms = 198
+        let lan = HubTestPath.of(
+            path: "lan",
+            answer: [
+                "result": .string("closed"), "handshake_ms": .int(3), "rtt_p50_ms": .double(1.1),
+                "rtt_p95_ms": .double(2.6), "rtt_p99_ms": .double(4.8), "timeout_pct": .int(0),
+                "down_mbps": .int(812), "up_mbps": .int(640), "code": .string("none_kept"),
+            ])
+        let relay = HubTestPath.of(
+            path: "ssh_relay",
+            answer: [
+                "result": .string("closed"), "handshake_ms": .int(180), "rtt_p95_ms": .int(198), "rtt_p99_ms": .null,
+            ])
         let test = HubTest(
             trafficMb: 10, startedAt: 1_765_270_000, finishedAt: 1_765_270_160, isReachOnly: false,
             paths: [
@@ -51,6 +54,9 @@ final class HubTestReportTests: XCTestCase {
         let paths = (document["paths"]?.arrayValue ?? []).compactMap(\.objectValue)
         XCTAssertEqual(paths.count, 4)
         XCTAssertEqual(paths[0].number("ip_version"), 4)
+        XCTAssertEqual(paths[0]["rtt_p50_ms"], .double(1.1))
+        XCTAssertNil(paths[0]["code"])
+        XCTAssertNil(paths[0]["jitter_ms"])
         XCTAssertEqual(paths[1]["rtt_p99_ms"], .null)
         XCTAssertEqual(paths[2].text("provider"), "SakuraFrp")
         XCTAssertEqual(paths[2].text("node"), "Node 1")

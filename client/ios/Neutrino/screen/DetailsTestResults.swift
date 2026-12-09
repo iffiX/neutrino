@@ -64,10 +64,11 @@ struct DetailsTestResults: View {
         PlotRow(
             label: DetailsText.pathWord(path.path, words: words),
             marks: [
-                .span(from: path.downMbps, to: path.upMbps, isWash: false),
-                .dot(at: path.upMbps, color: palette.series2),
-                .dot(at: path.downMbps, color: palette.series1),
-            ],
+                Self.span(path.downMbps, path.upMbps, isWash: false),
+                path.upMbps.map { PlotMark.dot(at: $0, color: palette.series2) },
+                path.downMbps.map { PlotMark.dot(at: $0, color: palette.series1) },
+            ]
+            .compactMap { $0 },
             tip: [
                 ChartTipLine(
                     color: palette.series1, value: DetailsText.unit(path.downMbps, "Mbit/s"),
@@ -82,11 +83,12 @@ struct DetailsTestResults: View {
         PlotRow(
             label: DetailsText.pathWord(path.path, words: words),
             marks: [
-                .span(from: path.rttP50Ms, to: path.rttP99Ms, isWash: true),
-                .tick(at: path.rttP95Ms, color: palette.series1),
-                .dot(at: path.rttP50Ms, color: palette.series1),
-                .dot(at: path.rttP99Ms, color: palette.textMuted),
-            ],
+                Self.span(path.rttP50Ms, path.rttP99Ms, isWash: true),
+                path.rttP95Ms.map { PlotMark.tick(at: $0, color: palette.series1) },
+                path.rttP50Ms.map { PlotMark.dot(at: $0, color: palette.series1) },
+                path.rttP99Ms.map { PlotMark.dot(at: $0, color: palette.textMuted) },
+            ]
+            .compactMap { $0 },
             tip: [
                 ChartTipLine(
                     color: palette.series1, value: DetailsText.rttUnit(path.rttP50Ms, limit: limit), label: "p50"),
@@ -98,17 +100,16 @@ struct DetailsTestResults: View {
     }
 
     private func loadedRow(_ path: HubTestPath, limit: Double) -> PlotRow {
-        let values = [path.loadedIdleMs, path.loadedDownloadMs, path.loadedUploadMs]
-        let measured = values.compactMap { $0 }
-        let isBeyond = values.contains { $0 == nil }
+        let measured = [path.loadedIdleMs, path.loadedDownloadMs, path.loadedUploadMs].compactMap { $0 }
         return PlotRow(
             label: DetailsText.pathWord(path.path, words: words),
             marks: [
-                .span(from: measured.min(), to: isBeyond ? nil : measured.max(), isWash: false),
-                .dot(at: path.loadedIdleMs, color: palette.series1),
-                .dot(at: path.loadedDownloadMs, color: palette.series2),
-                .dot(at: path.loadedUploadMs, color: palette.series3),
-            ],
+                Self.span(measured.min(), measured.max(), isWash: false),
+                path.loadedIdleMs.map { PlotMark.dot(at: $0, color: palette.series1) },
+                path.loadedDownloadMs.map { PlotMark.dot(at: $0, color: palette.series2) },
+                path.loadedUploadMs.map { PlotMark.dot(at: $0, color: palette.series3) },
+            ]
+            .compactMap { $0 },
             tip: [
                 ChartTipLine(
                     color: palette.series1, value: DetailsText.rttUnit(path.loadedIdleMs, limit: limit),
@@ -120,5 +121,11 @@ struct DetailsTestResults: View {
                     color: palette.series3, value: DetailsText.rttUnit(path.loadedUploadMs, limit: limit),
                     label: words.word("ui.test.uploading")),
             ])
+    }
+
+    /// The line between two figures, none while either was not measured.
+    private static func span(_ from: Double?, _ to: Double?, isWash: Bool) -> PlotMark? {
+        guard let from, let to else { return nil }
+        return .span(from: from, to: to, isWash: isWash)
     }
 }

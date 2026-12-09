@@ -463,25 +463,6 @@ final class HubSessionTests: XCTestCase {
         XCTAssertTrue(RunLoopWait.until { self.fake.sent("dial").count == 2 })
     }
 
-    func testTheRoundsWinnerWinsItsPathAndTheWelcomeStampsTheSession() throws {
-        let session = try self.session()
-        XCTAssertTrue(RunLoopWait.until { !self.fake.sent("dial").isEmpty })
-        fake.event("session_open", "b1", ["address": .string(lan), "path": .string("lan"), "handshake_ms": .int(4)])
-        XCTAssertTrue(RunLoopWait.until { !self.fake.written("hello").isEmpty })
-        var welcome = Samples.welcome
-        welcome["hub_os"] = .string("linux")
-        fake.frame("b1", welcome)
-        XCTAssertTrue(RunLoopWait.until { session.view.isConnected })
-        XCTAssertEqual(session.view.paths.map(\.path), ["lan", "direct"])
-        XCTAssertEqual(session.view.paths.map(\.result), [HubDetails.resultWon, ""])
-        XCTAssertEqual(session.view.paths.first?.handshakeMs, 4)
-        XCTAssertEqual(session.view.paths.map(\.address), ["192.168.1.1:8443", "203.0.113.7:8443"])
-        XCTAssertEqual(session.view.lastRoundAt, clock.now)
-        XCTAssertEqual(session.view.connectedAt, clock.now)
-        XCTAssertEqual(session.view.hubOs, "linux")
-        XCTAssertNil(session.view.lastConnectedAt)
-    }
-
     func testEachPingAddsAHeartbeatItsPongFillsAndTenMinutesAreKept() throws {
         let session = try self.session()
         connected(session)
@@ -545,15 +526,142 @@ final class HubSessionTests: XCTestCase {
         XCTAssertTrue(RunLoopWait.until { self.fake.sent("dial").count == 2 })
     }
 
-    func testTheBytesOfAStreamAreCountedUnderItsFeature() throws {
+    func testARoundsPathsGiveEachPathItsResultAndTheWelcomeStampsTheSession() throws {
         let session = try self.session()
+        XCTAssertTrue(RunLoopWait.until { !self.fake.sent("dial").isEmpty })
+        XCTAssertEqual(fake.sent("dial").first?.number("protocol"), 5)
+        fake.event(
+            "session_open", "b1",
+            ["address": .string(lan), "path": .string("lan"), "handshake_ms": .int(4), "protocol": .int(5)])
+        XCTAssertTrue(RunLoopWait.until { !self.fake.written("hello").isEmpty })
+        let hello = try XCTUnwrap(fake.written("hello").first)
+        XCTAssertEqual(hello.number("protocol"), 5)
+        XCTAssertEqual(hello["is_probe"], .bool(false))
+        var welcome = Samples.welcome
+        welcome["hub_os"] = .string("linux")
+        fake.frame("b1", welcome)
+        XCTAssertTrue(RunLoopWait.until { session.view.isConnected })
+        XCTAssertEqual(session.view.paths.map(\.result), ["", ""])
+        clock.advance(by: 2)
+        fake.event(
+            "round_paths", "b1",
+            [
+                "candidates": .array([
+                    .object([
+                        "address": .string(lan), "path": .string("lan"), "result": .string("won"),
+                        "handshake_ms": .int(4),
+                    ]),
+                    .object([
+                        "address": .string(wan), "path": .string("direct"), "result": .string("closed"),
+                        "handshake_ms": .int(38),
+                    ]),
+                ])
+            ])
+        XCTAssertTrue(RunLoopWait.until { session.view.lastRoundAt != nil })
+        XCTAssertEqual(session.view.paths.map(\.path), ["lan", "direct"])
+        XCTAssertEqual(session.view.paths.map(\.result), [HubDetails.resultWon, HubDetails.resultClosed])
+        XCTAssertEqual(session.view.paths.map(\.handshakeMs), [4, 38])
+        XCTAssertEqual(session.view.paths.map(\.address), ["192.168.1.1:8443", "203.0.113.7:8443"])
+        XCTAssertEqual(session.view.lastRoundAt, clock.now)
+        XCTAssertEqual(session.view.connectedAt, clock.now - 2)
+        XCTAssertEqual(session.view.hubOs, "linux")
+        XCTAssertNil(session.view.lastConnectedAt)
+    }
+
+    func testATestPlanProbesAHubOf5TakesTheLivePathOfAHubOf4AndReachesOneOutOfReach() throws {
+        let session = try self.session()
+        XCTAssertTrue(RunLoopWait.until { !self.fake.sent("dial").isEmpty })
+        XCTAssertEqual(
+            session.testPlan(),
+            HubTestPlan(
+                paths: ["lan", "direct"],
+                candidates: [
+                    ChannelCandidate(address: lan, path: "lan"), ChannelCandidate(address: wan, path: "direct"),
+                ],
+                hello: nil, isLive: false, isReachOnly: true))
+        fake.event(
+            "session_open", "b1",
+            ["address": .string(lan), "path": .string("lan"), "handshake_ms": .int(4), "protocol": .int(4)])
+        XCTAssertTrue(RunLoopWait.until { !self.fake.written("hello").isEmpty })
+        XCTAssertEqual(fake.written("hello").first?.number("protocol"), 4)
+        fake.frame("b1", Samples.welcome)
+        XCTAssertTrue(RunLoopWait.until { session.view.isConnected })
+        let live = session.testPlan()
+        XCTAssertEqual(live.paths, ["lan"])
+        XCTAssertTrue(live.isLive)
+        XCTAssertNil(live.hello)
+        var welcome = Samples.welcome
+        welcome["protocol"] = .int(5)
+        fake.frame("b1", welcome)
+        XCTAssertTrue(RunLoopWait.until { !session.testPlan().isLive })
+        let probe = session.testPlan()
+        XCTAssertEqual(probe.paths, ["lan", "direct"])
+        XCTAssertFalse(probe.isReachOnly)
+        XCTAssertEqual(probe.hello?["is_probe"], .bool(true))
+        XCTAssertEqual(probe.hello?.number("protocol"), 5)
+    }
+
+    func testTheTransportsCountsAreReadEveryTenSecondsUnderTheFeatureOfEachStreamsEntry() throws {
+        let session = try self.session()
+        var counted: [String] = []
+        session.onUsage = { feature, app, path, bytes in
+            counted.append("\(feature) \(app.map { "\($0.name)@\($0.machine)" } ?? "-") \(path) \(bytes)")
+        }
+        fake.answer = { line in
+            guard line.text("command") == "usage" else { return [:] }
+            let stream: (String, String, Bool, Int) -> JSONValue = { kind, id, isPanel, up in
+                .object([
+                    "path": .string("lan"), "kind": .string(kind), "id": .string(id), "is_panel": .bool(isPanel),
+                    "up": .int(up), "down": .int(1),
+                ])
+            }
+            return [
+                "session_up_bytes": .int(1200), "session_down_bytes": .int(34_000),
+                "streams": .array([
+                    stream("connect", "", true, 10), stream("shell", "", false, 20),
+                    stream("connect", "web1", false, 30),
+                    stream("connect", "share1", false, 40), stream("connect", "gone", false, 50),
+                    .object(["path": .string("lan"), "kind": .string("connect"), "id": .string("web1"), "up": .int(0)]),
+                ]),
+            ]
+        }
         connected(session)
-        var counted: [(String, Int64)] = []
-        session.onTraffic = { feature, _, _, bytes in counted.append((feature, bytes)) }
-        let stream = try session.openStream(["kind": .string(Channel.kindShell)], carriage: .records).get()
-        XCTAssertTrue(RunLoopWait.until { !self.fake.streams.isEmpty })
-        stream.send(Data("ls\n".utf8))
-        XCTAssertEqual(counted.map(\.0), [HubDetails.featureTerminals])
-        XCTAssertEqual(counted.map(\.1), [3])
+        fake.frame(
+            "b1",
+            Samples.state([
+                "services": .array([
+                    .object([
+                        "id": .string("web1"), "type": .string("web"), "title": .string("Gitea"),
+                        "app_id": .string("gitea"), "device_name": .string("nmxrel"),
+                    ]),
+                    .object(["id": .string("share1"), "type": .string("file"), "title": .string("music")]),
+                ]),
+                "apps": .array([
+                    .object(["id": .string("gitea"), "title": .string("Gitea"), "device_name": .string("nmxrel")])
+                ]),
+            ]))
+        XCTAssertTrue(RunLoopWait.until { session.view.apps.count == 1 })
+        XCTAssertTrue(fake.sent("usage").isEmpty)
+        clock.advance(by: Channel.usageIntervalSeconds)
+        XCTAssertTrue(RunLoopWait.until { counted.count == 5 })
+        XCTAssertEqual(fake.sent("usage").first?.text("binding"), "b1")
+        XCTAssertEqual(
+            counted,
+            [
+                "panel - lan 11", "terminals - lan 21", "apps Gitea@nmxrel lan 31", "files - lan 41", "apps - lan 51",
+            ])
+        XCTAssertEqual(session.view.sessionUpBytes, 1200)
+        XCTAssertEqual(session.view.sessionDownBytes, 34_000)
+        clock.advance(by: Channel.usageIntervalSeconds)
+        XCTAssertTrue(RunLoopWait.until { self.fake.sent("usage").count == 2 })
+    }
+
+    func testAPathTestStepGoesToTheTest() throws {
+        let session = try self.session()
+        var steps: [String] = []
+        session.onTestStep = { stage, progress in steps.append("\(stage) \(progress)") }
+        XCTAssertTrue(RunLoopWait.until { !self.fake.sent("dial").isEmpty })
+        fake.event("path_test_step", "b1", ["stage": .string("idle"), "progress": .double(0.25)])
+        XCTAssertTrue(RunLoopWait.until { steps == ["idle 0.25"] })
     }
 }

@@ -32,6 +32,15 @@ enum JSONValue: Equatable {
         }
     }
 
+    /// The number, whole or not, or nil for any other kind.
+    var doubleValue: Double? {
+        switch self {
+        case .int(let value): return Double(value)
+        case .double(let value): return value
+        default: return nil
+        }
+    }
+
     /// The boolean, or nil for any other kind.
     var boolValue: Bool? {
         if case .bool(let value) = self { return value }
