@@ -517,8 +517,8 @@ live session (`hello {is_probe: true}`, which comes with the 0.7.0 protocol):
 | `download` | a `bench` stream from the hub for 10 s, or until the traffic chosen, in Mbit/s; round trips go on beside it, and their p95 is the round trip under download |
 | `upload` | the same, to the hub |
 
-The traffic picker beside **Start test** offers about 30, 100 or 300 MB per
-path, 100 at first, and caps each direction at half of it. A path switched
+The traffic picker beside **Start test** offers about 1, 10 or 100 MB per
+path, 10 at first, and caps each direction at half of it. A path switched
 off in **Configure** is not tested. A hub that is not `connected` gets a
 reach-only test: each path's `handshake` step alone, its `result` and its
 `handshake_ms`.
@@ -531,7 +531,7 @@ number of paths, how long the test took):
 | the summary table | per path: the handshake, p50, p95, p99, jitter, timeouts, down, up, and the p95 under download and under upload; a path whose handshake failed shows its result's word across the numbers |
 | **Speed** | per path, down and up on one log scale of Mbit/s, joined by a line |
 | **Round-trip spread** | per path, a bar from p50 to p99 on one log scale of ms, p50 and p99 as dots and p95 as a tick |
-| **Round trip under load** | per path, the p95 idle, under download and under upload on one log scale of ms |
+| **Round trip under load** | per path, the p95 idle, under download and under upload on one log scale of ms, the three dots on the path's one line |
 | **What it suits** | per path, a grade for each use, with the number behind it |
 | **Export JSON** | the report, saved where the person chooses |
 
@@ -567,7 +567,7 @@ or account name.
 | The page draws the charts from `test` and grades the uses by the table above; the three clients grade alike. | A grade is a reading of the numbers, and two clients reading one test differently would contradict each other. |
 | One test runs per hub at a time, and the hub serves one `bench` stream at a time; a second gets `bench_busy` on the hub's error line. | A second test at once halves what each measures. |
 | A test survives a page switch and the Details page's closing; it ends with the hub's leaving or the client's quitting. | The test runs in the core, and the page is a view of it. |
-| The charts' colours are `--color-series-1` (`#338ced`), `--color-series-2` (`#e76624`) and `--color-series-3` (`#00a888` dark, `#009479` light), checked for colour blindness and contrast on each theme's surface; every chart with two series or more has a legend, every mark a tooltip, and the summary table holds every number a chart draws. | Colour alone tells no series apart for a person who cannot see it, and a number read off a log scale is a guess. |
+| The charts' colours are `--color-series-1` (`#338ced`), `--color-series-2` (`#e76624`) and `--color-series-3` (`#00a888` dark, `#009479` light), checked for colour blindness and contrast on each theme's surface; every chart with two series or more has a legend, every mark a tooltip, every dot a 2 px ring in the surface colour so a later dot over an earlier one leaves both seen, and the summary table holds every number a chart draws. | Colour alone tells no series apart for a person who cannot see it, and a number read off a log scale is a guess. |
 
 ## The Apps page
 
