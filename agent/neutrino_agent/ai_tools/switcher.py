@@ -217,16 +217,34 @@ def default_model(app: str, config: dict) -> str:
         config: The tool's choices.
 
     Returns:
-        ``neutrino/<model>``, or ``neutrino`` for CodeBuddy Code, whose
-        ``models.json`` entry is the hub's; empty for a tool that gets none
-        and for no model.
+        ``neutrino/<model>``, or ``<model>`` for CodeBuddy Code, whose
+        ``models.json`` entry is the hub's and named by the model; empty for
+        a tool that gets none and for no model.
     """
     model = str(config.get("model", "") or "")
     if app not in AI_TOOLS_MODEL_FILES or not model:
         return ""
     if app in AI_TOOLS_MODEL_ENTRY_APPS:
-        return AI_TOOLS_PROVIDER_ID
+        return model
     return f"{AI_TOOLS_PROVIDER_ID}/{model}"
+
+
+def hub_provider_id(app: str, config: dict) -> str:
+    """The id of the hub's provider in cc-switch for one tool.
+
+    Args:
+        app: Which tool.
+        config: The tool's choices.
+
+    Returns:
+        ``neutrino``; for CodeBuddy Code the tool's model, which cc-switch
+        makes the id of its entry in ``models.json`` and CodeBuddy Code
+        sends as the model.
+    """
+    model = str(config.get("model", "") or "")
+    if app in AI_TOOLS_MODEL_ENTRY_APPS and model:
+        return model
+    return AI_TOOLS_PROVIDER_ID
 
 
 def with_default_model(text: str, model: str, written: str) -> "tuple[str, str]":
@@ -715,16 +733,21 @@ class AiToolsAccountSwitcher:
         settings = wanted(app, base_url, api_key, config, lengths)
         window = tool_window(app, config, lengths)
         limit = opencode_limit(config, lengths) if app == "opencode" else {}
-        if record.get("added") == settings and self._is_active_for(app):
+        if record.get("added") == settings and self._is_active_for(
+            app, str(record.get("provider_id", "") or AI_TOOLS_PROVIDER_ID)
+        ):
             self._verify(app, base_url, api_key, config, window, limit)
             return False
 
         self._remove_hub(app, record, is_switch_back=False)
+        provider = hub_provider_id(app, config)
+        record["provider_id"] = provider
+        self._write_record(app, record)
         arguments = [
             "provider",
             "add",
             "--id",
-            AI_TOOLS_PROVIDER_ID,
+            provider,
             "--name",
             AI_TOOLS_PROVIDER_NAME,
         ]
@@ -745,7 +768,7 @@ class AiToolsAccountSwitcher:
             self._session.make_dir(directory)
         try:
             self._session.cc(arguments, app)
-            self._session.cc(["use", AI_TOOLS_PROVIDER_ID], app)
+            self._session.cc(["use", provider], app)
         except subprocess.CalledProcessError as error:
             raise self._session.failure(refusal_words(error)) from error
 
@@ -924,11 +947,13 @@ class AiToolsAccountSwitcher:
     def _remove_hub(self, app: str, record: dict, *, is_switch_back: bool) -> str:
         """Take the hub's provider out of cc-switch.
 
-        A switching tool on the hub goes to the provider before it, or the
-        one cc-switch seeds. On a switch back the kept files go back before
-        the delete and again after it; before a new add they go back only
-        when the tool refuses to delete the provider its file names as the
-        default. A provider still current afterwards is forgotten.
+        The provider is the one the record names, ``neutrino`` where it
+        names none. A switching tool on the hub goes to the provider before
+        it, or the one cc-switch seeds. On a switch back the kept files go
+        back before the delete and again after it; before a new add they go
+        back only when the tool refuses to delete the provider its file
+        names as the default. A provider still current afterwards is
+        forgotten.
 
         Args:
             app: Which tool.
@@ -947,13 +972,14 @@ class AiToolsAccountSwitcher:
         kept = kept if isinstance(kept, dict) else None
         modes = record.get("kept_modes") or {}
         is_putting_back = is_switch_back and kept is not None
+        provider = str(record.get("provider_id", "") or AI_TOOLS_PROVIDER_ID)
         listed = self._providers(app, is_checked=True)
-        if AI_TOOLS_PROVIDER_ID not in listed:
+        if provider not in listed:
             if is_putting_back:
                 self._put_back(app, kept, modes)
             return ""
         returned_to = ""
-        if app in AI_TOOLS_SWITCHING_APPS and listed[AI_TOOLS_PROVIDER_ID]:
+        if app in AI_TOOLS_SWITCHING_APPS and listed[provider]:
             target = str(record.get("previous", "") or "")
             target = target or AI_TOOLS_OFFICIAL_PROVIDERS.get(app, "")
             if target and target in listed:
@@ -961,23 +987,21 @@ class AiToolsAccountSwitcher:
                 returned_to = target
         if is_putting_back:
             self._put_back(app, kept, modes)
-        words = self._delete_hub(app)
+        words = self._delete_hub(app, provider)
         listed = self._providers(app, is_checked=True)
         if (
-            AI_TOOLS_PROVIDER_ID in listed
-            and not listed[AI_TOOLS_PROVIDER_ID]
+            provider in listed
+            and not listed[provider]
             and not is_switch_back
             and kept is not None
         ):
             self._put_back(app, kept, modes)
-            words = self._delete_hub(app)
+            words = self._delete_hub(app, provider)
             listed = self._providers(app, is_checked=True)
-        if listed.get(AI_TOOLS_PROVIDER_ID):
-            self._session.cc(
-                ["provider", "forget", AI_TOOLS_PROVIDER_ID], app, is_checked=False
-            )
+        if listed.get(provider):
+            self._session.cc(["provider", "forget", provider], app, is_checked=False)
             listed = self._providers(app, is_checked=True)
-        if AI_TOOLS_PROVIDER_ID in listed:
+        if provider in listed:
             raise self._session.failure(
                 f"cc-switch kept the hub's provider: {words or 'it printed nothing'}"
             )
@@ -985,11 +1009,11 @@ class AiToolsAccountSwitcher:
             self._put_back(app, kept, modes)
         return returned_to
 
-    def _delete_hub(self, app: str) -> str:
+    def _delete_hub(self, app: str, provider: str) -> str:
         """Delete the hub's provider with no question; what cc-switch printed."""
         try:
             printed = self._session.cc(
-                ["provider", "delete", AI_TOOLS_PROVIDER_ID, AI_TOOLS_DELETE_FLAG], app
+                ["provider", "delete", provider, AI_TOOLS_DELETE_FLAG], app
             )
         except subprocess.CalledProcessError as error:
             return refusal_words(error)
@@ -1096,12 +1120,12 @@ class AiToolsAccountSwitcher:
             raise self._session.failure(refusal_words(error)) from error
         return providers_of(printed)
 
-    def _is_active_for(self, app: str) -> bool:
+    def _is_active_for(self, app: str, provider: str) -> bool:
         """Whether cc-switch points one tool at the hub: its provider current, or listed for an additive tool."""
         listed = self._providers(app)
         if app in AI_TOOLS_SWITCHING_APPS:
-            return listed.get(AI_TOOLS_PROVIDER_ID) is True
-        return AI_TOOLS_PROVIDER_ID in listed
+            return listed.get(provider) is True
+        return provider in listed
 
     def _adopt(self, app: str) -> None:
         """Hand cc-switch what the account already had, through its own stores."""

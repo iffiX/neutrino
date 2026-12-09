@@ -12,7 +12,7 @@ alone; switching back returns to the provider before, deletes the hub's
 entry with ``--yes`` and takes away a file cc-switch made; a hub provider
 still current with nothing to go to is forgotten; Kimi Code's file is put
 back before its delete; Copilot CLI's default model is ``neutrino/<model>``
-and CodeBuddy Code's ``neutrino``; every one of the eighteen tools is
+and CodeBuddy Code's ``<model>``, the model its provider is named by; every one of the eighteen tools is
 switched on and back alone to the files it had; a delete that did not take
 is a refusal carrying the console's words; the records are kept under the
 state root and never in the account's home.
@@ -1129,13 +1129,27 @@ def test_copilot_and_codebuddy_start_on_the_hub_s_model(tmp_path):
     activate(switcher, {"copilot": {"model": "m1"}, "codebuddy": {"model": "m2"}})
 
     assert json.loads(session.files[copilot])["model"] == "neutrino/m1"
-    assert json.loads(session.files[codebuddy])["model"] == "neutrino"
+    assert json.loads(session.files[codebuddy])["model"] == "m2"
     assert switcher.read_record("copilot")["written_model"] == "neutrino/m1"
+    assert cc_switch.providers["copilot"] == {"neutrino"}
+    assert cc_switch.providers["codebuddy"] == {"m2"}
+    assert switcher.read_record("codebuddy")["provider_id"] == "m2"
+
+    activate(switcher, {"copilot": {"model": "m1"}, "codebuddy": {"model": "m3"}})
+
+    assert cc_switch.providers["codebuddy"] == {"m3"}
+    assert json.loads(session.files[codebuddy])["model"] == "m3"
 
     switcher.deactivate()
 
     assert session.files[copilot] == "{}"
     assert codebuddy not in session.files
+    assert cc_switch.providers["codebuddy"] == set()
+    assert (
+        "ann",
+        "codebuddy",
+        ("provider", "delete", "m3", "--yes"),
+    ) in cc_switch.calls
 
 
 @pytest.mark.parametrize("app", AI_TOOLS_APPS)
