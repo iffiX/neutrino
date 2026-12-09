@@ -661,28 +661,6 @@ def test_a_folder_open_refuses_is_an_os_error(monkeypatch):
         DarwinPlatform().open_folder(location="/Users/lab/remote/gone")
 
 
-def test_a_program_that_asks_gets_its_answer_on_a_terminal_of_its_own():
-    import sys
-
-    platform = DarwinPlatform()
-    code, output = platform.run_answering(
-        [sys.executable, "-c", "print('ok' if input('go? (y/N) ') == 'y' else 'no')"],
-        prompt="(y/N)",
-        answer="y\n",
-        timeout_s=20,
-    )
-
-    assert code == 0
-    assert "ok" in output
-
-
-def test_a_program_that_cannot_start_answers_127():
-    code, _ = DarwinPlatform().run_answering(
-        ["/nonexistent/program"], prompt="?", answer="y\n", timeout_s=5
-    )
-    assert code == 127
-
-
 def test_a_windowed_program_starts_with_no_handles_of_this_process(monkeypatch):
     import sys
 

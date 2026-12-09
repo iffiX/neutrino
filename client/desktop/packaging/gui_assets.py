@@ -4,8 +4,9 @@ The page's source of truth is ``client/desktop/frontend/``; the one icon
 source is ``images/icons/`` at the repository root. Every client package build
 copies both into the package's ``data/gui/``, which a checkout does not carry.
 The word catalogs go with them, under ``data/gui/locales/``, where the page's
-loader and the resident both read them, and the vendored terminal library
-under ``data/gui/vendor/``.
+loader and the resident both read them, the vendored terminal library under
+``data/gui/vendor/``, and the module glyphs the AI page draws its tools with
+under ``data/gui/icons/``.
 
 Not pure: copies files.
 """
@@ -20,6 +21,7 @@ CLIENT_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = CLIENT_ROOT / "frontend"
 LOCALES_DIR = FRONTEND_DIR / "locales"
 VENDOR_DIR = FRONTEND_DIR / "vendor"
+MODULE_ICONS_DIR = icons.ICONS_DIR / "modules"
 # The window icon's edge, and the launcher's edges in the icon theme.
 WINDOW_ICON_EDGE = 256
 LAUNCHER_ICON_EDGES = (16, 32, 48, 64, 128, 256)
@@ -54,6 +56,10 @@ def stage_gui(package_dir: Path) -> None:
     for source in sorted(VENDOR_DIR.iterdir()):
         if source.is_file():
             shutil.copyfile(source, vendor_dir / source.name)
+    icons_dir = gui_dir / "icons"
+    icons_dir.mkdir(exist_ok=True)
+    for source in sorted(MODULE_ICONS_DIR.glob("*.svg")):
+        shutil.copyfile(source, icons_dir / source.name)
     icons.write_png(gui_dir / "neutrino_client.png", WINDOW_ICON_EDGE)
     # Windows loads a window and tray icon from an .ico and from nothing
     # else; a .png there leaves the stock grey application icon.

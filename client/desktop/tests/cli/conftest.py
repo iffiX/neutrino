@@ -311,7 +311,13 @@ def state_document() -> dict:
             "params": {},
             "work": {"state": "idle"},
         },
-        "ai_tool_configs": {"claude": {"default": "m1"}},
+        "ai_tool_configs": {
+            "claude": {"is_enabled": True, "default": "m1"},
+            "codex": {"is_enabled": True},
+            "gemini": {"is_enabled": True},
+            "opencode": {"is_enabled": True},
+            "kimi": {"is_enabled": False},
+        },
         "viewers": {},
     }
 

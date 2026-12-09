@@ -1,8 +1,11 @@
 """The ai service type: pointing this person's AI tools at the exit hub's gateway.
 
-The page stages one Enabled toggle and per-tool model choices, and Apply
-commits them here in one step: the tools are pointed at once the exit hub
-has answered its ``ai`` entry's ``service`` stream with this client's key.
+The page stages one Enabled toggle and a row per tool, on or off with its
+model choices, and Apply commits them here in one step: the tools whose row
+is on are pointed at once the exit hub has answered its ``ai`` entry's
+``service`` stream with this client's key, and a tool whose row is off is
+switched back. A tool the store holds no row for is on for Claude Code,
+Codex, Gemini CLI and OpenCode and off for every other tool.
 The endpoint the tools are given is the entry's forward of the local port
 table, ``http://127.0.0.1:<local port><path>``, which listens while the hub
 is the exit of the tools and carries every request to the gateway as a
@@ -13,7 +16,8 @@ with it.
 
 The staged choices are what each tool is pointed with; the grant's ``model``
 is only the prefill default for a slot nobody has chosen. Each tool is given
-its model's context length from the entry's ``context_lengths``. A change of exit
+its model's context length from the entry's ``context_lengths``, and
+DeepSeek Harness every model the entry's ``models`` lists. A change of exit
 is one activation at the new hub, never a deactivation first. Deactivation
 uses the endpoint activation recorded, because by then the hub may no
 longer name it.
@@ -47,24 +51,34 @@ from neutrino_client.services.forward import FORWARD_BIND_HOST
 from neutrino_client.services.worker import IF_BUSY_KEEP_ONE, ServiceWorker
 
 AI_CLAUDE_SLOTS = ("default", "opus", "sonnet", "haiku")
-AI_TOOL_CONFIG_KEYS = {
+AI_REASONING_EFFORT_KEY = "model_reasoning_effort"
+# Each tool's choices, in the switcher's order: Claude Code's four slots,
+# Codex's model and effort, DeepSeek Harness none, every other tool's model.
+AI_TOOL_OWN_KEYS = {
     "claude": AI_CLAUDE_SLOTS,
-    "codex": ("model", "model_reasoning_effort"),
-    "gemini": ("model",),
-    "opencode": ("model",),
+    "codex": ("model", AI_REASONING_EFFORT_KEY),
+    "dsh": (),
+}
+AI_TOOL_CONFIG_KEYS = {
+    tool: AI_TOOL_OWN_KEYS.get(tool, ("model",)) for tool in switcher.SWITCHER_APPS
 }
 AI_REASONING_EFFORTS = ("minimal", "low", "medium", "high")
+# The tools whose row is on while the store holds none: the four a client
+# of 0.6.4 pointed at the hub with its one chip.
+AI_TOOLS_ON_BY_DEFAULT = ("claude", "codex", "gemini", "opencode")
+AI_ENABLED_KEY = "is_enabled"
 
 
 def clean_tool_configs(raw: dict) -> dict:
-    """The staged tool choices with unknown tools and knobs dropped.
+    """The staged rows with unknown tools and knobs dropped.
 
     Args:
         raw: What the page sent.
 
     Returns:
-        ``{tool: {knob: value}}`` holding only the tools and knobs that
-        exist; an effort outside its scale is dropped.
+        ``{tool: {is_enabled, knob: value}}`` holding only the tools and
+        knobs that exist; ``is_enabled`` only where the page sent one, and
+        an effort outside its scale dropped.
     """
     configs = {}
     for tool, knobs in AI_TOOL_CONFIG_KEYS.items():
@@ -72,9 +86,11 @@ def clean_tool_configs(raw: dict) -> dict:
         if not isinstance(values, dict):
             values = {}
         kept = {}
+        if isinstance(values.get(AI_ENABLED_KEY), bool):
+            kept[AI_ENABLED_KEY] = values[AI_ENABLED_KEY]
         for knob in knobs:
             value = str(values.get(knob, "") or "")
-            if knob == "model_reasoning_effort" and value not in AI_REASONING_EFFORTS:
+            if knob == AI_REASONING_EFFORT_KEY and value not in AI_REASONING_EFFORTS:
                 value = ""
             if value:
                 kept[knob] = value
@@ -82,36 +98,68 @@ def clean_tool_configs(raw: dict) -> dict:
     return configs
 
 
-def resolved_configs(credential: dict, tool_configs: dict) -> dict:
-    """The staged choices with the grant's model filling unchosen models.
+def is_tool_on(tool: str, config: dict) -> bool:
+    """Whether a tool's row is on, a row the store lacks read by the default."""
+    value = config.get(AI_ENABLED_KEY) if isinstance(config, dict) else None
+    if isinstance(value, bool):
+        return value
+    return tool in AI_TOOLS_ON_BY_DEFAULT
+
+
+def rows_of(tool_configs: dict) -> dict:
+    """Every tool's row as the page shows it, ``is_enabled`` read by the default.
+
+    Args:
+        tool_configs: The stored rows.
+
+    Returns:
+        ``{tool: {is_enabled, knob: value}}`` for every tool, in the
+        switcher's order.
+    """
+    rows = {}
+    for tool in AI_TOOL_CONFIG_KEYS:
+        config = tool_configs.get(tool)
+        config = dict(config) if isinstance(config, dict) else {}
+        config[AI_ENABLED_KEY] = is_tool_on(tool, config)
+        rows[tool] = config
+    return rows
+
+
+def resolved_configs(credential: dict, tool_configs: dict, models=None) -> dict:
+    """The tools whose row is on, the grant's model filling unchosen models.
 
     Args:
         credential: The grant, whose ``model`` is the prefill default.
-        tool_configs: The staged per-tool choices.
+        tool_configs: The stored rows.
+        models: The names the ``ai`` entry lists, for DeepSeek Harness;
+            None lists none.
 
     Returns:
-        ``{tool: {knob: value}}`` ready for the switcher; every Claude slot,
-        Codex's, Gemini's and OpenCode's model carry a model.
+        ``{tool: {knob: value}}`` ready for the switcher, naming only the
+        tools that are on: every model carries a model, Codex's effort is
+        the chosen one or empty, and DeepSeek Harness's ``models`` lists
+        every served name.
     """
     default_model = str(credential.get("model", ""))
-    claude = tool_configs.get("claude", {})
-    codex = tool_configs.get("codex", {})
-    gemini = tool_configs.get("gemini", {})
-    opencode = tool_configs.get("opencode", {})
-    return {
-        "claude": {
-            slot: str(claude.get(slot, "") or "") or default_model
-            for slot in AI_CLAUDE_SLOTS
-        },
-        "codex": {
-            "model": str(codex.get("model", "") or "") or default_model,
-            "model_reasoning_effort": str(
-                codex.get("model_reasoning_effort", "") or ""
-            ),
-        },
-        "gemini": {"model": str(gemini.get("model", "") or "") or default_model},
-        "opencode": {"model": str(opencode.get("model", "") or "") or default_model},
-    }
+    resolved = {}
+    for tool, knobs in AI_TOOL_CONFIG_KEYS.items():
+        config = tool_configs.get(tool)
+        config = config if isinstance(config, dict) else {}
+        if not is_tool_on(tool, config):
+            continue
+        if tool == "dsh":
+            names = [str(name) for name in models or [] if name]
+            resolved[tool] = {switcher.DSH_MODELS_KEY: names}
+            continue
+        resolved[tool] = {
+            knob: (
+                str(config.get(knob, "") or "")
+                if knob == AI_REASONING_EFFORT_KEY
+                else str(config.get(knob, "") or "") or default_model
+            )
+            for knob in knobs
+        }
+    return resolved
 
 
 # The one step the AI lane runs, in the page's vocabulary.
@@ -246,6 +294,7 @@ class AiServiceHandler(ServiceTypeHandler):
         self._entry_id = ""
         self._endpoint = ""
         self._context_lengths: dict = {}
+        self._models: list = []
         self._is_enabled = False
         # What the last activation pointed the tools at: hub_id, entry_id,
         # base_url and the default model.
@@ -326,14 +375,18 @@ class AiServiceHandler(ServiceTypeHandler):
         Returns:
             ``{"ai": {"is_enabled", "is_active", "is_managed", "state",
             "code", "params", "work"}, "ai_tool_configs": {...}}``;
-            ``is_managed`` is true while the agent is installed.
+            ``is_managed`` is true while the agent is installed, and
+            ``ai_tool_configs`` holds every tool's row.
         """
         with self._lock:
             status = dict(self._status)
             status["is_enabled"] = self._is_enabled
             status["is_managed"] = self._is_held
         status["work"] = self._worker.status()
-        return {"ai": status, "ai_tool_configs": self._store.ai_tool_configs()}
+        return {
+            "ai": status,
+            "ai_tool_configs": rows_of(self._store.ai_tool_configs()),
+        }
 
     def refresh(self, *, entries: list) -> None:
         """Converge on what the exit hub grants now, after a state changed.
@@ -432,18 +485,13 @@ class AiServiceHandler(ServiceTypeHandler):
         self._log("ai service: put the tools back after an unclean exit")
 
     def _is_left_over(self) -> bool:
-        """Whether a tool still stands on the hub, or a record was kept."""
+        """Whether a record was kept, or the switcher's own store is there."""
         try:
             if os.listdir(self._original_dir):
                 return True
         except OSError:
             pass
-        if self._switcher.find_cli() is None:
-            return False
-        for app in switcher.SWITCHER_APPS:
-            if self._switcher.is_active_for(app):
-                return True
-        return False
+        return self._switcher.is_left_over()
 
     def _aim(self, entries: list) -> None:
         """Take the exit hub, its ai entry, the endpoint and the context lengths from the merged list."""
@@ -451,11 +499,13 @@ class AiServiceHandler(ServiceTypeHandler):
         entry = ai_entry(entries, hub_id)
         payload = entry.get("payload") or {}
         lengths = payload.get("context_lengths")
+        models = payload.get("models")
         with self._lock:
             self._hub_id = hub_id
             self._entry_id = str(entry.get("id", "") or "")
             self._endpoint = str(payload.get("endpoint", ""))
             self._context_lengths = dict(lengths) if isinstance(lengths, dict) else {}
+            self._models = list(models) if isinstance(models, list) else []
 
     def _activate(self, hub_id: str, entry_id: str) -> dict:
         if not entry_id:
@@ -472,6 +522,7 @@ class AiServiceHandler(ServiceTypeHandler):
         with self._lock:
             endpoint = self._endpoint
             lengths = dict(self._context_lengths)
+            models = list(self._models)
         try:
             port = self._forwards.ensure(
                 hub_id=hub_id,
@@ -487,8 +538,8 @@ class AiServiceHandler(ServiceTypeHandler):
                 "is_active": False,
             }
         base_url = local_base_url(endpoint, port)
-        resolved = resolved_configs(credential, self._store.ai_tool_configs())
-        default_model = resolved["claude"]["default"]
+        resolved = resolved_configs(credential, self._store.ai_tool_configs(), models)
+        default_model = str(credential.get("model", ""))
         if self._switcher.find_cli() is None:
             return {
                 "state": "absent",
@@ -497,7 +548,8 @@ class AiServiceHandler(ServiceTypeHandler):
                 "is_active": False,
             }
         # Every tool is looked at each time: one whose provider must change
-        # is switched, the others are left as they stand.
+        # is switched, one whose row is off and that has a record is
+        # switched back, the others are left as they stand.
         switched = self._switcher.activate(
             base_url=base_url,
             api_key=api_key,

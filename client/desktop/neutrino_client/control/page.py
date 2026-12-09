@@ -4,9 +4,10 @@ The page is plain HTML, CSS and JavaScript under ``client/desktop/frontend/``,
 copied into ``neutrino_client/data/gui/`` by the packaging builds; a checkout
 with no built copy reads the source directory directly. The page's requests
 ride the in-process channel over a message bridge. The document carries both
-word catalogs inlined, the way the stylesheets and the scripts are, xterm.js
-from ``vendor/`` among them, so the page loads nothing on its own; the
-terminal's font comes over the same bridge, one piece per request.
+word catalogs and every module glyph of ``images/icons/modules`` inlined, the
+way the stylesheets and the scripts are, xterm.js from ``vendor/`` among
+them, so the page loads nothing on its own; the terminal's font comes over
+the same bridge, one piece per request.
 
 The page redraws only when the state payload actually changed, and never
 while the person holds a text selection, a focused form field, an open dialog,
@@ -36,6 +37,11 @@ GUI_STYLE_TAG = '<link rel="stylesheet" href="style.css">'
 GUI_SCRIPT_TAG = '<script src="app.js"></script>'
 GUI_WORDS_OPENING = '<script id="words" type="application/json">'
 GUI_WORDS_TAG = GUI_WORDS_OPENING + "{}</script>"
+GUI_ICONS_OPENING = '<script id="tool_icons" type="application/json">'
+GUI_ICONS_TAG = GUI_ICONS_OPENING + "{}</script>"
+# The module glyphs the AI page draws its tools with: copied beside the page
+# by the packaging builds, read from the repository in a checkout.
+GUI_ICONS_DIR_NAME = "icons"
 # The terminal's library, its fit addon and its stylesheet, as the page
 # names them under ``vendor/``.
 GUI_VENDOR_STYLES = ("vendor/xterm.css",)
@@ -78,6 +84,28 @@ def gui_asset(name: str) -> str:
     return (gui_dir() / name).read_text(encoding="utf-8")
 
 
+def tool_icons() -> dict:
+    """Every module glyph's markup, by the module it is named after.
+
+    Returns:
+        ``{name: svg}``, from the packaged ``data/gui/icons`` when the build
+        copied it in, from ``images/icons/modules`` in a checkout.
+
+    Raises:
+        FileNotFoundError: When neither directory is on this machine.
+    """
+    for directory in (
+        GUI_DATA_DIR / GUI_ICONS_DIR_NAME,
+        _PACKAGE_DIR.parents[2] / "images" / "icons" / "modules",
+    ):
+        if directory.is_dir():
+            return {
+                path.stem: path.read_text(encoding="utf-8").strip()
+                for path in sorted(directory.glob("*.svg"))
+            }
+    raise FileNotFoundError("the client package carries no module glyphs")
+
+
 def terminal_font_piece(name: str, offset: int) -> dict:
     """One piece of one face of the terminal's font.
 
@@ -110,12 +138,13 @@ def control_page_html() -> str:
     """The whole page as one document, for a shell's ``load_html``.
 
     Returns:
-        ``index.html`` with the stylesheets, the word catalogs and the
-        scripts inlined, the terminal's library among them.
+        ``index.html`` with the stylesheets, the word catalogs, the
+        module glyphs and the scripts inlined, the terminal's library among
+        them.
 
     Raises:
-        FileNotFoundError: When the word catalogs or a vendored file are not
-            on this machine.
+        FileNotFoundError: When the word catalogs, the module glyphs or a
+            vendored file are not on this machine.
         ValueError: When ``index.html`` lacks the tags the assets replace.
     """
     document = gui_asset("index.html")
@@ -137,6 +166,12 @@ def control_page_html() -> str:
             GUI_WORDS_TAG,
             GUI_WORDS_OPENING,
             json.dumps(words.catalogs(), ensure_ascii=False),
+            "</script>",
+        ),
+        (
+            GUI_ICONS_TAG,
+            GUI_ICONS_OPENING,
+            json.dumps(tool_icons()).replace("</", "<\\/"),
             "</script>",
         ),
         (GUI_SCRIPT_TAG, "<script>", gui_asset("app.js"), "</script>"),

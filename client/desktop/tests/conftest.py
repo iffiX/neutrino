@@ -753,10 +753,6 @@ class FakeClientPlatform(ClientPlatform):
         self.started = []
         self.start_error = None
         self.socket_path = ""
-        self.answered = []
-        self.on_answer = None
-        self.answer_error = None
-        self.answer_output = ""
         self.language = "en"
 
     def system_language(self) -> str:
@@ -829,14 +825,6 @@ class FakeClientPlatform(ClientPlatform):
         process = FakeProcess(list(argv))
         self.started.append(process)
         return process
-
-    def run_answering(self, argv: list, *, prompt, answer, timeout_s) -> tuple:
-        if self.answer_error is not None:
-            raise self.answer_error
-        self.answered.append((list(argv), prompt, answer))
-        if self.on_answer is not None:
-            self.on_answer(list(argv))
-        return 0, self.answer_output
 
 
 class FakeTransportChannel:

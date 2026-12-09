@@ -265,12 +265,6 @@ CLIENT_MOUNT_RECHECK_INTERVAL_S = 60
 # its share of what is left is given up and the next one runs.
 CLIENT_SHUTDOWN_DEADLINE_S = 10
 
-# How long a console tool's prompt may take to show before its run stops
-# reading, and how long its exit is waited for after that before it is
-# terminated.
-CLIENT_PROMPT_TIMEOUT_S = 10
-CLIENT_PROMPT_EXIT_TIMEOUT_S = 5
-
 # How long reading this person's clipboard for a paste may take.
 CLIENT_CLIPBOARD_TIMEOUT_S = 5
 

@@ -1,6 +1,7 @@
 """``nclient ai``: where this computer's AI tools point.
 
-``show`` prints each tool's gateway address and whether it is the hub's;
+``show`` prints each tool's gateway address and whether it is the hub's,
+the hub's only for a tool whose row is on;
 ``set`` is the AI page's chip turned on: the hub's gateway forwarded and
 written into the tools, and again to refresh them. A computer the agent is
 installed on has its tools set from the hub's panel, and ``set`` is refused
@@ -13,8 +14,6 @@ from __future__ import annotations
 
 from neutrino_client.cli import names, wording
 
-# The tools the gateway is written into, as ``show`` names them.
-AI_TOOLS = ("claude", "codex", "gemini", "opencode")
 AI_LOOPBACK_HOST = "127.0.0.1"
 AI_WORKING = "working"
 
@@ -37,8 +36,8 @@ def main_show(*, hub: str = "") -> int:
     entry = _gateway_entry(state, hub_id)
     ai = state.get("ai") or {}
     is_hubs = bool(ai.get("is_active")) and entry is not None and entry.get("forward")
-    for tool in AI_TOOLS:
-        if is_hubs:
+    for tool, row in (state.get("ai_tool_configs") or {}).items():
+        if is_hubs and isinstance(row, dict) and row.get("is_enabled"):
             address = f"http://{AI_LOOPBACK_HOST}:{entry.get('forward')}"
             owner = f"{wording.line('ai_hub')} ({_hub_label(state, entry)})"
         else:

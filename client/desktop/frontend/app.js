@@ -25,6 +25,22 @@ const MOUNT_BUSY_STATES = ['queued', 'mounting', 'pending'];
 // stores them.
 const CLAUDE_SLOTS = ['default', 'opus', 'sonnet', 'haiku'];
 const REASONING_EFFORTS = ['minimal', 'low', 'medium', 'high'];
+// The tools of the AI tools block in cc-switch's own order, each with the
+// module glyph it is drawn with; the tools on while the state holds no row
+// for them; and how many rows show before the list scrolls.
+const AI_TOOLS = [
+  ['claude', 'claude_code'], ['claude_desktop', 'claude_desktop'],
+  ['codex', 'codex'], ['gemini', 'gemini_cli'], ['grokbuild', 'grok_build'],
+  ['opencode', 'opencode'], ['openclaw', 'openclaw'], ['hermes', 'hermes_webui'],
+  ['pi', 'pi'], ['mcode', 'minimax_code'], ['kimi', 'kimi_code'],
+  ['dsh', 'dsh'], ['agy', 'agy'], ['omp', 'oh_my_pi'], ['copilot', 'copilot_cli'],
+  ['workbuddy', 'workbuddy'], ['codebuddy', 'codebuddy_code'], ['zcode', 'zcode'],
+  ['qoder', 'qoder_cli'],
+];
+const AI_TOOLS_ON_BY_DEFAULT = ['claude', 'codex', 'gemini', 'opencode'];
+const AI_TOOLS_ROWS_SHOWN = 8;
+// Every module glyph's markup by name, inlined by the loader like the words.
+const TOOL_ICONS = JSON.parse(document.getElementById('tool_icons').textContent);
 
 // The licence the client ships under and where its source is, by the edition
 // the state names; the programs the package carries, each with the key its
@@ -1467,7 +1483,7 @@ function drawAiEntry(card, state, hub, entry) {
   config.textContent = t('ui.configure');
   config.disabled = !isFree;
   config.onclick = () => openConfigDialog(staged, payload.models || [],
-    () => { if (isInUse) askAiUse(hub, entry, true); });
+    payload.endpoint || '', () => { if (isInUse) askAiUse(hub, entry, true); });
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.className = isInUse ? 'chip on' : 'chip';
@@ -3177,71 +3193,36 @@ function modelSelect(id, models, chosen, onPick) {
   return picker(id, options, value, onPick, false);
 }
 
-// Save keeps what each tool points with, and hands on to onSave, which
-// sends it at once when the gateway is in use.
-function openConfigDialog(staged, models, onSave) {
+// Save keeps every tool's row, on or off with its models, and hands on to
+// onSave, which sends them at once when the gateway is in use. A row off
+// keeps its models for the next time it is on.
+function openConfigDialog(staged, models, address, onSave) {
   const draft = JSON.parse(JSON.stringify(staged.tool_configs || {}));
-  for (const tool of ['claude', 'codex', 'gemini', 'opencode']) {
-    if (!draft[tool]) draft[tool] = {};
+  for (const [tool] of AI_TOOLS) {
+    const row = draft[tool] || (draft[tool] = {});
+    if (typeof row.is_enabled !== 'boolean') {
+      row.is_enabled = AI_TOOLS_ON_BY_DEFAULT.indexOf(tool) >= 0;
+    }
   }
   const overlay = document.createElement('div');
   overlay.className = 'overlay';
   const modal = document.createElement('div');
-  modal.className = 'card modal';
+  modal.className = 'card modal ai_modal';
   const heading = document.createElement('div');
-  heading.className = 'panel_title';
+  heading.className = 'ai_dialog_title';
   heading.textContent = t('ui.config_title');
+  const where = document.createElement('small');
+  where.textContent = address;
+  heading.appendChild(where);
   modal.appendChild(heading);
-
-  function field(labelText, control) {
-    const label = document.createElement('label');
-    label.textContent = labelText;
-    modal.appendChild(label);
-    modal.appendChild(control);
-  }
-  function toolTitle(text) {
-    const title = document.createElement('div');
-    title.className = 'title';
-    title.style.marginTop = '8px';
-    title.textContent = text;
-    modal.appendChild(title);
-  }
-
-  toolTitle(t('ui.tool_claude'));
-  const slotLabels = {
-    default: t('ui.slot_default'), opus: t('ui.slot_opus'),
-    sonnet: t('ui.slot_sonnet'), haiku: t('ui.slot_haiku'),
-  };
-  for (const slot of CLAUDE_SLOTS) {
-    field(slotLabels[slot], modelSelect('claude_' + slot, models,
-      draft.claude[slot] || '',
-      (value) => { draft.claude[slot] = value; }));
-  }
-
-  toolTitle(t('ui.tool_codex'));
-  field(t('ui.codex_model'), modelSelect('codex_model', models,
-    draft.codex.model || '', (value) => { draft.codex.model = value; }));
-  const effortOptions = [
-    { value: '', label: '(' + t('ui.gateway_default') + ')' }];
-  for (const level of REASONING_EFFORTS)
-    effortOptions.push({ value: level, label: level });
-  const effortValue = REASONING_EFFORTS.indexOf(
-    draft.codex.model_reasoning_effort) >= 0
-    ? draft.codex.model_reasoning_effort : '';
-  field(t('ui.codex_effort'), picker(
-    'codex_effort', effortOptions, effortValue,
-    (value) => { draft.codex.model_reasoning_effort = value; }, false));
-
-  toolTitle(t('ui.tool_gemini'));
-  field(t('ui.gemini_model'), modelSelect('gemini_model', models,
-    draft.gemini.model || '', (value) => { draft.gemini.model = value; }));
-
-  toolTitle(t('ui.tool_opencode'));
-  field(t('ui.opencode_model'), modelSelect('opencode_model', models,
-    draft.opencode.model || '', (value) => { draft.opencode.model = value; }));
+  modal.appendChild(aiToolsBlock(draft, models));
 
   const actions = document.createElement('div');
   actions.className = 'form_actions';
+  const cancel = document.createElement('button');
+  cancel.className = 'ghost';
+  cancel.textContent = t('ui.cancel');
+  cancel.onclick = () => { closeDialog(overlay); redraw(); };
   const save = document.createElement('button');
   save.textContent = t('ui.save');
   save.onclick = () => {
@@ -3250,12 +3231,8 @@ function openConfigDialog(staged, models, onSave) {
     redraw();
     onSave();
   };
-  const cancel = document.createElement('button');
-  cancel.className = 'ghost';
-  cancel.textContent = t('ui.cancel');
-  cancel.onclick = () => { closeDialog(overlay); redraw(); };
-  actions.appendChild(save);
   actions.appendChild(cancel);
+  actions.appendChild(save);
   modal.appendChild(actions);
 
   overlay.appendChild(modal);
@@ -3263,6 +3240,123 @@ function openConfigDialog(staged, models, onSave) {
     if (event.target === overlay) { closeDialog(overlay); redraw(); }
   };
   openDialog(overlay);
+  fitAiRows(modal.querySelector('.ai_list'));
+}
+
+// The AI tools block, the panel's account form block with one tab: its
+// title with All on and All off, then one row per tool, a switch, the
+// tool's glyph, its name and, while it is on, its pickers in two columns.
+function aiToolsBlock(draft, models) {
+  const block = document.createElement('div');
+  block.className = 'ai_block';
+  const head = document.createElement('div');
+  head.className = 'ai_head';
+  const title = document.createElement('div');
+  title.className = 'ai_title';
+  title.textContent = t('ui.ai_tools.coding_agent');
+  head.appendChild(title);
+  const list = document.createElement('div');
+  list.className = 'ai_list';
+  function fill() {
+    const scrolled = list.scrollTop;
+    list.replaceChildren(...AI_TOOLS.map(([tool, icon]) =>
+      aiToolRow(tool, icon, draft[tool], models, fill)));
+    fitAiRows(list);
+    list.scrollTop = scrolled;
+  }
+  for (const [word, isOn] of [['ui.ai_tools.all_on', true],
+    ['ui.ai_tools.all_off', false]]) {
+    const bulk = document.createElement('button');
+    bulk.type = 'button';
+    bulk.className = 'ghost';
+    bulk.textContent = t(word);
+    bulk.onclick = () => {
+      for (const [tool] of AI_TOOLS) draft[tool].is_enabled = isOn;
+      fill();
+    };
+    head.appendChild(bulk);
+  }
+  block.appendChild(head);
+  block.appendChild(list);
+  fill();
+  return block;
+}
+
+function aiToolRow(tool, icon, config, models, refill) {
+  const isOn = !!config.is_enabled;
+  const row = document.createElement('div');
+  row.className = isOn ? 'ai_row' : 'ai_row ai_off';
+  const flip = flagSwitch('', isOn, true, () => {
+    config.is_enabled = !isOn;
+    refill();
+  });
+  const name = document.createElement('div');
+  name.className = 'ai_name';
+  // The glyph is the mask of a box in the text's colour, so the row tints
+  // it and no markup is parsed into the page.
+  const glyph = document.createElement('span');
+  glyph.className = 'tool_icon';
+  const mask = 'url("data:image/svg+xml,'
+    + encodeURIComponent(TOOL_ICONS[icon] || TOOL_ICONS.generic || '') + '")';
+  glyph.style.setProperty('-webkit-mask-image', mask);
+  glyph.style.setProperty('mask-image', mask);
+  name.appendChild(glyph);
+  name.appendChild(document.createTextNode(t('ui.ai_tools.tool_' + tool)));
+  const cells = document.createElement('div');
+  cells.className = 'ai_cells';
+  if (isOn) {
+    for (const [label, control] of aiToolPickers(tool, config, models)) {
+      const cell = document.createElement('div');
+      cell.className = 'ai_cell';
+      const word = document.createElement('span');
+      word.textContent = label;
+      cell.appendChild(word);
+      cell.appendChild(control);
+      cells.appendChild(cell);
+    }
+  }
+  row.appendChild(flip);
+  row.appendChild(name);
+  row.appendChild(cells);
+  return row;
+}
+
+// One tool's pickers: Claude Code's four slots, Codex's model and effort,
+// DeepSeek Harness none, every other tool's model.
+function aiToolPickers(tool, config, models) {
+  const pick = (knob) => modelSelect('ai_' + tool + '_' + knob, models,
+    config[knob] || '', (value) => { config[knob] = value; });
+  if (tool === 'dsh') return [];
+  if (tool === 'claude') {
+    const slotLabels = {
+      default: t('ui.slot_default'), opus: t('ui.slot_opus'),
+      sonnet: t('ui.slot_sonnet'), haiku: t('ui.slot_haiku'),
+    };
+    return CLAUDE_SLOTS.map((slot) => [slotLabels[slot], pick(slot)]);
+  }
+  const pickers = [[t('ui.ai_tools.model'), pick('model')]];
+  if (tool === 'codex') {
+    const effortOptions = [
+      { value: '', label: '(' + t('ui.gateway_default') + ')' }];
+    for (const level of REASONING_EFFORTS)
+      effortOptions.push({ value: level, label: level });
+    const effortValue = REASONING_EFFORTS.indexOf(
+      config.model_reasoning_effort) >= 0 ? config.model_reasoning_effort : '';
+    pickers.push([t('ui.codex_effort'), picker(
+      'ai_codex_effort', effortOptions, effortValue,
+      (value) => { config.model_reasoning_effort = value; }, false)]);
+  }
+  return pickers;
+}
+
+// The list shows its first rows whole and scrolls past them.
+function fitAiRows(list) {
+  if (!list || !list.isConnected) return;
+  const rows = list.querySelectorAll('.ai_row');
+  list.style.maxHeight = '';
+  if (rows.length <= AI_TOOLS_ROWS_SHOWN) return;
+  const last = rows[AI_TOOLS_ROWS_SHOWN - 1];
+  list.style.maxHeight = (last.offsetTop + last.offsetHeight + 2) + 'px';
 }
 
 function openDialog(overlay) {

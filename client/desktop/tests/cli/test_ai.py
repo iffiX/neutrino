@@ -1,6 +1,7 @@
 """``nclient ai``: show and set against a scripted client.
 
-``show`` prints each tool's gateway address and whether it is the hub's;
+``show`` prints each tool's gateway address and whether it is the hub's,
+the hub's only for a tool whose row is on;
 ``set`` is the chip turned on at the exit hub, the hub named making it the
 exit first, waited for until the switch ends; a computer the agent is
 installed on is refused ``ai_tools_managed``.
@@ -19,6 +20,7 @@ def test_show_says_the_tools_are_their_own_while_off(running, capsys):
         "codex     -  its own",
         "gemini    -  its own",
         "opencode  -  its own",
+        "kimi      -  its own",
     ]
 
 
@@ -29,9 +31,9 @@ def test_show_names_the_forward_and_the_hub_while_on(running, capsys):
 
     assert ai.main_show() == 0
 
-    assert capsys.readouterr().out.splitlines()[0] == (
-        "claude    http://127.0.0.1:20001  the hub's (home)"
-    )
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "claude    http://127.0.0.1:20001  the hub's (home)"
+    assert lines[-1] == "kimi      -  its own"
 
 
 def test_show_says_a_managed_computer_is_set_from_the_panel(running, capsys):
@@ -53,7 +55,7 @@ def test_set_points_the_tools_at_the_gateway_and_says_where(running, capsys):
             "hub_id": "h1",
             "id": "ai",
             "is_enabled": True,
-            "tool_configs": {"claude": {"default": "m1"}},
+            "tool_configs": running.state["ai_tool_configs"],
         }
     ]
     assert (

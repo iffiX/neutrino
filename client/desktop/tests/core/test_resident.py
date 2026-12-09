@@ -421,7 +421,7 @@ class QuietSwitcher:
     def find_cli(self) -> str:
         return "/opt/neutrino/client/bin/cc-switch"
 
-    def is_active_for(self, app: str) -> bool:
+    def is_left_over(self) -> bool:
         return False
 
     def activate(

@@ -42,7 +42,6 @@ from neutrino_client.exceptions import ControlSocketUnavailableError, ShareAttac
 from neutrino_client.platforms.base import (
     ClientPlatform,
     ip_json_networks,
-    run_on_pty,
     run_quietly,
 )
 from neutrino_client.platforms.posix_terminal import PosixRawTerminal
@@ -305,25 +304,6 @@ class LinuxPlatform(ClientPlatform):
             OSError: When ``xdg-open`` cannot be started.
         """
         self.start_on_screen([XDG_OPEN, location])
-
-    def run_answering(
-        self, argv: list, *, prompt: str, answer: str, timeout_s: float
-    ) -> tuple:
-        """Run a program on a pseudo-terminal and answer one prompt.
-
-        Args:
-            argv: Argument vector.
-            prompt: The text the answer follows.
-            answer: The keystrokes to send, newline included.
-            timeout_s: How long the whole run may take.
-
-        Returns:
-            ``(returncode, output)``; 127 when the program could not start.
-
-        Raises:
-            PlatformUnsupportedError: Where this interpreter has no pty.
-        """
-        return run_on_pty(argv, prompt=prompt, answer=answer, timeout_s=timeout_s)
 
     def raw_terminal(self) -> PosixRawTerminal:
         """Standard input in raw mode."""

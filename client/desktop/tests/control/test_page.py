@@ -30,7 +30,12 @@ from neutrino_client.constants import (
     CLIENT_TRAY_FACES,
 )
 from neutrino_client.control import page
-from neutrino_client.services.ai import AI_CLAUDE_SLOTS, AI_REASONING_EFFORTS
+from neutrino_client.services.ai import (
+    AI_CLAUDE_SLOTS,
+    AI_REASONING_EFFORTS,
+    AI_TOOLS_ON_BY_DEFAULT,
+)
+from neutrino_client.services.switcher import SWITCHER_APPS
 
 PAGE_HTML = page.gui_asset("index.html")
 PAGE_CSS = page.gui_asset("style.css")
@@ -272,6 +277,7 @@ def test_every_key_the_page_asks_for_is_in_the_catalog():
     built |= {f"ui.theme_name.{theme}" for theme in CLIENT_THEMES}
     built |= {f"ui.app_source.{source}" for source in ("module", "declared", "manual")}
     built |= {f"ui.entry_kind.{kind}" for kind in ("web", "port")}
+    built |= {f"ui.ai_tools.tool_{tool}" for tool in SWITCHER_APPS}
 
     missing = (asked_keys() | built) - set(EN_WORDS)
 
@@ -634,6 +640,48 @@ def test_the_ai_knobs_mirror_the_clients_own():
     )
 
 
+def test_the_ai_tools_block_lists_the_switchers_tools_in_its_order():
+    """One row per tool of agent/ai_tools.md, "The tools", in cc-switch's order."""
+    listed = re.search(r"const AI_TOOLS = \[(.*?)\];\n", PAGE_JS, re.S).group(1)
+    assert re.findall(r"\['([a-z_]+)', '[a-z_]+'\]", listed) == list(SWITCHER_APPS)
+    assert (
+        "const AI_TOOLS_ON_BY_DEFAULT = %s;"
+        % str(list(AI_TOOLS_ON_BY_DEFAULT)).replace('"', "'")
+        in PAGE_JS
+    )
+    assert "const AI_TOOLS_ROWS_SHOWN = 8;" in PAGE_JS
+
+
+def test_every_tool_s_glyph_is_a_module_glyph_the_page_carries():
+    glyphs = page.tool_icons()
+    listed = re.search(r"const AI_TOOLS = \[(.*?)\];\n", PAGE_JS, re.S).group(1)
+    names = set(re.findall(r"\['[a-z_]+', '([a-z_]+)'\]", listed))
+    assert names - set(glyphs) == {"hermes_webui"}
+    assert "generic" in glyphs
+    assert '<script id="tool_icons" type="application/json">{}</script>' in PAGE_HTML
+    assert '"claude_code": "<svg' in page.control_page_html()
+
+
+def test_the_configure_dialog_is_the_ai_tools_block_with_cancel_and_save():
+    dialog = body_of("openConfigDialog")
+    assert "heading.className = 'ai_dialog_title';" in dialog
+    assert "panel_title" not in dialog
+    assert "where.textContent = address;" in dialog
+    assert "modal.appendChild(aiToolsBlock(draft, models));" in dialog
+    assert dialog.index("actions.appendChild(cancel);") < dialog.index(
+        "actions.appendChild(save);"
+    )
+    block = body_of("aiToolsBlock")
+    assert "t('ui.ai_tools.coding_agent')" in block
+    assert "['ui.ai_tools.all_on', true]" in block
+    assert "['ui.ai_tools.all_off', false]" in block
+    row = body_of("aiToolRow")
+    assert "if (isOn) {" in row
+    assert "t('ui.ai_tools.tool_' + tool)" in row
+    pickers = body_of("aiToolPickers")
+    assert "if (tool === 'dsh') return [];" in pickers
+
+
 def test_the_desktops_panel_only_connects():
     body = PAGE_JS.split("function drawDesktopEntry")[1].split("\n}")[0]
     assert "{ action: 'connect', hub_id: entry.hub_id, id: entry.id }" in body
@@ -673,11 +721,8 @@ def test_every_choice_the_page_offers_goes_through_the_one_picker():
     assert "createElement('select')" not in PAGE_JS
     for used in (
         "'mount_drive'",
-        "'codex_effort'",
-        "'codex_model'",
-        "'gemini_model'",
-        "'opencode_model'",
-        "'claude_' + slot",
+        "'ai_codex_effort'",
+        "'ai_' + tool + '_' + knob",
         "'language'",
         "'terminal_account'",
     ):

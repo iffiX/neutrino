@@ -353,3 +353,50 @@ a.about_link { color: var(--color-accent); text-decoration: none; cursor: pointe
 .picker_row:hover { background: color-mix(in srgb, var(--color-accent) 8%, transparent); }
 .picker_row.on { background: color-mix(in srgb, var(--color-accent) 14%, transparent);
                  color: var(--color-accent); }
+
+/* The AI page's Configure dialog: the panel's AI tools block with one tab.
+   The title as a card's, the gateway's address beside it in mono; the
+   block's title with All on and All off at its right; one row per tool, a
+   switch, the glyph and the name, and while it is on its pickers in two
+   aligned columns; eight rows, the rest scrolled inside the list's frame. */
+.modal.ai_modal { width: min(860px, calc(100vw - 40px)); gap: 14px; }
+.ai_dialog_title { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline;
+                   color: var(--color-text); font-weight: 600; }
+.ai_dialog_title small { color: var(--color-text-faint); font-weight: 400;
+                         font-family: var(--font-mono); font-size: 12px; }
+.ai_head { display: flex; gap: 2px; align-items: center; }
+.ai_title { margin-right: auto; color: var(--color-text); font-weight: 600; }
+.ai_head button.ghost { border-color: transparent; padding: 3px 8px;
+                        color: var(--color-text-faint); font-size: 12px; }
+.ai_head button.ghost:hover { color: var(--color-text); }
+.ai_list { margin-top: 10px; overflow-y: auto; overscroll-behavior: contain;
+           border: 1px solid var(--color-border); border-radius: 10px;
+           background: var(--color-bg); }
+.ai_row { display: grid; grid-template-columns: 34px 180px minmax(0, 1fr);
+          column-gap: 14px; align-items: start; padding: 10px 16px;
+          border-top: 1px solid var(--color-border); }
+.ai_row:first-child { border-top: none; }
+.ai_row.ai_off { padding-block: 8px; }
+.ai_row.ai_off .ai_cells { display: none; }
+.ai_row > button.switch { margin-top: 10px; }
+.ai_name { display: flex; gap: 10px; align-items: center; min-width: 0;
+           min-height: 20px; margin-top: 8px; font-size: 13.5px; font-weight: 500; }
+.ai_row.ai_off .ai_name { color: var(--color-text-faint); }
+.tool_icon { flex: none; width: 18px; height: 18px; background-color: currentColor;
+             -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+.ai_cells { display: grid; grid-template-columns: repeat(2, minmax(0, 270px));
+            gap: 8px 20px; min-height: 34px; }
+.ai_cell { display: grid; grid-template-columns: 104px minmax(0, 1fr);
+           align-items: center; }
+.ai_cell > span { color: var(--color-text-muted); font-size: 12px;
+                  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai_cell .picker_field { padding-block: 7px; }
+.ai_cell .picker_field > span:first-child { overflow: hidden; text-overflow: ellipsis;
+                                           white-space: nowrap; }
+@media (max-width: 760px) {
+  .ai_row { grid-template-columns: 34px minmax(0, 1fr); }
+  .ai_cells { grid-column: 2; grid-template-columns: minmax(0, 1fr); margin-top: 8px; }
+}
+@media (max-width: 520px) {
+  .ai_cell { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}

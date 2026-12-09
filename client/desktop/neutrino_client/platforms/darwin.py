@@ -44,7 +44,6 @@ from neutrino_client.platforms.base import (
     ClientPlatform,
     ifconfig_networks,
     read_share_credentials,
-    run_on_pty,
     run_quietly,
     share_parts,
 )
@@ -519,25 +518,6 @@ class DarwinPlatform(ClientPlatform):
     def easytier_log_dir(self) -> str:
         """``/Library/Logs/Neutrino/client``."""
         return CLIENT_LOG_DIR_DARWIN
-
-    def run_answering(
-        self, argv: list, *, prompt: str, answer: str, timeout_s: float
-    ) -> tuple:
-        """Run a program on a pseudo-terminal and answer one prompt.
-
-        Args:
-            argv: Argument vector.
-            prompt: The text the answer follows.
-            answer: The keystrokes to send, newline included.
-            timeout_s: How long the whole run may take.
-
-        Returns:
-            ``(returncode, output)``; 127 when the program could not start.
-
-        Raises:
-            PlatformUnsupportedError: Where this interpreter has no pty.
-        """
-        return run_on_pty(argv, prompt=prompt, answer=answer, timeout_s=timeout_s)
 
     def _link_place(self, location: str, volume: str) -> str:
         """Make a place a symbolic link to a volume, replacing an empty

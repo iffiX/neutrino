@@ -91,12 +91,6 @@ SE_FILE_OBJECT = 1
 DACL_SECURITY_INFORMATION = 0x00000004
 PROTECTED_DACL_SECURITY_INFORMATION = 0x80000000
 
-# Pseudo consoles. The attribute names the console for the process about
-# to start.
-PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE = 0x00020016
-# The three standard handles, as GetStdHandle and SetStdHandle name them.
-STD_HANDLE_NAMES = (0xFFFFFFF6, 0xFFFFFFF5, 0xFFFFFFF4)
-EXTENDED_STARTUPINFO_PRESENT = 0x00080000
 # Console modes a raw terminal sets and clears: keys as VT sequences in,
 # VT sequences drawn out, and no line editing, echo or Ctrl-C handling.
 STD_INPUT_HANDLE = 0xFFFFFFF6
@@ -378,12 +372,6 @@ class Overlapped(ctypes.Structure):
     ]
 
 
-class Coord(ctypes.Structure):
-    """A console size."""
-
-    _fields_ = [("X", ctypes.c_short), ("Y", ctypes.c_short)]
-
-
 class Point(ctypes.Structure):
     """A screen position."""
 
@@ -400,48 +388,6 @@ class Message(ctypes.Structure):
         ("lParam", ctypes.c_ssize_t),
         ("time", ctypes.c_uint),
         ("pt", Point),
-    ]
-
-
-class StartupInfo(ctypes.Structure):
-    """What a new process is started with."""
-
-    _fields_ = [
-        ("cb", ctypes.c_ulong),
-        ("lpReserved", ctypes.c_wchar_p),
-        ("lpDesktop", ctypes.c_wchar_p),
-        ("lpTitle", ctypes.c_wchar_p),
-        ("dwX", ctypes.c_ulong),
-        ("dwY", ctypes.c_ulong),
-        ("dwXSize", ctypes.c_ulong),
-        ("dwYSize", ctypes.c_ulong),
-        ("dwXCountChars", ctypes.c_ulong),
-        ("dwYCountChars", ctypes.c_ulong),
-        ("dwFillAttribute", ctypes.c_ulong),
-        ("dwFlags", ctypes.c_ulong),
-        ("wShowWindow", ctypes.c_ushort),
-        ("cbReserved2", ctypes.c_ushort),
-        ("lpReserved2", ctypes.c_void_p),
-        ("hStdInput", ctypes.c_void_p),
-        ("hStdOutput", ctypes.c_void_p),
-        ("hStdError", ctypes.c_void_p),
-    ]
-
-
-class StartupInfoEx(ctypes.Structure):
-    """A startup record with an attribute list, for the pseudo console."""
-
-    _fields_ = [("StartupInfo", StartupInfo), ("lpAttributeList", ctypes.c_void_p)]
-
-
-class ProcessInformation(ctypes.Structure):
-    """What a started process is known by."""
-
-    _fields_ = [
-        ("hProcess", ctypes.c_void_p),
-        ("hThread", ctypes.c_void_p),
-        ("dwProcessId", ctypes.c_ulong),
-        ("dwThreadId", ctypes.c_ulong),
     ]
 
 
@@ -666,12 +612,6 @@ class Win32Libraries:
         self.kernel32.GetModuleHandleW.restype = ctypes.c_void_p
         self.kernel32.GetUserDefaultUILanguage.restype = ctypes.c_ushort
         self.kernel32.GetUserDefaultUILanguage.argtypes = []
-        self.kernel32.CreatePipe.argtypes = [
-            ctypes.POINTER(ctypes.c_void_p),
-            ctypes.POINTER(ctypes.c_void_p),
-            ctypes.c_void_p,
-            ctypes.c_ulong,
-        ]
         self.kernel32.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
         self.kernel32.WaitForSingleObject.restype = DWORD
         self.kernel32.OpenProcess.restype = ctypes.c_void_p
@@ -680,11 +620,6 @@ class Win32Libraries:
             ctypes.c_void_p,
             ctypes.POINTER(DWORD),
         ]
-        self.kernel32.GetExitCodeProcess.argtypes = [
-            ctypes.c_void_p,
-            ctypes.POINTER(ctypes.c_ulong),
-        ]
-        self.kernel32.TerminateProcess.argtypes = [ctypes.c_void_p, ctypes.c_uint]
         self.kernel32.CreateJobObjectW.restype = ctypes.c_void_p
         self.kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
         self.kernel32.SetInformationJobObject.argtypes = [
@@ -705,22 +640,6 @@ class Win32Libraries:
             ctypes.c_void_p,
         ]
         self.kernel32.TerminateJobObject.argtypes = [ctypes.c_void_p, ctypes.c_uint]
-        self.kernel32.InitializeProcThreadAttributeList.argtypes = [
-            ctypes.c_void_p,
-            ctypes.c_ulong,
-            ctypes.c_ulong,
-            ctypes.POINTER(ctypes.c_size_t),
-        ]
-        self.kernel32.UpdateProcThreadAttribute.argtypes = [
-            ctypes.c_void_p,
-            ctypes.c_ulong,
-            ctypes.c_size_t,
-            ctypes.c_void_p,
-            ctypes.c_size_t,
-            ctypes.c_void_p,
-            ctypes.c_void_p,
-        ]
-        self.kernel32.DeleteProcThreadAttributeList.argtypes = [ctypes.c_void_p]
         self.kernel32.GetStdHandle.restype = ctypes.c_void_p
         self.kernel32.GetStdHandle.argtypes = [ctypes.c_ulong]
         self.kernel32.GetConsoleMode.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
@@ -732,31 +651,6 @@ class Win32Libraries:
             ctypes.c_void_p,
             ctypes.c_void_p,
         ]
-        self.kernel32.SetStdHandle.argtypes = [ctypes.c_ulong, ctypes.c_void_p]
-        self.kernel32.CreateProcessW.argtypes = [
-            ctypes.c_wchar_p,
-            ctypes.c_wchar_p,
-            ctypes.c_void_p,
-            ctypes.c_void_p,
-            ctypes.c_int,
-            ctypes.c_ulong,
-            ctypes.c_void_p,
-            ctypes.c_wchar_p,
-            ctypes.c_void_p,
-            ctypes.POINTER(ProcessInformation),
-        ]
-        # The pseudo console calls are absent before Windows 10 1809; the
-        # console runner checks for them before prototyping them.
-        if hasattr(self.kernel32, "CreatePseudoConsole"):
-            self.kernel32.CreatePseudoConsole.restype = ctypes.c_long
-            self.kernel32.CreatePseudoConsole.argtypes = [
-                Coord,
-                ctypes.c_void_p,
-                ctypes.c_void_p,
-                ctypes.c_ulong,
-                ctypes.POINTER(ctypes.c_void_p),
-            ]
-            self.kernel32.ClosePseudoConsole.argtypes = [ctypes.c_void_p]
 
     def _describe_advapi32(self) -> None:
         """Prototype the advapi32 calls."""

@@ -30,8 +30,10 @@ from neutrino_client.services.ai import (
     endpoint_port,
     local_base_url,
     resolved_configs,
+    rows_of,
 )
 from neutrino_client.services.store import ClientServiceStore
+from neutrino_client.services.switcher import SWITCHER_APPS
 from tests.conftest import SERVICES, discard
 
 
@@ -125,8 +127,8 @@ class FakeSwitcher:
         self.provider = "official"
         self.records = {}
 
-    def is_active_for(self, app):
-        return app in self.active_apps
+    def is_left_over(self):
+        return bool(self.active_apps)
 
     def is_installed(self):
         return self.has_cli
@@ -580,7 +582,7 @@ def test_the_toggle_of_a_previous_run_is_not_kept(subject, tmp_path):
 
 def test_leftovers_of_an_unclean_exit_are_put_back(subject):
     handler, _store, fake, _hub = subject
-    fake.active_apps = {"codex"}
+    fake.active_apps = {"store"}
 
     handler.clear_leftovers()
 
@@ -604,16 +606,6 @@ def test_an_adopt_record_alone_is_a_leftover(subject, tmp_path):
 
 def test_a_clean_machine_has_nothing_to_put_back(subject):
     handler, _store, fake, _hub = subject
-
-    handler.clear_leftovers()
-
-    assert fake.calls == []
-
-
-def test_a_machine_without_the_cli_is_not_asked(subject):
-    handler, _store, fake, _hub = subject
-    fake.has_cli = False
-    fake.active_apps = {"claude"}
 
     handler.clear_leftovers()
 
@@ -652,12 +644,49 @@ def test_tool_configs_are_cleaned_of_unknown_knobs():
         }
     )
 
-    assert cleaned == {
-        "claude": {"default": "m1"},
-        "codex": {"model": "m2"},
-        "gemini": {},
-        "opencode": {},
-    }
+    assert list(cleaned) == list(SWITCHER_APPS)
+    assert cleaned["claude"] == {"default": "m1"}
+    assert cleaned["codex"] == {"model": "m2"}
+    assert cleaned["gemini"] == {}
+    assert "vim" not in cleaned
+
+
+def test_a_row_keeps_its_switch_and_drops_one_that_is_no_switch():
+    cleaned = clean_tool_configs(
+        {
+            "kimi": {"is_enabled": True, "model": "k2"},
+            "codex": {"is_enabled": "yes", "model": "m2"},
+            "dsh": {"is_enabled": False, "model": "m9"},
+        }
+    )
+
+    assert cleaned["kimi"] == {"is_enabled": True, "model": "k2"}
+    assert cleaned["codex"] == {"model": "m2"}
+    assert cleaned["dsh"] == {"is_enabled": False}
+
+
+def test_four_tools_are_on_while_no_row_names_them_and_the_rest_off():
+    rows = rows_of({"kimi": {"is_enabled": True}, "claude": {"is_enabled": False}})
+
+    assert list(rows) == list(SWITCHER_APPS)
+    on = [tool for tool, row in rows.items() if row["is_enabled"]]
+    assert on == ["codex", "gemini", "opencode", "kimi"]
+
+
+def test_only_the_tools_that_are_on_are_handed_to_the_switcher():
+    resolved = resolved_configs(
+        {"model": "m1"},
+        {
+            "codex": {"is_enabled": False, "model": "m3"},
+            "copilot": {"is_enabled": True},
+            "dsh": {"is_enabled": True},
+        },
+        ["m1", "m2"],
+    )
+
+    assert list(resolved) == ["claude", "gemini", "opencode", "dsh", "copilot"]
+    assert resolved["copilot"] == {"model": "m1"}
+    assert resolved["dsh"] == {"models": ["m1", "m2"]}
 
 
 def test_resolved_configs_fill_every_unchosen_model():
@@ -765,7 +794,7 @@ def test_leftovers_are_put_back_while_the_agent_is_installed(subject):
     handler, _store, fake, hub = subject
     hub.has_agent = True
     handler.check_gate()
-    fake.active_apps = {"claude"}
+    fake.active_apps = {"store"}
 
     handler.clear_leftovers()
 
@@ -798,3 +827,31 @@ def test_each_tool_is_given_the_entry_s_lengths_and_a_new_length_reaches_it(subj
     )
 
     assert fake.lengths == [lengths, changed]
+
+
+def test_deepseek_harness_is_handed_every_model_the_entry_lists(subject):
+    handler, _store, fake, _hub = subject
+
+    handler.act(
+        entries=[ENTRY],
+        body={"is_enabled": True, "tool_configs": {"dsh": {"is_enabled": True}}},
+    )
+
+    (call,) = activations(fake)
+    assert call[3]["dsh"] == {"models": ["m1", "m2", "m3"]}
+    assert set(call[3]) == {"claude", "codex", "gemini", "opencode", "dsh"}
+
+
+def test_the_state_shows_every_tool_s_row_with_its_switch(subject):
+    handler, _store, _fake, _hub = subject
+
+    handler.act(
+        entries=[ENTRY],
+        body={"is_enabled": False, "tool_configs": {"codex": {"is_enabled": False}}},
+    )
+
+    rows = handler.state()["ai_tool_configs"]
+    assert list(rows) == list(SWITCHER_APPS)
+    assert rows["codex"] == {"is_enabled": False}
+    assert rows["claude"]["is_enabled"] is True
+    assert rows["qoder"]["is_enabled"] is False

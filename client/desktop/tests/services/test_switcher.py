@@ -1,365 +1,113 @@
-"""Finding cc-switch and handing it what the person already had.
+"""The switcher's steps on this person's home; the agent runs the same steps.
 
-The carried CLI wins over one on the path; every file operation is the
-standard library's own on this person's home, with no step-down anywhere.
-cc-switch itself is scripted below as a small store: what it answers, and
-every call the switcher made, in order. OpenCode's provider goes in whole
-as ``--config`` beside the person's own, under cc-switch's name
-``open-code``, and its ``.config`` made for the switch goes again. Its
-top-level ``model`` names the hub's model when the file names none, follows
-a changed model while it is the one written, and the person's own stays; a
+What these pin: the order of the adoption and the switch (the store's two settings once, list, MCP import, the common snippet
+extracted and set, add, use); a snippet already set is never replaced; the
+provider current before is recorded once and the record never holds the
+key; a tool whose record carries the wanted settings is not run; Codex's
+effort is settled after the switch; Claude Code's file must name the hub;
+each tool is switched on its own, a tool that fails is put back and the
+others stay switched, and a tool whose row is off is switched back
+alone; switching back returns to the provider before, deletes the hub's
+entry with ``--yes`` and takes away a file cc-switch made; a hub provider
+still current with nothing to go to is forgotten; Kimi Code's file is put
+back before its delete; Copilot CLI's default model is ``neutrino/<model>``
+and CodeBuddy Code's ``neutrino``; every one of the nineteen tools is
+switched on and back alone to the files it had; a delete that did not take
+is a refusal carrying the console's words; the records are kept under the
+client's configuration and never in the home.
+A tool with no directory gets one made, its files written,
+and both taken away again on the switch back; every file a switch may write
+comes back byte for byte; Codex's and Gemini's files must name the hub; a
+switch back that cannot run cc-switch is a refusal that keeps the records
+and the files. OpenCode's provider goes in whole as ``--config`` beside the
+person's own, with no adoption step but the list, and its ``~/.config``
+made for the switch is taken away again. OpenCode's top-level ``model``
+names the hub's model when the file names none, follows a changed model
+while it is the one written, and a ``model`` of the person's own stays; a
 record without the wanted ``model`` is switched once more, and the switch
 back takes away OpenCode's migration backup holding the hub's provider.
-Codex, Claude Code and OpenCode get their model's length as the agent gives
-it, OpenCode's ``limit`` as ``{context, output}`` with no ``input`` and
-``output`` never more than half of ``context``, and a changed length or a
-record without it switches the tool again.
+Codex is given its model's one number as ``model_context_window`` and Claude
+Code the smallest one number of its slots that name no ``claude-`` model as
+``CLAUDE_CODE_MAX_CONTEXT_TOKENS``, none while every slot names one, and
+OpenCode its model's ``limit`` ``{context, output}`` inside ``--config``
+with no ``input``, ``output`` never more than half of ``context`` and the
+smaller of 32000 and half of ``context`` where the model states none, each
+read back from its file; a changed length switches the tool again, a record
+whose ``added`` lacks the lengths is switched once more, and no length is
+left after the switch back. DeepSeek Harness's provider goes in whole with
+every served model and its ``limit``. The client runs only the carried
+program, as this person, on its own store unless the tool was switched
+before the store existed; a kept file's bytes survive the round trip.
 """
 
 import json
 import os
-import subprocess
+import stat
 
 import pytest
 
-import neutrino_client.bundled as bundled
-from neutrino_client.services import switcher
+from neutrino_client.exceptions import ToolSwitchError
+from neutrino_client.services import switcher as switcher_module
+from neutrino_client.services.switcher import (
+    SWITCHER_APPS,
+    ClientToolSwitcher,
+    app_dir,
+    merge_toml_top_level,
+    opencode_limit,
+    tool_window,
+    with_default_model,
+    without_own_keys,
+)
+from tests.services.fake_cc_switch import FakeCcSwitch, FakeSession
 
-# The lookup itself, for the tests of the lookup.
-REAL_FIND_CLI = switcher.find_cli
+HUB = "http://192.168.10.1:8317"
+KEY = "device-key"  # scan: allow
+CONFIGS = {
+    "claude": {"default": "m1", "opus": "mo"},
+    "codex": {"model": "m2", "model_reasoning_effort": "high"},
+    "gemini": {"model": "m3"},
+    "opencode": {"model": "m4"},
+}
+SETTINGS = "/home/ann/.claude/settings.json"
+OPENCODE = "/home/ann/.config/opencode/opencode.json"
 
 
-@pytest.fixture(autouse=True)
-def _own_platform(monkeypatch):
-    from tests.conftest import FakeClientPlatform
+def switcher_for(tmp_path, cc_switch, files=None):
+    session = FakeSession(cc_switch, files=files)
+    switcher = ClientToolSwitcher(
+        session=session, record_dir=str(tmp_path / "ai_tools" / "ann")
+    )
+    return switcher, session
 
-    monkeypatch.setattr(switcher, "_PLATFORM", FakeClientPlatform())
-    # The delete runs the binary on a terminal rather than through _run, so
-    # a machine with no cc-switch at all still has one to name; the tests
-    # of the lookup itself patch what it reads.
-    monkeypatch.setattr(
-        switcher, "find_cli", lambda: "/opt/neutrino/client/bin/cc-switch"
+
+def activate(switcher, configs=CONFIGS, key=KEY):
+    return switcher.activate(base_url=HUB, api_key=key, tool_configs=configs)
+
+
+def test_a_tool_is_adopted_once_and_the_hub_added_with_its_snippet(tmp_path):
+    cc_switch = FakeCcSwitch(extracted='{"hooks": {"x": 1}, "model": "own"}')
+    switcher, session = switcher_for(
+        tmp_path, cc_switch, {SETTINGS: '{"env": {}, "hooks": {"x": 1}}'}
     )
 
+    assert activate(switcher) == ["claude", "codex", "gemini", "opencode"]
 
-def wire(monkeypatch, cli):
-    """Script cc-switch, and let the platform's answered delete take effect."""
-    monkeypatch.setattr(switcher, "_run", cli)
-
-    def delete(argv):
-        app = APPS_BY_CC_SWITCH_NAME.get(argv[2], argv[2])
-        cli.providers[app].discard(argv[-1])
-        if app in switcher.SWITCHER_ADDITIVE_APPS:
-            cli.take_out(app, argv[-1])
-
-    switcher._PLATFORM.on_answer = delete
-    return switcher._PLATFORM
-
-
-def test_the_carried_cli_wins_over_the_path(monkeypatch):
-    monkeypatch.setattr(switcher, "find_cli", REAL_FIND_CLI)
-    monkeypatch.setattr(
-        bundled, "cc_switch_path", lambda: "/opt/neutrino/client/bin/cc-switch"
-    )
-    monkeypatch.setattr(switcher.shutil, "which", lambda name: "/usr/bin/cc-switch")
-
-    assert switcher.find_cli() == "/opt/neutrino/client/bin/cc-switch"
-
-
-def test_the_path_answers_when_the_bundle_is_absent(monkeypatch):
-    monkeypatch.setattr(switcher, "find_cli", REAL_FIND_CLI)
-    monkeypatch.setattr(bundled, "cc_switch_path", lambda: "")
-    monkeypatch.setattr(switcher.shutil, "which", lambda name: "/usr/bin/cc-switch")
-
-    assert switcher.find_cli() == "/usr/bin/cc-switch"
-    assert switcher.is_installed() is True
-
-
-def test_no_cli_when_nothing_is_installed(monkeypatch):
-    monkeypatch.setattr(switcher, "find_cli", REAL_FIND_CLI)
-    monkeypatch.setattr(bundled, "cc_switch_path", lambda: "")
-    monkeypatch.setattr(switcher.shutil, "which", lambda name: None)
-
-    assert switcher.find_cli() is None
-    assert switcher.is_installed() is False
-
-
-def test_the_cli_runs_as_this_person_with_no_step_down(monkeypatch):
-    monkeypatch.setattr(switcher, "find_cli", REAL_FIND_CLI)
-    monkeypatch.setattr(bundled, "cc_switch_path", lambda: "/opt/cc-switch")
-    recorded = []
-
-    def record(command, **kwargs):
-        recorded.append(list(command))
-        return subprocess.CompletedProcess(command, 0, stdout="ok", stderr="")
-
-    monkeypatch.setattr(switcher.subprocess, "run", record)
-
-    assert switcher._run(["provider", "current"], "claude") == "ok"
-
-    assert recorded == [["/opt/cc-switch", "--app", "claude", "provider", "current"]]
-    assert not any("runuser" in command for command in recorded)
-
-
-def test_the_cli_runs_quietly_and_is_read_as_utf8(monkeypatch):
-    """Its tables are UTF-8 whatever the console's code page is."""
-    monkeypatch.setattr(bundled, "cc_switch_path", lambda: "/opt/cc-switch")
-    seen = {}
-
-    def record(command, **kwargs):
-        seen.update(kwargs)
-        return subprocess.CompletedProcess(command, 0, stdout="ok", stderr="")
-
-    monkeypatch.setattr(switcher, "run_quietly", record)
-
-    switcher._run(["provider", "list"], "claude")
-
-    assert seen == {"timeout_s": switcher.COMMAND_TIMEOUT_S, "encoding": "utf-8"}
-
-
-def test_a_refusing_cli_is_the_commands_own_error(monkeypatch):
-    monkeypatch.setattr(bundled, "cc_switch_path", lambda: "/opt/cc-switch")
-    monkeypatch.setattr(
-        switcher.subprocess,
-        "run",
-        lambda command, **kwargs: subprocess.CompletedProcess(
-            command, 1, stdout="", stderr="no store"
-        ),
-    )
-
-    with pytest.raises(subprocess.CalledProcessError) as caught:
-        switcher._run(["use", "x"], "claude")
-    assert caught.value.returncode == 1
-    assert caught.value.stderr == "no store"
-    assert switcher._run(["use", "x"], "claude", is_checked=False) == ""
-
-
-def test_a_refusing_cli_reaches_the_page_as_its_words(tmp_path, monkeypatch):
-    home_file(tmp_path, ".claude/settings.json", "{}")
-
-    def refuse(arguments, app, *, is_checked=True):
-        if is_checked:
-            raise subprocess.CalledProcessError(1, ["cc-switch"], stderr="no store")
-        return ""
-
-    monkeypatch.setattr(switcher, "_run", refuse)
-
-    with pytest.raises(switcher.ToolSwitchError) as caught:
-        switcher._point_at_hub("claude", "http://hub", "k", {"default": "m1"})
-    assert str(caught.value) == "no store"
-
-
-def flag_values(arguments) -> dict:
-    """The ``--flag=value`` pairs of a provider add, as a dict."""
-    return {
-        flag: value
-        for flag, value in (
-            argument.split("=", 1) for argument in arguments if "=" in argument
-        )
-    }
-
-
-# Each tool by cc-switch's own name for it.
-APPS_BY_CC_SWITCH_NAME = {"open-code": "opencode"}
-OPENCODE = ".config/opencode/opencode.json"
-
-
-class Cli:
-    """cc-switch, scripted: a store per app, and every call made.
-
-    OpenCode is additive as in cc-switch 5.10.4: no provider is current,
-    ``provider add`` takes the provider whole as ``--config`` and writes it
-    into the live file beside what is there, each model's ``limit.input``
-    dropped, and the delete takes it out.
-    """
-
-    HEADER = "Common Config Snippet\n=====\nApp: {app}\n"
-
-    def __init__(self, *, current="default", extracted="", writes_claude=True):
-        self.calls = []
-        self.current = {
-            app: "" if app in switcher.SWITCHER_ADDITIVE_APPS else current
-            for app in switcher.SWITCHER_APPS
-        }
-        self.snippet = {app: "" for app in switcher.SWITCHER_APPS}
-        self.providers = {
-            app: {self.current[app]} if self.current[app] else set()
-            for app in switcher.SWITCHER_APPS
-        }
-        self.extracted = extracted
-        self.writes_claude = writes_claude
-        self.added = {}
-        self.refusals = {}
-        # The keys of a model's ``limit`` the live file loses at an add.
-        self.dropped_limit_keys = ("input",)
-
-    def __call__(self, arguments, app, *, is_checked=True):
-        key = tuple(arguments)
-        self.calls.append((app, key))
-        for prefix, error in self.refusals.items():
-            if key[: len(prefix)] == prefix:
-                if is_checked:
-                    raise error
-                return ""
-        if app in switcher.SWITCHER_ADDITIVE_APPS:
-            return self._additive(key, app, is_checked)
-        if key[:2] == ("provider", "list"):
-            rows = ["│   ┆ ID ┆ Name ┆ API URL │"]
-            for identifier in sorted(self.providers[app]):
-                mark = "✓" if identifier == self.current[app] else " "
-                rows.append(f"│ {mark} ┆ {identifier} ┆ {identifier} ┆ N/A │")
-            return "\n".join(rows) + "\n"
-        if key[:2] == ("provider", "current"):
-            if self.current[app]:
-                return f"Current Provider\n  ID:       {self.current[app]}\n  App:     {app}\n"
-            return "Error: Current provider '' not found\n"
-        if key[:2] == ("provider", "add"):
-            self.providers[app].add(key[key.index("--id") + 1])
-            self.added[app] = key
-            return "added"
-        if key[:1] == ("use",):
-            self.current[app] = key[1]
-            # Like cc-switch 5.10.4: a tool's files are written only into a
-            # directory that is there, and a switch back re-writes the live
-            # file in its own layout.
-            folder = switcher._home_path(switcher.SWITCHER_APP_DIRS[app])
-            if not os.path.isdir(folder):
-                return "Live sync skipped: client not initialized"
-            if key[1] != switcher.SWITCHER_PROVIDER_ID:
-                live = switcher._home_path(switcher.SWITCHER_APP_FILES[app])
-                if os.path.isfile(live):
-                    text = open(live, encoding="utf-8").read()
-                    switcher._write_text(
-                        switcher.SWITCHER_APP_FILES[app], text.replace(" ", "")
-                    )
-                return ""
-            if not self.writes_claude and app == "claude":
-                return ""
-            given = flag_values(self.added.get(app, ()))
-            if app == "claude":
-                env = {
-                    "ANTHROPIC_BASE_URL": given["--base-url"],
-                    "ANTHROPIC_AUTH_TOKEN": given["--api-key"],
-                }
-                if "--model" in given:
-                    env["ANTHROPIC_MODEL"] = given["--model"]
-                switcher._write_text(".claude/settings.json", json.dumps({"env": env}))
-            elif app == "codex":
-                switcher._write_text(
-                    ".codex/config.toml",
-                    f'model_provider = "custom"\nbase_url = "{given["--base-url"]}"\n',
-                )
-                switcher._write_text(
-                    ".codex/auth.json",
-                    json.dumps({"OPENAI_API_KEY": given["--api-key"]}),
-                )
-            else:
-                switcher._write_text(
-                    ".gemini/.env",
-                    f"GEMINI_API_KEY={given['--api-key']}\n"
-                    f"GOOGLE_GEMINI_BASE_URL={given['--base-url']}",
-                )
-                switcher._write_text(".gemini/settings.json", "{}")
-            return ""
-        if key[:2] == ("provider", "delete"):
-            self.providers[app].discard(key[2])
-            return ""
-        if key[:3] == ("config", "common", "show"):
-            return self.HEADER.format(app=app) + self.snippet[app]
-        if key[:3] == ("config", "common", "extract"):
-            return self.extracted
-        if key[:3] == ("config", "common", "set"):
-            self.snippet[app] = open(key[4], encoding="utf-8").read()
-            return ""
-        return ""
-
-    def _additive(self, key, app, is_checked):
-        """One call for OpenCode: the hub's provider added to the live file."""
-        if key[:2] == ("provider", "list"):
-            rows = ["│   ┆ ID ┆ Name ┆ API URL │"]
-            for identifier in sorted(self.providers[app]):
-                rows.append(f"│   ┆ {identifier} ┆ {identifier} ┆ N/A │")
-            return "\n".join(rows) + "\n"
-        if key[:2] == ("provider", "current"):
-            if is_checked:
-                raise subprocess.CalledProcessError(
-                    1, ["cc-switch"], stderr="Error: Current provider '' not found"
-                )
-            return ""
-        if key[:2] == ("provider", "add"):
-            given = flag_values(key)
-            if "--config" not in given:
-                raise subprocess.CalledProcessError(
-                    1,
-                    ["cc-switch"],
-                    stderr="Error: provider add for opencode requires raw config",
-                )
-            identifier = key[key.index("--id") + 1]
-            try:
-                document = json.loads(switcher._read_text(OPENCODE) or "{}")
-            except ValueError:
-                raise subprocess.CalledProcessError(
-                    1, ["cc-switch"], stderr="Error: JSON parse error"
-                )
-            provider = json.loads(given["--config"])
-            for entry in (provider.get("models") or {}).values():
-                for dropped in self.dropped_limit_keys:
-                    entry.get("limit", {}).pop(dropped, None)
-            document.setdefault("provider", {})[identifier] = provider
-            switcher._write_text(OPENCODE, json.dumps(document, indent=2))
-            self.providers[app].add(identifier)
-            self.added[app] = key
-            return "added"
-        if key[:1] == ("use",):
-            return f"Added provider '{key[1]}' to opencode config"
-        return ""
-
-    def take_out(self, app, identifier):
-        """The answered delete of OpenCode's provider, out of the live file."""
-        if os.path.isfile(switcher._home_path(OPENCODE)):
-            document = json.loads(switcher._read_text(OPENCODE))
-            document.get("provider", {}).pop(identifier, None)
-            switcher._write_text(OPENCODE, json.dumps(document, indent=2))
-
-    def made(self, app):
-        """The verbs called for one app, in order."""
-        return [
-            " ".join(key[:3] if key[:1] == ("config",) else key[:2])
-            for made_app, key in self.calls
-            if made_app == app
-        ]
-
-
-def home_file(tmp_path, relative, text):
-    path = tmp_path / "home" / relative
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
-    return path
-
-
-def test_a_tool_is_adopted_once_and_the_hub_added_with_its_snippet(
-    tmp_path, monkeypatch
-):
-    home_file(tmp_path, ".claude/settings.json", '{"env": {}, "hooks": {"x": 1}}')
-    cli = Cli(extracted='{"hooks": {"x": 1}}')
-    wire(monkeypatch, cli)
-
-    switcher._point_at_hub("claude", "http://hub", "k", {"default": "m1", "opus": "mo"})
-
-    assert cli.made("claude") == [
+    assert cc_switch.made("claude") == [
+        "settings set",
+        "settings set",
         "provider list",
         "mcp import",
         "config common show",
         "config common extract",
         "config common set",
-        "provider current",
         "provider list",
         "config common show",
         "provider add",
         "use neutrino",
     ]
-    assert cli.snippet["claude"] == '{\n  "hooks": {\n    "x": 1\n  }\n}'
-    added = cli.added["claude"]
+    assert cc_switch.settings == {"language": "en", "qoder-edition": "global"}
+    assert cc_switch.snippet["claude"] == '{\n  "hooks": {\n    "x": 1\n  }\n}'
+    added = cc_switch.added["claude"]
     assert added[:6] == (
         "provider",
         "add",
@@ -368,1012 +116,1213 @@ def test_a_tool_is_adopted_once_and_the_hub_added_with_its_snippet(
         "--name",
         "Neutrino Hub",
     )
-    assert added[6:10] == (
-        "--base-url=http://hub",
-        "--api-key=k",
-        "--model=m1",
-        "--opus-model=mo",
+    assert "--base-url=" + HUB in added and "--api-key=" + KEY in added
+    assert "--model=m1" in added and "--opus-model=mo" in added
+    assert "--common-config" in added
+    assert session.payload_path() not in session.files
+
+
+def test_codex_is_given_the_versioned_path_and_its_effort_after_the_switch(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+
+    activate(switcher)
+
+    assert "--base-url=" + HUB + "/v1" in cc_switch.added["codex"]
+    toml = session.files["/home/ann/.codex/config.toml"]
+    assert toml.startswith('model_reasoning_effort = "high"\n')
+
+
+def test_a_snippet_already_set_is_never_replaced(tmp_path):
+    cc_switch = FakeCcSwitch(extracted='{"hooks": {}}')
+    cc_switch.snippet["claude"] = '{"own": true}'
+    switcher, _session = switcher_for(tmp_path, cc_switch, {SETTINGS: "{}"})
+
+    activate(switcher)
+
+    assert cc_switch.snippet["claude"] == '{"own": true}'
+    assert "config common extract" not in cc_switch.made("claude")
+
+
+def test_the_record_keeps_what_was_before_and_never_the_key(tmp_path):
+    cc_switch = FakeCcSwitch(current="mine")
+    switcher, _session = switcher_for(tmp_path, cc_switch, {SETTINGS: "{}"})
+
+    activate(switcher)
+
+    path = tmp_path / "ai_tools" / "ann" / "claude.json"
+    record = json.loads(path.read_text())
+    assert record["is_present"] is True
+    assert record["previous"] == "mine"
+    assert KEY not in path.read_text()
+    assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+    assert (
+        json.loads((tmp_path / "ai_tools" / "ann" / "codex.json").read_text())[
+            "is_present"
+        ]
+        is False
     )
-    assert added[-1] == "--common-config"
-    assert cli.current["claude"] == "neutrino"
 
 
-def test_codex_is_pointed_at_the_versioned_path_the_responses_api_lives_under(
-    monkeypatch, tmp_path
-):
-    """Codex appends /responses itself; only /v1/responses exists on the hub."""
-    home_file(tmp_path, ".claude/settings.json", '{"env": {}}')
-    cli = Cli()
-    wire(monkeypatch, cli)
+def test_a_tool_whose_record_carries_the_settings_is_not_switched_again(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, _session = switcher_for(tmp_path, cc_switch)
+    activate(switcher)
+    cc_switch.calls.clear()
 
-    switcher.activate(base_url="http://hub:8317", api_key="k", tool_configs={})
-
-    for app, added in cli.added.items():
-        given = flag_values(added)
-        endpoint = (
-            json.loads(given["--config"])["options"]["baseURL"]
-            if app == "opencode"
-            else given["--base-url"]
-        )
-        assert endpoint == (
-            "http://hub:8317/v1" if app in ("codex", "opencode") else "http://hub:8317"
-        ), app
-
-
-def test_a_snippet_the_person_set_is_never_replaced(tmp_path, monkeypatch):
-    home_file(tmp_path, ".claude/settings.json", "{}")
-    cli = Cli(extracted='{"hooks": {"theirs": 1}}')
-    cli.snippet["claude"] = '{"permissions": {"allow": ["Bash"]}}'
-    monkeypatch.setattr(switcher, "_run", cli)
-
-    switcher._point_at_hub("claude", "http://hub", "k", {})
-
-    verbs = cli.made("claude")
-    assert "config common extract" not in verbs
-    assert "config common set" not in verbs
-    assert cli.snippet["claude"] == '{"permissions": {"allow": ["Bash"]}}'
-    assert cli.added["claude"][-1] == "--common-config"
-
-
-def test_a_tool_with_no_snippet_and_nothing_to_extract_gets_no_flag(
-    tmp_path, monkeypatch
-):
-    home_file(tmp_path, ".gemini/.env", "GEMINI_MODEL=old\n")
-    cli = Cli(extracted='{"GEMINI_MODEL": "old"}')
-    monkeypatch.setattr(switcher, "_run", cli)
-
-    switcher._point_at_hub("gemini", "http://hub", "k", {"model": "g1"})
-
-    assert cli.snippet["gemini"] == ""
-    assert "--common-config" not in cli.added["gemini"]
-    assert cli.added["gemini"][-1] == "--model=g1"
-
-
-def test_a_tool_without_a_file_is_not_adopted_and_is_remembered_as_such(
-    tmp_path, monkeypatch
-):
-    cli = Cli(current="")
-    monkeypatch.setattr(switcher, "_run", cli)
-
-    switcher._point_at_hub("codex", "http://hub", "secret-key-value", {"model": "c1"})
-
-    assert "mcp import" not in cli.made("codex")
-    record = switcher._read_record("codex")
-    assert (record["is_present"], record["previous"]) == (False, "")
-    assert record["added"]["flags"] == ["--model=c1"]
-    assert "secret-key-value" not in json.dumps(record)
-
-
-def test_the_provider_that_was_current_is_recorded_once(tmp_path, monkeypatch):
-    home_file(tmp_path, ".claude/settings.json", "{}")
-    cli = Cli(current="deepseek")
-    platform = wire(monkeypatch, cli)
-
-    switcher._point_at_hub("claude", "http://hub", "k", {"default": "m1"})
-    record = switcher._read_record("claude")
-    assert (record["is_present"], record["previous"]) == (True, "deepseek")
-    assert platform.answered == []
-
-    # Applied again with nothing changed: cc-switch is asked what is
-    # current and nothing else; nothing is adopted twice.
-    cli.calls.clear()
-    switcher._point_at_hub("claude", "http://hub", "k", {"default": "m1"})
-    assert cli.made("claude") == ["provider current"]
-    assert platform.answered == []
-
-    # Applied again with a change: the record stands, and the hub's entry
-    # is switched away from and deleted before being added afresh.
-    switcher._point_at_hub("claude", "http://hub", "k", {"default": "m2"})
-    assert switcher._read_record("claude")["previous"] == "deepseek"
-    assert ("claude", ("use", "deepseek")) in cli.calls
-    argv, prompt, answer = platform.answered[0]
-    assert argv[1:] == ["--app", "claude", "provider", "delete", "neutrino"]
-    assert (prompt, answer) == ("(y/N)", "y\n")
-    assert cli.current["claude"] == "neutrino"
-
-
-def test_codex_effort_is_settled_after_the_switch_only_when_chosen(
-    tmp_path, monkeypatch
-):
-    config = home_file(
-        tmp_path, ".codex/config.toml", 'model = "c1"\n[mcp_servers.m]\ncommand = "c"\n'
-    )
-    wire(monkeypatch, Cli())
-
-    switcher._point_at_hub(
-        "codex", "http://hub", "k", {"model": "c1", "model_reasoning_effort": "low"}
-    )
-    assert config.read_text().splitlines()[0] == 'model_reasoning_effort = "low"'
-    assert 'base_url = "http://hub/v1"' in config.read_text()
-
-    switcher._point_at_hub("codex", "http://hub", "k", {"model": "c1"})
-    assert "model_reasoning_effort" not in config.read_text()
-
-
-def test_claude_must_end_up_naming_the_hub(tmp_path, monkeypatch):
-    home_file(tmp_path, ".claude/settings.json", "{}")
-    monkeypatch.setattr(switcher, "_run", Cli(writes_claude=False))
-
-    with pytest.raises(switcher.ToolSwitchError) as caught:
-        switcher._point_at_hub("claude", "http://hub", "k", {"default": "m1"})
-    assert "did not take" in str(caught.value)
-
-
-def test_deactivation_switches_back_and_deletes_the_hubs_entry(tmp_path, monkeypatch):
-    home_file(tmp_path, ".claude/settings.json", "{}")
-    cli = Cli(current="deepseek")
-    platform = wire(monkeypatch, cli)
-    switcher._point_at_hub("claude", "http://hub", "k", {"default": "m1"})
-    cli.calls.clear()
-
-    previous = switcher._point_away("claude")
-
-    assert previous == "deepseek"
-    assert cli.made("claude") == [
-        "provider list",
-        "provider current",
-        "use deepseek",
-        "provider list",
+    assert activate(switcher) == []
+    assert not [
+        call
+        for call in cc_switch.calls
+        if call[2][:1] == ("provider",) and call[2][1] in ("add", "delete")
     ]
-    assert platform.answered[-1][0][-2:] == ["delete", "neutrino"]
-    assert "neutrino" not in cli.providers["claude"]
-    assert switcher._read_record("claude") is None
-    assert (tmp_path / "home" / ".claude" / "settings.json").is_file()
+    assert activate(switcher, key="another") == [
+        "claude",
+        "codex",
+        "gemini",
+        "opencode",
+    ]
 
 
-def test_a_file_cc_switch_made_is_taken_away_again(tmp_path, monkeypatch):
-    cli = Cli(current="")
-    platform = wire(monkeypatch, cli)
-    switcher._point_at_hub("gemini", "http://hub", "k", {})
-    made = home_file(tmp_path, ".gemini/.env", "GEMINI_API_KEY=k\n")
-    cli.calls.clear()
+def test_a_changed_model_is_switched_again_without_a_new_adoption(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, _session = switcher_for(tmp_path, cc_switch)
+    activate(switcher)
+    cc_switch.calls.clear()
 
-    assert switcher._point_away("gemini") == "gemini-official"
-    assert not made.exists()
-    assert platform.answered[-1][0][-2:] == ["delete", "neutrino"]
-    assert ("gemini", ("use", "gemini-official")) in cli.calls
+    activate(switcher, {**CONFIGS, "claude": {"default": "m9"}})
 
-
-def test_deactivation_with_no_record_still_takes_the_entry_out(monkeypatch):
-    cli = Cli()
-    cli.providers["codex"].add("neutrino")
-    platform = wire(monkeypatch, cli)
-
-    assert switcher._point_away("codex") == ""
-    # Not current, so nothing to switch away from: straight to the delete.
-    assert cli.made("codex") == ["provider list", "provider current", "provider list"]
-    assert platform.answered[-1][0][-2:] == ["delete", "neutrino"]
+    assert "mcp import" not in cc_switch.made("claude")
+    assert "provider add" in cc_switch.made("claude")
+    assert "--model=m9" in cc_switch.added["claude"]
 
 
-def test_a_current_hub_with_nothing_before_it_goes_to_the_seeded_provider(
-    monkeypatch,
-):
-    cli = Cli(current="neutrino")
-    cli.providers["codex"].add("neutrino")
-    wire(monkeypatch, cli)
+def test_claude_must_end_up_naming_the_hub(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+    original = cc_switch.answer
 
-    assert switcher._drop_provider("codex", "") == "codex-official"
-    assert cli.current["codex"] == "codex-official"
-    assert "neutrino" not in cli.providers["codex"]
+    def no_write(session_, arguments, app):
+        answered = original(session_, arguments, app)
+        if tuple(arguments)[:1] == ("use",):
+            session.files.pop(SETTINGS, None)
+        return answered
 
+    cc_switch.answer = no_write
 
-def test_a_hub_entry_that_is_not_there_is_not_deleted(monkeypatch):
-    cli = Cli()
-    platform = wire(monkeypatch, cli)
+    with pytest.raises(ToolSwitchError) as caught:
+        activate(switcher)
 
-    switcher._drop_provider("codex", "default")
-
-    assert cli.made("codex") == ["provider list"]
-    assert platform.answered == []
+    assert "did not take the hub's endpoint" in str(caught.value)
 
 
-def test_a_delete_that_did_not_take_is_an_error(monkeypatch):
-    cli = Cli()
-    cli.providers["codex"].add("neutrino")
-    monkeypatch.setattr(switcher, "_run", cli)
-    switcher._PLATFORM.on_answer = None
+def test_a_tool_that_fails_is_put_back_and_the_others_stay_switched(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, _session = switcher_for(tmp_path, cc_switch)
+    original = cc_switch.answer
 
-    with pytest.raises(switcher.ToolSwitchError) as caught:
-        switcher._drop_provider("codex", "default")
-    assert str(caught.value).endswith("kept the hub's provider: it printed nothing")
+    def refuse_gemini(session_, arguments, app):
+        if app == "gemini" and tuple(arguments)[:2] == ("provider", "add"):
+            return 1, "", "gemini store is locked"
+        return original(session_, arguments, app)
+
+    cc_switch.answer = refuse_gemini
+
+    with pytest.raises(ToolSwitchError) as caught:
+        activate(switcher)
+
+    assert str(caught.value) == "gemini: gemini store is locked"
+    assert cc_switch.current["claude"] == "neutrino"
+    assert cc_switch.current["gemini"] == "default"
+    assert "neutrino" not in cc_switch.providers["gemini"]
+    assert (tmp_path / "ai_tools" / "ann" / "claude.json").exists()
+    assert not (tmp_path / "ai_tools" / "ann" / "gemini.json").exists()
 
 
-def test_a_delete_that_did_not_take_carries_what_the_console_said(monkeypatch):
-    cli = Cli()
-    cli.providers["codex"].add("neutrino")
-    monkeypatch.setattr(switcher, "_run", cli)
-    switcher._PLATFORM.on_answer = None
-    switcher._PLATFORM.answer_output = (
-        "\x1b[?25l\x1b[31mError: Cannot delete the current active provider.\x1b[0m\r\n"
+def test_switching_back_returns_to_the_provider_before_and_deletes_the_hub(tmp_path):
+    cc_switch = FakeCcSwitch(current="mine")
+    switcher, session = switcher_for(tmp_path, cc_switch, {SETTINGS: "{}"})
+    activate(switcher)
+
+    notes = switcher.deactivate()
+
+    assert notes[0] == "claude → mine"
+    assert cc_switch.current["claude"] == "mine"
+    assert "neutrino" not in cc_switch.providers["claude"]
+    assert ("ann", "claude", ("provider", "delete", "neutrino", "--yes")) in (
+        cc_switch.calls
     )
+    assert not switcher.has_records()
 
-    with pytest.raises(switcher.ToolSwitchError) as caught:
-        switcher._drop_provider("codex", "default")
-    assert str(caught.value) == (
-        "cc-switch kept the hub's provider: "
-        "Error: Cannot delete the current active provider."
+
+def test_a_file_cc_switch_made_is_taken_away_again(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+    activate(switcher)
+    assert "/home/ann/.codex/config.toml" in session.files
+
+    switcher.deactivate()
+
+    assert "/home/ann/.codex/config.toml" not in session.files
+    assert SETTINGS not in session.files
+
+
+def test_a_hub_with_nothing_before_it_goes_to_the_seeded_provider(tmp_path):
+    cc_switch = FakeCcSwitch(current="")
+    switcher, _session = switcher_for(tmp_path, cc_switch)
+    activate(switcher)
+
+    assert switcher.deactivate()[1] == "codex → codex-official"
+
+
+def test_a_delete_that_did_not_take_carries_the_console_s_words(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, _session = switcher_for(tmp_path, cc_switch)
+    activate(switcher)
+    cc_switch.is_delete_kept = True
+
+    with pytest.raises(ToolSwitchError) as caught:
+        switcher.deactivate()
+
+    assert str(caught.value).startswith("cc-switch kept the hub's provider:")
+    assert "Deleted" in str(caught.value)
+
+
+def test_every_file_of_the_person_s_is_reached_through_the_session(tmp_path):
+    cc_switch = FakeCcSwitch(extracted='{"hooks": {}}')
+    switcher, session = switcher_for(tmp_path, cc_switch, {SETTINGS: "{}"})
+
+    activate(switcher)
+    switcher.deactivate()
+
+    touched = {call[1] for call in session.file_calls}
+    assert all(path.startswith("/home/ann/") for path in touched)
+    assert not any(
+        str(tmp_path) in call[1] for call in session.file_calls
+    ), "the records are the client's own, never in the home"
+
+
+def test_the_snippet_loses_the_provider_s_own_keys():
+    assert without_own_keys("claude", '{"model": "x", "hooks": {}}') == (
+        '{\n  "hooks": {}\n}'
     )
-
-
-def test_a_platform_without_a_terminal_is_a_typed_error(monkeypatch):
-    from neutrino_client.exceptions import PlatformUnsupportedError
-
-    cli = Cli()
-    cli.providers["codex"].add("neutrino")
-    monkeypatch.setattr(switcher, "_run", cli)
-    switcher._PLATFORM.answer_error = PlatformUnsupportedError("no terminal")
-
-    with pytest.raises(switcher.ToolSwitchError) as caught:
-        switcher._drop_provider("codex", "default")
-    assert "could not answer" in str(caught.value)
-
-
-def test_the_hubs_row_is_found_by_its_id_cell_alone(monkeypatch):
-    cli = Cli()
-    cli.providers["claude"] = {"default", "neutrino-mirror"}
-    monkeypatch.setattr(switcher, "_run", cli)
-    assert switcher._has_provider("claude") is False
-
-    cli.providers["claude"].add("neutrino")
-    assert switcher._has_provider("claude") is True
-
-
-def test_the_snippet_loses_the_providers_own_keys():
-    assert switcher._without_own_keys(
-        "gemini", '{"GEMINI_MODEL": "old", "MY_OWN": "keep"}'
-    ) == ('{\n  "MY_OWN": "keep"\n}')
-    assert switcher._without_own_keys("gemini", '{"GEMINI_MODEL": "old"}') == ""
-    assert (
-        switcher._without_own_keys(
-            "codex",
-            'model = "old"\napproval_policy = "on-request"\n[mcp_servers.m]\nmodel = "in-section"',
-        )
-        == 'approval_policy = "on-request"\n[mcp_servers.m]\nmodel = "in-section"'
+    assert without_own_keys("codex", 'model = "x"\napproval_policy = "never"') == (
+        'approval_policy = "never"'
     )
-    assert (
-        switcher._without_own_keys("claude", '{"hooks": {"x": 1}}')
-        == '{\n  "hooks": {\n    "x": 1\n  }\n}'
-    )
-    # Claude Code's own model choice is the provider's, never carried over.
-    assert (
-        switcher._without_own_keys("claude", '{"model": "opus[1m]", "theme": "dark"}')
-        == '{\n  "theme": "dark"\n}'
-    )
-    assert switcher._without_own_keys("claude", "") == ""
-    assert switcher._without_own_keys("claude", "not json") == ""
-    assert switcher._without_own_keys("claude", "[1, 2]") == ""
-
-
-def test_the_live_payload_takes_each_tools_shape(tmp_path):
-    home_file(tmp_path, ".claude/settings.json", '{"hooks": {"x": 1}}')
-    home_file(tmp_path, ".codex/config.toml", 'model = "c"\n')
-    home_file(tmp_path, ".gemini/.env", "GEMINI_API_KEY=k\nMY_OWN = keep\nbad line\n")
-
-    assert switcher._live_payload("claude") == '{"hooks": {"x": 1}}'
-    assert json.loads(switcher._live_payload("codex")) == {
-        "config": 'model = "c"\n',
-        "auth": {},
-    }
-    assert json.loads(switcher._live_payload("gemini")) == {
-        "env": {"GEMINI_API_KEY": "k", "MY_OWN": "keep"}
-    }
-
-
-def test_an_absent_claude_file_is_an_empty_object():
-    assert switcher._live_payload("claude") == "{}"
-
-
-def test_the_current_provider_is_read_off_its_id_line(monkeypatch):
-    monkeypatch.setattr(switcher, "_run", Cli(current="deepseek"))
-    assert switcher._current_provider("claude") == "deepseek"
-    assert switcher.is_active_for("claude") is False
-
-    monkeypatch.setattr(switcher, "_run", Cli(current=""))
-    assert switcher._current_provider("claude") == ""
-
-    monkeypatch.setattr(switcher, "_run", Cli(current="neutrino"))
-    assert switcher.is_active_for("claude") is True
-
-
-def test_the_common_snippet_is_what_stands_past_the_header(monkeypatch):
-    cli = Cli()
-    cli.snippet["codex"] = 'approval_policy = "on-request"\n'
-    monkeypatch.setattr(switcher, "_run", cli)
-
-    assert switcher._common_snippet("codex") == 'approval_policy = "on-request"'
-    assert switcher._common_snippet("claude") == ""
-
-
-def test_the_payload_file_is_gone_afterwards():
-    with switcher._payload_file("hello") as path:
-        assert open(path, encoding="utf-8").read() == "hello"
-    assert not os.path.exists(path)
-
-
-def test_is_active_is_read_from_the_tools_own_file(tmp_path):
-    home_file(
-        tmp_path,
-        ".claude/settings.json",
-        json.dumps(
-            {
-                "env": {
-                    "ANTHROPIC_BASE_URL": "http://hub",
-                    "ANTHROPIC_AUTH_TOKEN": "key-1",  # scan: allow
-                    "ANTHROPIC_MODEL": "m1",
-                }
-            }
-        ),
-    )
-
-    assert switcher.is_active(base_url="http://hub", api_key="key-1", model="m1")
-    assert not switcher.is_active(base_url="http://other", api_key="key-1", model="m1")
-    assert not switcher.is_active(base_url="http://hub", api_key="rotated", model="m1")
-    assert not switcher.is_active(base_url="http://hub", api_key="key-1", model="m2")
-    assert not switcher.is_active(base_url="", api_key="", model="")
-
-
-def test_activation_is_all_or_nothing(monkeypatch):
-    """A tool that refuses has every tool switched before it put back."""
-    switched = []
-    put_back = []
-
-    def refuse_codex(app, base_url, api_key, config, lengths=None):
-        if app == "codex":
-            raise switcher.ToolSwitchError("no store")
-        switched.append(app)
-
-    monkeypatch.setattr(switcher, "_point_at_hub", refuse_codex)
-    monkeypatch.setattr(switcher, "_point_away", lambda app: put_back.append(app))
-
-    with pytest.raises(switcher.ToolSwitchError) as caught:
-        switcher.activate(base_url="http://hub", api_key="k")
-
-    assert str(caught.value) == "codex: no store"
-    assert switched == ["claude"]
-    assert put_back == ["claude"]
-
-
-def test_a_rollback_that_fails_is_named_in_the_refusal(monkeypatch):
-    def refuse_codex(app, base_url, api_key, config, lengths=None):
-        if app == "codex":
-            raise switcher.ToolSwitchError("no store")
-
-    def cannot(app):
-        raise switcher.ToolSwitchError("kept")
-
-    monkeypatch.setattr(switcher, "_point_at_hub", refuse_codex)
-    monkeypatch.setattr(switcher, "_point_away", cannot)
-
-    with pytest.raises(switcher.ToolSwitchError) as caught:
-        switcher.activate(base_url="http://hub", api_key="k")
-    assert str(caught.value) == "codex: no store; not put back: claude: kept"
-
-
-def test_the_note_names_only_the_tools_switched_this_time(monkeypatch):
-    monkeypatch.setattr(switcher, "_point_at_hub", lambda *args: True)
-    assert switcher.activate(base_url="http://hub", api_key="k") == (
-        "claude, codex, gemini, opencode"
-    )
-
-    monkeypatch.setattr(switcher, "_point_at_hub", lambda app, *args: app == "codex")
-    assert switcher.activate(base_url="http://hub", api_key="k") == "codex"
-
-    monkeypatch.setattr(switcher, "_point_at_hub", lambda *args: False)
-    assert switcher.activate(base_url="http://hub", api_key="k") == ""
-
-
-def test_deactivation_names_where_each_tool_went(monkeypatch):
-    monkeypatch.setattr(
-        switcher, "_point_away", lambda app: {"claude": "deepseek"}.get(app, "")
-    )
-
-    assert switcher.deactivate(base_url="http://hub") == (
-        "claude → deepseek, codex → unset, gemini → unset, opencode → unset"
-    )
+    assert without_own_keys("gemini", '{"GEMINI_MODEL": "x"}') == ""
 
 
 def test_codex_toml_merge_replaces_top_level_keys_only():
     text = (
-        'model = "old"\n'
-        "approval = true\n"
-        "[model_providers.neutrino]\n"
-        'model = "kept-in-section"\n'
+        'model_reasoning_effort = "low"\nmodel = "a"\n[x]\nmodel_reasoning_effort = 1\n'
     )
 
-    merged = switcher._merge_toml_top_level(
-        text, {"model": "m2", "model_reasoning_effort": "high"}
+    merged = merge_toml_top_level(text, {"model_reasoning_effort": "high"})
+
+    assert merged == (
+        'model_reasoning_effort = "high"\nmodel = "a"\n[x]\n'
+        "model_reasoning_effort = 1\n"
     )
 
-    lines = merged.splitlines()
-    assert 'model = "m2"' in lines[:2]
-    assert 'model_reasoning_effort = "high"' in lines[:2]
-    assert "approval = true" in merged
-    assert 'model = "kept-in-section"' in merged
-    assert 'model = "old"' not in merged
 
+def test_a_tool_with_no_directory_gets_one_and_loses_it_again(tmp_path):
+    cc_switch = FakeCcSwitch(current="")
+    switcher, session = switcher_for(tmp_path, cc_switch)
 
-def test_the_switcher_steps_down_to_nobody():
-    import inspect
+    assert activate(switcher) == ["claude", "codex", "gemini", "opencode"]
 
-    source = inspect.getsource(switcher)
-    assert "run_as" not in source
-    assert "runuser" not in source
-    assert "account" not in source.replace("Account", "")
-
-
-# --- the person's own files, kept and put back (one mechanism with the agent) ---
-
-
-def test_a_person_who_never_ran_the_tools_is_switched_and_left_with_nothing(
-    tmp_path, monkeypatch
-):
-    """No .claude, .codex, .gemini or .config at all: cc-switch writes only
-    into a directory that is there, so the switch makes each, OpenCode's
-    .config with its own, and the switch back takes them away again."""
-    (tmp_path / "home").mkdir(exist_ok=True)
-    wire(monkeypatch, Cli())
-
-    switched = switcher.activate(
-        base_url="http://hub", api_key="k", tool_configs={"claude": {"default": "m1"}}
-    )
-
-    assert switched == "claude, codex, gemini, opencode"
-    home = tmp_path / "home"
-    assert "http://hub" in (home / ".claude/settings.json").read_text()
-    assert "http://hub/v1" in (home / ".codex/config.toml").read_text()
-    assert "http://hub" in (home / ".gemini/.env").read_text()
-    assert "http://hub/v1" in (home / OPENCODE).read_text()
+    assert ("make_dir", "/home/ann/.claude") in session.file_calls
+    assert json.loads(session.files[SETTINGS])["env"]["ANTHROPIC_BASE_URL"] == HUB
+    assert HUB + "/v1" in session.files["/home/ann/.codex/config.toml"]
+    assert KEY in session.files["/home/ann/.codex/config.toml"]
+    assert "/home/ann/.codex/auth.json" not in session.files
+    assert HUB in session.files["/home/ann/.gemini/.env"]
 
     switcher.deactivate()
 
-    assert sorted(os.listdir(home)) == []
+    assert session.files == {}
+    assert session.dirs == set()
+    assert not switcher.has_records()
 
 
-def test_the_persons_own_files_come_back_byte_for_byte(tmp_path, monkeypatch):
-    awkward = '{ "permissions": [ "a", "b" ],\r\n\t"x": "é" }'.encode("utf-8")
-    settings = tmp_path / "home/.claude/settings.json"
-    settings.parent.mkdir(parents=True)
-    settings.write_bytes(awkward)
-    toml = home_file(tmp_path, ".codex/config.toml", 'model = "c1"\n')
-    wire(monkeypatch, Cli())
+def test_every_file_a_switch_writes_comes_back_byte_for_byte(tmp_path):
+    own = '{\n  "permissions": {\n    "allow": ["Bash(ls:*)"]\n  }\n}\n'
+    toml = 'model = "mine"\n\n[tui]\nnotifications = true'
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(
+        tmp_path,
+        cc_switch,
+        {SETTINGS: own, "/home/ann/.codex/config.toml": toml},
+    )
+    activate(switcher)
+    assert session.files[SETTINGS] != own
 
-    switcher.activate(base_url="http://hub", api_key="k", tool_configs={})
     switcher.deactivate()
 
-    assert settings.read_bytes() == awkward
-    assert toml.read_bytes() == b'model = "c1"\n'
-    assert not (tmp_path / "home/.codex/auth.json").exists()
-    assert not (tmp_path / "home/.gemini").exists()
+    assert session.files[SETTINGS] == own
+    assert session.files["/home/ann/.codex/config.toml"] == toml
+    assert "/home/ann/.codex/auth.json" not in session.files
+    assert "/home/ann/.gemini/.env" not in session.files
+    assert session.has_dir("/home/ann/.claude")
+    assert session.has_dir("/home/ann/.codex")
+    assert not session.has_dir("/home/ann/.gemini")
 
 
-def test_a_switch_back_that_cannot_list_keeps_the_records(tmp_path, monkeypatch):
-    awkward = b'{"permissions": {"allow": ["Bash"]}}'
-    settings = tmp_path / "home/.claude/settings.json"
-    settings.parent.mkdir(parents=True)
-    settings.write_bytes(awkward)
-    cli = Cli()
-    wire(monkeypatch, cli)
-    switcher.activate(base_url="http://hub", api_key="k", tool_configs={})
-    cli.refusals[("provider", "list")] = subprocess.CalledProcessError(
-        126, ["cc-switch"], stderr="cannot execute binary file"
+def test_codex_and_gemini_must_end_up_naming_the_hub(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+    original = session.make_dir
+
+    def made_elsewhere(path):
+        if not path.endswith(".codex"):
+            original(path)
+
+    session.make_dir = made_elsewhere
+
+    with pytest.raises(ToolSwitchError) as refused:
+        activate(switcher)
+
+    assert str(refused.value).startswith(
+        "codex: the settings file did not take the hub's endpoint"
     )
 
-    with pytest.raises(switcher.ToolSwitchError) as caught:
+
+def test_a_switch_back_that_cannot_run_cc_switch_keeps_the_records(tmp_path):
+    cc_switch = FakeCcSwitch()
+    own = '{"permissions": {}}\n'
+    switcher, session = switcher_for(tmp_path, cc_switch, {SETTINGS: own})
+    activate(switcher)
+    switched = session.files[SETTINGS]
+    cc_switch.refusals[("provider", "list")] = "Permission denied"
+
+    with pytest.raises(ToolSwitchError) as refused:
         switcher.deactivate()
 
-    assert "cannot execute" in str(caught.value)
-    assert switcher._read_record("claude") is not None
-    del cli.refusals[("provider", "list")]
+    assert "Permission denied" in str(refused.value)
+    assert switcher.has_records()
+    assert switcher.read_record("claude")["kept"]["settings.json"] == own
+    assert session.files[SETTINGS] == switched
+
+    del cc_switch.refusals[("provider", "list")]
     switcher.deactivate()
-    assert settings.read_bytes() == awkward
-    assert switcher._read_record("claude") is None
+
+    assert session.files[SETTINGS] == own
 
 
-def test_a_cc_switch_that_will_not_start_fails_the_switch_back(tmp_path, monkeypatch):
-    home_file(tmp_path, ".claude/settings.json", "{}")
-    cli = Cli()
-    wire(monkeypatch, cli)
-    switcher.activate(base_url="http://hub", api_key="k", tool_configs={})
+def test_a_tool_that_refuses_is_put_back_itself(tmp_path):
+    own = '{"permissions": {}}\n'
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch, {SETTINGS: own})
+    original = cc_switch.answer
 
-    def broken(arguments, app, *, is_checked=True):
-        raise switcher.ToolSwitchError("cc-switch could not run: Permission denied")
+    def wrong_key(session_, arguments, app):
+        answered = original(session_, arguments, app)
+        if tuple(arguments) == ("use", "neutrino") and app == "claude":
+            session.files[SETTINGS] = json.dumps({"env": {"ANTHROPIC_BASE_URL": HUB}})
+        return answered
 
-    monkeypatch.setattr(switcher, "_run", broken)
+    cc_switch.answer = wrong_key
 
-    with pytest.raises(switcher.ToolSwitchError):
-        switcher.deactivate()
-    assert switcher._read_record("claude") is not None
+    with pytest.raises(ToolSwitchError) as caught:
+        activate(switcher)
 
-
-def test_codex_must_end_up_naming_the_hub(tmp_path, monkeypatch):
-    home_file(tmp_path, ".codex/config.toml", 'model = "c1"\n')
-    cli = Cli()
-
-    def silent_codex(arguments, app, *, is_checked=True):
-        if app == "codex" and tuple(arguments[:1]) == ("use",):
-            cli.current[app] = arguments[1]
-            return ""
-        return cli(arguments, app, is_checked=is_checked)
-
-    silent_codex.providers = cli.providers
-    wire(monkeypatch, silent_codex)
-
-    with pytest.raises(switcher.ToolSwitchError) as caught:
-        switcher._point_at_hub("codex", "http://hub", "k", {})
-    assert "did not take" in str(caught.value)
+    assert str(caught.value).startswith(
+        "claude: the settings file did not take the hub's endpoint"
+    )
+    assert session.files[SETTINGS] == own
+    assert switcher.read_record("claude") is None
+    assert "neutrino" not in cc_switch.providers["claude"]
+    assert switcher.read_record("codex") is not None
+    assert cc_switch.current["codex"] == "neutrino"
 
 
-def test_every_file_holding_the_key_is_the_person_s_alone_while_switched(
-    tmp_path, monkeypatch
-):
-    import stat
-
-    for folder in (".claude", ".codex", ".gemini"):
-        (tmp_path / "home" / folder).mkdir(parents=True, exist_ok=True)
-    wire(monkeypatch, Cli())
-
-    for app in switcher.SWITCHER_APPS:
-        switcher._point_at_hub(app, "http://hub", "k", {})
-
-    home = tmp_path / "home"
-    for relative in (".claude/settings.json", ".codex/auth.json", ".gemini/.env"):
-        assert stat.S_IMODE((home / relative).stat().st_mode) == 0o600, relative
+KEY_FILES = (
+    SETTINGS,
+    "/home/ann/.codex/config.toml",
+    "/home/ann/.gemini/.env",
+    OPENCODE,
+)
 
 
-def test_the_switch_back_puts_the_file_s_own_mode_back(tmp_path, monkeypatch):
-    import stat
+def test_every_file_holding_the_key_is_the_person_s_alone_while_switched(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
 
-    own = home_file(tmp_path, ".claude/settings.json", '{"permissions": {}}\n')
-    own.chmod(0o640)
-    wire(monkeypatch, Cli(current="deepseek"))
+    activate(switcher)
 
-    switcher._point_at_hub("claude", "http://hub", "k", {"default": "m1"})
-    assert stat.S_IMODE(own.stat().st_mode) == 0o600
-    switcher._point_away("claude")
+    assert {path: session.modes.get(path) for path in KEY_FILES} == {
+        path: 0o600 for path in KEY_FILES
+    }
 
-    assert own.read_text() == '{"permissions": {}}\n'
-    assert stat.S_IMODE(own.stat().st_mode) == 0o640
+
+def test_the_switch_back_puts_each_file_s_own_mode_back(tmp_path):
+    own = '{"permissions": {}}\n'
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch, {SETTINGS: own})
+    session.modes[SETTINGS] = 0o640
+
+    activate(switcher)
+    assert session.modes[SETTINGS] == 0o600
+    switcher.deactivate()
+
+    assert session.files[SETTINGS] == own
+    assert session.modes[SETTINGS] == 0o640
 
 
 def test_every_cc_switch_run_uses_the_client_s_own_store_and_the_switch_back_removes_it(
-    tmp_path, monkeypatch
+    tmp_path,
 ):
-    import stat
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch, {SETTINGS: "{}"})
 
-    home_file(tmp_path, ".claude/settings.json", "{}")
-    cli = Cli(current="deepseek")
-    seen = []
-    original = cli.__call__
-
-    def recording(arguments, app, *, is_checked=True):
-        seen.append(os.environ.get("CC_SWITCH_CONFIG_DIR"))
-        return original(arguments, app, is_checked=is_checked)
-
-    wire(monkeypatch, cli)
-    monkeypatch.setattr(switcher, "_run", recording)
-    store = os.path.join(switcher._platform().config_dir(), "cc_switch")
-
-    switcher._point_at_hub("claude", "http://hub", "k", {"default": "m1"})
-    assert set(seen) == {store}
-    assert stat.S_IMODE(os.stat(store).st_mode) == 0o700
-    assert switcher._read_record("claude")["is_own_store"] is True
-
+    activate(switcher)
     switcher.deactivate()
 
-    assert not os.path.exists(store)
-    assert "CC_SWITCH_CONFIG_DIR" not in os.environ
-    assert not (tmp_path / "home" / ".cc-switch").exists()
+    assert cc_switch.stores and all(cc_switch.stores)
+    assert session.store_calls[0] == "prepare"
+    assert session.store_calls[-1] == "remove"
+    assert switcher.read_record("claude") is None
 
 
 def test_a_tool_switched_before_the_store_existed_goes_back_in_the_person_s_own(
-    tmp_path, monkeypatch
+    tmp_path,
 ):
-    home_file(tmp_path, ".claude/settings.json", "{}")
-    cli = Cli(current="deepseek")
-    wire(monkeypatch, cli)
-    switcher._point_at_hub("claude", "http://hub", "k", {"default": "m1"})
-    record = switcher._read_record("claude")
-    del record["is_own_store"]
-    switcher._write_record("claude", record)
-    seen = []
-    original = cli.__call__
+    import json as json_module
 
-    def recording(arguments, app, *, is_checked=True):
-        seen.append(os.environ.get("CC_SWITCH_CONFIG_DIR"))
-        return original(arguments, app, is_checked=is_checked)
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch, {SETTINGS: "{}"})
+    activate(switcher)
+    for app in ("claude", "codex", "gemini", "opencode"):
+        record = switcher.read_record(app)
+        del record["is_own_store"]
+        with open(switcher._record_path(app), "w", encoding="utf-8") as stream:
+            json_module.dump(record, stream)
+    cc_switch.stores.clear()
 
-    monkeypatch.setattr(switcher, "_run", recording)
+    switcher.deactivate()
 
-    switcher._point_away("claude")
+    assert cc_switch.stores and not any(cc_switch.stores)
 
-    assert seen and set(seen) == {None}
+
+def failing_store(session):
+    """A store that is made, then refuses its mode, as macOS chmod once did."""
+
+    def prepare():
+        session.store_calls.append("prepare")
+        session.dirs.add(session.store_path())
+        raise session.failure("could not make the store: chmod refused")
+
+    session.prepare_store = prepare
 
 
 def test_a_store_that_could_not_be_made_is_taken_away_when_no_record_was_kept(
-    tmp_path, monkeypatch
+    tmp_path,
 ):
-    home_file(tmp_path, ".claude/settings.json", "{}")
-    cli = Cli(current="deepseek")
-    wire(monkeypatch, cli)
-    store = os.path.join(switcher._platform().config_dir(), "cc_switch")
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch, {SETTINGS: "{}"})
+    failing_store(session)
 
-    def refused(path, mode):
-        raise PermissionError("chmod refused")
+    with pytest.raises(ToolSwitchError):
+        activate(switcher)
 
-    monkeypatch.setattr(switcher.os, "chmod", refused)
-
-    with pytest.raises(switcher.ToolSwitchError):
-        switcher.activate(base_url="http://hub", api_key="k", tool_configs={})
-
-    assert not os.path.exists(store)
-    assert "CC_SWITCH_CONFIG_DIR" not in os.environ
-    assert cli.calls == []
-    assert not any(switcher._read_record(app) for app in switcher.SWITCHER_APPS)
+    assert session.store_calls == ["prepare", "remove"]
+    assert not session.has_dir(session.store_path())
+    assert cc_switch.calls == []
 
 
-def test_opencode_gets_the_hub_s_provider_whole_beside_the_person_s_own(
-    tmp_path, monkeypatch
-):
+def test_a_store_that_could_not_be_made_stays_while_a_record_stands(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch, {SETTINGS: "{}"})
+    activate(switcher)
+    session.store_calls.clear()
+    failing_store(session)
+
+    with pytest.raises(ToolSwitchError):
+        activate(switcher, key="another-key")
+
+    assert session.store_calls == ["prepare"]
+    assert switcher.has_records()
+
+
+def test_opencode_gets_the_hub_s_provider_whole_beside_the_person_s_own(tmp_path):
     own = json.dumps(
-        {"model": "mine/x", "provider": {"mine": {}}, "mcp": {"fs": {}}}
-    ).encode("utf-8")
-    live = tmp_path / "home" / OPENCODE
-    live.parent.mkdir(parents=True)
-    live.write_bytes(own)
-    cli = Cli()
-    platform = wire(monkeypatch, cli)
-
-    switcher.activate(
-        base_url="http://hub", api_key="k", tool_configs={"opencode": {"model": "m4"}}
+        {
+            "model": "mine/x",
+            "provider": {"mine": {"options": {"baseURL": "https://mine"}}},
+            "mcp": {"fs": {"type": "local"}},
+        }
     )
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch, {OPENCODE: own})
 
-    assert cli.made("opencode") == [
+    activate(switcher)
+
+    assert cc_switch.made("opencode") == [
         "provider list",
         "provider list",
         "provider add",
         "use neutrino",
     ]
-    given = flag_values(cli.added["opencode"])
-    assert "--base-url" not in given and "--api-key" not in given
-    assert json.loads(given["--config"]) == {
+    added = cc_switch.added["opencode"]
+    assert not [flag for flag in added if flag.startswith(("--base-url", "--api-key"))]
+    (given,) = [flag for flag in added if flag.startswith("--config=")]
+    assert json.loads(given[len("--config=") :]) == {
         "npm": "@ai-sdk/openai-compatible",
         "name": "Neutrino Hub",
-        "options": {"baseURL": "http://hub/v1", "apiKey": "k"},
+        "options": {"baseURL": HUB + "/v1", "apiKey": KEY},
         "models": {"m4": {"name": "m4"}},
     }
-    written = json.loads(live.read_text())
-    assert sorted(written["provider"]) == ["mine", "neutrino"]
-    assert written["model"] == "mine/x"
-    assert switcher._read_record("opencode")["written_model"] == ""
-    if os.name != "nt":
-        assert live.stat().st_mode & 0o777 == 0o600
+    live = json.loads(session.files[OPENCODE])
+    assert sorted(live["provider"]) == ["mine", "neutrino"]
+    assert live["model"] == "mine/x" and live["mcp"] == {"fs": {"type": "local"}}
+    assert switcher.read_record("opencode")["previous"] == ""
+    assert switcher.read_record("opencode")["written_model"] == ""
 
     switcher.deactivate()
 
-    assert live.read_bytes() == own
-    (delete,) = [argv for argv, _p, _a in platform.answered if "open-code" in argv]
-    assert delete[1:3] == ["--app", "open-code"]
+    assert session.files[OPENCODE] == own
+    assert "provider delete" in cc_switch.made("opencode")
+    assert not [
+        key for _a, app, key in cc_switch.calls if app == "opencode" and key[0] == "use"
+    ][1:]
 
 
-def test_opencode_s_config_folder_made_for_the_switch_goes_again(tmp_path, monkeypatch):
-    (tmp_path / "home").mkdir(exist_ok=True)
-    wire(monkeypatch, Cli())
+def test_opencode_s_config_folder_made_for_the_switch_is_taken_away_again(tmp_path):
+    cc_switch = FakeCcSwitch(current="")
+    switcher, session = switcher_for(tmp_path, cc_switch)
 
-    switcher.activate(base_url="http://hub", api_key="k", tool_configs={})
+    activate(switcher)
 
-    assert switcher._read_record("opencode")["is_parent_present"] is False
-    switcher.deactivate()
-    assert not (tmp_path / "home" / ".config").exists()
+    assert ("make_dir", "/home/ann/.config/opencode") in session.file_calls
+    assert switcher.read_record("opencode")["is_parent_present"] is False
+    assert HUB + "/v1" in session.files[OPENCODE]
 
-
-def test_a_config_folder_that_was_there_stays(tmp_path, monkeypatch):
-    (tmp_path / "home" / ".config").mkdir(parents=True)
-    wire(monkeypatch, Cli())
-
-    switcher.activate(base_url="http://hub", api_key="k", tool_configs={})
     switcher.deactivate()
 
-    assert (tmp_path / "home" / ".config").is_dir()
-    assert not (tmp_path / "home" / ".config" / "opencode").exists()
+    assert ("remove_empty_dir", "/home/ann/.config/opencode") in session.file_calls
+    assert ("remove_empty_dir", "/home/ann/.config") in session.file_calls
+    assert OPENCODE not in session.files
 
 
-def test_an_opencode_file_cc_switch_cannot_read_fails_the_switch(tmp_path, monkeypatch):
-    home_file(tmp_path, OPENCODE, '{\n  // mine\n  "model": "a/b"\n}\n')
-    wire(monkeypatch, Cli())
+def test_a_config_folder_that_was_there_stays(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+    session.dirs.add("/home/ann/.config")
 
-    with pytest.raises(switcher.ToolSwitchError) as caught:
-        switcher.activate(base_url="http://hub", api_key="k", tool_configs={})
+    activate(switcher)
+    record = switcher.read_record("opencode")
+    switcher.deactivate()
 
-    assert str(caught.value).startswith("opencode: Error: JSON")
-
-
-def test_opencode_is_named_to_cc_switch_by_its_own_name(monkeypatch):
-    monkeypatch.setattr(bundled, "cc_switch_path", lambda: "/opt/cc-switch")
-    monkeypatch.setattr(switcher, "find_cli", REAL_FIND_CLI)
-    recorded = []
-
-    def record(command, **kwargs):
-        recorded.append(list(command))
-        return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
-
-    monkeypatch.setattr(switcher, "run_quietly", record)
-
-    switcher._run(["provider", "list"], "opencode")
-
-    assert recorded == [["/opt/cc-switch", "--app", "open-code", "provider", "list"]]
+    assert record["is_dir_present"] is False
+    assert record["is_parent_present"] is True
+    assert ("remove_empty_dir", "/home/ann/.config") not in session.file_calls
+    assert session.has_dir("/home/ann/.config")
 
 
-def test_opencode_with_no_model_of_its_own_starts_on_the_hub_s_model(
-    tmp_path, monkeypatch
-):
-    (tmp_path / "home").mkdir(exist_ok=True)
-    wire(monkeypatch, Cli())
-    live = tmp_path / "home" / OPENCODE
+def test_a_changed_opencode_model_replaces_the_hub_s_provider(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+    activate(switcher)
+    cc_switch.calls.clear()
 
-    switcher.activate(
-        base_url="http://hub", api_key="k", tool_configs={"opencode": {"model": "m4"}}
+    activate(switcher, {**CONFIGS, "opencode": {"model": "m5"}})
+
+    assert cc_switch.made("opencode") == [
+        "provider list",
+        "provider delete",
+        "provider list",
+        "provider add",
+        "use neutrino",
+    ]
+    live = json.loads(session.files[OPENCODE])
+    assert live["provider"]["neutrino"]["models"] == {"m5": {"name": "m5"}}
+    assert live["model"] == "neutrino/m5"
+    assert switcher.read_record("opencode")["written_model"] == "neutrino/m5"
+
+
+def test_an_opencode_file_cc_switch_cannot_read_fails_the_switch(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(
+        tmp_path, cc_switch, {OPENCODE: '{\n  // mine\n  "model": "a/b"\n}\n'}
     )
 
-    written = json.loads(live.read_text())
-    assert written["model"] == "neutrino/m4"
-    assert written["provider"]["neutrino"]["models"] == {"m4": {"name": "m4"}}
-    assert switcher._read_record("opencode")["written_model"] == "neutrino/m4"
-    if os.name != "nt":
-        assert live.stat().st_mode & 0o777 == 0o600
+    with pytest.raises(ToolSwitchError) as refused:
+        activate(switcher)
 
-    switcher.activate(
-        base_url="http://hub", api_key="k", tool_configs={"opencode": {"model": "m5"}}
-    )
-
-    assert json.loads(live.read_text())["model"] == "neutrino/m5"
-    switcher.deactivate()
-    assert not live.exists()
+    assert str(refused.value).startswith("opencode: Error: JSON")
+    assert switcher.read_record("opencode") is None
+    assert session.files[OPENCODE] == '{\n  // mine\n  "model": "a/b"\n}\n'
+    assert switcher.read_record("claude") is not None
 
 
-def test_a_model_of_the_person_s_own_stays_when_the_model_changes(
-    tmp_path, monkeypatch
-):
-    own = json.dumps({"model": "mine/x", "provider": {"mine": {}}}).encode("utf-8")
-    live = tmp_path / "home" / OPENCODE
-    live.parent.mkdir(parents=True)
-    live.write_bytes(own)
-    wire(monkeypatch, Cli())
+def test_opencode_with_no_model_of_its_own_starts_on_the_hub_s_model(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
 
-    for model in ("m4", "m5"):
-        switcher.activate(
-            base_url="http://hub",
-            api_key="k",
-            tool_configs={"opencode": {"model": model}},
-        )
+    activate(switcher)
 
-    written = json.loads(live.read_text())
-    assert written["model"] == "mine/x"
-    assert written["provider"]["neutrino"]["models"] == {"m5": {"name": "m5"}}
-    switcher.deactivate()
-    assert live.read_bytes() == own
+    live = json.loads(session.files[OPENCODE])
+    assert live["model"] == "neutrino/m4"
+    assert live["provider"]["neutrino"]["models"] == {"m4": {"name": "m4"}}
+    assert switcher.read_record("opencode")["written_model"] == "neutrino/m4"
+    written = session.file_calls.index(("write", OPENCODE))
+    assert session.file_calls.index(("set_mode", OPENCODE, 0o600)) > written
+    assert session.modes[OPENCODE] == 0o600
 
-
-def test_the_switch_back_takes_the_written_model_away_byte_for_byte(
-    tmp_path, monkeypatch
-):
-    own = b'{\n  "$schema": "https://opencode.ai/config.json",\n  "theme": "x"\n}\n'
-    live = tmp_path / "home" / OPENCODE
-    live.parent.mkdir(parents=True)
-    live.write_bytes(own)
-    wire(monkeypatch, Cli())
-
-    switcher.activate(
-        base_url="http://hub", api_key="k", tool_configs={"opencode": {"model": "m4"}}
-    )
-    assert json.loads(live.read_text())["model"] == "neutrino/m4"
     switcher.deactivate()
 
-    assert live.read_bytes() == own
+    assert OPENCODE not in session.files
+
+
+def test_a_model_of_the_person_s_own_stays_when_the_model_changes(tmp_path):
+    own = json.dumps({"model": "mine/x", "provider": {"mine": {}}})
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch, {OPENCODE: own})
+    activate(switcher)
+
+    activate(switcher, {**CONFIGS, "opencode": {"model": "m5"}})
+
+    live = json.loads(session.files[OPENCODE])
+    assert live["model"] == "mine/x"
+    assert live["provider"]["neutrino"]["models"] == {"m5": {"name": "m5"}}
+    assert switcher.read_record("opencode")["written_model"] == ""
+    switcher.deactivate()
+    assert session.files[OPENCODE] == own
+
+
+def test_a_model_the_person_set_after_the_switch_is_its_own(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+    activate(switcher)
+    live = json.loads(session.files[OPENCODE])
+    live["model"] = "neutrino/m4-large"
+    session.files[OPENCODE] = json.dumps(live, indent=2)
+
+    activate(switcher, {**CONFIGS, "opencode": {"model": "m5"}})
+
+    assert json.loads(session.files[OPENCODE])["model"] == "neutrino/m4-large"
+    assert switcher.read_record("opencode")["written_model"] == ""
+
+
+def test_the_switch_back_takes_the_written_model_away_byte_for_byte(tmp_path):
+    own = '{\n  "$schema": "https://opencode.ai/config.json",\n  "theme": "é"\n}\n'
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch, {OPENCODE: own})
+    session.modes[OPENCODE] = 0o644
+
+    activate(switcher)
+    activate(switcher, {**CONFIGS, "opencode": {"model": "m5"}})
+    live = json.loads(session.files[OPENCODE])
+    assert live["model"] == "neutrino/m5" and live["theme"] == "é"
+    switcher.deactivate()
+
+    assert session.files[OPENCODE] == own
+    assert session.modes[OPENCODE] == 0o644
 
 
 def test_the_opencode_model_is_written_as_json_in_cc_switch_s_layout():
-    text = '{\n  "provider": {\n    "neutrino": {}\n  }\n}'
+    text = '{\n  "$schema": "s",\n  "provider": {\n    "neutrino": {}\n  }\n}'
 
-    merged, written = switcher._with_opencode_model(text, "neutrino/m4", "")
+    merged, written = with_default_model(text, "neutrino/m4", "")
 
     assert merged == (
-        '{\n  "provider": {\n    "neutrino": {}\n  },\n  "model": "neutrino/m4"\n}'
+        '{\n  "$schema": "s",\n  "provider": {\n    "neutrino": {}\n  },\n'
+        '  "model": "neutrino/m4"\n}'
     )
     assert written == "neutrino/m4"
-    assert switcher._with_opencode_model(merged, "", "neutrino/m4")[0] == (
-        '{\n  "provider": {\n    "neutrino": {}\n  }\n}'
+    assert with_default_model(text + "\n", "neutrino/m4", "")[0] == merged + "\n"
+    assert with_default_model(merged, "neutrino/m4", "neutrino/m4") == (
+        merged,
+        "neutrino/m4",
     )
-    assert switcher._with_opencode_model(merged, "neutrino/m5", "")[0] == merged
 
 
-BACKUP = ".config/opencode/opencode.json.tui-migration.bak"
+def test_the_written_opencode_model_goes_when_the_tool_has_no_model():
+    text = '{\n  "model": "neutrino/m4"\n}'
+
+    assert with_default_model(text, "", "neutrino/m4") == ("{}", "")
+    assert with_default_model(text, "", "") == (text, "")
+    assert with_default_model("{}", "", "") == ("{}", "")
 
 
-def test_an_opencode_record_without_the_wanted_model_is_switched_once_more(
-    tmp_path, monkeypatch
-):
-    (tmp_path / "home").mkdir(exist_ok=True)
-    cli = Cli()
-    wire(monkeypatch, cli)
-    configs = {"opencode": {"model": "m4"}}
-    switcher.activate(base_url="http://hub", api_key="k", tool_configs=configs)
-    record = switcher._read_record("opencode")
+BACKUP = "/home/ann/.config/opencode/opencode.json.tui-migration.bak"
+
+
+def test_an_opencode_record_without_the_wanted_model_is_switched_once_more(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+    activate(switcher)
+    path = tmp_path / "ai_tools" / "ann" / "opencode.json"
+    record = json.loads(path.read_text())
     del record["added"]["model"]
     del record["written_model"]
-    switcher._write_record("opencode", record)
-    live = tmp_path / "home" / OPENCODE
-    document = json.loads(live.read_text())
-    del document["model"]
-    live.write_text(json.dumps(document, indent=2))
-    cli.calls.clear()
+    path.write_text(json.dumps(record))
+    live = json.loads(session.files[OPENCODE])
+    del live["model"]
+    session.files[OPENCODE] = json.dumps(live, indent=2)
+    cc_switch.calls.clear()
 
-    switched = switcher.activate(
-        base_url="http://hub", api_key="k", tool_configs=configs
-    )
+    assert activate(switcher) == ["opencode"]
 
-    assert switched == "opencode"
-    assert "provider add" in cli.made("opencode")
-    assert json.loads(live.read_text())["model"] == "neutrino/m4"
-    assert (
-        switcher.activate(base_url="http://hub", api_key="k", tool_configs=configs)
-        == ""
-    )
+    assert cc_switch.made("opencode") == [
+        "provider list",
+        "provider delete",
+        "provider list",
+        "provider add",
+        "use neutrino",
+    ]
+    assert json.loads(session.files[OPENCODE])["model"] == "neutrino/m4"
+    assert switcher.read_record("opencode")["added"]["model"] == "neutrino/m4"
+    assert activate(switcher) == []
 
 
-def test_the_switch_back_takes_away_the_migration_backup_holding_the_hub(
-    tmp_path, monkeypatch
-):
-    (tmp_path / "home").mkdir(exist_ok=True)
-    wire(monkeypatch, Cli())
-    switcher.activate(base_url="http://hub", api_key="k", tool_configs={})
-    live = tmp_path / "home" / OPENCODE
-    backup = tmp_path / "home" / BACKUP
-    backup.write_bytes(live.read_bytes())
+def test_the_switch_back_takes_away_the_migration_backup_holding_the_hub(tmp_path):
+    cc_switch = FakeCcSwitch(current="")
+    switcher, session = switcher_for(tmp_path, cc_switch)
+    activate(switcher)
+    session.files[BACKUP] = session.files[OPENCODE]
 
     switcher.deactivate()
 
-    assert not backup.exists()
-    assert not (tmp_path / "home" / ".config").exists()
+    assert ("remove", BACKUP) in session.file_calls
+    assert BACKUP not in session.files
+    assert not session.has_dir("/home/ann/.config")
 
 
-def test_a_migration_backup_without_the_hub_s_provider_stays(tmp_path, monkeypatch):
-    own = b'{\n  "theme": "tokyonight",\n  "provider": {"mine": {}}\n}'
-    backup = home_file(tmp_path, BACKUP, "")
-    backup.write_bytes(own)
-    wire(monkeypatch, Cli())
+def test_a_migration_backup_without_the_hub_s_provider_stays(tmp_path):
+    own = '{\n  "theme": "tokyonight",\n  "provider": {"mine": {}}\n}'
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch, {BACKUP: own})
+    activate(switcher)
 
-    switcher.activate(base_url="http://hub", api_key="k", tool_configs={})
     switcher.deactivate()
 
-    assert backup.read_bytes() == own
+    assert session.files[BACKUP] == own
+    assert ("remove", BACKUP) not in session.file_calls
 
 
-# --- each tool's context length, as the agent gives it ---
+# --- each tool's context length ---
 
+CODEX_FILE = "/home/ann/.codex/config.toml"
 WIDE = {"context_length": 400000, "input_limit": 272000, "output_limit": 128000}
 SMALL = {"context_length": 16384, "input_limit": 0, "output_limit": 0}
 LENGTH_CONFIGS = {
     "claude": {"default": "lab-mini", "opus": "claude-opus-4-6", "haiku": "qwen"},
-    "codex": {"model": "lab-mini"},
+    "codex": {"model": "lab-mini", "model_reasoning_effort": "high"},
     "gemini": {"model": "qwen"},
     "opencode": {"model": "qwen"},
 }
-LENGTHS = {"lab-mini": WIDE, "qwen": SMALL, "claude-opus-4-6": SMALL}
+LENGTHS = {"lab-mini": WIDE, "qwen": SMALL, "claude-opus-4-6": dict(SMALL)}
 
 
-def activate_with(lengths, configs=LENGTH_CONFIGS):
+def activate_with(switcher, lengths, configs=LENGTH_CONFIGS):
     return switcher.activate(
-        base_url="http://hub",
-        api_key="k",
-        tool_configs=configs,
-        context_lengths=lengths,
+        base_url=HUB, api_key=KEY, tool_configs=configs, context_lengths=lengths
     )
 
 
-def test_codex_and_claude_code_get_their_one_number_after_the_switch(
-    tmp_path, monkeypatch
-):
-    (tmp_path / "home").mkdir(exist_ok=True)
-    wire(monkeypatch, Cli())
+def claude_env(session) -> dict:
+    return json.loads(session.files[SETTINGS]).get("env", {})
 
-    activate_with(LENGTHS)
 
-    toml = (tmp_path / "home" / ".codex/config.toml").read_text()
+def test_codex_and_claude_code_get_their_one_number_after_the_switch(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+
+    activate_with(switcher, LENGTHS)
+
+    toml = session.files[CODEX_FILE]
     assert "model_context_window = 272000\n" in toml
-    settings = json.loads((tmp_path / "home" / ".claude/settings.json").read_text())
-    assert settings["env"]["CLAUDE_CODE_MAX_CONTEXT_TOKENS"] == "16384"
-    assert switcher._read_record("codex")["added"]["model_context_window"] == 272000
-    assert switcher._read_record("claude")["added"]["max_context_tokens"] == 16384
+    assert 'model_reasoning_effort = "high"\n' in toml
+    assert claude_env(session)["CLAUDE_CODE_MAX_CONTEXT_TOKENS"] == "16384"
+    assert switcher.read_record("codex")["added"]["model_context_window"] == 272000
+    assert switcher.read_record("claude")["added"]["max_context_tokens"] == 16384
+    assert "model_context_window" not in switcher.read_record("gemini")["added"]
+    assert activate_with(switcher, LENGTHS) == []
 
 
-def test_claude_code_gets_no_variable_while_every_slot_names_a_claude_model(
-    tmp_path, monkeypatch
-):
-    (tmp_path / "home").mkdir(exist_ok=True)
-    wire(monkeypatch, Cli())
+def test_claude_code_gets_no_variable_while_every_slot_names_a_claude_model(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+    configs = {**LENGTH_CONFIGS, "claude": {"default": "claude-opus-4-6"}}
 
-    activate_with(LENGTHS, {**LENGTH_CONFIGS, "claude": {"default": "claude-x"}})
+    activate_with(switcher, LENGTHS, configs)
 
-    settings = json.loads((tmp_path / "home" / ".claude/settings.json").read_text())
-    assert "CLAUDE_CODE_MAX_CONTEXT_TOKENS" not in settings.get("env", {})
+    assert "CLAUDE_CODE_MAX_CONTEXT_TOKENS" not in claude_env(session)
+    assert switcher.read_record("claude")["added"]["max_context_tokens"] == 0
 
 
-def test_a_changed_length_switches_the_tool_again_and_an_old_record_once_more(
-    tmp_path, monkeypatch
-):
-    (tmp_path / "home").mkdir(exist_ok=True)
-    wire(monkeypatch, Cli())
-    activate_with(LENGTHS)
+def test_the_variable_is_the_smallest_of_the_slots_that_name_no_claude_model():
+    lengths = {"a": {"context_length": 100000}, "b": WIDE, "claude-x": SMALL}
+    config = {"default": "a", "opus": "claude-x", "sonnet": "b", "haiku": "none"}
 
-    assert activate_with({**LENGTHS, "lab-mini": {"context_length": 100000}}) == "codex"
-    toml = (tmp_path / "home" / ".codex/config.toml").read_text()
-    assert "model_context_window = 100000\n" in toml
+    assert tool_window("claude", config, lengths) == 100000
+    assert tool_window("codex", {"model": "b"}, lengths) == 272000
+    assert tool_window("codex", {"model": "none"}, lengths) == 0
+    assert tool_window("gemini", {"model": "a"}, lengths) == 0
 
-    record = switcher._read_record("claude")
-    del record["added"]["max_context_tokens"]
-    switcher._write_record("claude", record)
-    assert (
-        activate_with({**LENGTHS, "lab-mini": {"context_length": 100000}}) == "claude"
+
+def test_a_changed_length_switches_the_tool_again(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+    activate_with(switcher, LENGTHS)
+    changed = {**LENGTHS, "lab-mini": {"context_length": 100000}}
+
+    assert activate_with(switcher, changed) == ["codex"]
+    assert "model_context_window = 100000\n" in session.files[CODEX_FILE]
+
+    smaller = {**changed, "qwen": {"context_length": 8192}}
+    assert activate_with(switcher, smaller) == ["claude", "opencode"]
+    assert claude_env(session)["CLAUDE_CODE_MAX_CONTEXT_TOKENS"] == "8192"
+
+
+def test_a_record_whose_added_lacks_the_lengths_is_switched_once_more(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+    activate_with(switcher, LENGTHS)
+    for app, key in (
+        ("codex", "model_context_window"),
+        ("claude", "max_context_tokens"),
+    ):
+        path = tmp_path / "ai_tools" / "ann" / f"{app}.json"
+        record = json.loads(path.read_text())
+        del record["added"][key]
+        path.write_text(json.dumps(record))
+
+    assert activate_with(switcher, LENGTHS) == ["claude", "codex"]
+    assert activate_with(switcher, LENGTHS) == []
+
+
+def test_a_length_the_file_did_not_take_fails_the_switch(tmp_path, monkeypatch):
+    cc_switch = FakeCcSwitch()
+    switcher, _session = switcher_for(tmp_path, cc_switch)
+    monkeypatch.setattr(switcher_module, "with_claude_window", lambda text, n: text)
+
+    with pytest.raises(ToolSwitchError) as caught:
+        activate_with(switcher, LENGTHS)
+
+    assert "did not take the context length" in str(caught.value)
+
+
+def test_no_length_is_left_after_the_switch_back(tmp_path):
+    cc_switch = FakeCcSwitch()
+    own_toml = 'model = "own"\n'
+    switcher, session = switcher_for(
+        tmp_path, cc_switch, {CODEX_FILE: own_toml, SETTINGS: '{"env": {}}'}
     )
+    activate_with(switcher, LENGTHS)
+
+    switcher.deactivate()
+
+    assert session.files[CODEX_FILE] == own_toml
+    assert session.files[SETTINGS] == '{"env": {}}'
 
 
-def test_opencode_gets_its_model_s_limit_of_context_and_output_and_no_input(
-    tmp_path, monkeypatch
-):
-    (tmp_path / "home").mkdir(exist_ok=True)
-    cli = Cli()
-    wire(monkeypatch, cli)
+def opencode_provider(session) -> dict:
+    return json.loads(session.files[OPENCODE])["provider"]["neutrino"]
 
-    activate_with(LENGTHS, {**LENGTH_CONFIGS, "opencode": {"model": "lab-mini"}})
 
-    given = json.loads(flag_values(cli.added["opencode"])["--config"])
+def test_opencode_gets_its_model_s_limit_of_context_and_output_and_no_input(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+    configs = {**LENGTH_CONFIGS, "opencode": {"model": "lab-mini"}}
+
+    activate_with(switcher, LENGTHS, configs)
+
+    given = json.loads(
+        next(a for a in cc_switch.added["opencode"] if a.startswith("--config="))[9:]
+    )
     assert given["models"]["lab-mini"]["limit"] == {"context": 272000, "output": 128000}
-    written = json.loads((tmp_path / "home" / OPENCODE).read_text())
-    assert written["provider"]["neutrino"]["models"]["lab-mini"]["limit"] == {
-        "context": 272000,
-        "output": 128000,
+    assert opencode_provider(session)["models"]["lab-mini"] == {
+        "name": "lab-mini",
+        "limit": {"context": 272000, "output": 128000},
     }
-    assert switcher._read_record("opencode")["added"]["limit"] == {
+    assert switcher.read_record("opencode")["added"]["limit"] == {
         "context": 272000,
         "output": 128000,
     }
 
 
-def test_an_ollama_model_s_limit_takes_the_smaller_of_32000_and_half_its_window():
+def test_a_model_stating_no_longest_answer_gets_32000_or_half_its_window():
     small = {"context_length": 16384, "input_limit": 0, "output_limit": 0}
     large = {"context_length": 131072, "input_limit": 0, "output_limit": 0}
 
-    assert switcher.opencode_limit({"model": "s"}, {"s": small}) == {
+    assert opencode_limit({"model": "s"}, {"s": small}) == {
         "context": 16384,
         "output": 8192,
     }
-    assert switcher.opencode_limit({"model": "l"}, {"l": large}) == {
+    assert opencode_limit({"model": "l"}, {"l": large}) == {
         "context": 131072,
         "output": 32000,
     }
-    assert switcher.opencode_limit({"model": "x"}, {"s": small}) == {}
+    assert opencode_limit({"model": "none"}, {"s": small}) == {}
+    assert opencode_limit({}, None) == {}
 
 
-def test_an_opencode_limit_the_file_did_not_keep_fails_the_switch(
-    tmp_path, monkeypatch
-):
-    (tmp_path / "home").mkdir(exist_ok=True)
-    cli = Cli()
-    cli.dropped_limit_keys = ("input", "output")
-    wire(monkeypatch, cli)
+def test_an_opencode_model_with_no_length_gets_no_limit(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
 
-    with pytest.raises(switcher.ToolSwitchError) as caught:
-        activate_with(LENGTHS)
+    activate_with(switcher, {}, LENGTH_CONFIGS)
+
+    assert opencode_provider(session)["models"]["qwen"] == {"name": "qwen"}
+    assert switcher.read_record("opencode")["added"]["limit"] == {}
+
+
+def test_a_limit_the_file_did_not_keep_fails_the_switch(tmp_path):
+    cc_switch = FakeCcSwitch()
+    cc_switch.dropped_limit_keys = ("input", "output")
+    switcher, _session = switcher_for(tmp_path, cc_switch)
+
+    with pytest.raises(ToolSwitchError) as caught:
+        activate_with(switcher, LENGTHS)
 
     assert "did not take the context length" in str(caught.value)
+
+
+def test_opencode_s_limit_goes_with_its_provider_at_the_switch_back(tmp_path):
+    cc_switch = FakeCcSwitch()
+    own = '{"provider": {"mine": {"name": "Mine"}}}'
+    switcher, session = switcher_for(tmp_path, cc_switch, {OPENCODE: own})
+    activate_with(switcher, LENGTHS)
+
+    switcher.deactivate()
+
+    assert session.files[OPENCODE] == own
 
 
 def test_opencode_s_output_is_never_more_than_half_its_context():
     vendor = {"output_limit": 128000, "input_limit": 0}
 
-    assert switcher.opencode_limit(
+    assert opencode_limit(
         {"model": "m"}, {"m": dict(vendor, context_length=100000)}
     ) == {"context": 100000, "output": 50000}
-    assert switcher.opencode_limit(
+    assert opencode_limit(
         {"model": "m"}, {"m": dict(vendor, context_length=1000000)}
     ) == {"context": 1000000, "output": 128000}
+
+
+def test_the_store_s_settings_are_set_once_per_store(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+
+    activate(switcher)
+    activate(switcher, {**CONFIGS, "gemini": {"model": "m9"}})
+
+    settings = [key for _a, _app, key in cc_switch.calls if key[:1] == ("settings",)]
+    assert settings == [
+        ("settings", "set", "language", "en"),
+        ("settings", "set", "qoder-edition", "global"),
+    ]
+    assert json.loads(session.files[session.store_file("settings.json")]) == {
+        "language": "en",
+        "qoder-edition": "global",
+    }
+
+
+def test_a_tool_the_state_no_longer_names_is_switched_back_alone(tmp_path):
+    own = '{"permissions": {}}\n'
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch, {SETTINGS: own})
+    activate(switcher)
+    codex = session.files["/home/ann/.codex/config.toml"]
+
+    assert activate(switcher, {"codex": CONFIGS["codex"]}) == []
+
+    assert session.files[SETTINGS] == own
+    assert switcher.read_record("claude") is None
+    assert "neutrino" not in cc_switch.providers["claude"]
+    assert session.files["/home/ann/.codex/config.toml"] == codex
+    assert cc_switch.current["codex"] == "neutrino"
+
+
+def test_a_hub_provider_with_nothing_to_go_to_is_forgotten(tmp_path):
+    cc_switch = FakeCcSwitch(current="")
+    switcher, session = switcher_for(tmp_path, cc_switch)
+    activate(switcher, {"agy": {"model": "m1"}})
+    assert cc_switch.current["agy"] == "neutrino"
+
+    switcher.deactivate()
+
+    assert ("ann", "agy", ("provider", "forget", "neutrino")) in cc_switch.calls
+    assert "neutrino" not in cc_switch.providers["agy"]
+    assert not switcher.has_records()
+    assert session.files == {}
+
+
+def test_kimi_s_file_is_put_back_before_its_delete_and_on_a_new_model(tmp_path):
+    own = '{"default_model": "mine/k2", "providers": {"mine": {}}}'
+    kimi = "/home/ann/.kimi-code/config.toml"
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch, {kimi: own})
+
+    activate(switcher, {"kimi": {"model": "m1"}})
+    assert json.loads(session.files[kimi])["default_model"] == "neutrino/m1"
+    activate(switcher, {"kimi": {"model": "m2"}})
+    assert json.loads(session.files[kimi])["default_model"] == "neutrino/m2"
+    assert "mine" in json.loads(session.files[kimi])["providers"]
+
+    switcher.deactivate()
+
+    assert session.files[kimi] == own
+    assert "neutrino" not in cc_switch.providers["kimi"]
+
+
+def test_copilot_and_codebuddy_start_on_the_hub_s_model(tmp_path):
+    copilot = "/home/ann/.copilot/settings.json"
+    codebuddy = "/home/ann/.codebuddy/settings.json"
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch, {copilot: "{}"})
+
+    activate(switcher, {"copilot": {"model": "m1"}, "codebuddy": {"model": "m2"}})
+
+    assert json.loads(session.files[copilot])["model"] == "neutrino/m1"
+    assert json.loads(session.files[codebuddy])["model"] == "neutrino"
+    assert switcher.read_record("copilot")["written_model"] == "neutrino/m1"
+
+    switcher.deactivate()
+
+    assert session.files[copilot] == "{}"
+    assert codebuddy not in session.files
+
+
+@pytest.mark.parametrize("app", SWITCHER_APPS)
+def test_each_tool_is_switched_on_and_back_alone(tmp_path, app):
+    folder = "/".join(("/home/ann",) + app_dir(app, "linux"))
+    own = {f"{folder}/own.txt": "mine"}
+    config = {"default": "m1"} if app == "claude" else {"model": "claude-m1"}
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch, dict(own))
+
+    assert activate(switcher, {app: config}) == [app]
+
+    assert [path for path in session.files if path not in own] != []
+    assert switcher.read_record(app) is not None
+    assert [name for name in os.listdir(tmp_path / "ai_tools" / "ann")] == [
+        app + ".json"
+    ]
+
+    switcher.deactivate()
+
+    assert session.files == own
+    assert "neutrino" not in cc_switch.providers[app]
+
+
+def test_each_system_has_its_own_folder_for_some_tools():
+    assert app_dir("claude_desktop", "linux") == (".config",)
+    assert app_dir("claude_desktop", "darwin") == ("Library", "Application Support")
+    assert app_dir("claude_desktop", "windows") == ("AppData", "Local")
+    assert app_dir("hermes", "windows") == ("AppData", "Local", "hermes")
+    assert app_dir("hermes", "darwin") == (".hermes",)
+
+
+# --- the client's own: the carried program, the store, this person's files ---
+
+
+def test_only_the_carried_program_is_run(monkeypatch):
+    import neutrino_client.bundled as bundled
+
+    monkeypatch.setattr(
+        bundled, "cc_switch_path", lambda: "/opt/neutrino/client/bin/cc-switch"
+    )
+    assert switcher_module.find_cli() == "/opt/neutrino/client/bin/cc-switch"
+
+    monkeypatch.setattr(bundled, "cc_switch_path", lambda: "")
+    assert switcher_module.find_cli() is None
+    assert switcher_module.is_installed() is False
+
+
+def recording_run(monkeypatch, *, code=0, out="ok", err=""):
+    """cc-switch, run quietly, recorded with every keyword it was given."""
+    import subprocess
+
+    import neutrino_client.bundled as bundled
+
+    monkeypatch.setattr(bundled, "cc_switch_path", lambda: "/opt/cc")
+    runs = []
+
+    def run(command, **kwargs):
+        runs.append((list(command), kwargs))
+        return subprocess.CompletedProcess(command, code, stdout=out, stderr=err)
+
+    monkeypatch.setattr(switcher_module, "run_quietly", run)
+    return runs
+
+
+def test_cc_switch_runs_as_this_person_on_the_client_s_own_store(monkeypatch, tmp_path):
+    runs = recording_run(monkeypatch)
+    session = switcher_module.ClientSwitchSession(home=str(tmp_path), os_name="linux")
+
+    assert session.cc(["provider", "list"], "claude_desktop") == "ok"
+
+    command, kwargs = runs[0]
+    assert command == ["/opt/cc", "--app", "claude-desktop", "provider", "list"]
+    assert kwargs["timeout_s"] == switcher_module.COMMAND_TIMEOUT_S
+    assert kwargs["encoding"] == "utf-8"
+    store = kwargs["environment"][switcher_module.SWITCHER_STORE_VARIABLE]
+    assert store == switcher_module._store_path()
+    assert not any("runuser" in part or "sudo" in part for part in command)
+
+
+def test_a_tool_switched_before_the_store_runs_on_the_person_s_own(
+    monkeypatch, tmp_path
+):
+    runs = recording_run(monkeypatch)
+    monkeypatch.setenv(switcher_module.SWITCHER_STORE_VARIABLE, "/elsewhere")
+    session = switcher_module.ClientSwitchSession(home=str(tmp_path), os_name="linux")
+    session.is_own_store = False
+
+    session.cc(["provider", "list"], "claude")
+
+    assert switcher_module.SWITCHER_STORE_VARIABLE not in runs[0][1]["environment"]
+
+
+def test_a_refusing_cc_switch_is_the_command_s_own_error_unless_unchecked(
+    monkeypatch, tmp_path
+):
+    import subprocess
+
+    recording_run(monkeypatch, code=1, out="", err="no store")
+    session = switcher_module.ClientSwitchSession(home=str(tmp_path), os_name="linux")
+
+    with pytest.raises(subprocess.CalledProcessError) as caught:
+        session.cc(["use", "x"], "claude")
+    assert caught.value.stderr == "no store"
+    assert session.cc(["use", "x"], "claude", is_checked=False) == ""
+
+
+def test_with_no_carried_program_nothing_runs(monkeypatch, tmp_path):
+    import neutrino_client.bundled as bundled
+
+    monkeypatch.setattr(bundled, "cc_switch_path", lambda: "")
+    session = switcher_module.ClientSwitchSession(home=str(tmp_path), os_name="linux")
+
+    with pytest.raises(ToolSwitchError):
+        session.cc(["provider", "list"], "claude")
+
+
+def test_a_kept_file_s_bytes_survive_the_round_trip(tmp_path):
+    session = switcher_module.ClientSwitchSession(home=str(tmp_path), os_name="linux")
+    path = session.path(".codex", "config.toml")
+    os.makedirs(os.path.dirname(path))
+    with open(path, "wb") as stream:
+        stream.write(b'model = "m\xff"\r\n')
+
+    text = session.read_text(path)
+    session.remove(path)
+    session.write_text(path, text)
+
+    with open(path, "rb") as stream:
+        assert stream.read() == b'model = "m\xff"\r\n'
+    assert session.read_text(session.path("absent")) == ""
+
+
+@pytest.mark.skipif(os.name == "nt", reason="modes are POSIX")
+def test_a_file_s_mode_is_read_and_set_and_an_empty_folder_goes(tmp_path):
+    session = switcher_module.ClientSwitchSession(home=str(tmp_path), os_name="linux")
+    folder = session.path(".kimi-code")
+    session.make_dir(folder)
+    path = os.path.join(folder, "config.toml")
+    session.write_text(path, "x")
+    session.set_mode(path, 0o600)
+
+    assert session.mode_of(path) == 0o600
+    session.remove_empty_dir(folder)
+    assert session.is_dir(folder)
+    session.remove(path)
+    session.remove_empty_dir(folder)
+    assert not session.is_dir(folder)
+
+
+def test_a_payload_file_is_gone_after_its_run(monkeypatch, tmp_path):
+    seen = []
+    session = switcher_module.ClientSwitchSession(home=str(tmp_path), os_name="linux")
+
+    def cc(arguments, app, *, is_checked=True):
+        with open(arguments[-1], encoding="utf-8") as stream:
+            seen.append((arguments[-1], stream.read()))
+        return "extracted"
+
+    session.cc = cc
+
+    assert (
+        session.with_payload(
+            '{"a": 1}', ["config", "common", "extract", "--file"], "claude"
+        )
+        == "extracted"
+    )
+    assert seen[0][1] == '{"a": 1}'
+    assert not os.path.exists(seen[0][0])
+
+
+def test_the_module_keeps_its_records_under_the_client_s_configuration(
+    monkeypatch, tmp_path
+):
+    cc_switch = FakeCcSwitch()
+    session = FakeSession(cc_switch)
+    monkeypatch.setattr(switcher_module, "ClientSwitchSession", lambda: session)
+    record_dir = os.path.join(
+        switcher_module._platform().config_dir(),
+        switcher_module.CLIENT_ORIGINAL_DIR_NAME,
+    )
+
+    assert (
+        switcher_module.activate(
+            base_url=HUB, api_key=KEY, tool_configs={"codex": CONFIGS["codex"]}
+        )
+        == "codex"
+    )
+    assert os.listdir(record_dir) == ["codex.json"]
+    assert switcher_module.is_left_over()
+
+    assert switcher_module.deactivate() == "codex → default"
+    assert os.listdir(record_dir) == []
+    assert not switcher_module.is_left_over()
+
+
+DSH_WEB = "/home/ann/.dsh/profiles/web/cordis.patch.yml"
+
+
+def test_deepseek_harness_gets_its_provider_whole_with_every_served_model(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+    lengths = {"m1": {"context_length": 65536, "output_limit": 8192}}
+
+    assert switcher.activate(
+        base_url=HUB,
+        api_key=KEY,
+        tool_configs={"dsh": {"models": ["m1", "m2"]}},
+        context_lengths=lengths,
+    ) == ["dsh"]
+
+    added = dict(
+        argument.split("=", 1) for argument in cc_switch.added["dsh"] if "=" in argument
+    )
+    provider = json.loads(added["--config"])
+    assert provider == {
+        "name": "Neutrino Hub",
+        "api": "openai-completions",
+        "options": {"baseURL": HUB + "/v1", "apiKey": KEY},
+        "compat": {"supportsDeveloperRole": False, "maxTokensField": "max_tokens"},
+        "models": {
+            "m1": {"name": "m1", "limit": {"context": 65536, "output": 8192}},
+            "m2": {"name": "m2"},
+        },
+    }
+    assert "--base-url=" + HUB + "/v1" not in cc_switch.added["dsh"]
+    assert HUB + "/v1" in session.files[DSH_WEB]
+    record = switcher.read_record("dsh")
+    assert list(record["kept"]) == list(switcher_module.SWITCHER_APP_KEPT_FILES["dsh"])
+    assert KEY not in json.dumps(record)
+
+    assert switcher.activate(
+        base_url=HUB,
+        api_key=KEY,
+        tool_configs={"dsh": {"models": ["m1", "m2", "m3"]}},
+        context_lengths=lengths,
+    ) == ["dsh"]
+
+    switcher.deactivate()
+
+    assert session.files == {}
+    assert "neutrino" not in cc_switch.providers["dsh"]

@@ -46,10 +46,6 @@ class FakeWin32:
     def notify_drive(self, path, event):
         self.calls.append(("notify_drive", path, event))
 
-    def run_on_console(self, argv, *, prompt, answer, timeout_s):
-        self.calls.append(("run_on_console", list(argv), prompt, answer))
-        return 0, "Deleted"
-
     def add_connection(self, *, local, remote, username, password):
         self.calls.append(("add_connection", local, remote, username, password))
         return self.connection_code
@@ -432,30 +428,6 @@ def test_every_letter_taken_offers_nothing(platform, monkeypatch):
 
     assert platform.mount_location_choices() == []
     assert platform.suggest_mount_location() == ""
-
-
-def test_a_question_is_answered_on_a_pseudo_console_with_a_carriage_return(
-    platform,
-):
-    """Enter on a Windows console is a carriage return; a newline is a key
-    the console never takes as one."""
-    code, output = platform.run_answering(
-        ["cc-switch.exe", "provider", "delete", "x"],
-        prompt="(y/N)",
-        answer="y\n",
-        timeout_s=5,
-    )
-
-    assert (code, output) == (0, "Deleted")
-    assert (
-        "run_on_console",
-        ["cc-switch.exe", "provider", "delete", "x"],
-        "(y/N)",
-        "y\r",
-    ) in platform._win32().calls
-
-
-# --- the EasyTier daemon ---
 
 
 class FakeDaemonWin32(FakeWin32):

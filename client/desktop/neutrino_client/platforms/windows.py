@@ -63,10 +63,7 @@ from neutrino_client.platforms.base import (
     run_quietly,
     share_parts,
 )
-from neutrino_client.platforms.windows_console import (
-    WindowsConsoleApi,
-    WindowsRawConsole,
-)
+from neutrino_client.platforms.windows_console import WindowsRawConsole
 from neutrino_client.platforms.windows_identity import WindowsIdentityApi
 from neutrino_client.platforms.windows_pipe import open_duplex_pipe
 from neutrino_client.words import language_for_tag
@@ -547,28 +544,6 @@ class WindowsPlatform(ClientPlatform):
             location += "\\"
         os.startfile(location)
 
-    def run_answering(
-        self, argv: list, *, prompt: str, answer: str, timeout_s: float
-    ) -> tuple:
-        """Run a program on a pseudo console and answer one prompt.
-
-        Args:
-            argv: Argument vector.
-            prompt: The text the answer follows.
-            answer: The keystrokes to send, newline included.
-            timeout_s: How long the whole run may take.
-
-        Returns:
-            ``(returncode, output)``.
-
-        Raises:
-            PlatformUnsupportedError: When no pseudo console can be made.
-        """
-        # Enter on a Windows console is a carriage return.
-        return self._win32().run_on_console(
-            argv, prompt=prompt, answer=answer.replace("\n", "\r"), timeout_s=timeout_s
-        )
-
     def raw_terminal(self) -> WindowsRawConsole:
         """This process's console in raw VT mode."""
         return WindowsRawConsole()
@@ -927,14 +902,13 @@ class WindowsProcessWatch:
 class _WindowsApi:
     """The Win32 the Windows platform reaches, one seam tests replace whole.
 
-    Mount, the shell notification and the pseudo console run here; the pipe
-    identity is :class:`WindowsIdentityApi`, held so a peer's account is
-    read the one way it is read anywhere.
+    Mount and the shell notification run here; the pipe identity is
+    :class:`WindowsIdentityApi`, held so a peer's account is read the one
+    way it is read anywhere.
     """
 
     def __init__(self):
         self._identity = WindowsIdentityApi()
-        self._console = WindowsConsoleApi()
 
     def protect_directory(self, path: str, sddl: str) -> None:
         """Set a directory's access list whole, cut off from its parent's.
@@ -1187,27 +1161,6 @@ class _WindowsApi:
             event: ``win32.SHCNE_DRIVEADD`` or ``win32.SHCNE_DRIVEREMOVED``.
         """
         win32.libraries().shell32.SHChangeNotify(event, win32.SHCNF_PATHW, path, None)
-
-    def run_on_console(
-        self, argv: list, *, prompt: str, answer: str, timeout_s: float
-    ) -> tuple:
-        """Run a program on a pseudo console and answer one prompt.
-
-        Args:
-            argv: Argument vector.
-            prompt: The text the answer follows.
-            answer: The keystrokes to send, newline included.
-            timeout_s: How long the whole run may take.
-
-        Returns:
-            ``(returncode, output)``.
-
-        Raises:
-            PlatformUnsupportedError: When the console API is not there.
-        """
-        return self._console.run(
-            argv, prompt=prompt, answer=answer, timeout_s=timeout_s
-        )
 
     def impersonate_named_pipe_client(self, handle: int) -> None:
         """Impersonate the pipe's client on this thread."""

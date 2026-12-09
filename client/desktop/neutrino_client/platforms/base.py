@@ -25,25 +25,12 @@ import ipaddress
 import json
 import os
 import re
-import signal
 import socket
 import subprocess
-import time
 import webbrowser
 
-try:
-    import pty
-    import select
-except ImportError:  # Windows has no pseudo-terminal of this kind.
-    pty = None
-    select = None
-
 from neutrino_client import bundled
-from neutrino_client.constants import (
-    CLIENT_DEFAULT_LANGUAGE,
-    CLIENT_PROMPT_EXIT_TIMEOUT_S,
-    CLIENT_PROMPT_TIMEOUT_S,
-)
+from neutrino_client.constants import CLIENT_DEFAULT_LANGUAGE
 from neutrino_client.exceptions import (
     ControlSocketUnavailableError,
     OverlayControlError,
@@ -54,8 +41,6 @@ from neutrino_client.words import language_for_tag
 # A console tool started from the windowless resident would open a console
 # of its own; the flag is Windows' and zero anywhere else.
 CREATE_NO_WINDOW = 0x08000000
-# How often a child's exit is looked for while it is waited on.
-EXIT_POLL_S = 0.05
 
 
 def run_quietly(
@@ -64,6 +49,7 @@ def run_quietly(
     input: "str | None" = None,
     timeout_s: float,
     encoding: "str | None" = None,
+    environment: "dict | None" = None,
 ) -> "subprocess.CompletedProcess":
     """Run one tool with no console of its own, its output captured as text.
 
@@ -76,6 +62,8 @@ def run_quietly(
         input: Sent to standard input; None sends nothing.
         timeout_s: How long the tool may take.
         encoding: The output's encoding; None takes the locale's.
+        environment: The tool's whole environment; None inherits this
+            process's.
 
     Returns:
         The completed process.
@@ -93,6 +81,7 @@ def run_quietly(
         encoding=encoding,
         errors="replace",
         timeout=timeout_s,
+        env=environment,
         creationflags=CREATE_NO_WINDOW if os.name == "nt" else 0,
     )
 
@@ -554,28 +543,6 @@ class ClientPlatform:
         """
         raise PlatformUnsupportedError("no clipboard is written here")
 
-    def run_answering(
-        self, argv: list, *, prompt: str, answer: str, timeout_s: float
-    ) -> tuple:
-        """Run a program on a terminal of its own and answer one prompt.
-
-        A tool that asks a question on its terminal and takes no flag in
-        its place is given a terminal, and the answer, here.
-
-        Args:
-            argv: Argument vector.
-            prompt: The text whose arrival is what the answer follows.
-            answer: The keystrokes to send, newline included.
-            timeout_s: How long the whole run may take.
-
-        Returns:
-            ``(returncode, output)``.
-
-        Raises:
-            PlatformUnsupportedError: Where no terminal can be made.
-        """
-        raise PlatformUnsupportedError("no terminal on this platform")
-
     def run_overlay(
         self, binary: str, args: list, timeout_s: float
     ) -> "subprocess.CompletedProcess":
@@ -780,148 +747,3 @@ class ClientPlatform:
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-
-
-def run_on_pty(argv: list, *, prompt: str, answer: str, timeout_s: float) -> tuple:
-    """Run a program on a pseudo-terminal and answer one prompt.
-
-    Args:
-        argv: Argument vector.
-        prompt: The text the answer follows.
-        answer: The keystrokes to send, newline included.
-        timeout_s: How long the whole run may take.
-
-    Returns:
-        ``(returncode, output)``; 127 when the program could not start.
-
-    Raises:
-        PlatformUnsupportedError: Where this interpreter has no pty.
-    """
-    if pty is None or select is None:
-        raise PlatformUnsupportedError("no pseudo-terminal on this platform")
-    pid, fd = pty.fork()
-    if pid == 0:
-        try:
-            os.execvp(argv[0], argv)
-        finally:
-            os._exit(127)
-
-    def read(wait_s: float):
-        ready, _, _ = select.select([fd], [], [], wait_s)
-        if not ready:
-            return None
-        try:
-            return os.read(fd, 4096)
-        except OSError:
-            # Linux answers EIO once the other side has gone: the end.
-            return b""
-
-    def write(data: bytes) -> None:
-        os.write(fd, data)
-
-    started = time.monotonic()
-    try:
-        output = answer_on_prompt(
-            read,
-            write,
-            prompt=prompt,
-            answer=answer,
-            deadline=started + timeout_s,
-            prompt_deadline=started + min(timeout_s, CLIENT_PROMPT_TIMEOUT_S),
-        )
-    finally:
-        os.close(fd)
-    status = exit_status_after(pid, CLIENT_PROMPT_EXIT_TIMEOUT_S)
-    return status, output.decode("utf-8", "replace")
-
-
-def exit_status_after(pid: int, wait_s: float) -> int:
-    """A child's exit status, the child killed when it has not exited in time.
-
-    Args:
-        pid: The child.
-        wait_s: How long its exit is waited for.
-
-    Returns:
-        The exit status as ``os.waitstatus_to_exitcode`` gives it; a child
-        killed here answers the negative of ``SIGKILL``.
-    """
-    deadline = time.monotonic() + wait_s
-    while True:
-        finished, status = os.waitpid(pid, os.WNOHANG)
-        if finished == pid:
-            return os.waitstatus_to_exitcode(status)
-        if time.monotonic() >= deadline:
-            os.kill(pid, signal.SIGKILL)
-            _, status = os.waitpid(pid, 0)
-            return os.waitstatus_to_exitcode(status)
-        time.sleep(EXIT_POLL_S)
-
-
-def answer_on_prompt(
-    read,
-    write,
-    *,
-    prompt: str,
-    answer: str,
-    deadline: float,
-    prompt_deadline: "float | None" = None,
-) -> bytes:
-    """Read a terminal until it ends, answering the prompt once it shows.
-
-    Args:
-        read: ``read(wait_s)`` -> bytes; empty at the end, None when nothing
-            arrived in time.
-        write: ``write(data)`` sends bytes to the terminal.
-        prompt: The text the answer follows.
-        answer: What to send once the prompt has shown.
-        deadline: A ``time.monotonic()`` value past which reading stops.
-        prompt_deadline: A ``time.monotonic()`` value past which reading
-            stops while the prompt has not shown; None reads to the
-            deadline.
-
-    Returns:
-        Everything the terminal printed.
-    """
-    output = b""
-    marker = prompt.encode("utf-8")
-    is_answered = False
-    while time.monotonic() < deadline:
-        if (
-            not is_answered
-            and prompt_deadline is not None
-            and time.monotonic() >= prompt_deadline
-        ):
-            break
-        chunk = read(0.5)
-        if chunk is None:
-            continue
-        if not chunk:
-            break
-        output += chunk
-        if not is_answered and marker in plain_text(output):
-            write(answer.encode("utf-8"))
-            is_answered = True
-    return output
-
-
-# What a terminal weaves through its text: cursor moves and colours (CSI),
-# titles (OSC, ended by a bell or a string terminator, never spanning past
-# the next escape), and the two-byte escapes.
-TERMINAL_SEQUENCES = re.compile(
-    rb"\x1b\[[0-9;?]*[ -/]*[@-~]"
-    rb"|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\\\)?"
-    rb"|\x1b[@-Z\\\\-_]"
-)
-
-
-def plain_text(output: bytes) -> bytes:
-    """A terminal's output with its control sequences taken out.
-
-    Args:
-        output: What the terminal printed.
-
-    Returns:
-        The text alone, so a prompt is found however it was drawn.
-    """
-    return TERMINAL_SEQUENCES.sub(b"", output)
