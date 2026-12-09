@@ -5,6 +5,8 @@ verb asks through is root's to open, so the gate covers every command but
 ``--version``.
 """
 
+import io
+
 import pytest
 
 import neutrino_agent.cli.entry as entry
@@ -133,3 +135,26 @@ def test_the_verbs_that_were_pruned_are_gone(monkeypatch, capsys):
 
         assert refused.value.code == 2
         assert "invalid choice" in capsys.readouterr().err
+
+
+def test_output_to_a_file_is_utf8_whatever_the_code_page(monkeypatch):
+    written = {name: io.BytesIO() for name in ("stdout", "stderr")}
+    for name, raw in written.items():
+        stream = io.TextIOWrapper(raw, encoding="cp1252", write_through=True)
+        monkeypatch.setattr(entry.sys, name, stream)
+
+    entry.write_utf8()
+    entry.sys.stdout.write("ai_tools: lab switched back: codex → default\n")
+    entry.sys.stderr.write("bad \udc80 half\n")
+
+    assert written["stdout"].getvalue() == (
+        "ai_tools: lab switched back: codex → default\n".encode("utf-8")
+    )
+    assert written["stderr"].getvalue() == b"bad ? half\n"
+
+
+def test_no_output_stream_is_left_as_it_is(monkeypatch):
+    monkeypatch.setattr(entry.sys, "stdout", None)
+    monkeypatch.setattr(entry.sys, "stderr", None)
+
+    entry.write_utf8()

@@ -53,6 +53,7 @@ def main() -> int:
     Returns:
         The subcommand's exit status.
     """
+    write_utf8()
     parser = argparse.ArgumentParser(prog="nagent", description=__doc__.splitlines()[0])
     parser.add_argument("--version", action="version", version=AGENT_VERSION)
     subparsers = parser.add_subparsers(dest="command", metavar="<command>")
@@ -155,6 +156,14 @@ def main() -> int:
         service_parser.print_help()
         return 2
     return status.main()
+
+
+def write_utf8() -> None:
+    """Write standard output and errors as UTF-8, to a console or a file, a character that cannot be written replaced."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
 
 
 def _is_privileged() -> bool:
