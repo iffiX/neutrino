@@ -224,6 +224,11 @@ const AUTO_UPDATE_MODULES = new Set([
   "codex",
   "opencode",
   "dsh",
+  "copilot_cli",
+  "gemini_cli",
+  "pi",
+  "agy",
+  "kimi_code",
 ]);
 // The modules whose one version is locked beside those of a locked method.
 const LOCKED_MODULES = new Set(["comfyui", "dsh", "hermes_webui"]);
