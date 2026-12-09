@@ -104,6 +104,56 @@ const HOME_USAGE_FEATURES: Record<string, number> = {
   terminals: 40_000_000,
   panel: 20_000_000,
 };
+// The apps opened through the home hub today, their bytes summing to the
+// apps feature's.
+const HOME_USAGE_APPS: { name: string; machine: string; bytes: number }[] = [
+  {
+    name: "ComfyUI",
+    machine: sample("我的台式机", "My desktop"),
+    bytes: 2_400_000_000,
+  },
+  {
+    name: "VS Code",
+    machine: sample("我的台式机", "My desktop"),
+    bytes: 1_300_000_000,
+  },
+  {
+    name: "Gitea",
+    machine: sample("书房小主机", "Study mini PC"),
+    bytes: 820_000_000,
+  },
+  {
+    name: "code-server",
+    machine: sample("笔记本", "Laptop"),
+    bytes: 560_000_000,
+  },
+  {
+    name: "Ollama",
+    machine: sample("书房小主机", "Study mini PC"),
+    bytes: 380_000_000,
+  },
+  {
+    name: sample("思源笔记", "SiYuan"),
+    machine: sample("书房小主机", "Study mini PC"),
+    bytes: 240_000_000,
+  },
+  {
+    name: "Hermes WebUI",
+    machine: sample("书房小主机", "Study mini PC"),
+    bytes: 160_000_000,
+  },
+  {
+    name: "CloudCLI",
+    machine: sample("我的台式机", "My desktop"),
+    bytes: 110_000_000,
+  },
+  { name: "Codeg", machine: sample("笔记本", "Laptop"), bytes: 70_000_000 },
+  {
+    name: "AstrBot",
+    machine: sample("客厅电脑", "Living room PC"),
+    bytes: 60_000_000,
+  },
+];
 const HOME_USAGE_PATHS: Record<string, number> = {
   lan: 8_900_000_000,
   sakurafrp: 620_000_000,
@@ -129,6 +179,8 @@ const CLIENT_UPDATE_VERSION = "0.7.0";
 const CLIENT_CHECK_MS = 1200;
 const CLIENT_UPDATE_MS = 1600;
 const REPORT_FORMAT = "neutrino-path-test/1";
+// The longest a test's round trip is waited for, RoundTripTimeout.
+const ROUND_TRIP_TIMEOUT_MS = 3000;
 const REPORT_IDLE_ROUND_TRIPS = 200;
 const REPORT_LOAD_SECONDS = 10;
 
@@ -150,17 +202,18 @@ const FRP_PROVIDERS: Record<string, string> = {
 
 /**
  * What a test measures on one path here: the handshake, p50, p95, p99,
- * jitter, timeouts, down, up, and the p95 idle, under download and under
- * upload.
+ * jitter, timeouts, down, up, the loss down and up, and the p95 idle, under
+ * download and under upload. Null is a figure past the timeout: the SSH
+ * relay lost 3% of its round trips, so its p99 is past it.
  */
-const PATH_SAMPLES: Record<string, number[]> = {
-  lan: [3, 1.1, 2.6, 4.8, 0.4, 0, 812, 640, 2.6, 9.5, 7.2],
-  direct: [38, 31, 44, 63, 4.1, 0, 94, 38, 44, 180, 96],
-  netbird: [52, 33, 49, 78, 5.2, 0, 71, 35, 49, 210, 120],
-  easytier: [61, 36, 55, 90, 6, 0, 58, 30, 55, 240, 150],
-  ssh_relay: [180, 142, 198, 340, 24, 1.5, 11, 6.2, 198, 690, 510],
-  sakurafrp: [96, 58, 91, 160, 12, 0.5, 18, 9.6, 91, 420, 260],
-  openfrp: [88, 52, 84, 150, 11, 0.5, 22, 11, 84, 380, 240],
+const PATH_SAMPLES: Record<string, (number | null)[]> = {
+  lan: [3, 1.1, 2.6, 4.8, 0.4, 0, 812, 640, 0, 0, 2.6, 9.5, 7.2],
+  direct: [38, 31, 44, 63, 4.1, 0, 94, 38, 0.2, 0.1, 44, 180, 96],
+  netbird: [52, 33, 49, 78, 5.2, 0, 71, 35, 0.3, 0.2, 49, 210, 120],
+  easytier: [61, 36, 55, 90, 6, 0, 58, 30, 0.4, 0.2, 55, 240, 150],
+  ssh_relay: [180, 142, 198, null, 24, 3, 11, 6.2, 1.8, 1.2, 198, 690, 510],
+  sakurafrp: [96, 58, 91, 160, 12, 0.5, 18, 9.6, 0.6, 0.4, 91, 420, 260],
+  openfrp: [88, 52, 84, 150, 11, 0.5, 22, 11, 0.5, 0.3, 84, 380, 240],
 };
 
 /** One path a hub has, before the client's switch and the round's result. */
@@ -190,6 +243,7 @@ type DemoTestPath = Record<string, unknown> & { path: string; result: string };
 
 interface DemoTest {
   traffic_mb: number;
+  round_trip_timeout_ms: number;
   started_at: number;
   finished_at: number;
   is_reach_only: boolean;
@@ -225,7 +279,12 @@ function hostPort(url: string): string {
 }
 
 /** A sample number, strayed a little for a test run here. */
-function strayed(value: number): number {
+function strayed(value: number): number;
+function strayed(value: number | null): number | null;
+function strayed(value: number | null): number | null {
+  if (value === null) {
+    return null;
+  }
   const factor = 1 + (Math.random() * 2 - 1) * TEST_SPREAD;
   return Math.round(value * factor * 10) / 10;
 }
@@ -244,6 +303,8 @@ function testNumbers(path: string, isFresh: boolean): Record<string, unknown> {
     timeouts,
     down,
     up,
+    downLoss,
+    upLoss,
     idle,
     download,
     upload,
@@ -257,6 +318,8 @@ function testNumbers(path: string, isFresh: boolean): Record<string, unknown> {
     timeout_pct: timeouts,
     down_mbps: down,
     up_mbps: up,
+    down_loss_pct: downLoss,
+    up_loss_pct: upLoss,
     loaded_rtt_p95_ms: { idle, download, upload },
   };
 }
@@ -386,6 +449,7 @@ export class DemoClientCore {
   private sessionUpBytes = HOME_SESSION_UP_BYTES;
   private sessionDownBytes = HOME_SESSION_DOWN_BYTES;
   private readonly usageFeatures = { ...HOME_USAGE_FEATURES };
+  private readonly usageApps = HOME_USAGE_APPS.map((app) => ({ ...app }));
   private readonly usagePaths = { ...HOME_USAGE_PATHS };
   private updateJob = "";
   private updateVersion = "";
@@ -889,7 +953,11 @@ export class DemoClientCore {
       is_exit: this.isExit,
       overlay: this.overlayOf(DEMO_HUB_ID, networks),
       ...this.detailFields(DEMO_HUB_ID, isConnected),
-      usage_today: { features: this.usageFeatures, paths: this.usagePaths },
+      usage_today: {
+        features: this.usageFeatures,
+        apps: this.usageApps,
+        paths: this.usagePaths,
+      },
       jobs: {
         is_refreshing: this.isRefreshing,
         overlay_job: this.overlayJob(DEMO_HUB_ID),
@@ -943,7 +1011,7 @@ export class DemoClientCore {
       }),
       last_round_at: record.lastRoundAt,
       rtt_history: isConnected ? record.beats : [],
-      usage_today: { features: {}, paths: {} },
+      usage_today: { features: {}, apps: [], paths: {} },
       test: record.test,
       test_run:
         run === null
@@ -1138,6 +1206,7 @@ export class DemoClientCore {
     const finishedAt = nowSeconds() - HOME_TEST_AGO_S;
     record.test = {
       traffic_mb: TEST_TRAFFIC_MB,
+      round_trip_timeout_ms: ROUND_TRIP_TIMEOUT_MS,
       started_at: finishedAt - HOME_TEST_TOOK_S,
       finished_at: finishedAt,
       is_reach_only: false,
@@ -1184,6 +1253,10 @@ export class DemoClientCore {
       this.sessionDownBytes += HEARTBEAT_DOWN_BYTES;
       const moved = HEARTBEAT_UP_BYTES + HEARTBEAT_DOWN_BYTES;
       this.usageFeatures.apps = (this.usageFeatures.apps ?? 0) + moved;
+      const busiest = this.usageApps[0];
+      if (busiest !== undefined) {
+        busiest.bytes += moved;
+      }
       const path = this.record(DEMO_HUB_ID).winner;
       this.usagePaths[path] = (this.usagePaths[path] ?? 0) + moved;
     }
@@ -1324,6 +1397,7 @@ export class DemoClientCore {
     record.testRun = null;
     record.test = {
       traffic_mb: run.traffic_mb,
+      round_trip_timeout_ms: ROUND_TRIP_TIMEOUT_MS,
       started_at: run.started_at,
       finished_at: nowSeconds(),
       is_reach_only: run.is_reach_only,
@@ -1353,6 +1427,7 @@ export class DemoClientCore {
       hub: { version: DEMO_HUB_VERSION, os: "linux" },
       test: {
         traffic_mb: test.traffic_mb,
+        round_trip_timeout_ms: test.round_trip_timeout_ms,
         idle_round_trips: REPORT_IDLE_ROUND_TRIPS,
         load_seconds: REPORT_LOAD_SECONDS,
         is_reach_only: test.is_reach_only,
