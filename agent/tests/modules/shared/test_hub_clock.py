@@ -1,13 +1,16 @@
-"""The hub's time on this machine: the welcome's offset, a set clock taken up.
+"""The hub's time on this machine: the welcome's offset, a set clock counted.
 
 What these pin: the hub's time is this machine's clock plus the offset the
 last welcome gave, and zero offset for a welcome naming none; a setting of
 this machine's clock between two readings, told from the monotonic clock,
-moves the offset by it, and a difference under the jump leaves it; a
+counts a jump and leaves the offset, and a difference under the jump counts
+none; a token check after a setting waits for the next welcome and reads the
+hub's time by its offset, and at most the settle time without one; a
 welcome's ``time`` is read only as a positive number; and the process has
 one hub clock.
 """
 
+import threading
 import time
 
 import pytest
@@ -48,8 +51,8 @@ class Clocks:
         self.machine_now += seconds
 
 
-def clock_on(clocks: Clocks) -> HubClock:
-    return HubClock(clock=clocks.machine, monotonic=clocks.monotonic)
+def clock_on(clocks: Clocks, settle_s: float = 5.0) -> HubClock:
+    return HubClock(clock=clocks.machine, monotonic=clocks.monotonic, settle_s=settle_s)
 
 
 def test_the_hubs_time_is_this_machines_clock_plus_the_welcomes_offset():
@@ -74,37 +77,27 @@ def test_a_welcome_naming_no_time_leaves_this_machine_on_its_own_clock():
     assert clock.now() == HUB_NOW - BEHIND_S
 
 
-def test_a_clock_set_while_the_socket_stays_open_leaves_the_hubs_time():
-    """A machine whose clock is set right after it connected, as a board
-    without a battery clock is at boot, keeps the hub's time."""
+@pytest.mark.parametrize("step_s", [BEHIND_S, -BEHIND_S])
+def test_a_clock_set_either_way_counts_a_jump_and_leaves_the_offset(step_s):
     clocks = Clocks(HUB_NOW - BEHIND_S)
     clock = clock_on(clocks)
     clock.take(HUB_NOW)
     clocks.run(5)
     assert clock.now() == HUB_NOW + 5
+    assert clock.jumps == 0
 
-    clocks.set(BEHIND_S)
+    clocks.set(step_s)
     clocks.run(5)
 
-    assert clock.now() == HUB_NOW + 10
-    assert clock.offset == 0.0
-    clocks.run(5)
-    assert clock.now() == HUB_NOW + 15
-
-
-def test_a_clock_set_backwards_is_taken_up_as_well():
-    clocks = Clocks(HUB_NOW)
-    clock = clock_on(clocks)
-    clock.take(HUB_NOW)
-
-    clocks.set(-BEHIND_S)
-    clocks.run(5)
-
-    assert clock.now() == HUB_NOW + 5
+    assert clock.now() == HUB_NOW + 10 + step_s
+    assert clock.jumps == 1
     assert clock.offset == BEHIND_S
+    clocks.run(5)
+    clock.now()
+    assert clock.jumps == 1
 
 
-def test_a_difference_under_the_jump_follows_this_machines_clock():
+def test_a_difference_under_the_jump_counts_none():
     clocks = Clocks(HUB_NOW)
     clock = clock_on(clocks)
     clock.take(HUB_NOW)
@@ -113,7 +106,44 @@ def test_a_difference_under_the_jump_follows_this_machines_clock():
     clocks.set(AGENT_HUB_CLOCK_JUMP_S / 2)
 
     assert clock.now() == HUB_NOW + 5 + AGENT_HUB_CLOCK_JUMP_S / 2
-    assert clock.offset == 0.0
+    assert clock.jumps == 0
+    assert clock.settled_now() == HUB_NOW + 5 + AGENT_HUB_CLOCK_JUMP_S / 2
+
+
+@pytest.mark.parametrize("step_s", [BEHIND_S, -BEHIND_S])
+def test_a_check_after_a_setting_waits_for_the_next_welcome(step_s):
+    """The next welcome's time gives the offset: here a hub on another
+    machine, whose clock was not set."""
+    clocks = Clocks(HUB_NOW)
+    clock = clock_on(clocks)
+    clock.take(HUB_NOW)
+    clocks.set(step_s)
+    clock.now()
+
+    def welcome():
+        time.sleep(0.2)
+        clock.take(HUB_NOW)
+
+    threading.Thread(target=welcome).start()
+    read = clock.settled_now()
+
+    assert read == HUB_NOW
+    assert clock.offset == -step_s
+    assert clock.settled_now() == HUB_NOW
+
+
+def test_a_check_with_no_welcome_after_a_setting_waits_at_most_the_settle_time():
+    clocks = Clocks(HUB_NOW)
+    clock = clock_on(clocks, settle_s=0.2)
+    clock.take(HUB_NOW)
+    clocks.set(BEHIND_S)
+    clock.now()
+
+    started = time.monotonic()
+    read = clock.settled_now()
+
+    assert 0.15 < time.monotonic() - started < 3.0
+    assert read == HUB_NOW + BEHIND_S
 
 
 @pytest.mark.parametrize(

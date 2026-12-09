@@ -25,8 +25,9 @@ browser's own cookie of that name dropped; every ``neutrino_`` cookie but
 the forwarder's own, the hub panel's session among them, taken out of each
 request the page is sent, a WebSocket's and a renamed one's included, the
 other cookies kept; and a token's expiry
-is judged by the hub's time, so a machine whose clock is hours off, or is
-set while the socket stays open, accepts a fresh one.
+is judged by the hub's time, so a machine whose clock is hours off accepts a
+fresh one, and a check after the machine's clock is set waits for the next
+welcome and is judged by its offset.
 """
 
 import base64
@@ -899,20 +900,26 @@ def test_a_fresh_token_works_on_a_machine_whose_clock_is_hours_off(monkeypatch, 
     assert on_own_clock.take_token(hub_minted_token()) is False
 
 
-def test_a_token_works_after_the_machines_clock_is_set_while_the_socket_stays_open(
+def test_a_token_after_the_machines_clock_is_set_waits_for_the_next_welcome(
     monkeypatch,
 ):
     machine = SkewedMachine(-13 * 3600)
-    clock = HubClock(clock=machine.time)
+    clock = HubClock(clock=machine.time, settle_s=5.0)
     clock.take(time.time())
     monkeypatch.setattr(hub_clock_module, "_HUB_CLOCK", clock)
     forwarder = forwarder_for(DemoHooks(1), free_port())
     assert forwarder.take_token(hub_minted_token()) is True
 
-    machine.skew_s = 0.0
+    machine.skew_s = 13 * 3600.0
 
+    def welcome():
+        time.sleep(0.2)
+        clock.take(time.time())
+
+    threading.Thread(target=welcome).start()
     assert forwarder.take_token(hub_minted_token()) is True
-    assert abs(clock.offset) < 1.0
+    assert clock.jumps == 1
+    assert abs(clock.offset + 13 * 3600) < 1.0
 
 
 # --- a page's own login cookie, renamed both ways ---

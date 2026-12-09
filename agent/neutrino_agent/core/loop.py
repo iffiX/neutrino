@@ -329,6 +329,8 @@ class Agent:
         # Set by a ``replaced`` refusal: another session holds this binding,
         # and this one dials again only once a person acts.
         self._is_replaced = False
+        # The settings of this machine's clock the session was last ended for.
+        self._clock_jumps = hub_clock().jumps
         # The ``control_unavailable`` refusals since the line at
         # ``_unavailable_logged_at``. It is None outside a run of them.
         self._unavailable_count = 0
@@ -554,6 +556,7 @@ class Agent:
                 delay = self._backoff_s
                 self._backoff_s = min(self._backoff_s * 2, AGENT_BACKOFF_MAX_S)
             return delay
+        self._end_session_on_clock_set()
         self._ensure_dialed()
         self._ai_forward.take(self._desired.latest())
         with self._lock:
@@ -721,6 +724,24 @@ class Agent:
             return
         with self._lock:
             self._dialed = fields
+
+    def _is_clock_set(self) -> bool:
+        """Whether this machine's clock was set since the session last ended
+        for a setting."""
+        jumps = hub_clock().jumps
+        with self._lock:
+            return jumps != self._clock_jumps
+
+    def _end_session_on_clock_set(self) -> None:
+        """End the session after a setting of this machine's clock; the dial
+        that follows gives a welcome with the hub's time."""
+        jumps = hub_clock().jumps
+        with self._lock:
+            if jumps == self._clock_jumps:
+                return
+            self._clock_jumps = jumps
+        self._log("this machine's clock was set; the session to the hub starts again")
+        self._undial()
 
     def _undial(self) -> None:
         """Tell the transport to end the session and dial no more."""
@@ -1109,8 +1130,7 @@ class Agent:
     def _tick(self) -> None:
         """Between reports: look at the network, ask the transport for the AI
         gateway forward if it could not listen, write RustDesk's service
-        settings again if they were replaced, and read the hub clock, so a
-        setting of this machine's clock is taken up within one interval."""
+        settings again if they were replaced, and read the hub clock."""
         self._watch_network()
         self._ai_forward.ensure()
         self._rdp.repair_settings()
@@ -1142,11 +1162,12 @@ class Agent:
 
     def _wait_out(self, delay: float) -> None:
         """Wait for the next turn: the delay, news, a binding written on
-        disk, or a network change.
+        disk, a setting of this machine's clock, or a network change.
 
-        The binding file is looked at every :data:`IDLE_POLL_INTERVAL_S`, so
-        a ``nagent join`` from another process is taken within seconds; the
-        route to the hub is looked at every report interval.
+        The binding file and the hub clock are looked at every
+        :data:`IDLE_POLL_INTERVAL_S`, so a ``nagent join`` from another
+        process or a setting of the clock is taken within seconds; the route
+        to the hub is looked at every report interval.
 
         Args:
             delay: How long the turn asked to wait.
@@ -1158,6 +1179,9 @@ class Agent:
             if remaining <= 0:
                 return
             if self._news.wait(timeout=min(remaining, IDLE_POLL_INTERVAL_S)):
+                return
+            hub_clock().now()
+            if self._is_clock_set():
                 return
             is_changed = self._is_binding_rewritten()
             if not is_changed and time.monotonic() - network_at >= (

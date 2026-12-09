@@ -8,7 +8,8 @@ addresses change while no session is up; ``hello`` written on each
 ``session_open``, the identity card with no token; the report's sections,
 ``account_details`` among them, the link the session's own address; the
 welcome's time setting the hub clock's offset and its address written back
-as the binding's; the state's ``urls`` kept on disk; what each refusal does
+as the binding's; a setting of this machine's clock either way ending the
+session and the wait, then dialling again for a fresh welcome; the state's ``urls`` kept on disk; what each refusal does
 to the binding, ``binding_unknown`` deleting it, switching the AI tools
 back and turning the desktop share off, ``replaced`` dialling no more until
 a person acts, and every other code kept while the transport dials again; a
@@ -448,6 +449,66 @@ def test_a_welcome_without_time_leaves_the_offset_at_zero(
     agent.run_once()
 
     assert hub_time() == 1000.0
+
+
+class SetClocks:
+    """This machine's clock, set by hand, and a monotonic clock that stays."""
+
+    def __init__(self):
+        self.machine_now = 1000.0
+        self.monotonic_now = 50.0
+
+    def machine(self) -> float:
+        return self.machine_now
+
+    def monotonic(self) -> float:
+        return self.monotonic_now
+
+
+@pytest.mark.parametrize("step_s", [14 * 3600.0, -14 * 3600.0])
+def test_a_setting_of_this_machines_clock_ends_the_session_and_dials_again(
+    fake, config_path, monkeypatch, step_s
+):
+    clocks = SetClocks()
+    clock = HubClock(clock=clocks.machine, monotonic=clocks.monotonic)
+    monkeypatch.setattr(hub_clock_module, "_HUB_CLOCK", clock)
+    agent = live(agent_on(fake, config=config_path), fake, time=1300.0)
+    agent.run_once()
+    assert hub_time() == 1300.0
+
+    clocks.machine_now += step_s
+    clock.now()
+    agent.run_once()
+
+    fake.wait_command("undial")
+    fake.wait_command("dial", 2)
+    assert not agent.is_online()
+    fake.welcome(time=1310.0)
+    fake.wait_for(agent.is_online)
+    agent.run_once()
+    assert hub_time() == 1310.0
+    agent.run_once()
+    assert len(commands_named(fake, "undial")) == 1
+    assert len(commands_named(fake, "dial")) == 2
+
+
+def test_a_setting_of_this_machines_clock_ends_the_wait(config_path, monkeypatch):
+    monkeypatch.setattr(loop_module, "IDLE_POLL_INTERVAL_S", 0.05)
+    clocks = SetClocks()
+    clock = HubClock(clock=clocks.machine, monotonic=clocks.monotonic)
+    monkeypatch.setattr(hub_clock_module, "_HUB_CLOCK", clock)
+    agent = Agent(log=lambda m: None, platform=default_platform())
+    started = time.monotonic()
+
+    def later():
+        time.sleep(0.2)
+        clocks.machine_now -= 14 * 3600.0
+
+    threading.Thread(target=later, daemon=True).start()
+    agent._wait_out(AGENT_REPORT_INTERVAL_S * 4)
+
+    assert time.monotonic() - started < AGENT_REPORT_INTERVAL_S
+    assert clock.jumps == 1
 
 
 def test_a_state_frame_reaches_the_applier(fake, config_path):

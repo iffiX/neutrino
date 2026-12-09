@@ -563,8 +563,10 @@ AGENT_FORWARD_TOKEN_HORIZON_S = 300
 # The token's expiry is judged by the hub's time: this machine's clock plus
 # the offset the last welcome gave. A move of this machine's clock that
 # differs from the monotonic clock's by this many seconds or more, between
-# two readings, is the clock being set, and the offset takes it up.
+# two readings, is the clock being set, and the session ends.
 AGENT_HUB_CLOCK_JUMP_S = 2.0
+# The longest a token check waits for the welcome after such a setting.
+AGENT_HUB_CLOCK_SETTLE_S = 10.0
 # The install methods a module's recipe names.
 AGENT_METHOD_AGENT = "agent"
 AGENT_METHOD_BUILTIN = "builtin"
