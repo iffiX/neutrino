@@ -3,6 +3,7 @@ package control
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"time"
 
 	"github.com/iffiX/neutrino/transport/knock"
@@ -241,6 +242,7 @@ func (m *pathMeasure) download(probe *PeerSession, meter *roundTripMeter) (*floa
 	done := make(chan struct{})
 	go m.tellProgress(StageDownload, pathProgressIdle, pathProgressDownload, session.BenchSeconds, done)
 	accepted := time.Now()
+	benchDeadlines(stream.Stream, accepted.Add(session.BenchSeconds))
 	received := int64(0)
 	var closeParams map[string]any
 	for {
@@ -287,6 +289,7 @@ func (m *pathMeasure) upload(probe *PeerSession, meter *roundTripMeter) (*float6
 	go m.tellProgress(StageUpload, pathProgressDownload, pathProgressUpload, session.BenchSeconds, done)
 	accepted := time.Now()
 	deadline := accepted.Add(session.BenchSeconds)
+	benchDeadlines(stream.Stream, deadline)
 	full := session.EncodeRecord(session.RecordData, make([]byte, session.BenchRecordBytes))
 	sent := int64(0)
 	for sent < m.command.UpBytes && time.Now().Before(deadline) && m.link.ctx.Err() == nil {
@@ -324,6 +327,23 @@ func (m *pathMeasure) upload(probe *PeerSession, meter *roundTripMeter) (*float6
 		m.answer["up_loss_pct"] = lossPct(float64(grown.Sent), float64(grown.Retransmitted))
 	}
 	return figuresOf(meter.samples(m.link.ctx, start)).p95, nil
+}
+
+// timedStream is a stream whose reads and writes take deadlines, as a yamux
+// stream's do.
+type timedStream interface {
+	SetReadDeadline(time.Time) error
+	SetWriteDeadline(time.Time) error
+}
+
+// benchDeadlines ends a bench stream's writes at the bench's end and its
+// reads RoundTripTimeout past it, so a hub that stopped reading at its own
+// end, or answers nothing, ends the step there.
+func benchDeadlines(stream io.ReadWriteCloser, end time.Time) {
+	if timed, ok := stream.(timedStream); ok {
+		_ = timed.SetWriteDeadline(end)
+		_ = timed.SetReadDeadline(end.Add(session.RoundTripTimeout))
+	}
 }
 
 // openBench opens a bench stream on the probe and reads its answer.

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/iffiX/neutrino/transport/knock"
+	"github.com/iffiX/neutrino/transport/session"
 )
 
 // joinedClient is a client joined and dialled with the candidates given,
@@ -67,6 +68,48 @@ func lateForward(t *testing.T, hub *hubSide, wait time.Duration) string {
 		}
 	}()
 	return "tcp://" + net.JoinHostPort("127.0.0.1", itoa(port))
+}
+
+// slowForward is an address that forwards to the hub, carrying what the
+// client sends at rate bytes a second and the hub's answers at full speed.
+func slowForward(t *testing.T, hub *hubSide, rate int) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	t.Cleanup(func() { listener.Close() })
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				far, err := net.Dial("tcp", net.JoinHostPort("127.0.0.1", itoa(hub.port)))
+				if err != nil {
+					conn.Close()
+					return
+				}
+				go func() { _, _ = io.Copy(conn, far); conn.Close() }()
+				buffer := make([]byte, 16*1024)
+				for {
+					read, err := conn.Read(buffer)
+					if read > 0 {
+						if _, err := far.Write(buffer[:read]); err != nil {
+							break
+						}
+						time.Sleep(time.Duration(read) * time.Second / time.Duration(rate))
+					}
+					if err != nil {
+						break
+					}
+				}
+				far.Close()
+			}()
+		}
+	}()
+	return "tcp://" + listener.Addr().String()
 }
 
 func TestARoundNamesEveryCandidatesResult(t *testing.T) {
@@ -188,6 +231,41 @@ func TestAPathTestMeasuresAProbeBesideTheLiveSession(t *testing.T) {
 	live := client.python.command("path_test", map[string]any{"binding": binding, "is_live": true})
 	if live["result"] != "closed" || live["rtt_p50_ms"] == nil || live["down_mbps"] != nil {
 		t.Fatalf("live %v", live)
+	}
+}
+
+func TestAnUploadTheLinkCannotCarryEndsAtTheBenchsEnd(t *testing.T) {
+	dir := shortTempDir(t)
+	hub := startHub(t, dir, freePort(t))
+	slow := slowForward(t, hub, 1<<20)
+	client, binding, _ := joinedClient(t, dir, hub, "t6", []map[string]any{{"address": hub.address(), "path": "lan"}})
+	client.python.waitEvent("session_open")
+	client.python.frame(map[string]any{"type": "hello", "protocol": knock.PROTOCOL, "role": "client", "id": binding, "name": "c", "software": "neutrino_client/0.7.0"}, "binding", binding)
+	hub.welcomeAs(t, knock.PROTOCOL)
+	client.python.waitFrame("welcome")
+
+	started := time.Now()
+	answers := make(chan map[string]any, 1)
+	go func() {
+		answers <- client.python.command("path_test", map[string]any{
+			"binding": binding, "candidates": []map[string]any{{"address": slow, "path": "direct"}},
+			"hello":      map[string]any{"type": "hello", "protocol": knock.PROTOCOL, "role": "client", "id": binding, "name": "c", "software": "neutrino_client/0.7.0", "is_probe": true},
+			"down_bytes": 1 << 20, "up_bytes": 64 << 20,
+		})
+	}()
+	hub.welcomeAs(t, knock.PROTOCOL)
+	var answer map[string]any
+	select {
+	case answer = <-answers:
+	case <-time.After(40 * time.Second):
+		t.Fatal("no path_test answer")
+	}
+	if elapsed := time.Since(started); elapsed > session.BenchSeconds+12*time.Second {
+		t.Fatalf("the path took %v", elapsed)
+	}
+	up, _ := answer["up_mbps"].(float64)
+	if answer["result"] != "closed" || up <= 0 || up > 12 {
+		t.Fatalf("answer %v", answer)
 	}
 }
 
