@@ -126,6 +126,7 @@ final class HubTesterTests: XCTestCase {
         XCTAssertTrue(RunLoopWait.until { self.fake.sent("path_test").count == 2 })
         let live = fake.sent("path_test")[1]
         XCTAssertEqual(live["is_live"], .bool(true))
+        XCTAssertNil(live["candidates"])
         XCTAssertNil(live["hello"])
     }
 

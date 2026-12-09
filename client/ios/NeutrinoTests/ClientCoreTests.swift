@@ -302,6 +302,7 @@ final class ClientCoreTests: XCTestCase {
         XCTAssertEqual(sent.number("down_bytes"), 5_000_000)
         XCTAssertNil(sent["hello"])
         XCTAssertEqual(sent["is_live"], .bool(true))
+        XCTAssertNil(sent["candidates"])
         let file = try XCTUnwrap(core.exportTest(id))
         XCTAssertTrue(file.lastPathComponent.hasPrefix(HubDetails.reportFilePrefix))
         let text = try String(contentsOf: file, encoding: .utf8)

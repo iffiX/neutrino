@@ -98,18 +98,16 @@ final class HubTester {
         mark(bindingId, index, stage: HubDetails.testSteps[0], progress: 0)
         let bytes = run.trafficMb * HubDetails.bytesPerMb / 2
         var fields: [String: JSONValue] = [
-            "binding": .string(bindingId),
-            "candidates": .array(
-                plan.candidates.filter { $0.path == path }.map {
-                    .object(["address": .string($0.address), "path": .string($0.path)])
-                }),
-            "down_bytes": .int(bytes),
-            "up_bytes": .int(bytes),
+            "binding": .string(bindingId), "down_bytes": .int(bytes), "up_bytes": .int(bytes),
         ]
         if plan.isLive {
             fields["is_live"] = .bool(true)
-        } else if let hello = plan.hello {
-            fields["hello"] = .object(hello)
+        } else {
+            fields["candidates"] = .array(
+                plan.candidates.filter { $0.path == path }.map {
+                    .object(["address": .string($0.address), "path": .string($0.path)])
+                })
+            if let hello = plan.hello { fields["hello"] = .object(hello) }
         }
         transport.command("path_test", fields, timeout: HubDetails.testPathTimeoutSeconds, isWhole: true) {
             [weak self] answer in
