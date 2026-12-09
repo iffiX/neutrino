@@ -66,7 +66,7 @@ class ClientUpdaterTest {
         )
 
     @Test
-    fun aBuildWithNoSitesChecksNothingAndAStartRemovesTheLastDownload() = runTest {
+    fun noSiteMeansNoCheckAndAStartClearsTheDownload() = runTest {
         val left = folder.newFolder("update").resolve(apk).apply { writeText("apk") }
         val updater = updater(sites = emptyList())
         updater.start()
