@@ -1,0 +1,35 @@
+/* The desktop client's window alone: its page fills the browser. */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: #070809;
+}
+
+#client_frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.desktop_notice {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  max-width: calc(100vw - 48px);
+  padding: 10px 16px;
+  border: 1px solid #2a3038;
+  border-radius: 10px;
+  background: #15181c;
+  color: #e6edf3;
+  font:
+    13px/1.5 ui-sans-serif,
+    system-ui,
+    sans-serif;
+  transform: translateX(-50%);
+}
+
+.desktop_notice[hidden] {
+  display: none;
+}

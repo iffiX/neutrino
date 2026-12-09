@@ -53,6 +53,8 @@ const WORDS = {
   device_desktop: ["{device} 的桌面", "{device} desktop"],
   lab_hub_name: ["实验室中枢", "Lab hub"],
   lab_machine_name: ["实验室服务器", "Lab server"],
+  office_hub_name: ["办公室中枢", "Office hub"],
+  office_node_name: ["示例节点 广州", "Sample node Guangzhou"],
   shell_hint_linux: [
     "演示机器，试试 ls、nvidia-smi、top",
     "A demo machine. Try ls, nvidia-smi, top",

@@ -80,16 +80,9 @@
     }, JOIN_CHECK_MS);
   }
 
-  function goBack() {
-    stopScan();
-    draftLink = "";
-    joinRefusal = null;
-    openTab = "hubs";
-    redraw();
-  }
-
   function openJoin() {
     openTab = JOIN_TAB;
+    draftLink = "";
     joinRefusal = null;
     startScan();
     redraw();
@@ -214,22 +207,16 @@
     return tab === JOIN_TAB ? t("ui.add_hub") : desktopTabTitle(tab);
   };
 
-  // Leaving by the bar stops the camera; the back arrow shows on this page alone.
-  const backButton = document.createElement("button");
-  backButton.type = "button";
-  backButton.className = "head_back";
-  backButton.appendChild(icon("chevron_left", 20));
-  backButton.onclick = goBack;
-  const headTitle = document.getElementById("page_title");
-  headTitle.parentElement.insertBefore(backButton, headTitle);
+  // The page's back arrow returns to the Hubs page, and leaving the page by
+  // either way stops the camera.
+  const pageBackPage = backPage;
+  backPage = function () {
+    return openTab === JOIN_TAB ? "hubs" : pageBackPage();
+  };
 
   const pageDraw = draw;
   draw = function (state) {
     if (openTab !== JOIN_TAB && scanPhase !== "") stopScan();
-    const isJoinOpen = openTab === JOIN_TAB;
-    backButton.hidden = !isJoinOpen;
-    backButton.title = t("ui.back");
-    backButton.setAttribute("aria-label", t("ui.back"));
     pageDraw(state);
   };
 

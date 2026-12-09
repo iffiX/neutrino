@@ -163,7 +163,12 @@ function clientIcons(): Record<string, string> {
   );
 }
 
-function clientPage(): string {
+/**
+ * The client page with the words of both catalogs and the module icons: on
+ * a phone, with the bridge and the phone's scripts and styles; in the
+ * desktop window, with the bridge alone.
+ */
+function clientPage(isPhone: boolean): string {
   const demoWords = readJson(`${DEMO_DIR}client_words.json`);
   const catalogs = Object.fromEntries(
     CLIENT_LANGUAGES.map((language) => [
@@ -179,10 +184,17 @@ function clientPage(): string {
   const opening = CLIENT_WORDS_ELEMENT.slice(0, -2);
   const icons = JSON.stringify(clientIcons()).replaceAll("</", "<\\/");
   const iconsOpening = CLIENT_ICONS_ELEMENT.slice(0, -2);
-  return readFileSync(`${CLIENT_DIR}index.html`, "utf-8")
+  const page = readFileSync(`${CLIENT_DIR}index.html`, "utf-8")
     .replace('lang="en" data-theme="dark"', 'lang="zh-CN" data-theme="light"')
     .replace(CLIENT_WORDS_ELEMENT, `${opening}${words}`)
-    .replace(CLIENT_ICONS_ELEMENT, `${iconsOpening}${icons}`)
+    .replace(CLIENT_ICONS_ELEMENT, `${iconsOpening}${icons}`);
+  if (!isPhone) {
+    return page.replace(
+      '<script src="app.js"></script>',
+      '<script src="client_bridge.js"></script>\n<script src="app.js"></script>',
+    );
+  }
+  return page
     .replace(
       '<link rel="stylesheet" href="style.css">',
       '<link rel="stylesheet" href="style.css">\n<link rel="stylesheet" href="client_phone.css">\n<link rel="stylesheet" href="client_viewer.css">',
@@ -193,7 +205,10 @@ function clientPage(): string {
     );
 }
 
-/** Copies the client page into `client/`, its bridge and phone CSS beside it. */
+/**
+ * Copies the client page into `client/`, its bridge and phone CSS beside it:
+ * `index.html` as a phone draws it, `desktop.html` as the desktop window does.
+ */
 function clientFiles(): Plugin {
   return {
     name: "demo_client_files",
@@ -215,7 +230,12 @@ function clientFiles(): Plugin {
       this.emitFile({
         type: "asset",
         fileName: "client/index.html",
-        source: clientPage(),
+        source: clientPage(true),
+      });
+      this.emitFile({
+        type: "asset",
+        fileName: "client/desktop.html",
+        source: clientPage(false),
       });
     },
   };
@@ -247,6 +267,7 @@ export default defineConfig({
       input: {
         index: `${DEMO_DIR}index.html`,
         panel: `${DEMO_DIR}panel.html`,
+        desktop: `${DEMO_DIR}desktop.html`,
       },
       output: {
         manualChunks: {

@@ -598,3 +598,32 @@ body > .kb {
   height: 28px;
   font-size: 14px;
 }
+
+/* A hub's Configure dialog: Cancel before Save, as a phone's forms put them. */
+.hub_config .form_actions {
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+}
+
+.config_line {
+  gap: 2px 12px;
+}
+
+.config_line > button.switch {
+  flex: 0 0 auto;
+  min-width: 128px;
+}
+
+.config_line > .sub {
+  flex: 1 1 150px;
+}
+
+/* The back arrow alone, without the page it returns to. */
+button.head_back span {
+  display: none;
+}
+
+/* A hub's Details: one chart per line. */
+.charts {
+  grid-template-columns: minmax(0, 1fr);
+}

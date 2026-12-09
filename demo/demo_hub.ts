@@ -830,6 +830,28 @@ export class DemoHub {
       .map((kind) => kind.key);
   }
 
+  /** Lets a client open the hub's panel, as the Clients page's switch does. */
+  allowPanel(clientId: string): void {
+    const client = this.clientRow(clientId);
+    if (client === null || client.permission?.includes("panel") === true) {
+      return;
+    }
+    if (client.permission === null) {
+      client.permission = [...this.defaultPermission];
+      client.permission_devices = { ...this.defaultPermissionDevices };
+      client.permission_entries = { ...this.defaultPermissionEntries };
+    }
+    client.permission.push("panel");
+    this.publish("clients", "");
+  }
+
+  /** Whether the hub has one of its ways in switched on, by its kind's key. */
+  isWayOn(key: string): boolean {
+    return this.overlayKinds.some(
+      (kind) => kind.key === key && kind.is_enabled,
+    );
+  }
+
   /** Records a client on or off a virtual network. */
   noteOverlayClient(provider: string, change: number): void {
     const kind = this.overlayKinds.find((row) => row.key === provider);

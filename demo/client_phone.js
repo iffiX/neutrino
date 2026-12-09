@@ -21,7 +21,6 @@ Object.assign(ICON_SHAPES, {
     ],
   ],
   close: [["path", { d: "m6 6 12 12M18 6 6 18" }]],
-  chevron_left: [["path", { d: "m15 6-6 6 6 6" }]],
   chevron_right: [["path", { d: "m9 6 6 6-6 6" }]],
 });
 
@@ -172,12 +171,7 @@ const PHONE_CORES = [
 aboutSection = function (state) {
   const card = document.createElement("div");
   card.className = "card";
-  const header = document.createElement("div");
-  header.className = "card_header";
-  const title = document.createElement("h2");
-  title.textContent = t("ui.about");
-  header.appendChild(title);
-  card.appendChild(header);
+  card.appendChild(cardHeader(t("ui.about")));
   const about = document.createElement("div");
   about.className = "about";
   const platform = state.platform || {};
@@ -223,12 +217,14 @@ drawSettings = function (state) {
   const page = document.createElement("div");
   page.className = "settings_page";
   page.appendChild(aboutSection(state));
+  page.appendChild(updateCard(state));
   const saved = { language: language, theme: theme };
   const draft = settingsDraft || saved;
   const isDirty =
     draft.language !== saved.language || draft.theme !== saved.theme;
   const card = document.createElement("div");
   card.className = isDirty ? "card settings dirty" : "card settings";
+  card.appendChild(cardHeader(t("ui.settings_title")));
   function stage(key, value) {
     settingsDraft = Object.assign({}, draft, { [key]: value });
     redraw();
