@@ -526,6 +526,8 @@ where they fit.
 | `ui.modules.version_tested` | tested | 已测试 |
 | `ui.modules.version_untested` | untested | 未测试 |
 | `ui.modules.version_follow_tested` | Follow the tested version | 跟随已测试的版本 |
+| `ui.modules.auto_update` | Automatic update | 自动更新 |
+| `ui.modules.version_updating`, the version line while a version switch runs | Updating to {version} | 正在更新到 {version} |
 | `code.download_failed` | No source served {file}: {sources} | 没有来源能提供 {file}：{sources} |
 | `code.version_switch_failed` | Version {version} did not start, so the previous version runs again: {detail} | 版本 {version} 没能启动，已换回原来的版本：{detail} |
 | `code.version_unknown` | Version {version} is not listed for this machine. | 这个系统没有版本 {version}。 |

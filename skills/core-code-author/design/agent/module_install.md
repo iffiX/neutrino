@@ -511,7 +511,7 @@ version list can be read.
 | A version's artifacts are the tested ones with `{version}` filled in, and each takes its digest from the feed whose release holds its file. An artifact whose `file` and `sources` hold no `{version}` keeps its own digest for every version, as WSL's msi, Node.js and Gitea's MinGit do. | A runtime pinned once serves every version of the program. |
 | A version is listed for a platform only when every artifact of that platform's entry is found in it. | Podman publishes no 6.x package for an Intel Mac, so that entry lists 5.x alone. |
 | A version newer than the tested one reads untested. | Neutrino has run the tested version and no newer one. |
-| `config/devices/<id>/modules.json` holds each machine's chosen `version` per module, and empty follows the tested one. | The choice is per machine, as `want` is. |
+| `config/devices/<id>/modules.json` holds each machine's chosen `version` per module, and empty follows the tested one. A module's automatic update writes it too (below). | The choice is per machine, as `want` is. |
 | A `system` entry has one version, the system's, locked. An `agent` module follows the agent, and a `builtin` one the system. | Their software comes from outside the hub's cache. |
 | A `container` entry that names no `releases` has one version, its tested one, locked as a `system` entry's is. | Hermes WebUI's two images run as one tested pair, and its publishers state no pairs ([modules/hermes_webui.md](modules/hermes_webui.md)). |
 | Containers on a person's Podman on Windows and macOS has one version, the one `podman --version` prints, locked as a `system` entry's is ([modules/containers.md](modules/containers.md), "A person's Podman and the module's"). | The module installs no other version over a person's Podman. |
@@ -563,6 +563,19 @@ Installing another version of a `hub` module replaces its files as one step:
 | A failure before the rename leaves the old version as it was and removes the new files. | Nothing of the running version has changed yet. |
 | A failure after the rename puts the old files back, starts the old version, and reports the module `failed` with `version_switch_failed {version, detail}`, `detail` being the failed step's output. The module's record keeps the old version, and the agent tries the switch again only when the module's entry changes, as after any failure. | The machine keeps a working module, and the report says which version failed and why. |
 | An `msi` or a `pkg` is switched by uninstalling the old package and installing the chosen one, keeping the data. A person's Podman is neither uninstalled nor installed over, and stays at its own version. | Windows Installer and macOS's installer own their packages' files, and the person's Podman is the person's. |
+
+A module's automatic update moves a machine to the newest listed version
+with no press:
+
+| Rule | Reason |
+| --- | --- |
+| `config/devices/<id>/modules.json` keeps the switch per machine and module, `is_auto_update` beside `version`. Where the key is absent, the switch is on for a module of the catalog category `ai_agent` and off for every other module. | The choice is per machine, as `version` is. A hub upgraded from a release without the key needs no migration, and a module added to `ai_agent` takes the default with no list of its own. |
+| A module whose version is locked ("Install methods", the row "The version"), a person's Podman among them, has no switch: the hub updates it by itself at no time, and the panel shows no button ([../ui_behavior.md](../ui_behavior.md), "The machine page"). | It has one version. |
+| While the switch is on, the hub writes the newest version the feeds list for the machine's platform as the machine's chosen `version` and pushes the state, as **Update** does, where that version is newer than the one the machine reports and newer than the one its state names, the chosen one or the tested one while it chose none. | The agent switches as it does at a version a person chose, so the agent needs no change. |
+| The hub checks after each read of the feeds, for every machine online; when the switch is turned on; at an **Install** or a **Start**, before the state is pushed; and at the first report of a machine's connection, before the hub offers that connection its first state. | A machine offline at a read is updated at its next connection, since the hub reads the version a machine runs from its report. A first install takes the newest version at once, where it would otherwise install the tested one and switch again at the next read. |
+| The hub writes nothing for a module whose `want` is `absent`, a module the file does not name and the machine does not report `installed`, `stopped` or `running`, a module whose task runs, and a module whose takeover mark stands ([../protocol.md](../protocol.md), "The sections"). | A write during a task changes the state the task runs to, and a takeover ends at a person's press alone. |
+| The hub writes no version older than the one the machine reports, and none older than the newest run. | The automatic update moves forward only. |
+| A choice of a version other than the newest, by **Install another version…** or **Follow the tested version**, turns the switch off in the same write. | The next read would otherwise put the newest version back over the person's choice. |
 
 ## Dependencies
 

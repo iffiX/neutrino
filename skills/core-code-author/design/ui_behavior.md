@@ -1298,13 +1298,18 @@ shows:
 
 | Part | Idiom |
 | --- | --- |
-| The version line | `ui.modules.version_installed` with the version the machine reports, then `ui.modules.version_newest` with the newest listed version when the two differ |
+| The version line | `ui.modules.version_installed` with the version the machine reports, then `ui.modules.version_newest` with the newest listed version when the two differ; while a version switch runs, a spinner and `ui.modules.version_updating` with the version the state names, the chosen one or the tested one while the machine chose none, in place of the newest |
 | **Update** (`ui.modules.update`) | a bordered `button` beside the line, live while the newest version differs from the one installed and the module is installed and not in transit; it sends `POST /api/agent/module/version/set` with the newest version |
 | **Install another version…** (`ui.modules.install_version`) | a bordered `button` beside it, live under the same conditions; it opens a dialog listing the versions newest first, the tested one marked `ui.modules.version_tested` and each newer one `ui.modules.version_untested`, with **Follow the tested version** (`ui.modules.version_follow_tested`) at the top; a press on a row sends `version/set` with that version, or empty for the top row, and closes the dialog |
+| **Automatic update** (`ui.modules.auto_update`) | a bordered `button` after **Install another version…** and live while it is, holding a small check box: filled with the accent and holding a tick while the module's automatic update is on, empty while it is off; a press sends `POST /api/agent/module/version/auto_update/set` with the other value ([agent/module_install.md](agent/module_install.md), "Module versions") |
 | A version older than the newest run | on a module whose manifest says `is_data_forward_only`, each row the view marks `is_older_than_run` is shown greyed out, in the faint text colour, and cannot be pressed, and so is **Follow the tested version** while the tested row is marked; a press on any other row asks nothing ([agent/module_install.md](agent/module_install.md), "Module versions") |
-| A locked version | a module of the `builtin` or `system` method, a `container` module whose manifest names no `releases`, a `hub` module whose entry names a `uv_lock` or no `releases`, ComfyUI and DeepSeek Harness among them, and Containers on a person's Podman, whose one version is the one Podman prints ([agent/modules/containers.md](agent/modules/containers.md), "A person's Podman and the module's"), shows the same line and buttons: **Update** disabled, and **Install another version…** opening the dialog with its one version as a row that cannot be pressed and no **Follow the tested version** row |
+| A locked version | a module of the `builtin` or `system` method, a `container` module whose manifest names no `releases`, a `hub` module whose entry names a `uv_lock` or no `releases`, ComfyUI and DeepSeek Harness among them, and Containers on a person's Podman, whose one version is the one Podman prints ([agent/modules/containers.md](agent/modules/containers.md), "A person's Podman and the module's"), shows the same line and buttons, with no **Automatic update**: **Update** disabled, and **Install another version…** opening the dialog with its one version as a row that cannot be pressed and no **Follow the tested version** row |
 
-There is no switch that updates a module by itself. A `version_switch_failed`
+A version switch the automatic update starts shows as one **Update** starts:
+its steps under the state line, the buttons disabled, and
+`ui.modules.version_updating` on the line. A version switch runs while the
+module's plan holds `switch`, or a container module's plan holds both `pull`
+and `start`. A `version_switch_failed`
 shows under its step, as any `failed` module's code does, with the old
 version on the version line.
 
