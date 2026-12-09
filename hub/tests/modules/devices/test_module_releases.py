@@ -8,7 +8,9 @@ serves, a single-architecture manifest refused; the digest going to the
 image whose sources name the feed's repository alone, every other image
 keeping its own; and the recipe of a chosen version naming that digest.
 Against a fake that serves documents: an ``npm`` feed's ``dist.integrity``
-going to the npm artifact of its package alone, a ``vscode_update`` feed's
+going to the npm artifact of its package alone, no version above the
+package's ``latest`` listed and every dotted one where no dotted ``latest``
+is named, a ``vscode_update`` feed's
 digest and address going to the entry's artifact, and every module's manifest
 naming a digest of the chosen version for each artifact that changes with it.
 Against a fake that refuses: a feed read once in one read however many entries
@@ -624,6 +626,50 @@ def test_an_npm_feed_gives_each_version_its_own_integrity(tmp_path, monkeypatch)
     assert recipe["params"]["version"] == "1.1.0"
 
 
+def npm_versions_listed(tmp_path, monkeypatch, document) -> list:
+    """The versions an npm feed of ``@acme/app`` lists from a document."""
+    monkeypatch.setattr(
+        module_releases, "load_module_manifests", lambda: {"app": NPM_MANIFEST}
+    )
+    fetcher = FakeDocuments(
+        {
+            "https://registry.example"
+            + module_releases.NPM_PACKAGE_PATH.format(package="@acme/app"): document
+        }
+    )
+    store = ModuleReleaseStore(path=tmp_path / "module_releases.json")
+    read = ModuleReleaseReader(fetcher=fetcher, store=store)
+    return [row["version"] for row in read.read_entry(NPM_MANIFEST, NPM_ENTRY)]
+
+
+def test_an_npm_feed_lists_no_version_above_latest(tmp_path, monkeypatch):
+    """Grok Build: xAI's alpha builds are dotted numbers above ``latest``."""
+    document = npm_document()
+    document["versions"]["1.4.0"] = {"dist": {"integrity": "sha512-alpha"}}
+    document["dist-tags"] = {"latest": "1.3.0", "alpha": "1.4.0"}
+
+    listed = npm_versions_listed(tmp_path, monkeypatch, document)
+
+    assert listed == ["1.3.0", "1.2.0", "1.1.0"]
+
+
+@pytest.mark.parametrize(
+    "tags",
+    [None, {"alpha": "1.4.0"}, {"latest": "1.4.0-rc.1"}, {"latest": ""}, ["1.3.0"]],
+)
+def test_an_npm_feed_with_no_dotted_latest_lists_every_dotted_version(
+    tmp_path, monkeypatch, tags
+):
+    document = npm_document()
+    document["versions"]["1.4.0"] = {"dist": {"integrity": "sha512-alpha"}}
+    if tags is not None:
+        document["dist-tags"] = tags
+
+    listed = npm_versions_listed(tmp_path, monkeypatch, document)
+
+    assert listed == ["1.4.0", "1.3.0", "1.2.0", "1.1.0"]
+
+
 def test_a_vscode_feed_gives_each_version_its_digest_and_address(tmp_path, monkeypatch):
     monkeypatch.setattr(
         module_releases, "load_module_manifests", lambda: {"vs": VSCODE_MANIFEST}
@@ -780,6 +826,18 @@ def test_an_npm_tarball_takes_the_integrity_of_the_version_whose_tarball_is_its_
     ]
     assert recipe["params"]["version"] == "0.165.0"
     assert recipe["params"]["artifacts"][0]["digest"] == "sha512-linux-0.165.0"
+
+
+def test_an_npm_tarball_of_a_version_above_latest_is_not_listed(tmp_path, monkeypatch):
+    """Codex with ``latest`` at 0.165.0: 0.166.0's linux-x64 build is
+    published and still not listed."""
+    read, fetcher, _ = codex_reader(tmp_path, monkeypatch)
+    (document,) = fetcher.documents.values()
+    document["dist-tags"] = {"latest": "0.165.0"}
+
+    listed = read.read_entry(CODEX_MANIFEST, CODEX_ENTRY)
+
+    assert [row["version"] for row in listed] == ["0.165.0"]
 
 
 def test_a_platform_package_feed_gives_each_version_its_own_tarball(

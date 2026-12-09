@@ -9,7 +9,8 @@ the feed's repository, and every other image keeps its own. An ``npm`` feed
 reads the registry's short document of its package: an ``npm`` artifact of
 the package takes the integrity of the version itself, and a ``tar_gz``
 artifact the integrity of the version whose ``dist.tarball`` path is the
-artifact's file, such as Codex's ``0.166.0-linux-x64`` at 0.166.0. What was read is kept
+artifact's file, such as Codex's ``0.166.0-linux-x64`` at 0.166.0; it lists
+no version above the package's ``latest``. What was read is kept
 in ``module_releases.json`` under the state root, ``{read_at, modules:
 {<module>: {<platform key>: [{version, artifacts: {<name>: {digest,
 sources}}}]}}, feeds: {<module>: {<platform key>: <the entry's releases>}}}``,
@@ -270,16 +271,22 @@ def parse_npm_package(document) -> dict:
 
     Returns:
         Version to its ``dist.integrity``, versions that are dotted numbers
-        alone.
+        alone, none above the one ``dist-tags`` name ``latest``; every
+        dotted version where ``latest`` is absent or no dotted number.
 
     Raises:
         ValueError: When the document names no versions.
     """
     if not isinstance(document, dict) or not isinstance(document.get("versions"), dict):
         raise ValueError("a package document names versions")
+    tags = document.get("dist-tags")
+    latest = str(tags.get("latest", "") or "") if isinstance(tags, dict) else ""
+    ceiling = version_parts(latest) if VERSION_PATTERN.match(latest) else None
     found = {}
     for version, entry in document["versions"].items():
         if not VERSION_PATTERN.match(str(version)) or not isinstance(entry, dict):
+            continue
+        if ceiling is not None and version_parts(str(version)) > ceiling:
             continue
         integrity = str((entry.get("dist") or {}).get("integrity", "") or "")
         if integrity:
