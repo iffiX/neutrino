@@ -31,7 +31,9 @@ struct NeutrinoApp: App {
             resolveHubName: HubNameResolver.resolve,
             localNetworks: ChannelLocalNetwork.deviceNetworks,
             shareClient: { SmbShareClient() },
-            remoteDesktop: Self.remoteDesktopCore())
+            remoteDesktop: Self.remoteDesktopCore(),
+            usageFile: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+                .appendingPathComponent(HubDetails.usageFileName))
         network.onChange = { [weak core] in core?.networkChanged() }
         network.start()
         _core = StateObject(wrappedValue: core)

@@ -11,6 +11,9 @@ struct HubJobs: Equatable {
     /// Whether Panel makes the panel's forward and opens the in-app browser.
     var isOpeningPanel = false
 
+    /// Whether the hub's performance test runs.
+    var isTesting = false
+
     /// Whether any job runs on the hub.
-    var isAnyRunning: Bool { isRefreshing || isLeaving || isOpeningPanel }
+    var isAnyRunning: Bool { isRefreshing || isLeaving || isOpeningPanel || isTesting }
 }

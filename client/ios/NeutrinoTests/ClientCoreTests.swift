@@ -256,4 +256,44 @@ final class ClientCoreTests: XCTestCase {
         XCTAssertTrue(RunLoopWait.until { !self.transport.sent("leave").isEmpty })
         XCTAssertEqual(transport.sent("leave").first?.text("hub_key"), Samples.hubKey)
     }
+
+    func testConfigureKeepsAtLeastOnePathOn() throws {
+        let core = self.core()
+        let id = try joinAndConnect(core)
+        XCTAssertEqual(core.hubs.first?.paths.map(\.path), ["direct"])
+        core.configureHub(id, disabledPaths: ["direct"])
+        XCTAssertEqual(core.hubs.first?.binding.disabledPaths, [])
+        core.configureHub(id, disabledPaths: [])
+        XCTAssertEqual(core.hubs.first?.paths.first?.isEnabled, true)
+    }
+
+    func testATestWithNoProbeEndsOnTheHubsErrorLineAndARefreshClearsIt() throws {
+        let core = self.core()
+        let id = try joinAndConnect(core)
+        core.startTest(id, trafficMb: 10)
+        XCTAssertEqual(core.hubs.first?.jobError?.code, Transport.codeMissing)
+        XCTAssertEqual(core.hubs.first?.jobs.isTesting, false)
+        core.refresh()
+        XCTAssertNil(core.hubs.first?.jobError)
+    }
+
+    func testAFinishedTestIsInTheStateAndItsReportIsWritten() throws {
+        let fake = transport
+        let client = ClientTransport(library: fake, directory: "/data", dialerOf: { _ in fake }, clock: clock)
+        let core = ClientCore(
+            secrets: FakeSecretStore(), transport: client, clock: clock, defaults: defaults, device: Samples.device,
+            hasNetwork: { true }, resolveHubName: { $0(nil) }, localNetworks: { [] },
+            shareClient: { self.share }, remoteDesktop: desktop, testProbe: FakeHubTestProbe(),
+            bundle: Bundle(for: ClientCore.self))
+        let id = try joinAndConnect(core)
+        core.startTest(id, trafficMb: 10)
+        let test = try XCTUnwrap(core.hubs.first?.test)
+        XCTAssertEqual(test.paths.map(\.path), ["direct"])
+        let file = try XCTUnwrap(core.exportTest(id))
+        XCTAssertTrue(file.lastPathComponent.hasPrefix(HubDetails.reportFilePrefix))
+        let text = try String(contentsOf: file, encoding: .utf8)
+        XCTAssertFalse(text.contains("192.168"))
+        XCTAssertTrue(text.contains("neutrino-path-test/1"))
+        try? FileManager.default.removeItem(at: file)
+    }
 }

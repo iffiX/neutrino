@@ -462,4 +462,98 @@ final class HubSessionTests: XCTestCase {
         session.foreground()
         XCTAssertTrue(RunLoopWait.until { self.fake.sent("dial").count == 2 })
     }
+
+    func testTheRoundsWinnerWinsItsPathAndTheWelcomeStampsTheSession() throws {
+        let session = try self.session()
+        XCTAssertTrue(RunLoopWait.until { !self.fake.sent("dial").isEmpty })
+        fake.event("session_open", "b1", ["address": .string(lan), "path": .string("lan"), "handshake_ms": .int(4)])
+        XCTAssertTrue(RunLoopWait.until { !self.fake.written("hello").isEmpty })
+        var welcome = Samples.welcome
+        welcome["hub_os"] = .string("linux")
+        fake.frame("b1", welcome)
+        XCTAssertTrue(RunLoopWait.until { session.view.isConnected })
+        XCTAssertEqual(session.view.paths.map(\.path), ["lan", "direct"])
+        XCTAssertEqual(session.view.paths.map(\.result), [HubDetails.resultWon, ""])
+        XCTAssertEqual(session.view.paths.first?.handshakeMs, 4)
+        XCTAssertEqual(session.view.paths.map(\.address), ["192.168.1.1:8443", "203.0.113.7:8443"])
+        XCTAssertEqual(session.view.lastRoundAt, clock.now)
+        XCTAssertEqual(session.view.connectedAt, clock.now)
+        XCTAssertEqual(session.view.hubOs, "linux")
+        XCTAssertNil(session.view.lastConnectedAt)
+    }
+
+    func testEachPingAddsAHeartbeatItsPongFillsAndTenMinutesAreKept() throws {
+        let session = try self.session()
+        connected(session)
+        XCTAssertTrue(RunLoopWait.until { !self.fake.written("ping").isEmpty })
+        XCTAssertEqual(session.view.rttHistory, [HubHeartbeat(at: clock.now)])
+        let nonce = try XCTUnwrap(fake.written("ping").last?.text("nonce"))
+        clock.advance(by: 0.007)
+        fake.frame("b1", ["type": .string("pong"), "nonce": .string(nonce)])
+        XCTAssertTrue(RunLoopWait.until { session.view.rttHistory.first?.rttMs != nil })
+        XCTAssertEqual(session.view.rttHistory.first?.rttMs ?? 0, 7, accuracy: 0.001)
+        clock.advance(by: Channel.pingIntervalSeconds)
+        XCTAssertEqual(session.view.rttHistory.count, 2)
+        XCTAssertNil(session.view.rttHistory.last?.rttMs)
+        clock.advance(by: HubDetails.rttHistorySeconds)
+        XCTAssertEqual(session.view.rttHistory.count, Int(HubDetails.rttHistorySeconds / Channel.pingIntervalSeconds))
+    }
+
+    func testASessionThatEndsKeepsWhenAndHowItWasConnected() throws {
+        let session = try self.session()
+        connected(session)
+        fake.frame("b1", Samples.state(["reached_through": .string("lan")]))
+        XCTAssertTrue(RunLoopWait.until { session.view.reachedThrough == "lan" })
+        clock.advance(by: 30)
+        fake.event("session_end", "b1")
+        XCTAssertTrue(RunLoopWait.until { session.view.connection == .connecting })
+        XCTAssertEqual(session.view.lastConnectedAt, clock.now)
+        XCTAssertNil(session.view.connectedAt)
+        XCTAssertEqual(session.view.rttHistory, [])
+        XCTAssertEqual(store.get("b1")?.lastConnectedAt, clock.now)
+        XCTAssertEqual(store.get("b1")?.lastReachedThrough, "lan")
+        session.stop()
+        let again = HubSession(
+            bindingId: "b1", store: store, transport: try XCTUnwrap(transport), machine: Samples.machine,
+            clock: clock, resolveHubName: { $0(nil) }, localNetworks: { [] }, hasNetwork: { true },
+            onJoined: { _, _ in })
+        XCTAssertEqual(again.view.lastConnectedAt, clock.now)
+        XCTAssertEqual(again.view.reachedThrough, "lan")
+    }
+
+    func testAPathSwitchedOffIsNotDialledAndReadsSwitchedOff() throws {
+        let session = try self.session()
+        XCTAssertTrue(RunLoopWait.until { !self.fake.sent("dial").isEmpty })
+        try store.update("b1") { $0.disabledPaths = ["direct"] }
+        session.pathsChanged()
+        XCTAssertTrue(RunLoopWait.until { self.fake.sent("dial").count == 2 })
+        let dial = try XCTUnwrap(fake.sent("dial").last)
+        let candidates = (dial["candidates"]?.arrayValue ?? []).compactMap(\.objectValue).map { $0.text("path") }
+        XCTAssertEqual(candidates, ["lan"])
+        XCTAssertTrue(RunLoopWait.until { !self.fake.sent("round").isEmpty })
+        XCTAssertEqual(session.view.paths.map(\.result), ["", HubDetails.resultSwitchedOff])
+        XCTAssertEqual(session.view.paths.map(\.isEnabled), [true, false])
+    }
+
+    func testAChannelOnAPathSwitchedOffIsDialledAgain() throws {
+        let session = try self.session()
+        connected(session)
+        try store.update("b1") { $0.disabledPaths = ["lan"] }
+        session.pathsChanged()
+        XCTAssertTrue(RunLoopWait.until { !self.fake.sent("undial").isEmpty })
+        XCTAssertFalse(session.view.isConnected)
+        XCTAssertTrue(RunLoopWait.until { self.fake.sent("dial").count == 2 })
+    }
+
+    func testTheBytesOfAStreamAreCountedUnderItsFeature() throws {
+        let session = try self.session()
+        connected(session)
+        var counted: [(String, Int64)] = []
+        session.onTraffic = { feature, _, _, bytes in counted.append((feature, bytes)) }
+        let stream = try session.openStream(["kind": .string(Channel.kindShell)], carriage: .records).get()
+        XCTAssertTrue(RunLoopWait.until { !self.fake.streams.isEmpty })
+        stream.send(Data("ls\n".utf8))
+        XCTAssertEqual(counted.map(\.0), [HubDetails.featureTerminals])
+        XCTAssertEqual(counted.map(\.1), [3])
+    }
 }

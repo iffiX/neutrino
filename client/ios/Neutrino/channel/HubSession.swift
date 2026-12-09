@@ -40,6 +40,7 @@ final class HubSession {
     private var stateHash = ""
     private var serverPaths: [String: ChannelPath] = [:]
     private var sessionAddress = ""
+    private var sessionPath = ""
     private var dialled: [ChannelCandidate]?
     private var waitTimer: ClientTimer?
     private var refreshTimer: ClientTimer?
@@ -55,6 +56,10 @@ final class HubSession {
 
     /// Called with the view after each change.
     var onChange: ((HubView) -> Void)?
+
+    /// Called with the bytes each stream this session opened carries: the feature that opened it, its app's
+    /// title and machine for an app's entry, the path the channel is on, and the bytes, both ways together.
+    var onTraffic: ((String, (name: String, machine: String)?, String, Int64) -> Void)?
 
     /// The hub as the pages read it.
     private(set) var view: HubView {
@@ -96,7 +101,10 @@ final class HubSession {
         self.onJoined = onJoined
         self.onWelcomed = onWelcomed
         self.writeLog = writeLog
-        view = HubView(binding: store.get(bindingId) ?? HubBinding(id: bindingId, gatewayUrl: "", token: ""))
+        let binding = store.get(bindingId) ?? HubBinding(id: bindingId, gatewayUrl: "", token: "")
+        view = HubView(binding: binding)
+        view.reachedThrough = binding.lastReachedThrough
+        view.lastConnectedAt = binding.lastConnectedAt > 0 ? binding.lastConnectedAt : nil
     }
 
     /// Join and dial the hub, and follow the transport's events until `stop()`.
@@ -155,6 +163,24 @@ final class HubSession {
         roundNow()
     }
 
+    /// Configure saved other paths: the candidates are given again at once, and a round starts now. A channel on a
+    /// path switched off ends, and the round's winner carries the next one.
+    func pathsChanged() {
+        guard let binding = store.get(bindingId) else { return }
+        view.binding = binding
+        view.paths = HubPathList.switched(view.paths, disabled: binding.disabledPaths)
+        dialled = nil
+        if isLive && binding.disabledPaths.contains(sessionPath) {
+            log("the channel's path \(sessionPath) is switched off; the hub is dialled again")
+            quiet()
+            transport.command("undial", ["binding": .string(bindingId)]) { _ in }
+            view = dialling(view)
+            dial(isForced: true)
+            return
+        }
+        networkChanged()
+    }
+
     /// A person pressed refresh: the hub is asked again. A connected hub gets a report with `is_refresh`; a hub
     /// with no live session runs a round now. A replaced or disabled hub, or one that waits only for Leave, takes
     /// no refresh. The refresh ends on a state frame, a code, or after 10 s.
@@ -192,7 +218,14 @@ final class HubSession {
         guard isLive else {
             return .failure(.refusal(Channel.codeHubUnreachable, ["detail": "this hub is not connected"]))
         }
-        return transport.open(bindingId, open: open, carriage: carriage)
+        let opened = transport.open(bindingId, open: open, carriage: carriage)
+        if case .success(let stream) = opened, let onTraffic {
+            let (feature, app) = usageOf(open)
+            stream.onTraffic = { [weak self] up, down in
+                onTraffic(feature, app, self?.view.reachedThrough ?? "", up + down)
+            }
+        }
+        return opened
     }
 
     /// What the hub hands this phone on a `service` frame: an entry's material for `{id}`, the panel's one-time
@@ -303,8 +336,9 @@ final class HubSession {
         }
         isJoining = true
         view = dialling(view)
-        candidates(binding) { [weak self] candidates in
+        candidates(binding) { [weak self] all in
             guard let self, self.isRunning, !self.isSuspended else { return }
+            let candidates = self.switchedOn(all, binding)
             var fields = ChannelFrames.join(ticket: binding.ticket, machine: self.machine)
             fields["binding"] = .string(self.bindingId)
             fields["hub_key"] = .string(binding.hubKey)
@@ -373,8 +407,9 @@ final class HubSession {
         guard isRunning, !isSuspended, let binding = store.get(bindingId), !binding.isPending, !binding.isKeyMissing,
             held != .replaced
         else { return }
-        candidates(binding) { [weak self] candidates in
+        candidates(binding) { [weak self] all in
             guard let self, self.isRunning, !self.isSuspended else { return }
+            let candidates = self.switchedOn(all, binding)
             guard isForced || candidates != self.dialled else {
                 then?()
                 return
@@ -434,6 +469,29 @@ final class HubSession {
         }
     }
 
+    /// The candidates a round dials, and the hub's paths from every candidate.
+    private func switchedOn(_ all: [ChannelCandidate], _ binding: HubBinding) -> [ChannelCandidate] {
+        view.paths = HubPathList.of(candidates: all, disabled: binding.disabledPaths, previous: view.paths)
+        return HubPathList.dialled(all, disabled: binding.disabledPaths)
+    }
+
+    /// The feature a stream counts under in today's usage, and its app for a stream of an app's entry.
+    private func usageOf(_ open: [String: JSONValue]) -> (String, (name: String, machine: String)?) {
+        if open.text("kind") != Channel.kindConnect { return (HubDetails.featureTerminals, nil) }
+        if open.flag("is_panel") { return (HubDetails.featurePanel, nil) }
+        let id = open.text("id")
+        guard let entry = view.services.first(where: { $0.id == id }) else { return (HubDetails.featureApps, nil) }
+        switch entry.type {
+        case "file": return (HubDetails.featureFiles, nil)
+        case "rdp": return (HubDetails.featureDesktops, nil)
+        default:
+            let app = view.apps.first { $0.id == entry.appId }
+            let name = app?.title ?? entry.title
+            let machine = app?.deviceName ?? entry.deviceName
+            return (HubDetails.featureApps, (name, machine))
+        }
+    }
+
     private func take(_ event: TransportEvent) {
         guard isRunning, !isSuspended else { return }
         switch event {
@@ -456,6 +514,9 @@ final class HubSession {
         guard let binding = store.get(bindingId) else { return }
         if held == .tooOld || held == .noNetwork { held = nil }
         sessionAddress = address
+        sessionPath = path
+        view.paths = HubPathList.won(view.paths, winner: path, handshakeMs: Double(handshakeMs))
+        view.lastRoundAt = clock.now
         let what = isLive ? "the channel moves to" : "a session opened at"
         log("\(what) \(address) (\(path)) after a \(handshakeMs) ms handshake")
         transport.frame(bindingId, ChannelFrames.hello(binding: binding, machine: machine))
@@ -504,8 +565,11 @@ final class HubSession {
         view.waitRefusal = nil
         view.nextRoundAt = 0
         view.software = welcome.software
+        if !welcome.hubOs.isEmpty { view.hubOs = welcome.hubOs }
         view.connectedAddress = address
         view.hasConnected = true
+        if view.connectedAt == nil { view.connectedAt = clock.now }
+        view.lastConnectedAt = nil
         report(isRefresh: view.jobs.isRefreshing)
         pingNow()
         if reportTimer == nil { scheduleReport() }
@@ -526,6 +590,8 @@ final class HubSession {
 
     private func roundEnded(_ refusal: ClientError, nextRound: Double) {
         endRefresh()
+        view.paths = HubPathList.lost(view.paths)
+        view.lastRoundAt = clock.now
         switch refusal.code {
         case Channel.codeHubUntrusted: _ = waitFor(.untrusted, refusal, nextRound)
         case Channel.codeBindingUnknown: hold(.unknownDevice, refusal)
@@ -572,6 +638,18 @@ final class HubSession {
         view.connectedAddress = ""
         view.rttMs = nil
         if view.waitReason == .disabled { view.waitReason = nil }
+        guard view.connectedAt != nil else { return }
+        let endedAt = clock.now
+        let reached = view.reachedThrough
+        view.connectedAt = nil
+        view.lastConnectedAt = endedAt
+        view.rttHistory = []
+        view.sessionUpBytes = 0
+        view.sessionDownBytes = 0
+        note { binding in
+            binding.lastConnectedAt = endedAt
+            if !reached.isEmpty { binding.lastReachedThrough = reached }
+        }
     }
 
     private func scheduleReport() {
@@ -586,6 +664,9 @@ final class HubSession {
         let nonce = UUID().uuidString
         pingNonce = nonce
         pingSentNanos = clock.uptimeNanos
+        let now = clock.now
+        view.rttHistory =
+            view.rttHistory.filter { $0.at > now - HubDetails.rttHistorySeconds } + [HubHeartbeat(at: now)]
         transport.frame(bindingId, ChannelFrames.ping(nonce: nonce))
         pingTimer?.cancel()
         pingTimer = clock.schedule(after: Channel.pingIntervalSeconds) { [weak self] in
@@ -597,7 +678,9 @@ final class HubSession {
     private func takePong(_ nonce: String) {
         guard !nonce.isEmpty, nonce == pingNonce else { return }
         pingNonce = ""
-        view.rttMs = Int((Double(clock.uptimeNanos &- pingSentNanos) / 1e6).rounded())
+        let rttMs = Double(clock.uptimeNanos &- pingSentNanos) / 1e6
+        view.rttMs = Int(rttMs.rounded())
+        if !view.rttHistory.isEmpty { view.rttHistory[view.rttHistory.count - 1].rttMs = rttMs }
     }
 
     private func takeState(_ state: ChannelClientState) {

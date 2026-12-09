@@ -19,6 +19,10 @@ final class HubConnections {
     /// Called after every change of a hub's view or of the join.
     var onChange: (() -> Void)?
 
+    /// Called with the bytes each stream of a hub carries: the binding's id, the feature that opened it, its app's
+    /// title and machine for an app's entry, the path the channel is on, and the bytes.
+    var onTraffic: ((String, String, (name: String, machine: String)?, String, Int64) -> Void)?
+
     /// The join a person started from the Join page.
     private(set) var join = HubJoin() {
         didSet { onChange?() }
@@ -170,6 +174,17 @@ final class HubConnections {
         sessions[bindingId]?.reconnect()
     }
 
+    /// Keep the paths Configure switched off, and start a round with the ones left on.
+    ///
+    /// - Parameters:
+    ///   - bindingId: The binding's id.
+    ///   - disabledPaths: The paths switched off.
+    /// - Throws: `ClientError.refused` with `client_internal {error}` when the Keychain cannot be written.
+    func configure(_ bindingId: String, disabledPaths: [String]) throws {
+        try store.update(bindingId) { binding in binding.disabledPaths = disabledPaths }
+        sessions[bindingId]?.pathsChanged()
+    }
+
     /// The phone's network changed: every session runs a round now.
     func networkChanged() {
         for session in sessions.values { session.networkChanged() }
@@ -260,6 +275,10 @@ final class HubConnections {
                 onJoined: { [weak self] id, hubBindingId in self?.joined(id, hubBindingId: hubBindingId) },
                 onWelcomed: { [weak self] id, hubId in self?.welcomed(id, hubId: hubId) })
             session.onChange = { [weak self] _ in self?.onChange?() }
+            let id = binding.id
+            session.onTraffic = { [weak self] feature, app, path, bytes in
+                self?.onTraffic?(id, feature, app, path, bytes)
+            }
             sessions[binding.id] = session
             session.start()
             if isSuspended { session.suspend() }

@@ -70,6 +70,8 @@ final class ClientCore: ObservableObject {
     private let store: BindingStore
     private let transport: ClientTransport
     private let connections: HubConnections
+    private let usage: HubUsageStore
+    private let tester: HubTester
     private let forwards: AppForwards
     private let desktops: RemoteDesktopSessions
     private let desktopChoices: RemoteDesktopChoiceStore
@@ -89,13 +91,16 @@ final class ClientCore: ObservableObject {
     ///   - localNetworks: The networks this phone holds an address in.
     ///   - shareClient: Makes the SMB client of one share's connection.
     ///   - remoteDesktop: What the remote desktop viewer draws and sends input with.
+    ///   - usageFile: Where today's usage is kept; nil keeps it in memory alone.
+    ///   - testProbe: The transport's calls of the performance test.
     ///   - bundle: Where the word catalogs are.
     init(
         secrets: SecretStore, transport: ClientTransport, clock: ClientClock, defaults: UserDefaults,
         device: ClientDevice, hasNetwork: @escaping () -> Bool,
         resolveHubName: @escaping (@escaping (String?) -> Void) -> Void,
         localNetworks: @escaping () -> [ChannelLocalNetwork], shareClient: @escaping () -> ShareClient,
-        remoteDesktop: RemoteDesktopCore, bundle: Bundle = .main
+        remoteDesktop: RemoteDesktopCore, usageFile: URL? = nil, testProbe: HubTestProbe = MissingHubTestProbe(),
+        bundle: Bundle = .main
     ) {
         let store = BindingStore(secrets: secrets)
         let machine = ClientMachine(
@@ -116,6 +121,9 @@ final class ClientCore: ObservableObject {
             localNetworks: localNetworks, hasNetwork: hasNetwork, onLeaving: { leaving?($0) })
         self.connections = connections
         self.transport = transport
+        let usage = HubUsageStore(file: usageFile, clock: clock)
+        self.usage = usage
+        tester = HubTester(probe: testProbe, clock: clock)
         let openConnect: (String, [String: JSONValue]) -> Result<TransportStream, ClientError> = { bindingId, args in
             var open = args
             open["kind"] = .string(Channel.kindConnect)
@@ -154,6 +162,11 @@ final class ClientCore: ObservableObject {
         desktops.onChange = { [weak self] in self?.desktopsChanged() }
         tabs.onChange = { [weak self] in self?.tabsChanged() }
         shares.onChange = { [weak self] in self?.sharesChanged() }
+        usage.onChange = { [weak self] in self?.hubsChanged() }
+        tester.onChange = { [weak self] in self?.hubsChanged() }
+        connections.onTraffic = { bindingId, feature, app, path, bytes in
+            usage.add(bytes, bindingId: bindingId, feature: feature, app: app, path: path)
+        }
         shareLogins = shares.heldLogins
         transport.onForwardEnd = { [weak self] ended in self?.forwards.ended(ended) }
         transport.start()
@@ -186,8 +199,63 @@ final class ClientCore: ObservableObject {
         connections.reconnect(bindingId)
     }
 
+    /// Save a hub's Configure: the paths switched off, then a round with the ones left on.
+    ///
+    /// - Parameters:
+    ///   - bindingId: The hub.
+    ///   - disabledPaths: The paths switched off; at least one of the hub's paths stays on.
+    func configureHub(_ bindingId: String, disabledPaths: [String]) {
+        guard let hub = hubs.first(where: { $0.binding.id == bindingId }) else { return }
+        let isOneLeft = hub.paths.isEmpty || hub.paths.contains { !disabledPaths.contains($0.path) }
+        guard isOneLeft else {
+            ClientLog.info("Configure of \(bindingId) left no path on; the save is dropped")
+            return
+        }
+        do {
+            try connections.configure(bindingId, disabledPaths: disabledPaths)
+        } catch {
+            ClientLog.info("Configure of \(bindingId) was not kept: \(error)")
+        }
+    }
+
+    /// Press Start test on a hub's Details: every path switched on, in turn; the handshake alone while the hub is
+    /// not connected.
+    ///
+    /// - Parameters:
+    ///   - bindingId: The hub.
+    ///   - trafficMb: The traffic per path, in MB.
+    func startTest(_ bindingId: String, trafficMb: Int) {
+        guard let hub = hubs.first(where: { $0.binding.id == bindingId }), !hub.jobs.isLeaving else { return }
+        tester.start(hub: hub, trafficMb: trafficMb)
+    }
+
+    /// Write a hub's last test's report into the temporary directory, for the export picker.
+    ///
+    /// - Parameter bindingId: The hub.
+    /// - Returns: The report's file, or nil when the hub has no finished test or the file cannot be written.
+    func exportTest(_ bindingId: String) -> URL? {
+        guard let hub = hubs.first(where: { $0.binding.id == bindingId }), let test = hub.test else { return nil }
+        let report = HubTestReport(
+            test: test, paths: hub.paths, clientVersion: machine.version, clientArch: machine.arch,
+            hubSoftware: hub.software, hubOs: hub.hubOs)
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(report.fileName())
+        do {
+            try report.data().write(to: file, options: .atomic)
+        } catch {
+            ClientLog.info("the test's report was not written: \(error)")
+            return nil
+        }
+        return file
+    }
+
+    /// Write today's usage now, as the app leaves the screen.
+    func flushUsage() {
+        usage.flush()
+    }
+
     /// Refresh every hub: every error line goes, and every hub is asked again.
     func refresh() {
+        tester.clearErrors()
         forwards.clearErrors()
         shares.refresh()
         desktops.clearErrors()
@@ -327,6 +395,7 @@ final class ClientCore: ObservableObject {
     /// The time iOS gives the app in the background is ending: the viewer closes with its forward, every channel
     /// closes and every forward's listener stops.
     func suspend() {
+        usage.flush()
         closeDesktop()
         forwards.suspend()
         shares.suspend()
@@ -374,6 +443,8 @@ final class ClientCore: ObservableObject {
         forwards.forget(bindingId: bindingId)
         shares.forget(bindingId: bindingId)
         tabs.forget(bindingId: bindingId)
+        tester.forget(bindingId)
+        usage.forget(bindingId)
     }
 
     private func hubsChanged() {
@@ -413,8 +484,14 @@ final class ClientCore: ObservableObject {
 
     private func merged(_ views: [HubView]) -> [HubView] {
         views.map { view in
-            guard let row = forwards.rows[AppForwards.panelKey(view.binding.id)] else { return view }
+            let id = view.binding.id
             var next = view
+            next.usageToday = usage.usage(of: id)
+            next.test = tester.tests[id]
+            next.testRun = tester.runs[id]
+            next.jobs.isTesting = tester.runs[id] != nil
+            if next.jobError == nil { next.jobError = tester.errors[id] }
+            guard let row = forwards.rows[AppForwards.panelKey(id)] else { return next }
             next.jobs.isOpeningPanel = row.job == .opening
             if next.jobError == nil { next.jobError = row.error }
             return next

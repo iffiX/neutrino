@@ -39,6 +39,15 @@ struct HubBinding: Codable, Equatable {
     /// The hub's virtual networks, preferred first.
     var overlays: [ChannelOverlay] = []
 
+    /// The paths switched off in Configure, which no round dials.
+    var disabledPaths: [String] = []
+
+    /// When the last session ended, in wall seconds; 0 before any session.
+    var lastConnectedAt: Double = 0
+
+    /// The way the last session reached the hub, empty before any session.
+    var lastReachedThrough = ""
+
     private enum CodingKeys: String, CodingKey {
         case id
         case name
@@ -52,6 +61,9 @@ struct HubBinding: Codable, Equatable {
         case ticket
         case hubBindingId = "hub_binding_id"
         case overlays
+        case disabledPaths = "disabled_paths"
+        case lastConnectedAt = "last_connected_at"
+        case lastReachedThrough = "last_reached_through"
     }
 
     /// Every address the binding holds: the hub's list, and the one that last answered when it is not in it.
@@ -102,5 +114,8 @@ extension HubBinding {
         ticket = try container.decodeIfPresent(String.self, forKey: .ticket) ?? ""
         hubBindingId = try container.decodeIfPresent(String.self, forKey: .hubBindingId) ?? ""
         overlays = try container.decodeIfPresent([ChannelOverlay].self, forKey: .overlays) ?? []
+        disabledPaths = try container.decodeIfPresent([String].self, forKey: .disabledPaths) ?? []
+        lastConnectedAt = try container.decodeIfPresent(Double.self, forKey: .lastConnectedAt) ?? 0
+        lastReachedThrough = try container.decodeIfPresent(String.self, forKey: .lastReachedThrough) ?? ""
     }
 }

@@ -511,3 +511,120 @@ enum RemoteDesktop {
     /// The directory under the app's Application Support where the core keeps its configuration.
     static let coreDirectory = "rustdesk"
 }
+
+/// A hub's Details page: its paths, its heartbeats, today's usage and the performance test.
+enum HubDetails {
+    /// The paths in the order a round ranks them, best first, as `paths[]` lists them.
+    static let pathOrder = ["lan", "direct", "netbird", "easytier", "ssh_relay", "sakurafrp", "openfrp"]
+
+    /// The paths of a virtual network, which carry `link`.
+    static let overlayPaths: Set<String> = ["netbird", "easytier"]
+
+    /// The paths of an IP address, which carry `ip_version`.
+    static let addressPaths: Set<String> = ["lan", "direct"]
+
+    /// The paths through a frp vendor's node, with the provider's name the report writes.
+    static let frpProviders = ["sakurafrp": "SakuraFrp", "openfrp": "OpenFrp"]
+
+    /// What a path did in a round or a test, as `paths[].result` names it.
+    static let pathResults = ["won", "closed", "no_answer", "refused", "overlay_off", "switched_off"]
+
+    /// A path whose handshake completed first in a round.
+    static let resultWon = "won"
+
+    /// A path whose handshake completed and whose connection closed before any `hello`.
+    static let resultClosed = "closed"
+
+    /// A path no candidate of which answered within the connect time.
+    static let resultNoAnswer = "no_answer"
+
+    /// A path every candidate of which refused the connection.
+    static let resultRefused = "refused"
+
+    /// A path switched off in Configure.
+    static let resultSwitchedOff = "switched_off"
+
+    /// How far back the round trip line of the Connection card reaches.
+    static let rttHistorySeconds = 600.0
+
+    /// The features today's usage counts, in the order the page draws them.
+    static let usageFeatures = ["apps", "desktops", "files", "ai", "terminals", "panel"]
+
+    /// The feature of an app's web and port entries.
+    static let featureApps = "apps"
+
+    /// The feature of a remote desktop's viewer.
+    static let featureDesktops = "desktops"
+
+    /// The feature of a share.
+    static let featureFiles = "files"
+
+    /// The feature of a terminal.
+    static let featureTerminals = "terminals"
+
+    /// The feature of the hub's panel.
+    static let featurePanel = "panel"
+
+    /// The file today's usage is kept in, under the app's Application Support.
+    static let usageFileName = "usage.json"
+
+    /// The longest a count of today's usage waits before it is written.
+    static let usageWriteSeconds = 60.0
+
+    /// The longest a count of today's usage waits before the pages see it.
+    static let usageShowSeconds = 2.0
+
+    /// The rows of today's usage by app in view, the rest scrolled inside the card.
+    static let usageAppRowsShown = 8
+
+    /// The traffic a test may spend per path, in MB.
+    static let testTrafficMb = [1, 10, 100]
+
+    /// The traffic a test spends per path before a person picks another.
+    static let testTrafficDefaultMb = 10
+
+    /// `RoundTripTimeout`: the longest a test waits for one round trip, in milliseconds.
+    static let roundTripTimeoutMs = 3000.0
+
+    /// The round trips of a path's quiet connection.
+    static let idleRoundTrips = 200
+
+    /// The longest a download or an upload of a test runs.
+    static let loadSeconds = 10.0
+
+    /// The bytes of the MB a test's traffic is counted in.
+    static let bytesPerMb = 1_000_000
+
+    /// The share of a path's progress at which each step of a test starts.
+    static let stepStarts = ["handshake": 0.0, "idle": 0.1, "download": 0.4, "upload": 0.7]
+
+    /// The report's `format`.
+    static let reportFormat = "neutrino-path-test/1"
+
+    /// The start of the report's file name; the date and `.json` follow.
+    static let reportFilePrefix = "neutrino-path-test-"
+
+    /// Terminal: the idle p95 within which the use is good, then usable.
+    static let fitTerminalP95Ms = [100.0, 250.0]
+
+    /// Web apps: the idle p95 within which the use is good, then usable.
+    static let fitWebP95Ms = [80.0, 200.0]
+
+    /// Web apps: the download at least which the use is good, then usable.
+    static let fitWebDownMbps = [10.0, 3.0]
+
+    /// Remote desktop: the download at least which the use is good, then usable.
+    static let fitDesktopDownMbps = [20.0, 8.0]
+
+    /// Remote desktop: the p95 under download within which the use is good, then usable.
+    static let fitDesktopLoadedMs = [120.0, 300.0]
+
+    /// Files: the download at least which the use is good, then usable.
+    static let fitFilesDownMbps = [50.0, 10.0]
+
+    /// The units a count of bytes is written in, each a thousand of the one before.
+    static let byteUnits = ["B", "KB", "MB", "GB", "TB"]
+
+    /// What a figure that is not there reads as.
+    static let emptyValue = "—"
+}

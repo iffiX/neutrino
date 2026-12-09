@@ -52,6 +52,39 @@ struct HubView: Equatable, Identifiable {
     /// Whether the hub's last state lets this phone open its panel.
     var isPanelAllowed = false
 
+    /// The hub's system as its welcome names it, `linux`, `darwin` or `windows`; empty before a welcome names it.
+    var hubOs = ""
+
+    /// When the live session's welcome came, in wall seconds; nil while the hub is not connected.
+    var connectedAt: Double?
+
+    /// When the last session ended, in wall seconds; nil while connected and before any session.
+    var lastConnectedAt: Double?
+
+    /// What the live session carried up, in bytes; 0 while not connected.
+    var sessionUpBytes: Int64 = 0
+
+    /// What the live session carried down, in bytes; 0 while not connected.
+    var sessionDownBytes: Int64 = 0
+
+    /// One entry per path the hub has, in the rank order of a round.
+    var paths: [HubPath] = []
+
+    /// When the last round ended, in wall seconds; nil before the first.
+    var lastRoundAt: Double?
+
+    /// The heartbeats of the last 10 minutes, oldest first.
+    var rttHistory: [HubHeartbeat] = []
+
+    /// The bytes carried through the hub since local midnight.
+    var usageToday = HubUsage()
+
+    /// The last finished performance test, nil before the first.
+    var test: HubTest?
+
+    /// The performance test that runs, nil when none.
+    var testRun: HubTestRun?
+
     /// The binding's id, as a list keys the row.
     var id: String { binding.id }
 

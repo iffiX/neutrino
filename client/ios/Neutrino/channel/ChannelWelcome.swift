@@ -12,4 +12,6 @@ struct ChannelWelcome: Equatable {
     let name: String
     /// `neutrino_hub/<version>`.
     let software: String
+    /// The hub's system, `linux`, `darwin` or `windows`; empty from a hub that names none.
+    var hubOs = ""
 }

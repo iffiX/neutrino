@@ -29,7 +29,8 @@ enum ChannelInbound: Equatable {
                     role: frame.text("role"),
                     id: frame.text("id"),
                     name: frame.text("name"),
-                    software: frame.text("software")))
+                    software: frame.text("software"),
+                    hubOs: frame.text("hub_os")))
         case ChannelFrames.typeRefused:
             return .refused(.refused(code: frame.text("code"), params: frame.object("params")))
         case ChannelFrames.typeState:

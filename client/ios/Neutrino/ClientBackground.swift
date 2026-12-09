@@ -18,6 +18,7 @@ final class ClientBackground {
 
     /// The app left the screen.
     func entered() {
+        core.flushUsage()
         guard task == .invalid else { return }
         task = UIApplication.shared.beginBackgroundTask { [weak self] in self?.close() }
         guard task != .invalid else {

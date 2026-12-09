@@ -1,0 +1,52 @@
+import XCTest
+
+@testable import Neutrino
+
+final class HubPathListTests: XCTestCase {
+    private let candidates = [
+        ChannelCandidate(address: "tcp://100.88.0.1:8443", path: "netbird"),
+        ChannelCandidate(address: "tcp://192.168.1.1:8443", path: "lan"),
+        ChannelCandidate(address: "tcp://[2001:db8::1]:8443", path: "direct"),
+        ChannelCandidate(address: "tcp://203.0.113.7:8443", path: "direct"),
+        ChannelCandidate(address: "tcp://relay.example.net:18443", path: "ssh_relay"),
+    ]
+
+    func testOnePathPerKindInRankOrderWithItsFirstAddress() {
+        let paths = HubPathList.of(candidates: candidates, disabled: ["ssh_relay"], previous: [])
+        XCTAssertEqual(paths.map(\.path), ["lan", "direct", "netbird", "ssh_relay"])
+        XCTAssertEqual(
+            paths.map(\.address),
+            ["192.168.1.1:8443", "[2001:db8::1]:8443", "100.88.0.1:8443", "relay.example.net:18443"])
+        XCTAssertEqual(paths.map(\.ipVersion), [4, 6, 0, 0])
+        XCTAssertEqual(paths[3].result, HubDetails.resultSwitchedOff)
+        XCTAssertFalse(paths[3].isEnabled)
+        XCTAssertEqual(HubPathList.ipVersion(path: "direct", url: "tcp://office.example.org:8443"), 0)
+    }
+
+    func testARoundDialsThePathsSwitchedOnOrAllWhenNoneIs() {
+        XCTAssertEqual(HubPathList.dialled(candidates, disabled: ["ssh_relay"]).count, 4)
+        XCTAssertEqual(HubPathList.dialled(candidates, disabled: ["lan", "direct", "netbird", "ssh_relay"]).count, 5)
+    }
+
+    func testTheWinnerWinsAndTheOthersWaitForTheTransport() {
+        let paths = HubPathList.of(candidates: candidates, disabled: ["ssh_relay"], previous: [])
+        let won = HubPathList.won(paths, winner: "lan", handshakeMs: 4)
+        XCTAssertEqual(won.map(\.result), ["won", "", "", "switched_off"])
+        XCTAssertEqual(won[0].handshakeMs, 4)
+        let lost = HubPathList.lost(won)
+        XCTAssertEqual(lost.map(\.result), ["", "", "", "switched_off"])
+        XCTAssertNil(lost[0].handshakeMs)
+        let again = HubPathList.of(candidates: candidates, disabled: [], previous: won)
+        XCTAssertEqual(again.map(\.result), ["won", "", "", ""])
+    }
+
+    func testConfigureSwitchesAPathOffAndOnAgain() {
+        let paths = HubPathList.won(
+            HubPathList.of(candidates: candidates, disabled: ["ssh_relay"], previous: []), winner: "lan", handshakeMs: 4
+        )
+        let switched = HubPathList.switched(paths, disabled: ["lan"])
+        XCTAssertEqual(switched.map(\.result), ["switched_off", "", "", ""])
+        XCTAssertEqual(switched.map(\.isEnabled), [false, true, true, true])
+        XCTAssertNil(switched[0].handshakeMs)
+    }
+}
