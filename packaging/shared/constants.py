@@ -149,15 +149,14 @@ PACKAGING_TUN2SOCKS_ASSET_MEMBER = "tun2socks-{os_name}-{machine}"
 PACKAGING_TUN2SOCKS_LICENSE = "tun2socks.txt"
 
 # cc-switch-headless, which every client package carries for the person's AI
-# tools in both editions, and which the hub offers its agents at the same
-# version when their AI tools are used
-# (skills/core-code-author/design/cc_switch_headless.md). The desktop
-# cc-switch it is built from: its version, the commit its tag names, and the
-# tag's archive with its hash. The recipe of the pinned build. The
-# pre-release holding the pinned build, and each target's archive with its
-# hash, keyed by system and machine as the interpreter releases name them.
-# The program's name inside each archive, and its licence under licenses/.
-# A hash of zeros is a build not published yet.
+# tools in both editions, and which the hub offers its agents when their AI
+# tools are used (skills/core-code-author/design/cc_switch_headless.md).
+# Every release builds it from this tree. The desktop cc-switch it is built
+# from: its version, the commit its tag names, and the tag's archive with its
+# hash. The end of each target's archive name, keyed by system and machine as
+# the interpreter releases name them, and the directory the release's builds
+# write the archives into. The program's name inside each archive, and its
+# licence under licenses/.
 PACKAGING_CC_SWITCH_UPSTREAM_VERSION = "4.0.51"
 PACKAGING_CC_SWITCH_UPSTREAM_COMMIT = (
     "53d25c999f6e29ff34cac52ab5c2668c04a813dc"  # scan: allow
@@ -168,41 +167,15 @@ PACKAGING_CC_SWITCH_SOURCE_URL = (
 PACKAGING_CC_SWITCH_SOURCE_SHA256 = (
     "53d4fef7e2f1acb7d579c6a73599bdc2ec6c194c96faab02f0704314078833a1"  # scan: allow
 )
-PACKAGING_CC_SWITCH_RECIPE = "00000000"
-PACKAGING_CC_SWITCH_VERSION = (
-    f"{PACKAGING_CC_SWITCH_UPSTREAM_VERSION}-{PACKAGING_CC_SWITCH_RECIPE}"
-)
-PACKAGING_CC_SWITCH_URL = (
-    "https://github.com/iffiX/neutrino/releases/download/"
-    "cc-switch-headless-v{version}/cc-switch-headless-v{version}-{asset}"
-)
-PACKAGING_CC_SWITCH_UNPUBLISHED = "0" * 64
 PACKAGING_CC_SWITCH_ASSETS = {
-    ("linux", "x86_64"): (
-        "linux-amd64.tar.gz",
-        PACKAGING_CC_SWITCH_UNPUBLISHED,
-    ),
-    ("linux", "aarch64"): (
-        "linux-arm64.tar.gz",
-        PACKAGING_CC_SWITCH_UNPUBLISHED,
-    ),
-    ("windows", "x86_64"): (
-        "windows-amd64.zip",
-        PACKAGING_CC_SWITCH_UNPUBLISHED,
-    ),
-    ("windows", "aarch64"): (
-        "windows-arm64.zip",
-        PACKAGING_CC_SWITCH_UNPUBLISHED,
-    ),
-    ("darwin", "aarch64"): (
-        "darwin-universal.tar.gz",
-        PACKAGING_CC_SWITCH_UNPUBLISHED,
-    ),
-    ("darwin", "x86_64"): (
-        "darwin-universal.tar.gz",
-        PACKAGING_CC_SWITCH_UNPUBLISHED,
-    ),
+    ("linux", "x86_64"): "linux-amd64.tar.gz",
+    ("linux", "aarch64"): "linux-arm64.tar.gz",
+    ("windows", "x86_64"): "windows-amd64.zip",
+    ("windows", "aarch64"): "windows-arm64.zip",
+    ("darwin", "aarch64"): "darwin-universal.tar.gz",
+    ("darwin", "x86_64"): "darwin-universal.tar.gz",
 }
+PACKAGING_CC_SWITCH_DIR = "dist/cc_switch_headless"
 PACKAGING_CC_SWITCH_BINARY_NAME = "cc-switch-headless"
 PACKAGING_CC_SWITCH_WINDOWS_BINARY_NAME = "cc-switch-headless.exe"
 PACKAGING_CC_SWITCH_LICENSE = "cc_switch.txt"

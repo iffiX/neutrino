@@ -1,9 +1,9 @@
 name: release
 
 # A tag builds every platform in both editions and opens a draft of the intl
-# files, with their install scripts, the cc-switch files, and their own
-# latest.json and SHA256SUMS; the notes are written by a person. The cn files,
-# the same cc-switch files and their own latest.json and SHA256SUMS go to the
+# files, with their install scripts, the cc-switch-headless archives, and their
+# own latest.json and SHA256SUMS; the notes are written by a person. The cn
+# files, the same archives and their own latest.json and SHA256SUMS go to the
 # artifact release_dist_cn, for publish.yml to publish to CNB. A
 # workflow_dispatch builds the same files and attaches them as the artifacts
 # release_dist and release_dist_cn without touching releases, which is how the
@@ -65,13 +65,68 @@ jobs:
           path: dist/go/${{ matrix.target }}/*
           if-no-files-found: error
 
+  # cc-switch-headless for every target, built once for both editions from
+  # this tree and the pinned upstream tag
+  # (skills/core-code-author/design/cc_switch_headless.md). Every client and
+  # hub job downloads the archives into dist/cc_switch_headless/: a client
+  # carries the binary of its own target, a hub stamps the version and every
+  # archive's digest, and the draft collects them as release files.
+  cc_switch_headless:
+    name: cc-switch-headless (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-amd64
+            runner: ubuntu-24.04
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+          - target: darwin-universal
+            runner: macos-15
+          - target: windows-amd64
+            runner: windows-2025
+          - target: windows-arm64
+            runner: windows-11-arm
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      # rustup on the macOS and Windows runners; the build installs the
+      # toolchain the upstream checkout pins.
+      - if: runner.os != 'Linux'
+        uses: dtolnay/rust-toolchain@stable
+
+      # rquickjs generates its Windows arm64 bindings with libclang, as
+      # upstream's own release does on this runner.
+      - name: Name LLVM's libclang
+        if: matrix.target == 'windows-arm64'
+        shell: pwsh
+        run: |
+          $llvm = 'C:\Program Files\LLVM\bin'
+          if (-not (Test-Path $llvm)) { throw "LLVM not found at $llvm" }
+          "LIBCLANG_PATH=$llvm" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $llvm | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - shell: bash
+        run: python packaging/build/build_cc_switch_headless.py --target ${{ matrix.target }} --output-dir dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cc_switch_headless_${{ matrix.target }}
+          path: dist/cc_switch_headless/*
+          if-no-files-found: error
+
   # After every agent: the hub package carries the agent package of its own
   # family and machine, and its manifest names every agent package of the
   # release with its hash, so the build reads them all.
   hub:
     name: hub .deb, .rpm and Arch (${{ matrix.architecture }})
     if: inputs.editions != 'cn'
-    needs: [go_programs, agent, agent_windows, agent_macos]
+    needs: [go_programs, cc_switch_headless, agent, agent_windows, agent_macos]
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -84,6 +139,12 @@ jobs:
         with:
           name: go_linux-${{ matrix.architecture }}
           path: dist/go/linux-${{ matrix.architecture }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cc_switch_headless_*
+          path: dist/cc_switch_headless
+          merge-multiple: true
 
       - uses: actions/download-artifact@v8
         with:
@@ -255,7 +316,7 @@ jobs:
   hub_macos:
     name: hub installer (macOS ${{ matrix.arch }})
     if: inputs.editions != 'cn'
-    needs: [go_programs, agent, agent_windows, agent_macos]
+    needs: [go_programs, cc_switch_headless, agent, agent_windows, agent_macos]
     runs-on: ${{ matrix.runs-on }}
     strategy:
       fail-fast: false
@@ -272,6 +333,12 @@ jobs:
         with:
           name: go_darwin-${{ matrix.arch }}
           path: dist/go/darwin-${{ matrix.arch }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cc_switch_headless_*
+          path: dist/cc_switch_headless
+          merge-multiple: true
 
       - uses: actions/download-artifact@v8
         with:
@@ -314,7 +381,7 @@ jobs:
   hub_windows:
     name: hub installer (Windows x64)
     if: inputs.editions != 'cn'
-    needs: [go_programs, agent, agent_windows, agent_macos]
+    needs: [go_programs, cc_switch_headless, agent, agent_windows, agent_macos]
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v7
@@ -323,6 +390,12 @@ jobs:
         with:
           name: go_windows-amd64
           path: dist/go/windows-amd64
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cc_switch_headless_*
+          path: dist/cc_switch_headless
+          merge-multiple: true
 
       - uses: actions/download-artifact@v8
         with:
@@ -386,7 +459,7 @@ jobs:
   client:
     name: client .deb, .rpm and Arch (${{ matrix.architecture }})
     if: inputs.editions != 'cn'
-    needs: [go_programs]
+    needs: [go_programs, cc_switch_headless]
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -403,6 +476,11 @@ jobs:
         with:
           name: go_linux-${{ matrix.architecture }}
           path: dist/go/linux-${{ matrix.architecture }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: cc_switch_headless_linux-${{ matrix.architecture }}
+          path: dist/cc_switch_headless
 
       - run: >
           python3 packaging/build/build_client_desktop.py
@@ -428,7 +506,7 @@ jobs:
   client_windows:
     name: client installer (Windows x64)
     if: inputs.editions != 'cn'
-    needs: [go_programs]
+    needs: [go_programs, cc_switch_headless]
     runs-on: windows-2025
     permissions:
       contents: read
@@ -440,6 +518,11 @@ jobs:
         with:
           name: go_windows-amd64
           path: dist/go/windows-amd64
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: cc_switch_headless_windows-amd64
+          path: dist/cc_switch_headless
 
       # The interpreter the client is compiled against; the build refuses any
       # other minor.
@@ -573,7 +656,7 @@ jobs:
   client_macos:
     name: client installer (macOS ${{ matrix.arch }})
     if: inputs.editions != 'cn'
-    needs: [go_programs]
+    needs: [go_programs, cc_switch_headless]
     runs-on: ${{ matrix.runs-on }}
     strategy:
       fail-fast: false
@@ -590,6 +673,11 @@ jobs:
         with:
           name: go_darwin-${{ matrix.arch }}
           path: dist/go/darwin-${{ matrix.arch }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: cc_switch_headless_darwin-universal
+          path: dist/cc_switch_headless
 
       - uses: actions/setup-python@v7
         with:
@@ -782,9 +870,10 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  # Each edition's site apart: every file the build jobs made and the
-  # cc-switch files at their pin are collected, and build_checksums.py takes
-  # the files of each edition's site from them and writes that site's
+  # Each edition's site apart: every file the build jobs made, the
+  # cc-switch-headless archives among them, is collected, and
+  # build_checksums.py takes the files of each edition's site from them and
+  # writes that site's
   # latest.json and SHA256SUMS. The intl site's files make the draft and the
   # artifact release_dist; the cn site's, taken inside the mainland tree, the
   # artifact release_dist_cn. A dispatch run that built one edition holds that
@@ -794,6 +883,7 @@ jobs:
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     needs:
       [
+        cc_switch_headless,
         hub,
         hub_macos,
         hub_windows,
@@ -845,10 +935,6 @@ jobs:
               cp "$file" collected/
             done
           done
-
-      # The pinned cc-switch-headless files and their licence, which the hubs
-      # of both editions fetch from their release sites.
-      - run: python3 packaging/build/build_cc_switch.py --output-dir collected
 
       # Each site's latest.json and SHA256SUMS over its files alone, so they
       # are written here rather than by the jobs that each produced one file.
@@ -1056,7 +1142,7 @@ jobs:
 
   hub_cn:
     name: cn hub .deb, .rpm and Arch (${{ matrix.architecture }})
-    needs: [go_programs, agent_cn, agent_windows_cn, agent_macos_cn]
+    needs: [go_programs, cc_switch_headless, agent_cn, agent_windows_cn, agent_macos_cn]
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -1075,6 +1161,12 @@ jobs:
         with:
           name: go_linux-${{ matrix.architecture }}
           path: cn/dist/go/linux-${{ matrix.architecture }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cc_switch_headless_*
+          path: cn/dist/cc_switch_headless
+          merge-multiple: true
 
       - uses: actions/download-artifact@v8
         with:
@@ -1125,7 +1217,7 @@ jobs:
   # Both Macs, as the intl job builds them.
   hub_macos_cn:
     name: cn hub installer (macOS ${{ matrix.arch }})
-    needs: [go_programs, agent_cn, agent_windows_cn, agent_macos_cn]
+    needs: [go_programs, cc_switch_headless, agent_cn, agent_windows_cn, agent_macos_cn]
     runs-on: ${{ matrix.runs-on }}
     strategy:
       fail-fast: false
@@ -1148,6 +1240,12 @@ jobs:
         with:
           name: go_darwin-${{ matrix.arch }}
           path: cn/dist/go/darwin-${{ matrix.arch }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cc_switch_headless_*
+          path: cn/dist/cc_switch_headless
+          merge-multiple: true
 
       - uses: actions/download-artifact@v8
         with:
@@ -1191,7 +1289,7 @@ jobs:
 
   hub_windows_cn:
     name: cn hub installer (Windows x64)
-    needs: [go_programs, agent_cn, agent_windows_cn, agent_macos_cn]
+    needs: [go_programs, cc_switch_headless, agent_cn, agent_windows_cn, agent_macos_cn]
     runs-on: windows-2025
     steps:
       - uses: actions/download-artifact@v8
@@ -1207,6 +1305,12 @@ jobs:
         with:
           name: go_windows-amd64
           path: cn/dist/go/windows-amd64
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cc_switch_headless_*
+          path: cn/dist/cc_switch_headless
+          merge-multiple: true
 
       - uses: actions/download-artifact@v8
         with:
@@ -1268,7 +1372,7 @@ jobs:
 
   client_cn:
     name: cn client .deb, .rpm and Arch (${{ matrix.architecture }})
-    needs: [go_programs, sources_cn]
+    needs: [go_programs, cc_switch_headless, sources_cn]
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -1291,6 +1395,11 @@ jobs:
         with:
           name: go_linux-${{ matrix.architecture }}
           path: cn/dist/go/linux-${{ matrix.architecture }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: cc_switch_headless_linux-${{ matrix.architecture }}
+          path: cn/dist/cc_switch_headless
 
       - run: >
           python3 packaging/build/build_client_desktop.py
@@ -1317,7 +1426,7 @@ jobs:
 
   client_windows_cn:
     name: cn client installer (Windows x64)
-    needs: [go_programs, sources_cn]
+    needs: [go_programs, cc_switch_headless, sources_cn]
     runs-on: windows-2025
     permissions:
       contents: read
@@ -1336,6 +1445,11 @@ jobs:
         with:
           name: go_windows-amd64
           path: cn/dist/go/windows-amd64
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: cc_switch_headless_windows-amd64
+          path: cn/dist/cc_switch_headless
 
       - uses: actions/setup-python@v7
         with:
@@ -1470,7 +1584,7 @@ jobs:
   # Both Macs, as the intl job builds them.
   client_macos_cn:
     name: cn client installer (macOS ${{ matrix.arch }})
-    needs: [go_programs, sources_cn]
+    needs: [go_programs, cc_switch_headless, sources_cn]
     runs-on: ${{ matrix.runs-on }}
     strategy:
       fail-fast: false
@@ -1493,6 +1607,11 @@ jobs:
         with:
           name: go_darwin-${{ matrix.arch }}
           path: cn/dist/go/darwin-${{ matrix.arch }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: cc_switch_headless_darwin-universal
+          path: cn/dist/cc_switch_headless
 
       - uses: actions/setup-python@v7
         with:

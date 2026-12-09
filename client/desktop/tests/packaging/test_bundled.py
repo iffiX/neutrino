@@ -17,12 +17,6 @@ import payload
 from shared import cc_switch_assets, constants, rustdesk_assets
 
 MACHINES = ("x86_64", "aarch64")
-# The pinned archive of each target, published under a stand-in hash.
-PUBLISHED = {
-    key: (asset, "ab" * 32)
-    for key, (asset, _digest) in constants.PACKAGING_CC_SWITCH_ASSETS.items()
-}
-SWITCHER = f"cc-switch-headless-v{constants.PACKAGING_CC_SWITCH_VERSION}"
 
 
 def _tarball(name: str) -> bytes:
@@ -57,13 +51,7 @@ def _easytier_zip(url: str) -> bytes:
 
 
 @pytest.fixture
-def published(monkeypatch):
-    """The cc-switch-headless pin as published."""
-    monkeypatch.setattr(cc_switch_assets, "PACKAGING_CC_SWITCH_ASSETS", PUBLISHED)
-
-
-@pytest.fixture
-def downloads(monkeypatch, published):
+def downloads(monkeypatch):
     """Every fetch answered from memory, and every url recorded.
 
     Returns:
@@ -79,15 +67,10 @@ def downloads(monkeypatch, published):
             return _tarball("netbird.exe" if "windows" in url else "netbird")
         if "easytier" in url:
             return _easytier_zip(url)
-        if url.endswith(".zip"):
-            return _zip(constants.PACKAGING_CC_SWITCH_WINDOWS_BINARY_NAME)
-        if url.endswith(".tar.gz"):
-            return _tarball(constants.PACKAGING_CC_SWITCH_BINARY_NAME)
         return b"MZ"
 
     monkeypatch.setattr(bundled.payload, "fetch", fetch)
     monkeypatch.setattr(rustdesk_assets, "_fetch", fetch)
-    monkeypatch.setattr(cc_switch_assets, "_fetch", fetch)
     monkeypatch.setattr(bundled.hub_assets, "fetch", fetch)
     return asked
 
@@ -139,44 +122,29 @@ def attached_image(monkeypatch):
 
 
 @pytest.mark.parametrize("machine", MACHINES)
-def test_every_linux_machine_has_both_binaries_pinned(machine):
-    for assets in (
-        constants.PACKAGING_CC_SWITCH_ASSETS,
-        rustdesk_assets.RUSTDESK_ASSETS,
-    ):
-        asset, digest = assets[("linux", machine)]
-        assert asset
-        assert len(digest) == 64
-        assert digest == digest.lower()
+def test_every_linux_machine_has_the_viewer_pinned(machine):
+    asset, digest = rustdesk_assets.RUSTDESK_ASSETS[("linux", machine)]
+    assert asset
+    assert len(digest) == 64
+    assert digest == digest.lower()
 
 
-def test_windows_has_both_binaries_pinned():
-    for assets in (
-        constants.PACKAGING_CC_SWITCH_ASSETS,
-        rustdesk_assets.RUSTDESK_ASSETS,
-    ):
-        asset, digest = assets[("windows", "x86_64")]
-        assert asset
-        assert len(digest) == 64
+def test_windows_has_the_viewer_pinned():
+    asset, digest = rustdesk_assets.RUSTDESK_ASSETS[("windows", "x86_64")]
+    assert asset
+    assert len(digest) == 64
 
 
 @pytest.mark.parametrize("machine", ["aarch64", "x86_64"])
-def test_both_mac_architectures_have_both_binaries_pinned(machine):
-    for assets in (
-        constants.PACKAGING_CC_SWITCH_ASSETS,
-        rustdesk_assets.RUSTDESK_ASSETS,
-    ):
-        asset, digest = assets[("darwin", machine)]
-        assert asset
-        assert len(digest) == 64
-        assert digest == digest.lower()
+def test_both_mac_architectures_have_the_viewer_pinned(machine):
+    asset, digest = rustdesk_assets.RUSTDESK_ASSETS[("darwin", machine)]
+    assert asset
+    assert len(digest) == 64
+    assert digest == digest.lower()
 
 
 def test_each_system_takes_its_target_and_both_macs_the_universal_build():
-    assets = {
-        key: asset for key, (asset, _d) in constants.PACKAGING_CC_SWITCH_ASSETS.items()
-    }
-    assert assets == {
+    assert constants.PACKAGING_CC_SWITCH_ASSETS == {
         ("linux", "x86_64"): "linux-amd64.tar.gz",
         ("linux", "aarch64"): "linux-arm64.tar.gz",
         ("windows", "x86_64"): "windows-amd64.zip",
@@ -198,17 +166,12 @@ def test_the_viewer_is_the_flutter_build_and_never_the_old_frontend():
     assert rustdesk_assets.RUSTDESK_ASSETS[("darwin", "x86_64")][0] == "-x86_64.dmg"
 
 
-def test_the_urls_name_the_versions_the_pins_are_for():
-    switcher = constants.PACKAGING_CC_SWITCH_URL.format(
-        version=constants.PACKAGING_CC_SWITCH_VERSION,
-        asset=constants.PACKAGING_CC_SWITCH_ASSETS[("linux", "x86_64")][0],
-    )
+def test_the_url_names_the_version_the_viewer_pin_is_for():
     viewer = rustdesk_assets.RUSTDESK_URL.format(
         version=rustdesk_assets.RUSTDESK_VERSION,
         suffix=rustdesk_assets.RUSTDESK_ASSETS[("linux", "x86_64")][0],
     )
 
-    assert switcher.endswith(f"{SWITCHER}/{SWITCHER}-linux-amd64.tar.gz")
     assert viewer.endswith(f"{rustdesk_assets.RUSTDESK_VERSION}-x86_64.deb")
 
 
@@ -237,7 +200,7 @@ def test_the_linux_staging_puts_both_where_the_runtime_looks(
 
     prefix = tmp_path / "opt/neutrino/client"
     switcher = prefix / "bin/cc-switch-headless"
-    assert switcher.is_file()
+    assert switcher.read_bytes() == b"switcher for linux-amd64.tar.gz"
     assert switcher.stat().st_mode & 0o111
     assert (prefix / "rustdesk" / "rustdesk").is_file()
     assert (prefix / "rustdesk" / "lib" / "librustdesk.so").is_file()
@@ -283,7 +246,9 @@ def test_a_viewer_without_its_runpath_is_refused(tmp_path, monkeypatch):
 def test_the_windows_staging_puts_both_under_bin(tmp_path, downloads):
     bundled.stage_windows_binaries(tmp_path, "x64")
 
-    assert (tmp_path / "bin" / "cc-switch-headless.exe").is_file()
+    assert (tmp_path / "bin" / "cc-switch-headless.exe").read_bytes() == (
+        b"switcher for windows-amd64.zip"
+    )
     assert (tmp_path / "bin" / "neutrino_transport.exe").read_bytes() == (
         b"transport for windows-amd64"
     )
@@ -313,7 +278,7 @@ def test_the_macos_staging_puts_both_under_the_bundles_resources(
     bundled.stage_darwin_binaries(contents, "arm64")
 
     switcher = contents / "Resources" / "bin" / "cc-switch-headless"
-    assert switcher.is_file()
+    assert switcher.read_bytes() == b"switcher for darwin-universal.tar.gz"
     assert switcher.stat().st_mode & 0o111
     assert (contents / "Resources" / "bin" / "neutrino_transport").read_bytes() == (
         b"transport for darwin-arm64"
@@ -324,22 +289,16 @@ def test_the_macos_staging_puts_both_under_the_bundles_resources(
     assert (contents / "Resources" / "easytier" / "easytier-core").is_file()
     assert (contents / "Resources" / "easytier" / "easytier-cli").is_file()
     names = [url.rsplit("/", 1)[-1] for url in downloads]
-    assert names[:2] == [
-        f"{SWITCHER}-darwin-universal.tar.gz",
-        "rustdesk-1.4.9-aarch64.dmg",
-    ]
+    assert names[0] == "rustdesk-1.4.9-aarch64.dmg"
     assert names[-1] == "easytier-macos-aarch64-v2.6.4.zip"
-    assert len(names) == 4
+    assert len(names) == 3
 
 
 def test_an_intel_mac_takes_the_x86_64_builds(tmp_path, downloads, attached_image):
     bundled.stage_darwin_binaries(tmp_path / "Contents", "amd64")
 
     names = [url.rsplit("/", 1)[-1] for url in downloads]
-    assert names[:2] == [
-        f"{SWITCHER}-darwin-universal.tar.gz",
-        "rustdesk-1.4.9-x86_64.dmg",
-    ]
+    assert names[0] == "rustdesk-1.4.9-x86_64.dmg"
     assert names[-1] == "easytier-macos-x86_64-v2.6.4.zip"
 
 
@@ -371,13 +330,9 @@ def test_a_disk_image_carrying_no_viewer_is_refused_and_still_detached(
     assert [command[1] for command in commands] == ["attach", "detach"]
 
 
-def test_an_archive_carrying_no_binary_is_refused(tmp_path, monkeypatch, published):
-    def fetch(url, digest, what):
-        return _tarball("something-else")
-
-    monkeypatch.setattr(
-        cc_switch_assets, "_fetch", lambda url, digest: fetch(url, digest, "")
-    )
+def test_an_archive_carrying_no_binary_is_refused(tmp_path, cc_switch_builds):
+    (archive,) = cc_switch_builds.glob("*-linux-amd64.tar.gz")
+    archive.write_bytes(_tarball("something-else"))
 
     with pytest.raises(SystemExit) as refused:
         bundled._stage_cc_switch(
@@ -387,19 +342,18 @@ def test_an_archive_carrying_no_binary_is_refused(tmp_path, monkeypatch, publish
     assert "carries no cc-switch-headless" in str(refused.value)
 
 
-def test_an_unpublished_switcher_is_never_fetched(tmp_path, monkeypatch):
-    asked = []
-    monkeypatch.setattr(
-        cc_switch_assets, "_fetch", lambda url, digest: asked.append(url)
-    )
+def test_a_target_the_release_did_not_build_is_refused_by_its_build(
+    tmp_path, cc_switch_builds
+):
+    (archive,) = cc_switch_builds.glob("*-linux-arm64.tar.gz")
+    archive.unlink()
 
     with pytest.raises(SystemExit) as refused:
         bundled._stage_cc_switch(
-            tmp_path / "bin" / "cc-switch-headless", "linux", "x86_64"
+            tmp_path / "bin" / "cc-switch-headless", "linux", "aarch64"
         )
 
-    assert "is not published" in str(refused.value)
-    assert asked == []
+    assert "build_cc_switch_headless.py --target linux-arm64" in str(refused.value)
 
 
 def test_the_install_paths_are_the_ones_the_runtime_resolver_reads():

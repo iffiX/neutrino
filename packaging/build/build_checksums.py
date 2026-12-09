@@ -7,10 +7,10 @@ site.
         --release-files collected/ --output-dir dist_cn/
 
 Runs on: any machine with Python 3.11 or newer. An edition's site holds its
-edition's files, the cc-switch files and its own two of these.
+edition's files, the cc-switch-headless archives and its own two of these.
 ``--release-files`` names a directory of every file the release's jobs
-made, both editions' and the cc-switch files, and the site's files are
-linked from it, by name, into the output directory first. The output
+made, both editions' and the cc-switch-headless archives, and the site's
+files are linked from it, by name, into the output directory first. The output
 directory then holds the site's files alone, or the run stops naming the
 first that is not. ``latest.json`` names the release as ``{tag, version}``,
 the tag being ``v`` and the version the packages declare, and

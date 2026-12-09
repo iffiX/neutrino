@@ -29,8 +29,7 @@ REPOSITORY = "iffi-X/neutrino"
 UPLOADS = "https://uploads.cnb.invalid"
 
 
-# Stand-ins for the five pinned cc-switch-headless files, small and pinned by
-# their own hashes, so a release can hold them without a download.
+# Stand-ins for the five cc-switch-headless archives the release built.
 CC_SWITCH_VERSION = "4.0.51-1a2b3c4d"
 CC_SWITCH_FILES = {
     f"cc-switch-headless-v{CC_SWITCH_VERSION}-{asset}": asset.encode()
@@ -42,7 +41,6 @@ CC_SWITCH_FILES = {
         "darwin-universal.tar.gz",
     )
 }
-CC_SWITCH_LICENSE = f"cc-switch-headless-v{CC_SWITCH_VERSION}-LICENSE.txt"
 CC_SWITCH_DARWIN = f"cc-switch-headless-v{CC_SWITCH_VERSION}-darwin-universal.tar.gz"
 
 
@@ -52,20 +50,6 @@ def publish_cn():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
-
-@pytest.fixture(autouse=True)
-def pinned_cc_switch(publish_cn, monkeypatch):
-    """The cc-switch pins named by the stand-ins' own hashes."""
-    pins = {
-        name: (f"https://upstream.invalid/{name}", hashlib.sha256(data).hexdigest())
-        for name, data in CC_SWITCH_FILES.items()
-    }
-    monkeypatch.setattr(publish_cn.cc_switch_assets, "release_files", lambda: pins)
-    monkeypatch.setattr(
-        publish_cn.cc_switch_assets, "license_name", lambda: CC_SWITCH_LICENSE
-    )
-    return pins
 
 
 class FakeCnb:
@@ -170,7 +154,8 @@ def _write_checksums(dist):
 
 def _dist(tmp_path, *, latest_tag=TAG):
     """The cn site's files as release_dist_cn holds them: a small mainland
-    tree, a cn package, the cn scripts, cc-switch, latest.json and
+    tree, a cn package, the cn scripts, the cc-switch-headless archives,
+    latest.json and
     SHA256SUMS over them."""
     tree = tmp_path / "staged" / "neutrino-9.9.9"
     (tree / "hub").mkdir(parents=True)
@@ -187,7 +172,6 @@ def _dist(tmp_path, *, latest_tag=TAG):
     (dist / "install-cn.sh").write_bytes(b'EDITION="cn"\n')
     for name, data in CC_SWITCH_FILES.items():
         (dist / name).write_bytes(data)
-    (dist / CC_SWITCH_LICENSE).write_text("MIT License\n")
     (dist / "latest.json").write_text(
         json.dumps({"tag": latest_tag, "version": latest_tag[1:]}) + "\n"
     )
@@ -272,7 +256,7 @@ def test_the_cnb_release_holds_cn_files_cc_switch_and_its_own_two_alone(run, tmp
 
     run(cnb, _dist(tmp_path))
 
-    shared = set(CC_SWITCH_FILES) | {CC_SWITCH_LICENSE, "SHA256SUMS", "latest.json"}
+    shared = set(CC_SWITCH_FILES) | {"SHA256SUMS", "latest.json"}
     assert sorted(name for name in cnb.held(TAG) if name not in shared) == [
         "install-cn.sh",
         "neutrino-9.9.9-cn-source.tar.xz",
@@ -409,31 +393,18 @@ def test_a_latest_json_naming_another_tag_stops_before_anything(run, tmp_path):
     assert cnb.calls == []
 
 
-@pytest.mark.parametrize(
-    "change, said",
-    [
-        ("missing", f"the release holds no {CC_SWITCH_DARWIN}"),
-        ("tampered", f"{CC_SWITCH_DARWIN} hashes to "),
-        ("licence", f"the release holds no {CC_SWITCH_LICENSE}"),
-    ],
-)
-def test_a_release_without_the_pinned_cc_switch_files_is_refused_before_anything(
-    run, tmp_path, change, said
+def test_a_release_missing_a_cc_switch_headless_archive_is_refused_before_anything(
+    run, tmp_path
 ):
     cnb = FakeCnb()
     dist = _dist(tmp_path)
-    if change == "missing":
-        (dist / CC_SWITCH_DARWIN).unlink()
-    elif change == "tampered":
-        (dist / CC_SWITCH_DARWIN).write_bytes(b"changed")
-    else:
-        (dist / CC_SWITCH_LICENSE).unlink()
+    (dist / CC_SWITCH_DARWIN).unlink()
     _write_checksums(dist)
 
     with pytest.raises(SystemExit) as refused:
         run(cnb, dist)
 
-    assert said in str(refused.value)
+    assert "holds no cc-switch-headless darwin-universal.tar.gz" in str(refused.value)
     assert cnb.calls == []
 
 

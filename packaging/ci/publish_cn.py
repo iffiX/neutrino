@@ -14,7 +14,7 @@ artifact ``release_dist_cn`` of the latest successful run of ``release.yml``
 for the tag is downloaded, the files of the cn site alone with their own
 ``SHA256SUMS`` and ``latest.json``; every file is checked to be one the cn
 site holds, ``SHA256SUMS`` to list exactly the others, ``latest.json`` to
-name the tag and the pinned cc-switch files against their pins; the
+name the tag and every target's cc-switch-headless archive to be there; the
 mainland source tree, without ``third_party/``, and ``latest.json`` are
 committed as one commit on CNB's ``main`` and pushed with the tag on it,
 unless CNB already holds the tag; the tag's release is created, or the one
@@ -27,7 +27,6 @@ Not pure: runs gh and git, and changes the repository on CNB.
 
 import argparse
 import base64
-import hashlib
 import json
 import os
 import subprocess
@@ -280,12 +279,13 @@ def publish(
 
     Raises:
         SystemExit: When ``SHA256SUMS`` does not list exactly the other
-            files, ``latest.json`` names another tag, a cc-switch file is
-            missing or not its pin, git fails, or CNB refuses a call.
+            files, ``latest.json`` names another tag, a target's
+            cc-switch-headless archive is missing, git fails, or CNB
+            refuses a call.
     """
     check_checksums(files)
     latest = check_latest(files, tag)
-    check_cc_switch(files)
+    cc_switch_assets.require_every_target([path.name for path in files])
     tree, stamp = unpack_tree(files, work)
     (tree / PACKAGING_LATEST_FILE).write_bytes(latest.read_bytes())
 
@@ -393,27 +393,6 @@ def check_latest(files: list, tag: str) -> Path:
     if not isinstance(named, dict) or named.get("tag") != tag:
         raise SystemExit(f"{PACKAGING_LATEST_FILE} names {named!r}, not {tag}")
     return held[PACKAGING_LATEST_FILE]
-
-
-def check_cc_switch(files: list) -> None:
-    """Check that the release holds every pinned cc-switch file, as its pin
-    says, and the licence beside them.
-
-    Args:
-        files: The release's files.
-
-    Raises:
-        SystemExit: Naming the first file missing or not its pin.
-    """
-    held = {path.name: path for path in files}
-    for name, (_url, digest) in cc_switch_assets.release_files().items():
-        if name not in held:
-            raise SystemExit(f"the release holds no {name}")
-        found = hashlib.sha256(held[name].read_bytes()).hexdigest()
-        if found != digest:
-            raise SystemExit(f"{name} hashes to {found}, not the pinned {digest}")
-    if cc_switch_assets.license_name() not in held:
-        raise SystemExit(f"the release holds no {cc_switch_assets.license_name()}")
 
 
 def unpack_tree(files: list, work: Path) -> tuple:

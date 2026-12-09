@@ -38,6 +38,11 @@ try:  # The versions of the carried programs the build pins, by name.
 except ImportError:
     HUB_CARRIED_VERSIONS: dict = {}
 
+try:  # The tools the release built for the agents: name to ``{version, digests}``.
+    from neutrino_hub._version import HUB_BUILT_TOOLS
+except ImportError:
+    HUB_BUILT_TOOLS: dict = {}
+
 try:  # The release sites the build stamped, each ``{files, latest}``.
     from neutrino_hub._version import HUB_RELEASE_SITES
 except ImportError:

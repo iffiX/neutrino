@@ -65,6 +65,9 @@ def test_the_collection_takes_every_job_s_files_but_checks_and_go_programs(
         "cn_sources": ["neutrino-9.9.9-cn-source.tar.xz", "install-cn.sh"],
         "check_client_windows_x64_install": ["check.log"],
         "go_linux-amd64": ["neutrino_transport"],
+        "cc_switch_headless_linux-amd64": [
+            "cc-switch-headless-v4.0.51-1a2b3c4d-linux-amd64.tar.gz"
+        ],
     }
     for artifact, names in artifacts.items():
         (tmp_path / "artifacts" / artifact).mkdir(parents=True)
@@ -82,6 +85,7 @@ def test_the_collection_takes_every_job_s_files_but_checks_and_go_programs(
 
     assert finished.returncode == 0, finished.stderr
     assert sorted(path.name for path in (tmp_path / "collected").iterdir()) == [
+        "cc-switch-headless-v4.0.51-1a2b3c4d-linux-amd64.tar.gz",
         "install-cn.sh",
         "install.sh",
         "neutrino-9.9.9-cn-source.tar.xz",
@@ -91,16 +95,12 @@ def test_the_collection_takes_every_job_s_files_but_checks_and_go_programs(
     ]
 
 
-def test_the_cc_switch_files_join_the_collection_before_either_site():
-    steps = [" ".join(str(step.get("run", "")).split()) for step in draft_steps()]
-    cc_switch = steps.index(
-        "python3 packaging/build/build_cc_switch.py --output-dir collected"
-    )
+def test_the_draft_waits_for_every_cc_switch_headless_build():
+    workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
 
-    assert all(
-        cc_switch < index
-        for index, command in enumerate(steps)
-        if command.startswith(CHECKSUMS)
+    assert "cc_switch_headless" in workflow["jobs"]["draft"]["needs"]
+    assert not any(
+        "build_cc_switch.py" in str(step.get("run", "")) for step in draft_steps()
     )
 
 

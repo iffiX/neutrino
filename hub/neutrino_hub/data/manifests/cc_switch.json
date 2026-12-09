@@ -1,11 +1,10 @@
 {
-  "_comment": "cc-switch-headless, which the agent runs as each account to point the machine's AI tools at the gateway. It is no module: is_module is false, so it stays out of the catalog, and the agent opens package {module: cc_switch, artifact, digest} for it when its ai_tools section needs a copy. The version, each file and each digest are the client's pin, PACKAGING_CC_SWITCH_* in packaging/shared/constants.py, which a hub test holds this file to; a digest of zeros is a build not published yet. Its sources are the pinned pre-release of this repository, then each release site the hub's build stamped, which holds the same files under the same names.",
+  "_comment": "cc-switch-headless, which the agent runs as each account to point the machine's AI tools at the gateway. It is no module: is_module is false, so it stays out of the catalog, and the agent opens package {module: cc_switch, artifact, digest} for it when its ai_tools section needs a copy. Every release builds it, so this file names no version and no digest: the hub's build stamps both into _version.py as HUB_BUILT_TOOLS from the archives under dist/cc_switch_headless/, and a hub with no stamp holds none. Its source is each release site the hub's build stamped, at the hub's own release.",
   "name": "cc_switch",
   "title": "cc-switch-headless",
   "description": "Points a machine's AI tools at the hub's AI gateway",
   "is_module": false,
   "publisher": "iffiX/neutrino",
-  "version": "4.0.51-00000000",
   "platforms": {
     "linux-amd64": {
       "artifacts": [
@@ -13,8 +12,7 @@
           "name": "cc_switch",
           "kind": "tar_gz",
           "file": "cc-switch-headless-v{version}-linux-amd64.tar.gz",
-          "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000", "_digest_scan": "scan: allow",
-          "sources": ["https://github.com/iffiX/neutrino/releases/download/cc-switch-headless-v{version}/{file}", "{release}/{file}"], "_sources_scan": "scan: allow"
+          "sources": ["{release}/{file}"]
         }
       ]
     },
@@ -24,8 +22,7 @@
           "name": "cc_switch",
           "kind": "tar_gz",
           "file": "cc-switch-headless-v{version}-linux-arm64.tar.gz",
-          "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000", "_digest_scan": "scan: allow",
-          "sources": ["https://github.com/iffiX/neutrino/releases/download/cc-switch-headless-v{version}/{file}", "{release}/{file}"], "_sources_scan": "scan: allow"
+          "sources": ["{release}/{file}"]
         }
       ]
     },
@@ -35,8 +32,7 @@
           "name": "cc_switch",
           "kind": "tar_gz",
           "file": "cc-switch-headless-v{version}-darwin-universal.tar.gz",
-          "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000", "_digest_scan": "scan: allow",
-          "sources": ["https://github.com/iffiX/neutrino/releases/download/cc-switch-headless-v{version}/{file}", "{release}/{file}"], "_sources_scan": "scan: allow"
+          "sources": ["{release}/{file}"]
         }
       ]
     },
@@ -46,8 +42,7 @@
           "name": "cc_switch",
           "kind": "tar_gz",
           "file": "cc-switch-headless-v{version}-darwin-universal.tar.gz",
-          "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000", "_digest_scan": "scan: allow",
-          "sources": ["https://github.com/iffiX/neutrino/releases/download/cc-switch-headless-v{version}/{file}", "{release}/{file}"], "_sources_scan": "scan: allow"
+          "sources": ["{release}/{file}"]
         }
       ]
     },
@@ -57,8 +52,7 @@
           "name": "cc_switch",
           "kind": "zip",
           "file": "cc-switch-headless-v{version}-windows-amd64.zip",
-          "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000", "_digest_scan": "scan: allow",
-          "sources": ["https://github.com/iffiX/neutrino/releases/download/cc-switch-headless-v{version}/{file}", "{release}/{file}"], "_sources_scan": "scan: allow"
+          "sources": ["{release}/{file}"]
         }
       ]
     },
@@ -68,8 +62,7 @@
           "name": "cc_switch",
           "kind": "zip",
           "file": "cc-switch-headless-v{version}-windows-arm64.zip",
-          "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000", "_digest_scan": "scan: allow",
-          "sources": ["https://github.com/iffiX/neutrino/releases/download/cc-switch-headless-v{version}/{file}", "{release}/{file}"], "_sources_scan": "scan: allow"
+          "sources": ["{release}/{file}"]
         }
       ]
     }

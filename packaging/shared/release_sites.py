@@ -68,13 +68,12 @@ def is_site_file(name: str, edition: str) -> bool:
         edition: ``intl`` or ``cn``.
 
     Returns:
-        True for a file of the edition, the pinned cc-switch files and their
-        licence, ``latest.json`` and ``SHA256SUMS``.
+        True for a file of the edition, a cc-switch-headless archive,
+        ``latest.json`` and ``SHA256SUMS``.
     """
-    shared = {
-        PACKAGING_LATEST_FILE,
-        PACKAGING_CHECKSUMS_FILE,
-        cc_switch_assets.license_name(),
-        *cc_switch_assets.release_files(),
-    }
-    return name in shared or edition_build.is_edition_file(name, edition)
+    shared = {PACKAGING_LATEST_FILE, PACKAGING_CHECKSUMS_FILE}
+    return (
+        name in shared
+        or cc_switch_assets.is_release_file(name)
+        or edition_build.is_edition_file(name, edition)
+    )

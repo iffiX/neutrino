@@ -3,7 +3,6 @@
     python3 packaging/build/build_cc_switch_headless.py --target linux-amd64 --output-dir dist/
     python3 packaging/build/build_cc_switch_headless.py --test
     python3 packaging/build/build_cc_switch_headless.py --upstream-tag v4.0.52 --target linux-amd64
-    python3 packaging/build/build_cc_switch_headless.py --pins dist/
 
 Runs on: Linux with podman or docker for ``linux-amd64``, ``linux-arm64``
 and ``--test``, on a machine of the target's architecture; macOS with Xcode
@@ -16,13 +15,13 @@ sha256 and the commit its header names, then unpacked. The changes of
 ``cc_switch_headless/`` are made to that checkout, each looking for the
 upstream text it changes and stopping when it is gone. The binary is built
 with the Rust toolchain the checkout's ``rust-toolchain.toml`` names, checked,
-and written into the output directory as
-``cc-switch-headless-v<version>-<target>.tar.gz``, ``.zip`` on Windows, with
-the binary at its top. The version is ``<upstream version>-<recipe>``.
-``--test`` runs the driver's unit tests and ``rustfmt --check`` instead.
-``--upstream-tag`` builds another tag, unpinned, for the weekly check.
-``--pins`` prints the pins of the archives in a directory, for
-``packaging/shared/constants.py`` and ``cc_switch.json``.
+and written under the output directory as
+``cc_switch_headless/cc-switch-headless-v<version>-<target>.tar.gz``, ``.zip``
+on Windows, with the binary at its top and the desktop's licence beside it
+as ``LICENSE.txt``; the client's and the hub's builds read it there. The
+version is ``<upstream version>-<recipe>``. ``--test`` runs the driver's
+unit tests and ``rustfmt --check`` instead. ``--upstream-tag`` builds
+another tag, unpinned, for the weekly check.
 
 What a build fetches and keeps between runs, the archives, Cargo's registry,
 the toolchains and each target's build, is under
@@ -51,8 +50,8 @@ from shared import container_build  # noqa: E402
 from shared import download  # noqa: E402
 from shared import edition_build  # noqa: E402
 from shared.constants import (  # noqa: E402
-    PACKAGING_CC_SWITCH_ASSETS,
     PACKAGING_CC_SWITCH_BINARY_NAME,
+    PACKAGING_CC_SWITCH_DIR,
     PACKAGING_CC_SWITCH_SOURCE_SHA256,
     PACKAGING_CC_SWITCH_SOURCE_URL,
     PACKAGING_CC_SWITCH_UPSTREAM_COMMIT,
@@ -110,6 +109,9 @@ HEADLESS_TAGS_URL = "https://github.com/farion1231/cc-switch.git"
 HEADLESS_FETCH_TIMEOUT_S = 600
 # The binary's name in the crate, and the variable its version is read from.
 HEADLESS_BIN = "cc-switch-headless"
+# The directory under the output directory the archives go into, which the
+# client's and the hub's builds read.
+HEADLESS_DIST_NAME = Path(PACKAGING_CC_SWITCH_DIR).name
 HEADLESS_VERSION_VARIABLE = "CC_SWITCH_HEADLESS_VERSION"
 # How many device directory sites the desktop has at least; fewer means an
 # upstream tag moved them.
@@ -169,17 +171,13 @@ def main() -> int:
         default=HEADLESS_IMAGE,
         help="the Linux container's image; another must hold the same tools",
     )
-    parser.add_argument("--pins", default="", help="print the pins of these archives")
     parser.add_argument(
         "--output-dir", default="dist", help="the build's output directory"
     )
     arguments = parser.parse_args()
     edition_build.require_edition_tree(arguments.edition)
-    if arguments.pins:
-        print(pins_text(Path(arguments.pins), _version(arguments.upstream_tag)))
-        return 0
     if not arguments.test and arguments.target is None:
-        parser.error("--target, --test or --pins is required")
+        parser.error("--target or --test is required")
     version, tree = checkout(arguments.upstream_tag)
     if arguments.test:
         apply_headless(tree, is_musl=False)
@@ -190,7 +188,9 @@ def main() -> int:
     binary = build(tree, arguments.target, version, image=arguments.image)
     check_binary(binary, arguments.target)
     output_dir = (REPO_ROOT / arguments.output_dir).resolve()
-    archive = write_archive(binary, arguments.target, version, output_dir)
+    archive = write_archive(
+        binary, arguments.target, version, output_dir / HEADLESS_DIST_NAME
+    )
     print(f"{arguments.target}: {archive} ({archive.stat().st_size} bytes)")
     return 0
 
@@ -341,7 +341,9 @@ def apply_headless(tree: Path, *, is_musl: bool) -> None:
         if path.name == "headless.rs" or path.parent.name == "headless":
             continue
         text = path.read_text(encoding="utf-8")
-        changed, count = HEADLESS_DEVICE_DIR_PATTERN.subn(HEADLESS_DEVICE_DIR_CALL, text)
+        changed, count = HEADLESS_DEVICE_DIR_PATTERN.subn(
+            HEADLESS_DEVICE_DIR_CALL, text
+        )
         if count:
             path.write_text(changed, encoding="utf-8")
         sites += changed.count(HEADLESS_DEVICE_DIR_CALL)
@@ -708,7 +710,7 @@ def _macos_problems(binary: Path) -> list:
     return problems
 
 
-# --- the archive and the pins ---
+# --- the archive ---
 
 
 def archive_name(target: str, version: str) -> str:
@@ -725,7 +727,7 @@ def archive_name(target: str, version: str) -> str:
 
 
 def write_archive(binary: Path, target: str, version: str, output_dir: Path) -> Path:
-    """Write the archive holding the binary at its top.
+    """Write the archive holding the binary and its licence at its top.
 
     Args:
         binary: The binary.
@@ -735,7 +737,16 @@ def write_archive(binary: Path, target: str, version: str, output_dir: Path) -> 
 
     Returns:
         The archive.
+
+    Raises:
+        SystemExit: When the repository holds no licence for it.
     """
+    licence_path = cc_switch_assets.CC_SWITCH_LICENSE_PATH
+    if not licence_path.is_file():
+        raise SystemExit(
+            f"there is no licence for cc-switch-headless at {licence_path}"
+        )
+    licence = licence_path.read_bytes()
     output_dir.mkdir(parents=True, exist_ok=True)
     archive = output_dir / archive_name(target, version)
     payload = binary.read_bytes()
@@ -743,54 +754,20 @@ def write_archive(binary: Path, target: str, version: str, output_dir: Path) -> 
         member = zipfile.ZipInfo(PACKAGING_CC_SWITCH_WINDOWS_BINARY_NAME)
         member.external_attr = 0o755 << 16
         member.compress_type = zipfile.ZIP_DEFLATED
-        with zipfile.ZipFile(archive, "w") as opened:
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as opened:
             opened.writestr(member, payload)
+            opened.writestr(cc_switch_assets.CC_SWITCH_ARCHIVE_LICENSE, licence)
         return archive
-    member = tarfile.TarInfo(PACKAGING_CC_SWITCH_BINARY_NAME)
-    member.size = len(payload)
-    member.mode = 0o755
     with tarfile.open(archive, "w:gz") as opened:
-        opened.addfile(member, io.BytesIO(payload))
+        for name, data, mode in (
+            (PACKAGING_CC_SWITCH_BINARY_NAME, payload, 0o755),
+            (cc_switch_assets.CC_SWITCH_ARCHIVE_LICENSE, licence, 0o644),
+        ):
+            member = tarfile.TarInfo(name)
+            member.size = len(data)
+            member.mode = mode
+            opened.addfile(member, io.BytesIO(data))
     return archive
-
-
-def pins_text(directory: Path, version: str) -> str:
-    """The pins of the archives in a directory, as the two files write them.
-
-    Args:
-        directory: Holds the archive of every target, named for the version.
-        version: The version the archives were built as.
-
-    Returns:
-        The ``PACKAGING_CC_SWITCH_*`` lines of ``packaging/shared/constants.py``
-        and each platform's digest of ``cc_switch.json``.
-
-    Raises:
-        SystemExit: When an archive of a pinned target is missing.
-    """
-    upstream, recipe = version.rsplit("-", 1)
-    digests = {}
-    for target in HEADLESS_TARGETS:
-        path = directory / archive_name(target, version)
-        if not path.is_file():
-            raise SystemExit(f"{directory} holds no {path.name}")
-        digests[target] = hashlib.sha256(path.read_bytes()).hexdigest()
-    lines = [
-        f'PACKAGING_CC_SWITCH_UPSTREAM_VERSION = "{upstream}"',
-        f'PACKAGING_CC_SWITCH_RECIPE = "{recipe}"',
-        "PACKAGING_CC_SWITCH_ASSETS = {",
-    ]
-    for (os_name, machine), (asset, _digest) in PACKAGING_CC_SWITCH_ASSETS.items():
-        target = asset.split(".", 1)[0]
-        lines.append(
-            f'    ("{os_name}", "{machine}"): ("{asset}", "{digests[target]}"),'
-        )
-    lines.append("}")
-    lines.append("")
-    lines.append("cc_switch.json:")
-    for target, digest in digests.items():
-        lines.append(f"  {target}: sha256:{digest}")
-    return "\n".join(lines)
 
 
 # --- helpers of this script ---

@@ -5,8 +5,8 @@ name: cc_switch_headless
 # runs the unit tests and the Linux amd64 build with its check, at the pinned
 # upstream tag. Every Monday the same runs on the newest upstream tag. Run by
 # hand, it builds all five targets of a tag, the pinned one when none is
-# given, and with publish on opens the pre-release cc-switch-headless-v<version>
-# holding them and prints the pins in the run's summary.
+# given, and keeps them as the run's artifacts; it publishes nothing. Every
+# release builds its own in release.yml.
 on:
   push:
     branches: [main]
@@ -29,10 +29,6 @@ on:
         description: "the desktop cc-switch tag to build, v4.0.52 and the like; empty for the pin"
         type: string
         default: ""
-      is_published:
-        description: "publish the pre-release and print the pins"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -115,7 +111,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: cc_switch_headless_${{ matrix.target }}
-          path: dist/*
+          path: dist/cc_switch_headless/*
           if-no-files-found: error
 
   # The client's command shapes for all 19 apps against the Linux amd64
@@ -130,9 +126,9 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: cc_switch_headless_linux-amd64
-          path: dist
+          path: dist/cc_switch_headless
 
-      - run: python3 packaging/ci/check_cc_switch.py dist/cc-switch-headless-v*-linux-amd64.tar.gz --run-dir check
+      - run: python3 packaging/ci/check_cc_switch.py dist/cc_switch_headless/cc-switch-headless-v*-linux-amd64.tar.gz --run-dir check
 
       - if: always()
         uses: actions/upload-artifact@v7
@@ -140,37 +136,3 @@ jobs:
           name: check_cc_switch_headless
           path: check/log.txt
           if-no-files-found: ignore
-
-  # The pre-release of the pinned build, and the pins to write into
-  # packaging/shared/constants.py and cc_switch.json.
-  publish:
-    name: publish the pre-release
-    if: github.event_name == 'workflow_dispatch' && inputs.is_published
-    needs: [tag, test, build, prove]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: cc_switch_headless_*
-          path: dist
-          merge-multiple: true
-
-      - name: Open the pre-release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          UPSTREAM_TAG: ${{ needs.tag.outputs.upstream_tag }}
-        run: |
-          python3 packaging/build/build_cc_switch_headless.py --pins dist --upstream-tag "${UPSTREAM_TAG}" > pins.txt
-          version="$(ls dist | sed -n 's/^cc-switch-headless-v\(.*\)-linux-amd64\.tar\.gz$/\1/p')"
-          cp licenses/cc_switch.txt "dist/cc-switch-headless-v${version}-LICENSE.txt"
-          gh release create "cc-switch-headless-v${version}" \
-            --prerelease \
-            --target "${{ github.sha }}" \
-            --title "cc-switch-headless v${version}" \
-            --notes "The desktop cc-switch ${version%-*} without its window, for Neutrino's packages. Not a Neutrino release." \
-            dist/*
-          { echo '```text'; cat pins.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

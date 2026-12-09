@@ -29,7 +29,6 @@ from tests.packaging.test_bundled import (
     _tarball,
     attached_image,
     downloads,
-    published,
 )  # noqa: F401
 from tests.packaging.test_bundled import unpacked_viewer  # noqa: F401
 from tests.packaging.test_linux_packages import carried, deb, rpm, spec  # noqa: F401

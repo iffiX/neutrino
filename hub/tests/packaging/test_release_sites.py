@@ -7,8 +7,10 @@ import argparse
 
 import pytest
 
-from shared import cc_switch_assets, release_sites
+from shared import release_sites
 from shared.constants import (
+    PACKAGING_CC_SWITCH_ASSETS,
+    PACKAGING_CC_SWITCH_UPSTREAM_VERSION,
     PACKAGING_EDITION_ENV,
     PACKAGING_RELEASE_SITES,
     PACKAGING_RELEASE_SITES_ENV,
@@ -83,13 +85,11 @@ def test_each_site_holds_its_own_edition_s_files_alone(name, edition):
     assert not release_sites.is_site_file(name, other)
 
 
-def test_both_sites_hold_the_cc_switch_files_and_their_own_two():
+def test_both_sites_hold_the_cc_switch_headless_archives_and_their_own_two():
     shared = [
-        *cc_switch_assets.release_files(),
-        cc_switch_assets.license_name(),
-        "latest.json",
-        "SHA256SUMS",
-    ]
+        f"cc-switch-headless-v{PACKAGING_CC_SWITCH_UPSTREAM_VERSION}-1a2b3c4d-{asset}"
+        for asset in PACKAGING_CC_SWITCH_ASSETS.values()
+    ] + ["latest.json", "SHA256SUMS"]
 
     for name in shared:
         assert release_sites.is_site_file(name, "intl"), name

@@ -7,6 +7,7 @@ prune the maintainer scripts run afterwards, and which vendored software lands
 under the prefix, with the pinned downloads answered locally.
 """
 
+import hashlib
 import os
 import subprocess
 import sys
@@ -363,6 +364,33 @@ def test_a_release_build_stamps_its_own_edition_s_site_alone(
     assert namespace["HUB_RELEASE_SITES"] == PACKAGING_RELEASE_SITES[edition]
     assert site["files"].startswith(host) and site["latest"].startswith(host)
     assert "{tag}" in site["files"] and site["latest"].endswith("/latest.json")
+
+
+def test_the_stamp_names_the_cc_switch_headless_archives_the_release_built(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setenv(PACKAGING_EDITION_ENV, "intl")
+    monkeypatch.setattr(
+        venv_tree.cc_switch_assets, "CC_SWITCH_RELEASE_DIR", tmp_path / "none"
+    )
+    namespace = {}
+    exec(venv_tree.version_stamp("0.3.1", "x"), namespace)  # noqa: S102
+    assert namespace["HUB_BUILT_TOOLS"] == {}
+
+    name = "cc-switch-headless-v4.0.51-1a2b3c4d-linux-amd64.tar.gz"
+    (tmp_path / name).write_bytes(b"archive")
+    monkeypatch.setattr(venv_tree.cc_switch_assets, "CC_SWITCH_RELEASE_DIR", tmp_path)
+    namespace = {}
+    exec(venv_tree.version_stamp("0.3.1", "x"), namespace)  # noqa: S102
+
+    digest = "sha256:" + hashlib.sha256(b"archive").hexdigest()
+    assert namespace["HUB_BUILT_TOOLS"] == {
+        venv_tree.HUB_CC_SWITCH_TOOL: {
+            "version": "4.0.51-1a2b3c4d",
+            "digests": {name: digest},
+        }
+    }
+    assert venv_tree.HUB_CC_SWITCH_TOOL == "cc_switch"
 
 
 def test_any_other_build_stamps_no_release_site(monkeypatch):

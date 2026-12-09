@@ -36,6 +36,7 @@ from constants import HUB_ICON_FACE, HUB_ICON_NAME, PACKAGING_GLIBC_FLOOR
 SHARED_PACKAGING_DIR = Path(__file__).resolve().parents[2] / "packaging"
 if str(SHARED_PACKAGING_DIR) not in sys.path:
     sys.path.insert(0, str(SHARED_PACKAGING_DIR))
+from shared import cc_switch_assets  # noqa: E402
 from shared import download  # noqa: E402
 from shared import edition_build  # noqa: E402
 from shared import hub_assets  # noqa: E402
@@ -146,6 +147,11 @@ AGENT_PACKAGE_NAME = _runtime(_AGENT_PACKAGE_MODULE, "package_name")
 AGENT_PLATFORM_KEY = _runtime(_AGENT_PACKAGE_MODULE, "platform_key")
 AGENT_PACKAGE_FAMILY = _runtime(_AGENT_PACKAGE_MODULE, "package_family")
 AGENT_PACKAGE_MACHINE = _runtime(_AGENT_PACKAGE_MODULE, "package_architecture")
+# The tool manifest whose version and digests the build stamps from the
+# cc-switch-headless archives the release built.
+HUB_CC_SWITCH_TOOL = _runtime(
+    "neutrino_hub.modules.devices.constants", "DEVICE_AI_SWITCHER_NAME"
+)
 # The agent package family each hub package carries one file of, by the
 # hub package's own kind.
 AGENT_FAMILY_OF_HUB_KIND = {"deb": "deb", "rpm": "rpm", "pkg": "arch"}
@@ -425,8 +431,9 @@ def version_stamp(version: str, asset: str) -> str:
     version is stamped where importlib.metadata cannot answer, and the
     package's own release file name beside it, with the version left open,
     the edition the build was asked for, the release sites a release build
-    stamps, and the versions of the carried programs the build pins outside
-    the hub.
+    stamps, the versions of the carried programs the build pins outside
+    the hub, and the version and the digests of the tools the release built
+    for its agents, cc-switch-headless's from ``dist/cc_switch_headless/``.
 
     Args:
         version: The version being packaged.
@@ -437,8 +444,11 @@ def version_stamp(version: str, asset: str) -> str:
         The text of ``neutrino_hub/_version.py``.
 
     Raises:
-        SystemExit: When ``NEUTRINO_EDITION`` names no edition.
+        SystemExit: When ``NEUTRINO_EDITION`` names no edition, or the
+            release built cc-switch-headless at two versions.
     """
+    built = cc_switch_assets.hub_stamp()
+    built_tools = {HUB_CC_SWITCH_TOOL: built} if built else {}
     return (
         '"""Written by the packaging build. Do not edit."""\n\n'
         f'HUB_VERSION = "{version}"\n'
@@ -446,6 +456,7 @@ def version_stamp(version: str, asset: str) -> str:
         f'EDITION = "{edition_build.build_edition()}"\n'
         f"HUB_RELEASE_SITES = {release_sites.stamped_sites()!r}\n"
         f"HUB_CARRIED_VERSIONS = {hub_assets.stamped_versions()!r}\n"
+        f"HUB_BUILT_TOOLS = {built_tools!r}\n"
     )
 
 

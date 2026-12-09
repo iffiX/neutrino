@@ -10,10 +10,14 @@ import pytest
 
 import build_checksums
 import build_sources
-from shared import cc_switch_assets
+from shared.constants import (
+    PACKAGING_CC_SWITCH_ASSETS,
+    PACKAGING_CC_SWITCH_UPSTREAM_VERSION,
+)
 
 # One release's files as the release workflow collects them: both editions'
-# packages, scripts and source archives, and the cc-switch files.
+# packages, scripts and source archives, and the cc-switch-headless
+# archives.
 INTL_FILES = (
     "neutrino-hub_9.9.9_amd64.deb",
     "neutrino-agent-9.9.9-1-x86_64.pkg.tar.zst",
@@ -30,7 +34,10 @@ CN_FILES = (
     "install-cn.ps1",
     "neutrino-9.9.9-cn-source.tar.xz",
 )
-CC_SWITCH_FILES = (*cc_switch_assets.release_files(), cc_switch_assets.license_name())
+CC_SWITCH_FILES = tuple(
+    f"cc-switch-headless-v{PACKAGING_CC_SWITCH_UPSTREAM_VERSION}-1a2b3c4d-{asset}"
+    for asset in sorted(set(PACKAGING_CC_SWITCH_ASSETS.values()))
+)
 
 
 @pytest.fixture

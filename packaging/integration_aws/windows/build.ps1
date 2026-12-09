@@ -1,7 +1,7 @@
 # Runs on the Windows box. Builds the client installer from the tree pushed
 # to C:\neutrino\src, exactly as the release workflow does, with the
 # stand-in packet.dll push.sh built beside it. x64 only: the
-# viewer and cc-switch upstream publish no Windows arm64 build.
+# viewer's upstream publishes no Windows arm64 build.
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'

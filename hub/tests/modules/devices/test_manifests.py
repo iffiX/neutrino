@@ -1626,34 +1626,86 @@ CC_SWITCH_KEYS = {
 }
 
 
-def test_cc_switch_is_pinned_where_the_client_s_packages_are():
+# The version the stand-in stamp names.
+CC_SWITCH_BUILT_VERSION = "4.0.51-1a2b3c4d"
+
+
+def cc_switch_stamp(pins, *, left_out=()) -> dict:
+    """A build's stamp of the cc-switch-headless archives, one made-up digest
+    each, without the archive endings named in ``left_out``."""
+    assets = sorted(set(pins.PACKAGING_CC_SWITCH_ASSETS.values()) - set(left_out))
+    return {
+        "version": CC_SWITCH_BUILT_VERSION,
+        "digests": {
+            f"cc-switch-headless-v{CC_SWITCH_BUILT_VERSION}-{asset}": (
+                f"sha256:{index:064x}"
+            )
+            for index, asset in enumerate(assets, start=1)
+        },
+    }
+
+
+@pytest.fixture
+def stamped(monkeypatch):
+    """A hub built with every cc-switch-headless archive of its release."""
+    stamp = cc_switch_stamp(packaging_constants())
+    monkeypatch.setattr(manifests_module, "HUB_BUILT_TOOLS", {"cc_switch": stamp})
+    return stamp
+
+
+def test_cc_switch_is_the_release_s_own_build_from_its_release_sites(stamped):
     pins = packaging_constants()
     manifest = load_tool_manifests()["cc_switch"]
-    version = pins.PACKAGING_CC_SWITCH_VERSION
+    version = CC_SWITCH_BUILT_VERSION
 
     assert manifest["version"] == version
     assert set(manifest["platforms"]) == {
         CC_SWITCH_KEYS[key] for key in pins.PACKAGING_CC_SWITCH_ASSETS
     }
-    for key, (asset, digest) in pins.PACKAGING_CC_SWITCH_ASSETS.items():
+    for key, asset in pins.PACKAGING_CC_SWITCH_ASSETS.items():
         entry = manifest["platforms"][CC_SWITCH_KEYS[key]]
         (artifact,) = entry_artifacts(manifest, entry)
-        upstream = pins.PACKAGING_CC_SWITCH_URL.format(version=version, asset=asset)
-        file = upstream.rsplit("/", 1)[-1]
-        assert artifact["digest"] == f"sha256:{digest}"
+        file = f"cc-switch-headless-v{version}-{asset}"
+        assert artifact["digest"] == stamped["digests"][file]
         assert artifact["kind"] == ("zip" if asset.endswith(".zip") else "tar_gz")
         assert artifact_file(artifact, version) == file
         assert artifact_sources(
             artifact, version, hub_version="0.6.0", sites=SITES
         ) == [
-            upstream,
             f"https://releases.example/a/download/v0.6.0/{file}",
             f"https://releases.example/b/download/v0.6.0/{file}",
         ]
-        assert artifact_sources(artifact, version, sites=()) == [upstream]
+        assert artifact_sources(artifact, version, sites=()) == []
 
 
-def test_cc_switch_is_no_module():
+def test_the_shipped_cc_switch_names_no_version_and_no_digest():
+    path = manifests_module.MANIFESTS_DIR / "cc_switch.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+
+    assert "version" not in manifest
+    for entry in manifest["platforms"].values():
+        for artifact in entry["artifacts"]:
+            assert "digest" not in artifact
+            assert artifact["sources"] == ["{release}/{file}"]
+
+
+def test_a_hub_with_no_stamp_holds_no_cc_switch(monkeypatch):
+    monkeypatch.setattr(manifests_module, "HUB_BUILT_TOOLS", {})
+
+    assert "cc_switch" not in load_tool_manifests()
+
+
+def test_a_platform_the_stamp_names_no_file_for_is_left_out(monkeypatch):
+    stamp = cc_switch_stamp(packaging_constants(), left_out=("windows-arm64.zip",))
+    monkeypatch.setattr(manifests_module, "HUB_BUILT_TOOLS", {"cc_switch": stamp})
+
+    platforms = load_tool_manifests()["cc_switch"]["platforms"]
+
+    assert "windows-arm64" not in platforms
+    assert "windows-amd64" in platforms
+
+
+def test_cc_switch_is_no_module(stamped):
     assert "cc_switch" not in load_module_manifests()
     assert list(load_tool_manifests()) == ["cc_switch"]
     manifest = load_tool_manifests()["cc_switch"]
@@ -2204,6 +2256,27 @@ def test_the_loader_refuses_a_tool_manifest_outside_its_shape(
 
     assert "tool.json" in str(refusal.value)
     assert said in str(refusal.value)
+
+
+def test_a_tool_the_release_builds_is_checked_once_its_stamp_fills_it(
+    manifests_dir, monkeypatch
+):
+    manifest = tool_manifest()
+    del manifest["version"]
+    del manifest["platforms"]["linux-amd64"]["artifacts"][0]["digest"]
+    write_manifest(manifests_dir, "tool", manifest)
+    file = artifact_file(manifest["platforms"]["linux-amd64"]["artifacts"][0], "2.0")
+    monkeypatch.setattr(
+        manifests_module,
+        "HUB_BUILT_TOOLS",
+        {"tool": {"version": "2.0", "digests": {file: "sha256:" + "a" * 63}}},
+    )
+
+    with pytest.raises(ValueError) as refusal:
+        load_tool_manifests()
+
+    assert "tool.json" in str(refusal.value)
+    assert "digest" in str(refusal.value)
 
 
 # --- container entries and source sets ---

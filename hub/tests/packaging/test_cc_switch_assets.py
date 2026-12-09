@@ -1,147 +1,157 @@
-"""The pinned cc-switch-headless files every release carries, with the
-downloads faked.
+"""The cc-switch-headless archives the release builds, as the packages take
+them, with the builds stood in for by archives written here.
 
-What is asserted is the list the release takes: every pinned file under the
-pre-release's name, fetched from its pinned url, and the licence beside them;
-that a download which is not the pinned file stops the build; that a pin not
-published, or of another recipe than the tree's, stops it before any
-download; and the recipe itself.
+What is asserted is what the packages read under ``dist/cc_switch_headless/``:
+the binary of one target unpacked and runnable, a missing target refused by
+the command that builds it, two versions refused, the hub's stamp of the
+version and every archive's digest, a release missing a target refused, the
+release files told apart, and the recipe itself.
 """
 
+import hashlib
 import io
+import stat
+import tarfile
+import zipfile
 
 import pytest
 
 from shared import cc_switch_assets
 from shared.constants import (
     PACKAGING_CC_SWITCH_ASSETS,
-    PACKAGING_CC_SWITCH_UNPUBLISHED,
     PACKAGING_CC_SWITCH_UPSTREAM_VERSION,
-    PACKAGING_CC_SWITCH_VERSION,
 )
 
-# A published pin's hash of each target archive, by asset name.
-PUBLISHED = {
-    key: (asset, f"{index:064x}")
-    for index, (key, (asset, _digest)) in enumerate(
-        sorted(PACKAGING_CC_SWITCH_ASSETS.items()), start=1
-    )
-}
+# The version the stand-in archives are built as.
+VERSION = f"{PACKAGING_CC_SWITCH_UPSTREAM_VERSION}-1a2b3c4d"
+# Every distinct archive ending a release holds.
+ASSETS = sorted(set(PACKAGING_CC_SWITCH_ASSETS.values()))
+
+
+def write_archive(directory, asset, *, version=VERSION):
+    """One stand-in archive holding the binary named for its system."""
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"cc-switch-headless-v{version}-{asset}"
+    binary = f"binary for {asset}".encode()
+    if asset.endswith(".zip"):
+        with zipfile.ZipFile(path, "w") as opened:
+            opened.writestr("cc-switch-headless.exe", binary)
+            opened.writestr("LICENSE.txt", b"MIT")
+        return path
+    member = tarfile.TarInfo("cc-switch-headless")
+    member.size = len(binary)
+    with tarfile.open(path, "w:gz") as opened:
+        opened.addfile(member, io.BytesIO(binary))
+    return path
 
 
 @pytest.fixture
-def published(monkeypatch):
-    """A pin published from this tree: hashes set, the tree's own recipe."""
-    monkeypatch.setattr(cc_switch_assets, "PACKAGING_CC_SWITCH_ASSETS", PUBLISHED)
-    monkeypatch.setattr(
-        cc_switch_assets, "PACKAGING_CC_SWITCH_RECIPE", cc_switch_assets.recipe()
-    )
+def built(tmp_path):
+    """A directory holding every target's archive, as the release jobs leave it."""
+    directory = tmp_path / "dist" / "cc_switch_headless"
+    for asset in ASSETS:
+        write_archive(directory, asset)
+    return directory
 
 
-@pytest.fixture
-def fetched(monkeypatch):
-    """Every pinned download answered with its own name; the urls asked for."""
-    asked = []
+@pytest.mark.parametrize(
+    "os_name, machine",
+    sorted(PACKAGING_CC_SWITCH_ASSETS),
+)
+def test_a_package_unpacks_its_own_target_s_binary(tmp_path, built, os_name, machine):
+    target = tmp_path / "bin" / cc_switch_assets.binary_name(os_name)
 
-    def fetch(url, digest):
-        asked.append((url, digest))
-        return url.rsplit("/", 1)[-1].encode()
+    staged = cc_switch_assets.stage(target, os_name, machine, built)
 
-    monkeypatch.setattr(cc_switch_assets, "_fetch", fetch)
-    return asked
+    asset = PACKAGING_CC_SWITCH_ASSETS[(os_name, machine)]
+    assert staged == target
+    assert target.read_bytes() == f"binary for {asset}".encode()
+    assert stat.S_IMODE(target.stat().st_mode) == 0o755
 
 
-def test_the_release_takes_every_pinned_file_under_its_pre_release_name(
-    tmp_path, published, fetched
+def test_a_target_the_release_did_not_build_names_the_command_that_builds_it(
+    tmp_path,
 ):
-    written = cc_switch_assets.write_release_files(tmp_path)
+    directory = tmp_path / "cc_switch_headless"
+    write_archive(directory, "linux-amd64.tar.gz")
 
-    names = sorted(path.name for path in written)
-    expected = sorted(
-        {
-            f"cc-switch-headless-v{PACKAGING_CC_SWITCH_VERSION}-{asset}"
-            for asset, _digest in PACKAGING_CC_SWITCH_ASSETS.values()
-        }
-    ) + [f"cc-switch-headless-v{PACKAGING_CC_SWITCH_VERSION}-LICENSE.txt"]
-    assert names == sorted(expected)
-    assert len(names) == 6
-    for url, _digest in fetched:
-        assert url.startswith(
-            "https://github.com/iffiX/neutrino/releases/download/"
-            f"cc-switch-headless-v{PACKAGING_CC_SWITCH_VERSION}/"
+    with pytest.raises(SystemExit) as refused:
+        cc_switch_assets.stage(tmp_path / "x", "linux", "aarch64", directory)
+
+    assert "build_cc_switch_headless.py --target linux-arm64" in str(refused.value)
+
+
+def test_a_machine_no_target_serves_is_refused(tmp_path, built):
+    with pytest.raises(SystemExit) as refused:
+        cc_switch_assets.stage(tmp_path / "x", "linux", "riscv64", built)
+
+    assert "no cc-switch-headless is built for linux riscv64" in str(refused.value)
+
+
+def test_two_versions_in_one_directory_are_refused(built):
+    write_archive(built, "linux-amd64.tar.gz", version=f"{VERSION[:-8]}ffffffff")
+
+    with pytest.raises(SystemExit) as refused:
+        cc_switch_assets.built_archives(built)
+
+    assert "keep one build" in str(refused.value)
+
+
+def test_the_hub_stamp_names_the_version_and_every_archive_s_digest(built):
+    stamp = cc_switch_assets.hub_stamp(built)
+
+    assert stamp["version"] == VERSION
+    assert sorted(stamp["digests"]) == sorted(
+        f"cc-switch-headless-v{VERSION}-{asset}" for asset in ASSETS
+    )
+    for name, digest in stamp["digests"].items():
+        assert (
+            digest
+            == "sha256:" + hashlib.sha256((built / name).read_bytes()).hexdigest()
         )
-        assert (tmp_path / url.rsplit("/", 1)[-1]).read_bytes() == (
-            url.rsplit("/", 1)[-1].encode()
-        )
 
 
-def test_the_licence_goes_beside_them(tmp_path, published, fetched):
-    cc_switch_assets.write_release_files(tmp_path)
-
-    licence = (tmp_path / cc_switch_assets.license_name()).read_text()
-    assert "MIT License" in licence
-    assert f"tree/v{PACKAGING_CC_SWITCH_UPSTREAM_VERSION}" in licence
+def test_no_archive_is_no_stamp(tmp_path):
+    assert cc_switch_assets.hub_stamp(tmp_path / "missing") == {}
+    assert cc_switch_assets.hub_stamp(tmp_path) == {}
 
 
-def test_a_download_that_is_not_the_pinned_file_stops_the_build(
-    monkeypatch, tmp_path, published
-):
-    class Response(io.BytesIO):
-        def __enter__(self):
-            return self
+def test_a_file_of_another_name_is_no_archive(built):
+    (built / "notes.txt").write_text("x")
+    (built / f"cc-switch-headless-v{VERSION}-linux-riscv64.tar.gz").write_text("x")
 
-        def __exit__(self, *exc):
-            return False
+    _version, archives = cc_switch_assets.built_archives(built)
 
-    monkeypatch.setattr(
-        cc_switch_assets.download.urllib.request,
-        "urlopen",
-        lambda url, timeout: Response(b"not the release"),
+    assert sorted(archives) == ASSETS
+
+
+def test_a_release_holding_every_target_passes():
+    cc_switch_assets.require_every_target(
+        [f"cc-switch-headless-v{VERSION}-{asset}" for asset in ASSETS]
+        + ["SHA256SUMS", "latest.json"]
     )
 
+
+def test_a_release_missing_a_target_is_refused():
+    names = [f"cc-switch-headless-v{VERSION}-{asset}" for asset in ASSETS]
+    names.remove(f"cc-switch-headless-v{VERSION}-windows-arm64.zip")
+
     with pytest.raises(SystemExit) as refused:
-        cc_switch_assets.write_release_files(tmp_path)
+        cc_switch_assets.require_every_target(names)
 
-    assert "not the pinned" in str(refused.value)
+    assert "holds no cc-switch-headless windows-arm64.zip" in str(refused.value)
 
 
-def test_an_unpublished_pin_stops_the_release_before_any_download(
-    monkeypatch, tmp_path, fetched
-):
-    unpublished = dict(PUBLISHED)
-    unpublished[("linux", "aarch64")] = (
-        "linux-arm64.tar.gz",
-        PACKAGING_CC_SWITCH_UNPUBLISHED,
+def test_the_release_files_are_the_archives_of_the_pinned_upstream_version():
+    assert cc_switch_assets.is_release_file(
+        f"cc-switch-headless-v{VERSION}-linux-amd64.tar.gz"
     )
-    monkeypatch.setattr(cc_switch_assets, "PACKAGING_CC_SWITCH_ASSETS", unpublished)
-
-    with pytest.raises(SystemExit) as refused:
-        cc_switch_assets.write_release_files(tmp_path)
-
-    assert "is not published" in str(refused.value)
-    assert fetched == []
-
-
-def test_a_pin_of_another_recipe_stops_the_release_before_any_download(
-    monkeypatch, tmp_path, fetched
-):
-    monkeypatch.setattr(cc_switch_assets, "PACKAGING_CC_SWITCH_ASSETS", PUBLISHED)
-    monkeypatch.setattr(cc_switch_assets, "PACKAGING_CC_SWITCH_RECIPE", "ffffffff")
-    monkeypatch.setattr(cc_switch_assets, "recipe", lambda: "0123abcd")
-
-    with pytest.raises(SystemExit) as refused:
-        cc_switch_assets.write_release_files(tmp_path)
-
-    assert "recipe ffffffff and this tree is 0123abcd" in str(refused.value)
-    assert fetched == []
-
-
-def test_an_unpublished_build_is_never_staged(tmp_path, fetched):
-    with pytest.raises(SystemExit) as refused:
-        cc_switch_assets.stage(tmp_path / "cc-switch-headless", "linux", "x86_64")
-
-    assert "is not published" in str(refused.value)
-    assert fetched == []
+    assert not cc_switch_assets.is_release_file(
+        "cc-switch-headless-v0.0.1-1a2b3c4d-linux-amd64.tar.gz"
+    )
+    assert not cc_switch_assets.is_release_file(
+        f"cc-switch-headless-v{VERSION}-LICENSE.txt"
+    )
 
 
 def test_the_recipe_covers_the_driver_and_the_build_script_whatever_line_ends(

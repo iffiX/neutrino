@@ -1,15 +1,15 @@
 """The binaries the client packages carry, pinned and unpacked at build time.
 
 The transport, which the resident runs as its child, is the release's own
-build of ``transport/``, taken from ``dist/go/<target>/``. Three more
-everywhere: cc-switch-headless, which points a person's AI tools at the
-hub's gateway; the RustDesk viewer, which opens a desktop the
+build of ``transport/``, taken from ``dist/go/<target>/``, and
+cc-switch-headless, which points a person's AI tools at the hub's gateway,
+the release's own build too, taken from ``dist/cc_switch_headless/``.
+Three more everywhere: the RustDesk viewer, which opens a desktop the
 fleet shares; and EasyTier, whose daemon the packages register as a service
 so the client can join a hub's virtual network, and NetBird, whose daemon
 they register the same way (:mod:`netbird_payload`). Windows adds
 tun2socks, which the files daemon runs on the files adapter, at the pin the
-hub's packages share. Each is fetched from its own upstream release,
-cc-switch-headless from its pinned pre-release of this repository, and
+hub's packages share. Each is fetched from its own upstream release and
 checked against a hash recorded here, so a build either produces the
 binaries this project was tested against or fails.
 
@@ -202,7 +202,7 @@ def _asset(assets: dict, os_name: str, machine: str, what: str) -> tuple:
 
 
 def _stage_cc_switch(target: Path, os_name: str, machine: str) -> None:
-    """Unpack the pinned cc-switch-headless binary to one path.
+    """Unpack the cc-switch-headless binary the release built to one path.
 
     Args:
         target: Where the binary belongs.
@@ -210,8 +210,8 @@ def _stage_cc_switch(target: Path, os_name: str, machine: str) -> None:
         machine: The interpreter release's name for the machine.
 
     Raises:
-        SystemExit: When there is no pin, the pin is not published, what
-            arrived is not what was pinned, or the archive carries no binary.
+        SystemExit: When ``dist/cc_switch_headless/`` holds no archive for
+            the machine, or the archive carries no binary.
     """
     cc_switch_assets.stage(target, os_name, machine)
 

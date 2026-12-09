@@ -16,6 +16,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "packaging"))
+from shared import cc_switch_assets  # noqa: E402
 from shared import edition_build  # noqa: E402
 from shared import container_build  # noqa: E402
 
@@ -82,6 +83,7 @@ CLIENT_CONTAINER_BUILD = (
     "/src/client/desktop/frontend /src/client/desktop/pyproject.toml "
     "/build/client/desktop/ && "
     "cp -r /src/dist/go /build/dist/go && "
+    "cp -r /src/dist/cc_switch_headless /build/dist/cc_switch_headless && "
     "cp -r /src/packaging/shared /build/packaging/ && "
     "cp -r /src/images/icons /build/images/ && "
     "cp -r /src/licenses /build/licenses && cd /build && "
@@ -120,6 +122,26 @@ def require_transport(architecture: str) -> None:
         )
 
 
+# The machine of each architecture, as cc-switch-headless's archives are
+# keyed.
+CC_SWITCH_MACHINES = {"amd64": "x86_64", "arm64": "aarch64"}
+
+
+def require_cc_switch(architecture: str) -> None:
+    """Refuse a build whose release built no cc-switch-headless for its architecture.
+
+    Args:
+        architecture: The architecture being built.
+
+    Raises:
+        SystemExit: When ``dist/cc_switch_headless/`` holds no archive for it.
+    """
+    machine = CC_SWITCH_MACHINES.get(
+        GO_ARCHITECTURES.get(architecture, architecture), architecture
+    )
+    cc_switch_assets.archive_for("linux", machine)
+
+
 def main() -> int:
     """Build the packages.
 
@@ -142,6 +164,7 @@ def main() -> int:
     arguments = parser.parse_args()
     edition_build.require_edition_tree(arguments.edition)
     require_transport(arguments.architecture)
+    require_cc_switch(arguments.architecture)
     if container_build.container_engine() is None:
         raise SystemExit("podman or docker is needed and neither is on the path")
 

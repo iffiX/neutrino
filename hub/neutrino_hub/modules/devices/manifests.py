@@ -9,7 +9,8 @@ names a lock of Python packages beside the manifest, under
 ``<module>/<version>/``, one per build where it names ``builds``; an entry
 that names one names no ``releases``. A manifest that
 says ``is_module: false`` names a program the agent runs itself, cc-switch,
-with its version at the top and ``artifacts`` alone in each entry. A
+with ``artifacts`` alone in each entry; the release builds it, so the
+build's stamp gives its version and each file's digest. A
 ``hub`` artifact whose file is a package of an ecosystem with a source set
 names the set in place of its sources, and the set's sources serve it. The
 loader refuses a manifest whose keys or ``params`` fall outside those shapes,
@@ -27,7 +28,7 @@ description table's, and a manifest the table lacks after them by title.
 import json
 import re
 
-from neutrino_hub import HUB_VERSION
+from neutrino_hub import HUB_BUILT_TOOLS, HUB_VERSION
 from neutrino_hub.modules.devices.module_table import DEVICE_MODULE_ROWS
 from neutrino_hub.modules.devices.source_sets import load_source_sets
 from neutrino_hub.modules.devices.constants import (
@@ -199,9 +200,12 @@ def guest_login_of(manifests: dict, module: str) -> str:
 def load_tool_manifests() -> dict:
     """Read every manifest that names a program the agent runs rather than a module.
 
+    A manifest that names no version is one the release builds, filled
+    from the build's stamp by :func:`built_tool`.
+
     Returns:
         Name to its parsed manifest, comment keys removed, for each manifest
-        that says ``is_module: false``.
+        that says ``is_module: false`` and is held.
 
     Raises:
         ValueError: For one whose keys or artifacts fall outside the shape
@@ -211,9 +215,46 @@ def load_tool_manifests() -> dict:
     for path, manifest in _read_manifests():
         if manifest.get("is_module") is not False:
             continue
+        if "version" not in manifest:
+            manifest = built_tool(
+                manifest, HUB_BUILT_TOOLS.get(str(manifest.get("name", "")))
+            )
+            if manifest is None:
+                continue
         _check_tool(path.name, manifest)
         loaded[manifest["name"]] = manifest
     return loaded
+
+
+def built_tool(manifest: dict, built: "dict | None") -> "dict | None":
+    """A tool manifest the release builds, filled from the build's stamp.
+
+    Args:
+        manifest: The manifest as its file says it, with no version and no
+            digest.
+        built: The stamp's ``{version, digests}`` for it, ``digests``
+            mapping each file's name to its digest; None for no stamp.
+
+    Returns:
+        The manifest with the version, and each platform whose every
+        artifact's file the stamp names, with that digest; None when the
+        stamp names none.
+    """
+    if not built:
+        return None
+    version = str(built.get("version", ""))
+    digests = built.get("digests") or {}
+    platforms = {}
+    for key, entry in (manifest.get("platforms") or {}).items():
+        artifacts = [
+            {**artifact, "digest": digests.get(artifact_file(artifact, version), "")}
+            for artifact in entry.get("artifacts") or []
+        ]
+        if artifacts and all(artifact["digest"] for artifact in artifacts):
+            platforms[key] = {**entry, "artifacts": artifacts}
+    if not platforms:
+        return None
+    return {**manifest, "version": version, "platforms": platforms}
 
 
 def platform_keys(platform: dict) -> list:

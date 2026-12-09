@@ -7,7 +7,10 @@ all three go on the path. The package's own modules and the target scripts
 are imported by their own names, the shared ones as ``shared.<module>``.
 """
 
+import io
 import sys
+import tarfile
+import zipfile
 from pathlib import Path
 
 PACKAGING_DIR = Path(__file__).resolve().parent.parent.parent / "packaging"
@@ -47,4 +50,32 @@ def go_programs(tmp_path, monkeypatch):
         program.parent.mkdir(parents=True)
         program.write_bytes(b"transport for " + target.encode())
     monkeypatch.setattr(payload, "GO_PROGRAMS_DIR", root)
+    return root
+
+
+# The version the stand-in cc-switch-headless archives are built as.
+CC_SWITCH_BUILT_VERSION = "4.0.51-1a2b3c4d"
+
+
+@pytest.fixture(autouse=True)
+def cc_switch_builds(tmp_path, monkeypatch):
+    """The cc-switch-headless archive the release built for every target,
+    under a temporary dist/cc_switch_headless."""
+    from shared import cc_switch_assets
+    from shared.constants import PACKAGING_CC_SWITCH_ASSETS
+
+    root = tmp_path / "dist" / "cc_switch_headless"
+    root.mkdir(parents=True)
+    for asset in sorted(set(PACKAGING_CC_SWITCH_ASSETS.values())):
+        path = root / f"cc-switch-headless-v{CC_SWITCH_BUILT_VERSION}-{asset}"
+        binary = b"switcher for " + asset.encode()
+        if asset.endswith(".zip"):
+            with zipfile.ZipFile(path, "w") as opened:
+                opened.writestr("cc-switch-headless.exe", binary)
+            continue
+        member = tarfile.TarInfo("cc-switch-headless")
+        member.size = len(binary)
+        with tarfile.open(path, "w:gz") as opened:
+            opened.addfile(member, io.BytesIO(binary))
+    monkeypatch.setattr(cc_switch_assets, "CC_SWITCH_RELEASE_DIR", root)
     return root

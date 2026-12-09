@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 import build_core_rustdesk
-from shared import cc_switch_assets, download, hub_assets, rustdesk_assets
+from shared import download, hub_assets, rustdesk_assets
 from shared.constants import PACKAGING_DOWNLOAD_RETRY_WAITS_S
 from tests.conftest import own_sleep
 
@@ -146,7 +146,6 @@ def _rustdesk_mobile_fetch(url, digest):
 FETCHES = {
     "hub_assets.fetch": lambda url, digest: hub_assets.fetch(url, digest, "a"),
     "rustdesk_assets._fetch": rustdesk_assets._fetch,
-    "cc_switch_assets._fetch": cc_switch_assets._fetch,
     "build_core_rustdesk.fetch": _rustdesk_mobile_fetch,
 }
 

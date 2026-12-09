@@ -3,11 +3,10 @@
 What is asserted: the changes made to a stand-in checkout of the desktop
 cc-switch, each upstream text a change needs refused by name when it is
 gone; the checks a built binary passes or fails, on stand-in ELF and PE
-files; the archive with the binary at its top; and the pins read off the
-archives.
+files; the archive with the binary and its licence at its top, where the
+client's and the hub's container builds take it.
 """
 
-import hashlib
 import struct
 import tarfile
 import zipfile
@@ -15,6 +14,8 @@ import zipfile
 import pytest
 
 import build_cc_switch_headless as build
+import build_client_desktop
+import build_hub
 
 # Every device directory site the stand-in checkout holds.
 SITES = 9
@@ -176,56 +177,50 @@ def test_only_a_console_program_passes():
     assert build.pe_problems(b"\x7fELF") == ["not a PE file"]
 
 
-# --- the archive and the pins ---
+# --- the archive ---
 
 
 @pytest.mark.parametrize("target", sorted(build.HEADLESS_TARGETS))
-def test_the_archive_holds_the_binary_at_its_top(tmp_path, target):
+def test_the_archive_holds_the_binary_and_its_licence_at_its_top(tmp_path, target):
     binary = tmp_path / "built"
     binary.write_bytes(b"binary")
+    licence = build.cc_switch_assets.CC_SWITCH_LICENSE_PATH.read_bytes()
 
     archive = build.write_archive(binary, target, "4.0.51-1a2b3c4d", tmp_path / "dist")
 
     assert archive.name == f"cc-switch-headless-v4.0.51-1a2b3c4d-{target}" + (
         ".zip" if target.startswith("windows") else ".tar.gz"
     )
+    assert build.cc_switch_assets.is_release_file(archive.name)
     if archive.name.endswith(".zip"):
         with zipfile.ZipFile(archive) as opened:
-            assert opened.namelist() == ["cc-switch-headless.exe"]
+            assert opened.namelist() == ["cc-switch-headless.exe", "LICENSE.txt"]
             assert opened.read("cc-switch-headless.exe") == b"binary"
             assert opened.getinfo("cc-switch-headless.exe").external_attr >> 16 == 0o755
+            assert opened.read("LICENSE.txt") == licence
         return
     with tarfile.open(archive) as opened:
-        (member,) = opened.getmembers()
-        assert member.name == "cc-switch-headless"
-        assert member.mode == 0o755
-        assert opened.extractfile(member).read() == b"binary"
+        program, notice = opened.getmembers()
+        assert program.name == "cc-switch-headless"
+        assert program.mode == 0o755
+        assert opened.extractfile(program).read() == b"binary"
+        assert notice.name == "LICENSE.txt"
+        assert opened.extractfile(notice).read() == licence
 
 
-def test_the_pins_name_each_archive_s_hash(tmp_path):
-    binary = tmp_path / "built"
-    binary.write_bytes(b"binary")
-    digests = {}
-    for target in build.HEADLESS_TARGETS:
-        archive = build.write_archive(binary, target, "4.0.52-1a2b3c4d", tmp_path)
-        digests[target] = hashlib.sha256(archive.read_bytes()).hexdigest()
-
-    text = build.pins_text(tmp_path, "4.0.52-1a2b3c4d")
-
-    assert 'PACKAGING_CC_SWITCH_UPSTREAM_VERSION = "4.0.52"' in text
-    assert 'PACKAGING_CC_SWITCH_RECIPE = "1a2b3c4d"' in text
+def test_the_archives_go_where_the_packages_read_them():
+    assert build.HEADLESS_DIST_NAME == "cc_switch_headless"
+    assert build.cc_switch_assets.CC_SWITCH_RELEASE_DIR == (
+        build.REPO_ROOT / "dist" / build.HEADLESS_DIST_NAME
+    )
     assert (
-        f'("darwin", "x86_64"): ("darwin-universal.tar.gz", '
-        f'"{digests["darwin-universal"]}"),'
-    ) in text
-    assert f"windows-arm64: sha256:{digests['windows-arm64']}" in text
-
-
-def test_a_missing_archive_stops_the_pins(tmp_path):
-    with pytest.raises(SystemExit) as refused:
-        build.pins_text(tmp_path, "4.0.52-1a2b3c4d")
-
-    assert "holds no cc-switch-headless-v4.0.52-1a2b3c4d-" in str(refused.value)
+        "cp -r /src/dist/cc_switch_headless /build/dist/cc_switch_headless"
+        in build_client_desktop.CLIENT_CONTAINER_BUILD
+    )
+    assert (
+        "if [ -d /src/dist/cc_switch_headless ]; then "
+        "cp -r /src/dist/cc_switch_headless /build/dist/; fi"
+    ) in build_hub.HUB_CONTAINER_BUILD
 
 
 def test_newer_tags_order_by_their_numbers():
