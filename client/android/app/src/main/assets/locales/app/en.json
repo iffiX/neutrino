@@ -10,7 +10,6 @@
     "verb_unknown": "the hub does not know this command; update the hub"
   },
   "ui": {
-    "back": "Back",
     "bar_desktops": "Desktops",
     "camera_allow": "Allow the camera",
     "camera_refused": "The camera is not allowed; paste the link below.",
