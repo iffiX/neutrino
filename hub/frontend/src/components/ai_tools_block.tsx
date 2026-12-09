@@ -18,8 +18,9 @@ import type { PickerOption } from "./picker";
 import "./ai_tools_block.css";
 
 /**
- * An account's AI tools: the Coding agent and Other apps tabs, each with the
- * count of its rows on, **All on** and **All off** for the open tab, and one
+ * An account's AI tools under their title: the Coding agent and Other apps
+ * tabs, each with the count of its rows on, **All on** and **All off** for
+ * the open tab, on the title's line while there is one tab, and one
  * row per tool, its switch, icon and name and, while it is on, its pickers in
  * two aligned columns. The list stands eight rows high and scrolls the rest.
  * While the gateway serves no model, a row that is off stays off.
@@ -50,6 +51,7 @@ const CHOICE_KEYS: Record<AiToolChoice, string> = {
 };
 
 interface AiToolsBlockProps {
+  title: string;
   configs: AiToolConfigs;
   /** The Other apps rows of this account. */
   otherApps: string[];
@@ -61,6 +63,7 @@ interface AiToolsBlockProps {
 }
 
 export function AiToolsBlock({
+  title,
   configs,
   otherApps,
   models,
@@ -130,17 +133,42 @@ export function AiToolsBlock({
     onChange(next);
   };
 
+  const bulk = (
+    <span className="ai_tools_bulk">
+      <button
+        type="button"
+        className="button button--ghost button--small"
+        disabled={
+          isDisabled || !isGatewayServing || openOnCount === tools.length
+        }
+        onClick={() => {
+          setAll(true);
+        }}
+      >
+        {t("ui.ai_tools.all_on")}
+      </button>
+      <button
+        type="button"
+        className="button button--ghost button--small"
+        disabled={isDisabled || openOnCount === 0}
+        onClick={() => {
+          setAll(false);
+        }}
+      >
+        {t("ui.ai_tools.all_off")}
+      </button>
+    </span>
+  );
+
   return (
     <div className="ai_tools_block">
-      <div
-        className={`ai_tools_bar ${tabs.length > 1 ? "" : "ai_tools_bar--plain"}`}
-      >
-        {tabs.length > 1 && (
-          <div
-            className="ai_tools_tabs"
-            role="tablist"
-            aria-label={t("ui.accounts.ai_tools")}
-          >
+      <div className="ai_tools_head">
+        <h3>{title}</h3>
+        {tabs.length === 1 && bulk}
+      </div>
+      {tabs.length > 1 && (
+        <div className="ai_tools_bar">
+          <div className="ai_tools_tabs" role="tablist" aria-label={title}>
             {tabs.map((tab) => (
               <button
                 key={tab.key}
@@ -161,32 +189,9 @@ export function AiToolsBlock({
               </button>
             ))}
           </div>
-        )}
-        <span className="ai_tools_bulk">
-          <button
-            type="button"
-            className="button button--ghost button--small"
-            disabled={
-              isDisabled || !isGatewayServing || openOnCount === tools.length
-            }
-            onClick={() => {
-              setAll(true);
-            }}
-          >
-            {t("ui.ai_tools.all_on")}
-          </button>
-          <button
-            type="button"
-            className="button button--ghost button--small"
-            disabled={isDisabled || openOnCount === 0}
-            onClick={() => {
-              setAll(false);
-            }}
-          >
-            {t("ui.ai_tools.all_off")}
-          </button>
-        </span>
-      </div>
+          {bulk}
+        </div>
+      )}
       <div className="ai_tools_list" ref={listRef}>
         {tools.map((tool) => {
           const row = rowOf(tool);

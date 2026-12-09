@@ -194,19 +194,17 @@ export function AccountForm({
           setBrowsing("shell_path");
         }}
       />
-      <div className="field">
-        <span className="field_label">{t("ui.accounts.ai_tools")}</span>
-        <AiToolsBlock
-          configs={form.tool_configs}
-          otherApps={otherApps}
-          models={view.models}
-          isGatewayServing={view.is_gateway_serving}
-          isDisabled={!isEditable || isSaving}
-          onChange={(configs) => {
-            edit({ tool_configs: configs });
-          }}
-        />
-      </div>
+      <AiToolsBlock
+        title={t("ui.accounts.ai_tools")}
+        configs={form.tool_configs}
+        otherApps={otherApps}
+        models={view.models}
+        isGatewayServing={view.is_gateway_serving}
+        isDisabled={!isEditable || isSaving}
+        onChange={(configs) => {
+          edit({ tool_configs: configs });
+        }}
+      />
       <div className="account_form_foot">
         <button
           type="button"

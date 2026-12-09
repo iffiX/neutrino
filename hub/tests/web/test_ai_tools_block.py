@@ -149,6 +149,26 @@ def test_the_block_draws_two_tabs_with_their_counts_and_none_with_one():
     assert "{onCount(tab.tools)}/{tab.tools.length}" in block
 
 
+def test_the_title_is_a_card_title_with_the_bar_on_its_line_under_one_tab():
+    block = source(COMPONENTS_DIR / "ai_tools_block.tsx")
+    form = source(COMPONENTS_DIR / "account_form.tsx")
+
+    assert (
+        '<div className="ai_tools_head"> <h3>{title}</h3> '
+        "{tabs.length === 1 && bulk} </div>"
+    ) in block
+    assert 'title={t("ui.accounts.ai_tools")}' in form
+    assert "panel_title" not in block
+
+
+def test_a_narrow_list_puts_the_pickers_under_the_name():
+    style = (COMPONENTS_DIR / "ai_tools_block.css").read_text(encoding="utf-8")
+
+    assert "container: ai_tools / inline-size;" in style
+    assert "@container ai_tools (max-width: 760px)" in style
+    assert re.search(r"\.ai_tools_cells:empty \{\s*display: none;", style)
+
+
 def test_all_on_and_all_off_turn_the_open_tab_s_rows():
     block = source(COMPONENTS_DIR / "ai_tools_block.tsx")
     set_all = block[block.index("const setAll = ") :]
