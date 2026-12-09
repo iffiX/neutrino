@@ -15,7 +15,8 @@ back before its delete; Copilot CLI's default model is ``neutrino/<model>``
 and CodeBuddy Code's ``<model>``, the model its provider is named by; every one of the eighteen tools is
 switched on and back alone to the files it had; a delete that did not take
 is a refusal carrying the console's words; the records are kept under the
-state root and never in the account's home.
+state root and never in the account's home; the provider list is read
+from the object ``--json`` prints, and a bare list reads as none.
 A tool with no directory gets one made as the account, its files written,
 and both taken away again on the switch back; every file a switch may write
 comes back byte for byte; Codex's and Gemini's files must name the hub; a
@@ -1180,3 +1181,33 @@ def test_each_system_has_its_own_folder_for_some_tools():
     assert app_dir("claude_desktop", "windows") == ("AppData", "Local")
     assert app_dir("hermes", "windows") == ("AppData", "Local", "hermes")
     assert app_dir("hermes", "darwin") == (".hermes",)
+
+
+def test_the_provider_list_is_read_from_the_object_cc_switch_prints():
+    printed = json.dumps(
+        {
+            "app": "claude",
+            "current": "neutrino",
+            "providers": [
+                {
+                    "id": "default",
+                    "name": "d",
+                    "category": "custom",
+                    "is_current": False,
+                },
+                {
+                    "id": "neutrino",
+                    "name": "n",
+                    "category": "custom",
+                    "is_current": True,
+                },
+            ],
+        }
+    )
+
+    assert switcher_module.providers_of(printed) == {
+        "default": False,
+        "neutrino": True,
+    }
+    assert switcher_module.providers_of('[{"id": "neutrino", "isCurrent": true}]') == {}
+    assert switcher_module.providers_of("not json") == {}
