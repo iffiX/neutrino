@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/hex"
 	"errors"
+	"math"
 	"testing"
 )
 
@@ -194,7 +195,8 @@ func TestReplayWindow(t *testing.T) {
 	}{
 		{"the first knock of a key", a, 10, true},
 		{"the same time again", a, 10, false},
-		{"an earlier time", a, 9, false},
+		{"an earlier time within the span", a, 9, true},
+		{"that earlier time again", a, 9, false},
 		{"a later time", a, 11, true},
 		{"another key with an earlier time", b, 5, true},
 		{"a third key pushes the one used longest ago out", c, 1, true},
@@ -207,5 +209,68 @@ func TestReplayWindow(t *testing.T) {
 	}
 	if window.Len() != 2 {
 		t.Fatalf("window holds %d keys", window.Len())
+	}
+}
+
+func TestReplayWindowTakesAKeysKnocksOutOfOrderOnce(t *testing.T) {
+	window := NewReplayWindow(1)
+	key := bytes.Repeat([]byte{1}, 32)
+	start := int64(1_000_000_000_000)
+	span := int64(KnockReplaySpan)
+	cases := []struct {
+		name string
+		time int64
+		want bool
+	}{
+		{"the round's third knock arrives first", start + 3, true},
+		{"its first knock arrives late", start + 1, true},
+		{"its second knock arrives last", start + 2, true},
+		{"the first knock replayed", start + 1, false},
+		{"a knock of the next round", start + span, true},
+		{"a knock a whole span before the latest", start, false},
+		{"a knock just inside the span", start + 4, true},
+	}
+	for _, step := range cases {
+		if got := window.Accept(key, step.time); got != step.want {
+			t.Fatalf("%s: %v, want %v", step.name, got, step.want)
+		}
+	}
+}
+
+func TestReplayWindowRefusesAtAndBelowATimeItLetGo(t *testing.T) {
+	window := NewReplayWindow(1)
+	key := bytes.Repeat([]byte{1}, 32)
+	for offset := int64(1); offset <= KnockReplayTimesMax+1; offset++ {
+		if !window.Accept(key, 100+offset) {
+			t.Fatalf("knock %d refused", offset)
+		}
+	}
+	if window.Accept(key, 101) {
+		t.Fatal("the time the window let go was accepted again")
+	}
+	if window.Accept(key, 100) {
+		t.Fatal("a time below the one let go was accepted")
+	}
+	if !window.Accept(key, 102+KnockReplayTimesMax) {
+		t.Fatal("a new time was refused")
+	}
+	for offset := int64(2); offset <= KnockReplayTimesMax+2; offset++ {
+		if window.Accept(key, 100+offset) {
+			t.Fatalf("knock %d accepted twice", offset)
+		}
+	}
+}
+
+func TestReplayWindowAtTheEndsOfTime(t *testing.T) {
+	window := NewReplayWindow(1)
+	key := bytes.Repeat([]byte{1}, 32)
+	if !window.Accept(key, math.MinInt64+1) {
+		t.Fatal("the earliest time was refused")
+	}
+	if !window.Accept(key, math.MaxInt64) {
+		t.Fatal("the latest time was refused")
+	}
+	if window.Accept(key, math.MinInt64+2) {
+		t.Fatal("a time far before the latest was accepted")
 	}
 }

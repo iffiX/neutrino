@@ -47,6 +47,12 @@ const (
 	KnockCookieLabel = "cookie--"
 	// KnockReplayKeysMax is how many static keys the replay window remembers.
 	KnockReplayKeysMax = 65536
+	// KnockReplaySpan is how far before a key's latest accepted knock time
+	// another knock of the key is still accepted, once.
+	KnockReplaySpan = 10 * time.Second
+	// KnockReplayTimesMax is how many accepted times the window keeps per
+	// key.
+	KnockReplayTimesMax = 16
 	// KnockRoleAgent and KnockRoleClient are the two roles a knock names.
 	KnockRoleAgent  = "agent"
 	KnockRoleClient = "client"

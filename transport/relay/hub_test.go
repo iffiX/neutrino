@@ -565,6 +565,34 @@ func TestReplayedKnockIsSilence(t *testing.T) {
 	later.Conn.Close()
 }
 
+func TestAKnockArrivingAfterALaterOneIsAnsweredOnce(t *testing.T) {
+	hub := newTestHub(t)
+	address := hub.listen(t)
+	agent := newPeer(t, hub, "dev3", "agent")
+	fixed := time.Unix(1700000000, 0)
+	options := session.DialOptions{Static: agent.key, HubPublic: hub.key.Public, Psk: agent.psk(), Protocol: knock.PROTOCOL, Role: "agent", Timeout: 2 * time.Second}
+	dial := func(at time.Time) error {
+		options.KnockTime = at.UnixNano
+		made, err := session.Dial(context.Background(), address, options)
+		if err == nil {
+			made.Conn.Close()
+		}
+		return err
+	}
+	if err := dial(fixed.Add(time.Millisecond)); err != nil {
+		t.Fatalf("the later knock: %v", err)
+	}
+	if err := dial(fixed); err != nil {
+		t.Fatalf("the earlier knock arriving second: %v", err)
+	}
+	if err := dial(fixed); err == nil || errors.Is(err, handshake.ErrHubUntrusted) {
+		t.Fatalf("the earlier knock replayed was answered: %v", err)
+	}
+	if err := dial(fixed.Add(time.Millisecond - knock.KnockReplaySpan)); err == nil || errors.Is(err, handshake.ErrHubUntrusted) {
+		t.Fatalf("a knock a whole span before the latest was answered: %v", err)
+	}
+}
+
 func TestJoin(t *testing.T) {
 	hub := newTestHub(t)
 	address := hub.listen(t)
