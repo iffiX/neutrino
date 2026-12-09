@@ -2058,9 +2058,7 @@ def test_a_command_whose_time_would_pass_the_task_s_limit_starts_a_new_task(
     ]
 
 
-def test_a_session_holds_the_account_s_turn_until_the_block_ends(
-    monkeypatch, tmp_path
-):
+def test_a_session_holds_the_account_s_turn_until_the_block_ends(monkeypatch, tmp_path):
     monkeypatch.setenv("ProgramData", f"{tmp_path}/")
     task = SessionTask()
     platform = session_platform(task)

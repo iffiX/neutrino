@@ -55,8 +55,10 @@ from neutrino_agent.modules.shared.unpacked_tree import (
 )
 from neutrino_agent.streams.package import CODE_DIGEST_MISMATCH
 
-# How long a verify command runs at most.
+# How long a verify command runs at most: at a report's read, and right after
+# an install, the program's first run.
 VERIFY_TIMEOUT_S = 120
+VERIFY_INSTALL_TIMEOUT_S = 600
 # What a staged file and a replaced one are named after the file they stand
 # beside during a version switch.
 STAGED_SUFFIX = ".new"
@@ -118,17 +120,22 @@ def program_stamp(command: str) -> "tuple | None":
     return (program, found.st_mtime_ns, found.st_size, found.st_ino)
 
 
-def verify_detail(command: str, environment: "dict | None" = None) -> str:
+def verify_detail(
+    command: str,
+    environment: "dict | None" = None,
+    timeout_s: float = VERIFY_INSTALL_TIMEOUT_S,
+) -> str:
     """Why a recipe's verify command fails on this machine, empty when it passes.
 
     Args:
         command: The shell command the hub resolved for this platform.
         environment: Variables it runs with beside the agent's own; None
             adds none.
+        timeout_s: How long it runs at most.
 
     Returns:
-        Empty when it exits zero; its last output otherwise, or why it could
-        not run.
+        Empty when it exits zero; otherwise its exit code and its last
+        output, the time it ran out of, or why it could not run.
     """
     if not command:
         return "no verify command"
@@ -137,15 +144,21 @@ def verify_detail(command: str, environment: "dict | None" = None) -> str:
             command,
             shell=True,
             capture_output=True,
-            timeout=VERIFY_TIMEOUT_S,
+            timeout=timeout_s,
             env=_with_variables(environment),
         )
+    except subprocess.TimeoutExpired:
+        return f"no end within {timeout_s:g} seconds"
     except (OSError, subprocess.SubprocessError) as error:
         return str(error) or type(error).__name__
     if result.returncode == 0:
         return ""
     said = (result.stderr or result.stdout or b"").decode("utf-8", "replace").strip()
-    return said[-500:] or f"exit {result.returncode}"
+    return (
+        f"exit {result.returncode}: {said[-500:]}"
+        if said
+        else f"exit {result.returncode}"
+    )
 
 
 def requires_of(recipe) -> list:

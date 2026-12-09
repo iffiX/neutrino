@@ -132,7 +132,9 @@ def test_verify_passes_runs_the_recipes_command_and_reads_its_exit(monkeypatch):
     assert seen == ["smbd -V ok", "smbd -V"]
 
 
-def test_a_verify_command_has_120_seconds(monkeypatch):
+def test_a_verify_command_has_120_seconds_and_600_right_after_an_install(
+    monkeypatch,
+):
     timeouts: list = []
 
     def fake_run(command, **kwargs):
@@ -143,7 +145,11 @@ def test_a_verify_command_has_120_seconds(monkeypatch):
 
     assert verify_passes("claude.exe --version") is True
     assert verify_detail("claude.exe --version") == ""
-    assert timeouts == [120, 120]
+    assert timeouts == [120, 600]
+
+
+def test_a_verify_that_runs_out_of_time_says_so():
+    assert verify_detail("sleep 2", timeout_s=0.2) == "no end within 0.2 seconds"
 
 
 def test_a_verify_commands_program_is_its_first_word_or_quoted_part(
@@ -483,6 +489,6 @@ def test_a_verify_command_runs_with_the_variables_its_runner_gives():
 
 def test_a_failed_verify_is_named_by_its_own_output():
     assert verify_detail("true") == ""
-    assert verify_detail("echo broken >&2; exit 3") == "broken"
+    assert verify_detail("echo broken >&2; exit 3") == "exit 3: broken"
     assert verify_detail("exit 4") == "exit 4"
     assert verify_detail("") == "no verify command"

@@ -47,6 +47,7 @@ import types
 import pytest
 
 import neutrino_agent.core.engine as engine_module
+import neutrino_agent.modules.shared.package as package_module
 import neutrino_agent.platforms.base as platforms_base_module
 from neutrino_agent.core.desired_state import APPLY_ORDER
 from neutrino_agent.core.engine import ModuleEngine
@@ -192,7 +193,7 @@ def bare_engine(*, runner=None, verified=None, tmp_path=None):
     if verified is not None:
         answers = list(verified)
 
-        def is_present(runner, recipe):
+        def is_present(runner, recipe, *, is_after_install=False):
             return answers.pop(0) if len(answers) > 1 else answers[0]
 
         engine._is_present = is_present
@@ -336,6 +337,30 @@ def test_an_install_the_machine_cannot_confirm_is_failed_not_latched(tmp_path):
     refusal = install(engine, "fakedesk", receive=landing_receive([], tmp_path))
 
     assert refusal == {"code": "install_unconfirmed", "params": {}}
+
+
+def test_the_verify_after_an_install_has_600_seconds_and_logs_why_it_failed(
+    tmp_path, monkeypatch
+):
+    timeouts: list = []
+    codes = [7, 0]
+
+    def fake_run(command, **kwargs):
+        timeouts.append(kwargs["timeout"])
+        return subprocess.CompletedProcess(command, codes.pop(0), b"", b"still busy")
+
+    monkeypatch.setattr(package_module.subprocess, "run", fake_run)
+    engine = bare_engine(tmp_path=tmp_path)
+    lines: list = []
+
+    refusal = install(
+        engine, "fakedesk", receive=landing_receive([], tmp_path), on_line=lines.append
+    )
+
+    assert refusal == {"code": "install_unconfirmed", "params": {}}
+    assert "fakedesk: verify failed: exit 7: still busy" in lines
+    assert install(engine, "fakedesk", receive=landing_receive([], tmp_path)) == {}
+    assert timeouts[:2] == [600, 600]
 
 
 def test_a_failed_install_hands_on_the_installers_own_words(tmp_path):

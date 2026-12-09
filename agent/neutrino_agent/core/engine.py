@@ -1214,7 +1214,7 @@ class ModuleEngine(ReconcileWorker):
         """
         method = str(recipe.get("method", "") or "")
         self._clear_uninstalled_mark(name)
-        if not self._is_present(runner, recipe):
+        if not self._is_present(runner, recipe, is_after_install=True):
             raise ModuleApplyError("install_unconfirmed", {})
         if method == AGENT_METHOD_HUB:
             self._keep_version(name, recipe)
@@ -1896,7 +1896,9 @@ class ModuleEngine(ReconcileWorker):
         except OSError as error:
             self._log(f"{name}: could not keep its failure: {error}")
 
-    def _is_present(self, runner, recipe: dict) -> bool:
+    def _is_present(
+        self, runner, recipe: dict, *, is_after_install: bool = False
+    ) -> bool:
         """Whether the software is there, by the method's one presence check.
 
         A module the agent carries is always there; a module whose
@@ -1905,7 +1907,8 @@ class ModuleEngine(ReconcileWorker):
         names; a ``container`` recipe while every image it pins is in
         Containers' Podman, as its runner reads it. A ``builtin`` recipe, and
         a module the state does not name, which comes with no recipe, are
-        judged by the runner's own check.
+        judged by the runner's own check. Right after an install the
+        ``verify`` has the install's time, and a failure is logged.
         """
         method = str(recipe.get("method", "") or "")
         if method == AGENT_METHOD_AGENT:
@@ -1913,10 +1916,12 @@ class ModuleEngine(ReconcileWorker):
         if self._has_uninstalled_mark(runner.name):
             return False
         if method in VERIFIED_METHODS:
-            return self._verify_passes(
-                str(params_of(recipe).get("verify", "") or ""),
-                runner.verify_environment(),
-            )
+            command = str(params_of(recipe).get("verify", "") or "")
+            if is_after_install:
+                return self._verify_installed(
+                    runner.name, command, runner.verify_environment()
+                )
+            return self._verify_passes(command, runner.verify_environment())
         return bool(runner.verify(recipe))
 
     def _verify_passes(self, command: str, environment: "dict | None" = None) -> bool:
@@ -1937,6 +1942,25 @@ class ModuleEngine(ReconcileWorker):
             else:
                 self._verified.pop(command, None)
         return is_passed
+
+    def _verify_installed(
+        self, name: str, command: str, environment: "dict | None"
+    ) -> bool:
+        """Whether a verify command passes right after an install, given the install's time.
+
+        A pass stands for its program file as a report's does; a failure
+        leaves its exit code and its last output in the log.
+        """
+        stamp = program_stamp(command)
+        detail = verify_detail(command, environment)
+        with self._verified_lock:
+            if not detail and stamp is not None:
+                self._verified[command] = stamp
+            else:
+                self._verified.pop(command, None)
+        if detail:
+            self._collect(f"{name}: verify failed: {detail}")
+        return not detail
 
     def _runner_for(self, name: str, recipe: dict):
         """The runner for one module: the one its recipe names, else its own by name.
