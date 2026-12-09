@@ -458,10 +458,10 @@ job `overlay_job`: `connecting` with `stage` `login`, drawn as
 
 ### Configure
 
-**Configure** opens the hub's dialog, the dialog of the AI page's
-**Configure**: its title, the hub's name under it, the parts below, its
-frame lit amber while it differs from what the client holds, and **Save** and
-**Cancel** at its bottom right. Nothing in it acts before **Save**, and a
+**Configure** opens the hub's dialog, in the shape of the AI page's
+**Configure**: its title, `ui.configure`, with the hub's name beside it in
+mono, the parts below, its frame lit amber while it differs from what the
+client holds, and **Cancel** and **Save** at its bottom right. Nothing in it acts before **Save**, and a
 press on the backdrop or Escape closes it as **Cancel** does.
 
 | Part | Holds | Enabled |
@@ -794,10 +794,10 @@ press mounts a mounted share a second time.
 | macOS | the mount folder, in the Finder, through `open` |
 | Windows | the drive letter's root, `<letter>:\`, in File Explorer, through the shell's `ShellExecute` |
 
-**Configure** opens the share's dialog, the dialog of the hub row's
-**Configure**: its title, the share's name under it, the fields, its frame
-lit amber while it differs from what it opened on, and **Save** and
-**Cancel** at its bottom right. For a machine's share it holds the place
+**Configure** opens the share's dialog, in the shape of the hub row's
+**Configure**: its title with the share's name beside it in mono, the
+fields, its frame lit amber while it differs from what it opened on, and
+**Cancel** and **Save** at its bottom right. For a machine's share it holds the place
 alone; for a declared share it also holds a user name (a picker
 over the share's `users`, with typed text accepted) and the password. The
 place takes the system's own shape (`mount_location_shape` in the state
