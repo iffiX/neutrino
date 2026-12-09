@@ -334,6 +334,24 @@ def _clean_apps(value) -> list:
     return apps
 
 
+def _off_network_urls(binding: dict, stored: list, port: int, provider_on: str) -> dict:
+    """The engine of each virtual network that is off, by the hub's address on it."""
+    urls: dict = {}
+    for material in binding.get("overlays") or []:
+        provider = str(material.get("provider", "") or "")
+        host = str(material.get("hub_address", "") or "")
+        if provider == provider_on or provider not in CLIENT_OVERLAY_PATHS or not host:
+            continue
+        bracketed = f"[{host}]" if ":" in host else host
+        url = next(
+            (item for item in stored if urllib.parse.urlsplit(item).hostname == host),
+            f"tcp://{bracketed}:{port}" if port else "",
+        )
+        if url:
+            urls[url] = provider
+    return urls
+
+
 def _no_networks() -> list:
     """No network of this machine is known."""
     return []
@@ -1837,10 +1855,17 @@ class ClientHubSession:
 
         Returns:
             ``[{address, path}]``: :meth:`_all_candidates` less the paths
-            switched off in Configure.
+            switched off in Configure and the virtual networks that are off.
         """
         paths_off = self._details.paths_off()
-        return [c for c in self._all_candidates() if c["path"] not in paths_off]
+        with self._lock:
+            overlay_provider = self._overlay_provider if self._overlay_host else ""
+        return [
+            c
+            for c in self._all_candidates()
+            if c["path"] not in paths_off
+            and (c["path"] not in CLIENT_OVERLAY_PATHS or c["path"] == overlay_provider)
+        ]
 
     def _read_usage(self, now: float) -> None:
         """Count the transport's bytes since the last read, and keep them."""
@@ -1878,7 +1903,9 @@ class ClientHubSession:
 
         Returns:
             ``[{address, path}]``: the hub's address on its virtual network
-            that is on, the hub's name, and the addresses the binding holds.
+            that is on, the hub's name, the addresses the binding holds, and
+            the hub's address on each of its virtual networks that is off,
+            which takes that network's path.
         """
         with self._lock:
             binding = dict(self._binding)
@@ -1890,6 +1917,9 @@ class ClientHubSession:
             port = urllib.parse.urlsplit(gateway_url).port or 0
         except ValueError:
             port = 0
+        off_networks = _off_network_urls(
+            binding, stored, port, overlay_provider if overlay_host else ""
+        )
         candidates: list = []
         if overlay_host and port:
             bracketed = f"[{overlay_host}]" if ":" in overlay_host else overlay_host
@@ -1900,7 +1930,10 @@ class ClientHubSession:
         if name_address:
             candidates.append({"address": name_address, "path": "lan"})
         for url in stored:
-            candidates.append({"address": url, "path": self._path_of(url)})
+            path = off_networks.get(url) or self._path_of(url)
+            candidates.append({"address": url, "path": path})
+        for url, provider in off_networks.items():
+            candidates.append({"address": url, "path": provider})
         kept: list = []
         for candidate in candidates:
             if all(other["address"] != candidate["address"] for other in kept):

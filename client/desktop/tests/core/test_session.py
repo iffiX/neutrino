@@ -68,6 +68,15 @@ PLATFORM = {"os": "linux", "family": "debian", "arch": "amd64"}
 HUB_URL = "tcp://192.168.1.2:8443"
 DIRECT_URL = "tcp://203.0.113.9:8443"
 RELAY_URL = "tcp://192.168.1.2:9443"
+EASYTIER_URL = "tcp://10.0.0.1:8443"
+EASYTIER = {
+    "provider": "easytier",
+    "mode": "manual",
+    "network_name": "home",
+    "network_secret": "s3cret",  # scan: allow
+    "peer": "tcp://203.0.113.7:11010",
+    "hub_address": "10.0.0.1",
+}
 
 
 def wait_for(condition, timeout_s: float = WAIT_S) -> bool:
@@ -377,6 +386,35 @@ def test_a_relay_address_the_binding_keeps_is_ranked_before_any_state(config_pat
     try:
         dial = made.transport.next_command("dial")
         assert {"address": RELAY_URL, "path": "ssh_relay"} in dial["candidates"]
+    finally:
+        made.close()
+
+
+def test_the_hubs_address_on_a_network_that_is_off_is_its_engines_and_not_dialled(
+    config_path,
+):
+    binding = dict(
+        BINDING,
+        gateway_url=HUB_URL,
+        gateway_urls=[HUB_URL, EASYTIER_URL],
+        overlays=[EASYTIER],
+    )
+    bind(config_path, bindings=[binding])
+    made = Harness(enrollment.bindings()[0])
+    try:
+        dial = made.connect()
+        assert EASYTIER_URL not in [item["address"] for item in dial["candidates"]]
+        rows = {row["path"]: row for row in made.session.path_rows()}
+        assert "direct" not in rows
+        assert (rows["easytier"]["address"], rows["easytier"]["result"]) == (
+            "10.0.0.1:8443",
+            "overlay_off",
+        )
+
+        made.session.set_overlay_route("10.0.0.1", "easytier")
+
+        dial = made.transport.next_command("dial")
+        assert {"address": EASYTIER_URL, "path": "easytier"} in dial["candidates"]
     finally:
         made.close()
 
