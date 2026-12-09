@@ -1621,3 +1621,10 @@ desktop share's records, the native file share's record and the instance
 records. The reason: on Windows a replace or a delete of a file another
 thread has open fails with Access is denied, and a report reads these files
 while a task writes them.
+
+A file the agent writes from its own text, a script, a launcher or a
+configuration, holds that text's UTF-8 bytes with the line ends the text
+holds, and is compared as bytes before it is written; a `.cmd` script's text
+holds CRLF itself. The reason: on Windows a write in text mode turned the
+CRLF of a `.cmd` script's text into CR CR LF, and a read in text mode never
+matched it again, so each apply wrote the file anew (R233).
