@@ -15,8 +15,9 @@ when DSH sets none of its name, 401 to DSH's own token query, to
 neither, and passes a request holding the entry's cookie; the gateway's key
 line and provider are written as the account once per change, and taken out
 alone at a switch off and at a retire, the files and folders the agent made
-with them, a failure ending ``dsh_gateway_failed`` with the record kept.
-pnpm's launcher in ``bin``
+with them, a failure ending ``dsh_gateway_failed`` with the record kept;
+each model's keys of the person's reported at a take-out are kept in the
+record alone and handed back at the next write. pnpm's launcher in ``bin``
 runs the module's pnpm with its Node.js, the service's ``PATH`` names it
 after Node's directory and on Windows the Visual C++ runtime's folder after
 it, and an installed module owes the install of an archive not in its
@@ -699,3 +700,43 @@ def test_an_installed_module_owes_the_archives_not_in_its_directory_alone(tmp_pa
     os.unlink(hooks.node)
     assert not hooks.is_install_owed(recipe)
     assert hooks.install_steps(recipe, steps) == steps
+
+
+def test_the_person_s_model_keys_wait_in_the_record_from_a_take_out_to_the_next_write(
+    tmp_path,
+):
+    fields = {"deepseek-flash": {"input": ["text", "image"], "name": "Flash"}}
+
+    def answer(order):
+        if order["provider"] is None:
+            return {
+                path: {"is_present": True, "has_entry": True, "is_changed": True}
+                | ({"model_fields": fields} if "/web/" in path else {})
+                for path in order["files"]
+            }
+        return written_answer(order)
+
+    hooks, entry, _, platform = hooks_for(tmp_path, answer=answer)
+    parsed = config()
+    hooks._settle_gateway(parsed, parsed.instances[0], entry)
+    assert platform.runs[0][2]["model_keys"] == ["id", "contextWindow", "maxTokens"]
+    assert platform.runs[0][2]["kept"] == {}
+    off = config(gateway_key="")
+
+    hooks._settle_gateway(off, off.instances[0], entry)
+
+    web = [path for path in platform.runs[-1][2]["files"] if "/web/" in path][0]
+    held = hooks._records_store().read("ann")
+    assert held["model_fields"] == {web: fields}
+    assert not held["written"]
+    assert hooks._settle_gateway(off, off.instances[0], entry) == []
+    runs = len(platform.runs)
+    hooks.retire(RECORD)
+    assert len(platform.runs) == runs
+
+    hooks._settle_gateway(parsed, parsed.instances[0], entry)
+
+    assert platform.runs[-1][2]["kept"] == {web: fields}
+    held = hooks._records_store().read("ann")
+    assert held["written"]
+    assert held["model_fields"] == {}

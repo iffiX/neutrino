@@ -10,9 +10,10 @@ macOS and Windows, trades a verified token for DSH's own cookie under the
 browser's ``Host``, and keeps that cookie under the entry's name on the
 browser. While the account's AI switch is on, the agent writes the
 gateway's key into ``~/.dsh/.env`` and the ``neutrino`` provider into each
-profile's patch, as the account, the patches with DSH's own YAML library;
-it takes both out again when the switch turns off, the account is disabled
-and at the uninstall, and keeps what it made in a root-only record. The
+profile's patch, as the account, the patches with DSH's own YAML library,
+each model keeping the keys the person gave it; it takes both out again when
+the switch turns off, the account is disabled and at the uninstall, and
+keeps what it made and the person's model keys in a root-only record. The
 service's ``PATH`` names the module's pnpm launcher, and on Windows the
 Visual C++ runtime's DLLs.
 
@@ -78,6 +79,7 @@ from neutrino_agent.modules.dsh.constants import (
     DSH_LAUNCH_LOG_TAIL_BYTES,
     DSH_LAUNCH_TOKEN_PARAMETER,
     DSH_LAUNCHER_DIR_NAME,
+    DSH_MODEL_KEYS,
     DSH_NAME,
     DSH_PACKAGE_PARTS,
     DSH_PATCH_FILE_NAME,
@@ -118,8 +120,9 @@ from neutrino_agent.modules.shared.subprocess_run import bounded_detail
 from neutrino_agent.modules.shared.windows_acl import leave_to_system
 
 # The fields one account's gateway record holds: what was last written, the
-# files, entries and folders the agent made, and on Windows the login the
-# take-out runs with.
+# files, entries and folders the agent made, on Windows the login the
+# take-out runs with, and the person's model keys a take-out took out of each
+# file, which the next write puts back.
 GATEWAY_RECORD_FIELDS = (
     "account",
     "password",
@@ -128,6 +131,7 @@ GATEWAY_RECORD_FIELDS = (
     "made_files",
     "entries_made",
     "made_dirs",
+    "model_fields",
 )
 # What a service's PATH holds after Node's directory.
 ACCOUNT_PATH_PARTS = (".local/bin", "bin")
@@ -271,6 +275,25 @@ def version_key(version: str) -> tuple:
     if not pre:
         return numbers, 1, ()
     return numbers, 0, tuple(int(part) for part in re.findall(r"\d+", pre))
+
+
+def _with_model_fields(held, found: dict) -> dict:
+    """The person's model keys a record keeps, with what a take-out reported over them.
+
+    Args:
+        held: The record's ``model_fields``, by file and model.
+        found: What the patch script reported per file.
+
+    Returns:
+        By file, each model's keys; a file the script reported keys of takes
+        them in place of the held ones.
+    """
+    fields = dict(held) if isinstance(held, dict) else {}
+    for path, result in found.items():
+        reported = result.get("model_fields") if isinstance(result, dict) else None
+        if isinstance(reported, dict) and reported:
+            fields[path] = reported
+    return fields
 
 
 def _normal_path(path: str) -> str:
@@ -665,7 +688,7 @@ class DshHooks(CloudcliHooks):
         """
         account = str(record.get("account", "") or "")
         held = self._records_store().read(account)
-        if not held:
+        if not held.get("written"):
             return
         try:
             entry = self.machine.lookup_account(account)
@@ -747,7 +770,7 @@ class DshHooks(CloudcliHooks):
         store = self._records_store()
         held = store.read(account)
         if not instance.gateway_key:
-            if not held:
+            if not held.get("written"):
                 return []
             self._take_out(account, entry, instance.password, held)
             return [f"took the gateway out of {account}'s DSH settings"]
@@ -757,13 +780,14 @@ class DshHooks(CloudcliHooks):
             parsed.models,
             parsed.context_lengths,
         )
-        if held and held.get("written") == wanted:
+        if held.get("written") == wanted:
             if self._os_name == "windows" and held.get("password") != instance.password:
                 store.write({**held, "password": instance.password})
             return []
         files = self._files(account, instance.password)
         home = self._home_paths(entry.home)
-        if not held:
+        if not held.get("written"):
+            kept = dict(held.get("model_fields") or {})
             present = set(
                 files.existing(
                     [home["dsh"], home["profiles"], home["env"]]
@@ -781,6 +805,7 @@ class DshHooks(CloudcliHooks):
                     for path in [home["dsh"], home["profiles"]] + home["dirs"]
                     if path not in present
                 ],
+                "model_fields": kept,
             }
         self._make_dir(files, home["dsh"], account)
         text = self._read_text(files, home["env"], account)
@@ -805,6 +830,11 @@ class DshHooks(CloudcliHooks):
                 "password": instance.password if self._os_name == "windows" else "",
                 "written": wanted,
                 "entries_made": entries_made,
+                "model_fields": (
+                    {}
+                    if wanted_provider is not None
+                    else _with_model_fields(held.get("model_fields"), found)
+                ),
             }
         )
         return [f"wrote the gateway into {account}'s DSH settings"]
@@ -812,7 +842,7 @@ class DshHooks(CloudcliHooks):
     def _take_out(
         self, account: str, entry: AccountEntry, password: str, held: dict
     ) -> None:
-        """Take the key's line and the provider out of the account's files, the files and folders the agent made with them once empty, then forget the record.
+        """Take the key's line and the provider out of the account's files, the files and folders the agent made with them once empty, then forget the record but the person's model keys.
 
         Raises:
             ModuleApplyError: ``dsh_gateway_failed {account, detail}``.
@@ -826,14 +856,18 @@ class DshHooks(CloudcliHooks):
                 self._remove(files, home["env"], account)
             elif kept != text:
                 self._write_text(files, home["env"], kept, account)
-        self._patch(account, entry, password, home["patches"], None, held)
+        found = self._patch(account, entry, password, home["patches"], None, held)
+        fields = _with_model_fields(held.get("model_fields"), found)
         made = [str(path) for path in held.get("made_dirs") or []]
         try:
             for path in sorted(made, key=len, reverse=True):
                 files.remove_empty_dirs([path])
         except (OSError, ModuleApplyError, PlatformUnsupportedError) as error:
             self._log(f"{self.name}: {account}'s empty DSH folders stay: {error}")
-        self._records_store().remove(account)
+        if fields:
+            self._records_store().write({"account": account, "model_fields": fields})
+        else:
+            self._records_store().remove(account)
         self._log(f"{self.name}: took the gateway out of {account}'s DSH settings")
 
     def _patch(
@@ -860,6 +894,8 @@ class DshHooks(CloudcliHooks):
             "require_from": self._join(prefix, *DSH_PACKAGE_PARTS, "package.json"),
             "files": list(paths),
             "provider": wanted_provider,
+            "model_keys": list(DSH_MODEL_KEYS),
+            "kept": dict(held.get("model_fields") or {}),
             "entries_made": dict(held.get("entries_made") or {}),
             "made_files": list(held.get("made_files") or []),
         }

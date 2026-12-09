@@ -70,6 +70,9 @@ DSH_PROVIDER = {
     "compat": {"supportsDeveloperRole": False, "maxTokensField": "max_tokens"},
 }
 DSH_GATEWAY_PATH = "/v1"
+# The keys of a model the agent writes into the provider; every other key a
+# model holds is the person's.
+DSH_MODEL_KEYS = ("id", "contextWindow", "maxTokens")
 # The script that edits the patch files with DSH's own YAML library, written
 # beside ``node`` in the module's directory, and how long one run may take.
 DSH_PATCH_SCRIPT_NAME = "patch.mjs"
@@ -106,14 +109,17 @@ DSH_RECORD_FIELDS = (
 DSH_FORWARDER_FIELDS = DSH_RECORD_FIELDS[:-1]
 
 # The script ``patch.mjs``: it reads its order as JSON on standard input,
-# ``{require_from, files, provider, entries_made, made_files}``, edits each file with the
-# ``yaml`` package Node.js resolves from ``require_from``, and prints JSON of
-# what it found and did per file. With a provider it puts it under
-# ``config.providers.neutrino`` of the entry ``llm-pi-ai``, adding the entry
-# and the file where there is none; with none it takes the provider out, and
-# the entry and the file too where it made them and they hold nothing else:
-# ``made_files`` names the files the agent made, ``entries_made`` each file
-# whose entry it made.
+# ``{require_from, files, provider, model_keys, kept, entries_made,
+# made_files}``, edits each file with the ``yaml`` package Node.js resolves
+# from ``require_from``, and prints JSON of what it found and did per file.
+# With a provider it puts it under ``config.providers.neutrino`` of the entry
+# ``llm-pi-ai``, adding the entry and the file where there is none; each of
+# its models keeps every key outside ``model_keys`` that the model held in
+# the file, or that ``kept`` names for the file and the model. With none it
+# takes the provider out and reports each model's keys outside
+# ``model_keys`` as ``model_fields``, and takes the entry and the file out
+# too where it made them and they hold nothing else: ``made_files`` names the
+# files the agent made, ``entries_made`` each file whose entry it made.
 DSH_PATCH_SCRIPT = r"""import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -122,6 +128,7 @@ const order = JSON.parse(fs.readFileSync(0, 'utf8'));
 const YAML = createRequire(order.require_from)('yaml');
 const ENTRY = 'llm-pi-ai';
 const PROVIDER = ['config', 'providers', 'neutrino'];
+const MODEL_KEYS = order.model_keys || [];
 const result = {};
 
 function entryOf(doc) {
@@ -135,6 +142,19 @@ function isEmpty(node) {
   return node === undefined || node === null || (YAML.isCollection(node) && node.items.length === 0);
 }
 
+function modelFields(doc, entry) {
+  const provider = (((doc.toJS() || [])[doc.contents.items.indexOf(entry)] || {}).config || {}).providers || {};
+  const models = (provider.neutrino || {}).models;
+  const fields = {};
+  for (const model of Array.isArray(models) ? models : []) {
+    if (!model || typeof model !== 'object' || typeof model.id !== 'string') continue;
+    const own = {};
+    for (const [key, value] of Object.entries(model)) if (!MODEL_KEYS.includes(key)) own[key] = value;
+    if (Object.keys(own).length) fields[model.id] = own;
+  }
+  return fields;
+}
+
 for (const file of order.files) {
   const isPresent = fs.existsSync(file);
   const text = isPresent ? fs.readFileSync(file, 'utf8') : '';
@@ -143,13 +163,18 @@ for (const file of order.files) {
   if (!YAML.isSeq(doc.contents)) throw new Error(file + ': the patch is not a list');
   let entry = entryOf(doc);
   const hadEntry = entry !== null;
+  let found = {};
   if (order.provider) {
     if (!entry) {
       entry = doc.createNode({ id: ENTRY });
       doc.contents.add(entry);
     }
-    entry.setIn(PROVIDER, doc.createNode(order.provider));
+    const held = modelFields(doc, entry);
+    const kept = (order.kept || {})[file] || {};
+    const models = order.provider.models.map((model) => ({ ...model, ...(kept[model.id] || {}), ...(held[model.id] || {}) }));
+    entry.setIn(PROVIDER, doc.createNode({ ...order.provider, models }));
   } else if (entry && entry.hasIn(PROVIDER)) {
+    found = modelFields(doc, entry);
     entry.deleteIn(PROVIDER);
     if (isEmpty(entry.getIn(['config', 'providers'], true))) entry.deleteIn(['config', 'providers']);
     if (isEmpty(entry.get('config', true))) entry.delete('config');
@@ -167,7 +192,7 @@ for (const file of order.files) {
   }
   if (!order.provider && (order.made_files || []).includes(file) && doc.contents.items.length === 0) {
     fs.rmSync(file, { force: true });
-    result[file] = { is_present: isPresent, has_entry: hadEntry, is_changed: true, is_removed: true };
+    result[file] = { is_present: isPresent, has_entry: hadEntry, is_changed: true, is_removed: true, model_fields: found };
     continue;
   }
   if (out !== text) {
@@ -175,7 +200,7 @@ for (const file of order.files) {
     fs.writeFileSync(file + '.new', out, { mode: 0o600 });
     fs.renameSync(file + '.new', file);
   }
-  result[file] = { is_present: isPresent, has_entry: hadEntry, is_changed: out !== text };
+  result[file] = { is_present: isPresent, has_entry: hadEntry, is_changed: out !== text, model_fields: found };
 }
 process.stdout.write(JSON.stringify(result));
 """
