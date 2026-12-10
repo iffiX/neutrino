@@ -127,6 +127,15 @@ tag builds everything.
 - **minor**: a feature.
 - **patch**: fixes only.
 
+The version is set before the tag, in one commit `Packaging: every package
+is <version>.` that changes its four lines: `version` in
+`hub/pyproject.toml`, `agent/pyproject.toml` and
+`client/desktop/pyproject.toml`, and `neutrinoVersion` in
+`client/android/gradle.properties`; the iOS build reads the hub's. The tag
+goes on that commit or a later one. The release workflow's first job,
+`version`, stops every other job when the four lines differ, and on a tag
+when the tag is not `v` and that version.
+
 The protocol number binds the tag one way. A change to `PROTOCOL` requires a
 new minor before 1.0 and a new major after it; a new minor or major can keep
 the number; a patch never changes `PROTOCOL`
