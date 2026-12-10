@@ -1,9 +1,10 @@
-"""Which nhub commands demand root, and how the refusal reads."""
+"""Which nhub commands demand root, the refusal, and what the entry hides."""
 
 import io
 import os
 import sys
 import types
+import warnings
 
 import neutrino_hub.cli.entry as entry
 import neutrino_hub.utils.constants as constants
@@ -89,3 +90,22 @@ def test_other_systems_keep_their_streams(monkeypatch):
     entry.main()
 
     assert stream.encoding == "cp1252"
+
+
+def test_the_dsa_warning_of_asyncssh_is_not_shown(monkeypatch):
+    monkeypatch.setattr(entry.sys, "argv", ["nhub"])
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        entry.main()
+        warnings.warn_explicit(
+            "DSA is deprecated and support will be removed in a future release.",
+            UserWarning,
+            "misc.py",
+            32,
+            module="asyncssh.crypto.misc",
+        )
+        warnings.warn_explicit(
+            "DSA is deprecated", UserWarning, "other.py", 1, module="other"
+        )
+
+    assert [str(warning.message) for warning in caught] == ["DSA is deprecated"]

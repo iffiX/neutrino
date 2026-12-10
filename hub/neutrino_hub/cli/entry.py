@@ -9,6 +9,7 @@ The shape is settled in [../../../docs/reference/nhub.md](../../../docs/referenc
 import argparse
 import shlex
 import sys
+import warnings
 
 from neutrino_hub import HUB_VERSION
 from neutrino_hub.cli import dev_root
@@ -21,6 +22,8 @@ from neutrino_hub.platforms.detect import hub_os
 # imports.
 # What a shell reports for a command somebody interrupted.
 STOPPED_STATUS = 130
+# The start of the warning cryptography gives when asyncssh names DSA on import.
+ASYNCSSH_DSA_WARNING = "DSA is deprecated"
 
 COMMANDS = {
     "setup": ("neutrino_hub.cli.setup", "Set this gateway up, once"),
@@ -86,6 +89,7 @@ def main() -> int:
         The subcommand's exit status.
     """
     _write_utf8_on_windows()
+    warnings.filterwarnings("ignore", message=ASYNCSSH_DSA_WARNING, module="asyncssh")
     parser = argparse.ArgumentParser(prog="nhub", description=__doc__.splitlines()[0])
     parser.add_argument("--version", action="version", version=HUB_VERSION)
     parser.add_argument(
