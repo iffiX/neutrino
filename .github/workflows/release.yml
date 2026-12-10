@@ -36,12 +36,40 @@ env:
   RELEASE_SITES: ${{ startsWith(github.ref, 'refs/tags/') && '--release-sites' || '' }}
 
 jobs:
+  # The tag and every package name one version: `version` in the three
+  # pyproject.toml and neutrinoVersion in the Android app's gradle.properties,
+  # which the iOS build reads off the hub's. Every job waits for it.
+  version:
+    name: one version in the tag and every package
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare the tag with the four version lines
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' hub/pyproject.toml)
+          for file in agent/pyproject.toml client/desktop/pyproject.toml; do
+            if [ "$(sed -n 's/^version = "\(.*\)"$/\1/p' "$file")" != "$version" ]; then
+              echo "$file names another version than hub/pyproject.toml's $version"
+              exit 1
+            fi
+          done
+          if [ "$(sed -n 's/^neutrinoVersion=//p' client/android/gradle.properties)" != "$version" ]; then
+            echo "client/android/gradle.properties names another version than hub/pyproject.toml's $version"
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "the tag $GITHUB_REF_NAME is not v$version, the version every package names"
+            exit 1
+          fi
+          echo "every package is $version"
+
   # The two Go programs of every target, built once: neutrino_transport from
   # transport/ and neutrino_ssh_server from agent/sshserver/, static, with
   # the version stamped. Every package job of a target downloads its
   # go_<target> artifact into dist/go/<target>/ and carries the same files.
   go_programs:
     name: Go programs (${{ matrix.target }})
+    needs: [version]
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -76,6 +104,7 @@ jobs:
   # archive's digest, and the draft collects them as release files.
   cc_switch_headless:
     name: cc-switch-headless (${{ matrix.target }})
+    needs: [version]
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -701,6 +730,7 @@ jobs:
   # test_client_android_x86_64 for emulator tests, never a release file.
   client_android:
     name: client .apk (Android)
+    needs: [version]
     runs-on: ubuntu-24.04
     env:
       # The release certificate's SHA-256, as apksigner prints it.
@@ -802,6 +832,7 @@ jobs:
   # The iOS app, unsigned: each person signs their own copy.
   client_ios:
     name: client .ipa (iOS)
+    needs: [version]
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
@@ -857,6 +888,7 @@ jobs:
   # sites.
   sources:
     name: source archive and install scripts
+    needs: [version]
     if: inputs.editions != 'cn'
     runs-on: ubuntu-24.04
     steps:
@@ -882,6 +914,7 @@ jobs:
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     needs:
       [
+        version,
         cc_switch_headless,
         hub,
         hub_macos,
@@ -986,6 +1019,7 @@ jobs:
   # install-cn.ps1. Every cn job below unpacks the tree and builds inside it.
   sources_cn:
     name: mainland source tree and install scripts
+    needs: [version]
     if: inputs.editions != 'intl'
     runs-on: ubuntu-24.04
     steps:
