@@ -1375,10 +1375,10 @@ def test_a_hub_row_draws_its_word_its_network_line_and_its_controls_in_order():
     controls = [
         row.index(control)
         for control in (
-            "panelButton(hub)",
-            "t('ui.reconnect')",
             "detailsButton(hub)",
             "configButton(hub)",
+            "panelButton(hub)",
+            "t('ui.reconnect')",
             "actions.push(leaveButton(hub));",
         )
     ]
@@ -1655,6 +1655,8 @@ def run_hub_row(hub: dict) -> dict:
             "const hubName = (hub) => hub.hub_name;",
             "const hubWord = () => 'connected';",
             "const rowElement = (options) => options;",
+            "const send = () => {};",
+            "const document = {createElement: () => ({name: 'reconnect'})};",
             body_of("hubTags"),
             body_of("hubRow"),
             "const row = hubRow(" + json.dumps(hub) + ");",
@@ -1871,10 +1873,20 @@ def test_a_hub_that_publishes_a_network_draws_its_line_and_no_button():
     assert row["actions"] == ["details", "configure", "leave"]
 
 
-def test_a_hub_that_allows_the_panel_offers_it_first():
+def test_a_hub_that_allows_the_panel_offers_it_after_configure():
     row = run_hub_row(dict(HUB_ROW, is_panel_allowed=True, overlay={"networks": []}))
 
-    assert row["actions"] == ["panel", "details", "configure", "leave"]
+    assert row["actions"] == ["details", "configure", "panel", "leave"]
+
+
+def test_a_replaced_hub_offers_reconnect_before_leave():
+    replaced = dict(
+        HUB_ROW, connection="replaced", is_panel_allowed=True, overlay={"networks": []}
+    )
+
+    row = run_hub_row(replaced)
+
+    assert row["actions"] == ["details", "configure", "panel", "reconnect", "leave"]
 
 
 def test_a_disabled_hub_with_no_network_still_says_it_is_switched_off():
@@ -3667,7 +3679,7 @@ def test_an_app_row_names_its_machine_its_source_and_every_local_address():
         "127.0.0.1:27001",
         "127.0.0.1:25053/udp",
     ]
-    assert row["actions"] == [["Use", False, ""], ["Configure", False, "bordered"]]
+    assert row["actions"] == [["Configure", False, "bordered"], ["Use", False, ""]]
     assert (row["tone"], row["word"], row["reason"]) == ("ok", "", "")
 
 
@@ -3714,8 +3726,8 @@ def test_an_app_in_use_with_no_page_has_no_open():
     row = run_app_row(dict(GITEA, is_in_use=True), [GITEA_SSH])
 
     assert row["actions"] == [
-        ["Stop", False, "danger"],
         ["Configure", True, "bordered"],
+        ["Stop", False, "danger"],
     ]
 
 
@@ -3745,9 +3757,9 @@ def test_an_app_in_use_offers_stop_in_uses_place_open_and_holds_its_ports():
     row = run_app_row(dict(GITEA, is_in_use=True), [GITEA_WEB, GITEA_SSH])
 
     assert row["actions"] == [
-        ["Stop", False, "danger"],
         ["Configure", True, "bordered"],
         ["Open", False, ""],
+        ["Stop", False, "danger"],
     ]
     assert row["reason"] == ""
 
@@ -3757,18 +3769,18 @@ def test_an_app_job_is_its_buttons_indicator():
 
     assert row["word"] == "Opening…"
     assert row["tone"] == "pulse"
-    assert row["actions"][0] == ["Opening…", True, ""]
-    assert row["actions"][1][1] is True
+    assert row["actions"][1] == ["Opening…", True, ""]
+    assert row["actions"][0][1] is True
     assert len(row["actions"]) == 2
 
     opening = run_app_row(dict(GITEA, job="opening", is_in_use=True), [GITEA_WEB])
-    assert opening["actions"][0] == ["Stop", False, "danger"]
-    assert opening["actions"][2] == ["Opening…", True, ""]
+    assert opening["actions"][2] == ["Stop", False, "danger"]
+    assert opening["actions"][1] == ["Opening…", True, ""]
 
     stopping = run_app_row(
         dict(GITEA, job="disconnecting", is_in_use=True), [GITEA_WEB]
     )
-    assert stopping["actions"][0] == ["Disconnecting…", True, "danger"]
+    assert stopping["actions"][2] == ["Disconnecting…", True, "danger"]
 
 
 def test_an_unhealthy_entry_says_so_on_its_line_and_use_waits_for_one_healthy():
@@ -3776,10 +3788,10 @@ def test_an_unhealthy_entry_says_so_on_its_line_and_use_waits_for_one_healthy():
 
     row = run_app_row(GITEA, [GITEA_WEB, sick])
     assert row["lines"][1] == "127.0.0.1:27001 · Not reachable now"
-    assert row["actions"][0][1] is False
+    assert row["actions"][-1][:2] == ["Use", False]
 
     row = run_app_row(GITEA, [dict(GITEA_WEB, is_healthy=False), sick])
-    assert row["actions"][0][1] is True
+    assert row["actions"][-1][:2] == ["Use", True]
     assert row["reason"] == EN_WORDS["ui.reason.unhealthy"]
     assert row["tone"] == "wait"
 
@@ -3787,7 +3799,7 @@ def test_an_unhealthy_entry_says_so_on_its_line_and_use_waits_for_one_healthy():
 def test_empty_health_leaves_use_enabled():
     row = run_app_row(GITEA, [dict(GITEA_WEB, is_healthy=None)])
 
-    assert row["actions"][0][1] is False
+    assert row["actions"][-1][:2] == ["Use", False]
     assert row["tone"] == "ok"
 
 
@@ -3971,28 +3983,28 @@ MEDIA_MOUNTED = {
 OPEN_MEDIA = ["file", {"action": "open", "hub_id": "h1", "record_id": "r1"}]
 
 
-def test_an_unmounted_share_offers_mount_then_configure_and_no_open():
+def test_an_unmounted_share_offers_configure_then_mount_and_no_open():
     row = run_file_row(MEDIA, [])
 
     assert [action[:3] for action in row["actions"]] == [
-        ["Mount", False, ""],
         ["Configure", False, "bordered"],
+        ["Mount", False, ""],
     ]
 
     detached = dict(MEDIA_MOUNTED, is_attached=False, state="detached")
     row = run_file_row(MEDIA, [detached])
-    assert [action[0] for action in row["actions"]] == ["Mount", "Configure"]
+    assert [action[0] for action in row["actions"]] == ["Configure", "Mount"]
 
 
-def test_a_mounted_share_offers_unmount_configure_then_open():
+def test_a_mounted_share_offers_configure_open_then_unmount():
     row = run_file_row(MEDIA, [MEDIA_MOUNTED])
 
     assert [action[:3] for action in row["actions"]] == [
-        ["Unmount", False, "danger"],
         ["Configure", False, "bordered"],
         ["Open", False, ""],
+        ["Unmount", False, "danger"],
     ]
-    assert row["actions"][2][3] == OPEN_MEDIA
+    assert row["actions"][1][3] == OPEN_MEDIA
     assert row["reason"] == ""
 
 
@@ -4000,15 +4012,15 @@ def test_open_waits_for_the_mount_and_is_held_while_the_row_works():
     mounting = dict(MEDIA_MOUNTED, is_attached=False, state="mounting")
     row = run_file_row(MEDIA, [mounting])
     assert [action[:2] for action in row["actions"]] == [
-        ["Mounting…", True],
         ["Configure", False],
+        ["Mounting…", True],
     ]
 
     row = run_file_row(dict(MEDIA, job="unmounting"), [MEDIA_MOUNTED])
     assert [action[:3] for action in row["actions"]] == [
-        ["Unmounting…", True, "danger"],
         ["Configure", True, "bordered"],
         ["Open", True, ""],
+        ["Unmounting…", True, "danger"],
     ]
 
     refreshing = dict(HUB_ROW, jobs={"is_refreshing": True})
@@ -4026,11 +4038,11 @@ def test_a_mounted_row_keeps_its_buttons_whatever_configure_holds(is_sent):
     row = run_file_row(MEDIA, [MEDIA_MOUNTED], staged=staged)
 
     assert [action[:3] for action in row["actions"]] == [
-        ["Unmount", False, "danger"],
         ["Configure", False, "bordered"],
         ["Open", False, ""],
+        ["Unmount", False, "danger"],
     ]
-    assert row["actions"][0][3] == UNMOUNT_MEDIA
+    assert row["actions"][2][3] == UNMOUNT_MEDIA
 
 
 def test_a_declared_shares_saved_stage_never_holds_its_unmount():
@@ -4039,7 +4051,7 @@ def test_a_declared_shares_saved_stage_never_holds_its_unmount():
 
     row = run_file_row(declared, [MEDIA_MOUNTED], staged=staged)
 
-    assert row["actions"][0][:3] == ["Unmount", False, "danger"]
+    assert row["actions"][-1][:3] == ["Unmount", False, "danger"]
 
 
 def test_the_next_mount_takes_the_place_configure_saved():
@@ -4048,8 +4060,8 @@ def test_the_next_mount_takes_the_place_configure_saved():
 
     row = run_file_row(MEDIA, [detached], staged=staged)
 
-    assert [action[0] for action in row["actions"]] == ["Mount", "Configure"]
-    assert row["actions"][0][3] == [
+    assert [action[0] for action in row["actions"]] == ["Configure", "Mount"]
+    assert row["actions"][1][3] == [
         "file",
         {
             "action": "mount",

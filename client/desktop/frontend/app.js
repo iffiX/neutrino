@@ -830,9 +830,9 @@ function hubTags(hub) {
 }
 
 // One hub: its name, its state word or its tags, its address, the AI
-// marker, its virtual network's line, the error line; and Panel, Reconnect
-// while replaced, Details, Configure and Leave. A hub that publishes no
-// virtual network has no network line.
+// marker, its virtual network's line, the error line; and Details,
+// Configure, Panel, Reconnect while replaced, and Leave. A hub that
+// publishes no virtual network has no network line.
 function hubRow(hub) {
   const jobs = hub.jobs || {};
   const software = hub.software ? ' · ' + t('ui.hub_software', { software: hub.software }) : '';
@@ -860,7 +860,7 @@ function hubRow(hub) {
       actions: [leaveButton(hub)],
     });
   }
-  const actions = [];
+  const actions = [detailsButton(hub), configButton(hub)];
   if (hub.is_panel_allowed) actions.push(panelButton(hub));
   if (hub.connection === 'replaced') {
     const reconnect = document.createElement('button');
@@ -869,8 +869,6 @@ function hubRow(hub) {
     reconnect.onclick = () => send('/api/session/start', { hub_id: hubKey(hub) });
     actions.push(reconnect);
   }
-  actions.push(detailsButton(hub));
-  actions.push(configButton(hub));
   actions.push(leaveButton(hub));
   const tags = hubTags(hub);
   return rowElement({
@@ -2485,21 +2483,21 @@ function entryLine(app, entry) {
 }
 
 // An app: its title, the machine and its source, one mono line per entry;
-// Use and Configure, or while it is in use Stop in Use's place, Configure,
-// and Open for an app with a page.
+// Configure and Use, or while it is in use Configure, Open for an app with a
+// page, and Stop in Use's place.
 function appRow(state, hub, app) {
   const entries = appEntries(state, app);
   const work = appWork(hub, app);
   const isFree = !work && hub.connection !== 'disabled';
   const isInUse = !!app.is_in_use || app.job === 'disconnecting';
-  let first;
+  let use;
   if (isInUse) {
-    first = stopButton(app);
+    use = stopButton(app);
   } else {
-    first = jobButton(t('ui.app.use'), app.job === 'opening' ? 'opening' : '');
+    use = jobButton(t('ui.app.use'), app.job === 'opening' ? 'opening' : '');
     if (app.job !== 'opening') {
-      first.disabled = !isFree || entries.length === 0 || isAppUnhealthy(entries);
-      first.onclick = () => send('/api/app/use', { hub_id: app.hub_id, app_id: app.id });
+      use.disabled = !isFree || entries.length === 0 || isAppUnhealthy(entries);
+      use.onclick = () => send('/api/app/use', { hub_id: app.hub_id, app_id: app.id });
     }
   }
   const configure = document.createElement('button');
@@ -2508,7 +2506,7 @@ function appRow(state, hub, app) {
   configure.textContent = t('ui.app.configure');
   configure.disabled = !isFree || !!app.is_in_use || entries.length === 0;
   configure.onclick = () => openAppPortDialog(app, entries);
-  const actions = [first, configure];
+  const actions = [configure];
   if (isInUse && entries.some(isPageEntry)) {
     const isOpening = app.job === 'opening';
     const open = jobButton(t('ui.app.open'), isOpening ? 'opening' : '');
@@ -2518,6 +2516,7 @@ function appRow(state, hub, app) {
     }
     actions.push(open);
   }
+  actions.push(use);
   return rowElement({
     tone: appTone(hub, app, entries),
     title: app.title,
@@ -2525,7 +2524,7 @@ function appRow(state, hub, app) {
     provider: appProviderLine(hub, app, entries),
     extras: entries.map((entry) => entryLine(app, entry)),
     error: wordError(app.last_error),
-    reason: appReason(hub, app, entries, first),
+    reason: appReason(hub, app, entries, use),
     actions: actions,
   });
 }
@@ -2547,10 +2546,10 @@ function stopButton(app) {
 
 // Why Use cannot act, empty while it can, while the app is in use or while
 // work runs; Configure is disabled while the app is in use with no line.
-function appReason(hub, app, entries, first) {
+function appReason(hub, app, entries, use) {
   if (appWork(hub, app)) return '';
   if (hub.connection === 'disabled') return t('ui.reason.disabled');
-  if (!app.is_in_use && first.disabled && isAppUnhealthy(entries)) return t('ui.reason.unhealthy');
+  if (!app.is_in_use && use.disabled && isAppUnhealthy(entries)) return t('ui.reason.unhealthy');
   return '';
 }
 
@@ -3743,7 +3742,7 @@ function base64Bytes(encoded) {
   return bytes;
 }
 
-// --- the Files page: Mount or Unmount, Configure, and Open once mounted ---
+// --- the Files page: Configure, Open once mounted, and Mount or Unmount ---
 
 // A form staged for an entry no hub carries any more is gone.
 function dropStaleFileStages(state) {
@@ -3797,8 +3796,9 @@ function drawFileEntry(card, state, hub, entry) {
       extras.push(noteLine(t('ui.mount_finder', { server: each.server || LOOPBACK_SERVER })));
     }
   }
-  const actions = [mount, config];
+  const actions = [config];
   if (record && record.is_attached) actions.push(openFolderButton(hub, entry, record));
+  actions.push(mount);
   card.appendChild(entryRow(hub, entry,
     '//' + (payload.host || '') + '/' + (payload.share || ''),
     '', actions, mountReason(hub, entry, record, mount), extras,
@@ -3832,7 +3832,7 @@ function mountReason(hub, entry, record, mount) {
     || (entry.is_declared ? t('ui.reason.mount_user') : '');
 }
 
-// The record's button, before Configure: Mount, its job while it mounts,
+// The record's button, after Configure: Mount, its job while it mounts,
 // Unmount once mounted whatever the stage holds, its job while it unmounts.
 // A machine's share mounts at the first press at its default place; a stage
 // wins over a record not mounted: what it holds is sent as a fresh mount,
