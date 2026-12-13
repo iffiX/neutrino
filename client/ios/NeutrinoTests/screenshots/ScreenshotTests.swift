@@ -106,6 +106,50 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    func testTheFourButtonLooksDisabledArmedAndCommittingInBothThemes() throws {
+        let directory = try directory()
+        let screen = try screenSize()
+        for (name, palette) in [("buttons_light", NeutrinoPalette.light), ("buttons_dark", NeutrinoPalette.dark)] {
+            let page = SurfaceCard(isDirty: true) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 8) {
+                        NeutrinoButton(label: words.word("ui.hub_details")) {}
+                        NeutrinoButton(label: words.word("ui.configure"), isEnabled: false) {}
+                        NeutrinoButton(label: words.word("ui.hub_panel"), tier: .primary) {}
+                    }
+                    HStack(spacing: 8) {
+                        NeutrinoButton(label: words.word("ui.app.open"), tier: .primary, isEnabled: false) {}
+                        NeutrinoButton(label: words.word("ui.job.opening"), tier: .primary, isBusy: true) {}
+                        NeutrinoButton(label: words.word("ui.app.stop"), tier: .danger) {}
+                    }
+                    HStack(spacing: 8) {
+                        NeutrinoButton(label: words.word("ui.app.stop"), tier: .danger, isEnabled: false) {}
+                        NeutrinoButton(label: words.word("ui.leave_armed"), tier: .danger, isArmed: true) {}
+                    }
+                    HStack(spacing: 8) {
+                        Spacer()
+                        NeutrinoButton(label: words.word("ui.cancel"), tier: .ghost) {}
+                        NeutrinoButton(label: words.word("ui.save"), tier: .primary, isCommit: true) {}
+                    }
+                    HStack(spacing: 8) {
+                        Spacer()
+                        NeutrinoButton(label: words.word("ui.cancel"), tier: .ghost, isEnabled: false) {}
+                        NeutrinoButton(
+                            label: words.word("ui.save"), tier: .primary, isEnabled: false, isCommit: true
+                        ) {}
+                    }
+                }
+                .padding(16)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(palette.bg.ignoresSafeArea())
+            .environment(\.palette, palette)
+            let shown = try show(UIHostingController(rootView: page), palette.isDark ? .dark : .light, size: screen)
+            try save(shown, name, in: directory)
+        }
+    }
+
     func testTheShareLoginSheetWithSeveralUsersInBothThemes() throws {
         let directory = try directory()
         let screen = try screenSize()
