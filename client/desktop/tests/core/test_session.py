@@ -1274,3 +1274,35 @@ def test_the_transports_byte_counts_are_counted_and_kept(config_path):
         )
     finally:
         made.close()
+
+
+def test_the_first_usage_read_is_kept_on_a_machine_just_started(config_path):
+    bind(config_path, url=HUB_URL)
+    usage = {
+        "session_up_bytes": 10,
+        "session_down_bytes": 20,
+        "streams": [
+            {"kind": "shell", "id": "", "path": "lan", "is_panel": False, "up": 5}
+        ],
+    }
+    answers = [usage]
+    made = Harness(
+        dict(BINDING, gateway_url=HUB_URL),
+        answers={
+            "usage": lambda line: (
+                answers.pop() if answers else dict(usage, streams=[])
+            )
+        },
+        clock=lambda: 5.0,
+    )
+    try:
+        made.connect()
+
+        assert wait_for(
+            lambda: (enrollment.load_config()["bindings"][0].get("usage") or {}).get(
+                "features"
+            )
+            == {"terminals": 5}
+        )
+    finally:
+        made.close()

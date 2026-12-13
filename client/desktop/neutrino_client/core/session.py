@@ -489,7 +489,7 @@ class ClientHubSession:
         # counts and the last write of today's counts.
         self._details = HubDetails(binding=binding, wall_clock=wall_clock)
         self._next_usage_at = 0.0
-        self._usage_saved_at = 0.0
+        self._usage_saved_at: "float | None" = None
         # The performance test, and the code that ended the last one early.
         self._test = HubPathTest(
             command=transport.command,
@@ -1882,7 +1882,8 @@ class ClientHubSession:
             return
         if self._details.take_usage(answer, entries, apps):
             self._on_change()
-        if now - self._usage_saved_at >= CLIENT_USAGE_SAVE_INTERVAL_S:
+        saved_at = self._usage_saved_at
+        if saved_at is None or now - saved_at >= CLIENT_USAGE_SAVE_INTERVAL_S:
             self._save_usage(now)
 
     def _save_usage(self, now: float) -> None:
