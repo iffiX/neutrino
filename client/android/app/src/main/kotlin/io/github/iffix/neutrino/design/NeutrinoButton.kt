@@ -69,7 +69,7 @@ fun NeutrinoButton(
     if (isWide) shaped = shaped.fillMaxWidth()
     Row(
         modifier = shaped
-            .alpha(if (isEnabled || isBusy) 1f else 0.4f)
+            .alpha(if (isEnabled) 1f else 0.4f)
             .clip(shape)
             .background(background)
             .border(1.dp, border, shape)
