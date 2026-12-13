@@ -43,6 +43,7 @@ import io.github.iffix.neutrino.design.ButtonTier
 import io.github.iffix.neutrino.design.ErrorLine
 import io.github.iffix.neutrino.design.InputField
 import io.github.iffix.neutrino.design.NeutrinoButton
+import io.github.iffix.neutrino.design.NeutrinoPalette
 import io.github.iffix.neutrino.design.NeutrinoTheme
 import io.github.iffix.neutrino.design.PageAction
 import io.github.iffix.neutrino.design.ScreenColumn
@@ -154,27 +155,29 @@ private fun CameraFrame(
                 .border(1.dp, palette.border, shape),
             contentAlignment = Alignment.Center,
         ) {
-            if (isAllowed) {
-                QrScanner(onText = onText, ignored = ignored, modifier = Modifier.fillMaxSize())
-            } else if (isRefused) {
-                BasicText(
-                    words.word("ui.camera_refused"),
-                    style = NeutrinoTheme.note.copy(textAlign = TextAlign.Center),
-                    modifier = Modifier.padding(24.dp),
-                )
-            } else if (scan != null) {
-                NeutrinoButton(
-                    words.word("ui.camera_allow"),
-                    scan.onClick,
-                    tier = ButtonTier.PRIMARY,
-                    isEnabled = scan.isEnabled,
-                )
-            } else {
-                BasicText(
-                    words.word("ui.scan_press"),
-                    style = NeutrinoTheme.note.copy(textAlign = TextAlign.Center),
-                    modifier = Modifier.padding(24.dp),
-                )
+            NeutrinoTheme(NeutrinoPalette.dark, words) {
+                if (isAllowed) {
+                    QrScanner(onText = onText, ignored = ignored, modifier = Modifier.fillMaxSize())
+                } else if (isRefused) {
+                    BasicText(
+                        words.word("ui.camera_refused"),
+                        style = NeutrinoTheme.note.copy(textAlign = TextAlign.Center),
+                        modifier = Modifier.padding(24.dp),
+                    )
+                } else if (scan != null) {
+                    NeutrinoButton(
+                        words.word("ui.camera_allow"),
+                        scan.onClick,
+                        tier = ButtonTier.PRIMARY,
+                        isEnabled = scan.isEnabled,
+                    )
+                } else {
+                    BasicText(
+                        words.word("ui.scan_press"),
+                        style = NeutrinoTheme.note.copy(textAlign = TextAlign.Center),
+                        modifier = Modifier.padding(24.dp),
+                    )
+                }
             }
             Box(modifier = Modifier.fillMaxSize().drawBehind { drawCorners(palette.accent) })
         }
