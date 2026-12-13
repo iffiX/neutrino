@@ -23,6 +23,8 @@
   --color-series-2: #e76624;
   --color-series-3: #00a888;
   --color-scheme: dark;
+  /* The committing action's glow: the accent, lit. */
+  --shadow-commit: 0 0 20px -8px var(--color-accent);
 }
 [data-theme="light"] {
   --color-bg: #e8ebf0;
@@ -47,6 +49,11 @@
   --color-series-2: #e76624;
   --color-series-3: #009479;
   --color-scheme: light;
+  /* The committing action's glow: lifted off the card on a tinted shadow,
+     with a highlight along its top edge. */
+  --shadow-commit:
+    0 6px 16px -8px color-mix(in srgb, var(--color-accent) 55%, transparent),
+    inset 0 1px 0 color-mix(in srgb, white 70%, transparent);
 }
 /* The fixed-width face: each system's own monospace font, then the
    panel's CJK faces, then the generic one. */
@@ -135,16 +142,20 @@ input, select { padding: 9px 12px; border: 1px solid var(--color-border);
         font-family: var(--font-mono); font-size: 13px; }
 input { flex: 1; min-width: 0; }
 input:disabled, select:disabled { opacity: .4; }
+/* The four looks: the accent, bordered, borderless and red. */
 button { padding: 9px 16px; border: 1px solid var(--color-accent);
          border-radius: 8px;
          background: color-mix(in srgb, var(--color-accent) 10%, transparent);
          color: var(--color-accent); font-size: 13px; cursor: pointer; }
-button.ghost { border-color: var(--color-border); background: none;
+button.bordered { border-color: var(--color-border-strong);
+                  background: var(--color-elevated); color: var(--color-text); }
+button.ghost { border-color: transparent; background: none;
                color: var(--color-text-muted); }
-button.danger { border-color: color-mix(in srgb, var(--color-error) 50%, transparent);
-                background: none; color: var(--color-error); }
-button:disabled { opacity: .4; cursor: not-allowed;
-                  border-color: var(--color-border); }
+button.danger { border-color: var(--color-error); background: none;
+                color: var(--color-error); }
+/* The Save that commits a dialog or a settings card. */
+button.commit:not(:disabled) { box-shadow: var(--shadow-commit); }
+button:disabled { opacity: .4; cursor: not-allowed; }
 /* A destructive button armed by its first press: filled red until the
    second press or a press elsewhere. */
 button.danger.armed { border-color: var(--color-error); background: var(--color-error);
@@ -179,9 +190,11 @@ button.danger.armed { border-color: var(--color-error); background: var(--color-
         padding: 6px 14px;
         background: none; color: var(--color-text); font-size: 13px;
         cursor: pointer; }
-.chip.on { border-color: color-mix(in srgb, var(--color-ok) 60%, transparent);
-           color: var(--color-ok); }
-.chip:disabled { opacity: .6; cursor: default; }
+/* A picked chip, or a chip that is on. */
+.chip.on { border-color: var(--color-accent);
+           background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+           color: var(--color-accent); }
+.chip:disabled { opacity: .4; cursor: default; }
 /* The small picker beside the chip, for a hub with several virtual networks. */
 .picker.overlay_pick { flex: none; min-width: 120px; }
 .overlay_pick .picker_field { padding: 5px 8px 5px 10px; font-size: 12px;
@@ -248,7 +261,10 @@ button.term_tab_close:hover { color: var(--color-error); }
                padding: 6px 14px; border-top: 1px solid var(--color-border);
                color: var(--color-text-muted); font-family: var(--font-mono);
                font-size: 11px; }
-button.term_tab_close.armed { color: var(--color-error); font-size: 11px; }
+/* An armed ×, filled red. */
+button.term_tab_close.armed { padding: 5px 8px; border-radius: 0 5px 5px 0;
+                              background: var(--color-error); color: var(--color-bg);
+                              font-size: 11px; }
 /* The words after a tab's label: kept, shared, how many windows. */
 .badge { padding: 0 6px; border: 1px solid var(--color-border-strong);
          border-radius: 999px; color: var(--color-text-muted);
@@ -388,8 +404,7 @@ a.about_link { color: var(--color-accent); text-decoration: none; cursor: pointe
                      letter-spacing: 0; text-transform: none; }
 .ai_head { display: flex; gap: 2px; align-items: center; }
 .ai_title { margin-right: auto; color: var(--color-text); font-weight: 600; }
-.ai_head button.ghost { border-color: transparent; padding: 3px 8px;
-                        color: var(--color-text-faint); font-size: 12px; }
+.ai_head button.ghost { padding: 3px 8px; font-size: 12px; }
 .ai_head button.ghost:hover { color: var(--color-text); }
 .modal > .ai_block { flex: 0 1 auto; min-height: 0; display: flex;
                      flex-direction: column; }

@@ -1544,6 +1544,87 @@ def test_a_disabled_network_button_says_why():
         assert "ui.reason.no_network" not in words
 
 
+def css_rule(selector: str) -> str:
+    """The body of the stylesheet's first rule for one selector."""
+    return PAGE_CSS.split(selector + " {")[1].split("}")[0]
+
+
+def test_every_button_wears_one_of_the_four_looks():
+    """design/client.md, "The button rule": accent, bordered, borderless, red."""
+    accent = css_rule("\nbutton")
+    assert "border: 1px solid var(--color-accent);" in accent
+    assert "color: var(--color-accent);" in accent
+    bordered = css_rule("button.bordered")
+    assert "border-color: var(--color-border-strong);" in bordered
+    assert "background: var(--color-elevated);" in bordered
+    assert "color: var(--color-text);" in bordered
+    ghost = css_rule("button.ghost")
+    assert "border-color: transparent;" in ghost
+    assert "color: var(--color-text-muted);" in ghost
+    assert "border-color: var(--color-error);" in css_rule("button.danger")
+    disabled = css_rule("button:disabled")
+    assert "opacity: .4;" in disabled and "border" not in disabled
+    assert "--color-text-faint" not in css_rule(".ai_head button.ghost")
+    for name, line in (
+        ("detailsButton", "button.className = 'bordered';"),
+        ("configButton", "button.className = 'bordered';"),
+        ("appRow", "configure.className = 'bordered';"),
+        ("drawAiEntry", "config.className = 'bordered';"),
+        ("drawFileEntry", "config.className = 'bordered';"),
+        ("testResults", "exportButton.className = 'bordered';"),
+        ("mountPathLine", "browse.className = 'bordered';"),
+        ("updateCard", "button.className = 'bordered';"),
+        ("openBrowser", "create.className = 'bordered';"),
+    ):
+        assert line in body_of(name), name
+    assert '<button type="button" class="bordered refresh" id="refresh">' in PAGE_HTML
+    for name in (
+        "openHubConfigDialog",
+        "openAppPortDialog",
+        "openFileDialog",
+        "drawSettings",
+        "openConfigDialog",
+        "openBrowser",
+    ):
+        assert "cancel.className = 'ghost';" in body_of(name), name
+    assert "bulk.className = 'ghost';" in body_of("aiToolsBlock")
+    assert PAGE_JS.count("'ghost'") == 7
+
+
+def test_every_save_that_commits_a_dialog_or_the_settings_card_glows():
+    for name in (
+        "openHubConfigDialog",
+        "openAppPortDialog",
+        "openFileDialog",
+        "drawSettings",
+        "openConfigDialog",
+    ):
+        assert "save.className = 'commit';" in body_of(name), name
+    assert PAGE_JS.count("'commit'") == 5
+    assert "box-shadow: var(--shadow-commit);" in css_rule(
+        "button.commit:not(:disabled)"
+    )
+    assert PAGE_CSS.count("--shadow-commit:") == 2
+    assert "--shadow-commit: 0 0 20px -8px var(--color-accent);" in PAGE_CSS
+
+
+def test_a_picked_chip_and_a_chip_that_is_on_wear_the_accent():
+    on = css_rule(".chip.on")
+    assert "border-color: var(--color-accent);" in on
+    assert "color: var(--color-accent);" in on
+    assert "--color-ok" not in on
+    assert "opacity: .4;" in css_rule(".chip:disabled")
+    assert "chip.className = isPicked ? 'chip on' : 'chip';" in body_of("machineStrip")
+    assert "toggle.className = isInUse ? 'chip on' : 'chip';" in body_of("drawAiEntry")
+
+
+def test_an_armed_tab_close_fills_red_as_an_armed_leave():
+    for selector in ("button.danger.armed", "button.term_tab_close.armed"):
+        armed = css_rule(selector)
+        assert "background: var(--color-error);" in armed, selector
+        assert "color: var(--color-bg);" in armed, selector
+
+
 def run_hub_row(hub: dict) -> dict:
     """The page's own hubRow and hubTags, run in node with the row's pieces
     stubbed, returning what the row is drawn with."""
@@ -3586,7 +3667,7 @@ def test_an_app_row_names_its_machine_its_source_and_every_local_address():
         "127.0.0.1:27001",
         "127.0.0.1:25053/udp",
     ]
-    assert row["actions"] == [["Use", False, ""], ["Configure", False, "ghost"]]
+    assert row["actions"] == [["Use", False, ""], ["Configure", False, "bordered"]]
     assert (row["tone"], row["word"], row["reason"]) == ("ok", "", "")
 
 
@@ -3632,7 +3713,10 @@ def test_an_app_shows_its_web_and_port_entries_and_the_ssh_server_has_no_row():
 def test_an_app_in_use_with_no_page_has_no_open():
     row = run_app_row(dict(GITEA, is_in_use=True), [GITEA_SSH])
 
-    assert row["actions"] == [["Stop", False, "danger"], ["Configure", True, "ghost"]]
+    assert row["actions"] == [
+        ["Stop", False, "danger"],
+        ["Configure", True, "bordered"],
+    ]
 
 
 def test_an_entry_with_no_number_shows_its_kind_and_no_port():
@@ -3662,8 +3746,8 @@ def test_an_app_in_use_offers_stop_in_uses_place_open_and_holds_its_ports():
 
     assert row["actions"] == [
         ["Stop", False, "danger"],
-        ["Configure", True, "ghost"],
-        ["Open", False, "ghost"],
+        ["Configure", True, "bordered"],
+        ["Open", False, ""],
     ]
     assert row["reason"] == ""
 
@@ -3679,7 +3763,7 @@ def test_an_app_job_is_its_buttons_indicator():
 
     opening = run_app_row(dict(GITEA, job="opening", is_in_use=True), [GITEA_WEB])
     assert opening["actions"][0] == ["Stop", False, "danger"]
-    assert opening["actions"][2] == ["Opening…", True, "ghost"]
+    assert opening["actions"][2] == ["Opening…", True, ""]
 
     stopping = run_app_row(
         dict(GITEA, job="disconnecting", is_in_use=True), [GITEA_WEB]
@@ -3892,7 +3976,7 @@ def test_an_unmounted_share_offers_mount_then_configure_and_no_open():
 
     assert [action[:3] for action in row["actions"]] == [
         ["Mount", False, ""],
-        ["Configure", False, "ghost"],
+        ["Configure", False, "bordered"],
     ]
 
     detached = dict(MEDIA_MOUNTED, is_attached=False, state="detached")
@@ -3905,8 +3989,8 @@ def test_a_mounted_share_offers_unmount_configure_then_open():
 
     assert [action[:3] for action in row["actions"]] == [
         ["Unmount", False, "danger"],
-        ["Configure", False, "ghost"],
-        ["Open", False, "ghost"],
+        ["Configure", False, "bordered"],
+        ["Open", False, ""],
     ]
     assert row["actions"][2][3] == OPEN_MEDIA
     assert row["reason"] == ""
@@ -3923,8 +4007,8 @@ def test_open_waits_for_the_mount_and_is_held_while_the_row_works():
     row = run_file_row(dict(MEDIA, job="unmounting"), [MEDIA_MOUNTED])
     assert [action[:3] for action in row["actions"]] == [
         ["Unmounting…", True, "danger"],
-        ["Configure", True, "ghost"],
-        ["Open", True, "ghost"],
+        ["Configure", True, "bordered"],
+        ["Open", True, ""],
     ]
 
     refreshing = dict(HUB_ROW, jobs={"is_refreshing": True})
@@ -3943,8 +4027,8 @@ def test_a_mounted_row_keeps_its_buttons_whatever_configure_holds(is_sent):
 
     assert [action[:3] for action in row["actions"]] == [
         ["Unmount", False, "danger"],
-        ["Configure", False, "ghost"],
-        ["Open", False, "ghost"],
+        ["Configure", False, "bordered"],
+        ["Open", False, ""],
     ]
     assert row["actions"][0][3] == UNMOUNT_MEDIA
 

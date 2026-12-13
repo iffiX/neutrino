@@ -994,7 +994,7 @@ function savedHubConfig(hub) {
 function configButton(hub) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'ghost';
+  button.className = 'bordered';
   button.textContent = t('ui.configure');
   button.disabled = !!(hub.jobs || {}).is_leaving;
   button.onclick = () => openHubConfigDialog(hub, lastState.hubs || []);
@@ -1005,7 +1005,7 @@ function configButton(hub) {
 function detailsButton(hub) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'ghost';
+  button.className = 'bordered';
   button.textContent = t('ui.hub_details');
   button.disabled = !!(hub.jobs || {}).is_leaving;
   button.onclick = () => {
@@ -1069,6 +1069,7 @@ function openHubConfigDialog(hub, hubs) {
     actions.className = 'form_actions';
     const save = document.createElement('button');
     save.type = 'button';
+    save.className = 'commit';
     save.textContent = t('ui.save');
     save.disabled = !isChanged;
     save.onclick = () => { close(); saveHubConfig(hub, saved, draft); };
@@ -1654,6 +1655,7 @@ function testResults(hub, test) {
   actions.className = 'form_actions';
   const exportButton = document.createElement('button');
   exportButton.type = 'button';
+  exportButton.className = 'bordered';
   exportButton.textContent = t('ui.test.export');
   exportButton.onclick = () => api('/api/test/export', { hub_id: hubKey(hub) });
   actions.appendChild(exportButton);
@@ -2502,14 +2504,14 @@ function appRow(state, hub, app) {
   }
   const configure = document.createElement('button');
   configure.type = 'button';
-  configure.className = 'ghost';
+  configure.className = 'bordered';
   configure.textContent = t('ui.app.configure');
   configure.disabled = !isFree || !!app.is_in_use || entries.length === 0;
   configure.onclick = () => openAppPortDialog(app, entries);
   const actions = [first, configure];
   if (isInUse && entries.some(isPageEntry)) {
     const isOpening = app.job === 'opening';
-    const open = jobButton(t('ui.app.open'), isOpening ? 'opening' : '', 'ghost');
+    const open = jobButton(t('ui.app.open'), isOpening ? 'opening' : '');
     if (!isOpening) {
       open.disabled = app.job === 'disconnecting';
       open.onclick = () => send('/api/app/open', { hub_id: app.hub_id, app_id: app.id });
@@ -2592,6 +2594,7 @@ function openAppPortDialog(app, entries) {
   actions.className = 'form_actions';
   const save = document.createElement('button');
   save.type = 'button';
+  save.className = 'commit';
   save.textContent = t('ui.save');
   const cancel = document.createElement('button');
   cancel.type = 'button';
@@ -2692,7 +2695,7 @@ function drawAiEntry(card, state, hub, entry) {
     && !isAiSwitching(state);
   const config = document.createElement('button');
   config.type = 'button';
-  config.className = 'ghost';
+  config.className = 'bordered';
   config.textContent = t('ui.configure');
   config.disabled = !isFree;
   config.onclick = () => openConfigDialog(staged, payload.models || [],
@@ -3780,7 +3783,7 @@ function drawFileEntry(card, state, hub, entry) {
   const staged = fileStaged[key];
   const config = document.createElement('button');
   config.type = 'button';
-  config.className = 'ghost';
+  config.className = 'bordered';
   config.textContent = t('ui.configure');
   config.disabled = !isEntryFree(hub, entry);
   config.onclick = () => openFileDialog(entry, record);
@@ -3807,7 +3810,6 @@ function drawFileEntry(card, state, hub, entry) {
 function openFolderButton(hub, entry, record) {
   const open = document.createElement('button');
   open.type = 'button';
-  open.className = 'ghost';
   open.textContent = t('ui.app.open');
   open.disabled = !isEntryFree(hub, entry);
   open.onclick = () => serviceAction('file',
@@ -3953,6 +3955,7 @@ function openFileDialog(entry, record) {
   modal.className = 'card modal';
   const save = document.createElement('button');
   save.type = 'button';
+  save.className = 'commit';
   save.textContent = t('ui.save');
   const close = () => { closeDialog(overlay); redraw(); };
   save.onclick = () => {
@@ -4046,7 +4049,7 @@ function mountPathLine(draft, onChange, onBrowsed) {
   path.oninput = () => { draft.path = path.value; onChange(); };
   const browse = document.createElement('button');
   browse.type = 'button';
-  browse.className = 'ghost';
+  browse.className = 'bordered';
   browse.textContent = t('ui.browse');
   browse.onclick = () => openBrowser(draft.path, (chosen) => {
     draft.path = chosen;
@@ -4131,6 +4134,7 @@ function drawSettings(state) {
   actions.className = 'form_actions';
   const save = document.createElement('button');
   save.type = 'button';
+  save.className = 'commit';
   save.textContent = t('ui.save');
   save.disabled = !isDirty;
   save.onclick = () => {
@@ -4229,11 +4233,11 @@ function updateCard(state) {
       update.job === 'updating' ? 'updating' : '');
     if (!update.job) button.onclick = () => send('/api/client/update', {});
   } else if (update.job === 'checking') {
-    button = jobButton('', 'checking', 'ghost');
+    button = jobButton('', 'checking', 'bordered');
   } else {
     button = document.createElement('button');
     button.type = 'button';
-    button.className = 'ghost';
+    button.className = 'bordered';
     button.appendChild(icon('refresh', 14));
     button.appendChild(document.createTextNode(t('ui.update.check')));
     button.onclick = () => send('/api/client/check', {});
@@ -4430,6 +4434,7 @@ function openConfigDialog(staged, models, address, onSave) {
   cancel.textContent = t('ui.cancel');
   cancel.onclick = () => { closeDialog(overlay); redraw(); };
   const save = document.createElement('button');
+  save.className = 'commit';
   save.textContent = t('ui.save');
   save.onclick = () => {
     staged.tool_configs = draft;
@@ -4664,7 +4669,7 @@ function openBrowser(startPath, onChoose) {
   const actions = document.createElement('div');
   actions.className = 'form_actions';
   const create = document.createElement('button');
-  create.className = 'ghost';
+  create.className = 'bordered';
   create.textContent = t('ui.new_folder');
   create.onclick = async () => {
     const name = prompt(t('ui.new_folder_name'));
