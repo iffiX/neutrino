@@ -92,19 +92,20 @@ struct TerminalScreen: View {
                 } else {
                     FlowRow {
                         ForEach(machines) { chip in machineChip(chip, isOn: chip.ref == picked?.ref) }
+                        if let picked, picked.machine.accounts.count > 1 {
+                            MenuPickerRow(
+                                label: words.word("ui.terminal.account"), options: picked.machine.accounts,
+                                name: { $0 },
+                                selection: Binding(
+                                    get: { Self.account(core.pickedAccount, of: picked.machine) },
+                                    set: { core.pickAccount($0) }))
+                        }
                         NeutrinoButton(
                             label: words.word("ui.terminal_new"), systemImage: "terminal", tier: .primary,
                             isEnabled: picked?.machine.isOnline == true && picked?.machine.accounts.isEmpty == false
                         ) {
                             core.newTerminal()
                         }
-                    }
-                    if let picked, picked.machine.accounts.count > 1 {
-                        MenuPickerRow(
-                            label: words.word("ui.terminal.account"), options: picked.machine.accounts, name: { $0 },
-                            selection: Binding(
-                                get: { Self.account(core.pickedAccount, of: picked.machine) },
-                                set: { core.pickAccount($0) }))
                     }
                 }
                 if let picked {
@@ -141,11 +142,12 @@ struct TerminalScreen: View {
         } label: {
             HStack(spacing: 8) {
                 StatusDot(tone: chip.machine.isOnline ? .ok : .off)
-                Text(chip.machine.name).font(.system(size: 12)).foregroundColor(isOn ? palette.ok : palette.text)
+                Text(chip.machine.name).font(.system(size: 12)).foregroundColor(isOn ? palette.accent : palette.text)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .overlay(Capsule().stroke(isOn ? palette.ok.opacity(0.6) : palette.border, lineWidth: 1))
+            .background(Capsule().fill(isOn ? palette.elevated : .clear))
+            .overlay(Capsule().stroke(isOn ? palette.accent : palette.border, lineWidth: 1))
         }
         .buttonStyle(.plain)
     }

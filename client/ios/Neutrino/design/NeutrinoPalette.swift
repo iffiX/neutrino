@@ -28,9 +28,6 @@ struct NeutrinoPalette {
     /// The accent at 12 %, behind a selected or primary control.
     var accentWash: Color { accent.opacity(0.12) }
 
-    /// The error colour at 12 %, behind a destructive confirmation.
-    var errorWash: Color { error.opacity(0.12) }
-
     /// The dark palette.
     static let dark = NeutrinoPalette(
         bg: Color(hex: 0x070809),

@@ -50,7 +50,7 @@ struct LocalPortDialog: View {
             NeutrinoButton(label: words.word("ui.cancel"), tier: .ghost) { dismiss() }
             NeutrinoButton(
                 label: words.word("ui.save"), tier: .primary,
-                isEnabled: Self.reasonKey(Array(typed.values)) == nil
+                isEnabled: Self.isSaveEnabled(typed: typed, opened: opened), isCommit: true
             ) { save() }
         }
         .background(KeyboardClosingLayer())
@@ -70,6 +70,17 @@ struct LocalPortDialog: View {
             return !Forward.fixedPorts.contains(number)
         }
         return isOut ? "ui.reason.port_range" : nil
+    }
+
+    /// Whether Save can act: once a field differs from what the dialog opened on, and while every field is in
+    /// range.
+    ///
+    /// - Parameters:
+    ///   - typed: Each entry's field as typed.
+    ///   - opened: Each entry's field as the dialog opened on it.
+    /// - Returns: True when Save can act.
+    static func isSaveEnabled(typed: [String: String], opened: [String: String]) -> Bool {
+        typed != opened && reasonKey(Array(typed.values)) == nil
     }
 
     /// The numbers Save keeps: a field holding the hub's number, or nothing, goes back to the hub's.

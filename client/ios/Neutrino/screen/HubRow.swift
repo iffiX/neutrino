@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// One hub's row: its dot, its title and tags, its state line, its address, and Panel, Reconnect, Details,
-/// Configure and Leave; a hub that refused this phone keeps Leave alone.
+/// One hub's row: its dot, its title and tags, its state line, its address, and Details, Configure, Panel,
+/// Reconnect and Leave; a hub that refused this phone keeps Leave alone.
 struct HubRow: View {
     @ObservedObject var core: ClientCore
 
@@ -42,23 +42,21 @@ struct HubRow: View {
                 RowText(text: words.word("ui.reason.disabled"), style: .reason)
             }
         } actions: {
+            if !hub.isLeaveOnly {
+                NeutrinoButton(
+                    label: words.word("ui.hub_details"), isEnabled: !hub.jobs.isLeaving, action: onDetails)
+                NeutrinoButton(
+                    label: words.word("ui.configure"), isEnabled: !hub.jobs.isLeaving, action: onConfigure)
+            }
             if hub.isPanelAllowed && !hub.isLeaveOnly {
                 NeutrinoButton(
-                    label: words.word(hub.jobs.isOpeningPanel ? "ui.job.opening" : "ui.hub_panel"),
+                    label: words.word(hub.jobs.isOpeningPanel ? "ui.job.opening" : "ui.hub_panel"), tier: .primary,
                     isBusy: hub.jobs.isOpeningPanel,
                     isEnabled: hub.isConnected && !hub.jobs.isLeaving
                 ) { core.openPanel(id) }
             }
             if hub.waitReason == .replaced {
-                NeutrinoButton(label: words.word("ui.reconnect")) { core.reconnect(id) }
-            }
-            if !hub.isLeaveOnly {
-                NeutrinoButton(
-                    label: words.word("ui.hub_details"), tier: .ghost, isEnabled: !hub.jobs.isLeaving,
-                    action: onDetails)
-                NeutrinoButton(
-                    label: words.word("ui.configure"), tier: .ghost, isEnabled: !hub.jobs.isLeaving,
-                    action: onConfigure)
+                NeutrinoButton(label: words.word("ui.reconnect"), tier: .primary) { core.reconnect(id) }
             }
             ArmedButton(
                 key: "leave-\(id)",

@@ -187,8 +187,9 @@ struct AppShell: View {
     private func floatingCircle(_ action: PageAction) -> some View {
         Image(systemName: action.systemImage)
             .font(.system(size: 20, weight: .semibold))
-            .foregroundColor(action.isEnabled ? palette.bg : palette.textFaint)
+            .foregroundColor(palette.bg)
             .frame(width: 56, height: 56)
-            .background(Circle().fill(action.isEnabled ? palette.accent : palette.elevated))
+            .background(Circle().fill(palette.accent))
+            .opacity(action.isEnabled ? 1 : 0.4)
     }
 }

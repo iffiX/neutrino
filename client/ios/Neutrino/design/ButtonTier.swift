@@ -1,13 +1,13 @@
 import Foundation
 
-/// The panel's button tiers.
+/// The four looks a button wears, the same on every client.
 enum ButtonTier {
-    /// Bordered: a standalone secondary action.
+    /// Bordered: what shows or sets something, and a standalone action.
     case plain
-    /// Accent: the action a page or a section exists for.
+    /// Accent: a verb that does something.
     case primary
-    /// Borderless: a repeated row action, or the Cancel beside a primary.
+    /// Borderless: a minor action beside a main one, such as Cancel.
     case ghost
-    /// Red outline: an action that removes something.
+    /// Red outline: what removes or ends.
     case danger
 }

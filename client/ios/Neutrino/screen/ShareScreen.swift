@@ -211,7 +211,7 @@ struct ShareScreen: View {
     @ViewBuilder
     private func transferActions(_ transfer: ShareTransfer, key: String) -> some View {
         if !transfer.isRunning {
-            NeutrinoButton(label: words.word("ui.retry"), isEnabled: share.isConnected) {
+            NeutrinoButton(label: words.word("ui.retry"), tier: .primary, isEnabled: share.isConnected) {
                 core.shares.session?.retry(key)
             }
         }

@@ -49,7 +49,7 @@ struct RemoteDesktopScreen: View {
                 configuring = ServiceListItem(hub: hub, entry: entry)
             }
             NeutrinoButton(
-                label: words.word(isBusy ? "ui.job.connecting" : "ui.rdp_connect"), isBusy: isBusy,
+                label: words.word(isBusy ? "ui.job.connecting" : "ui.rdp_connect"), tier: .primary, isBusy: isBusy,
                 isEnabled: reason == nil && !hub.jobs.isRefreshing
             ) { core.connectDesktop(bindingId: hub.binding.id, entry: entry) }
         }

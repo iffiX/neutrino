@@ -38,7 +38,7 @@ struct DetailsTestCard: View {
                 Spacer(minLength: 0)
                 if hub.isConnected { trafficMenu }
                 NeutrinoButton(
-                    label: words.word(hub.jobs.isTesting ? "ui.job.testing" : "ui.test.start"),
+                    label: words.word(hub.jobs.isTesting ? "ui.job.testing" : "ui.test.start"), tier: .primary,
                     isBusy: hub.jobs.isTesting,
                     isEnabled: !hub.jobs.isLeaving
                 ) { core.startTest(hub.id, trafficMb: hub.isConnected ? traffic : 0) }

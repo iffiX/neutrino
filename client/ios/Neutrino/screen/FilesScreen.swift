@@ -45,8 +45,8 @@ struct FilesScreen: View {
         } actions: {
             if let target {
                 NeutrinoButton(
-                    label: words.word(row.isOpening ? "ui.job.opening" : "ui.open"), isBusy: row.isOpening,
-                    isEnabled: isFree && !entry.isUnhealthy
+                    label: words.word(row.isOpening ? "ui.job.opening" : "ui.open"), tier: .primary,
+                    isBusy: row.isOpening, isEnabled: isFree && !entry.isUnhealthy
                 ) {
                     if isHeld || !isDeclared { core.shares.open(target) } else { asking = target }
                 }

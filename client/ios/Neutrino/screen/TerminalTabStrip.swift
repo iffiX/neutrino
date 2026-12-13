@@ -51,7 +51,10 @@ struct TerminalTabStrip: View {
             } label: {
                 Text(isArmed ? words.word("ui.terminal_end_armed") : "×")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(isArmed ? palette.error : palette.textMuted)
+                    .foregroundColor(isArmed ? palette.bg : palette.textMuted)
+                    .padding(.horizontal, isArmed ? 6 : 0)
+                    .background(
+                        RoundedRectangle(cornerRadius: 4).fill(isArmed ? palette.error : .clear).padding(.vertical, -3))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(words.word("ui.terminal_close", ["name": name]))

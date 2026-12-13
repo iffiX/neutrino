@@ -67,18 +67,6 @@ struct AppsScreen: View {
                 RowText(text: words.word(key), style: .reason)
             }
         } actions: {
-            if row.isInUse || row.job == .disconnecting {
-                NeutrinoButton(
-                    label: words.word(row.job == .disconnecting ? ForwardJob.disconnecting.rawValue : "ui.app.stop"),
-                    tier: row.job == nil ? .danger : .plain, isBusy: row.job == .disconnecting,
-                    isEnabled: row.job == nil
-                ) { core.stopApp(bindingId: hub.binding.id, appId: app.id) }
-            } else {
-                NeutrinoButton(
-                    label: words.word(row.job == .opening ? ForwardJob.opening.rawValue : "ui.app.use"),
-                    tier: .primary, isBusy: row.job == .opening, isEnabled: isFree && isUsable && !hub.isDisabled
-                ) { core.useApp(bindingId: hub.binding.id, app: app) }
-            }
             NeutrinoButton(label: words.word("ui.app.configure"), isEnabled: isFree && !row.isInUse) {
                 configuring = LocalPortTarget(
                     bindingId: hub.binding.id, appId: app.id, title: app.title,
@@ -87,8 +75,19 @@ struct AppsScreen: View {
             if hasPage && row.isInUse {
                 NeutrinoButton(
                     label: words.word(row.job == .opening ? ForwardJob.opening.rawValue : "ui.app.open"),
-                    isBusy: row.job == .opening, isEnabled: row.job == nil
+                    tier: .primary, isBusy: row.job == .opening, isEnabled: row.job == nil
                 ) { core.openApp(bindingId: hub.binding.id, app: app) }
+            }
+            if row.isInUse || row.job == .disconnecting {
+                NeutrinoButton(
+                    label: words.word(row.job == .disconnecting ? ForwardJob.disconnecting.rawValue : "ui.app.stop"),
+                    tier: .danger, isBusy: row.job == .disconnecting, isEnabled: row.job == nil
+                ) { core.stopApp(bindingId: hub.binding.id, appId: app.id) }
+            } else {
+                NeutrinoButton(
+                    label: words.word(row.job == .opening ? ForwardJob.opening.rawValue : "ui.app.use"),
+                    tier: .primary, isBusy: row.job == .opening, isEnabled: isFree && isUsable && !hub.isDisabled
+                ) { core.useApp(bindingId: hub.binding.id, app: app) }
             }
         }
     }

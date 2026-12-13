@@ -32,7 +32,7 @@ struct HubConfigDialog: View {
             }
         } buttons: {
             NeutrinoButton(label: words.word("ui.cancel"), tier: .ghost) { dismiss() }
-            NeutrinoButton(label: words.word("ui.save"), tier: .primary, isEnabled: isChanged) {
+            NeutrinoButton(label: words.word("ui.save"), tier: .primary, isEnabled: isChanged, isCommit: true) {
                 core.configureHub(target.id, disabledPaths: HubDetails.pathOrder.filter { disabled.contains($0) })
                 dismiss()
             }

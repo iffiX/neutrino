@@ -39,11 +39,16 @@ struct TopBar: View {
                     isEnabled: action.isEnabled, action: action.action)
             }
             Button(action: onRefresh) {
-                if isRefreshing {
-                    ProgressView().controlSize(.small).tint(palette.signalWarn)
-                } else {
-                    Image(systemName: "arrow.clockwise").font(.system(size: 16, weight: .medium))
+                Group {
+                    if isRefreshing {
+                        ProgressView().controlSize(.small).tint(palette.signalWarn)
+                    } else {
+                        Image(systemName: "arrow.clockwise").font(.system(size: 16, weight: .medium))
+                    }
                 }
+                .frame(width: 34, height: 34)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(palette.borderStrong, lineWidth: 1))
+                .contentShape(RoundedRectangle(cornerRadius: 6))
             }
             .disabled(isRefreshing)
             .accessibilityLabel(words.word("ui.refresh"))

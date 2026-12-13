@@ -26,7 +26,7 @@ struct RemoteDesktopDialog: View {
                 name: { words.word($0.wordKey) }, selection: $quality)
         } buttons: {
             NeutrinoButton(label: words.word("ui.cancel"), tier: .ghost) { dismiss() }
-            NeutrinoButton(label: words.word("ui.save"), tier: .primary) {
+            NeutrinoButton(label: words.word("ui.save"), tier: .primary, isCommit: true) {
                 core.configureDesktop(bindingId: item.hub.binding.id, entryId: item.entry.id, choice: choice)
                 dismiss()
             }

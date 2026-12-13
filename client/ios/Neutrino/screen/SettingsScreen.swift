@@ -15,7 +15,7 @@ struct SettingsScreen: View {
         ScrollView {
             VStack(spacing: 16) {
                 SurfaceCard { about }
-                SurfaceCard {
+                SurfaceCard(isDirty: current != saved) {
                     VStack(alignment: .leading, spacing: 14) {
                         RowText(text: words.word("ui.settings_title"), style: .title)
                         MenuPickerRow(
@@ -29,7 +29,10 @@ struct SettingsScreen: View {
                             NeutrinoButton(label: words.word("ui.cancel"), tier: .ghost, isEnabled: current != saved) {
                                 draft = nil
                             }
-                            NeutrinoButton(label: words.word("ui.save"), tier: .primary, isEnabled: current != saved) {
+                            NeutrinoButton(
+                                label: words.word("ui.save"), tier: .primary, isEnabled: current != saved,
+                                isCommit: true
+                            ) {
                                 core.save(current)
                                 draft = nil
                             }
