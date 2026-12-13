@@ -283,18 +283,20 @@ private fun MachinesCard(
 @Composable
 private fun MachineChip(machine: ChannelTerminal, isOn: Boolean, onPick: () -> Unit) {
     val palette = NeutrinoTheme.palette
+    val mark = SelectedMark.of(palette, isOn)
     val shape = RoundedCornerShape(50)
     Row(
         modifier = Modifier
             .clip(shape)
-            .border(1.dp, if (isOn) palette.ok.copy(alpha = 0.6f) else palette.border, shape)
+            .background(mark.fill)
+            .border(1.dp, mark.border, shape)
             .clickable(role = Role.RadioButton, onClick = onPick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StatusDot(if (machine.isOnline) DotTone.OK else DotTone.OFF)
-        BasicText(machine.name, style = NeutrinoTheme.note.copy(color = if (isOn) palette.ok else palette.text))
+        BasicText(machine.name, style = NeutrinoTheme.note.copy(color = if (isOn) mark.text else palette.text))
     }
 }
 

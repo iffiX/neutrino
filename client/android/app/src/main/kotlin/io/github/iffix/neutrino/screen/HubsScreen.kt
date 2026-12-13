@@ -254,32 +254,36 @@ private fun HubRow(
         marker = hubTone(hub),
         hasDivider = hasDivider,
         actions = {
-            if (hub.isPanelAllowed && !hub.isLeaveOnly) {
-                NeutrinoButton(
-                    words.word(if (hub.jobs.isOpeningPanel) "ui.job.opening" else "ui.hub_panel"),
-                    { onOpenPanel(id) },
-                    isSmall = true,
-                    isBusy = hub.jobs.isOpeningPanel,
-                    isEnabled = hub.isConnected && !hub.jobs.isOpeningPanel && !hub.jobs.isLeaving,
-                )
-            }
-            if (hub.waitReason == HubWaitReason.REPLACED) {
-                NeutrinoButton(words.word("ui.reconnect"), { onReconnect(id) }, isSmall = true)
-            }
             if (!hub.isLeaveOnly) {
                 NeutrinoButton(
                     words.word("ui.hub_details"),
                     { onDetails(id) },
-                    tier = ButtonTier.GHOST,
                     isSmall = true,
                     isEnabled = !hub.jobs.isLeaving,
                 )
                 NeutrinoButton(
                     words.word("ui.configure"),
                     { onConfigure(id) },
-                    tier = ButtonTier.GHOST,
                     isSmall = true,
                     isEnabled = !hub.jobs.isLeaving,
+                )
+            }
+            if (hub.isPanelAllowed && !hub.isLeaveOnly) {
+                NeutrinoButton(
+                    words.word(if (hub.jobs.isOpeningPanel) "ui.job.opening" else "ui.hub_panel"),
+                    { onOpenPanel(id) },
+                    tier = ButtonTier.PRIMARY,
+                    isSmall = true,
+                    isBusy = hub.jobs.isOpeningPanel,
+                    isEnabled = hub.isConnected && !hub.jobs.isOpeningPanel && !hub.jobs.isLeaving,
+                )
+            }
+            if (hub.waitReason == HubWaitReason.REPLACED) {
+                NeutrinoButton(
+                    words.word("ui.reconnect"),
+                    { onReconnect(id) },
+                    tier = ButtonTier.PRIMARY,
+                    isSmall = true,
                 )
             }
             ArmedButton(

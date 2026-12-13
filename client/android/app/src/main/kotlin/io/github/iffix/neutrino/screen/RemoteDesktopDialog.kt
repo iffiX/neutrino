@@ -56,6 +56,7 @@ fun RemoteDesktopDialog(
                     onClose()
                 },
                 tier = ButtonTier.PRIMARY,
+                isCommit = true,
             )
         },
     ) {

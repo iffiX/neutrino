@@ -191,6 +191,7 @@ private fun UpdateCard(version: String, update: ClientUpdate, onCheckUpdate: () 
                                 words.word("ui.update.to", mapOf("version" to update.version))
                             },
                             onUpdate,
+                            tier = ButtonTier.PRIMARY,
                             isBusy = isUpdating,
                             isEnabled = update.job == ClientUpdateJob.NONE,
                         )
@@ -199,7 +200,6 @@ private fun UpdateCard(version: String, update: ClientUpdate, onCheckUpdate: () 
                     update.job == ClientUpdateJob.CHECKING -> NeutrinoButton(
                         words.word("ui.job.checking"),
                         onCheckUpdate,
-                        tier = ButtonTier.GHOST,
                         isBusy = true,
                         isEnabled = false,
                     )
@@ -207,7 +207,6 @@ private fun UpdateCard(version: String, update: ClientUpdate, onCheckUpdate: () 
                     else -> NeutrinoButton(
                         words.word("ui.update.check"),
                         onCheckUpdate,
-                        tier = ButtonTier.GHOST,
                         icon = AppIcon.REFRESH,
                     )
                 }

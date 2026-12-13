@@ -38,6 +38,7 @@ import io.github.iffix.neutrino.PATH_TEST_TRAFFIC_MB
 import io.github.iffix.neutrino.channel.HubView
 import io.github.iffix.neutrino.design.Badge
 import io.github.iffix.neutrino.design.BarChart
+import io.github.iffix.neutrino.design.ButtonTier
 import io.github.iffix.neutrino.design.ChartTipLine
 import io.github.iffix.neutrino.design.ChartTitle
 import io.github.iffix.neutrino.design.DataCell
@@ -352,6 +353,7 @@ private fun TestCard(hub: HubView, language: String, onStartTest: (Int) -> Unit,
             NeutrinoButton(
                 words.word(if (isTesting) "ui.job.testing" else "ui.test.start"),
                 { onStartTest(if (hub.isConnected) traffic else 0) },
+                tier = ButtonTier.PRIMARY,
                 isBusy = isTesting,
                 isEnabled = !isTesting && !hub.jobs.isLeaving,
             )

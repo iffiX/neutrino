@@ -213,4 +213,16 @@ class HubsScreenTest {
         val row = HubView(Samples.binding, HubConnection.CONNECTED, jobs = HubJobs(isOpeningPanel = true))
         assertEquals(DotTone.PULSE, hubTone(row))
     }
+
+    @Test
+    fun aHubRowsButtonsGoDetailsConfigurePanelReconnectLeave() {
+        val screen = RepositoryFiles.text(
+            "client/android/app/src/main/kotlin/io/github/iffix/neutrino/screen/HubsScreen.kt",
+        )
+        val row = screen.substringAfter("private fun HubRow(")
+        val places = listOf("ui.hub_details", "ui.configure", "ui.hub_panel", "ui.reconnect", "ui.leave")
+            .map { row.indexOf("\"$it\"") }
+        assertEquals(false, -1 in places)
+        assertEquals(places.sorted(), places)
+    }
 }

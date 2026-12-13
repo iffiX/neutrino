@@ -66,7 +66,7 @@ fun FilesScreen(
     ServiceList(hubs, "file", "ui.empty_files") { hub, entry, hasDivider ->
         val root = ShareRoot.of(hub, entry) ?: return@ServiceList
         val isKept = !root.isDeclared || (forgets >= 0 && hasLogin(root.key))
-        val isUsable = entry.isHealthy != false && !hub.jobs.isRefreshing
+        val isUsable = entry.isHealthy != false && !hub.isDisabled && !hub.jobs.isRefreshing
         FeatureRow(
             marker = entryTone(hub, entry),
             hasDivider = hasDivider,
@@ -74,6 +74,7 @@ fun FilesScreen(
                 NeutrinoButton(
                     words.word("ui.open_in_files"),
                     { if (isKept) onOpen(root.key) else asking = root.key },
+                    tier = ButtonTier.PRIMARY,
                     icon = AppIcon.FOLDER,
                     isSmall = true,
                     isEnabled = isUsable,
@@ -99,7 +100,7 @@ fun FilesScreen(
             if (entry.isHealthy == false) BasicText(words.word("ui.unhealthy"), style = NeutrinoTheme.note)
             BasicText("//${root.host}/${root.share}", style = NeutrinoTheme.mono)
             BasicText(providedBy(hub, entry, root.host), style = NeutrinoTheme.note)
-            if (!hub.jobs.isRefreshing) ReasonLine(openInFilesReasonKey(entry)?.let { words.word(it) })
+            if (!hub.jobs.isRefreshing) ReasonLine(openInFilesReasonKey(hub, entry)?.let { words.word(it) })
             if (asking == root.key) {
                 LoginDialog(root, onLogin, onDone = {
                     asking = ""
@@ -113,11 +114,16 @@ fun FilesScreen(
 /**
  * Why Open in Files is disabled on a share's row.
  *
+ * @param hub The hub that publishes the share.
  * @param entry The share's entry.
- * @return `ui.reason.unhealthy` while the share is not reachable, else null.
+ * @return `ui.reason.disabled` while the hub has disabled this phone, `ui.reason.unhealthy` while
+ *   the share is not reachable, else null.
  */
-internal fun openInFilesReasonKey(entry: ChannelServiceEntry): String? =
-    "ui.reason.unhealthy".takeIf { entry.isHealthy == false }
+internal fun openInFilesReasonKey(hub: HubView, entry: ChannelServiceEntry): String? = when {
+    hub.isDisabled -> "ui.reason.disabled"
+    entry.isHealthy == false -> "ui.reason.unhealthy"
+    else -> null
+}
 
 @Composable
 private fun LoginDialog(

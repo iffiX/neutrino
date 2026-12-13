@@ -115,7 +115,7 @@ fun TopBar(
             if (isRefreshing) {
                 StatusDot(DotTone.SPIN, size = 14.dp)
             } else {
-                IconGlyph(AppIcon.REFRESH, palette.textMuted, size = 16.dp)
+                IconGlyph(AppIcon.REFRESH, palette.text, size = 16.dp)
             }
         }
     }

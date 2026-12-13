@@ -12,6 +12,7 @@ import io.github.iffix.neutrino.CLIENT_PLATFORM_OS_DARWIN
 import io.github.iffix.neutrino.channel.ChannelResult
 import io.github.iffix.neutrino.channel.ChannelServiceEntry
 import io.github.iffix.neutrino.channel.HubView
+import io.github.iffix.neutrino.design.ButtonTier
 import io.github.iffix.neutrino.design.ErrorLine
 import io.github.iffix.neutrino.design.FeatureRow
 import io.github.iffix.neutrino.design.NeutrinoButton
@@ -53,6 +54,8 @@ fun RemoteDesktopScreen(
         val isHealthy = entry.isHealthy != false
         val isBusy = key in connecting
         val reason = when {
+            hub.isDisabled -> words.word("ui.reason.disabled")
+
             !isHealthy -> entry.descriptionCode.takeIf { it.isNotEmpty() }?.let { words.refusal(it) }
                 ?: words.word("ui.reason.unhealthy")
 
@@ -76,6 +79,7 @@ fun RemoteDesktopScreen(
                         val name = hub.binding.title + ":" + entry.deviceName.ifEmpty { entry.title }
                         onConnect(hub.binding.id, entry.id, name, entry.text("platform_os"))
                     },
+                    tier = ButtonTier.PRIMARY,
                     isEnabled = reason == null && !isBusy && !hub.jobs.isRefreshing,
                     isBusy = isBusy,
                     isSmall = true,

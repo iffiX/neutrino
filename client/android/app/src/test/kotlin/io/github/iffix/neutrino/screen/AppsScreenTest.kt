@@ -1,5 +1,6 @@
 package io.github.iffix.neutrino.screen
 
+import io.github.iffix.neutrino.RepositoryFiles
 import io.github.iffix.neutrino.binding.HubBinding
 import io.github.iffix.neutrino.channel.ChannelApp
 import io.github.iffix.neutrino.channel.ChannelServiceEntry
@@ -84,6 +85,18 @@ class AppsScreenTest {
         assertEquals("from Home:fd00::5 · ", appProviderLine(hub, manual, listOf(v6), words))
         val port = entry("p", "port", "host" to "10.0.0.9", port = 1)
         assertEquals("from Home:10.0.0.9 · ", appProviderLine(hub, manual, listOf(port), words))
+    }
+
+    @Test
+    fun anAppRowsButtonsGoConfigureOpenThenUseOrStop() {
+        val screen = RepositoryFiles.text(
+            "client/android/app/src/main/kotlin/io/github/iffix/neutrino/screen/AppsScreen.kt",
+        )
+        val row = screen.substringAfter("private fun AppRow(")
+        val places = listOf("ui.app.configure", "ui.app.open", "ui.app.stop", "ui.app.use")
+            .map { row.indexOf("\"$it\"") }
+        assertEquals(false, -1 in places)
+        assertEquals(places.sorted(), places)
     }
 
     @Test

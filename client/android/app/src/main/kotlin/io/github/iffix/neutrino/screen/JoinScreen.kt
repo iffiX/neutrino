@@ -163,7 +163,12 @@ private fun CameraFrame(
                     modifier = Modifier.padding(24.dp),
                 )
             } else if (scan != null) {
-                NeutrinoButton(words.word("ui.camera_allow"), scan.onClick, isEnabled = scan.isEnabled)
+                NeutrinoButton(
+                    words.word("ui.camera_allow"),
+                    scan.onClick,
+                    tier = ButtonTier.PRIMARY,
+                    isEnabled = scan.isEnabled,
+                )
             } else {
                 BasicText(
                     words.word("ui.scan_press"),

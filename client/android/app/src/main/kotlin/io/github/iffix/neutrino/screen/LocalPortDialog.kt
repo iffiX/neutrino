@@ -70,7 +70,8 @@ fun LocalPortDialog(
                     }
                 },
                 tier = ButtonTier.PRIMARY,
-                isEnabled = reasonKey == null,
+                isCommit = true,
+                isEnabled = reasonKey == null && typed != opened,
             )
         },
     ) {

@@ -1,16 +1,16 @@
 package io.github.iffix.neutrino.design
 
-/** The panel's button tiers. */
+/** The four looks of a button, the same on every client. */
 enum class ButtonTier {
-    /** Bordered: a standalone secondary action. */
+    /** Bordered: what shows or sets something, and a standalone action: Details, Configure. */
     PLAIN,
 
-    /** Accent: the action a screen or a section exists for. */
+    /** Accent: a verb that does something: Use, Open, Connect, Save. */
     PRIMARY,
 
-    /** Borderless: a repeated row action, or the Cancel beside a primary. */
+    /** Borderless: a minor action beside a main one: Cancel. */
     GHOST,
 
-    /** Red outline: an action that removes something. */
+    /** Red outline: what removes or ends: Leave, Stop, Forget password. */
     DANGER,
 }

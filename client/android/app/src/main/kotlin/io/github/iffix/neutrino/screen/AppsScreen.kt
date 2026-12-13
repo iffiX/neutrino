@@ -113,11 +113,27 @@ private fun AppRow(
         marker = appTone(hub, entries, job != null),
         hasDivider = hasDivider,
         actions = {
+            NeutrinoButton(
+                words.word("ui.app.configure"),
+                onConfigure,
+                isSmall = true,
+                isEnabled = isFree && !row.isInUse,
+            )
+            if (hasPage && row.isInUse) {
+                NeutrinoButton(
+                    words.word(if (job == PortForwardJob.OPENING) job.wordKey else "ui.app.open"),
+                    onOpen,
+                    tier = ButtonTier.PRIMARY,
+                    isSmall = true,
+                    isBusy = job == PortForwardJob.OPENING,
+                    isEnabled = job == null,
+                )
+            }
             if (row.isInUse || job == PortForwardJob.DISCONNECTING) {
                 NeutrinoButton(
                     words.word(if (job == PortForwardJob.DISCONNECTING) job.wordKey else "ui.app.stop"),
                     onStop,
-                    tier = if (job == null) ButtonTier.DANGER else ButtonTier.PLAIN,
+                    tier = ButtonTier.DANGER,
                     isSmall = true,
                     isBusy = job == PortForwardJob.DISCONNECTING,
                     isEnabled = job == null,
@@ -130,21 +146,6 @@ private fun AppRow(
                     isSmall = true,
                     isBusy = job == PortForwardJob.OPENING,
                     isEnabled = isFree && isUsable && !hub.isDisabled,
-                )
-            }
-            NeutrinoButton(
-                words.word("ui.app.configure"),
-                onConfigure,
-                isSmall = true,
-                isEnabled = isFree && !row.isInUse,
-            )
-            if (hasPage && row.isInUse) {
-                NeutrinoButton(
-                    words.word(if (job == PortForwardJob.OPENING) job.wordKey else "ui.app.open"),
-                    onOpen,
-                    isSmall = true,
-                    isBusy = job == PortForwardJob.OPENING,
-                    isEnabled = job == null,
                 )
             }
         },
