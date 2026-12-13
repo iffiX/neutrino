@@ -267,6 +267,7 @@ drawSettings = function (state) {
   };
   const save = document.createElement("button");
   save.type = "button";
+  save.className = "commit";
   save.textContent = t("ui.save");
   save.disabled = !isDirty;
   save.onclick = () => {
@@ -607,6 +608,7 @@ function openDesktopDialog(entry) {
   };
   const save = document.createElement("button");
   save.type = "button";
+  save.className = "commit";
   save.textContent = t("ui.save");
   save.onclick = () => {
     desktopChoices[key] = draft;
@@ -634,6 +636,7 @@ function drawPhoneDesktopEntry(card, state, hub, entry) {
   );
   const configure = document.createElement("button");
   configure.type = "button";
+  configure.className = "bordered";
   configure.textContent = t("ui.configure");
   configure.disabled = isUnhealthy(entry) || isRefreshing(hub);
   configure.onclick = () => openDesktopDialog(entry);
