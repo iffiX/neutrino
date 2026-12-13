@@ -133,7 +133,7 @@ A row is the unit every page is made of:
 | Body, line 2 | the state line: the state word as the tables on this page give it, then ` · ` and the action when the state waits for one (a countdown, or a button's name) |
 | Body, line 3 | the mono line: an address, a path, `by <hub>:<device>:<module>` |
 | Body, line 4 | the error line, when the row's last action has a code, removed the moment a new action starts; the faint reason line, when a button is disabled. A hub row's connection never writes this line: its codes are state words on line 2 |
-| Right | the row's actions, in one line; a red-outlined action, when the row has one, is the rightmost, except **Stop** and **Unmount**, each first in the place of the **Use** or **Mount** it replaces |
+| Right | the row's actions, in one line, in the order of "The button rule"; a red-outlined action, when the row has one, is the rightmost |
 
 On a phone the actions sit under the body on every row of every page,
 right-aligned and in the same order, also where they would fit beside it,
@@ -168,6 +168,10 @@ that any hub matches decides.
 | A button that cannot act in the current state is disabled, and the row's reason line says why in one sentence. | A grey button without a reason is a puzzle. |
 | A button neither appears nor disappears with a transient state. The conditional controls are listed on this page by name, and there are no others. | A moving target cannot be pressed. |
 | A destructive action arms on the first press (the label changes to `Press again to <verb>`, the fill turns red) and acts on the second press within 5 s; a press elsewhere disarms it. There is no confirmation dialog. | The arming idiom in ui_behavior.md, and a dialog on a phone covers the row it asks about. |
+| Every button wears one of four looks, the same on every client. **Accent**, the accent's outline and text on its wash, for a verb that does something: **Use**, **Open**, **Panel**, **Mount**, **Connect**, **Reconnect**, **New terminal**, **Join**, **Allow the camera**, **Start test**, **Update to**, **Save**. **Bordered**, the strong border and the text colour, as the panel's `button`, for what shows or sets something and for a standalone action: **Details**, **Configure**, **Export JSON**, **Check for updates**, **Browse…**, **New folder**, the refresh button. **Borderless**, the muted text colour, as the panel's `button--ghost`, for a minor action beside a main one: **Cancel**, **All on** and **All off** of the AI tools block, a terminal tab's ×. **Red**, the error colour's full outline and text, for what removes or ends: **Leave**, **Stop**, **Unmount**, **Forget password**, **Delete**. | One look means one thing on every page and every client. |
+| A disabled button of any look is drawn at 40% opacity, and nothing else is drawn grey. An armed button, a terminal tab's × among them, is filled with the error colour, its text in the background colour. A **Save** that commits a dialog or a settings card carries the glow ([visual.md](visual.md), "The glow is for the committing action"). | Grey is read as "cannot be pressed", so a grey button that presses is a puzzle. |
+| A picked chip, such as a machine on the Terminals page, and a chip that is on, such as **AI tools use this gateway**, are drawn in the accent. Green is a dot's or a word's healthy or running state alone. | The accent is what is selected ([visual.md](visual.md), "Colour carries one meaning each"). |
+| A row's buttons go, left to right: **Details**, **Configure**, the verbs, the red action. **Use** and **Mount** are the last verbs of their rows, and **Stop** and **Unmount** take their place, so a red action is always the rightmost. | One order on every row and every client: what shows and sets sits apart from what acts, and the action that ends sits at the end. |
 | A failed job writes its code's wording on the row's error line, and the line stays until the next press on that row or a refresh. | The person reads what failed where they pressed. |
 | A running job survives a page switch; the page it belongs to shows it again when reopened. | The job runs in the core, and the page is a view of it. |
 | The page draws nothing from a mouse down to its click. | A draw replaces the button under the pointer, and the click never fires. |
@@ -393,10 +397,10 @@ The row's controls, from left to right:
 
 | Control | Shown | Enabled | Does |
 | --- | --- | --- | --- |
-| **Panel** | when `is_panel_allowed` | when the hub is `connected` and not disabled | job `ui.job.opening`: asks `service {is_panel: true}` for a sign-in token, makes the panel's forward when the hub has none, then opens the system browser at `http://panel-<hub-id>.localhost:<local-port>/?tkn=<token>` (on macOS `http://localhost:<local-port>/?tkn=<token>`); a failure, `permission_denied` among them, writes the code on the row's error line |
-| **Reconnect** | in `replaced` only | always | takes the binding back and starts a round |
 | **Details** | always | not while `is_leaving` | opens the hub's Details page ("Details") |
 | **Configure** | always | not while `is_leaving` | opens the hub's dialog ("Configure") |
+| **Panel** | when `is_panel_allowed` | when the hub is `connected` and not disabled | job `ui.job.opening`: asks `service {is_panel: true}` for a sign-in token, makes the panel's forward when the hub has none, then opens the system browser at `http://panel-<hub-id>.localhost:<local-port>/?tkn=<token>` (on macOS `http://localhost:<local-port>/?tkn=<token>`); a failure, `permission_denied` among them, writes the code on the row's error line |
+| **Reconnect** | in `replaced` only | always | takes the binding back and starts a round |
 | **Leave** | always | not while `is_leaving` | arms; the second press deletes the binding at once, whether or not the hub answers: the core stops that hub's forwards (the panel's among them), mounts and viewers, leaves its network when no other hub uses it, forgets the binding, and only then tells the hub once, in the background, trying the hub's addresses in turn with an equal share each of `CLIENT_LEAVE_TELL_TIMEOUT_S`, 5 seconds, a refusal or an unreachable hub changing nothing; the row shows `ui.job.leaving` and goes when the core has forgotten the binding, which never waits on the hub |
 
 The panel's forward is a forward of the local port table whose far end is
@@ -630,14 +634,14 @@ the local name; the system resolver does not on Windows, and on Linux gives
 `::1` first, which no forward listens on, so a port entry names the loopback
 address the forward listens on, the address a program is given. The local
 addresses are fixed, so the row shows them before the app is used. The
-controls:
+controls, from left to right:
 
 | Control | Shown | Enabled | Does |
 | --- | --- | --- | --- |
-| **Use** | while the app is not in use | when some entry of the app is not unhealthy and the hub is not disabled | job `ui.job.opening`: makes every entry's forward the app has not got, and opens nothing; a failure writes the code, the forwards that started staying up |
-| **Stop** | while the app is in use, in **Use**'s place | always | job `ui.job.disconnecting`: ends every forward of the app |
 | **Configure** | always | when the app is not in use | the local port dialog ("The local port table") |
 | **Open** | while the app is in use, for an app with an `http` or `https` entry | always | job `ui.job.opening`: reads `{token}` with the `service` frame when that entry has `is_token_required`, and opens the system browser at the app's first `http` or `https` entry, in the order the hub lists them; a failure writes the code |
+| **Use** | while the app is not in use | when some entry of the app is not unhealthy and the hub is not disabled | job `ui.job.opening`: makes every entry's forward the app has not got, and opens nothing; a failure writes the code, the forwards that started staying up |
+| **Stop** | while the app is in use, in **Use**'s place | always | job `ui.job.disconnecting`: ends every forward of the app |
 
 An app is in use from the first forward **Use** made until **Stop**, the
 hub's leave, or the client's quit.
@@ -713,12 +717,12 @@ The local port is the client's to manage:
 
 A row per hub's gateway: `ui.module_ai_gateway` as the title, the gateway
 address as the mono line, and `→ 127.0.0.1:<local port>` after it while
-the forward listens. The desktop controls:
+the forward listens. The desktop controls, from left to right:
 
 | Control | Enabled | Does |
 | --- | --- | --- |
+| **Configure** | as the chip | opens the configuration dialog, titled `ui.config_title` with the gateway's address beside it in mono: the AI tools block under the title `ui.ai_tools.coding_agent`, and **Cancel** and **Save** at its foot, its frame lit amber once a row differs from what it opened on; **Save** keeps the rows and, while the chip is on, switches at once |
 | **AI tools use this gateway** (a chip) | when the entry is not unhealthy, the hub is not disabled and no switch runs | job `ui.job.switching`: makes the entry's forward, reads this client's key with the `service` frame, and points each tool whose row is on in **Configure** at `http://127.0.0.1:<local-port>` with that key ([hub_components/ai.md](hub_components/ai.md)); one hub is the exit at a time, and only a chip the person turned on makes it so: with no chip turned on no hub is the exit; the chip of the other hub turns off in the same push, and its forward ends |
-| **Configure** | the same | opens the configuration dialog, titled `ui.config_title` with the gateway's address beside it in mono: the AI tools block under the title `ui.ai_tools.coding_agent`, and **Cancel** and **Save** at its foot, its frame lit amber once a row differs from what it opened on; **Save** keeps the rows and, while the chip is on, switches at once |
 
 The AI tools block is the panel's own block of an account's form
 ([ui_behavior.md](ui_behavior.md), "The machine page"), drawn by the page's
@@ -800,8 +804,8 @@ The row's buttons follow the Apps page's order, the record's button in
 
 | The share | The buttons, left to right |
 | --- | --- |
-| not mounted | **Mount**, **Configure** |
-| mounted | **Unmount**, **Configure**, **Open** |
+| not mounted | **Configure**, **Mount** |
+| mounted | **Configure**, **Open**, **Unmount** |
 
 A mounted row keeps these three buttons whatever **Configure** saved, and no
 press mounts a mounted share a second time.
@@ -1104,13 +1108,13 @@ line").
 ## The Remote desktops page
 
 A row per shared desktop: the machine's name, the provider line, the state
-word. The controls:
+word. The controls, from left to right:
 
 | Control | Enabled | Does |
 | --- | --- | --- |
+| **Configure** | on a phone, when the entry is not unhealthy | a dialog titled with the entry's name beside it, with two pickers: **Codec** (Auto, then each codec the core offers) and **Quality** (Balanced, Low bandwidth, Best); **Cancel** and **Save**; the choice is kept per entry in the app's settings and applied at the next connect |
 | **Connect** | when the entry is not unhealthy, the hub is not disabled and no viewer runs on it | job `ui.job.connecting`: reads `{password}` with the `service` frame and makes the entry's forward; on a desktop starts the viewer at `127.0.0.1:<local-port>` with the seat password on its command line, the one channel RustDesk 1.5.5 has for a connect password (its peer file takes only a hash salted by the host), and follows the viewer process, on Windows the copy the bundled viewer starts of itself from its own data directory; on a phone opens the viewer page, whose core dials the same forward. The forward ends with the viewer. The command line is `nclient rdp connect <machine>` |
 | the viewer | | on a desktop a separate window, and the row then shows `ui.rdp_open`; on a phone a page of the app whose three round buttons open the keyboard, the key bar of Esc, Tab, Ctrl, Shift, Alt, Win, **Paste** and the arrows, and close the session |
-| **Configure** | on a phone, when the entry is not unhealthy | a dialog titled with the entry's name beside it, with two pickers: **Codec** (Auto, then each codec the core offers) and **Quality** (Balanced, Low bandwidth, Best); **Cancel** and **Save**; the choice is kept per entry in the app's settings and applied at the next connect |
 
 One entry has one viewer at a time. A Connect while that entry's viewer
 runs, from the command line as from the window, is refused
