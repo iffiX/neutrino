@@ -209,7 +209,10 @@ class PortForwards(
                 settle(key) { it.copy(job = null, error = ChannelResult.refused("web_token_missing")) }
                 return@launch
             }
-            val panelOpen = buildJsonObject { put("is_panel", true) }
+            val panelOpen = buildJsonObject {
+                put("kind", "connect")
+                put("is_panel", true)
+            }
             when (val bound = pick(bindingId, FORWARD_PANEL_ENTRY, key, panelOpen, isBrowserOpened = true)) {
                 is ChannelResult.Refused -> settle(key) { it.copy(job = null, error = bound) }
 

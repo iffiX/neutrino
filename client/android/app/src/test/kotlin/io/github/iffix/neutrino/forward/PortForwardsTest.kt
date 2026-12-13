@@ -239,6 +239,15 @@ class PortForwardsTest {
     }
 
     @Test
+    fun thePanelsForwardOpensAConnectStreamToThePanel() = runTest {
+        val forwards = forwards()
+        forwards.openPanel("b1", "hub-1") { opened += it }
+        runCurrent()
+        val open = JsonObject(mapOf("kind" to JsonPrimitive("connect"), "is_panel" to JsonPrimitive(true)))
+        assertEquals(open, forwarder.listening.single().fourth)
+    }
+
+    @Test
     fun aRefusedPanelTokenOpensNothing() = runTest {
         material = ChannelResult.refused("permission_denied", "kind" to "panel")
         val forwards = forwards()
