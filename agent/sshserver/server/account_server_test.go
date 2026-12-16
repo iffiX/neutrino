@@ -199,7 +199,7 @@ func TestAnAdmittedConnectionRunsACommand(t *testing.T) {
 	}
 }
 
-func TestLocalForwardReachesLoopbackAlone(t *testing.T) {
+func TestLocalForwardReachesItsDestination(t *testing.T) {
 	echo, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -218,6 +218,12 @@ func TestLocalForwardReachesLoopbackAlone(t *testing.T) {
 		}
 	}()
 	port := strconv.Itoa(echo.Addr().(*net.TCPAddr).Port)
+	closed, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	closedPort := strconv.Itoa(closed.Addr().(*net.TCPAddr).Port)
+	closed.Close()
 	client := startServer(t).connect(t)
 	cases := []struct {
 		name        string
@@ -226,17 +232,15 @@ func TestLocalForwardReachesLoopbackAlone(t *testing.T) {
 	}{
 		{"127.0.0.1", "127.0.0.1:" + port, true},
 		{"localhost", "localhost:" + port, true},
-		{"a LAN address", "192.168.1.1:" + port, false},
-		{"a name", "example.com:80", false},
-		{"another loopback address", "127.0.0.2:" + port, false},
+		{"a port nothing answers on", "127.0.0.1:" + closedPort, false},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
 			conn, err := client.Dial("tcp", test.destination)
 			if !test.isReached {
 				var refusal *ssh.OpenChannelError
-				if !errors.As(err, &refusal) || refusal.Reason != ssh.Prohibited {
-					t.Fatalf("got %v, want a prohibited refusal", err)
+				if !errors.As(err, &refusal) || refusal.Reason != ssh.ConnectionFailed {
+					t.Fatalf("got %v, want a connection failed refusal", err)
 				}
 				return
 			}

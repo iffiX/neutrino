@@ -28,10 +28,11 @@ type directTCPIP struct {
 	OriginPort uint32
 }
 
-// Serve answers one direct-tcpip channel request: it dials a loopback
-// destination and relays it until both sides end or ctx ends. It returns
-// an error wrapping ErrDestinationRefused for a destination off loopback,
-// and the dial's error for a port nothing answers on; the channel is
+// Serve answers one direct-tcpip channel request: it dials the requested
+// destination, any host the machine reaches, and relays it until both sides
+// end or ctx ends. It returns an error wrapping ErrDestinationRefused for a
+// request it cannot read or a destination with no host or no valid port,
+// and the dial's error for a destination nothing answers at; the channel is
 // rejected in both cases.
 func Serve(ctx context.Context, request ssh.NewChannel) error {
 	var payload directTCPIP
@@ -40,14 +41,14 @@ func Serve(ctx context.Context, request ssh.NewChannel) error {
 		return fmt.Errorf("read forward request: %w", ErrDestinationRefused)
 	}
 	destination := net.JoinHostPort(payload.Host, strconv.FormatUint(uint64(payload.Port), 10))
-	hosts := loopbackHosts(payload.Host)
+	hosts := destinationHosts(payload.Host)
 	if len(hosts) == 0 || payload.Port == 0 || payload.Port > 0xFFFF {
-		request.Reject(ssh.Prohibited, "only a port on loopback can be forwarded")
+		request.Reject(ssh.ConnectionFailed, "no host and port to forward to")
 		return fmt.Errorf("forward to %s: %w", destination, ErrDestinationRefused)
 	}
 	conn, err := dialFirst(ctx, hosts, payload.Port)
 	if err != nil {
-		request.Reject(ssh.ConnectionFailed, "the port does not answer")
+		request.Reject(ssh.ConnectionFailed, "the destination does not answer")
 		return fmt.Errorf("forward to %s: %w", destination, err)
 	}
 	channel, requests, err := request.Accept()
@@ -60,19 +61,17 @@ func Serve(ctx context.Context, request ssh.NewChannel) error {
 	return nil
 }
 
-// loopbackHosts returns the addresses a destination host is dialed at:
-// 127.0.0.1 and ::1 as given, localhost as 127.0.0.1 and then ::1, and none
-// for any other host.
-func loopbackHosts(host string) []string {
+// destinationHosts returns the addresses a destination host is dialed at:
+// localhost as 127.0.0.1 and then ::1, any other host as given, and none
+// for an empty host.
+func destinationHosts(host string) []string {
 	switch {
-	case host == "127.0.0.1":
-		return []string{"127.0.0.1"}
-	case host == "::1":
-		return []string{"::1"}
+	case host == "":
+		return nil
 	case strings.EqualFold(host, "localhost"):
 		return []string{"127.0.0.1", "::1"}
 	}
-	return nil
+	return []string{host}
 }
 
 // dialFirst returns a connection to port on the first of hosts that

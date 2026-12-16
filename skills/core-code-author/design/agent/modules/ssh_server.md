@@ -56,12 +56,15 @@ of a session").
 | a shell with a pseudo-terminal | starts the account's shell, `shell_path` of its row or its login shell, as a login shell on a pseudo-terminal on Linux and macOS, and on a pseudo console (ConPTY) on Windows, PowerShell when the row names none; the shell's and an `exec`'s `PATH` start with the launcher folders of the command line programs the account is enabled in, as a Terminal shell's do ([terminal.md](terminal.md)), read from `path_folders` as the shell or the command starts ("The `PATH` of a session") |
 | `exec` | runs the command through the account's shell, `-c` on Linux and macOS and `-Command` for PowerShell, with its stdin, stdout, stderr and exit status |
 | the `sftp` subsystem | serves the account's files with `pkg/sftp`, as the account |
-| local port forwarding, `direct-tcpip` | dials the requested port when the destination is `127.0.0.1`, `::1` or `localhost`, and refuses every other destination |
+| local port forwarding, `direct-tcpip` | dials the requested destination, a port on the machine or any host the machine reaches, as the account; `localhost` as `127.0.0.1` and then `::1` |
 | remote forwarding, X11, agent forwarding, any other subsystem | refused |
 
 `direct-tcpip` is what VS Code's Remote-SSH and JetBrains Gateway need to
-reach the server they start on the machine's loopback, and limiting it to
-loopback keeps the server from being a way onto the machine's LAN.
+reach the server they start on the machine's loopback, and what `ssh -J`
+and `ProxyJump` use to go through the machine to a host beyond it, as a
+jump host of the desktop client's SSH page does. It reaches nothing a
+session could not reach already: whoever holds the key has the account's
+shell, and with it every host the machine reaches.
 
 ## The `PATH` of a session
 
