@@ -2974,7 +2974,7 @@ function drawAroundSurface(state) {
   const page = panel.parentNode;
   page.replaceChild(machineStrip(state), page.firstChild);
   panel.replaceChild(shellHead(state), panel.firstChild);
-  panel.replaceChild(statusLine(activeTab()), panel.lastChild);
+  panel.querySelector(':scope > .term_status').replaceWith(statusLine(activeTab()));
   shellSurfaceElement();
   settleShells();
 }

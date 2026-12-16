@@ -867,7 +867,7 @@ def test_a_draw_leaves_a_terminal_with_the_keyboard_in_the_page():
     for replaced in (
         "page.replaceChild(machineStrip(state), page.firstChild);",
         "panel.replaceChild(shellHead(state), panel.firstChild);",
-        "panel.replaceChild(statusLine(activeTab()), panel.lastChild);",
+        "panel.querySelector(':scope > .term_status').replaceWith(statusLine(activeTab()));",
     ):
         assert replaced in around_body
     assert "shellPanel" not in around_body
