@@ -3,8 +3,9 @@
   The report Export HTML saves: a hub's Details drawn from three JSON blocks
   each client fills in, in one file that loads nothing. "report" is the very
   document Export JSON writes; "page" is what the Details page shows beside
-  it; "words" is the client's word table in the language it shows. Every
-  "<" in a block is written as <, so no block can end its script.
+  it, with no hub name, address, port, device or account name; "words" is
+  the client's word table in the language it shows. Every "<" in a block is
+  written as \u003c, so no block can end its script.
 -->
 <html lang="en">
 <head>
@@ -38,7 +39,6 @@ body { margin: 0; background: var(--color-bg); color: var(--color-text);
 .report { box-sizing: border-box; max-width: 1080px; margin: 0 auto; padding: 28px 24px 40px;
           display: flex; flex-direction: column; gap: 16px; }
 .report_head { display: flex; flex-direction: column; gap: 2px; }
-.report_brand { color: var(--color-text-muted); font-size: 12px; letter-spacing: .04em; }
 h1 { margin: 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
 .sub { color: var(--color-text-muted); font-size: 12px; font-family: var(--font-mono); }
 .card { min-width: 0; border: 1px solid var(--color-border); border-radius: 12px;
@@ -372,8 +372,8 @@ function tableRow(body, cells) {
   return line;
 }
 
-// A table of paths and what each did: its word with its address under it,
-// the result with its dot, and the handshake's time.
+// A table of paths and what each did: its word, the result with its dot,
+// and the handshake's time.
 function resultTable(rows) {
   const table = dataTable([
     [t('ui.details.col_path'), ''], [t('ui.details.col_result'), ''],
@@ -381,9 +381,9 @@ function resultTable(rows) {
   ]);
   for (const row of rows) {
     const entry = Object.assign({}, liveEntry(row.path), row);
-    const path = element('div', '', pathTitle(entry));
-    path.appendChild(element('div', 'sub', liveEntry(row.path).address || ''));
-    tableRow(table.body, [[path, ''], [resultMark(row.result), ''], [msText(row.handshake_ms), 'num']]);
+    tableRow(table.body, [
+      [pathTitle(entry), ''], [resultMark(row.result), ''], [msText(row.handshake_ms), 'num'],
+    ]);
   }
   return table.wrap;
 }
@@ -425,16 +425,25 @@ function usageCard(usage) {
   const features = usage.features || {};
   charts.appendChild(barChart(t('ui.details.by_feature'), USAGE_FEATURES.map((feature) => (
     { label: t('ui.feature.' + feature), value: Number(features[feature]) || 0 })), false));
-  charts.appendChild(barChart(t('ui.details.by_app'), (usage.apps || []).map((app) => ({
-    label: app.machine ? app.name + ' · ' + app.machine : app.name,
-    value: Number(app.bytes) || 0,
-  })), true));
+  charts.appendChild(barChart(t('ui.details.by_app'), appRows(usage.apps || []), true));
   const paths = usage.paths || {};
   charts.appendChild(barChart(t('ui.details.by_path'), PATH_ORDER
     .filter((path) => Number(paths[path]) > 0)
     .map((path) => ({ label: pathWord(path), value: Number(paths[path]) })), false));
   card.appendChild(charts);
   return card;
+}
+
+// By app: one row per app's name, the bytes of every app of that name added.
+function appRows(apps) {
+  const rows = [];
+  for (const app of apps) {
+    const name = String(app.name || '');
+    const row = rows.find((each) => each.label === name);
+    if (row) row.value += Number(app.bytes) || 0;
+    else rows.push({ label: name, value: Number(app.bytes) || 0 });
+  }
+  return rows;
 }
 
 function pathsCard() {
@@ -850,13 +859,13 @@ function rttChart(history) {
 
 function drawReport() {
   document.documentElement.lang = language;
-  const name = page.hub || '';
-  document.title = name ? name + ' · ' + t('ui.hub_details') : 'Neutrino';
+  const title = 'Neutrino · ' + t('ui.hub_details');
+  const made = isTime(page.made_at) ? fullDateTime(page.made_at) : '';
+  document.title = made ? title + ' · ' + made : title;
   const root = document.getElementById('report_root');
   const head = element('header', 'report_head');
-  head.appendChild(element('span', 'report_brand', 'Neutrino · ' + t('ui.hub_details')));
-  head.appendChild(element('h1', '', name));
-  if (isTime(page.made_at)) head.appendChild(element('span', 'sub', fullDateTime(page.made_at)));
+  head.appendChild(element('h1', '', title));
+  if (made) head.appendChild(element('span', 'sub', made));
   root.appendChild(head);
   root.appendChild(connectionCard());
   if (page.is_connected && page.usage) root.appendChild(usageCard(page.usage));
