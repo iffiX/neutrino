@@ -367,6 +367,7 @@
   "ui.test.col_up_loss": "Up loss",
   "ui.test.downloading": "Downloading",
   "ui.test.export": "Export JSON",
+  "ui.test.export_html": "Export HTML",
   "ui.test.fit": "What it suits",
   "ui.test.fit_desktop": "Remote desktop",
   "ui.test.fit_files": "Files",

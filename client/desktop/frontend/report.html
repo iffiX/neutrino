@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<!--
+  The report Export HTML saves: a hub's Details drawn from three JSON blocks
+  each client fills in, in one file that loads nothing. "report" is the very
+  document Export JSON writes; "page" is what the Details page shows beside
+  it; "words" is the client's word table in the language it shows. Every
+  "<" in a block is written as <, so no block can end its script.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neutrino</title>
+<style>
+:root {
+  --color-bg: #070809;
+  --color-surface: #0e1013;
+  --color-border: #1c2026;
+  --color-border-strong: #2a3038;
+  --color-text: #e6edf3;
+  --color-text-muted: #8b96a5;
+  --color-text-faint: #5b6675;
+  --color-signal-ok: #34d399;
+  --color-signal-warn: #fbbf24;
+  --color-signal-error: #fb7185;
+  --color-series-1: #338ced;
+  --color-series-2: #e76624;
+  --color-series-3: #00a888;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, "Cascadia Mono", Consolas,
+    "DejaVu Sans Mono", "Courier New", "PingFang SC", "Microsoft YaHei",
+    "Noto Sans CJK SC", monospace;
+  color-scheme: dark;
+}
+/* Printed: the light palette on white paper, the dots and bars kept. */
+@media print {
+  :root {
+    --color-bg: #ffffff;
+    --color-surface: #ffffff;
+    --color-border: #cdd4dc;
+    --color-border-strong: #b4bfcb;
+    --color-text: #0f172a;
+    --color-text-muted: #5b6675;
+    --color-text-faint: #7b8794;
+    --color-signal-ok: #10b981;
+    --color-signal-warn: #f59e0b;
+    --color-signal-error: #ef4444;
+    --color-series-3: #009479;
+    color-scheme: light;
+  }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .report { padding: 0; }
+  .card { break-inside: avoid; }
+  .dot { box-shadow: none; }
+}
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { margin: 0; background: var(--color-bg); color: var(--color-text);
+       font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC",
+         "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+.report { box-sizing: border-box; max-width: 1080px; margin: 0 auto; padding: 28px 24px 40px;
+          display: flex; flex-direction: column; gap: 16px; }
+.report_head { display: flex; flex-direction: column; gap: 2px; }
+.report_brand { color: var(--color-text-muted); font-size: 12px; letter-spacing: .04em; }
+h1 { margin: 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.sub { color: var(--color-text-muted); font-size: 12px; font-family: var(--font-mono); }
+.card { min-width: 0; border: 1px solid var(--color-border); border-radius: 12px;
+        background: var(--color-surface); padding: 18px;
+        display: flex; flex-direction: column; gap: 14px; }
+.detail_head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.detail_title { font-weight: 600; }
+.detail_note { color: var(--color-text-faint); font-size: 12px; }
+.detail_state { display: inline-flex; gap: 8px; align-items: center;
+                color: var(--color-text-muted); font-size: 12px; overflow-wrap: anywhere; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.dot.ok { background: var(--color-signal-ok); box-shadow: 0 0 10px -1px var(--color-signal-ok); }
+.dot.wait, .dot.pulse { background: var(--color-signal-warn);
+                        box-shadow: 0 0 10px -1px var(--color-signal-warn); }
+.dot.bad { background: var(--color-signal-error);
+           box-shadow: 0 0 10px -1px var(--color-signal-error); }
+.dot.off { background: var(--color-text-muted); }
+.badge { padding: 0 6px; border: 1px solid var(--color-border-strong); border-radius: 999px;
+         color: var(--color-text-muted); font-family: var(--font-mono); font-size: 10px;
+         line-height: 16px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.stat { min-width: 0; padding: 10px 12px; border: 1px solid var(--color-border);
+        border-radius: 10px; background: var(--color-bg); }
+.stat span { display: block; color: var(--color-text-muted); font-size: 12px; }
+.stat b { display: block; font-size: 17px; font-weight: 600;
+          font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat b small { margin-left: 3px; color: var(--color-text-muted); font-size: 12px; font-weight: 400; }
+.charts { display: grid; gap: 20px 28px;
+          grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); }
+.chart { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.chart_title { font-size: 13px; font-weight: 600; }
+.chart_note { color: var(--color-text-faint); font-size: 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--color-text-muted);
+          font-size: 12px; }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+.legend svg { flex: none; }
+.plot_row, .bar_row, .plot_axis { display: grid; gap: 12px; align-items: center;
+                                  grid-template-columns: 88px minmax(0, 1fr); }
+.plot_row, .bar_row { min-height: 32px; }
+.plot_label { overflow: hidden; font-size: 12px; text-align: right; white-space: nowrap;
+              text-overflow: ellipsis; }
+.plot_track, .plot_ticks { display: block; box-sizing: border-box; width: calc(100% - 20px);
+                           margin: 0 10px; overflow: visible; }
+.plot_ticks text { fill: var(--color-text-muted); font-family: var(--font-mono); font-size: 11px; }
+.bars.long_list .bar_row { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.bar_track { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.bar_track svg { flex: none; display: block; }
+.bar_value { color: var(--color-text-muted); font-family: var(--font-mono); font-size: 12px;
+             white-space: nowrap; }
+.line_chart { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px;
+              height: 96px; padding: 6px 0; }
+.line_axis, .line_plot { position: relative; }
+.line_plot { margin-right: 8px; }
+.line_axis span { position: absolute; right: 0; transform: translateY(-50%);
+                  color: var(--color-text-muted); font-family: var(--font-mono); font-size: 11px;
+                  white-space: nowrap; }
+.line_plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.table_wrap { min-width: 0; overflow-x: auto; }
+.data_table { width: 100%; border-collapse: collapse; font-size: 13px;
+              font-variant-numeric: tabular-nums; }
+.data_table th { padding: 6px 10px; border-bottom: 1px solid var(--color-border);
+                 color: var(--color-text-muted); font-size: 12px; font-weight: 500;
+                 text-align: left; white-space: nowrap; }
+.data_table td { padding: 8px 10px; border-bottom: 1px solid var(--color-border); white-space: nowrap; }
+.data_table tr:last-child td { border-bottom: none; }
+.data_table .num { text-align: right; }
+.data_table th small { display: block; color: var(--color-text-faint); font-size: 11px; font-weight: 400; }
+.test_results { display: flex; flex-direction: column; gap: 18px; }
+.test_results > .table_wrap th, .test_results > .table_wrap td { padding-right: 6px; padding-left: 6px; }
+.result, .fit { display: inline-flex; gap: 6px; align-items: center; }
+.fit small { color: var(--color-text-faint); font-family: var(--font-mono); font-size: 11px; }
+@media (max-width: 600px) {
+  .report { padding: 18px 12px 28px; }
+  .card { padding: 14px; }
+}
+</style>
+</head>
+<body>
+<main class="report" id="report_root"></main>
+<script id="report" type="application/json"><!--report--></script>
+<script id="page" type="application/json"><!--page--></script>
+<script id="words" type="application/json"><!--words--></script>
+<script>
+'use strict';
+
+const PATH_ORDER = ['lan', 'direct', 'netbird', 'easytier', 'ssh_relay', 'sakurafrp', 'openfrp'];
+const PATH_RESULTS = ['won', 'closed', 'no_answer', 'refused', 'overlay_off', 'switched_off'];
+const USAGE_FEATURES = ['apps', 'desktops', 'files', 'ai', 'terminals', 'panel'];
+const FIT_TERMINAL_P95_MS = [100, 250];
+const FIT_WEB_P95_MS = [80, 200];
+const FIT_WEB_DOWN_MBPS = [10, 3];
+const FIT_DESKTOP_DOWN_MBPS = [20, 8];
+const FIT_DESKTOP_LOADED_MS = [120, 300];
+const FIT_FILES_DOWN_MBPS = [50, 10];
+const FIT_GRADES = ['good', 'usable', 'poor'];
+const FIT_TONES = { good: 'ok', usable: 'wait', poor: 'bad' };
+const SERIES = ['var(--color-series-1)', 'var(--color-series-2)', 'var(--color-series-3)'];
+const SERIES_QUIET = 'var(--color-text-muted)';
+const BAR_VALUE_ROOM_PX = 76;
+const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
+const EMPTY_VALUE = '—';
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+const TRACK_HEIGHT = 32;
+
+function block(id) {
+  try {
+    return JSON.parse(document.getElementById(id).textContent);
+  } catch (error) {
+    return null;
+  }
+}
+
+const report = block('report') || {};
+const page = block('page') || {};
+const words = block('words') || {};
+const language = page.language || 'en';
+
+function fill(template, params) {
+  return template.replace(/\{(\w+)\}/g, (whole, key) =>
+    params && params[key] !== undefined ? params[key] : '');
+}
+
+function t(key, params) {
+  return words[key] === undefined ? key : fill(words[key], params);
+}
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function svgElement(tag, attributes) {
+  const node = document.createElementNS(SVG_NAMESPACE, tag);
+  for (const name of Object.keys(attributes || {})) node.setAttribute(name, attributes[name]);
+  return node;
+}
+
+// --- the numbers, the bytes and the times, as the Details page writes them ---
+
+function fmtNumber(value) {
+  if (typeof value !== 'number' || !isFinite(value)) return EMPTY_VALUE;
+  if (Math.abs(value) >= 10) return String(Math.round(value));
+  return value.toFixed(1).replace(/\.0$/, '');
+}
+
+function unitText(value, unit) {
+  return typeof value === 'number' ? fmtNumber(value) + ' ' + unit : EMPTY_VALUE;
+}
+
+function msText(value) {
+  return unitText(value, 'ms');
+}
+
+function byteParts(bytes) {
+  let value = Math.max(0, Number(bytes) || 0);
+  let unit = 0;
+  while (value >= 1000 && unit < BYTE_UNITS.length - 1) {
+    value /= 1000;
+    unit += 1;
+  }
+  return [unit === 0 ? String(Math.round(value)) : fmtNumber(value), BYTE_UNITS[unit]];
+}
+
+function fmtBytes(bytes) {
+  return byteParts(bytes).join(' ');
+}
+
+function durationWords(seconds) {
+  const total = Math.max(0, Math.round(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = total % 60;
+  if (hours > 0) return t('ui.time.h_min', { h: hours, min: minutes });
+  if (minutes > 0 && rest > 0) return t('ui.time.min_s', { min: minutes, s: rest });
+  if (minutes > 0) return t('ui.time.min', { min: minutes });
+  return t('ui.time.s', { s: rest });
+}
+
+function agoWords(seconds) {
+  if (seconds < 60) return t('ui.time.just_now');
+  if (seconds < 3600) return t('ui.time.minutes_ago', { n: Math.floor(seconds / 60) });
+  if (seconds < 86400) return t('ui.time.hours_ago', { n: Math.floor(seconds / 3600) });
+  return t('ui.time.days_ago', { n: Math.floor(seconds / 86400) });
+}
+
+function clockTime(at) {
+  return new Date(at * 1000).toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit' });
+}
+
+function dateTime(at) {
+  return new Date(at * 1000).toLocaleString(language,
+    { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function fullDateTime(at) {
+  return new Date(at * 1000).toLocaleString(language, {
+    year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+  });
+}
+
+function isTime(value) {
+  return typeof value === 'number' && value > 0;
+}
+
+// --- the paths ---
+
+function pathWord(path) {
+  return words['ui.through.' + path] !== undefined ? t('ui.through.' + path) : String(path || '');
+}
+
+// A path's word, with its node, its link or its IP version after it.
+function pathTitle(entry) {
+  const word = pathWord(entry.path);
+  let detail = '';
+  if (entry.node) detail = entry.node;
+  else if (entry.link === 'p2p' || entry.link === 'relayed') detail = t('ui.link.' + entry.link);
+  else if (entry.path === 'direct' && (entry.ip_version === 4 || entry.ip_version === 6)) {
+    detail = t('ui.ip.' + entry.ip_version);
+  }
+  return detail ? word + ' · ' + detail : word;
+}
+
+function liveEntry(path) {
+  return (page.paths || []).find((each) => each.path === path) || { path: path };
+}
+
+function marker(tone) {
+  return element('span', 'dot ' + tone);
+}
+
+function resultTone(result) {
+  if (result === 'won' || result === 'closed') return 'ok';
+  if (result === 'no_answer' || result === 'refused') return 'bad';
+  if (result === 'overlay_off') return 'wait';
+  return 'off';
+}
+
+function resultMark(result) {
+  const mark = element('span', 'result');
+  if (PATH_RESULTS.indexOf(result) < 0) {
+    mark.textContent = EMPTY_VALUE;
+    return mark;
+  }
+  mark.appendChild(marker(resultTone(result)));
+  mark.appendChild(document.createTextNode(t('ui.path_result.' + result)));
+  if (result === 'won') mark.appendChild(element('span', 'badge', t('ui.path_result.won_tag')));
+  return mark;
+}
+
+// --- cards, figures and tables ---
+
+function detailCard(title, aside) {
+  const card = element('section', 'card');
+  const head = element('div', 'detail_head');
+  head.appendChild(element('span', 'detail_title', title));
+  if (aside) head.appendChild(aside);
+  card.appendChild(head);
+  return card;
+}
+
+function noteText(text) {
+  return element('span', 'detail_note', text);
+}
+
+function stat(label, value, unit) {
+  const box = element('div', 'stat');
+  box.appendChild(element('span', '', label));
+  const figure = element('b', '', value);
+  if (unit) figure.appendChild(element('small', '', unit));
+  box.appendChild(figure);
+  return box;
+}
+
+function byteStat(label, bytes) {
+  const [value, unit] = byteParts(bytes);
+  return stat(label, value, unit);
+}
+
+function dataTable(columns) {
+  const wrap = element('div', 'table_wrap');
+  const table = element('table', 'data_table');
+  const head = element('thead');
+  const line = element('tr');
+  for (const [title, className, unit] of columns) {
+    const cell = element('th', className, title);
+    if (unit) cell.appendChild(element('small', '', unit));
+    line.appendChild(cell);
+  }
+  head.appendChild(line);
+  table.appendChild(head);
+  const body = element('tbody');
+  table.appendChild(body);
+  wrap.appendChild(table);
+  return { wrap: wrap, body: body };
+}
+
+function tableRow(body, cells) {
+  const line = element('tr');
+  for (const [content, className] of cells) {
+    const cell = element('td', className);
+    if (typeof content === 'string') cell.textContent = content;
+    else cell.appendChild(content);
+    line.appendChild(cell);
+  }
+  body.appendChild(line);
+  return line;
+}
+
+// A table of paths and what each did: its word with its address under it,
+// the result with its dot, and the handshake's time.
+function resultTable(rows) {
+  const table = dataTable([
+    [t('ui.details.col_path'), ''], [t('ui.details.col_result'), ''],
+    [t('ui.details.col_handshake'), 'num'],
+  ]);
+  for (const row of rows) {
+    const entry = Object.assign({}, liveEntry(row.path), row);
+    const path = element('div', '', pathTitle(entry));
+    path.appendChild(element('div', 'sub', liveEntry(row.path).address || ''));
+    tableRow(table.body, [[path, ''], [resultMark(row.result), ''], [msText(row.handshake_ms), 'num']]);
+  }
+  return table.wrap;
+}
+
+// --- the cards ---
+
+function connectionCard() {
+  const aside = element('span', 'detail_state');
+  aside.appendChild(marker(page.tone || 'off'));
+  aside.appendChild(element('span', '', page.state || ''));
+  const card = detailCard(t('ui.details.connection'), aside);
+  const stats = element('div', 'stats');
+  const now = page.made_at || Date.now() / 1000;
+  const reached = page.reached_through ? pathTitle(liveEntry(page.reached_through)) : EMPTY_VALUE;
+  if (page.is_connected) {
+    stats.appendChild(stat(t('ui.details.path'), reached));
+    const isMeasured = typeof page.rtt_ms === 'number';
+    stats.appendChild(stat(t('ui.details.rtt'), isMeasured ? fmtNumber(page.rtt_ms) : EMPTY_VALUE,
+      isMeasured ? 'ms' : ''));
+    stats.appendChild(stat(t('ui.details.connected_for'),
+      isTime(page.connected_at) ? durationWords(now - page.connected_at) : EMPTY_VALUE));
+    stats.appendChild(byteStat(t('ui.details.session_up'), page.session_up_bytes));
+    stats.appendChild(byteStat(t('ui.details.session_down'), page.session_down_bytes));
+  } else {
+    stats.appendChild(stat(t('ui.details.last_connected'), isTime(page.last_connected_at)
+      ? agoWords(now - page.last_connected_at) : t('ui.details.never')));
+    stats.appendChild(stat(t('ui.details.last_path'), reached));
+  }
+  card.appendChild(stats);
+  const history = page.rtt || [];
+  if (page.is_connected && history.length > 1) card.appendChild(rttChart(history));
+  return card;
+}
+
+// Today's usage: by feature, by app and by path, each the largest first.
+function usageCard(usage) {
+  const card = detailCard(t('ui.details.usage'), noteText(t('ui.details.usage_note')));
+  const charts = element('div', 'charts');
+  const features = usage.features || {};
+  charts.appendChild(barChart(t('ui.details.by_feature'), USAGE_FEATURES.map((feature) => (
+    { label: t('ui.feature.' + feature), value: Number(features[feature]) || 0 })), false));
+  charts.appendChild(barChart(t('ui.details.by_app'), (usage.apps || []).map((app) => ({
+    label: app.machine ? app.name + ' · ' + app.machine : app.name,
+    value: Number(app.bytes) || 0,
+  })), true));
+  const paths = usage.paths || {};
+  charts.appendChild(barChart(t('ui.details.by_path'), PATH_ORDER
+    .filter((path) => Number(paths[path]) > 0)
+    .map((path) => ({ label: pathWord(path), value: Number(paths[path]) })), false));
+  card.appendChild(charts);
+  return card;
+}
+
+function pathsCard() {
+  const note = isTime(page.last_round_at)
+    ? noteText(t('ui.details.last_round', { time: clockTime(page.last_round_at) })) : null;
+  const card = detailCard(t('ui.details.paths'), note);
+  card.appendChild(resultTable(page.paths || []));
+  return card;
+}
+
+function testCard() {
+  const tested = report.paths || [];
+  const note = isTime(page.test_finished_at) ? noteText(t('ui.test.last', {
+    date: dateTime(page.test_finished_at),
+    count: tested.length,
+    duration: durationWords(page.test_finished_at - (page.test_started_at || page.test_finished_at)),
+  })) : noteText(report.date || '');
+  const card = detailCard(t('ui.test.title'), note);
+  const test = report.test || {};
+  if (test.is_reach_only) {
+    card.appendChild(element('span', 'sub', t('ui.test.reach_only')));
+    card.appendChild(resultTable(tested));
+  } else {
+    card.appendChild(element('span', 'sub', t('ui.test.steps')));
+    card.appendChild(testResults(tested, test.round_trip_timeout_ms));
+  }
+  return card;
+}
+
+function testResults(tested, limit) {
+  const box = element('div', 'test_results');
+  box.appendChild(summaryTable(tested, limit));
+  const measured = tested.filter((path) => path.result === 'closed' && !isAllTimedOut(path));
+  if (measured.length > 0) {
+    const charts = element('div', 'charts');
+    charts.appendChild(speedChart(measured));
+    charts.appendChild(spreadChart(measured, limit));
+    charts.appendChild(loadedChart(measured, limit));
+    box.appendChild(charts);
+    box.appendChild(fitTable(measured, limit));
+  }
+  return box;
+}
+
+function summaryTable(tested, limit) {
+  const table = dataTable([
+    [t('ui.details.col_path'), ''], [t('ui.details.col_handshake'), 'num', 'ms'],
+    ['p50', 'num', 'ms'], ['p95', 'num', 'ms'], ['p99', 'num', 'ms'],
+    [t('ui.test.col_jitter'), 'num', 'ms'], [t('ui.test.col_timeouts'), 'num', '%'],
+    [t('ui.test.col_down'), 'num', 'Mbit/s'], [t('ui.test.col_up'), 'num', 'Mbit/s'],
+    [t('ui.test.col_down_loss'), 'num', '%'], [t('ui.test.col_up_loss'), 'num', '%'],
+    [t('ui.test.col_loaded_down'), 'num', 'ms'], [t('ui.test.col_loaded_up'), 'num', 'ms'],
+  ]);
+  for (const path of tested) {
+    if (path.result !== 'closed') {
+      const line = tableRow(table.body, [[pathTitle(path), ''], [resultMark(path.result), '']]);
+      line.lastChild.colSpan = 12;
+      continue;
+    }
+    if (isAllTimedOut(path)) {
+      const line = tableRow(table.body, [[pathTitle(path), ''],
+        [fmtNumber(path.handshake_ms), 'num'], [t('ui.test.all_timed_out'), '']]);
+      line.lastChild.colSpan = 11;
+      continue;
+    }
+    const loaded = path.loaded_rtt_p95_ms || {};
+    tableRow(table.body, [
+      [pathTitle(path), ''],
+      [fmtNumber(path.handshake_ms), 'num'],
+      [rttFigure(path.rtt_p50_ms, limit), 'num'], [rttFigure(path.rtt_p95_ms, limit), 'num'],
+      [rttFigure(path.rtt_p99_ms, limit), 'num'], [fmtNumber(path.jitter_ms), 'num'],
+      [fmtNumber(path.timeout_pct), 'num'],
+      [fmtNumber(path.down_mbps), 'num'], [fmtNumber(path.up_mbps), 'num'],
+      [fmtNumber(path.down_loss_pct), 'num'], [fmtNumber(path.up_loss_pct), 'num'],
+      [rttFigure(loaded.download, limit), 'num'], [rttFigure(loaded.upload, limit), 'num'],
+    ]);
+  }
+  return table.wrap;
+}
+
+function isAllTimedOut(path) {
+  return path.timeout_pct >= 100;
+}
+
+function rttFigure(value, limit) {
+  return value === null ? '> ' + limit : fmtNumber(value);
+}
+
+function rttText(value, limit) {
+  return value === null ? '> ' + limit + ' ms' : msText(value);
+}
+
+function speedChart(paths) {
+  return plotChart(t('ui.test.speed'), t('ui.test.speed_note'), [
+    { label: t('ui.test.col_down'), color: SERIES[0], shape: 'dot' },
+    { label: t('ui.test.col_up'), color: SERIES[1], shape: 'dot' },
+  ], paths.map((path) => ({
+    label: pathWord(path.path),
+    marks: [
+      { kind: 'span', from: path.down_mbps, to: path.up_mbps },
+      { kind: 'dot', at: path.up_mbps, color: SERIES[1] },
+      { kind: 'dot', at: path.down_mbps, color: SERIES[0] },
+    ],
+    tip: [unitText(path.down_mbps, 'Mbit/s') + ' ' + t('ui.test.col_down'),
+      unitText(path.up_mbps, 'Mbit/s') + ' ' + t('ui.test.col_up')],
+  })));
+}
+
+function spreadChart(paths, limit) {
+  return plotChart(t('ui.test.spread'), t('ui.test.spread_note'), [
+    { label: 'p50', color: SERIES[0], shape: 'dot' },
+    { label: 'p95', color: SERIES[0], shape: 'tick' },
+    { label: 'p99', color: SERIES_QUIET, shape: 'dot' },
+  ], paths.map((path) => ({
+    label: pathWord(path.path),
+    marks: [
+      { kind: 'span', from: path.rtt_p50_ms, to: path.rtt_p99_ms, isWash: true },
+      { kind: 'tick', at: path.rtt_p95_ms, color: SERIES[0] },
+      { kind: 'dot', at: path.rtt_p50_ms, color: SERIES[0] },
+      { kind: 'dot', at: path.rtt_p99_ms, color: SERIES_QUIET },
+    ],
+    tip: [rttText(path.rtt_p50_ms, limit) + ' p50', rttText(path.rtt_p95_ms, limit) + ' p95',
+      rttText(path.rtt_p99_ms, limit) + ' p99'],
+  })), limit);
+}
+
+function loadedChart(paths, limit) {
+  return plotChart(t('ui.test.loaded'), t('ui.test.loaded_note'), [
+    { label: t('ui.test.idle'), color: SERIES[0], shape: 'dot' },
+    { label: t('ui.test.downloading'), color: SERIES[1], shape: 'dot' },
+    { label: t('ui.test.uploading'), color: SERIES[2], shape: 'dot' },
+  ], paths.map((path) => {
+    const loaded = path.loaded_rtt_p95_ms || {};
+    const values = [loaded.idle, loaded.download, loaded.upload];
+    const measured = values.filter((value) => typeof value === 'number');
+    return {
+      label: pathWord(path.path),
+      marks: [
+        { kind: 'span', from: measured.length ? Math.min(...measured) : undefined,
+          to: values.indexOf(null) >= 0 ? null : (measured.length ? Math.max(...measured) : undefined) },
+        { kind: 'dot', at: loaded.idle, color: SERIES[0] },
+        { kind: 'dot', at: loaded.download, color: SERIES[1] },
+        { kind: 'dot', at: loaded.upload, color: SERIES[2] },
+      ],
+      tip: [rttText(loaded.idle, limit) + ' ' + t('ui.test.idle'),
+        rttText(loaded.download, limit) + ' ' + t('ui.test.downloading'),
+        rttText(loaded.upload, limit) + ' ' + t('ui.test.uploading')],
+    };
+  }), limit);
+}
+
+function grade(value, bounds, isHigherBetter) {
+  if (typeof value !== 'number') return 'poor';
+  const within = (bound) => (isHigherBetter ? value >= bound : value <= bound);
+  if (within(bounds[0])) return 'good';
+  if (within(bounds[1])) return 'usable';
+  return 'poor';
+}
+
+function worseFit(first, second) {
+  return FIT_GRADES.indexOf(first[0]) > FIT_GRADES.indexOf(second[0]) ? first : second;
+}
+
+function fitMark(fit) {
+  const mark = element('span', 'fit');
+  mark.appendChild(marker(FIT_TONES[fit[0]]));
+  mark.appendChild(document.createTextNode(t('ui.test.grade.' + fit[0])));
+  mark.appendChild(element('small', '', fit[1]));
+  return mark;
+}
+
+function fitTable(paths, limit) {
+  const table = dataTable([
+    [t('ui.details.col_path'), ''], [t('ui.test.fit_terminal'), ''],
+    [t('ui.test.fit_web'), ''], [t('ui.test.fit_desktop'), ''], [t('ui.test.fit_files'), ''],
+  ]);
+  for (const path of paths) {
+    const loaded = path.loaded_rtt_p95_ms || {};
+    const p95 = [grade(path.rtt_p95_ms, FIT_TERMINAL_P95_MS, false),
+      'p95 ' + rttText(path.rtt_p95_ms, limit)];
+    const webP95 = [grade(path.rtt_p95_ms, FIT_WEB_P95_MS, false),
+      'p95 ' + rttText(path.rtt_p95_ms, limit)];
+    const webDown = [grade(path.down_mbps, FIT_WEB_DOWN_MBPS, true), unitText(path.down_mbps, 'Mbit/s')];
+    const desktopDown = [grade(path.down_mbps, FIT_DESKTOP_DOWN_MBPS, true),
+      unitText(path.down_mbps, 'Mbit/s')];
+    const desktopLoaded = [grade(loaded.download, FIT_DESKTOP_LOADED_MS, false),
+      t('ui.test.fit_loaded', { ms: rttFigure(loaded.download, limit) })];
+    const files = [grade(path.down_mbps, FIT_FILES_DOWN_MBPS, true), unitText(path.down_mbps, 'Mbit/s')];
+    tableRow(table.body, [
+      [pathWord(path.path), ''],
+      [fitMark(p95), ''],
+      [fitMark(worseFit(webP95, webDown)), ''],
+      [fitMark(worseFit(desktopDown, desktopLoaded)), ''],
+      [fitMark(files), ''],
+    ]);
+  }
+  const chart = element('div', 'chart');
+  chart.appendChild(element('div', 'chart_title', t('ui.test.fit')));
+  chart.appendChild(table.wrap);
+  return chart;
+}
+
+// --- the charts, in SVG: one row per path over one log scale ---
+
+function legend(series) {
+  const keys = element('div', 'legend');
+  for (const each of series) {
+    const item = element('span');
+    const key = svgElement('svg', { width: 10, height: 12, 'aria-hidden': 'true' });
+    key.appendChild(each.shape === 'tick'
+      ? svgElement('rect', { x: 3.5, y: 0, width: 3, height: 12, rx: 1.5, style: 'fill:' + each.color })
+      : svgElement('circle', { cx: 5, cy: 6, r: 4.5, style: 'fill:' + each.color }));
+    item.appendChild(key);
+    item.appendChild(document.createTextNode(each.label));
+    keys.appendChild(item);
+  }
+  return keys;
+}
+
+function logScale(values) {
+  const positive = values.filter((value) => typeof value === 'number' && value > 0);
+  const least = positive.length ? Math.min(...positive) : 1;
+  const most = positive.length ? Math.max(...positive) : 10;
+  const low = Math.floor(Math.log10(least));
+  let high = Math.ceil(Math.log10(most));
+  if (high <= low) high = low + 1;
+  const ticks = [];
+  for (let power = low; power <= high; power += 1) ticks.push(Math.pow(10, power));
+  return {
+    ticks: ticks,
+    at: (value) => {
+      const place = (Math.log10(Math.max(value, ticks[0])) - low) / (high - low);
+      return Math.max(0, Math.min(1, place)) * 100;
+    },
+  };
+}
+
+function tickText(value) {
+  if (value >= 1000) return (value / 1000) + 'k';
+  return String(value);
+}
+
+function percent(value) {
+  return value.toFixed(2) + '%';
+}
+
+// A figure past the timeout: a hollow dot and a small arrow whose tip is the
+// track's right edge.
+function beyondMark(color) {
+  const edge = svgElement('svg', { x: '100%', y: 0, width: 1, height: TRACK_HEIGHT, overflow: 'visible' });
+  edge.appendChild(svgElement('circle', {
+    cx: -11.5, cy: TRACK_HEIGHT / 2, r: 4.5,
+    style: 'fill:var(--color-surface);stroke:' + color + ';stroke-width:2',
+  }));
+  edge.appendChild(svgElement('path', {
+    d: 'M-6 ' + (TRACK_HEIGHT / 2 - 4) + 'L-1 ' + TRACK_HEIGHT / 2 + 'L-6 '
+      + (TRACK_HEIGHT / 2 + 4) + 'Z',
+    style: 'fill:' + color,
+  }));
+  return edge;
+}
+
+function plotChart(title, note, series, rows, limit) {
+  const chart = element('div', 'chart');
+  chart.appendChild(element('div', 'chart_title', title));
+  chart.appendChild(legend(series));
+  const values = [];
+  let isBeyond = false;
+  for (const row of rows) {
+    for (const mark of row.marks) {
+      for (const value of [mark.at, mark.from, mark.to]) {
+        if (typeof value === 'number') values.push(value);
+        if (value === null) isBeyond = true;
+      }
+    }
+  }
+  if (isBeyond) values.push(limit);
+  const scale = logScale(values);
+  const place = (value) => (value === null ? 100 : scale.at(value));
+  const isPlaced = (value) => value === null || typeof value === 'number';
+  const middle = TRACK_HEIGHT / 2;
+  const plot = element('div', 'plot');
+  for (const row of rows) {
+    const line = element('div', 'plot_row');
+    line.appendChild(element('span', 'plot_label', row.label));
+    const track = svgElement('svg', { class: 'plot_track', height: TRACK_HEIGHT, role: 'img' });
+    const tip = svgElement('title');
+    tip.textContent = row.label + ': ' + row.tip.join(', ');
+    track.appendChild(tip);
+    for (const tick of scale.ticks) {
+      const x = percent(scale.at(tick));
+      track.appendChild(svgElement('line', { x1: x, x2: x, y1: 0, y2: TRACK_HEIGHT,
+        style: 'stroke:var(--color-border);stroke-width:1' }));
+    }
+    for (const mark of row.marks) {
+      if (mark.kind === 'span') {
+        if (!isPlaced(mark.from) || !isPlaced(mark.to)) continue;
+        track.appendChild(svgElement('line', {
+          x1: percent(place(mark.from)), x2: percent(place(mark.to)), y1: middle, y2: middle,
+          style: mark.isWash
+            ? 'stroke:var(--color-series-1);stroke-opacity:.35;stroke-width:6;stroke-linecap:round'
+            : 'stroke:var(--color-border-strong);stroke-width:2',
+        }));
+      } else if (mark.at === null) {
+        track.appendChild(beyondMark(mark.color));
+      } else if (typeof mark.at === 'number' && mark.kind === 'tick') {
+        const x = percent(scale.at(mark.at));
+        track.appendChild(svgElement('line', { x1: x, x2: x, y1: middle - 6.5, y2: middle + 6.5,
+          style: 'stroke:' + mark.color + ';stroke-width:3;stroke-linecap:round' }));
+      } else if (typeof mark.at === 'number') {
+        track.appendChild(svgElement('circle', { cx: percent(scale.at(mark.at)), cy: middle, r: 4.5,
+          style: 'fill:' + mark.color + ';stroke:var(--color-surface);stroke-width:4;paint-order:stroke' }));
+      }
+    }
+    line.appendChild(track);
+    plot.appendChild(line);
+  }
+  const axis = element('div', 'plot_axis');
+  axis.appendChild(element('span'));
+  const ticks = svgElement('svg', { class: 'plot_ticks', height: 16 });
+  for (const tick of scale.ticks) {
+    const text = svgElement('text', { x: percent(scale.at(tick)), y: 12, 'text-anchor': 'middle' });
+    text.textContent = tickText(tick);
+    ticks.appendChild(text);
+  }
+  axis.appendChild(ticks);
+  plot.appendChild(axis);
+  chart.appendChild(plot);
+  if (note) chart.appendChild(element('div', 'chart_note', note));
+  return chart;
+}
+
+// Bars of one series from one baseline, each row's bytes at its bar's end.
+function barChart(title, rows, isLongList) {
+  const chart = element('div', 'chart');
+  chart.appendChild(element('div', 'chart_title', title));
+  const list = element('div', isLongList ? 'bars long_list' : 'bars');
+  const most = Math.max(1, ...rows.map((row) => row.value));
+  for (const row of rows.slice().sort((a, b) => b.value - a.value)) {
+    const line = element('div', 'bar_row');
+    line.appendChild(element('span', 'plot_label', row.label));
+    const track = element('div', 'bar_track');
+    if (row.value > 0) {
+      const bar = svgElement('svg', { height: 14, role: 'img' });
+      bar.style.width = 'max(2px, calc((100% - ' + BAR_VALUE_ROOM_PX + 'px) * '
+        + (row.value / most).toFixed(4) + '))';
+      const tip = svgElement('title');
+      tip.textContent = row.label + ': ' + fmtBytes(row.value);
+      bar.appendChild(tip);
+      bar.appendChild(svgElement('rect', { x: 0, y: 0, width: '100%', height: 14, rx: 4,
+        style: 'fill:var(--color-series-1)' }));
+      bar.appendChild(svgElement('rect', { x: 0, y: 0, width: '50%', height: 14,
+        style: 'fill:var(--color-series-1)' }));
+      track.appendChild(bar);
+    }
+    track.appendChild(element('span', 'bar_value', fmtBytes(row.value)));
+    line.appendChild(track);
+    list.appendChild(line);
+  }
+  chart.appendChild(list);
+  return chart;
+}
+
+function niceCeiling(value) {
+  const power = Math.pow(10, Math.floor(Math.log10(value)));
+  for (const step of [1, 2, 5, 10]) {
+    if (step * power >= value) return step * power;
+  }
+  return 10 * power;
+}
+
+// The round trip of the last heartbeats as one line on a linear scale from
+// 0, a lost heartbeat a gap.
+function rttChart(history) {
+  const chart = element('div', 'chart');
+  chart.appendChild(element('div', 'chart_title', t('ui.details.rtt_chart')));
+  chart.appendChild(element('div', 'chart_note', t('ui.details.rtt_chart_note')));
+  const values = history.map((value) => (typeof value === 'number' ? value : null));
+  const measured = values.filter((value) => value !== null);
+  const top = niceCeiling(Math.max(1, ...measured));
+  const place = (index) => (values.length > 1 ? index / (values.length - 1) * 100 : 0);
+  const height = (value) => (1 - value / top) * 100;
+  const box = element('div', 'line_chart');
+  const axis = element('div', 'line_axis');
+  const plot = element('div', 'line_plot');
+  const svg = svgElement('svg', { viewBox: '0 0 1000 1000', preserveAspectRatio: 'none', role: 'img' });
+  for (const tick of [top, top / 2, 0]) {
+    const label = element('span', '', fmtNumber(tick) + ' ms');
+    label.style.top = height(tick) + '%';
+    axis.appendChild(label);
+    const y = (height(tick) * 10).toFixed(1);
+    svg.appendChild(svgElement('line', { x1: 0, x2: 1000, y1: y, y2: y,
+      style: 'stroke:var(--color-border);stroke-width:1;vector-effect:non-scaling-stroke' }));
+  }
+  let path = '';
+  let isOpen = false;
+  values.forEach((value, index) => {
+    if (value === null) { isOpen = false; return; }
+    path += (isOpen ? 'L' : 'M') + (place(index) * 10).toFixed(1) + ' '
+      + (height(value) * 10).toFixed(1);
+    isOpen = true;
+  });
+  svg.appendChild(svgElement('path', { d: path, style: 'fill:none;stroke:var(--color-series-1);'
+    + 'stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke' }));
+  plot.appendChild(svg);
+  box.appendChild(axis);
+  box.appendChild(plot);
+  chart.appendChild(box);
+  return chart;
+}
+
+// --- the report ---
+
+function drawReport() {
+  document.documentElement.lang = language;
+  const name = page.hub || '';
+  document.title = name ? name + ' · ' + t('ui.hub_details') : 'Neutrino';
+  const root = document.getElementById('report_root');
+  const head = element('header', 'report_head');
+  head.appendChild(element('span', 'report_brand', 'Neutrino · ' + t('ui.hub_details')));
+  head.appendChild(element('h1', '', name));
+  if (isTime(page.made_at)) head.appendChild(element('span', 'sub', fullDateTime(page.made_at)));
+  root.appendChild(head);
+  root.appendChild(connectionCard());
+  if (page.is_connected && page.usage) root.appendChild(usageCard(page.usage));
+  root.appendChild(pathsCard());
+  root.appendChild(testCard());
+}
+
+drawReport();
+</script>
+</body>
+</html>

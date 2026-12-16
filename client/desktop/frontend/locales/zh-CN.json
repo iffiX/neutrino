@@ -367,6 +367,7 @@
   "ui.test.col_up_loss": "上行丢包",
   "ui.test.downloading": "下行满载",
   "ui.test.export": "导出 JSON",
+  "ui.test.export_html": "导出 HTML",
   "ui.test.fit": "适合做什么",
   "ui.test.fit_desktop": "远程桌面",
   "ui.test.fit_files": "传文件",
