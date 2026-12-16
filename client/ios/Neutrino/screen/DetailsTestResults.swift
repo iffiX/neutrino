@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// A full test's results: the summary table; the Speed, Round-trip spread and Round trip under load charts and What
-/// it suits, of the paths whose handshake completed and whose round trips did not all time out; then Export JSON.
+/// it suits, of the paths whose handshake completed and whose round trips did not all time out; then Export JSON and
+/// Export HTML.
 struct DetailsTestResults: View {
     /// The hub.
     let hub: HubView
@@ -14,6 +15,9 @@ struct DetailsTestResults: View {
 
     /// What pressing Export JSON does.
     let onExport: () -> Void
+
+    /// What pressing Export HTML does.
+    let onExportHtml: () -> Void
 
     @Environment(\.words) private var words
     @Environment(\.palette) private var palette
@@ -53,9 +57,10 @@ struct DetailsTestResults: View {
                     DetailsTable(grid: .fit(charted, limit: limit, words: words))
                 }
             }
-            HStack {
+            HStack(spacing: 12) {
                 Spacer(minLength: 0)
                 NeutrinoButton(label: words.word("ui.test.export"), action: onExport)
+                NeutrinoButton(label: words.word("ui.test.export_html"), action: onExportHtml)
             }
         }
     }

@@ -253,6 +253,33 @@ final class ClientCore: ObservableObject {
         return file
     }
 
+    /// Write a hub's last test as the HTML report into the temporary directory, for the export picker.
+    ///
+    /// - Parameter bindingId: The hub.
+    /// - Returns: The report's file, or nil when the hub has no finished test, the bundle carries no template or the
+    ///   file cannot be written.
+    func exportTestHtml(_ bindingId: String) -> URL? {
+        guard let hub = hubs.first(where: { $0.binding.id == bindingId }), let test = hub.test,
+            let url = bundle.url(forResource: HubDetails.reportTemplateName, withExtension: "html"),
+            let template = try? String(contentsOf: url, encoding: .utf8)
+        else { return nil }
+        let report = HubTestHtml(
+            hub: hub,
+            report: HubTestReport(
+                test: test, paths: hub.paths, clientVersion: machine.version, clientArch: machine.arch,
+                hubSoftware: hub.software, hubOs: hub.hubOs),
+            words: words, language: settings.language)
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(report.fileName())
+        do {
+            try Data(report.html(template: template, now: Date().timeIntervalSince1970).utf8).write(
+                to: file, options: .atomic)
+        } catch {
+            ClientLog.info("the test's HTML report was not written: \(error)")
+            return nil
+        }
+        return file
+    }
+
     /// Write today's usage now, as the app leaves the screen.
     func flushUsage() {
         usage.flush()

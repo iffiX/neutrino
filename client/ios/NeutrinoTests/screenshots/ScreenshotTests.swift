@@ -477,7 +477,10 @@ final class ScreenshotTests: XCTestCase {
 
         let test = try XCTUnwrap(hub.test)
         let tip = ScrollView {
-            DetailsTestResults(hub: hub, test: test, openTip: .constant("spread/SSH relay"), onExport: {}).padding(16)
+            DetailsTestResults(
+                hub: hub, test: test, openTip: .constant("spread/SSH relay"), onExport: {}, onExportHtml: {}
+            )
+            .padding(16)
         }
         let tipped = details(tip, hub, core: core, palette: .light)
         try save(
@@ -495,7 +498,7 @@ final class ScreenshotTests: XCTestCase {
         let card = ScrollView {
             DetailsTestCard(
                 core: core, hub: running, language: "en", trafficMb: .constant(nil), openTip: .constant(nil),
-                onExport: {}
+                onExport: {}, onExportHtml: {}
             )
             .padding(16)
         }

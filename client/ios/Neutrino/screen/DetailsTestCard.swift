@@ -21,6 +21,9 @@ struct DetailsTestCard: View {
     /// What pressing Export JSON does.
     let onExport: () -> Void
 
+    /// What pressing Export HTML does.
+    let onExportHtml: () -> Void
+
     @Environment(\.words) private var words
     @Environment(\.palette) private var palette
 
@@ -51,7 +54,8 @@ struct DetailsTestCard: View {
                             test.paths.map { (path: $0.path, result: $0.result, handshakeMs: $0.handshakeMs) },
                             paths: hub.paths, words: words))
                 } else {
-                    DetailsTestResults(hub: hub, test: test, openTip: $openTip, onExport: onExport)
+                    DetailsTestResults(
+                        hub: hub, test: test, openTip: $openTip, onExport: onExport, onExportHtml: onExportHtml)
                 }
             }
         }

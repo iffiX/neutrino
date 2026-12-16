@@ -656,8 +656,11 @@ enum HubDetails {
     /// The report's `format`.
     static let reportFormat = "neutrino-path-test/1"
 
-    /// The start of the report's file name; the date and `.json` follow.
+    /// The start of the report's file name; the date and `.json` or `.html` follow.
     static let reportFilePrefix = "neutrino-path-test-"
+
+    /// The HTML report's template in the app's bundle, `report.html`, taken from the desktop client's page.
+    static let reportTemplateName = "report"
 
     /// Terminal: the idle p95 within which the use is good, then usable.
     static let fitTerminalP95Ms = [100.0, 250.0]

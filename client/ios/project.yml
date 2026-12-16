@@ -40,6 +40,8 @@ targets:
       - path: ../desktop/frontend/locales
         type: folder
         buildPhase: resources
+      - path: ../desktop/frontend/report.html
+        buildPhase: resources
     dependencies:
       - package: SwiftTerm
       - package: AMSMB2

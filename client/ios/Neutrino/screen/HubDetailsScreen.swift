@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A hub's Details page, also for a hub out of reach: Connection, Today's usage while connected, Paths and the
 /// Performance test, one card under another. A tap on a chart shows its tooltip, and a tap anywhere else hides it.
-/// Export JSON hands the report to the system's export picker.
+/// Export JSON and Export HTML hand the report to the system's export picker.
 struct HubDetailsScreen: View {
     @ObservedObject var core: ClientCore
 
@@ -24,8 +24,8 @@ struct HubDetailsScreen: View {
                 DetailsPathsCard(hub: hub, language: core.settings.language)
                 DetailsTestCard(
                     core: core, hub: hub, language: core.settings.language, trafficMb: $trafficMb,
-                    openTip: $openTip
-                ) { exported = core.exportTest(hub.id) }
+                    openTip: $openTip, onExport: { exported = core.exportTest(hub.id) },
+                    onExportHtml: { exported = core.exportTestHtml(hub.id) })
             }
             .padding(16)
             .contentShape(Rectangle())
