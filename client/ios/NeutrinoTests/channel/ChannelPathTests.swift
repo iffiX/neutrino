@@ -32,6 +32,16 @@ final class ChannelPathTests: XCTestCase {
         XCTAssertEqual(path("https://hub.example:8443"), .direct)
     }
 
+    func testTheHubsNameOnAVirtualNetworkTakesThatNetworksPath() {
+        let named = [ChannelOverlay(provider: "netbird", hubAddress: "100.88.0.1", fqdn: "neon.netbird.selfhosted.")]
+        let of = { (url: String) in
+            ChannelPath.of(url: url, overlays: named, serverPaths: [:], localNetworks: self.networks)
+        }
+        XCTAssertEqual(of("https://neon.netbird.selfhosted:8443"), .netbird)
+        XCTAssertEqual(of("https://NEON.netbird.selfhosted.:8443"), .netbird)
+        XCTAssertEqual(of("https://other.netbird.selfhosted:8443"), .direct)
+    }
+
     func testThePathsRankLanThenDirectThenTheNetworksThenTheServers() {
         XCTAssertEqual(
             [ChannelPath.lan, .direct, .netbird, .easytier, .sshRelay, .sakurafrp, .openfrp].map(\.rank),

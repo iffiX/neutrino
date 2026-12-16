@@ -180,22 +180,22 @@ final class HubSession {
         roundNow()
     }
 
-    /// Configure saved other paths: the candidates are given again at once, and a round starts now. A channel on a
-    /// path switched off ends, and the round's winner carries the next one.
-    func pathsChanged() {
+    /// Configure saved other paths: the candidates are given again at once. A round starts now while no session is
+    /// live, when a path was switched on, or when the live session's path was switched off; a channel on a path
+    /// switched off moves to the round's winner, and ends when the round has none.
+    ///
+    /// - Parameter previous: The paths switched off before the save.
+    func pathsChanged(previous: [String]) {
         guard let binding = store.get(bindingId) else { return }
         view.binding = binding
         view.paths = HubPathList.switched(view.paths, disabled: binding.disabledPaths)
         dialled = nil
-        if isLive && binding.disabledPaths.contains(sessionPath) {
-            log("the channel's path \(sessionPath) is switched off; the hub is dialled again")
-            quiet()
-            transport.command("undial", ["binding": .string(bindingId)]) { _ in }
-            view = dialling(view)
+        let disabled = binding.disabledPaths
+        if !isLive || disabled.contains(sessionPath) || previous.contains(where: { !disabled.contains($0) }) {
+            networkChanged()
+        } else {
             dial(isForced: true)
-            return
         }
-        networkChanged()
     }
 
     /// A person pressed refresh: the hub is asked again. A connected hub gets a report with `is_refresh`; a hub

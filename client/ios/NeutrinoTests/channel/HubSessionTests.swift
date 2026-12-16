@@ -550,7 +550,7 @@ final class HubSessionTests: XCTestCase {
         let session = try self.session()
         XCTAssertTrue(RunLoopWait.until { !self.fake.sent("dial").isEmpty })
         try store.update("b1") { $0.disabledPaths = ["direct"] }
-        session.pathsChanged()
+        session.pathsChanged(previous: [])
         XCTAssertTrue(RunLoopWait.until { self.fake.sent("dial").count == 2 })
         let dial = try XCTUnwrap(fake.sent("dial").last)
         let candidates = (dial["candidates"]?.arrayValue ?? []).compactMap(\.objectValue).map { $0.text("path") }
@@ -560,14 +560,70 @@ final class HubSessionTests: XCTestCase {
         XCTAssertEqual(session.view.paths.map(\.isEnabled), [true, false])
     }
 
-    func testAChannelOnAPathSwitchedOffIsDialledAgain() throws {
+    func testASaveThatSwitchesOffAPathNotInUseGivesTheCandidatesAndStartsNoRound() throws {
+        let session = try self.session()
+        connected(session)
+        try store.update("b1") { $0.disabledPaths = ["direct"] }
+        session.pathsChanged(previous: [])
+        XCTAssertTrue(RunLoopWait.until { self.fake.sent("dial").count == 2 })
+        let candidates = (fake.sent("dial").last?["candidates"]?.arrayValue ?? []).compactMap(\.objectValue).map {
+            $0.text("path")
+        }
+        XCTAssertEqual(candidates, ["lan"])
+        XCTAssertFalse(RunLoopWait.until(seconds: 0.5) { !self.fake.sent("round").isEmpty })
+        XCTAssertTrue(session.view.isConnected)
+    }
+
+    func testASaveThatSwitchesAPathOnStartsARound() throws {
+        var binding = Samples.binding
+        binding.disabledPaths = ["direct"]
+        let session = try self.session(binding)
+        connected(session)
+        try store.update("b1") { $0.disabledPaths = [] }
+        session.pathsChanged(previous: ["direct"])
+        XCTAssertTrue(RunLoopWait.until { self.fake.sent("dial").count == 2 })
+        XCTAssertTrue(RunLoopWait.until { !self.fake.sent("round").isEmpty })
+    }
+
+    func testAChannelOnAPathSwitchedOffStaysUntilTheRoundsWinnerTakesIt() throws {
         let session = try self.session()
         connected(session)
         try store.update("b1") { $0.disabledPaths = ["lan"] }
-        session.pathsChanged()
-        XCTAssertTrue(RunLoopWait.until { !self.fake.sent("undial").isEmpty })
-        XCTAssertFalse(session.view.isConnected)
+        session.pathsChanged(previous: [])
         XCTAssertTrue(RunLoopWait.until { self.fake.sent("dial").count == 2 })
+        XCTAssertTrue(RunLoopWait.until { !self.fake.sent("round").isEmpty })
+        let candidates = (fake.sent("dial").last?["candidates"]?.arrayValue ?? []).compactMap(\.objectValue).map {
+            $0.text("path")
+        }
+        XCTAssertEqual(candidates, ["direct"])
+        XCTAssertTrue(fake.sent("undial").isEmpty)
+        XCTAssertTrue(session.view.isConnected)
+    }
+
+    func testSwitchingNetbirdOffTakesTheHubsNetbirdNameOutOfTheRound() throws {
+        let name = "tcp://neon.netbird.selfhosted:8443"
+        var binding = Samples.binding
+        binding.gatewayUrls = [lan, wan, name]
+        binding.overlays = [ChannelOverlay(provider: "netbird", hubAddress: "", fqdn: "neon.netbird.selfhosted.")]
+        let session = try self.session(binding)
+        XCTAssertTrue(RunLoopWait.until { !self.fake.sent("dial").isEmpty })
+        let first = (fake.sent("dial").first?["candidates"]?.arrayValue ?? []).compactMap(\.objectValue).map {
+            "\($0.text("address")) \($0.text("path"))"
+        }
+        XCTAssertEqual(first, ["\(lan) lan", "\(wan) direct", "\(name) netbird"])
+        fake.event(
+            "session_open", "b1", ["address": .string(name), "path": .string("netbird"), "handshake_ms": .int(9)])
+        XCTAssertTrue(RunLoopWait.until { !self.fake.written("hello").isEmpty })
+        fake.frame("b1", Samples.welcome)
+        XCTAssertTrue(RunLoopWait.until { session.view.isConnected })
+        try store.update("b1") { $0.disabledPaths = ["netbird"] }
+        session.pathsChanged(previous: [])
+        XCTAssertTrue(RunLoopWait.until { self.fake.sent("dial").count == 2 })
+        let again = (fake.sent("dial").last?["candidates"]?.arrayValue ?? []).compactMap(\.objectValue).map {
+            $0.text("address")
+        }
+        XCTAssertEqual(again, [lan, wan])
+        XCTAssertTrue(RunLoopWait.until { !self.fake.sent("round").isEmpty })
     }
 
     func testARoundsPathsGiveEachPathItsResultAndTheWelcomeStampsTheSession() throws {

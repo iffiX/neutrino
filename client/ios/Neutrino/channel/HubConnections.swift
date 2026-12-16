@@ -184,8 +184,9 @@ final class HubConnections {
     ///   - disabledPaths: The paths switched off.
     /// - Throws: `ClientError.refused` with `client_internal {error}` when the Keychain cannot be written.
     func configure(_ bindingId: String, disabledPaths: [String]) throws {
+        let previous = store.get(bindingId)?.disabledPaths ?? []
         try store.update(bindingId) { binding in binding.disabledPaths = disabledPaths }
-        sessions[bindingId]?.pathsChanged()
+        sessions[bindingId]?.pathsChanged(previous: previous)
     }
 
     /// Keep a hub's finished performance test with its binding, for the Details page after a restart.

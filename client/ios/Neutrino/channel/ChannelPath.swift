@@ -32,11 +32,11 @@ enum ChannelPath: String {
     ///
     /// - Parameters:
     ///   - url: The address, `https://host:port`.
-    ///   - overlays: The hub's virtual networks, whose hub address is that engine's path.
+    ///   - overlays: The hub's virtual networks, whose hub address and hub name are that engine's path.
     ///   - serverPaths: The SSH relay's, SakuraFrp's and OpenFrp's addresses from the hub's last state.
     ///   - localNetworks: The networks this phone holds an address in.
-    /// - Returns: The engine for the hub's address on a virtual network, the server's path for its address,
-    ///   `lan` inside a local network, else `direct`.
+    /// - Returns: The engine for the hub's address or name on a virtual network, the server's path for its
+    ///   address, `lan` inside a local network, else `direct`.
     static func of(
         url: String, overlays: [ChannelOverlay], serverPaths: [String: ChannelPath],
         localNetworks: [ChannelLocalNetwork]
@@ -45,10 +45,21 @@ enum ChannelPath: String {
         if !host.isEmpty, let overlay = overlays.first(where: { $0.hubAddress == host }) {
             return ChannelPath(rawValue: overlay.provider) ?? .direct
         }
+        let name = bare(host)
+        if !name.isEmpty, let overlay = overlays.first(where: { bare($0.fqdn) == name }) {
+            return ChannelPath(rawValue: overlay.provider) ?? .direct
+        }
         if let path = serverPaths[url] { return path }
         if let address = ChannelLocalNetwork.bytes(of: host), localNetworks.contains(where: { $0.holds(address) }) {
             return .lan
         }
         return .direct
+    }
+
+    /// A name in lower case without its final dot.
+    private static func bare(_ name: String) -> String {
+        var bare = name.lowercased()
+        while bare.hasSuffix(".") { bare.removeLast() }
+        return bare
     }
 }
