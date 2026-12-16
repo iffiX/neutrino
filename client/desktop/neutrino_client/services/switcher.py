@@ -23,8 +23,10 @@ A switching tool has one current provider in cc-switch; an additive tool
 keeps the hub's provider beside the person's own, and the hub stands for it
 while cc-switch lists that provider. OpenCode's and DeepSeek Harness's
 providers go in whole as ``--config``. OpenCode's, Copilot CLI's and
-CodeBuddy Code's top-level ``model`` is written after the switch when the
-file names none, and the record keeps it. Codex's reasoning effort and its
+CodeBuddy Code's top-level ``model``, and MiniMax Code's ``defaultModel``, is
+written after the switch when the file names none, and the record keeps it.
+CodeBuddy Code's ``settings.json`` also gets ``CODEBUDDY_API_KEY`` in its
+``env``. Codex's reasoning effort and its
 ``model_context_window`` are settled into ``config.toml`` after the switch,
 and so is Claude Code's ``CLAUDE_CODE_MAX_CONTEXT_TOKENS`` into the ``env``
 of ``settings.json`` while a slot names a model whose name does not start
@@ -109,8 +111,18 @@ SWITCHER_MODEL_FILES = {
     "opencode": "opencode.json",
     "copilot": "settings.json",
     "codebuddy": "settings.json",
+    "mcode": "config.yaml",
 }
 SWITCHER_MODEL_ENTRY_APPS = ("codebuddy",)
+# MiniMax Code's YAML file: the top-level key its model goes under, and the
+# prefix of a custom provider's model.
+MCODE_MODEL_KEY = "defaultModel"
+MCODE_MODEL_PREFIX = "custom_provider:"
+# The variable in the ``env`` of CodeBuddy Code's ``settings.json`` that
+# gives its page and its terminal a session with no Tencent login, and its
+# value, no key of the gateway's.
+CODEBUDDY_KEY_VARIABLE = "CODEBUDDY_API_KEY"
+CODEBUDDY_KEY_VALUE = "neutrino"
 # OpenCode's provider package for an endpoint of the OpenAI API.
 OPENCODE_NPM = "@ai-sdk/openai-compatible"
 # The key of the hub's model in OpenCode's provider holding its window and
@@ -596,15 +608,18 @@ def default_model(app: str, config: dict) -> str:
         config: The tool's choices.
 
     Returns:
-        ``neutrino/<model>``, or ``<model>`` for CodeBuddy Code, whose
-        ``models.json`` entry is the hub's and named by the model; empty for
-        a tool that gets none and for no model.
+        ``neutrino/<model>``, ``<model>`` for CodeBuddy Code, whose
+        ``models.json`` entry is the hub's and named by the model, or
+        ``custom_provider:neutrino/<model>`` for MiniMax Code; empty for a
+        tool that gets none and for no model.
     """
     model = str(config.get("model", "") or "")
     if app not in SWITCHER_MODEL_FILES or not model:
         return ""
     if app in SWITCHER_MODEL_ENTRY_APPS:
         return model
+    if app == "mcode":
+        return f"{MCODE_MODEL_PREFIX}{SWITCHER_PROVIDER_ID}/{model}"
     return f"{SWITCHER_PROVIDER_ID}/{model}"
 
 
@@ -658,6 +673,83 @@ def with_default_model(text: str, model: str, written: str) -> "tuple[str, str]"
         document.pop(SWITCHER_MODEL_KEY, None)
     ending = "\n" if text.endswith("\n") or not text else ""
     return json.dumps(document, indent=2, ensure_ascii=False) + ending, model
+
+
+def yaml_scalar(raw: str) -> str:
+    """The value of a one-line YAML scalar, quoted or plain."""
+    value = raw.strip()
+    if value.startswith('"'):
+        try:
+            return str(json.loads(value))
+        except ValueError:
+            return value
+    if value.startswith("'") and value.endswith("'") and len(value) > 1:
+        return value[1:-1].replace("''", "'")
+    return value.split(" #", 1)[0].strip()
+
+
+def with_yaml_default_model(
+    text: str, key: str, model: str, written: str
+) -> "tuple[str, str]":
+    """A tool's YAML file with one top-level key set to the hub's model.
+
+    A value the file names other than ``written`` is the person's own and
+    stays. The one written before follows ``model``, and goes when it is
+    empty. A new key goes on the first line as a double-quoted string.
+
+    Args:
+        text: The file as cc-switch left it.
+        key: The top-level key.
+        model: The value to write, empty for none.
+        written: The value written before, empty for none.
+
+    Returns:
+        The file's text, the same text when nothing changes, and the value
+        now written, empty for none.
+    """
+    lines = text.splitlines(keepends=True)
+    prefix = key + ":"
+    found = [index for index, line in enumerate(lines) if line.startswith(prefix)]
+    if not found:
+        if not model:
+            return text, ""
+        return f"{prefix} {json.dumps(model)}\n" + text, model
+    index = found[0]
+    current = yaml_scalar(lines[index][len(prefix) :])
+    if not written or current != written:
+        return text, ""
+    if current == model:
+        return text, model
+    if model:
+        lines[index] = f"{prefix} {json.dumps(model)}\n"
+    else:
+        del lines[index]
+    return "".join(lines), model
+
+
+def with_codebuddy_key(text: str) -> str:
+    """CodeBuddy Code's settings with ``CODEBUDDY_API_KEY`` in their ``env``.
+
+    A value the file already names stays.
+
+    Args:
+        text: The file as the model step left it.
+
+    Returns:
+        The file's text, the same text when nothing changes.
+    """
+    try:
+        document = json.loads(text or "{}")
+    except ValueError:
+        return text
+    if not isinstance(document, dict):
+        return text
+    env = document.get("env", {})
+    if not isinstance(env, dict) or CODEBUDDY_KEY_VARIABLE in env:
+        return text
+    document["env"] = {**env, CODEBUDDY_KEY_VARIABLE: CODEBUDDY_KEY_VALUE}
+    ending = "\n" if text.endswith("\n") or not text else ""
+    return json.dumps(document, indent=2, ensure_ascii=False) + ending
 
 
 def with_claude_window(text: str, window: int) -> str:
@@ -750,8 +842,9 @@ def wanted(
         The endpoint, a digest of the key, the flags, Codex's effort and
         ``model_context_window``, Claude Code's ``max_context_tokens``, 0
         for none, the top-level ``model`` of a tool that gets one,
-        OpenCode's ``limit``, and DeepSeek Harness's provider less its key;
-        the key itself is never written down.
+        CodeBuddy Code's ``CODEBUDDY_API_KEY``, OpenCode's ``limit``, and
+        DeepSeek Harness's provider less its key; the key itself is never
+        written down.
     """
     settings = {
         "base_url": endpoint_for(app, base_url),
@@ -765,6 +858,8 @@ def wanted(
         settings[CLAUDE_WINDOW_KEY] = tool_window(app, config, lengths)
     if app in SWITCHER_MODEL_FILES:
         settings[SWITCHER_MODEL_KEY] = default_model(app, config)
+    if app == "codebuddy":
+        settings[CODEBUDDY_KEY_VARIABLE] = CODEBUDDY_KEY_VALUE
     if app == "opencode":
         settings[OPENCODE_LIMIT_KEY] = opencode_limit(config, lengths)
     if app == "dsh":
@@ -1268,11 +1363,16 @@ class ClientToolSwitcher:
         if app in SWITCHER_MODEL_FILES:
             path = self._kept_path(app, SWITCHER_MODEL_FILES[app])
             text = self._session.read_text(path)
-            merged, written = with_default_model(
-                text,
-                default_model(app, config),
-                str(record.get("written_model", "") or ""),
-            )
+            model = default_model(app, config)
+            before = str(record.get("written_model", "") or "")
+            if app == "mcode":
+                merged, written = with_yaml_default_model(
+                    text, MCODE_MODEL_KEY, model, before
+                )
+            else:
+                merged, written = with_default_model(text, model, before)
+            if app == "codebuddy":
+                merged = with_codebuddy_key(merged)
             if merged != text:
                 self._session.write_text(path, merged)
             record["written_model"] = written

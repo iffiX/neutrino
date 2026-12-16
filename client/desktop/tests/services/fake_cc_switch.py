@@ -16,8 +16,8 @@ file from ``provider add`` on, with none current; OpenCode takes its
 provider whole as ``--config``, with each model's ``limit.input`` dropped,
 and DeepSeek Harness takes its provider whole as well.
 ``provider delete`` takes ``--yes`` and refuses the current provider, and
-Kimi Code's and Qoder CLI's while their file names the hub's model as the
-default; ``provider forget`` takes a provider out of the store alone; both ask
+Kimi Code's, Qoder CLI's and MiniMax Code's while their file names the hub's
+model as the default; ``provider forget`` takes a provider out of the store alone; both ask
 and change nothing without ``--yes``.
 ``--json provider list`` prints
 ``{app, current, providers: [{id, name, category, is_current}]}``.
@@ -49,7 +49,20 @@ AGY_WIRE_PROTOCOLS = {"openai_chat": "openai", "gemini_native": "genai"}
 # whose standard input gives no answer; it exits 0 and changes nothing.
 CANCELLED = "Cancelled"
 # The tools that refuse to delete the provider their file names as the default.
-DEFAULT_HOLDING_APPS = ("kimi", "qoder")
+DEFAULT_HOLDING_APPS = ("kimi", "qoder", "mcode")
+# MiniMax Code's model line, YAML above the JSON the fake writes its file in.
+MCODE_MODEL_LINE = "defaultModel:"
+
+
+def split_model_line(app: str, text: str) -> tuple:
+    """MiniMax Code's model line apart from the rest of its file; none for another tool."""
+    if app != "mcode":
+        return "", text
+    lines = text.splitlines(keepends=True)
+    head = "".join(line for line in lines if line.startswith(MCODE_MODEL_LINE))
+    return head, "".join(
+        line for line in lines if not line.startswith(MCODE_MODEL_LINE)
+    )
 
 
 def has_dir(files: dict, dirs: set, path: str) -> bool:
@@ -189,7 +202,8 @@ class FakeCcSwitch:
             return 0, "added", ""
         live = self.live(session, app)
         try:
-            document = json.loads(session.files.get(live, "") or "{}")
+            head, body = split_model_line(app, session.files.get(live, ""))
+            document = json.loads(body or "{}")
         except ValueError:
             return 1, "", f"Error: JSON parse error: {live}: key must be a string"
         if app in SWITCHER_CONFIG_APPS:
@@ -208,7 +222,7 @@ class FakeCcSwitch:
                 document["default_model"] = f"{identifier}/{given.get('--model', '')}"
             if app == "qoder":
                 document["model"] = {"name": f"{identifier}/{given.get('--model', '')}"}
-        session.files[live] = json.dumps(document, indent=2)
+        session.files[live] = head + json.dumps(document, indent=2)
         self.providers[app].add(identifier)
         return 0, "added", ""
 
@@ -265,8 +279,9 @@ class FakeCcSwitch:
         if self.current[app] == identifier:
             return 1, "", "Error: cannot delete the provider in use"
         live = self.live(session, app)
-        text = session.files.get(live, "")
-        if app in DEFAULT_HOLDING_APPS and f'"{identifier}/' in text:
+        head, text = split_model_line(app, session.files.get(live, ""))
+        holds = f"{identifier}/" in head if head else f'"{identifier}/' in text
+        if app in DEFAULT_HOLDING_APPS and holds:
             return 1, "", "Error: select another default model first"
         if self.is_delete_kept:
             return 0, f"Deleted provider '{identifier}'", ""
@@ -280,7 +295,7 @@ class FakeCcSwitch:
                 for field in ("provider", "providers"):
                     if isinstance(document.get(field), dict):
                         document[field].pop(identifier, None)
-                session.files[live] = json.dumps(document, indent=2)
+                session.files[live] = head + json.dumps(document, indent=2)
         return 0, f"Deleted provider '{identifier}'", ""
 
 
