@@ -49,13 +49,13 @@ type dialOutcome struct {
 // dialAtOnce is a round of an agent or a client: every candidate at once,
 // each within DialTimeout from the round's start, an address refusing the
 // connection, or closing it before any answer, dialled again every
-// RedialInterval. Once a handshake completed,
-// the round waits up to RoundBetterPathWait for one on a path that ranks
-// higher, and stops waiting when no dial still running ranks higher. The
-// completed handshake on the best-ranked path wins, the earliest among
-// equals, and every other connection is closed before any hello. A refusal
-// or, at a join, an answer under neither psk ends the round when it comes
-// before any handshake completed.
+// RedialInterval. Once a handshake completed, the round waits up to
+// RoundBetterPathWait for one on a path that ranks higher, and stops waiting
+// when no dial still running ranks higher. The completed handshake on the
+// best-ranked path wins, the earliest among equals, and every other
+// connection is closed before any hello. A refusal or, at a join, an answer
+// under neither psk ends the round when it comes before any handshake
+// completed.
 //
 // With onPaths nil the other dials are cut at the round's outcome. With
 // onPaths set, a client's round, the other dials run on until their

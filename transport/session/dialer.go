@@ -178,16 +178,6 @@ func dialOnce(ctx context.Context, hostPort string, options DialOptions, cookie 
 
 // deadlineError turns the connection's deadline, the context's own, into
 // context.DeadlineExceeded.
-// closedError is deadlineError's error, joined with ErrClosedBeforeAnswer
-// when the far end ended the connection before any byte of its answer.
-func closedError(ctx context.Context, read int, err error) error {
-	err = deadlineError(ctx, err)
-	if read == 0 && ctx.Err() == nil && (errors.Is(err, io.EOF) || isClosedByPeer(err)) {
-		return fmt.Errorf("%w: %w", ErrClosedBeforeAnswer, err)
-	}
-	return err
-}
-
 func deadlineError(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -195,6 +185,16 @@ func deadlineError(ctx context.Context, err error) error {
 	var netErr net.Error
 	if errors.As(err, &netErr) && netErr.Timeout() {
 		return context.DeadlineExceeded
+	}
+	return err
+}
+
+// closedError is deadlineError's error, joined with ErrClosedBeforeAnswer
+// when the far end ended the connection before any byte of its answer.
+func closedError(ctx context.Context, read int, err error) error {
+	err = deadlineError(ctx, err)
+	if read == 0 && ctx.Err() == nil && (errors.Is(err, io.EOF) || isClosedByPeer(err)) {
+		return fmt.Errorf("%w: %w", ErrClosedBeforeAnswer, err)
 	}
 	return err
 }
