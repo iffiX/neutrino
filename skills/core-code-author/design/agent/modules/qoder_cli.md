@@ -66,7 +66,9 @@ out.
 **The gateway is the machine's AI tools setting.** The module writes no
 key of the gateway: Qoder CLI reads the hub's provider from the account's
 `~/.qoder/settings.json`, which the setting writes while the account's
-`qoder` row is on ([../ai_tools.md](../ai_tools.md)).
+`qoder` row is on, and uses it only once the account is signed in to Qoder
+with a plan that allows a provider of its own address
+([../ai_tools.md](../ai_tools.md), "The tools").
 
 **An uninstall keeps every account's own files.** Its line in the uninstall
 dialog is "Each account's settings and sessions in ~/.qoder stay, and so

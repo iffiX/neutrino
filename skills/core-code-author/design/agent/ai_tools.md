@@ -74,22 +74,29 @@ cc-switch lists that provider. Every model the person left at
 | Claude Desktop takes only a model whose name starts with `claude-`; cc-switch refuses another, and the row's result is that refusal. | A Claude Desktop provider that names another model needs the desktop app's local router, which the headless command does not run. |
 | The hub's provider is `neutrino` for every tool but CodeBuddy Code, whose provider is the tool's model, and the record keeps the provider it added as `provider_id`. | cc-switch makes a CodeBuddy Code provider's id the `id` of its entry in `models.json`, and CodeBuddy Code sends that `id` as the model; the gateway answered the model `neutrino` with 400 `unknown provider for model neutrino` (R234, CodeBuddy Code 2.190.0). |
 
-Three tools start on a model their file names. cc-switch adds the hub's
+Four tools start on a model their file names. cc-switch adds the hub's
 provider to each and names no model, so the switch writes the top-level
-`model` of a JSON file as the account after cc-switch ran, when the file
-names none, and the record keeps it as `written_model`:
+key as the account after cc-switch ran, when the file names none, and the
+record keeps it as `written_model`:
 
-| Tool | File | `model` |
-| --- | --- | --- |
-| OpenCode | `opencode.json` | `neutrino/<model>` |
-| Copilot CLI | `settings.json` | `neutrino/<model>` |
-| CodeBuddy Code | `settings.json` | `<model>`, the hub's entry in `models.json` |
+| Tool | File | Key | Value |
+| --- | --- | --- | --- |
+| OpenCode | `opencode.json` | `model` | `neutrino/<model>` |
+| Copilot CLI | `settings.json` | `model` | `neutrino/<model>` |
+| CodeBuddy Code | `settings.json` | `model` | `<model>`, the hub's entry in `models.json` |
+| MiniMax Code | `config.yaml` | `defaultModel` | `custom_provider:neutrino/<model>`, a double-quoted string on the file's first line |
 
-The rules of OpenCode's `model` hold for all three: a `model` the person
-wrote stays, a `model` the switch wrote follows the tool's model, and the
+The rules of OpenCode's `model` hold for all four: a value the person
+wrote stays, a value the switch wrote follows the tool's model, and the
 switch back writes the kept file back
 ([../hub_components/ai.md](../hub_components/ai.md), "How a client points its tools at the gateway").
 Kimi Code, Qoder CLI and Hermes Agent get their default from cc-switch itself.
+
+| Rule | Reason |
+| --- | --- |
+| MiniMax Code's `defaultModel` names the hub's model. | With no `defaultModel` MiniMax Code starts on its own `minimax_oauth` provider, and `mcode exec` and the terminal asked for a MiniMax sign-in with the hub's provider in the file; with it, 0.8.5 and 0.8.8 answered from the endpoint with no sign-in (R252). cc-switch refuses to delete the provider `defaultModel` names, so a new add puts the kept file back first, as for Kimi Code and Qoder CLI. |
+| CodeBuddy Code's `settings.json` also gets `CODEBUDDY_API_KEY` `neutrino` in its `env`, unless the `env` names one, and the record's `added` holds it. | CodeBuddy Code's page and terminal open only on a session, and with none they showed the Tencent sign-in, while `codebuddy -p` answered from the hub's entry in `models.json`. A key in `env` makes that session: 2.190.0 and 2.191.3 then answered from the endpoint in both, and the page's `/api/v1/auth/account/status` read `authenticated` true. The value is no key of the gateway's, since CodeBuddy Code sends it to Tencent (R252). |
+| Qoder CLI reads the hub's provider from `settings.json` and still asks for a Qoder sign-in. | Qoder CLI 1.1.108 and 1.1.114 use a provider of their own address only for a signed-in account whose plan has `allow_byok` 2 or more; signed out they show the sign-in, and with `security.auth.useExternal` they refuse `Custom Provider access is not allowed for the current account` (R252). |
 
 ## The accounts and their tools
 
@@ -197,7 +204,7 @@ A switch makes the tool's directory, as the account, for a tool that has
 none, and every tool the log names as switched has its first file read back
 naming the hub's endpoint, and Claude Code's settings its key and model. A record whose directory has two parts below the
 home also keeps `is_parent_present`, whether the first part was there.
-OpenCode's, Copilot CLI's and CodeBuddy Code's records keep `written_model`, the top-level `model` the agent wrote as the account
+OpenCode's, Copilot CLI's, CodeBuddy Code's and MiniMax Code's records keep `written_model`, the top-level `model` or `defaultModel` the agent wrote as the account
 after cc-switch added the hub's provider, empty when it
 wrote none ("The tools").
 cc-switch writes some files with the account's own file mask, so once it has run
@@ -234,7 +241,7 @@ The switch back runs in this order, as the account:
 
 | Rule | Reason |
 | --- | --- |
-| The files go back before the delete. | Kimi Code and Qoder CLI refuse to delete a provider that holds their default model, and their files name the hub's model as the default until the person's own file is back. |
+| The files go back before the delete. | Kimi Code, Qoder CLI and MiniMax Code refuse to delete a provider that holds their default model, and their files name the hub's model as the default until the person's own file is back. |
 | Antigravity CLI's row is forgotten, never deleted, while it is current. | cc-switch seeds no provider for Antigravity CLI and refuses to delete the current one, so with nothing before the hub the row would stay. |
 | The kept files are written back after the delete as well. | cc-switch's own switch back re-writes a file in its own layout, so its result is never what is left. |
 | On Windows a kept file's text holds its UTF-8 byte order mark as its first character, and every other read there takes the mark off. | Every other read there takes the mark off so a file reads as JSON or TOML. A kept text read that way was written back without the mark, three bytes short of the person's file (R243). |

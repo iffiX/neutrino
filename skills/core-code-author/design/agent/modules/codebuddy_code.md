@@ -97,7 +97,9 @@ which the page and the command share.
 settings file, and the state carries no gateway key for it: the page and
 the command of each account read the account's `~/.codebuddy/models.json`
 and `settings.json`, which the setting writes while the account's
-`codebuddy` row is on ([../ai_tools.md](../ai_tools.md)).
+`codebuddy` row is on, the `CODEBUDDY_API_KEY` in its `env` that opens the
+page and the terminal with no Tencent sign-in among it
+([../ai_tools.md](../ai_tools.md), "The tools").
 
 **An uninstall keeps every account's own files.** Its line in the uninstall
 dialog is "Each account's settings and sessions in ~/.codebuddy stay, and
