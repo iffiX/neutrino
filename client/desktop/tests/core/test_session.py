@@ -131,10 +131,17 @@ class Harness:
             on_welcomed=lambda session, hub_id: self.welcomed.append(hub_id),
             **kwargs,
         )
-        self.channel.on_ready(self.session.transport_ready)
+        is_told_ready = threading.Event()
+
+        def ready() -> None:
+            self.session.transport_ready()
+            is_told_ready.set()
+
+        # The session starts once the channel has told it the transport is ready.
+        self.channel.on_ready(ready)
         self.channel.on_lost(self.session.transport_lost)
         self.channel.start()
-        assert self.channel.wait_ready(WAIT_S)
+        assert is_told_ready.wait(WAIT_S)
         self.session.start()
 
     def connect(self, label: str = "c1", welcome: dict = WELCOME) -> dict:
