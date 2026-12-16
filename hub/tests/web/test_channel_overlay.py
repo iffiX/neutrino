@@ -166,6 +166,26 @@ def test_easytier_hands_its_name_its_secret_and_the_uplinks_address(box):
     }
 
 
+class ServerRuntime(FakeRuntime):
+    """A box in server mode: no port holds the WAN role."""
+
+    def __init__(self):
+        self._network = RouterNetworkConfig.from_dict(
+            {"mode": "server", "overlays": [{"provider": "easytier"}]}
+        )
+
+
+def test_with_no_uplink_the_peer_is_the_default_routes_address(box, monkeypatch):
+    store_network("10.0.0.1/24")
+    box.clear()
+    box.update({"cni-podman0": "10.88.0.1/16", "enp1s0": "192.168.1.5/24"})
+    monkeypatch.setattr(channel_overlay, "default_route_interface", lambda: "enp1s0")
+
+    material = material_of(ServerRuntime())
+
+    assert material["peer"] == "tcp://192.168.1.5:11010"
+
+
 def test_a_manual_network_with_no_address_names_no_hub_address(box):
     store_network()
 

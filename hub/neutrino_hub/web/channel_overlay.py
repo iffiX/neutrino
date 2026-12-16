@@ -21,6 +21,7 @@ from neutrino_hub.modules.overlay.constants import OVERLAY_EASYTIER
 from neutrino_hub.modules.overlay.ops import overlay_parts
 from neutrino_hub.modules.router.constants import ROUTER_ROLE_WAN
 from neutrino_hub.modules.router.link_status import device_addresses
+from neutrino_hub.system.interface_traffic import default_route_interface
 
 
 def overlay_materials(runtime) -> list:
@@ -60,8 +61,9 @@ def easytier_join_host(runtime) -> str:
         runtime: The shared runtime.
 
     Returns:
-        An address of this box, the uplink's first. Empty when this box
-        holds no address outside its overlays.
+        An address of this box: the uplink's first, then the default
+        route's device, then the others by name. Empty when this box holds
+        no address outside its overlays.
     """
     addresses = device_addresses()
     network = runtime.network()
@@ -71,7 +73,7 @@ def easytier_join_host(runtime) -> str:
         for interface in network.interfaces
         if interface.role == ROUTER_ROLE_WAN
     ]
-    for name in uplinks + sorted(addresses):
+    for name in uplinks + [default_route_interface()] + sorted(addresses):
         if name in overlays or name not in addresses:
             continue
         return addresses[name].split("/")[0]
