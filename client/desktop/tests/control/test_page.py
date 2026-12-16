@@ -1649,7 +1649,6 @@ def run_report_page(hub: dict) -> dict:
     script = "\n".join(
         [
             "const language = 'zh-CN';",
-            "const hubName = (hub) => hub.hub_name;",
             "const hubTags = (hub) => (hub.connection === 'connected'",
             "  ? ['connected', '3 ms'] : null);",
             "const hubWord = () => 'waiting';",
@@ -1675,7 +1674,11 @@ def test_the_html_reports_page_is_the_details_page_at_the_moment_of_export():
         "session_up_bytes": 10,
         "session_down_bytes": 20,
         "rtt_history": [{"at": 1, "rtt_ms": 3}, {"at": 2, "rtt_ms": None}],
-        "usage_today": {"features": {"apps": 5}, "apps": [], "paths": {"lan": 5}},
+        "usage_today": {
+            "features": {"apps": 5},
+            "apps": [{"name": "Gitea", "machine": "nas", "bytes": 5}],
+            "paths": {"lan": 5},
+        },
         "paths": [
             {
                 "path": "lan",
@@ -1692,18 +1695,21 @@ def test_the_html_reports_page_is_the_details_page_at_the_moment_of_export():
 
     page = run_report_page(hub)
 
-    assert page["language"] == "zh-CN" and page["hub"] == "home"
+    assert page["language"] == "zh-CN" and "hub" not in page
     assert page["made_at"] == 1000 and page["state"] == "connected · 3 ms"
     assert page["is_connected"] is True and page["tone"] == "ok"
     assert page["rtt"] == [3, None]
-    assert page["usage"] == hub["usage_today"]
+    assert page["usage"] == {
+        "features": {"apps": 5},
+        "apps": [{"name": "Gitea", "bytes": 5}],
+        "paths": {"lan": 5},
+    }
     assert page["paths"] == [
         {
             "path": "lan",
             "node": "",
             "link": "",
             "ip_version": 4,
-            "address": "10.0.0.2:8443",
             "result": "won",
             "handshake_ms": 2,
         }
@@ -1712,6 +1718,51 @@ def test_the_html_reports_page_is_the_details_page_at_the_moment_of_export():
     away = run_report_page({"hub_name": "home", "connection": "waiting"})
     assert away["usage"] is None and away["state"] == "waiting"
     assert away["last_connected_at"] is None and away["paths"] == []
+
+
+def test_the_filled_html_report_names_no_hub_address_port_or_machine():
+    from neutrino_client.core.performance import report_html, report_of, report_text
+
+    paths = [
+        {"path": "lan", "address": "10.9.8.7:18443", "ip_version": 4},
+        {"path": "direct", "address": "zebra.example:18443", "ip_version": 6},
+    ]
+    hub = {
+        "hub_id": "zebra-id",
+        "hub_name": "Zebrahub",
+        "gateway_url": "tcp://zebra.example:18443",
+        "connection": "connected",
+        "reached_through": "lan",
+        "usage_today": {
+            "features": {"apps": 5},
+            "apps": [{"name": "Gitea", "machine": "Quokkabox", "bytes": 5}],
+            "paths": {"lan": 5},
+        },
+        "paths": [dict(path, result="won", handshake_ms=2) for path in paths],
+        "test": {"started_at": 960, "finished_at": 990},
+    }
+    test = {
+        "finished_at": 990,
+        "traffic_mb": 10,
+        "round_trip_timeout_ms": 3000,
+        "paths": [{"path": "lan", "result": "closed", "handshake_ms": 2}],
+    }
+    report = report_of(
+        test,
+        client={"version": "0.7.2", "os": "linux", "arch": "x86_64"},
+        hub={"version": "0.7.2", "os": "linux"},
+        paths=paths,
+    )
+
+    html = report_html(
+        page.gui_asset("report.html"),
+        report_text(report),
+        run_report_page(hub),
+        words.words("en"),
+    )
+
+    for named in ("Zebrahub", "zebra", "10.9.8.7", "18443", "Quokkabox"):
+        assert named not in html, named
 
 
 def run_hub_row(hub: dict) -> dict:

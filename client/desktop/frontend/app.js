@@ -1669,15 +1669,16 @@ function testResults(hub, test) {
 }
 
 // What the HTML report draws beside the test's report: the hub's Details as
-// this page shows them at the moment given.
+// this page shows them at the moment given, with no hub name, address, port
+// or machine name.
 function reportPage(hub, now) {
   const isConnected = hub.connection === 'connected';
   const tags = hubTags(hub);
   const test = hub.test || {};
+  const usage = hub.usage_today || {};
   const time = (value) => (typeof value === 'number' ? value : null);
   return {
     language: language,
-    hub: hubName(hub),
     made_at: now,
     state: tags ? tags.join(' · ') : hubWord(hub),
     tone: hubTone(hub),
@@ -1689,11 +1690,15 @@ function reportPage(hub, now) {
     session_down_bytes: Number(hub.session_down_bytes) || 0,
     last_connected_at: time(hub.last_connected_at),
     rtt: (hub.rtt_history || []).map((beat) => time(beat.rtt_ms)),
-    usage: isConnected ? (hub.usage_today || {}) : null,
+    usage: isConnected ? {
+      features: usage.features || {},
+      apps: (usage.apps || []).map((app) => ({ name: app.name, bytes: app.bytes })),
+      paths: usage.paths || {},
+    } : null,
     paths: (hub.paths || []).map((entry) => ({
       path: entry.path, node: entry.node || '', link: entry.link || '',
-      ip_version: entry.ip_version || 0, address: entry.address || '',
-      result: entry.result || '', handshake_ms: time(entry.handshake_ms),
+      ip_version: entry.ip_version || 0, result: entry.result || '',
+      handshake_ms: time(entry.handshake_ms),
     })),
     last_round_at: time(hub.last_round_at),
     test_started_at: time(test.started_at),
