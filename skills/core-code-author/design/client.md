@@ -41,6 +41,7 @@ The document has these parts:
 | `mounts[]` | the desktop's mount records, one per share mounted or being mounted |
 | `terminals` | `machines[]`, each with its enabled `accounts`, and `sessions[]`, as the hub sends them |
 | `language`, `theme`, `terminal_font_size`, `is_ssh_include_enabled` | the client's own settings, at the top level; the last on a desktop alone ("SSH for other programs") |
+| `ssh_machines[]`, `ssh_jump_hosts[]` | on a desktop alone ("The SSH page"): one row per machine with an `ssh` entry, `hub_id`, `device_id`, `name`, `host` (without `.nt`), `is_healthy` (false while the hub reports an account's entry unhealthy) and `accounts[]` (`account`, `local_port`, the default first); and one row per jump host, `name`, `host`, `port`, `account`, `key_file`, `via_hub_id` and `via_device_id`, in the order they were added |
 | `client_update` | `version` (the newest client when it is newer than this one, else empty), `job` (empty, `checking` or `updating`), `checked_at` (when the last check ended; null before the first) and `last_error`; on a desktop and on Android ("The Settings page") |
 
 `apps[].job`, `services[].job`, `hubs[].jobs` and `client_update.job` are
@@ -104,13 +105,13 @@ by hand starts nothing, and the person opens the client again.
 | Rule | Reason |
 | --- | --- |
 | The frame is a sidebar on the left when the window is wider than it is tall, or at least 720 dp wide, and a bottom bar otherwise. | A phone in portrait has no room for a sidebar; a tablet, a laptop and a phone in landscape do, whatever the phone's display size setting makes of its width. |
-| The bar lists the pages in one order: **Hubs**, **Apps**, **AI**, **Files**, **Terminals**, **Remote desktops**, **Settings**. A phone has no **AI** page, and lists the others in the same order. | One order on every client is one order to learn, and an app looks the same on a phone as on a computer. |
+| The bar lists the pages in one order: **Hubs**, **Apps**, **AI**, **Files**, **Terminals**, **Remote desktops**, **SSH**, **Settings**. A phone has no **AI** page and no **SSH** page, and lists the others in the same order. | One order on every client is one order to learn, and an app looks the same on a phone as on a computer. |
 | On a phone's bottom bar each page is its icon with its label under it, the open page's in the accent. The bar labels **Remote desktops** as **Desktops** (`ui.bar_desktops`), and the top bar shows the full title. | An icon alone has to be learnt, and six pages leave room for a short word under each. |
 | With the keyboard shown, a phone's bottom bar stays under the keyboard, and the page ends at the keyboard's top. | A bar above the keyboard takes room from the page, and no page is switched while typing. |
 | The desktop client's application icon, `.ico`, `.icns` and window are the `wink` of `images/icons/neutrino_client/`, and no page of any client draws a face. | The wink is the client's default, and a page with nothing to show has one sentence and no picture. |
 | **Join** and a hub's **Details** open from the Hubs page and are the only pages reached from another page; each has a back arrow before its title and no bar entry, and the bar marks **Hubs** while either is open. | A page reached from several places is lost from each of them. |
 | The top bar holds the page title at the left and the refresh button at the right, and nothing else but the back arrow of a page reached from another page. | The refresh button is the one control that acts on every page. |
-| The sidebar layout has four parts: at the top left the client's name (`ui.window.title`: Neutrino Client, 微子·客户端) in a box as tall as the page header beside it, at the top right the page header with the title and the refresh button, at the bottom left the page list, each page by its full name and Settings apart under a rule, at the bottom right the page. The bottom bar carries only the pages. The machine's name, platform and version are on the Settings page's About card and nowhere else. | The name's box and the header share one top line, as the desktop window draws them; a foot that repeats on every page is noise, and About is where a person looks for a version. |
+| The sidebar layout has four parts: at the top left the client's name (`ui.window.title`: Neutrino Client, 微子·客户端) in a box as tall as the page header beside it, at the top right the page header with the title and the refresh button, at the bottom left the page list, each page by its full name and SSH and Settings apart under a rule, at the bottom right the page. The bottom bar carries only the pages. The machine's name, platform and version are on the Settings page's About card and nowhere else. | The name's box and the header share one top line, as the desktop window draws them; a foot that repeats on every page is noise, and About is where a person looks for a version. |
 | In the sidebar layout a page's own action (**Scan** on Join, which asks for the camera or scans again after a refused code) sits at the right of the page header, in the header's own row, as the panel's `page_actions` does. In the bottom-bar layout it sits in the page: **Scan** in the camera's card. **New terminal** is an exception: on every client and in both layouts it sits in the machines card, after the machine chips. A floating button exists only in the bottom-bar layout, except the share page's **+**, which is there in both layouts. | A floating button beside a sidebar covers content and reads as a leftover, and over a terminal it covers the status line's switches; the share page keeps one form of its actions in every layout. New terminal opens on the chip picked beside it. |
 | In the sidebar layout the page body starts to the right of the sidebar and never under it. | Content under the sidebar is unreadable and untouchable. |
 | Every page body scrolls, Terminals included: on a phone the chips and the tab bar are always drawn in full, the terminal's box is as tall as the window under the top bar less the key row, so one screen holds the terminal and its keys and the chips scroll away above it; nothing collapses behind a tap, neither in landscape nor with the keyboard shown. On a desktop the terminal takes the height left under its chips and tabs. | A page squeezed to fit is a page that cannot be read; a line that must be tapped to see the page is a trap. |
@@ -168,7 +169,7 @@ that any hub matches decides.
 | A button that cannot act in the current state is disabled, and the row's reason line says why in one sentence. | A grey button without a reason is a puzzle. |
 | A button neither appears nor disappears with a transient state. The conditional controls are listed on this page by name, and there are no others. | A moving target cannot be pressed. |
 | A destructive action arms on the first press (the label changes to `Press again to <verb>`, the fill turns red) and acts on the second press within 5 s; a press elsewhere disarms it. There is no confirmation dialog. | The arming idiom in ui_behavior.md, and a dialog on a phone covers the row it asks about. |
-| Every button wears one of four looks, the same on every client. **Accent**, the accent's outline and text on its wash, for a verb that does something: **Use**, **Open**, **Panel**, **Mount**, **Connect**, **Reconnect**, **New terminal**, **Join**, **Allow the camera**, **Start test**, **Update to**, **Save**. **Bordered**, the strong border and the text colour, as the panel's `button`, for what shows or sets something and for a standalone action: **Details**, **Configure**, **Export JSON**, **Export HTML**, **Check for updates**, **Browse…**, **New folder**, the refresh button. **Borderless**, the muted text colour, as the panel's `button--ghost`, for a minor action beside a main one: **Cancel**, **All on** and **All off** of the AI tools block, a terminal tab's ×. **Red**, the error colour's full outline and text, for what removes or ends: **Leave**, **Stop**, **Unmount**, **Forget password**, **Delete**. | One look means one thing on every page and every client. |
+| Every button wears one of four looks, the same on every client. **Accent**, the accent's outline and text on its wash, for a verb that does something: **Use**, **Open**, **Panel**, **Mount**, **Connect**, **Reconnect**, **New terminal**, **Join**, **Allow the camera**, **Start test**, **Update to**, **Add**, **Save**. **Bordered**, the strong border and the text colour, as the panel's `button`, for what shows or sets something and for a standalone action: **Details**, **Configure**, **Edit**, **Export JSON**, **Export HTML**, **Check for updates**, **Browse…**, **New folder**, the refresh button. **Borderless**, the muted text colour, as the panel's `button--ghost`, for a minor action beside a main one: **Cancel**, **All on** and **All off** of the AI tools block, a terminal tab's ×. **Red**, the error colour's full outline and text, for what removes or ends: **Leave**, **Stop**, **Unmount**, **Forget password**, **Delete**. | One look means one thing on every page and every client. |
 | A disabled button of any look is drawn at 40% opacity, and nothing else is drawn grey. An armed button, a terminal tab's × among them, is filled with the error colour, its text in the background colour. A **Save** that commits a dialog or a settings card carries the glow ([visual.md](visual.md), "The glow is for the committing action"). | Grey is read as "cannot be pressed", so a grey button that presses is a puzzle. |
 | A picked chip, such as a machine on the Terminals page, and a chip that is on, such as **AI tools use this gateway**, are drawn in the accent. Green is a dot's or a word's healthy or running state alone. | The accent is what is selected ([visual.md](visual.md), "Colour carries one meaning each"). |
 | A row's buttons go, left to right: **Details**, **Configure**, the verbs, the red action. **Use** and **Mount** are the last verbs of their rows, and **Stop** and **Unmount** take their place, so a red action is always the rightmost. | One order on every row and every client: what shows and sets sits apart from what acts, and the action that ends sits at the end. |
@@ -1163,6 +1164,47 @@ clipboard. On a desktop the viewer's **Transfer file** window copies files
 both ways, which the agent's host allows; the viewer window itself takes no
 drop. On a phone the viewer page keeps its session through a rotation.
 
+## The SSH page
+
+The desktop client's **SSH** page (`ui.panel_ssh`) stands under the rule
+above **Settings**. It holds two cards, each with the card header's bold
+title, as the Settings page's cards wear it.
+
+The first card, **Jump hosts** (`ui.ssh.jump_hosts`, 跳转主机), lists the
+hosts outside the hubs that this person reaches through a machine with SSH,
+such as a university's servers. **Add** sits at the right of its header,
+disabled with `ui.reason.jump_no_machine` while no machine has an `ssh`
+entry. Each jump host is a row: its name, which SSH programs reach it by,
+then the mono line `[<account>@]<host>:<port>`, with ` · <key file>` when it
+has one, then `ui.ssh.via` (`via <machine>.nt · <hub>`); **Edit**, then
+**Delete**, armed on the first press. A jump host whose machine no connected
+hub lists keeps its row, its dot amber and its state line `ui.ssh.via_gone`,
+and writes no block. With no jump host the card holds its header and **Add**
+alone.
+
+The second card, **Machines** (`ui.ssh.machines`), holds the switch **SSH
+programs reach the machines** (`ui.settings.ssh_include`) and its hint,
+which act at once with no **Save**, then one row per machine with an `ssh`
+entry, as `nclient ssh list` prints them: its name, `ui.machine_provided_by`,
+and one mono line per account, the default first,
+`<account>@<machine>.nt · 127.0.0.1:<local port>`.
+
+**Add** and **Edit** open one dialog, its title `ui.ssh.jump_add_title` or
+`ui.ssh.jump_edit_title` with the jump host's name beside it. Its fields, in
+order: **Name**, **Host**, **Port** (22), **Via**, a picker of the machines
+of the second card, each `<machine>.nt · <hub>`, then **Account** and **Key
+file**, both optional. **Save** acts once the name, the host, the port and
+the machine are given and the form differs from what it opened on; the first
+value it does not take is named on the reason line above the buttons.
+
+| Rule | Reason |
+| --- | --- |
+| A jump host's name is letters, digits, `.`, `-` and `_`, ends in no `.nt`, and no other jump host has it; its host holds no space, `@` or quote; its port is 1 to 65535; its account holds no space, `@` or quote; its key file holds no quote. Anything else is refused `ssh_jump_invalid {field}` or `ssh_jump_name_taken {name}`. | Each is one word of an SSH configuration line, and a name ending in `.nt` would stand in for a machine's. |
+| The client keeps the jump hosts in its store and writes each, after the machines' blocks in `~/.ssh/neutrino_config`, as `Host <name>` with `HostName`, `Port`, `User` only with an account, `IdentityFile "<key file>"` only with a key file, and `ProxyJump <machine>.nt`. | `ProxyJump` reaches the far host through the machine's own block, which names its default account, its key and its `ProxyCommand`. With no account `ssh` takes the one typed on its command line or the local login name, and with no key file its usual keys. |
+| A jump host keeps its machine by `via_hub_id` and `via_device_id`, and the block names the machine's host as the configuration names it then. A save whose machine no connected hub lists is refused `ssh_jump_via_unknown`. | A machine's host changes to `<machine>.<hub>.nt` when a second hub lists a machine of the same slug. |
+| A machine a jump host goes through runs agent 0.7.2 or later, whose SSH server forwards a `direct-tcpip` channel to any address ([agent/modules/ssh_server.md](agent/modules/ssh_server.md)). | `ProxyJump` opens such a channel to the far host from the machine. |
+| The page posts `/api/ssh/jump/set {original, name, host, port, account, key_file, via_hub_id, via_device_id}`, an empty `original` adding and a name changing the jump host of that name, refused `ssh_jump_unknown {name}` for a name no jump host has, and `/api/ssh/jump/remove {name}`; each answers the whole state. The switch posts `/api/settings/set {is_ssh_include_enabled}`. | One route per press, as every page's. |
+
 ## SSH for other programs
 
 The desktop client lets every program that speaks SSH reach the machines'
@@ -1202,7 +1244,7 @@ Match originalhost lab-gpu.nt user "Lab"
 | The client reads each account's key with the entry's `service` frame when the entry first appears, at each rewrite, and when the entry's `account_key_fingerprint` changes, as a **Rotate** on the Credentials page changes it, and writes it to `~/.ssh/neutrino/<host>_<account>`, `<host>` the machine's host without `.nt`, mode 0600, and the host key of each account's instance, which the same frame carries, to `~/.ssh/neutrino/known_hosts`, Neutrino's own, as `<alias> <key>`, one line for each account, `<alias>` the account's `HostKeyAlias` below. An `ssh` entry stays listed while its account is enabled, so a restart of the instance keeps its key; the client deletes the key of an entry that leaves its list. | `ssh` refuses a key file others can read, and a known_hosts of the client's own keeps the person's file as it is. |
 | Each account's host key is bound to that account. After the machine's `Host` block, one `Match originalhost <host>.nt user "<account>"` block per account names `HostKeyAlias <account>@<host>.nt`, each capital letter of the account written as `+` and the letter in lower case. A session to an account checks the instance's key against that account's line alone, and an account the machine has no entry for matches no block and no line. `ssh <host>.nt` with no account takes `User` from the `Host` block first, so it matches the default account's block. | Each instance has a host key of its own, which its account reads ([agent/modules/ssh_server.md](agent/modules/ssh_server.md), "Keys"), so with one alias per machine any account's key passed for every account's session. `ssh` lowercases a `HostKeyAlias`, and two accounts whose names differ in case alone would share one alias without the `+`. `nclient ssh open` and every program that reads the configuration, VS Code's Remote-SSH among them, go through the same blocks with no step from the person. |
 | On Windows the files are the same under `%USERPROFILE%\.ssh`, the key's access list granting the person's account alone, and `ProxyCommand` names `nclient.exe`. | Windows' OpenSSH reads the same configuration and checks the key file by its access list. |
-| The client never edits `~/.ssh/config` by itself. `nclient ssh config install`, or the **Settings** page's switch **SSH programs reach the machines** (`ui.settings.ssh_include`), adds `Include ~/.ssh/neutrino_config` as its first line, once; `uninstall` and the switch turned off take that line out and nothing else. | The person's SSH configuration is the person's, and an `Include` at the top is the one line that makes `<machine>.nt` known to every program. |
+| The client never edits `~/.ssh/config` by itself. `nclient ssh config install`, or the **SSH** page's switch **SSH programs reach the machines** (`ui.settings.ssh_include`), adds `Include ~/.ssh/neutrino_config` as its first line, once; `uninstall` and the switch turned off take that line out and nothing else. | The person's SSH configuration is the person's, and an `Include` at the top is the one line that makes `<machine>.nt` known to every program. |
 | `~/.ssh/neutrino_config`, the keys and the known_hosts go when the client's last hub is left. | Nothing of a hub stays after the client leaves it. |
 
 ## The command line
@@ -1221,6 +1263,10 @@ follow the window's pages, with the program itself and `ssh` above them:
 | `ssh config show` | prints the path and the text of `~/.ssh/neutrino_config` | 0 |
 | `ssh config install`, `ssh config uninstall` | adds or takes out the `Include` line ("SSH for other programs") | 0 |
 | `ssh proxy [<account>@]<machine>` | joins its standard input and output to the account's SSH server, for `ProxyCommand`; `<machine>` can end in `.nt` | 0 when the stream ends, 1 for a refusal |
+| `ssh jump list` | prints each jump host: its name, `[<account>@]<host>:<port>`, the machine it goes through as `<machine>.nt`, and its key file ("The SSH page") | 0 |
+| `ssh jump add <name> <host> --via <machine> [--port <port>] [--account <account>] [--key <file>]` | adds a jump host, as **Add** does; `--via` names a machine as `ssh list` prints it, with or without `.nt`, and `--port` is 22 when not given | 0, 1 for a refusal |
+| `ssh jump edit <name> [--name <name>] [--host <host>] [--port <port>] [--via <machine>] [--account <account>] [--key <file>]` | changes a jump host, as **Edit** does: what is not named stays, and an empty `--account` or `--key` takes it out | 0, 1 for a refusal |
+| `ssh jump remove <name>` | removes a jump host and its block, as **Delete** does | 0, 1 for a refusal |
 | `hub list` | prints each hub: its name, its connection, the way it is reached, and the round trip | 0 |
 | `hub join <link>` | joins a hub with a link, as **Join a hub** does | 0, 1 for a refusal |
 | `hub leave <hub> [--yes]` | leaves a hub, as **Leave** does, after a `[y/N]` question that `--yes` answers | 0, 1 for a refusal |
@@ -1283,11 +1329,11 @@ the files ([../agent_work_rule/release.md](../agent_work_rule/release.md),
 at its tag. A row
 is the label at the left in the muted colour and the value in mono at the
 right, rows parted by the panel's faint rule. The last card, titled
-`ui.settings_title`, holds a **Language** picker, a **Theme** picker (System, Dark, Light), on a desktop
-the switch **SSH programs reach the machines** ("SSH for other programs"),
+`ui.settings_title`, holds a **Language** picker, a **Theme** picker (System, Dark, Light),
 **Save** enabled while the draft differs from the saved values, and
 **Cancel** beside it. Each control is one setting `nclient settings` names:
-`language`, `theme` and `ssh_include`. There is no About page. Leaving a hub is on the Hubs page and nowhere
+`language` and `theme`; `ssh_include` is the switch of the SSH page ("The
+SSH page"). There is no About page. Leaving a hub is on the Hubs page and nowhere
 else.
 
 On a desktop and on Android, an **Update** card stands under About, after
@@ -1334,7 +1380,7 @@ How each system takes the package:
 | join | paste the link | scan the QR, or paste the link; either adds the hub at once |
 | app | **Use** forwards every entry; **Open** opens the system browser at the first web entry, with the token for an entry with `is_token_required` | the same: the app forwards in its core, and **Open** opens the system browser, the in-app browser on iOS |
 | file entry | mount the forward, or the files adapter's address on Windows, with the share's user and password from the hub | a location in the system's Files app on Android and the share page on iOS, their sockets `connect` streams, with the user and password from the hub |
-| SSH for other programs | `~/.ssh/neutrino_config`, `nclient ssh` and each `ssh` entry's local port | none; a shell is on the Terminals page |
+| SSH for other programs | the SSH page, `~/.ssh/neutrino_config`, `nclient ssh` and each `ssh` entry's local port | none; a shell is on the Terminals page |
 | AI entry | point the tools at the forward, configure them | none: no **AI** page |
 | remote desktop | the viewer process, at the forward | the viewer page, at the forward |
 | hub's panel | **Panel** on the hub row | the same |

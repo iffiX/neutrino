@@ -1696,6 +1696,75 @@ def test_the_ssh_configuration_is_read_back(two_hubs):
     assert set(reply) == {"path", "text"}
 
 
+JUMP_BODY = {
+    "original": "",
+    "name": "gpu1",
+    "host": "gpu1.example.edu",
+    "port": 22,
+    "account": "",
+    "key_file": "",
+    "via_hub_id": "h1",
+    "via_device_id": "d1",
+}
+LAB_MACHINE = {
+    "hub_id": "h1",
+    "device_id": "d1",
+    "name": "lab",
+    "host": "lab",
+    "accounts": ["lab"],
+    "entries": [{"is_healthy": False, "local_port": 26017}],
+}
+
+
+def test_a_jump_host_is_kept_changed_and_removed_through_its_machine(
+    two_hubs, monkeypatch
+):
+    monkeypatch.setattr(two_hubs, "_ssh_machines", lambda: [dict(LAB_MACHINE)])
+
+    assert two_hubs.set_ssh_jump_host(JUMP_BODY) == {}
+    assert two_hubs.set_ssh_jump_host(dict(JUMP_BODY, original="gpu1", port=2222)) == {}
+    kept = two_hubs.ssh_jump_hosts()
+    rows = two_hubs.ssh_machine_rows()
+    assert two_hubs.remove_ssh_jump_host("gpu1") == {}
+
+    assert [(jump["name"], jump["port"]) for jump in kept] == [("gpu1", 2222)]
+    assert rows == [
+        {
+            "hub_id": "h1",
+            "device_id": "d1",
+            "name": "lab",
+            "host": "lab",
+            "is_healthy": False,
+            "accounts": [{"account": "lab", "local_port": 26017}],
+        }
+    ]
+    assert two_hubs.ssh_jump_hosts() == []
+
+
+def test_a_jump_host_is_refused_for_a_name_a_machine_or_an_original_it_lacks(
+    two_hubs, monkeypatch
+):
+    monkeypatch.setattr(two_hubs, "_ssh_machines", lambda: [dict(LAB_MACHINE)])
+    two_hubs.set_ssh_jump_host(JUMP_BODY)
+
+    assert two_hubs.set_ssh_jump_host(JUMP_BODY) == {
+        "code": "ssh_jump_name_taken",
+        "params": {"name": "gpu1"},
+    }
+    assert two_hubs.set_ssh_jump_host(
+        dict(JUMP_BODY, name="gpu2", via_device_id="d9")
+    ) == {"code": "ssh_jump_via_unknown", "params": {}}
+    assert two_hubs.set_ssh_jump_host(dict(JUMP_BODY, original="gpu9")) == {
+        "code": "ssh_jump_unknown",
+        "params": {"name": "gpu9"},
+    }
+    assert two_hubs.remove_ssh_jump_host("gpu9") == {
+        "code": "ssh_jump_unknown",
+        "params": {"name": "gpu9"},
+    }
+    assert [jump["name"] for jump in two_hubs.ssh_jump_hosts()] == ["gpu1"]
+
+
 def test_a_burst_of_changes_reaches_the_watchers_once(two_hubs, monkeypatch):
     monkeypatch.setattr(resident_module, "ANNOUNCE_SETTLE_S", 0.05)
     heard = []

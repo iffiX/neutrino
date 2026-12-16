@@ -560,6 +560,27 @@ def test_saving_the_settings_keeps_them_and_answers_the_new_state():
     assert state["is_ssh_include_enabled"] is True
 
 
+def test_the_jump_host_routes_reach_the_resident_and_answer_the_state():
+    resident = FakeResident()
+    resident.jumps = [{"name": "gpu1"}]
+
+    status, state = routes.dispatch(
+        "POST", "/api/ssh/jump/set", {"name": "gpu1"}, resident
+    )
+    removed = routes.dispatch(
+        "POST", "/api/ssh/jump/remove", {"name": "gpu1"}, resident
+    )
+    resident.jump_refusal = {"code": "ssh_jump_unknown", "params": {"name": "x"}}
+    refused = routes.dispatch("POST", "/api/ssh/jump/remove", {"name": "x"}, resident)
+
+    assert status == 200 and state["ssh_jump_hosts"] == [{"name": "gpu1"}]
+    assert "ssh_machines" in state
+    assert removed[0] == 200
+    assert resident.jump_calls == [{"name": "gpu1"}]
+    assert resident.jump_removals == ["gpu1", "x"]
+    assert (refused[0], refused[1]["code"]) == (400, "ssh_jump_unknown")
+
+
 def test_a_setting_value_the_setting_does_not_take_is_refused():
     resident = FakeResident()
     resident.settings_reply = {

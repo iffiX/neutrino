@@ -107,7 +107,14 @@ from neutrino_client.services.forward import (
     is_fixed_port_kind,
 )
 from neutrino_client.services.rdp import RdpViewerHandler
-from neutrino_client.services.ssh import SshConfigWriter, keep_forwards
+from neutrino_client.services.ssh import (
+    SSH_JUMP_FIELDS,
+    SshConfigWriter,
+    jump_refusal,
+    jump_via,
+    keep_forwards,
+    ssh_machines,
+)
 from neutrino_client.services.store import ClientServiceStore
 
 # How long a shutdown waits for the watch thread to come back.
@@ -949,6 +956,98 @@ class ClientResident:
     def is_ssh_include_enabled(self) -> bool:
         """Whether ``~/.ssh/config`` holds the line that includes Neutrino's own."""
         return self._ssh.is_include_installed()
+
+    def ssh_machine_rows(self) -> list:
+        """The machines with SSH, as the SSH page lists them.
+
+        Returns:
+            ``[{hub_id, device_id, name, host, is_healthy, accounts}]``, the
+            host without ``.nt``, ``is_healthy`` false while the hub reports
+            an account's instance unhealthy, and ``accounts`` ``[{account,
+            local_port}]`` with the default first.
+        """
+        return [
+            {
+                "hub_id": row["hub_id"],
+                "device_id": row["device_id"],
+                "name": row["name"],
+                "host": row["host"],
+                "is_healthy": all(
+                    entry.get("is_healthy") is not False for entry in row["entries"]
+                ),
+                "accounts": [
+                    {"account": account, "local_port": entry.get("local_port")}
+                    for account, entry in zip(row["accounts"], row["entries"])
+                ],
+            }
+            for row in self._ssh_machines()
+        ]
+
+    def ssh_jump_hosts(self) -> list:
+        """The jump hosts this person keeps.
+
+        Returns:
+            ``[{name, host, port, account, key_file, via_hub_id,
+            via_device_id}]`` in the order they were added.
+        """
+        return self._store.ssh_jump_hosts()
+
+    def set_ssh_jump_host(self, body: dict) -> dict:
+        """Add a jump host, or change the one ``original`` names.
+
+        Args:
+            body: ``{original, name, host, port, account, key_file,
+                via_hub_id, via_device_id}``; an empty ``original`` adds.
+
+        Returns:
+            Empty when kept; ``ssh_jump_unknown {name}`` for an ``original``
+            no jump host has, ``ssh_jump_invalid {field}``,
+            ``ssh_jump_name_taken {name}``, or ``ssh_jump_via_unknown`` for a
+            machine no connected hub lists with SSH.
+        """
+        original = str(body.get("original", "") or "")
+        jump = {
+            field: str(body.get(field, "") or "").strip()
+            for field in SSH_JUMP_FIELDS
+            if field != "port"
+        }
+        jump["port"] = body.get("port")
+        held = self._store.ssh_jump_hosts()
+        names = [row["name"] for row in held]
+        if original and original not in names:
+            return {"code": "ssh_jump_unknown", "params": {"name": original}}
+        refusal = jump_refusal(jump, [name for name in names if name != original])
+        if refusal:
+            return refusal
+        if jump_via(jump, self._ssh_machines()) is None:
+            return {"code": "ssh_jump_via_unknown", "params": {}}
+        kept = dict((field, jump[field]) for field in SSH_JUMP_FIELDS)
+        if original:
+            held[names.index(original)] = kept
+        else:
+            held.append(kept)
+        self._store.set_ssh_jump_hosts(held)
+        self._refresh_ssh()
+        self.notify()
+        return {}
+
+    def remove_ssh_jump_host(self, name: str) -> dict:
+        """Take one jump host and its block out.
+
+        Args:
+            name: The jump host's name.
+
+        Returns:
+            Empty when taken out; ``ssh_jump_unknown {name}`` otherwise.
+        """
+        held = self._store.ssh_jump_hosts()
+        kept = [row for row in held if row["name"] != name]
+        if len(kept) == len(held):
+            return {"code": "ssh_jump_unknown", "params": {"name": name}}
+        self._store.set_ssh_jump_hosts(kept)
+        self._refresh_ssh()
+        self.notify()
+        return {}
 
     def ssh_config(self) -> dict:
         """``~/.ssh/neutrino_config`` as it stands.
@@ -2291,7 +2390,19 @@ class ClientResident:
         self.notify()
 
     def _refresh_ssh(self) -> None:
-        """Give the SSH configuration the machines every connected hub lists now."""
+        """Give the SSH configuration the machines every connected hub lists
+        now, and the jump hosts."""
+        self._ssh.refresh(
+            **self._ssh_sources(), jumps=tuple(self._store.ssh_jump_hosts())
+        )
+
+    def _ssh_sources(self) -> dict:
+        """What every connected hub lists that names its machines with SSH.
+
+        Returns:
+            ``{entries, apps, hub_names}``, the entries and the apps stamped
+            with their ``hub_id``.
+        """
         with self._lock:
             sessions = list(self._sessions.values())
         apps = []
@@ -2300,9 +2411,15 @@ class ClientResident:
             hub_id = session.hub_id()
             hub_names[hub_id] = session.hub_name()
             apps.extend(dict(app, hub_id=hub_id) for app in session.app_entries())
-        self._ssh.refresh(
-            entries=self.service_entries(), apps=apps, hub_names=hub_names
-        )
+        return {
+            "entries": self.service_entries(),
+            "apps": apps,
+            "hub_names": hub_names,
+        }
+
+    def _ssh_machines(self) -> list:
+        """The machines with SSH, as ``~/.ssh/neutrino_config`` names them."""
+        return ssh_machines(**self._ssh_sources())
 
     def _transport_ready(self) -> None:
         """The transport started: every hub is dialled and every forward started again."""

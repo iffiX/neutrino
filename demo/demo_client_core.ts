@@ -385,15 +385,15 @@ interface DemoJumpHost {
 /** The machine the sample jump hosts go through, on the home hub. */
 const DEMO_SSH_VIA: DemoSshMachine = {
   hub_id: DEMO_HUB_ID,
-  device_id: "dev_xenode",
-  name: "xenode",
-  host: "xenode",
+  device_id: "dev_lab_server",
+  name: "lab-server",
+  host: "lab-server",
   is_healthy: true,
   accounts: [{ account: DEMO_ACCOUNT, local_port: 52022 }],
 };
-const DEMO_JUMP_ACCOUNT = "mlw0504";
-const DEMO_JUMP_DOMAIN = "cs.northwestern.edu";
-const DEMO_JUMP_NAMES = ["luna1", "bone", "quest"];
+const DEMO_JUMP_ACCOUNT = "alice";
+const DEMO_JUMP_DOMAIN = "example.edu";
+const DEMO_JUMP_NAMES = ["gpu1", "gpu2", "login"];
 const SSH_PORT = 22;
 const SSH_APP_PREFIX = "ssh_server_";
 

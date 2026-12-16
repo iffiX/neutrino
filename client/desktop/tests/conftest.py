@@ -1461,6 +1461,20 @@ class FakeResident:
     def is_ssh_include_enabled(self) -> bool:
         return self.__dict__.get("ssh_include", False)
 
+    def ssh_machine_rows(self) -> list:
+        return self.__dict__.get("ssh_machines", [])
+
+    def ssh_jump_hosts(self) -> list:
+        return self.__dict__.get("jumps", [])
+
+    def set_ssh_jump_host(self, body: dict) -> dict:
+        self.__dict__.setdefault("jump_calls", []).append(dict(body))
+        return self.__dict__.get("jump_refusal", {})
+
+    def remove_ssh_jump_host(self, name: str) -> dict:
+        self.__dict__.setdefault("jump_removals", []).append(name)
+        return self.__dict__.get("jump_refusal", {})
+
     def ssh_config(self) -> dict:
         return {"path": "/home/alice/.ssh/neutrino_config", "text": "Host lab.nt\n"}
 

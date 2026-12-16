@@ -4,8 +4,8 @@ The file is the person's own, mode 0600, under the client's configuration
 directory. It holds this installation's id, the language this person
 reads, the palette the window draws in, the terminal's font size, the AI
 tool choices, the local port each forwardable entry takes, the address
-each machine that provides a share takes on the Windows files adapter, and
-the mount records: the hub and entry a share came from, its host, its login
+each machine that provides a share takes on the Windows files adapter, the
+jump hosts, and the mount records: the hub and entry a share came from, its host, its login
 name and where it goes, and on Windows the server name a share of this
 machine is mounted from. Nothing about a service standing on is here; that is the
 running client's own and starts clean.
@@ -65,6 +65,15 @@ STORE_LOCAL_PORT_AUTO = "auto"
 # The protocols a local port is held on; a record with none is TCP.
 STORE_LOCAL_PORT_PROTOCOLS = ("tcp", "udp")
 STORE_LOCAL_PORT_TCP = "tcp"
+# A jump host's text fields; its port is a number.
+STORE_JUMP_TEXT_KEYS = (
+    "name",
+    "host",
+    "account",
+    "key_file",
+    "via_hub_id",
+    "via_device_id",
+)
 
 
 def _tool_configs(raw) -> dict:
@@ -134,6 +143,27 @@ def _files_address(raw) -> "dict | None":
     return {"hub_id": hub_id, "machine": machine, "user": user}
 
 
+def _jump_host(raw) -> "dict | None":
+    """One jump host, None when the file held no usable one.
+
+    Args:
+        raw: What the file held for it.
+
+    Returns:
+        ``{name, host, port, account, key_file, via_hub_id, via_device_id}``.
+    """
+    if not isinstance(raw, dict):
+        return None
+    port = raw.get("port")
+    if isinstance(port, bool) or not isinstance(port, int):
+        return None
+    jump = {key: raw.get(key, "") for key in STORE_JUMP_TEXT_KEYS}
+    if not all(isinstance(value, str) for value in jump.values()) or not jump["name"]:
+        return None
+    jump["port"] = port
+    return jump
+
+
 def _record(raw: dict) -> dict:
     """One mount record with only the fields the store keeps.
 
@@ -196,7 +226,7 @@ def _kept(data: dict) -> dict:
         ``{"machine_id": str, "language": str, "theme": str,
         "terminal_font_size": int, "ai": {"tool_configs": {...}},
         "local_ports": {service key: record}, "files_addresses": {address:
-        record}, "mounts": {id: record}}``.
+        record}, "ssh_jump_hosts": [jump host], "mounts": {id: record}}``.
     """
     ai = data.get("ai")
     mounts = data.get("mounts")
@@ -216,6 +246,8 @@ def _kept(data: dict) -> dict:
         record = _files_address(raw)
         if record is not None:
             kept_addresses[str(address)] = record
+    jumps = data.get("ssh_jump_hosts")
+    jumps = jumps if isinstance(jumps, list) else []
     machine_id = data.get("machine_id")
     return {
         "machine_id": machine_id if isinstance(machine_id, str) else "",
@@ -225,6 +257,9 @@ def _kept(data: dict) -> dict:
         "ai": {"tool_configs": _tool_configs(ai.get("tool_configs"))},
         "local_ports": kept_ports,
         "files_addresses": kept_addresses,
+        "ssh_jump_hosts": [
+            jump for jump in (_jump_host(raw) for raw in jumps) if jump is not None
+        ],
         "mounts": {
             str(record_id): _record(record)
             for record_id, record in mounts.items()
@@ -411,6 +446,28 @@ class ClientServiceStore:
 
         def change(data: dict) -> None:
             data["local_ports"].pop(key, None)
+
+        self._mutate(change)
+
+    def ssh_jump_hosts(self) -> list:
+        """The jump hosts this person keeps, in the order they were added.
+
+        Returns:
+            ``[{name, host, port, account, key_file, via_hub_id,
+            via_device_id}]``.
+        """
+        return self._read()["ssh_jump_hosts"]
+
+    def set_ssh_jump_hosts(self, jumps: list) -> None:
+        """Keep the jump hosts, the whole list at once.
+
+        Args:
+            jumps: The jump hosts; one of an unusable shape is dropped.
+        """
+        kept = [jump for jump in (_jump_host(raw) for raw in jumps) if jump]
+
+        def change(data: dict) -> None:
+            data["ssh_jump_hosts"] = kept
 
         self._mutate(change)
 

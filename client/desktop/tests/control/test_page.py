@@ -3366,7 +3366,7 @@ def test_the_settings_card_carries_the_language_and_the_theme_alone():
     )
 
 
-def test_the_ssh_page_stands_above_settings_with_the_machines_then_the_jump_hosts():
+def test_the_ssh_page_stands_above_settings_with_the_jump_hosts_then_the_machines():
     tabs = body_of("drawTabs")
     assert tabs.index("rule.className = 'tab_rule';") < tabs.index(
         "nav.appendChild(tabButton('ssh'));"
@@ -3375,7 +3375,7 @@ def test_the_ssh_page_stands_above_settings_with_the_machines_then_the_jump_host
         "nav.appendChild(tabButton('settings'));"
     )
     page = body_of("drawSsh")
-    assert page.index("sshMachinesCard(state)") < page.index("jumpHostsCard(state)")
+    assert page.index("jumpHostsCard(state)") < page.index("sshMachinesCard(state)")
     machines = body_of("sshMachinesCard")
     assert "send('/api/settings/set', { is_ssh_include_enabled: !isOn })" in machines
     assert "t('ui.settings.ssh_include_hint')" in machines
@@ -3387,6 +3387,13 @@ def test_the_ssh_page_stands_above_settings_with_the_machines_then_the_jump_host
     assert "actions: [edit, remove]," in row
     assert "armedButton('jump:' + jump.name" in row
     dialog = body_of("openJumpDialog")
+    fields = [
+        dialog.index(f"['{name}'")
+        for name in ("name", "host", "port", "via", "account", "key_file")
+    ]
+    assert fields == sorted(fields)
+    filled = dialog.split("function isFilled()")[1].split("\n  }")[0]
+    assert "account" not in filled and "key_file" not in filled
     assert dialog.index("actions.appendChild(cancel);") < dialog.index(
         "actions.appendChild(save);"
     )

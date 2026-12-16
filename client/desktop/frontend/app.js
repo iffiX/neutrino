@@ -4137,7 +4137,7 @@ function driveLetterLine(draft, state, onChange) {
   return wrap;
 }
 
-// --- the SSH page: the machines SSH programs reach, then the jump hosts ---
+// --- the SSH page: the jump hosts, then the machines SSH programs reach ---
 
 // The code the last press on the SSH switch failed with, null after a
 // press that was kept.
@@ -4145,17 +4145,18 @@ let sshIncludeError = null;
 // A jump host's name: what an SSH program's Host line takes, never a
 // machine's own name.
 const JUMP_NAME_SHAPE = /^[A-Za-z0-9._-]+$/;
-const JUMP_HOST_SHAPE = /^[^\s@]+$/;
+const JUMP_HOST_SHAPE = /^[^\s@"]+$/;
+const JUMP_ACCOUNT_SHAPE = /^[^\s"@]*$/;
 const SSH_HOST_SUFFIX = '.nt';
 const SSH_PORT_DEFAULT = 22;
 const SSH_PORT_FIRST = 1;
 
-// The machines card, then the jump hosts card.
+// The jump hosts card, then the machines card.
 function drawSsh(state) {
   const page = document.createElement('div');
   page.className = 'settings_page';
-  page.appendChild(sshMachinesCard(state));
   page.appendChild(jumpHostsCard(state));
+  page.appendChild(sshMachinesCard(state));
   return page;
 }
 
@@ -4239,9 +4240,9 @@ function jumpHostsCard(state) {
   return card;
 }
 
-// One jump host: the name SSH programs use, the account, host and port it
-// reaches, and the machine it goes through with that machine's hub; Edit,
-// then Delete, armed on the first press.
+// One jump host: the name SSH programs use, the account when it has one,
+// the host and the port it reaches, and the machine it goes through with
+// that machine's hub; Edit, then Delete, armed on the first press.
 function jumpRow(state, jump) {
   const via = jumpVia(state, jump);
   const edit = document.createElement('button');
@@ -4258,7 +4259,7 @@ function jumpRow(state, jump) {
     tone: !via || isUnhealthy(via) ? 'wait' : 'ok',
     title: jump.name,
     word: via ? '' : t('ui.ssh.via_gone'),
-    mono: jump.account + '@' + jump.host + ':' + jump.port
+    mono: (jump.account ? jump.account + '@' : '') + jump.host + ':' + jump.port
       + (jump.key_file ? ' · ' + jump.key_file : ''),
     provider: viaWord,
     actions: [edit, remove],
@@ -4272,10 +4273,11 @@ function isSshPort(value) {
     && number <= PORT_LAST;
 }
 
-// Add or Edit: the name, the host, the port, the account, the machine it
-// goes through and an optional key file. Save is lit once anything differs,
-// and acts once every field holds a value it takes; the first value it
-// does not take is named under the fields.
+// Add or Edit: the name, the host, the port, the machine it goes through,
+// then an optional account and an optional key file. Save is lit once
+// anything differs, and acts once the name, the host, the port and the
+// machine hold values it takes; the first value it does not take is named
+// under the fields.
 function openJumpDialog(state, jump) {
   const machines = sshMachines(state);
   const viaKey = (machine) => machine.hub_id + '/' + machine.device_id;
@@ -4307,12 +4309,19 @@ function openJumpDialog(state, jump) {
     ['name', 'server1', 'text'],
     ['host', 'server1.example.org', 'text'],
     ['port', String(SSH_PORT_DEFAULT), 'number'],
+    ['via'],
     ['account', '', 'text'],
+    ['key_file', '~/.ssh/id_ed25519', 'text'],
   ];
   for (const [name, hint, type] of fields) {
     const label = document.createElement('label');
     label.textContent = t('ui.ssh.field.' + name);
     body.appendChild(label);
+    if (name === 'via') {
+      body.appendChild(picker('jump_via', viaOptions, draft.via,
+        (value) => { draft.via = value; check(); }, false));
+      continue;
+    }
     const input = document.createElement('input');
     input.type = type;
     input.placeholder = hint;
@@ -4320,19 +4329,6 @@ function openJumpDialog(state, jump) {
     input.oninput = () => { draft[name] = input.value; check(); };
     body.appendChild(input);
   }
-  const viaLabel = document.createElement('label');
-  viaLabel.textContent = t('ui.ssh.field.via');
-  body.appendChild(viaLabel);
-  body.appendChild(picker('jump_via', viaOptions, draft.via,
-    (value) => { draft.via = value; check(); }, false));
-  const keyLabel = document.createElement('label');
-  keyLabel.textContent = t('ui.ssh.field.key_file');
-  body.appendChild(keyLabel);
-  const keyFile = document.createElement('input');
-  keyFile.placeholder = '~/.ssh/id_ed25519';
-  keyFile.value = draft.key_file;
-  keyFile.oninput = () => { draft.key_file = keyFile.value; check(); };
-  body.appendChild(keyFile);
   const why = reasonLine('');
   modal.appendChild(why);
   const actions = document.createElement('div');
@@ -4362,11 +4358,13 @@ function openJumpDialog(state, jump) {
     if (draft.port.trim() && !isSshPort(draft.port.trim())) {
       return t('ui.reason.jump_port_range');
     }
+    if (!JUMP_ACCOUNT_SHAPE.test(draft.account.trim())) {
+      return t('ui.reason.jump_account_shape');
+    }
     return '';
   }
   function isFilled() {
-    return !!(draft.name.trim() && draft.host.trim() && draft.port.trim()
-      && draft.account.trim())
+    return !!(draft.name.trim() && draft.host.trim() && draft.port.trim())
       && machines.some((machine) => viaKey(machine) === draft.via);
   }
   function check() {

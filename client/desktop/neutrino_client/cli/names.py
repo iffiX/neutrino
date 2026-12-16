@@ -518,6 +518,37 @@ def ssh_hosts(state: dict) -> list:
     return ssh_machines(entries(state, "ssh"), apps(state), hub_names)
 
 
+def choose_ssh_machine(state: dict, needle: str, hub: str = "") -> "dict | None":
+    """The machine with SSH ``<machine>[.nt]`` names.
+
+    Args:
+        state: The state payload.
+        needle: What the person or ssh gave.
+        hub: What ``--hub`` named.
+
+    Returns:
+        The machine as :func:`ssh_hosts` gives it; None after the refusal
+        was printed.
+    """
+    is_known, hub_id = scope(state, hub)
+    if not is_known:
+        return None
+    if needle.endswith(SSH_HOST_SUFFIX):
+        needle = needle[: -len(SSH_HOST_SUFFIX)]
+    machines = [
+        row for row in ssh_hosts(state) if not hub_id or row["hub_id"] == hub_id
+    ]
+    candidates = [
+        (
+            {row["host"], row["name"], row["device_id"], f"{row['host']}.nt"},
+            row["host"],
+            row,
+        )
+        for row in machines
+    ]
+    return choose("what_machine", needle, candidates)
+
+
 def choose_ssh(state: dict, needle: str, hub: str = "") -> "tuple | None":
     """The machine and the ``ssh`` entry ``[<account>@]<machine>[.nt]`` names.
 
@@ -531,24 +562,8 @@ def choose_ssh(state: dict, needle: str, hub: str = "") -> "tuple | None":
         the account's entry, the first account's when none is named; None
         after the refusal was printed.
     """
-    is_known, hub_id = scope(state, hub)
-    if not is_known:
-        return None
     account, _, machine_name = needle.rpartition("@")
-    if machine_name.endswith(SSH_HOST_SUFFIX):
-        machine_name = machine_name[: -len(SSH_HOST_SUFFIX)]
-    machines = [
-        row for row in ssh_hosts(state) if not hub_id or row["hub_id"] == hub_id
-    ]
-    candidates = [
-        (
-            {row["host"], row["name"], row["device_id"], f"{row['host']}.nt"},
-            row["host"],
-            row,
-        )
-        for row in machines
-    ]
-    machine = choose("what_machine", machine_name, candidates)
+    machine = choose_ssh_machine(state, machine_name, hub)
     if machine is None:
         return None
     if not account:

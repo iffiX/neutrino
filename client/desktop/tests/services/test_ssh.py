@@ -12,7 +12,12 @@ runs after it, and many Include edits at once all finish and keep the
 person's lines. Each account's instance key is kept under that account's
 alias alone, which a ``Match`` block after the machine's ``Host`` block
 names, and the system's ``ssh -G`` resolves each account and the default to
-its own alias and a name of no account to none.
+its own alias and a name of no account to none. A jump host is one ``Host``
+block after the machines' blocks, ``User`` only with an account,
+``IdentityFile`` only with a key file, and ``ProxyJump`` its machine's
+``<machine>.nt``, which ``ssh -G`` reads as written; a jump host whose
+machine no hub lists writes no block, and a change of the jump hosts alone
+rewrites the file.
 """
 
 import os
@@ -26,6 +31,8 @@ from neutrino_client.exceptions import LocalPortTakenError
 from neutrino_client.services.ssh import (
     SshConfigWriter,
     host_key_alias,
+    jump_block,
+    jump_refusal,
     keep_forwards,
 )
 
@@ -430,3 +437,152 @@ def test_ssh_resolves_each_account_to_its_own_alias(tmp_path):
     assert resolved_alias(writer.config_path, "Iffi@lab.nt") == "+iffi@lab.nt"
     assert resolved_alias(writer.config_path, "lab.nt") == "lab@lab.nt"
     assert resolved_alias(writer.config_path, "carol@lab.nt") == ""
+
+
+# --- the jump hosts ---
+
+JUMP = {
+    "name": "gpu1",
+    "host": "gpu1.example.edu",
+    "port": 22,
+    "account": "alice",
+    "key_file": "~/.ssh/id_ed25519",
+    "via_hub_id": "h1",
+    "via_device_id": "d1",
+}
+
+
+def lab_machine() -> dict:
+    """The arguments of a refresh that lists the machine lab, device d1."""
+    return {
+        "entries": [dict(ssh_entry("SHA256:one"), device_id="d1", device_name="lab")],
+        "apps": [
+            {"hub_id": "h1", "id": "ssh_server_d1", "local_name": "ssh.lab.localhost"}
+        ],
+        "hub_names": {},
+    }
+
+
+def written_jumps(tmp_path, jumps) -> SshConfigWriter:
+    writer = SshConfigWriter(
+        home=str(tmp_path),
+        open_service=instance_keys,
+        log=str,
+        start_thread=run_inline,
+    )
+    writer.refresh(**lab_machine(), jumps=tuple(jumps))
+    return writer
+
+
+def test_a_jump_host_is_a_host_block_whose_proxyjump_is_its_machine():
+    assert jump_block(JUMP, "lab") == (
+        "Host gpu1\n"
+        "    HostName gpu1.example.edu\n"
+        "    Port 22\n"
+        "    User alice\n"
+        '    IdentityFile "~/.ssh/id_ed25519"\n'
+        "    ProxyJump lab.nt\n"
+        "\n"
+    )
+
+
+def test_a_jump_host_without_an_account_or_a_key_file_writes_neither_line():
+    block = jump_block(dict(JUMP, account="", key_file=""), "lab")
+
+    assert block == (
+        "Host gpu1\n"
+        "    HostName gpu1.example.edu\n"
+        "    Port 22\n"
+        "    ProxyJump lab.nt\n"
+        "\n"
+    )
+
+
+def test_the_jump_blocks_follow_the_machines_and_a_gone_machine_writes_none(
+    tmp_path,
+):
+    gone = dict(JUMP, name="old", via_device_id="d9")
+    writer = written_jumps(tmp_path, [JUMP, gone])
+
+    text = writer.config_text()["text"]
+
+    assert text.index("Host lab.nt\n") < text.index("Host gpu1\n")
+    assert text.endswith(jump_block(JUMP, "lab"))
+    assert "Host old" not in text
+
+
+def test_a_change_of_the_jump_hosts_alone_rewrites_the_file(tmp_path):
+    writer = written_jumps(tmp_path, [])
+    assert "Host gpu1" not in writer.config_text()["text"]
+
+    writer.refresh(**lab_machine(), jumps=(JUMP,))
+    assert "Host gpu1\n" in writer.config_text()["text"]
+
+    writer.refresh(**lab_machine(), jumps=())
+    assert "Host gpu1" not in writer.config_text()["text"]
+
+
+@pytest.mark.parametrize(
+    "change, field",
+    [
+        ({"name": "gpu 1"}, "name"),
+        ({"name": "gpu1.nt"}, "name"),
+        ({"name": ""}, "name"),
+        ({"host": ""}, "host"),
+        ({"host": "a b"}, "host"),
+        ({"port": 0}, "port"),
+        ({"port": 65536}, "port"),
+        ({"port": "22"}, "port"),
+        ({"account": "a b"}, "account"),
+        ({"key_file": 'a"b'}, "key_file"),
+    ],
+)
+def test_a_jump_host_value_it_does_not_take_names_its_field(change, field):
+    assert jump_refusal(dict(JUMP, **change), []) == {
+        "code": "ssh_jump_invalid",
+        "params": {"field": field},
+    }
+
+
+def test_a_jump_host_name_another_holds_is_refused_and_an_empty_account_taken():
+    assert jump_refusal(JUMP, ["gpu1"]) == {
+        "code": "ssh_jump_name_taken",
+        "params": {"name": "gpu1"},
+    }
+    assert jump_refusal(dict(JUMP, account="", key_file=""), ["gpu2"]) == {}
+
+
+def resolved(config_path: str, target: str) -> dict:
+    """What the system's ``ssh -G`` resolves for a target, by option."""
+    printed = subprocess.run(
+        ["ssh", "-G", "-F", config_path, target],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+    ).stdout
+    options = {}
+    for line in printed.splitlines():
+        key, _, value = line.partition(" ")
+        options.setdefault(key, value)
+    return options
+
+
+@pytest.mark.skipif(shutil.which("ssh") is None, reason="no ssh on this machine")
+def test_ssh_reads_a_jump_host_as_written(tmp_path):
+    bare = dict(JUMP, name="gpu2", host="gpu2.example.edu", account="", key_file="")
+    writer = written_jumps(tmp_path, [dict(JUMP, port=2222), bare])
+
+    full = resolved(writer.config_path, "gpu1")
+    plain = resolved(writer.config_path, "gpu2")
+
+    assert full["hostname"] == "gpu1.example.edu"
+    assert full["port"] == "2222"
+    assert full["user"] == "alice"
+    assert full["identityfile"].endswith("/.ssh/id_ed25519")
+    assert full["proxyjump"] == "lab.nt"
+    assert plain["hostname"] == "gpu2.example.edu"
+    assert plain["port"] == "22"
+    assert plain["proxyjump"] == "lab.nt"
+    assert plain["user"] != "alice"
+    assert resolved(writer.config_path, "lab.nt")["user"] == "lab"

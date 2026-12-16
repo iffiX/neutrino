@@ -126,8 +126,30 @@ def test_a_file_an_older_build_wrote_is_read_without_its_keys(tmp_path):
         "ai": {"tool_configs": {"claude": {"default": "m2"}}},
         "local_ports": {},
         "files_addresses": {},
+        "ssh_jump_hosts": [],
         "mounts": {"r1": RECORD},
     }
+
+
+def test_the_jump_hosts_are_kept_in_order_and_one_of_another_shape_is_dropped(
+    tmp_path,
+):
+    store = ClientServiceStore(path=str(tmp_path / "state.json"))
+    jump = {
+        "name": "gpu1",
+        "host": "gpu1.example.edu",
+        "port": 22,
+        "account": "",
+        "key_file": "",
+        "via_hub_id": "h1",
+        "via_device_id": "d1",
+    }
+
+    store.set_ssh_jump_hosts([jump, dict(jump, name="gpu2"), {"name": "x"}])
+
+    assert store.ssh_jump_hosts() == [jump, dict(jump, name="gpu2")]
+    store.set_ssh_jump_hosts([dict(jump, port="22")])
+    assert store.ssh_jump_hosts() == []
 
 
 def test_the_local_ports_are_kept_and_one_of_another_shape_is_dropped(tmp_path):

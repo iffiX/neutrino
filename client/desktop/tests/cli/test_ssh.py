@@ -6,7 +6,9 @@ machine of one slug; its accounts come in the hub's order, the default
 first, each with its entry's local address. ``open`` runs the system's ssh with ``-F`` the client's file;
 ``config install`` and ``uninstall`` are the Settings switch; ``proxy``
 carries stdin up and the stream down, exits 0 when it ends and 1 for a
-refusal, and writes nothing but the stream to stdout.
+refusal, and writes nothing but the stream to stdout. ``jump`` lists the
+jump hosts, adds one through a machine named as ``list`` names it, changes
+only what it is given and removes one, each through the page's routes.
 """
 
 import io
@@ -195,3 +197,59 @@ def test_no_running_client_is_client_not_running(running, capsys, call):
 
 def _never(argv):
     raise AssertionError("ssh ran")
+
+
+GPU1 = {
+    "name": "gpu1",
+    "host": "gpu1.example.edu",
+    "port": 22,
+    "account": "alice",
+    "key_file": "",
+    "via_hub_id": "h1",
+    "via_device_id": "d1",
+}
+
+
+def test_jump_list_prints_each_jump_host_and_its_machine(running, capsys):
+    running.state["ssh_jump_hosts"] = [
+        GPU1,
+        dict(GPU1, name="old", account="", via_device_id="d9"),
+    ]
+
+    assert ssh.main_jump_list() == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "gpu1  alice@gpu1.example.edu:22  lab-gpu.nt",
+        "old   gpu1.example.edu:22        its machine is gone",
+    ]
+
+
+def test_jump_add_names_the_machine_by_its_host_and_leaves_out_no_account(running):
+    assert ssh.main_jump_add("gpu1", "gpu1.example.edu", via="lab-gpu.nt") == 0
+    assert running.posts("/api/ssh/jump/set") == [dict(GPU1, account="", original="")]
+
+
+def test_jump_edit_changes_only_what_it_is_given(running):
+    running.state["ssh_jump_hosts"] = [GPU1]
+
+    assert ssh.main_jump_edit("gpu1", {"port": 2222, "account": "", "via": None}) == 0
+    assert running.posts("/api/ssh/jump/set") == [
+        dict(GPU1, port=2222, account="", original="gpu1")
+    ]
+
+
+def test_jump_edit_of_a_name_no_jump_host_has_is_refused(running, capsys):
+    assert ssh.main_jump_edit("gpu9", {"port": 2222}) == 1
+    assert "no jump host is named gpu9" in capsys.readouterr().err
+
+
+def test_jump_add_through_a_machine_with_no_ssh_lists_the_ones_there_are(
+    running, capsys
+):
+    assert ssh.main_jump_add("gpu1", "gpu1.example.edu", via="nas") == 1
+    assert running.posts("/api/ssh/jump/set") == []
+    assert "lab-gpu" in capsys.readouterr().err
+
+
+def test_jump_remove_posts_the_name(running):
+    assert ssh.main_jump_remove("gpu1") == 0
+    assert running.posts("/api/ssh/jump/remove") == [{"name": "gpu1"}]

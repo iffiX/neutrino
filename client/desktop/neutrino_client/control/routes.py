@@ -58,7 +58,9 @@ def state_payload(resident) -> dict:
         terminal on, each with its enabled accounts, and the
         sessions they list as ``terminals`` ``{machines, sessions}``, each
         stamped with its ``hub_id``, the notices above the hubs, the
-        Update card's ``client_update``, then every handler's state; no
+        Update card's ``client_update``, the machines with SSH as
+        ``ssh_machines`` and the jump hosts as ``ssh_jump_hosts``, then
+        every handler's state; no
         token, password or network secret is in it.
     """
     state = {
@@ -74,6 +76,8 @@ def state_payload(resident) -> dict:
         "mount_location_choices": resident.mount_location_choices(),
         "home": resident.home(),
         "is_ssh_include_enabled": resident.is_ssh_include_enabled(),
+        "ssh_machines": resident.ssh_machine_rows(),
+        "ssh_jump_hosts": resident.ssh_jump_hosts(),
         "is_connected": resident.is_connected(),
         "exit_hub_id": resident.exit_hub_id(),
         "hubs": resident.hubs(),
@@ -148,6 +152,13 @@ def dispatch(method: str, path: str, body: "dict | None", resident):
             )
         if route == SSH_PROXY_ROUTE:
             return _open_ssh_proxy(resident, payload)
+        if route == "/api/ssh/jump/set":
+            return _answer(resident, resident.set_ssh_jump_host(payload))
+        if route == "/api/ssh/jump/remove":
+            return _answer(
+                resident,
+                resident.remove_ssh_jump_host(str(payload.get("name", "") or "")),
+            )
         if route == "/api/terminal/font":
             resident.set_terminal_font_size(_size(payload, "size"))
             return 200, state_payload(resident)

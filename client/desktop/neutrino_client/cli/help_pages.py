@@ -57,6 +57,7 @@ only the key the hub made for you and no password.
   open         log in to a machine
   config       the ssh configuration for other programs
   proxy        for ProxyCommand; not typed by hand
+  jump         hosts outside the hubs, reached through a machine
 
 Example: nclient ssh open lab-gpu""",
         "ssh list": """Usage: nclient ssh list
@@ -110,6 +111,45 @@ the first enabled one is used. The client must be running. Rarely typed by hand.
 
   machine      the machine's name, with or without .nt
   account      an enabled account""",
+        "ssh jump": """Usage: nclient ssh jump <command>
+
+Jump hosts: hosts outside the hubs, such as a university's servers, that ssh
+reaches through one of your machines. Each is a Host block in
+~/.ssh/neutrino_config whose ProxyJump is <machine>.nt, so ssh <name> works
+once ~/.ssh/config includes that file.
+
+  list         each jump host, where it reaches and the machine it goes through
+  add          add a jump host
+  edit         change a jump host
+  remove       remove a jump host
+
+Example: nclient ssh jump add gpu1 gpu1.example.edu --via lab-server --account alice""",
+        "ssh jump list": """Usage: nclient ssh jump list
+
+One line per jump host: its name, [account@]host:port, the machine it goes
+through as <machine>.nt, and its key file.""",
+        "ssh jump add": """Usage: nclient ssh jump add <name> <host> --via <machine> [--port <port>] [--account <account>] [--key <file>]
+
+Add a jump host. The machine it goes through is reached with its default account.
+
+  name         the name ssh reaches it by; letters, digits, . - _, not ending in .nt
+  host         its name or address
+  --via        the machine with ssh it goes through, with or without .nt
+  --port       its ssh port, 22 when not given
+  --account    the account it logs in as; without it ssh uses the one you type, or your own
+  --key        its key file; without it ssh uses your usual keys
+
+Example: nclient ssh jump add gpu1 gpu1.example.edu --via lab-server --account alice""",
+        "ssh jump edit": """Usage: nclient ssh jump edit <name> [--name <name>] [--host <host>] [--port <port>] [--via <machine>] [--account <account>] [--key <file>]
+
+Change a jump host; what is not named stays. An empty --account or --key takes it out.
+
+Example: nclient ssh jump edit gpu1 --port 2222""",
+        "ssh jump remove": """Usage: nclient ssh jump remove <name>
+
+Remove a jump host and its block.
+
+Example: nclient ssh jump remove gpu1""",
         "hub": """Usage: nclient hub <command> [arguments]
 
 The hubs you joined.
@@ -399,6 +439,7 @@ Example: nclient update install --yes""",
   open         登录一个系统
   config       给别的软件用的 ssh 配置
   proxy        给 ProxyCommand 用，不直接敲
+  jump         中枢以外、经由一个系统连接的主机
 
 例子：nclient ssh open lab-gpu""",
         "ssh list": """用法：nclient ssh list
@@ -449,6 +490,43 @@ Example: nclient update install --yes""",
 
   系统         系统名，带不带 .nt 都行
   账户         启用的账户""",
+        "ssh jump": """用法：nclient ssh jump <命令>
+
+跳转主机：中枢以外的主机，比如学校的服务器，ssh 经由你的一个系统连过去。
+每个跳转主机是 ~/.ssh/neutrino_config 里的一个 Host 块，ProxyJump 是 <系统>.nt；
+~/.ssh/config 接进这个文件后，ssh <名称> 就能用。
+
+  list         每个跳转主机、它连到哪里、经由哪个系统
+  add          添加跳转主机
+  edit         修改跳转主机
+  remove       删除跳转主机
+
+例子：nclient ssh jump add gpu1 gpu1.example.edu --via lab-server --account alice""",
+        "ssh jump list": """用法：nclient ssh jump list
+
+每个跳转主机一行：名称、[账户@]主机:端口、经由的系统 <系统>.nt、密钥文件。""",
+        "ssh jump add": """用法：nclient ssh jump add <名称> <主机> --via <系统> [--port <端口>] [--account <账户>] [--key <文件>]
+
+添加跳转主机。经由的系统用它的默认账户连接。
+
+  名称         ssh 用的名字；字母、数字、. - _，不能以 .nt 结尾
+  主机         它的域名或地址
+  --via        经由的开了 ssh 的系统，带不带 .nt 都行
+  --port       它的 ssh 端口，不写就是 22
+  --account    登录用的账户；不写时 ssh 用你敲的账户，或本机的用户名
+  --key        密钥文件；不写时 ssh 用你平时的密钥
+
+例子：nclient ssh jump add gpu1 gpu1.example.edu --via lab-server --account alice""",
+        "ssh jump edit": """用法：nclient ssh jump edit <名称> [--name <名称>] [--host <主机>] [--port <端口>] [--via <系统>] [--account <账户>] [--key <文件>]
+
+修改跳转主机；没写的保持不变。--account 或 --key 给空值就去掉它。
+
+例子：nclient ssh jump edit gpu1 --port 2222""",
+        "ssh jump remove": """用法：nclient ssh jump remove <名称>
+
+删除跳转主机和它的配置块。
+
+例子：nclient ssh jump remove gpu1""",
         "hub": """用法：nclient hub <命令> [参数]
 
 你绑定的中枢。

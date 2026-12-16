@@ -6,6 +6,7 @@ follow the window's pages, with the program itself and ``ssh`` above them:
 
     nclient gui | quit
     nclient ssh list | open | config show|install|uninstall | proxy
+    nclient ssh jump list | add | edit | remove
     nclient hub list | join | leave | open
     nclient app list | open | stop | set
     nclient ai show | set
@@ -177,6 +178,11 @@ def main() -> int:
         if run is None:
             levels["ssh config"].print_help()
             return 2
+    if arguments.command == "ssh" and verb == "jump":
+        run = DISPATCH.get(("ssh jump", arguments.jump_verb))
+        if run is None:
+            levels["ssh jump"].print_help()
+            return 2
     return run(arguments, hub_name, command or [])
 
 
@@ -207,6 +213,26 @@ def _parser():
     for config_verb in ("show", "install", "uninstall"):
         _leaf(config_verbs, "ssh config", config_verb, has_hub=False)
     _leaf(verbs, "ssh", "proxy").add_argument("target")
+    jump_parser = _leaf(verbs, "ssh", "jump")
+    levels["ssh jump"] = jump_parser
+    jump_verbs = jump_parser.add_subparsers(dest="jump_verb")
+    _leaf(jump_verbs, "ssh jump", "list")
+    jump_add = _leaf(jump_verbs, "ssh jump", "add")
+    jump_add.add_argument("name")
+    jump_add.add_argument("host")
+    jump_add.add_argument("--via", required=True)
+    jump_add.add_argument("--port", type=int, default=ssh.SSH_JUMP_PORT_DEFAULT)
+    jump_add.add_argument("--account", default="")
+    jump_add.add_argument("--key", default="")
+    jump_edit = _leaf(jump_verbs, "ssh jump", "edit")
+    jump_edit.add_argument("name")
+    jump_edit.add_argument("--name", dest="new_name", default=None)
+    jump_edit.add_argument("--host", default=None)
+    jump_edit.add_argument("--port", type=int, default=None)
+    jump_edit.add_argument("--via", default=None)
+    jump_edit.add_argument("--account", default=None)
+    jump_edit.add_argument("--key", default=None)
+    _leaf(jump_verbs, "ssh jump", "remove", has_hub=False).add_argument("name")
 
     hub_parser = _group(commands, levels, "hub")
     verbs = hub_parser.add_subparsers(dest="verb")
@@ -339,6 +365,38 @@ def _run_ssh_open(arguments, hub_name: str, command: list) -> int:
 
 def _run_ssh_proxy(arguments, hub_name: str, command: list) -> int:
     return ssh.main_proxy(arguments.target, hub=hub_name)
+
+
+def _run_ssh_jump_list(arguments, hub_name: str, command: list) -> int:
+    return ssh.main_jump_list(hub=hub_name)
+
+
+def _run_ssh_jump_add(arguments, hub_name: str, command: list) -> int:
+    return ssh.main_jump_add(
+        arguments.name,
+        arguments.host,
+        via=arguments.via,
+        port=arguments.port,
+        account=arguments.account,
+        key=arguments.key,
+        hub=hub_name,
+    )
+
+
+def _run_ssh_jump_edit(arguments, hub_name: str, command: list) -> int:
+    changes = {
+        "name": arguments.new_name,
+        "host": arguments.host,
+        "port": arguments.port,
+        "via": arguments.via,
+        "account": arguments.account,
+        "key": arguments.key,
+    }
+    return ssh.main_jump_edit(arguments.name, changes, hub=hub_name)
+
+
+def _run_ssh_jump_remove(arguments, hub_name: str, command: list) -> int:
+    return ssh.main_jump_remove(arguments.name)
 
 
 def _run_ssh_config_show(arguments, hub_name: str, command: list) -> int:
@@ -507,6 +565,10 @@ DISPATCH = {
     ("ssh config", "show"): _run_ssh_config_show,
     ("ssh config", "install"): _run_ssh_config_install,
     ("ssh config", "uninstall"): _run_ssh_config_uninstall,
+    ("ssh jump", "list"): _run_ssh_jump_list,
+    ("ssh jump", "add"): _run_ssh_jump_add,
+    ("ssh jump", "edit"): _run_ssh_jump_edit,
+    ("ssh jump", "remove"): _run_ssh_jump_remove,
     ("hub", "list"): _run_hub_list,
     ("hub", "join"): _run_hub_join,
     ("hub", "leave"): _run_hub_leave,

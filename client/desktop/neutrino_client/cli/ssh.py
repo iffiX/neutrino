@@ -7,9 +7,11 @@ default first, each account with its entry's fixed local address
 ``127.0.0.1:<local port>``, where the running client forwards it for a
 program that takes only a host and a port; ``open`` runs the system's
 ``ssh`` against that file; ``config`` shows it and adds or takes out the
-``Include`` line in ``~/.ssh/config``, as the Settings switch does;
+``Include`` line in ``~/.ssh/config``, as the SSH page's switch does;
 ``proxy`` joins its standard input and output to the account's SSH server
-through the client.
+through the client; ``jump`` lists, adds, changes and removes the jump
+hosts, the hosts outside the hubs reached through a machine, as the SSH
+page's Jump hosts card does.
 """
 
 # PEP 604 unions below are annotations only; this keeps them lazy so the
@@ -26,9 +28,12 @@ from neutrino_client.cli import names, terminal, wording
 from neutrino_client.exceptions import PlatformUnsupportedError
 from neutrino_client.platforms.detect import detect_platform
 from neutrino_client.services.forward import FORWARD_BIND_HOST
+from neutrino_client.services.ssh import SSH_JUMP_PORT_DEFAULT, jump_via
 
 SSH_PROGRAM = "ssh"
 SSH_PROXY_ROUTE = "/api/ssh/proxy"
+SSH_JUMP_SET_ROUTE = "/api/ssh/jump/set"
+SSH_JUMP_REMOVE_ROUTE = "/api/ssh/jump/remove"
 # How much one read of stdin, or of the stream, takes.
 SSH_PROXY_READ_BYTES = 65536
 # The line a change of the Include line reads, by whether it went in.
@@ -190,6 +195,164 @@ def main_proxy(target: str, *, hub: str = "", stdin=None, stdout=None) -> int:
     if outcome is None or outcome.get("code"):
         return EXIT_REFUSED
     return EXIT_CLOSED
+
+
+def main_jump_list(*, hub: str = "") -> int:
+    """Print each jump host: its name, where it reaches, and the machine it goes through.
+
+    Args:
+        hub: What ``--hub`` named; empty lists every jump host.
+
+    Returns:
+        0, or 1 when the client does not answer or ``--hub`` names nothing.
+    """
+    state = wording.read_state()
+    if state is None:
+        return EXIT_REFUSED
+    is_known, hub_id = names.scope(state, hub)
+    if not is_known:
+        return EXIT_REFUSED
+    machines = names.ssh_hosts(state)
+    rows = []
+    for jump in state.get("ssh_jump_hosts") or []:
+        if hub_id and jump.get("via_hub_id") != hub_id:
+            continue
+        via = jump_via(jump, machines)
+        rows.append(
+            [
+                str(jump.get("name", "")),
+                _reach(jump),
+                (
+                    f"{via['host']}{names.SSH_HOST_SUFFIX}"
+                    if via
+                    else wording.line("ssh_jump_via_gone")
+                ),
+                str(jump.get("key_file", "") or ""),
+            ]
+        )
+    if rows:
+        wording.print_table(rows)
+    return EXIT_CLOSED
+
+
+def main_jump_add(
+    name: str,
+    host: str,
+    *,
+    via: str,
+    port: int = SSH_JUMP_PORT_DEFAULT,
+    account: str = "",
+    key: str = "",
+    hub: str = "",
+) -> int:
+    """Add a jump host, as the Jump hosts card's Add does.
+
+    Args:
+        name: The name SSH programs reach it by.
+        host: Its name or address.
+        via: The machine with SSH it goes through, ``<machine>[.nt]``.
+        port: Its SSH port.
+        account: The account it logs in as; empty writes no ``User``.
+        key: Its key file; empty writes no ``IdentityFile``.
+        hub: What ``--hub`` named.
+
+    Returns:
+        0, or 1 for a refusal.
+    """
+    state = wording.read_state()
+    if state is None:
+        return EXIT_REFUSED
+    machine = names.choose_ssh_machine(state, via, hub)
+    if machine is None:
+        return EXIT_REFUSED
+    jump = {
+        "name": name,
+        "host": host,
+        "port": port,
+        "account": account,
+        "key_file": key,
+        "via_hub_id": machine["hub_id"],
+        "via_device_id": machine["device_id"],
+    }
+    return _save_jump("", jump)
+
+
+def main_jump_edit(name: str, changes: dict, *, hub: str = "") -> int:
+    """Change a jump host, as its Edit does; what is not named stays.
+
+    Args:
+        name: The jump host's name now.
+        changes: Each of ``name``, ``host``, ``port``, ``via``, ``account``
+            and ``key`` given, None for one not given; an empty account or
+            key takes it out.
+        hub: What ``--hub`` named, for ``via``.
+
+    Returns:
+        0, or 1 for a refusal.
+    """
+    if all(value is None for value in changes.values()):
+        wording.say(wording.line("ssh_jump_unchanged"), is_error=True)
+        return EXIT_REFUSED
+    state = wording.read_state()
+    if state is None:
+        return EXIT_REFUSED
+    held = next(
+        (
+            jump
+            for jump in state.get("ssh_jump_hosts") or []
+            if jump.get("name") == name
+        ),
+        None,
+    )
+    if held is None:
+        wording.refuse("ssh_jump_unknown", {"name": name})
+        return EXIT_REFUSED
+    jump = dict(held)
+    for field, key in (
+        ("name", "name"),
+        ("host", "host"),
+        ("port", "port"),
+        ("account", "account"),
+        ("key_file", "key"),
+    ):
+        if changes.get(key) is not None:
+            jump[field] = changes[key]
+    if changes.get("via") is not None:
+        machine = names.choose_ssh_machine(state, changes["via"], hub)
+        if machine is None:
+            return EXIT_REFUSED
+        jump["via_hub_id"] = machine["hub_id"]
+        jump["via_device_id"] = machine["device_id"]
+    return _save_jump(name, jump)
+
+
+def main_jump_remove(name: str) -> int:
+    """Remove a jump host and its block, as its Delete does.
+
+    Args:
+        name: The jump host's name.
+
+    Returns:
+        0, or 1 for a refusal.
+    """
+    if wording.post(SSH_JUMP_REMOVE_ROUTE, {"name": name}) is None:
+        return EXIT_REFUSED
+    wording.say(wording.line("ssh_jump_removed", name=name))
+    return EXIT_CLOSED
+
+
+def _save_jump(original: str, jump: dict) -> int:
+    """Send one jump host to the running client and say it was kept."""
+    if wording.post(SSH_JUMP_SET_ROUTE, dict(jump, original=original)) is None:
+        return EXIT_REFUSED
+    wording.say(wording.line("ssh_jump_saved", name=jump["name"]))
+    return EXIT_CLOSED
+
+
+def _reach(jump: dict) -> str:
+    """Where a jump host reaches: ``[<account>@]<host>:<port>``."""
+    account = str(jump.get("account", "") or "")
+    return f"{account + '@' if account else ''}{jump.get('host', '')}:{jump.get('port', '')}"
 
 
 def _account_address(account: str, entry: dict) -> str:

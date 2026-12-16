@@ -21,6 +21,11 @@ For a program that takes only a host and a port, each ``ssh`` entry is
 forwarded at its fixed local port, ``127.0.0.1:<local port>``, for as long
 as its hub lists it; the machine's SSH server is no app, and no Apps page
 shows it.
+
+A jump host is a host outside the hubs that this person reaches through a
+machine with SSH: one ``Host`` block per jump host after the machines'
+blocks, its ``ProxyJump`` the machine's ``<machine>.nt``, and no block while
+that machine is not listed.
 """
 
 # PEP 604 unions below are annotations only; this keeps them lazy so the
@@ -59,6 +64,25 @@ SSH_APP_ID_PREFIX = "ssh_server_"
 SSH_LOCAL_NAME_SUFFIX = ".localhost"
 SSH_SLUG_OUTSIDE = re.compile(r"[^a-z0-9]+")
 SSH_SLUG_LENGTH_MAX = 63
+# What a jump host's name, host, account and key file may hold: one word of
+# an SSH configuration line each, the key file a path that may hold spaces.
+SSH_JUMP_NAME_SHAPE = re.compile(r"^[A-Za-z0-9._-]+$")
+SSH_JUMP_HOST_SHAPE = re.compile(r'^[^\s@"]+$')
+SSH_JUMP_ACCOUNT_SHAPE = re.compile(r'^[^\s"@]*$')
+SSH_JUMP_KEY_FILE_SHAPE = re.compile(r'^[^"\r\n]*$')
+SSH_JUMP_PORT_FIRST = 1
+SSH_JUMP_PORT_LAST = 65535
+SSH_JUMP_PORT_DEFAULT = 22
+# The fields of a jump host, as the store keeps them and the page reads them.
+SSH_JUMP_FIELDS = (
+    "name",
+    "host",
+    "port",
+    "account",
+    "key_file",
+    "via_hub_id",
+    "via_device_id",
+)
 
 
 def slug(text: str, fallback: str = "machine") -> str:
@@ -237,6 +261,101 @@ def config_block(host: str, accounts: list, proxy_program: str) -> str:
     return block
 
 
+def jump_refusal(jump: dict, taken: list) -> dict:
+    """Whether a jump host can be kept.
+
+    Args:
+        jump: ``{name, host, port, account, key_file, via_hub_id,
+            via_device_id}``.
+        taken: The names the other jump hosts hold.
+
+    Returns:
+        Empty when it can; ``ssh_jump_invalid {field}`` for the first field
+        it cannot take, or ``ssh_jump_name_taken {name}``.
+    """
+    name = str(jump.get("name", ""))
+    port = jump.get("port")
+    checks = (
+        (
+            "name",
+            bool(SSH_JUMP_NAME_SHAPE.match(name))
+            and not name.lower().endswith(SSH_HOST_SUFFIX),
+        ),
+        ("host", bool(SSH_JUMP_HOST_SHAPE.match(str(jump.get("host", ""))))),
+        (
+            "port",
+            isinstance(port, int)
+            and not isinstance(port, bool)
+            and SSH_JUMP_PORT_FIRST <= port <= SSH_JUMP_PORT_LAST,
+        ),
+        ("account", bool(SSH_JUMP_ACCOUNT_SHAPE.match(str(jump.get("account", ""))))),
+        (
+            "key_file",
+            bool(SSH_JUMP_KEY_FILE_SHAPE.match(str(jump.get("key_file", "")))),
+        ),
+    )
+    for field, is_taken in checks:
+        if not is_taken:
+            return {"code": "ssh_jump_invalid", "params": {"field": field}}
+    if name in taken:
+        return {"code": "ssh_jump_name_taken", "params": {"name": name}}
+    return {}
+
+
+def jump_via(jump: dict, machines: list) -> "dict | None":
+    """The machine a jump host goes through, among the machines listed now.
+
+    Args:
+        jump: The jump host.
+        machines: The machines as :func:`ssh_machines` gives them.
+
+    Returns:
+        The machine, or None while no hub lists it.
+    """
+    for row in machines:
+        if row["hub_id"] == jump.get("via_hub_id") and row["device_id"] == jump.get(
+            "via_device_id"
+        ):
+            return row
+    return None
+
+
+def via_line(via_host: str) -> str:
+    """The line of a jump host's block that reaches the machine it goes through.
+
+    Args:
+        via_host: The machine's host, without ``.nt``.
+
+    Returns:
+        ``ProxyJump <machine>.nt``: the machine's own block names its
+        account, its key and its ``ProxyCommand``.
+    """
+    return f"    ProxyJump {via_host}{SSH_HOST_SUFFIX}\n"
+
+
+def jump_block(jump: dict, via_host: str) -> str:
+    """One jump host's block of ``~/.ssh/neutrino_config``.
+
+    Args:
+        jump: The jump host.
+        via_host: The host of the machine it goes through, without ``.nt``.
+
+    Returns:
+        The ``Host`` block, ``User`` only with an account and
+        ``IdentityFile`` only with a key file, ending with an empty line.
+    """
+    block = (
+        f"Host {jump['name']}\n"
+        f"    HostName {jump['host']}\n"
+        f"    Port {jump['port']}\n"
+    )
+    if jump.get("account"):
+        block += f"    User {jump['account']}\n"
+    if jump.get("key_file"):
+        block += f'    IdentityFile "{jump["key_file"]}"\n'
+    return block + via_line(via_host) + "\n"
+
+
 def _nobody(*_args) -> None:
     """Nobody listening."""
 
@@ -295,8 +414,8 @@ class SshConfigWriter:
         self._rewrite_lock = threading.Lock()
         # What the last rewrite was made from; a rewrite runs when it changes.
         self._written: "tuple | None" = None
-        # The newest refresh's machines, until a rewrite takes them.
-        self._newest: "list | None" = None
+        # The newest refresh's machines and jump hosts, until a rewrite takes them.
+        self._newest: "tuple | None" = None
         self._is_stopped = False
 
     @property
@@ -314,15 +433,18 @@ class SshConfigWriter:
         """``~/.ssh/config``."""
         return os.path.join(self._home, SSH_DIR_NAME, SSH_USER_CONFIG_NAME)
 
-    def refresh(self, *, entries: list, apps: list, hub_names: dict) -> None:
+    def refresh(
+        self, *, entries: list, apps: list, hub_names: dict, jumps: tuple = ()
+    ) -> None:
         """Rewrite the configuration when the machines reached by ssh changed,
-        or a host key or an account's key did.
+        a host key or an account's key did, or the jump hosts did.
 
         Args:
             entries: The published entries of every connected hub, stamped
                 with their ``hub_id``.
             apps: The apps of every connected hub, stamped likewise.
             hub_names: ``{hub_id: hub name}``.
+            jumps: The jump hosts this person keeps.
         """
         machines = ssh_machines(entries, apps, hub_names)
         shape = tuple(
@@ -345,12 +467,12 @@ class SshConfigWriter:
                 ),
             )
             for row in machines
-        )
+        ) + tuple(tuple(sorted(jump.items())) for jump in jumps)
         with self._lock:
             if self._is_stopped or shape == self._written:
                 return
             self._written = shape
-            self._newest = machines
+            self._newest = (machines, list(jumps))
         self._start_thread(self._rewrite_newest)
 
     def stop(self) -> None:
@@ -424,12 +546,13 @@ class SshConfigWriter:
         """Rewrite for the newest refresh's machines, unless a rewrite took them."""
         with self._rewrite_lock:
             with self._lock:
-                machines, self._newest = self._newest, None
-            if machines is not None:
-                self._rewrite(machines)
+                newest, self._newest = self._newest, None
+            if newest is not None:
+                self._rewrite(*newest)
 
-    def _rewrite(self, machines: list) -> None:
-        """Write the keys, the known_hosts and the configuration for these machines."""
+    def _rewrite(self, machines: list, jumps: list) -> None:
+        """Write the keys, the known_hosts and the configuration for these
+        machines, then the block of each jump host whose machine is listed."""
         self._ensure_ssh_dir()
         os.makedirs(self.keys_dir, mode=0o700, exist_ok=True)
         blocks = []
@@ -456,6 +579,10 @@ class SshConfigWriter:
                     if line not in known_hosts:
                         known_hosts.append(line)
                 private_key = ""
+        for jump in jumps:
+            via = jump_via(jump, machines)
+            if via is not None:
+                blocks.append(jump_block(jump, via["host"]))
         self._drop_keys(kept_keys)
         if known_hosts:
             _write_private(
