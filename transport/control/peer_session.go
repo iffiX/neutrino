@@ -46,6 +46,10 @@ type PeerSession struct {
 	ended     chan struct{}
 	// pongSink takes the pongs of a test's pings on the live session.
 	pongSink func([]byte, time.Time) bool
+	// checkNonce is the nonce of the ping a round beside the session sent,
+	// and checkAnswered is closed by its pong.
+	checkNonce    string
+	checkAnswered chan struct{}
 }
 
 // dialSettings is what every dial of the hub shares.
@@ -188,19 +192,64 @@ func (p *PeerSession) setPongSink(sink func([]byte, time.Time) bool) {
 	p.pongSink = sink
 }
 
-// isTestPong reports whether a frame is a pong the live session's test
-// took.
+// isTestPong reports whether a frame is a pong the live session's test or
+// a round's check took.
 func (p *PeerSession) isTestPong(frame []byte) bool {
+	if kind, _ := session.FrameType(frame); kind != session.FramePong {
+		return false
+	}
+	var body struct {
+		Nonce string `json:"nonce"`
+	}
+	_ = json.Unmarshal(frame, &body)
 	p.mu.Lock()
 	sink := p.pongSink
+	if p.checkNonce != "" && body.Nonce == p.checkNonce {
+		close(p.checkAnswered)
+		p.checkNonce, p.checkAnswered = "", nil
+		p.mu.Unlock()
+		return true
+	}
 	p.mu.Unlock()
 	if sink == nil {
 		return false
 	}
-	if kind, _ := session.FrameType(frame); kind != session.FramePong {
+	return sink(frame, time.Now())
+}
+
+// isAnswering sends one ping under nonce on the session and reports
+// whether its pong came within wait. A session the hub has sent no frame on
+// yet gets no ping and is answering.
+func (p *PeerSession) isAnswering(nonce string, wait time.Duration) bool {
+	select {
+	case <-p.hubFrames:
+	default:
+		return true
+	}
+	answered := make(chan struct{})
+	p.mu.Lock()
+	p.checkNonce, p.checkAnswered = nonce, answered
+	p.mu.Unlock()
+	defer func() {
+		p.mu.Lock()
+		if p.checkNonce == nonce {
+			p.checkNonce, p.checkAnswered = "", nil
+		}
+		p.mu.Unlock()
+	}()
+	if err := p.WriteFrame(session.MakeFrame(session.FramePing, map[string]any{"nonce": nonce})); err != nil {
 		return false
 	}
-	return sink(frame, time.Now())
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case <-answered:
+		return true
+	case <-timer.C:
+		return false
+	case <-p.CloseChan():
+		return false
+	}
 }
 
 // HubFrames is closed once the first frame from the hub was read.

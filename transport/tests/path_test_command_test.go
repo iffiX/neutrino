@@ -517,3 +517,160 @@ func TestUsageCountsAForwardsBytesByItsEntry(t *testing.T) {
 		t.Fatalf("usage taken twice %v", again)
 	}
 }
+
+// freezableForward is an address that forwards to the hub until freeze is
+// called, then holds every connection open and carries nothing more.
+func freezableForward(t *testing.T, hub *hubSide) (string, func()) {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { listener.Close() })
+	frozen := make(chan struct{})
+	copyUntilFrozen := func(to, from net.Conn) {
+		buffer := make([]byte, 16*1024)
+		for {
+			read, err := from.Read(buffer)
+			select {
+			case <-frozen:
+				return
+			default:
+			}
+			if read > 0 {
+				if _, err := to.Write(buffer[:read]); err != nil {
+					return
+				}
+			}
+			if err != nil {
+				return
+			}
+		}
+	}
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				far, err := net.Dial("tcp", net.JoinHostPort("127.0.0.1", itoa(hub.port)))
+				if err != nil {
+					conn.Close()
+					return
+				}
+				t.Cleanup(func() { conn.Close(); far.Close() })
+				go copyUntilFrozen(far, conn)
+				copyUntilFrozen(conn, far)
+			}()
+		}
+	}()
+	return "tcp://" + listener.Addr().String(), func() { close(frozen) }
+}
+
+// welcomedClient is a client joined over the candidates given, its first
+// session welcomed, and its binding and psk.
+func welcomedClient(t *testing.T, name string, candidates func(hub *hubSide) []map[string]any) (*hubSide, *peerSide, string, string) {
+	t.Helper()
+	dir := shortTempDir(t)
+	hub := startHub(t, dir, freePort(t))
+	client, binding, psk := joinedClient(t, dir, hub, name, candidates(hub))
+	client.python.waitEvent("session_open")
+	client.python.frame(map[string]any{"type": "hello", "protocol": knock.PROTOCOL, "role": "client", "id": binding, "name": "c", "software": "neutrino_client/0.7.2"}, "binding", binding)
+	hub.welcomeAs(t, knock.PROTOCOL)
+	client.python.waitFrame("welcome")
+	return hub, client, binding, psk
+}
+
+func TestALiveSessionThatMissesTheRoundsPingGivesWayToAWorseWinner(t *testing.T) {
+	var freeze func()
+	hub, client, binding, psk := welcomedClient(t, "t20", func(hub *hubSide) []map[string]any {
+		address, frozen := freezableForward(t, hub)
+		freeze = frozen
+		return []map[string]any{{"address": address, "path": "lan"}}
+	})
+	freeze()
+	fields := map[string]any{"hub_key": hub.keyHex, "private_key": client.private, "psk": psk, "role": "client", "protocol": knock.PROTOCOL, "binding": binding, "candidates": []map[string]any{
+		{"address": silentAddress(t), "path": "lan"},
+		{"address": hub.address(), "path": "ssh_relay"},
+	}}
+	if answer := client.python.command("dial", fields); answer["code"] != nil {
+		t.Fatalf("dial refused: %v", answer)
+	}
+	started := time.Now()
+	client.python.command("round", map[string]any{"binding": binding})
+	moved := client.python.waitEvent("session_open")
+	if moved["path"] != "ssh_relay" {
+		t.Fatalf("session_open %v", moved)
+	}
+	if waited := time.Since(started); waited < session.RoundLiveCheckWait {
+		t.Fatalf("moved after %v, before the check's wait", waited)
+	}
+}
+
+func TestALiveSessionThatAnswersTheRoundsPingKeepsTheChannel(t *testing.T) {
+	hub, client, binding, psk := welcomedClient(t, "t21", func(hub *hubSide) []map[string]any {
+		return []map[string]any{{"address": hub.address(), "path": "lan"}}
+	})
+	fields := map[string]any{"hub_key": hub.keyHex, "private_key": client.private, "psk": psk, "role": "client", "protocol": knock.PROTOCOL, "binding": binding, "candidates": []map[string]any{
+		{"address": silentAddress(t), "path": "lan"},
+		{"address": hub.address(), "path": "ssh_relay"},
+	}}
+	if answer := client.python.command("dial", fields); answer["code"] != nil {
+		t.Fatalf("dial refused: %v", answer)
+	}
+	client.python.command("round", map[string]any{"binding": binding})
+	client.python.noEvent("session_open", session.RoundLiveCheckWait+500*time.Millisecond)
+}
+
+func TestALiveSessionOnAPathSwitchedOffMovesToAPathStillOn(t *testing.T) {
+	for index, path := range []string{"direct", "netbird", "ssh_relay"} {
+		t.Run(path, func(t *testing.T) {
+			hub, client, binding, psk := welcomedClient(t, "t22"+itoa(index), func(hub *hubSide) []map[string]any {
+				return []map[string]any{{"address": hub.address(), "path": path}}
+			})
+			fields := map[string]any{"hub_key": hub.keyHex, "private_key": client.private, "psk": psk, "role": "client", "protocol": knock.PROTOCOL, "binding": binding, "candidates": []map[string]any{
+				{"address": delayedForward(t, hub, session.RoundBetterPathWait), "path": "openfrp"},
+			}}
+			if answer := client.python.command("dial", fields); answer["code"] != nil {
+				t.Fatalf("dial refused: %v", answer)
+			}
+			client.python.command("round", map[string]any{"binding": binding})
+			if moved := client.python.waitEvent("session_open"); moved["path"] != "openfrp" {
+				t.Fatalf("session_open %v", moved)
+			}
+		})
+	}
+}
+
+func TestALiveSessionOnAPathSwitchedOffEndsWhenNoPathStillOnAnswers(t *testing.T) {
+	for index, path := range []string{"lan", "easytier"} {
+		t.Run(path, func(t *testing.T) {
+			hub, client, binding, psk := welcomedClient(t, "t23"+itoa(index), func(hub *hubSide) []map[string]any {
+				return []map[string]any{{"address": hub.address(), "path": path}}
+			})
+			fields := map[string]any{"hub_key": hub.keyHex, "private_key": client.private, "psk": psk, "role": "client", "protocol": knock.PROTOCOL, "binding": binding, "candidates": []map[string]any{
+				{"address": silentAddress(t), "path": "sakurafrp"},
+			}}
+			if answer := client.python.command("dial", fields); answer["code"] != nil {
+				t.Fatalf("dial refused: %v", answer)
+			}
+			client.python.command("round", map[string]any{"binding": binding})
+			if ended := client.python.waitEvent("session_end"); ended["code"] != "" {
+				t.Fatalf("session_end %v", ended)
+			}
+		})
+	}
+}
+
+func TestARoundBeforeTheWelcomeSendsNoPingAheadOfTheHello(t *testing.T) {
+	dir := shortTempDir(t)
+	hub := startHub(t, dir, freePort(t))
+	client, binding, _ := joinedClient(t, dir, hub, "t24", []map[string]any{{"address": hub.address(), "path": "lan"}})
+	client.python.waitEvent("session_open")
+	client.python.command("round", map[string]any{"binding": binding})
+	time.Sleep(session.RoundBetterPathWait)
+	client.python.frame(map[string]any{"type": "hello", "protocol": knock.PROTOCOL, "role": "client", "id": binding, "name": "c", "software": "neutrino_client/0.7.2"}, "binding", binding)
+	hub.welcomeAs(t, knock.PROTOCOL)
+	client.python.waitFrame("welcome")
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -329,6 +330,9 @@ type clientLink struct {
 	// roundSerial numbers the rounds; a round's paths are told only while
 	// no newer round started.
 	roundSerial atomic.Uint64
+	// checks numbers the pings a round beside the live session sends; only
+	// serveLive's goroutine touches it.
+	checks uint64
 }
 
 // newClientLink makes a link that holds no session and dials nothing until
@@ -519,10 +523,18 @@ func (l *clientLink) serveLive(live *PeerSession) *session.Refusal {
 			isRoundRunning = true
 			settings, candidates := l.snapshot()
 			current := live
+			l.checks++
+			nonce := ControlCheckNoncePrefix + strconv.FormatUint(l.checks, 10)
 			go func() {
+				answered := make(chan bool, 1)
+				go func() { answered <- current.isAnswering(nonce, session.RoundLiveCheckWait) }()
+				isLiveAnswering := sync.OnceValue(func() bool { return <-answered })
 				result := l.round(settings, candidates, func(winner *PeerSession) bool {
-					return isBetter(winner, current) || !l.hasPath(current.Path)
+					return isBetter(winner, current) || !l.hasPath(current.Path) || !isLiveAnswering()
 				})
+				if result.session == nil && !l.hasPath(current.Path) {
+					current.Close()
+				}
 				winners <- result.session
 			}()
 		case winner := <-winners:

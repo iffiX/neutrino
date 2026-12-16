@@ -3,6 +3,9 @@ package control
 import "time"
 
 const (
+	// ControlCheckNoncePrefix starts the nonce of the ping a round beside a
+	// live session sends on it.
+	ControlCheckNoncePrefix = "check-"
 	// ControlQuestionTimeout is the wait for the Python's answer to a question.
 	ControlQuestionTimeout = 5 * time.Second
 	// ControlSecretTimeout bounds a connection's first line, the secret.

@@ -36,6 +36,9 @@ const (
 	// RoundBetterPathWait is how long a round waits, after its first
 	// handshake completed, for one on a path that ranks higher.
 	RoundBetterPathWait = 200 * time.Millisecond
+	// RoundLiveCheckWait is how long a round beside a live channel waits for
+	// the pong of the one ping it sends on that channel.
+	RoundLiveCheckWait = 1500 * time.Millisecond
 	// ConnectDialTimeout bounds dialling the far end of a connect stream.
 	ConnectDialTimeout = 10 * time.Second
 	// ConnectStreamsMax bounds the open connect streams on one client session.
