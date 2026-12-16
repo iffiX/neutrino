@@ -23,6 +23,7 @@ from neutrino_client import words
 from neutrino_client.constants import (
     CLIENT_DEFAULT_LANGUAGE,
     CLIENT_DESKTOP_NAME,
+    CLIENT_GUI_SAVE_HTML_TITLE_KEY,
     CLIENT_GUI_SAVE_TITLE_KEY,
     CLIENT_GUI_WINDOW_MIN_HEIGHT,
     CLIENT_GUI_WINDOW_MIN_WIDTH,
@@ -187,7 +188,14 @@ def open_window(
             def ask() -> bool:
                 try:
                     dialog = Gtk.FileChooserNative.new(
-                        words.word(language, CLIENT_GUI_SAVE_TITLE_KEY),
+                        words.word(
+                            language,
+                            (
+                                CLIENT_GUI_SAVE_HTML_TITLE_KEY
+                                if name.endswith(".html")
+                                else CLIENT_GUI_SAVE_TITLE_KEY
+                            ),
+                        ),
                         window,
                         Gtk.FileChooserAction.SAVE,
                         None,

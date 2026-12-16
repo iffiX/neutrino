@@ -16,7 +16,14 @@ from neutrino_client.constants import (
     CLIENT_TEST_PATH_TIMEOUT_S,
     CLIENT_TEST_REPORT_FORMAT,
 )
-from neutrino_client.core.performance import HubPathTest, path_row, report_of
+from neutrino_client.control.page import gui_asset
+from neutrino_client.core.performance import (
+    HubPathTest,
+    path_row,
+    report_html,
+    report_of,
+    report_text,
+)
 from neutrino_client.exceptions import GatewayUnreachable
 
 HELLO = {"type": "hello", "protocol": 5, "is_probe": True}
@@ -287,3 +294,27 @@ def test_the_report_names_no_place_or_person():
     for secret in ("192.168.1.2", "8443", "frp.example", "10.144.0.1", "c1"):
         assert secret not in text
     assert len(report["date"]) == 10
+
+
+def html_block(html: str, name: str) -> str:
+    """The text of one filled block of the HTML report."""
+    opening = f'<script id="{name}" type="application/json">'
+    return html.split(opening, 1)[1].split("</script>", 1)[0]
+
+
+def test_the_html_report_fills_the_template_with_the_three_blocks():
+    template = gui_asset("report.html")
+    report = {"format": "neutrino-path-test/1", "paths": [{"node": "</script>x"}]}
+    page = {"hub": "<!--words--></script><b>home</b>"}
+    words = {"ui.test.title": "Performance test"}
+    for marker in ("<!--report-->", "<!--page-->", "<!--words-->"):
+        assert template.count(marker) == 1
+
+    html = report_html(template, report_text(report), page, words)
+
+    assert html.count("</script>") == template.count("</script>")
+    assert "<b>" not in html and "<!--words-->" not in html
+    assert html_block(html, "report") == report_text(report).replace("<", "\\u003c")
+    assert json.loads(html_block(html, "report")) == report
+    assert json.loads(html_block(html, "page")) == page
+    assert json.loads(html_block(html, "words")) == words

@@ -31,27 +31,6 @@
     "Noto Sans CJK SC", monospace;
   color-scheme: dark;
 }
-/* Printed: the light palette on white paper, the dots and bars kept. */
-@media print {
-  :root {
-    --color-bg: #ffffff;
-    --color-surface: #ffffff;
-    --color-border: #cdd4dc;
-    --color-border-strong: #b4bfcb;
-    --color-text: #0f172a;
-    --color-text-muted: #5b6675;
-    --color-text-faint: #7b8794;
-    --color-signal-ok: #10b981;
-    --color-signal-warn: #f59e0b;
-    --color-signal-error: #ef4444;
-    --color-series-3: #009479;
-    color-scheme: light;
-  }
-  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .report { padding: 0; }
-  .card { break-inside: avoid; }
-  .dot { box-shadow: none; }
-}
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { margin: 0; background: var(--color-bg); color: var(--color-text);
        font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC",
@@ -134,6 +113,29 @@ h1 { margin: 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
   .report { padding: 18px 12px 28px; }
   .card { padding: 14px; }
+}
+/* Printed: the light palette on white paper, the dots and bars kept. */
+@media print {
+  :root {
+    --color-bg: #ffffff;
+    --color-surface: #ffffff;
+    --color-border: #cdd4dc;
+    --color-border-strong: #b4bfcb;
+    --color-text: #0f172a;
+    --color-text-muted: #5b6675;
+    --color-text-faint: #7b8794;
+    --color-signal-ok: #10b981;
+    --color-signal-warn: #f59e0b;
+    --color-signal-error: #ef4444;
+    --color-series-3: #009479;
+    color-scheme: light;
+  }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .report { padding: 0; }
+  .card { break-inside: avoid; }
+  .dot.ok, .dot.wait, .dot.pulse, .dot.bad { box-shadow: none; }
+  .table_wrap { overflow: visible; }
+  .data_table th, .data_table td { white-space: normal; }
 }
 </style>
 </head>

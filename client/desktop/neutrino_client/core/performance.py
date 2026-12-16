@@ -17,6 +17,7 @@ Not pure: runs a thread that waits on the transport.
 # client still imports on Python 3.9.
 from __future__ import annotations
 
+import json
 import threading
 import time
 
@@ -309,3 +310,37 @@ def report_of(test: dict, *, client: dict, hub: dict, paths: list) -> dict:
         },
         "paths": rows,
     }
+
+
+def report_text(report: dict) -> str:
+    """The text Export JSON writes.
+
+    Args:
+        report: The report, as ``report_of`` builds it.
+
+    Returns:
+        The report as indented JSON, a newline at its end.
+    """
+    return json.dumps(report, indent=2) + "\n"
+
+
+def report_html(template: str, report: str, page: dict, catalog: dict) -> str:
+    """The HTML report: the template with its three blocks filled.
+
+    Args:
+        template: ``report.html``, holding ``<!--report-->``, ``<!--page-->``
+            and ``<!--words-->`` once each.
+        report: The text Export JSON writes.
+        page: What the Details page shows beside the report.
+        catalog: The words of the language the page shows.
+
+    Returns:
+        The document, every ``<`` of a block written as ``\\u003c``.
+    """
+    for marker, text in (
+        ("<!--report-->", report),
+        ("<!--page-->", json.dumps(page, ensure_ascii=False)),
+        ("<!--words-->", json.dumps(catalog, ensure_ascii=False)),
+    ):
+        template = template.replace(marker, text.replace("<", "\\u003c"))
+    return template

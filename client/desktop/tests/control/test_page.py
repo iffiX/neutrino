@@ -1572,6 +1572,7 @@ def test_every_button_wears_one_of_the_four_looks():
         ("drawAiEntry", "config.className = 'bordered';"),
         ("drawFileEntry", "config.className = 'bordered';"),
         ("testResults", "exportButton.className = 'bordered';"),
+        ("testResults", "htmlButton.className = 'bordered';"),
         ("mountPathLine", "browse.className = 'bordered';"),
         ("updateCard", "button.className = 'bordered';"),
         ("openBrowser", "create.className = 'bordered';"),
@@ -1623,6 +1624,94 @@ def test_an_armed_tab_close_fills_red_as_an_armed_leave():
         armed = css_rule(selector)
         assert "background: var(--color-error);" in armed, selector
         assert "color: var(--color-bg);" in armed, selector
+
+
+def test_export_html_follows_export_json_and_sends_what_the_page_shows():
+    body = body_of("testResults")
+
+    assert body.index("actions.appendChild(exportButton)") < body.index(
+        "actions.appendChild(htmlButton)"
+    )
+    assert "t('ui.test.export_html')" in body
+    assert "api('/api/test/export_html'," in body
+    assert "page: reportPage(hub, Date.now() / 1000)" in body
+
+
+def run_report_page(hub: dict) -> dict:
+    """The page's own reportPage, run in node with the state line stubbed."""
+    import json
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("no node to run the page's script")
+    script = "\n".join(
+        [
+            "const language = 'zh-CN';",
+            "const hubName = (hub) => hub.hub_name;",
+            "const hubTags = (hub) => (hub.connection === 'connected'",
+            "  ? ['connected', '3 ms'] : null);",
+            "const hubWord = () => 'waiting';",
+            "const hubTone = () => 'ok';",
+            body_of("reportPage"),
+            "console.log(JSON.stringify(reportPage(" + json.dumps(hub) + ", 1000)));",
+        ]
+    )
+    result = subprocess.run(
+        [node, "-e", script], capture_output=True, text=True, timeout=30
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+def test_the_html_reports_page_is_the_details_page_at_the_moment_of_export():
+    hub = {
+        "hub_name": "home",
+        "connection": "connected",
+        "reached_through": "lan",
+        "rtt_ms": 3.2,
+        "connected_at": 900,
+        "session_up_bytes": 10,
+        "session_down_bytes": 20,
+        "rtt_history": [{"at": 1, "rtt_ms": 3}, {"at": 2, "rtt_ms": None}],
+        "usage_today": {"features": {"apps": 5}, "apps": [], "paths": {"lan": 5}},
+        "paths": [
+            {
+                "path": "lan",
+                "address": "10.0.0.2:8443",
+                "ip_version": 4,
+                "is_enabled": True,
+                "result": "won",
+                "handshake_ms": 2,
+            }
+        ],
+        "last_round_at": 950,
+        "test": {"started_at": 960, "finished_at": 990},
+    }
+
+    page = run_report_page(hub)
+
+    assert page["language"] == "zh-CN" and page["hub"] == "home"
+    assert page["made_at"] == 1000 and page["state"] == "connected · 3 ms"
+    assert page["is_connected"] is True and page["tone"] == "ok"
+    assert page["rtt"] == [3, None]
+    assert page["usage"] == hub["usage_today"]
+    assert page["paths"] == [
+        {
+            "path": "lan",
+            "node": "",
+            "link": "",
+            "ip_version": 4,
+            "address": "10.0.0.2:8443",
+            "result": "won",
+            "handshake_ms": 2,
+        }
+    ]
+    assert (page["test_started_at"], page["test_finished_at"]) == (960, 990)
+    away = run_report_page({"hub_name": "home", "connection": "waiting"})
+    assert away["usage"] is None and away["state"] == "waiting"
+    assert away["last_connected_at"] is None and away["paths"] == []
 
 
 def run_hub_row(hub: dict) -> dict:
@@ -3840,7 +3929,13 @@ def test_a_hubs_connection_is_drawn_on_the_hubs_page_and_its_details_alone():
         if re.search(r"(?<!function )(hubWord|hubTone)\(hub\)", body_of(name))
     ]
 
-    assert sorted(drawers) == ["hubRow", "hubTags", "stateMark", "tickCountdowns"]
+    assert sorted(drawers) == [
+        "hubRow",
+        "hubTags",
+        "reportPage",
+        "stateMark",
+        "tickCountdowns",
+    ]
     assert "detailCard(t('ui.details.connection'), stateMark(hub))" in body_of(
         "connectionCard"
     )

@@ -27,7 +27,6 @@ does its own wording.
 from __future__ import annotations
 
 import functools
-import json
 import os
 import shutil
 import socket
@@ -36,7 +35,7 @@ import threading
 import time
 import uuid
 
-from neutrino_client import CLIENT_RELEASE_SITES, CLIENT_VERSION
+from neutrino_client import CLIENT_RELEASE_SITES, CLIENT_VERSION, words
 from neutrino_client.bundled import bundled_path
 from neutrino_client.constants import (
     CLIENT_DEFAULT_LANGUAGE,
@@ -51,6 +50,7 @@ from neutrino_client.constants import (
     CLIENT_STREAM_TIMEOUT_S,
     CLIENT_TERMINAL_FONT_SIZE,
     CLIENT_TEST_REPORT_PREFIX,
+    CLIENT_TEST_REPORT_TEMPLATE,
     CLIENT_TEST_TRAFFIC_DEFAULT_MB,
     CLIENT_TEST_TRAFFIC_MB,
     CLIENT_THEMES,
@@ -62,7 +62,9 @@ from neutrino_client.constants import (
 from neutrino_client.core import enrollment
 from neutrino_client.core.client_update import ClientUpdater
 from neutrino_client.core.monotonic_wait import MonotonicEvent, MonotonicTimer
+from neutrino_client.control.page import gui_asset
 from neutrino_client.core.overlay import OverlayMemberships
+from neutrino_client.core.performance import report_html, report_text
 from neutrino_client.core.session import (
     CONNECTION_CONNECTED,
     CONNECTION_DISABLED,
@@ -653,9 +655,36 @@ class ClientResident:
         outcome = self.last_test_report(hub_id)
         if outcome.get("code"):
             return outcome
-        text = json.dumps(outcome["report"], indent=2) + "\n"
         try:
-            path = self._save_file(outcome["name"], text)
+            path = self._save_file(outcome["name"], report_text(outcome["report"]))
+        except OSError as error:
+            return {"code": "export_failed", "params": {"detail": str(error)}}
+        return {"path": path} if path else {}
+
+    def export_test_html(self, hub_id: str, page: dict) -> dict:
+        """Save a hub's last test as the HTML report where the person chooses.
+
+        Args:
+            hub_id: The hub, by its id or by its binding's id.
+            page: What the Details page shows beside the report, as the page
+                sends it.
+
+        Returns:
+            ``{path}`` where it was saved, empty when the person cancelled;
+            ``unknown_hub``, ``test_missing`` or ``export_failed {detail}``.
+        """
+        outcome = self.last_test_report(hub_id)
+        if outcome.get("code"):
+            return outcome
+        name = f"{CLIENT_TEST_REPORT_PREFIX}{outcome['report']['date']}.html"
+        try:
+            html = report_html(
+                gui_asset(CLIENT_TEST_REPORT_TEMPLATE),
+                report_text(outcome["report"]),
+                page,
+                words.words(self.language()),
+            )
+            path = self._save_file(name, html)
         except OSError as error:
             return {"code": "export_failed", "params": {"detail": str(error)}}
         return {"path": path} if path else {}

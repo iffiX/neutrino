@@ -379,6 +379,25 @@ def test_export_answers_empty_and_the_report_answers_its_document():
     assert status == 400
 
 
+def test_export_html_names_the_hub_and_hands_on_what_the_page_shows():
+    resident = FakeResident()
+
+    assert routes.dispatch(
+        "POST",
+        "/api/test/export_html",
+        {"hub_id": "h1", "page": {"hub": "home"}},
+        resident,
+    ) == (200, {})
+    routes.dispatch(
+        "POST", "/api/test/export_html", {"hub_id": "h1", "page": "x"}, resident
+    )
+
+    assert resident.hub_calls == [
+        ("export_html", "h1", {"hub": "home"}),
+        ("export_html", "h1", {}),
+    ]
+
+
 def test_starting_the_session_takes_a_replaced_binding_back():
     resident = FakeResident()
     resident.hubs_value[0]["connection"] = "replaced"

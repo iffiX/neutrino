@@ -248,6 +248,13 @@ def dispatch(method: str, path: str, body: "dict | None", resident):
             return _answer(resident, resident.start_test(_hub_id(payload), traffic_mb))
         if route == "/api/test/export":
             return _answer_empty(resident.export_test(_hub_id(payload)))
+        if route == "/api/test/export_html":
+            shown = payload.get("page")
+            return _answer_empty(
+                resident.export_test_html(
+                    _hub_id(payload), shown if isinstance(shown, dict) else {}
+                )
+            )
         if route == "/api/test/report":
             outcome = resident.last_test_report(_hub_id(payload))
             if outcome.get("code"):

@@ -1256,6 +1256,10 @@ class FakeResident:
         self.hub_calls.append(("export", hub_id))
         return dict(self.hub_reply)
 
+    def export_test_html(self, hub_id: str, page: dict) -> dict:
+        self.hub_calls.append(("export_html", hub_id, page))
+        return dict(self.hub_reply)
+
     def last_test_report(self, hub_id: str) -> dict:
         self.hub_calls.append(("report", hub_id))
         return json.loads(json.dumps(self.report_value))

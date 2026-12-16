@@ -1407,6 +1407,10 @@ def test_the_linux_saver_asks_through_the_native_chooser(monkeypatch, tmp_path):
     assert first.parent is gtk.windows[0] and first.is_destroyed
     assert first.title == word(CLIENT_DEFAULT_LANGUAGE, "ui.test.export")
     assert target.read_text() == "{}\n"
+    save("neutrino-path-test-2026-12-09.html", "<html>")
+    assert FakeNativeChooser.made[-1].title == word(
+        CLIENT_DEFAULT_LANGUAGE, "ui.test.export_html"
+    )
 
 
 def test_the_windows_saver_asks_through_pywebviews_save_dialog(monkeypatch, tmp_path):

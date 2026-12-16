@@ -700,6 +700,34 @@ def test_a_test_runs_on_its_hub_and_its_report_names_no_place(two_hubs_up, tmp_p
     assert resident.export_test("h1") == {}
 
 
+def test_export_html_saves_the_filled_report_in_the_pages_language(
+    two_hubs_up, tmp_path
+):
+    resident, transport = two_hubs_up
+    transport.answers["path_test"] = lambda fields: {"result": "closed"}
+    resident.start_test("h1", 1)
+    wait_until(lambda: resident.hubs()[0]["test"] is not None)
+    resident.set_language("zh-CN")
+    saved = {}
+
+    def saver(name, text):
+        saved[name] = text
+        return str(tmp_path / name)
+
+    resident.set_file_saver(saver)
+
+    outcome = resident.export_test_html("h1", {"hub": "home</script>"})
+
+    report = resident.last_test_report("h1")["report"]
+    name = f"neutrino-path-test-{report['date']}.html"
+    assert outcome == {"path": str(tmp_path / name)}
+    html = saved[name]
+    assert html.startswith("<!DOCTYPE html>")
+    assert '"home\\u003c/script>"' in html
+    assert '"ui.test.export_html": "导出 HTML"' in html
+    assert resident.export_test_html("nobody", {})["code"] == "unknown_hub"
+
+
 def test_an_export_that_cannot_write_is_export_failed(two_hubs_up):
     resident, transport = two_hubs_up
     transport.answers["path_test"] = lambda fields: {"result": "closed"}

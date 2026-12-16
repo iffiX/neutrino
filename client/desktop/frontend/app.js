@@ -1632,7 +1632,7 @@ function testProgress(hub, run) {
 
 // A full test's results: the summary table, the three charts of the paths
 // whose handshake completed and whose round trips did not all time out, What
-// it suits, and Export JSON.
+// it suits, and Export JSON and Export HTML.
 function testResults(hub, test) {
   const box = document.createElement('div');
   box.className = 'test_results';
@@ -1657,8 +1657,48 @@ function testResults(hub, test) {
   exportButton.textContent = t('ui.test.export');
   exportButton.onclick = () => api('/api/test/export', { hub_id: hubKey(hub) });
   actions.appendChild(exportButton);
+  const htmlButton = document.createElement('button');
+  htmlButton.type = 'button';
+  htmlButton.className = 'bordered';
+  htmlButton.textContent = t('ui.test.export_html');
+  htmlButton.onclick = () => api('/api/test/export_html',
+    { hub_id: hubKey(hub), page: reportPage(hub, Date.now() / 1000) });
+  actions.appendChild(htmlButton);
   box.appendChild(actions);
   return box;
+}
+
+// What the HTML report draws beside the test's report: the hub's Details as
+// this page shows them at the moment given.
+function reportPage(hub, now) {
+  const isConnected = hub.connection === 'connected';
+  const tags = hubTags(hub);
+  const test = hub.test || {};
+  const time = (value) => (typeof value === 'number' ? value : null);
+  return {
+    language: language,
+    hub: hubName(hub),
+    made_at: now,
+    state: tags ? tags.join(' · ') : hubWord(hub),
+    tone: hubTone(hub),
+    is_connected: isConnected,
+    reached_through: hub.reached_through || '',
+    rtt_ms: time(hub.rtt_ms),
+    connected_at: time(hub.connected_at),
+    session_up_bytes: Number(hub.session_up_bytes) || 0,
+    session_down_bytes: Number(hub.session_down_bytes) || 0,
+    last_connected_at: time(hub.last_connected_at),
+    rtt: (hub.rtt_history || []).map((beat) => time(beat.rtt_ms)),
+    usage: isConnected ? (hub.usage_today || {}) : null,
+    paths: (hub.paths || []).map((entry) => ({
+      path: entry.path, node: entry.node || '', link: entry.link || '',
+      ip_version: entry.ip_version || 0, address: entry.address || '',
+      result: entry.result || '', handshake_ms: time(entry.handshake_ms),
+    })),
+    last_round_at: time(hub.last_round_at),
+    test_started_at: time(test.started_at),
+    test_finished_at: time(test.finished_at),
+  };
 }
 
 // Every number the charts draw, one row per path; a path whose handshake

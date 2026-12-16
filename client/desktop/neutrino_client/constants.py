@@ -160,6 +160,8 @@ CLIENT_TEST_PATH_TIMEOUT_S = 90
 # The report's format and its file name's start.
 CLIENT_TEST_REPORT_FORMAT = "neutrino-path-test/1"
 CLIENT_TEST_REPORT_PREFIX = "neutrino-path-test-"
+# The HTML report's template among the page's files.
+CLIENT_TEST_REPORT_TEMPLATE = "report.html"
 # The protocol number of a hub that reads a probe and serves a bench.
 CLIENT_PROBE_PROTOCOL_MIN = 5
 # How long a ``service``, ``persist`` or ``stop_session`` frame waits for
@@ -216,8 +218,9 @@ CLIENT_GUI_WINDOW_WIDTH = 1080
 CLIENT_GUI_WINDOW_HEIGHT = 640
 CLIENT_GUI_WINDOW_MIN_WIDTH = 720
 CLIENT_GUI_WINDOW_MIN_HEIGHT = 480
-# The catalog key of the save dialog's title.
+# The catalog key of the save dialog's title, and its key for an HTML file.
 CLIENT_GUI_SAVE_TITLE_KEY = "ui.test.export"
+CLIENT_GUI_SAVE_HTML_TITLE_KEY = "ui.test.export_html"
 # What the window's frame and title bar take beyond its page, kept free of
 # the screen's work area when the window opens smaller than its default.
 CLIENT_GUI_WINDOW_FRAME_ROOM = 48
