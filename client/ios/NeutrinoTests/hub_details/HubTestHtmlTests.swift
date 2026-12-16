@@ -65,7 +65,7 @@ final class HubTestHtmlTests: XCTestCase {
         let exported = try XCTUnwrap(JSONValue.parse(report().report.data(in: utc)).objectValue)
         XCTAssertEqual(try block(html, "report"), exported)
         XCTAssertEqual(try block(html, "words").text("ui.test.export_html"), "Export HTML")
-        XCTAssertEqual(try block(html, "page").text("hub"), "Home")
+        XCTAssertNil(try block(html, "page")["hub"])
     }
 
     func testEveryAngleBracketIsEscaped() throws {
@@ -92,9 +92,11 @@ final class HubTestHtmlTests: XCTestCase {
         XCTAssertEqual(page["last_connected_at"], .null)
         XCTAssertEqual(page["rtt"], .array([.double(3.5), .null]))
         XCTAssertEqual(page.object("usage").object("features").number("apps"), 4000)
-        XCTAssertEqual(page.object("usage")["apps"]?.arrayValue?.first?.objectValue?.text("machine"), "nas")
+        let app = JSONValue.object(["name": .string("Gitea"), "bytes": .int(4000)])
+        XCTAssertEqual(page.object("usage")["apps"], .array([app]))
         let paths = (page["paths"]?.arrayValue ?? []).compactMap(\.objectValue)
-        XCTAssertEqual(paths.map { $0.text("address") }, ["192.168.1.10:8443", "sakura-node.example.net:23456"])
+        XCTAssertEqual(paths.map { $0.text("path") }, ["lan", "sakurafrp"])
+        XCTAssertTrue(paths.allSatisfy { $0["address"] == nil })
         XCTAssertEqual(paths.first?.number("ip_version"), 4)
         XCTAssertEqual(paths.last?.text("node"), "Node 1")
         XCTAssertEqual(paths.last?["handshake_ms"], .null)
@@ -111,6 +113,35 @@ final class HubTestHtmlTests: XCTestCase {
         XCTAssertEqual(page["usage"], .null)
         XCTAssertEqual(page["is_connected"], .bool(false))
         XCTAssertEqual(page.text("language"), "zh-CN")
+    }
+
+    func testTheReportNamesNoPlaceOrPerson() throws {
+        let base = report()
+        var hub = base.hub
+        hub.binding.hubName = "Zebrahub"
+        hub.binding.name = "Quokkaphone"
+        hub.binding.gatewayUrl = "tcp://zebra.example:18443"
+        hub.binding.gatewayUrls = ["tcp://zebra.example:18443", "tcp://10.9.8.7:18443"]
+        hub.connectedAddress = "10.9.8.7:18443"
+        hub.paths = [
+            HubPath(path: "lan", address: "10.9.8.7:18443", ipVersion: 4, result: "won", handshakeMs: 3),
+            HubPath(path: "direct", address: "zebra.example:18443", result: "refused"),
+        ]
+        hub.usageToday.apps = [
+            HubAppUsage(name: "Gitea", machine: "Quokkabox", bytes: 4000),
+            HubAppUsage(name: "Gitea", machine: "Wombatbox", bytes: 100),
+        ]
+        let words = WordCatalog(words: ["code.join_refused": "Refused by {hub}"])
+        for state in [HubConnection.connected, .waiting] {
+            hub.connection = state
+            hub.waitReason = state == .waiting ? .joinRefused : nil
+            hub.waitRefusal = .refusal("join_refused", ["hub": "Zebrahub"])
+            let html = HubTestHtml(hub: hub, report: base.report, words: words, language: "en")
+                .html(template: template, now: 1_765_270_200, in: utc)
+            for name in ["Zebrahub", "Quokkaphone", "zebra.example", "10.9.8.7", "18443", "Quokkabox", "Wombatbox"] {
+                XCTAssertFalse(html.contains(name), "\(state) \(name)")
+            }
+        }
     }
 
     func testTheAppCarriesTheTemplate() throws {
