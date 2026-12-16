@@ -561,7 +561,7 @@ number of paths, how long the test took):
 | **Round trip under load** | per path, the p95 idle, under download and under upload on one log scale of ms, the three dots on the path's one line |
 | **What it suits** | per path, a grade for each use, with the number behind it |
 | **Export JSON** | the report, saved where the person chooses |
-| **Export HTML** | after **Export JSON**: the whole page above as one `neutrino-path-test-<date>.html` that loads nothing, drawn in the client's language and dark palette and readable printed; every client fills one template, `client/desktop/frontend/report.html`, with the report **Export JSON** writes, the page's figures and its words, every `<` in them written `\u003c` |
+| **Export HTML** | after **Export JSON**: the whole page above as one `neutrino-path-test-<date>.html` that loads nothing and names nothing a person could be found by, as the report below: no hub name, address, port, device or account name, an app by its name alone; drawn in the client's language and dark palette and readable printed; every client fills one template, `client/desktop/frontend/report.html`, with the report **Export JSON** writes, the page's figures and its words, every `<` in them written `\u003c` |
 
 A reach-only test shows a table of the path with its address, its result and
 its handshake, as the **Paths** card does.
