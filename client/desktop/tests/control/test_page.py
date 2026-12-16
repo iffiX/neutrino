@@ -1651,7 +1651,7 @@ def run_report_page(hub: dict) -> dict:
             "const language = 'zh-CN';",
             "const hubTags = (hub) => (hub.connection === 'connected'",
             "  ? ['connected', '3 ms'] : null);",
-            "const hubWord = () => 'waiting';",
+            "const hubWord = () => 'Join refused · refused by Zebrahub';",
             "const hubTone = () => 'ok';",
             body_of("reportPage"),
             "console.log(JSON.stringify(reportPage(" + json.dumps(hub) + ", 1000)));",
@@ -1716,7 +1716,7 @@ def test_the_html_reports_page_is_the_details_page_at_the_moment_of_export():
     ]
     assert (page["test_started_at"], page["test_finished_at"]) == (960, 990)
     away = run_report_page({"hub_name": "home", "connection": "waiting"})
-    assert away["usage"] is None and away["state"] == "waiting"
+    assert away["usage"] is None and away["state"] == "Join refused"
     assert away["last_connected_at"] is None and away["paths"] == []
 
 
@@ -1754,15 +1754,16 @@ def test_the_filled_html_report_names_no_hub_address_port_or_machine():
         paths=paths,
     )
 
-    html = report_html(
-        page.gui_asset("report.html"),
-        report_text(report),
-        run_report_page(hub),
-        words.words("en"),
-    )
+    for shown in (hub, dict(hub, connection="waiting", wait_reason="join_refused")):
+        html = report_html(
+            page.gui_asset("report.html"),
+            report_text(report),
+            run_report_page(shown),
+            words.words("en"),
+        )
 
-    for named in ("Zebrahub", "zebra", "10.9.8.7", "18443", "Quokkabox"):
-        assert named not in html, named
+        for named in ("Zebrahub", "zebra", "10.9.8.7", "18443", "Quokkabox"):
+            assert named not in html, named
 
 
 def run_hub_row(hub: dict) -> dict:

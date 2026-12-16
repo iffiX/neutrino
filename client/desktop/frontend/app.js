@@ -1670,7 +1670,8 @@ function testResults(hub, test) {
 
 // What the HTML report draws beside the test's report: the hub's Details as
 // this page shows them at the moment given, with no hub name, address, port
-// or machine name.
+// or machine name. A hub that is not connected has its state word alone,
+// without a refusal's wording or the countdown.
 function reportPage(hub, now) {
   const isConnected = hub.connection === 'connected';
   const tags = hubTags(hub);
@@ -1680,7 +1681,7 @@ function reportPage(hub, now) {
   return {
     language: language,
     made_at: now,
-    state: tags ? tags.join(' · ') : hubWord(hub),
+    state: tags ? tags.join(' · ') : hubWord(hub).split(' · ')[0],
     tone: hubTone(hub),
     is_connected: isConnected,
     reached_through: hub.reached_through || '',
