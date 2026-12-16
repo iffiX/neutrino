@@ -85,6 +85,7 @@
 
 .modules_detail_head {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-3);
   align-items: center;
 }

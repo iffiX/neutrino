@@ -491,8 +491,10 @@ export function DashboardPage() {
                           isPulsing={exit.is_alive}
                           isLarge
                         />
-                        <div>
-                          <div className="dashboard_exit_tag">{exit.name}</div>
+                        <div className="dashboard_exit_text">
+                          <div className="dashboard_exit_tag" title={exit.name}>
+                            {exit.name}
+                          </div>
                           <div className="dashboard_exit_meta">
                             <span className="dashboard_exit_latency">
                               {formatLatency(exit.delayMs)}

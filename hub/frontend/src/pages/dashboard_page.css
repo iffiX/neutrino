@@ -113,6 +113,8 @@
   display: flex;
   gap: var(--space-3);
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
   padding: var(--space-2) var(--space-4);
   border: 1px solid color-mix(in srgb, var(--color-accent) 32%, transparent);
   border-radius: var(--radius-pill);
@@ -126,10 +128,18 @@
   box-shadow: none;
 }
 
+.dashboard_exit_text {
+  min-width: 0;
+}
+
+/* A long name is cut inside its pill. */
 .dashboard_exit_tag {
+  overflow: hidden;
   font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dashboard_exit_meta {

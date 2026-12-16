@@ -289,6 +289,13 @@ def test_the_chips_sit_between_the_title_and_the_state():
     assert head.index("<ModuleChips row={activeRow} />") < head.index("<StatusDot")
 
 
+def test_the_head_wraps_its_chips_and_state_under_the_title():
+    path = FRONTEND_SRC_DIR / "components/machine_modules.css"
+    style = " ".join(path.read_text(encoding="utf-8").split())
+
+    assert ".modules_detail_head { display: flex; flex-wrap: wrap;" in style
+
+
 @pytest.mark.parametrize("language", list(WORDS))
 def test_the_words_say_what_ui_text_writes(language):
     path = FRONTEND_SRC_DIR / "locales" / language / "modules.json"

@@ -200,14 +200,15 @@ export function ProxyPage() {
   return (
     <div className="page">
       <div className="page_header">
-        <div className="page_title_row">
+        <div className="page_title_row proxy_title_row">
           <h1>{t("ui.proxy.title")}</h1>
           <span className={`badge ${BADGE_TONES[proxy.tone]}`}>
             {proxy.scope}
           </span>
           {proxy.exit !== "" && (
             <span
-              className={`badge ${proxy.tone === "dead" ? "badge--warn" : "badge--accent"}`}
+              className={`badge proxy_exit_badge ${proxy.tone === "dead" ? "badge--warn" : "badge--accent"}`}
+              title={proxy.exit}
             >
               {proxy.exit}
             </span>

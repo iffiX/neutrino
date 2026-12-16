@@ -117,7 +117,10 @@ export function TopBar() {
         </span>
 
         {IS_PROXY_CARRIED && (
-          <span className={`top_bar_chip top_bar_chip--${proxy.tone}`}>
+          <span
+            className={`top_bar_chip top_bar_chip--${proxy.tone}`}
+            title={proxy.label}
+          >
             <span className="top_bar_chip_key">{t(CHIP_PROXY_KEY)}</span>
             <span className="top_bar_chip_value">{proxy.label}</span>
           </span>

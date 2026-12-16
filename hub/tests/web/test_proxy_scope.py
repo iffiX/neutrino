@@ -390,9 +390,27 @@ def test_a_down_exit_wears_the_warn_tone_on_the_strip_and_the_proxy_page():
     assert ".top_bar_chip--direct, .top_bar_chip--dead { border-color:" in style
     assert 'dead: "badge--warn",' in page
     assert (
-        '<span className={`badge ${proxy.tone === "dead" ? "badge--warn" : '
-        '"badge--accent"}`} > {proxy.exit} </span>'
+        '<span className={`badge proxy_exit_badge ${proxy.tone === "dead" ? '
+        '"badge--warn" : "badge--accent"}`} title={proxy.exit} > {proxy.exit} </span>'
     ) in page
+
+
+@pytest.mark.feature("proxy")
+def test_a_long_exit_is_cut_inside_its_chip_and_whole_in_its_title():
+    strip = flat_source("components/top_bar.tsx")
+    strip_style = flat_source("components/top_bar.css")
+    page_style = flat_source("pages/proxy_page.css")
+    badge = page_style.split(".proxy_exit_badge {", 1)[1].split("}", 1)[0]
+
+    assert "title={proxy.label}" in strip
+    assert (
+        ".top_bar_chip_value { min-width: 0; overflow: hidden; "
+        "color: var(--color-text); text-overflow: ellipsis; white-space: nowrap; }"
+    ) in strip_style
+    assert ".top_bar_chip_key { flex-shrink: 0;" in strip_style
+    assert "min-width: 0; max-width: 100%;" in badge
+    assert "overflow: hidden; text-overflow: ellipsis;" in badge
+    assert ".proxy_title_row { flex-wrap: wrap;" in page_style
 
 
 @pytest.mark.feature("proxy")

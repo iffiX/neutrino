@@ -1,8 +1,8 @@
 """The dashboard, held against ui_behavior.md's "The dashboard".
 
 What these pin: each active exit reads its node's name from the frame's
-probes and falls back to its tag; a day's activity grid draws a label on
-every sixth hour, spanning the six cells.
+probes and falls back to its tag, a long name cut inside its pill; a day's
+activity grid draws a label on every sixth hour, spanning the six cells.
 """
 
 from pathlib import Path
@@ -27,7 +27,20 @@ def test_an_active_exit_reads_its_node_s_name_and_else_its_tag():
     page = flat("pages/dashboard_page.tsx")
 
     assert "name: probe?.name || outbound.tag," in exits
-    assert '<div className="dashboard_exit_tag">{exit.name}</div>' in page
+    assert (
+        '<div className="dashboard_exit_tag" title={exit.name}> {exit.name} </div>'
+    ) in page
+
+
+def test_a_long_exit_name_is_cut_inside_its_pill():
+    style = flat("pages/dashboard_page.css")
+
+    assert ".dashboard_exit_text { min-width: 0; }" in style
+    assert (
+        ".dashboard_exit_tag { overflow: hidden; font-family: var(--font-mono); "
+        "font-size: 13px; font-weight: 600; text-overflow: ellipsis; "
+        "white-space: nowrap; }"
+    ) in style
 
 
 def test_a_day_s_hour_label_spans_its_six_cells():

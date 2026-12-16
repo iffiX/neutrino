@@ -1,3 +1,20 @@
+/* The heading's badges wrap under the title on a narrow window. */
+.proxy_title_row {
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  row-gap: var(--space-2);
+}
+
+/* A long exit name is cut inside its badge. */
+.proxy_exit_badge {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .proxy_switches {
   display: grid;
   gap: var(--space-4);
