@@ -2,6 +2,12 @@ import { defineConfig, type HeadConfig } from "vitepress";
 import { GITHUB_URL, nav, navEn, sidebar, sidebarEn } from "./navigation.ts";
 import { shotsPlugin } from "./shots_plugin.ts";
 import { DEFAULT_DESCRIPTION, searchHead } from "./search_head.ts";
+import { readFileSync } from "node:fs";
+
+/** The release the download links name: the hub package's version, the same in every package. */
+const VERSION = /^version = "([^"]+)"/m.exec(
+  readFileSync(new URL("../../hub/pyproject.toml", import.meta.url), "utf8"),
+)![1];
 
 /** Chinese needs a word segmenter; the default tokenizer splits on spaces. */
 function segmentChinese(text: string): string[] {
@@ -59,6 +65,9 @@ export default defineConfig({
       },
     ],
   ],
+  vite: {
+    define: { __NEUTRINO_VERSION__: JSON.stringify(VERSION) },
+  },
   markdown: {
     config(md) {
       md.use(shotsPlugin);

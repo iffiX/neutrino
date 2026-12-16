@@ -9,7 +9,7 @@ Remote desktop is a view of a system's screen on your phone or another computer,
 
 <Facts systems="Linux,Windows,macOS" editions="国际版,国内版" since="0.5.0" />
 
-It uses RustDesk. Neutrino Hub installs RustDesk on every system that has joined the hub, so there is nothing to download and no account to register. Turn on sharing in the panel first, then connect from the client.
+It uses RustDesk 1.5.5. Neutrino Hub installs RustDesk on every system that has joined the hub, so there is nothing to download and no account to register. Turn on sharing in the panel first, then connect from the client.
 
 ## Supported systems
 
@@ -43,7 +43,7 @@ When the tab shows **running**, sharing is on.
 
 A Mac needs one more step. A dialog appears on the Mac's screen, and System Settings opens. In **Privacy & Security**, turn on **Screen Recording** and **Accessibility** for RustDesk. If the picture is black after you connect, or the mouse does not respond, these two are still off.
 
-A Wayland desktop on Linux also needs one more step. The client shows **Allow screen sharing once at that machine's own screen.** At that computer, allow sharing one time in the window that appears.
+On Linux, RustDesk reads the screen straight through the graphics driver. A Wayland desktop works the same way, so nobody at the screen has to allow anything.
 
 ## Use
 
@@ -74,7 +74,9 @@ To let someone else connect to this desktop, have them install the client and jo
 
 The person connecting sees the desktop of the account signed in at the screen at that moment. They can do anything this account can do.
 
-When nobody is signed in at the screen, the client's row shows **Nobody is signed in at that machine's screen.** and the connection fails. Sign in on that computer first, then select **Connect**.
+On Windows and macOS, when nobody is signed in at the screen, the client's row shows **Nobody is signed in at that machine's screen.** and the connection fails. Sign in on that computer first, then select **Connect**.
+
+On Linux, when nobody is signed in at the screen, you connect to the login screen and can sign in there. A Wayland login screen needs a monitor that is connected and on, or an HDMI dummy plug in the computer. Without either, RustDesk shows `Login screen using Wayland is not supported`. Connect a monitor or plug in a dummy plug, then connect again.
 
 If your own RustDesk already runs on this system, it stops when you turn sharing on and starts again when you turn sharing off.
 

@@ -53,7 +53,7 @@ Before you start, you need a terminal for this account on this system. You can o
 
 SSH connections through Neutrino work the same way, such as `nclient ssh` and Remote-SSH in VS Code. A new SSH session puts the selected programs first on the PATH. Selecting or clearing an account leaves open SSH sessions connected, and those sessions keep their old PATH.
 
-To make Claude Code use the hub's AI gateway, edit this account under **Available accounts** on the system page. Turn on **AI tools use the hub's gateway** and select **Save**, following [AI gateway](/en/hub/ai_gateway#systems-joined-to-the-hub). The account row on the Claude Code tab then shows **Uses the hub's AI gateway**, or **Uses its own settings** while the switch is off. The switch is outside the Claude Code tab, and a change to it takes effect without **Apply Claude Code**.
+To make Claude Code use the hub's AI gateway, edit this account under **Available accounts** on the system page. Under **AI tools use the hub's gateway**, on the **Coding agent** tab, turn on the **Claude Code** row. If you want other models, pick them for **Default model**, **Opus slot**, **Sonnet slot** and **Haiku slot**. Then select **Save**, following [AI gateway](/en/hub/ai_gateway#systems-joined-to-the-hub). The account row on the Claude Code tab then shows **Uses the hub's AI gateway**, or **Uses its own settings** while the row is off. The switch is outside the Claude Code tab, and a change to it takes effect without **Apply Claude Code**.
 
 ## Share
 
@@ -63,7 +63,7 @@ Claude Code has no web page, so [App share](/en/share/web_share) cannot generate
 
 Claude Code running in a terminal can do anything this account can do, including reading and writing every file of this account.
 
-The module's copy has the automatic update of Claude Code turned off, and the hub manages the version.
+The module's copy has the automatic update of Claude Code turned off, and the hub manages the version. **Automatic update** on the tab is on by default, so the hub moves the module to the publisher's newest version, as [Automatic update](/en/deploy/on_a_machine#automatic-update) describes.
 
 On Windows, Windows searches the system PATH before the user PATH. So if another copy of Claude Code is on the system PATH, this account runs that copy. To make this account use the module's copy, uninstall the other copy, or remove its folder from the system PATH.
 
@@ -71,10 +71,10 @@ On Windows, Windows searches the system PATH before the user PATH. So if another
 
 The following settings can stay at their defaults:
 
-| Setting                            | Where                                         | What it does                                                                                                                       |
-| ---------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| **Enabled accounts**               | **Configure** on the Claude Code tab          | The selected accounts use the Claude Code the module installed                                                                     |
-| **AI tools use the hub's gateway** | The account form under **Available accounts** | Makes this account's Claude Code use the [AI gateway](/en/hub/ai_gateway); the account row on the Claude Code tab shows the result |
+| Setting                                               | Where                                         | What it does                                                                                                                       |
+| ----------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| **Enabled accounts**                                  | **Configure** on the Claude Code tab          | The selected accounts use the Claude Code the module installed                                                                     |
+| **Claude Code** in **AI tools use the hub's gateway** | The account form under **Available accounts** | Makes this account's Claude Code use the [AI gateway](/en/hub/ai_gateway); the account row on the Claude Code tab shows the result |
 
 After an account is enabled, the agent makes its shell find the module's copy first, with these changes on each system:
 
@@ -93,7 +93,7 @@ The startup file that gets the line depends on the login shell of this account:
 | fish         | `~/.config/fish/config.fish`, where the line loads `env.fish` next to `env.sh`                             |
 | Other shells | `~/.profile`                                                                                               |
 
-When you clear this account, the agent removes the program folder of Claude Code from `env.sh`, and on Windows, from the user PATH. [Codex](/en/deploy/codex) and [OpenCode](/en/deploy/opencode) use the same `env.sh` and the same line. When none of these modules has this account selected, the agent deletes the line and `env.sh`. The startup files of the account then return to their original state.
+When you clear this account, the agent removes the program folder of Claude Code from `env.sh`, and on Windows, from the user PATH. [Codex](/en/deploy/codex), [OpenCode](/en/deploy/opencode) and the other command-line programs use the same `env.sh` and the same line. When none of these modules has this account selected, the agent deletes the line and `env.sh`. The startup files of the account then return to their original state.
 
 ## Uninstall
 

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useData, useRouter, withBase } from "vitepress";
 import * as chinese from "./home_content";
 import * as english from "./home_content_en";
-import { DEMO_URL } from "./home_content";
+import { DEMO_URL, fastestSite } from "./home_content";
 
 const { lang } = useData();
 const isEnglish = computed(() => lang.value === "en");
@@ -38,10 +38,13 @@ function go(link: string, event: Event): void {
 }
 
 const site = ref(isEnglish.value ? chinese.SITES[1].id : chinese.SITES[0].id);
+// The client is one build on every site; its links follow the site that answers first.
+const clientSite = ref(site.value);
 const part = ref(chinese.PARTS[0].id);
 const system = ref(chinese.SYSTEMS[0].name);
 const copied = ref(false);
 
+const isClient = computed(() => part.value === "client");
 const siteInfo = computed(
   () => SITES.value.find((item) => item.id === site.value) ?? SITES.value[0],
 );
@@ -54,8 +57,13 @@ const chosen = computed(
     systems.value[0],
 );
 const viewKey = computed(
-  () => `${part.value}/${chosen.value.name}/${site.value}`,
+  () =>
+    `${part.value}/${chosen.value.name}/${isClient.value ? clientSite.value : site.value}`,
 );
+
+onMounted(async () => {
+  clientSite.value = (await fastestSite()) ?? clientSite.value;
+});
 
 // Every state of the install box; they share one grid cell, so the box keeps the tallest one's height.
 const views = computed(() =>
@@ -65,7 +73,7 @@ const views = computed(() =>
       .flatMap((entry) =>
         SITES.value.map((where) => {
           const packages = entry
-            .packages(item.id, where.suffix)
+            .packages(item.id, item.id === "client" ? "" : where.suffix)
             .map((pack) => ({
               label: pack.label,
               title: pack.file,
@@ -76,7 +84,7 @@ const views = computed(() =>
             command: entry.command?.(where.scripts, item.id) ?? "",
             caption: entry.caption ?? "",
             phoneCaption: entry.phoneCaption ?? entry.caption ?? "",
-            qr: entry.hasQr ? withBase(`/home/qr_app_${where.id}.svg`) : "",
+            qr: entry.hasQr ? withBase("/home/qr_app.svg") : "",
             links: entry.guide
               ? [
                   ...packages,
@@ -195,7 +203,7 @@ const lines = computed(() =>
                   {{ item.name }}
                 </button>
               </div>
-              <div class="home-command-site">
+              <div class="home-command-site" :class="{ 'is-hidden': isClient }">
                 <span
                   class="home-chip"
                   :class="{ 'is-hidden': !siteInfo.chip }"

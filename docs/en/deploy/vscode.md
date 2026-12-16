@@ -54,7 +54,7 @@ VS Code runs as the system's default account, so the install needs no account ch
 
 Before you start, add your phone or computer to the hub, as [Join the hub](/en/access/join) describes.
 
-Open the client, go to the **Apps** page, and find the **VS Code (lab)** row, with the account name in parentheses. Select **Use**. The row gains a local address, and its buttons become **Stop**, **Configure** and **Open**. Select **Open**.
+Open the client, go to the **Apps** page, and find the **VS Code (lab)** row, with the account name in parentheses. Select **Use**. The row gains a local address, and its buttons become **Configure**, **Open** and **Stop**. Select **Open**.
 
 ![The client's Apps page with the Use button boxed in red](/guide/en/deploy_vscode_40_client_use.webp "Select Use")
 ![The row with a local address, and the Open button boxed in red](/guide/en/deploy_vscode_41_client_open.webp "Select Open")
@@ -95,11 +95,11 @@ A development server you start in VS Code does not appear in the client. To use 
 
 Apart from enabling accounts, the following settings can stay at their defaults:
 
-| Setting                                  | Where                                  | Purpose                                                                                                 |
-| ---------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| **Enabled accounts**                     | **Configure** on the tab               | Each selected account runs one instance                                                                 |
-| **Update**, **Install another version…** | Under the tab's state                  | Change the version; for the steps, see [Change the version](/en/deploy/on_a_machine#change-the-version) |
-| **AI tools use the hub's gateway**       | Account form in **Available accounts** | This account's tools use the [AI gateway](/en/hub/ai_gateway)                                           |
+| Setting                                  | Where                                  | Purpose                                                                                                                           |
+| ---------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Enabled accounts**                     | **Configure** on the tab               | Each selected account runs one instance                                                                                           |
+| **Update**, **Install another version…** | Under the tab's state                  | Change the version; for the steps, see [Change the version](/en/deploy/on_a_machine#change-the-version)                           |
+| **AI tools use the hub's gateway**       | Account form in **Available accounts** | Each row turned on makes that tool of this account use the [AI gateway](/en/hub/ai_gateway), also when you run it in the terminal |
 
 ## Uninstall
 

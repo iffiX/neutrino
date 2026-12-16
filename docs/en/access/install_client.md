@@ -22,9 +22,7 @@ On a phone, the client is an app named **Neutrino**. On a computer, it is a wind
 
 Scan the QR code with the phone camera or WeChat, then download and install the app.
 
-| China edition                                                      | International edition                                                          |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| ![QR code of the China edition download page](/home/qr_app_cn.svg) | ![QR code of the International edition download page](/home/qr_app_global.svg) |
+![QR code of the Android client download page](/home/qr_app.svg)
 
 ## Install on an iPhone
 
@@ -36,7 +34,7 @@ The iPhone app comes as an `.ipa` file from outside the App Store and TestFlight
 
    Run the following commands as your everyday account, without root and without `sudo`.
 
-1. Copy the command for your system, paste it into the terminal, and press Enter. In mainland China, choose a China edition command, which downloads faster.
+1. Copy the command for your system, paste it into the terminal, and press Enter. All four commands install the same client, and the script downloads from the faster site. In mainland China, choose a CNB command, which fetches the script faster.
 
    ::: code-group
 
@@ -48,11 +46,11 @@ The iPhone app comes as an `.ipa` file from outside the App Store and TestFlight
    & ([scriptblock]::Create((irm https://github.com/iffiX/neutrino/releases/latest/download/install.ps1))) client
    ```
 
-   ```bash [China edition, Linux and macOS]
+   ```bash [CNB, Linux and macOS]
    curl -fsSL https://cnb.cool/iffi-X/neutrino/-/git/raw/main/packaging/install/install.sh | sh -s -- client
    ```
 
-   ```powershell [China edition, Windows]
+   ```powershell [CNB, Windows]
    & ([scriptblock]::Create((irm https://cnb.cool/iffi-X/neutrino/-/git/raw/main/packaging/install/install.ps1))) client
    ```
 
@@ -89,7 +87,7 @@ After downloading, install the package for your system, with the downloaded file
 
 ## Upgrade
 
-The client does not upgrade automatically. After the hub upgrades, the client's row for it can show **Version too old · update the client**. Then run the install command again, or download the new package and install it over the old version.
+The desktop and Android clients update themselves from the **Settings** page, as [Settings](/en/access/desktop#settings) describes. After the hub upgrades, the client's row for it can show **Version too old · update the client**. Then update from **Settings**, run the install command again, or download the new package and install it over the old version.
 
 On Android, download the new apk and open it to install. On iPhone, sign the new `.ipa` and install it. Every hub you joined stays joined, and you do not join again.
 

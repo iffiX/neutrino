@@ -17,8 +17,8 @@ export const DEMO_URL = import.meta.env?.DEV
   ? "http://localhost:4780/"
   : "/demo/";
 
-/** The release the phone links name; a release build stamps it. */
-export const VERSION = "0.6.0";
+/** The release the download links name, read from hub/pyproject.toml at build time. */
+export const VERSION = __NEUTRINO_VERSION__;
 
 export const SITES = [
   {
@@ -38,6 +38,27 @@ export const SITES = [
     suffix: "",
   },
 ];
+
+/** The file each site answers for the client's speed probe. */
+const PROBES: Record<string, string> = {
+  cn: "https://cnb.cool/iffi-X/neutrino/-/releases/latest/download/latest.json",
+  global:
+    "https://github.com/iffiX/neutrino/releases/latest/download/latest.json",
+};
+
+/** The site that answers first, of every site the client's files are on; null when none answers. */
+export async function fastestSite(): Promise<string | null> {
+  const probes = SITES.map((where) =>
+    fetch(PROBES[where.id], { mode: "no-cors", cache: "no-store" }).then(
+      () => where.id,
+    ),
+  );
+  try {
+    return await Promise.any(probes);
+  } catch {
+    return null;
+  }
+}
 
 export const PARTS = [
   { id: "hub", label: "安装中枢" },
@@ -159,6 +180,23 @@ export const APP_GROUPS = [
       { name: "Codex", icon: "codex", link: "/deploy/codex" },
       { name: "OpenCode", icon: "opencode", link: "/deploy/opencode" },
       { name: "DeepSeek Harness", icon: "dsh", link: "/deploy/dsh" },
+      {
+        name: "CodeBuddy Code",
+        icon: "codebuddy_code",
+        link: "/deploy/codebuddy_code",
+      },
+      { name: "Kimi Code", icon: "kimi_code", link: "/deploy/kimi_code" },
+      { name: "Grok Build", icon: "grok_build", link: "/deploy/grok_build" },
+      {
+        name: "MiniMax Code",
+        icon: "minimax_code",
+        link: "/deploy/minimax_code",
+      },
+      { name: "Qoder CLI", icon: "qoder_cli", link: "/deploy/qoder_cli" },
+      { name: "Copilot CLI", icon: "copilot_cli", link: "/deploy/copilot_cli" },
+      { name: "Gemini CLI", icon: "gemini_cli", link: "/deploy/gemini_cli" },
+      { name: "pi", icon: "pi", link: "/deploy/pi" },
+      { name: "Antigravity CLI", icon: "agy", link: "/deploy/agy" },
     ],
   },
   {

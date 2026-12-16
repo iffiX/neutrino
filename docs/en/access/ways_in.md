@@ -57,9 +57,11 @@ To view the settings of a card that is on, select the card itself. To turn a met
 
 ## Turn on several methods
 
-You can turn on several methods at the same time. When connecting and when the network changes, the client tries every route in parallel and uses the first that connects. When one route fails, the client can use another.
+You can turn on several methods at the same time. When connecting and when the network changes, the client tries every route in parallel. Among the first routes that connect, it uses the one ranked highest. The order is LAN, Direct, NetBird and EasyTier, then SSH relay, SakuraFrp and OpenFrp. When one route fails, the client can use another.
 
-The hub can run EasyTier and NetBird at the same time, and you choose one in the client's virtual network row.
+In the hub row's **Configure** in the client, you can turn off a route you do not want used. **Details** shows each route's last result and can test each route's speed, as [Desktop client](/en/access/desktop#details) describes.
+
+The hub can run EasyTier and NetBird at the same time, and you choose one in the hub row's **Configure** in the client.
 
 Smart routing applies only to clients. A share link holds one address, fixed when the link is generated. To make a share use a route turned on later, share again, as [App share](/en/share/web_share) describes.
 

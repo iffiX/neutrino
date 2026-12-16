@@ -25,7 +25,7 @@ Codeg runs as the system's default account, so the install needs no account choi
 
 ## Install
 
-Codeg uses the AI tools installed in your account, which are separate programs. Before you start, install the tools you want on this system as your account, and sign in to each of them. Three of the tools have modules of their own: [Claude Code](/en/deploy/claude_code), [Codex](/en/deploy/codex) and [OpenCode](/en/deploy/opencode).
+Codeg uses the AI tools installed in your account, which are separate programs. Before you start, install the tools you want on this system as your account, and sign in to each of them. Some of the tools have modules of their own: [Claude Code](/en/deploy/claude_code), [Codex](/en/deploy/codex), [OpenCode](/en/deploy/opencode) and [Gemini CLI](/en/deploy/gemini_cli).
 
 Codeg runs the OpenCode that the OpenCode module installed, so you install or upgrade no OpenCode inside Codeg, and both share the same sessions. If Codeg reports that OpenCode is too old, that is a copy an older Codeg installed itself. Upgrading it in Codeg's settings is fine, and it reads the same sessions.
 
@@ -54,7 +54,7 @@ Codeg runs the OpenCode that the OpenCode module installed, so you install or up
 
 Before you start, join your phone or computer to the hub, as [Join the hub](/en/access/join) describes.
 
-In the client, open the **Apps** page and find the **Codeg (lab)** row, where the name in parentheses is the account. Select **Use**, and the row shows the buttons **Stop**, **Configure** and **Open**. Select **Open**.
+In the client, open the **Apps** page and find the **Codeg (lab)** row, where the name in parentheses is the account. Select **Use**, and the row shows the buttons **Configure**, **Open** and **Stop**. Select **Open**.
 
 ![The client's Apps page with the Use button marked in red](/guide/en/deploy_codeg_40_client_use.webp "Select Use")
 ![The row with a local address, and the Open button marked in red](/guide/en/deploy_codeg_41_client_open.webp "Select Open")
@@ -105,7 +105,7 @@ The tools in a session run as this account, so they can read and write its files
 
 Each open session uses about 300 MB of memory, and Codeg frees it a few minutes after you close the page.
 
-The tools must connect to an AI service to work. You can sign in within this account, or turn on **AI tools use the hub's gateway**. The **Model Providers** setting in Codeg writes to the same files, and while the switch is on, the switch takes precedence.
+The tools must connect to an AI service to work. You can sign in within this account. You can also edit the account and turn on the **Claude Code** and **Codex** rows under **AI tools use the hub's gateway**. The Claude Code and Codex sessions in Codeg then use the AI gateway. The **Model Providers** setting in Codeg writes to the same files, and while those rows are on, the rows take precedence.
 
 The lower-right corner of the workspace can show a notice about a new version. The panel manages the version, and only the panel changes it: select **Update** there.
 
@@ -113,11 +113,11 @@ The lower-right corner of the workspace can show a notice about a new version. T
 
 Apart from the enabled accounts, the following settings can stay at their defaults:
 
-| Setting                                  | Where                                         | What it does                                                                      |
-| ---------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------- |
-| **Enabled accounts**                     | **Configure** on the tab                      | Each selected account runs one instance                                           |
-| **Update**, **Install another version…** | Under the status on the tab                   | Changes the version; the steps follow this table                                  |
-| **AI tools use the hub's gateway**       | The account form under **Available accounts** | Makes the Claude Code and Codex sessions use the [AI gateway](/en/hub/ai_gateway) |
+| Setting                                                             | Where                                         | What it does                                                                      |
+| ------------------------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------------------- |
+| **Enabled accounts**                                                | **Configure** on the tab                      | Each selected account runs one instance                                           |
+| **Update**, **Install another version…**                            | Under the status on the tab                   | Changes the version; the steps follow this table                                  |
+| **Claude Code** and **Codex** in **AI tools use the hub's gateway** | The account form under **Available accounts** | Makes the Claude Code and Codex sessions use the [AI gateway](/en/hub/ai_gateway) |
 
 The version row on the tab shows the current version and the publisher's latest version. To change the version:
 

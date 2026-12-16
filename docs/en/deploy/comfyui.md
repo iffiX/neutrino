@@ -50,7 +50,7 @@ At install the hub sets **Runs on** from the system's graphics cards. An NVIDIA 
 
 Before you start, join your phone or computer to the hub, as [Join the hub](/en/access/join) describes.
 
-In the client, open the **Apps** page and find the **ComfyUI** row. Select **Use**, and the row shows the buttons **Stop**, **Configure** and **Open**. Select **Open**.
+In the client, open the **Apps** page and find the **ComfyUI** row. Select **Use**, and the row shows the buttons **Configure**, **Open** and **Stop**. Select **Open**.
 
 ![The client's Apps page with the Use button of the ComfyUI row marked in red](/guide/en/deploy_comfyui_40_client_use.webp "Select Use")
 ![The row with a local address, and the Open button marked in red](/guide/en/deploy_comfyui_41_client_open.webp "Select Open")
@@ -77,7 +77,7 @@ The default account can also have [Claude Code](/en/deploy/claude_code), [Codex]
 
 ![Claude Code reading ComfyUI's system information through comfyui](/guide/en/deploy_comfyui_60_claude_mcp.webp)
 
-A model a tool downloads goes straight into the **Models folder**, and ComfyUI uses it with no restart. The model each AI tool talks to follows the default account's **AI tools use the hub's gateway** switch, as [AI gateway](/en/hub/ai_gateway#systems-joined-to-the-hub) describes. comfy-mcp cannot install custom nodes, and it cannot start or stop ComfyUI; do the first in ComfyUI's page and the second in the panel. The tools of other accounts have no such MCP server.
+A model a tool downloads goes straight into the **Models folder**, and ComfyUI uses it with no restart. The model each AI tool talks to follows that tool's row under the default account's **AI tools use the hub's gateway**, as [AI gateway](/en/hub/ai_gateway#systems-joined-to-the-hub) describes. comfy-mcp cannot install custom nodes, and it cannot start or stop ComfyUI; do the first in ComfyUI's page and the second in the panel. The tools of other accounts have no such MCP server.
 
 ## Share
 

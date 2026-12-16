@@ -48,7 +48,7 @@ In router and side gateway modes, a **DNS queries** card also appears. It lists 
 
 **AI usage** shows the AI gateway's requests, tokens and recent speed. At the top left, you can switch between **Day**, **Week**, **Month** and **Year**. Beside those buttons, select **All keys** or one key to view it alone.
 
-![The AI usage area of the Dashboard page with no requests yet](/guide/en/hub_dashboard_05_ai.webp)
+![The AI usage area of the Dashboard page after 1 request](/guide/en/hub_dashboard_05_ai.webp)
 
 Under them are the **Token activity** and **Request health** grid charts. Before the AI gateway serves any request, both show **No requests yet**. To set up the gateway, see [AI gateway](/en/hub/ai_gateway).
 

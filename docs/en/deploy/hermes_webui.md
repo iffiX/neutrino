@@ -21,7 +21,7 @@ Hermes WebUI runs in [Containers](/en/deploy/containers), with one instance per 
 
 ## Install
 
-Hermes WebUI follows the default account's **AI tools use the hub's gateway** switch. While the switch is on, every model in it comes from the AI gateway. Before you start, add an API key or a subscription account in the [AI gateway](/en/hub/ai_gateway). Then edit the default account on the system's page and turn the switch on, as [Systems joined to the hub](/en/hub/ai_gateway#systems-joined-to-the-hub) describes.
+Hermes WebUI follows the **Hermes WebUI** row on the **Other apps** tab of the default account's **AI tools use the hub's gateway**. While the row is on, every model in it comes from the AI gateway. Before you start, add an API key or a subscription account in the [AI gateway](/en/hub/ai_gateway). The row appears after you select **Install**. Then edit the default account on the system's page and turn the row on, as [Systems joined to the hub](/en/hub/ai_gateway#systems-joined-to-the-hub) describes.
 
 1. Open the panel in a browser and sign in. In the lower part of the left sidebar, select the system to install on.
 1. In **Module configuration**, select **+ Add module**. In the dialog, select the **Hermes WebUI** card, which shows **Needs: Containers**. When the card is highlighted, select **Close**.
@@ -57,7 +57,7 @@ Hermes WebUI follows the default account's **AI tools use the hub's gateway** sw
 
 Join your phone or computer to the hub first, as [Join the hub](/en/access/join) describes.
 
-1. In the client, open the **Apps** page and find the **Hermes WebUI** row. Select **Use**, and the row shows the buttons **Stop**, **Configure** and **Open**. Select **Open**.
+1. In the client, open the **Apps** page and find the **Hermes WebUI** row. Select **Use**, and the row shows the buttons **Configure**, **Open** and **Stop**. Select **Open**.
 
    ![The client's Apps page with the Use button marked in red](/guide/en/deploy_hermes_webui_40_client_use.webp "Select Use")
    ![The row with a local address, and the Open button marked in red](/guide/en/deploy_hermes_webui_41_client_open.webp "Select Open")
@@ -101,7 +101,7 @@ When Containers stops, Hermes WebUI also shows **stopped**. When Containers star
 
 Hermes WebUI has no **Configure** button, and its tab holds only the status, the journal and the action buttons. To change the model, choose it on the Hermes page.
 
-When you turn off the default account's **AI tools use the hub's gateway**, Hermes WebUI stops using the AI gateway. The default model and other settings you saved on its page stay. Turn the switch on again, and it uses the AI gateway again.
+When you turn off the default account's **Hermes WebUI** row, Hermes WebUI stops using the AI gateway. The default model and other settings you saved on its page stay. Turn the row on again, and it uses the AI gateway again.
 
 The Hermes page is dark by default. To switch to light, select the gear in the lower-left corner of the page, then choose **Light** under **Theme** in **Appearance**.
 

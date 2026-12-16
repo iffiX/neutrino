@@ -25,7 +25,7 @@ DeepSeek Harness runs as the system's default account, so the install asks for n
 
 ## Install
 
-DeepSeek Harness needs a model to work with. Add an API key or a subscription on the hub's AI page. Then turn on **AI tools use the hub's gateway** in this account's form, as [AI gateway](/en/hub/ai_gateway) describes. You can also add a provider later in its own models page.
+DeepSeek Harness needs a model to work with. Add an API key or a subscription on the hub's AI page. Then edit this account. Under **AI tools use the hub's gateway**, turn on the **DeepSeek Harness** row on the **Coding agent** tab, as [AI gateway](/en/hub/ai_gateway) describes. You can also add a provider later in its own models page.
 
 1. Open the panel in a browser and sign in. In the lower part of the left sidebar, select the system to install on.
 1. In **Module configuration**, select **+ Add module**. In the dialog, select the **DeepSeek Harness** card. When the card is highlighted, select **Close**.
@@ -54,7 +54,7 @@ If the npm step fails, the tab shows why, for example an address that cannot be 
 
 Before you start, join your phone or computer to the hub, as [Join the hub](/en/access/join) describes.
 
-In the client, open the **Apps** page and find the **DeepSeek Harness (lab)** row, where the name in parentheses is the account. Select **Use**, and the row shows the buttons **Stop**, **Configure** and **Open**. Select **Open**.
+In the client, open the **Apps** page and find the **DeepSeek Harness (lab)** row, where the name in parentheses is the account. Select **Use**, and the row shows the buttons **Configure**, **Open** and **Stop**. Select **Open**.
 
 ![The client's Apps page with the Use button marked in red](/guide/en/deploy_dsh_40_client_use.webp "Select Use")
 ![The row with a local address, and the Open button marked in red](/guide/en/deploy_dsh_41_client_open.webp "Select Open")
@@ -103,10 +103,10 @@ Each account's install takes about 1.5 GB of disk, and each running instance abo
 
 Apart from enabling accounts, these settings can stay at their defaults.
 
-| Setting                            | Where                                         | What it does                                                                                                                                                                                             |
-| ---------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Enabled accounts**               | The tab's **Configure**                       | Each checked account runs one instance                                                                                                                                                                   |
-| **AI tools use the hub's gateway** | The account form under **Available accounts** | While on, the hub adds the provider **Neutrino** to DeepSeek Harness, holding the [AI gateway](/en/hub/ai_gateway)'s models. Turned off, only that provider is removed, and the providers you added stay |
+| Setting                                                    | Where                                         | What it does                                                                                                                                                                                                            |
+| ---------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Enabled accounts**                                       | The tab's **Configure**                       | Each checked account runs one instance                                                                                                                                                                                  |
+| **DeepSeek Harness** in **AI tools use the hub's gateway** | The account form under **Available accounts** | While on, the hub adds the provider **Neutrino** to this account's DeepSeek Harness, holding the [AI gateway](/en/hub/ai_gateway)'s models. Turned off, only that provider is removed, and the providers you added stay |
 
 ## Uninstall
 

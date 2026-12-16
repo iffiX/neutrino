@@ -22,9 +22,7 @@ description: "微子中枢为 Windows、macOS、Linux、安卓和 iPhone 都提�
 
 用手机的相机或微信扫码，下载安装。
 
-| 国内版                                       | 国际版                                           |
-| -------------------------------------------- | ------------------------------------------------ |
-| ![国内版下载页的二维码](/home/qr_app_cn.svg) | ![国际版下载页的二维码](/home/qr_app_global.svg) |
+![安卓客户端下载页的二维码](/home/qr_app.svg)
 
 ## 在 iPhone 上安装
 
@@ -34,7 +32,7 @@ App 不在 App Store，也不在 TestFlight。你要下载 `.ipa` 文件，用�
 
 1. 打开终端。在 Linux 上打开“终端”程序，在 macOS 上打开“应用程序”里“实用工具”下的“终端”，在 Windows 上从开始菜单搜索 PowerShell 并打开。下面的命令要用你平时的账户运行，不要用 root，前面也不要加 `sudo`。
 
-1. 复制下面的命令，粘贴到终端里，再按回车。如果你在中国大陆，选择国内版，下载更快。
+1. 复制下面的命令，粘贴到终端里，再按回车。四个命令安装的是同一个客户端，脚本会从更快的站点下载。如果你在中国大陆，选择 CNB 的命令，取脚本更快。
 
    ::: code-group
 
@@ -46,11 +44,11 @@ App 不在 App Store，也不在 TestFlight。你要下载 `.ipa` 文件，用�
    & ([scriptblock]::Create((irm https://github.com/iffiX/neutrino/releases/latest/download/install.ps1))) client
    ```
 
-   ```bash [国内版 Linux、macOS]
+   ```bash [CNB Linux、macOS]
    curl -fsSL https://cnb.cool/iffi-X/neutrino/-/git/raw/main/packaging/install/install.sh | sh -s -- client
    ```
 
-   ```powershell [国内版 Windows]
+   ```powershell [CNB Windows]
    & ([scriptblock]::Create((irm https://cnb.cool/iffi-X/neutrino/-/git/raw/main/packaging/install/install.ps1))) client
    ```
 
@@ -87,6 +85,6 @@ App 不在 App Store，也不在 TestFlight。你要下载 `.ipa` 文件，用�
 
 ## 升级
 
-客户端不会自动升级。中枢升级后，客户端这一行可能显示 **版本太旧 · 更新客户端**。这时重新运行上面的命令，或者下载新的安装包，直接安装在旧版本上。在 Android 上，下载新的 apk 并打开安装。在 iPhone 上，把新的 `.ipa` 签名后安装。已加入的中枢都会保留，你不用重新加入。
+电脑和 Android 上的客户端可以在 **设置** 页自己更新，见[电脑客户端的设置](/access/desktop#设置)。中枢升级后，客户端这一行可能显示 **版本太旧 · 更新客户端**。这时在 **设置** 页更新，或者重新运行上面的命令，也可以下载新的安装包，直接安装在旧版本上。在 iPhone 上，把新的 `.ipa` 签名后安装。已加入的中枢都会保留，你不用重新加入。
 
 从 0.5 升级时步骤不同，见[从 0.5 升级](/hub/upgrade)。

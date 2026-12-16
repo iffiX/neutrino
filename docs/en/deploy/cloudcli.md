@@ -25,7 +25,7 @@ CloudCLI runs as the system's default account, so the install needs no account c
 
 ## Install
 
-CloudCLI includes its own copy of Claude Code. Give it access to a model before you install it. For the recommended setup, add a subscription or API key on the hub's **AI** page. Then turn on **AI tools use the hub's gateway** in this account's form, as [AI gateway](/en/hub/ai_gateway) describes.
+CloudCLI includes its own copy of Claude Code. Give it access to a model before you install it. For the recommended setup, add a subscription or API key on the hub's **AI** page. Then edit this account. Under **AI tools use the hub's gateway**, turn on the **Claude Code** row on the **Coding agent** tab, as [AI gateway](/en/hub/ai_gateway) describes. Codex in CloudCLI follows the **Codex** row.
 
 If you do not use the AI gateway, sign in to Claude Code with your Claude account first. For example, install the [Claude Code](/en/deploy/claude_code) module and run `claude` in a terminal. The sign-in is saved in this account's `~/.claude`, and CloudCLI shares it.
 
@@ -67,7 +67,7 @@ If the npm step fails, the tab shows the reason, such as an address that cannot 
 
 Before you start, join your phone or computer to the hub, as [Join the hub](/en/access/join) describes.
 
-In the client, open the **Apps** page and find the **CloudCLI (lab)** row, where the name in parentheses is the account. Select **Use**, and the row shows the buttons **Stop**, **Configure** and **Open**. Select **Open**.
+In the client, open the **Apps** page and find the **CloudCLI (lab)** row, where the name in parentheses is the account. Select **Use**, and the row shows the buttons **Configure**, **Open** and **Stop**. Select **Open**.
 
 ![The client's Apps page with the Use button marked in red](/guide/en/deploy_cloudcli_40_client_use.webp "Select Use")
 ![The row with a local address, and the Open button marked in red](/guide/en/deploy_cloudcli_41_client_open.webp "Select Open")
@@ -155,7 +155,7 @@ Apart from the enabled accounts, the following settings can stay at their defaul
 | ---------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | **Enabled accounts**                     | **Configure** on the tab                      | Each selected account runs one instance, separate from the others                                  |
 | **Update**, **Install another version…** | Under the status on the tab                   | Changes the version; the steps are in [Change version](/en/deploy/on_a_machine#change-the-version) |
-| **AI tools use the hub's gateway**       | The account form under **Available accounts** | Makes this account's tools use the [AI gateway](/en/hub/ai_gateway)                                |
+| **AI tools use the hub's gateway**       | The account form under **Available accounts** | Each row turned on makes that tool of this account use the [AI gateway](/en/hub/ai_gateway)        |
 
 ## Uninstall
 

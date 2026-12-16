@@ -23,7 +23,7 @@ description: "微子中枢的中枢、被控端和客户端在 Linux、Windows�
 
 Linux 包要求的 glibc 最低是 2.34。RHEL 9 系要先启用 EPEL，安装脚本会自动启用，Fedora 不用启用。客户端在 Linux 上需要桌面会话才能运行。
 
-Windows 版只有 x86-64，RustDesk 和 cc-switch 都没有 ARM64 版。
+Windows 版只有 x86-64，因为 RustDesk 没有 Windows 的 ARM64 版。
 
 中枢设置完成时，同一个系统上也会安装一个被控端，Arch 上也一样。
 
@@ -60,31 +60,40 @@ Windows 版只有 x86-64，RustDesk 和 cc-switch 都没有 ARM64 版。
 
 系统不能运行的应用，在 **添加模块** 弹窗里显示为灰色。
 
-| 应用             | Linux                        | Windows                      | macOS             | 其他要求                                           |
-| ---------------- | ---------------------------- | ---------------------------- | ----------------- | -------------------------------------------------- |
-| 远程桌面         | 有                           | 有                           | 有                | 被控端自带                                         |
-| 文件共享         | Debian、RHEL、Arch 三族      | 系统自带                     | 系统自带          | Linux 上系统的 Samba 4.15 及以上                   |
-| 终端             | 有                           | 有                           | 有                | 被控端自带                                         |
-| SSH 服务器       | amd64、arm64                 | amd64                        | Apple 芯片、Intel | 被控端自带                                         |
-| VS Code          | amd64、arm64                 | amd64                        | Apple 芯片、Intel | 你要先接受微软的条款                               |
-| code-server      | amd64、arm64                 | 没有                         | Apple 芯片、Intel |                                                    |
-| Gitea            | amd64、arm64                 | amd64                        | Apple 芯片、Intel | 在 Windows、macOS 上，你要自行安装 git 2.0 及以上  |
-| CloudCLI         | amd64、arm64                 | amd64                        | Apple 芯片、Intel | 自带 Claude Code，推荐打开 **AI 工具使用中枢网关** |
-| Codeg            | amd64、arm64                 | amd64                        | Apple 芯片、Intel |                                                    |
-| DeepSeek Harness | amd64、arm64                 | amd64、arm64                 | Apple 芯片、Intel | macOS 13.5 及以上                                  |
-| Hermes WebUI     | 能运行 **容器** 的系统都支持 | amd64                        | Apple 芯片、Intel | 需要 **容器**，建议内存 1 GiB                      |
-| Ayakaleaf        | 能运行 **容器** 的系统都支持 | amd64                        | Apple 芯片、Intel | 需要 **容器**，建议内存 3 GiB                      |
-| AstrBot          | 能运行 **容器** 的系统都支持 | amd64                        | Apple 芯片、Intel | 需要 **容器**，建议内存 1 GiB                      |
-| 思源笔记         | amd64、arm64                 | amd64                        | Apple 芯片、Intel |                                                    |
-| Claude Code      | amd64、arm64                 | amd64、arm64                 | Apple 芯片、Intel | 普通程序，在终端里运行                             |
-| Codex            | amd64、arm64                 | amd64、arm64                 | Apple 芯片、Intel | 普通程序，在终端里运行                             |
-| OpenCode         | amd64、arm64                 | amd64、arm64                 | Apple 芯片、Intel | 普通程序，在终端里运行                             |
-| Ollama           | amd64、arm64                 | amd64                        | Apple 芯片、Intel | Linux 上自动安装系统的 zstd；macOS 14 及以上       |
-| ComfyUI          | amd64、arm64                 | amd64                        | Apple 芯片        | macOS 14 及以上                                    |
-| 容器             | Debian、RHEL、Arch 三族      | amd64，内部版本 19041 及以上 | 13 及以上         | Linux 上系统的 Podman 3.4 及以上                   |
+| 应用             | Linux                        | Windows                      | macOS             | 其他要求                                                                   |
+| ---------------- | ---------------------------- | ---------------------------- | ----------------- | -------------------------------------------------------------------------- |
+| 远程桌面         | 有                           | 有                           | 有                | 被控端自带                                                                 |
+| 文件共享         | Debian、RHEL、Arch 三族      | 系统自带                     | 系统自带          | Linux 上系统的 Samba 4.15 及以上                                           |
+| 终端             | 有                           | 有                           | 有                | 被控端自带                                                                 |
+| SSH 服务器       | amd64、arm64                 | amd64                        | Apple 芯片、Intel | 被控端自带                                                                 |
+| VS Code          | amd64、arm64                 | amd64                        | Apple 芯片、Intel | 你要先接受微软的条款                                                       |
+| code-server      | amd64、arm64                 | 没有                         | Apple 芯片、Intel |                                                                            |
+| Gitea            | amd64、arm64                 | amd64                        | Apple 芯片、Intel | 在 Windows、macOS 上，你要自行安装 git 2.0 及以上                          |
+| CloudCLI         | amd64、arm64                 | amd64                        | Apple 芯片、Intel | 自带 Claude Code，推荐在 **AI 工具使用中枢网关** 里打开 Claude Code 这一行 |
+| Codeg            | amd64、arm64                 | amd64                        | Apple 芯片、Intel |                                                                            |
+| DeepSeek Harness | amd64、arm64                 | amd64、arm64                 | Apple 芯片、Intel | macOS 13.5 及以上                                                          |
+| CodeBuddy Code   | amd64、arm64                 | amd64、arm64                 | Apple 芯片、Intel | macOS 13.5 及以上                                                          |
+| Kimi Code        | amd64、arm64                 | amd64、arm64                 | Apple 芯片、Intel |                                                                            |
+| Hermes WebUI     | 能运行 **容器** 的系统都支持 | amd64                        | Apple 芯片、Intel | 需要 **容器**，建议内存 1 GiB                                              |
+| Ayakaleaf        | 能运行 **容器** 的系统都支持 | amd64                        | Apple 芯片、Intel | 需要 **容器**，建议内存 3 GiB                                              |
+| AstrBot          | 能运行 **容器** 的系统都支持 | amd64                        | Apple 芯片、Intel | 需要 **容器**，建议内存 1 GiB                                              |
+| 思源笔记         | amd64、arm64                 | amd64                        | Apple 芯片、Intel |                                                                            |
+| Claude Code      | amd64、arm64                 | amd64、arm64                 | Apple 芯片、Intel | 普通程序，在终端里运行                                                     |
+| Codex            | amd64、arm64                 | amd64、arm64                 | Apple 芯片、Intel | 普通程序，在终端里运行                                                     |
+| OpenCode         | amd64、arm64                 | amd64、arm64                 | Apple 芯片、Intel | 普通程序，在终端里运行                                                     |
+| Grok Build       | amd64、arm64                 | amd64、arm64                 | Apple 芯片、Intel | 普通程序，在终端里运行；macOS 13.5 及以上                                  |
+| MiniMax Code     | amd64、arm64                 | amd64、arm64                 | Apple 芯片、Intel | 普通程序，在终端里运行；macOS 13.5 及以上                                  |
+| Qoder CLI        | amd64、arm64                 | amd64、arm64                 | Apple 芯片、Intel | 普通程序，在终端里运行；macOS 13.5 及以上                                  |
+| Copilot CLI      | amd64、arm64                 | amd64、arm64                 | Apple 芯片、Intel | 普通程序，在终端里运行                                                     |
+| Gemini CLI       | amd64、arm64                 | amd64、arm64                 | Apple 芯片、Intel | 普通程序，在终端里运行；macOS 13.5 及以上                                  |
+| pi               | amd64、arm64                 | amd64、arm64                 | Apple 芯片、Intel | 普通程序，在终端里运行                                                     |
+| Antigravity CLI  | amd64、arm64                 | amd64、arm64                 | Apple 芯片、Intel | 普通程序，在终端里运行                                                     |
+| Ollama           | amd64、arm64                 | amd64                        | Apple 芯片、Intel | Linux 上自动安装系统的 zstd；macOS 14 及以上                               |
+| ComfyUI          | amd64、arm64                 | amd64                        | Apple 芯片        | macOS 14 及以上                                                            |
+| 容器             | Debian、RHEL、Arch 三族      | amd64，内部版本 19041 及以上 | 13 及以上         | Linux 上系统的 Podman 3.4 及以上                                           |
 
 不属于这三族的 Linux，比如 Alpine，没有容器，所以也不能运行 Hermes WebUI、Ayakaleaf 和 AstrBot。
 
 Windows 上的容器只在内部版本 26100 上实测过，19041 是安装包接受的最低版本。
 
-**AI 工具使用中枢网关** 使用 cc-switch，支持的系统和架构和 SSH 服务器相同。
+**AI 工具使用中枢网关** 使用 cc-switch，支持 Linux 和 Windows 的 amd64、arm64，以及 macOS 的 Apple 芯片和 Intel。

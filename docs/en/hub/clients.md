@@ -51,7 +51,7 @@ Each permission is either on or off. When a permission is on, the device uses th
 | **AI gateway**                     | Use the hub's AI gateway. The phone apps lack this feature                                                                                           |
 | **Files**                          | Open the shares on each system                                                                                                                       |
 | **Terminals**                      | Open terminals and run commands as the accounts turned on for each system                                                                            |
-| **SSH**                            | Let ssh, scp and git on a computer connect to each system. The phone apps lack this feature                                                          |
+| **SSH**                            | Let ssh, scp and git on a computer connect to each system, and reach jump hosts through those systems. The phone apps lack this feature              |
 | **Remote desktops**                | Connect to the desktops that each system shares                                                                                                      |
 
 A permission change takes effect immediately. When you take a permission away, the hub immediately closes the connections that the permission covers.

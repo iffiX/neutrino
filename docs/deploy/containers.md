@@ -161,6 +161,6 @@ description: "微子中枢一键装好 Podman 容器：Windows、macOS、Linux �
 
 如果还安装着 Ayakaleaf、Hermes WebUI 或 AstrBot，你要先卸载它们，才能卸载容器。这时按 **卸载**，标签会显示要先卸载哪些应用。
 
-![容器标签显示要先卸载 Hermes WebUI 和 Ayakaleaf](/guide/zh/deploy_containers_47_uninstall_refused.webp)
+![容器标签显示要先卸载 Hermes WebUI、Ayakaleaf 和 AstrBot](/guide/zh/deploy_containers_47_uninstall_refused.webp)
 
 如果容器无法运行，查看[故障排查](/reference/troubleshooting)。

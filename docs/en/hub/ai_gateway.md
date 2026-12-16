@@ -8,7 +8,7 @@ The AI gateway is one endpoint that all your AI tools share. You add API keys an
 
 <Facts systems="Linux,Windows,macOS" editions="国际版,国内版" since="0.1.0" />
 
-The AI gateway installs with the hub and is already running. After you add a key or a subscription and connect your tools to the gateway, the tools keep no keys of their own. The gateway replaces only the model source and installs no tools, so you install tools such as Claude Code yourself. Hermes WebUI, Ayakaleaf, AstrBot and SiYuan also connect to the AI gateway through an account's switch; see [Systems joined to the hub](#systems-joined-to-the-hub).
+The AI gateway installs with the hub and is already running. After you add a key or a subscription and connect your tools to the gateway, the tools keep no keys of their own. The gateway replaces only the model source and installs no tools, so you install tools such as Claude Code yourself. Hermes WebUI, Ayakaleaf, AstrBot and SiYuan also have a switch each in an account's form; see [Systems joined to the hub](#systems-joined-to-the-hub).
 
 ## Add an API key
 
@@ -32,10 +32,10 @@ Save the key on the **Credentials** page, then create a provider on the **AI** p
    ![The API token list open with the saved token marked](/guide/en/hub_ai_gateway_04_provider_token.webp "Select the saved token")
    ![The filled provider form with Save provider marked](/guide/en/hub_ai_gateway_05_provider_form.webp "Select Save provider")
 
-1. A new row appears in the list, and a yellow notice states that the gateway restarts and requests in progress fail. Select **Apply providers** to put the change into effect. Refresh the page after a few seconds. The key is added when **Activity** at the top of the page shows **running**, **answering** and **Serving 2 models**.
+1. A new row appears in the list, and a yellow notice states that the gateway restarts and requests in progress fail. Select **Apply providers** to put the change into effect. Refresh the page after a few seconds. The key is added when **Activity** at the top of the page shows **running** and **answering**, with **deepseek 2** after **Serving**. The total also counts the other models you already have.
 
    ![The provider list and the yellow notice, with Apply providers marked](/guide/en/hub_ai_gateway_06_provider_list.webp "Select Apply providers")
-   ![The Activity area showing Serving 2 models](/guide/en/hub_ai_gateway_09_page_serving.webp "It shows Serving 2 models")
+   ![The Activity area serving 4 models, 2 of them from deepseek](/guide/en/hub_ai_gateway_09_page_serving.webp "deepseek 2 after Serving")
 
 **Vendor** lists DeepSeek, Kimi, Zhipu GLM, Qwen, Doubao, MiniMax, OpenRouter, SiliconFlow, Mistral and xAI. Some vendors have a mainland China address and an international one, or a Coding Plan of their own. For those the form adds **Plan and region**; choose the one you pay for, and the address and model names change with it.
 
@@ -110,14 +110,14 @@ The setup depends on the programs installed on the computer.
 
 On a computer with only the client installed, turn on a switch in the client window:
 
-1. Open the client, go to its **AI** page, and select **The AI tools use this gateway**. The switch turns green, and the row shows **The tools point at the hub**. From then on, Claude Code, Codex, Gemini and OpenCode go through the gateway.
+1. Open the client, go to its **AI** page, and select **The AI tools use this gateway**. The switch turns green, and the row shows **The tools point at the hub**. From then on, the tools turned on in **Configure** go through the gateway. At first these are Claude Code, Codex, Gemini CLI and OpenCode.
 
    The client must keep running for the tools to connect to the gateway. When you turn the switch off, the tools return to their own settings.
 
    ![The client's AI page with The AI tools use this gateway marked](/guide/en/access_desktop_05_ai.webp "Select The AI tools use this gateway")
    ![The switch turned on, with Configure marked](/guide/en/access_desktop_06_ai_on.webp "The switch turns green")
 
-1. Optional: to choose the models, select **Configure**, pick a model for each tool, then select **Save**.
+1. Optional: to use other tools or choose the models, select **Configure**. The dialog has one row per tool. Turn a row on to send that tool through the gateway, pick its model, then select **Save**.
 
    ![The AI tools configuration dialog](/guide/en/access_desktop_07_ai_config.webp)
 
@@ -125,20 +125,24 @@ The phone apps have no **AI** page.
 
 ### Systems joined to the hub
 
-On a system that joined the hub, the switch is on the system's page in the panel, and you set it per account:
+On a system that joined the hub, you set each account on the system's page in the panel, with one switch per tool:
 
 1. In the lower part of the panel's sidebar, select the system's name. Under **Available accounts**, select **Edit** on the account's row.
 
    ![The system page with Edit marked on an account row](/guide/en/hub_ai_gateway_19_account_edit.webp)
 
-1. Turn on **AI tools use the hub's gateway**, choose a model for each tool if you need to, then select **Save**. The setting is in effect when the account's row shows **Uses the hub's AI gateway**.
+1. In the form's **AI tools use the hub's gateway**, turn on the row of each tool you want on the gateway. Pick its model if you need to. A picker left at **Gateway default** gives the tool the [default model](#default-model).
 
    ![The account form with the AI tools use the hub's gateway switch marked](/guide/en/hub_ai_gateway_13_account_switch.webp "Turn the switch on")
    ![The model list open with one model marked](/guide/en/hub_ai_gateway_14_account_model.webp "Choose a model")
 
-The switch also covers CloudCLI, Codeg and this account's SiYuan, and tools started in a VS Code or code-server terminal use the gateway too. Hermes WebUI, Ayakaleaf and AstrBot have one copy per system, and they follow the default account's switch. While the gateway has no models available, the switch cannot be turned on. When you remove the account, or the system leaves the hub, the tools return to their own settings.
+1. Select **Save**. The setting is in effect when the account's row shows **Uses the hub's AI gateway**.
 
-If a computer with the client has also joined the hub, the client's switch is grey. Use the switch in the panel instead.
+**AI tools use the hub's gateway** has two tabs. **Coding agent** lists coding tools such as Claude Code, Codex, Gemini CLI and OpenCode. **Other apps** lists this account's SiYuan, and on the default account also Hermes WebUI, Ayakaleaf and AstrBot after you install them. **All on** and **All off** switch every row of the open tab.
+
+Claude Code and Codex inside CloudCLI and Codeg follow the form's Claude Code and Codex rows. A tool started in a VS Code or code-server terminal follows its own row. Hermes WebUI, Ayakaleaf and AstrBot have one copy per system, and each follows its own row under the default account's **Other apps**. While the gateway has no models available, a row that is off cannot be turned on. When you turn a row off, remove the account, or the system leaves the hub, the tools return to their own settings.
+
+If a computer with the client has also joined the hub, the client's switch is grey. Set the tools in this account's form in the panel instead.
 
 ## Default model
 

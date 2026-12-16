@@ -57,9 +57,18 @@ Each row on the left of **Module configuration** is an app, and selecting it ope
 | **CloudCLI**         | [CloudCLI](/en/deploy/cloudcli)             |
 | **Codeg**            | [Codeg](/en/deploy/codeg)                   |
 | **DeepSeek Harness** | [DeepSeek Harness](/en/deploy/dsh)          |
+| **CodeBuddy Code**   | [CodeBuddy Code](/en/deploy/codebuddy_code) |
+| **Kimi Code**        | [Kimi Code](/en/deploy/kimi_code)           |
 | **Claude Code**      | [Claude Code](/en/deploy/claude_code)       |
 | **Codex**            | [Codex](/en/deploy/codex)                   |
 | **OpenCode**         | [OpenCode](/en/deploy/opencode)             |
+| **Grok Build**       | [Grok Build](/en/deploy/grok_build)         |
+| **MiniMax Code**     | [MiniMax Code](/en/deploy/minimax_code)     |
+| **Qoder CLI**        | [Qoder CLI](/en/deploy/qoder_cli)           |
+| **Copilot CLI**      | [Copilot CLI](/en/deploy/copilot_cli)       |
+| **Gemini CLI**       | [Gemini CLI](/en/deploy/gemini_cli)         |
+| **pi**               | [pi](/en/deploy/pi)                         |
+| **Antigravity CLI**  | [Antigravity CLI](/en/deploy/agy)           |
 | **SiYuan**           | [SiYuan](/en/deploy/siyuan)                 |
 | **Containers**       | [Containers](/en/deploy/containers)         |
 | **Hermes WebUI**     | [Hermes WebUI](/en/deploy/hermes_webui)     |

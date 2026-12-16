@@ -8,20 +8,31 @@ The Android app is the phone client of Neutrino Hub. With only your phone, you u
 
 <Facts editions="国际版,国内版" since="0.5.0" />
 
-Before you start, install the client on the phone and join the phone to a hub, as [Install the client](/en/access/install_client) and [Join a hub](/en/access/join) describe. The bar at the bottom of the screen holds the pages: **Hubs**, **Apps**, **Files**, **Terminals**, **Desktops** and **Settings**. Compared with a computer, the app lacks the **AI** page and the SSH for other programs.
+Before you start, install the client on the phone and join the phone to a hub, as [Install the client](/en/access/install_client) and [Join a hub](/en/access/join) describe. The bar at the bottom of the screen holds the pages: **Hubs**, **Apps**, **Files**, **Terminals**, **Desktops** and **Settings**. Compared with a computer, the app lacks the **AI** page and the **SSH** page.
 
 Connections stay open when you switch to another app. The notification **Connected to N hubs** keeps the connections running in the background.
 
 ## Hubs
 
-The **Hubs** page has one row per hub and shows its status as a computer does, such as **Connected · SakuraFrp**. When the phone moves between mobile data and Wi-Fi, the app reconnects immediately. The row also has these buttons:
+The **Hubs** page has one row per hub and shows its status as a computer does, such as **Connected · SakuraFrp**. When the phone moves between mobile data and Wi-Fi, the app reconnects immediately, also with the virtual network on. The row has these buttons, from left to right:
 
-- **Panel** opens the panel in the phone's browser. It appears only when the phone has the **Hub panel without the password** permission.
+- **Details** shows the connection, today's usage, the paths and the performance test, as in the [Desktop client](/en/access/desktop#details). **Export JSON** and **Export HTML** open the system's share sheet.
+- **Configure** picks the paths the app uses and whether the phone joins the hub's virtual network.
+- **Panel** opens the panel in the phone's browser and signs you in. It appears only when the phone has the **Hub panel without the password** permission.
 - **Leave** takes effect on the second press.
-- **Connect** appears only when the hub publishes NetBird or EasyTier. At the first connection, the system shows a permission dialog; select OK.
 
 ![Phone bottom bar and Hubs page, connected](/guide/en/access_android_07_joined.webp "The row shows the status")
 ![A row on the phone Hubs page with the Leave button marked in red](/guide/en/access_android_08_hub_row.webp "Leave takes two presses")
+
+When the hub publishes NetBird or EasyTier, the phone can join its virtual network:
+
+1. Select **Configure** on the row, turn on **Connect** under **Virtual network**, then select **Save**. Under **Paths** at the top of the dialog, you can turn off a path you do not want used; at least one stays on.
+
+   ![Configure dialog on the phone with the Connect switch marked in red](/guide/en/access_android_09_configure.webp)
+
+1. At the first connection, the system shows a connection request dialog; select **OK**. The virtual network line under the hub's row changes from **Not connected** to **Connected**. The phone's address and the engine's name follow it.
+
+   ![Phone Hubs page with the virtual network line showing Connected](/guide/en/access_android_10_overlay_on.webp)
 
 ## Apps
 
@@ -75,6 +86,16 @@ Turn on sharing on that system first, as [Remote desktop](/en/deploy/remote_desk
 
 ## Settings
 
-In the bottom bar, select **Settings**. Change **Language** and **Theme**, then select **Save**. **About** shows the phone's name, the app version and the bundled programs.
+In the bottom bar, select **Settings**. **About** shows the phone's name, the app version and the bundled programs. In the **Settings** card at the bottom, change **Language** and **Theme**, then select **Save**.
 
 ![Phone Settings page](/guide/en/access_android_20_settings.webp)
+
+The **Update** card updates the app:
+
+1. Select **Check for updates**. When a newer version exists, the button becomes **Update to** with that version, such as **Update to 0.7.2**. Select it.
+
+   ![Update card on the phone Settings page with the Update to button marked in red](/guide/en/access_android_34_update.webp)
+
+1. The app downloads the new version, checks it, and hands it to the system's installer. At the first update, the system asks you to allow Neutrino to install apps; allow it and go back. Then confirm the install in the system's dialog. Every hub you joined stays.
+
+   ![System install confirmation dialog](/guide/en/access_android_35_install_prompt.webp)

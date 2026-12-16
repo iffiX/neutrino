@@ -163,6 +163,6 @@ After you install Containers again, the containers and volumes return.
 
 While Ayakaleaf, Hermes WebUI or AstrBot is installed, uninstall it before you uninstall Containers. If you select **Uninstall** in that case, the tab lists the apps to uninstall first.
 
-![The Containers tab showing that Hermes WebUI and Ayakaleaf must be uninstalled first](/guide/en/deploy_containers_47_uninstall_refused.webp)
+![The Containers tab showing that Hermes WebUI, Ayakaleaf and AstrBot must be uninstalled first](/guide/en/deploy_containers_47_uninstall_refused.webp)
 
 If a container cannot run, see [Troubleshooting](/en/reference/troubleshooting).

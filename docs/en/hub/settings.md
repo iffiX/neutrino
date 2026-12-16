@@ -6,7 +6,7 @@ description: "Neutrino Hub backs up and restores its configuration, updates itse
 
 The **Settings** page is where you back up the configuration, update the hub and change the panel password.
 
-To open it, select **Settings** in the panel's sidebar.
+To open it, select **Settings** in the panel's sidebar. From top to bottom, the page holds **About**, **Update**, **Hub name**, **Language**, **Appearance**, **HTTPS**, **Panel password** and **Configuration archive**.
 
 ![The Settings page with Settings marked in the sidebar](/guide/en/hub_settings_01_page.webp)
 

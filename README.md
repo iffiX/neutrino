@@ -55,7 +55,7 @@ AI 工具更新快、配置多，有些默认源安装还慢。微子中枢点�
 
 | 用途 | 应用 |
 | --- | --- |
-| AI agent | [Claude Code](https://neutrinohub.net/deploy/claude_code)、[Codex](https://neutrinohub.net/deploy/codex)、[OpenCode](https://neutrinohub.net/deploy/opencode)、[DeepSeek Harness](https://neutrinohub.net/deploy/dsh) |
+| AI agent | [Claude Code](https://neutrinohub.net/deploy/claude_code)、[Codex](https://neutrinohub.net/deploy/codex)、[OpenCode](https://neutrinohub.net/deploy/opencode)、[DeepSeek Harness](https://neutrinohub.net/deploy/dsh)、[CodeBuddy Code](https://neutrinohub.net/deploy/codebuddy_code)、[Kimi Code](https://neutrinohub.net/deploy/kimi_code)、[Grok Build](https://neutrinohub.net/deploy/grok_build)、[MiniMax Code](https://neutrinohub.net/deploy/minimax_code)、[Qoder CLI](https://neutrinohub.net/deploy/qoder_cli)、[Copilot CLI](https://neutrinohub.net/deploy/copilot_cli)、[Gemini CLI](https://neutrinohub.net/deploy/gemini_cli)、[pi](https://neutrinohub.net/deploy/pi)、[Antigravity CLI](https://neutrinohub.net/deploy/agy) |
 | AI harness | [CloudCLI](https://neutrinohub.net/deploy/cloudcli)、[Codeg](https://neutrinohub.net/deploy/codeg) |
 | AI 助手 | [Hermes WebUI](https://neutrinohub.net/deploy/hermes_webui) |
 | AI 聊天机器人 | [AstrBot](https://neutrinohub.net/deploy/astrbot) |

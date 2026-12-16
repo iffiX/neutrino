@@ -62,7 +62,7 @@ nclient ssh config install
 added Include ~/.ssh/neutrino_config to ~/.ssh/config
 ```
 
-For how these tools connect, see [SSH connections](/en/access/ssh).
+The switch **SSH programs reach the machines** on the client's **SSH** page has the same effect. For how these tools connect, and how to reach a host outside the hub through this system as a jump host, see [SSH connections](/en/access/ssh).
 
 ## Share
 
@@ -75,6 +75,8 @@ To let someone else connect, have them install the computer client and join the 
 The person connecting can do anything this account can do, so give the **SSH** permission only to devices you trust.
 
 Each enabled account has its own host key, which the client fetches automatically. Deselecting an account deletes its host key, and selecting it again generates a new host key.
+
+From agent 0.7.2, ssh can go through this system to any host and port the system reaches, with `ssh -J` or `ProxyJump`.
 
 ## Settings
 

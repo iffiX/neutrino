@@ -55,7 +55,7 @@ AI tools change fast, take a lot of setup, and some install slowly from their de
 
 | Use | Apps |
 | --- | --- |
-| AI agents | [Claude Code](https://neutrinohub.net/en/deploy/claude_code), [Codex](https://neutrinohub.net/en/deploy/codex), [OpenCode](https://neutrinohub.net/en/deploy/opencode), [DeepSeek Harness](https://neutrinohub.net/en/deploy/dsh) |
+| AI agents | [Claude Code](https://neutrinohub.net/en/deploy/claude_code), [Codex](https://neutrinohub.net/en/deploy/codex), [OpenCode](https://neutrinohub.net/en/deploy/opencode), [DeepSeek Harness](https://neutrinohub.net/en/deploy/dsh), [CodeBuddy Code](https://neutrinohub.net/en/deploy/codebuddy_code), [Kimi Code](https://neutrinohub.net/en/deploy/kimi_code), [Grok Build](https://neutrinohub.net/en/deploy/grok_build), [MiniMax Code](https://neutrinohub.net/en/deploy/minimax_code), [Qoder CLI](https://neutrinohub.net/en/deploy/qoder_cli), [Copilot CLI](https://neutrinohub.net/en/deploy/copilot_cli), [Gemini CLI](https://neutrinohub.net/en/deploy/gemini_cli), [pi](https://neutrinohub.net/en/deploy/pi), [Antigravity CLI](https://neutrinohub.net/en/deploy/agy) |
 | AI harnesses | [CloudCLI](https://neutrinohub.net/en/deploy/cloudcli), [Codeg](https://neutrinohub.net/en/deploy/codeg) |
 | AI assistants | [Hermes WebUI](https://neutrinohub.net/en/deploy/hermes_webui) |
 | AI chat bots | [AstrBot](https://neutrinohub.net/en/deploy/astrbot) |

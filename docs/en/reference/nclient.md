@@ -11,20 +11,18 @@ Every command except `nclient gui` needs the client to be running. Otherwise the
 Each command level prints its help with `-h`, for example:
 
 ```bash
-nclient hub -h
+nclient settings -h
 ```
 
 ```text
-Usage: nclient hub <command> [arguments]
+Usage: nclient settings <command> [arguments]
 
-The hubs you joined.
+The client's own settings, the same as the Settings page.
 
-  list         each hub's connection and the way it is reached
-  join         join a hub with a link
-  leave        leave a hub
-  open         open the hub's panel in the browser, through a forward
+  show         every setting and its value
+  set          change one
 
-Example: nclient hub join "neutrino://…"
+Example: nclient settings set language zh-CN
 ```
 
 ## Global options
@@ -58,12 +56,16 @@ nclient hub list
 
 The connection methods are LAN, NetBird, EasyTier, SSH relay, Direct, SakuraFrp and OpenFrp.
 
-| Command                           | Effect                                                                                                            |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `nclient hub list`                | Lists each hub and its state                                                                                      |
-| `nclient hub join '<link>'`       | Joins with a link made by **New client link** in the panel. A link works one time and stays valid for 30 minutes  |
-| `nclient hub leave <hub> [--yes]` | Closes the forwards, unmounts the shares, leaves the virtual network and deletes the binding. Shows `[y/N]` first |
-| `nclient hub open <hub>`          | Opens the panel in the browser. This client needs the panel permission                                            |
+| Command                                                           | Effect                                                                                                                                                          |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nclient hub list`                                                | Lists each hub and its state                                                                                                                                    |
+| `nclient hub join '<link>'`                                       | Joins with a link made by **New client link** in the panel. A link works one time and stays valid for 30 minutes                                                |
+| `nclient hub leave <hub> [--yes]`                                 | Closes the forwards, unmounts the shares, leaves the virtual network and deletes the binding. Shows `[y/N]` first                                               |
+| `nclient hub open <hub>`                                          | Opens the panel in the browser. This client needs the panel permission                                                                                          |
+| `nclient hub show <hub>`                                          | Prints the hub's **Details**: the connection, today's usage by feature, each path's result, and the last test's summary                                         |
+| `nclient hub set <hub> --path <path>=on\|off`                     | Turns one path on or off, and repeats for more. The paths are `lan`, `direct`, `netbird`, `easytier`, `ssh_relay`, `sakurafrp` and `openfrp`; one stays on      |
+| `nclient hub set <hub> --auto-connect on\|off`                    | Turns **Connect at start** on or off. One hub at a time has it on                                                                                               |
+| `nclient hub test <hub> [--traffic 1\|10\|100] [--export <file>]` | Runs the performance test and prints the summary table. `--traffic` is the traffic per path in MB, 10 by default; `--export` writes the JSON report to the file |
 
 `<hub>` is the hub's name or its number in `nclient hub list`. For a wrong value, the command lists the hubs available:
 
@@ -143,16 +145,22 @@ nclient ssh list
 my-computer  lab 127.0.0.1:26261
 ```
 
-| Command                                                | Effect                                                                                                                |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `nclient ssh list`                                     | Lists systems, accounts and local addresses                                                                           |
-| `nclient ssh open [<account>@]<system> [-- <command>]` | Signs in to a system. With `--`, runs only that command and keeps its exit code                                       |
-| `nclient ssh config show`                              | Prints the path and content of `~/.ssh/neutrino_config`                                                               |
-| `nclient ssh config install`                           | Adds an `Include` line at the top of `~/.ssh/config`. After that, ssh, scp and VS Code can use `<system>.nt` directly |
-| `nclient ssh config uninstall`                         | Removes that `Include` line and keeps the configuration file of Neutrino Hub                                          |
-| `nclient ssh proxy`                                    | Called by `ProxyCommand` only                                                                                         |
+| Command                                                | Effect                                                                                                                                     |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `nclient ssh list`                                     | Lists systems, accounts and local addresses                                                                                                |
+| `nclient ssh open [<account>@]<system> [-- <command>]` | Signs in to a system. With `--`, runs only that command and keeps its exit code                                                            |
+| `nclient ssh config show`                              | Prints the path and content of `~/.ssh/neutrino_config`                                                                                    |
+| `nclient ssh config install`                           | Adds an `Include` line at the top of `~/.ssh/config`. After that, ssh, scp and VS Code can use `<system>.nt` directly                      |
+| `nclient ssh config uninstall`                         | Removes that `Include` line and keeps the configuration file of Neutrino Hub                                                               |
+| `nclient ssh proxy`                                    | Called by `ProxyCommand` only                                                                                                              |
+| `nclient ssh jump list`                                | Lists the jump hosts: the name, `[<account>@]<host>:<port>`, the system it goes through and the key file                                   |
+| `nclient ssh jump add <name> <host> --via <system>`    | Adds a jump host, as **Add** on the **SSH** page does. Takes `--port` (22 by default), `--account` and `--key`                             |
+| `nclient ssh jump edit <name>`                         | Changes only the options given: `--name`, `--host`, `--port`, `--via`, `--account` and `--key`. An empty `--account` or `--key` removes it |
+| `nclient ssh jump remove <name>`                       | Removes the jump host and its block                                                                                                        |
 
-[SSH connections](/en/access/ssh) shows how to connect with these programs.
+For example, `nclient ssh jump add server1 server1.example.org --via my-computer --account alice` adds the jump host `server1` and prints `saved server1`.
+
+[SSH connections](/en/access/ssh) shows how to connect with these programs and how jump hosts work.
 
 ## terminal: terminals
 
@@ -192,20 +200,10 @@ Linux 5.15.0-198-generic
 
 ## ai
 
-| Command           | Effect                                                                              |
-| ----------------- | ----------------------------------------------------------------------------------- |
-| `nclient ai show` | Shows which gateway claude, codex and gemini on this computer point at              |
-| `nclient ai set`  | Writes the hub's AI gateway into their configuration. Running it again refreshes it |
-
-```bash
-nclient ai show
-```
-
-```text
-claude  -  its own
-codex   -  its own
-gemini  -  its own
-```
+| Command           | Effect                                                                                                                  |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `nclient ai show` | Prints one line per AI tool: the gateway address it points at, and whether that is the hub's gateway or its own setting |
+| `nclient ai set`  | Writes the hub's AI gateway into each tool turned on in **Configure** on the **AI** page. Running it again refreshes it |
 
 A computer with the agent installed takes these settings from its system's page in the panel, and these two commands are not used there. See [AI gateway](/en/hub/ai_gateway). On such a computer, `nclient ai show` prints one more line: **This is a managed device: set its AI tools on the hub's panel, on its machine page.**
 
@@ -230,10 +228,17 @@ theme        system  system, dark, light
 ssh_include  off  on, off
 ```
 
-`nclient settings set <setting> <value>` changes one setting, for example `nclient settings set theme dark`. `ssh_include` is **SSH programs reach the machines** on the client's **Settings** page.
+`nclient settings set <setting> <value>` changes one setting, for example `nclient settings set theme dark`. `ssh_include` is **SSH programs reach the machines** on the client's **SSH** page.
+
+## update: client updates
+
+| Command                          | Effect                                                                                                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nclient update check`           | Reads the release sites for a newer client, and prints this client's version and the newer one                                                                |
+| `nclient update install [--yes]` | Downloads the newer client, checks it against `SHA256SUMS`, and hands it to the system's installer, which asks for administrator consent. Shows `[y/N]` first |
 
 ## Rights and confirmation
 
 A computer runs the client of one account at a time. While the client of another account runs on this computer, commands return `client_held`.
 
-Only `nclient hub leave` shows `[y/N]` first. Every other command runs immediately.
+Only `nclient hub leave` and `nclient update install` show `[y/N]` first. Every other command runs immediately.

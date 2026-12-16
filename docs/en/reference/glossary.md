@@ -8,18 +8,18 @@ Every term that the manual and the panel use is in the following tables, with it
 
 ## Basic terms
 
-| Chinese  | English interface          | Meaning                                                                                         |
-| -------- | -------------------------- | ----------------------------------------------------------------------------------------------- |
-| 中枢     | Hub                        | The main program, installed on a computer that stays on                                         |
-| 面板     | Panel                      | The hub's web management interface, where you install apps and manage devices                   |
-| 客户端   | Clients                    | The program on phones and laptops that opens apps                                               |
-| 被控端   | Agents                     | The program on a computer that runs apps, through which the hub manages that system             |
-| 模块     | Modules                    | The panel's name for apps                                                                       |
-| 系统页   | machine page               | Each system's own page, where you install apps                                                  |
-| 保险库   | vault                      | The encrypted file where the hub keeps keys and passwords                                       |
-| 虚拟网   | Virtual network            | A private network that NetBird or EasyTier builds                                               |
-| 运行账户 | Not shown in the interface | The system account that runs an app. Visitors also use this account                             |
-| 智能路由 | Not shown in the interface | The client feature that tries every route at the same time and uses the first one that connects |
+| Chinese  | English interface          | Meaning                                                                                                                   |
+| -------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 中枢     | Hub                        | The main program, installed on a computer that stays on                                                                   |
+| 面板     | Panel                      | The hub's web management interface, where you install apps and manage devices                                             |
+| 客户端   | Clients                    | The program on phones and laptops that opens apps                                                                         |
+| 被控端   | Agents                     | The program on a computer that runs apps, through which the hub manages that system                                       |
+| 模块     | Modules                    | The panel's name for apps                                                                                                 |
+| 系统页   | machine page               | Each system's own page, where you install apps                                                                            |
+| 保险库   | vault                      | The encrypted file where the hub keeps keys and passwords                                                                 |
+| 虚拟网   | Virtual network            | A private network that NetBird or EasyTier builds                                                                         |
+| 运行账户 | Not shown in the interface | The system account that runs an app. Visitors also use this account                                                       |
+| 智能路由 | Not shown in the interface | The client feature that tries every route at the same time and, among the first that connect, uses the one ranked highest |
 
 ## Install and credentials
 
@@ -79,15 +79,19 @@ Every term that the manual and the panel use is in the following tables, with it
 
 ## Devices and sharing
 
-| Chinese        | English interface   | Meaning                                                                                        |
-| -------------- | ------------------- | ---------------------------------------------------------------------------------------------- |
-| 用链接添加     | Add by link         | The button on the Agents page that generates a join link for a system                          |
-| 用 SSH 添加    | Add over SSH        | The button on the Agents page with which the hub installs the agent on a Linux system over SSH |
-| 新建客户端链接 | New client link     | The button on the Clients page. Each link joins one device and is valid for 30 minutes         |
-| 权限           | Permissions         | What a client can use, with one switch per permission                                          |
-| 默认权限       | Default permissions | The permissions of every client without permissions of its own                                 |
-| 应用分享       | App shares          | The feature that shares one app with a person who has no client                                |
-| 有效期         | Expires             | How long an app share lasts: 1 day, 7 days, 30 days, or until revoked                          |
-| 站点           | Site                | The website of the share page, which can also be a site you deploy yourself                    |
-| 撤销           | Revoke              | Ends an app share immediately                                                                  |
-| 转发           | forward             | A port the client opens on its own computer that connects to an entry on a system              |
+| Chinese        | English interface   | Meaning                                                                                            |
+| -------------- | ------------------- | -------------------------------------------------------------------------------------------------- |
+| 用链接添加     | Add by link         | The button on the Agents page that generates a join link for a system                              |
+| 用 SSH 添加    | Add over SSH        | The button on the Agents page with which the hub installs the agent on a Linux system over SSH     |
+| 新建客户端链接 | New client link     | The button on the Clients page. Each link joins one device and is valid for 30 minutes             |
+| 权限           | Permissions         | What a client can use, with one switch per permission                                              |
+| 默认权限       | Default permissions | The permissions of every client without permissions of its own                                     |
+| 应用分享       | App shares          | The feature that shares one app with a person who has no client                                    |
+| 有效期         | Expires             | How long an app share lasts: 1 day, 7 days, 30 days, or until revoked                              |
+| 站点           | Site                | The website of the share page, which can also be a site you deploy yourself                        |
+| 撤销           | Revoke              | Ends an app share immediately                                                                      |
+| 转发           | forward             | A port the client opens on its own computer that connects to an entry on a system                  |
+| 通路           | Paths               | One way the client reaches the hub, switched on or off in the hub row's **Configure**              |
+| 详情           | Details             | A hub's page in the client, with the connection, today's usage, the paths and the performance test |
+| 性能测试       | Performance test    | Measures the speed and round trips of each path in turn; the results export as JSON or HTML        |
+| 跳转主机       | Jump hosts          | An SSH host outside the hub that a computer reaches through one of its systems with SSH            |

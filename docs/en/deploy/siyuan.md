@@ -50,7 +50,7 @@ SiYuan runs as the system's default account, so the install needs no account cho
 
 Before you start, join your phone or computer to the hub, as [Join the hub](/en/access/join) describes.
 
-In the client, open the **Apps** page and find the **SiYuan (lab)** row, where the name in parentheses is the account. Select **Use**, and the row shows the buttons **Stop**, **Configure** and **Open**. Select **Open**.
+In the client, open the **Apps** page and find the **SiYuan (lab)** row, where the name in parentheses is the account. Select **Use**, and the row shows the buttons **Configure**, **Open** and **Stop**. Select **Open**.
 
 ![The client's Apps page with the Use button marked in red](/guide/en/deploy_siyuan_40_client_use.webp "Select Use")
 ![The row with a local address, and the Open button marked in red](/guide/en/deploy_siyuan_41_client_open.webp "Select Open")
@@ -86,7 +86,7 @@ To share only some notes, add another account on this system and keep only the n
 
 The SiYuan here and the desktop edition on your computer keep separate notes, so import your existing notes by hand.
 
-The AI settings gain a provider automatically, which uses models from the [AI gateway](/en/hub/ai_gateway), and the visitor can use it too. When the accounts or providers of the gateway change, SiYuan restarts one time for every account.
+Edit this account and turn on the **SiYuan** row on the **Other apps** tab of **AI tools use the hub's gateway**. SiYuan's AI settings then gain a provider. It uses models from the [AI gateway](/en/hub/ai_gateway), and the visitor can use it too. Turning the row off removes that provider, and the providers you added stay. When the accounts or providers of the gateway change, SiYuan restarts one time for every account.
 
 ## Settings
 

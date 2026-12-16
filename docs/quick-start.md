@@ -137,10 +137,10 @@ CloudCLI 通过中枢的 AI 网关使用模型，所以你不用在电脑上安�
    ![API 令牌的选择框展开，刚保存的令牌标红](/guide/zh/hub_ai_gateway_04_provider_token.webp "选择刚保存的令牌")
    ![填好的提供方表单，保存提供方按钮标红](/guide/zh/hub_ai_gateway_05_provider_form.webp "按 保存提供方")
 
-1. 列表会多出一行。按 **应用提供方**，改动这时才生效。几秒后刷新页面，页面最上面的 **活动** 显示 **正在服务 2 个模型**，这一步就完成了。
+1. 列表会多出一行。按 **应用提供方**，改动这时才生效。几秒后刷新页面，页面最上面的 **活动** 里，**正在服务** 后面出现 **deepseek 2**，这一步就完成了。
 
    ![提供方列表和黄色提示，应用提供方按钮标红](/guide/zh/hub_ai_gateway_06_provider_list.webp "按 应用提供方")
-   ![活动一栏显示正在服务 2 个模型](/guide/zh/hub_ai_gateway_09_page_serving.webp "显示 正在服务 2 个模型")
+   ![活动一栏显示正在服务的模型，其中 deepseek 2 个](/guide/zh/hub_ai_gateway_09_page_serving.webp "正在服务 后面有 deepseek 2")
 
 ## 第三步：在面板上安装 CloudCLI
 
@@ -149,7 +149,7 @@ CloudCLI 通过中枢的 AI 网关使用模型，所以你不用在电脑上安�
    ![左侧栏下半部分，这台电脑的名字标红](/guide/zh/deploy_on_a_machine_01_sidebar.webp "按这台电脑的名字")
    ![系统页面，账户那一行的编辑按钮标红](/guide/zh/hub_ai_gateway_19_account_edit.webp "按 编辑")
 
-1. 打开 **AI 工具使用中枢网关**，然后按 **保存**。
+1. 在 **AI 工具使用中枢网关** 的 **Coding agent** 标签里，打开 **Claude Code** 这一行的开关，然后按 **保存**。CloudCLI 里的 Claude Code 跟随这一行。
 
    ![账户表单，AI 工具使用中枢网关开关标红](/guide/zh/hub_ai_gateway_13_account_switch.webp "打开开关，按 保存")
 
@@ -171,9 +171,7 @@ CloudCLI 通过中枢的 AI 网关使用模型，所以你不用在电脑上安�
 
 1. 用手机的相机或微信扫码，下载并安装 App。
 
-   | 国内版                                       | 国际版                                           |
-   | -------------------------------------------- | ------------------------------------------------ |
-   | ![国内版下载页的二维码](/home/qr_app_cn.svg) | ![国际版下载页的二维码](/home/qr_app_global.svg) |
+   ![安卓客户端下载页的二维码](/home/qr_app.svg)
 
 1. 回到电脑上的面板，在左侧栏点 **客户端**，再按 **新建客户端链接**。在 **名称** 里填写“我的手机”，再按 **生成链接**。
 

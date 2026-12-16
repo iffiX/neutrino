@@ -72,13 +72,6 @@
 
 /* Phone pictures stay phone-sized. */
 .vp-doc img[src*="/access_android_"],
-.vp-doc img[src*="/access_install_client_01_release_page"],
-.vp-doc img[src*="/access_install_client_02_downloaded"],
-.vp-doc img[src*="/access_install_client_03_blocked"],
-.vp-doc img[src*="/access_install_client_04_allow_source"],
-.vp-doc img[src*="/access_install_client_05_install"],
-.vp-doc img[src*="/access_install_client_06_installed"],
-.vp-doc img[src*="/access_install_client_07_first_open"],
 .vp-doc img[src*="_phone."] {
   max-width: 300px;
 }

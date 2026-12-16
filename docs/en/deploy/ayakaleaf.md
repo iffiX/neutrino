@@ -55,7 +55,7 @@ Ayakaleaf runs in [Containers](/en/deploy/containers), with one instance per sys
 
 Join your phone or computer to the hub first, as [Join the hub](/en/access/join) describes.
 
-1. In the client, open the **Apps** page and find the **Ayakaleaf** row. Select **Use**, and the row shows the buttons **Stop**, **Configure** and **Open**. Select **Open**.
+1. In the client, open the **Apps** page and find the **Ayakaleaf** row. Select **Use**, and the row shows the buttons **Configure**, **Open** and **Stop**. Select **Open**.
 
    ![The client's Apps page with the Use button marked in red](/guide/en/deploy_ayakaleaf_40_client_use.webp "Select Use")
    ![The row with a local address, and the Open button marked in red](/guide/en/deploy_ayakaleaf_41_client_open.webp "Select Open")
@@ -123,17 +123,16 @@ The Git sync feature of Ayakaleaf is unavailable.
 
 ## Settings
 
-Apart from the version, the following settings can stay at their defaults. To change them, select **Configure** on the tab.
+The Ayakaleaf tab has no **Configure** button. Apart from the version, the following settings can stay at their defaults.
 
 ![The Ayakaleaf configuration with the AI model field](/guide/en/deploy_ayakaleaf_47_config.webp)
 
-| Setting                                  | Where                       | What it does                                                                                                                                                          |
-| ---------------------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **AI model**                             | **Configure** on the tab    | The model the AI assistant in the editor uses; set up the [AI gateway](/en/hub/ai_gateway) and turn on the default account's **AI tools use the hub's gateway** first |
-| **Apply Ayakaleaf**                      | **Configure** on the tab    | Saves the settings; Ayakaleaf restarts, and open editors connect again                                                                                                |
-| **Update**, **Install another version…** | Under the status on the tab | Changes the version; the steps are in [Change version](/en/deploy/on_a_machine#change-the-version)                                                                    |
+| Setting                                  | Where                                                                                  | What it does                                                                                                                                                   |
+| ---------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The **Ayakaleaf** row and its **Model**  | **Other apps** under **AI tools use the hub's gateway**, in the default account's form | Whether the AI assistant in the editor uses the [AI gateway](/en/hub/ai_gateway), and which model; a change restarts Ayakaleaf, and open editors connect again |
+| **Update**, **Install another version…** | Under the status on the tab                                                            | Changes the version; the steps are in [Change version](/en/deploy/on_a_machine#change-the-version)                                                             |
 
-Ayakaleaf follows the default account's **AI tools use the hub's gateway** switch. When the switch is off, Ayakaleaf stops using the AI gateway and restarts; the **AI model** chosen here stays and is used again when the switch is on.
+The **Ayakaleaf** row appears under **Other apps** after you select **Install**. When the row is off, Ayakaleaf stops using the AI gateway and restarts. The **Model** picked on the row stays and is used again when the row is on.
 
 Ayakaleaf only upgrades, because an older version can fail to read data that a newer version migrated. In the **Install another version…** list, versions older than the installed one are grey and cannot be selected.
 

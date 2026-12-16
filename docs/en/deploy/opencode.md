@@ -53,9 +53,9 @@ Before you start, you need a terminal for this account on this system. You can o
 
 SSH connections through Neutrino work the same way, such as `nclient ssh` and Remote-SSH in VS Code. A new SSH session puts the selected programs first on the PATH. Selecting or clearing an account leaves open SSH sessions connected, and those sessions keep their old PATH.
 
-To make OpenCode use the hub's AI gateway, edit this account under **Available accounts** on the system page. Turn on **AI tools use the hub's gateway** and select **Save**, following [AI gateway](/en/hub/ai_gateway#systems-joined-to-the-hub). The account row on the OpenCode tab then shows **Uses the hub's AI gateway**, or **Uses its own settings** while the switch is off. The switch is outside the OpenCode tab, and a change to it takes effect without **Apply OpenCode**.
+To make OpenCode use the hub's AI gateway, edit this account under **Available accounts** on the system page. Under **AI tools use the hub's gateway**, on the **Coding agent** tab, turn on the **OpenCode** row and pick a **Model** if you want another. Then select **Save**, following [AI gateway](/en/hub/ai_gateway#systems-joined-to-the-hub). The account row on the OpenCode tab then shows **Uses the hub's AI gateway**, or **Uses its own settings** while the row is off. The switch is outside the OpenCode tab, and a change to it takes effect without **Apply OpenCode**.
 
-With the switch on, the account's `~/.config/opencode/opencode.json` gains the provider `neutrino`, which OpenCode lists as **Neutrino Hub**. The providers and settings already in the file stay. If the file names no `model`, the agent sets it to `neutrino/<model>`, so OpenCode starts on the hub's model. Here `<model>` is the model this account uses through the AI gateway. A `model` the file already names stays as it is, and OpenCode starts on that model. In that case, type `/models` in the input box and choose a model under **Neutrino Hub**. When you turn the switch off, the file goes back to what it was before you turned it on.
+With the row on, the account's `~/.config/opencode/opencode.json` gains the provider `neutrino`, which OpenCode lists as **Neutrino Hub**. The providers and settings already in the file stay. If the file names no `model`, the agent sets it to `neutrino/<model>`, so OpenCode starts on the hub's model. Here `<model>` is the model picked on the row, or the gateway's default model for **Gateway default**. A `model` the file already names stays as it is, and OpenCode starts on that model. In that case, type `/models` in the input box and choose a model under **Neutrino Hub**. When you turn the row off, the file goes back to what it was before you turned it on.
 
 ## Share
 
@@ -65,22 +65,22 @@ This module installs only the command-line program, and the panel has no OpenCod
 
 OpenCode running in a terminal can do anything this account can do, including reading and writing every file of this account.
 
-The hub manages the version, as [Change the version](/en/deploy/on_a_machine#change-the-version) describes. The module's copy of OpenCode checks for no new version and shows no upgrade notice. `opencode upgrade` and `/update` leave the module's copy unchanged, since it belongs to root.
+The hub manages the version, as [Change the version](/en/deploy/on_a_machine#change-the-version) describes. **Automatic update** on the tab is on by default, so the hub moves the module to the publisher's newest version; see [Automatic update](/en/deploy/on_a_machine#automatic-update). The module's copy of OpenCode checks for no new version and shows no upgrade notice. `opencode upgrade` and `/update` leave the module's copy unchanged, since it belongs to root.
 
 The OpenCode tab carries **Upgrade only**, and its version list holds 2.x alone. After an upgrade from 1.x to 2, the old sessions are all there. The account's session data no longer works with 1.x, so an older version cannot be installed again.
 
 On Windows, Windows searches the system PATH before the user PATH. So if another copy of OpenCode is on the system PATH, this account runs that copy. To make this account use the module's copy, uninstall the other copy, or remove its folder from the system PATH.
 
-OpenCode accepts comments in `opencode.json`, but the agent edits that file with cc-switch, which cannot read a file that holds comments. With comments in the file, turning on **AI tools use the hub's gateway** fails, and the account row shows the cause. Remove the comments, then turn the switch off and on again.
+OpenCode accepts comments in `opencode.json`, but the agent edits that file with cc-switch, which cannot read a file that holds comments. With comments in the file, turning on the **OpenCode** row fails, and the account row shows the cause. Remove the comments, then turn the row off and on again.
 
 ## Settings
 
 The following settings can stay at their defaults:
 
-| Setting                            | Where                                         | What it does                                                                                                                 |
-| ---------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| **Enabled accounts**               | **Configure** on the OpenCode tab             | The selected accounts use the OpenCode the module installed                                                                  |
-| **AI tools use the hub's gateway** | The account form under **Available accounts** | Makes this account's OpenCode use the [AI gateway](/en/hub/ai_gateway); the account row on the OpenCode tab shows the result |
+| Setting                                            | Where                                         | What it does                                                                                                                 |
+| -------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Enabled accounts**                               | **Configure** on the OpenCode tab             | The selected accounts use the OpenCode the module installed                                                                  |
+| **OpenCode** in **AI tools use the hub's gateway** | The account form under **Available accounts** | Makes this account's OpenCode use the [AI gateway](/en/hub/ai_gateway); the account row on the OpenCode tab shows the result |
 
 After an account is enabled, the agent makes its shell find the module's copy first, with these changes on each system:
 
@@ -99,7 +99,7 @@ The startup file that gets the line depends on the login shell of this account:
 | fish         | `~/.config/fish/config.fish`, where the line loads `env.fish` next to `env.sh`                             |
 | Other shells | `~/.profile`                                                                                               |
 
-When you clear this account, the agent removes the program folder of OpenCode from `env.sh`, and on Windows, from the user PATH. The Codex and Claude Code modules use the same `env.sh` and the same line. When none of the three modules has this account selected, the agent deletes the line and `env.sh`. The startup files of the account then return to their original state.
+When you clear this account, the agent removes the program folder of OpenCode from `env.sh`, and on Windows, from the user PATH. The Codex and Claude Code modules and the other command-line programs use the same `env.sh` and the same line. When none of these modules has this account selected, the agent deletes the line and `env.sh`. The startup files of the account then return to their original state.
 
 ## Uninstall
 

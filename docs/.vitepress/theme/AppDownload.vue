@@ -1,18 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { withBase } from "vitepress";
-import { SITES, VERSION } from "./home_content";
+import { SITES, VERSION, fastestSite } from "./home_content";
 
 const place = ref("other");
 const site = ref(SITES[0]);
 const copied = ref(false);
 
 const file = computed(
-  () =>
-    `${site.value.files}neutrino-client-${VERSION}-android${site.value.suffix}.apk`,
+  () => `${site.value.files}neutrino-client-${VERSION}-android.apk`,
 );
 
-onMounted(() => {
+onMounted(async () => {
   const agent = navigator.userAgent;
   if (/MicroMessenger/i.test(agent)) {
     place.value = "wechat";
@@ -21,8 +20,8 @@ onMounted(() => {
   } else if (/Android/i.test(agent)) {
     place.value = "android";
   }
-  const wanted = new URLSearchParams(window.location.search).get("site");
-  site.value = SITES.find((item) => item.id === wanted) ?? SITES[0];
+  const fastest = await fastestSite();
+  site.value = SITES.find((item) => item.id === fastest) ?? SITES[0];
 });
 
 async function copy(): Promise<void> {
@@ -51,7 +50,7 @@ async function copy(): Promise<void> {
     </template>
     <template v-else>
       <h1>微子·中枢安卓客户端</h1>
-      <p class="app-note">{{ site.label }} {{ VERSION }}</p>
+      <p class="app-note">{{ VERSION }}</p>
       <a class="app-button" :href="file">下载</a>
       <p class="app-note">下载后打开文件。手机提示时，允许安装。</p>
     </template>

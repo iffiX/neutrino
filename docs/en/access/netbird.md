@@ -69,12 +69,12 @@ Each status means:
 
 The client receives the setup key from the hub, so you enter no key on the client.
 
-Open the client's **Hubs** page and select **Connect** in the NetBird row. On Android, the system shows a permission dialog at the first connection; select OK. The connection works when the row shows **Connected** and an address. Then turn off Wi-Fi and try again over mobile data, and the hub row shows **Connected · NetBird**.
+Open the client's **Hubs** page; the virtual network line under the hub row shows NetBird as **Not connected**. Select **Configure** on the row, turn on **Connect** under **Virtual network**, then select **Save**. On Android, the system shows a connection request dialog at the first connection; select **OK**. The connection works when the line shows **Connected** and an address. Then turn off Wi-Fi and try again over mobile data, and the hub row shows **Connected · NetBird**.
 
 ![NetBird not connected under the hub row, Connect button marked in red](/guide/en/access_netbird_08_client_connect.webp "Select Connect")
 ![The row shows NetBird connected and an address](/guide/en/access_netbird_09_client_connected.webp "Connected appears")
 
-To switch the client to another virtual network, wait until the row shows **Not connected**.
+To switch the client to EasyTier, turn off **Connect** in **Configure** and save, then pick EasyTier after the line shows **Not connected**.
 
 ## Maintenance
 

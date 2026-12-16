@@ -38,7 +38,7 @@ Changing the mode can cut the network connection, so work at this computer:
 
 1. On this computer, run `nhub open` to open the panel. A panel opened this way bypasses the network interfaces, so a change to them leaves it connected.
 
-1. In the **Mode** section, select the card you want. An apply bar appears, with a yellow notice that describes the effect of the change. Read the notice before you continue. The change is not in effect yet, and **Reset** undoes it.
+1. In the **Mode** section, select the card you want. An apply bar appears, which states on its left what the apply does. Router adds a yellow notice: the hub takes over the interfaces, the addresses are assigned again, and the network can drop. Read the notice before you continue. The change is not in effect yet, and **Reset** undoes it.
 
    ![The apply bar after selecting Side gateway, with Apply mode marked](/guide/en/hub_network_03_side_gateway.webp "Select Side gateway")
    ![The yellow notice after selecting Router, with Apply mode marked](/guide/en/hub_network_04_router.webp "Select Router; the yellow notice describes the effect")

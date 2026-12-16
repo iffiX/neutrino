@@ -486,9 +486,25 @@ The npm install failed, and the message shows why. Fix the cause, then select **
 
 npm failed to install DeepSeek Harness for this account, or the system ran out of memory during the install; the reason follows. Fix the cause or free memory, then select **Apply DeepSeek Harness** again.
 
+### `grok_build_npm_install_failed`, `grok_build_install_out_of_memory`
+
+npm failed to install Grok Build for this account, or the system ran out of memory during the install; the reason follows. Fix the cause or free memory, then select the same button again.
+
+### `minimax_code_npm_install_failed`, `minimax_code_install_out_of_memory`
+
+npm could not install MiniMax Code for this account, or memory ran out. Fix the cause that follows the code or free memory, then select the same button again.
+
+### `qoder_cli_npm_install_failed`, `qoder_cli_install_out_of_memory`
+
+The npm install of Qoder CLI for this account failed or ran out of memory. Deal with the reason shown, then select the same button again.
+
+### `codebuddy_code_npm_install_failed`, `codebuddy_code_install_out_of_memory`
+
+Installing CodeBuddy Code for this account with npm failed, or used up the memory. Fix the cause or free memory, then select **Apply CodeBuddy Code**.
+
 ### `dsh_gateway_failed`
 
-The agent could not change the gateway settings in this account's `~/.dsh`; the reason follows. Fix the cause, then turn **AI tools use the hub's gateway** off and on again.
+The agent could not change the gateway settings in this account's `~/.dsh`; the reason follows. Fix the cause, then edit this account. Under **AI tools use the hub's gateway**, on the **Coding agent** tab, turn the DeepSeek Harness row off and on again, and select **Save**.
 
 ### `cloudcli_native_module_failed`
 
@@ -502,7 +518,7 @@ The npm install ran out of memory. Close other programs to free memory, then sel
 
 This CloudCLI already has an administrator with a different password. After a hub reset or reinstall, CloudCLI uses a new database automatically and keeps the old files.
 
-### `cloudcli_port_taken`, `code_server_port_taken`, `codeg_port_taken`, `siyuan_port_taken`
+### `cloudcli_port_taken`, `code_server_port_taken`, `codeg_port_taken`, `siyuan_port_taken`, `codebuddy_code_port_taken`
 
 The page shows that the port **is taken**, because another program uses it. Stop that program, then try again.
 
@@ -684,7 +700,7 @@ A price is a number from 0 to 10000 with at most 6 decimals, and the input and o
 
 ### `switch_failed`
 
-cc-switch cannot point the tools at the gateway. Fix the cause that follows the code, then turn the switch off and on again.
+cc-switch cannot point a tool at the gateway; the tools that failed and the reason follow the code. Fix the cause, then turn that tool's row off and on again.
 
 ### `no_exit_hub`
 
@@ -847,6 +863,32 @@ The permission was not allowed on the phone, or it was revoked in the system set
 ### Stays on Connecting… and shows that this machine is registered with the console
 
 The EasyTier console has not attached this device to a network yet. In the console, attach it to the hub's network.
+
+## Client: a hub's configuration and details
+
+### `overlay_auto_connect_other`
+
+Another hub already has **Connect at start** on, and only one hub can have it at a time. Turn it off in that hub's **Configure** first, then turn it on here.
+
+### `path_last`
+
+Every switch under **Paths** is off. Leave at least one path on, then select **Save**.
+
+### `config_unwritable`
+
+The client could not write its settings file; the reason follows. Fix the cause, such as a full disk, then select **Save** again.
+
+### `bench_busy`
+
+The hub is running another client's performance test, and it runs one at a time. Wait a moment, then select **Start test** again.
+
+### `test_missing`
+
+This hub has no finished performance test, so there is no report to export. Select **Start test** and let it finish.
+
+### `export_failed`
+
+The report could not be saved where you chose; the reason follows. Pick a folder you can write to, then export again.
 
 ## Client: the program itself
 
@@ -1040,11 +1082,15 @@ That system stopped sharing. Turn sharing on in its **Remote desktop** tab.
 
 ### `rdp_nobody_seated`
 
-Nobody is signed in at the screen. Sign in to the desktop on that computer.
+Nobody is signed in at the screen. Sign in to the desktop on that computer. A Linux system with nobody signed in shares its login screen instead, and you sign in there after you connect.
 
 ### `rdp_screen_not_allowed`
 
-Wayland has not allowed screen sharing yet. Allow it one time at the screen.
+The Wayland desktop of this Linux system has not allowed screen sharing yet. Allow it one time at the screen.
+
+### RustDesk shows `Login screen using Wayland is not supported`
+
+The login screen of this Linux system runs on Wayland, and the system has no connected display that is on, so RustDesk reads no picture. Connect a monitor or an HDMI dummy plug to it, then select **Connect** again. You can also sign in to the desktop at that computer first.
 
 ### `rdp_permissions_needed`
 
@@ -1061,6 +1107,50 @@ The viewer failed to start. Fix the cause that follows the code. If it still fai
 ### `rdp_no_address`
 
 That system published no address to connect to. On its **Remote desktop** tab, select **Apply remote desktop** again.
+
+## Client: the SSH page
+
+### `ssh_jump_invalid`
+
+One field of the jump host is wrong, and the message names it. A name uses letters, digits, dots, hyphens and underscores, and does not end in `.nt`. The host and the account hold no space, quote or @. The port is 1 to 65535. Correct the field, then select **Save**.
+
+### `ssh_jump_name_taken`
+
+Another jump host has this name. Choose a different name.
+
+### `ssh_jump_unknown`
+
+The jump host you are editing was deleted, for example in another window or with `nclient`. Select **Add** to add it again.
+
+### `ssh_jump_via_unknown`
+
+No connected hub lists the system chosen under **Via**. Wait until that hub connects, or choose another system with SSH under **Via**.
+
+## Client: the Settings page
+
+### `update_not_packaged`
+
+This client was not installed from a release package, for example it runs from the source, so it checks for no update. Install a released client, as [Install the client](/en/access/install_client) describes.
+
+### `download_failed`
+
+No release site served the file named after the code, such as `latest.json` or the package. Check this computer's network, then select **Check for updates** later.
+
+### `update_no_package`
+
+The newest release holds no client package for this system and architecture. Keep using the current version.
+
+### `update_declined`
+
+The administrator's consent was refused, and nothing was installed. Select **Update to** again and approve the system's prompt.
+
+### `update_install_failed`
+
+The system's installer ended with an error; its exit code follows. Select **Update to** again. If it still fails, install the new client by hand.
+
+### `update_pkexec_missing`
+
+This Linux computer has no pkexec, which a client update goes through. Install pkexec with the system's package manager, or install the new client by hand.
 
 ## The agent's system
 

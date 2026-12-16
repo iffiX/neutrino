@@ -23,7 +23,7 @@ Find the row of your system. The last three columns show the package type to dow
 
 Linux packages require glibc 2.34 or later. The RHEL 9 family must have EPEL enabled first, and the install script enables it automatically; Fedora skips this step. On Linux, the client needs a desktop session to run.
 
-The Windows build is x86-64 only, and RustDesk and cc-switch have no ARM64 build either.
+The Windows build is x86-64 only, because RustDesk has no ARM64 build for Windows.
 
 When hub setup finishes, an agent is also installed on the same system, on Arch as well.
 
@@ -60,31 +60,40 @@ The editions each mode supports are in [Network shapes: server, router, side gat
 
 An app that a system cannot run appears grey in the **Add module** dialog.
 
-| App              | Linux                                    | Windows                     | macOS                 | Other requirements                                                                 |
-| ---------------- | ---------------------------------------- | --------------------------- | --------------------- | ---------------------------------------------------------------------------------- |
-| Remote desktop   | Yes                                      | Yes                         | Yes                   | Included with the agent                                                            |
-| File share       | Debian, RHEL and Arch families           | Built into the system       | Built into the system | On Linux, the system's Samba 4.15 or later                                         |
-| Terminal         | Yes                                      | Yes                         | Yes                   | Included with the agent                                                            |
-| SSH server       | amd64, arm64                             | amd64                       | Apple silicon, Intel  | Included with the agent                                                            |
-| VS Code          | amd64, arm64                             | amd64                       | Apple silicon, Intel  | You must accept Microsoft's terms first                                            |
-| code-server      | amd64, arm64                             | None                        | Apple silicon, Intel  |                                                                                    |
-| Gitea            | amd64, arm64                             | amd64                       | Apple silicon, Intel  | On Windows and macOS, you install git 2.0 or later yourself                        |
-| CloudCLI         | amd64, arm64                             | amd64                       | Apple silicon, Intel  | Includes Claude Code. Turning on **AI tools use the hub's gateway** is recommended |
-| Codeg            | amd64, arm64                             | amd64                       | Apple silicon, Intel  |                                                                                    |
-| DeepSeek Harness | amd64, arm64                             | amd64, arm64                | Apple silicon, Intel  | macOS 13.5 or later                                                                |
-| Hermes WebUI     | Every system that can run **Containers** | amd64                       | Apple silicon, Intel  | Requires **Containers**, with 1 GiB of memory recommended                          |
-| Ayakaleaf        | Every system that can run **Containers** | amd64                       | Apple silicon, Intel  | Requires **Containers**, with 3 GiB of memory recommended                          |
-| AstrBot          | Every system that can run **Containers** | amd64                       | Apple silicon, Intel  | Requires **Containers**, with 1 GiB of memory recommended                          |
-| SiYuan           | amd64, arm64                             | amd64                       | Apple silicon, Intel  |                                                                                    |
-| Claude Code      | amd64, arm64                             | amd64, arm64                | Apple silicon, Intel  | A regular program that runs in a terminal                                          |
-| Codex            | amd64, arm64                             | amd64, arm64                | Apple silicon, Intel  | A regular program that runs in a terminal                                          |
-| OpenCode         | amd64, arm64                             | amd64, arm64                | Apple silicon, Intel  | A regular program that runs in a terminal                                          |
-| Ollama           | amd64, arm64                             | amd64                       | Apple silicon, Intel  | On Linux the system's zstd is installed automatically; macOS 14 or later           |
-| ComfyUI          | amd64, arm64                             | amd64                       | Apple silicon         | macOS 14 or later                                                                  |
-| Containers       | Debian, RHEL and Arch families           | amd64, build 19041 or later | 13 or later           | On Linux, the system's Podman 3.4 or later                                         |
+| App              | Linux                                    | Windows                     | macOS                 | Other requirements                                                                                        |
+| ---------------- | ---------------------------------------- | --------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------- |
+| Remote desktop   | Yes                                      | Yes                         | Yes                   | Included with the agent                                                                                   |
+| File share       | Debian, RHEL and Arch families           | Built into the system       | Built into the system | On Linux, the system's Samba 4.15 or later                                                                |
+| Terminal         | Yes                                      | Yes                         | Yes                   | Included with the agent                                                                                   |
+| SSH server       | amd64, arm64                             | amd64                       | Apple silicon, Intel  | Included with the agent                                                                                   |
+| VS Code          | amd64, arm64                             | amd64                       | Apple silicon, Intel  | You must accept Microsoft's terms first                                                                   |
+| code-server      | amd64, arm64                             | None                        | Apple silicon, Intel  |                                                                                                           |
+| Gitea            | amd64, arm64                             | amd64                       | Apple silicon, Intel  | On Windows and macOS, you install git 2.0 or later yourself                                               |
+| CloudCLI         | amd64, arm64                             | amd64                       | Apple silicon, Intel  | Includes Claude Code. Turning on the Claude Code row in **AI tools use the hub's gateway** is recommended |
+| Codeg            | amd64, arm64                             | amd64                       | Apple silicon, Intel  |                                                                                                           |
+| DeepSeek Harness | amd64, arm64                             | amd64, arm64                | Apple silicon, Intel  | macOS 13.5 or later                                                                                       |
+| CodeBuddy Code   | amd64, arm64                             | amd64, arm64                | Apple silicon, Intel  | macOS 13.5 or later                                                                                       |
+| Kimi Code        | amd64, arm64                             | amd64, arm64                | Apple silicon, Intel  |                                                                                                           |
+| Hermes WebUI     | Every system that can run **Containers** | amd64                       | Apple silicon, Intel  | Requires **Containers**, with 1 GiB of memory recommended                                                 |
+| Ayakaleaf        | Every system that can run **Containers** | amd64                       | Apple silicon, Intel  | Requires **Containers**, with 3 GiB of memory recommended                                                 |
+| AstrBot          | Every system that can run **Containers** | amd64                       | Apple silicon, Intel  | Requires **Containers**, with 1 GiB of memory recommended                                                 |
+| SiYuan           | amd64, arm64                             | amd64                       | Apple silicon, Intel  |                                                                                                           |
+| Claude Code      | amd64, arm64                             | amd64, arm64                | Apple silicon, Intel  | A regular program that runs in a terminal                                                                 |
+| Codex            | amd64, arm64                             | amd64, arm64                | Apple silicon, Intel  | A regular program that runs in a terminal                                                                 |
+| OpenCode         | amd64, arm64                             | amd64, arm64                | Apple silicon, Intel  | A regular program that runs in a terminal                                                                 |
+| Grok Build       | amd64, arm64                             | amd64, arm64                | Apple silicon, Intel  | A regular program that runs in a terminal; macOS 13.5 or later                                            |
+| MiniMax Code     | amd64, arm64                             | amd64, arm64                | Apple silicon, Intel  | A regular program that runs in a terminal; macOS 13.5 or later                                            |
+| Qoder CLI        | amd64, arm64                             | amd64, arm64                | Apple silicon, Intel  | A regular program that runs in a terminal; macOS 13.5 or later                                            |
+| Copilot CLI      | amd64, arm64                             | amd64, arm64                | Apple silicon, Intel  | A regular program that runs in a terminal                                                                 |
+| Gemini CLI       | amd64, arm64                             | amd64, arm64                | Apple silicon, Intel  | A regular program that runs in a terminal; macOS 13.5 or later                                            |
+| pi               | amd64, arm64                             | amd64, arm64                | Apple silicon, Intel  | A regular program that runs in a terminal                                                                 |
+| Antigravity CLI  | amd64, arm64                             | amd64, arm64                | Apple silicon, Intel  | A regular program that runs in a terminal                                                                 |
+| Ollama           | amd64, arm64                             | amd64                       | Apple silicon, Intel  | On Linux the system's zstd is installed automatically; macOS 14 or later                                  |
+| ComfyUI          | amd64, arm64                             | amd64                       | Apple silicon         | macOS 14 or later                                                                                         |
+| Containers       | Debian, RHEL and Arch families           | amd64, build 19041 or later | 13 or later           | On Linux, the system's Podman 3.4 or later                                                                |
 
 A Linux system outside these three families, such as Alpine, has no containers, so it cannot run Hermes WebUI, Ayakaleaf or AstrBot either.
 
 On Windows, containers are tested on build 26100 only, and 19041 is the lowest build the installer accepts.
 
-**AI tools use the hub's gateway** uses cc-switch and supports the same systems and architectures as the SSH server.
+**AI tools use the hub's gateway** uses cc-switch, which supports amd64 and arm64 on Linux and Windows, and Apple silicon and Intel on macOS.

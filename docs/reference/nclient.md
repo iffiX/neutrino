@@ -13,20 +13,18 @@ description: "微子中枢的 nclient 命令让你在 Windows、macOS、Linux �
 每一级命令后面加 `-h` 都能查看帮助，比如下面这条。
 
 ```bash
-nclient hub -h
+nclient settings -h
 ```
 
 ```text
-用法：nclient hub <命令> [参数]
+用法：nclient settings <命令> [参数]
 
-你绑定的中枢。
+客户端自己的设置，和设置页一一对应。
 
-  list         每个中枢的连接状态和连接方式
-  join         用链接加入一个中枢
-  leave        离开一个中枢
-  open         经转发在浏览器打开中枢面板
+  show         所有项和当前值
+  set          改一项
 
-例子：nclient hub join "neutrino://…"
+例子：nclient settings set language zh-CN
 ```
 
 ## 全局选项
@@ -60,12 +58,16 @@ nclient hub list
 
 连接方式有局域网、NetBird、EasyTier、SSH 中继、直连、SakuraFrp、OpenFrp。
 
-| 命令                               | 作用                                                                      |
-| ---------------------------------- | ------------------------------------------------------------------------- |
-| `nclient hub list`                 | 列出每个中枢和它的状态                                                    |
-| `nclient hub join '<链接>'`        | 用面板 **新建客户端链接** 生成的链接加入。链接只能使用一次，30 分钟内有效 |
-| `nclient hub leave <中枢> [--yes]` | 关闭转发并卸载共享，退出虚拟网，删除绑定。运行前先提示 `[y/N]`            |
-| `nclient hub open <中枢>`          | 在浏览器打开面板，这个客户端要有面板权限                                  |
+| 命令                                                               | 作用                                                                                                                               |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `nclient hub list`                                                 | 列出每个中枢和它的状态                                                                                                             |
+| `nclient hub join '<链接>'`                                        | 用面板 **新建客户端链接** 生成的链接加入。链接只能使用一次，30 分钟内有效                                                          |
+| `nclient hub leave <中枢> [--yes]`                                 | 关闭转发并卸载共享，退出虚拟网，删除绑定。运行前先提示 `[y/N]`                                                                     |
+| `nclient hub open <中枢>`                                          | 在浏览器打开面板，这个客户端要有面板权限                                                                                           |
+| `nclient hub show <中枢>`                                          | 打印中枢的 **详情**：连接、今天按功能分的用量、每条通路的结果、上次测试的汇总                                                      |
+| `nclient hub set <中枢> --path <通路>=on\|off`                     | 打开或关闭一条通路，可以写多次。通路写 `lan`、`direct`、`netbird`、`easytier`、`ssh_relay`、`sakurafrp`、`openfrp`，至少留一条打开 |
+| `nclient hub set <中枢> --auto-connect on\|off`                    | 打开或关闭 **启动时自动连接**，同一时间只有一台中枢能打开                                                                          |
+| `nclient hub test <中枢> [--traffic 1\|10\|100] [--export <文件>]` | 运行性能测试，测完打印汇总表。`--traffic` 是每条通路的流量（MB），默认 10；`--export` 把 JSON 报告写到文件                         |
 
 `<中枢>` 可以写名称，也可以写 `nclient hub list` 里的序号。写错时，命令会列出可用的中枢。
 
@@ -145,16 +147,30 @@ nclient ssh list
 my-computer  lab 127.0.0.1:26261
 ```
 
-| 命令                                           | 作用                                                                                       |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `nclient ssh list`                             | 列出系统、账户和本机地址                                                                   |
-| `nclient ssh open [<账户>@]<系统> [-- <命令>]` | 登录一个系统。写了 `--` 时只运行那条命令，保留退出码                                       |
-| `nclient ssh config show`                      | 打印 `~/.ssh/neutrino_config` 的路径和内容                                                 |
-| `nclient ssh config install`                   | 在 `~/.ssh/config` 开头添加一行 `Include`，之后 ssh、scp、VS Code 可以直接使用 `<系统>.nt` |
-| `nclient ssh config uninstall`                 | 移除那行 `Include`，不删除微子·中枢自己的配置文件                                          |
-| `nclient ssh proxy`                            | 供 `ProxyCommand` 调用，不用手动运行                                                       |
+| 命令                                              | 作用                                                                                                                               |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `nclient ssh list`                                | 列出系统、账户和本机地址                                                                                                           |
+| `nclient ssh open [<账户>@]<系统> [-- <命令>]`    | 登录一个系统。写了 `--` 时只运行那条命令，保留退出码                                                                               |
+| `nclient ssh config show`                         | 打印 `~/.ssh/neutrino_config` 的路径和内容                                                                                         |
+| `nclient ssh config install`                      | 在 `~/.ssh/config` 开头添加一行 `Include`，之后 ssh、scp、VS Code 可以直接使用 `<系统>.nt`                                         |
+| `nclient ssh config uninstall`                    | 移除那行 `Include`，不删除微子·中枢自己的配置文件                                                                                  |
+| `nclient ssh proxy`                               | 供 `ProxyCommand` 调用，不用手动运行                                                                                               |
+| `nclient ssh jump list`                           | 列出跳转主机：名称、`[<账户>@]<主机>:<端口>`、经由的系统、密钥文件                                                                 |
+| `nclient ssh jump add <名称> <主机> --via <系统>` | 添加跳转主机，和 **SSH** 页的 **添加** 相同。可以加 `--port`（默认 22）、`--account`、`--key`                                      |
+| `nclient ssh jump edit <名称>`                    | 修改跳转主机，只改写出的项：`--name`、`--host`、`--port`、`--via`、`--account`、`--key`。`--account` 或 `--key` 给空值时去掉这一项 |
+| `nclient ssh jump remove <名称>`                  | 删除跳转主机和它的配置                                                                                                             |
 
-这些软件的连接方法见 [SSH 连接](/access/ssh)。
+下面的命令添加跳转主机 `server1`。
+
+```bash
+nclient ssh jump add server1 server1.example.org --via my-computer --account alice
+```
+
+```text
+已保存 server1
+```
+
+这些软件的连接方法和跳转主机的用法见 [SSH 连接](/access/ssh)。
 
 ## terminal：终端
 
@@ -194,20 +210,10 @@ Linux 5.15.0-198-generic
 
 ## ai
 
-| 命令              | 作用                                                |
-| ----------------- | --------------------------------------------------- |
-| `nclient ai show` | 显示这台电脑上的 claude、codex、gemini 指向哪个网关 |
-| `nclient ai set`  | 把中枢的 AI 网关写入它们的配置，再次运行会刷新      |
-
-```bash
-nclient ai show
-```
-
-```text
-claude  -  它自己的
-codex   -  它自己的
-gemini  -  它自己的
-```
+| 命令              | 作用                                                                         |
+| ----------------- | ---------------------------------------------------------------------------- |
+| `nclient ai show` | 每个 AI 工具一行，显示它指向的网关地址，以及用的是中枢的网关还是它自己的设置 |
+| `nclient ai set`  | 把中枢的 AI 网关写入 **AI** 页 **配置** 里打开的工具，再次运行会刷新         |
 
 安装了被控端的电脑不使用这两条命令，要到面板上这个系统的页面设置，见 [AI 网关](/hub/ai_gateway)。这时 `nclient ai show` 的输出下面多一句 **这是被管理的系统，请到中枢面板它的系统页上设置它的 AI 工具。**
 
@@ -232,10 +238,17 @@ theme        system  system, dark, light
 ssh_include  off  on, off
 ```
 
-如果要修改一项，运行 `nclient settings set <项> <值>`，比如 `nclient settings set theme dark`。`ssh_include` 对应设置页的 **让 SSH 程序直接连被控端**。
+如果要修改一项，运行 `nclient settings set <项> <值>`，比如 `nclient settings set theme dark`。`ssh_include` 对应 **SSH** 页的 **让 SSH 程序直接连被控端**。
+
+## update：更新
+
+| 命令                             | 作用                                                                                                 |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `nclient update check`           | 到发布站检查新版客户端，打印这台客户端的版本，有新版时也打印新版本号                                 |
+| `nclient update install [--yes]` | 下载新版客户端，用 `SHA256SUMS` 校验，再交给系统的安装程序，由它向管理员要授权。运行前先提示 `[y/N]` |
 
 ## 权限和确认
 
 一台电脑同一时间只运行一个账户的客户端，所以这台电脑上其他账户的客户端正在运行时，命令返回 `client_held`。
 
-只有 `nclient hub leave` 会先提示 `[y/N]`，其他命令都直接运行。
+运行前先提示 `[y/N]` 的命令只有 `nclient hub leave`、`nclient update install`。其他命令都直接运行。

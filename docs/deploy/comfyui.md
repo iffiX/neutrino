@@ -50,7 +50,7 @@ ComfyUI 是用节点工作流生成图片和视频的程序。你把模型、提
 
 开始之前，你要先把手机或电脑加入中枢，见[加入中枢](/access/join)。
 
-打开客户端，进入 **应用** 页，找到 **ComfyUI** 这一行。按 **使用**，按钮变成 **停止**、**配置** 和 **打开**。按 **打开**。
+打开客户端，进入 **应用** 页，找到 **ComfyUI** 这一行。按 **使用**，按钮变成 **配置**、**打开** 和 **停止**。按 **打开**。
 
 ![客户端的应用页，ComfyUI 这一行的使用按钮标红](/guide/zh/deploy_comfyui_40_client_use.webp "按 使用")
 ![这一行有了本机地址，打开按钮标红](/guide/zh/deploy_comfyui_41_client_open.webp "按 打开")
@@ -77,7 +77,7 @@ ComfyUI 每次启动后，ComfyUI-Manager 要从网上读取全部节点的列�
 
 ![Claude Code 通过 comfyui 读出系统信息](/guide/zh/deploy_comfyui_60_claude_mcp.webp)
 
-工具下载的模型直接放进 **模型文件夹**，ComfyUI 不用重启就能使用。AI 工具用哪个模型，跟默认账户的 **AI 工具使用中枢网关** 开关一致，见 [AI 网关](/hub/ai_gateway#加入了中枢的系统)。comfy-mcp 不能安装自定义节点，也不能启动或停止 ComfyUI，这两件事分别在 ComfyUI 的页面和面板上做。其他账户的工具没有这个 MCP 服务器。
+工具下载的模型直接放进 **模型文件夹**，ComfyUI 不用重启就能使用。每个 AI 工具用哪个模型，看默认账户 **AI 工具使用中枢网关** 里这个工具的那一行，见 [AI 网关](/hub/ai_gateway#加入了中枢的系统)。comfy-mcp 不能安装自定义节点，也不能启动或停止 ComfyUI，这两件事分别在 ComfyUI 的页面和面板上做。其他账户的工具没有这个 MCP 服务器。
 
 ## 分享
 

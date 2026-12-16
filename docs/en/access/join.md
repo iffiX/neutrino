@@ -83,4 +83,4 @@ A device can join several hubs at the same time:
 
 After joining, the **Hubs** page has one more row, and the **Apps**, **Files**, **Terminals** and **Remote desktops** pages list the content of both hubs. Each hub's own **Clients** page sets what the device can use there.
 
-A device joins the virtual network of one hub at a time. To switch, select **Disconnect** on the current hub first, then **Connect** on the other. The computer's **AI** page also opens the gateway of one hub at a time. Selecting **Leave** on one hub leaves the other hub unchanged.
+A device joins the virtual network of one hub at a time. To switch, turn off **Connect** in the current hub's **Configure** and select **Save**, then turn on **Connect** in the other hub's **Configure**. The computer's **AI** page also opens the gateway of one hub at a time. Selecting **Leave** on one hub leaves the other hub unchanged.

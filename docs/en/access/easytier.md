@@ -53,7 +53,7 @@ In the panel's left sidebar, select **Access**, turn on the **EasyTier** card's 
 
    ![EasyTier shows connected, with one device linked in the topology](/guide/en/access_easytier_08_connected.webp)
 
-The first time you select **Connect** on each client, its row shows **Connecting…**. A line under it states that this machine is registered with the console. Attach that client to the same network in the console, and the row shows **Connected** and an address.
+The first time you turn on **Connect** on each client and save, the virtual network line under its hub row shows **Connecting…**. A line under it states that this machine is registered with the console. Attach that client to the same network in the console, and the row shows **Connected** and an address.
 
 ## Use manual bootstrap peers
 
@@ -74,12 +74,19 @@ Changing the secret amounts to creating a new virtual network. Other computers s
 
 The client receives its EasyTier settings from the hub, so you enter nothing on the client.
 
-Open the client's **Hubs** page and select **Connect** in the EasyTier row. On Android, the system shows a permission dialog at the first connection; select OK. The connection works when the row shows **Connected** and an address.
+Open the client's **Hubs** page. Under the hub row, the virtual network line shows EasyTier as **Not connected**.
 
-![EasyTier not connected under the hub row, Connect button marked in red](/guide/en/access_easytier_08_client_connect.webp "Select Connect")
-![The row shows EasyTier connected and an address](/guide/en/access_easytier_09_client_connected.webp "Connected appears")
+1. Select **Configure** on the row, turn on **Connect** under **Virtual network**, then select **Save**.
 
-To switch the client to another virtual network, wait until the row shows **Not connected**. A device joins the virtual network of one hub at a time.
+   ![Configure dialog with the Connect switch under Virtual network marked in red](/guide/en/access_easytier_08_client_connect.webp)
+
+1. On Android, the system shows a connection request dialog at the first connection; select **OK**.
+
+1. The connection works when the virtual network line shows EasyTier as **Connected** with an address. On Android, the line shows **Not connected** and EasyTier first, then **Connected**, the address and EasyTier.
+
+   ![Virtual network line under the hub row showing EasyTier connected and an address](/guide/en/access_easytier_09_client_connected.webp)
+
+To switch the client to NetBird, turn off **Connect** in **Configure** and save, then pick NetBird after the line shows **Not connected**. A device joins the virtual network of one hub at a time.
 
 ## Maintenance
 

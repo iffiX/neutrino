@@ -21,11 +21,11 @@ Installing the hub also installs an agent on the same computer, so you start wit
 
 ## Page contents
 
-In the panel's sidebar, select **Agents**. Each system has one row, and the title shows the total number of systems and how many are online. In a window narrower than 1280 pixels, the table scrolls sideways.
+In the panel's sidebar, select **Agents**. The title shows the total number of systems and how many are online. In a wide enough window, each system is one row of a table. In a narrower window, each system is a card: the icon, status dot and name on top, the other fields under them, and the buttons at the card's bottom right.
 
-![The Agents page with two systems in the table](/guide/en/hub_agents_01_page.webp)
+![The Agents page with each of two systems as a card](/guide/en/hub_agents_01_page.webp)
 
-| Column        | Content                                                                                                                                                         |
+| Field         | Content                                                                                                                                                         |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Name**      | The icon, the status dot and the system's name                                                                                                                  |
 | **Address**   | The system's address                                                                                                                                            |
@@ -149,9 +149,9 @@ Adding over SSH works for Linux only. On any other system, the install stops wit
 
 ## Row buttons
 
-Each row has an icon button, and on the right **Manage**, **Rename**, **Wake**, **Reboot**, **Shut down** and **Forget**.
+Each system has an icon button and six buttons: **Manage**, **Rename**, **Wake**, **Reboot**, **Shut down** and **Forget**. They sit at the right of a table row, or at the bottom of a card.
 
-![The Agents table with six buttons on the right of each row](/guide/en/hub_add_machine_08_row.webp)
+![Two cards on the Agents page, each with six buttons at the bottom](/guide/en/hub_add_machine_08_row.webp)
 
 ### Change the icon
 

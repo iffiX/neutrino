@@ -137,10 +137,10 @@ These steps use DeepSeek. For other providers, see [AI gateway](/en/hub/ai_gatew
    ![The API token list open, with the saved token marked in red](/guide/en/hub_ai_gateway_04_provider_token.webp "Choose the saved token")
    ![The completed provider form, with Save provider marked in red](/guide/en/hub_ai_gateway_05_provider_form.webp "Select Save provider")
 
-1. A new row appears in the list. Select **Apply providers**, and only then does the change take effect. After a few seconds, refresh the page. When **Activity** at the top of the page shows **Serving 2 models**, this stage is complete.
+1. A new row appears in the list. Select **Apply providers**, and only then does the change take effect. After a few seconds, refresh the page. When **Activity** at the top of the page shows **deepseek 2** after **Serving**, this stage is complete.
 
    ![The provider list and a yellow notice, with Apply providers marked in red](/guide/en/hub_ai_gateway_06_provider_list.webp "Select Apply providers")
-   ![Activity showing Serving 2 models](/guide/en/hub_ai_gateway_09_page_serving.webp "Shows Serving 2 models")
+   ![Activity showing the models served, 2 of them from deepseek](/guide/en/hub_ai_gateway_09_page_serving.webp "deepseek 2 after Serving")
 
 ## Step 3: Install CloudCLI in the panel
 
@@ -149,7 +149,7 @@ These steps use DeepSeek. For other providers, see [AI gateway](/en/hub/ai_gatew
    ![The lower part of the sidebar, with this computer's name marked in red](/guide/en/deploy_on_a_machine_01_sidebar.webp "Select this computer's name")
    ![The system page with Edit marked on an account row](/guide/en/hub_ai_gateway_19_account_edit.webp "Select Edit")
 
-1. Turn on **AI tools use the hub's gateway**, then select **Save**.
+1. In **AI tools use the hub's gateway**, on the **Coding agent** tab, turn on the **Claude Code** row, then select **Save**. The Claude Code inside CloudCLI follows this row.
 
    ![The account form, with the AI tools switch marked in red](/guide/en/hub_ai_gateway_13_account_switch.webp "Turn on the switch, then select Save")
 
@@ -171,9 +171,7 @@ These steps use DeepSeek. For other providers, see [AI gateway](/en/hub/ai_gatew
 
 1. Scan the QR code with the phone camera or WeChat, then download and install the app.
 
-   | China edition                                                      | International edition                                                          |
-   | ------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-   | ![QR code of the China edition download page](/home/qr_app_cn.svg) | ![QR code of the International edition download page](/home/qr_app_global.svg) |
+   ![QR code of the Android client download page](/home/qr_app.svg)
 
 1. Back in the panel on the computer, select **Clients** in the left sidebar, then select **New client link**. Enter `My phone` in **Name**, then select **Generate link**.
 

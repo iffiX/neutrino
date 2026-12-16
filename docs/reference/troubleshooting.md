@@ -486,9 +486,25 @@ npm 安装失败，后面显示原因。按原因处理后，再按 **应用 Clo
 
 npm 为这个账户安装 DeepSeek Harness 失败，或者安装时内存用完了，后面显示原因。按原因处理或腾出内存后，再按 **应用 DeepSeek Harness**。
 
+### `grok_build_npm_install_failed`、`grok_build_install_out_of_memory`
+
+npm 为这个账户安装 Grok Build 失败，或者安装时内存用完了，后面显示原因。按原因处理或腾出内存后，再按一次原来的按钮。
+
+### `minimax_code_npm_install_failed`、`minimax_code_install_out_of_memory`
+
+npm 为这个账户安装 MiniMax Code 失败，或者安装时内存用完了。按后面的原因处理或腾出内存后，再按一次原来的按钮。
+
+### `qoder_cli_npm_install_failed`、`qoder_cli_install_out_of_memory`
+
+npm 为这个账户安装 Qoder CLI 失败，或者内存不够用。处理后面显示的原因或腾出内存，再按一次原来的按钮。
+
+### `codebuddy_code_npm_install_failed`、`codebuddy_code_install_out_of_memory`
+
+npm 为这个账户安装 CodeBuddy Code 时失败，或者内存用完了。处理原因或腾出内存后，再按 **应用 CodeBuddy Code**。
+
 ### `dsh_gateway_failed`
 
-被控端没能改动这个账户 `~/.dsh` 里的网关设置，后面显示原因。按原因处理后，关闭 **AI 工具使用中枢网关** 再打开。
+被控端没能改动这个账户 `~/.dsh` 里的网关设置，后面显示原因。按原因处理后，编辑这个账户。在 **AI 工具使用中枢网关** 里打开 **Coding agent** 标签，DeepSeek Harness 这一行先关掉再打开，然后按 **保存**。
 
 ### `cloudcli_native_module_failed`
 
@@ -502,7 +518,7 @@ npm 安装时内存耗尽。关闭其他程序释放内存，再按 **应用 Clo
 
 这个 CloudCLI 已经有一个密码不同的管理员。中枢重置或者重新安装后，CloudCLI 会自动使用新的数据库，旧文件会保留。
 
-### `cloudcli_port_taken`、`code_server_port_taken`、`codeg_port_taken`、`siyuan_port_taken`
+### `cloudcli_port_taken`、`code_server_port_taken`、`codeg_port_taken`、`siyuan_port_taken`、`codebuddy_code_port_taken`
 
 页面显示 **已被占用**，其他程序正在使用这个端口。停止那个程序，再按一次。
 
@@ -682,7 +698,7 @@ systemctl status neutrino_hub_cliproxyapi
 
 ### `switch_failed`
 
-cc-switch 无法把工具指向网关。按后面的原因处理，关闭开关再打开。
+cc-switch 无法把工具指向网关，后面显示出错的工具和原因。按原因处理后，把那个工具这一行的开关关掉再打开。
 
 ### `no_exit_hub`
 
@@ -845,6 +861,32 @@ cc-switch 无法把工具指向网关。按后面的原因处理，关闭开关�
 ### 一直显示 **连接中…**，提示本机已登记到控制台
 
 EasyTier 控制台还没有把它挂载到网络。到控制台把它挂载到中枢所在的网络。
+
+## 客户端：中枢的配置和详情
+
+### `overlay_auto_connect_other`
+
+另一个中枢已经打开了 **启动时自动连接**，同一时间只能有一个中枢打开它。先到那个中枢的 **配置** 里关掉，再回来打开。
+
+### `path_last`
+
+**通路** 里的开关全关了。至少留一条通路开着，再按 **保存**。
+
+### `config_unwritable`
+
+客户端没能把设置写进自己的文件，后面显示原因。按原因处理，比如腾出磁盘空间，再按一次 **保存**。
+
+### `bench_busy`
+
+中枢正在给另一个客户端做性能测试，一个中枢同一时间只做一个。等一会儿再按 **开始测试**。
+
+### `test_missing`
+
+这个中枢还没有做完一次性能测试，所以没有报告可以导出。先按 **开始测试**，等它做完。
+
+### `export_failed`
+
+报告没能保存到你选的位置，后面显示原因。换一个能写入的文件夹，再导出一次。
 
 ## 客户端：程序本身
 
@@ -1038,11 +1080,15 @@ Windows 的文件适配器服务缺失或者已停止。运行 `sc query Neutrin
 
 ### `rdp_nobody_seated`
 
-屏幕前没有人登录。在那台电脑上登录桌面。
+屏幕前没有人登录。在那台电脑上登录桌面。Linux 系统在屏幕前没人登录时会共享登录界面，你连接后在登录界面上登录。
 
 ### `rdp_screen_not_allowed`
 
-Wayland 还没有允许屏幕共享。到屏幕前允许一次。
+这个 Linux 系统的 Wayland 桌面还没有允许屏幕共享。到屏幕前允许一次。
+
+### RustDesk 显示 `Login screen using Wayland is not supported`
+
+这个 Linux 系统的登录界面使用 Wayland，而它没有接着并亮着的显示器，RustDesk 读不到画面。给它接上显示器或者 HDMI 假负载，再按 **连接**。你也可以先在那台电脑上登录桌面。
 
 ### `rdp_permissions_needed`
 
@@ -1059,6 +1105,50 @@ Wayland 还没有允许屏幕共享。到屏幕前允许一次。
 ### `rdp_no_address`
 
 那个系统没有发布可连接的地址。到它的 **远程桌面** 标签再按一次 **应用远程桌面**。
+
+## 客户端：SSH 页
+
+### `ssh_jump_invalid`
+
+跳转主机有一栏填得不对，提示里会说明是哪一栏。名称只能用字母、数字、点、横线和下划线，不能以 `.nt` 结尾；主机地址和账户不能有空格、引号或 @；端口是 1 到 65535。改好后再按 **保存**。
+
+### `ssh_jump_name_taken`
+
+已经有一台跳转主机用了这个名称。换一个名称。
+
+### `ssh_jump_unknown`
+
+要修改的跳转主机已经删除了，比如在另一个窗口或者用 `nclient` 删除的。按 **添加** 重新添加它。
+
+### `ssh_jump_via_unknown`
+
+**经由** 选的系统不在任何一个已连接的中枢里。等那个中枢连接上，或者在 **经由** 里换一个开放 SSH 的系统。
+
+## 客户端：设置页
+
+### `update_not_packaged`
+
+这个客户端不是从发布的安装包安装的，比如从源代码运行，所以不检查更新。安装发布的客户端，见[安装客户端](/access/install_client)。
+
+### `download_failed`
+
+所有发布站都没有给出后面写的文件，比如 `latest.json` 或者安装包。检查这台电脑的网络，稍后再按 **检查更新**。
+
+### `update_no_package`
+
+最新的发布里没有这个系统和架构的客户端安装包。继续使用现在的版本。
+
+### `update_declined`
+
+系统请求管理员授权时，你没有同意，所以什么都没有安装。再按一次 **更新到**，在系统的授权窗口里同意。
+
+### `update_install_failed`
+
+系统的安装程序出错退出，后面是它的退出码。再按一次 **更新到**。如果仍然失败，手动安装新版客户端。
+
+### `update_pkexec_missing`
+
+这台 Linux 电脑没有 pkexec，客户端更新要经过它。用系统的包管理器安装 pkexec，或者手动安装新版客户端。
 
 ## 被控端所在的系统
 

@@ -21,7 +21,7 @@ AstrBot runs in [Containers](/en/deploy/containers), with one instance per syste
 
 ## Install
 
-AstrBot follows the default account's **AI tools use the hub's gateway** switch. While the switch is on, the bots' models come from the AI gateway. Before you start, add an API key or a subscription account in the [AI gateway](/en/hub/ai_gateway). Then edit the default account on the system's page and turn the switch on, as [Systems joined to the hub](/en/hub/ai_gateway#systems-joined-to-the-hub) describes.
+AstrBot follows the **AstrBot** row on the **Other apps** tab of the default account's **AI tools use the hub's gateway**. While the row is on, the bots' models come from the AI gateway. Before you start, add an API key or a subscription account in the [AI gateway](/en/hub/ai_gateway). The row appears after you select **Install**. Then edit the default account on the system's page and turn the row on, as [Systems joined to the hub](/en/hub/ai_gateway#systems-joined-to-the-hub) describes.
 
 1. Open the panel in a browser and sign in. In the lower part of the left sidebar, select the system to install on.
 1. In **Module configuration**, select **+ Add module**. In the dialog, select the **AstrBot** card, which shows **Needs: Containers**. When the card is highlighted, select **Close**.
@@ -55,12 +55,12 @@ AstrBot follows the default account's **AI tools use the hub's gateway** switch.
 
 Join your phone or computer to the hub first, as [Join the hub](/en/access/join) describes.
 
-1. In the client, open the **Apps** page and find the **AstrBot** row. Select **Use**, and the row shows the buttons **Stop**, **Configure** and **Open**. Select **Open**.
+1. In the client, open the **Apps** page and find the **AstrBot** row. Select **Use**, and the row shows the buttons **Configure**, **Open** and **Stop**. Select **Open**.
 
    ![The client's Apps page with the Use button marked in red](/guide/en/deploy_astrbot_40_client_use.webp "Select Use")
    ![The row with a local address, and the Open button marked in red](/guide/en/deploy_astrbot_41_client_open.webp "Select Open")
 
-1. The browser opens the AstrBot console already signed in, with no password to type. The first time, a welcome dialog opens first; select **关闭** at its bottom. You add bots, plugins and personas in the console. While the default account's **AI tools use the hub's gateway** is on, AstrBot is connected to the AI gateway and uses the gateway's [default model](/en/hub/ai_gateway#default-model). The console starts in Chinese whatever the browser's language. To switch it to English, select **选项** at the top right, then **English** under **语言**.
+1. The browser opens the AstrBot console already signed in, with no password to type. The first time, a welcome dialog opens first; select **关闭** at its bottom. You add bots, plugins and personas in the console. While the default account's **AstrBot** row is on, AstrBot is connected to the AI gateway and uses the gateway's [default model](/en/hub/ai_gateway#default-model). The console starts in Chinese whatever the browser's language. To switch it to English, select **选项** at the top right, then **English** under **语言**.
 
    ![The AstrBot console in the browser](/guide/en/deploy_astrbot_24_main.webp)
 
@@ -138,7 +138,7 @@ AstrBot has no **Configure** button, and its tab holds only the status, the jour
 
 AstrBot's default model follows the AI gateway's default model. The hub also writes that model's [context length](/en/hub/ai_gateway#context-length) into AstrBot, which compresses a conversation that grows past it. The models the hub adds have names starting with `neutrino_gateway/`. If you switch the default model in AstrBot to another one, the hub stops changing it. To follow the AI gateway again, choose the model the hub added as the default.
 
-When you turn off the default account's **AI tools use the hub's gateway**, the hub deletes the provider it added from AstrBot. If the default model is one the hub added, the default model is cleared too. The providers you added and a default model you chose stay. Turn the switch on again, and the hub adds its provider again.
+When you turn off the default account's **AstrBot** row, the hub deletes the provider it added from AstrBot. If the default model is one the hub added, the default model is cleared too. The providers you added and a default model you chose stay. Turn the row on again, and the hub adds its provider again.
 
 When you add a model to the AI gateway's source in AstrBot, the button that fetches the model list fails. Type the model's name instead, exactly as the AI gateway shows it.
 

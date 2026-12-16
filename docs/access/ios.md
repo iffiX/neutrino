@@ -12,7 +12,7 @@ App 不在 App Store，也不在 TestFlight。你要下载 `.ipa` 文件，用�
 
 ## 安装
 
-1. 打开发布页，可以选择[国际版](https://github.com/iffiX/neutrino/releases/latest)或[国内版](https://cnb.cool/iffi-X/neutrino/-/releases)。下载 `neutrino-client-<版本>-ios.ipa`，国内版的文件名带 `-cn`。
+1. 打开发布页，可以选择 [GitHub](https://github.com/iffiX/neutrino/releases/latest) 或 [CNB](https://cnb.cool/iffi-X/neutrino/-/releases)，两边的文件相同。下载 `neutrino-client-<版本>-ios.ipa`。
 
 1. 用 USB 线把 iPhone 连到电脑，在电脑上打开签名工具，登录你的 Apple ID，把这个文件签名并安装到手机上。签名工具可以用 Sideloadly 或 AltStore（Windows、macOS），也可以用 Impactor（Linux、macOS、Windows）。下图是 Impactor，右上角显示它已经找到用 USB 连着的 iPhone，按 **Import .ipa / .tipa** 选择刚下载的文件。
 
@@ -44,7 +44,14 @@ App 不在 App Store，也不在 TestFlight。你要下载 `.ipa` 文件，用�
 
 ## 连接中枢
 
-App 会同时尝试连接中枢的每个地址，并使用最先连接成功的地址。使用直连、SakuraFrp、OpenFrp、SSH 中继时，你不用安装其他软件。
+App 会同时尝试连接中枢的每个地址，从最先连上的几个里选用排在前面的一个，顺序见[外部访问：选择一种方式](/access/ways_in#同时开启多种方式)。使用直连、SakuraFrp、OpenFrp、SSH 中继时，你不用安装其他软件。
+
+**中枢** 页每台中枢一行，从左到右有下面这些按钮。
+
+- **详情** 显示连接、今天的用量、各条通路和性能测试，内容和[桌面客户端](/access/desktop#详情)相同。按 **导出 JSON** 或 **导出 HTML** 时，系统会打开存储位置的选择框。
+- **配置** 只有 **通路**，你可以关闭不想使用的通路，至少要留一条。
+- **面板** 在 App 自带的浏览器里打开面板并自动登录，手机有 **免密码进入中枢面板** 权限时才有这个按钮。
+- **离开** 要按两次才生效。
 
 使用虚拟网时步骤不同，App 里没有虚拟网这一行。你要在手机上安装 NetBird 或 EasyTier 自己的 App，并加入同一个虚拟网。如果国区没有这些 App，你可以使用美区账号。NetBird 或 EasyTier 连接或断开时，App 会重新尝试连接。
 
@@ -86,4 +93,4 @@ App 会同时尝试连接中枢的每个地址，并使用最先连接成功的�
 
 ## 设置
 
-修改 **语言** 和 **主题** 后按 **保存**。**关于** 里的本机显示 iPhone 这样的型号，不是你给手机起的名称。
+修改 **语言** 和 **主题** 后按 **保存**。**关于** 里的本机显示 iPhone 这样的型号，不是你给手机起的名称。升级时，你要把新的 `.ipa` 签名后安装，见[安装](#安装)。

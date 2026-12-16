@@ -12,7 +12,7 @@ The app comes as an `.ipa` file from outside the App Store and TestFlight. You d
 
 ## Install
 
-1. Open the release page of the [International edition](https://github.com/iffiX/neutrino/releases/latest) or the [China edition](https://cnb.cool/iffi-X/neutrino/-/releases). Download `neutrino-client-<version>-ios.ipa`, where `<version>` is the release number. The China edition's file name contains `-cn`.
+1. Open the release page on [GitHub](https://github.com/iffiX/neutrino/releases/latest) or [CNB](https://cnb.cool/iffi-X/neutrino/-/releases); both hold the same files. Download `neutrino-client-<version>-ios.ipa`, where `<version>` is the release number.
 
 1. Connect the iPhone to the computer with a USB cable. On the computer, open a signing tool, sign in with your Apple ID, then sign the file and install it on the phone.
 
@@ -46,7 +46,14 @@ A signature from a free Apple ID expires after 7 days, and a phone holds at most
 
 ## Connect to the hub
 
-The app tries every hub address at the same time and uses the first that connects. Direct, SakuraFrp, OpenFrp and SSH relay work with the app alone.
+The app tries every hub address at the same time. Among the first that connect, it uses the one ranked highest, in the order [Choose an access method](/en/access/ways_in#turn-on-several-methods) gives. Direct, SakuraFrp, OpenFrp and SSH relay work with the app alone.
+
+On the **Hubs** page, each hub's row has these buttons, from left to right:
+
+- **Details** shows the connection, today's usage, the paths and the performance test, as in the [Desktop client](/en/access/desktop#details). **Export JSON** and **Export HTML** open the system's export picker, where you choose a location.
+- **Configure** holds **Paths** alone. Turn off a path you do not want used; at least one stays on.
+- **Panel** opens the panel in the app's own browser and signs you in. It appears only when the phone has the **Hub panel without the password** permission.
+- **Leave** takes effect on the second press.
 
 A virtual network takes different steps, because the app has no virtual network row. Install the NetBird or EasyTier app on the phone and join the same virtual network. If the App Store in mainland China lacks these apps, you can use an Apple ID from the United States store. When NetBird or EasyTier connects or disconnects, the app tries to connect again.
 
@@ -90,4 +97,4 @@ If you return within that time, the desktop stays connected. After that time, se
 
 ## Settings
 
-Change **Language** and **Theme**, then select **Save**. In **About**, this device appears by its model, such as iPhone, in place of the name you gave the phone.
+Change **Language** and **Theme**, then select **Save**. In **About**, this device appears by its model, such as iPhone, in place of the name you gave the phone. To upgrade, sign the new `.ipa` and install it, as [Install](#install) describes.

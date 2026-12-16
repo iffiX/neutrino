@@ -73,6 +73,27 @@ export const APP_GROUPS = [
       { name: "Codex", icon: "codex", link: "/en/deploy/codex" },
       { name: "OpenCode", icon: "opencode", link: "/en/deploy/opencode" },
       { name: "DeepSeek Harness", icon: "dsh", link: "/en/deploy/dsh" },
+      {
+        name: "CodeBuddy Code",
+        icon: "codebuddy_code",
+        link: "/en/deploy/codebuddy_code",
+      },
+      { name: "Kimi Code", icon: "kimi_code", link: "/en/deploy/kimi_code" },
+      { name: "Grok Build", icon: "grok_build", link: "/en/deploy/grok_build" },
+      {
+        name: "MiniMax Code",
+        icon: "minimax_code",
+        link: "/en/deploy/minimax_code",
+      },
+      { name: "Qoder CLI", icon: "qoder_cli", link: "/en/deploy/qoder_cli" },
+      {
+        name: "Copilot CLI",
+        icon: "copilot_cli",
+        link: "/en/deploy/copilot_cli",
+      },
+      { name: "Gemini CLI", icon: "gemini_cli", link: "/en/deploy/gemini_cli" },
+      { name: "pi", icon: "pi", link: "/en/deploy/pi" },
+      { name: "Antigravity CLI", icon: "agy", link: "/en/deploy/agy" },
     ],
   },
   {

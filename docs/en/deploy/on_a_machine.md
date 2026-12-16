@@ -50,11 +50,11 @@ The list holds only accounts that can sign in. On Linux and macOS, these are the
 
 The other fields of the form usually stay empty, and the defaults work for every later step. The fields are:
 
-| Setting                            | Purpose                                                                                                                         |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| **Share path**                     | The folder that File share shares for this account; when empty, the account's home folder                                       |
-| **Shell**                          | The program that runs when you open a terminal; when empty, the account's own shell                                             |
-| **AI tools use the hub's gateway** | This account's AI tools use the [AI gateway](/en/hub/ai_gateway). You cannot turn this switch on while the gateway has no model |
+| Setting                            | Purpose                                                                                                                                                                                                                    |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Share path**                     | The folder that File share shares for this account; when empty, the account's home folder                                                                                                                                  |
+| **Shell**                          | The program that runs when you open a terminal; when empty, the account's own shell                                                                                                                                        |
+| **AI tools use the hub's gateway** | One switch per AI tool and app, under the tabs **Coding agent** and **Other apps**; each one that is on uses the [AI gateway](/en/hub/ai_gateway). A switch that is off cannot be turned on while the gateway has no model |
 
 On Windows, the form has an extra **Password** field. Enter the password this account uses to sign in to Windows. Neutrino Hub signs in as this account with it to run apps on this system. Enter the password even if you normally sign in with a PIN. With a wrong password, the form shows **Windows does not accept this password for dev. Type the right one and try again.** A later password change is tested the same way.
 
@@ -92,7 +92,7 @@ The left side of the **Module configuration** area is the module list. At first 
 
    ![The module list with the Add module button boxed in red](/guide/en/deploy_on_a_machine_07_add_module.webp)
 
-1. In the dialog, each card is one app; the buttons along the top filter by purpose, and the box in the top-right corner searches. Select the checkbox in the top-right corner of the app's card, here code-server. The card is highlighted when the app is in the list. You can select more apps, then select **Close**.
+1. In the dialog, each card is one app. The buttons along the top filter by purpose, with **All** first and then the same categories as this site's **Deploy** menu. The box in the top-right corner searches. Select the checkbox in the top-right corner of the app's card, here code-server. The card is highlighted when the app is in the list. You can select more apps, then select **Close**.
 
    ![The Add module dialog with the code-server card boxed in red](/guide/en/deploy_on_a_machine_08_catalog.webp "Select code-server")
    ![The code-server card highlighted, with the Close button boxed in red](/guide/en/deploy_on_a_machine_09_catalog_ticked.webp "Select Close")
@@ -137,7 +137,7 @@ The app now appears on the client's **Apps** page, with the account name after i
 
 ## Add more accounts
 
-Terminal, SSH server, File share, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, SiYuan, Claude Code, Codex and OpenCode can add more accounts. The app runs one instance for each account you enable. The default account stays enabled and cannot be cleared. An account must be in **Available accounts** before you enable it; see [Add another account](#add-another-account).
+Terminal, SSH server, File share, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code and SiYuan can add more accounts. So can the command-line programs Claude Code, Codex, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi and Antigravity CLI. The app runs one instance for each account you enable. The default account stays enabled and cannot be cleared. An account must be in **Available accounts** before you enable it; see [Add another account](#add-another-account).
 
 1. Select **Configure**, and the settings open under the tab. Under **Enabled accounts**, the default account lab is already selected and grey. Select the account to add, here dev.
 
@@ -157,7 +157,7 @@ Select **Hide configuration** to close the settings, and the log box then shows 
 
 Adding an account or changing a setting does not start the app. While the app is stopped, you can also configure first and select **Start** later, and the configuration then shows **The module is stopped; these settings take effect at the next Start.**
 
-The other apps run one instance per system and have no **Enabled accounts** field. On Windows and macOS, Containers runs as the default account. Hermes WebUI, Ayakaleaf and AstrBot follow the default account's **AI tools use the hub's gateway** switch, and use the AI gateway while it is on. For Gitea, Containers and Ayakaleaf, **Configure** opens their own settings, which their pages describe. Hermes WebUI and AstrBot have no **Configure** button.
+The other apps run one instance per system and have no **Enabled accounts** field. On Windows and macOS, Containers runs as the default account. Hermes WebUI, Ayakaleaf and AstrBot each use the AI gateway while their own row is on. The rows are under **Other apps** in the default account's **AI tools use the hub's gateway**. For Gitea and Containers, **Configure** opens their own settings, which their pages describe. Hermes WebUI, Ayakaleaf and AstrBot have no **Configure** button.
 
 ## Stop
 
@@ -178,7 +178,7 @@ A stopped app stays stopped through a restart of the computer, until you select 
 
 ## Change the version
 
-The **Install** button installs the version Neutrino Hub has tested. The tab shows `Installed 4.140.0 · newest 4.145.2`: the first number is the installed version, and the second is the publisher's newest version.
+The **Install** button installs the version Neutrino Hub has tested, or the newest version for an app with [automatic update](#automatic-update) on. The tab shows `Installed 4.140.0 · newest 4.150.0`: the first number is the installed version, and the second is the publisher's newest version.
 
 1. Select **Install another version…**.
 
@@ -193,11 +193,21 @@ The **Install** button installs the version Neutrino Hub has tested. The tab sho
 
    ![The version row showing Installed 4.139.1, with the Update button boxed in red](/guide/en/deploy_on_a_machine_36_version_older.webp)
 
-The **Update** button beside it switches straight to the newest version. The newest version can be **untested**, and if it causes problems, you can switch back to the previous version. The button is grey when the newest version is already installed.
+The **Update** button beside it switches straight to the publisher's newest version, not to the tested one. The newest version can be **untested**, and if it causes problems, you can switch back to the previous version. The button is grey when the newest version is already installed.
 
-![Already on the newest version 4.145.2, with the Update button grey](/guide/en/deploy_on_a_machine_38_updated.webp)
+![Already on the newest version 4.150.0, with the Update button grey](/guide/en/deploy_on_a_machine_38_updated.webp)
 
-To return to the tested version, select **Follow the tested version** at the top of the dialog. The panel has no switch for automatic updates. Hermes WebUI, ComfyUI, DeepSeek Harness, File share and Containers on Linux have no version choice, and their dialog shows one version you cannot select. Gitea, Ayakaleaf, AstrBot, Codeg, CloudCLI and OpenCode carry **Upgrade only** on their tab. In their dialog, the versions older than the installed one are grey and cannot be selected; see [App kinds](/en/deploy/app_kinds#upgrade-only).
+To return to the tested version, select **Follow the tested version** at the top of the dialog.
+
+Hermes WebUI, ComfyUI, DeepSeek Harness, File share, Containers on Linux and Containers on your own Podman have no version choice. Their dialog shows one version you cannot select. Gitea, Ayakaleaf, AstrBot, Codeg, CloudCLI, OpenCode and DeepSeek Harness carry **Upgrade only** on their tab. In their dialog, the versions older than the installed one are grey and cannot be selected; see [App kinds](/en/deploy/app_kinds#upgrade-only).
+
+## Automatic update
+
+The version row ends with the **Automatic update** button. A tick in its small box means automatic update is on, and each press turns it on or off.
+
+The hub reads the publishers' version lists every day. While automatic update is on, the hub moves the system to the newest listed version whenever it is newer than the installed one. This works as **Update** does, and the tab shows **Updating to** with the version. An offline system is updated when it next connects to the hub. The first **Install** installs the newest version straight away.
+
+Each app on each system has its own setting. It starts on for the apps in the **AI agents** category of the **Add module** dialog, such as Claude Code, Codex and OpenCode. It starts off for every other app. Choosing a version other than the newest with **Install another version…**, or selecting **Follow the tested version**, turns it off at the same time. Automatic update only moves to newer versions, never back. An app with no version choice has no **Automatic update** button.
 
 ## Uninstall
 
