@@ -33,6 +33,7 @@ from neutrino_client.constants import (
     CLIENT_BACKOFF_MAX_S,
     CLIENT_ROLE,
     CLIENT_SOFTWARE_PREFIX,
+    CLIENT_USAGE_INTERVAL_S,
     PROTOCOL,
 )
 from neutrino_client.core import enrollment
@@ -1446,7 +1447,10 @@ def test_the_transports_byte_counts_are_counted_and_kept(config_path):
             lambda: made.session.details_row()["usage_today"]["features"]
             == {"terminals": 5}
         )
-        assert made.session.details_row()["session_up_bytes"] == 10
+        assert wait_for(
+            lambda: made.session.details_row()["session_up_bytes"] == 10,
+            CLIENT_USAGE_INTERVAL_S + WAIT_S,
+        )
         assert wait_for(
             lambda: (enrollment.load_config()["bindings"][0].get("usage") or {}).get(
                 "features"
