@@ -346,7 +346,7 @@ The Details page shows them ("Details"):
 | One `hello` per round. | The hub keeps one admitted session per binding and ends the earlier of two with `refused {code: replaced}`, so a second `hello` in one round ends the round's own winner. |
 | The handshakes after the winner's complete and are measured, and their connections close before any `hello`. | Each path's handshake time comes from the rounds the client runs anyway, and no packet is sent to measure it. |
 | A path switched off in **Configure** is not dialled, and at least one path stays on. | The person rules out a path they know is slow or paid for; a hub with no path on could never be reached. |
-| An address refused in a round, a host that is up with the port not open yet, is dialled again every `RedialInterval`, 1 s, until `DialTimeout`, 10 s, has passed since the round started. An address that does not answer at all is not dialled again in that round. The desktop and the phone do the same. | A hub that restarts opens its port again within a second or two; without the redial the client waits out the round and the backoff before it dials again. |
+| An address refused in a round, a host that is up with the port not open yet, or an address that takes the connection and closes it before any answer, as an SSH relay's server does while the hub behind it restarts, is dialled again every `RedialInterval`, 1 s, until `DialTimeout`, 10 s, has passed since the round started. An address that does not answer at all is not dialled again in that round. The desktop and the phone do the same. | A hub that restarts opens its port again within a second or two; without the redial the client waits out the round and the backoff before it dials again. |
 
 ### A network change starts a round
 
