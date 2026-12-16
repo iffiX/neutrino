@@ -2,6 +2,7 @@ package io.github.iffix.neutrino.overlay
 
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
 import android.util.Log
@@ -70,7 +71,14 @@ class OverlayVpnService : VpnService() {
         val dir = File(noBackupFilesDir, "overlay/$provider/$bindingId")
         val created = when (provider) {
             OVERLAY_PROVIDER_EASYTIER -> EasyTierOverlayEngine(dir, app.deviceName)
-            OVERLAY_PROVIDER_NETBIRD -> NetbirdOverlayEngine(dir, app.deviceName, BuildConfig.VERSION_NAME)
+
+            OVERLAY_PROVIDER_NETBIRD -> NetbirdOverlayEngine(
+                dir,
+                app.deviceName,
+                BuildConfig.VERSION_NAME,
+                getSystemService(ConnectivityManager::class.java),
+            )
+
             else -> null
         }
         if (overlay == null || created == null) {

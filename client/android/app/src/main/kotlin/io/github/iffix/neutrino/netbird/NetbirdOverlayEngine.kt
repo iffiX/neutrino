@@ -1,6 +1,13 @@
 package io.github.iffix.neutrino.netbird
 
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import io.github.iffix.neutrino.CLIENT_LOG_TAG
 import io.github.iffix.neutrino.OVERLAY_NETBIRD_DEFAULT_MANAGEMENT_URL
@@ -28,16 +35,25 @@ import kotlin.concurrent.thread
  * NetBird's client in the app: the peer registers once with the hub's setup key, then runs from
  * its kept configuration until stopped. When the core says its routes or search domains changed,
  * the TUN device is built again with the core's whole new set and handed back to the core. The
- * core's peers-changed callback is the engine's peer list change.
+ * core's peers-changed callback is the engine's peer list change. The core's resolver answers every
+ * app on the phone, and asks the DNS servers of the phone's default network for every name outside
+ * NetBird's zones: the servers read at the start, then on Android 12 and later each change of them.
  *
  * @param dir Where this hub's NetBird configuration and state live.
  * @param deviceName The name the peer registers under.
  * @param version The app's version, which NetBird's management sees.
+ * @param connectivity The phone's connectivity service.
  */
-class NetbirdOverlayEngine(private val dir: File, private val deviceName: String, private val version: String) :
-    OverlayEngine {
+class NetbirdOverlayEngine(
+    private val dir: File,
+    private val deviceName: String,
+    private val version: String,
+    private val connectivity: ConnectivityManager,
+) : OverlayEngine {
     @Volatile
     private var client: io.netbird.gomobile.android.Client? = null
+
+    private val hostDnsWatch = HostDnsWatch()
 
     @Volatile
     private var isStopped = false
@@ -101,7 +117,10 @@ class NetbirdOverlayEngine(private val dir: File, private val deviceName: String
                 registered.writeText(keyDigest)
             }
             if (isStopped) return
-            running.runWithoutLogin(Files(dir, config), DNSList(), Ready(), Android.newEnvList())
+            val hostDns = NetbirdHostDns.ofDefaultNetwork(connectivity)
+            Log.i(CLIENT_LOG_TAG, "NetBird's resolver asks $hostDns for other names")
+            hostDnsWatch.servers = hostDns
+            running.runWithoutLogin(Files(dir, config), dnsListOf(hostDns), hostDnsWatch, Android.newEnvList())
             report(OverlayPhase.OFF, "", null)
         } catch (error: Exception) {
             report(
@@ -113,6 +132,7 @@ class NetbirdOverlayEngine(private val dir: File, private val deviceName: String
                 ),
             )
         } finally {
+            hostDnsWatch.stop()
             client = null
         }
     }
@@ -216,8 +236,59 @@ class NetbirdOverlayEngine(private val dir: File, private val deviceName: String
         override fun setInterfaceIPv6(address: String?) = Unit
     }
 
-    private class Ready : DnsReadyListener {
-        override fun onReady() = Unit
+    /**
+     * Follows the DNS servers of the phone's best network that is not a VPN once the core's resolver
+     * is ready, and hands each new set to the core.
+     */
+    private inner class HostDnsWatch :
+        ConnectivityManager.NetworkCallback(),
+        DnsReadyListener {
+        @Volatile
+        var servers: List<String> = emptyList()
+
+        private var isWatching = false
+
+        private var isEnded = false
+
+        override fun onReady() = synchronized(this) {
+            if (isWatching || isEnded || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@synchronized
+            val request = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                .build()
+            connectivity.registerBestMatchingNetworkCallback(request, this, Handler(Looper.getMainLooper()))
+            isWatching = true
+        }
+
+        override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
+            val changed = NetbirdHostDns.ofLink(linkProperties)
+            if (changed.isEmpty() || changed == servers) return
+            val running = client ?: return
+            try {
+                running.onUpdatedHostDNS(dnsListOf(changed))
+                servers = changed
+                Log.i(CLIENT_LOG_TAG, "NetBird's resolver asks $changed for other names")
+            } catch (error: Exception) {
+                Log.w(CLIENT_LOG_TAG, "NetBird did not take the phone's DNS servers: ${error.message}")
+            }
+        }
+
+        fun stop() = synchronized(this) {
+            isEnded = true
+            if (!isWatching) return@synchronized
+            isWatching = false
+            connectivity.unregisterNetworkCallback(this)
+        }
+    }
+
+    private fun dnsListOf(servers: List<String>): DNSList = DNSList().also { list ->
+        for (server in servers) {
+            try {
+                list.add(server)
+            } catch (error: Exception) {
+                Log.w(CLIENT_LOG_TAG, "NetBird did not take the DNS server $server: ${error.message}")
+            }
+        }
     }
 
     private class Files(private val dir: File, private val config: File) : PlatformFiles {
