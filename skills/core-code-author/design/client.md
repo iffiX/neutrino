@@ -363,7 +363,8 @@ round runs beside the live channel, and the round trip measure follows on
 whichever session carries the channel afterwards.
 
 The client knows each candidate's path before its `hello`: the hub's address
-on a virtual network is that engine's, the state's `ssh_relay_url`,
+or its name on a virtual network (the `overlays` entry's `fqdn`) is that
+engine's, the state's `ssh_relay_url`,
 `sakurafrp_url` and `openfrp_url` are `ssh_relay`, `sakurafrp` and
 `openfrp`, an address inside a network the device holds an address in is
 `lan`, and any other is `direct`. The paths rank in one order, best first:
@@ -380,6 +381,8 @@ on a virtual network is that engine's, the state's `ssh_relay_url`,
 | The binding keeps the last state's `ssh_relay_url`, `sakurafrp_url` and `openfrp_url`, as it keeps `urls`, and every round ranks its candidates by the binding's. | The first round after a start dials the binding's `urls` before any state arrives. A server's address ranked `lan` or `direct` there wins over a better path, and the channel stays on it. |
 | A round's winner is the best-ranked path among the handshakes completed by `RoundBetterPathWait`, 200 ms, after the round's first, the earliest among equals; the round stops waiting once no dial still running ranks higher ([transport.md](transport.md), "Where the port is reached"). | A `lan` answer a few milliseconds behind a virtual network's is the better channel, and a round whose first answer ranks highest waits for nothing. |
 | A round on a `connected` hub takes the channel only when its winner's path ranks higher than the live channel's, or ranks the same and its handshake took less time than the live channel's took when it won. | A change of network is the moment a better path can appear, and moving the channel costs every stream on it. |
+| A round on a `connected` hub sends one `ping` on the live channel. When its `pong` has not come within `RoundLiveCheckWait`, 1.5 s, the round's winner takes the channel whatever its path. A live channel the hub has sent no frame on yet gets no `ping`. | After a network change the live session can be dead while its socket still reads open, and the row would stay on a channel that carries nothing until the keepalive ends it. The hub refuses a session whose first frame is not `hello` with `hello_invalid`. |
+| On Android 12 and later, the app watches the phone's best network that is not a VPN; before 12, the app's default network. | While the app's own VPN is up, the app's default network is that VPN, and a move between Wi-Fi and a mobile network does not change it. |
 | A winner that is no better is closed before its `hello`, and the live channel stays where it is. | One admitted session per binding: a `hello` on the loser ends the channel that is working. |
 | A better winner sends `hello`. The hub ends the old session with `refused {code: replaced}`, which the client expects on the session it moved off and never shows as the row's `replaced`. | The client replaced its own channel; the row's `replaced` is for another client taking the binding. |
 | The row shows the new channel's `reached_through` and `rtt_ms` as after any round. | The row reads the channel, whichever round made it. |
@@ -498,7 +501,8 @@ press on the backdrop or Escape closes it as **Cancel** does.
 
 | Rule | Reason |
 | --- | --- |
-| A **Save** that changes the paths is a network change: a round starts at once ("A network change starts a round"), and a channel on a path switched off moves to the round's winner whatever its rank. A round already dialling keeps its candidates. | The person switched the path off to stop using it, and a round that dropped a dial halfway would be neither the old one nor the new one. |
+| A **Save** that changes the paths gives the transport the candidates again. It is a network change, and a round starts at once ("A network change starts a round"), while the hub is not `connected`, when it switches a path on, or when it switches off the path the session runs on. A round already dialling keeps its candidates. | A round that dropped a dial halfway would be neither the old one nor the new one. |
+| When **Save** switches off the path the session runs on, whatever the path (`lan`, `direct`, `netbird`, `easytier`, `ssh_relay`, `sakurafrp`, `openfrp`), the client builds a new connection over the paths still on, and the session ends when none of them answers. When the path switched off is not the one the session runs on, nothing happens to the session. | The person switched the path off to stop using it. |
 | **Connect at start** is on for one hub at a time, and the core refuses a second with `overlay_auto_connect_other {hub}`. A **Save** that leaves no path on is refused `path_last`. | The machine is on one hub's network at a time, so two hubs asking for it at start would race for it. |
 | The paths switched off and **Connect at start** are kept with the binding, and a hub left takes them with it. | They are this client's choices for that hub. |
 | **Connect** applied at **Save** shows its progress on the row's virtual network line, never in the dialog. | The dialog closes at **Save**, and the line is where the network's state is read. |
