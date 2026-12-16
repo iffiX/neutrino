@@ -52,7 +52,9 @@ from neutrino_agent.ai_tools.switcher import (
     merge_toml_top_level,
     opencode_limit,
     tool_window,
+    with_codebuddy_key,
     with_default_model,
+    with_yaml_default_model,
     without_own_keys,
 )
 from neutrino_agent.exceptions import ToolSwitchError
@@ -1186,6 +1188,109 @@ def test_copilot_and_codebuddy_start_on_the_hub_s_model(tmp_path):
         "codebuddy",
         ("provider", "delete", "m3", "--yes"),
     ) in cc_switch.calls
+
+
+def test_codebuddy_code_gets_a_session_key_beside_its_model(tmp_path):
+    codebuddy = "/home/ann/.codebuddy/settings.json"
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+
+    activate(switcher, {"codebuddy": {"model": "m2"}})
+
+    settings = json.loads(session.files[codebuddy])
+    assert settings["env"] == {"CODEBUDDY_API_KEY": "neutrino"}
+    assert KEY not in session.files[codebuddy]
+
+    switcher.deactivate()
+
+    assert codebuddy not in session.files
+
+
+def test_a_codebuddy_key_the_account_set_stays():
+    text = '{\n  "env": {\n    "CODEBUDDY_API_KEY": "own"\n  }\n}\n'
+
+    assert with_codebuddy_key(text) == text
+    assert json.loads(with_codebuddy_key('{"env": {"A": "1"}}'))["env"] == {
+        "A": "1",
+        "CODEBUDDY_API_KEY": "neutrino",
+    }
+    assert with_codebuddy_key("not json") == "not json"
+
+
+def test_a_codebuddy_record_without_the_key_is_switched_once_more(tmp_path):
+    codebuddy = "/home/ann/.codebuddy/settings.json"
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+    activate(switcher, {"codebuddy": {"model": "m2"}})
+    record = switcher.read_record("codebuddy")
+    del record["added"]["CODEBUDDY_API_KEY"]
+    switcher._write_record("codebuddy", record)
+    session.files[codebuddy] = '{\n  "model": "m2"\n}\n'
+
+    activate(switcher, {"codebuddy": {"model": "m2"}})
+
+    assert json.loads(session.files[codebuddy])["env"] == {
+        "CODEBUDDY_API_KEY": "neutrino"
+    }
+
+
+def test_minimax_code_starts_on_the_hub_s_model(tmp_path):
+    mcode = "/home/ann/.minimax/config.yaml"
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+
+    activate(switcher, {"mcode": {"model": "m1"}})
+
+    assert session.files[mcode].startswith(
+        'defaultModel: "custom_provider:neutrino/m1"\n'
+    )
+    assert (
+        switcher.read_record("mcode")["written_model"] == "custom_provider:neutrino/m1"
+    )
+
+    activate(switcher, {"mcode": {"model": "m2"}})
+
+    assert session.files[mcode].startswith(
+        'defaultModel: "custom_provider:neutrino/m2"\n'
+    )
+    assert session.files[mcode].count("defaultModel:") == 1
+    assert cc_switch.providers["mcode"] == {"neutrino"}
+
+    switcher.deactivate()
+
+    assert mcode not in session.files
+    assert cc_switch.providers["mcode"] == set()
+
+
+def test_the_yaml_model_follows_the_json_model_s_rules():
+    text = "custom_provider:\n  neutrino:\n    kind: custom\n"
+    own = "defaultModel: minimax/M4\n" + text
+    written = 'defaultModel: "custom_provider:neutrino/m1"\n' + text
+
+    assert with_yaml_default_model(text, "defaultModel", "x/m1", "") == (
+        'defaultModel: "x/m1"\n' + text,
+        "x/m1",
+    )
+    assert with_yaml_default_model(own, "defaultModel", "x/m1", "") == (own, "")
+    assert with_yaml_default_model(
+        own, "defaultModel", "x/m1", "custom_provider:neutrino/m1"
+    ) == (own, "")
+    assert with_yaml_default_model(
+        written,
+        "defaultModel",
+        "custom_provider:neutrino/m2",
+        "custom_provider:neutrino/m1",
+    ) == (
+        'defaultModel: "custom_provider:neutrino/m2"\n' + text,
+        "custom_provider:neutrino/m2",
+    )
+    assert with_yaml_default_model(
+        written, "defaultModel", "", "custom_provider:neutrino/m1"
+    ) == (text, "")
+    assert with_yaml_default_model(text, "defaultModel", "", "") == (text, "")
+    assert with_yaml_default_model(
+        "defaultModelVariant: high\n", "defaultModel", "x/m1", ""
+    ) == ('defaultModel: "x/m1"\ndefaultModelVariant: high\n', "x/m1")
 
 
 @pytest.mark.parametrize("app", AI_TOOLS_APPS)

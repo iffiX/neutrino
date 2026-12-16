@@ -57,8 +57,18 @@ AI_TOOLS_MODEL_FILES = {
     "opencode": "opencode.json",
     "copilot": "settings.json",
     "codebuddy": "settings.json",
+    "mcode": "config.yaml",
 }
 AI_TOOLS_MODEL_ENTRY_APPS = ("codebuddy",)
+# MiniMax Code's YAML file: the top-level key its model goes under, and the
+# prefix of a custom provider's model.
+AI_TOOLS_MCODE_MODEL_KEY = "defaultModel"
+AI_TOOLS_MCODE_MODEL_PREFIX = "custom_provider:"
+# The variable in the ``env`` of CodeBuddy Code's ``settings.json`` that
+# gives its page and its terminal a session with no Tencent login, and its
+# value, no key of the gateway's.
+AI_TOOLS_CODEBUDDY_KEY_VARIABLE = "CODEBUDDY_API_KEY"
+AI_TOOLS_CODEBUDDY_KEY_VALUE = "neutrino"
 # The key of the hub's model in OpenCode's provider holding its window and
 # its longest answer, ``{context, output}``, kept in the record's ``added``
 # under the same name; and the most ``output`` a model that states no
