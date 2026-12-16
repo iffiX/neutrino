@@ -245,7 +245,8 @@ class HubConnections(
             jobErrors.update { it + (bindingId to answer) }
             return answer
         }
-        if (disabledPaths.toSet() != binding.disabledPaths.toSet()) session(bindingId)?.pathsChanged()
+        val previous = binding.disabledPaths
+        if (disabledPaths.toSet() != previous.toSet()) session(bindingId)?.pathsChanged(previous)
         return answer
     }
 

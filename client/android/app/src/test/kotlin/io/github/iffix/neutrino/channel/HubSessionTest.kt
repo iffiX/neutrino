@@ -28,6 +28,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -127,6 +129,39 @@ class HubSessionTest {
             it.jsonObject["address"]!!.jsonPrimitive.content to it.jsonObject["path"]!!.jsonPrimitive.content
         }
         assertEquals(listOf(lanUrl to "lan", directUrl to "direct"), candidates)
+    }
+
+    @Test
+    fun aSaveThatSwitchesOffAPathNotInUseGivesTheCandidatesAndStartsNoRound() {
+        val (session, store) = session()
+        connected(session)
+        store.update("b1") { it.copy(disabledPaths = listOf("direct")) }
+        session.pathsChanged(emptyList())
+        val dial = fake.nextCommand("dial") ?: error("no dial")
+        assertEquals(listOf(lanUrl to "lan"), candidatesOf(dial))
+        assertNull(fake.nextCommand("round", seconds = 1))
+    }
+
+    @Test
+    fun aSaveThatSwitchesOffTheLiveSessionsPathStartsARoundOverThePathsStillOn() {
+        val (session, store) = session()
+        connected(session)
+        store.update("b1") { it.copy(disabledPaths = listOf("lan")) }
+        session.pathsChanged(emptyList())
+        val dial = fake.nextCommand("dial") ?: error("no dial")
+        assertEquals(listOf(directUrl to "direct"), candidatesOf(dial))
+        assertNotNull(fake.nextCommand("round"))
+    }
+
+    @Test
+    fun aSaveThatSwitchesAPathOnStartsARound() {
+        val (session, store) = session(binding = Samples.binding.copy(disabledPaths = listOf("direct")))
+        connected(session)
+        store.update("b1") { it.copy(disabledPaths = emptyList()) }
+        session.pathsChanged(listOf("direct"))
+        val dial = fake.nextCommand("dial") ?: error("no dial")
+        assertEquals(listOf(lanUrl to "lan", directUrl to "direct"), candidatesOf(dial))
+        assertNotNull(fake.nextCommand("round"))
     }
 
     @Test
@@ -297,6 +332,15 @@ class HubSessionTest {
         assertTrue(fake.nextCommand("round") != null)
         fake.frame("b1", state)
         assertNull(fake.nextCommand("round", 1))
+    }
+
+    @Test
+    fun theHubsNameOnItsNetbirdNetworkIsDialledAsNetbirdAndNeverAsDirect() {
+        val name = "tcp://neon.netbird.selfhosted:8443"
+        val netbird = ChannelOverlay(provider = "netbird", setupKey = "k", fqdn = "neon.netbird.selfhosted")
+        session(binding = Samples.binding.copy(gatewayUrls = listOf(lanUrl, name), overlays = listOf(netbird)))
+        val dial = fake.nextCommand("dial") ?: error("no dial")
+        assertFalse(candidatesOf(dial).contains(name to "direct"))
     }
 
     @Test

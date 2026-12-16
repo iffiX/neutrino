@@ -34,6 +34,23 @@ class ChannelPathTest {
     }
 
     @Test
+    fun theHubsNameOnAVirtualNetworkTakesThatNetworksPath() {
+        val names = mapOf("netbird" to "neon.netbird.selfhosted.")
+        assertEquals(
+            ChannelPath.NETBIRD,
+            ChannelPath.of("tcp://Neon.NetBird.selfhosted:8443", null, servers, listOf(lan), names),
+        )
+        assertEquals(
+            ChannelPath.DIRECT,
+            ChannelPath.of("tcp://hub.example.org:8443", null, servers, listOf(lan), names),
+        )
+        assertEquals(
+            ChannelPath.DIRECT,
+            ChannelPath.of("tcp://neon.netbird.selfhosted:8443", null, servers, listOf(lan)),
+        )
+    }
+
+    @Test
     fun thePathsRankLanThenDirectThenTheNetworksThenTheServers() {
         assertTrue(ChannelPath.LAN.rank < ChannelPath.DIRECT.rank)
         assertTrue(ChannelPath.DIRECT.rank < ChannelPath.NETBIRD.rank)

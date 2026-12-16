@@ -47,19 +47,25 @@ enum class ChannelPath(val wireName: String, val rank: Int) {
          * @param serverUrls The address of each path through a server, from the hub's last state,
          *   empty when it names none.
          * @param localNetworks The networks this phone holds an address in.
-         * @return The path: the network's engine for the hub's address on it or an address inside
-         *   it, the server's path for a server's address, `lan` inside a local network, else `direct`.
+         * @param overlayNames The hub's name on each virtual network, by the network's provider.
+         * @return The path: the network's engine for the hub's address or name on it or an address
+         *   inside it, the server's path for a server's address, `lan` inside a local network, else
+         *   `direct`.
          */
         fun of(
             url: String,
             overlay: ChannelOverlayRoute?,
             serverUrls: Map<ChannelPath, String>,
             localNetworks: List<ChannelLocalNetwork>,
+            overlayNames: Map<String, String> = emptyMap(),
         ): ChannelPath {
             val host = literalHostOf(url)
             if (overlay != null && (url == overlay.url || (host != null && overlay.network?.holds(host) == true))) {
                 return ofEngine(overlay.provider)
             }
+            val name = nameOf(url)
+            overlayNames.entries.firstOrNull { name.isNotEmpty() && it.value.trimEnd('.').lowercase() == name }
+                ?.let { return ofEngine(it.key) }
             serverUrls.entries.firstOrNull { it.value.isNotEmpty() && it.value == url }?.let { return it.key }
             if (host != null && localNetworks.any { it.holds(host) }) return LAN
             return DIRECT
@@ -99,6 +105,12 @@ enum class ChannelPath(val wireName: String, val rank: Int) {
             } catch (_: UnknownHostException) {
                 null
             }
+        }
+
+        private fun nameOf(url: String): String = try {
+            URI(url).host.orEmpty().trimEnd('.').lowercase()
+        } catch (_: URISyntaxException) {
+            ""
         }
 
         private val IPV4 = Regex("""\d{1,3}(\.\d{1,3}){3}""")

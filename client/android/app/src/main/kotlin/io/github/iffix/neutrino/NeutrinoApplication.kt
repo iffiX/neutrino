@@ -8,8 +8,12 @@ import android.net.ConnectivityManager
 import android.net.LinkAddress
 import android.net.LinkProperties
 import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.DocumentsContract
 import android.provider.Settings
 import android.util.Log
@@ -347,7 +351,15 @@ class NeutrinoApplication : Application() {
         }
         registerActivityLifecycleCallbacks(ForegroundWatch())
         val connectivity = getSystemService(ConnectivityManager::class.java)
-        connectivity.registerDefaultNetworkCallback(NetworkWatch())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val request = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                .build()
+            connectivity.registerBestMatchingNetworkCallback(request, NetworkWatch(), Handler(Looper.getMainLooper()))
+        } else {
+            connectivity.registerDefaultNetworkCallback(NetworkWatch())
+        }
     }
 
     private fun holdCore() {
@@ -406,8 +418,9 @@ class NeutrinoApplication : Application() {
     }
 
     /**
-     * The phone's default network: a new one coming up, the current one going down, or its
-     * addresses changing is a network change for every hub. The first network seen at start is not.
+     * The phone's best network that is not a VPN on Android 12 and later, the app's default network
+     * before. A new one coming up, the current one going down, or its addresses changing is a network
+     * change for every hub. The first network seen at start is not.
      */
     private inner class NetworkWatch : ConnectivityManager.NetworkCallback() {
         private var current: Network? = null

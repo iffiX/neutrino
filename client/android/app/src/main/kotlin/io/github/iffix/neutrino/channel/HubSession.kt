@@ -335,12 +335,17 @@ class HubSession(
     }
 
     /**
-     * The paths switched off in Configure changed: a network change, so a round starts at once with the paths now on.
+     * The paths switched off in Configure changed: the candidates are given again at once. A round starts with them
+     * while no session is live, when a path was switched on, or when the live session's path was switched off.
+     *
+     * @param previous The paths switched off before the change.
      */
-    fun pathsChanged() {
+    fun pathsChanged(previous: List<String>) {
         scope?.launch {
+            val disabled = store.get(bindingId)?.disabledPaths.orEmpty()
+            val isRoundDue = !isLive || sessionPath in disabled || previous.any { it !in disabled }
             dial(isForced = true)
-            transport.command("round", fields())
+            if (isRoundDue) transport.command("round", fields())
         }
     }
 
@@ -795,13 +800,16 @@ class HubSession(
         val route = overlay
         val networks = localNetworks()
         val serverUrls = binding.serverUrls
+        val names = binding.overlays.filter { it.fqdn.isNotEmpty() }.associate { it.provider to it.fqdn }
         val offNetworks = binding.overlays.filter { it.provider != route?.provider }
             .associate { OverlayChoice.hubUrl(binding, it) to ChannelPath.ofEngine(it.provider).wireName }
             .filterKeys { it.isNotEmpty() }
         return (listOf(route?.url.orEmpty(), nameUrl) + stored + offNetworks.keys)
             .filter { it.isNotEmpty() }
             .distinct()
-            .map { ChannelCandidate(it, offNetworks[it] ?: ChannelPath.of(it, route, serverUrls, networks).wireName) }
+            .map {
+                ChannelCandidate(it, offNetworks[it] ?: ChannelPath.of(it, route, serverUrls, networks, names).wireName)
+            }
     }
 
     /** Whether a round dials a candidate: its path is switched on and, for a virtual network's, the network is on. */
