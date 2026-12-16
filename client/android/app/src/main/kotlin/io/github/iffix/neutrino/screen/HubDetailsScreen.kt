@@ -81,8 +81,7 @@ private val LOADED_STEPS = listOf("idle", "download", "upload")
  * @param language The page's language, for the test's date.
  * @param onStartTest What Start test does, with the traffic per path in MB, 0 for a reach-only test.
  * @param onExport What Export JSON does.
- * @param onExportHtml What Export HTML does, with the hub's state line and its dot's tone as the Connection card
- *   shows them.
+ * @param onExportHtml What Export HTML does, with the hub's state line for the report and its dot's tone.
  */
 @Composable
 fun HubDetailsScreen(
@@ -238,6 +237,17 @@ fun detailsStateLine(hub: HubView, words: WordCatalog, nowMillis: Long): String 
     val tags = hubTags(hub, words)
     return if (tags.isEmpty()) hubStateLine(hub, words, nowMillis) else tags.joinToString(" · ")
 }
+
+/**
+ * The hub's state line as the HTML report writes it: a connected hub's tags, else its state word alone, without
+ * the refusal's wording, which may name a hub, a device or an account.
+ *
+ * @param hub The hub.
+ * @param words The catalog.
+ * @return The line.
+ */
+fun detailsReportStateLine(hub: HubView, words: WordCatalog): String =
+    hubTags(hub, words).ifEmpty { listOf(hubStateWord(hub, words, System.currentTimeMillis())) }.joinToString(" · ")
 
 @Composable
 private fun UsageCard(hub: HubView) {
@@ -443,7 +453,7 @@ private fun TestResults(hub: HubView, test: PathTest, onExport: () -> Unit, onEx
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
             NeutrinoButton(words.word("ui.test.export"), onExport)
             NeutrinoButton(words.word("ui.test.export_html"), {
-                onExportHtml(detailsStateLine(hub, words, System.currentTimeMillis()), hubTone(hub).name.lowercase())
+                onExportHtml(detailsReportStateLine(hub, words), hubTone(hub).name.lowercase())
             })
         }
     }

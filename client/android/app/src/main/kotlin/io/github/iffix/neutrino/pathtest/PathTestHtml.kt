@@ -55,10 +55,11 @@ object PathTestHtml {
     fun escape(json: String): String = json.replace("<", "\\u003c")
 
     /**
-     * The page block: what the Details page shows of a hub beside the test's report.
+     * The page block: what the Details page shows of a hub beside the test's report, with no hub name, address,
+     * port, device or account name.
      *
      * @param hub The hub.
-     * @param state The hub's state line, as the Connection card shows it.
+     * @param state The hub's state line, from words alone.
      * @param tone The tone of the hub's dot: `ok`, `wait`, `bad`, `off` or `pulse`.
      * @param language The language the page is worded in.
      * @param madeAt When the report was made, in seconds since the epoch.
@@ -68,7 +69,6 @@ object PathTestHtml {
         val usage = hub.usageToday
         return buildJsonObject {
             put("language", language)
-            put("hub", hub.binding.title)
             put("made_at", madeAt)
             put("state", state)
             put("tone", tone)
@@ -87,7 +87,6 @@ object PathTestHtml {
                         for (app in usage.apps) {
                             addJsonObject {
                                 put("name", app.name)
-                                put("machine", app.machine)
                                 put("bytes", app.bytes)
                             }
                         }
@@ -104,7 +103,6 @@ object PathTestHtml {
                         put("node", path.node)
                         put("link", path.link)
                         put("ip_version", path.ipVersion)
-                        put("address", path.address)
                         put("result", path.result)
                         put("handshake_ms", path.handshakeMs)
                     }

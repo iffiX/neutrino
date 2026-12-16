@@ -2,19 +2,24 @@ package io.github.iffix.neutrino.pathtest
 
 import io.github.iffix.neutrino.RepositoryFiles
 import io.github.iffix.neutrino.binding.HubBinding
+import io.github.iffix.neutrino.channel.ChannelResult
 import io.github.iffix.neutrino.channel.HubConnection
 import io.github.iffix.neutrino.channel.HubHeartbeat
 import io.github.iffix.neutrino.channel.HubPath
 import io.github.iffix.neutrino.channel.HubView
+import io.github.iffix.neutrino.channel.HubWaitReason
+import io.github.iffix.neutrino.screen.detailsReportStateLine
 import io.github.iffix.neutrino.usage.HubAppUsage
 import io.github.iffix.neutrino.usage.HubUsage
 import io.github.iffix.neutrino.words.WordCatalog
 import java.time.ZoneOffset
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -27,13 +32,16 @@ class PathTestHtmlTest {
         startedAt = 1_765_237_000.0,
         finishedAt = 1_765_237_140.0,
         isReachOnly = false,
-        paths = listOf(PathTestPath("lan", "closed", handshakeMs = 3.0, isMeasured = true, downMbps = 400.0)),
+        paths = listOf(
+            PathTestPath("lan", "closed", handshakeMs = 3.0, isMeasured = true, downMbps = 400.0),
+            PathTestPath("sakurafrp", "no_answer"),
+        ),
     )
     private val hub = HubView(
         binding = HubBinding(
             id = "b1",
-            hubName = "Neon</script>",
-            gatewayUrl = "https://hub.example:8443",
+            hubName = "Zebrahub",
+            gatewayUrl = "https://zebra.example:18443",
             token = "t",
         ),
         connection = HubConnection.CONNECTED,
@@ -42,12 +50,15 @@ class PathTestHtmlTest {
         connectedAt = 1_765_236_000.0,
         sessionUpBytes = 1200,
         sessionDownBytes = 3400,
-        paths = listOf(HubPath("lan", "192.168.100.1:8443", ipVersion = 4, result = "won", handshakeMs = 3.0)),
+        paths = listOf(
+            HubPath("lan", "10.9.8.7:18443", ipVersion = 4, result = "won", handshakeMs = 3.0),
+            HubPath("sakurafrp", "frp.zebra.example:18443", node = "Tokyo 3", result = "no_answer"),
+        ),
         lastRoundAt = 1_765_236_900.0,
         rttHistory = listOf(HubHeartbeat(1_765_236_980.0, 4.0), HubHeartbeat(1_765_237_000.0, null)),
         usageToday = HubUsage(
             features = mapOf("apps" to 500L),
-            apps = listOf(HubAppUsage("Gitea", "nas", 500)),
+            apps = listOf(HubAppUsage("Gitea</script>", "Quokkabox", 500)),
             paths = mapOf("lan" to 500L),
         ),
         test = test,
@@ -57,6 +68,9 @@ class PathTestHtmlTest {
         mapOf(
             "ui.test.export_html" to "Export HTML",
             "ui.details.last_round" to "Last <b>{time}",
+            "ui.state.connected_through" to "Connected · {way}",
+            "ui.state.join_refused" to "Join refused",
+            "code.join_refused_by" to "{hub} refused {device}",
         ),
     )
 
@@ -69,7 +83,11 @@ class PathTestHtmlTest {
         zone = ZoneOffset.UTC,
     )
 
-    private fun page(): String = PathTestHtml.page(hub, "Connected · LAN", "ok", "en", 1_765_237_200.0)
+    private fun page(of: HubView = hub): String =
+        PathTestHtml.page(of, detailsReportStateLine(of, words), "ok", "en", 1_765_237_200.0)
+
+    private fun filled(of: HubView = hub): String =
+        PathTestHtml.fill(template, report(), page(of), PathTestHtml.words(words))
 
     private fun block(html: String, id: String): String {
         val opening = "<script id=\"$id\" type=\"application/json\">"
@@ -83,7 +101,7 @@ class PathTestHtmlTest {
 
     @Test
     fun theThreeBlocksArePutInAndReadBackAsTheyWere() {
-        val html = PathTestHtml.fill(template, report(), page(), PathTestHtml.words(words))
+        val html = filled()
         assertFalse("<!--report-->" in html || "<!--page-->" in html || "<!--words-->" in html)
         assertEquals(Json.parseToJsonElement(report()), Json.parseToJsonElement(block(html, "report")))
         assertEquals(Json.parseToJsonElement(page()), Json.parseToJsonElement(block(html, "page")))
@@ -93,17 +111,38 @@ class PathTestHtmlTest {
 
     @Test
     fun noLessThanSignOfTheDataReachesTheFile() {
-        val html = PathTestHtml.fill(template, report(), page(), PathTestHtml.words(words))
+        val html = filled()
         for (id in listOf("report", "page", "words")) assertFalse(id, '<' in block(html, id))
-        assertFalse("Neon</script>" in html)
-        assertTrue("Neon\\u003c/script>" in html)
+        assertFalse("Gitea</script>" in html)
+        assertTrue("Gitea\\u003c/script>" in html)
         assertEquals(template.split("</script>").size, html.split("</script>").size)
     }
 
     @Test
-    fun thePageNamesTheHubItsConnectionUsageAndPaths() {
+    fun theFileNamesNoHubAddressPortOrMachine() {
+        val refused = hub.copy(
+            connection = HubConnection.WAITING,
+            waitReason = HubWaitReason.JOIN_REFUSED,
+            waitRefusal = ChannelResult.Refused(
+                "join_refused_by",
+                buildJsonObject {
+                    put("hub", "Zebrahub")
+                    put("device", "Quokkabox")
+                },
+            ),
+        )
+        for (of in listOf(hub, refused)) {
+            val html = filled(of)
+            for (secret in listOf("Zebrahub", "zebra.example", "10.9.8.7", "18443", "Quokkabox")) {
+                assertFalse(secret, secret in html)
+            }
+        }
+    }
+
+    @Test
+    fun thePageCarriesTheConnectionUsageAndPaths() {
         val page = Json.parseToJsonElement(page()).jsonObject
-        assertEquals("Neon</script>", page["hub"]?.jsonPrimitive?.content)
+        assertEquals(false, "hub" in page)
         assertEquals("ok", page["tone"]?.jsonPrimitive?.content)
         assertEquals("true", page["is_connected"]?.jsonPrimitive?.content)
         assertEquals("lan", page["reached_through"]?.jsonPrimitive?.content)
@@ -112,10 +151,12 @@ class PathTestHtmlTest {
         assertEquals(JsonNull, page["rtt"]?.jsonArray?.get(1))
         val usage = page["usage"]?.jsonObject
         assertEquals("500", usage?.get("features")?.jsonObject?.get("apps")?.jsonPrimitive?.content)
-        assertEquals("nas", usage?.get("apps")?.jsonArray?.get(0)?.jsonObject?.get("machine")?.jsonPrimitive?.content)
+        val app = usage?.get("apps")?.jsonArray?.get(0)?.jsonObject
+        assertEquals(setOf("name", "bytes"), app?.keys)
         val path = page["paths"]?.jsonArray?.get(0)?.jsonObject
-        assertEquals("192.168.100.1:8443", path?.get("address")?.jsonPrimitive?.content)
+        assertEquals(false, path?.containsKey("address"))
         assertEquals("won", path?.get("result")?.jsonPrimitive?.content)
+        assertEquals("Tokyo 3", page["paths"]?.jsonArray?.get(1)?.jsonObject?.get("node")?.jsonPrimitive?.content)
         assertEquals(1_765_237_140.0, page["test_finished_at"]?.jsonPrimitive?.content?.toDouble())
     }
 

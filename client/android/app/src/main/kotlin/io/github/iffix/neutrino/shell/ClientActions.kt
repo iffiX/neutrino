@@ -235,7 +235,7 @@ interface ClientActions {
      * @param bindingId The hub.
      * @param words The catalog the page is worded in.
      * @param language The page's language.
-     * @param state The hub's state line, as the Connection card shows it.
+     * @param state The hub's state line, from words alone.
      * @param tone The tone of the hub's dot: `ok`, `wait`, `bad`, `off` or `pulse`.
      */
     fun exportTestHtml(bindingId: String, words: WordCatalog, language: String, state: String, tone: String)
