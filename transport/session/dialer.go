@@ -125,12 +125,12 @@ func dialOnce(ctx context.Context, hostPort string, options DialOptions, cookie 
 		return nil, nil, err
 	}
 	if _, err := conn.Write(raw); err != nil {
-		return nil, nil, fmt.Errorf("write knock: %w", deadlineError(ctx, err))
+		return nil, nil, fmt.Errorf("write knock: %w", closedError(ctx, 0, err))
 	}
 	reader := bufio.NewReaderSize(conn, 2*NoiseMessageMax)
 	header := make([]byte, knock.KnockHeaderBytes)
-	if _, err := io.ReadFull(reader, header); err != nil {
-		return nil, nil, fmt.Errorf("read answer: %w", deadlineError(ctx, err))
+	if read, err := io.ReadFull(reader, header); err != nil {
+		return nil, nil, fmt.Errorf("read answer: %w", closedError(ctx, read, err))
 	}
 	parsedHeader, err := knock.ParseHeader(header, options.HubPublic)
 	if err != nil {
@@ -178,6 +178,16 @@ func dialOnce(ctx context.Context, hostPort string, options DialOptions, cookie 
 
 // deadlineError turns the connection's deadline, the context's own, into
 // context.DeadlineExceeded.
+// closedError is deadlineError's error, joined with ErrClosedBeforeAnswer
+// when the far end ended the connection before any byte of its answer.
+func closedError(ctx context.Context, read int, err error) error {
+	err = deadlineError(ctx, err)
+	if read == 0 && ctx.Err() == nil && (errors.Is(err, io.EOF) || isClosedByPeer(err)) {
+		return fmt.Errorf("%w: %w", ErrClosedBeforeAnswer, err)
+	}
+	return err
+}
+
 func deadlineError(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
 		return ctx.Err()

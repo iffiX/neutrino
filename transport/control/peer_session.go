@@ -384,6 +384,12 @@ func isRefusedConnection(err error) bool {
 	return relay.ConnectFailed(err).Params["reason"] == session.ReasonRefused
 }
 
+// isRedialed reports whether a round dials an address again after this
+// error: a refused connection, or one closed before any answer.
+func isRedialed(err error) bool {
+	return isRefusedConnection(err) || errors.Is(err, session.ErrClosedBeforeAnswer)
+}
+
 // backoff is the wait between failed rounds: RedialBackoffMin doubling to
 // RedialBackoffMax, put back at the floor by a round that wins.
 type backoff struct {

@@ -48,7 +48,8 @@ type dialOutcome struct {
 
 // dialAtOnce is a round of an agent or a client: every candidate at once,
 // each within DialTimeout from the round's start, an address refusing the
-// connection dialled again every RedialInterval. Once a handshake completed,
+// connection, or closing it before any answer, dialled again every
+// RedialInterval. Once a handshake completed,
 // the round waits up to RoundBetterPathWait for one on a path that ranks
 // higher, and stops waiting when no dial still running ranks higher. The
 // completed handshake on the best-ranked path wins, the earliest among
@@ -77,7 +78,7 @@ func dialAtOnce(ctx context.Context, candidates []candidate, settings dialSettin
 		go func(index int, c candidate) {
 			for {
 				dialed := connectSession(ctx, c.Address, c.Path, settings)
-				if dialed.err != nil && isRefusedConnection(dialed.err) && ctx.Err() == nil {
+				if dialed.err != nil && isRedialed(dialed.err) && ctx.Err() == nil {
 					select {
 					case <-ctx.Done():
 					case <-time.After(session.RedialInterval):

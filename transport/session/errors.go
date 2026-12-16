@@ -17,6 +17,9 @@ var (
 	// ErrAnswerMalformed is a hub's answer that is neither message 2 nor a
 	// cookie reply.
 	ErrAnswerMalformed = errors.New("handshake answer malformed")
+	// ErrClosedBeforeAnswer is a connection the far end closed after the
+	// connect and before any byte of an answer.
+	ErrClosedBeforeAnswer = errors.New("connection closed before any answer")
 	// ErrStreamRefused is a stream whose first record is a refusing close.
 	ErrStreamRefused = errors.New("stream refused")
 	// ErrRecordUnexpected is a record where another type was due.
