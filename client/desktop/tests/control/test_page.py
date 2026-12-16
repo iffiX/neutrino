@@ -445,9 +445,10 @@ def test_every_sidebar_entry_carries_its_glyph_before_its_name():
         "file": "folder",
         "terminals": "terminal",
         "rdp": "desktop",
+        "ssh": "key",
         "settings": "settings",
     }
-    for name in ("server", "grid", "sparkles", "folder", "terminal", "desktop"):
+    for name in ("server", "grid", "sparkles", "folder", "terminal", "desktop", "key"):
         assert f"  {name}: [" in shapes, name
     assert "  settings: [" in shapes
     assert "stroke: 'currentColor', 'stroke-width': '1.6'," in attributes
@@ -1586,10 +1587,11 @@ def test_every_button_wears_one_of_the_four_looks():
         "drawSettings",
         "openConfigDialog",
         "openBrowser",
+        "openJumpDialog",
     ):
         assert "cancel.className = 'ghost';" in body_of(name), name
     assert "bulk.className = 'ghost';" in body_of("aiToolsBlock")
-    assert PAGE_JS.count("'ghost'") == 7
+    assert PAGE_JS.count("'ghost'") == 8
 
 
 def test_every_save_that_commits_a_dialog_or_the_settings_card_glows():
@@ -1599,9 +1601,10 @@ def test_every_save_that_commits_a_dialog_or_the_settings_card_glows():
         "openFileDialog",
         "drawSettings",
         "openConfigDialog",
+        "openJumpDialog",
     ):
         assert "save.className = 'commit';" in body_of(name), name
-    assert PAGE_JS.count("'commit'") == 5
+    assert PAGE_JS.count("'commit'") == 6
     assert "box-shadow: var(--shadow-commit);" in css_rule(
         "button.commit:not(:disabled)"
     )
@@ -3348,21 +3351,51 @@ def test_update_is_its_own_card_under_about_and_checks_before_it_updates():
     ] == [("Update", "更新"), ("Check for updates", "检查更新"), ("Settings", "设置")]
 
 
-def test_the_settings_card_carries_the_language_the_theme_and_the_ssh_switch():
+def test_the_settings_card_carries_the_language_and_the_theme_alone():
     settings = body_of("drawSettings")
     assert settings.index("t('ui.language')") < settings.index("t('ui.theme')")
-    assert settings.index("t('ui.theme')") < settings.index(
-        "t('ui.settings.ssh_include')"
+    assert (
+        "send('/api/settings/set', { language: draft.language, theme: draft.theme });"
+        in settings
     )
-    assert "send('/api/settings/set', {" in settings
-    assert "is_ssh_include_enabled: draft.is_ssh_include_enabled," in settings
-    assert "is_ssh_include_enabled: !!state.is_ssh_include_enabled," in settings
-    assert "t('ui.settings.ssh_include_hint')" in settings
+    assert "ssh_include" not in settings
     assert "save.disabled = !isDirty;" in settings
     assert "/api/language" not in PAGE_JS and "/api/theme'" not in PAGE_JS
     assert settings.index("page.appendChild(aboutSection(state));") < settings.index(
         "page.appendChild(card);"
     )
+
+
+def test_the_ssh_page_stands_above_settings_with_the_machines_then_the_jump_hosts():
+    tabs = body_of("drawTabs")
+    assert tabs.index("rule.className = 'tab_rule';") < tabs.index(
+        "nav.appendChild(tabButton('ssh'));"
+    )
+    assert tabs.index("nav.appendChild(tabButton('ssh'));") < tabs.index(
+        "nav.appendChild(tabButton('settings'));"
+    )
+    page = body_of("drawSsh")
+    assert page.index("sshMachinesCard(state)") < page.index("jumpHostsCard(state)")
+    machines = body_of("sshMachinesCard")
+    assert "send('/api/settings/set', { is_ssh_include_enabled: !isOn })" in machines
+    assert "t('ui.settings.ssh_include_hint')" in machines
+    jumps = body_of("jumpHostsCard")
+    assert "card.appendChild(cardHeader(t('ui.ssh.jump_hosts'), add));" in jumps
+    assert "emptyRow" not in jumps
+    row = body_of("jumpRow")
+    assert "edit.className = 'bordered';" in row
+    assert "actions: [edit, remove]," in row
+    assert "armedButton('jump:' + jump.name" in row
+    dialog = body_of("openJumpDialog")
+    assert dialog.index("actions.appendChild(cancel);") < dialog.index(
+        "actions.appendChild(save);"
+    )
+    assert "save.disabled = !!wrong || !isFilled() || !isDirty;" in dialog
+    assert "modal.classList.toggle('dirty', isDirty);" in dialog
+    assert [
+        (EN_WORDS[key], CATALOGS["zh-CN"][key])
+        for key in ("ui.panel_ssh", "ui.ssh.jump_hosts")
+    ] == [("SSH", "SSH"), ("Jump hosts", "跳转主机")]
 
 
 def test_about_is_the_panels_card_of_two_groups_with_no_page_of_its_own():
@@ -3667,7 +3700,7 @@ def test_every_forms_button_row_is_one_row_at_the_bottom_right():
     """N54: Save and Cancel, Choose this folder: one style on every page."""
     actions = PAGE_CSS.split(".form_actions {")[1].split("}")[0]
     assert "justify-content: flex-end" in actions
-    assert PAGE_JS.count("actions.className = 'form_actions';") == 8
+    assert PAGE_JS.count("actions.className = 'form_actions';") == 9
     assert "actions.className = 'row';" not in PAGE_JS
     assert "actions.style.marginTop" not in PAGE_JS
 

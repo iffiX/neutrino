@@ -2,6 +2,7 @@ import qrcode from "qrcode-generator";
 
 import { textField } from "./demo_hub";
 import type { DemoHub } from "./demo_hub";
+import type { AppView } from "../hub/frontend/src/api_types";
 import {
   DEMO_AGENT_PORT,
   DEMO_HUB_ADDRESS,
@@ -360,6 +361,42 @@ interface DemoMount {
   params: Record<string, unknown>;
 }
 
+/** A machine with SSH, as the SSH page lists it. */
+interface DemoSshMachine {
+  hub_id: string;
+  device_id: string;
+  name: string;
+  host: string;
+  is_healthy: boolean;
+  accounts: { account: string; local_port: number }[];
+}
+
+/** A host outside the hubs, reached through a machine with SSH. */
+interface DemoJumpHost {
+  name: string;
+  host: string;
+  port: number;
+  account: string;
+  key_file: string;
+  via_hub_id: string;
+  via_device_id: string;
+}
+
+/** The machine the sample jump hosts go through, on the home hub. */
+const DEMO_SSH_VIA: DemoSshMachine = {
+  hub_id: DEMO_HUB_ID,
+  device_id: "dev_xenode",
+  name: "xenode",
+  host: "xenode",
+  is_healthy: true,
+  accounts: [{ account: DEMO_ACCOUNT, local_port: 52022 }],
+};
+const DEMO_JUMP_ACCOUNT = "mlw0504";
+const DEMO_JUMP_DOMAIN = "cs.northwestern.edu";
+const DEMO_JUMP_NAMES = ["luna1", "bone", "quest"];
+const SSH_PORT = 22;
+const SSH_APP_PREFIX = "ssh_server_";
+
 /**
  * The machine's one virtual network: the hub whose network it is, the home
  * hub's chosen engine, and where it stands.
@@ -459,6 +496,16 @@ export class DemoClientCore {
   private serial = 0;
   private clipboard = "";
   private terminalFontSize = TERMINAL_FONT_DEFAULT;
+  private isSshIncludeEnabled = true;
+  private readonly jumpHosts: DemoJumpHost[] = DEMO_JUMP_NAMES.map((name) => ({
+    name,
+    host: `${name}.${DEMO_JUMP_DOMAIN}`,
+    port: SSH_PORT,
+    account: DEMO_JUMP_ACCOUNT,
+    key_file: "",
+    via_hub_id: DEMO_SSH_VIA.hub_id,
+    via_device_id: DEMO_SSH_VIA.device_id,
+  }));
 
   constructor(
     private readonly hub: DemoHub,
@@ -548,7 +595,14 @@ export class DemoClientCore {
       case "/api/settings/set":
         this.language = textField(body, "language") || this.language;
         this.theme = textField(body, "theme") || this.theme;
+        if (typeof body.is_ssh_include_enabled === "boolean") {
+          this.isSshIncludeEnabled = body.is_ssh_include_enabled;
+        }
         return this.pushed();
+      case "/api/ssh/jump/set":
+        return this.setJumpHost(body);
+      case "/api/ssh/jump/remove":
+        return this.removeJumpHost(textField(body, "name"));
       case "/api/terminal/open":
         return this.openTerminal(body);
       case "/api/terminal/input":
@@ -676,7 +730,9 @@ export class DemoClientCore {
       mount_location_suggestion: "~/remote",
       mount_location_choices: [],
       home: "~",
-      is_ssh_include_enabled: false,
+      is_ssh_include_enabled: this.isSshIncludeEnabled,
+      ssh_machines: isVisible ? this.sshMachines(apps) : [],
+      ssh_jump_hosts: this.jumpHosts,
       notices: [],
       viewers: Object.fromEntries(
         [...this.openViewers].map((key) => [key, { is_running: true }]),
@@ -1496,6 +1552,57 @@ export class DemoClientCore {
   private pushed(): unknown {
     this.push();
     return this.state();
+  }
+
+  /** The sample machine, then each machine whose SSH server the hub lists. */
+  private sshMachines(apps: AppView[]): DemoSshMachine[] {
+    const machines = apps
+      .filter((app) => app.id.startsWith(SSH_APP_PREFIX))
+      .map((app) => {
+        const entries = app.entries.filter((entry) => entry.type === "ssh");
+        return {
+          hub_id: DEMO_HUB_ID,
+          device_id: app.device_id,
+          name: app.device_name,
+          host: app.local_name.split(".")[1] ?? app.device_id,
+          is_healthy: entries.every((entry) => entry.is_healthy !== false),
+          accounts: entries.map((entry) => ({
+            account: entry.payload.account ?? "",
+            local_port: entry.local_port,
+          })),
+        };
+      });
+    return [DEMO_SSH_VIA, ...machines];
+  }
+
+  /** Adds a jump host, or replaces the one `original` names. */
+  private setJumpHost(body: Record<string, unknown>): unknown {
+    const jump: DemoJumpHost = {
+      name: textField(body, "name"),
+      host: textField(body, "host"),
+      port: Number(body.port) || SSH_PORT,
+      account: textField(body, "account"),
+      key_file: textField(body, "key_file"),
+      via_hub_id: textField(body, "via_hub_id"),
+      via_device_id: textField(body, "via_device_id"),
+    };
+    const at = this.jumpHosts.findIndex(
+      (held) => held.name === textField(body, "original"),
+    );
+    if (at >= 0) {
+      this.jumpHosts[at] = jump;
+    } else {
+      this.jumpHosts.push(jump);
+    }
+    return this.pushed();
+  }
+
+  private removeJumpHost(name: string): unknown {
+    const at = this.jumpHosts.findIndex((held) => held.name === name);
+    if (at >= 0) {
+      this.jumpHosts.splice(at, 1);
+    }
+    return this.pushed();
   }
 
   private run(appId: string): DemoAppRun {

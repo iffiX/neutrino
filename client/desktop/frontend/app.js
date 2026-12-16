@@ -445,6 +445,8 @@ function draw(state) {
     content.appendChild(drawApps(state));
   } else if (openTab === 'terminals') {
     content.appendChild(drawTerminals(state));
+  } else if (openTab === 'ssh') {
+    content.appendChild(drawSsh(state));
   } else if (openTab === 'settings') {
     content.appendChild(drawSettings(state));
   } else {
@@ -488,8 +490,8 @@ function secondsLeft(hub) {
   return Math.ceil(hub.next_round_at - Date.now() / 1000);
 }
 
-// One entry per tab down the sidebar, then a rule and the settings entry;
-// the open one is washed in the accent.
+// One entry per tab down the sidebar, then a rule, the SSH entry and the
+// settings entry; the open one is washed in the accent.
 function drawTabs() {
   const nav = document.getElementById('tabs');
   clearChildren(nav);
@@ -497,6 +499,7 @@ function drawTabs() {
   const rule = document.createElement('div');
   rule.className = 'tab_rule';
   nav.appendChild(rule);
+  nav.appendChild(tabButton('ssh'));
   nav.appendChild(tabButton('settings'));
 }
 
@@ -518,6 +521,7 @@ function tabTitle(tab) {
   if (tab === HUB_PAGE) return hubName(detailHubOf(lastState) || {});
   if (tab === 'apps') return t('ui.panel_apps');
   if (tab === 'terminals') return t('ui.panel_terminals');
+  if (tab === 'ssh') return t('ui.panel_ssh');
   if (tab === 'settings') return t('ui.settings');
   return t(KINDS.filter((kind) => kind[0] === tab)[0][1]);
 }
@@ -547,7 +551,7 @@ function drawBack() {
 // The sidebar's glyph for each entry, drawn from the hub panel's icon set.
 const TAB_ICONS = {
   hubs: 'server', apps: 'grid', ai: 'sparkles', file: 'folder',
-  terminals: 'terminal', rdp: 'desktop', settings: 'settings',
+  terminals: 'terminal', rdp: 'desktop', ssh: 'key', settings: 'settings',
 };
 
 // The hub panel's glyphs, each a 24x24 stroke drawing in currentColor: one
@@ -579,6 +583,12 @@ const ICON_SHAPES = {
     ['path', { d: 'M12 16v4' }],
   ],
   refresh: [['path', { d: 'M21 12a9 9 0 1 1-2.6-6.4' }], ['path', { d: 'M21 3v6h-6' }]],
+  key: [
+    ['circle', { cx: '8', cy: '15', r: '4' }],
+    ['path', { d: 'm11 12 9-9' }],
+    ['path', { d: 'm17 6 2 2' }],
+    ['path', { d: 'm14 9 2 2' }],
+  ],
   settings: [
     ['path', { d: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3' }],
     ['path', { d: 'M1 14h6M9 8h6M17 16h6' }],
@@ -4127,28 +4137,290 @@ function driveLetterLine(draft, state, onChange) {
   return wrap;
 }
 
+// --- the SSH page: the machines SSH programs reach, then the jump hosts ---
+
+// The code the last press on the SSH switch failed with, null after a
+// press that was kept.
+let sshIncludeError = null;
+// A jump host's name: what an SSH program's Host line takes, never a
+// machine's own name.
+const JUMP_NAME_SHAPE = /^[A-Za-z0-9._-]+$/;
+const JUMP_HOST_SHAPE = /^[^\s@]+$/;
+const SSH_HOST_SUFFIX = '.nt';
+const SSH_PORT_DEFAULT = 22;
+const SSH_PORT_FIRST = 1;
+
+// The machines card, then the jump hosts card.
+function drawSsh(state) {
+  const page = document.createElement('div');
+  page.className = 'settings_page';
+  page.appendChild(sshMachinesCard(state));
+  page.appendChild(jumpHostsCard(state));
+  return page;
+}
+
+// The switch that puts the Include line in ~/.ssh/config, acted on at once,
+// and its hint; then one row per machine with SSH, as `nclient ssh list`
+// prints it.
+function sshMachinesCard(state) {
+  const card = document.createElement('div');
+  card.className = 'card settings';
+  card.appendChild(cardHeader(t('ui.ssh.machines')));
+  const isOn = !!state.is_ssh_include_enabled;
+  card.appendChild(flagSwitch(t('ui.settings.ssh_include'), isOn, true, async () => {
+    const reply = await send('/api/settings/set', { is_ssh_include_enabled: !isOn });
+    sshIncludeError = reply && reply.code ? reply : null;
+    redraw();
+  }));
+  const hint = document.createElement('div');
+  hint.className = 'hint';
+  hint.textContent = t('ui.settings.ssh_include_hint');
+  card.appendChild(hint);
+  if (sshIncludeError) card.appendChild(errorLine(wordError(sshIncludeError)));
+  const list = document.createElement('div');
+  const machines = sshMachines(state);
+  for (const machine of machines) list.appendChild(sshMachineRow(state, machine));
+  if (machines.length === 0) list.appendChild(emptyRow(t('ui.empty_ssh')));
+  card.appendChild(list);
+  return card;
+}
+
+// The machines with SSH of every connected hub, in the hubs' order.
+function sshMachines(state) {
+  const hubs = (state.hubs || []).filter(isReachable);
+  return (state.ssh_machines || []).filter(
+    (machine) => hubs.some((hub) => hub.hub_id === machine.hub_id));
+}
+
+function hubOf(state, hubId) {
+  return (state.hubs || []).find((hub) => hub.hub_id === hubId) || {};
+}
+
+// One machine: its name, the hub it is on, and a mono line per account, the
+// default first: the name SSH programs use and the fixed local address.
+function sshMachineRow(state, machine) {
+  const extras = (machine.accounts || []).map((entry) => {
+    const line = document.createElement('div');
+    line.className = 'sub';
+    const port = typeof entry.local_port === 'number' && entry.local_port > 0
+      ? ' · ' + LOOPBACK_SERVER + ':' + entry.local_port : '';
+    line.textContent = entry.account + '@' + machine.host + SSH_HOST_SUFFIX + port;
+    return line;
+  });
+  return rowElement({
+    tone: isUnhealthy(machine) ? 'wait' : 'ok',
+    title: machine.name,
+    word: isUnhealthy(machine) ? t('ui.unhealthy') : '',
+    provider: t('ui.machine_provided_by',
+      { hub: hubName(hubOf(state, machine.hub_id)), device: machine.name }),
+    extras: extras,
+  });
+}
+
+// The machine a jump host goes through, while a connected hub offers it.
+function jumpVia(state, jump) {
+  return sshMachines(state).find((machine) => machine.hub_id === jump.via_hub_id
+    && machine.device_id === jump.via_device_id) || null;
+}
+
+// Add in the header; one row per jump host, nothing else while there is
+// none.
+function jumpHostsCard(state) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.textContent = t('ui.ssh.add');
+  add.disabled = sshMachines(state).length === 0;
+  add.onclick = () => openJumpDialog(state, null);
+  card.appendChild(cardHeader(t('ui.ssh.jump_hosts'), add));
+  if (add.disabled) card.appendChild(reasonLine(t('ui.reason.jump_no_machine')));
+  for (const jump of state.ssh_jump_hosts || []) card.appendChild(jumpRow(state, jump));
+  return card;
+}
+
+// One jump host: the name SSH programs use, the account, host and port it
+// reaches, and the machine it goes through with that machine's hub; Edit,
+// then Delete, armed on the first press.
+function jumpRow(state, jump) {
+  const via = jumpVia(state, jump);
+  const edit = document.createElement('button');
+  edit.type = 'button';
+  edit.className = 'bordered';
+  edit.textContent = t('ui.ssh.edit');
+  edit.onclick = () => openJumpDialog(state, jump);
+  const remove = armedButton('jump:' + jump.name, t('ui.ssh.delete'),
+    t('ui.ssh.delete_armed'), () => send('/api/ssh/jump/remove', { name: jump.name }));
+  const viaWord = via ? t('ui.ssh.via', {
+    machine: via.host + SSH_HOST_SUFFIX, hub: hubName(hubOf(state, via.hub_id)),
+  }) : '';
+  return rowElement({
+    tone: !via || isUnhealthy(via) ? 'wait' : 'ok',
+    title: jump.name,
+    word: via ? '' : t('ui.ssh.via_gone'),
+    mono: jump.account + '@' + jump.host + ':' + jump.port
+      + (jump.key_file ? ' · ' + jump.key_file : ''),
+    provider: viaWord,
+    actions: [edit, remove],
+  });
+}
+
+// Whether a field holds a port an SSH server may listen on.
+function isSshPort(value) {
+  const number = Number(value);
+  return value !== '' && Number.isInteger(number) && number >= SSH_PORT_FIRST
+    && number <= PORT_LAST;
+}
+
+// Add or Edit: the name, the host, the port, the account, the machine it
+// goes through and an optional key file. Save is lit once anything differs,
+// and acts once every field holds a value it takes; the first value it
+// does not take is named under the fields.
+function openJumpDialog(state, jump) {
+  const machines = sshMachines(state);
+  const viaKey = (machine) => machine.hub_id + '/' + machine.device_id;
+  const opened = jump ? {
+    name: jump.name, host: jump.host, port: String(jump.port), account: jump.account,
+    via: jump.via_hub_id + '/' + jump.via_device_id, key_file: jump.key_file || '',
+  } : {
+    name: '', host: '', port: String(SSH_PORT_DEFAULT), account: '',
+    via: machines.length ? viaKey(machines[0]) : '', key_file: '',
+  };
+  const draft = Object.assign({}, opened);
+  const others = (state.ssh_jump_hosts || []).filter(
+    (other) => !jump || other.name !== jump.name).map((other) => other.name);
+  const viaOptions = machines.map((machine) => ({
+    value: viaKey(machine),
+    label: machine.host + SSH_HOST_SUFFIX + ' · ' + hubName(hubOf(state, machine.hub_id)),
+  }));
+  if (!viaOptions.some((option) => option.value === draft.via)) {
+    viaOptions.unshift({ value: draft.via, label: t('ui.ssh.via_gone') });
+  }
+  const overlay = document.createElement('div');
+  overlay.className = 'overlay';
+  const modal = document.createElement('div');
+  modal.className = 'card modal';
+  modal.appendChild(dialogTitle(
+    t(jump ? 'ui.ssh.jump_edit_title' : 'ui.ssh.jump_add_title'), jump ? jump.name : ''));
+  const body = modalBody(modal);
+  const fields = [
+    ['name', 'server1', 'text'],
+    ['host', 'server1.example.org', 'text'],
+    ['port', String(SSH_PORT_DEFAULT), 'number'],
+    ['account', '', 'text'],
+  ];
+  for (const [name, hint, type] of fields) {
+    const label = document.createElement('label');
+    label.textContent = t('ui.ssh.field.' + name);
+    body.appendChild(label);
+    const input = document.createElement('input');
+    input.type = type;
+    input.placeholder = hint;
+    input.value = draft[name];
+    input.oninput = () => { draft[name] = input.value; check(); };
+    body.appendChild(input);
+  }
+  const viaLabel = document.createElement('label');
+  viaLabel.textContent = t('ui.ssh.field.via');
+  body.appendChild(viaLabel);
+  body.appendChild(picker('jump_via', viaOptions, draft.via,
+    (value) => { draft.via = value; check(); }, false));
+  const keyLabel = document.createElement('label');
+  keyLabel.textContent = t('ui.ssh.field.key_file');
+  body.appendChild(keyLabel);
+  const keyFile = document.createElement('input');
+  keyFile.placeholder = '~/.ssh/id_ed25519';
+  keyFile.value = draft.key_file;
+  keyFile.oninput = () => { draft.key_file = keyFile.value; check(); };
+  body.appendChild(keyFile);
+  const why = reasonLine('');
+  modal.appendChild(why);
+  const actions = document.createElement('div');
+  actions.className = 'form_actions';
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'ghost';
+  cancel.textContent = t('ui.cancel');
+  const save = document.createElement('button');
+  save.type = 'button';
+  save.className = 'commit';
+  save.textContent = t('ui.save');
+  actions.appendChild(cancel);
+  actions.appendChild(save);
+  modal.appendChild(actions);
+
+  // The first value the form does not take, empty while each it holds is
+  // taken; a field left empty is not named.
+  function wrongWord() {
+    const name = draft.name.trim();
+    if (name && (!JUMP_NAME_SHAPE.test(name) || name.toLowerCase().endsWith(SSH_HOST_SUFFIX))) {
+      return t('ui.reason.jump_name_shape');
+    }
+    if (others.indexOf(name) >= 0) return t('ui.reason.jump_name_taken', { name: name });
+    const host = draft.host.trim();
+    if (host && !JUMP_HOST_SHAPE.test(host)) return t('ui.reason.jump_host_shape');
+    if (draft.port.trim() && !isSshPort(draft.port.trim())) {
+      return t('ui.reason.jump_port_range');
+    }
+    return '';
+  }
+  function isFilled() {
+    return !!(draft.name.trim() && draft.host.trim() && draft.port.trim()
+      && draft.account.trim())
+      && machines.some((machine) => viaKey(machine) === draft.via);
+  }
+  function check() {
+    const wrong = wrongWord();
+    const isDirty = JSON.stringify(draft) !== JSON.stringify(opened);
+    why.textContent = wrong;
+    save.disabled = !!wrong || !isFilled() || !isDirty;
+    modal.classList.toggle('dirty', isDirty);
+  }
+  const close = () => { closeDialog(overlay); redraw(); };
+  save.onclick = async () => {
+    save.disabled = true;
+    const [viaHubId, viaDeviceId] = draft.via.split('/');
+    const reply = await api('/api/ssh/jump/set', {
+      original: jump ? jump.name : '',
+      name: draft.name.trim(),
+      host: draft.host.trim(),
+      port: Number(draft.port.trim()),
+      account: draft.account.trim(),
+      via_hub_id: viaHubId,
+      via_device_id: viaDeviceId,
+      key_file: draft.key_file.trim(),
+    });
+    if (reply && reply.code) {
+      why.textContent = wordError(reply);
+      save.disabled = false;
+      return;
+    }
+    closeDialog(overlay);
+    if (reply) { lastSerialized = JSON.stringify(reply); draw(reply); }
+  };
+  cancel.onclick = close;
+  overlay.appendChild(modal);
+  overlay.onclick = (event) => { if (event.target === overlay) close(); };
+  check();
+  openDialog(overlay);
+}
+
 // --- the Settings page: About, then the window's own choices ---
 
-// What the settings page holds before Save: {language, theme,
-// is_ssh_include_enabled}, or null while it holds what the client uses.
+// What the settings page holds before Save: {language, theme}, or null
+// while it holds what the client uses.
 let settingsDraft = null;
 
-// The About card, then the settings card: the language, the palette and
-// whether SSH programs reach the machines, nothing sent until Save, the
-// frame lit while the page holds a change.
+// The About card, then the settings card: the language and the palette,
+// nothing sent until Save, the frame lit while the page holds a change.
 function drawSettings(state) {
   const page = document.createElement('div');
   page.className = 'settings_page';
   page.appendChild(aboutSection(state));
   page.appendChild(updateCard(state));
-  const saved = {
-    language: language,
-    theme: theme,
-    is_ssh_include_enabled: !!state.is_ssh_include_enabled,
-  };
+  const saved = { language: language, theme: theme };
   const draft = settingsDraft || saved;
-  const isDirty = draft.language !== saved.language || draft.theme !== saved.theme
-    || draft.is_ssh_include_enabled !== saved.is_ssh_include_enabled;
+  const isDirty = draft.language !== saved.language || draft.theme !== saved.theme;
   const card = document.createElement('div');
   card.className = isDirty ? 'card settings dirty' : 'card settings';
   card.appendChild(cardHeader(t('ui.settings_title')));
@@ -4170,12 +4442,6 @@ function drawSettings(state) {
     (code) => ({ value: code, label: t('ui.theme_name.' + code) }));
   card.appendChild(picker('theme', themeOptions, draft.theme,
     (value) => stage('theme', value), false));
-  card.appendChild(flagSwitch(t('ui.settings.ssh_include'), draft.is_ssh_include_enabled,
-    true, () => stage('is_ssh_include_enabled', !draft.is_ssh_include_enabled)));
-  const hint = document.createElement('div');
-  hint.className = 'hint';
-  hint.textContent = t('ui.settings.ssh_include_hint');
-  card.appendChild(hint);
   const actions = document.createElement('div');
   actions.className = 'form_actions';
   const save = document.createElement('button');
@@ -4185,11 +4451,7 @@ function drawSettings(state) {
   save.disabled = !isDirty;
   save.onclick = () => {
     settingsDraft = null;
-    send('/api/settings/set', {
-      language: draft.language,
-      theme: draft.theme,
-      is_ssh_include_enabled: draft.is_ssh_include_enabled,
-    });
+    send('/api/settings/set', { language: draft.language, theme: draft.theme });
     redraw();
   };
   const cancel = document.createElement('button');
@@ -4235,13 +4497,15 @@ function aboutSection(state) {
   return card;
 }
 
-// A card's header: its title, as About, Update and Settings wear it.
-function cardHeader(title) {
+// A card's header: its title, as About, Update, Settings and the SSH page's
+// cards wear it, and the card's own action at its right.
+function cardHeader(title, action) {
   const header = document.createElement('div');
   header.className = 'card_header';
   const heading = document.createElement('h2');
   heading.textContent = title;
   header.appendChild(heading);
+  if (action) header.appendChild(action);
   return header;
 }
 

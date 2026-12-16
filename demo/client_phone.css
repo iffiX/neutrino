@@ -30,8 +30,9 @@
   padding: 4px 2px calc(4px + env(safe-area-inset-bottom, 0px));
 }
 
-/* A phone has no AI page. */
-#tabs button.tab:nth-child(3) {
+/* A phone has no AI page and no SSH page. */
+#tabs button.tab:nth-child(3),
+#tabs button.tab:nth-child(8) {
   display: none;
 }
 
