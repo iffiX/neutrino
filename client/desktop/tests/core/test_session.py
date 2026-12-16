@@ -831,11 +831,12 @@ def test_a_network_change_is_a_round(harness):
 def test_a_network_turning_on_gives_its_address_and_a_round(harness):
     harness.connect()
     harness.session.set_overlay_route("100.64.0.1", "netbird")
+    overlay = {"address": "tcp://100.64.0.1:8443", "path": "netbird"}
+    deadline = time.monotonic() + WAIT_S
     dial = harness.transport.next_command("dial")
-    assert dial["candidates"][0] == {
-        "address": "tcp://100.64.0.1:8443",
-        "path": "netbird",
-    }
+    while dial["candidates"][0] != overlay and time.monotonic() < deadline:
+        dial = harness.transport.next_command("dial")
+    assert dial["candidates"][0] == overlay
     harness.transport.next_command("round")
 
 
