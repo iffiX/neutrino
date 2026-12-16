@@ -36,6 +36,7 @@ from neutrino_client.constants import (
     PROTOCOL,
 )
 from neutrino_client.core import enrollment
+from neutrino_client.core import session as session_module
 from neutrino_client.core.session import (
     CONNECTION_CONNECTED,
     CONNECTION_CONNECTING,
@@ -1240,6 +1241,48 @@ def test_the_live_sessions_path_switched_off_is_dialled_no_more_and_a_round_star
             False,
         )
         assert made.session.is_auto_connect() is True
+    finally:
+        made.close()
+
+
+def test_the_details_of_a_connected_hub_ask_the_system_for_no_networks(config_path):
+    asked = []
+
+    def networks() -> list:
+        asked.append(1)
+        return ["192.168.1.0/24"]
+
+    made = two_paths(config_path, local_networks=networks)
+    try:
+        made.connect()
+        asked.clear()
+
+        for _ in range(5):
+            rows = {row["path"]: row for row in made.session.details_row()["paths"]}
+
+        assert asked == []
+        assert set(rows) == {"lan", "direct"}
+        assert rows["direct"]["address"] == "203.0.113.9:8443"
+    finally:
+        made.close()
+
+
+def test_a_change_of_this_machines_networks_relabels_its_paths_and_starts_a_round(
+    config_path, monkeypatch
+):
+    monkeypatch.setattr(session_module, "CLIENT_LOCAL_NETWORKS_REFRESH_S", 0)
+    networks: list = []
+    made = two_paths(config_path, local_networks=lambda: list(networks))
+    try:
+        dial = made.connect()
+        assert {"address": HUB_URL, "path": "direct"} in dial["candidates"]
+
+        networks.append("192.168.1.0/24")
+
+        dial = made.transport.next_command("dial")
+        assert {"address": HUB_URL, "path": "lan"} in dial["candidates"]
+        assert made.transport.next_command("round")["binding"] == "c1"
+        assert "lan" in {row["path"] for row in made.session.path_rows()}
     finally:
         made.close()
 

@@ -53,6 +53,7 @@ from neutrino_client.constants import (
     CLIENT_BACKOFF_MIN_S,
     CLIENT_HUB_ROLE,
     CLIENT_IDLE_POLL_INTERVAL_S,
+    CLIENT_LOCAL_NETWORKS_REFRESH_S,
     CLIENT_JOIN_RETRY_MIN_S,
     CLIENT_JOIN_TIMEOUT_S,
     CLIENT_LEAVE_TELL_TIMEOUT_S,
@@ -434,7 +435,10 @@ class ClientHubSession:
                 None for nobody listening.
             local_networks: Returns this machine's networks, as
                 ``a.b.c.d/n`` or IPv6 prefixes, by which a candidate address
-                reads as ``lan``; None knows none.
+                reads as ``lan``; None knows none. The session's own thread
+                calls it: at its start, when its route to the hub changes,
+                while it waits for a network, and every
+                ``CLIENT_LOCAL_NETWORKS_REFRESH_S``.
             refresh_timeout_s: How long a refresh waits for its answer.
             clock: The monotonic clock a refresh's limit and the waits are
                 measured on.
@@ -475,6 +479,10 @@ class ClientHubSession:
         self._is_dialed = False
         self._is_dial_due = False
         self._is_round_due = False
+        # This machine's networks as the session thread last read them, and
+        # when on the monotonic clock; a candidate's path reads these.
+        self._networks: list = []
+        self._networks_read_at: "float | None" = None
         self._next_attempt_at = 0.0
         self._backoff_s = CLIENT_BACKOFF_MIN_S
         # The live session: whether a welcome came, the session a hello
@@ -1420,6 +1428,7 @@ class ClientHubSession:
 
     def run_forever(self) -> None:
         """Do what is due, turn after turn, until the session is stopped."""
+        self._read_networks()
         while not self._stop.is_set():
             self._news.clear()
             try:
@@ -1588,11 +1597,16 @@ class ClientHubSession:
             return
         with self._lock:
             self._next_look_at = now + CLIENT_IDLE_POLL_INTERVAL_S
+            read_at = self._networks_read_at
         if self._watch_network():
+            self._read_networks()
             self.change_network()
         elif is_offline_wait and not self._is_offline():
             self._log("this machine has a network again")
             self.change_network()
+        elif read_at is None or now - read_at >= CLIENT_LOCAL_NETWORKS_REFRESH_S:
+            if self._read_networks():
+                self.change_network()
 
     # --- the transport's events ---
 
@@ -1978,8 +1992,10 @@ class ClientHubSession:
         for path, server_url in server_urls.items():
             if server_url and server_url.rstrip("/") == url:
                 return path
+        with self._lock:
+            networks = list(self._networks)
         host = urllib.parse.urlsplit(url).hostname or ""
-        if is_on_local_network(host, self._local_networks()):
+        if is_on_local_network(host, networks):
             return "lan"
         return "direct"
 
@@ -2361,8 +2377,31 @@ class ClientHubSession:
         self._on_change()
 
     def _is_offline(self) -> bool:
-        """Whether this machine has no network at all, as its networks say."""
-        return is_offline(self._local_networks())
+        """Whether this machine has no network at all, as its networks say now."""
+        self._read_networks()
+        with self._lock:
+            return is_offline(self._networks)
+
+    def _read_networks(self) -> bool:
+        """Ask the system for this machine's networks and keep them.
+
+        A change gives the transport the candidates again, each with the
+        path the networks now give it.
+
+        Returns:
+            Whether the networks changed since the last read.
+        """
+        networks = list(self._local_networks())
+        with self._lock:
+            is_changed = networks != self._networks
+            self._networks = networks
+            self._networks_read_at = self._clock()
+            if is_changed:
+                self._is_dial_due = self._is_dialed
+        if is_changed:
+            self._news.set()
+            self._on_change()
+        return is_changed
 
 
 def _is_ip_address(address: str) -> bool:

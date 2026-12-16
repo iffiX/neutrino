@@ -117,6 +117,9 @@ CLIENT_HUB_NAME = "hub.neutrino.internal"
 CLIENT_REPORT_INTERVAL_S = 30
 # How long asking the system for this machine's networks may take.
 CLIENT_LOCAL_NETWORKS_TIMEOUT_S = 10
+# How often a hub session asks the system for this machine's networks again
+# when its route to the hub did not change.
+CLIENT_LOCAL_NETWORKS_REFRESH_S = 60
 # How often the client sends a ping frame on the live session; the pong that
 # echoes its nonce sets the round trip.
 CLIENT_PING_INTERVAL_S = 20
