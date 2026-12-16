@@ -77,6 +77,14 @@ EASYTIER = {
     "peer": "tcp://203.0.113.7:11010",
     "hub_address": "10.0.0.1",
 }
+NETBIRD_NAME_URL = "tcp://neon.netbird.selfhosted:8443"
+NETBIRD = {
+    "provider": "netbird",
+    "setup_key": "KEY-1",  # scan: allow
+    "management_url": "",
+    "fqdn": "neon.netbird.selfhosted.",
+    "hub_address": "100.88.92.30",
+}
 
 
 def wait_for(condition, timeout_s: float = WAIT_S) -> bool:
@@ -1149,7 +1157,94 @@ def test_a_round_gives_each_path_its_best_result(harness):
     assert harness.session.details_row()["last_round_at"] is not None
 
 
-def test_a_path_switched_off_is_dialled_no_more_and_a_round_starts(config_path):
+def test_the_hubs_name_on_its_netbird_network_is_netbird_and_never_direct(
+    config_path,
+):
+    binding = dict(
+        BINDING,
+        gateway_url=HUB_URL,
+        gateway_urls=[HUB_URL, NETBIRD_NAME_URL],
+        overlays=[NETBIRD],
+    )
+    bind(config_path, bindings=[binding])
+    made = Harness(enrollment.bindings()[0])
+    try:
+        dial = made.connect()
+        assert NETBIRD_NAME_URL not in [item["address"] for item in dial["candidates"]]
+        assert "direct" not in {row["path"] for row in made.session.path_rows()}
+
+        made.session.set_overlay_route("100.88.92.30", "netbird")
+
+        dial = made.transport.next_command("dial")
+        assert {"address": NETBIRD_NAME_URL, "path": "netbird"} in dial["candidates"]
+        assert "direct" not in {item["path"] for item in dial["candidates"]}
+    finally:
+        made.close()
+
+
+def test_switching_off_netbird_under_a_session_on_the_hubs_name_starts_a_round(
+    config_path,
+):
+    binding = dict(
+        BINDING,
+        gateway_url=HUB_URL,
+        gateway_urls=[HUB_URL, NETBIRD_NAME_URL],
+        overlays=[NETBIRD],
+    )
+    bind(config_path, bindings=[binding])
+    made = Harness(enrollment.bindings()[0])
+    try:
+        made.connect()
+        made.session.set_overlay_route("100.88.92.30", "netbird")
+        made.transport.next_command("dial")
+        made.transport.emit(
+            {
+                "event": "session_open",
+                "binding": "c1",
+                "address": NETBIRD_NAME_URL,
+                "path": "netbird",
+                "handshake_ms": 2,
+            }
+        )
+        made.transport.next_frame("hello")
+
+        assert made.session.configure({"lan": True, "netbird": False}, True) == {}
+
+        dial = made.transport.next_command("dial")
+        assert [item["address"] for item in dial["candidates"]] == [
+            "tcp://hub.neutrino.internal:8443",
+            HUB_URL,
+        ]
+        assert made.transport.next_command("round")["binding"] == "c1"
+    finally:
+        made.close()
+
+
+def test_the_live_sessions_path_switched_off_is_dialled_no_more_and_a_round_starts(
+    config_path,
+):
+    made = two_paths(config_path)
+    try:
+        made.connect()
+
+        assert made.session.configure({"lan": False, "direct": True}, True) == {}
+
+        dial = made.transport.next_command("dial")
+        assert {item["path"] for item in dial["candidates"]} == {"direct"}
+        assert made.transport.next_command("round")["binding"] == "c1"
+        kept = enrollment.load_config()["bindings"][0]
+        assert (kept["paths_off"], kept["is_auto_connect"]) == (["lan"], True)
+        rows = {row["path"]: row for row in made.session.path_rows()}
+        assert (rows["lan"]["result"], rows["lan"]["is_enabled"]) == (
+            "switched_off",
+            False,
+        )
+        assert made.session.is_auto_connect() is True
+    finally:
+        made.close()
+
+
+def test_a_save_that_switches_off_a_path_not_in_use_starts_no_round(config_path):
     made = two_paths(config_path)
     try:
         made.connect()
@@ -1158,15 +1253,24 @@ def test_a_path_switched_off_is_dialled_no_more_and_a_round_starts(config_path):
 
         dial = made.transport.next_command("dial")
         assert {item["path"] for item in dial["candidates"]} == {"lan"}
+        with pytest.raises(queue.Empty):
+            made.transport.next_command("round", timeout_s=1.0)
+    finally:
+        made.close()
+
+
+def test_a_save_that_switches_a_path_on_starts_a_round(config_path):
+    made = two_paths(config_path)
+    try:
+        made.connect()
+        made.session.configure({"lan": True, "direct": False}, True)
+        made.transport.next_command("dial")
+
+        assert made.session.configure({"lan": True, "direct": True}, True) == {}
+
+        dial = made.transport.next_command("dial")
+        assert {item["path"] for item in dial["candidates"]} == {"lan", "direct"}
         assert made.transport.next_command("round")["binding"] == "c1"
-        kept = enrollment.load_config()["bindings"][0]
-        assert (kept["paths_off"], kept["is_auto_connect"]) == (["direct"], True)
-        rows = {row["path"]: row for row in made.session.path_rows()}
-        assert (rows["direct"]["result"], rows["direct"]["is_enabled"]) == (
-            "switched_off",
-            False,
-        )
-        assert made.session.is_auto_connect() is True
     finally:
         made.close()
 

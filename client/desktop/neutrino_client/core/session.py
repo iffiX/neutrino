@@ -352,6 +352,17 @@ def _off_network_urls(binding: dict, stored: list, port: int, provider_on: str) 
     return urls
 
 
+def _overlay_name_paths(binding: dict) -> dict:
+    """The engine of each virtual network, by the hub's name on it."""
+    paths: dict = {}
+    for material in binding.get("overlays") or []:
+        provider = str(material.get("provider", "") or "")
+        name = str(material.get("fqdn", "") or "").rstrip(".").lower()
+        if provider in CLIENT_OVERLAY_PATHS and name:
+            paths[name] = provider
+    return paths
+
+
 def _no_networks() -> list:
     """No network of this machine is known."""
     return []
@@ -1213,9 +1224,10 @@ class ClientHubSession:
     def configure(self, paths: dict, is_auto_connect: bool) -> dict:
         """Take Configure's Save of the path switches and Connect at start.
 
-        A change of the paths gives the transport the candidates again and
-        starts a round at once, which moves a channel off a path switched
-        off.
+        A change of the paths gives the transport the candidates again. A
+        round starts at once while no session is live, when a path was
+        switched on, or when the live session's path was switched off, which
+        moves the channel off it.
 
         Args:
             paths: ``{path: is_on}``, the switches the dialog shows.
@@ -1236,13 +1248,19 @@ class ClientHubSession:
         with self._lock:
             binding_id = self._binding.get("id", "")
         enrollment.note_hub_config(binding_id, sorted(paths_off), is_auto_connect)
+        previous = self._details.paths_off()
         is_changed = self._details.set_config(paths_off, is_auto_connect)
         with self._lock:
             self._binding["paths_off"] = sorted(paths_off)
             self._binding["is_auto_connect"] = bool(is_auto_connect)
             if is_changed:
                 self._is_dial_due = self._is_dialed
-                self._is_round_due = True
+                self._is_round_due = (
+                    self._is_round_due
+                    or not self._is_welcomed
+                    or self._path in paths_off
+                    or bool(previous - paths_off)
+                )
         self._news.set()
         self._on_change()
         return {}
@@ -1905,8 +1923,9 @@ class ClientHubSession:
         Returns:
             ``[{address, path}]``: the hub's address on its virtual network
             that is on, the hub's name, the addresses the binding holds, and
-            the hub's address on each of its virtual networks that is off,
-            which takes that network's path.
+            the hub's address on each of its virtual networks that is off.
+            The hub's address or its name on a virtual network takes that
+            network's path.
         """
         with self._lock:
             binding = dict(self._binding)
@@ -1930,8 +1949,10 @@ class ClientHubSession:
         name_address = enrollment.hub_name_address(gateway_url)
         if name_address:
             candidates.append({"address": name_address, "path": "lan"})
+        name_paths = _overlay_name_paths(binding)
         for url in stored:
-            path = off_networks.get(url) or self._path_of(url)
+            host = (urllib.parse.urlsplit(url).hostname or "").rstrip(".")
+            path = off_networks.get(url) or name_paths.get(host) or self._path_of(url)
             candidates.append({"address": url, "path": path})
         for url, provider in off_networks.items():
             candidates.append({"address": url, "path": provider})
