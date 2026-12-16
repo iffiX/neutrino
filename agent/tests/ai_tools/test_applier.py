@@ -535,6 +535,67 @@ def test_a_settings_write_that_fails_leaves_the_switch_back_as_it_is(tmp_path, b
     assert "ai_tools: ann: qoder_cli settings not written: read-only" in lines
 
 
+CODEBUDDY_CONFIGS = {**CONFIGS, "codebuddy": {"model": "m1"}}
+
+
+def with_restarts(tmp_path, *, error=None):
+    platform = FakeAccountPlatform(
+        root=str(tmp_path / "state"), homes={"ann": "/home/ann", "bob": "/home/bob"}
+    )
+    restarted: list = []
+
+    def restart_instance(module, account):
+        restarted.append((module, account))
+        if error is not None:
+            raise error
+        return [f"the instance of {account} restarts"]
+
+    lines: list = []
+    applier = AiToolsApplier(
+        platform=platform, log=lines.append, restart_instance=restart_instance
+    )
+    return applier, restarted, lines
+
+
+def test_a_codebuddy_row_switched_on_and_off_restarts_that_account_s_instance(
+    tmp_path, binary
+):
+    applier, restarted, lines = with_restarts(tmp_path)
+
+    applier.apply(section("ann", "bob", configs={"ann": CODEBUDDY_CONFIGS}), "h1")
+
+    assert restarted == [("codebuddy_code", "ann")]
+    assert "codebuddy_code: the instance of ann restarts" in lines
+
+    applier.apply(section("ann", "bob", configs={"ann": CODEBUDDY_CONFIGS}), "h2")
+
+    assert restarted == [("codebuddy_code", "ann")]
+
+    applier.apply(section("ann", "bob"), "h3")
+
+    assert restarted == [("codebuddy_code", "ann"), ("codebuddy_code", "ann")]
+
+
+def test_the_account_s_switch_back_restarts_its_codebuddy_instance(tmp_path, binary):
+    applier, restarted, _lines = with_restarts(tmp_path)
+    applier.apply(section("ann", configs={"ann": CODEBUDDY_CONFIGS}), "h1")
+
+    applier.apply({"is_enabled": False}, "h2")
+
+    assert restarted == [("codebuddy_code", "ann"), ("codebuddy_code", "ann")]
+    assert states(applier) == {"ann": ("switched_back", "")}
+
+
+def test_a_restart_that_fails_leaves_the_switch_as_it_is(tmp_path, binary):
+    applier, restarted, lines = with_restarts(tmp_path, error=OSError("no systemd"))
+
+    applier.apply(section("ann", configs={"ann": CODEBUDDY_CONFIGS}), "h1")
+
+    assert restarted == [("codebuddy_code", "ann")]
+    assert states(applier) == {"ann": ("switched", "")}
+    assert "ai_tools: ann: codebuddy_code not restarted: no systemd" in lines
+
+
 def archive(tmp_path, *, name="cc-switch-headless") -> str:
     """cc-switch's release archive as upstream lays it out: the program at the top."""
     path = tmp_path / "cc.tar.gz"

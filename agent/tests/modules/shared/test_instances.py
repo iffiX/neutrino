@@ -2037,3 +2037,38 @@ def test_a_module_with_an_account_is_not_without_instances(runner):
     runner.apply(CONFIG)
 
     assert runner.is_without_instances() is False
+
+
+# --- a restart the AI tools ask for ---
+
+TWO = {"instances": [INSTANCE, dict(INSTANCE, account="bob")]}
+
+
+def test_a_running_instance_is_restarted_alone_at_the_next_configure(runner, systemd):
+    runner.apply(TWO)
+    systemd.active |= {"neutrino_demo@ann.service", "neutrino_demo@bob.service"}
+    asks = asking(runner)
+
+    assert runner.restart_account("ann") == ["the instance of ann restarts"]
+    assert asks == ["demo"]
+    systemd.calls.clear()
+
+    runner.apply(TWO)
+
+    assert [call[2] for call in systemd.units("restart")] == [
+        "neutrino_demo@ann.service"
+    ]
+
+
+def test_a_stopped_instance_or_none_is_not_restarted(runner, systemd):
+    runner.apply(TWO)
+    asks = asking(runner)
+
+    assert runner.restart_account("ann") == []
+    assert runner.restart_account("carl") == []
+    assert asks == []
+    systemd.calls.clear()
+
+    runner.apply(TWO)
+
+    assert systemd.units("restart") == []

@@ -822,6 +822,29 @@ class InstancesModuleRunner(ModuleRunner):
         self._note_refused_page_ports()
         return False
 
+    def restart_account(self, account: str) -> list:
+        """Owe one account's running instance a restart, and ask for the configure task that gives it.
+
+        Args:
+            account: The instance's account.
+
+        Returns:
+            One line when a restart is owed; empty while the account has no
+            instance or its instance does not run.
+
+        Raises:
+            OSError: When the system's reading fails.
+        """
+        record = self._records.read(account)
+        if not record:
+            return []
+        read = account_service.states([self._service_of(record)], self._machine)
+        if not (read.get(account) or {}).get("is_running"):
+            return []
+        self._owed_restarts.add(account)
+        self.ask_configure()
+        return [f"the instance of {account} restarts"]
+
     def is_without_instances(self) -> bool:
         """Whether no account has an instance.
 

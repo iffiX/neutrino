@@ -60,6 +60,7 @@ from neutrino_agent.ai_tools.constants import (
     AI_TOOLS_LOGIN_NAME,
     AI_TOOLS_MODULE_SETTINGS,
     AI_TOOLS_RECORD_SUFFIX,
+    AI_TOOLS_RESTARTED_MODULES,
     AI_TOOLS_STATE_FAILED,
     AI_TOOLS_STATE_SWITCHED,
     AI_TOOLS_STATE_SWITCHED_BACK,
@@ -95,6 +96,7 @@ class AiToolsApplier:
         root_dir: str = "",
         is_bound=None,
         module_settings=None,
+        restart_instance=None,
     ):
         """
         Args:
@@ -109,6 +111,11 @@ class AiToolsApplier:
                 writes the module's settings into the account's files
                 again while the module is installed for the account, and
                 returns what it wrote, one line each. None writes nothing.
+            restart_instance: Called with a module and an account once a
+                switch or a switch back changed the record of the module's
+                tool; restarts the account's instance of the module while it
+                runs, and returns what it did, one line each. None restarts
+                nothing.
         """
         self._platform = platform
         self._log = log
@@ -118,6 +125,7 @@ class AiToolsApplier:
         self._binary = switcher_copy.binary_path(self._root, platform.os_name)
         self._is_bound = is_bound
         self._module_settings = module_settings
+        self._restart_instance = restart_instance
         self._lock = threading.Lock()
         self._applied_hash: "str | None" = None
         self._results: "list | None" = None
@@ -401,6 +409,7 @@ class AiToolsApplier:
         if password:
             self._write_login(account, password)
         held = self._module_settings_held(account)
+        records = self._restarted_records(account)
         try:
             with self._platform.account_session(account, password=password):
                 switched = switcher.activate(
@@ -417,6 +426,7 @@ class AiToolsApplier:
             return self._failed(account, error)
         finally:
             self._write_module_settings(account, held)
+            self._restart_instances(account, records)
         self._log(
             f"ai_tools: {account} switched {', '.join(switched)}"
             if switched
@@ -442,6 +452,7 @@ class AiToolsApplier:
             session=session, record_dir=self._account_dir(account)
         )
         held = self._module_settings_held(account)
+        records = self._restarted_records(account)
         try:
             with self._platform.account_session(account, password=password):
                 notes = switcher.deactivate()
@@ -451,6 +462,7 @@ class AiToolsApplier:
             return self._failed(account, error)
         finally:
             self._write_module_settings(account, held)
+            self._restart_instances(account, records)
         shutil.rmtree(self._account_dir(account), ignore_errors=True)
         self._log(f"ai_tools: {account} switched back: {', '.join(notes)}")
         return result(account, AI_TOOLS_STATE_SWITCHED_BACK)
@@ -629,6 +641,36 @@ class AiToolsApplier:
                 self._log(
                     f"ai_tools: {account}: {module} settings not written: {error}"
                 )
+                continue
+            for note in notes:
+                self._log(f"{module}: {note}")
+
+    def _restarted_records(self, account: str) -> dict:
+        """The record of each tool of :data:`AI_TOOLS_RESTARTED_MODULES` for one account, None where there is none."""
+        records = {}
+        for app in AI_TOOLS_RESTARTED_MODULES:
+            path = os.path.join(
+                self._account_dir(account), app + AI_TOOLS_RECORD_SUFFIX
+            )
+            try:
+                with open(path, encoding="utf-8") as handle:
+                    records[app] = handle.read()
+            except OSError:
+                records[app] = None
+        return records
+
+    def _restart_instances(self, account: str, before: dict) -> None:
+        """Have each module restart the account's instance where its tool's record changed since ``before``."""
+        if self._restart_instance is None:
+            return
+        after = self._restarted_records(account)
+        for app, module in AI_TOOLS_RESTARTED_MODULES.items():
+            if after.get(app) == before.get(app):
+                continue
+            try:
+                notes = self._restart_instance(module, account)
+            except (OSError, ModuleApplyError) as error:
+                self._log(f"ai_tools: {account}: {module} not restarted: {error}")
                 continue
             for note in notes:
                 self._log(f"{module}: {note}")

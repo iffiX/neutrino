@@ -56,6 +56,7 @@ from neutrino_agent.exceptions import GatewayUnreachable, PlatformUnsupportedErr
 from neutrino_agent.modules.podman.constants import PODMAN_BINARY
 from neutrino_agent.modules.podman.machine_runner import PodmanMachineModuleRunner
 from neutrino_agent.modules.shared.hub_clock import HubClock, hub_time
+from neutrino_agent.modules.shared.instances import InstancesModuleRunner
 from neutrino_agent.modules.shared.programs import ProgramsModuleRunner
 from neutrino_agent.platforms.base import AgentPlatform
 from neutrino_agent.streams.shell_session import ShellSession
@@ -626,6 +627,38 @@ def test_a_tool_put_back_has_an_installed_program_write_its_settings_again(
     installed["qoder_cli"] = True
     assert agent._write_module_settings("qoder_cli", "ann") == ["updater off"]
     assert agent._write_module_settings("dsh", "ann") == []
+    assert asked == ["ann"]
+
+
+def test_a_codebuddy_switch_has_the_installed_module_restart_the_account_s_instance(
+    fake, config_path, monkeypatch
+):
+    agent = agent_on(fake, config=config_path)
+    asked: list = []
+
+    class Instances(InstancesModuleRunner):
+        def __init__(self):
+            pass
+
+        def restart_account(self, account):
+            asked.append(account)
+            return [f"the instance of {account} restarts"]
+
+    monkeypatch.setitem(agent._engine._module_runners, "codebuddy_code", Instances())
+    installed = {"codebuddy_code": False}
+    monkeypatch.setattr(
+        agent._engine,
+        "is_installed",
+        lambda name, entry=None: installed.get(name, False),
+    )
+
+    assert agent._ai_tools._restart_instance == agent._restart_instance
+    assert agent._restart_instance("codebuddy_code", "ann") == []
+    installed["codebuddy_code"] = True
+    assert agent._restart_instance("codebuddy_code", "ann") == [
+        "the instance of ann restarts"
+    ]
+    assert agent._restart_instance("qoder_cli", "ann") == []
     assert asked == ["ann"]
 
 

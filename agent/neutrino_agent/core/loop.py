@@ -83,6 +83,7 @@ from neutrino_agent.exceptions import (
 from neutrino_agent.modules.podman.constants import PODMAN_BINARY, PODMAN_MODULE_NAME
 from neutrino_agent.modules.podman.machine_runner import PodmanMachineModuleRunner
 from neutrino_agent.modules.shared.monotonic_wait import MonotonicEvent
+from neutrino_agent.modules.shared.instances import InstancesModuleRunner
 from neutrino_agent.modules.shared.programs import ProgramsModuleRunner
 from neutrino_agent.modules.remote_desktop.constants import REMOTE_DESKTOP_NAME
 from neutrino_agent.modules.remote_desktop.rdp.host import RdpShareHost
@@ -285,6 +286,7 @@ class Agent:
             log=log,
             is_bound=enrollment.is_bound,
             module_settings=self._write_module_settings,
+            restart_instance=self._restart_instance,
         )
         # The machine's AI tools reach the hub's gateway through it.
         self._ai_forward = AiGatewayForward(command=self._command, log=log)
@@ -467,6 +469,27 @@ class Agent:
         if not self._engine.is_installed(module):
             return []
         return runner.write_account_settings(account)
+
+    def _restart_instance(self, module: str, account: str) -> list:
+        """Restart an account's instance of a module that runs one per account, while it runs.
+
+        Args:
+            module: The module.
+            account: The account whose tool's file the AI tools changed.
+
+        Returns:
+            What was done, one line each; empty while the module is not
+            installed or the account's instance does not run.
+
+        Raises:
+            OSError: When the system's reading fails.
+        """
+        runner = self._engine.runner_of(module)
+        if not isinstance(runner, InstancesModuleRunner):
+            return []
+        if not self._engine.is_installed(module):
+            return []
+        return runner.restart_account(account)
 
     def _report_module_now(self, module: str) -> None:
         """Read every module again and report at once, after a command took.

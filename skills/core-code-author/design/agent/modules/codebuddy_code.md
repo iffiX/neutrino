@@ -99,7 +99,9 @@ the command of each account read the account's `~/.codebuddy/models.json`
 and `settings.json`, which the setting writes while the account's
 `codebuddy` row is on, the `CODEBUDDY_API_KEY` in its `env` that opens the
 page and the terminal with no Tencent sign-in among it
-([../ai_tools.md](../ai_tools.md), "The tools").
+([../ai_tools.md](../ai_tools.md), "The tools"). A switch or a switch back of
+the row restarts the account's instance while it runs, and a conversation
+open in the page ends.
 
 **An uninstall keeps every account's own files.** Its line in the uninstall
 dialog is "Each account's settings and sessions in ~/.codebuddy stay, and

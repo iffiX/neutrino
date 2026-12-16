@@ -252,6 +252,10 @@ AI_TOOLS_LOGIN_NAME = "login.json"
 # module: once a switch back has put the file back, the module, while
 # installed for the account, writes its settings into it again.
 AI_TOOLS_MODULE_SETTINGS = {"qoder": "qoder_cli", "gemini": "gemini_cli"}
+# The tools whose files a module's running page reads only at its start, by
+# the module: a switch or a switch back that changes the tool's record
+# restarts the account's instance while it runs.
+AI_TOOLS_RESTARTED_MODULES = {"codebuddy": "codebuddy_code"}
 # One lock file per account, in a directory of its own beside the records
 # so a switch back that removes an account's records leaves its lock; how
 # long a run waits for another that holds the account, how often it looks,
