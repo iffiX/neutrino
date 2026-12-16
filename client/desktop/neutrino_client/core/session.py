@@ -2386,13 +2386,17 @@ class ClientHubSession:
         """Ask the system for this machine's networks and keep them.
 
         A change gives the transport the candidates again, each with the
-        path the networks now give it.
+        path the networks now give it. An empty read is no answer, and the
+        networks last read stay.
 
         Returns:
             Whether the networks changed since the last read.
         """
         networks = list(self._local_networks())
         with self._lock:
+            self._networks_read_at = self._clock()
+            if not networks:
+                return False
             is_changed = networks != self._networks
             self._networks = networks
             self._networks_read_at = self._clock()

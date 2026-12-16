@@ -1287,6 +1287,40 @@ def test_a_change_of_this_machines_networks_relabels_its_paths_and_starts_a_roun
         made.close()
 
 
+def test_an_empty_read_of_the_networks_keeps_the_last_and_a_lost_network_relabels(
+    config_path, monkeypatch
+):
+    monkeypatch.setattr(session_module, "CLIENT_LOCAL_NETWORKS_REFRESH_S", 0)
+    reads: list = []
+    networks = ["192.168.1.0/24", "127.0.0.0/8"]
+
+    def read() -> list:
+        reads.append(1)
+        return list(networks)
+
+    made = two_paths(config_path, local_networks=read)
+    try:
+        dial = made.connect()
+        assert {"address": HUB_URL, "path": "lan"} in dial["candidates"]
+
+        networks.clear()
+        count = len(reads)
+        assert wait_for(lambda: len(reads) > count + 1)
+        assert "lan" in {row["path"] for row in made.session.path_rows()}
+        with pytest.raises(queue.Empty):
+            made.transport.next_command("dial", timeout_s=0.5)
+
+        networks.append("127.0.0.0/8")
+        dial = made.transport.next_command("dial")
+        assert {"address": HUB_URL, "path": "direct"} in dial["candidates"]
+
+        networks.insert(0, "192.168.1.0/24")
+        dial = made.transport.next_command("dial")
+        assert {"address": HUB_URL, "path": "lan"} in dial["candidates"]
+    finally:
+        made.close()
+
+
 def test_a_save_that_switches_off_a_path_not_in_use_starts_no_round(config_path):
     made = two_paths(config_path)
     try:
