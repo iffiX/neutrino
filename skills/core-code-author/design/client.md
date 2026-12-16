@@ -332,7 +332,7 @@ The Details page shows them ("Details"):
 | `result` | The path in the round | English | Chinese |
 | --- | --- | --- | --- |
 | `won` | its handshake completed first, and its connection carries the channel | Handshake completed · won | 握手完成 · 胜出 |
-| `closed` | its handshake completed and the transport closed it before any `hello`: after the round's winner, or as a winner no better than the live channel | Handshake completed, closed | 握手完成，已关闭 |
+| `closed` | its handshake completed and the transport closed it before any `hello`: after the round's winner, or as a winner no better than the live channel | Handshake completed | 握手完成 |
 | `no_answer` | no candidate of the path answered within `DialTimeout` | No answer in 10 s | 10 秒没有回应 |
 | `refused` | every candidate of the path refused the connection until `DialTimeout` | Refused | 拒绝连接 |
 | `overlay_off` | the path's virtual network is not `on` here, and the path was not dialled | Virtual network off | 虚拟网没连 |

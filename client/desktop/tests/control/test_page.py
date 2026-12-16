@@ -2959,7 +2959,7 @@ def test_no_session_taken_handling_is_left():
 
 # The words of client.md's table of round results: English, Chinese.
 PATH_RESULT_WORDS = {
-    "closed": ("Handshake completed, closed", "握手完成，已关闭"),
+    "closed": ("Handshake completed", "握手完成"),
     "no_answer": ("No answer in 10 s", "10 秒没有回应"),
     "refused": ("Refused", "拒绝连接"),
     "overlay_off": ("Virtual network off", "虚拟网没连"),

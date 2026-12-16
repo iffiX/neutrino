@@ -290,7 +290,7 @@
   "ui.password_hint": "Share password",
   "ui.paste_hint": "Paste the link from the hub's Clients page",
   "ui.path_hint": "Mount path",
-  "ui.path_result.closed": "Handshake completed, closed",
+  "ui.path_result.closed": "Handshake completed",
   "ui.path_result.no_answer": "No answer in 10 s",
   "ui.path_result.overlay_off": "Virtual network off",
   "ui.path_result.refused": "Refused",

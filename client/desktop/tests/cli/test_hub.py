@@ -392,7 +392,7 @@ def test_a_reach_only_test_prints_each_paths_result(running, capsys):
     assert hub.main_test("home") == 0
 
     out = capsys.readouterr().out
-    assert "Handshake completed, closed" in out and "p50" not in out
+    assert "Handshake completed" in out and "p50" not in out
 
 
 def test_a_live_path_test_marks_what_it_did_not_measure_as_empty(running, capsys):

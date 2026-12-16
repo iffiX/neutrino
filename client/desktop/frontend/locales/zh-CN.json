@@ -290,7 +290,7 @@
   "ui.password_hint": "共享密码",
   "ui.paste_hint": "粘贴中枢客户端页面上的链接",
   "ui.path_hint": "挂载路径",
-  "ui.path_result.closed": "握手完成，已关闭",
+  "ui.path_result.closed": "握手完成",
   "ui.path_result.no_answer": "10 秒没有回应",
   "ui.path_result.overlay_off": "虚拟网没连",
   "ui.path_result.refused": "拒绝连接",
