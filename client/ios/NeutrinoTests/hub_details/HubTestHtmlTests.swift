@@ -68,7 +68,7 @@ final class HubTestHtmlTests: XCTestCase {
         XCTAssertEqual(try block(html, "page").text("hub"), "Home")
     }
 
-    func testEveryAngleBracketOfTheDataIsEscapedSoNoBlockEndsItsScript() throws {
+    func testEveryAngleBracketIsEscaped() throws {
         let html = report(node: "</script><b>x</b>").html(template: template, now: 1_765_270_200, in: utc)
         XCTAssertEqual(html.components(separatedBy: "</script>").count, 4)
         XCTAssertFalse(html.contains("<b>"))
