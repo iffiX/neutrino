@@ -116,7 +116,8 @@ ktlint {
 }
 
 // Files of the repository copied into the app's assets at build time, so the
-// app carries the desktop client's word catalogs and its terminal as they are.
+// app carries the desktop client's word catalogs, its terminal and its HTML
+// report's template as they are.
 abstract class RepositoryAssetsCopy : DefaultTask() {
     @get:InputFiles
     abstract val sources: ConfigurableFileCollection
@@ -178,6 +179,13 @@ val desktopLocalesCopy =
         output.set(layout.buildDirectory.dir("generated/desktop_locales"))
     }
 
+val reportTemplateCopy =
+    tasks.register<RepositoryAssetsCopy>("reportTemplateCopy") {
+        sources.from(repositoryRoot.resolve("client/desktop/frontend/report.html"))
+        into.set("report")
+        output.set(layout.buildDirectory.dir("generated/report_template"))
+    }
+
 val terminalVendorCopy =
     tasks.register<RepositoryAssetsCopy>("terminalVendorCopy") {
         sources.from(repositoryRoot.resolve("client/desktop/frontend/vendor/xterm.js"))
@@ -193,6 +201,7 @@ androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(desktopLocalesCopy, RepositoryAssetsCopy::output)
         variant.sources.assets?.addGeneratedSourceDirectory(terminalVendorCopy, RepositoryAssetsCopy::output)
+        variant.sources.assets?.addGeneratedSourceDirectory(reportTemplateCopy, RepositoryAssetsCopy::output)
         variant.sources.res?.addGeneratedSourceDirectory(launcherIconRender, LauncherIconRender::output)
     }
 }
@@ -200,6 +209,7 @@ androidComponents {
 tasks.withType<Test>().configureEach {
     systemProperty("neutrino.repositoryRoot", repositoryRoot.absolutePath)
     inputs.dir(repositoryRoot.resolve("client/desktop/frontend/locales"))
+    inputs.file(repositoryRoot.resolve("client/desktop/frontend/report.html"))
     inputs.file(repositoryRoot.resolve("hub/tests/web/channel_schema.json"))
 }
 

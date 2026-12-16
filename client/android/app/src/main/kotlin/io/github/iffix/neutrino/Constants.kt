@@ -561,6 +561,9 @@ const val PATH_TEST_REPORT_FORMAT = "neutrino-path-test/1"
 /** The exported report's file name, before its date. */
 const val PATH_TEST_REPORT_PREFIX = "neutrino-path-test-"
 
+/** Where the HTML report's template lands inside the app's assets: `client/desktop/frontend/report.html`. */
+const val PATH_TEST_REPORT_TEMPLATE = "report/report.html"
+
 /** The directory under the app's cache the files handed to other apps are written to. */
 const val CLIENT_SHARED_DIR = "shared"
 

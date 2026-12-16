@@ -232,6 +232,15 @@ fun AppShell(
                                         language = settings.language,
                                         onStartTest = { actions.startTest(detailsHub.binding.id, it) },
                                         onExport = { actions.exportTest(detailsHub.binding.id) },
+                                        onExportHtml = { state, tone ->
+                                            actions.exportTestHtml(
+                                                detailsHub.binding.id,
+                                                words,
+                                                settings.language,
+                                                state,
+                                                tone,
+                                            )
+                                        },
                                     )
                                 }
                             }

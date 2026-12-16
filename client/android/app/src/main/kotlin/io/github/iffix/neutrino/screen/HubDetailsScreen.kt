@@ -62,6 +62,7 @@ import io.github.iffix.neutrino.design.ViewTabs
 import io.github.iffix.neutrino.pathtest.PathTest
 import io.github.iffix.neutrino.pathtest.PathTestPath
 import io.github.iffix.neutrino.pathtest.PathTestStage
+import io.github.iffix.neutrino.words.WordCatalog
 import java.time.ZoneId
 import kotlinx.coroutines.delay
 
@@ -80,9 +81,17 @@ private val LOADED_STEPS = listOf("idle", "download", "upload")
  * @param language The page's language, for the test's date.
  * @param onStartTest What Start test does, with the traffic per path in MB, 0 for a reach-only test.
  * @param onExport What Export JSON does.
+ * @param onExportHtml What Export HTML does, with the hub's state line and its dot's tone as the Connection card
+ *   shows them.
  */
 @Composable
-fun HubDetailsScreen(hub: HubView, language: String, onStartTest: (Int) -> Unit, onExport: () -> Unit) {
+fun HubDetailsScreen(
+    hub: HubView,
+    language: String,
+    onStartTest: (Int) -> Unit,
+    onExport: () -> Unit,
+    onExportHtml: (String, String) -> Unit,
+) {
     val now by produceState(System.currentTimeMillis() / 1000.0, hub.isConnected) {
         while (true) {
             value = System.currentTimeMillis() / 1000.0
@@ -93,7 +102,7 @@ fun HubDetailsScreen(hub: HubView, language: String, onStartTest: (Int) -> Unit,
         ConnectionCard(hub, now)
         if (hub.isConnected) UsageCard(hub)
         PathsCard(hub)
-        TestCard(hub, language, onStartTest, onExport)
+        TestCard(hub, language, onStartTest, onExport, onExportHtml)
     }
 }
 
@@ -211,14 +220,23 @@ private fun StateMark(hub: HubView) {
             delay((leftMillis - 1) % 1000 + 1)
         }
     }
-    val tags = hubTags(hub, words)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         StatusDot(hubTone(hub))
-        BasicText(
-            if (tags.isEmpty()) hubStateLine(hub, words, nowMillis) else tags.joinToString(" · "),
-            style = NeutrinoTheme.note,
-        )
+        BasicText(detailsStateLine(hub, words, nowMillis), style = NeutrinoTheme.note)
     }
+}
+
+/**
+ * The hub's state line as the Connection card shows it: a connected hub's tags, else its row's state line.
+ *
+ * @param hub The hub.
+ * @param words The catalog.
+ * @param nowMillis The time now.
+ * @return The line.
+ */
+fun detailsStateLine(hub: HubView, words: WordCatalog, nowMillis: Long): String {
+    val tags = hubTags(hub, words)
+    return if (tags.isEmpty()) hubStateLine(hub, words, nowMillis) else tags.joinToString(" · ")
 }
 
 @Composable
@@ -302,7 +320,13 @@ private fun ResultMark(result: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TestCard(hub: HubView, language: String, onStartTest: (Int) -> Unit, onExport: () -> Unit) {
+private fun TestCard(
+    hub: HubView,
+    language: String,
+    onStartTest: (Int) -> Unit,
+    onExport: () -> Unit,
+    onExportHtml: (String, String) -> Unit,
+) {
     val words = NeutrinoTheme.words
     val zone = remember { ZoneId.systemDefault() }
     val test = hub.test
@@ -366,7 +390,7 @@ private fun TestCard(hub: HubView, language: String, onStartTest: (Int) -> Unit,
         when {
             test == null -> Unit
             test.isReachOnly -> ResultTable(hub, test.paths.map { Triple(it.path, it.result, it.handshakeMs) })
-            else -> TestResults(hub, test, onExport)
+            else -> TestResults(hub, test, onExport, onExportHtml)
         }
     }
 }
@@ -402,7 +426,7 @@ private fun ProgressRow(label: String, progress: Double, stage: PathTestStage) {
 }
 
 @Composable
-private fun TestResults(hub: HubView, test: PathTest, onExport: () -> Unit) {
+private fun TestResults(hub: HubView, test: PathTest, onExport: () -> Unit, onExportHtml: (String, String) -> Unit) {
     val words = NeutrinoTheme.words
     val limit = test.roundTripTimeoutMs
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -416,8 +440,11 @@ private fun TestResults(hub: HubView, test: PathTest, onExport: () -> Unit) {
                 FitTable(measured, limit)
             }
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
             NeutrinoButton(words.word("ui.test.export"), onExport)
+            NeutrinoButton(words.word("ui.test.export_html"), {
+                onExportHtml(detailsStateLine(hub, words, System.currentTimeMillis()), hubTone(hub).name.lowercase())
+            })
         }
     }
 }

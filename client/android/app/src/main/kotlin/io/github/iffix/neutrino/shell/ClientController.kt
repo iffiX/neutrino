@@ -17,6 +17,7 @@ import io.github.iffix.neutrino.CLIENT_PLATFORM_OS
 import io.github.iffix.neutrino.CLIENT_SHARED_AUTHORITY
 import io.github.iffix.neutrino.CLIENT_SHARED_DIR
 import io.github.iffix.neutrino.ConnectRefusedException
+import io.github.iffix.neutrino.PATH_TEST_REPORT_TEMPLATE
 import io.github.iffix.neutrino.ShareRefusedException
 import io.github.iffix.neutrino.ShareUnreachableException
 import io.github.iffix.neutrino.channel.ChannelResult
@@ -30,12 +31,15 @@ import io.github.iffix.neutrino.files.ShareRoot
 import io.github.iffix.neutrino.files.SmbShareClient
 import io.github.iffix.neutrino.forward.PortForwards
 import io.github.iffix.neutrino.overlay.OverlayController
+import io.github.iffix.neutrino.pathtest.PathTest
+import io.github.iffix.neutrino.pathtest.PathTestHtml
 import io.github.iffix.neutrino.pathtest.PathTestReport
 import io.github.iffix.neutrino.pathtest.PathTests
 import io.github.iffix.neutrino.remotedesktop.RemoteDesktopChoice
 import io.github.iffix.neutrino.remotedesktop.RemoteDesktopChoiceStore
 import io.github.iffix.neutrino.remotedesktop.RemoteDesktopSessions
 import io.github.iffix.neutrino.update.ClientUpdater
+import io.github.iffix.neutrino.words.WordCatalog
 import java.io.File
 import java.io.IOException
 import java.time.ZoneId
@@ -212,25 +216,51 @@ class ClientController(
         val hub = hubs().firstOrNull { it.binding.id == bindingId } ?: return
         val test = hub.test ?: return
         val zone = ZoneId.systemDefault()
-        val report = PathTestReport.build(
-            test = test,
-            paths = hub.paths,
-            client = mapOf("version" to machine.version, "os" to CLIENT_PLATFORM_OS, "arch" to machine.arch),
-            hubVersion = hub.software.substringAfter('/', ""),
-            hubOs = hub.hubOs,
-            zone = zone,
-        )
-        val file = File(File(context.cacheDir, CLIENT_SHARED_DIR), PathTestReport.fileName(test, zone))
+        share(PathTestReport.fileName(test, zone), reportOf(hub, test, zone), REPORT_TYPE)
+    }
+
+    override fun exportTestHtml(bindingId: String, words: WordCatalog, language: String, state: String, tone: String) {
+        val hub = hubs().firstOrNull { it.binding.id == bindingId } ?: return
+        val test = hub.test ?: return
+        val zone = ZoneId.systemDefault()
+        val template = try {
+            context.assets.open(PATH_TEST_REPORT_TEMPLATE).bufferedReader().use { it.readText() }
+        } catch (error: IOException) {
+            Log.w(CLIENT_LOG_TAG, "the report's template was not read: ${error.message}")
+            return
+        }
+        val page = PathTestHtml.page(hub, state, tone, language, System.currentTimeMillis() / 1000.0)
+        val html = PathTestHtml.fill(template, reportOf(hub, test, zone), page, PathTestHtml.words(words))
+        share(PathTestHtml.fileName(test, zone), html, HTML_REPORT_TYPE)
+    }
+
+    override fun checkUpdate() = updater.startCheck()
+
+    override fun updateClient() = updater.startUpdate()
+
+    private fun openOnMain(address: String) = ContextCompat.getMainExecutor(context).execute { openUrl(address) }
+
+    private fun reportOf(hub: HubView, test: PathTest, zone: ZoneId): String = PathTestReport.build(
+        test = test,
+        paths = hub.paths,
+        client = mapOf("version" to machine.version, "os" to CLIENT_PLATFORM_OS, "arch" to machine.arch),
+        hubVersion = hub.software.substringAfter('/', ""),
+        hubOs = hub.hubOs,
+        zone = zone,
+    )
+
+    private fun share(name: String, text: String, type: String) {
+        val file = File(File(context.cacheDir, CLIENT_SHARED_DIR), name)
         try {
             file.parentFile?.mkdirs()
-            file.writeText(report)
+            file.writeText(text)
         } catch (error: IOException) {
             Log.w(CLIENT_LOG_TAG, "the test's report was not written: ${error.message}")
             return
         }
         val uri = FileProvider.getUriForFile(context, CLIENT_SHARED_AUTHORITY, file)
         val send = Intent(Intent.ACTION_SEND)
-            .setType(REPORT_TYPE)
+            .setType(type)
             .putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         try {
@@ -240,13 +270,8 @@ class ClientController(
         }
     }
 
-    override fun checkUpdate() = updater.startCheck()
-
-    override fun updateClient() = updater.startUpdate()
-
-    private fun openOnMain(address: String) = ContextCompat.getMainExecutor(context).execute { openUrl(address) }
-
     private companion object {
         const val REPORT_TYPE = "application/json"
+        const val HTML_REPORT_TYPE = "text/html"
     }
 }

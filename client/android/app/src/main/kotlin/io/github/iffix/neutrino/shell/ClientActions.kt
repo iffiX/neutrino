@@ -5,6 +5,7 @@ import io.github.iffix.neutrino.channel.ChannelResult
 import io.github.iffix.neutrino.files.ShareLogin
 import io.github.iffix.neutrino.files.ShareRoot
 import io.github.iffix.neutrino.remotedesktop.RemoteDesktopChoice
+import io.github.iffix.neutrino.words.WordCatalog
 
 /**
  * What a person can do from a screen. An action that starts a job writes the job into the app
@@ -226,6 +227,18 @@ interface ClientActions {
      * @param bindingId The hub.
      */
     fun exportTest(bindingId: String)
+
+    /**
+     * Press Export HTML: the last test's report with the rest of the Details page, as one HTML file handed
+     * to the system's share sheet.
+     *
+     * @param bindingId The hub.
+     * @param words The catalog the page is worded in.
+     * @param language The page's language.
+     * @param state The hub's state line, as the Connection card shows it.
+     * @param tone The tone of the hub's dot: `ok`, `wait`, `bad`, `off` or `pulse`.
+     */
+    fun exportTestHtml(bindingId: String, words: WordCatalog, language: String, state: String, tone: String)
 
     /** Press Check for updates. */
     fun checkUpdate()
