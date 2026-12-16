@@ -16,7 +16,7 @@ final class EnrollmentLinkTests: XCTestCase {
         "neutrino://enroll/eNqrViotyilWsopWKkkusNLXN7Q00jM0s9AzNDDQM7SyMDExVorVUSrJz07NU7JSCl"  // scan: allow
         + "HSUcpOrQSyEpMog0CDivJzUkEmpafmlSjVAgA33ixV"  // scan: allow
 
-    func testAHubsLinkReadsWithEveryAddressTheTicketTheHubsKeyAndTheOverlaysHubAddresses() throws {
+    func testAHubsLinkReadsWithEveryAddressTheTicketTheHubsKeyAndTheOverlaysHubAddressesAndNames() throws {
         let link = try EnrollmentLink.parse(hubLink)
         XCTAssertEqual(link.urls, ["tcp://192.168.100.1:8443", "tcp://[2001:db8::1]:8443"])
         XCTAssertEqual(link.ticket, "TICKET123")
@@ -24,7 +24,7 @@ final class EnrollmentLinkTests: XCTestCase {
         XCTAssertEqual(
             link.overlays,
             [
-                ChannelOverlay(provider: "netbird", hubAddress: "100.88.0.1"),
+                ChannelOverlay(provider: "netbird", hubAddress: "100.88.0.1", fqdn: "hub.netbird.cloud"),
                 ChannelOverlay(provider: "easytier", hubAddress: "10.0.0.1"),
             ])
     }
