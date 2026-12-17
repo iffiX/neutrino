@@ -31,7 +31,7 @@ CodeBuddy Code 要连接模型才能工作。推荐的做法是先在中枢的 A
 
 ### 接入 AI 网关
 
-网关还没有可用的模型时，这一行的开关无法打开。
+网关还没有可用的模型时，这一行的开关无法打开。打开或关闭这一行时，中枢会重启这个账户的 CodeBuddy Code 服务，网页上正在进行的对话会中断。
 
 1. 在浏览器里打开面板并登录，再到左侧栏的下半部分，点你要安装到的系统。在 **可用账户** 里，按你要使用的账户那一行的 **编辑**，图里的账户是 lab。
 
@@ -79,11 +79,13 @@ CodeBuddy Code 要连接模型才能工作。推荐的做法是先在中枢的 A
 ![客户端的应用页，使用按钮标红](/guide/zh/deploy_codebuddy_code_20_client_use.webp "按 使用")
 ![这一行有了本机地址，打开按钮标红](/guide/zh/deploy_codebuddy_code_21_client_open.webp "按 打开")
 
-浏览器会打开 CodeBuddy Code 的网页，你不用输入网页的密码。这个账户的 **CodeBuddy Code** 行打开时，CodeBuddy Code 默认使用你在这一行选择的模型。如果你自己在 `settings.json` 里设置过模型，CodeBuddy Code 使用你设置的模型。
+浏览器会打开 CodeBuddy Code 的网页，你不用输入网页的密码。这个账户的 **CodeBuddy Code** 行打开时，网页直接进入对话，使用中枢的模型，不用登录 CodeBuddy 账号，默认模型是你在这一行选择的模型。这一行关闭时，网页先显示 CodeBuddy Code 的登录页。如果你自己在 `settings.json` 里设置过模型，CodeBuddy Code 使用你设置的模型。
 
-![CodeBuddy Code 的网页](/guide/zh/deploy_codebuddy_code_22_page.webp "CodeBuddy Code 的网页")
+![CodeBuddy Code 的对话页，输入框标红](/guide/zh/deploy_codebuddy_code_22_page.webp "在输入框里写下要做的事")
 
 在输入框里写下你要它做的事，按发送。它以这个账户运行，读写的是这个账户的文件。
+
+![CodeBuddy Code 回答了第一个问题](/guide/zh/deploy_codebuddy_code_23_answer.webp "开始对话")
 
 你也可以在终端里使用 CodeBuddy Code。打开这个账户的一个新终端，运行 `codebuddy`。安装之前已经打开的终端还是原来的 PATH，找不到模块安装的 `codebuddy`。终端可以在这个系统上直接打开，也可以从客户端打开，见[终端](/deploy/terminal)。
 
@@ -114,6 +116,8 @@ CodeBuddy Code 能用[应用分享](/share/web_share)生成链接，对方用浏
 ## 注意
 
 会话里的智能体以这个账户运行，能读写它的文件，也能运行命令，对方同样能做这些操作，所以链接只发给你信任的人。
+
+打开或关闭账户表单里的 **CodeBuddy Code** 行，会重启这个账户的 CodeBuddy Code 服务，网页上正在进行的对话会中断。改这一行之前，先等对话结束。
 
 模块安装的 CodeBuddy Code 关闭了它自己的自动更新，版本由中枢管理。
 

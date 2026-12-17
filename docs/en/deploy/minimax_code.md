@@ -49,9 +49,9 @@ Besides MiniMax Code itself, the npm step downloads a prebuilt better-sqlite3 fi
 Before you start, you need a terminal for this account on this system. You can open it on the system itself or from the client, as [Terminal](/en/deploy/terminal) describes.
 
 1. Open a new terminal. A terminal opened before the install keeps its old PATH and cannot find `mcode`.
-1. Run `mcode`. MiniMax Code opens its interface in the terminal. On the first run, follow the prompts on the screen to set it up. The provider you choose sets the fees.
+1. Run `mcode`. MiniMax Code opens its interface in the terminal. While the **MiniMax Code** row is on, it opens on **Ready** and uses the hub's model, named on the bottom line. While the row is off, follow the prompts on the first run to set it up. The provider you choose sets the fees.
 
-   ![A terminal running mcode, showing the first-run screen](/guide/zh/deploy_minimax_code_12_terminal.webp)
+   ![A terminal running mcode, showing Ready and the hub's model](/guide/zh/deploy_minimax_code_12_terminal.webp)
 
 SSH connections through Neutrino work the same way, such as `nclient ssh` and Remote-SSH in VS Code. A new SSH session puts the selected programs first on the PATH, and an SSH session that is already open keeps its old PATH.
 

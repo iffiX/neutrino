@@ -49,9 +49,9 @@ npm 这一步除了下载 MiniMax Code，还会下载它用到的 better-sqlite3
 开始之前，你要能打开这个系统上这个账户的终端。你可以在这个系统上直接打开终端，也可以从客户端打开，见[终端](/deploy/terminal)。
 
 1. 打开一个新的终端。安装之前已经打开的终端还是原来的 PATH，找不到 `mcode`，所以要新开一个。
-1. 运行 `mcode`。MiniMax Code 在终端里打开它的界面。第一次运行时，按屏幕上的提示完成设置。费用由你选择的服务商决定。
+1. 运行 `mcode`。MiniMax Code 在终端里打开它的界面。**MiniMax Code** 行打开时，它直接显示 **Ready**，使用中枢的模型，最下面一行显示当前的模型。这一行关闭时，第一次运行要按屏幕上的提示完成设置，费用由你选择的服务商决定。
 
-   ![终端里运行 mcode，显示第一次运行的画面](/guide/zh/deploy_minimax_code_12_terminal.webp)
+   ![终端里运行 mcode，显示 Ready 和中枢的模型](/guide/zh/deploy_minimax_code_12_terminal.webp)
 
 用微子的 SSH 连接时也一样，比如 `nclient ssh` 和 VS Code 的 Remote-SSH。新开的 SSH 会话会把勾选的程序排在 PATH 的最前面，已经打开的 SSH 会话保持原来的 PATH。
 

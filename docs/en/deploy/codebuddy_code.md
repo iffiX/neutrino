@@ -31,7 +31,7 @@ CodeBuddy Code needs a model to work with. First add an API key or a subscriptio
 
 ### Connect to the AI gateway
 
-While the gateway serves no model, the row's switch cannot be turned on.
+While the gateway serves no model, the row's switch cannot be turned on. Turning the row on or off restarts this account's CodeBuddy Code service, which cuts off a conversation in progress on its page.
 
 1. Open the panel in a browser and sign in. In the lower part of the left sidebar, select the system to install on. Under **Available accounts**, select **Edit** on the row of the account to use; the pictures show the account lab.
 
@@ -79,11 +79,13 @@ In the client, open the **Apps** page and find the **CodeBuddy Code (lab)** row,
 ![The client's Apps page with the Use button marked in red](/guide/en/deploy_codebuddy_code_20_client_use.webp "Select Use")
 ![The row with a local address, and the Open button marked in red](/guide/en/deploy_codebuddy_code_21_client_open.webp "Select Open")
 
-The browser opens the CodeBuddy Code page with no page password to type. While the account's **CodeBuddy Code** row is on, CodeBuddy Code starts on the model chosen in that row. If you set a model yourself in `~/.codebuddy/settings.json`, CodeBuddy Code uses your model.
+The browser opens the CodeBuddy Code page with no page password to type. While the account's **CodeBuddy Code** row is on, the page opens straight on the chat with the hub's models and asks for no CodeBuddy sign-in. Its default model is the one chosen in that row. While the row is off, the page first shows the CodeBuddy Code sign-in. If you set a model yourself in `~/.codebuddy/settings.json`, CodeBuddy Code uses your model.
 
-![The CodeBuddy Code page](/guide/en/deploy_codebuddy_code_22_page.webp "The CodeBuddy Code page")
+![The CodeBuddy Code chat page with the input box marked in red](/guide/en/deploy_codebuddy_code_22_page.webp "Type what you want done")
 
 Type what you want done in the input box and send it. The agent runs as this account and reads and writes this account's files.
+
+![CodeBuddy Code answering a first question](/guide/en/deploy_codebuddy_code_23_answer.webp "Start a conversation")
 
 CodeBuddy Code also works in a terminal. Open a new terminal for this account and run `codebuddy`. A terminal opened before the install keeps its old PATH and cannot find the module's `codebuddy`. You can open the terminal on the system itself or from the client, as [Terminal](/en/deploy/terminal) describes.
 
@@ -117,6 +119,8 @@ The visitor signs in to nothing and shares your account, your sessions and your 
 ## Risks and limits
 
 The agent in a session runs as this account, so it can read and write the account's files and run commands. The visitor can do the same, so send the link only to people you trust.
+
+Turning the account's **CodeBuddy Code** row on or off restarts this account's CodeBuddy Code service. A conversation in progress on its page is cut off. Wait for the conversation to finish before you change the row.
 
 The module's copy has the automatic update of CodeBuddy Code turned off, and the hub manages the version.
 
