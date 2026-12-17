@@ -48,18 +48,28 @@ class _WallClock:
 
 
 class _WallTimedCondition(threading.Condition):
-    """A condition whose timed wait ends at a time on the fake wall clock."""
+    """A condition whose timed wait ends at a time on the fake wall clock.
+
+    A notify that lands as one of its short waits times out still ends the
+    wait, by the count of notifies.
+    """
 
     def __init__(self, wall: _WallClock, lock=None) -> None:
         super().__init__(lock)
         self._wall = wall
+        self._notified = 0
+
+    def notify(self, n=1) -> None:
+        self._notified += 1
+        super().notify(n)
 
     def wait(self, timeout=None) -> bool:
         if timeout is None:
             return super().wait()
         deadline = self._wall.now() + timeout
+        notified = self._notified
         while self._wall.now() < deadline:
-            if super().wait(0.01):
+            if super().wait(0.01) or self._notified != notified:
                 return True
         return False
 
