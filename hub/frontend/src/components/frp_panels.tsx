@@ -30,33 +30,67 @@ import "./relay_panels.css";
 import "./frp_panels.css";
 
 /**
- * SakuraFrp and OpenFrp: a node at the vendor forwards its public port to the
- * hub through frpc. Each section reads where the way in stands, signs the hub
- * in to the person's account, and lists the account's tunnels to pick one.
+ * SakuraFrp, OpenFrp and ChmlFrp: a node at the vendor forwards its public
+ * port to the hub through frpc. Each section reads where the way in
+ * stands, signs the hub in to the person's account, and lists the account's
+ * tunnels to pick one.
  */
 
-type FrpVendor = "sakurafrp" | "openfrp";
+type FrpVendor = "sakurafrp" | "openfrp" | "chmlfrp";
+
+/** The vendors whose account is signed in with a pasted key. */
+type FrpKeyVendor = Exclude<FrpVendor, "openfrp">;
 
 const FRP_PATHS: Record<FrpVendor, string> = {
   sakurafrp: "/hub/overlay/sakurafrp",
   openfrp: "/hub/overlay/openfrp",
+  chmlfrp: "/hub/overlay/chmlfrp",
 };
 
 /** The vendor's name, which every sentence of the section names it by. */
 const FRP_TITLE_KEYS: Record<FrpVendor, string> = {
   sakurafrp: "ui.overlay.sakurafrp_title",
   openfrp: "ui.overlay.openfrp_title",
+  chmlfrp: "ui.overlay.chmlfrp_title",
 };
 
 // The card's switch and the section's own writes move the vendor's file.
 const FRP_INVALIDATE_ON: Record<FrpVendor, HubEventMatch[]> = {
   sakurafrp: [{ type: HUB_EVENT_CONFIG, key: "overlay/sakurafrp.json" }],
   openfrp: [{ type: HUB_EVENT_CONFIG, key: "overlay/openfrp.json" }],
+  chmlfrp: [{ type: HUB_EVENT_CONFIG, key: "overlay/chmlfrp.json" }],
 };
 
 const FRP_EMPTY_KEYS: Record<FrpVendor, string> = {
   sakurafrp: "ui.overlay.frp_empty",
   openfrp: "ui.overlay.openfrp_empty",
+  chmlfrp: "ui.overlay.frp_empty",
+};
+
+/** The words of a pasted key's field, its save and its forget. */
+interface FrpKeyWords {
+  label: string;
+  hint: string;
+  save: string;
+  saveHint: string;
+  forget: string;
+}
+
+const FRP_KEY_WORDS: Record<FrpKeyVendor, FrpKeyWords> = {
+  sakurafrp: {
+    label: "ui.overlay.frp_access_key",
+    hint: "ui.overlay.frp_access_key_hint",
+    save: "ui.overlay.frp_access_key_save",
+    saveHint: "ui.overlay.frp_access_key_save_hint",
+    forget: "ui.overlay.frp_access_key_forget",
+  },
+  chmlfrp: {
+    label: "ui.overlay.frp_token",
+    hint: "ui.overlay.frp_token_hint",
+    save: "ui.overlay.frp_token_save",
+    saveHint: "ui.overlay.frp_token_save_hint",
+    forget: "ui.overlay.frp_token_forget",
+  },
 };
 
 /** How often the status is read; the check runs on the hub's own clock. */
@@ -164,7 +198,13 @@ export function FrpSection({ vendor, onStateChange }: FrpSectionProps) {
       {isOpenFrpView(view) ? (
         <OpenFrpAccountPanel view={view} onChanged={resource.setData} />
       ) : (
-        <SakuraFrpAccountPanel view={view} onChanged={resource.setData} />
+        vendor !== "openfrp" && (
+          <FrpKeyAccountPanel
+            vendor={vendor}
+            view={view}
+            onChanged={resource.setData}
+          />
+        )
       )}
       {view.is_signed_in && (
         <FrpTunnelsPanel
@@ -232,16 +272,19 @@ function FrpStatusPanel({ vendor, view, port }: FrpStatusPanelProps) {
   );
 }
 
-interface SakuraFrpAccountPanelProps {
+interface FrpKeyAccountPanelProps {
+  vendor: FrpKeyVendor;
   view: FrpView;
   onChanged: (view: FrpView) => void;
 }
 
-/** The account's access key: pasted and saved, or forgotten. */
-function SakuraFrpAccountPanel({
+/** The account's key: pasted and saved, or forgotten. SakuraFrp's access
+ * key, ChmlFrp's token. */
+function FrpKeyAccountPanel({
+  vendor,
   view,
   onChanged,
-}: SakuraFrpAccountPanelProps) {
+}: FrpKeyAccountPanelProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
   const confirm = useConfirm();
@@ -249,7 +292,8 @@ function SakuraFrpAccountPanel({
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isDirty = accessKey.trim() !== "";
-  const vendorTitle = t(FRP_TITLE_KEYS.sakurafrp);
+  const vendorTitle = t(FRP_TITLE_KEYS[vendor]);
+  const words = FRP_KEY_WORDS[vendor];
 
   const store = async (value: string) => {
     setIsBusy(true);
@@ -257,10 +301,7 @@ function SakuraFrpAccountPanel({
     const request: FrpAccessKeySetRequest = { access_key: value };
     try {
       onChanged(
-        await apiPost<FrpView>(
-          `${FRP_PATHS.sakurafrp}/access_key/set`,
-          request,
-        ),
+        await apiPost<FrpView>(`${FRP_PATHS[vendor]}/access_key/set`, request),
       );
       setAccessKey("");
     } catch (cause: unknown) {
@@ -272,12 +313,12 @@ function SakuraFrpAccountPanel({
 
   const askForget = () => {
     confirm.ask({
-      title: t("ui.overlay.frp_access_key_forget"),
+      title: t(words.forget),
       body:
         view.state === "connected"
           ? t("ui.overlay.frp_apply_warning", { vendor: vendorTitle })
           : "",
-      confirmLabel: t("ui.overlay.frp_access_key_forget"),
+      confirmLabel: t(words.forget),
       onConfirm: () => void store(""),
     });
   };
@@ -295,12 +336,12 @@ function SakuraFrpAccountPanel({
             disabled={isBusy}
             onClick={askForget}
           >
-            {t("ui.overlay.frp_access_key_forget")}
+            {t(words.forget)}
           </button>
         )}
       </div>
       <label className="field">
-        <span className="field_label">{t("ui.overlay.frp_access_key")}</span>
+        <span className="field_label">{t(words.label)}</span>
         <PasswordInput
           value={accessKey}
           onChange={(value) => {
@@ -309,14 +350,14 @@ function SakuraFrpAccountPanel({
           }}
         />
         <span className="field_hint">
-          {t("ui.overlay.frp_access_key_hint")}
+          {t(words.hint, { vendor: vendorTitle })}
         </span>
       </label>
       <ApplyBar
         isDirty={isDirty}
         isBusy={isBusy}
-        label={t("ui.overlay.frp_access_key_save")}
-        hint={t("ui.overlay.frp_access_key_save_hint")}
+        label={t(words.save)}
+        hint={t(words.saveHint, { vendor: vendorTitle })}
         error={error}
         onReset={() => {
           setError(null);

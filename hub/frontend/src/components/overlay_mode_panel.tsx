@@ -19,38 +19,63 @@ import "./overlay_mode_panel.css";
 /**
  * Which overlays this box runs.
  *
- * One card per engine. The switch on a card turns the engine on or off in
- * the draft, and the apply bar makes the draft real; pressing the card
- * itself only picks which engine's settings show below. An engine this hub
- * cannot run yet keeps its card and says so on it.
+ * One card per engine, in three titled groups. The switch on a card turns
+ * the engine on or off in the draft, and the apply bar makes the draft real;
+ * pressing the card itself only picks which engine's settings show below. An
+ * engine this hub cannot run yet keeps its card and says so on it.
  */
 
 const KIND_SUMMARY_KEYS: Record<string, string> = {
   netbird: "ui.overlay.summary_netbird",
   easytier: "ui.overlay.summary_easytier",
+  tailscale: "ui.overlay.summary_tailscale",
   relay: "ui.overlay.summary_relay",
   direct: "ui.overlay.summary_direct",
+  ddns: "ui.overlay.summary_ddns",
+  frps: "ui.overlay.summary_frps",
   sakurafrp: "ui.overlay.summary_sakurafrp",
   openfrp: "ui.overlay.summary_openfrp",
+  chmlfrp: "ui.overlay.summary_chmlfrp",
 };
 
 const KIND_ICONS: Record<string, IconName> = {
   netbird: "mesh",
   easytier: "nodes",
+  tailscale: "network",
   relay: "server",
   direct: "globe",
+  ddns: "router",
+  frps: "server",
   sakurafrp: "link",
   openfrp: "link",
+  chmlfrp: "link",
 };
 
 /** The rows whose names are words rather than a product's, by their key. */
 const KIND_TITLE_KEYS: Record<string, string> = {
   relay: "ui.overlay.relay_title",
   direct: "ui.overlay.direct_title",
+  frps: "ui.overlay.frps_title",
 };
 const KIND_RELAY = "relay";
 /** The ways in that run the carried frpc. */
-const KIND_FRP = new Set(["sakurafrp", "openfrp"]);
+const KIND_FRP = new Set(["frps", "sakurafrp", "openfrp", "chmlfrp"]);
+
+/** The groups the cards sit in, each under its title, in this order. */
+const KIND_GROUPS: { titleKey: string; keys: string[] }[] = [
+  {
+    titleKey: "ui.overlay.group_virtual_network",
+    keys: ["netbird", "easytier", "tailscale"],
+  },
+  {
+    titleKey: "ui.overlay.group_own_server",
+    keys: ["direct", "ddns", "relay", "frps"],
+  },
+  {
+    titleKey: "ui.overlay.group_frp",
+    keys: ["sakurafrp", "openfrp", "chmlfrp"],
+  },
+];
 
 const KIND_ICON_OTHER: IconName = "mesh";
 
@@ -138,57 +163,30 @@ export function OverlayModePanel({
       </div>
       <p className="field_hint">{t("ui.overlay.engine_hint")}</p>
 
-      <div className="overlay_choices overlay_choices--ways">
-        {choice.kinds.map((kind) => {
-          const blocked = unavailableReason(kind);
-          const summaryKey = KIND_SUMMARY_KEYS[kind.key];
-          const isOn = enabled[kind.key] === true;
-          return (
-            <div
-              key={kind.key}
-              className={`overlay_choice ${kind.key === selected ? "overlay_choice--on" : ""}`}
-            >
-              <button
-                type="button"
-                className="overlay_choice_select"
-                aria-pressed={kind.key === selected}
-                onClick={() => {
-                  onSelect(kind.key);
-                }}
-              >
-                <span className="overlay_choice_head">
-                  <Icon
-                    name={KIND_ICONS[kind.key] ?? KIND_ICON_OTHER}
-                    size={15}
-                  />
-                  <strong>{kindTitle(kind)}</strong>
-                  {kind.is_active && (
-                    <span className="badge">{t("state.active")}</span>
-                  )}
-                </span>
-                {summaryKey !== undefined && (
-                  <span className="overlay_choice_summary">
-                    {t(summaryKey)}
-                  </span>
-                )}
-                {blocked !== null && (
-                  <span className="overlay_choice_blocked">{blocked}</span>
-                )}
-              </button>
-              <ToggleSwitch
-                isOn={isOn}
-                label={t("ui.overlay.engine_switch")}
-                isDisabled={isBusy || (blocked !== null && !isOn)}
-                onChange={(isNowOn) => {
+      {groupsOf(choice.kinds).map((group) => (
+        <div key={group.key} className="overlay_group">
+          {group.titleKey !== "" && (
+            <span className="section_label">{t(group.titleKey)}</span>
+          )}
+          <div className="overlay_choices overlay_choices--ways">
+            {group.kinds.map((kind) => (
+              <OverlayChoiceCard
+                key={kind.key}
+                kind={kind}
+                isSelected={kind.key === selected}
+                isOn={enabled[kind.key] === true}
+                isBusy={isBusy}
+                onSelect={onSelect}
+                onSwitch={(isNowOn) => {
                   setError(null);
                   setEnabled({ ...enabled, [kind.key]: isNowOn });
                   onSelect(kind.key);
                 }}
               />
-            </div>
-          );
-        })}
-      </div>
+            ))}
+          </div>
+        </div>
+      ))}
 
       <ApplyBar
         isDirty={isDirty}
@@ -206,8 +204,87 @@ export function OverlayModePanel({
   );
 }
 
-/** What a card is called: an engine's own name, or the word for Direct
- * and the relay. */
+interface OverlayChoiceCardProps {
+  kind: OverlayKindView;
+  isSelected: boolean;
+  /** Whether the draft has the engine on. */
+  isOn: boolean;
+  isBusy: boolean;
+  onSelect: (key: string) => void;
+  onSwitch: (isOn: boolean) => void;
+}
+
+/** One way in: pressing it picks its settings, its switch runs it. */
+function OverlayChoiceCard({
+  kind,
+  isSelected,
+  isOn,
+  isBusy,
+  onSelect,
+  onSwitch,
+}: OverlayChoiceCardProps) {
+  const blocked = unavailableReason(kind);
+  const summaryKey = KIND_SUMMARY_KEYS[kind.key];
+  return (
+    <div className={`overlay_choice ${isSelected ? "overlay_choice--on" : ""}`}>
+      <button
+        type="button"
+        className="overlay_choice_select"
+        aria-pressed={isSelected}
+        onClick={() => {
+          onSelect(kind.key);
+        }}
+      >
+        <span className="overlay_choice_head">
+          <Icon name={KIND_ICONS[kind.key] ?? KIND_ICON_OTHER} size={15} />
+          <strong>{kindTitle(kind)}</strong>
+          {kind.is_active && <span className="badge">{t("state.active")}</span>}
+        </span>
+        {summaryKey !== undefined && (
+          <span className="overlay_choice_summary">{t(summaryKey)}</span>
+        )}
+        {blocked !== null && (
+          <span className="overlay_choice_blocked">{blocked}</span>
+        )}
+      </button>
+      <ToggleSwitch
+        isOn={isOn}
+        label={t("ui.overlay.engine_switch")}
+        isDisabled={isBusy || (blocked !== null && !isOn)}
+        onChange={onSwitch}
+      />
+    </div>
+  );
+}
+
+/** One group of cards: its title's key, empty for the cards of no group. */
+interface KindGroup {
+  key: string;
+  titleKey: string;
+  kinds: OverlayKindView[];
+}
+
+/** The cards by group, in the groups' order; a way no group names follows
+ * them untitled. */
+function groupsOf(kinds: OverlayKindView[]): KindGroup[] {
+  const groups: KindGroup[] = KIND_GROUPS.map((group) => ({
+    key: group.titleKey,
+    titleKey: group.titleKey,
+    kinds: group.keys.flatMap((key) =>
+      kinds.filter((kind) => kind.key === key),
+    ),
+  }));
+  const grouped = new Set(KIND_GROUPS.flatMap((group) => group.keys));
+  groups.push({
+    key: "other",
+    titleKey: "",
+    kinds: kinds.filter((kind) => !grouped.has(kind.key)),
+  });
+  return groups.filter((group) => group.kinds.length > 0);
+}
+
+/** What a card is called: an engine's own name, or the word for Direct,
+ * the relay and the own frp server. */
 function kindTitle(kind: OverlayKindView): string {
   const titleKey = KIND_TITLE_KEYS[kind.key];
   return titleKey === undefined ? kind.title : t(titleKey);

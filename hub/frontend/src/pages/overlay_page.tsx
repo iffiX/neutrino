@@ -1,13 +1,16 @@
 import { useEffect } from "react";
 
 import { EasyTierSection } from "../components/easytier_panels";
+import { DdnsSection } from "../components/ddns_panels";
 import { ErrorPanel } from "../components/error_panel";
 import { FrpSection } from "../components/frp_panels";
+import { FrpsSection } from "../components/frps_panels";
 import { Icon } from "../components/icon";
 import { OverlayModePanel } from "../components/overlay_mode_panel";
 import { DirectSection } from "../components/direct_panels";
 import { NetbirdCard } from "../components/netbird_card";
 import { RelaySection } from "../components/relay_panels";
+import { TailscaleSection } from "../components/tailscale_panels";
 import { t, useLanguage } from "../i18n";
 import { useApiResource } from "../use_api_resource";
 import { usePageMemory } from "../use_page_memory";
@@ -24,10 +27,14 @@ import "./overlay_page.css";
 /** The engines by the key `config/` names them. */
 const PROVIDER_NETBIRD = "netbird";
 const PROVIDER_EASYTIER = "easytier";
+const PROVIDER_TAILSCALE = "tailscale";
 const PROVIDER_RELAY = "relay";
 const PROVIDER_DIRECT = "direct";
+const PROVIDER_DDNS = "ddns";
+const PROVIDER_FRPS = "frps";
 const PROVIDER_SAKURAFRP = "sakurafrp";
 const PROVIDER_OPENFRP = "openfrp";
+const PROVIDER_CHMLFRP = "chmlfrp";
 
 // What moves the switches: any write to the hub's own configuration.
 const OVERLAY_INVALIDATE_ON = [{ type: HUB_EVENT_CONFIG }];
@@ -123,12 +130,24 @@ export function OverlayPage() {
         <EasyTierSection />
       )}
 
+      {selected === PROVIDER_TAILSCALE && isEnabled(PROVIDER_TAILSCALE) && (
+        <TailscaleSection onStateChange={reload} />
+      )}
+
       {selected === PROVIDER_DIRECT && isEnabled(PROVIDER_DIRECT) && (
         <DirectSection />
       )}
 
+      {selected === PROVIDER_DDNS && isEnabled(PROVIDER_DDNS) && (
+        <DdnsSection onStateChange={reload} />
+      )}
+
       {selected === PROVIDER_RELAY && isEnabled(PROVIDER_RELAY) && (
         <RelaySection onStateChange={reload} />
+      )}
+
+      {selected === PROVIDER_FRPS && isEnabled(PROVIDER_FRPS) && (
+        <FrpsSection onStateChange={reload} />
       )}
 
       {selected === PROVIDER_SAKURAFRP && isEnabled(PROVIDER_SAKURAFRP) && (
@@ -137,6 +156,10 @@ export function OverlayPage() {
 
       {selected === PROVIDER_OPENFRP && isEnabled(PROVIDER_OPENFRP) && (
         <FrpSection vendor="openfrp" onStateChange={reload} />
+      )}
+
+      {selected === PROVIDER_CHMLFRP && isEnabled(PROVIDER_CHMLFRP) && (
+        <FrpSection vendor="chmlfrp" onStateChange={reload} />
       )}
     </div>
   );
