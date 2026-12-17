@@ -21,6 +21,7 @@ The following settings use the account `relay` and the public port `8443` as exa
 - Create the account without a login shell.
 - Generate a key pair and add the public key to the account's `authorized_keys`. You can put `restrict,port-forwarding,permitlisten="8443"` before the public key so the key can forward only this port.
 - In the SSH settings, set `GatewayPorts` to `clientspecified` so the port listens on the public address, then restart SSH.
+- In the same settings, add `ClientAliveInterval 15` and `ClientAliveCountMax 3`, then restart SSH. The hub can drop its connection, for example after a network change. The server then clears the old connection in about 45 seconds and frees the port. Without these two settings, the old connection keeps the port, and every reconnect of the hub shows **Forward refused**.
 - Open TCP `8443` in the provider's console, and also in the server's firewall if one runs.
 
 ## Save the login credentials
@@ -51,17 +52,17 @@ The following settings use the account `relay` and the public port `8443` as exa
 
 Each status means:
 
-| Status                    | Meaning                                                                            |
-| ------------------------- | ---------------------------------------------------------------------------------- |
-| **Connecting**            | The first check has not finished, and the result appears within a minute           |
-| **Connected**             | Outside networks can connect to this hub                                           |
-| **Not configured**        | The server, account or credential is empty, or the credential was deleted          |
-| **Vault locked**          | The hub cannot read the key or password                                            |
-| **Authentication failed** | The server rejects the key or password                                             |
-| **Forward refused**       | The server does not permit listening on the port, or another program uses the port |
-| **Public port closed**    | Usually `GatewayPorts` is off, or the firewall blocks the port                     |
-| **Host key changed**      | The server's key differs from the one the hub recorded                             |
-| **Server unreachable**    | SSH cannot connect to the server, or the connection dropped                        |
+| Status                    | Meaning                                                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Connecting**            | The first check has not finished, and the result appears within a minute                                                        |
+| **Connected**             | Outside networks can connect to this hub                                                                                        |
+| **Not configured**        | The server, account or credential is empty, or the credential was deleted                                                       |
+| **Vault locked**          | The hub cannot read the key or password                                                                                         |
+| **Authentication failed** | The server rejects the key or password                                                                                          |
+| **Forward refused**       | The server does not permit listening on the port, another program uses the port, or an old connection of the hub still holds it |
+| **Public port closed**    | Usually `GatewayPorts` is off, or the firewall blocks the port                                                                  |
+| **Host key changed**      | The server's key differs from the one the hub recorded                                                                          |
+| **Server unreachable**    | SSH cannot connect to the server, or the connection dropped                                                                     |
 
 ## Verify the connection
 

@@ -573,12 +573,20 @@ the file.
 
 The hub runs no command on the VPS and changes nothing there: `-N` opens no
 session and `-T` no terminal. The VPS's own setup is the person's: an account
-for the forward, `GatewayPorts clientspecified` in its sshd, the key in that
-account's `authorized_keys` behind
+for the forward, `GatewayPorts clientspecified` in its sshd,
+`ClientAliveInterval 15` and `ClientAliveCountMax 3` in its sshd, the key in
+that account's `authorized_keys` behind
 `restrict,port-forwarding,permitlisten="<public-port>"`, or a password for
 that account with `PasswordAuthentication yes` for it, and the public port
 open in the provider's firewall. A guide page lists these steps and sends the
 person to their provider's terms on forwarded traffic.
+
+sshd's own `ClientAliveInterval` is 0, so it never ends a session whose hub
+went away without closing it, as when the hub's network changed. That session
+keeps the public port, and every new `ssh` of the hub ends
+`forward_refused`: on 2026-12-17 a hub's relay found 8443 held so for two
+and a half days. With the two settings sshd ends such a session within 45
+seconds, and the hub's next start takes the port.
 
 ### The states
 
@@ -601,7 +609,7 @@ are in `modules/overlay/constants.py`.
 | `port_closed` | `ssh` runs and the last check got no answer or another key: the VPS's sshd binds loopback only, or a firewall closes the port |
 | `auth_failed` | `ssh` exited after writing `Permission denied`: the server refused the key or the password |
 | `host_key_changed` | `ssh` exited after writing `REMOTE HOST IDENTIFICATION HAS CHANGED` or `Host key verification failed` |
-| `forward_refused` | `ssh` exited after writing `remote port forwarding failed`: the sshd refuses the forward, or the port is taken |
+| `forward_refused` | `ssh` exited after writing `remote port forwarding failed`: the sshd refuses the forward, or the port is taken, as by an earlier session of the hub's own that sshd has not ended |
 | `unreachable` | `ssh` exited for any other reason: no answer, a refused connection, a name that does not resolve, a keepalive left unanswered |
 
 An exit is judged by the last lines `ssh` wrote to its standard error, which

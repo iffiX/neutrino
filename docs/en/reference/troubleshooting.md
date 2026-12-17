@@ -267,7 +267,7 @@ The server rejects this key or this password. Check `authorized_keys` on the ser
 
 ### Forward refused
 
-The server rejects the listen request, or another program uses this port. Check the `permitlisten` setting, then free the port.
+The server rejects the listen request, another program uses this port, or an old connection of the hub still holds it. Check the `permitlisten` setting, then free the port. In the server's SSH settings, add `ClientAliveInterval 15` and `ClientAliveCountMax 3`, then restart SSH, and the server clears an old connection in about 45 seconds. If the port is already stuck, end the sshd session that holds it, or choose another port.
 
 ### Public port closed
 
