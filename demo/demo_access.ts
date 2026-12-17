@@ -1,0 +1,367 @@
+import {
+  DEMO_CHMLFRP,
+  DEMO_CHMLFRP_TUNNELS,
+  DEMO_DDNS,
+  DEMO_FRPS,
+  DEMO_TAILSCALE,
+} from "./demo_fixtures";
+import { DemoRefusal } from "./demo_proxy";
+import type {
+  DdnsProvider,
+  DdnsView,
+  FrpTunnelListView,
+  FrpView,
+  FrpsView,
+  TailscaleView,
+} from "../hub/frontend/src/api_types";
+
+/**
+ * The Access page's Tailscale, ChmlFrp, own frp server and DDNS sections over
+ * the fake hub: each view, and the writes that move it from one state to
+ * another. A save lands in its state a moment later, as a connect or an
+ * update does on a hub, and the inputs a hub would have refused end in that
+ * refusal's state.
+ */
+
+type DemoBody = Record<string, unknown>;
+type DemoAccessRoute = (query: URLSearchParams, body: DemoBody) => unknown;
+
+// How long a save takes to reach its state.
+const SETTLE_MS = 1800;
+
+const TAILSCALE_TAG_PREFIX = "tag:";
+
+// The ChmlFrp tunnel whose remote port the node has given to another tunnel.
+const CHMLFRP_REFUSED_TUNNEL = "chml_abroad";
+const CHMLFRP_TITLE = "ChmlFrp";
+const CHMLFRP_TUNNEL_ADDRESSES: Record<string, string> = {
+  chml_home: DEMO_CHMLFRP.url,
+  chml_spare: "tcp://cd-chmlfrp-node.example.net:45679",
+  chml_abroad: "tcp://hk-chmlfrp-node.example.net:45680",
+};
+
+// The ports the sample frps lets a client open, its allowPorts.
+const FRPS_ALLOWED_PORT_MIN = 8000;
+const FRPS_ALLOWED_PORT_MAX = 8999;
+const PORT_MIN = 1;
+const PORT_MAX = 65535;
+
+// The zone the sample DNS account holds, and the addresses an update writes.
+const DDNS_ZONE = "example.com";
+const DDNS_IPV4 = "203.0.113.7";
+const DDNS_IPV6 = "2001:db8::7";
+
+/** Each provider's credential fields, by the name the request carries. */
+const DDNS_CREDENTIALS: Record<DdnsProvider, string[]> = {
+  cloudflare: ["api_token"],
+  aliyun: ["access_key_id", "access_key_secret"],
+  dnspod: ["secret_id", "secret_key"],
+};
+
+/** What each provider answers for a name outside the account's zones. */
+const DDNS_ZONE_ERRORS: Record<DdnsProvider, (domain: string) => string> = {
+  cloudflare: (domain) =>
+    `Cloudflare API 404: no zone in this account matches ${domain}`,
+  aliyun: (domain) =>
+    `InvalidDomainName.NoExist: The specified domain name does not exist. (${domain})`,
+  dnspod: (domain) =>
+    `InvalidParameterValue.DomainNotExists: The domain does not exist. (${domain})`,
+};
+
+function text(body: DemoBody, name: string): string {
+  const value = body[name];
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function port(body: DemoBody, name: string): number {
+  const value = body[name];
+  const number = typeof value === "number" ? value : Number.NaN;
+  if (!Number.isInteger(number) || number < PORT_MIN || number > PORT_MAX) {
+    throw new DemoRefusal("port_out_of_range", {
+      minimum: String(PORT_MIN),
+      maximum: String(PORT_MAX),
+      value: String(value),
+    });
+  }
+  return number;
+}
+
+export class DemoAccess {
+  private tailscale: TailscaleView = structuredClone(DEMO_TAILSCALE);
+  private chmlfrp: FrpView = structuredClone(DEMO_CHMLFRP);
+  private frps: FrpsView = structuredClone(DEMO_FRPS);
+  private ddns: DdnsView = structuredClone(DEMO_DDNS);
+  /** The credential fields the vault holds, by provider. */
+  private readonly ddnsKept: Record<DdnsProvider, Set<string>> = {
+    cloudflare: new Set(DEMO_DDNS.kept_credentials),
+    aliyun: new Set(),
+    dnspod: new Set(),
+  };
+
+  /**
+   * Args:
+   *   onChange: Called with a way in's file under `config/` once its view
+   *     moved on its own.
+   */
+  constructor(private readonly onChange: (file: string) => void) {}
+
+  /** The reads of the four sections. */
+  reads(): Record<string, DemoAccessRoute> {
+    return {
+      "/hub/overlay/tailscale": () => this.tailscale,
+      "/hub/overlay/chmlfrp": () => this.chmlfrp,
+      "/hub/overlay/chmlfrp/tunnel": () => this.chmlfrpTunnels(),
+      "/hub/overlay/frps": () => this.frps,
+      "/hub/overlay/ddns": () => this.ddns,
+    };
+  }
+
+  /** The writes of the four sections. */
+  writes(): Record<string, DemoAccessRoute> {
+    return {
+      "/hub/overlay/tailscale/oauth/set": (_query, body) =>
+        this.setTailscale(body),
+      "/hub/overlay/chmlfrp/access_key/set": (_query, body) =>
+        this.setChmlfrpToken(body),
+      "/hub/overlay/chmlfrp/tunnel/set": (_query, body) =>
+        this.setChmlfrpTunnel(body),
+      "/hub/overlay/frps/set": (_query, body) => this.setFrps(body),
+      "/hub/overlay/ddns/set": (_query, body) => this.setDdns(body),
+    };
+  }
+
+  /**
+   * Whether a way in of these four runs as it should, which its card's
+   * active badge shows; null for any other way in.
+   */
+  isActive(key: string): boolean | null {
+    switch (key) {
+      case "tailscale":
+        return this.tailscale.state === "connected";
+      case "chmlfrp":
+        return this.chmlfrp.state === "connected";
+      case "frps":
+        return this.frps.state === "connected";
+      case "ddns":
+        return this.ddns.state === "updated";
+      default:
+        return null;
+    }
+  }
+
+  private settle(file: string, land: () => void): void {
+    window.setTimeout(() => {
+      land();
+      this.onChange(`overlay/${file}.json`);
+    }, SETTLE_MS);
+  }
+
+  /** Saves the OAuth client and joins, or with no client id forgets it. */
+  private setTailscale(body: DemoBody): TailscaleView {
+    const clientId = text(body, "client_id");
+    if (clientId === "") {
+      this.tailscale = {
+        ...this.tailscale,
+        state: "not_configured",
+        client_id: "",
+        has_client_secret: false,
+        tag: "",
+        fqdn: "",
+        address: "",
+        last_error: "",
+        peers: [],
+      };
+      return this.tailscale;
+    }
+    const tag = text(body, "tag");
+    this.tailscale = {
+      ...this.tailscale,
+      state: "connecting",
+      client_id: clientId,
+      has_client_secret:
+        this.tailscale.has_client_secret || text(body, "client_secret") !== "",
+      tag,
+      last_error: "",
+    };
+    this.settle("tailscale", () => {
+      this.tailscale = tag.startsWith(TAILSCALE_TAG_PREFIX)
+        ? {
+            ...this.tailscale,
+            state: "connected",
+            fqdn: DEMO_TAILSCALE.fqdn,
+            address: DEMO_TAILSCALE.address,
+            peers: structuredClone(DEMO_TAILSCALE.peers),
+          }
+        : {
+            ...this.tailscale,
+            state: "tag_refused",
+            fqdn: "",
+            address: "",
+            peers: [],
+            last_error: `requested tags [${tag}] are invalid or not permitted`,
+          };
+    });
+    return this.tailscale;
+  }
+
+  /** Stores the account's token, or with an empty one forgets it and the
+   * picked tunnel. */
+  private setChmlfrpToken(body: DemoBody): FrpView {
+    if (text(body, "access_key") === "") {
+      this.chmlfrp = {
+        ...this.chmlfrp,
+        is_signed_in: false,
+        tunnel_id: "",
+        node_name: "",
+        url: "",
+        state: "not_signed_in",
+        last_error: "",
+      };
+      return this.chmlfrp;
+    }
+    this.chmlfrp = {
+      ...this.chmlfrp,
+      is_signed_in: true,
+      state: this.chmlfrp.tunnel_id === "" ? "no_tunnel" : this.chmlfrp.state,
+    };
+    return this.chmlfrp;
+  }
+
+  private chmlfrpTunnels(): FrpTunnelListView {
+    if (!this.chmlfrp.is_signed_in) {
+      throw new DemoRefusal("frp_not_signed_in", { title: CHMLFRP_TITLE });
+    }
+    return {
+      tunnels: DEMO_CHMLFRP_TUNNELS.tunnels.map((tunnel) => ({
+        ...tunnel,
+        is_picked: tunnel.tunnel_id === this.chmlfrp.tunnel_id,
+      })),
+    };
+  }
+
+  /** Runs frpc for the picked tunnel. */
+  private setChmlfrpTunnel(body: DemoBody): FrpView {
+    const tunnelId = text(body, "tunnel_id");
+    const tunnel = DEMO_CHMLFRP_TUNNELS.tunnels.find(
+      (row) => row.tunnel_id === tunnelId,
+    );
+    if (tunnel === undefined) {
+      throw new DemoRefusal("frp_tunnel_unknown", {
+        title: CHMLFRP_TITLE,
+        tunnel_id: tunnelId,
+      });
+    }
+    this.chmlfrp = {
+      ...this.chmlfrp,
+      tunnel_id: tunnelId,
+      node_name: tunnel.node_name,
+      url: CHMLFRP_TUNNEL_ADDRESSES[tunnelId] ?? "",
+      state: "connecting",
+      last_error: "",
+    };
+    this.settle("chmlfrp", () => {
+      this.chmlfrp =
+        tunnelId === CHMLFRP_REFUSED_TUNNEL
+          ? {
+              ...this.chmlfrp,
+              state: "proxy_refused",
+              last_error: `[${tunnelId}] start error: port already used`,
+            }
+          : { ...this.chmlfrp, state: "connected" };
+    });
+    return this.chmlfrp;
+  }
+
+  /** Stores the server and connects to it, a port outside the sample
+   * server's allowPorts ending in its refusal. */
+  private setFrps(body: DemoBody): FrpsView {
+    const host = text(body, "host");
+    const serverPort = port(body, "server_port");
+    const publicPort = port(body, "public_port");
+    const hasToken = this.frps.has_token || text(body, "token") !== "";
+    const isConfigured = host !== "" && hasToken;
+    this.frps = {
+      ...this.frps,
+      host,
+      server_port: serverPort,
+      has_token: hasToken,
+      public_port: publicPort,
+      is_tls_enabled: body.is_tls_enabled === true,
+      url: isConfigured ? `tcp://${host}:${publicPort}` : "",
+      state: isConfigured ? "connecting" : "not_configured",
+      last_error: "",
+    };
+    if (isConfigured) {
+      this.settle("frps", () => {
+        const isAllowed =
+          publicPort >= FRPS_ALLOWED_PORT_MIN &&
+          publicPort <= FRPS_ALLOWED_PORT_MAX;
+        this.frps = isAllowed
+          ? { ...this.frps, state: "connected" }
+          : {
+              ...this.frps,
+              state: "proxy_refused",
+              last_error: "[neutrino] start error: port not allowed",
+            };
+      });
+    }
+    return this.frps;
+  }
+
+  /** Stores the settings and updates the records, a name outside the
+   * sample account's zone ending in the provider's refusal. */
+  private setDdns(body: DemoBody): DdnsView {
+    const provider = text(body, "provider") as DdnsProvider;
+    const fields = DDNS_CREDENTIALS[provider] ?? [];
+    const credentials = (body.credentials ?? {}) as Record<string, unknown>;
+    for (const name of fields) {
+      if (text(credentials, name) !== "") {
+        this.ddnsKept[provider].add(name);
+      }
+    }
+    const domain = text(body, "domain");
+    const publicPort = port(body, "public_port");
+    const isIpv4Enabled = body.is_ipv4_enabled === true;
+    const isIpv6Enabled = body.is_ipv6_enabled === true;
+    const kept = [...this.ddnsKept[provider]];
+    const isConfigured =
+      domain !== "" &&
+      fields.every((name) => kept.includes(name)) &&
+      (isIpv4Enabled || isIpv6Enabled);
+    this.ddns = {
+      ...this.ddns,
+      provider,
+      domain,
+      public_port: publicPort,
+      is_ipv4_enabled: isIpv4Enabled,
+      is_ipv6_enabled: isIpv6Enabled,
+      kept_credentials: kept,
+      url: isConfigured ? `tcp://${domain}:${publicPort}` : "",
+      state: isConfigured ? "updating" : "not_configured",
+      ipv4: isConfigured ? this.ddns.ipv4 : "",
+      ipv6: isConfigured ? this.ddns.ipv6 : "",
+      updated_at: isConfigured ? this.ddns.updated_at : "",
+      last_error: "",
+    };
+    if (isConfigured) {
+      this.settle("ddns", () => {
+        const isInZone =
+          domain === DDNS_ZONE || domain.endsWith(`.${DDNS_ZONE}`);
+        this.ddns = isInZone
+          ? {
+              ...this.ddns,
+              state: "updated",
+              ipv4: isIpv4Enabled ? DDNS_IPV4 : "",
+              ipv6: isIpv6Enabled ? DDNS_IPV6 : "",
+              updated_at: new Date().toISOString(),
+            }
+          : {
+              ...this.ddns,
+              state: "update_failed",
+              last_error: DDNS_ZONE_ERRORS[provider](domain),
+            };
+      });
+    }
+    return this.ddns;
+  }
+}

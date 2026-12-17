@@ -47,6 +47,7 @@ import {
   secondsAgo,
   sample,
 } from "./demo_fixtures";
+import { DemoAccess } from "./demo_access";
 import { DemoNetwork, demoDnsLog } from "./demo_network";
 import { DemoOllama, sampleModel, samplePull } from "./demo_ollama";
 import type { DemoOllamaModel, DemoOllamaPull } from "./demo_ollama";
@@ -249,6 +250,8 @@ const ACCOUNT_MODULES = ["terminal", "samba", "siyuan"];
 const SIYUAN_MODULE = "siyuan";
 // The modules the default account lists under Other apps while installed.
 const OTHER_APP_MODULES = ["hermes_webui", "ayakaleaf", "astrbot"];
+/** The ways in that are virtual networks a client joins. */
+const DEMO_VIRTUAL_NETWORKS = ["netbird", "easytier", "tailscale"];
 const STEP_MS = 1100;
 const MINIMUM_ANSWER_MS = 40;
 const APPLY_MS = 600;
@@ -555,6 +558,9 @@ export class DemoHub {
   private readonly overlayKinds = DEMO_OVERLAY_KINDS.map((kind) => ({
     ...kind,
   }));
+  private readonly access = new DemoAccess((file) =>
+    this.publish("config", file),
+  );
   private readonly reads: Record<string, DemoRoute>;
   private readonly writes: Record<string, DemoRoute>;
   private settings: SettingsView = { ...DEMO_SETTINGS };
@@ -832,9 +838,7 @@ export class DemoHub {
   publishedOverlays(): string[] {
     return this.overlayKinds
       .filter(
-        (kind) =>
-          kind.is_enabled &&
-          (kind.key === "netbird" || kind.key === "easytier"),
+        (kind) => kind.is_enabled && DEMO_VIRTUAL_NETWORKS.includes(kind.key),
       )
       .map((kind) => kind.key);
   }
@@ -955,6 +959,7 @@ export class DemoHub {
       "/hub/overlay/sakurafrp/tunnel": () => DEMO_SAKURAFRP_TUNNELS,
       "/hub/overlay/openfrp": () => DEMO_OPENFRP,
       "/hub/overlay/openfrp/tunnel": () => DEMO_OPENFRP_TUNNELS,
+      ...this.access.reads(),
       "/hub/client": () => this.clientList(),
       "/hub/service": () => this.serviceList(),
       "/hub/credential/ssh_key": () => DEMO_KEYS,
@@ -1079,6 +1084,7 @@ export class DemoHub {
         return this.aiStatus();
       },
       "/hub/overlay/set": (_query, body) => this.setOverlays(body),
+      ...this.access.writes(),
       "/hub/network/mode/set": (_query, body) => this.setNetworkMode(body),
       "/hub/network/set": (_query, body) =>
         this.writeNetwork(() =>
@@ -2940,7 +2946,13 @@ export class DemoHub {
   }
 
   private overlayChoice(): OverlayChoiceView {
-    return { kinds: this.overlayKinds, route_conflicts: [] };
+    return {
+      kinds: this.overlayKinds.map((kind) => ({
+        ...kind,
+        is_active: kind.is_active && (this.access.isActive(kind.key) ?? true),
+      })),
+      route_conflicts: [],
+    };
   }
 
   private setOverlays(body: DemoBody): OverlayChoiceView {

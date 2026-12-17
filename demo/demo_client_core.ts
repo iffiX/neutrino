@@ -5,11 +5,16 @@ import type { DemoHub } from "./demo_hub";
 import type { AppView } from "../hub/frontend/src/api_types";
 import {
   DEMO_AGENT_PORT,
+  DEMO_CHMLFRP,
+  DEMO_DDNS,
+  DEMO_FRPS,
   DEMO_HUB_ADDRESS,
   DEMO_HUB_VERSION,
   DEMO_OPENFRP,
   DEMO_RELAY,
   DEMO_SAKURAFRP,
+  DEMO_TAILSCALE_ADDRESS,
+  DEMO_TAILSCALE_CLIENT_ADDRESS,
   DEMO_WAN_ADDRESS,
   DEMO_LAB_APP_ID,
   DEMO_LAB_APP_PORT,
@@ -158,6 +163,7 @@ const HOME_USAGE_APPS: { name: string; machine: string; bytes: number }[] = [
 const HOME_USAGE_PATHS: Record<string, number> = {
   lan: 8_900_000_000,
   sakurafrp: 620_000_000,
+  tailscale: 140_000_000,
   netbird: 80_000_000,
 };
 // The office hub: when it was last connected, the wait between its rounds,
@@ -189,16 +195,32 @@ const REPORT_LOAD_SECONDS = 10;
 const PATH_RANKS: Record<string, number> = {
   lan: 1,
   direct: 2,
+  ddns: 2,
   netbird: 3,
   easytier: 3,
+  tailscale: 3,
   ssh_relay: 4,
+  frps: 4,
   sakurafrp: 4,
   openfrp: 4,
+  chmlfrp: 4,
 };
-const OVERLAY_PATHS = new Set(["netbird", "easytier"]);
+const OVERLAY_PATHS = new Set(["netbird", "easytier", "tailscale"]);
+// The hub's address on each virtual network, and this client's once on it.
+const OVERLAY_HUB_ADDRESSES: Record<string, string> = {
+  netbird: DEMO_NETBIRD_ADDRESS,
+  easytier: DEMO_EASYTIER_HUB_ADDRESS,
+  tailscale: DEMO_TAILSCALE_ADDRESS,
+};
+const OVERLAY_CLIENT_ADDRESSES: Record<string, string> = {
+  netbird: DEMO_NETBIRD_ADDRESS.replace(/\d+$/, "77"),
+  easytier: "10.144.0.77",
+  tailscale: DEMO_TAILSCALE_CLIENT_ADDRESS,
+};
 const FRP_PROVIDERS: Record<string, string> = {
   sakurafrp: "SakuraFrp",
   openfrp: "OpenFrp",
+  chmlfrp: "ChmlFrp",
 };
 
 /**
@@ -210,11 +232,15 @@ const FRP_PROVIDERS: Record<string, string> = {
 const PATH_SAMPLES: Record<string, (number | null)[]> = {
   lan: [3, 1.1, 2.6, 4.8, 0.4, 0, 812, 640, 0, 0, 2.6, 9.5, 7.2],
   direct: [38, 31, 44, 63, 4.1, 0, 94, 38, 0.2, 0.1, 44, 180, 96],
+  ddns: [40, 32, 45, 66, 4.3, 0, 92, 37, 0.2, 0.1, 45, 185, 98],
   netbird: [52, 33, 49, 78, 5.2, 0, 71, 35, 0.3, 0.2, 49, 210, 120],
   easytier: [61, 36, 55, 90, 6, 0, 58, 30, 0.4, 0.2, 55, 240, 150],
+  tailscale: [48, 30, 46, 72, 4.8, 0, 76, 36, 0.3, 0.2, 46, 200, 110],
   ssh_relay: [180, 142, 198, null, 24, 3, 11, 6.2, 1.8, 1.2, 198, 690, 510],
+  frps: [72, 44, 70, 118, 8, 0.2, 36, 18, 0.3, 0.2, 70, 300, 190],
   sakurafrp: [96, 58, 91, 160, 12, 0.5, 18, 9.6, 0.6, 0.4, 91, 420, 260],
   openfrp: [88, 52, 84, 150, 11, 0.5, 22, 11, 0.5, 0.3, 84, 380, 240],
+  chmlfrp: [92, 55, 88, 155, 11, 0.5, 20, 10, 0.5, 0.4, 88, 400, 250],
 };
 
 /** One path a hub has, before the client's switch and the round's result. */
@@ -462,9 +488,9 @@ export class DemoClientCore {
   private readonly openViewers = new Set<string>();
   private readonly overlay: DemoOverlay = {
     hubId: DEMO_HUB_ID,
-    network: "netbird",
-    state: "off",
-    address: "",
+    network: "tailscale",
+    state: "on",
+    address: DEMO_TAILSCALE_CLIENT_ADDRESS,
     job: "",
   };
   private clientId: string;
@@ -1111,15 +1137,18 @@ export class DemoClientCore {
     if (this.hub.isWayOn("direct")) {
       paths.push(this.base("direct", `${DEMO_WAN_ADDRESS}:${DEMO_AGENT_PORT}`));
     }
+    if (this.hub.isWayOn("ddns")) {
+      paths.push(this.base("ddns", hostPort(DEMO_DDNS.url)));
+    }
     for (const provider of this.hub.publishedOverlays()) {
-      const address =
-        provider === "netbird"
-          ? DEMO_NETBIRD_ADDRESS
-          : DEMO_EASYTIER_HUB_ADDRESS;
+      const address = OVERLAY_HUB_ADDRESSES[provider] ?? "";
       paths.push(this.base(provider, `${address}:${DEMO_AGENT_PORT}`));
     }
     if (this.hub.isWayOn("relay")) {
       paths.push(this.base("ssh_relay", hostPort(DEMO_RELAY.url)));
+    }
+    if (this.hub.isWayOn("frps")) {
+      paths.push(this.base("frps", hostPort(DEMO_FRPS.url)));
     }
     if (this.hub.isWayOn("sakurafrp")) {
       paths.push({
@@ -1131,6 +1160,12 @@ export class DemoClientCore {
       paths.push({
         ...this.base("openfrp", hostPort(DEMO_OPENFRP.url)),
         node: DEMO_OPENFRP.node_name,
+      });
+    }
+    if (this.hub.isWayOn("chmlfrp")) {
+      paths.push({
+        ...this.base("chmlfrp", hostPort(DEMO_CHMLFRP.url)),
+        node: DEMO_CHMLFRP.node_name,
       });
     }
     return paths;
@@ -1266,7 +1301,8 @@ export class DemoClientCore {
       finished_at: finishedAt,
       is_reach_only: false,
       paths: this.pathsOf(DEMO_HUB_ID).map((base) =>
-        base.path === "easytier"
+        OVERLAY_PATHS.has(base.path) &&
+        !this.isOverlayUp(DEMO_HUB_ID, base.path)
           ? { path: base.path, result: "overlay_off", handshake_ms: null }
           : {
               path: base.path,
@@ -1830,10 +1866,7 @@ export class DemoClientCore {
       const engine = this.engineOf(hubId);
       this.overlay.job = "";
       this.overlay.state = "on";
-      this.overlay.address =
-        engine === "netbird"
-          ? DEMO_NETBIRD_ADDRESS.replace(/\d+$/, "77")
-          : "10.144.0.77";
+      this.overlay.address = OVERLAY_CLIENT_ADDRESSES[engine] ?? "";
       this.runRound(hubId);
       this.noteOverlay(hubId, 1);
     }, OVERLAY_CONNECT_MS);

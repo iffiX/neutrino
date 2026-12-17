@@ -2,6 +2,7 @@ import { parseIpv4 } from "../hub/frontend/src/ipv4_address";
 import {
   DEMO_HUB_ADDRESS,
   DEMO_NETBIRD_ADDRESS,
+  DEMO_TAILSCALE_ADDRESS,
   DEMO_WAN_ADDRESS,
 } from "./demo_fixtures";
 import type {
@@ -328,6 +329,13 @@ export class DemoNetwork {
       address: "10.144.0.1",
       is_exposed: true,
       device_count: 1,
+    },
+    {
+      provider: "tailscale",
+      title: "Tailscale",
+      address: DEMO_TAILSCALE_ADDRESS,
+      is_exposed: true,
+      device_count: 2,
     },
   ];
   private readonly savedWifi: SavedNetwork[] = [
