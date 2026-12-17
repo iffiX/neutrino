@@ -47,12 +47,13 @@ def test_the_carried_binary_resolves_under_the_linux_prefix(monkeypatch, tmp_pat
 def test_the_page_names_netbird_itself():
     script = page.gui_asset("app.js")
 
-    assert "const OVERLAY_TITLES = { netbird: 'NetBird', easytier: 'EasyTier' };" in (
-        script
+    assert (
+        "const OVERLAY_TITLES = "
+        "{ netbird: 'NetBird', easytier: 'EasyTier', tailscale: 'Tailscale' };"
+        in script
     )
     assert (
-        "const THROUGH_WAYS = ["
-        "'lan', 'netbird', 'easytier', 'ssh_relay', 'direct', 'sakurafrp', 'openfrp'];"
-        in script
+        "const THROUGH_WAYS = ['lan', 'netbird', 'easytier', 'tailscale', 'ssh_relay', "
+        "'frps',\n  'direct', 'ddns', 'sakurafrp', 'openfrp', 'chmlfrp'];" in script
     )
     assert "{ name: 'NetBird', key: 'netbird', licence: 'BSD-3-Clause'," in script
