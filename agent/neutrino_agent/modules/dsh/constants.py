@@ -39,6 +39,10 @@ DSH_ENV_PORT = "NEUTRINO_DSH_PORT"
 DSH_ENV_TRUSTED = "NEUTRINO_DSH_TRUSTED"
 # The service's umask: every file DSH writes is the account's alone.
 DSH_UMASK = "077"
+# On Linux, the Documents folder ``xdg-user-dir`` gives where the account's
+# ``user-dirs.dirs`` names none; DSH's first workspace goes under it.
+DSH_DOCUMENTS_VARIABLE = "XDG_DOCUMENTS_DIR"
+DSH_DOCUMENTS_DIR_NAME = "Documents"
 
 # The line DSH prints at each start, its launch token in the query.
 DSH_LAUNCH_LINE_PREFIX = "dsh web:"

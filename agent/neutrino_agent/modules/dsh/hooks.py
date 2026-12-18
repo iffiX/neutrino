@@ -59,6 +59,8 @@ from neutrino_agent.modules.dsh.constants import (
     DSH_BIN_PARTS,
     DSH_CONNECT_PATH,
     DSH_COOKIE_PREFIX,
+    DSH_DOCUMENTS_DIR_NAME,
+    DSH_DOCUMENTS_VARIABLE,
     DSH_ENV_BIN,
     DSH_ENV_FILE_NAME,
     DSH_ENV_PORT,
@@ -557,6 +559,9 @@ class DshHooks(CloudcliHooks):
                 + list(SYSTEM_PATH.get(os_name, ()))
             )
             if os_name == "linux":
+                environment[DSH_DOCUMENTS_VARIABLE] = os.path.join(
+                    entry.home, DSH_DOCUMENTS_DIR_NAME
+                )
                 environment[DSH_ENV_BIN] = launcher
                 environment[DSH_ENV_PORT] = str(port)
                 environment[DSH_ENV_TRUSTED] = " ".join(trusted)

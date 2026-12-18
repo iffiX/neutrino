@@ -54,7 +54,7 @@ KEY = "gateway-key-of-ann-0123456789abc"  # scan: allow
 LAUNCH = "launch-token-0123456789abcdefghij"  # scan: allow
 COOKIE = "neutrino_0123456789ab"
 URL = "http://127.0.0.1:8317"
-VERSION = "0.2.2-rc.5"
+VERSION = "0.3.0-rc.4"
 RECIPE = {
     "runner": "dsh",
     "method": "hub",
@@ -350,6 +350,9 @@ def test_the_linux_service_reads_its_launcher_port_and_host_from_its_environment
     )
     assert service.environment["NEUTRINO_GATEWAY_KEY"] == KEY
     assert service.environment["PATH"].startswith(os.path.dirname(hooks.node) + ":")
+    assert service.environment["XDG_DOCUMENTS_DIR"] == os.path.join(
+        entry.home, "Documents"
+    )
     assert "DSH_HOME" not in service.environment
     assert service.umask == "077"
     assert service.is_environment_secret
