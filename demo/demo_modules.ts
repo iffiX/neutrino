@@ -329,7 +329,7 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     title: "DeepSeek Harness",
     category: "ai_agent",
     method: "hub",
-    version: "0.2.2-rc.5",
+    version: "0.3.0-rc.4",
     isCarried: false,
     kind: "account_service",
     requires: [],

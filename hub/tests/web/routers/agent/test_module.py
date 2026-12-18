@@ -2465,8 +2465,8 @@ def test_dsh_reads_locked_at_its_tested_version(shipped, tmp_path):
     ).json()
 
     assert view["is_locked"] is True
-    assert view["tested"] == "0.2.2-rc.5"
-    assert [row["version"] for row in view["versions"]] == ["0.2.2-rc.5"]
+    assert view["tested"] == "0.3.0-rc.4"
+    assert [row["version"] for row in view["versions"]] == ["0.3.0-rc.4"]
 
 
 @pytest.mark.parametrize(

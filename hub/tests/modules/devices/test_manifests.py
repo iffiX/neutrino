@@ -174,9 +174,9 @@ CLOUDCLI_INTEGRITY = "sha512-z9ewBL8imlK2IgfuribkbE2N/7XCV6z6cSevQFxaIAP3UdA3gzS
 # The file an install's probe reads on each host of better-sqlite3's binary.
 BETTER_SQLITE3_PROBE = "/v12.6.2/better-sqlite3-v12.6.2-node-v127-linux-x64.tar.gz"
 
-DSH_VERSION = "0.2.2-rc.5"
-# The integrity registry.npmjs.org gives @deepseek-ai/dsh 0.2.2-rc.5.
-DSH_INTEGRITY = "sha512-cNbp12tLYLUTXaVli7zwwMjzmmEVCD1PRldg4oKtXM4+lFYckcaliMS2PU/FoThB4iAN/fKOSID0nrtRZU4Gjw=="  # scan: allow
+DSH_VERSION = "0.3.0-rc.4"
+# The integrity registry.npmjs.org gives @deepseek-ai/dsh 0.3.0-rc.4.
+DSH_INTEGRITY = "sha512-oFCpk2UMNSwwVECCq7HIbOD7zwg7z9CXkaDKXhUd00AdsE7fG6WFd4P32AN+qmO+uwvloK5QqHMReu1823p37Q=="  # scan: allow
 DSH_NODE_VERSION = "24.22.3"
 # What nodejs.org/dist/v24.22.3/SHASUMS256.txt names for each build.
 DSH_NODE_BUILDS = {
