@@ -362,6 +362,9 @@ def test_the_session_environment_is_roots_and_the_log_the_accounts(
     owners, session_machine, systemd, tmp_path
 ):
     service = service_with(is_environment_secret=True)
+    earlier = tmp_path / "config" / "demo" / "ann.env"
+    earlier.parent.mkdir(parents=True)
+    earlier.write_text("DEMO_PORT=1\n")
 
     assert account_service.write(service, session_machine) is True
 
@@ -370,7 +373,7 @@ def test_the_session_environment_is_roots_and_the_log_the_accounts(
     assert stat.S_IMODE(os.stat(folder / "environment").st_mode) == 0o600
     assert stat.S_IMODE(os.stat(folder).st_mode) == 0o700
     assert stat.S_IMODE(os.stat(folder.parent).st_mode) == 0o755
-    assert not (tmp_path / "config" / "demo" / "ann.env").exists()
+    assert not earlier.exists()
     assert [
         "setfacl",
         "--set",

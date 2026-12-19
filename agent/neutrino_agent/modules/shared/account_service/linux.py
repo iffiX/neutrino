@@ -532,7 +532,13 @@ def _session_states(service, machine) -> tuple:
 
 
 def _write_session(service, entry, machine) -> bool:
-    """Write one account's environment file root keeps, and make its log file; whether the environment changed."""
+    """Write one account's environment file root keeps, and make its log file; whether the environment changed.
+
+    The environment file an earlier version wrote for the system unit goes.
+    """
+    held, _mode = _environment_dir(service, machine)
+    with contextlib.suppress(OSError):
+        os.unlink(_environment_path(held, service.account))
     is_changed = False
     if service.environment:
         directory = session_dir(service.name, service.account, machine)
