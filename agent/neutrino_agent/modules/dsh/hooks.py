@@ -60,6 +60,7 @@ from neutrino_agent.modules.dsh.constants import (
     DSH_CONNECT_PATH,
     DSH_COOKIE_PREFIX,
     DSH_COOKIE_SAME_SITE,
+    DSH_SIGN_IN_PAGE,
     DSH_DOCUMENTS_DIR_NAME,
     DSH_DOCUMENTS_VARIABLE,
     DSH_ENV_BIN,
@@ -257,6 +258,19 @@ def lax_cookie(cookie: str) -> str:
         if part and part.split("=", 1)[0].strip().lower() != "samesite"
     ]
     return "; ".join(kept + [DSH_COOKIE_SAME_SITE])
+
+
+def sign_in_page(path: str) -> bytes:
+    """The page that goes on to a path from the page itself.
+
+    Args:
+        path: The path the browser asked for, without the token.
+
+    Returns:
+        The page's bytes, the path a JSON string in which ``<`` is escaped.
+    """
+    target = json.dumps(path).replace("<", "\\u003c")
+    return (DSH_SIGN_IN_PAGE % target).encode("utf-8")
 
 
 def installed_version(prefix: str, read) -> str:
@@ -671,8 +685,8 @@ class DshHooks(CloudcliHooks):
             401 for a ``token`` query on any path and for ``/connect``, for
             a token that does not verify and for a request with neither a
             token nor the cookie the browser keeps the login under; a
-            redirect to the same path setting DSH's cookie under that name,
-            ``SameSite=Lax``, for a token that verifies, 502 when DSH sets no
+            page that goes to the same path setting DSH's cookie under that
+            name, ``SameSite=Lax``, for a token that verifies, 502 when DSH sets no
             cookie of its name for the browser's ``Host``; the relay for a
             request with the cookie.
         """
@@ -689,9 +703,10 @@ class DshHooks(CloudcliHooks):
             if not cookie or not name:
                 return answered(502)
             return answered(
-                302,
+                200,
+                sign_in_page(request.path or "/"),
+                content_type="text/html; charset=utf-8",
                 headers=(
-                    ("Location", request.path or "/"),
                     ("Set-Cookie", f"{name}={lax_cookie(cookie)}"),
                     ("Cache-Control", "no-store"),
                     ("Referrer-Policy", "no-referrer"),

@@ -10,7 +10,7 @@ environment while the switch is on, under ``umask 077``; DSH's cookie name
 is its hash of the ``Host``; the launch token is read from DSH's output of
 the current start; the forwarder trades a verified token for DSH's cookie
 under the browser's ``Host`` and sets it under the entry's name with
-``SameSite=Lax``, answers 502
+``SameSite=Lax`` on a page that goes on to the path itself, answers 502
 when DSH sets none of its name, 401 to DSH's own token query, to
 ``/connect``, to a token that does not verify and to a request with
 neither, and passes a request holding the entry's cookie; the gateway's key
@@ -40,6 +40,7 @@ from neutrino_agent.modules.dsh.hooks import (
     exchanged_cookie,
     launch_token,
     lax_cookie,
+    sign_in_page,
     page_cookie_name,
 )
 from neutrino_agent.modules.shared.account_service import (
@@ -262,6 +263,12 @@ def test_the_entry_s_cookie_is_lax_whatever_dsh_s_was():
     assert lax_cookie("V; samesite=none") == "V; SameSite=Lax"
 
 
+def test_the_sign_in_page_goes_on_to_the_path_from_itself():
+    assert b'location.replace("/a/b")' in sign_in_page("/a/b")
+    assert b"</script>x" not in sign_in_page("/</script>x")
+    assert b"\\u003c/script>x" in sign_in_page("/</script>x")
+
+
 def test_a_whole_install_holds_the_lockfile_and_the_version(tmp_path, monkeypatch):
     hooks, entry, _, _ = hooks_for(tmp_path)
     prefix = os.path.join(entry.home, ".local/share/neutrino/agent/dsh/npm")
@@ -423,12 +430,13 @@ def test_a_token_trades_for_dsh_s_cookie_under_the_entry_s_name(tmp_path):
         request(path="/", token="t", headers=[("Host", "127.0.0.1:3080")]), RECORD
     )
 
-    assert decision.status == 302
+    assert decision.status == 200
+    assert decision.content_type == "text/html; charset=utf-8"
+    assert b'location.replace("/")' in decision.body
     assert (
         "Set-Cookie",
         f"{COOKIE}=VALUE; Path=/; HttpOnly; SameSite=Lax",
     ) in decision.headers
-    assert ("Location", "/") in decision.headers
     assert seen == [(15000, "127.0.0.1:3080", LAUNCH)]
 
 

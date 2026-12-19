@@ -57,6 +57,12 @@ DSH_JOURNAL_TIMEOUT_S = 10
 DSH_COOKIE_PREFIX = "dsh-auth-"
 # The SameSite attribute the entry's cookie carries, every forwarder's.
 DSH_COOKIE_SAME_SITE = "SameSite=Lax"
+# The page a token that verifies is answered with; the path is inserted as a
+# JSON string.
+DSH_SIGN_IN_PAGE = (
+    '<!doctype html><meta charset="utf-8"><title>DeepSeek Harness</title>'
+    "<script>location.replace(%s);</script>"
+)
 DSH_HOME_PATH = "/"
 DSH_CONNECT_PATH = "/connect"
 
