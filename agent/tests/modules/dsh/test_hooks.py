@@ -9,7 +9,8 @@ naming the local name and left out without one, the key in the root-only
 environment while the switch is on, under ``umask 077``; DSH's cookie name
 is its hash of the ``Host``; the launch token is read from DSH's output of
 the current start; the forwarder trades a verified token for DSH's cookie
-under the browser's ``Host`` and sets it under the entry's name, answers 502
+under the browser's ``Host`` and sets it under the entry's name with
+``SameSite=Lax``, answers 502
 when DSH sets none of its name, 401 to DSH's own token query, to
 ``/connect``, to a token that does not verify and to a request with
 neither, and passes a request holding the entry's cookie; the gateway's key
@@ -38,6 +39,7 @@ from neutrino_agent.modules.dsh.hooks import (
     version_key,
     exchanged_cookie,
     launch_token,
+    lax_cookie,
     page_cookie_name,
 )
 from neutrino_agent.modules.shared.account_service import (
@@ -251,6 +253,15 @@ def test_the_exchanged_cookie_is_dsh_s_for_the_host_alone():
     assert exchanged_cookie(headers, "127.0.0.1:3081") == ""
 
 
+def test_the_entry_s_cookie_is_lax_whatever_dsh_s_was():
+    assert (
+        lax_cookie("V; Max-Age=60; Path=/; HttpOnly; SameSite=Strict; Secure")
+        == "V; Max-Age=60; Path=/; HttpOnly; Secure; SameSite=Lax"
+    )
+    assert lax_cookie("V; Path=/") == "V; Path=/; SameSite=Lax"
+    assert lax_cookie("V; samesite=none") == "V; SameSite=Lax"
+
+
 def test_a_whole_install_holds_the_lockfile_and_the_version(tmp_path, monkeypatch):
     hooks, entry, _, _ = hooks_for(tmp_path)
     prefix = os.path.join(entry.home, ".local/share/neutrino/agent/dsh/npm")
@@ -395,7 +406,7 @@ def exchanging(host_seen: list, cookie_host=None):
     def exchange(port, host, token):
         host_seen.append((port, host, token))
         name = page_cookie_name(cookie_host or host)
-        return 303, [("Set-Cookie", f"{name}=VALUE; Path=/; HttpOnly")]
+        return 303, [("Set-Cookie", f"{name}=VALUE; Path=/; HttpOnly; SameSite=Strict")]
 
     return exchange
 
@@ -413,7 +424,10 @@ def test_a_token_trades_for_dsh_s_cookie_under_the_entry_s_name(tmp_path):
     )
 
     assert decision.status == 302
-    assert ("Set-Cookie", f"{COOKIE}=VALUE; Path=/; HttpOnly") in decision.headers
+    assert (
+        "Set-Cookie",
+        f"{COOKIE}=VALUE; Path=/; HttpOnly; SameSite=Lax",
+    ) in decision.headers
     assert ("Location", "/") in decision.headers
     assert seen == [(15000, "127.0.0.1:3080", LAUNCH)]
 
@@ -510,6 +524,56 @@ def test_the_gateway_is_written_once_per_change_as_the_account(tmp_path):
 
     assert hooks._settle_gateway(parsed, parsed.instances[0], entry) == []
     assert len(platform.runs) == 1
+
+
+def whole_install(entry, version=VERSION):
+    prefix = os.path.join(entry.home, ".local/share/neutrino/agent/dsh/npm")
+    package = os.path.join(prefix, "node_modules", "@deepseek-ai", "dsh")
+    os.makedirs(package, exist_ok=True)
+    with open(os.path.join(package, "package.json"), "w") as stream:
+        json.dump({"version": version}, stream)
+    open(os.path.join(prefix, "package-lock.json"), "w").close()
+
+
+def test_the_configure_writes_and_takes_out_the_gateway_where_dsh_is_installed(
+    tmp_path, monkeypatch
+):
+    hooks, entry, _, platform = hooks_for(tmp_path, answer=written_answer)
+    monkeypatch.setattr(
+        "neutrino_agent.modules.dsh.hooks.AccountFiles", lambda **kwargs: Files()
+    )
+    whole_install(entry)
+    env = os.path.join(entry.home, ".dsh", ".env")
+    parsed = config()
+
+    notes = hooks.configure_account(parsed, parsed.instances[0], entry)
+
+    assert notes == ["wrote the gateway into ann's DSH settings"]
+    with open(env) as stream:
+        assert stream.read() == f"NEUTRINO_GATEWAY_KEY={KEY}\n"
+    assert platform.runs[0][2]["provider"]["baseURL"] == URL + "/v1"
+    off = config(gateway_key="")
+    assert hooks.configure_account(off, off.instances[0], entry) == [
+        "took the gateway out of ann's DSH settings"
+    ]
+    assert not os.path.exists(env)
+
+
+@pytest.mark.parametrize("version", ["", "0.2.2-rc.5"])
+def test_the_configure_writes_nothing_where_dsh_is_not_installed_whole(
+    tmp_path, monkeypatch, version
+):
+    hooks, entry, _, platform = hooks_for(tmp_path, answer=written_answer)
+    monkeypatch.setattr(
+        "neutrino_agent.modules.dsh.hooks.AccountFiles", lambda **kwargs: Files()
+    )
+    if version:
+        whole_install(entry, version)
+    parsed = config()
+
+    assert hooks.configure_account(parsed, parsed.instances[0], entry) == []
+    assert platform.runs == []
+    assert not os.path.exists(os.path.join(entry.home, ".dsh"))
 
 
 def test_no_models_write_the_key_line_and_no_provider(tmp_path):

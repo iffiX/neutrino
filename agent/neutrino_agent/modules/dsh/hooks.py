@@ -59,6 +59,7 @@ from neutrino_agent.modules.dsh.constants import (
     DSH_BIN_PARTS,
     DSH_CONNECT_PATH,
     DSH_COOKIE_PREFIX,
+    DSH_COOKIE_SAME_SITE,
     DSH_DOCUMENTS_DIR_NAME,
     DSH_DOCUMENTS_VARIABLE,
     DSH_ENV_BIN,
@@ -236,6 +237,26 @@ def exchanged_cookie(headers: list, host: str) -> str:
         if equals and cookie.strip() == wanted:
             return rest
     return ""
+
+
+def lax_cookie(cookie: str) -> str:
+    """A cookie's value and attributes with its ``SameSite`` attribute ``Lax``.
+
+    Args:
+        cookie: The value and the attributes, as :func:`exchanged_cookie`
+            gives them.
+
+    Returns:
+        The same text with every ``SameSite`` attribute taken out and
+        ``SameSite=Lax`` after the others.
+    """
+    parts = [part.strip() for part in cookie.split(";")]
+    kept = [parts[0]] + [
+        part
+        for part in parts[1:]
+        if part and part.split("=", 1)[0].strip().lower() != "samesite"
+    ]
+    return "; ".join(kept + [DSH_COOKIE_SAME_SITE])
 
 
 def installed_version(prefix: str, read) -> str:
@@ -463,6 +484,33 @@ class DshHooks(CloudcliHooks):
             return notes
         return notes + self._settle_gateway(parsed, instance, entry)
 
+    def configure_account(
+        self, parsed: DshConfig, instance: DshInstance, entry: AccountEntry
+    ) -> list:
+        """Write or take out the gateway in the account's files while DSH is installed for it, whether or not its instance runs.
+
+        Args:
+            parsed: The configuration.
+            instance: The instance.
+            entry: Its account.
+
+        Returns:
+            The notes of what changed; none while the account's install
+            runs or its prefix holds no whole install of the recipe's
+            version.
+
+        Raises:
+            ModuleApplyError: ``dsh_gateway_failed {account, detail}``.
+        """
+        if instance.account in self.installing:
+            return []
+        prefix = npm_dir(
+            entry.home, self._os_name, self._join, parts=self.account_parts
+        )
+        if not self._is_whole(prefix, instance):
+            return []
+        return self._settle_gateway(parsed, instance, entry)
+
     def record(self, parsed: DshConfig, instance: DshInstance, held: dict) -> dict:
         """One instance's record: its ports, its secret and the version npm installed.
 
@@ -623,10 +671,10 @@ class DshHooks(CloudcliHooks):
             401 for a ``token`` query on any path and for ``/connect``, for
             a token that does not verify and for a request with neither a
             token nor the cookie the browser keeps the login under; a
-            redirect to the same path setting DSH's cookie under that name
-            for a token that verifies, 502 when DSH sets no cookie of its
-            name for the browser's ``Host``; the relay for a request with the
-            cookie.
+            redirect to the same path setting DSH's cookie under that name,
+            ``SameSite=Lax``, for a token that verifies, 502 when DSH sets no
+            cookie of its name for the browser's ``Host``; the relay for a
+            request with the cookie.
         """
         if (
             DSH_LAUNCH_TOKEN_PARAMETER in request.query
@@ -644,7 +692,7 @@ class DshHooks(CloudcliHooks):
                 302,
                 headers=(
                     ("Location", request.path or "/"),
-                    ("Set-Cookie", f"{name}={cookie}"),
+                    ("Set-Cookie", f"{name}={lax_cookie(cookie)}"),
                     ("Cache-Control", "no-store"),
                     ("Referrer-Policy", "no-referrer"),
                 ),

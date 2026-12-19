@@ -1812,6 +1812,29 @@ def test_a_stopped_module_s_steps_are_configure_then_stop(runner):
     assert [step.name for step in steps] == ["configure", "stop"]
 
 
+def test_a_stopped_module_s_configure_writes_each_account_s_files_and_starts_nothing(
+    machine, platform, systemd
+):
+    class FilesHooks(DemoHooks):
+        def configure_account(self, parsed, instance, entry):
+            self.prepared.append((instance.account, entry.home))
+            return []
+
+    runner = InstancesModuleRunner(
+        hooks_class=FilesHooks,
+        platform=platform,
+        log=lambda line: None,
+        machine=machine,
+        forwarder_factory=FakeForwarder,
+    )
+
+    configure, _stop = runner.configure_steps(TWO, "stopped", core_steps("stopped"))
+    configure.run(None)
+
+    assert runner.hooks.prepared == [("ann", "/home/ann"), ("bob", "/home/bob")]
+    assert systemd.calls == [["systemctl", "daemon-reload"]]
+
+
 def test_a_module_that_installs_per_account_puts_its_step_before_each_account(
     machine, platform
 ):

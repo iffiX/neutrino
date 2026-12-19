@@ -55,6 +55,8 @@ DSH_JOURNAL_TIMEOUT_S = 10
 # the request's ``Host``; the root that trades the launch token for it, and
 # the route that makes an API login from it, which no browser reaches.
 DSH_COOKIE_PREFIX = "dsh-auth-"
+# The SameSite attribute the entry's cookie carries, every forwarder's.
+DSH_COOKIE_SAME_SITE = "SameSite=Lax"
 DSH_HOME_PATH = "/"
 DSH_CONNECT_PATH = "/connect"
 

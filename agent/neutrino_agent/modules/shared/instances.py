@@ -330,6 +330,23 @@ class InstanceHooks:
         """
         return []
 
+    def configure_account(self, parsed, instance, entry: AccountEntry) -> list:
+        """What one account's files take from the configuration at the module's ``configure``, whether or not its instance runs.
+
+        Args:
+            parsed: The parsed configuration.
+            instance: The instance.
+            entry: Its account.
+
+        Returns:
+            What changed, one note each.
+
+        Raises:
+            ModuleApplyError: When a step fails, under its own code.
+            OSError: When a file cannot be written.
+        """
+        return []
+
     def record(self, parsed, instance, held: dict) -> dict:
         """One instance's record, from the configuration and the record before.
 
@@ -1007,12 +1024,16 @@ class InstancesModuleRunner(ModuleRunner):
         self._log(f"{self.name}: " + "; ".join(notes or ["unchanged"]))
 
     def _configure(self, config: dict) -> None:
-        """Label the unpacks, prepare the module, write the template and retire every account no longer named."""
-        parsed, _entries = self._parsed(config)
+        """Label the unpacks, prepare the module, write the template, retire every account no longer named, then each named account's files."""
+        parsed, entries = self._parsed(config)
         held = self._held()
         try:
             notes = self._prepare_module()
             notes += self._define_and_retire(parsed, held)
+            for instance in parsed.instances:
+                notes += self._hooks.configure_account(
+                    parsed, instance, entries[instance.account]
+                )
         finally:
             self._forget_states()
         self._sync_forwarders()
