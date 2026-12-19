@@ -31,9 +31,10 @@ PACKAGE_NAME = venv_tree.PACKAGE_NAME
 BUILD_PYTHON_VERSION = (3, 13)
 
 # Imported by name at run time rather than by an import a scan follows: the
-# subcommands the entry point looks up in its table, and the event loop and
-# protocol implementations uvicorn picks by string.
-COMPILED_PACKAGES = ("neutrino_hub", "uvicorn")
+# subcommands the entry point looks up in its table, the event loop and
+# protocol implementations uvicorn picks by string, and the key and key
+# exchange algorithms asyncssh registers by name from 2.25.0.
+COMPILED_PACKAGES = ("neutrino_hub", "uvicorn", "asyncssh")
 
 # The package's data directory, and the icons' directory inside it.
 DATA_DIR_NAME = "data"
