@@ -430,6 +430,16 @@ class ServiceTableEntry(ctypes.Structure):
     _fields_ = [("lpServiceName", ctypes.c_wchar_p), ("lpServiceProc", ctypes.c_void_p)]
 
 
+class WtsSessionInfoW(ctypes.Structure):
+    """One session as ``WTSEnumerateSessionsW`` lists it."""
+
+    _fields_ = [
+        ("SessionId", DWORD),
+        ("pWinStationName", ctypes.c_wchar_p),
+        ("State", ctypes.c_int),
+    ]
+
+
 class Coord(ctypes.Structure):
     """A console size."""
 
@@ -1129,6 +1139,13 @@ class Win32Libraries:
             ctypes.POINTER(DWORD),
         ]
         self.wtsapi32.WTSFreeMemory.argtypes = [ctypes.c_void_p]
+        self.wtsapi32.WTSEnumerateSessionsW.argtypes = [
+            ctypes.c_void_p,
+            DWORD,
+            DWORD,
+            ctypes.POINTER(ctypes.POINTER(WtsSessionInfoW)),
+            ctypes.POINTER(DWORD),
+        ]
 
     def _describe_metrics(self) -> None:
         """Prototype the calls the metrics read beyond kernel32's own."""

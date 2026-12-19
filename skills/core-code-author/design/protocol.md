@@ -383,6 +383,7 @@ walk theirs. A new code and its wording are one change.
 | `account_is_default` | `{account}` | 400 of `account/remove` naming the machine's default account, and of `<name>/set` with a list that leaves it out ([agent/accounts.md](agent/accounts.md), "The default account") | added |
 | `default_account_missing` | none | 409 of every write of the machine page but the account routes, while the machine has no default account ([agent/accounts.md](agent/accounts.md), "A machine with no default") | added |
 | `account_no_profile` | `{account}` | an apply of `ssh_server`, `vscode`, `code_server`, `cloudcli`, `codeg`, `dsh`, `kimi_code` or `siyuan` on Windows, or an account's result in the report's `ai_tools`: an account the machine has that never signed in, so it has no profile and no home | added |
+| `account_not_signed_in` | none, the instance's `account` beside it | the `code` of an instance of `dsh` in `details.instances` while its module is not stopped and its account is not signed in at the machine's desktop, so the instance, which runs in that desktop session, does not run ([agent/modules/dsh.md](agent/modules/dsh.md), "The service") | added |
 | `samba_hosts_allow_no_loopback`, `samba_interfaces_no_loopback`, `samba_domain_member` | none | the `code` of the `samba` module row on Linux, a `hosts allow` of the person's `[global]` that leaves out the loopback, a `bind interfaces only` whose `interfaces` leaves out `lo`, and a domain member's `security` or `server role`, each a setting of the person's the module never changes ([agent/modules/file_share.md](agent/modules/file_share.md), "Linux") | added |
 | `share_users_unknown` | `{shares}` | the `code` of a `running` or `stopped` `samba` row, the folder shares with no account, which the module leaves off the server ([agent/modules/file_share.md](agent/modules/file_share.md)) | added |
 | `share_path_missing` | `{name, path}` | the `code` of a `running` or `stopped` `samba` row, the first share whose folder does not exist, which the module leaves off the server and makes no folder for while the hub keeps the share, and serves again once a read at the report finds the folder back; and 400 of the routes that name a share's folder, a path the agent's `folder` verb reads as no folder ([agent/modules/file_share.md](agent/modules/file_share.md), "A share's folder") | added |
@@ -2140,7 +2141,7 @@ its own language:
 | `cloudcli_module` | `{host, account}`; the same |
 | `code_server_module` | `{host, account}`; the same |
 | `codeg_module` | `{host, account}`; the same |
-| `dsh_module` | `{host, account}`; the same |
+| `dsh_module` | `{host, account}`; the entry exists while the device reports the instance running, and, unhealthy, while it reports the instance `account_not_signed_in` |
 | `kimi_code_module` | `{host, account}`; the same |
 | `siyuan_module` | `{host, account}`; the same |
 | `hermes_webui_module` | `{host}`; the entry exists only while the device reports the module `running` |

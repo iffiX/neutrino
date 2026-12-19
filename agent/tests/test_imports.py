@@ -314,6 +314,7 @@ SURVIVING_MODULES = {
     "neutrino_agent.platforms.windows_processes",
     "neutrino_agent.platforms.windows_relay",
     "neutrino_agent.platforms.windows_service",
+    "neutrino_agent.platforms.windows_sessions",
     "neutrino_agent.streams",
     "neutrino_agent.streams.ai_forward",
     "neutrino_agent.streams.channel",

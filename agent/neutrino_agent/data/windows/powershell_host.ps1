@@ -98,6 +98,23 @@ function Register-NeutrinoTask($Request) {
     return @{}
 }
 
+# Registers an instance's task in the account's desktop session: at the
+# account's logon, with its interactive token and no password, no time limit,
+# started again a minute after it stops, a limited token.
+function Register-NeutrinoSessionTask($Request) {
+    $action = New-ScheduledTaskAction -Execute $Request.program -Argument $Request.arguments
+    $trigger = New-ScheduledTaskTrigger -AtLogOn -User $Request.account
+    $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) `
+        -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) `
+        -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
+    $principal = New-ScheduledTaskPrincipal -UserId $Request.account -LogonType Interactive `
+        -RunLevel Limited
+    Register-ScheduledTask -TaskName $Request.task -Description $Request.description `
+        -Action $action -Trigger $trigger -Settings $settings -Principal $principal `
+        -Force | Out-Null
+    return @{}
+}
+
 # Registers a task of SYSTEM's: at startup, no time limit, started again a
 # minute after it stops, at the normal priority.
 function Register-NeutrinoSystemTask($Request) {
@@ -181,6 +198,17 @@ function Start-NeutrinoTask {
     if ($PSCmdlet.ShouldProcess($Request.task)) {
         Enable-ScheduledTask -TaskName $Request.task | Out-Null
         Start-ScheduledTask -TaskName $Request.task | Out-Null
+    }
+    return @{}
+}
+
+# Enables a task without starting it.
+function Enable-NeutrinoTask {
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    [OutputType([hashtable])]
+    param($Request)
+    if ($PSCmdlet.ShouldProcess($Request.task)) {
+        Enable-ScheduledTask -TaskName $Request.task | Out-Null
     }
     return @{}
 }
@@ -747,6 +775,8 @@ $NeutrinoOperations = @{
     'task_read' = 'Get-NeutrinoTask'
     'task_states' = 'Get-NeutrinoTaskState'
     'task_write' = 'Register-NeutrinoTask'
+    'task_write_session' = 'Register-NeutrinoSessionTask'
+    'task_enable' = 'Enable-NeutrinoTask'
     'task_write_system' = 'Register-NeutrinoSystemTask'
     'task_run_once' = 'Invoke-NeutrinoOneShotTask'
     'task_write_service' = 'Register-NeutrinoServiceTask'

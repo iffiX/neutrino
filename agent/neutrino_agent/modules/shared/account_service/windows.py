@@ -19,6 +19,13 @@ its first task's write until its last task is removed. The task goes
 through the agent's PowerShell host, the password on its standard input;
 the files, their access lists and the processes are the agent's own work.
 
+A module run in the desktop session registers each task with the account's
+interactive token instead, with no password: the task starts at the
+account's logon, in its own session, and Windows ends it at the sign-out.
+Its command line runs under a console host that shows no window. Such an
+instance reads ``account_not_signed_in`` while the account has no session,
+and the account needs no batch logon right.
+
 Not pure: writes files, runs icacls, drives the Task Scheduler, changes
 the local security policy and ends processes.
 """
@@ -43,9 +50,12 @@ from neutrino_agent.modules.shared.account_service import (
 from neutrino_agent.modules.shared.account_service.constants import (
     ACCOUNT_SERVICE_LOG_SUFFIX,
     ACCOUNT_SERVICE_LOGON_FAILURES,
+    ACCOUNT_SERVICE_SIGNED_OUT_CODE,
     ACCOUNT_SERVICE_STAGED_SUFFIX,
     ACCOUNT_SERVICE_TASK_MARKER,
     ACCOUNT_SERVICE_TASK_PREFIX,
+    ACCOUNT_SERVICE_WINDOWS_CONSOLE_HOST,
+    ACCOUNT_SERVICE_WINDOWS_HEADLESS_FLAG,
     ACCOUNT_SERVICE_WINDOWS_NULL_DEVICE,
     ACCOUNT_SERVICE_WINDOWS_RULE_INFIX,
     ACCOUNT_SERVICE_WINDOWS_SCRIPT_DIR_NAME,
@@ -57,6 +67,7 @@ from neutrino_agent.modules.shared.account_service.constants import (
 from neutrino_agent.modules.shared.windows_acl import grant_account_alone
 from neutrino_agent.platforms.windows_folder import WindowsFolderAccess
 from neutrino_agent.platforms.windows_processes import lineage, process_tree
+from neutrino_agent.platforms.windows_sessions import signed_in_accounts
 
 # How the layer takes a path's folder here.
 dirname = ntpath.dirname
@@ -107,23 +118,27 @@ def render_script(service) -> str:
     return "\r\n".join(lines) + "\r\n"
 
 
-def task_description(arguments: str, service, texts: list) -> str:
+def task_description(
+    arguments: str, service, texts: list, *, is_in_desktop_session: bool = False
+) -> str:
     """The description a task carries: a digest of what it runs and with which login.
 
     Args:
-        arguments: What ``cmd.exe`` is handed.
+        arguments: What the task's program is handed.
         service: The service.
         texts: The texts of every file the task reads.
+        is_in_desktop_session: Whether the task runs with the account's
+            interactive token, which names no login.
 
     Returns:
         ``neutrino:`` and 16 hex digits.
     """
     material = json.dumps(
         [
-            ACCOUNT_SERVICE_WINDOWS_SHELL,
+            program_of_mode(is_in_desktop_session),
             arguments,
             service.account,
-            service.password,
+            "" if is_in_desktop_session else service.password,
             *texts,
         ]
     )
@@ -183,8 +198,15 @@ def task_files(service, machine) -> list:
     return files
 
 
+def program_of_mode(is_in_desktop_session: bool) -> str:
+    """The program a task runs: the console host in the desktop session, ``cmd.exe`` otherwise. Pure."""
+    if is_in_desktop_session:
+        return ACCOUNT_SERVICE_WINDOWS_CONSOLE_HOST
+    return ACCOUNT_SERVICE_WINDOWS_SHELL
+
+
 def arguments_of(service, machine) -> str:
-    """What ``cmd.exe`` is handed for one instance: its script, or the program itself.
+    """What the task's program is handed for one instance: its script, or the program itself.
 
     Args:
         service: The service.
@@ -192,12 +214,20 @@ def arguments_of(service, machine) -> str:
 
     Returns:
         The task's arguments, the output appended to the instance's log, or
-        discarded where the service says.
+        discarded where the service says; in the desktop session the console
+        host's flag and ``cmd.exe`` before them.
     """
     log = _output_log(service, machine)
     if _is_scripted(service):
-        return task_arguments(script_path(service, machine), [], log)
-    return task_arguments(service.command[0], list(service.command[1:]), log)
+        arguments = task_arguments(script_path(service, machine), [], log)
+    else:
+        arguments = task_arguments(service.command[0], list(service.command[1:]), log)
+    if machine.is_in_desktop_session:
+        return (
+            f"{ACCOUNT_SERVICE_WINDOWS_HEADLESS_FLAG} "
+            f"{ACCOUNT_SERVICE_WINDOWS_SHELL} {arguments}"
+        )
+    return arguments
 
 
 def is_reparse_point(path: str) -> bool:
@@ -293,10 +323,18 @@ def write(service, machine) -> bool:
     arguments = arguments_of(service, machine)
     texts = [file["text"] for file in files]
     texts += [text for _path, text in service.read_files]
-    description = task_description(arguments, service, texts)
+    description = task_description(
+        arguments,
+        service,
+        texts,
+        is_in_desktop_session=machine.is_in_desktop_session,
+    )
     task = task_name(service.name, service.account)
     if machine.batch_logon is not None:
-        machine.batch_logon.hold(service.account, task, service.password)
+        if machine.is_in_desktop_session:
+            machine.batch_logon.release(service.account, task)
+        else:
+            machine.batch_logon.hold(service.account, task, service.password)
     held = machine.powershell.call("task_read", {"task": task})
     is_registered = False
     if not held.get("is_present") or held.get("description") != description:
@@ -314,14 +352,18 @@ def start(service, machine, *, is_restart: bool) -> None:
     The task is registered again with the login first, under the
     description it carries: Windows can refuse the login a task keeps at
     a boot, as after a reboot that turned virtualization-based security
-    off.
+    off. In the desktop session the task is enabled alone while the
+    account is not signed in, and its next logon starts it.
     """
     task = task_name(service.name, service.account)
+    if machine.is_in_desktop_session and not _is_signed_in(service.account, machine):
+        machine.powershell.call("task_enable", {"task": task})
+        return
     held = machine.powershell.call("task_read", {"task": task})
     if held.get("state") == ACCOUNT_SERVICE_WINDOWS_TASK_RUNNING:
         return
     stop_task_tree(task, output_mark(service, machine), machine)
-    if held.get("is_present"):
+    if held.get("is_present") and not machine.is_in_desktop_session:
         _register(service, machine, str(held.get("description", "") or ""))
     machine.powershell.call("task_start", {"task": task})
 
@@ -362,10 +404,12 @@ def states(services: list, machine) -> dict:
     An instance whose service names a port runs while its process tree
     listens on it; any other runs while its task does. An instance whose
     task is enabled and reads ``Ready`` while it does not run is owed a
-    start.
+    start. In the desktop session an instance whose account has no session
+    reads ``account_not_signed_in`` and is owed nothing.
     """
     if not services:
         return {}
+    signed_in = _signed_in(machine) if machine.is_in_desktop_session else None
     name = services[0].name
     read = machine.powershell.call(
         "task_states", {"prefix": f"{ACCOUNT_SERVICE_TASK_PREFIX}{name}_"}
@@ -392,14 +436,22 @@ def states(services: list, machine) -> dict:
             is_running = (
                 str(entry.get("state", "")) == ACCOUNT_SERVICE_WINDOWS_TASK_RUNNING
             )
+        is_signed_out = (
+            signed_in is not None and service.account.lower() not in signed_in
+        )
+        if is_signed_out:
+            code = ACCOUNT_SERVICE_SIGNED_OUT_CODE
+        elif result in ACCOUNT_SERVICE_LOGON_FAILURES:
+            code = "credential_invalid"
+        else:
+            code = ""
         held[service.account] = {
             "is_running": is_running,
-            "code": (
-                "credential_invalid" if result in ACCOUNT_SERVICE_LOGON_FAILURES else ""
-            ),
+            "code": code,
             "is_start_owed": (
                 entry is not None
                 and not is_running
+                and not is_signed_out
                 and str(entry.get("state", "")) == ACCOUNT_SERVICE_WINDOWS_TASK_READY
             ),
         }
@@ -496,11 +548,26 @@ def _is_listening(mark: str, port: int, entries: list, machine) -> bool:
 def _register(service, machine, description: str) -> None:
     """Register one instance's task under the account's login with the description given.
 
+    In the desktop session the task takes the account's interactive token
+    and starts at its logon, with no login.
+
     Raises:
         ModuleApplyError: ``credential_invalid`` when Windows refuses the
             account's login.
         OSError: When the PowerShell host fails.
     """
+    if machine.is_in_desktop_session:
+        machine.powershell.call(
+            "task_write_session",
+            {
+                "task": task_name(service.name, service.account),
+                "description": description,
+                "program": ACCOUNT_SERVICE_WINDOWS_CONSOLE_HOST,
+                "arguments": arguments_of(service, machine),
+                "account": service.account,
+            },
+        )
+        return
     machine.powershell.call(
         "task_write",
         {
@@ -525,3 +592,15 @@ def _output_log(service, machine) -> str:
     if service.is_output_discarded:
         return ""
     return log_path(service.name, service.account, machine, service.log_name)
+
+
+def _signed_in(machine) -> "set | None":
+    """The accounts signed in at the machine, lower case; None when Windows cannot be asked."""
+    read = machine.signed_in if machine.signed_in is not None else signed_in_accounts
+    return read()
+
+
+def _is_signed_in(account: str, machine) -> bool:
+    """Whether one account is signed in; an unanswered session API counts it signed in, so its start is tried."""
+    signed_in = _signed_in(machine)
+    return signed_in is None or account.lower() in signed_in

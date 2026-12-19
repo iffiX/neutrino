@@ -8,6 +8,7 @@
   "code.account_is_default": "{account} 是这个系统的默认账户。",
   "code.account_no_login": "{account} 不能在这个系统上登录：它没有登录 shell 或家目录。",
   "code.account_no_profile": "{account} 还没有在这个系统上登录过。请先用这个账户登录一次，再重试。",
+  "code.account_not_signed_in": "{account} 没有登录这个系统的桌面。",
   "code.account_not_enabled": "这个系统的终端没有启用 {account}。",
   "code.account_unknown": "这个系统上没有叫 {account} 的账户。",
   "code.agent_internal": "这个系统内部出错了。",

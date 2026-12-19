@@ -25,6 +25,7 @@ from neutrino_hub.modules.channel.constants import (
     CHANNEL_MODULE_STATE_RUNNING,
 )
 from neutrino_hub.modules.devices.constants import (
+    DEVICE_ACCOUNT_SIGNED_OUT_CODE,
     DEVICE_ASTRBOT_MODULE,
     DEVICE_AYAKALEAF_MODULE,
     DEVICE_COMFYUI_MODULE,
@@ -409,7 +410,8 @@ class PublishedServiceCache:
         """One device's module as the list needs it, None while not served.
 
         An instance of an account-layer module is listed only while the
-        device reports it running, at the port the agent took, ComfyUI,
+        device reports it running, at the port the agent took, or, unhealthy,
+        while it waits for its account's sign-in at the desktop, ComfyUI,
         Hermes WebUI, Ayakaleaf and AstrBot only while the device reports
         the module running, and an SSH server
         instance while the module enables its account. Gitea listens on the
@@ -555,7 +557,8 @@ class PublishedServiceCache:
             name: The module.
             details: The module's ``details`` as last reported.
             is_running_required: Whether an instance that does not run is
-                left out.
+                left out; one that waits for its account's sign-in at the
+                desktop stays.
 
         Returns:
             ``[{account, port, is_healthy}]`` in the enabled accounts' order,
@@ -573,7 +576,10 @@ class PublishedServiceCache:
                 continue
             port = _port_of(seen.get("port"))
             is_running = bool(seen.get("is_running"))
-            if not port or (is_running_required and not is_running):
+            is_signed_out = seen.get("code") == DEVICE_ACCOUNT_SIGNED_OUT_CODE
+            if not port or (
+                is_running_required and not is_running and not is_signed_out
+            ):
                 continue
             instances.append(
                 {"account": account, "port": port, "is_healthy": is_running}

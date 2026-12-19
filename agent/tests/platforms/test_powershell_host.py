@@ -51,11 +51,13 @@ HOST_READS = {
 }
 HOST_CHANGES = {
     "task_write",
+    "task_write_session",
     "task_write_system",
     "task_run_once",
     "task_write_service",
     "task_run_service",
     "task_start",
+    "task_enable",
     "task_stop",
     "task_remove",
     "rules_forget",

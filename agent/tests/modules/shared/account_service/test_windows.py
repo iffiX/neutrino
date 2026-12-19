@@ -18,8 +18,13 @@ enabled task that does not run is owed a start; a task Windows cannot sign
 in reads ``credential_invalid``; a
 remove unregisters the task and deletes what it ran from; and every write
 holds the account's batch logon right before the task is read, and a
-remove releases it after the task is unregistered. Every request the host
-is sent is pinned whole.
+remove releases it after the task is unregistered. In the desktop session
+the task runs ``cmd.exe`` under a console host that shows no window, is
+registered with the account's interactive token and no login, and the
+account's batch logon right is released; a start of an account with no
+session only enables the task; and an account with no session reads
+``account_not_signed_in`` and is owed no start. Every request the host is
+sent is pinned whole.
 """
 
 import dataclasses
@@ -722,3 +727,103 @@ def test_a_staged_file_the_account_left_is_made_afresh(tmp_path):
     assert held.read_text() == "kept\n"
     assert (run_dir / "authorized_key").read_text() == "key\n"
     assert not (run_dir / "authorized_key").is_symlink()
+
+
+def session_machine_with(module_dir, host, signed_in, **changes) -> ServiceMachine:
+    return dataclasses.replace(
+        machine_with(module_dir, host, **changes),
+        is_in_desktop_session=True,
+        signed_in=lambda: signed_in,
+    )
+
+
+def test_a_session_task_runs_headless_with_the_interactive_token(module_dir):
+    host = RecordingHost({"task_read": {"is_present": False}})
+    machine = session_machine_with(
+        module_dir, host, {"hanha"}, batch_logon=FakeBatchLogon(host.calls)
+    )
+    service = service_with(module_dir, listen_port=8000)
+    log = module_dir + "\\hanha.log"
+
+    assert account_service.write(service, machine)
+
+    arguments = (
+        f'--headless cmd.exe /s /c "{module_dir}\\demo.exe --port 8000 >> {log} 2>&1"'
+    )
+    assert host.calls == [
+        ("batch_logon_release", {"account": "hanha", "task": "neutrino_demo_hanha"}),
+        ("task_read", {"task": "neutrino_demo_hanha"}),
+        (
+            "task_write_session",
+            {
+                "task": "neutrino_demo_hanha",
+                "description": task_description(
+                    arguments, service, [], is_in_desktop_session=True
+                ),
+                "program": "conhost.exe",
+                "arguments": arguments,
+                "account": "hanha",
+            },
+        ),
+        ("rules_forget", {"prefix": "neutrino_demo_port_"}),
+    ]
+
+
+def test_a_session_description_moves_with_the_mode_and_not_the_login(module_dir):
+    service = service_with(module_dir)
+    changed = service_with(module_dir, password="other")
+
+    assert task_description("a", service, [], is_in_desktop_session=True) == (
+        task_description("a", changed, [], is_in_desktop_session=True)
+    )
+    assert task_description("a", service, []) != task_description(
+        "a", service, [], is_in_desktop_session=True
+    )
+
+
+def test_a_session_start_without_a_signed_in_account_only_enables_the_task(
+    module_dir,
+):
+    host = RecordingHost({"task_read": {"is_present": True, "state": "Ready"}})
+
+    account_service.start(
+        service_with(module_dir),
+        session_machine_with(module_dir, host, set()),
+        is_restart=True,
+    )
+    account_service.start(
+        service_with(module_dir),
+        session_machine_with(module_dir, host, {"hanha"}),
+        is_restart=True,
+    )
+
+    assert host.ops() == ["task_enable", "task_read", "task_stop", "task_start"]
+
+
+def test_a_session_instance_of_an_account_with_no_session_reads_signed_out(
+    module_dir,
+):
+    host = RecordingHost(
+        {
+            "task_states": {
+                "tasks": [
+                    {"name": "neutrino_demo_hanha", "state": "Ready", "last_result": 0},
+                    {"name": "neutrino_demo_Bob", "state": "Ready", "last_result": 0},
+                ]
+            }
+        }
+    )
+    services = [service_with(module_dir), service_with(module_dir, account="Bob")]
+
+    states = account_service.states(
+        services, session_machine_with(module_dir, host, {"bob"})
+    )
+
+    assert states == {
+        "hanha": {
+            "is_running": False,
+            "code": "account_not_signed_in",
+            "is_start_owed": False,
+        },
+        "Bob": {"is_running": False, "code": "", "is_start_owed": True},
+    }

@@ -49,6 +49,7 @@ from neutrino_agent.modules.shared.account_service import (
     ServiceMachine,
 )
 from neutrino_agent.modules.shared.account_service.constants import (
+    ACCOUNT_SERVICE_SIGNED_OUT_CODE,
     ACCOUNT_SERVICE_TEMPLATE_ACCOUNT,
 )
 from neutrino_agent.modules.shared.base import ModuleRunner, ModuleStep
@@ -95,13 +96,17 @@ REMOVE_RETRY_S = 1.0
 STATUS_KEPT_S = 120.0
 
 
-def machine_for(platform, name: str) -> ServiceMachine:
+def machine_for(
+    platform, name: str, *, is_in_desktop_session: bool = False
+) -> ServiceMachine:
     """This machine as the account service layer reaches it, for one module.
 
     Args:
         platform: The machine's platform.
         name: The module's name, its directory under the state root, which
             holds its software and its instances' records.
+        is_in_desktop_session: Whether the module's instances run in their
+            accounts' desktop sessions.
 
     Returns:
         The machine, with the account lookup the platform answers, and on
@@ -118,6 +123,7 @@ def machine_for(platform, name: str) -> ServiceMachine:
         powershell=platform.powershell_host,
         processes=platform.process_table,
         batch_logon=platform.batch_logon,
+        is_in_desktop_session=is_in_desktop_session,
     )
 
 
@@ -164,6 +170,8 @@ class InstanceHooks:
             ``Host``; the hooks' ``page_cookie_for(host)`` gives the name.
         prepare_step: The step each account's :meth:`prepare` runs as, ahead
             of its ``account`` step; empty runs it inside ``account``.
+        is_in_desktop_session: Whether each instance runs in its account's
+            desktop session, and only while the account is signed in there.
         installing: The accounts whose install the module runs or waits on.
     """
 
@@ -180,6 +188,7 @@ class InstanceHooks:
     page_cookie = ""
     page_cookie_prefix = ""
     prepare_step = ""
+    is_in_desktop_session = False
 
     def __init__(self, *, platform, log=print):
         """
@@ -559,7 +568,13 @@ class InstancesModuleRunner(ModuleRunner):
         self.runner = self._hooks.runner
         self.name = self._hooks.name
         self._machine = (
-            machine if machine is not None else machine_for(platform, self.name)
+            machine
+            if machine is not None
+            else machine_for(
+                platform,
+                self.name,
+                is_in_desktop_session=self._hooks.is_in_desktop_session,
+            )
         )
         self._hooks.bind(self._machine, self._reapply)
         self._records = InstanceRecordStore(
@@ -827,14 +842,17 @@ class InstancesModuleRunner(ModuleRunner):
             self._forget_states()
 
     def is_active(self) -> bool:
-        """Whether there is an instance and every one of them runs.
+        """Whether there is an instance and every one of them runs, or waits for its account's sign-in at the desktop.
 
         A module that does not run asks for one configure task while the
         system refuses a page port a record with no stopped mark keeps.
         """
         states = self._read_states()
         self._note_down_instances(states)
-        if states and all(state["is_running"] for state in states):
+        if states and all(
+            state["is_running"] or state["code"] == ACCOUNT_SERVICE_SIGNED_OUT_CODE
+            for state in states
+        ):
             return True
         self._note_refused_page_ports()
         return False
@@ -1254,7 +1272,11 @@ class InstancesModuleRunner(ModuleRunner):
         field = self._hooks.page_port_field
         if not field:
             return
-        running = {state["account"] for state in states if state["is_running"]}
+        running = {
+            state["account"]
+            for state in states
+            if state["is_running"] or state["code"] == ACCOUNT_SERVICE_SIGNED_OUT_CODE
+        }
         ports = {
             str(record["account"]): int(record.get(field) or 0)
             for record in self._records.read_running()
@@ -1390,12 +1412,18 @@ class InstancesModuleRunner(ModuleRunner):
                 self._ask_owed_start(read)
         with self._lock:
             forwarders = dict(self._forwarders)
+            is_stopped = self._is_stopped
+        started = {str(record["account"]) for record in self._records.read_running()}
         states = []
         for record in records:
             account = str(record["account"])
             seen = applied.get(account) or {}
             forwarder = forwarders.get(account)
             code = str(seen.get("code", "") or "")
+            if code == ACCOUNT_SERVICE_SIGNED_OUT_CODE and (
+                is_stopped or account not in started
+            ):
+                code = ""
             if not code and forwarder is not None:
                 code = forwarder.failure[0]
             is_running = bool(seen.get("is_running"))

@@ -2,11 +2,12 @@
 
 DSH is installed for each account exactly as CloudCLI is, by CloudCLI's own
 hooks with DSH's directory, names and codes, and with no native module to
-check. Each instance runs ``dsh web`` with the module's Node.js from an
-environment written from scratch, on a loopback port the agent picks. DSH
-makes a launch token at each start and prints it once; the forwarder reads
-it from the unit's journal on Linux and from the instance's log file on
-macOS and Windows, trades a verified token for DSH's own cookie under the
+check. Each instance runs ``dsh web`` in its account's desktop session, so
+its computer use reaches the account's screen, with the module's Node.js
+from an environment written from scratch, on a loopback port the agent
+picks; it runs while the account is signed in at the desktop. DSH makes a
+launch token at each start and prints it once; the forwarder reads it from
+the instance's log file, trades a verified token for DSH's own cookie under the
 browser's ``Host``, and keeps that cookie under the entry's name on the
 browser. While the account's AI switch is on, the agent writes the
 gateway's key into ``~/.dsh/.env`` and the ``neutrino`` provider into each
@@ -18,7 +19,7 @@ service's ``PATH`` names the module's pnpm launcher, and on Windows the
 Visual C++ runtime's DLLs.
 
 Not pure: writes files as the account, runs npm and Node.js as the account,
-reads the journal and talks to DSH.
+reads the instance's log and talks to DSH.
 """
 
 # PEP 604 unions below are annotations only; this keeps them lazy so the
@@ -77,7 +78,6 @@ from neutrino_agent.modules.dsh.constants import (
     DSH_HOME_DIR_NAME,
     DSH_INSTALL_TASK_PREFIX,
     DSH_INSTALL_UNIT_PREFIX,
-    DSH_JOURNAL_TIMEOUT_S,
     DSH_KEY_VARIABLE,
     DSH_LAUNCH_LINE_PREFIX,
     DSH_LAUNCH_LOG_TAIL_BYTES,
@@ -356,6 +356,7 @@ class DshHooks(CloudcliHooks):
     page_cookie = ""
     page_cookie_prefix = DSH_COOKIE_PREFIX
     prepare_step = AGENT_STEP_NPM
+    is_in_desktop_session = True
     account_parts = DSH_ACCOUNT_PARTS
     install_unit_prefix = DSH_INSTALL_UNIT_PREFIX
     install_task_prefix = DSH_INSTALL_TASK_PREFIX
@@ -385,7 +386,7 @@ class DshHooks(CloudcliHooks):
             sleep: Waits between two asks about an install left running.
             exchange: Called as :func:`launch_exchange`; None asks DSH.
             read_launch: Called with the account; returns DSH's output of the
-                current start. None reads the unit's journal or the log file.
+                current start. None reads the instance's log file.
             files_for: Called with ``(account, password)``; returns the
                 account's :class:`AccountFiles`. None makes them.
         """
@@ -789,31 +790,9 @@ class DshHooks(CloudcliHooks):
         return exchanged_cookie(headers, host)
 
     def _launch_output(self, account: str) -> str:
-        """DSH's output of the current start: the unit's journal on Linux, the end of the log file elsewhere."""
+        """DSH's output of the current start: the end of the instance's log file."""
         if self._read_launch is not None:
             return str(self._read_launch(account) or "")
-        if self._os_name == "linux":
-            unit = account_service.unit_name(self.name, account)
-            run = self.machine.run
-            shown = run(
-                ["systemctl", "show", "-p", "InvocationID", "--value", unit],
-                is_checked=False,
-            )
-            invocation = shown.stdout.strip()
-            if not invocation:
-                return ""
-            read = run(
-                [
-                    "journalctl",
-                    f"_SYSTEMD_INVOCATION_ID={invocation}",
-                    "-o",
-                    "cat",
-                    "--no-pager",
-                ],
-                is_checked=False,
-                timeout_s=DSH_JOURNAL_TIMEOUT_S,
-            )
-            return read.stdout
         path = account_service.log_path(self.name, account, self.machine, "")
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
         try:

@@ -27,8 +27,11 @@ where the hooks name one and nothing of a service whose output is
 discarded, a log not written yet read as empty, the refusal last; an artifact lands under its directory in
 the module's and the hooks tidy after it, a bad directory or archive being
 ``install_failed``; an uninstall deletes the module directory; a record
-changed by the hooks asks for a configure task; and the first reading after
-the agent starts asks for one when an instance is owed a start.
+changed by the hooks asks for a configure task; the first reading after
+the agent starts asks for one when an instance is owed a start; and an
+instance whose account is not signed in at the desktop keeps the module
+running, never reads ``page_silent``, and carries ``account_not_signed_in``
+until the module stops.
 """
 
 import dataclasses
@@ -1282,6 +1285,44 @@ def test_a_stopped_instance_reads_no_page_silent_after_the_agent_restarts(
     assert advance(again, now, AGENT_PAGE_SILENT_S + 1) is False
     assert advance(again, now, AGENT_PAGE_SILENT_S + 1) is False
     assert again.notice() == {}
+
+
+def signed_out(monkeypatch):
+    """Make the layer read every instance as waiting for its account's sign-in."""
+    monkeypatch.setattr(
+        instances_module.account_service,
+        "states",
+        lambda services, machine: {
+            service.account: {"is_running": False, "code": "account_not_signed_in"}
+            for service in services
+        },
+    )
+
+
+def test_a_signed_out_instance_keeps_the_module_running_and_never_reads_silent(
+    silent, monkeypatch
+):
+    _, runner, now = silent
+    signed_out(monkeypatch)
+
+    assert advance(runner, now, instances_module.STATUS_TTL_S) is True
+    assert advance(runner, now, AGENT_PAGE_SILENT_S + 1) is True
+    assert runner.notice() == {}
+    assert [
+        (state["is_running"], state["code"])
+        for state in runner.details({})["instances"]
+    ] == [(False, "account_not_signed_in")]
+
+
+def test_a_stopped_module_carries_no_signed_out_code(silent, monkeypatch):
+    made, runner, now = silent
+    signed_out(monkeypatch)
+    runner.stop()
+
+    again = made()
+
+    assert [state["code"] for state in runner.details({})["instances"]] == [""]
+    assert [state["code"] for state in again.details({})["instances"]] == [""]
 
 
 def test_a_start_counts_the_5_minutes_from_the_start(silent, systemd):

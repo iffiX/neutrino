@@ -7,8 +7,9 @@ version; each instance runs ``dsh web`` with the module's Node.js on the
 port the agent took, through its environment on Linux, ``--trusted-host``
 naming the local name and left out without one, the key in the root-only
 environment while the switch is on, under ``umask 077``; DSH's cookie name
-is its hash of the ``Host``; the launch token is read from DSH's output of
-the current start; the forwarder trades a verified token for DSH's cookie
+is its hash of the ``Host``; each instance runs in its account's desktop
+session; the launch token is read from DSH's output of the current start,
+the end of the instance's log file on every system; the forwarder trades a verified token for DSH's cookie
 under the browser's ``Host`` and sets it under the entry's name with
 ``SameSite=Lax`` on a page that goes on to the path itself, answers 502
 when DSH sets none of its name, 401 to DSH's own token query, to
@@ -172,6 +173,9 @@ def hooks_for(tmp_path, os_name="linux", answer=None, **kwargs):
         record_dir=module_dir,
         lookup_account=lookup,
         run=recorder,
+        is_in_desktop_session=hooks.is_in_desktop_session,
+        linux_log_dir=str(tmp_path / "log"),
+        log_dir=str(tmp_path / "Logs"),
     )
     hooks.bind(machine, lambda account, **changes: None)
     hooks.take_recipe(RECIPE)
@@ -452,6 +456,27 @@ def test_an_exchange_with_no_cookie_of_dsh_s_name_answers_502(tmp_path):
     )
 
     assert decision.status == 502
+
+
+@pytest.mark.parametrize("os_name,folder", [("linux", "log"), ("darwin", "Logs")])
+def test_the_launch_token_is_read_from_the_end_of_the_instance_s_log(
+    tmp_path, os_name, folder
+):
+    seen: list = []
+    hooks, _, _, _ = hooks_for(tmp_path, os_name, exchange=exchanging(seen))
+    log = tmp_path / folder / "dsh_ann.log"
+    log.parent.mkdir()
+    log.write_text(
+        "dsh web: http://127.0.0.1:15000/?token=old\n"
+        f"dsh web: http://127.0.0.1:15000/?token={LAUNCH}\n"
+    )
+
+    hooks.admit(
+        request(path="/", token="t", headers=[("Host", "127.0.0.1:3080")]), RECORD
+    )
+
+    assert hooks.is_in_desktop_session is True
+    assert seen == [(15000, "127.0.0.1:3080", LAUNCH)]
 
 
 def test_no_launch_token_answers_502(tmp_path):

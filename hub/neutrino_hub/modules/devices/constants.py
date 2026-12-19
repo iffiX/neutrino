@@ -496,6 +496,10 @@ DEVICE_CODE_SERVER_MODULE = "code_server"
 DEVICE_TERMINAL_MODULE = "terminal"
 DEVICE_REMOTE_DESKTOP_MODULE = "remote_desktop"
 DEVICE_SSH_SERVER_MODULE = "ssh_server"
+# The code of an instance run in its account's desktop session while the
+# account is not signed in at the machine's desktop: its entry stays listed,
+# unhealthy.
+DEVICE_ACCOUNT_SIGNED_OUT_CODE = "account_not_signed_in"
 DEVICE_AGENT_MODULES = (
     DEVICE_TERMINAL_MODULE,
     DEVICE_REMOTE_DESKTOP_MODULE,

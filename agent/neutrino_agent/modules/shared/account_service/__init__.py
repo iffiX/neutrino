@@ -5,8 +5,14 @@ and names nothing of the system. The functions here write that definition,
 start and enable, stop and disable, remove and query the service, each
 dispatched to the system's own file: a systemd unit with ``User=`` on Linux,
 a LaunchDaemon with ``UserName`` on macOS, a scheduled task registered with
-the account's login on Windows. A stopped instance stays stopped across a
-reboot. A file the program reads that its account must not change is
+the account's login on Windows. A module whose machine says
+``is_in_desktop_session`` runs each instance in its account's desktop
+session instead: a unit of the account's user manager that starts with its
+graphical session on Linux, a LaunchAgent in the account's GUI session on
+macOS, and a task that starts at the account's logon with its interactive
+token on Windows; such an instance runs only while its account is signed
+in at the desktop, and reads ``account_not_signed_in`` while it is not. A
+stopped instance stays stopped across a reboot. A file the program reads that its account must not change is
 root's, SYSTEM's on Windows, in a folder root owns that the account alone
 reads beside root.
 
@@ -27,11 +33,14 @@ from dataclasses import dataclass, field
 from neutrino_agent.exceptions import PlatformUnsupportedError
 from neutrino_agent.modules.shared.account_service.constants import (
     ACCOUNT_SERVICE_DARWIN_LOG_DIR,
+    ACCOUNT_SERVICE_LAUNCH_AGENTS_DIR,
     ACCOUNT_SERVICE_LAUNCHD_DIR,
     ACCOUNT_SERVICE_LAUNCHD_PREFIX,
+    ACCOUNT_SERVICE_LINUX_LOG_DIR,
     ACCOUNT_SERVICE_READ_LIMIT,
     ACCOUNT_SERVICE_STAGED_SUFFIX,
     ACCOUNT_SERVICE_SYSTEMD_DIR,
+    ACCOUNT_SERVICE_SYSTEMD_USER_DIR,
     ACCOUNT_SERVICE_TASK_PREFIX,
     ACCOUNT_SERVICE_UNIT_PREFIX,
     ACCOUNT_SERVICE_UNIT_SUFFIX,
@@ -172,9 +181,20 @@ class ServiceMachine:
             and released as :class:`WindowsBatchLogonRight` does; None elsewhere.
         folders: Windows: folders' access lists set on handles, as
             :class:`WindowsFolderAccess` sets them; None sets them.
+        is_in_desktop_session: Whether the module's instances run in their
+            accounts' desktop sessions.
+        signed_in: Windows: returns the names of the accounts signed in at
+            the machine, lower case, or None when the session API cannot be
+            asked; None asks Windows.
         systemd_dir: Where the template unit is written.
+        systemd_user_dir: Where the user manager's template unit is
+            written, for a module run in the desktop session.
         launchd_dir: Where the plists are written.
+        launch_agents_dir: Where the LaunchAgents are written, for a module
+            run in the desktop session.
         log_dir: Where the macOS log files are.
+        linux_log_dir: Where the Linux log files of a module run in the
+            desktop session are.
     """
 
     os_name: str
@@ -187,9 +207,14 @@ class ServiceMachine:
     processes: object = None
     batch_logon: object = None
     folders: object = None
+    is_in_desktop_session: bool = False
+    signed_in: object = None
     systemd_dir: str = ACCOUNT_SERVICE_SYSTEMD_DIR
+    systemd_user_dir: str = ACCOUNT_SERVICE_SYSTEMD_USER_DIR
     launchd_dir: str = ACCOUNT_SERVICE_LAUNCHD_DIR
+    launch_agents_dir: str = ACCOUNT_SERVICE_LAUNCH_AGENTS_DIR
     log_dir: str = ACCOUNT_SERVICE_DARWIN_LOG_DIR
+    linux_log_dir: str = ACCOUNT_SERVICE_LINUX_LOG_DIR
 
 
 def write_if_changed(path: str, text: str, mode: int) -> bool:
@@ -596,7 +621,9 @@ def states(services: list, machine: ServiceMachine) -> dict:
     Returns:
         Account to ``{"is_running", "code"}``, ``code`` being
         ``credential_invalid`` for a Windows task that cannot sign its
-        account in, else empty.
+        account in, ``account_not_signed_in`` for an instance run in the
+        desktop session while its account is not signed in there, else
+        empty.
 
     Raises:
         PlatformUnsupportedError: On a system the layer has no file for.
@@ -620,7 +647,7 @@ def forget(name: str, machine: ServiceMachine) -> None:
 
 
 def units(services: list, machine: ServiceMachine) -> list:
-    """The units whose journal is the instances' output: Linux's alone.
+    """The units whose journal is the instances' output: Linux's alone, outside the desktop session.
 
     Args:
         services: The services.
@@ -647,7 +674,7 @@ def log_path(
         log_name: The file's name when the service names one.
 
     Returns:
-        The path, empty on Linux.
+        The path, empty on Linux outside the desktop session.
 
     Raises:
         PlatformUnsupportedError: On a system the layer has no file for.

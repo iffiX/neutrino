@@ -8,6 +8,7 @@
   "code.account_is_default": "{account} is this machine's default account.",
   "code.account_no_login": "{account} cannot log in on this machine: it has no login shell or no home.",
   "code.account_no_profile": "{account} has never signed in on this machine. Sign in as {account} once, then try again.",
+  "code.account_not_signed_in": "{account} is not signed in at this machine's desktop.",
   "code.account_not_enabled": "{account} is not enabled for this machine's terminal.",
   "code.account_unknown": "This machine has no account called {account}.",
   "code.agent_internal": "Something went wrong on the machine.",

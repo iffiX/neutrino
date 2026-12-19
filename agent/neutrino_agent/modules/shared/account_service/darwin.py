@@ -9,6 +9,17 @@ program reads that its account must not change is root's, mode 0600, in a
 folder of root's, mode 0700, each with an access entry that lets the
 account alone read it: every account's group on a Mac is ``staff``.
 
+A module run in the desktop session has a LaunchAgent per instance
+instead, under ``/Library/LaunchAgents``, which launchd loads into the GUI
+session of every account at its login. Its one argument line runs the
+instance's script for its own account and ends at once for any other, so
+nothing of the instance reaches another account's session; the script, a
+file root keeps that the account alone reads, sets the environment, the
+umask and the working folder and appends the output to the account's log
+file. The account is signed in while ``loginwindow`` runs as it; the job is
+loaded and read in ``gui/<uid>``, and a stop deletes the plist, so the next
+login loads nothing.
+
 Not pure: writes under ``/Library`` and drives launchd.
 """
 
@@ -19,6 +30,7 @@ from __future__ import annotations
 import contextlib
 import os
 import plistlib
+import shlex
 import stat
 import subprocess
 
@@ -34,16 +46,25 @@ from neutrino_agent.modules.shared.account_service import (
 )
 from neutrino_agent.modules.shared.account_service.constants import (
     ACCOUNT_SERVICE_DARWIN_READ_DIR_RIGHTS,
+    ACCOUNT_SERVICE_DARWIN_SESSION_PROCESS,
+    ACCOUNT_SERVICE_DARWIN_SESSION_TYPE,
     ACCOUNT_SERVICE_DARWIN_READ_FILE_RIGHTS,
     ACCOUNT_SERVICE_LOG_SUFFIX,
     ACCOUNT_SERVICE_PLIST_SUFFIX,
     ACCOUNT_SERVICE_READ_DIR_MODE,
     ACCOUNT_SERVICE_READ_FILE_MODE,
+    ACCOUNT_SERVICE_SESSION_DIR_NAME,
+    ACCOUNT_SERVICE_SIGNED_OUT_CODE,
 )
 from neutrino_agent.modules.shared.handle_walk import make_dirs, open_dir
 
 # How the layer takes a path's folder here.
 dirname = os.path.dirname
+# The script one instance runs in the desktop session, in its session folder.
+SESSION_SCRIPT_NAME = "run.sh"
+# What a LaunchAgent runs: the script for its own account, nothing for any
+# other; ``$1`` is the account's uid and ``$2`` the script.
+SESSION_GATE = '[ "$(/usr/bin/id -u)" = "$1" ] || exit 0; exec /bin/sh "$2"'
 
 
 def render_plist(service, *, home: str, log_path: str) -> bytes:
@@ -81,11 +102,89 @@ def render_plist(service, *, home: str, log_path: str) -> bytes:
     return plistlib.dumps(document)
 
 
+def render_session_plist(service, *, uid: int, script: str) -> bytes:
+    """One instance's LaunchAgent in the desktop session.
+
+    Args:
+        service: The service.
+        uid: The account's uid, the one account the job runs the script for.
+        script: The instance's script.
+
+    Returns:
+        The plist, as XML: loaded in the GUI session alone, started at its
+        login, and started again only when the program fails.
+    """
+    document = {
+        "Label": label(service.name, service.account),
+        "ProgramArguments": ["/bin/sh", "-c", SESSION_GATE, "sh", str(uid), script],
+        "LimitLoadToSessionType": ACCOUNT_SERVICE_DARWIN_SESSION_TYPE,
+        "RunAtLoad": True,
+        "KeepAlive": {"SuccessfulExit": False},
+    }
+    if service.is_process_group_abandoned:
+        document["AbandonProcessGroup"] = True
+    return plistlib.dumps(document)
+
+
+def render_session_script(service, *, home: str, log_path: str) -> str:
+    """The script one instance runs in the desktop session. Pure.
+
+    Args:
+        service: The service.
+        home: The account's home, where a service that starts in ``~`` runs.
+        log_path: The file its output and its errors are appended to; unread
+            for a service whose output is discarded.
+
+    Returns:
+        The script: the environment exported, the umask set, the working
+        folder entered, the program run with its output appended to the log.
+    """
+    lines = ["#!/bin/sh"]
+    lines += [
+        f"export {name}={shlex.quote(str(value))}"
+        for name, value in service.environment.items()
+    ]
+    if service.umask:
+        lines.append(f"umask {service.umask}")
+    if service.working_directory:
+        directory = (
+            home if service.working_directory == "~" else service.working_directory
+        )
+        lines.append(f"cd {shlex.quote(directory)} || exit 1")
+    command = " ".join(shlex.quote(str(part)) for part in service.command)
+    output = (
+        "> /dev/null 2>&1"
+        if service.is_output_discarded
+        else f">> {shlex.quote(log_path)} 2>&1"
+    )
+    lines.append(f"exec {command} {output}")
+    return "\n".join(lines) + "\n"
+
+
 def plist_path(service, machine) -> str:
-    """Where one instance's plist is written."""
+    """Where one instance's plist is written: a LaunchAgent in the desktop session, a LaunchDaemon otherwise."""
+    folder = (
+        machine.launch_agents_dir
+        if machine.is_in_desktop_session
+        else machine.launchd_dir
+    )
+    return os.path.join(
+        folder, label(service.name, service.account) + ACCOUNT_SERVICE_PLIST_SUFFIX
+    )
+
+
+def daemon_path(service, machine) -> str:
+    """Where one instance's LaunchDaemon is, outside the desktop session."""
     return os.path.join(
         machine.launchd_dir,
         label(service.name, service.account) + ACCOUNT_SERVICE_PLIST_SUFFIX,
+    )
+
+
+def session_dir(service, machine) -> str:
+    """The folder root keeps that holds one instance's script in the desktop session."""
+    return os.path.join(
+        machine.module_dir, ACCOUNT_SERVICE_SESSION_DIR_NAME, service.account
     )
 
 
@@ -167,6 +266,8 @@ def write(service, machine) -> bool:
             pass
         os.chmod(log, 0o600)
         machine.chown(log, entry.uid, entry.gid)
+    if machine.is_in_desktop_session:
+        return _write_session(service, entry, log, machine) or is_changed
     plist = render_plist(service, home=entry.home, log_path=log)
     return (
         write_if_changed(
@@ -179,8 +280,24 @@ def write(service, machine) -> bool:
 
 
 def start(service, machine, *, is_restart: bool) -> None:
-    """Enable the job, then load it, booting it out first when it changed or is not held."""
+    """Enable the job, then load it, booting it out first when it changed or is not held.
+
+    In the desktop session the job is loaded into the account's GUI session
+    while the account is signed in; otherwise its next login loads it.
+    """
     name = label(service.name, service.account)
+    if machine.is_in_desktop_session:
+        uid = machine.lookup_account(service.account).uid
+        if not _is_signed_in(uid, machine):
+            return
+        domain = f"gui/{uid}"
+        machine.run(["launchctl", "enable", f"{domain}/{name}"], is_checked=False)
+        if is_restart or not _is_loaded(name, machine, domain):
+            machine.run(["launchctl", "bootout", f"{domain}/{name}"], is_checked=False)
+            machine.run(
+                ["launchctl", "bootstrap", domain, plist_path(service, machine)]
+            )
+        return
     machine.run(["launchctl", "enable", f"system/{name}"], is_checked=False)
     if is_restart or not _is_loaded(name, machine):
         machine.run(["launchctl", "bootout", f"system/{name}"], is_checked=False)
@@ -188,8 +305,19 @@ def start(service, machine, *, is_restart: bool) -> None:
 
 
 def stop(service, machine) -> None:
-    """Disable the job and boot it out, so it stays stopped across a reboot."""
+    """Disable the job and boot it out, so it stays stopped across a reboot.
+
+    In the desktop session the job is booted out of the account's GUI
+    session and its plist deleted, so no login loads it.
+    """
     name = label(service.name, service.account)
+    if machine.is_in_desktop_session:
+        with contextlib.suppress(KeyError):
+            uid = machine.lookup_account(service.account).uid
+            machine.run(["launchctl", "bootout", f"gui/{uid}/{name}"], is_checked=False)
+        with contextlib.suppress(OSError):
+            os.unlink(plist_path(service, machine))
+        return
     machine.run(["launchctl", "disable", f"system/{name}"], is_checked=False)
     machine.run(["launchctl", "bootout", f"system/{name}"], is_checked=False)
 
@@ -200,15 +328,37 @@ def remove(service, machine) -> None:
     paths = [plist_path(service, machine)]
     if not service.is_output_discarded:
         paths.append(log_path(service.name, service.account, machine, service.log_name))
+    if machine.is_in_desktop_session:
+        paths.append(os.path.join(session_dir(service, machine), SESSION_SCRIPT_NAME))
     for path in paths:
         with contextlib.suppress(OSError):
             os.unlink(path)
+    if machine.is_in_desktop_session:
+        with contextlib.suppress(OSError):
+            os.rmdir(session_dir(service, machine))
     remove_account_files(service, machine.chown)
     remove_read_files(service)
 
 
 def states(services: list, machine) -> dict:
-    """Whether launchd runs each instance's job."""
+    """Whether launchd runs each instance's job, and in the desktop session whether its account is signed in."""
+    if machine.is_in_desktop_session:
+        held = {}
+        for service in services:
+            try:
+                uid = machine.lookup_account(service.account).uid
+            except KeyError:
+                held[service.account] = {"is_running": False, "code": ""}
+                continue
+            is_signed_in = _is_signed_in(uid, machine)
+            held[service.account] = {
+                "is_running": is_signed_in
+                and _is_running(
+                    label(service.name, service.account), machine, f"gui/{uid}"
+                ),
+                "code": "" if is_signed_in else ACCOUNT_SERVICE_SIGNED_OUT_CODE,
+            }
+        return held
     return {
         service.account: {
             "is_running": _is_running(label(service.name, service.account), machine),
@@ -234,14 +384,62 @@ def log_path(name: str, account: str, machine, log_name: str) -> str:
     )
 
 
-def _is_loaded(name: str, machine) -> bool:
-    result = machine.run(["launchctl", "print", f"system/{name}"], is_checked=False)
+def _is_loaded(name: str, machine, domain: str = "system") -> bool:
+    result = machine.run(["launchctl", "print", f"{domain}/{name}"], is_checked=False)
     return result.is_success
 
 
-def _is_running(name: str, machine) -> bool:
+def _is_running(name: str, machine, domain: str = "system") -> bool:
     try:
-        result = machine.run(["launchctl", "print", f"system/{name}"], is_checked=False)
+        result = machine.run(
+            ["launchctl", "print", f"{domain}/{name}"], is_checked=False
+        )
     except (OSError, subprocess.SubprocessError):
         return False
     return result.is_success and "state = running" in result.stdout
+
+
+def _is_signed_in(uid: int, machine) -> bool:
+    """Whether the account is signed in at the desktop: ``loginwindow`` runs as it."""
+    try:
+        result = machine.run(
+            [
+                "/usr/bin/pgrep",
+                "-u",
+                str(uid),
+                "-x",
+                ACCOUNT_SERVICE_DARWIN_SESSION_PROCESS,
+            ],
+            is_checked=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.is_success
+
+
+def _write_session(service, entry, log: str, machine) -> bool:
+    """Write one instance's script root keeps and its LaunchAgent, and take an earlier version's LaunchDaemon away; whether one changed."""
+    daemon = daemon_path(service, machine)
+    if os.path.lexists(daemon):
+        name = label(service.name, service.account)
+        machine.run(["launchctl", "bootout", f"system/{name}"], is_checked=False)
+        with contextlib.suppress(OSError):
+            os.unlink(daemon)
+    directory = session_dir(service, machine)
+    parent = os.path.dirname(directory)
+    os.makedirs(parent, mode=0o755, exist_ok=True)
+    os.chmod(parent, 0o755)
+    make_read_dir(directory, service.account, machine)
+    script = os.path.join(directory, SESSION_SCRIPT_NAME)
+    is_changed = write_read_file(
+        script,
+        render_session_script(service, home=entry.home, log_path=log),
+        service.account,
+        machine,
+    )
+    os.makedirs(machine.launch_agents_dir, mode=0o755, exist_ok=True)
+    plist = render_session_plist(service, uid=entry.uid, script=script)
+    return (
+        write_if_changed(plist_path(service, machine), plist.decode("utf-8"), 0o644)
+        or is_changed
+    )
