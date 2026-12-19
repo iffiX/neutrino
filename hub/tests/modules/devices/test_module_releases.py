@@ -570,7 +570,7 @@ VSCODE_ENTRY = {
 }
 VSCODE_MANIFEST = {"name": "vs", "platforms": {"linux": VSCODE_ENTRY}}
 # The artifacts that keep their own digest for every version of their module.
-PINNED_ARTIFACTS = ("node", "wsl", "mongo", "redis", "git")
+PINNED_ARTIFACTS = ("node", "wsl", "mongo", "redis", "git", "pnpm", "vc_runtime")
 
 
 class FakeDocuments:
@@ -668,6 +668,76 @@ def test_an_npm_feed_with_no_dotted_latest_lists_every_dotted_version(
     listed = npm_versions_listed(tmp_path, monkeypatch, document)
 
     assert listed == ["1.4.0", "1.3.0", "1.2.0", "1.1.0"]
+
+
+def dsh_document():
+    """DeepSeek Harness's package: every version before a release, ``latest`` one too."""
+    names = (
+        "0.2.2-rc.5",
+        "0.2.3-alpha.4",
+        "0.3.0-alpha.1",
+        "0.3.0-rc.1",
+        "0.3.0-rc.4",
+        "0.3.1-alpha.1",
+    )
+    return {
+        "dist-tags": {"latest": "0.3.0-rc.4", "alpha": "0.3.1-alpha.1"},
+        "versions": {name: {"dist": {"integrity": "sha512-" + name}} for name in names},
+    }
+
+
+def dsh_versions_listed(tmp_path, monkeypatch, feed: dict) -> list:
+    """The versions an npm feed of DeepSeek Harness's shape lists."""
+    entry = copy.deepcopy(NPM_ENTRY)
+    entry["install"]["params"]["version"] = "0.3.0-rc.4"
+    entry["install"]["params"]["releases"] = [{**NPM_FEED, **feed}]
+    manifest = {"name": "app", "platforms": {"linux": entry}}
+    monkeypatch.setattr(
+        module_releases, "load_module_manifests", lambda: {"app": manifest}
+    )
+    fetcher = FakeDocuments(
+        {
+            "https://registry.example"
+            + module_releases.NPM_PACKAGE_PATH.format(package="@acme/app"): (
+                dsh_document()
+            )
+        }
+    )
+    read = ModuleReleaseReader(
+        fetcher=fetcher, store=ModuleReleaseStore(path=tmp_path / "r.json")
+    )
+    return [row["version"] for row in read.read_entry(manifest, entry)]
+
+
+def test_an_npm_feed_lists_versions_before_a_release_only_where_it_says_so(
+    tmp_path, monkeypatch
+):
+    """DeepSeek Harness publishes alphas and release candidates alone."""
+    assert dsh_versions_listed(tmp_path, monkeypatch, {}) == []
+    assert dsh_versions_listed(
+        tmp_path, monkeypatch, {"is_prerelease_listed": True}
+    ) == ["0.3.0-rc.4", "0.3.0-rc.1", "0.3.0-alpha.1", "0.2.3-alpha.4", "0.2.2-rc.5"]
+
+
+def test_a_feed_lists_no_version_below_its_min_release(tmp_path, monkeypatch):
+    """DSH 0.2.x writes the gateway otherwise, and its sessions only move forward."""
+    listed = dsh_versions_listed(
+        tmp_path,
+        monkeypatch,
+        {"is_prerelease_listed": True, "min_release": "0.3.0"},
+    )
+
+    assert listed == ["0.3.0-rc.4", "0.3.0-rc.1", "0.3.0-alpha.1"]
+
+
+def test_a_release_follows_its_candidates_and_a_candidate_its_alphas():
+    from neutrino_hub.modules.devices.manifests import release_parts
+
+    ordered = ["0.2.2", "0.3.0-alpha.1", "0.3.0-alpha.2", "0.3.0-rc.1", "0.3.0-rc.10"]
+    ordered += ["0.3.0", "0.3.1-alpha.1", "1.0.0"]
+    assert sorted(reversed(ordered), key=release_parts) == ordered
+    assert release_parts("1.2.0") > release_parts("1.1.9")
+    assert release_parts("1.2.0+build") == release_parts("1.2.0")
 
 
 def test_a_vscode_feed_gives_each_version_its_digest_and_address(tmp_path, monkeypatch):
@@ -912,5 +982,5 @@ def test_the_modules_with_a_feed_are_those_with_an_entry_not_locked():
 
     named = modules_with_feeds()
 
-    assert {"gitea", "cloudcli", "ayakaleaf"} <= named
-    assert not {"samba", "terminal", "hermes_webui", "dsh"} & named
+    assert {"gitea", "cloudcli", "ayakaleaf", "dsh"} <= named
+    assert not {"samba", "terminal", "hermes_webui"} & named

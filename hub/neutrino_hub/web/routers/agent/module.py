@@ -105,9 +105,9 @@ from neutrino_hub.modules.devices.manifests import (
     manifest_methods,
     missing_requirement,
     platform_keys,
+    release_parts,
     resolve_platform_entry,
     uninstall_line,
-    version_parts,
 )
 from neutrino_hub.modules.devices.registry import DeviceRegistry, ManagedDevice
 from neutrino_hub.modules.devices.retry_marks import DeviceRetryMarks
@@ -630,7 +630,7 @@ def is_older_than_run(manifest: dict, version: str, newest_run: str) -> bool:
         return False
     if not version or not newest_run:
         return False
-    return version_parts(version) < version_parts(newest_run)
+    return release_parts(version) < release_parts(newest_run)
 
 
 @router.post("/install", response_model=DeviceModuleListView)

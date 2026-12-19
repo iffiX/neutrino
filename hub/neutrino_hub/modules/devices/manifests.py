@@ -43,6 +43,9 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_ARTIFACT_KIND_UV_LOCK,
     DEVICE_ARTIFACT_KIND_ZIP,
     DEVICE_FEED_KEYS,
+    DEVICE_FEED_MIN_RELEASE_KEY,
+    DEVICE_FEED_OPTIONAL_KEYS,
+    DEVICE_FEED_PRERELEASE_KEY,
     DEVICE_GUEST_LOGINS,
     DEVICE_METHOD_AGENT,
     DEVICE_METHOD_BUILTIN,
@@ -339,6 +342,31 @@ def version_parts(version: str) -> tuple:
         lead = re.match(r"\d*", part).group()
         parts.append(int(lead) if lead else 0)
     return tuple(parts)
+
+
+def release_parts(version: str) -> tuple:
+    """A module version as the key that orders it among its publisher's releases.
+
+    Args:
+        version: A version such as ``1.37.3`` or ``0.3.0-rc.4``; a ``+suffix``
+            is ignored.
+
+    Returns:
+        ``(numbers, stage)``: the dotted number's parts, as
+        :func:`version_parts` reads them, then ``(1,)`` for a release and
+        ``(0, ...)`` for one before it, whose parts after the ``-`` order
+        numbers by value below words by their letters, so ``0.3.0-alpha.1``
+        < ``0.3.0-rc.4`` < ``0.3.0``.
+    """
+    head, _, pre = version.strip().split("+", 1)[0].partition("-")
+    numbers = version_parts(head)
+    if not pre:
+        return numbers, (1,)
+    stage = tuple(
+        (0, int(part), "") if part.isdigit() else (1, 0, part)
+        for part in pre.split(".")
+    )
+    return numbers, (0,) + stage
 
 
 def entry_method(entry: "dict | None") -> str:
@@ -949,7 +977,7 @@ def _check_params(file_name: str, where: str, method: str, params) -> None:
 
 
 def _check_feed(file_name: str, where: str, feed) -> None:
-    """Refuse a feed whose kind is unknown or whose keys are not its kind's.
+    """Refuse a feed whose kind is unknown, whose keys are not its kind's, or whose floor or prerelease switch is malformed.
 
     Raises:
         ValueError: Naming the feed.
@@ -958,12 +986,24 @@ def _check_feed(file_name: str, where: str, feed) -> None:
     if kind not in DEVICE_FEED_KEYS:
         _refuse(file_name, where, f"names a feed of no known kind, {kind!r}")
     keys = {"kind", "sources"} | set(DEVICE_FEED_KEYS[kind])
-    _check_keys(file_name, f"{where} {kind}", feed, keys, keys)
+    allowed = keys | set(DEVICE_FEED_OPTIONAL_KEYS[kind])
+    _check_keys(file_name, f"{where} {kind}", feed, allowed, keys)
     _check_texts(
         file_name, f"{where} {kind} sources", feed["sources"], is_empty_allowed=False
     )
     for key in DEVICE_FEED_KEYS[kind]:
         _check_text(file_name, f"{where} {kind} {key}", feed[key])
+    if DEVICE_FEED_MIN_RELEASE_KEY in feed:
+        _check_text(
+            file_name,
+            f"{where} {kind} {DEVICE_FEED_MIN_RELEASE_KEY}",
+            feed[DEVICE_FEED_MIN_RELEASE_KEY],
+            pattern=r"\d+(\.\d+)*",
+        )
+    if not isinstance(feed.get(DEVICE_FEED_PRERELEASE_KEY, False), bool):
+        _refuse(
+            file_name, f"{where} {kind} {DEVICE_FEED_PRERELEASE_KEY}", "must be a bool"
+        )
 
 
 def _check_artifacts(

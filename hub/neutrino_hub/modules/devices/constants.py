@@ -97,6 +97,17 @@ DEVICE_FEED_KEYS = {
     "oci": ("repository", "tag"),
     "npm": ("package",),
 }
+# The keys a feed may name beside them: ``min_release``, the lowest dotted
+# number the first feed lists, on every kind, and an npm feed's
+# ``is_prerelease_listed``, whether it lists versions before a release.
+DEVICE_FEED_MIN_RELEASE_KEY = "min_release"
+DEVICE_FEED_PRERELEASE_KEY = "is_prerelease_listed"
+DEVICE_FEED_OPTIONAL_KEYS = {
+    "github": (DEVICE_FEED_MIN_RELEASE_KEY,),
+    "vscode_update": (DEVICE_FEED_MIN_RELEASE_KEY,),
+    "oci": (DEVICE_FEED_MIN_RELEASE_KEY,),
+    "npm": (DEVICE_FEED_MIN_RELEASE_KEY, DEVICE_FEED_PRERELEASE_KEY),
+}
 
 # The agent module cache: the files a module's installer fetches for managed
 # machines, each named by its digest. The ceiling exists so a source serving

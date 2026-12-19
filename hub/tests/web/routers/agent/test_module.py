@@ -2455,18 +2455,37 @@ def shipped(api, monkeypatch):
     return client, runtime
 
 
-def test_dsh_reads_locked_at_its_tested_version(shipped, tmp_path):
-    """DeepSeek Harness's entries name no ``releases``: one version, locked."""
+def test_dsh_lists_its_versions_from_0_3_0_and_a_candidate_before_the_run_greys(
+    shipped, tmp_path
+):
+    """DeepSeek Harness follows its npm feed; 0.3.0-rc.1 is older than a run of
+    0.3.0-rc.4, which the dotted number alone does not tell."""
     client, runtime = shipped
     runtime.module_releases = ModuleReleaseStore(path=tmp_path / "releases.json")
+    runtime.module_releases.replace(
+        {
+            "dsh": {
+                "linux-amd64": [
+                    {"version": "0.3.0-rc.4", "artifacts": {"dsh": {"digest": "a"}}},
+                    {"version": "0.3.0-rc.1", "artifacts": {"dsh": {"digest": "b"}}},
+                ]
+            }
+        }
+    )
+    runtime.device_modules[DEVICE] = {
+        "dsh": {"state": "running", "details": {"version": "0.3.0-rc.4"}}
+    }
 
     view = client.get(
         f"{MODULE_PATH}/version", params={"device_id": DEVICE, "module": "dsh"}
     ).json()
 
-    assert view["is_locked"] is True
+    assert view["is_locked"] is False
     assert view["tested"] == "0.3.0-rc.4"
-    assert [row["version"] for row in view["versions"]] == ["0.3.0-rc.4"]
+    assert [(row["version"], row["is_older_than_run"]) for row in view["versions"]] == [
+        ("0.3.0-rc.4", False),
+        ("0.3.0-rc.1", True),
+    ]
 
 
 @pytest.mark.parametrize(

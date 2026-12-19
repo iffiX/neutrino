@@ -1,5 +1,5 @@
 {
-  "_comment": "DeepSeek Harness, the npm package @deepseek-ai/dsh, installed per account with the module's own Node.js. The node artifact is the nodejs.org standalone build of Node.js 24 at one pinned release, unpacked under dsh/node without the archive's top directory; each digest is what nodejs.org/dist/v24.22.3/SHASUMS256.txt names, and npmmirror serves the same files. The pnpm artifact is npm's tarball of pnpm 11.28.5, the version DeepSeek Harness's repository names in packageManager, unpacked under dsh/pnpm and run with the module's Node.js; its digest is npm's integrity. On Windows the vc_runtime artifact is PyPI's msvc-runtime wheel, the one ComfyUI takes, whose data/Scripts DLLs land in dsh/vc_runtime on the service's PATH. The dsh artifact is the npm package, fetched from the npm source set, its digest the integrity registry.npmjs.org gives the tested version. No entry names releases, so the tested version is locked. Node.js 24 runs on macOS 13.5 or later.",
+  "_comment": "DeepSeek Harness, the npm package @deepseek-ai/dsh, installed per account with the module's own Node.js. The node artifact is the nodejs.org standalone build of Node.js 24 at one pinned release, unpacked under dsh/node without the archive's top directory; each digest is what nodejs.org/dist/v24.22.3/SHASUMS256.txt names, and npmmirror serves the same files. The pnpm artifact is npm's tarball of pnpm 11.28.5, the version DeepSeek Harness's repository names in packageManager, unpacked under dsh/pnpm and run with the module's Node.js; its digest is npm's integrity. On Windows the vc_runtime artifact is PyPI's msvc-runtime wheel, the one ComfyUI takes, whose data/Scripts DLLs land in dsh/vc_runtime on the service's PATH. The dsh artifact is the npm package, fetched from the npm source set, its digest the integrity registry.npmjs.org gives the tested version. Each entry names an npm feed of the package that lists its versions before a release too, the package's only kind, from 0.3.0 up. Node.js 24 runs on macOS 13.5 or later.",
   "name": "dsh",
   "title": "DeepSeek Harness",
   "description": "Coding sessions in the browser with DeepSeek's agent, one per account, opened from a client with a token",
@@ -22,6 +22,7 @@
         "method": "hub",
         "params": {
           "version": "0.3.0-rc.4",
+          "releases": [{"kind": "npm", "sources": ["https://registry.npmjs.org"], "package": "@deepseek-ai/dsh", "is_prerelease_listed": true, "min_release": "0.3.0"}],
           "artifacts": [
             {
               "name": "node",
@@ -58,6 +59,7 @@
         "method": "hub",
         "params": {
           "version": "0.3.0-rc.4",
+          "releases": [{"kind": "npm", "sources": ["https://registry.npmjs.org"], "package": "@deepseek-ai/dsh", "is_prerelease_listed": true, "min_release": "0.3.0"}],
           "artifacts": [
             {
               "name": "node",
@@ -94,6 +96,7 @@
         "method": "hub",
         "params": {
           "version": "0.3.0-rc.4",
+          "releases": [{"kind": "npm", "sources": ["https://registry.npmjs.org"], "package": "@deepseek-ai/dsh", "is_prerelease_listed": true, "min_release": "0.3.0"}],
           "artifacts": [
             {
               "name": "node",
@@ -139,6 +142,7 @@
         "method": "hub",
         "params": {
           "version": "0.3.0-rc.4",
+          "releases": [{"kind": "npm", "sources": ["https://registry.npmjs.org"], "package": "@deepseek-ai/dsh", "is_prerelease_listed": true, "min_release": "0.3.0"}],
           "artifacts": [
             {
               "name": "node",
@@ -185,6 +189,7 @@
         "method": "hub",
         "params": {
           "version": "0.3.0-rc.4",
+          "releases": [{"kind": "npm", "sources": ["https://registry.npmjs.org"], "package": "@deepseek-ai/dsh", "is_prerelease_listed": true, "min_release": "0.3.0"}],
           "artifacts": [
             {
               "name": "node",
@@ -222,6 +227,7 @@
         "method": "hub",
         "params": {
           "version": "0.3.0-rc.4",
+          "releases": [{"kind": "npm", "sources": ["https://registry.npmjs.org"], "package": "@deepseek-ai/dsh", "is_prerelease_listed": true, "min_release": "0.3.0"}],
           "artifacts": [
             {
               "name": "node",

@@ -42,6 +42,8 @@ from neutrino_hub.exceptions import DownloadFailedError
 from neutrino_hub.modules.channel.constants import CHANNEL_MODULE_STATE_RUNNING
 from neutrino_hub.modules.devices.constants import (
     DEVICE_ARTIFACT_KIND_NPM,
+    DEVICE_FEED_MIN_RELEASE_KEY,
+    DEVICE_FEED_PRERELEASE_KEY,
     DEVICE_METHOD_AGENT,
     DEVICE_METHOD_BUILTIN,
     DEVICE_METHOD_SYSTEM,
@@ -58,6 +60,7 @@ from neutrino_hub.modules.devices.manifests import (
     entry_version,
     load_module_manifests,
     module_recipe,
+    release_parts,
     resolve_platform_entry,
     version_parts,
 )
@@ -72,6 +75,10 @@ FEED_OCI = "oci"
 FEED_NPM = "npm"
 # What a version looks like: a dotted number, as module_install.md reads a tag.
 VERSION_PATTERN = re.compile(r"^\d+(\.\d+)*$")
+# A version before a release, as an npm feed that names
+# ``is_prerelease_listed`` lists it: a dotted number, ``-`` and its stage,
+# such as ``0.3.0-rc.4``.
+PRERELEASE_PATTERN = re.compile(r"^\d+(\.\d+)*-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*$")
 # The documents each feed kind reads under its sources.
 GITHUB_RELEASES_PATH = "/repos/{repository}/releases?per_page=100"
 VSCODE_RELEASES_PATH = "/api/releases/stable"
@@ -263,30 +270,40 @@ def bearer_token_address(challenge: str, repository: str) -> str:
     return f"{realm}?{urllib.parse.urlencode(fields)}"
 
 
-def parse_npm_package(document) -> dict:
+def parse_npm_package(document, *, is_prerelease_listed: bool = False) -> dict:
     """The versions an npm package document names, with each one's integrity.
 
     Args:
         document: The registry's answer for the package.
+        is_prerelease_listed: Whether a version before a release, such as
+            ``0.3.0-rc.4``, is listed beside the dotted numbers.
 
     Returns:
         Version to its ``dist.integrity``, versions that are dotted numbers
-        alone, none above the one ``dist-tags`` name ``latest``; every
-        dotted version where ``latest`` is absent or no dotted number.
+        alone, or such versions too where asked, none above the one
+        ``dist-tags`` name ``latest``; every such version where ``latest``
+        is absent or not one of them.
 
     Raises:
         ValueError: When the document names no versions.
     """
     if not isinstance(document, dict) or not isinstance(document.get("versions"), dict):
         raise ValueError("a package document names versions")
+
+    def is_listed(version: str) -> bool:
+        return bool(
+            VERSION_PATTERN.match(version)
+            or (is_prerelease_listed and PRERELEASE_PATTERN.match(version))
+        )
+
     tags = document.get("dist-tags")
     latest = str(tags.get("latest", "") or "") if isinstance(tags, dict) else ""
-    ceiling = version_parts(latest) if VERSION_PATTERN.match(latest) else None
+    ceiling = release_parts(latest) if is_listed(latest) else None
     found = {}
     for version, entry in document["versions"].items():
-        if not VERSION_PATTERN.match(str(version)) or not isinstance(entry, dict):
+        if not is_listed(str(version)) or not isinstance(entry, dict):
             continue
-        if ceiling is not None and version_parts(str(version)) > ceiling:
+        if ceiling is not None and release_parts(str(version)) > ceiling:
             continue
         integrity = str((entry.get("dist") or {}).get("integrity", "") or "")
         if integrity:
@@ -322,16 +339,27 @@ def parse_npm_tarballs(document) -> dict:
     return found
 
 
-def sorted_versions(versions) -> list:
-    """Versions newest first.
+def sorted_versions(versions, min_release: str = "") -> list:
+    """Versions newest first, none below a floor.
 
     Args:
-        versions: The versions, dotted numbers.
+        versions: The versions, dotted numbers or versions before a release.
+        min_release: The lowest dotted number listed, compared by its number
+            alone, so ``0.3.0`` keeps ``0.3.0-rc.4``; empty lists every one.
 
     Returns:
-        The versions sorted by their parts, the highest first.
+        The versions ordered by :func:`release_parts`, the highest first.
     """
-    return sorted(set(versions), key=version_parts, reverse=True)
+    floor = version_parts(min_release) if min_release else None
+    return sorted(
+        {
+            version
+            for version in versions
+            if floor is None or version_parts(version.split("-", 1)[0]) >= floor
+        },
+        key=release_parts,
+        reverse=True,
+    )
 
 
 def is_locked(manifest: dict, entry: "dict | None") -> bool:
@@ -396,7 +424,7 @@ def reported_newest_run(row: dict) -> str:
     if str(row.get("state") or "") == CHANNEL_MODULE_STATE_RUNNING:
         found.append(str(row.get("version") or details.get("version") or ""))
     found = [version for version in found if version]
-    return max(found, key=version_parts) if found else ""
+    return max(found, key=release_parts) if found else ""
 
 
 def is_version_listed(releases, module: str, platform: dict, version: str) -> bool:
@@ -441,7 +469,7 @@ def floored_version(
         return chosen, False
     if not newest_run or not target:
         return chosen, False
-    if version_parts(target) >= version_parts(newest_run):
+    if release_parts(target) >= release_parts(newest_run):
         return chosen, False
     if newest_run == tested:
         return "", False
@@ -730,7 +758,7 @@ def _version_row(version: str, tested: str) -> dict:
         "is_tested": version == tested,
         "is_untested": bool(tested)
         and version != tested
-        and version_parts(version) > version_parts(tested),
+        and release_parts(version) > release_parts(tested),
     }
 
 
@@ -850,9 +878,9 @@ class ModuleReleaseReader:
         """
         feeds = entry_params(entry).get("releases") or []
         answers = [self._read_feed(feed) for feed in feeds]
-        versions = sorted_versions(answers[0].keys())[
-            :DEVICE_MODULE_RELEASES_VERSIONS_MAX
-        ]
+        versions = sorted_versions(
+            answers[0].keys(), str(feeds[0].get(DEVICE_FEED_MIN_RELEASE_KEY, "") or "")
+        )[:DEVICE_MODULE_RELEASES_VERSIONS_MAX]
         artifacts = entry_artifacts(manifest, entry)
         listed = []
         for version in versions:
@@ -968,7 +996,10 @@ class ModuleReleaseReader:
             )
             versions = {
                 version: {_ANY_FILE: {"digest": integrity}}
-                for version, integrity in parse_npm_package(document).items()
+                for version, integrity in parse_npm_package(
+                    document,
+                    is_prerelease_listed=feed.get(DEVICE_FEED_PRERELEASE_KEY) is True,
+                ).items()
             }
             for path, (version, integrity) in parse_npm_tarballs(document).items():
                 head = VERSION_HEAD_PATTERN.match(version)

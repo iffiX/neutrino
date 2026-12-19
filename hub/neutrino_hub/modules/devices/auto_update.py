@@ -24,8 +24,8 @@ from neutrino_hub.modules.devices.constants import (
 )
 from neutrino_hub.modules.devices.manifests import (
     load_module_manifests,
+    release_parts,
     resolve_platform_entry,
-    version_parts,
 )
 from neutrino_hub.modules.devices.module_releases import (
     is_locked,
@@ -121,7 +121,7 @@ def newer_version(versions: list, held: "dict | None", row: dict) -> str:
         version for version in (named, installed, reported_newest_run(row)) if version
     ]
     if not newest or any(
-        version_parts(newest) <= version_parts(floor) for floor in floors
+        release_parts(newest) <= release_parts(floor) for floor in floors
     ):
         return ""
     return newest

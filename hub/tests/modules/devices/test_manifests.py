@@ -1033,13 +1033,13 @@ def test_codeg_pins_the_server_bundle_and_cloudclis_node_per_platform():
     assert resolve_platform_entry(manifest, {**WINDOWS, "arch": "arm64"}) == ("", None)
 
 
-def test_dsh_pins_node_24_pnpm_and_its_npm_package_on_six_platforms_locked():
+def test_dsh_pins_node_24_pnpm_and_follows_its_npm_package_from_0_3_0_on_six_platforms():
     """Node.js 24 unpacks under ``dsh/node`` with nodejs.org and npmmirror as
     its sources, and pnpm's tarball from the npm set under ``dsh/pnpm``; on
     Windows the Visual C++ runtime's DLLs of the msvc-runtime wheel land in
-    ``dsh/vc_runtime``; the npm package's digest is npm's integrity. No entry
-    names ``releases``, so the tested version is locked; macOS starts at
-    13.5."""
+    ``dsh/vc_runtime``; the npm package's digest is npm's integrity. Each
+    entry names the package's npm feed, which lists its versions before a
+    release from 0.3.0 up; macOS starts at 13.5."""
     manifest = load_module_manifests()["dsh"]
 
     assert manifest["title"] == "DeepSeek Harness"
@@ -1050,8 +1050,16 @@ def test_dsh_pins_node_24_pnpm_and_its_npm_package_on_six_platforms_locked():
         params = entry_params(entry)
         assert entry["runner"] == "dsh"
         assert params["version"] == DSH_VERSION
-        assert "releases" not in params
-        assert is_locked(manifest, entry), key
+        assert params["releases"] == [
+            {
+                "kind": "npm",
+                "sources": ["https://registry.npmjs.org"],
+                "package": "@deepseek-ai/dsh",
+                "is_prerelease_listed": True,
+                "min_release": "0.3.0",
+            }
+        ], key
+        assert not is_locked(manifest, entry), key
         assert entry.get("min_version") == (
             "13.5" if key.startswith("darwin") else None
         ), key

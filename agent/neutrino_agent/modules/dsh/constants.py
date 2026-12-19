@@ -154,6 +154,23 @@ function isEmpty(node) {
   return node === undefined || node === null || (YAML.isCollection(node) && node.items.length === 0);
 }
 
+function checkShape(file, entry) {
+  if (!entry) return;
+  const steps = [['config', 'a map'], ['providers', 'a map'], ['neutrino', 'a map']];
+  let node = entry;
+  const at = [];
+  for (const [key, kind] of steps) {
+    node = node.get(key, true);
+    at.push(key);
+    if (node === undefined || node === null) return;
+    if (!YAML.isMap(node)) throw new Error(file + ': ' + at.join('.') + ' of ' + ENTRY + ' is not ' + kind);
+  }
+  const models = node.get('models', true);
+  if (models !== undefined && models !== null && !YAML.isSeq(models)) {
+    throw new Error(file + ': config.providers.neutrino.models of ' + ENTRY + ' is not a list');
+  }
+}
+
 function modelFields(doc, entry) {
   const provider = (((doc.toJS() || [])[doc.contents.items.indexOf(entry)] || {}).config || {}).providers || {};
   const models = (provider.neutrino || {}).models;
@@ -167,7 +184,7 @@ function modelFields(doc, entry) {
   return fields;
 }
 
-for (const file of order.files) {
+function patchFile(file) {
   const isPresent = fs.existsSync(file);
   const text = isPresent ? fs.readFileSync(file, 'utf8') : '';
   const doc = text.trim() ? YAML.parseDocument(text) : new YAML.Document([]);
@@ -175,6 +192,7 @@ for (const file of order.files) {
   if (!YAML.isSeq(doc.contents)) throw new Error(file + ': the patch is not a list');
   let entry = entryOf(doc);
   const hadEntry = entry !== null;
+  checkShape(file, entry);
   let found = {};
   if (order.provider) {
     if (!entry) {
@@ -195,17 +213,17 @@ for (const file of order.files) {
     }
   } else {
     result[file] = { is_present: isPresent, has_entry: hadEntry, is_changed: false };
-    continue;
+    return;
   }
   const out = String(doc);
   if (!order.provider && !isPresent) {
     result[file] = { is_present: false, has_entry: hadEntry, is_changed: false };
-    continue;
+    return;
   }
   if (!order.provider && (order.made_files || []).includes(file) && doc.contents.items.length === 0) {
     fs.rmSync(file, { force: true });
     result[file] = { is_present: isPresent, has_entry: hadEntry, is_changed: true, is_removed: true, model_fields: found };
-    continue;
+    return;
   }
   if (out !== text) {
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
@@ -214,5 +232,11 @@ for (const file of order.files) {
   }
   result[file] = { is_present: isPresent, has_entry: hadEntry, is_changed: out !== text, model_fields: found };
 }
-process.stdout.write(JSON.stringify(result));
+try {
+  for (const file of order.files) patchFile(file);
+  process.stdout.write(JSON.stringify(result));
+} catch (error) {
+  process.stderr.write(String((error && error.message) || error));
+  process.exitCode = 1;
+}
 """
