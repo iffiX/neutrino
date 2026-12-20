@@ -7,16 +7,10 @@ environment is root-only and quoted, a plain one readable and bare; the
 template is loaded once when it changed; a changed
 instance is started again and an unchanged one only kept up; a stop keeps
 the unit enabled; a remove disables it and deletes what it ran from; and
-the states are read off ``systemctl is-active``. A module run in the
-desktop session has a template of the user manager that runs for its
-account alone with the graphical session, an environment file root keeps
-that the account reads, and a log file of the account's; it is enabled for
-every user manager and started in the account's own only while the
-account's graphical session runs, reads ``account_not_signed_in`` while it
-does not, and takes away the system template an earlier version left.
+the states are read off ``systemctl is-active``; and a define takes away
+the user manager's template, its units, the ``session/`` folder and the log
+files a build that ran the instances in the desktop session left.
 """
-
-import dataclasses
 
 import os
 import stat
@@ -31,7 +25,6 @@ from neutrino_agent.modules.shared.account_service import (
 )
 from neutrino_agent.modules.shared.account_service.linux import (
     render_environment,
-    render_session_unit,
     render_unit,
 )
 from neutrino_agent.modules.shared.subprocess_run import CommandResult
@@ -40,31 +33,17 @@ from tests.conftest import chowned_path
 
 
 class Systemd:
-    """systemctl, recorded; every unit the test names active reads active.
-
-    ``systemctl --user -M <account>@`` answers for the accounts in
-    ``managers`` alone, as systemd does for an account with no user manager.
-    """
+    """systemctl, recorded; every unit the test names active reads active."""
 
     def __init__(self):
         self.calls: list = []
         self.active: set = set()
-        self.managers: set = set()
 
     def __call__(self, command, *, is_checked=True, input_text=None, timeout_s=0):
         self.calls.append(list(command))
         if command[:2] == ["systemctl", "is-active"]:
             word = "active" if command[2] in self.active else "inactive"
             return CommandResult(list(command), 0, word + "\n", "")
-        if command[:3] == ["systemctl", "--user", "-M"]:
-            if command[3][:-1] not in self.managers:
-                return CommandResult(list(command), 1, "", "Failed to connect to bus")
-            if command[4] == "is-active":
-                words = [
-                    "active" if unit in self.active else "inactive"
-                    for unit in command[5:]
-                ]
-                return CommandResult(list(command), 0, "\n".join(words) + "\n", "")
         return CommandResult(list(command), 0, "", "")
 
 
@@ -109,6 +88,8 @@ def machine(systemd, tmp_path, owners):
             (os.path.basename(chowned_path(path)), uid, gid)
         ),
         systemd_dir=str(tmp_path / "systemd"),
+        systemd_user_dir=str(tmp_path / "systemd_user"),
+        linux_log_dir=str(tmp_path / "log"),
     )
 
 
@@ -297,141 +278,38 @@ def test_forget_deletes_the_template_and_tells_systemd(machine, systemd, tmp_pat
     assert systemd.calls == [["systemctl", "daemon-reload"]]
 
 
-@pytest.fixture
-def session_machine(machine, tmp_path):
-    (tmp_path / "systemd_user").mkdir()
-    return dataclasses.replace(
-        machine,
-        is_in_desktop_session=True,
-        systemd_user_dir=str(tmp_path / "systemd_user"),
-        linux_log_dir=str(tmp_path / "log"),
+def test_a_define_takes_away_what_the_desktop_session_left(machine, systemd, tmp_path):
+    user = tmp_path / "systemd_user"
+    (user / "graphical-session.target.wants").mkdir(parents=True)
+    (user / "neutrino_demo@.service").write_text("[Unit]\n")
+    (user / "graphical-session.target.wants" / "neutrino_demo@ann.service").symlink_to(
+        user / "neutrino_demo@.service"
     )
-
-
-def test_the_session_template_runs_for_its_account_with_the_graphical_session():
-    template = service_with(account="%i", working_directory="~", umask="077")
-
-    unit = render_session_unit(
-        template, environment_dir="/state/demo/session/%i", log_dir="/log"
+    (user / "graphical-session.target.wants" / "neutrino_other@ann.service").write_text(
+        ""
     )
+    session = tmp_path / "state" / "demo" / "session" / "ann"
+    session.mkdir(parents=True)
+    (session / "environment").write_text("DEMO_PORT=8000\n")
+    (tmp_path / "log").mkdir()
+    (tmp_path / "log" / "demo_ann.log").write_text("dsh web\n")
+    (tmp_path / "log" / "agent.log").write_text("kept\n")
 
-    assert unit == (
-        "[Unit]\n"
-        "Description=Demo for %i\n"
-        "ConditionUser=%i\n"
-        "PartOf=graphical-session.target\n"
-        "After=graphical-session.target\n"
-        "\n"
-        "[Service]\n"
-        "Type=simple\n"
-        "EnvironmentFile=/state/demo/session/%i/environment\n"
-        "WorkingDirectory=~\n"
-        "UMask=077\n"
-        "StandardOutput=append:/log/demo_%i.log\n"
-        "StandardError=append:/log/demo_%i.log\n"
-        "ExecStart=/opt/demo/bin/demo --port ${DEMO_PORT}\n"
-        "Restart=always\n"
-        "RestartSec=10\n"
-        "\n"
-        "[Install]\n"
-        "WantedBy=graphical-session.target\n"
-    )
+    account_service.define(service_with(account="%i"), machine)
 
-
-def test_the_session_template_is_the_user_managers_and_the_system_one_goes(
-    session_machine, systemd, tmp_path
-):
-    system = tmp_path / "systemd"
-    (system / "neutrino_demo@.service").write_text("old")
-    (system / "multi-user.target.wants").mkdir()
-    (system / "multi-user.target.wants" / "neutrino_demo@ann.service").write_text("")
-
-    assert account_service.define(service_with(account="%i"), session_machine)
-    assert not account_service.define(service_with(account="%i"), session_machine)
-
-    unit = tmp_path / "systemd_user" / "neutrino_demo@.service"
-    assert "ConditionUser=%i" in unit.read_text()
-    assert not (system / "neutrino_demo@.service").exists()
-    assert systemd.calls == [
-        ["systemctl", "disable", "--now", "neutrino_demo@ann.service"],
-        ["systemctl", "daemon-reload"],
+    assert systemd.calls[:2] == [
+        ["systemctl", "--global", "disable", "neutrino_demo@ann.service"],
+        ["systemctl", "--user", "-M", "ann@", "stop", "neutrino_demo@ann.service"],
     ]
+    assert not (user / "neutrino_demo@.service").exists()
+    assert not (tmp_path / "state" / "demo" / "session").exists()
+    assert os.listdir(tmp_path / "log") == ["agent.log"]
+    assert os.path.exists(tmp_path / "systemd" / "neutrino_demo@.service")
 
 
-def test_the_session_environment_is_roots_and_the_log_the_accounts(
-    owners, session_machine, systemd, tmp_path
+def test_a_define_with_nothing_the_desktop_session_left_runs_no_user_manager(
+    machine, systemd
 ):
-    service = service_with(is_environment_secret=True)
-    earlier = tmp_path / "config" / "demo" / "ann.env"
-    earlier.parent.mkdir(parents=True)
-    earlier.write_text("DEMO_PORT=1\n")
+    account_service.define(service_with(account="%i"), machine)
 
-    assert account_service.write(service, session_machine) is True
-
-    folder = tmp_path / "state" / "demo" / "session" / "ann"
-    assert (folder / "environment").read_text() == 'DEMO_PORT="8000"\n'
-    assert stat.S_IMODE(os.stat(folder / "environment").st_mode) == 0o600
-    assert stat.S_IMODE(os.stat(folder).st_mode) == 0o700
-    assert stat.S_IMODE(os.stat(folder.parent).st_mode) == 0o755
-    assert not earlier.exists()
-    assert [
-        "setfacl",
-        "--set",
-        "user::rw-,user:1000:r--,group::---,mask::r--,other::---",
-    ] in [call[:3] for call in systemd.calls]
-    log = tmp_path / "log" / "demo_ann.log"
-    assert stat.S_IMODE(os.stat(log).st_mode) == 0o600
-    assert ("demo_ann.log", 1000, 1001) in owners
-    assert ("environment", 0, 0) in owners
-    assert account_service.log_path("demo", "ann", session_machine) == str(log)
-    assert account_service.units([service], session_machine) == []
-
-
-def test_a_session_instance_starts_in_its_account_only_while_it_is_signed_in(
-    session_machine, systemd
-):
-    service = service_with()
-
-    account_service.start(service, session_machine, is_restart=True)
-    systemd.managers.add("ann")
-    systemd.active.add("graphical-session.target")
-    account_service.start(service, session_machine, is_restart=True)
-
-    unit = "neutrino_demo@ann.service"
-    assert [call for call in systemd.calls if "is-active" not in call] == [
-        ["systemctl", "--global", "enable", unit],
-        ["systemctl", "--global", "enable", unit],
-        ["systemctl", "--user", "-M", "ann@", "daemon-reload"],
-        ["systemctl", "--user", "-M", "ann@", "restart", unit],
-    ]
-
-
-def test_a_session_stop_disables_it_for_every_login(session_machine, systemd):
-    account_service.stop(service_with(), session_machine)
-
-    unit = "neutrino_demo@ann.service"
-    assert systemd.calls == [
-        ["systemctl", "--global", "disable", unit],
-        ["systemctl", "--user", "-M", "ann@", "stop", unit],
-    ]
-
-
-def test_a_session_instance_reads_signed_out_without_a_graphical_session(
-    session_machine, systemd
-):
-    services = [service_with(), service_with(account="bob"), service_with(account="cy")]
-    systemd.managers |= {"ann", "bob"}
-    systemd.active |= {"graphical-session.target", "neutrino_demo@ann.service"}
-
-    def only_ann(command, **kwargs):
-        if command[3:4] == ["bob@"]:
-            return CommandResult(list(command), 3, "inactive\ninactive\n", "")
-        return systemd(command, **kwargs)
-
-    machine = dataclasses.replace(session_machine, run=only_ann)
-
-    assert account_service.states(services, machine) == {
-        "ann": {"is_running": True, "code": ""},
-        "bob": {"is_running": False, "code": "account_not_signed_in"},
-        "cy": {"is_running": False, "code": "account_not_signed_in"},
-    }
+    assert systemd.calls == [["systemctl", "daemon-reload"]]

@@ -106,7 +106,7 @@ def machine_for(
         name: The module's name, its directory under the state root, which
             holds its software and its instances' records.
         is_in_desktop_session: Whether the module's instances run in their
-            accounts' desktop sessions.
+            accounts' desktop sessions on Windows.
 
     Returns:
         The machine, with the account lookup the platform answers, and on
@@ -171,7 +171,8 @@ class InstanceHooks:
         prepare_step: The step each account's :meth:`prepare` runs as, ahead
             of its ``account`` step; empty runs it inside ``account``.
         is_in_desktop_session: Whether each instance runs in its account's
-            desktop session, and only while the account is signed in there.
+            desktop session on Windows, and only while the account is
+            signed in there.
         installing: The accounts whose install the module runs or waits on.
     """
 
@@ -842,7 +843,7 @@ class InstancesModuleRunner(ModuleRunner):
             self._forget_states()
 
     def is_active(self) -> bool:
-        """Whether there is an instance and every one of them runs, or waits for its account's sign-in at the desktop.
+        """Whether there is an instance and every one of them runs, or on Windows waits for its account's sign-in at the desktop.
 
         A module that does not run asks for one configure task while the
         system refuses a page port a record with no stopped mark keeps.

@@ -80,9 +80,9 @@ directory of each account holds the npm install alone.
 
 ## The service
 
-The account service layer runs each instance as its account in the
-account's own desktop session ([module_template.md](../module_template.md),
-"The run"), in the account's home, under `umask 077`:
+The account service layer runs each instance as its account
+([module_template.md](../module_template.md), "The run"), in the account's
+home, under `umask 077`:
 
 ```text
 <state>/dsh/node/bin/node <dsh-dir>/npm/node_modules/@deepseek-ai/dsh/lib/bin.js web --host 127.0.0.1 --port <page port> --no-open --trusted-host <local_name>
@@ -96,23 +96,21 @@ service"). `--trusted-host` is left out while the state carries no
 module's Node.js directory, then the module's `bin/` with pnpm's launcher,
 then the account's `~/.local/bin` and `~/bin`, then the system's directories
 as CloudCLI lists them, and on Windows the module's Node.js directory, its
-`bin\` and its `vc_runtime\`, then the account's own `PATH`. On Linux the
-user manager adds what the graphical session gave it, `DISPLAY`,
-`WAYLAND_DISPLAY`, `XDG_RUNTIME_DIR` and the session bus among them. DSH's
-output goes to the instance's log file on every system. On Linux the
-environment also names `XDG_DOCUMENTS_DIR`, the account's `~/Documents`. In
-R274 an idle instance of 0.3.0-rc.4 held 460 MB.
+`bin\` and its `vc_runtime\`, then the account's own `PATH`. DSH's output goes
+where every account service's goes: the unit's journal on Linux, and the
+instance's log file on macOS and Windows. On Linux the environment also
+names `XDG_DOCUMENTS_DIR`, the account's `~/Documents`. In R274 an idle
+instance of 0.3.0-rc.4 held 460 MB.
 
 | Rule | Reason |
 | --- | --- |
-| Each instance runs in its account's desktop session, a unit of the account's user manager with its graphical session on Linux, a LaunchAgent in `gui/<uid>` on macOS and a task with the account's interactive token on Windows, and runs only while the account is signed in there. With no desktop sign-in its instance reads `account_not_signed_in`, the client shows its entry unhealthy, and the account's next sign-in starts it. | DSH's computer use drives the desktop of the session DSH runs in, and a service has none: as a task under the account's login DSH ran in session 0, where the Windows helper failed at its first step, `GraphicsCaptureSession.IsSupported()` throwing "The specified service does not exist as an installed service" (`0x80070424`), R274. The helper names its pipe after the user and the session (`SharedRuntime.cs` of `dsh-cua-windows` 0.3.0-rc.4), so a DSH in another session cannot reach a helper in the person's. On macOS the helper is an application LaunchServices opens, which needs the GUI session. iffi chose on 2026-12-19 that DSH runs in the person's own session on all three systems, at the cost of running only while the person is signed in. |
-| On Linux the instance starts with `graphical-session.target`, which GNOME and KDE Plasma reach and a desktop that does not use systemd's user session, such as Xfce 4.18, never does. | The target is the one moment the user manager holds the session's display, and DSH 0.3.0-rc.4 has no computer use on Linux at all: `dsh-cua-windows` refuses "ordinary Linux" and serves WSL alone, and `dsh-cua-macos` is macOS's. |
-| On macOS computer use needs two of the system's permissions, which the person grants at the screen: Accessibility, a switch in System Settings that asks the account's password, and Screen Recording, given by dragging the helper from DSH's guide into the list, after which macOS asks to quit and reopen it. macOS shows once that `sh` can run in the background, and Login Items lists `sh`. | macOS grants both per application and to the person at the screen alone, and no agent can grant them. The LaunchAgent's program is `/bin/sh`, which checks the uid, so `sh` is the name macOS gives the item. In R274 the person granted both in DSH's own guide, and computer use typed a line into TextEdit. |
 | `--trusted-host` names the app's `local_name` with no port. | DSH answers 403 to an API request whose `Host` is not loopback, its bind address or a trusted host, and a trusted host named with no port matches any port. A client on Linux and Windows opens the page at its local name; the hub's app forward and a client on macOS and iOS give `127.0.0.1`, which is loopback. |
 | On Linux the environment names `XDG_DOCUMENTS_DIR` as `~/Documents`. A `~/.config/user-dirs.dirs` that names the Documents folder outranks it. | DSH makes its first workspace, `deepseek-harness/default-workspace`, in the folder `xdg-user-dir DOCUMENTS` prints, and refuses the home folder (`dsh-api-workspace-controller` of 0.3.0-rc.4). Without `user-dirs.dirs`, as on a machine where the account never signed in to a desktop, the command prints the home folder unless the variable is set, and the page then showed 无法创建默认工作区 (R246). A system without `xdg-user-dir` still shows it. |
 | The service runs under `umask 077`. | `.env` and `.credentials.yaml` hold keys, and every file DSH and the commands it runs write is then the account's alone. |
 | The working folder is the account's home, so a `.env` there is DSH's project `.env`. DSH refuses to start while that file sets a name that decides how a process starts or reaches the network, and the instance then reads `page_silent {port}`. | DSH reads the `.env` of its working folder above `~/.dsh/.env` (`dsh-launch-environment` of 0.3.0-rc.4), and a person's own `dsh` started in the home reads the same file. |
-| The forwarder reads DSH's launch token from the instance's log file, the last line that starts `dsh web:` and holds `token=`. The file is the account's alone: `/var/log/neutrino/agent/dsh_<account>.log` on Linux, mode 0600, and the log the other systems keep ([../module_template.md](../module_template.md), "Disk layout"). | DSH makes a random token at each start, prints it once, `dsh web: http://127.0.0.1:<port>/?token=<token>`, and takes it from no flag or variable (`dsh-client-connection` of 0.3.0-rc.4). Codeg's way, a token the agent gives and the output discarded ([codeg.md](codeg.md)), cannot reach a token DSH makes itself. |
+| The forwarder reads DSH's launch token from that output: on Linux the unit's journal since the unit's current start, on macOS and Windows the instance's log file, the last line that starts `dsh web:` and holds `token=`. | DSH makes a random token at each start, prints it once, `dsh web: http://127.0.0.1:<port>/?token=<token>`, and takes it from no flag or variable (`dsh-client-connection` of 0.3.0-rc.4). Codeg's way, a token the agent gives and the output discarded ([codeg.md](codeg.md)), cannot reach a token DSH makes itself. |
+| On Linux an account in a group that reads the system journal, `adm`, `systemd-journal` or `wheel` on the usual distributions, can read a running instance's launch token there and sign in to that instance. On macOS and Windows the log file is the account's alone ([../module_template.md](../module_template.md), "Disk layout"). | The journal keeps a system unit's lines for those groups, and the account service layer has no other place for a unit's output on Linux. |
+| A journal that no longer holds the current start's line makes the exchange answer 502 until the instance starts again. | journald drops its oldest lines once its files reach their size limit. |
 | The `journal` verb masks the token, as it masks every token in a URL's query ([../../agent.md](../../agent.md), "Which modules each system runs"). | The person reads DSH's own lines and never its token. |
 
 ## The forwarder trades a token for DSH's own login

@@ -50,23 +50,6 @@ queries it:
 | macOS | the LaunchDaemon `com.neutrino.<module>.<account>` with `UserName`, its output where the module says, and `AbandonProcessGroup` where the module asks for it, so the processes the program started keep running when the job stops | `launchctl disable system/<label>`, then the job unloaded; the start runs `launchctl enable system/<label>` before it loads the job |
 | Windows | a scheduled task under the account's login, the one the account's row on the machine page holds, started at boot with no time limit and a limited token; a stop ends the task's whole process tree | `Disable-ScheduledTask` after the stop; the start runs `Enable-ScheduledTask` before it starts the task |
 
-A module whose hooks name `is_in_desktop_session`, DeepSeek Harness
-alone ([modules/dsh.md](modules/dsh.md), "The service"), runs each instance
-in its account's desktop session instead, and the instance runs only while
-the account is signed in at the machine's desktop:
-
-| System | The service | The account is signed in while | A stop |
-| --- | --- | --- | --- |
-| Linux | the user manager's template `/etc/systemd/user/neutrino_<module>@.service`, `ConditionUser=%i`, `PartOf=` and `WantedBy=graphical-session.target`, enabled with `systemctl --global enable` and started in the account's own manager with `systemctl --user -M <account>@`; its environment a file root keeps that the account reads, `session/<account>/environment` in the module's directory, and its output appended to `/var/log/neutrino/agent/<module>_<account>.log`, the account's, mode 0600 | its `graphical-session.target` is active | `systemctl --global disable`, and the unit stopped in the account's manager |
-| macOS | the LaunchAgent `/Library/LaunchAgents/com.neutrino.<module>.<account>.plist`, `LimitLoadToSessionType` `Aqua`, which names no account and no secret: its argument line runs `session/<account>/run.sh` in the module's directory for the account's uid alone and ends at once for any other; the script, root's and read by the account alone, sets the environment, the umask and the working folder and appends the output to the instance's log; the job is loaded with `launchctl bootstrap gui/<uid>` | `loginwindow` runs as the account | the job booted out of `gui/<uid>` and the plist deleted |
-| Windows | the task registered with the account's interactive token and no password, started at the account's logon, its command line run by `conhost.exe --headless`, so no window shows; a start of an account with no session enables the task alone | the account has an active or a disconnected session | the task disabled, as every task |
-
-| Rule | Reason |
-| --- | --- |
-| An instance whose account is not signed in reads `account_not_signed_in` while the module is not stopped, keeps the module `running` and never reads `page_silent`; the hub lists its entry unhealthy. | Its account's next sign-in starts it with no press, and a client shows the entry it will open then. |
-| Every account's instance is its own: two accounts signed in at once each run their own in their own session. | A desktop session is one account's. |
-| An instance an earlier version ran as a system service is taken away at the first write: the system template's enabled instances stopped and disabled and the template deleted on Linux, the LaunchDaemon booted out and deleted on macOS, the task registered again on Windows and the account's batch logon right released. | An upgrade in place leaves no second copy running. |
-
 A stopped instance stays stopped across a reboot, and the module's
 **Start** enables it again ([agent.md](../agent.md), "A stopped module stays
 stopped"). Containers' keeper is an account service like the others, so
@@ -186,9 +169,8 @@ Each instance a running module serves is one app,
 `web` entry named `web`, so the entry's id is
 `<module>_<device id>_<account>_web`; the entry has `is_token_required: true`
 and `description_code` `<module>_module` ([../protocol.md](../protocol.md),
-"Apps"). The entry exists while the device reports the instance running,
-and, unhealthy, while it reports an instance run in the desktop session
-`account_not_signed_in`; a client opens it at its own forward's address with the token the `service`
+"Apps"). The entry exists while the device reports the instance running, and
+a client opens it at its own forward's address with the token the `service`
 frame hands. The panel's **Open** on the Services page opens it at the
 hub's app forward with the same token ([../protocol.md](../protocol.md),
 "The app forwards").
