@@ -49,6 +49,9 @@ DSH_LAUNCH_LINE_PREFIX = "dsh web:"
 DSH_LAUNCH_TOKEN_PARAMETER = "token"
 # How much of an instance's log file the launch token is looked for in.
 DSH_LAUNCH_LOG_TAIL_BYTES = 1024 * 1024
+# How long the one request that trades the launch token for DSH's cookie
+# waits for DSH; the forwarder's other requests wait as every forwarder's do.
+DSH_EXCHANGE_TIMEOUT_S = 30
 # How long one read of the unit's journal may take.
 DSH_JOURNAL_TIMEOUT_S = 10
 # DSH's own login cookie: this prefix and the base64url of the SHA-256 of

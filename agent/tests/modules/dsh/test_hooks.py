@@ -27,6 +27,7 @@ directory alone.
 
 import json
 import os
+import socket
 import subprocess
 
 import pytest
@@ -34,10 +35,13 @@ import pytest
 from neutrino_agent.exceptions import ModuleApplyError
 from neutrino_agent.modules.cloudcli.hooks import render_install_script
 from neutrino_agent.modules.dsh.config import DshConfig
+from neutrino_agent.constants import AGENT_FORWARD_UPSTREAM_TIMEOUT_S
+from neutrino_agent.modules.dsh import hooks as dsh_hooks
 from neutrino_agent.modules.dsh.hooks import (
     DshHooks,
     version_key,
     exchanged_cookie,
+    launch_exchange,
     launch_token,
     lax_cookie,
     sign_in_page,
@@ -815,3 +819,41 @@ def test_the_person_s_model_keys_wait_in_the_record_from_a_take_out_to_the_next_
     held = hooks._records_store().read("ann")
     assert held["written"]
     assert held["model_fields"] == {}
+
+
+class SlowUpstream:
+    """An ``HTTPConnection`` to a DSH that answers after ``delay_s``, refusing a shorter timeout."""
+
+    delay_s = 15.0
+
+    def __init__(self, host, port, timeout):
+        self.timeout = timeout
+
+    def request(self, method, path, headers):
+        self.path = path
+
+    def getresponse(self):
+        if self.timeout < self.delay_s:
+            raise socket.timeout("timed out")
+        return self
+
+    def read(self):
+        return b""
+
+    status = 303
+
+    def getheaders(self):
+        return [("Set-Cookie", "dsh-auth-x=1")]
+
+    def close(self):
+        pass
+
+
+def test_an_exchange_dsh_answers_after_15_seconds_succeeds(monkeypatch):
+    monkeypatch.setattr(dsh_hooks.http.client, "HTTPConnection", SlowUpstream)
+
+    status, headers = launch_exchange(15000, "127.0.0.1:3080", LAUNCH)
+
+    assert status == 303
+    assert headers == [("Set-Cookie", "dsh-auth-x=1")]
+    assert AGENT_FORWARD_UPSTREAM_TIMEOUT_S < SlowUpstream.delay_s

@@ -69,6 +69,7 @@ from neutrino_agent.modules.dsh.constants import (
     DSH_ENV_FILE_NAME,
     DSH_ENV_PORT,
     DSH_ENV_TRUSTED,
+    DSH_EXCHANGE_TIMEOUT_S,
     DSH_FAILURE_DETAIL_CHARS,
     DSH_FLAG_HOST,
     DSH_FLAG_NO_OPEN,
@@ -203,7 +204,7 @@ def launch_exchange(port: int, host: str, token: str) -> tuple:
         OSError: When DSH does not answer.
     """
     connection = http.client.HTTPConnection(
-        DSH_UPSTREAM_HOST, int(port), timeout=AGENT_FORWARD_UPSTREAM_TIMEOUT_S
+        DSH_UPSTREAM_HOST, int(port), timeout=DSH_EXCHANGE_TIMEOUT_S
     )
     try:
         connection.request(
