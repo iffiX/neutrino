@@ -50,6 +50,25 @@ queries it:
 | macOS | the LaunchDaemon `com.neutrino.<module>.<account>` with `UserName`, its output where the module says, and `AbandonProcessGroup` where the module asks for it, so the processes the program started keep running when the job stops | `launchctl disable system/<label>`, then the job unloaded; the start runs `launchctl enable system/<label>` before it loads the job |
 | Windows | a scheduled task under the account's login, the one the account's row on the machine page holds, started at boot with no time limit and a limited token; a stop ends the task's whole process tree | `Disable-ScheduledTask` after the stop; the start runs `Enable-ScheduledTask` before it starts the task |
 
+On Windows a module whose hooks name `is_in_desktop_session`, DeepSeek
+Harness alone ([modules/dsh.md](modules/dsh.md), "The service"), runs each
+instance in its account's desktop session instead: the task is registered
+with the account's interactive token and no password, starts at the
+account's logon, and runs its command line under `conhost.exe --headless`,
+so no window shows. The instance runs only while the account has an active
+or a disconnected session; a start of an account with no session enables
+the task alone, and a stop disables it as every task's. Linux and macOS
+read no such name: there the module's instances are the system services of
+the table above.
+
+| Rule | Reason |
+| --- | --- |
+| Only Windows runs an instance in the desktop session. | A Windows service runs in session 0, which has no desktop, and a program there cannot reach the person's screen. A LaunchDaemon on macOS starts a program that reaches the signed-in person's GUI session through LaunchServices, and DSH's computer use worked from one in R274; Linux has no module that drives a desktop. |
+| An instance whose account is not signed in reads `account_not_signed_in` while the module is not stopped, keeps the module `running` and never reads `page_silent`; the hub lists its entry unhealthy. | Its account's next sign-in starts it with no press, and a client shows the entry it will open then. |
+| Every account's instance is its own: two accounts signed in at once each run their own in their own session. | A desktop session is one account's. |
+| An instance an earlier version ran under the account's login is registered again at the first write, and the account's batch logon right is released. | An upgrade in place leaves no second copy running. |
+| On Linux and macOS a define takes away what a build that ran the instances in the desktop session left: the user manager's template `/etc/systemd/user/neutrino_<module>@.service` with each unit `graphical-session.target` wants stopped in its account's manager, the module's `session/` folder and its log files under `/var/log/neutrino/agent/`, and each LaunchAgent `/Library/LaunchAgents/com.neutrino.<module>.<account>.plist` booted out of `gui/<uid>`. | Test builds of R274 ran DSH in the desktop session on all three systems, and a machine they reached goes back to the system service with no second copy left. |
+
 A stopped instance stays stopped across a reboot, and the module's
 **Start** enables it again ([agent.md](../agent.md), "A stopped module stays
 stopped"). Containers' keeper is an account service like the others, so
@@ -169,7 +188,9 @@ Each instance a running module serves is one app,
 `web` entry named `web`, so the entry's id is
 `<module>_<device id>_<account>_web`; the entry has `is_token_required: true`
 and `description_code` `<module>_module` ([../protocol.md](../protocol.md),
-"Apps"). The entry exists while the device reports the instance running, and
+"Apps"). The entry exists while the device reports the instance running,
+and, unhealthy, while it reports a Windows instance run in the desktop
+session `account_not_signed_in`; and
 a client opens it at its own forward's address with the token the `service`
 frame hands. The panel's **Open** on the Services page opens it at the
 hub's app forward with the same token ([../protocol.md](../protocol.md),

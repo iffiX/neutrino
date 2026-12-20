@@ -81,8 +81,8 @@ directory of each account holds the npm install alone.
 ## The service
 
 The account service layer runs each instance as its account
-([module_template.md](../module_template.md), "The run"), in the account's
-home, under `umask 077`:
+([module_template.md](../module_template.md), "The run"), on Windows in the
+account's own desktop session, in the account's home, under `umask 077`:
 
 ```text
 <state>/dsh/node/bin/node <dsh-dir>/npm/node_modules/@deepseek-ai/dsh/lib/bin.js web --host 127.0.0.1 --port <page port> --no-open --trusted-host <local_name>
@@ -104,6 +104,8 @@ instance of 0.3.0-rc.4 held 460 MB.
 
 | Rule | Reason |
 | --- | --- |
+| On Windows each instance runs in its account's desktop session, a task started at the account's logon with its interactive token, and runs only while the account is signed in there. With no desktop sign-in its instance reads `account_not_signed_in`, the client shows its entry unhealthy, and the account's next sign-in starts it. On Linux and macOS it is the system service every account service is. | DSH's computer use drives the desktop of the session DSH runs in. As a task under the account's login DSH ran in session 0, where the Windows helper failed at its first step, `GraphicsCaptureSession.IsSupported()` throwing "The specified service does not exist as an installed service" (`0x80070424`), R274, and the helper names its pipe after the user and the session (`SharedRuntime.cs` of `dsh-cua-windows` 0.3.0-rc.4), so a DSH in another session cannot reach a helper in the person's. On macOS the helper is an application LaunchServices opens in the GUI session of the account signed in, and from the LaunchDaemon computer use typed a line into TextEdit in R274, so the instance runs with nobody signed in as every service does. DSH 0.3.0-rc.4 has no computer use on Linux: `dsh-cua-windows` refuses "ordinary Linux" and serves WSL alone, and `dsh-cua-macos` is macOS's. iffi chose this on 2026-12-19. |
+| On macOS computer use needs two of the system's permissions, which the person grants at the screen while signed in: Accessibility, a switch in System Settings that asks the account's password, and Screen Recording, given by dragging the helper from DSH's guide into the list, after which macOS asks to quit and reopen it. | macOS grants both per application and to the person at the screen alone, and no agent can grant them. In R274 the person granted both in DSH's own guide. |
 | `--trusted-host` names the app's `local_name` with no port. | DSH answers 403 to an API request whose `Host` is not loopback, its bind address or a trusted host, and a trusted host named with no port matches any port. A client on Linux and Windows opens the page at its local name; the hub's app forward and a client on macOS and iOS give `127.0.0.1`, which is loopback. |
 | On Linux the environment names `XDG_DOCUMENTS_DIR` as `~/Documents`. A `~/.config/user-dirs.dirs` that names the Documents folder outranks it. | DSH makes its first workspace, `deepseek-harness/default-workspace`, in the folder `xdg-user-dir DOCUMENTS` prints, and refuses the home folder (`dsh-api-workspace-controller` of 0.3.0-rc.4). Without `user-dirs.dirs`, as on a machine where the account never signed in to a desktop, the command prints the home folder unless the variable is set, and the page then showed 无法创建默认工作区 (R246). A system without `xdg-user-dir` still shows it. |
 | The service runs under `umask 077`. | `.env` and `.credentials.yaml` hold keys, and every file DSH and the commands it runs write is then the account's alone. |
