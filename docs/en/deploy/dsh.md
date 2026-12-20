@@ -9,7 +9,7 @@ DeepSeek Harness is DeepSeek's coding agent: you talk to it in a browser, and it
 
 <Facts systems="Linux,Windows,macOS" editions="国际版,国内版" since="0.6.4" />
 
-Each enabled account runs one instance. Its source is **Upstream** and its kind is **Account service**, as [App kinds](/en/deploy/app_kinds) describes. The version is fixed at 0.2.2-rc.5, the one the hub tested. The **Install another version…** list holds that one version, and the version changes when the hub is upgraded. DeepSeek Harness is released under the MIT license.
+Each enabled account runs one instance. Its source is **Upstream** and its kind is **Account service**, as [App kinds](/en/deploy/app_kinds) describes. The **Install another version…** list holds 0.3.0 and later, preview releases included, and the hub tested 0.3.0-rc.4. [Automatic update](/en/deploy/on_a_machine#automatic-update) is on by default. After 0.3.0 the account cannot go back to 0.2.x. DeepSeek Harness is released under the MIT license.
 
 ## Supported systems
 
@@ -97,7 +97,17 @@ On Linux, each start of DeepSeek Harness writes its sign-in token to the system 
 
 A `.env` file in the account's home that sets a variable for how programs start or reach the network stops DeepSeek Harness from starting. Remove those variables, then select **Start**.
 
-Each account's install takes about 1.5 GB of disk, and each running instance about 370 MB of memory when idle.
+On Windows each instance runs in the account's own desktop session, so computer use works. The instance runs only while the account is signed in at this system's desktop. With no desktop sign-in, the panel shows **lab is not signed in at this machine's desktop.**, and the row cannot be used in the client. The instance starts at the account's next desktop sign-in.
+
+On macOS computer use needs **Accessibility** and **Screen Recording** allowed in System Settings, by the person at the computer. Follow DeepSeek Harness's own guide. After you allow Screen Recording, macOS asks you to quit and reopen its helper.
+
+On Linux DeepSeek Harness has no computer use. Its Office previews use the system's fonts, and with no Chinese font the Chinese text shows blank. On Ubuntu and Debian, run this command to install a Chinese font:
+
+```bash
+sudo apt install fonts-noto-cjk
+```
+
+Each account's install takes about 850 MB of disk, and each running instance holds about 460 MB of memory while idle.
 
 ## Settings
 
