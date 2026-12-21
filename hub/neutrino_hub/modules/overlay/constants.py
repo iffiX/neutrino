@@ -27,8 +27,6 @@ class OverlayEngine:
             that one is found at run time by the address it holds.
         peer_port: The UDP port its own peers knock on.
         unit: The systemd unit the hub drives it under.
-        subnet: The network its addresses come from when the product fixes
-            one; empty when the network is configured or found at run time.
         is_integrated: Whether this hub can actually run it yet. An engine
             that is named but not integrated is offered and refused, rather
             than hidden: the choice is what the page is about, and a missing
@@ -40,7 +38,6 @@ class OverlayEngine:
     device_name: str
     peer_port: int
     unit: str
-    subnet: str
     is_integrated: bool
 
 
@@ -51,7 +48,6 @@ OVERLAY_ENGINES = {
         device_name="wt0",
         peer_port=51820,
         unit=NETBIRD_UNIT,
-        subnet="100.64.0.0/10",
         is_integrated=True,
     ),
     OVERLAY_EASYTIER: OverlayEngine(
@@ -60,7 +56,6 @@ OVERLAY_ENGINES = {
         device_name="easytier",
         peer_port=11010,
         unit=OVERLAY_EASYTIER_UNIT,
-        subnet="",
         is_integrated=True,
     ),
 }

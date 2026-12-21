@@ -12,8 +12,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from neutrino_hub.modules.easytier.config import EasyTierConfig
 from neutrino_hub.modules.frp.config import FrpConfig, read_frp, write_frp
 from neutrino_hub.modules.frp.constants import FRP_OPENFRP, FRP_SAKURAFRP
+from neutrino_hub.modules.overlay import ops
 from neutrino_hub.modules.overlay.constants import (
     OVERLAY_DIRECT,
     OVERLAY_EASYTIER,
@@ -41,7 +43,7 @@ class FakeServices:
     """Systemd, as far as the switches read it."""
 
     def __init__(self, running: set):
-        self._running = running
+        self.running = running
 
     def status(self, name: str) -> ServiceStatus:
         if name not in ("netbird", "easytier"):
@@ -49,9 +51,9 @@ class FakeServices:
         return ServiceStatus(
             name=name,
             unit=f"{name}.service",
-            is_installed=name in self._running,
-            is_active=name in self._running,
-            is_enabled=name in self._running,
+            is_installed=name in self.running,
+            is_active=name in self.running,
+            is_enabled=name in self.running,
         )
 
 
@@ -535,6 +537,107 @@ def test_two_overlays_on_one_network_are_refused(box, monkeypatch):
 
     assert response.status_code == 400
     assert response.json()["detail"]["params"]["conflict"] == "100.100.0.0/16"
+
+
+@pytest.fixture
+def networks_found(box, monkeypatch):
+    """NetBird's and EasyTier's networks read as the hub reads them: NetBird
+    holding ``100.88.12.3/16`` while it runs, EasyTier on ``10.0.0.1/24``."""
+    held = {"netbird": "100.88.12.3/16", "easytier": "10.0.0.1/24"}
+
+    class Netbird:
+        def address(self):
+            return held["netbird"]
+
+    monkeypatch.setattr(overlay_router, "overlay_subnets", ops.overlay_subnets)
+    monkeypatch.setattr(ops, "overlay_parts", lambda: {OVERLAY_NETBIRD: Netbird})
+    monkeypatch.setattr(
+        ops,
+        "is_engine_active",
+        lambda provider: provider in box[1].services.running,
+    )
+    monkeypatch.setattr(
+        ops,
+        "read_easytier",
+        lambda: EasyTierConfig(mode="manual", address=held["easytier"]),
+    )
+    return held
+
+
+def test_a_carrier_address_outside_netbirds_network_is_not_refused(
+    box, networks_found, monkeypatch
+):
+    client, _ = box
+    monkeypatch.setattr(
+        overlay_router,
+        "device_addresses",
+        lambda: {"wt0": "100.88.12.3/16", "enp1s0": "100.100.3.4/24"},
+    )
+
+    response = client.post(
+        "/api/hub/overlay/set", json={"easytier": {"is_enabled": True}}
+    )
+
+    assert response.status_code == 200
+
+
+def test_a_carrier_address_inside_netbirds_network_is_refused(
+    box, networks_found, monkeypatch
+):
+    client, _ = box
+    monkeypatch.setattr(
+        overlay_router,
+        "device_addresses",
+        lambda: {"wt0": "100.88.12.3/16", "enp1s0": "100.88.3.4/24"},
+    )
+
+    response = client.post(
+        "/api/hub/overlay/set", json={"easytier": {"is_enabled": True}}
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == {
+        "code": "overlay_subnet_overlap",
+        "params": {
+            "title": "NetBird",
+            "subnet": "100.88.0.0/16",
+            "conflict": "100.88.3.0/24",
+        },
+    }
+
+
+def test_easytier_inside_netbirds_network_is_refused(box, networks_found):
+    client, _ = box
+    networks_found["easytier"] = "100.88.5.1/24"
+
+    response = client.post(
+        "/api/hub/overlay/set", json={"easytier": {"is_enabled": True}}
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"]["params"] == {
+        "title": "NetBird",
+        "subnet": "100.88.0.0/16",
+        "conflict": "100.88.5.0/24",
+    }
+
+
+def test_netbird_holding_no_address_yet_is_turned_on_beside_a_carrier_address(
+    box, networks_found, monkeypatch
+):
+    client, runtime = box
+    runtime.write_network(RouterNetworkConfig.from_dict({"mode": "router"}))
+    runtime.services.running.discard("netbird")
+    monkeypatch.setattr(
+        overlay_router, "device_addresses", lambda: {"enp1s0": "100.88.3.4/24"}
+    )
+
+    response = client.post(
+        "/api/hub/overlay/set", json={"netbird": {"is_enabled": True}}
+    )
+
+    assert response.status_code == 200
+    assert runtime.converged == [[OVERLAY_NETBIRD]]
 
 
 def test_turning_an_engine_off_is_never_refused_for_an_overlap(box, monkeypatch):

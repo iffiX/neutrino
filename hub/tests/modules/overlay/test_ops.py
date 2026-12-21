@@ -325,8 +325,12 @@ def routed(monkeypatch):
         ops,
         "overlay_subnets",
         lambda providers: {
-            OVERLAY_NETBIRD: ["100.64.0.0/10"],
-            OVERLAY_EASYTIER: ["10.126.126.0/24"],
+            key: subnets
+            for key, subnets in {
+                OVERLAY_NETBIRD: ["100.64.0.0/16"],
+                OVERLAY_EASYTIER: ["10.126.126.0/24"],
+            }.items()
+            if key in providers
         },
     )
     monkeypatch.setattr(
@@ -393,6 +397,140 @@ def test_an_overlay_turned_off_is_not_read(routed):
     conflicts = ops.OverlayRouteGuard().check(network_of(OVERLAY_EASYTIER))
 
     assert {c.provider for c in conflicts} == {OVERLAY_EASYTIER}
+
+
+def test_an_overlays_own_network_over_a_carrier_address_is_reported_last(
+    routed, monkeypatch
+):
+    _, deselected = routed
+    monkeypatch.setattr(
+        ops,
+        "device_addresses",
+        lambda: {
+            "enp1s0": "192.168.100.1/24",
+            "enp2s0": "100.64.9.7/24",
+            "wt0": "100.64.0.1/16",
+        },
+    )
+
+    conflicts = ops.OverlayRouteGuard().check(
+        network_of(OVERLAY_NETBIRD, OVERLAY_EASYTIER)
+    )
+
+    assert (conflicts[-1].provider, conflicts[-1].route) == (
+        OVERLAY_NETBIRD,
+        "100.64.0.0/16",
+    )
+    assert (conflicts[-1].conflict, conflicts[-1].is_withdrawn) == (
+        "100.64.9.0/24",
+        False,
+    )
+    assert "100.64.0.0/16" not in deselected
+
+
+def test_a_carrier_address_outside_the_overlays_networks_is_not_reported(
+    routed, monkeypatch
+):
+    monkeypatch.setattr(
+        ops,
+        "device_addresses",
+        lambda: {
+            "enp1s0": "192.168.100.1/24",
+            "enp2s0": "100.100.9.7/24",
+            "wt0": "100.64.0.1/16",
+        },
+    )
+
+    conflicts = ops.OverlayRouteGuard().check(
+        network_of(OVERLAY_NETBIRD, OVERLAY_EASYTIER)
+    )
+
+    assert "100.100.9.0/24" not in [c.conflict for c in conflicts]
+
+
+def test_an_easytier_consoles_own_device_is_not_a_network_of_the_box(
+    routed, monkeypatch
+):
+    monkeypatch.setattr(
+        ops,
+        "device_addresses",
+        lambda: {"enp1s0": "192.168.100.1/24", "tun0": "10.126.126.4/24"},
+    )
+
+    conflicts = ops.OverlayRouteGuard().check(network_of(OVERLAY_EASYTIER))
+
+    assert "10.126.126.0/24" not in [c.conflict for c in conflicts]
+
+
+# --- the networks each overlay's addresses come from ------------------------
+
+
+class NetbirdAt:
+    """NetBird's part, its daemon reporting one address."""
+
+    address_held = ""
+
+    def address(self):
+        return NetbirdAt.address_held
+
+
+@pytest.fixture
+def netbird_part(monkeypatch):
+    monkeypatch.setattr(ops, "overlay_parts", lambda: {OVERLAY_NETBIRD: NetbirdAt})
+    NetbirdAt.address_held = ""
+    return NetbirdAt
+
+
+def test_netbirds_network_is_the_one_its_address_names(netbird_part, monkeypatch):
+    monkeypatch.setattr(ops, "is_engine_active", lambda provider: True)
+    netbird_part.address_held = "100.88.12.3/16"
+
+    assert ops.overlay_subnets([OVERLAY_NETBIRD]) == {
+        OVERLAY_NETBIRD: ["100.88.0.0/16"]
+    }
+
+
+def test_netbird_holding_no_address_has_no_network_to_compare(
+    netbird_part, monkeypatch
+):
+    monkeypatch.setattr(ops, "is_engine_active", lambda provider: True)
+
+    assert ops.overlay_subnets([OVERLAY_NETBIRD]) == {OVERLAY_NETBIRD: []}
+
+
+def test_a_netbird_that_is_not_running_is_not_asked(monkeypatch):
+    def refuse():
+        raise AssertionError("the daemon was asked anyway")
+
+    monkeypatch.setattr(ops, "is_engine_active", lambda provider: False)
+    monkeypatch.setattr(ops, "overlay_parts", refuse)
+
+    assert ops.overlay_subnets([OVERLAY_NETBIRD]) == {OVERLAY_NETBIRD: []}
+
+
+def test_easytiers_manual_network_is_the_stored_addresss(monkeypatch):
+    monkeypatch.setattr(
+        ops,
+        "read_easytier",
+        lambda: EasyTierConfig(mode="manual", address="100.88.5.1/24"),
+    )
+
+    assert ops.overlay_subnets([OVERLAY_EASYTIER]) == {
+        OVERLAY_EASYTIER: ["100.88.5.0/24"]
+    }
+
+
+def test_easytiers_console_networks_are_the_running_instances(monkeypatch):
+    class Reader:
+        def addresses(self):
+            return ["10.126.126.4/24", "10.0.0.2/24"]
+
+    monkeypatch.setattr(ops, "read_easytier", lambda: EasyTierConfig(mode="console"))
+    monkeypatch.setattr(ops, "EasyTierStatusReader", Reader)
+
+    assert ops.overlay_subnets([OVERLAY_EASYTIER]) == {
+        OVERLAY_EASYTIER: ["10.126.126.0/24", "10.0.0.0/24"]
+    }
 
 
 # --- macOS and Windows: each engine a child of the hub's service ------------

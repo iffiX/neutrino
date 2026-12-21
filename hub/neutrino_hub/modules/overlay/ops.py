@@ -34,6 +34,7 @@ from neutrino_hub.modules.overlay.constants import (
 from neutrino_hub.modules.overlay.route_check import (
     OverlayRouteConflict,
     find_route_conflicts,
+    find_subnet_overlap,
 )
 from neutrino_hub.modules.router.interfaces import RouterNetworkConfig
 from neutrino_hub.modules.router.link_status import device_addresses
@@ -141,16 +142,16 @@ def overlay_subnets(providers: list) -> dict:
         providers: Keys of :data:`OVERLAY_ENGINES`.
 
     Returns:
-        Provider to networks: the one the product fixes, EasyTier's stored
-        address's network in manual mode, and in console mode the networks
-        of the addresses the running engine reports. An overlay none of
-        these names maps to an empty list.
+        Provider to networks: NetBird's is the network of the address its
+        running daemon reports, none while it holds none; EasyTier's is its
+        stored address's network in manual mode, and in console mode the
+        networks of the addresses the running engine reports. An overlay
+        none of these names maps to an empty list.
     """
     subnets = {}
     for provider in providers:
-        engine = OVERLAY_ENGINES[provider]
-        if engine.subnet:
-            subnets[provider] = [engine.subnet]
+        if provider == OVERLAY_NETBIRD:
+            subnets[provider] = _netbird_subnets()
         elif provider == OVERLAY_EASYTIER:
             subnets[provider] = _easytier_subnets()
         else:
@@ -368,8 +369,10 @@ class OverlayRouteGuard:
         A default route is deleted from the kernel, and NetBird is told to
         stop using it; a NetBird route overlapping another network is
         deselected. EasyTier's routes come from its console or its peers and
-        are only reported. Outside Linux the routes are not read and no
-        conflict is reported.
+        are only reported. An overlay's own network overlapping another
+        network is reported last, as the route to that network, and never
+        withdrawn. Outside Linux the routes are not read and no conflict is
+        reported.
 
         Args:
             network: The parsed router configuration.
@@ -383,15 +386,32 @@ class OverlayRouteGuard:
         providers = enabled_providers(network)
         devices = {provider: engine_devices(provider) for provider in providers}
         routes = _kernel_routes(devices)
+        subnets = overlay_subnets(providers)
+        local = [
+            cidr
+            for cidr, _ in network.with_overlay_devices(devices).local_networks(
+                device_addresses()
+            )
+        ]
         conflicts = find_route_conflicts(
             {
                 provider: [entry[0] for entry in found]
                 for provider, found in routes.items()
             },
-            overlay_subnets(providers),
-            [cidr for cidr, _ in network.local_networks(device_addresses())],
+            subnets,
+            local,
         )
-        return [self._withdraw(conflict, routes) for conflict in conflicts]
+        refused = [self._withdraw(conflict, routes) for conflict in conflicts]
+        overlap = find_subnet_overlap(subnets, local)
+        if overlap is not None:
+            refused.append(
+                OverlayRouteConflict(
+                    provider=overlap.provider,
+                    route=overlap.subnet,
+                    conflict=overlap.conflict,
+                )
+            )
+        return refused
 
     def _withdraw(
         self, conflict: OverlayRouteConflict, routes: dict
@@ -456,6 +476,15 @@ def _kernel_routes(devices: dict) -> dict:
             (destination, device, "" if table == "main" else table)
         )
     return routes
+
+
+def _netbird_subnets() -> list:
+    """The network NetBird's account gives this box, from the address the
+    running daemon reports."""
+    if not is_engine_active(OVERLAY_NETBIRD):
+        return []
+    address = overlay_parts()[OVERLAY_NETBIRD]().address()
+    return [_network_of(address)] if address else []
 
 
 def _easytier_subnets() -> list:
