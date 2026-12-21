@@ -14,11 +14,11 @@ The app comes as an `.ipa` file from outside the App Store and TestFlight. You d
 
 1. Open the release page on [GitHub](https://github.com/iffiX/neutrino/releases/latest) or [CNB](https://cnb.cool/iffi-X/neutrino/-/releases); both hold the same files. Download `neutrino-client-<version>-ios.ipa`, where `<version>` is the release number.
 
-1. Connect the iPhone to the computer with a USB cable. On the computer, open a signing tool, sign in with your Apple ID, then sign the file and install it on the phone.
+1. Connect the iPhone to a Windows computer or a Mac with a USB cable, and sign and install the app with Sideloadly. Sideloadly runs on Windows and macOS only, not on Linux. On Windows, first install iTunes from Apple's website, not the Microsoft Store version.
 
-   Signing tools include Sideloadly and AltStore (Windows, macOS) and Impactor (Linux, macOS, Windows). The following picture shows Impactor, with the USB-connected iPhone in the upper-right corner. Select **Import .ipa / .tipa** and choose the downloaded file.
+   Open Sideloadly, and **iDevice** shows the connected iPhone. Drag the downloaded file onto the **IPA** icon on the left, enter your Apple ID under **Apple ID**, then select **Start**. Enter your Apple ID password when asked, and the code your phone receives if one arrives. When the iPhone asks whether to trust this computer, tap **Trust**. The app is installed when the progress reads 100%.
 
-   ![Impactor window with the USB-connected iPhone in the upper-right corner](/guide/zh/access_ios_02_impactor.webp)
+   ![The Sideloadly window with Start marked in red, the device ID and the Apple ID covered](/guide/en/access_ios_02_sideloadly.webp "Select Start")
 
 1. On the iPhone, open **Settings** > **Privacy & Security** > **Developer Mode** and turn on the switch. The iPhone prompts for a restart; after it restarts, confirm one more time.
 
@@ -54,6 +54,8 @@ On the **Hubs** page, each hub's row has these buttons, from left to right:
 - **Configure** holds **Paths** alone. Turn off a path you do not want used; at least one stays on.
 - **Panel** opens the panel in the app's own browser and signs you in. It appears only when the phone has the **Hub panel without the password** permission.
 - **Leave** takes effect on the second press.
+
+![iPhone Hubs page with one hub row and its buttons](/guide/en/access_ios_11_hub_row.webp)
 
 A virtual network takes different steps, because the app has no virtual network row. Install the NetBird or EasyTier app on the phone and join the same virtual network. If the App Store in mainland China lacks these apps, you can use an Apple ID from the United States store. When NetBird or EasyTier connects or disconnects, the app tries to connect again.
 

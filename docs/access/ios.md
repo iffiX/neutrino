@@ -14,9 +14,11 @@ App 不在 App Store，也不在 TestFlight。你要下载 `.ipa` 文件，用�
 
 1. 打开发布页，可以选择 [GitHub](https://github.com/iffiX/neutrino/releases/latest) 或 [CNB](https://cnb.cool/iffi-X/neutrino/-/releases)，两边的文件相同。下载 `neutrino-client-<版本>-ios.ipa`。
 
-1. 用 USB 线把 iPhone 连到电脑，在电脑上打开签名工具，登录你的 Apple ID，把这个文件签名并安装到手机上。签名工具可以用 Sideloadly 或 AltStore（Windows、macOS），也可以用 Impactor（Linux、macOS、Windows）。下图是 Impactor，右上角显示它已经找到用 USB 连着的 iPhone，按 **Import .ipa / .tipa** 选择刚下载的文件。
+1. 用 USB 线把 iPhone 连到一台 Windows 电脑或 Mac，用 Sideloadly 签名并安装。Sideloadly 只有 Windows 和 macOS 版，Linux 电脑上不能运行。在 Windows 上，先从苹果官网安装 iTunes，不要用 Microsoft Store 里的版本。
 
-   ![Impactor 的窗口，右上角显示 USB 连着的 iPhone](/guide/zh/access_ios_02_impactor.webp)
+   打开 Sideloadly，**iDevice** 里会显示连着的 iPhone。把刚下载的文件拖到左边的 **IPA** 图标上，在 **Apple ID** 里填写你的 Apple ID，再按 **Start**。按提示输入 Apple ID 的密码，手机收到验证码时也要输入。iPhone 问是否信任这台电脑时，按 **信任**。进度显示 100% 后，App 就装好了。
+
+   ![Sideloadly 的窗口，Start 按钮标红，设备号和 Apple ID 已遮住](/guide/zh/access_ios_02_sideloadly.webp "按 Start")
 
 1. 在 iPhone 上打开 **设置** → **隐私与安全性** → **开发者模式**，打开开关。iPhone 会要求重启，重启后再确认一次。
 
@@ -52,6 +54,8 @@ App 会同时尝试连接中枢的每个地址，从最先连上的几个里选�
 - **配置** 只有 **通路**，你可以关闭不想使用的通路，至少要留一条。
 - **面板** 在 App 自带的浏览器里打开面板并自动登录，手机有 **免密码进入中枢面板** 权限时才有这个按钮。
 - **离开** 要按两次才生效。
+
+![iPhone 的中枢页，一行中枢和它的按钮](/guide/zh/access_ios_11_hub_row.webp)
 
 使用虚拟网时步骤不同，App 里没有虚拟网这一行。你要在手机上安装 NetBird 或 EasyTier 自己的 App，并加入同一个虚拟网。如果国区没有这些 App，你可以使用美区账号。NetBird 或 EasyTier 连接或断开时，App 会重新尝试连接。
 
