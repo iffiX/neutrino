@@ -221,7 +221,12 @@ stamps into `_version.py` as `AGENT_BUILT_AT`; an agent of another build,
 after an upgrade or a reinstall of another package, uses none of the
 hashes, so every module the state names and the `ai_tools` section are
 applied once again, whatever their hashes. A reinstall of the same package
-is the same build and applies nothing again. When a
+is the same build and applies nothing again. An instance of a program the
+agent's package carries, the SSH server's, keeps in its record the build
+that started it, and that apply of another build starts it again: the
+package replaces the program under the running instance, whose service does
+not change, and on Xenode the SSH server ran the deleted program of the old
+build until it was restarted by hand. When a
 person presses a module's own action again on a module whose last report is
 `failed` or `install_failed`, the hub writes a fresh `retry_mark` into that
 module's entry of the state. A press of **Install**, **Start**, **Stop** or
