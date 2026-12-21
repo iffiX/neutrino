@@ -35,3 +35,6 @@ try:  # When the package was built, which tells two builds of one version apart.
     from neutrino_agent._version import AGENT_BUILT_AT
 except ImportError:
     AGENT_BUILT_AT = ""
+
+# This agent's build: its version and the time its package was built.
+AGENT_BUILD = f"{AGENT_VERSION} {AGENT_BUILT_AT}".strip()

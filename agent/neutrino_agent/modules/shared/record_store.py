@@ -31,6 +31,9 @@ RECORD_PORT_FIELD = "port"
 RECORD_RETIRED_FIELD = "is_retired"
 # The mark a module's stop leaves in a record.
 RECORD_STOPPED_FIELD = "is_stopped"
+# The build of the agent that last started the instance, in the record of a
+# module whose program the agent's package carries.
+RECORD_BUILD_FIELD = "build"
 # One open of the record files at a time, across every store. Windows refuses
 # to replace a file another handle has open.
 RECORD_FILES_LOCK = threading.Lock()

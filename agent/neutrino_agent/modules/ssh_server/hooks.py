@@ -101,6 +101,7 @@ class SshServerHooks(InstanceHooks):
     record_fields = SSH_SERVER_RECORD_FIELDS
     is_forwarded = False
     base_port = SSH_SERVER_BASE_PORT
+    is_agent_program = True
 
     def __init__(self, *, platform, log=print, binary: str = ""):
         """

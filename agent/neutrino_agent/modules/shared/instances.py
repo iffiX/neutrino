@@ -35,6 +35,7 @@ import subprocess
 import threading
 import time
 
+from neutrino_agent import AGENT_BUILD
 from neutrino_agent.constants import (
     AGENT_PAGE_SILENT_S,
     AGENT_STARTED_WATCH_S,
@@ -62,7 +63,10 @@ from neutrino_agent.modules.shared.loopback_port import (
     pick_port,
 )
 from neutrino_agent.modules.shared.package import joiner, unpacked_paths
-from neutrino_agent.modules.shared.record_store import InstanceRecordStore
+from neutrino_agent.modules.shared.record_store import (
+    RECORD_BUILD_FIELD,
+    InstanceRecordStore,
+)
 from neutrino_agent.modules.shared.subprocess_run import (
     bounded_detail,
     command_detail,
@@ -173,6 +177,9 @@ class InstanceHooks:
         is_in_desktop_session: Whether each instance runs in its account's
             desktop session on Windows, and only while the account is
             signed in there.
+        is_agent_program: Whether the program each instance runs is the
+            agent's package's own; its record then keeps the build that
+            started it, and an apply by another build starts it again.
         installing: The accounts whose install the module runs or waits on.
     """
 
@@ -190,6 +197,7 @@ class InstanceHooks:
     page_cookie_prefix = ""
     prepare_step = ""
     is_in_desktop_session = False
+    is_agent_program = False
 
     def __init__(self, *, platform, log=print):
         """
@@ -544,6 +552,7 @@ class InstancesModuleRunner(ModuleRunner):
         clock=time.monotonic,
         is_port_free=is_port_free,
         is_port_refused=is_port_refused,
+        build: str = AGENT_BUILD,
     ):
         """
         Args:
@@ -561,11 +570,14 @@ class InstancesModuleRunner(ModuleRunner):
             is_port_free: Answers whether a loopback port can be bound now.
             is_port_refused: Answers whether the system refuses a loopback
                 port now.
+            build: The agent's build, kept in the record of each instance
+                of a program the agent's package carries.
         """
         super().__init__(platform=platform, log=log, publish=publish)
         self._hooks = hooks_class(platform=platform, log=log)
         self._is_port_free = is_port_free
         self._is_port_refused = is_port_refused
+        self._build = build
         self.runner = self._hooks.runner
         self.name = self._hooks.name
         self._machine = (
@@ -580,7 +592,8 @@ class InstancesModuleRunner(ModuleRunner):
         self._hooks.bind(self._machine, self._reapply)
         self._records = InstanceRecordStore(
             directory=self._machine.record_dir,
-            fields=self._hooks.record_fields,
+            fields=tuple(self._hooks.record_fields)
+            + ((RECORD_BUILD_FIELD,) if self._hooks.is_agent_program else ()),
             seal=(
                 functools.partial(leave_to_system, self._machine.run)
                 if self._machine.os_name == "windows"
@@ -1168,8 +1181,10 @@ class InstancesModuleRunner(ModuleRunner):
     def _run_instance(self, parsed, instance, entry: AccountEntry) -> list:
         """Write and start one instance on its port, then keep its record.
 
-        A new instance, a changed one and one a changed template owes a
-        restart are started again; an unchanged one is kept up.
+        A new instance, a changed one, one a changed template owes a
+        restart and one of a program the agent's package carries that
+        another build started are started again; an unchanged one is kept
+        up.
         """
         account = instance.account
         held = self._records.read(account)
@@ -1179,9 +1194,16 @@ class InstancesModuleRunner(ModuleRunner):
             parsed, instance, {**held, "port": port, **page_port}
         )
         record["port"] = port
+        is_rebuilt = self._hooks.is_agent_program and (
+            held.get(RECORD_BUILD_FIELD) != self._build
+        )
+        if self._hooks.is_agent_program:
+            record[RECORD_BUILD_FIELD] = self._build
         service = self._hooks.service(instance, entry, record)
         is_changed = account_service.write(service, self._machine)
-        is_restart = is_changed or account in self._owed_restarts or not held
+        is_restart = (
+            is_changed or account in self._owed_restarts or not held or is_rebuilt
+        )
         account_service.start(service, self._machine, is_restart=is_restart)
         self._owed_restarts.discard(account)
         self._records.write(record)

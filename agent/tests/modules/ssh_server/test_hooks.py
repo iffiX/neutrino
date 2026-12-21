@@ -18,10 +18,13 @@ on Windows the task signs in with the password and logs under the agent's
 log root; the shared runner takes each instance's port from 22000 up;
 each instance's details carry its host key and its fingerprint; and
 through the shared runner two accounts run, each with its own host key, a
-third refused, one disabled losing its unit and its run directory.
+third refused, one disabled losing its unit and its run directory; and an
+instance another build of the agent started, or one with no build in its
+record, starts again, while the same build keeps it up.
 """
 
 import functools
+import json
 import os
 import stat
 
@@ -595,9 +598,7 @@ def test_the_record_is_the_account_and_the_port_the_runner_took(tmp_path):
 # --- through the shared runner ---
 
 
-@pytest.fixture
-def runner(tmp_path):
-    machine = machine_at(tmp_path)
+def runner_of(machine, build="0.7.5 2026-12-21T00:00:00Z"):
     hooks_class = functools.partial(SshServerHooks, binary=BINARY)
     return InstancesModuleRunner(
         hooks_class=hooks_class,
@@ -605,7 +606,13 @@ def runner(tmp_path):
         log=lambda line: None,
         machine=machine,
         is_port_free=lambda port: True,
+        build=build,
     )
+
+
+@pytest.fixture
+def runner(tmp_path):
+    return runner_of(machine_at(tmp_path))
 
 
 def config(*accounts, programs=()):
@@ -704,6 +711,52 @@ def test_a_change_of_programs_rewrites_the_file_alone_and_restarts_no_instance(
     assert [
         call for call in runner.machine.run.changes(first) if call[0] != "setfacl"
     ] == [["systemctl", "enable", "--now", "neutrino_ssh_server@lab.service"]] * 2
+
+
+def test_an_instance_another_build_started_starts_again_and_keeps_the_new_build(
+    runner, tmp_path
+):
+    """An upgrade replaces the program under a running instance, which ran
+    the deleted one until it was restarted by hand."""
+    runner.apply(config("lab"))
+    upgraded = runner_of(runner.machine, build="0.7.5 2026-12-22T00:00:00Z")
+    calls = upgraded.machine.run.calls
+    first = len(calls)
+
+    upgraded.apply(config("lab"))
+
+    assert ["systemctl", "restart", "neutrino_ssh_server@lab.service"] in (
+        upgraded.machine.run.changes(first)
+    )
+    record = tmp_path / "config" / "ssh_server" / "lab.json"
+    assert json.loads(record.read_text())["build"] == "0.7.5 2026-12-22T00:00:00Z"
+
+
+def test_an_instance_an_agent_before_the_build_mark_started_starts_again(
+    runner, tmp_path
+):
+    runner.apply(config("lab"))
+    record = tmp_path / "config" / "ssh_server" / "lab.json"
+    record.write_text(json.dumps({"account": "lab", "port": 22000}))
+    first = len(runner.machine.run.calls)
+
+    runner.apply(config("lab"))
+
+    assert ["systemctl", "restart", "neutrino_ssh_server@lab.service"] in (
+        runner.machine.run.changes(first)
+    )
+
+
+def test_the_same_build_keeps_a_running_instance_up(runner):
+    runner.apply(config("lab"))
+    again = runner_of(runner.machine)
+    first = len(again.machine.run.calls)
+
+    again.apply(config("lab"))
+
+    assert [
+        call for call in again.machine.run.changes(first) if call[0] != "setfacl"
+    ] == [["systemctl", "enable", "--now", "neutrino_ssh_server@lab.service"]]
 
 
 def test_no_account_enabled_reads_stopped(runner):

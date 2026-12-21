@@ -347,7 +347,7 @@ def write(service, machine) -> bool:
 
 
 def start(service, machine, *, is_restart: bool) -> None:
-    """Enable and start the task unless it runs, ending what is left of the instance first.
+    """Enable and start the task unless it runs and no restart is asked, ending what is left of the instance first.
 
     The task is registered again with the login first, under the
     description it carries: Windows can refuse the login a task keeps at
@@ -360,7 +360,7 @@ def start(service, machine, *, is_restart: bool) -> None:
         machine.powershell.call("task_enable", {"task": task})
         return
     held = machine.powershell.call("task_read", {"task": task})
-    if held.get("state") == ACCOUNT_SERVICE_WINDOWS_TASK_RUNNING:
+    if held.get("state") == ACCOUNT_SERVICE_WINDOWS_TASK_RUNNING and not is_restart:
         return
     stop_task_tree(task, output_mark(service, machine), machine)
     if held.get("is_present") and not machine.is_in_desktop_session:

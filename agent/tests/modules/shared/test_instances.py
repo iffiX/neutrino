@@ -5,7 +5,8 @@ anything is written and puts no presence check of its own in front of the
 instances; it prepares each account,
 renders the template from the hooks' answer for ``%i``, writes and starts
 one service per instance, restarting a new or changed one and keeping an
-unchanged one up, and keeps a root-only record per instance written once
+unchanged one up, another build of the agent restarting none of a program
+the module installs, and keeps a root-only record per instance written once
 its service started; an account no longer named loses its service,
 its record and its forwarder; one forwarder runs per record and follows
 it; a task's steps are ``configure``, then per enabled account the step
@@ -430,6 +431,31 @@ def test_a_changed_template_restarts_every_instance(runner, systemd, tmp_path):
         "neutrino_demo@ann.service",
         "neutrino_demo@bob.service",
     ]
+
+
+def test_another_build_restarts_no_instance_of_a_program_the_module_installs(
+    machine, platform, systemd, tmp_path
+):
+    InstancesModuleRunner(
+        hooks_class=DemoHooks,
+        platform=platform,
+        machine=machine,
+        forwarder_factory=FakeForwarder,
+        build="0.7.5 2026-12-21T00:00:00Z",
+    ).apply(CONFIG)
+    systemd.calls.clear()
+
+    InstancesModuleRunner(
+        hooks_class=DemoHooks,
+        platform=platform,
+        machine=machine,
+        forwarder_factory=FakeForwarder,
+        build="0.7.5 2026-12-22T00:00:00Z",
+    ).apply(CONFIG)
+
+    assert systemd.units("restart") == []
+    record = json.loads((tmp_path / "config" / "demo" / "ann.json").read_text())
+    assert "build" not in record
 
 
 def test_an_account_no_longer_named_loses_its_service_record_and_forwarder(

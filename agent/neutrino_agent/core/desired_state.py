@@ -59,7 +59,7 @@ import tempfile
 import threading
 import time
 
-from neutrino_agent import AGENT_BUILT_AT, AGENT_VERSION
+from neutrino_agent import AGENT_BUILD
 from neutrino_agent.constants import (
     AGENT_CONTAINERS_MODULE,
     AGENT_DESIRED_STATE_PATH,
@@ -144,9 +144,6 @@ RETRIED_CODE = "hub_unreachable"
 CODE_MODULE_NEEDED = "module_needed"
 # The file beside the state that keeps the hash last tried, per section.
 TRIED_SUFFIX = ".tried"
-# This agent's build, which the hashes last tried are kept under: its
-# version and the time its package was built.
-AGENT_BUILD = f"{AGENT_VERSION} {AGENT_BUILT_AT}".strip()
 # The state's section for the machine's AI tools, tried like a module.
 AI_TOOLS_SECTION = "ai_tools"
 # The state's section of the source sets its recipes name.

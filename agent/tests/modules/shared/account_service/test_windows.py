@@ -12,7 +12,8 @@ when what it runs, its login or a file it reads changes; every write and a
 forget remove the rules an older build opened; a stop takes the instance's
 process tree before the task stops and ends it after; a start first ends
 what is left of the instance and registers a task that does not run again
-with its login; an instance whose service names a port runs only while a
+with its login, and a running one asked for a restart is ended and started
+again; an instance whose service names a port runs only while a
 process of its tree listens on it, any other while its task runs; an
 enabled task that does not run is owed a start; a task Windows cannot sign
 in reads ``credential_invalid``; a
@@ -486,6 +487,24 @@ def test_a_running_task_is_not_started_again(module_dir):
     )
 
     assert host.ops() == ["task_read"]
+
+
+def test_a_running_task_asked_for_a_restart_is_ended_and_started_again(module_dir):
+    """Windows Installer moves a program in use aside and lays the new one
+    down, so the instance runs the old program until it starts again."""
+    timeline = Timeline(answers={"task_read": {"is_present": True, "state": "Running"}})
+    machine = machine_with(module_dir, timeline.host, timeline.table)
+
+    account_service.start(service_with(module_dir), machine, is_restart=True)
+
+    assert timeline.steps == [
+        "task_read",
+        "entries",
+        "task_stop",
+        ("end", []),
+        "task_write",
+        "task_start",
+    ]
 
 
 def test_a_remove_unregisters_the_task_and_deletes_what_it_ran_from(
