@@ -301,7 +301,7 @@ Chinese a kind is 权限, as in 默认权限.
 | `ui.web_shares.empty`, `ui.web_shares.empty_hint` | No App shares; Share one app's page with people who have no client. | 还没有应用分享；把一个应用的页面分享给没有客户端的人。 |
 | `code.share_unknown` | This share no longer exists. | 这个分享已不存在。 |
 | `code.web_share_entry_invalid` | This app's page cannot be shared. | 非法应用：这个应用的页面不能分享。 |
-| `code.web_share_no_public_address` | First turn on one way in from the internet: Direct, SakuraFrp, OpenFrp or the SSH relay. | 先打开一种公网可达的外部访问：直连、SakuraFrp、OpenFrp 或 SSH 中继。 |
+| `code.web_share_no_public_address` | First turn on one way in from the internet: Direct, DDNS, SakuraFrp, OpenFrp or the SSH relay. | 先打开一种公网可达的外部访问：直连、DDNS、SakuraFrp、OpenFrp 或 SSH 中继。 |
 | `code.web_share_site_invalid` | {site} is not an https:// address. | 非法站点：{site} 不是 https:// 地址。 |
 | `code.web_share_unknown` | This share no longer exists. | 这个分享已不存在。 |
 
@@ -1099,6 +1099,51 @@ A client's Hubs row names the way it reached the hub; `reached_through`
 | Rule | Reason |
 | --- | --- |
 | Direct takes no listen address. | A connection names no host, so the hub cannot turn one away by the name it dialled (iffi 2026-12-22). |
+
+## DDNS's words
+
+| Key | English | Chinese |
+| --- | --- | --- |
+| `state.ddns_disabled` | Off | 已关闭 |
+| `state.ddns_not_configured` | Not configured | 未配置 |
+| `state.ddns_vault_locked` | Vault locked | 保险库已锁定 |
+| `state.ddns_updating` | Updating | 更新中 |
+| `state.ddns_updated` | Updated | 已更新 |
+| `state.ddns_update_failed` | Update failed | 更新失败 |
+| `ui.overlay.ddns_title` | DDNS | DDNS |
+| `ui.overlay.summary_ddns` | Clients reach the hub's connection port at a domain that follows its address | 客户端经跟着中枢地址更新的域名，连到中枢的连接端口 |
+| `ui.overlay.ddns_status_title` | Status | 状态 |
+| `ui.overlay.ddns_provider` | Provider | 服务商 |
+| `ui.overlay.ddns_provider_cloudflare` | Cloudflare | Cloudflare |
+| `ui.overlay.ddns_provider_aliyun` | Alibaba Cloud DNS | 阿里云 DNS |
+| `ui.overlay.ddns_provider_dnspod` | Tencent Cloud DNSPod | 腾讯云 DNSPod |
+| `ui.overlay.ddns_api_token` | API token | API 令牌 |
+| `ui.overlay.ddns_access_key_id` | AccessKey ID | AccessKey ID |
+| `ui.overlay.ddns_access_key_secret` | AccessKey Secret | AccessKey Secret |
+| `ui.overlay.ddns_secret_id` | SecretId | SecretId |
+| `ui.overlay.ddns_secret_key` | SecretKey | SecretKey |
+| `ui.overlay.ddns_zone_empty` | Once the credential is saved, the domains it can read are listed here. | 保存凭据后，这里列出凭据能读的域名。 |
+| `ui.overlay.ddns_zone_list_refused_cloudflare` | This API token cannot read the domain list. Give it the Zone / Zone / Read permission. | 这个 API 令牌读不了域名列表。给它加上 Zone / Zone / Read 权限。 |
+| `ui.overlay.ddns_zone_list_refused_aliyun` | This AccessKey cannot read the domain list. Give its RAM user the AliyunDNSReadOnlyAccess policy, or allow the DescribeDomains action. | 这个 AccessKey 读不了域名列表。给它的 RAM 用户加上 AliyunDNSReadOnlyAccess 权限，或允许 DescribeDomains 操作。 |
+| `ui.overlay.ddns_zone_list_refused_dnspod` | This key cannot read the domain list. Give it the permission to read the DNSPod domain list (DescribeDomainList). | 这个密钥读不了域名列表。给它加上读取 DNSPod 域名列表的权限（DescribeDomainList）。 |
+| `ui.overlay.ddns_public_port` | Public port | 对外端口 |
+| `ui.overlay.ddns_ipv4` | Update IPv4 (A record) | 更新 IPv4（A 记录） |
+| `ui.overlay.ddns_ipv6` | Update IPv6 (AAAA record) | 更新 IPv6（AAAA 记录） |
+| `ui.overlay.ddns_current_ipv4` | Current IPv4 | 当前 IPv4 |
+| `ui.overlay.ddns_current_ipv6` | Current IPv6 | 当前 IPv6 |
+| `ui.overlay.ddns_updated_at` | Last update | 上次更新 |
+| `ui.overlay.ddns_address` | Address for clients | 客户端连接地址 |
+| `ui.overlay.ddns_apply` | Apply DDNS | 应用 DDNS |
+| `ui.overlay.ddns_apply_hint` | Saves the settings, updates the records now and gives the domain to clients and agents. | 保存设置，立即更新记录，并把域名发给客户端和被控端。 |
+| `ui.overlay.ddns_secret_forget_title` | Forget the {name} | 忘掉 {name} |
+| `ui.overlay.ddns_secret_forget_body` | The provider's whole credential is forgotten. DDNS stops updating the records until it is saved again. | 这个服务商的凭据会整个忘掉。再次保存之前，DDNS 不再更新记录。 |
+| `code.ddns_subdomain_invalid` | The subdomain {subdomain} is neither @ nor a host name. | 子域名 {subdomain} 既不是 @，也不是主机名。 |
+| `code.ddns_zone_unknown` | The saved credential lists no domain {zone}. | 保存的凭据没有列出域名 {zone}。 |
+| `code.ddns_provider_unreachable` | {title} did not answer: {detail} | {title} 没有应答：{detail} |
+| `code.ddns_apply_failed` | DDNS did not apply: {detail} | DDNS 没能应用：{detail} |
+
+A client's Hubs row names a session through DDNS's name by its
+`reached_through`, `direct`, as **Direct** / **直连**.
 
 ## The Access page's words
 

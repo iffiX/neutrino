@@ -63,6 +63,7 @@ password and is turned on for one client at a time.
 | `config/easytier/easytier.json` | `easytier.example.json` | yes: the mode, the network secret and the console address with its token, both sealed |
 | `config/overlay/access.json` | `access.example.json` | no: `added`, the ways in the person added to the Access page, in the order added ([../design/hub_components/network.md](../design/hub_components/network.md), "The list of the ways in") |
 | `config/overlay/direct.json` | `direct.example.json` | no: Direct's `is_enabled`, `public_host` and `public_port` |
+| `config/overlay/ddns.json` | `ddns.example.json` | yes: DDNS's `secret`, Cloudflare's API token, Aliyun's AccessKey Secret or DNSPod's SecretKey, sealed, beside `is_enabled`, `provider`, `key_id`, `zone`, `subdomain`, `public_port`, `is_ipv4_enabled` and `is_ipv6_enabled` ([../design/hub_components/network.md](../design/hub_components/network.md), "DDNS") |
 | `config/overlay/relay.json` | `relay.example.json` | no: the relay's `is_enabled`, `host`, `ssh_port`, `account`, `public_port`, and `key_id` or `login_id`, the id of the SSH key or of the login in the vault |
 | `config/overlay/sakurafrp.json`, `config/overlay/openfrp.json` | `sakurafrp.example.json`, `openfrp.example.json` | yes: each frp vendor's `credential`, SakuraFrp's access key or OpenFrp's `Authorization`, sealed, beside `is_enabled` and the picked tunnel's `tunnel_id`, `node_name`, `local_port`, `public_host` and `public_port` ([../design/hub_components/network.md](../design/hub_components/network.md), "SakuraFrp and OpenFrp") |
 | `config/credentials/vault.json` | `vault.example.json` | yes — every sealed secret |
@@ -236,6 +237,12 @@ Each `*.example.json` is annotated field-by-field. The load-bearing ones:
 - **`direct.json`**, in `config/overlay/`: `is_enabled`, `public_host` (empty
   for none) and `public_port` (default 8443); a missing file reads as Direct
   off ([../design/hub_components/network.md](../design/hub_components/network.md), "Direct").
+- **`ddns.json`**, in `config/overlay/`: `is_enabled`, `provider`
+  (`cloudflare`, `aliyun` or `dnspod`), `key_id`, `secret` (sealed), `zone`,
+  `subdomain` (`@` for the domain itself), `public_port` (default 8443),
+  `is_ipv4_enabled` (default true) and `is_ipv6_enabled` (default false); a
+  missing file reads as DDNS off and not configured
+  ([../design/hub_components/network.md](../design/hub_components/network.md), "DDNS").
 - **`relay.json`**, in `config/overlay/`: `is_enabled`, `host`, `ssh_port`
   (default 22), `account`, `key_id`, `login_id` and `public_port` (default
   8443). At most one of `key_id` and `login_id` is set, the relay's

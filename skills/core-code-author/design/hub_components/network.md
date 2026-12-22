@@ -436,7 +436,7 @@ assumed.
 ## The ways in from outside
 
 A way in is how a client or an agent away from the hub's LAN reaches the
-agent port. The hub offers NetBird, EasyTier, the SSH relay, Direct,
+agent port. The hub offers NetBird, EasyTier, the SSH relay, Direct, DDNS,
 SakuraFrp and OpenFrp, the keys of `OVERLAY_ACCESS_KINDS`. The panel draws
 the ones the person added on one page, **Access** (外部访问 in Chinese), as
 one card each in the order added ([../ui_behavior.md](../ui_behavior.md),
@@ -459,7 +459,7 @@ one is on stays in its own file.
 
 | Rule | Reason |
 | --- | --- |
-| A new hub's list is empty. A hub with no file derives the list from what is on or has settings stored, in the order of `OVERLAY_ACCESS_KINDS`: NetBird on or a setup key kept; EasyTier on or a network name, secret or console address stored; the relay on or a server stored; Direct on or an external address stored; a frp vendor on, signed in or with a tunnel picked. The first write of the list stores what was derived. | iffi 2026-12-22: an upgraded hub shows what it already used, and a new one starts empty. |
+| A new hub's list is empty. A hub with no file derives the list from what is on or has settings stored, in the order of `OVERLAY_ACCESS_KINDS`: NetBird on or a setup key kept; EasyTier on or a network name, secret or console address stored; the relay on or a server stored; Direct on or an external address stored; DDNS on or a secret or a domain stored; a frp vendor on, signed in or with a tunnel picked. The first write of the list stores what was derived. | iffi 2026-12-22: an upgraded hub shows what it already used, and a new one starts empty. |
 | `POST /api/hub/overlay/kind/add` puts a way in at the end, switched off; `kind/remove` takes it off and keeps its settings. Removing one that is on is refused with `overlay_kind_enabled {title}`. | A way in that runs is one a client may be using; it is turned off first, through the apply bar that names the clients it cuts off. |
 | A way in turned on that the list does not name joins its end, and the view adds one that is on and missing the same way. | Every way in that runs has a card, whatever path turned it on. |
 | The view's `kinds` holds a row for every way in this hub runs, added or not. A key this hub does not run is refused with `overlay_kind_unknown {key}` and dropped from a stored list. | The catalog lists `kinds`, so a new way in shows in it once its backend adds its key to `OVERLAY_ACCESS_KINDS` and its row to the view, and a panel that already draws its section shows nothing of it before. |
@@ -484,7 +484,7 @@ page turns it on.
 | Direct opens the agent port alone, to every sender on an enabled interface, whatever the sender's address. On Linux the input chain gains `iifname { <enabled> } tcp dport <agent-port> accept`; on Windows a rule of its own takes any remote address on those interfaces, and the pf anchor passes the port from any address on them. Every other rule is left as it is. | The panel and the hub's other ports keep the exposure the **Network** page gives them. |
 | Turning Direct off renders the same rules without that addition. | The converge step takes exactly what Direct added. |
 | Direct exposes no segment. Wake-on-LAN and the LAN scan follow the exposed IPv4 segments, the proxy's scopes follow the roles, and Direct changes none of them. | An exposed segment opens every hub port to the senders inside it; Direct opens one port to every sender. |
-| While Direct is on, `urls` holds, in this order: the hub's IPv4 addresses in the exposed IPv4 segments and on the exposed overlays, then its IPv6 addresses in the exposed IPv6 segments, then every enabled interface's other IPv4 addresses, then its other IPv6 addresses, then NetBird's name for the hub, then `tcp://<public-host>:<public-port>`, then SakuraFrp's address, OpenFrp's and the SSH relay's ("The frp addresses" below). An IPv6 address or host is written in brackets. While Direct is off, `urls` holds IPv4 addresses alone, as without it. | The hub's own addresses are tried first and the paths through another server last. Within a group an IPv4 address comes first, because every network the hub is on carries IPv4. |
+| While Direct is on, `urls` holds, in this order: the hub's IPv4 addresses in the exposed IPv4 segments and on the exposed overlays, then its IPv6 addresses in the exposed IPv6 segments, then every enabled interface's other IPv4 addresses, then its other IPv6 addresses, then NetBird's name for the hub, then `tcp://<public-host>:<public-port>`, then DDNS's name ("DDNS" below), then SakuraFrp's address, OpenFrp's and the SSH relay's ("The frp addresses" below). An IPv6 address or host is written in brackets. While Direct is off, `urls` holds IPv4 addresses alone, as without it. | The hub's own addresses are tried first and the paths through another server last. Within a group an IPv4 address comes first, because every network the hub is on carries IPv4. |
 | A stated host name needs nothing of the hub's key. | A peer pins the hub's static key, which names no host. |
 | An IPv6 address joins `urls` only when a peer elsewhere can keep using it: global scope, so not loopback, link-local, site-local or multicast; and not temporary, deprecated, tentative or failed in duplicate detection. Linux reads it from `ip -json addr show`, an address's `scope` and its `temporary`, `deprecated`, `tentative` and `dadfailed` flags. macOS reads it from `ifconfig`, an `inet6` line's `temporary`, `deprecated`, `tentative`, `duplicated` and `detached` words. Windows reads it from the unicast address table through iphlpapi: a `DadState` of `IpDadStatePreferred`, and a `SuffixOrigin` other than `IpSuffixOriginRandom`, which is how Windows marks a temporary address. Where the reading fails, no IPv6 address joins. | A temporary address is replaced within a day and a link-local one reaches one link, so a peer that stored either loses the hub. |
 | The agent port listens on IPv4 and IPv6 on Linux, macOS and Windows: one socket for each family, the IPv6 one set to IPv6 alone (`IPV6_V6ONLY`). A machine where the IPv6 socket cannot be made serves IPv4, and the log has one line saying so. | Two sockets keep each peer's address in its own family on every system. Which senders reach the port stays the firewall's matter. |
@@ -492,6 +492,98 @@ page turns it on.
 
 A host is refused at save with `direct_host_invalid {host}` unless it is an
 IP address or a host name of letters, digits, hyphens and dots.
+
+## DDNS
+
+DDNS keeps one name's A and AAAA records at the person's DNS host on the
+hub's public addresses, and adds `tcp://<name>:<public-port>` to `urls`. The
+person forwards the public port to the agent port on the router, or for
+IPv6 reaches the hub's own address. One switch on the **Access** page turns
+it on.
+
+`config/overlay/ddns.json` holds it:
+
+| Key | Holds |
+| --- | --- |
+| `is_enabled` | whether DDNS is on; written by the **Access** page's switch together with the other ways in |
+| `provider` | `cloudflare`, `aliyun` (Alibaba Cloud DNS) or `dnspod` (Tencent Cloud DNSPod) |
+| `key_id` | Aliyun's AccessKey ID or DNSPod's SecretId, plain; empty for Cloudflare |
+| `secret` | sealed under the vault's data key: Cloudflare's API token, Aliyun's AccessKey Secret or DNSPod's SecretKey; empty for none |
+| `zone` | the domain the records sit in, one the credential lists |
+| `subdomain` | the name under it; `@` names the domain itself |
+| `public_port` | the port clients reach at the name, 8443 by default |
+| `is_ipv4_enabled`, `is_ipv6_enabled` | whether the A record and the AAAA record are written |
+
+DDNS is configured when the secret is stored, the key ID as well for Aliyun
+and DNSPod, a domain and a subdomain are set, and one of the two records is
+on. Forgetting the secret forgets the key ID with it.
+
+### The domains
+
+The section's domain picker lists the domains the stored credential reads.
+The hub reads the list when a credential is saved or replaced, and once
+after the hub starts while DDNS is on; the view reads the kept list and
+calls nobody.
+
+| Provider | The list | The records at the name |
+| --- | --- | --- |
+| Cloudflare | `GET /zones`, every page | `GET /zones/{id}/dns_records?name=<name>`; `POST` to create, `PATCH` to update, `proxied` false, TTL 60 |
+| Aliyun | `DescribeDomains`, every page | `DescribeSubDomainRecords` of `<RR>.<domain>`, line `default`; `AddDomainRecord`, `UpdateDomainRecord`, TTL 600 on a new record |
+| DNSPod | `DescribeDomainList` | `DescribeRecordList` of the subdomain, line 默认; `CreateRecord`, `ModifyRecord` on line 默认, TTL 600 on a new record |
+
+Aliyun's requests are RPC queries signed with HMAC-SHA1, signature version
+1.0. DNSPod's are Tencent Cloud API 3.0 posts, version `2021-03-23`, signed
+with TC3-HMAC-SHA256 over `content-type;host`. Every request carries
+`User-Agent: Neutrino/<version>` and follows the hub's own traffic through
+the proxy like any other request of the hub.
+
+A provider that refuses the credential the list, an HTTP 401 or 403, a
+Cloudflare token error, or an Aliyun or DNSPod authentication or permission
+code, sets `is_zone_list_refused`. The section then shows, in the picker's
+place, the permission the list needs: Cloudflare's Zone / Zone / Read,
+Aliyun's `AliyunDNSReadOnlyAccess` or the `DescribeDomains` action, DNSPod's
+`DescribeDomainList`.
+
+### The update
+
+| Rule | Reason |
+| --- | --- |
+| The hub writes the A and AAAA records at the one name and no other record and no other name. A record of the type there is updated; none there is created. | The person's DNS host holds their other names, and DDNS is given one. |
+| A name holding a CNAME, or Aliyun's or DNSPod's URL forward, fails the update with `last_error` naming it; the hub never replaces it. TXT, MX and the other types stay beside the A and AAAA records. | A CNAME is a record the person made for something else. The apex holds MX and TXT records on most domains. |
+| A name holding more than one record of the type on the default line fails the update with `last_error` naming the count. | A client given the name could resolve the stale one. |
+| A record that already holds the address is not written. A Cloudflare record served through Cloudflare's proxy is written unproxied. | A proxied name reaches Cloudflare's HTTP proxy, which does not carry the channel. |
+| The public IPv4 address is read past the proxy's exit: on Linux the socket takes xray's egress mark, on macOS and Windows it is bound to the uplink, as the exit measurement's reference fetch is (proxy.md, "The two measurements"); the name resolves at the direct resolver. A hub without the proxy fetches it plainly. | Through the exit the services name the exit's address. |
+| The services are `https://1.1.1.1/cdn-cgi/trace`, `https://api.ipify.org` and `https://ipv4.icanhazip.com` for the international edition, `https://myip.ipip.net`, `https://ddns.oray.com/checkip` and `https://ipv4.ddnspod.com` for the cn edition, the edition's own set tried first and the other after it, until one names a global IPv4 address; its TLS is verified. | Each edition's set answers from where that edition is used, and Cloudflare's trace at an IP address needs no lookup. |
+| The public IPv6 address is the first global, stable address an enabled interface holds, by Direct's rule above; a unique local address, `fc00::/7`, is not global. | A temporary address is replaced within a day. |
+| The updater ticks every `DDNS_TICK_S`, 30 seconds, and runs an update every `DDNS_UPDATE_INTERVAL_S`, 300 seconds, at once when the settings move, when the IPv6 address changes, when the channel's address set moves, and when the section's apply or the switch runs. | An address change reaches the record within a tick where the hub sees it, and within five minutes where only a router sees it. |
+| While DDNS is on the agent port is open to every sender on every enabled interface, as Direct opens it. | A forwarded connection arrives from a public address, which an exposed segment's rule does not take. |
+
+### The DDNS states
+
+| `state` | When |
+| --- | --- |
+| `disabled` | `is_enabled` is false |
+| `not_configured` | on, and the credential, the domain, the subdomain or both records are missing |
+| `vault_locked` | on and configured, and the vault cannot open the secret |
+| `updating` | no update has finished since the settings moved or the hub started |
+| `updated` | the last update wrote or found every record on |
+| `update_failed` | the last update failed; `last_error` holds the provider's words, as `Cloudflare API 403: Authentication error (10000)` or `Forbidden.RAM: ... (AddDomainRecord)`, or the hub's reason |
+
+The view's `ipv4` and `ipv6` are the addresses the records hold after the
+last update, and `updated_at` the last good update's time.
+
+### DDNS's address
+
+While DDNS is on and configured, `tcp://<name>:<public-port>` is in `urls`,
+in every link and in every agent's and client's state, whatever its state.
+It follows Direct's public address and comes before the frp addresses and
+the relay's.
+
+| Rule | Reason |
+| --- | --- |
+| DDNS's name sits after every address of the hub's own and Direct's public address, before the paths through another server. | It reaches the hub with no server between, as Direct's does, and a client ranks a direct path above a relayed one. |
+| A peer through DDNS arrives from its own public address. Its `reached_through` is `direct`, and DDNS's `client_count` on the **Access** page counts the online clients whose `reached_through` is `direct`, as Direct's does. | The hub cannot tell a connection to DDNS's name from one to Direct's public address: both arrive at the same port from the same senders. |
+| The provider's records are not removed when DDNS is turned off, its secret forgotten, or the hub reset. | The name is the person's; a client given it keeps it until the next state. |
 
 ## The relay, the third way in
 
@@ -826,8 +918,8 @@ port on the **Network** page is how this comes about
 
 While a tunnel is picked, `tcp://<public-host>:<public-port>` is in
 `urls`, in every link and in every agent's and client's state, whatever the
-state; an IPv6 host is written in brackets. SakuraFrp's comes after Direct's
-public address, OpenFrp's after it, and the relay's stays last.
+state; an IPv6 host is written in brackets. SakuraFrp's comes after DDNS's
+name, OpenFrp's after it, and the relay's stays last.
 
 | Rule | Reason |
 | --- | --- |

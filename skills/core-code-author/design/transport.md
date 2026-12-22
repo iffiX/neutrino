@@ -424,7 +424,8 @@ ones: the firewall opens the agent port alone there, to every sender. One
 test asserts that the link's address set equals the hub's addresses in the
 segments the firewall opens the agent port to, with the extra members no
 local interface holds: the public address stated for Direct while Direct is
-on, each frp vendor's public address while it has a tunnel picked, and the
+on, DDNS's name while it is on and configured, each frp vendor's public
+address while it has a tunnel picked, and the
 relay's address while the relay is on and configured. Enrolling a device on a
 LAN begins with exposing that LAN's segment. A way in adds an address to the
 link's and the state's `urls` and changes nothing else about the port.
@@ -435,6 +436,7 @@ link's and the state's `urls` and changes nothing else about the port.
 | NetBird, EasyTier | the hub's address on the overlay | every peer of that overlay |
 | The SSH relay | the public port of the person's own server, which the hub forwards to its loopback | every host on the internet |
 | Direct | every enabled interface, at its IPv4 addresses and its stable IPv6 addresses, and the public address the person states for the hub. One switch on the **Access** page opens the port there to every sender. | every host that reaches such an interface or that address |
+| DDNS | the name whose A and AAAA records the hub keeps on its public addresses, at the port the person states; a router forwards that port to the agent port, or the AAAA record names the hub's own address. While DDNS is on, the port is open as Direct opens it. | every host that reaches that name |
 | SakuraFrp, OpenFrp | the public port of the vendor's node, which frpc on the hub forwards to that vendor's loopback listener | every host on the internet |
 
 | Rule | Reason |
