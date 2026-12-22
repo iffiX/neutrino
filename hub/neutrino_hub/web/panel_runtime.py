@@ -99,6 +99,7 @@ from neutrino_hub.modules.overlay.ops import (
     overlay_parts,
     recorded_engine_devices,
 )
+from neutrino_hub.modules.ddns.ops import DdnsUpdater, plain_fetch_text
 from neutrino_hub.modules.frp.config import read_frp
 from neutrino_hub.modules.frp.constants import FRP_OPENFRP, FRP_VENDORS
 from neutrino_hub.modules.frp.ops import FrpApplier, FrpMonitor, OpenFrpLogin
@@ -381,6 +382,11 @@ class PanelRuntime:
             vendor: FrpMonitor(vendor=vendor, controller=self.services)
             for vendor in FRP_VENDORS
         }
+        # DDNS's records at the person's DNS host, kept on the hub's public
+        # addresses. The application starts it; a CLI run never wants it.
+        self.ddns_updater = DdnsUpdater(
+            fetch_text=self.fetch_direct_text, network_of=self.network
+        )
         # OpenFrp's browser login, one at a time; a login that stores an
         # Authorization runs the converge step.
         self.openfrp_login = OpenFrpLogin(on_signed_in=self._converge_quietly)
@@ -412,6 +418,23 @@ class PanelRuntime:
         self._node_readings: dict = {}
         self._apply_lock = asyncio.Lock()
         set_config_write_hook(self._publish_config_write)
+
+    def fetch_direct_text(self, url: str, *, limit_bytes: int) -> str:
+        """Fetch one URL's body past the proxy's exit.
+
+        Args:
+            url: The URL.
+            limit_bytes: The most of the answer read.
+
+        Returns:
+            The body.
+
+        Raises:
+            ConnectionError: If nothing answers or the answer is an error.
+        """
+        if self.proxy is not None:
+            return self.proxy.node_probe.fetch_text(url, limit_bytes=limit_bytes)
+        return plain_fetch_text(url, limit_bytes=limit_bytes)
 
     def network(self) -> RouterNetworkConfig:
         """Read the current router configuration.

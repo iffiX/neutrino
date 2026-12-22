@@ -12,6 +12,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from neutrino_hub.modules.ddns.config import DdnsConfig, read_ddns, write_ddns
+from neutrino_hub.modules.ddns.constants import DDNS
 from neutrino_hub.modules.easytier.config import EasyTierConfig
 from neutrino_hub.modules.frp.config import FrpConfig, read_frp, write_frp
 from neutrino_hub.modules.frp.constants import FRP_OPENFRP, FRP_SAKURAFRP
@@ -87,6 +89,20 @@ class FakeFrpMonitor:
         return {"state": self.state, "last_error": "", "checked_at": ""}
 
 
+class FakeDdnsUpdater:
+    """Where DDNS's records stand, as the updater would say, and its wakes."""
+
+    def __init__(self):
+        self.state = "disabled"
+        self.wakes = 0
+
+    def view(self) -> dict:
+        return {"state": self.state}
+
+    def wake(self) -> None:
+        self.wakes += 1
+
+
 class FakeSession:
     def __init__(self, address: str):
         self.address = address
@@ -119,6 +135,7 @@ class FakeRuntime:
             FRP_OPENFRP: FakeFrpMonitor(),
         }
         self.client_reached: dict = {}
+        self.ddns_updater = FakeDdnsUpdater()
 
     def network(self) -> RouterNetworkConfig:
         return RouterNetworkConfig.from_dict(self._config.to_dict())
@@ -182,7 +199,7 @@ def kinds_of(payload: dict) -> dict:
 
 def test_the_view_is_the_engines_the_relay_direct_then_the_frp_vendors(box):
     """The order of the Access page's cards: NetBird, EasyTier, SSH relay,
-    Direct, SakuraFrp, OpenFrp."""
+    Direct, DDNS, SakuraFrp, OpenFrp."""
     client, _ = box
 
     payload = client.get("/api/hub/overlay").json()
@@ -192,6 +209,7 @@ def test_the_view_is_the_engines_the_relay_direct_then_the_frp_vendors(box):
         OVERLAY_EASYTIER,
         OVERLAY_RELAY,
         OVERLAY_DIRECT,
+        DDNS,
         FRP_SAKURAFRP,
         FRP_OPENFRP,
     ]
@@ -729,6 +747,44 @@ def test_turning_direct_on_writes_its_file_and_converges(box):
         is_enabled=True, public_host="hub.example.org", public_port=443
     )
     assert len(runtime.converged) == 1
+
+
+def test_turning_ddns_on_writes_its_file_converges_and_wakes_the_updater(box):
+    client, runtime = box
+    write_ddns(DdnsConfig(zone="example.com", subdomain="home"))
+
+    payload = client.post(
+        "/api/hub/overlay/set", json={"ddns": {"is_enabled": True}}
+    ).json()
+
+    assert kinds_of(payload)[DDNS]["is_enabled"] is True
+    assert kinds_of(payload)[DDNS]["is_active"] is False
+    assert read_ddns() == DdnsConfig(
+        is_enabled=True, zone="example.com", subdomain="home"
+    )
+    assert len(runtime.converged) == 1
+    assert runtime.ddns_updater.wakes == 1
+    assert DDNS in payload["added"]
+
+
+def test_an_updated_ddns_is_active_and_counts_the_clients_from_outside(box):
+    client, runtime = box
+    write_ddns(DdnsConfig(is_enabled=True))
+    runtime.ddns_updater.state = "updated"
+    runtime.client_reached = {"client-0": "direct", "client-1": "lan"}
+
+    kinds = kinds_of(client.get("/api/hub/overlay").json())
+
+    assert kinds[DDNS]["is_active"] is True
+    assert kinds[DDNS]["is_installed"] is True
+    assert kinds[DDNS]["client_count"] == 1
+
+
+def test_an_upgraded_hub_lists_ddns_with_a_domain_stored(box):
+    client, _ = box
+    write_ddns(DdnsConfig(zone="example.com"))
+
+    assert client.get("/api/hub/overlay").json()["added"] == [OVERLAY_NETBIRD, DDNS]
 
 
 def test_direct_counts_the_online_clients_that_came_from_outside(box):

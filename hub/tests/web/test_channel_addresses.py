@@ -9,6 +9,7 @@ settings, and one address appears once.
 
 import pytest
 
+from neutrino_hub.modules.ddns.config import DdnsConfig
 from neutrino_hub.modules.overlay.direct_config import OverlayDirectConfig
 from neutrino_hub.modules.frp.config import FrpConfig
 from neutrino_hub.modules.overlay.relay_config import OverlayRelayConfig
@@ -72,6 +73,7 @@ def live(monkeypatch):
     monkeypatch.setattr(channel_addresses, "read_relay", OverlayRelayConfig)
     monkeypatch.setattr(channel_addresses, "read_frp", lambda vendor: FrpConfig(vendor))
     monkeypatch.setattr(channel_addresses, "read_direct", OverlayDirectConfig)
+    monkeypatch.setattr(channel_addresses, "read_ddns", DdnsConfig)
     monkeypatch.setattr(channel_addresses, "device_ipv6_addresses", dict)
 
 
@@ -297,6 +299,53 @@ def test_urls_hold_sakurafrps_then_openfrps_then_the_relays_address(live, monkey
         "tcp://cn-cq-plc-1.of-7af93c01.shop:51607",
         "tcp://vps.example.org:8443",
     ]
+
+
+@pytest.mark.parametrize("is_enabled", [False, True])
+def test_ddns_name_follows_directs_address_and_precedes_the_frp_ones(
+    live, monkeypatch, is_enabled
+):
+    runtime = relay_box(
+        monkeypatch,
+        OverlayRelayConfig(
+            is_enabled=True, host="vps.example.org", account="r", key_id="k"
+        ),
+    )
+    direct = OverlayDirectConfig(
+        is_enabled=True, public_host="hub.example.org", public_port=443
+    )
+    ddns = DdnsConfig(
+        is_enabled=is_enabled,
+        secret_sealed={"nonce": "n", "data": "d"},
+        zone="example.com",
+        subdomain="home",
+        public_port=8444,
+    )
+    vendors = {
+        "sakurafrp": picked("sakurafrp", "frp-a.natfrp.cloud", 41234),
+        "openfrp": FrpConfig("openfrp"),
+    }
+    monkeypatch.setattr(channel_addresses, "read_direct", lambda: direct)
+    monkeypatch.setattr(channel_addresses, "read_ddns", lambda: ddns)
+    monkeypatch.setattr(channel_addresses, "read_frp", vendors.__getitem__)
+
+    expected = ["tcp://192.168.8.1:8443", "tcp://203.0.113.7:8443"]
+    expected.append("tcp://hub.example.org:443")
+    if is_enabled:
+        expected.append("tcp://home.example.com:8444")
+    expected += ["tcp://frp-a.natfrp.cloud:41234", "tcp://vps.example.org:8443"]
+    assert channel_urls(runtime) == expected
+
+
+def test_a_ddns_not_configured_adds_nothing(live, monkeypatch):
+    runtime = relay_box(monkeypatch, OverlayRelayConfig())
+    monkeypatch.setattr(
+        channel_addresses,
+        "read_ddns",
+        lambda: DdnsConfig(is_enabled=True, zone="example.com"),
+    )
+
+    assert channel_urls(runtime) == ["tcp://192.168.8.1:8443"]
 
 
 def test_a_frp_vendor_off_or_without_a_tunnel_adds_nothing(live, monkeypatch):

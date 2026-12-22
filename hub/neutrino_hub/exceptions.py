@@ -201,6 +201,22 @@ class FrpVendorError(RuntimeError):
         self.params = params
 
 
+class DdnsProviderError(ConnectionError):
+    """Raised when a DNS host refuses DDNS, or does not answer as one.
+
+    Attributes:
+        code: ``ddns_credential_refused``, ``ddns_provider_unreachable`` or
+            ``ddns_record_refused``; the panel does the wording.
+        detail: The provider's own words, or the hub's for a record it will
+            not write.
+    """
+
+    def __init__(self, code: str, detail: str):
+        super().__init__(f"{code}: {detail}")
+        self.code = code
+        self.detail = detail
+
+
 class NetworkApplyError(RuntimeError):
     """Raised when a network apply ran every step and some of them failed.
 

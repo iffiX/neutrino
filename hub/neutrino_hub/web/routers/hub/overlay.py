@@ -12,6 +12,8 @@ import subprocess
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from neutrino_hub.modules.ddns.config import DdnsConfig, read_ddns, write_ddns
+from neutrino_hub.modules.ddns.constants import DDNS, DDNS_STATE_UPDATED, DDNS_TITLE
 from neutrino_hub.modules.frp.config import FrpConfig, read_frp, write_frp
 from neutrino_hub.modules.frp.constants import (
     FRP_CODE_FRPC_MISSING,
@@ -180,6 +182,7 @@ async def update_choice(
         _refuse_overlap(network)
     relay = _relay_switched(request)
     direct = _direct_switched(request)
+    ddns = _ddns_switched(request)
     frp = _frp_switched(request)
     switched_on = [key for key, switch in _all_switches(request) if switch.is_enabled]
     if switched_on:
@@ -197,6 +200,8 @@ async def update_choice(
         write_relay(relay)
     if direct is not None:
         write_direct(direct)
+    if ddns is not None:
+        write_ddns(ddns)
     for config in frp:
         write_frp(config)
     try:
@@ -211,6 +216,9 @@ async def update_choice(
         raise _bad_gateway(
             "overlay_switch_failed", detail=command_failure_text(error)
         ) from error
+    finally:
+        if ddns is not None:
+            runtime.ddns_updater.wake()
     return _view(runtime)
 
 
@@ -291,6 +299,24 @@ def _direct_switched(request: OverlayChoiceRequest) -> "OverlayDirectConfig | No
         return None
     direct.is_enabled = request.direct.is_enabled
     return direct
+
+
+def _ddns_switched(request: OverlayChoiceRequest) -> "DdnsConfig | None":
+    """The stored DDNS settings with the request's switch, when it moves them.
+
+    Args:
+        request: The switches.
+
+    Returns:
+        The settings to store, None when the request leaves DDNS as it is.
+    """
+    if request.ddns is None:
+        return None
+    config = read_ddns()
+    if request.ddns.is_enabled == config.is_enabled:
+        return None
+    config.is_enabled = request.ddns.is_enabled
+    return config
 
 
 def _frp_switched(request: OverlayChoiceRequest) -> list:
@@ -411,7 +437,7 @@ def _kind_rows(runtime: PanelRuntime) -> list:
 
     Returns:
         The :class:`OverlayKindView` rows: the engines' in the engine table's
-        order, then the relay's, Direct's, SakuraFrp's and OpenFrp's.
+        order, then the relay's, Direct's, DDNS's, SakuraFrp's and OpenFrp's.
     """
     network = runtime.network()
     enabled = {overlay.provider for overlay in network.enabled_overlays}
@@ -437,6 +463,7 @@ def _kind_rows(runtime: PanelRuntime) -> list:
     return kinds + [
         _relay_kind(runtime),
         _direct_kind(runtime),
+        _ddns_kind(runtime),
         *(_frp_kind(runtime, vendor) for vendor in FRP_VENDORS),
     ]
 
@@ -462,6 +489,33 @@ def _direct_kind(runtime: PanelRuntime) -> OverlayKindView:
         is_active=direct.is_enabled,
         client_count=(
             _reached_count(runtime, SERVICES_REACHED_DIRECT) if direct.is_enabled else 0
+        ),
+    )
+
+
+def _ddns_kind(runtime: PanelRuntime) -> OverlayKindView:
+    """DDNS's row, after Direct's.
+
+    Args:
+        runtime: The shared runtime, for where the records stand and how
+            each client reached the hub.
+
+    Returns:
+        The row: always installed, active while its state is ``updated``,
+        and counting the online clients whose ``reached_through`` is
+        ``direct``.
+    """
+    config = read_ddns()
+    return OverlayKindView(
+        key=DDNS,
+        title=DDNS_TITLE,
+        is_enabled=config.is_enabled,
+        is_integrated=True,
+        is_supported=True,
+        is_installed=True,
+        is_active=runtime.ddns_updater.view()["state"] == DDNS_STATE_UPDATED,
+        client_count=(
+            _reached_count(runtime, SERVICES_REACHED_DIRECT) if config.is_enabled else 0
         ),
     )
 

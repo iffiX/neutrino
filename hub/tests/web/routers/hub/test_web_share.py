@@ -205,6 +205,7 @@ def api(monkeypatch, tmp_path):
         lambda runtime: ["tcp://192.168.100.1:8443", "tcp://frp.example:31234"],
     )
     monkeypatch.setattr(web_share_access, "_direct_url", lambda: "")
+    monkeypatch.setattr(web_share_access, "ddns_url", lambda: "")
     monkeypatch.setattr(
         web_share_access,
         "frp_url",
@@ -532,6 +533,22 @@ def test_an_expired_share_leaves_the_list_before_the_sweep(api):
 
     assert [view["id"] for view in before] == [share_id]
     assert after == []
+
+
+def test_the_link_names_ddns_after_direct_and_before_the_relay(api, monkeypatch):
+    _, runtime = api
+    urls = ["tcp://192.168.100.1:8443", "tcp://home.example.com:9443"]
+    urls.append("tcp://relay.example:20022")
+    monkeypatch.setattr(web_share_access, "channel_urls", lambda given: list(urls))
+    monkeypatch.setattr(web_share_access, "frp_url", lambda vendor: "")
+    monkeypatch.setattr(
+        web_share_access, "relay_url", lambda: "tcp://relay.example:20022"
+    )
+    monkeypatch.setattr(
+        web_share_access, "ddns_url", lambda: "tcp://home.example.com:9443"
+    )
+
+    assert web_share_access.share_address(runtime)[1] == 9443
 
 
 def test_the_link_names_direct_first_then_the_frp_vendors_then_the_relay(

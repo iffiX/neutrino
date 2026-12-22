@@ -30,9 +30,10 @@ PREFIXES = (
 )
 SEGMENT_PATTERN = re.compile(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$")
 # Singular nouns that end in an ``s``; every other ``s`` ending is a plural.
-# ``terms`` names one document, a publisher's license terms.
+# ``terms`` names one document, a publisher's license terms; ``ddns`` one way
+# in, dynamic DNS.
 SINGULAR_S_NOUNS = frozenset(
-    {"status", "access", "address", "process", "dns", "https", "terms"}
+    {"status", "access", "address", "process", "dns", "ddns", "https", "terms"}
 )
 # Reads whose last segment is a word of the verb table used as a noun, each
 # a row of protocol.md's route tables.
@@ -93,6 +94,7 @@ class StubRuntime:
             "sakurafrp": StubExitController(),
             "openfrp": StubExitController(),
         }
+        self.ddns_updater = StubExitController()
 
     def publish_ai_usage(self) -> None:
         return None

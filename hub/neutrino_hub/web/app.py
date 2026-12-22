@@ -70,6 +70,7 @@ from neutrino_hub.web.routers.hub import (
     display,
     network,
     overlay,
+    overlay_ddns,
     overlay_direct,
     overlay_easytier,
     overlay_netbird,
@@ -91,6 +92,7 @@ API_ROUTERS = (
     network.router,
     overlay.router,
     overlay_direct.router,
+    overlay_ddns.router,
     overlay_easytier.router,
     overlay_relay.router,
     overlay_sakurafrp.router,
@@ -381,6 +383,7 @@ def _start_samplers() -> None:
     runtime.relay_monitor.start()
     for monitor in runtime.frp_monitors.values():
         monitor.start()
+    runtime.ddns_updater.start()
 
 
 def stop_samplers() -> None:

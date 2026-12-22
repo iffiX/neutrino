@@ -39,6 +39,13 @@ class StubRuntime:
         self.calls.append("converge")
         return "applied"
 
+    @property
+    def ddns_updater(self):
+        return self
+
+    def wake(self) -> None:
+        self.calls.append("ddns")
+
 
 def sampler(monkeypatch) -> tuple:
     runtime = StubRuntime()
@@ -74,6 +81,7 @@ def test_a_set_that_moved_converges_once(monkeypatch):
 
     assert watcher.sample_once() is True
     assert runtime.calls.count("converge") == 1
+    assert runtime.calls.count("ddns") == 1
     assert watcher.sample_once() is False
     assert runtime.calls.count("converge") == 1
 

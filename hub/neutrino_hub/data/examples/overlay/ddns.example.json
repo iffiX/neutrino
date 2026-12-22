@@ -1,0 +1,30 @@
+{
+  "_comment": "DDNS, a way in: the hub keeps one name's A and AAAA records at the person's DNS host on its public addresses, and clients reach the agent port at that name. The Access page writes this file.",
+
+  "_comment_is_enabled": "Whether DDNS is on, written by the Access page's switch. While it is on the agent port is open as Direct opens it.",
+  "is_enabled": false,
+
+  "_comment_provider": "The DNS host: cloudflare, aliyun or dnspod.",
+  "provider": "cloudflare",
+
+  "_comment_key_id": "Aliyun's AccessKey ID or DNSPod's SecretId; empty for Cloudflare and while no credential is stored.",
+  "key_id": "",
+
+  "_comment_secret": "Cloudflare's API token, Aliyun's AccessKey Secret or DNSPod's SecretKey, sealed under the vault's data key; empty for none.",
+  "secret": {},
+
+  "_comment_zone": "The domain the records sit in, one the credential lists; empty for none.",
+  "zone": "",
+
+  "_comment_subdomain": "The name under the domain; @ names the domain itself. Only the A and AAAA records at this one name are written.",
+  "subdomain": "",
+
+  "_comment_public_port": "The port clients reach at the name: the port the router forwards to the agent port.",
+  "public_port": 8443,
+
+  "_comment_is_ipv4_enabled": "Whether the A record is written, with the public IPv4 address a lookup service names.",
+  "is_ipv4_enabled": true,
+
+  "_comment_is_ipv6_enabled": "Whether the AAAA record is written, with the first global, stable IPv6 address an enabled interface holds.",
+  "is_ipv6_enabled": false
+}

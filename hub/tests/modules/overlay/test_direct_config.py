@@ -9,6 +9,7 @@ import json
 
 import pytest
 
+from neutrino_hub.modules.ddns.config import DdnsConfig, write_ddns
 from neutrino_hub.modules.overlay.direct_config import (
     OverlayDirectConfig,
     direct_agent_port,
@@ -62,6 +63,17 @@ def test_the_port_direct_opens_is_the_agent_port_while_it_is_on(config_dir):
 
     assert direct_agent_port() is None
     write_direct(OverlayDirectConfig(is_enabled=True))
+    assert direct_agent_port() == 9443
+
+
+def test_ddns_on_opens_the_same_port(config_dir):
+    (config_dir / "web").mkdir()
+    (config_dir / "web/settings.json").write_text(
+        json.dumps({"agent_listen_port": 9443})
+    )
+
+    write_ddns(DdnsConfig(is_enabled=True))
+
     assert direct_agent_port() == 9443
 
 

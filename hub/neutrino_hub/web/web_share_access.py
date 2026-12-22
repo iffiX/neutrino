@@ -61,6 +61,7 @@ from neutrino_hub.utils.monotonic_wait import MonotonicEvent
 from neutrino_hub.web.channel_addresses import (
     channel_url,
     channel_urls,
+    ddns_url,
     frp_url,
     relay_url,
 )
@@ -349,8 +350,9 @@ def share_site(site: str) -> str:
 def share_public_url(runtime) -> str:
     """The public address a new share's link names.
 
-    The first public address in ``urls`` order: Direct's, then SakuraFrp's,
-    OpenFrp's and the relay's, each while it is a member of ``urls``. A LAN
+    The first public address in ``urls`` order: Direct's, then DDNS's,
+    SakuraFrp's, OpenFrp's and the relay's, each while it is a member of
+    ``urls``. A LAN
     or overlay address is never one (transport.md, "The links").
 
     Args:
@@ -360,7 +362,11 @@ def share_public_url(runtime) -> str:
         The address's base URL; empty when the hub has no public address.
     """
     urls = channel_urls(runtime)
-    publics = [_direct_url(), *(frp_url(vendor) for vendor in FRP_VENDORS)]
+    publics = [
+        _direct_url(),
+        ddns_url(),
+        *(frp_url(vendor) for vendor in FRP_VENDORS),
+    ]
     publics.append(relay_url())
     return next((url for url in publics if url and url in urls), "")
 

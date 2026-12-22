@@ -49,6 +49,7 @@ from neutrino_hub.modules.xray.constants import (
 from neutrino_hub.modules.xray.node_config import XrayNodeConfig
 from neutrino_hub.platforms.constants import PLATFORM_OS_LINUX, PLATFORM_OS_WINDOWS
 from neutrino_hub.platforms.detect import hub_os
+from neutrino_hub.utils.tls_trust import public_ssl_context
 
 # One plain query for A records, answered by the direct resolver.
 RESOLVE_TIMEOUT_S = 3.0
@@ -241,6 +242,64 @@ class XrayNodeProbe:
         if not _is_status_ok(status):
             return None
         return int((time.monotonic() - started_at) * 1000)
+
+    def fetch_text(self, url: str, *, limit_bytes: int) -> str:
+        """Fetch one URL's body straight out the uplink, past xray, its TLS
+        verified.
+
+        Args:
+            url: An ``http`` or ``https`` URL.
+            limit_bytes: The most of the answer read.
+
+        Returns:
+            The body, decoded as UTF-8 with undecodable bytes replaced.
+
+        Raises:
+            ConnectionError: If the name does not resolve, nothing answers,
+                or the answer is not a status the probe counts as success.
+        """
+        try:
+            host, port, path, is_tls = _split_url(url)
+        except ValueError as error:
+            raise ConnectionError(str(error)) from error
+        egress_index = self._egress_index()
+        address = self._resolved(host, egress_index=egress_index)
+        if address is None:
+            raise ConnectionError(f"{host} did not resolve")
+        deadline = time.monotonic() + self._timeout_s
+        try:
+            connection = _direct_connection(
+                address, port, timeout_s=self._timeout_s, egress_index=egress_index
+            )
+        except OSError as error:
+            raise ConnectionError(f"{host}: {error}") from error
+        stream = connection
+        try:
+            if is_tls:
+                stream = public_ssl_context().wrap_socket(
+                    connection, server_hostname=host
+                )
+            request = (
+                f"GET {path} HTTP/1.0\r\nHost: {host}\r\n"
+                f"User-Agent: {PROBE_USER_AGENT}\r\n\r\n"
+            ).encode("ascii")
+            _send(stream, request, deadline=deadline)
+            answer = b""
+            while len(answer) < limit_bytes:
+                stream.settimeout(_remaining(deadline))
+                piece = stream.recv(limit_bytes - len(answer))
+                if not piece:
+                    break
+                answer += piece
+        except OSError as error:
+            raise ConnectionError(f"{host}: {error}") from error
+        finally:
+            stream.close()
+            connection.close()
+        head, _, body = answer.partition(b"\r\n\r\n")
+        if not _is_status_ok(_status_code(head.split(b"\r\n", 1)[0].strip())):
+            raise ConnectionError(f"{host} answered {head[:40]!r}")
+        return body.decode("utf-8", errors="replace")
 
     def _egress_index(self) -> int:
         """The uplink's interface index the direct sockets are bound to; 0 for none."""

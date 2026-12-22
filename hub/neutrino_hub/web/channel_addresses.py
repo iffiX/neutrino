@@ -10,6 +10,7 @@ import ipaddress
 
 from fastapi import HTTPException, status
 
+from neutrino_hub.modules.ddns.config import read_ddns
 from neutrino_hub.modules.frp.config import read_frp
 from neutrino_hub.modules.frp.constants import FRP_VENDORS
 from neutrino_hub.modules.overlay.constants import (
@@ -51,15 +52,16 @@ def channel_urls(runtime) -> list[str]:
         Base ``https`` URLs: one per host :func:`channel_hosts` returns, in
         its order, every enabled interface's and the stable IPv6 addresses
         among them while Direct is on; then the public address the person
-        stated for Direct, while it is on; then SakuraFrp's and OpenFrp's
-        public addresses, each while it is on with a tunnel picked; and last
+        stated for Direct, while it is on; then DDNS's name, while it is on
+        and configured; then SakuraFrp's and OpenFrp's public addresses, each
+        while it is on with a tunnel picked; and last
         the relay's address while it is on and configured. An IPv6 address
         is written in brackets. Each address is listed once, however it was
         spelled.
     """
     direct = _stored_direct()
     urls = _own_urls(runtime, direct, is_direct=direct.is_enabled)
-    for url in [*(frp_url(vendor) for vendor in FRP_VENDORS), relay_url()]:
+    for url in [ddns_url(), *(frp_url(vendor) for vendor in FRP_VENDORS), relay_url()]:
         if url and url not in urls:
             urls.append(url)
     return urls
@@ -190,6 +192,16 @@ def relay_url() -> str:
     if not config.is_enabled or not is_relay_configured(config):
         return ""
     return config.url
+
+
+def ddns_url() -> str:
+    """DDNS's address while it is on and configured.
+
+    Returns:
+        ``tcp://<name>:<public-port>``; empty otherwise.
+    """
+    config = read_ddns()
+    return config.url if config.is_enabled else ""
 
 
 def frp_url(vendor: str) -> str:

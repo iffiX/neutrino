@@ -10,6 +10,7 @@ import ipaddress
 import re
 from dataclasses import asdict, dataclass
 
+from neutrino_hub.modules.ddns.config import read_ddns
 from neutrino_hub.modules.firewall.constants import (
     FIREWALL_PANEL_SETTINGS_FILE,
     FIREWALL_SETTING_AGENT_PORT,
@@ -126,14 +127,15 @@ def write_direct(config: OverlayDirectConfig) -> None:
 
 
 def direct_agent_port() -> "int | None":
-    """The port Direct opens, while it is on.
+    """The port Direct and DDNS open, while either is on.
 
     Returns:
-        The agent channel's port from the panel's settings while Direct is on;
-        None while it is off, its file does not read, or the box is not set up.
+        The agent channel's port from the panel's settings while Direct or
+        DDNS is on; None while both are off, Direct's file does not read, or
+        the box is not set up.
     """
     try:
-        if not read_direct().is_enabled:
+        if not (read_direct().is_enabled or read_ddns().is_enabled):
             return None
         settings = read_config(FIREWALL_PANEL_SETTINGS_FILE)
         return int(

@@ -77,6 +77,7 @@ class StubRuntime:
             "sakurafrp": StubRelayMonitor(),
             "openfrp": StubRelayMonitor(),
         }
+        self.ddns_updater = StubRelayMonitor()
 
     def publish_ai_usage(self) -> None:
         return None

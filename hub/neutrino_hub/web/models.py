@@ -3328,6 +3328,7 @@ class OverlayChoiceRequest(BaseModel):
     easytier: OverlayEngineSwitch | None = None
     relay: OverlayEngineSwitch | None = None
     direct: OverlayEngineSwitch | None = None
+    ddns: OverlayEngineSwitch | None = None
     sakurafrp: OverlayEngineSwitch | None = None
     openfrp: OverlayEngineSwitch | None = None
 
@@ -3351,6 +3352,55 @@ class DirectSetRequest(BaseModel):
 
     public_host: str
     public_port: int
+
+
+class DdnsView(BaseModel):
+    """DDNS: its settings, the domains the credential lists, and where the
+    records stand."""
+
+    is_enabled: bool
+    provider: Literal["cloudflare", "aliyun", "dnspod"]
+    # The domains the stored credential lists; empty without one or while
+    # the provider refuses it the list.
+    zones: list[str] = Field(default_factory=list)
+    is_zone_list_refused: bool = False
+    zone: str = ""
+    # The name under the domain; ``@`` names the domain itself.
+    subdomain: str = ""
+    public_port: int
+    is_ipv4_enabled: bool
+    is_ipv6_enabled: bool
+    # Aliyun's AccessKey ID or DNSPod's SecretId; empty for Cloudflare.
+    key_id: str = ""
+    has_secret: bool = False
+    # The address DDNS adds to ``urls``; empty while not configured.
+    url: str = ""
+    state: str
+    # The addresses the A and AAAA records hold, as the last update left them.
+    ipv4: str = ""
+    ipv6: str = ""
+    # The last good update's time in ISO 8601; empty before the first.
+    updated_at: str = ""
+    last_error: str = ""
+
+
+class DdnsSetRequest(BaseModel):
+    """DDNS's settings; an empty ``secret`` keeps the stored one."""
+
+    provider: Literal["cloudflare", "aliyun", "dnspod"]
+    zone: str = ""
+    subdomain: str = ""
+    public_port: int
+    is_ipv4_enabled: bool
+    is_ipv6_enabled: bool
+    key_id: str = ""
+    secret: str = ""
+
+
+class DdnsSecretSetRequest(BaseModel):
+    """A secret in place of the stored one; empty forgets the whole credential."""
+
+    secret: str
 
 
 class RelayView(BaseModel):

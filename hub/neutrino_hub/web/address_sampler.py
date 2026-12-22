@@ -11,7 +11,8 @@ bringing its network up, or an engine's unit started under a new cgroup, or
 when the network's resolvers moved, so dnsmasq and xray follow an uplink's
 lease; and it checks the routes the overlays installed and measures the
 relayed overlay peers an engine gives no latency for. After each read it issues the panel's
-certificate again when the names in it are no longer the set.
+certificate again when the names in it are no longer the set, and a moved
+set wakes DDNS's update.
 """
 
 import logging
@@ -76,6 +77,7 @@ class PanelAddressSampler:
             return False
         self._urls = urls
         LOGGER.info("channel addresses moved: %s", ", ".join(urls))
+        self._runtime.ddns_updater.wake()
         if not is_converged:
             self._runtime.converge_network_blocking()
         return True

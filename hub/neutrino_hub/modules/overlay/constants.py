@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from neutrino_hub.modules.ddns.constants import DDNS
 from neutrino_hub.modules.frp.constants import FRP_OPENFRP, FRP_SAKURAFRP
 from neutrino_hub.modules.netbird.constants import NETBIRD_UNIT
 
@@ -236,6 +237,7 @@ OVERLAY_ACCESS_KINDS = (
     OVERLAY_EASYTIER,
     OVERLAY_RELAY,
     OVERLAY_DIRECT,
+    DDNS,
     FRP_SAKURAFRP,
     FRP_OPENFRP,
 )

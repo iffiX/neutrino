@@ -9,6 +9,8 @@ first write stores it. Nothing here touches the system.
 
 from dataclasses import dataclass, field
 
+from neutrino_hub.modules.ddns.config import read_ddns
+from neutrino_hub.modules.ddns.constants import DDNS
 from neutrino_hub.modules.easytier.ops import read_stored as read_easytier
 from neutrino_hub.modules.frp.config import read_frp
 from neutrino_hub.modules.frp.constants import FRP_VENDORS
@@ -130,6 +132,7 @@ def derived_access(network: RouterNetworkConfig) -> OverlayAccessConfig:
         OVERLAY_EASYTIER: OVERLAY_EASYTIER in enabled or _has_easytier_settings(),
         OVERLAY_RELAY: _has_relay_settings(),
         OVERLAY_DIRECT: _has_direct_settings(),
+        DDNS: _has_ddns_settings(),
     }
     for vendor in FRP_VENDORS:
         frp = read_frp(vendor)
@@ -174,3 +177,9 @@ def _has_direct_settings() -> bool:
     except ValueError:
         return False
     return direct.is_enabled or bool(direct.public_host)
+
+
+def _has_ddns_settings() -> bool:
+    """Whether DDNS is on or has a credential or a domain stored."""
+    ddns = read_ddns()
+    return ddns.is_enabled or ddns.has_secret or bool(ddns.zone)
