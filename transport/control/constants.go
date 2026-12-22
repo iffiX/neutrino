@@ -44,6 +44,7 @@ const (
 	PathDirect     = "direct"
 	PathNetbird    = "netbird"
 	PathEasytier   = "easytier"
+	PathTailscale  = "tailscale"
 	PathSshRelay   = "ssh_relay"
 	PathFrps       = "frps"
 	PathSakuraFrp  = "sakurafrp"
