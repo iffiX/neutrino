@@ -502,8 +502,9 @@ reads them each time its overlay poll looks at the networks.
 
 | Engine | What holds the address | Linux | macOS | Windows |
 | --- | --- | --- | --- | --- |
-| NetBird | the WireGuard interface, the account's network as its prefix (a /16 in 100.64.0.0/10) | `wt0` | `utun100` | `wt0` |
-| EasyTier | the TUN device, the network's prefix (a /24 by default) | `easytier` on a hub, `tun0` or the name the person gave elsewhere | `utunN` | the name the person gave, `et_...` by default |
+| NetBird | the WireGuard interface, the account's network as its prefix (a /16 in 100.64.0.0/10) | `wt0`, the client's own `nbclient0` | `utun100`, the client's own `utun109` | `wt0`, the client's own `nbclient0` |
+| EasyTier | the TUN device, the network's prefix (a /24 by default) | `easytier` on a hub, a name EasyTier picks elsewhere | a `utunN` EasyTier picks | `easytier` on a hub, a name EasyTier picks elsewhere |
+| Tailscale, never read as an engine of the hub's | one address with the prefix /32 in 100.64.0.0/10 | `tailscale0` | a `utunN` | `Tailscale` |
 
 | Rule | Reason |
 | --- | --- |
