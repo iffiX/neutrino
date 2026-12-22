@@ -44,9 +44,11 @@ from neutrino_hub.utils.subprocess_run import command_failure_text
 from neutrino_hub.web.channel_overlay import easytier_join_host
 from neutrino_hub.web.dependencies import get_runtime, require_session
 from neutrino_hub.web.models import (
+    EasyTierConfigServerSetRequest,
     EasyTierInstanceView,
     EasyTierNodeView,
     EasyTierPeerView,
+    EasyTierSecretSetRequest,
     EasyTierSecretView,
     EasyTierSettingsRequest,
     EasyTierSuggestedNetwork,
@@ -139,9 +141,7 @@ async def update_settings(
             raise _bad_request("easytier_network_invalid", cidr=cidr) from error
     if is_manual and request.address:
         _refuse_overlap(runtime, request.address)
-    config_server = (
-        None if request.config_server is None else request.config_server.strip()
-    )
+    config_server = request.config_server.strip()
     if config_server:
         try:
             validate_config_server(config_server)
@@ -150,8 +150,6 @@ async def update_settings(
     config.mode = request.mode
     if config_server:
         config.set_config_server(config_server)
-    elif config_server is not None:
-        config.clear_config_server()
     config.is_secure_mode = request.is_secure_mode
     config.network_name = request.network_name
     config.address = request.address
@@ -160,6 +158,65 @@ async def update_settings(
         config.set_secret(request.network_secret)
     config.peers = peers
     config.exported_networks = networks
+    return await _store(runtime, config)
+
+
+@router.post("/easytier/secret/set", response_model=EasyTierView)
+async def update_secret(
+    request: EasyTierSecretSetRequest, runtime: PanelRuntime = Depends(get_runtime)
+) -> EasyTierView:
+    """Replace or forget the network secret, and converge on it.
+
+    Args:
+        request: The new secret; empty forgets it, which in manual mode
+            leaves no network to run and stops EasyTier.
+        runtime: The shared runtime.
+
+    Returns:
+        The state afterwards.
+
+    Raises:
+        HTTPException: 502 when the converge step that follows fails.
+        VaultLockedError: If there is no data key to seal the secret under.
+    """
+    config = _config()
+    if request.network_secret:
+        config.set_secret(request.network_secret)
+    else:
+        config.clear_secret()
+    return await _store(runtime, config)
+
+
+@router.post("/easytier/config_server/set", response_model=EasyTierView)
+async def update_config_server(
+    request: EasyTierConfigServerSetRequest,
+    runtime: PanelRuntime = Depends(get_runtime),
+) -> EasyTierView:
+    """Replace or forget the console address, and converge on it.
+
+    Args:
+        request: The new address with its token; empty forgets it, which in
+            console mode leaves no network to run and stops EasyTier.
+        runtime: The shared runtime.
+
+    Returns:
+        The state afterwards.
+
+    Raises:
+        HTTPException: 400 ``easytier_config_server_invalid`` for a value
+            that is not a console address; 502 when the converge step that
+            follows fails.
+        VaultLockedError: If there is no data key to seal the address under.
+    """
+    config = _config()
+    address = request.config_server.strip()
+    if address:
+        try:
+            config.set_config_server(address)
+        except ValueError as error:
+            raise _bad_request("easytier_config_server_invalid") from error
+    else:
+        config.clear_config_server()
     return await _store(runtime, config)
 
 

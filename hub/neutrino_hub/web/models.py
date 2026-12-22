@@ -3233,9 +3233,8 @@ class EasyTierSettingsRequest(BaseModel):
 
     # `manual` or `console`.
     mode: str
-    # The console address with its token; None keeps the stored one and
-    # empty forgets it.
-    config_server: str | None = Field(default=None, max_length=512)
+    # The console address with its token; empty keeps the stored one.
+    config_server: str = Field(default="", max_length=512)
     is_secure_mode: bool = False
     network_name: str = Field(default="", max_length=64)
     # Empty keeps the secret already stored, so a form that never showed it
@@ -3253,6 +3252,18 @@ class EasyTierSuggestionView(BaseModel):
     network_name: str
     network_secret: str
     address: str
+
+
+class EasyTierSecretSetRequest(BaseModel):
+    """The network secret, replaced; empty forgets it."""
+
+    network_secret: str = Field(max_length=512)
+
+
+class EasyTierConfigServerSetRequest(BaseModel):
+    """The console address with its token, replaced; empty forgets it."""
+
+    config_server: str = Field(max_length=512)
 
 
 class EasyTierSecretView(BaseModel):

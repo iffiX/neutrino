@@ -151,7 +151,7 @@ def settings(**changes) -> dict:
     """A whole settings body in manual mode, with some fields changed."""
     body = {
         "mode": "manual",
-        "config_server": None,
+        "config_server": "",
         "is_secure_mode": False,
         "network_name": "neutrino-1234",
         "network_secret": "a-network-secret",
@@ -500,7 +500,7 @@ def test_no_console_address_keeps_the_kept_one(box):
     assert payload["is_secure_mode"] is True
 
 
-def test_an_empty_console_address_forgets_the_kept_one(box):
+def test_an_empty_console_address_keeps_the_kept_one(box):
     client, _ = box
     client.post("/api/hub/overlay/easytier/set", json=console(config_server=CONSOLE))
 
@@ -508,7 +508,77 @@ def test_an_empty_console_address_forgets_the_kept_one(box):
         "/api/hub/overlay/easytier/set", json=console(config_server="")
     ).json()
 
+    assert payload["has_config_server"] is True
+
+
+def test_forgetting_the_console_address_converges_at_once(box):
+    client, runtime = box
+    client.post("/api/hub/overlay/easytier/set", json=console(config_server=CONSOLE))
+
+    payload = client.post(
+        "/api/hub/overlay/easytier/config_server/set", json={"config_server": ""}
+    ).json()
+
     assert payload["has_config_server"] is False
+    assert read_stored().is_configured is False
+    assert len(runtime.converged) == 2
+
+
+def test_replacing_the_console_address_keeps_it_sealed(box):
+    client, _ = box
+
+    payload = client.post(
+        "/api/hub/overlay/easytier/config_server/set",
+        json={"config_server": CONSOLE},
+    ).json()
+
+    assert payload["has_config_server"] is True
+    assert "etk_example" not in str(payload)
+    assert read_stored().config_server() == CONSOLE
+
+
+def test_a_replaced_console_address_that_is_not_one_is_refused(box):
+    client, runtime = box
+
+    response = client.post(
+        "/api/hub/overlay/easytier/config_server/set",
+        json={"config_server": "http://example.com/etk secret"},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == {
+        "code": "easytier_config_server_invalid",
+        "params": {},
+    }
+    assert runtime.converged == []
+
+
+def test_forgetting_the_secret_leaves_no_network_and_converges(box):
+    client, runtime = box
+    a_network(client)
+
+    payload = client.post(
+        "/api/hub/overlay/easytier/secret/set", json={"network_secret": ""}
+    ).json()
+
+    assert payload["is_secret_set"] is False
+    assert payload["node"] is None
+    assert read_stored().network_name == "neutrino-1234"
+    assert len(runtime.converged) == 2
+
+
+def test_replacing_the_secret_stores_it_sealed(box):
+    client, _ = box
+    a_network(client)
+
+    payload = client.post(
+        "/api/hub/overlay/easytier/secret/set",
+        json={"network_secret": "another-secret"},
+    ).json()
+
+    assert payload["is_secret_set"] is True
+    assert "another-secret" not in str(payload)
+    assert read_stored().secret() == "another-secret"
 
 
 def test_a_console_address_that_is_not_one_is_refused_without_echoing_it(box):

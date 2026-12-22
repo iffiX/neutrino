@@ -164,6 +164,10 @@ class EasyTierConfig:
             raise ValueError("a network secret cannot be empty")
         self.secret_sealed = seal_bytes(secret.encode(), EASYTIER_SECRET_AAD)
 
+    def clear_secret(self) -> None:
+        """Forget the network secret."""
+        self.secret_sealed = {}
+
     @classmethod
     def from_dict(cls, data: dict) -> "EasyTierConfig":
         """Parse the stored file.
