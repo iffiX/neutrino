@@ -55,7 +55,7 @@ class OverlayRoutesTest {
     }
 
     @Test
-    fun aSubnetRouteOverlappingThePhonesNetworkIsSkippedUntilThePhoneMoves() {
+    fun aRouteOnThePhonesNetworkWaitsTillItMoves() {
         val own = OverlayRoutes.ownNetworks("100.72.139.145", 16, "netbird")
         val routes = listOf("192.168.1.0/24", "192.168.0.0/16", "192.168.1.128/25", "192.168.2.0/24")
         assertEquals(
