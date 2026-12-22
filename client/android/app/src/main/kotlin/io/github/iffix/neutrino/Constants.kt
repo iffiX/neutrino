@@ -292,6 +292,15 @@ const val OVERLAY_PROVIDER_NETBIRD = "netbird"
 /** EasyTier's provider name in an overlay object. */
 const val OVERLAY_PROVIDER_EASYTIER = "easytier"
 
+/** Tailscale's provider name in an overlay object. */
+const val OVERLAY_PROVIDER_TAILSCALE = "tailscale"
+
+/** Tailscale's engine program in the app's native library directory. */
+const val OVERLAY_TAILSCALE_PROGRAM = "libtailscale.so"
+
+/** The socket Tailscale's engine listens on, in the app's cache. */
+const val OVERLAY_TAILSCALE_SOCKET = "tailscale.sock"
+
 /** EasyTier with the network named in the overlay object. */
 const val OVERLAY_EASYTIER_MODE_MANUAL = "manual"
 
