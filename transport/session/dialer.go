@@ -47,17 +47,35 @@ type DialResult struct {
 	HandshakeTime time.Duration
 }
 
-// ParseAddress reads tcp://host:port as host:port. It returns
-// ErrSchemeUnknown for another scheme; an address with no scheme is taken
+// addressDialer opens the byte stream to the rest of an address.
+type addressDialer func(ctx context.Context, target string) (net.Conn, error)
+
+// addressDialers is each scheme a peer dials, with its dialer.
+var addressDialers = map[string]addressDialer{
+	AddressScheme:    dialTCP,
+	CloudflareScheme: dialCloudflare,
+}
+
+// ParseAddress reads an address as the rest after its scheme: tcp://host:port
+// as host:port, cf://host as host. It returns ErrSchemeUnknown for another
+// scheme or a cf:// address with no host; an address with no scheme is taken
 // as host:port.
 func ParseAddress(address string) (string, error) {
-	if strings.HasPrefix(address, AddressScheme) {
-		return address[len(AddressScheme):], nil
+	_, target, err := splitAddress(address)
+	return target, err
+}
+
+// splitAddress reads an address as its scheme's dialer and the rest.
+func splitAddress(address string) (addressDialer, string, error) {
+	scheme, rest, ok := strings.Cut(address, "://")
+	if !ok {
+		return dialTCP, address, nil
 	}
-	if scheme, _, ok := strings.Cut(address, "://"); ok {
-		return "", fmt.Errorf("%w: %s", ErrSchemeUnknown, scheme)
+	dial, isKnown := addressDialers[scheme+"://"]
+	if !isKnown || rest == "" || strings.ContainsAny(rest, "/?#@") {
+		return nil, "", fmt.Errorf("%w: %s", ErrSchemeUnknown, scheme)
 	}
-	return address, nil
+	return dial, rest, nil
 }
 
 // Dial connects to address, knocks and runs the handshake, knocking again
@@ -67,7 +85,7 @@ func ParseAddress(address string) (string, error) {
 // dial, and the connection's own error otherwise, context.DeadlineExceeded
 // and context.Canceled among them.
 func Dial(ctx context.Context, address string, options DialOptions) (*DialResult, error) {
-	hostPort, err := ParseAddress(address)
+	dial, target, err := splitAddress(address)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +97,7 @@ func Dial(ctx context.Context, address string, options DialOptions) (*DialResult
 	defer cancel()
 	var cookie []byte
 	for attempt := 0; attempt < 2; attempt++ {
-		result, newCookie, err := dialOnce(ctx, hostPort, options, cookie)
+		result, newCookie, err := dialOnce(ctx, dial, target, options, cookie)
 		if err != nil {
 			return nil, err
 		}
@@ -91,18 +109,17 @@ func Dial(ctx context.Context, address string, options DialOptions) (*DialResult
 	return nil, fmt.Errorf("dial %s: %w", address, ErrAnswerMalformed)
 }
 
-// dialOnce makes one connection and one knock. It returns the result, or
-// the cookie the hub answered with, or an error.
-func dialOnce(ctx context.Context, hostPort string, options DialOptions, cookie []byte) (*DialResult, []byte, error) {
+// dialOnce makes one connection to target with dial and one knock. It
+// returns the result, or the cookie the hub answered with, or an error.
+func dialOnce(ctx context.Context, dial addressDialer, target string, options DialOptions, cookie []byte) (*DialResult, []byte, error) {
 	knockTime := options.KnockTime
 	if knockTime == nil {
 		knockTime = func() int64 { return time.Now().UnixNano() }
 	}
 	started := time.Now()
-	var dialer net.Dialer
-	conn, err := dialer.DialContext(ctx, "tcp", hostPort)
+	conn, err := dial(ctx, target)
 	if err != nil {
-		return nil, nil, fmt.Errorf("dial %s: %w", hostPort, err)
+		return nil, nil, fmt.Errorf("dial %s: %w", target, err)
 	}
 	isDone := false
 	defer func() {
@@ -165,7 +182,7 @@ func dialOnce(ctx context.Context, hostPort string, options DialOptions, cookie 
 		return nil, nil, err
 	}
 	if !stop() {
-		return nil, nil, fmt.Errorf("handshake %s: %w", hostPort, ctx.Err())
+		return nil, nil, fmt.Errorf("handshake %s: %w", target, ctx.Err())
 	}
 	_ = conn.SetDeadline(time.Time{})
 	isDone = true

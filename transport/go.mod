@@ -4,6 +4,7 @@ go 1.27.3
 
 require (
 	github.com/flynn/noise v1.1.0
+	github.com/gorilla/websocket v1.5.3
 	github.com/libp2p/go-yamux/v4 v4.0.2
 	github.com/pion/datachannel v1.6.3
 	github.com/pion/dtls/v3 v3.1.15

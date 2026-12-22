@@ -358,10 +358,14 @@ func pathRank(path string) int {
 		return 2
 	case PathNetbird, PathEasytier:
 		return 3
-	case PathSshRelay, PathSakuraFrp, PathOpenFrp:
+	case PathSakuraFrp, PathOpenFrp:
 		return 4
+	case PathCloudflare:
+		return 5
+	case PathSshRelay:
+		return 6
 	}
-	return 5
+	return 7
 }
 
 // isBetter reports whether a round's winner takes the channel from the live

@@ -172,5 +172,15 @@ const (
 	ReasonUnreachable = "unreachable"
 )
 
-// AddressScheme is the one scheme every address carries.
-const AddressScheme = "tcp://"
+// The address schemes a peer dials, transport.md "The address schemes".
+const (
+	// AddressScheme is a TCP connection to host:port.
+	AddressScheme = "tcp://"
+	// CloudflareScheme is a WebSocket to a Cloudflare tunnel's hostname.
+	CloudflareScheme = "cf://"
+	// CloudflareWebSocketScheme is what a cf:// address is dialled as.
+	CloudflareWebSocketScheme = "wss://"
+	// CloudflareBufferBytes is the WebSocket's read and write buffer, one
+	// Noise message whole.
+	CloudflareBufferBytes = 64 * 1024
+)

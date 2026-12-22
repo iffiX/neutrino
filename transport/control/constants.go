@@ -40,13 +40,14 @@ const (
 
 // The paths a client's candidate names, best first.
 const (
-	PathLan       = "lan"
-	PathDirect    = "direct"
-	PathNetbird   = "netbird"
-	PathEasytier  = "easytier"
-	PathSshRelay  = "ssh_relay"
-	PathSakuraFrp = "sakurafrp"
-	PathOpenFrp   = "openfrp"
+	PathLan        = "lan"
+	PathDirect     = "direct"
+	PathNetbird    = "netbird"
+	PathEasytier   = "easytier"
+	PathSshRelay   = "ssh_relay"
+	PathSakuraFrp  = "sakurafrp"
+	PathOpenFrp    = "openfrp"
+	PathCloudflare = "cloudflare"
 )
 
 // The commands the Python sends.
