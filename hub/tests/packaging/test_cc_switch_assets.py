@@ -157,7 +157,7 @@ def test_the_release_files_are_the_archives_of_the_pinned_upstream_version():
 def test_the_recipe_covers_the_driver_and_the_build_script_whatever_line_ends(
     monkeypatch, tmp_path
 ):
-    source = tmp_path / "cc_switch_headless"
+    source = tmp_path / "third_party" / "cc_switch_headless"
     (source / "link").mkdir(parents=True)
     script = tmp_path / "packaging" / "build" / "build_cc_switch_headless.py"
     script.parent.mkdir(parents=True)

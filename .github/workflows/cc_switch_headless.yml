@@ -11,13 +11,13 @@ on:
   push:
     branches: [main]
     paths:
-      - "cc_switch_headless/**"
+      - "third_party/cc_switch_headless/**"
       - "packaging/build/build_cc_switch_headless.py"
       - "packaging/ci/check_cc_switch.py"
       - ".github/workflows/cc_switch_headless.yml"
   pull_request:
     paths:
-      - "cc_switch_headless/**"
+      - "third_party/cc_switch_headless/**"
       - "packaging/build/build_cc_switch_headless.py"
       - "packaging/ci/check_cc_switch.py"
       - ".github/workflows/cc_switch_headless.yml"

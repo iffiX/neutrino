@@ -7,7 +7,7 @@ provider, MCP and settings services, driven by arguments. It prints, then
 exits. It opens no window, no tray icon and no notification, and leaves no
 process running.
 
-`cc_switch_headless/` holds Neutrino's part of it: the driver, its tests and
+`third_party/cc_switch_headless/` holds Neutrino's part of it: the driver, its tests and
 the link step of the static Linux build.
 `packaging/build/build_cc_switch_headless.py` applies that part to a checkout
 of the pinned upstream tag and builds one target. What the client and the
@@ -86,7 +86,7 @@ the message and the code in brackets go to standard error.
 ## Where it is built
 
 ```text
-cc_switch_headless/
+third_party/cc_switch_headless/
   headless.rs        the driver, crate::headless
   headless_tests.rs  its unit tests, crate::headless::tests
   main.rs            the binary, src/bin/cc-switch-headless.rs
@@ -128,7 +128,7 @@ The changes it makes to the checkout:
 | macOS is one universal binary of `aarch64-apple-darwin` and `x86_64-apple-darwin`, built with `MACOSX_DEPLOYMENT_TARGET` 12.0 and joined by `lipo`. | The client's `.pkg` serves both machines from one file, and 12.0 is the desktop's own floor. |
 | Windows is built for `x86_64-pc-windows-msvc` on `windows-2025` and for `aarch64-pc-windows-msvc` on `windows-11-arm`, with LLVM's `libclang` for the arm64 build. The binary is a console program. | Upstream builds arm64 natively there; `rquickjs` generates its arm64 bindings with libclang. A console program prints to the terminal that started it. |
 | The build checks what it made: a Linux binary has no interpreter and no needed library; a macOS binary holds both machines at 12.0; a Windows binary is a console program; each prints its version. | A binary that links a system library, or opens a console of its own, fails the build. |
-| The version is `<upstream version>-<recipe>`, the recipe being eight hex digits of the SHA-256 over every file of `cc_switch_headless/` and the build script, with line endings as LF. | A change to Neutrino's part is a new version, so an agent fetches it again. Windows checks the files out with CRLF. |
+| The version is `<upstream version>-<recipe>`, the recipe being eight hex digits of the SHA-256 over every file of `third_party/cc_switch_headless/` and the build script, with line endings as LF. | A change to Neutrino's part is a new version, so an agent fetches it again. Windows checks the files out with CRLF. |
 
 ## Its tests
 
@@ -166,5 +166,5 @@ To pin a tag:
    `build_sources.py` takes the tag's archive from the same pin.
 
 The next release builds the binary from the new pin. A change to
-`cc_switch_headless/` or to the build script changes the recipe, and so the
+`third_party/cc_switch_headless/` or to the build script changes the recipe, and so the
 version the next release builds.

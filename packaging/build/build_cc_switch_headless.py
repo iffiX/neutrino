@@ -12,7 +12,7 @@ and rustup for ``darwin-universal``; Windows with MSVC and rustup for
 
 The desktop's archive at the pinned tag is fetched and checked against its
 sha256 and the commit its header names, then unpacked. The changes of
-``cc_switch_headless/`` are made to that checkout, each looking for the
+``third_party/cc_switch_headless/`` are made to that checkout, each looking for the
 upstream text it changes and stopping when it is gone. The binary is built
 with the Rust toolchain the checkout's ``rust-toolchain.toml`` names, checked,
 and written under the output directory as
@@ -103,7 +103,7 @@ HEADLESS_TEST_PACKAGES = (
 
 # --- the checkout ---
 HEADLESS_CACHE = Path.home() / ".cache" / "neutrino" / "cc_switch_headless"
-HEADLESS_SOURCE_DIR = REPO_ROOT / "cc_switch_headless"
+HEADLESS_SOURCE_DIR = REPO_ROOT / "third_party" / "cc_switch_headless"
 HEADLESS_LINK_DIR = HEADLESS_SOURCE_DIR / "link"
 HEADLESS_TAGS_URL = "https://github.com/farion1231/cc-switch.git"
 HEADLESS_FETCH_TIMEOUT_S = 600

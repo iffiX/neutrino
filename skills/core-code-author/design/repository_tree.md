@@ -37,7 +37,10 @@ transport/           The Go module of the channel: knock/, handshake/,
                      cmd/neutrino_transport/ the binary, mobile/ the
                      library the phones embed, tests/ what crosses
                      packages. Style: ../coding_style/go.md.
-cc_switch_headless/  Neutrino's driver of the desktop cc-switch, in Rust:
+third_party/         Third-party code Neutrino changes or builds into, one
+                     folder per project.
+  cc_switch_headless/
+                     Neutrino's driver of the desktop cc-switch, in Rust:
                      headless.rs, its tests and main.rs, which the build
                      copies into the pinned upstream checkout, and link/
                      the static Linux link. Design: cc_switch_headless.md.
@@ -388,6 +391,6 @@ editing it should not need to know how the code is arranged.
 | A screen, a service kind or a platform piece of the Android app | `client/android/`, in Kotlin |
 | A page or a platform piece of the iOS app | `client/ios/`, in Swift |
 | A script that builds a core the phones compile in | `packaging/build/build_core_<core>.py` |
-| A change to what the client and the agent run to point AI tools at the gateway | `cc_switch_headless/`, in Rust, built by `packaging/build/build_cc_switch_headless.py` ([cc_switch_headless.md](cc_switch_headless.md)) |
+| A change to what the client and the agent run to point AI tools at the gateway | `third_party/cc_switch_headless/`, in Rust, built by `packaging/build/build_cc_switch_headless.py` ([cc_switch_headless.md](cc_switch_headless.md)) |
 | A script that builds or checks a release target | `packaging/build/build_<target>.py`, `packaging/ci/check.py` |
 | A feature the mainland edition leaves out | its own files, every path listed in `PACKAGING_CN_LEFT_OUT_PATHS`, reached from outside only through the package's `edition.py` ([architecture.md](architecture.md)) |

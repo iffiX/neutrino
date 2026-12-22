@@ -6,7 +6,7 @@ packages unpack the binary of their own target from there, executable by
 every account and writable by none but its owner, and the hub's build stamps
 the version and each archive's digest for the hub to serve its agents.
 The recipe is the digest of what builds the binary: every file of
-``cc_switch_headless/`` and ``build_cc_switch_headless.py``.
+``third_party/cc_switch_headless/`` and ``build_cc_switch_headless.py``.
 
 Not pure: reads the tree, writes files.
 """
@@ -36,7 +36,7 @@ CC_SWITCH_MODE = 0o755
 CC_SWITCH_LICENSE_PATH = REPO_ROOT / "licenses" / PACKAGING_CC_SWITCH_LICENSE
 CC_SWITCH_ARCHIVE_LICENSE = "LICENSE.txt"
 # What the recipe covers: Neutrino's part of the binary and its build.
-CC_SWITCH_RECIPE_DIR = REPO_ROOT / "cc_switch_headless"
+CC_SWITCH_RECIPE_DIR = REPO_ROOT / "third_party" / "cc_switch_headless"
 CC_SWITCH_RECIPE_SCRIPT = (
     REPO_ROOT / "packaging" / "build" / "build_cc_switch_headless.py"
 )
@@ -59,14 +59,14 @@ CC_SWITCH_DIGEST_PREFIX = "sha256:"
 def recipe() -> str:
     """The recipe of the tree: the short digest of what builds the binary.
 
-    Every file of ``cc_switch_headless/`` and the build script, in the order
+    Every file of ``third_party/cc_switch_headless/`` and the build script, in the order
     of their paths, each path and its bytes with line endings as LF.
 
     Returns:
         :data:`CC_SWITCH_RECIPE_DIGITS` hex digits of the SHA-256.
 
     Raises:
-        FileNotFoundError: When the tree holds no ``cc_switch_headless/`` or
+        FileNotFoundError: When the tree holds no ``third_party/cc_switch_headless/`` or
             no build script.
     """
     if not CC_SWITCH_RECIPE_DIR.is_dir():
