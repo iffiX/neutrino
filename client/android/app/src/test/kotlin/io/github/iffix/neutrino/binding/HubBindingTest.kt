@@ -30,8 +30,10 @@ class HubBindingTest {
         assertEquals(
             mapOf(
                 ChannelPath.SSH_RELAY to "tcp://192.168.100.1:9443",
+                ChannelPath.FRPS to "",
                 ChannelPath.SAKURAFRP to "",
                 ChannelPath.OPENFRP to "",
+                ChannelPath.CHMLFRP to "",
             ),
             binding.serverUrls,
         )

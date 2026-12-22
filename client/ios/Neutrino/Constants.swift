@@ -260,7 +260,7 @@ enum Channel {
 
     /// The ways a client's session reaches its hub, each worded as `ui.through.<way>`.
     static let reachedThrough = [
-        "lan", "netbird", "easytier", "ssh_relay", "direct", "sakurafrp", "openfrp", "cloudflare",
+        "lan", "netbird", "easytier", "ssh_relay", "frps", "direct", "sakurafrp", "openfrp", "chmlfrp", "cloudflare",
     ]
 
     /// NetBird's provider name in an overlay object.
@@ -531,7 +531,7 @@ enum RemoteDesktop {
 enum HubDetails {
     /// The paths in the order a round ranks them, best first, as `paths[]` lists them.
     static let pathOrder = [
-        "lan", "direct", "netbird", "easytier", "sakurafrp", "openfrp", "cloudflare", "ssh_relay",
+        "lan", "direct", "netbird", "easytier", "frps", "sakurafrp", "openfrp", "chmlfrp", "cloudflare", "ssh_relay",
     ]
 
     /// The paths of a virtual network, which carry `link`.
@@ -541,7 +541,7 @@ enum HubDetails {
     static let addressPaths: Set<String> = ["lan", "direct"]
 
     /// The paths through a frp vendor's node, with the provider's name the report writes.
-    static let frpProviders = ["sakurafrp": "SakuraFrp", "openfrp": "OpenFrp"]
+    static let frpProviders = ["sakurafrp": "SakuraFrp", "openfrp": "OpenFrp", "chmlfrp": "ChmlFrp"]
 
     /// What a path did in a round or a test, as `paths[].result` names it.
     static let pathResults = ["won", "closed", "no_answer", "refused", "switched_off"]

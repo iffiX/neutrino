@@ -758,13 +758,15 @@ final class HubSession {
         let known = view.binding
         let isNewUrls = !state.urls.isEmpty && Set(state.urls) != Set(known.gatewayUrls)
         let isNewServers =
-            [state.sshRelayUrl, state.sakurafrpUrl, state.openfrpUrl]
-            != [known.sshRelayUrl, known.sakurafrpUrl, known.openfrpUrl]
+            [state.sshRelayUrl, state.frpsUrl, state.sakurafrpUrl, state.openfrpUrl, state.chmlfrpUrl]
+            != [known.sshRelayUrl, known.frpsUrl, known.sakurafrpUrl, known.openfrpUrl, known.chmlfrpUrl]
         note { binding in
             if !state.urls.isEmpty { binding.gatewayUrls = state.urls }
             binding.sshRelayUrl = state.sshRelayUrl
+            binding.frpsUrl = state.frpsUrl
             binding.sakurafrpUrl = state.sakurafrpUrl
             binding.openfrpUrl = state.openfrpUrl
+            binding.chmlfrpUrl = state.chmlfrpUrl
             binding.overlays = state.overlays
         }
         endRefresh()

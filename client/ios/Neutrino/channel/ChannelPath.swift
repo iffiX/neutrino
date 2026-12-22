@@ -12,10 +12,14 @@ enum ChannelPath: String {
     case netbird
     /// The hub's address on its EasyTier network.
     case easytier
+    /// The own frp server's address the hub's state names.
+    case frps
     /// SakuraFrp's address the hub's state names.
     case sakurafrp
     /// OpenFrp's address the hub's state names.
     case openfrp
+    /// ChmlFrp's address the hub's state names.
+    case chmlfrp
     /// The hub's Cloudflare Tunnel hostname, any `cf://` address.
     case cloudflare
     /// The SSH relay's address the hub's state names.
@@ -27,7 +31,7 @@ enum ChannelPath: String {
         case .lan: return 1
         case .direct: return 2
         case .netbird, .easytier: return 3
-        case .sakurafrp, .openfrp: return 4
+        case .frps, .sakurafrp, .openfrp, .chmlfrp: return 4
         case .cloudflare: return 5
         case .sshRelay: return 6
         }
@@ -38,7 +42,8 @@ enum ChannelPath: String {
     /// - Parameters:
     ///   - url: The address, `tcp://host:port` or `cf://hostname`.
     ///   - overlays: The hub's virtual networks, whose hub address and hub name are that engine's path.
-    ///   - serverPaths: The SSH relay's, SakuraFrp's and OpenFrp's addresses from the hub's last state.
+    ///   - serverPaths: The SSH relay's, the own frp server's, SakuraFrp's, OpenFrp's and ChmlFrp's addresses from
+    ///     the hub's last state.
     ///   - localNetworks: The networks this phone holds an address in.
     /// - Returns: `cloudflare` for a `cf://` address, the engine for the hub's address or name on a virtual network,
     ///   the server's path for its address, `lan` inside a local network, else `direct`.

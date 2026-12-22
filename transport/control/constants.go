@@ -45,8 +45,10 @@ const (
 	PathNetbird    = "netbird"
 	PathEasytier   = "easytier"
 	PathSshRelay   = "ssh_relay"
+	PathFrps       = "frps"
 	PathSakuraFrp  = "sakurafrp"
 	PathOpenFrp    = "openfrp"
+	PathChmlFrp    = "chmlfrp"
 	PathCloudflare = "cloudflare"
 )
 

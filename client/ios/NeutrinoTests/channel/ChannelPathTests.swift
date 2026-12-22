@@ -9,7 +9,8 @@ final class ChannelPathTests: XCTestCase {
     ]
     private let servers: [String: ChannelPath] = [
         "https://relay.example:2222": .sshRelay, "https://frp.example:4000": .sakurafrp,
-        "https://frp2.example:4001": .openfrp,
+        "https://frp2.example:4001": .openfrp, "https://frps.example:7443": .frps,
+        "https://frp3.example:4002": .chmlfrp,
     ]
     private let networks = [
         ChannelLocalNetwork(address: [192, 168, 1, 20], prefix: 24),
@@ -27,6 +28,8 @@ final class ChannelPathTests: XCTestCase {
         XCTAssertEqual(path("https://frp.example:4000"), .sakurafrp)
         XCTAssertEqual(path("https://frp2.example:4001"), .openfrp)
         XCTAssertEqual(path("cf://hub.example.com"), .cloudflare)
+        XCTAssertEqual(path("https://frps.example:7443"), .frps)
+        XCTAssertEqual(path("https://frp3.example:4002"), .chmlfrp)
         XCTAssertEqual(path("https://192.168.1.1:8443"), .lan)
         XCTAssertEqual(path("https://[fd00::1]:8443"), .lan)
         XCTAssertEqual(path("https://203.0.113.7:8443"), .direct)
@@ -44,13 +47,17 @@ final class ChannelPathTests: XCTestCase {
     }
 
     func testThePathsRankLanThenDirectThenTheNetworksThenFrpThenCloudflareThenTheRelay() {
-        let ranked: [ChannelPath] = [.lan, .direct, .netbird, .easytier, .sakurafrp, .openfrp, .cloudflare, .sshRelay]
-        XCTAssertEqual(ranked.map(\.rank), [1, 2, 3, 3, 4, 4, 5, 6])
+        let ranked: [ChannelPath] = [
+            .lan, .direct, .netbird, .easytier, .frps, .sakurafrp, .openfrp, .chmlfrp, .cloudflare, .sshRelay,
+        ]
+        XCTAssertEqual(ranked.map(\.rank), [1, 2, 3, 3, 4, 4, 4, 4, 5, 6])
         XCTAssertEqual(HubDetails.pathOrder, ranked.map(\.rawValue))
     }
 
     func testEachPathIsTheHubsWordForIt() {
-        let ways: [ChannelPath] = [.lan, .netbird, .easytier, .sshRelay, .direct, .sakurafrp, .openfrp, .cloudflare]
+        let ways: [ChannelPath] = [
+            .lan, .netbird, .easytier, .sshRelay, .frps, .direct, .sakurafrp, .openfrp, .chmlfrp, .cloudflare,
+        ]
         XCTAssertEqual(ways.map(\.rawValue), Channel.reachedThrough)
     }
 

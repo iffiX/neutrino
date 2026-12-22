@@ -95,14 +95,15 @@ class ChannelInboundTest {
     @Test
     fun aStateNamesTheAddressOfEachPathThroughAServer() {
         val text = """
-            {"type":"state","hash":"h3","urls":["tcp://203.0.113.5:18443","tcp://frp-cat.example.org:30443"],
+            {"type":"state","hash":"h3","urls":["tcp://203.0.113.5:18443","tcp://frp-cat.example.org:30443",
+             "tcp://frps.example.org:7443"],
              "ssh_relay_url":"tcp://203.0.113.5:18443","sakurafrp_url":"tcp://frp-cat.example.org:30443",
-             "reached_through":"sakurafrp"}
+             "frps_url":"tcp://frps.example.org:7443","reached_through":"sakurafrp"}
         """.trimIndent()
         val state = (decode(text) as ChannelInbound.State).state
         assertEquals(
-            listOf("tcp://203.0.113.5:18443", "tcp://frp-cat.example.org:30443", ""),
-            listOf(state.sshRelayUrl, state.sakurafrpUrl, state.openfrpUrl),
+            listOf("tcp://203.0.113.5:18443", "tcp://frps.example.org:7443", "tcp://frp-cat.example.org:30443", "", ""),
+            listOf(state.sshRelayUrl, state.frpsUrl, state.sakurafrpUrl, state.openfrpUrl, state.chmlfrpUrl),
         )
         assertEquals("sakurafrp", state.reachedThrough)
     }

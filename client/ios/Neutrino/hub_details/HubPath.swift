@@ -8,7 +8,7 @@ struct HubPath: Equatable {
     /// The first candidate address of the path, `host:port`.
     var address: String
 
-    /// A SakuraFrp or OpenFrp node's name, empty for any other path.
+    /// A SakuraFrp, OpenFrp or ChmlFrp node's name, empty for any other path.
     var node = ""
 
     /// `p2p` or `relayed` for NetBird and EasyTier while the engine reports the hub's peer, empty otherwise.

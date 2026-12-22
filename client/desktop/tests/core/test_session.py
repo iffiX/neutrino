@@ -435,6 +435,29 @@ def test_a_session_through_cloudflare_keeps_the_tcp_address_as_the_hubs(harness)
     assert enrollment.load_config()["bindings"][0]["gateway_url"] == HUB_URL
 
 
+def test_an_own_frp_server_and_a_chmlfrp_address_are_ranked_as_their_paths(harness):
+    harness.connect()
+    harness.transport.frame(
+        "c1",
+        dict(
+            STATE,
+            urls=[HUB_URL, "tcp://frps.example:7443", "tcp://chml.example:40443"],
+            frps_url="tcp://frps.example:7443",
+            chmlfrp_url="tcp://chml.example:40443",
+        ),
+    )
+    dial = harness.transport.next_command("dial")
+    assert {"address": "tcp://frps.example:7443", "path": "frps"} in dial["candidates"]
+    assert {"address": "tcp://chml.example:40443", "path": "chmlfrp"} in dial[
+        "candidates"
+    ]
+    kept = enrollment.load_config()["bindings"][0]
+    assert (kept["frps_url"], kept["chmlfrp_url"]) == (
+        "tcp://frps.example:7443",
+        "tcp://chml.example:40443",
+    )
+
+
 def test_a_relay_address_the_binding_keeps_is_ranked_before_any_state(config_path):
     binding = dict(
         BINDING,

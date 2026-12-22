@@ -166,8 +166,8 @@ Example: nclient hub join "neutrino://…\"""",
         "hub list": """Usage: nclient hub list
 
 One line per hub: its name, its connection, the way it is reached (LAN, NetBird,
-EasyTier, SSH relay, Direct, SakuraFrp, OpenFrp, Cloudflare) and the round
-trip.""",
+EasyTier, SSH relay, own frp server, Direct, SakuraFrp, OpenFrp, ChmlFrp,
+Cloudflare) and the round trip.""",
         "hub join": """Usage: nclient hub join <link>
 
 Join a hub with a link the panel made. A link works once, for 30 minutes.
@@ -543,7 +543,7 @@ Example: nclient update install --yes""",
 例子：nclient hub join "neutrino://…\"""",
         "hub list": """用法：nclient hub list
 
-每个中枢一行：名字、连接状态、连接方式（局域网、NetBird、EasyTier、SSH 中继、直连、SakuraFrp、OpenFrp、Cloudflare）、往返时间。""",
+每个中枢一行：名字、连接状态、连接方式（局域网、NetBird、EasyTier、SSH 中继、自己的 frp 服务器、直连、SakuraFrp、OpenFrp、ChmlFrp、Cloudflare）、往返时间。""",
         "hub join": """用法：nclient hub join <链接>
 
 用面板生成的链接加入一个中枢。链接只能用一次，30 分钟内有效。

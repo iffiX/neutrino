@@ -24,11 +24,17 @@ struct HubBinding: Codable, Equatable {
     /// The member of `gatewayUrls` that is the SSH relay's address, from the last state.
     var sshRelayUrl = ""
 
+    /// The member of `gatewayUrls` that is the own frp server's address, from the last state.
+    var frpsUrl = ""
+
     /// The member of `gatewayUrls` that is SakuraFrp's address, from the last state.
     var sakurafrpUrl = ""
 
     /// The member of `gatewayUrls` that is OpenFrp's address, from the last state.
     var openfrpUrl = ""
+
+    /// The member of `gatewayUrls` that is ChmlFrp's address, from the last state.
+    var chmlfrpUrl = ""
 
     /// The hub's static public key, 64 lowercase hex characters; empty in a binding of 0.5.
     var hubKey: String = ""
@@ -68,8 +74,10 @@ struct HubBinding: Codable, Equatable {
         case gatewayUrl = "gateway_url"
         case gatewayUrls = "gateway_urls"
         case sshRelayUrl = "ssh_relay_url"
+        case frpsUrl = "frps_url"
         case sakurafrpUrl = "sakurafrp_url"
         case openfrpUrl = "openfrp_url"
+        case chmlfrpUrl = "chmlfrp_url"
         case hubKey = "hub_key"
         case privateKey = "private_key"
         case token
@@ -91,8 +99,11 @@ struct HubBinding: Codable, Equatable {
     /// The path each server's address stands for.
     var serverPaths: [String: ChannelPath] {
         var paths: [String: ChannelPath] = [:]
-        for (url, path) in [(sshRelayUrl, ChannelPath.sshRelay), (sakurafrpUrl, .sakurafrp), (openfrpUrl, .openfrp)]
-        where !url.isEmpty {
+        let servers: [(String, ChannelPath)] = [
+            (sshRelayUrl, .sshRelay), (frpsUrl, .frps), (sakurafrpUrl, .sakurafrp), (openfrpUrl, .openfrp),
+            (chmlfrpUrl, .chmlfrp),
+        ]
+        for (url, path) in servers where !url.isEmpty {
             paths[url] = path
         }
         return paths
@@ -135,8 +146,10 @@ extension HubBinding {
         gatewayUrl = try container.decode(String.self, forKey: .gatewayUrl)
         gatewayUrls = try container.decodeIfPresent([String].self, forKey: .gatewayUrls) ?? []
         sshRelayUrl = try container.decodeIfPresent(String.self, forKey: .sshRelayUrl) ?? ""
+        frpsUrl = try container.decodeIfPresent(String.self, forKey: .frpsUrl) ?? ""
         sakurafrpUrl = try container.decodeIfPresent(String.self, forKey: .sakurafrpUrl) ?? ""
         openfrpUrl = try container.decodeIfPresent(String.self, forKey: .openfrpUrl) ?? ""
+        chmlfrpUrl = try container.decodeIfPresent(String.self, forKey: .chmlfrpUrl) ?? ""
         hubKey = try container.decodeIfPresent(String.self, forKey: .hubKey) ?? ""
         privateKey = try container.decodeIfPresent(String.self, forKey: .privateKey) ?? ""
         token = try container.decodeIfPresent(String.self, forKey: .token) ?? ""

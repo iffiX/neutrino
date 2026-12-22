@@ -50,7 +50,7 @@ STAGE_DONE = "done"
 STAGES = ("handshake", "idle", "download", "upload")
 CODE_BENCH_BUSY = "bench_busy"
 # The provider each frp path's report names.
-FRP_PROVIDERS = {"sakurafrp": "SakuraFrp", "openfrp": "OpenFrp"}
+FRP_PROVIDERS = {"sakurafrp": "SakuraFrp", "openfrp": "OpenFrp", "chmlfrp": "ChmlFrp"}
 OVERLAY_PATHS = ("netbird", "easytier")
 IP_PATHS = ("lan", "direct")
 

@@ -133,14 +133,16 @@ CLIENT_PATH_RANKS = {
     "direct": 2,
     "netbird": 3,
     "easytier": 3,
+    "frps": 4,
     "sakurafrp": 4,
     "openfrp": 4,
+    "chmlfrp": 4,
     "cloudflare": 5,
     "ssh_relay": 6,
 }
 # The paths through a server outside the box, each the path of the address
 # the hub's state names as ``<path>_url``.
-CLIENT_SERVER_PATHS = ("ssh_relay", "sakurafrp", "openfrp")
+CLIENT_SERVER_PATHS = ("ssh_relay", "frps", "sakurafrp", "openfrp", "chmlfrp")
 # The paths of a hub's virtual networks.
 CLIENT_OVERLAY_PATHS = ("netbird", "easytier")
 # Each virtual network's engine by the name a sentence gives it.

@@ -176,8 +176,10 @@ def test_a_join_stores_the_binding_at_once_with_a_key_of_its_own():
         "gateway_url": "tcp://hub:8443",
         "gateway_urls": ["tcp://hub:8443", "tcp://10.0.0.1:8443"],
         "ssh_relay_url": "",
+        "frps_url": "",
         "sakurafrp_url": "",
         "openfrp_url": "",
+        "chmlfrp_url": "",
         "hub_key": KEY,
         "private_key": binding["private_key"],
         "fingerprint": "",
@@ -531,17 +533,27 @@ def test_the_servers_addresses_are_kept_on_one_binding():
         "c1",
         {
             "ssh_relay_url": "tcp://relay.example:9443",
+            "frps_url": "tcp://frps.example:7443",
             "sakurafrp_url": "",
             "openfrp_url": "tcp://frp.example:30443",
+            "chmlfrp_url": "tcp://chml.example:40443",
         },
     )
 
     first, second = enrollment.bindings()
     assert (
         first["ssh_relay_url"],
+        first["frps_url"],
         first["sakurafrp_url"],
         first["openfrp_url"],
-    ) == ("tcp://relay.example:9443", "", "tcp://frp.example:30443")
+        first["chmlfrp_url"],
+    ) == (
+        "tcp://relay.example:9443",
+        "tcp://frps.example:7443",
+        "",
+        "tcp://frp.example:30443",
+        "tcp://chml.example:40443",
+    )
     assert second == SECOND
 
 

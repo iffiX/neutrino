@@ -246,7 +246,7 @@ const val CLIENT_REFUSAL_CODE_ADMISSION_PAUSED = "admission_paused"
 
 /** The ways a client's session reaches its hub, each worded as `ui.through.<way>`. */
 val CLIENT_REACHED_THROUGH: List<String> =
-    listOf("lan", "netbird", "easytier", "ssh_relay", "direct", "sakurafrp", "openfrp", "cloudflare")
+    listOf("lan", "netbird", "easytier", "ssh_relay", "frps", "direct", "sakurafrp", "openfrp", "chmlfrp", "cloudflare")
 
 /** The file the bindings are kept in, sealed under the Keystore's key. */
 const val CLIENT_BINDINGS_FILE_NAME = "bindings.sealed"

@@ -37,9 +37,11 @@ THROUGH_WAYS = (
     "netbird",
     "easytier",
     "ssh_relay",
+    "frps",
     "direct",
     "sakurafrp",
     "openfrp",
+    "chmlfrp",
     "cloudflare",
 )
 BYTE_UNITS = ("B", "KB", "MB", "GB", "TB")

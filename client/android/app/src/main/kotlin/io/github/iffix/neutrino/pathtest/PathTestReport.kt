@@ -21,11 +21,11 @@ import kotlinx.serialization.json.putJsonObject
 /**
  * The exported report of a finished test: one JSON document that names nothing a person could be
  * found by, no address, port, hub id, device or account name. Per path its kind and its numbers,
- * SakuraFrp's and OpenFrp's provider and node, NetBird's and EasyTier's link, `lan`'s and
+ * SakuraFrp's, OpenFrp's and ChmlFrp's provider and node, NetBird's and EasyTier's link, `lan`'s and
  * `direct`'s IP version; the client's and the hub's version and system; the test's day alone.
  */
 object PathTestReport {
-    private val providers = mapOf("sakurafrp" to "SakuraFrp", "openfrp" to "OpenFrp")
+    private val providers = mapOf("sakurafrp" to "SakuraFrp", "openfrp" to "OpenFrp", "chmlfrp" to "ChmlFrp")
     private val overlayPaths = setOf("netbird", "easytier")
     private val ipPaths = setOf("lan", "direct")
     private val day = DateTimeFormatter.ofPattern("yyyy-MM-dd")

@@ -29,11 +29,17 @@ enum class ChannelPath(val wireName: String, val rank: Int) {
     /** The hub's address on its EasyTier network. */
     EASYTIER("easytier", 3),
 
+    /** The own frp server's address the hub's state names. */
+    FRPS("frps", 4),
+
     /** The SakuraFrp tunnel's address the hub's state names. */
     SAKURAFRP("sakurafrp", 4),
 
     /** The OpenFrp tunnel's address the hub's state names. */
     OPENFRP("openfrp", 4),
+
+    /** The ChmlFrp tunnel's address the hub's state names. */
+    CHMLFRP("chmlfrp", 4),
 
     /** The hub's Cloudflare Tunnel hostname, any `cf://` address. */
     CLOUDFLARE("cloudflare", 5),

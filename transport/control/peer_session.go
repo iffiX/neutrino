@@ -358,7 +358,7 @@ func pathRank(path string) int {
 		return 2
 	case PathNetbird, PathEasytier:
 		return 3
-	case PathSakuraFrp, PathOpenFrp:
+	case PathFrps, PathSakuraFrp, PathOpenFrp, PathChmlFrp:
 		return 4
 	case PathCloudflare:
 		return 5

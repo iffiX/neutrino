@@ -12,8 +12,16 @@ class ChannelPathTest {
     private val relay = "https://203.0.113.5:18443"
     private val sakurafrp = "https://frp-cat.example.org:30443"
     private val openfrp = "https://frp-dog.example.org:21443"
+    private val frps = "https://frps.example.org:7443"
+    private val chmlfrp = "https://frp-owl.example.org:40443"
     private val servers =
-        mapOf(ChannelPath.SSH_RELAY to relay, ChannelPath.SAKURAFRP to sakurafrp, ChannelPath.OPENFRP to openfrp)
+        mapOf(
+            ChannelPath.SSH_RELAY to relay,
+            ChannelPath.FRPS to frps,
+            ChannelPath.SAKURAFRP to sakurafrp,
+            ChannelPath.OPENFRP to openfrp,
+            ChannelPath.CHMLFRP to chmlfrp,
+        )
 
     private fun pathOf(url: String) = ChannelPath.of(url, overlay, servers, listOf(lan, tunnel))
 
@@ -25,6 +33,8 @@ class ChannelPathTest {
         assertEquals(ChannelPath.SAKURAFRP, pathOf(sakurafrp))
         assertEquals(ChannelPath.OPENFRP, pathOf(openfrp))
         assertEquals(ChannelPath.CLOUDFLARE, pathOf("cf://hub.example.org"))
+        assertEquals(ChannelPath.FRPS, pathOf(frps))
+        assertEquals(ChannelPath.CHMLFRP, pathOf(chmlfrp))
         assertEquals(ChannelPath.DIRECT, pathOf("https://frp-cat.example.org:30444"))
         assertEquals(ChannelPath.LAN, pathOf("https://192.168.100.1:8443"))
         assertEquals(ChannelPath.DIRECT, pathOf("https://198.51.100.4:8443"))
@@ -58,10 +68,23 @@ class ChannelPathTest {
         assertEquals(ChannelPath.NETBIRD.rank, ChannelPath.EASYTIER.rank)
         assertTrue(ChannelPath.EASYTIER.rank < ChannelPath.SAKURAFRP.rank)
         assertEquals(ChannelPath.SAKURAFRP.rank, ChannelPath.OPENFRP.rank)
+        assertEquals(ChannelPath.SAKURAFRP.rank, ChannelPath.FRPS.rank)
+        assertEquals(ChannelPath.SAKURAFRP.rank, ChannelPath.CHMLFRP.rank)
         assertTrue(ChannelPath.OPENFRP.rank < ChannelPath.CLOUDFLARE.rank)
         assertTrue(ChannelPath.CLOUDFLARE.rank < ChannelPath.SSH_RELAY.rank)
         assertEquals(
-            listOf("lan", "direct", "netbird", "easytier", "sakurafrp", "openfrp", "cloudflare", "ssh_relay"),
+            listOf(
+                "lan",
+                "direct",
+                "netbird",
+                "easytier",
+                "frps",
+                "sakurafrp",
+                "openfrp",
+                "chmlfrp",
+                "cloudflare",
+                "ssh_relay",
+            ),
             ChannelPath.entries.map { it.wireName },
         )
     }

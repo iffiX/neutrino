@@ -20,11 +20,17 @@ struct ChannelClientState: Equatable {
     /// The member of `urls` that is the SSH relay's address, empty while the relay adds none.
     let sshRelayUrl: String
 
+    /// The member of `urls` that is the own frp server's address, empty while it adds none.
+    let frpsUrl: String
+
     /// The member of `urls` that is SakuraFrp's address, empty while it adds none.
     let sakurafrpUrl: String
 
     /// The member of `urls` that is OpenFrp's address, empty while it adds none.
     let openfrpUrl: String
+
+    /// The member of `urls` that is ChmlFrp's address, empty while it adds none.
+    let chmlfrpUrl: String
 
     /// The hub's virtual networks, preferred first.
     let overlays: [ChannelOverlay]
@@ -50,8 +56,10 @@ struct ChannelClientState: Equatable {
             apps: (frame["apps"]?.arrayValue ?? []).compactMap { ChannelApp.of($0) },
             urls: EnrollmentLink.cleanUrls(frame["urls"]),
             sshRelayUrl: trimmed(frame.text("ssh_relay_url")),
+            frpsUrl: trimmed(frame.text("frps_url")),
             sakurafrpUrl: trimmed(frame.text("sakurafrp_url")),
             openfrpUrl: trimmed(frame.text("openfrp_url")),
+            chmlfrpUrl: trimmed(frame.text("chmlfrp_url")),
             overlays: ChannelOverlay.list(frame["overlays"]),
             terminals: (frame["terminals"]?.arrayValue ?? []).compactMap { ChannelTerminal.of($0) },
             isPanelAllowed: frame.flag("is_panel_allowed"),

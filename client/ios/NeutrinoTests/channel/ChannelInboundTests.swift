@@ -11,13 +11,14 @@ final class ChannelInboundTests: XCTestCase {
                     protocolNumber: 4, role: "hub", id: "hub-1", name: "Home", software: "neutrino_hub/0.6.0")))
     }
 
-    func testAStateReadsEverySectionAndTheThreeServersAddresses() {
+    func testAStateReadsEverySectionAndEachServersAddress() {
         let frame = Samples.state(
             hash: "h2",
             [
                 "is_disabled": .bool(false),
                 "urls": .array([.string("tcp://192.168.1.1:8443/"), .string("tcp://relay.example:2222")]),
                 "ssh_relay_url": .string("tcp://relay.example:2222"),
+                "frps_url": .string("tcp://frps.example:7443"),
                 "sakurafrp_url": .string("tcp://frp.example:4000"),
                 "openfrp_url": .string(""),
                 "overlays": .array([.object(["provider": .string("easytier"), "hub_address": .string("10.0.0.1")])]),
@@ -55,8 +56,8 @@ final class ChannelInboundTests: XCTestCase {
         XCTAssertEqual(state.hash, "h2")
         XCTAssertEqual(state.urls, ["tcp://192.168.1.1:8443", "tcp://relay.example:2222"])
         XCTAssertEqual(
-            [state.sshRelayUrl, state.sakurafrpUrl, state.openfrpUrl],
-            ["tcp://relay.example:2222", "tcp://frp.example:4000", ""])
+            [state.sshRelayUrl, state.frpsUrl, state.sakurafrpUrl, state.openfrpUrl, state.chmlfrpUrl],
+            ["tcp://relay.example:2222", "tcp://frps.example:7443", "tcp://frp.example:4000", "", ""])
         XCTAssertEqual(state.overlays, [ChannelOverlay(provider: "easytier", hubAddress: "10.0.0.1")])
         XCTAssertEqual(state.terminals.first?.accounts, ["iffi", "lab"])
         XCTAssertEqual(state.terminals.first?.sessions.first?.account, "lab")
@@ -69,8 +70,8 @@ final class ChannelInboundTests: XCTestCase {
 
     func testTheStatesSectionsThisAppReadsAreTheGoldens() {
         let read: Set = [
-            "hash", "is_disabled", "services", "apps", "urls", "ssh_relay_url", "sakurafrp_url", "openfrp_url",
-            "overlays", "terminals", "is_panel_allowed", "reached_through",
+            "hash", "is_disabled", "services", "apps", "urls", "ssh_relay_url", "frps_url", "sakurafrp_url",
+            "openfrp_url", "chmlfrp_url", "overlays", "terminals", "is_panel_allowed", "reached_through",
         ]
         XCTAssertEqual(read, GoldenSchema.properties("ChannelClientState"))
         XCTAssertTrue(GoldenSchema.properties("ChannelApp").isSuperset(of: ["local_name", "source"]))

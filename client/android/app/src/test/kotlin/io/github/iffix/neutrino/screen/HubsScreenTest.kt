@@ -181,6 +181,8 @@ class HubsScreenTest {
                 "ui.through.direct" to "Direct",
                 "ui.through.sakurafrp" to "SakuraFrp",
                 "ui.through.openfrp" to "OpenFrp",
+                "ui.through.frps" to "Own frp server",
+                "ui.through.chmlfrp" to "ChmlFrp",
                 "ui.through.relay" to "SSH Relay",
             ),
         )
@@ -188,6 +190,8 @@ class HubsScreenTest {
         assertEquals("Connected · Direct", hubStateWord(row.copy(reachedThrough = "direct"), words, 0))
         assertEquals("Connected · SakuraFrp", hubStateWord(row.copy(reachedThrough = "sakurafrp"), words, 0))
         assertEquals("Connected · OpenFrp", hubStateWord(row.copy(reachedThrough = "openfrp"), words, 0))
+        assertEquals("Connected · Own frp server", hubStateWord(row.copy(reachedThrough = "frps"), words, 0))
+        assertEquals("Connected · ChmlFrp", hubStateWord(row.copy(reachedThrough = "chmlfrp"), words, 0))
         assertEquals("Connected", hubStateWord(row.copy(reachedThrough = "relay"), words, 0))
         assertEquals("Connected", hubStateWord(row.copy(reachedThrough = "pigeon"), words, 0))
     }

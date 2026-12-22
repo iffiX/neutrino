@@ -1971,10 +1971,10 @@ class ClientHubSession:
         """The path one stored address reaches the hub by.
 
         Returns:
-            ``cloudflare`` for a ``cf://`` address, ``ssh_relay``,
-            ``sakurafrp`` or ``openfrp`` for the binding's ``<path>_url``,
-            ``lan`` for an address inside a network this machine holds an
-            address in, and ``direct`` for any other.
+            ``cloudflare`` for a ``cf://`` address, ``ssh_relay``, ``frps``,
+            ``sakurafrp``, ``openfrp`` or ``chmlfrp`` for the binding's
+            ``<path>_url``, ``lan`` for an address inside a network this
+            machine holds an address in, and ``direct`` for any other.
         """
         if enrollment.is_cloudflare_url(url):
             return CLIENT_CLOUDFLARE_PATH

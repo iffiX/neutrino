@@ -762,14 +762,18 @@ class HubSession(
         val known = current.value.binding
         val isNewUrls = state.urls.isNotEmpty() && state.urls.toSet() != known.gatewayUrls.toSet()
         val isNewServers = state.sshRelayUrl != known.sshRelayUrl ||
+            state.frpsUrl != known.frpsUrl ||
             state.sakurafrpUrl != known.sakurafrpUrl ||
-            state.openfrpUrl != known.openfrpUrl
+            state.openfrpUrl != known.openfrpUrl ||
+            state.chmlfrpUrl != known.chmlfrpUrl
         note { binding ->
             binding.copy(
                 gatewayUrls = state.urls.ifEmpty { binding.gatewayUrls },
                 sshRelayUrl = state.sshRelayUrl,
+                frpsUrl = state.frpsUrl,
                 sakurafrpUrl = state.sakurafrpUrl,
                 openfrpUrl = state.openfrpUrl,
+                chmlfrpUrl = state.chmlfrpUrl,
                 overlays = state.overlays,
             )
         }

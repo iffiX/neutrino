@@ -134,9 +134,10 @@ class WordCatalogTest {
             assertTrue("ui.through.relay in $language", !words.has("ui.through.relay"))
             assertEquals("SakuraFrp", words.word("ui.through.sakurafrp"))
             assertEquals("OpenFrp", words.word("ui.through.openfrp"))
+            assertEquals("ChmlFrp", words.word("ui.through.chmlfrp"))
         }
         assertEquals(
-            listOf("lan", "netbird", "easytier", "ssh_relay", "direct", "sakurafrp", "openfrp", "cloudflare"),
+            listOf("lan", "netbird", "easytier", "ssh_relay", "frps", "direct", "sakurafrp", "openfrp", "chmlfrp", "cloudflare"),
             CLIENT_REACHED_THROUGH,
         )
         assertEquals("SSH relay", catalog("en").word("ui.through.ssh_relay"))

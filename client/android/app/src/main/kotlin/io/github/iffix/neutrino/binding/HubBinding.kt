@@ -18,8 +18,10 @@ import kotlinx.serialization.Serializable
  * @property gatewayUrl The address that last answered.
  * @property gatewayUrls Every address the hub answers on, from the link and then each state.
  * @property sshRelayUrl The member of [gatewayUrls] that is the SSH relay's address, from the last state.
+ * @property frpsUrl The member of [gatewayUrls] that is the own frp server's address, from the last state.
  * @property sakurafrpUrl The member of [gatewayUrls] that is SakuraFrp's address, from the last state.
  * @property openfrpUrl The member of [gatewayUrls] that is OpenFrp's address, from the last state.
+ * @property chmlfrpUrl The member of [gatewayUrls] that is ChmlFrp's address, from the last state.
  * @property hubKey The hub's static public key, 64 lowercase hex characters; empty in a binding of 0.5.
  * @property privateKey This phone's static private key for the hub, 64 lowercase hex characters,
  *   made when the link was read.
@@ -44,8 +46,10 @@ data class HubBinding(
     @SerialName("gateway_url") val gatewayUrl: String,
     @SerialName("gateway_urls") val gatewayUrls: List<String> = emptyList(),
     @SerialName("ssh_relay_url") val sshRelayUrl: String = "",
+    @SerialName("frps_url") val frpsUrl: String = "",
     @SerialName("sakurafrp_url") val sakurafrpUrl: String = "",
     @SerialName("openfrp_url") val openfrpUrl: String = "",
+    @SerialName("chmlfrp_url") val chmlfrpUrl: String = "",
     @SerialName("hub_key") val hubKey: String = "",
     @SerialName("private_key") val privateKey: String = "",
     val token: String,
@@ -67,8 +71,10 @@ data class HubBinding(
     val serverUrls: Map<ChannelPath, String>
         get() = mapOf(
             ChannelPath.SSH_RELAY to sshRelayUrl,
+            ChannelPath.FRPS to frpsUrl,
             ChannelPath.SAKURAFRP to sakurafrpUrl,
             ChannelPath.OPENFRP to openfrpUrl,
+            ChannelPath.CHMLFRP to chmlfrpUrl,
         )
 
     /** Whether the binding waits for its ticket to be spent: no hello goes before. */
