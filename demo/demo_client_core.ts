@@ -488,9 +488,9 @@ export class DemoClientCore {
   private readonly openViewers = new Set<string>();
   private readonly overlay: DemoOverlay = {
     hubId: DEMO_HUB_ID,
-    network: "tailscale",
-    state: "on",
-    address: DEMO_TAILSCALE_CLIENT_ADDRESS,
+    network: "netbird",
+    state: "off",
+    address: "",
     job: "",
   };
   private clientId: string;
@@ -538,6 +538,10 @@ export class DemoClientCore {
     private readonly machine: DemoClientMachine = DEMO_PHONE,
   ) {
     this.clientId = hub.firstClientId();
+    if (hub.isWayOn(this.overlay.network)) {
+      this.overlay.state = "on";
+      this.overlay.address = OVERLAY_CLIENT_ADDRESSES.netbird ?? "";
+    }
     hub.onChange(() => {
       this.dropGoneApps();
       this.push();

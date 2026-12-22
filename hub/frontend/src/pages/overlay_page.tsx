@@ -1,5 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
+import { AccessCatalogModal } from "../components/access_catalog_modal";
 import { EasyTierSection } from "../components/easytier_panels";
 import { DdnsSection } from "../components/ddns_panels";
 import { ErrorPanel } from "../components/error_panel";
@@ -12,6 +13,7 @@ import { NetbirdCard } from "../components/netbird_card";
 import { RelaySection } from "../components/relay_panels";
 import { TailscaleSection } from "../components/tailscale_panels";
 import { t, useLanguage } from "../i18n";
+import { addedKinds, isWorking } from "../overlay_kinds";
 import { useApiResource } from "../use_api_resource";
 import { usePageMemory } from "../use_page_memory";
 import { HUB_EVENT_CONFIG } from "../use_hub_events";
@@ -20,8 +22,8 @@ import type { OverlayChoiceView } from "../api_types";
 import "./overlay_page.css";
 
 /**
- * How this box is reached from outside: which overlays it runs, and the
- * settings of the one picked below the switches.
+ * How this box is reached from outside: the ways in the person added, which
+ * of them run, and the settings of the one picked below the switches.
  */
 
 /** The engines by the key `config/` names them. */
@@ -49,6 +51,7 @@ export function OverlayPage() {
     invalidateOn: OVERLAY_INVALIDATE_ON,
   });
   const [picked, setPicked] = usePageMemory<string>("overlay.engine", "");
+  const [isCatalogOpen, setIsCatalogOpen] = useState(false);
 
   const reload = resource.reload;
   useEffect(() => {
@@ -82,29 +85,75 @@ export function OverlayPage() {
     );
   }
 
+  const added = addedKinds(choice);
+  const workingCount = added.filter(isWorking).length;
   const selected =
     picked !== ""
       ? picked
-      : (choice.kinds.find((kind) => kind.is_enabled)?.key ??
-        choice.kinds[0]?.key ??
+      : (added.find((kind) => kind.is_enabled)?.key ??
+        added[0]?.key ??
         PROVIDER_EASYTIER);
+  const openCatalog = () => {
+    setIsCatalogOpen(true);
+  };
   const isEnabled = (key: string) =>
-    choice.kinds.some((kind) => kind.key === key && kind.is_enabled);
+    added.some((kind) => kind.key === key && kind.is_enabled);
 
   return (
     <div className="page">
       <div className="page_header">
-        <div className="page_title_row">
-          <h1>{t("ui.overlay.title")}</h1>
+        <div className="page_header_text">
+          <div className="page_title_row">
+            <h1>{t("ui.overlay.title")}</h1>
+            {added.length > 0 && (
+              <span className="badge">
+                {t("ui.overlay.badge", {
+                  working: workingCount,
+                  total: added.length,
+                })}
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="page_actions">
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={openCatalog}
+          >
+            <Icon name="plus" size={14} />
+            {t("ui.overlay.add_access")}
+          </button>
         </div>
       </div>
 
-      <OverlayModePanel
-        choice={choice}
-        selected={selected}
-        onSelect={setPicked}
-        onApplied={resource.setData}
-      />
+      {added.length === 0 ? (
+        <div className="placeholder">
+          <span>{t("ui.overlay.empty")}</span>
+          <span className="faint">{t("ui.overlay.empty_hint")}</span>
+          <button type="button" className="button" onClick={openCatalog}>
+            <Icon name="plus" size={14} />
+            {t("ui.overlay.add_access")}
+          </button>
+        </div>
+      ) : (
+        <OverlayModePanel
+          choice={choice}
+          selected={selected}
+          onSelect={setPicked}
+          onApplied={resource.setData}
+        />
+      )}
+
+      {isCatalogOpen && (
+        <AccessCatalogModal
+          choice={choice}
+          onChanged={resource.setData}
+          onClose={() => {
+            setIsCatalogOpen(false);
+          }}
+        />
+      )}
 
       {choice.route_conflicts.length > 0 && (
         <div className="notice notice--error">

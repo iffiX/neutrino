@@ -8,16 +8,9 @@
   gap: var(--space-3);
 }
 
-/* The Access page's ways in: three to a row in each group. */
+/* The Access page's ways in: three to a row, in the order added. */
 .overlay_choices--ways {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-/* One group of ways in under its title. */
-.overlay_group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
 }
 
 @media (max-width: 720px) {

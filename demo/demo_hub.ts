@@ -17,6 +17,7 @@ import {
   DEMO_CONTEXT_DEFAULTS,
   DEMO_CONTEXT_FALLBACK,
   DEMO_CONTEXT_SAVED,
+  DEMO_ADDED_KINDS,
   DEMO_DIRECT,
   DEMO_EASYTIER,
   DEMO_GENERATED_CREDENTIALS,
@@ -558,6 +559,8 @@ export class DemoHub {
   private readonly overlayKinds = DEMO_OVERLAY_KINDS.map((kind) => ({
     ...kind,
   }));
+  /** The ways in the person added, in the order added. */
+  private readonly addedKinds = [...DEMO_ADDED_KINDS];
   private readonly access = new DemoAccess((file) =>
     this.publish("config", file),
   );
@@ -1084,6 +1087,10 @@ export class DemoHub {
         return this.aiStatus();
       },
       "/hub/overlay/set": (_query, body) => this.setOverlays(body),
+      "/hub/overlay/kind/add": (_query, body) =>
+        this.addKind(textField(body, "key")),
+      "/hub/overlay/kind/remove": (_query, body) =>
+        this.removeKind(textField(body, "key")),
       ...this.access.writes(),
       "/hub/network/mode/set": (_query, body) => this.setNetworkMode(body),
       "/hub/network/set": (_query, body) =>
@@ -2951,8 +2958,29 @@ export class DemoHub {
         ...kind,
         is_active: kind.is_active && (this.access.isActive(kind.key) ?? true),
       })),
+      added: [...this.addedKinds],
       route_conflicts: [],
     };
+  }
+
+  /** Adds a way in at the end of the list, switched off. */
+  private addKind(key: string): OverlayChoiceView {
+    const isKnown = this.overlayKinds.some((kind) => kind.key === key);
+    if (isKnown && !this.addedKinds.includes(key)) {
+      this.addedKinds.push(key);
+      this.publish("config", "overlay");
+    }
+    return this.overlayChoice();
+  }
+
+  /** Takes a way in off the list, unless it runs. */
+  private removeKind(key: string): OverlayChoiceView {
+    const index = this.addedKinds.indexOf(key);
+    if (index >= 0 && !this.isWayOn(key)) {
+      this.addedKinds.splice(index, 1);
+      this.publish("config", "overlay");
+    }
+    return this.overlayChoice();
   }
 
   private setOverlays(body: DemoBody): OverlayChoiceView {

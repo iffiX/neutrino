@@ -2333,8 +2333,16 @@ export interface OverlayRouteConflictView {
 }
 
 export interface OverlayChoiceView {
+  /** Every way in the hub offers, the ones not added among them. */
   kinds: OverlayKindView[];
+  /** The keys of the ways in the person added, in the order added. */
+  added: string[];
   route_conflicts: OverlayRouteConflictView[];
+}
+
+/** One way in to add to the Access page's list, or to take off it. */
+export interface OverlayKindAddRequest {
+  key: string;
 }
 
 /** Whether one engine runs. */

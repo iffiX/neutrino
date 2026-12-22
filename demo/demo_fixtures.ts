@@ -49,6 +49,17 @@ export const IS_ENGLISH_DEMO = ((): boolean => {
   }
 })();
 
+/** Whether the demo opens as a new hub with no way in added (?access=new),
+ * read from the top page like the language. */
+export const IS_NEW_HUB_DEMO = ((): boolean => {
+  try {
+    const top = window.top ?? window;
+    return new URLSearchParams(top.location.search).get("access") === "new";
+  } catch {
+    return false;
+  }
+})();
+
 /** A sample name or text in the language the demo was opened in. */
 export function sample(chinese: string, english: string): string {
   return IS_ENGLISH_DEMO ? english : chinese;
@@ -664,18 +675,37 @@ function overlayKind(
   };
 }
 
+/** The ways in on as the demo opens: none on a new hub. */
+const DEMO_WAYS_ON = IS_NEW_HUB_DEMO
+  ? new Set<string>()
+  : new Set(["netbird", "direct", "sakurafrp"]);
+
+function sampleKind(
+  key: string,
+  title: string,
+  clientCount: number,
+): OverlayKindView {
+  const isOn = DEMO_WAYS_ON.has(key);
+  return overlayKind(key, title, isOn, isOn ? clientCount : 0);
+}
+
 export const DEMO_OVERLAY_KINDS: OverlayKindView[] = [
-  overlayKind("netbird", "NetBird", true, 1),
-  overlayKind("easytier", "EasyTier", true, 0),
-  overlayKind("tailscale", "Tailscale", true, 1),
-  overlayKind("relay", sample("SSH 中继", "SSH relay"), true, 0),
-  overlayKind("direct", sample("直连", "Direct"), true, 1),
-  overlayKind("ddns", "DDNS", true, 0),
-  overlayKind("frps", sample("自己的 frp 服务器", "Own frp server"), true, 0),
-  overlayKind("sakurafrp", "SakuraFrp", true, 0),
-  overlayKind("openfrp", "OpenFrp", true, 0),
-  overlayKind("chmlfrp", "ChmlFrp", true, 0),
+  sampleKind("netbird", "NetBird", 1),
+  sampleKind("easytier", "EasyTier", 0),
+  sampleKind("tailscale", "Tailscale", 0),
+  sampleKind("relay", sample("SSH 中继", "SSH relay"), 0),
+  sampleKind("direct", sample("直连", "Direct"), 1),
+  sampleKind("ddns", "DDNS", 0),
+  sampleKind("frps", sample("自己的 frp 服务器", "Own frp server"), 0),
+  sampleKind("sakurafrp", "SakuraFrp", 0),
+  sampleKind("openfrp", "OpenFrp", 0),
+  sampleKind("chmlfrp", "ChmlFrp", 0),
 ];
+
+/** The ways in the person added, in the order added: none on a new hub. */
+export const DEMO_ADDED_KINDS: string[] = IS_NEW_HUB_DEMO
+  ? []
+  : ["netbird", "direct", "sakurafrp", "ddns"];
 
 export const DEMO_NETBIRD: NetbirdView = {
   is_installed: true,
