@@ -56,6 +56,11 @@ TAILSCALE_SOCKET_NAME = "tailscaled.sock"
 # The file a join hands its key over in, read by ``tailscale up`` and
 # deleted after it, so the key never stands in a command line.
 TAILSCALE_KEY_FILE_NAME = "join_key"
+# The tailnet, name and address the hub last ran with, which a state names
+# while the daemon restarts.
+TAILSCALE_MATERIAL_FILE_NAME = "material.json"
+# The states of a daemon that holds no node: the client's tailnet is gone.
+TAILSCALE_BACKENDS_LOGGED_OUT = ("NeedsLogin", "NeedsMachineAuth")
 TAILSCALE_SOCKET_PATH = UTILS_RUNTIME_ROOT / TAILSCALE_SOCKET_NAME
 # Windows names its socket as a named pipe.
 TAILSCALE_WINDOWS_PIPE = r"\\.\pipe\neutrino_hub_tailscaled"

@@ -187,8 +187,9 @@ overrides both, which is what makes a second instance testable. Details of the f
                             passed the hub's checks
         netbird/            the hub's own NetBird configuration and profile
         tailscale/          the hub's tailscaled state, its node key among
-                            it, its log id and log buffer, and for a
-                            moment the key a join hands over
+                            it, its log id and log buffer, the tailnet it
+                            last ran on, and for a moment the key a join
+                            hands over
         agent_module_cache/ the files a module's installer fetched for
                             managed machines, each named by its digest
         module_releases.json

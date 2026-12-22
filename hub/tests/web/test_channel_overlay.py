@@ -289,10 +289,14 @@ def store_oauth() -> None:
 
 
 @pytest.fixture
-def tailnet(box, monkeypatch):
+def tailnet(box, monkeypatch, tmp_path):
     monkeypatch.setattr(
         "neutrino_hub.modules.tailscale.overlay_part.TailscaleStatusReader",
         FakeTailscaleReader,
+    )
+    monkeypatch.setattr(
+        "neutrino_hub.modules.tailscale.overlay_part.TAILSCALE_STATE_DIR",
+        tmp_path / "tailscale_state",
     )
 
 

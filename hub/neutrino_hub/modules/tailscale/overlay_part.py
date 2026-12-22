@@ -4,10 +4,17 @@ The overlay module, the router's pass, the proxy's TUN and the channel reach
 the hub's tailscaled and its stored OAuth client through this one class.
 """
 
+import json
+
 from neutrino_hub.modules.router.interfaces import RouterNetworkConfig
 from neutrino_hub.modules.router.link_status import device_addresses
 from neutrino_hub.modules.tailscale.config import read_tailscale
-from neutrino_hub.modules.tailscale.constants import TAILSCALE
+from neutrino_hub.modules.tailscale.constants import (
+    TAILSCALE,
+    TAILSCALE_BACKENDS_LOGGED_OUT,
+    TAILSCALE_MATERIAL_FILE_NAME,
+    TAILSCALE_STATE_DIR,
+)
 from neutrino_hub.modules.tailscale.ops import (
     TAILSCALE_CONTROL_URLS,
     TailscaleSession,
@@ -96,20 +103,27 @@ class TailscaleOverlayPart:
         none.
 
         Returns:
-            ``{provider, tailnet, fqdn, hub_address}``; None while no OAuth
-            client is stored or the hub holds no address on the tailnet.
+            ``{provider, tailnet, fqdn, hub_address}``, as the daemon reports
+            them while it runs and as it last ran while it starts or does
+            not answer; None while no OAuth client is stored, the daemon
+            holds no node, or it never ran.
         """
         if not read_tailscale().is_configured:
             return None
         status = TailscaleStatusReader().survey()
-        if not status.is_running:
+        path = TAILSCALE_STATE_DIR / TAILSCALE_MATERIAL_FILE_NAME
+        if status.is_running:
+            material = {
+                "provider": TAILSCALE,
+                "tailnet": status.tailnet,
+                "fqdn": status.fqdn,
+                "hub_address": status.address,
+            }
+            _remember(path, material)
+            return material
+        if status.backend_state in TAILSCALE_BACKENDS_LOGGED_OUT:
             return None
-        return {
-            "provider": TAILSCALE,
-            "tailnet": status.tailnet,
-            "fqdn": status.fqdn,
-            "hub_address": status.address,
-        }
+        return _remembered(path)
 
     def deselect(self, route: str) -> bool:
         """Tailscale's routes are taken on no device of the hub's.
@@ -132,3 +146,28 @@ class TailscaleOverlayPart:
             subprocess.CalledProcessError: When the daemon refuses.
         """
         return TailscaleSession().converge(read_tailscale(), offered_routes())
+
+
+def _remember(path, material: dict) -> None:
+    """Keep the material the running daemon gave, when it changed."""
+    text = json.dumps(material, sort_keys=True)
+    try:
+        if path.read_text(encoding="utf-8") == text:
+            return
+    except OSError:
+        pass
+    try:
+        path.write_text(text, encoding="utf-8")
+    except OSError:
+        return
+
+
+def _remembered(path) -> "dict | None":
+    """The material the daemon last ran with; None when none was kept."""
+    try:
+        material = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(material, dict) or material.get("provider") != TAILSCALE:
+        return None
+    return material
