@@ -252,8 +252,10 @@ class OverlayTailscaleDriver:
         """Have tailscaled take the tailnet's routes as the switch says.
 
         While the switch is on, each of this machine's networks a peer's
-        route overlaps stays on this machine's own routes. Nothing is asked
-        while the switch and those networks are as last applied.
+        route overlaps stays on this machine's own routes on Linux; on
+        Windows and macOS any such overlap takes no route at all until it
+        ends. Nothing is asked while the switch and those networks are as
+        last applied.
 
         Args:
             material: The hub's overlay object.
@@ -275,6 +277,8 @@ class OverlayTailscaleDriver:
                 for network in overlapped_networks(route, networks):
                     if network not in kept:
                         kept.append(network)
+        if kept and self._platform.os_name != "linux":
+            is_accepted, kept = False, []
         wanted = (self.network(material), is_accepted, sorted(kept))
         if wanted == self._applied_routes:
             return

@@ -48,8 +48,10 @@ class FakeDaemon:
         return found.pop(0) if len(found) > 1 else found[0]
 
 
-def driver_over(daemon) -> OverlayTailscaleDriver:
-    return OverlayTailscaleDriver(platform=FakePlatform(), ask=daemon)
+def driver_over(daemon, os_name="linux") -> OverlayTailscaleDriver:
+    platform = FakePlatform()
+    platform.os_name = os_name
+    return OverlayTailscaleDriver(platform=platform, ask=daemon)
 
 
 def test_an_object_names_its_tailnet_and_the_hub():
@@ -246,3 +248,35 @@ def test_a_refused_routes_request_is_the_refusal():
         )
 
     assert raised.value.code == "overlay_routes_failed"
+
+
+@pytest.mark.parametrize("os_name", ["windows", "darwin"])
+def test_off_linux_an_overlap_takes_no_route_until_it_ends(os_name):
+    daemon = FakeDaemon(
+        tailscale_status=[{"tailscale": offering("0.0.0.0/0", "192.168.1.0/24")}]
+    )
+    driver = driver_over(daemon, os_name)
+
+    driver.apply_routes(
+        MATERIAL, hostname="laptop", is_accepted=True, networks=["192.168.1.0/24"]
+    )
+    driver.apply_routes(
+        MATERIAL, hostname="laptop", is_accepted=True, networks=["10.4.0.0/24"]
+    )
+
+    sent = [r for r in daemon.requests if r["verb"] == "tailscale_routes"]
+    assert sent == [
+        {"verb": "tailscale_routes", "is_routes_accepted": False, "local_networks": []},
+        {"verb": "tailscale_routes", "is_routes_accepted": True, "local_networks": []},
+    ]
+
+
+@pytest.mark.parametrize("os_name", ["windows", "darwin"])
+def test_off_linux_no_overlap_takes_the_routes(os_name):
+    daemon = FakeDaemon(tailscale_status=[{"tailscale": offering("10.8.0.0/16")}])
+
+    driver_over(daemon, os_name).apply_routes(
+        MATERIAL, hostname="laptop", is_accepted=True, networks=["192.168.1.0/24"]
+    )
+
+    assert daemon.requests[-1]["is_routes_accepted"] is True
