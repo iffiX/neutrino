@@ -2236,10 +2236,15 @@ class ClientHubSession:
         return True
 
     def _note_overlays(self, overlays) -> None:
-        """Write the hub's overlay objects onto the binding, when they changed."""
+        """Write the hub's overlay objects onto the binding, when they changed.
+
+        A key the link carried stays on its network's object, which the
+        hub's state sends without one.
+        """
         cleaned = enrollment.clean_overlays(overlays)
         with self._lock:
             previous = list(self._binding.get("overlays") or [])
+            cleaned = _with_link_keys(cleaned, previous)
             if previous == cleaned:
                 return
             self._binding["overlays"] = cleaned
@@ -2469,3 +2474,28 @@ def _retry_after_s(code: dict, default_s: float) -> float:
     except (TypeError, ValueError):
         delay = default_s
     return max(delay, CLIENT_JOIN_RETRY_MIN_S)
+
+
+def _with_link_keys(overlays: list, previous: list) -> list:
+    """The hub's overlay objects, each holding the ``auth_key`` the stored
+    object of the same provider and network held.
+
+    Args:
+        overlays: The objects the hub's state sent.
+        previous: The objects stored on the binding.
+
+    Returns:
+        ``overlays``, with the stored keys copied in.
+    """
+    keys = {
+        (item.get("provider"), item.get("tailnet")): item["auth_key"]
+        for item in previous
+        if item.get("auth_key")
+    }
+    kept = []
+    for item in overlays:
+        key = keys.get((item.get("provider"), item.get("tailnet")))
+        if key and not item.get("auth_key"):
+            item = {**item, "auth_key": key}
+        kept.append(item)
+    return kept

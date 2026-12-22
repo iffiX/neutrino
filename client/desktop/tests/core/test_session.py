@@ -503,6 +503,30 @@ def test_the_hubs_address_on_a_network_that_is_off_is_its_engines_and_dialled(
         made.close()
 
 
+def test_the_links_tailscale_key_outlives_the_hubs_state(config_path):
+    """The state names the tailnet with no key; the link's key stays for a
+    join away from the hub's LAN."""
+    tailscale = {
+        "provider": "tailscale",
+        "tailnet": "example.ts.net",
+        "fqdn": "hub.example.ts.net",
+        "hub_address": "100.64.0.1",
+    }
+    linked = dict(tailscale, auth_key="tskey-auth-link")  # scan: allow
+    bind(config_path, bindings=[dict(BINDING, overlays=[linked])])
+    made = Harness(enrollment.bindings()[0])
+    try:
+        made.connect()
+        made.transport.frame("c1", dict(STATE, overlays=[dict(tailscale, fqdn="x")]))
+
+        assert wait_for(lambda: made.session.overlays()[0]["fqdn"] == "x")
+        assert made.session.overlays()[0]["auth_key"] == "tskey-auth-link"
+        stored = enrollment.bindings()[0]["overlays"][0]
+        assert stored["auth_key"] == "tskey-auth-link"
+    finally:
+        made.close()
+
+
 def test_the_hub_switching_the_client_off_is_told_once(harness):
     harness.connect()
     harness.transport.frame("c1", dict(STATE, is_disabled=True))
