@@ -112,11 +112,6 @@ const AMOUNT_UNITS = 1_000_000;
 /** The least amount a bill names. */
 const AMOUNT_LEAST = 0.01;
 
-/** Whether a set of amounts holds one above 0. */
-export function hasAmount(amounts: AiUsageAmounts | undefined): boolean {
-  return Object.values(amounts ?? {}).some((value) => value > 0);
-}
-
 /**
  * Format amounts in millionths as `$3.10 + ¥12.40`, USD first.
  *
