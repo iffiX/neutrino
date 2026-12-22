@@ -333,6 +333,18 @@ one, whose dialog words the cascade
 ([architecture.md](architecture.md), "The credential vault"). A stored value
 is never read back into a field for any purpose.
 
+A key or token of another service that a section of the panel keeps for
+itself, outside the vault, is one row, `KeptSecretRow`: its label, then
+`已保存` / `Saved` with **替换** / **Replace** and **忘掉** / **Forget**
+while one is kept, and the empty field alone while none is. **Replace**
+opens the field; **Forget** asks through `useConfirm` and acts at once. An
+account the hub signs in to on the service's own login page has **退出登录** /
+**Log out** in their place, as OpenFrp has.
+
+| Rule | Reason |
+| --- | --- |
+| Every kept key and token is shown alike, whichever page or service holds it. | iffi 2026-12-22: one shape is learned once, and a field standing empty beside a separate forget button in the panel's header read as nothing saved. |
+
 A copy button goes through `copyText`, which falls back to a selection when
 the panel is served over plain HTTP, where the clipboard API is absent. It
 confirms in place, swapping to a check and `Copied` for a moment, because a copy
