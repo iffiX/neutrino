@@ -5,6 +5,7 @@ import android.util.Log
 import io.github.iffix.neutrino.CLIENT_ADDRESS_SCHEME
 import io.github.iffix.neutrino.CLIENT_BACKOFF_MAX_S
 import io.github.iffix.neutrino.CLIENT_BACKOFF_MIN_S
+import io.github.iffix.neutrino.CLIENT_CLOUDFLARE_SCHEME
 import io.github.iffix.neutrino.CLIENT_CONNECT_TIMEOUT_S
 import io.github.iffix.neutrino.CLIENT_HUB_ROLE
 import io.github.iffix.neutrino.CLIENT_LOG_TAG
@@ -602,8 +603,11 @@ class HubSession(
         isLive = true
         backoffS = CLIENT_BACKOFF_MIN_S
         countdown?.cancel()
-        note {
-            it.copy(gatewayUrl = sessionAddress.ifEmpty { it.gatewayUrl }, hubId = welcome.id, hubName = welcome.name)
+        note { held ->
+            val isKept = schemeOf(sessionAddress) == CLIENT_CLOUDFLARE_SCHEME &&
+                held.storedUrls.any { schemeOf(it) == CLIENT_ADDRESS_SCHEME }
+            val answered = if (isKept) held.gatewayUrl else sessionAddress.ifEmpty { held.gatewayUrl }
+            held.copy(gatewayUrl = answered, hubId = welcome.id, hubName = welcome.name)
         }
         current.update {
             it.copy(
@@ -797,8 +801,9 @@ class HubSession(
      * virtual networks that is not on, which takes that network's path.
      */
     private suspend fun everyCandidate(binding: HubBinding): List<ChannelCandidate> {
-        val stored = binding.storedUrls.filter { schemeOf(it) == CLIENT_ADDRESS_SCHEME }
-        val nameUrl = stored.firstOrNull()?.let { first -> resolveHubName()?.let { addressOn(first, it) } }.orEmpty()
+        val stored = binding.storedUrls.filter(ChannelCandidate::isDialable)
+        val nameUrl = stored.firstOrNull { schemeOf(it) == CLIENT_ADDRESS_SCHEME }
+            ?.let { first -> resolveHubName()?.let { addressOn(first, it) } }.orEmpty()
         val route = overlay
         val networks = localNetworks()
         val serverUrls = binding.serverUrls

@@ -78,8 +78,10 @@ BINDING_KEYS = (
 BINDING_URLS_KEY = "gateway_urls"
 # What a binding of 0.5 holds in place of the hub's key.
 LEGACY_FINGERPRINT_KEY = "fingerprint"
-# The scheme of the transport's addresses.
+# The scheme of the transport's addresses, and the scheme of the hub's
+# Cloudflare Tunnel hostname, which names no port.
 ADDRESS_SCHEME = "tcp"
+CLOUDFLARE_SCHEME = "cf"
 HEX_DIGITS = "0123456789abcdef"
 KEY_HEX_LENGTH = 64
 
@@ -312,23 +314,23 @@ def stored_urls(binding: dict) -> list:
 def dial_addresses(binding: dict) -> list:
     """The addresses one round dials at once, each one the transport knows.
 
-    The hub's name comes first, then the stored list in the hub's order.
-    The address that answered last is not preferred. An address of a scheme
-    the transport does not know is left out.
+    The hub's name comes first, at the port of the first ``tcp://``
+    address, then the stored ``tcp://`` addresses in the hub's order, then
+    each ``cf://`` hostname. The address that answered last is not
+    preferred. An address of a scheme the transport does not know is left
+    out.
 
     Args:
         binding: The binding.
 
     Returns:
-        ``tcp://<host>:<port>`` addresses, each once.
+        ``tcp://<host>:<port>`` and ``cf://<hostname>`` addresses, each once.
     """
-    stored = [
-        url
-        for url in stored_urls(binding)
-        if urllib.parse.urlsplit(url).scheme == ADDRESS_SCHEME
-    ]
-    name_url = hub_name_url(stored[0]) if stored else ""
-    return clean_urls([name_url, *stored])
+    stored = stored_urls(binding)
+    tcp = [url for url in stored if urllib.parse.urlsplit(url).scheme == ADDRESS_SCHEME]
+    cloudflare = [url for url in stored if _is_cloudflare_hostname(url)]
+    name_url = hub_name_url(tcp[0]) if tcp else ""
+    return clean_urls([name_url, *tcp, *cloudflare])
 
 
 def hub_name_url(gateway_url: str) -> str:
@@ -568,6 +570,29 @@ def dial_fields(binding: dict) -> dict:
         "protocol": PROTOCOL,
         "addresses": dial_addresses(binding),
     }
+
+
+def is_cloudflare_url(url: str) -> bool:
+    """Whether an address is a ``cf://`` one.
+
+    Args:
+        url: An address as the binding keeps it.
+
+    Returns:
+        True for the scheme ``cf``, whatever follows it.
+    """
+    return urllib.parse.urlsplit(str(url)).scheme == CLOUDFLARE_SCHEME
+
+
+def _is_cloudflare_hostname(url: str) -> bool:
+    """Whether an address is ``cf://`` with a hostname and no port."""
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != CLOUDFLARE_SCHEME or not parts.hostname:
+        return False
+    try:
+        return parts.port is None
+    except ValueError:
+        return False
 
 
 def _is_stored(config) -> bool:

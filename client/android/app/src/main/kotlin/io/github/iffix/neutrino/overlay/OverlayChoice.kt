@@ -27,7 +27,7 @@ object OverlayChoice {
      * material names it, never the hub's name there; else an address of the hub's list whose
      * host is an IP inside the network (NetBird's 100.64.0.0/10, or the EasyTier network this
      * phone is on). An address of the hub's list on the chosen host is taken as it is; otherwise
-     * the host takes the port the binding last answered on.
+     * the host takes the port of the binding's first `tcp://` address.
      *
      * @param binding The binding.
      * @param overlay The network.
@@ -47,7 +47,7 @@ object OverlayChoice {
 
     private fun urlOn(binding: HubBinding, host: String): String {
         binding.storedUrls.firstOrNull { hostOf(it) == host }?.let { return it }
-        val port = portOf(binding.gatewayUrl)
+        val port = portOf(binding.storedUrls.firstOrNull { it.startsWith("$CLIENT_ADDRESS_SCHEME://") }.orEmpty())
         val bracketed = if (':' in host) "[$host]" else host
         return "$CLIENT_ADDRESS_SCHEME://$bracketed:$port"
     }

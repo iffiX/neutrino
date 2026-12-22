@@ -48,6 +48,7 @@ class HubSessionTest {
     private val lanUrl = "tcp://192.168.100.1:8443"
     private val directUrl = "tcp://100.72.4.1:8443"
     private val relayUrl = "tcp://192.168.100.1:9443"
+    private val cloudflareUrl = "cf://hub.example.com"
     private val lanNetwork = ChannelLocalNetwork(InetAddress.getByName("192.168.100.7"), 24)
 
     @After
@@ -364,6 +365,36 @@ class HubSessionTest {
         session(binding = Samples.binding.copy(gatewayUrls = listOf(lanUrl, relayUrl), sshRelayUrl = relayUrl))
         val dial = fake.nextCommand("dial") ?: error("no dial")
         assertTrue(candidatesOf(dial).contains(relayUrl to "ssh_relay"))
+    }
+
+    @Test
+    fun aCloudflareHostnameIsItsOwnPathRankedBeforeTheRelayAndTakesNoPort() {
+        val binding = Samples.binding.copy(
+            gatewayUrl = cloudflareUrl,
+            gatewayUrls = listOf(cloudflareUrl, lanUrl, relayUrl, "cf://other.example.com:443"),
+            sshRelayUrl = relayUrl,
+        )
+        val (session, _) = session(binding = binding, nameAddress = "192.168.100.1")
+        val dial = fake.nextCommand("dial") ?: error("no dial")
+        assertEquals(
+            listOf(lanUrl to "lan", cloudflareUrl to "cloudflare", relayUrl to "ssh_relay"),
+            candidatesOf(dial),
+        )
+        eventually("paths") { session.view.value.paths.size == 3 }
+        assertEquals(listOf("lan", "cloudflare", "ssh_relay"), session.view.value.paths.map { it.path })
+    }
+
+    @Test
+    fun aSessionThroughCloudflareKeepsTheTcpAddressAsTheHubs() {
+        val (session, store) = session(binding = Samples.binding.copy(gatewayUrls = listOf(lanUrl, cloudflareUrl)))
+        fake.nextCommand("dial") ?: error("no dial")
+        fake.event("session_open", "b1", "address" to cloudflareUrl, "path" to "cloudflare", "handshake_ms" to 9)
+        fake.nextFrame("hello") ?: error("no hello")
+        fake.frame("b1", welcome())
+        eventually("connected") { session.view.value.isConnected }
+        eventually("welcomed") { store.get("b1")?.hubId == "hub-1" }
+        assertEquals(lanUrl, store.get("b1")?.gatewayUrl)
+        assertEquals(cloudflareUrl, session.view.value.connectedAddress)
     }
 
     @Test

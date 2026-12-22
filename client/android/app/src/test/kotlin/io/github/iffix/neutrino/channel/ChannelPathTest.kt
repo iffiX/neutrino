@@ -24,6 +24,7 @@ class ChannelPathTest {
         assertEquals(ChannelPath.SSH_RELAY, pathOf(relay))
         assertEquals(ChannelPath.SAKURAFRP, pathOf(sakurafrp))
         assertEquals(ChannelPath.OPENFRP, pathOf(openfrp))
+        assertEquals(ChannelPath.CLOUDFLARE, pathOf("cf://hub.example.org"))
         assertEquals(ChannelPath.DIRECT, pathOf("https://frp-cat.example.org:30444"))
         assertEquals(ChannelPath.LAN, pathOf("https://192.168.100.1:8443"))
         assertEquals(ChannelPath.DIRECT, pathOf("https://198.51.100.4:8443"))
@@ -51,15 +52,16 @@ class ChannelPathTest {
     }
 
     @Test
-    fun thePathsRankLanThenDirectThenTheNetworksThenTheServers() {
+    fun thePathsRankLanThenDirectThenTheNetworksThenFrpThenCloudflareThenTheRelay() {
         assertTrue(ChannelPath.LAN.rank < ChannelPath.DIRECT.rank)
         assertTrue(ChannelPath.DIRECT.rank < ChannelPath.NETBIRD.rank)
         assertEquals(ChannelPath.NETBIRD.rank, ChannelPath.EASYTIER.rank)
-        assertTrue(ChannelPath.EASYTIER.rank < ChannelPath.SSH_RELAY.rank)
-        assertEquals(ChannelPath.SSH_RELAY.rank, ChannelPath.SAKURAFRP.rank)
-        assertEquals(ChannelPath.SSH_RELAY.rank, ChannelPath.OPENFRP.rank)
+        assertTrue(ChannelPath.EASYTIER.rank < ChannelPath.SAKURAFRP.rank)
+        assertEquals(ChannelPath.SAKURAFRP.rank, ChannelPath.OPENFRP.rank)
+        assertTrue(ChannelPath.OPENFRP.rank < ChannelPath.CLOUDFLARE.rank)
+        assertTrue(ChannelPath.CLOUDFLARE.rank < ChannelPath.SSH_RELAY.rank)
         assertEquals(
-            listOf("lan", "direct", "netbird", "easytier", "ssh_relay", "sakurafrp", "openfrp"),
+            listOf("lan", "direct", "netbird", "easytier", "sakurafrp", "openfrp", "cloudflare", "ssh_relay"),
             ChannelPath.entries.map { it.wireName },
         )
     }

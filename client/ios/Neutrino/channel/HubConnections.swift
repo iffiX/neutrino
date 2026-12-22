@@ -218,7 +218,7 @@ final class HubConnections {
     private func tellLeft(_ binding: HubBinding) {
         var seen = Set<String>()
         let addresses = ([binding.gatewayUrl] + binding.storedUrls).filter {
-            $0.hasPrefix(Channel.addressScheme + "://") && seen.insert($0).inserted
+            ChannelAddress.isDialable($0) && seen.insert($0).inserted
         }
         let fields: [String: JSONValue] = [
             "binding": .string(binding.id),

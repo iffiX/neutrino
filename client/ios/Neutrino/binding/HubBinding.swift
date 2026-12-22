@@ -111,14 +111,14 @@ struct HubBinding: Codable, Equatable {
     var title: String { hubName.isEmpty ? gatewayUrl : hubName }
 
     /// The hub's address on each of its virtual networks, as a round dials it: the stored address with that host,
-    /// else the host at the port of the address that last answered.
+    /// else the host at the port of the first `tcp://` address.
     var overlayUrls: [(url: String, provider: String)] {
         overlays.compactMap { overlay in
             guard !overlay.hubAddress.isEmpty else { return nil }
             if let stored = storedUrls.first(where: { ChannelAddress.host(of: $0) == overlay.hubAddress }) {
                 return (stored, overlay.provider)
             }
-            let port = ChannelAddress.port(of: gatewayUrl) ?? Channel.agentPortDefault
+            let port = ChannelAddress.firstTcp(storedUrls).flatMap(ChannelAddress.port(of:)) ?? Channel.agentPortDefault
             let address = "\(Channel.addressScheme)://\(ChannelAddress.bracketed(overlay.hubAddress)):\(port)"
             return (address, overlay.provider)
         }

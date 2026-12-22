@@ -332,6 +332,26 @@ def test_only_tcp_addresses_are_dialled():
     ) == ["tcp://a:1", "tcp://[::1]:4"]
 
 
+def test_a_cloudflare_hostname_is_dialled_in_the_hubs_order():
+    assert enrollment.dialable_urls(
+        [
+            "tcp://a:1",
+            "cf://hub.example.com",
+            "cf://b.example:443",
+            "cf://",
+            "tcp://c:2",
+        ]
+    ) == ["tcp://a:1", "cf://hub.example.com", "tcp://c:2"]
+
+
+def test_the_hubs_port_comes_from_its_first_tcp_address():
+    assert enrollment.first_tcp_url(["cf://hub.example.com", "tcp://a:1"]) == (
+        "tcp://a:1"
+    )
+    assert enrollment.first_tcp_url(["cf://hub.example.com"]) == ""
+    assert enrollment.hub_name_address("cf://hub.example.com") == ""
+
+
 def test_the_hubs_name_is_a_candidate_at_a_stored_addresss_port():
     assert enrollment.hub_name_address("tcp://192.0.2.1:8443") == (
         "tcp://hub.neutrino.internal:8443"

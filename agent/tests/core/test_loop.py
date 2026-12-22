@@ -221,6 +221,17 @@ def test_a_binding_is_dialled_once_and_again_when_its_addresses_change_unwelcome
     assert dials[1]["addresses"] == [NAME_URL, OVERLAY_URL, LAN_URL]
 
 
+def test_a_session_through_cloudflare_keeps_the_tcp_address_as_the_hubs(
+    fake, config_path
+):
+    agent = agent_on(fake, config=config_path, urls=[LAN_URL, "cf://hub.example.com"])
+    agent._note_url(LAN_URL)
+
+    agent._note_url("cf://hub.example.com")
+
+    assert agent._binding["gateway_url"] == LAN_URL
+
+
 def test_a_states_urls_are_written_down_and_dial_nothing_while_a_session_is_up(
     fake, config_path
 ):

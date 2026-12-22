@@ -486,7 +486,7 @@ final class HubSession {
     }
 
     private func candidates(_ binding: HubBinding, completion: @escaping ([ChannelCandidate]) -> Void) {
-        let stored = binding.storedUrls.filter { $0.hasPrefix(Channel.addressScheme + "://") }
+        let stored = binding.storedUrls.filter(ChannelAddress.isDialable)
         let finish: (String) -> Void = { [weak self] nameUrl in
             guard let self else { return }
             var seen = Set<String>()
@@ -501,7 +501,7 @@ final class HubSession {
                     return ChannelCandidate(address: url, path: path.rawValue)
                 })
         }
-        guard let first = stored.first else {
+        guard let first = ChannelAddress.firstTcp(stored) else {
             finish("")
             return
         }
@@ -626,7 +626,8 @@ final class HubSession {
         countdown = nil
         let address = sessionAddress
         note { binding in
-            if !address.isEmpty { binding.gatewayUrl = address }
+            let isKept = ChannelAddress.isCloudflare(address) && ChannelAddress.firstTcp(binding.storedUrls) != nil
+            if !address.isEmpty && !isKept { binding.gatewayUrl = address }
             binding.hubId = welcome.id
             binding.hubName = welcome.name
         }

@@ -10,8 +10,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -106,6 +108,16 @@ class HubConnectionsTest {
         assertEquals(Samples.HUB_KEY, FakeTransport.text(leave, "hub_key"))
         assertEquals(Samples.binding.psk, FakeTransport.text(leave, "psk"))
         assertEquals("client", FakeTransport.text(leave, "role"))
+    }
+
+    @Test
+    fun aLeaveIsToldAtEveryTcpAddressAndTheCloudflareHostname() {
+        val urls = listOf("tcp://192.168.100.1:8443", "cf://hub.example.com", "https://hub.example.com:443")
+        store.put(Samples.binding.copy(gatewayUrls = urls))
+        assertEquals(ChannelResult.Ok(Unit), connections.leave("b1"))
+        val leave = fake.nextCommand("leave") ?: error("no leave")
+        val addresses = (leave["addresses"] as JsonArray).map { it.jsonPrimitive.content }
+        assertEquals(listOf("tcp://192.168.100.1:8443", "cf://hub.example.com"), addresses)
     }
 
     @Test

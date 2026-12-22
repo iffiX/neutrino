@@ -1141,9 +1141,15 @@ class Agent:
         self._desired.take(document)
 
     def _note_url(self, gateway_url: str) -> None:
-        """Write the address that answered onto the binding, when it changed."""
+        """Write the address that answered onto the binding, when it changed;
+        a ``cf://`` address only while the binding holds no ``tcp://`` one."""
         with self._lock:
             if self._binding.get("gateway_url") == gateway_url:
+                return
+            if enrollment.is_cloudflare_url(gateway_url) and any(
+                not enrollment.is_cloudflare_url(url)
+                for url in enrollment.stored_urls(self._binding)
+            ):
                 return
             try:
                 enrollment.note_url(gateway_url)

@@ -90,6 +90,19 @@ final class HubConnectionsTests: XCTestCase {
         XCTAssertEqual(leave.text("role"), "client")
     }
 
+    func testALeaveIsToldAtEveryTcpAddressAndTheCloudflareHostname() throws {
+        var binding = Samples.binding
+        binding.gatewayUrl = lan
+        binding.gatewayUrls = [lan, "cf://hub.example.com", "https://hub.example.com:443"]
+        try store.put(binding)
+        let connections = self.connections()
+        connections.leave("b1")
+        XCTAssertTrue(RunLoopWait.until { !self.fake.sent("leave").isEmpty })
+        let leave = try XCTUnwrap(fake.sent("leave").first)
+        let addresses = (leave["addresses"]?.arrayValue ?? []).compactMap(\.stringValue)
+        XCTAssertEqual(addresses, [lan, "cf://hub.example.com"])
+    }
+
     func testLeavingAPendingBindingOrOneOf05TellsTheHubNothing() throws {
         var pending = Samples.binding
         pending.ticket = "T"

@@ -26,6 +26,7 @@ final class ChannelPathTests: XCTestCase {
         XCTAssertEqual(path("https://relay.example:2222"), .sshRelay)
         XCTAssertEqual(path("https://frp.example:4000"), .sakurafrp)
         XCTAssertEqual(path("https://frp2.example:4001"), .openfrp)
+        XCTAssertEqual(path("cf://hub.example.com"), .cloudflare)
         XCTAssertEqual(path("https://192.168.1.1:8443"), .lan)
         XCTAssertEqual(path("https://[fd00::1]:8443"), .lan)
         XCTAssertEqual(path("https://203.0.113.7:8443"), .direct)
@@ -42,15 +43,25 @@ final class ChannelPathTests: XCTestCase {
         XCTAssertEqual(of("https://other.netbird.selfhosted:8443"), .direct)
     }
 
-    func testThePathsRankLanThenDirectThenTheNetworksThenTheServers() {
-        XCTAssertEqual(
-            [ChannelPath.lan, .direct, .netbird, .easytier, .sshRelay, .sakurafrp, .openfrp].map(\.rank),
-            [1, 2, 3, 3, 4, 4, 4])
+    func testThePathsRankLanThenDirectThenTheNetworksThenFrpThenCloudflareThenTheRelay() {
+        let ranked: [ChannelPath] = [.lan, .direct, .netbird, .easytier, .sakurafrp, .openfrp, .cloudflare, .sshRelay]
+        XCTAssertEqual(ranked.map(\.rank), [1, 2, 3, 3, 4, 4, 5, 6])
+        XCTAssertEqual(HubDetails.pathOrder, ranked.map(\.rawValue))
     }
 
     func testEachPathIsTheHubsWordForIt() {
+        let ways: [ChannelPath] = [.lan, .netbird, .easytier, .sshRelay, .direct, .sakurafrp, .openfrp, .cloudflare]
+        XCTAssertEqual(ways.map(\.rawValue), Channel.reachedThrough)
+    }
+
+    func testARoundDialsTcpAndACloudflareHostnameAndNoOtherScheme() {
+        XCTAssertTrue(ChannelAddress.isDialable("tcp://192.168.1.1:8443"))
+        XCTAssertTrue(ChannelAddress.isDialable("cf://hub.example.com"))
+        XCTAssertFalse(ChannelAddress.isDialable("cf://hub.example.com:443"))
+        XCTAssertFalse(ChannelAddress.isDialable("cf://"))
+        XCTAssertFalse(ChannelAddress.isDialable("https://hub.example.com:443"))
         XCTAssertEqual(
-            [ChannelPath.lan, .netbird, .easytier, .sshRelay, .direct, .sakurafrp, .openfrp].map(\.rawValue),
-            Channel.reachedThrough)
+            ChannelAddress.firstTcp(["cf://hub.example.com", "tcp://192.168.1.1:9443"]), "tcp://192.168.1.1:9443")
+        XCTAssertNil(ChannelAddress.firstTcp(["cf://hub.example.com"]))
     }
 }

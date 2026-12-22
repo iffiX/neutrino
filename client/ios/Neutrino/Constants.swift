@@ -159,8 +159,11 @@ enum Channel {
     /// What a pasted or scanned link starts with.
     static let linkPrefix = "neutrino://enroll/"
 
-    /// The one scheme of a hub's address this build dials; an address of any other scheme is skipped.
+    /// The scheme of a hub's address this build dials, beside `cloudflareScheme`; any other is skipped.
     static let addressScheme = "tcp"
+
+    /// The scheme of the hub's Cloudflare Tunnel hostname, `cf://<hostname>` with no port.
+    static let cloudflareScheme = "cf"
 
     /// The hub's agent port, for an address that names none.
     static let agentPortDefault = 8443
@@ -256,7 +259,9 @@ enum Channel {
     static let codeClientInternal = "client_internal"
 
     /// The ways a client's session reaches its hub, each worded as `ui.through.<way>`.
-    static let reachedThrough = ["lan", "netbird", "easytier", "ssh_relay", "direct", "sakurafrp", "openfrp"]
+    static let reachedThrough = [
+        "lan", "netbird", "easytier", "ssh_relay", "direct", "sakurafrp", "openfrp", "cloudflare",
+    ]
 
     /// NetBird's provider name in an overlay object.
     static let providerNetbird = "netbird"
@@ -525,7 +530,9 @@ enum RemoteDesktop {
 /// A hub's Details page: its paths, its heartbeats, today's usage and the performance test.
 enum HubDetails {
     /// The paths in the order a round ranks them, best first, as `paths[]` lists them.
-    static let pathOrder = ["lan", "direct", "netbird", "easytier", "ssh_relay", "sakurafrp", "openfrp"]
+    static let pathOrder = [
+        "lan", "direct", "netbird", "easytier", "sakurafrp", "openfrp", "cloudflare", "ssh_relay",
+    ]
 
     /// The paths of a virtual network, which carry `link`.
     static let overlayPaths: Set<String> = ["netbird", "easytier"]

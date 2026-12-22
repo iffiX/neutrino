@@ -1,7 +1,6 @@
 package io.github.iffix.neutrino.channel
 
 import android.util.Log
-import io.github.iffix.neutrino.CLIENT_ADDRESS_SCHEME
 import io.github.iffix.neutrino.CLIENT_LEAVE_TELL_TIMEOUT_S
 import io.github.iffix.neutrino.CLIENT_LOG_TAG
 import io.github.iffix.neutrino.CLIENT_PRIVATE_KEY_BYTES
@@ -269,7 +268,7 @@ class HubConnections(
 
     private suspend fun tellLeft(binding: HubBinding) {
         val addresses = (listOf(binding.gatewayUrl) + binding.storedUrls)
-            .filter { it.startsWith("$CLIENT_ADDRESS_SCHEME://") }
+            .filter(ChannelCandidate::isDialable)
             .distinct()
         val fields = buildJsonObject {
             put("binding", binding.id)

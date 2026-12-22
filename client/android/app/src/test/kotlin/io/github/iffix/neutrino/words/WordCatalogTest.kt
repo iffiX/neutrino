@@ -136,7 +136,7 @@ class WordCatalogTest {
             assertEquals("OpenFrp", words.word("ui.through.openfrp"))
         }
         assertEquals(
-            listOf("lan", "netbird", "easytier", "ssh_relay", "direct", "sakurafrp", "openfrp"),
+            listOf("lan", "netbird", "easytier", "ssh_relay", "direct", "sakurafrp", "openfrp", "cloudflare"),
             CLIENT_REACHED_THROUGH,
         )
         assertEquals("SSH relay", catalog("en").word("ui.through.ssh_relay"))

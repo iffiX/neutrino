@@ -51,6 +51,7 @@ from neutrino_client.constants import (
     CLIENT_ADDRESS_SCHEME,
     CLIENT_BACKOFF_MAX_S,
     CLIENT_BACKOFF_MIN_S,
+    CLIENT_CLOUDFLARE_PATH,
     CLIENT_HUB_ROLE,
     CLIENT_IDLE_POLL_INTERVAL_S,
     CLIENT_LOCAL_NETWORKS_REFRESH_S,
@@ -1361,7 +1362,7 @@ class ClientHubSession:
             overlays = [dict(item) for item in self._binding.get("overlays") or []]
             stored = enrollment.dialable_urls(enrollment.stored_urls(self._binding))
         try:
-            port = urllib.parse.urlsplit(stored[0]).port or 0 if stored else 0
+            port = urllib.parse.urlsplit(enrollment.first_tcp_url(stored)).port or 0
         except ValueError:
             port = 0
         for material in overlays:
@@ -1936,7 +1937,7 @@ class ClientHubSession:
             overlay_host = self._overlay_host
             overlay_provider = self._overlay_provider
         stored = enrollment.dialable_urls(enrollment.stored_urls(binding))
-        gateway_url = stored[0] if stored else ""
+        gateway_url = enrollment.first_tcp_url(stored)
         try:
             port = urllib.parse.urlsplit(gateway_url).port or 0
         except ValueError:
@@ -1970,10 +1971,13 @@ class ClientHubSession:
         """The path one stored address reaches the hub by.
 
         Returns:
-            ``ssh_relay``, ``sakurafrp`` or ``openfrp`` for the binding's
-            ``<path>_url``, ``lan`` for an address inside a network this
-            machine holds an address in, and ``direct`` for any other.
+            ``cloudflare`` for a ``cf://`` address, ``ssh_relay``,
+            ``sakurafrp`` or ``openfrp`` for the binding's ``<path>_url``,
+            ``lan`` for an address inside a network this machine holds an
+            address in, and ``direct`` for any other.
         """
+        if enrollment.is_cloudflare_url(url):
+            return CLIENT_CLOUDFLARE_PATH
         with self._lock:
             server_urls = {
                 path: str(self._binding.get(f"{path}_url", "") or "")
@@ -2134,10 +2138,18 @@ class ClientHubSession:
         self._transport.listen_binding(binding_id, self.take_line)
 
     def _note_url(self, gateway_url: str) -> None:
-        """Write the address that answered onto the binding, when it changed."""
+        """Write the address that answered onto the binding, when it changed.
+
+        A ``cf://`` address is not written while the binding holds a
+        ``tcp://`` one.
+        """
         with self._lock:
             previous = self._binding.get("gateway_url", "")
             if previous == gateway_url:
+                return
+            if enrollment.is_cloudflare_url(gateway_url) and enrollment.first_tcp_url(
+                enrollment.stored_urls(self._binding)
+            ):
                 return
             self._binding["gateway_url"] = gateway_url
             binding_id = self._binding.get("id", "")

@@ -7,7 +7,8 @@ alphabet holds no character a shell splits or a URL escapes. A QR code
 carries the same link. ``key`` is the hub's static public key, 64 hex
 characters, which every handshake pins. A link whose ``role`` is not
 ``client`` was made for a device agent and is refused. Every address is
-``tcp://<host>:<port>``; an address of another scheme is skipped.
+``tcp://<host>:<port>``, or ``cf://<hostname>`` for the hub's Cloudflare
+Tunnel, last; an address of another scheme is skipped.
 
 The bindings live in ``client.json`` in the person's own configuration
 directory, mode 0600, one per hub joined: ``{"bindings": [{id, name, hub_id,
@@ -57,6 +58,7 @@ import zlib
 from neutrino_client import CLIENT_VERSION
 from neutrino_client.constants import (
     CLIENT_ADDRESS_SCHEME,
+    CLIENT_CLOUDFLARE_SCHEME,
     CLIENT_CONFIG_FILE_NAME,
     CLIENT_HUB_NAME,
     CLIENT_ROLE,
@@ -134,7 +136,8 @@ def parse_link(link: str) -> "tuple[list, str, str, list]":
             is accepted too.
 
     Returns:
-        The hub's ``tcp://`` addresses in the order the hub offered them,
+        The hub's ``tcp://`` and ``cf://`` addresses in the order the hub
+        offered them,
         the enrollment ticket, the hub's static public key in lowercase
         hex, and the overlay objects this client can read, the hub's
         preferred first, empty when the link carries none.
@@ -655,14 +658,42 @@ def dialable_urls(urls: list) -> list:
         urls: Addresses as a binding keeps them.
 
     Returns:
-        Each ``tcp://`` address, in order; every other scheme is skipped.
+        Each ``tcp://`` address with a host and each ``cf://`` address
+        with a hostname and no port, in order; every other scheme is
+        skipped.
     """
-    return [
-        url
-        for url in urls
-        if urllib.parse.urlsplit(url).scheme == CLIENT_ADDRESS_SCHEME
-        and urllib.parse.urlsplit(url).hostname
-    ]
+    return [url for url in urls if _is_dialable(url)]
+
+
+def is_cloudflare_url(url: str) -> bool:
+    """Whether an address is the hub's Cloudflare Tunnel hostname.
+
+    Args:
+        url: An address.
+
+    Returns:
+        True for a ``cf://`` address.
+    """
+    return urllib.parse.urlsplit(url).scheme == CLIENT_CLOUDFLARE_SCHEME
+
+
+def first_tcp_url(urls: list) -> str:
+    """The first ``tcp://`` address of a list, whose port is the hub's.
+
+    Args:
+        urls: Addresses as a binding keeps them.
+
+    Returns:
+        The address, empty when the list holds none.
+    """
+    return next(
+        (
+            url
+            for url in urls
+            if urllib.parse.urlsplit(url).scheme == CLIENT_ADDRESS_SCHEME
+        ),
+        "",
+    )
 
 
 def hub_name_address(gateway_url: str) -> str:
@@ -898,6 +929,21 @@ def _is_complete(binding: dict) -> bool:
         secret = binding["token"]
     has_pin = bool(binding["hub_key"] or binding["fingerprint"])
     return bool(binding["id"] and binding["gateway_url"] and secret and has_pin)
+
+
+def _is_dialable(url: str) -> bool:
+    """Whether an address is ``tcp://`` with a host or ``cf://`` with a hostname alone."""
+    parts = urllib.parse.urlsplit(url)
+    if not parts.hostname:
+        return False
+    if parts.scheme == CLIENT_ADDRESS_SCHEME:
+        return True
+    if parts.scheme != CLIENT_CLOUDFLARE_SCHEME:
+        return False
+    try:
+        return parts.port is None
+    except ValueError:
+        return False
 
 
 def _decoded(text: str) -> dict:

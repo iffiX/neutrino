@@ -135,8 +135,11 @@ const val CLIENT_LINK_PREFIX = "neutrino://enroll/"
 /** How many bytes one step of inflating a link's payload writes. */
 const val CLIENT_LINK_INFLATE_CHUNK_BYTES = 1024
 
-/** The one scheme of a hub's address this build dials; an address of any other scheme is skipped. */
+/** The scheme of a hub's address this build dials, beside [CLIENT_CLOUDFLARE_SCHEME]; any other is skipped. */
 const val CLIENT_ADDRESS_SCHEME = "tcp"
+
+/** The scheme of the hub's Cloudflare Tunnel hostname, `cf://<hostname>` with no port. */
+const val CLIENT_CLOUDFLARE_SCHEME = "cf"
 
 /** The bytes of a binding's static private key, kept as 64 lowercase hex characters. */
 const val CLIENT_PRIVATE_KEY_BYTES = 32
@@ -243,7 +246,7 @@ const val CLIENT_REFUSAL_CODE_ADMISSION_PAUSED = "admission_paused"
 
 /** The ways a client's session reaches its hub, each worded as `ui.through.<way>`. */
 val CLIENT_REACHED_THROUGH: List<String> =
-    listOf("lan", "netbird", "easytier", "ssh_relay", "direct", "sakurafrp", "openfrp")
+    listOf("lan", "netbird", "easytier", "ssh_relay", "direct", "sakurafrp", "openfrp", "cloudflare")
 
 /** The file the bindings are kept in, sealed under the Keystore's key. */
 const val CLIENT_BINDINGS_FILE_NAME = "bindings.sealed"

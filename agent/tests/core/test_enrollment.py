@@ -474,6 +474,7 @@ def test_the_dial_fields_carry_the_keys_the_psk_and_the_addresses(config_path):
 LAN_URL = "tcp://192.0.2.1:8443"
 OVERLAY_URL = "tcp://100.64.0.1:8443"
 NAME_URL = "tcp://hub.neutrino.internal:8443"
+CLOUDFLARE_URL = "cf://hub.example.com"
 
 
 def test_the_list_is_kept_clean_and_in_the_hubs_order():
@@ -489,6 +490,15 @@ def test_every_round_is_the_name_then_the_list():
     binding = {"gateway_url": OVERLAY_URL, "gateway_urls": [LAN_URL, OVERLAY_URL]}
 
     assert enrollment.dial_addresses(binding) == [NAME_URL, LAN_URL, OVERLAY_URL]
+
+
+def test_a_cloudflare_hostname_is_dialled_after_every_tcp_address():
+    binding = {
+        "gateway_url": CLOUDFLARE_URL,
+        "gateway_urls": [CLOUDFLARE_URL, LAN_URL, "cf://b.example:443", "cf://"],
+    }
+
+    assert enrollment.dial_addresses(binding) == [NAME_URL, LAN_URL, CLOUDFLARE_URL]
 
 
 def test_the_name_takes_the_stored_addresss_port_unresolved(monkeypatch):

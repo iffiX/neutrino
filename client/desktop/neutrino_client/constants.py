@@ -74,9 +74,12 @@ CLIENT_TRANSPORT_STOP_TIMEOUT_S = 5
 # A join dials as a round does and waits for the hub's answer, within the
 # hub's admission time.
 CLIENT_JOIN_TIMEOUT_S = 30
-# The address scheme every link and state names; an address of any other
-# scheme is skipped.
+# The address scheme every link and state names, and the scheme of the
+# hub's Cloudflare Tunnel hostname, whose path is ``cloudflare``; an
+# address of any other scheme is skipped.
 CLIENT_ADDRESS_SCHEME = "tcp"
+CLIENT_CLOUDFLARE_SCHEME = "cf"
+CLIENT_CLOUDFLARE_PATH = "cloudflare"
 
 # The stream kinds a client opens: a ``shell`` carries terminal bytes both
 # ways, an ``exec`` runs one command, and a ``connect`` carries one TCP
@@ -130,9 +133,10 @@ CLIENT_PATH_RANKS = {
     "direct": 2,
     "netbird": 3,
     "easytier": 3,
-    "ssh_relay": 4,
     "sakurafrp": 4,
     "openfrp": 4,
+    "cloudflare": 5,
+    "ssh_relay": 6,
 }
 # The paths through a server outside the box, each the path of the address
 # the hub's state names as ``<path>_url``.

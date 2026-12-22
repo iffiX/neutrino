@@ -13,6 +13,7 @@ final class HubSessionTests: XCTestCase {
     private let lan = "tcp://192.168.1.1:8443"
     private let wan = "tcp://203.0.113.7:8443"
     private let relay = "tcp://192.168.1.1:9443"
+    private let cloudflare = "cf://hub.example.com"
 
     override func setUp() {
         fake = FakeTransport()
@@ -169,6 +170,43 @@ final class HubSessionTests: XCTestCase {
         }
         XCTAssertTrue(candidates.contains("\(relay) ssh_relay"))
         XCTAssertEqual(session.view.connection, .connecting)
+    }
+
+    func testACloudflareHostnameIsItsOwnPathRankedBeforeTheRelayAndTakesNoPort() throws {
+        var binding = Samples.binding
+        binding.gatewayUrl = cloudflare
+        binding.gatewayUrls = [cloudflare, lan, relay, "cf://other.example.com:443"]
+        binding.sshRelayUrl = relay
+        binding.overlays = [ChannelOverlay(provider: "netbird", hubAddress: "100.88.0.1")]
+        let session = try self.session(binding)
+        XCTAssertTrue(RunLoopWait.until { !self.fake.sent("dial").isEmpty })
+        let dial = try XCTUnwrap(fake.sent("dial").first)
+        let candidates = (dial["candidates"]?.arrayValue ?? []).compactMap(\.objectValue).map {
+            "\($0.text("address")) \($0.text("path"))"
+        }
+        XCTAssertEqual(
+            candidates,
+            ["tcp://100.88.0.1:8443 netbird", "\(cloudflare) cloudflare", "\(lan) lan", "\(relay) ssh_relay"])
+        XCTAssertTrue(
+            RunLoopWait.until { session.view.paths.map(\.path) == ["lan", "netbird", "cloudflare", "ssh_relay"] })
+    }
+
+    func testASessionThroughCloudflareKeepsTheTcpAddressAsTheHubs() throws {
+        var binding = Samples.binding
+        binding.hubId = ""
+        binding.gatewayUrls = [lan, cloudflare]
+        let session = try self.session(binding)
+        XCTAssertTrue(RunLoopWait.until { !self.fake.sent("dial").isEmpty })
+        let opened: [String: JSONValue] = [
+            "address": .string(cloudflare), "path": .string("cloudflare"), "handshake_ms": .int(9),
+        ]
+        fake.event("session_open", "b1", opened)
+        XCTAssertTrue(RunLoopWait.until { !self.fake.written("hello").isEmpty })
+        fake.frame("b1", Samples.welcome)
+        XCTAssertTrue(RunLoopWait.until { session.view.isConnected })
+        XCTAssertTrue(RunLoopWait.until { self.store.get("b1")?.hubId == "hub-1" })
+        XCTAssertEqual(store.get("b1")?.gatewayUrl, lan)
+        XCTAssertEqual(session.view.connectedAddress, cloudflare)
     }
 
     func testAServiceFrameIsAnsweredByTheReplyOfItsRequest() throws {

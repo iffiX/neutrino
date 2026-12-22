@@ -70,6 +70,7 @@ PLATFORM = {"os": "linux", "family": "debian", "arch": "amd64"}
 HUB_URL = "tcp://192.168.1.2:8443"
 DIRECT_URL = "tcp://203.0.113.9:8443"
 RELAY_URL = "tcp://192.168.1.2:9443"
+CLOUDFLARE_URL = "cf://hub.example.com"
 EASYTIER_URL = "tcp://10.0.0.1:8443"
 EASYTIER = {
     "provider": "easytier",
@@ -389,6 +390,49 @@ def test_a_relay_address_is_ranked_as_the_relays_path(harness):
     ]
     kept = enrollment.load_config()["bindings"][0]
     assert kept["ssh_relay_url"] == "tcp://relay.example:9443"
+
+
+def test_a_cloudflare_address_is_its_own_path_ranked_before_the_relay(config_path):
+    binding = dict(
+        BINDING,
+        gateway_url=CLOUDFLARE_URL,
+        gateway_urls=[CLOUDFLARE_URL, HUB_URL, RELAY_URL],
+        ssh_relay_url=RELAY_URL,
+    )
+    bind(config_path, bindings=[binding])
+    made = Harness(binding)
+    try:
+        dial = made.transport.next_command("dial")
+        assert dial["candidates"] == [
+            {"address": "tcp://hub.neutrino.internal:8443", "path": "lan"},
+            {"address": CLOUDFLARE_URL, "path": "cloudflare"},
+            {"address": HUB_URL, "path": "lan"},
+            {"address": RELAY_URL, "path": "ssh_relay"},
+        ]
+        rows = [row["path"] for row in made.session.path_rows()]
+        assert rows == ["lan", "cloudflare", "ssh_relay"]
+    finally:
+        made.close()
+
+
+def test_a_session_through_cloudflare_keeps_the_tcp_address_as_the_hubs(harness):
+    harness.connect()
+    harness.transport.frame("c1", dict(STATE, urls=[HUB_URL, CLOUDFLARE_URL]))
+    harness.transport.next_command("dial")
+    harness.transport.emit(
+        {
+            "event": "session_open",
+            "binding": "c1",
+            "address": CLOUDFLARE_URL,
+            "path": "cloudflare",
+        }
+    )
+    harness.transport.next_frame("hello")
+    harness.transport.frame("c1", WELCOME)
+    harness.transport.next_frame("report")
+    time.sleep(0.1)
+    assert harness.session.gateway_url() == HUB_URL
+    assert enrollment.load_config()["bindings"][0]["gateway_url"] == HUB_URL
 
 
 def test_a_relay_address_the_binding_keeps_is_ranked_before_any_state(config_path):

@@ -18,7 +18,7 @@ import kotlinx.serialization.Serializable
  * @property terminals The managed machines this phone may open a shell on.
  * @property isPanelAllowed Whether this phone may open the hub's panel through `connect {is_panel: true}`.
  * @property reachedThrough The way this phone's session reached the hub: `lan`, `netbird`, `easytier`,
- *   `ssh_relay`, `direct`, `sakurafrp` or `openfrp`.
+ *   `ssh_relay`, `direct`, `sakurafrp`, `openfrp` or `cloudflare`.
  */
 @Serializable
 data class ChannelClientState(

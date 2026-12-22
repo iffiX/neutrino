@@ -40,6 +40,7 @@ THROUGH_WAYS = (
     "direct",
     "sakurafrp",
     "openfrp",
+    "cloudflare",
 )
 BYTE_UNITS = ("B", "KB", "MB", "GB", "TB")
 EMPTY_VALUE = "-"

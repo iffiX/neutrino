@@ -38,9 +38,14 @@ class OverlayChoiceTest {
     }
 
     @Test
-    fun theHubsAddressOnANetworkTakesThePortItLastAnsweredOn() {
+    fun theHubsAddressOnANetworkTakesThePortOfItsFirstTcpAddress() {
         assertEquals("tcp://100.88.0.1:8443", OverlayChoice.hubUrl(both, netbird.copy(hubAddress = "100.88.0.1")))
         assertEquals("tcp://10.126.126.1:8443", OverlayChoice.hubUrl(both, easytier))
+        val tunnelled = both.copy(
+            gatewayUrl = "cf://hub.example.com",
+            gatewayUrls = listOf("cf://hub.example.com", "tcp://192.168.100.1:9443"),
+        )
+        assertEquals("tcp://10.126.126.1:9443", OverlayChoice.hubUrl(tunnelled, easytier))
     }
 
     @Test
