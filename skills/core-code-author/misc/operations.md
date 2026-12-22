@@ -259,7 +259,7 @@ above.
 ## What an upgrade restarts
 
 An install of the hub's package over a hub somebody set up restarts the
-panel, the transport, and each of NetBird, EasyTier, frpc and tun2socks whose
+panel, the transport, and each of NetBird, EasyTier, frpc, cloudflared and tun2socks whose
 program it replaced, on the package's new programs. The panel's update and its
 rollback run the package manager, and with it the same scripts.
 
@@ -274,7 +274,7 @@ rollback run the package manager, and with it the same scripts.
 | On Linux the script restarts the transport's unit after `nhub apply`, whether or not `nhub apply` restarted it. | A running process keeps the program it started from, and `nhub apply` restarts the transport only when `transport.json` changes. The restart runs the unit `nhub apply` wrote. |
 | The transport restarts after the router and the panel. | The restart ends every session, and each peer dials again at once ([../design/transport.md](../design/transport.md), "The redial"). The new panel already runs and admits each peer. A peer that dials while no panel runs reads `control_unavailable` and dials again 5 seconds later. |
 | The transport restarts once the new panel serves `/api/hub/display`, or after 10 seconds. | The panel's unit counts as started as soon as its process starts, and on the lab box the panel opened its channel to the transport 0.6 seconds after that. A peer's second dial comes about a second after the first. |
-| On Linux the script restarts NetBird's, EasyTier's and each frpc's unit while it runs, when the program its main process runs differs byte for byte from the file at the same path. | `nhub apply` restarts these units only when their configuration changes, and a running process keeps the program it started from. A reinstall of the same version writes the same bytes and restarts none of them. |
+| On Linux the script restarts NetBird's, EasyTier's, each frpc's and cloudflared's unit while it runs, when the program its main process runs differs byte for byte from the file at the same path. | `nhub apply` restarts these units only when their configuration changes, and a running process keeps the program it started from. A reinstall of the same version writes the same bytes and restarts none of them. |
 | These units restart after the transport. | Each restart ends the sessions through its program for a moment. On the lab box NetBird's unit is down 2.0 seconds at a restart, and EasyTier's under 0.1 seconds. An install run in a terminal over NetBird or EasyTier has done every other step by then. |
 | On macOS and Windows no script names the transport or these programs. | They run there as children of the one service, tun2socks among them, and the install stops and starts that service. |
 

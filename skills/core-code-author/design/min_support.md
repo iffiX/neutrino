@@ -40,8 +40,9 @@ checks read it (`hub/neutrino_hub/system/package_manager.py:420`), so a
 machine installs and is checked against whichever of the two names its
 repositories carry (`hub/neutrino_hub/system/package_manager.py:128`).
 
-The frpc every hub package carries moves no floor: upstream builds it with
-cgo off, so it is linked statically and names no glibc.
+The frpc and the cloudflared every hub package carries move no floor:
+upstream builds both with cgo off, so they are linked statically and name no
+glibc.
 
 The cc-switch-headless the agent fetches from the hub
 (`data/manifests/cc_switch.json`) moves no floor. On Linux it is a static

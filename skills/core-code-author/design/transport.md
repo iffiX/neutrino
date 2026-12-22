@@ -399,12 +399,14 @@ so the cut line is at most the agent's `TRANSPORT_DATA_LINE_BYTES_MAX`,
 
 The port is the transport's one listener on two sockets, one for IPv4 and
 one for IPv6 ([hub_components/network.md](hub_components/network.md),
-"Direct"). The transport serves the same channel on two more listeners, one
-per frp vendor, on `127.0.0.1` alone: `FRP_SAKURAFRP_LOOPBACK_PORT`, 18443,
-and `FRP_OPENFRP_LOOPBACK_PORT`, 18444, open whether each way in is on or off
-("The loopback listeners" there). frpc on the hub forwards a vendor's node to
-its listener, and the listener a connection arrived on settles its
-`reached_through`. The hub's Python renders what the transport opens into
+"Direct"). The transport serves the same channel on three more listeners,
+one per way in through another server's program on the hub, on `127.0.0.1`
+alone: `FRP_SAKURAFRP_LOOPBACK_PORT`, 18443, and `FRP_OPENFRP_LOOPBACK_PORT`,
+18444, for the frp vendors, and `CLOUDFLARE_LOOPBACK_PORT`, 18447, for
+Cloudflare Tunnel, open whether each way in is on or off ("The loopback
+listeners" there). frpc forwards a vendor's node to its listener and
+cloudflared Cloudflare's edge to its own, and the listener a connection
+arrived on settles its `reached_through`. The hub's Python renders what the transport opens into
 `generated/transport.json` under the state root, `{listen_port,
 frp_listeners: [{port, listener}], control_socket}`, and the transport reads
 it at its start; a change of the file restarts the transport. An upgrade of
@@ -438,6 +440,7 @@ link's and the state's `urls` and changes nothing else about the port.
 | Direct | every enabled interface, at its IPv4 addresses and its stable IPv6 addresses, and the public address the person states for the hub. One switch on the **Access** page opens the port there to every sender. | every host that reaches such an interface or that address |
 | DDNS | the name whose A and AAAA records the hub keeps on its public addresses, at the port the person states; a router forwards that port to the agent port, or the AAAA record names the hub's own address. While DDNS is on, the port is open as Direct opens it. | every host that reaches that name |
 | SakuraFrp, OpenFrp | the public port of the vendor's node, which frpc on the hub forwards to that vendor's loopback listener | every host on the internet |
+| Cloudflare Tunnel | the person's hostname at Cloudflare's edge over a WebSocket, which cloudflared on the hub forwards to its loopback listener | every host on the internet |
 
 | Rule | Reason |
 | --- | --- |
@@ -464,6 +467,28 @@ on the name answers the knock with silence, since the knock's magic and
 `mac1` follow from a key it does not hold, and the address is skipped; an
 answer that opens under no psk on a stored address is recorded as
 `last_error`, and the round goes on with the other addresses.
+
+### The address schemes
+
+Each member of `urls` names how it is dialled by its scheme. The Go
+transport holds one table of scheme to dialer, `addressDialers` in
+`session/dialer.go`, and every client and the agent read an address with one
+function of their own that keeps the schemes the table holds, in the hub's
+order: the desktop client's `dialable_urls`, the agent's `dial_addresses`,
+Android's `ChannelCandidate.isDialable`, iOS's `ChannelAddress.isDialable`.
+
+| Scheme | Made by | Dialled as | Since | A peer of an earlier version |
+| --- | --- | --- | --- | --- |
+| `tcp://host:port` | every way in but Cloudflare Tunnel | a TCP connection to `host:port`, then the knock and the handshake | 0.6.0 | dials it |
+| `cf://host` | Cloudflare Tunnel | a WebSocket to `wss://host`, each Write one binary message, then the knock and the handshake on it | 0.7.5 | skips it |
+
+| Rule | Reason |
+| --- | --- |
+| `urls` holds every `tcp://` address first and `cf://` last, and never a `cf://` address alone. | A 0.6 to 0.7.4 client takes the first member as the hub's shown address and its virtual-network port; a list it can read a `tcp://` address from works for it unchanged. |
+| A `cf://` address names a host and nothing else: no port, path, query or account. A client takes no port from it. | Cloudflare's edge answers WebSockets on 443, and the hub's port is a fact of `tcp://` addresses. |
+| The WebSocket is gorilla/websocket inside the transport, with the system's trusted roots. No cloudflared code runs on a peer. | One dialer of about sixty lines adds 1.3 MB to the desktop transport and 1.7 MB to the Android library and needs no newer Go; cloudflared's own package needs Go 1.27.5 and adds 3.5 MB (R276 C). |
+| The handshake runs end to end through the WebSocket. Cloudflare's edge and cloudflared carry ciphertext and nothing else. | The hub admits a peer by its static key wherever the bytes came through, so the edge needs no Access policy and learns nothing a frp node would not. |
+| An unknown scheme is skipped by every peer, and the hub never sends one a peer of its version cannot read without a `tcp://` member before it. | A new way in reaches new peers and leaves an old peer's list as it was. |
 
 ### The redial
 

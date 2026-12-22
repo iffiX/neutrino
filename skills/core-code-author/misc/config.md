@@ -66,6 +66,7 @@ password and is turned on for one client at a time.
 | `config/overlay/ddns.json` | `ddns.example.json` | yes: DDNS's `secret`, Cloudflare's API token, Aliyun's AccessKey Secret or DNSPod's SecretKey, sealed, beside `is_enabled`, `provider`, `key_id`, `zone`, `subdomain`, `public_port`, `is_ipv4_enabled` and `is_ipv6_enabled` ([../design/hub_components/network.md](../design/hub_components/network.md), "DDNS") |
 | `config/overlay/relay.json` | `relay.example.json` | no: the relay's `is_enabled`, `host`, `ssh_port`, `account`, `public_port`, and `key_id` or `login_id`, the id of the SSH key or of the login in the vault |
 | `config/overlay/sakurafrp.json`, `config/overlay/openfrp.json` | `sakurafrp.example.json`, `openfrp.example.json` | yes: each frp vendor's `credential`, SakuraFrp's access key or OpenFrp's `Authorization`, sealed, beside `is_enabled` and the picked tunnel's `tunnel_id`, `node_name`, `local_port`, `public_host` and `public_port` ([../design/hub_components/network.md](../design/hub_components/network.md), "SakuraFrp and OpenFrp") |
+| `config/overlay/cloudflare.json` | `cloudflare.example.json` | yes: Cloudflare Tunnel's API `token` and the `tunnel_token`, both sealed, beside `is_enabled`, `account_id`, `zone`, `zone_id`, `subdomain`, `tunnel_id`, `tunnel_name` and `record_id` ([../design/hub_components/network.md](../design/hub_components/network.md), "Cloudflare Tunnel") |
 | `config/credentials/vault.json` | `vault.example.json` | yes — every sealed secret |
 | `config/devices/packages/*` | — | no (build artifacts, just large) |
 

@@ -101,8 +101,8 @@ and the client with their own three directories.
     hub/
         python/     the interpreter and the hub installed into it
         bin/        neutrino_transport, xray, cli-proxy-api, netbird,
-                    easytier-core, easytier-cli, frpc, and on macOS and
-                    Windows tun2socks
+                    easytier-core, easytier-cli, frpc, cloudflared, and
+                    on macOS and Windows tun2socks
     agent/
         python/     the interpreter, the agent, and the window's bindings
         bin/        neutrino_transport and neutrino_ssh_server, the two Go
@@ -130,7 +130,7 @@ The hub runs on macOS and Windows in `server` mode only. Its package, a
 
 - `nhub`, the hub compiled by Nuitka into one binary with
   `neutrino_hub/data/` inside it;
-- cli-proxy-api, netbird, easytier-core, easytier-cli and frpc, and in
+- cli-proxy-api, netbird, easytier-core, easytier-cli, frpc and cloudflared, and in
   `intl` xray and tun2socks, each pinned by version and digest for the
   system and the architecture, and on Windows `wintun.dll` and the
   `packet.dll` stand-in beside them;
@@ -218,6 +218,8 @@ overrides both, which is what makes a second instance testable. Details of the f
         sakurafrp/, openfrp/
                             each frp vendor's frpc.toml, mode 0700, the
                             file 0600
+        cloudflare/         tunnel_token, the token cloudflared runs the
+                            tunnel with, mode 0700, the file 0600
         xray_node_health.json
                             each exit node's recent measurements and the
                             exit the hub last pinned
@@ -370,6 +372,11 @@ from, which the hub writes from the vendor's config of the picked tunnel
 and which holds the account's token ([network.md](hub_components/network.md),
 "SakuraFrp and OpenFrp"). Each is state: a lost file is fetched from the
 vendor again by the next converge step while a tunnel is picked.
+
+`hub/cloudflare/` holds `tunnel_token`, the file cloudflared reads the
+tunnel's token from ([network.md](hub_components/network.md), "Cloudflare
+Tunnel"). It is state: the next converge step writes it again from the token
+sealed in `config/overlay/cloudflare.json`.
 
 `hub/device_retry_marks.json` keeps the mark a press on a failed module,
 or on one whose state is not its `want`, put into the device's state, so a hub restart composes the same state and a

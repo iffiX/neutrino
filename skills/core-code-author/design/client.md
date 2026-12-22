@@ -28,7 +28,7 @@ The document has these parts:
 
 | Part | Holds |
 | --- | --- |
-| `hubs[]` | `hub_id`, `hub_name`, `gateway_url`, `software`, `hub_os` (the hub's system, `linux`, `darwin` or `windows`, as its `welcome` names it; empty before the first `welcome`), `connection`, `reached_through` (the hub's word for the way the channel reached it: `lan`, `netbird`, `easytier`, `ssh_relay`, `direct`, `sakurafrp`, `openfrp`; the last session's while the hub is not `connected`; empty before the first state), `rtt_ms` (the last round trip the client measured, from its own `ping` frame to the hub's `pong` with the same `nonce`, in milliseconds; null before the first pong and while the hub is not `connected`), `connected_at` (when the live session's `welcome` came, in seconds since the epoch; null while the hub is not `connected`), `last_connected_at` (when the last session ended; null while `connected` and before any session), `session_up_bytes` and `session_down_bytes` (what the live session carried each way, 0 while not `connected`), `is_panel_allowed` (the hub's state says whether this client's permission holds `panel`), `panel_forward` (empty, or the loopback port the panel's forward listens on), `last_error`, `is_exit`, `overlay`, `paths`, `last_round_at` (when the last round ended; null before the first), `rtt_history`, `usage_today`, `test`, `test_run`, `jobs` |
+| `hubs[]` | `hub_id`, `hub_name`, `gateway_url`, `software`, `hub_os` (the hub's system, `linux`, `darwin` or `windows`, as its `welcome` names it; empty before the first `welcome`), `connection`, `reached_through` (the hub's word for the way the channel reached it: `lan`, `netbird`, `easytier`, `ssh_relay`, `direct`, `sakurafrp`, `openfrp`, `cloudflare`; the last session's while the hub is not `connected`; empty before the first state), `rtt_ms` (the last round trip the client measured, from its own `ping` frame to the hub's `pong` with the same `nonce`, in milliseconds; null before the first pong and while the hub is not `connected`), `connected_at` (when the live session's `welcome` came, in seconds since the epoch; null while the hub is not `connected`), `last_connected_at` (when the last session ended; null while `connected` and before any session), `session_up_bytes` and `session_down_bytes` (what the live session carried each way, 0 while not `connected`), `is_panel_allowed` (the hub's state says whether this client's permission holds `panel`), `panel_forward` (empty, or the loopback port the panel's forward listens on), `last_error`, `is_exit`, `overlay`, `paths`, `last_round_at` (when the last round ended; null before the first), `rtt_history`, `usage_today`, `test`, `test_run`, `jobs` |
 | `hubs[].overlay` | `network` (the chosen engine), `networks[]` (what the hub publishes, each `provider`, `network` and `is_running_here`, whether this computer is already on the hub's network through an engine the client did not start, on the desktop alone: "Another engine on this computer"), `state` (`off` or `on`), `stage` (empty, or `login` while a connect runs), `address`, `error`, `is_auto_connect` (**Use at start**, "Configure") |
 | `hubs[].paths[]` | one per path the hub has, in the rank order of "A network change starts a round": `path` (the word `reached_through` uses), `address` (the first candidate address of that path, `host:port`), `node` (a SakuraFrp or OpenFrp node's name, empty for any other path), `link` (`p2p` or `relayed` for NetBird and EasyTier while the engine reports the hub's peer, empty otherwise), `ip_version` (4 or 6 for `lan` and `direct`, 0 otherwise), `is_enabled` (the path's switch in **Configure**), `result` (the path in the last round: `won`, `closed`, `no_answer`, `refused`, `switched_off`, empty before the first round) and `handshake_ms` (null unless the path's handshake completed in that round) |
 | `hubs[].rtt_history[]` | the heartbeats of the last 10 minutes, oldest first: `at` (when the `ping` went) and `rtt_ms` (null for a `ping` whose `pong` did not come before the next `ping`) |
@@ -194,6 +194,7 @@ languages, and the English column is the wording the English catalog holds.
 | `ui.through.direct` | Direct |
 | `ui.through.sakurafrp` | SakuraFrp |
 | `ui.through.openfrp` | OpenFrp |
+| `ui.through.cloudflare` | Cloudflare |
 | `ui.state.rtt` | `<ms>` ms |
 | `ui.state.connecting` | Connecting… |
 | `ui.state.hub_silent` | The hub did not answer |
@@ -313,7 +314,16 @@ runs its rounds like any other and reads the same lines; nothing says
 A connect round, a reconnect after the session ended as much as the
 first, dials every candidate address of the hub at once: the hub's address
 on each virtual network the hub publishes, whatever its line says, the hub's
-name, and the binding's `urls`, less the paths switched off in **Configure**. The client's
+name, and the binding's `urls`, less the paths switched off in **Configure**. The
+binding's `urls` are `tcp://<host>:<port>` addresses and, last, the hub's
+Cloudflare Tunnel hostname as `cf://<hostname>`, which the transport dials as
+`wss://<hostname>`; an address of any other scheme is skipped. The hub's name
+and its address on a virtual network take the port of the first `tcp://`
+address, never a `cf://` one, and a `cf://` address that answered does not
+replace the `tcp://` one the hub's row shows. A client that reaches the hub
+only through Cloudflare Tunnel loses the `cf://` address when the way in is
+turned off, and gets it back only through another way in, since the hub hands
+it `urls`. The client's
 transport runs the round, from the candidates the client gives it with
 `dial` ([transport.md](transport.md), "The local channel"). Each address
 keeps its own connect time, `DialTimeout`. The first connection whose
@@ -365,7 +375,7 @@ whichever session carries the channel afterwards.
 
 The client knows each candidate's path before its `hello`: the hub's address
 or its name on a virtual network (the `overlays` entry's `fqdn`) is that
-engine's, the state's `ssh_relay_url`,
+engine's, any `cf://` address is `cloudflare`, the state's `ssh_relay_url`,
 `sakurafrp_url` and `openfrp_url` are `ssh_relay`, `sakurafrp` and
 `openfrp`, an address inside a network the device holds an address in is
 `lan`, and any other is `direct`. The paths rank in one order, best first:
@@ -375,7 +385,9 @@ engine's, the state's `ssh_relay_url`,
 | 1 | `lan` |
 | 2 | `direct` |
 | 3 | `netbird`, `easytier` |
-| 4 | `ssh_relay`, `sakurafrp`, `openfrp` |
+| 4 | `sakurafrp`, `openfrp` |
+| 5 | `cloudflare` |
+| 6 | `ssh_relay` |
 
 | Rule | Reason |
 | --- | --- |
@@ -542,7 +554,7 @@ press on the backdrop or Escape closes it as **Cancel** does.
 | Rule | Reason |
 | --- | --- |
 | A **Save** that changes the paths gives the transport the candidates again. It is a network change, and a round starts at once ("A network change starts a round"), while the hub is not `connected`, when it switches a path on, or when it switches off the path the session runs on. A round already dialling keeps its candidates. | A round that dropped a dial halfway would be neither the old one nor the new one. |
-| When **Save** switches off the path the session runs on, whatever the path (`lan`, `direct`, `netbird`, `easytier`, `ssh_relay`, `sakurafrp`, `openfrp`), the client builds a new connection over the paths still on, and the session ends when none of them answers. When the path switched off is not the one the session runs on, nothing happens to the session. | The person switched the path off to stop using it. |
+| When **Save** switches off the path the session runs on, whatever the path (`lan`, `direct`, `netbird`, `easytier`, `sakurafrp`, `openfrp`, `cloudflare`, `ssh_relay`), the client builds a new connection over the paths still on, and the session ends when none of them answers. When the path switched off is not the one the session runs on, nothing happens to the session. | The person switched the path off to stop using it. |
 | **Use at start** is on for one hub at a time, and the core refuses a second with `overlay_auto_connect_other {hub}`. A **Save** that leaves no path on is refused `path_last`. | The machine is on one hub's network at a time, so two hubs asking for it at start would race for it. |
 | The paths switched off and **Use at start** are kept with the binding, and a hub left takes them with it. | They are this client's choices for that hub. |
 | **Use** applied at **Save** shows its progress on the row's virtual network line, never in the dialog. | The dialog closes at **Save**, and the line is where the network's state is read. |
@@ -1476,7 +1488,7 @@ entry.
 | The app speaks the channel at the same `PROTOCOL` as the other clients, through the transport it embeds: one session to the hub's agent port under the binding's `hub_key`, and every service a stream on it. | One protocol for every client is one protocol to test, and the hub treats a client the same on every system. |
 | A round dials the hub's name, the binding's `urls`, and the hub's address on every virtual network the hub publishes (the `address` of each `overlays` entry), all at once. | The app cannot see whether another app's virtual network is up, so it dials the address, and the round keeps whichever connection completes first. |
 | A VPN that another app connects or disconnects is a change of the device's connectivity, and starts a round ("A network change starts a round"). | The hub's address on that network becomes reachable, or stops being reachable, at that moment. |
-| Away from the hub's LAN, the app reaches the hub at the agent port open to the internet: Direct, with IPv6 or a port forward on the router, SakuraFrp, OpenFrp, or the SSH relay. | Each of these is an address in `urls`, and the app dials it as it dials any other. |
+| Away from the hub's LAN, the app reaches the hub at the agent port open to the internet: Direct, with IPv6 or a port forward on the router, SakuraFrp, OpenFrp, the hub's Cloudflare Tunnel, or the SSH relay. | Each of these is an address in `urls`, and the app dials it as it dials any other. |
 
 ### The in-app browser
 

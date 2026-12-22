@@ -437,7 +437,7 @@ assumed.
 
 A way in is how a client or an agent away from the hub's LAN reaches the
 agent port. The hub offers NetBird, EasyTier, the SSH relay, Direct, DDNS,
-SakuraFrp and OpenFrp, the keys of `OVERLAY_ACCESS_KINDS`. The panel draws
+SakuraFrp, OpenFrp and Cloudflare Tunnel, the keys of `OVERLAY_ACCESS_KINDS`. The panel draws
 the ones the person added on one page, **Access** (外部访问 in Chinese), as
 one card each in the order added ([../ui_behavior.md](../ui_behavior.md),
 "The cards on the Access page"); the configuration, the routes and the
@@ -448,7 +448,7 @@ are fixed"). Where each way reaches the port is
 | Rule | Reason |
 | --- | --- |
 | The hub stands on the LAN of the machines it manages and is not placed on a public address. No way in needs an uplink exposed, and from outside a person opens the panel through a client's **Panel** entry. | The hub dials every machine's services on its own LAN for the clients; a hub on a public address is a panel and an agent port open to every scanner on the internet. |
-| Every way in reaches the one channel: the agent port, or for SakuraFrp and OpenFrp a loopback listener of the same channel ("The loopback listeners" below). The link's and the state's `urls` hold one address per way in. | A peer reaches the set as [transport.md](../transport.md), "Where the port is reached", says and pins one static key, so a way in adds an address and nothing else. |
+| Every way in reaches the one channel: the agent port, or for SakuraFrp, OpenFrp and Cloudflare Tunnel a loopback listener of the same channel ("The loopback listeners" below). The link's and the state's `urls` hold one address per way in. | A peer reaches the set as [transport.md](../transport.md), "Where the port is reached", says and pins one static key, so a way in adds an address and nothing else. |
 | The served networks stay offered as routes on both overlay engines: the NetBird page names them for the routing peer the person sets up in its console, and the EasyTier form lists them to export. The hub withdraws none. | A client reaches a published service as a stream through the hub and needs no route. A route reaches every port of a machine, which is the advanced use the person chooses. |
 
 ### The list of the ways in
@@ -484,7 +484,7 @@ page turns it on.
 | Direct opens the agent port alone, to every sender on an enabled interface, whatever the sender's address. On Linux the input chain gains `iifname { <enabled> } tcp dport <agent-port> accept`; on Windows a rule of its own takes any remote address on those interfaces, and the pf anchor passes the port from any address on them. Every other rule is left as it is. | The panel and the hub's other ports keep the exposure the **Network** page gives them. |
 | Turning Direct off renders the same rules without that addition. | The converge step takes exactly what Direct added. |
 | Direct exposes no segment. Wake-on-LAN and the LAN scan follow the exposed IPv4 segments, the proxy's scopes follow the roles, and Direct changes none of them. | An exposed segment opens every hub port to the senders inside it; Direct opens one port to every sender. |
-| While Direct is on, `urls` holds, in this order: the hub's IPv4 addresses in the exposed IPv4 segments and on the exposed overlays, then its IPv6 addresses in the exposed IPv6 segments, then every enabled interface's other IPv4 addresses, then its other IPv6 addresses, then NetBird's name for the hub, then `tcp://<public-host>:<public-port>`, then DDNS's name ("DDNS" below), then SakuraFrp's address, OpenFrp's and the SSH relay's ("The frp addresses" below). An IPv6 address or host is written in brackets. While Direct is off, `urls` holds IPv4 addresses alone, as without it. | The hub's own addresses are tried first and the paths through another server last. Within a group an IPv4 address comes first, because every network the hub is on carries IPv4. |
+| While Direct is on, `urls` holds, in this order: the hub's IPv4 addresses in the exposed IPv4 segments and on the exposed overlays, then its IPv6 addresses in the exposed IPv6 segments, then every enabled interface's other IPv4 addresses, then its other IPv6 addresses, then NetBird's name for the hub, then `tcp://<public-host>:<public-port>`, then DDNS's name ("DDNS" below), then SakuraFrp's address, OpenFrp's and the SSH relay's ("The frp addresses" below), and last Cloudflare Tunnel's `cf://` address ("The Cloudflare Tunnel address" below). An IPv6 address or host is written in brackets. While Direct is off, `urls` holds IPv4 addresses alone, as without it. | The hub's own addresses are tried first and the paths through another server last. Within a group an IPv4 address comes first, because every network the hub is on carries IPv4. |
 | A stated host name needs nothing of the hub's key. | A peer pins the hub's static key, which names no host. |
 | An IPv6 address joins `urls` only when a peer elsewhere can keep using it: global scope, so not loopback, link-local, site-local or multicast; and not temporary, deprecated, tentative or failed in duplicate detection. Linux reads it from `ip -json addr show`, an address's `scope` and its `temporary`, `deprecated`, `tentative` and `dadfailed` flags. macOS reads it from `ifconfig`, an `inet6` line's `temporary`, `deprecated`, `tentative`, `duplicated` and `detached` words. Windows reads it from the unicast address table through iphlpapi: a `DadState` of `IpDadStatePreferred`, and a `SuffixOrigin` other than `IpSuffixOriginRandom`, which is how Windows marks a temporary address. Where the reading fails, no IPv6 address joins. | A temporary address is replaced within a day and a link-local one reaches one link, so a peer that stored either loses the hub. |
 | The agent port listens on IPv4 and IPv6 on Linux, macOS and Windows: one socket for each family, the IPv6 one set to IPv6 alone (`IPV6_V6ONLY`). A machine where the IPv6 socket cannot be made serves IPv4, and the log has one line saying so. | Two sockets keep each peer's address in its own family on every system. Which senders reach the port stays the firewall's matter. |
@@ -869,12 +869,16 @@ stops every unit the hub started, and the state root's clearing takes
 
 The hub serves the channel on one more listener per vendor, on IPv4 loopback
 alone: `127.0.0.1:18443` for SakuraFrp (`FRP_SAKURAFRP_LOOPBACK_PORT`) and
-`127.0.0.1:18444` for OpenFrp (`FRP_OPENFRP_LOOPBACK_PORT`). Each is a
-listener of the transport, open whether its way in is on or off
+`127.0.0.1:18444` for OpenFrp (`FRP_OPENFRP_LOOPBACK_PORT`), and one for
+Cloudflare Tunnel, `127.0.0.1:18447` (`CLOUDFLARE_LOOPBACK_PORT`); the table
+of the three is `TRANSPORT_LOOPBACK_PORTS`. Each is a listener of the
+transport, open whether its way in is on or off
 ([../transport.md](../transport.md), "Where the port is reached"), so turning
-a way in on or off restarts nothing; only frpc on the hub reaches it. Neither is in the firewall's table, since only the hub itself
-reaches loopback. A connection port or a panel port set to either number is
-refused with `port_already_in_use {value}`, open or not. A listener another
+a way in on or off restarts nothing; only frpc or cloudflared on the hub
+reaches it. None is in the firewall's table, since only the hub itself
+reaches loopback. A connection port or a panel port set to one of the three,
+or to cloudflared's metrics port 18448, is refused with
+`port_already_in_use {value}`, open or not. A listener another
 program's socket keeps from opening, which `neutrino_transport probe` of
 `127.0.0.1:<port>` finds, gives its way in the state `loopback_port_taken`.
 
@@ -919,12 +923,13 @@ port on the **Network** page is how this comes about
 While a tunnel is picked, `tcp://<public-host>:<public-port>` is in
 `urls`, in every link and in every agent's and client's state, whatever the
 state; an IPv6 host is written in brackets. SakuraFrp's comes after DDNS's
-name, OpenFrp's after it, and the relay's stays last.
+name, OpenFrp's after it, and the relay's is the last `tcp://`
+member; Cloudflare Tunnel's `cf://` address alone follows it.
 
 | Rule | Reason |
 | --- | --- |
 | The frp addresses sit with the relay's, after every address of the hub's own. | Each is a path through another server, which a client ranks below the hub's own addresses. |
-| The relay's address stays the last member of `urls`. | Clients already rank it last, and an agent that reached the hub only through the relay keeps the same order. |
+| The relay's address stays the last `tcp://` member of `urls`. | Clients already rank it last, and an agent that reached the hub only through the relay keeps the same order. |
 
 A socket through a frp node arrives at that vendor's loopback listener from
 `127.0.0.1`. Its scope is `link`, and its `reached_through` is `sakurafrp` or
@@ -940,6 +945,126 @@ that vendor's.
 | OpenFrp's section shows `ui.overlay.openfrp_openapi` and `ui.overlay.openfrp_notice` where the person reads them without opening anything. | OpenFrp's terms ask a third-party client to state that it uses the OpenFrp OPENAPI and that OpenFrp supports only its nodes. |
 | Every request to either vendor carries `User-Agent: Neutrino/<version>`, `FRP_USER_AGENT`. | OpenFrp's terms ask a client to name itself, and the same header serves both. |
 | The hub calls a vendor only for the calls on this page: the key check or the login, the tunnel list, and a tunnel's config at the apply and when its file is missing. It makes no check-in and no call on a timer. | OpenFrp's terms forbid an automatic check-in, and a call nobody asked for is load on a free service. |
+
+## Cloudflare Tunnel
+
+Cloudflare Tunnel carries a client from Cloudflare's edge to the hub on the
+person's own domain. cloudflared on the hub holds connections to the edge;
+a client opens a WebSocket to the person's hostname, the edge hands it to
+cloudflared, and cloudflared connects to the hub's loopback listener. The
+person keeps a free Cloudflare account with a domain on it and pastes an API
+token; the hub creates the tunnel, its ingress and the hostname's DNS record
+itself, and adds `cf://<hostname>` to `urls` ([../transport.md](../transport.md),
+"The address schemes"). The handshake runs end to end through the edge and
+cloudflared, as through a frp node.
+
+| Rule | Reason |
+| --- | --- |
+| The hostname carries no Cloudflare Access policy. | The hub admits a peer by its static key; an Access policy would ask a client for a browser login or a service token the transport does not carry (iffi 2026-12-22). |
+| The token needs Account / Cloudflare Tunnel / Edit, Zone / DNS / Edit and Zone / Zone / Read, and nothing else. The panel says so beside the field. | Those three are every call the hub makes. |
+| The hub calls Cloudflare when the person applies or forgets the token, and lists the zones once after it starts. It makes no call on a timer. | Where the tunnel stands is read from cloudflared on the hub. |
+
+Every hub package of both editions carries upstream cloudflared
+(cloudflare/cloudflared, Apache-2.0) at one pinned version,
+`CLOUDFLARED_VERSION` in `modules/cloudflare/constants.py`, with its sha256
+for each system and architecture, as it carries frpc. A peer runs no
+cloudflared.
+
+`config/overlay/cloudflare.json` holds:
+
+| Key | Holds |
+| --- | --- |
+| `is_enabled` | whether the way in is on; written by the **Access** page's switch together with the other ways in |
+| `token` | the person's API token, sealed under the vault's data key; empty for none |
+| `account_id` | the account the zone belongs to, which the tunnel is created in |
+| `zone`, `zone_id` | the domain the hostname sits in, and Cloudflare's id of it |
+| `subdomain` | the name before the zone, one or more DNS labels; the zone itself is not offered |
+| `tunnel_id`, `tunnel_name` | the tunnel the hub created, `neutrino-<hub name>-<four hex digits>` |
+| `tunnel_token` | the token cloudflared runs the tunnel with, sealed under the vault's data key |
+| `record_id` | the id of the hostname's CNAME record the hub created |
+
+The way in is set up when `tunnel_id`, `tunnel_token`, `record_id`, `zone`
+and `subdomain` are all set.
+
+### Setting the tunnel up
+
+The section's apply sends the token, the zone and the subdomain together.
+With a token, the hub lists its zones with `GET /zones`, and stores the
+token only when Cloudflare answers; the zones fill the picker. With a zone
+and a subdomain that name a hostname not set up yet, it then runs, each step
+storing what it created:
+
+1. `GET /zones/<zone>/dns_records?name=<hostname>`: a record of that name the
+   hub did not create refuses the apply with `cloudflare_hostname_taken`.
+1. `POST /accounts/<account>/cfd_tunnel` with `config_src: cloudflare`,
+   unless the hub created a tunnel in that account before, and `GET
+   .../cfd_tunnel/<id>/token`, kept sealed.
+1. `PUT .../cfd_tunnel/<id>/configurations` with two ingress rules: the
+   hostname to `tcp://127.0.0.1:18447`, and `http_status:404` for anything
+   else.
+1. `POST /zones/<zone>/dns_records`: a proxied CNAME of the hostname to
+   `<id>.cfargotunnel.com`; the hub's record at an earlier hostname is
+   deleted once the new one exists.
+
+Then cloudflared starts again on the token and the converge step hands every
+peer the new `urls`. Forgetting the token stops cloudflared, deletes the
+record and the tunnel (after `DELETE .../cfd_tunnel/<id>/connections`), and
+clears every key but `is_enabled`. A token Cloudflare refuses at that moment
+deletes nothing there, and the hub forgets it all the same; Cloudflare not
+answering keeps every setting, so the person forgets again later. Turning the
+way in off stops cloudflared and keeps the tunnel and the record.
+
+| Rule | Reason |
+| --- | --- |
+| The tunnel's configuration is kept at Cloudflare (`config_src: cloudflare`), and cloudflared runs with the tunnel's token alone. | The hub writes no cloudflared configuration file, and a box restored from `config/` runs the tunnel with no call to Cloudflare. |
+| A record of the hostname the hub did not create is never replaced. | It is the person's: a website or another service under the same name. |
+| The refusals carry Cloudflare's own words as `detail`: `Cloudflare API <status>: <message> (<code>)`. | Cloudflare's message names the missing permission or the conflicting record better than a sentence of ours. |
+
+### cloudflared on the hub
+
+| | Linux | macOS and Windows |
+| --- | --- | --- |
+| Runs as | the unit `neutrino_hub_cloudflared.service`, as root, as frpc runs | a child of the supervising service, `cloudflared` |
+| Start line | `/opt/neutrino/hub/bin/cloudflared tunnel --no-autoupdate --metrics 127.0.0.1:18448 run --token-file <state>/cloudflare/tunnel_token`, written in the unit template | the carried `cloudflared` beside `nhub`, with the same arguments |
+| Starts | while the way in is on and set up; the unit carries `ConditionPathExists=` on the token file | the same |
+| Restarts | `Restart=always`, `RestartSec=10` | the supervisor's backoff |
+| Log | the unit's journal | `cloudflared.log` under the log root |
+
+`<state>/cloudflare/` is mode 0700 and `tunnel_token` 0600; turning the way
+in off and forgetting the token delete the file. An upgrade restarts the unit
+when the carried cloudflared changed, as it does frpc's.
+
+### The Cloudflare Tunnel states
+
+The state is read from the settings, cloudflared's process and its metrics
+at `127.0.0.1:18448/metrics`: `cloudflared_tunnel_ha_connections`, and
+`cloudflared_tunnel_server_locations` for each connection's edge location.
+
+| `state` | When |
+| --- | --- |
+| `disabled` | `is_enabled` is false |
+| `token_refused` | Cloudflare refused the stored token at the last call; `last_error` holds its words |
+| `hostname_taken` | the last apply met a record of the hostname the hub did not create |
+| `not_configured` | on, with no token, or not set up |
+| `vault_locked` | on, and the vault cannot open a token |
+| `connecting` | cloudflared runs and holds no connection, or has not written a line yet |
+| `connected` | cloudflared holds at least one connection; `connections` lists their edge locations |
+| `failed` | cloudflared is not running and wrote a line; `last_error` is its last |
+
+A successful apply or a forget clears `token_refused` and `hostname_taken`.
+
+### The Cloudflare Tunnel address
+
+While the way in is on and set up, `cf://<hostname>` is the last member of
+`urls`, and only behind a `tcp://` member. A socket through the tunnel
+arrives at its loopback listener from `127.0.0.1`; its scope is `link` and
+its `reached_through` is `cloudflare`. Its `client_count` on the **Access**
+page counts the online clients whose `reached_through` is `cloudflare`. The
+panel's TLS certificate names the hub's own hosts and never the tunnel's
+hostname, which Cloudflare's edge answers for with its own certificate.
+A peer that reaches the hub only through the tunnel loses the `cf://`
+address when the way in is turned off, and gets it back only through another
+way in, since only the hub hands it `urls`.
 
 ## The agent port's limits
 
@@ -975,7 +1100,8 @@ place of the drop-in, step 3 is the routing pass of "Outside Linux, the
 system firewall", and step 4 does not exist.
 
 The engines turned off stop after step 7, and so does the relay when it is
-off or no longer configured. A client reaching the hub through one of them is
+off or no longer configured. Each frp vendor's frpc and cloudflared then
+start, start again or stop as their files say. A client reaching the hub through one of them is
 handed the state that no longer names it while its socket still stands; the hub does not wait for it to answer. A step that fails
 stops none of the steps after it, and the failures are raised together at
 the end.

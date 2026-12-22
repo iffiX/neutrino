@@ -226,7 +226,12 @@ of both editions carries upstream frpc (fatedier/frp, Apache-2.0) at
 `FRP_VERSION`, taken from its release for the system and the architecture
 by `packaging/shared/hub_assets.py` and checked against the sha256
 `modules/frp/constants.py` pins, as it takes NetBird and EasyTier; its
-licence is `licenses/frp.txt`, and the **About** card credits it.
+licence is `licenses/frp.txt`, and the **About** card credits it. It
+carries upstream cloudflared (cloudflare/cloudflared, Apache-2.0) at
+`CLOUDFLARED_VERSION` the same way, pinned in `modules/cloudflare/constants.py`,
+its Linux and Windows assets the program itself; its licence is
+`licenses/cloudflared.txt`, its source archive is in the release's source
+archive, and the **About** card credits it.
 
 There is no 32-bit ARM package. The boards that would need one have no
 prebuilt wheels for the hub's dependencies, so the environment would have to
