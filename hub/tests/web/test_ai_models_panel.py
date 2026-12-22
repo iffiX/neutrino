@@ -10,8 +10,10 @@ written as null, and is disabled with nothing changed; a length outside the
 hub's least and most set length shows ``code.context_length_invalid``, and
 a price number out of range or a pair half empty shows ``code.price_invalid``;
 an Ollama row has no **Configure**, and its machines link to the machine
-page's Ollama tab with its panels open; and the panel stands after Accounts
-and before Access.
+page's Ollama tab with its panels open; every row shows its requests,
+tokens, actual cost and equivalent cost from the page's usage read, which
+**Details** takes too; and the panel stands after Accounts and before
+Access.
 """
 
 import json
@@ -81,7 +83,7 @@ def test_every_word_of_the_panel_says_what_ui_text_writes(language):
     words = ui_text_words()[language]
     catalog = worded(language)
 
-    assert len(words) == 33
+    assert len(words) == 32
     for key, sentence in words.items():
         assert catalog[key] == sentence
 
@@ -102,7 +104,6 @@ def test_every_word_the_panel_uses_is_written_in_ui_text():
         "ui.ai.model_save",
         "ui.ai.model_details",
         "ui.ai.model_details_title",
-        "ui.ai.details_api_value",
         "ui.ai.details_price",
         "ui.ai.source_account",
         "ui.ai.source_provider",
@@ -216,13 +217,14 @@ def test_details_stands_in_one_column_on_every_row():
         .split()
     )
 
-    assert ".ai_models_configure { grid-column: 5; }" in style
-    assert ".ai_models_details { grid-column: 6; }" in style
+    assert ".ai_models_configure { grid-column: 9; }" in style
+    assert ".ai_models_details { grid-column: 10; }" in style
     # The name as wide as the longest, the room left before the buttons.
     assert (
         "grid-template-columns: minmax(12ch, max-content) minmax(0, max-content) "
-        "max-content minmax(0, 1fr) max-content max-content;"
+        "repeat(5, max-content) minmax(0, 1fr) max-content max-content;"
     ) in style
+    assert ".ai_models_use { display: contents; }" in style
     assert "max-width: 36ch;" in style
 
 
@@ -230,8 +232,11 @@ def test_the_details_dialog_reads_the_activity_range_and_edits_nothing():
     dialog = part("function ModelDetailsDialog(", "interface FigureProps")
     page = " ".join(PAGE_PATH.read_text(encoding="utf-8").split())
 
-    assert "<AiModelsPanel range={range} />" in page
-    assert "useApiResource<AiUsageResponse>(apiPath(USAGE_PATH, { range }))" in dialog
+    assert "<AiModelsPanel range={range} usage={usage.data} />" in page
+    assert "useApiResource" not in dialog
+    assert "const row = usage?.models.find((entry) => entry.model === model);" in (
+        dialog
+    )
     assert "t(RANGE_WORD_KEYS[range])" in dialog
     assert "<DialogFrame" in dialog
     assert "hasHeadClose" not in dialog
@@ -247,12 +252,44 @@ def test_the_details_figures_and_boxes():
     machine_box = part("function MachineBox(", "/** A box's requests")
 
     assert 't("ui.usage.header_requests")' in dialog
-    assert "{hasAmount(row?.api_value) && (" in dialog
+    assert (
+        'label={t("ui.usage.header_cost")} '
+        "value={amountText(row === undefined ? {} : actualCostOf(row))}"
+    ) in dialog
+    assert (
+        'label={t("ui.usage.header_equivalent_cost")} '
+        "value={amountText(row === undefined ? {} : equivalentCostOf(row))}"
+    ) in dialog
     assert '{cloud !== null && ( <Figure label={t("ui.ai.details_price")}' in (dialog)
     assert 'source.price === null ? t("ui.ai.no_price")' in source_box
     assert 't("ui.ai.context_setting", {' in machine_box
     assert 'value === length ? "ai_model_box_in_force" : "faint"' in machine_box
     assert "price" not in machine_box
+
+
+def test_every_row_shows_its_use_over_the_activity_range():
+    panel = part("export function AiModelsPanel(", "interface ModelDialogProps")
+    use = part("function ModelUse(", "/** Amounts as")
+    box = part("function BoxUsage(", "/** A row's requests")
+
+    assert (
+        "const usageOf = (model: string) => "
+        "usage?.models.find((entry) => entry.model === model);"
+    ) in panel
+    assert panel.count("<ModelUse counters={usageOf(row.model)} />") == 2
+    for key in (
+        "ui.ai.context_col_tokens",
+        "ui.usage.header_requests",
+        "ui.usage.header_tokens",
+        "ui.usage.header_cost",
+        "ui.usage.header_equivalent_cost",
+    ):
+        assert f'<span className="ai_models_head_number"> {{t("{key}")}} </span>' in (
+            panel
+        )
+    assert "<AiUsageCost counters={counters} kind={kind} />" in use
+    assert 'cost("actual")' in use and 'cost("equivalent")' in use
+    assert "actualCostOf(counters)" in box and "equivalentCostOf(counters)" in box
 
 
 def test_an_ollama_machine_links_to_its_ollama_tab_with_its_panels_open():

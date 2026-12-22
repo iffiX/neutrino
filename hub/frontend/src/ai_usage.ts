@@ -120,18 +120,18 @@ export function hasAmount(amounts: AiUsageAmounts | undefined): boolean {
 /**
  * Format amounts in millionths as `$3.10 + ¥12.40`, USD first.
  *
- * An amount above 0 and under a cent reads `<$0.01`. Two currencies are
- * never added.
+ * An amount above 0 and under a cent reads `<$0.01`, and 0 reads `$0`. Two
+ * currencies are never added.
  *
  * Args:
  *   amounts: Millionths by currency.
  *
  * Returns:
- *   The amounts joined by ` + `, or an empty string while none is above 0.
+ *   The amounts joined by ` + `, or an empty string while it holds none.
  */
 export function formatAmounts(amounts: AiUsageAmounts | undefined): string {
   return Object.entries(amounts ?? {})
-    .filter(([, value]) => value > 0)
+    .filter(([, value]) => value >= 0)
     .sort(([a], [b]) => currencyRank(a) - currencyRank(b) || a.localeCompare(b))
     .map(([currency, value]) => formatAmount(currency, value / AMOUNT_UNITS))
     .join(" + ");
@@ -139,9 +139,37 @@ export function formatAmounts(amounts: AiUsageAmounts | undefined): string {
 
 function formatAmount(currency: string, amount: number): string {
   const sign = CURRENCY_SIGNS[currency] ?? `${currency} `;
+  if (amount === 0) {
+    return `${sign}0`;
+  }
   return amount < AMOUNT_LEAST
     ? `<${sign}${AMOUNT_LEAST.toFixed(2)}`
     : `${sign}${amount.toFixed(2)}`;
+}
+
+/** The two amounts a set of counters holds. */
+export interface AiCostAmounts {
+  cost?: AiUsageAmounts;
+  api_value?: AiUsageAmounts;
+}
+
+/** The equivalent cost: the cost plus the API value, per currency. */
+export function equivalentCostOf(amounts: AiCostAmounts): AiUsageAmounts {
+  const total: AiUsageAmounts = { ...(amounts.cost ?? {}) };
+  for (const [currency, value] of Object.entries(amounts.api_value ?? {})) {
+    total[currency] = (total[currency] ?? 0) + value;
+  }
+  return total;
+}
+
+/** The actual cost: the cost, and 0 in each currency only the API value
+ * holds. */
+export function actualCostOf(amounts: AiCostAmounts): AiUsageAmounts {
+  const actual: AiUsageAmounts = { ...(amounts.cost ?? {}) };
+  for (const currency of Object.keys(amounts.api_value ?? {})) {
+    actual[currency] = actual[currency] ?? 0;
+  }
+  return actual;
 }
 
 function currencyRank(currency: string): number {

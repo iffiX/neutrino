@@ -13,7 +13,7 @@ import { ErrorPanel } from "../components/error_panel";
 import { Icon } from "../components/icon";
 import { RangeSwitch } from "../components/range_switch";
 import { StatusDot } from "../components/status_dot";
-import { formatAmounts, hasAmount } from "../ai_usage";
+import { actualCostOf, equivalentCostOf, formatAmounts } from "../ai_usage";
 import { apiPath, apiPost, describeCode, describeError } from "../api_client";
 import { copyText } from "../copy_text";
 import { formatCompact } from "../format_compact";
@@ -147,7 +147,9 @@ export function AiPage() {
     view.requests_today !== undefined || view.tokens_today !== undefined;
   const servedModels = view.served_models ?? [];
   const servedFamilies = toModelFamilies(servedModels);
-  const costToday = formatAmounts(view.cost_today);
+  const today = { cost: view.cost_today, api_value: view.api_value_today };
+  const costToday = formatAmounts(actualCostOf(today));
+  const equivalentToday = formatAmounts(equivalentCostOf(today));
 
   const handleCopyModel = async (name: string) => {
     await copyText(name);
@@ -269,16 +271,14 @@ export function AiPage() {
                     {t("ui.ai.cost_today")}
                   </span>
                 </span>
-                {hasAmount(view.api_value_today) && (
-                  <span className="ai_today_item ai_today_item--faint">
-                    <span className="ai_today_value mono">
-                      {formatAmounts(view.api_value_today)}
-                    </span>
-                    <span className="ai_today_label">
-                      {t("ui.ai.api_value_today")}
-                    </span>
+                <span className="ai_today_item">
+                  <span className="ai_today_value mono">
+                    {equivalentToday === "" ? "—" : equivalentToday}
                   </span>
-                )}
+                  <span className="ai_today_label">
+                    {t("ui.ai.equivalent_cost_today")}
+                  </span>
+                </span>
               </span>
             )}
             <button
@@ -399,7 +399,7 @@ export function AiPage() {
 
       <AiAccountsPanel />
 
-      <AiModelsPanel range={range} />
+      <AiModelsPanel range={range} usage={usage.data} />
 
       <AiAccessPanel
         endpoint={endpoint}

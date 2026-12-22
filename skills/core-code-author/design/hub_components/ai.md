@@ -141,28 +141,42 @@ reads from the vendor through it.
 
 | What the row shows | Where it comes from | Logins |
 | --- | --- | --- |
-| each window's used share, its reset time and when it was seen | `quota.signals` of the account's entry in `GET /v0/management/auth-files`, seen at `quota.observed_at`, from the read the usage collector already makes every 10 seconds | Claude and Codex |
+| each window's used share, its reset time and when it was seen | `quota.signals` of the account's entry in `GET /v0/management/auth-files`, seen at `quota.observed_at`, and the same of each model in the entry's `model_quotas`, from the read the usage collector already makes every 10 seconds | Claude and Codex |
 | limited until | the entry's `next_retry_after`, while its `unavailable` is true | every login |
 | the plan and the end of the subscription | the claims of the entry's `id_token`, `plan_type` and `chatgpt_subscription_active_until` | Codex |
 | each window as the vendor reads it now | the vendor's usage endpoint, read through `POST /v0/management/api-call` at a press of **Refresh** | Claude, Codex, Kimi and Antigravity |
 | paused | the entry's `disabled`, written by **Pause** and **Resume** | every login |
 
 A window has a name, a used share from 0 to 1, a reset time and the time it
-was seen. The signals give these windows:
+was seen. A row shows the windows the vendor names for the account, and no
+other: a plan with no 5-hour limit has no `5h` window. A model's own weekly
+window is named `7d_` and the model's family, the first word of its name
+after `claude`: `7d_opus`, `7d_sonnet`, `7d_fable`. The signals give these
+windows:
 
 | Login | Headers the gateway keeps | Windows |
 | --- | --- | --- |
-| Claude | `anthropic-ratelimit-unified-5h-utilization` and `-5h-reset`, `-7d-utilization` and `-7d-reset` | `5h`, `7d` |
-| Codex | `x-codex-primary-used-percent`, `-window-minutes` and `-reset-at`, and the same of `x-codex-secondary-` | one per group, named by its window: 300 minutes `5h`, 10080 `7d`, any other its minutes |
+| Claude | `anthropic-ratelimit-unified-5h-utilization` and `-5h-reset`, `-7d-utilization` and `-7d-reset`, a fraction and a Unix time in seconds; `-usage-scopes`, JSON `{claimed, others}`: `others` each scope's `{utilization, resets_at, at_limit}` by its scope id, `claimed` the scope the answer's request counted toward | `5h` and `7d`, each while a snapshot holds its headers; one weekly window per scope, named by the model whose own snapshot claims it, else `7d_` and the scope id |
+| Codex | `x-codex-primary-used-percent`, `-window-minutes` and `-reset-at`, a Unix time in seconds, or `-reset-after-seconds` counted from the snapshot's time, and the same of `x-codex-secondary-` | one per group, named by its window: 300 minutes `5h`, 10080 `7d`, any other its minutes |
 
 A **Refresh** sends one request:
 
 | Login | Request | Windows |
 | --- | --- | --- |
-| Claude | `GET https://api.anthropic.com/api/oauth/usage`, `anthropic-beta: oauth-2025-04-20` | `five_hour` as `5h` and `seven_day` as `7d`, each `utilization` and `resets_at` |
+| Claude | `GET https://api.anthropic.com/api/oauth/usage`, `anthropic-beta: oauth-2025-04-20` | `five_hour` as `5h`, `seven_day` as `7d`, `seven_day_opus` as `7d_opus` and `seven_day_sonnet` as `7d_sonnet`, each `utilization`, a percent, and `resets_at`; each entry of `limits` whose `kind` is `weekly_scoped` as `7d_` and the family of its `scope.model.display_name`, its `percent` and `resets_at`; and the entry of `kind` `session` as `5h`, and of `weekly_all` as `7d`, while `five_hour` or `seven_day` gives none and the entry has a percent above 0 or a reset |
 | Codex | `GET https://chatgpt.com/backend-api/wham/usage`, `ChatGPT-Account-Id` the account's id from its `id_token` | `rate_limit.primary_window` and `.secondary_window`, each `used_percent` and `reset_at`, named by `limit_window_seconds` as the signals' are |
 | Kimi | `GET https://api.kimi.com/coding/v1/usages` | `usages.limit_5h` as `5h`, `.limit_7d` as `7d` and `.limit_month_total` as `month`, each `used_ratio` and `reset_time` |
-| Antigravity | `POST https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels` | one per model, named by the model: 1 less its `quotaInfo.remainingFraction`, and `resetTime` |
+| Antigravity | `POST https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels` | one per model, named by the model: 1 less its `quotaInfo.remainingFraction`, 0 while the model has a `resetTime` and no fraction, and `resetTime` |
+
+The names come from the vendors' own clients and the projects that read
+them, as of 2026-12-21: the gateway's `sdk/cliproxy/auth/quota_signals.go`
+(8.1.5) for the headers it keeps; Claude Code 2.1.354 and
+`@anthropic-ai/claude-agent-sdk` 0.3.354 (`sdk.d.ts`) for the Claude headers,
+their units and `-usage-scopes`; `codex-rs/codex-api/src/rate_limits.rs` and
+`codex-backend-openapi-models` for Codex; CodexBar's
+`ClaudeOAuthUsageFetcher.swift`, `KimiModels.swift` and its tests of
+`limits` and of a Max 20x answer with `five_hour` null; and
+Antigravity-Manager's `modules/quota.rs` for a fraction left out at 0.
 
 | Rule | Reason |
 | --- | --- |
@@ -171,9 +185,12 @@ A **Refresh** sends one request:
 | An xAI login has no **Refresh**, and the route rejects one with `quota_read_unsupported`. | Its credits call is gRPC-web, and it was reported failing (CodexBar issue 3336). |
 | A vendor answer other than 2xx fails the read with `quota_read_failed {status}`, 0 for a request that reached no vendor, and keeps the last read. | A 429 says the vendor limits the reads themselves, and the last read is still the newest the hub has. |
 | A read keeps the windows whose fields parse and drops the rest. An answer with no window that parses fails with `quota_read_unparsed` and keeps the last read. | The vendors change these fields without notice (CodexBar issue 2737), and a window shown from a field that moved would show a wrong number. |
+| A window the vendor names with no reset, and a used share of 0 or null, is a window not started: share 0 and no reset. A reset that does not parse leaves the window its share and no reset. A window the vendor answers as null, or leaves out, is no window. | Claude answers an idle 5-hour window `{utilization: 0, resets_at: null}` until the account's next request, and a plan with no 5-hour limit `five_hour: null` (CodexBar's test of a Max 20x answer); a scoped weekly entry reads percent 0 and no reset until its model's first use (ccstatusline `usage-fetch.ts`). A share whose reset moved format is still the vendor's number. |
+| A signal window takes the newest snapshot that names it: the account's `quota` or one model's entry of `model_quotas`, each `{signals, observed_at}`. Header names are matched in any case. | The gateway replaces a snapshot's whole map with each answer that carries a signal, the account's and the answered model's (`quota_signals.go`, `conductor_cooldown.go`), and Anthropic leaves the 5-hour headers out of an answer that did not weigh that window (the gateway's `claude_ratelimit.go`). The gateway stores each name in Go's canonical case, `Anthropic-Ratelimit-Unified-7d-Utilization`. |
+| A scope of `-usage-scopes` is named by the model whose own snapshot's `claimed` names it, else by its scope id. | The header names a scope by an id that names no model; Claude Code reads it as the scopes of `usage_scopes[]` of the organization's usage, a route the account's token does not reach. The answer to a model's request claims the scope that request counted toward. |
 | Each source's number becomes a share from 0 to 1: a percent is divided by 100, a ratio or a fraction is taken as it is. | One scale lets every login's windows be drawn the same. |
 | The hub keeps each account's last read in `cliproxyapi/account_quota.json` under the state root, `{accounts: {<token file>: {read_at, windows: [{name, used_share, resets_at}]}}}`, and removes an account's entry with the account. | A read is what the vendor said, and no person's decision, so it stays out of `config/`. A restarted panel shows the last read. |
-| A window named by both a signal and a read shows the one seen later. | Both describe the same window, and the later is the closer to now. |
+| A window named by both a signal and a read shows the one seen later. The windows go `5h`, `7d` and `month` first, then the rest in the order the signals and the read name them. | Both describe the same window, and the later is the closer to now. The shared windows stand at one place on every row. |
 | A window shows the time it was seen. | A signal is as fresh as the account's last request, and an account nobody used for a day shows a day-old share. |
 | **Pause** writes `PATCH /v0/management/auth-files/status {name, disabled: true}`, and **Resume** the same with `false`. The gateway stops serving the account at once, and the token file keeps it paused across restarts. | Deleting was the only way to stop an account, and a deleted account needs a new sign-in to come back. A paused account keeps its token, so **Resume** brings it back. |
 | A paused account's names leave the served list when no other credential serves them, as a signed-out account's do ("The served list"). | The gateway serves none of them. |
@@ -516,10 +533,10 @@ the new one.
 
 | Surface | Owns |
 | --- | --- |
-| Activity | Status dots, today's counters with today's cost and API value, the probe line (`/v1/models` as served), journal, and the usage tables of upstreams, keys and models over the range its chips pick, each with its cost ("Cost") |
+| Activity | Status dots, today's counters with today's actual and equivalent cost, the probe line (`/v1/models` as served), journal, and the usage tables of upstreams, keys and models over the range its chips pick, each with its actual and equivalent cost ("Cost") |
 | Providers | API-key provider records, their aliases, their serving order, enable/disable — staged behind the panel's apply, with the gateway-behind signal; and a read-only row for each provider generated from a machine's Ollama ("Every machine's Ollama") |
 | Accounts | Subscription sign-in (redirect flows finish by pasting the dead callback page's address; device flows show a pairing code; a timeout keeps the dialog open, [../ui_behavior.md](../ui_behavior.md), "Account sign-in on the AI page"), status, each window's quota and the time an account is limited until ("Quota on an account row"), **Refresh**, **Pause** and **Resume**, revocation; each immediate, never staged |
-| Models | The length every served name gives the AI tools ("Each model's context length") and the price each cloud name costs ("A price a person sets"): a cloud name's set length and its set input and output price, written by the **Save** of the dialog its row's **Configure** opens; an Ollama name's computed length, read-only, with each machine's setting and the model's trained length, and no price; and each name's **Details**, its use over the Activity panel's range and each source's use and price, read-only |
+| Models | The length every served name gives the AI tools ("Each model's context length") and the price each cloud name costs ("A price a person sets"): a cloud name's set length and its set input and output price, written by the **Save** of the dialog its row's **Configure** opens; an Ollama name's computed length, read-only, with each machine's setting and the model's trained length, and no price; each name's requests, tokens, actual cost and equivalent cost over the Activity panel's range; and each name's **Details**, its use over that range and each source's use and price, read-only |
 | Access | Keys for a tool on the hub's machine or one using an SSH tunnel to it, plus the endpoint line, which names the gateway on the hub's loopback, and the default model, staged behind the panel's apply while a key's generate and revoke write at once; a managed device is keyed when the first row of an AI tool turns on among its accounts, on the machine page, and its key reaches it over the agent channel. The hub holds a key of its own beside them, minted on the first apply and shown nowhere: it is what the hub probes `/v1/models` with, and it keeps the gateway's key list from ever being empty, since CLIProxyAPI with no key configured asks nobody for one |
 | Gateway port | `listen_port`, staged behind its own apply |
 
@@ -792,4 +809,6 @@ its length, and a person can set both, in USD or in CNY
 | Cost is counted in millionths of its currency, rounded per record, one counter per currency, `USD` or `CNY`, and summed per currency. | No rate converts one into the other, and a total of "¥12.40 + $3.10" says what was spent in each. |
 | A price changed counts from the next record, and the cost already counted stays. | The store keeps the sums, not the records, so nothing can be priced again. |
 | A record served by an account, or by a plan endpoint ("Vendor presets"), counts its priced amount as `api_value` and adds nothing to `cost`. | The subscription is paid whatever the tokens. The API value says what the same tokens would cost through a key, as ccusage and Claude Code's `/usage` show it, and adding it to cost would count the plan twice. |
+| The panel shows two amounts: the actual cost, `cost`, what the keys spent, and the equivalent cost, `cost` plus `api_value` per currency, what every request would cost at the API's prices. The panel adds the two; the store keeps no third sum. | A person paying for a subscription sees what it saved beside what the keys spent. The sum is exact from the two counters, so a stored copy could only disagree with them. |
+| An actual cost reads 0 in each currency the equivalent cost holds while the keys spent nothing, and `—` only while nothing is priced. | Requests served by an account cost no money, and `—` read as a fault on a page whose every request went through a subscription. |
 

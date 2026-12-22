@@ -1,12 +1,14 @@
 """The AI page's Activity panel, held against ui_behavior.md and ui_text.md.
 
 What these pin: the dashboard's range chips start at month and pick one
-range for the three tables; each table ends with a **Cost** column drawn by
-one cell; amounts read per currency, USD first, joined by `` + `` and never
-added, under a cent as ``<$0.01``; a row of unpriced requests alone reads
-``ui.usage.no_price``, and the API value stands apart and never inside the
-cost; a model-unknown row has no cost; today's line carries today's cost and
-its API value; and the words say what ui_text.md writes in both languages.
+range for the three tables; each table ends with an **Actual cost** and an
+**Equivalent cost** column, each drawn by one cell; amounts read per
+currency, USD first, joined by `` + `` and never added, under a cent as
+``<$0.01`` and 0 as ``$0``; the actual cost is the cost with 0 in each
+currency only the API value holds, and the equivalent cost the cost plus the
+API value; a row of unpriced requests alone reads ``ui.usage.no_price``; a
+model-unknown row has no cost; today's line carries today's actual and
+equivalent cost; and the words say what ui_text.md writes in both languages.
 """
 
 import json
@@ -22,11 +24,11 @@ UI_TEXT = HUB_DIR.parent / "skills/core-code-author/design/ui_text.md"
 # The Activity panel's words in ui_text.md, by the keys of each row.
 ACTIVITY_KEYS = {
     "ui.ai.cost_today",
-    "ui.ai.api_value_today",
+    "ui.ai.equivalent_cost_today",
     "ui.ai.view_models",
     "ui.usage.header_cost",
+    "ui.usage.header_equivalent_cost",
     "ui.usage.header_model",
-    "ui.usage.api_value",
     "ui.usage.no_price",
     "ui.usage.unpriced_requests",
     "ui.usage.model_unknown",
@@ -96,7 +98,7 @@ def test_the_range_chips_start_at_month_and_feed_the_three_tables():
 @pytest.mark.parametrize(
     "name", ["ai_usage_providers.tsx", "ai_usage_keys.tsx", "ai_usage_models.tsx"]
 )
-def test_each_table_ends_with_the_cost_column(name):
+def test_each_table_ends_with_the_two_cost_columns(name):
     source = component(name)
     head = source[source.index("<thead>") : source.index("</thead>")]
 
@@ -104,9 +106,13 @@ def test_each_table_ends_with_the_cost_column(name):
         head.strip()
         .removesuffix("</tr>")
         .strip()
-        .endswith('<th className="num">{t("ui.usage.header_cost")}</th>')
+        .endswith(
+            '<th className="num">{t("ui.usage.header_cost")}</th> '
+            '<th className="num">{t("ui.usage.header_equivalent_cost")}</th>'
+        )
     )
-    assert "<AiUsageCost counters=" in source
+    assert re.search(r'<AiUsageCost counters=\{\w+\} kind="actual" />', source)
+    assert re.search(r'<AiUsageCost counters=\{\w+\} kind="equivalent" />', source)
 
 
 def test_amounts_read_per_currency_usd_first_and_are_never_added():
@@ -123,15 +129,32 @@ def test_amounts_read_per_currency_usd_first_and_are_never_added():
         "? `<${sign}${AMOUNT_LEAST.toFixed(2)}` : `${sign}${amount.toFixed(2)}`;"
         in (source)
     )
-    assert ".filter(([, value]) => value > 0)" in source
+    assert ".filter(([, value]) => value >= 0)" in source
+    assert "if (amount === 0) { return `${sign}0`; }" in source
 
 
-def test_the_cost_cell_keeps_the_api_value_apart_and_words_a_missing_price():
+def test_the_actual_cost_is_0_where_only_the_api_value_holds_a_currency():
+    source = flat(FRONTEND_SRC_DIR / "ai_usage.ts")
+
+    assert (
+        "const total: AiUsageAmounts = { ...(amounts.cost ?? {}) }; "
+        "for (const [currency, value] of Object.entries(amounts.api_value ?? {})) "
+        "{ total[currency] = (total[currency] ?? 0) + value; }"
+    ) in source
+    assert (
+        "const actual: AiUsageAmounts = { ...(amounts.cost ?? {}) }; "
+        "for (const currency of Object.keys(amounts.api_value ?? {})) "
+        "{ actual[currency] = actual[currency] ?? 0; }"
+    ) in source
+
+
+def test_the_cost_cell_draws_its_kind_and_words_a_missing_price():
     source = component("ai_usage_cost.tsx")
 
-    assert "const cost = formatAmounts(counters.cost);" in source
-    assert "const apiValue = formatAmounts(counters.api_value);" in source
-    assert 't("ui.usage.api_value", { amount: apiValue })' in source
+    assert (
+        'kind === "actual" ? actualCostOf(counters) : equivalentCostOf(counters)'
+        in source
+    )
     assert (
         'return hasUnpriced ? ( <span className="usage_cost_note faint">'
         '{t("ui.usage.no_price")}</span> ) : null;'
@@ -140,7 +163,6 @@ def test_the_cost_cell_keeps_the_api_value_apart_and_words_a_missing_price():
         't("ui.usage.unpriced_requests", { count: counters.unpriced_requests, })'
         in (source)
     )
-    assert "addAmounts" not in source
     assert "counters.cost + " not in source
 
 
@@ -149,16 +171,23 @@ def test_a_model_unknown_row_has_no_cost():
 
     assert "const isUnknown = row.model.length === 0;" in source
     assert 't("ui.usage.model_unknown")' in source
-    assert "{!isUnknown && <AiUsageCost counters={row} />}" in source
+    assert '{!isUnknown && <AiUsageCost counters={row} kind="actual" />}' in source
+    assert (
+        '{!isUnknown && ( <AiUsageCost counters={row} kind="equivalent" /> )}' in source
+    )
     assert 't("ui.usage.models_empty")' in source
 
 
-def test_today_s_line_carries_today_s_cost_and_its_api_value():
+def test_today_s_line_carries_today_s_actual_and_equivalent_cost():
     source = page()
 
-    assert "const costToday = formatAmounts(view.cost_today);" in source
+    assert (
+        "const today = { cost: view.cost_today, api_value: view.api_value_today };"
+        in source
+    )
+    assert "const costToday = formatAmounts(actualCostOf(today));" in source
+    assert "const equivalentToday = formatAmounts(equivalentCostOf(today));" in source
     assert '{costToday === "" ? "—" : costToday}' in source
+    assert '{equivalentToday === "" ? "—" : equivalentToday}' in source
     assert 't("ui.ai.cost_today")' in source
-    assert "hasAmount(view.api_value_today) && (" in source
-    assert "formatAmounts(view.api_value_today)" in source
-    assert 't("ui.ai.api_value_today")' in source
+    assert 't("ui.ai.equivalent_cost_today")' in source

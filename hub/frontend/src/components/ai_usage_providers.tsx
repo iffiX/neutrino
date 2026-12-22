@@ -142,6 +142,7 @@ export function AiUsageProviders({ providers }: AiUsageProvidersProps) {
               <th>{t("ui.usage.header_health")}</th>
               <th>{t("ui.usage.header_seen")}</th>
               <th className="num">{t("ui.usage.header_cost")}</th>
+              <th className="num">{t("ui.usage.header_equivalent_cost")}</th>
             </tr>
           </thead>
           <tbody>
@@ -287,7 +288,10 @@ function ProviderRow({ provider }: ProviderRowProps) {
         </div>
       </td>
       <td className="num">
-        <AiUsageCost counters={provider} />
+        <AiUsageCost counters={provider} kind="actual" />
+      </td>
+      <td className="num">
+        <AiUsageCost counters={provider} kind="equivalent" />
       </td>
     </tr>
   );

@@ -475,6 +475,7 @@ export const DEMO_AI_ACCOUNTS: CliproxyApiAccountsResponse = {
       windows: [
         quotaWindow("5h", 1, 1.6 * 3600, 600, "signal"),
         quotaWindow("7d", 0.63, 4.5 * 86400, 600, "signal"),
+        quotaWindow("7d_fable", 0.41, 4.5 * 86400, 600, "signal"),
       ],
       failed_count: 3,
       success_count: 96,
@@ -496,7 +497,7 @@ export const DEMO_AI_ACCOUNTS: CliproxyApiAccountsResponse = {
       subscription_ends_at: "",
       has_quota_read: true,
       windows: [
-        quotaWindow("5h", 0.12, 3.1 * 3600, 3 * 3600, "read"),
+        { ...quotaWindow("5h", 0, 0, 3 * 3600, "read"), resets_at: "" },
         quotaWindow("7d", 0.35, 5 * 86400, 3 * 3600, "read"),
         quotaWindow("month", 0.2, 19 * 86400, 3 * 3600, "read"),
       ],

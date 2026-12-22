@@ -7,8 +7,10 @@ Agents table is, and a card each in a narrower box; in a card the service,
 the label with the windows under it, and the three right-aligned lines each
 in a column the cards share, and the buttons at the card's foot; Pause and
 Resume keep one width; each window a cell of one width with its reset time
-in a short form and the full time as its title; and the card stacking under
-the width ui_behavior.md names.
+in a short form and the full time as its title; a window not started, or
+past its reset, at 0 percent and worded as not started, and a model's own
+week worded by its model; and the card stacking under the width
+ui_behavior.md names.
 """
 
 import json
@@ -27,7 +29,7 @@ UI_TEXT = DESIGN_DIR / "ui_text.md"
 UI_BEHAVIOR = DESIGN_DIR / "ui_behavior.md"
 # The account rows' words in ui_text.md.
 ROW_KEY_PATTERN = re.compile(
-    r"^(state\.paused|ui\.ai\.(limited_until|plan|plan_until|quota_[a-z0-9]+"
+    r"^(state\.paused|ui\.ai\.(limited_until|plan|plan_until|quota_[a-z0-9_]+"
     r"|refresh|pause|resume)|code\.quota_read_[a-z]+)$"
 )
 
@@ -61,7 +63,7 @@ def test_the_row_words_say_what_ui_text_writes(language):
         catalog.update(json.loads((LOCALES_DIR / language / name).read_text("utf-8")))
     words = ui_text_words()[language]
 
-    assert len(words) == 15
+    assert len(words) == 17
     for key, sentence in words.items():
         assert catalog[key] == sentence
 
@@ -158,6 +160,19 @@ def test_each_window_is_a_cell_of_one_width_with_its_short_reset_time():
     assert "time: formatShortMoment(window.resets_at)," in source
     assert "time: formatMoment(window.resets_at)," in source
     assert "? formatHourMinute(date) : formatDay(isoTimestamp);" in source
+
+
+def test_a_window_not_started_reads_0_and_a_models_week_its_model():
+    source = flat(PANEL_PATH)
+
+    assert "reading={isStarted ? window.used_share * 100 : 0}" in source
+    assert 't("ui.ai.quota_not_started")' in source
+    assert (
+        "if (window.resets_at.length === 0) { return window.used_share > 0; }" in source
+    )
+    assert "return Number.isNaN(resetsAt) || resetsAt > Date.now();" in source
+    assert 'const MODEL_WEEK_PREFIX = "7d_";' in source
+    assert 'return t("ui.ai.quota_7d_model", {' in source
 
 
 def test_the_card_stacks_under_the_width_ui_behavior_names():

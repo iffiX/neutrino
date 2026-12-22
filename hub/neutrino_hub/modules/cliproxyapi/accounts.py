@@ -19,8 +19,9 @@ quota read store is a file. The parsing of the windows is pure.
 
 import json
 import math
+import re
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -66,11 +67,28 @@ TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 # The signal headers of a Claude login's windows, by window.
 CLAUDE_SIGNAL_WINDOWS = ("5h", "7d")
 CLAUDE_SIGNAL_PREFIX = "anthropic-ratelimit-unified-"
+# The header of a Claude login's per-model limits, JSON by scope id.
+CLAUDE_USAGE_SCOPES = CLAUDE_SIGNAL_PREFIX + "usage-scopes"
 # The signal header groups of a Codex login, each one window.
 CODEX_SIGNAL_GROUPS = ("primary", "secondary")
 CODEX_SIGNAL_PREFIX = "x-codex-"
 # The windows a Claude read and a Kimi read name, by the field holding each.
-CLAUDE_READ_WINDOWS = {"five_hour": "5h", "seven_day": "7d"}
+CLAUDE_READ_WINDOWS = {
+    "five_hour": "5h",
+    "seven_day": "7d",
+    "seven_day_opus": "7d_opus",
+    "seven_day_sonnet": "7d_sonnet",
+}
+# The kinds of a Claude read's ``limits`` entries, and the window each of
+# the two shared ones stands in for.
+CLAUDE_LIMIT_SHARED = {"session": "5h", "weekly_all": "7d"}
+CLAUDE_LIMIT_SCOPED = "weekly_scoped"
+# The windows an account row shows first, in this order.
+WINDOW_RANKS = {"5h": 0, "7d": 1, "month": 2}
+# A model's own weekly window: this, then the model's family.
+MODEL_WEEK_PREFIX = "7d_"
+# The word a Claude model's name starts with, before its family.
+CLAUDE_NAME_WORD = "claude"
 KIMI_READ_WINDOWS = {"limit_5h": "5h", "limit_7d": "7d", "limit_month_total": "month"}
 CODEX_READ_WINDOWS = ("primary_window", "secondary_window")
 SHARE_DIGITS = 4
@@ -566,50 +584,172 @@ def has_quota_read(provider: str) -> bool:
     return provider.lower() in CLIPROXYAPI_QUOTA_READS
 
 
-def signal_windows(provider: str, quota) -> list:
+def signal_windows(provider: str, quota, model_quotas=None) -> list:
     """The windows the gateway's signals give for one account.
+
+    The gateway keeps the headers of the account's last answer in ``quota``
+    and of each model's last answer in ``model_quotas``; each window comes
+    from the newest of these snapshots that names it.
 
     Args:
         provider: The login, as the gateway names the account's provider.
         quota: The entry's ``quota``, ``{signals, observed_at}``.
+        model_quotas: The entry's ``model_quotas``, a ``{signals,
+            observed_at}`` per model; None while it has none.
 
     Returns:
         ``{name, used_share, resets_at, seen_at, origin}`` per window whose
-        fields parse: a Claude login's ``5h`` and ``7d``, and a Codex
-        login's primary and secondary groups, each named by its window.
+        fields parse: a Claude login's ``5h`` and ``7d`` and one weekly
+        window per scope of its usage scopes, and a Codex login's primary
+        and secondary groups, each named by its window.
     """
-    if not isinstance(quota, dict) or not isinstance(quota.get("signals"), dict):
-        return []
-    seen_at = _moment(quota.get("observed_at")) or ""
-    signals = {str(name).lower(): value for name, value in quota["signals"].items()}
     provider = provider.lower()
-    windows = []
-    if provider == "claude":
-        for name in CLAUDE_SIGNAL_WINDOWS:
-            prefix = f"{CLAUDE_SIGNAL_PREFIX}{name}-"
-            windows.append(
-                _window(
-                    name,
-                    _share(signals.get(prefix + "utilization"), percent=False),
-                    signals.get(prefix + "reset"),
-                )
-            )
-    elif provider == "codex":
-        for group in CODEX_SIGNAL_GROUPS:
-            prefix = f"{CODEX_SIGNAL_PREFIX}{group}-"
-            minutes = _whole(signals.get(prefix + "window-minutes"))
-            windows.append(
-                _window(
-                    _window_name(minutes),
-                    _share(signals.get(prefix + "used-percent"), percent=True),
-                    signals.get(prefix + "reset-at"),
-                )
-            )
-    return [
-        {**window, "seen_at": seen_at, "origin": CLIPROXYAPI_WINDOW_SIGNAL}
-        for window in windows
-        if window is not None
+    snapshots = [_snapshot(quota)] + [
+        _snapshot(held, model=str(model))
+        for model, held in sorted(_object(model_quotas).items())
     ]
+    snapshots = [snapshot for snapshot in snapshots if snapshot is not None]
+    scope_names = _scope_names(snapshots) if provider == "claude" else {}
+    found = {}
+    order = []
+    for signals, seen_at, _ in snapshots:
+        if provider == "claude":
+            windows = _claude_signal_windows(signals, scope_names)
+        elif provider == "codex":
+            windows = _codex_signal_windows(signals, seen_at)
+        else:
+            windows = []
+        for window in windows:
+            if window is None:
+                continue
+            held = found.get(window["name"])
+            if held is None:
+                order.append(window["name"])
+            elif held["seen_at"] >= seen_at:
+                continue
+            found[window["name"]] = {
+                **window,
+                "seen_at": seen_at,
+                "origin": CLIPROXYAPI_WINDOW_SIGNAL,
+            }
+    return [found[name] for name in order]
+
+
+def _snapshot(held, *, model: str = "") -> "tuple | None":
+    """One snapshot's ``(signals, seen_at, model)``, its header names lowercased; None for one that is not a snapshot."""
+    if not isinstance(held, dict) or not isinstance(held.get("signals"), dict):
+        return None
+    signals = {str(name).lower(): value for name, value in held["signals"].items()}
+    return signals, _moment(held.get("observed_at")) or "", model
+
+
+def _claude_signal_windows(signals: dict, scope_names: dict) -> list:
+    """A Claude snapshot's windows: ``5h`` and ``7d`` while it holds their headers, then one per usage scope."""
+    windows = []
+    for name in CLAUDE_SIGNAL_WINDOWS:
+        prefix = f"{CLAUDE_SIGNAL_PREFIX}{name}-"
+        share = signals.get(prefix + "utilization")
+        reset = signals.get(prefix + "reset")
+        if share is None and reset is None:
+            continue
+        windows.append(_window(name, _share(share, percent=False), reset))
+    for scope, held in _usage_scopes(signals).items():
+        name = scope_names.get(scope) or MODEL_WEEK_PREFIX + scope
+        windows.append(
+            _window(
+                name,
+                _share(held.get("utilization"), percent=False),
+                held.get("resets_at"),
+            )
+        )
+    return windows
+
+
+def _codex_signal_windows(signals: dict, seen_at: str) -> list:
+    """A Codex snapshot's windows, one per header group, its reset from ``-reset-at`` or else ``-reset-after-seconds``."""
+    windows = []
+    for group in CODEX_SIGNAL_GROUPS:
+        prefix = f"{CODEX_SIGNAL_PREFIX}{group}-"
+        minutes = _whole(signals.get(prefix + "window-minutes"))
+        reset = signals.get(prefix + "reset-at")
+        if reset is None:
+            reset = _after(seen_at, signals.get(prefix + "reset-after-seconds"))
+        windows.append(
+            _window(
+                _window_name(minutes),
+                _share(signals.get(prefix + "used-percent"), percent=True),
+                reset,
+            )
+        )
+    return windows
+
+
+def _usage_scopes(signals: dict) -> dict:
+    """A snapshot's usage scopes, ``{scope id: {utilization, resets_at}}``, the claimed one among them."""
+    try:
+        held = json.loads(str(signals.get(CLAUDE_USAGE_SCOPES, "") or "{}"))
+    except ValueError:
+        return {}
+    if not isinstance(held, dict):
+        return {}
+    scopes = {
+        str(scope): window
+        for scope, window in _object(held.get("others")).items()
+        if isinstance(window, dict)
+    }
+    claimed = _claimed_scope(held.get("claimed"))
+    if claimed is not None:
+        scopes[claimed[0]] = claimed[1]
+    return scopes
+
+
+def _claimed_scope(claimed) -> "tuple | None":
+    """The claimed scope's ``(id, window)``: an object naming its ``usage_scope``, or one scope by its id."""
+    if not isinstance(claimed, dict):
+        return None
+    scope = claimed.get("usage_scope")
+    if isinstance(scope, str) and scope:
+        return scope, claimed
+    entries = [
+        (str(key), value) for key, value in claimed.items() if isinstance(value, dict)
+    ]
+    return entries[0] if len(entries) == 1 else None
+
+
+def _scope_names(snapshots: list) -> dict:
+    """Each usage scope's window name, from the model whose own snapshot claims it."""
+    names = {}
+    for signals, _, model in snapshots:
+        if not model:
+            continue
+        try:
+            held = json.loads(str(signals.get(CLAUDE_USAGE_SCOPES, "") or "{}"))
+        except ValueError:
+            continue
+        claimed = _claimed_scope(
+            held.get("claimed") if isinstance(held, dict) else None
+        )
+        family = _family(model)
+        if claimed is not None and family:
+            names.setdefault(claimed[0], MODEL_WEEK_PREFIX + family)
+    return names
+
+
+def _family(model: str) -> str:
+    """A model's family: the first word of its name after ``claude`` that is no number, lowercased."""
+    for word in re.split(r"[^a-z0-9]+", model.lower()):
+        if word and word != CLAUDE_NAME_WORD and not word.isdigit():
+            return word
+    return ""
+
+
+def _after(seen_at: str, seconds) -> "str | None":
+    """The time ``seconds`` after ``seen_at``; None while either is missing."""
+    count = _number(seconds)
+    if not seen_at or count is None or count < 0:
+        return None
+    moment = _iso(seen_at) + timedelta(seconds=count)
+    return moment.strftime(TIME_FORMAT)
 
 
 def read_windows(provider: str, answer) -> list:
@@ -627,15 +767,7 @@ def read_windows(provider: str, answer) -> list:
     provider = provider.lower()
     windows = []
     if provider == "claude":
-        for field_name, name in CLAUDE_READ_WINDOWS.items():
-            held = _object(answer.get(field_name))
-            windows.append(
-                _window(
-                    name,
-                    _share(held.get("utilization"), percent=True),
-                    held.get("resets_at"),
-                )
-            )
+        windows = _claude_read_windows(answer)
     elif provider == "codex":
         limits = _object(answer.get("rate_limit"))
         for field_name in CODEX_READ_WINDOWS:
@@ -652,18 +784,16 @@ def read_windows(provider: str, answer) -> list:
     elif provider == "kimi":
         usages = _object(answer.get("usages"))
         for field_name, name in KIMI_READ_WINDOWS.items():
-            held = _object(usages.get(field_name))
             windows.append(
-                _window(
-                    name,
-                    _share(held.get("used_ratio"), percent=False),
-                    held.get("reset_time"),
-                )
+                _named_window(name, usages.get(field_name), "used_ratio", "reset_time")
             )
     elif provider == "antigravity":
         for model, held in sorted(_object(answer.get("models")).items()):
             info = _object(_object(held).get("quotaInfo"))
-            remaining = _share(info.get("remainingFraction"), percent=False)
+            fraction = info.get("remainingFraction")
+            if fraction is None and info.get("resetTime"):
+                fraction = 0
+            remaining = _share(fraction, percent=False)
             windows.append(
                 _window(
                     str(model),
@@ -672,6 +802,59 @@ def read_windows(provider: str, answer) -> list:
                 )
             )
     return [window for window in windows if window is not None]
+
+
+def _claude_read_windows(answer: dict) -> list:
+    """A Claude read's windows: its flat fields, then its ``limits`` entries.
+
+    A ``limits`` entry of a shared kind stands in for its flat field while
+    that field gives no window and the entry is more than a placeholder at 0
+    with no reset; a scoped weekly entry is its model's own window.
+    """
+    found = {}
+    for field_name, name in CLAUDE_READ_WINDOWS.items():
+        window = _named_window(
+            name, answer.get(field_name), "utilization", "resets_at", percent=True
+        )
+        if window is not None:
+            found[name] = window
+    limits = answer.get("limits")
+    for entry in limits if isinstance(limits, list) else []:
+        entry = _object(entry)
+        kind = entry.get("kind")
+        if kind == CLAUDE_LIMIT_SCOPED:
+            model = _object(_object(entry.get("scope")).get("model"))
+            family = _family(str(model.get("display_name") or model.get("id") or ""))
+            name = MODEL_WEEK_PREFIX + family if family else ""
+        elif kind in CLAUDE_LIMIT_SHARED:
+            name = CLAUDE_LIMIT_SHARED[kind]
+            if not entry.get("resets_at") and not _number(entry.get("percent")):
+                continue
+        else:
+            continue
+        if not name or name in found:
+            continue
+        window = _named_window(name, entry, "percent", "resets_at", percent=True)
+        if window is not None:
+            found[name] = window
+    return list(found.values())
+
+
+def _named_window(
+    name: str, held, share_field: str, reset_field: str, *, percent: bool = False
+) -> "dict | None":
+    """A window from the object a vendor names it by; None while the vendor gives no object or no share field.
+
+    An object whose share is null and which has no reset is a window not
+    started.
+    """
+    if not isinstance(held, dict) or share_field not in held:
+        return None
+    share = held.get(share_field)
+    reset = held.get(reset_field)
+    if share is None and reset in (None, ""):
+        share = 0
+    return _window(name, _share(share, percent=percent), reset)
 
 
 def merged_windows(signals: list, read: "dict | None") -> list:
@@ -683,8 +866,9 @@ def merged_windows(signals: list, read: "dict | None") -> list:
             it has none.
 
     Returns:
-        ``{name, used_share, resets_at, seen_at, origin}`` per window, the
-        signals' first and then the read's, each in its own order.
+        ``{name, used_share, resets_at, seen_at, origin}`` per window:
+        ``5h``, ``7d`` and ``month`` first, then the signals' and then the
+        read's, each in its own order.
     """
     found = {window["name"]: window for window in signals}
     order = [window["name"] for window in signals]
@@ -701,6 +885,7 @@ def merged_windows(signals: list, read: "dict | None") -> list:
                 found[window["name"]] = entry
             elif entry["seen_at"] > held["seen_at"]:
                 found[window["name"]] = entry
+    order.sort(key=lambda name: WINDOW_RANKS.get(name, len(WINDOW_RANKS)))
     return [found[name] for name in order]
 
 
@@ -783,12 +968,10 @@ def _quota_path():
 
 
 def _window(name, used_share, resets_at) -> "dict | None":
-    """One window, None when its name or its share does not parse or a reset it names does not."""
+    """One window, None when its name or its share does not parse; a reset that does not parse reads as none."""
     if not name or used_share is None:
         return None
-    reset = _moment(resets_at)
-    if reset is None:
-        return None
+    reset = _moment(resets_at) or ""
     return {"name": str(name), "used_share": used_share, "resets_at": reset}
 
 
@@ -913,5 +1096,7 @@ def _account(entry: dict) -> CliproxyApiAccount:
         subscription_ends_at=_moment(claims.get("chatgpt_subscription_active_until"))
         or "",
         vendor_account_id=str(claims.get("chatgpt_account_id", "") or ""),
-        signal_windows=signal_windows(provider, entry.get("quota")),
+        signal_windows=signal_windows(
+            provider, entry.get("quota"), entry.get("model_quotas")
+        ),
     )

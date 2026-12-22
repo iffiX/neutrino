@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { DialogFrame } from "./dialog_frame";
@@ -7,8 +8,15 @@ import { Icon } from "./icon";
 import { Picker } from "./picker";
 import { Spinner } from "./spinner";
 import { providerLabel } from "../ai_provider_labels";
-import { formatAmounts, hasAmount, tokensOf } from "../ai_usage";
-import { apiPath, apiPost, describeError } from "../api_client";
+import { AiUsageCost } from "./ai_usage_cost";
+import type { AiCostKind } from "./ai_usage_cost";
+import {
+  actualCostOf,
+  equivalentCostOf,
+  formatAmounts,
+  tokensOf,
+} from "../ai_usage";
+import { apiPost, describeError } from "../api_client";
 import { formatCompact } from "../format_compact";
 import { t, useLanguage } from "../i18n";
 import { useApiResource } from "../use_api_resource";
@@ -36,14 +44,14 @@ import "./ai_models_panel.css";
  * with where it comes from and the length every machine's AI tools are
  * given for it. A cloud row's Configure opens a dialog with the name's
  * length and its input and output price per million tokens, and its Save
- * writes that one name. Every row's Details opens a dialog of the name's use
- * over the Activity panel's range and each source's use and price. An Ollama
+ * writes that one name. Every row shows the name's requests, tokens, actual
+ * cost and equivalent cost over the Activity panel's range, and its Details
+ * opens a dialog of the same use and each source's use and price. An Ollama
  * name's length is read-only, and it has no price.
  */
 
 const MODEL_PATH = "/hub/ai/model";
 const MODEL_SET_PATH = "/hub/ai/model/set";
-const USAGE_PATH = "/hub/ai/gateway/usage";
 /** A usage upstream of a machine's Ollama: this before its device id. */
 const OLLAMA_UPSTREAM_PREFIX = "ollama:";
 /** The words of each range the Details dialog's figures cover. */
@@ -191,9 +199,11 @@ function ollamaSettingsPath(deviceId: string): string {
 interface AiModelsPanelProps {
   /** The range the Activity panel's chips picked. */
   range: AiUsageRange;
+  /** The page's usage read of that range; null while it has none. */
+  usage: AiUsageResponse | null;
 }
 
-export function AiModelsPanel({ range }: AiModelsPanelProps) {
+export function AiModelsPanel({ range, usage }: AiModelsPanelProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
   const resource = useApiResource<AiModelResponse>(MODEL_PATH, {
@@ -208,6 +218,8 @@ export function AiModelsPanel({ range }: AiModelsPanelProps) {
   const configured = cloud.find((row) => row.model === configuring) ?? null;
   const detailedCloud = cloud.find((row) => row.model === detailing) ?? null;
   const detailedOllama = ollama.find((row) => row.model === detailing) ?? null;
+  const usageOf = (model: string) =>
+    usage?.models.find((entry) => entry.model === model);
 
   const detailsButton = (model: string) => (
     <button
@@ -245,8 +257,20 @@ export function AiModelsPanel({ range }: AiModelsPanelProps) {
             <div className="ai_models_head">
               <span>{t("ui.ai.context_col_model")}</span>
               <span>{t("ui.ai.context_col_source")}</span>
-              <span className="ai_models_head_tokens">
+              <span className="ai_models_head_number">
                 {t("ui.ai.context_col_tokens")}
+              </span>
+              <span className="ai_models_head_number">
+                {t("ui.usage.header_requests")}
+              </span>
+              <span className="ai_models_head_number">
+                {t("ui.usage.header_tokens")}
+              </span>
+              <span className="ai_models_head_number">
+                {t("ui.usage.header_cost")}
+              </span>
+              <span className="ai_models_head_number">
+                {t("ui.usage.header_equivalent_cost")}
               </span>
             </div>
             {cloud.map((row) => (
@@ -256,6 +280,7 @@ export function AiModelsPanel({ range }: AiModelsPanelProps) {
                 </span>
                 <SourceChips sources={row.sources} />
                 <span className="ai_models_value mono">{lengthOf(row)}</span>
+                <ModelUse counters={usageOf(row.model)} />
                 <button
                   type="button"
                   className="button button--ghost button--small ai_models_configure"
@@ -277,6 +302,7 @@ export function AiModelsPanel({ range }: AiModelsPanelProps) {
                 <span className="ai_models_value mono">
                   {row.context_length}
                 </span>
+                <ModelUse counters={usageOf(row.model)} />
                 {detailsButton(row.model)}
               </div>
             ))}
@@ -301,6 +327,7 @@ export function AiModelsPanel({ range }: AiModelsPanelProps) {
           cloud={detailedCloud}
           ollama={detailedOllama}
           range={range}
+          usage={usage}
           onClose={() => {
             setDetailing(null);
           }}
@@ -518,6 +545,8 @@ interface ModelDetailsDialogProps {
   /** The Ollama name shown, or null for a cloud name. */
   ollama: AiOllamaModelView | null;
   range: AiUsageRange;
+  /** The page's usage read of the range; null while it has none. */
+  usage: AiUsageResponse | null;
   onClose: () => void;
 }
 
@@ -527,15 +556,15 @@ function ModelDetailsDialog({
   cloud,
   ollama,
   range,
+  usage,
   onClose,
 }: ModelDetailsDialogProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
-  const usage = useApiResource<AiUsageResponse>(apiPath(USAGE_PATH, { range }));
   const model = cloud?.model ?? ollama?.model ?? "";
   const sources = cloud?.sources ?? ollama?.sources ?? [];
   const machines = ollama?.machines ?? [];
-  const row = usage.data?.models.find((entry) => entry.model === model);
+  const row = usage?.models.find((entry) => entry.model === model);
   const upstreams = new Map(
     (row?.upstreams ?? []).map((entry) => [entry.upstream, entry]),
   );
@@ -549,7 +578,7 @@ function ModelDetailsDialog({
       <span className="ai_model_details_range faint">
         {t(RANGE_WORD_KEYS[range])}
       </span>
-      {usage.data === null ? (
+      {usage === null ? (
         <div className="skeleton" style={{ height: 120 }} />
       ) : (
         <>
@@ -564,14 +593,12 @@ function ModelDetailsDialog({
             />
             <Figure
               label={t("ui.usage.header_cost")}
-              value={amountText(row?.cost)}
+              value={amountText(row === undefined ? {} : actualCostOf(row))}
             />
-            {hasAmount(row?.api_value) && (
-              <Figure
-                label={t("ui.ai.details_api_value")}
-                value={amountText(row?.api_value)}
-              />
-            )}
+            <Figure
+              label={t("ui.usage.header_equivalent_cost")}
+              value={amountText(row === undefined ? {} : equivalentCostOf(row))}
+            />
             {cloud !== null && (
               <Figure
                 label={t("ui.ai.details_price")}
@@ -703,9 +730,9 @@ function MachineBox({ machine, length, counters }: MachineBoxProps) {
   );
 }
 
-/** A box's requests, tokens, and cost or API value, 0 and — without use. */
+/** A box's requests, tokens, actual cost and equivalent cost, 0 and —
+ * without use. */
 function BoxUsage({ counters }: { counters: AiUsageCounters | undefined }) {
-  const isValue = !hasAmount(counters?.cost) && hasAmount(counters?.api_value);
   return (
     <dl className="ai_model_box_lines">
       <dt>{t("ui.usage.header_requests")}</dt>
@@ -714,17 +741,50 @@ function BoxUsage({ counters }: { counters: AiUsageCounters | undefined }) {
       <dd className="mono">
         {formatCompact(counters === undefined ? 0 : tokensOf(counters))}
       </dd>
-      <dt>
-        {isValue ? t("ui.ai.details_api_value") : t("ui.usage.header_cost")}
-      </dt>
+      <dt>{t("ui.usage.header_cost")}</dt>
       <dd className="mono">
-        {amountText(isValue ? counters?.api_value : counters?.cost)}
+        {amountText(counters === undefined ? {} : actualCostOf(counters))}
+      </dd>
+      <dt>{t("ui.usage.header_equivalent_cost")}</dt>
+      <dd className="mono">
+        {amountText(counters === undefined ? {} : equivalentCostOf(counters))}
       </dd>
     </dl>
   );
 }
 
-/** Amounts as the Cost column writes them, `—` for none. */
+/** A row's requests, tokens, actual cost and equivalent cost over the
+ * range, each with its word for the narrow layout; 0 and — without use. */
+function ModelUse({ counters }: { counters: AiUsageCounters | undefined }) {
+  const cell = (word: string, value: ReactNode) => (
+    <span className="ai_models_use_cell">
+      <span className="ai_models_use_word faint">{word}</span>
+      <span className="mono">{value}</span>
+    </span>
+  );
+  const cost = (kind: AiCostKind) =>
+    counters === undefined ? (
+      <span className="faint">—</span>
+    ) : (
+      <AiUsageCost counters={counters} kind={kind} />
+    );
+  return (
+    <span className="ai_models_use">
+      {cell(
+        t("ui.usage.header_requests"),
+        formatCompact(counters?.requests ?? 0),
+      )}
+      {cell(
+        t("ui.usage.header_tokens"),
+        formatCompact(counters === undefined ? 0 : tokensOf(counters)),
+      )}
+      {cell(t("ui.usage.header_cost"), cost("actual"))}
+      {cell(t("ui.usage.header_equivalent_cost"), cost("equivalent"))}
+    </span>
+  );
+}
+
+/** Amounts as the Activity tables' cells write them, `—` for none. */
 function amountText(amounts: Record<string, number> | undefined): string {
   const text = formatAmounts(amounts);
   return text === "" ? "—" : text;

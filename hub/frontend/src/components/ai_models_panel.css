@@ -1,11 +1,12 @@
 /* One grid for every row, as the Agents table's columns are: the name as
    wide as the longest, at least 12 and at most 36 characters, then the
-   sources and the length at their own widths, and the two buttons at the
-   right end, the room left between the length and the buttons. */
+   sources, the length and the four use columns at their own widths, and
+   the two buttons at the right end, the room left between the use columns
+   and the buttons. */
 .ai_models_list {
   display: grid;
   grid-template-columns:
-    minmax(12ch, max-content) minmax(0, max-content) max-content
+    minmax(12ch, max-content) minmax(0, max-content) repeat(5, max-content)
     minmax(0, 1fr) max-content max-content;
   gap: var(--space-2) var(--space-3);
 }
@@ -25,7 +26,7 @@
   font-weight: 600;
 }
 
-.ai_models_head_tokens {
+.ai_models_head_number {
   justify-self: end;
 }
 
@@ -60,14 +61,31 @@
   font-size: 12.5px;
 }
 
+/* The four use cells stand in the row's own columns; their words show only
+   in the narrow layout, where the head row is gone. */
+.ai_models_use {
+  display: contents;
+}
+
+.ai_models_use_cell {
+  justify-self: end;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ai_models_use_word {
+  display: none;
+}
+
 /* Configure and Details each in a column of its own, so Details stands at
    one x whether a row has Configure or not. */
 .ai_models_configure {
-  grid-column: 5;
+  grid-column: 9;
 }
 
 .ai_models_details {
-  grid-column: 6;
+  grid-column: 10;
 }
 
 /* --- The dialog of a cloud name --- */
@@ -194,9 +212,9 @@
   color: var(--color-text);
 }
 
-/* Portrait: the head row goes, the sources drop under the name, the length
-   and the two buttons keep the first line's end, and the dialogs' prices
-   and boxes stack. */
+/* Portrait: the head row goes, the sources drop under the name and the use
+   under them with its words, the length and the two buttons keep the first
+   line's end, and the dialogs' prices and boxes stack. */
 @media (max-width: 640px) {
   .ai_models_list {
     grid-template-columns: minmax(0, 1fr) max-content max-content max-content;
@@ -217,6 +235,25 @@
   .ai_models_sources {
     grid-row: 2;
     grid-column: 1 / -1;
+  }
+
+  .ai_models_use {
+    display: flex;
+    grid-row: 3;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+  }
+
+  .ai_models_use_cell {
+    display: inline-flex;
+    gap: var(--space-1);
+    align-items: baseline;
+  }
+
+  .ai_models_use_word {
+    display: inline;
+    font-size: 11px;
   }
 
   .ai_model_dialog_prices {

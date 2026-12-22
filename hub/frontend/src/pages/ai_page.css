@@ -42,11 +42,6 @@
   font-size: 11px;
 }
 
-.ai_today_item--faint .ai_today_value {
-  color: var(--color-text-faint);
-  font-weight: 500;
-}
-
 /* The serving line: family counts collapsed, copyable names expanded. */
 .ai_serving {
   display: flex;

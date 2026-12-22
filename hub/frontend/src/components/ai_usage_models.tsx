@@ -43,6 +43,7 @@ export function AiUsageModels({ models }: AiUsageModelsProps) {
             <th className="num">{t("ui.usage.header_tokens")}</th>
             <th className="num">{t("ui.usage.header_cache")}</th>
             <th className="num">{t("ui.usage.header_cost")}</th>
+            <th className="num">{t("ui.usage.header_equivalent_cost")}</th>
           </tr>
         </thead>
         <tbody>
@@ -77,7 +78,12 @@ export function AiUsageModels({ models }: AiUsageModelsProps) {
                 <td className="num mono">{formatCompact(tokensOf(row))}</td>
                 <td className="num mono">{formatShare(cacheShareOf(row))}</td>
                 <td className="num">
-                  {!isUnknown && <AiUsageCost counters={row} />}
+                  {!isUnknown && <AiUsageCost counters={row} kind="actual" />}
+                </td>
+                <td className="num">
+                  {!isUnknown && (
+                    <AiUsageCost counters={row} kind="equivalent" />
+                  )}
                 </td>
               </tr>
             );

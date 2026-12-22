@@ -1576,21 +1576,21 @@ reads `GET /api/hub/ai/gateway` and
 
 | Part | Idiom |
 | --- | --- |
-| Today's line | `requests_today` with `ui.ai.requests_today`, `tokens_today` with `ui.ai.tokens_today`, `cost_today` with `ui.ai.cost_today`, and, while it holds an amount, `api_value_today` with `ui.ai.api_value_today`, faint |
+| Today's line | `requests_today` with `ui.ai.requests_today`, `tokens_today` with `ui.ai.tokens_today`, the actual cost, `cost_today`, with `ui.ai.cost_today`, and the equivalent cost, `cost_today` plus `api_value_today`, with `ui.ai.equivalent_cost_today` |
 | The range | the dashboard's `RangeSwitch` of `ui.usage.range_day`, `ui.usage.range_week`, `ui.usage.range_month` and `ui.usage.range_year`, at the place of the tables' head, starting at `ui.usage.range_month` |
 | The views | `ui.ai.view_providers`, `ui.ai.view_keys` and `ui.ai.view_models`, the chips that switch the table under them |
-| **Cost** | `ui.usage.header_cost`, the last column of each of the three tables: the row's `cost` |
-| The Models table | one row per served name of the range: **Model** (`ui.usage.header_model`), the name, mono, or `ui.usage.model_unknown` faint for the days stored before the model field; then the Keys table's **Requests**, **Success**, **Tokens** and **Cache**, and **Cost**; its empty state `ui.usage.models_empty`; the sort of the other two tables |
+| **Actual cost**, **Equivalent cost** | `ui.usage.header_cost` and `ui.usage.header_equivalent_cost`, the last two columns of each of the three tables: the row's actual cost and its equivalent cost ([hub_components/ai.md](hub_components/ai.md), "Cost") |
+| The Models table | one row per served name of the range: **Model** (`ui.usage.header_model`), the name, mono, or `ui.usage.model_unknown` faint for the days stored before the model field; then the Keys table's **Requests**, **Success**, **Tokens** and **Cache**, **Actual cost** and **Equivalent cost**; its empty state `ui.usage.models_empty`; the sort of the other two tables |
 
-An amount reads as follows, in today's line and in every **Cost** cell:
+An amount reads as follows, in today's line, in every **Actual cost** and **Equivalent cost** cell, and on the **Models** panel:
 
 | Rule | Reason |
 | --- | --- |
-| An amount is its currency's sign and two decimals, `$3.10` or `¥12.40`; an amount above 0 and under 0.01 reads `<$0.01` or `<¥0.01`. | A cent is the least a bill names, and a sum of small requests read as `$0.00` looks free. |
+| An amount is its currency's sign and two decimals, `$3.10` or `¥12.40`; an amount above 0 and under 0.01 reads `<$0.01` or `<¥0.01`, and 0 reads `$0` or `¥0`. | A cent is the least a bill names, and a sum of small requests read as `$0.00` looks free. |
 | Two currencies are two amounts joined by ` + `, USD first: `$3.10 + ¥12.40`. They are never added. | No rate converts one into the other ([hub_components/ai.md](hub_components/ai.md), "Cost"). |
-| A row's cell holds its `cost`; under it, or in its place while the row has no cost, its `api_value` as `ui.usage.api_value {amount}`, faint; and while the row has neither, `ui.usage.no_price`, faint, if its `unpriced_requests` is above 0, else nothing. A cell with an amount and `unpriced_requests` above 0 carries `ui.usage.unpriced_requests {count}` as its title. Today's cost reads `—` while today has none. | A missing price is never a 0, and a subscription's tokens are shown apart from the money spent and never added into it. A row of a machine's Ollama alone has nothing to price. |
-| A model-unknown row's **Cost** is empty. | Those days carry no model and no cost. |
-| The range is one for the panel: the three tables read the same range, and the Upstream table's health strip keeps its last 5 hours. | A cost column beside a token column of another range compares nothing. |
+| An equivalent cost cell holds the row's `cost` plus its `api_value`, per currency. An actual cost cell holds its `cost`, and `$0` or `¥0` for each currency the equivalent cost holds and the cost does not. While the row has neither amount, both cells hold `ui.usage.no_price`, faint, if its `unpriced_requests` is above 0, else nothing; today's line reads `—` in their place. A cell with an amount and `unpriced_requests` above 0 carries `ui.usage.unpriced_requests {count}` as its title. | A missing price is never a 0, while a request an account served spent no money, so its actual cost is a 0 in the currency of its price. A row of a machine's Ollama alone has nothing to price. |
+| A model-unknown row's two cost cells are empty. | Those days carry no model and no cost. |
+| The range is one for the panel: the three tables and the **Models** panel read the same range, and the Upstream table's health strip keeps its last 5 hours. | A cost column beside a token column of another range compares nothing. |
 
 ## The provider form of the AI page
 
@@ -1668,7 +1668,7 @@ three lines and the buttons stand in columns every card shares.
 | The three lines | the ok and failed counts in tabular figures, the status, and `ui.ai.quota_updated {ago}` faint with the time the newest window was seen, each right-aligned |
 | The status | a `StatusDot` with its word: `ok` `state.serving`; `warn` `ui.ai.limited_until {time}` while the view's `is_unavailable` is true and its `next_retry_after` is set; `error` `state.unavailable` while it is unavailable with no time; `idle` `state.paused` while `is_disabled` is true. The gateway's `status_message` is the dot's title |
 | The plan | on a Codex row, `ui.ai.plan {plan}` and `ui.ai.plan_until {date}` after the label, faint, each while the view names it |
-| The windows | one cell of one width per window: a ring gauge, 30 px, the used percent inside and under it the window's word, `ui.ai.quota_5h`, `ui.ai.quota_7d`, `ui.ai.quota_month`, or an Antigravity model's name, then `ui.ai.quota_resets {time}` faint, the time the clock time today and else the date alone, with the whole time as the cell's title; the ring `ok` under 80 percent, `warn` from 80 and `error` at 100, as the Agents page's rings take tones |
+| The windows | one cell of one width per window: a ring gauge, 30 px, the used percent inside and under it the window's word, `ui.ai.quota_5h`, `ui.ai.quota_7d`, `ui.ai.quota_month`, `ui.ai.quota_7d_model {model}` for a `7d_` window with its family's first letter in capitals, or an Antigravity model's name, then `ui.ai.quota_resets {time}` faint, or `ui.ai.quota_not_started` faint for a window not started, the time the clock time today and else the date alone, with the whole time as the cell's title; the ring `ok` under 80 percent, `warn` from 80 and `error` at 100, as the Agents page's rings take tones |
 | The buttons | **Refresh**, **Pause** or **Resume**, then **Delete**, ghost `button--small`s right-aligned at the line's end or at the card's foot, as the Agents table's actions are |
 | **Refresh** | `ui.ai.refresh`, on a Claude, Codex, Kimi or Antigravity row; busy while its read runs, then the row redrawn from the route's answer |
 | **Pause**, **Resume** | `ui.ai.pause` while the account serves and `ui.ai.resume` while it is paused, the button as wide as the wider of the two words |
@@ -1678,6 +1678,7 @@ three lines and the buttons stand in columns every card shares.
 | **Refresh**, **Pause** and **Resume** write at once, with no confirmation and no apply bar. A refusal shows the code's words under the row, and the button stays live. | Signing in is never staged ([architecture.md](architecture.md)), and a pause is undone by **Resume**. |
 | The 15-second read sends no request to a vendor. Only **Refresh** does. | The windows of a Claude or Codex row follow the account's own requests through the gateway's signals, and the vendors' endpoints are read at a press alone ([hub_components/ai.md](hub_components/ai.md), "Quota on an account row"). |
 | A row with no window draws no rings and no updated line. | A Kimi or Antigravity row has windows only after its first **Refresh**, and an xAI row has none. |
+| A row draws every window its view holds, in the view's order, and a window not started as a ring at 0 percent. A window whose reset time has passed is drawn the same, at 0 percent and not started. | A window the vendor names is a limit the account has, used or not ([hub_components/ai.md](hub_components/ai.md), "Quota on an account row"). Past its reset the vendor has started the window again, and the share seen before it is no longer used. |
 | In a panel under 520 px wide the card stacks in the same order: the service and the label, the windows three across, the three lines right-aligned, then the buttons at the foot's right. | The windows and the three lines side by side leave a phone's rings no room. |
 
 ## The Models panel of the AI page
@@ -1689,32 +1690,37 @@ the length the AI tools are given for it
 ([hub_components/ai.md](hub_components/ai.md), "Each model's context
 length") and, for a cloud name, its input and output price per million
 tokens ([hub_components/ai.md](hub_components/ai.md), "A price a person
-sets"). It reads `GET /api/hub/ai/model`, and reads it again at each
-`ai_usage` and each `config` event.
+sets"), and its use over the **Activity** panel's range. It reads
+`GET /api/hub/ai/model`, and reads it again at each `ai_usage` and each
+`config` event; its use is the `models` of the page's read of
+`GET /api/hub/ai/gateway/usage?range=<range>`, the one the Activity panel's
+tables draw.
 
 | Part | Idiom |
 | --- | --- |
-| The head row | `ui.ai.context_col_model`, `ui.ai.context_col_source` and `ui.ai.context_col_tokens`, faint, over the one grid every row shares, as the Agents table's columns are: the name as wide as the longest, from 12 to 36 characters, the sources and the length at their own widths, and the buttons at the right end, the room left between the length and the buttons; the chips wrap before the name gets narrower than 12 characters |
+| The head row | `ui.ai.context_col_model`, `ui.ai.context_col_source`, `ui.ai.context_col_tokens`, `ui.usage.header_requests`, `ui.usage.header_tokens`, `ui.usage.header_cost` and `ui.usage.header_equivalent_cost`, faint, over the one grid every row shares, as the Agents table's columns are: the name as wide as the longest, from 12 to 36 characters, the sources, the length and the four use columns at their own widths, and the buttons at the right end, the room left between the use columns and the buttons; the chips wrap before the name gets narrower than 12 characters |
 | **Model** | the served name, mono, cut with an ellipsis, with the whole name as its title |
 | **From** of a cloud name | one chip per source, its accounts and then its providers: an account's chip is the service name the **Accounts** panel shows for its login kind, a provider's its name |
 | **From** of an Ollama name | the chip `ui.module_title.ollama`, then one chip per account or stored provider that also serves the name, as a cloud name's |
 | **Context** | the name's length, mono and read-only: a cloud name's set length or else its default, an Ollama name's computed length |
+| **Requests**, **Tokens** | the name's requests and its input plus output tokens over the range, mono and right-aligned, 0 while the range has no row for it |
+| **Actual cost**, **Equivalent cost** | the name's two amounts over the range, mono and right-aligned, as the **Activity** tables' cells write them, and `—` faint while the range has no row for it |
 | **Configure** | `ui.ai.model_configure`, a ghost `button--small` on a cloud row that opens the name's dialog; an Ollama row leaves its place empty |
 | **Details** | `ui.ai.model_details`, a ghost `button--small` after **Configure** on every row, in one column, that opens the name's **Details** dialog |
 | The empty state | `ui.ai.context_empty`, one line, while the gateway serves no name |
 
 The **Details** dialog shows the name's use over the **Activity** panel's
-range and the price each source charges for it. It reads
-`GET /api/hub/ai/gateway/usage?range=<range>` when it opens, the range the
-Activity panel's chips picked, `month` while they picked none, and takes
-the name's row of `models` and its `upstreams`.
+range and the price each source charges for it. It takes the name's row of
+`models` and its `upstreams` from the page's read of
+`GET /api/hub/ai/gateway/usage?range=<range>`, the one the panel's rows
+draw.
 
 | Part | Idiom |
 | --- | --- |
 | The title | `ui.ai.model_details_title {model}`, with Close at the head's right |
 | The range | `ui.ai.details_range_day`, `ui.ai.details_range_week`, `ui.ai.details_range_month` or `ui.ai.details_range_year`, faint, under the head |
-| The figures | in large type, the name's `ui.usage.header_requests`, `ui.usage.header_tokens` and `ui.usage.header_cost`, then `ui.ai.details_api_value` while the row has an API value, and on a cloud name `ui.ai.details_price` with the price in force, its input and output joined by ` / `, and `ui.ai.price_unit`; each amount as the **Cost** column writes one, `—` for none |
-| A source's box | one box per source, the accounts, then the stored providers, then each machine of an Ollama name's pool by its name: the source's name and its kind as a chip, `ui.ai.source_account`, `ui.ai.source_provider` or `ui.module_title.ollama`; then its requests, its tokens and its cost or API value from its row of `upstreams`, 0 and `—` without one |
+| The figures | in large type, the name's `ui.usage.header_requests`, `ui.usage.header_tokens`, `ui.usage.header_cost` and `ui.usage.header_equivalent_cost`, and on a cloud name `ui.ai.details_price` with the price in force, its input and output joined by ` / `, and `ui.ai.price_unit`; each amount as the **Activity** tables' cells write one, `—` for none |
+| A source's box | one box per source, the accounts, then the stored providers, then each machine of an Ollama name's pool by its name: the source's name and its kind as a chip, `ui.ai.source_account`, `ui.ai.source_provider` or `ui.module_title.ollama`; then its requests, its tokens, its actual cost and its equivalent cost from its row of `upstreams`, 0 and `—` without one |
 | A cloud source's prices | `ui.ai.price_input` and `ui.ai.price_output` with the source's `price` from `GET /api/hub/ai/model`, each with its currency's sign, and `ui.ai.no_price` while the source has none |
 | A machine's lengths | in place of the prices: the machine's name as a link to `/agents/<device id>?module=ollama&configure=1`, the machine page on its Ollama tab with its panels open, `ui.ai.context_setting {length}` with the model's setting, the `num_ctx` its Modelfile sets or else the machine's, and `ui.ai.context_trained {length}`, each bright while it equals the name's length and faint otherwise; `ui.ai.context_trained` is left out while the view's `trained_context_length` is 0 |
 
@@ -1738,7 +1744,7 @@ The dialog a cloud row's **Configure** opens:
 | A price picked in CNY over the default's numbers is a set price. | The default is USD, and the same numbers in CNY are another price. |
 | An Ollama row has no **Configure**, a name a cloud source also serves among them. Its setting changes on the machine's Ollama tab, which the machine's name in **Details** links to. | The length is computed from each machine's setting and the model, and a new setting restarts that machine's Ollama ([agent/modules/ollama.md](agent/modules/ollama.md), "The settings are the hub's"). A machine's Ollama costs nothing per token. |
 | **Details** edits nothing. Close, Escape and the backdrop close it. | Its figures are the gateway's records and the prices in force; each is changed where it is set. |
-| Under 640 px the head row is not drawn; each row's chips go under its name, and the length and the buttons keep the end of the first line. The **Details** boxes stack one per line. | Five columns leave a phone's model names a few characters wide. |
+| Under 640 px the head row is not drawn; each row's chips go under its name, and the length and the buttons keep the end of the first line, and the four use columns go on a line of their own under the chips, each with its head's word. The **Details** boxes stack one per line. | Nine columns leave a phone's model names a few characters wide. |
 
 ## The Access panel of the AI page
 

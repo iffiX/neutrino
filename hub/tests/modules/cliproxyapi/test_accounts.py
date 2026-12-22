@@ -218,7 +218,7 @@ def test_a_codex_window_of_another_length_is_named_by_its_minutes():
     ]
 
 
-def test_a_signal_that_does_not_parse_drops_its_window_and_other_logins_have_none():
+def test_a_share_that_does_not_parse_drops_its_window_and_a_reset_leaves_its_share():
     windows = signal_windows(
         "claude",
         {
@@ -230,8 +230,104 @@ def test_a_signal_that_does_not_parse_drops_its_window_and_other_logins_have_non
         },
     )
 
-    assert windows == []
+    assert [(w["name"], w["used_share"], w["resets_at"]) for w in windows] == [
+        ("7d", 0.5, "")
+    ]
     assert signal_windows("kimi", CLAUDE_ENTRY["quota"]) == []
+
+
+# The quota of a Claude account with no 5-hour limit, as the gateway kept it
+# on a hub on 2026-12-21: no 5h header, and one scope of its own weekly limit.
+CLAUDE_QUOTA_NO_5H = {
+    "observed_at": "2026-12-21T10:00:00.5Z",
+    "signals": {
+        "Anthropic-Ratelimit-Unified-7d-Reset": "1797994800",
+        "Anthropic-Ratelimit-Unified-7d-Status": "allowed",
+        "Anthropic-Ratelimit-Unified-7d-Utilization": "0.07",
+        "Anthropic-Ratelimit-Unified-Fallback-Percentage": "0.5",
+        "Anthropic-Ratelimit-Unified-Overage-Status": "rejected",
+        "Anthropic-Ratelimit-Unified-Representative-Claim": "seven_day",
+        "Anthropic-Ratelimit-Unified-Reset": "1797994800",
+        "Anthropic-Ratelimit-Unified-Status": "allowed",
+        "Anthropic-Ratelimit-Unified-Usage-Scopes": (
+            '{"others":{"264d05e766ec":{"utilization":0.09,'
+            '"resets_at":1797994800,"at_limit":false}}}'
+        ),
+    },
+}
+
+
+def test_a_claude_plan_with_no_5h_header_shows_its_week_and_each_scope_by_its_id():
+    windows = signal_windows("claude", CLAUDE_QUOTA_NO_5H)
+
+    assert [(w["name"], w["used_share"], w["resets_at"]) for w in windows] == [
+        ("7d", 0.07, "2026-12-23T03:00:00Z"),
+        ("7d_264d05e766ec", 0.09, "2026-12-23T03:00:00Z"),
+    ]
+    assert {w["seen_at"] for w in windows} == {"2026-12-21T10:00:00Z"}
+
+
+def test_a_scope_is_named_by_the_model_whose_own_snapshot_claims_it():
+    model_quotas = {
+        "claude-fable-5": {
+            "observed_at": "2026-12-21T09:00:00Z",
+            "signals": {
+                "Anthropic-Ratelimit-Unified-7d-Utilization": "0.06",
+                "Anthropic-Ratelimit-Unified-7d-Reset": "1797994800",
+                "Anthropic-Ratelimit-Unified-Usage-Scopes": (
+                    '{"claimed":{"usage_scope":"264d05e766ec","utilization":0.08,'
+                    '"resets_at":1797994800,"at_limit":false},"others":{}}'
+                ),
+            },
+        }
+    }
+
+    windows = signal_windows("claude", CLAUDE_QUOTA_NO_5H, model_quotas)
+
+    assert [(w["name"], w["used_share"], w["seen_at"]) for w in windows] == [
+        ("7d", 0.07, "2026-12-21T10:00:00Z"),
+        ("7d_fable", 0.09, "2026-12-21T10:00:00Z"),
+    ]
+
+
+def test_each_window_comes_from_the_newest_snapshot_naming_it_in_any_case():
+    model_quotas = {
+        "claude-opus-5-5": {
+            "observed_at": "2026-12-21T08:00:00Z",
+            "signals": {
+                "anthropic-ratelimit-unified-5h-utilization": "0.4",
+                "ANTHROPIC-RATELIMIT-UNIFIED-5H-RESET": "1797000000",
+                "Anthropic-Ratelimit-Unified-7d-Utilization": "0.01",
+                "Anthropic-Ratelimit-Unified-7d-Reset": "1797994800",
+            },
+        }
+    }
+
+    windows = signal_windows("claude", CLAUDE_QUOTA_NO_5H, model_quotas)
+
+    assert [(w["name"], w["used_share"], w["seen_at"]) for w in windows] == [
+        ("7d", 0.07, "2026-12-21T10:00:00Z"),
+        ("7d_264d05e766ec", 0.09, "2026-12-21T10:00:00Z"),
+        ("5h", 0.4, "2026-12-21T08:00:00Z"),
+    ]
+
+
+def test_a_codex_reset_after_seconds_counts_from_the_snapshot():
+    windows = signal_windows(
+        "codex",
+        {
+            "observed_at": "2026-11-26T08:00:00Z",
+            "signals": {
+                "X-Codex-Primary-Used-Percent": "10",
+                "X-Codex-Primary-Window-Minutes": "300",
+                "X-Codex-Primary-Reset-After-Seconds": "3600",
+            },
+        },
+    )
+
+    assert [(w["name"], w["resets_at"]) for w in windows] == [
+        ("5h", "2026-11-26T09:00:00Z")
+    ]
 
 
 def test_claudes_read_takes_its_percent_as_a_share():
@@ -244,6 +340,62 @@ def test_claudes_read_takes_its_percent_as_a_share():
     assert read_windows("claude", answer) == [
         {"name": "5h", "used_share": 0.12, "resets_at": "2026-11-26T15:00:00Z"},
         {"name": "7d", "used_share": 0.25, "resets_at": ""},
+        {"name": "7d_opus", "used_share": 0.08, "resets_at": ""},
+    ]
+
+
+def test_claudes_idle_5h_is_not_started_and_a_null_5h_is_no_window():
+    idle = {
+        "five_hour": {"utilization": 0.0, "resets_at": None},
+        "seven_day": {"utilization": 9.0, "resets_at": "2026-12-23T15:00:00Z"},
+    }
+    none = {
+        "five_hour": None,
+        "seven_day": {"utilization": None, "resets_at": None},
+    }
+
+    assert read_windows("claude", idle)[0] == {
+        "name": "5h",
+        "used_share": 0.0,
+        "resets_at": "",
+    }
+    assert read_windows("claude", none) == [
+        {"name": "7d", "used_share": 0.0, "resets_at": ""}
+    ]
+
+
+def test_claudes_limits_give_each_models_week_and_stand_in_for_a_missing_field():
+    # The shape CodexBar recorded on 2026-07-03, with the flat fields gone.
+    answer = {
+        "five_hour": None,
+        "seven_day_opus": None,
+        "limits": [
+            {"kind": "session", "percent": 0, "resets_at": None, "scope": None},
+            {
+                "kind": "weekly_all",
+                "percent": 9,
+                "resets_at": "2026-07-08T09:00:00.282694+00:00",
+                "scope": None,
+            },
+            {
+                "kind": "weekly_scoped",
+                "percent": 5,
+                "resets_at": "2026-07-08T09:00:00.283070+00:00",
+                "scope": {"model": {"id": None, "display_name": "Fable"}},
+            },
+            {
+                "kind": "weekly_scoped",
+                "percent": 0,
+                "resets_at": None,
+                "scope": {"model": {"display_name": "Claude 3.5 Sonnet"}},
+            },
+        ],
+    }
+
+    assert read_windows("claude", answer) == [
+        {"name": "7d", "used_share": 0.09, "resets_at": "2026-07-08T09:00:00Z"},
+        {"name": "7d_fable", "used_share": 0.05, "resets_at": "2026-07-08T09:00:00Z"},
+        {"name": "7d_sonnet", "used_share": 0.0, "resets_at": ""},
     ]
 
 
@@ -299,6 +451,7 @@ def test_antigravitys_read_is_one_window_per_model_of_what_is_used():
                 }
             },
             "claude-opus-5-5": {"quotaInfo": {"remainingFraction": 1}},
+            "gemini-4-spent": {"quotaInfo": {"resetTime": "2026-11-26T13:00:00Z"}},
             "no-quota-model": {"displayName": "No quota"},
         }
     }
@@ -310,10 +463,15 @@ def test_antigravitys_read_is_one_window_per_model_of_what_is_used():
             "used_share": 0.2,
             "resets_at": "2026-11-26T12:00:00Z",
         },
+        {
+            "name": "gemini-4-spent",
+            "used_share": 1.0,
+            "resets_at": "2026-11-26T13:00:00Z",
+        },
     ]
 
 
-def test_a_field_that_does_not_parse_drops_its_window_and_none_left_reads_as_none():
+def test_a_share_that_does_not_parse_drops_its_window_and_none_left_reads_as_none():
     answer = {
         "usages": {
             "limit_5h": {"used_ratio": "half", "reset_time": "2026-10-06T13:23:46Z"},
@@ -325,7 +483,10 @@ def test_a_field_that_does_not_parse_drops_its_window_and_none_left_reads_as_non
         }
     }
 
-    assert [window["name"] for window in read_windows("kimi", answer)] == ["month"]
+    assert [window["name"] for window in read_windows("kimi", answer)] == [
+        "7d",
+        "month",
+    ]
     assert read_windows("kimi", {"usages": {"limit_5h": {"used": 3}}}) == []
     assert read_windows("codex", {"error": "moved"}) == []
     assert read_windows("claude", "not an object") == []
@@ -378,3 +539,17 @@ def test_a_read_is_stored_by_token_file_and_removed_with_its_account(
     assert (tmp_path / "cliproxyapi/account_quota.json").stat().st_mode & 0o777 == 0o600
     forget_quota_read("claude-person.json")
     assert set(read_quota_store()) == {"kimi-person.json"}
+
+
+def test_merged_windows_put_5h_7d_and_month_first():
+    signals = signal_windows("claude", CLAUDE_QUOTA_NO_5H)
+    read = {
+        "read_at": "2026-12-21T09:00:00Z",
+        "windows": [{"name": "5h", "used_share": 0.0, "resets_at": ""}],
+    }
+
+    assert [w["name"] for w in merged_windows(signals, read)] == [
+        "5h",
+        "7d",
+        "7d_264d05e766ec",
+    ]

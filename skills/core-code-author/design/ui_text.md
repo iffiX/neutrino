@@ -364,10 +364,10 @@ gateway listens on the hub's loopback alone.
 | --- | --- | --- |
 | `ui.ai.providers_hint`, the Providers panel's line under its title ([hub_components/ai.md](hub_components/ai.md), "How a request routes") | Accounts serve first, then these providers from the top while the accounts are limited. | 先用账号；账号受限时，从上到下用这些提供方。 |
 | `ui.ai.accounts_hint`, the Accounts panel's line under its title | Accounts serve before the providers' API keys. | 账号先于提供方的 API 密钥使用。 |
-| `ui.ai.cost_today`, `ui.ai.api_value_today`, today's line on Activity ([ui_behavior.md](ui_behavior.md), "The Activity panel of the AI page") | cost today, API value today | 今日费用、今日 API 价值 |
+| `ui.ai.cost_today`, `ui.ai.equivalent_cost_today`, today's line on Activity ([ui_behavior.md](ui_behavior.md), "The Activity panel of the AI page") | actual cost today, equivalent cost today | 今日实际费用、今日等效费用 |
 | `ui.ai.view_models`, the view chip of the Models table | Models | 模型 |
-| `ui.usage.header_cost`, `ui.usage.header_model`, the tables' cost column and the Models table's first | Cost, Model | 费用、模型 |
-| `ui.usage.api_value`, an account's or a plan's amount, `{amount}` such as `$5.20` | API value {amount} | API 价值 {amount} |
+| `ui.usage.header_cost`, `ui.usage.header_equivalent_cost`, the tables' two cost columns, the **Models** panel's and the **Details** figures' ([hub_components/ai.md](hub_components/ai.md), "Cost") | Actual cost, Equivalent cost | 实际费用、等效费用 |
+| `ui.usage.header_model`, the Models table's first column | Model | 模型 |
 | `ui.usage.no_price`, a row with requests and no cost | no price | 无价格 |
 | `ui.usage.unpriced_requests`, the title of a cost with requests left unpriced | {count} requests with no price | {count} 个请求没有价格 |
 | `ui.usage.model_unknown`, the row of the days stored before the model field | model unknown | 模型未知 |
@@ -381,6 +381,8 @@ gateway listens on the hub's loopback alone.
 | `ui.ai.plan`, a Codex account's plan as the vendor names it | {plan} plan | {plan} 套餐 |
 | `ui.ai.plan_until`, the end of that subscription | until {date} | {date} 到期 |
 | `ui.ai.quota_5h`, `ui.ai.quota_7d`, `ui.ai.quota_month`, the words under an account's rings | 5 h, 7 days, Month | 5 小时、7 天、本月 |
+| `ui.ai.quota_7d_model`, the word under a model's own weekly ring, `{model}` its family such as `Fable` | {model} 7 days | {model} 7 天 |
+| `ui.ai.quota_not_started`, under a ring in place of its reset, a window not started | not started | 未开始 |
 | `ui.ai.quota_resets`, under a ring | resets {time} | {time} 重置 |
 | `ui.ai.quota_updated`, after the rings, `{ago}` the newest window's time | updated {ago} | 更新于 {ago} |
 | `ui.ai.refresh`, an account row's read of its quota | Refresh | 刷新 |
@@ -419,7 +421,7 @@ gateway listens on the hub's loopback alone.
 | `ui.ai.model_details`, a row's button | Details | 详情 |
 | `ui.ai.model_details_title`, the dialog it opens | Usage and prices of {model} | {model} 的用量和价格 |
 | `ui.ai.details_range_day`, `ui.ai.details_range_week`, `ui.ai.details_range_month`, `ui.ai.details_range_year`, the range of its figures | Last 24 hours, Last 7 days, Last 30 days, Last 12 months | 最近 24 小时、最近 7 天、最近 30 天、最近 12 个月 |
-| `ui.ai.details_api_value`, `ui.ai.details_price`, two of its figures | API value, Price | API 价值、价格 |
+| `ui.ai.details_price`, one of its figures | Price | 价格 |
 | `ui.ai.source_account`, `ui.ai.source_provider`, a source's kind in its box | Account, Provider | 账号、提供方 |
 | `code.context_length_invalid`, under the dialog's length field and as the refusal of `ai/model/set` | The context length must be between {min} and {max} tokens. | 非法上下文长度：要在 {min} 到 {max} 个 token 之间。 |
 | `code.price_invalid`, under the dialog's price fields and as the refusal of `ai/model/set` | A price must be a number from {min} to {max}, with at most 6 decimals. | 非法价格：要是 {min} 到 {max} 之间的数，最多 6 位小数。 |

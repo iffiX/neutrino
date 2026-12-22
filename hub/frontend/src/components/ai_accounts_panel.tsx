@@ -68,6 +68,8 @@ const WINDOW_WORD_KEYS: Record<string, string> = {
   "7d": "ui.ai.quota_7d",
   month: "ui.ai.quota_month",
 };
+/** A model's own weekly window: this, then the model's family. */
+const MODEL_WEEK_PREFIX = "7d_";
 
 /** The sentence keying each error code the accounts endpoints return. */
 const ERROR_KEYS: Record<string, string> = {
@@ -279,33 +281,42 @@ function AccountRow({ value, isBusy, onChanged, onDelete }: AccountRowProps) {
       <td className="ai_account_cell--windows">
         {value.windows.length > 0 && (
           <span className="ai_account_windows">
-            {value.windows.map((window) => (
-              <span
-                key={window.name}
-                className="ai_account_window"
-                title={
-                  window.resets_at.length > 0
-                    ? t("ui.ai.quota_resets", {
-                        time: formatMoment(window.resets_at),
-                      })
-                    : undefined
-                }
-              >
-                <DeviceGauge
-                  label={windowWord(window.name)}
-                  reading={window.used_share * 100}
-                  warnAt={QUOTA_WARN_PERCENT}
-                  errorAt={QUOTA_ERROR_PERCENT}
-                />
-                {window.resets_at.length > 0 && (
-                  <span className="ai_account_resets faint">
-                    {t("ui.ai.quota_resets", {
-                      time: formatShortMoment(window.resets_at),
-                    })}
-                  </span>
-                )}
-              </span>
-            ))}
+            {value.windows.map((window) => {
+              const isStarted = isWindowStarted(window);
+              return (
+                <span
+                  key={window.name}
+                  className="ai_account_window"
+                  title={
+                    isStarted && window.resets_at.length > 0
+                      ? t("ui.ai.quota_resets", {
+                          time: formatMoment(window.resets_at),
+                        })
+                      : undefined
+                  }
+                >
+                  <DeviceGauge
+                    label={windowWord(window.name)}
+                    reading={isStarted ? window.used_share * 100 : 0}
+                    warnAt={QUOTA_WARN_PERCENT}
+                    errorAt={QUOTA_ERROR_PERCENT}
+                  />
+                  {!isStarted ? (
+                    <span className="ai_account_resets faint">
+                      {t("ui.ai.quota_not_started")}
+                    </span>
+                  ) : (
+                    window.resets_at.length > 0 && (
+                      <span className="ai_account_resets faint">
+                        {t("ui.ai.quota_resets", {
+                          time: formatShortMoment(window.resets_at),
+                        })}
+                      </span>
+                    )
+                  )}
+                </span>
+              );
+            })}
           </span>
         )}
       </td>
@@ -790,10 +801,30 @@ function describeAccount(account: CliproxyApiAccountView): {
   return { tone: "ok", word: t("state.serving") };
 }
 
-/** The word under a window's ring: its own word, else its name. */
+/** The word under a window's ring: its own word, a model's week by the
+ * model's family, else its name. */
 function windowWord(name: string): string {
   const key = WINDOW_WORD_KEYS[name];
-  return key === undefined ? name : t(key);
+  if (key !== undefined) {
+    return t(key);
+  }
+  if (name.startsWith(MODEL_WEEK_PREFIX)) {
+    const family = name.slice(MODEL_WEEK_PREFIX.length);
+    return t("ui.ai.quota_7d_model", {
+      model: family.charAt(0).toUpperCase() + family.slice(1),
+    });
+  }
+  return name;
+}
+
+/** Whether a window has started: false for one with no reset and no use,
+ * and for one whose reset has passed. */
+function isWindowStarted(window: CliproxyApiQuotaWindowView): boolean {
+  if (window.resets_at.length === 0) {
+    return window.used_share > 0;
+  }
+  const resetsAt = Date.parse(window.resets_at);
+  return Number.isNaN(resetsAt) || resetsAt > Date.now();
 }
 
 /** The time the newest of the windows was seen, null with none. */
