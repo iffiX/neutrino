@@ -61,6 +61,9 @@ export type IconName =
   | "nas"
   | "camera"
   | "router"
+  | "tailscale"
+  | "pass_through"
+  | "cloud"
   | "gitea"
   | "cube"
   | "hard_drive"
@@ -386,6 +389,30 @@ const ICON_SHAPES: Record<IconName, ReactNode> = {
       <path d="M8 6a5.5 5.5 0 0 1 8 0" />
     </>
   ),
+  // Tailscale's own mark: nine dots, the middle row and the bottom centre
+  // lit.
+  tailscale: (
+    <>
+      <circle cx="5" cy="5" r="1.8" />
+      <circle cx="12" cy="5" r="1.8" />
+      <circle cx="19" cy="5" r="1.8" />
+      <circle cx="5" cy="12" r="2" fill="currentColor" />
+      <circle cx="12" cy="12" r="2" fill="currentColor" />
+      <circle cx="19" cy="12" r="2" fill="currentColor" />
+      <circle cx="5" cy="19" r="1.8" />
+      <circle cx="12" cy="19" r="2" fill="currentColor" />
+      <circle cx="19" cy="19" r="1.8" />
+    </>
+  ),
+  // A way straight in: an arrow passing through a wall.
+  pass_through: (
+    <>
+      <path d="M2 12h19" />
+      <path d="m15 6 6 6-6 6" />
+      <path d="M9 4v5M9 15v5" />
+    </>
+  ),
+  cloud: <path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9Z" />,
   unknown: (
     <>
       <circle cx="12" cy="12" r="9" />

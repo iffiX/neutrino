@@ -138,6 +138,9 @@ function DirectSettingsPanel({ view, onChanged }: DirectPanelProps) {
               change({ publicHost: event.target.value });
             }}
           />
+          <span className="field_hint">
+            {t("ui.overlay.direct_public_host_hint")}
+          </span>
         </label>
         <label className="field">
           <span className="field_label">
@@ -151,9 +154,11 @@ function DirectSettingsPanel({ view, onChanged }: DirectPanelProps) {
               change({ publicPort: event.target.value });
             }}
           />
+          <span className="field_hint">
+            {t("ui.overlay.direct_public_port_hint")}
+          </span>
         </label>
       </div>
-      <p className="field_hint">{t("ui.overlay.direct_public_host_hint")}</p>
       <div className="relay_fact">
         <span className="field_label">{t("ui.overlay.direct_addresses")}</span>
         {view.urls.map((url) => (

@@ -387,7 +387,7 @@ const LEAVE_ONLY_REASONS = ['unknown_device', 'join_refused'];
 // The three states of a hub's virtual network.
 const OVERLAY_STATES = ['off', 'on'];
 // The name each virtual network's engine goes by.
-const OVERLAY_TITLES = { netbird: 'NetBird', easytier: 'EasyTier' };
+const OVERLAY_TITLES = { netbird: 'NetBird', easytier: 'EasyTier', tailscale: 'Tailscale' };
 
 // A status mark: a dot in its tone; 'pulse' is the amber dot of work running.
 function marker(tone) {
@@ -786,7 +786,8 @@ function hubTone(hub) {
 
 // The ways the channel reaches a hub, as the hub's state names them. A
 // way not in the list reads as the plain connected word.
-const THROUGH_WAYS = ['lan', 'netbird', 'easytier', 'ssh_relay', 'direct', 'sakurafrp', 'openfrp'];
+const THROUGH_WAYS = ['lan', 'netbird', 'easytier', 'tailscale', 'ssh_relay', 'frps',
+  'direct', 'ddns', 'sakurafrp', 'openfrp', 'chmlfrp', 'cloudflare'];
 
 // The hub's state line: the job running on it, else its connection's word
 // with the way in once the hub has named it, a waiting hub's reason with
@@ -1278,7 +1279,8 @@ function panelCard(title, isDirty) {
 // --- a hub's Details: its connection, today's usage, its paths, the test ---
 
 // The paths in the order a round ranks them, best first.
-const PATH_ORDER = ['lan', 'direct', 'netbird', 'easytier', 'ssh_relay', 'sakurafrp', 'openfrp'];
+const PATH_ORDER = ['lan', 'direct', 'ddns', 'netbird', 'easytier', 'tailscale', 'frps',
+  'sakurafrp', 'openfrp', 'chmlfrp', 'cloudflare', 'ssh_relay'];
 // What a path did in a round or a test, as the core names it.
 const PATH_RESULTS = ['won', 'closed', 'no_answer', 'refused', 'switched_off'];
 // The steps a path of a running test goes through.

@@ -2333,8 +2333,16 @@ export interface OverlayRouteConflictView {
 }
 
 export interface OverlayChoiceView {
+  /** Every way in the hub offers, the ones not added among them. */
   kinds: OverlayKindView[];
+  /** The keys of the ways in the person added, in the order added. */
+  added: string[];
   route_conflicts: OverlayRouteConflictView[];
+}
+
+/** One way in to add to the Access page's list, or to take off it. */
+export interface OverlayKindAddRequest {
+  key: string;
 }
 
 /** Whether one engine runs. */
@@ -2346,10 +2354,14 @@ export interface OverlayEngineSwitch {
 export interface OverlayChoiceRequest {
   netbird?: OverlayEngineSwitch;
   easytier?: OverlayEngineSwitch;
+  tailscale?: OverlayEngineSwitch;
   relay?: OverlayEngineSwitch;
   direct?: OverlayEngineSwitch;
+  ddns?: OverlayEngineSwitch;
+  frps?: OverlayEngineSwitch;
   sakurafrp?: OverlayEngineSwitch;
   openfrp?: OverlayEngineSwitch;
+  chmlfrp?: OverlayEngineSwitch;
 }
 
 // --- Direct ---
@@ -2371,6 +2383,75 @@ export type DirectInterfaceState = "added" | "exposed" | "none";
 export interface DirectSetRequest {
   public_host: string;
   public_port: number;
+}
+
+// --- DDNS ---
+
+/** The DNS host DDNS writes the records at. */
+export type DdnsProvider = "cloudflare" | "aliyun" | "dnspod";
+
+/** DDNS's state codes. */
+export type DdnsState =
+  | "disabled"
+  | "not_configured"
+  | "vault_locked"
+  | "updating"
+  | "updated"
+  | "update_failed";
+
+export interface DdnsView {
+  is_enabled: boolean;
+  provider: DdnsProvider;
+  /** The domains the saved credential lists; empty without a credential or
+   * while it cannot list them. */
+  zones: string[];
+  /** Whether the saved credential was refused the provider's domain list. */
+  is_zone_list_refused: boolean;
+  /** The domain the records sit in; empty for none. */
+  zone: string;
+  /** The name under the domain, such as `home`; `@` is the domain itself. */
+  subdomain: string;
+  /** The port clients reach at the hostname, 8443 by default. */
+  public_port: number;
+  /** Whether the A record is written. */
+  is_ipv4_enabled: boolean;
+  /** Whether the AAAA record is written. */
+  is_ipv6_enabled: boolean;
+  /** The provider's key ID, Aliyun's AccessKey ID or DNSPod's SecretId;
+   * empty for Cloudflare and while no credential is stored. */
+  key_id: string;
+  /** Whether the vault holds the provider's secret: Cloudflare's API token,
+   * Aliyun's AccessKey Secret or DNSPod's SecretKey. */
+  has_secret: boolean;
+  /** The address DDNS adds to `urls`; empty while not configured. */
+  url: string;
+  state: DdnsState;
+  /** The address the A record holds; empty before the first update. */
+  ipv4: string;
+  /** The address the AAAA record holds; empty before the first update. */
+  ipv6: string;
+  /** The last update's time in ISO 8601; empty before the first. */
+  updated_at: string;
+  /** The provider's answer to the last failed update; empty after a good one. */
+  last_error: string;
+}
+
+/** A secret replaces the stored one; an empty one forgets the provider's
+ * whole credential, the key ID with it. */
+export interface DdnsSecretSetRequest {
+  secret: string;
+}
+
+/** An empty `secret` keeps the stored one. */
+export interface DdnsSetRequest {
+  provider: DdnsProvider;
+  zone: string;
+  subdomain: string;
+  public_port: number;
+  is_ipv4_enabled: boolean;
+  is_ipv6_enabled: boolean;
+  key_id: string;
+  secret: string;
 }
 
 // --- Relay ---
@@ -2418,7 +2499,107 @@ export interface RelaySetRequest {
   public_port: number;
 }
 
-// --- SakuraFrp and OpenFrp ---
+// --- Own frp server ---
+
+/** The own frp server's state codes: the frp states a server of the
+ * person's own can be in, and `not_configured`. */
+export type FrpsState =
+  | "disabled"
+  | "not_configured"
+  | "vault_locked"
+  | "loopback_port_taken"
+  | "connecting"
+  | "connected"
+  | "proxy_refused"
+  | "port_closed"
+  | "login_failed"
+  | "unreachable";
+
+export interface FrpsView {
+  is_enabled: boolean;
+  /** The server's host name or address; empty for none. */
+  host: string;
+  /** The port frps listens on for frpc, 7000 by default. */
+  server_port: number;
+  /** Whether the server's token is kept in the vault. */
+  has_token: boolean;
+  /** The port frps opens for the hub, 8443 by default. */
+  public_port: number;
+  /** Whether frpc reaches the server over TLS. */
+  is_tls_enabled: boolean;
+  /** The address the server adds to `urls`; empty while not configured. */
+  url: string;
+  state: FrpsState;
+  /** frpc's last line before it exited, or the failed check's reason. */
+  last_error: string;
+  /** The last check's time in ISO 8601; empty before the first. */
+  checked_at: string;
+}
+
+/** An empty token forgets the stored one; frpc then logs in without one. */
+export interface FrpsTokenSetRequest {
+  token: string;
+}
+
+/** An empty `token` keeps the stored one. */
+export interface FrpsSetRequest {
+  host: string;
+  server_port: number;
+  token: string;
+  public_port: number;
+  is_tls_enabled: boolean;
+}
+
+// --- Cloudflare Tunnel ---
+
+/** Cloudflare Tunnel's state codes. */
+export type CloudflareState =
+  | "disabled"
+  | "not_configured"
+  | "vault_locked"
+  | "connecting"
+  | "connected"
+  | "token_refused"
+  | "hostname_taken"
+  | "failed";
+
+export interface CloudflareView {
+  is_enabled: boolean;
+  /** Whether the API token is kept in the vault. */
+  has_token: boolean;
+  /** The zones the kept token can read; empty without a token or while it
+   * is refused. */
+  zones: string[];
+  /** The zone the hostname sits in; empty for none. */
+  zone: string;
+  /** The name before the zone, such as `hub`. */
+  subdomain: string;
+  /** The tunnel the hub created; empty before it exists. */
+  tunnel_name: string;
+  /** The edge location of each connection cloudflared holds, such as
+   * `ord08`. */
+  connections: string[];
+  /** The `cf://` address added last to `urls`; empty while not configured. */
+  url: string;
+  state: CloudflareState;
+  /** Cloudflare's answer to the failed call, or cloudflared's last line. */
+  last_error: string;
+}
+
+/** An empty token forgets the stored one and removes the tunnel and its
+ * DNS record. */
+export interface CloudflareTokenSetRequest {
+  token: string;
+}
+
+/** An empty `token` keeps the stored one. */
+export interface CloudflareSetRequest {
+  token: string;
+  zone: string;
+  subdomain: string;
+}
+
+// --- SakuraFrp, OpenFrp and ChmlFrp ---
 
 /** A frp way in's state codes, network.md "The frp states". */
 export type FrpState =
@@ -2488,13 +2669,74 @@ export interface FrpTunnelListView {
   tunnels: FrpTunnelView[];
 }
 
-/** An empty key forgets the stored one. */
+/** An empty key forgets the stored one: SakuraFrp's access key, ChmlFrp's
+ * token. */
 export interface FrpAccessKeySetRequest {
   access_key: string;
 }
 
 export interface FrpTunnelSetRequest {
   tunnel_id: string;
+}
+
+// --- Tailscale ---
+
+/** Tailscale's state codes. */
+export type TailscaleState =
+  | "disabled"
+  | "not_configured"
+  | "vault_locked"
+  | "connecting"
+  | "connected"
+  | "oauth_refused"
+  | "tag_refused"
+  | "unreachable";
+
+export interface TailscalePeer {
+  fqdn: string;
+  address: string;
+  is_connected: boolean;
+  /** Whether the tunnel to it runs through a DERP relay. */
+  is_relayed: boolean;
+  latency_ms: number | null;
+  rx_bytes: number | null;
+  tx_bytes: number | null;
+  /** Seconds since the tunnel to this peer last shook hands. */
+  last_handshake_s: number | null;
+}
+
+/** The hub on the tailnet, as a device tagged by its OAuth client. */
+export interface TailscaleView {
+  is_installed: boolean;
+  version: string;
+  state: TailscaleState;
+  /** The OAuth client's id; empty for none. */
+  client_id: string;
+  /** Whether the OAuth client's secret is kept in the vault. */
+  has_client_secret: boolean;
+  /** The tag the hub's device and each client's key carry, `tag:<name>`. */
+  tag: string;
+  /** The hub's name on the tailnet; empty before it joins. */
+  fqdn: string;
+  /** The hub's address on the tailnet; empty before it joins. */
+  address: string;
+  /** The last error the hub met, empty while connected. */
+  last_error: string;
+  peers: TailscalePeer[];
+  /** The served networks the hub offers as routes on the tailnet. */
+  lan_subnets: string[];
+}
+
+/** An empty `client_secret` keeps the stored secret. */
+export interface TailscaleOAuthSetRequest {
+  client_id: string;
+  client_secret: string;
+  tag: string;
+}
+
+/** An empty secret forgets the stored one; the hub stays on the tailnet. */
+export interface TailscaleSecretSetRequest {
+  client_secret: string;
 }
 
 // --- NetBird ---
@@ -2602,8 +2844,8 @@ export interface EasyTierView {
 /** Every EasyTier setting, applied at once. */
 export interface EasyTierSettingsRequest {
   mode: EasyTierMode;
-  /** Null keeps the stored console address; empty forgets it. */
-  config_server: string | null;
+  /** Empty keeps the stored console address. */
+  config_server: string;
   is_secure_mode: boolean;
   network_name: string;
   /** Empty keeps the secret already stored. */
@@ -2622,6 +2864,17 @@ export interface EasyTierSuggestion {
 
 export interface EasyTierSecret {
   network_secret: string;
+}
+
+/** An empty secret forgets the stored one, which stops EasyTier. */
+export interface EasyTierSecretSetRequest {
+  network_secret: string;
+}
+
+/** An empty address forgets the stored console address, which stops
+ * EasyTier in console mode. */
+export interface EasyTierConfigServerSetRequest {
+  config_server: string;
 }
 
 export interface NetbirdJoinRequest {

@@ -12,10 +12,14 @@ import type {
   CliproxyApiAccountsResponse,
   CliproxyApiQuotaWindowView,
   CliproxyApiStatusView,
+  CloudflareView,
+  DdnsProvider,
+  DdnsView,
   DirectView,
   EasyTierView,
   FrpTunnelListView,
   FrpView,
+  FrpsView,
   GeneratedCredentialListView,
   HubReleaseScanView,
   HubReleaseView,
@@ -28,6 +32,7 @@ import type {
   PodmanNewMachineView,
   RelayView,
   SettingsView,
+  TailscaleView,
   TokensResponse,
 } from "../hub/frontend/src/api_types";
 
@@ -41,6 +46,17 @@ export const IS_ENGLISH_DEMO = ((): boolean => {
   try {
     const top = window.top ?? window;
     return new URLSearchParams(top.location.search).get("lang") === "en";
+  } catch {
+    return false;
+  }
+})();
+
+/** Whether the demo opens as a new hub with no way in added (?access=new),
+ * read from the top page like the language. */
+export const IS_NEW_HUB_DEMO = ((): boolean => {
+  try {
+    const top = window.top ?? window;
+    return new URLSearchParams(top.location.search).get("access") === "new";
   } catch {
     return false;
   }
@@ -61,6 +77,10 @@ export const DEMO_AGENT_PORT = 8443;
 export const DEMO_WAN_ADDRESS = "203.0.113.24";
 export const DEMO_NETBIRD_ADDRESS = "100.92.0.1";
 export const DEMO_NETBIRD_DOMAIN = "netbird.example.net";
+export const DEMO_TAILSCALE_DOMAIN = "tail1234.ts.net";
+export const DEMO_TAILSCALE_ADDRESS = "100.101.102.103";
+/** This client's own address on the tailnet. */
+export const DEMO_TAILSCALE_CLIENT_ADDRESS = "100.88.21.7";
 
 // The second hub a client can scan on the Join page, a documentation address.
 export const DEMO_SAMPLE_HUB_LINK = "neutrino://enroll/demo-sample-hub";
@@ -658,14 +678,38 @@ function overlayKind(
   };
 }
 
+/** The ways in on as the demo opens: none on a new hub. */
+const DEMO_WAYS_ON = IS_NEW_HUB_DEMO
+  ? new Set<string>()
+  : new Set(["netbird", "direct", "sakurafrp"]);
+
+function sampleKind(
+  key: string,
+  title: string,
+  clientCount: number,
+): OverlayKindView {
+  const isOn = DEMO_WAYS_ON.has(key);
+  return overlayKind(key, title, isOn, isOn ? clientCount : 0);
+}
+
 export const DEMO_OVERLAY_KINDS: OverlayKindView[] = [
-  overlayKind("netbird", "NetBird", true, 1),
-  overlayKind("easytier", "EasyTier", true, 0),
-  overlayKind("relay", sample("SSH 中继", "SSH relay"), true, 0),
-  overlayKind("direct", sample("直连", "Direct"), true, 1),
-  overlayKind("sakurafrp", "SakuraFrp", true, 0),
-  overlayKind("openfrp", "OpenFrp", true, 0),
+  sampleKind("netbird", "NetBird", 1),
+  sampleKind("easytier", "EasyTier", 0),
+  sampleKind("tailscale", "Tailscale", 0),
+  sampleKind("relay", sample("SSH 中继", "SSH relay"), 0),
+  sampleKind("direct", sample("直连", "Direct"), 1),
+  sampleKind("ddns", "DDNS", 0),
+  sampleKind("frps", sample("自己的 frp 服务器", "Own frp server"), 0),
+  sampleKind("sakurafrp", "SakuraFrp", 0),
+  sampleKind("openfrp", "OpenFrp", 0),
+  sampleKind("chmlfrp", "ChmlFrp", 0),
+  sampleKind("cloudflare", "Cloudflare Tunnel", 0),
 ];
+
+/** The ways in the person added, in the order added: none on a new hub. */
+export const DEMO_ADDED_KINDS: string[] = IS_NEW_HUB_DEMO
+  ? []
+  : ["netbird", "direct", "sakurafrp", "ddns"];
 
 export const DEMO_NETBIRD: NetbirdView = {
   is_installed: true,
@@ -691,6 +735,41 @@ export const DEMO_NETBIRD: NetbirdView = {
   ],
   lan_subnets: ["192.168.1.0/24"],
   has_setup_key: true,
+};
+
+export const DEMO_TAILSCALE: TailscaleView = {
+  is_installed: true,
+  version: "1.92.3",
+  state: "connected",
+  client_id: "kVb3hR7nPq11CNTRL",
+  has_client_secret: true,
+  tag: "tag:neutrino",
+  fqdn: `neutrino-hub.${DEMO_TAILSCALE_DOMAIN}`,
+  address: DEMO_TAILSCALE_ADDRESS,
+  last_error: "",
+  peers: [
+    {
+      fqdn: `phone.${DEMO_TAILSCALE_DOMAIN}`,
+      address: DEMO_TAILSCALE_CLIENT_ADDRESS,
+      is_connected: true,
+      is_relayed: false,
+      latency_ms: 23,
+      rx_bytes: 412_000_000,
+      tx_bytes: 58_000_000,
+      last_handshake_s: 18,
+    },
+    {
+      fqdn: `desktop.${DEMO_TAILSCALE_DOMAIN}`,
+      address: "100.71.40.12",
+      is_connected: true,
+      is_relayed: true,
+      latency_ms: 64,
+      rx_bytes: 96_000_000,
+      tx_bytes: 21_000_000,
+      last_handshake_s: 75,
+    },
+  ],
+  lan_subnets: ["192.168.1.0/24"],
 };
 
 export const DEMO_EASYTIER: EasyTierView = {
@@ -740,6 +819,62 @@ export const DEMO_DIRECT: DirectView = {
   interface_state: "exposed",
 };
 
+/** The domains each provider's sample account lists. */
+export const DEMO_DDNS_ZONES: Record<DdnsProvider, string[]> = {
+  cloudflare: ["example.com", "example.org"],
+  aliyun: ["example.cn", "example.com.cn"],
+  dnspod: ["example.cn", "example.net.cn"],
+};
+
+export const DEMO_DDNS: DdnsView = {
+  is_enabled: true,
+  provider: "cloudflare",
+  zones: DEMO_DDNS_ZONES.cloudflare,
+  is_zone_list_refused: false,
+  zone: "example.com",
+  subdomain: "home",
+  public_port: DEMO_AGENT_PORT,
+  is_ipv4_enabled: true,
+  is_ipv6_enabled: true,
+  key_id: "",
+  has_secret: true,
+  url: `tcp://home.example.com:${DEMO_AGENT_PORT}`,
+  state: "updated",
+  ipv4: "203.0.113.7",
+  ipv6: "2001:db8::7",
+  updated_at: secondsAgo(180),
+  last_error: "",
+};
+
+/** The zones the sample Cloudflare token can read. */
+export const DEMO_CLOUDFLARE_ZONES = ["example.com", "example.net"];
+
+export const DEMO_CLOUDFLARE: CloudflareView = {
+  is_enabled: true,
+  has_token: true,
+  zones: DEMO_CLOUDFLARE_ZONES,
+  zone: "example.com",
+  subdomain: "hub",
+  tunnel_name: "neutrino-hub",
+  connections: ["ord08", "sjc05", "ord02", "sjc07"],
+  url: "cf://hub.example.com",
+  state: "connected",
+  last_error: "",
+};
+
+export const DEMO_FRPS: FrpsView = {
+  is_enabled: true,
+  host: "frp.example.net",
+  server_port: 7000,
+  has_token: true,
+  public_port: DEMO_AGENT_PORT,
+  is_tls_enabled: true,
+  url: `tcp://frp.example.net:${DEMO_AGENT_PORT}`,
+  state: "connected",
+  last_error: "",
+  checked_at: secondsAgo(20),
+};
+
 export const DEMO_RELAY: RelayView = {
   is_enabled: true,
   host: "relay.example.net",
@@ -783,6 +918,19 @@ export const DEMO_OPENFRP: OpenFrpView = {
   login: { state: "idle", authorization_url: "" },
 };
 
+export const DEMO_CHMLFRP: FrpView = {
+  is_enabled: true,
+  is_signed_in: true,
+  tunnel_id: "chml_home",
+  node_name: sample("宁波电信", "Ningbo Telecom"),
+  local_port: DEMO_AGENT_PORT,
+  url: "tcp://chmlfrp-node.example.net:45678",
+  state: "connected",
+  last_error: "",
+  checked_at: secondsAgo(30),
+  console_url: "https://console.example.net/chmlfrp",
+};
+
 export const DEMO_SAKURAFRP_TUNNELS: FrpTunnelListView = {
   tunnels: [
     {
@@ -813,6 +961,35 @@ export const DEMO_OPENFRP_TUNNELS: FrpTunnelListView = {
       region: "hk_mo_tw",
       latency_ms: 47,
       is_picked: true,
+    },
+  ],
+};
+
+export const DEMO_CHMLFRP_TUNNELS: FrpTunnelListView = {
+  tunnels: [
+    {
+      tunnel_id: "chml_home",
+      name: sample("家里的电脑", "Home computer"),
+      node_name: sample("宁波电信", "Ningbo Telecom"),
+      region: "mainland",
+      latency_ms: 31,
+      is_picked: true,
+    },
+    {
+      tunnel_id: "chml_spare",
+      name: sample("备用", "Spare"),
+      node_name: sample("成都移动", "Chengdu Mobile"),
+      region: "mainland",
+      latency_ms: 44,
+      is_picked: false,
+    },
+    {
+      tunnel_id: "chml_abroad",
+      name: sample("在国外时用", "For trips abroad"),
+      node_name: sample("香港 CN2", "Hong Kong CN2"),
+      region: "outside_mainland",
+      latency_ms: 58,
+      is_picked: false,
     },
   ],
 };

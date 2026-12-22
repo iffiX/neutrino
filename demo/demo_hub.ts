@@ -17,8 +17,8 @@ import {
   DEMO_CONTEXT_DEFAULTS,
   DEMO_CONTEXT_FALLBACK,
   DEMO_CONTEXT_SAVED,
+  DEMO_ADDED_KINDS,
   DEMO_DIRECT,
-  DEMO_EASYTIER,
   DEMO_GENERATED_CREDENTIALS,
   DEMO_HTTPS,
   DEMO_HUB_ADDRESS,
@@ -36,7 +36,6 @@ import {
   DEMO_RELAY,
   DEMO_RELEASE,
   DEMO_RELEASE_SCAN,
-  DEMO_SAKURAFRP,
   DEMO_SAKURAFRP_TUNNELS,
   DEMO_SETTINGS,
   DEMO_SOURCE_PRICES,
@@ -47,6 +46,7 @@ import {
   secondsAgo,
   sample,
 } from "./demo_fixtures";
+import { DemoAccess } from "./demo_access";
 import { DemoNetwork, demoDnsLog } from "./demo_network";
 import { DemoOllama, sampleModel, samplePull } from "./demo_ollama";
 import type { DemoOllamaModel, DemoOllamaPull } from "./demo_ollama";
@@ -249,6 +249,8 @@ const ACCOUNT_MODULES = ["terminal", "samba", "siyuan"];
 const SIYUAN_MODULE = "siyuan";
 // The modules the default account lists under Other apps while installed.
 const OTHER_APP_MODULES = ["hermes_webui", "ayakaleaf", "astrbot"];
+/** The ways in that are virtual networks a client joins. */
+const DEMO_VIRTUAL_NETWORKS = ["netbird", "easytier", "tailscale"];
 const STEP_MS = 1100;
 const MINIMUM_ANSWER_MS = 40;
 const APPLY_MS = 600;
@@ -555,6 +557,11 @@ export class DemoHub {
   private readonly overlayKinds = DEMO_OVERLAY_KINDS.map((kind) => ({
     ...kind,
   }));
+  /** The ways in the person added, in the order added. */
+  private readonly addedKinds = [...DEMO_ADDED_KINDS];
+  private readonly access = new DemoAccess((file) =>
+    this.publish("config", file),
+  );
   private readonly reads: Record<string, DemoRoute>;
   private readonly writes: Record<string, DemoRoute>;
   private settings: SettingsView = { ...DEMO_SETTINGS };
@@ -832,9 +839,7 @@ export class DemoHub {
   publishedOverlays(): string[] {
     return this.overlayKinds
       .filter(
-        (kind) =>
-          kind.is_enabled &&
-          (kind.key === "netbird" || kind.key === "easytier"),
+        (kind) => kind.is_enabled && DEMO_VIRTUAL_NETWORKS.includes(kind.key),
       )
       .map((kind) => kind.key);
   }
@@ -948,13 +953,12 @@ export class DemoHub {
       "/hub/ai/model": () => this.aiModel(),
       "/hub/overlay": () => this.overlayChoice(),
       "/hub/overlay/netbird": () => DEMO_NETBIRD,
-      "/hub/overlay/easytier": () => DEMO_EASYTIER,
       "/hub/overlay/direct": () => DEMO_DIRECT,
       "/hub/overlay/relay": () => DEMO_RELAY,
-      "/hub/overlay/sakurafrp": () => DEMO_SAKURAFRP,
       "/hub/overlay/sakurafrp/tunnel": () => DEMO_SAKURAFRP_TUNNELS,
       "/hub/overlay/openfrp": () => DEMO_OPENFRP,
       "/hub/overlay/openfrp/tunnel": () => DEMO_OPENFRP_TUNNELS,
+      ...this.access.reads(),
       "/hub/client": () => this.clientList(),
       "/hub/service": () => this.serviceList(),
       "/hub/credential/ssh_key": () => DEMO_KEYS,
@@ -1079,6 +1083,11 @@ export class DemoHub {
         return this.aiStatus();
       },
       "/hub/overlay/set": (_query, body) => this.setOverlays(body),
+      "/hub/overlay/kind/add": (_query, body) =>
+        this.addKind(textField(body, "key")),
+      "/hub/overlay/kind/remove": (_query, body) =>
+        this.removeKind(textField(body, "key")),
+      ...this.access.writes(),
       "/hub/network/mode/set": (_query, body) => this.setNetworkMode(body),
       "/hub/network/set": (_query, body) =>
         this.writeNetwork(() =>
@@ -2949,7 +2958,34 @@ export class DemoHub {
   }
 
   private overlayChoice(): OverlayChoiceView {
-    return { kinds: this.overlayKinds, route_conflicts: [] };
+    return {
+      kinds: this.overlayKinds.map((kind) => ({
+        ...kind,
+        is_active: kind.is_active && (this.access.isActive(kind.key) ?? true),
+      })),
+      added: [...this.addedKinds],
+      route_conflicts: [],
+    };
+  }
+
+  /** Adds a way in at the end of the list, switched off. */
+  private addKind(key: string): OverlayChoiceView {
+    const isKnown = this.overlayKinds.some((kind) => kind.key === key);
+    if (isKnown && !this.addedKinds.includes(key)) {
+      this.addedKinds.push(key);
+      this.publish("config", "overlay");
+    }
+    return this.overlayChoice();
+  }
+
+  /** Takes a way in off the list, unless it runs. */
+  private removeKind(key: string): OverlayChoiceView {
+    const index = this.addedKinds.indexOf(key);
+    if (index >= 0 && !this.isWayOn(key)) {
+      this.addedKinds.splice(index, 1);
+      this.publish("config", "overlay");
+    }
+    return this.overlayChoice();
   }
 
   private setOverlays(body: DemoBody): OverlayChoiceView {
