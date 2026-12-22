@@ -53,6 +53,8 @@ const CARRIED = [
     repository: 'https://github.com/netbirdio/netbird', tag: 'v{version}' },
   { name: 'EasyTier', key: 'easytier', licence: 'LGPL-3.0',
     repository: 'https://github.com/EasyTier/EasyTier', tag: 'v{version}' },
+  { name: 'Tailscale', key: 'tailscale', licence: 'BSD-3-Clause',
+    repository: 'https://github.com/tailscale/tailscale', tag: 'v{version}' },
   { name: 'RustDesk', key: 'rustdesk', licence: 'AGPL-3.0',
     repository: 'https://github.com/rustdesk/rustdesk', tag: '{version}' },
   { name: 'cc-switch', key: 'cc-switch', licence: 'MIT',
