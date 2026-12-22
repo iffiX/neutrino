@@ -83,7 +83,7 @@ def test_the_tunnel_its_ingress_and_its_record(account):
     api.put_ingress(
         CLOUDFLARE_ACCOUNT, tunnel_id, hostname="hub.example.com", port=18447
     )
-    record_id = api.create_record("z1", "hub.example.com", tunnel_id)
+    record_id = api.create_tunnel_record("z1", "hub.example.com", tunnel_id)
 
     assert token == f"tunnel-token-{tunnel_id}"
     created = [call for call in account.calls if call[0] == "POST"][0]
@@ -105,7 +105,7 @@ def test_another_failure_carries_cloudflares_words(account):
     api = CloudflareApi(CLOUDFLARE_TOKEN, transport=account)
 
     with pytest.raises(CloudflareApiError) as refused:
-        api.create_record("z1", "hub.example.com", "t9")
+        api.create_tunnel_record("z1", "hub.example.com", "t9")
 
     assert refused.value.code == "cloudflare_api_failed"
     assert "(81053)" in refused.value.params["detail"]

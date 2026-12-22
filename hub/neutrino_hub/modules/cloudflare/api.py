@@ -1,4 +1,5 @@
-"""Cloudflare's API, as far as the hub calls it for a tunnel.
+"""Cloudflare's API, as far as the hub calls it: for Cloudflare Tunnel, and
+for DDNS's records at Cloudflare.
 
 Every call carries the person's API token as a bearer token and names the
 hub in its ``User-Agent``. The client takes its transport, so the tests
@@ -22,6 +23,7 @@ from neutrino_hub.modules.cloudflare.constants import (
     CLOUDFLARE_INGRESS_FALLBACK,
     CLOUDFLARE_LOOPBACK_HOST,
     CLOUDFLARE_RECORD_COMMENT,
+    CLOUDFLARE_RECORDS_PER_PAGE,
     CLOUDFLARE_TUNNEL_TARGET,
     CLOUDFLARE_USER_AGENT,
     CLOUDFLARE_ZONE_PAGES_MAX,
@@ -54,13 +56,19 @@ class CloudflareRecord:
 
     Attributes:
         record_id: Cloudflare's id of the record.
+        name: The full name, as Cloudflare writes it.
         record_type: ``A``, ``CNAME`` and the like.
         content: What it points at.
+        ttl: Its time to live in seconds; 1 is Cloudflare's automatic.
+        is_proxied: Whether Cloudflare serves the name through its proxy.
     """
 
     record_id: str
+    name: str
     record_type: str
     content: str
+    ttl: int
+    is_proxied: bool
 
 
 class CloudflareApi:
@@ -120,13 +128,18 @@ class CloudflareApi:
         Raises:
             CloudflareApiError: As :meth:`_call`.
         """
-        query = urllib.parse.urlencode({"name": hostname})
+        query = urllib.parse.urlencode(
+            {"name": hostname, "per_page": CLOUDFLARE_RECORDS_PER_PAGE}
+        )
         answer = self._call("GET", f"/zones/{zone_id}/dns_records?{query}")
         return [
             CloudflareRecord(
                 record_id=str(row.get("id", "")),
+                name=str(row.get("name", "")),
                 record_type=str(row.get("type", "")),
                 content=str(row.get("content", "")),
+                ttl=int(row.get("ttl", 1) or 1),
+                is_proxied=bool(row.get("proxied", False)),
             )
             for row in answer.get("result") or []
         ]
@@ -211,7 +224,69 @@ class CloudflareApi:
             },
         )
 
-    def create_record(self, zone_id: str, hostname: str, tunnel_id: str) -> str:
+    def create_record(
+        self,
+        zone_id: str,
+        *,
+        record_type: str,
+        name: str,
+        content: str,
+        is_proxied: bool,
+        ttl: "int | None" = None,
+        comment: str = "",
+    ) -> str:
+        """Create one DNS record.
+
+        Args:
+            zone_id: The zone.
+            record_type: ``A``, ``AAAA``, ``CNAME`` and the like.
+            name: The full name.
+            content: What it points at.
+            is_proxied: Whether Cloudflare serves the name through its proxy.
+            ttl: Its time to live in seconds; None leaves Cloudflare's
+                automatic.
+            comment: The record's comment; empty for none.
+
+        Returns:
+            The record's id; empty when the answer names none.
+
+        Raises:
+            CloudflareApiError: As :meth:`_call`.
+        """
+        body = {
+            "type": record_type,
+            "name": name,
+            "content": content,
+            "proxied": is_proxied,
+        }
+        if ttl is not None:
+            body["ttl"] = ttl
+        if comment:
+            body["comment"] = comment
+        answer = self._call("POST", f"/zones/{zone_id}/dns_records", body)
+        return str((answer.get("result") or {}).get("id", ""))
+
+    def update_record(
+        self, zone_id: str, record_id: str, *, content: str, is_proxied: bool
+    ) -> None:
+        """Point one record at new content.
+
+        Args:
+            zone_id: The zone.
+            record_id: The record.
+            content: What it points at.
+            is_proxied: Whether Cloudflare serves the name through its proxy.
+
+        Raises:
+            CloudflareApiError: As :meth:`_call`.
+        """
+        self._call(
+            "PATCH",
+            f"/zones/{zone_id}/dns_records/{record_id}",
+            {"content": content, "proxied": is_proxied},
+        )
+
+    def create_tunnel_record(self, zone_id: str, hostname: str, tunnel_id: str) -> str:
         """Create the proxied CNAME of a hostname to a tunnel.
 
         Args:
@@ -226,18 +301,14 @@ class CloudflareApi:
             CloudflareApiError: As :meth:`_call`, and ``cloudflare_api_failed``
                 when the answer names no id.
         """
-        answer = self._call(
-            "POST",
-            f"/zones/{zone_id}/dns_records",
-            {
-                "type": "CNAME",
-                "name": hostname,
-                "content": CLOUDFLARE_TUNNEL_TARGET.format(tunnel_id=tunnel_id),
-                "proxied": True,
-                "comment": CLOUDFLARE_RECORD_COMMENT,
-            },
+        record_id = self.create_record(
+            zone_id,
+            record_type="CNAME",
+            name=hostname,
+            content=CLOUDFLARE_TUNNEL_TARGET.format(tunnel_id=tunnel_id),
+            is_proxied=True,
+            comment=CLOUDFLARE_RECORD_COMMENT,
         )
-        record_id = str((answer.get("result") or {}).get("id", ""))
         if not record_id:
             raise CloudflareApiError(
                 CLOUDFLARE_CODE_API_FAILED, detail="the new record has no id"

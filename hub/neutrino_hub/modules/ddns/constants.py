@@ -82,14 +82,9 @@ DDNS_IPV4_LOOKUP_CN = (
 # was reached at.
 DDNS_TRACE_ADDRESS_PREFIX = "ip="
 
-# Cloudflare's API v4, under an API token.
-DDNS_CLOUDFLARE_API = "https://api.cloudflare.com/client/v4"
+# The TTL of the records DDNS writes at Cloudflare; the calls, their pages
+# and their refusals are the Cloudflare client's, in ``modules/cloudflare``.
 DDNS_CLOUDFLARE_TTL = 60
-DDNS_CLOUDFLARE_ZONE_PAGE = 50
-DDNS_CLOUDFLARE_RECORD_PAGE = 100
-# The error codes of a token Cloudflare refuses: a malformed header, an
-# invalid token, an authentication error.
-DDNS_CLOUDFLARE_REFUSED_CODES = (1000, 6003, 6111, 9106, 9109, 10000, 10001)
 
 # Aliyun's Alidns, RPC style, signed with HMAC-SHA1.
 DDNS_ALIYUN_ENDPOINT = "https://alidns.aliyuncs.com/"

@@ -63,11 +63,13 @@ CLOUDFLARE_FILE_MODE = 0o600
 CLOUDFLARED_CONTROLLER_NAME = "cloudflared"
 CLOUDFLARED_UNIT = "neutrino_hub_cloudflared.service"
 
-# Cloudflare's API, and what every request carries.
+# Cloudflare's API, what every request carries, and the pages the hub reads:
+# the tunnel and DDNS both call it through ``api.CloudflareApi``.
 CLOUDFLARE_API = "https://api.cloudflare.com/client/v4"
 CLOUDFLARE_USER_AGENT = f"Neutrino/{HUB_VERSION}"
 CLOUDFLARE_ZONES_PER_PAGE = 50
-CLOUDFLARE_ZONE_PAGES_MAX = 20
+CLOUDFLARE_ZONE_PAGES_MAX = 50
+CLOUDFLARE_RECORDS_PER_PAGE = 100
 # The tunnel the hub creates, its DNS record's target and comment, and the
 # ingress rule after the hub's.
 CLOUDFLARE_TUNNEL_NAME = "neutrino-{name}"
@@ -77,9 +79,10 @@ CLOUDFLARE_INGRESS_FALLBACK = "http_status:404"
 # The HTTP statuses a refused token answers with, and the error codes of a
 # token Cloudflare cannot read whatever the status: an invalid token (1000),
 # invalid request headers (6003), an Authorization header of another shape
-# (6111), an authentication error (10000).
+# (6111), a missing or invalid token (9106, 9109), an authentication error
+# (10000, 10001).
 CLOUDFLARE_HTTP_REFUSED = (401, 403)
-CLOUDFLARE_REFUSED_CODES = (1000, 6003, 6111, 10000)
+CLOUDFLARE_REFUSED_CODES = (1000, 6003, 6111, 9106, 9109, 10000, 10001)
 
 # The scheme of the address the way in adds to ``urls``.
 CLOUDFLARE_URL_SCHEME = "cf://"

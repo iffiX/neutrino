@@ -1,6 +1,7 @@
 """The three DNS hosts' APIs, as far as DDNS calls them.
 
-Cloudflare's API v4 takes an API token as a bearer token. Aliyun's Alidns
+Cloudflare's API v4 takes an API token as a bearer token, through the
+hub's one Cloudflare client in ``modules/cloudflare/api.py``. Aliyun's Alidns
 takes RPC-style queries signed with HMAC-SHA1 under the AccessKey. DNSPod
 takes Tencent Cloud API 3.0 requests signed with TC3-HMAC-SHA256. Each
 client lists the account's domains, reads the records at one name, and
@@ -12,6 +13,7 @@ responses and never reach a provider.
 """
 
 import base64
+import contextlib
 import datetime
 import hashlib
 import hmac
@@ -24,7 +26,9 @@ import uuid
 from dataclasses import dataclass
 from typing import Callable
 
-from neutrino_hub.exceptions import DdnsProviderError
+from neutrino_hub.exceptions import CloudflareApiError, DdnsProviderError
+from neutrino_hub.modules.cloudflare.api import CloudflareApi
+from neutrino_hub.modules.cloudflare.constants import CLOUDFLARE_CODE_TOKEN_REFUSED
 from neutrino_hub.modules.ddns.constants import (
     DDNS_ALIYUN,
     DDNS_ALIYUN_ENDPOINT,
@@ -35,11 +39,7 @@ from neutrino_hub.modules.ddns.constants import (
     DDNS_ALIYUN_VERSION,
     DDNS_ANSWER_LIMIT_BYTES,
     DDNS_CLOUDFLARE,
-    DDNS_CLOUDFLARE_API,
-    DDNS_CLOUDFLARE_RECORD_PAGE,
-    DDNS_CLOUDFLARE_REFUSED_CODES,
     DDNS_CLOUDFLARE_TTL,
-    DDNS_CLOUDFLARE_ZONE_PAGE,
     DDNS_CODE_CREDENTIAL_REFUSED,
     DDNS_CODE_PROVIDER_UNREACHABLE,
     DDNS_DNSPOD,
@@ -59,7 +59,6 @@ from neutrino_hub.modules.ddns.constants import (
 from neutrino_hub.utils.tls_trust import public_ssl_context
 
 DDNS_HTTP_OK = 200
-DDNS_HTTP_REFUSED = (401, 403)
 # The most pages of a list the hub reads.
 DDNS_PAGE_LIMIT = 50
 DDNS_JSON_CONTENT_TYPE = "application/json; charset=utf-8"
@@ -396,7 +395,8 @@ class DdnsProviderApi:
 
 
 class DdnsCloudflareApi(DdnsProviderApi):
-    """Cloudflare's API v4 under one API token."""
+    """Cloudflare's API v4 under one API token, through the hub's one
+    Cloudflare client, :class:`CloudflareApi`."""
 
     def __init__(self, token: str, *, transport: "Callable | None" = None):
         """
@@ -405,7 +405,7 @@ class DdnsCloudflareApi(DdnsProviderApi):
             transport: As :class:`DdnsProviderApi` takes it.
         """
         super().__init__(provider=DDNS_CLOUDFLARE, transport=transport)
-        self._token = token
+        self._api = CloudflareApi(token, transport=self._transport)
 
     def zones(self) -> list:
         """The zones the token reads, every page of ``GET /zones``.
@@ -416,17 +416,9 @@ class DdnsCloudflareApi(DdnsProviderApi):
         Raises:
             DdnsProviderError: As :meth:`DdnsProviderApi.zones`.
         """
-        zones = []
-        for page in range(1, DDNS_PAGE_LIMIT + 1):
-            query = urllib.parse.urlencode(
-                {"per_page": DDNS_CLOUDFLARE_ZONE_PAGE, "page": page}
-            )
-            answer = self._json("GET", f"/zones?{query}")
-            for row in answer.get("result") or []:
-                zones.append(DdnsZone(name=str(row["name"]), zone_id=str(row["id"])))
-            info = answer.get("result_info") or {}
-            if page >= int(info.get("total_pages", 1) or 1):
-                break
+        with _cloudflare_refusals():
+            rows = self._api.zones()
+        zones = [DdnsZone(name=row.name, zone_id=row.zone_id) for row in rows]
         return sorted(zones, key=_zone_name)
 
     def records(self, zone: DdnsZone, subdomain: str) -> list:
@@ -436,20 +428,18 @@ class DdnsCloudflareApi(DdnsProviderApi):
             DdnsProviderError: As :meth:`DdnsProviderApi.zones`.
         """
         name = _full_name(zone, subdomain)
-        query = urllib.parse.urlencode(
-            {"name": name, "per_page": DDNS_CLOUDFLARE_RECORD_PAGE}
-        )
-        answer = self._json("GET", f"/zones/{zone.zone_id}/dns_records?{query}")
+        with _cloudflare_refusals():
+            rows = self._api.records(zone.zone_id, name)
         return [
             DdnsRecord(
-                record_id=str(row["id"]),
-                record_type=str(row["type"]),
-                value=str(row.get("content", "")),
-                ttl=int(row.get("ttl", DDNS_CLOUDFLARE_TTL) or DDNS_CLOUDFLARE_TTL),
-                is_proxied=bool(row.get("proxied", False)),
+                record_id=row.record_id,
+                record_type=row.record_type,
+                value=row.content,
+                ttl=row.ttl,
+                is_proxied=row.is_proxied,
             )
-            for row in answer.get("result") or []
-            if str(row.get("name", "")).lower() == name
+            for row in rows
+            if row.name.lower() == name
         ]
 
     def create(
@@ -460,17 +450,15 @@ class DdnsCloudflareApi(DdnsProviderApi):
         Raises:
             DdnsProviderError: As :meth:`DdnsProviderApi.zones`.
         """
-        self._json(
-            "POST",
-            f"/zones/{zone.zone_id}/dns_records",
-            {
-                "type": record_type,
-                "name": _full_name(zone, subdomain),
-                "content": value,
-                "ttl": DDNS_CLOUDFLARE_TTL,
-                "proxied": False,
-            },
-        )
+        with _cloudflare_refusals():
+            self._api.create_record(
+                zone.zone_id,
+                record_type=record_type,
+                name=_full_name(zone, subdomain),
+                content=value,
+                is_proxied=False,
+                ttl=DDNS_CLOUDFLARE_TTL,
+            )
 
     def update(
         self, zone: DdnsZone, subdomain: str, record: DdnsRecord, value: str
@@ -480,44 +468,30 @@ class DdnsCloudflareApi(DdnsProviderApi):
         Raises:
             DdnsProviderError: As :meth:`DdnsProviderApi.zones`.
         """
-        self._json(
-            "PATCH",
-            f"/zones/{zone.zone_id}/dns_records/{record.record_id}",
-            {"content": value, "proxied": False},
-        )
+        with _cloudflare_refusals():
+            self._api.update_record(
+                zone.zone_id, record.record_id, content=value, is_proxied=False
+            )
 
-    def _json(self, method: str, path: str, payload: "dict | None" = None) -> dict:
-        """One call whose answer is ``success: true``.
 
-        Raises:
-            DdnsProviderError: ``ddns_credential_refused`` for 401, 403 or a
-                refused token's code; ``ddns_provider_unreachable`` for any
-                other failure.
-        """
-        headers = {"Authorization": f"Bearer {self._token}"}
-        body = None
-        if payload is not None:
-            headers["Content-Type"] = "application/json"
-            body = json.dumps(payload).encode()
-        answer = self._call(
-            method, DDNS_CLOUDFLARE_API + path, headers=headers, body=body
+@contextlib.contextmanager
+def _cloudflare_refusals():
+    """Raise a :class:`CloudflareApiError` as DDNS's own refusal.
+
+    Raises:
+        DdnsProviderError: ``ddns_credential_refused`` for a token refused;
+            ``ddns_provider_unreachable`` for any other failure, with
+            Cloudflare's words.
+    """
+    try:
+        yield
+    except CloudflareApiError as error:
+        code = (
+            DDNS_CODE_CREDENTIAL_REFUSED
+            if error.code == CLOUDFLARE_CODE_TOKEN_REFUSED
+            else DDNS_CODE_PROVIDER_UNREACHABLE
         )
-        data = _json_of(answer)
-        if answer.status == DDNS_HTTP_OK and data.get("success"):
-            return data
-        errors = [
-            error for error in data.get("errors") or [] if isinstance(error, dict)
-        ]
-        codes = {int(error.get("code", 0) or 0) for error in errors}
-        words = "; ".join(
-            f"{error.get('message', '')} ({error.get('code', '')})" for error in errors
-        )
-        detail = f"{self.title} API {answer.status}: {words or 'no error given'}"
-        if answer.status in DDNS_HTTP_REFUSED or codes & set(
-            DDNS_CLOUDFLARE_REFUSED_CODES
-        ):
-            raise DdnsProviderError(DDNS_CODE_CREDENTIAL_REFUSED, detail)
-        raise DdnsProviderError(DDNS_CODE_PROVIDER_UNREACHABLE, detail)
+        raise DdnsProviderError(code, error.params.get("detail", "")) from error
 
 
 class DdnsAliyunApi(DdnsProviderApi):

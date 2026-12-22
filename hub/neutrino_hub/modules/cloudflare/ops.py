@@ -204,7 +204,9 @@ def set_up(
     if own and any(row.record_id == own for row in existing):
         return
     old_zone_id, old_record_id = config.zone_id, config.record_id
-    config.record_id = api.create_record(picked.zone_id, hostname, config.tunnel_id)
+    config.record_id = api.create_tunnel_record(
+        picked.zone_id, hostname, config.tunnel_id
+    )
     config.zone = picked.name
     config.zone_id = picked.zone_id
     config.subdomain = subdomain
