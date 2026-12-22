@@ -2219,7 +2219,8 @@ def test_the_hub_row_says_the_way_in_and_offers_the_panel():
     # the plain connected word.
     assert (
         "const THROUGH_WAYS = ['lan', 'netbird', 'easytier', 'tailscale', 'ssh_relay', "
-        "'frps',\n  'direct', 'ddns', 'sakurafrp', 'openfrp', 'chmlfrp'];" in PAGE_JS
+        "'frps',\n  'direct', 'ddns', 'sakurafrp', 'openfrp', 'chmlfrp', 'cloudflare'];"
+        in PAGE_JS
     )
     assert (
         "if (connection === 'connected' && "
@@ -2245,6 +2246,7 @@ def test_the_hub_row_says_the_way_in_and_offers_the_panel():
         ("chmlfrp", "ChmlFrp", "ChmlFrp"),
         ("ddns", "DDNS", "DDNS"),
         ("frps", "Own frp server", "自己的 frp"),
+        ("cloudflare", "Cloudflare", "Cloudflare"),
     ):
         assert EN_WORDS["ui.through." + way] == english
         assert CATALOGS["zh-CN"]["ui.through." + way] == chinese

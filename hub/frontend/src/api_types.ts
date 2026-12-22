@@ -2542,6 +2542,55 @@ export interface FrpsSetRequest {
   is_tls_enabled: boolean;
 }
 
+// --- Cloudflare Tunnel ---
+
+/** Cloudflare Tunnel's state codes. */
+export type CloudflareState =
+  | "disabled"
+  | "not_configured"
+  | "vault_locked"
+  | "connecting"
+  | "connected"
+  | "token_refused"
+  | "hostname_taken"
+  | "failed";
+
+export interface CloudflareView {
+  is_enabled: boolean;
+  /** Whether the API token is kept in the vault. */
+  has_token: boolean;
+  /** The zones the kept token can read; empty without a token or while it
+   * is refused. */
+  zones: string[];
+  /** The zone the hostname sits in; empty for none. */
+  zone: string;
+  /** The name before the zone, such as `hub`. */
+  subdomain: string;
+  /** The tunnel the hub created; empty before it exists. */
+  tunnel_name: string;
+  /** The edge location of each connection cloudflared holds, such as
+   * `ord08`. */
+  connections: string[];
+  /** The `cf://` address added last to `urls`; empty while not configured. */
+  url: string;
+  state: CloudflareState;
+  /** Cloudflare's answer to the failed call, or cloudflared's last line. */
+  last_error: string;
+}
+
+/** An empty token forgets the stored one and removes the tunnel and its
+ * DNS record. */
+export interface CloudflareTokenSetRequest {
+  token: string;
+}
+
+/** An empty `token` keeps the stored one. */
+export interface CloudflareSetRequest {
+  token: string;
+  zone: string;
+  subdomain: string;
+}
+
 // --- SakuraFrp, OpenFrp and ChmlFrp ---
 
 /** A frp way in's state codes, network.md "The frp states". */

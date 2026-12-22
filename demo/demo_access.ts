@@ -1,4 +1,6 @@
 import {
+  DEMO_CLOUDFLARE,
+  DEMO_CLOUDFLARE_ZONES,
   DEMO_CHMLFRP,
   DEMO_EASYTIER,
   DEMO_SAKURAFRP,
@@ -9,6 +11,7 @@ import {
 } from "./demo_fixtures";
 import { DemoRefusal } from "./demo_proxy";
 import type {
+  CloudflareView,
   DdnsProvider,
   EasyTierView,
   DdnsView,
@@ -54,6 +57,15 @@ const DDNS_ZONE = "example.com";
 const DDNS_IPV4 = "203.0.113.7";
 const DDNS_IPV6 = "2001:db8::7";
 
+// The sample Cloudflare account: the token it refuses, the name its zone
+// already holds, and what Cloudflare answers to each.
+const CLOUDFLARE_BAD_TOKEN = "bad";
+const CLOUDFLARE_TAKEN_NAME = "www";
+const CLOUDFLARE_TUNNEL = "neutrino-hub";
+const CLOUDFLARE_TOKEN_ERROR = "Cloudflare API 401: Invalid API Token (1000)";
+const CLOUDFLARE_TAKEN_ERROR =
+  "Cloudflare API 400: An A, AAAA, or CNAME record with that host already exists. (81053)";
+
 /** The providers whose credential carries a key ID beside the secret. */
 const DDNS_KEY_ID_PROVIDERS: DdnsProvider[] = ["aliyun", "dnspod"];
 
@@ -92,6 +104,7 @@ export class DemoAccess {
   private easytier: EasyTierView = structuredClone(DEMO_EASYTIER);
   private frps: FrpsView = structuredClone(DEMO_FRPS);
   private ddns: DdnsView = structuredClone(DEMO_DDNS);
+  private cloudflare: CloudflareView = structuredClone(DEMO_CLOUDFLARE);
 
   /**
    * Args:
@@ -110,6 +123,7 @@ export class DemoAccess {
       "/hub/overlay/chmlfrp/tunnel": () => this.chmlfrpTunnels(),
       "/hub/overlay/frps": () => this.frps,
       "/hub/overlay/ddns": () => this.ddns,
+      "/hub/overlay/cloudflare": () => this.cloudflare,
     };
   }
 
@@ -135,6 +149,9 @@ export class DemoAccess {
       "/hub/overlay/easytier/secret/set": (_query, body) =>
         this.setEasyTierSecret(body),
       "/hub/overlay/easytier/set": (_query, body) => this.setEasyTier(body),
+      "/hub/overlay/cloudflare/set": (_query, body) => this.setCloudflare(body),
+      "/hub/overlay/cloudflare/token/set": (_query, body) =>
+        this.setCloudflareToken(body),
       "/hub/overlay/easytier/config_server/set": (_query, body) =>
         this.setEasyTierConfigServer(body),
     };
@@ -154,6 +171,8 @@ export class DemoAccess {
         return this.frps.state === "connected";
       case "ddns":
         return this.ddns.state === "updated";
+      case "cloudflare":
+        return this.cloudflare.state === "connected";
       default:
         return null;
     }
@@ -265,6 +284,83 @@ export class DemoAccess {
           live_peers: [],
         };
     return this.easytier;
+  }
+
+  /** Stores the token and the hostname, then creates the tunnel and its
+   * record and connects: a token typed as `bad` is refused, and the name
+   * `www` is a record the sample zone already holds. */
+  private setCloudflare(body: DemoBody): CloudflareView {
+    const token = text(body, "token");
+    const zone = text(body, "zone");
+    const subdomain = text(body, "subdomain");
+    const isRefused =
+      token === CLOUDFLARE_BAD_TOKEN ||
+      (token === "" && this.cloudflare.state === "token_refused");
+    const hasToken = token !== "" || this.cloudflare.has_token;
+    const zones = hasToken && !isRefused ? DEMO_CLOUDFLARE_ZONES : [];
+    const isConfigured = zones.includes(zone) && subdomain !== "";
+    const isTaken = isConfigured && subdomain === CLOUDFLARE_TAKEN_NAME;
+    const state = isRefused
+      ? "token_refused"
+      : isTaken
+        ? "hostname_taken"
+        : isConfigured
+          ? "connecting"
+          : "not_configured";
+    this.cloudflare = {
+      ...this.cloudflare,
+      has_token: hasToken,
+      zones,
+      zone: zones.includes(zone) ? zone : "",
+      subdomain,
+      tunnel_name: isConfigured
+        ? this.cloudflare.tunnel_name || CLOUDFLARE_TUNNEL
+        : "",
+      connections: [],
+      url: "",
+      state,
+      last_error: isRefused
+        ? CLOUDFLARE_TOKEN_ERROR
+        : isTaken
+          ? CLOUDFLARE_TAKEN_ERROR
+          : "",
+    };
+    if (state === "connecting") {
+      this.settle("cloudflare", () => {
+        this.cloudflare = {
+          ...this.cloudflare,
+          tunnel_name: CLOUDFLARE_TUNNEL,
+          connections: DEMO_CLOUDFLARE.connections,
+          url: `cf://${subdomain}.${zone}`,
+          state: "connected",
+        };
+      });
+    }
+    return this.cloudflare;
+  }
+
+  /** Replaces the token, or with an empty one forgets it, removing the
+   * tunnel and its record. */
+  private setCloudflareToken(body: DemoBody): CloudflareView {
+    if (text(body, "token") !== "") {
+      return this.setCloudflare({
+        token: text(body, "token"),
+        zone: this.cloudflare.zone,
+        subdomain: this.cloudflare.subdomain,
+      });
+    }
+    this.cloudflare = {
+      ...this.cloudflare,
+      has_token: false,
+      zones: [],
+      zone: "",
+      tunnel_name: "",
+      connections: [],
+      url: "",
+      state: "not_configured",
+      last_error: "",
+    };
+    return this.cloudflare;
   }
 
   /** Stores every EasyTier setting; console mode runs while a console

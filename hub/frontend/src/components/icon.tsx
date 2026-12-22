@@ -63,6 +63,7 @@ export type IconName =
   | "router"
   | "tailscale"
   | "pass_through"
+  | "cloud"
   | "gitea"
   | "cube"
   | "hard_drive"
@@ -411,6 +412,7 @@ const ICON_SHAPES: Record<IconName, ReactNode> = {
       <path d="M9 4v5M9 15v5" />
     </>
   ),
+  cloud: <path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9Z" />,
   unknown: (
     <>
       <circle cx="12" cy="12" r="9" />

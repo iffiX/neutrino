@@ -6,6 +6,7 @@ import type { AppView } from "../hub/frontend/src/api_types";
 import {
   DEMO_AGENT_PORT,
   DEMO_CHMLFRP,
+  DEMO_CLOUDFLARE,
   DEMO_DDNS,
   DEMO_FRPS,
   DEMO_HUB_ADDRESS,
@@ -204,6 +205,7 @@ const PATH_RANKS: Record<string, number> = {
   sakurafrp: 4,
   openfrp: 4,
   chmlfrp: 4,
+  cloudflare: 4,
 };
 const OVERLAY_PATHS = new Set(["netbird", "easytier", "tailscale"]);
 // The hub's address on each virtual network, and this client's once on it.
@@ -241,6 +243,7 @@ const PATH_SAMPLES: Record<string, (number | null)[]> = {
   sakurafrp: [96, 58, 91, 160, 12, 0.5, 18, 9.6, 0.6, 0.4, 91, 420, 260],
   openfrp: [88, 52, 84, 150, 11, 0.5, 22, 11, 0.5, 0.3, 84, 380, 240],
   chmlfrp: [92, 55, 88, 155, 11, 0.5, 20, 10, 0.5, 0.4, 88, 400, 250],
+  cloudflare: [210, 82, 118, 176, 9, 0, 6.1, 7.4, 0.2, 0.1, 118, 520, 340],
 };
 
 /** One path a hub has, before the client's switch and the round's result. */
@@ -481,6 +484,8 @@ function base64(text: string): string {
 
 export class DemoClientCore {
   private readonly listeners = new Set<DemoStateListener>();
+  // The home hub's paths as the last round saw them; empty before the first.
+  private homePaths = "";
   private readonly runs = new Map<string, DemoAppRun>();
   private readonly mounts: DemoMount[] = [];
   private readonly terminals = new Map<string, DemoTerminal>();
@@ -544,6 +549,7 @@ export class DemoClientCore {
     }
     hub.onChange(() => {
       this.dropGoneApps();
+      this.roundOnNewPaths();
       this.push();
     });
     this.startHome();
@@ -1148,9 +1154,6 @@ export class DemoClientCore {
       const address = OVERLAY_HUB_ADDRESSES[provider] ?? "";
       paths.push(this.base(provider, `${address}:${DEMO_AGENT_PORT}`));
     }
-    if (this.hub.isWayOn("relay")) {
-      paths.push(this.base("ssh_relay", hostPort(DEMO_RELAY.url)));
-    }
     if (this.hub.isWayOn("frps")) {
       paths.push(this.base("frps", hostPort(DEMO_FRPS.url)));
     }
@@ -1171,6 +1174,14 @@ export class DemoClientCore {
         ...this.base("chmlfrp", hostPort(DEMO_CHMLFRP.url)),
         node: DEMO_CHMLFRP.node_name,
       });
+    }
+    if (this.hub.isWayOn("cloudflare")) {
+      paths.push(
+        this.base("cloudflare", `${hostPort(DEMO_CLOUDFLARE.url)}:443`),
+      );
+    }
+    if (this.hub.isWayOn("relay")) {
+      paths.push(this.base("ssh_relay", hostPort(DEMO_RELAY.url)));
     }
     return paths;
   }
@@ -1225,6 +1236,18 @@ export class DemoClientCore {
 
   private overlayJob(hubId: string): string {
     return this.overlay.hubId === hubId ? this.overlay.job : "";
+  }
+
+  /** Runs a round on the home hub once the ways in it gives move, as a
+   * state whose addresses change starts one. */
+  private roundOnNewPaths(): void {
+    const paths = this.pathsOf(DEMO_HUB_ID)
+      .map((base) => base.path)
+      .join();
+    if (this.homePaths !== "" && paths !== this.homePaths) {
+      this.runRound(DEMO_HUB_ID);
+    }
+    this.homePaths = paths;
   }
 
   /**

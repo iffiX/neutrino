@@ -12,6 +12,7 @@ import type {
   CliproxyApiAccountsResponse,
   CliproxyApiQuotaWindowView,
   CliproxyApiStatusView,
+  CloudflareView,
   DdnsView,
   DirectView,
   EasyTierView,
@@ -700,6 +701,7 @@ export const DEMO_OVERLAY_KINDS: OverlayKindView[] = [
   sampleKind("sakurafrp", "SakuraFrp", 0),
   sampleKind("openfrp", "OpenFrp", 0),
   sampleKind("chmlfrp", "ChmlFrp", 0),
+  sampleKind("cloudflare", "Cloudflare Tunnel", 0),
 ];
 
 /** The ways in the person added, in the order added: none on a new hub. */
@@ -829,6 +831,22 @@ export const DEMO_DDNS: DdnsView = {
   ipv4: "203.0.113.7",
   ipv6: "2001:db8::7",
   updated_at: secondsAgo(180),
+  last_error: "",
+};
+
+/** The zones the sample Cloudflare token can read. */
+export const DEMO_CLOUDFLARE_ZONES = ["example.com", "example.net"];
+
+export const DEMO_CLOUDFLARE: CloudflareView = {
+  is_enabled: true,
+  has_token: true,
+  zones: DEMO_CLOUDFLARE_ZONES,
+  zone: "example.com",
+  subdomain: "hub",
+  tunnel_name: "neutrino-hub",
+  connections: ["ord08", "sjc05", "ord02", "sjc07"],
+  url: "cf://hub.example.com",
+  state: "connected",
   last_error: "",
 };
 

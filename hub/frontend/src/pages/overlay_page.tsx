@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { AccessCatalogModal } from "../components/access_catalog_modal";
+import { CloudflareSection } from "../components/cloudflare_panels";
 import { EasyTierSection } from "../components/easytier_panels";
 import { DdnsSection } from "../components/ddns_panels";
 import { ErrorPanel } from "../components/error_panel";
@@ -37,6 +38,7 @@ const PROVIDER_FRPS = "frps";
 const PROVIDER_SAKURAFRP = "sakurafrp";
 const PROVIDER_OPENFRP = "openfrp";
 const PROVIDER_CHMLFRP = "chmlfrp";
+const PROVIDER_CLOUDFLARE = "cloudflare";
 
 // What moves the switches: any write to the hub's own configuration.
 const OVERLAY_INVALIDATE_ON = [{ type: HUB_EVENT_CONFIG }];
@@ -209,6 +211,10 @@ export function OverlayPage() {
 
       {selected === PROVIDER_CHMLFRP && isEnabled(PROVIDER_CHMLFRP) && (
         <FrpSection vendor="chmlfrp" onStateChange={reload} />
+      )}
+
+      {selected === PROVIDER_CLOUDFLARE && isEnabled(PROVIDER_CLOUDFLARE) && (
+        <CloudflareSection onStateChange={reload} />
       )}
     </div>
   );

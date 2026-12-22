@@ -19,6 +19,7 @@ const KIND_SUMMARY_KEYS: Record<string, string> = {
   sakurafrp: "ui.overlay.summary_sakurafrp",
   openfrp: "ui.overlay.summary_openfrp",
   chmlfrp: "ui.overlay.summary_chmlfrp",
+  cloudflare: "ui.overlay.summary_cloudflare",
 };
 
 const KIND_ICONS: Record<string, IconName> = {
@@ -32,6 +33,7 @@ const KIND_ICONS: Record<string, IconName> = {
   sakurafrp: "link",
   openfrp: "link",
   chmlfrp: "link",
+  cloudflare: "cloud",
 };
 
 const KIND_ICON_OTHER: IconName = "mesh";
@@ -54,6 +56,7 @@ export const KIND_TECHNOLOGIES: { id: string; keys: string[] }[] = [
   { id: "frp", keys: ["sakurafrp", "openfrp", "chmlfrp", "frps"] },
   { id: "ssh", keys: ["relay"] },
   { id: "direct", keys: ["direct", "ddns"] },
+  { id: "cloudflare", keys: ["cloudflare"] },
 ];
 
 /** The filter a way in sits under, or null for one no filter names. */

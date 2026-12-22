@@ -54,6 +54,7 @@ def test_the_page_names_netbird_itself():
     )
     assert (
         "const THROUGH_WAYS = ['lan', 'netbird', 'easytier', 'tailscale', 'ssh_relay', "
-        "'frps',\n  'direct', 'ddns', 'sakurafrp', 'openfrp', 'chmlfrp'];" in script
+        "'frps',\n  'direct', 'ddns', 'sakurafrp', 'openfrp', 'chmlfrp', 'cloudflare'];"
+        in script
     )
     assert "{ name: 'NetBird', key: 'netbird', licence: 'BSD-3-Clause'," in script
