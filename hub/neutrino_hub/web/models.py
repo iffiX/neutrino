@@ -3302,8 +3302,17 @@ class OverlayRouteConflictView(BaseModel):
 class OverlayChoiceView(BaseModel):
     """Which overlays this box runs, and the routes of theirs it refused."""
 
+    # Every way in this hub runs, the ones not added among them.
     kinds: list[OverlayKindView] = Field(default_factory=list)
+    # The keys of the ways in the person added, in the order added.
+    added: list[str] = Field(default_factory=list)
     route_conflicts: list[OverlayRouteConflictView] = Field(default_factory=list)
+
+
+class OverlayKindAddRequest(BaseModel):
+    """One way in to add to the Access page's list, or to take off it."""
+
+    key: str = Field(max_length=64)
 
 
 class OverlayEngineSwitch(BaseModel):

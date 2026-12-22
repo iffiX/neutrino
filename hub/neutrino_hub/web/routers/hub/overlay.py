@@ -3,7 +3,8 @@
 Any of them, all at once or none. Whether an engine runs is stored where the
 firewall already reads it — the overlay rows in ``config/router/network.json``
 — so turning an engine on here and opening or closing it on the Network page
-stay one fact rather than two that can disagree.
+stay one fact rather than two that can disagree. Which ways in the page
+lists, and in which order, is ``config/overlay/access.json``.
 """
 
 import ipaddress
@@ -19,8 +20,10 @@ from neutrino_hub.modules.frp.constants import (
     FRP_VENDORS,
 )
 from neutrino_hub.modules.frp.ops import is_frpc_present
+from neutrino_hub.modules.overlay.access_config import added_access, write_access
 from neutrino_hub.modules.overlay.config import enabled_providers, set_enabled
 from neutrino_hub.modules.overlay.constants import (
+    OVERLAY_ACCESS_KINDS,
     OVERLAY_DIRECT,
     OVERLAY_DIRECT_TITLE,
     OVERLAY_ENGINES,
@@ -53,6 +56,7 @@ from neutrino_hub.web.dependencies import get_runtime, require_session
 from neutrino_hub.web.models import (
     OverlayChoiceRequest,
     OverlayChoiceView,
+    OverlayKindAddRequest,
     OverlayKindView,
     OverlayRouteConflictView,
 )
@@ -71,8 +75,66 @@ def read_choice(runtime: PanelRuntime = Depends(get_runtime)) -> OverlayChoiceVi
         runtime: The shared runtime.
 
     Returns:
-        One row per overlay engine this hub knows about.
+        One row per way in this hub runs, and the ways in the person added,
+        in the order added.
     """
+    return _view(runtime)
+
+
+@router.post("/kind/add", response_model=OverlayChoiceView)
+def add_kind(
+    request: OverlayKindAddRequest, runtime: PanelRuntime = Depends(get_runtime)
+) -> OverlayChoiceView:
+    """Add a way in to the end of the Access page's list, switched off.
+
+    Args:
+        request: The way in's key.
+        runtime: The shared runtime.
+
+    Returns:
+        The state afterwards; a way in already on the list stays where it is.
+
+    Raises:
+        HTTPException: 404 ``overlay_kind_unknown {key}`` for a way in this
+            hub does not run.
+    """
+    if request.key not in OVERLAY_ACCESS_KINDS:
+        raise _not_found("overlay_kind_unknown", key=request.key)
+    access = added_access(runtime.network(), _enabled_kinds(runtime))
+    if request.key not in access.added:
+        access.added.append(request.key)
+    write_access(access)
+    return _view(runtime)
+
+
+@router.post("/kind/remove", response_model=OverlayChoiceView)
+def remove_kind(
+    request: OverlayKindAddRequest, runtime: PanelRuntime = Depends(get_runtime)
+) -> OverlayChoiceView:
+    """Take a way in off the Access page's list; its settings stay stored.
+
+    Args:
+        request: The way in's key.
+        runtime: The shared runtime.
+
+    Returns:
+        The state afterwards.
+
+    Raises:
+        HTTPException: 404 ``overlay_kind_unknown {key}`` for a way in this
+            hub does not run; 409 ``overlay_kind_enabled {title}`` for one
+            that is on.
+    """
+    if request.key not in OVERLAY_ACCESS_KINDS:
+        raise _not_found("overlay_kind_unknown", key=request.key)
+    kinds = {kind.key: kind for kind in _kind_rows(runtime)}
+    if kinds[request.key].is_enabled:
+        raise _conflict("overlay_kind_enabled", title=kinds[request.key].title)
+    enabled = {key for key, kind in kinds.items() if kind.is_enabled}
+    access = added_access(runtime.network(), enabled)
+    if request.key in access.added:
+        access.added.remove(request.key)
+    write_access(access)
     return _view(runtime)
 
 
@@ -81,6 +143,9 @@ async def update_choice(
     request: OverlayChoiceRequest, runtime: PanelRuntime = Depends(get_runtime)
 ) -> OverlayChoiceView:
     """Turn overlay engines on or off, and converge on the new set.
+
+    A way in turned on that the Access page's list does not name joins the
+    list at its end.
 
     Args:
         request: For each engine named, whether it runs from now on; an
@@ -116,6 +181,13 @@ async def update_choice(
     relay = _relay_switched(request)
     direct = _direct_switched(request)
     frp = _frp_switched(request)
+    switched_on = [key for key, switch in _all_switches(request) if switch.is_enabled]
+    if switched_on:
+        access = added_access(network, _enabled_kinds(runtime))
+        missing = [key for key in switched_on if key not in access.added]
+        if missing:
+            access.added += missing
+            write_access(access)
     # Written before the engines are touched: what the box is a member of is
     # the stored fact, and a daemon started against a configuration that was
     # never written is a machine on an overlay nothing records.
@@ -266,6 +338,19 @@ def _stored_relay() -> OverlayRelayConfig:
         return OverlayRelayConfig()
 
 
+def _all_switches(request: OverlayChoiceRequest) -> list:
+    """Every way in the request names, with its switch.
+
+    Args:
+        request: The switches.
+
+    Returns:
+        ``(key, switch)`` pairs in the order of :data:`OVERLAY_ACCESS_KINDS`.
+    """
+    named = [(key, getattr(request, key, None)) for key in OVERLAY_ACCESS_KINDS]
+    return [(key, switch) for key, switch in named if switch is not None]
+
+
 def _switches(request: OverlayChoiceRequest) -> dict:
     """The engines the request names, by key, in the engine table's order."""
     named = {key: getattr(request, key, None) for key in OVERLAY_ENGINES}
@@ -279,8 +364,54 @@ def _view(runtime: PanelRuntime) -> OverlayChoiceView:
         runtime: The shared runtime.
 
     Returns:
-        A row per overlay engine in the engine table's order, then the
-        relay's, Direct's, SakuraFrp's and OpenFrp's, the order of the cards.
+        A row per way in this hub runs, the list the person added, and the
+        routes refused.
+    """
+    kinds = _kind_rows(runtime)
+    enabled = {kind.key for kind in kinds if kind.is_enabled}
+    return OverlayChoiceView(
+        kinds=kinds,
+        added=added_access(runtime.network(), enabled).added,
+        route_conflicts=[
+            OverlayRouteConflictView(
+                code=(
+                    "overlay_default_route_refused"
+                    if conflict.is_default
+                    else "overlay_route_overlap"
+                ),
+                params={
+                    "title": OVERLAY_ENGINES[conflict.provider].title,
+                    "route": conflict.route,
+                    "conflict": conflict.conflict,
+                },
+                is_withdrawn=conflict.is_withdrawn,
+            )
+            for conflict in runtime.overlay_route_conflicts
+        ],
+    )
+
+
+def _enabled_kinds(runtime: PanelRuntime) -> set:
+    """The keys of the ways in that are on.
+
+    Args:
+        runtime: The shared runtime.
+
+    Returns:
+        The keys.
+    """
+    return {kind.key for kind in _kind_rows(runtime) if kind.is_enabled}
+
+
+def _kind_rows(runtime: PanelRuntime) -> list:
+    """One row per way in this hub runs.
+
+    Args:
+        runtime: The shared runtime.
+
+    Returns:
+        The :class:`OverlayKindView` rows: the engines' in the engine table's
+        order, then the relay's, Direct's, SakuraFrp's and OpenFrp's.
     """
     network = runtime.network()
     enabled = {overlay.provider for overlay in network.enabled_overlays}
@@ -303,30 +434,11 @@ def _view(runtime: PanelRuntime) -> OverlayChoiceView:
                 ),
             )
         )
-    kinds += [
+    return kinds + [
         _relay_kind(runtime),
         _direct_kind(runtime),
         *(_frp_kind(runtime, vendor) for vendor in FRP_VENDORS),
     ]
-    return OverlayChoiceView(
-        kinds=kinds,
-        route_conflicts=[
-            OverlayRouteConflictView(
-                code=(
-                    "overlay_default_route_refused"
-                    if conflict.is_default
-                    else "overlay_route_overlap"
-                ),
-                params={
-                    "title": OVERLAY_ENGINES[conflict.provider].title,
-                    "route": conflict.route,
-                    "conflict": conflict.conflict,
-                },
-                is_withdrawn=conflict.is_withdrawn,
-            )
-            for conflict in runtime.overlay_route_conflicts
-        ],
-    )
 
 
 def _direct_kind(runtime: PanelRuntime) -> OverlayKindView:
@@ -504,6 +616,38 @@ def _bad_request(code: str, **params) -> HTTPException:
     """
     return HTTPException(
         status_code=status.HTTP_400_BAD_REQUEST,
+        detail={"code": code, "params": params},
+    )
+
+
+def _not_found(code: str, **params) -> HTTPException:
+    """One 404 carrying the name of what happened.
+
+    Args:
+        code: What was not found.
+        params: The values the panel's sentence names.
+
+    Returns:
+        The exception to raise.
+    """
+    return HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail={"code": code, "params": params},
+    )
+
+
+def _conflict(code: str, **params) -> HTTPException:
+    """One 409 carrying the name of what happened.
+
+    Args:
+        code: The state the action cannot run in.
+        params: The values the panel's sentence names.
+
+    Returns:
+        The exception to raise.
+    """
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
         detail={"code": code, "params": params},
     )
 

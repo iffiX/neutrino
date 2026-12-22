@@ -23,7 +23,8 @@ import "./module_catalog_modal.css";
 /**
  * **+ Add access**: the catalog of the ways in, in the module catalog's
  * frame. A search box beside the title and a row of filters by technology
- * narrow a grid of cards; each card is a way in's icon, its name, one line
+ * narrow a grid of cards, a filter showing while the hub runs a way in
+ * under it; each card is a way in's icon, its name, one line
  * on it, its technology and a check at its top right. Checking a card adds
  * it to the end of the page's list, switched off, and unchecking takes it
  * off, at once. A way in that runs as applied stays checked and locked.
@@ -71,6 +72,10 @@ export function AccessCatalogModal({
   };
 
   const entries = catalogOrder(choice.kinds);
+  // A filter shows while this hub runs a way in under it.
+  const technologies = KIND_TECHNOLOGIES.filter((each) =>
+    entries.some((kind) => kindTechnology(kind.key) === each.id),
+  ).map((each) => each.id);
   const searched = entries.filter((kind) => matchesSearch(kind, search));
   const shown = searched.filter(
     (kind) =>
@@ -103,24 +108,22 @@ export function AccessCatalogModal({
       onClose={onClose}
     >
       <div className="module_catalog_filters">
-        {[ALL_TECHNOLOGIES, ...KIND_TECHNOLOGIES.map((each) => each.id)].map(
-          (id) => (
-            <button
-              key={id}
-              type="button"
-              className={`module_catalog_filter ${technology === id ? "module_catalog_filter--on" : ""}`}
-              onClick={() => {
-                setTechnology(id);
-              }}
-            >
-              {id === ALL_TECHNOLOGIES
-                ? t("ui.module_catalog.category_all")
-                : technologyWord(id)}
-              {id !== ALL_TECHNOLOGIES &&
-                ` · ${searched.filter((kind) => kindTechnology(kind.key) === id).length}`}
-            </button>
-          ),
-        )}
+        {[ALL_TECHNOLOGIES, ...technologies].map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={`module_catalog_filter ${technology === id ? "module_catalog_filter--on" : ""}`}
+            onClick={() => {
+              setTechnology(id);
+            }}
+          >
+            {id === ALL_TECHNOLOGIES
+              ? t("ui.module_catalog.category_all")
+              : technologyWord(id)}
+            {id !== ALL_TECHNOLOGIES &&
+              ` · ${searched.filter((kind) => kindTechnology(kind.key) === id).length}`}
+          </button>
+        ))}
       </div>
       {error !== null && (
         <div className="notice notice--error">

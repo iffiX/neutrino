@@ -156,6 +156,8 @@
   "code.origin_refused": "这个请求不是从本面板发出的。",
   "code.overlay_join_failed": "这个系统加不进虚拟网：{detail}",
   "code.overlay_leave_failed": "这个系统没能离开虚拟网：{detail}",
+  "code.overlay_kind_enabled": "{title} 正在开启。先停用，才能从列表里去掉。",
+  "code.overlay_kind_unknown": "这个中枢没有叫 {key} 的外部访问。",
   "code.overlay_not_integrated": "这个中枢还不能运行 {title}。",
   "code.overlay_not_supported": "这个系统上没有 {title} 的版本。",
   "code.overlay_switch_failed": "虚拟网没能应用：{detail}",

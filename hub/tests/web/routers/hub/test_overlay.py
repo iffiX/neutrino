@@ -16,6 +16,11 @@ from neutrino_hub.modules.easytier.config import EasyTierConfig
 from neutrino_hub.modules.frp.config import FrpConfig, read_frp, write_frp
 from neutrino_hub.modules.frp.constants import FRP_OPENFRP, FRP_SAKURAFRP
 from neutrino_hub.modules.overlay import ops
+from neutrino_hub.modules.overlay.access_config import (
+    OverlayAccessConfig,
+    read_access,
+    write_access,
+)
 from neutrino_hub.modules.overlay.constants import (
     OVERLAY_DIRECT,
     OVERLAY_EASYTIER,
@@ -738,3 +743,89 @@ def test_direct_counts_the_online_clients_that_came_from_outside(box):
     direct = kinds_of(client.get("/api/hub/overlay").json())[OVERLAY_DIRECT]
 
     assert direct["client_count"] == 1
+
+
+# --- The Access page's list -------------------------------------------------
+
+
+def test_an_upgraded_hub_lists_the_ways_in_that_are_on(box):
+    """With no list stored, NetBird, which runs, is the one way in added."""
+    client, _ = box
+
+    payload = client.get("/api/hub/overlay").json()
+
+    assert payload["added"] == [OVERLAY_NETBIRD]
+    assert read_access() is None
+
+
+def test_adding_a_way_in_puts_it_at_the_end_switched_off(box):
+    client, runtime = box
+
+    client.post("/api/hub/overlay/kind/add", json={"key": FRP_SAKURAFRP})
+    payload = client.post("/api/hub/overlay/kind/add", json={"key": OVERLAY_DIRECT})
+
+    assert payload.json()["added"] == [OVERLAY_NETBIRD, FRP_SAKURAFRP, OVERLAY_DIRECT]
+    assert kinds_of(payload.json())[OVERLAY_DIRECT]["is_enabled"] is False
+    assert read_access().added == [OVERLAY_NETBIRD, FRP_SAKURAFRP, OVERLAY_DIRECT]
+    assert runtime.converged == []
+
+
+def test_adding_a_way_in_twice_keeps_its_place(box):
+    client, _ = box
+    client.post("/api/hub/overlay/kind/add", json={"key": OVERLAY_DIRECT})
+
+    payload = client.post("/api/hub/overlay/kind/add", json={"key": OVERLAY_NETBIRD})
+
+    assert payload.json()["added"] == [OVERLAY_NETBIRD, OVERLAY_DIRECT]
+
+
+def test_a_way_in_this_hub_does_not_run_is_unknown(box):
+    client, _ = box
+
+    for verb in ("add", "remove"):
+        response = client.post(
+            f"/api/hub/overlay/kind/{verb}", json={"key": "tailscale"}
+        )
+
+        assert response.status_code == 404
+        assert response.json()["detail"] == {
+            "code": "overlay_kind_unknown",
+            "params": {"key": "tailscale"},
+        }
+    assert read_access() is None
+
+
+def test_removing_a_way_in_that_is_on_is_refused(box):
+    client, _ = box
+
+    response = client.post("/api/hub/overlay/kind/remove", json={"key": "netbird"})
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == {
+        "code": "overlay_kind_enabled",
+        "params": {"title": "NetBird"},
+    }
+    assert read_access() is None
+
+
+def test_removing_a_way_in_keeps_its_settings(box):
+    client, _ = box
+    write_direct(OverlayDirectConfig(public_host="hub.example.org"))
+    client.post("/api/hub/overlay/kind/add", json={"key": OVERLAY_DIRECT})
+
+    payload = client.post("/api/hub/overlay/kind/remove", json={"key": "direct"})
+
+    assert payload.json()["added"] == [OVERLAY_NETBIRD]
+    assert read_direct().public_host == "hub.example.org"
+
+
+def test_a_way_in_turned_on_joins_the_list(box):
+    client, _ = box
+    write_access(OverlayAccessConfig(added=[OVERLAY_NETBIRD]))
+
+    payload = client.post(
+        "/api/hub/overlay/set", json={"direct": {"is_enabled": True}}
+    ).json()
+
+    assert payload["added"] == [OVERLAY_NETBIRD, OVERLAY_DIRECT]
+    assert read_access().added == [OVERLAY_NETBIRD, OVERLAY_DIRECT]

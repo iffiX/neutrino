@@ -156,6 +156,8 @@
   "code.origin_refused": "That request did not come from this panel.",
   "code.overlay_join_failed": "This box could not join the overlay: {detail}",
   "code.overlay_leave_failed": "This box could not leave the overlay: {detail}",
+  "code.overlay_kind_enabled": "{title} is on. Turn it off before taking it off the list.",
+  "code.overlay_kind_unknown": "This hub has no way in called {key}.",
   "code.overlay_not_integrated": "This hub cannot run {title} yet.",
   "code.overlay_not_supported": "There is no {title} build for this machine.",
   "code.overlay_switch_failed": "The overlays did not apply: {detail}",

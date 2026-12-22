@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from neutrino_hub.modules.frp.constants import FRP_OPENFRP, FRP_SAKURAFRP
 from neutrino_hub.modules.netbird.constants import NETBIRD_UNIT
 
 # What a machine may be reachable through from outside the building. Any of
@@ -227,3 +228,16 @@ OVERLAY_RELAY_CHANGE_STOPPED = "relay_stopped"
 # The reasons a failed check gives as `last_error`.
 OVERLAY_RELAY_CHECK_NO_ANSWER = "no answer at {address}"
 OVERLAY_RELAY_CHECK_FOREIGN = "another certificate at {address}"
+
+# The ways in this hub runs, in the order the view lists them and an upgraded
+# hub's list is derived in. A way in of a later round adds its key here.
+OVERLAY_ACCESS_KINDS = (
+    OVERLAY_NETBIRD,
+    OVERLAY_EASYTIER,
+    OVERLAY_RELAY,
+    OVERLAY_DIRECT,
+    FRP_SAKURAFRP,
+    FRP_OPENFRP,
+)
+# The ways in the person added to the Access page, in the order added.
+OVERLAY_ACCESS_CONFIG_NAME = "overlay/access.json"
