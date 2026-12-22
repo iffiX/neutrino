@@ -535,7 +535,9 @@ Aliyun's requests are RPC queries signed with HMAC-SHA1, signature version
 1.0. DNSPod's are Tencent Cloud API 3.0 posts, version `2021-03-23`, signed
 with TC3-HMAC-SHA256 over `content-type;host`. Every request carries
 `User-Agent: Neutrino/<version>` and follows the hub's own traffic through
-the proxy like any other request of the hub.
+the proxy like any other request of the hub. DDNS's Cloudflare calls and
+Cloudflare Tunnel's go through one client, `CloudflareApi` in
+`modules/cloudflare/api.py`, with one table of the codes of a refused token.
 
 A provider that refuses the credential the list, an HTTP 401 or 403, a
 Cloudflare token error, or an Aliyun or DNSPod authentication or permission
