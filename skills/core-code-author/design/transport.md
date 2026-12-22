@@ -879,7 +879,7 @@ second, is closed with nothing written.
 | --- | --- |
 | hub on Linux | `control_secret` under the transport's state directory, 32 random bytes in hex, mode 0640, owned by root with the transport's group; the panel's process writes it when it is missing, and the transport reads it at its start, exiting when it is not there yet, so its unit starts it again |
 | hub on macOS and Windows, the agent, the desktop client, and a checkout | the first line on the transport's standard input, written by the process that starts the transport as its child, which makes the secret afresh at each start |
-| the Android and iOS apps | the argument of the library's `Start(directory, secret)`, which returns the socket's path; the library's whole surface beside `Stop()`. On Android the library is bound into one `.aar` with NetBird's, as the class `io.netbird.gomobile.mobile.Mobile` with `start` and `stop`; on iOS it is `Mobile.xcframework`, with `MobileStart` and `MobileStop` |
+| the Android and iOS apps | the argument of the library's `Start(directory, secret)`, which returns the socket's path; the library's whole surface beside `Stop()`. On Android it is `transport.aar`, as the class `io.github.iffix.neutrino.gomobile.mobile.Mobile` with `start` and `stop`; on iOS it is `Mobile.xcframework`, with `MobileStart` and `MobileStop` |
 
 A peer's transport keeps `knock_time` in a state directory named at its
 start:

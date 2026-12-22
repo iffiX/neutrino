@@ -43,7 +43,7 @@ and leave this pointing at it.**
 | [coding_style/typescript.md](skills/core-code-author/coding_style/typescript.md) | Touching `hub/frontend/`: no `any`, `import type`, API types mirror the backend models. |
 | [coding_style/kotlin.md](skills/core-code-author/coding_style/kotlin.md) | Touching `client/android/`: PascalCase files, ktlint, one `Exceptions.kt`, refusals as sealed results, no `!!`. |
 | [coding_style/swift.md](skills/core-code-author/coding_style/swift.md) | Touching `client/ios/`: PascalCase files, swift-format, one `Error` enum per target, no force unwrap. |
-| [coding_style/go.md](skills/core-code-author/coding_style/go.md) | Touching `transport/` or `agent/sshserver/`: gofmt and vet, lowercase package directories, one `errors.go` per package, errors wrapped with `%w`, no panic, every goroutine owned by a context. |
+| [coding_style/go.md](skills/core-code-author/coding_style/go.md) | Touching `transport/`, `agent/sshserver/`, `client/android/engine/` or a Go program under `third_party/`: gofmt and vet, lowercase package directories, one `errors.go` per package, errors wrapped with `%w`, no panic, every goroutine owned by a context. |
 | [design/protocol.md](skills/core-code-author/design/protocol.md) | Adding or renaming any endpoint, frame, kind or code: the three ports, path rules and the verb table, refusals as `{code, params}`, every route, the channel's frames, kinds and sections, versioning by protocol number. |
 | [design/transport.md](skills/core-code-author/design/transport.md) | Touching `transport/`, the agent port, or anything a client or an App share reaches through it: the doors the first bytes pick, the member header and its per-hub magic, the knock and the handshake, the guest path of an App share, what each link holds, TCP first, the stream layer and its timings, the ways the port is reached, what the hub spends before admission and the limits on it, admission and the binding, an agent of 0.5, the local channel between each transport and its Python, and why the hub relays every stream; each design with its reason. |
 | [design/web_share.md](skills/core-code-author/design/web_share.md) | Touching `share_page/` or what an App share's visitor sees: the files and the sites, the connection and its timeouts, the app in the page, what the page keeps, and the four screens. |
@@ -57,6 +57,7 @@ and leave this pointing at it.**
 | [design/agent/modules/](skills/core-code-author/design/agent/modules/) | Touching one device module: one page per module (`terminal.md`, `remote_desktop.md`, `file_share.md`, `gitea.md`, `ollama.md`, `comfyui.md`, `containers.md`, `vscode.md`, `code_server.md`, `cloudcli.md`, `codeg.md`, `dsh.md`, `codebuddy_code.md`, `kimi_code.md`, `siyuan.md`, `hermes_webui.md`, `ayakaleaf.md`, `astrbot.md`, `codex.md`, `claude_code.md`, `opencode.md`, `grok_build.md`, `minimax_code.md`, `qoder_cli.md`, `copilot_cli.md`, `gemini_cli.md`, `pi.md`, `agy.md`), [design/agent/ai_tools.md](skills/core-code-author/design/agent/ai_tools.md) beside them for the machine's AI tools setting, and [design/agent/accounts.md](skills/core-code-author/design/agent/accounts.md) for a machine's accounts: the default account, the one module table with the accounts each module serves, `several`, `one` or `none`, and what follows each account's AI switch. |
 | [design/third_party/](skills/core-code-author/design/third_party/rule.md) | Adding a folder under `third_party/` or a platform inside one: how the folders, their platform folders and their pages are named. |
 | [design/third_party/cc_switch_headless.md](skills/core-code-author/design/third_party/cc_switch_headless.md) | Touching `third_party/cc_switch_headless/`, its build or its pin: the command the client and the agent run to point AI tools at the gateway, its commands and codes, the changes made to the desktop cc-switch's checkout, each target's build, and taking a new upstream tag. |
+| [design/third_party/netbird.md](skills/core-code-author/design/third_party/netbird.md), [tailscale.md](skills/core-code-author/design/third_party/tailscale.md), [easytier.md](skills/core-code-author/design/third_party/easytier.md) | Touching `third_party/<engine>/android/`, `client/android/engine/`, their build scripts or pins: the program the Android app runs for each virtual network, its build, and what it does; the app's side is in client.md, "The Android app's virtual network". |
 | [design/tests.md](skills/core-code-author/design/tests.md) | Writing or moving any test: the eight blocks (agent / client / hub / go / cc_switch_headless / android / ios / integration), the mirror rule, what each area pins, what a change owes. |
 | [design/visual.md](skills/core-code-author/design/visual.md) | Touching panel CSS: what the accent and the glow may mean, button tiers, frames. |
 | [design/ui_behavior.md](skills/core-code-author/design/ui_behavior.md) | Touching panel pages or components: which idiom a screen reuses, per-panel apply bars, effect timing, ask before inventing an interaction. |
@@ -147,6 +148,9 @@ third_party/          Third-party code Neutrino changes or builds into,
   cc_switch_headless/ Neutrino's driver of the desktop cc-switch, in Rust,
                       built into the pinned upstream checkout as the
                       quiet command cc-switch-headless.
+  netbird/android/    The Android app's NetBird, Tailscale and EasyTier
+  tailscale/android/  programs, each built from its pinned release and
+  easytier/android/   handed the phone's TUN device over a local socket.
 client/
   desktop/
     neutrino_client/  The client: a person's session on Linux, Windows or
@@ -156,7 +160,8 @@ client/
                       payload every package stages.
     tests/
   android/            The Android app: Gradle, Kotlin, Jetpack Compose.
-                      AGPL-3.0.
+                      AGPL-3.0. engine/ the Go module its engine
+                      programs share.
   ios/                The iOS app: XcodeGen, Swift, SwiftUI. AGPL-3.0.
 share_page/           The page an App share link opens in a visitor's
                       browser: plain JavaScript, hosted as static files.

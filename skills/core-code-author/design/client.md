@@ -1499,6 +1499,63 @@ The Android app keeps its connections when the person switches apps:
 | A share's root stays listed in the system's Files app for 60 s after its hub's channel drops, marked as reconnecting. | A root that vanishes mid-copy fails the copy. |
 | There is no setting for this. | A connection that holds is the product, not an option. |
 
+## The Android app's virtual network
+
+The Android app runs a hub's NetBird, EasyTier or Tailscale network itself,
+as the phone's one VPN. Each engine is a program of its own that the app
+starts beside it: `libnetbird.so`, `libeasytier.so` and `libtailscale.so`
+([third_party/netbird.md](third_party/netbird.md),
+[third_party/easytier.md](third_party/easytier.md),
+[third_party/tailscale.md](third_party/tailscale.md)). The app holds the VPN
+service, builds the TUN device and decides its routes; the program runs the
+network on that device.
+
+| Rule | Reason |
+| --- | --- |
+| One `VpnService` runs one network at a time, the engine the hub's line names, and the programs share one Kotlin class, `ProgramOverlayEngine`. | A phone has one VPN at a time ("The virtual network line"), and one class is one behaviour for the three engines. |
+| Each program is a process of its own, started from the app's native library directory, which the APK fills only with `useLegacyPackaging`. With it off, the directory was empty and the start failed. | Android executes an app's file only from there. An app loads one gomobile library, and the transport is the app's ([transport.md](transport.md)), so NetBird's and Tailscale's Go runtimes cannot be libraries beside it. A program's crash leaves the app and its hub channels running. |
+| The program listens on a unix socket in the app's cache, `<provider>.sock`, prints `ready`, and takes the first connection from its own user id, the app's. Lines are JSON, one per line, and a descriptor rides beside its line. | Only the app may drive the program, and a descriptor crosses only a unix socket. |
+| Each `tun_request` is built into a device with `VpnService.Builder` and its descriptor handed to the program; each socket the program opens to the outside is handed to the app, protected, and closed. | Only the VPN service may build the device and protect a socket. |
+| **Use** off sends `stop` and waits 10 s for the program to exit, then kills it. The program also exits when the socket closes, and Android kills it with the app's process. A program that exits on its own ends the line with `overlay_engine_stopped`. | A program never outlives the app, and the line says when the network went away. |
+| A key the program ends on (`overlay_key_needed`, `overlay_key_refused`) is asked of the hub once with `overlay_key`, and the program started again with it; a hub out of reach ends the line with `overlay_key_failed`. The link's Tailscale key stays on the binding when the hub's state names the tailnet without one. | The desktop client's rule ("The client's tailscaled"). |
+
+The control channel's lines:
+
+| From | Kind | Fields |
+| --- | --- | --- |
+| app | `start` | `overlay` (the hub's object for the provider), `hostname`, `version`, `sdk_int`, `host_dns` (the phone's resolvers), `config` (a manual EasyTier network's TOML) |
+| app | `tun` | `is_ok`, with the device's descriptor when it is true |
+| app | `protected` | `is_ok` |
+| app | `interfaces` | `text`, the phone's interfaces, one line each |
+| app | `host_dns` | `host_dns`, sent when the phone's resolvers change |
+| app | `renew` | none: the program asks for its device again with the shape it holds |
+| app | `stop` | none |
+| program | `tun_request` | `addresses`, `routes`, `dns_servers`, `search_domains`, `mtu` |
+| program | `protect` | none, with the socket's descriptor |
+| program | `interfaces` | none: asks for the phone's interfaces |
+| program | `status` | `phase` (`joining`, `waiting`, `on`), `address` (`address/prefix`), `peers` (the members' addresses) |
+| program | `failed` | `code`, `detail` |
+
+### The routes the VPN carries
+
+| Rule | Reason |
+| --- | --- |
+| A route inside the network's own addresses always goes into the device: the network of the phone's address, and for Tailscale all of `100.64.0.0/10`. | The hub is reached at its address on that network. |
+| Every other route a program asks for is a subnet route of the network's, and goes in while `is_overlay_routes_accepted` is on and it overlaps no network the phone is on outside the VPN at that moment. | A route onto the phone's own Wi-Fi would carry the phone's LAN into the tunnel. |
+| A subnet route that holds EasyTier's peer or console address, as the material names it, resolved once, does not go in. | EasyTier hands the app none of its sockets to protect, so its own connection to the peer would enter its own tunnel. NetBird and Tailscale hand over every socket they open to the outside. |
+| A default route, `0.0.0.0/0` or `::/0`, never goes in. | The phone's internet traffic stays on its own network. |
+| A change of the switch, or of the phone's own networks, that changes which routes pass sends the running program `renew`, and the program asks for its device again. | The choice takes effect at once, and a route skipped for an overlap comes back when the phone leaves that network. |
+| **Network** on the Settings page, above **Settings**, holds the switch `ui.overlay_routes_accepted`, saved at each press. | One switch for the three engines. |
+
+### Android 12 and later
+
+Android 12 counts each program the app starts as a phantom process of the app.
+
+| Rule | Reason |
+| --- | --- |
+| Android kills phantom processes past 32 on the whole phone (`max_phantom_processes`, unset on the API 35 emulator, so 32), and those of an app in the cached state that use much CPU. The app runs one program at a time, under its foreground service, so it is never cached. On the API 35 emulator no program was killed while the app ran. | A program killed under the app would end the network with no fault of its own. |
+| Killing the app's process took its program with it within 50 ms on the API 35 emulator, and killing the program left the app running with the line `off` and `overlay_engine_stopped`. | A program outliving the app would hold the phone's VPN device with no app to stop it. |
+
 ## The iOS app
 
 The iOS app is the client on an iPhone. Every rule this page gives for a
@@ -1511,7 +1568,7 @@ the release's unsigned `.ipa` with their own Apple ID
 | --- | --- | --- |
 | pages in the bar | **Hubs**, **Apps**, **Files**, **Terminals**, **Remote desktops** and **Settings**, in that order | the same |
 | join | scan the QR, or paste the link | the same |
-| virtual network | the line under the hub's body, with its picker and **Use** in **Configure**; the app runs NetBird or EasyTier; no `is_running_here` | no line and no virtual network part in **Configure**; the app runs no engine, and a person who wants a virtual network on the iPhone joins it with that network's own app |
+| virtual network | the line under the hub's body, with its picker and **Use** in **Configure**; the app runs NetBird, EasyTier or Tailscale ("The Android app's virtual network"); no `is_running_here` | no line and no virtual network part in **Configure**; the app runs no engine, and a person who wants a virtual network on the iPhone joins it with that network's own app |
 | the Settings page | the **Update** card under About, and the **Network** card | no **Update** card and no **Network** card |
 | an app's web entry and the hub's panel | the system browser, at the entry's forward | the in-app browser, at the entry's forward inside the app ("The in-app browser") |
 | an app's port entries | forwarded at their local ports in the foreground service | forwarded at their local ports while the app is in front, and closed with every other forward when it leaves the screen ("In the background") |

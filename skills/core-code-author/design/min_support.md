@@ -78,14 +78,17 @@ enforced by the declaration itself.
 `neutrino_transport` and `neutrino_ssh_server` are built with Go 1.27.3,
 the toolchain `packaging/build` pins, and the Android and iOS libraries with
 gomobile from `golang.org/x/mobile` at the version `transport/go.mod` pins
-([../coding_style/go.md](../coding_style/go.md)).
+([../coding_style/go.md](../coding_style/go.md)). The Android app's NetBird
+and Tailscale programs are built with the same Go and cgo against the NDK,
+and its EasyTier program with `cargo ndk`
+([third_party/rule.md](third_party/rule.md)).
 
 | Target | What sets the floor | Floor |
 | --- | --- | --- |
 | Linux, amd64, arm64 and armhf | `CGO_ENABLED=0`: the binaries are static and name no glibc; Go's own floor is a 3.2 kernel | below every package's |
 | Windows, amd64 | Go 1.27's own floor | Windows 10, below the packages' 1809 |
 | macOS, arm64 and amd64 | Go 1.27's linker writes macOS 13 as the binary's least system (`macOS = 13.0` in `cmd/link`), the oldest macOS Go 1.27 supports | macOS 13, which raises the hub's, the agent's and the client's `.pkg` from 12.3 |
-| Android | gomobile's `-androidapi`, which the build sets to 26, the app's `minSdk` | Android 8.0, the app's own |
+| Android | gomobile's `-androidapi` for the transport, and the NDK's API level for the NetBird, Tailscale and EasyTier programs; the builds set each to 26, the app's `minSdk` | Android 8.0, the app's own |
 | iOS | gomobile's `-iosversion`, which the build sets to 16.0, the app's deployment target | iOS 16, the app's own |
 
 The macOS floor follows the toolchain: a later Go that drops macOS 13 moves

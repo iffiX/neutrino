@@ -19,3 +19,6 @@ to that checkout.
 | Folder | What Neutrino ships from it | Page |
 | --- | --- | --- |
 | `third_party/cc_switch_headless/` | `cc-switch-headless`, the desktop cc-switch without its window, which points a person's AI tools at the hub's gateway | [cc_switch_headless.md](cc_switch_headless.md) |
+| `third_party/easytier/` | `libeasytier.so`, the program the Android app runs to join a hub's EasyTier network, in `android/` | [easytier.md](easytier.md) |
+| `third_party/netbird/` | `libnetbird.so`, the program the Android app runs to join a hub's NetBird network, in `android/` | [netbird.md](netbird.md) |
+| `third_party/tailscale/` | `libtailscale.so`, the program the Android app runs to join a hub's tailnet, in `android/` | [tailscale.md](tailscale.md) |

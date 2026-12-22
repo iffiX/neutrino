@@ -45,6 +45,14 @@ third_party/         Third-party code Neutrino changes or builds into, one
                      headless.rs, its tests and main.rs, which the build
                      copies into the pinned upstream checkout, and link/
                      the static Linux link. Design: third_party/cc_switch_headless.md.
+  easytier/android/  The Android app's EasyTier program, in Rust: the crate
+                     the build puts into the pinned release's workspace.
+                     Design: third_party/easytier.md.
+  netbird/android/   The Android app's NetBird program, in Go: a package the
+                     build puts into the pinned release's tree. Design:
+                     third_party/netbird.md.
+  tailscale/android/ The Android app's Tailscale program, a Go module over
+                     the pinned release. Design: third_party/tailscale.md.
 share_page/          The page an App share link opens: plain HTML and
                      JavaScript, no build step, hosted as static files.
 packaging/           Building every package, and driving a built one on a
@@ -220,8 +228,14 @@ tests pin, so one commit changes the channel for all three clients.
 ```
 client/android/      Gradle project, Kotlin and Jetpack Compose, minSdk 26
                      (Android 8), applicationId `io.github.iffix.neutrino`.
-                     Style: ../coding_style/kotlin.md. NetBird's
-                     Kotlin is in the main source set.
+                     Style: ../coding_style/kotlin.md. The virtual
+                     network engines run as programs of their own
+                     (third_party/), and the transport as the gomobile
+                     library libs/transport.aar.
+  engine/            The Go module the Go engine programs share: the
+                     control channel between the app and a program, and
+                     the program's main. Design: client.md, "The Android
+                     app's virtual network".
 client/ios/          Swift and SwiftUI, iOS 16, bundle id
                      `io.github.iffix.neutrino`. project.yml, the XcodeGen
                      spec, is the committed project; the .xcodeproj is
@@ -392,6 +406,7 @@ editing it should not need to know how the code is arranged.
 | A screen, a service kind or a platform piece of the Android app | `client/android/`, in Kotlin |
 | A page or a platform piece of the iOS app | `client/ios/`, in Swift |
 | A script that builds a core the phones compile in | `packaging/build/build_core_<core>.py` |
+| A change to how the Android app runs NetBird, EasyTier or Tailscale | `third_party/<engine>/android/`, built by `packaging/build/build_core_<engine>.py`, and `client/android/engine/` for the control channel ([client.md](client.md), "The Android app's virtual network") |
 | A change to what the client and the agent run to point AI tools at the gateway | `third_party/cc_switch_headless/`, in Rust, built by `packaging/build/build_cc_switch_headless.py` ([third_party/cc_switch_headless.md](third_party/cc_switch_headless.md)) |
 | A script that builds or checks a release target | `packaging/build/build_<target>.py`, `packaging/ci/check.py` |
 | A feature the mainland edition leaves out | its own files, every path listed in `PACKAGING_CN_LEFT_OUT_PATHS`, reached from outside only through the package's `edition.py` ([architecture.md](architecture.md)) |
