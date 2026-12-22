@@ -574,6 +574,17 @@ the row says otherwise:
 | Tailscale | `--accept-routes` at `tailscale up`, and `tailscale set --accept-routes` at a change, through `tailscale_routes`; the driver asks only when the switch or the overlapped networks moved | on Linux, one rule per overlapped network, `to <network> lookup main` at priority 5260, ahead of tailscaled's rule for its table 52 at 5270, added before the routes come and deleted after they go; on Windows and macOS, where tailscaled's route would win over the computer's own, the client runs `--accept-routes=false` while any offered route overlaps one of the computer's networks, and true again at the first poll after none does | the client never names `--exit-node`, and `--reset` clears one |
 | EasyTier | a manual network's file names `routes = []` while off, which takes the place of every route the peers offer; the daemon restarts the core when the file changes; a console's network takes what the console sets | none of the client's own: on Linux the core's routes sit at metric 65535, behind the computer's own route to the same or a wider network, and a narrower route is taken | none of the client's own: the file names no exit node, and the hub's network offers no default route |
 
+On Android the app decides for every engine in one place: each engine asks
+for its device with every route its network offers, and the VPN service
+builds the device with those that pass ("The Android app's virtual
+network").
+
+| Rule | Reason |
+| --- | --- |
+| A route inside the network's own addresses always goes in: the network of the phone's address, and for Tailscale all of `100.64.0.0/10`. Every other route is a subnet route, which goes in while the switch is on and it overlaps no network the phone is on outside the VPN, as the phone's networks that are not a VPN name their addresses. | The hub is reached at its address on its network, and a route onto the phone's own Wi-Fi would carry the phone's LAN into the tunnel. |
+| A subnet route that holds EasyTier's peer or console address, as the material names it, resolved once, does not go in. | EasyTier hands the app none of its sockets to protect, so its own connection to the peer would enter its own tunnel. NetBird and Tailscale hand over every socket they open to the outside. |
+| A change of the switch, or of the phone's own networks, that changes which routes pass sends the running program `renew`, and the program asks for its device again; the program keeps running. | Android builds a new device for every change of a VPN's routes. |
+
 ### Configure
 
 **Configure** opens the hub's dialog, in the shape of the AI page's
@@ -1536,16 +1547,7 @@ The control channel's lines:
 | program | `status` | `phase` (`joining`, `waiting`, `on`), `address` (`address/prefix`), `peers` (the members' addresses) |
 | program | `failed` | `code`, `detail` |
 
-### The routes the VPN carries
-
-| Rule | Reason |
-| --- | --- |
-| A route inside the network's own addresses always goes into the device: the network of the phone's address, and for Tailscale all of `100.64.0.0/10`. | The hub is reached at its address on that network. |
-| Every other route a program asks for is a subnet route of the network's, and goes in while `is_overlay_routes_accepted` is on and it overlaps no network the phone is on outside the VPN at that moment. | A route onto the phone's own Wi-Fi would carry the phone's LAN into the tunnel. |
-| A subnet route that holds EasyTier's peer or console address, as the material names it, resolved once, does not go in. | EasyTier hands the app none of its sockets to protect, so its own connection to the peer would enter its own tunnel. NetBird and Tailscale hand over every socket they open to the outside. |
-| A default route, `0.0.0.0/0` or `::/0`, never goes in. | The phone's internet traffic stays on its own network. |
-| A change of the switch, or of the phone's own networks, that changes which routes pass sends the running program `renew`, and the program asks for its device again. | The choice takes effect at once, and a route skipped for an overlap comes back when the phone leaves that network. |
-| **Network** on the Settings page, above **Settings**, holds the switch `ui.settings.overlay_routes`, saved at each press. | One switch for the three engines. |
+The routes the device carries follow "The subnet routes".
 
 ### Android 12 and later
 
