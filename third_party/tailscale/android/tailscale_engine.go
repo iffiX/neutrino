@@ -1,18 +1,25 @@
+//go:build android
+
 package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"path/filepath"
 	"slices"
+	"strings"
+	"sync"
 	"time"
 
+	"github.com/iffiX/neutrino/client/android/engine"
 	_ "tailscale.com/feature/androidbin"
 	_ "tailscale.com/feature/c2n"
 	_ "tailscale.com/feature/condregister/portmapper"
 	"tailscale.com/hostinfo"
 	"tailscale.com/ipn"
+	"tailscale.com/ipn/ipnauth"
 	"tailscale.com/ipn/ipnlocal"
 	"tailscale.com/ipn/store"
 	"tailscale.com/net/netmon"
@@ -25,29 +32,43 @@ import (
 	"tailscale.com/wgengine/netstack"
 )
 
+// TailscaleOverlay is what the engine reads of the hub's overlay object.
+type TailscaleOverlay struct {
+	Tailnet string `json:"tailnet"`
+	AuthKey string `json:"auth_key"`
+}
+
 // TailscaleEngine is one running node: Tailscale's local backend over the
 // userspace WireGuard engine, on the TUN device the app hands it.
 type TailscaleEngine struct {
-	channel *ControlChannel
+	channel *engine.ControlChannel
 	backend *ipnlocal.LocalBackend
 	devices *TunSwitch
 	cancel  context.CancelFunc
+	tailnet string
+
+	mu       sync.Mutex
+	isKeyed  bool
+	reported string
 }
 
 // StartTailscaleEngine builds the node from the state in stateDir and starts
-// it, logging in with the start message's key when the state has no login.
-func StartTailscaleEngine(channel *ControlChannel, stateDir string, start ControlMessage) (*TailscaleEngine, error) {
+// it on the hub's tailnet. A state holding a node of another tailnet is
+// logged out first; with no node of the hub's tailnet, the start message's
+// key logs in, and with no key the engine stops on overlay_key_needed. A key
+// Tailscale refuses stops it on overlay_key_refused.
+func StartTailscaleEngine(channel *engine.ControlChannel, stateDir string, start engine.ControlMessage) (*TailscaleEngine, error) {
+	var overlay TailscaleOverlay
+	if err := json.Unmarshal(start.Overlay, &overlay); err != nil {
+		return nil, &engine.Refusal{Code: engine.CodeJoinFailed, Detail: "the overlay object does not read"}
+	}
 	logf := logger.Logf(log.Printf)
 	hostinfo.SetPackage(HostinfoPackage)
-	if start.Hostname != "" {
-		hostinfo.SetDeviceModel(start.Hostname)
-	}
 	netns.SetAndroidProtectFunc(func(fd int) error {
 		if err := channel.Protect(fd); err != nil {
 			log.Printf("protect %d: %v", fd, err)
 			return err
 		}
-		log.Printf("protect %d: kept off the TUN device", fd)
 		return nil
 	})
 
@@ -64,7 +85,7 @@ func StartTailscaleEngine(channel *ControlChannel, stateDir string, start Contro
 	devices := NewTunSwitch()
 	facade := NewVpnFacade(channel, devices, start.HostDNS)
 	dialer := new(tsdial.Dialer)
-	engine, err := wgengine.NewUserspaceEngine(logf, wgengine.Config{
+	wireguard, err := wgengine.NewUserspaceEngine(logf, wgengine.Config{
 		Tun:            devices,
 		Router:         facade,
 		DNS:            facade,
@@ -79,8 +100,8 @@ func StartTailscaleEngine(channel *ControlChannel, stateDir string, start Contro
 	if err != nil {
 		return nil, fmt.Errorf("build the engine: %w", err)
 	}
-	system.Set(engine)
-	stack, err := netstack.Create(logf, system.Tun.Get(), engine, system.MagicSock.Get(), dialer, system.DNSManager.Get(), system.ProxyMapper())
+	system.Set(wireguard)
+	stack, err := netstack.Create(logf, system.Tun.Get(), wireguard, system.MagicSock.Get(), dialer, system.DNSManager.Get(), system.ProxyMapper())
 	if err != nil {
 		return nil, fmt.Errorf("build the netstack: %w", err)
 	}
@@ -96,7 +117,7 @@ func StartTailscaleEngine(channel *ControlChannel, stateDir string, start Contro
 	}
 	backend, err := ipnlocal.NewLocalBackend(logf, logID.Public(), system, 0)
 	if err != nil {
-		engine.Close()
+		wireguard.Close()
 		return nil, fmt.Errorf("build the backend: %w", err)
 	}
 	backend.SetVarRoot(stateDir)
@@ -104,18 +125,40 @@ func StartTailscaleEngine(channel *ControlChannel, stateDir string, start Contro
 		return nil, fmt.Errorf("start the netstack: %w", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	running := &TailscaleEngine{channel: channel, backend: backend, devices: devices, cancel: cancel}
+	running := &TailscaleEngine{
+		channel: channel,
+		backend: backend,
+		devices: devices,
+		cancel:  cancel,
+		tailnet: overlay.Tailnet,
+	}
+	if held := backend.CurrentProfile().NetworkProfile().MagicDNSName; held != "" && held != overlay.Tailnet {
+		log.Printf("tailscale: leaving the tailnet %s", held)
+		if err := backend.Logout(ctx, ipnauth.Self); err != nil {
+			log.Printf("tailscale: logout: %v", err)
+		}
+	}
 	go backend.WatchNotifications(ctx, ipn.NotifyInitialState|ipn.NotifyPeerChanges, nil, running.onNotify)
 	go running.reportEvery(ctx)
+	go running.followHostDNS(ctx, facade, system)
 
 	prefs := ipn.NewPrefs()
 	prefs.WantRunning = true
 	prefs.Hostname = start.Hostname
-	if err := backend.Start(ipn.Options{UpdatePrefs: prefs, AuthKey: start.Key}); err != nil {
+	prefs.RouteAll = false
+	prefs.CorpDNS = true
+	if err := backend.Start(ipn.Options{UpdatePrefs: prefs, AuthKey: overlay.AuthKey}); err != nil {
 		running.Close()
 		return nil, fmt.Errorf("start the backend: %w", err)
 	}
-	if backend.State() == ipn.NeedsLogin && start.Key != "" {
+	if backend.State() == ipn.NeedsLogin {
+		if overlay.AuthKey == "" {
+			running.Close()
+			return nil, &engine.Refusal{Code: engine.CodeKeyNeeded}
+		}
+		running.mu.Lock()
+		running.isKeyed = true
+		running.mu.Unlock()
 		if err := backend.StartLoginInteractive(ctx); err != nil {
 			running.Close()
 			return nil, fmt.Errorf("log in: %w", err)
@@ -132,15 +175,32 @@ func (e *TailscaleEngine) Close() {
 }
 
 func (e *TailscaleEngine) onNotify(notify *ipn.Notify) bool {
-	if notify.State == nil && notify.SelfChange == nil && notify.PeersChanged == nil &&
-		notify.PeersRemoved == nil && notify.ErrMessage == nil {
+	if notify.ErrMessage != nil {
+		e.onError(*notify.ErrMessage)
+	}
+	if notify.State == nil && notify.SelfChange == nil && notify.PeersChanged == nil && notify.PeersRemoved == nil {
 		return true
 	}
-	if notify.ErrMessage != nil {
-		e.send(ControlMessage{Kind: KindFailed, Detail: *notify.ErrMessage})
-	}
-	e.send(e.status())
+	e.report()
 	return true
+}
+
+// onError stops the engine on a key Tailscale refused while it logs in with one.
+func (e *TailscaleEngine) onError(words string) {
+	log.Printf("tailscale: %s", words)
+	e.mu.Lock()
+	isKeyed := e.isKeyed
+	e.mu.Unlock()
+	if !isKeyed || e.backend.State() != ipn.NeedsLogin {
+		return
+	}
+	lower := strings.ToLower(words)
+	for _, mark := range KeyRefusedMarks {
+		if strings.Contains(lower, mark) {
+			e.channel.End(engine.CodeKeyRefused, words)
+			return
+		}
+	}
 }
 
 func (e *TailscaleEngine) reportEvery(ctx context.Context) {
@@ -151,40 +211,61 @@ func (e *TailscaleEngine) reportEvery(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			e.send(e.status())
+			e.report()
 		}
 	}
 }
 
-func (e *TailscaleEngine) status() ControlMessage {
+func (e *TailscaleEngine) followHostDNS(ctx context.Context, facade *VpnFacade, system *tsd.System) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case servers := <-e.channel.HostDNS():
+			facade.SetHostDNS(servers)
+			if manager, ok := system.DNSManager.GetOK(); ok {
+				if err := manager.RecompileDNSConfig(); err != nil {
+					log.Printf("tailscale: the phone's resolvers: %v", err)
+				}
+			}
+		}
+	}
+}
+
+// report sends the node's phase, its IPv4 address and the online peers,
+// when they changed since the last report.
+func (e *TailscaleEngine) report() {
 	status := e.backend.Status()
-	message := ControlMessage{Kind: KindStatus, State: status.BackendState}
-	for _, address := range status.TailscaleIPs {
-		if address.Is4() {
-			message.Address = address.String()
+	if held := status.CurrentTailnet; held != nil && held.MagicDNSSuffix != "" && e.tailnet != "" && held.MagicDNSSuffix != e.tailnet {
+		log.Printf("tailscale: on the tailnet %s, not the hub's", held.MagicDNSSuffix)
+		if err := e.backend.Logout(context.Background(), ipnauth.Self); err != nil {
+			log.Printf("tailscale: logout: %v", err)
+		}
+		e.channel.End(engine.CodeKeyNeeded, "")
+		return
+	}
+	phase, address := engine.PhaseJoining, ""
+	if status.BackendState == ipn.Running.String() {
+		for _, ip := range status.TailscaleIPs {
+			if ip.Is4() {
+				phase, address = engine.PhaseOn, ip.String()+"/32"
+			}
 		}
 	}
+	var peers []string
 	for _, peer := range status.Peer {
-		entry := PeerStatus{Name: peer.HostName, IsOnline: peer.Online}
-		if len(peer.TailscaleIPs) > 0 {
-			entry.Address = peer.TailscaleIPs[0].String()
+		if peer.Online && len(peer.TailscaleIPs) > 0 {
+			peers = append(peers, peer.TailscaleIPs[0].String())
 		}
-		message.Peers = append(message.Peers, entry)
 	}
-	slices.SortFunc(message.Peers, func(a, b PeerStatus) int {
-		if a.Name < b.Name {
-			return -1
-		}
-		if a.Name > b.Name {
-			return 1
-		}
-		return 0
-	})
-	return message
-}
-
-func (e *TailscaleEngine) send(message ControlMessage) {
-	if err := e.channel.Send(message, -1); err != nil {
-		log.Printf("status: %v", err)
+	slices.Sort(peers)
+	text := phase + " " + address + " " + strings.Join(peers, ",")
+	e.mu.Lock()
+	if text == e.reported {
+		e.mu.Unlock()
+		return
 	}
+	e.reported = text
+	e.mu.Unlock()
+	e.channel.Status(phase, address, peers)
 }

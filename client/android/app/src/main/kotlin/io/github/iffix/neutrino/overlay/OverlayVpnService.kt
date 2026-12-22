@@ -4,35 +4,32 @@ import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.VpnService
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import io.github.iffix.neutrino.BuildConfig
 import io.github.iffix.neutrino.CLIENT_LOG_TAG
 import io.github.iffix.neutrino.NeutrinoApplication
-import io.github.iffix.neutrino.OVERLAY_PROVIDER_EASYTIER
-import io.github.iffix.neutrino.OVERLAY_PROVIDER_NETBIRD
+import io.github.iffix.neutrino.OVERLAY_ENGINE_PROGRAMS
+import io.github.iffix.neutrino.OVERLAY_ENGINE_SOCKET_SUFFIX
 import io.github.iffix.neutrino.OVERLAY_PROVIDER_TAILSCALE
 import io.github.iffix.neutrino.OVERLAY_SERVICE_ACTION_START
 import io.github.iffix.neutrino.OVERLAY_SERVICE_ACTION_STOP
 import io.github.iffix.neutrino.OVERLAY_SERVICE_EXTRA_BINDING
 import io.github.iffix.neutrino.OVERLAY_SERVICE_EXTRA_PROVIDER
-import io.github.iffix.neutrino.OVERLAY_TAILSCALE_PROGRAM
-import io.github.iffix.neutrino.OVERLAY_TAILSCALE_SOCKET
-import io.github.iffix.neutrino.channel.ChannelOverlay
 import io.github.iffix.neutrino.channel.ChannelResult
-import io.github.iffix.neutrino.netbird.NetbirdHostDns
-import io.github.iffix.neutrino.netbird.NetbirdOverlayEngine
-import io.github.iffix.neutrino.tailscale.TailscaleOverlayEngine
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import kotlinx.coroutines.runBlocking
 
 /**
- * The app's one VPN: hosts whichever engine the hub's material names, one network at a time.
+ * The app's one VPN: runs whichever engine program the hub's material names, one network at a time.
  * The material is read from the binding store; an intent carries only the binding and the provider.
  * Every engine's start and stop runs in order on one worker thread, and each engine gets a TUN
- * builder of its own.
+ * builder of its own. An engine that stopped on a failure frees the service for the next start.
  */
 class OverlayVpnService : VpnService() {
     @Volatile
@@ -40,6 +37,7 @@ class OverlayVpnService : VpnService() {
     private var tun: ServiceTunBuilder? = null
     private var running: Pair<String, String>? = null
     private var lastStartId = 0
+    private val main = Handler(Looper.getMainLooper())
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
@@ -75,28 +73,22 @@ class OverlayVpnService : VpnService() {
         val app = application as NeutrinoApplication
         val overlay = app.bindingStore.get(bindingId)?.overlays?.firstOrNull { it.provider == provider }
         val dir = File(noBackupFilesDir, "overlay/$provider/$bindingId")
-        val created = when (provider) {
-            OVERLAY_PROVIDER_EASYTIER -> EasyTierOverlayEngine(dir, app.deviceName)
-
-            OVERLAY_PROVIDER_NETBIRD -> NetbirdOverlayEngine(
-                dir,
-                app.deviceName,
-                BuildConfig.VERSION_NAME,
-                getSystemService(ConnectivityManager::class.java),
+        val created = OVERLAY_ENGINE_PROGRAMS[provider]?.let { program ->
+            ProgramOverlayEngine(
+                program = File(applicationInfo.nativeLibraryDir, program),
+                socket = File(cacheDir, provider + OVERLAY_ENGINE_SOCKET_SUFFIX),
+                stateDir = dir,
+                hostname = app.deviceName,
+                version = BuildConfig.VERSION_NAME,
+                connectivity = getSystemService(ConnectivityManager::class.java),
+                askKey = if (provider == OVERLAY_PROVIDER_TAILSCALE) {
+                    { askKey(app, bindingId, provider) }
+                } else {
+                    null
+                },
             )
-
-            OVERLAY_PROVIDER_TAILSCALE -> TailscaleOverlayEngine(
-                File(applicationInfo.nativeLibraryDir, OVERLAY_TAILSCALE_PROGRAM),
-                File(cacheDir, OVERLAY_TAILSCALE_SOCKET),
-                dir,
-                app.deviceName,
-                NetbirdHostDns.ofDefaultNetwork(getSystemService(ConnectivityManager::class.java)),
-            )
-
-            else -> null
         }
-        val material = overlay ?: probeOverlay(provider)
-        if (material == null || created == null) {
+        if (overlay == null || created == null) {
             app.overlays.report(
                 OverlayStatus(
                     bindingId,
@@ -113,7 +105,7 @@ class OverlayVpnService : VpnService() {
         running = bindingId to provider
         engineQueue.execute {
             created.start(
-                material,
+                overlay,
                 builder,
                 report = { phase, address, refusal ->
                     Log.i(
@@ -123,21 +115,31 @@ class OverlayVpnService : VpnService() {
                     if (engine === created) {
                         app.overlays.report(OverlayStatus(bindingId, provider, phase, address, refusal))
                     }
+                    if (phase == OverlayPhase.FAILED) main.post { release(created) }
                 },
                 onPeersChanged = { if (engine === created) app.overlays.peersChanged(bindingId, provider) },
             )
         }
     }
 
-    /**
-     * The prototype's Tailscale material in a debug build: the auth key in the probe file, read once
-     * and deleted; an empty key once the node's state holds its login.
-     */
-    private fun probeOverlay(provider: String): ChannelOverlay? {
-        if (!BuildConfig.DEBUG || provider != OVERLAY_PROVIDER_TAILSCALE) return null
-        val keyFile = File(noBackupFilesDir, TAILSCALE_PROBE_KEY_FILE)
-        val key = if (keyFile.exists()) keyFile.readText().trim().also { keyFile.delete() } else ""
-        return ChannelOverlay(provider = provider, setupKey = key)
+    /** A key the hub makes for this phone to join its network, asked on the hub's channel. */
+    private fun askKey(app: NeutrinoApplication, bindingId: String, provider: String): ChannelResult<String> =
+        runBlocking {
+            app.connections.session(bindingId)?.overlayKey(provider)
+                ?: ChannelResult.refused("hub_unreachable", "detail" to "this hub is not connected")
+        }
+
+    /** An engine that stopped on a failure leaves the service free, with nothing more to report. */
+    private fun release(stopped: OverlayEngine) {
+        if (engine !== stopped) return
+        val device = tun
+        engine = null
+        tun = null
+        running = null
+        engineQueue.execute {
+            stopped.stop()
+            device?.close()
+        }
     }
 
     private fun end() {
@@ -210,9 +212,6 @@ class OverlayVpnService : VpnService() {
 
     companion object {
         private val engineQueue: ExecutorService = Executors.newSingleThreadExecutor { Thread(it, "overlay-engine") }
-
-        /** The prototype's auth key file in a debug build. */
-        private const val TAILSCALE_PROBE_KEY_FILE = "tailscale_probe_key"
 
         /**
          * The intent that runs one hub's network.

@@ -1,4 +1,4 @@
-package main
+package engine
 
 import "errors"
 
@@ -13,6 +13,15 @@ var (
 	ErrTunRefused = errors.New("the app did not build the TUN device")
 	// ErrTimeout is an answer from the app that did not come in time.
 	ErrTimeout = errors.New("the app did not answer in time")
-	// ErrNoDescriptor is a tun message that carried no descriptor.
-	ErrNoDescriptor = errors.New("the tun message carried no descriptor")
+	// ErrLineTooLong is a control line over ControlLineLimit.
+	ErrLineTooLong = errors.New("a control line is too long")
 )
+
+// Refusal is a code of the app's refusal table, with the engine's own words,
+// that an engine stops on.
+type Refusal struct {
+	Code   string
+	Detail string
+}
+
+func (r *Refusal) Error() string { return r.Code + ": " + r.Detail }

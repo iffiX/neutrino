@@ -26,7 +26,7 @@ import kotlinx.serialization.json.putJsonObject
  */
 object PathTestReport {
     private val providers = mapOf("sakurafrp" to "SakuraFrp", "openfrp" to "OpenFrp", "chmlfrp" to "ChmlFrp")
-    private val overlayPaths = setOf("netbird", "easytier")
+    private val overlayPaths = setOf("netbird", "easytier", "tailscale")
     private val ipPaths = setOf("lan", "direct")
     private val day = DateTimeFormatter.ofPattern("yyyy-MM-dd")
     private val json = Json { prettyPrint = true }

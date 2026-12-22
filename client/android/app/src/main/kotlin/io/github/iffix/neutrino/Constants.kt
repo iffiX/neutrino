@@ -66,8 +66,11 @@ const val CLIENT_RUSTDESK_SOURCE_URL = "https://github.com/rustdesk/rustdesk/tre
  */
 const val CLIENT_RUSTDESK_PATCH_URL = "{blob}/v{version}/packaging/build/build_core_rustdesk.patch"
 
-/** The NetBird release the app's core is built from, as `build_core_netbird.py` pins it. */
+/** The NetBird release the app's engine is built from, as `build_core_netbird.py` pins it. */
 const val OVERLAY_NETBIRD_VERSION = "0.78.1"
+
+/** The Tailscale release the app's engine is built from, as the hub's `tailscale/constants.py` pins it. */
+const val OVERLAY_TAILSCALE_VERSION = "1.104.5"
 
 /**
  * The Go modules compiled into the transport library the app embeds, as `transport/go.mod` pins them, for
@@ -94,7 +97,12 @@ val CLIENT_CARRIED_CORES: List<CarriedCore> = listOf(
         "2.6.4",
         "LGPL-3.0",
         "https://github.com/EasyTier/EasyTier/tree/v2.6.4",
-        "{blob}/v{version}/packaging/build/build_core_easytier.patch",
+    ),
+    CarriedCore(
+        "Tailscale",
+        OVERLAY_TAILSCALE_VERSION,
+        "BSD-3-Clause",
+        "https://github.com/tailscale/tailscale/tree/v$OVERLAY_TAILSCALE_VERSION",
     ),
     CarriedCore(
         CLIENT_RUSTDESK_CORE,
@@ -144,8 +152,8 @@ const val CLIENT_CLOUDFLARE_SCHEME = "cf"
 /** The bytes of a binding's static private key, kept as 64 lowercase hex characters. */
 const val CLIENT_PRIVATE_KEY_BYTES = 32
 
-/** The gomobile class the transport's library is bound to, in the one `.aar` it shares with NetBird. */
-const val TRANSPORT_LIBRARY_CLASS = "io.netbird.gomobile.mobile.Mobile"
+/** The gomobile class the transport's library is bound to, in `transport.aar`. */
+const val TRANSPORT_LIBRARY_CLASS = "io.github.iffix.neutrino.gomobile.mobile.Mobile"
 
 /** The bytes of the local channel's secret, made afresh at each start and written as hex. */
 const val TRANSPORT_SECRET_BYTES = 32
@@ -246,7 +254,19 @@ const val CLIENT_REFUSAL_CODE_ADMISSION_PAUSED = "admission_paused"
 
 /** The ways a client's session reaches its hub, each worded as `ui.through.<way>`. */
 val CLIENT_REACHED_THROUGH: List<String> =
-    listOf("lan", "netbird", "easytier", "ssh_relay", "frps", "direct", "sakurafrp", "openfrp", "chmlfrp", "cloudflare")
+    listOf(
+        "lan",
+        "netbird",
+        "easytier",
+        "tailscale",
+        "ssh_relay",
+        "frps",
+        "direct",
+        "sakurafrp",
+        "openfrp",
+        "chmlfrp",
+        "cloudflare",
+    )
 
 /** The file the bindings are kept in, sealed under the Keystore's key. */
 const val CLIENT_BINDINGS_FILE_NAME = "bindings.sealed"
@@ -295,11 +315,18 @@ const val OVERLAY_PROVIDER_EASYTIER = "easytier"
 /** Tailscale's provider name in an overlay object. */
 const val OVERLAY_PROVIDER_TAILSCALE = "tailscale"
 
-/** Tailscale's engine program in the app's native library directory. */
-const val OVERLAY_TAILSCALE_PROGRAM = "libtailscale.so"
+/**
+ * Each virtual network's engine program in the app's native library directory, by its provider: the one
+ * place Android lets an app execute a file from.
+ */
+val OVERLAY_ENGINE_PROGRAMS = mapOf(
+    OVERLAY_PROVIDER_NETBIRD to "libnetbird.so",
+    OVERLAY_PROVIDER_EASYTIER to "libeasytier.so",
+    OVERLAY_PROVIDER_TAILSCALE to "libtailscale.so",
+)
 
-/** The socket Tailscale's engine listens on, in the app's cache. */
-const val OVERLAY_TAILSCALE_SOCKET = "tailscale.sock"
+/** The end of the socket an engine program listens on, in the app's cache, after the provider's name. */
+const val OVERLAY_ENGINE_SOCKET_SUFFIX = ".sock"
 
 /** EasyTier with the network named in the overlay object. */
 const val OVERLAY_EASYTIER_MODE_MANUAL = "manual"
@@ -373,7 +400,7 @@ const val CLIENT_COPIED_SHOWN_MILLIS = 1500L
 /** How long a connect's `login` stage may take: the engine's start, its login and its address. */
 const val OVERLAY_LOGIN_TIMEOUT_S = 90L
 
-/** The addresses a NetBird network gives its members, where the hub's own is looked for in its list. */
+/** The addresses a NetBird or Tailscale network gives its members, where the hub's own is looked for in its list. */
 const val OVERLAY_NETBIRD_NETWORK = "100.64.0.0/10"
 
 /** How long a disconnect waits for the engine to say it stopped. */
@@ -381,15 +408,6 @@ const val OVERLAY_STOP_TIMEOUT_S = 10L
 
 /** The name of the one manual EasyTier instance the app runs. */
 const val OVERLAY_EASYTIER_INSTANCE = "neutrino"
-
-/** How often an EasyTier engine reads its core's state. */
-const val OVERLAY_POLL_MILLIS = 1000L
-
-/** The MTU of an EasyTier TUN device. */
-const val OVERLAY_TUN_MTU = 1380
-
-/** NetBird's own management plane, for a hub that names none. */
-const val OVERLAY_NETBIRD_DEFAULT_MANAGEMENT_URL = "https://api.netbird.io:443"
 
 /** The VPN service's action that runs one hub's network. */
 const val OVERLAY_SERVICE_ACTION_START = "io.github.iffix.neutrino.overlay.START"

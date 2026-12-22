@@ -9,12 +9,12 @@ import org.junit.Test
 class GomobileTransportLibraryTest {
     @Test
     fun theLibraryIsTheClassBoundIntoNetBirdsAar() {
-        assertEquals("io.netbird.gomobile.mobile.Mobile", TRANSPORT_LIBRARY_CLASS)
+        assertEquals("io.github.iffix.neutrino.gomobile.mobile.Mobile", TRANSPORT_LIBRARY_CLASS)
     }
 
     @Test(expected = TransportMissingException::class)
     fun aBuildWithoutTheLibrarySaysSoAtTheStart() {
-        GomobileTransportLibrary("io.netbird.gomobile.mobile.Missing").start("/data", "aa".repeat(32))
+        GomobileTransportLibrary("io.github.iffix.neutrino.gomobile.mobile.Missing").start("/data", "aa".repeat(32))
     }
 
     @Test
@@ -29,7 +29,7 @@ class GomobileTransportLibraryTest {
 
     @Test
     fun stoppingAMissingLibraryDoesNothing() {
-        GomobileTransportLibrary("io.netbird.gomobile.mobile.Missing").stop()
+        GomobileTransportLibrary("io.github.iffix.neutrino.gomobile.mobile.Missing").stop()
     }
 
     /** Stands in for the bound class: static `start` and `stop`. */

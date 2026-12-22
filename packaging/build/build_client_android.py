@@ -3,11 +3,12 @@
     python3 packaging/build/build_client_android.py --variant debug --output-dir dist/
 
 Runs on: Linux or macOS with JDK 17 and the Android SDK, ``ANDROID_HOME``
-naming it. The NetBird, EasyTier and RustDesk cores come from the cores
-cache, or are built when it does not have them, which needs what
-``build_core_netbird.py``, ``build_core_easytier.py`` and
-``build_core_rustdesk.py`` name. The app has one edition and takes no
-``--edition``; ``--release-sites`` stamps every release site into it as
+naming it. The transport library, the NetBird, Tailscale and EasyTier
+programs and the RustDesk core come from the cores cache, or are built when
+it does not have them, which needs what ``build_core_transport.py``,
+``build_core_netbird.py``, ``build_core_tailscale.py``,
+``build_core_easytier.py`` and ``build_core_rustdesk.py`` name. The app has
+one edition and takes no ``--edition``; ``--release-sites`` stamps every release site into it as
 ``BuildConfig.RELEASE_SITES``, as a tag's build does.
 
 Then ``gradlew assembleDebug`` or ``assembleRelease`` runs in
@@ -18,12 +19,13 @@ otherwise. The arm64-v8a apk is written as
 ``neutrino-client-<version>-android.apk``, the one published, and the x86_64
 apk beside it as ``neutrino-client-<version>-android-x86_64.apk``, the one an
 emulator runs. ``--cache-key`` prints the one name the cores are cached
-under in CI and builds nothing.
+under in CI, a digest of every core's own cache name, and builds nothing.
 
 Not pure: runs the core builds and Gradle, writes the apks.
 """
 
 import argparse
+import hashlib
 import os
 import shutil
 import subprocess
@@ -34,15 +36,23 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "packaging"))
 from shared import edition_build  # noqa: E402
 from shared import release_sites  # noqa: E402
+
 BUILD_DIR = Path(__file__).resolve().parent
 ANDROID_DIR = REPO_ROOT / "client" / "android"
 
-# The scripts that put each core into the app, in the order they run.
+# The scripts that put each core into the app, each with what it is run
+# with, in the order they run.
 CORE_SCRIPTS = (
-    "build_core_netbird.py",
-    "build_core_easytier.py",
-    "build_core_rustdesk.py",
+    ("build_core_transport.py", ("--platform", "android")),
+    ("build_core_netbird.py", ()),
+    ("build_core_tailscale.py", ()),
+    ("build_core_easytier.py", ()),
+    ("build_core_rustdesk.py", ()),
 )
+
+# How many hex digits of the digest of every core's cache name the one
+# cache name keeps.
+CACHE_DIGEST_LENGTH = 16
 
 # The four variables the Gradle build signs a release with.
 SIGNING_VARIABLES = (
@@ -80,13 +90,19 @@ def main() -> int:
     arguments = parser.parse_args()
     release_sites.name_release_sites(arguments.has_release_sites)
     if arguments.cache_key:
-        keys = [_run_core(script, "--cache-key") for script in CORE_SCRIPTS]
-        print("cores-" + "-".join(" ".join(keys).split()))
+        keys = [
+            _run_core(script, *options, "--cache-key")
+            for script, options in CORE_SCRIPTS
+        ]
+        names = " ".join(" ".join(keys).split())
+        print(
+            "cores-" + hashlib.sha256(names.encode()).hexdigest()[:CACHE_DIGEST_LENGTH]
+        )
         return 0
     _check_tools()
 
-    for script in CORE_SCRIPTS:
-        _run_core(script)
+    for script, options in CORE_SCRIPTS:
+        _run_core(script, *options)
     signing = [name for name in SIGNING_VARIABLES if os.environ.get(name)]
     if arguments.variant == "release" and len(signing) != len(SIGNING_VARIABLES):
         print("the four signing variables are not all set; the release is unsigned")
@@ -139,9 +155,8 @@ def _run_core(script: str, *arguments: str) -> str:
         SystemExit: When it fails.
     """
     command = [sys.executable, str(BUILD_DIR / script), *arguments]
-    result = subprocess.run(
-        command, capture_output=bool(arguments), text=True, check=False
-    )
+    is_question = "--cache-key" in arguments
+    result = subprocess.run(command, capture_output=is_question, text=True, check=False)
     if result.returncode != 0:
         raise SystemExit(f"{script} exited {result.returncode}")
     return (result.stdout or "").strip()

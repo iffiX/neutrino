@@ -748,8 +748,9 @@ jobs:
 
       - uses: android-actions/setup-android@v4
 
-      # The NetBird, EasyTier and RustDesk libraries the app carries, kept under the
-      # name the cores cache gives them: the core, its pinned commit, the ABI.
+      # The transport library, the NetBird, Tailscale and EasyTier programs and
+      # the RustDesk library the app carries, kept under a digest of the names
+      # the cores cache gives them: the core, its pinned commit, the ABI.
       - name: Name the cores
         id: cores_key
         run: echo "key=$(python3 packaging/build/build_client_android.py --cache-key)" >> "$GITHUB_OUTPUT"

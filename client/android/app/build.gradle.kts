@@ -225,7 +225,7 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
-    implementation(files("libs/netbird.aar"))
+    implementation(files("libs/transport.aar"))
     implementation(libs.zxing.core)
     implementation(libs.smbj)
     implementation(libs.camerax.camera2)

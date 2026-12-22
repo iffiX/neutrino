@@ -1,4 +1,4 @@
-package io.github.iffix.neutrino.netbird
+package io.github.iffix.neutrino.overlay
 
 import android.net.ConnectivityManager
 import android.net.LinkProperties
@@ -6,10 +6,10 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import java.net.InetAddress
 
-/** The phone's own DNS servers, which NetBird's resolver asks for every name outside its zones. */
-object NetbirdHostDns {
+/** The phone's own DNS servers, which an engine's resolver asks for every name outside its network. */
+object OverlayHostDns {
     /**
-     * The servers handed to NetBird's core.
+     * The servers handed to an engine.
      *
      * @param servers A network's DNS servers, in its order.
      * @return Each server's address once, the link-local ones dropped while another is there.

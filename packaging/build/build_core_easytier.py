@@ -1,28 +1,31 @@
-"""EasyTier's Android libraries, built from their pinned source for the phone app.
+"""EasyTier's engine program for the phone app, built from its pinned source.
 
     python3 packaging/build/build_core_easytier.py
 
 Runs on: Linux on x86-64, or any host that names its own ``PROTOC``. With the
-libraries already in the cores cache it needs nothing else; building them
-needs rustup, ``cargo-ndk``, ``patch``, ``ANDROID_NDK_HOME``, and a host
-libclang for bindgen: the system's, or the directory ``LIBCLANG_PATH`` names.
+programs already in the cores cache it needs nothing else; building them
+needs rustup, ``cargo-ndk``, ``ANDROID_NDK_HOME``, and a host libclang for
+bindgen: the system's, or the directory ``LIBCLANG_PATH`` names.
 ``protoc`` is the pinned release below unless ``PROTOC`` names one. The
 toolchain is the one upstream's ``rust-toolchain.toml`` names; its two Android
 targets are added when missing.
 
-EasyTier publishes no library for phones, so the app carries its
-``easytier-android-jni`` binding compiled here with ``cargo ndk``, for the two
-machines the app ships (arm64-v8a for phones, x86_64 for the emulator). The
-source archive is checked against its SHA-256 and the commit its header names
-before anything is built. ``build_core_easytier.patch`` beside this file is
-then applied: it links the C interface (``easytier-ffi``) into the JNI
-library, so the app loads one library, and adds the calls that start and stop
-a console's web client. A built library that is too small or does not define
-every symbol the app calls fails the build, checked with the NDK's
-``llvm-nm``. Each machine's library is cached under
-``~/.cache/neutrino/cores/easytier-<commit>-<abi>-<recipe>/``, the recipe
-being the digest of this file and the patch, and copied to
-``client/android/app/src/main/jniLibs/<abi>/libeasytier_android_jni.so``.
+EasyTier publishes no client for phones that runs outside its own app, so
+the app carries one compiled here: ``third_party/easytier/android/``, a Rust
+program over the pinned release's ``easytier`` crate, which takes the TUN
+device the app hands it over a unix socket and reads the core's networks
+itself. The source archive is checked against its SHA-256 and the commit its
+header names before anything is built; the program's crate is then put into
+the tree as the workspace member ``easytier-contrib/neutrino-easytier``, so
+it resolves against EasyTier's own lock file, its tests run on the host,
+and ``cargo ndk`` builds it for the two machines the app ships (arm64-v8a
+for phones, x86_64 for the emulator), loadable on phones with 16 KB pages.
+Android lets an app execute a file only from its native library directory,
+so the program is named ``libeasytier.so`` and lands in
+``client/android/app/src/main/jniLibs/<abi>/``. A built program that is
+too small to hold the core fails the build. Each machine's program is cached
+under ``~/.cache/neutrino/cores/easytier-<commit>-<abi>-<recipe>/``, the
+recipe being the digest of this file and the program's crate.
 ``--cache-key`` prints the cache names and builds nothing.
 
 Not pure: downloads, unpacks and compiles.
@@ -66,43 +69,28 @@ EASYTIER_MOBILE_PROTOC_SHA256 = (
 )
 
 # --- the build ---
-# The two crates built, the machines built for as cargo-ndk names them with
-# the Rust targets behind them, and the Android API the libraries link
-# against.
-EASYTIER_MOBILE_CRATE = "easytier-android-jni"
+# The program's crate, where it sits in the tree, the machines built for as
+# cargo-ndk names them with the Rust targets behind them, and the Android API
+# the program links against.
+EASYTIER_MOBILE_PROGRAM_DIR = REPO_ROOT / "third_party" / "easytier" / "android"
+EASYTIER_MOBILE_MEMBER = "easytier-contrib/neutrino-easytier"
+EASYTIER_MOBILE_CRATE = "neutrino-easytier"
 EASYTIER_MOBILE_ABIS = {
     "arm64-v8a": "aarch64-linux-android",
     "x86_64": "x86_64-linux-android",
 }
 EASYTIER_MOBILE_ANDROID_API = "26"
-EASYTIER_MOBILE_LIBRARY = "libeasytier_android_jni.so"
-EASYTIER_MOBILE_PATCH = Path(__file__).resolve().parent / "build_core_easytier.patch"
-# What a built library must define: every JNI entry point the app calls, and
-# the C interface the patch links in; and the size below which it cannot hold
-# the C interface.
-EASYTIER_MOBILE_SYMBOLS = (
-    "Java_com_easytier_jni_EasyTierJNI_collectNetworkInfos",
-    "Java_com_easytier_jni_EasyTierJNI_getLastError",
-    "Java_com_easytier_jni_EasyTierJNI_isWebClientConnected",
-    "Java_com_easytier_jni_EasyTierJNI_parseConfig",
-    "Java_com_easytier_jni_EasyTierJNI_retainNetworkInstance",
-    "Java_com_easytier_jni_EasyTierJNI_runNetworkInstance",
-    "Java_com_easytier_jni_EasyTierJNI_runWebClient",
-    "Java_com_easytier_jni_EasyTierJNI_setTunFd",
-    "Java_com_easytier_jni_EasyTierJNI_stopWebClient",
-    "collect_network_infos",
-    "get_error_msg",
-    "is_web_client_connected",
-    "parse_config",
-    "retain_network_instance",
-    "run_network_instance",
-    "run_web_client",
-    "set_tun_fd",
-    "stop_web_client",
-)
+EASYTIER_MOBILE_PROGRAM = "libeasytier.so"
+# The linker flag that lets the program load on phones with 16 KB pages.
+EASYTIER_MOBILE_PAGE_FLAGS = "-C link-arg=-Wl,-z,max-page-size=16384"
+# The variable that replaces upstream's host linker flags for the tests.
+EASYTIER_MOBILE_HOST_RUSTFLAGS = "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS"
+# The size below which a program cannot hold the core.
 EASYTIER_MOBILE_MIN_BYTES = 12 * 1024 * 1024
 EASYTIER_MOBILE_RECIPE = cores_cache.recipe(
-    Path(__file__).resolve(), EASYTIER_MOBILE_PATCH
+    Path(__file__).resolve(),
+    EASYTIER_MOBILE_PROGRAM_DIR / "Cargo.toml",
+    *sorted((EASYTIER_MOBILE_PROGRAM_DIR / "src").glob("*.rs")),
 )
 EASYTIER_MOBILE_OUTPUT = (
     REPO_ROOT / "client" / "android" / "app" / "src" / "main" / "jniLibs"
@@ -141,7 +129,6 @@ def fetch_source(work_dir: Path) -> Path:
         if root.exists():
             shutil.rmtree(root)
         tar.extractall(work_dir, filter="fully_trusted")
-    _run(["patch", "-p1", "--input", str(EASYTIER_MOBILE_PATCH)], root)
     return root
 
 
@@ -180,19 +167,37 @@ def fetch_protoc(work_dir: Path) -> str:
 
 
 def build(source: Path, output: Path, protoc: str) -> None:
-    """Compile both crates for every machine and copy the libraries out.
+    """Put the program's crate into the tree, test it, and build it for every machine.
 
     Args:
         source: The unpacked tree.
-        output: The ``jniLibs`` directory to fill, one directory per ABI.
+        output: The ``jniLibs``-shaped directory to fill, one directory per ABI.
         protoc: The protobuf compiler's path.
 
     Raises:
-        SystemExit: When a build fails.
+        SystemExit: When a step fails.
     """
+    member = source / EASYTIER_MOBILE_MEMBER
+    if member.exists():
+        shutil.rmtree(member)
+    shutil.copytree(EASYTIER_MOBILE_PROGRAM_DIR, member)
+    workspace = source / "Cargo.toml"
+    text = workspace.read_text(encoding="utf-8")
+    if f'"{EASYTIER_MOBILE_MEMBER}"' not in text:
+        text = text.replace(
+            "members = [", f'members = [\n    "{EASYTIER_MOBILE_MEMBER}",', 1
+        )
+        workspace.write_text(text, encoding="utf-8")
     target_dir = source.parent / "target"
     environment = dict(os.environ, PROTOC=protoc, CARGO_TARGET_DIR=str(target_dir))
+    for target in EASYTIER_MOBILE_ABIS.values():
+        variable = f"CARGO_TARGET_{target.upper().replace('-', '_')}_RUSTFLAGS"
+        environment[variable] = EASYTIER_MOBILE_PAGE_FLAGS
     _run(["rustup", "target", "add", *EASYTIER_MOBILE_ABIS.values()], source)
+    # Upstream links its own host builds with mold; the tests link with the
+    # lld the toolchain carries.
+    host = dict(environment, **{EASYTIER_MOBILE_HOST_RUSTFLAGS: "-C link-arg=-fuse-ld=lld"})
+    _run(["cargo", "test", "-p", EASYTIER_MOBILE_CRATE], source, host)
     command = ["cargo", "ndk"]
     for abi in EASYTIER_MOBILE_ABIS:
         command += ["-t", abi]
@@ -203,55 +208,23 @@ def build(source: Path, output: Path, protoc: str) -> None:
         destination = output / abi
         destination.mkdir(parents=True, exist_ok=True)
         shutil.copy2(
-            target_dir / target / "release" / EASYTIER_MOBILE_LIBRARY, destination
+            target_dir / target / "release" / EASYTIER_MOBILE_CRATE,
+            destination / EASYTIER_MOBILE_PROGRAM,
         )
 
 
-def check_library(library: Path) -> None:
-    """Refuse a built library that lacks what the app calls.
+def check_program(program: Path) -> None:
+    """Refuse a built program too small to hold the core.
 
     Args:
-        library: The built ``.so``.
+        program: The built program.
 
     Raises:
-        SystemExit: When it is smaller than the floor, or does not define
-            every symbol of ``EASYTIER_MOBILE_SYMBOLS``.
+        SystemExit: When it is smaller than the floor.
     """
-    size = library.stat().st_size
+    size = program.stat().st_size
     if size < EASYTIER_MOBILE_MIN_BYTES:
-        raise SystemExit(f"{library} is {size} bytes, below the floor")
-    listed = subprocess.run(
-        [
-            str(_llvm_nm()),
-            "--dynamic",
-            "--defined-only",
-            "--format=just-symbols",
-            str(library),
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if listed.returncode != 0:
-        raise SystemExit(f"llvm-nm exited {listed.returncode} on {library}")
-    missing = sorted(set(EASYTIER_MOBILE_SYMBOLS) - set(listed.stdout.split()))
-    if missing:
-        raise SystemExit(f"{library} does not define {', '.join(missing)}")
-
-
-def _llvm_nm() -> Path:
-    """The NDK's ``llvm-nm``.
-
-    Returns:
-        Its path.
-
-    Raises:
-        SystemExit: When the NDK holds none.
-    """
-    prebuilt = Path(os.environ["ANDROID_NDK_HOME"]) / "toolchains" / "llvm" / "prebuilt"
-    for tool in sorted(prebuilt.glob("*/bin/llvm-nm")):
-        return tool
-    raise SystemExit(f"no llvm-nm under {prebuilt}")
+        raise SystemExit(f"{program} is {size} bytes, below the floor")
 
 
 def _run(command: list, cwd: Path, environment: "dict | None" = None) -> None:
@@ -263,7 +236,7 @@ def _run(command: list, cwd: Path, environment: "dict | None" = None) -> None:
 
 
 def main() -> int:
-    """Build the libraries, or take them from the cache, and copy them into the app.
+    """Build the programs, or take them from the cache, and copy them into the app.
 
     Returns:
         The process exit status.
@@ -308,7 +281,7 @@ def main() -> int:
             built = Path(scratch) / "built"
             build(source, built, fetch_protoc(work_dir))
             for abi in EASYTIER_MOBILE_ABIS:
-                check_library(built / abi / EASYTIER_MOBILE_LIBRARY)
+                check_program(built / abi / EASYTIER_MOBILE_PROGRAM)
             for abi, directory in cached.items():
                 cores_cache.store(built / abi, directory)
         print(
@@ -329,7 +302,7 @@ def _check_tools() -> None:
     Raises:
         SystemExit: When a tool or ``ANDROID_NDK_HOME`` is missing.
     """
-    for tool in ("rustup", "cargo", "cargo-ndk", "patch"):
+    for tool in ("rustup", "cargo", "cargo-ndk"):
         if shutil.which(tool) is None:
             raise SystemExit(
                 f"{tool} is needed to build EasyTier and is not on the path"

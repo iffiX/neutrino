@@ -1,0 +1,23 @@
+# EasyTier's engine program for the Neutrino Android app. The build puts this
+# crate into the pinned EasyTier tree as the workspace member
+# easytier-contrib/neutrino-easytier, so it resolves against EasyTier's own
+# lock file. EasyTier itself is a dependency on Android alone, so the
+# program's tests run on the host without building it.
+[package]
+name = "neutrino-easytier"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+
+[[bin]]
+name = "neutrino-easytier"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(target_os = "android")'.dependencies]
+easytier = { path = "../../easytier" }
+tokio = { version = "1", features = ["rt-multi-thread", "time"] }

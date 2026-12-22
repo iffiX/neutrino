@@ -29,6 +29,9 @@ enum class ChannelPath(val wireName: String, val rank: Int) {
     /** The hub's address on its EasyTier network. */
     EASYTIER("easytier", 3),
 
+    /** The hub's address on its tailnet. */
+    TAILSCALE("tailscale", 3),
+
     /** The own frp server's address the hub's state names. */
     FRPS("frps", 4),
 
@@ -85,7 +88,7 @@ enum class ChannelPath(val wireName: String, val rank: Int) {
         /**
          * The path of a virtual network's engine.
          *
-         * @param provider `netbird` or `easytier`.
+         * @param provider `netbird`, `easytier` or `tailscale`.
          * @return The engine's path; `direct` for an engine with no path of its own.
          */
         fun ofEngine(provider: String): ChannelPath = entries.firstOrNull { it.wireName == provider } ?: DIRECT

@@ -45,7 +45,10 @@ object ChannelFrames {
     /** Ends a kept shell. */
     const val STOP_SESSION = "stop_session"
 
-    /** The answer to a `service`, `persist` or `stop_session`. */
+    /** A question for a key of this phone's own to join one of the hub's overlays. */
+    const val OVERLAY_KEY = "overlay_key"
+
+    /** The answer to a `service`, `persist`, `stop_session` or `overlay_key`. */
     const val REPLY = "reply"
 
     /**
@@ -144,6 +147,19 @@ object ChannelFrames {
         put("type", STOP_SESSION)
         put("request", request)
         put("session_id", sessionId)
+    }
+
+    /**
+     * Asks the hub for a key of this phone's own to join one of its overlays.
+     *
+     * @param request This phone's mark of the question.
+     * @param provider The overlay, `tailscale`.
+     * @return The frame.
+     */
+    fun overlayKey(request: String, provider: String): JsonObject = buildJsonObject {
+        put("type", OVERLAY_KEY)
+        put("request", request)
+        put("provider", provider)
     }
 
     /**

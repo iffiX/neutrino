@@ -3,9 +3,9 @@ one static binary per target with the version stamped, and the gomobile pin
 read off ``transport/go.mod``.
 
 ``build_transport.py`` and ``build_ssh_server.py`` call :func:`build_program`
-for one module each; ``build_core_transport.py`` and ``build_core_netbird.py``
-call :func:`gomobile_version` and :func:`install_gomobile` for the phones'
-libraries.
+for one module each; ``build_core_transport.py`` calls
+:func:`gomobile_version` and :func:`install_gomobile` for the phones'
+library.
 
 Not pure: runs the Go toolchain and reads the tree.
 """

@@ -141,8 +141,9 @@ jobs:
 
       - uses: android-actions/setup-android@v4
 
-      # The NetBird, EasyTier and RustDesk libraries the app carries, kept under the
-      # name the cores cache gives them: the core, its pinned commit, the ABI.
+      # The transport library, the NetBird, Tailscale and EasyTier programs and
+      # the RustDesk library the app carries, kept under a digest of the names
+      # the cores cache gives them: the core, its pinned commit, the ABI.
       - name: Name the cores
         id: cores_key
         run: echo "key=$(python3 packaging/build/build_client_android.py --cache-key)" >> "$GITHUB_OUTPUT"
@@ -178,7 +179,9 @@ jobs:
 
       - name: Put the cores into the app
         run: |
+          python3 packaging/build/build_core_transport.py --platform android
           python3 packaging/build/build_core_netbird.py
+          python3 packaging/build/build_core_tailscale.py
           python3 packaging/build/build_core_easytier.py
           python3 packaging/build/build_core_rustdesk.py
 
@@ -434,8 +437,8 @@ jobs:
           $found | Format-List RuleName, Severity, Line, Message
           if ($found) { throw "PSScriptAnalyzer found $(@($found).Count) issues" }
 
-  # The Go block: the transport, and the agent's SSH server where the tree
-  # holds it. gofmt and go vet are the gate, staticcheck runs beside them
+  # The Go block: the transport, the agent's SSH server where the tree
+  # holds it, the Android engines' control channel and the Tailscale program. gofmt and go vet are the gate, staticcheck runs beside them
   # with no findings, and the tests run with the race detector. The
   # toolchain is PACKAGING_GO_VERSION in packaging/shared/constants.py.
   go:
@@ -450,10 +453,11 @@ jobs:
           cache-dependency-path: |
             transport/go.sum
             agent/sshserver/go.sum
+            third_party/tailscale/android/go.sum
 
       - name: gofmt
         run: |
-          unformatted="$(gofmt -l transport agent/sshserver 2>/dev/null)"
+          unformatted="$(gofmt -l transport agent/sshserver client/android/engine third_party/tailscale/android third_party/netbird/android 2>/dev/null)"
           if [ -n "${unformatted}" ]; then echo "${unformatted}"; exit 1; fi
 
       - name: transport
@@ -470,6 +474,24 @@ jobs:
         run: |
           go mod tidy -diff
           go vet ./...
+          go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+          go test -race ./...
+
+      - name: android engine control channel
+        working-directory: client/android/engine
+        run: |
+          go mod tidy -diff
+          go vet ./...
+          GOOS=android GOARCH=arm64 CGO_ENABLED=0 go vet ./...
+          go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+          go test -race ./...
+
+      - name: android tailscale program
+        working-directory: third_party/tailscale/android
+        run: |
+          go mod tidy -diff
+          go vet ./...
+          GOOS=android GOARCH=arm64 CGO_ENABLED=0 go vet ./...
           go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
           go test -race ./...
 

@@ -14,12 +14,15 @@ so the program is named ``libtailscale.so`` and lands in
 ``client/android/app/src/main/jniLibs/<abi>/``, one per machine the app
 ships (arm64-v8a for phones, x86_64 for the emulator). It is built with cgo
 against the NDK: Go links an android/amd64 program only that way, and both
-machines are built alike. The source archive is checked against its SHA-256
-and the commit its header names, and the program's module takes the
-unpacked tree by a ``replace``. The result is cached under
-``~/.cache/neutrino/cores/tailscale-<commit>-<abi>-<recipe>/``, the recipe
-being the digest of this file and the program's sources. ``--cache-key``
-prints those names and builds nothing.
+machines are built alike. The release is the one
+``neutrino_hub.modules.tailscale.constants`` pins for the hub and the
+desktop client; its source archive is checked against its SHA-256, and the
+program's module takes the unpacked tree and the shared engine module
+(``client/android/engine/``) by a ``replace``. The program's own tests run
+on the host first. Each machine's program is cached under
+``~/.cache/neutrino/cores/tailscale-<version>-<abi>-<recipe>/``, the recipe
+being the digest of this file, the program's sources and the engine
+module's. ``--cache-key`` prints those names and builds nothing.
 
 Not pure: downloads, unpacks and compiles.
 """
@@ -37,23 +40,20 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "packaging"))
+sys.path.insert(0, str(REPO_ROOT / "hub"))
 from shared import cores_cache  # noqa: E402
 from shared import download  # noqa: E402
 from shared import go_build  # noqa: E402
-
-# --- the pinned source ---
-TAILSCALE_MOBILE_VERSION = "1.104.5"
-TAILSCALE_MOBILE_COMMIT = "73a48057aaf5f60e4f770b398e9b7af576b01dbe"  # scan: allow
-TAILSCALE_MOBILE_ARCHIVE_URL = (
-    "https://github.com/tailscale/tailscale/archive/refs/tags/v1.104.5.tar.gz"
-)
-TAILSCALE_MOBILE_ARCHIVE_SHA256 = (
-    "0704fa4ce8624463ce421f45f0d20ae8d710b9ee7354eaa1f4a772e9a3cd4ded"  # scan: allow
+from neutrino_hub.modules.tailscale.constants import (  # noqa: E402
+    TAILSCALE_SOURCE_SHA256,
+    TAILSCALE_SOURCE_URL,
+    TAILSCALE_VERSION,
 )
 
-# --- the build ---
 TAILSCALE_MOBILE_PROGRAM_DIR = REPO_ROOT / "third_party" / "tailscale" / "android"
 TAILSCALE_MOBILE_MODULE = "tailscale.com"
+ENGINE_MODULE_PATH = "github.com/iffiX/neutrino/client/android/engine"
+ENGINE_MODULE_DIR = REPO_ROOT / "client" / "android" / "engine"
 # Each ABI the app ships, with its GOARCH and the NDK's compiler prefix.
 TAILSCALE_MOBILE_ABIS = {
     "arm64-v8a": ("arm64", "aarch64-linux-android"),
@@ -64,8 +64,8 @@ TAILSCALE_MOBILE_PROGRAM = "libtailscale.so"
 # The program loads on phones with 16 KB pages.
 TAILSCALE_MOBILE_LDFLAGS = (
     "-s -w -extldflags=-Wl,-z,max-page-size=16384"
-    f" -X tailscale.com/version.longStamp={TAILSCALE_MOBILE_VERSION}"
-    f" -X tailscale.com/version.shortStamp={TAILSCALE_MOBILE_VERSION}"
+    f" -X tailscale.com/version.longStamp={TAILSCALE_VERSION}"
+    f" -X tailscale.com/version.shortStamp={TAILSCALE_VERSION}"
 )
 TAILSCALE_MOBILE_RECIPE = cores_cache.recipe(
     Path(__file__).resolve(),
@@ -74,6 +74,8 @@ TAILSCALE_MOBILE_RECIPE = cores_cache.recipe(
         for path in TAILSCALE_MOBILE_PROGRAM_DIR.iterdir()
         if path.suffix == ".go" or path.name in ("go.mod", "go.sum")
     ),
+    *sorted(ENGINE_MODULE_DIR.glob("*.go")),
+    ENGINE_MODULE_DIR / "go.mod",
 )
 TAILSCALE_MOBILE_OUTPUT = (
     REPO_ROOT / "client" / "android" / "app" / "src" / "main" / "jniLibs"
@@ -81,7 +83,8 @@ TAILSCALE_MOBILE_OUTPUT = (
 
 
 def fetch_source(work_dir: Path) -> Path:
-    """Download the pinned archive, check it, and unpack it.
+    """Download the release ``neutrino_hub.modules.tailscale.constants`` pins,
+    check it, and unpack it.
 
     Args:
         work_dir: Where the archive and the tree go.
@@ -95,21 +98,15 @@ def fetch_source(work_dir: Path) -> Path:
             timeout.
     """
     archive = work_dir / "tailscale.tar.gz"
+    url = TAILSCALE_SOURCE_URL.format(version=TAILSCALE_VERSION)
     if not archive.exists():
-        print(f"downloading {TAILSCALE_MOBILE_ARCHIVE_URL}")
-        archive.write_bytes(
-            download.read_url(
-                TAILSCALE_MOBILE_ARCHIVE_URL, timeout=600, what=archive.name
-            )
-        )
+        print(f"downloading {url}")
+        archive.write_bytes(download.read_url(url, timeout=600, what=archive.name))
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    if digest != TAILSCALE_MOBILE_ARCHIVE_SHA256:
+    if digest != TAILSCALE_SOURCE_SHA256:
         archive.unlink()
         raise SystemExit(f"tailscale archive sha256 {digest} is not the pinned one")
     with tarfile.open(archive) as tar:
-        commit = tar.pax_headers.get("comment", "")
-        if commit != TAILSCALE_MOBILE_COMMIT:
-            raise SystemExit(f"tailscale archive names commit {commit!r}")
         root = work_dir / tar.getmembers()[0].name.split("/")[0]
         if not root.exists():
             tar.extractall(work_dir, filter="data")
@@ -136,8 +133,14 @@ def build(source: Path, work_dir: Path, output: Path) -> None:
         "mod",
         "edit",
         f"-replace={TAILSCALE_MOBILE_MODULE}={source}",
+        f"-replace={ENGINE_MODULE_PATH}={ENGINE_MODULE_DIR}",
     ]
     subprocess.run(edit, cwd=module, env=environment, check=True)
+    tested = subprocess.run(
+        [program, "test", "."], cwd=module, env=environment, check=False
+    )
+    if tested.returncode != 0:
+        raise SystemExit(f"the program's tests exited {tested.returncode}")
     for abi, (goarch, prefix) in TAILSCALE_MOBILE_ABIS.items():
         destination = output / abi / TAILSCALE_MOBILE_PROGRAM
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -190,7 +193,7 @@ def main() -> int:
     arguments = parser.parse_args()
     caches = {
         abi: cores_cache.cache_dir(
-            "tailscale", TAILSCALE_MOBILE_COMMIT, abi, TAILSCALE_MOBILE_RECIPE
+            "tailscale", TAILSCALE_VERSION, abi, TAILSCALE_MOBILE_RECIPE
         )
         for abi in TAILSCALE_MOBILE_ABIS
     }
@@ -208,11 +211,10 @@ def main() -> int:
             for abi, cached in caches.items():
                 cores_cache.store(built / abi, cached)
         print(
-            f"tailscale {TAILSCALE_MOBILE_VERSION} ({TAILSCALE_MOBILE_COMMIT[:12]}) "
-            f"built in {time.monotonic() - started:.0f}s"
+            f"tailscale {TAILSCALE_VERSION} built in {time.monotonic() - started:.0f}s"
         )
     else:
-        print(f"tailscale {TAILSCALE_MOBILE_VERSION} from the cache")
+        print(f"tailscale {TAILSCALE_VERSION} from the cache")
     for abi, cached in caches.items():
         cores_cache.install(cached, Path(arguments.output).resolve() / abi)
     return 0

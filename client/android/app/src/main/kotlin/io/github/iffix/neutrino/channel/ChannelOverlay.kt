@@ -4,23 +4,26 @@ import io.github.iffix.neutrino.OVERLAY_EASYTIER_MODE_CONSOLE
 import io.github.iffix.neutrino.OVERLAY_EASYTIER_MODE_MANUAL
 import io.github.iffix.neutrino.OVERLAY_PROVIDER_EASYTIER
 import io.github.iffix.neutrino.OVERLAY_PROVIDER_NETBIRD
+import io.github.iffix.neutrino.OVERLAY_PROVIDER_TAILSCALE
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
  * What this phone joins one of a hub's virtual networks with, from the link and each `state`.
  *
- * @property provider `netbird` or `easytier`.
+ * @property provider `netbird`, `easytier` or `tailscale`.
  * @property mode EasyTier's mode, `manual` or `console`; empty for NetBird.
  * @property setupKey NetBird's reusable setup key.
  * @property managementUrl NetBird's management plane; empty for NetBird's own.
- * @property fqdn The hub's name on the NetBird network.
+ * @property fqdn The hub's name on the NetBird network, or its MagicDNS name on the tailnet.
  * @property networkName The EasyTier network, in manual mode.
  * @property networkSecret Its secret.
  * @property peer The address the EasyTier network is met at, in manual mode.
  * @property configServer The EasyTier console with its account token, in console mode.
  * @property isSecureMode Whether the console is spoken to over its secure tunnel.
- * @property hubAddress The hub's own address on the EasyTier network, empty when not known.
+ * @property hubAddress The hub's own address on the network, empty when not known.
+ * @property tailnet The tailnet, by its MagicDNS suffix.
+ * @property authKey A one-time key to join the tailnet with, carried by a link alone and kept on the binding.
  */
 @Serializable
 data class ChannelOverlay(
@@ -35,6 +38,8 @@ data class ChannelOverlay(
     @SerialName("config_server") val configServer: String = "",
     @SerialName("is_secure_mode") val isSecureMode: Boolean = false,
     @SerialName("hub_address") val hubAddress: String = "",
+    val tailnet: String = "",
+    @SerialName("auth_key") val authKey: String = "",
 ) {
     /** The EasyTier mode this object runs, `manual` when a hub named none. */
     val easyTierMode: String
@@ -44,6 +49,8 @@ data class ChannelOverlay(
     val isUsable: Boolean
         get() = when (provider) {
             OVERLAY_PROVIDER_NETBIRD -> setupKey.isNotBlank()
+
+            OVERLAY_PROVIDER_TAILSCALE -> tailnet.isNotBlank()
 
             OVERLAY_PROVIDER_EASYTIER -> when (easyTierMode) {
                 OVERLAY_EASYTIER_MODE_MANUAL -> networkName.isNotBlank() && networkSecret.isNotBlank() &&
@@ -62,6 +69,7 @@ data class ChannelOverlay(
         get() = when (provider) {
             OVERLAY_PROVIDER_NETBIRD -> "NetBird"
             OVERLAY_PROVIDER_EASYTIER -> "EasyTier"
+            OVERLAY_PROVIDER_TAILSCALE -> "Tailscale"
             else -> provider
         }
 }

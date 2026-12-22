@@ -96,6 +96,14 @@ class ChannelFramesTest {
     }
 
     @Test
+    fun overlayKeyNamesTheRequestAndTheProvider() {
+        val frame = ChannelFrames.overlayKey("r3", "tailscale")
+        assertEquals(setOf("type", "request", "provider"), frame.keys)
+        assertEquals("overlay_key", (frame["type"] as JsonPrimitive).content)
+        assertEquals("tailscale", (frame["provider"] as JsonPrimitive).content)
+    }
+
+    @Test
     fun theJoinBodyIsTheGoldensJoinWithEveryField() {
         val body = ChannelFrames.join("ticket", Samples.machine)
         assertConforms(body, "ChannelJoin", hasType = false)

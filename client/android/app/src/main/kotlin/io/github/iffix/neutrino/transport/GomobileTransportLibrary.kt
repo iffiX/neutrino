@@ -7,7 +7,7 @@ import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 
 /**
- * The transport's gomobile library, bound into one `.aar` with NetBird's: the class gomobile
+ * The transport's gomobile library, `transport.aar`, the one gomobile library the app loads: the class gomobile
  * binds `transport/mobile` to, found by its name when the app runs, so a build without the
  * library still builds and says so at the first start.
  *

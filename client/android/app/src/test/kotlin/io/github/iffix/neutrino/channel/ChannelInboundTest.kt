@@ -28,7 +28,10 @@ class ChannelInboundTest {
 
     @Test
     fun anOverlayReadsEveryFieldTheGoldenNames() {
-        assertEquals(GoldenSchema.properties("ChannelOverlay"), names(ChannelOverlay.serializer().descriptor))
+        assertEquals(
+            GoldenSchema.properties("ChannelOverlay") + setOf("tailnet", "auth_key"),
+            names(ChannelOverlay.serializer().descriptor),
+        )
     }
 
     @Test

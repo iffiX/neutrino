@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/iffiX/neutrino/client/android/engine"
 	"github.com/tailscale/wireguard-go/tun"
 	"tailscale.com/net/dns"
 	"tailscale.com/wgengine/router"
@@ -16,27 +17,36 @@ import (
 // engine sets, and on each flush asks the app for a TUN device of that shape
 // when the shape changed.
 type VpnFacade struct {
-	channel *ControlChannel
+	channel *engine.ControlChannel
 	devices *TunSwitch
-	hostDNS []netip.Addr
 
 	mu      sync.Mutex
+	hostDNS []netip.Addr
 	routes  *router.Config
 	dns     *dns.OSConfig
-	applied *ControlMessage
+	applied *engine.ControlMessage
 }
 
 // NewVpnFacade returns a facade that builds devices through channel into
 // devices; hostDNS are the phone's own resolvers, which answer names outside
 // the tailnet.
-func NewVpnFacade(channel *ControlChannel, devices *TunSwitch, hostDNS []string) *VpnFacade {
+func NewVpnFacade(channel *engine.ControlChannel, devices *TunSwitch, hostDNS []string) *VpnFacade {
 	facade := &VpnFacade{channel: channel, devices: devices}
-	for _, server := range hostDNS {
+	facade.SetHostDNS(hostDNS)
+	return facade
+}
+
+// SetHostDNS replaces the phone's own resolvers.
+func (f *VpnFacade) SetHostDNS(servers []string) {
+	var addresses []netip.Addr
+	for _, server := range servers {
 		if address, err := netip.ParseAddr(server); err == nil {
-			facade.hostDNS = append(facade.hostDNS, address)
+			addresses = append(addresses, address)
 		}
 	}
-	return facade
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.hostDNS = addresses
 }
 
 // Up does nothing; the device comes with the first flush.
@@ -63,6 +73,8 @@ func (f *VpnFacade) SupportsSplitDNS() bool { return false }
 
 // GetBaseConfig returns the phone's own resolvers.
 func (f *VpnFacade) GetBaseConfig() (dns.OSConfig, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if len(f.hostDNS) == 0 {
 		return dns.OSConfig{}, dns.ErrGetBaseConfigNotSupported
 	}
@@ -105,8 +117,8 @@ func (f *VpnFacade) Flush() error {
 	return nil
 }
 
-func shapeOf(routes *router.Config, resolvers *dns.OSConfig) ControlMessage {
-	shape := ControlMessage{MTU: TunMTU}
+func shapeOf(routes *router.Config, resolvers *dns.OSConfig) engine.ControlMessage {
+	shape := engine.ControlMessage{MTU: TunMTU}
 	for _, address := range routes.LocalAddrs {
 		shape.Addresses = append(shape.Addresses, address.String())
 	}
@@ -124,7 +136,7 @@ func shapeOf(routes *router.Config, resolvers *dns.OSConfig) ControlMessage {
 	return shape
 }
 
-func sameShape(a, b ControlMessage) bool {
+func sameShape(a, b engine.ControlMessage) bool {
 	return slices.Equal(a.Addresses, b.Addresses) &&
 		slices.Equal(a.Routes, b.Routes) &&
 		slices.Equal(a.DNSServers, b.DNSServers) &&

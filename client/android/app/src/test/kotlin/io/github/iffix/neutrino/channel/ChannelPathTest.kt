@@ -78,6 +78,7 @@ class ChannelPathTest {
                 "direct",
                 "netbird",
                 "easytier",
+                "tailscale",
                 "frps",
                 "sakurafrp",
                 "openfrp",

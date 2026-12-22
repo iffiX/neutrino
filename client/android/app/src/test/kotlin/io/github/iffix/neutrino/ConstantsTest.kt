@@ -16,6 +16,11 @@ class ConstantsTest {
         assertEquals(pinnedTag("build/build_core_netbird.py", "NETBIRD_MOBILE_TAG"), versions["NetBird"])
         assertEquals(pinnedTag("build/build_core_easytier.py", "EASYTIER_MOBILE_TAG"), versions["EasyTier"])
         assertEquals(pinnedTag("build/build_core_rustdesk.py", "RUSTDESK_MOBILE_TAG"), versions[CLIENT_RUSTDESK_CORE])
+        val tailscale = RepositoryFiles.text("hub/neutrino_hub/modules/tailscale/constants.py")
+        assertEquals(
+            Regex("""TAILSCALE_VERSION = "([0-9.]+)"""").find(tailscale)?.groupValues?.get(1),
+            versions["Tailscale"],
+        )
     }
 
     @Test
@@ -29,6 +34,8 @@ class ConstantsTest {
         val netbird = CLIENT_CARRIED_CORES.single { it.name == "NetBird" }
         val easytier = CLIENT_CARRIED_CORES.single { it.name == "EasyTier" }
         val rustdesk = CLIENT_CARRIED_CORES.single { it.name == CLIENT_RUSTDESK_CORE }
+        val tailscale = CLIENT_CARRIED_CORES.single { it.name == "Tailscale" }
+        assertEquals("https://github.com/tailscale/tailscale/tree/v${tailscale.version}", tailscale.sourceUrl)
         assertEquals("https://github.com/netbirdio/netbird/tree/v${netbird.version}", netbird.sourceUrl)
         assertEquals("https://github.com/EasyTier/EasyTier/tree/v${easytier.version}", easytier.sourceUrl)
         assertEquals(CLIENT_RUSTDESK_SOURCE_URL, rustdesk.sourceUrl)

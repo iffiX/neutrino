@@ -44,9 +44,9 @@ class BuildTest {
     }
 
     @Test
-    fun netBirdIsInTheMainSourceSet() {
+    fun theEnginesRunFromTheMainSourceSet() {
         val sources = RepositoryFiles.file("client/android/app/src")
-        assertTrue(sources.resolve("main/kotlin/io/github/iffix/neutrino/netbird/NetbirdOverlayEngine.kt").isFile)
+        assertTrue(sources.resolve("main/kotlin/io/github/iffix/neutrino/overlay/ProgramOverlayEngine.kt").isFile)
         assertEquals(listOf("main", "test"), sources.list()?.sorted())
     }
 }

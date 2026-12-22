@@ -1,62 +1,42 @@
-package main
+package engine
 
 import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"os"
 	"sync"
+	"syscall"
 	"time"
-
-	"golang.org/x/sys/unix"
 )
 
-// ControlMessage is one line of the control channel, in either direction.
-type ControlMessage struct {
-	Kind          string       `json:"kind"`
-	Key           string       `json:"key,omitempty"`
-	Hostname      string       `json:"hostname,omitempty"`
-	HostDNS       []string     `json:"host_dns,omitempty"`
-	IsOK          bool         `json:"is_ok,omitempty"`
-	Addresses     []string     `json:"addresses,omitempty"`
-	Routes        []string     `json:"routes,omitempty"`
-	DNSServers    []string     `json:"dns_servers,omitempty"`
-	SearchDomains []string     `json:"search_domains,omitempty"`
-	MTU           int          `json:"mtu,omitempty"`
-	State         string       `json:"state,omitempty"`
-	Address       string       `json:"address,omitempty"`
-	Peers         []PeerStatus `json:"peers,omitempty"`
-	Detail        string       `json:"detail,omitempty"`
-}
-
-// PeerStatus is one other node of the tailnet as a status message names it.
-type PeerStatus struct {
-	Name     string `json:"name"`
-	Address  string `json:"address"`
-	IsOnline bool   `json:"is_online"`
-}
-
-// ControlChannel is the engine's end of the unix socket the app connects to:
-// newline-separated JSON, with descriptors passed beside a line.
+// ControlChannel is the engine's end of the unix socket the app connects to.
 type ControlChannel struct {
-	conn      *net.UnixConn
-	writeMu   sync.Mutex
-	protectMu sync.Mutex
-	tunMu     sync.Mutex
+	conn       *net.UnixConn
+	writeMu    sync.Mutex
+	protectMu  sync.Mutex
+	tunMu      sync.Mutex
+	interfaceM sync.Mutex
 
-	starts    chan ControlMessage
-	protected chan bool
-	tuns      chan int
-	stopped   chan struct{}
-	done      chan struct{}
-	stopOnce  sync.Once
+	starts     chan ControlMessage
+	protected  chan bool
+	tuns       chan int
+	interfaces chan string
+	hostDNS    chan []string
+	stopped    chan struct{}
+	ended      chan struct{}
+	done       chan struct{}
+	stopOnce   sync.Once
+	endOnce    sync.Once
 }
 
-// AcceptApp listens on path and returns the channel of the first connection
-// from the engine's own user id, which is the app's.
-func AcceptApp(path string) (*ControlChannel, error) {
+// AcceptApp listens on path, writes EngineReadyLine to ready once it
+// listens, and returns the channel of the first connection from the
+// engine's own user id, which is the app's.
+func AcceptApp(path string, ready io.Writer) (*ControlChannel, error) {
 	_ = os.Remove(path)
 	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
 	if err != nil {
@@ -64,7 +44,9 @@ func AcceptApp(path string) (*ControlChannel, error) {
 	}
 	defer listener.Close()
 	defer os.Remove(path)
-	fmt.Println(EngineReadyLine)
+	if _, err := fmt.Fprintln(ready, EngineReadyLine); err != nil {
+		return nil, err
+	}
 	for {
 		conn, err := listener.AcceptUnix()
 		if err != nil {
@@ -75,8 +57,25 @@ func AcceptApp(path string) (*ControlChannel, error) {
 			conn.Close()
 			continue
 		}
-		return newControlChannel(conn), nil
+		return NewControlChannel(conn), nil
 	}
+}
+
+// NewControlChannel starts reading conn.
+func NewControlChannel(conn *net.UnixConn) *ControlChannel {
+	channel := &ControlChannel{
+		conn:       conn,
+		starts:     make(chan ControlMessage, 1),
+		protected:  make(chan bool, 1),
+		tuns:       make(chan int, 1),
+		interfaces: make(chan string, 1),
+		hostDNS:    make(chan []string, 1),
+		stopped:    make(chan struct{}),
+		ended:      make(chan struct{}),
+		done:       make(chan struct{}),
+	}
+	go channel.read()
+	return channel
 }
 
 func checkPeer(conn *net.UnixConn) error {
@@ -84,10 +83,10 @@ func checkPeer(conn *net.UnixConn) error {
 	if err != nil {
 		return err
 	}
-	var credentials *unix.Ucred
+	var credentials *syscall.Ucred
 	var credentialsErr error
 	if err := raw.Control(func(fd uintptr) {
-		credentials, credentialsErr = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED)
+		credentials, credentialsErr = syscall.GetsockoptUcred(int(fd), syscall.SOL_SOCKET, syscall.SO_PEERCRED)
 	}); err != nil {
 		return err
 	}
@@ -100,19 +99,6 @@ func checkPeer(conn *net.UnixConn) error {
 	return nil
 }
 
-func newControlChannel(conn *net.UnixConn) *ControlChannel {
-	channel := &ControlChannel{
-		conn:      conn,
-		starts:    make(chan ControlMessage, 1),
-		protected: make(chan bool, 1),
-		tuns:      make(chan int, 1),
-		stopped:   make(chan struct{}),
-		done:      make(chan struct{}),
-	}
-	go channel.read()
-	return channel
-}
-
 // Send writes one message, with a descriptor beside it when fd is not -1.
 func (c *ControlChannel) Send(message ControlMessage, fd int) error {
 	line, err := json.Marshal(message)
@@ -122,7 +108,7 @@ func (c *ControlChannel) Send(message ControlMessage, fd int) error {
 	line = append(line, '\n')
 	var rights []byte
 	if fd >= 0 {
-		rights = unix.UnixRights(fd)
+		rights = syscall.UnixRights(fd)
 	}
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
@@ -159,17 +145,19 @@ func (c *ControlChannel) Protect(fd int) error {
 		return nil
 	case <-c.done:
 		return ErrChannelClosed
-	case <-time.After(ProtectTimeout):
+	case <-time.After(ControlAnswerTimeout):
 		return ErrTimeout
 	}
 }
 
-// RequestTun asks the app to build the TUN device and returns its descriptor.
-func (c *ControlChannel) RequestTun(request ControlMessage) (int, error) {
+// RequestTun asks the app to build the TUN device of shape's addresses,
+// routes, resolvers and MTU, and returns its descriptor, which the engine
+// owns from then on.
+func (c *ControlChannel) RequestTun(shape ControlMessage) (int, error) {
 	c.tunMu.Lock()
 	defer c.tunMu.Unlock()
-	request.Kind = KindTunRequest
-	if err := c.Send(request, -1); err != nil {
+	shape.Kind = KindTunRequest
+	if err := c.Send(shape, -1); err != nil {
 		return -1, err
 	}
 	select {
@@ -185,8 +173,51 @@ func (c *ControlChannel) RequestTun(request ControlMessage) (int, error) {
 	}
 }
 
+// Interfaces asks the app for the phone's interfaces, which Android does
+// not let the engine read itself.
+func (c *ControlChannel) Interfaces() (string, error) {
+	c.interfaceM.Lock()
+	defer c.interfaceM.Unlock()
+	if err := c.Send(ControlMessage{Kind: KindInterfaces}, -1); err != nil {
+		return "", err
+	}
+	select {
+	case text := <-c.interfaces:
+		return text, nil
+	case <-c.done:
+		return "", ErrChannelClosed
+	case <-time.After(ControlAnswerTimeout):
+		return "", ErrTimeout
+	}
+}
+
+// Status reports the engine's phase, this phone's address with its prefix
+// length, and the other members.
+func (c *ControlChannel) Status(phase, address string, peers []string) {
+	message := ControlMessage{Kind: KindStatus, Phase: phase, Address: address, Peers: peers}
+	if err := c.Send(message, -1); err != nil {
+		log.Printf("control: %v", err)
+	}
+}
+
+// End reports the refusal the engine stops on and ends the program's wait.
+func (c *ControlChannel) End(code, detail string) {
+	c.endOnce.Do(func() {
+		if err := c.Send(ControlMessage{Kind: KindFailed, Code: code, Detail: detail}, -1); err != nil {
+			log.Printf("control: %v", err)
+		}
+		close(c.ended)
+	})
+}
+
+// HostDNS carries each new set of the phone's own resolvers.
+func (c *ControlChannel) HostDNS() <-chan []string { return c.hostDNS }
+
 // Stopped is closed when the app asks the engine to stop.
 func (c *ControlChannel) Stopped() <-chan struct{} { return c.stopped }
+
+// Ended is closed when the engine reported the refusal it stops on.
+func (c *ControlChannel) Ended() <-chan struct{} { return c.ended }
 
 // Done is closed when the app's end of the channel is gone.
 func (c *ControlChannel) Done() <-chan struct{} { return c.done }
@@ -199,16 +230,18 @@ func (c *ControlChannel) read() {
 	var pending []byte
 	var descriptors []int
 	buffer := make([]byte, ControlLineLimit)
-	ancillary := make([]byte, unix.CmsgSpace(4*ControlDescriptorLimit))
+	ancillary := make([]byte, syscall.CmsgSpace(4*ControlDescriptorLimit))
+	defer func() {
+		for _, fd := range descriptors {
+			syscall.Close(fd)
+		}
+	}()
 	for {
 		n, oobn, _, _, err := c.conn.ReadMsgUnix(buffer, ancillary)
 		if oobn > 0 {
 			descriptors = append(descriptors, parseRights(ancillary[:oobn])...)
 		}
 		if err != nil || n == 0 {
-			for _, fd := range descriptors {
-				unix.Close(fd)
-			}
 			return
 		}
 		pending = append(pending, buffer[:n]...)
@@ -226,7 +259,7 @@ func (c *ControlChannel) read() {
 			pending = pending[end+1:]
 		}
 		if len(pending) > ControlLineLimit {
-			log.Printf("control: a line over %d bytes", ControlLineLimit)
+			log.Printf("control: %v", ErrLineTooLong)
 			return
 		}
 	}
@@ -235,30 +268,24 @@ func (c *ControlChannel) read() {
 func (c *ControlChannel) dispatch(message ControlMessage, descriptors []int) []int {
 	switch message.Kind {
 	case KindStart:
-		select {
-		case c.starts <- message:
-		default:
-		}
+		offer(c.starts, message)
 	case KindProtected:
+		offer(c.protected, message.IsOK)
+	case KindInterfaces:
+		offer(c.interfaces, message.Text)
+	case KindHostDNS:
 		select {
-		case c.protected <- message.IsOK:
+		case <-c.hostDNS:
 		default:
 		}
+		offer(c.hostDNS, message.HostDNS)
 	case KindTun:
 		fd := -1
-		if message.IsOK {
-			if len(descriptors) == 0 {
-				log.Printf("control: %v", ErrNoDescriptor)
-			} else {
-				fd, descriptors = descriptors[0], descriptors[1:]
-			}
+		if message.IsOK && len(descriptors) > 0 {
+			fd, descriptors = descriptors[0], descriptors[1:]
 		}
-		select {
-		case c.tuns <- fd:
-		default:
-			if fd >= 0 {
-				unix.Close(fd)
-			}
+		if !offer(c.tuns, fd) && fd >= 0 {
+			syscall.Close(fd)
 		}
 	case KindStop:
 		c.stopOnce.Do(func() { close(c.stopped) })
@@ -268,14 +295,23 @@ func (c *ControlChannel) dispatch(message ControlMessage, descriptors []int) []i
 	return descriptors
 }
 
+func offer[T any](channel chan T, value T) bool {
+	select {
+	case channel <- value:
+		return true
+	default:
+		return false
+	}
+}
+
 func parseRights(ancillary []byte) []int {
-	messages, err := unix.ParseSocketControlMessage(ancillary)
+	messages, err := syscall.ParseSocketControlMessage(ancillary)
 	if err != nil {
 		return nil
 	}
 	var descriptors []int
 	for _, message := range messages {
-		rights, err := unix.ParseUnixRights(&message)
+		rights, err := syscall.ParseUnixRights(&message)
 		if err == nil {
 			descriptors = append(descriptors, rights...)
 		}

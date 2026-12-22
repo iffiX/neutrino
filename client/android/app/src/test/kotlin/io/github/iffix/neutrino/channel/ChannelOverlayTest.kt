@@ -15,6 +15,26 @@ class ChannelOverlayTest {
     }
 
     @Test
+    fun aTailscaleObjectIsUsableWithItsTailnetAndNoKey() {
+        val overlay =
+            ChannelOverlay(provider = "tailscale", tailnet = "tail1234.ts.net", hubAddress = "100.101.102.103")
+        assertTrue(overlay.isUsable)
+        assertFalse(overlay.copy(tailnet = "").isUsable)
+        assertEquals("Tailscale", overlay.title)
+    }
+
+    @Test
+    fun aLinksTailscaleKeyStaysWhenTheStateSendsNone() {
+        val linked = ChannelOverlay(provider = "tailscale", tailnet = "tail1234.ts.net", authKey = "k1")
+        val state = linked.copy(authKey = "")
+        assertEquals(listOf(linked), withLinkKeys(listOf(state), listOf(linked)))
+        val other = state.copy(tailnet = "tail9999.ts.net")
+        assertEquals(listOf(other), withLinkKeys(listOf(other), listOf(linked)))
+        val fresh = state.copy(authKey = "k2")
+        assertEquals(listOf(fresh), withLinkKeys(listOf(fresh), listOf(linked)))
+    }
+
+    @Test
     fun anUnknownProviderIsNotUsableAndGoesByItsName() {
         val overlay = ChannelOverlay(provider = "wireguard")
         assertFalse(overlay.isUsable)

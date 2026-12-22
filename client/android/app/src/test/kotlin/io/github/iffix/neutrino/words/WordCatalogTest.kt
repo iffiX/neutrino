@@ -141,6 +141,7 @@ class WordCatalogTest {
                 "lan",
                 "netbird",
                 "easytier",
+                "tailscale",
                 "ssh_relay",
                 "frps",
                 "direct",

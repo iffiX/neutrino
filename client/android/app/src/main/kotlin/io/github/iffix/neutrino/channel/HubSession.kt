@@ -391,6 +391,22 @@ class HubSession(
     suspend fun stopSession(sessionId: String): ChannelResult<JsonObject> =
         ask { ChannelFrames.stopSession(it, sessionId) }
 
+    /**
+     * A key the hub makes for this phone to join one of its overlays: the reply to an `overlay_key` frame.
+     * The key is logged nowhere.
+     *
+     * @param provider The overlay, `tailscale`.
+     * @return The key, or the hub's refusal; a reply with no key is `overlay_unknown {provider}`.
+     */
+    suspend fun overlayKey(provider: String): ChannelResult<String> =
+        when (val answer = ask { ChannelFrames.overlayKey(it, provider) }) {
+            is ChannelResult.Refused -> answer
+
+            is ChannelResult.Ok -> (answer.value["auth_key"] as? JsonPrimitive)?.content?.takeIf { it.isNotEmpty() }
+                ?.let { ChannelResult.Ok(it) }
+                ?: ChannelResult.refused("overlay_unknown", "provider" to provider)
+        }
+
     private suspend fun ask(frameOf: (String) -> JsonObject): ChannelResult<JsonObject> {
         if (!isLive) return ChannelResult.refused("hub_unreachable", "detail" to "this hub is not connected")
         val request = UUID.randomUUID().toString()
@@ -774,7 +790,7 @@ class HubSession(
                 sakurafrpUrl = state.sakurafrpUrl,
                 openfrpUrl = state.openfrpUrl,
                 chmlfrpUrl = state.chmlfrpUrl,
-                overlays = state.overlays,
+                overlays = withLinkKeys(state.overlays, binding.overlays),
             )
         }
         endRefresh()
@@ -1067,5 +1083,21 @@ class HubSession(
         } catch (_: URISyntaxException) {
             ""
         }
+    }
+}
+
+/**
+ * The hub's overlay objects, each holding the `auth_key` the stored object of the same provider and tailnet
+ * held: a key the link carried, which the hub's state sends without.
+ *
+ * @param overlays The objects the hub's state sent.
+ * @param stored The objects on the binding.
+ * @return [overlays] with the stored keys copied in.
+ */
+internal fun withLinkKeys(overlays: List<ChannelOverlay>, stored: List<ChannelOverlay>): List<ChannelOverlay> {
+    val keys = stored.filter { it.authKey.isNotEmpty() }.associate { (it.provider to it.tailnet) to it.authKey }
+    return overlays.map { overlay ->
+        val key = keys[overlay.provider to overlay.tailnet]
+        if (key != null && overlay.authKey.isEmpty()) overlay.copy(authKey = key) else overlay
     }
 }
