@@ -145,7 +145,7 @@ Each segment is one chip under the **Network** page's **Exposure**
 | --- | --- | --- |
 | an interface's IPv4 segment | every IPv4 network of the addresses the interface holds | as the interface's default below |
 | an interface's IPv6 segment | every IPv6 network the interface holds an address in: global, unique local, and the link-local `fe80::/64` | as the interface's default below |
-| an overlay's segment | the network of the engine's device, one per engine, matched by the sender's address | exposed |
+| an overlay's segment | the network of the engine's device, one per engine, matched by the sender's address; Tailscale's is its whole range, since its device holds one `/32` | exposed |
 
 | Rule | Reason |
 | --- | --- |
@@ -350,8 +350,8 @@ routing pass renders the answer into the system's own firewall:
 
 | System | How | What |
 | --- | --- | --- |
-| Windows | `New-NetFirewallRule`, one allow rule per purpose named `neutrino_hub_<purpose>`. A hub port's rule names the exposed segments as its remote addresses, `-RemoteAddress`; a peer port's rule takes any remote address. Beside each hub port's rule, `neutrino_hub_<purpose>_link` allows `fe80::/64` on the interfaces whose IPv6 segment is exposed, `-InterfaceAlias`. Direct's rule is `neutrino_hub_agent_direct`. A port change rewrites the rule and an uninstall removes it. The profile's default inbound block is what closes a hub port to every other sender. The rules are written again whenever an exposed segment's networks change, from the pass that follows the overlay devices and the addresses | the panel's HTTP and HTTPS ports, the agent port, the app forwards' range as one rule, NetBird's UDP port, EasyTier's 11010 over TCP and UDP |
-| macOS | `/usr/libexec/ApplicationFirewall/socketfilterfw --add <program>` and `--unblockapp <program>`, since that firewall allows programs rather than ports, and the pf sub-anchor `com.apple/neutrino_hub`, loaded from a file under the state root at each routing pass and when the service starts. The anchor holds the exposed segments in address tables, passes a hub port's packet from an address in them and from loopback, and blocks it from every other address, the way the agent's `com.apple/neutrino_smb` fences the file share | the programs `nhub`, `netbird`, `easytier-core`, and the same port list as Windows in the anchor |
+| Windows | `New-NetFirewallRule`, one allow rule per purpose named `neutrino_hub_<purpose>`. A hub port's rule names the exposed segments as its remote addresses, `-RemoteAddress`; a peer port's rule takes any remote address. Beside each hub port's rule, `neutrino_hub_<purpose>_link` allows `fe80::/64` on the interfaces whose IPv6 segment is exposed, `-InterfaceAlias`. Direct's rule is `neutrino_hub_agent_direct`. A port change rewrites the rule and an uninstall removes it. The profile's default inbound block is what closes a hub port to every other sender. The rules are written again whenever an exposed segment's networks change, from the pass that follows the overlay devices and the addresses | the panel's HTTP and HTTPS ports, the agent port, the app forwards' range as one rule, NetBird's UDP port, EasyTier's 11010 over TCP and UDP, Tailscale's 41641 over UDP |
+| macOS | `/usr/libexec/ApplicationFirewall/socketfilterfw --add <program>` and `--unblockapp <program>`, since that firewall allows programs rather than ports, and the pf sub-anchor `com.apple/neutrino_hub`, loaded from a file under the state root at each routing pass and when the service starts. The anchor holds the exposed segments in address tables, passes a hub port's packet from an address in them and from loopback, and blocks it from every other address, the way the agent's `com.apple/neutrino_smb` fences the file share | the programs `nhub`, `netbird`, `easytier-core`, `tailscaled`, and the same port list as Windows in the anchor |
 
 Before setup the Windows firewall holds one rule of the hub's,
 `neutrino_hub_setup`: the setup wizard's port over TCP, open to every sender
@@ -414,18 +414,19 @@ image runs it already. The hub's `fail2ban` dependency stays as it is.
 
 ## Two overlays at once
 
-NetBird and EasyTier each bring an address range, the routes their peers
-publish and a daemon that edits the kernel, and neither knows the other or
-the LAN. EasyTier in console mode takes its routes from the console, which
-the hub does not control. What keeps the two apart is five rules:
+NetBird, EasyTier and Tailscale each bring an address range, the routes
+their peers publish and a daemon that edits the kernel, and none knows the
+others or the LAN. EasyTier in console mode takes its routes from the
+console, which the hub does not control. What keeps them apart is five
+rules:
 
 | Rule | Mechanism |
 | --- | --- |
-| No two networks overlap before an engine starts | Turning an engine on is refused with `overlay_subnet_overlap {title, subnet, conflict}` when its network overlaps the other overlay's or any network this box holds an address on, the served ones included. NetBird's network is the network of the address its running daemon reports, and while it holds none there is nothing to compare: a NetBird account takes one /16 of `100.64.0.0/10`, or the range its console sets, so the whole /10 would refuse a carrier's CGNAT address or another VPN that NetBird never meets, and a network recorded earlier would keep refusing after the person changed the range in NetBird's console. EasyTier's is the stored address's network in manual mode and the running instances' in console mode. Saving an EasyTier address while EasyTier runs is checked the same way. |
-| A learned route that overlaps is named, and taken away where possible | After every converge step and every half minute, the hub reads the kernel's routes that name an overlay's devices, in every table. A route overlapping one of the box's networks or the other overlay's network is listed on the Overlay page in red, and so is an overlay's own network overlapping one of them, as the route to that network; that is how an overlap NetBird brings when it first holds an address is named. A NetBird route is deselected with `netbird routes deselect`; an EasyTier route is only reported. |
+| No two networks overlap before an engine starts | Turning an engine on is refused with `overlay_subnet_overlap {title, subnet, conflict}` when its network overlaps the other overlay's or any network this box holds an address on, the served ones included. NetBird's network is the network of the address its running daemon reports, and while it holds none there is nothing to compare: a NetBird account takes one /16 of `100.64.0.0/10`, or the range its console sets, so the whole /10 would refuse a carrier's CGNAT address or another VPN that NetBird never meets, and a network recorded earlier would keep refusing after the person changed the range in NetBird's console. EasyTier's is the stored address's network in manual mode and the running instances' in console mode. Tailscale's is the one address its running daemon reports, as a `/32` ("Tailscale"). Saving an EasyTier address while EasyTier runs is checked the same way. |
+| A learned route that overlaps is named, and taken away where possible | After every converge step and every half minute, the hub reads the kernel's routes that name an overlay's devices, in every table. A route overlapping one of the box's networks or the other overlay's network is listed on the Overlay page in red, and so is an overlay's own network overlapping one of them, as the route to that network; that is how an overlap NetBird brings when it first holds an address is named. A NetBird route is deselected with `netbird routes deselect`; an EasyTier route is only reported; Tailscale's device takes no route, since the hub runs it with `--accept-routes=false`. |
 | No default route | A route for `0.0.0.0/0` through an overlay's device is deleted, NetBird is told to deselect it, and the page shows `overlay_default_route_refused`. The hub's way out is its own uplink. |
 | No forwarding between overlays | `forward_overlays`, at `filter - 1`, drops every packet entering on one overlay's devices and leaving by another's. It runs ahead of `forward` because NetBird inserts its own `iifname "wt0" accept` at the top of `forward`. |
-| The resolver stays the hub's | NetBird runs with `--disable-dns` on every `netbird up`. EasyTier's magic DNS is off unless a flag turns it on: the hub's manual-mode file never does, and in console mode the console's network settings decide it, so Magic DNS stays off there. `/etc/resolv.conf` is written by the hub alone ([proxy.md](proxy.md)). |
+| The resolver stays the hub's | NetBird runs with `--disable-dns` on every `netbird up`, and Tailscale with `--accept-dns=false` on every `tailscale up`. EasyTier's magic DNS is off unless a flag turns it on: the hub's manual-mode file never does, and in console mode the console's network settings decide it, so Magic DNS stays off there. `/etc/resolv.conf` is written by the hub alone ([proxy.md](proxy.md)). |
 
 The proxy's overlay scope diverts from every running overlay's exposed
 devices. With both engines running, NetBird's own policy rules sit beside the
@@ -436,8 +437,8 @@ assumed.
 ## The ways in from outside
 
 A way in is how a client or an agent away from the hub's LAN reaches the
-agent port. The hub offers NetBird, EasyTier, the SSH relay, Direct, DDNS,
-the own frp server, SakuraFrp, OpenFrp, ChmlFrp and Cloudflare Tunnel, the
+agent port. The hub offers NetBird, EasyTier, Tailscale, the SSH relay,
+Direct, DDNS, the own frp server, SakuraFrp, OpenFrp, ChmlFrp and Cloudflare Tunnel, the
 keys of `OVERLAY_ACCESS_KINDS`. The panel draws
 the ones the person added on one page, **Access** (外部访问 in Chinese), as
 one card each in the order added ([../ui_behavior.md](../ui_behavior.md),
@@ -450,7 +451,7 @@ are fixed"). Where each way reaches the port is
 | --- | --- |
 | The hub stands on the LAN of the machines it manages and is not placed on a public address. No way in needs an uplink exposed, and from outside a person opens the panel through a client's **Panel** entry. | The hub dials every machine's services on its own LAN for the clients; a hub on a public address is a panel and an agent port open to every scanner on the internet. |
 | Every way in reaches the one channel: the agent port, or for each frp way in and Cloudflare Tunnel a loopback listener of the same channel ("The loopback listeners" below). The link's and the state's `urls` hold one address per way in. | A peer reaches the set as [transport.md](../transport.md), "Where the port is reached", says and pins one static key, so a way in adds an address and nothing else. |
-| The served networks stay offered as routes on both overlay engines: the NetBird page names them for the routing peer the person sets up in its console, and the EasyTier form lists them to export. The hub withdraws none. | A client reaches a published service as a stream through the hub and needs no route. A route reaches every port of a machine, which is the advanced use the person chooses. |
+| The served networks stay offered as routes on every overlay engine: the NetBird page names them for the routing peer the person sets up in its console, the EasyTier form lists them to export, and Tailscale offers them for the person to approve in its console. The hub withdraws none. | A client reaches a published service as a stream through the hub and needs no route. A route reaches every port of a machine, which is the advanced use the person chooses. |
 
 ### The list of the ways in
 
@@ -460,10 +461,72 @@ one is on stays in its own file.
 
 | Rule | Reason |
 | --- | --- |
-| A new hub's list is empty. A hub with no file derives the list from what is on or has settings stored, in the order of `OVERLAY_ACCESS_KINDS`: NetBird on or a setup key kept; EasyTier on or a network name, secret or console address stored; the relay on or a server stored; Direct on or an external address stored; DDNS on or a secret or a domain stored; the own frp server on, or a server or a token stored; a frp vendor on, signed in or with a tunnel picked. The first write of the list stores what was derived. | iffi 2026-12-22: an upgraded hub shows what it already used, and a new one starts empty. |
+| A new hub's list is empty. A hub with no file derives the list from what is on or has settings stored, in the order of `OVERLAY_ACCESS_KINDS`: NetBird on or a setup key kept; EasyTier on or a network name, secret or console address stored; Tailscale on or an OAuth client ID stored; the relay on or a server stored; Direct on or an external address stored; DDNS on or a secret or a domain stored; the own frp server on, or a server or a token stored; a frp vendor on, signed in or with a tunnel picked. The first write of the list stores what was derived. | iffi 2026-12-22: an upgraded hub shows what it already used, and a new one starts empty. |
 | `POST /api/hub/overlay/kind/add` puts a way in at the end, switched off; `kind/remove` takes it off and keeps its settings. Removing one that is on is refused with `overlay_kind_enabled {title}`. | A way in that runs is one a client may be using; it is turned off first, through the apply bar that names the clients it cuts off. |
 | A way in turned on that the list does not name joins its end, and the view adds one that is on and missing the same way. | Every way in that runs has a card, whatever path turned it on. |
 | The view's `kinds` holds a row for every way in this hub runs, added or not. A key this hub does not run is refused with `overlay_kind_unknown {key}` and dropped from a stored list. | The catalog lists `kinds`, so a new way in shows in it once its backend adds its key to `OVERLAY_ACCESS_KINDS` and its row to the view, and a panel that already draws its section shows nothing of it before. |
+
+## Tailscale
+
+Tailscale is the third virtual network beside NetBird and EasyTier: a
+tailnet on Tailscale's coordination server, which the hub joins as a device
+tagged by an OAuth client the person pastes on the **Access** page. The same
+OAuth client makes every client's key, so a client joins the tailnet without
+a Tailscale account of its own.
+
+`config/overlay/tailscale.json` holds the OAuth client; whether Tailscale
+runs is its row in `config/router/network.json`, as for every engine.
+
+| Key | Holds |
+| --- | --- |
+| `client_id` | the OAuth client's ID, empty for none |
+| `client_secret_sealed` | its secret, sealed under the vault's data key |
+| `tag` | the tag the hub's device and every client's key carry, `tag:<name>` |
+
+The person makes the OAuth client in Tailscale's console under **Trust
+credentials** with the scope `auth_keys` write and the tag, after naming the
+tag in the tailnet policy's `tagOwners`. A tagged device has no user as its
+owner, and its key does not expire.
+
+### What the hub runs
+
+| Rule | Reason |
+| --- | --- |
+| The package carries `tailscaled` and `tailscale` 1.104.5, built from the pinned source for every system the hub runs on (`packaging/build/build_tailscale.py`); a checkout on Linux takes the vendor's static build of the same release, its hash pinned in `modules/tailscale/constants.py`. | 1.104.5 is the newest release whose `go.mod` the pinned Go 1.27.3 builds; tailscaled is BSD-3-Clause. |
+| On Linux the daemon runs under `neutrino_hub_tailscale.service`, with its state in `/var/lib/neutrino/hub/tailscale`, its socket at `/run/neutrino/hub/tailscaled.sock`, the device `tailscale0` and the UDP port 41641. On macOS and Windows it is the child `tailscale` of the hub's one service, its state under the state root, its socket under the runtime root on macOS and the named pipe `\\.\pipe\neutrino_hub_tailscaled` on Windows; macOS takes the next free `utunN`. Every `tailscale` command names the hub's socket. | A person's own tailscaled keeps its default state and socket, and the hub never reads or writes them. |
+| Turning Tailscale on stops and disables the vendor's `tailscaled.service` where it runs or is enabled; its unit file and state stay. | Both daemons take `tailscale0` and port 41641, and the vendor's default firewall rules drop the hub's NetBird peers. |
+| Every join uses a new key the OAuth client makes at that moment: used once, approved in advance, carrying the tag, not ephemeral, working 24 hours. `tailscale up` reads it from a file only root reads, deleted after the command, never from the command line. | A key that admitted the hub admits nothing else, and a key in a command line is in every process listing and in every failure's words. |
+| The hub's device runs with `--netfilter-mode=off` on Linux. The hub's own nftables table answers for `tailscale0`: Tailscale's segment is its whole range, `100.64.0.0/10` and `fd7a:115c:a1e0::/48`, its chip opens the hub's ports to the tailnet, its forward rule is the other overlays', and what a tailnet peer sends on through an offered route is masqueraded, as Tailscale's own subnet router does. | Tailscale's default rules drop every packet from `100.64.0.0/10` that arrives on another device. That cuts the hub's NetBird peers on `wt0` and a carrier's CGNAT uplink. The policy-side `disable-linux-cgnat-drop-rule` attribute would need the person to edit their policy, and the hub's own table already governs every other engine. |
+| `--accept-dns=false` and `--accept-routes=false` on every `tailscale up`. | The resolver stays the hub's, as NetBird's `--disable-dns` keeps it, and the hub's way out is its own uplink. |
+| `--advertise-routes` offers every IPv4 network the box is on outside its overlays, the served ones first; the person approves them in Tailscale's console, and the routes panel lists them with the console's steps. | The tailnet reaches the LAN only where the person chose to; a client reaches a published service through the hub and needs no route. |
+| The converge step reads `tailscale debug prefs` and runs `tailscale up --reset` with every pref only when they differ; a daemon with no node joins with a new key while a complete OAuth client is stored. | A `tailscale up` that changes a pref re-establishes the session, so an apply that changed nothing of Tailscale's costs no reconnection. |
+| Saving the OAuth client joins while Tailscale is on: at once when the daemon holds no node, after `tailscale logout` when the client ID or the tag changed. A new secret alone keeps the device. | A device carries its tag from its key; a new tag is a new device. |
+| **Leave** runs `tailscale logout`, which deletes the hub's device from the tailnet, and forgets the whole OAuth client. **Forget** on the secret forgets the secret alone; the hub stays on the tailnet and new clients get no key. | The two actions the section's settings name. |
+
+### The Tailscale states
+
+| State | When |
+| --- | --- |
+| `disabled` | Tailscale is off |
+| `not_configured` | the daemon holds no node and no complete OAuth client is stored |
+| `vault_locked` | the daemon holds no node and the secret cannot be unsealed |
+| `connecting` | the daemon holds a node or a client is stored, and it has no address yet |
+| `connected` | the daemon is `Running` with an address |
+| `oauth_refused` | Tailscale refused the OAuth client at the last join: a 400, 401 or 403 from the token endpoint, or from the keys endpoint without the word tag |
+| `tag_refused` | Tailscale refused the tag at the last join: a 400 or 403 from the keys endpoint naming the tag |
+| `unreachable` | Tailscale's API did not answer, or answered anything else |
+
+The last refusal is kept in the panel's memory and reset by the next good
+join; `last_error` is Tailscale's or the daemon's words for it.
+
+### Tailscale's clients
+
+| Rule | Reason |
+| --- | --- |
+| The state's `overlays` names the tailnet, the hub's MagicDNS name and its IPv4 address there, and no key. A client link carries a key made for that link. A client that has no node asks the hub for a key with the `overlay_key` frame when **Use** is pressed ([../protocol.md](../protocol.md), "The control stream"). | A state is pushed again and again, and a key in it would be a new key in every push or a spent one; a key made when it is needed is worth nothing once used. |
+| A client's key carries the hub's tag, so a client is a tagged device of the same tailnet, one of the tailnet's tagged devices. | The person needs no Tailscale account on the client, and Tailscale's console lists every client beside the hub. |
+| The overlap check takes Tailscale's network as the address its running daemon reports, a `/32`, compared as NetBird's ("Two overlays at once"). | Tailscale's addresses and NetBird's share `100.64.0.0/10`; only the address the tailnet actually gave can overlap anything. |
+| `reached_through` is `tailscale` for a peer inside Tailscale's range while `tailscale0` holds its address, after NetBird's network: a peer in NetBird's `/16` reads `netbird`. | Tailscale's device holds a `/32`, and a peer comes from anywhere in the range. |
 
 ## Direct
 

@@ -1148,6 +1148,46 @@ A client's Hubs row names the way it reached the hub; `reached_through`
 A client's Hubs row names a session through DDNS's name by its
 `reached_through`, `direct`, as **Direct** / **直连**.
 
+## Tailscale's words
+
+| Key | English | Chinese |
+| --- | --- | --- |
+| `state.tailscale_disabled` | Off | 已关闭 |
+| `state.tailscale_not_configured` | Not configured | 未配置 |
+| `state.tailscale_vault_locked` | Vault locked | 保险库已锁定 |
+| `state.tailscale_connecting` | Connecting | 连接中 |
+| `state.tailscale_connected` | Connected | 已连上 |
+| `state.tailscale_oauth_refused` | OAuth client refused | OAuth 客户端被拒 |
+| `state.tailscale_tag_refused` | Tag not permitted | 标签不被允许 |
+| `state.tailscale_unreachable` | Control server unreachable | 连不上控制服务器 |
+| `ui.overlay.summary_tailscale` | A private network over the public internet, on Tailscale's coordination server. | 借 Tailscale 的协调服务器，在公网上组一张私网。 |
+| `ui.overlay.tailscale_oauth_title` | OAuth client | OAuth 客户端 |
+| `ui.overlay.tailscale_client_id` | Client ID | 客户端 ID |
+| `ui.overlay.tailscale_client_secret` | Client secret | 客户端密钥 |
+| `ui.overlay.tailscale_tag` | Tag | 标签 |
+| `ui.overlay.tailscale_tag_hint` | A tag the OAuth client may assign, such as tag:neutrino. | OAuth 客户端可以分配的标签，例如 tag:neutrino。 |
+| `ui.overlay.tailscale_oauth_hint` | A one-time key made with it is given to each client allowed on the overlay. | 每个允许加入虚拟网的客户端会拿到一把用它生成的一次性 key。 |
+| `ui.overlay.tailscale_oauth_save` | Save OAuth client | 保存 OAuth 客户端 |
+| `ui.overlay.tailscale_oauth_save_hint` | Checks the client with Tailscale, stores it and joins the tailnet as a tagged device. | 向 Tailscale 核对这个客户端，通过后保存，并让这台中枢带着标签加入 tailnet。 |
+| `ui.overlay.tailscale_apply_warning` | Clients connected through Tailscale disconnect and connect again. | 经 Tailscale 连着的客户端会断开再重连。 |
+| `ui.overlay.tailscale_peers_empty` | No peers yet. | 还没有节点。 |
+| `ui.overlay.topology_lane_tailscale` | TAILSCALE NETWORK | TAILSCALE 虚拟网 |
+| `ui.overlay.tailscale_leave_title` | Leave the tailnet | 离开 tailnet |
+| `ui.overlay.tailscale_leave_body` | This hub is deleted from the tailnet and the OAuth client is forgotten. A person who reaches it only through Tailscale loses the way in. | 这台中枢会从 tailnet 里删掉，OAuth 客户端也一起忘掉。只经 Tailscale 进来的人会失去通路。 |
+| `ui.overlay.tailscale_secret_forget_title` | Forget the client secret | 忘掉客户端密钥 |
+| `ui.overlay.tailscale_secret_forget_body` | New clients cannot join this overlay until a secret is saved again. | 再次保存密钥之前，新的客户端无法加入这张虚拟网。 |
+| `ui.overlay.tailscale_routes_hint` | In the console under Machines, open this hub's menu, choose Edit route settings and approve each subnet below. | 在控制台的 Machines 里打开这台中枢的菜单，选 Edit route settings，批准下面每个子网。 |
+| `code.tailscale_invalid` | Tailscale does not take that {field}: a client ID is printable with no space, and a tag is tag: followed by letters, digits and dashes. | Tailscale 不接受这个 {field}：客户端 ID 是不含空格的可打印字符，标签是 tag: 加字母、数字和短横线。 |
+| `code.tailscale_join_failed` | This hub could not join the tailnet: {detail} | 这台中枢没能加入 tailnet：{detail} |
+| `code.tailscale_oauth_refused` | Tailscale refused the OAuth client: {detail} | Tailscale 拒绝了这个 OAuth 客户端：{detail} |
+| `code.tailscale_tag_refused` | The OAuth client may not give that tag: {detail} | 这个 OAuth 客户端不能分配这个标签：{detail} |
+| `code.tailscale_unreachable` | Tailscale did not answer: {detail} | Tailscale 没有回应：{detail} |
+| `code.tailscale_not_configured` | This hub stores no complete Tailscale OAuth client. | 这台中枢没有存完整的 Tailscale OAuth 客户端。 |
+| `code.overlay_unknown` | This hub runs no {provider} that makes keys. | 这台中枢没有运行能生成 key 的 {provider}。 |
+
+A client's Hubs row names a session through the tailnet by its
+`reached_through`, `tailscale`, as **Tailscale** in both languages.
+
 ## The Access page's words
 
 | Key | English | Chinese |

@@ -101,8 +101,9 @@ and the client with their own three directories.
     hub/
         python/     the interpreter and the hub installed into it
         bin/        neutrino_transport, xray, cli-proxy-api, netbird,
-                    easytier-core, easytier-cli, frpc, cloudflared, and
-                    on macOS and Windows tun2socks
+                    easytier-core, easytier-cli, frpc, cloudflared,
+                    tailscaled, tailscale, and on macOS and Windows
+                    tun2socks
     agent/
         python/     the interpreter, the agent, and the window's bindings
         bin/        neutrino_transport and neutrino_ssh_server, the two Go
@@ -132,7 +133,8 @@ The hub runs on macOS and Windows in `server` mode only. Its package, a
   `neutrino_hub/data/` inside it;
 - cli-proxy-api, netbird, easytier-core, easytier-cli, frpc and cloudflared, and in
   `intl` xray and tun2socks, each pinned by version and digest for the
-  system and the architecture, and on Windows `wintun.dll` and the
+  system and the architecture; tailscaled and tailscale, built from
+  Tailscale's source pinned by version and digest, and on Windows `wintun.dll` and the
   `packet.dll` stand-in beside them;
 - in `intl`, the geodata;
 - the agent's `.pkg` or `.msi` of the same architecture and edition, in the
@@ -184,6 +186,8 @@ overrides both, which is what makes a second instance testable. Details of the f
                             the last price list read from models.dev that
                             passed the hub's checks
         netbird/            the hub's own NetBird configuration and profile
+        tailscale/          the hub's tailscaled state, its node key among
+                            it, and for a moment the key a join hands over
         agent_module_cache/ the files a module's installer fetched for
                             managed machines, each named by its digest
         module_releases.json
@@ -312,9 +316,13 @@ overrides both, which is what makes a second instance testable. Details of the f
                             first write; root only
     client/
         netbird/            the client's NetBird configuration and profile
+        tailscale/          the client's tailscaled state, its node key
+                            among it
         easytier/           the client's EasyTier networks and console
-                            file, and netbird_in_use while the client's
-                            NetBird is in use
+                            file, netbird_in_use and tailscale_in_use while
+                            the client's NetBird or Tailscale is in use,
+                            and for a moment the key a Tailscale join hands
+                            over
 ```
 
 State, not configuration: everything here is either derived from
@@ -487,6 +495,7 @@ start line names and the one `journal("netbird")` reads. The agent writes
                             Settings page and at each start of the panel
         wpa_supplicant/     one control socket per radio the hub drives
         netbird.sock        the hub's NetBird daemon, macOS only
+        tailscaled.sock     the hub's tailscaled, Linux and macOS
         transport/          the transport's run directory, 0700, its own:
                             transport.sock, the local channel
         outside_sandbox/    0700, the output and errors of each command
@@ -498,6 +507,7 @@ start line names and the one `journal("netbird")` reads. The agent writes
     client/
         easytier.sock       the EasyTier daemon's socket, open to local users
         netbird.sock        the client's NetBird daemon, while it runs
+        tailscaled.sock     the client's tailscaled, while it runs
 ```
 
 The lockout is on tmpfs deliberately: a reboot clearing it is part of the
