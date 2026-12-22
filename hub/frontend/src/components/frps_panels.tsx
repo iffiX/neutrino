@@ -9,9 +9,15 @@ import { ToggleSwitch } from "./toggle_switch";
 import { apiPost, describeError } from "../api_client";
 import { t, useLanguage } from "../i18n";
 import { useApiResource } from "../use_api_resource";
+import { useConfirm } from "../use_confirm";
 import { useDraft } from "../use_draft";
 import { HUB_EVENT_CONFIG } from "../use_hub_events";
-import type { FrpsSetRequest, FrpsState, FrpsView } from "../api_types";
+import type {
+  FrpsSetRequest,
+  FrpsState,
+  FrpsTokenSetRequest,
+  FrpsView,
+} from "../api_types";
 
 import "./relay_panels.css";
 
@@ -167,6 +173,7 @@ interface FrpsSettingsPanelProps {
 function FrpsSettingsPanel({ view, onChanged }: FrpsSettingsPanelProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
+  const confirm = useConfirm();
   const { draft, setDraft, isDirty, reset } = useDraft(view, draftOf);
   const [revision, setRevision] = useState(0);
   const [isBusy, setIsBusy] = useState(false);
@@ -175,6 +182,29 @@ function FrpsSettingsPanel({ view, onChanged }: FrpsSettingsPanelProps) {
   if (draft === null) {
     return null;
   }
+
+  const forgetToken = async () => {
+    setIsBusy(true);
+    setError(null);
+    const request: FrpsTokenSetRequest = { token: "" };
+    try {
+      onChanged(await apiPost<FrpsView>(`${FRPS_PATH}/token/set`, request));
+      setRevision((current) => current + 1);
+    } catch (cause: unknown) {
+      setError(describeError(cause));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const askForgetToken = () => {
+    confirm.ask({
+      title: t("ui.overlay.frps_token_forget_title"),
+      body: t("ui.overlay.frps_token_forget_body"),
+      confirmLabel: t("ui.overlay.setup_key_forget"),
+      onConfirm: () => void forgetToken(),
+    });
+  };
 
   const change = (patch: Partial<FrpsDraft>) => {
     setError(null);
@@ -258,6 +288,7 @@ function FrpsSettingsPanel({ view, onChanged }: FrpsSettingsPanelProps) {
           change({ token: value });
         }}
         placeholder={FRPS_TOKEN_PLACEHOLDER}
+        onForget={askForgetToken}
         isBusy={isBusy}
       />
       <ToggleSwitch
@@ -287,6 +318,7 @@ function FrpsSettingsPanel({ view, onChanged }: FrpsSettingsPanelProps) {
         }}
         onApply={() => void apply()}
       />
+      {confirm.modal}
     </section>
   );
 }

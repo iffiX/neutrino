@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApplyBar } from "./apply_bar";
 import { ErrorPanel } from "./error_panel";
 import { Icon } from "./icon";
-import { PasswordInput } from "./password_input";
+import { KeptSecretRow } from "./kept_secret_row";
 import { Spinner } from "./spinner";
 import { StatusDot } from "./status_dot";
 import type { StatusTone } from "./status_dot";
@@ -289,6 +289,7 @@ function FrpKeyAccountPanel({
   useLanguage();
   const confirm = useConfirm();
   const [accessKey, setAccessKey] = useState("");
+  const [revision, setRevision] = useState(0);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isDirty = accessKey.trim() !== "";
@@ -304,6 +305,7 @@ function FrpKeyAccountPanel({
         await apiPost<FrpView>(`${FRP_PATHS[vendor]}/access_key/set`, request),
       );
       setAccessKey("");
+      setRevision((current) => current + 1);
     } catch (cause: unknown) {
       setError(describeError(cause));
     } finally {
@@ -314,11 +316,8 @@ function FrpKeyAccountPanel({
   const askForget = () => {
     confirm.ask({
       title: t(words.forget),
-      body:
-        view.state === "connected"
-          ? t("ui.overlay.frp_apply_warning", { vendor: vendorTitle })
-          : "",
-      confirmLabel: t(words.forget),
+      body: t("ui.overlay.frp_key_forget_body", { vendor: vendorTitle }),
+      confirmLabel: t("ui.overlay.setup_key_forget"),
       onConfirm: () => void store(""),
     });
   };
@@ -329,30 +328,20 @@ function FrpKeyAccountPanel({
     >
       <div className="settings_group_title">
         <h2>{t("ui.overlay.frp_account_title")}</h2>
-        {view.is_signed_in && (
-          <button
-            type="button"
-            className="button button--small button--danger frp_header_action"
-            disabled={isBusy}
-            onClick={askForget}
-          >
-            {t(words.forget)}
-          </button>
-        )}
       </div>
-      <label className="field">
-        <span className="field_label">{t(words.label)}</span>
-        <PasswordInput
-          value={accessKey}
-          onChange={(value) => {
-            setError(null);
-            setAccessKey(value);
-          }}
-        />
-        <span className="field_hint">
-          {t(words.hint, { vendor: vendorTitle })}
-        </span>
-      </label>
+      <KeptSecretRow
+        key={revision}
+        label={t(words.label)}
+        isKept={view.is_signed_in}
+        value={accessKey}
+        onChange={(value) => {
+          setError(null);
+          setAccessKey(value);
+        }}
+        onForget={askForget}
+        isBusy={isBusy}
+      />
+      <p className="field_hint">{t(words.hint, { vendor: vendorTitle })}</p>
       <ApplyBar
         isDirty={isDirty}
         isBusy={isBusy}
@@ -362,6 +351,7 @@ function FrpKeyAccountPanel({
         onReset={() => {
           setError(null);
           setAccessKey("");
+          setRevision((current) => current + 1);
         }}
         onApply={() => void store(accessKey.trim())}
       />

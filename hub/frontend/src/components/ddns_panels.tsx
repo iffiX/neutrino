@@ -11,9 +11,11 @@ import { apiPost, describeError } from "../api_client";
 import { formatTimeAgo } from "../format_duration";
 import { t, useLanguage } from "../i18n";
 import { useApiResource } from "../use_api_resource";
+import { useConfirm } from "../use_confirm";
 import { useDraft } from "../use_draft";
 import { HUB_EVENT_CONFIG } from "../use_hub_events";
 import type {
+  DdnsCredentialSetRequest,
   DdnsProvider,
   DdnsSetRequest,
   DdnsState,
@@ -213,6 +215,7 @@ interface DdnsSettingsPanelProps {
 function DdnsSettingsPanel({ view, onChanged }: DdnsSettingsPanelProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
+  const confirm = useConfirm();
   const { draft, setDraft, isDirty, reset } = useDraft(view, draftOf);
   const [revision, setRevision] = useState(0);
   const [isBusy, setIsBusy] = useState(false);
@@ -221,6 +224,31 @@ function DdnsSettingsPanel({ view, onChanged }: DdnsSettingsPanelProps) {
   if (draft === null) {
     return null;
   }
+
+  const forget = async (name: string) => {
+    setIsBusy(true);
+    setError(null);
+    const request: DdnsCredentialSetRequest = { name, value: "" };
+    try {
+      onChanged(
+        await apiPost<DdnsView>(`${DDNS_PATH}/credential/set`, request),
+      );
+      setRevision((current) => current + 1);
+    } catch (cause: unknown) {
+      setError(describeError(cause));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const askForget = (name: string, label: string) => {
+    confirm.ask({
+      title: t("ui.overlay.ddns_credential_forget_title", { name: label }),
+      body: t("ui.overlay.ddns_credential_forget_body"),
+      confirmLabel: t("ui.overlay.setup_key_forget"),
+      onConfirm: () => void forget(name),
+    });
+  };
 
   const change = (patch: Partial<DdnsDraft>) => {
     setError(null);
@@ -310,6 +338,9 @@ function DdnsSettingsPanel({ view, onChanged }: DdnsSettingsPanelProps) {
           onChange={(value) => {
             change({ credentials: { ...draft.credentials, [name]: value } });
           }}
+          onForget={() => {
+            askForget(name, t(labelKey));
+          }}
           isBusy={isBusy}
         />
       ))}
@@ -342,6 +373,7 @@ function DdnsSettingsPanel({ view, onChanged }: DdnsSettingsPanelProps) {
         }}
         onApply={() => void apply()}
       />
+      {confirm.modal}
     </section>
   );
 }

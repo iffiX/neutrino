@@ -13,6 +13,7 @@ import { apiGet, apiPost, describeError } from "../api_client";
 import { copyText } from "../copy_text";
 import { t, useLanguage } from "../i18n";
 import { useApiResource } from "../use_api_resource";
+import { useConfirm } from "../use_confirm";
 import { useDraftSeeding } from "../use_draft_seeding";
 import type {
   DevicesResponse,
@@ -20,6 +21,7 @@ import type {
   EasyTierMode,
   EasyTierPeer,
   EasyTierSecret,
+  EasyTierSecretSetRequest,
   EasyTierSettingsRequest,
   EasyTierSuggestion,
   EasyTierView,
@@ -252,11 +254,41 @@ function draftSignature(draft: EasyTierDraft): string {
 function SettingsPanel({ view, onApplied }: SettingsPanelProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
+  const confirm = useConfirm();
   const [draft, setDraft] = useState<EasyTierDraft>(() => storedDraft(view));
   // Moves on every apply and reset, and the secret rows remount on it.
   const [revision, setRevision] = useState(0);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const forgetSecret = async () => {
+    setIsBusy(true);
+    setError(null);
+    const request: EasyTierSecretSetRequest = { network_secret: "" };
+    try {
+      onApplied(
+        await apiPost<EasyTierView>(
+          "/hub/overlay/easytier/secret/set",
+          request,
+        ),
+      );
+      setDraft((current) => ({ ...current, networkSecret: "" }));
+      setRevision((current) => current + 1);
+    } catch (cause: unknown) {
+      setError(describeError(cause));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const askForgetSecret = () => {
+    confirm.ask({
+      title: t("ui.overlay.network_secret_forget_title"),
+      body: t("ui.overlay.network_secret_forget_body"),
+      confirmLabel: t("ui.overlay.setup_key_forget"),
+      onConfirm: () => void forgetSecret(),
+    });
+  };
 
   const stored = draftSignature(storedDraft(view));
   const isReseedable = useDraftSeeding(draftSignature(draft), stored);
@@ -383,6 +415,7 @@ function SettingsPanel({ view, onApplied }: SettingsPanelProps) {
           draft={draft}
           revision={revision}
           onChange={change}
+          onForgetSecret={askForgetSecret}
         />
       )}
 
@@ -403,6 +436,7 @@ function SettingsPanel({ view, onApplied }: SettingsPanelProps) {
         }}
         onApply={() => void apply()}
       />
+      {confirm.modal}
     </section>
   );
 }
@@ -427,6 +461,8 @@ interface FieldsProps {
   /** Remounts the secret rows when it moves. */
   revision: number;
   onChange: (patch: Partial<EasyTierDraft>) => void;
+  /** Asks, then forgets the network secret at once. */
+  onForgetSecret?: () => void;
 }
 
 /** The console's address, kept sealed, and whether it runs in secure mode. */
@@ -464,7 +500,13 @@ function ConsoleFields({ view, draft, revision, onChange }: FieldsProps) {
 }
 
 /** The network, the peers dialled at start, and the networks exported. */
-function ManualFields({ view, draft, revision, onChange }: FieldsProps) {
+function ManualFields({
+  view,
+  draft,
+  revision,
+  onChange,
+  onForgetSecret,
+}: FieldsProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
   const [typedPeer, setTypedPeer] = useState("");
@@ -536,6 +578,7 @@ function ManualFields({ view, draft, revision, onChange }: FieldsProps) {
           onChange({ networkSecret: value });
         }}
         placeholder={t("ui.overlay.secret_placeholder")}
+        onForget={onForgetSecret}
       />
 
       <h3 className="easytier_subtitle">{t("ui.overlay.bootstrap_title")}</h3>

@@ -1,5 +1,7 @@
 import {
   DEMO_CHMLFRP,
+  DEMO_EASYTIER,
+  DEMO_SAKURAFRP,
   DEMO_CHMLFRP_TUNNELS,
   DEMO_DDNS,
   DEMO_FRPS,
@@ -8,6 +10,7 @@ import {
 import { DemoRefusal } from "./demo_proxy";
 import type {
   DdnsProvider,
+  EasyTierView,
   DdnsView,
   FrpTunnelListView,
   FrpView,
@@ -89,6 +92,8 @@ function port(body: DemoBody, name: string): number {
 export class DemoAccess {
   private tailscale: TailscaleView = structuredClone(DEMO_TAILSCALE);
   private chmlfrp: FrpView = structuredClone(DEMO_CHMLFRP);
+  private sakurafrp: FrpView = structuredClone(DEMO_SAKURAFRP);
+  private easytier: EasyTierView = structuredClone(DEMO_EASYTIER);
   private frps: FrpsView = structuredClone(DEMO_FRPS);
   private ddns: DdnsView = structuredClone(DEMO_DDNS);
   /** The credential fields the vault holds, by provider. */
@@ -109,6 +114,8 @@ export class DemoAccess {
   reads(): Record<string, DemoAccessRoute> {
     return {
       "/hub/overlay/tailscale": () => this.tailscale,
+      "/hub/overlay/sakurafrp": () => this.sakurafrp,
+      "/hub/overlay/easytier": () => this.easytier,
       "/hub/overlay/chmlfrp": () => this.chmlfrp,
       "/hub/overlay/chmlfrp/tunnel": () => this.chmlfrpTunnels(),
       "/hub/overlay/frps": () => this.frps,
@@ -129,7 +136,14 @@ export class DemoAccess {
       "/hub/overlay/chmlfrp/tunnel/set": (_query, body) =>
         this.setChmlfrpTunnel(body),
       "/hub/overlay/frps/set": (_query, body) => this.setFrps(body),
+      "/hub/overlay/frps/token/set": (_query, body) => this.setFrpsToken(body),
       "/hub/overlay/ddns/set": (_query, body) => this.setDdns(body),
+      "/hub/overlay/ddns/credential/set": (_query, body) =>
+        this.setDdnsCredential(body),
+      "/hub/overlay/sakurafrp/access_key/set": (_query, body) =>
+        this.setSakurafrpKey(body),
+      "/hub/overlay/easytier/secret/set": (_query, body) =>
+        this.setEasyTierSecret(body),
     };
   }
 
@@ -217,6 +231,88 @@ export class DemoAccess {
           };
     });
     return this.tailscale;
+  }
+
+  /** Stores SakuraFrp's access key, or with an empty one forgets it and the
+   * picked tunnel. */
+  private setSakurafrpKey(body: DemoBody): FrpView {
+    this.sakurafrp =
+      text(body, "access_key") === ""
+        ? {
+            ...this.sakurafrp,
+            is_signed_in: false,
+            tunnel_id: "",
+            node_name: "",
+            url: "",
+            state: "not_signed_in",
+            last_error: "",
+          }
+        : {
+            ...this.sakurafrp,
+            is_signed_in: true,
+            state:
+              this.sakurafrp.tunnel_id === ""
+                ? "no_tunnel"
+                : this.sakurafrp.state,
+          };
+    return this.sakurafrp;
+  }
+
+  /** Stores EasyTier's network secret, or with an empty one forgets it,
+   * which stops EasyTier. */
+  private setEasyTierSecret(body: DemoBody): EasyTierView {
+    const isKept = text(body, "network_secret") !== "";
+    this.easytier = isKept
+      ? { ...this.easytier, is_secret_set: true }
+      : {
+          ...this.easytier,
+          is_secret_set: false,
+          is_active: false,
+          node: null,
+          live_peers: [],
+        };
+    return this.easytier;
+  }
+
+  /** Forgets the own frp server's token; frpc logs in again without one,
+   * which the sample server refuses. */
+  private setFrpsToken(body: DemoBody): FrpsView {
+    const hasToken = text(body, "token") !== "";
+    this.frps = { ...this.frps, has_token: hasToken, state: "connecting" };
+    this.settle("frps", () => {
+      this.frps = hasToken
+        ? { ...this.frps, state: "connected", last_error: "" }
+        : {
+            ...this.frps,
+            state: "login_failed",
+            last_error:
+              "login to the server failed: token in login doesn't match token from configuration",
+          };
+    });
+    return this.frps;
+  }
+
+  /** Stores or forgets one credential of the provider; without it DDNS
+   * stops and reads not configured. */
+  private setDdnsCredential(body: DemoBody): DdnsView {
+    const name = text(body, "name");
+    const kept = this.ddnsKept[this.ddns.provider];
+    if (text(body, "value") === "") {
+      kept.delete(name);
+    } else {
+      kept.add(name);
+    }
+    const isComplete = DDNS_CREDENTIALS[this.ddns.provider].every((field) =>
+      kept.has(field),
+    );
+    this.ddns = {
+      ...this.ddns,
+      kept_credentials: [...kept],
+      state: isComplete ? this.ddns.state : "not_configured",
+      url: isComplete ? this.ddns.url : "",
+      last_error: "",
+    };
+    return this.ddns;
   }
 
   /** Stores the account's token, or with an empty one forgets it and the

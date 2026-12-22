@@ -2425,6 +2425,12 @@ export interface DdnsView {
   last_error: string;
 }
 
+/** One credential of the provider; an empty value forgets it. */
+export interface DdnsCredentialSetRequest {
+  name: string;
+  value: string;
+}
+
 /** A credential field left empty keeps the stored value. */
 export interface DdnsSetRequest {
   provider: DdnsProvider;
@@ -2515,6 +2521,11 @@ export interface FrpsView {
   last_error: string;
   /** The last check's time in ISO 8601; empty before the first. */
   checked_at: string;
+}
+
+/** An empty token forgets the stored one; frpc then logs in without one. */
+export interface FrpsTokenSetRequest {
+  token: string;
 }
 
 /** An empty `token` keeps the stored one. */
@@ -2790,6 +2801,11 @@ export interface EasyTierSuggestion {
 }
 
 export interface EasyTierSecret {
+  network_secret: string;
+}
+
+/** An empty secret forgets the stored one, which stops EasyTier. */
+export interface EasyTierSecretSetRequest {
   network_secret: string;
 }
 
