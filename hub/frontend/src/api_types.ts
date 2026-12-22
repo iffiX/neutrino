@@ -2402,9 +2402,16 @@ export type DdnsState =
 export interface DdnsView {
   is_enabled: boolean;
   provider: DdnsProvider;
-  /** The name the records are written under, such as `home.example.com`. */
-  domain: string;
-  /** The port clients reach at the domain, 8443 by default. */
+  /** The domains the saved credential lists; empty without a credential or
+   * while it cannot list them. */
+  zones: string[];
+  /** Whether the saved credential was refused the provider's domain list. */
+  is_zone_list_refused: boolean;
+  /** The domain the records sit in; empty for none. */
+  zone: string;
+  /** The name under the domain, such as `home`; `@` is the domain itself. */
+  subdomain: string;
+  /** The port clients reach at the hostname, 8443 by default. */
   public_port: number;
   /** Whether the A record is written. */
   is_ipv4_enabled: boolean;
@@ -2438,7 +2445,8 @@ export interface DdnsSecretSetRequest {
 /** An empty `secret` keeps the stored one. */
 export interface DdnsSetRequest {
   provider: DdnsProvider;
-  domain: string;
+  zone: string;
+  subdomain: string;
   public_port: number;
   is_ipv4_enabled: boolean;
   is_ipv6_enabled: boolean;

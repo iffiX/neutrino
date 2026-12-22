@@ -6,6 +6,7 @@ import {
   DEMO_SAKURAFRP,
   DEMO_CHMLFRP_TUNNELS,
   DEMO_DDNS,
+  DEMO_DDNS_ZONES,
   DEMO_FRPS,
   DEMO_TAILSCALE,
 } from "./demo_fixtures";
@@ -52,8 +53,7 @@ const FRPS_ALLOWED_PORT_MAX = 8999;
 const PORT_MIN = 1;
 const PORT_MAX = 65535;
 
-// The zone the sample DNS account holds, and the addresses an update writes.
-const DDNS_ZONE = "example.com";
+// The addresses an update writes.
 const DDNS_IPV4 = "203.0.113.7";
 const DDNS_IPV6 = "2001:db8::7";
 
@@ -69,14 +69,18 @@ const CLOUDFLARE_TAKEN_ERROR =
 /** The providers whose credential carries a key ID beside the secret. */
 const DDNS_KEY_ID_PROVIDERS: DdnsProvider[] = ["aliyun", "dnspod"];
 
-/** What each provider answers for a name outside the account's zones. */
-const DDNS_ZONE_ERRORS: Record<DdnsProvider, (domain: string) => string> = {
-  cloudflare: (domain) =>
-    `Cloudflare API 404: no zone in this account matches ${domain}`,
-  aliyun: (domain) =>
-    `InvalidDomainName.NoExist: The specified domain name does not exist. (${domain})`,
-  dnspod: (domain) =>
-    `InvalidParameterValue.DomainNotExists: The domain does not exist. (${domain})`,
+// The secret typed for a credential refused the domain list, and the
+// subdomain whose record write the provider refuses.
+const DDNS_NO_LIST_SECRET = "nolist";
+const DDNS_FAILING_NAME = "fail";
+
+/** What each provider answers to a record write the credential may not do. */
+const DDNS_WRITE_ERRORS: Record<DdnsProvider, string> = {
+  cloudflare: "Cloudflare API 403: Authentication error (10000)",
+  aliyun:
+    "Forbidden.RAM: User not authorized to operate on the specified resource. (AddDomainRecord)",
+  dnspod:
+    "AuthFailure.UnauthorizedOperation: The request is not authorized. (CreateRecord)",
 };
 
 function text(body: DemoBody, name: string): string {
@@ -446,6 +450,9 @@ export class DemoAccess {
       ...this.ddns,
       key_id: "",
       has_secret: false,
+      zones: [],
+      is_zone_list_refused: false,
+      zone: "",
       state: "not_configured",
       url: "",
       ipv4: "",
@@ -560,35 +567,50 @@ export class DemoAccess {
     return this.frps;
   }
 
-  /** Stores the settings and updates the records, a name outside the
-   * sample account's zone ending in the provider's refusal. */
+  /** Stores the settings and updates the records: a secret typed as
+   * `nolist` is refused the domain list, and the subdomain `fail` ends in
+   * the provider's refusal to write the record. */
   private setDdns(body: DemoBody): DdnsView {
     const provider = text(body, "provider") as DdnsProvider;
     const isSameProvider = provider === this.ddns.provider;
     const keyId = DDNS_KEY_ID_PROVIDERS.includes(provider)
       ? text(body, "key_id")
       : "";
-    const hasSecret =
-      text(body, "secret") !== "" || (isSameProvider && this.ddns.has_secret);
-    const domain = text(body, "domain");
+    const secret = text(body, "secret");
+    const hasSecret = secret !== "" || (isSameProvider && this.ddns.has_secret);
+    const isListRefused =
+      secret !== ""
+        ? secret === DDNS_NO_LIST_SECRET
+        : isSameProvider && this.ddns.is_zone_list_refused;
+    const hasCredential =
+      hasSecret && (keyId !== "" || !DDNS_KEY_ID_PROVIDERS.includes(provider));
+    const zones =
+      hasCredential && !isListRefused ? DEMO_DDNS_ZONES[provider] : [];
+    const zone = zones.includes(text(body, "zone")) ? text(body, "zone") : "";
+    const subdomain = text(body, "subdomain");
+    const hostname =
+      zone === "" || subdomain === ""
+        ? ""
+        : subdomain === "@"
+          ? zone
+          : `${subdomain}.${zone}`;
     const publicPort = port(body, "public_port");
     const isIpv4Enabled = body.is_ipv4_enabled === true;
     const isIpv6Enabled = body.is_ipv6_enabled === true;
-    const isConfigured =
-      domain !== "" &&
-      hasSecret &&
-      (keyId !== "" || !DDNS_KEY_ID_PROVIDERS.includes(provider)) &&
-      (isIpv4Enabled || isIpv6Enabled);
+    const isConfigured = hostname !== "" && (isIpv4Enabled || isIpv6Enabled);
     this.ddns = {
       ...this.ddns,
       provider,
-      domain,
+      zones,
+      is_zone_list_refused: hasCredential && isListRefused,
+      zone,
+      subdomain,
       public_port: publicPort,
       is_ipv4_enabled: isIpv4Enabled,
       is_ipv6_enabled: isIpv6Enabled,
       key_id: keyId,
       has_secret: hasSecret,
-      url: isConfigured ? `tcp://${domain}:${publicPort}` : "",
+      url: isConfigured ? `tcp://${hostname}:${publicPort}` : "",
       state: isConfigured ? "updating" : "not_configured",
       ipv4: isConfigured ? this.ddns.ipv4 : "",
       ipv6: isConfigured ? this.ddns.ipv6 : "",
@@ -597,21 +619,20 @@ export class DemoAccess {
     };
     if (isConfigured) {
       this.settle("ddns", () => {
-        const isInZone =
-          domain === DDNS_ZONE || domain.endsWith(`.${DDNS_ZONE}`);
-        this.ddns = isInZone
-          ? {
-              ...this.ddns,
-              state: "updated",
-              ipv4: isIpv4Enabled ? DDNS_IPV4 : "",
-              ipv6: isIpv6Enabled ? DDNS_IPV6 : "",
-              updated_at: new Date().toISOString(),
-            }
-          : {
-              ...this.ddns,
-              state: "update_failed",
-              last_error: DDNS_ZONE_ERRORS[provider](domain),
-            };
+        this.ddns =
+          subdomain !== DDNS_FAILING_NAME
+            ? {
+                ...this.ddns,
+                state: "updated",
+                ipv4: isIpv4Enabled ? DDNS_IPV4 : "",
+                ipv6: isIpv6Enabled ? DDNS_IPV6 : "",
+                updated_at: new Date().toISOString(),
+              }
+            : {
+                ...this.ddns,
+                state: "update_failed",
+                last_error: DDNS_WRITE_ERRORS[provider],
+              };
       });
     }
     return this.ddns;

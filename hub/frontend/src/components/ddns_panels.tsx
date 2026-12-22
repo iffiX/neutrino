@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ApplyBar } from "./apply_bar";
 import { ErrorPanel } from "./error_panel";
+import { HostnameFields } from "./hostname_fields";
 import { KeptSecretRow } from "./kept_secret_row";
 import { Picker } from "./picker";
 import { StatusDot } from "./status_dot";
@@ -41,8 +42,6 @@ const DDNS_INVALIDATE_ON = [
 
 /** How often the status is read; the updates run on the hub's own clock. */
 const DDNS_RELOAD_MS = 10000;
-
-const DDNS_DOMAIN_PLACEHOLDER = "home.example.com";
 
 const PROVIDERS: DdnsProvider[] = ["cloudflare", "aliyun", "dnspod"];
 
@@ -187,7 +186,8 @@ function DdnsStatusPanel({ view }: DdnsStatusPanelProps) {
  * and the secret stays empty until a new one is typed. */
 interface DdnsDraft {
   provider: DdnsProvider;
-  domain: string;
+  zone: string;
+  subdomain: string;
   publicPort: string;
   isIpv4Enabled: boolean;
   isIpv6Enabled: boolean;
@@ -198,7 +198,8 @@ interface DdnsDraft {
 function draftOf(view: DdnsView): DdnsDraft {
   return {
     provider: view.provider,
-    domain: view.domain,
+    zone: view.zone,
+    subdomain: view.subdomain,
     publicPort: String(view.public_port),
     isIpv4Enabled: view.is_ipv4_enabled,
     isIpv6Enabled: view.is_ipv6_enabled,
@@ -263,7 +264,8 @@ function DdnsSettingsPanel({ view, onChanged }: DdnsSettingsPanelProps) {
     setError(null);
     const request: DdnsSetRequest = {
       provider: draft.provider,
-      domain: draft.domain.trim(),
+      zone: draft.zone,
+      subdomain: draft.subdomain.trim(),
       public_port: Number(draft.publicPort),
       is_ipv4_enabled: draft.isIpv4Enabled,
       is_ipv6_enabled: draft.isIpv6Enabled,
@@ -304,24 +306,13 @@ function DdnsSettingsPanel({ view, onChanged }: DdnsSettingsPanelProps) {
               provider,
               keyId: provider === view.provider ? view.key_id : "",
               secret: "",
+              zone: provider === view.provider ? view.zone : "",
             });
             setRevision((current) => current + 1);
           }}
           label={t("ui.overlay.ddns_provider")}
           isDisabled={isBusy}
         />
-        <label className="field">
-          <span className="field_label">{t("ui.overlay.ddns_domain")}</span>
-          <input
-            className="input"
-            value={draft.domain}
-            spellCheck={false}
-            placeholder={DDNS_DOMAIN_PLACEHOLDER}
-            onChange={(event) => {
-              change({ domain: event.target.value });
-            }}
-          />
-        </label>
         <label className="field">
           <span className="field_label">
             {t("ui.overlay.ddns_public_port")}
@@ -362,6 +353,25 @@ function DdnsSettingsPanel({ view, onChanged }: DdnsSettingsPanelProps) {
         }}
         onForget={askForget}
         isBusy={isBusy}
+      />
+      <HostnameFields
+        zones={isProviderKept ? view.zones : []}
+        zone={draft.zone}
+        subdomain={draft.subdomain}
+        onZoneChange={(zone) => {
+          change({ zone });
+        }}
+        onSubdomainChange={(subdomain) => {
+          change({ subdomain });
+        }}
+        emptyText={t("ui.overlay.ddns_zone_empty")}
+        refusal={
+          isProviderKept && view.is_zone_list_refused
+            ? t(`ui.overlay.ddns_zone_list_refused_${view.provider}`)
+            : null
+        }
+        isApexAllowed
+        isDisabled={isBusy}
       />
       <ToggleSwitch
         isOn={draft.isIpv4Enabled}

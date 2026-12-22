@@ -13,6 +13,7 @@ import type {
   CliproxyApiQuotaWindowView,
   CliproxyApiStatusView,
   CloudflareView,
+  DdnsProvider,
   DdnsView,
   DirectView,
   EasyTierView,
@@ -817,10 +818,20 @@ export const DEMO_DIRECT: DirectView = {
   interface_state: "exposed",
 };
 
+/** The domains each provider's sample account lists. */
+export const DEMO_DDNS_ZONES: Record<DdnsProvider, string[]> = {
+  cloudflare: ["example.com", "example.org"],
+  aliyun: ["example.cn", "example.com.cn"],
+  dnspod: ["example.cn", "example.net.cn"],
+};
+
 export const DEMO_DDNS: DdnsView = {
   is_enabled: true,
   provider: "cloudflare",
-  domain: "home.example.com",
+  zones: DEMO_DDNS_ZONES.cloudflare,
+  is_zone_list_refused: false,
+  zone: "example.com",
+  subdomain: "home",
   public_port: DEMO_AGENT_PORT,
   is_ipv4_enabled: true,
   is_ipv6_enabled: true,

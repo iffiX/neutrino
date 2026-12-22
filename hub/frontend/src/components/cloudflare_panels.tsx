@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { ApplyBar } from "./apply_bar";
 import { ErrorPanel } from "./error_panel";
+import { HostnameFields } from "./hostname_fields";
 import { KeptSecretRow } from "./kept_secret_row";
-import { Picker } from "./picker";
 import { StatusDot } from "./status_dot";
 import type { StatusTone } from "./status_dot";
 import { apiPost, describeError } from "../api_client";
@@ -37,8 +37,6 @@ const CLOUDFLARE_INVALIDATE_ON = [
 
 /** How often the status is read; cloudflared connects on its own clock. */
 const CLOUDFLARE_RELOAD_MS = 10000;
-
-const CLOUDFLARE_SUBDOMAIN_PLACEHOLDER = "hub";
 
 const STATE_TONES: Record<CloudflareState, StatusTone> = {
   disabled: "idle",
@@ -247,10 +245,6 @@ function CloudflareSettingsPanel({
     }
   };
 
-  const subdomain = draft.subdomain.trim();
-  const hostname =
-    draft.zone !== "" && subdomain !== "" ? `${subdomain}.${draft.zone}` : "";
-
   return (
     <section
       className={`settings_group ${isDirty ? "settings_group--dirty" : ""}`}
@@ -270,37 +264,19 @@ function CloudflareSettingsPanel({
         isBusy={isBusy}
       />
       <p className="field_hint">{t("ui.overlay.cloudflare_token_hint")}</p>
-      <div className="relay_fields">
-        <Picker
-          options={view.zones.map((zone) => ({ id: zone, name: zone }))}
-          value={draft.zone === "" ? null : draft.zone}
-          onChange={(id) => {
-            change({ zone: id });
-          }}
-          label={t("ui.overlay.cloudflare_zone")}
-          emptyText={t("ui.overlay.cloudflare_zone_empty")}
-          isDisabled={isBusy}
-        />
-        <label className="field">
-          <span className="field_label">
-            {t("ui.overlay.cloudflare_subdomain")}
-          </span>
-          <input
-            className="input"
-            value={draft.subdomain}
-            spellCheck={false}
-            placeholder={CLOUDFLARE_SUBDOMAIN_PLACEHOLDER}
-            onChange={(event) => {
-              change({ subdomain: event.target.value });
-            }}
-          />
-          {hostname !== "" && (
-            <span className="field_hint">
-              {t("ui.overlay.cloudflare_hostname", { hostname })}
-            </span>
-          )}
-        </label>
-      </div>
+      <HostnameFields
+        zones={view.zones}
+        zone={draft.zone}
+        subdomain={draft.subdomain}
+        onZoneChange={(zone) => {
+          change({ zone });
+        }}
+        onSubdomainChange={(subdomain) => {
+          change({ subdomain });
+        }}
+        emptyText={t("ui.overlay.cloudflare_zone_empty")}
+        isDisabled={isBusy}
+      />
       <ApplyBar
         isDirty={isDirty}
         isBusy={isBusy}
