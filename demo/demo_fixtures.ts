@@ -200,7 +200,7 @@ export const DEMO_AI_STATUS: CliproxyApiStatusView = {
 };
 
 /** The model the demo account's OpenCode uses: one of the desktop's Ollama. */
-export const DEMO_OPENCODE_MODEL = "qwen2.5:7b";
+export const DEMO_OPENCODE_MODEL = "qwen3.8:27b";
 
 /** The provider form's vendor presets, as `data/ai_vendors.json` holds
  * them. */

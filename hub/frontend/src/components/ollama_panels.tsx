@@ -53,7 +53,7 @@ const BUSY_POLL_INTERVAL_MS = 2000;
 const IDLE_POLL_INTERVAL_MS = 5000;
 
 /** The placeholder of the pull field: a model name. */
-const NAME_PLACEHOLDER = "qwen2.5:7b";
+const NAME_PLACEHOLDER = "qwen3.8:27b";
 
 /** The states of a pull in the queue. */
 const PULL_RUNNING = "running";

@@ -24,7 +24,7 @@ export type DemoEntry = DemoFile | DemoFolder;
 const TRAIN_PY = `import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-MODEL_DIR = "models/qwen-7b"
+MODEL_DIR = "models/qwen3.8-27b"
 DEVICE = "cuda:1"
 
 
@@ -134,7 +134,7 @@ function linuxTree(account: string, hostname: string): DemoFolder {
           "ubuntu-24.04.1-desktop-amd64.iso": file("", 6_114_656_256),
         }),
         models: folder({
-          "qwen-7b": folder({
+          "qwen3.8-27b": folder({
             "config.json": file('{"model_type": "qwen"}\n'),
             "model.safetensors": file("", 4_320_000_000),
           }),

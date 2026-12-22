@@ -128,7 +128,10 @@ def test_a_cloud_row_holds_the_name_the_sources_the_length_and_configure():
 
     assert '<span className="ai_models_model mono" title={row.model}>' in row
     assert "<SourceChips sources={row.sources} />" in row
-    assert '<span className="ai_models_value mono">{lengthOf(row)}</span>' in row
+    assert (
+        '<ModelField kind="context" word={t("ui.ai.context_col_tokens")}> '
+        "{lengthOf(row)} </ModelField>"
+    ) in row
     assert 't("ui.ai.model_configure")' in row
     assert "setConfiguring(row.model);" in row
     assert "{detailsButton(row.model)}" in row
@@ -226,9 +229,21 @@ def test_details_stands_in_one_column_on_every_row():
         "repeat(5, minmax(96px, 1fr)) max-content max-content; "
         "gap: var(--space-2) var(--space-5);"
     ) in style
-    assert ".ai_models_use { display: contents; }" in style
+    assert ".ai_models_use, .ai_models_actions { display: contents; }" in style
     assert ".ai_models_panel { container: ai_models / inline-size; }" in style
     assert "@container ai_models (max-width: 1024px) {" in style
+    # The narrow card: the name alone, the six labelled fields on one grid,
+    # the buttons at the bottom right.
+    assert (
+        '"name name name name name name" '
+        '"sources context requests tokens actual equivalent" '
+        '"actions actions actions actions actions actions";'
+    ) in style
+    assert "@container ai_models (max-width: 640px) {" in style
+    assert (
+        '"name name name" "sources context requests" '
+        '"tokens actual equivalent" "actions actions actions";'
+    ) in style
     assert "max-width: 36ch;" in style
 
 

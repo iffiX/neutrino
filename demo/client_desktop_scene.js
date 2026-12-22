@@ -25,7 +25,7 @@ const makeDesktopScene = (() => {
   const TRAIN_PY = `import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-MODEL_DIR = "models/qwen-7b"
+MODEL_DIR = "models/qwen3.8-27b"
 DEVICE = "cuda:1"
 
 
@@ -205,10 +205,10 @@ A computer at home that the phone opens anywhere.
       pictures: { path: "/home/xiaoming/Pictures", items: [] },
       models: {
         path: "/home/xiaoming/models",
-        items: [{ name: "qwen-7b", to: "qwen" }],
+        items: [{ name: "qwen3.8-27b", to: "qwen" }],
       },
       qwen: {
-        path: "/home/xiaoming/models/qwen-7b",
+        path: "/home/xiaoming/models/qwen3.8-27b",
         items: [{ name: "config.json" }, { name: "model.safetensors" }],
       },
       projects: {

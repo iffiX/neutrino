@@ -350,8 +350,8 @@ const DEMO_USAGE_SLICES: DemoUsageSlice[] = [
   slice("provider_kimi", "kimi-k3", 0.06, "cost", 0.58, 2.32),
   slice("provider_zhipu", "glm-5.3", 0.12, "api_value", 0.6, 2.2),
   slice("provider_relay", "claude-fable-5-2", 0.06, "unpriced", 0, 0),
-  slice("ollama:dev_desktop", "qwen2.5:7b", 0.03, "none", 0, 0),
-  slice("ollama:dev_laptop", "qwen2.5:7b", 0.02, "none", 0, 0),
+  slice("ollama:dev_desktop", "qwen3.8:27b", 0.03, "none", 0, 0),
+  slice("ollama:dev_laptop", "qwen3.8:27b", 0.02, "none", 0, 0),
   slice(
     "codex-xiaoming@example.com.json",
     "gpt-6.2-astra",

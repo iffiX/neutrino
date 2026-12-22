@@ -278,19 +278,25 @@ export function AiModelsPanel({ range, usage }: AiModelsPanelProps) {
                 <span className="ai_models_model mono" title={row.model}>
                   {row.model}
                 </span>
-                <SourceChips sources={row.sources} />
-                <span className="ai_models_value mono">{lengthOf(row)}</span>
+                <ModelField kind="sources" word={t("ui.ai.context_col_source")}>
+                  <SourceChips sources={row.sources} />
+                </ModelField>
+                <ModelField kind="context" word={t("ui.ai.context_col_tokens")}>
+                  {lengthOf(row)}
+                </ModelField>
                 <ModelUse counters={usageOf(row.model)} />
-                <button
-                  type="button"
-                  className="button button--ghost button--small ai_models_configure"
-                  onClick={() => {
-                    setConfiguring(row.model);
-                  }}
-                >
-                  {t("ui.ai.model_configure")}
-                </button>
-                {detailsButton(row.model)}
+                <span className="ai_models_actions">
+                  <button
+                    type="button"
+                    className="button button--ghost button--small ai_models_configure"
+                    onClick={() => {
+                      setConfiguring(row.model);
+                    }}
+                  >
+                    {t("ui.ai.model_configure")}
+                  </button>
+                  {detailsButton(row.model)}
+                </span>
               </div>
             ))}
             {ollama.map((row) => (
@@ -298,12 +304,16 @@ export function AiModelsPanel({ range, usage }: AiModelsPanelProps) {
                 <span className="ai_models_model mono" title={row.model}>
                   {row.model}
                 </span>
-                <SourceChips sources={row.sources} isOllama />
-                <span className="ai_models_value mono">
+                <ModelField kind="sources" word={t("ui.ai.context_col_source")}>
+                  <SourceChips sources={row.sources} isOllama />
+                </ModelField>
+                <ModelField kind="context" word={t("ui.ai.context_col_tokens")}>
                   {row.context_length}
-                </span>
+                </ModelField>
                 <ModelUse counters={usageOf(row.model)} />
-                {detailsButton(row.model)}
+                <span className="ai_models_actions">
+                  {detailsButton(row.model)}
+                </span>
               </div>
             ))}
           </div>
@@ -753,15 +763,28 @@ function BoxUsage({ counters }: { counters: AiUsageCounters | undefined }) {
   );
 }
 
-/** A row's requests, tokens, actual cost and equivalent cost over the
- * range, each with its word for the narrow layout; 0 and — without use. */
-function ModelUse({ counters }: { counters: AiUsageCounters | undefined }) {
-  const cell = (word: string, value: ReactNode) => (
-    <span className="ai_models_use_cell">
-      <span className="ai_models_use_word faint">{word}</span>
-      <span className="mono">{value}</span>
+interface ModelFieldProps {
+  /** The field, the name of its place in the narrow card. */
+  kind: string;
+  /** Its column's head, shown over the value in the narrow card. */
+  word: string;
+  children: ReactNode;
+}
+
+/** One field of a row: its value, and its column's head over it in the
+ * narrow card. */
+function ModelField({ kind, word, children }: ModelFieldProps) {
+  return (
+    <span className={`ai_models_field ai_models_field--${kind}`}>
+      <span className="ai_models_word">{word}</span>
+      <span className="ai_models_field_value mono">{children}</span>
     </span>
   );
+}
+
+/** A row's requests, tokens, actual cost and equivalent cost over the
+ * range; 0 and — without use. */
+function ModelUse({ counters }: { counters: AiUsageCounters | undefined }) {
   const cost = (kind: AiCostKind) =>
     counters === undefined ? (
       <span className="faint">—</span>
@@ -770,16 +793,18 @@ function ModelUse({ counters }: { counters: AiUsageCounters | undefined }) {
     );
   return (
     <span className="ai_models_use">
-      {cell(
-        t("ui.usage.header_requests"),
-        formatCompact(counters?.requests ?? 0),
-      )}
-      {cell(
-        t("ui.usage.header_tokens"),
-        formatCompact(counters === undefined ? 0 : tokensOf(counters)),
-      )}
-      {cell(t("ui.usage.header_cost"), cost("actual"))}
-      {cell(t("ui.usage.header_equivalent_cost"), cost("equivalent"))}
+      <ModelField kind="requests" word={t("ui.usage.header_requests")}>
+        {formatCompact(counters?.requests ?? 0)}
+      </ModelField>
+      <ModelField kind="tokens" word={t("ui.usage.header_tokens")}>
+        {formatCompact(counters === undefined ? 0 : tokensOf(counters))}
+      </ModelField>
+      <ModelField kind="actual" word={t("ui.usage.header_cost")}>
+        {cost("actual")}
+      </ModelField>
+      <ModelField kind="equivalent" word={t("ui.usage.header_equivalent_cost")}>
+        {cost("equivalent")}
+      </ModelField>
     </span>
   );
 }

@@ -61,27 +61,31 @@
   min-width: 0;
 }
 
-.ai_models_value {
-  justify-self: end;
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
+/* Each field stands in the row's own column; its word shows only in the
+   narrow card, where the head row is gone. The number fields are
+   right-aligned in tabular figures. */
+.ai_models_field {
+  min-width: 0;
 }
 
-/* The four use cells stand in the row's own columns; their words show only
-   in the narrow layout, where the head row is gone. */
-.ai_models_use {
-  display: contents;
+.ai_models_field:not(.ai_models_field--sources) {
+  justify-self: end;
+  text-align: right;
 }
 
-.ai_models_use_cell {
-  justify-self: end;
+.ai_models_field_value {
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.ai_models_use_word {
+.ai_models_word {
   display: none;
+}
+
+.ai_models_use,
+.ai_models_actions {
+  display: contents;
 }
 
 /* Configure and Details each in a column of its own, so Details stands at
@@ -218,49 +222,95 @@
   color: var(--color-text);
 }
 
-/* A panel narrower than the wide grid needs: the head row goes, the
-   sources drop under the name and the use under them with its words, and
-   the length and the two buttons keep the first line's end. */
+/* A panel narrower than the wide grid needs: each row a card, as the
+   Clients table's are. The name alone on the first line; the fields as
+   label and value pairs on one grid every card shares; the buttons at the
+   card's bottom right. */
 @container ai_models (max-width: 1024px) {
   .ai_models_list {
-    grid-template-columns: minmax(0, 1fr) max-content max-content max-content;
-    gap: var(--space-2) var(--space-3);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .ai_models_head {
     display: none;
   }
 
-  .ai_models_configure {
-    grid-column: 3;
+  .ai_models_row {
+    grid-template-areas:
+      "name name name name name name"
+      "sources context requests tokens actual equivalent"
+      "actions actions actions actions actions actions";
+    grid-template-columns: minmax(120px, 1.5fr) repeat(5, minmax(76px, 1fr));
+    gap: var(--space-3) var(--space-5);
+    padding: var(--space-3);
   }
 
-  .ai_models_details {
-    grid-column: 4;
+  .ai_models_model {
+    grid-area: name;
+    max-width: none;
   }
 
-  .ai_models_sources {
-    grid-row: 2;
-    grid-column: 1 / -1;
+  .ai_models_field {
+    align-self: start;
   }
 
-  .ai_models_use {
-    display: flex;
-    grid-row: 3;
-    grid-column: 1 / -1;
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-4);
+  .ai_models_field--sources {
+    grid-area: sources;
   }
 
-  .ai_models_use_cell {
-    display: inline-flex;
-    gap: var(--space-1);
-    align-items: baseline;
+  .ai_models_field--context {
+    grid-area: context;
   }
 
-  .ai_models_use_word {
-    display: inline;
+  .ai_models_field--requests {
+    grid-area: requests;
+  }
+
+  .ai_models_field--tokens {
+    grid-area: tokens;
+  }
+
+  .ai_models_field--actual {
+    grid-area: actual;
+  }
+
+  .ai_models_field--equivalent {
+    grid-area: equivalent;
+  }
+
+  /* A field's word is its column's head. */
+  .ai_models_word {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--color-text-faint);
     font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .ai_models_actions {
+    display: flex;
+    grid-area: actions;
+    gap: var(--space-2);
+    justify-content: flex-end;
+  }
+
+  .ai_models_configure,
+  .ai_models_details {
+    grid-column: auto;
+  }
+}
+
+/* A card too narrow for the six fields on one line: the same grid in
+   three columns. */
+@container ai_models (max-width: 640px) {
+  .ai_models_row {
+    grid-template-areas:
+      "name name name"
+      "sources context requests"
+      "tokens actual equivalent"
+      "actions actions actions";
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
