@@ -3,7 +3,6 @@
 package main
 
 import (
-	"errors"
 	"net"
 	"net/netip"
 	"time"
@@ -28,7 +27,7 @@ func outboundInterfaces() ([]netmon.Interface, error) {
 		addresses = append(addresses, &net.IPNet{IP: address.AsSlice(), Mask: net.CIDRMask(128, 128)})
 	}
 	if len(addresses) == 0 {
-		return nil, errors.New("no outbound route")
+		return nil, ErrNoOutboundRoute
 	}
 	return []netmon.Interface{{
 		Interface: &net.Interface{MTU: 1500, Name: "android", Flags: net.FlagUp | net.FlagRunning},

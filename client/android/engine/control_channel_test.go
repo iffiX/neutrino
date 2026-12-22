@@ -181,6 +181,20 @@ func TestHostDNSKeepsTheNewest(t *testing.T) {
 	}
 }
 
+func TestRenewalsCountOnceUntilTaken(t *testing.T) {
+	channel, app := dialEngine(t)
+	app.send(t, ControlMessage{Kind: KindRenew}, -1)
+	app.send(t, ControlMessage{Kind: KindRenew}, -1)
+	app.send(t, ControlMessage{Kind: KindStop}, -1)
+	<-channel.Stopped()
+	<-channel.Renewals()
+	select {
+	case <-channel.Renewals():
+		t.Fatal("two asks before a take counted twice")
+	default:
+	}
+}
+
 func TestEndReportsTheRefusal(t *testing.T) {
 	channel, app := dialEngine(t)
 	channel.End(CodeKeyNeeded, "")

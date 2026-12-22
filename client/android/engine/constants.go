@@ -2,13 +2,15 @@ package engine
 
 import "time"
 
-// The kinds the app sends.
+// The kinds the app sends; a `renew` asks the engine to ask for its TUN
+// device again, with the shape it holds.
 const (
 	KindStart      = "start"
 	KindTun        = "tun"
 	KindProtected  = "protected"
 	KindInterfaces = "interfaces"
 	KindHostDNS    = "host_dns"
+	KindRenew      = "renew"
 	KindStop       = "stop"
 )
 

@@ -87,6 +87,15 @@ func (f *VpnFacade) Close() error {
 	return nil
 }
 
+// Renew asks the app for a device of the kept shape again, whether or not
+// it changed.
+func (f *VpnFacade) Renew() error {
+	f.mu.Lock()
+	f.applied = nil
+	f.mu.Unlock()
+	return f.Flush()
+}
+
 // Flush asks the app for a device of the kept shape when it changed.
 func (f *VpnFacade) Flush() error {
 	f.mu.Lock()

@@ -102,6 +102,7 @@ pub fn run(
             Ok(ControlEvent::Tun(Some(stray))) => unsafe {
                 libc::close(stray);
             },
+            Ok(ControlEvent::Renew) => built = None,
             Ok(_) | Err(RecvTimeoutError::Timeout) => {}
         }
         let infos = match runtime.block_on(manager.collect_network_infos()) {
@@ -193,7 +194,7 @@ fn request_tun(
             Ok(ControlEvent::Tun(None)) | Err(RecvTimeoutError::Timeout) => return TunAnswer::Refused,
             Ok(ControlEvent::Stop) => return TunAnswer::Stopped,
             Ok(ControlEvent::Closed) | Err(RecvTimeoutError::Disconnected) => return TunAnswer::Gone,
-            Ok(ControlEvent::Start(_)) => {}
+            Ok(ControlEvent::Start(_)) | Ok(ControlEvent::Renew) => {}
         }
     }
 }

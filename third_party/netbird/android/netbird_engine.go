@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"log"
 	"os"
 	"path/filepath"
@@ -65,7 +64,7 @@ func StartNetbirdEngine(channel *engine.ControlChannel, stateDir string, start e
 	}
 	files := platformFiles{dir: stateDir}
 	go running.run(files)
-	go running.followHostDNS()
+	go running.followApp()
 	return running, nil
 }
 
@@ -131,13 +130,16 @@ func (e *NetbirdEngine) currentHostDNS() []string {
 	return slices.Clone(e.hostDNS)
 }
 
-// followHostDNS hands each new set of the phone's resolvers to the core once
-// its resolver is ready.
-func (e *NetbirdEngine) followHostDNS() {
+// followApp hands each new set of the phone's resolvers to the core once
+// its resolver is ready, and builds the device again at each ask of the
+// app's.
+func (e *NetbirdEngine) followApp() {
 	for {
 		select {
 		case <-e.ended:
 			return
+		case <-e.channel.Renewals():
+			e.renew(true)
 		case servers := <-e.channel.HostDNS():
 			e.mu.Lock()
 			e.hostDNS = servers
@@ -154,8 +156,8 @@ func (e *NetbirdEngine) followHostDNS() {
 }
 
 // renew builds the TUN device again when the core's routes or search
-// domains changed.
-func (e *NetbirdEngine) renew() {
+// domains changed, or whatever changed when isForced.
+func (e *NetbirdEngine) renew(isForced bool) {
 	e.mu.Lock()
 	shape := e.shape
 	e.mu.Unlock()
@@ -168,7 +170,7 @@ func (e *NetbirdEngine) renew() {
 		return
 	}
 	routes, domains := parseList(settings.Routes), parseList(settings.SearchDomains)
-	if slices.Equal(routes, shape.Routes) && slices.Equal(domains, shape.SearchDomains) {
+	if !isForced && slices.Equal(routes, shape.Routes) && slices.Equal(domains, shape.SearchDomains) {
 		return
 	}
 	renewed := *shape
@@ -281,7 +283,7 @@ type networkChanges struct {
 	engine *NetbirdEngine
 }
 
-func (c networkChanges) OnNetworkChanged(string) { go c.engine.renew() }
+func (c networkChanges) OnNetworkChanged(string) { go c.engine.renew(false) }
 func (c networkChanges) SetInterfaceIP(string)   {}
 func (c networkChanges) SetInterfaceIPv6(string) {}
 
@@ -321,7 +323,7 @@ type loginListener struct {
 func (l loginListener) OnSuccess() { l.done <- nil }
 func (l loginListener) OnError(err error) {
 	if err == nil {
-		err = errors.New("login failed")
+		err = ErrLoginFailed
 	}
 	l.done <- err
 }

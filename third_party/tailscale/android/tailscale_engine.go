@@ -140,12 +140,12 @@ func StartTailscaleEngine(channel *engine.ControlChannel, stateDir string, start
 	}
 	go backend.WatchNotifications(ctx, ipn.NotifyInitialState|ipn.NotifyPeerChanges, nil, running.onNotify)
 	go running.reportEvery(ctx)
-	go running.followHostDNS(ctx, facade, system)
+	go running.followApp(ctx, facade, system)
 
 	prefs := ipn.NewPrefs()
 	prefs.WantRunning = true
 	prefs.Hostname = start.Hostname
-	prefs.RouteAll = false
+	prefs.RouteAll = true
 	prefs.CorpDNS = true
 	if err := backend.Start(ipn.Options{UpdatePrefs: prefs, AuthKey: overlay.AuthKey}); err != nil {
 		running.Close()
@@ -216,11 +216,17 @@ func (e *TailscaleEngine) reportEvery(ctx context.Context) {
 	}
 }
 
-func (e *TailscaleEngine) followHostDNS(ctx context.Context, facade *VpnFacade, system *tsd.System) {
+// followApp takes the phone's new resolvers and each ask of the app's for the
+// device again.
+func (e *TailscaleEngine) followApp(ctx context.Context, facade *VpnFacade, system *tsd.System) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-e.channel.Renewals():
+			if err := facade.Renew(); err != nil {
+				log.Printf("tailscale: the rebuilt device: %v", err)
+			}
 		case servers := <-e.channel.HostDNS():
 			facade.SetHostDNS(servers)
 			if manager, ok := system.DNSManager.GetOK(); ok {

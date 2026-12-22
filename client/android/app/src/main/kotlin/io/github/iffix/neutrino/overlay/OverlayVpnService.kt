@@ -3,6 +3,10 @@ package io.github.iffix.neutrino.overlay
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Handler
 import android.os.Looper
@@ -21,8 +25,17 @@ import io.github.iffix.neutrino.OVERLAY_SERVICE_EXTRA_PROVIDER
 import io.github.iffix.neutrino.channel.ChannelResult
 import java.io.File
 import java.io.IOException
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.UnknownHostException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -30,6 +43,8 @@ import kotlinx.coroutines.runBlocking
  * The material is read from the binding store; an intent carries only the binding and the provider.
  * Every engine's start and stop runs in order on one worker thread, and each engine gets a TUN
  * builder of its own. An engine that stopped on a failure frees the service for the next start.
+ * The routes an engine asks for pass [OverlayRoutes]; when the person's choice or the phone's own
+ * networks change what passes, the engine is asked for its device again.
  */
 class OverlayVpnService : VpnService() {
     @Volatile
@@ -38,6 +53,37 @@ class OverlayVpnService : VpnService() {
     private var running: Pair<String, String>? = null
     private var lastStartId = 0
     private val main = Handler(Looper.getMainLooper())
+    private val localNetworks = ConcurrentHashMap<Network, List<String>>()
+    private var settingsWatch: Job? = null
+
+    private val localWatch = object : ConnectivityManager.NetworkCallback() {
+        override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
+            localNetworks[network] = linkProperties.linkAddresses.map {
+                "${it.address.hostAddress}/${it.prefixLength}"
+            }
+            renewIfStale()
+        }
+
+        override fun onLost(network: Network) {
+            localNetworks.remove(network)
+            renewIfStale()
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .build()
+        getSystemService(ConnectivityManager::class.java).registerNetworkCallback(request, localWatch)
+        val app = application as NeutrinoApplication
+        settingsWatch = app.scope.launch {
+            app.settingsStore.settings.map { it.isOverlayRoutesAccepted }.distinctUntilChanged().drop(1).collect {
+                renewIfStale()
+            }
+        }
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
@@ -65,6 +111,8 @@ class OverlayVpnService : VpnService() {
 
     override fun onDestroy() {
         end()
+        settingsWatch?.cancel()
+        getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(localWatch)
         super.onDestroy()
     }
 
@@ -99,7 +147,7 @@ class OverlayVpnService : VpnService() {
             )
             return
         }
-        val builder = ServiceTunBuilder()
+        val builder = ServiceTunBuilder(provider, OverlayRoutes.underlayHosts(overlay))
         engine = created
         tun = builder
         running = bindingId to provider
@@ -128,6 +176,12 @@ class OverlayVpnService : VpnService() {
             app.connections.session(bindingId)?.overlayKey(provider)
                 ?: ChannelResult.refused("hub_unreachable", "detail" to "this hub is not connected")
         }
+
+    /** Ask the running engine for its device again when the routes that pass changed. */
+    private fun renewIfStale() {
+        val running = engine ?: return
+        if (tun?.isStale() == true) engineQueue.execute { running.renew() }
+    }
 
     /** An engine that stopped on a failure leaves the service free, with nothing more to report. */
     private fun release(stopped: OverlayEngine) {
@@ -160,9 +214,38 @@ class OverlayVpnService : VpnService() {
         }
     }
 
-    private inner class ServiceTunBuilder : TunBuilder {
+    private inner class ServiceTunBuilder(private val provider: String, private val underlayHosts: List<String>) :
+        TunBuilder {
         private var held: ParcelFileDescriptor? = null
         private var isClosed = false
+        private var asked: Pair<List<String>, List<String>>? = null
+        private var carried: List<String>? = null
+        private var underlay: List<String>? = null
+
+        /** Whether the routes that pass now differ from those the device carries. */
+        fun isStale(): Boolean = synchronized(this) {
+            val (routes, own) = asked ?: return false
+            passing(routes, own) != carried
+        }
+
+        private fun passing(routes: List<String>, own: List<String>): List<String> = OverlayRoutes.chosen(
+            routes,
+            own,
+            (application as NeutrinoApplication).settingsStore.settings.value.isOverlayRoutesAccepted,
+            localNetworks.values.flatten() + underlay.orEmpty(),
+        )
+
+        /** The addresses the engine dials outside the network, resolved once, on the engine's thread. */
+        private fun resolveUnderlay() {
+            if (underlay != null) return
+            underlay = underlayHosts.flatMap { host ->
+                try {
+                    InetAddress.getAllByName(host).filterIsInstance<Inet4Address>().map { "${it.hostAddress}/32" }
+                } catch (_: UnknownHostException) {
+                    emptyList()
+                }
+            }
+        }
 
         override fun establish(
             address: String,
@@ -173,11 +256,14 @@ class OverlayVpnService : VpnService() {
             searchDomains: List<String>,
             isHandedOver: Boolean,
         ): Int? {
+            resolveUnderlay()
+            val own = OverlayRoutes.ownNetworks(address, prefix, provider)
+            val chosen = passing(routes, own)
             val builder = Builder()
                 .setSession("Neutrino")
                 .setMtu(mtu)
                 .addAddress(address, prefix)
-            for (route in routes) {
+            for (route in chosen) {
                 val (network, length) = route.split('/').let { it[0] to (it.getOrNull(1)?.toInt() ?: 32) }
                 if (':' !in network) builder.addRoute(network, length)
             }
@@ -186,6 +272,9 @@ class OverlayVpnService : VpnService() {
             synchronized(this) {
                 if (isClosed) return null
                 val device = builder.establish() ?: return null
+                asked = routes to own
+                carried = chosen
+                Log.i(CLIENT_LOG_TAG, "virtual network $provider: the VPN interface carries $chosen of $routes")
                 if (isHandedOver) return device.detachFd()
                 closeHeld()
                 held = device

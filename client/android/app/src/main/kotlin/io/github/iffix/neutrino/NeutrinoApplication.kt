@@ -84,7 +84,7 @@ class NeutrinoApplication : Application() {
     /** Where every session and every service runs; a job that fails is logged and ends alone. */
     val scope: CoroutineScope = appScope()
 
-    /** The language and the theme. */
+    /** The language, the theme and whether the virtual networks' subnet routes are accepted. */
     val settingsStore: ClientSettingsStore by lazy {
         ClientSettingsStore(
             preferences = getSharedPreferences(CLIENT_SETTINGS_FILE_NAME, Context.MODE_PRIVATE),

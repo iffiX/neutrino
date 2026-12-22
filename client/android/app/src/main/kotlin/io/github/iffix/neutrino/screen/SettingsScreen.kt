@@ -38,23 +38,25 @@ import io.github.iffix.neutrino.design.PickerField
 import io.github.iffix.neutrino.design.ScreenColumn
 import io.github.iffix.neutrino.design.SectionLabel
 import io.github.iffix.neutrino.design.SurfaceCard
+import io.github.iffix.neutrino.design.ToggleSwitch
 import io.github.iffix.neutrino.settings.ClientSettings
 import io.github.iffix.neutrino.update.ClientUpdate
 import io.github.iffix.neutrino.update.ClientUpdateJob
 import io.github.iffix.neutrino.words.WordCatalog
 
 /**
- * Three cards, in the panel's order: About, the panel's About card in two groups (this phone's name
+ * Four cards, in the panel's order: About, the panel's About card in two groups (this phone's name
  * and platform; the app and each core it carries as a credits row, its name and version, its
- * licence and the Source and Patch links), then Update, then Settings: the language and the theme,
- * staged until saved.
+ * licence and the Source and Patch links), then Update, then Network: whether the virtual networks'
+ * subnet routes are accepted, saved at each switch, then Settings: the language and the theme, staged
+ * until saved.
  *
  * @param saved The settings in force.
  * @param deviceName This phone's name.
  * @param platform This phone's platform.
  * @param version The app's version.
  * @param update The app's own update.
- * @param onSave What saving the staged settings does.
+ * @param onSave What saving the settings does.
  * @param onCheckUpdate What Check for updates does.
  * @param onUpdate What Update to the newer version does.
  */
@@ -70,11 +72,21 @@ fun SettingsScreen(
     onUpdate: () -> Unit,
 ) {
     val words = NeutrinoTheme.words
-    var draft by remember(saved) { mutableStateOf(saved) }
-    val isDirty = draft != saved
+    var draft by remember(saved.language, saved.theme) { mutableStateOf(saved) }
+    val isDirty = draft.language != saved.language || draft.theme != saved.theme
     ScreenColumn {
         AboutCard(deviceName, platform, version)
         UpdateCard(version, update, onCheckUpdate, onUpdate)
+        SurfaceCard {
+            CardHeader(words.word("ui.network_title"), modifier = Modifier.padding(top = 12.dp))
+            ToggleSwitch(
+                label = words.word("ui.overlay_routes_accepted"),
+                isOn = saved.isOverlayRoutesAccepted,
+                onChange = { onSave(saved.copy(isOverlayRoutesAccepted = it)) },
+                modifier = Modifier.padding(bottom = 12.dp),
+                isLabelAfter = true,
+            )
+        }
         SurfaceCard(isDirty = isDirty) {
             CardHeader(words.word("ui.settings_title"), modifier = Modifier.padding(top = 12.dp))
             Column(modifier = Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -106,7 +118,7 @@ fun SettingsScreen(
                     )
                     NeutrinoButton(
                         words.word("ui.save"),
-                        onClick = { onSave(draft) },
+                        onClick = { onSave(saved.copy(language = draft.language, theme = draft.theme)) },
                         tier = ButtonTier.PRIMARY,
                         isCommit = true,
                         isEnabled = isDirty,

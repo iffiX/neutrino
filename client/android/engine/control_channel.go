@@ -26,6 +26,7 @@ type ControlChannel struct {
 	tuns       chan int
 	interfaces chan string
 	hostDNS    chan []string
+	renewals   chan struct{}
 	stopped    chan struct{}
 	ended      chan struct{}
 	done       chan struct{}
@@ -70,6 +71,7 @@ func NewControlChannel(conn *net.UnixConn) *ControlChannel {
 		tuns:       make(chan int, 1),
 		interfaces: make(chan string, 1),
 		hostDNS:    make(chan []string, 1),
+		renewals:   make(chan struct{}, 1),
 		stopped:    make(chan struct{}),
 		ended:      make(chan struct{}),
 		done:       make(chan struct{}),
@@ -213,6 +215,10 @@ func (c *ControlChannel) End(code, detail string) {
 // HostDNS carries each new set of the phone's own resolvers.
 func (c *ControlChannel) HostDNS() <-chan []string { return c.hostDNS }
 
+// Renewals receives one value each time the app asks for the TUN device
+// again; asks made before the last one was taken count once.
+func (c *ControlChannel) Renewals() <-chan struct{} { return c.renewals }
+
 // Stopped is closed when the app asks the engine to stop.
 func (c *ControlChannel) Stopped() <-chan struct{} { return c.stopped }
 
@@ -287,6 +293,8 @@ func (c *ControlChannel) dispatch(message ControlMessage, descriptors []int) []i
 		if !offer(c.tuns, fd) && fd >= 0 {
 			syscall.Close(fd)
 		}
+	case KindRenew:
+		offer(c.renewals, struct{}{})
 	case KindStop:
 		c.stopOnce.Do(func() { close(c.stopped) })
 	default:

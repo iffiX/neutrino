@@ -10,10 +10,12 @@ import io.github.iffix.neutrino.CLIENT_THEMES
  *
  * @property language One of [CLIENT_LANGUAGES].
  * @property theme One of [CLIENT_THEMES].
+ * @property isOverlayRoutesAccepted Whether the subnet routes a virtual network hands the phone go into
+ *   the VPN.
  */
-data class ClientSettings(val language: String, val theme: String) {
+data class ClientSettings(val language: String, val theme: String, val isOverlayRoutesAccepted: Boolean = true) {
     /** The same settings with any value outside its list replaced by the default. */
-    fun cleaned(): ClientSettings = ClientSettings(
+    fun cleaned(): ClientSettings = copy(
         language = language.takeIf { it in CLIENT_LANGUAGES } ?: CLIENT_DEFAULT_LANGUAGE,
         theme = theme.takeIf { it in CLIENT_THEMES } ?: CLIENT_DEFAULT_THEME,
     )
@@ -23,7 +25,8 @@ data class ClientSettings(val language: String, val theme: String) {
          * The settings of a fresh install on a phone speaking [phoneLanguage].
          *
          * @param phoneLanguage The phone's language tag, such as `zh-CN` or `en-US`.
-         * @return Chinese for a Chinese phone, else the default language, with the default theme.
+         * @return Chinese for a Chinese phone, else the default language, with the default theme and the
+         *   subnet routes accepted.
          */
         fun fresh(phoneLanguage: String): ClientSettings {
             val language = if (phoneLanguage.startsWith("zh")) "zh-CN" else CLIENT_DEFAULT_LANGUAGE

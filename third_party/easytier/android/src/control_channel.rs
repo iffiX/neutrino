@@ -20,6 +20,7 @@ const CONTROL_DESCRIPTOR_LIMIT: usize = 4;
 
 pub const KIND_START: &str = "start";
 pub const KIND_TUN: &str = "tun";
+pub const KIND_RENEW: &str = "renew";
 pub const KIND_STOP: &str = "stop";
 pub const KIND_TUN_REQUEST: &str = "tun_request";
 pub const KIND_STATUS: &str = "status";
@@ -77,6 +78,8 @@ pub enum ControlEvent {
     Start(ControlMessage),
     /// The descriptor of the TUN device the app built, or none when it did not.
     Tun(Option<RawFd>),
+    /// The app asks for the TUN device again, with the shape the engine holds.
+    Renew,
     Stop,
     /// The app's end is gone.
     Closed,
@@ -216,6 +219,7 @@ pub fn event_of(message: ControlMessage, descriptors: &mut Vec<RawFd>) -> Option
             };
             Some(ControlEvent::Tun(fd))
         }
+        KIND_RENEW => Some(ControlEvent::Renew),
         KIND_STOP => Some(ControlEvent::Stop),
         other => {
             eprintln!("control: an unknown kind {other:?}");
@@ -320,6 +324,13 @@ mod tests {
         assert_eq!(descriptors, vec![9]);
         let refused: ControlMessage = serde_json::from_str(r#"{"kind":"tun"}"#).unwrap();
         assert!(matches!(event_of(refused, &mut descriptors), Some(ControlEvent::Tun(None))));
+    }
+
+    #[test]
+    fn a_renew_line_is_an_ask_for_the_device() {
+        let mut descriptors = vec![];
+        let message: ControlMessage = serde_json::from_str(r#"{"kind":"renew"}"#).unwrap();
+        assert!(matches!(event_of(message, &mut descriptors), Some(ControlEvent::Renew)));
     }
 
     #[test]

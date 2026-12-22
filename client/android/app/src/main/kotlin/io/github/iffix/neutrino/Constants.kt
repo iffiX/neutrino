@@ -33,6 +33,9 @@ const val CLIENT_SETTINGS_KEY_LANGUAGE = "language"
 /** The theme's key in [CLIENT_SETTINGS_FILE_NAME]. */
 const val CLIENT_SETTINGS_KEY_THEME = "theme"
 
+/** The key in [CLIENT_SETTINGS_FILE_NAME] of whether the virtual networks' subnet routes go into the VPN. */
+const val CLIENT_SETTINGS_KEY_OVERLAY_ROUTES = "is_overlay_routes_accepted"
+
 /** Where the desktop client's word catalogs land inside the app's assets. */
 const val CLIENT_DESKTOP_LOCALES_DIR = "locales/desktop"
 

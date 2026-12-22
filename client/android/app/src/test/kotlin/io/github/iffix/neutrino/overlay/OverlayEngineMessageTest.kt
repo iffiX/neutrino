@@ -28,6 +28,12 @@ class OverlayEngineMessageTest {
     }
 
     @Test
+    fun aRenewIsItsKindAlone() {
+        val renew = OverlayEngineMessage(kind = OverlayEngineMessage.KIND_RENEW)
+        assertEquals("""{"kind":"renew"}""", json.encodeToString(renew))
+    }
+
+    @Test
     fun aTunRequestReadsEveryField() {
         val line = """{"kind":"tun_request","addresses":["100.64.0.7/32"],"routes":["100.64.0.0/10"],""" +
             """"dns_servers":["100.100.100.100"],"search_domains":["tail1234.ts.net"],"mtu":1280,"later":1}"""

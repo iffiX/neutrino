@@ -57,6 +57,7 @@ data class OverlayEngineMessage(
         const val KIND_PROTECTED = "protected"
         const val KIND_INTERFACES = "interfaces"
         const val KIND_HOST_DNS = "host_dns"
+        const val KIND_RENEW = "renew"
         const val KIND_STOP = "stop"
         const val KIND_TUN_REQUEST = "tun_request"
         const val KIND_PROTECT = "protect"

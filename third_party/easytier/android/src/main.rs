@@ -55,7 +55,7 @@ fn run(socket: &str, state: &str) -> i32 {
             Ok(ControlEvent::Tun(Some(stray))) => unsafe {
                 libc::close(stray);
             },
-            Ok(ControlEvent::Tun(None)) => {}
+            Ok(ControlEvent::Tun(None)) | Ok(ControlEvent::Renew) => {}
             Ok(ControlEvent::Stop) => return 0,
             Ok(ControlEvent::Closed) | Err(_) => return 1,
         }

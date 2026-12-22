@@ -21,6 +21,9 @@ interface OverlayEngine {
         onPeersChanged: () -> Unit,
     )
 
+    /** Ask the engine to ask for its TUN device again, so the routes the phone takes now apply. */
+    fun renew()
+
     /**
      * Leave the network and end the engine's thread. The call may block until the core has stopped;
      * the VPN service makes it off the main thread.

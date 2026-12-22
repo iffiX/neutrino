@@ -80,6 +80,15 @@ class ProgramOverlayEngine(
         thread(name = "overlay-${program.name}") { run(overlay, tun, report, onPeersChanged) }
     }
 
+    override fun renew() {
+        val local = channel ?: return
+        try {
+            send(local, OverlayEngineMessage(kind = OverlayEngineMessage.KIND_RENEW), null)
+        } catch (error: IOException) {
+            Log.w(CLIENT_LOG_TAG, "virtual network engine: the ask for the device again: ${error.message}")
+        }
+    }
+
     override fun stop() {
         isStopped = true
         try {
@@ -288,7 +297,6 @@ class ProgramOverlayEngine(
         ParcelFileDescriptor.adoptFd(fd).use { device ->
             send(local, OverlayEngineMessage(kind = OverlayEngineMessage.KIND_TUN, isOk = true), device.fileDescriptor)
         }
-        Log.i(CLIENT_LOG_TAG, "virtual network engine: the VPN interface carries ${request.routes}")
         return true
     }
 

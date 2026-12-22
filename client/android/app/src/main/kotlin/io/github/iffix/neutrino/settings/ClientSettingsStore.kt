@@ -3,15 +3,17 @@ package io.github.iffix.neutrino.settings
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import io.github.iffix.neutrino.CLIENT_SETTINGS_KEY_LANGUAGE
+import io.github.iffix.neutrino.CLIENT_SETTINGS_KEY_OVERLAY_ROUTES
 import io.github.iffix.neutrino.CLIENT_SETTINGS_KEY_THEME
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * The language and the theme, kept on the phone and watched by every screen.
+ * The language, the theme and whether the virtual networks' subnet routes are accepted, kept on the
+ * phone and watched by every screen and the VPN service.
  *
- * @param preferences Where the two values are written.
+ * @param preferences Where the values are written.
  * @param phoneLanguage The phone's language tag, which picks the language of a fresh install.
  */
 class ClientSettingsStore(private val preferences: SharedPreferences, phoneLanguage: String) {
@@ -31,6 +33,7 @@ class ClientSettingsStore(private val preferences: SharedPreferences, phoneLangu
         preferences.edit {
             putString(CLIENT_SETTINGS_KEY_LANGUAGE, cleaned.language)
             putString(CLIENT_SETTINGS_KEY_THEME, cleaned.theme)
+            putBoolean(CLIENT_SETTINGS_KEY_OVERLAY_ROUTES, cleaned.isOverlayRoutesAccepted)
         }
         current.value = cleaned
     }
@@ -38,5 +41,9 @@ class ClientSettingsStore(private val preferences: SharedPreferences, phoneLangu
     private fun read(): ClientSettings = ClientSettings(
         language = preferences.getString(CLIENT_SETTINGS_KEY_LANGUAGE, null) ?: fresh.language,
         theme = preferences.getString(CLIENT_SETTINGS_KEY_THEME, null) ?: fresh.theme,
+        isOverlayRoutesAccepted = preferences.getBoolean(
+            CLIENT_SETTINGS_KEY_OVERLAY_ROUTES,
+            fresh.isOverlayRoutesAccepted,
+        ),
     ).cleaned()
 }
