@@ -17,6 +17,7 @@ config/easytier/easytier.json
 config/overlay/relay.json
 config/overlay/direct.json
 config/overlay/ddns.json
+config/overlay/tailscale.json
 config/overlay/sakurafrp.json
 config/overlay/openfrp.json
 config/overlay/cloudflare.json

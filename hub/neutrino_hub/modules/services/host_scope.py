@@ -16,6 +16,7 @@ import ipaddress
 from dataclasses import dataclass
 
 from neutrino_hub import edition
+from neutrino_hub.modules.overlay.route_check import overlay_address
 from neutrino_hub.modules.transport.constants import TRANSPORT_LOOPBACK_PORTS
 from neutrino_hub.modules.services.constants import (
     SERVICES_REACHED_DIRECT,
@@ -64,7 +65,7 @@ def served_scopes(network, addresses: dict) -> list[HostScope]:
             scopes.append(HostScope(id=cidr, cidr=cidr, hub_address=lan.address))
     for name in network.overlay_device_names:
         held = str(addresses.get(name, "") or "")
-        cidr = _network_of(held)
+        cidr = _network_of(overlay_address(held))
         if cidr:
             scopes.append(
                 HostScope(

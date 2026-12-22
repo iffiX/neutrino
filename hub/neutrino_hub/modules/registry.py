@@ -29,6 +29,11 @@ from neutrino_hub.modules.netbird.constants import (
     NETBIRD_UNIT,
 )
 from neutrino_hub.modules.netbird.provisioner import NetbirdProvisioner
+from neutrino_hub.modules.tailscale.constants import (
+    TAILSCALE_SUPPORTED_ARCHITECTURES,
+    TAILSCALE_UNIT,
+)
+from neutrino_hub.modules.tailscale.provisioner import TailscaleProvisioner
 
 
 @dataclass
@@ -71,6 +76,14 @@ MODULE_SPECS = {
         install_note="a peer to peer network of your own machines "
         "(the engine is in the package)",
         data_description="nothing; the network itself lives in config/",
+    ),
+    "tailscale": ModuleSpec(
+        unit=TAILSCALE_UNIT,
+        provisioner=TailscaleProvisioner,
+        architectures=TAILSCALE_SUPPORTED_ARCHITECTURES,
+        install_note="a tailnet on Tailscale's coordination server "
+        "(the daemon is in the package)",
+        data_description="this machine's node on the tailnet",
     ),
     "cliproxyapi": ModuleSpec(
         unit=CLIPROXYAPI_UNIT,

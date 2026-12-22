@@ -8,11 +8,14 @@ and a learned route that overlaps a network of the box or of the other
 overlay.
 """
 
+import pytest
+
 from neutrino_hub.modules.overlay.route_check import (
     OverlayRouteConflict,
     OverlaySubnetOverlap,
     find_route_conflicts,
     find_subnet_overlap,
+    overlay_address,
 )
 
 LAN = "192.168.100.0/24"
@@ -88,3 +91,20 @@ def test_an_overlays_route_to_its_own_network_is_its_own():
         )
         == []
     )
+
+
+# --- Tailscale's one address ---
+
+
+@pytest.mark.parametrize(
+    ("held", "widened"),
+    [
+        ("100.101.102.103/32", "100.101.102.103/10"),
+        ("fd7a:115c:a1e0::1/128", "fd7a:115c:a1e0::1/48"),
+        ("100.88.0.1/16", "100.88.0.1/16"),
+        ("10.0.0.1/32", "10.0.0.1/32"),
+        ("not an address", "not an address"),
+    ],
+)
+def test_only_a_host_address_in_tailscales_range_takes_the_range(held, widened):
+    assert overlay_address(held) == widened

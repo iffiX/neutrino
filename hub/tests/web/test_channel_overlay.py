@@ -9,14 +9,19 @@ locked vault each read as none. Two overlays running hand two objects,
 NetBird's first.
 """
 
+import json
+
 import pytest
 
+from neutrino_hub.modules.clients.permissions import ClientPermission
 from neutrino_hub.modules.easytier.config import EasyTierConfig
 from neutrino_hub.modules.easytier.ops import EASYTIER_CONFIG_NAME, EasyTierInstance
 from neutrino_hub.modules.router.interfaces import RouterNetworkConfig
 from neutrino_hub.utils.json_file import write_config
 from neutrino_hub.web import channel_overlay
+from neutrino_hub.modules.tailscale.ops import parse_status
 from tests.conftest import unlock_vault
+from tests.modules.tailscale.test_ops import RUNNING_STATUS
 
 SETUP_KEY = "A1B2C3D4-0000-4000-8000-000000000000"  # scan: allow
 CONSOLE = "tcp://et-web.console.easytier.net:22020/etk_example"  # scan: allow
@@ -261,3 +266,146 @@ def test_a_locked_vault_hides_the_console_address(box, monkeypatch, tmp_path):
     )
 
     assert material_of(FakeRuntime("easytier")) is None
+
+
+# --- Tailscale ---
+
+
+class FakeTailscaleReader:
+    def survey(self):
+        return parse_status(json.dumps(RUNNING_STATUS))
+
+
+def store_oauth() -> None:
+    from neutrino_hub.modules.tailscale.config import TailscaleConfig, write_tailscale
+    from tests.modules.tailscale.fake_tailscale import (
+        FAKE_CLIENT_ID,
+        FAKE_CLIENT_SECRET,
+    )
+
+    config = TailscaleConfig(client_id=FAKE_CLIENT_ID, tag="tag:neutrino")
+    config.set_client_secret(FAKE_CLIENT_SECRET)
+    write_tailscale(config)
+
+
+@pytest.fixture
+def tailnet(box, monkeypatch):
+    monkeypatch.setattr(
+        "neutrino_hub.modules.tailscale.overlay_part.TailscaleStatusReader",
+        FakeTailscaleReader,
+    )
+
+
+def test_tailscale_names_the_tailnet_and_the_hub_and_carries_no_key(tailnet):
+    store_oauth()
+
+    material = material_of(FakeRuntime("tailscale"))
+
+    assert material == {
+        "provider": "tailscale",
+        "tailnet": "tail1234.ts.net",
+        "fqdn": "hub.tail1234.ts.net",
+        "hub_address": "100.101.102.103",
+    }
+
+
+def test_tailscale_without_an_oauth_client_is_none(tailnet):
+    assert material_of(FakeRuntime("tailscale")) is None
+
+
+def test_a_link_carries_a_key_made_for_it(tailnet):
+    from tests.modules.tailscale.fake_tailscale import FAKE_KEY, FakeTailscale
+
+    store_oauth()
+    fake = FakeTailscale()
+    materials = channel_overlay.overlay_materials(FakeRuntime("tailscale"))
+
+    linked = channel_overlay.with_link_keys(materials, name="phone", transport=fake)
+
+    assert linked[0]["auth_key"] == FAKE_KEY
+    assert fake.sent_key_bodies()[0]["description"] == "neutrino-phone"
+    assert "auth_key" not in materials[0]
+
+
+def test_a_link_whose_key_tailscale_refused_carries_the_object_alone(tailnet):
+    from tests.modules.tailscale.fake_tailscale import FakeTailscale
+
+    store_oauth()
+    fake = FakeTailscale()
+    fake.is_down = True
+    materials = channel_overlay.overlay_materials(FakeRuntime("tailscale"))
+
+    linked = channel_overlay.with_link_keys(materials, name="phone", transport=fake)
+
+    assert linked == materials
+
+
+class FakeClient:
+    def __init__(self, *, is_disabled=False, kinds=("overlay",)):
+        self.name = "phone"
+        self.is_disabled = is_disabled
+        self.permission = list(kinds)
+
+
+@pytest.mark.parametrize(
+    ("client", "provider", "code"),
+    [
+        (None, "tailscale", "permission_denied"),
+        (FakeClient(is_disabled=True), "tailscale", "permission_denied"),
+        (FakeClient(kinds=("web",)), "tailscale", "permission_denied"),
+        (FakeClient(), "netbird", "overlay_unknown"),
+    ],
+)
+def test_a_key_is_refused_to_whom_it_is_not_for(
+    tailnet, monkeypatch, client, provider, code
+):
+    monkeypatch.setattr(
+        channel_overlay.ClientRegistry, "get", lambda self, client_id: client
+    )
+    monkeypatch.setattr(
+        channel_overlay,
+        "client_permission",
+        lambda registry, found: ClientPermission(kinds=frozenset(found.permission)),
+    )
+
+    answer = channel_overlay._overlay_key(FakeRuntime("tailscale"), "c1", provider)
+
+    assert answer[0] == code
+
+
+def test_a_client_allowed_the_overlay_gets_a_key(tailnet, monkeypatch):
+    from tests.modules.tailscale.fake_tailscale import FAKE_KEY, FakeTailscale
+
+    store_oauth()
+    fake = FakeTailscale()
+    monkeypatch.setattr(
+        "neutrino_hub.modules.tailscale.api.http_call",
+        fake,
+    )
+    monkeypatch.setattr(
+        channel_overlay.ClientRegistry, "get", lambda self, client_id: FakeClient()
+    )
+    monkeypatch.setattr(
+        channel_overlay,
+        "client_permission",
+        lambda registry, found: ClientPermission(kinds=frozenset(found.permission)),
+    )
+
+    answer = channel_overlay._overlay_key(FakeRuntime("tailscale"), "c1", "tailscale")
+
+    assert answer == ("", {"auth_key": FAKE_KEY})
+
+
+def test_a_hub_with_no_oauth_client_says_so(tailnet, monkeypatch):
+    monkeypatch.setattr(
+        channel_overlay.ClientRegistry, "get", lambda self, client_id: FakeClient()
+    )
+    monkeypatch.setattr(
+        channel_overlay,
+        "client_permission",
+        lambda registry, found: ClientPermission(kinds=frozenset(found.permission)),
+    )
+
+    answer = channel_overlay._overlay_key(FakeRuntime("tailscale"), "c1", "tailscale")
+
+    assert answer == ("tailscale_not_configured", {})

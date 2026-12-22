@@ -86,6 +86,8 @@ def go_programs(monkeypatch, tmp_path):
             target.mkdir(parents=True)
             suffix = ".exe" if os_name == "windows" else ""
             (target / f"neutrino_transport{suffix}").write_bytes(b"transport")
+            for name in ("tailscaled", "tailscale"):
+                (target / f"{name}{suffix}").write_bytes(name.encode())
     monkeypatch.setattr(hub_assets, "HUB_ASSET_GO_DIR", directory)
     return directory
 
@@ -197,7 +199,7 @@ def test_a_system_nothing_is_pinned_for_stops_the_build():
 
 
 @pytest.mark.feature("proxy")
-def test_linux_takes_the_seven_programs_and_nothing_beside_them(tmp_path, fetched):
+def test_linux_takes_the_nine_programs_and_nothing_beside_them(tmp_path, fetched):
     written = hub_assets.stage_programs(tmp_path, "linux", "amd64")
 
     assert sorted(path.name for path in written) == [
@@ -208,9 +210,12 @@ def test_linux_takes_the_seven_programs_and_nothing_beside_them(tmp_path, fetche
         "frpc",
         "netbird",
         "neutrino_transport",
+        "tailscale",
+        "tailscaled",
         "xray",
     ]
     assert (tmp_path / "neutrino_transport").read_bytes() == b"transport"
+    assert (tmp_path / "tailscaled").read_bytes() == b"tailscaled"
     assert (tmp_path / "easytier-core").read_bytes() == b"engine"
     assert (tmp_path / "frpc").read_bytes() == b"frp client"
     assert (tmp_path / "cloudflared").read_bytes() == b"tunnel client"
@@ -302,6 +307,8 @@ def test_windows_takes_the_executables_and_easytiers_tun_driver(tmp_path, fetche
         "cloudflared.exe",
         "tun2socks.exe",
         "neutrino_transport.exe",
+        "tailscaled.exe",
+        "tailscale.exe",
     ]
     assert (tmp_path / "wintun.dll").read_bytes() == b"tun"
     assert (tmp_path / "frpc.exe").read_bytes() == b"frp client"
@@ -410,7 +417,15 @@ def test_a_program_whose_module_the_tree_lacks_is_not_carried(
 
     names = sorted(path.name.removesuffix(".exe") for path in written)
     assert names == sorted(
-        ["cli-proxy-api", "easytier-cli", "easytier-core", "frpc", "neutrino_transport"]
+        [
+            "cli-proxy-api",
+            "easytier-cli",
+            "easytier-core",
+            "frpc",
+            "neutrino_transport",
+            "tailscale",
+            "tailscaled",
+        ]
         + (["wintun.dll"] if os_name == "windows" else [])
     )
     assert not any(

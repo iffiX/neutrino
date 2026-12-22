@@ -120,7 +120,7 @@ def test_a_stored_empty_list_is_not_derived_again(config_dir):
 def test_an_unknown_or_repeated_key_is_dropped(config_dir):
     (config_dir / "overlay").mkdir(exist_ok=True)
     (config_dir / "overlay" / "access.json").write_text(
-        json.dumps({"added": ["direct", "tailscale", "direct", "relay"]})
+        json.dumps({"added": ["direct", "serveo", "direct", "relay"]})
     )
 
     assert read_access().added == [OVERLAY_DIRECT, OVERLAY_RELAY]

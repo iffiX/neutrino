@@ -128,7 +128,9 @@ def create_enrollment(
     joined_with = permission or default_permission(registry)
     overlays = []
     if is_permitted(joined_with, CLIENT_PERMISSION_OVERLAY):
-        overlays = channel_overlay.overlay_materials(runtime)
+        overlays = channel_overlay.with_link_keys(
+            channel_overlay.overlay_materials(runtime), name=name
+        )
     replaced = [
         entry["client_id"]
         for entry in runtime.enrollments.entries()

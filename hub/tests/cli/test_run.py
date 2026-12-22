@@ -387,10 +387,11 @@ def test_the_ai_gateway_starts_in_its_own_directory():
     assert line.cwd == str(run.CLIPROXYAPI_DIR)
 
 
-def test_the_service_runs_netbird_and_the_proxy_core_where_the_tree_carries_it():
+def test_the_service_runs_the_overlays_and_the_proxy_core_where_the_tree_carries_it():
     assert sorted(run.child_start_lines()) == [
         "cliproxyapi",
         "netbird",
+        "tailscale",
         "transport",
         *(["xray"] if edition.has_feature("proxy") else []),
     ]

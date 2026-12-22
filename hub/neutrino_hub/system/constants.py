@@ -44,6 +44,9 @@ SYSTEM_OPTIONAL_UNITS = {
     # The other overlay: a network of your own machines with no management
     # plane at all, LGPL-3.0 and carried the same way.
     "easytier": "neutrino_hub_easytier.service",
+    # The third overlay: a tailnet on Tailscale's coordination server,
+    # tailscaled BSD-3-Clause and carried the same way.
+    "tailscale": "neutrino_hub_tailscale.service",
     # The third way in: the system's OpenSSH client holding a reverse forward
     # to a server the person owns, started from a drop-in the panel renders.
     "relay": "neutrino_hub_relay.service",
@@ -71,6 +74,7 @@ SYSTEM_SUPERVISED_NAMES = (
     "netbird",
     "cliproxyapi",
     "easytier",
+    "tailscale",
     "relay",
     "frps",
     "sakurafrp",

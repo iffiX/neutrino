@@ -255,6 +255,7 @@ def test_a_reset_takes_everything_away(elsewhere, recorder):
         assert handed[0][1:] == [
             str(NETBIRD_BINARY_PATH),
             str(ops.EASYTIER_CORE_PATH),
+            str(ops.TAILSCALE_DAEMON_PATH),
             XRAY_BINARY,
         ]
     else:

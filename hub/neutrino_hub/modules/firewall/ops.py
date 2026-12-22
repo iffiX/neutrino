@@ -39,12 +39,14 @@ from neutrino_hub.modules.firewall.renderer import (
 )
 from neutrino_hub.modules.firewall.windows_applier import FirewallWindowsApplier
 from neutrino_hub.modules.netbird.constants import NETBIRD_BINARY_PATH
+from neutrino_hub.modules.tailscale.constants import TAILSCALE_DAEMON_PATH
 from neutrino_hub.modules.overlay.config import enabled_providers
 from neutrino_hub.modules.overlay.direct_config import direct_agent_port
 from neutrino_hub.modules.overlay.constants import (
     OVERLAY_EASYTIER,
     OVERLAY_ENGINES,
     OVERLAY_NETBIRD,
+    OVERLAY_TAILSCALE,
 )
 from neutrino_hub.modules.router.constants import ROUTER_FAMILIES
 from neutrino_hub.modules.router.interfaces import RouterNetworkConfig, held_networks
@@ -308,6 +310,7 @@ def _programs(overlays: list) -> list:
         overlay_programs={
             OVERLAY_NETBIRD: str(NETBIRD_BINARY_PATH),
             OVERLAY_EASYTIER: str(EASYTIER_CORE_PATH),
+            OVERLAY_TAILSCALE: str(TAILSCALE_DAEMON_PATH),
         },
         overlays=overlays,
     )

@@ -6,12 +6,20 @@ from neutrino_hub.modules.cloudflare.constants import CLOUDFLARE
 from neutrino_hub.modules.ddns.constants import DDNS
 from neutrino_hub.modules.frp.constants import FRP_WAYS
 from neutrino_hub.modules.netbird.constants import NETBIRD_UNIT
+from neutrino_hub.modules.tailscale.constants import (
+    TAILSCALE,
+    TAILSCALE_DEVICE_NAME,
+    TAILSCALE_PEER_PORT,
+    TAILSCALE_TITLE,
+    TAILSCALE_UNIT,
+)
 
 # What a machine may be reachable through from outside the building. Any of
 # them, all at once or none; the engine table's order is the order the panel
 # draws them and the order a client is handed their material in.
 OVERLAY_NETBIRD = "netbird"
 OVERLAY_EASYTIER = "easytier"
+OVERLAY_TAILSCALE = TAILSCALE
 
 # The unit the EasyTier engine becomes, named here because the overlay module
 # owns the table; the module that drives it reads the name from here.
@@ -59,6 +67,14 @@ OVERLAY_ENGINES = {
         device_name="easytier",
         peer_port=11010,
         unit=OVERLAY_EASYTIER_UNIT,
+        is_integrated=True,
+    ),
+    OVERLAY_TAILSCALE: OverlayEngine(
+        key=OVERLAY_TAILSCALE,
+        title=TAILSCALE_TITLE,
+        device_name=TAILSCALE_DEVICE_NAME,
+        peer_port=TAILSCALE_PEER_PORT,
+        unit=TAILSCALE_UNIT,
         is_integrated=True,
     ),
 }
@@ -236,6 +252,7 @@ OVERLAY_RELAY_CHECK_FOREIGN = "another certificate at {address}"
 OVERLAY_ACCESS_KINDS = (
     OVERLAY_NETBIRD,
     OVERLAY_EASYTIER,
+    OVERLAY_TAILSCALE,
     OVERLAY_RELAY,
     OVERLAY_DIRECT,
     DDNS,

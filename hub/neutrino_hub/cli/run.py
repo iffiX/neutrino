@@ -61,6 +61,9 @@ from neutrino_hub.modules.netbird.constants import NETBIRD_HUB_STATE_DIR
 from neutrino_hub.modules.netbird.run_part import (
     child_start_lines as netbird_start_lines,
 )
+from neutrino_hub.modules.tailscale.run_part import (
+    child_start_lines as tailscale_start_lines,
+)
 from neutrino_hub.modules.transport import ops as transport_ops
 from neutrino_hub.modules.transport.constants import (
     TRANSPORT_BINARY_PATH,
@@ -282,6 +285,7 @@ def child_start_lines() -> dict:
             cwd=str(CLIPROXYAPI_DIR),
         ),
         **netbird_start_lines(),
+        **tailscale_start_lines(),
     }
     for start_lines in edition.hooks("child_start_lines"):
         lines.update(start_lines())

@@ -18,6 +18,7 @@ import ipaddress
 from dataclasses import dataclass, field
 
 from neutrino_hub.modules.overlay.constants import OVERLAY_ENGINES
+from neutrino_hub.modules.overlay.route_check import overlay_address
 from neutrino_hub.modules.router.constants import (
     ROUTER_INTENT_AUTO,
     ROUTER_INTENT_BACKUP_ONLY,
@@ -739,7 +740,8 @@ class RouterNetworkConfig:
             served network's configured network is in its IPv4 segment beside
             the networks its addresses are in. An interface's IPv6 segment
             holds ``fe80::/64`` while the interface has a link-local address;
-            an overlay's holds no link-local network.
+            an overlay's holds no link-local network, and Tailscale's holds
+            Tailscale's range for its one address.
         """
         overlays = set(self.overlay_device_names)
         segments = []
@@ -749,8 +751,9 @@ class RouterNetworkConfig:
                 if name not in overlays and networks:
                     segments.append(RouterSegment(name, family, tuple(networks)))
         for name in self.exposed_overlay_device_names:
+            addresses = [overlay_address(text) for text in held.get(name, [])]
             for family in ROUTER_FAMILIES:
-                networks = held_networks(held.get(name, []), family, is_link=False)
+                networks = held_networks(addresses, family, is_link=False)
                 if networks:
                     segments.append(RouterSegment(name, family, tuple(networks)))
         return segments

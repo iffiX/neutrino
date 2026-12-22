@@ -23,6 +23,7 @@ from neutrino_hub.modules.easytier.ops import console_device_names, devices_hold
 from neutrino_hub.modules.easytier.ops import read_stored as read_easytier
 from neutrino_hub.modules.easytier.provisioner import EasyTierProvisioner
 from neutrino_hub.modules.netbird.overlay_part import NetbirdOverlayPart
+from neutrino_hub.modules.tailscale.overlay_part import TailscaleOverlayPart
 from neutrino_hub.modules.overlay.config import enabled_providers
 from neutrino_hub.modules.overlay.constants import (
     OVERLAY_ADDRESS_POLL_S,
@@ -30,6 +31,7 @@ from neutrino_hub.modules.overlay.constants import (
     OVERLAY_EASYTIER,
     OVERLAY_ENGINES,
     OVERLAY_NETBIRD,
+    OVERLAY_TAILSCALE,
 )
 from neutrino_hub.modules.overlay.route_check import (
     OverlayRouteConflict,
@@ -49,6 +51,7 @@ from neutrino_hub.utils.subprocess_run import run
 OVERLAY_PROVISIONERS = {
     OVERLAY_NETBIRD: NetbirdOverlayPart.provisioner,
     OVERLAY_EASYTIER: EasyTierProvisioner,
+    OVERLAY_TAILSCALE: TailscaleOverlayPart.provisioner,
 }
 
 
@@ -56,10 +59,13 @@ def overlay_parts() -> dict:
     """The engines that keep a part of their own beside the overlay module.
 
     Returns:
-        Provider to its part's class: NetBird's, which reads its daemon and
-        drives its own settings.
+        Provider to its part's class: NetBird's and Tailscale's, each of
+        which reads its daemon and drives its own settings.
     """
-    return {OVERLAY_NETBIRD: NetbirdOverlayPart}
+    return {
+        OVERLAY_NETBIRD: NetbirdOverlayPart,
+        OVERLAY_TAILSCALE: TailscaleOverlayPart,
+    }
 
 
 def overlay_devices(network: RouterNetworkConfig) -> dict:
@@ -143,7 +149,8 @@ def overlay_subnets(providers: list) -> dict:
 
     Returns:
         Provider to networks: NetBird's is the network of the address its
-        running daemon reports, none while it holds none; EasyTier's is its
+        running daemon reports, none while it holds none, and Tailscale's
+        the address its running daemon reports as a /32; EasyTier's is its
         stored address's network in manual mode, and in console mode the
         networks of the addresses the running engine reports. An overlay
         none of these names maps to an empty list.
@@ -154,6 +161,8 @@ def overlay_subnets(providers: list) -> dict:
             subnets[provider] = _netbird_subnets()
         elif provider == OVERLAY_EASYTIER:
             subnets[provider] = _easytier_subnets()
+        elif provider == OVERLAY_TAILSCALE:
+            subnets[provider] = _tailscale_subnets()
         else:
             subnets[provider] = []
     return subnets
@@ -485,6 +494,15 @@ def _netbird_subnets() -> list:
         return []
     address = overlay_parts()[OVERLAY_NETBIRD]().address()
     return [_network_of(address)] if address else []
+
+
+def _tailscale_subnets() -> list:
+    """The one address Tailscale gives this box, as a /32, from the running
+    daemon."""
+    if not is_engine_active(OVERLAY_TAILSCALE):
+        return []
+    address = overlay_parts()[OVERLAY_TAILSCALE]().address()
+    return [f"{address}/32"] if address else []
 
 
 def _easytier_subnets() -> list:

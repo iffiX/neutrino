@@ -270,6 +270,7 @@ def test_every_name_the_service_runs_has_a_status(controller):
         "netbird",
         "cliproxyapi",
         "easytier",
+        "tailscale",
         "relay",
         "frps",
         "sakurafrp",

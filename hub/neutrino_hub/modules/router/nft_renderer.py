@@ -15,6 +15,7 @@ from neutrino_hub.modules.firewall.constants import (
     FIREWALL_PROTOCOL_UDP,
 )
 from neutrino_hub.modules.firewall.renderer import FirewallExposure
+from neutrino_hub.modules.overlay.constants import OVERLAY_TAILSCALE
 from neutrino_hub.modules.router.constants import (
     ROUTER_FAMILY_IPV4,
     ROUTER_FAMILY_IPV6,
@@ -86,6 +87,12 @@ class RouterNftRenderer:
         ]
         self._exposure = exposure
         self._side_lans = _side_lan_subnets(network)
+        self._snat_overlays = [
+            name
+            for overlay in network.enabled_overlays
+            if overlay.is_exposed and overlay.provider == OVERLAY_TAILSCALE
+            for name in network.devices_of(overlay)
+        ]
         self._is_inter_lan_allowed = network.is_inter_lan_allowed
         part = edition.hook("router_nft")
         self._proxy = (
@@ -338,7 +345,15 @@ class RouterNftRenderer:
                 "        # Delivery to the network's own hosts stays untouched.",
                 f'        oifname "{device}" ip daddr != {subnet} masquerade',
             ]
-        if not self._wans and not self._side_lans:
+        if self._snat_overlays:
+            devices = _interface_set(self._snat_overlays)
+            lines += [
+                "        # What a tailnet peer sends on through a route the hub",
+                "        # offers carries the box's address, as Tailscale's own",
+                "        # subnet router does, so the far host's reply comes back.",
+                f"        iifname {devices} oifname != {devices} masquerade",
+            ]
+        if not self._wans and not self._side_lans and not self._snat_overlays:
             lines.append("        # No uplink configured: nothing to masquerade.")
         lines.append("    }")
         return "\n".join(lines)

@@ -57,7 +57,10 @@ from neutrino_hub.modules.overlay.relay_config import (
     write_relay,
 )
 from neutrino_hub.modules.overlay.relay_ops import ssh_path
-from neutrino_hub.modules.overlay.route_check import find_subnet_overlap
+from neutrino_hub.modules.overlay.route_check import (
+    find_subnet_overlap,
+    overlay_address,
+)
 from neutrino_hub.modules.registry import MODULE_SPECS
 from neutrino_hub.modules.services.constants import (
     SERVICES_REACHED_DIRECT,
@@ -670,12 +673,14 @@ def _client_count(provider: str, addresses: dict, peers: list) -> int:
 
     Returns:
         The clients whose address lies in a network one of the engine's
-        devices holds an address in.
+        devices holds an address in, Tailscale's whole range for its one
+        address.
     """
     networks = []
     for name in engine_devices(provider):
         try:
-            networks.append(ipaddress.ip_interface(addresses[name]).network)
+            held = overlay_address(addresses[name])
+            networks.append(ipaddress.ip_interface(held).network)
         except (KeyError, ValueError):
             continue
     counted = 0

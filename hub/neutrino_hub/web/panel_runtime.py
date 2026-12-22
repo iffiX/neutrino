@@ -118,6 +118,7 @@ from neutrino_hub.modules.router.link_status import (
 from neutrino_hub.modules.router.traffic_history import RouterTrafficHistory
 from neutrino_hub.modules.services.probe import DeclaredServiceProbe
 from neutrino_hub.modules.services.device_shares import DeviceShareRegistry
+from neutrino_hub.modules.overlay.route_check import overlay_address
 from neutrino_hub.modules.services.host_scope import HostScope, served_scopes
 from neutrino_hub.modules.services.published import PublishedServiceCache
 from neutrino_hub.system.interface_traffic import traffic_interface
@@ -583,14 +584,15 @@ class PanelRuntime:
         Returns:
             Engine key to the CIDRs of the addresses its devices hold now,
             the devices the Overlay page counts clients by, as the last
-            converge recorded them; no engine is asked, as a channel's hello
-            waits on this.
+            converge recorded them, Tailscale's one address with the prefix
+            of its range; no engine is asked, as a channel's hello waits on
+            this.
         """
         held = _held_addresses(is_ipv6)
         recorded = rendered_overlay_devices()
         return {
             provider: [
-                address
+                overlay_address(address)
                 for name in recorded_engine_devices(provider, recorded)
                 for address in held.get(name, [])
             ]

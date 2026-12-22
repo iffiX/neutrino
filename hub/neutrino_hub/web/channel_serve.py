@@ -56,6 +56,7 @@ from neutrino_hub.modules.channel.constants import (
     CHANNEL_FRAME_HELLO,
     CHANNEL_FRAME_LEAVE,
     CHANNEL_FRAME_LEFT,
+    CHANNEL_FRAME_OVERLAY_KEY,
     CHANNEL_FRAME_REPLY,
     CHANNEL_FRAME_REPORT,
     CHANNEL_FRAME_WELCOME,
@@ -108,6 +109,7 @@ from neutrino_hub.web.channel_guest import (
     guest_token_answer,
     is_share_live,
 )
+from neutrino_hub.web.channel_overlay import answer_overlay_key
 from neutrino_hub.web.channel_shell import SESSION_VERBS, relay_session_verb
 from neutrino_hub.web.constants import (
     WEB_EVENT_CLIENTS,
@@ -223,6 +225,8 @@ class ChannelControlHandler:
             await self._leave(session)
         elif kind in SESSION_VERBS and session.role == CHANNEL_ROLE_CLIENT:
             await relay_session_verb(self._runtime, session, frame)
+        elif kind == CHANNEL_FRAME_OVERLAY_KEY and session.role == CHANNEL_ROLE_CLIENT:
+            await answer_overlay_key(self._runtime, session, frame)
         elif kind == CHANNEL_FRAME_REPLY and session.role == CHANNEL_ROLE_AGENT:
             self._runtime.channel_replies.resolve(session.key, frame)
 

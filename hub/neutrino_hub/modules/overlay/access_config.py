@@ -22,10 +22,12 @@ from neutrino_hub.modules.overlay.constants import (
     OVERLAY_EASYTIER,
     OVERLAY_NETBIRD,
     OVERLAY_RELAY,
+    OVERLAY_TAILSCALE,
 )
 from neutrino_hub.modules.overlay.direct_config import read_direct
 from neutrino_hub.modules.overlay.relay_config import read_relay
 from neutrino_hub.modules.router.interfaces import RouterNetworkConfig
+from neutrino_hub.modules.tailscale.config import read_tailscale
 from neutrino_hub.utils.json_file import read_config, write_config
 
 
@@ -130,6 +132,8 @@ def derived_access(network: RouterNetworkConfig) -> OverlayAccessConfig:
     found = {
         OVERLAY_NETBIRD: OVERLAY_NETBIRD in enabled or _has_netbird_settings(),
         OVERLAY_EASYTIER: OVERLAY_EASYTIER in enabled or _has_easytier_settings(),
+        OVERLAY_TAILSCALE: OVERLAY_TAILSCALE in enabled
+        or bool(read_tailscale().client_id),
         OVERLAY_RELAY: _has_relay_settings(),
         OVERLAY_DIRECT: _has_direct_settings(),
         DDNS: _has_ddns_settings(),

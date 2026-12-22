@@ -3329,6 +3329,7 @@ class OverlayChoiceRequest(BaseModel):
 
     netbird: OverlayEngineSwitch | None = None
     easytier: OverlayEngineSwitch | None = None
+    tailscale: OverlayEngineSwitch | None = None
     relay: OverlayEngineSwitch | None = None
     direct: OverlayEngineSwitch | None = None
     ddns: OverlayEngineSwitch | None = None
@@ -3580,6 +3581,62 @@ class FrpTunnelSetRequest(BaseModel):
     """The tunnel to pick, by the vendor's id."""
 
     tunnel_id: str
+
+
+class TailscalePeerView(BaseModel):
+    """One other machine on the tailnet, as the hub's daemon sees it."""
+
+    fqdn: str
+    address: str
+    is_connected: bool
+    # Whether the tunnel to it runs through a DERP relay.
+    is_relayed: bool
+    latency_ms: int | None = None
+    rx_bytes: int | None = None
+    tx_bytes: int | None = None
+    # Seconds since the tunnel to this peer last shook hands.
+    last_handshake_s: int | None = None
+
+
+class TailscaleView(BaseModel):
+    """The hub on the tailnet, as a device tagged by its OAuth client."""
+
+    is_installed: bool
+    version: str
+    # One of the Tailscale states, network.md "Tailscale".
+    state: Literal[
+        "disabled",
+        "not_configured",
+        "vault_locked",
+        "connecting",
+        "connected",
+        "oauth_refused",
+        "tag_refused",
+        "unreachable",
+    ]
+    client_id: str
+    has_client_secret: bool
+    tag: str
+    fqdn: str
+    address: str
+    last_error: str
+    peers: list[TailscalePeerView] = Field(default_factory=list)
+    # The networks the hub offers as routes on the tailnet.
+    lan_subnets: list[str] = Field(default_factory=list)
+
+
+class TailscaleOAuthSetRequest(BaseModel):
+    """The OAuth client; an empty secret keeps the stored one."""
+
+    client_id: str = Field(max_length=128)
+    client_secret: str = Field(default="", max_length=256)
+    tag: str = Field(max_length=64)
+
+
+class TailscaleSecretSetRequest(BaseModel):
+    """A secret in place of the stored one; empty forgets it."""
+
+    client_secret: str = Field(default="", max_length=256)
 
 
 class NetbirdPeerView(BaseModel):

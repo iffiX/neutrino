@@ -80,6 +80,7 @@ from neutrino_hub.web.routers.hub import (
     overlay_openfrp,
     overlay_relay,
     overlay_sakurafrp,
+    overlay_tailscale,
     service,
     setting,
 )
@@ -104,6 +105,7 @@ API_ROUTERS = (
     overlay_chmlfrp.router,
     overlay_cloudflare.router,
     overlay_netbird.router,
+    overlay_tailscale.router,
     *edition.hooks("api_routers"),
     ai.router,
     ai_gateway.router,

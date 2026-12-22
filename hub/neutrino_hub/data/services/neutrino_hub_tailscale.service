@@ -1,0 +1,21 @@
+[Unit]
+Description=Neutrino remote access (Tailscale)
+Documentation=https://tailscale.com/kb
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+# Root: the daemon opens the tunnel device and edits the routes.
+User=root
+# The daemon the package carries, with its state, its socket and its device
+# under the hub's own names, apart from the vendor's tailscaled. Logs go to
+# the journal with the rest of the box's.
+ExecStartPre=/bin/mkdir -p /run/neutrino/hub /var/lib/neutrino/hub/tailscale
+ExecStart=/opt/neutrino/hub/bin/tailscaled --state=/var/lib/neutrino/hub/tailscale/tailscaled.state --statedir=/var/lib/neutrino/hub/tailscale --socket=/run/neutrino/hub/tailscaled.sock --tun=tailscale0 --port=41641
+ExecStopPost=/opt/neutrino/hub/bin/tailscaled --cleanup --state=/var/lib/neutrino/hub/tailscale/tailscaled.state --socket=/run/neutrino/hub/tailscaled.sock --tun=tailscale0
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

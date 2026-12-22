@@ -667,6 +667,7 @@ def test_a_clients_hello_asks_no_engine_and_is_settled_within_a_second(
     assert panel.overlay_networks() == {
         "netbird": ["100.64.0.5/16"],
         "easytier": [],
+        "tailscale": [],
     }
     assert panel.interface_networks() == ["192.168.10.105/24"]
     assert panel.client_reached["client-one"] == "netbird"

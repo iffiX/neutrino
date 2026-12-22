@@ -1,0 +1,47 @@
+"""How the hub's one service runs its own tailscaled outside Linux.
+
+The daemon's start line, with its state under the state root, its socket or
+named pipe, its device and its peer port.
+"""
+
+from neutrino_hub.modules.tailscale.constants import (
+    TAILSCALE_DAEMON_PATH,
+    TAILSCALE_DARWIN_DEVICE,
+    TAILSCALE_DEVICE_NAME,
+    TAILSCALE_PEER_PORT,
+    TAILSCALE_STATE_DIR,
+    TAILSCALE_STATE_FILE_NAME,
+    TAILSCALE_SUPERVISED_NAME,
+)
+from neutrino_hub.modules.tailscale.ops import socket_address
+from neutrino_hub.platforms.constants import PLATFORM_OS_DARWIN
+from neutrino_hub.platforms.detect import hub_os
+from neutrino_hub.system.child_supervisor import ChildStartLine
+
+TAILSCALE_CONSOLE_LOG_NAME = "tailscaled"
+
+
+def child_start_lines() -> dict:
+    """The daemon's start line, for the hub's one service.
+
+    Returns:
+        ``tailscale`` to its :class:`ChildStartLine`.
+    """
+    device = (
+        TAILSCALE_DARWIN_DEVICE
+        if hub_os() == PLATFORM_OS_DARWIN
+        else TAILSCALE_DEVICE_NAME
+    )
+    return {
+        TAILSCALE_SUPERVISED_NAME: ChildStartLine(
+            argv=[
+                str(TAILSCALE_DAEMON_PATH),
+                f"--state={TAILSCALE_STATE_DIR / TAILSCALE_STATE_FILE_NAME}",
+                f"--statedir={TAILSCALE_STATE_DIR}",
+                f"--socket={socket_address()}",
+                f"--tun={device}",
+                f"--port={TAILSCALE_PEER_PORT}",
+            ],
+            log_name=TAILSCALE_CONSOLE_LOG_NAME,
+        )
+    }

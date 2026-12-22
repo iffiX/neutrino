@@ -2,7 +2,11 @@
 
 import re
 
-from neutrino_hub.modules.overlay.constants import OVERLAY_EASYTIER, OVERLAY_NETBIRD
+from neutrino_hub.modules.overlay.constants import (
+    OVERLAY_EASYTIER,
+    OVERLAY_NETBIRD,
+    OVERLAY_TAILSCALE,
+)
 from neutrino_hub.utils.constants import UTILS_GENERATED_DIR
 
 # Every Windows rule the hub owns is named by this prefix and its purpose, so
@@ -31,6 +35,7 @@ FIREWALL_DHCP_PORT = 67
 FIREWALL_OVERLAY_PROTOCOLS = {
     OVERLAY_NETBIRD: (FIREWALL_PROTOCOL_UDP,),
     OVERLAY_EASYTIER: (FIREWALL_PROTOCOL_TCP, FIREWALL_PROTOCOL_UDP),
+    OVERLAY_TAILSCALE: (FIREWALL_PROTOCOL_UDP,),
 }
 FIREWALL_WINDOWS_DESCRIPTION = "Opened by the Neutrino hub for its own service."
 # Where the panel's ports are stored, and the keys of the two that

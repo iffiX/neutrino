@@ -1199,3 +1199,42 @@ def test_a_closed_segment_drops_the_hub_ports_and_leaves_other_ports_alone(tmp_p
         "fd00:9::2 8080 dropped",
         "fd00:9::2 2222 open",
     ], result.stderr
+
+
+# --- Tailscale ---
+
+
+def test_tailscale_peers_reach_the_hubs_ports_from_the_whole_tailnet():
+    """tailscale0 holds one /32; a peer comes from anywhere in 100.64.0.0/10."""
+    chain = input_chain(
+        render(
+            lan_entry("enp1s0", address="192.168.100.1"),
+            overlays=[{"provider": "tailscale"}],
+            held={**HELD, "tailscale0": ["100.101.102.103/32"]},
+        )
+    )
+
+    assert any("100.64.0.0/10" in line and "accept" in line for line in chain)
+    assert not any("100.101.102.103/32" in line for line in chain)
+
+
+def test_what_a_tailnet_peer_sends_through_an_offered_route_is_masqueraded():
+    ruleset = render(
+        wan_entry("enp2s0"),
+        lan_entry("enp1s0", address="192.168.100.1"),
+        overlays=[{"provider": "tailscale"}],
+    )
+
+    assert 'iifname { "tailscale0" } oifname != { "tailscale0" } masquerade' in (
+        ruleset
+    )
+
+
+def test_a_closed_tailscale_chip_masquerades_nothing_of_it():
+    ruleset = render(
+        wan_entry("enp2s0"),
+        lan_entry("enp1s0", address="192.168.100.1"),
+        overlays=[{"provider": "tailscale", "is_exposed": False}],
+    )
+
+    assert "tailscale0" not in ruleset.split("chain postrouting", 1)[1]

@@ -232,6 +232,21 @@ class CloudflareApiError(RuntimeError):
         self.params = params
 
 
+class TailscaleApiError(ConnectionError):
+    """Raised when Tailscale's API refuses the OAuth client, or does not answer.
+
+    Attributes:
+        code: ``tailscale_oauth_refused``, ``tailscale_tag_refused`` or
+            ``tailscale_unreachable``; the panel does the wording.
+        detail: Tailscale's own words, or the reason the call failed.
+    """
+
+    def __init__(self, code: str, detail: str):
+        super().__init__(f"{code}: {detail}")
+        self.code = code
+        self.detail = detail
+
+
 class NetworkApplyError(RuntimeError):
     """Raised when a network apply ran every step and some of them failed.
 

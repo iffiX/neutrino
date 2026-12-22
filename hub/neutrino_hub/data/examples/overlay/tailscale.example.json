@@ -1,0 +1,10 @@
+{
+  "_comment": "The Tailscale OAuth client the hub joins the tailnet with and makes every client's one-time key with, written by the Access page. Whether Tailscale runs is its row in router/network.json.",
+  "client_id": "",
+
+  "_comment_client_secret_sealed": "The OAuth client's secret. It makes keys that admit machines to the tailnet, so it is never here in the clear: it is sealed under the vault's data key. Empty means none is kept.",
+  "client_secret_sealed": {},
+
+  "_comment_tag": "The tag the hub's device and every client's key carry, tag:<name>. The tailnet policy's tagOwners must let the OAuth client give it.",
+  "tag": ""
+}

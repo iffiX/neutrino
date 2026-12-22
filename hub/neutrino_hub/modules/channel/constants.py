@@ -96,6 +96,11 @@ CHANNEL_FRAME_LEFT = "left"
 CHANNEL_FRAME_SERVICE = "service"
 CHANNEL_FRAME_PERSIST = "persist"
 CHANNEL_FRAME_STOP_SESSION = "stop_session"
+# A client asking for a key of its own to join one of the hub's overlays.
+CHANNEL_FRAME_OVERLAY_KEY = "overlay_key"
+# The refusal of an ``overlay_key`` for an overlay that makes no keys or
+# that the hub does not run.
+CHANNEL_CODE_OVERLAY_UNKNOWN = "overlay_unknown"
 CHANNEL_FRAME_REPLY = "reply"
 # A frame's ``request``, the asker's own string, holds this many characters.
 CHANNEL_REQUEST_CHARS_MAX = 64

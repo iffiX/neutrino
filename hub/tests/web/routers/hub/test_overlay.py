@@ -36,6 +36,7 @@ from neutrino_hub.modules.overlay.constants import (
     OVERLAY_EASYTIER,
     OVERLAY_NETBIRD,
     OVERLAY_RELAY,
+    OVERLAY_TAILSCALE,
 )
 from neutrino_hub.modules.overlay.direct_config import (
     OverlayDirectConfig,
@@ -214,9 +215,9 @@ def kinds_of(payload: dict) -> dict:
 
 
 def test_the_view_is_the_engines_the_relay_direct_then_the_frp_vendors(box):
-    """The order of the catalog's rows: NetBird, EasyTier, SSH relay, Direct,
-    DDNS, the own frp server, SakuraFrp, OpenFrp, ChmlFrp, Cloudflare
-    Tunnel."""
+    """The order of the catalog's rows: NetBird, EasyTier, Tailscale, SSH
+    relay, Direct, DDNS, the own frp server, SakuraFrp, OpenFrp, ChmlFrp,
+    Cloudflare Tunnel."""
     client, _ = box
 
     payload = client.get("/api/hub/overlay").json()
@@ -224,6 +225,7 @@ def test_the_view_is_the_engines_the_relay_direct_then_the_frp_vendors(box):
     assert [entry["key"] for entry in payload["kinds"]] == [
         OVERLAY_NETBIRD,
         OVERLAY_EASYTIER,
+        OVERLAY_TAILSCALE,
         OVERLAY_RELAY,
         OVERLAY_DIRECT,
         DDNS,
@@ -904,13 +906,13 @@ def test_a_way_in_this_hub_does_not_run_is_unknown(box):
 
     for verb in ("add", "remove"):
         response = client.post(
-            f"/api/hub/overlay/kind/{verb}", json={"key": "tailscale"}
+            f"/api/hub/overlay/kind/{verb}", json={"key": "zerotier"}
         )
 
         assert response.status_code == 404
         assert response.json()["detail"] == {
             "code": "overlay_kind_unknown",
-            "params": {"key": "tailscale"},
+            "params": {"key": "zerotier"},
         }
     assert read_access() is None
 

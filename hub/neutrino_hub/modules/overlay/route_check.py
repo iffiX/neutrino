@@ -9,6 +9,37 @@ import ipaddress
 from dataclasses import dataclass
 
 from neutrino_hub.modules.overlay.constants import OVERLAY_DEFAULT_ROUTE
+from neutrino_hub.modules.tailscale.constants import (
+    TAILSCALE_IPV4_RANGE,
+    TAILSCALE_IPV6_RANGE,
+)
+
+
+def overlay_address(held: str) -> str:
+    """An overlay device's address with the prefix of the network its peers
+    come from.
+
+    Tailscale gives its device one address with a full-length prefix, and a
+    peer of the tailnet comes from anywhere in Tailscale's range.
+
+    Args:
+        held: The address with its prefix length, as the device holds it.
+
+    Returns:
+        The address with the prefix of Tailscale's range for a /32 or a /128
+        inside that range; ``held`` as given otherwise.
+    """
+    try:
+        interface = ipaddress.ip_interface(str(held))
+    except ValueError:
+        return held
+    if interface.network.prefixlen != interface.max_prefixlen:
+        return held
+    for text in (TAILSCALE_IPV4_RANGE, TAILSCALE_IPV6_RANGE):
+        tailnet = ipaddress.ip_network(text)
+        if interface.version == tailnet.version and interface.ip in tailnet:
+            return f"{interface.ip}/{tailnet.prefixlen}"
+    return held
 
 
 @dataclass(frozen=True)

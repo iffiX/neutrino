@@ -108,4 +108,4 @@ def test_setting_what_is_already_stored_changes_nothing():
 
 def test_an_overlay_nobody_runs_is_refused():
     with pytest.raises(ValueError):
-        set_enabled(config([]), "tailscale", is_enabled=True)
+        set_enabled(config([]), "zerotier", is_enabled=True)
