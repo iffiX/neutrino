@@ -321,7 +321,10 @@ def test_the_router_unit_stops_before_the_network_is_handed_back(monkeypatch, bo
     reset._reset_all()
 
     assert order == [
-        ("stop", ("web", "frps", "sakurafrp", "openfrp", "chmlfrp", "router")),
+        (
+            "stop",
+            ("web", "frps", "sakurafrp", "openfrp", "chmlfrp", "cloudflared", "router"),
+        ),
         ("hand_back",),
     ]
 

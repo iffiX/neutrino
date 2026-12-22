@@ -106,11 +106,21 @@ RESET_STATE_DIRS = (
     "sakurafrp",
     "openfrp",
     "chmlfrp",
+    # The Cloudflare tunnel's token file.
+    "cloudflare",
 )
 # What `all` stops before it hands the network back and replaces `config/`:
-# the panel and the router unit, and each frpc, whose files go with the
-# state root.
-RESET_FIRST_STOPPED = ("web", "frps", "sakurafrp", "openfrp", "chmlfrp", "router")
+# the panel and the router unit, and each frpc and cloudflared, whose files go
+# with the state root.
+RESET_FIRST_STOPPED = (
+    "web",
+    "frps",
+    "sakurafrp",
+    "openfrp",
+    "chmlfrp",
+    "cloudflared",
+    "router",
+)
 # Where every device's desired state lives, one directory per device. A
 # reset forgets them with the tokens: they describe machines the next owner
 # has not enrolled.

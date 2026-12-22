@@ -7,6 +7,7 @@
     sudo nhub stop --only-sakurafrp
     sudo nhub stop --only-openfrp
     sudo nhub stop --only-chmlfrp
+    sudo nhub stop --only-cloudflared
     sudo nhub stop --only-transport
     sudo nhub stop --only-xray                  # where the tree carries the proxy
     sudo nhub stop --only-cliproxyapi
@@ -57,8 +58,8 @@ from neutrino_hub.utils.json_file import read_config
 from neutrino_hub.utils.subprocess_run import command_failure_text
 
 # Stop order, each unit before the units it runs on. A panel stopped after the
-# proxy leaves its open page hanging. The relay and each frpc publish the
-# agent port. The transport owns that port and stops after them.
+# proxy leaves its open page hanging. The relay, each frpc and cloudflared
+# publish the agent port. The transport owns that port and stops after them.
 # The proxy core's unit is the proxy's, from the edition table.
 STOP_ORDER = (
     "web",
@@ -67,6 +68,7 @@ STOP_ORDER = (
     "sakurafrp",
     "openfrp",
     "chmlfrp",
+    "cloudflared",
     "transport",
     "cliproxyapi",
     "dnsmasq",
