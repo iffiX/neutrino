@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from neutrino_hub.modules.cloudflare.constants import CLOUDFLARE
 from neutrino_hub.modules.ddns.constants import DDNS
 from neutrino_hub.modules.frp.constants import FRP_OPENFRP, FRP_SAKURAFRP
 from neutrino_hub.modules.netbird.constants import NETBIRD_UNIT
@@ -240,6 +241,7 @@ OVERLAY_ACCESS_KINDS = (
     DDNS,
     FRP_SAKURAFRP,
     FRP_OPENFRP,
+    CLOUDFLARE,
 )
 # The ways in the person added to the Access page, in the order added.
 OVERLAY_ACCESS_CONFIG_NAME = "overlay/access.json"

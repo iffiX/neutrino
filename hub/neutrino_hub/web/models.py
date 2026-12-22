@@ -3331,6 +3331,7 @@ class OverlayChoiceRequest(BaseModel):
     ddns: OverlayEngineSwitch | None = None
     sakurafrp: OverlayEngineSwitch | None = None
     openfrp: OverlayEngineSwitch | None = None
+    cloudflare: OverlayEngineSwitch | None = None
 
 
 class DirectView(BaseModel):
@@ -3455,6 +3456,42 @@ class FrpView(BaseModel):
     checked_at: str = ""
     # The vendor's console, where a tunnel is created.
     console_url: str
+
+
+class CloudflareView(BaseModel):
+    """Cloudflare Tunnel: the token, the hostname and where it stands."""
+
+    is_enabled: bool
+    has_token: bool
+    # The zones the kept token can read; empty without a token or while
+    # Cloudflare refuses it.
+    zones: list[str] = Field(default_factory=list)
+    zone: str = ""
+    subdomain: str = ""
+    # The tunnel the hub created; empty before it exists.
+    tunnel_name: str = ""
+    # The edge location of each connection cloudflared holds.
+    connections: list[str] = Field(default_factory=list)
+    # The ``cf://`` address the way in adds last to ``urls``.
+    url: str = ""
+    state: str
+    last_error: str = ""
+
+
+class CloudflareTokenSetRequest(BaseModel):
+    """A token to check and keep; an empty one forgets the stored token and
+    deletes the tunnel and its DNS record."""
+
+    token: str
+
+
+class CloudflareSetRequest(BaseModel):
+    """The token and the hostname; an empty token keeps the stored one, and
+    an empty zone and subdomain keep the hostname."""
+
+    token: str = ""
+    zone: str = ""
+    subdomain: str = ""
 
 
 class OpenFrpLoginView(BaseModel):

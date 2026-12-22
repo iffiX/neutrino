@@ -1,0 +1,29 @@
+{
+  "_comment": "Cloudflare Tunnel, a way in: cloudflared on this box holds a tunnel to Cloudflare's edge, and a client reaches the hub through the edge at the hostname below. The Access page writes this file.",
+
+  "_comment_is_enabled": "Whether the way in is on, written by the Access page's switch.",
+  "is_enabled": false,
+
+  "_comment_token": "The person's API token, sealed under the vault's data key; empty for none. The Access page stores it once Cloudflare lists its zones.",
+  "token": {},
+
+  "_comment_account_id": "The account the zone belongs to, which the tunnel is created in.",
+  "account_id": "",
+
+  "_comment_zone": "The domain the hostname sits in, and Cloudflare's id of it.",
+  "zone": "",
+  "zone_id": "",
+
+  "_comment_subdomain": "The name before the zone; the hostname is <subdomain>.<zone>.",
+  "subdomain": "",
+
+  "_comment_tunnel_id": "The tunnel the hub created, and its name.",
+  "tunnel_id": "",
+  "tunnel_name": "",
+
+  "_comment_tunnel_token": "The token cloudflared runs the tunnel with, sealed under the vault's data key.",
+  "tunnel_token": {},
+
+  "_comment_record_id": "The id of the hostname's CNAME record the hub created.",
+  "record_id": ""
+}

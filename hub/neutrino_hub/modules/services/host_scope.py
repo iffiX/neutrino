@@ -16,7 +16,7 @@ import ipaddress
 from dataclasses import dataclass
 
 from neutrino_hub import edition
-from neutrino_hub.modules.frp.constants import FRP_LOOPBACK_PORTS
+from neutrino_hub.modules.transport.constants import TRANSPORT_LOOPBACK_PORTS
 from neutrino_hub.modules.services.constants import (
     SERVICES_REACHED_DIRECT,
     SERVICES_REACHED_LAN,
@@ -117,17 +117,17 @@ def reached_through(
         listener_port: The hub's port the socket arrived on; 0 when unknown.
 
     Returns:
-        ``sakurafrp`` or ``openfrp`` for a socket on that vendor's loopback
-        listener; ``ssh_relay`` for another peer on loopback; the key of the
+        ``sakurafrp``, ``openfrp`` or ``cloudflare`` for a socket on that way
+        in's loopback listener; ``ssh_relay`` for another peer on loopback; the key of the
         first engine one of whose networks holds the peer; ``lan`` for a
         peer inside a network of ``interface_networks`` or on an IPv6
         link-local address; ``direct`` for any other when
         ``interface_networks`` is given; else ``lan``. An IPv4-mapped IPv6
         peer is judged by its IPv4 address.
     """
-    for vendor, port in FRP_LOOPBACK_PORTS.items():
+    for way, port in TRANSPORT_LOOPBACK_PORTS.items():
         if listener_port == port:
-            return vendor
+            return way
     try:
         address = ipaddress.ip_address(unmapped(peer_address).split("%", 1)[0])
     except ValueError:

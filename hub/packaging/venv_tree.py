@@ -355,12 +355,18 @@ HUB_EASYTIER_UNIT, HUB_EASYTIER_PROGRAM = _runtime(
 HUB_FRP_UNITS, HUB_FRP_PROGRAM = _runtime(
     "neutrino_hub.modules.frp.constants", "FRP_UNITS", "FRP_BINARY_NAME"
 )
+HUB_CLOUDFLARED_UNIT, HUB_CLOUDFLARED_PROGRAM = _runtime(
+    "neutrino_hub.modules.cloudflare.constants",
+    "CLOUDFLARED_UNIT",
+    "CLOUDFLARED_BINARY_NAME",
+)
 HUB_NETWORK_PROGRAM_UNITS = tuple(
     f"{unit} {VENDOR_DIR / program}"
     for unit, program in (
         (HUB_NETBIRD_UNIT, HUB_NETBIRD_PROGRAM),
         (HUB_EASYTIER_UNIT, HUB_EASYTIER_PROGRAM),
         *((unit, HUB_FRP_PROGRAM) for unit in HUB_FRP_UNITS.values()),
+        (HUB_CLOUDFLARED_UNIT, HUB_CLOUDFLARED_PROGRAM),
     )
 )
 # The shell function an upgrade restarts those units with. A unit restarts

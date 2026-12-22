@@ -10,6 +10,7 @@ import ipaddress
 
 from fastapi import HTTPException, status
 
+from neutrino_hub.modules.cloudflare.config import read_cloudflare
 from neutrino_hub.modules.ddns.config import read_ddns
 from neutrino_hub.modules.frp.config import read_frp
 from neutrino_hub.modules.frp.constants import FRP_VENDORS
@@ -54,8 +55,10 @@ def channel_urls(runtime) -> list[str]:
         among them while Direct is on; then the public address the person
         stated for Direct, while it is on; then DDNS's name, while it is on
         and configured; then SakuraFrp's and OpenFrp's public addresses, each
-        while it is on with a tunnel picked; and last
-        the relay's address while it is on and configured. An IPv6 address
+        while it is on with a tunnel picked; then the relay's address while
+        it is on and configured; and last Cloudflare Tunnel's ``cf://``
+        address while it is on and set up, never in a list that holds no
+        ``tcp://`` address. An IPv6 address
         is written in brackets. Each address is listed once, however it was
         spelled.
     """
@@ -64,6 +67,9 @@ def channel_urls(runtime) -> list[str]:
     for url in [ddns_url(), *(frp_url(vendor) for vendor in FRP_VENDORS), relay_url()]:
         if url and url not in urls:
             urls.append(url)
+    cloudflare = cloudflare_url()
+    if cloudflare and urls:
+        urls.append(cloudflare)
     return urls
 
 
@@ -215,6 +221,16 @@ def frp_url(vendor: str) -> str:
         empty otherwise.
     """
     config = read_frp(vendor)
+    return config.url if config.is_enabled else ""
+
+
+def cloudflare_url() -> str:
+    """Cloudflare Tunnel's address while it is on and set up.
+
+    Returns:
+        ``cf://<hostname>``; empty otherwise.
+    """
+    config = read_cloudflare()
     return config.url if config.is_enabled else ""
 
 

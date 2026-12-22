@@ -1,0 +1,18 @@
+[Unit]
+Description=Neutrino way in through a Cloudflare tunnel (cloudflared)
+After=network-online.target
+Wants=network-online.target
+# The panel's apply writes the file while Cloudflare Tunnel is on and set
+# up, and deletes it otherwise.
+ConditionPathExists=/var/lib/neutrino/hub/cloudflare/tunnel_token
+
+[Service]
+Type=simple
+# Root: the file under the state root holds the tunnel's token.
+User=root
+ExecStart=/opt/neutrino/hub/bin/cloudflared tunnel --no-autoupdate --metrics 127.0.0.1:18448 run --token-file /var/lib/neutrino/hub/cloudflare/tunnel_token
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

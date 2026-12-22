@@ -99,6 +99,8 @@ from neutrino_hub.modules.overlay.ops import (
     overlay_parts,
     recorded_engine_devices,
 )
+from neutrino_hub.modules.cloudflare.config import CloudflareConfig, read_cloudflare
+from neutrino_hub.modules.cloudflare.ops import CloudflareApplier, CloudflareStatus
 from neutrino_hub.modules.ddns.ops import DdnsUpdater, plain_fetch_text
 from neutrino_hub.modules.frp.config import read_frp
 from neutrino_hub.modules.frp.constants import FRP_OPENFRP, FRP_VENDORS
@@ -382,6 +384,10 @@ class PanelRuntime:
             vendor: FrpMonitor(vendor=vendor, controller=self.services)
             for vendor in FRP_VENDORS
         }
+        # Where Cloudflare Tunnel stands, and the zones its token listed since
+        # the hub started: None before any listing.
+        self.cloudflare_status = CloudflareStatus(controller=self.services)
+        self.cloudflare_zones: "list | None" = None
         # DDNS's records at the person's DNS host, kept on the hub's public
         # addresses. The application starts it; a CLI run never wants it.
         self.ddns_updater = DdnsUpdater(
@@ -901,6 +907,18 @@ class PanelRuntime:
                             },
                         }
                     )
+            try:
+                self.apply_cloudflare()
+            except (subprocess.SubprocessError, OSError, ValueError) as error:
+                failures.append(f"cloudflared: {command_failure_text(error)}")
+                failed.append(
+                    {
+                        "code": "overlay_failed",
+                        "params": {
+                            "detail": f"cloudflared: {command_failure_text(error)}"
+                        },
+                    }
+                )
             self.check_overlay_routes()
         router_failure = failure_text(results)
         if router_failure:
@@ -984,6 +1002,34 @@ class PanelRuntime:
         ).apply(read_frp(vendor), is_restarted=is_restarted)
         if note:
             LOGGER.info("%s: %s", vendor, note)
+        return note
+
+    def apply_cloudflare(
+        self,
+        *,
+        config: "CloudflareConfig | None" = None,
+        is_restarted: bool = False,
+    ) -> str:
+        """Make Cloudflare Tunnel's settings the cloudflared that runs.
+
+        Args:
+            config: The settings to make true; None reads the stored ones.
+            is_restarted: Whether a running cloudflared is started again anyway.
+
+        Returns:
+            ``cloudflared_started`` or ``cloudflared_stopped``, empty when
+            nothing changed.
+
+        Raises:
+            OSError: If a file cannot be written.
+            subprocess.SubprocessError: If the system refuses the unit.
+        """
+        note = CloudflareApplier(controller=self.services).apply(
+            read_cloudflare() if config is None else config,
+            is_restarted=is_restarted,
+        )
+        if note:
+            LOGGER.info("cloudflared: %s", note)
         return note
 
     def _converge_quietly(self) -> None:

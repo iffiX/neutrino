@@ -232,6 +232,33 @@ def test_the_relays_address_is_the_last_member_while_it_is_on(live, monkeypatch)
     ]
 
 
+def test_the_cloudflare_address_comes_after_the_relays(live, monkeypatch):
+    runtime = relay_box(
+        monkeypatch,
+        OverlayRelayConfig(
+            is_enabled=True, host="vps.example.org", account="r", key_id="k"
+        ),
+    )
+    monkeypatch.setattr(
+        channel_addresses, "cloudflare_url", lambda: "cf://hub.example.com"
+    )
+
+    assert channel_urls(runtime) == [
+        "tcp://192.168.8.1:8443",
+        "tcp://vps.example.org:8443",
+        "cf://hub.example.com",
+    ]
+
+
+def test_a_cloudflare_address_is_never_the_only_member(live, monkeypatch):
+    runtime = FakeRuntime(network_config(wan_entry("enp2s0"), overlays=[]))
+    monkeypatch.setattr(
+        channel_addresses, "cloudflare_url", lambda: "cf://hub.example.com"
+    )
+
+    assert "cf://hub.example.com" not in channel_urls(runtime)
+
+
 def test_an_ipv6_relay_host_is_written_in_brackets(live, monkeypatch):
     runtime = relay_box(
         monkeypatch,

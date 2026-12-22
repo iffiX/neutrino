@@ -55,6 +55,10 @@ def _archive(url):
             f"{top}/LICENSE": b"l",
         }
         return _zip(names) if url.endswith(".zip") else _tarball(names)
+    if "cloudflared" in url:
+        if url.endswith(".tgz"):
+            return _tarball({"cloudflared": b"tunnel client"})
+        return b"tunnel client"
     if "tun2socks" in url:
         member = url.rsplit("/", 1)[-1].removesuffix(".zip")
         return _zip({f"{member}{exe}": b"tunnel", "README.md": b"r"})
@@ -174,8 +178,8 @@ def test_the_linux_rows_are_the_files_the_linux_constants_name():
 
 @pytest.mark.feature("proxy")
 def test_every_asset_that_names_a_version_names_its_own():
-    """xray's and tun2socks's assets name no version; every other release
-    names its own."""
+    """xray's, tun2socks's and cloudflared's assets name no version; every
+    other release names its own."""
     for program in ("cliproxyapi", "netbird", "easytier", "frp"):
         module, prefix, _files = hub_assets.HUB_ASSET_PROGRAMS[program]
         version, assets = hub_assets._runtime(
@@ -198,6 +202,7 @@ def test_linux_takes_the_seven_programs_and_nothing_beside_them(tmp_path, fetche
 
     assert sorted(path.name for path in written) == [
         "cli-proxy-api",
+        "cloudflared",
         "easytier-cli",
         "easytier-core",
         "frpc",
@@ -208,6 +213,8 @@ def test_linux_takes_the_seven_programs_and_nothing_beside_them(tmp_path, fetche
     assert (tmp_path / "neutrino_transport").read_bytes() == b"transport"
     assert (tmp_path / "easytier-core").read_bytes() == b"engine"
     assert (tmp_path / "frpc").read_bytes() == b"frp client"
+    assert (tmp_path / "cloudflared").read_bytes() == b"tunnel client"
+    assert (tmp_path / "cloudflared").stat().st_mode & 0o777 == 0o755
     assert (tmp_path / "xray").stat().st_mode & 0o777 == 0o755
     assert not (tmp_path / "easytier-web").exists()
     assert not (tmp_path / "frps").exists()
@@ -231,10 +238,13 @@ def test_an_intel_mac_takes_the_x86_64_builds(tmp_path, fetched):
         "v2.6.4/easytier-macos-x86_64-v2.6.4.zip",
         "https://github.com/fatedier/frp/releases/download/"
         "v0.71.1/frp_0.71.1_darwin_amd64.tar.gz",
+        "https://github.com/cloudflare/cloudflared/releases/download/"
+        "2026.12.2/cloudflared-darwin-amd64.tgz",
         "https://github.com/xjasonlyu/tun2socks/releases/download/"
         "v2.7.0/tun2socks-darwin-amd64.zip",
     ]
     assert (tmp_path / "netbird").read_bytes() == b"client"
+    assert (tmp_path / "cloudflared").read_bytes() == b"tunnel client"
 
 
 @pytest.mark.feature("proxy")
@@ -289,11 +299,13 @@ def test_windows_takes_the_executables_and_easytiers_tun_driver(tmp_path, fetche
         "easytier-cli.exe",
         "wintun.dll",
         "frpc.exe",
+        "cloudflared.exe",
         "tun2socks.exe",
         "neutrino_transport.exe",
     ]
     assert (tmp_path / "wintun.dll").read_bytes() == b"tun"
     assert (tmp_path / "frpc.exe").read_bytes() == b"frp client"
+    assert (tmp_path / "cloudflared.exe").read_bytes() == b"tunnel client"
     assert not (tmp_path / "frps.exe").exists()
     assert (tmp_path / "tun2socks.exe").read_bytes() == b"tunnel"
     assert not (tmp_path / "Packet.dll").exists()

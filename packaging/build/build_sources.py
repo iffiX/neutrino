@@ -53,7 +53,7 @@ CN_LEFT_OUT_SOURCES = ("xray-core-",)
 # The source of everything the packages carry, pinned to the archive at the
 # tag the binaries were built from: RustDesk (AGPL-3.0) in the agent and the
 # client, EasyTier (LGPL-3.0), NetBird (BSD-3), xray (MPL-2.0), CLIProxyAPI
-# (MIT) and frp (Apache-2.0) in the hub, the desktop cc-switch (MIT) that
+# (MIT), frp (Apache-2.0) and cloudflared (Apache-2.0) in the hub, the desktop cc-switch (MIT) that
 # cc-switch-headless is built from in the client, at the version of its pin in
 # shared.constants. Each goes into the release's source archive unmodified.
 SOURCE_ARCHIVES = (
@@ -86,6 +86,11 @@ SOURCE_ARCHIVES = (
         "frp-0.71.1-source.tar.gz",
         "https://github.com/fatedier/frp/archive/refs/tags/v0.71.1.tar.gz",
         "079f5fdebfbf8b8fa42c8b03245d169a7b5298697d754d7345ea25f09e496722",  # scan: allow
+    ),
+    (
+        "cloudflared-2026.12.2-source.tar.gz",
+        "https://github.com/cloudflare/cloudflared/archive/refs/tags/2026.12.2.tar.gz",
+        "e3d378cd68010c3f911b9ca33b3b3ea434de21ad5b0863ed5ceecaa311247a4a",  # scan: allow
     ),
     (
         f"cc-switch-{PACKAGING_CC_SWITCH_UPSTREAM_VERSION}-source.tar.gz",

@@ -438,6 +438,7 @@ def _expected_licenses(os_name, *, is_agent_carried):
         "cliproxyapi.txt",
         "easytier.txt",
         "frp.txt",
+        "cloudflared.txt",
         "netbird.txt",
         "xterm.txt",
         "qrcode_generator.txt",

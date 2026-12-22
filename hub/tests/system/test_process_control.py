@@ -273,6 +273,7 @@ def test_every_name_the_service_runs_has_a_status(controller):
         "relay",
         "sakurafrp",
         "openfrp",
+        "cloudflared",
     ]
 
 

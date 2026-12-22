@@ -44,6 +44,8 @@ from neutrino_hub.system.constants import (
     SYSTEM_SYSTEMD_DIR,
 )
 from neutrino_hub.system.systemd_ctl import start_line_dropin
+from neutrino_hub.modules.cloudflare.config import read_cloudflare
+from neutrino_hub.modules.cloudflare.ops import CloudflareApplier, token_file
 from neutrino_hub.modules.frp.config import read_frp
 from neutrino_hub.modules.frp.constants import FRP_VENDORS
 from neutrino_hub.modules.frp.ops import FrpApplier, FrpMonitor, frp_file
@@ -258,6 +260,7 @@ def _render(selected: tuple[str, ...]) -> dict:
             artifacts["easytier"] = easytier
         artifacts["relay"] = read_relay()
         artifacts["frp"] = [read_frp(vendor) for vendor in FRP_VENDORS]
+        artifacts["cloudflare"] = read_cloudflare()
     if "transport" in selected:
         try:
             artifacts["transport"] = read_config("web/settings.json")
@@ -339,6 +342,14 @@ def _print_artifacts(artifacts: dict) -> None:
             print(
                 f"\n--- {config.vendor}: frpc runs from {frp_file(config.vendor)} ---"
             )
+    # The token file holds the tunnel's token, so a dry run names it and
+    # prints none of it.
+    if "cloudflare" in artifacts:
+        cloudflare = artifacts["cloudflare"]
+        if not cloudflare.is_enabled or not cloudflare.is_configured:
+            print("\n--- cloudflared: off or not set up ---")
+        else:
+            print(f"\n--- cloudflared: runs with the token in {token_file()} ---")
 
 
 def _write(artifacts: dict, *, is_apply_skipped: bool) -> None:
@@ -411,6 +422,11 @@ def _apply(artifacts: dict) -> None:
         monitor = FrpMonitor(vendor=config.vendor, controller=controller)
         change = FrpApplier(controller=controller, monitor=monitor).apply(config)
         print(change or f"{config.vendor} unchanged")
+    if "cloudflare" in artifacts:
+        change = CloudflareApplier(controller=process_controller()).apply(
+            artifacts["cloudflare"]
+        )
+        print(change or "cloudflared unchanged")
     if router_failure:
         raise RuntimeError(router_failure)
 

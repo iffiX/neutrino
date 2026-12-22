@@ -86,6 +86,7 @@ from neutrino_hub.modules.clients.registry import ClientRegistry
 from neutrino_hub.modules.clients.services import panel_material, service_material
 from neutrino_hub.modules.devices.agent_module_cache import AgentModuleSendProgress
 from neutrino_hub.modules.devices.agent_package import platform_family
+from neutrino_hub.modules.transport.constants import TRANSPORT_LOOPBACK_PORTS
 from neutrino_hub.modules.devices.auto_update import auto_update_device
 from neutrino_hub.modules.devices.agent_reports import (
     record_hello,
@@ -94,7 +95,6 @@ from neutrino_hub.modules.devices.agent_reports import (
 )
 from neutrino_hub.modules.devices.manifests import load_module_manifests
 from neutrino_hub.modules.devices.registry import DeviceRegistry
-from neutrino_hub.modules.frp.constants import FRP_LOOPBACK_PORTS
 from neutrino_hub.platforms.detect import hub_os
 from neutrino_hub.system.machine import machine_id
 from neutrino_hub.utils.owned_tasks import start_owned_task
@@ -476,7 +476,7 @@ class ChannelControlHandler:
             client.id,
             peer_host=session.address,
             reached_host=getattr(session, "local_address", ""),
-            listener_port=FRP_LOOPBACK_PORTS.get(session.listener, 0),
+            listener_port=TRANSPORT_LOOPBACK_PORTS.get(session.listener, 0),
         )
         await session.send_json(await asyncio.to_thread(welcome_frame))
         await asyncio.to_thread(

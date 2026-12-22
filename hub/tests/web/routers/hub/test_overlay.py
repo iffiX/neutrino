@@ -12,6 +12,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from neutrino_hub.modules.cloudflare.config import read_cloudflare
+from neutrino_hub.modules.cloudflare.constants import CLOUDFLARE
 from neutrino_hub.modules.ddns.config import DdnsConfig, read_ddns, write_ddns
 from neutrino_hub.modules.ddns.constants import DDNS
 from neutrino_hub.modules.easytier.config import EasyTierConfig
@@ -103,6 +105,16 @@ class FakeDdnsUpdater:
         self.wakes += 1
 
 
+class FakeCloudflareStatus:
+    """Where Cloudflare Tunnel stands, as its status would say."""
+
+    def __init__(self):
+        self.state = "disabled"
+
+    def view(self, config) -> dict:
+        return {"state": self.state, "last_error": "", "connections": []}
+
+
 class FakeSession:
     def __init__(self, address: str):
         self.address = address
@@ -134,6 +146,7 @@ class FakeRuntime:
             FRP_SAKURAFRP: FakeFrpMonitor(),
             FRP_OPENFRP: FakeFrpMonitor(),
         }
+        self.cloudflare_status = FakeCloudflareStatus()
         self.client_reached: dict = {}
         self.ddns_updater = FakeDdnsUpdater()
 
@@ -199,7 +212,7 @@ def kinds_of(payload: dict) -> dict:
 
 def test_the_view_is_the_engines_the_relay_direct_then_the_frp_vendors(box):
     """The order of the Access page's cards: NetBird, EasyTier, SSH relay,
-    Direct, DDNS, SakuraFrp, OpenFrp."""
+    Direct, DDNS, SakuraFrp, OpenFrp, Cloudflare Tunnel."""
     client, _ = box
 
     payload = client.get("/api/hub/overlay").json()
@@ -212,6 +225,7 @@ def test_the_view_is_the_engines_the_relay_direct_then_the_frp_vendors(box):
         DDNS,
         FRP_SAKURAFRP,
         FRP_OPENFRP,
+        CLOUDFLARE,
     ]
     kinds = kinds_of(payload)
     assert kinds[OVERLAY_NETBIRD]["is_enabled"] is True
@@ -339,6 +353,38 @@ def test_turning_a_frp_vendor_on_without_frpc_is_refused(box, monkeypatch):
     }
     assert read_frp(FRP_OPENFRP).is_enabled is False
     assert runtime.converged == []
+
+
+def test_turning_cloudflare_on_without_cloudflared_is_refused(box, monkeypatch):
+    client, runtime = box
+    monkeypatch.setattr(overlay_router, "is_cloudflared_present", lambda: False)
+
+    response = client.post(
+        "/api/hub/overlay/set", json={"cloudflare": {"is_enabled": True}}
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == {"code": "cloudflared_missing", "params": {}}
+    assert read_cloudflare().is_enabled is False
+    assert runtime.converged == []
+
+
+def test_turning_cloudflare_on_writes_its_file_and_counts_its_clients(box, monkeypatch):
+    client, runtime = box
+    monkeypatch.setattr(overlay_router, "is_cloudflared_present", lambda: True)
+    runtime.client_reached = {"client-0": "cloudflare", "client-1": "lan"}
+    runtime.cloudflare_status.state = "connected"
+
+    payload = client.post(
+        "/api/hub/overlay/set", json={"cloudflare": {"is_enabled": True}}
+    ).json()
+
+    row = kinds_of(payload)[CLOUDFLARE]
+    assert row["is_enabled"] and row["is_installed"] and row["is_active"]
+    assert row["title"] == "Cloudflare Tunnel"
+    assert row["client_count"] == 1
+    assert read_cloudflare().is_enabled is True
+    assert payload["added"][-1] == CLOUDFLARE
 
 
 def test_the_relay_row_says_when_the_machine_has_no_ssh(box, monkeypatch):

@@ -1,7 +1,9 @@
 """The programs and databases a hub package carries beside the hub.
 
-xray, cli-proxy-api, netbird, easytier-core, easytier-cli and frpc, and on
-macOS and Windows tun2socks, each taken out of its own upstream release for one
+xray, cli-proxy-api, netbird, easytier-core, easytier-cli, frpc and
+cloudflared, and on macOS and Windows tun2socks, each taken out of its own
+upstream release, or for a release that publishes the program itself as its
+asset taken as it is, for one
 system and machine and checked against the hash the hub's module states in
 its ``<MODULE>_ASSETS`` table, and the v2fly geodata. The Linux packages put
 the programs under ``/opt/neutrino/hub/bin``, the macOS and Windows packages
@@ -45,6 +47,11 @@ HUB_ASSET_PROGRAMS = {
         ("easytier-core", "easytier-cli"),
     ),
     "frp": ("neutrino_hub.modules.frp.constants", "FRP", ("frpc",)),
+    "cloudflared": (
+        "neutrino_hub.modules.cloudflare.constants",
+        "CLOUDFLARED",
+        ("cloudflared",),
+    ),
     "tun2socks": ("shared.constants", "PACKAGING_TUN2SOCKS", ("tun2socks",)),
 }
 # The Go programs of this repository every hub package carries, built by the
@@ -61,6 +68,8 @@ HUB_ASSET_SERVED_MODULES = {"tun2socks": "neutrino_hub.modules.tun.constants"}
 # The programs whose archive names the file after the system and machine;
 # the module states the name under ``<PREFIX>_ASSET_MEMBER``.
 HUB_ASSET_RENAMED = ("tun2socks",)
+# The archive endings; an asset with none of them is the program itself.
+HUB_ASSET_ARCHIVE_SUFFIXES = (".zip", ".tar.gz", ".tgz")
 # What Windows adds beside the programs: the TUN driver EasyTier's archive
 # carries.
 HUB_ASSET_WINDOWS_EXTRAS = {"easytier": ("wintun.dll",)}
@@ -75,6 +84,7 @@ HUB_ASSET_LICENSES = {
     "netbird": "netbird.txt",
     "easytier": "easytier.txt",
     "frp": "frp.txt",
+    "cloudflared": "cloudflared.txt",
     "tun2socks": PACKAGING_TUN2SOCKS_LICENSE,
 }
 HUB_ASSET_WINDOWS_EXTRA_LICENSES = {"wintun.dll": "wintun.txt"}
@@ -355,10 +365,11 @@ def _on(os_name: str, name: str) -> str:
 
 
 def _members(payload: bytes, url: str, wanted: list) -> dict:
-    """The named files out of a zip or a gzipped tarball, wherever they sit.
+    """The named files out of a zip or a gzipped tarball, wherever they sit,
+    or the one file an asset that is no archive is.
 
     Args:
-        payload: The archive's bytes.
+        payload: The archive's bytes, or the program's.
         url: Where it came from, whose name says its format.
         wanted: The file names to take, matched on the last path part.
 
@@ -369,6 +380,8 @@ def _members(payload: bytes, url: str, wanted: list) -> dict:
         SystemExit: When the archive lacks one of them.
     """
     found = {}
+    if not url.endswith(HUB_ASSET_ARCHIVE_SUFFIXES) and len(wanted) == 1:
+        return {wanted[0]: payload}
     if url.endswith(".zip"):
         with zipfile.ZipFile(io.BytesIO(payload)) as bundle:
             for member in bundle.namelist():

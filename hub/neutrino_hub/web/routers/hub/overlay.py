@@ -12,6 +12,18 @@ import subprocess
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from neutrino_hub.modules.cloudflare.config import (
+    CloudflareConfig,
+    read_cloudflare,
+    write_cloudflare,
+)
+from neutrino_hub.modules.cloudflare.constants import (
+    CLOUDFLARE,
+    CLOUDFLARE_CODE_CLOUDFLARED_MISSING,
+    CLOUDFLARE_STATE_CONNECTED,
+    CLOUDFLARE_TITLE,
+)
+from neutrino_hub.modules.cloudflare.ops import is_cloudflared_present
 from neutrino_hub.modules.ddns.config import DdnsConfig, read_ddns, write_ddns
 from neutrino_hub.modules.ddns.constants import DDNS, DDNS_STATE_UPDATED, DDNS_TITLE
 from neutrino_hub.modules.frp.config import FrpConfig, read_frp, write_frp
@@ -162,8 +174,9 @@ async def update_choice(
             no build for this machine, or whose network overlaps one this box
             is already on, ``relay_ssh_missing`` for the relay on a machine
             with no OpenSSH client, and ``frpc_missing {title}`` for a frp
-            vendor where the carried frpc is absent; 502 when the converge
-            step that follows fails.
+            vendor where the carried frpc is absent, and ``cloudflared_missing``
+            for Cloudflare Tunnel where the carried cloudflared is absent;
+            502 when the converge step that follows fails.
     """
     network = runtime.network()
     is_changed = False
@@ -184,6 +197,7 @@ async def update_choice(
     direct = _direct_switched(request)
     ddns = _ddns_switched(request)
     frp = _frp_switched(request)
+    cloudflare = _cloudflare_switched(request)
     switched_on = [key for key, switch in _all_switches(request) if switch.is_enabled]
     if switched_on:
         access = added_access(network, _enabled_kinds(runtime))
@@ -204,6 +218,8 @@ async def update_choice(
         write_ddns(ddns)
     for config in frp:
         write_frp(config)
+    if cloudflare is not None:
+        write_cloudflare(cloudflare)
     try:
         await runtime.converge_network()
     except (
@@ -348,6 +364,31 @@ def _frp_switched(request: OverlayChoiceRequest) -> list:
     return switched
 
 
+def _cloudflare_switched(request: OverlayChoiceRequest) -> "CloudflareConfig | None":
+    """The stored Cloudflare Tunnel settings with the request's switch, when
+    it moves them.
+
+    Args:
+        request: The switches.
+
+    Returns:
+        The settings to store, None when the request leaves them as they are.
+
+    Raises:
+        HTTPException: 400 ``cloudflared_missing`` when it is turned on and
+            the carried cloudflared is absent.
+    """
+    if request.cloudflare is None:
+        return None
+    config = read_cloudflare()
+    if request.cloudflare.is_enabled == config.is_enabled:
+        return None
+    if request.cloudflare.is_enabled and not is_cloudflared_present():
+        raise _bad_request(CLOUDFLARE_CODE_CLOUDFLARED_MISSING)
+    config.is_enabled = request.cloudflare.is_enabled
+    return config
+
+
 def stored_direct() -> OverlayDirectConfig:
     """The stored Direct settings; a file that does not read is Direct off."""
     try:
@@ -437,7 +478,8 @@ def _kind_rows(runtime: PanelRuntime) -> list:
 
     Returns:
         The :class:`OverlayKindView` rows: the engines' in the engine table's
-        order, then the relay's, Direct's, DDNS's, SakuraFrp's and OpenFrp's.
+        order, then the relay's, Direct's, DDNS's, SakuraFrp's, OpenFrp's and
+        Cloudflare Tunnel's.
     """
     network = runtime.network()
     enabled = {overlay.provider for overlay in network.enabled_overlays}
@@ -465,6 +507,7 @@ def _kind_rows(runtime: PanelRuntime) -> list:
         _direct_kind(runtime),
         _ddns_kind(runtime),
         *(_frp_kind(runtime, vendor) for vendor in FRP_VENDORS),
+        _cloudflare_kind(runtime),
     ]
 
 
@@ -571,6 +614,31 @@ def _frp_kind(runtime: PanelRuntime, vendor: str) -> OverlayKindView:
         is_installed=is_frpc_present(),
         is_active=runtime.frp_monitors[vendor].view()["state"] == FRP_STATE_CONNECTED,
         client_count=_reached_count(runtime, vendor) if config.is_enabled else 0,
+    )
+
+
+def _cloudflare_kind(runtime: PanelRuntime) -> OverlayKindView:
+    """Cloudflare Tunnel's row, after the frp vendors'.
+
+    Args:
+        runtime: The shared runtime, for where cloudflared stands.
+
+    Returns:
+        The row: installed when the carried cloudflared is present, active
+        while it is ``connected``, and counting the online clients whose
+        ``reached_through`` is ``cloudflare``.
+    """
+    config = read_cloudflare()
+    return OverlayKindView(
+        key=CLOUDFLARE,
+        title=CLOUDFLARE_TITLE,
+        is_enabled=config.is_enabled,
+        is_integrated=True,
+        is_supported=True,
+        is_installed=is_cloudflared_present(),
+        is_active=runtime.cloudflare_status.view(config)["state"]
+        == CLOUDFLARE_STATE_CONNECTED,
+        client_count=_reached_count(runtime, CLOUDFLARE) if config.is_enabled else 0,
     )
 
 

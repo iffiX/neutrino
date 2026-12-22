@@ -51,6 +51,9 @@ SYSTEM_OPTIONAL_UNITS = {
     # SakuraFrp or an OpenFrp node, from a file the panel writes.
     "sakurafrp": "neutrino_hub_sakurafrp.service",
     "openfrp": "neutrino_hub_openfrp.service",
+    # Cloudflare Tunnel: the carried cloudflared holding a tunnel to
+    # Cloudflare's edge, with the token the panel writes.
+    "cloudflared": "neutrino_hub_cloudflared.service",
 }
 
 SYSTEM_MANAGED_UNITS = {**SYSTEM_CORE_UNITS, **SYSTEM_OPTIONAL_UNITS}
@@ -68,6 +71,7 @@ SYSTEM_SUPERVISED_NAMES = (
     "relay",
     "sakurafrp",
     "openfrp",
+    "cloudflared",
 )
 # A child that runs only while another one runs: it starts once that one
 # runs and is stopped before that one stops, restarts or is found ended.

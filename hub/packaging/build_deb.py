@@ -117,8 +117,8 @@ if [ "$1" = configure ] && [ -n "$2" ] && hub_is_set_up; then
     # page, so the peers that dial again reach the new panel.
     wait_for_panel >/dev/null 2>&1 || true
     systemctl try-restart neutrino_hub_transport.service >/dev/null 2>&1 || true
-    # NetBird, EasyTier and frpc restart last, each only while its unit runs
-    # a program this package replaced.
+    # NetBird, EasyTier, frpc and cloudflared restart last, each only while
+    # its unit runs a program this package replaced.
     restart_replaced >/dev/null 2>&1 || true
     exit 0
 fi

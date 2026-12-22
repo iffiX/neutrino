@@ -1,5 +1,10 @@
 """Fixed values of the hub's transport: its program, account, files and sockets."""
 
+from neutrino_hub.modules.cloudflare.constants import (
+    CLOUDFLARE,
+    CLOUDFLARE_LOOPBACK_PORT,
+)
+from neutrino_hub.modules.frp.constants import FRP_LOOPBACK_PORTS
 from neutrino_hub.utils.constants import (
     UTILS_CONFIG_DIR,
     UTILS_RUNTIME_ROOT,
@@ -67,6 +72,12 @@ TRANSPORT_GENERATED_NAME = "transport.json"
 TRANSPORT_GENERATED_MODE = 0o644
 # The listener names the transport reports a session on.
 TRANSPORT_LISTENER_MAIN = "main"
+# Each way in whose server reaches the hub over loopback, with its listener's
+# port: the transport names a session on it by the way in's key.
+TRANSPORT_LOOPBACK_PORTS = {
+    **FRP_LOOPBACK_PORTS,
+    CLOUDFLARE: CLOUDFLARE_LOOPBACK_PORT,
+}
 
 # How long a probe may take to complete a handshake.
 TRANSPORT_PROBE_TIMEOUT_S = 10.0

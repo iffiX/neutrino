@@ -196,11 +196,17 @@ def test_a_peer_on_loopback_came_through_the_relay():
 
 @pytest.mark.parametrize(
     ("port", "way"),
-    [(18443, "sakurafrp"), (18444, "openfrp"), (8443, "ssh_relay"), (0, "ssh_relay")],
+    [
+        (18443, "sakurafrp"),
+        (18444, "openfrp"),
+        (18447, "cloudflare"),
+        (8443, "ssh_relay"),
+        (0, "ssh_relay"),
+    ],
 )
 def test_a_loopback_peer_is_judged_by_the_listener_it_arrived_on(port, way):
-    """Through the relay and through a frp node every peer arrives from
-    loopback; the listener tells them apart."""
+    """Through the relay, a frp node and Cloudflare's edge every peer
+    arrives from loopback; the listener tells them apart."""
     assert reached_through("127.0.0.1", ENGINE_NETWORKS, [], listener_port=port) == way
 
 

@@ -144,6 +144,7 @@ from neutrino_hub.modules.channel.constants import (
     CHANNEL_COMMAND_KEYS_RELOAD,
 )
 from neutrino_hub.modules.transport.constants import (
+    TRANSPORT_LOOPBACK_PORTS,
     TRANSPORT_DTLS_KEY_NAME,
     TRANSPORT_DTLS_SEALED_KEY_NAME,
     TRANSPORT_KEY_DIR,
@@ -156,10 +157,18 @@ from neutrino_hub.modules.transport.ops import (
     sealed_dtls_key,
     sealed_private_key,
 )
-from neutrino_hub.modules.frp.constants import FRP_LOOPBACK_PORTS, FRP_VERSION
+from neutrino_hub.modules.cloudflare.constants import (
+    CLOUDFLARE_METRICS_PORT,
+    CLOUDFLARED_VERSION,
+)
+from neutrino_hub.modules.frp.constants import FRP_VERSION
 from neutrino_hub.modules.netbird.constants import NETBIRD_VERSION
 
 LOGGER = logging.getLogger(__name__)
+
+# The loopback ports the hub's own servers hold: the transport's listeners
+# for the ways in through another server, and cloudflared's metrics.
+HUB_LOOPBACK_PORTS = (*TRANSPORT_LOOPBACK_PORTS.values(), CLOUDFLARE_METRICS_PORT)
 
 router = APIRouter(
     prefix="/api/hub/setting", tags=["setting"], dependencies=[Depends(require_session)]
@@ -301,7 +310,7 @@ def update_settings(
                 value=port,
             )
     for port in (request.listen_port, https_port, agent_port):
-        if port in FRP_LOOPBACK_PORTS.values() or (
+        if port in HUB_LOOPBACK_PORTS or (
             WEB_APP_FORWARD_PORT_MIN <= port <= WEB_APP_FORWARD_PORT_MAX
         ):
             raise _coded_bad_request(SETTINGS_ERROR_PORT_TAKEN, value=port)
@@ -1588,6 +1597,13 @@ CARRIED_COMPONENTS = (
         FRP_VERSION,
         "Apache-2.0",
         "https://github.com/fatedier/frp/tree/v{}",
+        None,
+    ),
+    (
+        "cloudflared",
+        CLOUDFLARED_VERSION,
+        "Apache-2.0",
+        "https://github.com/cloudflare/cloudflared/tree/{}",
         None,
     ),
     (

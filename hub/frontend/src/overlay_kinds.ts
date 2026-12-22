@@ -46,6 +46,7 @@ const KIND_TITLE_KEYS: Record<string, string> = {
 };
 
 const KIND_RELAY = "relay";
+const KIND_CLOUDFLARE = "cloudflare";
 /** The ways in that run the carried frpc. */
 const KIND_FRP = new Set(["frps", "sakurafrp", "openfrp", "chmlfrp"]);
 
@@ -93,6 +94,9 @@ export function kindTitle(kind: OverlayKindView): string {
 export function unavailableReason(kind: OverlayKindView): string | null {
   if (kind.key === KIND_RELAY) {
     return kind.is_installed ? null : t("code.relay_ssh_missing");
+  }
+  if (kind.key === KIND_CLOUDFLARE) {
+    return kind.is_installed ? null : t("code.cloudflared_missing");
   }
   if (KIND_FRP.has(kind.key)) {
     return kind.is_installed

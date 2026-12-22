@@ -19,6 +19,7 @@ config/overlay/direct.json
 config/overlay/ddns.json
 config/overlay/sakurafrp.json
 config/overlay/openfrp.json
+config/overlay/cloudflare.json
 config/cliproxyapi/cliproxyapi.json
 config/cliproxyapi/management_key.sealed
 config/services/declared.json

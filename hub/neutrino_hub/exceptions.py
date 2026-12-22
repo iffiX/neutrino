@@ -217,6 +217,21 @@ class DdnsProviderError(ConnectionError):
         self.detail = detail
 
 
+class CloudflareApiError(RuntimeError):
+    """Raised when Cloudflare refuses a call, or does not answer as itself.
+
+    Attributes:
+        code: ``cloudflare_token_refused``, ``cloudflare_api_failed`` or
+            ``cloudflare_unreachable``; the panel does the wording.
+        params: What the wording names: ``detail``, Cloudflare's own words.
+    """
+
+    def __init__(self, code: str, **params):
+        super().__init__(code)
+        self.code = code
+        self.params = params
+
+
 class NetworkApplyError(RuntimeError):
     """Raised when a network apply ran every step and some of them failed.
 

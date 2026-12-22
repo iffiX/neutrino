@@ -246,9 +246,16 @@ def applied(monkeypatch):
         written.append(("transport applied", is_restarted))
         return ""
 
+    def apply_cloudflare(self, *, config=None, is_restarted=False):
+        written.append(("cloudflared applied", is_restarted))
+        return ""
+
     monkeypatch.setattr(runtime_module.PanelRuntime, "apply_relay", apply_relay)
     monkeypatch.setattr(runtime_module.PanelRuntime, "apply_frp", apply_frp)
     monkeypatch.setattr(runtime_module.PanelRuntime, "apply_transport", apply_transport)
+    monkeypatch.setattr(
+        runtime_module.PanelRuntime, "apply_cloudflare", apply_cloudflare
+    )
     return panel, written, results, files
 
 
@@ -277,6 +284,7 @@ def test_the_steps_run_in_their_order(applied, monkeypatch):
         "transport applied",
         "sakurafrp applied",
         "openfrp applied",
+        "cloudflared applied",
         "routes checked",
     ]
     assert {"code": "xray_restarted", "params": {}} in changes
@@ -453,6 +461,7 @@ def test_an_engine_that_will_not_start_stops_none_of_the_rest(applied, monkeypat
         "transport applied",
         "sakurafrp applied",
         "openfrp applied",
+        "cloudflared applied",
         "routes checked",
     ]
 
@@ -750,6 +759,7 @@ def test_macos_and_windows_run_no_dnsmasq(applied, monkeypatch, system):
         "transport applied",
         "sakurafrp applied",
         "openfrp applied",
+        "cloudflared applied",
         "routes checked",
     ]
 
