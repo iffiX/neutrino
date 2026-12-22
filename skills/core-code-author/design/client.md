@@ -563,7 +563,7 @@ one setting, `is_overlay_routes_accepted`, the switch
 | One switch holds for every engine the client runs, NetBird, EasyTier and Tailscale alike, and it is on until the person turns it off. | iffi 2026-12-22: the hub keeps offering its routes, and the client decides whether it takes them, in one place for every engine. A route reaches every port of a machine behind the hub. |
 | The default route, `0.0.0.0/0` and `::/0`, is never taken, whatever the switch says. | A default route through a virtual network took the whole traffic of the Android app before, and the computer's way out is its own network. |
 | A change takes effect at once on the network that is on: the switch wakes the overlay poll, and every poll after it applies the switch again. A connect hands the switch to the engine's join. | The person sees the change without turning the network off and on. |
-| While the switch is on, a route that overlaps one of this computer's networks at that moment, as the `lan` path reads them, is skipped, and it is taken again at the first poll after the computer leaves that network. | A route onto a network the computer sits on takes that network's traffic into the tunnel. |
+| While the switch is on, a route that overlaps one of this computer's networks at that moment, as the `lan` path reads them, is skipped as the table below says for each engine, and it is taken again at the first poll after the computer leaves that network. | A route onto a network the computer sits on takes that network's traffic into the tunnel. |
 
 How each engine takes the switch, on Linux, Windows and macOS alike unless
 the row says otherwise:
