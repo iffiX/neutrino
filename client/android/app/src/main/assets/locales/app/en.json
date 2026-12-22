@@ -26,7 +26,6 @@
     "open_in_files": "Open in Files",
     "or": "or",
     "overlay_count": "This hub publishes {count} virtual networks",
-    "overlay_routes_accepted": "Accept subnet routes from virtual networks",
     "password_not_saved": "Password not saved",
     "paste": "Paste",
     "port_connect": "Connect",
@@ -45,6 +44,9 @@
     "scan": "Scan",
     "scan_hint": "Point the camera at the QR code on the hub's Clients page",
     "scan_press": "Press Scan to use the camera.",
+    "settings": {
+      "overlay_routes": "Accept subnet routes from virtual networks"
+    },
     "share_login_needed": "Give this share's password on the Files screen first.",
     "share_reconnecting": "Reconnecting…"
   }

@@ -80,7 +80,7 @@ fun SettingsScreen(
         SurfaceCard {
             CardHeader(words.word("ui.network_title"), modifier = Modifier.padding(top = 12.dp))
             ToggleSwitch(
-                label = words.word("ui.overlay_routes_accepted"),
+                label = words.word("ui.settings.overlay_routes"),
                 isOn = saved.isOverlayRoutesAccepted,
                 onChange = { onSave(saved.copy(isOverlayRoutesAccepted = it)) },
                 modifier = Modifier.padding(bottom = 12.dp),

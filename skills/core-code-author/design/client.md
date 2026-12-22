@@ -1545,7 +1545,7 @@ The control channel's lines:
 | A subnet route that holds EasyTier's peer or console address, as the material names it, resolved once, does not go in. | EasyTier hands the app none of its sockets to protect, so its own connection to the peer would enter its own tunnel. NetBird and Tailscale hand over every socket they open to the outside. |
 | A default route, `0.0.0.0/0` or `::/0`, never goes in. | The phone's internet traffic stays on its own network. |
 | A change of the switch, or of the phone's own networks, that changes which routes pass sends the running program `renew`, and the program asks for its device again. | The choice takes effect at once, and a route skipped for an overlap comes back when the phone leaves that network. |
-| **Network** on the Settings page, above **Settings**, holds the switch `ui.overlay_routes_accepted`, saved at each press. | One switch for the three engines. |
+| **Network** on the Settings page, above **Settings**, holds the switch `ui.settings.overlay_routes`, saved at each press. | One switch for the three engines. |
 
 ### Android 12 and later
 
