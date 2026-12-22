@@ -100,6 +100,8 @@ RESET_STATE_DIRS = (
     "cliproxyapi",
     "hub_update",
     "netbird",
+    # The hub's Tailscale node key and the tailnet it last ran on.
+    "tailscale",
     # Each frp way in's frpc.toml, which holds the account's or the server's
     # token.
     "frps",
