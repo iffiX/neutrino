@@ -2410,8 +2410,12 @@ export interface DdnsView {
   is_ipv4_enabled: boolean;
   /** Whether the AAAA record is written. */
   is_ipv6_enabled: boolean;
-  /** The names of the provider's credential fields the vault holds. */
-  kept_credentials: string[];
+  /** The provider's key ID, Aliyun's AccessKey ID or DNSPod's SecretId;
+   * empty for Cloudflare and while no credential is stored. */
+  key_id: string;
+  /** Whether the vault holds the provider's secret: Cloudflare's API token,
+   * Aliyun's AccessKey Secret or DNSPod's SecretKey. */
+  has_secret: boolean;
   /** The address DDNS adds to `urls`; empty while not configured. */
   url: string;
   state: DdnsState;
@@ -2425,20 +2429,21 @@ export interface DdnsView {
   last_error: string;
 }
 
-/** One credential of the provider; an empty value forgets it. */
-export interface DdnsCredentialSetRequest {
-  name: string;
-  value: string;
+/** A secret replaces the stored one; an empty one forgets the provider's
+ * whole credential, the key ID with it. */
+export interface DdnsSecretSetRequest {
+  secret: string;
 }
 
-/** A credential field left empty keeps the stored value. */
+/** An empty `secret` keeps the stored one. */
 export interface DdnsSetRequest {
   provider: DdnsProvider;
   domain: string;
   public_port: number;
   is_ipv4_enabled: boolean;
   is_ipv6_enabled: boolean;
-  credentials: Record<string, string>;
+  key_id: string;
+  secret: string;
 }
 
 // --- Relay ---
@@ -2782,8 +2787,8 @@ export interface EasyTierView {
 /** Every EasyTier setting, applied at once. */
 export interface EasyTierSettingsRequest {
   mode: EasyTierMode;
-  /** Null keeps the stored console address; empty forgets it. */
-  config_server: string | null;
+  /** Empty keeps the stored console address. */
+  config_server: string;
   is_secure_mode: boolean;
   network_name: string;
   /** Empty keeps the secret already stored. */
@@ -2807,6 +2812,12 @@ export interface EasyTierSecret {
 /** An empty secret forgets the stored one, which stops EasyTier. */
 export interface EasyTierSecretSetRequest {
   network_secret: string;
+}
+
+/** An empty address forgets the stored console address, which stops
+ * EasyTier in console mode. */
+export interface EasyTierConfigServerSetRequest {
+  config_server: string;
 }
 
 export interface NetbirdJoinRequest {

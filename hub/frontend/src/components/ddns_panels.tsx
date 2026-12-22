@@ -15,8 +15,8 @@ import { useConfirm } from "../use_confirm";
 import { useDraft } from "../use_draft";
 import { HUB_EVENT_CONFIG } from "../use_hub_events";
 import type {
-  DdnsCredentialSetRequest,
   DdnsProvider,
+  DdnsSecretSetRequest,
   DdnsSetRequest,
   DdnsState,
   DdnsView,
@@ -52,18 +52,18 @@ const PROVIDER_KEYS: Record<DdnsProvider, string> = {
   dnspod: "ui.overlay.ddns_provider_dnspod",
 };
 
-/** Each provider's credential fields, by the name the request carries,
- * with the key of their label. */
-const PROVIDER_CREDENTIALS: Record<DdnsProvider, [string, string][]> = {
-  cloudflare: [["api_token", "ui.overlay.ddns_api_token"]],
-  aliyun: [
-    ["access_key_id", "ui.overlay.ddns_access_key_id"],
-    ["access_key_secret", "ui.overlay.ddns_access_key_secret"],
-  ],
-  dnspod: [
-    ["secret_id", "ui.overlay.ddns_secret_id"],
-    ["secret_key", "ui.overlay.ddns_secret_key"],
-  ],
+/** The label of each provider's key ID; null where it has none. */
+const PROVIDER_KEY_ID_KEYS: Record<DdnsProvider, string | null> = {
+  cloudflare: null,
+  aliyun: "ui.overlay.ddns_access_key_id",
+  dnspod: "ui.overlay.ddns_secret_id",
+};
+
+/** The label of each provider's secret. */
+const PROVIDER_SECRET_KEYS: Record<DdnsProvider, string> = {
+  cloudflare: "ui.overlay.ddns_api_token",
+  aliyun: "ui.overlay.ddns_access_key_secret",
+  dnspod: "ui.overlay.ddns_secret_key",
 };
 
 const STATE_TONES: Record<DdnsState, StatusTone> = {
@@ -184,14 +184,15 @@ function DdnsStatusPanel({ view }: DdnsStatusPanelProps) {
 }
 
 /** The settings as the form edits them; the port stays text until applied,
- * and each credential stays empty until a new value is typed. */
+ * and the secret stays empty until a new one is typed. */
 interface DdnsDraft {
   provider: DdnsProvider;
   domain: string;
   publicPort: string;
   isIpv4Enabled: boolean;
   isIpv6Enabled: boolean;
-  credentials: Record<string, string>;
+  keyId: string;
+  secret: string;
 }
 
 function draftOf(view: DdnsView): DdnsDraft {
@@ -201,7 +202,8 @@ function draftOf(view: DdnsView): DdnsDraft {
     publicPort: String(view.public_port),
     isIpv4Enabled: view.is_ipv4_enabled,
     isIpv6Enabled: view.is_ipv6_enabled,
-    credentials: {},
+    keyId: view.key_id,
+    secret: "",
   };
 }
 
@@ -225,14 +227,13 @@ function DdnsSettingsPanel({ view, onChanged }: DdnsSettingsPanelProps) {
     return null;
   }
 
-  const forget = async (name: string) => {
+  const forget = async () => {
     setIsBusy(true);
     setError(null);
-    const request: DdnsCredentialSetRequest = { name, value: "" };
+    const request: DdnsSecretSetRequest = { secret: "" };
     try {
-      onChanged(
-        await apiPost<DdnsView>(`${DDNS_PATH}/credential/set`, request),
-      );
+      onChanged(await apiPost<DdnsView>(`${DDNS_PATH}/secret/set`, request));
+      setDraft((current) => ({ ...current, secret: "" }));
       setRevision((current) => current + 1);
     } catch (cause: unknown) {
       setError(describeError(cause));
@@ -241,12 +242,14 @@ function DdnsSettingsPanel({ view, onChanged }: DdnsSettingsPanelProps) {
     }
   };
 
-  const askForget = (name: string, label: string) => {
+  const askForget = () => {
     confirm.ask({
-      title: t("ui.overlay.ddns_credential_forget_title", { name: label }),
-      body: t("ui.overlay.ddns_credential_forget_body"),
+      title: t("ui.overlay.ddns_secret_forget_title", {
+        name: t(PROVIDER_SECRET_KEYS[view.provider]),
+      }),
+      body: t("ui.overlay.ddns_secret_forget_body"),
       confirmLabel: t("ui.overlay.setup_key_forget"),
-      onConfirm: () => void forget(name),
+      onConfirm: () => void forget(),
     });
   };
 
@@ -258,20 +261,18 @@ function DdnsSettingsPanel({ view, onChanged }: DdnsSettingsPanelProps) {
   const apply = async () => {
     setIsBusy(true);
     setError(null);
-    const fields = PROVIDER_CREDENTIALS[draft.provider].map(([name]) => name);
     const request: DdnsSetRequest = {
       provider: draft.provider,
       domain: draft.domain.trim(),
       public_port: Number(draft.publicPort),
       is_ipv4_enabled: draft.isIpv4Enabled,
       is_ipv6_enabled: draft.isIpv6Enabled,
-      credentials: Object.fromEntries(
-        fields.map((name) => [name, (draft.credentials[name] ?? "").trim()]),
-      ),
+      key_id: draft.keyId.trim(),
+      secret: draft.secret.trim(),
     };
     try {
       onChanged(await apiPost<DdnsView>(`${DDNS_PATH}/set`, request));
-      setDraft((current) => ({ ...current, credentials: {} }));
+      setDraft((current) => ({ ...current, secret: "" }));
       setRevision((current) => current + 1);
     } catch (cause: unknown) {
       setError(describeError(cause));
@@ -281,6 +282,7 @@ function DdnsSettingsPanel({ view, onChanged }: DdnsSettingsPanelProps) {
   };
 
   const isProviderKept = draft.provider === view.provider;
+  const keyIdKey = PROVIDER_KEY_ID_KEYS[draft.provider];
 
   return (
     <section
@@ -297,7 +299,12 @@ function DdnsSettingsPanel({ view, onChanged }: DdnsSettingsPanelProps) {
           }))}
           value={draft.provider}
           onChange={(id) => {
-            change({ provider: id as DdnsProvider, credentials: {} });
+            const provider = id as DdnsProvider;
+            change({
+              provider,
+              keyId: provider === view.provider ? view.key_id : "",
+              secret: "",
+            });
             setRevision((current) => current + 1);
           }}
           label={t("ui.overlay.ddns_provider")}
@@ -329,21 +336,33 @@ function DdnsSettingsPanel({ view, onChanged }: DdnsSettingsPanelProps) {
           />
         </label>
       </div>
-      {PROVIDER_CREDENTIALS[draft.provider].map(([name, labelKey]) => (
-        <KeptSecretRow
-          key={`${draft.provider}-${name}-${revision}`}
-          label={t(labelKey)}
-          isKept={isProviderKept && view.kept_credentials.includes(name)}
-          value={draft.credentials[name] ?? ""}
-          onChange={(value) => {
-            change({ credentials: { ...draft.credentials, [name]: value } });
-          }}
-          onForget={() => {
-            askForget(name, t(labelKey));
-          }}
-          isBusy={isBusy}
-        />
-      ))}
+      {keyIdKey !== null && (
+        <div className="relay_fields">
+          <label className="field">
+            <span className="field_label">{t(keyIdKey)}</span>
+            <input
+              className="input"
+              value={draft.keyId}
+              spellCheck={false}
+              autoComplete="off"
+              onChange={(event) => {
+                change({ keyId: event.target.value });
+              }}
+            />
+          </label>
+        </div>
+      )}
+      <KeptSecretRow
+        key={`${draft.provider}-${revision}`}
+        label={t(PROVIDER_SECRET_KEYS[draft.provider])}
+        isKept={isProviderKept && view.has_secret}
+        value={draft.secret}
+        onChange={(value) => {
+          change({ secret: value });
+        }}
+        onForget={askForget}
+        isBusy={isBusy}
+      />
       <ToggleSwitch
         isOn={draft.isIpv4Enabled}
         label={t("ui.overlay.ddns_ipv4")}

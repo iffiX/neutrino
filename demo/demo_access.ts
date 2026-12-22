@@ -54,12 +54,8 @@ const DDNS_ZONE = "example.com";
 const DDNS_IPV4 = "203.0.113.7";
 const DDNS_IPV6 = "2001:db8::7";
 
-/** Each provider's credential fields, by the name the request carries. */
-const DDNS_CREDENTIALS: Record<DdnsProvider, string[]> = {
-  cloudflare: ["api_token"],
-  aliyun: ["access_key_id", "access_key_secret"],
-  dnspod: ["secret_id", "secret_key"],
-};
+/** The providers whose credential carries a key ID beside the secret. */
+const DDNS_KEY_ID_PROVIDERS: DdnsProvider[] = ["aliyun", "dnspod"];
 
 /** What each provider answers for a name outside the account's zones. */
 const DDNS_ZONE_ERRORS: Record<DdnsProvider, (domain: string) => string> = {
@@ -96,12 +92,6 @@ export class DemoAccess {
   private easytier: EasyTierView = structuredClone(DEMO_EASYTIER);
   private frps: FrpsView = structuredClone(DEMO_FRPS);
   private ddns: DdnsView = structuredClone(DEMO_DDNS);
-  /** The credential fields the vault holds, by provider. */
-  private readonly ddnsKept: Record<DdnsProvider, Set<string>> = {
-    cloudflare: new Set(DEMO_DDNS.kept_credentials),
-    aliyun: new Set(),
-    dnspod: new Set(),
-  };
 
   /**
    * Args:
@@ -138,12 +128,15 @@ export class DemoAccess {
       "/hub/overlay/frps/set": (_query, body) => this.setFrps(body),
       "/hub/overlay/frps/token/set": (_query, body) => this.setFrpsToken(body),
       "/hub/overlay/ddns/set": (_query, body) => this.setDdns(body),
-      "/hub/overlay/ddns/credential/set": (_query, body) =>
-        this.setDdnsCredential(body),
+      "/hub/overlay/ddns/secret/set": (_query, body) =>
+        this.setDdnsSecret(body),
       "/hub/overlay/sakurafrp/access_key/set": (_query, body) =>
         this.setSakurafrpKey(body),
       "/hub/overlay/easytier/secret/set": (_query, body) =>
         this.setEasyTierSecret(body),
+      "/hub/overlay/easytier/set": (_query, body) => this.setEasyTier(body),
+      "/hub/overlay/easytier/config_server/set": (_query, body) =>
+        this.setEasyTierConfigServer(body),
     };
   }
 
@@ -274,6 +267,60 @@ export class DemoAccess {
     return this.easytier;
   }
 
+  /** Stores every EasyTier setting; console mode runs while a console
+   * address is kept, manual mode while a name, a secret and a peer are. */
+  private setEasyTier(body: DemoBody): EasyTierView {
+    const mode = body.mode === "console" ? "console" : "manual";
+    const hasConfigServer =
+      text(body, "config_server") !== "" || this.easytier.has_config_server;
+    const isSecretSet =
+      text(body, "network_secret") !== "" || this.easytier.is_secret_set;
+    const peers = Array.isArray(body.peers)
+      ? body.peers.filter((peer): peer is string => typeof peer === "string")
+      : [];
+    const exportedNetworks = Array.isArray(body.exported_networks)
+      ? body.exported_networks.filter(
+          (cidr): cidr is string => typeof cidr === "string",
+        )
+      : [];
+    const networkName = text(body, "network_name");
+    const isActive =
+      mode === "console"
+        ? hasConfigServer
+        : networkName !== "" && isSecretSet && peers.length > 0;
+    this.easytier = {
+      ...this.easytier,
+      mode,
+      has_config_server: hasConfigServer,
+      is_secure_mode: body.is_secure_mode === true,
+      network_name: networkName,
+      is_secret_set: isSecretSet,
+      address: text(body, "address"),
+      peers,
+      exported_networks: exportedNetworks,
+      is_active: isActive,
+      node: isActive ? this.easytier.node : null,
+      live_peers: isActive ? this.easytier.live_peers : [],
+    };
+    return this.easytier;
+  }
+
+  /** Replaces the console address, or with an empty one forgets it, which
+   * stops EasyTier in console mode. */
+  private setEasyTierConfigServer(body: DemoBody): EasyTierView {
+    const isKept = text(body, "config_server") !== "";
+    const isStopped = !isKept && this.easytier.mode === "console";
+    this.easytier = {
+      ...this.easytier,
+      has_config_server: isKept,
+      is_active: isStopped ? false : this.easytier.is_active,
+      instances: isStopped ? [] : this.easytier.instances,
+      node: isStopped ? null : this.easytier.node,
+      live_peers: isStopped ? [] : this.easytier.live_peers,
+    };
+    return this.easytier;
+  }
+
   /** Forgets the own frp server's token; frpc logs in again without one,
    * which the sample server refuses. */
   private setFrpsToken(body: DemoBody): FrpsView {
@@ -292,24 +339,22 @@ export class DemoAccess {
     return this.frps;
   }
 
-  /** Stores or forgets one credential of the provider; without it DDNS
-   * stops and reads not configured. */
-  private setDdnsCredential(body: DemoBody): DdnsView {
-    const name = text(body, "name");
-    const kept = this.ddnsKept[this.ddns.provider];
-    if (text(body, "value") === "") {
-      kept.delete(name);
-    } else {
-      kept.add(name);
+  /** Replaces the provider's secret, or with an empty one forgets the
+   * whole credential, after which DDNS stops and reads not configured. */
+  private setDdnsSecret(body: DemoBody): DdnsView {
+    if (text(body, "secret") !== "") {
+      this.ddns = { ...this.ddns, has_secret: true };
+      return this.ddns;
     }
-    const isComplete = DDNS_CREDENTIALS[this.ddns.provider].every((field) =>
-      kept.has(field),
-    );
     this.ddns = {
       ...this.ddns,
-      kept_credentials: [...kept],
-      state: isComplete ? this.ddns.state : "not_configured",
-      url: isComplete ? this.ddns.url : "",
+      key_id: "",
+      has_secret: false,
+      state: "not_configured",
+      url: "",
+      ipv4: "",
+      ipv6: "",
+      updated_at: "",
       last_error: "",
     };
     return this.ddns;
@@ -423,21 +468,20 @@ export class DemoAccess {
    * sample account's zone ending in the provider's refusal. */
   private setDdns(body: DemoBody): DdnsView {
     const provider = text(body, "provider") as DdnsProvider;
-    const fields = DDNS_CREDENTIALS[provider] ?? [];
-    const credentials = (body.credentials ?? {}) as Record<string, unknown>;
-    for (const name of fields) {
-      if (text(credentials, name) !== "") {
-        this.ddnsKept[provider].add(name);
-      }
-    }
+    const isSameProvider = provider === this.ddns.provider;
+    const keyId = DDNS_KEY_ID_PROVIDERS.includes(provider)
+      ? text(body, "key_id")
+      : "";
+    const hasSecret =
+      text(body, "secret") !== "" || (isSameProvider && this.ddns.has_secret);
     const domain = text(body, "domain");
     const publicPort = port(body, "public_port");
     const isIpv4Enabled = body.is_ipv4_enabled === true;
     const isIpv6Enabled = body.is_ipv6_enabled === true;
-    const kept = [...this.ddnsKept[provider]];
     const isConfigured =
       domain !== "" &&
-      fields.every((name) => kept.includes(name)) &&
+      hasSecret &&
+      (keyId !== "" || !DDNS_KEY_ID_PROVIDERS.includes(provider)) &&
       (isIpv4Enabled || isIpv6Enabled);
     this.ddns = {
       ...this.ddns,
@@ -446,7 +490,8 @@ export class DemoAccess {
       public_port: publicPort,
       is_ipv4_enabled: isIpv4Enabled,
       is_ipv6_enabled: isIpv6Enabled,
-      kept_credentials: kept,
+      key_id: keyId,
+      has_secret: hasSecret,
       url: isConfigured ? `tcp://${domain}:${publicPort}` : "",
       state: isConfigured ? "updating" : "not_configured",
       ipv4: isConfigured ? this.ddns.ipv4 : "",

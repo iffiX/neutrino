@@ -21,6 +21,7 @@ import type {
   EasyTierMode,
   EasyTierPeer,
   EasyTierSecret,
+  EasyTierConfigServerSetRequest,
   EasyTierSecretSetRequest,
   EasyTierSettingsRequest,
   EasyTierSuggestion,
@@ -219,7 +220,6 @@ interface EasyTierDraft {
   mode: EasyTierMode;
   /** A console address typed to replace the kept one; empty keeps it. */
   configServer: string;
-  isConsoleForgotten: boolean;
   isSecureMode: boolean;
   networkName: string;
   /** A secret typed to replace the kept one; empty keeps it. */
@@ -233,7 +233,6 @@ function storedDraft(view: EasyTierView): EasyTierDraft {
   return {
     mode: view.mode,
     configServer: "",
-    isConsoleForgotten: false,
     isSecureMode: view.is_secure_mode,
     networkName: view.network_name,
     networkSecret: "",
@@ -279,6 +278,35 @@ function SettingsPanel({ view, onApplied }: SettingsPanelProps) {
     } finally {
       setIsBusy(false);
     }
+  };
+
+  const forgetConfigServer = async () => {
+    setIsBusy(true);
+    setError(null);
+    const request: EasyTierConfigServerSetRequest = { config_server: "" };
+    try {
+      onApplied(
+        await apiPost<EasyTierView>(
+          "/hub/overlay/easytier/config_server/set",
+          request,
+        ),
+      );
+      setDraft((current) => ({ ...current, configServer: "" }));
+      setRevision((current) => current + 1);
+    } catch (cause: unknown) {
+      setError(describeError(cause));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const askForgetConfigServer = () => {
+    confirm.ask({
+      title: t("ui.overlay.config_server_forget_title"),
+      body: t("ui.overlay.config_server_forget_body"),
+      confirmLabel: t("ui.overlay.setup_key_forget"),
+      onConfirm: () => void forgetConfigServer(),
+    });
   };
 
   const askForgetSecret = () => {
@@ -327,11 +355,7 @@ function SettingsPanel({ view, onApplied }: SettingsPanelProps) {
     setError(null);
     const request: EasyTierSettingsRequest = {
       mode: draft.mode,
-      config_server: draft.isConsoleForgotten
-        ? ""
-        : draft.configServer.trim() === ""
-          ? null
-          : draft.configServer.trim(),
+      config_server: draft.configServer.trim(),
       is_secure_mode: draft.isSecureMode,
       network_name: draft.networkName,
       network_secret: draft.networkSecret,
@@ -347,7 +371,6 @@ function SettingsPanel({ view, onApplied }: SettingsPanelProps) {
       setDraft((current) => ({
         ...current,
         configServer: "",
-        isConsoleForgotten: false,
         networkSecret: "",
       }));
       setRevision((current) => current + 1);
@@ -408,6 +431,7 @@ function SettingsPanel({ view, onApplied }: SettingsPanelProps) {
           draft={draft}
           revision={revision}
           onChange={change}
+          onForgetConsole={askForgetConfigServer}
         />
       ) : (
         <ManualFields
@@ -463,28 +487,33 @@ interface FieldsProps {
   onChange: (patch: Partial<EasyTierDraft>) => void;
   /** Asks, then forgets the network secret at once. */
   onForgetSecret?: () => void;
+  /** Asks, then forgets the console address at once. */
+  onForgetConsole?: () => void;
 }
 
 /** The console's address, kept sealed, and whether it runs in secure mode. */
-function ConsoleFields({ view, draft, revision, onChange }: FieldsProps) {
+function ConsoleFields({
+  view,
+  draft,
+  revision,
+  onChange,
+  onForgetConsole,
+}: FieldsProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
-  const isKept = view.has_config_server && !draft.isConsoleForgotten;
   return (
     <>
       <h3 className="easytier_subtitle">{t("ui.overlay.console_title")}</h3>
       <KeptSecretRow
         key={revision}
         label={t("ui.overlay.config_server_label")}
-        isKept={isKept}
+        isKept={view.has_config_server}
         value={draft.configServer}
         onChange={(value) => {
-          onChange({ configServer: value, isConsoleForgotten: false });
+          onChange({ configServer: value });
         }}
         placeholder={t("ui.overlay.config_server_placeholder")}
-        onForget={() => {
-          onChange({ configServer: "", isConsoleForgotten: true });
-        }}
+        onForget={onForgetConsole}
       />
       <p className="field_hint">{t("ui.overlay.config_server_hint")}</p>
       <ToggleSwitch
