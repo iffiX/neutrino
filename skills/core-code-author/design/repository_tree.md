@@ -39,7 +39,7 @@ transport/           The Go module of the channel: knock/, handshake/,
                      packages. Style: ../coding_style/go.md.
 third_party/         Third-party code Neutrino changes or builds into, one
                      folder per project, a platform's own part in a folder
-                     of that platform's name. Design: third_party/README.md.
+                     of that platform's name. Design: third_party/rule.md.
   cc_switch_headless/
                      Neutrino's driver of the desktop cc-switch, in Rust:
                      headless.rs, its tests and main.rs, which the build
