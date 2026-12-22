@@ -49,6 +49,9 @@ TAILSCALE_SUPERVISED_NAME = TAILSCALE
 # vendor's /var/lib/tailscale and /var/run/tailscale.
 TAILSCALE_STATE_DIR = UTILS_STATE_ROOT / "tailscale"
 TAILSCALE_STATE_FILE_NAME = "tailscaled.state"
+# The variable naming the folder of the daemon's log files and log id,
+# else /var/lib/tailscale or ProgramData\Tailscale, the vendor's own.
+TAILSCALE_LOGS_DIR_VARIABLE = "TS_LOGS_DIR"
 TAILSCALE_SOCKET_NAME = "tailscaled.sock"
 # The file a join hands its key over in, read by ``tailscale up`` and
 # deleted after it, so the key never stands in a command line.

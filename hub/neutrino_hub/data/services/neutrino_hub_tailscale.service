@@ -10,7 +10,9 @@ Type=notify
 User=root
 # The daemon the package carries, with its state, its socket and its device
 # under the hub's own names, apart from the vendor's tailscaled. Logs go to
-# the journal with the rest of the box's.
+# the journal with the rest of the box's; the daemon's log id and upload
+# buffer stay in its state folder.
+Environment=TS_LOGS_DIR=/var/lib/neutrino/hub/tailscale
 ExecStartPre=/bin/mkdir -p /run/neutrino/hub /var/lib/neutrino/hub/tailscale
 ExecStart=/opt/neutrino/hub/bin/tailscaled --state=/var/lib/neutrino/hub/tailscale/tailscaled.state --statedir=/var/lib/neutrino/hub/tailscale --socket=/run/neutrino/hub/tailscaled.sock --tun=tailscale0 --port=41641
 ExecStopPost=/opt/neutrino/hub/bin/tailscaled --cleanup --state=/var/lib/neutrino/hub/tailscale/tailscaled.state --socket=/run/neutrino/hub/tailscaled.sock --tun=tailscale0

@@ -1,13 +1,14 @@
 """How the hub's one service runs its own tailscaled outside Linux.
 
-The daemon's start line, with its state under the state root, its socket or
-named pipe, its device and its peer port.
+The daemon's start line, with its state and its logs under the state root,
+its socket or named pipe, its device and its peer port.
 """
 
 from neutrino_hub.modules.tailscale.constants import (
     TAILSCALE_DAEMON_PATH,
     TAILSCALE_DARWIN_DEVICE,
     TAILSCALE_DEVICE_NAME,
+    TAILSCALE_LOGS_DIR_VARIABLE,
     TAILSCALE_PEER_PORT,
     TAILSCALE_STATE_DIR,
     TAILSCALE_STATE_FILE_NAME,
@@ -42,6 +43,7 @@ def child_start_lines() -> dict:
                 f"--tun={device}",
                 f"--port={TAILSCALE_PEER_PORT}",
             ],
+            env={TAILSCALE_LOGS_DIR_VARIABLE: str(TAILSCALE_STATE_DIR)},
             log_name=TAILSCALE_CONSOLE_LOG_NAME,
         )
     }

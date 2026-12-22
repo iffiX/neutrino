@@ -32,4 +32,5 @@ def test_tailscaled_runs_on_the_hubs_own_state_socket_and_device(
         f"--tun={device}",
         "--port=41641",
     ]
+    assert line.env == {"TS_LOGS_DIR": str(Path("/state/tailscale"))}
     assert line.log_name == "tailscaled"
