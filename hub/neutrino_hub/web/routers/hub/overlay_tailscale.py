@@ -196,6 +196,7 @@ async def set_client_secret(
     config = read_tailscale()
     config.set_client_secret(request.client_secret.strip())
     write_tailscale(config)
+    JOIN_RECORD.set()
     await _converge(runtime)
     return read_status(runtime)
 

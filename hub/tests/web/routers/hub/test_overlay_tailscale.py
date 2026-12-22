@@ -178,6 +178,20 @@ def test_a_wrong_secret_reads_as_oauth_refused(api):
     assert view["state"] == "oauth_refused"
 
 
+def test_forgetting_a_refused_secret_clears_the_refusal(api):
+    client, *_ = api
+    client.post(
+        "/api/hub/overlay/tailscale/oauth/set", json=oauth(client_secret="wrong")
+    )
+
+    view = client.post(
+        "/api/hub/overlay/tailscale/client_secret/set", json={"client_secret": ""}
+    ).json()
+
+    assert view["state"] == "not_configured"
+    assert view["last_error"] == ""
+
+
 def test_a_new_secret_alone_keeps_the_hubs_device(api):
     client, _, daemon, fake = api
     client.post("/api/hub/overlay/tailscale/oauth/set", json=oauth())
