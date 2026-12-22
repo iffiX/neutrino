@@ -264,6 +264,7 @@ def test_the_package_root_carries_the_signed_bundle_and_the_link(monkeypatch, tm
             "go_notices.txt",
             "meslolgs_nf.txt",
             "rustdesk.txt",
+            "tailscale.txt",
             "xterm.txt",
         ]
     )
@@ -284,7 +285,7 @@ def test_the_package_root_carries_the_signed_bundle_and_the_link(monkeypatch, tm
         path.name for path in (tmp_path / "root/Library/LaunchDaemons").iterdir()
     )
     assert daemons == sorted(
-        [f"{daemon['label']}.plist" for daemon in build_client_macos.NETBIRD_DAEMONS]
+        [f"{daemon['label']}.plist" for daemon in build_client_macos.ENGINE_DAEMONS]
         + ["com.neutrino.client.easytier.plist"]
     )
 
@@ -419,7 +420,7 @@ def test_the_install_scripts_unload_then_make_the_directories_and_load(tmp_path)
 def test_each_daemon_writes_into_the_clients_log_directory(tmp_path):
     easytier = daemon(tmp_path, "com.neutrino.client.easytier")
 
-    for added in build_client_macos.NETBIRD_DAEMONS:
+    for added in build_client_macos.ENGINE_DAEMONS:
         job = daemon(tmp_path, added["label"])
         assert job["StandardOutPath"].startswith("/Library/Logs/Neutrino/client/")
     assert easytier["StandardOutPath"] == "/Library/Logs/Neutrino/client/easytier.log"
@@ -465,6 +466,7 @@ def test_the_licences_travel_inside_the_bundle(tmp_path):
             "go_notices.txt",
             "meslolgs_nf.txt",
             "rustdesk.txt",
+            "tailscale.txt",
             "xterm.txt",
         ]
     )

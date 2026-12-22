@@ -24,6 +24,7 @@ from neutrino_client.constants import (
     CLIENT_EASYTIER_SERVICE_WINDOWS,
 )
 from neutrino_client.control.easytier_socket import EasytierSocketServer
+from neutrino_client.tailscale.service import ClientTailscaleRoot
 from neutrino_client.core.easytier_daemon import EasytierDaemon
 from neutrino_client.core.easytier_supervisor import EasytierCoreSupervisor
 from neutrino_client.exceptions import PlatformUnsupportedError
@@ -108,6 +109,11 @@ def start_daemon(platform, state_dir: str, log) -> dict:
         log=log,
         watch_process=platform.watch_process,
         switch_netbird=platform.switch_netbird_service,
+        tailscale=(
+            ClientTailscaleRoot(platform=platform, state_dir=state_dir, log=log)
+            if bundled_path("tailscale")
+            else None
+        ),
     )
     holder["daemon"] = daemon
     server = EasytierSocketServer(

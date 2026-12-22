@@ -26,6 +26,7 @@ FRAME_PONG = "pong"
 FRAME_SERVICE = "service"
 FRAME_PERSIST = "persist"
 FRAME_STOP_SESSION = "stop_session"
+FRAME_OVERLAY_KEY = "overlay_key"
 FRAME_REPLY = "reply"
 
 RECORD_OPEN = 1

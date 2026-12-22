@@ -1,7 +1,7 @@
 """Where the binaries the client carries are installed.
 
-The packages put cc-switch, the RustDesk viewer, the EasyTier CLIs and
-NetBird beside the client: under
+The packages put cc-switch, the RustDesk viewer, the EasyTier CLIs, NetBird
+and Tailscale beside the client: under
 ``/opt/neutrino/client`` on Linux,
 next to the package on Windows, under the app bundle's
 ``Contents/Resources`` on macOS. A checkout carries none of them, and
@@ -19,6 +19,7 @@ from neutrino_client.constants import (
     CLIENT_INSTALL_PREFIX_LINUX,
 )
 from neutrino_client.netbird.constants import NETBIRD_BUNDLED_PATHS
+from neutrino_client.tailscale.constants import TAILSCALE_BUNDLED_PATHS
 
 _PACKAGE_DIR = pathlib.Path(__file__).resolve().parent
 
@@ -40,7 +41,7 @@ def bundled_path(binary: str) -> str:
 
     Args:
         binary: ``cc-switch-headless``, ``rustdesk``, ``easytier-core``,
-            ``easytier-cli`` or ``netbird``.
+            ``easytier-cli``, ``netbird``, ``tailscale`` or ``tailscaled``.
 
     Returns:
         The path when the binary is on the machine, empty otherwise.
@@ -54,7 +55,11 @@ def bundled_path(binary: str) -> str:
     else:
         system, paths = "linux", CLIENT_BUNDLED_PATHS_LINUX
         root = pathlib.Path(CLIENT_INSTALL_PREFIX_LINUX)
-    relative = paths.get(binary, "") or NETBIRD_BUNDLED_PATHS[system].get(binary, "")
+    relative = (
+        paths.get(binary, "")
+        or NETBIRD_BUNDLED_PATHS[system].get(binary, "")
+        or TAILSCALE_BUNDLED_PATHS[system].get(binary, "")
+    )
     if not relative:
         return ""
     candidate = root / relative

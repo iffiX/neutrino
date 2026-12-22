@@ -80,6 +80,7 @@ from neutrino_client.exceptions import (
     GatewayRefusedDetail,
     GatewayUnreachable,
     GatewayUntrusted,
+    OverlayControlError,
     PlatformUnsupportedError,
 )
 from neutrino_client.platforms.detect import detect_platform, platform_tuple
@@ -392,6 +393,7 @@ class ClientResident:
             keep_choice=self._overlay_keep,
             drivers=overlay_drivers,
             local_networks=self.platform.local_networks,
+            ask_key=self._overlay_key,
         )
         # One session per binding, by binding id, in the order joined.
         self._sessions: dict = {}
@@ -2565,6 +2567,23 @@ class ClientResident:
                 }
             )
         return rows
+
+    def _overlay_key(self, hub_id: str, provider: str) -> str:
+        """A key one hub makes for this client to join its network.
+
+        Raises:
+            OverlayControlError: The hub's refusal with its code, or
+                ``overlay_key_failed`` when the hub is not connected.
+        """
+        session = self._find_session(hub_id)
+        if session is None:
+            raise OverlayControlError("overlay_key_failed", {"provider": provider})
+        try:
+            return session.ask_overlay_key(provider)
+        except GatewayRefusedDetail as error:
+            raise OverlayControlError(error.code, dict(error.params))
+        except GatewayUnreachable:
+            raise OverlayControlError("overlay_key_failed", {"provider": provider})
 
     def _overlay_press(self, hub_id: str, press) -> dict:
         """Hand one press on a hub's virtual network to the memberships."""

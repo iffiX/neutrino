@@ -133,6 +133,7 @@ CLIENT_PATH_RANKS = {
     "direct": 2,
     "netbird": 3,
     "easytier": 3,
+    "tailscale": 3,
     "frps": 4,
     "sakurafrp": 4,
     "openfrp": 4,
@@ -144,9 +145,13 @@ CLIENT_PATH_RANKS = {
 # the hub's state names as ``<path>_url``.
 CLIENT_SERVER_PATHS = ("ssh_relay", "frps", "sakurafrp", "openfrp", "chmlfrp")
 # The paths of a hub's virtual networks.
-CLIENT_OVERLAY_PATHS = ("netbird", "easytier")
+CLIENT_OVERLAY_PATHS = ("netbird", "easytier", "tailscale")
 # Each virtual network's engine by the name a sentence gives it.
-CLIENT_OVERLAY_TITLES = {"netbird": "NetBird", "easytier": "EasyTier"}
+CLIENT_OVERLAY_TITLES = {
+    "netbird": "NetBird",
+    "easytier": "EasyTier",
+    "tailscale": "Tailscale",
+}
 # A path's result in a round, best first, as the transport's round_paths
 # names each candidate's.
 CLIENT_ROUND_RESULTS = ("won", "closed", "refused", "no_answer")

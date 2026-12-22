@@ -915,6 +915,34 @@ class ClientHubSession:
         """
         return self._ask(protocol.FRAME_SERVICE, {"id": entry_id}, timeout_s)
 
+    def ask_overlay_key(
+        self, provider: str, timeout_s: float = CLIENT_STREAM_TIMEOUT_S
+    ) -> str:
+        """Send an ``overlay_key`` frame and take the key the hub made.
+
+        Args:
+            provider: The overlay, ``tailscale``.
+            timeout_s: How long to wait for the reply.
+
+        Returns:
+            The key.
+
+        Raises:
+            GatewayRefusedDetail: When the hub replied with a code, or with
+                no key.
+            GatewayUnreachable: When the hub is not connected, its session
+                ends, or no reply arrives in time.
+        """
+        params = self._ask(
+            protocol.FRAME_OVERLAY_KEY, {"provider": provider}, timeout_s
+        )
+        key = str(params.get("auth_key", "") or "")
+        if not key:
+            raise GatewayRefusedDetail(
+                code="overlay_unknown", params={"provider": provider}
+            )
+        return key
+
     def ask_panel_service(self, timeout_s: float = CLIENT_STREAM_TIMEOUT_S) -> dict:
         """Send a ``service`` frame for the hub's own panel and take the reply.
 

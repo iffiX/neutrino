@@ -22,6 +22,7 @@ import pytest
 import build_client_windows
 from shared import nuitka_build
 import netbird_payload
+import tailscale_payload
 import payload
 from shared import wix_build
 
@@ -95,7 +96,7 @@ def test_every_service_stop_is_waited_for_before_the_files_are_written(source):
     ]
 
     assert {element.get("Name") for element in stops} == DAEMON_SERVICES | set(
-        netbird_payload.WINDOWS_SERVICES
+        netbird_payload.WINDOWS_SERVICES + tailscale_payload.WINDOWS_SERVICES
     )
     for element in stops:
         assert element.get("Wait") == "yes", element.get("Name")
@@ -103,7 +104,7 @@ def test_every_service_stop_is_waited_for_before_the_files_are_written(source):
 
 def test_the_installer_registers_the_daemons_and_no_other_service(source):
     assert set(services(source)) == DAEMON_SERVICES | set(
-        netbird_payload.WINDOWS_SERVICES
+        netbird_payload.WINDOWS_SERVICES + tailscale_payload.WINDOWS_SERVICES
     )
     for element in services(source).values():
         assert element.get("Account") == "LocalSystem"
@@ -120,8 +121,8 @@ def test_every_daemon_starts_with_windows_and_goes_with_the_client(source):
         assert controls(source)[name].get("Remove") == "uninstall"
 
 
-def test_the_netbird_service_starts_on_demand_and_goes_with_the_client(source):
-    for name in netbird_payload.WINDOWS_SERVICES:
+def test_the_engine_services_start_on_demand_and_go_with_the_client(source):
+    for name in netbird_payload.WINDOWS_SERVICES + tailscale_payload.WINDOWS_SERVICES:
         assert services(source)[name].get("Start") == "demand"
         assert controls(source)[name].get("Start") is None
         assert controls(source)[name].get("Stop") == "both"
@@ -204,6 +205,7 @@ def test_the_daemon_binaries_are_service_components_and_not_files_of_the_glob(
     netbird_excluded = [
         str(path).replace("\\", "/")
         for path in netbird_payload.windows_excluded(Path("C:\\build\\payload"))
+        + tailscale_payload.windows_excluded(Path("C:\\build\\payload"))
     ]
     assert [name.replace("\\", "/") for name in excluded] == netbird_excluded + [
         "C:/build/payload/nclient.exe"
@@ -592,6 +594,7 @@ def test_the_licences_travel_beside_the_payload(tmp_path):
             "meslolgs_nf.txt",
             "packet_stub.txt",
             "rustdesk.txt",
+            "tailscale.txt",
             "tun2socks.txt",
             "wintun.txt",
             "xterm.txt",

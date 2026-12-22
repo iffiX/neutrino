@@ -660,6 +660,56 @@ class ClientPlatform:
                 detail = (result.stderr or result.stdout or "").strip()[-200:]
                 raise OSError(f"{' '.join(command)}: {detail}")
 
+    def tailscale_socket_address(self) -> str:
+        """Where the client's tailscaled answers, as ``--socket`` names it.
+
+        Returns:
+            A socket path, or a pipe name on Windows.
+
+        Raises:
+            PlatformUnsupportedError: Where the client carries no Tailscale.
+        """
+        raise PlatformUnsupportedError("no Tailscale here")
+
+    def tailscale_service_commands(self, is_on: bool) -> list:
+        """How the client's Tailscale service is started, or stopped and kept from starting.
+
+        Args:
+            is_on: Start it; False stops it.
+
+        Returns:
+            Argument vectors, run in order; a start fails when its last one
+            does.
+
+        Raises:
+            PlatformUnsupportedError: Where the client carries no Tailscale.
+        """
+        raise PlatformUnsupportedError("no Tailscale here")
+
+    def switch_tailscale_service(self, is_on: bool) -> None:
+        """Start the client's Tailscale service, or stop it; run as root.
+
+        Args:
+            is_on: Start it; False stops it.
+
+        Raises:
+            OSError: When a command cannot run or fails.
+            PlatformUnsupportedError: Where the client carries no Tailscale.
+        """
+        commands = self.tailscale_service_commands(is_on)
+        for command in commands:
+            try:
+                result = run_quietly(
+                    command,
+                    timeout_s=CLIENT_NETBIRD_SERVICE_TIMEOUT_S,
+                    encoding="utf-8",
+                )
+            except subprocess.SubprocessError as error:
+                raise OSError(f"{command[0]}: {error}") from error
+            if result.returncode != 0 and is_on and command is commands[-1]:
+                detail = (result.stderr or result.stdout or "").strip()[-200:]
+                raise OSError(f"{' '.join(command)}: {detail}")
+
     def secure_easytier_state_dir(self, path: str) -> None:
         """Make the daemon's state directory, readable by its owner alone.
 

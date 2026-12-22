@@ -1,0 +1,178 @@
+"""The client's tailscaled as root: the service, the node and the prefs."""
+
+import os
+import subprocess
+
+from neutrino_client.tailscale.service import ClientTailscaleRoot, parse_status
+
+STATUS_RUNNING = (
+    '{"BackendState": "Running", "TailscaleIPs": ["100.88.21.7"],'
+    ' "CurrentTailnet": {"MagicDNSSuffix": "tail1234.ts.net"},'
+    ' "Peer": {"k": {"TailscaleIPs": ["100.101.102.103"],'
+    ' "DNSName": "hub.tail1234.ts.net.", "Online": true}}}'
+)
+STATUS_LOGGED_OUT = '{"BackendState": "NeedsLogin", "TailscaleIPs": []}'
+KEY = "tskey-auth-kFake11CNTRL-fakefake"  # scan: allow
+
+
+class FakePlatform:
+    def __init__(self, os_name="linux"):
+        self.os_name = os_name
+        self.switches = []
+
+    def switch_tailscale_service(self, is_on: bool) -> None:
+        self.switches.append(is_on)
+
+
+class FakeCli:
+    """``tailscale``'s answers by its first word, and what it was given."""
+
+    def __init__(self, status: str, up_code: int = 0, up_words: str = ""):
+        self.status = status
+        self.up_code = up_code
+        self.up_words = up_words
+        self.ran = []
+
+    def __call__(self, words, timeout_s):
+        key_file = next(
+            (word.split("file:", 1)[1] for word in words if "auth-key=file:" in word),
+            "",
+        )
+        key = open(key_file).read() if key_file else ""
+        self.ran.append((list(words), key))
+        if words[0] == "status":
+            return subprocess.CompletedProcess(words, 0, self.status, "")
+        if words[0] == "up":
+            return subprocess.CompletedProcess(words, self.up_code, "", self.up_words)
+        return subprocess.CompletedProcess(words, 0, "", "")
+
+
+def root_over(tmp_path, cli, os_name="linux"):
+    platform = FakePlatform(os_name)
+    root = ClientTailscaleRoot(
+        platform=platform,
+        state_dir=str(tmp_path),
+        log=lambda line: None,
+        run=cli,
+        sleep=lambda seconds: None,
+    )
+    return root, platform
+
+
+def request(**changes) -> dict:
+    return {
+        "tailnet": "tail1234.ts.net",
+        "hostname": "laptop",
+        "auth_key": "",
+        **changes,
+    }
+
+
+def test_a_logged_out_daemon_without_a_key_asks_for_one(tmp_path):
+    cli = FakeCli(STATUS_LOGGED_OUT)
+    root, platform = root_over(tmp_path, cli)
+
+    assert root.on(request()) == {"code": "overlay_key_needed", "params": {}}
+    assert platform.switches == [True]
+    assert root.is_in_use
+
+
+def test_a_key_reaches_up_in_a_file_deleted_after_it(tmp_path):
+    cli = FakeCli(STATUS_LOGGED_OUT)
+    root, _ = root_over(tmp_path, cli)
+
+    assert root.on(request(auth_key=KEY)) is None
+
+    words, key = cli.ran[-1]
+    assert words[0] == "up"
+    assert key == KEY
+    assert not any(KEY in word for word in words)
+    assert not os.path.exists(tmp_path / "tailscale_join_key")
+    assert "--netfilter-mode=off" in words
+    assert "--accept-dns=false" in words
+    assert "--hostname=laptop" in words
+
+
+def test_a_node_of_the_same_tailnet_comes_up_without_a_key(tmp_path):
+    cli = FakeCli(STATUS_RUNNING)
+    root, _ = root_over(tmp_path, cli)
+
+    assert root.on(request(auth_key=KEY)) is None
+
+    words, key = cli.ran[-1]
+    assert key == ""
+    assert not any("auth-key" in word for word in words)
+
+
+def test_a_node_of_another_tailnet_is_logged_out_first(tmp_path):
+    cli = FakeCli(STATUS_RUNNING)
+    root, _ = root_over(tmp_path, cli)
+
+    assert root.on(request(tailnet="tail9999.ts.net")) == {
+        "code": "overlay_key_needed",
+        "params": {},
+    }
+    assert [words[0] for words, _ in cli.ran] == ["status", "logout"]
+
+
+def test_a_spent_key_is_key_refused_without_the_key_in_its_words(tmp_path):
+    cli = FakeCli(
+        STATUS_LOGGED_OUT, up_code=1, up_words=f"backend error: invalid key {KEY}"
+    )
+    root, _ = root_over(tmp_path, cli)
+
+    refusal = root.on(request(auth_key=KEY))
+
+    assert refusal["code"] == "overlay_key_refused"
+    assert KEY not in refusal["params"]["detail"]
+
+
+def test_off_brings_it_down_and_stops_the_service(tmp_path):
+    cli = FakeCli(STATUS_RUNNING)
+    root, platform = root_over(tmp_path, cli)
+    root.on(request())
+
+    root.off({})
+
+    assert cli.ran[-1][0] == ["down"]
+    assert platform.switches == [True, False]
+    assert not root.is_in_use
+
+
+def test_windows_keeps_the_daemon_running_with_nobody_signed_in(tmp_path):
+    root, _ = root_over(tmp_path, FakeCli(STATUS_RUNNING), os_name="windows")
+
+    flags = root.up_flags("laptop")
+
+    assert "--unattended" in flags
+    assert "--netfilter-mode=off" not in flags
+
+
+def test_the_status_carries_no_more_than_the_driver_reads():
+    assert parse_status(STATUS_RUNNING) == {
+        "backend_state": "Running",
+        "tailnet": "tail1234.ts.net",
+        "address": "100.88.21.7",
+        "peers": [
+            {
+                "address": "100.101.102.103",
+                "fqdn": "hub.tail1234.ts.net",
+                "is_online": True,
+            }
+        ],
+    }
+    assert parse_status("failed to connect") is None
+
+
+def test_a_daemon_that_does_not_answer_reads_as_none(tmp_path):
+    def down(words, timeout_s):
+        return subprocess.CompletedProcess(
+            words,
+            1,
+            "",
+            "failed to connect to local tailscaled; it doesn't appear to be running",
+        )
+
+    root, _ = root_over(tmp_path, down)
+
+    assert root.status() == {"tailscale": None}

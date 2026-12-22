@@ -249,6 +249,7 @@ def test_the_deb_carries_the_licences_of_everything_in_it(deb):
             "gobject_introspection.txt",
             "meslolgs_nf.txt",
             "rustdesk.txt",
+            "tailscale.txt",
             "xterm.txt",
         ]
     )

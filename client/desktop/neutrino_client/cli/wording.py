@@ -96,6 +96,16 @@ CLIENT_CODE_WORDS = {
         ),
         "overlay_join_failed": "joining the virtual network failed: {detail}",
         "overlay_leave_failed": "leaving the virtual network failed: {detail}",
+        "overlay_key_failed": (
+            "the hub gave no key to join {provider}; connect to the hub another "
+            "way and try again"
+        ),
+        "overlay_key_refused": "Tailscale refused the key: {detail}",
+        "overlay_unknown": "this hub runs no {provider} that makes keys",
+        "tailscale_oauth_refused": "Tailscale refused the hub's OAuth client: {detail}",
+        "tailscale_tag_refused": "the hub's OAuth client may not give its tag: {detail}",
+        "tailscale_unreachable": "the hub could not reach Tailscale: {detail}",
+        "tailscale_not_configured": "the hub stores no Tailscale OAuth client",
         "overlay_network_invalid": (
             "the hub named a virtual network this client cannot use"
         ),
@@ -342,6 +352,13 @@ CLIENT_CODE_WORDS = {
         "overlay_other_network": "本机已在另一个虚拟网里；先离开它再加入 {network}",
         "overlay_join_failed": "加入虚拟网失败：{detail}",
         "overlay_leave_failed": "离开虚拟网失败：{detail}",
+        "overlay_key_failed": "中枢没有给出加入 {provider} 的 key；先用别的方式连上中枢再试",
+        "overlay_key_refused": "Tailscale 拒绝了这个 key：{detail}",
+        "overlay_unknown": "这台中枢没有运行能生成 key 的 {provider}",
+        "tailscale_oauth_refused": "Tailscale 拒绝了中枢的 OAuth 客户端：{detail}",
+        "tailscale_tag_refused": "中枢的 OAuth 客户端不能分配它的标签：{detail}",
+        "tailscale_unreachable": "中枢连不上 Tailscale：{detail}",
+        "tailscale_not_configured": "中枢没有存 Tailscale OAuth 客户端",
         "overlay_network_invalid": "非法虚拟网名称：中枢给出的名称本客户端不能使用",
         "overlay_peer_invalid": "非法引导节点：中枢给出的地址本客户端连不上",
         "overlay_secret_missing": "虚拟网的密钥没有送到；请再试一次",

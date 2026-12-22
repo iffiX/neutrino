@@ -1,0 +1,15 @@
+[Unit]
+Description=Tailscale daemon of the Neutrino Client
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+ExecStartPre=/bin/mkdir -p /run/neutrino/client /var/lib/neutrino/client/tailscale
+ExecStart=/opt/neutrino/client/tailscale/tailscaled --statedir=/var/lib/neutrino/client/tailscale --socket=/run/neutrino/client/tailscaled.sock --tun=tsclient0 --port=41642
+ExecStopPost=/opt/neutrino/client/tailscale/tailscaled --cleanup --statedir=/var/lib/neutrino/client/tailscale --socket=/run/neutrino/client/tailscaled.sock --tun=tsclient0
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

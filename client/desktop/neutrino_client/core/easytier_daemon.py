@@ -17,6 +17,9 @@ One request is one JSON object with a ``verb``:
     {"verb": "leave_console"}
     {"verb": "netbird_on"}
     {"verb": "netbird_off"}
+    {"verb": "tailscale_on", "tailnet", "hostname", "auth_key"}
+    {"verb": "tailscale_off"}
+    {"verb": "tailscale_status"}
     {"verb": "status"}
 
 Every accepted request is answered with the status, ``{"networks",
@@ -27,7 +30,12 @@ ever carries a secret or a console's address.
 The daemon also runs the client's NetBird service while NetBird is in use:
 ``netbird_on`` keeps the file ``netbird_in_use`` and starts the service,
 ``netbird_off`` removes the file and stops it, and a start of the daemon
-starts or stops the service as the file says.
+starts or stops the service as the file says. It runs the client's Tailscale
+the same way, with the file ``tailscale_in_use``, and runs every
+``tailscale`` command that changes the daemon's prefs, which tailscaled takes
+from root alone (:mod:`neutrino_client.tailscale.service`); ``tailscale_on``
+is answered with the status or a refusal, ``tailscale_status`` with
+``{"tailscale"}``, and neither ever carries a key.
 
 The daemon also keeps which account's client holds the machine, through
 ``hold`` and ``holder`` (:mod:`neutrino_client.core.client_hold`).
@@ -49,6 +57,7 @@ from neutrino_client.constants import (
     CLIENT_EASYTIER_RPC_PORTAL,
 )
 from neutrino_client.core import files
+from neutrino_client.exceptions import PlatformUnsupportedError
 from neutrino_client.core.client_hold import VERB_HOLD, VERB_HOLDER, ClientHold
 from neutrino_client.netbird.constants import CLIENT_NETBIRD_IN_USE_FILE_NAME
 from neutrino_client.core.easytier_config import (
@@ -66,6 +75,9 @@ VERB_LEAVE_CONSOLE = "leave_console"
 VERB_STATUS = "status"
 VERB_NETBIRD_ON = "netbird_on"
 VERB_NETBIRD_OFF = "netbird_off"
+VERB_TAILSCALE_ON = "tailscale_on"
+VERB_TAILSCALE_OFF = "tailscale_off"
+VERB_TAILSCALE_STATUS = "tailscale_status"
 # The core's own environment variables; every one the daemon inherited is
 # dropped, so only its arguments configure the core.
 CORE_ENV_PREFIX = "ET_"
@@ -109,6 +121,7 @@ class EasytierDaemon:
         log=print,
         watch_process=None,
         switch_netbird=None,
+        tailscale=None,
     ):
         """
         Args:
@@ -126,12 +139,19 @@ class EasytierDaemon:
             switch_netbird: ``switch_netbird(is_on)`` starts the client's
                 NetBird service, or stops it, raising OSError when a start
                 fails; None runs nothing.
+            tailscale: The client's tailscaled as root, a
+                :class:`neutrino_client.tailscale.service.ClientTailscaleRoot`;
+                None answers its verbs with ``bundle_missing``.
         """
         self._state_dir = state_dir
         self._networks_dir = os.path.join(state_dir, CLIENT_EASYTIER_NETWORKS_DIR_NAME)
         self._console_path = os.path.join(state_dir, CLIENT_EASYTIER_CONSOLE_FILE_NAME)
         self._netbird_path = os.path.join(state_dir, CLIENT_NETBIRD_IN_USE_FILE_NAME)
         self._switch_netbird = switch_netbird
+        self._tailscale = tailscale
+        # Tailscale's steps take up to a minute, so they hold a lock of their
+        # own and every other request goes on meanwhile.
+        self._tailscale_lock = threading.Lock()
         self._core_path = core_path
         self._supervisor = supervisor
         self._log = log
@@ -163,6 +183,11 @@ class EasytierDaemon:
             self._switch(is_netbird_on)
         except OSError as error:
             self._log(f"could not start NetBird: {error}")
+        if self._tailscale is not None:
+            try:
+                self._tailscale.restore()
+            except (OSError, PlatformUnsupportedError) as error:
+                self._log(f"could not start Tailscale: {error}")
 
     def networks(self) -> list:
         """The manual networks configured, by name.
@@ -268,6 +293,8 @@ class EasytierDaemon:
         verb = request.get("verb")
         if verb in (VERB_HOLD, VERB_HOLDER):
             return self._hold.handle(verb, peer)
+        if verb in (VERB_TAILSCALE_ON, VERB_TAILSCALE_OFF, VERB_TAILSCALE_STATUS):
+            return self._handle_tailscale(verb, request)
         handlers = {
             VERB_JOIN: self._join,
             VERB_JOIN_CONSOLE: self._join_console,
@@ -292,6 +319,25 @@ class EasytierDaemon:
             if refusal is not None:
                 return refusal
             return self.status()
+
+    def _handle_tailscale(self, verb: str, request: dict) -> dict:
+        """Answer one of Tailscale's verbs, under Tailscale's own lock."""
+        if self._tailscale is None:
+            return _refusal("bundle_missing", {"binary": "tailscale"})
+        with self._tailscale_lock:
+            try:
+                if verb == VERB_TAILSCALE_STATUS:
+                    return self._tailscale.status()
+                if verb == VERB_TAILSCALE_ON:
+                    refusal = self._tailscale.on(request)
+                else:
+                    refusal = self._tailscale.off(request)
+            except (OSError, PlatformUnsupportedError) as error:
+                self._log(f"{verb}: {error}")
+                return _refusal("overlay_restart_failed", {"detail": str(error)[:200]})
+        if refusal is not None:
+            return refusal
+        return self.status()
 
     def _join(self, request: dict) -> "dict | None":
         name = _text(request, "network_name")

@@ -32,6 +32,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "packaging"))
 import netbird_payload  # noqa: E402
+import tailscale_payload  # noqa: E402
 import payload  # noqa: E402
 from shared import cc_switch_assets  # noqa: E402
 from shared import hub_assets  # noqa: E402
@@ -122,6 +123,7 @@ def stage_linux_binaries(tree: Path, architecture: str) -> None:
     _stage_cc_switch(prefix / CC_SWITCH_INSTALL_PATH, "linux", machine)
     _stage_rustdesk_host(prefix / RUSTDESK_INSTALL_DIR, machine)
     netbird_payload.stage_linux(prefix, machine)
+    tailscale_payload.stage_linux(prefix, machine)
     _stage_easytier(prefix / EASYTIER_INSTALL_DIR, "linux", machine)
 
 
@@ -146,6 +148,7 @@ def stage_windows_binaries(installed: Path, architecture: str) -> None:
     )
     rustdesk_assets.stage_windows_exe(installed / "bin", machine=machine)
     netbird_payload.stage_windows(installed, machine)
+    tailscale_payload.stage_windows(installed, machine)
     _stage_easytier(installed / "bin", "windows", machine)
     hub_assets.stage_program(
         installed / "bin",
@@ -173,6 +176,7 @@ def stage_darwin_binaries(app_contents: Path, architecture: str) -> None:
     _stage_cc_switch(resources / CC_SWITCH_INSTALL_PATH, "darwin", machine)
     rustdesk_assets.stage_darwin_app(resources / RUSTDESK_INSTALL_DIR, machine=machine)
     netbird_payload.stage_darwin(resources, machine)
+    tailscale_payload.stage_darwin(app_contents, machine)
     _stage_easytier(resources / EASYTIER_INSTALL_DIR, "darwin", machine)
 
 

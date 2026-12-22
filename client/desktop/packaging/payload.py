@@ -44,6 +44,7 @@ from shared.constants import (  # noqa: E402
 from constants import PACKAGING_GLIBC_FLOOR  # noqa: E402
 from gui_assets import stage_gui  # noqa: E402
 import netbird_payload  # noqa: E402
+import tailscale_payload  # noqa: E402
 
 CLIENT_ROOT = Path(__file__).resolve().parent.parent
 REPO_ROOT = CLIENT_ROOT.parent.parent
@@ -170,13 +171,17 @@ LINUX_GUI_BUILD_HEADERS = (
 # The licences of what the client packages carry, by the file name they have
 # in the repository's own ``licenses/``; ``go_notices.txt`` is the notice of
 # the Go modules compiled into the carried transport.
-CARRIED_LICENSES = netbird_payload.CARRIED_LICENSES + (
-    PACKAGING_CC_SWITCH_LICENSE,
-    "rustdesk.txt",
-    "easytier.txt",
-    "xterm.txt",
-    "meslolgs_nf.txt",
-    "go_notices.txt",
+CARRIED_LICENSES = (
+    netbird_payload.CARRIED_LICENSES
+    + tailscale_payload.CARRIED_LICENSES
+    + (
+        PACKAGING_CC_SWITCH_LICENSE,
+        "rustdesk.txt",
+        "easytier.txt",
+        "xterm.txt",
+        "meslolgs_nf.txt",
+        "go_notices.txt",
+    )
 )
 # The Windows installer also carries EasyTier's wintun.dll, under WireGuard's
 # prebuilt binaries licence, the stand-in packet.dll, which says what it is,
@@ -216,14 +221,17 @@ stop_residents() {
 # The unit the EasyTier daemon starts and stops while NetBird is in use, and
 # the daemon's own unit.
 NETBIRD_UNIT = netbird_payload.LINUX_UNIT
-DAEMON_UNITS = tuple(unit for unit in OVERLAY_UNITS if unit != NETBIRD_UNIT)
+TAILSCALE_UNIT = tailscale_payload.LINUX_UNIT
+DAEMON_UNITS = tuple(
+    unit for unit in OVERLAY_UNITS if unit not in (NETBIRD_UNIT, TAILSCALE_UNIT)
+)
 
 # What every format runs once the files are in place: NetBird's unit stopped
 # and kept from starting at boot, and the EasyTier daemon enabled and
 # restarted, which starts NetBird again when it is in use.
 OVERLAY_UNITS_START = f"""if [ -d /run/systemd/system ]; then
     systemctl daemon-reload || true
-    systemctl disable --now {NETBIRD_UNIT} >/dev/null 2>&1 || true
+    systemctl disable --now {NETBIRD_UNIT} {TAILSCALE_UNIT} >/dev/null 2>&1 || true
     systemctl enable {" ".join(DAEMON_UNITS)} >/dev/null 2>&1 || true
     for unit in {" ".join(DAEMON_UNITS)}; do
         systemctl restart "$unit" >/dev/null 2>&1 || true
@@ -233,11 +241,13 @@ fi
 
 # What every format runs before the package goes: NetBird taken off its
 # network first, then the daemons stopped and disabled.
-OVERLAY_UNITS_STOP = netbird_payload.LINUX_UNITS_STOP + (
-    f"""if [ -d /run/systemd/system ]; then
+OVERLAY_UNITS_STOP = (
+    netbird_payload.LINUX_UNITS_STOP
+    + tailscale_payload.LINUX_UNITS_STOP
+    + (f"""if [ -d /run/systemd/system ]; then
     systemctl disable --now {" ".join(OVERLAY_UNITS)} >/dev/null 2>&1 || true
 fi
-"""
+""")
 )
 
 # What both maintainer scripts run once the package's own files are gone.
@@ -374,6 +384,7 @@ def stage_client_tree(
 
     carried = {
         **netbird_payload.CARRIED_VERSIONS,
+        **tailscale_payload.CARRIED_VERSIONS,
         "easytier": bundled.EASYTIER_VERSION,
         "rustdesk": bundled.rustdesk_assets.RUSTDESK_VERSION,
         "cc-switch": PACKAGING_CC_SWITCH_UPSTREAM_VERSION,

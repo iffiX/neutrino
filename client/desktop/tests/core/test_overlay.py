@@ -1260,3 +1260,63 @@ def test_a_network_the_client_left_on_at_its_last_quit_is_not_running_here():
 
     assert running_here(subject, "h1") == {"netbird": False}
     assert running_here(subject, "h2") == {"netbird": False}
+
+
+# --- a driver that asks the hub for a key ---
+
+
+class KeyAskingDriver(FakeDriver):
+    """Tailscale's shape: a join takes a way to ask the hub for a key."""
+
+    is_key_asked = True
+
+    def __init__(self, provider, steps):
+        super().__init__(provider, steps)
+        self.keys = []
+
+    def join(self, material, hostname, ask_key=None):
+        self.keys.append(ask_key())
+        super().join(material, hostname)
+
+
+def test_a_join_that_needs_a_key_asks_the_hub_it_is_for():
+    steps = []
+    driver = KeyAskingDriver("tailscale", steps)
+    asked = []
+    subject = OverlayMemberships(
+        platform=None,
+        bindings_of=Hubs({"hub-a": [{"provider": "tailscale", "tailnet": "t.ts.net"}]}),
+        hostname="box",
+        log=discard,
+        drivers={"tailscale": driver},
+        start_thread=run_inline,
+        poll_s=0.01,
+        ask_key=lambda hub_id, provider: asked.append((hub_id, provider)) or "key-1",
+    )
+    subject.refresh_bindings()
+
+    subject.connect("hub-a")
+
+    assert asked == [("hub-a", "tailscale")]
+    assert driver.keys == ["key-1"]
+    assert subject.hub_row("hub-a")["state"] == "on"
+
+
+def test_with_nobody_to_ask_a_join_that_needs_a_key_is_off_with_its_code():
+    driver = KeyAskingDriver("tailscale", [])
+    subject = OverlayMemberships(
+        platform=None,
+        bindings_of=Hubs({"hub-a": [{"provider": "tailscale", "tailnet": "t.ts.net"}]}),
+        hostname="box",
+        log=discard,
+        drivers={"tailscale": driver},
+        start_thread=run_inline,
+        poll_s=0.01,
+    )
+    subject.refresh_bindings()
+
+    subject.connect("hub-a")
+
+    row = subject.hub_row("hub-a")
+    assert row["state"] == "off"
+    assert row["error"]["code"] == "overlay_key_failed"

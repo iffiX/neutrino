@@ -53,6 +53,10 @@ from neutrino_client.platforms.base import (
     ip_json_networks,
     run_quietly,
 )
+from neutrino_client.tailscale.constants import (
+    CLIENT_TAILSCALE_SERVICE_LINUX,
+    CLIENT_TAILSCALE_SOCKET_PATH_LINUX,
+)
 from neutrino_client.netbird.constants import (
     CLIENT_NETBIRD_SERVICE_LINUX,
     CLIENT_NETBIRD_SOCKET_PATH_LINUX,
@@ -493,6 +497,26 @@ class LinuxPlatform(ClientPlatform):
                 "--now",
                 "--no-block",
                 CLIENT_NETBIRD_SERVICE_LINUX,
+            ]
+        ]
+
+    def tailscale_socket_address(self) -> str:
+        """``/run/neutrino/client/tailscaled.sock``."""
+        return CLIENT_TAILSCALE_SOCKET_PATH_LINUX
+
+    def tailscale_service_commands(self, is_on: bool) -> list:
+        """``systemctl start``, or ``systemctl disable --now``, without waiting."""
+        if is_on:
+            return [
+                ["systemctl", "start", "--no-block", CLIENT_TAILSCALE_SERVICE_LINUX]
+            ]
+        return [
+            [
+                "systemctl",
+                "disable",
+                "--now",
+                "--no-block",
+                CLIENT_TAILSCALE_SERVICE_LINUX,
             ]
         ]
 

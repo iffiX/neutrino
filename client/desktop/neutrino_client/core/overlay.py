@@ -45,6 +45,8 @@ from neutrino_client.core.monotonic_wait import MonotonicEvent
 from neutrino_client.exceptions import OverlayControlError, PlatformUnsupportedError
 from neutrino_client.netbird.constants import NETBIRD_PROVIDER
 from neutrino_client.netbird.driver import OverlayNetbirdDriver
+from neutrino_client.tailscale.constants import TAILSCALE_PROVIDER
+from neutrino_client.tailscale.driver import OverlayTailscaleDriver
 
 # The two states of a hub's virtual network.
 OVERLAY_STATE_OFF = "off"
@@ -82,13 +84,16 @@ def is_console_material(material: dict) -> bool:
 
 
 def overlay_engines() -> dict:
-    """The driver classes beside EasyTier's: NetBird's.
+    """The driver classes beside EasyTier's: NetBird's and Tailscale's.
 
     Returns:
         ``{provider: class}``, each class with ``key``, ``network``,
         ``hub_network`` and ``hub_name``.
     """
-    return {NETBIRD_PROVIDER: OverlayNetbirdDriver}
+    return {
+        NETBIRD_PROVIDER: OverlayNetbirdDriver,
+        TAILSCALE_PROVIDER: OverlayTailscaleDriver,
+    }
 
 
 def overlay_key(material: dict) -> str:
@@ -161,6 +166,24 @@ def overlay_hub_host(material: dict, urls: list, network: str = "") -> str:
         if _is_inside(host, network):
             return host
     return engine.hub_name(material) if engine is not None else ""
+
+
+def is_material_held_here(material: dict, urls: list, networks: list) -> bool:
+    """Whether this machine is on the network one overlay object names.
+
+    Args:
+        material: The hub's overlay object.
+        urls: The addresses the binding holds, in the hub's order.
+        networks: This machine's networks.
+
+    Returns:
+        What the provider's driver says where it judges it itself, else
+        whether the hub's address on that network sits in one of them.
+    """
+    engine = overlay_engines().get(material["provider"])
+    if engine is not None and hasattr(engine, "is_held_here"):
+        return engine.is_held_here(material, networks)
+    return is_held_here(overlay_hub_host(material, urls), networks)
 
 
 def is_held_here(host: str, networks: list) -> bool:
@@ -505,6 +528,7 @@ class OverlayMemberships:
         start_thread=None,
         clock=None,
         local_networks=None,
+        ask_key=None,
         login_timeout_s: float = CLIENT_OVERLAY_LOGIN_TIMEOUT_S,
         poll_s: float = CLIENT_OVERLAY_CONNECT_POLL_S,
     ):
@@ -533,6 +557,10 @@ class OverlayMemberships:
             clock: Returns the monotonic time; None uses ``time.monotonic``.
             local_networks: Returns this machine's networks, as
                 ``a.b.c.d/n`` or IPv6 prefixes; None knows none.
+            ask_key: ``ask_key(hub_id, provider)`` returns a key the hub
+                made for this client to join its network, raising
+                OverlayControlError when the hub refuses or does not answer;
+                None asks nobody.
             login_timeout_s: How long the ``login`` stage may take; a
                 console that registered this machine and assigned no
                 network yet waits with no limit.
@@ -565,6 +593,7 @@ class OverlayMemberships:
                 "easytier": OverlayEasytierDriver(platform=platform),
             }
         )
+        self._ask_key = ask_key
         self._lock = threading.Lock()
         # Each joined hub's objects as last read, by hub id, preferred first.
         self._materials: dict = {}
@@ -906,7 +935,7 @@ class OverlayMemberships:
             hub_id: {
                 material["provider"]
                 for material in materials
-                if is_held_here(overlay_hub_host(material, urls), networks)
+                if is_material_held_here(material, urls, networks)
             }
             for hub_id, materials, urls in hubs
         }
@@ -1014,7 +1043,16 @@ class OverlayMemberships:
         deadline = started + self._login_timeout_s
         self._log(f"overlay: {network}: stage login started")
         try:
-            driver.join(material, self._hostname)
+            if getattr(driver, "is_key_asked", False):
+                driver.join(
+                    material,
+                    self._hostname,
+                    ask_key=functools.partial(
+                        self._ask_overlay_key, hub_id, material["provider"]
+                    ),
+                )
+            else:
+                driver.join(material, self._hostname)
         except (OverlayControlError, PlatformUnsupportedError) as error:
             self._log_end("login", network, started, error.code)
             self._settle_off(hub_id, count, _refusal(error))
@@ -1038,6 +1076,18 @@ class OverlayMemberships:
             cancel.wait(self._poll_s)
         self._log_end("login", network, started, "cancelled")
         return None
+
+    def _ask_overlay_key(self, hub_id: str, provider: str) -> str:
+        """A key the hub makes for this client to join its network.
+
+        Raises:
+            OverlayControlError: The hub's refusal, or ``overlay_key_failed``
+                when nobody asks.
+        """
+        if self._ask_key is None:
+            raise OverlayControlError("overlay_key_failed", {"provider": provider})
+        self._log(f"overlay: asking {hub_id} for a key")
+        return self._ask_key(hub_id, provider)
 
     def _note_waiting(self, hub_id: str, count: int) -> None:
         """Mark a connect as waiting for its console to assign a network."""

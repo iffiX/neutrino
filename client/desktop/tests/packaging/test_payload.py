@@ -123,6 +123,7 @@ def test_the_versions_of_what_the_package_carries_are_stamped_beside_it(tmp_path
     exec((staged / "_version.py").read_text(), stamped)
     assert stamped["CLIENT_CARRIED_VERSIONS"] == {
         **netbird_payload.CARRIED_VERSIONS,
+        "tailscale": "1.104.5",
         "easytier": bundled.EASYTIER_VERSION,
         "rustdesk": rustdesk_assets.RUSTDESK_VERSION,
         "cc-switch": constants.PACKAGING_CC_SWITCH_UPSTREAM_VERSION,
@@ -409,6 +410,7 @@ def test_the_licences_the_package_owes_are_staged(tmp_path):
             "gobject_introspection.txt",
             "meslolgs_nf.txt",
             "rustdesk.txt",
+            "tailscale.txt",
             "xterm.txt",
         ]
     )

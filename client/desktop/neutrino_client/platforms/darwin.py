@@ -42,6 +42,10 @@ from neutrino_client.constants import (
     CLIENT_UPDATE_OPEN_DARWIN,
 )
 from neutrino_client.exceptions import ClientUpdateError, ShareAttachError
+from neutrino_client.tailscale.constants import (
+    CLIENT_TAILSCALE_LAUNCHD_LABEL,
+    CLIENT_TAILSCALE_SOCKET_PATH_DARWIN,
+)
 from neutrino_client.netbird.constants import (
     CLIENT_NETBIRD_LAUNCHD_LABEL,
     CLIENT_NETBIRD_SOCKET_PATH_DARWIN,
@@ -554,6 +558,23 @@ class DarwinPlatform(ClientPlatform):
         target = "system/" + CLIENT_NETBIRD_LAUNCHD_LABEL
         if is_on:
             plist = f"{CLIENT_LAUNCHD_DAEMONS_DIR}/{CLIENT_NETBIRD_LAUNCHD_LABEL}.plist"
+            return [
+                ["launchctl", "bootstrap", "system", plist],
+                ["launchctl", "kickstart", target],
+            ]
+        return [["launchctl", "bootout", target]]
+
+    def tailscale_socket_address(self) -> str:
+        """``/var/run/neutrino/client/tailscaled.sock``."""
+        return CLIENT_TAILSCALE_SOCKET_PATH_DARWIN
+
+    def tailscale_service_commands(self, is_on: bool) -> list:
+        """The LaunchDaemon loaded and ``launchctl kickstart``, or ``launchctl bootout``."""
+        target = "system/" + CLIENT_TAILSCALE_LAUNCHD_LABEL
+        if is_on:
+            plist = (
+                f"{CLIENT_LAUNCHD_DAEMONS_DIR}/{CLIENT_TAILSCALE_LAUNCHD_LABEL}.plist"
+            )
             return [
                 ["launchctl", "bootstrap", "system", plist],
                 ["launchctl", "kickstart", target],

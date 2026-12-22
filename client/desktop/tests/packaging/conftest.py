@@ -36,19 +36,18 @@ GO_TARGETS = (
 
 @pytest.fixture(autouse=True)
 def go_programs(tmp_path, monkeypatch):
-    """The transport the release built for every target, under a temporary dist/go."""
+    """The transport and tailscaled the release built for every target, under a
+    temporary dist/go."""
     import payload
 
     root = tmp_path / "dist" / "go"
     for target in GO_TARGETS:
-        name = (
-            "neutrino_transport.exe"
-            if target.startswith("windows")
-            else ("neutrino_transport")
-        )
-        program = root / target / name
-        program.parent.mkdir(parents=True)
-        program.write_bytes(b"transport for " + target.encode())
+        suffix = ".exe" if target.startswith("windows") else ""
+        (root / target).mkdir(parents=True)
+        for name in ("neutrino_transport", "tailscaled", "tailscale"):
+            program = root / target / (name + suffix)
+            label = b"transport" if name == "neutrino_transport" else name.encode()
+            program.write_bytes(label + b" for " + target.encode())
     monkeypatch.setattr(payload, "GO_PROGRAMS_DIR", root)
     return root
 

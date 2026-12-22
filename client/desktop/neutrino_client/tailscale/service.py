@@ -1,0 +1,261 @@
+"""The client's tailscaled, driven as root by the EasyTier daemon.
+
+The daemon's service runs only while Tailscale is in use: ``tailscale_on``
+keeps the file ``tailscale_in_use``, starts the service and brings the
+daemon up on the tailnet the hub names, with a key when it holds no node of
+that tailnet; ``tailscale_off`` brings it down, keeping its node, and stops
+the service. ``tailscale_status`` reads where it stands. Every change of
+prefs runs as root, since tailscaled takes them from root alone, and every
+command names the client's own socket.
+
+A key reaches ``tailscale up`` in a file only root reads, deleted after the
+command; it never stands in a command line or in a log.
+"""
+
+# PEP 604 unions below are annotations only; this keeps them lazy so the
+# client still imports on Python 3.9.
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import time
+
+from neutrino_client import bundled
+from neutrino_client.core import files
+from neutrino_client.tailscale.constants import (
+    CLIENT_TAILSCALE_COMMAND_TIMEOUT_S,
+    CLIENT_TAILSCALE_IN_USE_FILE_NAME,
+    CLIENT_TAILSCALE_KEY_FILE_NAME,
+    CLIENT_TAILSCALE_START_POLL_S,
+    CLIENT_TAILSCALE_START_WAIT_S,
+    CLIENT_TAILSCALE_UP_TIMEOUT_S,
+    TAILSCALE_BACKENDS_WITHOUT_LOGIN,
+    TAILSCALE_DAEMON_DOWN_MARKS,
+    TAILSCALE_KEY_REFUSED_MARKS,
+)
+
+
+def parse_status(text: str) -> "dict | None":
+    """``tailscale status --json`` as the driver reads it.
+
+    Args:
+        text: What the command printed.
+
+    Returns:
+        ``{"backend_state", "tailnet", "address", "peers"}``, each peer
+        ``{"address", "fqdn", "is_online"}``; None for text that is not the
+        status.
+    """
+    try:
+        status = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(status, dict):
+        return None
+    tailnet = status.get("CurrentTailnet")
+    suffix = str(status.get("MagicDNSSuffix", "") or "")
+    if isinstance(tailnet, dict) and tailnet.get("MagicDNSSuffix"):
+        suffix = str(tailnet["MagicDNSSuffix"])
+    peers = []
+    for entry in (status.get("Peer") or {}).values():
+        if not isinstance(entry, dict):
+            continue
+        peers.append(
+            {
+                "address": _ipv4_first(entry.get("TailscaleIPs")),
+                "fqdn": str(entry.get("DNSName", "") or "").rstrip("."),
+                "is_online": bool(entry.get("Online")),
+            }
+        )
+    return {
+        "backend_state": str(status.get("BackendState", "") or ""),
+        "tailnet": suffix,
+        "address": _ipv4_first(status.get("TailscaleIPs")),
+        "peers": peers,
+    }
+
+
+def _ipv4_first(addresses) -> str:
+    """The first IPv4 address of a list, else the first address."""
+    found = [str(text) for text in addresses or []]
+    for text in found:
+        if "." in text:
+            return text
+    return found[0] if found else ""
+
+
+def _refusal(code: str, params: "dict | None" = None) -> dict:
+    return {"code": code, "params": dict(params or {})}
+
+
+def _words(result) -> str:
+    """A finished CLI's last words."""
+    return (result.stderr or result.stdout or "").strip()[-200:]
+
+
+class ClientTailscaleRoot:
+    """The client's tailscaled, as root: its service, its node and its prefs."""
+
+    def __init__(self, *, platform, state_dir: str, log=print, run=None, sleep=None):
+        """
+        Args:
+            platform: The machine's platform: it starts and stops the
+                service and names the socket and the device.
+            state_dir: The EasyTier daemon's root-owned directory, where the
+                in-use file and the key file live.
+            log: Callable used for progress messages; it never sees a key.
+            run: ``run(command, timeout_s)`` returns a completed process;
+                None runs the command.
+            sleep: Waits a number of seconds; None uses ``time.sleep``.
+        """
+        self._platform = platform
+        self._in_use_path = os.path.join(state_dir, CLIENT_TAILSCALE_IN_USE_FILE_NAME)
+        self._key_path = os.path.join(state_dir, CLIENT_TAILSCALE_KEY_FILE_NAME)
+        self._log = log
+        self._run = run if run is not None else self._run_cli
+        self._sleep = sleep if sleep is not None else time.sleep
+
+    @property
+    def is_in_use(self) -> bool:
+        """Whether Tailscale is in use, as the in-use file says."""
+        return os.path.exists(self._in_use_path)
+
+    def restore(self) -> None:
+        """At the daemon's start: the service running exactly while in use.
+
+        Raises:
+            OSError: When a start fails.
+        """
+        self._platform.switch_tailscale_service(self.is_in_use)
+
+    def on(self, request: dict) -> "dict | None":
+        """Bring the client's tailscaled onto the hub's tailnet.
+
+        Args:
+            request: ``{tailnet, hostname, auth_key}``; ``auth_key`` empty
+                when the client holds none.
+
+        Returns:
+            None once ``tailscale up`` returned; else a refusal:
+            ``overlay_key_needed`` when the daemon holds no node of that
+            tailnet and no key came, ``overlay_key_refused`` when Tailscale
+            refused the key, ``overlay_join_failed {detail}`` otherwise, and
+            ``overlay_daemon_down`` when the daemon does not answer.
+
+        Raises:
+            OSError: When the service cannot be started or a file written.
+        """
+        tailnet = str(request.get("tailnet", "") or "")
+        hostname = str(request.get("hostname", "") or "")
+        key = str(request.get("auth_key", "") or "")
+        files.write_text(self._in_use_path, "", mode=0o600)
+        self._platform.switch_tailscale_service(True)
+        status = self._started_status()
+        if status is None:
+            return _refusal("overlay_daemon_down")
+        if status["tailnet"] and status["tailnet"] != tailnet:
+            self._log("Tailscale: leaving another tailnet")
+            self._run(["logout"], CLIENT_TAILSCALE_COMMAND_TIMEOUT_S)
+            status = {**status, "backend_state": TAILSCALE_BACKENDS_WITHOUT_LOGIN[0]}
+        is_logged_out = status["backend_state"] in TAILSCALE_BACKENDS_WITHOUT_LOGIN
+        if is_logged_out and not key:
+            return _refusal("overlay_key_needed")
+        words = ["up", *self.up_flags(hostname)]
+        if is_logged_out:
+            files.write_text(self._key_path, key, mode=0o600)
+            words.append(f"--auth-key=file:{self._key_path}")
+        try:
+            result = self._run(words, CLIENT_TAILSCALE_UP_TIMEOUT_S)
+        finally:
+            if os.path.exists(self._key_path):
+                os.unlink(self._key_path)
+        if result.returncode == 0:
+            self._log("Tailscale up")
+            return None
+        detail = _words(result).replace(key, "***") if key else _words(result)
+        if any(mark in detail.lower() for mark in TAILSCALE_KEY_REFUSED_MARKS):
+            return _refusal("overlay_key_refused", {"detail": detail})
+        return _refusal("overlay_join_failed", {"detail": detail})
+
+    def off(self, _request: dict) -> "dict | None":
+        """Bring the daemon down, keeping its node, and stop its service.
+
+        Returns:
+            None.
+
+        Raises:
+            OSError: When the in-use file cannot be removed.
+        """
+        if self.is_in_use:
+            self._run(["down"], CLIENT_TAILSCALE_COMMAND_TIMEOUT_S)
+            os.unlink(self._in_use_path)
+            self._log("Tailscale not in use")
+        self._platform.switch_tailscale_service(False)
+        return None
+
+    def status(self) -> dict:
+        """Where the daemon stands.
+
+        Returns:
+            ``{"tailscale": None}`` while it does not answer, else
+            ``{"tailscale": {backend_state, tailnet, address, peers}}``.
+        """
+        return {"tailscale": self._status()}
+
+    def up_flags(self, hostname: str) -> list:
+        """The prefs every ``tailscale up`` of the client states.
+
+        Args:
+            hostname: What the machine is called on the tailnet; empty takes
+                the system's name.
+
+        Returns:
+            ``--reset``, no DNS and no routes from the tailnet, the name, on
+            Linux no firewall rules of the daemon's own, and on Windows the
+            daemon kept running with nobody signed in.
+        """
+        flags = ["--reset", "--accept-dns=false", "--accept-routes=false"]
+        if hostname:
+            flags.append(f"--hostname={hostname}")
+        if self._platform.os_name == "linux":
+            flags.append("--netfilter-mode=off")
+        if self._platform.os_name == "windows":
+            flags.append("--unattended")
+        flags.append(f"--timeout={int(CLIENT_TAILSCALE_UP_TIMEOUT_S) - 15}s")
+        return flags
+
+    def _status(self) -> "dict | None":
+        result = self._run(["status", "--json"], CLIENT_TAILSCALE_COMMAND_TIMEOUT_S)
+        if any(mark in _words(result).lower() for mark in TAILSCALE_DAEMON_DOWN_MARKS):
+            return None
+        return parse_status(result.stdout or "")
+
+    def _started_status(self) -> "dict | None":
+        """The status once the daemon just started answers; None if it does not."""
+        waited = 0.0
+        while True:
+            status = self._status()
+            if status is not None or waited >= CLIENT_TAILSCALE_START_WAIT_S:
+                return status
+            self._sleep(CLIENT_TAILSCALE_START_POLL_S)
+            waited += CLIENT_TAILSCALE_START_POLL_S
+
+    def _run_cli(self, words: list, timeout_s: float):
+        """Run the carried ``tailscale`` as root against the client's daemon."""
+        path = bundled.bundled_path("tailscale")
+        command = [
+            path,
+            f"--socket={self._platform.tailscale_socket_address()}",
+            *words,
+        ]
+        try:
+            return subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                timeout=timeout_s,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError) as error:
+            return subprocess.CompletedProcess(command, 1, "", str(error))

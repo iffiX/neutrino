@@ -12,6 +12,7 @@ from neutrino_client.core import enrollment
 from neutrino_client.core.overlay import overlay_engines
 from neutrino_client.netbird.constants import NETBIRD_BUNDLED_PATHS
 from neutrino_client.netbird.driver import OverlayNetbirdDriver
+from neutrino_client.tailscale.driver import OverlayTailscaleDriver
 
 NETBIRD = {
     "provider": "netbird",
@@ -22,8 +23,11 @@ NETBIRD = {
 }
 
 
-def test_netbird_is_the_driver_beside_easytier():
-    assert overlay_engines() == {"netbird": OverlayNetbirdDriver}
+def test_netbird_and_tailscale_are_the_drivers_beside_easytier():
+    assert overlay_engines() == {
+        "netbird": OverlayNetbirdDriver,
+        "tailscale": OverlayTailscaleDriver,
+    }
 
 
 def test_a_binding_keeps_a_netbird_object_that_names_only_its_key():
