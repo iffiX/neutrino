@@ -122,7 +122,14 @@ const PHONE_CORES = [
     "2.6.4",
     "LGPL-3.0",
     "https://github.com/EasyTier/EasyTier/tree/v2.6.4",
-    "build_core_easytier.patch",
+    "",
+  ],
+  [
+    "Tailscale",
+    "1.104.5",
+    "BSD-3-Clause",
+    "https://github.com/tailscale/tailscale/tree/v1.104.5",
+    "",
   ],
   [
     "RustDesk",
