@@ -302,6 +302,7 @@
   "code.write_failed": "这个系统写不进去。",
   "code.overlay_subnet_overlap": "{title} 的网段 {subnet} 和 {conflict} 重叠。先改掉其中一个。",
   "code.direct_host_invalid": "非法公网地址：{host} 既不是主机名，也不是 IP 地址。",
+  "code.frps_host_invalid": "非法服务器地址：{host} 既不是主机名，也不是 IP 地址。",
   "code.direct_apply_failed": "直连没能应用：{detail}",
   "code.ddns_subdomain_invalid": "子域名 {subdomain} 既不是 @，也不是主机名。",
   "code.ddns_zone_unknown": "保存的凭据没有列出域名 {zone}。",

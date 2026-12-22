@@ -57,6 +57,9 @@ const SAKURAFRP_INVALIDATE_ON = [
 const OPENFRP_INVALIDATE_ON = [
   { type: HUB_EVENT_CONFIG, key: "overlay/openfrp.json" },
 ];
+const CHMLFRP_INVALIDATE_ON = [
+  { type: HUB_EVENT_CONFIG, key: "overlay/chmlfrp.json" },
+];
 
 export function PanelPortPanel() {
   // Redrawn when the panel's language changes.
@@ -72,6 +75,9 @@ export function PanelPortPanel() {
   });
   const openfrp = useApiResource<FrpView>("/hub/overlay/openfrp", {
     invalidateOn: OPENFRP_INVALIDATE_ON,
+  });
+  const chmlfrp = useApiResource<FrpView>("/hub/overlay/chmlfrp", {
+    invalidateOn: CHMLFRP_INVALIDATE_ON,
   });
   const portsDraft = useDraft(resource.data, portsOf);
   const port = portsDraft.draft?.listen_port ?? null;
@@ -104,6 +110,7 @@ export function PanelPortPanel() {
   const isDirectOn = direct.data?.is_enabled ?? false;
   const hasSakurafrpTunnel = (sakurafrp.data?.tunnel_id ?? "") !== "";
   const hasOpenfrpTunnel = (openfrp.data?.tunnel_id ?? "") !== "";
+  const hasChmlfrpTunnel = (chmlfrp.data?.tunnel_id ?? "") !== "";
 
   const apply = async () => {
     if (port === null || httpsPort === null || agentPort === null) {
@@ -217,6 +224,11 @@ export function PanelPortPanel() {
           isAgentMoving && hasOpenfrpTunnel
             ? t("ui.network.agent_port_frp_warning", {
                 vendor: t("ui.overlay.openfrp_title"),
+              })
+            : null,
+          isAgentMoving && hasChmlfrpTunnel
+            ? t("ui.network.agent_port_frp_warning", {
+                vendor: t("ui.overlay.chmlfrp_title"),
               })
             : null,
         )}

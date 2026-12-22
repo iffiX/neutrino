@@ -302,6 +302,7 @@
   "code.write_failed": "The machine could not write that.",
   "code.overlay_subnet_overlap": "{title}'s network {subnet} overlaps {conflict}. Change one of them first.",
   "code.direct_host_invalid": "The public address {host} is neither a host name nor an IP address.",
+  "code.frps_host_invalid": "The server address {host} is neither a host name nor an IP address.",
   "code.direct_apply_failed": "Direct did not apply: {detail}",
   "code.ddns_subdomain_invalid": "The subdomain {subdomain} is neither @ nor a host name.",
   "code.ddns_zone_unknown": "The saved credential lists no domain {zone}.",
