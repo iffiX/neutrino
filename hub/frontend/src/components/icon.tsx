@@ -62,6 +62,7 @@ export type IconName =
   | "camera"
   | "router"
   | "tailscale"
+  | "pass_through"
   | "gitea"
   | "cube"
   | "hard_drive"
@@ -400,6 +401,14 @@ const ICON_SHAPES: Record<IconName, ReactNode> = {
       <circle cx="5" cy="19" r="1.8" />
       <circle cx="12" cy="19" r="2" fill="currentColor" />
       <circle cx="19" cy="19" r="1.8" />
+    </>
+  ),
+  // A way straight in: an arrow passing through a wall.
+  pass_through: (
+    <>
+      <path d="M2 12h19" />
+      <path d="m15 6 6 6-6 6" />
+      <path d="M9 4v5M9 15v5" />
     </>
   ),
   unknown: (

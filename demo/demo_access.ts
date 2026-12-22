@@ -121,6 +121,9 @@ export class DemoAccess {
     return {
       "/hub/overlay/tailscale/oauth/set": (_query, body) =>
         this.setTailscale(body),
+      "/hub/overlay/tailscale/client_secret/set": (_query, body) =>
+        this.setTailscaleSecret(body),
+      "/hub/overlay/tailscale/leave": () => this.leaveTailscale(),
       "/hub/overlay/chmlfrp/access_key/set": (_query, body) =>
         this.setChmlfrpToken(body),
       "/hub/overlay/chmlfrp/tunnel/set": (_query, body) =>
@@ -156,23 +159,35 @@ export class DemoAccess {
     }, SETTLE_MS);
   }
 
-  /** Saves the OAuth client and joins, or with no client id forgets it. */
+  /** Takes the hub off the tailnet and forgets the OAuth client. */
+  private leaveTailscale(): TailscaleView {
+    this.tailscale = {
+      ...this.tailscale,
+      state: "not_configured",
+      client_id: "",
+      has_client_secret: false,
+      tag: "",
+      fqdn: "",
+      address: "",
+      last_error: "",
+      peers: [],
+    };
+    return this.tailscale;
+  }
+
+  /** Stores the client secret, or with an empty one forgets it; the hub
+   * stays on the tailnet. */
+  private setTailscaleSecret(body: DemoBody): TailscaleView {
+    this.tailscale = {
+      ...this.tailscale,
+      has_client_secret: text(body, "client_secret") !== "",
+    };
+    return this.tailscale;
+  }
+
+  /** Saves the OAuth client and joins. */
   private setTailscale(body: DemoBody): TailscaleView {
     const clientId = text(body, "client_id");
-    if (clientId === "") {
-      this.tailscale = {
-        ...this.tailscale,
-        state: "not_configured",
-        client_id: "",
-        has_client_secret: false,
-        tag: "",
-        fqdn: "",
-        address: "",
-        last_error: "",
-        peers: [],
-      };
-      return this.tailscale;
-    }
     const tag = text(body, "tag");
     this.tailscale = {
       ...this.tailscale,

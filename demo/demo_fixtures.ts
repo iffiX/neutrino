@@ -765,6 +765,7 @@ export const DEMO_TAILSCALE: TailscaleView = {
       last_handshake_s: 75,
     },
   ],
+  lan_subnets: ["192.168.1.0/24"],
 };
 
 export const DEMO_EASYTIER: EasyTierView = {

@@ -2650,14 +2650,20 @@ export interface TailscaleView {
   /** The last error the hub met, empty while connected. */
   last_error: string;
   peers: TailscalePeer[];
+  /** The served networks the hub offers as routes on the tailnet. */
+  lan_subnets: string[];
 }
 
-/** An empty `client_id` forgets the OAuth client and leaves the tailnet; an
- * empty `client_secret` keeps the stored secret. */
+/** An empty `client_secret` keeps the stored secret. */
 export interface TailscaleOAuthSetRequest {
   client_id: string;
   client_secret: string;
   tag: string;
+}
+
+/** An empty secret forgets the stored one; the hub stays on the tailnet. */
+export interface TailscaleSecretSetRequest {
+  client_secret: string;
 }
 
 // --- NetBird ---
