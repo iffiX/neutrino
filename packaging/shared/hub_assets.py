@@ -54,10 +54,11 @@ HUB_ASSET_PROGRAMS = {
     ),
     "tun2socks": ("shared.constants", "PACKAGING_TUN2SOCKS", ("tun2socks",)),
 }
-# The Go programs of this repository every hub package carries, built by the
-# release into ``dist/go/<os>-<machine>/`` (packaging/shared/go_build.py);
-# the transport holds the agent port.
-HUB_ASSET_GO_PROGRAMS = ("neutrino_transport",)
+# The Go programs every hub package carries, built by the release into
+# ``dist/go/<os>-<machine>/``: the transport, which holds the agent port,
+# from this repository (packaging/shared/go_build.py), and tailscaled and its
+# CLI from Tailscale's pinned source (packaging/build/build_tailscale.py).
+HUB_ASSET_GO_PROGRAMS = ("neutrino_transport", "tailscaled", "tailscale")
 HUB_ASSET_GO_DIR = Path("dist") / "go"
 # The programs a system's package carries only there; every other program
 # goes into every package.
@@ -88,8 +89,9 @@ HUB_ASSET_LICENSES = {
     "tun2socks": PACKAGING_TUN2SOCKS_LICENSE,
 }
 HUB_ASSET_WINDOWS_EXTRA_LICENSES = {"wintun.dll": "wintun.txt"}
-# The notice of the Go modules compiled into the carried Go programs.
-HUB_ASSET_GO_LICENSES = ("go_notices.txt",)
+# The notice of the Go modules compiled into the transport, and Tailscale's
+# licence.
+HUB_ASSET_GO_LICENSES = ("go_notices.txt", "tailscale.txt")
 HUB_ASSET_GEODATA_LICENSES = ("v2fly_geoip.txt", "v2fly_domain_list_community.txt")
 HUB_ASSET_FETCH_TIMEOUT_S = 300
 
@@ -220,7 +222,8 @@ def stage_go_programs(
         if not source.is_file():
             raise SystemExit(
                 f"{source} is not there; the release builds it with "
-                "packaging/build/build_transport.py before the hub's package"
+                "packaging/build/build_transport.py and "
+                "packaging/build/build_tailscale.py before the hub's package"
             )
         target = binaries / name
         target.write_bytes(source.read_bytes())

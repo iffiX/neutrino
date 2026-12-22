@@ -57,6 +57,7 @@ from shared import icons  # noqa: E402
 from shared import release_sites  # noqa: E402
 from shared import nuitka_build  # noqa: E402
 import netbird_payload  # noqa: E402
+import tailscale_payload  # noqa: E402
 import payload  # noqa: E402
 from shared import pkg_build  # noqa: E402
 
@@ -103,18 +104,20 @@ INSTALL_LINK_PATH = Path("/usr/local/bin") / CLIENT_BINARY_NAME
 LOG_DIR = CLIENT_LOG_DIR_DARWIN
 EASYTIER_LOG_PATH = LOG_DIR + "/easytier.log"
 
-# NetBird's LaunchDaemons, written before EasyTier's, each ``{label,
+# NetBird's and Tailscale's LaunchDaemons, written before EasyTier's, each ``{label,
 # program_arguments, log_path, extra, state_dir}``.
-NETBIRD_DAEMONS = netbird_payload.darwin_daemons(
+ENGINE_DAEMONS = netbird_payload.darwin_daemons(
+    INSTALL_APPLICATIONS_DIR / APP_BUNDLE_NAME / "Contents", LOG_DIR
+) + tailscale_payload.darwin_daemons(
     INSTALL_APPLICATIONS_DIR / APP_BUNDLE_NAME / "Contents", LOG_DIR
 )
 DAEMON_LABELS = " ".join(
-    [daemon["label"] for daemon in NETBIRD_DAEMONS] + [CLIENT_EASYTIER_LAUNCHD_LABEL]
+    [daemon["label"] for daemon in ENGINE_DAEMONS] + [CLIENT_EASYTIER_LAUNCHD_LABEL]
 )
 DAEMON_STATE_DIRS = " ".join(
     f'"{directory}"'
     for directory in [CLIENT_STATE_DIR_DARWIN]
-    + [daemon["state_dir"] for daemon in NETBIRD_DAEMONS]
+    + [daemon["state_dir"] for daemon in ENGINE_DAEMONS]
     + [CLIENT_EASYTIER_STATE_DIR_DARWIN]
 )
 
@@ -392,7 +395,7 @@ def write_daemons(package_root: Path) -> None:
     Args:
         package_root: The directory standing in for the filesystem root.
     """
-    for daemon in NETBIRD_DAEMONS:
+    for daemon in ENGINE_DAEMONS:
         pkg_build.write_launchd_plist(
             package_root,
             label=daemon["label"],

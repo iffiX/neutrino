@@ -52,8 +52,9 @@ CN_LEFT_OUT_SOURCES = ("xray-core-",)
 
 # The source of everything the packages carry, pinned to the archive at the
 # tag the binaries were built from: RustDesk (AGPL-3.0) in the agent and the
-# client, EasyTier (LGPL-3.0), NetBird (BSD-3), xray (MPL-2.0), CLIProxyAPI
-# (MIT), frp (Apache-2.0) and cloudflared (Apache-2.0) in the hub, the desktop cc-switch (MIT) that
+# client, EasyTier (LGPL-3.0), NetBird (BSD-3), Tailscale (BSD-3) in the
+# hub and the client, xray (MPL-2.0), CLIProxyAPI (MIT), frp (Apache-2.0)
+# and cloudflared (Apache-2.0) in the hub, the desktop cc-switch (MIT) that
 # cc-switch-headless is built from in the client, at the version of its pin in
 # shared.constants. Each goes into the release's source archive unmodified.
 SOURCE_ARCHIVES = (
@@ -66,6 +67,11 @@ SOURCE_ARCHIVES = (
         "easytier-2.6.4-source.tar.gz",
         "https://github.com/EasyTier/EasyTier/archive/refs/tags/v2.6.4.tar.gz",
         "352c0866da709415a837405a6ce4f51b8dfae27e5d5c1da1fb4d8f7338e46795",  # scan: allow
+    ),
+    (
+        "tailscale-1.104.5-source.tar.gz",
+        "https://github.com/tailscale/tailscale/archive/refs/tags/v1.104.5.tar.gz",
+        "0704fa4ce8624463ce421f45f0d20ae8d710b9ee7354eaa1f4a772e9a3cd4ded",  # scan: allow
     ),
     (
         "netbird-0.78.1-source.tar.gz",

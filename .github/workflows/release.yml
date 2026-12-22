@@ -63,9 +63,10 @@ jobs:
           fi
           echo "every package is $version"
 
-  # The two Go programs of every target, built once: neutrino_transport from
+  # The Go programs of every target, built once: neutrino_transport from
   # transport/ and neutrino_ssh_server from agent/sshserver/, static, with
-  # the version stamped. Every package job of a target downloads its
+  # the version stamped, and tailscaled and tailscale from Tailscale's pinned
+  # source. Every package job of a target downloads its
   # go_<target> artifact into dist/go/<target>/ and carries the same files.
   go_programs:
     name: Go programs (${{ matrix.target }})
@@ -86,6 +87,8 @@ jobs:
             agent/sshserver/go.sum
 
       - run: python3 packaging/build/build_transport.py --target ${{ matrix.target }} --output-dir dist
+
+      - run: python3 packaging/build/build_tailscale.py --target ${{ matrix.target }} --output-dir dist
 
       - if: hashFiles('agent/sshserver/go.mod') != ''
         run: python3 packaging/build/build_ssh_server.py --target ${{ matrix.target }} --output-dir dist

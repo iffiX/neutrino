@@ -77,6 +77,7 @@ from shared import edition_build  # noqa: E402
 from shared import icons  # noqa: E402
 from shared import nuitka_build  # noqa: E402
 import netbird_payload  # noqa: E402
+import tailscale_payload  # noqa: E402
 import payload  # noqa: E402
 from shared import release_sites  # noqa: E402
 from shared import wix_build  # noqa: E402
@@ -798,7 +799,9 @@ def daemons_source(payload_dir: Path) -> str:
     return wix_build.element(
         "ComponentGroup",
         {"Id": "Daemons", "Directory": "INSTALLFOLDER"},
-        (easytier,) + tuple(netbird_payload.windows_components(wix_build, payload_dir)),
+        (easytier,)
+        + tuple(netbird_payload.windows_components(wix_build, payload_dir))
+        + tuple(tailscale_payload.windows_components(wix_build, payload_dir)),
     )
 
 
@@ -849,8 +852,12 @@ def _wix_source(staged: dict, version: str, publisher: str, machine: str) -> str
     excludes = "".join(
         "\n        " + wix_build.element("Exclude", {"Files": str(path)})
         for path in netbird_payload.windows_excluded(payload_dir)
+        + tailscale_payload.windows_excluded(payload_dir)
     )
-    folders = "".join(netbird_payload.windows_state_folders(wix_build))
+    folders = "".join(
+        netbird_payload.windows_state_folders(wix_build)
+        + tailscale_payload.windows_state_folders(wix_build)
+    )
     body = (
         body.replace("@NETBIRD_EXCLUDES@", excludes)
         .replace("@STATE_FOLDERS@", folders)
