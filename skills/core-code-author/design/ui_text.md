@@ -1083,17 +1083,42 @@ Terminals page").
 | `ui.overlay.direct_title` | Direct | 直连 |
 | `ui.overlay.summary_direct` | Clients reach the hub's connection port at its own addresses | 客户端直接连中枢自己地址上的连接端口 |
 | `ui.overlay.direct_switch_hint` | Whether the hub's connection port answers on every enabled interface. It opens that port, and no other, to every host that can reach those interfaces. | 是否在每个启用的网口上开放中枢的连接端口。只开放这一个端口，所有能连到这些网口的主机都能连上它。 |
-| `ui.overlay.direct_public_host` | Public address | 公网地址 |
-| `ui.overlay.direct_public_port` | Public port | 公网端口 |
-| `ui.overlay.direct_public_host_hint` | A host name or IP address that reaches this hub from outside; leave it empty for none. | 从外面能连到这台中枢的主机名或 IP 地址；没有就留空。 |
+| `ui.overlay.direct_public_host` | External address | 对外地址 |
+| `ui.overlay.direct_public_port` | External port | 对外端口 |
+| `ui.overlay.direct_public_host_hint` | The address clients use to reach this hub from outside, such as the router's public IP or a DDNS name. Left empty, only the hub's own interface addresses are used. | 客户端从外面连这台中枢用的地址，比如路由器的公网 IP 或 DDNS 域名。留空时只用中枢网口上自己的地址。 |
+| `ui.overlay.direct_public_port_hint` | The port the router forwards to this hub. | 路由器转发到这台中枢的端口。 |
 | `ui.overlay.direct_addresses` | Addresses for clients | 客户端连接地址 |
 | `ui.overlay.direct_addresses_empty` | No enabled interface has an address. | 没有哪个启用的网口有地址。 |
-| `ui.overlay.direct_addresses_exposed` | Every enabled interface with an address is already exposed and answers on the connection port, so Direct adds none of them. A public address can still be set. | 每个有地址的启用网口都已开放，已经能连上连接端口，所以直连不再添加它们的地址。公网地址仍然可以设置。 |
+| `ui.overlay.direct_addresses_exposed` | Every enabled interface with an address is already exposed and answers on the connection port, so Direct adds none of them. An external address can still be set. | 每个有地址的启用网口都已开放，已经能连上连接端口，所以直连不再添加它们的地址。对外地址仍然可以设置。 |
 | `ui.overlay.direct_apply` | Apply Direct | 应用直连 |
-| `ui.overlay.direct_apply_hint` | Saves the public address and gives it to clients and agents. | 保存公网地址，并发给客户端和被控端。 |
+| `ui.overlay.direct_apply_hint` | Saves the external address and gives it to clients and agents. | 保存对外地址，并发给客户端和被控端。 |
 
 A client's Hubs row names the way it reached the hub; `reached_through`
 `direct` is `ui.through.direct`, **Direct** / **直连**.
+
+| Rule | Reason |
+| --- | --- |
+| Direct takes no listen address. | A connection names no host, so the hub cannot turn one away by the name it dialled (iffi 2026-12-22). |
+
+## The Access page's words
+
+| Key | English | Chinese |
+| --- | --- | --- |
+| `ui.overlay.badge` | {working} of {total} working | {total} 个中有 {working} 个正常 |
+| `ui.overlay.add_access` | Add access | 添加外部访问 |
+| `ui.overlay.empty` | No way in added | 还没有添加外部访问 |
+| `ui.overlay.empty_hint` | Pick one with Add access. | 用「添加外部访问」选一种。 |
+| `ui.overlay.catalog_enabled` | on | 已开启 |
+| `ui.overlay.catalog_no_matches` | No matches | 没有匹配的外部访问 |
+| `ui.overlay.tech_virtual_network` | Virtual network | 虚拟网 |
+| `ui.overlay.tech_frp` | FRP | FRP |
+| `ui.overlay.tech_ssh` | SSH | SSH |
+| `ui.overlay.tech_direct` | Direct | 直连 |
+| `ui.overlay.tech_cloudflare` | Cloudflare | Cloudflare |
+| `code.overlay_kind_enabled` | {title} is on. Turn it off before taking it off the list. | {title} 正在开启。先停用，才能从列表里去掉。 |
+| `code.overlay_kind_unknown` | This hub has no way in called {key}. | 这个中枢没有叫 {key} 的外部访问。 |
+
+The engine panel has no heading and no hint above its cards.
 
 ## The relay's words
 

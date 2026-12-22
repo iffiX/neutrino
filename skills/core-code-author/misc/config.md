@@ -61,6 +61,7 @@ password and is turned on for one client at a time.
 | `config/cliproxyapi/cliproxyapi.json` | `cliproxyapi.example.json` | yes: the AI gateway's client keys, device keys and the hub's own key, sealed; and `default_model`, the default model the AI page's Access panel saves, empty until one is picked ([../design/hub_components/ai.md](../design/hub_components/ai.md), "The default model") |
 | `config/netbird/netbird.json` | `netbird.example.json` | yes: the reusable setup key clients join the overlay with, sealed |
 | `config/easytier/easytier.json` | `easytier.example.json` | yes: the mode, the network secret and the console address with its token, both sealed |
+| `config/overlay/access.json` | `access.example.json` | no: `added`, the ways in the person added to the Access page, in the order added ([../design/hub_components/network.md](../design/hub_components/network.md), "The list of the ways in") |
 | `config/overlay/direct.json` | `direct.example.json` | no: Direct's `is_enabled`, `public_host` and `public_port` |
 | `config/overlay/relay.json` | `relay.example.json` | no: the relay's `is_enabled`, `host`, `ssh_port`, `account`, `public_port`, and `key_id` or `login_id`, the id of the SSH key or of the login in the vault |
 | `config/overlay/sakurafrp.json`, `config/overlay/openfrp.json` | `sakurafrp.example.json`, `openfrp.example.json` | yes: each frp vendor's `credential`, SakuraFrp's access key or OpenFrp's `Authorization`, sealed, beside `is_enabled` and the picked tunnel's `tunnel_id`, `node_name`, `local_port`, `public_host` and `public_port` ([../design/hub_components/network.md](../design/hub_components/network.md), "SakuraFrp and OpenFrp") |
@@ -227,6 +228,11 @@ Each `*.example.json` is annotated field-by-field. The load-bearing ones:
   runs that engine and no other; the next write stores `is_enabled` on every
   row. A file with no `overlays` at all reads as one enabled, exposed NetBird
   row.
+- **`access.json`**, in `config/overlay/`: `added`, the keys of the ways in
+  the person added, in the order added; a key the hub does not run is
+  dropped, and a missing file reads as the list derived from the ways in that
+  are on or have settings stored
+  ([../design/hub_components/network.md](../design/hub_components/network.md), "The list of the ways in").
 - **`direct.json`**, in `config/overlay/`: `is_enabled`, `public_host` (empty
   for none) and `public_port` (default 8443); a missing file reads as Direct
   off ([../design/hub_components/network.md](../design/hub_components/network.md), "Direct").

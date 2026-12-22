@@ -437,10 +437,12 @@ assumed.
 
 A way in is how a client or an agent away from the hub's LAN reaches the
 agent port. The hub offers NetBird, EasyTier, the SSH relay, Direct,
-SakuraFrp and OpenFrp. The panel draws them on one page, **Access** (外部访问
-in Chinese), as one card each in that order, three to a row, in both
-editions; the configuration, the routes and the protocol keep the word
-`overlay` ([ui_text.md](../ui_text.md), "Names that are fixed"). Where each way reaches the port is
+SakuraFrp and OpenFrp, the keys of `OVERLAY_ACCESS_KINDS`. The panel draws
+the ones the person added on one page, **Access** (外部访问 in Chinese), as
+one card each in the order added ([../ui_behavior.md](../ui_behavior.md),
+"The cards on the Access page"); the configuration, the routes and the
+protocol keep the word `overlay` ([ui_text.md](../ui_text.md), "Names that
+are fixed"). Where each way reaches the port is
 [../transport.md](../transport.md), "Where the port is reached".
 
 | Rule | Reason |
@@ -448,6 +450,19 @@ editions; the configuration, the routes and the protocol keep the word
 | The hub stands on the LAN of the machines it manages and is not placed on a public address. No way in needs an uplink exposed, and from outside a person opens the panel through a client's **Panel** entry. | The hub dials every machine's services on its own LAN for the clients; a hub on a public address is a panel and an agent port open to every scanner on the internet. |
 | Every way in reaches the one channel: the agent port, or for SakuraFrp and OpenFrp a loopback listener of the same channel ("The loopback listeners" below). The link's and the state's `urls` hold one address per way in. | A peer reaches the set as [transport.md](../transport.md), "Where the port is reached", says and pins one static key, so a way in adds an address and nothing else. |
 | The served networks stay offered as routes on both overlay engines: the NetBird page names them for the routing peer the person sets up in its console, and the EasyTier form lists them to export. The hub withdraws none. | A client reaches a published service as a stream through the hub and needs no route. A route reaches every port of a machine, which is the advanced use the person chooses. |
+
+### The list of the ways in
+
+`config/overlay/access.json` holds `added`, the keys of the ways in the
+person added, in the order added. It names ways in and nothing else: whether
+one is on stays in its own file.
+
+| Rule | Reason |
+| --- | --- |
+| A new hub's list is empty. A hub with no file derives the list from what is on or has settings stored, in the order of `OVERLAY_ACCESS_KINDS`: NetBird on or a setup key kept; EasyTier on or a network name, secret or console address stored; the relay on or a server stored; Direct on or an external address stored; a frp vendor on, signed in or with a tunnel picked. The first write of the list stores what was derived. | iffi 2026-12-22: an upgraded hub shows what it already used, and a new one starts empty. |
+| `POST /api/hub/overlay/kind/add` puts a way in at the end, switched off; `kind/remove` takes it off and keeps its settings. Removing one that is on is refused with `overlay_kind_enabled {title}`. | A way in that runs is one a client may be using; it is turned off first, through the apply bar that names the clients it cuts off. |
+| A way in turned on that the list does not name joins its end, and the view adds one that is on and missing the same way. | Every way in that runs has a card, whatever path turned it on. |
+| The view's `kinds` holds a row for every way in this hub runs, added or not. A key this hub does not run is refused with `overlay_kind_unknown {key}` and dropped from a stored list. | The catalog lists `kinds`, so a new way in shows in it once its backend adds its key to `OVERLAY_ACCESS_KINDS` and its row to the view, and a panel that already draws its section shows nothing of it before. |
 
 ## Direct
 

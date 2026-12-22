@@ -636,18 +636,48 @@ agent port to every sender is Direct's switch on the **Access** page, below.
 
 ## The cards on the Access page
 
-The **Access** page draws the ways in as cards in the engine panel, in this
-order: NetBird, EasyTier, SSH relay, Direct, SakuraFrp, OpenFrp. The cards
-sit three to a row, two rows of three, in both editions, and one to a row
-below 720 px. A page with
-no card switched on says nothing about it. Every card is shaped alike: its switch stages into
+The **Access** page's header is shaped like the Clients page's: the title,
+beside it the badge `ui.overlay.badge`, **{working} of {total} working** /
+**{total} 个中有 {working} 个正常**, and at the right the primary button
+**+ Add access** / **+ 添加外部访问**. `total` counts the ways in the person
+added and `working` the ones among them on as applied and active, the card's
+`is_enabled` and `is_active`. The badge is absent while the list is empty,
+and the page then holds `ui.overlay.empty` and `ui.overlay.empty_hint` with
+the same button under them.
+
+The engine panel draws one card per way in the person added, in the order
+added ([hub_components/network.md](hub_components/network.md), "The list of
+the ways in"), with no heading and no group: three to a row in both
+editions, one to a row below 720 px. A page with no card switched on says
+nothing about it. Every card is shaped alike: its switch stages into
 the engine panel's draft and that panel's apply bar turns it on or off, and
 pressing the card shows its section under the panel while the card is on as
 applied. A card that is off, or switched on and not yet applied, draws
-nothing under the panel, the same for all six; once the relay is applied on,
+nothing under the panel, the same for every way in; once the relay is applied on,
 its section appears with the state it has then, `not_configured` until it is
 set up. The engine panel's bar reads **Apply access**
 (`ui.overlay.apply_engine`).
+
+**+ Add access** opens the catalog of the ways in, in the module catalog's
+frame ("The machine page"): the title with a search box at its right, a row
+of filters by technology, **All** first and every other carrying its count,
+and a grid of cards, one per row of the view's `kinds`, each the way in's
+icon, its name, one line on it, its technology and a check at its top right.
+The filters are **Virtual network** / **虚拟网** (NetBird, EasyTier,
+Tailscale), **FRP** (SakuraFrp, OpenFrp, ChmlFrp, own frp server), **SSH**
+(SSH relay), **Direct** / **直连** (Direct, DDNS) and **Cloudflare**
+(Cloudflare Tunnel), in that order; a filter shows while `kinds` holds a way
+in under it, so the catalog lists only what this hub runs. Checking a card
+writes `POST /api/hub/overlay/kind/add` at once, which puts the way in at
+the end of the list switched off, and unchecking writes `kind/remove`. A way
+in on as applied is checked and locked, with the badge
+`ui.overlay.catalog_enabled`; it is turned off on the page first. The
+dialog's foot holds **Close** alone.
+
+| Rule | Reason |
+| --- | --- |
+| The page lists the ways in the person added, not every way the hub offers. | iffi 2026-12-22: with eleven ways in, a page of every card is a catalog, not the person's setup. |
+| A card in the catalog acts at once, outside the engine panel's draft. | Adding a way in changes nothing on the machine; it is the module catalog's tab, which acts at once the same way. |
 
 An engine section's peer table shows each peer's latency in the same
 column whether the path to it is direct or relayed, with the word
@@ -660,13 +690,19 @@ cell is empty while that echo had no answer ([protocol.md](protocol.md),
 
 EasyTier's apply bar is disabled while **Manual bootstrap peers** is chosen
 and no peer is filled in, with no sentence beside it; the hub refuses that
-configuration with `easytier_invalid {field: peers}`.
+configuration with `easytier_invalid {field: peers}`. The network secret and
+the console address are each a `KeptSecretRow` ("Secrets"): a value typed
+there travels with the form's apply, and an empty field keeps the kept one.
+**Forget** asks, then writes `POST /api/hub/overlay/easytier/secret/set` or
+`config_server/set` with an empty value at once; forgetting the one the
+running mode needs stops EasyTier.
 
 Direct's section is one configurable panel, a `settings_group` with its own
 apply bar ([ui_text.md](ui_text.md), "Direct's words"): the switch's
 description `ui.overlay.direct_switch_hint`, which says that the switch
 opens the hub's connection port to every host that can reach the enabled
-interfaces; **Public address** and **Public port**; and **Addresses for
+interfaces; **External address** and **External port**, each with its hint
+under it; and **Addresses for
 clients**, the `urls` of `GET /api/hub/overlay/direct` in mono, and under
 them the sentence its `interface_state` names: none for `added`,
 `ui.overlay.direct_addresses_exposed` for `exposed`, and
@@ -703,14 +739,15 @@ the person signs in. Each holds three panels, top to bottom:
 | Panel | Kind | Holds |
 | --- | --- | --- |
 | Status | visualizing, read from `GET /api/hub/overlay/<vendor>` on the page's 10 s cadence | the state as a `StatusDot` with its word; **Node**, `node_name`; **Address for clients**, the `url` in mono; `last_error` in mono under the state while it is not empty; `ui.overlay.frp_port_mismatch` while `local_port` is not the connection port |
-| Account | SakuraFrp: configurable, a `settings_group` with its own apply bar; OpenFrp: buttons that act at once | SakuraFrp: **Access key**, a password field with the hint `ui.overlay.frp_access_key_hint`, the bar **Save access key**, and **Forget access key** while one is stored. OpenFrp: **Log in** while signed out or expired, which opens `login.authorization_url` in a new tab; while `login.state` is `waiting`, `ui.overlay.openfrp_login_waiting` with **Open the login page again**, and the page reads the view every 5 s until the state changes; `timed_out` and `failed` worded under the button; **Log out** while signed in; `ui.overlay.openfrp_login_expired` while `is_login_expired`. Under OpenFrp's panel, always shown, `ui.overlay.openfrp_openapi` and `ui.overlay.openfrp_notice` in the panel's small text |
+| Account | SakuraFrp: configurable, a `settings_group` with its own apply bar; OpenFrp: buttons that act at once | SakuraFrp: **Access key**, a `KeptSecretRow` ("Secrets") with the hint `ui.overlay.frp_access_key_hint` and the bar **Save access key**; its **Forget** asks, then writes `access_key/set` with an empty key at once. OpenFrp: **Log in** while signed out or expired, which opens `login.authorization_url` in a new tab; while `login.state` is `waiting`, `ui.overlay.openfrp_login_waiting` with **Open the login page again**, and the page reads the view every 5 s until the state changes; `timed_out` and `failed` worded under the button; **Log out** while signed in; `ui.overlay.openfrp_login_expired` while `is_login_expired`. Under OpenFrp's panel, always shown, `ui.overlay.openfrp_openapi` and `ui.overlay.openfrp_notice` in the panel's small text |
 | Tunnels | configurable, its own apply bar, shown while signed in | one row per tunnel of `GET /api/hub/overlay/<vendor>/tunnel`, read when the section opens and on **Refresh** in the panel's header: a radio mark, the tunnel's name, the node's name, the region's word and the latency in mono at the right edge, the picked tunnel's row marked; an empty list is `ui.overlay.frp_empty` (`ui.overlay.openfrp_empty` for OpenFrp) with **Open the {vendor} console**, a link to `console_url` in a new tab. The bar's label is **Apply tunnel**, its hint `ui.overlay.frp_apply_hint`, and its warning `ui.overlay.frp_apply_warning` while the state is `connected` |
 
 The state's tone follows "Status dots and badges": `connected` is `ok`,
 `connecting` is `warn`, `disabled`, `not_signed_in` and `no_tunnel` are
-`idle`, and every other state is `error`. **Log out** and **Forget access
-key** ask through `useConfirm`, with the apply warning's sentence as the body
-while the state is `connected`.
+`idle`, and every other state is `error`. **Log out** asks through
+`useConfirm`, with the apply warning's sentence as the body while the state
+is `connected`; the access key's **Forget** asks with
+`ui.overlay.frp_key_forget_body`.
 
 ## The Services page
 
