@@ -129,6 +129,26 @@ def test_the_engine_services_start_on_demand_and_go_with_the_client(source):
         assert controls(source)[name].get("Remove") == "uninstall"
 
 
+def test_tailscaled_keeps_its_logs_in_its_own_state_folder(source):
+    """Without the variable the daemon writes ProgramData\\Tailscale, the
+    vendor's own Tailscale's folder."""
+    root = xml.etree.ElementTree.fromstring(source)
+    key = "SYSTEM\\CurrentControlSet\\Services\\NeutrinoClientTailscale"
+    values = [
+        element
+        for element in root.iter(f"{WXS}RegistryValue")
+        if element.get("Key") == key
+    ]
+
+    assert [(v.get("Name"), v.get("Type"), v.get("Value")) for v in values] == [
+        (
+            "Environment",
+            "multiString",
+            "TS_LOGS_DIR=[CommonAppDataFolder]Neutrino\\client\\state\\tailscale",
+        )
+    ]
+
+
 def test_the_easytier_service_is_the_client_run_as_its_daemon(source):
     """The core is the daemon's child, never a service of its own."""
     root = xml.etree.ElementTree.fromstring(source)

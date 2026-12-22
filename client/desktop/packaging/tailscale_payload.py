@@ -65,6 +65,13 @@ TAILSCALE_SERVICE_ARGUMENTS = (
     f" --port={CLIENT_TAILSCALE_PORT}"
 )
 WINDOWS_SERVICES = (CLIENT_TAILSCALE_SERVICE_WINDOWS,)
+# The variable naming the folder of the daemon's log files and log id, else
+# the vendor's own; on Windows the service's Environment value sets it.
+TAILSCALE_LOGS_DIR_VARIABLE = "TS_LOGS_DIR"
+TAILSCALE_SERVICE_ENVIRONMENT = (
+    f"{TAILSCALE_LOGS_DIR_VARIABLE}="
+    "[CommonAppDataFolder]Neutrino\\client\\state\\tailscale"
+)
 # The folder of its state under the client's state folder, as WiX names it.
 TAILSCALE_DATA_FOLDER_ID = "TAILSCALEDATAFOLDER"
 TAILSCALE_LOG_NAME = "tailscaled.log"
@@ -207,6 +214,17 @@ def windows_components(wix_build, payload_dir: Path) -> tuple:
                 },
             ),
             wix_build.element(
+                "RegistryValue",
+                {
+                    "Root": "HKLM",
+                    "Key": "SYSTEM\\CurrentControlSet\\Services\\"
+                    + CLIENT_TAILSCALE_SERVICE_WINDOWS,
+                    "Name": "Environment",
+                    "Type": "multiString",
+                    "Value": TAILSCALE_SERVICE_ENVIRONMENT,
+                },
+            ),
+            wix_build.element(
                 "ServiceControl",
                 {
                     "Id": "TailscaleServiceStop",
@@ -261,7 +279,7 @@ def darwin_daemons(installed_contents: Path, log_dir: str) -> tuple:
     state = shlex.quote(CLIENT_TAILSCALE_STATE_DIR_DARWIN)
     socket_dir = shlex.quote(str(Path(CLIENT_TAILSCALE_SOCKET_PATH_DARWIN).parent))
     command = (
-        f"mkdir -p {socket_dir}; "
+        f"mkdir -p {socket_dir} {state}; "
         f"exec {daemon} --statedir={state}"
         f" --socket={CLIENT_TAILSCALE_SOCKET_PATH_DARWIN}"
         f" --tun={CLIENT_TAILSCALE_INTERFACE_NAMES['darwin']}"
@@ -272,7 +290,13 @@ def darwin_daemons(installed_contents: Path, log_dir: str) -> tuple:
             "label": CLIENT_TAILSCALE_LAUNCHD_LABEL,
             "program_arguments": ["/bin/sh", "-c", command],
             "log_path": log_dir + "/" + TAILSCALE_LOG_NAME,
-            "extra": {"RunAtLoad": False, "KeepAlive": {"SuccessfulExit": False}},
+            "extra": {
+                "RunAtLoad": False,
+                "KeepAlive": {"SuccessfulExit": False},
+                "EnvironmentVariables": {
+                    TAILSCALE_LOGS_DIR_VARIABLE: CLIENT_TAILSCALE_STATE_DIR_DARWIN
+                },
+            },
             "state_dir": CLIENT_TAILSCALE_STATE_DIR_DARWIN,
         },
     )
