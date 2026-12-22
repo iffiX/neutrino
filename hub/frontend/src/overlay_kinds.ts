@@ -26,7 +26,7 @@ const KIND_ICONS: Record<string, IconName> = {
   easytier: "nodes",
   tailscale: "tailscale",
   relay: "terminal",
-  direct: "globe",
+  direct: "bolt",
   ddns: "refresh",
   frps: "server",
   sakurafrp: "link",
