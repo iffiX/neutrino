@@ -162,8 +162,12 @@ def _dist(tmp_path, *, latest_tag=TAG):
     (tree / "hub").mkdir(parents=True)
     (tree / "hub" / "pyproject.toml").write_text('version = "9.9.9"\n')
     (tree / "EDITION").write_text("cn\n")
-    (tree / "third_party").mkdir()
-    (tree / "third_party" / "upstream.tar.gz").write_bytes(b"upstream")
+    (tree / "third_party" / "cc_switch_headless").mkdir(parents=True)
+    (tree / "third_party" / "cc_switch_headless" / "main.rs").write_text(
+        "fn main() {}\n"
+    )
+    (tree / "upstream_sources").mkdir()
+    (tree / "upstream_sources" / "upstream.tar.gz").write_bytes(b"upstream")
     dist = tmp_path / "dist"
     dist.mkdir()
     with tarfile.open(dist / "neutrino-9.9.9-cn-source.tar.xz", "w:xz") as archive:
@@ -342,7 +346,12 @@ def test_the_tree_and_latest_json_are_one_commit_on_main_tagged(run, tmp_path, r
     run(FakeCnb(), _dist(tmp_path))
 
     files = _git("ls-tree", "-r", "--name-only", "main", cwd=remote).split()
-    assert sorted(files) == ["EDITION", "hub/pyproject.toml", "latest.json"]
+    assert sorted(files) == [
+        "EDITION",
+        "hub/pyproject.toml",
+        "latest.json",
+        "third_party/cc_switch_headless/main.rs",
+    ]
     assert json.loads(_git("show", "main:latest.json", cwd=remote)) == {
         "tag": TAG,
         "version": "9.9.9",

@@ -101,7 +101,7 @@ no other file repeats it.
 commit without the listed paths, with the root `EDITION` file holding
 `cn` and `EDITION` stamped `cn` in `install.sh` and `install.ps1`, so a clone
 of the CNB repository, a development run from it and its install scripts
-all read `cn`, and `third_party/` holding the upstream
+all read `cn`, and `upstream_sources/` holding the upstream
 source of what the `cn` packages hold. Its `README.md` is the
 repository's `README.zh-CN-CNB.md`, the page CNB shows, and its root
 holds no other README, so a tree holding `README.zh-CN-CNB.md` is a full
@@ -538,7 +538,7 @@ with one sentence, and nothing is installed.
 ### Source archive
 
 `neutrino-<version>-source.tar.xz` is this tree at the tagged commit, with
-`third_party/` beside it holding the upstream archives of everything the
+`upstream_sources/` beside it holding the upstream archives of everything the
 packages carry, at the exact tags the binaries were built from: RustDesk,
 EasyTier, NetBird, Xray-core, CLIProxyAPI, frp and cc-switch. It exists because
 some of those are copyleft and a binary release owes its source; it is not
@@ -805,7 +805,7 @@ in the run's artifact `release_dist_cn`. The script:
    one of them is an `intl` file, `SHA256SUMS` does not list exactly the
    others, `latest.json` names another tag, or a cc-switch-headless archive
    of a target is missing.
-1. Commits the mainland source tree, without `third_party/`, and
+1. Commits the mainland source tree, without `upstream_sources/`, and
    `latest.json` as one commit on `main`, and pushes the tag on it.
 1. Creates the tag's release, or reuses the one the tag already has.
 1. Uploads each file the release does not already hold under the same name

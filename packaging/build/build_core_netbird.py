@@ -44,7 +44,7 @@ from shared import go_build  # noqa: E402
 from shared.constants import PACKAGING_GO_VERSION  # noqa: E402
 
 # --- the pinned source ---
-# The same archive build_sources.py puts in the release's third_party/.
+# The same archive build_sources.py puts in the release's upstream_sources/.
 NETBIRD_MOBILE_TAG = "v0.78.1"
 NETBIRD_MOBILE_COMMIT = "23a1487c26c5f00353c046bc818069189650dbfb"  # scan: allow
 NETBIRD_MOBILE_ARCHIVE_URL = (

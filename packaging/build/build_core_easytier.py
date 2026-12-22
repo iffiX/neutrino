@@ -46,7 +46,7 @@ from shared import cores_cache  # noqa: E402
 from shared import download  # noqa: E402
 
 # --- the pinned source ---
-# The same archive build_sources.py puts in the release's third_party/.
+# The same archive build_sources.py puts in the release's upstream_sources/.
 EASYTIER_MOBILE_TAG = "v2.6.4"
 EASYTIER_MOBILE_COMMIT = "8428a89d2dabc94c97d370ec607c6ca142473626"  # scan: allow
 EASYTIER_MOBILE_ARCHIVE_URL = (

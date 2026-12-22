@@ -15,7 +15,7 @@ for the tag is downloaded, the files of the cn site alone with their own
 ``SHA256SUMS`` and ``latest.json``; every file is checked to be one the cn
 site holds, ``SHA256SUMS`` to list exactly the others, ``latest.json`` to
 name the tag and every target's cc-switch-headless archive to be there; the
-mainland source tree, without ``third_party/``, and ``latest.json`` are
+mainland source tree, without ``upstream_sources/``, and ``latest.json`` are
 committed as one commit on CNB's ``main`` and pushed with the tag on it,
 unless CNB already holds the tag; the tag's release is created, or the one
 it already has is reused; and each file the release does not already hold
@@ -57,7 +57,7 @@ PUBLISH_WORKFLOW = "release.yml"
 # The name the mainland source tree's archive ends with, and the directory
 # of it that stays off the repository.
 PUBLISH_SOURCE_SUFFIX = "-cn-source.tar.xz"
-PUBLISH_THIRD_PARTY_DIR = "third_party"
+PUBLISH_THIRD_PARTY_DIR = "upstream_sources"
 # The branch the tree is committed on, and the author of its commit.
 PUBLISH_BRANCH = "main"
 PUBLISH_AUTHOR = ("Neutrino release", "release@neutrino.invalid")
@@ -397,7 +397,7 @@ def check_latest(files: list, tag: str) -> Path:
 
 def unpack_tree(files: list, work: Path) -> tuple:
     """Unpack the mainland source tree as it is committed, without
-    third_party.
+    upstream_sources.
 
     Args:
         files: The release's files, one of them the tree's archive.

@@ -8,7 +8,7 @@ Runs on: any machine with git and Python 3.11 or newer.
 
 ``neutrino-<version>-source.tar.xz`` is this tree at the current commit, with
 the source of everything the packages carry beside it under
-``third_party/``, so a release attaches a single file.
+``upstream_sources/``, so a release attaches a single file.
 ``neutrino-<version>-cn-source.tar.xz`` is the mainland tree: the same
 commit without the paths ``PACKAGING_CN_LEFT_OUT_PATHS`` lists, ``EDITION``
 naming ``cn`` and both install scripts stamped ``cn`` with the cn release
@@ -16,7 +16,7 @@ sites, with the source of what the ``cn`` packages carry. Beside the archive
 go the edition's two install scripts as the release publishes them, stamped
 with the edition and that edition's release sites alone: ``install.sh`` and
 ``install.ps1``, or ``install-cn.sh`` and ``install-cn.ps1``. ``--tree``
-writes the mainland tree unpacked, without ``third_party/``, for a build or
+writes the mainland tree unpacked, without ``upstream_sources/``, for a build or
 a test run from it.
 
 Not pure: runs git, downloads, writes the archive and the scripts.
@@ -47,7 +47,7 @@ from shared.constants import (  # noqa: E402
 from shared.edition_tree import make_cn_tree  # noqa: E402
 
 # The upstream source the mainland packages do not carry, left out of its
-# archive's third_party/.
+# archive's upstream_sources/.
 CN_LEFT_OUT_SOURCES = ("xray-core-",)
 
 # The source of everything the packages carry, pinned to the archive at the
@@ -134,7 +134,7 @@ def write_source_archive(output_dir: Path, *, edition: str = "intl") -> None:
     """Write one edition's source archive and its two install scripts.
 
     ``neutrino-<version>/`` holds this tree as git carries it at the current
-    commit, the mainland tree for ``cn``, and ``neutrino-<version>/third_party/``
+    commit, the mainland tree for ``cn``, and ``neutrino-<version>/upstream_sources/``
     the pinned upstream archives of what that edition's packages carry, as
     they were fetched.
 
@@ -161,8 +161,8 @@ def write_source_archive(output_dir: Path, *, edition: str = "intl") -> None:
         if edition == "cn":
             make_cn_tree(tree)
 
-        third_party = tree / "third_party"
-        third_party.mkdir()
+        upstream = tree / "upstream_sources"
+        upstream.mkdir()
         for name, url, digest in SOURCE_ARCHIVES:
             if edition == "cn" and name.startswith(CN_LEFT_OUT_SOURCES):
                 continue
@@ -171,7 +171,7 @@ def write_source_archive(output_dir: Path, *, edition: str = "intl") -> None:
             found = hashlib.sha256(data).hexdigest()
             if found != digest:
                 raise SystemExit(f"{name}: expected sha256 {digest}, got {found}")
-            (third_party / name).write_bytes(data)
+            (upstream / name).write_bytes(data)
 
         with tarfile.open(target, "w:xz", preset=9) as archive:
             archive.add(tree, arcname=root)
@@ -179,7 +179,7 @@ def write_source_archive(output_dir: Path, *, edition: str = "intl") -> None:
 
 
 def write_cn_tree(target: Path) -> None:
-    """Write the mainland tree, unpacked and without third_party/.
+    """Write the mainland tree, unpacked and without upstream_sources/.
 
     Args:
         target: A directory that does not exist yet.
