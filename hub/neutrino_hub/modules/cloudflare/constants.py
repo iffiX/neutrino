@@ -74,8 +74,12 @@ CLOUDFLARE_TUNNEL_NAME = "neutrino-{name}"
 CLOUDFLARE_TUNNEL_TARGET = "{tunnel_id}.cfargotunnel.com"
 CLOUDFLARE_RECORD_COMMENT = "Neutrino hub"
 CLOUDFLARE_INGRESS_FALLBACK = "http_status:404"
-# The HTTP statuses a refused token answers with.
+# The HTTP statuses a refused token answers with, and the error codes of a
+# token Cloudflare cannot read whatever the status: an invalid token (1000),
+# invalid request headers (6003), an Authorization header of another shape
+# (6111), an authentication error (10000).
 CLOUDFLARE_HTTP_REFUSED = (401, 403)
+CLOUDFLARE_REFUSED_CODES = (1000, 6003, 6111, 10000)
 
 # The scheme of the address the way in adds to ``urls``.
 CLOUDFLARE_URL_SCHEME = "cf://"

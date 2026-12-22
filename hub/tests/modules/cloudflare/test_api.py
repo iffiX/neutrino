@@ -12,6 +12,7 @@ import pytest
 from neutrino_hub.exceptions import CloudflareApiError
 from neutrino_hub.modules.cloudflare.api import CloudflareApi
 from neutrino_hub.modules.cloudflare.constants import CLOUDFLARE_USER_AGENT
+from neutrino_hub.modules.frp.vendor_api import FrpHttpAnswer
 from tests.modules.cloudflare.fake_cloudflare import (
     CLOUDFLARE_ACCOUNT,
     CLOUDFLARE_TOKEN,
@@ -45,6 +46,24 @@ def test_a_refused_token_carries_cloudflares_words_and_not_the_token(account):
         "detail": "Cloudflare API 401: Invalid API Token (1000)"
     }
     assert "wrong" not in str(refused.value.params)
+
+
+def test_a_token_of_another_shape_is_refused_whatever_the_status():
+    def malformed(method, url, *, headers, body):
+        return FrpHttpAnswer(
+            status=400,
+            headers={},
+            body=b'{"success": false, "errors": [{"code": 6003, '
+            b'"message": "Invalid request headers"}]}',
+        )
+
+    with pytest.raises(CloudflareApiError) as refused:
+        CloudflareApi("not a token", transport=malformed).zones()
+
+    assert refused.value.code == "cloudflare_token_refused"
+    assert refused.value.params["detail"] == (
+        "Cloudflare API 400: Invalid request headers (6003)"
+    )
 
 
 def test_an_unreachable_api_is_its_own_code(account):

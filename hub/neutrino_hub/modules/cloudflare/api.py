@@ -18,6 +18,7 @@ from neutrino_hub.modules.cloudflare.constants import (
     CLOUDFLARE_CODE_TOKEN_REFUSED,
     CLOUDFLARE_CODE_UNREACHABLE,
     CLOUDFLARE_HTTP_REFUSED,
+    CLOUDFLARE_REFUSED_CODES,
     CLOUDFLARE_INGRESS_FALLBACK,
     CLOUDFLARE_LOOPBACK_HOST,
     CLOUDFLARE_RECORD_COMMENT,
@@ -281,7 +282,8 @@ class CloudflareApi:
         Raises:
             CloudflareApiError: ``cloudflare_unreachable {detail}`` when
                 Cloudflare could not be reached; ``cloudflare_token_refused
-                {detail}`` for a 401 or a 403; ``cloudflare_api_failed
+                {detail}`` for a 401, a 403, or an error of
+                ``CLOUDFLARE_REFUSED_CODES``; ``cloudflare_api_failed
                 {detail}`` for any other answer that is not a success, the
                 detail Cloudflare's own words.
         """
@@ -305,7 +307,7 @@ class CloudflareApi:
         if answer.status == CLOUDFLARE_HTTP_NOT_FOUND and is_gone_ok:
             return {}
         envelope = _envelope(answer.body)
-        if answer.status in CLOUDFLARE_HTTP_REFUSED:
+        if answer.status in CLOUDFLARE_HTTP_REFUSED or _is_token_refused(envelope):
             raise CloudflareApiError(
                 CLOUDFLARE_CODE_TOKEN_REFUSED,
                 detail=_answer_words(answer.status, envelope),
@@ -325,6 +327,14 @@ def _envelope(body: bytes) -> dict:
     except (ValueError, UnicodeDecodeError):
         return {}
     return parsed if isinstance(parsed, dict) else {}
+
+
+def _is_token_refused(envelope: dict) -> bool:
+    """Whether an envelope names an error of a token Cloudflare cannot read."""
+    return any(
+        isinstance(error, dict) and error.get("code") in CLOUDFLARE_REFUSED_CODES
+        for error in envelope.get("errors") or []
+    )
 
 
 def _answer_words(status: int, envelope: dict) -> str:
