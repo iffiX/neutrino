@@ -162,6 +162,7 @@ SERVICE_SETTLE_TIMEOUT_S = 300
 SETTING_LANGUAGE = "language"
 SETTING_THEME = "theme"
 SETTING_SSH_INCLUDE = "is_ssh_include_enabled"
+SETTING_OVERLAY_ROUTES = "is_overlay_routes_accepted"
 
 
 def end_process(status: int = 0) -> None:
@@ -394,6 +395,7 @@ class ClientResident:
             drivers=overlay_drivers,
             local_networks=self.platform.local_networks,
             ask_key=self._overlay_key,
+            is_routes_accepted=self._store.is_overlay_routes_accepted,
         )
         # One session per binding, by binding id, in the order joined.
         self._sessions: dict = {}
@@ -956,6 +958,10 @@ class ClientResident:
         self._store.set_theme(theme)
         self.notify()
 
+    def is_overlay_routes_accepted(self) -> bool:
+        """Whether the virtual networks' subnet routes are accepted."""
+        return self._store.is_overlay_routes_accepted()
+
     def is_ssh_include_enabled(self) -> bool:
         """Whether ``~/.ssh/config`` holds the line that includes Neutrino's own."""
         return self._ssh.is_include_installed()
@@ -1064,7 +1070,8 @@ class ClientResident:
         """Keep the Settings page's values, each one given, and say so.
 
         Args:
-            body: ``{language, theme, is_ssh_include_enabled}``, any of them.
+            body: ``{language, theme, is_ssh_include_enabled,
+                is_overlay_routes_accepted}``, any of them.
 
         Returns:
             Empty when kept; ``setting_value_unknown {name, value}`` for a
@@ -1074,10 +1081,12 @@ class ClientResident:
         language = body.get(SETTING_LANGUAGE)
         theme = body.get(SETTING_THEME)
         include = body.get(SETTING_SSH_INCLUDE)
+        routes = body.get(SETTING_OVERLAY_ROUTES)
         for name, value, is_taken in (
             (SETTING_LANGUAGE, language, language in CLIENT_LANGUAGES),
             (SETTING_THEME, theme, theme in CLIENT_THEMES),
             (SETTING_SSH_INCLUDE, include, isinstance(include, bool)),
+            (SETTING_OVERLAY_ROUTES, routes, isinstance(routes, bool)),
         ):
             if value is not None and not is_taken:
                 return {
@@ -1088,6 +1097,9 @@ class ClientResident:
             self._store.set_language(language)
         if theme is not None:
             self._store.set_theme(theme)
+        if routes is not None:
+            self._store.set_overlay_routes_accepted(routes)
+            self._overlay.apply_routes()
         if include is not None:
             try:
                 self._ssh.set_include(include)

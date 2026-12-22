@@ -29,7 +29,10 @@ it, and a connect of it is refused ``overlay_running_here``, a /32 beside it
 never counting; a hub's release stops
 the engine only when no other hub is on it; a stop ends a connect still logging
 in with the network as it stands; a write onto a binding finishes before
-``stop_keeping`` returns, and none starts after it.
+``stop_keeping`` returns, and none starts after it; a join names the routes
+switch, and a network that is on takes it with this machine's networks at
+the connect and at each poll, a failure logged once; a manual EasyTier
+network's file names an empty ``routes`` list while the switch is off.
 """
 
 import functools
@@ -228,6 +231,7 @@ def test_an_easytier_join_hands_the_daemon_the_secret_in_the_body(tmp_path):
             "network_secret": "s3cret",  # scan: allow
             "peer": "tcp://203.0.113.7:11010",
             "hostname": "Alice-s-box",
+            "is_routes_accepted": True,
         }
     ]
     assert platform.socket.addresses[0] == "/run/fake_easytier.sock"
@@ -473,6 +477,8 @@ class FakeDriver:
         join_refusal: The code a join fails with, empty for none.
         status_refusal: The code a status fails with, empty for none.
         on_join: Called inside a join, for a test to act mid-step.
+        routes: Every ``(is_accepted, networks)`` a join or a routes call
+            named, in order.
     """
 
     def __init__(self, provider, steps):
@@ -486,6 +492,8 @@ class FakeDriver:
         self.on_status = None
         self.is_waiting = False
         self.peers = []
+        self.routes = []
+        self.routes_refusal = ""
 
     def status(self, material):
         if self.on_status is not None:
@@ -502,13 +510,19 @@ class FakeDriver:
             "peers": list(self.peers) if self.is_on else [],
         }
 
-    def join(self, material, hostname):
+    def join(self, material, hostname, *, is_routes_accepted=True):
         self.steps.append(("join", self.provider))
+        self.routes.append((is_routes_accepted, None))
         if self.on_join is not None:
             self.on_join()
         if self.join_refusal:
             raise OverlayControlError(self.join_refusal)
         self.is_on = True
+
+    def apply_routes(self, material, *, hostname, is_accepted, networks):
+        self.routes.append((is_accepted, list(networks)))
+        if self.routes_refusal:
+            raise OverlayControlError(self.routes_refusal)
 
     def leave(self, material):
         self.steps.append(("leave", self.provider))
@@ -588,6 +602,7 @@ def subject_for(
     login_s=None,
     poll_s=0.01,
     networks=None,
+    routes_accepted=None,
 ):
     steps = []
     engines = {
@@ -608,6 +623,9 @@ def subject_for(
         login_timeout_s=timeout_s if login_s is None else login_s,
         poll_s=poll_s,
         local_networks=(lambda: list(networks)) if networks is not None else None,
+        is_routes_accepted=(
+            (lambda: routes_accepted[0]) if routes_accepted is not None else None
+        ),
     )
     return subject, engines, hubs, steps
 
@@ -1274,9 +1292,9 @@ class KeyAskingDriver(FakeDriver):
         super().__init__(provider, steps)
         self.keys = []
 
-    def join(self, material, hostname, ask_key=None):
+    def join(self, material, hostname, *, is_routes_accepted=True, ask_key=None):
         self.keys.append(ask_key())
-        super().join(material, hostname)
+        super().join(material, hostname, is_routes_accepted=is_routes_accepted)
 
 
 def test_a_join_that_needs_a_key_asks_the_hub_it_is_for():
@@ -1320,3 +1338,101 @@ def test_with_nobody_to_ask_a_join_that_needs_a_key_is_off_with_its_code():
     row = subject.hub_row("hub-a")
     assert row["state"] == "off"
     assert row["error"]["code"] == "overlay_key_failed"
+
+
+# --- the routes switch ---
+
+
+def test_a_manual_network_refusing_routes_names_an_empty_routes_list(tmp_path):
+    easytier, platform = drivers(tmp_path)
+    easytier.join(EASYTIER, "box")
+    applies = platform.socket.supervisor.applies
+    path = tmp_path / "easytier_state" / "networks" / "home.toml"
+
+    easytier.apply_routes(EASYTIER, hostname="box", is_accepted=False, networks=[])
+
+    assert "routes = []" in path.read_text().splitlines()
+    assert platform.socket.supervisor.applies == applies + 1
+
+    easytier.apply_routes(EASYTIER, hostname="box", is_accepted=True, networks=[])
+
+    assert "routes = []" not in path.read_text().splitlines()
+    assert platform.socket.supervisor.applies == applies + 2
+
+
+def test_a_manual_network_already_on_the_switch_asks_the_daemon_nothing(tmp_path):
+    easytier, platform = drivers(tmp_path)
+    easytier.join(EASYTIER, "box", is_routes_accepted=False)
+    asked = len(platform.socket.requests)
+
+    easytier.apply_routes(EASYTIER, hostname="box", is_accepted=False, networks=[])
+
+    assert len(platform.socket.requests) == asked
+
+
+def test_a_client_started_again_gives_the_daemon_the_switch_once(tmp_path):
+    easytier, platform = drivers(tmp_path)
+    easytier.join(EASYTIER, "box")
+    applies = platform.socket.supervisor.applies
+    again = OverlayEasytierDriver(platform=platform, ask=platform.socket)
+
+    again.apply_routes(EASYTIER, hostname="box", is_accepted=True, networks=[])
+    again.apply_routes(EASYTIER, hostname="box", is_accepted=True, networks=[])
+
+    assert [r["verb"] for r in platform.socket.requests].count("join") == 2
+    assert platform.socket.supervisor.applies == applies
+
+
+def test_a_console_takes_no_routes_switch(tmp_path):
+    easytier, platform = drivers(tmp_path)
+
+    easytier.apply_routes(CONSOLE, hostname="box", is_accepted=False, networks=[])
+
+    assert platform.socket.requests == []
+
+
+def test_a_connect_names_the_switch_and_applies_it_with_the_networks():
+    switch = [False]
+    subject, engines, _hubs, _steps = subject_for(
+        {"h1": [NETBIRD]}, networks=["192.168.1.0/24"], routes_accepted=switch
+    )
+    subject.look_here()
+
+    subject.connect("h1")
+
+    assert engines["netbird"].routes == [(False, None), (False, ["192.168.1.0/24"])]
+
+
+def test_the_switch_reaches_a_network_that_is_on_at_the_next_look():
+    switch = [True]
+    subject, engines, _hubs, _steps = subject_for(
+        {"h1": [NETBIRD]}, networks=["192.168.1.0/24"], routes_accepted=switch
+    )
+    subject.connect("h1")
+    switch[0] = False
+
+    subject.apply_routes()
+    subject.watch()
+
+    assert engines["netbird"].routes[-1] == (False, ["192.168.1.0/24"])
+
+
+def test_a_network_that_is_off_takes_no_routes_switch():
+    subject, engines, _hubs, _steps = subject_for({"h1": [NETBIRD]})
+
+    subject.watch()
+
+    assert engines["netbird"].routes == []
+
+
+def test_a_routes_failure_is_logged_once_and_leaves_the_network_on():
+    lines = []
+    subject, engines, _hubs, _steps = subject_for({"h1": [NETBIRD]}, log=lines.append)
+    engines["netbird"].routes_refusal = "overlay_routes_failed"
+
+    subject.connect("h1")
+    subject.watch()
+    subject.watch()
+
+    assert subject.hub_row("h1")["state"] == "on"
+    assert sum("routes: overlay_routes_failed" in line for line in lines) == 1

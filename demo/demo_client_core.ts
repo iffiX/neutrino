@@ -528,6 +528,7 @@ export class DemoClientCore {
   private clipboard = "";
   private terminalFontSize = TERMINAL_FONT_DEFAULT;
   private isSshIncludeEnabled = true;
+  private isOverlayRoutesAccepted = true;
   private readonly jumpHosts: DemoJumpHost[] = DEMO_JUMP_NAMES.map((name) => ({
     name,
     host: `${name}.${DEMO_JUMP_DOMAIN}`,
@@ -633,6 +634,9 @@ export class DemoClientCore {
         this.theme = textField(body, "theme") || this.theme;
         if (typeof body.is_ssh_include_enabled === "boolean") {
           this.isSshIncludeEnabled = body.is_ssh_include_enabled;
+        }
+        if (typeof body.is_overlay_routes_accepted === "boolean") {
+          this.isOverlayRoutesAccepted = body.is_overlay_routes_accepted;
         }
         return this.pushed();
       case "/api/ssh/jump/set":
@@ -767,6 +771,7 @@ export class DemoClientCore {
       mount_location_choices: [],
       home: "~",
       is_ssh_include_enabled: this.isSshIncludeEnabled,
+      is_overlay_routes_accepted: this.isOverlayRoutesAccepted,
       ssh_machines: isVisible ? this.sshMachines(apps) : [],
       ssh_jump_hosts: this.jumpHosts,
       notices: [],

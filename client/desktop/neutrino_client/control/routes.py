@@ -76,6 +76,7 @@ def state_payload(resident) -> dict:
         "mount_location_choices": resident.mount_location_choices(),
         "home": resident.home(),
         "is_ssh_include_enabled": resident.is_ssh_include_enabled(),
+        "is_overlay_routes_accepted": resident.is_overlay_routes_accepted(),
         "ssh_machines": resident.ssh_machine_rows(),
         "ssh_jump_hosts": resident.ssh_jump_hosts(),
         "is_connected": resident.is_connected(),

@@ -2,7 +2,9 @@
 
 Pure: strings in, a string out, no file and no process. The shape is the
 hub's own file less what only a hub does: this side listens on nothing,
-exports no network and names no device. ``instance_name`` is the network's
+exports no network and names no device. A network whose subnet routes are
+refused names an empty ``routes`` list, which takes the place of every
+route the peers offer. ``instance_name`` is the network's
 name, which is what ``easytier-cli -n`` selects. The RPC portal is the
 daemon's command-line flag, one per process, so no line here names it.
 """
@@ -127,7 +129,12 @@ def safe_hostname(name: str) -> str:
 
 
 def render_easytier_config(
-    *, network_name: str, network_secret: str, peer: str, hostname: str
+    *,
+    network_name: str,
+    network_secret: str,
+    peer: str,
+    hostname: str,
+    is_routes_accepted: bool = True,
 ) -> str:
     """Render one network's ``<network_name>.toml``.
 
@@ -136,6 +143,8 @@ def render_easytier_config(
         network_secret: The network's secret.
         peer: The hub's peer URI.
         hostname: What this machine is called on the network.
+        is_routes_accepted: Whether the subnet routes the peers offer are
+            taken.
 
     Returns:
         The file's text.
@@ -158,6 +167,7 @@ def render_easytier_config(
         f'hostname = "{hostname}"',
         "dhcp = true",
         "listeners = []",
+        *([] if is_routes_accepted else ["routes = []"]),
         "",
         "[network_identity]",
         f'network_name = "{network_name}"',

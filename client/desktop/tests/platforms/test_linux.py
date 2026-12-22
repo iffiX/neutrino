@@ -8,6 +8,7 @@ own tool, else through GTK.
 """
 
 import collections
+import json
 import os
 import pwd
 import struct
@@ -25,6 +26,7 @@ from neutrino_client.exceptions import (
     ShareAttachError,
 )
 from neutrino_client.platforms.linux import LinuxPlatform
+from neutrino_client.tailscale.constants import CLIENT_TAILSCALE_LOCAL_RULE_PRIORITY
 from tests.conftest import completed
 
 PwdEntry = collections.namedtuple("PwdEntry", "pw_name pw_uid pw_shell pw_dir")
@@ -734,3 +736,53 @@ def test_netbird_answers_on_the_clients_own_socket_and_starts_on_demand():
             "neutrino_client_netbird.service",
         ]
     ]
+
+
+def test_the_networks_kept_local_are_rules_to_main_ahead_of_tailscale(monkeypatch):
+    held = json.dumps(
+        [
+            {"priority": 0, "src": "all", "table": "local"},
+            {
+                "priority": CLIENT_TAILSCALE_LOCAL_RULE_PRIORITY,
+                "src": "all",
+                "dst": "10.0.0.0",
+                "dstlen": 8,
+                "table": "main",
+            },
+            {
+                "priority": CLIENT_TAILSCALE_LOCAL_RULE_PRIORITY,
+                "src": "all",
+                "dst": "192.168.1.0",
+                "dstlen": 24,
+                "table": "main",
+            },
+        ]
+    )
+    recorder = CommandRecorder([completed(stdout=held), completed(stdout="[]")])
+    monkeypatch.setattr(linux_module.subprocess, "run", recorder)
+
+    LinuxPlatform().keep_tailscale_networks_local(["192.168.1.0/24", "fd00:1::/64"])
+
+    priority = str(CLIENT_TAILSCALE_LOCAL_RULE_PRIORITY)
+    assert recorder.commands == [
+        ["ip", "-4", "-j", "rule", "show"],
+        ["ip", "-6", "-j", "rule", "show"],
+        ["ip", "rule", "del", "pref", priority, "to", "10.0.0.0/8", "table", "main"],
+        ["ip", "rule", "add", "pref", priority, "to", "fd00:1::/64", "table", "main"],
+    ]
+
+
+def test_a_rule_ip_refuses_to_add_is_an_os_error(monkeypatch):
+    recorder = CommandRecorder(
+        [
+            completed(stdout="[]"),
+            completed(stdout="[]"),
+            completed(
+                returncode=2, stderr="RTNETLINK answers: Operation not permitted"
+            ),
+        ]
+    )
+    monkeypatch.setattr(linux_module.subprocess, "run", recorder)
+
+    with pytest.raises(OSError):
+        LinuxPlatform().keep_tailscale_networks_local(["192.168.1.0/24"])

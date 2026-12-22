@@ -112,6 +112,7 @@ def test_a_link_key_joins_without_asking_the_hub():
         "tailnet": "tail1234.ts.net",
         "hostname": "laptop",
         "auth_key": "tskey-auth-link",
+        "is_routes_accepted": True,
     }
     assert asked == []
 
@@ -169,3 +170,79 @@ def test_a_tailnet_address_here_is_a_tailscale_the_client_did_not_start(
     networks, is_held
 ):
     assert OverlayTailscaleDriver.is_held_here(MATERIAL, networks) is is_held
+
+
+def offering(*routes) -> dict:
+    return {**RUNNING, "routes": list(routes)}
+
+
+def test_the_switch_on_keeps_the_networks_a_route_overlaps_local():
+    daemon = FakeDaemon(
+        tailscale_status=[
+            {"tailscale": offering("0.0.0.0/0", "192.168.1.0/24", "10.8.0.0/16")}
+        ]
+    )
+
+    driver_over(daemon).apply_routes(
+        MATERIAL,
+        hostname="laptop",
+        is_accepted=True,
+        networks=["192.168.1.0/24", "172.20.0.0/16", "fe80::/64"],
+    )
+
+    assert daemon.requests[-1] == {
+        "verb": "tailscale_routes",
+        "is_routes_accepted": True,
+        "local_networks": ["192.168.1.0/24"],
+    }
+
+
+def test_the_switch_off_keeps_nothing_local_and_reads_no_status():
+    daemon = FakeDaemon()
+
+    driver_over(daemon).apply_routes(
+        MATERIAL, hostname="laptop", is_accepted=False, networks=["192.168.1.0/24"]
+    )
+
+    assert daemon.requests == [
+        {"verb": "tailscale_routes", "is_routes_accepted": False, "local_networks": []}
+    ]
+
+
+def test_the_routes_are_asked_again_only_when_they_change():
+    daemon = FakeDaemon(tailscale_status=[{"tailscale": offering("10.8.0.0/16")}])
+    driver = driver_over(daemon)
+
+    for networks in (["192.168.1.0/24"], ["192.168.1.0/24"], ["10.8.4.0/24"]):
+        driver.apply_routes(
+            MATERIAL, hostname="laptop", is_accepted=True, networks=networks
+        )
+
+    sent = [r for r in daemon.requests if r["verb"] == "tailscale_routes"]
+    assert [r["local_networks"] for r in sent] == [[], ["10.8.4.0/24"]]
+
+
+def test_a_join_asks_the_routes_again():
+    daemon = FakeDaemon(tailscale_status=[{"tailscale": offering()}])
+    driver = driver_over(daemon)
+    driver.apply_routes(MATERIAL, hostname="laptop", is_accepted=True, networks=[])
+
+    driver.join(MATERIAL, "laptop", is_routes_accepted=False)
+    driver.apply_routes(MATERIAL, hostname="laptop", is_accepted=True, networks=[])
+
+    assert [r["verb"] for r in daemon.requests].count("tailscale_routes") == 2
+    (joined,) = [r for r in daemon.requests if r["verb"] == "tailscale_on"]
+    assert joined["is_routes_accepted"] is False
+
+
+def test_a_refused_routes_request_is_the_refusal():
+    daemon = FakeDaemon(
+        tailscale_routes=[{"code": "overlay_routes_failed", "params": {"detail": "x"}}]
+    )
+
+    with pytest.raises(OverlayControlError) as raised:
+        driver_over(daemon).apply_routes(
+            MATERIAL, hostname="laptop", is_accepted=False, networks=[]
+        )
+
+    assert raised.value.code == "overlay_routes_failed"

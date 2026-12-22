@@ -1675,6 +1675,7 @@ def test_the_settings_save_keeps_each_value_given(two_hubs, tmp_path):
         ({"language": "fr"}, "language", "fr"),
         ({"theme": "pink"}, "theme", "pink"),
         ({"is_ssh_include_enabled": "yes"}, "is_ssh_include_enabled", "yes"),
+        ({"is_overlay_routes_accepted": "no"}, "is_overlay_routes_accepted", "no"),
     ],
 )
 def test_a_setting_value_it_does_not_take_keeps_nothing(two_hubs, body, name, value):
@@ -1920,6 +1921,7 @@ class FakeOverlayDriver:
 
     def __init__(self):
         self.steps = []
+        self.routes = []
         self.is_on = False
         self.peers = []
 
@@ -1932,9 +1934,12 @@ class FakeOverlayDriver:
             "peers": list(self.peers) if self.is_on else [],
         }
 
-    def join(self, material, hostname):
+    def join(self, material, hostname, *, is_routes_accepted=True):
         self.steps.append(("join", material["network_name"]))
         self.is_on = True
+
+    def apply_routes(self, material, *, hostname, is_accepted, networks):
+        self.routes.append(is_accepted)
 
     def leave(self, material):
         self.steps.append(("leave", material["network_name"]))
@@ -2201,6 +2206,21 @@ def test_connect_and_disconnect_reach_the_hubs_network(overlay_resident):
     assert driver.steps[-1] == ("leave", "home")
     wait_until(lambda: enrollment.bindings()[0]["is_overlay_on"] is False)
     assert enrollment.bindings()[0]["is_overlay_on"] is False
+
+
+def test_the_routes_switch_is_kept_and_reaches_the_network_that_is_on(
+    overlay_resident,
+):
+    resident, driver = overlay_resident
+    assert resident.connect_overlay("h1") == {}
+    wait_until(lambda: resident.hubs()[0]["overlay"]["state"] == "on")
+    assert driver.routes == [True]
+
+    assert resident.apply_settings({"is_overlay_routes_accepted": False}) == {}
+    resident._overlay.watch()
+
+    assert resident.is_overlay_routes_accepted() is False
+    assert driver.routes[-1] is False
 
 
 def test_a_second_connect_while_one_runs_is_dropped_and_never_busy(

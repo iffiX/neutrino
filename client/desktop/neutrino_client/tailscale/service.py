@@ -4,7 +4,9 @@ The daemon's service runs only while Tailscale is in use: ``tailscale_on``
 keeps the file ``tailscale_in_use``, starts the service and brings the
 daemon up on the tailnet the hub names, with a key when it holds no node of
 that tailnet; ``tailscale_off`` brings it down, keeping its node, and stops
-the service. ``tailscale_status`` reads where it stands. Every change of
+the service. ``tailscale_status`` reads where it stands, and
+``tailscale_routes`` sets whether it accepts the tailnet's subnet routes and
+which of this machine's networks stay on its own routes. Every change of
 prefs runs as root, since tailscaled takes them from root alone, and every
 command names the client's own socket.
 
@@ -23,6 +25,7 @@ import time
 
 from neutrino_client import bundled
 from neutrino_client.core import files
+from neutrino_client.core.subnet_routes import is_route
 from neutrino_client.tailscale.constants import (
     CLIENT_TAILSCALE_COMMAND_TIMEOUT_S,
     CLIENT_TAILSCALE_IN_USE_FILE_NAME,
@@ -43,8 +46,9 @@ def parse_status(text: str) -> "dict | None":
         text: What the command printed.
 
     Returns:
-        ``{"backend_state", "tailnet", "address", "peers"}``, each peer
-        ``{"address", "fqdn", "is_online"}``; None for text that is not the
+        ``{"backend_state", "tailnet", "address", "peers", "routes"}``, each
+        peer ``{"address", "fqdn", "is_online"}``, and ``routes`` the subnet
+        routes the peers offer, sorted; None for text that is not the
         status.
     """
     try:
@@ -58,9 +62,11 @@ def parse_status(text: str) -> "dict | None":
     if isinstance(tailnet, dict) and tailnet.get("MagicDNSSuffix"):
         suffix = str(tailnet["MagicDNSSuffix"])
     peers = []
+    routes = set()
     for entry in (status.get("Peer") or {}).values():
         if not isinstance(entry, dict):
             continue
+        routes.update(str(route) for route in entry.get("PrimaryRoutes") or [])
         peers.append(
             {
                 "address": _ipv4_first(entry.get("TailscaleIPs")),
@@ -73,6 +79,7 @@ def parse_status(text: str) -> "dict | None":
         "tailnet": suffix,
         "address": _ipv4_first(status.get("TailscaleIPs")),
         "peers": peers,
+        "routes": sorted(routes),
     }
 
 
@@ -133,8 +140,9 @@ class ClientTailscaleRoot:
         """Bring the client's tailscaled onto the hub's tailnet.
 
         Args:
-            request: ``{tailnet, hostname, auth_key}``; ``auth_key`` empty
-                when the client holds none.
+            request: ``{tailnet, hostname, auth_key, is_routes_accepted}``;
+                ``auth_key`` empty when the client holds none, and the
+                routes accepted unless ``is_routes_accepted`` is false.
 
         Returns:
             None once ``tailscale up`` returned; else a refusal:
@@ -149,6 +157,7 @@ class ClientTailscaleRoot:
         tailnet = str(request.get("tailnet", "") or "")
         hostname = str(request.get("hostname", "") or "")
         key = str(request.get("auth_key", "") or "")
+        is_routes_accepted = request.get("is_routes_accepted") is not False
         files.write_text(self._in_use_path, "", mode=0o600)
         self._platform.switch_tailscale_service(True)
         status = self._started_status()
@@ -161,7 +170,7 @@ class ClientTailscaleRoot:
         is_logged_out = status["backend_state"] in TAILSCALE_BACKENDS_WITHOUT_LOGIN
         if is_logged_out and not key:
             return _refusal("overlay_key_needed")
-        words = ["up", *self.up_flags(hostname)]
+        words = ["up", *self.up_flags(hostname, is_routes_accepted)]
         if is_logged_out:
             files.write_text(self._key_path, key, mode=0o600)
             words.append(f"--auth-key=file:{self._key_path}")
@@ -192,6 +201,40 @@ class ClientTailscaleRoot:
             os.unlink(self._in_use_path)
             self._log("Tailscale not in use")
         self._platform.switch_tailscale_service(False)
+        self._platform.keep_tailscale_networks_local([])
+        return None
+
+    def routes(self, request: dict) -> "dict | None":
+        """Set whether the tailnet's subnet routes are accepted.
+
+        Args:
+            request: ``{is_routes_accepted, local_networks}``: the switch,
+                and this machine's networks that stay on its own routes
+                while it is on. Text that is not a network is dropped.
+
+        Returns:
+            None once set; ``overlay_routes_failed {detail}`` when
+            ``tailscale set`` fails.
+
+        Raises:
+            OSError: When a network cannot be kept local.
+        """
+        is_accepted = request.get("is_routes_accepted") is not False
+        networks = request.get("local_networks")
+        kept = (
+            [text for text in networks or [] if is_route(text)] if is_accepted else []
+        )
+        if is_accepted:
+            self._platform.keep_tailscale_networks_local(kept)
+        result = self._run(
+            ["set", f"--accept-routes={'true' if is_accepted else 'false'}"],
+            CLIENT_TAILSCALE_COMMAND_TIMEOUT_S,
+        )
+        if result.returncode != 0:
+            return _refusal("overlay_routes_failed", {"detail": _words(result)})
+        if not is_accepted:
+            self._platform.keep_tailscale_networks_local([])
+        self._log(f"Tailscale routes accepted: {is_accepted}, kept local: {kept}")
         return None
 
     def status(self) -> dict:
@@ -203,19 +246,25 @@ class ClientTailscaleRoot:
         """
         return {"tailscale": self._status()}
 
-    def up_flags(self, hostname: str) -> list:
+    def up_flags(self, hostname: str, is_routes_accepted: bool = True) -> list:
         """The prefs every ``tailscale up`` of the client states.
 
         Args:
             hostname: What the machine is called on the tailnet; empty takes
                 the system's name.
+            is_routes_accepted: Whether the tailnet's subnet routes are
+                accepted.
 
         Returns:
-            ``--reset``, no DNS and no routes from the tailnet, the name, on
-            Linux no firewall rules of the daemon's own, and on Windows the
-            daemon kept running with nobody signed in.
+            ``--reset``, no DNS from the tailnet, its routes as the switch
+            says, the name, on Linux no firewall rules of the daemon's own,
+            and on Windows the daemon kept running with nobody signed in.
         """
-        flags = ["--reset", "--accept-dns=false", "--accept-routes=false"]
+        flags = [
+            "--reset",
+            "--accept-dns=false",
+            f"--accept-routes={'true' if is_routes_accepted else 'false'}",
+        ]
         if hostname:
             flags.append(f"--hostname={hostname}")
         if self._platform.os_name == "linux":

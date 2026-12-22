@@ -9,7 +9,10 @@ refuses without running while the daemon is on another network; a leave is
 ``netbird down`` and then the service stopped, also with the daemon already
 down; the hub is seen at its address or by its name; two hubs on one
 management URL are one network; the hub's host is its own address, then an
-address of the binding inside NetBird's network, then its name.
+address of the binding inside NetBird's network, then its name; the routes
+switch selects every route but a default route and one overlapping this
+machine's networks, deselects every route while off, and runs nothing while
+the selection already matches.
 """
 
 import json
@@ -22,6 +25,7 @@ from neutrino_client.exceptions import OverlayControlError
 from neutrino_client.netbird.driver import (
     OverlayNetbirdDriver,
     netbird_management_key,
+    parse_networks,
 )
 from tests.core.test_overlay import NETBIRD, NETBIRD_DAEMON, ScriptedPlatform
 
@@ -277,3 +281,83 @@ def test_a_daemon_off_the_network_names_no_peers(tmp_path):
     )
 
     assert netbird.status(NETBIRD)["peers"] == []
+
+
+NETWORKS_LIST = """Available Networks:
+
+  - ID: lan
+    Network: 192.168.1.0/24
+    Status: Not Selected
+
+  - ID: office
+    Network: 10.8.0.0/16
+    Status: Selected
+
+  - ID: exit
+    Network: 0.0.0.0/0
+    Status: Selected
+
+  - ID: docs
+    Domains: docs.example.com
+    Status: Not Selected
+    Resolved IPs: -
+"""
+
+
+def selections(platform) -> list:
+    """The ``networks`` calls that changed the selection."""
+    return [
+        without_address(args)[1:]
+        for binary, args in platform.runs
+        if binary == "netbird" and args[:2] != ["networks", "list"]
+    ]
+
+
+def test_the_list_names_each_route_and_whether_it_is_selected():
+    assert parse_networks(NETWORKS_LIST) == [
+        {"id": "lan", "network": "192.168.1.0/24", "is_selected": False},
+        {"id": "office", "network": "10.8.0.0/16", "is_selected": True},
+        {"id": "exit", "network": "0.0.0.0/0", "is_selected": True},
+        {"id": "docs", "network": "", "is_selected": False},
+    ]
+    assert parse_networks("No networks available.\n") == []
+
+
+def test_the_switch_on_selects_all_but_the_default_and_an_overlap(tmp_path):
+    netbird, _easytier, platform = drivers(tmp_path)
+    platform.answer("netbird", "networks", stdout=NETWORKS_LIST)
+
+    netbird.apply_routes(
+        NETBIRD, hostname="box", is_accepted=True, networks=["192.168.1.0/24"]
+    )
+
+    assert selections(platform) == [["select", "office", "docs"]]
+
+
+def test_the_switch_off_deselects_every_route(tmp_path):
+    netbird, _easytier, platform = drivers(tmp_path)
+    platform.answer("netbird", "networks", stdout=NETWORKS_LIST)
+
+    netbird.apply_routes(NETBIRD, hostname="box", is_accepted=False, networks=[])
+
+    assert selections(platform) == [["deselect", "all"]]
+
+
+def test_a_selection_already_as_the_switch_says_runs_nothing(tmp_path):
+    netbird, _easytier, platform = drivers(tmp_path)
+    unselected = NETWORKS_LIST.replace("Status: Selected", "Status: Not Selected")
+    platform.answer("netbird", "networks", stdout=unselected)
+
+    netbird.apply_routes(NETBIRD, hostname="box", is_accepted=False, networks=[])
+
+    assert selections(platform) == []
+
+
+def test_a_list_netbird_refuses_is_routes_failed(tmp_path):
+    netbird, _easytier, platform = drivers(tmp_path)
+    platform.answer("netbird", "networks", returncode=1, stderr="not connected")
+
+    with pytest.raises(OverlayControlError) as raised:
+        netbird.apply_routes(NETBIRD, hostname="box", is_accepted=True, networks=[])
+
+    assert raised.value.code == "overlay_routes_failed"

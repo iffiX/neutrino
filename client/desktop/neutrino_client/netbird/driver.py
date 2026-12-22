@@ -9,6 +9,9 @@ takes the client's own WireGuard interface and port, so the hub's NetBird or
 a person's own on the same machine is never touched. The daemon's service
 runs only while NetBird is in use: a join asks the client's EasyTier daemon
 to start it first, and a leave to stop it after.
+
+The subnet routes the network offers are NetBird's networks: the driver
+selects the ones the routes switch allows and deselects the rest.
 """
 
 import json
@@ -21,6 +24,7 @@ from neutrino_client.constants import (
     CLIENT_OVERLAY_STATUS_TIMEOUT_S,
 )
 from neutrino_client.control.easytier_socket import ask_easytier_daemon
+from neutrino_client.core.subnet_routes import is_route_taken
 from neutrino_client.exceptions import OverlayControlError
 from neutrino_client.netbird.constants import (
     CLIENT_NETBIRD_INTERFACE_NAMES,
@@ -86,6 +90,28 @@ def _connected_peers(status: dict) -> list:
             if peer.get("status") == "Connected"
         }
     )
+
+
+def parse_networks(text: str) -> list:
+    """``netbird networks list`` as the driver reads it.
+
+    Args:
+        text: What the command printed.
+
+    Returns:
+        ``[{"id", "network", "is_selected"}]`` in the listed order;
+        ``network`` is empty for a route named by domains.
+    """
+    routes = []
+    for line in (text or "").splitlines():
+        key, _, value = line.strip().partition(": ")
+        if key == "- ID":
+            routes.append({"id": value.strip(), "network": "", "is_selected": False})
+        elif routes and key == "Network":
+            routes[-1]["network"] = value.strip()
+        elif routes and key == "Status":
+            routes[-1]["is_selected"] = value.strip() == "Selected"
+    return routes
 
 
 class OverlayNetbirdDriver:
@@ -207,12 +233,16 @@ class OverlayNetbirdDriver:
             "peers": _connected_peers(status) if is_on else [],
         }
 
-    def join(self, material: dict, hostname: str) -> None:
+    def join(
+        self, material: dict, hostname: str, *, is_routes_accepted: bool = True
+    ) -> None:
         """Bring the daemon up on the network the setup key names.
 
         Args:
             material: The hub's overlay object.
             hostname: Unused; NetBird names the peer itself.
+            is_routes_accepted: Unused; the routes follow at
+                :meth:`apply_routes`.
 
         Raises:
             OverlayControlError: ``overlay_other_network`` while the daemon
@@ -243,6 +273,48 @@ class OverlayNetbirdDriver:
         if result.returncode != 0:
             raise OverlayControlError(
                 "overlay_join_failed", {"detail": _detail(result)}
+            )
+
+    def apply_routes(
+        self, material: dict, *, hostname: str, is_accepted: bool, networks: list
+    ) -> None:
+        """Select the routes the switch allows, and deselect the rest.
+
+        While the switch is off no route is selected. While it is on every
+        route is selected but a default route and a route overlapping one of
+        this machine's networks; a route named by domains is selected.
+
+        Args:
+            material: The hub's overlay object.
+            hostname: Unused.
+            is_accepted: The routes switch.
+            networks: This machine's networks.
+
+        Raises:
+            OverlayControlError: ``overlay_routes_failed`` with NetBird's
+                words, ``bundle_missing`` or ``overlay_daemon_down``.
+        """
+        result = self._netbird(["networks", "list"], CLIENT_OVERLAY_STATUS_TIMEOUT_S)
+        if result.returncode != 0:
+            raise OverlayControlError(
+                "overlay_routes_failed", {"detail": _detail(result)}
+            )
+        routes = parse_networks(result.stdout)
+        if is_accepted:
+            wanted = [
+                route["id"]
+                for route in routes
+                if not route["network"] or is_route_taken(route["network"], networks)
+            ]
+        else:
+            wanted = []
+        if all((route["id"] in wanted) == route["is_selected"] for route in routes):
+            return
+        words = ["select", *wanted] if wanted else ["deselect", "all"]
+        result = self._netbird(["networks", *words], CLIENT_OVERLAY_STATUS_TIMEOUT_S)
+        if result.returncode != 0:
+            raise OverlayControlError(
+                "overlay_routes_failed", {"detail": _detail(result)}
             )
 
     def leave(self, material: dict) -> None:

@@ -105,6 +105,7 @@ def console_request(**changes):
             "overlay_console_invalid",
         ),
         (console_request(is_secure_mode="yes"), "overlay_request_invalid"),
+        (join_request(is_routes_accepted="no"), "overlay_request_invalid"),
         ({"verb": "leave", "network_name": "a/b"}, "overlay_network_invalid"),
     ],
 )
@@ -160,6 +161,17 @@ def test_a_join_writes_the_networks_file_for_root_alone(tmp_path):
         "is_netbird_on": False,
     }
     assert len(supervisor.commands) == 1
+
+
+def test_a_join_refusing_routes_writes_them_empty_and_restarts_the_core(tmp_path):
+    daemon, supervisor = make_daemon(tmp_path)
+    daemon.handle(join_request())
+
+    daemon.handle(join_request(is_routes_accepted=False))
+
+    path = tmp_path / "state" / "networks" / "home.toml"
+    assert "routes = []" in path.read_text().splitlines()
+    assert len(supervisor.commands) == 2
 
 
 def test_an_unchanged_join_restarts_nothing(tmp_path):

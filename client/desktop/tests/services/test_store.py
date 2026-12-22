@@ -72,6 +72,16 @@ def test_a_theme_the_client_does_not_offer_is_kept_as_the_default(store):
     assert store.theme() == CLIENT_DEFAULT_THEME
 
 
+def test_the_routes_switch_is_on_until_turned_off_and_round_trips(store, tmp_path):
+    assert store.is_overlay_routes_accepted() is True
+
+    store.set_overlay_routes_accepted(False)
+
+    assert store.is_overlay_routes_accepted() is False
+    written = json.loads((tmp_path / "state.json").read_text())
+    assert written["is_overlay_routes_accepted"] is False
+
+
 def test_mount_records_round_trip(store):
     store.set_mount("r1", RECORD)
 
@@ -123,6 +133,7 @@ def test_a_file_an_older_build_wrote_is_read_without_its_keys(tmp_path):
         "language": "",
         "theme": "",
         "terminal_font_size": 0,
+        "is_overlay_routes_accepted": True,
         "ai": {"tool_configs": {"claude": {"default": "m2"}}},
         "local_ports": {},
         "files_addresses": {},

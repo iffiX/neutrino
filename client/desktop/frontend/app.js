@@ -4431,13 +4431,15 @@ function openJumpDialog(state, jump) {
 // while it holds what the client uses.
 let settingsDraft = null;
 
-// The About card, then the settings card: the language and the palette,
-// nothing sent until Save, the frame lit while the page holds a change.
+// The About card, the Update card, the Network card, then the settings
+// card: the language and the palette, nothing sent until Save, the frame lit
+// while the page holds a change.
 function drawSettings(state) {
   const page = document.createElement('div');
   page.className = 'settings_page';
   page.appendChild(aboutSection(state));
   page.appendChild(updateCard(state));
+  page.appendChild(networkCard(state));
   const saved = { language: language, theme: theme };
   const draft = settingsDraft || saved;
   const isDirty = draft.language !== saved.language || draft.theme !== saved.theme;
@@ -4485,6 +4487,19 @@ function drawSettings(state) {
   card.appendChild(actions);
   page.appendChild(card);
   return page;
+}
+
+// Network: the switch that accepts the virtual networks' subnet routes,
+// acted on at once.
+function networkCard(state) {
+  const card = document.createElement('div');
+  card.className = 'card settings';
+  card.appendChild(cardHeader(t('ui.network_title')));
+  const isOn = state.is_overlay_routes_accepted !== false;
+  card.appendChild(flagSwitch(t('ui.settings.overlay_routes'), isOn, true, () => {
+    send('/api/settings/set', { is_overlay_routes_accepted: !isOn });
+  }));
+  return card;
 }
 
 // About, as the panel's About card: a header with the title, then two

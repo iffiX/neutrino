@@ -7,14 +7,24 @@ from neutrino_client.cli import settings, wording
 
 def test_show_prints_each_setting_its_value_and_its_values(running, capsys):
     running.state["is_ssh_include_enabled"] = True
+    running.state["is_overlay_routes_accepted"] = True
 
     assert settings.main_show() == 0
 
     assert capsys.readouterr().out.splitlines() == [
-        "language     en  en, zh-CN",
-        "theme        dark  system, dark, light",
-        "ssh_include  on  on, off",
+        "language        en  en, zh-CN",
+        "theme           dark  system, dark, light",
+        "overlay_routes  on  on, off",
+        "ssh_include     on  on, off",
     ]
+
+
+def test_the_routes_switch_shows_off_once_turned_off(running, capsys):
+    running.state["is_overlay_routes_accepted"] = False
+
+    assert settings.main_show() == 0
+
+    assert "overlay_routes  off  on, off" in capsys.readouterr().out.splitlines()
 
 
 @pytest.mark.parametrize(
@@ -24,6 +34,8 @@ def test_show_prints_each_setting_its_value_and_its_values(running, capsys):
         ("theme", "light", {"theme": "light"}),
         ("ssh_include", "on", {"is_ssh_include_enabled": True}),
         ("ssh_include", "off", {"is_ssh_include_enabled": False}),
+        ("overlay_routes", "off", {"is_overlay_routes_accepted": False}),
+        ("overlay_routes", "on", {"is_overlay_routes_accepted": True}),
     ],
 )
 def test_set_sends_the_one_setting(running, name, value, body):
@@ -43,7 +55,8 @@ def test_a_value_the_setting_does_not_take_exits_1(running, capsys):
 def test_a_name_that_is_no_setting_prints_the_names(running, capsys):
     assert settings.main_set("font", "12") == 1
     assert capsys.readouterr().err.strip() == (
-        "no setting named font; there are: language, theme, ssh_include"
+        "no setting named font; there are: language, theme, overlay_routes, "
+        "ssh_include"
     )
 
 

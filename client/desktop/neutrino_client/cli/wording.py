@@ -96,6 +96,7 @@ CLIENT_CODE_WORDS = {
         ),
         "overlay_join_failed": "joining the virtual network failed: {detail}",
         "overlay_leave_failed": "leaving the virtual network failed: {detail}",
+        "overlay_routes_failed": "applying the subnet routes failed: {detail}",
         "overlay_key_failed": (
             "the hub gave no key to join {provider}; connect to the hub another "
             "way and try again"
@@ -352,6 +353,7 @@ CLIENT_CODE_WORDS = {
         "overlay_other_network": "本机已在另一个虚拟网里；先离开它再加入 {network}",
         "overlay_join_failed": "加入虚拟网失败：{detail}",
         "overlay_leave_failed": "离开虚拟网失败：{detail}",
+        "overlay_routes_failed": "应用子网路由失败：{detail}",
         "overlay_key_failed": "中枢没有给出加入 {provider} 的 key；先用别的方式连上中枢再试",
         "overlay_key_refused": "Tailscale 拒绝了这个 key：{detail}",
         "overlay_unknown": "这台中枢没有运行能生成 key 的 {provider}",

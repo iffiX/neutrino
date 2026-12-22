@@ -45,6 +45,19 @@ def test_the_file_names_the_instance_the_network_and_the_peer():
     assert 'relay_network_whitelist = "home"' in text
 
 
+def test_refused_routes_are_an_empty_list_ahead_of_every_table():
+    lines = rendered(is_routes_accepted=False).splitlines()
+
+    assert lines[:5] == [
+        'instance_name = "home"',
+        'hostname = "box"',
+        "dhcp = true",
+        "listeners = []",
+        "routes = []",
+    ]
+    assert "routes" not in rendered()
+
+
 def test_the_file_names_no_portal_no_device_and_no_export():
     text = rendered()
 

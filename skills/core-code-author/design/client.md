@@ -40,7 +40,7 @@ The document has these parts:
 | `services[]` | one per published service, with the hub's wire fields (`hub_id`, `id`, `app_id`, `name`, `device_id`, `module`, `kind`, `payload`, `is_healthy`, `unhealthy_code`), plus `job`, `last_error` and, for every entry the client forwards ("The local port table"), `local_port` (the setting: the hub's number, a number of the person's, or `auto` for an entry of no app) and `forward` (empty, or the loopback port the forward listens on) |
 | `mounts[]` | the desktop's mount records, one per share mounted or being mounted |
 | `terminals` | `machines[]`, each with its enabled `accounts`, and `sessions[]`, as the hub sends them |
-| `language`, `theme`, `terminal_font_size`, `is_ssh_include_enabled` | the client's own settings, at the top level; the last on a desktop alone ("SSH for other programs") |
+| `language`, `theme`, `terminal_font_size`, `is_overlay_routes_accepted`, `is_ssh_include_enabled` | the client's own settings, at the top level; `is_overlay_routes_accepted` (true until the person turns it off) on a desktop and on Android ("The subnet routes"), and `is_ssh_include_enabled` on a desktop alone ("SSH for other programs") |
 | `ssh_machines[]`, `ssh_jump_hosts[]` | on a desktop alone ("The SSH page"): one row per machine with an `ssh` entry, `hub_id`, `device_id`, `name`, `host` (without `.nt`), `is_healthy` (false while the hub reports an account's entry unhealthy) and `accounts[]` (`account`, `local_port`, the default first); and one row per jump host, `name`, `host`, `port`, `account`, `key_file`, `via_hub_id` and `via_device_id`, in the order they were added |
 | `client_update` | `version` (the newest client when it is newer than this one, else empty), `job` (empty, `checking` or `updating`), `checked_at` (when the last check ended; null before the first) and `last_error`; on a desktop and on Android ("The Settings page") |
 
@@ -536,10 +536,10 @@ reads them each time its overlay poll looks at the networks.
 | --- | --- |
 | The client's tailscaled has its own state, socket, device and port: state in the client's state directory under `tailscale`, the socket `/run/neutrino/client/tailscaled.sock` on Linux, `/var/run/neutrino/client/tailscaled.sock` on macOS and the pipe `\\.\pipe\neutrino_client_tailscaled` on Windows, the device `tsclient0`, the next free `utunN` on macOS and `NeutrinoTailscale` on Windows, and the port 41642. | A hub on the same computer and a person's own install take Tailscale's defaults, `tailscale0` and 41641. |
 | Its service runs only while Tailscale is in use, kept by the EasyTier daemon with the file `tailscale_in_use`, as NetBird's ("The client's NetBird daemon"); no package starts it. | The same mechanism as NetBird's, for the same reasons. |
-| Every `tailscale` command runs as root in the EasyTier daemon: `tailscale_on {tailnet, hostname, auth_key}` starts the service and runs `tailscale up --reset --accept-dns=false --accept-routes=false --hostname=<name>`, with `--netfilter-mode=off` on Linux and `--unattended` on Windows; `tailscale_off` runs `tailscale down`, which keeps the node, and stops the service; `tailscale_status` reads `tailscale status --json`. | tailscaled takes prefs from root alone, and the client runs as the person. |
+| Every `tailscale` command runs as root in the EasyTier daemon: `tailscale_on {tailnet, hostname, auth_key, is_routes_accepted}` starts the service and runs `tailscale up --reset --accept-dns=false --accept-routes=<the routes switch> --hostname=<name>`, with `--netfilter-mode=off` on Linux and `--unattended` on Windows; `tailscale_off` runs `tailscale down`, which keeps the node, stops the service and deletes the rules of "The subnet routes"; `tailscale_routes {is_routes_accepted, local_networks}` runs `tailscale set --accept-routes=<the switch>` and keeps those rules; `tailscale_status` reads `tailscale status --json`. | tailscaled takes prefs from root alone, and the client runs as the person. |
 | A key goes to `tailscale up` only while the daemon holds no node of the hub's tailnet: the key the client link carried, else one the hub makes when asked with `overlay_key`. A key Tailscale refuses, spent or expired, is replaced once by one the hub makes. A node of another tailnet is logged out first. The key reaches `tailscale up` in a file only root reads, deleted after it. | A turn of **Use** off and on again needs no key, and a key is worth nothing once used. |
 | The key the client link carried stays on the binding's `tailscale` object when the hub's state names the tailnet without one. | A client joined on the hub's LAN that turns Tailscale on away from it reaches no hub to ask for a key. |
-| The client takes no routes and no DNS from the tailnet, and on Linux no firewall rules of the daemon's own. | The client reaches the hub's services through the hub; a route onto a network the computer sits on itself would take that network's traffic into the tunnel, and Tailscale's default rules drop the 100.64.0.0/10 traffic of every other engine. |
+| The client takes no DNS from the tailnet, its subnet routes as "The subnet routes" says, and on Linux no firewall rules of the daemon's own. | The resolver stays the computer's own, and Tailscale's default rules drop the 100.64.0.0/10 traffic of every other engine. |
 
 #### The client's NetBird daemon
 
@@ -548,6 +548,31 @@ reads them each time its overlay poll looks at the networks.
 | The client's NetBird daemon answers at an address of its own: `/run/neutrino/client/netbird.sock` on Linux, `/var/run/neutrino/client/netbird.sock` on macOS and `tcp://127.0.0.1:41733` on Windows, and every `netbird` command the client runs names it with `--daemon-addr`. Its `up` takes the WireGuard interface `nbclient0`, `utun109` on macOS, and the port 51821. | The hub's daemon on Linux and a person's own install answer at NetBird's default socket with `wt0` and 51820. Two daemons on one socket leave the second unable to bind, and systemd restarts it every 5 s for ever; when the hub's daemon restarts, the client's can take the socket and the hub's NetBird stays down. |
 | The daemon's service runs only while NetBird is in use. The EasyTier daemon, root or SYSTEM, keeps the file `netbird_in_use` in its state directory: **Use** sends it `netbird_on`, which writes the file and starts the service, before `netbird up`; a leave sends `netbird_off` after `netbird down`, which removes the file and stops the service, and on Linux disables it. At its own start the daemon starts the service when the file is there and stops it otherwise. | A NetBird the client does not use holds nothing open. The EasyTier daemon already runs as root on every desktop, and the client runs as the person, who cannot start a system service. |
 | No package starts the service: the Linux unit is never enabled and an install runs `systemctl disable --now` on it, the Windows service starts on demand, and the macOS LaunchDaemon is not run at load. | An older package enabled it and left it restarting for ever; the install stops it, and a person who used NetBird before the upgrade turns **Use** on again, since no older package wrote the file. |
+
+#### The subnet routes
+
+A hub offers the networks it serves as subnet routes on every engine
+([hub_components/network.md](hub_components/network.md), "The ways in from
+outside"), and a NetBird or EasyTier peer or a tailnet device of the
+person's own may offer more. The client decides which of them it takes with
+one setting, `is_overlay_routes_accepted`, the switch
+`ui.settings.overlay_routes` on the Settings page's **Network** card.
+
+| Rule | Reason |
+| --- | --- |
+| One switch holds for every engine the client runs, NetBird, EasyTier and Tailscale alike, and it is on until the person turns it off. | iffi 2026-12-22: the hub keeps offering its routes, and the client decides whether it takes them, in one place for every engine. A route reaches every port of a machine behind the hub. |
+| The default route, `0.0.0.0/0` and `::/0`, is never taken, whatever the switch says. | A default route through a virtual network took the whole traffic of the Android app before, and the computer's way out is its own network. |
+| A change takes effect at once on the network that is on: the switch wakes the overlay poll, and every poll after it applies the switch again. A connect hands the switch to the engine's join. | The person sees the change without turning the network off and on. |
+| While the switch is on, a route that overlaps one of this computer's networks at that moment, as the `lan` path reads them, is skipped, and it is taken again at the first poll after the computer leaves that network. | A route onto a network the computer sits on takes that network's traffic into the tunnel. |
+
+How each engine takes the switch, on Linux, Windows and macOS alike unless
+the row says otherwise:
+
+| Engine | The switch | An overlapping route | The default route |
+| --- | --- | --- | --- |
+| NetBird | each poll reads `netbird networks list`; while on, `netbird networks select` names every route but those of the next two columns, and while off `netbird networks deselect all` runs; nothing runs while the selection already matches | deselected | an exit route is deselected |
+| Tailscale | `--accept-routes` at `tailscale up`, and `tailscale set --accept-routes` at a change, through `tailscale_routes`; the driver asks only when the switch or the overlapped networks moved | on Linux, one rule per overlapped network, `to <network> lookup main` at priority 5260, ahead of tailscaled's rule for its table 52 at 5270, added before the routes come and deleted after they go; on Windows and macOS none, and tailscaled installs the route | the client never names `--exit-node`, and `--reset` clears one |
+| EasyTier | a manual network's file names `routes = []` while off, which takes the place of every route the peers offer; the daemon restarts the core when the file changes; a console's network takes what the console sets | none of the client's own: on Linux the core's routes sit at metric 65535, behind the computer's own route to the same or a wider network, and a narrower route is taken | none of the client's own: the file names no exit node, and the hub's network offers no default route |
 
 ### Configure
 
@@ -1363,7 +1388,7 @@ follow the window's pages, with the program itself and `ssh` above them:
 | `rdp list` | prints each machine sharing its desktop: who is at the screen, and how many viewers it has | 0 |
 | `rdp connect <machine>` | opens the viewer on the machine's desktop, as **Connect** does, the seat password read from the hub | 0, 1 for a refusal |
 | `settings show` | prints each setting of the **Settings** page: its name, its value and the values it takes | 0 |
-| `settings set <name> <value>` | changes one setting: `language`, `theme` or `ssh_include` | 0, 1 for a value it does not take |
+| `settings set <name> <value>` | changes one setting: `language`, `theme`, `overlay_routes` or `ssh_include` | 0, 1 for a value it does not take |
 
 | Rule | Reason |
 | --- | --- |
@@ -1378,7 +1403,7 @@ follow the window's pages, with the program itself and `ssh` above them:
 
 ## The Settings page
 
-Three cards, in the panel's order, and two on iOS, which has no **Update**
+Four cards, and two on iOS, which has no **Update** card and no **Network**
 card. The first is **About**, the panel's About
 card: a card header with the title, then two groups, each under a section
 label (the panel's `section_label`: small, uppercase, muted): **This
@@ -1395,12 +1420,16 @@ the files ([../agent_work_rule/release.md](../agent_work_rule/release.md),
 "Release sites"). A carried core's **Source** opens its upstream repository
 at its tag. A row
 is the label at the left in the muted colour and the value in mono at the
-right, rows parted by the panel's faint rule. The last card, titled
+right, rows parted by the panel's faint rule. The **Network** card,
+titled `ui.network_title`, stands above the last card and holds one switch,
+`ui.settings.overlay_routes` (接受虚拟网的子网路由, Accept subnet routes from
+virtual networks), acted on at once as the SSH page's switch is ("The
+subnet routes"). The last card, titled
 `ui.settings_title`, holds a **Language** picker, a **Theme** picker (System, Dark, Light),
 **Save** enabled while the draft differs from the saved values, and
 **Cancel** beside it. Each control is one setting `nclient settings` names:
-`language` and `theme`; `ssh_include` is the switch of the SSH page ("The
-SSH page"). There is no About page. Leaving a hub is on the Hubs page and nowhere
+`language`, `theme` and `overlay_routes`; `ssh_include` is the switch of the
+SSH page ("The SSH page"). There is no About page. Leaving a hub is on the Hubs page and nowhere
 else.
 
 On a desktop and on Android, an **Update** card stands under About, after
@@ -1412,8 +1441,8 @@ for updates** with the refresh glyph, its job `ui.job.checking`; once one is
 known it is **Update to `<version>`** (`ui.update.to`), its job
 `ui.job.updating`. A check that ends with nothing newer leaves the line
 `ui.update.on_newest` under the row, and a failure writes its code there.
-The three cards, About, Update and the settings card (`ui.settings_title`),
-wear one title: the card header's bold title in the text colour, as the hub
+The four cards, About, Update, Network and the settings card
+(`ui.settings_title`), wear one title: the card header's bold title in the text colour, as the hub
 panel's Settings cards do.
 
 | Rule | Reason |
@@ -1483,7 +1512,7 @@ the release's unsigned `.ipa` with their own Apple ID
 | pages in the bar | **Hubs**, **Apps**, **Files**, **Terminals**, **Remote desktops** and **Settings**, in that order | the same |
 | join | scan the QR, or paste the link | the same |
 | virtual network | the line under the hub's body, with its picker and **Use** in **Configure**; the app runs NetBird or EasyTier; no `is_running_here` | no line and no virtual network part in **Configure**; the app runs no engine, and a person who wants a virtual network on the iPhone joins it with that network's own app |
-| the Settings page | the **Update** card under About | no **Update** card |
+| the Settings page | the **Update** card under About, and the **Network** card | no **Update** card and no **Network** card |
 | an app's web entry and the hub's panel | the system browser, at the entry's forward | the in-app browser, at the entry's forward inside the app ("The in-app browser") |
 | an app's port entries | forwarded at their local ports in the foreground service | forwarded at their local ports while the app is in front, and closed with every other forward when it leaves the screen ("In the background") |
 | file entry | a location in the system's Files app | the share page inside the app ("The share page") |

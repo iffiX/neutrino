@@ -710,6 +710,20 @@ class ClientPlatform:
                 detail = (result.stderr or result.stdout or "").strip()[-200:]
                 raise OSError(f"{' '.join(command)}: {detail}")
 
+    def keep_tailscale_networks_local(self, networks: list) -> None:
+        """Keep networks of this machine off tailscaled's routes; run as root.
+
+        Where tailscaled's routes do not come ahead of the system's own,
+        nothing is done.
+
+        Args:
+            networks: The networks, as ``a.b.c.d/n`` or IPv6 prefixes; the
+                ones kept before and not named are let go.
+
+        Raises:
+            OSError: When a command cannot run or fails.
+        """
+
     def secure_easytier_state_dir(self, path: str) -> None:
         """Make the daemon's state directory, readable by its owner alone.
 

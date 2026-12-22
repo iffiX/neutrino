@@ -204,6 +204,11 @@ def _nobody(*_args) -> None:
     """Nobody listening."""
 
 
+def _accepted() -> bool:
+    """Routes accepted."""
+    return True
+
+
 def _no_networks() -> list:
     """No network of this machine is known."""
     return []
@@ -241,7 +246,12 @@ def _is_inside(host: str, network: str) -> bool:
 
 
 class OverlayEasytierDriver:
-    """The client's EasyTier daemon, asked over its socket, and EasyTier's CLI."""
+    """The client's EasyTier daemon, asked over its socket, and EasyTier's CLI.
+
+    A manual network's file names whether the peers' subnet routes are
+    taken, and the daemon restarts the core when it changes. A console's
+    networks take what the console sets.
+    """
 
     provider = "easytier"
 
@@ -255,6 +265,8 @@ class OverlayEasytierDriver:
         """
         self._platform = platform
         self._ask = ask if ask is not None else ask_easytier_daemon
+        # The routes switch each manual network's file was last given, by name.
+        self._applied_routes: dict = {}
 
     def status(self, material: dict) -> dict:
         """Where this machine stands on the network the object names.
@@ -284,12 +296,16 @@ class OverlayEasytierDriver:
             return _easytier_off()
         return _easytier_on(peers, material.get("hub_address", ""))
 
-    def join(self, material: dict, hostname: str) -> None:
+    def join(
+        self, material: dict, hostname: str, *, is_routes_accepted: bool = True
+    ) -> None:
         """Have the daemon join the network the object names.
 
         Args:
             material: The hub's overlay object.
             hostname: What this machine is called on a manual network.
+            is_routes_accepted: Whether a manual network takes the subnet
+                routes the peers offer.
 
         Raises:
             OverlayControlError: The daemon's refusal, ``overlay_other_network``
@@ -309,6 +325,7 @@ class OverlayEasytierDriver:
                 "network_secret": material["network_secret"],
                 "peer": material["peer"],
                 "hostname": safe_hostname(hostname),
+                "is_routes_accepted": is_routes_accepted,
             }
         answer = self._request(request)
         if answer.get("code") == "overlay_other_network":
@@ -316,6 +333,34 @@ class OverlayEasytierDriver:
                 "overlay_other_network", {"network": overlay_network(material)}
             )
         _raise_refusal(answer)
+        if not is_console_material(material):
+            self._applied_routes[material["network_name"]] = is_routes_accepted
+
+    def apply_routes(
+        self, material: dict, *, hostname: str, is_accepted: bool, networks: list
+    ) -> None:
+        """Have a manual network's file name the routes switch.
+
+        The daemon restarts the core when the file changes. A console's
+        network, and a manual one whose file already names the switch, are
+        left as they are.
+
+        Args:
+            material: The hub's overlay object.
+            hostname: What this machine is called on a manual network.
+            is_accepted: The routes switch.
+            networks: Unused.
+
+        Raises:
+            OverlayControlError: The daemon's refusal, or
+                ``overlay_daemon_down``.
+            PlatformUnsupportedError: Where the client carries no EasyTier.
+        """
+        if is_console_material(material):
+            return
+        if self._applied_routes.get(material["network_name"]) == is_accepted:
+            return
+        self.join(material, hostname, is_routes_accepted=is_accepted)
 
     def leave(self, material: dict) -> None:
         """Have the daemon leave the network the object names.
@@ -338,6 +383,7 @@ class OverlayEasytierDriver:
             request = {"verb": "leave_console"}
         else:
             request = {"verb": "leave", "network_name": material["network_name"]}
+            self._applied_routes.pop(material["network_name"], None)
         _raise_refusal(self._request(request))
 
     def _console_status(self, material: dict, status: dict) -> dict:
@@ -512,6 +558,11 @@ class OverlayMemberships:
     the hub's address on an engine is running here, unless the client's own
     engine runs it or was last left on with it. Such an engine is not
     connected to by this side.
+
+    The engine of a network that is on takes the subnet routes the switch
+    allows, at the connect, at each poll and at once when the switch moves:
+    none while it is off, and while it is on every route but the default
+    route and those overlapping one of this machine's networks.
     """
 
     def __init__(
@@ -529,6 +580,7 @@ class OverlayMemberships:
         clock=None,
         local_networks=None,
         ask_key=None,
+        is_routes_accepted=None,
         login_timeout_s: float = CLIENT_OVERLAY_LOGIN_TIMEOUT_S,
         poll_s: float = CLIENT_OVERLAY_CONNECT_POLL_S,
     ):
@@ -561,6 +613,8 @@ class OverlayMemberships:
                 made for this client to join its network, raising
                 OverlayControlError when the hub refuses or does not answer;
                 None asks nobody.
+            is_routes_accepted: Returns whether the networks' subnet routes
+                are accepted; None accepts them.
             login_timeout_s: How long the ``login`` stage may take; a
                 console that registered this machine and assigned no
                 network yet waits with no limit.
@@ -594,6 +648,9 @@ class OverlayMemberships:
             }
         )
         self._ask_key = ask_key
+        self._is_routes_accepted = (
+            is_routes_accepted if is_routes_accepted is not None else _accepted
+        )
         self._lock = threading.Lock()
         # Each joined hub's objects as last read, by hub id, preferred first.
         self._materials: dict = {}
@@ -610,6 +667,10 @@ class OverlayMemberships:
         # The providers whose hub's address this machine's own networks hold
         # at the last look, by hub id, the client's own engine's or not.
         self._held_here: dict = {}
+        # This machine's networks at the last look.
+        self._networks: list = []
+        # The last failure to apply the routes switch, by hub id.
+        self._routes_errors: dict = {}
         self._news = MonotonicEvent()
         self._stop = threading.Event()
         self._thread: "threading.Thread | None" = None
@@ -848,6 +909,10 @@ class OverlayMemberships:
             self._log(f"overlay: {hub_id} connects at start; connecting once")
             self.connect(hub_id)
 
+    def apply_routes(self) -> None:
+        """Have every network that is on take the routes switch, on the poll's thread."""
+        self._news.set()
+
     def refresh(self) -> None:
         """Read the bindings again; a network the hub stopped naming is left."""
         self.refresh_bindings()
@@ -886,7 +951,8 @@ class OverlayMemberships:
 
         A network whose engine names other peers than at the last look has
         its route named again, which the hub's session takes as a network
-        change. This machine's networks are read again first.
+        change, and every network that stands takes the routes switch. This
+        machine's networks are read again first.
         """
         self.refresh()
         self.look_here()
@@ -905,6 +971,7 @@ class OverlayMemberships:
             if not status["is_on"]:
                 self._lost(hub_id, material, count, _engine_stopped())
                 continue
+            self._apply_routes(hub_id, material)
             peers = list(status.get("peers") or [])
             with self._lock:
                 record = self._records.get(hub_id)
@@ -927,6 +994,7 @@ class OverlayMemberships:
         """Read which hubs' networks this machine's own addresses already sit in."""
         networks = list(self._local_networks())
         with self._lock:
+            self._networks = networks
             hubs = [
                 (hub_id, list(materials), list(self._urls.get(hub_id) or []))
                 for hub_id, materials in self._materials.items()
@@ -1029,6 +1097,7 @@ class OverlayMemberships:
         if not is_current:
             return
         self._log(f"overlay: on {overlay_network(material)} as {address}")
+        self._apply_routes(hub_id, material)
         self._keep(hub_id, True, material["provider"])
         self._on_change()
         host = overlay_hub_host(material, urls, status.get("network", ""))
@@ -1042,17 +1111,21 @@ class OverlayMemberships:
         started = self._clock()
         deadline = started + self._login_timeout_s
         self._log(f"overlay: {network}: stage login started")
+        is_routes_accepted = self._is_routes_accepted()
         try:
             if getattr(driver, "is_key_asked", False):
                 driver.join(
                     material,
                     self._hostname,
+                    is_routes_accepted=is_routes_accepted,
                     ask_key=functools.partial(
                         self._ask_overlay_key, hub_id, material["provider"]
                     ),
                 )
             else:
-                driver.join(material, self._hostname)
+                driver.join(
+                    material, self._hostname, is_routes_accepted=is_routes_accepted
+                )
         except (OverlayControlError, PlatformUnsupportedError) as error:
             self._log_end("login", network, started, error.code)
             self._settle_off(hub_id, count, _refusal(error))
@@ -1076,6 +1149,29 @@ class OverlayMemberships:
             cancel.wait(self._poll_s)
         self._log_end("login", network, started, "cancelled")
         return None
+
+    def _apply_routes(self, hub_id: str, material: dict) -> None:
+        """Have the engine of a network that is on take the routes switch.
+
+        A failure is logged once, until the switch applies again.
+        """
+        with self._lock:
+            networks = list(self._networks)
+        try:
+            self._drivers[material["provider"]].apply_routes(
+                material,
+                hostname=self._hostname,
+                is_accepted=self._is_routes_accepted(),
+                networks=networks,
+            )
+            error = ""
+        except (OverlayControlError, PlatformUnsupportedError) as failure:
+            error = str(getattr(failure, "code", "") or failure)
+        with self._lock:
+            is_new = self._routes_errors.get(hub_id, "") != error
+            self._routes_errors[hub_id] = error
+        if is_new and error:
+            self._log(f"overlay: {overlay_network(material)}: routes: {error}")
 
     def _ask_overlay_key(self, hub_id: str, provider: str) -> str:
         """A key the hub makes for this client to join its network.

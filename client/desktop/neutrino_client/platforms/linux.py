@@ -12,6 +12,7 @@ socket, which needs no root of the person. Nothing else here needs root.
 from __future__ import annotations
 
 import errno
+import ipaddress
 import json
 import os
 import select
@@ -54,6 +55,7 @@ from neutrino_client.platforms.base import (
     run_quietly,
 )
 from neutrino_client.tailscale.constants import (
+    CLIENT_TAILSCALE_LOCAL_RULE_PRIORITY,
     CLIENT_TAILSCALE_SERVICE_LINUX,
     CLIENT_TAILSCALE_SOCKET_PATH_LINUX,
 )
@@ -196,6 +198,27 @@ def update_failure(exit_code: "int | None") -> "ClientUpdateError | None":
     return ClientUpdateError(
         "update_install_failed", {"exit_code": -1 if exit_code is None else exit_code}
     )
+
+
+def _run_ip(words: list):
+    """Run ``ip`` with the words given.
+
+    Raises:
+        OSError: When ``ip`` cannot run or times out.
+    """
+    try:
+        return run_quietly(
+            ["ip", *words], timeout_s=CLIENT_LOCAL_NETWORKS_TIMEOUT_S, encoding="utf-8"
+        )
+    except subprocess.SubprocessError as error:
+        raise OSError(f"ip: {error}") from error
+
+
+def _rule_network(rule: dict) -> str:
+    """The network a rule of ``ip -j rule show`` sends, as ``a.b.c.d/n``."""
+    address = ipaddress.ip_address(str(rule["dst"]))
+    length = rule.get("dstlen", address.max_prefixlen)
+    return str(ipaddress.ip_network(f"{address}/{length}", strict=False))
 
 
 class LinuxPlatform(ClientPlatform):
@@ -519,6 +542,41 @@ class LinuxPlatform(ClientPlatform):
                 CLIENT_TAILSCALE_SERVICE_LINUX,
             ]
         ]
+
+    def keep_tailscale_networks_local(self, networks: list) -> None:
+        """One rule per network to the main table, ahead of tailscaled's table 52.
+
+        Args:
+            networks: The networks, as ``a.b.c.d/n`` or IPv6 prefixes; the
+                rules of the networks kept before and not named are deleted.
+
+        Raises:
+            OSError: When ``ip`` cannot run or a rule cannot be added.
+        """
+        wanted = {str(ipaddress.ip_network(text, strict=False)) for text in networks}
+        held = set()
+        for family in ("-4", "-6"):
+            listed = _run_ip([family, "-j", "rule", "show"])
+            try:
+                rules = json.loads(listed.stdout or "[]")
+            except ValueError:
+                rules = []
+            for rule in rules if isinstance(rules, list) else []:
+                if (
+                    isinstance(rule, dict)
+                    and rule.get("priority") == CLIENT_TAILSCALE_LOCAL_RULE_PRIORITY
+                    and rule.get("dst")
+                ):
+                    held.add(_rule_network(rule))
+        priority = str(CLIENT_TAILSCALE_LOCAL_RULE_PRIORITY)
+        for network in sorted(held - wanted):
+            _run_ip(["rule", "del", "pref", priority, "to", network, "table", "main"])
+        for network in sorted(wanted - held):
+            result = _run_ip(
+                ["rule", "add", "pref", priority, "to", network, "table", "main"]
+            )
+            if result.returncode != 0:
+                raise OSError(f"ip rule add: {(result.stderr or '').strip()[:200]}")
 
     def easytier_state_dir(self) -> str:
         """``/var/lib/neutrino/client/easytier``."""

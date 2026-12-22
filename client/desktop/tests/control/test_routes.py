@@ -560,6 +560,18 @@ def test_saving_the_settings_keeps_them_and_answers_the_new_state():
     assert state["is_ssh_include_enabled"] is True
 
 
+def test_the_state_holds_the_routes_switch_on_until_turned_off():
+    resident = FakeResident()
+    assert routes.state_payload(resident)["is_overlay_routes_accepted"] is True
+
+    status, state = routes.dispatch(
+        "POST", "/api/settings/set", {"is_overlay_routes_accepted": False}, resident
+    )
+
+    assert status == 200
+    assert state["is_overlay_routes_accepted"] is False
+
+
 def test_the_jump_host_routes_reach_the_resident_and_answer_the_state():
     resident = FakeResident()
     resident.jumps = [{"name": "gpu1"}]

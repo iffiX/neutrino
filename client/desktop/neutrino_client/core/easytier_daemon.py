@@ -11,14 +11,17 @@ restarts the core.
 
 One request is one JSON object with a ``verb``:
 
-    {"verb": "join", "network_name", "network_secret", "peer", "hostname"}
+    {"verb": "join", "network_name", "network_secret", "peer", "hostname",
+     "is_routes_accepted"}
     {"verb": "join_console", "config_server", "is_secure_mode"}
     {"verb": "leave", "network_name"}
     {"verb": "leave_console"}
     {"verb": "netbird_on"}
     {"verb": "netbird_off"}
-    {"verb": "tailscale_on", "tailnet", "hostname", "auth_key"}
+    {"verb": "tailscale_on", "tailnet", "hostname", "auth_key",
+     "is_routes_accepted"}
     {"verb": "tailscale_off"}
+    {"verb": "tailscale_routes", "is_routes_accepted", "local_networks"}
     {"verb": "tailscale_status"}
     {"verb": "status"}
 
@@ -78,6 +81,13 @@ VERB_NETBIRD_OFF = "netbird_off"
 VERB_TAILSCALE_ON = "tailscale_on"
 VERB_TAILSCALE_OFF = "tailscale_off"
 VERB_TAILSCALE_STATUS = "tailscale_status"
+VERB_TAILSCALE_ROUTES = "tailscale_routes"
+VERBS_TAILSCALE = (
+    VERB_TAILSCALE_ON,
+    VERB_TAILSCALE_OFF,
+    VERB_TAILSCALE_STATUS,
+    VERB_TAILSCALE_ROUTES,
+)
 # The core's own environment variables; every one the daemon inherited is
 # dropped, so only its arguments configure the core.
 CORE_ENV_PREFIX = "ET_"
@@ -293,7 +303,7 @@ class EasytierDaemon:
         verb = request.get("verb")
         if verb in (VERB_HOLD, VERB_HOLDER):
             return self._hold.handle(verb, peer)
-        if verb in (VERB_TAILSCALE_ON, VERB_TAILSCALE_OFF, VERB_TAILSCALE_STATUS):
+        if verb in VERBS_TAILSCALE:
             return self._handle_tailscale(verb, request)
         handlers = {
             VERB_JOIN: self._join,
@@ -330,6 +340,8 @@ class EasytierDaemon:
                     return self._tailscale.status()
                 if verb == VERB_TAILSCALE_ON:
                     refusal = self._tailscale.on(request)
+                elif verb == VERB_TAILSCALE_ROUTES:
+                    refusal = self._tailscale.routes(request)
                 else:
                     refusal = self._tailscale.off(request)
             except (OSError, PlatformUnsupportedError) as error:
@@ -344,6 +356,7 @@ class EasytierDaemon:
         secret = _text(request, "network_secret")
         peer = _text(request, "peer")
         hostname = _text(request, "hostname")
+        is_routes_accepted = request.get("is_routes_accepted", True)
         if name is None or not is_network_name(name):
             return _refusal("overlay_network_invalid")
         if peer is None or not is_peer_uri(peer):
@@ -352,10 +365,16 @@ class EasytierDaemon:
             return _refusal("overlay_secret_missing")
         if hostname is None or not is_hostname(hostname):
             return _refusal("overlay_request_invalid")
+        if not isinstance(is_routes_accepted, bool):
+            return _refusal("overlay_request_invalid")
         if not self._core_path:
             return _refusal("bundle_missing", {"binary": "easytier-core"})
         text = render_easytier_config(
-            network_name=name, network_secret=secret, peer=peer, hostname=hostname
+            network_name=name,
+            network_secret=secret,
+            peer=peer,
+            hostname=hostname,
+            is_routes_accepted=is_routes_accepted,
         )
         path = self._network_path(name)
         if files.read_text(path) == text:

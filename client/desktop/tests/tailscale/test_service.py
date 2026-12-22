@@ -9,7 +9,8 @@ STATUS_RUNNING = (
     '{"BackendState": "Running", "TailscaleIPs": ["100.88.21.7"],'
     ' "CurrentTailnet": {"MagicDNSSuffix": "tail1234.ts.net"},'
     ' "Peer": {"k": {"TailscaleIPs": ["100.101.102.103"],'
-    ' "DNSName": "hub.tail1234.ts.net.", "Online": true}}}'
+    ' "DNSName": "hub.tail1234.ts.net.", "Online": true,'
+    ' "PrimaryRoutes": ["192.168.10.0/24"]}}}'
 )
 STATUS_LOGGED_OUT = '{"BackendState": "NeedsLogin", "TailscaleIPs": []}'
 KEY = "tskey-auth-kFake11CNTRL-fakefake"  # scan: allow
@@ -23,6 +24,9 @@ class FakePlatform:
     def switch_tailscale_service(self, is_on: bool) -> None:
         self.switches.append(is_on)
 
+    def keep_tailscale_networks_local(self, networks: list) -> None:
+        self.__dict__.setdefault("kept", []).append(list(networks))
+
 
 class FakeCli:
     """``tailscale``'s answers by its first word, and what it was given."""
@@ -31,6 +35,7 @@ class FakeCli:
         self.status = status
         self.up_code = up_code
         self.up_words = up_words
+        self.set_code = 0
         self.ran = []
 
     def __call__(self, words, timeout_s):
@@ -44,6 +49,8 @@ class FakeCli:
             return subprocess.CompletedProcess(words, 0, self.status, "")
         if words[0] == "up":
             return subprocess.CompletedProcess(words, self.up_code, "", self.up_words)
+        if words[0] == "set":
+            return subprocess.CompletedProcess(words, self.set_code, "", "no prefs")
         return subprocess.CompletedProcess(words, 0, "", "")
 
 
@@ -90,6 +97,7 @@ def test_a_key_reaches_up_in_a_file_deleted_after_it(tmp_path):
     assert not os.path.exists(tmp_path / "tailscale_join_key")
     assert "--netfilter-mode=off" in words
     assert "--accept-dns=false" in words
+    assert "--accept-routes=true" in words
     assert "--hostname=laptop" in words
 
 
@@ -136,6 +144,7 @@ def test_off_brings_it_down_and_stops_the_service(tmp_path):
 
     assert cli.ran[-1][0] == ["down"]
     assert platform.switches == [True, False]
+    assert platform.kept == [[]]
     assert not root.is_in_use
 
 
@@ -160,6 +169,7 @@ def test_the_status_carries_no_more_than_the_driver_reads():
                 "is_online": True,
             }
         ],
+        "routes": ["192.168.10.0/24"],
     }
     assert parse_status("failed to connect") is None
 
@@ -176,3 +186,57 @@ def test_a_daemon_that_does_not_answer_reads_as_none(tmp_path):
     root, _ = root_over(tmp_path, down)
 
     assert root.status() == {"tailscale": None}
+
+
+def test_up_refuses_the_routes_while_the_switch_is_off(tmp_path):
+    cli = FakeCli(STATUS_RUNNING)
+    root, _ = root_over(tmp_path, cli)
+
+    assert root.on(request(is_routes_accepted=False)) is None
+
+    words, _key = cli.ran[-1]
+    assert "--accept-routes=false" in words
+
+
+def test_accepting_keeps_the_networks_local_before_the_routes_come(tmp_path):
+    cli = FakeCli(STATUS_RUNNING)
+    root, platform = root_over(tmp_path, cli)
+
+    assert (
+        root.routes(
+            {
+                "is_routes_accepted": True,
+                "local_networks": ["192.168.1.0/24", "not a network"],
+            }
+        )
+        is None
+    )
+
+    assert platform.kept == [["192.168.1.0/24"]]
+    assert cli.ran[-1][0] == ["set", "--accept-routes=true"]
+
+
+def test_refusing_lets_every_network_go_after_the_routes_went(tmp_path):
+    cli = FakeCli(STATUS_RUNNING)
+    root, platform = root_over(tmp_path, cli)
+
+    assert (
+        root.routes({"is_routes_accepted": False, "local_networks": ["10.0.0.0/8"]})
+        is None
+    )
+
+    assert cli.ran[-1][0] == ["set", "--accept-routes=false"]
+    assert platform.kept == [[]]
+
+
+def test_a_set_tailscale_refuses_is_routes_failed(tmp_path):
+    cli = FakeCli(STATUS_RUNNING)
+    cli.set_code = 1
+    root, _ = root_over(tmp_path, cli)
+
+    refusal = root.routes({"is_routes_accepted": False, "local_networks": []})
+
+    assert refusal == {
+        "code": "overlay_routes_failed",
+        "params": {"detail": "no prefs"},
+    }

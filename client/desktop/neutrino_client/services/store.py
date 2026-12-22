@@ -2,8 +2,8 @@
 
 The file is the person's own, mode 0600, under the client's configuration
 directory. It holds this installation's id, the language this person
-reads, the palette the window draws in, the terminal's font size, the AI
-tool choices, the local port each forwardable entry takes, the address
+reads, the palette the window draws in, the terminal's font size, whether
+the virtual networks' subnet routes are accepted, the AI tool choices, the local port each forwardable entry takes, the address
 each machine that provides a share takes on the Windows files adapter, the
 jump hosts, and the mount records: the hub and entry a share came from, its host, its login
 name and where it goes, and on Windows the server name a share of this
@@ -224,7 +224,8 @@ def _kept(data: dict) -> dict:
 
     Returns:
         ``{"machine_id": str, "language": str, "theme": str,
-        "terminal_font_size": int, "ai": {"tool_configs": {...}},
+        "terminal_font_size": int, "is_overlay_routes_accepted": bool,
+        "ai": {"tool_configs": {...}},
         "local_ports": {service key: record}, "files_addresses": {address:
         record}, "ssh_jump_hosts": [jump host], "mounts": {id: record}}``.
     """
@@ -254,6 +255,8 @@ def _kept(data: dict) -> dict:
         "language": _language(data.get("language")),
         "theme": _theme(data.get("theme")),
         "terminal_font_size": _font_size(data.get("terminal_font_size")),
+        "is_overlay_routes_accepted": data.get("is_overlay_routes_accepted")
+        is not False,
         "ai": {"tool_configs": _tool_configs(ai.get("tool_configs"))},
         "local_ports": kept_ports,
         "files_addresses": kept_addresses,
@@ -376,6 +379,26 @@ class ClientServiceStore:
 
         def change(data: dict) -> None:
             data["terminal_font_size"] = held
+
+        self._mutate(change)
+
+    def is_overlay_routes_accepted(self) -> bool:
+        """Whether the virtual networks' subnet routes are accepted.
+
+        Returns:
+            True until this person turns it off.
+        """
+        return self._read()["is_overlay_routes_accepted"]
+
+    def set_overlay_routes_accepted(self, is_accepted: bool) -> None:
+        """Record whether the virtual networks' subnet routes are accepted.
+
+        Args:
+            is_accepted: The switch.
+        """
+
+        def change(data: dict) -> None:
+            data["is_overlay_routes_accepted"] = bool(is_accepted)
 
         self._mutate(change)
 

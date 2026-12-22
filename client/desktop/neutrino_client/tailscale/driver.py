@@ -10,11 +10,16 @@ the client's EasyTier daemon, which runs as root. A join hands it the key
 the hub's link carried; when the daemon holds no node of the tailnet and
 there is no key, or Tailscale refuses a link's key, the hub is asked for a
 new one with ``overlay_key``.
+
+The routes switch reaches tailscaled as ``--accept-routes``; while it is on,
+this machine's networks that a peer's route overlaps stay on this machine's
+own routes.
 """
 
 import ipaddress
 
 from neutrino_client.control.easytier_socket import ask_easytier_daemon
+from neutrino_client.core.subnet_routes import is_default_route, overlapped_networks
 from neutrino_client.exceptions import OverlayControlError
 from neutrino_client.tailscale.constants import (
     CLIENT_TAILSCALE_UP_TIMEOUT_S,
@@ -51,6 +56,8 @@ class OverlayTailscaleDriver:
         """
         self._platform = platform
         self._ask = ask if ask is not None else ask_easytier_daemon
+        # The routes switch and the networks kept local, as last applied.
+        self._applied_routes = None
 
     @staticmethod
     def key(material: dict) -> str:
@@ -187,12 +194,21 @@ class OverlayTailscaleDriver:
             ),
         }
 
-    def join(self, material: dict, hostname: str, ask_key=None) -> None:
+    def join(
+        self,
+        material: dict,
+        hostname: str,
+        *,
+        is_routes_accepted: bool = True,
+        ask_key=None,
+    ) -> None:
         """Bring the client's tailscaled up on the hub's tailnet.
 
         Args:
             material: The hub's overlay object.
             hostname: What this machine is called on the tailnet.
+            is_routes_accepted: Whether the tailnet's subnet routes are
+                accepted.
             ask_key: ``ask_key()`` returns a key the hub made for this
                 client; None asks nobody.
 
@@ -202,6 +218,7 @@ class OverlayTailscaleDriver:
         """
         key = str(material.get("auth_key", "") or "")
         is_asked = False
+        self._applied_routes = None
         while True:
             answer = self._request(
                 {
@@ -209,6 +226,7 @@ class OverlayTailscaleDriver:
                     "tailnet": self.network(material),
                     "hostname": hostname,
                     "auth_key": key,
+                    "is_routes_accepted": is_routes_accepted,
                 },
                 timeout_s=TAILSCALE_JOIN_REQUEST_S,
             )
@@ -228,6 +246,51 @@ class OverlayTailscaleDriver:
                 )
             raise OverlayControlError(code, params if isinstance(params, dict) else {})
 
+    def apply_routes(
+        self, material: dict, *, hostname: str, is_accepted: bool, networks: list
+    ) -> None:
+        """Have tailscaled take the tailnet's routes as the switch says.
+
+        While the switch is on, each of this machine's networks a peer's
+        route overlaps stays on this machine's own routes. Nothing is asked
+        while the switch and those networks are as last applied.
+
+        Args:
+            material: The hub's overlay object.
+            hostname: Unused.
+            is_accepted: The routes switch.
+            networks: This machine's networks.
+
+        Raises:
+            OverlayControlError: The EasyTier daemon's refusal, or
+                ``overlay_daemon_down``.
+        """
+        kept = []
+        if is_accepted:
+            found = self._request({"verb": "tailscale_status"}).get("tailscale")
+            routes = found.get("routes") if isinstance(found, dict) else None
+            for route in routes or []:
+                if is_default_route(route):
+                    continue
+                for network in overlapped_networks(route, networks):
+                    if network not in kept:
+                        kept.append(network)
+        wanted = (self.network(material), is_accepted, sorted(kept))
+        if wanted == self._applied_routes:
+            return
+        answer = self._request(
+            {
+                "verb": "tailscale_routes",
+                "is_routes_accepted": is_accepted,
+                "local_networks": sorted(kept),
+            }
+        )
+        code = answer.get("code")
+        if code:
+            params = answer.get("params")
+            raise OverlayControlError(code, params if isinstance(params, dict) else {})
+        self._applied_routes = wanted
+
     def leave(self, material: dict) -> None:
         """Bring the daemon down, keeping its node, and stop its service.
 
@@ -237,6 +300,7 @@ class OverlayTailscaleDriver:
         Raises:
             OverlayControlError: The EasyTier daemon's refusal.
         """
+        self._applied_routes = None
         answer = self._request({"verb": "tailscale_off"})
         code = answer.get("code")
         if code:

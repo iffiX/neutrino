@@ -218,6 +218,7 @@ drawSettings = function (state) {
   page.className = "settings_page";
   page.appendChild(aboutSection(state));
   page.appendChild(updateCard(state));
+  page.appendChild(networkCard(state));
   const saved = { language: language, theme: theme };
   const draft = settingsDraft || saved;
   const isDirty =
