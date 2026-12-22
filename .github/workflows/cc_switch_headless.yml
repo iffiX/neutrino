@@ -1,7 +1,7 @@
 name: cc_switch_headless
 
 # cc-switch-headless, the desktop cc-switch without its window
-# (skills/core-code-author/design/cc_switch_headless.md). A change to its files
+# (skills/core-code-author/design/third_party/cc_switch_headless.md). A change to its files
 # runs the unit tests and the Linux amd64 build with its check, at the pinned
 # upstream tag. Every Monday the same runs on the newest upstream tag. Run by
 # hand, it builds all five targets of a tag, the pinned one when none is

@@ -158,7 +158,7 @@ PACKAGING_TUN2SOCKS_LICENSE = "tun2socks.txt"
 
 # cc-switch-headless, which every client package carries for the person's AI
 # tools in both editions, and which the hub offers its agents when their AI
-# tools are used (skills/core-code-author/design/cc_switch_headless.md).
+# tools are used (skills/core-code-author/design/third_party/cc_switch_headless.md).
 # Every release builds it from this tree. The desktop cc-switch it is built
 # from: its version, the commit its tag names, and the tag's archive with its
 # hash. The end of each target's archive name, keyed by system and machine as

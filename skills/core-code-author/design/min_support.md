@@ -48,7 +48,7 @@ The cc-switch-headless the agent fetches from the hub
 (`data/manifests/cc_switch.json`) moves no floor. On Linux it is a static
 musl build and names no glibc, and on Windows and macOS it is the build the
 client's `.msi` and `.pkg` already carry, macOS's at 12.0
-([cc_switch_headless.md](cc_switch_headless.md), "Where it is built").
+([third_party/cc_switch_headless.md](third_party/cc_switch_headless.md), "Where it is built").
 
 On the RHEL family every `.rpm` names a package that is in EPEL: the hub's
 `fail2ban` and `arp-scan` (`hub/neutrino_hub/system/constants.py`), and the

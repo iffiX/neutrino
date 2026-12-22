@@ -57,7 +57,7 @@ The release builds its files, so it names no version and no digest: the
 hub's build stamps both into `_version.py` as `HUB_BUILT_TOOLS`, and the
 loader fills them in. A hub with no stamp holds no such tool, and a
 platform whose file the stamp does not name is left out
-([../cc_switch_headless.md](../cc_switch_headless.md), "How it ships").
+([../third_party/cc_switch_headless.md](../third_party/cc_switch_headless.md), "How it ships").
 The catalog leaves it out, and the agent takes it from the hub's cache for
 the machine's AI tools ([ai_tools.md](ai_tools.md)).
 It names no licence and no source address either: the client's package
@@ -250,7 +250,7 @@ lands.
 | Gitea's MinGit on Windows | the hub's cache | Git for Windows' GitHub release, then npmmirror's copy ([modules/gitea.md](modules/gitea.md)) |
 | VS Code's CLI | the hub's cache | Microsoft's address alone, a list of one |
 | Podman, its machine image and WSL | the hub's cache | each publisher's GitHub release |
-| cc-switch-headless | the hub's cache | `{release}`, whose release built it ([../cc_switch_headless.md](../cc_switch_headless.md), "How it ships") |
+| cc-switch-headless | the hub's cache | `{release}`, whose release built it ([../third_party/cc_switch_headless.md](../third_party/cc_switch_headless.md), "How it ships") |
 | another platform's agent package | the hub's agent cache | `{release}` ([../agent.md](../agent.md), "The agent's packages come from the hub") |
 | a container image | the agent, for Podman to pull | each image reference the artifact names, the publisher's registry first |
 | CloudCLI's, DeepSeek Harness's, CodeBuddy Code's, Grok Build's, MiniMax Code's and Qoder CLI's npm packages | the agent, for npm to install | the `npm` set |

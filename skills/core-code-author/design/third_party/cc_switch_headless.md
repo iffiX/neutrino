@@ -11,8 +11,8 @@ process running.
 the link step of the static Linux build.
 `packaging/build/build_cc_switch_headless.py` applies that part to a checkout
 of the pinned upstream tag and builds one target. What the client and the
-agent run it for is in [hub_components/ai.md](hub_components/ai.md) and
-[agent/ai_tools.md](agent/ai_tools.md).
+agent run it for is in [hub_components/ai.md](../hub_components/ai.md) and
+[agent/ai_tools.md](../agent/ai_tools.md).
 
 ## What it is
 
@@ -145,7 +145,7 @@ The changes it makes to the checkout:
 | `release.yml` builds the five targets in its `cc_switch_headless` jobs, as it builds the Go programs, and each job keeps its archive as the artifact `cc_switch_headless_<target>`. The client's jobs and the hub's jobs of both editions wait for them and download the archives into `dist/cc_switch_headless/`. | Every package of a release carries or names the binary its own run built. |
 | The `draft` job collects the five archives with the other release files, so the release on both sites holds them. | The hubs of both editions fetch them from their own release sites. |
 | The client's packages carry the binary of their target as `bin/cc-switch-headless`, `bin\cc-switch-headless.exe` on Windows, `Resources/bin/cc-switch-headless` on macOS, from the one archive of the target under `dist/cc_switch_headless/`. The client's **About** card credits cc-switch at its upstream tag. | Neutrino's part is in this repository's source, under its MIT licence. |
-| The hub's `data/manifests/cc_switch.json` names each platform's file and `{release}/{file}`, and no version and no digest. The hub's build reads the archives under `dist/cc_switch_headless/` and stamps their version and each file's sha256 into `_version.py` as `HUB_BUILT_TOOLS`, and the hub's loader fills the manifest from it ([agent/module_install.md](agent/module_install.md), "The manifest"). | Packaging knowledge reaches the running hub through the build's stamp alone. The agent's package carries no copy, and an agent fetches the one its hub serves ([agent/ai_tools.md](agent/ai_tools.md)). |
+| The hub's `data/manifests/cc_switch.json` names each platform's file and `{release}/{file}`, and no version and no digest. The hub's build reads the archives under `dist/cc_switch_headless/` and stamps their version and each file's sha256 into `_version.py` as `HUB_BUILT_TOOLS`, and the hub's loader fills the manifest from it ([agent/module_install.md](../agent/module_install.md), "The manifest"). | Packaging knowledge reaches the running hub through the build's stamp alone. The agent's package carries no copy, and an agent fetches the one its hub serves ([agent/ai_tools.md](../agent/ai_tools.md)). |
 | A hub with no stamp, a checkout, holds no cc-switch-headless, and a platform whose file the stamp does not name is left out. | A hub serves only a file whose digest it was built with. |
 | `licenses/cc_switch.txt` is the desktop's MIT licence with the version and the source address above it. Each archive carries it as `LICENSE.txt`, the client's packages carry it with the other licences, and the source archive's `third_party/` holds the desktop's archive at the pinned tag. | The licence goes with every copy of the binary. |
 

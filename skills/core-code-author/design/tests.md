@@ -124,7 +124,7 @@ Each Go package's tests sit beside its files, `relay_session_test.go` beside
 
 The driver's unit tests are a module of it, `crate::headless::tests`, run by
 `cargo test --lib headless::` in the patched upstream checkout
-([cc_switch_headless.md](cc_switch_headless.md), "Its tests"):
+([third_party/cc_switch_headless.md](third_party/cc_switch_headless.md), "Its tests"):
 
 | File | What its tests pin |
 | --- | --- |

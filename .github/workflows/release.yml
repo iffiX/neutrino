@@ -98,7 +98,7 @@ jobs:
 
   # cc-switch-headless for every target, built once for both editions from
   # this tree and the pinned upstream tag
-  # (skills/core-code-author/design/cc_switch_headless.md). Every client and
+  # (skills/core-code-author/design/third_party/cc_switch_headless.md). Every client and
   # hub job downloads the archives into dist/cc_switch_headless/: a client
   # carries the binary of its own target, a hub stamps the version and every
   # archive's digest, and the draft collects them as release files.

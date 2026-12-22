@@ -164,7 +164,7 @@ section names when none is. The hub's cache fetches cc-switch-headless from the
 release sites of the hub's own release, which built it, and checks each file
 against the digest the hub's build stamped
 ([module_install.md](module_install.md), "Sources";
-[../cc_switch_headless.md](../cc_switch_headless.md), "How it ships"). A download or an
+[../third_party/cc_switch_headless.md](../third_party/cc_switch_headless.md), "How it ships"). A download or an
 unpack that fails gives every account the section names, and every account
 it is to switch back, `failed` with `download_failed {file, sources}`, and a
 section with no `cc_switch_artifact` with `no_platform_build {module}`; it
@@ -194,7 +194,7 @@ left empty.
 | Rule | Reason |
 | --- | --- |
 | A store that holds no `settings.json` first gets `settings set language en` and `settings set qoder-edition global`, before any other command. | With no language set the desktop picks Chinese, and with Chinese it manages Qoder CLI's China edition, whose files are `~/.qoder-cn`. |
-| Every command that reads a list runs with `--json`: `provider list` gives `{app, current, providers: [{id, name, category, is_current}]}` and `provider current` `{app, id, name}` ([../cc_switch_headless.md](../cc_switch_headless.md), "Its commands"). | The table's drawing characters are cc-switch's to change, and its JSON is the shape both sides read. |
+| Every command that reads a list runs with `--json`: `provider list` gives `{app, current, providers: [{id, name, category, is_current}]}` and `provider current` `{app, id, name}` ([../third_party/cc_switch_headless.md](../third_party/cc_switch_headless.md), "Its commands"). | The table's drawing characters are cc-switch's to change, and its JSON is the shape both sides read. |
 | A store the 0.6.4 command line made is read and switched back by `cc-switch-headless` as it stands. | The lab read a store of cc-switch-cli 5.10.4 holding the hub for Claude Code, Codex, Gemini and OpenCode, switched each back and deleted the hub's provider. |
 
 **The account's own files come back byte for byte.** Before a tool's first
