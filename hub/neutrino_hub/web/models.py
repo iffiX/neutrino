@@ -2474,19 +2474,22 @@ class ChannelClientState(BaseModel):
     apps: list[ChannelApp] = Field(default_factory=list)
     # Every address the hub answers the channel on, each ``tcp://<host>:<port>``.
     urls: list[str] = Field(default_factory=list)
-    # The members of ``urls`` that are the SSH relay's address, SakuraFrp's
-    # and OpenFrp's, each empty while its way in adds none: what a client
-    # ranks a candidate's path by.
+    # The members of ``urls`` that are the SSH relay's address, the own frp
+    # server's, SakuraFrp's, OpenFrp's and ChmlFrp's, each empty while its
+    # way in adds none: what a client ranks a candidate's path by.
     ssh_relay_url: str = ""
+    frps_url: str = ""
     sakurafrp_url: str = ""
     openfrp_url: str = ""
+    chmlfrp_url: str = ""
     # One per running overlay with material, the preferred first.
     overlays: list[ChannelOverlay] = Field(default_factory=list)
     terminals: list[ChannelTerminal] = Field(default_factory=list)
     # Whether the client may open the hub's panel through ``connect``.
     is_panel_allowed: bool = False
     # How the client's session reached the hub: ``lan``, ``netbird``,
-    # ``easytier``, ``ssh_relay``, ``direct``, ``sakurafrp`` or ``openfrp``.
+    # ``easytier``, ``ssh_relay``, ``direct``, ``frps``, ``sakurafrp``,
+    # ``openfrp`` or ``chmlfrp``.
     reached_through: str = ""
 
 
@@ -3331,6 +3334,8 @@ class OverlayChoiceRequest(BaseModel):
     ddns: OverlayEngineSwitch | None = None
     sakurafrp: OverlayEngineSwitch | None = None
     openfrp: OverlayEngineSwitch | None = None
+    chmlfrp: OverlayEngineSwitch | None = None
+    frps: OverlayEngineSwitch | None = None
     cloudflare: OverlayEngineSwitch | None = None
 
 
@@ -3440,6 +3445,40 @@ class RelaySetRequest(BaseModel):
     public_port: int
 
 
+class FrpsView(BaseModel):
+    """The own frp server: its settings and where it stands."""
+
+    is_enabled: bool
+    host: str
+    server_port: int
+    # Whether the server's token is kept in the vault.
+    has_token: bool
+    public_port: int
+    is_tls_enabled: bool
+    # The address the server adds to ``urls``; empty while not configured.
+    url: str = ""
+    state: str
+    last_error: str = ""
+    # The last check's time in ISO 8601; empty before the first.
+    checked_at: str = ""
+
+
+class FrpsSetRequest(BaseModel):
+    """The own frp server's settings; an empty token keeps the stored one."""
+
+    host: str
+    server_port: int
+    token: str = ""
+    public_port: int
+    is_tls_enabled: bool = False
+
+
+class FrpsTokenSetRequest(BaseModel):
+    """The own frp server's token; empty forgets the stored one."""
+
+    token: str
+
+
 class FrpView(BaseModel):
     """One frp vendor: the account, the picked tunnel and where it stands."""
 
@@ -3531,7 +3570,8 @@ class FrpTunnelListView(BaseModel):
 
 
 class FrpAccessKeySetRequest(BaseModel):
-    """SakuraFrp's access key; empty forgets the stored one."""
+    """SakuraFrp's access key or ChmlFrp's token; empty forgets the stored
+    one."""
 
     access_key: str
 

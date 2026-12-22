@@ -11,7 +11,7 @@ import pytest
 
 from neutrino_hub.modules.ddns.config import DdnsConfig
 from neutrino_hub.modules.overlay.direct_config import OverlayDirectConfig
-from neutrino_hub.modules.frp.config import FrpConfig
+from neutrino_hub.modules.frp.config import FrpConfig, FrpServerConfig
 from neutrino_hub.modules.overlay.relay_config import OverlayRelayConfig
 from neutrino_hub.modules.router import interfaces
 from neutrino_hub.web import channel_addresses
@@ -71,7 +71,7 @@ def live(monkeypatch):
     monkeypatch.setattr(channel_addresses, "device_addresses", lambda: dict(LIVE))
     monkeypatch.setattr(channel_addresses, "overlay_parts", _parts(NamedOverlay))
     monkeypatch.setattr(channel_addresses, "read_relay", OverlayRelayConfig)
-    monkeypatch.setattr(channel_addresses, "read_frp", lambda vendor: FrpConfig(vendor))
+    monkeypatch.setattr(channel_addresses, "read_way", _stored_nothing)
     monkeypatch.setattr(channel_addresses, "read_direct", OverlayDirectConfig)
     monkeypatch.setattr(channel_addresses, "read_ddns", DdnsConfig)
     monkeypatch.setattr(channel_addresses, "device_ipv6_addresses", dict)
@@ -287,7 +287,17 @@ def test_a_relay_that_is_off_or_not_configured_adds_nothing(live, monkeypatch):
     assert channel_urls(unstored) == ["tcp://192.168.8.1:8443"]
 
 
-# --- the frp vendors ---
+# --- the frp ways in ---
+
+
+def _stored_nothing(way: str):
+    """Every frp way in off and unset, as on a new hub."""
+    return FrpServerConfig() if way == "frps" else FrpConfig(way)
+
+
+def _stored(ways: dict):
+    """The given ways in, every other one off and unset."""
+    return lambda way: ways.get(way) or _stored_nothing(way)
 
 
 def picked(vendor: str, host: str, port: int, *, is_enabled=True) -> FrpConfig:
@@ -301,7 +311,7 @@ def picked(vendor: str, host: str, port: int, *, is_enabled=True) -> FrpConfig:
     )
 
 
-def test_urls_hold_sakurafrps_then_openfrps_then_the_relays_address(live, monkeypatch):
+def test_urls_hold_the_frp_ways_in_order_then_the_relays_address(live, monkeypatch):
     runtime = relay_box(
         monkeypatch,
         OverlayRelayConfig(
@@ -312,18 +322,24 @@ def test_urls_hold_sakurafrps_then_openfrps_then_the_relays_address(live, monkey
         is_enabled=True, public_host="hub.example.org", public_port=443
     )
     vendors = {
+        "frps": FrpServerConfig(
+            is_enabled=True, host="frp.example.net", public_port=8100
+        ),
         "sakurafrp": picked("sakurafrp", "frp-a.natfrp.cloud", 41234),
         "openfrp": picked("openfrp", "cn-cq-plc-1.of-7af93c01.shop", 51607),
+        "chmlfrp": picked("chmlfrp", "hk.chmlfrp.example", 45678),
     }
     monkeypatch.setattr(channel_addresses, "read_direct", lambda: direct)
-    monkeypatch.setattr(channel_addresses, "read_frp", vendors.__getitem__)
+    monkeypatch.setattr(channel_addresses, "read_way", _stored(vendors))
 
     assert channel_urls(runtime) == [
         "tcp://192.168.8.1:8443",
         "tcp://203.0.113.7:8443",
         "tcp://hub.example.org:443",
+        "tcp://frp.example.net:8100",
         "tcp://frp-a.natfrp.cloud:41234",
         "tcp://cn-cq-plc-1.of-7af93c01.shop:51607",
+        "tcp://hk.chmlfrp.example:45678",
         "tcp://vps.example.org:8443",
     ]
 
@@ -349,18 +365,24 @@ def test_ddns_name_follows_directs_address_and_precedes_the_frp_ones(
         public_port=8444,
     )
     vendors = {
+        "frps": FrpServerConfig(
+            is_enabled=True, host="frp.example.net", public_port=8100
+        ),
         "sakurafrp": picked("sakurafrp", "frp-a.natfrp.cloud", 41234),
-        "openfrp": FrpConfig("openfrp"),
     }
     monkeypatch.setattr(channel_addresses, "read_direct", lambda: direct)
     monkeypatch.setattr(channel_addresses, "read_ddns", lambda: ddns)
-    monkeypatch.setattr(channel_addresses, "read_frp", vendors.__getitem__)
+    monkeypatch.setattr(channel_addresses, "read_way", _stored(vendors))
 
     expected = ["tcp://192.168.8.1:8443", "tcp://203.0.113.7:8443"]
     expected.append("tcp://hub.example.org:443")
     if is_enabled:
         expected.append("tcp://home.example.com:8444")
-    expected += ["tcp://frp-a.natfrp.cloud:41234", "tcp://vps.example.org:8443"]
+    expected += [
+        "tcp://frp.example.net:8100",
+        "tcp://frp-a.natfrp.cloud:41234",
+        "tcp://vps.example.org:8443",
+    ]
     assert channel_urls(runtime) == expected
 
 
@@ -380,23 +402,30 @@ def test_a_frp_vendor_off_or_without_a_tunnel_adds_nothing(live, monkeypatch):
     unpicked = picked("openfrp", "x.example", 1)
     unpicked.clear_tunnel()
     vendors = {
+        "frps": FrpServerConfig(is_enabled=True, host=""),
         "sakurafrp": picked("sakurafrp", "frp-a.natfrp.cloud", 1, is_enabled=False),
         "openfrp": unpicked,
+        "chmlfrp": picked("chmlfrp", "hk.chmlfrp.example", 1, is_enabled=False),
     }
-    monkeypatch.setattr(channel_addresses, "read_frp", vendors.__getitem__)
+    monkeypatch.setattr(channel_addresses, "read_way", _stored(vendors))
 
     assert channel_urls(runtime) == ["tcp://192.168.8.1:8443"]
 
 
 def test_an_ipv6_frp_host_is_written_in_brackets(live, monkeypatch):
     runtime = relay_box(monkeypatch, OverlayRelayConfig())
-    vendors = {
-        "sakurafrp": picked("sakurafrp", "2001:db8::7", 41234),
-        "openfrp": FrpConfig("openfrp"),
-    }
-    monkeypatch.setattr(channel_addresses, "read_frp", vendors.__getitem__)
+    vendors = {"sakurafrp": picked("sakurafrp", "2001:db8::7", 41234)}
+    monkeypatch.setattr(channel_addresses, "read_way", _stored(vendors))
 
     assert channel_urls(runtime)[-1] == "tcp://[2001:db8::7]:41234"
+
+
+def test_an_ipv6_frp_server_is_written_in_brackets(live, monkeypatch):
+    runtime = relay_box(monkeypatch, OverlayRelayConfig())
+    server = FrpServerConfig(is_enabled=True, host="2001:db8::9", public_port=8200)
+    monkeypatch.setattr(channel_addresses, "read_way", _stored({"frps": server}))
+
+    assert channel_urls(runtime)[-1] == "tcp://[2001:db8::9]:8200"
 
 
 # --- Direct ---

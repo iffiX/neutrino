@@ -145,8 +145,8 @@ def hub_relay(monkeypatch) -> list:
 
 @pytest.fixture(autouse=True)
 def hub_frp(monkeypatch) -> dict:
-    """Each frp vendor's address, empty while it adds none; a test may set it."""
-    held = {"sakurafrp": "", "openfrp": ""}
+    """Each frp way in's address, empty while it adds none; a test may set it."""
+    held = {"frps": "", "sakurafrp": "", "openfrp": "", "chmlfrp": ""}
     monkeypatch.setattr(channel_state, "frp_url", lambda vendor: held[vendor])
     return held
 
@@ -291,15 +291,19 @@ def test_a_clients_state_names_each_frp_vendors_address(config_dir, hub_urls, hu
     runtime = FakeRuntime()
     client_id = ClientRegistry().create("alice")
     runtime.client_scope[client_id] = LAN
+    server = "tcp://frp.example.net:8100"
     sakura = "tcp://frp-a.natfrp.cloud:41234"
     openfrp = "tcp://cn-hk.of-7af93c01.shop:51607"
-    hub_urls += [sakura, openfrp]
-    hub_frp.update(sakurafrp=sakura, openfrp=openfrp)
+    chmlfrp = "tcp://hk.chmlfrp.example:45678"
+    hub_urls += [server, sakura, openfrp, chmlfrp]
+    hub_frp.update(frps=server, sakurafrp=sakura, openfrp=openfrp, chmlfrp=chmlfrp)
 
     state = channel_state.client_state(runtime, client_id)
 
+    assert state["frps_url"] == server
     assert state["sakurafrp_url"] == sakura
     assert state["openfrp_url"] == openfrp
+    assert state["chmlfrp_url"] == chmlfrp
     assert state["ssh_relay_url"] == ""
     assert "relay_url" not in state
 

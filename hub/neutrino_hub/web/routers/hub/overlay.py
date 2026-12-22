@@ -26,12 +26,12 @@ from neutrino_hub.modules.cloudflare.constants import (
 from neutrino_hub.modules.cloudflare.ops import is_cloudflared_present
 from neutrino_hub.modules.ddns.config import DdnsConfig, read_ddns, write_ddns
 from neutrino_hub.modules.ddns.constants import DDNS, DDNS_STATE_UPDATED, DDNS_TITLE
-from neutrino_hub.modules.frp.config import FrpConfig, read_frp, write_frp
+from neutrino_hub.modules.frp.config import read_way, write_way
 from neutrino_hub.modules.frp.constants import (
     FRP_CODE_FRPC_MISSING,
     FRP_STATE_CONNECTED,
     FRP_TITLES,
-    FRP_VENDORS,
+    FRP_WAYS,
 )
 from neutrino_hub.modules.frp.ops import is_frpc_present
 from neutrino_hub.modules.overlay.access_config import added_access, write_access
@@ -174,7 +174,7 @@ async def update_choice(
             no build for this machine, or whose network overlaps one this box
             is already on, ``relay_ssh_missing`` for the relay on a machine
             with no OpenSSH client, and ``frpc_missing {title}`` for a frp
-            vendor where the carried frpc is absent, and ``cloudflared_missing``
+            way in where the carried frpc is absent, and ``cloudflared_missing``
             for Cloudflare Tunnel where the carried cloudflared is absent;
             502 when the converge step that follows fails.
     """
@@ -217,7 +217,7 @@ async def update_choice(
     if ddns is not None:
         write_ddns(ddns)
     for config in frp:
-        write_frp(config)
+        write_way(config)
     if cloudflare is not None:
         write_cloudflare(cloudflare)
     try:
@@ -336,25 +336,25 @@ def _ddns_switched(request: OverlayChoiceRequest) -> "DdnsConfig | None":
 
 
 def _frp_switched(request: OverlayChoiceRequest) -> list:
-    """Each frp vendor's stored settings with the request's switch, where it
+    """Each frp way in's stored settings with the request's switch, where it
     moves them.
 
     Args:
         request: The switches.
 
     Returns:
-        The :class:`FrpConfig` of each vendor to store.
+        The settings of each way in to store.
 
     Raises:
         HTTPException: 400 ``frpc_missing {title}`` when one is turned on and
             the carried frpc is absent.
     """
     switched = []
-    for vendor in FRP_VENDORS:
+    for vendor in FRP_WAYS:
         switch = getattr(request, vendor)
         if switch is None:
             continue
-        config = read_frp(vendor)
+        config = read_way(vendor)
         if switch.is_enabled == config.is_enabled:
             continue
         if switch.is_enabled and not is_frpc_present():
@@ -478,7 +478,7 @@ def _kind_rows(runtime: PanelRuntime) -> list:
 
     Returns:
         The :class:`OverlayKindView` rows: the engines' in the engine table's
-        order, then the relay's, Direct's, DDNS's, SakuraFrp's, OpenFrp's and
+        order, then the relay's, Direct's, DDNS's, each frp way in's and
         Cloudflare Tunnel's.
     """
     network = runtime.network()
@@ -506,7 +506,7 @@ def _kind_rows(runtime: PanelRuntime) -> list:
         _relay_kind(runtime),
         _direct_kind(runtime),
         _ddns_kind(runtime),
-        *(_frp_kind(runtime, vendor) for vendor in FRP_VENDORS),
+        *(_frp_kind(runtime, vendor) for vendor in FRP_WAYS),
         _cloudflare_kind(runtime),
     ]
 
@@ -593,18 +593,18 @@ def _relay_kind(runtime: PanelRuntime) -> OverlayKindView:
 
 
 def _frp_kind(runtime: PanelRuntime, vendor: str) -> OverlayKindView:
-    """A frp vendor's row, after Direct's.
+    """A frp way in's row, after Direct's.
 
     Args:
-        runtime: The shared runtime, for where the vendor stands.
-        vendor: ``sakurafrp`` or ``openfrp``.
+        runtime: The shared runtime, for where the way in stands.
+        vendor: A key of ``FRP_WAYS``.
 
     Returns:
         The row: installed when the carried frpc is present, active while
         it is ``connected``, and counting the online clients whose
         ``reached_through`` is the vendor's key.
     """
-    config: FrpConfig = read_frp(vendor)
+    config = read_way(vendor)
     return OverlayKindView(
         key=vendor,
         title=FRP_TITLES[vendor],

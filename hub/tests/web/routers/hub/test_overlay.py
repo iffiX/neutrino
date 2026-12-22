@@ -17,8 +17,14 @@ from neutrino_hub.modules.cloudflare.constants import CLOUDFLARE
 from neutrino_hub.modules.ddns.config import DdnsConfig, read_ddns, write_ddns
 from neutrino_hub.modules.ddns.constants import DDNS
 from neutrino_hub.modules.easytier.config import EasyTierConfig
-from neutrino_hub.modules.frp.config import FrpConfig, read_frp, write_frp
-from neutrino_hub.modules.frp.constants import FRP_OPENFRP, FRP_SAKURAFRP
+from neutrino_hub.modules.frp.config import FrpConfig, read_frp, read_way, write_frp
+from neutrino_hub.modules.frp.constants import (
+    FRP_CHMLFRP,
+    FRP_OPENFRP,
+    FRP_SAKURAFRP,
+    FRP_SERVER,
+    FRP_WAYS,
+)
 from neutrino_hub.modules.overlay import ops
 from neutrino_hub.modules.overlay.access_config import (
     OverlayAccessConfig,
@@ -142,10 +148,7 @@ class FakeRuntime:
         self.refusal: Exception | None = None
         self.overlay_route_conflicts: list = []
         self.relay_monitor = FakeRelayMonitor()
-        self.frp_monitors = {
-            FRP_SAKURAFRP: FakeFrpMonitor(),
-            FRP_OPENFRP: FakeFrpMonitor(),
-        }
+        self.frp_monitors = {way: FakeFrpMonitor() for way in FRP_WAYS}
         self.cloudflare_status = FakeCloudflareStatus()
         self.client_reached: dict = {}
         self.ddns_updater = FakeDdnsUpdater()
@@ -211,8 +214,9 @@ def kinds_of(payload: dict) -> dict:
 
 
 def test_the_view_is_the_engines_the_relay_direct_then_the_frp_vendors(box):
-    """The order of the Access page's cards: NetBird, EasyTier, SSH relay,
-    Direct, DDNS, SakuraFrp, OpenFrp, Cloudflare Tunnel."""
+    """The order of the catalog's rows: NetBird, EasyTier, SSH relay, Direct,
+    DDNS, the own frp server, SakuraFrp, OpenFrp, ChmlFrp, Cloudflare
+    Tunnel."""
     client, _ = box
 
     payload = client.get("/api/hub/overlay").json()
@@ -223,8 +227,10 @@ def test_the_view_is_the_engines_the_relay_direct_then_the_frp_vendors(box):
         OVERLAY_RELAY,
         OVERLAY_DIRECT,
         DDNS,
+        FRP_SERVER,
         FRP_SAKURAFRP,
         FRP_OPENFRP,
+        FRP_CHMLFRP,
         CLOUDFLARE,
     ]
     kinds = kinds_of(payload)
@@ -335,6 +341,18 @@ def test_turning_a_frp_vendor_on_writes_its_file_and_converges(box):
     assert kinds_of(payload)[FRP_SAKURAFRP]["is_enabled"] is True
     assert read_frp(FRP_SAKURAFRP).is_enabled is True
     assert read_frp(FRP_OPENFRP).is_enabled is False
+    assert runtime.converged == [[OVERLAY_NETBIRD]]
+
+
+@pytest.mark.parametrize("way", [FRP_CHMLFRP, FRP_SERVER])
+def test_turning_chmlfrp_or_the_own_server_on_writes_its_file(box, way):
+    client, runtime = box
+
+    payload = client.post("/api/hub/overlay/set", json={way: {"is_enabled": True}})
+
+    assert kinds_of(payload.json())[way]["is_enabled"] is True
+    assert read_way(way).is_enabled is True
+    assert way in payload.json()["added"]
     assert runtime.converged == [[OVERLAY_NETBIRD]]
 
 

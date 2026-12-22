@@ -31,9 +31,9 @@ PREFIXES = (
 SEGMENT_PATTERN = re.compile(r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$")
 # Singular nouns that end in an ``s``; every other ``s`` ending is a plural.
 # ``terms`` names one document, a publisher's license terms; ``ddns`` one way
-# in, dynamic DNS.
+# in, dynamic DNS; ``frps`` one program, frp's server.
 SINGULAR_S_NOUNS = frozenset(
-    {"status", "access", "address", "process", "dns", "ddns", "https", "terms"}
+    {"status", "access", "address", "process", "dns", "ddns", "https", "terms", "frps"}
 )
 # Reads whose last segment is a word of the verb table used as a noun, each
 # a row of protocol.md's route tables.

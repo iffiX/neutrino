@@ -639,8 +639,7 @@ def test_an_upgrade_restarts_each_network_unit_running_a_replaced_program_last(
     assert [call.split()[-1] for call in after if " show " in call] == [
         NETBIRD_UNIT,
         EASYTIER_UNIT,
-        FRP_UNITS[FRP_SAKURAFRP],
-        FRP_UNITS[FRP_OPENFRP],
+        *FRP_UNITS.values(),
     ]
 
 

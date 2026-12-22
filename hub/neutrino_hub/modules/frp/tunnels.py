@@ -10,7 +10,11 @@ Pure: the vendor's answers in, rows out.
 from dataclasses import dataclass
 
 from neutrino_hub.modules.frp.constants import (
+    FRP_CHMLFRP_CHINA_YES,
+    FRP_CHMLFRP_HK_MO_TW_AREAS,
     FRP_OPENFRP_REGIONS,
+    FRP_REGION_ABROAD,
+    FRP_REGION_HK_MO_TW,
     FRP_REGION_MAINLAND,
     FRP_REGION_OUTSIDE_MAINLAND,
     FRP_SAKURAFRP_FLAG_FORCED_AUTH,
@@ -140,6 +144,94 @@ def openfrp_tunnels(proxies: list, nodes: list, *, agent_port: int) -> list:
             )
         )
     return rows
+
+
+def chmlfrp_tunnels(tunnels: list, *, agent_port: int) -> list:
+    """The ChmlFrp tunnels the hub lists, before their nodes are read.
+
+    Args:
+        tunnels: ``GET /tunnel``'s ``data``.
+        agent_port: The connection port.
+
+    Returns:
+        :class:`FrpTunnel` rows in the vendor's order, the node's id its
+        name, the public port the tunnel's ``dorp``, and the region and
+        every host empty until :func:`chmlfrp_placed` fills them.
+    """
+    rows = []
+    for tunnel in tunnels:
+        if not isinstance(tunnel, dict):
+            continue
+        if (
+            tunnel.get("type") != FRP_TUNNEL_TYPE
+            or _number(tunnel.get("nport")) != agent_port
+        ):
+            continue
+        node = str(tunnel.get("node") or "")
+        rows.append(
+            FrpTunnel(
+                tunnel_id=str(tunnel.get("id")),
+                name=str(tunnel.get("name") or ""),
+                node_id=node,
+                node_name=node,
+                region="",
+                local_port=agent_port,
+                public_host="",
+                public_port=_number(tunnel.get("dorp")),
+            )
+        )
+    return rows
+
+
+def chmlfrp_placed(row: FrpTunnel, nodes: list, server: tuple) -> FrpTunnel:
+    """A ChmlFrp row with its region, its public host and its node's address.
+
+    Args:
+        row: The row :func:`chmlfrp_tunnels` made.
+        nodes: ``GET /node``'s ``data``.
+        server: ``(server_addr, server_port)`` from the node's config; the
+            public host is the server's, since frps opens the remote port
+            where frpc logs in.
+
+    Returns:
+        The row filled in.
+    """
+    node = next(
+        (
+            entry
+            for entry in nodes
+            if isinstance(entry, dict) and str(entry.get("name")) == row.node_id
+        ),
+        {},
+    )
+    host, port = server
+    return FrpTunnel(
+        **{
+            **row.__dict__,
+            "region": chmlfrp_region(node),
+            "public_host": host,
+            "dial_host": host,
+            "dial_port": port,
+        }
+    )
+
+
+def chmlfrp_region(node: dict) -> str:
+    """A ChmlFrp node's region from its ``china`` and its ``area``.
+
+    Args:
+        node: One node of ``GET /node``.
+
+    Returns:
+        ``hk_mo_tw`` for an area in Hong Kong, Macao or Taiwan, ``mainland``
+        for any other node whose ``china`` is ``yes``, ``abroad`` otherwise.
+    """
+    where = f"{node.get('area') or ''} {node.get('name') or ''}"
+    if any(area in where for area in FRP_CHMLFRP_HK_MO_TW_AREAS):
+        return FRP_REGION_HK_MO_TW
+    if str(node.get("china") or "").strip().lower() == FRP_CHMLFRP_CHINA_YES:
+        return FRP_REGION_MAINLAND
+    return FRP_REGION_ABROAD
 
 
 def _number(value) -> int:

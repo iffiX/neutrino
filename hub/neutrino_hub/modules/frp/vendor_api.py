@@ -1,10 +1,11 @@
-"""The two vendors' APIs, as far as the hub calls them.
+"""The three vendors' APIs, as far as the hub calls them.
 
 SakuraFrp's takes the access key as a bearer token. OpenFrp's takes the
 ``Authorization`` as the header itself, and may hand a new one back in the
 header of any answer; its remote login trades an X25519 public key for an
-authorization URL and polls until the person confirms. Every request names
-the hub in its ``User-Agent``.
+authorization URL and polls until the person confirms. ChmlFrp's takes the
+account's token as a bearer token and answers every call with HTTP 200 and a
+``code`` of its own. Every request names the hub in its ``User-Agent``.
 
 Each client takes its transport, so the tests answer from recorded
 responses and never reach a vendor.
@@ -18,6 +19,10 @@ from dataclasses import dataclass
 
 from neutrino_hub.exceptions import FrpVendorError
 from neutrino_hub.modules.frp.constants import (
+    FRP_CHMLFRP,
+    FRP_CHMLFRP_API,
+    FRP_CHMLFRP_CODE_OK,
+    FRP_CHMLFRP_CODES_REFUSED,
     FRP_CODE_CONFIG_UNUSABLE,
     FRP_CODE_CREDENTIAL_REFUSED,
     FRP_CODE_NOT_SIGNED_IN,
@@ -101,7 +106,7 @@ class FrpVendorApi:
     def __init__(self, *, vendor: str, transport: "Callable | None" = None):
         """
         Args:
-            vendor: ``sakurafrp`` or ``openfrp``.
+            vendor: ``sakurafrp``, ``openfrp`` or ``chmlfrp``.
             transport: ``transport(method, url, headers=, body=)`` returns a
                 :class:`FrpHttpAnswer` or raises ``ConnectionError``; None
                 makes real requests.
@@ -412,5 +417,110 @@ class OpenFrpApi(FrpVendorApi):
             raise self._refusal(
                 FRP_CODE_VENDOR_UNREACHABLE,
                 detail=str(body.get("msg") or "the answer says it failed"),
+            )
+        return body.get("data")
+
+
+class ChmlFrpApi(FrpVendorApi):
+    """ChmlFrp's API under one token."""
+
+    def __init__(self, token: str, *, transport: "Callable | None" = None):
+        """
+        Args:
+            token: The account's token.
+            transport: As :class:`FrpVendorApi` takes it.
+        """
+        super().__init__(vendor=FRP_CHMLFRP, transport=transport)
+        self._token = token
+
+    def user_info(self) -> dict:
+        """``GET /userinfo``: the account, which checks the token.
+
+        Raises:
+            FrpVendorError: ``frp_credential_refused`` for a token ChmlFrp
+                refuses, ``frp_vendor_unreachable`` otherwise.
+        """
+        answer = self._get("/userinfo", {})
+        return answer if isinstance(answer, dict) else {}
+
+    def tunnels(self) -> list:
+        """``GET /tunnel``: every tunnel of the account.
+
+        Raises:
+            FrpVendorError: As :meth:`user_info`.
+        """
+        answer = self._get("/tunnel", {})
+        return answer if isinstance(answer, list) else []
+
+    def nodes(self) -> list:
+        """``GET /node``: every node.
+
+        Raises:
+            FrpVendorError: As :meth:`user_info`.
+        """
+        answer = self._get("/node", {})
+        return answer if isinstance(answer, list) else []
+
+    def tunnel_config(self, node: str, tunnel_name: str = "") -> str:
+        """``GET /tunnel_config``: the INI of the account's tunnels on a node.
+
+        Args:
+            node: The node's name.
+            tunnel_name: The one tunnel to hold; empty for every tunnel of
+                the account on the node.
+
+        Returns:
+            The config, frp's INI.
+
+        Raises:
+            FrpVendorError: As :meth:`user_info`, and ``frp_config_unusable``
+                when the answer holds no text.
+        """
+        query = {"node": node}
+        if tunnel_name:
+            query["tunnel_names"] = tunnel_name
+        answer = self._get("/tunnel_config", query)
+        if not isinstance(answer, str) or not answer.strip():
+            raise self._refusal(FRP_CODE_CONFIG_UNUSABLE)
+        return answer
+
+    def _get(self, path: str, query: dict):
+        """One GET under the token, its ``data`` back.
+
+        Raises:
+            FrpVendorError: ``frp_credential_refused`` for a ``code`` of 400,
+                401 or 403; ``frp_vendor_unreachable`` for any other answer
+                that is not a success.
+        """
+        url = f"{FRP_CHMLFRP_API}{path}"
+        if query:
+            url = f"{url}?{urllib.parse.urlencode(query)}"
+        answer = self._call(
+            "GET",
+            url,
+            headers={
+                "Authorization": f"Bearer {self._token}",
+                "Accept": "application/json",
+            },
+        )
+        if answer.status == FRP_HTTP_UNAUTHORIZED:
+            raise self._refusal(FRP_CODE_CREDENTIAL_REFUSED)
+        if answer.status != FRP_HTTP_OK:
+            raise self._refusal(
+                FRP_CODE_VENDOR_UNREACHABLE, detail=f"HTTP {answer.status}"
+            )
+        body = self._json(answer)
+        if not isinstance(body, dict):
+            raise self._refusal(
+                FRP_CODE_VENDOR_UNREACHABLE, detail="the answer is not an object"
+            )
+        code = body.get("code")
+        if code in FRP_CHMLFRP_CODES_REFUSED:
+            raise self._refusal(FRP_CODE_CREDENTIAL_REFUSED)
+        if code != FRP_CHMLFRP_CODE_OK:
+            message = str(body.get("msg") or "").strip()
+            raise self._refusal(
+                FRP_CODE_VENDOR_UNREACHABLE,
+                detail=f"code {code}" + (f": {message}" if message else ""),
             )
         return body.get("data")

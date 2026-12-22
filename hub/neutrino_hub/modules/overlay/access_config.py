@@ -12,8 +12,8 @@ from dataclasses import dataclass, field
 from neutrino_hub.modules.ddns.config import read_ddns
 from neutrino_hub.modules.ddns.constants import DDNS
 from neutrino_hub.modules.easytier.ops import read_stored as read_easytier
-from neutrino_hub.modules.frp.config import read_frp
-from neutrino_hub.modules.frp.constants import FRP_VENDORS
+from neutrino_hub.modules.frp.config import read_frp, read_frps
+from neutrino_hub.modules.frp.constants import FRP_SERVER, FRP_VENDORS
 from neutrino_hub.modules.netbird.config import read_stored as read_netbird
 from neutrino_hub.modules.overlay.constants import (
     OVERLAY_ACCESS_CONFIG_NAME,
@@ -137,6 +137,8 @@ def derived_access(network: RouterNetworkConfig) -> OverlayAccessConfig:
     for vendor in FRP_VENDORS:
         frp = read_frp(vendor)
         found[vendor] = frp.is_enabled or bool(frp.credential_sealed or frp.tunnel_id)
+    server = read_frps()
+    found[FRP_SERVER] = server.is_enabled or bool(server.host or server.has_token)
     return OverlayAccessConfig(
         added=[key for key in OVERLAY_ACCESS_KINDS if found.get(key, False)]
     )

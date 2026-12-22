@@ -102,8 +102,8 @@ from neutrino_hub.modules.overlay.ops import (
 from neutrino_hub.modules.cloudflare.config import CloudflareConfig, read_cloudflare
 from neutrino_hub.modules.cloudflare.ops import CloudflareApplier, CloudflareStatus
 from neutrino_hub.modules.ddns.ops import DdnsUpdater, plain_fetch_text
-from neutrino_hub.modules.frp.config import read_frp
-from neutrino_hub.modules.frp.constants import FRP_OPENFRP, FRP_VENDORS
+from neutrino_hub.modules.frp.config import read_way
+from neutrino_hub.modules.frp.constants import FRP_OPENFRP, FRP_WAYS
 from neutrino_hub.modules.frp.ops import FrpApplier, FrpMonitor, OpenFrpLogin
 from neutrino_hub.modules.overlay.peer_latency import OverlayPeerLatencies
 from neutrino_hub.modules.overlay.relay_config import read_relay
@@ -378,11 +378,10 @@ class PanelRuntime:
         # Where the relay stands: its process and the probe of its public
         # address. The application starts it; a CLI run never wants it.
         self.relay_monitor = OverlayRelayMonitor(controller=self.services)
-        # Where each frp vendor stands: its frpc and the probe of its public
+        # Where each frp way in stands: its frpc and the probe of its public
         # address. The application starts them; a CLI run never wants them.
         self.frp_monitors = {
-            vendor: FrpMonitor(vendor=vendor, controller=self.services)
-            for vendor in FRP_VENDORS
+            way: FrpMonitor(vendor=way, controller=self.services) for way in FRP_WAYS
         }
         # Where Cloudflare Tunnel stands, and the zones its token listed since
         # the hub started: None before any listing.
@@ -894,7 +893,7 @@ class PanelRuntime:
                         "params": {"detail": command_failure_text(error)},
                     }
                 )
-            for vendor in FRP_VENDORS:
+            for vendor in FRP_WAYS:
                 try:
                     self.apply_frp(vendor)
                 except (subprocess.SubprocessError, OSError, ValueError) as error:
@@ -984,10 +983,10 @@ class PanelRuntime:
         return note
 
     def apply_frp(self, vendor: str, *, is_restarted: bool = False) -> str:
-        """Make one stored frp vendor the frpc that runs.
+        """Make one stored frp way in the frpc that runs.
 
         Args:
-            vendor: ``sakurafrp`` or ``openfrp``.
+            vendor: A key of ``FRP_WAYS``.
             is_restarted: Whether a running frpc is started again anyway.
 
         Returns:
@@ -999,7 +998,7 @@ class PanelRuntime:
         """
         note = FrpApplier(
             controller=self.services, monitor=self.frp_monitors[vendor]
-        ).apply(read_frp(vendor), is_restarted=is_restarted)
+        ).apply(read_way(vendor), is_restarted=is_restarted)
         if note:
             LOGGER.info("%s: %s", vendor, note)
         return note

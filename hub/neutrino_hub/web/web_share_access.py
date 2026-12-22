@@ -46,7 +46,7 @@ from neutrino_hub.modules.devices.manifests import (
     load_module_manifests,
 )
 from neutrino_hub.modules.devices.module_table import DEVICE_MODULE_ROWS
-from neutrino_hub.modules.frp.constants import FRP_VENDORS
+from neutrino_hub.modules.frp.constants import FRP_WAYS
 from neutrino_hub.modules.overlay.direct_config import read_direct
 from neutrino_hub.modules.services.constants import (
     SERVICES_APP_SOURCE_ORDER,
@@ -350,9 +350,9 @@ def share_site(site: str) -> str:
 def share_public_url(runtime) -> str:
     """The public address a new share's link names.
 
-    The first public address in ``urls`` order: Direct's, then DDNS's,
-    SakuraFrp's, OpenFrp's and the relay's, each while it is a member of
-    ``urls``. A LAN
+    The first public address in ``urls`` order: Direct's, then DDNS's, the
+    own frp server's, SakuraFrp's, OpenFrp's, ChmlFrp's and the relay's,
+    each while it is a member of ``urls``. A LAN
     or overlay address is never one (transport.md, "The links").
 
     Args:
@@ -365,7 +365,7 @@ def share_public_url(runtime) -> str:
     publics = [
         _direct_url(),
         ddns_url(),
-        *(frp_url(vendor) for vendor in FRP_VENDORS),
+        *(frp_url(vendor) for vendor in FRP_WAYS),
     ]
     publics.append(relay_url())
     return next((url for url in publics if url and url in urls), "")

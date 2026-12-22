@@ -11,8 +11,18 @@ import pytest
 
 from neutrino_hub.modules.easytier.config import EasyTierConfig
 from neutrino_hub.modules.easytier.ops import EASYTIER_CONFIG_NAME
-from neutrino_hub.modules.frp.config import FrpConfig, write_frp
-from neutrino_hub.modules.frp.constants import FRP_OPENFRP, FRP_SAKURAFRP
+from neutrino_hub.modules.frp.config import (
+    FrpConfig,
+    FrpServerConfig,
+    write_frp,
+    write_frps,
+)
+from neutrino_hub.modules.frp.constants import (
+    FRP_CHMLFRP,
+    FRP_OPENFRP,
+    FRP_SAKURAFRP,
+    FRP_SERVER,
+)
 from neutrino_hub.modules.overlay.access_config import (
     OverlayAccessConfig,
     added_access,
@@ -63,6 +73,13 @@ def test_an_upgraded_hub_lists_what_is_on_or_stored_in_the_ways_order(config_dir
     ).added
 
     assert derived == [OVERLAY_NETBIRD, OVERLAY_RELAY, OVERLAY_DIRECT, FRP_OPENFRP]
+
+
+def test_an_own_frp_server_or_a_chmlfrp_tunnel_stored_lists_them(config_dir):
+    write_frps(FrpServerConfig(host="frp.example.net"))
+    write_frp(FrpConfig(vendor=FRP_CHMLFRP, tunnel_id="73001"))
+
+    assert derived_access(network()).added == [FRP_SERVER, FRP_CHMLFRP]
 
 
 def test_an_engine_turned_off_with_nothing_stored_is_not_listed(config_dir):

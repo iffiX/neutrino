@@ -2,7 +2,8 @@
 
 Every request names the hub in its User-Agent; SakuraFrp's refused key is
 HTTP 500 with ``{"code": 401}``; OpenFrp's 401 is a login that expired, and
-a new ``Authorization`` in any answer's header is handed on.
+a new ``Authorization`` in any answer's header is handed on. ChmlFrp
+answers HTTP 200 with a ``code`` of its own, 401 for a refused token.
 """
 
 import json
@@ -12,18 +13,22 @@ import pytest
 
 from neutrino_hub.exceptions import FrpVendorError
 from neutrino_hub.modules.frp.constants import (
+    FRP_CHMLFRP_API,
     FRP_OPENFRP_API,
     FRP_SAKURAFRP_API,
     FRP_USER_AGENT,
     FRP_VERSION,
 )
-from neutrino_hub.modules.frp.vendor_api import OpenFrpApi, SakuraFrpApi
+from neutrino_hub.modules.frp.vendor_api import ChmlFrpApi, OpenFrpApi, SakuraFrpApi
 from tests.modules.frp.fake_vendors import (
+    CHMLFRP_NODE_CONFIG,
+    CHMLFRP_TOKEN,
     OPENFRP_AUTHORIZATION,
     SAKURAFRP_CONFIG,
     SAKURAFRP_KEY,
     FakeVendors,
     answer,
+    chmlfrp_answer,
     openfrp_answer,
 )
 
@@ -193,3 +198,90 @@ def test_the_poll_is_pending_on_204_and_answers_the_sealed_data_on_200(vendors):
     assert pending is None
     assert api.poll_login("9a23") == ("CqWR", "I9E_WWIG=")
     assert vendors.requests[0][1].endswith("pollLogin?request_uuid=9a23")
+
+
+# --- ChmlFrp ---
+
+
+def test_chmlfrp_takes_the_token_as_a_bearer_token_and_names_the_hub(vendors):
+    api = ChmlFrpApi(CHMLFRP_TOKEN, transport=vendors)
+
+    assert api.user_info()["username"] == "demo"
+    assert [row["name"] for row in api.tunnels()][0] == "neutrino"
+    assert api.nodes()[0]["name"] == "英国伦敦"
+
+    for method, url, headers, body in vendors.requests:
+        assert method == "GET" and body is None
+        assert headers["Authorization"] == f"Bearer {CHMLFRP_TOKEN}"
+        assert headers["User-Agent"] == FRP_USER_AGENT
+        assert CHMLFRP_TOKEN not in url
+
+
+def test_chmlfrp_asks_a_nodes_config_by_its_name_and_the_tunnels(vendors):
+    api = ChmlFrpApi(CHMLFRP_TOKEN, transport=vendors)
+
+    assert api.tunnel_config("重庆联通", "neutrino") == CHMLFRP_NODE_CONFIG
+    assert api.tunnel_config("重庆联通") == CHMLFRP_NODE_CONFIG
+
+    queries = [
+        urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+        for _, url, _, _ in vendors.requests
+    ]
+    assert queries == [
+        {"node": ["重庆联通"], "tunnel_names": ["neutrino"]},
+        {"node": ["重庆联通"]},
+    ]
+
+
+@pytest.mark.parametrize(
+    ("code", "msg"), [(401, "无效的登录状态"), (400, "缺少登录态"), (403, "")]
+)
+def test_a_token_chmlfrp_refuses_is_frp_credential_refused(vendors, code, msg):
+    """ChmlFrp refuses with HTTP 200 and its own code, as recorded."""
+    vendors.answers[("GET", f"{FRP_CHMLFRP_API}/userinfo")] = chmlfrp_answer(
+        None, code=code, msg=msg
+    )
+
+    with pytest.raises(FrpVendorError) as raised:
+        ChmlFrpApi("wrong", transport=vendors).user_info()
+
+    assert raised.value.code == "frp_credential_refused"
+    assert raised.value.params == {"title": "ChmlFrp"}
+
+
+def test_another_chmlfrp_code_names_itself_and_its_message(vendors):
+    vendors.answers[("GET", f"{FRP_CHMLFRP_API}/tunnel")] = chmlfrp_answer(
+        None, code=500, msg="服务器内部错误"
+    )
+
+    with pytest.raises(FrpVendorError) as raised:
+        ChmlFrpApi(CHMLFRP_TOKEN, transport=vendors).tunnels()
+
+    assert raised.value.code == "frp_vendor_unreachable"
+    assert raised.value.params["detail"] == "code 500: 服务器内部错误"
+
+
+@pytest.mark.parametrize(
+    ("held", "code"),
+    [
+        (answer(b"<html>bad gateway</html>", status=502), "frp_vendor_unreachable"),
+        (answer(b"{}", status=401), "frp_credential_refused"),
+        (answer(b"not json"), "frp_vendor_unreachable"),
+    ],
+)
+def test_a_chmlfrp_answer_that_is_not_its_shape_is_refused(vendors, held, code):
+    vendors.answers[("GET", f"{FRP_CHMLFRP_API}/userinfo")] = held
+
+    with pytest.raises(FrpVendorError) as raised:
+        ChmlFrpApi(CHMLFRP_TOKEN, transport=vendors).user_info()
+
+    assert raised.value.code == code
+
+
+def test_a_chmlfrp_config_with_no_text_is_frp_config_unusable(vendors):
+    vendors.answers[("GET", f"{FRP_CHMLFRP_API}/tunnel_config")] = chmlfrp_answer("")
+
+    with pytest.raises(FrpVendorError) as raised:
+        ChmlFrpApi(CHMLFRP_TOKEN, transport=vendors).tunnel_config("重庆联通")
+
+    assert raised.value.code == "frp_config_unusable"

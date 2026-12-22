@@ -1,7 +1,15 @@
 """Which tunnels each vendor lists, and each row's node and region."""
 
-from neutrino_hub.modules.frp.tunnels import openfrp_tunnels, sakurafrp_tunnels
+from neutrino_hub.modules.frp.tunnels import (
+    chmlfrp_placed,
+    chmlfrp_region,
+    chmlfrp_tunnels,
+    openfrp_tunnels,
+    sakurafrp_tunnels,
+)
 from tests.modules.frp.fake_vendors import (
+    CHMLFRP_NODES,
+    CHMLFRP_TUNNELS,
     OPENFRP_NODES,
     OPENFRP_PROXIES,
     SAKURAFRP_NODES,
@@ -78,3 +86,46 @@ def test_openfrps_hong_kong_macao_and_taiwan_region():
 
     assert row.region == "hk_mo_tw"
     assert row.dial_port == 0
+
+
+def test_chmlfrp_lists_tcp_tunnels_whose_local_port_is_the_connection_port():
+    rows = chmlfrp_tunnels(CHMLFRP_TUNNELS, agent_port=8443)
+
+    assert [row.name for row in rows] == ["neutrino", "hk", "london"]
+    assert [row.name for row in chmlfrp_tunnels(CHMLFRP_TUNNELS, agent_port=22)] == [
+        "ssh"
+    ]
+
+
+def test_a_chmlfrp_row_takes_its_node_by_name_and_the_public_port_from_dorp():
+    neutrino = chmlfrp_tunnels(CHMLFRP_TUNNELS, agent_port=8443)[0]
+
+    assert (neutrino.tunnel_id, neutrino.node_id, neutrino.node_name) == (
+        "73001",
+        "重庆联通",
+        "重庆联通",
+    )
+    assert (neutrino.public_host, neutrino.public_port) == ("", 45678)
+
+
+def test_a_placed_chmlfrp_row_is_reached_where_frpc_logs_in():
+    neutrino = chmlfrp_tunnels(CHMLFRP_TUNNELS, agent_port=8443)[0]
+
+    placed = chmlfrp_placed(neutrino, CHMLFRP_NODES, ("cq.chmlfrp.example", 7000))
+
+    assert placed.region == "mainland"
+    assert placed.public_host == "cq.chmlfrp.example"
+    assert (placed.dial_host, placed.dial_port) == ("cq.chmlfrp.example", 7000)
+    assert placed.public_port == 45678
+
+
+def test_a_chmlfrp_region_reads_hong_kong_apart_from_the_mainland():
+    """ChmlFrp's own node list marks Hong Kong `china: yes`."""
+    by_name = {node["name"]: chmlfrp_region(node) for node in CHMLFRP_NODES}
+
+    assert by_name == {
+        "英国伦敦": "abroad",
+        "中国香港": "hk_mo_tw",
+        "重庆联通": "mainland",
+    }
+    assert chmlfrp_region({}) == "abroad"

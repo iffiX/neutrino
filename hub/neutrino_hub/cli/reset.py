@@ -100,14 +100,17 @@ RESET_STATE_DIRS = (
     "cliproxyapi",
     "hub_update",
     "netbird",
-    # Each frp vendor's frpc.toml, which holds the account's token.
+    # Each frp way in's frpc.toml, which holds the account's or the server's
+    # token.
+    "frps",
     "sakurafrp",
     "openfrp",
+    "chmlfrp",
 )
 # What `all` stops before it hands the network back and replaces `config/`:
-# the panel and the router unit, and the two frpc, whose files go with the
+# the panel and the router unit, and each frpc, whose files go with the
 # state root.
-RESET_FIRST_STOPPED = ("web", "sakurafrp", "openfrp", "router")
+RESET_FIRST_STOPPED = ("web", "frps", "sakurafrp", "openfrp", "chmlfrp", "router")
 # Where every device's desired state lives, one directory per device. A
 # reset forgets them with the tokens: they describe machines the next owner
 # has not enrolled.

@@ -1,0 +1,21 @@
+{
+  "_comment": "Your own frp server, a way in: frpc on this box holds a connection to an frps you run and asks it to open the public port, whose every connection reaches the agent port. The Access page writes this file.",
+
+  "_comment_is_enabled": "Whether the way in is on, written by the Access page's switch.",
+  "is_enabled": false,
+
+  "_comment_host": "The server's host name or IP address; empty for none.",
+  "host": "",
+
+  "_comment_server_port": "The port frps listens on for frpc, its bindPort.",
+  "server_port": 7000,
+
+  "_comment_token": "The server's auth.token, sealed under the vault's data key; empty for none, and frpc then logs in without one.",
+  "token": {},
+
+  "_comment_public_port": "The port frpc asks the server to open; clients are given the server's host at this port before SakuraFrp's address.",
+  "public_port": 8443,
+
+  "_comment_is_tls_enabled": "Whether frpc reaches the server over TLS.",
+  "is_tls_enabled": false
+}

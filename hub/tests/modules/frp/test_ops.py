@@ -18,31 +18,45 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
 from neutrino_hub.modules.frp import ops
-from neutrino_hub.modules.frp.config import FrpConfig, read_frp, write_frp
+from neutrino_hub.modules.frp.config import (
+    FrpConfig,
+    FrpServerConfig,
+    read_frp,
+    read_frps,
+    write_frp,
+    write_frps,
+)
 from neutrino_hub.modules.frp.constants import (
+    FRP_CHMLFRP,
+    FRP_CHMLFRP_API,
     FRP_OPENFRP,
     FRP_OPENFRP_LOGIN_POLL_URL,
     FRP_OPENFRP_LOGIN_REQUEST_URL,
     FRP_SAKURAFRP,
     FRP_SAKURAFRP_API,
+    FRP_SERVER,
 )
 from neutrino_hub.modules.frp.nacl_box import box_seal
 from neutrino_hub.modules.frp.ops import (
     FrpApplier,
     FrpMonitor,
     OpenFrpLogin,
+    account_tunnels,
     frp_file,
     listed_tunnels,
+    tunnel_file_text,
     reseal_authorization,
     vendor_api,
 )
 from neutrino_hub.system.process_control import ServiceStatus
 from tests.conftest import FakeClock, unlock_vault
 from tests.modules.frp.fake_vendors import (
+    CHMLFRP_TOKEN,
     OPENFRP_AUTHORIZATION,
     SAKURAFRP_KEY,
     FakeVendors,
     answer,
+    chmlfrp_answer,
 )
 
 OWN_FINGERPRINT = "a" * 64
@@ -125,6 +139,7 @@ def box(monkeypatch, tmp_path):
     for vendor, credential, tunnel_id in (
         (FRP_SAKURAFRP, SAKURAFRP_KEY, "114514"),
         (FRP_OPENFRP, OPENFRP_AUTHORIZATION, "120623"),
+        (FRP_CHMLFRP, CHMLFRP_TOKEN, "73001"),
     ):
         config = FrpConfig(
             vendor=vendor,
@@ -489,6 +504,201 @@ def test_a_real_connect_is_timed_and_a_closed_port_is_none():
     finally:
         listener.close()
     assert ops.connect_ms("127.0.0.1", port) is None
+
+
+def test_chmlfrps_rows_read_each_nodes_config_once_and_are_timed_there(box):
+    dialled = []
+
+    def dial(host, port):
+        dialled.append((host, port))
+        return 17
+
+    api = vendor_api(read_frp(FRP_CHMLFRP))
+    rows = listed_tunnels(api, FRP_CHMLFRP, agent_port=8443, dial=dial)
+
+    assert [(row.name, row.region, latency) for row, latency in rows] == [
+        ("neutrino", "mainland", 17),
+        ("hk", "hk_mo_tw", 17),
+        ("london", "abroad", 17),
+    ]
+    configs = [url for url in box["vendors"].urls() if url.endswith("/tunnel_config")]
+    assert len(configs) == 3
+    assert sorted(set(dialled)) == [("cq.chmlfrp.example", 7000)]
+
+
+def test_a_chmlfrp_node_whose_config_does_not_read_has_no_address(box):
+    box["vendors"].answers[("GET", f"{FRP_CHMLFRP_API}/tunnel_config")] = (
+        chmlfrp_answer(None, code=404, msg="节点不存在")
+    )
+    api = vendor_api(read_frp(FRP_CHMLFRP))
+
+    rows = account_tunnels(api, FRP_CHMLFRP, agent_port=8443)
+
+    assert {(row.public_host, row.dial_port) for row in rows} == {("", 0)}
+
+
+def test_a_chmlfrp_tunnels_file_comes_from_its_nodes_ini(box):
+    api = vendor_api(read_frp(FRP_CHMLFRP))
+    row = account_tunnels(api, FRP_CHMLFRP, agent_port=8443)[0]
+
+    text = tunnel_file_text(api, FRP_CHMLFRP, row)
+
+    assert 'name = "neutrino"' in text and "localPort = 18445" in text
+    assert "remotePort = 45678" in text and "45679" not in text
+    assert "plugin" not in text
+
+
+def test_the_chmlfrp_apply_writes_the_file_and_starts_its_unit(box):
+    controller = FakeController()
+    apply, _ = applier(controller, FRP_CHMLFRP)
+
+    assert apply.apply(read_frp(FRP_CHMLFRP)) == "frp_started"
+
+    assert "localPort = 18445" in frp_file(FRP_CHMLFRP).read_text()
+    assert controller.calls[-2:] == [("enable", "chmlfrp"), ("restart", "chmlfrp")]
+    unit = (box["systemd"] / "neutrino_hub_chmlfrp.service").read_text()
+    assert "/var/lib/neutrino/hub/chmlfrp/frpc.toml" in unit
+
+
+# --- the own frp server -------------------------------------------------------
+
+
+def own_server(**fields) -> FrpServerConfig:
+    """The own frp server, on and named, its token stored."""
+    config = FrpServerConfig(
+        is_enabled=True, host="192.168.122.1", server_port=7000, public_port=8100
+    )
+    for key, value in fields.items():
+        setattr(config, key, value)
+    config.set_token(fields.pop("token", "lab-token"))
+    write_frps(config)
+    return read_frps()
+
+
+def test_the_own_servers_file_is_rendered_root_only_and_frpc_started(box):
+    own_server()
+    controller = FakeController()
+    apply, _ = applier(controller, FRP_SERVER)
+    asked = len(box["vendors"].requests)
+
+    assert apply.apply(read_frps()) == "frp_started"
+
+    path = frp_file(FRP_SERVER)
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    text = path.read_text()
+    assert 'serverAddr = "192.168.122.1"' in text
+    assert 'auth.token = "lab-token"' in text
+    assert 'name = "neutrino_hub_8100"' in text and "localPort = 18446" in text
+    assert controller.calls[-2:] == [("enable", "frps"), ("restart", "frps")]
+    assert (
+        "/var/lib/neutrino/hub/frps/frpc.toml"
+        in (box["systemd"] / "neutrino_hub_frps.service").read_text()
+    )
+    assert len(box["vendors"].requests) == asked
+
+
+def test_the_own_server_restarts_only_when_its_file_changes(box):
+    own_server()
+    controller = FakeController()
+    apply, _ = applier(controller, FRP_SERVER)
+    apply.apply(read_frps())
+    controller.calls.clear()
+
+    assert apply.apply(read_frps()) == ""
+    config = read_frps()
+    config.set_token("")
+    write_frps(config)
+    assert apply.apply(read_frps()) == "frp_started"
+    assert "auth.token" not in frp_file(FRP_SERVER).read_text()
+    assert controller.calls == [("restart", "frps")]
+
+
+def test_the_own_server_off_or_unnamed_stops_frpc_and_deletes_its_file(box):
+    own_server()
+    controller = FakeController()
+    apply, _ = applier(controller, FRP_SERVER)
+    apply.apply(read_frps())
+
+    assert apply.apply(own_server(host="")) == "frp_stopped"
+    assert not frp_file(FRP_SERVER).exists()
+
+
+@pytest.mark.parametrize(
+    ("fields", "state"),
+    [
+        ({"is_enabled": False}, "disabled"),
+        ({"host": ""}, "not_configured"),
+    ],
+)
+def test_the_own_servers_states_read_from_its_file(box, fields, state):
+    own_server(**fields)
+    _, monitor = applier(FakeController(), FRP_SERVER)
+
+    assert monitor.view()["state"] == state
+
+
+def test_the_own_servers_token_the_vault_cannot_open_is_vault_locked(box):
+    own_server()
+    (box["tmp"] / "state" / "vault.key").unlink()
+    controller = FakeController()
+    apply, monitor = applier(controller, FRP_SERVER)
+
+    assert apply.apply(read_frps()) == ""
+    assert monitor.view()["state"] == "vault_locked"
+    assert not frp_file(FRP_SERVER).exists()
+
+
+def test_the_own_server_refusing_the_token_is_login_failed(box):
+    own_server()
+    controller = FakeController()
+    apply, monitor = applier(controller, FRP_SERVER)
+    apply.apply(read_frps())
+    line = (
+        "[E] login to the server failed: token in login doesn't match token "
+        "from configuration. With loginFailExit enabled, no additional retries "
+        "will be attempted"
+    )
+    controller.output = ["[I] try to connect to server...", line]
+
+    assert monitor.view() == {
+        "state": "login_failed",
+        "last_error": line,
+        "checked_at": "",
+    }
+
+
+def test_the_own_server_refusing_the_port_is_proxy_refused(box):
+    own_server()
+    controller = FakeController()
+    apply, monitor = applier(controller, FRP_SERVER)
+    apply.apply(read_frps())
+    controller.process_ids = [77]
+    line = "[W] [neutrino_hub_9100] start error: port not allowed"
+    controller.output = ["[I] login to server success", line]
+
+    assert monitor.view()["state"] == "proxy_refused"
+    assert monitor.view()["last_error"] == line
+
+
+def test_the_own_server_is_checked_at_its_host_and_public_port(box):
+    own_server()
+    controller = FakeController()
+    clock = FakeClock()
+    checked = []
+
+    def check(host, port, *, timeout_s):
+        checked.append((host, port))
+        return True
+
+    apply, monitor = applier(controller, FRP_SERVER, check=check, clock=clock)
+    apply.apply(read_frps())
+    controller.process_ids = [77]
+    monitor.tick()
+    clock.now += 5
+    monitor.tick()
+
+    assert checked == [("192.168.122.1", 8100)]
+    assert monitor.view()["state"] == "connected"
 
 
 # --- OpenFrp's Authorization and its login ------------------------------------

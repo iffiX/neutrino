@@ -1,12 +1,13 @@
-"""Running each vendor's frpc, reading where it stands, and the vendor calls.
+"""Running each frp way in's frpc, reading where it stands, and the vendor calls.
 
-The applier makes one stored vendor true: frpc's file under the state root
-and the process under the controller's name, ``sakurafrp`` or ``openfrp``,
-which is a unit of its own on Linux and a child of the hub's service on
-macOS and Windows. The vendor is called only when a tunnel is picked and the
-file is missing. The monitor reads the process every second and checks the
-public address from outside, and its view is the vendor's state. The login
-asks OpenFrp for an authorization URL and polls until the person confirms.
+The applier makes one stored way in true: frpc's file under the state root
+and the process under the controller's name, the way in's key, which is a
+unit of its own on Linux and a child of the hub's service on macOS and
+Windows. A vendor is called only when a tunnel is picked and the file is
+missing; the own frp server's file is rendered from its settings at every
+apply. The monitor reads the process every second and checks the public
+address from outside, and its view is the way in's state. The login asks
+OpenFrp for an authorization URL and polls until the person confirms.
 Nothing here prints a credential.
 """
 
@@ -24,9 +25,16 @@ from typing import Callable
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
 from neutrino_hub.exceptions import FrpVendorError, VaultLockedError
-from neutrino_hub.modules.frp.config import FrpConfig, read_frp, write_frp
+from neutrino_hub.modules.frp.config import (
+    FrpConfig,
+    FrpServerConfig,
+    read_frp,
+    read_way,
+    write_frp,
+)
 from neutrino_hub.modules.frp.constants import (
     FRP_BINARY_PATH,
+    FRP_CHMLFRP,
     FRP_CHANGE_STARTED,
     FRP_CHANGE_STOPPED,
     FRP_CHECK_FIRST_S,
@@ -50,12 +58,14 @@ from neutrino_hub.modules.frp.constants import (
     FRP_OPENFRP_LOGIN_POLL_S,
     FRP_OPENFRP_LOGIN_TIMEOUT_S,
     FRP_SAKURAFRP,
+    FRP_SERVER,
     FRP_STATE_CONFIG_FAILED,
     FRP_STATE_CONNECTED,
     FRP_STATE_CONNECTING,
     FRP_STATE_DISABLED,
     FRP_STATE_LOOPBACK_PORT_TAKEN,
     FRP_STATE_NO_TUNNEL,
+    FRP_STATE_NOT_CONFIGURED,
     FRP_STATE_NOT_SIGNED_IN,
     FRP_STATE_PORT_CLOSED,
     FRP_STATE_PROXY_REFUSED,
@@ -66,18 +76,23 @@ from neutrino_hub.modules.frp.constants import (
 )
 from neutrino_hub.modules.frp.nacl_box import box_open
 from neutrino_hub.modules.frp.renderer import (
+    ini_server,
     judge_exit,
     plain_lines,
     refused_line,
     render_frpc,
+    render_ini_frpc,
+    render_server_frpc,
     server_port,
 )
 from neutrino_hub.modules.frp.tunnels import (
     FrpTunnel,
+    chmlfrp_placed,
+    chmlfrp_tunnels,
     openfrp_tunnels,
     sakurafrp_tunnels,
 )
-from neutrino_hub.modules.frp.vendor_api import OpenFrpApi, SakuraFrpApi
+from neutrino_hub.modules.frp.vendor_api import ChmlFrpApi, OpenFrpApi, SakuraFrpApi
 from neutrino_hub.modules.overlay.relay_ops import check_public_address
 from neutrino_hub.platforms.detect import hub_platform, is_linux
 from neutrino_hub.system.constants import SYSTEM_SYSTEMD_DIR
@@ -91,30 +106,30 @@ from neutrino_hub.utils.monotonic_wait import MonotonicEvent
 
 LOGGER = logging.getLogger(__name__)
 
-# One apply at a time for each vendor, each on the file as it stands.
+# One apply at a time for each way in, each on the file as it stands.
 FRP_APPLY_LOCKS = {vendor: threading.Lock() for vendor in FRP_LOOPBACK_PORTS}
 
 
 def frp_dir(vendor: str) -> Path:
-    """The directory holding one vendor's file.
+    """The directory holding one way in's file.
 
     Args:
-        vendor: ``sakurafrp`` or ``openfrp``.
+        vendor: A key of ``FRP_WAYS``.
 
     Returns:
-        ``<state>/<vendor>``.
+        ``<state>/<way>``.
     """
     return UTILS_STATE_ROOT / vendor
 
 
 def frp_file(vendor: str) -> Path:
-    """The file one vendor's frpc runs from.
+    """The file one way in's frpc runs from.
 
     Args:
-        vendor: ``sakurafrp`` or ``openfrp``.
+        vendor: A key of ``FRP_WAYS``.
 
     Returns:
-        ``<state>/<vendor>/frpc.toml``.
+        ``<state>/<way>/frpc.toml``.
     """
     return frp_dir(vendor) / FRP_FILE_NAME
 
@@ -134,7 +149,8 @@ def vendor_api(config: FrpConfig, *, transport: "Callable | None" = None):
         transport: How requests reach the vendor.
 
     Returns:
-        A :class:`SakuraFrpApi` or an :class:`OpenFrpApi`.
+        A :class:`SakuraFrpApi`, an :class:`OpenFrpApi` or a
+        :class:`ChmlFrpApi`.
 
     Raises:
         FrpVendorError: ``frp_not_signed_in`` when no credential is stored.
@@ -146,6 +162,8 @@ def vendor_api(config: FrpConfig, *, transport: "Callable | None" = None):
         raise FrpVendorError(FRP_CODE_NOT_SIGNED_IN, title=FRP_TITLES[config.vendor])
     if config.vendor == FRP_SAKURAFRP:
         return SakuraFrpApi(credential, transport=transport)
+    if config.vendor == FRP_CHMLFRP:
+        return ChmlFrpApi(credential, transport=transport)
     return OpenFrpApi(credential, on_rotated=reseal_authorization, transport=transport)
 
 
@@ -170,7 +188,7 @@ def account_tunnels(api, vendor: str, *, agent_port: "int | None") -> list:
 
     Args:
         api: The vendor's API.
-        vendor: ``sakurafrp`` or ``openfrp``.
+        vendor: ``sakurafrp``, ``openfrp`` or ``chmlfrp``.
         agent_port: The connection port the local port must be; None takes
             a tunnel whatever its local port.
 
@@ -192,6 +210,8 @@ def account_tunnels(api, vendor: str, *, agent_port: "int | None") -> list:
                 )
             ]
         return sakurafrp_tunnels(tunnels, nodes, agent_port=agent_port)
+    if vendor == FRP_CHMLFRP:
+        return _chmlfrp_rows(api, agent_port=agent_port)
     proxies = api.user_proxies()
     nodes = api.node_list()
     if agent_port is None:
@@ -210,26 +230,32 @@ def tunnel_file_text(api, vendor: str, tunnel: FrpTunnel) -> str:
 
     Args:
         api: The vendor's API.
-        vendor: ``sakurafrp`` or ``openfrp``.
+        vendor: ``sakurafrp``, ``openfrp`` or ``chmlfrp``.
         tunnel: The tunnel.
 
     Returns:
-        The TOML :func:`render_frpc` writes.
+        The TOML :func:`render_frpc` writes, or for ChmlFrp
+        :func:`render_ini_frpc`.
 
     Raises:
         FrpVendorError: When the vendor refuses or does not answer, and
             ``frp_config_unusable`` when its config holds no proxy of the
             tunnel's name.
     """
-    text = (
-        api.tunnel_config(tunnel.tunnel_id)
-        if vendor == FRP_SAKURAFRP
-        else api.node_conf(tunnel.node_id)
-    )
+    loopback_port = FRP_LOOPBACK_PORTS[vendor]
     try:
-        return render_frpc(
-            text, tunnel_name=tunnel.name, loopback_port=FRP_LOOPBACK_PORTS[vendor]
+        if vendor == FRP_CHMLFRP:
+            return render_ini_frpc(
+                api.tunnel_config(tunnel.node_id, tunnel.name),
+                tunnel_name=tunnel.name,
+                loopback_port=loopback_port,
+            )
+        text = (
+            api.tunnel_config(tunnel.tunnel_id)
+            if vendor == FRP_SAKURAFRP
+            else api.node_conf(tunnel.node_id)
         )
+        return render_frpc(text, tunnel_name=tunnel.name, loopback_port=loopback_port)
     except ValueError as error:
         raise FrpVendorError(
             FRP_CODE_CONFIG_UNUSABLE, title=FRP_TITLES[vendor]
@@ -251,7 +277,7 @@ def listed_tunnels(
 
     Args:
         api: The vendor's API.
-        vendor: ``sakurafrp`` or ``openfrp``.
+        vendor: ``sakurafrp``, ``openfrp`` or ``chmlfrp``.
         agent_port: The connection port.
         dial: ``dial(host, port)`` returns the connect time in milliseconds,
             None when none finished in time.
@@ -322,7 +348,7 @@ def find_tunnel(rows: list, vendor: str, tunnel_id: str) -> FrpTunnel:
 
     Args:
         rows: The tunnels.
-        vendor: ``sakurafrp`` or ``openfrp``.
+        vendor: ``sakurafrp``, ``openfrp`` or ``chmlfrp``.
         tunnel_id: The id asked for.
 
     Returns:
@@ -343,7 +369,7 @@ def write_frpc_file(vendor: str, text: str) -> None:
     """Write frpc's file root-only.
 
     Args:
-        vendor: ``sakurafrp`` or ``openfrp``.
+        vendor: A key of ``FRP_WAYS``.
         text: The file.
 
     Raises:
@@ -358,7 +384,7 @@ def remove_frpc_file(vendor: str) -> None:
     """Delete frpc's file.
 
     Args:
-        vendor: ``sakurafrp`` or ``openfrp``.
+        vendor: A key of ``FRP_WAYS``.
     """
     frp_file(vendor).unlink(missing_ok=True)
 
@@ -381,6 +407,72 @@ def store_tunnel(config: FrpConfig, tunnel: FrpTunnel) -> None:
     write_frp(config)
 
 
+def server_file_text(config: FrpServerConfig) -> str:
+    """frpc's file for the own frp server, from its settings.
+
+    Args:
+        config: The stored server.
+
+    Returns:
+        The TOML :func:`render_server_frpc` writes.
+
+    Raises:
+        VaultLockedError: If a token is stored and the vault is locked.
+        ValueError: If the sealed token does not open.
+    """
+    return render_server_frpc(
+        host=config.host,
+        server_port=config.server_port,
+        token=config.token(),
+        is_tls_enabled=config.is_tls_enabled,
+        public_port=config.public_port,
+        loopback_port=FRP_LOOPBACK_PORTS[FRP_SERVER],
+    )
+
+
+def _chmlfrp_rows(api, *, agent_port: "int | None") -> list:
+    """ChmlFrp's tunnels, each node's config read once and every node at once.
+
+    Args:
+        api: ChmlFrp's API.
+        agent_port: As :func:`account_tunnels` takes it.
+
+    Returns:
+        :class:`FrpTunnel` rows; a row whose node's config does not read
+        has no public host and no node address.
+
+    Raises:
+        FrpVendorError: When the vendor refuses or does not answer the
+            tunnel list or the node list.
+    """
+    tunnels = api.tunnels()
+    if agent_port is None:
+        rows = [
+            row
+            for tunnel in tunnels
+            for row in chmlfrp_tunnels([tunnel], agent_port=_port_of(tunnel, "nport"))
+        ]
+    else:
+        rows = chmlfrp_tunnels(tunnels, agent_port=agent_port)
+    if not rows:
+        return []
+    nodes = api.nodes()
+    names = sorted({row.node_id for row in rows})
+    with concurrent.futures.ThreadPoolExecutor(len(names)) as pool:
+        servers = dict(
+            zip(names, pool.map(lambda name: _chmlfrp_server(api, name), names))
+        )
+    return [chmlfrp_placed(row, nodes, servers[row.node_id]) for row in rows]
+
+
+def _chmlfrp_server(api, node: str) -> tuple:
+    """Where frpc logs in on a ChmlFrp node; ``("", 0)`` when unread."""
+    try:
+        return ini_server(api.tunnel_config(node))
+    except (FrpVendorError, ValueError):
+        return ("", 0)
+
+
 def _sakurafrp_port(api, row: FrpTunnel) -> int:
     """The node's port a SakuraFrp tunnel's config names; 0 when unread."""
     try:
@@ -398,7 +490,7 @@ def _port_of(entry: dict, key: str) -> int:
 
 
 class FrpApplier:
-    """Makes one stored vendor the frpc that runs."""
+    """Makes one stored way in the frpc that runs."""
 
     def __init__(
         self, *, controller, monitor: "FrpMonitor", transport: "Callable | None" = None
@@ -406,7 +498,7 @@ class FrpApplier:
         """
         Args:
             controller: The process controller the hub runs its daemons with.
-            monitor: The vendor's monitor, told of a config that could not
+            monitor: The way in's monitor, told of a config that could not
                 be fetched and of each new run.
             transport: How requests reach the vendor.
         """
@@ -414,14 +506,18 @@ class FrpApplier:
         self._monitor = monitor
         self._transport = transport
 
-    def apply(self, config: FrpConfig, *, is_restarted: bool = False) -> str:
-        """Run frpc while the way in is on and a tunnel is picked, else stop it.
+    def apply(
+        self, config: "FrpConfig | FrpServerConfig", *, is_restarted: bool = False
+    ) -> str:
+        """Run frpc while the way in is on and runnable, else stop it.
 
-        A missing file is fetched from the vendor first. Nothing is started
-        again when frpc runs and the file was already there, unless asked.
+        A vendor's missing file is fetched from the vendor first; the own
+        frp server's file is rendered from its settings and written when it
+        differs. Nothing is started again when frpc runs and the file was
+        already there as it is, unless asked.
 
         Args:
-            config: The stored vendor.
+            config: The stored way in.
             is_restarted: Whether a running frpc is started again anyway.
 
         Returns:
@@ -434,11 +530,16 @@ class FrpApplier:
         """
         vendor = config.vendor
         with FRP_APPLY_LOCKS[vendor]:
-            if not (config.is_enabled and config.has_tunnel and is_frpc_present()):
+            if not (config.is_enabled and config.is_runnable and is_frpc_present()):
                 self._monitor.note_config_failed("")
                 return self._stop(vendor)
             is_changed = False
-            if not frp_file(vendor).is_file():
+            if isinstance(config, FrpServerConfig):
+                is_written = self._write_server(config)
+                if is_written is None:
+                    return self._stop(vendor)
+                is_changed = is_written
+            elif not frp_file(vendor).is_file():
                 if not self._fetch(config):
                     return self._stop(vendor)
                 is_changed = True
@@ -473,6 +574,25 @@ class FrpApplier:
             self._monitor.note_config_failed(_failure_text(error))
             return False
         write_frpc_file(vendor, text)
+        return True
+
+    def _write_server(self, config: FrpServerConfig) -> "bool | None":
+        """Write the own frp server's file when it differs from the stored one.
+
+        Returns:
+            Whether the file was written; None when the token does not open.
+        """
+        try:
+            text = server_file_text(config)
+        except (VaultLockedError, ValueError):
+            return None
+        path = frp_file(FRP_SERVER)
+        try:
+            if path.read_text(encoding="utf-8") == text:
+                return False
+        except OSError:
+            pass
+        write_frpc_file(FRP_SERVER, text)
         return True
 
     def _start(self, vendor: str) -> None:
@@ -540,7 +660,7 @@ class FrpApplier:
 
 
 class FrpMonitor:
-    """Reads one vendor's frpc and checks its public address.
+    """Reads one way in's frpc and checks its public address.
 
     One thread ticks every ``FRP_TICK_S``. A process with a new id is a new
     run: its first check comes ``FRP_CHECK_FIRST_S`` after it is seen and
@@ -558,9 +678,9 @@ class FrpMonitor:
     ):
         """
         Args:
-            vendor: ``sakurafrp`` or ``openfrp``.
+            vendor: A key of ``FRP_WAYS``.
             controller: The process controller the hub runs its daemons with.
-            is_listener_taken: Whether the vendor's loopback listener could
+            is_listener_taken: Whether the way in's loopback listener could
                 not open.
             check: ``check(host, port, timeout_s=...)`` returns whether a
                 handshake under the hub's own key completes at the public
@@ -618,10 +738,10 @@ class FrpMonitor:
     def tick(self) -> None:
         """Read the process once, and check the public address when due.
 
-        A way in that is off or has no tunnel reads nothing.
+        A way in that is off or not runnable reads nothing.
         """
-        config = read_frp(self._vendor)
-        if not (config.is_enabled and config.has_tunnel):
+        config = read_way(self._vendor)
+        if not (config.is_enabled and config.is_runnable):
             return
         process_id = self._read_process_id()
         now = self._clock()
@@ -646,28 +766,27 @@ class FrpMonitor:
         self._run_check(config)
 
     def view(self) -> dict:
-        """Where the vendor stands now.
+        """Where the way in stands now.
 
         Returns:
             ``{state, last_error, checked_at}``.
         """
-        state, last_error = self._state(read_frp(self._vendor))
+        state, last_error = self._state(read_way(self._vendor))
         with self._lock:
             checked_at = self._checked_at_text
         return {"state": state, "last_error": last_error, "checked_at": checked_at}
 
-    def _state(self, config: FrpConfig) -> tuple:
+    def _state(self, config: "FrpConfig | FrpServerConfig") -> tuple:
         """The state code and its last error, in network.md's order."""
         if not config.is_enabled:
             return FRP_STATE_DISABLED, ""
-        if not config.is_signed_in:
-            return FRP_STATE_NOT_SIGNED_IN, ""
-        try:
-            config.credential()
-        except (VaultLockedError, ValueError):
-            return FRP_STATE_VAULT_LOCKED, ""
-        if not config.tunnel_id:
-            return FRP_STATE_NO_TUNNEL, ""
+        setup = (
+            _server_setup_state(config)
+            if isinstance(config, FrpServerConfig)
+            else _vendor_setup_state(config)
+        )
+        if setup:
+            return setup, ""
         if self._is_listener_taken(self._vendor):
             return FRP_STATE_LOOPBACK_PORT_TAKEN, ""
         with self._lock:
@@ -901,6 +1020,40 @@ class OpenFrpLogin:
                 return
             self._state = state
             self._authorization_url = ""
+
+
+def _vendor_setup_state(config: FrpConfig) -> str:
+    """A vendor's state before frpc is read: signed in, the vault, a tunnel.
+
+    Returns:
+        ``not_signed_in``, ``vault_locked`` or ``no_tunnel``; empty when the
+        vendor is ready to run.
+    """
+    if not config.is_signed_in:
+        return FRP_STATE_NOT_SIGNED_IN
+    try:
+        config.credential()
+    except (VaultLockedError, ValueError):
+        return FRP_STATE_VAULT_LOCKED
+    if not config.tunnel_id:
+        return FRP_STATE_NO_TUNNEL
+    return ""
+
+
+def _server_setup_state(config: FrpServerConfig) -> str:
+    """The own frp server's state before frpc is read.
+
+    Returns:
+        ``not_configured`` with no server named, ``vault_locked`` when a
+        stored token does not open; empty when it is ready to run.
+    """
+    if not config.is_runnable:
+        return FRP_STATE_NOT_CONFIGURED
+    try:
+        config.token()
+    except (VaultLockedError, ValueError):
+        return FRP_STATE_VAULT_LOCKED
+    return ""
 
 
 def _spawn_thread(target: Callable, args: tuple) -> None:

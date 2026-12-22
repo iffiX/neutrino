@@ -1,6 +1,6 @@
 {
   "_comment": "The ways in the person added to the Access page, in the order added. Whether each one is on stays in its own file. A hub with no file derives the list from the ways in that are on or have settings stored, and the first change stores it. The Access page's catalog writes this file.",
 
-  "_comment_added": "The keys, from netbird, easytier, relay, direct, sakurafrp and openfrp. A key this hub does not run is dropped.",
+  "_comment_added": "The keys, from netbird, easytier, relay, direct, frps, sakurafrp, openfrp and chmlfrp. A key this hub does not run is dropped.",
   "added": []
 }

@@ -1,7 +1,8 @@
-"""One frp vendor's settings, as ``config/overlay/<vendor>.json`` stores them.
+"""Each frp way in's settings, as ``config/overlay/<way>.json`` stores them.
 
-The credential, SakuraFrp's access key or OpenFrp's ``Authorization``, is
-sealed under the vault's data key and never sits in the file in the clear.
+A vendor's credential, SakuraFrp's access key, OpenFrp's ``Authorization``
+or ChmlFrp's token, and the own frp server's token are sealed under the
+vault's data key and never sit in the file in the clear.
 
 Parsing only. Running frpc is :mod:`neutrino_hub.modules.frp.ops`.
 """
@@ -12,6 +13,9 @@ from neutrino_hub.modules.credentials.vault import seal_bytes, unseal_bytes
 from neutrino_hub.modules.frp.constants import (
     FRP_CONFIG_NAMES,
     FRP_CREDENTIAL_AAD,
+    FRP_SERVER,
+    FRP_SERVER_DEFAULT_PUBLIC_PORT,
+    FRP_SERVER_DEFAULT_SERVER_PORT,
     FRP_VENDORS,
 )
 from neutrino_hub.utils.json_file import read_config, write_config
@@ -22,7 +26,8 @@ class FrpConfig:
     """One vendor's way in.
 
     Attributes:
-        vendor: ``sakurafrp`` or ``openfrp``; not stored, the file names it.
+        vendor: ``sakurafrp``, ``openfrp`` or ``chmlfrp``; not stored, the
+            file names it.
         is_enabled: Whether the way in is on.
         credential_sealed: The access key or the ``Authorization``, sealed;
             empty for none.
@@ -95,6 +100,11 @@ class FrpConfig:
         return self.is_signed_in and bool(self.tunnel_id)
 
     @property
+    def is_runnable(self) -> bool:
+        """Whether frpc has what it runs with: a tunnel is picked."""
+        return self.has_tunnel
+
+    @property
     def url(self) -> str:
         """The picked tunnel's public address; empty while none is picked.
 
@@ -102,15 +112,14 @@ class FrpConfig:
         """
         if not self.has_tunnel or not self.public_host:
             return ""
-        host = f"[{self.public_host}]" if ":" in self.public_host else self.public_host
-        return f"tcp://{host}:{self.public_port}"
+        return tcp_url(self.public_host, self.public_port)
 
     def credential(self) -> str:
         """The credential in the clear.
 
         Returns:
-            The access key or the ``Authorization``; empty when none is
-            stored.
+            The access key, the ``Authorization`` or the token; empty when
+            none is stored.
 
         Raises:
             VaultLockedError: If the vault is locked.
@@ -126,7 +135,7 @@ class FrpConfig:
         """Seal a credential in place of the stored one.
 
         Args:
-            credential: The access key or the ``Authorization``.
+            credential: The access key, the ``Authorization`` or the token.
 
         Raises:
             VaultLockedError: If the vault is locked.
@@ -149,11 +158,146 @@ class FrpConfig:
         self.public_port = 0
 
 
+@dataclass
+class FrpServerConfig:
+    """The person's own frp server as a way in.
+
+    Attributes:
+        is_enabled: Whether the way in is on.
+        host: The server's host name or address; empty for none.
+        server_port: The port frps listens on for frpc.
+        token_sealed: The server's ``auth.token``, sealed; empty for none,
+            and frpc then logs in without one.
+        public_port: The port frpc asks the server to open for the hub.
+        is_tls_enabled: Whether frpc reaches the server over TLS.
+    """
+
+    is_enabled: bool = False
+    host: str = ""
+    server_port: int = FRP_SERVER_DEFAULT_SERVER_PORT
+    token_sealed: dict = field(default_factory=dict)
+    public_port: int = FRP_SERVER_DEFAULT_PUBLIC_PORT
+    is_tls_enabled: bool = False
+
+    vendor = FRP_SERVER
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "FrpServerConfig":
+        """Read the stored file's object.
+
+        Args:
+            data: The parsed file; a missing key keeps its default.
+
+        Returns:
+            The settings.
+
+        Raises:
+            ValueError: If a port is not a number.
+        """
+        sealed = data.get("token")
+        return cls(
+            is_enabled=bool(data.get("is_enabled", False)),
+            host=str(data.get("host", "") or ""),
+            server_port=int(
+                data.get("server_port", FRP_SERVER_DEFAULT_SERVER_PORT)
+                or FRP_SERVER_DEFAULT_SERVER_PORT
+            ),
+            token_sealed=sealed if isinstance(sealed, dict) else {},
+            public_port=int(
+                data.get("public_port", FRP_SERVER_DEFAULT_PUBLIC_PORT)
+                or FRP_SERVER_DEFAULT_PUBLIC_PORT
+            ),
+            is_tls_enabled=bool(data.get("is_tls_enabled", False)),
+        )
+
+    def to_dict(self) -> dict:
+        """The object the file stores.
+
+        Returns:
+            Every key network.md names.
+        """
+        return {
+            "is_enabled": self.is_enabled,
+            "host": self.host,
+            "server_port": self.server_port,
+            "token": self.token_sealed,
+            "public_port": self.public_port,
+            "is_tls_enabled": self.is_tls_enabled,
+        }
+
+    @property
+    def has_token(self) -> bool:
+        """Whether a token is stored."""
+        return bool(self.token_sealed)
+
+    @property
+    def is_runnable(self) -> bool:
+        """Whether frpc has what it runs with: a server is named."""
+        return bool(self.host)
+
+    @property
+    def public_host(self) -> str:
+        """The host clients reach the public port at: the server's."""
+        return self.host
+
+    @property
+    def url(self) -> str:
+        """The server's public address; empty while no server is named.
+
+        An IPv6 host is written in brackets.
+        """
+        if not self.is_runnable:
+            return ""
+        return tcp_url(self.host, self.public_port)
+
+    def token(self) -> str:
+        """The token in the clear.
+
+        Returns:
+            The token; empty when none is stored.
+
+        Raises:
+            VaultLockedError: If the vault is locked.
+            ValueError: If the sealed value does not open.
+        """
+        if not self.token_sealed:
+            return ""
+        return unseal_bytes(self.token_sealed, FRP_CREDENTIAL_AAD[FRP_SERVER]).decode()
+
+    def set_token(self, token: str) -> None:
+        """Seal a token in place of the stored one, or forget it.
+
+        Args:
+            token: The server's token; empty forgets the stored one.
+
+        Raises:
+            VaultLockedError: If the vault is locked.
+        """
+        if not token:
+            self.token_sealed = {}
+            return
+        self.token_sealed = seal_bytes(token.encode(), FRP_CREDENTIAL_AAD[FRP_SERVER])
+
+
+def tcp_url(host: str, port: int) -> str:
+    """A way in's address for ``urls``.
+
+    Args:
+        host: A host name or an address.
+        port: The port.
+
+    Returns:
+        ``tcp://<host>:<port>``, an IPv6 host in brackets.
+    """
+    shown = f"[{host}]" if ":" in host else host
+    return f"tcp://{shown}:{port}"
+
+
 def read_frp(vendor: str) -> FrpConfig:
     """One vendor's stored settings.
 
     Args:
-        vendor: ``sakurafrp`` or ``openfrp``.
+        vendor: ``sakurafrp``, ``openfrp`` or ``chmlfrp``.
 
     Returns:
         The settings; a box with no file, or a file that does not read, has
@@ -175,6 +319,59 @@ def write_frp(config: FrpConfig) -> None:
         OSError: If the file cannot be written.
     """
     write_config(FRP_CONFIG_NAMES[config.vendor], config.to_dict())
+
+
+def read_frps() -> FrpServerConfig:
+    """The own frp server's stored settings.
+
+    Returns:
+        The settings; a box with no file, or a file that does not read, has
+        the way in off and no server named.
+    """
+    try:
+        return FrpServerConfig.from_dict(read_config(FRP_CONFIG_NAMES[FRP_SERVER]))
+    except (FileNotFoundError, ValueError):
+        return FrpServerConfig()
+
+
+def write_frps(config: FrpServerConfig) -> None:
+    """Store the own frp server's settings.
+
+    Args:
+        config: The settings to keep.
+
+    Raises:
+        OSError: If the file cannot be written.
+    """
+    write_config(FRP_CONFIG_NAMES[FRP_SERVER], config.to_dict())
+
+
+def read_way(way: str) -> "FrpConfig | FrpServerConfig":
+    """One frp way in's stored settings.
+
+    Args:
+        way: A key of ``FRP_WAYS``.
+
+    Returns:
+        The own frp server's :class:`FrpServerConfig` for ``frps``, a
+        vendor's :class:`FrpConfig` otherwise.
+    """
+    return read_frps() if way == FRP_SERVER else read_frp(way)
+
+
+def write_way(config: "FrpConfig | FrpServerConfig") -> None:
+    """Store one frp way in's settings.
+
+    Args:
+        config: The settings to keep.
+
+    Raises:
+        OSError: If the file cannot be written.
+    """
+    if isinstance(config, FrpServerConfig):
+        write_frps(config)
+    else:
+        write_frp(config)
 
 
 def frp_switches() -> dict:

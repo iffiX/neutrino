@@ -1,0 +1,18 @@
+[Unit]
+Description=Neutrino way in through your own frp server (frpc)
+After=network-online.target
+Wants=network-online.target
+# The panel's apply writes the file while the own frp server is on and a
+# server is named, and deletes it otherwise.
+ConditionPathExists=/var/lib/neutrino/hub/frps/frpc.toml
+
+[Service]
+Type=simple
+# Root: the file under the state root holds the server's token.
+User=root
+ExecStart=/opt/neutrino/hub/bin/frpc -c /var/lib/neutrino/hub/frps/frpc.toml
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

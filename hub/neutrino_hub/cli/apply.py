@@ -46,8 +46,8 @@ from neutrino_hub.system.constants import (
 from neutrino_hub.system.systemd_ctl import start_line_dropin
 from neutrino_hub.modules.cloudflare.config import read_cloudflare
 from neutrino_hub.modules.cloudflare.ops import CloudflareApplier, token_file
-from neutrino_hub.modules.frp.config import read_frp
-from neutrino_hub.modules.frp.constants import FRP_VENDORS
+from neutrino_hub.modules.frp.config import read_way
+from neutrino_hub.modules.frp.constants import FRP_WAYS
 from neutrino_hub.modules.frp.ops import FrpApplier, FrpMonitor, frp_file
 from neutrino_hub.modules.overlay.config import enabled_providers
 from neutrino_hub.modules.overlay.constants import OVERLAY_EASYTIER
@@ -259,7 +259,7 @@ def _render(selected: tuple[str, ...]) -> dict:
         else:
             artifacts["easytier"] = easytier
         artifacts["relay"] = read_relay()
-        artifacts["frp"] = [read_frp(vendor) for vendor in FRP_VENDORS]
+        artifacts["frp"] = [read_way(vendor) for vendor in FRP_WAYS]
         artifacts["cloudflare"] = read_cloudflare()
     if "transport" in selected:
         try:
@@ -333,11 +333,11 @@ def _print_artifacts(artifacts: dict) -> None:
     if "transport" in artifacts:
         print("\n--- generated/transport.json ---")
         print(json.dumps(render_settings(artifacts["transport"]), indent=2))
-    # frpc's file holds the account's token, so a dry run names it and
-    # prints none of it.
+    # frpc's file holds the account's or the server's token, so a dry run
+    # names it and prints none of it.
     for config in artifacts.get("frp", []):
-        if not config.is_enabled or not config.has_tunnel:
-            print(f"\n--- {config.vendor}: off or no tunnel picked ---")
+        if not config.is_enabled or not config.is_runnable:
+            print(f"\n--- {config.vendor}: off, or no tunnel or server set ---")
         else:
             print(
                 f"\n--- {config.vendor}: frpc runs from {frp_file(config.vendor)} ---"

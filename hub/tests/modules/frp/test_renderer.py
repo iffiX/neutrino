@@ -11,13 +11,20 @@ import tomllib
 import pytest
 
 from neutrino_hub.modules.frp.renderer import (
+    ini_server,
     judge_exit,
     plain_lines,
     refused_line,
     render_frpc,
+    render_ini_frpc,
+    render_server_frpc,
     server_port,
 )
-from tests.modules.frp.fake_vendors import OPENFRP_NODE_CONFIG, SAKURAFRP_CONFIG
+from tests.modules.frp.fake_vendors import (
+    CHMLFRP_NODE_CONFIG,
+    OPENFRP_NODE_CONFIG,
+    SAKURAFRP_CONFIG,
+)
 
 
 def rendered(text=SAKURAFRP_CONFIG, name="neutrino", port=18443) -> dict:
@@ -179,3 +186,139 @@ def test_an_ended_frpc_is_judged_by_its_last_lines(line, state):
 
 def test_an_ended_frpc_that_wrote_nothing_is_unreachable():
     assert judge_exit(["", "  "]) == ("unreachable", "")
+
+
+# --- ChmlFrp's INI ---
+
+
+def test_chmlfrps_ini_gives_the_named_fields_under_their_toml_names():
+    text = render_ini_frpc(
+        CHMLFRP_NODE_CONFIG, tunnel_name="neutrino", loopback_port=18445
+    )
+
+    assert tomllib.loads(text) == {
+        "serverAddr": "cq.chmlfrp.example",
+        "serverPort": 7000,
+        "user": "ChmlFrpUserToken0123456789",  # scan: allow
+        "auth": {"token": "ChmlFrpNodeToken"},
+        "transport": {"tls": {"enable": False}},
+        "loginFailExit": True,
+        "log": {"to": "console"},
+        "proxies": [
+            {
+                "name": "neutrino",
+                "type": "tcp",
+                "remotePort": 45678,
+                "transport": {"useEncryption": False, "useCompression": True},
+                "localIP": "127.0.0.1",
+                "localPort": 18445,
+            }
+        ],
+    }
+
+
+def test_chmlfrps_ini_leaves_out_the_admin_port_plugins_and_other_tunnels():
+    text = render_ini_frpc(
+        CHMLFRP_NODE_CONFIG, tunnel_name="neutrino", loopback_port=18445
+    )
+
+    for left_out in ("admin", "plugin", "docker", "45679", "192.168.1.9"):
+        assert left_out not in text
+
+
+def test_an_ini_asking_for_tls_and_metadata_keeps_them():
+    ini = (
+        "[common]\nserver_addr = a.example\ntls_enable = true\nmeta_area = cq\n"
+        "[t]\ntype = tcp\nremote_port = 1\nmeta_id = 7\n"
+    )
+
+    parsed = tomllib.loads(render_ini_frpc(ini, tunnel_name="t", loopback_port=1))
+
+    assert parsed["transport"] == {"tls": {"enable": True}}
+    assert parsed["metadatas"] == {"area": "cq"}
+    assert parsed["proxies"][0]["metadatas"] == {"id": "7"}
+    assert "serverPort" not in parsed
+
+
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [
+        (CHMLFRP_NODE_CONFIG, "missing"),
+        (CHMLFRP_NODE_CONFIG, "common"),
+        ("[t]\ntype = tcp\n", "t"),
+        ("not ini at all", "t"),
+    ],
+)
+def test_an_ini_without_the_tunnel_or_common_is_refused(text, name):
+    with pytest.raises(ValueError):
+        render_ini_frpc(text, tunnel_name=name, loopback_port=18445)
+
+
+def test_the_ini_names_where_frpc_logs_in():
+    assert ini_server(CHMLFRP_NODE_CONFIG) == ("cq.chmlfrp.example", 7000)
+    assert ini_server("[common]\nserver_addr = b.example\n") == ("b.example", 7000)
+    with pytest.raises(ValueError):
+        ini_server("[common]\nserver_port = 7000\n")
+
+
+# --- the own frp server ---
+
+
+def test_the_own_servers_file_asks_for_one_proxy_named_for_its_port():
+    text = render_server_frpc(
+        host="frp.example.net",
+        server_port=7000,
+        token="shared-secret",
+        is_tls_enabled=True,
+        public_port=8100,
+        loopback_port=18446,
+    )
+
+    assert tomllib.loads(text) == {
+        "serverAddr": "frp.example.net",
+        "serverPort": 7000,
+        "auth": {"token": "shared-secret"},
+        "transport": {"tls": {"enable": True}},
+        "loginFailExit": True,
+        "log": {"to": "console"},
+        "proxies": [
+            {
+                "name": "neutrino_hub_8100",
+                "type": "tcp",
+                "remotePort": 8100,
+                "localIP": "127.0.0.1",
+                "localPort": 18446,
+            }
+        ],
+    }
+
+
+def test_the_own_server_with_no_token_logs_in_without_one():
+    text = render_server_frpc(
+        host="2001:db8::9",
+        server_port=7000,
+        token="",
+        is_tls_enabled=False,
+        public_port=8443,
+        loopback_port=18446,
+    )
+
+    parsed = tomllib.loads(text)
+    assert "auth" not in parsed
+    assert parsed["serverAddr"] == "2001:db8::9"
+    assert parsed["transport"] == {"tls": {"enable": False}}
+
+
+def test_a_quote_in_the_token_stays_inside_its_string():
+    text = render_server_frpc(
+        host="a.example",
+        server_port=7000,
+        token='x"\nplugin = "bad',
+        is_tls_enabled=False,
+        public_port=8443,
+        loopback_port=18446,
+    )
+
+    parsed = tomllib.loads(text)
+    assert parsed["auth"]["token"] == 'x"\nplugin = "bad'
+    assert "plugin" not in parsed

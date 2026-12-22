@@ -1,4 +1,5 @@
-"""The SakuraFrp section of the Access page, and what OpenFrp's shares with it.
+"""The SakuraFrp section of the Access page, and what OpenFrp's and ChmlFrp's
+share with it.
 
 The account's access key is checked with SakuraFrp and stored sealed in
 ``config/overlay/sakurafrp.json``; the tunnel list and the pick call the
@@ -13,6 +14,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from neutrino_hub.exceptions import FrpVendorError
 from neutrino_hub.modules.frp.config import read_frp, write_frp
 from neutrino_hub.modules.frp.constants import (
+    FRP_CHMLFRP,
+    FRP_CHMLFRP_CONSOLE_URL,
     FRP_CODE_CONFIG_UNUSABLE,
     FRP_CODE_NOT_SIGNED_IN,
     FRP_CODE_VENDOR_UNREACHABLE,
@@ -52,6 +55,7 @@ router = APIRouter(
 FRP_CONSOLE_URLS = {
     FRP_SAKURAFRP: FRP_SAKURAFRP_CONSOLE_URL,
     FRP_OPENFRP: FRP_OPENFRP_CONSOLE_URL,
+    FRP_CHMLFRP: FRP_CHMLFRP_CONSOLE_URL,
 }
 # The status each coded refusal answers with.
 FRP_STATUS_OF = {
@@ -153,7 +157,7 @@ def frp_view_fields(runtime: PanelRuntime, vendor: str) -> dict:
 
     Args:
         runtime: The shared runtime.
-        vendor: ``sakurafrp`` or ``openfrp``.
+        vendor: ``sakurafrp``, ``openfrp`` or ``chmlfrp``.
 
     Returns:
         The fields of :class:`FrpView`.
@@ -179,7 +183,7 @@ async def tunnel_list(runtime: PanelRuntime, vendor: str) -> FrpTunnelListView:
 
     Args:
         runtime: The shared runtime.
-        vendor: ``sakurafrp`` or ``openfrp``.
+        vendor: ``sakurafrp``, ``openfrp`` or ``chmlfrp``.
 
     Returns:
         The listed tunnels, the picked one marked.
@@ -219,7 +223,7 @@ async def tunnel_set(runtime: PanelRuntime, vendor: str, tunnel_id: str) -> None
 
     Args:
         runtime: The shared runtime.
-        vendor: ``sakurafrp`` or ``openfrp``.
+        vendor: ``sakurafrp``, ``openfrp`` or ``chmlfrp``.
         tunnel_id: The tunnel.
 
     Raises:

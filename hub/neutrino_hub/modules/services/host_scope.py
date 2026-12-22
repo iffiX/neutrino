@@ -117,8 +117,9 @@ def reached_through(
         listener_port: The hub's port the socket arrived on; 0 when unknown.
 
     Returns:
-        ``sakurafrp``, ``openfrp`` or ``cloudflare`` for a socket on that way
-        in's loopback listener; ``ssh_relay`` for another peer on loopback; the key of the
+        ``frps``, ``sakurafrp``, ``openfrp``, ``chmlfrp`` or ``cloudflare`` for a
+        socket on that way in's loopback listener; ``ssh_relay`` for another
+        peer on loopback; the key of the
         first engine one of whose networks holds the peer; ``lan`` for a
         peer inside a network of ``interface_networks`` or on an IPv6
         link-local address; ``direct`` for any other when

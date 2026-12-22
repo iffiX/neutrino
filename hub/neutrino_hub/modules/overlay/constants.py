@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from neutrino_hub.modules.cloudflare.constants import CLOUDFLARE
 from neutrino_hub.modules.ddns.constants import DDNS
-from neutrino_hub.modules.frp.constants import FRP_OPENFRP, FRP_SAKURAFRP
+from neutrino_hub.modules.frp.constants import FRP_WAYS
 from neutrino_hub.modules.netbird.constants import NETBIRD_UNIT
 
 # What a machine may be reachable through from outside the building. Any of
@@ -239,8 +239,7 @@ OVERLAY_ACCESS_KINDS = (
     OVERLAY_RELAY,
     OVERLAY_DIRECT,
     DDNS,
-    FRP_SAKURAFRP,
-    FRP_OPENFRP,
+    *FRP_WAYS,
     CLOUDFLARE,
 )
 # The ways in the person added to the Access page, in the order added.

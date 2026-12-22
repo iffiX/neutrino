@@ -1,7 +1,9 @@
-"""SakuraFrp and OpenFrp as recorded answers, for the frp tests.
+"""SakuraFrp, OpenFrp and ChmlFrp as recorded answers, for the frp tests.
 
 The answers follow the shapes each vendor documents: SakuraFrp's OpenAPI
-schema at api.natfrp.com/docs and OpenFrp's OPENAPI guide. The transport
+schema at api.natfrp.com/docs, OpenFrp's OPENAPI guide, and ChmlFrp's API v2
+pages at docs.chmlfrp.net with the fields its own launcher reads. ChmlFrp's
+refusals and its node list are as cf-v2.uapis.cn answered on 2026-12-22. The transport
 keeps every request it is handed, so a test reads back the headers and the
 bodies, and answers ``ConnectionError`` for an address it does not know.
 """
@@ -9,6 +11,7 @@ bodies, and answers ``ConnectionError`` for an address it does not know.
 import json
 
 from neutrino_hub.modules.frp.constants import (
+    FRP_CHMLFRP_API,
     FRP_OPENFRP_API,
     FRP_OPENFRP_LOGIN_POLL_URL,
     FRP_OPENFRP_LOGIN_REQUEST_URL,
@@ -20,6 +23,7 @@ SAKURAFRP_KEY = "wdnmdtoken666666"  # scan: allow
 OPENFRP_AUTHORIZATION = (
     "OPENFRPeyJ0eXAiOiJKV1QiLCJhbGciOiJIUzUxMiJ9.first"  # scan: allow
 )
+CHMLFRP_TOKEN = "ChmlFrpUserToken0123456789"  # scan: allow
 
 SAKURAFRP_NODES = {
     "233": {
@@ -221,6 +225,126 @@ remotePort = 51607
 """
 
 
+CHMLFRP_NODES = [
+    {
+        "area": "英国伦敦",
+        "china": "no",
+        "fangyu": "true",
+        "id": 8,
+        "ipv6": True,
+        "name": "英国伦敦",
+        "nodegroup": "user",
+        "notes": "超高带宽",
+        "quic": False,
+        "state": "online",
+        "udp": "true",
+        "web": "yes",
+    },
+    {
+        "area": "中国香港",
+        "china": "yes",
+        "fangyu": "false",
+        "id": 9,
+        "ipv6": False,
+        "name": "中国香港",
+        "nodegroup": "vip",
+        "notes": "香港BGP优化带宽",
+        "quic": True,
+        "state": "online",
+        "udp": "true",
+        "web": "yes",
+    },
+    {
+        "area": "中国重庆",
+        "china": "yes",
+        "fangyu": "false",
+        "id": 24,
+        "ipv6": True,
+        "name": "重庆联通",
+        "nodegroup": "vip",
+        "notes": "联通骨干网",
+        "quic": False,
+        "state": "online",
+        "udp": "true",
+        "web": "yes",
+    },
+]
+
+
+def chmlfrp_tunnel(tunnel_id: int, name: str, **fields) -> dict:
+    """One tunnel as ``GET /tunnel`` lists it."""
+    tunnel = {
+        "id": tunnel_id,
+        "name": name,
+        "node": "重庆联通",
+        "nodestate": "online",
+        "type": "tcp",
+        "localip": "127.0.0.1",
+        "nport": 8443,
+        "dorp": "45678",
+        "ip": "cq.chmlfrp.example",
+        "encryption": "false",
+        "compression": "false",
+        "ap": "",
+        "state": "false",
+        "uptime": None,
+        "client_version": None,
+        "userid": 4242,
+        "today_traffic_in": 0,
+        "today_traffic_out": 0,
+        "cur_conns": 0,
+    }
+    tunnel.update(fields)
+    return tunnel
+
+
+CHMLFRP_TUNNELS = [
+    chmlfrp_tunnel(73001, "neutrino"),
+    chmlfrp_tunnel(73002, "web", type="http", dorp="web.example.tld"),
+    chmlfrp_tunnel(73003, "ssh", nport=22, dorp="45679"),
+    chmlfrp_tunnel(73004, "hk", node="中国香港", dorp="45680"),
+    chmlfrp_tunnel(73005, "london", node="英国伦敦", dorp="45681"),
+    chmlfrp_tunnel(73006, "game", type="udp", dorp="45682"),
+]
+
+# What GET /tunnel_config answers for a node: frp's INI, every tunnel of the
+# account on it, with keys a vendor's text may hold that the hub leaves out.
+CHMLFRP_NODE_CONFIG = """[common]
+server_addr = cq.chmlfrp.example
+server_port = 7000
+tls_enable = false
+user = ChmlFrpUserToken0123456789
+token = ChmlFrpNodeToken
+admin_addr = 0.0.0.0
+admin_port = 7400
+
+[neutrino]
+privilege_mode = true
+type = tcp
+local_ip = 192.168.1.9
+local_port = 8443
+remote_port = 45678
+use_encryption = false
+use_compression = true
+plugin = unix_domain_socket
+plugin_unix_path = /var/run/docker.sock
+
+[ssh]
+type = tcp
+local_ip = 127.0.0.1
+local_port = 22
+remote_port = 45679
+"""
+
+
+def chmlfrp_answer(data, *, code: int = 200, msg: str = "获取成功"):
+    """A ChmlFrp API answer: HTTP 200 and ``{msg, code, state, data}``."""
+    body = {"msg": msg, "code": code, "state": "success" if code == 200 else "fail"}
+    if data is not None:
+        body["data"] = data
+    return answer(body)
+
+
 def answer(body, *, status: int = 200, headers: "dict | None" = None):
     """One recorded answer, a JSON body unless given as bytes or text."""
     if isinstance(body, bytes):
@@ -238,7 +362,7 @@ def openfrp_answer(data, **keywords):
 
 
 class FakeVendors:
-    """Both vendors behind one transport, answering from recorded bodies.
+    """Every vendor behind one transport, answering from recorded bodies.
 
     Attributes:
         requests: Every ``(method, url, headers, body)`` handed over.
@@ -277,6 +401,14 @@ class FakeVendors:
                 }
             ),
             ("GET", FRP_OPENFRP_LOGIN_POLL_URL): answer(b"", status=204),
+            ("GET", f"{FRP_CHMLFRP_API}/userinfo"): chmlfrp_answer(
+                {"id": 4242, "username": "demo", "usergroup": "免费用户"}
+            ),
+            ("GET", f"{FRP_CHMLFRP_API}/tunnel"): chmlfrp_answer(CHMLFRP_TUNNELS),
+            ("GET", f"{FRP_CHMLFRP_API}/node"): chmlfrp_answer(CHMLFRP_NODES),
+            ("GET", f"{FRP_CHMLFRP_API}/tunnel_config"): chmlfrp_answer(
+                CHMLFRP_NODE_CONFIG, msg="配置文件获取成功"
+            ),
         }
 
     def __call__(self, method: str, url: str, *, headers: dict, body):

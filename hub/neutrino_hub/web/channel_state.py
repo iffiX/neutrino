@@ -44,7 +44,12 @@ from neutrino_hub.modules.clients.services import device_owners
 from neutrino_hub.modules.devices.constants import DEVICE_TERMINAL_MODULE
 from neutrino_hub.modules.devices.registry import DeviceRegistry
 from neutrino_hub.modules.services.collector import catalog_entries
-from neutrino_hub.modules.frp.constants import FRP_OPENFRP, FRP_SAKURAFRP
+from neutrino_hub.modules.frp.constants import (
+    FRP_CHMLFRP,
+    FRP_OPENFRP,
+    FRP_SAKURAFRP,
+    FRP_SERVER,
+)
 from neutrino_hub.modules.services.constants import (
     SERVICES_APP_ENTRY_TYPES,
     SERVICES_REACHED_SSH_RELAY,
@@ -93,7 +98,7 @@ def client_state(runtime, client_id: str) -> dict:
 
     Returns:
         ``{hash, is_disabled, services, apps, urls, ssh_relay_url,
-        sakurafrp_url, openfrp_url, overlays, terminals, is_panel_allowed,
+        frps_url, sakurafrp_url, openfrp_url, chmlfrp_url, overlays, terminals, is_panel_allowed,
         reached_through}``, each of the three server addresses being the
         member of ``urls`` its way in adds, empty while it adds none, and
         ``apps`` the apps the allowed ``web``, ``port`` and ``ssh`` entries
@@ -152,8 +157,10 @@ def client_state(runtime, client_id: str) -> dict:
     urls = channel_urls(runtime)
     servers = {
         "ssh_relay_url": relay_url(),
+        "frps_url": frp_url(FRP_SERVER),
         "sakurafrp_url": frp_url(FRP_SAKURAFRP),
         "openfrp_url": frp_url(FRP_OPENFRP),
+        "chmlfrp_url": frp_url(FRP_CHMLFRP),
     }
     body = {
         "is_disabled": is_disabled,

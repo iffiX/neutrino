@@ -1,4 +1,5 @@
-"""Fixed values of the frp module: SakuraFrp and OpenFrp, the two frp ways in."""
+"""Fixed values of the frp module: the frp ways in, SakuraFrp, OpenFrp and
+ChmlFrp at a vendor, and the person's own frp server."""
 
 from neutrino_hub import HUB_VERSION
 from neutrino_hub.utils.constants import carried_program
@@ -33,36 +34,54 @@ FRP_ASSETS = {
 FRP_BINARY_NAME = "frpc"
 FRP_BINARY_PATH = carried_program(FRP_BINARY_NAME)
 
-# The two vendors, by the key the configuration, the routes and the
-# protocol name them with, and their own spelling.
+# The ways in, by the key the configuration, the routes and the protocol
+# name them with, and their own spelling: the three vendors, whose account
+# lists the tunnels, and the person's own frp server.
 FRP_SAKURAFRP = "sakurafrp"
 FRP_OPENFRP = "openfrp"
-FRP_VENDORS = (FRP_SAKURAFRP, FRP_OPENFRP)
-FRP_TITLES = {FRP_SAKURAFRP: "SakuraFrp", FRP_OPENFRP: "OpenFrp"}
+FRP_CHMLFRP = "chmlfrp"
+FRP_SERVER = "frps"
+FRP_VENDORS = (FRP_SAKURAFRP, FRP_OPENFRP, FRP_CHMLFRP)
+# Every frp way in, in the order their addresses join `urls`.
+FRP_WAYS = (FRP_SERVER, *FRP_VENDORS)
+FRP_TITLES = {
+    FRP_SAKURAFRP: "SakuraFrp",
+    FRP_OPENFRP: "OpenFrp",
+    FRP_CHMLFRP: "ChmlFrp",
+    FRP_SERVER: "frps",
+}
 
-# The channel's listener for each vendor, on IPv4 loopback alone; frpc
-# forwards the vendor's node there.
+# The channel's listener for each way in, on IPv4 loopback alone; frpc
+# forwards the node or the server there.
 FRP_SAKURAFRP_LOOPBACK_PORT = 18443
 FRP_OPENFRP_LOOPBACK_PORT = 18444
+FRP_CHMLFRP_LOOPBACK_PORT = 18445
+FRP_SERVER_LOOPBACK_PORT = 18446
 FRP_LOOPBACK_PORTS = {
     FRP_SAKURAFRP: FRP_SAKURAFRP_LOOPBACK_PORT,
     FRP_OPENFRP: FRP_OPENFRP_LOOPBACK_PORT,
+    FRP_CHMLFRP: FRP_CHMLFRP_LOOPBACK_PORT,
+    FRP_SERVER: FRP_SERVER_LOOPBACK_PORT,
 }
 FRP_LOOPBACK_HOST = "127.0.0.1"
 
-# config/overlay/<vendor>.json, and the binding each credential is sealed
+# config/overlay/<way>.json, and the binding each credential is sealed
 # under.
 FRP_CONFIG_NAMES = {
     FRP_SAKURAFRP: "overlay/sakurafrp.json",
     FRP_OPENFRP: "overlay/openfrp.json",
+    FRP_CHMLFRP: "overlay/chmlfrp.json",
+    FRP_SERVER: "overlay/frps.json",
 }
 FRP_CREDENTIAL_AAD = {
     FRP_SAKURAFRP: b"sakurafrp:credential",
     FRP_OPENFRP: b"openfrp:credential",
+    FRP_CHMLFRP: b"chmlfrp:credential",
+    FRP_SERVER: b"frps:token",
 }
 
-# Under the state root: one directory per vendor holding the file frpc runs
-# from, which holds the account's token.
+# Under the state root: one directory per way in holding the file frpc runs
+# from, which holds the account's or the server's token.
 FRP_FILE_NAME = "frpc.toml"
 FRP_DIR_MODE = 0o700
 FRP_FILE_MODE = 0o600
@@ -72,9 +91,11 @@ FRP_FILE_MODE = 0o600
 FRP_UNITS = {
     FRP_SAKURAFRP: "neutrino_hub_sakurafrp.service",
     FRP_OPENFRP: "neutrino_hub_openfrp.service",
+    FRP_CHMLFRP: "neutrino_hub_chmlfrp.service",
+    FRP_SERVER: "neutrino_hub_frps.service",
 }
 
-# Every request to either vendor names the hub.
+# Every request to a vendor names the hub.
 FRP_USER_AGENT = f"Neutrino/{HUB_VERSION}"
 FRP_HTTP_TIMEOUT_S = 15.0
 
@@ -104,6 +125,26 @@ FRP_OPENFRP_LOGIN_PENDING_STATUS = 204
 # A node's classify: its region.
 FRP_OPENFRP_REGIONS = {1: "mainland", 2: "hk_mo_tw", 3: "abroad"}
 
+# ChmlFrp's API. It takes the account's token as a bearer token and answers
+# HTTP 200 with its own `code`, 200 for success and 401 for a refused token.
+FRP_CHMLFRP_API = "https://cf-v2.uapis.cn"
+FRP_CHMLFRP_CONSOLE_URL = "https://panel.chmlfrp.net/"
+FRP_CHMLFRP_CODE_OK = 200
+FRP_CHMLFRP_CODES_REFUSED = (400, 401, 403)
+# A node's `china`: yes for a mainland China node, and the areas that are
+# Hong Kong, Macao and Taiwan among them.
+FRP_CHMLFRP_CHINA_YES = "yes"
+FRP_CHMLFRP_HK_MO_TW_AREAS = ("香港", "澳门", "台湾")
+
+# The person's own frp server: the defaults of a new form, and the name of
+# the one proxy frpc asks it for, which carries the public port so two hubs
+# on one server do not take each other's.
+FRP_SERVER_DEFAULT_SERVER_PORT = 7000
+FRP_SERVER_DEFAULT_PUBLIC_PORT = 8443
+FRP_SERVER_PROXY_NAME = "neutrino_hub_{port}"
+FRP_PORT_MIN = 1
+FRP_PORT_MAX = 65535
+
 # The login's states.
 FRP_LOGIN_IDLE = "idle"
 FRP_LOGIN_WAITING = "waiting"
@@ -112,6 +153,8 @@ FRP_LOGIN_FAILED = "failed"
 
 # A tunnel row's region words.
 FRP_REGION_MAINLAND = "mainland"
+FRP_REGION_HK_MO_TW = "hk_mo_tw"
+FRP_REGION_ABROAD = "abroad"
 FRP_REGION_OUTSIDE_MAINLAND = "outside_mainland"
 
 # The tunnel type the hub lists, and frp's own default server port.
@@ -134,6 +177,7 @@ FRP_CHECK_FOREIGN = "another certificate at {address}"
 # The frp states, network.md "The frp states".
 FRP_STATE_DISABLED = "disabled"
 FRP_STATE_NOT_SIGNED_IN = "not_signed_in"
+FRP_STATE_NOT_CONFIGURED = "not_configured"
 FRP_STATE_VAULT_LOCKED = "vault_locked"
 FRP_STATE_NO_TUNNEL = "no_tunnel"
 FRP_STATE_LOOPBACK_PORT_TAKEN = "loopback_port_taken"
@@ -164,3 +208,4 @@ FRP_CODE_TUNNEL_UNKNOWN = "frp_tunnel_unknown"
 FRP_CODE_NOT_SIGNED_IN = "frp_not_signed_in"
 FRP_CODE_VENDOR_UNREACHABLE = "frp_vendor_unreachable"
 FRP_CODE_CONFIG_UNUSABLE = "frp_config_unusable"
+FRP_CODE_SERVER_HOST_INVALID = "frps_host_invalid"

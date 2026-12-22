@@ -1328,6 +1328,11 @@
           "title": "Ssh Relay Url",
           "type": "string"
         },
+        "frps_url": {
+          "default": "",
+          "title": "Frps Url",
+          "type": "string"
+        },
         "sakurafrp_url": {
           "default": "",
           "title": "Sakurafrp Url",
@@ -1336,6 +1341,11 @@
         "openfrp_url": {
           "default": "",
           "title": "Openfrp Url",
+          "type": "string"
+        },
+        "chmlfrp_url": {
+          "default": "",
+          "title": "Chmlfrp Url",
           "type": "string"
         },
         "overlays": {

@@ -7,7 +7,7 @@ from neutrino_hub.cli import apply
 from neutrino_hub.modules.easytier.config import EasyTierConfig
 from neutrino_hub.modules.easytier.ops import EASYTIER_CONFIG_NAME
 from neutrino_hub.modules.overlay.config import set_enabled
-from neutrino_hub.modules.frp.config import FrpConfig
+from neutrino_hub.modules.frp.config import FrpConfig, FrpServerConfig
 from neutrino_hub.modules.overlay.relay_config import OverlayRelayConfig, write_relay
 from neutrino_hub.modules.router.interfaces import RouterNetworkConfig
 from neutrino_hub.utils.json_file import write_config
@@ -249,12 +249,16 @@ def test_a_dry_run_names_frpcs_file_and_prints_none_of_it(capsys):
         tunnel_id="114514",
     )
 
-    apply._print_artifacts({"frp": [picked, FrpConfig(vendor="openfrp")]})
+    server = FrpServerConfig(is_enabled=True, host="frp.example.net")
+
+    apply._print_artifacts({"frp": [server, picked, FrpConfig(vendor="openfrp")]})
 
     printed = capsys.readouterr().out
     assert "--- sakurafrp: frpc runs from " in printed
     assert "sakurafrp/frpc.toml ---" in printed
-    assert "--- openfrp: off or no tunnel picked ---" in printed
+    assert "--- frps: frpc runs from " in printed
+    assert "frps/frpc.toml ---" in printed
+    assert "--- openfrp: off, or no tunnel or server set ---" in printed
 
 
 def test_an_apply_makes_each_frp_vendor_true_after_the_relay(monkeypatch):

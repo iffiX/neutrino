@@ -47,10 +47,13 @@ SYSTEM_OPTIONAL_UNITS = {
     # The third way in: the system's OpenSSH client holding a reverse forward
     # to a server the person owns, started from a drop-in the panel renders.
     "relay": "neutrino_hub_relay.service",
-    # The two frp ways in: the carried frpc holding a connection to a
-    # SakuraFrp or an OpenFrp node, from a file the panel writes.
+    # The frp ways in: the carried frpc holding a connection to a SakuraFrp,
+    # an OpenFrp or a ChmlFrp node, or to the person's own frp server, from
+    # a file the panel writes.
+    "frps": "neutrino_hub_frps.service",
     "sakurafrp": "neutrino_hub_sakurafrp.service",
     "openfrp": "neutrino_hub_openfrp.service",
+    "chmlfrp": "neutrino_hub_chmlfrp.service",
     # Cloudflare Tunnel: the carried cloudflared holding a tunnel to
     # Cloudflare's edge, with the token the panel writes.
     "cloudflared": "neutrino_hub_cloudflared.service",
@@ -69,8 +72,10 @@ SYSTEM_SUPERVISED_NAMES = (
     "cliproxyapi",
     "easytier",
     "relay",
+    "frps",
     "sakurafrp",
     "openfrp",
+    "chmlfrp",
     "cloudflared",
 )
 # A child that runs only while another one runs: it starts once that one

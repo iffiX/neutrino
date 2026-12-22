@@ -282,8 +282,10 @@ def test_the_steps_run_in_their_order(applied, monkeypatch):
         "stopped",
         "relay applied",
         "transport applied",
+        "frps applied",
         "sakurafrp applied",
         "openfrp applied",
+        "chmlfrp applied",
         "cloudflared applied",
         "routes checked",
     ]
@@ -459,8 +461,10 @@ def test_an_engine_that_will_not_start_stops_none_of_the_rest(applied, monkeypat
         "stopped",
         "relay applied",
         "transport applied",
+        "frps applied",
         "sakurafrp applied",
         "openfrp applied",
+        "chmlfrp applied",
         "cloudflared applied",
         "routes checked",
     ]
@@ -757,8 +761,10 @@ def test_macos_and_windows_run_no_dnsmasq(applied, monkeypatch, system):
         "stopped",
         "relay applied",
         "transport applied",
+        "frps applied",
         "sakurafrp applied",
         "openfrp applied",
+        "chmlfrp applied",
         "cloudflared applied",
         "routes checked",
     ]

@@ -12,8 +12,8 @@ from fastapi import HTTPException, status
 
 from neutrino_hub.modules.cloudflare.config import read_cloudflare
 from neutrino_hub.modules.ddns.config import read_ddns
-from neutrino_hub.modules.frp.config import read_frp
-from neutrino_hub.modules.frp.constants import FRP_VENDORS
+from neutrino_hub.modules.frp.config import read_way
+from neutrino_hub.modules.frp.constants import FRP_WAYS
 from neutrino_hub.modules.overlay.constants import (
     OVERLAY_DIRECT_INTERFACES_ADDED,
     OVERLAY_DIRECT_INTERFACES_EXPOSED,
@@ -54,17 +54,18 @@ def channel_urls(runtime) -> list[str]:
         its order, every enabled interface's and the stable IPv6 addresses
         among them while Direct is on; then the public address the person
         stated for Direct, while it is on; then DDNS's name, while it is on
-        and configured; then SakuraFrp's and OpenFrp's public addresses, each
-        while it is on with a tunnel picked; then the relay's address while
-        it is on and configured; and last Cloudflare Tunnel's ``cf://``
-        address while it is on and set up, never in a list that holds no
-        ``tcp://`` address. An IPv6 address
+        and configured; then the own frp server's, SakuraFrp's, OpenFrp's
+        and ChmlFrp's public addresses, each while it is on with a server
+        named or a tunnel picked; then the relay's address while it is on
+        and configured; and last Cloudflare Tunnel's ``cf://`` address while
+        it is on and set up, never in a list that holds no ``tcp://``
+        address. An IPv6 address
         is written in brackets. Each address is listed once, however it was
         spelled.
     """
     direct = _stored_direct()
     urls = _own_urls(runtime, direct, is_direct=direct.is_enabled)
-    for url in [ddns_url(), *(frp_url(vendor) for vendor in FRP_VENDORS), relay_url()]:
+    for url in [ddns_url(), *(frp_url(vendor) for vendor in FRP_WAYS), relay_url()]:
         if url and url not in urls:
             urls.append(url)
     cloudflare = cloudflare_url()
@@ -211,16 +212,16 @@ def ddns_url() -> str:
 
 
 def frp_url(vendor: str) -> str:
-    """A frp vendor's address while it is on and has a tunnel picked.
+    """A frp way in's address while it is on and runnable.
 
     Args:
-        vendor: ``sakurafrp`` or ``openfrp``.
+        vendor: A key of ``FRP_WAYS``.
 
     Returns:
         ``tcp://<public-host>:<public-port>``, an IPv6 host in brackets;
         empty otherwise.
     """
-    config = read_frp(vendor)
+    config = read_way(vendor)
     return config.url if config.is_enabled else ""
 
 
