@@ -61,6 +61,7 @@ export type IconName =
   | "nas"
   | "camera"
   | "router"
+  | "tailscale"
   | "gitea"
   | "cube"
   | "hard_drive"
@@ -384,6 +385,21 @@ const ICON_SHAPES: Record<IconName, ReactNode> = {
       <path d="M6 16.5h.01M10 16.5h.01" />
       <path d="M12 8V3" />
       <path d="M8 6a5.5 5.5 0 0 1 8 0" />
+    </>
+  ),
+  // Tailscale's own mark: nine dots, the middle row and the bottom centre
+  // lit.
+  tailscale: (
+    <>
+      <circle cx="5" cy="5" r="1.8" />
+      <circle cx="12" cy="5" r="1.8" />
+      <circle cx="19" cy="5" r="1.8" />
+      <circle cx="5" cy="12" r="2" fill="currentColor" />
+      <circle cx="12" cy="12" r="2" fill="currentColor" />
+      <circle cx="19" cy="12" r="2" fill="currentColor" />
+      <circle cx="5" cy="19" r="1.8" />
+      <circle cx="12" cy="19" r="2" fill="currentColor" />
+      <circle cx="19" cy="19" r="1.8" />
     </>
   ),
   unknown: (

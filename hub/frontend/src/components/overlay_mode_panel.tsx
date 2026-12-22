@@ -116,11 +116,6 @@ export function OverlayModePanel({
     <section
       className={`settings_group ${isDirty ? "settings_group--dirty" : ""}`}
     >
-      <div className="settings_group_title">
-        <h2>{t("ui.overlay.engine_title")}</h2>
-      </div>
-      <p className="field_hint">{t("ui.overlay.engine_hint")}</p>
-
       <div className="overlay_choices overlay_choices--ways">
         {addedKinds(choice).map((kind) => (
           <OverlayChoiceCard

@@ -286,7 +286,6 @@ function DdnsSettingsPanel({ view, onChanged }: DdnsSettingsPanelProps) {
               change({ domain: event.target.value });
             }}
           />
-          <span className="field_hint">{t("ui.overlay.ddns_domain_hint")}</span>
         </label>
         <label className="field">
           <span className="field_label">

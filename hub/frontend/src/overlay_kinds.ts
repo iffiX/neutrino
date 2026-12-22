@@ -24,10 +24,10 @@ const KIND_SUMMARY_KEYS: Record<string, string> = {
 const KIND_ICONS: Record<string, IconName> = {
   netbird: "mesh",
   easytier: "nodes",
-  tailscale: "network",
-  relay: "server",
+  tailscale: "tailscale",
+  relay: "terminal",
   direct: "globe",
-  ddns: "router",
+  ddns: "refresh",
   frps: "server",
   sakurafrp: "link",
   openfrp: "link",
