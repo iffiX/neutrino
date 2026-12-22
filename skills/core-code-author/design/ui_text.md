@@ -152,7 +152,8 @@ its own word, and a string in one language carries no word of the other.
 | the product | Neutrino | 微子 | Neutrino is described as remote access to a person's own machines (远程访问). No surface calls it a VPN or a proxy (代理, 翻墙); the proxy is one feature, named on its own page. |
 | the page of the ways in | **Access** | **外部访问** | The page, its sidebar entry and every link to it use this name. The configuration, the routes and the protocol keep `overlay`, and so do the catalog keys (`ui.nav.overlay`, `ui.overlay.*`). |
 | the way in through the person's own server | SSH relay | SSH 中继 | The card, the section, the client's hub row and the docs use it; a sentence that names it again may say "the relay" (中继). The server it reaches is "your server" (你的服务器) in a label and VPS in the guide. The client's word, `reached_through`, is `ssh_relay`; the configuration, routes and codes keep `relay`. |
-| the two frp vendors | SakuraFrp, OpenFrp | SakuraFrp，OpenFrp | Spelled as each vendor spells itself, in both languages; never 樱花 or a shortened name. The program both run is frpc, and a sentence about the tunnel says "tunnel" (隧道). |
+| the three frp vendors | SakuraFrp, OpenFrp, ChmlFrp | SakuraFrp，OpenFrp，ChmlFrp | Spelled as each vendor spells itself, in both languages; never 樱花 or a shortened name. The program they run is frpc, and a sentence about the tunnel says "tunnel" (隧道). |
+| the frp way in through the person's own server | own frp server | 自己的 frp 服务器 | The card and the section; the client's hub row shortens it to 自己的 frp in Chinese. A code sentence names it `frps`, the program's own name, in both languages. |
 | the way in through Cloudflare | Cloudflare Tunnel | Cloudflare Tunnel | Spelled as Cloudflare spells it, in both languages, on the card and the section; the client's path word is Cloudflare. A sentence about the tunnel itself says "tunnel" (隧道), and the program on the hub is cloudflared. |
 | a computer joined to the hub | machine | 系统 | Chinese writes 系统 for it on every surface and never 机器, 设备 or 电脑: 这个系统, 系统页, 系统离线, {count} 个系统. The computer a client runs on is the person's own computer, 电脑 in the client's words about it: 这台电脑没有 pkexec, 一台电脑同一时间只运行一个人的客户端. 主机 stays for a host on a network and 虚拟机 for a virtual machine. 机器人, a chat bot, is another word and stays: 机器人、对话、插件和设置都会删除. The check of the panel's words counts 机器 only outside 机器人. 设备 and 电脑 stay for a host on a network the hub serves, a phone or computer named as the person's own device, and a hardware device: 对内接设备, 只给你自己的设备打开, 在这台设备上安装证书. |
 | the page of the managed machines | **Agents** | **被控端** | The page, its sidebar entry in the hub group, the header chip and the Overview card use this name, and the sidebar's machine group below carries the same word. The routes keep `device` (`/api/hub/device`) and the catalog keys keep `devices`; the panel's address is `/agents`. |
@@ -303,6 +304,7 @@ Chinese a kind is 权限, as in 默认权限.
 | `code.share_unknown` | This share no longer exists. | 这个分享已不存在。 |
 | `code.web_share_entry_invalid` | This app's page cannot be shared. | 非法应用：这个应用的页面不能分享。 |
 | `code.web_share_no_public_address` | First turn on one way in from the internet: Direct, DDNS, SakuraFrp, OpenFrp or the SSH relay. | 先打开一种公网可达的外部访问：直连、DDNS、SakuraFrp、OpenFrp 或 SSH 中继。 |
+| `code.frps_host_invalid` | The server address {host} is neither a host name nor an IP address. | 非法服务器地址：{host} 既不是主机名，也不是 IP 地址。 |
 | `code.web_share_site_invalid` | {site} is not an https:// address. | 非法站点：{site} 不是 https:// 地址。 |
 | `code.web_share_unknown` | This share no longer exists. | 这个分享已不存在。 |
 
@@ -1208,8 +1210,8 @@ The state words, `state.relay_<code>`:
 
 ## The frp cards' words
 
-SakuraFrp's and OpenFrp's sections share the keys below; `{vendor}` is the
-card's title. [ui_behavior.md](ui_behavior.md), "The cards on the Access
+SakuraFrp's, OpenFrp's and ChmlFrp's sections share the keys below;
+`{vendor}` is the card's title. [ui_behavior.md](ui_behavior.md), "The cards on the Access
 page", places them.
 
 | Key | English | Chinese |
@@ -1218,6 +1220,8 @@ page", places them.
 | `ui.overlay.openfrp_title` | OpenFrp | OpenFrp |
 | `ui.overlay.summary_sakurafrp` | Through a SakuraFrp node | 经 SakuraFrp 的节点 |
 | `ui.overlay.summary_openfrp` | Through an OpenFrp node | 经 OpenFrp 的节点 |
+| `ui.overlay.chmlfrp_title` | ChmlFrp | ChmlFrp |
+| `ui.overlay.summary_chmlfrp` | Through a ChmlFrp node | 经 ChmlFrp 的节点 |
 | `ui.overlay.frp_address` | Address for clients | 客户端连接地址 |
 | `ui.overlay.frp_name` | Tunnel | 隧道 |
 | `ui.overlay.frp_node` | Node | 节点 |
@@ -1225,6 +1229,11 @@ page", places them.
 | `ui.overlay.frp_access_key_hint` | The access key of your SakuraFrp account. | 你的 SakuraFrp 账户的访问密钥。 |
 | `ui.overlay.frp_access_key_save` | Save access key | 保存访问密钥 |
 | `ui.overlay.frp_access_key_forget` | Forget access key | 忘记访问密钥 |
+| `ui.overlay.frp_token` | Token | 令牌 |
+| `ui.overlay.frp_token_hint` | The token of your {vendor} account. | 你的 {vendor} 账户的令牌。 |
+| `ui.overlay.frp_token_save` | Save token | 保存令牌 |
+| `ui.overlay.frp_token_save_hint` | Checks the token with {vendor} and stores it. | 向 {vendor} 核对令牌，通过后保存。 |
+| `ui.overlay.frp_token_forget` | Forget the token | 忘掉令牌 |
 | `ui.overlay.openfrp_login` | Log in | 登录 |
 | `ui.overlay.openfrp_logout` | Log out | 退出登录 |
 | `ui.overlay.openfrp_login_waiting` | Confirm the login on the OpenFrp page. | 到 OpenFrp 的页面上确认登录。 |
@@ -1271,9 +1280,31 @@ The state words, `state.frp_<code>`:
 | `login_failed` | Node login failed | 节点登录失败 |
 | `unreachable` | Node unreachable | 连不上节点 |
 
-A client's Hubs row words `reached_through` `sakurafrp` and `openfrp` as
-`ui.through.sakurafrp` and `ui.through.openfrp`, **SakuraFrp** and
-**OpenFrp** in both languages.
+A client's Hubs row words `reached_through` `sakurafrp`, `openfrp` and
+`chmlfrp` as `ui.through.sakurafrp`, `ui.through.openfrp` and
+`ui.through.chmlfrp`, **SakuraFrp**, **OpenFrp** and **ChmlFrp** in both
+languages, and `frps` as `ui.through.frps`, **Own frp server** / **自己的
+frp**.
+
+The own frp server's section has keys of its own; its states use the frp
+state words above, with `state.frp_not_configured`, **Not configured** /
+**未配置**:
+
+| Key | English | Chinese |
+| --- | --- | --- |
+| `ui.overlay.frps_title` | Own frp server | 自己的 frp 服务器 |
+| `ui.overlay.summary_frps` | Through an frp server you own | 经你自己的 frp 服务器 |
+| `ui.overlay.frps_host` | Server address | 服务器地址 |
+| `ui.overlay.frps_server_port` | Server port | 服务器端口 |
+| `ui.overlay.frps_token` | Token | 令牌 |
+| `ui.overlay.frps_public_port` | Public port | 对外端口 |
+| `ui.overlay.frps_tls` | TLS | TLS |
+| `ui.overlay.frps_tls_description` | Whether frpc reaches the server over TLS. | 是否用 TLS 连接服务器。 |
+| `ui.overlay.frps_apply` | Apply own frp server | 应用自己的 frp 服务器 |
+| `ui.overlay.frps_apply_hint` | Saves the server and connects to it again. | 保存服务器设置并重新连接。 |
+| `ui.overlay.frps_apply_warning` | Clients connected through your own frp server disconnect and connect again. | 经自己的 frp 服务器连着的客户端会断开再重连。 |
+| `ui.overlay.frps_token_forget_title` | Forget the token | 忘掉令牌 |
+| `ui.overlay.frps_token_forget_body` | frpc connects to the server again without a token. A server that requires one refuses the login. | frpc 会不带令牌重新连接服务器。服务器要求令牌时会拒绝登录。 |
 
 ## The iOS share page's words
 

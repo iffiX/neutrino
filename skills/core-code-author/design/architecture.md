@@ -124,8 +124,9 @@ On Linux each daemon the hub runs is a systemd unit of its own, and that set
 of units does not change; the transport is the unit
 `neutrino_hub_transport.service` ([privilege.md](privilege.md), "The transport
 holds the agent port, and is not root"), the relay's `ssh` is the unit
-`neutrino_hub_relay.service`, and the two frpc processes are
-`neutrino_hub_sakurafrp.service` and `neutrino_hub_openfrp.service`. On macOS and Windows the hub is one binary, `nhub`,
+`neutrino_hub_relay.service`, and the four frpc processes are
+`neutrino_hub_frps.service`, `neutrino_hub_sakurafrp.service`,
+`neutrino_hub_openfrp.service` and `neutrino_hub_chmlfrp.service`. On macOS and Windows the hub is one binary, `nhub`,
 compiled by Nuitka as the agent is, and its package registers one service:
 the LaunchDaemon `com.neutrino.hub`, run as root and starting `nhub run`, and
 the Windows service `neutrino_hub`, run as SYSTEM and starting
@@ -140,7 +141,7 @@ as its own child:
 | NetBird | `netbird service run --config <state>/netbird/config.json --log-file <log>/netbird.log --daemon-addr` the hub's own address: `unix:///var/run/neutrino/hub/netbird.sock` on macOS, a loopback TCP port of the hub's own on Windows |
 | EasyTier | `easytier-core` with its rendered file and `--rpc-portal 127.0.0.1:15888` |
 | the relay | the system's OpenSSH client with the start line rendered from `config/overlay/relay.json`, while the relay is on and configured; its output in `relay.log` ([network.md](hub_components/network.md), "The relay, the third way in") |
-| SakuraFrp, OpenFrp | `frpc -c <state>/<vendor>/frpc.toml`, while the vendor is on and a tunnel is picked; its output in `sakurafrp.log` or `openfrp.log` ([network.md](hub_components/network.md), "SakuraFrp and OpenFrp") |
+| the frp ways in | `frpc -c <state>/<way>/frpc.toml`, `<way>` being `frps`, `sakurafrp`, `openfrp` or `chmlfrp`, while the way in is on and a tunnel is picked or a server named; its output in `<way>.log` ([network.md](hub_components/network.md), "SakuraFrp, OpenFrp and ChmlFrp") |
 | tun2socks | `tun2socks` on the hub's TUN device, pointed at xray's `socks_local_in`, while the box's own scope or the overlay scope is on and xray runs; it requires xray, so it is ended before xray stops or restarts and started again once xray is back, and the routes follow it ([proxy.md](hub_components/proxy.md), "The TUN on macOS and Windows") |
 
 - Every `netbird` command the hub runs names the same `--daemon-addr`, so a

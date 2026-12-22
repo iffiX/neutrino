@@ -731,8 +731,9 @@ server presents.` / 「下次连接时记录服务器出示的密钥。」, and 
 **Forget** / **忘记**. It acts at once, outside the settings draft, the
 way a revocation does ("When an effect happens").
 
-SakuraFrp's and OpenFrp's sections are shaped alike, from the words in
-[ui_text.md](ui_text.md), "The frp cards' words". Once the card is applied
+SakuraFrp's, OpenFrp's and ChmlFrp's sections are shaped alike, from the
+words in [ui_text.md](ui_text.md), "The frp cards' words"; ChmlFrp's
+account panel is SakuraFrp's with **Token** in place of **Access key**. Once the card is applied
 on, its section appears with the state it has then, `not_signed_in` until
 the person signs in. Each holds three panels, top to bottom:
 
@@ -746,8 +747,18 @@ The state's tone follows "Status dots and badges": `connected` is `ok`,
 `connecting` is `warn`, `disabled`, `not_signed_in` and `no_tunnel` are
 `idle`, and every other state is `error`. **Log out** asks through
 `useConfirm`, with the apply warning's sentence as the body while the state
-is `connected`; the access key's **Forget** asks with
+is `connected`; the access key's and the token's **Forget** ask with
 `ui.overlay.frp_key_forget_body`.
+
+The own frp server's section holds two panels: Status, as a vendor's with
+**Address for clients** and no node, and Settings, a `settings_group` with
+its own apply bar holding **Server address**, **Server port**, **Public
+port**, **Token** as a `KeptSecretRow` and the **TLS** switch. The bar's
+label is **Apply own frp server**, its warning `ui.overlay.frps_apply_warning`
+while the state is `connected`. The token's **Forget** asks with
+`ui.overlay.frps_token_forget_title` and `ui.overlay.frps_token_forget_body`
+and writes `frps/token/set` with an empty token at once. `not_configured` is
+`idle`.
 
 ## The Services page
 

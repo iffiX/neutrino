@@ -437,7 +437,8 @@ assumed.
 
 A way in is how a client or an agent away from the hub's LAN reaches the
 agent port. The hub offers NetBird, EasyTier, the SSH relay, Direct, DDNS,
-SakuraFrp, OpenFrp and Cloudflare Tunnel, the keys of `OVERLAY_ACCESS_KINDS`. The panel draws
+the own frp server, SakuraFrp, OpenFrp, ChmlFrp and Cloudflare Tunnel, the
+keys of `OVERLAY_ACCESS_KINDS`. The panel draws
 the ones the person added on one page, **Access** (外部访问 in Chinese), as
 one card each in the order added ([../ui_behavior.md](../ui_behavior.md),
 "The cards on the Access page"); the configuration, the routes and the
@@ -448,7 +449,7 @@ are fixed"). Where each way reaches the port is
 | Rule | Reason |
 | --- | --- |
 | The hub stands on the LAN of the machines it manages and is not placed on a public address. No way in needs an uplink exposed, and from outside a person opens the panel through a client's **Panel** entry. | The hub dials every machine's services on its own LAN for the clients; a hub on a public address is a panel and an agent port open to every scanner on the internet. |
-| Every way in reaches the one channel: the agent port, or for SakuraFrp, OpenFrp and Cloudflare Tunnel a loopback listener of the same channel ("The loopback listeners" below). The link's and the state's `urls` hold one address per way in. | A peer reaches the set as [transport.md](../transport.md), "Where the port is reached", says and pins one static key, so a way in adds an address and nothing else. |
+| Every way in reaches the one channel: the agent port, or for each frp way in and Cloudflare Tunnel a loopback listener of the same channel ("The loopback listeners" below). The link's and the state's `urls` hold one address per way in. | A peer reaches the set as [transport.md](../transport.md), "Where the port is reached", says and pins one static key, so a way in adds an address and nothing else. |
 | The served networks stay offered as routes on both overlay engines: the NetBird page names them for the routing peer the person sets up in its console, and the EasyTier form lists them to export. The hub withdraws none. | A client reaches a published service as a stream through the hub and needs no route. A route reaches every port of a machine, which is the advanced use the person chooses. |
 
 ### The list of the ways in
@@ -459,7 +460,7 @@ one is on stays in its own file.
 
 | Rule | Reason |
 | --- | --- |
-| A new hub's list is empty. A hub with no file derives the list from what is on or has settings stored, in the order of `OVERLAY_ACCESS_KINDS`: NetBird on or a setup key kept; EasyTier on or a network name, secret or console address stored; the relay on or a server stored; Direct on or an external address stored; DDNS on or a secret or a domain stored; a frp vendor on, signed in or with a tunnel picked. The first write of the list stores what was derived. | iffi 2026-12-22: an upgraded hub shows what it already used, and a new one starts empty. |
+| A new hub's list is empty. A hub with no file derives the list from what is on or has settings stored, in the order of `OVERLAY_ACCESS_KINDS`: NetBird on or a setup key kept; EasyTier on or a network name, secret or console address stored; the relay on or a server stored; Direct on or an external address stored; DDNS on or a secret or a domain stored; the own frp server on, or a server or a token stored; a frp vendor on, signed in or with a tunnel picked. The first write of the list stores what was derived. | iffi 2026-12-22: an upgraded hub shows what it already used, and a new one starts empty. |
 | `POST /api/hub/overlay/kind/add` puts a way in at the end, switched off; `kind/remove` takes it off and keeps its settings. Removing one that is on is refused with `overlay_kind_enabled {title}`. | A way in that runs is one a client may be using; it is turned off first, through the apply bar that names the clients it cuts off. |
 | A way in turned on that the list does not name joins its end, and the view adds one that is on and missing the same way. | Every way in that runs has a card, whatever path turned it on. |
 | The view's `kinds` holds a row for every way in this hub runs, added or not. A key this hub does not run is refused with `overlay_kind_unknown {key}` and dropped from a stored list. | The catalog lists `kinds`, so a new way in shows in it once its backend adds its key to `OVERLAY_ACCESS_KINDS` and its row to the view, and a panel that already draws its section shows nothing of it before. |
@@ -484,7 +485,7 @@ page turns it on.
 | Direct opens the agent port alone, to every sender on an enabled interface, whatever the sender's address. On Linux the input chain gains `iifname { <enabled> } tcp dport <agent-port> accept`; on Windows a rule of its own takes any remote address on those interfaces, and the pf anchor passes the port from any address on them. Every other rule is left as it is. | The panel and the hub's other ports keep the exposure the **Network** page gives them. |
 | Turning Direct off renders the same rules without that addition. | The converge step takes exactly what Direct added. |
 | Direct exposes no segment. Wake-on-LAN and the LAN scan follow the exposed IPv4 segments, the proxy's scopes follow the roles, and Direct changes none of them. | An exposed segment opens every hub port to the senders inside it; Direct opens one port to every sender. |
-| While Direct is on, `urls` holds, in this order: the hub's IPv4 addresses in the exposed IPv4 segments and on the exposed overlays, then its IPv6 addresses in the exposed IPv6 segments, then every enabled interface's other IPv4 addresses, then its other IPv6 addresses, then NetBird's name for the hub, then `tcp://<public-host>:<public-port>`, then DDNS's name ("DDNS" below), then SakuraFrp's address, OpenFrp's and the SSH relay's ("The frp addresses" below), and last Cloudflare Tunnel's `cf://` address ("The Cloudflare Tunnel address" below). An IPv6 address or host is written in brackets. While Direct is off, `urls` holds IPv4 addresses alone, as without it. | The hub's own addresses are tried first and the paths through another server last. Within a group an IPv4 address comes first, because every network the hub is on carries IPv4. |
+| While Direct is on, `urls` holds, in this order: the hub's IPv4 addresses in the exposed IPv4 segments and on the exposed overlays, then its IPv6 addresses in the exposed IPv6 segments, then every enabled interface's other IPv4 addresses, then its other IPv6 addresses, then NetBird's name for the hub, then `tcp://<public-host>:<public-port>`, then DDNS's name ("DDNS" below), then the own frp server's address, SakuraFrp's, OpenFrp's, ChmlFrp's and the SSH relay's ("The frp addresses" below), and last Cloudflare Tunnel's `cf://` address ("The Cloudflare Tunnel address" below). An IPv6 address or host is written in brackets. While Direct is off, `urls` holds IPv4 addresses alone, as without it. | The hub's own addresses are tried first and the paths through another server last. Within a group an IPv4 address comes first, because every network the hub is on carries IPv4. |
 | A stated host name needs nothing of the hub's key. | A peer pins the hub's static key, which names no host. |
 | An IPv6 address joins `urls` only when a peer elsewhere can keep using it: global scope, so not loopback, link-local, site-local or multicast; and not temporary, deprecated, tentative or failed in duplicate detection. Linux reads it from `ip -json addr show`, an address's `scope` and its `temporary`, `deprecated`, `tentative` and `dadfailed` flags. macOS reads it from `ifconfig`, an `inet6` line's `temporary`, `deprecated`, `tentative`, `duplicated` and `detached` words. Windows reads it from the unicast address table through iphlpapi: a `DadState` of `IpDadStatePreferred`, and a `SuffixOrigin` other than `IpSuffixOriginRandom`, which is how Windows marks a temporary address. Where the reading fails, no IPv6 address joins. | A temporary address is replaced within a day and a link-local one reaches one link, so a peer that stored either loses the hub. |
 | The agent port listens on IPv4 and IPv6 on Linux, macOS and Windows: one socket for each family, the IPv6 one set to IPv6 alone (`IPV6_V6ONLY`). A machine where the IPv6 socket cannot be made serves IPv4, and the log has one line saying so. | Two sockets keep each peer's address in its own family on every system. Which senders reach the port stays the firewall's matter. |
@@ -743,34 +744,38 @@ scope is `link` and its `reached_through` is `ssh_relay`
 `client_count` on the **Access** page is the number of online clients whose
 `reached_through` is `ssh_relay`.
 
-## SakuraFrp and OpenFrp
+## SakuraFrp, OpenFrp and ChmlFrp
 
-SakuraFrp (natfrp.com) and OpenFrp (openfrp.net) run frp nodes. A node
-listens on a public port, and frpc, the frp client on the hub, holds a
-connection to the node and forwards each connection made to that port to
-the hub. The person keeps an account at the vendor and creates the tunnel
-there; the hub lists the account's tunnels, runs frpc for the one the person
-picks, and adds the node's public address to `urls`. The handshake and the
-session run end to end, so the node forwards ciphertext, as the relay's VPS
-does.
+SakuraFrp (natfrp.com), OpenFrp (openfrp.net) and ChmlFrp (chmlfrp.net) run
+frp nodes. A node listens on a public port, and frpc, the frp client on the
+hub, holds a connection to the node and forwards each connection made to
+that port to the hub. The person keeps an account at the vendor and creates
+the tunnel there; the hub lists the account's tunnels, runs frpc for the one
+the person picks, and adds the node's public address to `urls`. The
+handshake and the session run end to end, so the node forwards ciphertext,
+as the relay's VPS does. The person's own frp server is the fourth frp way
+in, with no vendor ("The own frp server" below).
 
-Both vendors run upstream frpc (fatedier/frp, Apache-2.0) at one pinned
+Every frp way in runs upstream frpc (fatedier/frp, Apache-2.0) at one pinned
 version, `FRP_VERSION` in `modules/frp/constants.py`, with its sha256 for
 each system and architecture. Every hub package of both editions holds it
 ([../files.md](../files.md), "/opt/neutrino: what the packages put here"),
-and the hub fetches no program later. OpenFrp's own client is not used.
+and the hub fetches no program later. Neither OpenFrp's own client nor
+ChmlFrp's is used. ChmlFrp's nodes run ChmlFrp's own build of frps 0.51.2;
+upstream frpc 0.71.1 logs in to upstream frps 0.51.2 with `user` and
+`auth.token` and opens a TCP proxy there, measured on 2026-12-22 (R278).
 
-`config/overlay/sakurafrp.json` and `config/overlay/openfrp.json` hold one
-vendor each, with the same keys:
+`config/overlay/sakurafrp.json`, `config/overlay/openfrp.json` and
+`config/overlay/chmlfrp.json` hold one vendor each, with the same keys:
 
 | Key | Holds |
 | --- | --- |
 | `is_enabled` | whether the way in is on; written by the **Access** page's switch together with the other ways in |
-| `credential` | sealed under the vault's data key: SakuraFrp's access key as the person pasted it, or OpenFrp's `Authorization` from the last login; empty for none |
+| `credential` | sealed under the vault's data key: SakuraFrp's access key or ChmlFrp's token as the person pasted it, or OpenFrp's `Authorization` from the last login; empty for none |
 | `tunnel_id` | the vendor's id of the picked tunnel, empty for none |
 | `node_name` | the picked tunnel's node name, as the apply read it |
 | `local_port` | the picked tunnel's local port at the vendor, as the apply read it |
-| `public_host`, `public_port` | the tunnel's public address, as the apply read it: SakuraFrp's node `host` and the tunnel's `remote`; OpenFrp's `connectAddress`, split at its last colon |
+| `public_host`, `public_port` | the tunnel's public address, as the apply read it: SakuraFrp's node `host` and the tunnel's `remote`; OpenFrp's `connectAddress`, split at its last colon; ChmlFrp's `server_addr` of the node's config and the tunnel's `dorp` |
 
 A way in is signed in when `credential` is set, and has a tunnel when
 `tunnel_id` is set as well. Forgetting the credential clears every key but
@@ -781,6 +786,7 @@ A way in is signed in when `credential` is set, and has a tunnel when
 | Vendor | What the person does | What the hub does and keeps |
 | --- | --- | --- |
 | SakuraFrp | pastes the account's access key into **Access key** and saves it | checks the key with `GET https://api.natfrp.com/v4/user/info` and stores it only when the vendor accepts it; sends it as `Authorization: Bearer <access-key>` |
+| ChmlFrp | pastes the account's token into **Token** and saves it | checks the token with `GET https://cf-v2.uapis.cn/userinfo` and stores it only when the vendor accepts it; sends it as `Authorization: Bearer <token>` |
 | OpenFrp | presses **Log in**, and confirms in the browser tab the panel opens | makes an X25519 key pair, asks `POST https://access.openfrp.net/argoAccess/requestLogin` for an authorization URL with its public key, polls every `FRP_OPENFRP_LOGIN_POLL_S`, 5 seconds, for at most `FRP_OPENFRP_LOGIN_TIMEOUT_S`, 300 seconds, opens the answer with its private key (a NaCl box), and stores the `Authorization` it holds; sends it as the header `Authorization` with no scheme |
 
 OpenFrp can return a new `Authorization` in the header of any response. The
@@ -800,21 +806,25 @@ cadence:
 | --- | --- | --- |
 | SakuraFrp | `GET /v4/tunnels`, `GET /v4/nodes`, and `POST /v4/tunnel/config` for each tunnel that passes the other checks | its `type` is `tcp`, its `local_port` is the connection port, and its node's `flag` lacks bit `1<<8`, forced access authentication |
 | OpenFrp | `POST /frp/api/getUserProxies`, `POST /frp/api/getNodeList` | its `proxyType` is `tcp`, its `localPort` is the connection port, and its `autoTls` is off |
+| ChmlFrp | `GET /tunnel`, `GET /node`, and `GET /tunnel_config?node=<node>` once for each node a listed tunnel is on | its `type` is `tcp` and its `nport` is the connection port |
 
 Each row shows the node's name, its region and the latency from the hub to
 the node. OpenFrp's region is its node's `classify`: 1 mainland China, 2
 Hong Kong, Macao and Taiwan, 3 elsewhere. SakuraFrp gives no region, so its
 row reads mainland China when the node's `flag` holds bit `1<<3` and outside
-mainland China when it does not. The latency is the time a TCP connect from
-the hub takes: to SakuraFrp's node `host` at the `serverPort` of the
-tunnel's config, and to OpenFrp's node `hostname` at its `port`. Every node
+mainland China when it does not. ChmlFrp's reads Hong Kong, Macao and Taiwan
+when its node's `area` or `name` names one of them, mainland China for any
+other node whose `china` is `yes`, and elsewhere otherwise. The latency is
+the time a TCP connect from the hub takes: to SakuraFrp's node `host` at the
+`serverPort` of the tunnel's config, to OpenFrp's node `hostname` at its
+`port`, and to the `server_addr` and `server_port` of ChmlFrp's node config. Every node
 is dialled at once, and a node with no connect within
 `FRP_LATENCY_TIMEOUT_S`, 3 seconds, has an empty cell.
 
 An empty list carries one sentence: create a TCP tunnel at the vendor whose
 local port is the connection port, with auto TLS off at OpenFrp, and a link
-to the vendor's console, `FRP_SAKURAFRP_CONSOLE_URL` or
-`FRP_OPENFRP_CONSOLE_URL`.
+to the vendor's console, `FRP_SAKURAFRP_CONSOLE_URL`,
+`FRP_OPENFRP_CONSOLE_URL` or `FRP_CHMLFRP_CONSOLE_URL`.
 
 | Rule | Reason |
 | --- | --- |
@@ -830,7 +840,8 @@ Picking a row and pressing **Apply tunnel** runs these steps:
    /v4/tunnel/config` with the tunnel's id and `frpc` set to
    `FRP_VERSION`; OpenFrp's from `POST /frp/api/getNodeConf` with the
    tunnel's node id, whose answer holds every tunnel of the account on that
-   node.
+   node; ChmlFrp's from `GET /tunnel_config` with the node's name and the
+   tunnel's name in `tunnel_names`, frp's INI in the answer's `data`.
 1. It writes `<state>/<vendor>/frpc.toml` from that config, with the one
    proxy whose `name` is the tunnel's.
 1. It stores `tunnel_id`, `node_name`, `local_port`, `public_host` and
@@ -844,6 +855,14 @@ The file is written from named fields, never as the vendor's text:
 | the top level | `serverAddr`, `serverPort`, `user`, and the `auth`, `metadatas` and `transport` tables | `loginFailExit = true`, `log.to = "console"` |
 | the one proxy | `name`, `type`, `remotePort`, and its `metadatas` and `transport` tables | `localIP = "127.0.0.1"`, `localPort` the vendor's loopback port |
 
+ChmlFrp's INI is read by the same rule under its INI names, and nothing else
+of it is written:
+
+| Part | Taken from ChmlFrp's INI | Written as |
+| --- | --- | --- |
+| `[common]` | `server_addr`, `server_port`, `user`, `token`, `protocol`, `tls_enable`, each `meta_<name>` | `serverAddr`, `serverPort`, `user`, `auth.token`, `transport.protocol`, `transport.tls.enable` (false when the INI names none, as ChmlFrp's own client sets it), `metadatas.<name>` |
+| the tunnel's section | its name, `type`, `remote_port`, `use_encryption`, `use_compression`, each `meta_<name>` | `name`, `type`, `remotePort`, `transport.useEncryption`, `transport.useCompression`, `metadatas.<name>` |
+
 | Rule | Reason |
 | --- | --- |
 | Every other key and table is left out: another tunnel's proxy, `visitors`, `plugin`, `webServer` and `includes` among them. | frpc runs as root with the file, and a plugin or an admin port in a vendor's text opens the hub's files or a port the person never chose. |
@@ -854,27 +873,30 @@ The file is written from named fields, never as the vendor's text:
 
 | | Linux | macOS and Windows |
 | --- | --- | --- |
-| Runs as | the unit `neutrino_hub_sakurafrp.service` or `neutrino_hub_openfrp.service`, as root, the way the relay's `ssh` runs | a child of the supervising service, `sakurafrp` or `openfrp` |
-| Start line | `/opt/neutrino/hub/bin/frpc -c <state>/<vendor>/frpc.toml`, written in the unit template, so no drop-in exists | the carried `frpc` beside `nhub`, with the same `-c` |
-| Starts | while the way in is on, a tunnel is picked and the file exists; the unit carries `ConditionPathExists=` on the file | the same |
+| Runs as | the unit `neutrino_hub_<way>.service`, `<way>` being `frps`, `sakurafrp`, `openfrp` or `chmlfrp`, as root, the way the relay's `ssh` runs | a child of the supervising service named `<way>` |
+| Start line | `/opt/neutrino/hub/bin/frpc -c <state>/<way>/frpc.toml`, written in the unit template, so no drop-in exists | the carried `frpc` beside `nhub`, with the same `-c` |
+| Starts | while the way in is on, a tunnel is picked or a server named, and the file exists; the unit carries `ConditionPathExists=` on the file | the same |
 | Restarts | `Restart=always`, `RestartSec=10` | the supervisor's backoff, `SYSTEM_CHILD_RESTART_MIN_S` 1 doubled up to `SYSTEM_CHILD_RESTART_MAX_S` 60 |
-| Log | the unit's journal | `sakurafrp.log` or `openfrp.log` under the log root |
+| Log | the unit's journal | `<way>.log` under the log root |
 
 Turning the way in off and forgetting the credential stop frpc and delete
 `frpc.toml`; picking another tunnel stops frpc, writes the new file and
-starts it. Removing the package stops both units and removes them with the
-others. `nhub reset all` stops both before it replaces `config/`, as it
-stops every unit the hub started, and the state root's clearing takes
-`<state>/sakurafrp/` and `<state>/openfrp/`.
+starts it. Removing the package stops the four units and removes them with
+the others. `nhub reset all` stops them before it replaces `config/`, as it
+stops every unit the hub started, and the state root's clearing takes each
+`<state>/<way>/`.
 
 ### The loopback listeners
 
-The hub serves the channel on one more listener per vendor, on IPv4 loopback
-alone: `127.0.0.1:18443` for SakuraFrp (`FRP_SAKURAFRP_LOOPBACK_PORT`) and
-`127.0.0.1:18444` for OpenFrp (`FRP_OPENFRP_LOOPBACK_PORT`), and one for
-Cloudflare Tunnel, `127.0.0.1:18447` (`CLOUDFLARE_LOOPBACK_PORT`); the table
-of the three is `TRANSPORT_LOOPBACK_PORTS`. Each is a listener of the
-transport, open whether its way in is on or off
+The hub serves the channel on one more listener per frp way in, on IPv4
+loopback alone: `127.0.0.1:18443` for SakuraFrp
+(`FRP_SAKURAFRP_LOOPBACK_PORT`), `127.0.0.1:18444` for OpenFrp
+(`FRP_OPENFRP_LOOPBACK_PORT`), `127.0.0.1:18445` for ChmlFrp
+(`FRP_CHMLFRP_LOOPBACK_PORT`) and `127.0.0.1:18446` for the own frp server
+(`FRP_SERVER_LOOPBACK_PORT`), and one for Cloudflare Tunnel,
+`127.0.0.1:18447` (`CLOUDFLARE_LOOPBACK_PORT`); the table of the five is
+`TRANSPORT_LOOPBACK_PORTS`. Each is a listener of the transport, open whether
+its way in is on or off
 ([../transport.md](../transport.md), "Where the port is reached"), so turning
 a way in on or off restarts nothing; only frpc or cloudflared on the hub
 reaches it. None is in the firewall's table, since only the hub itself
@@ -896,20 +918,21 @@ node reaches this hub. The three constants are `FRP_CHECK_FIRST_S`,
 | `state` | When |
 | --- | --- |
 | `disabled` | `is_enabled` is false |
-| `not_signed_in` | on, and `credential` is empty |
-| `vault_locked` | on, and the vault cannot open `credential` |
-| `no_tunnel` | on and signed in, and no tunnel is picked: the card reads **Enabled, not connected** |
+| `not_signed_in` | a vendor on, and `credential` is empty |
+| `not_configured` | the own frp server on, and `host` is empty |
+| `vault_locked` | on, and the vault cannot open `credential`, or the own frp server's `token` |
+| `no_tunnel` | a vendor on and signed in, and no tunnel is picked: the card reads **Enabled, not connected** |
 | `loopback_port_taken` | on, and the vendor's loopback listener could not open |
-| `config_failed` | a tunnel is picked, the file is missing, and the vendor did not return the tunnel's config: the tunnel is gone, the credential is refused, or the vendor did not answer |
+| `config_failed` | a vendor's tunnel is picked, the file is missing, and the vendor did not return the tunnel's config: the tunnel is gone, the credential is refused, or the vendor did not answer |
 | `connecting` | frpc runs and no check has finished since it started |
 | `connected` | frpc runs and the last check met the hub's own key |
-| `proxy_refused` | frpc runs and the last line it wrote about the tunnel holds `start error`: the node refused the tunnel, as for a remote port in use or a tunnel turned off at the vendor |
+| `proxy_refused` | frpc runs and the last line it wrote about the tunnel holds `start error`: the node refused the tunnel, as for a remote port in use, a tunnel turned off at the vendor, or a port the own frps's `allowPorts` leaves out |
 | `port_closed` | frpc runs, the last check got no answer or another key, and no `start error` follows frpc's last start |
-| `login_failed` | frpc exited after writing `login to the server failed`, and the line holds no connection error: the node refused the account's token |
+| `login_failed` | frpc exited after writing `login to the server failed`, and the line holds no connection error: the node refused the account's token, or the own frps refused the token or its absence |
 | `unreachable` | frpc exited for any other reason, a login that failed on `dial tcp`, `i/o timeout` or `connection refused` among them |
 
 An exit is judged by the last lines frpc wrote, read from the unit's journal
-on Linux and from the vendor's log on macOS and Windows. The state view
+on Linux and from the way in's log on macOS and Windows. The state view
 carries the last of those lines, or the failed check's reason, as
 `last_error`.
 
@@ -922,31 +945,96 @@ port on the **Network** page is how this comes about
 
 ### The frp addresses
 
-While a tunnel is picked, `tcp://<public-host>:<public-port>` is in
-`urls`, in every link and in every agent's and client's state, whatever the
-state; an IPv6 host is written in brackets. SakuraFrp's comes after DDNS's
-name, OpenFrp's after it, and the relay's is the last `tcp://`
-member; Cloudflare Tunnel's `cf://` address alone follows it.
+While a tunnel is picked, or the own frp server is named,
+`tcp://<public-host>:<public-port>` is in `urls`, in every link and in every
+agent's and client's state, whatever the state; an IPv6 host is written in
+brackets. After DDNS's name come the own frp server's, then SakuraFrp's,
+OpenFrp's and ChmlFrp's, and the relay's is the last `tcp://` member;
+Cloudflare Tunnel's `cf://` address alone follows it. The client's state
+names each frp address as `frps_url`, `sakurafrp_url`, `openfrp_url` and
+`chmlfrp_url`.
 
 | Rule | Reason |
 | --- | --- |
 | The frp addresses sit with the relay's, after every address of the hub's own. | Each is a path through another server, which a client ranks below the hub's own addresses. |
 | The relay's address stays the last `tcp://` member of `urls`. | Clients already rank it last, and an agent that reached the hub only through the relay keeps the same order. |
 
-A socket through a frp node arrives at that vendor's loopback listener from
-`127.0.0.1`. Its scope is `link`, and its `reached_through` is `sakurafrp` or
-`openfrp`, by the listener it came in on ([../protocol.md](../protocol.md),
-"The address a caller is given"). A vendor's `client_count` on the
-**Access** page is the number of online clients whose `reached_through` is
-that vendor's.
+A socket through a frp node or the own frp server arrives at that way in's
+loopback listener from `127.0.0.1`. Its scope is `link`, and its
+`reached_through` is `frps`, `sakurafrp`, `openfrp` or `chmlfrp`, by the
+listener it came in on ([../protocol.md](../protocol.md), "The address a
+caller is given"). A way in's `client_count` on the **Access** page is the
+number of online clients whose `reached_through` is its key.
 
 ### OpenFrp's terms
 
 | Rule | Reason |
 | --- | --- |
 | OpenFrp's section shows `ui.overlay.openfrp_openapi` and `ui.overlay.openfrp_notice` where the person reads them without opening anything. | OpenFrp's terms ask a third-party client to state that it uses the OpenFrp OPENAPI and that OpenFrp supports only its nodes. |
-| Every request to either vendor carries `User-Agent: Neutrino/<version>`, `FRP_USER_AGENT`. | OpenFrp's terms ask a client to name itself, and the same header serves both. |
+| Every request to a vendor carries `User-Agent: Neutrino/<version>`, `FRP_USER_AGENT`. | OpenFrp's terms ask a client to name itself, and the same header serves every vendor. |
 | The hub calls a vendor only for the calls on this page: the key check or the login, the tunnel list, and a tunnel's config at the apply and when its file is missing. It makes no check-in and no call on a timer. | OpenFrp's terms forbid an automatic check-in, and a call nobody asked for is load on a free service. |
+
+## ChmlFrp's API
+
+ChmlFrp's API at `FRP_CHMLFRP_API`, `https://cf-v2.uapis.cn`, answers every
+call with HTTP 200 and a JSON body `{code, state, msg, data}`; `code` 200 is
+a success. A token it refuses answers `code` 401 and `msg` `无效的登录状态`,
+and a call with no token `code` 400, both recorded on 2026-12-22; the hub
+reads 400, 401 and 403 as `frp_credential_refused` and any other code as
+`frp_vendor_unreachable {title, detail}`, the detail being the code and
+`msg`. The token travels in the `Authorization` header, as ChmlFrp's own
+launcher sends it, so it is in no URL. ChmlFrp asks the account to pass its
+real-name check before a tunnel can be made.
+
+## The own frp server
+
+The own frp server is an frps the person runs on a server with a public
+address. frpc on the hub logs in to it and asks it to open one TCP port, and
+every connection to that port reaches the hub's loopback listener. The hub
+calls no API: the person states the server and the hub renders frpc's file
+from it.
+
+`config/overlay/frps.json` holds it:
+
+| Key | Holds |
+| --- | --- |
+| `is_enabled` | whether the way in is on; written by the **Access** page's switch together with the other ways in |
+| `host` | the server's host name or IP address, empty for none |
+| `server_port` | the port frps listens on for frpc, its `bindPort`, 7000 by default |
+| `token` | the server's `auth.token`, sealed under the vault's data key; empty for none, and frpc then logs in without one |
+| `public_port` | the port frpc asks frps to open, 8443 by default |
+| `is_tls_enabled` | whether frpc reaches frps over TLS |
+
+The way in is configured when `host` is set. A host that is neither an IP
+address nor a host name of letters, digits, hyphens and dots is refused at
+save with `frps_host_invalid {host}`, and a port outside 1 to 65535 with
+`port_out_of_range {minimum, maximum, value}`.
+
+frpc's file, `<state>/frps/frpc.toml`, mode 0600 under a 0700 directory as
+a vendor's, is rendered from the file at every apply and written when it
+differs:
+
+```toml
+serverAddr = "<host>"
+serverPort = <server_port>
+auth.token = "<token>"            # only while a token is stored
+transport.tls.enable = <is_tls_enabled>
+loginFailExit = true
+log.to = "console"
+
+[[proxies]]
+name = "neutrino_hub_<public_port>"
+type = "tcp"
+remotePort = <public_port>
+localIP = "127.0.0.1"
+localPort = 18446
+```
+
+| Rule | Reason |
+| --- | --- |
+| The proxy's name carries the public port. | frps refuses a second proxy of one name, so two hubs on one server each keep their own port. |
+| Saving the settings, and replacing or forgetting the token, writes the file and starts frpc again. Forgetting the token logs in with none, and a server that requires one ends frpc with `login_failed`. | The section's apply bar names the clients that reconnect, and the state then shows the server's own words. |
+| The person's frps is the person's: the hub changes nothing there. Its `allowPorts` must hold the public port, and its firewall must pass the public port and `bindPort`. | A port frps does not allow ends in `proxy_refused` with frps's line, `port not allowed`. |
 
 ## Cloudflare Tunnel
 
@@ -1072,7 +1160,7 @@ way in, since only the hub hands it `urls`.
 
 The agent port's limits, what counts as a failed admission and the pause on
 `join` are in [transport.md](../transport.md), "What an unadmitted peer can
-cost the hub". Each one counts the whole port, the two frp listeners included, and none is
+cost the hub". Each one counts the whole port, the loopback listeners included, and none is
 keyed by a peer's address, because through the relay and the frp nodes every
 peer arrives from loopback.
 

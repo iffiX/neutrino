@@ -17,7 +17,8 @@ Python beside it. What a stream carries, the control stream's frames, the
 kinds of stream and the sections of the state, is in
 [protocol.md](protocol.md), "The channel". The relay's operation is in
 [hub_components/network.md](hub_components/network.md), "The relay, the third
-way in", and SakuraFrp's and OpenFrp's in its "SakuraFrp and OpenFrp".
+way in", SakuraFrp's, OpenFrp's and ChmlFrp's in its "SakuraFrp, OpenFrp
+and ChmlFrp", and the own frp server's in its "The own frp server".
 
 On this page a member, or peer, is an agent or a client, and a guest is a
 browser opening an App share. An entry is one service the hub publishes, a
@@ -334,10 +335,10 @@ share's ticket, 18 random bytes as `secrets.token_urlsafe` gives them.
 `app.path`, optional, the path the app opens at.
 
 The link holds one address, chosen when the share is made: the first public
-address in `urls` order, Direct's public address, then SakuraFrp's,
-OpenFrp's and the relay's while each is a member of `urls`
-([hub_components/network.md](hub_components/network.md), "Direct"). A hub
-with none of the four makes no share: `web_share/create` refuses
+address in `urls` order, Direct's public address, then DDNS's name, the own
+frp server's, SakuraFrp's, OpenFrp's, ChmlFrp's and the relay's while each
+is a member of `urls` ([hub_components/network.md](hub_components/network.md),
+"Direct"). A hub with none of them makes no share: `web_share/create` refuses
 `web_share_no_public_address` ([protocol.md](protocol.md), "App shares").
 The hub resolves a host name to its IP address at that moment and writes the
 address's port beside it.
@@ -399,14 +400,15 @@ so the cut line is at most the agent's `TRANSPORT_DATA_LINE_BYTES_MAX`,
 
 The port is the transport's one listener on two sockets, one for IPv4 and
 one for IPv6 ([hub_components/network.md](hub_components/network.md),
-"Direct"). The transport serves the same channel on three more listeners,
+"Direct"). The transport serves the same channel on five more listeners,
 one per way in through another server's program on the hub, on `127.0.0.1`
-alone: `FRP_SAKURAFRP_LOOPBACK_PORT`, 18443, and `FRP_OPENFRP_LOOPBACK_PORT`,
-18444, for the frp vendors, and `CLOUDFLARE_LOOPBACK_PORT`, 18447, for
+alone: `FRP_SAKURAFRP_LOOPBACK_PORT`, 18443, `FRP_OPENFRP_LOOPBACK_PORT`,
+18444, `FRP_CHMLFRP_LOOPBACK_PORT`, 18445, and `FRP_SERVER_LOOPBACK_PORT`,
+18446, for the frp ways in, and `CLOUDFLARE_LOOPBACK_PORT`, 18447, for
 Cloudflare Tunnel, open whether each way in is on or off ("The loopback
-listeners" there). frpc forwards a vendor's node to its listener and
-cloudflared Cloudflare's edge to its own, and the listener a connection
-arrived on settles its `reached_through`. The hub's Python renders what the transport opens into
+listeners" there). frpc forwards a vendor's node or the own frp server to
+its listener and cloudflared Cloudflare's edge to its own, and the listener
+a connection arrived on settles its `reached_through`. The hub's Python renders what the transport opens into
 `generated/transport.json` under the state root, `{listen_port,
 frp_listeners: [{port, listener}], control_socket}`, and the transport reads
 it at its start; a change of the file restarts the transport. An upgrade of
@@ -439,7 +441,8 @@ link's and the state's `urls` and changes nothing else about the port.
 | The SSH relay | the public port of the person's own server, which the hub forwards to its loopback | every host on the internet |
 | Direct | every enabled interface, at its IPv4 addresses and its stable IPv6 addresses, and the public address the person states for the hub. One switch on the **Access** page opens the port there to every sender. | every host that reaches such an interface or that address |
 | DDNS | the name whose A and AAAA records the hub keeps on its public addresses, at the port the person states; a router forwards that port to the agent port, or the AAAA record names the hub's own address. While DDNS is on, the port is open as Direct opens it. | every host that reaches that name |
-| SakuraFrp, OpenFrp | the public port of the vendor's node, which frpc on the hub forwards to that vendor's loopback listener | every host on the internet |
+| SakuraFrp, OpenFrp, ChmlFrp | the public port of the vendor's node, which frpc on the hub forwards to that vendor's loopback listener | every host on the internet |
+| Own frp server | the public port of the person's own frps, which frpc on the hub forwards to its loopback listener | every host on the internet |
 | Cloudflare Tunnel | the person's hostname at Cloudflare's edge over a WebSocket, which cloudflared on the hub forwards to its loopback listener | every host on the internet |
 
 | Rule | Reason |
@@ -914,7 +917,7 @@ answered `control_unavailable`.
 
 | Question | Asked | Fields | The Python's answer |
 | --- | --- | --- | --- |
-| `peer` | after a bound peer's knock opened, before the transport answers it | `{public_key, role, protocol, address, listener}`, `listener` being `main`, `sakurafrp` or `openfrp` | `{binding_id, role, psk}` to admit, `role` being the table the key is in, which the session takes; or `{code, params}`, which the transport writes after a handshake under the zero psk: `binding_unknown` for a key no binding holds, `role_mismatch` for a knock whose role is not the key's, and the admission codes |
+| `peer` | after a bound peer's knock opened, before the transport answers it | `{public_key, role, protocol, address, listener}`, `listener` being `main`, `frps`, `sakurafrp`, `openfrp` or `chmlfrp` | `{binding_id, role, psk}` to admit, `role` being the table the key is in, which the session takes; or `{code, params}`, which the transport writes after a handshake under the zero psk: `binding_unknown` for a key no binding holds, `role_mismatch` for a knock whose role is not the key's, and the admission codes |
 | `ticket` | at a `join` frame | `{ticket, role, protocol, public_key, machine_id, name, software, platform, address, listener}` | `{binding_id, token}`, the ticket spent and the binding made with `public_key`, which the transport writes as `joined {id, token}`; or `{code, params}`. `id` on an answer line is the question's own, so the binding's id is `binding_id` here as in `peer`'s answer |
 | `entry` | when a client opens `connect`, `shell` or `exec`, a guest opens `connect`, or an agent opens `connect` | `{session, binding_id, open}`, a guest's `binding_id` being its share's id | `{kind, device_id, key, target}`: `target` is `{session, open}`, a stream to open on that agent session with the open record given, the hub's stamps written in, or `{address, port, protocol}`, a far end the transport dials itself; `kind` is the permission kind the stream falls under, `device_id` the machine it reaches and `key` its row id in a permission ([protocol.md](protocol.md), `/api/hub/client`), empty for `ai` and the panel, each kept with the stream for `streams_close`; or `{code, params}` |
 | `token` | at a client's or a guest's `service` frame | `{session, binding_id, frame}` | `{params}`, the material, or `{code, params}`; the transport sends it as the `reply` |

@@ -215,8 +215,8 @@ overrides both, which is what makes a second instance testable. Details of the f
                             and its expiry, mode 0600
         relay/              the relay's key file and known_hosts, mode 0700,
                             each file 0600
-        sakurafrp/, openfrp/
-                            each frp vendor's frpc.toml, mode 0700, the
+        frps/, sakurafrp/, openfrp/, chmlfrp/
+                            each frp way in's frpc.toml, mode 0700, the
                             file 0600
         cloudflare/         tunnel_token, the token cloudflared runs the
                             tunnel with, mode 0700, the file 0600
@@ -367,11 +367,15 @@ connection ([network.md](hub_components/network.md), "The relay, the third way i
 Both are state: the key is in the vault, and a lost `known_hosts` is recorded
 again on the next connection.
 
-`hub/sakurafrp/` and `hub/openfrp/` hold `frpc.toml`, the file frpc runs
-from, which the hub writes from the vendor's config of the picked tunnel
-and which holds the account's token ([network.md](hub_components/network.md),
-"SakuraFrp and OpenFrp"). Each is state: a lost file is fetched from the
-vendor again by the next converge step while a tunnel is picked.
+`hub/sakurafrp/`, `hub/openfrp/` and `hub/chmlfrp/` hold `frpc.toml`, the
+file frpc runs from, which the hub writes from the vendor's config of the
+picked tunnel and which holds the account's token
+([network.md](hub_components/network.md), "SakuraFrp, OpenFrp and
+ChmlFrp"). `hub/frps/` holds the own frp server's `frpc.toml`, rendered from
+`config/overlay/frps.json` and holding the server's token
+([network.md](hub_components/network.md), "The own frp server"). Each is
+state: a lost file is fetched from the vendor again, or rendered again, by
+the next converge step.
 
 `hub/cloudflare/` holds `tunnel_token`, the file cloudflared reads the
 tunnel's token from ([network.md](hub_components/network.md), "Cloudflare
