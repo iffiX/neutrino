@@ -187,7 +187,8 @@ overrides both, which is what makes a second instance testable. Details of the f
                             passed the hub's checks
         netbird/            the hub's own NetBird configuration and profile
         tailscale/          the hub's tailscaled state, its node key among
-                            it, and for a moment the key a join hands over
+                            it, its log id and log buffer, and for a
+                            moment the key a join hands over
         agent_module_cache/ the files a module's installer fetched for
                             managed machines, each named by its digest
         module_releases.json
@@ -317,7 +318,7 @@ overrides both, which is what makes a second instance testable. Details of the f
     client/
         netbird/            the client's NetBird configuration and profile
         tailscale/          the client's tailscaled state, its node key
-                            among it
+                            among it, its log id and log buffer
         easytier/           the client's EasyTier networks and console
                             file, netbird_in_use and tailscale_in_use while
                             the client's NetBird or Tailscale is in use,
