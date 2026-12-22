@@ -842,14 +842,16 @@ function hubTags(hub) {
 // One hub: its name, its state word or its tags, its address, the AI
 // marker, its virtual network's line, the error line; and Details,
 // Configure, Panel, Reconnect while replaced, and Leave. A hub that
-// publishes no virtual network has no network line.
+// publishes no virtual network has no network line, nor one whose chosen
+// engine already runs on this machine.
 function hubRow(hub) {
   const jobs = hub.jobs || {};
   const software = hub.software ? ' · ' + t('ui.hub_software', { software: hub.software }) : '';
   const extras = [];
   if (hub.is_exit) extras.push(noteLine(t('ui.hub_is_exit')));
   const overlay = hub.overlay || {};
-  const hasNetwork = (overlay.networks || []).length > 0;
+  const hasNetwork = (overlay.networks || []).length > 0
+    && !isRunningHere(hub, chosenEngine(hub));
   if (hasNetwork) {
     extras.push(overlayLine(hub));
     const stage = overlayStage(overlay);
@@ -935,8 +937,9 @@ function overlayLine(hub) {
   const tone = jobs.overlay_job ? 'pulse' : state === 'on' ? 'ok' : 'off';
   line.appendChild(marker(tone));
   const name = t('ui.overlay') + ' ' + engineTitle(chosenEngine(hub));
-  const word = jobs.overlay_job ? t('ui.job.' + jobs.overlay_job)
-    : t('ui.overlay.' + state, { address: overlay.address || '' });
+  const word = jobs.overlay_job === 'connecting' ? t('ui.overlay.connecting')
+    : jobs.overlay_job ? t('ui.job.' + jobs.overlay_job)
+      : t('ui.overlay.' + state, { address: overlay.address || '' });
   line.appendChild(document.createTextNode(name + ' · ' + word));
   return line;
 }
@@ -946,6 +949,13 @@ function overlayLine(hub) {
 function chosenEngine(hub) {
   const overlay = hub.overlay || {};
   return overlay.network || ((overlay.networks || [])[0] || {}).provider || '';
+}
+
+// Whether an engine the client did not start already holds the hub's
+// network on this machine.
+function isRunningHere(hub, provider) {
+  const networks = (hub.overlay || {}).networks || [];
+  return networks.some((item) => item.provider === provider && !!item.is_running_here);
 }
 
 function engineTitle(provider) {
@@ -965,10 +975,14 @@ function isNetworkInUse(hub) {
   return (hub.overlay || {}).state === 'on' || !!(hub.jobs || {}).overlay_job;
 }
 
-// Why Connect cannot act: the hub switched this client off, or another
-// hub's network holds the machine.
-function overlayReason(hub, isOtherNetworkInUse) {
+// Why Use cannot act on the engine picked: the hub switched this client
+// off, the engine already runs on this machine, or another hub's network
+// holds the machine.
+function overlayReason(hub, isOtherNetworkInUse, provider) {
   if (hub.connection === 'disabled') return t('ui.reason.disabled');
+  if (!isNetworkInUse(hub) && isRunningHere(hub, provider)) {
+    return t('ui.reason.overlay_running_here', { engine: engineTitle(provider) });
+  }
   const networks = (hub.overlay || {}).networks || [];
   if (isOtherNetworkInUse && networks.length > 0 && !isNetworkInUse(hub)) {
     const chosen = networks.find((item) => item.provider === hub.overlay.network)
@@ -1027,9 +1041,10 @@ function detailsButton(hub) {
 }
 
 // The hub's dialog: a switch per path with its address, the last one on
-// held on; the network's Connect, its picker with two engines or more, and
-// Connect at start, which one hub at a time may have on; then Save and
-// Cancel. Its frame is lit while it differs from what the client holds.
+// held on; the network's Use, its picker with two engines or more, and Use
+// at start, which one hub at a time may have on, none of them while every
+// engine already runs on this machine; then Save and Cancel. Its frame is
+// lit while it differs from what the client holds.
 function openHubConfigDialog(hub, hubs) {
   const saved = savedHubConfig(hub);
   const draft = JSON.parse(JSON.stringify(saved));
@@ -1061,9 +1076,10 @@ function openHubConfigDialog(hub, hubs) {
       path.address || '', isLast ? t('ui.reason.last_path') : ''));
     }
     const networks = (hub.overlay || {}).networks || [];
-    if (networks.length > 0) {
+    const isAllRunningHere = networks.every((item) => !!item.is_running_here);
+    if (networks.length > 0 && !isAllRunningHere) {
       body.appendChild(sectionLabel(t('ui.overlay')));
-      const reason = overlayReason(hub, isOtherNetworkInUse);
+      const reason = overlayReason(hub, isOtherNetworkInUse, draft.network);
       const connect = flagSwitch(t('ui.network_connect'), draft.is_connected,
         !reason && !(hub.jobs || {}).is_leaving,
         () => { draft.is_connected = !draft.is_connected; render(); });
@@ -1117,7 +1133,8 @@ function configLine(control, beside, reason) {
 }
 
 // The engine picker with two engines or more, which picks only while the
-// network is off with no step running; with one engine, its name.
+// network is off with no step running, an engine already running on this
+// machine greyed; with one engine, its name.
 function enginePicker(hub, draft, onPick) {
   const overlay = hub.overlay || {};
   const networks = overlay.networks || [];
@@ -1126,7 +1143,11 @@ function enginePicker(hub, draft, onPick) {
   const isLocked = overlay.state !== 'off' || !!jobs.overlay_job
     || hub.connection === 'disabled' || !!jobs.is_leaving;
   const options = networks.map((network) => ({
-    value: network.provider, label: engineTitle(network.provider),
+    value: network.provider,
+    label: engineTitle(network.provider),
+    is_disabled: !!network.is_running_here,
+    title: network.is_running_here
+      ? t('ui.reason.overlay_running_here', { engine: engineTitle(network.provider) }) : '',
   }));
   const wrap = picker('overlay_' + hubKey(hub), options, draft.network, (provider) => {
     draft.network = provider;
@@ -1259,7 +1280,7 @@ function panelCard(title, isDirty) {
 // The paths in the order a round ranks them, best first.
 const PATH_ORDER = ['lan', 'direct', 'netbird', 'easytier', 'ssh_relay', 'sakurafrp', 'openfrp'];
 // What a path did in a round or a test, as the core names it.
-const PATH_RESULTS = ['won', 'closed', 'no_answer', 'refused', 'overlay_off', 'switched_off'];
+const PATH_RESULTS = ['won', 'closed', 'no_answer', 'refused', 'switched_off'];
 // The steps a path of a running test goes through.
 const TEST_STAGES = ['waiting', 'handshake', 'idle', 'download', 'upload', 'done'];
 // The traffic a test may spend per path, in MB, and the first choice.
@@ -1523,7 +1544,6 @@ function resultMark(result) {
 function resultTone(result) {
   if (result === 'won' || result === 'closed') return 'ok';
   if (result === 'no_answer' || result === 'refused') return 'bad';
-  if (result === 'overlay_off') return 'wait';
   return 'off';
 }
 
@@ -4651,6 +4671,8 @@ function picker(id, options, chosen, onPick, isDisabled) {
       row.className = 'picker_row' +
         (current && option.value === current.value ? ' on' : '');
       row.textContent = option.label;
+      row.disabled = !!option.is_disabled;
+      if (option.title) row.title = option.title;
       row.onclick = (event) => {
         event.stopPropagation();
         current = option;

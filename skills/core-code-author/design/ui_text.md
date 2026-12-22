@@ -1311,6 +1311,24 @@ page and SSH setting ([client.md](client.md)). A code is in the hub's
 
 `ui.panel_web` and `ui.panel_ports` go with the Web and Ports pages.
 
+## The clients' virtual network words
+
+The virtual network line under a hub's row and the virtual network part of
+the hub's **Configure** ([client.md](client.md), "The virtual network
+line"). The line names this client's own engine, so its off word says the
+client does not use it, not that the computer is off the network. The three
+clients read these keys from the desktop's catalog.
+
+| Key | English | Chinese |
+| --- | --- | --- |
+| `ui.overlay.off` | Not in use | 未使用 |
+| `ui.overlay.connecting` | Connecting | 正在连接 |
+| `ui.overlay.on` | Connected · {address} | 已连接 · {address} |
+| `ui.network_connect`, the switch | Use | 使用 |
+| `ui.config.auto_connect`, the switch | Use at start | 启动时自动使用 |
+| `ui.reason.overlay_running_here`, `code.overlay_running_here` | {engine} already runs on this machine | 本机已在运行 {engine} |
+| `code.overlay_auto_connect_other` | {hub} already uses its virtual network at start | {hub} 已在启动时自动使用它的虚拟网 |
+
 ## Localization
 
 The panel, the client page and `nclient` speak English and Simplified

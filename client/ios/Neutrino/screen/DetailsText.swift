@@ -153,13 +153,11 @@ enum DetailsText {
     /// The dot of what a path did in a round or a test.
     ///
     /// - Parameter result: The result, as `paths[].result` names it.
-    /// - Returns: Green for a completed handshake, red for none, amber for a virtual network that is off, grey
-    ///   otherwise.
+    /// - Returns: Green for a completed handshake, red for none, grey otherwise.
     static func resultTone(_ result: String) -> DotTone {
         switch result {
         case HubDetails.resultWon, HubDetails.resultClosed: return .ok
         case HubDetails.resultNoAnswer, HubDetails.resultRefused: return .bad
-        case HubDetails.resultOverlayOff: return .wait
         default: return .off
         }
     }

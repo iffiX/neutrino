@@ -7,7 +7,9 @@ core's argument vector and environment for each kind of state (never a
 core with nothing configured, a console as ``--config-server``, a manual
 network only through its directory, no inherited ``ET_`` variable), that an
 unchanged join restarts nothing, and that no answer carries a secret or a
-console's address.
+console's address. The NetBird service: ``netbird_on`` keeps its file and
+starts it, ``netbird_off`` removes the file and stops it, and a restart
+starts or stops it as the file says.
 """
 
 import json
@@ -38,13 +40,14 @@ class RecordingSupervisor:
         self.is_running = command is not None
 
 
-def make_daemon(tmp_path, core_path=CORE):
+def make_daemon(tmp_path, core_path=CORE, switches=None):
     supervisor = RecordingSupervisor()
     daemon = EasytierDaemon(
         state_dir=str(tmp_path / "state"),
         core_path=core_path,
         supervisor=supervisor,
         log=discard,
+        switch_netbird=switches.append if switches is not None else None,
     )
     supervisor.daemon = daemon
     return daemon, supervisor
@@ -150,7 +153,12 @@ def test_a_join_writes_the_networks_file_for_root_alone(tmp_path):
     assert r'network_secret = "s3cret \"quoted\""' in text  # scan: allow
     assert 'uri = "tcp://203.0.113.7:11010"' in text
     assert 'hostname = "box"' in text
-    assert answer == {"networks": ["home"], "console": None, "is_running": True}
+    assert answer == {
+        "networks": ["home"],
+        "console": None,
+        "is_running": True,
+        "is_netbird_on": False,
+    }
     assert len(supervisor.commands) == 1
 
 
@@ -344,3 +352,59 @@ def test_a_write_that_fails_is_a_typed_refusal(tmp_path, monkeypatch):
         "params": {"detail": "Permission denied"},
     }
     assert supervisor.commands == []
+
+
+# --- the NetBird service ---
+
+
+def test_netbird_on_keeps_its_file_and_starts_the_service(tmp_path):
+    switches = []
+    daemon, _supervisor = make_daemon(tmp_path, switches=switches)
+
+    answer = daemon.handle({"verb": "netbird_on"})
+
+    assert answer["is_netbird_on"] is True
+    assert switches == [True]
+    assert os.stat(tmp_path / "state" / "netbird_in_use").st_mode & 0o777 == 0o600
+
+
+def test_netbird_off_removes_the_file_and_stops_the_service(tmp_path):
+    switches = []
+    daemon, _supervisor = make_daemon(tmp_path, switches=switches)
+    daemon.handle({"verb": "netbird_on"})
+
+    answer = daemon.handle({"verb": "netbird_off"})
+
+    assert answer["is_netbird_on"] is False
+    assert switches == [True, False]
+    assert not (tmp_path / "state" / "netbird_in_use").exists()
+
+
+@pytest.mark.parametrize("is_in_use", [True, False])
+def test_a_restart_starts_or_stops_the_service_as_its_file_says(tmp_path, is_in_use):
+    first, _supervisor = make_daemon(tmp_path, switches=[])
+    first.restore()
+    if is_in_use:
+        first.handle({"verb": "netbird_on"})
+    switches = []
+    second, _supervisor = make_daemon(tmp_path, switches=switches)
+
+    second.restore()
+
+    assert switches == [is_in_use]
+
+
+def test_a_service_that_does_not_start_is_refused_with_its_words(tmp_path):
+    def fail(is_on):
+        raise OSError("systemctl start: unit failed")
+
+    daemon = EasytierDaemon(
+        state_dir=str(tmp_path / "state"),
+        core_path=CORE,
+        log=discard,
+        switch_netbird=fail,
+    )
+
+    answer = daemon.handle({"verb": "netbird_on"})
+
+    assert answer["code"] == "overlay_restart_failed"

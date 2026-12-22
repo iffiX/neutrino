@@ -32,3 +32,25 @@ CLIENT_NETBIRD_CONFIG_NAME_WINDOWS = "netbird\\config.json"
 CLIENT_NETBIRD_SERVICE_WINDOWS = "NeutrinoClientNetbird"
 CLIENT_NETBIRD_CONFIG_PATH_DARWIN = CLIENT_STATE_DIR_DARWIN + "/netbird/config.json"
 CLIENT_NETBIRD_LAUNCHD_LABEL = "com.neutrino.client.netbird"
+
+# Where the client's NetBird daemon answers on each system, apart from
+# NetBird's default, which the hub's daemon and a person's own install use.
+CLIENT_NETBIRD_SOCKET_PATH_LINUX = "/run/neutrino/client/netbird.sock"
+CLIENT_NETBIRD_SOCKET_PATH_DARWIN = "/var/run/neutrino/client/netbird.sock"
+CLIENT_NETBIRD_DAEMON_PORT_WINDOWS = 41733
+# The WireGuard interface and port the client's NetBird takes, apart from the
+# hub's wt0 (utun100 on macOS) and 51820. macOS names every tunnel utunN.
+CLIENT_NETBIRD_INTERFACE_NAMES = {
+    "linux": "nbclient0",
+    "windows": "nbclient0",
+    "darwin": "utun109",
+}
+CLIENT_NETBIRD_WIREGUARD_PORT = 51821
+# The file the EasyTier daemon keeps while NetBird is in use; its NetBird
+# service runs while the file is there and is stopped otherwise.
+CLIENT_NETBIRD_IN_USE_FILE_NAME = "netbird_in_use"
+# How long a join waits for a NetBird daemon just started to answer.
+CLIENT_NETBIRD_START_WAIT_S = 20.0
+CLIENT_NETBIRD_START_POLL_S = 0.5
+# How long one service command may take.
+CLIENT_NETBIRD_SERVICE_TIMEOUT_S = 30.0

@@ -714,3 +714,23 @@ def test_an_update_with_no_pkexec_is_refused_before_anything(monkeypatch, tmp_pa
 
     assert caught.value.code == "update_pkexec_missing"
     assert recorder.calls == []
+
+
+def test_netbird_answers_on_the_clients_own_socket_and_starts_on_demand():
+    platform = LinuxPlatform()
+
+    assert (
+        platform.netbird_daemon_address() == "unix:///run/neutrino/client/netbird.sock"
+    )
+    assert platform.netbird_service_commands(True) == [
+        ["systemctl", "start", "--no-block", "neutrino_client_netbird.service"]
+    ]
+    assert platform.netbird_service_commands(False) == [
+        [
+            "systemctl",
+            "disable",
+            "--now",
+            "--no-block",
+            "neutrino_client_netbird.service",
+        ]
+    ]

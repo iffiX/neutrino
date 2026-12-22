@@ -37,9 +37,8 @@ UTIL = "{http://wixtoolset.org/schemas/v4/wxs/util}"
 
 # The services the installer registers: the EasyTier, files and NetBird
 # daemons.
-DAEMON_SERVICES = {"NeutrinoClientEasytier", "NeutrinoClientFiles"} | set(
-    netbird_payload.WINDOWS_SERVICES
-)
+# The daemons that start with Windows; NetBird's service starts on demand.
+DAEMON_SERVICES = {"NeutrinoClientEasytier", "NeutrinoClientFiles"}
 
 
 @pytest.fixture
@@ -95,13 +94,17 @@ def test_every_service_stop_is_waited_for_before_the_files_are_written(source):
         element for element in root.iter(f"{WXS}ServiceControl") if element.get("Stop")
     ]
 
-    assert {element.get("Name") for element in stops} == DAEMON_SERVICES
+    assert {element.get("Name") for element in stops} == DAEMON_SERVICES | set(
+        netbird_payload.WINDOWS_SERVICES
+    )
     for element in stops:
         assert element.get("Wait") == "yes", element.get("Name")
 
 
 def test_the_installer_registers_the_daemons_and_no_other_service(source):
-    assert set(services(source)) == DAEMON_SERVICES
+    assert set(services(source)) == DAEMON_SERVICES | set(
+        netbird_payload.WINDOWS_SERVICES
+    )
     for element in services(source).values():
         assert element.get("Account") == "LocalSystem"
     assert "gui" not in " ".join(
@@ -113,6 +116,14 @@ def test_every_daemon_starts_with_windows_and_goes_with_the_client(source):
     for name in DAEMON_SERVICES:
         assert services(source)[name].get("Start") == "auto"
         assert controls(source)[name].get("Start") == "install"
+        assert controls(source)[name].get("Stop") == "both"
+        assert controls(source)[name].get("Remove") == "uninstall"
+
+
+def test_the_netbird_service_starts_on_demand_and_goes_with_the_client(source):
+    for name in netbird_payload.WINDOWS_SERVICES:
+        assert services(source)[name].get("Start") == "demand"
+        assert controls(source)[name].get("Start") is None
         assert controls(source)[name].get("Stop") == "both"
         assert controls(source)[name].get("Remove") == "uninstall"
 

@@ -15,12 +15,19 @@ One request is one JSON object with a ``verb``:
     {"verb": "join_console", "config_server", "is_secure_mode"}
     {"verb": "leave", "network_name"}
     {"verb": "leave_console"}
+    {"verb": "netbird_on"}
+    {"verb": "netbird_off"}
     {"verb": "status"}
 
 Every accepted request is answered with the status, ``{"networks",
-"console", "is_running"}``, ``console`` being ``{"digest",
+"console", "is_running", "is_netbird_on"}``, ``console`` being ``{"digest",
 "is_secure_mode"}`` or None; a refusal is ``{"code", "params"}``. Neither
 ever carries a secret or a console's address.
+
+The daemon also runs the client's NetBird service while NetBird is in use:
+``netbird_on`` keeps the file ``netbird_in_use`` and starts the service,
+``netbird_off`` removes the file and stops it, and a start of the daemon
+starts or stops the service as the file says.
 
 The daemon also keeps which account's client holds the machine, through
 ``hold`` and ``holder`` (:mod:`neutrino_client.core.client_hold`).
@@ -43,6 +50,7 @@ from neutrino_client.constants import (
 )
 from neutrino_client.core import files
 from neutrino_client.core.client_hold import VERB_HOLD, VERB_HOLDER, ClientHold
+from neutrino_client.netbird.constants import CLIENT_NETBIRD_IN_USE_FILE_NAME
 from neutrino_client.core.easytier_config import (
     is_console_address,
     is_hostname,
@@ -56,6 +64,8 @@ VERB_JOIN_CONSOLE = "join_console"
 VERB_LEAVE = "leave"
 VERB_LEAVE_CONSOLE = "leave_console"
 VERB_STATUS = "status"
+VERB_NETBIRD_ON = "netbird_on"
+VERB_NETBIRD_OFF = "netbird_off"
 # The core's own environment variables; every one the daemon inherited is
 # dropped, so only its arguments configure the core.
 CORE_ENV_PREFIX = "ET_"
@@ -98,6 +108,7 @@ class EasytierDaemon:
         supervisor=None,
         log=print,
         watch_process=None,
+        switch_netbird=None,
     ):
         """
         Args:
@@ -112,10 +123,15 @@ class EasytierDaemon:
             watch_process: ``watch_process(pid)`` returns a watch on the
                 process of the client that holds the machine; None watches
                 nothing.
+            switch_netbird: ``switch_netbird(is_on)`` starts the client's
+                NetBird service, or stops it, raising OSError when a start
+                fails; None runs nothing.
         """
         self._state_dir = state_dir
         self._networks_dir = os.path.join(state_dir, CLIENT_EASYTIER_NETWORKS_DIR_NAME)
         self._console_path = os.path.join(state_dir, CLIENT_EASYTIER_CONSOLE_FILE_NAME)
+        self._netbird_path = os.path.join(state_dir, CLIENT_NETBIRD_IN_USE_FILE_NAME)
+        self._switch_netbird = switch_netbird
         self._core_path = core_path
         self._supervisor = supervisor
         self._log = log
@@ -128,7 +144,7 @@ class EasytierDaemon:
         return self._networks_dir
 
     def restore(self) -> None:
-        """Run the core to match what the state directory holds.
+        """Run the core and the NetBird service to match what the state directory holds.
 
         Raises:
             OSError: When the networks' directory cannot be made.
@@ -136,11 +152,17 @@ class EasytierDaemon:
         os.makedirs(self._networks_dir, mode=0o700, exist_ok=True)
         networks = self.networks()
         console = self.console()
+        is_netbird_on = os.path.exists(self._netbird_path)
         self._log(
             f"restored {len(networks)} network(s)"
             + (" and a console" if console else "")
+            + (", NetBird in use" if is_netbird_on else ", NetBird not in use")
         )
         self._apply()
+        try:
+            self._switch(is_netbird_on)
+        except OSError as error:
+            self._log(f"could not start NetBird: {error}")
 
     def networks(self) -> list:
         """The manual networks configured, by name.
@@ -227,6 +249,7 @@ class EasytierDaemon:
             "is_running": bool(
                 self._supervisor is not None and self._supervisor.is_running
             ),
+            "is_netbird_on": os.path.exists(self._netbird_path),
         }
 
     def handle(self, request, peer=None) -> dict:
@@ -250,6 +273,8 @@ class EasytierDaemon:
             VERB_JOIN_CONSOLE: self._join_console,
             VERB_LEAVE: self._leave,
             VERB_LEAVE_CONSOLE: self._leave_console,
+            VERB_NETBIRD_ON: self._netbird_on,
+            VERB_NETBIRD_OFF: self._netbird_off,
             VERB_STATUS: lambda _request: None,
         }
         handler = handlers.get(verb) if isinstance(verb, str) else None
@@ -334,6 +359,28 @@ class EasytierDaemon:
         self._log("left the console")
         self._apply()
         return None
+
+    def _netbird_on(self, _request: dict) -> "dict | None":
+        files.write_text(self._netbird_path, "", mode=0o600)
+        self._log("NetBird in use")
+        self._switch(True)
+        return None
+
+    def _netbird_off(self, _request: dict) -> "dict | None":
+        if os.path.exists(self._netbird_path):
+            os.unlink(self._netbird_path)
+            self._log("NetBird not in use")
+        self._switch(False)
+        return None
+
+    def _switch(self, is_on: bool) -> None:
+        """Start the NetBird service, or stop it.
+
+        Raises:
+            OSError: When a start fails.
+        """
+        if self._switch_netbird is not None:
+            self._switch_netbird(is_on)
 
     def _network_path(self, name: str) -> str:
         return os.path.join(self._networks_dir, name + CLIENT_EASYTIER_CONFIG_SUFFIX)

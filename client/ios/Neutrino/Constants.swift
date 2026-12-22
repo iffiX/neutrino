@@ -537,7 +537,7 @@ enum HubDetails {
     static let frpProviders = ["sakurafrp": "SakuraFrp", "openfrp": "OpenFrp"]
 
     /// What a path did in a round or a test, as `paths[].result` names it.
-    static let pathResults = ["won", "closed", "no_answer", "refused", "overlay_off", "switched_off"]
+    static let pathResults = ["won", "closed", "no_answer", "refused", "switched_off"]
 
     /// The results a dial of a round ends in, best first: a path's result is the best of its candidates'.
     static let roundResults = ["won", "closed", "refused", "no_answer"]
@@ -556,9 +556,6 @@ enum HubDetails {
 
     /// A path switched off in Configure.
     static let resultSwitchedOff = "switched_off"
-
-    /// A path of a virtual network that is off.
-    static let resultOverlayOff = "overlay_off"
 
     /// How far back the round trip line of the Connection card reaches.
     static let rttHistorySeconds = 600.0

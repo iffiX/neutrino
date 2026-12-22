@@ -29,8 +29,8 @@ The document has these parts:
 | Part | Holds |
 | --- | --- |
 | `hubs[]` | `hub_id`, `hub_name`, `gateway_url`, `software`, `hub_os` (the hub's system, `linux`, `darwin` or `windows`, as its `welcome` names it; empty before the first `welcome`), `connection`, `reached_through` (the hub's word for the way the channel reached it: `lan`, `netbird`, `easytier`, `ssh_relay`, `direct`, `sakurafrp`, `openfrp`; the last session's while the hub is not `connected`; empty before the first state), `rtt_ms` (the last round trip the client measured, from its own `ping` frame to the hub's `pong` with the same `nonce`, in milliseconds; null before the first pong and while the hub is not `connected`), `connected_at` (when the live session's `welcome` came, in seconds since the epoch; null while the hub is not `connected`), `last_connected_at` (when the last session ended; null while `connected` and before any session), `session_up_bytes` and `session_down_bytes` (what the live session carried each way, 0 while not `connected`), `is_panel_allowed` (the hub's state says whether this client's permission holds `panel`), `panel_forward` (empty, or the loopback port the panel's forward listens on), `last_error`, `is_exit`, `overlay`, `paths`, `last_round_at` (when the last round ended; null before the first), `rtt_history`, `usage_today`, `test`, `test_run`, `jobs` |
-| `hubs[].overlay` | `network` (the chosen engine), `networks[]` (what the hub publishes), `state` (`off` or `on`), `stage` (empty, or `login` while a connect runs), `address`, `error`, `is_auto_connect` (**Connect at start**, "Configure") |
-| `hubs[].paths[]` | one per path the hub has, in the rank order of "A network change starts a round": `path` (the word `reached_through` uses), `address` (the first candidate address of that path, `host:port`), `node` (a SakuraFrp or OpenFrp node's name, empty for any other path), `link` (`p2p` or `relayed` for NetBird and EasyTier while the engine reports the hub's peer, empty otherwise), `ip_version` (4 or 6 for `lan` and `direct`, 0 otherwise), `is_enabled` (the path's switch in **Configure**), `result` (the path in the last round: `won`, `closed`, `no_answer`, `refused`, `overlay_off`, `switched_off`, empty before the first round) and `handshake_ms` (null unless the path's handshake completed in that round) |
+| `hubs[].overlay` | `network` (the chosen engine), `networks[]` (what the hub publishes, each `provider`, `network` and `is_running_here`, whether this computer is already on the hub's network through an engine the client did not start, on the desktop alone: "Another engine on this computer"), `state` (`off` or `on`), `stage` (empty, or `login` while a connect runs), `address`, `error`, `is_auto_connect` (**Use at start**, "Configure") |
+| `hubs[].paths[]` | one per path the hub has, in the rank order of "A network change starts a round": `path` (the word `reached_through` uses), `address` (the first candidate address of that path, `host:port`), `node` (a SakuraFrp or OpenFrp node's name, empty for any other path), `link` (`p2p` or `relayed` for NetBird and EasyTier while the engine reports the hub's peer, empty otherwise), `ip_version` (4 or 6 for `lan` and `direct`, 0 otherwise), `is_enabled` (the path's switch in **Configure**), `result` (the path in the last round: `won`, `closed`, `no_answer`, `refused`, `switched_off`, empty before the first round) and `handshake_ms` (null unless the path's handshake completed in that round) |
 | `hubs[].rtt_history[]` | the heartbeats of the last 10 minutes, oldest first: `at` (when the `ping` went) and `rtt_ms` (null for a `ping` whose `pong` did not come before the next `ping`) |
 | `hubs[].usage_today` | the bytes carried through the hub since local midnight, both directions together: `features` (`apps`, `desktops`, `files`, `ai`, `terminals`, `panel`), `apps[]` (one per app opened through the hub today: `name`, the app's title, `machine`, its machine's name, and `bytes`) and `paths` (one count per path that carried any) |
 | `hubs[].test` | the last finished performance test, null before the first: `traffic_mb`, `round_trip_timeout_ms` (`RoundTripTimeout`, 3000), `started_at`, `finished_at`, `is_reach_only`, and `paths[]`, one per path tested: `path`, `result` (`closed` for a path whose handshake completed, else a code of `paths[].result`), `handshake_ms`, `rtt_p50_ms`, `rtt_p95_ms`, `rtt_p99_ms`, `jitter_ms`, `timeout_pct`, `down_mbps`, `up_mbps`, `down_loss_pct`, `up_loss_pct`, `loaded_rtt_p95_ms` (`idle`, `download`, `upload`); a round-trip figure past the timeout is null ("The performance test"); a reach-only test, or a path whose handshake failed, holds `result` and `handshake_ms` alone ("The performance test") |
@@ -208,7 +208,8 @@ languages, and the English column is the wording the English catalog holds.
 | `ui.action.retry_in` | retrying in `<s>` s |
 | `ui.state.replaced` | Replaced by another client |
 | `ui.state.disabled` | Disabled by the hub |
-| `ui.overlay.off` | Not connected |
+| `ui.overlay.off` | Not in use |
+| `ui.overlay.connecting` | Connecting |
 | `ui.overlay.on` | Connected · `<address>` |
 | `ui.job.refreshing` | Refreshing… |
 | `ui.job.connecting` | Connecting… |
@@ -311,8 +312,8 @@ runs its rounds like any other and reads the same lines; nothing says
 
 A connect round, a reconnect after the session ended as much as the
 first, dials every candidate address of the hub at once: the hub's address
-on each of its virtual networks that is up, the hub's name, and the
-binding's `urls`, less the paths switched off in **Configure**. The client's
+on each virtual network the hub publishes, whatever its line says, the hub's
+name, and the binding's `urls`, less the paths switched off in **Configure**. The client's
 transport runs the round, from the candidates the client gives it with
 `dial` ([transport.md](transport.md), "The local channel"). Each address
 keeps its own connect time, `DialTimeout`. The first connection whose
@@ -336,7 +337,6 @@ The Details page shows them ("Details"):
 | `closed` | its handshake completed and the transport closed it before any `hello`: after the round's winner, or as a winner no better than the live channel | Handshake completed | 握手完成 |
 | `no_answer` | no candidate of the path answered within `DialTimeout` | No answer in 10 s | 10 秒没有回应 |
 | `refused` | every candidate of the path refused the connection until `DialTimeout` | Refused | 拒绝连接 |
-| `overlay_off` | the path's virtual network is not `on` here, and the path was not dialled | Virtual network off | 虚拟网没连 |
 | `switched_off` | the path is off in **Configure**, and was not dialled | Switched off in Configure | 已在配置里关闭 |
 
 | Rule | Reason |
@@ -440,7 +440,7 @@ table gives, with its ticket unspent.
 
 | Rule | Reason |
 | --- | --- |
-| A join (a scanned QR or a pasted link) stores the binding at once, with the link's ticket kept and no token yet, and the Hubs page shows the hub's row in the same frame: the state line reads `ui.state.connecting` as its first round starts, the mono line is the link's first address, and the virtual network line is live from the link's `overlays`, with the picker and **Connect** in **Configure**. | Nothing a person pastes or scans is refused for the hub being out of reach at that moment: a phone on 4G adds the hub now and reaches it later. The link carries the network's material at once. |
+| A join (a scanned QR or a pasted link) stores the binding at once, with the link's ticket kept and no token yet, and the Hubs page shows the hub's row in the same frame: the state line reads `ui.state.connecting` as its first round starts, the mono line is the link's first address, and the virtual network line is live from the link's `overlays`, with the picker and **Use** in **Configure**. | Nothing a person pastes or scans is refused for the hub being out of reach at that moment: a phone on 4G adds the hub now and reaches it later. The link carries the network's material at once. |
 | The channel's rounds run as for any hub, each knock a join's while the binding holds no token. The first time a handshake completes under the link's key, the client spends the ticket there with the `join` frame, keeps the token, and only then knocks again as a bound peer and sends `hello`; from then on the binding is ordinary. | The join and the first channel share one reachable address, whichever path gave it. |
 | A client holds at most one binding per hub id, and a join to a hub ends the binding held before for that hub as at a leave: its row goes, and what it held (forwards, mounts, viewers, its virtual network) stops. Right after the ticket is spent and before the `hello`, the client ends a binding holding the binding id the hub returned, as the hub returns for a client joining again from the same installation ([protocol.md](protocol.md), "Joining and leaving"), and the hub is not told. When a `welcome` names a hub id another binding holds, the client ends that binding before it takes the first `state`. If that binding holds a token, the client tells the hub it leaves as **Leave** does, in the background, and a refusal or an unreachable hub changes nothing. The Hubs page then has one row for the hub. | The hub id reaches the client only in the `welcome`, and before it the binding id the hub returned is the one sign of the same hub. A binding with the same id lost its token to the join, and its open session would read the new `hello` as `replaced` by another client. A binding with another id names a row the hub forgot, or a row the hub keeps until the client leaves it. |
 | A client that starts with two or more bindings holding one hub id, as an older version left them, keeps the one joined last and ends each other one as a `welcome` ends it, telling the hub for each one that holds a token. | One binding per hub id holds from the start, so every lookup by hub id, the Hubs page's among them, finds one binding. |
@@ -451,22 +451,26 @@ table gives, with its ticket unspent.
 
 ### The virtual network line
 
-Under a hub's body sits one line for the hub's virtual network: the engine,
-the state word with the client's address when on, then the error line. Its
-controls are in **Configure** ("Configure"). The line has two states a
-person sees: `on`, the engine runs and has an address, and `off`, with
-`error` holding the engine's code when it stopped. A step in progress is the
-job `overlay_job`: `connecting` with `stage` `login`, drawn as
-`ui.job.connecting` with the pulsing dot and the stage's reason line, and
-`disconnecting`, drawn as `ui.job.disconnecting` with the pulsing dot:
+Under a hub's body sits one line for the engine this client runs for the
+hub's virtual network: the engine, the state word with the client's address
+when on, then the error line. Its controls are in **Configure**
+("Configure"). The line says what this client's engine does, never whether
+the hub is reached over the network: the rounds dial the hub's address on
+every network the hub publishes whatever the line says ("The Hubs page").
+The line has two states a person sees: `on`, the engine runs and has an
+address, and `off`, `ui.overlay.off` (未使用), with `error` holding the
+engine's code when it stopped. A step in progress is the job `overlay_job`:
+`connecting` with `stage` `login`, drawn as `ui.overlay.connecting` (正在连接)
+with the pulsing dot and the stage's reason line, and `disconnecting`, drawn
+as `ui.job.disconnecting` with the pulsing dot:
 
 | State | Event | Next | The line |
 | --- | --- | --- | --- |
-| `off` | **Save** with **Connect** on | `off`, `overlay_job` is `connecting`, `stage` is `login` | `ui.job.connecting` and `ui.stage.login` |
+| `off` | **Save** with **Use** on | `off`, `overlay_job` is `connecting`, `stage` is `login` | `ui.overlay.connecting` and `ui.stage.login` |
 | `off`, connecting | the engine reports an address | `on`; `address` is set and the job ends; a network change, so a round starts at once ("A network change starts a round") | `ui.overlay.on` |
 | `off`, connecting | the engine stops, or no address within 90 s | `off`, with error (`overlay_no_address`, or the engine's code) | `ui.overlay.off` and the error line |
-| `off`, connecting | **Save** with **Connect** off | `off` | `ui.overlay.off` |
-| `on` | **Save** with **Connect** off | `off` after the engine stops; `overlay_job` is `disconnecting` meanwhile | `ui.job.disconnecting`, then `ui.overlay.off` |
+| `off`, connecting | **Save** with **Use** off | `off` | `ui.overlay.off` |
+| `on` | **Save** with **Use** off | `off` after the engine stops; `overlay_job` is `disconnecting` meanwhile | `ui.job.disconnecting`, then `ui.overlay.off` |
 | `on` | the hub's frame no longer lists the network | `off`, with `overlay_withdrawn` | `ui.overlay.off` and the error line |
 | `on` | the engine stops by itself | `off`, with the engine's code | `ui.overlay.off` and the error line |
 | any | the person leaves the hub | `off` | row gone |
@@ -477,11 +481,45 @@ job `overlay_job`: `connecting` with `stage` `login`, drawn as
 | A connect is one attempt with one stage, `login`: the engine starts, logs in and gets an address within 90 s, with the reason line `ui.stage.login` under the job's word. When the engine has an address the line reads `on`, whatever the hub's channel does. | A mobile network needs most of a minute for the login alone. The line says what the engine did, and the hub row says what the channel did. |
 | Nothing on the line depends on the hub's channel: the client sends no probe to the hub through the network, shows no wait for the hub, and never holds the channel to the network's address. | A line that waited on the hub read as a broken network while the network was up, and a channel held to one address missed the others of the round. |
 | The `login` stage's start and end is one log line with its duration. | A connect that fails on a phone is explained from the log or not at all. |
-| In EasyTier's console mode the `login` stage's 90 s cover the registration with the console; after it the job stays `connecting` with the reason line `ui.reason.console_waiting` (registered with the console, waiting for it to assign a network) until the owner assigns one or the person saves **Connect** off. | The console's owner decides when a new machine gets a network; the client cannot hurry that, and failing after a minute would read as a fault. |
-| At start, the one hub whose **Connect at start** is on gets one connect; a failure leaves it `off` with the error and no retry. | A machine that should be on the network after a reboot comes back on it; a hub that is gone does not keep the machine trying. |
-| While `on`, the hub's address on that network, the material's `address` (never the hub's name on that network), is a candidate of every round and is dialled with the others at once, with no head start. | The network is one more path to the hub, and the round picks the path as for every other address. The desktop runs NetBird without its DNS, so the name resolves nowhere. |
-| A machine is on one hub's virtual network at a time, on the desktop as on the phone: while any hub's line is not `off`, **Connect** in every other hub's **Configure** is disabled with the reason `overlay_other_network`, and the core refuses a connect for another hub with the same code. | Two hubs' networks on one machine would carry the same addresses two ways, and the machine's one NetBird daemon and one EasyTier console serve one network. |
+| In EasyTier's console mode the `login` stage's 90 s cover the registration with the console; after it the job stays `connecting` with the reason line `ui.reason.console_waiting` (registered with the console, waiting for it to assign a network) until the owner assigns one or the person saves **Use** off. | The console's owner decides when a new machine gets a network; the client cannot hurry that, and failing after a minute would read as a fault. |
+| At start, the one hub whose **Use at start** is on gets one connect; a failure leaves it `off` with the error and no retry. | A machine that should be on the network after a reboot comes back on it; a hub that is gone does not keep the machine trying. |
+| The hub's address on each network it publishes, the material's `address` (never the hub's name on that network), is a candidate of every round, `on` or `off`, and is dialled with the others at once, with no head start. A path's `result` is what its dial gave. | The computer is often on the hub's network another way: the hub runs on the same computer, the person runs the engine themselves, or another hub's network on the same account reaches this hub. The network is one more path to the hub, and the round picks the path as for every other address. The desktop runs NetBird without its DNS, so the name resolves nowhere. |
+| A machine is on one hub's virtual network at a time through the client's own engine, on the desktop as on the phone: while any hub's line is not `off`, **Use** in every other hub's **Configure** is disabled with the reason `overlay_other_network`, and the core refuses a connect for another hub with the same code. | Two hubs' networks on one machine would carry the same addresses two ways, and the machine's one NetBird daemon and one EasyTier console serve one network. |
 | A hub that publishes no virtual network has no virtual network line, and its **Configure** has no virtual network part. | A client reaches a hub over its LAN, through Direct, a frp node or the relay, so a hub with no virtual network is an ordinary hub, and a line that names only what is absent tells the person nothing. |
+
+#### Another engine on this computer
+
+On the desktop, an engine of the hub's is `is_running_here` when this
+computer is already on the hub's network through that engine and the client
+did not start it: an address of this computer's own sits in a network that
+holds the hub's address on that engine (the material's `hub_address`, else
+the binding's address inside the engine's prefix), and no hub's line of the
+client's runs that engine (`on`, or a step running) nor was last left `on`
+with it (`is_overlay_on` on a binding whose engine it is). The addresses are
+the ones the client already reads for the `lan` path: `ip -j address show up`
+on Linux, `ifconfig` on macOS, `Get-NetIPAddress` on Windows; the client
+reads them each time its overlay poll looks at the networks.
+
+| Engine | What holds the address | Linux | macOS | Windows |
+| --- | --- | --- | --- | --- |
+| NetBird | the WireGuard interface, the account's network as its prefix (a /16 in 100.64.0.0/10) | `wt0` | `utun100` | `wt0` |
+| EasyTier | the TUN device, the network's prefix (a /24 by default) | `easytier` on a hub, `tun0` or the name the person gave elsewhere | `utunN` | the name the person gave, `et_...` by default |
+
+| Rule | Reason |
+| --- | --- |
+| The check reads addresses and prefixes, never interface names. | Every engine on macOS is a `utunN`, a person's own EasyTier names its device as they like, and the hub's NetBird and the client's both use `wt0`; an address inside the hub's network says the computer is on that network, whatever its interface is called. |
+| The address must sit in the network of the interface's own prefix, so a Tailscale address (a /32 in 100.64.0.0/10) never reads as NetBird. | Tailscale and NetBird share 100.64.0.0/10, and only the prefix tells the hub's NetBird network from a Tailscale address beside it. |
+| A network the client's own engine runs, or left `on` at the last quit, is never `is_running_here`. | The client's engine holds the same address while it runs, and the daemons keep a network up across a restart of the client. |
+| The chosen engine `is_running_here` hides the hub's line. In **Configure**, an engine `is_running_here` is greyed in the picker, and **Use** is disabled with `ui.reason.overlay_running_here` while it is the one chosen; with every engine the hub publishes `is_running_here`, **Configure** has no virtual network part. The core refuses a connect of an engine `is_running_here` with `overlay_running_here {engine}`. | The round dials the hub's address on that network anyway, so the path's result in **Details** says whether it reaches the hub, and a second engine on the same network would carry the same addresses twice. |
+| The phones have no such check. | A phone cannot tell which engine another app's VPN runs. |
+
+#### The client's NetBird daemon
+
+| Rule | Reason |
+| --- | --- |
+| The client's NetBird daemon answers at an address of its own: `/run/neutrino/client/netbird.sock` on Linux, `/var/run/neutrino/client/netbird.sock` on macOS and `tcp://127.0.0.1:41733` on Windows, and every `netbird` command the client runs names it with `--daemon-addr`. Its `up` takes the WireGuard interface `nbclient0`, `utun109` on macOS, and the port 51821. | The hub's daemon on Linux and a person's own install answer at NetBird's default socket with `wt0` and 51820. Two daemons on one socket leave the second unable to bind, and systemd restarts it every 5 s for ever; when the hub's daemon restarts, the client's can take the socket and the hub's NetBird stays down. |
+| The daemon's service runs only while NetBird is in use. The EasyTier daemon, root or SYSTEM, keeps the file `netbird_in_use` in its state directory: **Use** sends it `netbird_on`, which writes the file and starts the service, before `netbird up`; a leave sends `netbird_off` after `netbird down`, which removes the file and stops the service, and on Linux disables it. At its own start the daemon starts the service when the file is there and stops it otherwise. | A NetBird the client does not use holds nothing open. The EasyTier daemon already runs as root on every desktop, and the client runs as the person, who cannot start a system service. |
+| No package starts the service: the Linux unit is never enabled and an install runs `systemctl disable --now` on it, the Windows service starts on demand, and the macOS LaunchDaemon is not run at load. | An older package enabled it and left it restarting for ever; the install stops it, and a person who used NetBird before the upgrade turns **Use** on again, since no older package wrote the file. |
 
 ### Configure
 
@@ -494,19 +532,19 @@ press on the backdrop or Escape closes it as **Cancel** does.
 | Part | Holds | Enabled |
 | --- | --- | --- |
 | **Paths** | one switch per entry of `paths[]`, named by `ui.through.<path>`, with its `address` in mono beside it | always, but the one switch left on: it is disabled with the reason `ui.reason.last_path` |
-| **Virtual network**: the picker | the engines of `overlay.networks`, when it has two or more | while the line is `off` with no job; disabled, it shows the engine's name |
-| **Virtual network**: **Connect** | a switch, on while the line is `on` or connecting | not while the hub is `disabled` (reason `ui.reason.disabled`), and not while another hub's line is not `off` (reason `overlay_other_network`) |
-| **Virtual network**: **Connect at start** | a switch, `overlay.is_auto_connect` | not while another hub has it on: it is disabled with `ui.reason.auto_connect_other`, naming that hub |
-| **Save** | sends what differs: `/api/hub/config {hub_id, paths, is_auto_connect}` for the switches of paths and **Connect at start**, then `/api/overlay/pick`, then `/api/overlay/connect`, `/api/overlay/cancel` or `/api/overlay/disconnect` for **Connect**; closes the dialog | while the dialog differs from what the client holds |
+| **Virtual network**: the picker | the engines of `overlay.networks`, when it has two or more; on the desktop an engine `is_running_here` is greyed | while the line is `off` with no job; disabled, it shows the engine's name |
+| **Virtual network**: **Use** (`ui.network_connect`) | a switch, on while the line is `on` or connecting | not while the hub is `disabled` (reason `ui.reason.disabled`), not while another hub's line is not `off` (reason `overlay_other_network`), and on the desktop not while the engine chosen `is_running_here` (reason `ui.reason.overlay_running_here`) |
+| **Virtual network**: **Use at start** (`ui.config.auto_connect`) | a switch, `overlay.is_auto_connect` | not while another hub has it on: it is disabled with `ui.reason.auto_connect_other`, naming that hub |
+| **Save** | sends what differs: `/api/hub/config {hub_id, paths, is_auto_connect}` for the switches of paths and **Use at start**, then `/api/overlay/pick`, then `/api/overlay/connect`, `/api/overlay/cancel` or `/api/overlay/disconnect` for **Use**; closes the dialog | while the dialog differs from what the client holds |
 | **Cancel** | closes the dialog and keeps nothing | always |
 
 | Rule | Reason |
 | --- | --- |
 | A **Save** that changes the paths gives the transport the candidates again. It is a network change, and a round starts at once ("A network change starts a round"), while the hub is not `connected`, when it switches a path on, or when it switches off the path the session runs on. A round already dialling keeps its candidates. | A round that dropped a dial halfway would be neither the old one nor the new one. |
 | When **Save** switches off the path the session runs on, whatever the path (`lan`, `direct`, `netbird`, `easytier`, `ssh_relay`, `sakurafrp`, `openfrp`), the client builds a new connection over the paths still on, and the session ends when none of them answers. When the path switched off is not the one the session runs on, nothing happens to the session. | The person switched the path off to stop using it. |
-| **Connect at start** is on for one hub at a time, and the core refuses a second with `overlay_auto_connect_other {hub}`. A **Save** that leaves no path on is refused `path_last`. | The machine is on one hub's network at a time, so two hubs asking for it at start would race for it. |
-| The paths switched off and **Connect at start** are kept with the binding, and a hub left takes them with it. | They are this client's choices for that hub. |
-| **Connect** applied at **Save** shows its progress on the row's virtual network line, never in the dialog. | The dialog closes at **Save**, and the line is where the network's state is read. |
+| **Use at start** is on for one hub at a time, and the core refuses a second with `overlay_auto_connect_other {hub}`. A **Save** that leaves no path on is refused `path_last`. | The machine is on one hub's network at a time, so two hubs asking for it at start would race for it. |
+| The paths switched off and **Use at start** are kept with the binding, and a hub left takes them with it. | They are this client's choices for that hub. |
+| **Use** applied at **Save** shows its progress on the row's virtual network line, never in the dialog. | The dialog closes at **Save**, and the line is where the network's state is read. |
 | The picker does not change the engine of a network that is `on` or connecting. | Changing the engine under a running one is the switch that hangs. |
 
 ### Details
@@ -611,7 +649,7 @@ or account name.
 | --- | --- |
 | The page draws the charts from `test` and grades the uses by the table above; the three clients grade alike. | A grade is a reading of the numbers, and two clients reading one test differently would contradict each other. |
 | One test runs per hub at a time, and the hub serves one `bench` stream at a time; a second gets `bench_busy` on the hub's error line. The paths after it are not run, and the last finished test stays. | A second test at once halves what each measures. |
-| The core runs the paths one after another in the rank order of "A network change starts a round", each through its transport's `path_test`, which measures every figure ([transport.md](transport.md), "The performance test, in the transport"). A path whose virtual network is not `on` is `overlay_off` and is not dialled. | One path at a time leaves each path the line to itself, and one transport measures for the three clients. |
+| The core runs the paths one after another in the rank order of "A network change starts a round", each through its transport's `path_test`, which measures every figure ([transport.md](transport.md), "The performance test, in the transport"). | One path at a time leaves each path the line to itself, and one transport measures for the three clients. |
 | A hub whose `welcome` named `protocol` 4 gets the live path's test: the path the channel is on, its `handshake_ms` from the last round and its `idle` step on the live session, with no download, no upload and no other path. | A hub of 0.6 reads no probe and serves no `bench` ([transport.md](transport.md), "A client of 5 and a hub of 4"). |
 | A test of a hub that is not `connected` dials each path's candidates and closes each connection at its handshake, before any `hello`. | A hub out of reach is asked nothing but whether each path reaches it. |
 | A test survives a page switch and the Details page's closing; it ends with the hub's leaving or the client's quitting. | The test runs in the core, and the page is a view of it. |
@@ -1272,7 +1310,7 @@ follow the window's pages, with the program itself and `ssh` above them:
 | `hub leave <hub> [--yes]` | leaves a hub, as **Leave** does, after a `[y/N]` question that `--yes` answers | 0, 1 for a refusal |
 | `hub open <hub>` | opens the hub's panel in the browser, as **Panel** does | 0, 1 for a refusal |
 | `hub show <hub>` | prints the hub's **Details**: its connection, the live session's path, round trip, length and bytes, today's usage by feature, each path's address and result in the last round, and the last test's summary | 0, 1 for a hub that matches nothing |
-| `hub set <hub> [--path <path>=on\|off] [--auto-connect on\|off]` | changes the switches of the hub's **Configure** but **Connect**: the paths a round dials and **Connect at start**; `--path` repeats | 0, 1 for a refusal |
+| `hub set <hub> [--path <path>=on\|off] [--auto-connect on\|off]` | changes the switches of the hub's **Configure** but **Use**: the paths a round dials and **Use at start**; `--path` repeats | 0, 1 for a refusal |
 | `hub test <hub> [--traffic 1\|10\|100] [--export <file>]` | runs the performance test, as **Start test** does, prints the summary table once it ends, and with `--export` writes the report to the file | 0, 1 for a refusal |
 | `update check` | reads the release sites for a newer client, as **Check for updates** does, and prints this client's version and the newer one | 0, 1 for a refusal |
 | `update install [--yes]` | downloads the newer client and hands it to the system's installer, as **Update** does, after a `[y/N]` question that `--yes` answers | 0, 1 for a refusal |
@@ -1415,7 +1453,7 @@ the release's unsigned `.ipa` with their own Apple ID
 | --- | --- | --- |
 | pages in the bar | **Hubs**, **Apps**, **Files**, **Terminals**, **Remote desktops** and **Settings**, in that order | the same |
 | join | scan the QR, or paste the link | the same |
-| virtual network | the line under the hub's body, with its picker and **Connect** in **Configure**; the app runs NetBird or EasyTier | no line and no virtual network part in **Configure**; the app runs no engine, and a person who wants a virtual network on the iPhone joins it with that network's own app |
+| virtual network | the line under the hub's body, with its picker and **Use** in **Configure**; the app runs NetBird or EasyTier; no `is_running_here` | no line and no virtual network part in **Configure**; the app runs no engine, and a person who wants a virtual network on the iPhone joins it with that network's own app |
 | the Settings page | the **Update** card under About | no **Update** card |
 | an app's web entry and the hub's panel | the system browser, at the entry's forward | the in-app browser, at the entry's forward inside the app ("The in-app browser") |
 | an app's port entries | forwarded at their local ports in the foreground service | forwarded at their local ports while the app is in front, and closed with every other forward when it leaves the screen ("In the background") |

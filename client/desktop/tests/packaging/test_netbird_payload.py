@@ -5,9 +5,10 @@ other packaging tests do. Pinned here: the payload takes the part while the
 tree holds it; NetBird's binary is pinned for every system and machine and
 lands where the runtime looks; a tarball without it is refused; its daemon
 is a unit on Linux, a service on Windows and a LaunchDaemon on macOS, each
-running the carried binary on the client's own state; the Linux packages
-take it off its network before they go and conflict with the netbird
-package; its licence and version travel with every package.
+running the carried binary on the client's own state and its own daemon
+address, and none started by the package; the Linux packages take it off its
+network before they go and conflict with the netbird package; its licence
+and version travel with every package.
 """
 
 import plistlib
@@ -23,6 +24,7 @@ from neutrino_client.constants import CLIENT_INSTALL_PREFIX_LINUX
 from neutrino_client.netbird.constants import (
     CLIENT_NETBIRD_CONFIG_PATH_LINUX,
     CLIENT_NETBIRD_SERVICE_LINUX,
+    CLIENT_NETBIRD_SOCKET_PATH_LINUX,
     NETBIRD_BUNDLED_PATHS,
 )
 from tests.packaging.test_bundled import (
@@ -105,8 +107,11 @@ def test_the_linux_unit_runs_the_carried_binary_on_its_own_state(deb):
     assert (
         f"ExecStart={CLIENT_INSTALL_PREFIX_LINUX}/"
         f"{NETBIRD_BUNDLED_PATHS['linux']['netbird']} service run "
-        f"--config {CLIENT_NETBIRD_CONFIG_PATH_LINUX}"
+        f"--config {CLIENT_NETBIRD_CONFIG_PATH_LINUX} "
+        f"--daemon-addr unix://{CLIENT_NETBIRD_SOCKET_PATH_LINUX} "
     ) in unit
+    assert "ExecStartPre=/bin/mkdir -p /run/neutrino/client\n" in unit
+    assert "Restart=on-failure\n" in unit
 
 
 def test_the_linux_packages_take_it_off_its_network_and_conflict(deb, spec):
@@ -114,7 +119,10 @@ def test_the_linux_packages_take_it_off_its_network_and_conflict(deb, spec):
     on_remove = prerm.split('if [ "$1" = remove ]; then')[1]
     files = spec.split("%files")[1].split("%pre")[0]
 
-    assert "/opt/neutrino/client/netbird/netbird down" in on_remove
+    assert (
+        "/opt/neutrino/client/netbird/netbird down"
+        " --daemon-addr unix:///run/neutrino/client/netbird.sock"
+    ) in on_remove
     assert "Conflicts: netbird\n" in (deb / "DEBIAN/control").read_text()
     assert "Conflicts:      netbird" in spec
     assert f"/usr/lib/systemd/system/{CLIENT_NETBIRD_SERVICE_LINUX}" in files
@@ -131,6 +139,7 @@ def test_the_windows_service_runs_the_binary_on_its_own_state(source):
     assert services(source)["NeutrinoClientNetbird"].get("Arguments") == (
         "service run --config "
         '"[CommonAppDataFolder]Neutrino\\client\\state\\netbird\\config.json"'
+        " --daemon-addr tcp://127.0.0.1:41733"
         ' --log-file "[CommonAppDataFolder]Neutrino\\client\\log\\netbird.log"'
     )
     assert services(source)["NeutrinoClientNetbird"].get("Account") == "LocalSystem"
@@ -142,10 +151,9 @@ def test_the_windows_service_runs_the_binary_on_its_own_state(source):
     assert components["NetbirdDataFolder"].get("Directory") == "NETBIRDDATAFOLDER"
 
 
-def test_the_netbird_service_stop_is_waited_for_and_its_start_is_not(source):
+def test_the_netbird_service_stop_is_waited_for_and_none_starts_it(source):
     """netbird.exe must be free before the files are written, or the upgrade
-    owes a restart; a start that fails because another NetBird holds the
-    machine must not fail the install."""
+    owes a restart; the EasyTier daemon starts it while NetBird is in use."""
     root = xml.etree.ElementTree.fromstring(source)
     controls = {
         element.get("Id"): element
@@ -153,33 +161,33 @@ def test_the_netbird_service_stop_is_waited_for_and_its_start_is_not(source):
         if element.get("Name") == "NeutrinoClientNetbird"
     }
 
-    assert set(controls) == {"NetbirdServiceStop", "NetbirdServiceStart"}
-    stop, start = controls["NetbirdServiceStop"], controls["NetbirdServiceStart"]
+    assert set(controls) == {"NetbirdServiceStop"}
+    stop = controls["NetbirdServiceStop"]
     assert (stop.get("Stop"), stop.get("Remove"), stop.get("Wait")) == (
         "both",
         "uninstall",
         "yes",
     )
     assert stop.get("Start") is None
-    assert (start.get("Start"), start.get("Wait")) == ("install", "no")
-    assert start.get("Stop") is None and start.get("Remove") is None
+    assert services(source)["NeutrinoClientNetbird"].get("Start") == "demand"
 
 
-def test_the_macos_daemon_runs_unless_another_holds_the_socket(tmp_path):
+def test_the_macos_daemon_runs_on_its_own_socket_and_not_at_load(tmp_path):
     build_client_macos.write_daemons(tmp_path)
     plist = tmp_path / "Library/LaunchDaemons/com.neutrino.client.netbird.plist"
     job = plistlib.loads(plist.read_bytes())
     shell, flag, command = job["ProgramArguments"]
 
     assert (shell, flag) == ("/bin/sh", "-c")
-    assert command.startswith("[ -S /var/run/netbird.sock ] && exit 0; ")
+    assert command.startswith("mkdir -p /var/run/neutrino/client; ")
     assert (
         "exec '/Applications/Neutrino Client.app/Contents/Resources/netbird/netbird'"
         " service run --config"
         " '/Library/Application Support/Neutrino/client/state/netbird/config.json'"
+        " --daemon-addr unix:///var/run/neutrino/client/netbird.sock"
         " --log-file console"
     ) in command
-    assert job["RunAtLoad"] is True
+    assert job["RunAtLoad"] is False
     assert job["KeepAlive"] == {"SuccessfulExit": False}
     assert job["StandardOutPath"] == "/Library/Logs/Neutrino/client/netbird.log"
     assert "com.neutrino.client.netbird" in build_client_macos.PREINSTALL

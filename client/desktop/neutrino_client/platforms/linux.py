@@ -53,6 +53,10 @@ from neutrino_client.platforms.base import (
     ip_json_networks,
     run_quietly,
 )
+from neutrino_client.netbird.constants import (
+    CLIENT_NETBIRD_SERVICE_LINUX,
+    CLIENT_NETBIRD_SOCKET_PATH_LINUX,
+)
 from neutrino_client.platforms.posix_terminal import PosixRawTerminal
 
 CIFS_HELPER = "mount.cifs"
@@ -473,6 +477,24 @@ class LinuxPlatform(ClientPlatform):
     def easytier_daemon_address(self) -> str:
         """``/run/neutrino/client/easytier.sock``."""
         return CLIENT_EASYTIER_SOCKET_PATH_LINUX
+
+    def netbird_daemon_address(self) -> str:
+        """``unix:///run/neutrino/client/netbird.sock``."""
+        return "unix://" + CLIENT_NETBIRD_SOCKET_PATH_LINUX
+
+    def netbird_service_commands(self, is_on: bool) -> list:
+        """``systemctl start``, or ``systemctl disable --now``, without waiting."""
+        if is_on:
+            return [["systemctl", "start", "--no-block", CLIENT_NETBIRD_SERVICE_LINUX]]
+        return [
+            [
+                "systemctl",
+                "disable",
+                "--now",
+                "--no-block",
+                CLIENT_NETBIRD_SERVICE_LINUX,
+            ]
+        ]
 
     def easytier_state_dir(self) -> str:
         """``/var/lib/neutrino/client/easytier``."""

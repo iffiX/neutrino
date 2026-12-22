@@ -3,18 +3,30 @@
 Besides joining, leaving and asking where this machine stands, the driver
 says what a NetBird overlay object means for the virtual network line: the
 membership it belongs to, the network it names, and where the hub is on it.
+
+Every call names the client's own daemon with ``--daemon-addr``, and a join
+takes the client's own WireGuard interface and port, so the hub's NetBird or
+a person's own on the same machine is never touched. The daemon's service
+runs only while NetBird is in use: a join asks the client's EasyTier daemon
+to start it first, and a leave to stop it after.
 """
 
 import json
 import subprocess
+import time
 import urllib.parse
 
 from neutrino_client.constants import (
     CLIENT_OVERLAY_JOIN_TIMEOUT_S,
     CLIENT_OVERLAY_STATUS_TIMEOUT_S,
 )
+from neutrino_client.control.easytier_socket import ask_easytier_daemon
 from neutrino_client.exceptions import OverlayControlError
 from neutrino_client.netbird.constants import (
+    CLIENT_NETBIRD_INTERFACE_NAMES,
+    CLIENT_NETBIRD_START_POLL_S,
+    CLIENT_NETBIRD_START_WAIT_S,
+    CLIENT_NETBIRD_WIREGUARD_PORT,
     NETBIRD_DAEMON_DOWN_MARKS,
     NETBIRD_DEFAULT_MANAGEMENT_URL,
     NETBIRD_NETWORK,
@@ -47,6 +59,12 @@ def _detail(result) -> str:
     return (result.stderr or result.stdout or "").strip()[-200:]
 
 
+def _is_daemon_down(result) -> bool:
+    """Whether a finished CLI found no daemon answering."""
+    words = (result.stdout or "") + (result.stderr or "")
+    return any(mark in words.lower() for mark in NETBIRD_DAEMON_DOWN_MARKS)
+
+
 def _address(value) -> str:
     """An address without its prefix length."""
     return str(value or "").split("/", 1)[0]
@@ -75,12 +93,18 @@ class OverlayNetbirdDriver:
 
     provider = NETBIRD_PROVIDER
 
-    def __init__(self, *, platform):
+    def __init__(self, *, platform, ask=None, sleep=None):
         """
         Args:
-            platform: The machine's platform, which runs the carried CLI.
+            platform: The machine's platform, which runs the carried CLI
+                and names the daemons' addresses.
+            ask: ``ask(address, request)`` returns the EasyTier daemon's
+                answer; None asks over the real socket.
+            sleep: Waits a number of seconds; None uses ``time.sleep``.
         """
         self._platform = platform
+        self._ask = ask if ask is not None else ask_easytier_daemon
+        self._sleep = sleep if sleep is not None else time.sleep
 
     @staticmethod
     def key(material: dict) -> str:
@@ -149,8 +173,7 @@ class OverlayNetbirdDriver:
                 ``overlay_daemon_down`` when no daemon answers.
         """
         result = self._netbird(["status", "--json"], CLIENT_OVERLAY_STATUS_TIMEOUT_S)
-        words = (result.stdout or "") + (result.stderr or "")
-        if any(mark in words.lower() for mark in NETBIRD_DAEMON_DOWN_MARKS):
+        if _is_daemon_down(result):
             raise OverlayControlError("overlay_daemon_down")
         try:
             status = json.loads(result.stdout or "")
@@ -194,9 +217,11 @@ class OverlayNetbirdDriver:
         Raises:
             OverlayControlError: ``overlay_other_network`` while the daemon
                 is connected to another management server, which is left
-                alone; ``overlay_join_failed`` with NetBird's words.
+                alone; ``overlay_join_failed`` with NetBird's words;
+                ``overlay_daemon_down`` when its service does not start.
         """
-        if self.status(material)["is_other_network"]:
+        self._service("netbird_on")
+        if self._started_status(material)["is_other_network"]:
             raise OverlayControlError(
                 "overlay_other_network", {"network": self.network(material)}
             )
@@ -208,6 +233,10 @@ class OverlayNetbirdDriver:
                 "--management-url",
                 netbird_management_key(material.get("management_url", "")),
                 "--disable-dns",
+                "--interface-name",
+                CLIENT_NETBIRD_INTERFACE_NAMES.get(self._platform.os_name, "wt0"),
+                "--wireguard-port",
+                str(CLIENT_NETBIRD_WIREGUARD_PORT),
             ],
             CLIENT_OVERLAY_JOIN_TIMEOUT_S,
         )
@@ -217,30 +246,79 @@ class OverlayNetbirdDriver:
             )
 
     def leave(self, material: dict) -> None:
-        """Bring the daemon down.
+        """Bring the daemon down, then have its service stopped.
+
+        A daemon that does not answer is already down.
 
         Args:
             material: The hub's overlay object.
 
         Raises:
             OverlayControlError: ``overlay_leave_failed`` with NetBird's
-                words.
+                words; the EasyTier daemon's refusal of the stop.
         """
-        result = self._netbird(["down"], CLIENT_OVERLAY_JOIN_TIMEOUT_S)
-        if result.returncode != 0:
+        try:
+            result = self._netbird(["down"], CLIENT_OVERLAY_JOIN_TIMEOUT_S)
+        except OverlayControlError as error:
+            if error.code != "overlay_daemon_down":
+                raise
+        else:
+            if result.returncode != 0 and not _is_daemon_down(result):
+                raise OverlayControlError(
+                    "overlay_leave_failed", {"detail": _detail(result)}
+                )
+        self._service("netbird_off")
+
+    def _started_status(self, material: dict) -> dict:
+        """The status once the daemon just started answers.
+
+        Raises:
+            OverlayControlError: ``overlay_daemon_down`` when it does not
+                answer within its wait.
+        """
+        waited = 0.0
+        while True:
+            try:
+                return self.status(material)
+            except OverlayControlError as error:
+                if (
+                    error.code != "overlay_daemon_down"
+                    or waited >= CLIENT_NETBIRD_START_WAIT_S
+                ):
+                    raise
+            self._sleep(CLIENT_NETBIRD_START_POLL_S)
+            waited += CLIENT_NETBIRD_START_POLL_S
+
+    def _service(self, verb: str) -> None:
+        """Ask the EasyTier daemon to start or stop the NetBird service.
+
+        Raises:
+            OverlayControlError: Its refusal, or ``overlay_daemon_down``
+                when it does not answer.
+        """
+        try:
+            answer = self._ask(self._platform.easytier_daemon_address(), {"verb": verb})
+        except (OSError, ValueError) as error:
             raise OverlayControlError(
-                "overlay_leave_failed", {"detail": _detail(result)}
+                "overlay_daemon_down", {"detail": str(error)[:200]}
             )
+        code = answer.get("code")
+        if isinstance(code, str) and code:
+            params = answer.get("params")
+            raise OverlayControlError(code, params if isinstance(params, dict) else {})
 
     def _netbird(self, args: list, timeout_s: float):
-        """Run the carried ``netbird`` as this person.
+        """Run the carried ``netbird`` as this person, against the client's daemon.
 
         Raises:
             OverlayControlError: ``bundle_missing``, or
                 ``overlay_daemon_down`` when it cannot run or times out.
         """
+        address = ["--daemon-addr", self._platform.netbird_daemon_address()]
         try:
-            return self._platform.run_overlay("netbird", args, timeout_s)
+            return self._platform.run_overlay(
+                "netbird", list(args) + address, timeout_s
+            )
         except (OSError, subprocess.SubprocessError) as error:
             if isinstance(error, OverlayControlError):
                 raise

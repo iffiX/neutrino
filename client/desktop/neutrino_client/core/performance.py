@@ -140,8 +140,7 @@ class HubPathTest:
 
         Args:
             plan: ``{binding, traffic_mb, is_reach_only, is_live, hello,
-                paths: [{path, candidates, result}]}``: ``result`` set for a
-                path that is not dialled, ``overlay_off``.
+                paths: [{path, candidates}]}``.
 
         Returns:
             True when the test started; False while one runs.
@@ -198,45 +197,36 @@ class HubPathTest:
                 self._run["current"] = index
                 self._run["steps"][index]["stage"] = STAGES[0]
             self._on_change()
-            if item.get("result"):
-                row = {
-                    "path": item["path"],
-                    "result": item["result"],
-                    "handshake_ms": None,
+            fields = {
+                "binding": plan["binding"],
+                "candidates": item["candidates"],
+                "down_bytes": down_bytes,
+                "up_bytes": down_bytes,
+            }
+            if plan["is_live"]:
+                fields["is_live"] = True
+            elif not plan["is_reach_only"]:
+                fields["hello"] = plan["hello"]
+            try:
+                answer = self._command("path_test", fields, CLIENT_TEST_PATH_TIMEOUT_S)
+            except GatewayUnreachable as error:
+                answer = {
+                    "result": "no_answer",
+                    "code": "transport_unavailable",
+                    "params": {"detail": str(error)},
                 }
-            else:
-                fields = {
-                    "binding": plan["binding"],
-                    "candidates": item["candidates"],
-                    "down_bytes": down_bytes,
-                    "up_bytes": down_bytes,
-                }
-                if plan["is_live"]:
-                    fields["is_live"] = True
-                elif not plan["is_reach_only"]:
-                    fields["hello"] = plan["hello"]
-                try:
-                    answer = self._command(
-                        "path_test", fields, CLIENT_TEST_PATH_TIMEOUT_S
-                    )
-                except GatewayUnreachable as error:
-                    answer = {
-                        "result": "no_answer",
-                        "code": "transport_unavailable",
-                        "params": {"detail": str(error)},
+            if answer.get("code") == CODE_BENCH_BUSY:
+                self._log(
+                    f"test: the hub runs another test; {item['path']} not measured"
+                )
+                self._end_refused(
+                    {
+                        "code": CODE_BENCH_BUSY,
+                        "params": dict(answer.get("params") or {}),
                     }
-                if answer.get("code") == CODE_BENCH_BUSY:
-                    self._log(
-                        f"test: the hub runs another test; {item['path']} not measured"
-                    )
-                    self._end_refused(
-                        {
-                            "code": CODE_BENCH_BUSY,
-                            "params": dict(answer.get("params") or {}),
-                        }
-                    )
-                    return
-                row = path_row(item["path"], answer)
+                )
+                return
+            row = path_row(item["path"], answer)
             self._log(f"test: {item['path']} {row['result']}")
             rows.append(row)
             with self._lock:

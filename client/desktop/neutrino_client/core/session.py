@@ -1205,15 +1205,11 @@ class ClientHubSession:
     def path_rows(self) -> list:
         """One row per path the hub has, in rank order, as ``paths[]`` holds it."""
         paths_off = self._details.paths_off()
-        with self._lock:
-            overlay_provider = self._overlay_provider if self._overlay_host else ""
         rows = []
         for base in self._path_bases():
             path = base["path"]
             if path in paths_off:
                 result = {"result": "switched_off", "handshake_ms": None}
-            elif path in CLIENT_OVERLAY_PATHS and path != overlay_provider:
-                result = {"result": "overlay_off", "handshake_ms": None}
             else:
                 result = self._details.result_of(path)
             rows.append(
@@ -1230,7 +1226,7 @@ class ClientHubSession:
         return rows
 
     def configure(self, paths: dict, is_auto_connect: bool) -> dict:
-        """Take Configure's Save of the path switches and Connect at start.
+        """Take Configure's Save of the path switches and Use at start.
 
         A change of the paths gives the transport the candidates again. A
         round starts at once while no session is live, when a path was
@@ -1294,13 +1290,14 @@ class ClientHubSession:
             for row in self.path_rows():
                 if row["path"] in paths_off:
                     continue
-                item = {
-                    "path": row["path"],
-                    "candidates": [c for c in candidates if c["path"] == row["path"]],
-                }
-                if row["result"] == "overlay_off":
-                    item["result"] = "overlay_off"
-                plan_paths.append(item)
+                plan_paths.append(
+                    {
+                        "path": row["path"],
+                        "candidates": [
+                            c for c in candidates if c["path"] == row["path"]
+                        ],
+                    }
+                )
         hello = dict(self._hello(), protocol=PROTOCOL, is_probe=True)
         return self._test.start(
             {
@@ -1887,17 +1884,10 @@ class ClientHubSession:
 
         Returns:
             ``[{address, path}]``: :meth:`_all_candidates` less the paths
-            switched off in Configure and the virtual networks that are off.
+            switched off in Configure.
         """
         paths_off = self._details.paths_off()
-        with self._lock:
-            overlay_provider = self._overlay_provider if self._overlay_host else ""
-        return [
-            c
-            for c in self._all_candidates()
-            if c["path"] not in paths_off
-            and (c["path"] not in CLIENT_OVERLAY_PATHS or c["path"] == overlay_provider)
-        ]
+        return [c for c in self._all_candidates() if c["path"] not in paths_off]
 
     def _read_usage(self, now: float) -> None:
         """Count the transport's bytes since the last read, and keep them."""

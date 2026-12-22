@@ -36,6 +36,7 @@ from neutrino_client.constants import (
     CLIENT_OVERLAY_LOGIN_TIMEOUT_S,
     CLIENT_OVERLAY_POLL_INTERVAL_S,
     CLIENT_OVERLAY_STATUS_TIMEOUT_S,
+    CLIENT_OVERLAY_TITLES,
 )
 from neutrino_client.control.easytier_socket import ask_easytier_daemon
 from neutrino_client.core.easytier_daemon import console_digest
@@ -162,8 +163,27 @@ def overlay_hub_host(material: dict, urls: list, network: str = "") -> str:
     return engine.hub_name(material) if engine is not None else ""
 
 
+def is_held_here(host: str, networks: list) -> bool:
+    """Whether an address sits in one of this machine's networks.
+
+    Args:
+        host: The hub's address on a virtual network.
+        networks: This machine's networks, each ``a.b.c.d/n`` or an IPv6
+            prefix, as its own addresses and their prefixes give them.
+
+    Returns:
+        True when ``host`` is an IP address inside one of them.
+    """
+    return any(_is_inside(host, network) for network in networks)
+
+
 def _nobody(*_args) -> None:
     """Nobody listening."""
+
+
+def _no_networks() -> list:
+    """No network of this machine is known."""
+    return []
 
 
 def _detail(result) -> str:
@@ -464,6 +484,11 @@ class OverlayMemberships:
     engine whether it still stands, a change of the engine's peers between
     two polls names the hub's route again as a network change, and a
     network the hub stops naming is left with ``overlay_withdrawn``.
+
+    Each poll also reads this machine's networks: a hub's network that holds
+    the hub's address on an engine is running here, unless the client's own
+    engine runs it or was last left on with it. Such an engine is not
+    connected to by this side.
     """
 
     def __init__(
@@ -479,6 +504,7 @@ class OverlayMemberships:
         drivers=None,
         start_thread=None,
         clock=None,
+        local_networks=None,
         login_timeout_s: float = CLIENT_OVERLAY_LOGIN_TIMEOUT_S,
         poll_s: float = CLIENT_OVERLAY_CONNECT_POLL_S,
     ):
@@ -505,6 +531,8 @@ class OverlayMemberships:
             start_thread: ``start_thread(target)`` runs a step; None uses a
                 daemon thread. Tests pass one that runs inline.
             clock: Returns the monotonic time; None uses ``time.monotonic``.
+            local_networks: Returns this machine's networks, as
+                ``a.b.c.d/n`` or IPv6 prefixes; None knows none.
             login_timeout_s: How long the ``login`` stage may take; a
                 console that registered this machine and assigned no
                 network yet waits with no limit.
@@ -521,6 +549,9 @@ class OverlayMemberships:
             start_thread if start_thread is not None else _start_daemon_thread
         )
         self._clock = clock if clock is not None else time.monotonic
+        self._local_networks = (
+            local_networks if local_networks is not None else _no_networks
+        )
         self._login_timeout_s = login_timeout_s
         self._poll_s = poll_s
         self._drivers = (
@@ -547,6 +578,9 @@ class OverlayMemberships:
         # other peers at the last look, and ``count`` tells a step that was
         # overtaken apart.
         self._records: dict = {}
+        # The providers whose hub's address this machine's own networks hold
+        # at the last look, by hub id, the client's own engine's or not.
+        self._held_here: dict = {}
         self._news = MonotonicEvent()
         self._stop = threading.Event()
         self._thread: "threading.Thread | None" = None
@@ -565,7 +599,9 @@ class OverlayMemberships:
         Returns:
             ``{network, networks, state, stage, is_waiting, address,
             error}``: the provider chosen or in use, ``[{provider,
-            network}]`` for every network the hub names, ``off`` or ``on``,
+            network, is_running_here}]`` for every network the hub names,
+            the last whether an engine the client did not start already
+            holds that network here, ``off`` or ``on``,
             ``login`` while a connect runs and else empty, whether a console
             registered this machine and assigned it no network yet, this
             machine's address while on, and ``{code, params}`` of the last
@@ -575,11 +611,20 @@ class OverlayMemberships:
             record = dict(self._records.get(hub_id) or _off_record())
             materials = list(self._materials.get(hub_id) or [])
             chosen = self._chosen(hub_id)
+            running_here = {
+                item["provider"]
+                for item in materials
+                if self._is_running_here(hub_id, item["provider"])
+            }
         material = record["material"] or chosen
         return {
             "network": material["provider"] if material else "",
             "networks": [
-                {"provider": item["provider"], "network": overlay_network(item)}
+                {
+                    "provider": item["provider"],
+                    "network": overlay_network(item),
+                    "is_running_here": item["provider"] in running_here,
+                }
                 for item in materials
             ],
             "state": record["state"],
@@ -601,7 +646,8 @@ class OverlayMemberships:
 
         A press while the network is not off, or on a hub that names no
         network, is dropped and logged. While another hub's network is not
-        off, the line stays off with ``overlay_other_network``.
+        off, the line stays off with ``overlay_other_network``, and while
+        the chosen engine already runs here, with ``overlay_running_here``.
 
         Args:
             hub_id: The hub, by its id.
@@ -623,6 +669,14 @@ class OverlayMemberships:
                     "params": {"network": overlay_network(material)},
                 }
                 pick = (self._choices.get(hub_id) or {}).get("pick", "")
+            elif self._is_running_here(hub_id, material["provider"]):
+                is_other_busy = True
+                provider = material["provider"]
+                record["error"] = {
+                    "code": "overlay_running_here",
+                    "params": {"engine": CLIENT_OVERLAY_TITLES.get(provider, provider)},
+                }
+                pick = (self._choices.get(hub_id) or {}).get("pick", "")
             else:
                 record.update(
                     stage=OVERLAY_STAGE_LOGIN,
@@ -639,7 +693,7 @@ class OverlayMemberships:
             self._log(f"overlay: a connect of {hub_id} was dropped")
             return
         if is_other_busy:
-            self._log(f"overlay: {hub_id}: overlay_other_network")
+            self._log(f"overlay: {hub_id}: {record['error']['code']}")
             self._keep(hub_id, False, pick)
             self._on_change()
             return
@@ -753,7 +807,7 @@ class OverlayMemberships:
             self._is_keeping = False
 
     def resume(self) -> None:
-        """Connect once the hub whose Connect at start is on."""
+        """Connect once the hub whose Use at start is on."""
         self.refresh_bindings()
         with self._lock:
             hub_ids = [
@@ -803,9 +857,10 @@ class OverlayMemberships:
 
         A network whose engine names other peers than at the last look has
         its route named again, which the hub's session takes as a network
-        change.
+        change. This machine's networks are read again first.
         """
         self.refresh()
+        self.look_here()
         with self._lock:
             held = [
                 (hub_id, record["material"], record["count"])
@@ -838,6 +893,32 @@ class OverlayMemberships:
                 self._log(f"overlay: the peers on {overlay_network(material)} changed")
                 host = overlay_hub_host(material, urls, status.get("network", ""))
                 self._on_route(hub_id, host, material["provider"])
+
+    def look_here(self) -> None:
+        """Read which hubs' networks this machine's own addresses already sit in."""
+        networks = list(self._local_networks())
+        with self._lock:
+            hubs = [
+                (hub_id, list(materials), list(self._urls.get(hub_id) or []))
+                for hub_id, materials in self._materials.items()
+            ]
+        held = {
+            hub_id: {
+                material["provider"]
+                for material in materials
+                if is_held_here(overlay_hub_host(material, urls), networks)
+            }
+            for hub_id, materials, urls in hubs
+        }
+        with self._lock:
+            is_changed = held != self._held_here
+            self._held_here = held
+        if is_changed:
+            named = [
+                f"{hub_id} {sorted(each)}" for hub_id, each in held.items() if each
+            ]
+            self._log("overlay: networks held here: " + (", ".join(named) or "none"))
+            self._on_change()
 
     def release_hub(self, hub_id: str) -> int:
         """Let go of one hub's network: stopped unless another hub is on it.
@@ -878,6 +959,8 @@ class OverlayMemberships:
 
     def _poll_forever(self) -> None:
         try:
+            self.refresh_bindings()
+            self.look_here()
             self.resume()
         except Exception as error:  # noqa: BLE001 - the poll must survive
             self._log(f"overlay: could not connect at start: {error}")
@@ -1060,6 +1143,20 @@ class OverlayMemberships:
                 and overlay_key(record["material"]) == key
                 for other_id, record in self._records.items()
             )
+
+    def _is_running_here(self, hub_id: str, provider: str) -> bool:
+        """Whether an engine the client did not start holds a hub's network here; the lock is held."""
+        if provider not in self._held_here.get(hub_id, set()):
+            return False
+        for record in self._records.values():
+            material = record["material"]
+            if material is not None and material["provider"] == provider:
+                return False
+        for other_id, choice in self._choices.items():
+            chosen = self._chosen(other_id)
+            if choice.get("is_on") and chosen and chosen["provider"] == provider:
+                return False
+        return True
 
     def _chosen(self, hub_id: str) -> "dict | None":
         """The network the person chose for a hub, its first until they do; the lock is held."""

@@ -213,12 +213,19 @@ stop_residents() {
 }
 """
 
-# What every format runs once the files are in place: the daemons enabled and
-# restarted.
+# The unit the EasyTier daemon starts and stops while NetBird is in use, and
+# the daemon's own unit.
+NETBIRD_UNIT = netbird_payload.LINUX_UNIT
+DAEMON_UNITS = tuple(unit for unit in OVERLAY_UNITS if unit != NETBIRD_UNIT)
+
+# What every format runs once the files are in place: NetBird's unit stopped
+# and kept from starting at boot, and the EasyTier daemon enabled and
+# restarted, which starts NetBird again when it is in use.
 OVERLAY_UNITS_START = f"""if [ -d /run/systemd/system ]; then
     systemctl daemon-reload || true
-    systemctl enable {" ".join(OVERLAY_UNITS)} >/dev/null 2>&1 || true
-    for unit in {" ".join(OVERLAY_UNITS)}; do
+    systemctl disable --now {NETBIRD_UNIT} >/dev/null 2>&1 || true
+    systemctl enable {" ".join(DAEMON_UNITS)} >/dev/null 2>&1 || true
+    for unit in {" ".join(DAEMON_UNITS)}; do
         systemctl restart "$unit" >/dev/null 2>&1 || true
     done
 fi

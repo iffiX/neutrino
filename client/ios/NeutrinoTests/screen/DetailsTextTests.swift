@@ -71,7 +71,6 @@ final class DetailsTextTests: XCTestCase {
         XCTAssertEqual(DetailsText.resultTone(HubDetails.resultClosed), .ok)
         XCTAssertEqual(DetailsText.resultTone(HubDetails.resultNoAnswer), .bad)
         XCTAssertEqual(DetailsText.resultTone(HubDetails.resultRefused), .bad)
-        XCTAssertEqual(DetailsText.resultTone(HubDetails.resultOverlayOff), .wait)
         XCTAssertEqual(DetailsText.resultTone(HubDetails.resultSwitchedOff), .off)
         XCTAssertEqual(DetailsText.gradeTone(.usable), .wait)
         XCTAssertEqual(DetailsText.measure(.loaded(.infinity), limit: 3000, words: words), "loaded > 3000 ms")

@@ -125,8 +125,9 @@ CLIENT_CODE_WORDS = {
         "overlay_engine_stopped": "the virtual network stopped",
         "overlay_withdrawn": "the hub no longer offers {network}",
         "overlay_auto_connect_other": (
-            "{hub} already connects to its virtual network at start"
+            "{hub} already uses its virtual network at start"
         ),
+        "overlay_running_here": "{engine} already runs on this machine",
         "bench_busy": "the hub is already running a test; try again when it ends",
         "path_last": "at least one path stays on",
         "test_missing": "this hub has no finished test yet",
@@ -354,7 +355,8 @@ CLIENT_CODE_WORDS = {
         "overlay_hub_unreachable": "中枢没有及时经虚拟网应答",
         "overlay_engine_stopped": "虚拟网停了",
         "overlay_withdrawn": "中枢不再提供 {network}",
-        "overlay_auto_connect_other": "{hub} 已在启动时自动连接它的虚拟网",
+        "overlay_auto_connect_other": "{hub} 已在启动时自动使用它的虚拟网",
+        "overlay_running_here": "本机已在运行 {engine}",
         "bench_busy": "中枢正在跑另一个测试，等它结束再试",
         "path_last": "至少要留一条通路开着",
         "test_missing": "这个中枢还没有做完的测试",

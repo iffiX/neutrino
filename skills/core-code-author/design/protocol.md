@@ -439,7 +439,7 @@ walk theirs. A new code and its wording are one change.
 | Code | `params` | Where |
 | --- | --- | --- |
 | `bench_busy` | `{retry_after_s}` | a `bench` stream's refusing `close`, another `bench` running on the hub ("The kinds"); the client's test writes it on the hub's error line ([client.md](client.md), "The performance test") |
-| `overlay_auto_connect_other` | `{hub}` | a client's own: **Connect at start** asked for a hub while another hub, `hub`, has it on ([client.md](client.md), "Configure") |
+| `overlay_auto_connect_other` | `{hub}` | a client's own: **Use at start** asked for a hub while another hub, `hub`, has it on ([client.md](client.md), "Configure") |
 | `update_not_packaged` | none | a client's own, `client_update.last_error`: a checkout, or a build with no release sites, checked for an update ([client.md](client.md), "The Settings page") |
 | `update_no_package` | `{os, arch}` | a client's own: the newest release holds no client package for this system and architecture |
 | `update_declined` | none | a client's own: the administrator's consent to the update was refused |

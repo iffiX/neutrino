@@ -1208,7 +1208,7 @@ export class DemoClientCore {
         !this.isOverlayUp(hubId, base.path)
       ) {
         record.results.set(base.path, {
-          result: "overlay_off",
+          result: "no_answer",
           handshake_ms: null,
         });
       } else if (base.failure !== "") {
@@ -1267,7 +1267,7 @@ export class DemoClientCore {
       is_reach_only: false,
       paths: this.pathsOf(DEMO_HUB_ID).map((base) =>
         base.path === "easytier"
-          ? { path: base.path, result: "overlay_off", handshake_ms: null }
+          ? { path: base.path, result: "no_answer", handshake_ms: null }
           : {
               path: base.path,
               result: "closed",
@@ -1412,7 +1412,7 @@ export class DemoClientCore {
     }
     const failure =
       OVERLAY_PATHS.has(base.path) && !this.isOverlayUp(hubId, base.path)
-        ? "overlay_off"
+        ? "no_answer"
         : base.failure;
     const length = run.is_reach_only ? TEST_REACH_PATH_MS : TEST_PATH_MS;
     step.progress = Math.min(1, step.progress + TEST_TICK_MS / length);

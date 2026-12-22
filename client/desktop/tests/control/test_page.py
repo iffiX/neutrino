@@ -113,7 +113,8 @@ CLIENT_MD_WORDS = {
     "ui.action.retry_in": "retrying in {s} s",
     "ui.state.replaced": "Replaced by another client",
     "ui.state.disabled": "Disabled by the hub",
-    "ui.overlay.off": "Not connected",
+    "ui.overlay.off": "Not in use",
+    "ui.overlay.connecting": "Connecting",
     "ui.overlay.on": "Connected · {address}",
     "ui.job.refreshing": "Refreshing…",
     "ui.job.connecting": "Connecting…",
@@ -1789,6 +1790,8 @@ def run_hub_row(hub: dict) -> dict:
             "const wordError = (error) => error.code;",
             "const overlayLine = () => 'network line';",
             "const overlayStage = () => '';",
+            body_of("chosenEngine"),
+            body_of("isRunningHere"),
             "const panelButton = () => ({name: 'panel'});",
             "const detailsButton = () => ({name: 'details'});",
             "const configButton = () => ({name: 'configure'});",
@@ -2017,6 +2020,24 @@ def test_a_hub_that_publishes_a_network_draws_its_line_and_no_button():
     assert row["actions"] == ["details", "configure", "leave"]
 
 
+def test_a_hub_whose_chosen_engine_runs_here_draws_no_network_line():
+    networks = [
+        {"provider": "netbird", "is_running_here": True},
+        {"provider": "easytier", "is_running_here": False},
+    ]
+
+    hidden = run_hub_row(dict(HUB_ROW, overlay={"networks": networks, "state": "off"}))
+    shown = run_hub_row(
+        dict(
+            HUB_ROW,
+            overlay={"network": "easytier", "networks": networks, "state": "off"},
+        )
+    )
+
+    assert hidden["extras"] == []
+    assert shown["extras"] == ["network line"]
+
+
 def test_a_hub_that_allows_the_panel_offers_it_after_configure():
     row = run_hub_row(dict(HUB_ROW, is_panel_allowed=True, overlay={"networks": []}))
 
@@ -2083,6 +2104,8 @@ def run_hub_dialog(hubs: list, index: int) -> list:
             "const hubKey = (hub) => hub.hub_id;",
             "const hubName = (hub) => hub.hub_name;",
             body_of("chosenEngine"),
+            body_of("isRunningHere"),
+            "const engineTitle = (provider) => provider;",
             body_of("savedHubConfig"),
             body_of("isNetworkInUse"),
             body_of("overlayReason"),
@@ -2126,9 +2149,9 @@ def network_hub(hub_id: str, state: str, job: str = "", **overlay) -> dict:
 def test_connect_on_another_hub_is_disabled_while_one_network_is_not_off(state, job):
     hubs = [network_hub("h1", state, job), network_hub("h2", "off")]
 
-    assert run_hub_dialog(hubs, 0)[1] == ["Connect", True, False, ""]
+    assert run_hub_dialog(hubs, 0)[1] == ["Use", True, False, ""]
     assert run_hub_dialog(hubs, 1)[1] == [
-        "Connect",
+        "Use",
         False,
         True,
         EN_WORDS["code.overlay_other_network"].replace("{network}", "h2-net"),
@@ -2139,8 +2162,8 @@ def test_connect_is_enabled_on_every_hub_while_every_network_is_off():
     hubs = [network_hub("h1", "off"), network_hub("h2", "off")]
 
     assert [run_hub_dialog(hubs, index)[1] for index in (0, 1)] == [
-        ["Connect", False, False, ""],
-        ["Connect", False, False, ""],
+        ["Use", False, False, ""],
+        ["Use", False, False, ""],
     ]
 
 
@@ -2154,13 +2177,53 @@ def test_the_last_path_on_and_connect_at_start_held_elsewhere_say_why():
 
     assert lines[0] == ["LAN", True, True, EN_WORDS["ui.reason.last_path"]]
     assert lines[2] == [
-        "Connect at start",
+        "Use at start",
         False,
         True,
         EN_WORDS["ui.reason.auto_connect_other"].replace("{hub}", "h1"),
     ]
-    assert run_hub_dialog(hubs, 0)[2] == ["Connect at start", True, False, ""]
+    assert run_hub_dialog(hubs, 0)[2] == ["Use at start", True, False, ""]
     assert EN_WORDS["code.overlay_auto_connect_other"]
+
+
+def test_an_engine_running_here_disables_use_with_its_reason():
+    hubs = [
+        network_hub(
+            "h1",
+            "off",
+            networks=[
+                {"provider": "easytier", "network": "h1-net", "is_running_here": True},
+                {"provider": "netbird", "network": "nb", "is_running_here": False},
+            ],
+        )
+    ]
+
+    assert run_hub_dialog(hubs, 0)[1] == [
+        "Use",
+        False,
+        True,
+        EN_WORDS["ui.reason.overlay_running_here"].replace("{engine}", "easytier"),
+    ]
+
+
+def test_every_engine_running_here_leaves_configure_no_network_part():
+    hubs = [
+        network_hub(
+            "h1",
+            "off",
+            networks=[
+                {"provider": "easytier", "network": "h1-net", "is_running_here": True}
+            ],
+        )
+    ]
+
+    assert [line[0] for line in run_hub_dialog(hubs, 0)] == ["LAN"]
+
+
+def test_an_engine_running_here_is_greyed_in_the_picker():
+    chooser = body_of("enginePicker")
+    assert "is_disabled: !!network.is_running_here," in chooser
+    assert "row.disabled = !!option.is_disabled;" in body_of("picker")
 
 
 def test_the_join_button_shows_joining_and_a_refusal_under_the_input():
@@ -2184,16 +2247,38 @@ def test_a_notice_stands_above_the_hubs_with_a_close_button():
 
 def test_the_network_line_reads_on_or_off_and_a_step_is_its_job():
     line = body_of("overlayLine")
-    assert "const word = jobs.overlay_job ? t('ui.job.' + jobs.overlay_job)" in line
+    assert (
+        "const word = jobs.overlay_job === 'connecting' ? t('ui.overlay.connecting')"
+        in line
+    )
+    assert ": jobs.overlay_job ? t('ui.job.' + jobs.overlay_job)" in line
     assert "t('ui.overlay.' + state, { address: overlay.address || '' })" in line
     stage = body_of("overlayStage")
     assert "if (overlay.stage !== 'login') return '';" in stage
     assert "t('ui.reason.console_waiting')" in stage
-    for gone in ("stage_clock", "stage_since", "ui.stage.hub", "ui.overlay.connecting"):
+    for gone in ("stage_clock", "stage_since", "ui.stage.hub"):
         assert gone not in PAGE_JS
     for language in CLIENT_LANGUAGES:
         assert "ui.stage.hub" not in CATALOGS[language]
-        assert "ui.overlay.connecting" not in CATALOGS[language]
+    assert [
+        CATALOGS[language]["ui.overlay.connecting"] for language in ("en", "zh-CN")
+    ] == [
+        "Connecting",
+        "正在连接",
+    ]
+    assert [CATALOGS[language]["ui.overlay.off"] for language in ("en", "zh-CN")] == [
+        "Not in use",
+        "未使用",
+    ]
+    assert [
+        CATALOGS[language]["ui.network_connect"] for language in ("en", "zh-CN")
+    ] == [
+        "Use",
+        "使用",
+    ]
+    assert [
+        CATALOGS[language]["ui.config.auto_connect"] for language in ("en", "zh-CN")
+    ] == ["Use at start", "启动时自动使用"]
 
 
 def test_every_entry_is_one_row_with_its_provider_line():
@@ -2965,7 +3050,6 @@ PATH_RESULT_WORDS = {
     "closed": ("Handshake completed", "握手完成"),
     "no_answer": ("No answer in 10 s", "10 秒没有回应"),
     "refused": ("Refused", "拒绝连接"),
-    "overlay_off": ("Virtual network off", "虚拟网没连"),
     "switched_off": ("Switched off in Configure", "已在配置里关闭"),
 }
 

@@ -148,7 +148,7 @@ h1 { margin: 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
 'use strict';
 
 const PATH_ORDER = ['lan', 'direct', 'netbird', 'easytier', 'ssh_relay', 'sakurafrp', 'openfrp'];
-const PATH_RESULTS = ['won', 'closed', 'no_answer', 'refused', 'overlay_off', 'switched_off'];
+const PATH_RESULTS = ['won', 'closed', 'no_answer', 'refused', 'switched_off'];
 const USAGE_FEATURES = ['apps', 'desktops', 'files', 'ai', 'terminals', 'panel'];
 const FIT_TERMINAL_P95_MS = [100, 250];
 const FIT_WEB_P95_MS = [80, 200];
@@ -297,7 +297,6 @@ function marker(tone) {
 function resultTone(result) {
   if (result === 'won' || result === 'closed') return 'ok';
   if (result === 'no_answer' || result === 'refused') return 'bad';
-  if (result === 'overlay_off') return 'wait';
   return 'off';
 }
 

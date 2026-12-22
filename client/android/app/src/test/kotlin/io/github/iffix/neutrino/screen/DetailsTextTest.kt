@@ -98,7 +98,6 @@ class DetailsTextTest {
         assertEquals(DotTone.OK, detailsResultTone("closed"))
         assertEquals(DotTone.BAD, detailsResultTone("no_answer"))
         assertEquals(DotTone.BAD, detailsResultTone("refused"))
-        assertEquals(DotTone.WAIT, detailsResultTone("overlay_off"))
         assertEquals(DotTone.OFF, detailsResultTone("switched_off"))
     }
 }

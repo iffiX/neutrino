@@ -391,6 +391,7 @@ class ClientResident:
             on_route=self._overlay_route,
             keep_choice=self._overlay_keep,
             drivers=overlay_drivers,
+            local_networks=self.platform.local_networks,
         )
         # One session per binding, by binding id, in the order joined.
         self._sessions: dict = {}
@@ -567,7 +568,7 @@ class ClientResident:
         return rows
 
     def configure_hub(self, hub_id: str, paths: dict, is_auto_connect: bool) -> dict:
-        """Take a hub's Configure Save of its path switches and Connect at start.
+        """Take a hub's Configure Save of its path switches and Use at start.
 
         Args:
             hub_id: The hub, by its id or by its binding's id.
@@ -577,7 +578,7 @@ class ClientResident:
         Returns:
             Empty; ``unknown_hub``, ``path_last``, or
             ``overlay_auto_connect_other {hub}`` while another hub has
-            Connect at start on.
+            Use at start on.
         """
         session = self._find_session(hub_id)
         if session is None:

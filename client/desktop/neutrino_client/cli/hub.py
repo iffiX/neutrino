@@ -4,7 +4,7 @@
 ``join`` and ``leave`` are the page's **Join a hub** and **Leave**, and
 ``open`` its **Panel**, waited for until the browser is told to open.
 ``show`` prints the hub's **Details**, ``set`` changes the switches of its
-**Configure** but **Connect**, and ``test`` runs its performance test and
+**Configure** but **Use**, and ``test`` runs its performance test and
 prints the summary table once it ends. A hub is named by its name, its id
 or its number in ``list``.
 """
@@ -237,12 +237,12 @@ def main_show(hub: str) -> int:
 
 
 def main_set(hub: str, *, paths: list, auto_connect: "bool | None") -> int:
-    """Change the switches of one hub's **Configure** but **Connect**.
+    """Change the switches of one hub's **Configure** but **Use**.
 
     Args:
         hub: The hub's name, id or number.
         paths: ``<path>=on|off`` as typed, one per ``--path``.
-        auto_connect: **Connect at start**; None leaves it.
+        auto_connect: **Use at start**; None leaves it.
 
     Returns:
         0 once saved, 1 for a refusal.

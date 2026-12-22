@@ -28,6 +28,7 @@ class DaemonPlatform(ClientPlatform):
         self.logs = str(tmp_path / "log" / "client")
         self.address = str(tmp_path / "easytier.sock")
         self.bound = []
+        self.netbird_switches = []
 
     def easytier_state_dir(self):
         return self.state
@@ -40,6 +41,9 @@ class DaemonPlatform(ClientPlatform):
 
     def bind_child_process(self, process):
         self.bound.append(process)
+
+    def switch_netbird_service(self, is_on):
+        self.netbird_switches.append(is_on)
 
 
 class FakeCore:
@@ -89,7 +93,13 @@ def test_the_daemon_makes_its_state_for_root_alone_and_answers(tmp_path, cores):
     assert os.stat(platform.state).st_mode & 0o777 == 0o700
     assert os.path.isfile(os.path.join(platform.logs, "core.log"))
     assert not os.path.exists(os.path.join(platform.state, "core.log"))
-    assert answer == {"networks": [], "console": None, "is_running": False}
+    assert answer == {
+        "networks": [],
+        "console": None,
+        "is_running": False,
+        "is_netbird_on": False,
+    }
+    assert platform.netbird_switches == [False]
     assert cores == []
     assert not os.path.exists(platform.address)
 

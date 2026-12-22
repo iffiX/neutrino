@@ -310,7 +310,9 @@ overrides both, which is what makes a second instance testable. Details of the f
                             first write; root only
     client/
         netbird/            the client's NetBird configuration and profile
-        easytier/           the client's EasyTier networks and console file
+        easytier/           the client's EasyTier networks and console
+                            file, and netbird_in_use while the client's
+                            NetBird is in use
 ```
 
 State, not configuration: everything here is either derived from
@@ -484,6 +486,7 @@ start line names and the one `journal("netbird")` reads. The agent writes
         transport.sock      the agent's local channel to its transport
     client/
         easytier.sock       the EasyTier daemon's socket, open to local users
+        netbird.sock        the client's NetBird daemon, while it runs
 ```
 
 The lockout is on tmpfs deliberately: a reboot clearing it is part of the
@@ -494,7 +497,8 @@ directory is a collision that shows up as whichever started second failing
 to bind. On Windows the same things are named pipes: `neutrino_agent`,
 `neutrino_hub_transport`, `neutrino_agent_transport`,
 `neutrino_client_easytier`, `neutrino_client_<user>` and
-`neutrino_client_transport_<user>`.
+`neutrino_client_transport_<user>`, and the client's NetBird daemon answers
+on `tcp://127.0.0.1:41733`, the hub's on 41732.
 
 `hub/panel_port` is readable by every local account. The application entry
 `Neutrino Hub` runs as the person who opened it and probes the panel at that

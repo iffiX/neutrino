@@ -16,7 +16,7 @@ import kotlin.math.roundToLong
 const val DETAILS_EMPTY = "—"
 
 /** The results a round or a test gives a path, each worded as `ui.path_result.<result>`. */
-val DETAILS_PATH_RESULTS: List<String> = listOf("won", "closed", "no_answer", "refused", "overlay_off", "switched_off")
+val DETAILS_PATH_RESULTS: List<String> = listOf("won", "closed", "no_answer", "refused", "switched_off")
 
 private val BYTE_UNITS = listOf("B", "KB", "MB", "GB", "TB")
 
@@ -199,11 +199,10 @@ fun detailsPathTitle(path: String, paths: List<HubPath>, words: WordCatalog): St
  * The dot a path's result wears.
  *
  * @param result The result.
- * @return Green for a completed handshake, red for no answer or a refusal, amber for a network off, grey otherwise.
+ * @return Green for a completed handshake, red for no answer or a refusal, grey otherwise.
  */
 fun detailsResultTone(result: String): DotTone = when (result) {
     "won", "closed" -> DotTone.OK
     "no_answer", "refused" -> DotTone.BAD
-    "overlay_off" -> DotTone.WAIT
     else -> DotTone.OFF
 }

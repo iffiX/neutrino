@@ -24,8 +24,7 @@ import kotlinx.serialization.json.doubleOrNull
  * Each hub's performance test, run in the core one path after another in rank order, each path
  * through the transport, which measures every figure. A connected hub's test measures each path
  * switched on; a hub of protocol 4 gets its live path's; a hub out of reach gets each path's
- * handshake alone. A path whose virtual network is not on is `overlay_off` and is not dialled. One
- * test runs per hub, and it ends with the hub's leaving. `bench_busy`, or the transport not running
+ * handshake alone. One test runs per hub, and it ends with the hub's leaving. `bench_busy`, or the transport not running
  * a path, ends the test with the code on the hub's error line; the paths after it are not run, and
  * the last finished test stays.
  *
@@ -104,34 +103,30 @@ class PathTests(
         val bytes = run.trafficMb * PATH_TEST_MB_BYTES / 2
         for ((index, path) in plan.paths.withIndex()) {
             testing[bindingId] = index
-            if (path.result == RESULT_OVERLAY_OFF) {
-                done += PathTestPath(path.path, RESULT_OVERLAY_OFF)
-            } else {
-                move(bindingId, index, PathTestStage.HANDSHAKE, 0.0)
-                val candidates = plan.candidates[path.path].orEmpty()
-                val answer = probe.test(bindingId, candidates, plan.hello, bytes, bytes, plan.isLive)
-                val figures = when (answer) {
-                    is ChannelResult.Ok -> answer.value
+            move(bindingId, index, PathTestStage.HANDSHAKE, 0.0)
+            val candidates = plan.candidates[path.path].orEmpty()
+            val answer = probe.test(bindingId, candidates, plan.hello, bytes, bytes, plan.isLive)
+            val figures = when (answer) {
+                is ChannelResult.Ok -> answer.value
 
-                    is ChannelResult.Refused -> {
-                        end(bindingId, answer)
-                        return
-                    }
-                }
-                val code = text(figures, "code")
-                if (code == CODE_BENCH_BUSY) {
-                    end(
-                        bindingId,
-                        ChannelResult.Refused(
-                            code,
-                            figures["params"] as? JsonObject ?: JsonObject(emptyMap()),
-                        ),
-                    )
+                is ChannelResult.Refused -> {
+                    end(bindingId, answer)
                     return
                 }
-                if (code.isNotEmpty()) writeLog("the test of ${path.path} of $bindingId ended on $code")
-                done += pathOf(path, figures, isMeasured = !run.isReachOnly && code.isEmpty())
             }
+            val code = text(figures, "code")
+            if (code == CODE_BENCH_BUSY) {
+                end(
+                    bindingId,
+                    ChannelResult.Refused(
+                        code,
+                        figures["params"] as? JsonObject ?: JsonObject(emptyMap()),
+                    ),
+                )
+                return
+            }
+            if (code.isNotEmpty()) writeLog("the test of ${path.path} of $bindingId ended on $code")
+            done += pathOf(path, figures, isMeasured = !run.isReachOnly && code.isEmpty())
             move(bindingId, index, PathTestStage.DONE, 1.0)
         }
         val test = PathTest(
@@ -173,7 +168,6 @@ class PathTests(
 
     private companion object {
         const val RESULT_CLOSED = "closed"
-        const val RESULT_OVERLAY_OFF = "overlay_off"
         const val CODE_BENCH_BUSY = "bench_busy"
 
         /**

@@ -166,7 +166,9 @@ def test_the_deb_enables_the_daemons_and_stops_them_on_remove(deb):
     on_remove = prerm.split('if [ "$1" = remove ]; then')[1]
 
     assert "systemctl daemon-reload" in postinst
-    assert f"systemctl enable {' '.join(payload.OVERLAY_UNITS)} " in postinst
+    assert "systemctl enable neutrino_client_easytier.service " in postinst
+    assert "systemctl disable --now neutrino_client_netbird.service " in postinst
+    assert "systemctl enable neutrino_client_netbird" not in postinst
     assert 'systemctl restart "$unit"' in postinst
     assert "[ -d /run/systemd/system ]" in postinst
     assert "systemctl disable --now" in on_remove

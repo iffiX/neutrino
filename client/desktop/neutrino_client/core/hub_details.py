@@ -6,7 +6,7 @@ last ``CLIENT_RTT_HISTORY_S`` make the round trip line; the session's own
 bytes and today's usage come from the transport's ``usage`` counts, each
 stream counted by the feature its entry belongs to, by its app and by its
 path, and started again at local midnight. The paths switched off,
-**Connect at start**, today's usage and the last test are kept with the
+**Use at start**, today's usage and the last test are kept with the
 binding.
 
 Pure: the session hands it every fact and writes what it returns.

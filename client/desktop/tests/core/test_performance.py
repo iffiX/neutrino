@@ -2,8 +2,8 @@
 
 Each path goes to the transport's ``path_test`` in turn, with the probe's
 hello for a full test, with no hello for a reach-only one and as the live
-session for a hub of 4, each direction at half the traffic chosen; a path
-whose network is off is not dialled; each step the transport names moves
+session for a hub of 4, each direction at half the traffic chosen; each
+step the transport names moves
 the path's bar; the finished test keeps each path's figures; a
 ``bench_busy`` ends the test with no result and runs no further path; a
 second start while one runs is refused; a stop keeps nothing; the report
@@ -150,26 +150,6 @@ def test_a_hub_of_4_measures_the_live_session():
     assert held.done[0]["paths"][0]["path"] == "lan"
 
 
-def test_a_path_whose_network_is_off_is_not_dialled():
-    test, commands, held = subject_for({"lan": FIGURES})
-
-    test.start(
-        plan(
-            paths=[
-                {"path": "lan", "candidates": LAN},
-                {"path": "easytier", "candidates": [], "result": "overlay_off"},
-            ]
-        )
-    )
-
-    assert len(commands.sent) == 1
-    assert held.done[0]["paths"][1] == {
-        "path": "easytier",
-        "result": "overlay_off",
-        "handshake_ms": None,
-    }
-
-
 def test_bench_busy_ends_the_test_with_no_result_and_no_further_path():
     test, commands, held = subject_for(
         {"lan": {"code": "bench_busy", "params": {"retry_after_s": 7}}, "direct": {}}
@@ -262,7 +242,7 @@ def test_the_report_names_no_place_or_person():
         "paths": [
             {"path": "lan", **FIGURES},
             {"path": "sakurafrp", "result": "no_answer", "handshake_ms": None},
-            {"path": "easytier", "result": "overlay_off", "handshake_ms": None},
+            {"path": "easytier", "result": "refused", "handshake_ms": None},
         ],
     }
     paths = [

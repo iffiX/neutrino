@@ -546,7 +546,7 @@ final class ScreenshotTests: XCTestCase {
             ("lan", "192.168.1.1:8443", HubDetails.resultWon, 3),
             ("direct", "203.0.113.7:8443", HubDetails.resultClosed, 38),
             ("netbird", "100.92.14.3:8443", HubDetails.resultClosed, 52),
-            ("easytier", "10.144.144.1:8443", HubDetails.resultOverlayOff, nil),
+            ("easytier", "10.144.144.1:8443", HubDetails.resultNoAnswer, nil),
             ("ssh_relay", "relay.example.net:7022", HubDetails.resultClosed, 180),
             ("sakurafrp", "frp-sh.example.net:38443", HubDetails.resultNoAnswer, nil),
             ("openfrp", "frp-hk.example.net:38443", HubDetails.resultSwitchedOff, nil),
@@ -593,7 +593,7 @@ final class ScreenshotTests: XCTestCase {
             ("ssh_relay", [180, 142, 198, nil, 24, 3, 11, 6.2, 1.8, 1.2, 198, 690, 510]),
         ]
         var tested = samples.map { testPath($0.0, $0.1) }
-        tested.insert(HubTestPath(path: "easytier", result: HubDetails.resultOverlayOff), at: 3)
+        tested.insert(HubTestPath(path: "easytier", result: HubDetails.resultNoAnswer), at: 3)
         tested.append(
             HubTestPath.of(
                 path: "sakurafrp",

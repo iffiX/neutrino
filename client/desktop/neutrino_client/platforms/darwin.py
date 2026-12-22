@@ -35,12 +35,17 @@ from neutrino_client.constants import (
     CLIENT_CONTROL_SOCKET_NAME,
     CLIENT_EASYTIER_SOCKET_PATH_DARWIN,
     CLIENT_EASYTIER_STATE_DIR_DARWIN,
+    CLIENT_LAUNCHD_DAEMONS_DIR,
     CLIENT_LOCAL_NETWORKS_TIMEOUT_S,
     CLIENT_LOG_DIR_DARWIN,
     CLIENT_TRANSPORT_SOCKET_NAME,
     CLIENT_UPDATE_OPEN_DARWIN,
 )
 from neutrino_client.exceptions import ClientUpdateError, ShareAttachError
+from neutrino_client.netbird.constants import (
+    CLIENT_NETBIRD_LAUNCHD_LABEL,
+    CLIENT_NETBIRD_SOCKET_PATH_DARWIN,
+)
 from neutrino_client.platforms.base import (
     ClientPlatform,
     ifconfig_networks,
@@ -539,6 +544,21 @@ class DarwinPlatform(ClientPlatform):
     def easytier_daemon_address(self) -> str:
         """``/var/run/neutrino/client/easytier.sock``."""
         return CLIENT_EASYTIER_SOCKET_PATH_DARWIN
+
+    def netbird_daemon_address(self) -> str:
+        """``unix:///var/run/neutrino/client/netbird.sock``."""
+        return "unix://" + CLIENT_NETBIRD_SOCKET_PATH_DARWIN
+
+    def netbird_service_commands(self, is_on: bool) -> list:
+        """The LaunchDaemon loaded and ``launchctl kickstart``, or ``launchctl bootout``."""
+        target = "system/" + CLIENT_NETBIRD_LAUNCHD_LABEL
+        if is_on:
+            plist = f"{CLIENT_LAUNCHD_DAEMONS_DIR}/{CLIENT_NETBIRD_LAUNCHD_LABEL}.plist"
+            return [
+                ["launchctl", "bootstrap", "system", plist],
+                ["launchctl", "kickstart", target],
+            ]
+        return [["launchctl", "bootout", target]]
 
     def easytier_state_dir(self) -> str:
         """``/Library/Application Support/Neutrino/client/state/easytier``."""

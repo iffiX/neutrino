@@ -417,3 +417,28 @@ def test_address_lines_drop_the_zone_and_skip_what_is_not_one():
 
 def test_a_platform_that_does_not_say_knows_no_network():
     assert ClientPlatform().local_networks() == []
+
+
+def test_a_failed_netbird_start_raises_and_a_failed_stop_does_not(monkeypatch):
+    import subprocess
+
+    from neutrino_client.platforms import base
+
+    class Platform(ClientPlatform):
+        def netbird_service_commands(self, is_on):
+            return [["first"], ["last"]]
+
+    ran = []
+
+    def run(command, **_kwargs):
+        ran.append(command[0])
+        return subprocess.CompletedProcess(command, 1, stdout="", stderr="no unit")
+
+    monkeypatch.setattr(base, "run_quietly", run)
+
+    with pytest.raises(OSError):
+        Platform().switch_netbird_service(True)
+    Platform().switch_netbird_service(False)
+    assert ran == ["first", "last", "first", "last"]
+    with pytest.raises(PlatformUnsupportedError):
+        ClientPlatform().netbird_daemon_address()

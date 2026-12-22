@@ -21,8 +21,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from neutrino_client.constants import CLIENT_INSTALL_PREFIX_LINUX  # noqa: E402
 from neutrino_client.netbird.constants import (  # noqa: E402
     CLIENT_NETBIRD_CONFIG_PATH_DARWIN,
+    CLIENT_NETBIRD_DAEMON_PORT_WINDOWS,
     CLIENT_NETBIRD_LAUNCHD_LABEL,
+    CLIENT_NETBIRD_SERVICE_LINUX,
     CLIENT_NETBIRD_SERVICE_WINDOWS,
+    CLIENT_NETBIRD_SOCKET_PATH_DARWIN,
+    CLIENT_NETBIRD_SOCKET_PATH_LINUX,
     NETBIRD_BUNDLED_PATHS,
 )
 
@@ -68,18 +72,24 @@ CARRIED_VERSIONS = {"netbird": NETBIRD_VERSION}
 CARRIED_LICENSES = ("netbird.txt",)
 CONFLICTS = ("netbird",)
 
-# What the Linux maintainer scripts run before the package goes: NetBird
-# taken off its network.
+# NetBird's unit on Linux, which the EasyTier daemon starts while NetBird is
+# in use.
+LINUX_UNIT = CLIENT_NETBIRD_SERVICE_LINUX
+
+# What the Linux maintainer scripts run before the package goes: the client's
+# NetBird taken off its network.
 LINUX_UNITS_STOP = (
     f"{CLIENT_INSTALL_PREFIX_LINUX}/{NETBIRD_BUNDLED_PATHS['linux']['netbird']} down"
+    f" --daemon-addr unix://{CLIENT_NETBIRD_SOCKET_PATH_LINUX}"
     " >/dev/null 2>&1 || true\n"
 )
 
 # How NetBird's Windows service runs, its state and its log under the
-# client's directories in ProgramData.
+# client's directories in ProgramData, answering on a loopback port of its own.
 NETBIRD_SERVICE_ARGUMENTS = (
     "service run --config "
     '"[CommonAppDataFolder]Neutrino\\client\\state\\netbird\\config.json"'
+    f" --daemon-addr tcp://127.0.0.1:{CLIENT_NETBIRD_DAEMON_PORT_WINDOWS}"
     ' --log-file "[CommonAppDataFolder]Neutrino\\client\\log\\netbird.log"'
 )
 # The services the Windows package registers for it.
@@ -87,9 +97,6 @@ WINDOWS_SERVICES = (CLIENT_NETBIRD_SERVICE_WINDOWS,)
 # The folder of its state under the client's state folder, as WiX names it.
 NETBIRD_DATA_FOLDER_ID = "NETBIRDDATAFOLDER"
 
-# The socket every NetBird daemon on a Mac listens on; one already there
-# belongs to NetBird's own install, which the client then uses as it is.
-NETBIRD_SOCKET_PATH = "/var/run/netbird.sock"
 NETBIRD_LOG_NAME = "netbird.log"
 
 
@@ -216,17 +223,15 @@ def windows_components(wix_build, payload_dir: Path) -> tuple:
                     "DisplayName": "Neutrino Client NetBird",
                     "Description": "The NetBird daemon the Neutrino Client joins with",
                     "Type": "ownProcess",
-                    "Start": "auto",
+                    "Start": "demand",
                     "ErrorControl": "normal",
                     "Account": "LocalSystem",
                     "Arguments": NETBIRD_SERVICE_ARGUMENTS,
                 },
             ),
             # The stop is waited for, so netbird.exe is free before the
-            # files are written and no upgrade owes a restart. The start is
-            # not: a NetBird daemon already on the machine holds what this
-            # one needs, its service then cannot start, and that must not
-            # fail the install.
+            # files are written and no upgrade owes a restart. Nothing starts
+            # it here: the EasyTier daemon starts it while NetBird is in use.
             wix_build.element(
                 "ServiceControl",
                 {
@@ -235,15 +240,6 @@ def windows_components(wix_build, payload_dir: Path) -> tuple:
                     "Stop": "both",
                     "Remove": "uninstall",
                     "Wait": "yes",
-                },
-            ),
-            wix_build.element(
-                "ServiceControl",
-                {
-                    "Id": "NetbirdServiceStart",
-                    "Name": CLIENT_NETBIRD_SERVICE_WINDOWS,
-                    "Start": "install",
-                    "Wait": "no",
                 },
             ),
         ),
@@ -278,23 +274,27 @@ def darwin_daemons(installed_contents: Path, log_dir: str) -> tuple:
 
     Returns:
         One ``{label, program_arguments, log_path, extra, state_dir}``: the
-        daemon runs NetBird unless another daemon holds its socket, and is
+        daemon runs NetBird on a socket of its own, is not started at load,
+        since the EasyTier daemon starts it while NetBird is in use, and is
         kept running unless it exits cleanly.
     """
     netbird = shlex.quote(
         str(installed_contents / NETBIRD_BUNDLED_PATHS["darwin"]["netbird"])
     )
     config = shlex.quote(CLIENT_NETBIRD_CONFIG_PATH_DARWIN)
+    socket_dir = shlex.quote(str(Path(CLIENT_NETBIRD_SOCKET_PATH_DARWIN).parent))
     command = (
-        f"[ -S {NETBIRD_SOCKET_PATH} ] && exit 0; "
-        f"exec {netbird} service run --config {config} --log-file console"
+        f"mkdir -p {socket_dir}; "
+        f"exec {netbird} service run --config {config}"
+        f" --daemon-addr unix://{CLIENT_NETBIRD_SOCKET_PATH_DARWIN}"
+        " --log-file console"
     )
     return (
         {
             "label": CLIENT_NETBIRD_LAUNCHD_LABEL,
             "program_arguments": ["/bin/sh", "-c", command],
             "log_path": log_dir + "/" + NETBIRD_LOG_NAME,
-            "extra": {"KeepAlive": {"SuccessfulExit": False}},
+            "extra": {"RunAtLoad": False, "KeepAlive": {"SuccessfulExit": False}},
             "state_dir": str(Path(CLIENT_NETBIRD_CONFIG_PATH_DARWIN).parent),
         },
     )

@@ -107,6 +107,7 @@ def start_daemon(platform, state_dir: str, log) -> dict:
         supervisor=supervisor,
         log=log,
         watch_process=platform.watch_process,
+        switch_netbird=platform.switch_netbird_service,
     )
     holder["daemon"] = daemon
     server = EasytierSocketServer(

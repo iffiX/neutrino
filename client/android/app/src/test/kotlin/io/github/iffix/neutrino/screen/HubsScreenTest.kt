@@ -161,7 +161,7 @@ class HubsScreenTest {
             OverlayLine(state = OverlayState.ON, network = "easytier", job = OverlayJob.DISCONNECTING),
         )
         assertEquals(
-            listOf("ui.overlay.off", "ui.job.connecting", "ui.overlay.on", "ui.overlay.on"),
+            listOf("ui.overlay.off", "ui.overlay.connecting", "ui.overlay.on", "ui.overlay.on"),
             lines.map { overlayStateWord(it, words) },
         )
         assertEquals(listOf("OFF", "ON"), OverlayState.entries.map { it.name })
@@ -169,7 +169,7 @@ class HubsScreenTest {
         val screen = RepositoryFiles.text(
             "client/android/app/src/main/kotlin/io/github/iffix/neutrino/screen/HubsScreen.kt",
         )
-        for (key in listOf("ui.stage.hub", "ui.overlay.connecting")) assertEquals(false, key in screen)
+        assertEquals(false, "ui.stage.hub" in screen)
     }
 
     @Test

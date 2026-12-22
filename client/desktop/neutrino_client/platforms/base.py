@@ -36,6 +36,7 @@ from neutrino_client.exceptions import (
     OverlayControlError,
     PlatformUnsupportedError,
 )
+from neutrino_client.netbird.constants import CLIENT_NETBIRD_SERVICE_TIMEOUT_S
 from neutrino_client.words import language_for_tag
 
 # A console tool started from the windowless resident would open a console
@@ -608,6 +609,56 @@ class ClientPlatform:
             PlatformUnsupportedError: Where the client carries no EasyTier.
         """
         raise PlatformUnsupportedError("no EasyTier here")
+
+    def netbird_daemon_address(self) -> str:
+        """Where the client's NetBird daemon answers, as ``--daemon-addr`` names it.
+
+        Returns:
+            A ``unix://`` socket or a ``tcp://`` loopback address.
+
+        Raises:
+            PlatformUnsupportedError: Where the client carries no NetBird.
+        """
+        raise PlatformUnsupportedError("no NetBird here")
+
+    def netbird_service_commands(self, is_on: bool) -> list:
+        """How the client's NetBird service is started, or stopped and kept from starting.
+
+        Args:
+            is_on: Start it; False stops it.
+
+        Returns:
+            Argument vectors, run in order; a start fails when its last one
+            does.
+
+        Raises:
+            PlatformUnsupportedError: Where the client carries no NetBird.
+        """
+        raise PlatformUnsupportedError("no NetBird here")
+
+    def switch_netbird_service(self, is_on: bool) -> None:
+        """Start the client's NetBird service, or stop it; run as root.
+
+        Args:
+            is_on: Start it; False stops it.
+
+        Raises:
+            OSError: When a command cannot run or fails.
+            PlatformUnsupportedError: Where the client carries no NetBird.
+        """
+        commands = self.netbird_service_commands(is_on)
+        for command in commands:
+            try:
+                result = run_quietly(
+                    command,
+                    timeout_s=CLIENT_NETBIRD_SERVICE_TIMEOUT_S,
+                    encoding="utf-8",
+                )
+            except subprocess.SubprocessError as error:
+                raise OSError(f"{command[0]}: {error}") from error
+            if result.returncode != 0 and is_on and command is commands[-1]:
+                detail = (result.stderr or result.stdout or "").strip()[-200:]
+                raise OSError(f"{' '.join(command)}: {detail}")
 
     def secure_easytier_state_dir(self, path: str) -> None:
         """Make the daemon's state directory, readable by its owner alone.

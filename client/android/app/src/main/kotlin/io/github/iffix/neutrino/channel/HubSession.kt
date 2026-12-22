@@ -71,8 +71,9 @@ import kotlinx.serialization.json.put
  * session the transport opens, the state taken and the reports sent, and the row's state from the
  * transport's events.
  *
- * A round dials the hub's address on the virtual network that is on, the address the hub's name
- * resolves to, and the binding's addresses, each with the path it reaches the hub by. The view is
+ * A round dials the hub's address on every virtual network the hub publishes, on or not, the
+ * address the hub's name resolves to, and the binding's addresses, each with the path it reaches
+ * the hub by. The view is
  * `connecting` while a round dials, `connected` from the `welcome`, and `waiting` with a
  * [HubWaitReason] otherwise, counting down to the next round the transport names. Every address
  * failing waits as `hub_silent`, or `hub_off_overlay` while this phone is on the hub's virtual
@@ -84,9 +85,10 @@ import kotlinx.serialization.json.put
  * and fills the heartbeat of the last 10 minutes that ping added.
  *
  * The view lists every path the hub has, the paths of its candidates and of its virtual networks,
- * with what each did in the last round: `won` for the round's winner, `switched_off` for a path
- * switched off in Configure and `overlay_off` for a virtual network that is not on, neither of
- * them dialled.
+ * with what each did in the last round: `won` for the round's winner, and `switched_off` for a path
+ * switched off in Configure, which is not dialled. The hub's address on every virtual network it
+ * publishes is dialled whether this phone's own network is on or not, since another app's VPN may
+ * reach it.
  *
  * A binding whose ticket is unspent spends it with the transport's `join`; a refusal of the
  * ticket is `join_refused` with its code, and no round runs after it, except `admission_paused`:
@@ -812,11 +814,9 @@ class HubSession(
             }
     }
 
-    /** Whether a round dials a candidate: its path is switched on and, for a virtual network's, the network is on. */
+    /** Whether a round dials a candidate: its path is switched on. */
     private fun isDialled(binding: HubBinding, candidate: ChannelCandidate): Boolean =
-        candidate.path !in binding.disabledPaths && !isOverlayOff(candidate.path)
-
-    private fun isOverlayOff(path: String): Boolean = path in OVERLAY_PATHS && overlay?.provider != path
+        candidate.path !in binding.disabledPaths
 
     /** Put every path the hub has on the view, in rank order, with what each did in the last round. */
     private fun showPaths(binding: HubBinding, every: List<ChannelCandidate>) {
@@ -833,12 +833,8 @@ class HubSession(
                 address = address,
                 ipVersion = if (rank == ChannelPath.LAN || rank == ChannelPath.DIRECT) ipVersionOf(address) else 0,
                 isEnabled = isEnabled,
-                result = when {
-                    !isEnabled -> RESULT_SWITCHED_OFF
-                    isOverlayOff(word) -> RESULT_OVERLAY_OFF
-                    else -> done?.first.orEmpty()
-                },
-                handshakeMs = done?.second?.takeIf { isEnabled && !isOverlayOff(word) },
+                result = if (isEnabled) done?.first.orEmpty() else RESULT_SWITCHED_OFF,
+                handshakeMs = done?.second?.takeIf { isEnabled },
             )
         }
         current.update { it.copy(paths = paths) }
@@ -854,7 +850,7 @@ class HubSession(
                 paths = view.paths.map { path ->
                     val done = results[path.path]
                     when {
-                        path.result == RESULT_SWITCHED_OFF || path.result == RESULT_OVERLAY_OFF -> path
+                        path.result == RESULT_SWITCHED_OFF -> path
                         path.path in binding.disabledPaths -> path
                         else -> path.copy(result = done?.first.orEmpty(), handshakeMs = done?.second)
                     }
@@ -1028,8 +1024,6 @@ class HubSession(
 
     private companion object {
         const val RESULT_SWITCHED_OFF = "switched_off"
-        const val RESULT_OVERLAY_OFF = "overlay_off"
-        val OVERLAY_PATHS = setOf(ChannelPath.NETBIRD.wireName, ChannelPath.EASYTIER.wireName)
 
         /** A path's candidates' results, best first: the path takes the best. */
         val RESULT_ORDER = listOf("won", "closed", "refused", "no_answer")

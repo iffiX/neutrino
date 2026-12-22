@@ -1016,3 +1016,13 @@ def test_msiexec_that_cannot_start_is_an_install_failure():
         WindowsPlatform(win32=api).install_update("C:\\u.msi", kind="msi")
 
     assert caught.value.params == {"exit_code": -1}
+
+
+def test_netbird_answers_on_a_loopback_port_of_its_own_and_starts_on_demand():
+    subject = WindowsPlatform(win32=FakeDaemonWin32())
+
+    assert subject.netbird_daemon_address() == "tcp://127.0.0.1:41733"
+    (start,) = subject.netbird_service_commands(True)
+    (stop,) = subject.netbird_service_commands(False)
+    assert start[-1] == "Start-Service -Name NeutrinoClientNetbird"
+    assert stop[-1] == "Stop-Service -Name NeutrinoClientNetbird"

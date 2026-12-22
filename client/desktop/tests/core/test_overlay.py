@@ -22,7 +22,11 @@ connect in either stage and Disconnect a network that is on; a press that
 does not fit the state is dropped; the picker changes the engine only while
 off and nothing changes it by itself; a network the hub stops naming goes
 off with ``overlay_withdrawn``; an engine that stops by itself goes off with
-its code; the one hub whose Connect at start is on gets one connect at start; a hub's release stops
+its code; the one hub whose Use at start is on gets one connect at start; a
+hub's network that one of this machine's own networks holds the hub's address
+in is running here, unless the client's own engine runs it or was left on with
+it, and a connect of it is refused ``overlay_running_here``, a /32 beside it
+never counting; a hub's release stops
 the engine only when no other hub is on it; a stop ends a connect still logging
 in with the network as it stands; a write onto a binding finishes before
 ``stop_keeping`` returns, and none starts after it.
@@ -53,6 +57,7 @@ from tests.conftest import discard
 
 # How long a test leaves a write held before it looks at a stop still waiting.
 WRITE_HELD_S = 0.2
+NETBIRD_DAEMON = "unix:///run/fake_netbird.sock"
 KEY = "SETUP-KEY-1"  # scan: allow
 NETBIRD = {
     "provider": "netbird",
@@ -86,6 +91,8 @@ class ScriptedPlatform:
         answers: ``{(binary, first arg or last arg): CompletedProcess}``.
     """
 
+    os_name = "linux"
+
     def __init__(self, tmp_path):
         self._config_dir = str(tmp_path / "config")
         self.runs = []
@@ -96,6 +103,9 @@ class ScriptedPlatform:
 
     def easytier_daemon_address(self) -> str:
         return "/run/fake_easytier.sock"
+
+    def netbird_daemon_address(self) -> str:
+        return NETBIRD_DAEMON
 
     def answer(self, binary, verb, stdout="", returncode=0, stderr=""):
         self.answers[(binary, verb)] = subprocess.CompletedProcess(
@@ -577,6 +587,7 @@ def subject_for(
     clock=None,
     login_s=None,
     poll_s=0.01,
+    networks=None,
 ):
     steps = []
     engines = {
@@ -596,6 +607,7 @@ def subject_for(
         clock=clock,
         login_timeout_s=timeout_s if login_s is None else login_s,
         poll_s=poll_s,
+        local_networks=(lambda: list(networks)) if networks is not None else None,
     )
     return subject, engines, hubs, steps
 
@@ -613,8 +625,8 @@ def test_a_hub_starts_off_on_its_first_network_with_both_listed():
     assert row == {
         "network": "netbird",
         "networks": [
-            {"provider": "netbird", "network": "nb.example"},
-            {"provider": "easytier", "network": "home"},
+            {"provider": "netbird", "network": "nb.example", "is_running_here": False},
+            {"provider": "easytier", "network": "home", "is_running_here": False},
         ],
         "state": "off",
         "stage": "",
@@ -1171,3 +1183,80 @@ def test_the_line_never_reads_a_hub_word_through_a_whole_connect():
         ("on", ""),
     ]
     assert "stage_since" not in seen[0]
+
+
+# --- an engine already running here ---
+
+NETBIRD_HERE = dict(NETBIRD, hub_address="100.88.92.30")
+
+
+def running_here(subject, hub_id):
+    return {
+        item["provider"]: item["is_running_here"]
+        for item in subject.hub_row(hub_id)["networks"]
+    }
+
+
+def test_a_network_this_machine_is_already_on_runs_here_and_is_not_connected():
+    networks = ["192.168.1.0/24", "100.88.0.0/16"]
+    subject, engines, _hubs, steps = subject_for(
+        {"h1": [NETBIRD_HERE, EASYTIER]}, networks=networks
+    )
+    subject.refresh_bindings()
+    subject.look_here()
+
+    assert running_here(subject, "h1") == {"netbird": True, "easytier": False}
+
+    subject.connect("h1")
+
+    assert steps == []
+    assert subject.hub_row("h1")["error"] == {
+        "code": "overlay_running_here",
+        "params": {"engine": "NetBird"},
+    }
+
+
+def test_an_address_of_its_own_alone_beside_the_hubs_is_not_its_network():
+    subject, _engines, _hubs, _steps = subject_for(
+        {"h1": [NETBIRD_HERE]}, networks=["100.88.92.31/32", "fd7a:115c::5/128"]
+    )
+    subject.refresh_bindings()
+    subject.look_here()
+
+    assert running_here(subject, "h1") == {"netbird": False}
+
+
+def test_the_hub_on_the_same_machine_holds_its_own_address():
+    subject, _engines, _hubs, _steps = subject_for(
+        {"h1": [EASYTIER]}, networks=["10.144.144.1/32"]
+    )
+    subject.refresh_bindings()
+    subject.look_here()
+
+    assert running_here(subject, "h1") == {"easytier": True}
+
+
+def test_the_clients_own_engine_is_never_running_here():
+    networks = ["100.88.0.0/16"]
+    subject, engines, _hubs, _steps = subject_for(
+        {"h1": [NETBIRD_HERE]}, networks=networks
+    )
+    engines["netbird"].is_on = True
+    subject.connect("h1")
+    subject.look_here()
+
+    assert subject.hub_row("h1")["state"] == "on"
+    assert running_here(subject, "h1") == {"netbird": False}
+
+
+def test_a_network_the_client_left_on_at_its_last_quit_is_not_running_here():
+    subject, _engines, hubs, _steps = subject_for(
+        {"h1": [NETBIRD_HERE], "h2": [dict(NETBIRD_HERE, setup_key="K2")]},
+        networks=["100.88.0.0/16"],
+    )
+    hubs.choices["h2"] = (True, "netbird")
+    subject.refresh_bindings()
+    subject.look_here()
+
+    assert running_here(subject, "h1") == {"netbird": False}
+    assert running_here(subject, "h2") == {"netbird": False}

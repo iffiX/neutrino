@@ -159,7 +159,7 @@ The hubs you joined.
   leave        leave a hub
   open         open the hub's panel in the browser, through a forward
   show         the hub's details: its session, today's usage, its paths, its last test
-  set          switch the hub's paths and Connect at start
+  set          switch the hub's paths and Use at start
   test         measure each of the hub's paths
 
 Example: nclient hub join "neutrino://…\"""",
@@ -195,8 +195,8 @@ the last round, and the last test's summary.
         "hub set": """Usage: nclient hub set <hub> [--path <path>=on|off] [--auto-connect on|off]
 
 Change the switches of the hub's Configure: the paths a round dials, and
-Connect at start, which connects the hub's virtual network when the client
-starts. One path stays on, and one hub at a time has Connect at start on.
+Use at start, which uses the hub's virtual network when the client starts.
+One path stays on, and one hub at a time has Use at start on.
 
   hub             the hub's name, or its number
   --path          a path and on or off; repeat it for more paths
@@ -536,7 +536,7 @@ Example: nclient update install --yes""",
   leave        离开一个中枢
   open         经转发在浏览器打开中枢面板
   show         中枢的详情：会话、今天的用量、各条通路、上次测试
-  set          开关中枢的通路和"启动时自动连接"
+  set          开关中枢的通路和"启动时自动使用"
   test         逐条测量中枢的通路
 
 例子：nclient hub join "neutrino://…\"""",
@@ -566,7 +566,7 @@ Example: nclient update install --yes""",
   中枢         中枢名，或序号""",
         "hub set": """用法：nclient hub set <中枢> [--path <通路>=on|off] [--auto-connect on|off]
 
-改中枢"配置"里的开关：每轮连接拨哪些通路，以及"启动时自动连接"，即客户端启动时连上这个中枢的虚拟网。至少留一条通路开着，同一时间只有一个中枢能开"启动时自动连接"。
+改中枢"配置"里的开关：每轮连接拨哪些通路，以及"启动时自动使用"，即客户端启动时使用这个中枢的虚拟网。至少留一条通路开着，同一时间只有一个中枢能开"启动时自动使用"。
 
   中枢            中枢名，或序号
   --path          通路和 on 或 off；多条通路就写多次

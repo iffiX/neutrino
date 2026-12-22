@@ -57,6 +57,10 @@ from neutrino_client.constants import (
     CLIENT_UPDATE_WINDOWS_CANCELLED,
 )
 from neutrino_client.platforms import win32
+from neutrino_client.netbird.constants import (
+    CLIENT_NETBIRD_DAEMON_PORT_WINDOWS,
+    CLIENT_NETBIRD_SERVICE_WINDOWS,
+)
 from neutrino_client.exceptions import (
     ClientUpdateError,
     PlatformUnsupportedError,
@@ -581,6 +585,23 @@ class WindowsPlatform(ClientPlatform):
     def easytier_daemon_address(self) -> str:
         """The pipe named ``neutrino_client_easytier``."""
         return CLIENT_EASYTIER_PIPE_WINDOWS
+
+    def netbird_daemon_address(self) -> str:
+        """``tcp://127.0.0.1:41733``."""
+        return f"tcp://127.0.0.1:{CLIENT_NETBIRD_DAEMON_PORT_WINDOWS}"
+
+    def netbird_service_commands(self, is_on: bool) -> list:
+        """PowerShell's ``Start-Service`` on the NetBird service, or ``Stop-Service``."""
+        verb = "Start-Service" if is_on else "Stop-Service"
+        return [
+            [
+                _powershell_path(),
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                f"{verb} -Name {CLIENT_NETBIRD_SERVICE_WINDOWS}",
+            ]
+        ]
 
     def easytier_state_dir(self) -> str:
         """``easytier`` under ``Neutrino\\client\\state`` in ProgramData."""

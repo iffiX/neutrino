@@ -389,7 +389,7 @@ a.about_link { color: var(--color-accent); text-decoration: none; cursor: pointe
         border-radius: 6px; background: none; color: var(--color-text);
         cursor: pointer;
         font-family: var(--font-mono); font-size: 13px; text-align: left; }
-.picker_row:hover { background: color-mix(in srgb, var(--color-accent) 8%, transparent); }
+.picker_row:hover:not(:disabled) { background: color-mix(in srgb, var(--color-accent) 8%, transparent); }
 .picker_row.on { background: color-mix(in srgb, var(--color-accent) 14%, transparent);
                  color: var(--color-accent); }
 

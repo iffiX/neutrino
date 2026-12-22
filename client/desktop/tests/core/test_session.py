@@ -407,7 +407,7 @@ def test_a_relay_address_the_binding_keeps_is_ranked_before_any_state(config_pat
         made.close()
 
 
-def test_the_hubs_address_on_a_network_that_is_off_is_its_engines_and_not_dialled(
+def test_the_hubs_address_on_a_network_that_is_off_is_its_engines_and_dialled(
     config_path,
 ):
     binding = dict(
@@ -420,12 +420,12 @@ def test_the_hubs_address_on_a_network_that_is_off_is_its_engines_and_not_dialle
     made = Harness(enrollment.bindings()[0])
     try:
         dial = made.connect()
-        assert EASYTIER_URL not in [item["address"] for item in dial["candidates"]]
+        assert {"address": EASYTIER_URL, "path": "easytier"} in dial["candidates"]
         rows = {row["path"]: row for row in made.session.path_rows()}
         assert "direct" not in rows
         assert (rows["easytier"]["address"], rows["easytier"]["result"]) == (
             "10.0.0.1:8443",
-            "overlay_off",
+            "",
         )
 
         made.session.set_overlay_route("10.0.0.1", "easytier")
@@ -1180,7 +1180,7 @@ def test_the_hubs_name_on_its_netbird_network_is_netbird_and_never_direct(
     made = Harness(enrollment.bindings()[0])
     try:
         dial = made.connect()
-        assert NETBIRD_NAME_URL not in [item["address"] for item in dial["candidates"]]
+        assert {"address": NETBIRD_NAME_URL, "path": "netbird"} in dial["candidates"]
         assert "direct" not in {row["path"] for row in made.session.path_rows()}
 
         made.session.set_overlay_route("100.88.92.30", "netbird")

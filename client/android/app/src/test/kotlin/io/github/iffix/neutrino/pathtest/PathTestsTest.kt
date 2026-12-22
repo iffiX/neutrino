@@ -74,11 +74,11 @@ class PathTestsTest {
         val tests = tests()
         tests.start(
             "b1",
-            plan(HubPath("lan", "a"), HubPath("netbird", "b", result = "overlay_off"), HubPath("direct", "c")),
+            plan(HubPath("lan", "a"), HubPath("netbird", "b"), HubPath("direct", "c")),
             10,
         )
         runCurrent()
-        assertEquals(listOf("lan", "direct"), asked.map { it.path })
+        assertEquals(listOf("lan", "netbird", "direct"), asked.map { it.path })
         assertEquals(5_000_000L, asked.first().downBytes)
         assertEquals(hello, asked.first().hello)
         val test = tests.lines.value.getValue("b1").test ?: error("no test")
@@ -89,7 +89,6 @@ class PathTestsTest {
         assertEquals(12.5, lan.handshakeMs)
         assertNull(lan.rttP95Ms)
         assertEquals(mapOf("idle" to 9.0, "download" to null), lan.loadedRttP95Ms)
-        assertEquals("overlay_off", test.paths[1].result)
         assertEquals(10, test.trafficMb)
         assertFalse(test.isReachOnly)
         assertEquals(listOf("b1" to test), kept)

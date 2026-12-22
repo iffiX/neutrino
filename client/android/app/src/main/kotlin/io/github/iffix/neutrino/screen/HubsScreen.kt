@@ -233,7 +233,7 @@ fun hasNetworkLine(hub: HubView): Boolean = hub.binding.overlays.isNotEmpty() ||
  * @return The sentence.
  */
 fun overlayStateWord(line: OverlayLine, words: WordCatalog): String = if (line.job == OverlayJob.CONNECTING) {
-    words.word("ui.job.connecting")
+    words.word("ui.overlay.connecting")
 } else {
     words.word("ui.overlay.${line.state.wireName}", mapOf("address" to line.address))
 }
@@ -374,9 +374,9 @@ private fun HubsScreenPreview() {
             "ui.hub_software" to "运行 {software}",
             "ui.leave" to "离开",
             "ui.add_hub" to "加入 hub",
-            "ui.network_connect" to "连接",
+            "ui.network_connect" to "使用",
             "ui.overlay" to "虚拟网",
-            "ui.overlay.off" to "未连接",
+            "ui.overlay.off" to "未使用",
         ),
     ) {
         HubsScreen(

@@ -1991,7 +1991,9 @@ def test_a_join_shows_its_row_at_once_connecting_with_its_network(joining_reside
     assert row["gateway_url"] == HOME_URL
     assert row["binding_id"].startswith("pending_")
     assert "ticket-1" not in json.dumps(resident.hubs())
-    assert row["overlay"]["networks"] == [{"provider": "easytier", "network": "home"}]
+    assert row["overlay"]["networks"] == [
+        {"provider": "easytier", "network": "home", "is_running_here": False}
+    ]
     assert row["overlay"]["state"] == "off"
     assert resident.connect_overlay(row["binding_id"]) == {}
 
@@ -2176,7 +2178,9 @@ def test_a_hub_row_carries_its_networks_row_and_no_secret(overlay_resident):
     (row,) = resident.hubs()
 
     assert row["overlay"]["network"] == "easytier"
-    assert row["overlay"]["networks"] == [{"provider": "easytier", "network": "home"}]
+    assert row["overlay"]["networks"] == [
+        {"provider": "easytier", "network": "home", "is_running_here": False}
+    ]
     assert row["overlay"]["state"] == "off"
     assert row["jobs"]["overlay_job"] == ""
     assert "s3cret" not in json.dumps(row)  # scan: allow

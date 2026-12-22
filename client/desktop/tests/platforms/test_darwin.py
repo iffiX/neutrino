@@ -777,3 +777,24 @@ def test_a_pkg_open_refuses_is_an_install_failure(monkeypatch):
 
     assert caught.value.code == "update_install_failed"
     assert caught.value.params == {"exit_code": 1}
+
+
+def test_netbird_answers_on_the_clients_own_socket_and_starts_on_demand():
+    platform = DarwinPlatform()
+
+    assert (
+        platform.netbird_daemon_address()
+        == "unix:///var/run/neutrino/client/netbird.sock"
+    )
+    assert platform.netbird_service_commands(True) == [
+        [
+            "launchctl",
+            "bootstrap",
+            "system",
+            "/Library/LaunchDaemons/com.neutrino.client.netbird.plist",
+        ],
+        ["launchctl", "kickstart", "system/com.neutrino.client.netbird"],
+    ]
+    assert platform.netbird_service_commands(False) == [
+        ["launchctl", "bootout", "system/com.neutrino.client.netbird"]
+    ]

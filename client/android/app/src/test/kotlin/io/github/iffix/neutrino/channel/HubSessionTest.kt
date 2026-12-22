@@ -344,6 +344,22 @@ class HubSessionTest {
     }
 
     @Test
+    fun aNetworkThePhoneIsNotOnIsStillDialled() {
+        val easytier = ChannelOverlay(
+            provider = "easytier",
+            networkName = "home",
+            networkSecret = "s",
+            peer = "tcp://203.0.113.7:11010",
+            hubAddress = "10.144.144.1",
+        )
+        val (session, _) = session(binding = Samples.binding.copy(overlays = listOf(easytier)))
+        val dial = fake.nextCommand("dial") ?: error("no dial")
+        assertTrue(candidatesOf(dial).any { (address, path) -> "10.144.144.1" in address && path == "easytier" })
+        eventually("paths") { session.view.value.paths.any { it.path == "easytier" } }
+        assertEquals("", session.view.value.paths.first { it.path == "easytier" }.result)
+    }
+
+    @Test
     fun aRelayAddressTheBindingKeepsIsRankedBeforeAnyState() {
         session(binding = Samples.binding.copy(gatewayUrls = listOf(lanUrl, relayUrl), sshRelayUrl = relayUrl))
         val dial = fake.nextCommand("dial") ?: error("no dial")
