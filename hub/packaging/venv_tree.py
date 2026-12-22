@@ -352,6 +352,11 @@ HUB_NETBIRD_UNIT, HUB_NETBIRD_PROGRAM = _runtime(
 HUB_EASYTIER_UNIT, HUB_EASYTIER_PROGRAM = _runtime(
     "neutrino_hub.modules.easytier.constants", "EASYTIER_UNIT", "EASYTIER_CORE_NAME"
 )
+HUB_TAILSCALE_UNIT, HUB_TAILSCALE_PROGRAM = _runtime(
+    "neutrino_hub.modules.tailscale.constants",
+    "TAILSCALE_UNIT",
+    "TAILSCALE_DAEMON_NAME",
+)
 HUB_FRP_UNITS, HUB_FRP_PROGRAM = _runtime(
     "neutrino_hub.modules.frp.constants", "FRP_UNITS", "FRP_BINARY_NAME"
 )
@@ -365,6 +370,7 @@ HUB_NETWORK_PROGRAM_UNITS = tuple(
     for unit, program in (
         (HUB_NETBIRD_UNIT, HUB_NETBIRD_PROGRAM),
         (HUB_EASYTIER_UNIT, HUB_EASYTIER_PROGRAM),
+        (HUB_TAILSCALE_UNIT, HUB_TAILSCALE_PROGRAM),
         *((unit, HUB_FRP_PROGRAM) for unit in HUB_FRP_UNITS.values()),
         (HUB_CLOUDFLARED_UNIT, HUB_CLOUDFLARED_PROGRAM),
     )

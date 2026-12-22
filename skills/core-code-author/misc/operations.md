@@ -265,7 +265,7 @@ rollback run the package manager, and with it the same scripts.
 
 | Package | Its install over a hub somebody set up |
 | --- | --- |
-| `.deb`, `.rpm`, Arch | The script runs `nhub apply`. It then restarts `neutrino_hub_router` where it is enabled and `neutrino_hub_web` while it runs. It waits until the panel serves `/api/hub/display` on loopback, at most 10 seconds, and then restarts `neutrino_hub_transport` while it runs. Last it restarts each of `neutrino_hub_netbird`, `neutrino_hub_easytier`, `neutrino_hub_sakurafrp` and `neutrino_hub_openfrp` whose main process runs a program other than the file the package installed. |
+| `.deb`, `.rpm`, Arch | The script runs `nhub apply`. It then restarts `neutrino_hub_router` where it is enabled and `neutrino_hub_web` while it runs. It waits until the panel serves `/api/hub/display` on loopback, at most 10 seconds, and then restarts `neutrino_hub_transport` while it runs. Last it restarts each of `neutrino_hub_netbird`, `neutrino_hub_easytier`, `neutrino_hub_tailscale`, `neutrino_hub_sakurafrp` and `neutrino_hub_openfrp` whose main process runs a program other than the file the package installed. |
 | macOS `.pkg` | The preinstall stops `com.neutrino.hub` before the installer writes the files, and every daemon it supervises ends with it, the transport, NetBird, EasyTier, frpc and tun2socks among them. The postinstall starts it again. |
 | Windows `.msi` | The installer stops `neutrino_hub` before it replaces the files and starts it after them. The daemons it supervises, the transport, NetBird, EasyTier, frpc and tun2socks among them, run in its job and end with it. |
 
