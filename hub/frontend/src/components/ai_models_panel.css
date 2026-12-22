@@ -1,14 +1,19 @@
+/* The panel's width picks the wide grid or the narrow one. */
+.ai_models_panel {
+  container: ai_models / inline-size;
+}
+
 /* One grid for every row, as the Agents table's columns are: the name as
    wide as the longest, at least 12 and at most 36 characters, then the
-   sources, the length and the four use columns at their own widths, and
-   the two buttons at the right end, the room left between the use columns
-   and the buttons. */
+   sources at their own width, the length and the four use columns sharing
+   the room the row has, each at least 96 px, and the two buttons at the
+   right end. */
 .ai_models_list {
   display: grid;
   grid-template-columns:
-    minmax(12ch, max-content) minmax(0, max-content) repeat(5, max-content)
-    minmax(0, 1fr) max-content max-content;
-  gap: var(--space-2) var(--space-3);
+    minmax(12ch, max-content) minmax(min-content, max-content)
+    repeat(5, minmax(96px, 1fr)) max-content max-content;
+  gap: var(--space-2) var(--space-5);
 }
 
 .ai_models_head,
@@ -59,6 +64,7 @@
 .ai_models_value {
   justify-self: end;
   font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The four use cells stand in the row's own columns; their words show only
@@ -81,11 +87,11 @@
 /* Configure and Details each in a column of its own, so Details stands at
    one x whether a row has Configure or not. */
 .ai_models_configure {
-  grid-column: 9;
+  grid-column: 8;
 }
 
 .ai_models_details {
-  grid-column: 10;
+  grid-column: 9;
 }
 
 /* --- The dialog of a cloud name --- */
@@ -212,12 +218,13 @@
   color: var(--color-text);
 }
 
-/* Portrait: the head row goes, the sources drop under the name and the use
-   under them with its words, the length and the two buttons keep the first
-   line's end, and the dialogs' prices and boxes stack. */
-@media (max-width: 640px) {
+/* A panel narrower than the wide grid needs: the head row goes, the
+   sources drop under the name and the use under them with its words, and
+   the length and the two buttons keep the first line's end. */
+@container ai_models (max-width: 1024px) {
   .ai_models_list {
     grid-template-columns: minmax(0, 1fr) max-content max-content max-content;
+    gap: var(--space-2) var(--space-3);
   }
 
   .ai_models_head {
@@ -255,7 +262,10 @@
     display: inline;
     font-size: 11px;
   }
+}
 
+/* Portrait: the dialogs' prices and boxes stack. */
+@media (max-width: 640px) {
   .ai_model_dialog_prices {
     grid-template-columns: 1fr;
   }

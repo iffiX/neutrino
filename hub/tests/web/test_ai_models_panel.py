@@ -217,14 +217,18 @@ def test_details_stands_in_one_column_on_every_row():
         .split()
     )
 
-    assert ".ai_models_configure { grid-column: 9; }" in style
-    assert ".ai_models_details { grid-column: 10; }" in style
-    # The name as wide as the longest, the room left before the buttons.
+    assert ".ai_models_configure { grid-column: 8; }" in style
+    assert ".ai_models_details { grid-column: 9; }" in style
+    # The name as wide as the longest, the five numbers sharing the room.
     assert (
-        "grid-template-columns: minmax(12ch, max-content) minmax(0, max-content) "
-        "repeat(5, max-content) minmax(0, 1fr) max-content max-content;"
+        "grid-template-columns: minmax(12ch, max-content) "
+        "minmax(min-content, max-content) "
+        "repeat(5, minmax(96px, 1fr)) max-content max-content; "
+        "gap: var(--space-2) var(--space-5);"
     ) in style
     assert ".ai_models_use { display: contents; }" in style
+    assert ".ai_models_panel { container: ai_models / inline-size; }" in style
+    assert "@container ai_models (max-width: 1024px) {" in style
     assert "max-width: 36ch;" in style
 
 

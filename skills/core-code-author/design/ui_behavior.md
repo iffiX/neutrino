@@ -1698,13 +1698,13 @@ tables draw.
 
 | Part | Idiom |
 | --- | --- |
-| The head row | `ui.ai.context_col_model`, `ui.ai.context_col_source`, `ui.ai.context_col_tokens`, `ui.usage.header_requests`, `ui.usage.header_tokens`, `ui.usage.header_cost` and `ui.usage.header_equivalent_cost`, faint, over the one grid every row shares, as the Agents table's columns are: the name as wide as the longest, from 12 to 36 characters, the sources, the length and the four use columns at their own widths, and the buttons at the right end, the room left between the use columns and the buttons; the chips wrap before the name gets narrower than 12 characters |
+| The head row | `ui.ai.context_col_model`, `ui.ai.context_col_source`, `ui.ai.context_col_tokens`, `ui.usage.header_requests`, `ui.usage.header_tokens`, `ui.usage.header_cost` and `ui.usage.header_equivalent_cost`, faint, over the one grid every row shares, as the Agents table's columns are: the name as wide as the longest, from 12 to 36 characters, the sources at their own width, the length and the four use columns sharing the room the row has evenly, each at least 96 px, with 24 px between columns, each head right-aligned over its numbers, and the buttons at the right end; the chips wrap before the name gets narrower than 12 characters |
 | **Model** | the served name, mono, cut with an ellipsis, with the whole name as its title |
 | **From** of a cloud name | one chip per source, its accounts and then its providers: an account's chip is the service name the **Accounts** panel shows for its login kind, a provider's its name |
 | **From** of an Ollama name | the chip `ui.module_title.ollama`, then one chip per account or stored provider that also serves the name, as a cloud name's |
-| **Context** | the name's length, mono and read-only: a cloud name's set length or else its default, an Ollama name's computed length |
-| **Requests**, **Tokens** | the name's requests and its input plus output tokens over the range, mono and right-aligned, 0 while the range has no row for it |
-| **Actual cost**, **Equivalent cost** | the name's two amounts over the range, mono and right-aligned, as the **Activity** tables' cells write them, and `—` faint while the range has no row for it |
+| **Context** | the name's length, mono, right-aligned in tabular figures and read-only: a cloud name's set length or else its default, an Ollama name's computed length |
+| **Requests**, **Tokens** | the name's requests and its input plus output tokens over the range, mono and right-aligned in tabular figures, 0 while the range has no row for it |
+| **Actual cost**, **Equivalent cost** | the name's two amounts over the range, mono and right-aligned in tabular figures, as the **Activity** tables' cells write them, and `—` faint while the range has no row for it |
 | **Configure** | `ui.ai.model_configure`, a ghost `button--small` on a cloud row that opens the name's dialog; an Ollama row leaves its place empty |
 | **Details** | `ui.ai.model_details`, a ghost `button--small` after **Configure** on every row, in one column, that opens the name's **Details** dialog |
 | The empty state | `ui.ai.context_empty`, one line, while the gateway serves no name |
@@ -1744,7 +1744,7 @@ The dialog a cloud row's **Configure** opens:
 | A price picked in CNY over the default's numbers is a set price. | The default is USD, and the same numbers in CNY are another price. |
 | An Ollama row has no **Configure**, a name a cloud source also serves among them. Its setting changes on the machine's Ollama tab, which the machine's name in **Details** links to. | The length is computed from each machine's setting and the model, and a new setting restarts that machine's Ollama ([agent/modules/ollama.md](agent/modules/ollama.md), "The settings are the hub's"). A machine's Ollama costs nothing per token. |
 | **Details** edits nothing. Close, Escape and the backdrop close it. | Its figures are the gateway's records and the prices in force; each is changed where it is set. |
-| Under 640 px the head row is not drawn; each row's chips go under its name, and the length and the buttons keep the end of the first line, and the four use columns go on a line of their own under the chips, each with its head's word. The **Details** boxes stack one per line. | Nine columns leave a phone's model names a few characters wide. |
+| In a panel under 1024 px wide the head row is not drawn; each row's chips go under its name, the length and the buttons keep the end of the first line, and the four use columns go on a line of their own under the chips, each with its head's word. Under 640 px the **Details** boxes stack one per line. | Five number columns of 96 px with 24 px between them, 12 characters of the name, the widest source chip and the buttons need about 1000 px; in less they would leave the model names a few characters wide. |
 
 ## The Access panel of the AI page
 

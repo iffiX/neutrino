@@ -234,7 +234,7 @@ export function AiModelsPanel({ range, usage }: AiModelsPanelProps) {
   );
 
   return (
-    <section className="settings_group">
+    <section className="settings_group ai_models_panel">
       <div className="settings_group_title">
         <h2>{t("ui.ai.models_title")}</h2>
       </div>
