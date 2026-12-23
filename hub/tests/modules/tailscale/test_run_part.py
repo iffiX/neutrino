@@ -8,15 +8,22 @@ from neutrino_hub.modules.tailscale import ops, run_part
 
 
 @pytest.mark.parametrize(
-    ("system", "socket", "device"),
+    ("system", "socket", "device", "mode"),
     [
-        ("darwin", "/var/run/neutrino/hub/tailscaled.sock", "utun"),
-        ("win32", r"\\.\pipe\neutrino_hub_tailscaled", "tailscale0"),
+        ("darwin", "/var/run/neutrino/hub/tailscaled.sock", "utun", []),
+        (
+            "win32",
+            r"\\.\pipe\ProtectedPrefix\Administrators\Neutrino\tailscaled_hub",
+            "tailscale0",
+            ["--windows-mode=dev"],
+        ),
     ],
 )
 def test_tailscaled_runs_on_the_hubs_own_state_socket_and_device(
-    monkeypatch, system, socket, device
+    monkeypatch, system, socket, device, mode
 ):
+    """tailscaled refuses a Windows pipe outside the administrators' prefix,
+    and its dev mode opens the pipe to SYSTEM alone."""
     monkeypatch.setattr("sys.platform", system)
     monkeypatch.setattr(
         ops, "TAILSCALE_SOCKET_PATH", Path("/var/run/neutrino/hub/tailscaled.sock")
@@ -31,6 +38,7 @@ def test_tailscaled_runs_on_the_hubs_own_state_socket_and_device(
         f"--socket={socket}",
         f"--tun={device}",
         "--port=41641",
+        *mode,
     ]
     assert line.env == {"TS_LOGS_DIR": str(Path("/state/tailscale"))}
     assert line.log_name == "tailscaled"

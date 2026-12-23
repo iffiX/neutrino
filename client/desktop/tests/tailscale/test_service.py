@@ -2,7 +2,9 @@
 
 import os
 import subprocess
+import time
 
+import neutrino_client.tailscale.service as service_module
 from neutrino_client.tailscale.service import ClientTailscaleRoot, parse_status
 
 STATUS_RUNNING = (
@@ -26,6 +28,23 @@ class FakePlatform:
 
     def keep_tailscale_networks_local(self, networks: list) -> None:
         self.__dict__.setdefault("kept", []).append(list(networks))
+
+    def tailscale_child_command(self):
+        return (["tailscaled", "--socket=pipe"], {"TS_LOGS_DIR": "state"})
+
+
+class FakeChild:
+    """The supervisor of tailscaled as the daemon's child: what it ran."""
+
+    def __init__(self, root_of):
+        self.root_of = root_of
+        self.is_running = False
+        self.applied = []
+
+    def apply(self):
+        command = self.root_of().child_command()
+        self.applied.append(command)
+        self.is_running = command is not None
 
 
 class FakeCli:
@@ -188,6 +207,42 @@ def test_a_daemon_that_does_not_answer_reads_as_none(tmp_path):
     assert root.status() == {"tailscale": None}
 
 
+def test_a_node_read_after_no_state_comes_up_without_a_key(tmp_path):
+    """A daemon just started answers NoState until it has read its node."""
+    cli = FakeCli(STATUS_RUNNING)
+    answers = ['{"BackendState": "NoState", "TailscaleIPs": []}', STATUS_RUNNING]
+
+    def starting(words, timeout_s):
+        if words[0] == "status" and answers:
+            cli.status = answers.pop(0)
+        return cli(words, timeout_s)
+
+    root, _ = root_over(tmp_path, starting)
+
+    assert root.on(request()) is None
+    assert [words[0] for words, _ in cli.ran] == ["status", "status", "up"]
+
+
+def test_the_start_wait_counts_the_time_each_status_takes(tmp_path, monkeypatch):
+    """A missing Windows pipe holds each status until its timeout."""
+    monkeypatch.setattr(service_module, "CLIENT_TAILSCALE_START_WAIT_S", 0.5)
+    monkeypatch.setattr(service_module, "CLIENT_TAILSCALE_START_POLL_S", 0.01)
+    asked = []
+
+    def slow_down(words, timeout_s):
+        asked.append(words)
+        time.sleep(0.2)
+        return subprocess.CompletedProcess(words, 1, "", "connection refused")
+
+    root, _ = root_over(tmp_path, slow_down)
+
+    assert root.on(request(auth_key=KEY)) == {
+        "code": "overlay_daemon_down",
+        "params": {},
+    }
+    assert len(asked) <= 4
+
+
 def test_up_refuses_the_routes_while_the_switch_is_off(tmp_path):
     cli = FakeCli(STATUS_RUNNING)
     root, _ = root_over(tmp_path, cli)
@@ -240,3 +295,55 @@ def test_a_set_tailscale_refuses_is_routes_failed(tmp_path):
         "code": "overlay_routes_failed",
         "params": {"detail": "no prefs"},
     }
+
+
+def root_with_child(tmp_path, cli):
+    holder = {}
+    child = FakeChild(lambda: holder["root"])
+    platform = FakePlatform("windows")
+    root = ClientTailscaleRoot(
+        platform=platform,
+        state_dir=str(tmp_path),
+        log=lambda line: None,
+        run=cli,
+        sleep=lambda seconds: None,
+        child=child,
+    )
+    holder["root"] = root
+    return root, platform, child
+
+
+def test_on_starts_the_child_once_and_no_service(tmp_path):
+    root, platform, child = root_with_child(tmp_path, FakeCli(STATUS_RUNNING))
+
+    assert root.on(request()) is None
+    assert root.on(request()) is None
+
+    assert child.applied == [
+        (["tailscaled", "--socket=pipe"], {"TS_LOGS_DIR": "state"})
+    ]
+    assert platform.switches == []
+
+
+def test_off_ends_the_child_and_its_command_is_none(tmp_path):
+    root, platform, child = root_with_child(tmp_path, FakeCli(STATUS_RUNNING))
+    root.on(request())
+
+    assert root.off({}) is None
+
+    assert child.applied[-1] is None
+    assert child.is_running is False
+    assert root.child_command() is None
+    assert platform.switches == []
+
+
+def test_restore_runs_the_child_while_in_use(tmp_path):
+    root, _, child = root_with_child(tmp_path, FakeCli(STATUS_RUNNING))
+    root.restore()
+    (tmp_path / "tailscale_in_use").write_text("")
+    root.restore()
+
+    assert child.applied == [
+        None,
+        (["tailscaled", "--socket=pipe"], {"TS_LOGS_DIR": "state"}),
+    ]

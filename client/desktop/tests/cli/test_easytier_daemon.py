@@ -129,6 +129,38 @@ def test_a_join_over_the_socket_starts_the_core_and_a_stop_ends_it(tmp_path, cor
     assert core.status == -15
 
 
+class ChildTailscalePlatform(DaemonPlatform):
+    """A platform whose tailscaled runs as the daemon's child."""
+
+    def tailscale_child_command(self):
+        return (["/opt/tailscaled", "--socket=pipe"], {"TS_LOGS_DIR": "state"})
+
+
+def test_tailscale_in_use_runs_tailscaled_as_the_daemons_child(tmp_path, cores):
+    platform = ChildTailscalePlatform(tmp_path)
+    os.makedirs(platform.state)
+    open(os.path.join(platform.state, "tailscale_in_use"), "w").close()
+
+    parts = daemon_cli.start_daemon(platform, platform.state, discard)
+    daemon_cli.stop_daemon(parts, discard)
+
+    (child,) = cores
+    assert child.argv == ["/opt/tailscaled", "--socket=pipe"]
+    assert child.env == {"TS_LOGS_DIR": "state"}
+    assert platform.bound == [child]
+    assert child.status == -15
+    assert os.path.isfile(os.path.join(platform.logs, "tailscaled.log"))
+
+
+def test_tailscale_not_in_use_starts_no_child(tmp_path, cores):
+    platform = ChildTailscalePlatform(tmp_path)
+
+    parts = daemon_cli.start_daemon(platform, platform.state, discard)
+    daemon_cli.stop_daemon(parts, discard)
+
+    assert cores == []
+
+
 def test_what_was_joined_comes_back_at_start_with_no_client(tmp_path, cores):
     platform = DaemonPlatform(tmp_path)
     parts = daemon_cli.start_daemon(platform, platform.state, discard)

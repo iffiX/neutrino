@@ -2,9 +2,9 @@
 
 The packages carry tailscaled and tailscale, built from Tailscale's pinned
 source by the release into ``dist/go/<target>/`` beside the transport, and
-register the daemon as a system service on every system: a systemd unit on
-Linux, a service on Windows, a LaunchDaemon on macOS. None of them starts
-it: the EasyTier daemon starts it while Tailscale is in use. This module
+register the daemon as a systemd unit on Linux and a LaunchDaemon on macOS.
+None of them starts it: the EasyTier daemon starts it while Tailscale is in
+use, on Windows as its own child. This module
 gives the version and licence the package carries for it, what the Linux
 maintainer scripts run before the package goes, and its staging and daemon
 for each system.
@@ -23,14 +23,14 @@ from neutrino_client.constants import CLIENT_INSTALL_PREFIX_LINUX  # noqa: E402
 from neutrino_client.tailscale.constants import (  # noqa: E402
     CLIENT_TAILSCALE_INTERFACE_NAMES,
     CLIENT_TAILSCALE_LAUNCHD_LABEL,
-    CLIENT_TAILSCALE_PIPE_WINDOWS,
+    CLIENT_TAILSCALE_LOG_NAME,
     CLIENT_TAILSCALE_PORT,
     CLIENT_TAILSCALE_SERVICE_LINUX,
-    CLIENT_TAILSCALE_SERVICE_WINDOWS,
     CLIENT_TAILSCALE_SOCKET_PATH_DARWIN,
     CLIENT_TAILSCALE_SOCKET_PATH_LINUX,
     CLIENT_TAILSCALE_STATE_DIR_DARWIN,
     TAILSCALE_BUNDLED_PATHS,
+    TAILSCALE_LOGS_DIR_VARIABLE,
 )
 
 # The release packaging/build/build_tailscale.py builds, the hub's own pin
@@ -56,25 +56,8 @@ LINUX_UNITS_STOP = (
     " >/dev/null 2>&1 || true\n"
 )
 
-# How the Windows service runs: its state under the client's state folder
-# in ProgramData, its own pipe, its own adapter and port.
-TAILSCALE_SERVICE_ARGUMENTS = (
-    '--statedir="[CommonAppDataFolder]Neutrino\\client\\state\\tailscale"'
-    f" --socket={CLIENT_TAILSCALE_PIPE_WINDOWS}"
-    f" --tun={CLIENT_TAILSCALE_INTERFACE_NAMES['windows']}"
-    f" --port={CLIENT_TAILSCALE_PORT}"
-)
-WINDOWS_SERVICES = (CLIENT_TAILSCALE_SERVICE_WINDOWS,)
-# The variable naming the folder of the daemon's log files and log id, else
-# the vendor's own; on Windows the service's Environment value sets it.
-TAILSCALE_LOGS_DIR_VARIABLE = "TS_LOGS_DIR"
-TAILSCALE_SERVICE_ENVIRONMENT = (
-    f"{TAILSCALE_LOGS_DIR_VARIABLE}="
-    "[CommonAppDataFolder]Neutrino\\client\\state\\tailscale"
-)
 # The folder of its state under the client's state folder, as WiX names it.
 TAILSCALE_DATA_FOLDER_ID = "TAILSCALEDATAFOLDER"
-TAILSCALE_LOG_NAME = "tailscaled.log"
 
 
 def stage_linux(prefix: Path, machine: str) -> None:
@@ -153,18 +136,6 @@ def stage(target: Path, name: str, os_name: str, machine: str) -> None:
     target.chmod(0o755)
 
 
-def windows_excluded(payload_dir: Path) -> tuple:
-    """The payload's files the Windows service component carries itself.
-
-    Args:
-        payload_dir: The staged payload.
-
-    Returns:
-        tailscaled, which the glob of the payload leaves out.
-    """
-    return (payload_dir / "bin" / "tailscaled.exe",)
-
-
 def windows_state_folders(wix_build) -> tuple:
     """The folder of Tailscale's state under the client's state folder.
 
@@ -177,65 +148,15 @@ def windows_state_folders(wix_build) -> tuple:
     return (wix_build.directory(TAILSCALE_DATA_FOLDER_ID, "tailscale"),)
 
 
-def windows_components(wix_build, payload_dir: Path) -> tuple:
-    """Tailscale's service and the folder its state is in.
+def windows_components(wix_build) -> tuple:
+    """The folder Tailscale's state is in.
 
     Args:
         wix_build: The shared WiX module.
-        payload_dir: The staged payload: ``bin`` holds tailscaled.
 
     Returns:
-        The two ``Component`` elements.
+        Its ``Component`` element.
     """
-    service = wix_build.element(
-        "Component",
-        {"Id": "TailscaleService", "Guid": "*", "Subdirectory": "bin"},
-        (
-            wix_build.element(
-                "File",
-                {
-                    "Id": "TailscaleServiceFile",
-                    "Source": str(payload_dir / "bin" / "tailscaled.exe"),
-                    "KeyPath": "yes",
-                },
-            ),
-            wix_build.element(
-                "ServiceInstall",
-                {
-                    "Id": "TailscaleServiceInstall",
-                    "Name": CLIENT_TAILSCALE_SERVICE_WINDOWS,
-                    "DisplayName": "Neutrino Client Tailscale",
-                    "Description": "The tailscaled the Neutrino Client joins with",
-                    "Type": "ownProcess",
-                    "Start": "demand",
-                    "ErrorControl": "normal",
-                    "Account": "LocalSystem",
-                    "Arguments": TAILSCALE_SERVICE_ARGUMENTS,
-                },
-            ),
-            wix_build.element(
-                "RegistryValue",
-                {
-                    "Root": "HKLM",
-                    "Key": "SYSTEM\\CurrentControlSet\\Services\\"
-                    + CLIENT_TAILSCALE_SERVICE_WINDOWS,
-                    "Name": "Environment",
-                    "Type": "multiString",
-                    "Value": TAILSCALE_SERVICE_ENVIRONMENT,
-                },
-            ),
-            wix_build.element(
-                "ServiceControl",
-                {
-                    "Id": "TailscaleServiceStop",
-                    "Name": CLIENT_TAILSCALE_SERVICE_WINDOWS,
-                    "Stop": "both",
-                    "Remove": "uninstall",
-                    "Wait": "yes",
-                },
-            ),
-        ),
-    )
     folder = wix_build.element(
         "Component",
         {
@@ -258,7 +179,7 @@ def windows_components(wix_build, payload_dir: Path) -> tuple:
             ),
         ),
     )
-    return (service, folder)
+    return (folder,)
 
 
 def darwin_daemons(installed_contents: Path, log_dir: str) -> tuple:
@@ -289,7 +210,7 @@ def darwin_daemons(installed_contents: Path, log_dir: str) -> tuple:
         {
             "label": CLIENT_TAILSCALE_LAUNCHD_LABEL,
             "program_arguments": ["/bin/sh", "-c", command],
-            "log_path": log_dir + "/" + TAILSCALE_LOG_NAME,
+            "log_path": log_dir + "/" + CLIENT_TAILSCALE_LOG_NAME,
             "extra": {
                 "RunAtLoad": False,
                 "KeepAlive": {"SuccessfulExit": False},

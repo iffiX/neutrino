@@ -11,6 +11,8 @@ TAILSCALE_IPV6_NETWORK = "fd7a:115c:a1e0::/48"
 # The daemon's words for a node it does not hold, and for one on the tailnet.
 TAILSCALE_BACKENDS_WITHOUT_LOGIN = ("NeedsLogin", "NoState", "NeedsMachineAuth")
 TAILSCALE_BACKEND_RUNNING = "Running"
+# The daemon's word from its start until it has read its state.
+TAILSCALE_BACKEND_NO_STATE = "NoState"
 # What the CLI writes when no daemon answers.
 TAILSCALE_DAEMON_DOWN_MARKS = (
     "failed to connect to local tailscaled",
@@ -34,22 +36,34 @@ TAILSCALE_BUNDLED_PATHS = {
 
 # The client's tailscaled on each system: its service, its state, its socket
 # and its device and port, apart from Tailscale's defaults, which a hub on
-# the same machine and a person's own install use.
+# the same machine and a person's own install use. On Windows the EasyTier
+# daemon runs it as its own child. tailscaled refuses a pipe outside the
+# administrators' prefix.
 CLIENT_TAILSCALE_SERVICE_LINUX = "neutrino_client_tailscale.service"
-CLIENT_TAILSCALE_SERVICE_WINDOWS = "NeutrinoClientTailscale"
 CLIENT_TAILSCALE_LAUNCHD_LABEL = "com.neutrino.client.tailscale"
 CLIENT_TAILSCALE_STATE_DIR_LINUX = CLIENT_STATE_DIR_LINUX + "/tailscale"
 CLIENT_TAILSCALE_STATE_DIR_DARWIN = CLIENT_STATE_DIR_DARWIN + "/tailscale"
 CLIENT_TAILSCALE_STATE_NAME_WINDOWS = "tailscale"
 CLIENT_TAILSCALE_SOCKET_PATH_LINUX = "/run/neutrino/client/tailscaled.sock"
 CLIENT_TAILSCALE_SOCKET_PATH_DARWIN = "/var/run/neutrino/client/tailscaled.sock"
-CLIENT_TAILSCALE_PIPE_WINDOWS = r"\\.\pipe\neutrino_client_tailscaled"
+CLIENT_TAILSCALE_PIPE_WINDOWS = (
+    r"\\.\pipe\ProtectedPrefix\Administrators\Neutrino\tailscaled_client"
+)
 CLIENT_TAILSCALE_INTERFACE_NAMES = {
     "linux": "tsclient0",
     "windows": "NeutrinoTailscale",
     "darwin": "utun",
 }
 CLIENT_TAILSCALE_PORT = 41642
+# tailscaled's mode on Windows that opens its pipe to its own account alone,
+# SYSTEM.
+TAILSCALE_WINDOWS_MODE_FLAG = "--windows-mode=dev"
+# The variable naming the folder of the daemon's log files and log id, else
+# the vendor's own.
+TAILSCALE_LOGS_DIR_VARIABLE = "TS_LOGS_DIR"
+# The file of the daemon's output in the client's log directory, on macOS
+# and Windows.
+CLIENT_TAILSCALE_LOG_NAME = "tailscaled.log"
 # The priority of the Linux rules that keep a network of this machine on the
 # main table, ahead of tailscaled's rule for its table 52 at 5270.
 CLIENT_TAILSCALE_LOCAL_RULE_PRIORITY = 5260

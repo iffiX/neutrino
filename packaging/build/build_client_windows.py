@@ -22,7 +22,8 @@ runs when the person opens it. The overlay daemons it carries are services
 that start with Windows: NetBird's own daemon, the client's own EasyTier
 daemon, ``nclient.exe easytier-daemon --service`` as SYSTEM, which runs
 EasyTier's core as its child only while a network or a console is
-configured, and the files daemon, ``nclient.exe files-daemon --service`` as
+configured and tailscaled as its child only while Tailscale is in use, and
+the files daemon, ``nclient.exe files-daemon --service`` as
 SYSTEM, which runs tun2socks on the files adapter only while a resident
 asks for it. Beside EasyTier's core and CLI ride tun2socks, wintun.dll and a
 stand-in
@@ -801,7 +802,7 @@ def daemons_source(payload_dir: Path) -> str:
         {"Id": "Daemons", "Directory": "INSTALLFOLDER"},
         (easytier,)
         + tuple(netbird_payload.windows_components(wix_build, payload_dir))
-        + tuple(tailscale_payload.windows_components(wix_build, payload_dir)),
+        + tuple(tailscale_payload.windows_components(wix_build)),
     )
 
 
@@ -852,7 +853,6 @@ def _wix_source(staged: dict, version: str, publisher: str, machine: str) -> str
     excludes = "".join(
         "\n        " + wix_build.element("Exclude", {"Files": str(path)})
         for path in netbird_payload.windows_excluded(payload_dir)
-        + tailscale_payload.windows_excluded(payload_dir)
     )
     folders = "".join(
         netbird_payload.windows_state_folders(wix_build)

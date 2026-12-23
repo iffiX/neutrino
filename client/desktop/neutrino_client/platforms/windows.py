@@ -56,10 +56,15 @@ from neutrino_client.constants import (
     CLIENT_UPDATE_RUNAS_VERB,
     CLIENT_UPDATE_WINDOWS_CANCELLED,
 )
+from neutrino_client import bundled
 from neutrino_client.platforms import win32
 from neutrino_client.tailscale.constants import (
+    CLIENT_TAILSCALE_INTERFACE_NAMES,
     CLIENT_TAILSCALE_PIPE_WINDOWS,
-    CLIENT_TAILSCALE_SERVICE_WINDOWS,
+    CLIENT_TAILSCALE_PORT,
+    CLIENT_TAILSCALE_STATE_NAME_WINDOWS,
+    TAILSCALE_LOGS_DIR_VARIABLE,
+    TAILSCALE_WINDOWS_MODE_FLAG,
 )
 from neutrino_client.netbird.constants import (
     CLIENT_NETBIRD_DAEMON_PORT_WINDOWS,
@@ -608,21 +613,28 @@ class WindowsPlatform(ClientPlatform):
         ]
 
     def tailscale_socket_address(self) -> str:
-        """The pipe named ``neutrino_client_tailscaled``."""
+        """The pipe ``Neutrino\\tailscaled_client`` under the administrators' prefix."""
         return CLIENT_TAILSCALE_PIPE_WINDOWS
 
-    def tailscale_service_commands(self, is_on: bool) -> list:
-        """PowerShell's ``Start-Service`` on the Tailscale service, or ``Stop-Service``."""
-        verb = "Start-Service" if is_on else "Stop-Service"
-        return [
-            [
-                _powershell_path(),
-                "-NoProfile",
-                "-NonInteractive",
-                "-Command",
-                f"{verb} -Name {CLIENT_TAILSCALE_SERVICE_WINDOWS}",
-            ]
+    def tailscale_child_command(self) -> "tuple[list, dict]":
+        """The carried tailscaled on the client's pipe, device and port.
+
+        The pipe is open to SYSTEM alone.
+
+        Returns:
+            ``(argv, env)``: its state and its logs in ``tailscale`` under
+            the client's state directory.
+        """
+        state = os.path.join(self.state_dir(), CLIENT_TAILSCALE_STATE_NAME_WINDOWS)
+        argv = [
+            bundled.bundled_path("tailscaled"),
+            f"--statedir={state}",
+            f"--socket={CLIENT_TAILSCALE_PIPE_WINDOWS}",
+            f"--tun={CLIENT_TAILSCALE_INTERFACE_NAMES['windows']}",
+            f"--port={CLIENT_TAILSCALE_PORT}",
+            TAILSCALE_WINDOWS_MODE_FLAG,
         ]
+        return argv, {**os.environ, TAILSCALE_LOGS_DIR_VARIABLE: state}
 
     def easytier_state_dir(self) -> str:
         """``easytier`` under ``Neutrino\\client\\state`` in ProgramData."""

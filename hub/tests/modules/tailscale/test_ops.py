@@ -331,7 +331,10 @@ def test_a_failed_up_keeps_its_words_without_the_key(monkeypatch, stored, tmp_pa
     ("system", "socket"),
     [
         ("linux", "--socket=/run/neutrino/hub/tailscaled.sock"),
-        ("win32", r"--socket=\\.\pipe\neutrino_hub_tailscaled"),
+        (
+            "win32",
+            r"--socket=\\.\pipe\ProtectedPrefix\Administrators\Neutrino\tailscaled_hub",
+        ),
     ],
 )
 def test_every_command_names_the_hubs_own_daemon(monkeypatch, system, socket):

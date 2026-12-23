@@ -462,6 +462,35 @@ def test_easytier_is_asked_of_the_daemons_pipe(monkeypatch, tmp_path):
     )
 
 
+def test_tailscaled_runs_as_the_daemons_child_on_a_protected_pipe(
+    monkeypatch, tmp_path
+):
+    """tailscaled refuses a pipe outside the administrators' prefix, and its
+    dev mode opens the pipe to SYSTEM alone."""
+    monkeypatch.setenv("PROGRAMDATA", str(tmp_path / "ProgramData"))
+    monkeypatch.setattr(
+        windows_module.bundled, "bundled_path", lambda name: f"C:\\bin\\{name}.exe"
+    )
+    subject = WindowsPlatform(win32=FakeDaemonWin32())
+    state = os.path.join(
+        str(tmp_path / "ProgramData"), "Neutrino", "client", "state", "tailscale"
+    )
+
+    argv, env = subject.tailscale_child_command()
+
+    pipe = "\\\\.\\pipe\\ProtectedPrefix\\Administrators\\Neutrino\\tailscaled_client"
+    assert subject.tailscale_socket_address() == pipe
+    assert argv == [
+        "C:\\bin\\tailscaled.exe",
+        f"--statedir={state}",
+        f"--socket={pipe}",
+        "--tun=NeutrinoTailscale",
+        "--port=41642",
+        "--windows-mode=dev",
+    ]
+    assert env["TS_LOGS_DIR"] == state
+
+
 def test_the_state_directory_is_system_and_the_administrators_alone(
     monkeypatch, tmp_path
 ):

@@ -62,8 +62,14 @@ TAILSCALE_MATERIAL_FILE_NAME = "material.json"
 # The states of a daemon that holds no node: the client's tailnet is gone.
 TAILSCALE_BACKENDS_LOGGED_OUT = ("NeedsLogin", "NeedsMachineAuth")
 TAILSCALE_SOCKET_PATH = UTILS_RUNTIME_ROOT / TAILSCALE_SOCKET_NAME
-# Windows names its socket as a named pipe.
-TAILSCALE_WINDOWS_PIPE = r"\\.\pipe\neutrino_hub_tailscaled"
+# Windows names its socket as a named pipe. tailscaled refuses a pipe outside
+# the administrators' prefix.
+TAILSCALE_WINDOWS_PIPE = (
+    r"\\.\pipe\ProtectedPrefix\Administrators\Neutrino\tailscaled_hub"
+)
+# tailscaled's mode on Windows that opens its pipe to its own account alone,
+# SYSTEM.
+TAILSCALE_WINDOWS_MODE_FLAG = "--windows-mode=dev"
 # The device and the peer port, on every system that lets the daemon name
 # them; macOS takes the next free utunN.
 TAILSCALE_DEVICE_NAME = "tailscale0"

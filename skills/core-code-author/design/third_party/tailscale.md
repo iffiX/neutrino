@@ -1,10 +1,13 @@
-# Tailscale on Android
+# Tailscale on Android and Windows
 
 `libtailscale.so` is the program the Android app runs to join a hub's tailnet.
 It is Tailscale's own engine and local backend (`tailscale/tailscale`,
 BSD-3-Clause) put together by a Go `main` of Neutrino's, started by the app as
 a process of its own and handed the phone's TUN device over a unix socket. The
 hub and the desktop clients run the same release as `tailscaled`.
+
+`third_party/tailscale/windows/` holds one file the Windows build adds to the
+hub's and the desktop client's `tailscaled` ("tailscaled on Windows").
 
 `third_party/tailscale/android/` holds that program, its own Go module and its
 tests. `packaging/build/build_core_tailscale.py` builds it against the pinned
@@ -31,3 +34,11 @@ release. The control channel it speaks is the shared engine module
 | The prefs are `RouteAll` and `CorpDNS` on, with the phone's name as the hostname. The routes the tailnet hands out reach the app in `tun_request`, and the app decides which the device carries. | One place decides the routes for the three engines ([client.md](../client.md), "The Android app's virtual network"). |
 | A key goes to Tailscale only while the state holds no node of the hub's tailnet: the key the client link carried, else one the hub makes when the app asks with `overlay_key`. A state holding a node of another tailnet is logged out first. With no node and no key the program ends `overlay_key_needed`; a key Tailscale refuses, spent or expired, ends it `overlay_key_refused`. The app then asks the hub once and starts the program again. | The same rule as the desktop client's ([client.md](../client.md), "The client's tailscaled"): a turn of **Use** off and on again needs no key, and a key is worth nothing once used. |
 | The status the app reads is the backend's state, the phone's IPv4 address on the tailnet as a `/32`, and the IPv4 address of each online peer, every 10 s and at each change. | The app's line and its round follow the address and the peers. |
+
+## tailscaled on Windows
+
+| Rule | Reason |
+| --- | --- |
+| `packaging/build/build_tailscale.py` adds `tun_guid_windows.go` to `cmd/tailscaled` as `neutrino_tun_guid_windows.go` through `go build -overlay`, for Windows alone. The unpacked tree stays as the archive holds it, and the CLI and the other systems' builds take nothing. | The cached tree is checked against its digest and shared with the Android build. |
+| A tailscaled started with `--tun=<name>` requests the Wintun adapter GUID made from that name: SHA-1 of `neutrino tailscaled tun <name>`, as a version 5 GUID. Without `--tun`, as under the service control manager, it keeps Tailscale's fixed GUID. | Tailscale requests one fixed GUID, `{37217669-42da-4657-a55b-0d995d328250}`, for every adapter, and Wintun refuses a second adapter of a GUID in use: the client's tailscaled beside the hub's retried for 5 minutes with "Cannot create a file when that file already exists". A GUID kept from start to start keeps Windows' network profile of the adapter. |
+| The init that sets it runs in package `main`, after `tstun`'s init has set the fixed one. | Go runs every imported package's init before `main`'s. |

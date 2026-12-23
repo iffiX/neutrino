@@ -10,13 +10,16 @@ its SHA-256, unpacked once under ``~/.cache/neutrino/tailscale/``, and
 cross-compiled static, ``CGO_ENABLED=0``, with the release's version stamped
 the way Tailscale's own builds stamp it. Both programs land in
 ``dist/go/<target>/`` (``.exe`` on Windows), beside the transport, where every
-hub and client package build of that target takes them from.
+hub and client package build of that target takes them from. On Windows the
+build adds ``third_party/tailscale/windows/`` to ``cmd/tailscaled`` through an
+overlay, leaving the unpacked tree as it is.
 
 Not pure: downloads, unpacks and compiles.
 """
 
 import argparse
 import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -45,6 +48,9 @@ TAILSCALE_PACKAGES = {
     TAILSCALE_DAEMON_NAME: "./cmd/tailscaled",
     TAILSCALE_CLI_NAME: "./cmd/tailscale",
 }
+# The files the Windows build adds to tailscaled's package.
+TAILSCALE_WINDOWS_FILES_DIR = REPO_ROOT / "third_party" / "tailscale" / "windows"
+TAILSCALE_WINDOWS_OS = "windows"
 
 
 def source_dir() -> Path:
@@ -80,6 +86,27 @@ def source_dir() -> Path:
     return directory
 
 
+def overlay_of(source: Path, goos: str, name: str) -> dict:
+    """The files added to one program's package for one system.
+
+    Args:
+        source: The unpacked source.
+        goos: The target system, as Go names it.
+        name: ``tailscaled`` or ``tailscale``.
+
+    Returns:
+        Each added file's path in the package to its path in this
+        repository; empty when nothing is added.
+    """
+    if goos != TAILSCALE_WINDOWS_OS or name != TAILSCALE_DAEMON_NAME:
+        return {}
+    package = source / TAILSCALE_PACKAGES[name]
+    return {
+        str(package / f"neutrino_{path.name}"): str(path)
+        for path in sorted(TAILSCALE_WINDOWS_FILES_DIR.glob("*.go"))
+    }
+
+
 def build(target: str, output_dir: Path) -> list:
     """Cross-compile both programs for one target.
 
@@ -112,18 +139,16 @@ def build(target: str, output_dir: Path) -> list:
     for name, package in TAILSCALE_PACKAGES.items():
         destination = output_dir / "go" / target / f"{name}{extension}"
         destination.parent.mkdir(parents=True, exist_ok=True)
-        command = [
-            program,
-            "build",
-            "-trimpath",
-            "-ldflags",
-            stamp,
-            "-o",
-            str(destination.resolve()),
-            package,
-        ]
-        print(" ".join(command))
-        result = subprocess.run(command, cwd=source, env=environment, check=False)
+        command = [program, "build", "-trimpath", "-ldflags", stamp]
+        added = overlay_of(source, goos, name)
+        with tempfile.TemporaryDirectory() as workdir:
+            if added:
+                overlay = Path(workdir) / "overlay.json"
+                overlay.write_text(json.dumps({"Replace": added}))
+                command += ["-overlay", str(overlay)]
+            command += ["-o", str(destination.resolve()), package]
+            print(" ".join(command))
+            result = subprocess.run(command, cwd=source, env=environment, check=False)
         if result.returncode != 0:
             raise SystemExit(
                 f"go build of {name} for {target} exited {result.returncode}"

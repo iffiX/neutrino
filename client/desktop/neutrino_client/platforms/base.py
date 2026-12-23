@@ -754,6 +754,14 @@ class ClientPlatform:
         """
         raise PlatformUnsupportedError("no Tailscale here")
 
+    def tailscale_child_command(self) -> "tuple[list, dict] | None":
+        """How the EasyTier daemon runs the client's tailscaled as its own child.
+
+        Returns:
+            ``(argv, env)``; None where a system service runs it.
+        """
+        return None
+
     def switch_tailscale_service(self, is_on: bool) -> None:
         """Start the client's Tailscale service, or stop it; run as root.
 

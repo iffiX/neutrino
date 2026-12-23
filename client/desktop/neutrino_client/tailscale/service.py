@@ -4,7 +4,8 @@ The daemon's service runs only while Tailscale is in use: ``tailscale_on``
 keeps the file ``tailscale_in_use``, starts the service and brings the
 daemon up on the tailnet the hub names, with a key when it holds no node of
 that tailnet; ``tailscale_off`` brings it down, keeping its node, and stops
-the service. ``tailscale_status`` reads where it stands, and
+the service. On Windows the EasyTier daemon runs tailscaled as its own child
+in place of a service. ``tailscale_status`` reads where it stands, and
 ``tailscale_routes`` sets whether it accepts the tailnet's subnet routes and
 which of this machine's networks stay on its own routes. Every change of
 prefs runs as root, since tailscaled takes them from root alone, and every
@@ -33,6 +34,7 @@ from neutrino_client.tailscale.constants import (
     CLIENT_TAILSCALE_START_POLL_S,
     CLIENT_TAILSCALE_START_WAIT_S,
     CLIENT_TAILSCALE_UP_TIMEOUT_S,
+    TAILSCALE_BACKEND_NO_STATE,
     TAILSCALE_BACKENDS_WITHOUT_LOGIN,
     TAILSCALE_DAEMON_DOWN_MARKS,
     TAILSCALE_KEY_REFUSED_MARKS,
@@ -104,7 +106,16 @@ def _words(result) -> str:
 class ClientTailscaleRoot:
     """The client's tailscaled, as root: its service, its node and its prefs."""
 
-    def __init__(self, *, platform, state_dir: str, log=print, run=None, sleep=None):
+    def __init__(
+        self,
+        *,
+        platform,
+        state_dir: str,
+        log=print,
+        run=None,
+        sleep=None,
+        child=None,
+    ):
         """
         Args:
             platform: The machine's platform: it starts and stops the
@@ -115,8 +126,12 @@ class ClientTailscaleRoot:
             run: ``run(command, timeout_s)`` returns a completed process;
                 None runs the command.
             sleep: Waits a number of seconds; None uses ``time.sleep``.
+            child: The supervisor that runs tailscaled as the EasyTier
+                daemon's child, its command :meth:`child_command`; None
+                starts and stops the platform's service.
         """
         self._platform = platform
+        self._child = child
         self._in_use_path = os.path.join(state_dir, CLIENT_TAILSCALE_IN_USE_FILE_NAME)
         self._key_path = os.path.join(state_dir, CLIENT_TAILSCALE_KEY_FILE_NAME)
         self._log = log
@@ -134,7 +149,18 @@ class ClientTailscaleRoot:
         Raises:
             OSError: When a start fails.
         """
-        self._platform.switch_tailscale_service(self.is_in_use)
+        self._switch(self.is_in_use)
+
+    def child_command(self) -> "tuple[list, dict] | None":
+        """tailscaled's start line as the EasyTier daemon's child.
+
+        Returns:
+            The platform's ``(argv, env)`` while Tailscale is in use; None
+            otherwise.
+        """
+        if not self.is_in_use:
+            return None
+        return self._platform.tailscale_child_command()
 
     def on(self, request: dict) -> "dict | None":
         """Bring the client's tailscaled onto the hub's tailnet.
@@ -159,7 +185,7 @@ class ClientTailscaleRoot:
         key = str(request.get("auth_key", "") or "")
         is_routes_accepted = request.get("is_routes_accepted") is not False
         files.write_text(self._in_use_path, "", mode=0o600)
-        self._platform.switch_tailscale_service(True)
+        self._switch(True)
         status = self._started_status()
         if status is None:
             return _refusal("overlay_daemon_down")
@@ -200,7 +226,7 @@ class ClientTailscaleRoot:
             self._run(["down"], CLIENT_TAILSCALE_COMMAND_TIMEOUT_S)
             os.unlink(self._in_use_path)
             self._log("Tailscale not in use")
-        self._platform.switch_tailscale_service(False)
+        self._switch(False)
         self._platform.keep_tailscale_networks_local([])
         return None
 
@@ -274,6 +300,13 @@ class ClientTailscaleRoot:
         flags.append(f"--timeout={int(CLIENT_TAILSCALE_UP_TIMEOUT_S) - 15}s")
         return flags
 
+    def _switch(self, is_on: bool) -> None:
+        """Start the daemon, or stop it: the child when there is one, else the service."""
+        if self._child is None:
+            self._platform.switch_tailscale_service(is_on)
+        elif not (is_on and self._child.is_running):
+            self._child.apply()
+
     def _status(self) -> "dict | None":
         result = self._run(["status", "--json"], CLIENT_TAILSCALE_COMMAND_TIMEOUT_S)
         if any(mark in _words(result).lower() for mark in TAILSCALE_DAEMON_DOWN_MARKS):
@@ -281,11 +314,17 @@ class ClientTailscaleRoot:
         return parse_status(result.stdout or "")
 
     def _started_status(self) -> "dict | None":
-        """The status once the daemon just started answers; None if it does not."""
+        """The status once the new daemon has left NoState; None if it does not answer."""
         waited = 0.0
         while True:
+            asked_at = time.monotonic()
             status = self._status()
-            if status is not None or waited >= CLIENT_TAILSCALE_START_WAIT_S:
+            waited += time.monotonic() - asked_at
+            is_read = (
+                status is not None
+                and status["backend_state"] != TAILSCALE_BACKEND_NO_STATE
+            )
+            if is_read or waited >= CLIENT_TAILSCALE_START_WAIT_S:
                 return status
             self._sleep(CLIENT_TAILSCALE_START_POLL_S)
             waited += CLIENT_TAILSCALE_START_POLL_S

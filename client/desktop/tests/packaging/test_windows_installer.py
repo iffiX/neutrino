@@ -96,7 +96,7 @@ def test_every_service_stop_is_waited_for_before_the_files_are_written(source):
     ]
 
     assert {element.get("Name") for element in stops} == DAEMON_SERVICES | set(
-        netbird_payload.WINDOWS_SERVICES + tailscale_payload.WINDOWS_SERVICES
+        netbird_payload.WINDOWS_SERVICES
     )
     for element in stops:
         assert element.get("Wait") == "yes", element.get("Name")
@@ -104,7 +104,7 @@ def test_every_service_stop_is_waited_for_before_the_files_are_written(source):
 
 def test_the_installer_registers_the_daemons_and_no_other_service(source):
     assert set(services(source)) == DAEMON_SERVICES | set(
-        netbird_payload.WINDOWS_SERVICES + tailscale_payload.WINDOWS_SERVICES
+        netbird_payload.WINDOWS_SERVICES
     )
     for element in services(source).values():
         assert element.get("Account") == "LocalSystem"
@@ -122,31 +122,35 @@ def test_every_daemon_starts_with_windows_and_goes_with_the_client(source):
 
 
 def test_the_engine_services_start_on_demand_and_go_with_the_client(source):
-    for name in netbird_payload.WINDOWS_SERVICES + tailscale_payload.WINDOWS_SERVICES:
+    for name in netbird_payload.WINDOWS_SERVICES:
         assert services(source)[name].get("Start") == "demand"
         assert controls(source)[name].get("Start") is None
         assert controls(source)[name].get("Stop") == "both"
         assert controls(source)[name].get("Remove") == "uninstall"
 
 
-def test_tailscaled_keeps_its_logs_in_its_own_state_folder(source):
-    """Without the variable the daemon writes ProgramData\\Tailscale, the
-    vendor's own Tailscale's folder."""
+def test_tailscaled_rides_in_the_payload_with_its_state_folder(source):
+    """The EasyTier daemon runs tailscaled as its child, so no service names
+    it and the payload's glob carries it."""
     root = xml.etree.ElementTree.fromstring(source)
-    key = "SYSTEM\\CurrentControlSet\\Services\\NeutrinoClientTailscale"
-    values = [
-        element
-        for element in root.iter(f"{WXS}RegistryValue")
-        if element.get("Key") == key
-    ]
+    folders = {
+        element.get("Id"): element.get("Name")
+        for element in root.iter(f"{WXS}Directory")
+    }
+    components = {
+        component.get("Id"): component for component in root.iter(f"{WXS}Component")
+    }
 
-    assert [(v.get("Name"), v.get("Type"), v.get("Value")) for v in values] == [
-        (
-            "Environment",
-            "multiString",
-            "TS_LOGS_DIR=[CommonAppDataFolder]Neutrino\\client\\state\\tailscale",
-        )
-    ]
+    assert "tailscaled" not in " ".join(
+        element.get("Arguments", "") for element in services(source).values()
+    )
+    assert "tailscaled.exe" not in "".join(
+        element.get("Files", "") for element in root.iter(f"{WXS}Exclude")
+    )
+    assert folders[tailscale_payload.TAILSCALE_DATA_FOLDER_ID] == "tailscale"
+    assert components["TailscaleDataFolder"].get("Directory") == (
+        tailscale_payload.TAILSCALE_DATA_FOLDER_ID
+    )
 
 
 def test_the_easytier_service_is_the_client_run_as_its_daemon(source):
@@ -225,7 +229,6 @@ def test_the_daemon_binaries_are_service_components_and_not_files_of_the_glob(
     netbird_excluded = [
         str(path).replace("\\", "/")
         for path in netbird_payload.windows_excluded(Path("C:\\build\\payload"))
-        + tailscale_payload.windows_excluded(Path("C:\\build\\payload"))
     ]
     assert [name.replace("\\", "/") for name in excluded] == netbird_excluded + [
         "C:/build/payload/nclient.exe"

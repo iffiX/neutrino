@@ -1,6 +1,7 @@
 """The one easytier-core process the EasyTier daemon runs, as its own child.
 
-The files daemon runs its tun2socks under the same supervisor, by name.
+The files daemon runs its tun2socks under the same supervisor, by name, and
+the EasyTier daemon its tailscaled on Windows.
 
 The core runs only while its command is not None, which is while at least
 one manual network or a console is configured. A change restarts it at

@@ -53,6 +53,8 @@ third_party/         Third-party code Neutrino changes or builds into, one
                      third_party/netbird.md.
   tailscale/android/ The Android app's Tailscale program, a Go module over
                      the pinned release. Design: third_party/tailscale.md.
+  tailscale/windows/ The file the Windows build adds to the pinned release's
+                     cmd/tailscaled. Design: third_party/tailscale.md.
 share_page/          The page an App share link opens: plain HTML and
                      JavaScript, no build step, hosted as static files.
 packaging/           Building every package, and driving a built one on a

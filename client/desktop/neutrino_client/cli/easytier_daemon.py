@@ -6,7 +6,9 @@ makes its state directory, runs the core to match what that directory
 holds, and answers on its socket until it is stopped, when the core is
 stopped with it. Its log goes to standard error, and as a Windows service
 to ``daemon.log`` in the client's log root, rotated; the core's output goes
-to ``core.log`` beside it.
+to ``core.log`` beside it. Where the platform names a start line for
+tailscaled, the daemon runs it as its own child too, its output in
+``tailscaled.log``.
 """
 
 import logging
@@ -24,6 +26,7 @@ from neutrino_client.constants import (
     CLIENT_EASYTIER_SERVICE_WINDOWS,
 )
 from neutrino_client.control.easytier_socket import EasytierSocketServer
+from neutrino_client.tailscale.constants import CLIENT_TAILSCALE_LOG_NAME
 from neutrino_client.tailscale.service import ClientTailscaleRoot
 from neutrino_client.core.easytier_daemon import EasytierDaemon
 from neutrino_client.core.easytier_supervisor import EasytierCoreSupervisor
@@ -84,7 +87,9 @@ def start_daemon(platform, state_dir: str, log) -> dict:
         log: Callable used for progress messages.
 
     Returns:
-        ``{"daemon", "supervisor", "server"}``, for :func:`stop_daemon`.
+        ``{"daemon", "supervisor", "tailscale_child", "server"}``, for
+        :func:`stop_daemon`; ``tailscale_child`` None where a system service
+        runs tailscaled.
 
     Raises:
         OSError: When a directory or the socket cannot be taken.
@@ -102,6 +107,25 @@ def start_daemon(platform, state_dir: str, log) -> dict:
         core_log=core_log,
         on_started=platform.bind_child_process,
     )
+    tailscale = None
+    tailscale_child = None
+    if bundled_path("tailscale"):
+        if platform.tailscale_child_command() is not None:
+            tailscale_child = EasytierCoreSupervisor(
+                command_of=lambda: holder["tailscale"].child_command(),
+                log=log,
+                core_log=file_log(
+                    os.path.join(_log_dir(platform), CLIENT_TAILSCALE_LOG_NAME),
+                    "tailscaled",
+                    log_format=CORE_LOG_FORMAT,
+                ),
+                on_started=platform.bind_child_process,
+                name="tailscaled",
+            )
+        tailscale = ClientTailscaleRoot(
+            platform=platform, state_dir=state_dir, log=log, child=tailscale_child
+        )
+        holder["tailscale"] = tailscale
     daemon = EasytierDaemon(
         state_dir=state_dir,
         core_path=bundled_path("easytier-core"),
@@ -109,11 +133,7 @@ def start_daemon(platform, state_dir: str, log) -> dict:
         log=log,
         watch_process=platform.watch_process,
         switch_netbird=platform.switch_netbird_service,
-        tailscale=(
-            ClientTailscaleRoot(platform=platform, state_dir=state_dir, log=log)
-            if bundled_path("tailscale")
-            else None
-        ),
+        tailscale=tailscale,
         restore_routes=platform.restore_interface_routes,
     )
     holder["daemon"] = daemon
@@ -126,12 +146,19 @@ def start_daemon(platform, state_dir: str, log) -> dict:
     server.bind()
     daemon.restore()
     supervisor.start()
+    if tailscale_child is not None:
+        tailscale_child.start()
     server.start()
-    return {"daemon": daemon, "supervisor": supervisor, "server": server}
+    return {
+        "daemon": daemon,
+        "supervisor": supervisor,
+        "tailscale_child": tailscale_child,
+        "server": server,
+    }
 
 
 def stop_daemon(parts: dict, log) -> None:
-    """Stop serving and stop the core.
+    """Stop serving and stop the core and tailscaled.
 
     Args:
         parts: What :func:`start_daemon` returned.
@@ -140,6 +167,8 @@ def stop_daemon(parts: dict, log) -> None:
     log("stopping")
     parts["server"].stop()
     parts["supervisor"].stop()
+    if parts["tailscale_child"] is not None:
+        parts["tailscale_child"].stop()
 
 
 def file_log(path: str, name: str, *, log_format: str = LOG_FORMAT):

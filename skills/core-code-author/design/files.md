@@ -520,8 +520,10 @@ directory is a collision that shows up as whichever started second failing
 to bind. On Windows the same things are named pipes: `neutrino_agent`,
 `neutrino_hub_transport`, `neutrino_agent_transport`,
 `neutrino_client_easytier`, `neutrino_client_<user>` and
-`neutrino_client_transport_<user>`, and the client's NetBird daemon answers
-on `tcp://127.0.0.1:41733`, the hub's on 41732.
+`neutrino_client_transport_<user>`, and the hub's and the client's tailscaled
+`ProtectedPrefix\Administrators\Neutrino\tailscaled_hub` and
+`ProtectedPrefix\Administrators\Neutrino\tailscaled_client`; the client's
+NetBird daemon answers on `tcp://127.0.0.1:41733`, the hub's on 41732.
 
 `hub/panel_port` is readable by every local account. The application entry
 `Neutrino Hub` runs as the person who opened it and probes the panel at that
