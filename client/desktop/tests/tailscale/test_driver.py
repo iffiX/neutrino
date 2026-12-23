@@ -280,3 +280,41 @@ def test_off_linux_no_overlap_takes_the_routes(os_name):
     )
 
     assert daemon.requests[-1]["is_routes_accepted"] is True
+
+
+@pytest.mark.parametrize("os_name", ["windows", "darwin"])
+def test_off_linux_a_join_takes_no_route_whatever_the_switch(os_name):
+    """The routes come once the overlap check has read the networks."""
+    daemon = FakeDaemon(tailscale_on=[{}])
+
+    driver_over(daemon, os_name).join(MATERIAL, "laptop", is_routes_accepted=True)
+
+    (joined,) = [r for r in daemon.requests if r["verb"] == "tailscale_on"]
+    assert joined["is_routes_accepted"] is False
+
+
+@pytest.mark.parametrize("os_name", ["windows", "darwin"])
+def test_off_linux_networks_not_yet_read_take_no_route(os_name):
+    daemon = FakeDaemon(tailscale_status=[{"tailscale": offering("192.168.1.0/24")}])
+
+    driver_over(daemon, os_name).apply_routes(
+        MATERIAL, hostname="laptop", is_accepted=True, networks=[]
+    )
+
+    assert daemon.requests[-1] == {
+        "verb": "tailscale_routes",
+        "is_routes_accepted": False,
+        "local_networks": [],
+    }
+
+
+@pytest.mark.parametrize("os_name", ["windows", "darwin"])
+def test_off_linux_a_status_with_no_peers_yet_takes_no_route(os_name):
+    """Just after a join the daemon names no peer, and so no route either."""
+    daemon = FakeDaemon(tailscale_status=[{"tailscale": {**RUNNING, "peers": []}}])
+
+    driver_over(daemon, os_name).apply_routes(
+        MATERIAL, hostname="laptop", is_accepted=True, networks=["192.168.1.0/24"]
+    )
+
+    assert daemon.requests[-1]["is_routes_accepted"] is False

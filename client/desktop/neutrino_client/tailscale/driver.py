@@ -13,7 +13,8 @@ new one with ``overlay_key``.
 
 The routes switch reaches tailscaled as ``--accept-routes``; while it is on,
 this machine's networks that a peer's route overlaps stay on this machine's
-own routes.
+own routes. On Windows and macOS a join takes no route, and the routes come
+once no peer's route overlaps a network this machine is known to hold.
 """
 
 import ipaddress
@@ -208,7 +209,7 @@ class OverlayTailscaleDriver:
             material: The hub's overlay object.
             hostname: What this machine is called on the tailnet.
             is_routes_accepted: Whether the tailnet's subnet routes are
-                accepted.
+                accepted, at the join on Linux alone.
             ask_key: ``ask_key()`` returns a key the hub made for this
                 client; None asks nobody.
 
@@ -226,7 +227,8 @@ class OverlayTailscaleDriver:
                     "tailnet": self.network(material),
                     "hostname": hostname,
                     "auth_key": key,
-                    "is_routes_accepted": is_routes_accepted,
+                    "is_routes_accepted": is_routes_accepted
+                    and self._platform.os_name == "linux",
                 },
                 timeout_s=TAILSCALE_JOIN_REQUEST_S,
             )
@@ -254,7 +256,7 @@ class OverlayTailscaleDriver:
         While the switch is on, each of this machine's networks a peer's
         route overlaps stays on this machine's own routes on Linux; on
         Windows and macOS any such overlap takes no route at all until it
-        ends. Nothing is asked while the switch and those networks are as
+        ends, and so do networks or peers not read yet. Nothing is asked while the switch and those networks are as
         last applied.
 
         Args:
@@ -268,16 +270,18 @@ class OverlayTailscaleDriver:
                 ``overlay_daemon_down``.
         """
         kept = []
+        is_known = bool(networks)
         if is_accepted:
             found = self._request({"verb": "tailscale_status"}).get("tailscale")
             routes = found.get("routes") if isinstance(found, dict) else None
+            is_known = is_known and isinstance(found, dict) and bool(found.get("peers"))
             for route in routes or []:
                 if is_default_route(route):
                     continue
                 for network in overlapped_networks(route, networks):
                     if network not in kept:
                         kept.append(network)
-        if kept and self._platform.os_name != "linux":
+        if (kept or not is_known) and self._platform.os_name != "linux":
             is_accepted, kept = False, []
         wanted = (self.network(material), is_accepted, sorted(kept))
         if wanted == self._applied_routes:

@@ -1059,10 +1059,16 @@ class OverlayMemberships:
                 self._on_route(hub_id, host, material["provider"])
 
     def look_here(self) -> None:
-        """Read which hubs' networks this machine's own addresses already sit in."""
+        """Read which hubs' networks this machine's own addresses already sit in.
+
+        A read that finds no network failed, and the last networks read stand.
+        """
         networks = list(self._local_networks())
         with self._lock:
-            self._networks = networks
+            if networks:
+                self._networks = networks
+            else:
+                networks = list(self._networks)
             hubs = [
                 (hub_id, list(materials), list(self._urls.get(hub_id) or []))
                 for hub_id, materials in self._materials.items()
@@ -1225,6 +1231,10 @@ class OverlayMemberships:
         """
         with self._lock:
             networks = list(self._networks)
+        if not networks:
+            self.look_here()
+            with self._lock:
+                networks = list(self._networks)
         try:
             self._drivers[material["provider"]].apply_routes(
                 material,

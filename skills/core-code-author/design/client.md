@@ -514,7 +514,9 @@ client's runs that engine (`on`, or a step running) nor was last left `on`
 with it (`is_overlay_on` on a binding whose engine it is). The addresses are
 the ones the client already reads for the `lan` path: `ip -j address show up`
 on Linux, `ifconfig` on macOS, `Get-NetIPAddress` on Windows; the client
-reads them each time its overlay poll looks at the networks.
+reads them each time its overlay poll looks at the networks. A read that
+finds no network failed, and the networks last read stand; routes applied
+before the first read wait for one.
 
 | Engine | What holds the address | Linux | macOS | Windows |
 | --- | --- | --- | --- | --- |
@@ -573,7 +575,7 @@ the row says otherwise:
 | Engine | The switch | An overlapping route | The default route |
 | --- | --- | --- | --- |
 | NetBird | each poll reads `netbird networks list`; while on, `netbird networks select` names every route but those of the next two columns, and while off `netbird networks deselect all` runs; nothing runs while the selection already matches | deselected | an exit route is deselected |
-| Tailscale | `--accept-routes` at `tailscale up`, and `tailscale set --accept-routes` at a change, through `tailscale_routes`; the driver asks only when the switch or the overlapped networks moved | on Linux, one rule per overlapped network, `to <network> lookup main` at priority 5260, ahead of tailscaled's rule for its table 52 at 5270, added before the routes come and deleted after they go; on Windows and macOS, where tailscaled's route would win over the computer's own, the client runs `--accept-routes=false` while any offered route overlaps one of the computer's networks, and true again at the first poll after none does | the client never names `--exit-node`, and `--reset` clears one |
+| Tailscale | `--accept-routes` at `tailscale up`, and `tailscale set --accept-routes` at a change, through `tailscale_routes`; the driver asks only when the switch or the overlapped networks moved | on Linux, one rule per overlapped network, `to <network> lookup main` at priority 5260, ahead of tailscaled's rule for its table 52 at 5270, added before the routes come and deleted after they go; on Windows and macOS, where tailscaled's route would win over the computer's own, the client runs `--accept-routes=false` while any offered route overlaps one of the computer's networks, and while no network or no peer has been read yet, and true again at the first poll after none does; `tailscale up` there always states `--accept-routes=false`, and the routes come with the check that follows the join | the client never names `--exit-node`, and `--reset` clears one |
 | EasyTier | a manual network's file always names its `routes` list, which takes the place of every route the peers offer: while on, each poll reads `easytier-cli route` and the list names every IPv4 network the other peers offer but those of the next two columns, and while off it names none; a list read while the core lists no other peer leaves the file as it is; a join names the list the core's table gives, else the list last given; the daemon restarts the core only when the file changes; a console's network takes what the console sets | left out of the list | left out of the list, and the file names no exit node |
 
 On Android the app decides for every engine in one place: each engine asks

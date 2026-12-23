@@ -1528,3 +1528,30 @@ def test_a_routes_failure_is_logged_once_and_leaves_the_network_on():
 
     assert subject.hub_row("h1")["state"] == "on"
     assert sum("routes: overlay_routes_failed" in line for line in lines) == 1
+
+
+def test_a_connect_before_any_look_reads_the_networks_first():
+    """Networks not yet read would read as no overlap."""
+    subject, engines, _hubs, _steps = subject_for(
+        {"h1": [NETBIRD]}, networks=["192.168.1.0/24"], routes_accepted=[True]
+    )
+
+    subject.connect("h1")
+
+    assert engines["netbird"].routes[-1] == (True, ["192.168.1.0/24"])
+
+
+def test_a_read_that_finds_no_network_keeps_the_last_networks():
+    """PowerShell or ifconfig that does not answer reads as no network."""
+    networks = ["192.168.1.0/24"]
+    subject, engines, _hubs, _steps = subject_for(
+        {"h1": [NETBIRD]}, networks=networks, routes_accepted=[True]
+    )
+    subject.look_here()
+    subject.connect("h1")
+    networks.clear()
+
+    subject.apply_routes()
+    subject.watch()
+
+    assert engines["netbird"].routes[-1] == (True, ["192.168.1.0/24"])
