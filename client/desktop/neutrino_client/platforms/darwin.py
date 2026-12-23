@@ -16,6 +16,7 @@ EasyTier daemon over its socket, which needs no administrator.
 # client still imports on Python 3.9.
 from __future__ import annotations
 
+import ipaddress
 import os
 import re
 import select
@@ -52,7 +53,9 @@ from neutrino_client.netbird.constants import (
 )
 from neutrino_client.platforms.base import (
     ClientPlatform,
+    ifconfig_broadcast_addresses,
     ifconfig_networks,
+    netstat_routes,
     read_share_credentials,
     run_quietly,
     share_parts,
@@ -119,6 +122,10 @@ MACHINE_ID_ENTRY = re.compile(r'"IOPlatformUUID"\s*=\s*"([^"]+)"')
 
 OPEN_TOOL = "open"
 OPEN_TIMEOUT_S = 10
+
+IFCONFIG_TOOL = "/sbin/ifconfig"
+IFCONFIG_TIMEOUT_S = 10
+ROUTES_COMMAND = ["/usr/sbin/netstat", "-rn", "-f", "inet"]
 
 PASTE_TOOL = "pbpaste"
 COPY_TOOL = "pbcopy"
@@ -544,6 +551,44 @@ class DarwinPlatform(ClientPlatform):
         except (OSError, subprocess.SubprocessError):
             return []
         return ifconfig_networks(result.stdout)
+
+    def restore_interface_routes(self) -> list:
+        """Add back a missing route to each network a broadcast interface sits in.
+
+        The address is set again with its own mask, and the system adds its
+        route with it. A network the table holds a route to, on any
+        interface, is left as it is.
+
+        Returns:
+            Each route added, as ``<network> on <interface>``.
+        """
+        try:
+            addresses = run_quietly(
+                [IFCONFIG_TOOL], timeout_s=IFCONFIG_TIMEOUT_S, encoding="utf-8"
+            )
+            table = run_quietly(
+                ROUTES_COMMAND, timeout_s=IFCONFIG_TIMEOUT_S, encoding="utf-8"
+            )
+        except (OSError, subprocess.SubprocessError):
+            return []
+        if table.returncode != 0:
+            return []
+        routed = netstat_routes(table.stdout)
+        added = []
+        for interface, address in ifconfig_broadcast_addresses(addresses.stdout):
+            held = ipaddress.ip_interface(address)
+            if str(held.network) in routed:
+                continue
+            command = [IFCONFIG_TOOL, interface, "alias", str(held.ip)]
+            command += ["netmask", str(held.netmask)]
+            try:
+                done = run_quietly(command, timeout_s=IFCONFIG_TIMEOUT_S)
+            except (OSError, subprocess.SubprocessError):
+                continue
+            if done.returncode == 0:
+                routed.add(str(held.network))
+                added.append(f"{held.network} on {interface}")
+        return added
 
     def easytier_daemon_address(self) -> str:
         """``/var/run/neutrino/client/easytier.sock``."""

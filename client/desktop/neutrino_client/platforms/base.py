@@ -188,6 +188,65 @@ def ifconfig_networks(text: str) -> list:
     return address_networks(lines)
 
 
+def ifconfig_broadcast_addresses(text: str) -> list:
+    """The IPv4 addresses of each broadcast interface, from macOS ``ifconfig``.
+
+    Args:
+        text: The command's output.
+
+    Returns:
+        ``(interface, address/prefix)`` for each ``inet`` address with a
+        prefix shorter than 32 on an interface flagged ``BROADCAST``.
+    """
+    found = []
+    interface, is_broadcast = "", False
+    for line in (text or "").splitlines():
+        header = re.match(r"^(\S+): flags=\S*<([^>]*)>", line)
+        if header:
+            interface = header.group(1)
+            is_broadcast = "BROADCAST" in header.group(2).split(",")
+            continue
+        match = re.match(r"\s+inet (\S+) netmask 0x([0-9a-fA-F]{8})", line)
+        if not (match and is_broadcast and interface):
+            continue
+        prefix = bin(int(match.group(2), 16)).count("1")
+        if prefix < 32:
+            found.append((interface, f"{match.group(1)}/{prefix}"))
+    return found
+
+
+def netstat_routes(text: str) -> set:
+    """The IPv4 networks macOS ``netstat -rn -f inet`` prints a route to.
+
+    A destination drops its trailing zero bytes, and names its prefix only
+    when the prefix is not eight bits for each byte left.
+
+    Args:
+        text: The command's output.
+
+    Returns:
+        The network of each route but the default route, as ``a.b.c.d/n``.
+    """
+    routes = set()
+    for line in (text or "").splitlines():
+        fields = line.split()
+        if not fields or not fields[0][:1].isdigit():
+            continue
+        destination, _, prefix = fields[0].partition("/")
+        octets = destination.split(".")
+        if len(octets) > 4:
+            continue
+        address = ".".join(octets + ["0"] * (4 - len(octets)))
+        try:
+            network = ipaddress.ip_network(
+                f"{address}/{prefix or 8 * len(octets)}", strict=False
+            )
+        except ValueError:
+            continue
+        routes.add(str(network))
+    return routes
+
+
 class ClientPlatform:
     """What the client asks of the operating system, behind one seam.
 
@@ -574,6 +633,15 @@ class ClientPlatform:
         Returns:
             Each network as ``a.b.c.d/n`` or an IPv6 prefix; empty where the
             system does not say.
+        """
+        return []
+
+    def restore_interface_routes(self) -> list:
+        """Add back a missing route to each network a broadcast interface sits in.
+
+        Returns:
+            Each route added, as ``<network> on <interface>``; empty where
+            the system keeps those routes itself.
         """
         return []
 

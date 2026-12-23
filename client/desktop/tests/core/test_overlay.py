@@ -32,7 +32,10 @@ in with the network as it stands; a write onto a binding finishes before
 ``stop_keeping`` returns, and none starts after it; a join names the routes
 switch, and a network that is on takes it with this machine's networks at
 the connect and at each poll, a failure logged once; a manual EasyTier
-network's file names an empty ``routes`` list while the switch is off.
+network's file names the IPv4 routes the other peers offer but a default
+route and one overlapping this machine's networks while the switch is on,
+none while it is off, and is left as it is while the core lists no other
+peer.
 """
 
 import functools
@@ -100,6 +103,7 @@ class ScriptedPlatform:
         self._config_dir = str(tmp_path / "config")
         self.runs = []
         self.answers = {}
+        self.networks = []
 
     def config_dir(self) -> str:
         return self._config_dir
@@ -109,6 +113,9 @@ class ScriptedPlatform:
 
     def netbird_daemon_address(self) -> str:
         return NETBIRD_DAEMON
+
+    def local_networks(self) -> list:
+        return list(self.networks)
 
     def answer(self, binary, verb, stdout="", returncode=0, stderr=""):
         self.answers[(binary, verb)] = subprocess.CompletedProcess(
@@ -231,7 +238,7 @@ def test_an_easytier_join_hands_the_daemon_the_secret_in_the_body(tmp_path):
             "network_secret": "s3cret",  # scan: allow
             "peer": "tcp://203.0.113.7:11010",
             "hostname": "Alice-s-box",
-            "is_routes_accepted": True,
+            "routes": [],
         }
     ]
     assert platform.socket.addresses[0] == "/run/fake_easytier.sock"
@@ -1343,24 +1350,108 @@ def test_with_nobody_to_ask_a_join_that_needs_a_key_is_off_with_its_code():
 # --- the routes switch ---
 
 
-def test_a_manual_network_refusing_routes_names_an_empty_routes_list(tmp_path):
+def offered_routes(*cidrs):
+    """``easytier-cli route``: this node, and a hub offering ``cidrs``."""
+    return json.dumps(
+        [
+            {"ipv4": "10.144.144.5/24", "proxy_cidrs": "", "path_len": 0},
+            {"ipv4": "10.144.144.1/24", "proxy_cidrs": ",".join(cidrs), "path_len": 1},
+        ]
+    )
+
+
+def routes_line(tmp_path):
+    path = tmp_path / "easytier_state" / "networks" / "home.toml"
+    return [line for line in path.read_text().splitlines() if line.startswith("routes")]
+
+
+def test_a_manual_network_takes_the_offered_routes_but_the_overlapping_ones(
+    tmp_path,
+):
     easytier, platform = drivers(tmp_path)
     easytier.join(EASYTIER, "box")
+    platform.answer(
+        "easytier-cli",
+        "route",
+        stdout=offered_routes(
+            "192.168.1.0/24", "10.80.0.0/24", "0.0.0.0/0", "fd00::/64", "10.0.0.0/8"
+        ),
+    )
     applies = platform.socket.supervisor.applies
-    path = tmp_path / "easytier_state" / "networks" / "home.toml"
+
+    easytier.apply_routes(
+        EASYTIER, hostname="box", is_accepted=True, networks=["192.168.1.0/24"]
+    )
+
+    assert routes_line(tmp_path) == ['routes = ["10.0.0.0/8", "10.80.0.0/24"]']
+    assert platform.socket.supervisor.applies == applies + 1
+    assert platform.runs[-1] == (
+        "easytier-cli",
+        ["-p", CLIENT_EASYTIER_RPC_PORTAL, "-o", "json", "-n", "home", "route"],
+    )
+
+    easytier.apply_routes(
+        EASYTIER, hostname="box", is_accepted=True, networks=["10.80.0.0/24"]
+    )
+
+    assert routes_line(tmp_path) == ['routes = ["192.168.1.0/24"]']
+
+
+def test_a_manual_network_refusing_routes_names_an_empty_routes_list(tmp_path):
+    easytier, platform = drivers(tmp_path)
+    platform.answer("easytier-cli", "route", stdout=offered_routes("10.80.0.0/24"))
+    easytier.join(EASYTIER, "box")
+    assert routes_line(tmp_path) == ['routes = ["10.80.0.0/24"]']
+    runs = len(platform.runs)
 
     easytier.apply_routes(EASYTIER, hostname="box", is_accepted=False, networks=[])
 
-    assert "routes = []" in path.read_text().splitlines()
-    assert platform.socket.supervisor.applies == applies + 1
+    assert routes_line(tmp_path) == ["routes = []"]
+    assert len(platform.runs) == runs
 
+
+def test_a_core_listing_no_other_peer_leaves_the_file_as_it_is(tmp_path):
+    easytier, platform = drivers(tmp_path)
+    platform.answer("easytier-cli", "route", stdout=offered_routes("10.80.0.0/24"))
+    easytier.join(EASYTIER, "box")
+    applies = platform.socket.supervisor.applies
+    asked = len(platform.socket.requests)
+
+    for stdout in ("[]", json.dumps([{"proxy_cidrs": "", "path_len": 0}]), "x"):
+        platform.answer("easytier-cli", "route", stdout=stdout)
+        easytier.apply_routes(EASYTIER, hostname="box", is_accepted=True, networks=[])
+    platform.answer("easytier-cli", "route", returncode=1)
     easytier.apply_routes(EASYTIER, hostname="box", is_accepted=True, networks=[])
 
-    assert "routes = []" not in path.read_text().splitlines()
-    assert platform.socket.supervisor.applies == applies + 2
+    assert routes_line(tmp_path) == ['routes = ["10.80.0.0/24"]']
+    assert len(platform.socket.requests) == asked
+    assert platform.socket.supervisor.applies == applies
 
 
-def test_a_manual_network_already_on_the_switch_asks_the_daemon_nothing(tmp_path):
+def test_a_join_while_the_core_runs_nothing_names_the_routes_last_given(tmp_path):
+    easytier, platform = drivers(tmp_path)
+    platform.answer("easytier-cli", "route", stdout=offered_routes("10.80.0.0/24"))
+    easytier.join(EASYTIER, "box")
+    platform.answer("easytier-cli", "route", returncode=1)
+
+    easytier.join(EASYTIER, "box")
+
+    assert routes_line(tmp_path) == ['routes = ["10.80.0.0/24"]']
+
+
+def test_a_join_reads_this_machines_networks_from_the_platform(tmp_path):
+    easytier, platform = drivers(tmp_path)
+    platform.networks = ["10.80.0.0/24"]
+    platform.answer(
+        "easytier-cli", "route", stdout=offered_routes("10.80.0.0/24", "10.90.0.0/24")
+    )
+
+    easytier.join(EASYTIER, "box")
+
+    assert routes_line(tmp_path) == ['routes = ["10.90.0.0/24"]']
+
+
+def test_a_manual_network_already_on_its_routes_asks_the_daemon_nothing(tmp_path):
     easytier, platform = drivers(tmp_path)
     easytier.join(EASYTIER, "box", is_routes_accepted=False)
     asked = len(platform.socket.requests)
@@ -1370,8 +1461,9 @@ def test_a_manual_network_already_on_the_switch_asks_the_daemon_nothing(tmp_path
     assert len(platform.socket.requests) == asked
 
 
-def test_a_client_started_again_gives_the_daemon_the_switch_once(tmp_path):
+def test_a_client_started_again_gives_the_daemon_the_routes_once(tmp_path):
     easytier, platform = drivers(tmp_path)
+    platform.answer("easytier-cli", "route", stdout=offered_routes("10.80.0.0/24"))
     easytier.join(EASYTIER, "box")
     applies = platform.socket.supervisor.applies
     again = OverlayEasytierDriver(platform=platform, ask=platform.socket)

@@ -114,6 +114,7 @@ def start_daemon(platform, state_dir: str, log) -> dict:
             if bundled_path("tailscale")
             else None
         ),
+        restore_routes=platform.restore_interface_routes,
     )
     holder["daemon"] = daemon
     server = EasytierSocketServer(

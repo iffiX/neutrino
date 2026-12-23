@@ -2,9 +2,9 @@
 
 Pure: strings in, a string out, no file and no process. The shape is the
 hub's own file less what only a hub does: this side listens on nothing,
-exports no network and names no device. A network whose subnet routes are
-refused names an empty ``routes`` list, which takes the place of every
-route the peers offer. ``instance_name`` is the network's
+exports no network and names no device. The ``routes`` list names the
+subnet routes this side takes, and takes the place of every route the peers
+offer. ``instance_name`` is the network's
 name, which is what ``easytier-cli -n`` selects. The RPC portal is the
 daemon's command-line flag, one per process, so no line here names it.
 """
@@ -13,6 +13,7 @@ daemon's command-line flag, one per process, so no line here names it.
 # client still imports on Python 3.9.
 from __future__ import annotations
 
+import ipaddress
 import re
 import urllib.parse
 
@@ -114,6 +115,23 @@ def is_console_address(address: str) -> bool:
     )
 
 
+def easytier_route(text) -> str:
+    """One subnet route as a network's file names it.
+
+    Args:
+        text: The route, as ``a.b.c.d/n``.
+
+    Returns:
+        The IPv4 network as ``a.b.c.d/n``; empty for text that is not one
+        and for ``0.0.0.0/0``.
+    """
+    try:
+        network = ipaddress.IPv4Network(str(text).strip(), strict=False)
+    except ValueError:
+        return ""
+    return str(network) if network.prefixlen else ""
+
+
 def safe_hostname(name: str) -> str:
     """A hostname cut down to what a network's file may carry.
 
@@ -134,7 +152,7 @@ def render_easytier_config(
     network_secret: str,
     peer: str,
     hostname: str,
-    is_routes_accepted: bool = True,
+    routes: "list | tuple" = (),
 ) -> str:
     """Render one network's ``<network_name>.toml``.
 
@@ -143,8 +161,7 @@ def render_easytier_config(
         network_secret: The network's secret.
         peer: The hub's peer URI.
         hostname: What this machine is called on the network.
-        is_routes_accepted: Whether the subnet routes the peers offer are
-            taken.
+        routes: The subnet routes this side takes, each ``a.b.c.d/n``.
 
     Returns:
         The file's text.
@@ -152,7 +169,8 @@ def render_easytier_config(
     Raises:
         ValueError: When the name, the peer or the hostname is not one
             :func:`is_network_name`, :func:`is_peer_uri` and
-            :func:`is_hostname` accept, or the secret is empty.
+            :func:`is_hostname` accept, the secret is empty, or a route is
+            not one :func:`easytier_route` accepts.
     """
     if not is_network_name(network_name):
         raise ValueError("the network name is not one a file may carry")
@@ -162,12 +180,15 @@ def render_easytier_config(
         raise ValueError("the hostname is not one a file may carry")
     if not network_secret:
         raise ValueError("the network has no secret")
+    taken = [easytier_route(route) for route in routes]
+    if not all(taken):
+        raise ValueError("a route is not an IPv4 subnet route")
     lines = [
         f'instance_name = "{network_name}"',
         f'hostname = "{hostname}"',
         "dhcp = true",
         "listeners = []",
-        *([] if is_routes_accepted else ["routes = []"]),
+        "routes = [" + ", ".join(f'"{route}"' for route in taken) + "]",
         "",
         "[network_identity]",
         f'network_name = "{network_name}"',

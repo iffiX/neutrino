@@ -12,7 +12,7 @@ restarts the core.
 One request is one JSON object with a ``verb``:
 
     {"verb": "join", "network_name", "network_secret", "peer", "hostname",
-     "is_routes_accepted"}
+     "routes"}
     {"verb": "join_console", "config_server", "is_secure_mode"}
     {"verb": "leave", "network_name"}
     {"verb": "leave_console"}
@@ -64,6 +64,7 @@ from neutrino_client.exceptions import PlatformUnsupportedError
 from neutrino_client.core.client_hold import VERB_HOLD, VERB_HOLDER, ClientHold
 from neutrino_client.netbird.constants import CLIENT_NETBIRD_IN_USE_FILE_NAME
 from neutrino_client.core.easytier_config import (
+    easytier_route,
     is_console_address,
     is_hostname,
     is_network_name,
@@ -95,6 +96,8 @@ CORE_ENV_PREFIX = "ET_"
 CORE_LOG_LEVEL = "warn"
 # The most a network's secret may be.
 SECRET_LIMIT_CHARS = 4096
+# The most subnet routes a network's file may name.
+ROUTES_LIMIT = 256
 
 
 def console_digest(config_server: str) -> str:
@@ -111,6 +114,15 @@ def console_digest(config_server: str) -> str:
 
 def _refusal(code: str, params: "dict | None" = None) -> dict:
     return {"code": code, "params": dict(params or {})}
+
+
+def _is_route_list(routes) -> bool:
+    """Whether a join's ``routes`` is a list of subnet routes a file may name."""
+    return (
+        isinstance(routes, list)
+        and len(routes) <= ROUTES_LIMIT
+        and all(isinstance(route, str) and easytier_route(route) for route in routes)
+    )
 
 
 def _text(request: dict, key: str) -> "str | None":
@@ -132,6 +144,7 @@ class EasytierDaemon:
         watch_process=None,
         switch_netbird=None,
         tailscale=None,
+        restore_routes=None,
     ):
         """
         Args:
@@ -152,6 +165,9 @@ class EasytierDaemon:
             tailscale: The client's tailscaled as root, a
                 :class:`neutrino_client.tailscale.service.ClientTailscaleRoot`;
                 None answers its verbs with ``bundle_missing``.
+            restore_routes: Called after each start or stop of the core;
+                adds back the routes to this machine's own networks a core
+                removed, and returns each one added. None adds nothing.
         """
         self._state_dir = state_dir
         self._networks_dir = os.path.join(state_dir, CLIENT_EASYTIER_NETWORKS_DIR_NAME)
@@ -159,6 +175,7 @@ class EasytierDaemon:
         self._netbird_path = os.path.join(state_dir, CLIENT_NETBIRD_IN_USE_FILE_NAME)
         self._switch_netbird = switch_netbird
         self._tailscale = tailscale
+        self._restore_routes = restore_routes
         # Tailscale's steps take up to a minute, so they hold a lock of their
         # own and every other request goes on meanwhile.
         self._tailscale_lock = threading.Lock()
@@ -356,7 +373,7 @@ class EasytierDaemon:
         secret = _text(request, "network_secret")
         peer = _text(request, "peer")
         hostname = _text(request, "hostname")
-        is_routes_accepted = request.get("is_routes_accepted", True)
+        routes = request.get("routes", [])
         if name is None or not is_network_name(name):
             return _refusal("overlay_network_invalid")
         if peer is None or not is_peer_uri(peer):
@@ -365,7 +382,7 @@ class EasytierDaemon:
             return _refusal("overlay_secret_missing")
         if hostname is None or not is_hostname(hostname):
             return _refusal("overlay_request_invalid")
-        if not isinstance(is_routes_accepted, bool):
+        if not _is_route_list(routes):
             return _refusal("overlay_request_invalid")
         if not self._core_path:
             return _refusal("bundle_missing", {"binary": "easytier-core"})
@@ -374,7 +391,7 @@ class EasytierDaemon:
             network_secret=secret,
             peer=peer,
             hostname=hostname,
-            is_routes_accepted=is_routes_accepted,
+            routes=routes,
         )
         path = self._network_path(name)
         if files.read_text(path) == text:
@@ -453,3 +470,6 @@ class EasytierDaemon:
     def _apply(self) -> None:
         if self._supervisor is not None:
             self._supervisor.apply()
+        if self._restore_routes is not None:
+            for route in self._restore_routes():
+                self._log(f"restored the route to {route}")

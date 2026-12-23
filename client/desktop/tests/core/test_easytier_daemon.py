@@ -6,10 +6,11 @@ mode, that the state directory alone is what a restart reads back, the
 core's argument vector and environment for each kind of state (never a
 core with nothing configured, a console as ``--config-server``, a manual
 network only through its directory, no inherited ``ET_`` variable), that an
-unchanged join restarts nothing, and that no answer carries a secret or a
-console's address. The NetBird service: ``netbird_on`` keeps its file and
-starts it, ``netbird_off`` removes the file and stops it, and a restart
-starts or stops it as the file says.
+unchanged join restarts nothing, that each start or stop of the core is
+followed by the restore of the routes to this machine's networks, and that
+no answer carries a secret or a console's address. The NetBird service:
+``netbird_on`` keeps its file and starts it, ``netbird_off`` removes the
+file and stops it, and a restart starts or stops it as the file says.
 """
 
 import json
@@ -105,7 +106,9 @@ def console_request(**changes):
             "overlay_console_invalid",
         ),
         (console_request(is_secure_mode="yes"), "overlay_request_invalid"),
-        (join_request(is_routes_accepted="no"), "overlay_request_invalid"),
+        (join_request(routes="10.80.0.0/24"), "overlay_request_invalid"),
+        (join_request(routes=["0.0.0.0/0"]), "overlay_request_invalid"),
+        (join_request(routes=["10.80.0.0/24"] * 257), "overlay_request_invalid"),
         ({"verb": "leave", "network_name": "a/b"}, "overlay_network_invalid"),
     ],
 )
@@ -163,15 +166,42 @@ def test_a_join_writes_the_networks_file_for_root_alone(tmp_path):
     assert len(supervisor.commands) == 1
 
 
-def test_a_join_refusing_routes_writes_them_empty_and_restarts_the_core(tmp_path):
+def test_a_join_writes_its_routes_and_a_change_restarts_the_core(tmp_path):
     daemon, supervisor = make_daemon(tmp_path)
     daemon.handle(join_request())
-
-    daemon.handle(join_request(is_routes_accepted=False))
-
     path = tmp_path / "state" / "networks" / "home.toml"
     assert "routes = []" in path.read_text().splitlines()
+
+    daemon.handle(join_request(routes=["10.80.0.0/24"]))
+
+    assert 'routes = ["10.80.0.0/24"]' in path.read_text().splitlines()
     assert len(supervisor.commands) == 2
+
+
+def test_each_start_of_the_core_restores_the_routes_and_logs_each(tmp_path):
+    lines = []
+    restores = []
+    supervisor = RecordingSupervisor()
+
+    def restore_routes():
+        restores.append(len(supervisor.commands))
+        return ["192.168.1.0/24 on en0"]
+
+    daemon = EasytierDaemon(
+        state_dir=str(tmp_path / "state"),
+        core_path=CORE,
+        supervisor=supervisor,
+        log=lines.append,
+        restore_routes=restore_routes,
+    )
+    supervisor.daemon = daemon
+
+    daemon.handle(join_request())
+    daemon.handle(join_request())
+    daemon.handle({"verb": "leave", "network_name": "home"})
+
+    assert restores == [1, 2]
+    assert lines.count("restored the route to 192.168.1.0/24 on en0") == 2
 
 
 def test_an_unchanged_join_restarts_nothing(tmp_path):

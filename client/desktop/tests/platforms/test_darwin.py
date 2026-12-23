@@ -4,7 +4,9 @@ A mount asks the system for a network volume through ``osascript``, the
 script and its password on standard input and never on an argument vector;
 the mount point the system picked is read back from the mount table, a
 share already mounted is not mounted twice, and ``diskutil unmount`` ejects
-it; the language is the first the account prefers.
+it; the language is the first the account prefers; a broadcast interface's
+network with no route in the table has its address set again, and one any
+interface routes is left as it is.
 """
 
 import collections
@@ -798,3 +800,58 @@ def test_netbird_answers_on_the_clients_own_socket_and_starts_on_demand():
     assert platform.netbird_service_commands(False) == [
         ["launchctl", "bootout", "system/com.neutrino.client.netbird"]
     ]
+
+
+IFCONFIG_TWO_LANS = (
+    "en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500\n"
+    "\tinet 192.168.1.20 netmask 0xffffff00 broadcast 192.168.1.255\n"
+    "\tinet 10.80.0.50 netmask 0xffffff00 broadcast 10.80.0.255\n"
+    "utun4: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1360\n"
+    "\tinet 100.99.7.2 --> 100.99.7.2 netmask 0xffffff00\n"
+)
+
+
+def test_a_missing_route_to_a_lan_is_restored_by_setting_its_address_again(
+    monkeypatch,
+):
+    table = (
+        "Destination        Gateway            Flags               Netif Expire\n"
+        "default            192.168.1.1        UGScg                 en0\n"
+        "100.99.7/24        utun4              USc                 utun4\n"
+        "192.168.1          link#4             UCS                   en0      !\n"
+    )
+    recorder = CommandRecorder(
+        [completed(stdout=IFCONFIG_TWO_LANS), completed(stdout=table), completed()]
+    )
+    monkeypatch.setattr(darwin_module.subprocess, "run", recorder)
+
+    assert DarwinPlatform().restore_interface_routes() == ["10.80.0.0/24 on en0"]
+    assert recorder.commands == [
+        ["/sbin/ifconfig"],
+        ["/usr/sbin/netstat", "-rn", "-f", "inet"],
+        ["/sbin/ifconfig", "en0", "alias", "10.80.0.50", "netmask", "255.255.255.0"],
+    ]
+
+
+def test_a_route_held_on_any_interface_is_left_as_it_is(monkeypatch):
+    table = (
+        "192.168.1          link#4             UCS                   en0      !\n"
+        "10.80/24           utun4              USc                 utun4\n"
+    )
+    recorder = CommandRecorder(
+        [completed(stdout=IFCONFIG_TWO_LANS), completed(stdout=table)]
+    )
+    monkeypatch.setattr(darwin_module.subprocess, "run", recorder)
+
+    assert DarwinPlatform().restore_interface_routes() == []
+    assert len(recorder.commands) == 2
+
+
+def test_a_table_that_cannot_be_read_changes_nothing(monkeypatch):
+    recorder = CommandRecorder(
+        [completed(stdout=IFCONFIG_TWO_LANS), completed(returncode=1)]
+    )
+    monkeypatch.setattr(darwin_module.subprocess, "run", recorder)
+
+    assert DarwinPlatform().restore_interface_routes() == []
+    assert len(recorder.commands) == 2

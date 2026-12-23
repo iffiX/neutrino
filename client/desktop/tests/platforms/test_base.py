@@ -409,6 +409,43 @@ def test_ifconfig_names_every_network_with_its_mask():
     ]
 
 
+def test_ifconfig_names_each_broadcast_interfaces_ipv4_addresses():
+    text = IFCONFIG + (
+        "lo0: flags=8049<UP,LOOPBACK,RUNNING,MULTICAST> mtu 16384\n"
+        "\tinet 127.0.0.1 netmask 0xff000000\n"
+        "en1: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500\n"
+        "\tinet 10.80.0.50 netmask 0xffffff00 broadcast 10.80.0.255\n"
+        "\tinet 10.80.0.9 netmask 0xffffffff\n"
+    )
+
+    assert base_module.ifconfig_broadcast_addresses(text) == [
+        ("en0", "192.168.10.40/24"),
+        ("en1", "10.80.0.50/24"),
+    ]
+
+
+def test_netstat_names_each_routes_network_but_the_default():
+    text = (
+        "Routing tables\n\nInternet:\n"
+        "Destination        Gateway            Flags               Netif Expire\n"
+        "default            192.168.122.1      UGScg                 en2\n"
+        "10/24              utun4              USc                 utun4\n"
+        "127                127.0.0.1          UCS                   lo0\n"
+        "169.254            link#4             UCS                   en2      !\n"
+        "192.168.122        link#4             UCS                   en2      !\n"
+        "192.168.122.1/32   link#4             UCS                   en2      !\n"
+        "192.168.122.1      52:54:0:31:c7:36   UHLWIir               en2   1190\n"
+    )
+
+    assert base_module.netstat_routes(text) == {
+        "10.0.0.0/24",
+        "127.0.0.0/8",
+        "169.254.0.0/16",
+        "192.168.122.0/24",
+        "192.168.122.1/32",
+    }
+
+
 def test_address_lines_drop_the_zone_and_skip_what_is_not_one():
     assert base_module.address_networks(
         ["192.168.10.23/24", "fe80::1%12/64", "garbage", ""]
@@ -417,6 +454,7 @@ def test_address_lines_drop_the_zone_and_skip_what_is_not_one():
 
 def test_a_platform_that_does_not_say_knows_no_network():
     assert ClientPlatform().local_networks() == []
+    assert ClientPlatform().restore_interface_routes() == []
 
 
 def test_a_failed_netbird_start_raises_and_a_failed_stop_does_not(monkeypatch):

@@ -40,8 +40,9 @@ from neutrino_client.constants import (
 )
 from neutrino_client.control.easytier_socket import ask_easytier_daemon
 from neutrino_client.core.easytier_daemon import console_digest
-from neutrino_client.core.easytier_config import safe_hostname
+from neutrino_client.core.easytier_config import easytier_route, safe_hostname
 from neutrino_client.core.monotonic_wait import MonotonicEvent
+from neutrino_client.core.subnet_routes import is_route_taken
 from neutrino_client.exceptions import OverlayControlError, PlatformUnsupportedError
 from neutrino_client.netbird.constants import NETBIRD_PROVIDER
 from neutrino_client.netbird.driver import OverlayNetbirdDriver
@@ -248,9 +249,9 @@ def _is_inside(host: str, network: str) -> bool:
 class OverlayEasytierDriver:
     """The client's EasyTier daemon, asked over its socket, and EasyTier's CLI.
 
-    A manual network's file names whether the peers' subnet routes are
-    taken, and the daemon restarts the core when it changes. A console's
-    networks take what the console sets.
+    A manual network's file names the subnet routes it takes, and the daemon
+    restarts the core when it changes. A console's networks take what the
+    console sets.
     """
 
     provider = "easytier"
@@ -265,7 +266,7 @@ class OverlayEasytierDriver:
         """
         self._platform = platform
         self._ask = ask if ask is not None else ask_easytier_daemon
-        # The routes switch each manual network's file was last given, by name.
+        # The routes each manual network's file was last given, by name.
         self._applied_routes: dict = {}
 
     def status(self, material: dict) -> dict:
@@ -301,6 +302,10 @@ class OverlayEasytierDriver:
     ) -> None:
         """Have the daemon join the network the object names.
 
+        A manual network's file names the routes :meth:`apply_routes` would
+        take when the core already runs it, else the routes last given, else
+        none.
+
         Args:
             material: The hub's overlay object.
             hostname: What this machine is called on a manual network.
@@ -313,54 +318,51 @@ class OverlayEasytierDriver:
             PlatformUnsupportedError: Where the client carries no EasyTier.
         """
         if is_console_material(material):
-            request = {
-                "verb": "join_console",
-                "config_server": material["config_server"],
-                "is_secure_mode": bool(material.get("is_secure_mode")),
-            }
-        else:
-            request = {
-                "verb": "join",
-                "network_name": material["network_name"],
-                "network_secret": material["network_secret"],
-                "peer": material["peer"],
-                "hostname": safe_hostname(hostname),
-                "is_routes_accepted": is_routes_accepted,
-            }
-        answer = self._request(request)
-        if answer.get("code") == "overlay_other_network":
-            raise OverlayControlError(
-                "overlay_other_network", {"network": overlay_network(material)}
+            self._send(
+                material,
+                {
+                    "verb": "join_console",
+                    "config_server": material["config_server"],
+                    "is_secure_mode": bool(material.get("is_secure_mode")),
+                },
             )
-        _raise_refusal(answer)
-        if not is_console_material(material):
-            self._applied_routes[material["network_name"]] = is_routes_accepted
+            return
+        name = material["network_name"]
+        routes = self._taken_routes(name, is_routes_accepted, None)
+        if routes is None:
+            routes = self._applied_routes.get(name, [])
+        self._join_manual(material, hostname, routes)
 
     def apply_routes(
         self, material: dict, *, hostname: str, is_accepted: bool, networks: list
     ) -> None:
-        """Have a manual network's file name the routes switch.
+        """Have a manual network's file name the subnet routes it takes.
 
-        The daemon restarts the core when the file changes. A console's
-        network, and a manual one whose file already names the switch, are
-        left as they are.
+        While the switch is on these are the IPv4 routes the other peers
+        offer, but a default route and a route overlapping one of
+        ``networks``; while it is off, none. The daemon restarts the core
+        when the file changes. A console's network, a manual one whose file
+        already names these routes, and one whose core lists no other peer
+        are left as they are.
 
         Args:
             material: The hub's overlay object.
             hostname: What this machine is called on a manual network.
             is_accepted: The routes switch.
-            networks: Unused.
+            networks: This machine's networks.
 
         Raises:
-            OverlayControlError: The daemon's refusal, or
+            OverlayControlError: The daemon's refusal, ``bundle_missing`` or
                 ``overlay_daemon_down``.
             PlatformUnsupportedError: Where the client carries no EasyTier.
         """
         if is_console_material(material):
             return
-        if self._applied_routes.get(material["network_name"]) == is_accepted:
+        name = material["network_name"]
+        routes = self._taken_routes(name, is_accepted, networks)
+        if routes is None or self._applied_routes.get(name) == routes:
             return
-        self.join(material, hostname, is_routes_accepted=is_accepted)
+        self._join_manual(material, hostname, routes)
 
     def leave(self, material: dict) -> None:
         """Have the daemon leave the network the object names.
@@ -385,6 +387,72 @@ class OverlayEasytierDriver:
             request = {"verb": "leave", "network_name": material["network_name"]}
             self._applied_routes.pop(material["network_name"], None)
         _raise_refusal(self._request(request))
+
+    def _join_manual(self, material: dict, hostname: str, routes: list) -> None:
+        """Have the daemon write a manual network's file with these routes."""
+        self._send(
+            material,
+            {
+                "verb": "join",
+                "network_name": material["network_name"],
+                "network_secret": material["network_secret"],
+                "peer": material["peer"],
+                "hostname": safe_hostname(hostname),
+                "routes": routes,
+            },
+        )
+        self._applied_routes[material["network_name"]] = routes
+
+    def _send(self, material: dict, request: dict) -> None:
+        """One join request; a refusal raised as its code."""
+        answer = self._request(request)
+        if answer.get("code") == "overlay_other_network":
+            raise OverlayControlError(
+                "overlay_other_network", {"network": overlay_network(material)}
+            )
+        _raise_refusal(answer)
+
+    def _taken_routes(
+        self, instance: str, is_accepted: bool, networks: "list | None"
+    ) -> "list | None":
+        """The routes a manual network takes; None when its core lists no other peer.
+
+        ``networks`` None reads this machine's networks from the platform.
+        """
+        if not is_accepted:
+            return []
+        offered = self._offered_routes(instance)
+        if offered is None:
+            return None
+        if networks is None:
+            networks = self._platform.local_networks()
+        return [route for route in offered if is_route_taken(route, networks)]
+
+    def _offered_routes(self, instance: str) -> "list | None":
+        """The IPv4 routes the other peers offer, sorted; None with no other peer."""
+        result = self._cli(["-n", instance, "route"])
+        if result is None or EASYTIER_NO_INSTANCE_MARK in _detail(result):
+            return None
+        try:
+            rows = json.loads(result.stdout or "")
+        except ValueError:
+            return None
+        if not isinstance(rows, list):
+            return None
+        others = [
+            row for row in rows if isinstance(row, dict) and row.get("path_len", 0) != 0
+        ]
+        if not others:
+            return None
+        routes = set()
+        for row in others:
+            cidrs = row.get("proxy_cidrs") or []
+            if isinstance(cidrs, str):
+                cidrs = cidrs.split(",")
+            if isinstance(cidrs, list):
+                routes.update(easytier_route(cidr) for cidr in cidrs)
+        routes.discard("")
+        return sorted(routes)
 
     def _console_status(self, material: dict, status: dict) -> dict:
         """Where this machine stands on the console the object names."""

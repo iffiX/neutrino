@@ -3,12 +3,14 @@
 The file is the hub's own shape less what only a hub does: it listens on
 nothing, asks the network for an address, names its instance after the
 network so ``easytier-cli -n`` selects it, and carries no RPC portal, which
-is the daemon's flag.
+is the daemon's flag. Its ``routes`` list names the subnet routes taken, each
+an IPv4 network, never the default route.
 """
 
 import pytest
 
 from neutrino_client.core.easytier_config import (
+    easytier_route,
     is_hostname,
     is_network_name,
     is_peer_uri,
@@ -45,17 +47,28 @@ def test_the_file_names_the_instance_the_network_and_the_peer():
     assert 'relay_network_whitelist = "home"' in text
 
 
-def test_refused_routes_are_an_empty_list_ahead_of_every_table():
-    lines = rendered(is_routes_accepted=False).splitlines()
+def test_the_routes_list_comes_ahead_of_every_table():
+    lines = rendered().splitlines()
 
-    assert lines[:5] == [
-        'instance_name = "home"',
-        'hostname = "box"',
-        "dhcp = true",
-        "listeners = []",
-        "routes = []",
-    ]
-    assert "routes" not in rendered()
+    assert lines[4] == "routes = []"
+    assert rendered(routes=["10.80.0.0/24", "192.168.1.5/24"]).splitlines()[4] == (
+        'routes = ["10.80.0.0/24", "192.168.1.0/24"]'
+    )
+
+
+@pytest.mark.parametrize(
+    "text, route",
+    [
+        ("10.80.0.0/24", "10.80.0.0/24"),
+        (" 192.168.1.5/24 ", "192.168.1.0/24"),
+        ("0.0.0.0/0", ""),
+        ("fd00::/64", ""),
+        ("not a route", ""),
+        (None, ""),
+    ],
+)
+def test_a_route_is_an_ipv4_network_but_the_default(text, route):
+    assert easytier_route(text) == route
 
 
 def test_the_file_names_no_portal_no_device_and_no_export():
@@ -79,6 +92,8 @@ def test_a_secret_with_quotes_and_line_ends_stays_one_string():
         {"peer": "file:///etc/passwd"},
         {"hostname": "a b"},
         {"network_secret": ""},
+        {"routes": ["0.0.0.0/0"]},
+        {"routes": ['10.0.0.0/8"]\nx = "']},
     ],
 )
 def test_a_value_the_file_may_not_carry_is_refused(overrides):
