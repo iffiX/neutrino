@@ -15,11 +15,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from neutrino_hub.exceptions import DdnsProviderError
 from neutrino_hub.modules.ddns.config import (
     DdnsConfig,
+    is_hostname_refused,
     is_subdomain_refused,
     read_ddns,
     write_ddns,
 )
 from neutrino_hub.modules.ddns.constants import (
+    DDNS_HOSTNAME_PROVIDERS,
     DDNS_KEY_ID_PROVIDERS,
     DDNS_PORT_MAX,
     DDNS_PORT_MIN,
@@ -64,16 +66,23 @@ async def update_settings(
 
     Raises:
         HTTPException: 400 ``ddns_subdomain_invalid {subdomain}``,
+            ``ddns_hostname_invalid {hostname}``,
             ``port_out_of_range {minimum, maximum, value}``,
             ``ddns_zone_unknown {zone}`` for a domain the credential does not
             list; 502 ``ddns_provider_unreachable {title, detail}`` when the
             domain list could not be read, ``ddns_apply_failed {detail}``
             when the converge step fails.
     """
-    subdomain = request.subdomain.strip()
+    is_hostname_given = request.provider in DDNS_HOSTNAME_PROVIDERS
+    subdomain = "" if is_hostname_given else request.subdomain.strip()
+    hostname = request.hostname.strip() if is_hostname_given else ""
     if is_subdomain_refused(subdomain):
         raise _refusal(
             status.HTTP_400_BAD_REQUEST, "ddns_subdomain_invalid", subdomain=subdomain
+        )
+    if is_hostname_refused(hostname):
+        raise _refusal(
+            status.HTTP_400_BAD_REQUEST, "ddns_hostname_invalid", hostname=hostname
         )
     if not DDNS_PORT_MIN <= request.public_port <= DDNS_PORT_MAX:
         raise _refusal(
@@ -87,8 +96,9 @@ async def update_settings(
     config = DdnsConfig(
         is_enabled=stored.is_enabled,
         provider=request.provider,
-        zone=request.zone.strip().lower(),
+        zone="" if is_hostname_given else request.zone.strip().lower(),
         subdomain=subdomain.lower(),
+        hostname=hostname.lower(),
         public_port=request.public_port,
         is_ipv4_enabled=request.is_ipv4_enabled,
         is_ipv6_enabled=request.is_ipv6_enabled,
@@ -159,6 +169,7 @@ def ddns_view(runtime: PanelRuntime) -> DdnsView:
         is_zone_list_refused=is_refused,
         zone=config.zone,
         subdomain=config.subdomain,
+        hostname=config.hostname,
         public_port=config.public_port,
         is_ipv4_enabled=config.is_ipv4_enabled,
         is_ipv6_enabled=config.is_ipv6_enabled,
@@ -170,12 +181,17 @@ def ddns_view(runtime: PanelRuntime) -> DdnsView:
 
 
 async def _read_zones(runtime: PanelRuntime, config: DdnsConfig) -> None:
-    """Read the credential's domains when they were not read yet.
+    """Read the credential's domains when they were not read yet, for a
+    provider that lists them.
 
     Raises:
         HTTPException: 502 ``ddns_provider_unreachable {title, detail}``.
     """
-    if not config.has_credential or runtime.ddns_updater.has_zones(config):
+    if (
+        not config.has_credential
+        or config.provider in DDNS_HOSTNAME_PROVIDERS
+        or runtime.ddns_updater.has_zones(config)
+    ):
         return
     try:
         await asyncio.to_thread(runtime.ddns_updater.read_zones, config)

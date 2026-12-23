@@ -43,12 +43,18 @@ const DDNS_INVALIDATE_ON = [
 /** How often the status is read; the updates run on the hub's own clock. */
 const DDNS_RELOAD_MS = 10000;
 
-const PROVIDERS: DdnsProvider[] = ["cloudflare", "aliyun", "dnspod"];
+const PROVIDERS: DdnsProvider[] = ["cloudflare", "aliyun", "dnspod", "he"];
+
+/** The providers given the full hostname, which list no domains. */
+const HOSTNAME_PROVIDERS: DdnsProvider[] = ["he"];
+
+const HOSTNAME_PLACEHOLDER = "home.example.com";
 
 const PROVIDER_KEYS: Record<DdnsProvider, string> = {
   cloudflare: "ui.overlay.ddns_provider_cloudflare",
   aliyun: "ui.overlay.ddns_provider_aliyun",
   dnspod: "ui.overlay.ddns_provider_dnspod",
+  he: "ui.overlay.ddns_provider_he",
 };
 
 /** The label of each provider's key ID; null where it has none. */
@@ -56,6 +62,7 @@ const PROVIDER_KEY_ID_KEYS: Record<DdnsProvider, string | null> = {
   cloudflare: null,
   aliyun: "ui.overlay.ddns_access_key_id",
   dnspod: "ui.overlay.ddns_secret_id",
+  he: null,
 };
 
 /** The label of each provider's secret. */
@@ -63,6 +70,7 @@ const PROVIDER_SECRET_KEYS: Record<DdnsProvider, string> = {
   cloudflare: "ui.overlay.ddns_api_token",
   aliyun: "ui.overlay.ddns_access_key_secret",
   dnspod: "ui.overlay.ddns_secret_key",
+  he: "ui.overlay.ddns_he_key",
 };
 
 const STATE_TONES: Record<DdnsState, StatusTone> = {
@@ -188,6 +196,7 @@ interface DdnsDraft {
   provider: DdnsProvider;
   zone: string;
   subdomain: string;
+  hostname: string;
   publicPort: string;
   isIpv4Enabled: boolean;
   isIpv6Enabled: boolean;
@@ -200,6 +209,7 @@ function draftOf(view: DdnsView): DdnsDraft {
     provider: view.provider,
     zone: view.zone,
     subdomain: view.subdomain,
+    hostname: view.hostname,
     publicPort: String(view.public_port),
     isIpv4Enabled: view.is_ipv4_enabled,
     isIpv6Enabled: view.is_ipv6_enabled,
@@ -266,6 +276,7 @@ function DdnsSettingsPanel({ view, onChanged }: DdnsSettingsPanelProps) {
       provider: draft.provider,
       zone: draft.zone,
       subdomain: draft.subdomain.trim(),
+      hostname: draft.hostname.trim(),
       public_port: Number(draft.publicPort),
       is_ipv4_enabled: draft.isIpv4Enabled,
       is_ipv6_enabled: draft.isIpv6Enabled,
@@ -307,6 +318,10 @@ function DdnsSettingsPanel({ view, onChanged }: DdnsSettingsPanelProps) {
               keyId: provider === view.provider ? view.key_id : "",
               secret: "",
               zone: provider === view.provider ? view.zone : "",
+              subdomain: HOSTNAME_PROVIDERS.includes(provider)
+                ? ""
+                : draft.subdomain,
+              hostname: provider === view.provider ? view.hostname : "",
             });
             setRevision((current) => current + 1);
           }}
@@ -354,25 +369,43 @@ function DdnsSettingsPanel({ view, onChanged }: DdnsSettingsPanelProps) {
         onForget={askForget}
         isBusy={isBusy}
       />
-      <HostnameFields
-        zones={isProviderKept ? view.zones : []}
-        zone={draft.zone}
-        subdomain={draft.subdomain}
-        onZoneChange={(zone) => {
-          change({ zone });
-        }}
-        onSubdomainChange={(subdomain) => {
-          change({ subdomain });
-        }}
-        emptyText={t("ui.overlay.ddns_zone_empty")}
-        refusal={
-          isProviderKept && view.is_zone_list_refused
-            ? t(`ui.overlay.ddns_zone_list_refused_${view.provider}`)
-            : null
-        }
-        isApexAllowed
-        isDisabled={isBusy}
-      />
+      {HOSTNAME_PROVIDERS.includes(draft.provider) ? (
+        <div className="relay_fields">
+          <label className="field">
+            <span className="field_label">{t("ui.overlay.ddns_hostname")}</span>
+            <input
+              className="input"
+              value={draft.hostname}
+              spellCheck={false}
+              autoComplete="off"
+              placeholder={HOSTNAME_PLACEHOLDER}
+              onChange={(event) => {
+                change({ hostname: event.target.value });
+              }}
+            />
+          </label>
+        </div>
+      ) : (
+        <HostnameFields
+          zones={isProviderKept ? view.zones : []}
+          zone={draft.zone}
+          subdomain={draft.subdomain}
+          onZoneChange={(zone) => {
+            change({ zone });
+          }}
+          onSubdomainChange={(subdomain) => {
+            change({ subdomain });
+          }}
+          emptyText={t("ui.overlay.ddns_zone_empty")}
+          refusal={
+            isProviderKept && view.is_zone_list_refused
+              ? t(`ui.overlay.ddns_zone_list_refused_${view.provider}`)
+              : null
+          }
+          isApexAllowed
+          isDisabled={isBusy}
+        />
+      )}
       <ToggleSwitch
         isOn={draft.isIpv4Enabled}
         label={t("ui.overlay.ddns_ipv4")}

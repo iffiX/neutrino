@@ -1,4 +1,4 @@
-"""The three DNS hosts, answering from their documented shapes.
+"""The four DNS hosts, answering from their documented shapes.
 
 Each fake holds one account's domains and records and answers the calls the
 hub's clients make, in the body each provider documents:
@@ -13,6 +13,11 @@ hub's clients make, in the body each provider documents:
   DescribeRecordList, CreateRecord, ModifyRecord
   (cloud.tencent.com/document/api/1427), every answer under ``Response``,
   an error as ``Response.Error {Code, Message}``.
+- Hurricane Electric's dynamic DNS (dns.he.net/docs.html): a form post of
+  ``hostname``, ``password`` and ``myip`` to ``/nic/update``, answered with
+  one word of the dyndns2 set, ``good <ip>`` or ``nochg <ip>`` when it took
+  the address; a wrong key or a name with no dynamic record answers
+  ``badauth``, as dyn.dns.he.net answered on 2026-12-22.
 """
 
 import json
@@ -25,6 +30,7 @@ ALIYUN_KEY_ID = "LTAI-tests"
 ALIYUN_SECRET = "aliyun-secret-for-tests"  # scan: allow
 DNSPOD_SECRET_ID = "AKID-tests"
 DNSPOD_SECRET_KEY = "dnspod-key-for-tests"  # scan: allow
+HE_KEY = "he-key-for-tests"  # scan: allow
 
 
 def json_answer(status: int, data: dict) -> DdnsHttpAnswer:
@@ -248,3 +254,45 @@ class FakeDnspod(FakeRecords):
         return json_answer(
             200, {"Response": {"RecordId": int(record["id"]), "RequestId": "r"}}
         )
+
+
+class FakeHe:
+    """Hurricane Electric's ``/nic/update``: the names with dynamic DNS on,
+    each with its key, and the address each record holds."""
+
+    def __init__(self, records: dict):
+        # ``{(name, type): address}`` of the records with dynamic DNS on.
+        self.records = records
+        self.keys: dict = {name: HE_KEY for name, _ in records}
+        self.requests: list = []
+        self.answer: "DdnsHttpAnswer | None" = None
+
+    def __call__(self, method, url, *, headers, body):
+        self.requests.append((method, url, headers, body))
+        if self.answer is not None:
+            return self.answer
+        form = dict(urllib.parse.parse_qsl(body.decode()))
+        name, address = form["hostname"], form["myip"]
+        record_type = "AAAA" if ":" in address else "A"
+        if self.keys.get(name) != form["password"]:
+            return text_answer("badauth")
+        if (name, record_type) not in self.records:
+            return text_answer("nohost")
+        if self.records[(name, record_type)] == address:
+            return text_answer(f"nochg {address}")
+        self.records[(name, record_type)] = address
+        return text_answer(f"good {address}")
+
+    def sent(self) -> list:
+        """The ``(hostname, myip)`` of every request."""
+        return [
+            (form["hostname"], form["myip"])
+            for form in (
+                dict(urllib.parse.parse_qsl(body.decode()))
+                for _, _, _, body in self.requests
+            )
+        ]
+
+
+def text_answer(text: str, status: int = 200) -> DdnsHttpAnswer:
+    return DdnsHttpAnswer(status=status, body=text.encode())

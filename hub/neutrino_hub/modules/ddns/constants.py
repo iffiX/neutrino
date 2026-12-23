@@ -15,19 +15,25 @@ DDNS_PORT_MAX = 65535
 DDNS_CLOUDFLARE = "cloudflare"
 DDNS_ALIYUN = "aliyun"
 DDNS_DNSPOD = "dnspod"
-DDNS_PROVIDERS = (DDNS_CLOUDFLARE, DDNS_ALIYUN, DDNS_DNSPOD)
+DDNS_HE = "he"
+DDNS_PROVIDERS = (DDNS_CLOUDFLARE, DDNS_ALIYUN, DDNS_DNSPOD, DDNS_HE)
 DDNS_PROVIDER_TITLES = {
     DDNS_CLOUDFLARE: "Cloudflare",
     DDNS_ALIYUN: "Alibaba Cloud DNS",
     DDNS_DNSPOD: "DNSPod",
+    DDNS_HE: "Hurricane Electric",
 }
 # The providers whose credential holds a key ID beside the secret.
 DDNS_KEY_ID_PROVIDERS = (DDNS_ALIYUN, DDNS_DNSPOD)
+# The providers given the full hostname, whose key updates that one name
+# and lists no domains.
+DDNS_HOSTNAME_PROVIDERS = (DDNS_HE,)
 DDNS_SECRET_AAD = b"ddns:secret"
 
 # The subdomain that names the domain itself.
 DDNS_SUBDOMAIN_APEX = "@"
 DDNS_SUBDOMAIN_MAX = 200
+DDNS_HOSTNAME_MAX = 253
 
 # The two records, by the address family each holds.
 DDNS_RECORD_A = "A"
@@ -54,6 +60,7 @@ DDNS_STATE_UPDATE_FAILED = "update_failed"
 DDNS_CODE_CREDENTIAL_REFUSED = "ddns_credential_refused"
 DDNS_CODE_PROVIDER_UNREACHABLE = "ddns_provider_unreachable"
 DDNS_CODE_RECORD_REFUSED = "ddns_record_refused"
+DDNS_CODE_UPDATE_THROTTLED = "ddns_update_throttled"
 
 # The updater's pace: a full update every five minutes, and between two a
 # read of the hub's own IPv6 address every half minute.
@@ -114,6 +121,27 @@ DDNS_DNSPOD_EMPTY_CODES = (
     "ResourceNotFound.NoDataOfDomain",
     "ResourceNotFound.NoDataOfRecord",
 )
+
+# Hurricane Electric's dynamic DNS: one form post per record, the name, the
+# record's DDNS key and the address, answered with one word and the address.
+DDNS_HE_ENDPOINT = "https://dyn.dns.he.net/nic/update"
+DDNS_HE_FORM_CONTENT_TYPE = "application/x-www-form-urlencoded"
+DDNS_HE_GOOD_ANSWERS = ("good", "nochg")
+# The answers that stay the same until the key or the hostname changes.
+DDNS_HE_REFUSED_ANSWERS = ("badauth",)
+DDNS_HE_RECORD_ANSWERS = ("nohost", "notfqdn", "numhost")
+DDNS_HE_ABUSE_ANSWER = "abuse"
+# Seconds before a refused address is sent again, and the hub sends
+# Hurricane Electric nothing after an ``abuse``.
+DDNS_HE_QUIET_S = 3600.0
+DDNS_HE_ERRORS = {
+    "badauth": "badauth: Hurricane Electric refused the DDNS key of {name} ({type})",
+    "nohost": "nohost: {name} holds no {type} record with dynamic DNS on",
+    "notfqdn": "notfqdn: {name} is not a full domain name ({type})",
+    "numhost": "numhost: Hurricane Electric refused more than one name ({type})",
+    "abuse": "abuse: Hurricane Electric refuses updates of {name} for now ({type})",
+}
+DDNS_HE_ERROR_OTHER = "{answer}: Hurricane Electric did not update {name} ({type})"
 
 # The reasons an update gives as ``last_error``.
 DDNS_ERROR_NO_IPV4 = "no public IPv4 address: none of the lookup services answered"

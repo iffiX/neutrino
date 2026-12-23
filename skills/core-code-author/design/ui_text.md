@@ -1120,11 +1120,14 @@ A client's Hubs row names the way it reached the hub; `reached_through`
 | `ui.overlay.ddns_provider_cloudflare` | Cloudflare | Cloudflare |
 | `ui.overlay.ddns_provider_aliyun` | Alibaba Cloud DNS | 阿里云 DNS |
 | `ui.overlay.ddns_provider_dnspod` | Tencent Cloud DNSPod | 腾讯云 DNSPod |
+| `ui.overlay.ddns_provider_he` | Hurricane Electric | Hurricane Electric |
 | `ui.overlay.ddns_api_token` | API token | API 令牌 |
 | `ui.overlay.ddns_access_key_id` | AccessKey ID | AccessKey ID |
 | `ui.overlay.ddns_access_key_secret` | AccessKey Secret | AccessKey Secret |
 | `ui.overlay.ddns_secret_id` | SecretId | SecretId |
 | `ui.overlay.ddns_secret_key` | SecretKey | SecretKey |
+| `ui.overlay.ddns_he_key` | DDNS key | DDNS 密钥 |
+| `ui.overlay.ddns_hostname` | Hostname | 主机名 |
 | `ui.overlay.ddns_zone_empty` | Once the credential is saved, the domains it can read are listed here. | 保存凭据后，这里列出凭据能读的域名。 |
 | `ui.overlay.ddns_zone_list_refused_cloudflare` | This API token cannot read the domain list. Give it the Zone / Zone / Read permission. | 这个 API 令牌读不了域名列表。给它加上 Zone / Zone / Read 权限。 |
 | `ui.overlay.ddns_zone_list_refused_aliyun` | This AccessKey cannot read the domain list. Give its RAM user the AliyunDNSReadOnlyAccess policy, or allow the DescribeDomains action. | 这个 AccessKey 读不了域名列表。给它的 RAM 用户加上 AliyunDNSReadOnlyAccess 权限，或允许 DescribeDomains 操作。 |
@@ -1141,6 +1144,7 @@ A client's Hubs row names the way it reached the hub; `reached_through`
 | `ui.overlay.ddns_secret_forget_title` | Forget the {name} | 忘掉 {name} |
 | `ui.overlay.ddns_secret_forget_body` | The provider's whole credential is forgotten. DDNS stops updating the records until it is saved again. | 这个服务商的凭据会整个忘掉。再次保存之前，DDNS 不再更新记录。 |
 | `code.ddns_subdomain_invalid` | The subdomain {subdomain} is neither @ nor a host name. | 子域名 {subdomain} 既不是 @，也不是主机名。 |
+| `code.ddns_hostname_invalid` | The hostname {hostname} is not a full domain name, such as home.example.com. | 主机名 {hostname} 不是完整的域名，例如 home.example.com。 |
 | `code.ddns_zone_unknown` | The saved credential lists no domain {zone}. | 保存的凭据没有列出域名 {zone}。 |
 | `code.ddns_provider_unreachable` | {title} did not answer: {detail} | {title} 没有应答：{detail} |
 | `code.ddns_apply_failed` | DDNS did not apply: {detail} | DDNS 没能应用：{detail} |

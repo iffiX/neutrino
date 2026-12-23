@@ -69,6 +69,20 @@ const CLOUDFLARE_TAKEN_ERROR =
 /** The providers whose credential carries a key ID beside the secret. */
 const DDNS_KEY_ID_PROVIDERS: DdnsProvider[] = ["aliyun", "dnspod"];
 
+/** The providers given the full hostname, which list no domains. */
+const DDNS_HOSTNAME_PROVIDERS: DdnsProvider[] = ["he"];
+
+// One host name label, as the hub checks a hostname's labels.
+const DDNS_LABEL = /^(?!-)[A-Za-z0-9_-]{1,63}(?<!-)$/;
+
+// Hurricane Electric's key it refuses and the name with no dynamic record,
+// and what it answers to each.
+const HE_BAD_KEY = "bad";
+const HE_NO_HOST = "nohost.example.com";
+const HE_BADAUTH_ERROR =
+  "badauth: Hurricane Electric refused the DDNS key of {name} (A)";
+const HE_NOHOST_ERROR = "nohost: {name} holds no A record with dynamic DNS on";
+
 // The secret typed for a credential refused the domain list, and the
 // subdomain whose record write the provider refuses.
 const DDNS_NO_LIST_SECRET = "nolist";
@@ -81,6 +95,7 @@ const DDNS_WRITE_ERRORS: Record<DdnsProvider, string> = {
     "Forbidden.RAM: User not authorized to operate on the specified resource. (AddDomainRecord)",
   dnspod:
     "AuthFailure.UnauthorizedOperation: The request is not authorized. (CreateRecord)",
+  he: HE_BADAUTH_ERROR,
 };
 
 function text(body: DemoBody, name: string): string {
@@ -108,6 +123,8 @@ export class DemoAccess {
   private easytier: EasyTierView = structuredClone(DEMO_EASYTIER);
   private frps: FrpsView = structuredClone(DEMO_FRPS);
   private ddns: DdnsView = structuredClone(DEMO_DDNS);
+  // Whether the stored Hurricane Electric key is the one it refuses.
+  private isHeKeyBad = false;
   private cloudflare: CloudflareView = structuredClone(DEMO_CLOUDFLARE);
 
   /**
@@ -443,6 +460,7 @@ export class DemoAccess {
    * whole credential, after which DDNS stops and reads not configured. */
   private setDdnsSecret(body: DemoBody): DdnsView {
     if (text(body, "secret") !== "") {
+      this.isHeKeyBad = text(body, "secret") === HE_BAD_KEY;
       this.ddns = { ...this.ddns, has_secret: true };
       return this.ddns;
     }
@@ -569,9 +587,14 @@ export class DemoAccess {
 
   /** Stores the settings and updates the records: a secret typed as
    * `nolist` is refused the domain list, and the subdomain `fail` ends in
-   * the provider's refusal to write the record. */
+   * the provider's refusal to write the record. At Hurricane Electric the
+   * key `bad` ends in `badauth` and the hostname `nohost.example.com` in
+   * `nohost`. */
   private setDdns(body: DemoBody): DdnsView {
     const provider = text(body, "provider") as DdnsProvider;
+    if (DDNS_HOSTNAME_PROVIDERS.includes(provider)) {
+      return this.setDdnsHostname(body, provider);
+    }
     const isSameProvider = provider === this.ddns.provider;
     const keyId = DDNS_KEY_ID_PROVIDERS.includes(provider)
       ? text(body, "key_id")
@@ -632,6 +655,74 @@ export class DemoAccess {
                 ...this.ddns,
                 state: "update_failed",
                 last_error: DDNS_WRITE_ERRORS[provider],
+              };
+      });
+    }
+    return this.ddns;
+  }
+  /** Stores Hurricane Electric's hostname and key, and sends the addresses. */
+  private setDdnsHostname(body: DemoBody, provider: DdnsProvider): DdnsView {
+    const hostname = text(body, "hostname").toLowerCase();
+    const labels = hostname.split(".");
+    if (
+      hostname !== "" &&
+      (labels.length < 2 || !labels.every((label) => DDNS_LABEL.test(label)))
+    ) {
+      throw new DemoRefusal("ddns_hostname_invalid", { hostname });
+    }
+    const isSameProvider = provider === this.ddns.provider;
+    const secret = text(body, "secret");
+    if (secret !== "") {
+      this.isHeKeyBad = secret === HE_BAD_KEY;
+    } else if (!isSameProvider) {
+      this.isHeKeyBad = false;
+    }
+    const hasSecret = secret !== "" || (isSameProvider && this.ddns.has_secret);
+    const publicPort = port(body, "public_port");
+    const isIpv4Enabled = body.is_ipv4_enabled === true;
+    const isIpv6Enabled = body.is_ipv6_enabled === true;
+    const isConfigured =
+      hasSecret && hostname !== "" && (isIpv4Enabled || isIpv6Enabled);
+    this.ddns = {
+      ...this.ddns,
+      provider,
+      zones: [],
+      is_zone_list_refused: false,
+      zone: "",
+      subdomain: "",
+      hostname,
+      public_port: publicPort,
+      is_ipv4_enabled: isIpv4Enabled,
+      is_ipv6_enabled: isIpv6Enabled,
+      key_id: "",
+      has_secret: hasSecret,
+      url: isConfigured ? `tcp://${hostname}:${publicPort}` : "",
+      state: isConfigured ? "updating" : "not_configured",
+      ipv4: "",
+      ipv6: "",
+      updated_at: "",
+      last_error: "",
+    };
+    if (isConfigured) {
+      const refusal = this.isHeKeyBad
+        ? HE_BADAUTH_ERROR
+        : hostname === HE_NO_HOST
+          ? HE_NOHOST_ERROR
+          : "";
+      this.settle("ddns", () => {
+        this.ddns =
+          refusal === ""
+            ? {
+                ...this.ddns,
+                state: "updated",
+                ipv4: isIpv4Enabled ? DDNS_IPV4 : "",
+                ipv6: isIpv6Enabled ? DDNS_IPV6 : "",
+                updated_at: new Date().toISOString(),
+              }
+            : {
+                ...this.ddns,
+                state: "update_failed",
+                last_error: refusal.replace("{name}", hostname),
               };
       });
     }

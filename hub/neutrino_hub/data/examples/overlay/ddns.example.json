@@ -4,20 +4,23 @@
   "_comment_is_enabled": "Whether DDNS is on, written by the Access page's switch. While it is on the agent port is open as Direct opens it.",
   "is_enabled": false,
 
-  "_comment_provider": "The DNS host: cloudflare, aliyun or dnspod.",
+  "_comment_provider": "The DNS host: cloudflare, aliyun, dnspod or he (Hurricane Electric).",
   "provider": "cloudflare",
 
-  "_comment_key_id": "Aliyun's AccessKey ID or DNSPod's SecretId; empty for Cloudflare and while no credential is stored.",
+  "_comment_key_id": "Aliyun's AccessKey ID or DNSPod's SecretId; empty for Cloudflare, Hurricane Electric and while no credential is stored.",
   "key_id": "",
 
-  "_comment_secret": "Cloudflare's API token, Aliyun's AccessKey Secret or DNSPod's SecretKey, sealed under the vault's data key; empty for none.",
+  "_comment_secret": "Cloudflare's API token, Aliyun's AccessKey Secret, DNSPod's SecretKey or Hurricane Electric's DDNS key of the record, sealed under the vault's data key; empty for none.",
   "secret": {},
 
-  "_comment_zone": "The domain the records sit in, one the credential lists; empty for none.",
+  "_comment_zone": "The domain the records sit in, one the credential lists; empty for none and for Hurricane Electric.",
   "zone": "",
 
   "_comment_subdomain": "The name under the domain; @ names the domain itself. Only the A and AAAA records at this one name are written.",
   "subdomain": "",
+
+  "_comment_hostname": "Hurricane Electric's full name of the record, such as home.example.com, made at dns.he.net with dynamic DNS on; empty for the other providers.",
+  "hostname": "",
 
   "_comment_public_port": "The port clients reach at the name: the port the router forwards to the agent port.",
   "public_port": 8443,

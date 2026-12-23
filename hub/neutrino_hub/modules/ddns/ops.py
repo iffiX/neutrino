@@ -6,6 +6,9 @@ public IPv6 address is the first global, stable one an enabled interface
 holds. One thread compares them with the records at the provider every
 ``DDNS_UPDATE_INTERVAL_S``, at once when the settings move or the IPv6
 address changes, and writes a record only when it holds another address.
+Hurricane Electric's records cannot be read: the hub sends an address only
+when it differs from the one last answered for the same settings, a refusal
+again an hour later, and nothing for an hour after an ``abuse``.
 """
 
 import datetime
@@ -25,7 +28,9 @@ from neutrino_hub.exceptions import DdnsProviderError, VaultLockedError
 from neutrino_hub.modules.ddns.config import DdnsConfig, read_ddns
 from neutrino_hub.modules.ddns.constants import (
     DDNS_CODE_CREDENTIAL_REFUSED,
+    DDNS_CODE_PROVIDER_UNREACHABLE,
     DDNS_CODE_RECORD_REFUSED,
+    DDNS_CODE_UPDATE_THROTTLED,
     DDNS_CONFLICTING_TYPES,
     DDNS_ERROR_ANSWER,
     DDNS_ERROR_CONFLICT,
@@ -34,6 +39,8 @@ from neutrino_hub.modules.ddns.constants import (
     DDNS_ERROR_SEVERAL,
     DDNS_ERROR_VAULT_LOCKED,
     DDNS_ERROR_ZONE_GONE,
+    DDNS_HE_QUIET_S,
+    DDNS_HOSTNAME_PROVIDERS,
     DDNS_HTTP_TIMEOUT_S,
     DDNS_IPV4_LOOKUP_CN,
     DDNS_IPV4_LOOKUP_INTL,
@@ -234,7 +241,7 @@ def _settings_key(config: DdnsConfig) -> str:
         (
             _credential_key(config),
             str(config.is_enabled),
-            config.hostname,
+            config.full_name,
             str(config.is_ipv4_enabled),
             str(config.is_ipv6_enabled),
         )
@@ -307,6 +314,14 @@ class DdnsUpdater:
         self._zones: list = []
         self._is_zone_list_refused = False
         self._zone_refusal = ""
+        # Hurricane Electric's last final answer per record type:
+        # ``(settings key, address, error, clock time)``, the error empty for
+        # a good one.
+        self._answers: dict = {}
+        # The clock's time before which Hurricane Electric is sent nothing,
+        # after an ``abuse``, and that answer's error.
+        self._quiet_until: "float | None" = None
+        self._quiet_error = ""
 
     def start(self) -> None:
         """Tick on a thread of its own until :meth:`stop`; a second start does nothing."""
@@ -418,7 +433,12 @@ class DdnsUpdater:
         configured reads nothing. While it is on, a stored credential whose
         domains were not read since the hub started has them read."""
         config = read_ddns()
-        if config.is_enabled and config.has_credential and not self.has_zones(config):
+        if (
+            config.is_enabled
+            and config.has_credential
+            and config.provider not in DDNS_HOSTNAME_PROVIDERS
+            and not self.has_zones(config)
+        ):
             try:
                 self.read_zones(config)
             except (DdnsProviderError, VaultLockedError, ValueError) as error:
@@ -464,6 +484,10 @@ class DdnsUpdater:
             secret = config.secret()
         except (VaultLockedError, ValueError):
             return [DDNS_ERROR_VAULT_LOCKED], held
+        if config.provider in DDNS_HOSTNAME_PROVIDERS:
+            api = self._api_of(config.provider, key_id=config.key_id, secret=secret)
+            self._send_addresses(config, api, errors, held)
+            return errors, held
         try:
             zone = self._zone(config)
             api = self._api_of(config.provider, key_id=config.key_id, secret=secret)
@@ -474,13 +498,56 @@ class DdnsUpdater:
                 held[record_type] = address
                 if is_written:
                     LOGGER.info(
-                        "ddns: %s %s set to %s", config.hostname, record_type, address
+                        "ddns: %s %s set to %s", config.full_name, record_type, address
                     )
         except DdnsProviderError as error:
             errors.insert(0, error.detail)
         except (KeyError, TypeError, ValueError) as error:
             errors.insert(0, DDNS_ERROR_ANSWER.format(detail=error))
         return errors, held
+
+    def _send_addresses(
+        self, config: DdnsConfig, api, errors: list, held: dict
+    ) -> None:
+        """Send Hurricane Electric each address that differs from the one last
+        answered for these settings; a refusal of the same address is sent
+        again after ``DDNS_HE_QUIET_S``, and an ``abuse`` stops every send for
+        as long.
+        """
+        settings = _settings_key(config)
+        for record_type, address in self._addresses(config, errors):
+            last = self._answers.get(record_type)
+            if (
+                last is not None
+                and last[:2] == (settings, address)
+                and (not last[2] or self._clock() - last[3] < DDNS_HE_QUIET_S)
+            ):
+                if last[2]:
+                    errors.insert(0, last[2])
+                else:
+                    held[record_type] = address
+                continue
+            if self._quiet_until is not None and self._clock() < self._quiet_until:
+                errors.insert(0, self._quiet_error)
+                continue
+            try:
+                api.set_address(config.full_name, record_type, address)
+            except DdnsProviderError as error:
+                errors.insert(0, error.detail)
+                if error.code == DDNS_CODE_UPDATE_THROTTLED:
+                    self._quiet_until = self._clock() + DDNS_HE_QUIET_S
+                    self._quiet_error = error.detail
+                elif error.code != DDNS_CODE_PROVIDER_UNREACHABLE:
+                    self._answers[record_type] = (
+                        settings,
+                        address,
+                        error.detail,
+                        self._clock(),
+                    )
+                continue
+            self._answers[record_type] = (settings, address, "", self._clock())
+            held[record_type] = address
+            LOGGER.info("ddns: %s %s set to %s", config.full_name, record_type, address)
 
     def _addresses(self, config: DdnsConfig, errors: list) -> list:
         """The ``(record type, address)`` pairs to write; a missing address

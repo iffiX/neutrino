@@ -19,6 +19,7 @@ from neutrino_hub.modules.ddns.provider_api import (
     DdnsAliyunApi,
     DdnsCloudflareApi,
     DdnsDnspodApi,
+    DdnsHeApi,
     DdnsZone,
 )
 from neutrino_hub.modules.router.interfaces import RouterNetworkConfig
@@ -27,7 +28,9 @@ from tests.modules.ddns.fake_providers import (
     FakeAliyun,
     FakeCloudflare,
     FakeDnspod,
+    FakeHe,
     json_answer,
+    text_answer,
 )
 
 TRACE = "fl=1f\nh=1.1.1.1\nip=1.2.3.7\nts=1797940922.000\nvisit_scheme=https\n"
@@ -189,12 +192,20 @@ def test_a_proxied_cloudflare_record_is_written_unproxied():
 
 
 class Box:
-    """A hub with an unlocked vault, its DDNS file, and Cloudflare faked."""
+    """A hub with an unlocked vault, its DDNS file, and Cloudflare and
+    Hurricane Electric faked."""
 
     def __init__(self, monkeypatch, tmp_path):
         monkeypatch.setattr("neutrino_hub.utils.json_file.UTILS_CONFIG_DIR", tmp_path)
         unlock_vault(monkeypatch, tmp_path)
         self.cloudflare = FakeCloudflare(["example.com", "example.org"])
+        self.he = FakeHe(
+            {
+                ("home.example.com", "A"): "1.2.3.1",
+                ("home.example.com", "AAAA"): "2001:db8::1",
+            }
+        )
+        self.he.keys = {"home.example.com": "the-token"}
         self.ipv4 = "1.2.3.7"
         self.ipv6 = ""
         self.clock = FakeClock()
@@ -218,6 +229,8 @@ class Box:
         return self.ipv6
 
     def api_of(self, provider, *, key_id, secret):
+        if provider == "he":
+            return DdnsHeApi(secret, transport=self.he)
         assert secret == "the-token"
         return DdnsCloudflareApi(secret, transport=self.cloudflare)
 
@@ -226,6 +239,14 @@ class Box:
             is_enabled=True, zone="example.com", subdomain="home", **changes
         )
         config.set_secret("the-token")
+        write_ddns(config)
+        return config
+
+    def store_he(self, secret: str = "the-token", **changes) -> DdnsConfig:
+        config = DdnsConfig(
+            is_enabled=True, provider="he", hostname="home.example.com", **changes
+        )
+        config.set_secret(secret)
         write_ddns(config)
         return config
 
@@ -416,3 +437,115 @@ def test_a_credential_while_ddns_is_on_has_its_domains_read(box):
 
     assert box.updater.zones(read_ddns()) == (["example.com", "example.org"], False)
     assert box.updater.view()["state"] == "not_configured"
+
+
+# --- Hurricane Electric -------------------------------------------------------
+
+
+def test_he_is_sent_the_address_and_lists_nothing(box):
+    box.store_he(is_ipv6_enabled=True)
+    box.ipv6 = "2001:db8::7"
+
+    box.updater.tick()
+
+    assert box.he.sent() == [
+        ("home.example.com", "1.2.3.7"),
+        ("home.example.com", "2001:db8::7"),
+    ]
+    view = box.updater.view()
+    assert (view["state"], view["ipv4"], view["ipv6"]) == (
+        "updated",
+        "1.2.3.7",
+        "2001:db8::7",
+    )
+    assert box.updater.has_zones(read_ddns()) is False
+
+
+def test_he_is_sent_nothing_while_the_address_stays(box):
+    box.store_he()
+    box.updater.tick()
+    box.updater.wake()
+    box.updater.tick()
+    box.clock.now += 300
+    box.updater.tick()
+
+    assert len(box.fetched) == 3
+    assert len(box.he.requests) == 1
+    assert box.updater.view()["state"] == "updated"
+
+    box.ipv4 = "1.2.3.8"
+    box.clock.now += 300
+    box.updater.tick()
+
+    assert box.he.sent()[-1] == ("home.example.com", "1.2.3.8")
+    assert box.he.records[("home.example.com", "A")] == "1.2.3.8"
+
+
+def test_a_refused_key_is_sent_again_only_after_an_hour_or_a_new_key(box):
+    box.store_he(secret="wrong")
+    box.updater.tick()
+    box.clock.now += 300
+    box.updater.tick()
+
+    assert len(box.he.requests) == 1
+    view = box.updater.view()
+    assert view["state"] == "update_failed"
+    assert view["last_error"] == (
+        "badauth: Hurricane Electric refused the DDNS key of home.example.com (A)"
+    )
+
+    box.clock.now += 3600
+    box.updater.tick()
+    assert len(box.he.requests) == 2
+
+    box.store_he()
+    box.updater.tick()
+    assert len(box.he.requests) == 3
+    assert box.updater.view()["state"] == "updated"
+
+
+def test_a_name_with_no_dynamic_record_fails_with_nohost(box):
+    box.store_he(is_ipv4_enabled=False, is_ipv6_enabled=True)
+    box.he.records.pop(("home.example.com", "AAAA"))
+    box.ipv6 = "2001:db8::7"
+
+    box.updater.tick()
+
+    assert box.updater.view()["last_error"] == (
+        "nohost: home.example.com holds no AAAA record with dynamic DNS on"
+    )
+
+
+def test_abuse_stops_every_send_for_an_hour(box):
+    box.store_he()
+    box.he.answer = text_answer("abuse")
+    box.updater.tick()
+    box.he.answer = None
+
+    box.store_he(public_port=443)
+    box.ipv4 = "1.2.3.8"
+    box.clock.now += 300
+    box.updater.tick()
+    assert len(box.he.requests) == 1
+    assert box.updater.view()["last_error"].startswith("abuse: ")
+
+    box.clock.now += 3600
+    box.updater.tick()
+    assert len(box.he.requests) == 2
+    assert box.updater.view()["state"] == "updated"
+
+
+def test_he_not_answering_is_tried_again_on_the_next_cycle(box):
+    box.store_he()
+    box.he.answer = text_answer("911")
+    box.updater.tick()
+    assert box.updater.view()["last_error"] == (
+        "911: Hurricane Electric did not update home.example.com (A)"
+    )
+
+    box.he.answer = None
+    box.clock.now += 300
+    box.updater.tick()
+
+    assert len(box.he.requests) == 2
+    assert box.updater.view()["state"] == "updated"

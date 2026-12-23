@@ -1,8 +1,9 @@
 """DDNS's settings, as ``config/overlay/ddns.json`` stores them.
 
-The provider's secret, Cloudflare's API token, Aliyun's AccessKey Secret or
-DNSPod's SecretKey, is sealed under the vault's data key and never sits in
-the file in the clear. The key ID beside it is plain.
+The provider's secret, Cloudflare's API token, Aliyun's AccessKey Secret,
+DNSPod's SecretKey or Hurricane Electric's DDNS key, is sealed under the
+vault's data key and never sits in the file in the clear. The key ID beside
+it is plain.
 
 Parsing only. Writing the records is :mod:`neutrino_hub.modules.ddns.ops`.
 """
@@ -15,6 +16,8 @@ from neutrino_hub.modules.ddns.constants import (
     DDNS_CLOUDFLARE,
     DDNS_CONFIG_NAME,
     DDNS_DEFAULT_PUBLIC_PORT,
+    DDNS_HOSTNAME_MAX,
+    DDNS_HOSTNAME_PROVIDERS,
     DDNS_KEY_ID_PROVIDERS,
     DDNS_PROVIDERS,
     DDNS_SECRET_AAD,
@@ -34,12 +37,15 @@ class DdnsConfig:
 
     Attributes:
         is_enabled: Whether DDNS is on.
-        provider: ``cloudflare``, ``aliyun`` or ``dnspod``.
+        provider: ``cloudflare``, ``aliyun``, ``dnspod`` or ``he``.
         key_id: Aliyun's AccessKey ID or DNSPod's SecretId; empty for
-            Cloudflare and while no credential is stored.
+            Cloudflare, Hurricane Electric and while no credential is stored.
         secret_sealed: The provider's secret, sealed; empty for none.
-        zone: The domain the records sit in; empty for none.
+        zone: The domain the records sit in; empty for none, and for
+            Hurricane Electric.
         subdomain: The name under the domain; ``@`` names the domain itself.
+        hostname: Hurricane Electric's full name of the record; empty for
+            the other providers.
         public_port: The port clients reach at the name.
         is_ipv4_enabled: Whether the A record is written.
         is_ipv6_enabled: Whether the AAAA record is written.
@@ -51,6 +57,7 @@ class DdnsConfig:
     secret_sealed: dict = field(default_factory=dict)
     zone: str = ""
     subdomain: str = ""
+    hostname: str = ""
     public_port: int = DDNS_DEFAULT_PUBLIC_PORT
     is_ipv4_enabled: bool = True
     is_ipv6_enabled: bool = False
@@ -67,7 +74,7 @@ class DdnsConfig:
 
         Raises:
             ValueError: If the port is not a number, or the provider is none
-                of the three.
+                of the four.
         """
         provider = str(data.get("provider", DDNS_CLOUDFLARE) or DDNS_CLOUDFLARE)
         if provider not in DDNS_PROVIDERS:
@@ -80,6 +87,7 @@ class DdnsConfig:
             secret_sealed=sealed if isinstance(sealed, dict) else {},
             zone=str(data.get("zone", "") or ""),
             subdomain=str(data.get("subdomain", "") or ""),
+            hostname=str(data.get("hostname", "") or ""),
             public_port=int(data.get("public_port", DDNS_DEFAULT_PUBLIC_PORT)),
             is_ipv4_enabled=bool(data.get("is_ipv4_enabled", True)),
             is_ipv6_enabled=bool(data.get("is_ipv6_enabled", False)),
@@ -98,6 +106,7 @@ class DdnsConfig:
             "secret": self.secret_sealed,
             "zone": self.zone,
             "subdomain": self.subdomain,
+            "hostname": self.hostname,
             "public_port": self.public_port,
             "is_ipv4_enabled": self.is_ipv4_enabled,
             "is_ipv6_enabled": self.is_ipv6_enabled,
@@ -116,9 +125,11 @@ class DdnsConfig:
         return bool(self.key_id) or self.provider not in DDNS_KEY_ID_PROVIDERS
 
     @property
-    def hostname(self) -> str:
+    def full_name(self) -> str:
         """The full name the records sit at; empty while the domain or the
-        subdomain is missing."""
+        subdomain is missing, or Hurricane Electric's hostname."""
+        if self.provider in DDNS_HOSTNAME_PROVIDERS:
+            return self.hostname.lower()
         if not self.zone or not self.subdomain:
             return ""
         if self.subdomain == DDNS_SUBDOMAIN_APEX:
@@ -130,7 +141,7 @@ class DdnsConfig:
         """Whether the credential, the name and one record to write are set."""
         return (
             self.has_credential
-            and bool(self.hostname)
+            and bool(self.full_name)
             and (self.is_ipv4_enabled or self.is_ipv6_enabled)
         )
 
@@ -139,7 +150,7 @@ class DdnsConfig:
         """The address clients are given; empty while not configured."""
         if not self.is_configured:
             return ""
-        return f"tcp://{self.hostname}:{self.public_port}"
+        return f"tcp://{self.full_name}:{self.public_port}"
 
     def secret(self) -> str:
         """The secret in the clear.
@@ -186,6 +197,23 @@ def is_subdomain_refused(subdomain: str) -> bool:
     if len(subdomain) > DDNS_SUBDOMAIN_MAX:
         return True
     return not all(DDNS_LABEL.match(label) for label in subdomain.split("."))
+
+
+def is_hostname_refused(hostname: str) -> bool:
+    """Whether a hostname is not a full name of two labels or more.
+
+    Args:
+        hostname: The value given; empty is not refused.
+
+    Returns:
+        True for a value that cannot name one record.
+    """
+    if not hostname:
+        return False
+    if len(hostname) > DDNS_HOSTNAME_MAX:
+        return True
+    labels = hostname.split(".")
+    return len(labels) < 2 or not all(DDNS_LABEL.match(label) for label in labels)
 
 
 def read_ddns() -> DdnsConfig:

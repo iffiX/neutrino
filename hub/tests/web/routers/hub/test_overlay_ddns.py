@@ -19,7 +19,12 @@ from neutrino_hub.utils.json_file import read_config
 from neutrino_hub.web.dependencies import get_runtime, require_session
 from neutrino_hub.web.routers.hub import overlay_ddns as ddns_router
 from tests.conftest import unlock_vault
-from tests.modules.ddns.fake_providers import FakeAliyun, FakeCloudflare, json_answer
+from tests.modules.ddns.fake_providers import (
+    FakeAliyun,
+    FakeCloudflare,
+    FakeHe,
+    json_answer,
+)
 
 
 class FakeRuntime:
@@ -32,6 +37,7 @@ class FakeRuntime:
         self.fakes = {
             "cloudflare": FakeCloudflare(["example.com", "example.org"]),
             "aliyun": FakeAliyun(["example.cn"]),
+            "he": FakeHe({("home.example.com", "A"): "1.2.3.1"}),
         }
         self.ddns_updater = DdnsUpdater(
             fetch_text=self.fetch_text, network_of=lambda: None, api_of=self.api_of
@@ -94,6 +100,7 @@ def test_an_unset_ddns_reads_off_and_not_configured(api):
         "is_zone_list_refused": False,
         "zone": "",
         "subdomain": "",
+        "hostname": "",
         "public_port": 8443,
         "is_ipv4_enabled": True,
         "is_ipv6_enabled": False,
@@ -301,3 +308,42 @@ def test_a_converge_that_fails_is_refused_and_still_wakes_the_updater(api):
     assert response.status_code == 502
     assert response.json()["detail"]["code"] == "ddns_apply_failed"
     assert runtime.wakes == 1
+
+
+def test_hurricane_electric_takes_the_hostname_and_reads_no_list(api):
+    client, runtime = api
+
+    view = client.post(
+        "/api/hub/overlay/ddns/set",
+        json=settings(
+            provider="he",
+            hostname=" Home.Example.com ",
+            zone="example.com",
+            subdomain="www",
+            key_id="ignored",
+            secret="he-key",
+        ),
+    ).json()
+
+    assert (view["provider"], view["hostname"]) == ("he", "home.example.com")
+    assert (view["zone"], view["subdomain"], view["key_id"]) == ("", "", "")
+    assert view["zones"] == []
+    assert view["has_secret"] is True
+    assert view["url"] == "tcp://home.example.com:8443"
+    assert runtime.fakes["he"].requests == []
+    assert read_ddns().secret() == "he-key"
+    assert runtime.wakes == 1
+
+
+def test_a_hostname_that_is_not_a_full_name_is_refused(api):
+    client, _ = api
+
+    answer = client.post(
+        "/api/hub/overlay/ddns/set", json=settings(provider="he", hostname="home")
+    )
+
+    assert answer.status_code == 400
+    assert answer.json()["detail"] == {
+        "code": "ddns_hostname_invalid",
+        "params": {"hostname": "home"},
+    }

@@ -3366,7 +3366,7 @@ class DdnsView(BaseModel):
     records stand."""
 
     is_enabled: bool
-    provider: Literal["cloudflare", "aliyun", "dnspod"]
+    provider: Literal["cloudflare", "aliyun", "dnspod", "he"]
     # The domains the stored credential lists; empty without one or while
     # the provider refuses it the list.
     zones: list[str] = Field(default_factory=list)
@@ -3374,10 +3374,12 @@ class DdnsView(BaseModel):
     zone: str = ""
     # The name under the domain; ``@`` names the domain itself.
     subdomain: str = ""
+    # Hurricane Electric's full name of the record; empty for the others.
+    hostname: str = ""
     public_port: int
     is_ipv4_enabled: bool
     is_ipv6_enabled: bool
-    # Aliyun's AccessKey ID or DNSPod's SecretId; empty for Cloudflare.
+    # Aliyun's AccessKey ID or DNSPod's SecretId; empty for the others.
     key_id: str = ""
     has_secret: bool = False
     # The address DDNS adds to ``urls``; empty while not configured.
@@ -3394,9 +3396,11 @@ class DdnsView(BaseModel):
 class DdnsSetRequest(BaseModel):
     """DDNS's settings; an empty ``secret`` keeps the stored one."""
 
-    provider: Literal["cloudflare", "aliyun", "dnspod"]
+    provider: Literal["cloudflare", "aliyun", "dnspod", "he"]
     zone: str = ""
     subdomain: str = ""
+    # Hurricane Electric's full name of the record; unused for the others.
+    hostname: str = ""
     public_port: int
     is_ipv4_enabled: bool
     is_ipv6_enabled: bool

@@ -1,12 +1,13 @@
-"""The three DNS hosts' APIs, as far as DDNS calls them.
+"""The four DNS hosts' APIs, as far as DDNS calls them.
 
 Cloudflare's API v4 takes an API token as a bearer token, through the
 hub's one Cloudflare client in ``modules/cloudflare/api.py``. Aliyun's Alidns
 takes RPC-style queries signed with HMAC-SHA1 under the AccessKey. DNSPod
-takes Tencent Cloud API 3.0 requests signed with TC3-HMAC-SHA256. Each
-client lists the account's domains, reads the records at one name, and
-creates or updates one record; every request names the hub in its
-``User-Agent``.
+takes Tencent Cloud API 3.0 requests signed with TC3-HMAC-SHA256. Each of
+the three lists the account's domains, reads the records at one name, and
+creates or updates one record. Hurricane Electric's dynamic DNS takes one
+form post per record under that record's DDNS key, and lists and reads
+nothing. Every request names the hub in its ``User-Agent``.
 
 Each client takes its transport, so the tests answer from recorded
 responses and never reach a provider.
@@ -42,6 +43,8 @@ from neutrino_hub.modules.ddns.constants import (
     DDNS_CLOUDFLARE_TTL,
     DDNS_CODE_CREDENTIAL_REFUSED,
     DDNS_CODE_PROVIDER_UNREACHABLE,
+    DDNS_CODE_RECORD_REFUSED,
+    DDNS_CODE_UPDATE_THROTTLED,
     DDNS_DNSPOD,
     DDNS_DNSPOD_EMPTY_CODES,
     DDNS_DNSPOD_HOST,
@@ -51,6 +54,15 @@ from neutrino_hub.modules.ddns.constants import (
     DDNS_DNSPOD_SERVICE,
     DDNS_DNSPOD_TTL,
     DDNS_DNSPOD_VERSION,
+    DDNS_HE,
+    DDNS_HE_ABUSE_ANSWER,
+    DDNS_HE_ENDPOINT,
+    DDNS_HE_ERROR_OTHER,
+    DDNS_HE_ERRORS,
+    DDNS_HE_FORM_CONTENT_TYPE,
+    DDNS_HE_GOOD_ANSWERS,
+    DDNS_HE_RECORD_ANSWERS,
+    DDNS_HE_REFUSED_ANSWERS,
     DDNS_HTTP_TIMEOUT_S,
     DDNS_PROVIDER_TITLES,
     DDNS_SUBDOMAIN_APEX,
@@ -59,6 +71,7 @@ from neutrino_hub.modules.ddns.constants import (
 from neutrino_hub.utils.tls_trust import public_ssl_context
 
 DDNS_HTTP_OK = 200
+DDNS_HTTP_UNAUTHORIZED = 401
 # The most pages of a list the hub reads.
 DDNS_PAGE_LIMIT = 50
 DDNS_JSON_CONTENT_TYPE = "application/json; charset=utf-8"
@@ -156,18 +169,18 @@ def provider_api(
     """The client of one provider under one credential.
 
     Args:
-        provider: ``cloudflare``, ``aliyun`` or ``dnspod``.
+        provider: ``cloudflare``, ``aliyun``, ``dnspod`` or ``he``.
         key_id: Aliyun's AccessKey ID or DNSPod's SecretId; unused for
-            Cloudflare.
-        secret: Cloudflare's API token, Aliyun's AccessKey Secret or
-            DNSPod's SecretKey.
+            Cloudflare and Hurricane Electric.
+        secret: Cloudflare's API token, Aliyun's AccessKey Secret,
+            DNSPod's SecretKey or Hurricane Electric's DDNS key.
         transport: As :class:`DdnsProviderApi` takes it.
 
     Returns:
         The client.
 
     Raises:
-        KeyError: If ``provider`` is none of the three.
+        KeyError: If ``provider`` is none of the four.
     """
     if provider == DDNS_CLOUDFLARE:
         return DdnsCloudflareApi(secret, transport=transport)
@@ -175,6 +188,8 @@ def provider_api(
         return DdnsAliyunApi(key_id, secret, transport=transport)
     if provider == DDNS_DNSPOD:
         return DdnsDnspodApi(key_id, secret, transport=transport)
+    if provider == DDNS_HE:
+        return DdnsHeApi(secret, transport=transport)
     raise KeyError(provider)
 
 
@@ -299,12 +314,12 @@ def _new_nonce() -> str:
 
 
 class DdnsProviderApi:
-    """What the three clients share: the transport and the record names."""
+    """What the four clients share: the transport and the record names."""
 
     def __init__(self, *, provider: str, transport: "Callable | None" = None):
         """
         Args:
-            provider: ``cloudflare``, ``aliyun`` or ``dnspod``.
+            provider: ``cloudflare``, ``aliyun``, ``dnspod`` or ``he``.
             transport: ``transport(method, url, headers=, body=)`` returns a
                 :class:`DdnsHttpAnswer` or raises ``ConnectionError``; None
                 makes real requests.
@@ -811,4 +826,63 @@ class DdnsDnspodApi(DdnsProviderApi):
         )
         if code.startswith(DDNS_DNSPOD_REFUSED_PREFIXES):
             raise DdnsProviderError(DDNS_CODE_CREDENTIAL_REFUSED, detail)
+        raise DdnsProviderError(DDNS_CODE_PROVIDER_UNREACHABLE, detail)
+
+
+class DdnsHeApi(DdnsProviderApi):
+    """Hurricane Electric's dynamic DNS under one record's DDNS key.
+
+    The key updates the A and AAAA records of one name, which the person
+    made at dns.he.net with dynamic DNS on; there is no list to read and no
+    record to create.
+    """
+
+    def __init__(self, key: str, *, transport: "Callable | None" = None):
+        """
+        Args:
+            key: The record's DDNS key.
+            transport: As :class:`DdnsProviderApi` takes it.
+        """
+        super().__init__(provider=DDNS_HE, transport=transport)
+        self._key = key
+
+    def set_address(self, hostname: str, record_type: str, value: str) -> None:
+        """Post ``hostname``, ``password`` and ``myip`` to ``/nic/update``.
+
+        Args:
+            hostname: The record's full name.
+            record_type: ``A`` or ``AAAA``, the family of ``value``.
+            value: The address.
+
+        Raises:
+            DdnsProviderError: ``ddns_credential_refused`` for ``badauth`` or
+                an HTTP 401; ``ddns_record_refused`` for ``nohost``,
+                ``notfqdn`` and ``numhost``; ``ddns_update_throttled`` for
+                ``abuse``; ``ddns_provider_unreachable`` for any other
+                answer.
+        """
+        body = urllib.parse.urlencode(
+            {"hostname": hostname, "password": self._key, "myip": value}
+        ).encode()
+        answer = self._call(
+            "POST",
+            DDNS_HE_ENDPOINT,
+            headers={"Content-Type": DDNS_HE_FORM_CONTENT_TYPE},
+            body=body,
+        )
+        words = answer.body.decode("utf-8", errors="replace").split()
+        word = words[0] if words and words[0].lstrip("!").isalnum() else ""
+        if answer.status == DDNS_HTTP_OK and word in DDNS_HE_GOOD_ANSWERS:
+            return
+        if answer.status == DDNS_HTTP_UNAUTHORIZED:
+            word = DDNS_HE_REFUSED_ANSWERS[0]
+        detail = DDNS_HE_ERRORS.get(word, DDNS_HE_ERROR_OTHER).format(
+            answer=word or f"HTTP {answer.status}", name=hostname, type=record_type
+        )
+        if word in DDNS_HE_REFUSED_ANSWERS:
+            raise DdnsProviderError(DDNS_CODE_CREDENTIAL_REFUSED, detail)
+        if word in DDNS_HE_RECORD_ANSWERS:
+            raise DdnsProviderError(DDNS_CODE_RECORD_REFUSED, detail)
+        if word == DDNS_HE_ABUSE_ANSWER:
+            raise DdnsProviderError(DDNS_CODE_UPDATE_THROTTLED, detail)
         raise DdnsProviderError(DDNS_CODE_PROVIDER_UNREACHABLE, detail)

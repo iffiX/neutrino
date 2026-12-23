@@ -461,7 +461,7 @@ one is on stays in its own file.
 
 | Rule | Reason |
 | --- | --- |
-| A new hub's list is empty. A hub with no file derives the list from what is on or has settings stored, in the order of `OVERLAY_ACCESS_KINDS`: NetBird on or a setup key kept; EasyTier on or a network name, secret or console address stored; Tailscale on or an OAuth client ID stored; the relay on or a server stored; Direct on or an external address stored; DDNS on or a secret or a domain stored; the own frp server on, or a server or a token stored; a frp vendor on, signed in or with a tunnel picked. The first write of the list stores what was derived. | iffi 2026-12-22: an upgraded hub shows what it already used, and a new one starts empty. |
+| A new hub's list is empty. A hub with no file derives the list from what is on or has settings stored, in the order of `OVERLAY_ACCESS_KINDS`: NetBird on or a setup key kept; EasyTier on or a network name, secret or console address stored; Tailscale on or an OAuth client ID stored; the relay on or a server stored; Direct on or an external address stored; DDNS on or a secret, a domain or a hostname stored; the own frp server on, or a server or a token stored; a frp vendor on, signed in or with a tunnel picked. The first write of the list stores what was derived. | iffi 2026-12-22: an upgraded hub shows what it already used, and a new one starts empty. |
 | `POST /api/hub/overlay/kind/add` puts a way in at the end, switched off; `kind/remove` takes it off and keeps its settings. Removing one that is on is refused with `overlay_kind_enabled {title}`. | A way in that runs is one a client may be using; it is turned off first, through the apply bar that names the clients it cuts off. |
 | A way in turned on that the list does not name joins its end, and the view adds one that is on and missing the same way. | Every way in that runs has a card, whatever path turned it on. |
 | The view's `kinds` holds a row for every way in this hub runs, added or not. A key this hub does not run is refused with `overlay_kind_unknown {key}` and dropped from a stored list. | The catalog lists `kinds`, so a new way in shows in it once its backend adds its key to `OVERLAY_ACCESS_KINDS` and its row to the view, and a panel that already draws its section shows nothing of it before. |
@@ -573,30 +573,35 @@ it on.
 | Key | Holds |
 | --- | --- |
 | `is_enabled` | whether DDNS is on; written by the **Access** page's switch together with the other ways in |
-| `provider` | `cloudflare`, `aliyun` (Alibaba Cloud DNS) or `dnspod` (Tencent Cloud DNSPod) |
-| `key_id` | Aliyun's AccessKey ID or DNSPod's SecretId, plain; empty for Cloudflare |
-| `secret` | sealed under the vault's data key: Cloudflare's API token, Aliyun's AccessKey Secret or DNSPod's SecretKey; empty for none |
-| `zone` | the domain the records sit in, one the credential lists |
-| `subdomain` | the name under it; `@` names the domain itself |
+| `provider` | `cloudflare`, `aliyun` (Alibaba Cloud DNS), `dnspod` (Tencent Cloud DNSPod) or `he` (Hurricane Electric's free DNS, dns.he.net) |
+| `key_id` | Aliyun's AccessKey ID or DNSPod's SecretId, plain; empty for Cloudflare and Hurricane Electric |
+| `secret` | sealed under the vault's data key: Cloudflare's API token, Aliyun's AccessKey Secret, DNSPod's SecretKey or the DDNS key of Hurricane Electric's record; empty for none |
+| `zone` | the domain the records sit in, one the credential lists; empty for Hurricane Electric |
+| `subdomain` | the name under it; `@` names the domain itself; empty for Hurricane Electric |
+| `hostname` | Hurricane Electric's full name of the record, such as `home.example.com`; empty for the others |
 | `public_port` | the port clients reach at the name, 8443 by default |
 | `is_ipv4_enabled`, `is_ipv6_enabled` | whether the A record and the AAAA record are written |
 
 DDNS is configured when the secret is stored, the key ID as well for Aliyun
-and DNSPod, a domain and a subdomain are set, and one of the two records is
-on. Forgetting the secret forgets the key ID with it.
+and DNSPod, a domain and a subdomain are set, or for Hurricane Electric the
+hostname, and one of the two records is on. Forgetting the secret forgets
+the key ID with it. A hostname that is not two host name labels or more is
+refused at save with `ddns_hostname_invalid {hostname}`.
 
 ### The domains
 
-The section's domain picker lists the domains the stored credential reads.
-The hub reads the list when a credential is saved or replaced, and once
-after the hub starts while DDNS is on; the view reads the kept list and
-calls nobody.
+The section's domain picker lists the domains the stored credential reads,
+for Cloudflare, Aliyun and DNSPod. The hub reads the list when a credential
+is saved or replaced, and once after the hub starts while DDNS is on; the
+view reads the kept list and calls nobody. Hurricane Electric has no picker
+and no list ("Hurricane Electric" below).
 
 | Provider | The list | The records at the name |
 | --- | --- | --- |
 | Cloudflare | `GET /zones`, every page | `GET /zones/{id}/dns_records?name=<name>`; `POST` to create, `PATCH` to update, `proxied` false, TTL 60 |
 | Aliyun | `DescribeDomains`, every page | `DescribeSubDomainRecords` of `<RR>.<domain>`, line `default`; `AddDomainRecord`, `UpdateDomainRecord`, TTL 600 on a new record |
 | DNSPod | `DescribeDomainList` | `DescribeRecordList` of the subdomain, line 默认; `CreateRecord`, `ModifyRecord` on line 默认, TTL 600 on a new record |
+| Hurricane Electric | none | none read; `POST https://dyn.dns.he.net/nic/update`, a form of `hostname`, `password` (the record's DDNS key) and `myip`, one post per record |
 
 Aliyun's requests are RPC queries signed with HMAC-SHA1, signature version
 1.0. DNSPod's are Tencent Cloud API 3.0 posts, version `2021-03-23`, signed
@@ -617,7 +622,7 @@ Aliyun's `AliyunDNSReadOnlyAccess` or the `DescribeDomains` action, DNSPod's
 
 | Rule | Reason |
 | --- | --- |
-| The hub writes the A and AAAA records at the one name and no other record and no other name. A record of the type there is updated; none there is created. | The person's DNS host holds their other names, and DDNS is given one. |
+| The hub writes the A and AAAA records at the one name and no other record and no other name. A record of the type there is updated; none there is created, at Cloudflare, Aliyun and DNSPod. Hurricane Electric's rules are below. | The person's DNS host holds their other names, and DDNS is given one. |
 | A name holding a CNAME, or Aliyun's or DNSPod's URL forward, fails the update with `last_error` naming it; the hub never replaces it. TXT, MX and the other types stay beside the A and AAAA records. | A CNAME is a record the person made for something else. The apex holds MX and TXT records on most domains. |
 | A name holding more than one record of the type on the default line fails the update with `last_error` naming the count. | A client given the name could resolve the stale one. |
 | A record that already holds the address is not written. A Cloudflare record served through Cloudflare's proxy is written unproxied. | A proxied name reaches Cloudflare's HTTP proxy, which does not carry the channel. |
@@ -627,16 +632,42 @@ Aliyun's `AliyunDNSReadOnlyAccess` or the `DescribeDomains` action, DNSPod's
 | The updater ticks every `DDNS_TICK_S`, 30 seconds, and runs an update every `DDNS_UPDATE_INTERVAL_S`, 300 seconds, at once when the settings move, when the IPv6 address changes, when the channel's address set moves, and when the section's apply or the switch runs. | An address change reaches the record within a tick where the hub sees it, and within five minutes where only a router sees it. |
 | While DDNS is on the agent port is open to every sender on every enabled interface, as Direct opens it. | A forwarded connection arrives from a public address, which an exposed segment's rule does not take. |
 
+### Hurricane Electric
+
+The person adds the zone at dns.he.net, a domain or a delegated subdomain,
+makes the A record, the AAAA record or both at one name with **Enable entry
+for dynamic dns** ticked, and generates the DDNS key with the refresh icon.
+The section takes that full name as **Hostname** and the key as a kept
+secret.
+
+| Rule | Reason |
+| --- | --- |
+| The section shows no domain picker for Hurricane Electric, and the hub creates no record there. | Hurricane Electric has no API that lists zones or records or creates one; the DDNS key updates the records of its one name only. |
+| An address is sent only when it differs from the one Hurricane Electric last answered for the same settings, whatever the five-minute cycle, a wake or a restart of the update asks; a hub just started sends once. | The hub cannot read the record to compare, and Hurricane Electric answers updates that come too often with `abuse`. |
+| A refusal of an address, `badauth`, `nohost`, `notfqdn` or `numhost`, is kept and the same address is sent again an hour later, or at once when the key or the hostname changes. | The same request gets the same answer until the person changes something at dns.he.net or in the section. |
+| `abuse` stops every send to Hurricane Electric for an hour, whatever the settings. | Hurricane Electric blocks a sender that updates too often. |
+| `911`, another answer, or no answer is sent again on the next cycle. | It is Hurricane Electric's own failure, which passes. |
+| The post is a form over HTTPS, its TLS verified, with the key as `password`; the hub never sends HTTP basic authentication. | The key is in no URL and no log line, and Hurricane Electric answers basic authentication with a 401 for some clients. |
+| The hub sends the A and the AAAA address in two posts. | Hurricane Electric takes one address per update, the record type following the address's family. |
+
+| Answer | `DdnsProviderError` code | The update |
+| --- | --- | --- |
+| `good <ip>`, `nochg <ip>` | none | the record holds the address |
+| `badauth`, or HTTP 401 | `ddns_credential_refused` | fails; a wrong key and a name with no dynamic record both answer `badauth` |
+| `nohost`, `notfqdn`, `numhost` | `ddns_record_refused` | fails |
+| `abuse` | `ddns_update_throttled` | fails, and nothing is sent for an hour |
+| `911`, any other word or status | `ddns_provider_unreachable` | fails, and is sent again on the next cycle |
+
 ### The DDNS states
 
 | `state` | When |
 | --- | --- |
 | `disabled` | `is_enabled` is false |
-| `not_configured` | on, and the credential, the domain, the subdomain or both records are missing |
+| `not_configured` | on, and the credential, the domain, the subdomain, Hurricane Electric's hostname or both records are missing |
 | `vault_locked` | on and configured, and the vault cannot open the secret |
 | `updating` | no update has finished since the settings moved or the hub started |
 | `updated` | the last update wrote or found every record on |
-| `update_failed` | the last update failed; `last_error` holds the provider's words, as `Cloudflare API 403: Authentication error (10000)` or `Forbidden.RAM: ... (AddDomainRecord)`, or the hub's reason |
+| `update_failed` | the last update failed; `last_error` holds the provider's words, as `Cloudflare API 403: Authentication error (10000)`, `Forbidden.RAM: ... (AddDomainRecord)` or `badauth: Hurricane Electric refused the DDNS key of home.example.com (A)`, or the hub's reason |
 
 The view's `ipv4` and `ipv6` are the addresses the records hold after the
 last update, and `updated_at` the last good update's time.

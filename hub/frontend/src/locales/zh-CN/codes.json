@@ -305,6 +305,7 @@
   "code.frps_host_invalid": "非法服务器地址：{host} 既不是主机名，也不是 IP 地址。",
   "code.direct_apply_failed": "直连没能应用：{detail}",
   "code.ddns_subdomain_invalid": "子域名 {subdomain} 既不是 @，也不是主机名。",
+  "code.ddns_hostname_invalid": "主机名 {hostname} 不是完整的域名，例如 home.example.com。",
   "code.ddns_zone_unknown": "保存的凭据没有列出域名 {zone}。",
   "code.ddns_provider_unreachable": "{title} 没有应答：{detail}",
   "code.ddns_apply_failed": "DDNS 没能应用：{detail}",

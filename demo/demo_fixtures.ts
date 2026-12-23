@@ -824,6 +824,7 @@ export const DEMO_DDNS_ZONES: Record<DdnsProvider, string[]> = {
   cloudflare: ["example.com", "example.org"],
   aliyun: ["example.cn", "example.com.cn"],
   dnspod: ["example.cn", "example.net.cn"],
+  he: [],
 };
 
 export const DEMO_DDNS: DdnsView = {
@@ -833,6 +834,7 @@ export const DEMO_DDNS: DdnsView = {
   is_zone_list_refused: false,
   zone: "example.com",
   subdomain: "home",
+  hostname: "",
   public_port: DEMO_AGENT_PORT,
   is_ipv4_enabled: true,
   is_ipv6_enabled: true,

@@ -1,4 +1,4 @@
-"""The three DNS hosts' clients: the signatures against each provider's
+"""The four DNS hosts' clients: the signatures against each provider's
 documented example, and the requests and answers against recorded shapes.
 
 Aliyun's RPC signature example is the one in "RPC 风格请求体 & 签名机制"
@@ -23,13 +23,17 @@ from neutrino_hub.modules.ddns.constants import (
     DDNS_CLOUDFLARE,
     DDNS_CODE_CREDENTIAL_REFUSED,
     DDNS_CODE_PROVIDER_UNREACHABLE,
+    DDNS_CODE_RECORD_REFUSED,
+    DDNS_CODE_UPDATE_THROTTLED,
     DDNS_DNSPOD,
+    DDNS_HE,
     DDNS_USER_AGENT,
 )
 from neutrino_hub.modules.ddns.provider_api import (
     DdnsAliyunApi,
     DdnsCloudflareApi,
     DdnsDnspodApi,
+    DdnsHeApi,
     DdnsZone,
     aliyun_signature,
     provider_api,
@@ -41,10 +45,13 @@ from tests.modules.ddns.fake_providers import (
     CLOUDFLARE_TOKEN,
     DNSPOD_SECRET_ID,
     DNSPOD_SECRET_KEY,
+    HE_KEY,
     FakeAliyun,
     FakeCloudflare,
     FakeDnspod,
+    FakeHe,
     json_answer,
+    text_answer,
 )
 
 # Tencent Cloud's documented example SecretId, in two pieces for GitHub's push
@@ -416,3 +423,93 @@ def test_dnspod_with_no_domain_lists_none():
     )
 
     assert DdnsDnspodApi("AKIDx", "k", transport=fake).zones() == []
+
+
+# --- Hurricane Electric -------------------------------------------------------
+
+
+def test_he_posts_the_name_the_key_and_the_address_as_a_form():
+    fake = FakeHe({("home.example.com", "A"): "1.2.3.6"})
+    api = provider_api(DDNS_HE, key_id="", secret=HE_KEY, transport=fake)
+
+    api.set_address("home.example.com", "A", "1.2.3.7")
+
+    method, url, headers, body = fake.requests[0]
+    assert (method, url) == ("POST", "https://dyn.dns.he.net/nic/update")
+    assert headers["Content-Type"] == "application/x-www-form-urlencoded"
+    assert headers["User-Agent"] == DDNS_USER_AGENT
+    assert "Authorization" not in headers
+    assert dict(urllib.parse.parse_qsl(body.decode())) == {
+        "hostname": "home.example.com",
+        "password": HE_KEY,
+        "myip": "1.2.3.7",
+    }
+    assert fake.records[("home.example.com", "A")] == "1.2.3.7"
+
+
+@pytest.mark.parametrize("text", ["good 1.2.3.7", "nochg 1.2.3.7", "nochg"])
+def test_he_good_and_nochg_take_the_address(text):
+    fake = FakeHe({})
+    fake.answer = text_answer(text)
+
+    DdnsHeApi(HE_KEY, transport=fake).set_address("h.example.com", "A", "1.2.3.7")
+
+
+@pytest.mark.parametrize(
+    "answer, code, detail",
+    [
+        (
+            text_answer("badauth"),
+            DDNS_CODE_CREDENTIAL_REFUSED,
+            "badauth: Hurricane Electric refused the DDNS key of h.example.com (A)",
+        ),
+        (
+            text_answer("Authorization Required", 401),
+            DDNS_CODE_CREDENTIAL_REFUSED,
+            "badauth: Hurricane Electric refused the DDNS key of h.example.com (A)",
+        ),
+        (
+            text_answer("nohost"),
+            DDNS_CODE_RECORD_REFUSED,
+            "nohost: h.example.com holds no A record with dynamic DNS on",
+        ),
+        (
+            text_answer("notfqdn"),
+            DDNS_CODE_RECORD_REFUSED,
+            "notfqdn: h.example.com is not a full domain name (A)",
+        ),
+        (
+            text_answer("abuse"),
+            DDNS_CODE_UPDATE_THROTTLED,
+            "abuse: Hurricane Electric refuses updates of h.example.com for now (A)",
+        ),
+        (
+            text_answer("911"),
+            DDNS_CODE_PROVIDER_UNREACHABLE,
+            "911: Hurricane Electric did not update h.example.com (A)",
+        ),
+        (
+            text_answer("<html>Bad Gateway</html>", 502),
+            DDNS_CODE_PROVIDER_UNREACHABLE,
+            "HTTP 502: Hurricane Electric did not update h.example.com (A)",
+        ),
+    ],
+)
+def test_he_answers_become_the_refusals(answer, code, detail):
+    fake = FakeHe({})
+    fake.answer = answer
+
+    with pytest.raises(DdnsProviderError) as raised:
+        DdnsHeApi(HE_KEY, transport=fake).set_address("h.example.com", "A", "1.2.3.7")
+
+    assert (raised.value.code, raised.value.detail) == (code, detail)
+
+
+def test_he_not_reached_is_unreachable():
+    def transport(method, url, *, headers, body):
+        raise ConnectionError("timed out")
+
+    with pytest.raises(DdnsProviderError) as raised:
+        DdnsHeApi(HE_KEY, transport=transport).set_address("h.example.com", "A", "x")
+
+    assert raised.value.code == DDNS_CODE_PROVIDER_UNREACHABLE

@@ -4,6 +4,7 @@ import pytest
 
 from neutrino_hub.modules.ddns.config import (
     DdnsConfig,
+    is_hostname_refused,
     is_subdomain_refused,
     read_ddns,
     write_ddns,
@@ -58,8 +59,20 @@ def test_the_apex_is_the_domain_itself():
     config = DdnsConfig(zone="Example.com", subdomain="@", public_port=443)
     config.secret_sealed = {"sealed": "x"}
 
-    assert config.hostname == "example.com"
+    assert config.full_name == "example.com"
     assert config.url == "tcp://example.com:443"
+
+
+def test_hurricane_electric_is_configured_by_its_key_and_the_hostname():
+    config = DdnsConfig(provider="he", zone="example.com", subdomain="www")
+    config.secret_sealed = {"sealed": "x"}
+    assert config.is_configured is False
+
+    config.hostname = "Home.Example.com"
+    assert config.is_configured is True
+    assert config.full_name == "home.example.com"
+    assert config.url == "tcp://home.example.com:8443"
+    assert DdnsConfig.from_dict(config.to_dict()) == config
 
 
 def test_forgetting_the_credential_clears_the_key_id():
@@ -92,3 +105,20 @@ def test_a_file_naming_another_provider_reads_as_none(config_dir):
 )
 def test_a_subdomain_is_at_or_host_name_labels(subdomain, is_refused):
     assert is_subdomain_refused(subdomain) is is_refused
+
+
+@pytest.mark.parametrize(
+    "hostname, is_refused",
+    [
+        ("", False),
+        ("home.example.com", False),
+        ("example.com", False),
+        ("home", True),
+        ("home..example.com", True),
+        ("-home.example.com", True),
+        ("home.example.com.", True),
+        ("x" * 250 + ".com", True),
+    ],
+)
+def test_a_hostname_is_two_host_name_labels_or_more(hostname, is_refused):
+    assert is_hostname_refused(hostname) is is_refused

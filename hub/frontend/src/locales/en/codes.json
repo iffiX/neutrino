@@ -305,6 +305,7 @@
   "code.frps_host_invalid": "The server address {host} is neither a host name nor an IP address.",
   "code.direct_apply_failed": "Direct did not apply: {detail}",
   "code.ddns_subdomain_invalid": "The subdomain {subdomain} is neither @ nor a host name.",
+  "code.ddns_hostname_invalid": "The hostname {hostname} is not a full domain name, such as home.example.com.",
   "code.ddns_zone_unknown": "The saved credential lists no domain {zone}.",
   "code.ddns_provider_unreachable": "{title} did not answer: {detail}",
   "code.ddns_apply_failed": "DDNS did not apply: {detail}",

@@ -186,6 +186,6 @@ def _has_direct_settings() -> bool:
 
 
 def _has_ddns_settings() -> bool:
-    """Whether DDNS is on or has a credential or a domain stored."""
+    """Whether DDNS is on or has a credential, a domain or a hostname stored."""
     ddns = read_ddns()
-    return ddns.is_enabled or ddns.has_secret or bool(ddns.zone)
+    return ddns.is_enabled or ddns.has_secret or bool(ddns.zone or ddns.hostname)

@@ -205,8 +205,9 @@ class DdnsProviderError(ConnectionError):
     """Raised when a DNS host refuses DDNS, or does not answer as one.
 
     Attributes:
-        code: ``ddns_credential_refused``, ``ddns_provider_unreachable`` or
-            ``ddns_record_refused``; the panel does the wording.
+        code: ``ddns_credential_refused``, ``ddns_provider_unreachable``,
+            ``ddns_record_refused`` or ``ddns_update_throttled``; the panel
+            does the wording.
         detail: The provider's own words, or the hub's for a record it will
             not write.
     """

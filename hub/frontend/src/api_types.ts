@@ -2388,7 +2388,7 @@ export interface DirectSetRequest {
 // --- DDNS ---
 
 /** The DNS host DDNS writes the records at. */
-export type DdnsProvider = "cloudflare" | "aliyun" | "dnspod";
+export type DdnsProvider = "cloudflare" | "aliyun" | "dnspod" | "he";
 
 /** DDNS's state codes. */
 export type DdnsState =
@@ -2411,6 +2411,9 @@ export interface DdnsView {
   zone: string;
   /** The name under the domain, such as `home`; `@` is the domain itself. */
   subdomain: string;
+  /** Hurricane Electric's full name of the record, such as
+   * `home.example.com`; empty for the other providers. */
+  hostname: string;
   /** The port clients reach at the hostname, 8443 by default. */
   public_port: number;
   /** Whether the A record is written. */
@@ -2421,7 +2424,8 @@ export interface DdnsView {
    * empty for Cloudflare and while no credential is stored. */
   key_id: string;
   /** Whether the vault holds the provider's secret: Cloudflare's API token,
-   * Aliyun's AccessKey Secret or DNSPod's SecretKey. */
+   * Aliyun's AccessKey Secret, DNSPod's SecretKey or Hurricane Electric's
+   * DDNS key. */
   has_secret: boolean;
   /** The address DDNS adds to `urls`; empty while not configured. */
   url: string;
@@ -2447,6 +2451,8 @@ export interface DdnsSetRequest {
   provider: DdnsProvider;
   zone: string;
   subdomain: string;
+  /** Hurricane Electric's full name of the record; unused for the others. */
+  hostname: string;
   public_port: number;
   is_ipv4_enabled: boolean;
   is_ipv6_enabled: boolean;
