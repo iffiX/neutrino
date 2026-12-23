@@ -179,16 +179,19 @@ def write_scripts(
     return scripts_dir
 
 
-def sign_ad_hoc(path: Path) -> None:
+def sign_ad_hoc(path: Path, *, identifier: str = "") -> None:
     """Sign a bundle or a binary ad hoc, every binary inside it included.
 
     Args:
         path: What to sign.
+        identifier: The signature's identifier; empty for the one codesign
+            takes from the bundle or the file.
 
     Raises:
         SystemExit: When codesign refuses.
     """
-    _run(["codesign", "--force", "--deep", "--sign", "-", str(path)])
+    named = ["--identifier", identifier] if identifier else []
+    _run(["codesign", "--force", "--deep", "--sign", "-", *named, str(path)])
 
 
 def is_mach_o(path: Path) -> bool:

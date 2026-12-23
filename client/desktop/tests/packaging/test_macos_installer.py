@@ -308,6 +308,26 @@ def test_the_bundle_is_signed_ad_hoc_and_deep(monkeypatch, tmp_path):
     ]
 
 
+def test_a_binary_is_signed_ad_hoc_under_the_identifier_given(monkeypatch, tmp_path):
+    commands = []
+    monkeypatch.setattr(pkg_build, "_run", commands.append)
+
+    pkg_build.sign_ad_hoc(tmp_path / "nagent", identifier="com.neutrino.agent.nagent")
+
+    assert commands == [
+        [
+            "codesign",
+            "--force",
+            "--deep",
+            "--sign",
+            "-",
+            "--identifier",
+            "com.neutrino.agent.nagent",
+            str(tmp_path / "nagent"),
+        ]
+    ]
+
+
 def test_pkgbuild_wraps_the_root_and_productbuild_wraps_the_component(
     monkeypatch, tmp_path
 ):

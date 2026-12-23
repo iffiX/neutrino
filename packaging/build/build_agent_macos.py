@@ -25,7 +25,9 @@ configuration and the state.
 
 The standalone tree is read back with ``otool`` and refused when a file of
 it loads a library from outside the system, then signed ad hoc, file by
-file: Apple silicon refuses native code with no signature at all. RustDesk
+file, each under the identifier ``com.neutrino.agent.<file name>``: Apple
+silicon refuses native code with no signature at all, and macOS keeps a
+program's local network permission under its identifier. RustDesk
 is copied in after that and keeps upstream's own signature. The Go programs
 the agent runs, ``neutrino_transport`` and ``neutrino_ssh_server``, come from
 ``dist/go/darwin-<architecture>/`` into ``app/bin`` before the read and the
@@ -93,6 +95,8 @@ OLD_RUSTDESK_SERVER_PLIST = f"Library/LaunchAgents/{OLD_RUSTDESK_SERVER_LABEL}.p
 
 # The identity the installer records the package under.
 PACKAGE_IDENTIFIER = "com.neutrino.agent"
+# What each signed file's identifier starts with, its file name after it.
+SIGNING_IDENTIFIER_PREFIX = PACKAGE_IDENTIFIER + "."
 
 # What each name for the machine maps to: the platform the package is named
 # for, Apple silicon and Intel.
@@ -391,7 +395,7 @@ def _compile(python: Path, tree: Path, build: Path, version: str) -> Path:
 
 
 def _sign_tree(directory: Path) -> None:
-    """Sign every Mach-O file under a directory ad hoc.
+    """Sign every Mach-O file under a directory ad hoc, each under its own identifier.
 
     Args:
         directory: The standalone tree.
@@ -403,7 +407,9 @@ def _sign_tree(directory: Path) -> None:
         if path.is_symlink() or not path.is_file():
             continue
         if pkg_build.is_mach_o(path):
-            pkg_build.sign_ad_hoc(path)
+            pkg_build.sign_ad_hoc(
+                path, identifier=SIGNING_IDENTIFIER_PREFIX + path.name
+            )
 
 
 def _stage_licenses(destination: Path) -> None:

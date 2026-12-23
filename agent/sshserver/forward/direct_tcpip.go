@@ -81,7 +81,7 @@ func dialFirst(ctx context.Context, hosts []string, port uint32) (net.Conn, erro
 	var err error
 	for _, host := range hosts {
 		var conn net.Conn
-		conn, err = dialer.DialContext(ctx, "tcp", net.JoinHostPort(host, strconv.FormatUint(uint64(port), 10)))
+		conn, err = dialHost(ctx, &dialer, net.JoinHostPort(host, strconv.FormatUint(uint64(port), 10)))
 		if err == nil {
 			return conn, nil
 		}

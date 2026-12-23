@@ -56,7 +56,11 @@ def laid_out(tmp_path, monkeypatch, go_programs):
     monkeypatch.setattr(
         build_agent_macos.rustdesk_assets, "stage_darwin_app", stage_darwin_app
     )
-    monkeypatch.setattr(build_agent_macos.pkg_build, "sign_ad_hoc", signed.append)
+    monkeypatch.setattr(
+        build_agent_macos.pkg_build,
+        "sign_ad_hoc",
+        lambda path, identifier="": signed.append(path),
+    )
     monkeypatch.setattr(
         build_agent_macos.pkg_build,
         "require_system_links",
@@ -96,6 +100,27 @@ def test_every_mach_o_file_is_signed_and_nothing_else(laid_out):
         "neutrino_transport",
     ]
     assert all(str(path).startswith(str(installed)) for path in signed)
+
+
+def test_each_mach_o_file_is_signed_under_its_own_name(monkeypatch, tmp_path):
+    (tmp_path / "bin").mkdir()
+    for name in ("nagent", "bin/neutrino_ssh_server", "_blake2.so"):
+        (tmp_path / name).write_bytes(MACH_O)
+    (tmp_path / "notes.txt").write_text("not code")
+    signed = {}
+    monkeypatch.setattr(
+        build_agent_macos.pkg_build,
+        "sign_ad_hoc",
+        lambda path, identifier="": signed.update({path.name: identifier}),
+    )
+
+    build_agent_macos._sign_tree(tmp_path)
+
+    assert signed == {
+        "_blake2.so": "com.neutrino.agent._blake2.so",
+        "nagent": "com.neutrino.agent.nagent",
+        "neutrino_ssh_server": "com.neutrino.agent.neutrino_ssh_server",
+    }
 
 
 def test_the_go_programs_lie_in_the_agents_bin_executable(laid_out):
@@ -254,7 +279,9 @@ def test_an_intel_package_carries_the_intel_rustdesk(tmp_path, monkeypatch):
     monkeypatch.setattr(
         build_agent_macos.rustdesk_assets, "stage_darwin_app", stage_darwin_app
     )
-    monkeypatch.setattr(build_agent_macos.pkg_build, "sign_ad_hoc", lambda path: None)
+    monkeypatch.setattr(
+        build_agent_macos.pkg_build, "sign_ad_hoc", lambda path, identifier="": None
+    )
 
     build_agent_macos._lay_out(tmp_path, "9.9.9", "amd64")
 
