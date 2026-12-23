@@ -2,8 +2,8 @@
 
 What is pinned: the login hands back the device code's page while it waits;
 the view calls nobody, and a 0.7.4
-token reads signed out with the tunnel kept; a logout revokes the refresh
-token and forgets the sign-in; a refused renewal marks the sign-in expired
+token reads signed out with the tunnel kept; a logout forgets the sign-in
+and calls nobody; a refused renewal marks the sign-in expired
 and refuses the list and the pick until the next login; the list and the
 pick read ChmlFrp's tunnels and its node's INI under the bearer access
 token.
@@ -19,7 +19,6 @@ from neutrino_hub.modules.frp.constants import (
     FRP_CHMLFRP,
     FRP_CHMLFRP_API,
     FRP_CHMLFRP_DEVICE_URL,
-    FRP_CHMLFRP_REVOKE_URL,
     FRP_CHMLFRP_TOKEN_URL,
 )
 from neutrino_hub.modules.frp.ops import ChmlFrpLogin, frp_file
@@ -152,7 +151,7 @@ def test_a_device_code_qzhua_account_refuses_is_502(api):
     assert client.get("/api/hub/overlay/chmlfrp").json()["login"]["state"] == "failed"
 
 
-def test_a_logout_revokes_the_refresh_token_and_forgets_the_tunnel(api):
+def test_a_logout_forgets_the_sign_in_and_the_tunnel_and_calls_nobody(api):
     client, runtime, vendors = api
     signed_in(tunnel_id="73001", public_host="cq.chmlfrp.example", public_port=1)
     runtime.chmlfrp_login.is_expired = True
@@ -162,7 +161,7 @@ def test_a_logout_revokes_the_refresh_token_and_forgets_the_tunnel(api):
     assert (view["is_signed_in"], view["tunnel_id"], view["url"]) == (False, "", "")
     assert view["is_login_expired"] is False
     assert read_frp(FRP_CHMLFRP).is_enabled is True
-    assert vendors.urls() == [FRP_CHMLFRP_REVOKE_URL]
+    assert vendors.requests == []
     assert runtime.converged == 1
 
 

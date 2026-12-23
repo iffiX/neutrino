@@ -1258,28 +1258,12 @@ class ChmlFrpLogin:
             return tokens.access_token
 
     def log_out(self) -> None:
-        """End any login, forget the access token, and revoke the stored
-        refresh token at QZhua Account when there is one to revoke.
-
-        A revocation that fails is logged and the logout goes on.
-        """
+        """End any login and forget the access token."""
         self.end()
         with self._token_lock:
             self._access_token = ""
             self._expires_at = 0.0
             self.is_expired = False
-        try:
-            refresh_token = stored_refresh_token(read_frp(FRP_CHMLFRP))
-        except (VaultLockedError, ValueError):
-            return
-        if not refresh_token:
-            return
-        api = QzhuaAccountApi(FRP_CHMLFRP_CLIENT_ID, transport=self._transport)
-        try:
-            if not api.revoke(refresh_token):
-                LOGGER.info("chmlfrp logout: QZhua Account kept the refresh token")
-        except FrpVendorError as error:
-            LOGGER.info("chmlfrp logout: %s", error.params.get("detail", ""))
 
     def _is_waited_out(self, cancelled: MonotonicEvent, seconds: float) -> bool:
         """Wait one poll interval; True when the login ended meanwhile."""

@@ -902,15 +902,17 @@ sign-in that came with no refresh token once its access token expires, is
 expired as OpenFrp's is: frpc keeps running, and listing or picking is
 refused with `frp_not_signed_in` until the next login. A credential that is
 not that JSON object, the account token a 0.7.4 hub stored, reads as
-expired the same way and is never sent. **Log out** revokes the refresh
-token at QZhua Account's revocation endpoint, whose failure is logged and
-ignored, then forgets it.
+expired the same way and is never sent. **Log out** forgets the refresh
+token and the picked tunnel on the hub and calls nobody. The grant stays at
+QZhua Account, listed under the account's authorized apps as
+"ChmlFrpLauncher", until the person revokes it there.
 
 | Rule | Reason |
 | --- | --- |
 | ChmlFrp signs in through QZhua Account, with the public client ID of ChmlFrp's own launcher (TechCat-Team/ChmlFrpLauncher). | ChmlFrp's API refuses the account's token, by header or by query, and takes only a QZhua Account access token, measured on 2026-12-23. The launcher's client is a public one with the device grant and the refresh grant. |
 | The device authorization grant, not the authorization code grant. | The panel and the hub may sit on different machines, and the device grant needs no redirect back to the hub. |
 | The access token stays in memory and only the refresh token is stored. | An access token lasts minutes, and a restarted hub renews one at its first call. |
+| **Log out** revokes nothing at QZhua Account. | QZhua Account takes no revocation from a public client: `POST /oauth2/revoke` answered 302 to its login page and the refresh token still worked afterwards, measured on 2026-12-23, and its discovery document names no `none` method for revocation. |
 
 ### The tunnel list
 
@@ -1105,13 +1107,14 @@ it is in no URL. ChmlFrp asks the account to pass its real-name check before
 a tunnel can be made.
 
 QZhua Account, at `https://account-api.qzhua.net`, is a standard OAuth
-server. The hub calls three endpoints of its discovery document, each a form
+server. The hub calls two endpoints of its discovery document, each a form
 `POST` with `client_id` and no secret: `FRP_CHMLFRP_DEVICE_URL`,
 `/oauth2/device_authorization`; `FRP_CHMLFRP_TOKEN_URL`, `/oauth2/token`,
-with the device grant while a login waits and the refresh grant after;
-`FRP_CHMLFRP_REVOKE_URL`, `/oauth2/revoke`, at a logout. A device code
-answers with `verification_uri_complete`, the user code in it, and
-`expires_in` 300 with no `interval`, measured on 2026-12-23. While the person
+with the device grant while a login waits and the refresh grant after. A
+device code answers with `verification_uri_complete`, the user code in it,
+`expires_in` 300 and an `interval` of 5 or none, and a confirmed login with
+a refresh token and an access token of `expires_in` 599, measured on
+2026-12-23. The refresh grant rotates the refresh token. While the person
 has not confirmed, the token endpoint answers 400 with `error`
 `authorization_pending`; `expired_token` ends the login as `timed_out`, and
 any other error ends it as `failed`. A refresh refused with 400 or 401 and an

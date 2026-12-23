@@ -140,7 +140,6 @@ FRP_CHMLFRP_CODES_REFUSED = (400, 403)
 FRP_CHMLFRP_CLIENT_ID = "019d4334b34972ca9fd41513e5703dfd"
 FRP_CHMLFRP_DEVICE_URL = "https://account-api.qzhua.net/oauth2/device_authorization"
 FRP_CHMLFRP_TOKEN_URL = "https://account-api.qzhua.net/oauth2/token"
-FRP_CHMLFRP_REVOKE_URL = "https://account-api.qzhua.net/oauth2/revoke"
 # The device authorization endpoint refuses `openid`.
 FRP_CHMLFRP_SCOPES = "offline_access chmlfrp_api"
 FRP_CHMLFRP_DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"

@@ -16,7 +16,6 @@ from neutrino_hub.modules.frp.constants import (
     FRP_CHMLFRP_API,
     FRP_CHMLFRP_CLIENT_ID,
     FRP_CHMLFRP_DEVICE_URL,
-    FRP_CHMLFRP_REVOKE_URL,
     FRP_CHMLFRP_TOKEN_URL,
     FRP_OPENFRP_API,
     FRP_OPENFRP_LOGIN_POLL_URL,
@@ -454,7 +453,6 @@ class FakeVendors:
                 }
             ),
             ("POST", FRP_CHMLFRP_TOKEN_URL): qzhua_tokens(),
-            ("POST", FRP_CHMLFRP_REVOKE_URL): answer(b"", status=200),
             ("GET", f"{FRP_CHMLFRP_API}/tunnel"): chmlfrp_answer(CHMLFRP_TUNNELS),
             ("GET", f"{FRP_CHMLFRP_API}/node"): chmlfrp_answer(CHMLFRP_NODES),
             ("GET", f"{FRP_CHMLFRP_API}/tunnel_config"): chmlfrp_answer(

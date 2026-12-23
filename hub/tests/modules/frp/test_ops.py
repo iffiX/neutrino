@@ -35,7 +35,6 @@ from neutrino_hub.modules.frp.constants import (
     FRP_CHMLFRP,
     FRP_CHMLFRP_API,
     FRP_CHMLFRP_DEVICE_URL,
-    FRP_CHMLFRP_REVOKE_URL,
     FRP_CHMLFRP_TOKEN_URL,
     FRP_OPENFRP,
     FRP_OPENFRP_LOGIN_POLL_URL,
@@ -1096,39 +1095,19 @@ def test_the_view_of_a_sign_in_or_of_none_is_not_expired(box):
     assert login.is_login_expired() is False
 
 
-def test_the_logout_revokes_the_refresh_token_and_forgets_the_access_token(box):
+def test_the_logout_forgets_the_access_token_and_calls_nobody(box):
     vendors = box["vendors"]
     login, _ = chmlfrp_login_with(LoginClock())
     login.access_token()
     login.is_expired = True
+    asked = len(vendors.requests)
 
     login.log_out()
 
-    revoked = [
-        dict(urllib.parse.parse_qsl(body.decode()))
-        for _, url, _, body in vendors.requests
-        if url == FRP_CHMLFRP_REVOKE_URL
-    ]
-    assert revoked == [
-        {
-            "token": QZHUA_REFRESH_TOKEN,
-            "token_type_hint": "refresh_token",
-            "client_id": QZHUA_CLIENT_ID,
-        }
-    ]
+    assert len(vendors.requests) == asked
     assert login.is_expired is False
-    asked = len(vendors.requests)
     login.access_token()
     assert len(vendors.requests) == asked + 1
-
-
-def test_a_revocation_that_fails_does_not_stop_the_logout(box):
-    box["vendors"].answers.pop(("POST", FRP_CHMLFRP_REVOKE_URL))
-    login, _ = chmlfrp_login_with(LoginClock())
-
-    login.log_out()
-
-    assert login.view()["state"] == "idle"
 
 
 def test_the_chmlfrp_apply_without_a_login_signs_in_from_the_file(box):

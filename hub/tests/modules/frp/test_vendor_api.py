@@ -17,7 +17,6 @@ from neutrino_hub.exceptions import FrpVendorError
 from neutrino_hub.modules.frp.constants import (
     FRP_CHMLFRP_API,
     FRP_CHMLFRP_DEVICE_URL,
-    FRP_CHMLFRP_REVOKE_URL,
     FRP_CHMLFRP_TOKEN_URL,
     FRP_OPENFRP_API,
     FRP_SAKURAFRP_API,
@@ -468,16 +467,3 @@ def test_a_refused_refresh_is_frp_not_signed_in(vendors, held, code):
 
     assert raised.value.code == code
     assert QZHUA_REFRESH_TOKEN not in str(raised.value.params)
-
-
-def test_the_revocation_names_the_refresh_token(vendors):
-    api = QzhuaAccountApi(QZHUA_CLIENT_ID, transport=vendors)
-
-    assert api.revoke(QZHUA_REFRESH_TOKEN) is True
-
-    assert vendors.urls() == [FRP_CHMLFRP_REVOKE_URL]
-    assert form(vendors.requests[0]) == {
-        "token": QZHUA_REFRESH_TOKEN,
-        "token_type_hint": "refresh_token",
-        "client_id": QZHUA_CLIENT_ID,
-    }

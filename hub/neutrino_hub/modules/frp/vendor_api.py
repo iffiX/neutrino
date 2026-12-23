@@ -31,7 +31,6 @@ from neutrino_hub.modules.frp.constants import (
     FRP_CHMLFRP_LOGIN_POLL_S,
     FRP_CHMLFRP_LOGIN_TIMEOUT_S,
     FRP_CHMLFRP_REFRESH_GRANT,
-    FRP_CHMLFRP_REVOKE_URL,
     FRP_CHMLFRP_SCOPES,
     FRP_CHMLFRP_TOKEN_LIFETIME_S,
     FRP_CHMLFRP_TOKEN_URL,
@@ -593,8 +592,8 @@ class QzhuaDeviceCode:
 
 
 class QzhuaAccountApi(FrpVendorApi):
-    """QZhua Account, ChmlFrp's sign-in: the device authorization grant, the
-    refresh grant and the revocation, as a public client."""
+    """QZhua Account, ChmlFrp's sign-in: the device authorization grant and
+    the refresh grant, as a public client."""
 
     def __init__(self, client_id: str, *, transport: "Callable | None" = None):
         """
@@ -697,29 +696,6 @@ class QzhuaAccountApi(FrpVendorApi):
         if answer.status in FRP_OAUTH_REFUSED_STATUSES and _oauth_error(answer):
             raise self._refusal(FRP_CODE_NOT_SIGNED_IN)
         raise self._refusal(FRP_CODE_VENDOR_UNREACHABLE, detail=_oauth_detail(answer))
-
-    def revoke(self, refresh_token: str) -> bool:
-        """Ask QZhua Account to revoke a refresh token.
-
-        Args:
-            refresh_token: The stored refresh token.
-
-        Returns:
-            Whether QZhua Account answered 200.
-
-        Raises:
-            FrpVendorError: ``frp_vendor_unreachable`` when QZhua Account
-                could not be reached.
-        """
-        answer = self._post(
-            FRP_CHMLFRP_REVOKE_URL,
-            {
-                "token": refresh_token,
-                "token_type_hint": FRP_CHMLFRP_REFRESH_GRANT,
-                "client_id": self._client_id,
-            },
-        )
-        return answer.status == FRP_HTTP_OK
 
     def _post(self, url: str, form: dict) -> FrpHttpAnswer:
         """One form POST to QZhua Account."""

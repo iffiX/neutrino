@@ -72,8 +72,7 @@ async def start_login(
 
 @router.post("/chmlfrp/logout", response_model=FrpLoginVendorView)
 async def log_out(runtime: PanelRuntime = Depends(get_runtime)) -> FrpLoginVendorView:
-    """Revoke the refresh token at QZhua Account, then forget the sign-in and
-    the picked tunnel.
+    """Forget the sign-in and the picked tunnel, without calling QZhua Account.
 
     Args:
         runtime: The shared runtime.
@@ -85,7 +84,7 @@ async def log_out(runtime: PanelRuntime = Depends(get_runtime)) -> FrpLoginVendo
         HTTPException: 502 ``overlay_switch_failed {detail}`` when the
             converge step fails.
     """
-    await asyncio.to_thread(runtime.chmlfrp_login.log_out)
+    runtime.chmlfrp_login.log_out()
     config = read_frp(FRP_CHMLFRP)
     config.forget()
     write_frp(config)
