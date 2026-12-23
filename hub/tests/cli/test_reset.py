@@ -13,6 +13,8 @@ import subprocess
 import pytest
 
 from neutrino_hub.cli import password, reset
+from neutrino_hub.exceptions import CloudflareApiError
+from neutrino_hub.modules.cloudflare.config import CloudflareConfig
 from neutrino_hub.cli import stop as stop_module
 from neutrino_hub.platforms.linux import LinuxHubPlatform
 from neutrino_hub.platforms.windows import WindowsHubPlatform
@@ -99,6 +101,52 @@ def test_reset_all_returns_every_config_to_its_example(box):
     reset._reset_all()
 
     assert json.loads((box / "xray/nodes.json").read_text()) == {"nodes": []}
+
+
+def _stored_tunnel(monkeypatch, *, refusal=None):
+    """A stored Cloudflare tunnel; the deletes it receives, in order."""
+    deleted: list = []
+    config = CloudflareConfig(
+        token_sealed={"sealed": 1},
+        account_id="acc",
+        zone="example.com",
+        zone_id="zone",
+        subdomain="hub",
+        tunnel_id="tun",
+        record_id="rec",
+    )
+    monkeypatch.setattr(reset, "read_cloudflare", lambda: config)
+    monkeypatch.setattr(CloudflareConfig, "token", lambda self: "t")
+
+    def tear_down(api, stored):
+        if refusal is not None:
+            raise refusal
+        deleted.append((stored.record_id, stored.tunnel_id))
+
+    monkeypatch.setattr(reset, "tear_down", tear_down)
+    return deleted
+
+
+def test_reset_all_deletes_the_cloudflare_tunnel_before_it_forgets_the_token(
+    monkeypatch, box, capsys
+):
+    deleted = _stored_tunnel(monkeypatch)
+
+    assert reset._reset_all() == 0
+
+    assert deleted == [("rec", "tun")]
+    assert "deleted the cloudflare tunnel" in capsys.readouterr().out
+
+
+def test_a_cloudflare_refusal_is_printed_and_the_reset_goes_on(
+    monkeypatch, box, capsys
+):
+    _stored_tunnel(monkeypatch, refusal=CloudflareApiError("cloudflare_unreachable"))
+
+    assert reset._reset_all() == 0
+
+    assert "cloudflare tunnel not deleted" in capsys.readouterr().out
+    assert not (box.parent / "state" / "vault.key").exists()
 
 
 def test_reset_all_forgets_the_keys_the_box_was_holding(box):

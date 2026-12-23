@@ -1200,6 +1200,9 @@ clears every key but `is_enabled`. A token Cloudflare refuses at that moment
 deletes nothing there, and the hub forgets it all the same; Cloudflare not
 answering keeps every setting, so the person forgets again later. Turning the
 way in off stops cloudflared and keeps the tunnel and the record.
+`nhub reset all` deletes the record and the tunnel the same way, after it
+stops cloudflared and before it clears the token; a refusal or no answer is
+printed, and the reset goes on.
 
 | Rule | Reason |
 | --- | --- |

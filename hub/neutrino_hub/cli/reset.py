@@ -10,7 +10,8 @@ Resetting is always named: the bare command lists and stops, so nothing here
 is destroyed by a command that was meant to ask a question.
 
 ``all`` leaves the box as it was before anybody set it up, which includes
-nothing of the hub's running: it hands the network back, returns every config
+nothing of the hub's running: it deletes the Cloudflare tunnel the hub
+created, hands the network back, returns every config
 to its example, clears the password, and then stops the services. The machine
 is reached over SSH until ``nhub setup`` runs again.
 """
@@ -32,6 +33,10 @@ from neutrino_hub.cli.password import (
     store_password,
 )
 from neutrino_hub import edition
+from neutrino_hub.exceptions import CloudflareApiError
+from neutrino_hub.modules.cloudflare.api import CloudflareApi
+from neutrino_hub.modules.cloudflare.config import read_cloudflare
+from neutrino_hub.modules.cloudflare.ops import tear_down
 from neutrino_hub.modules.firewall.ops import hand_back_firewall
 from neutrino_hub.modules.router.interfaces import RouterNetworkConfig
 from neutrino_hub.modules.router.controller import router_lock
@@ -227,8 +232,9 @@ def _reset_all() -> int:
         stop(list(RESET_FIRST_STOPPED))
     else:
         stop_service()
+    network = _tear_down_cloudflare()
     with router_lock():
-        network = _hand_back_network()
+        network += _hand_back_network()
     collected = _forget_collected() + _forget_logs()
     restored = _restore_examples()
     clear_password()
@@ -311,6 +317,23 @@ def _hand_back_network() -> list:
     except (FileNotFoundError, ValueError):
         return notes
     return hand_back(network) + notes
+
+
+def _tear_down_cloudflare() -> list:
+    """Delete the Cloudflare tunnel and its record, while the token is stored.
+
+    Returns:
+        One line naming the tunnel deleted, or why it was not; empty when no
+        tunnel was set up.
+    """
+    try:
+        config = read_cloudflare()
+        if not config.has_token or not (config.tunnel_id or config.record_id):
+            return []
+        tear_down(CloudflareApi(config.token()), config)
+    except (CloudflareApiError, OSError, ValueError) as error:
+        return [f"cloudflare tunnel not deleted: {error}"]
+    return [f"deleted the cloudflare tunnel and the record of {config.hostname}"]
 
 
 def _forget_collected() -> list:
