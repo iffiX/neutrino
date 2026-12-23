@@ -275,6 +275,27 @@ def test_aliyun_reads_the_name_on_the_default_line_and_writes_it():
     assert (add["DomainName"], add["RR"], add["TTL"]) == ("example.cn", "@", "600")
 
 
+def test_aliyun_bad_signature_text_stops_before_what_it_signed():
+    """Aliyun quotes the signed text, AccessKey ID among it, after the reason."""
+    fake = FakeAliyun([])
+    fake.list_refusal = json_answer(
+        400,
+        {
+            "Code": "SignatureDoesNotMatch",
+            "Message": "Specified signature is not matched with our calculation."
+            " server string to sign is:GET&%2F&AccessKeyId%3DLTAI0000",
+        },
+    )
+
+    with pytest.raises(DdnsProviderError) as raised:
+        DdnsAliyunApi(ALIYUN_KEY_ID, ALIYUN_SECRET, transport=fake).zones()
+
+    assert raised.value.detail == (
+        "SignatureDoesNotMatch: Specified signature is not matched with our"
+        " calculation (DescribeDomains)"
+    )
+
+
 @pytest.mark.parametrize(
     "code",
     ["Forbidden.RAM", "InvalidAccessKeyId.NotFound", "SignatureDoesNotMatch"],

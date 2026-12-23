@@ -106,6 +106,9 @@ DDNS_ALIYUN_REFUSED_PREFIXES = (
     "SignatureDoesNotMatch",
     "IncompleteSignature",
 )
+# Where Aliyun's message for a bad signature starts quoting what it signed,
+# the AccessKey ID among it; the error text ends before it.
+DDNS_ALIYUN_SIGNED_TEXT_MARK = "server string to sign"
 
 # Tencent Cloud API 3.0 for DNSPod, signed with TC3-HMAC-SHA256.
 DDNS_DNSPOD_HOST = "dnspod.tencentcloudapi.com"

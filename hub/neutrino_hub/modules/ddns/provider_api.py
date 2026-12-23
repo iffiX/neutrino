@@ -36,6 +36,7 @@ from neutrino_hub.modules.ddns.constants import (
     DDNS_ALIYUN_LINE,
     DDNS_ALIYUN_PAGE,
     DDNS_ALIYUN_REFUSED_PREFIXES,
+    DDNS_ALIYUN_SIGNED_TEXT_MARK,
     DDNS_ALIYUN_TTL,
     DDNS_ALIYUN_VERSION,
     DDNS_ANSWER_LIMIT_BYTES,
@@ -668,9 +669,11 @@ class DdnsAliyunApi(DdnsProviderApi):
         code = str(data.get("Code", "") or "")
         if answer.status == DDNS_HTTP_OK and not code:
             return data
-        detail = (
-            f"{code or f'HTTP {answer.status}'}: {data.get('Message', '')} ({action})"
-        )
+        message = str(data.get("Message", "") or "")
+        mark = message.lower().find(DDNS_ALIYUN_SIGNED_TEXT_MARK)
+        if mark >= 0:
+            message = message[:mark].rstrip(" .:")
+        detail = f"{code or f'HTTP {answer.status}'}: {message} ({action})"
         if code.startswith(DDNS_ALIYUN_REFUSED_PREFIXES):
             raise DdnsProviderError(DDNS_CODE_CREDENTIAL_REFUSED, detail)
         raise DdnsProviderError(DDNS_CODE_PROVIDER_UNREACHABLE, detail)
