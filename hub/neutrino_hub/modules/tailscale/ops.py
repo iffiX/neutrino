@@ -5,11 +5,13 @@ mints a key with the stored OAuth client and runs ``tailscale up`` with it;
 the converge step states the hub's prefs again only when the daemon's
 differ, since a ``tailscale up`` that changes them re-establishes the
 session. Leaving is ``tailscale logout``, which deletes the device from the
-tailnet.
+tailnet. On Windows tailscaled refuses SYSTEM's logout, so leaving stops the
+daemon, deletes its state and starts it again with no node.
 """
 
 import json
 import os
+import shutil
 import subprocess
 import threading
 from dataclasses import dataclass, field
@@ -30,11 +32,12 @@ from neutrino_hub.modules.tailscale.constants import (
     TAILSCALE_NETFILTER_OFF,
     TAILSCALE_SOCKET_PATH,
     TAILSCALE_STATE_DIR,
+    TAILSCALE_SUPERVISED_NAME,
     TAILSCALE_UP_TIMEOUT_S,
     TAILSCALE_WINDOWS_PIPE,
 )
 from neutrino_hub.platforms.constants import PLATFORM_OS_WINDOWS
-from neutrino_hub.platforms.detect import hub_os, is_linux
+from neutrino_hub.platforms.detect import hub_os, is_linux, process_controller
 from neutrino_hub.utils.subprocess_run import command_failure_text, run
 
 # The daemon's NetfilterMode in its prefs: 0 off, 1 no divert, 2 on.
@@ -503,15 +506,32 @@ class TailscaleSession:
         return "Tailscale prefs set"
 
     def leave(self) -> None:
-        """Delete the hub's device from the tailnet; the daemon keeps running.
+        """Take the hub's device off the tailnet; the daemon keeps running.
+
+        Elsewhere the device is logged out. On Windows the daemon is stopped,
+        its state deleted and the daemon started again with no node.
 
         Raises:
             subprocess.CalledProcessError: If the daemon refuses.
+            OSError: If the state cannot be deleted.
         """
         status = self._reader.survey()
-        if status.is_logged_in:
+        if status.is_logged_in and hub_os() == PLATFORM_OS_WINDOWS:
+            _forget_node()
+        elif status.is_logged_in:
             run(tailscale_command("logout"), timeout_s=TAILSCALE_LOGOUT_TIMEOUT_S)
         self._record.set()
+
+
+def _forget_node() -> None:
+    """Stop the daemon, delete its state and start it again."""
+    controller = process_controller()
+    controller.stop(TAILSCALE_SUPERVISED_NAME)
+    if TAILSCALE_STATE_DIR.exists():
+        shutil.rmtree(TAILSCALE_STATE_DIR)
+    TAILSCALE_STATE_DIR.mkdir(parents=True)
+    TAILSCALE_STATE_DIR.chmod(0o700)
+    controller.start(TAILSCALE_SUPERVISED_NAME)
 
 
 def _write_private(path, text: str) -> None:

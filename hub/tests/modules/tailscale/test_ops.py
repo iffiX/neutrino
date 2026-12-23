@@ -2,6 +2,7 @@
 the prefs every ``tailscale up`` states, and when a join or an ``up`` runs."""
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -298,6 +299,41 @@ def test_leaving_logs_a_node_out(commands):
 
     ((command, _),) = commands
     assert command[1:] == ["--socket=" + str(ops.TAILSCALE_SOCKET_PATH), "logout"]
+
+
+class FakeController:
+    """The hub's process controller: what it was asked, and the state then."""
+
+    def __init__(self, state_dir):
+        self.state_dir = state_dir
+        self.calls = []
+
+    def stop(self, name):
+        self.calls.append(("stop", name, sorted(os.listdir(self.state_dir))))
+
+    def start(self, name):
+        self.calls.append(("start", name, sorted(os.listdir(self.state_dir))))
+
+
+def test_leaving_on_windows_starts_the_daemon_again_with_no_state(
+    monkeypatch, commands, tmp_path
+):
+    """tailscaled refuses SYSTEM's logout on Windows."""
+    monkeypatch.setattr("sys.platform", "win32")
+    state_dir = tmp_path / "tailscale"
+    state_dir.mkdir()
+    (state_dir / "tailscaled.state").write_text("{}")
+    controller = FakeController(state_dir)
+    monkeypatch.setattr(ops, "process_controller", lambda: controller)
+    running = parse_status(json.dumps(RUNNING_STATUS))
+
+    TailscaleSession(reader=FakeReader(running)).leave()
+
+    assert commands == []
+    assert controller.calls == [
+        ("stop", "tailscale", ["tailscaled.state"]),
+        ("start", "tailscale", []),
+    ]
 
 
 def test_a_failed_up_keeps_its_words_without_the_key(monkeypatch, stored, tmp_path):
