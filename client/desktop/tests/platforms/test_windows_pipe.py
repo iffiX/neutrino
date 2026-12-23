@@ -11,6 +11,11 @@ import io
 import json
 import threading
 import time
+import types
+
+import pytest
+
+import neutrino_client.platforms.windows_pipe as windows_pipe
 
 from neutrino_client.control.server import ControlServer, _ControlRequestHandler
 from neutrino_client.platforms.windows_pipe import (
@@ -249,3 +254,54 @@ def test_a_body_survives_a_connection_close_until_the_reader_closes():
 
     reader.close()
     assert api.closed == [7]
+
+
+class BusyKernel32:
+    """CreateFileW refused busy a number of times, then a handle; the waits."""
+
+    def __init__(self, busy: int):
+        self.busy = busy
+        self.waits = []
+
+    def CreateFileW(self, *_args):
+        if self.busy:
+            self.busy -= 1
+            return windows_pipe.win32.INVALID_HANDLE_VALUE
+        return 77
+
+    def WaitNamedPipeW(self, name, timeout_ms):
+        self.waits.append((name, timeout_ms))
+        return 1
+
+
+def busy_api(monkeypatch, busy: int):
+    """A real pipe API over a kernel32 that answers busy first."""
+    kernel32 = BusyKernel32(busy)
+    api = object.__new__(windows_pipe.Win32PipeApi)
+    api._kernel32 = kernel32
+    monkeypatch.setattr(
+        windows_pipe,
+        "ctypes",
+        types.SimpleNamespace(
+            get_last_error=lambda: windows_pipe.win32.ERROR_PIPE_BUSY,
+            WinError=lambda code: OSError(code, "busy"),
+        ),
+    )
+    return api, kernel32
+
+
+def test_a_busy_pipe_is_waited_for_and_opened(monkeypatch):
+    """The server makes its next instance only after it took a client."""
+    api, kernel32 = busy_api(monkeypatch, busy=2)
+
+    assert api.open_client(r"\\.\pipe\neutrino_client_easytier") == 77
+    assert kernel32.waits == [(r"\\.\pipe\neutrino_client_easytier", 1000)] * 2
+
+
+def test_a_pipe_busy_past_the_timeout_is_refused(monkeypatch):
+    api, kernel32 = busy_api(monkeypatch, busy=10**6)
+    monkeypatch.setattr(windows_pipe, "PIPE_BUSY_TIMEOUT_S", 0.0)
+
+    with pytest.raises(OSError):
+        api.open_duplex(r"\\.\pipe\neutrino_client_easytier")
+    assert kernel32.waits == []

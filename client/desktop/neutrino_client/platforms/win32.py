@@ -32,6 +32,7 @@ PIPE_UNLIMITED_INSTANCES = 255
 PIPE_BUFFER_BYTES = 64 * 1024
 FILE_FLAG_FIRST_PIPE_INSTANCE = 0x00080000
 ERROR_PIPE_CONNECTED = 535
+ERROR_PIPE_BUSY = 231
 ERROR_BROKEN_PIPE = 109
 ERROR_NO_DATA = 232
 ERROR_NOT_CONNECTED = 2250
@@ -609,6 +610,7 @@ class Win32Libraries:
         ):
             getattr(self.kernel32, name).argtypes = [ctypes.c_void_p]
         self.kernel32.ConnectNamedPipe.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        self.kernel32.WaitNamedPipeW.argtypes = [ctypes.c_wchar_p, ctypes.c_ulong]
         self.kernel32.ReadFile.argtypes = [
             ctypes.c_void_p,
             ctypes.c_void_p,

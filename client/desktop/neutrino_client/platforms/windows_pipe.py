@@ -27,6 +27,10 @@ PIPE_ADMINISTRATORS_ACCESS = "0x12019b"
 # How long the accept loop waits after a failed ConnectNamedPipe before
 # trying again with a fresh instance.
 PIPE_RETRY_DELAY_S = 0.5
+# How long a client waits for a busy pipe at a time, and in all. The server
+# makes its next instance only after it took a client.
+PIPE_BUSY_WAIT_MS = 1000
+PIPE_BUSY_TIMEOUT_S = 10.0
 
 
 def pipe_security_sddl(owner_sid: str) -> str:
@@ -153,18 +157,7 @@ class Win32PipeApi:
         Raises:
             OSError: When the pipe cannot be opened.
         """
-        handle = self._kernel32.CreateFileW(
-            pipe_name,
-            win32.GENERIC_READ | win32.GENERIC_WRITE,
-            0,
-            None,
-            win32.OPEN_EXISTING,
-            0,
-            None,
-        )
-        if not handle or handle == win32.INVALID_HANDLE_VALUE:
-            raise ctypes.WinError(ctypes.get_last_error())
-        return handle
+        return self._open(pipe_name, 0)
 
     def open_duplex(self, pipe_name: str) -> int:
         """Open the pipe as a client for overlapped reads and writes.
@@ -178,18 +171,7 @@ class Win32PipeApi:
         Raises:
             OSError: When the pipe cannot be opened.
         """
-        handle = self._kernel32.CreateFileW(
-            pipe_name,
-            win32.GENERIC_READ | win32.GENERIC_WRITE,
-            0,
-            None,
-            win32.OPEN_EXISTING,
-            win32.FILE_FLAG_OVERLAPPED,
-            None,
-        )
-        if not handle or handle == win32.INVALID_HANDLE_VALUE:
-            raise ctypes.WinError(ctypes.get_last_error())
-        return handle
+        return self._open(pipe_name, win32.FILE_FLAG_OVERLAPPED)
 
     def read_overlapped(self, handle: int, size: int) -> bytes:
         """Read up to ``size`` bytes, waiting for them; an ended pipe reads empty.
@@ -229,6 +211,26 @@ class Win32PipeApi:
     def cancel(self, handle: int) -> None:
         """Cancel every read and write waiting on a handle. Best-effort."""
         self._kernel32.CancelIoEx(handle, None)
+
+    def _open(self, pipe_name: str, flags: int) -> int:
+        """Open the pipe as a client, waiting while every instance is taken."""
+        deadline = time.monotonic() + PIPE_BUSY_TIMEOUT_S
+        while True:
+            handle = self._kernel32.CreateFileW(
+                pipe_name,
+                win32.GENERIC_READ | win32.GENERIC_WRITE,
+                0,
+                None,
+                win32.OPEN_EXISTING,
+                flags,
+                None,
+            )
+            if handle and handle != win32.INVALID_HANDLE_VALUE:
+                return handle
+            code = ctypes.get_last_error()
+            if code != win32.ERROR_PIPE_BUSY or time.monotonic() >= deadline:
+                raise ctypes.WinError(code)
+            self._kernel32.WaitNamedPipeW(pipe_name, PIPE_BUSY_WAIT_MS)
 
     def _overlapped(self, call, handle: int, buffer, size: int) -> int:
         """Run one overlapped ``ReadFile`` or ``WriteFile`` and wait for its
