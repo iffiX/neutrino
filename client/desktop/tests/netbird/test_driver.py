@@ -7,7 +7,8 @@ waits for the daemon to answer, carries the setup key, the management URL,
 ``--disable-dns`` and the client's own WireGuard interface and port, and
 refuses without running while the daemon is on another network; a leave is
 ``netbird down`` and then the service stopped, also with the daemon already
-down; the hub is seen at its address or by its name; two hubs on one
+down; a status the CLI times out or fails on is not read; the hub is seen at
+its address or by its name; two hubs on one
 management URL are one network; the hub's host is its own address, then an
 address of the binding inside NetBird's network, then its name; the routes
 switch selects every route but a default route and one overlapping this
@@ -195,6 +196,31 @@ def test_a_daemon_that_needs_login_reads_off(tmp_path):
     platform.answer("netbird", "status", stdout="Daemon status: NeedsLogin\n")
 
     assert netbird.status(NETBIRD)["is_on"] is False
+
+
+def test_a_status_the_cli_does_not_give_in_time_or_fails_is_not_read(tmp_path):
+    """A loaded machine's ``netbird status`` that times out or fails says
+    nothing of the network, while a daemon that is not there is down."""
+    netbird, _easytier, platform = drivers(tmp_path)
+    platform.answer("netbird", "status", returncode=1, stderr="rpc error: Unknown")
+    assert netbird.status(NETBIRD) is None
+
+    def times_out(binary, args, timeout_s):
+        raise subprocess.TimeoutExpired([binary], timeout_s)
+
+    platform.run_overlay = times_out
+    assert netbird.status(NETBIRD) is None
+
+
+def test_a_join_waits_while_the_status_is_not_read(tmp_path):
+    netbird, _easytier, platform = drivers(tmp_path)
+    platform.answer("netbird", "status", returncode=1, stderr="rpc error: Unknown")
+
+    with pytest.raises(OverlayControlError) as refused:
+        netbird.join(NETBIRD, "box")
+
+    assert refused.value.code == "overlay_daemon_down"
+    assert not any(args[0] == "up" for _binary, args in platform.runs)
 
 
 def test_a_leave_is_netbird_down_then_the_service_stopped(tmp_path):

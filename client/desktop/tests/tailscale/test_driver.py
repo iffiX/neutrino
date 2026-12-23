@@ -100,6 +100,33 @@ def test_a_daemon_that_does_not_answer_is_down():
     assert raised.value.code == "overlay_daemon_down"
 
 
+class LateDaemon:
+    """An EasyTier daemon that raises one error for every request."""
+
+    def __init__(self, error):
+        self.error = error
+
+    def __call__(self, address, request, **keywords):
+        raise self.error
+
+
+def test_a_daemon_that_answers_late_is_not_read_and_one_that_is_gone_is_down():
+    """A status request past its time says nothing of the tailnet; a socket
+    or pipe that is not there is a daemon that is down."""
+    busy = OSError(22, "All pipe instances are busy")
+    busy.winerror = 231
+
+    assert driver_over(LateDaemon(TimeoutError("timed out"))).status(MATERIAL) is None
+    assert driver_over(LateDaemon(busy)).status(MATERIAL) is None
+    for gone in (
+        ConnectionRefusedError(111, "Connection refused"),
+        FileNotFoundError(2, "No such file or directory"),
+    ):
+        with pytest.raises(OverlayControlError) as raised:
+            driver_over(LateDaemon(gone)).status(MATERIAL)
+        assert raised.value.code == "overlay_daemon_down"
+
+
 def test_a_link_key_joins_without_asking_the_hub():
     daemon = FakeDaemon(tailscale_on=[{"networks": []}])
     asked = []

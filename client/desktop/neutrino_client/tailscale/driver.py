@@ -18,10 +18,12 @@ once no peer's route overlaps a network this machine is known to hold.
 """
 
 import ipaddress
+import socket
 
 from neutrino_client.control.easytier_socket import ask_easytier_daemon
 from neutrino_client.core.subnet_routes import is_default_route, overlapped_networks
 from neutrino_client.exceptions import OverlayControlError
+from neutrino_client.platforms import win32
 from neutrino_client.tailscale.constants import (
     CLIENT_TAILSCALE_UP_TIMEOUT_S,
     TAILSCALE_BACKEND_RUNNING,
@@ -33,6 +35,13 @@ from neutrino_client.tailscale.constants import (
 # How long the daemon may take over a join: starting the service, waiting
 # for it, and ``tailscale up``.
 TAILSCALE_JOIN_REQUEST_S = CLIENT_TAILSCALE_UP_TIMEOUT_S + 45.0
+
+
+def _is_late(error) -> bool:
+    """Whether a request to the EasyTier daemon found it there but got no answer in time."""
+    return isinstance(error, (TimeoutError, socket.timeout)) or (
+        getattr(error, "winerror", None) == win32.ERROR_PIPE_BUSY
+    )
 
 
 def _address(value) -> str:
@@ -159,12 +168,23 @@ class OverlayTailscaleDriver:
             ``{"is_on", "is_other_network", "address", "network",
             "is_hub_seen", "peers"}``; the hub is seen when its peer is
             online, and ``peers`` are the online peers by address, sorted.
+            None when the EasyTier daemon gives no answer in time.
 
         Raises:
             OverlayControlError: ``overlay_daemon_down`` when the daemon
                 does not answer.
         """
-        found = self._request({"verb": "tailscale_status"}).get("tailscale")
+        try:
+            answer = self._ask(
+                self._platform.easytier_daemon_address(), {"verb": "tailscale_status"}
+            )
+        except (OSError, ValueError) as error:
+            if _is_late(error):
+                return None
+            raise OverlayControlError(
+                "overlay_daemon_down", {"detail": str(error)[:200]}
+            )
+        found = answer.get("tailscale") if isinstance(answer, dict) else None
         if not isinstance(found, dict):
             raise OverlayControlError("overlay_daemon_down")
         is_running = found.get("backend_state") == TAILSCALE_BACKEND_RUNNING

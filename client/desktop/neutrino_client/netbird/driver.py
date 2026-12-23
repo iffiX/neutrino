@@ -192,15 +192,29 @@ class OverlayNetbirdDriver:
             ``{"is_on", "is_other_network", "address", "network",
             "is_hub_seen", "peers"}``; the hub is seen when its peer is
             ``Connected``, and ``peers`` are the connected peers by
-            address, sorted.
+            address, sorted. None when the CLI times out or fails while a
+            daemon answers.
 
         Raises:
             OverlayControlError: ``bundle_missing``, or
                 ``overlay_daemon_down`` when no daemon answers.
         """
-        result = self._netbird(["status", "--json"], CLIENT_OVERLAY_STATUS_TIMEOUT_S)
+        try:
+            result = self._run_netbird(
+                ["status", "--json"], CLIENT_OVERLAY_STATUS_TIMEOUT_S
+            )
+        except subprocess.TimeoutExpired:
+            return None
+        except (OSError, subprocess.SubprocessError) as error:
+            if isinstance(error, OverlayControlError):
+                raise
+            raise OverlayControlError(
+                "overlay_daemon_down", {"detail": str(error)[:200]}
+            )
         if _is_daemon_down(result):
             raise OverlayControlError("overlay_daemon_down")
+        if result.returncode != 0:
+            return None
         try:
             status = json.loads(result.stdout or "")
         except ValueError:
@@ -351,13 +365,18 @@ class OverlayNetbirdDriver:
         waited = 0.0
         while True:
             try:
-                return self.status(material)
+                status = self.status(material)
             except OverlayControlError as error:
                 if (
                     error.code != "overlay_daemon_down"
                     or waited >= CLIENT_NETBIRD_START_WAIT_S
                 ):
                     raise
+            else:
+                if status is not None:
+                    return status
+                if waited >= CLIENT_NETBIRD_START_WAIT_S:
+                    raise OverlayControlError("overlay_daemon_down")
             self._sleep(CLIENT_NETBIRD_START_POLL_S)
             waited += CLIENT_NETBIRD_START_POLL_S
 
@@ -386,17 +405,25 @@ class OverlayNetbirdDriver:
             OverlayControlError: ``bundle_missing``, or
                 ``overlay_daemon_down`` when it cannot run or times out.
         """
-        address = ["--daemon-addr", self._platform.netbird_daemon_address()]
         try:
-            return self._platform.run_overlay(
-                "netbird", list(args) + address, timeout_s
-            )
+            return self._run_netbird(args, timeout_s)
         except (OSError, subprocess.SubprocessError) as error:
             if isinstance(error, OverlayControlError):
                 raise
             raise OverlayControlError(
                 "overlay_daemon_down", {"detail": str(error)[:200]}
             )
+
+    def _run_netbird(self, args: list, timeout_s: float):
+        """Run the carried ``netbird`` as this person, against the client's daemon.
+
+        Raises:
+            OverlayControlError: ``bundle_missing``.
+            OSError: When it cannot start.
+            subprocess.SubprocessError: When it times out.
+        """
+        address = ["--daemon-addr", self._platform.netbird_daemon_address()]
+        return self._platform.run_overlay("netbird", list(args) + address, timeout_s)
 
     def _sees(self, status: dict, material: dict) -> bool:
         """Whether the hub is among the connected peers, by its address or name."""
