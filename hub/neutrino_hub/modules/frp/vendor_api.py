@@ -4,8 +4,10 @@ SakuraFrp's takes the access key as a bearer token. OpenFrp's takes the
 ``Authorization`` as the header itself, and may hand a new one back in the
 header of any answer; its remote login trades an X25519 public key for an
 authorization URL and polls until the person confirms. ChmlFrp's takes the
-account's token as a bearer token and answers every call with HTTP 200 and a
-``code`` of its own. Every request names the hub in its ``User-Agent``.
+access token of a QZhua Account sign-in as a bearer token and answers every
+call with HTTP 200 and a ``code`` of its own; QZhua Account signs the hub in
+by OAuth's device authorization grant and renews the access token by its
+refresh grant. Every request names the hub in its ``User-Agent``.
 
 Each client takes its transport, so the tests answer from recorded
 responses and never reach a vendor.
@@ -22,7 +24,17 @@ from neutrino_hub.modules.frp.constants import (
     FRP_CHMLFRP,
     FRP_CHMLFRP_API,
     FRP_CHMLFRP_CODE_OK,
+    FRP_CHMLFRP_CODE_UNAUTHORIZED,
     FRP_CHMLFRP_CODES_REFUSED,
+    FRP_CHMLFRP_DEVICE_GRANT,
+    FRP_CHMLFRP_DEVICE_URL,
+    FRP_CHMLFRP_LOGIN_POLL_S,
+    FRP_CHMLFRP_LOGIN_TIMEOUT_S,
+    FRP_CHMLFRP_REFRESH_GRANT,
+    FRP_CHMLFRP_REVOKE_URL,
+    FRP_CHMLFRP_SCOPES,
+    FRP_CHMLFRP_TOKEN_LIFETIME_S,
+    FRP_CHMLFRP_TOKEN_URL,
     FRP_CODE_CONFIG_UNUSABLE,
     FRP_CODE_CREDENTIAL_REFUSED,
     FRP_CODE_NOT_SIGNED_IN,
@@ -47,6 +59,8 @@ from neutrino_hub.utils.tls_trust import public_ssl_context
 # The HTTP status a refused credential answers with.
 FRP_HTTP_UNAUTHORIZED = 401
 FRP_HTTP_OK = 200
+# The statuses an OAuth server refuses a grant with.
+FRP_OAUTH_REFUSED_STATUSES = (400, 401)
 
 
 @dataclass(frozen=True)
@@ -422,32 +436,32 @@ class OpenFrpApi(FrpVendorApi):
 
 
 class ChmlFrpApi(FrpVendorApi):
-    """ChmlFrp's API under one token."""
+    """ChmlFrp's API under the access token of a QZhua Account sign-in."""
 
-    def __init__(self, token: str, *, transport: "Callable | None" = None):
+    def __init__(
+        self,
+        access_token: "Callable[[bool], str]",
+        *,
+        transport: "Callable | None" = None,
+    ):
         """
         Args:
-            token: The account's token.
+            access_token: ``access_token(is_renewed)`` returns the access
+                token, a new one when ``is_renewed``; it raises
+                :class:`FrpVendorError` as :meth:`ChmlFrpLogin.access_token`
+                does.
             transport: As :class:`FrpVendorApi` takes it.
         """
         super().__init__(vendor=FRP_CHMLFRP, transport=transport)
-        self._token = token
-
-    def user_info(self) -> dict:
-        """``GET /userinfo``: the account, which checks the token.
-
-        Raises:
-            FrpVendorError: ``frp_credential_refused`` for a token ChmlFrp
-                refuses, ``frp_vendor_unreachable`` otherwise.
-        """
-        answer = self._get("/userinfo", {})
-        return answer if isinstance(answer, dict) else {}
+        self._access_token = access_token
 
     def tunnels(self) -> list:
         """``GET /tunnel``: every tunnel of the account.
 
         Raises:
-            FrpVendorError: As :meth:`user_info`.
+            FrpVendorError: ``frp_not_signed_in`` when ChmlFrp refuses a
+                renewed access token too, ``frp_credential_refused`` for a
+                ``code`` of 400 or 403, ``frp_vendor_unreachable`` otherwise.
         """
         answer = self._get("/tunnel", {})
         return answer if isinstance(answer, list) else []
@@ -456,7 +470,7 @@ class ChmlFrpApi(FrpVendorApi):
         """``GET /node``: every node.
 
         Raises:
-            FrpVendorError: As :meth:`user_info`.
+            FrpVendorError: As :meth:`tunnels`.
         """
         answer = self._get("/node", {})
         return answer if isinstance(answer, list) else []
@@ -473,7 +487,7 @@ class ChmlFrpApi(FrpVendorApi):
             The config, frp's INI.
 
         Raises:
-            FrpVendorError: As :meth:`user_info`, and ``frp_config_unusable``
+            FrpVendorError: As :meth:`tunnels`, and ``frp_config_unusable``
                 when the answer holds no text.
         """
         query = {"node": node}
@@ -485,35 +499,24 @@ class ChmlFrpApi(FrpVendorApi):
         return answer
 
     def _get(self, path: str, query: dict):
-        """One GET under the token, its ``data`` back.
+        """One GET under the access token, its ``data`` back.
+
+        A refused access token is renewed once and the call made again.
 
         Raises:
-            FrpVendorError: ``frp_credential_refused`` for a ``code`` of 400,
-                401 or 403; ``frp_vendor_unreachable`` for any other answer
-                that is not a success.
+            FrpVendorError: ``frp_not_signed_in`` when the renewed token is
+                refused too; ``frp_credential_refused`` for a ``code`` of 400
+                or 403; ``frp_vendor_unreachable`` for any other answer that
+                is not a success.
         """
         url = f"{FRP_CHMLFRP_API}{path}"
         if query:
             url = f"{url}?{urllib.parse.urlencode(query)}"
-        answer = self._call(
-            "GET",
-            url,
-            headers={
-                "Authorization": f"Bearer {self._token}",
-                "Accept": "application/json",
-            },
-        )
-        if answer.status == FRP_HTTP_UNAUTHORIZED:
-            raise self._refusal(FRP_CODE_CREDENTIAL_REFUSED)
-        if answer.status != FRP_HTTP_OK:
-            raise self._refusal(
-                FRP_CODE_VENDOR_UNREACHABLE, detail=f"HTTP {answer.status}"
-            )
-        body = self._json(answer)
-        if not isinstance(body, dict):
-            raise self._refusal(
-                FRP_CODE_VENDOR_UNREACHABLE, detail="the answer is not an object"
-            )
+        body = self._get_once(url, self._access_token(False))
+        if body is None:
+            body = self._get_once(url, self._access_token(True))
+        if body is None:
+            raise self._refusal(FRP_CODE_NOT_SIGNED_IN)
         code = body.get("code")
         if code in FRP_CHMLFRP_CODES_REFUSED:
             raise self._refusal(FRP_CODE_CREDENTIAL_REFUSED)
@@ -524,3 +527,245 @@ class ChmlFrpApi(FrpVendorApi):
                 detail=f"code {code}" + (f": {message}" if message else ""),
             )
         return body.get("data")
+
+    def _get_once(self, url: str, access_token: str) -> "dict | None":
+        """One GET, its body; None when ChmlFrp refuses the access token.
+
+        Raises:
+            FrpVendorError: ``frp_vendor_unreachable`` for an answer that is
+                not a JSON object under HTTP 200.
+        """
+        answer = self._call(
+            "GET",
+            url,
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Accept": "application/json",
+            },
+        )
+        if answer.status == FRP_HTTP_UNAUTHORIZED:
+            return None
+        if answer.status != FRP_HTTP_OK:
+            raise self._refusal(
+                FRP_CODE_VENDOR_UNREACHABLE, detail=f"HTTP {answer.status}"
+            )
+        body = self._json(answer)
+        if not isinstance(body, dict):
+            raise self._refusal(
+                FRP_CODE_VENDOR_UNREACHABLE, detail="the answer is not an object"
+            )
+        if body.get("code") == FRP_CHMLFRP_CODE_UNAUTHORIZED:
+            return None
+        return body
+
+
+@dataclass(frozen=True)
+class QzhuaTokens:
+    """What QZhua Account's token endpoint hands back for a sign-in.
+
+    Attributes:
+        access_token: The bearer token ChmlFrp's API takes.
+        refresh_token: The token that renews it; empty when none came back.
+        expires_in: The access token's lifetime in seconds.
+    """
+
+    access_token: str
+    refresh_token: str
+    expires_in: float
+
+
+@dataclass(frozen=True)
+class QzhuaDeviceCode:
+    """One device authorization of QZhua Account.
+
+    Attributes:
+        device_code: The code the token endpoint is polled with.
+        verification_url: The page the person confirms at, the user code in
+            it when QZhua Account gives one so.
+        interval: The poll interval in seconds.
+        expires_in: The code's lifetime in seconds.
+    """
+
+    device_code: str
+    verification_url: str
+    interval: float
+    expires_in: float
+
+
+class QzhuaAccountApi(FrpVendorApi):
+    """QZhua Account, ChmlFrp's sign-in: the device authorization grant, the
+    refresh grant and the revocation, as a public client."""
+
+    def __init__(self, client_id: str, *, transport: "Callable | None" = None):
+        """
+        Args:
+            client_id: The hub's client ID at QZhua Account.
+            transport: As :class:`FrpVendorApi` takes it.
+        """
+        super().__init__(vendor=FRP_CHMLFRP, transport=transport)
+        self._client_id = client_id
+
+    def request_device_code(self) -> QzhuaDeviceCode:
+        """Ask for a device code and the page the person confirms it at.
+
+        Returns:
+            The device authorization.
+
+        Raises:
+            FrpVendorError: ``frp_vendor_unreachable`` when QZhua Account
+                refuses or does not answer.
+        """
+        answer = self._post(
+            FRP_CHMLFRP_DEVICE_URL,
+            {"client_id": self._client_id, "scope": FRP_CHMLFRP_SCOPES},
+        )
+        body = self._json(answer) if answer.status == FRP_HTTP_OK else {}
+        if not isinstance(body, dict):
+            body = {}
+        url = str(
+            body.get("verification_uri_complete") or body.get("verification_uri") or ""
+        )
+        if not body.get("device_code") or not url:
+            raise self._refusal(
+                FRP_CODE_VENDOR_UNREACHABLE, detail=_oauth_detail(answer)
+            )
+        return QzhuaDeviceCode(
+            device_code=str(body["device_code"]),
+            verification_url=url,
+            interval=_seconds(body.get("interval"), FRP_CHMLFRP_LOGIN_POLL_S),
+            expires_in=_seconds(body.get("expires_in"), FRP_CHMLFRP_LOGIN_TIMEOUT_S),
+        )
+
+    def poll_device_code(self, device_code: str) -> "QzhuaTokens | str":
+        """Ask once whether the person confirmed.
+
+        Args:
+            device_code: The device authorization's code.
+
+        Returns:
+            The tokens once confirmed; else the token endpoint's ``error``,
+            ``authorization_pending``, ``slow_down``, ``access_denied``,
+            ``expired_token`` or another.
+
+        Raises:
+            FrpVendorError: ``frp_vendor_unreachable`` when QZhua Account
+                does not answer as an OAuth server.
+        """
+        answer = self._post(
+            FRP_CHMLFRP_TOKEN_URL,
+            {
+                "grant_type": FRP_CHMLFRP_DEVICE_GRANT,
+                "device_code": device_code,
+                "client_id": self._client_id,
+            },
+        )
+        tokens = self._tokens(answer)
+        if tokens is not None:
+            return tokens
+        error = _oauth_error(answer)
+        if not error:
+            raise self._refusal(
+                FRP_CODE_VENDOR_UNREACHABLE, detail=_oauth_detail(answer)
+            )
+        return error
+
+    def refresh(self, refresh_token: str) -> QzhuaTokens:
+        """Trade a refresh token for a new access token.
+
+        Args:
+            refresh_token: The stored refresh token.
+
+        Returns:
+            The tokens, ``refresh_token`` empty when QZhua Account rotated
+            none.
+
+        Raises:
+            FrpVendorError: ``frp_not_signed_in`` when QZhua Account refuses
+                the refresh token, ``frp_vendor_unreachable`` otherwise.
+        """
+        answer = self._post(
+            FRP_CHMLFRP_TOKEN_URL,
+            {
+                "grant_type": FRP_CHMLFRP_REFRESH_GRANT,
+                "refresh_token": refresh_token,
+                "client_id": self._client_id,
+            },
+        )
+        tokens = self._tokens(answer)
+        if tokens is not None:
+            return tokens
+        if answer.status in FRP_OAUTH_REFUSED_STATUSES and _oauth_error(answer):
+            raise self._refusal(FRP_CODE_NOT_SIGNED_IN)
+        raise self._refusal(FRP_CODE_VENDOR_UNREACHABLE, detail=_oauth_detail(answer))
+
+    def revoke(self, refresh_token: str) -> bool:
+        """Ask QZhua Account to revoke a refresh token.
+
+        Args:
+            refresh_token: The stored refresh token.
+
+        Returns:
+            Whether QZhua Account answered 200.
+
+        Raises:
+            FrpVendorError: ``frp_vendor_unreachable`` when QZhua Account
+                could not be reached.
+        """
+        answer = self._post(
+            FRP_CHMLFRP_REVOKE_URL,
+            {
+                "token": refresh_token,
+                "token_type_hint": FRP_CHMLFRP_REFRESH_GRANT,
+                "client_id": self._client_id,
+            },
+        )
+        return answer.status == FRP_HTTP_OK
+
+    def _post(self, url: str, form: dict) -> FrpHttpAnswer:
+        """One form POST to QZhua Account."""
+        return self._call(
+            "POST",
+            url,
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Accept": "application/json",
+            },
+            body=urllib.parse.urlencode(form).encode(),
+        )
+
+    def _tokens(self, answer: FrpHttpAnswer) -> "QzhuaTokens | None":
+        """The tokens of a 200 that holds an access token; None otherwise."""
+        if answer.status != FRP_HTTP_OK:
+            return None
+        body = self._json(answer)
+        if not isinstance(body, dict) or not body.get("access_token"):
+            return None
+        return QzhuaTokens(
+            access_token=str(body["access_token"]),
+            refresh_token=str(body.get("refresh_token") or ""),
+            expires_in=_seconds(body.get("expires_in"), FRP_CHMLFRP_TOKEN_LIFETIME_S),
+        )
+
+
+def _oauth_error(answer: FrpHttpAnswer) -> str:
+    """The ``error`` of an OAuth error answer; empty for none."""
+    try:
+        body = json.loads(answer.body.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return ""
+    return str(body.get("error") or "") if isinstance(body, dict) else ""
+
+
+def _oauth_detail(answer: FrpHttpAnswer) -> str:
+    """An OAuth answer's status and ``error``, for ``detail``."""
+    error = _oauth_error(answer)
+    return f"HTTP {answer.status}" + (f": {error}" if error else "")
+
+
+def _seconds(value, default: float) -> float:
+    """A positive number of seconds from an answer; the default for any other."""
+    try:
+        seconds = float(value)
+    except (TypeError, ValueError):
+        return default
+    return seconds if seconds > 0 else default

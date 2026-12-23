@@ -17,6 +17,7 @@ import type {
   DdnsView,
   DirectView,
   EasyTierView,
+  FrpLoginVendorView,
   FrpTunnelListView,
   FrpView,
   FrpsView,
@@ -26,7 +27,6 @@ import type {
   KeysResponse,
   LoginsResponse,
   NetbirdView,
-  OpenFrpView,
   OverlayKindView,
   PanelHttpsView,
   PodmanNewMachineView,
@@ -905,7 +905,7 @@ export const DEMO_SAKURAFRP: FrpView = {
   console_url: "https://console.example.net/sakurafrp",
 };
 
-export const DEMO_OPENFRP: OpenFrpView = {
+export const DEMO_OPENFRP: FrpLoginVendorView = {
   is_enabled: true,
   is_signed_in: true,
   tunnel_id: "openfrp_home",
@@ -920,7 +920,7 @@ export const DEMO_OPENFRP: OpenFrpView = {
   login: { state: "idle", authorization_url: "" },
 };
 
-export const DEMO_CHMLFRP: FrpView = {
+export const DEMO_CHMLFRP: FrpLoginVendorView = {
   is_enabled: true,
   is_signed_in: true,
   tunnel_id: "chml_home",
@@ -931,6 +931,8 @@ export const DEMO_CHMLFRP: FrpView = {
   last_error: "",
   checked_at: secondsAgo(30),
   console_url: "https://console.example.net/chmlfrp",
+  is_login_expired: false,
+  login: { state: "idle", authorization_url: "" },
 };
 
 export const DEMO_SAKURAFRP_TUNNELS: FrpTunnelListView = {

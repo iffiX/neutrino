@@ -16,6 +16,7 @@ import type {
   DdnsProvider,
   EasyTierView,
   DdnsView,
+  FrpLoginVendorView,
   FrpTunnelListView,
   FrpView,
   FrpsView,
@@ -41,6 +42,9 @@ const TAILSCALE_TAG_PREFIX = "tag:";
 // The ChmlFrp tunnel whose remote port the node has given to another tunnel.
 const CHMLFRP_REFUSED_TUNNEL = "chml_abroad";
 const CHMLFRP_TITLE = "ChmlFrp";
+// The sample page a ChmlFrp login is confirmed at.
+const CHMLFRP_LOGIN_URL =
+  "https://account.example.net/device?user_code=DEMO-0000";
 const CHMLFRP_TUNNEL_ADDRESSES: Record<string, string> = {
   chml_home: DEMO_CHMLFRP.url,
   chml_spare: "tcp://cd-chmlfrp-node.example.net:45679",
@@ -118,7 +122,7 @@ function port(body: DemoBody, name: string): number {
 
 export class DemoAccess {
   private tailscale: TailscaleView = structuredClone(DEMO_TAILSCALE);
-  private chmlfrp: FrpView = structuredClone(DEMO_CHMLFRP);
+  private chmlfrp: FrpLoginVendorView = structuredClone(DEMO_CHMLFRP);
   private sakurafrp: FrpView = structuredClone(DEMO_SAKURAFRP);
   private easytier: EasyTierView = structuredClone(DEMO_EASYTIER);
   private frps: FrpsView = structuredClone(DEMO_FRPS);
@@ -156,8 +160,8 @@ export class DemoAccess {
       "/hub/overlay/tailscale/client_secret/set": (_query, body) =>
         this.setTailscaleSecret(body),
       "/hub/overlay/tailscale/leave": () => this.leaveTailscale(),
-      "/hub/overlay/chmlfrp/access_key/set": (_query, body) =>
-        this.setChmlfrpToken(body),
+      "/hub/overlay/chmlfrp/login/start": () => this.startChmlfrpLogin(),
+      "/hub/overlay/chmlfrp/logout": () => this.logOutChmlfrp(),
       "/hub/overlay/chmlfrp/tunnel/set": (_query, body) =>
         this.setChmlfrpTunnel(body),
       "/hub/overlay/frps/set": (_query, body) => this.setFrps(body),
@@ -481,25 +485,37 @@ export class DemoAccess {
     return this.ddns;
   }
 
-  /** Stores the account's token, or with an empty one forgets it and the
-   * picked tunnel. */
-  private setChmlfrpToken(body: DemoBody): FrpView {
-    if (text(body, "access_key") === "") {
-      this.chmlfrp = {
-        ...this.chmlfrp,
-        is_signed_in: false,
-        tunnel_id: "",
-        node_name: "",
-        url: "",
-        state: "not_signed_in",
-        last_error: "",
-      };
-      return this.chmlfrp;
-    }
+  /** Waits for the person at the sample login page, then signs in a
+   * moment later as a confirmed login does. */
+  private startChmlfrpLogin(): FrpLoginVendorView {
     this.chmlfrp = {
       ...this.chmlfrp,
-      is_signed_in: true,
-      state: this.chmlfrp.tunnel_id === "" ? "no_tunnel" : this.chmlfrp.state,
+      login: { state: "waiting", authorization_url: CHMLFRP_LOGIN_URL },
+    };
+    this.settle("chmlfrp", () => {
+      this.chmlfrp = {
+        ...this.chmlfrp,
+        is_signed_in: true,
+        is_login_expired: false,
+        login: { state: "idle", authorization_url: "" },
+        state: this.chmlfrp.tunnel_id === "" ? "no_tunnel" : this.chmlfrp.state,
+      };
+    });
+    return this.chmlfrp;
+  }
+
+  /** Forgets the sign-in and the picked tunnel. */
+  private logOutChmlfrp(): FrpLoginVendorView {
+    this.chmlfrp = {
+      ...this.chmlfrp,
+      is_signed_in: false,
+      is_login_expired: false,
+      login: { state: "idle", authorization_url: "" },
+      tunnel_id: "",
+      node_name: "",
+      url: "",
+      state: "not_signed_in",
+      last_error: "",
     };
     return this.chmlfrp;
   }
@@ -517,7 +533,7 @@ export class DemoAccess {
   }
 
   /** Runs frpc for the picked tunnel. */
-  private setChmlfrpTunnel(body: DemoBody): FrpView {
+  private setChmlfrpTunnel(body: DemoBody): FrpLoginVendorView {
     const tunnelId = text(body, "tunnel_id");
     const tunnel = DEMO_CHMLFRP_TUNNELS.tunnels.find(
       (row) => row.tunnel_id === tunnelId,

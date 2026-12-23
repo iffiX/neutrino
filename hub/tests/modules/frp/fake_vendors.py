@@ -3,7 +3,9 @@
 The answers follow the shapes each vendor documents: SakuraFrp's OpenAPI
 schema at api.natfrp.com/docs, OpenFrp's OPENAPI guide, and ChmlFrp's API v2
 pages at docs.chmlfrp.net with the fields its own launcher reads. ChmlFrp's
-refusals and its node list are as cf-v2.uapis.cn answered on 2026-12-22. The transport
+refusals and its node list are as cf-v2.uapis.cn answered on 2026-12-22.
+QZhua Account's answers follow RFC 8628 and RFC 6749, the shapes its
+discovery document names on 2026-12-23. The transport
 keeps every request it is handed, so a test reads back the headers and the
 bodies, and answers ``ConnectionError`` for an address it does not know.
 """
@@ -12,6 +14,10 @@ import json
 
 from neutrino_hub.modules.frp.constants import (
     FRP_CHMLFRP_API,
+    FRP_CHMLFRP_CLIENT_ID,
+    FRP_CHMLFRP_DEVICE_URL,
+    FRP_CHMLFRP_REVOKE_URL,
+    FRP_CHMLFRP_TOKEN_URL,
     FRP_OPENFRP_API,
     FRP_OPENFRP_LOGIN_POLL_URL,
     FRP_OPENFRP_LOGIN_REQUEST_URL,
@@ -23,7 +29,43 @@ SAKURAFRP_KEY = "wdnmdtoken666666"  # scan: allow
 OPENFRP_AUTHORIZATION = (
     "OPENFRPeyJ0eXAiOiJKV1QiLCJhbGciOiJIUzUxMiJ9.first"  # scan: allow
 )
+# The account token a 0.7.4 hub stored for ChmlFrp, and QZhua Account's
+# tokens of a sign-in.
 CHMLFRP_TOKEN = "ChmlFrpUserToken0123456789"  # scan: allow
+QZHUA_CLIENT_ID = FRP_CHMLFRP_CLIENT_ID
+QZHUA_ACCESS_TOKEN = "QzhuaAccessToken.first"  # scan: allow
+QZHUA_REFRESH_TOKEN = "QzhuaRefreshToken.first"  # scan: allow
+QZHUA_DEVICE_CODE = "QzhuaDeviceCode0001"  # scan: allow
+QZHUA_VERIFICATION_URL = "https://account.qzhua.net/device?user_code=WDJB-MJHT"
+
+
+def chmlfrp_sign_in(refresh_token: str = QZHUA_REFRESH_TOKEN) -> str:
+    """ChmlFrp's credential as the hub seals it: the sign-in's refresh token."""
+    return json.dumps({"refresh_token": refresh_token})
+
+
+def qzhua_tokens(
+    access_token: str = QZHUA_ACCESS_TOKEN,
+    refresh_token: str = QZHUA_REFRESH_TOKEN,
+    *,
+    expires_in: int = 299,
+):
+    """QZhua Account's token answer."""
+    body = {
+        "access_token": access_token,
+        "token_type": "Bearer",
+        "expires_in": expires_in,
+        "scope": "offline_access chmlfrp_api",
+    }
+    if refresh_token:
+        body["refresh_token"] = refresh_token
+    return answer(body)
+
+
+def qzhua_error(error: str, *, status: int = 400):
+    """QZhua Account's OAuth error answer."""
+    return answer({"error": error}, status=status)
+
 
 SAKURAFRP_NODES = {
     "233": {
@@ -401,9 +443,18 @@ class FakeVendors:
                 }
             ),
             ("GET", FRP_OPENFRP_LOGIN_POLL_URL): answer(b"", status=204),
-            ("GET", f"{FRP_CHMLFRP_API}/userinfo"): chmlfrp_answer(
-                {"id": 4242, "username": "demo", "usergroup": "免费用户"}
+            ("POST", FRP_CHMLFRP_DEVICE_URL): answer(
+                {
+                    "device_code": QZHUA_DEVICE_CODE,
+                    "user_code": "WDJB-MJHT",
+                    "verification_uri": "https://account.qzhua.net/device",
+                    "verification_uri_complete": QZHUA_VERIFICATION_URL,
+                    "expires_in": 600,
+                    "interval": 5,
+                }
             ),
+            ("POST", FRP_CHMLFRP_TOKEN_URL): qzhua_tokens(),
+            ("POST", FRP_CHMLFRP_REVOKE_URL): answer(b"", status=200),
             ("GET", f"{FRP_CHMLFRP_API}/tunnel"): chmlfrp_answer(CHMLFRP_TUNNELS),
             ("GET", f"{FRP_CHMLFRP_API}/node"): chmlfrp_answer(CHMLFRP_NODES),
             ("GET", f"{FRP_CHMLFRP_API}/tunnel_config"): chmlfrp_answer(

@@ -20,9 +20,9 @@ import type {
   FrpState,
   FrpTunnelListView,
   FrpTunnelSetRequest,
+  FrpLoginState,
+  FrpLoginVendorView,
   FrpView,
-  OpenFrpLoginState,
-  OpenFrpView,
   SettingsView,
 } from "../api_types";
 
@@ -38,8 +38,8 @@ import "./frp_panels.css";
 
 type FrpVendor = "sakurafrp" | "openfrp" | "chmlfrp";
 
-/** The vendors whose account is signed in with a pasted key. */
-type FrpKeyVendor = Exclude<FrpVendor, "openfrp">;
+/** The vendors whose account is signed in through a browser login. */
+type FrpLoginVendor = Exclude<FrpVendor, "sakurafrp">;
 
 const FRP_PATHS: Record<FrpVendor, string> = {
   sakurafrp: "/hub/overlay/sakurafrp",
@@ -67,36 +67,10 @@ const FRP_EMPTY_KEYS: Record<FrpVendor, string> = {
   chmlfrp: "ui.overlay.frp_empty",
 };
 
-/** The words of a pasted key's field, its save and its forget. */
-interface FrpKeyWords {
-  label: string;
-  hint: string;
-  save: string;
-  saveHint: string;
-  forget: string;
-}
-
-const FRP_KEY_WORDS: Record<FrpKeyVendor, FrpKeyWords> = {
-  sakurafrp: {
-    label: "ui.overlay.frp_access_key",
-    hint: "ui.overlay.frp_access_key_hint",
-    save: "ui.overlay.frp_access_key_save",
-    saveHint: "ui.overlay.frp_access_key_save_hint",
-    forget: "ui.overlay.frp_access_key_forget",
-  },
-  chmlfrp: {
-    label: "ui.overlay.frp_token",
-    hint: "ui.overlay.frp_token_hint",
-    save: "ui.overlay.frp_token_save",
-    saveHint: "ui.overlay.frp_token_save_hint",
-    forget: "ui.overlay.frp_token_forget",
-  },
-};
-
 /** How often the status is read; the check runs on the hub's own clock. */
 const FRP_RELOAD_MS = 10000;
-/** How often the status is read while OpenFrp's login waits for the person. */
-const OPENFRP_LOGIN_RELOAD_MS = 5000;
+/** How often the status is read while a login waits for the person. */
+const FRP_LOGIN_RELOAD_MS = 5000;
 
 const STATE_TONES: Record<FrpState, StatusTone> = {
   disabled: "idle",
@@ -121,11 +95,11 @@ const REGION_KEYS: Record<FrpRegion, string> = {
 };
 
 // The sentence under Log in for a login that ended without one.
-const LOGIN_END_KEYS: Record<OpenFrpLoginState, string | null> = {
+const LOGIN_END_KEYS: Record<FrpLoginState, string | null> = {
   idle: null,
   waiting: null,
-  timed_out: "ui.overlay.openfrp_login_timed_out",
-  failed: "ui.overlay.openfrp_login_failed",
+  timed_out: "ui.overlay.frp_login_timed_out",
+  failed: "ui.overlay.frp_login_failed",
 };
 
 const LATENCY_PRECISE_BELOW_MS = 10;
@@ -141,7 +115,7 @@ export function FrpSection({ vendor, onStateChange }: FrpSectionProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
   const path = FRP_PATHS[vendor];
-  const resource = useApiResource<FrpView | OpenFrpView>(path, {
+  const resource = useApiResource<FrpView | FrpLoginVendorView>(path, {
     invalidateOn: FRP_INVALIDATE_ON[vendor],
   });
   const settings = useApiResource<SettingsView>("/hub/setting");
@@ -161,7 +135,7 @@ export function FrpSection({ vendor, onStateChange }: FrpSectionProps) {
   }, [state]);
 
   const isWaiting =
-    view !== null && isOpenFrpView(view) && view.login.state === "waiting";
+    view !== null && isLoginView(view) && view.login.state === "waiting";
   const reload = resource.reload;
   useEffect(() => {
     const timer = window.setInterval(
@@ -170,7 +144,7 @@ export function FrpSection({ vendor, onStateChange }: FrpSectionProps) {
           reload();
         }
       },
-      isWaiting ? OPENFRP_LOGIN_RELOAD_MS : FRP_RELOAD_MS,
+      isWaiting ? FRP_LOGIN_RELOAD_MS : FRP_RELOAD_MS,
     );
     return () => {
       window.clearInterval(timer);
@@ -195,11 +169,11 @@ export function FrpSection({ vendor, onStateChange }: FrpSectionProps) {
         </div>
       </div>
       <FrpStatusPanel vendor={vendor} view={view} port={port} />
-      {isOpenFrpView(view) ? (
-        <OpenFrpAccountPanel view={view} onChanged={resource.setData} />
+      {vendor === "sakurafrp" ? (
+        <FrpKeyAccountPanel view={view} onChanged={resource.setData} />
       ) : (
-        vendor !== "openfrp" && (
-          <FrpKeyAccountPanel
+        isLoginView(view) && (
+          <FrpLoginAccountPanel
             vendor={vendor}
             view={view}
             onChanged={resource.setData}
@@ -218,7 +192,9 @@ export function FrpSection({ vendor, onStateChange }: FrpSectionProps) {
   );
 }
 
-function isOpenFrpView(view: FrpView | OpenFrpView): view is OpenFrpView {
+function isLoginView(
+  view: FrpView | FrpLoginVendorView,
+): view is FrpLoginVendorView {
   return "login" in view;
 }
 
@@ -273,18 +249,12 @@ function FrpStatusPanel({ vendor, view, port }: FrpStatusPanelProps) {
 }
 
 interface FrpKeyAccountPanelProps {
-  vendor: FrpKeyVendor;
   view: FrpView;
   onChanged: (view: FrpView) => void;
 }
 
-/** The account's key: pasted and saved, or forgotten. SakuraFrp's access
- * key, ChmlFrp's token. */
-function FrpKeyAccountPanel({
-  vendor,
-  view,
-  onChanged,
-}: FrpKeyAccountPanelProps) {
+/** SakuraFrp's access key: pasted and saved, or forgotten. */
+function FrpKeyAccountPanel({ view, onChanged }: FrpKeyAccountPanelProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
   const confirm = useConfirm();
@@ -293,8 +263,7 @@ function FrpKeyAccountPanel({
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isDirty = accessKey.trim() !== "";
-  const vendorTitle = t(FRP_TITLE_KEYS[vendor]);
-  const words = FRP_KEY_WORDS[vendor];
+  const vendorTitle = t(FRP_TITLE_KEYS.sakurafrp);
 
   const store = async (value: string) => {
     setIsBusy(true);
@@ -302,7 +271,10 @@ function FrpKeyAccountPanel({
     const request: FrpAccessKeySetRequest = { access_key: value };
     try {
       onChanged(
-        await apiPost<FrpView>(`${FRP_PATHS[vendor]}/access_key/set`, request),
+        await apiPost<FrpView>(
+          `${FRP_PATHS.sakurafrp}/access_key/set`,
+          request,
+        ),
       );
       setAccessKey("");
       setRevision((current) => current + 1);
@@ -315,7 +287,7 @@ function FrpKeyAccountPanel({
 
   const askForget = () => {
     confirm.ask({
-      title: t(words.forget),
+      title: t("ui.overlay.frp_access_key_forget"),
       body: t("ui.overlay.frp_key_forget_body", { vendor: vendorTitle }),
       confirmLabel: t("ui.overlay.setup_key_forget"),
       onConfirm: () => void store(""),
@@ -331,7 +303,7 @@ function FrpKeyAccountPanel({
       </div>
       <KeptSecretRow
         key={revision}
-        label={t(words.label)}
+        label={t("ui.overlay.frp_access_key")}
         isKept={view.is_signed_in}
         value={accessKey}
         onChange={(value) => {
@@ -341,12 +313,14 @@ function FrpKeyAccountPanel({
         onForget={askForget}
         isBusy={isBusy}
       />
-      <p className="field_hint">{t(words.hint, { vendor: vendorTitle })}</p>
+      <p className="field_hint">
+        {t("ui.overlay.frp_access_key_hint", { vendor: vendorTitle })}
+      </p>
       <ApplyBar
         isDirty={isDirty}
         isBusy={isBusy}
-        label={t(words.save)}
-        hint={t(words.saveHint, { vendor: vendorTitle })}
+        label={t("ui.overlay.frp_access_key_save")}
+        hint={t("ui.overlay.frp_access_key_save_hint", { vendor: vendorTitle })}
         error={error}
         onReset={() => {
           setError(null);
@@ -360,13 +334,19 @@ function FrpKeyAccountPanel({
   );
 }
 
-interface OpenFrpAccountPanelProps {
-  view: OpenFrpView;
-  onChanged: (view: OpenFrpView) => void;
+interface FrpLoginAccountPanelProps {
+  vendor: FrpLoginVendor;
+  view: FrpLoginVendorView;
+  onChanged: (view: FrpLoginVendorView) => void;
 }
 
-/** The account's browser login: Log in, the wait for it, and Log out. */
-function OpenFrpAccountPanel({ view, onChanged }: OpenFrpAccountPanelProps) {
+/** The account's browser login: Log in, the wait for it, and Log out.
+ * OpenFrp's and ChmlFrp's. */
+function FrpLoginAccountPanel({
+  vendor,
+  view,
+  onChanged,
+}: FrpLoginAccountPanelProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
   const confirm = useConfirm();
@@ -375,7 +355,7 @@ function OpenFrpAccountPanel({ view, onChanged }: OpenFrpAccountPanelProps) {
   const isWaiting = view.login.state === "waiting";
   const isLoginShown = !view.is_signed_in || view.is_login_expired;
   const loginEndKey = LOGIN_END_KEYS[view.login.state];
-  const vendorTitle = t(FRP_TITLE_KEYS.openfrp);
+  const vendorTitle = t(FRP_TITLE_KEYS[vendor]);
 
   const logIn = async () => {
     // Opened within the press and sent on once the hub has the address.
@@ -386,8 +366,8 @@ function OpenFrpAccountPanel({ view, onChanged }: OpenFrpAccountPanelProps) {
     setIsBusy(true);
     setError(null);
     try {
-      const next = await apiPost<OpenFrpView>(
-        `${FRP_PATHS.openfrp}/login/start`,
+      const next = await apiPost<FrpLoginVendorView>(
+        `${FRP_PATHS[vendor]}/login/start`,
         {},
       );
       onChanged(next);
@@ -408,7 +388,9 @@ function OpenFrpAccountPanel({ view, onChanged }: OpenFrpAccountPanelProps) {
     setIsBusy(true);
     setError(null);
     try {
-      onChanged(await apiPost<OpenFrpView>(`${FRP_PATHS.openfrp}/logout`, {}));
+      onChanged(
+        await apiPost<FrpLoginVendorView>(`${FRP_PATHS[vendor]}/logout`, {}),
+      );
     } catch (cause: unknown) {
       setError(describeError(cause));
     } finally {
@@ -418,12 +400,12 @@ function OpenFrpAccountPanel({ view, onChanged }: OpenFrpAccountPanelProps) {
 
   const askLogOut = () => {
     confirm.ask({
-      title: t("ui.overlay.openfrp_logout"),
+      title: t("ui.overlay.frp_logout"),
       body:
         view.state === "connected"
           ? t("ui.overlay.frp_apply_warning", { vendor: vendorTitle })
           : "",
-      confirmLabel: t("ui.overlay.openfrp_logout"),
+      confirmLabel: t("ui.overlay.frp_logout"),
       onConfirm: () => void logOut(),
     });
   };
@@ -439,29 +421,29 @@ function OpenFrpAccountPanel({ view, onChanged }: OpenFrpAccountPanelProps) {
             disabled={isBusy}
             onClick={askLogOut}
           >
-            {t("ui.overlay.openfrp_logout")}
+            {t("ui.overlay.frp_logout")}
           </button>
         )}
       </div>
       {view.is_login_expired && (
         <div className="notice notice--warn">
           <Icon name="alert" size={15} />
-          <div className="notice_body">
-            {t("ui.overlay.openfrp_login_expired")}
-          </div>
+          <div className="notice_body">{t("ui.overlay.frp_login_expired")}</div>
         </div>
       )}
       {isWaiting ? (
         <div className="frp_login_wait">
           <Spinner size={13} />
-          <span>{t("ui.overlay.openfrp_login_waiting")}</span>
+          <span>
+            {t("ui.overlay.frp_login_waiting", { vendor: vendorTitle })}
+          </span>
           <a
             className="button button--small"
             href={view.login.authorization_url}
             target="_blank"
             rel="noreferrer"
           >
-            {t("ui.overlay.openfrp_login_open")}
+            {t("ui.overlay.frp_login_open")}
           </a>
         </div>
       ) : (
@@ -474,7 +456,7 @@ function OpenFrpAccountPanel({ view, onChanged }: OpenFrpAccountPanelProps) {
               onClick={() => void logIn()}
             >
               {isBusy ? <Spinner size={13} /> : <Icon name="key" size={14} />}
-              {t("ui.overlay.openfrp_login")}
+              {t("ui.overlay.frp_login")}
             </button>
             {loginEndKey !== null && (
               <span className="field_hint">{t(loginEndKey)}</span>
@@ -488,10 +470,12 @@ function OpenFrpAccountPanel({ view, onChanged }: OpenFrpAccountPanelProps) {
           <div className="notice_body">{error}</div>
         </div>
       )}
-      <div className="frp_terms">
-        <span>{t("ui.overlay.openfrp_openapi")}</span>
-        <span>{t("ui.overlay.openfrp_notice")}</span>
-      </div>
+      {vendor === "openfrp" && (
+        <div className="frp_terms">
+          <span>{t("ui.overlay.openfrp_openapi")}</span>
+          <span>{t("ui.overlay.openfrp_notice")}</span>
+        </div>
+      )}
       {confirm.modal}
     </section>
   );

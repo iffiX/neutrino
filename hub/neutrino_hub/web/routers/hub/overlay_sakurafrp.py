@@ -198,7 +198,7 @@ async def tunnel_list(runtime: PanelRuntime, vendor: str) -> FrpTunnelListView:
             listed_tunnels, api, vendor, agent_port=_agent_port(runtime)
         )
     except FrpVendorError as error:
-        raise _vendor_refusal(runtime, error) from error
+        raise _vendor_refusal(runtime, vendor, error) from error
     return FrpTunnelListView(
         tunnels=[
             FrpTunnelView(
@@ -239,7 +239,7 @@ async def tunnel_set(runtime: PanelRuntime, vendor: str, tunnel_id: str) -> None
     try:
         tunnel, text = await asyncio.to_thread(fetch)
     except FrpVendorError as error:
-        raise _vendor_refusal(runtime, error) from error
+        raise _vendor_refusal(runtime, vendor, error) from error
     write_frpc_file(vendor, text)
     config = read_frp(vendor)
     store_tunnel(config, tunnel)
@@ -296,24 +296,33 @@ def _signed_in_api(runtime: PanelRuntime, vendor: str):
 
     Raises:
         HTTPException: 409 ``frp_not_signed_in {title}`` with no credential,
-            or with an OpenFrp login OpenFrp answered 401 to.
+            or with an OpenFrp or ChmlFrp sign-in the vendor refused.
     """
     config = read_frp(vendor)
-    is_expired = vendor == FRP_OPENFRP and runtime.openfrp_login.is_expired
+    is_expired = (vendor == FRP_OPENFRP and runtime.openfrp_login.is_expired) or (
+        vendor == FRP_CHMLFRP and runtime.chmlfrp_login.is_login_expired()
+    )
     if not config.is_signed_in or is_expired:
         raise frp_refusal(
             FrpVendorError(FRP_CODE_NOT_SIGNED_IN, title=FRP_TITLES[vendor])
         )
+    login = runtime.chmlfrp_login if vendor == FRP_CHMLFRP else None
     try:
-        return vendor_api(config)
+        return vendor_api(config, chmlfrp_login=login)
     except FrpVendorError as error:
         raise frp_refusal(error) from error
 
 
-def _vendor_refusal(runtime: PanelRuntime, error: FrpVendorError) -> HTTPException:
-    """A vendor's refusal, OpenFrp's 401 marking its login expired."""
+def _vendor_refusal(
+    runtime: PanelRuntime, vendor: str, error: FrpVendorError
+) -> HTTPException:
+    """A vendor's refusal, OpenFrp's and ChmlFrp's ``frp_not_signed_in``
+    marking the login expired."""
     if error.code == FRP_CODE_NOT_SIGNED_IN:
-        runtime.openfrp_login.is_expired = True
+        if vendor == FRP_OPENFRP:
+            runtime.openfrp_login.is_expired = True
+        if vendor == FRP_CHMLFRP:
+            runtime.chmlfrp_login.is_expired = True
     return frp_refusal(error)
 
 

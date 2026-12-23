@@ -3538,20 +3538,20 @@ class CloudflareSetRequest(BaseModel):
     subdomain: str = ""
 
 
-class OpenFrpLoginView(BaseModel):
-    """OpenFrp's browser login: ``idle``, ``waiting``, ``timed_out`` or
+class FrpLoginView(BaseModel):
+    """A vendor's browser login: ``idle``, ``waiting``, ``timed_out`` or
     ``failed``, and the address the person confirms at while ``waiting``."""
 
     state: str
     authorization_url: str = ""
 
 
-class OpenFrpView(FrpView):
-    """OpenFrp's view: :class:`FrpView` with its login."""
+class FrpLoginVendorView(FrpView):
+    """OpenFrp's and ChmlFrp's view: :class:`FrpView` with the login."""
 
-    # Whether OpenFrp answered 401 to the stored Authorization.
+    # Whether the vendor refused the stored sign-in.
     is_login_expired: bool = False
-    login: OpenFrpLoginView
+    login: FrpLoginView
 
 
 class FrpTunnelView(BaseModel):
@@ -3575,8 +3575,7 @@ class FrpTunnelListView(BaseModel):
 
 
 class FrpAccessKeySetRequest(BaseModel):
-    """SakuraFrp's access key or ChmlFrp's token; empty forgets the stored
-    one."""
+    """SakuraFrp's access key; empty forgets the stored one."""
 
     access_key: str
 

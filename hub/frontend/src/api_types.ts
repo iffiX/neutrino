@@ -2642,19 +2642,20 @@ export interface FrpView {
   console_url: string;
 }
 
-/** Where OpenFrp's browser login stands. */
-export type OpenFrpLoginState = "idle" | "waiting" | "timed_out" | "failed";
+/** Where OpenFrp's or ChmlFrp's browser login stands. */
+export type FrpLoginState = "idle" | "waiting" | "timed_out" | "failed";
 
-export interface OpenFrpLoginView {
-  state: OpenFrpLoginState;
+export interface FrpLoginView {
+  state: FrpLoginState;
   /** The address the person confirms at while `waiting`; empty otherwise. */
   authorization_url: string;
 }
 
-export interface OpenFrpView extends FrpView {
-  /** Whether OpenFrp answered 401 to the stored `Authorization`. */
+/** OpenFrp's and ChmlFrp's view: `FrpView` with the login. */
+export interface FrpLoginVendorView extends FrpView {
+  /** Whether the vendor refused the stored sign-in. */
   is_login_expired: boolean;
-  login: OpenFrpLoginView;
+  login: FrpLoginView;
 }
 
 /** A node's region, network.md "The tunnel list". */
@@ -2675,8 +2676,7 @@ export interface FrpTunnelListView {
   tunnels: FrpTunnelView[];
 }
 
-/** An empty key forgets the stored one: SakuraFrp's access key, ChmlFrp's
- * token. */
+/** SakuraFrp's access key; an empty one forgets the stored key. */
 export interface FrpAccessKeySetRequest {
   access_key: string;
 }

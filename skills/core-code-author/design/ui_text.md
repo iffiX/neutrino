@@ -1273,18 +1273,13 @@ page", places them.
 | `ui.overlay.frp_access_key_hint` | The access key of your SakuraFrp account. | 你的 SakuraFrp 账户的访问密钥。 |
 | `ui.overlay.frp_access_key_save` | Save access key | 保存访问密钥 |
 | `ui.overlay.frp_access_key_forget` | Forget access key | 忘记访问密钥 |
-| `ui.overlay.frp_token` | Token | 令牌 |
-| `ui.overlay.frp_token_hint` | The token of your {vendor} account. | 你的 {vendor} 账户的令牌。 |
-| `ui.overlay.frp_token_save` | Save token | 保存令牌 |
-| `ui.overlay.frp_token_save_hint` | Checks the token with {vendor} and stores it. | 向 {vendor} 核对令牌，通过后保存。 |
-| `ui.overlay.frp_token_forget` | Forget the token | 忘掉令牌 |
-| `ui.overlay.openfrp_login` | Log in | 登录 |
-| `ui.overlay.openfrp_logout` | Log out | 退出登录 |
-| `ui.overlay.openfrp_login_waiting` | Confirm the login on the OpenFrp page. | 到 OpenFrp 的页面上确认登录。 |
-| `ui.overlay.openfrp_login_open` | Open the login page again | 重新打开登录页 |
-| `ui.overlay.openfrp_login_timed_out` | The login was not confirmed within 5 minutes. | 5 分钟内没有确认登录。 |
-| `ui.overlay.openfrp_login_failed` | The login failed. | 登录失败。 |
-| `ui.overlay.openfrp_login_expired` | The login has expired. The tunnel keeps running; log in again to pick another. | 登录已过期。隧道照常运行，要换隧道得重新登录。 |
+| `ui.overlay.frp_login` | Log in | 登录 |
+| `ui.overlay.frp_logout` | Log out | 退出登录 |
+| `ui.overlay.frp_login_waiting` | Confirm the login on the {vendor} page. | 到 {vendor} 的页面上确认登录。 |
+| `ui.overlay.frp_login_open` | Open the login page again | 重新打开登录页 |
+| `ui.overlay.frp_login_timed_out` | The login was not confirmed within 5 minutes. | 5 分钟内没有确认登录。 |
+| `ui.overlay.frp_login_failed` | The login failed. | 登录失败。 |
+| `ui.overlay.frp_login_expired` | The login has expired. The tunnel keeps running; log in again to pick another. | 登录已过期。隧道照常运行，要换隧道得重新登录。 |
 | `ui.overlay.openfrp_openapi` | Uses the OpenFrp OPENAPI | 使用 OpenFrp OPENAPI |
 | `ui.overlay.openfrp_notice` | This project is developed by its community. OpenFrp offers technical support for node problems only. | 此项目由社区开发，OpenFrp 官方不负责除节点问题以外的技术支持 |
 | `ui.overlay.frp_tunnels` | Tunnels | 隧道 |

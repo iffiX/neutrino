@@ -6,17 +6,22 @@ template on Linux and from a start line elsewhere, and turning the way in
 off or forgetting the account stops it and deletes the file. The monitor
 turns frpc's lines and the check from outside into network.md's states.
 OpenFrp's login polls every 5 seconds and ends at 5 minutes on a fake
-clock, and stores what the person confirmed sealed.
+clock, and stores what the person confirmed sealed. ChmlFrp's polls QZhua
+Account at the device code's interval, stores the refresh token sealed,
+keeps the access token in memory and renews it before its expiry, and a
+refused renewal or a 0.7.4 token is signed out.
 """
 
 import base64
 import json
 import stat
 import threading
+import urllib.parse
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
+from neutrino_hub.exceptions import FrpVendorError
 from neutrino_hub.modules.frp import ops
 from neutrino_hub.modules.frp.config import (
     FrpConfig,
@@ -29,6 +34,9 @@ from neutrino_hub.modules.frp.config import (
 from neutrino_hub.modules.frp.constants import (
     FRP_CHMLFRP,
     FRP_CHMLFRP_API,
+    FRP_CHMLFRP_DEVICE_URL,
+    FRP_CHMLFRP_REVOKE_URL,
+    FRP_CHMLFRP_TOKEN_URL,
     FRP_OPENFRP,
     FRP_OPENFRP_LOGIN_POLL_URL,
     FRP_OPENFRP_LOGIN_REQUEST_URL,
@@ -38,6 +46,7 @@ from neutrino_hub.modules.frp.constants import (
 )
 from neutrino_hub.modules.frp.nacl_box import box_seal
 from neutrino_hub.modules.frp.ops import (
+    ChmlFrpLogin,
     FrpApplier,
     FrpMonitor,
     OpenFrpLogin,
@@ -46,6 +55,7 @@ from neutrino_hub.modules.frp.ops import (
     listed_tunnels,
     tunnel_file_text,
     reseal_authorization,
+    stored_refresh_token,
     vendor_api,
 )
 from neutrino_hub.system.process_control import ServiceStatus
@@ -53,10 +63,18 @@ from tests.conftest import FakeClock, unlock_vault
 from tests.modules.frp.fake_vendors import (
     CHMLFRP_TOKEN,
     OPENFRP_AUTHORIZATION,
+    QZHUA_ACCESS_TOKEN,
+    QZHUA_CLIENT_ID,
+    QZHUA_DEVICE_CODE,
+    QZHUA_REFRESH_TOKEN,
+    QZHUA_VERIFICATION_URL,
     SAKURAFRP_KEY,
     FakeVendors,
     answer,
     chmlfrp_answer,
+    chmlfrp_sign_in,
+    qzhua_error,
+    qzhua_tokens,
 )
 
 OWN_FINGERPRINT = "a" * 64
@@ -139,7 +157,7 @@ def box(monkeypatch, tmp_path):
     for vendor, credential, tunnel_id in (
         (FRP_SAKURAFRP, SAKURAFRP_KEY, "114514"),
         (FRP_OPENFRP, OPENFRP_AUTHORIZATION, "120623"),
-        (FRP_CHMLFRP, CHMLFRP_TOKEN, "73001"),
+        (FRP_CHMLFRP, chmlfrp_sign_in(), "73001"),
     ):
         config = FrpConfig(
             vendor=vendor,
@@ -860,6 +878,275 @@ def test_a_login_ended_while_waiting_stores_nothing(box):
     login.end()
 
     assert login.view() == {"state": "idle", "authorization_url": ""}
+
+
+# --- ChmlFrp's sign-in ---------------------------------------------------------
+
+
+def chmlfrp_login_with(clock, **keywords):
+    signed_in = []
+    keywords.setdefault("spawn", lambda target, args: target(*args))
+    login = ChmlFrpLogin(
+        on_signed_in=lambda: signed_in.append(True),
+        clock=clock,
+        wait=clock.wait,
+        **keywords,
+    )
+    return login, signed_in
+
+
+def token_forms(vendors) -> list:
+    """The form of every request to QZhua Account's token endpoint."""
+    return [
+        dict(urllib.parse.parse_qsl(body.decode()))
+        for _, url, _, body in vendors.requests
+        if url == FRP_CHMLFRP_TOKEN_URL
+    ]
+
+
+def test_a_confirmed_device_login_stores_the_refresh_token_sealed(box):
+    clock = LoginClock()
+    vendors = box["vendors"]
+    vendors.answers[("POST", FRP_CHMLFRP_TOKEN_URL)] = [
+        qzhua_error("authorization_pending"),
+        qzhua_error("authorization_pending"),
+        qzhua_tokens(),
+    ]
+    config = read_frp(FRP_CHMLFRP)
+    config.forget()
+    write_frp(config)
+    seen = []
+
+    def spawn(target, args):
+        seen.append(login.view())
+        target(*args)
+
+    login, signed_in = chmlfrp_login_with(clock, spawn=spawn)
+    login.is_expired = True
+
+    login.start()
+
+    assert seen == [{"state": "waiting", "authorization_url": QZHUA_VERIFICATION_URL}]
+    stored = read_frp(FRP_CHMLFRP)
+    assert stored_refresh_token(stored) == QZHUA_REFRESH_TOKEN
+    assert QZHUA_REFRESH_TOKEN not in json.dumps(stored.to_dict())
+    assert login.view() == {"state": "idle", "authorization_url": ""}
+    assert login.is_expired is False
+    assert signed_in == [True]
+    assert clock.waits == [5.0, 5.0, 5.0]
+    assert [form["device_code"] for form in token_forms(vendors)] == [
+        QZHUA_DEVICE_CODE
+    ] * 3
+    assert login.access_token() == QZHUA_ACCESS_TOKEN
+    assert len(token_forms(vendors)) == 3
+
+
+def test_a_slow_down_adds_5_s_and_the_wait_ends_past_5_minutes(box):
+    clock = LoginClock()
+    box["vendors"].answers[("POST", FRP_CHMLFRP_TOKEN_URL)] = [
+        qzhua_error("slow_down"),
+        qzhua_error("authorization_pending"),
+    ]
+    login, signed_in = chmlfrp_login_with(clock)
+
+    login.start()
+
+    assert clock.waits[:3] == [5.0, 10.0, 10.0]
+    assert clock.now == 305.0
+    assert login.view() == {"state": "timed_out", "authorization_url": ""}
+    assert signed_in == []
+
+
+def test_the_wait_ends_at_the_device_codes_lifetime_when_shorter(box):
+    clock = LoginClock()
+    box["vendors"].answers[("POST", FRP_CHMLFRP_DEVICE_URL)] = answer(
+        {
+            "device_code": QZHUA_DEVICE_CODE,
+            "verification_uri_complete": QZHUA_VERIFICATION_URL,
+            "expires_in": 60,
+            "interval": 10,
+        }
+    )
+    box["vendors"].answers[("POST", FRP_CHMLFRP_TOKEN_URL)] = qzhua_error(
+        "authorization_pending"
+    )
+    login, _ = chmlfrp_login_with(clock)
+
+    login.start()
+
+    assert (clock.now, set(clock.waits)) == (60.0, {10.0})
+    assert login.view()["state"] == "timed_out"
+
+
+@pytest.mark.parametrize(
+    ("error", "state"),
+    [("access_denied", "failed"), ("expired_token", "timed_out")],
+)
+def test_a_denied_or_expired_device_code_ends_the_login(box, error, state):
+    clock = LoginClock()
+    box["vendors"].answers[("POST", FRP_CHMLFRP_TOKEN_URL)] = qzhua_error(error)
+    login, signed_in = chmlfrp_login_with(clock)
+
+    login.start()
+
+    assert login.view()["state"] == state
+    assert stored_refresh_token(read_frp(FRP_CHMLFRP)) == QZHUA_REFRESH_TOKEN
+    assert signed_in == []
+    assert clock.now == 5.0
+
+
+def test_a_device_code_refused_fails_the_login(box):
+    box["vendors"].answers[("POST", FRP_CHMLFRP_DEVICE_URL)] = qzhua_error(
+        "invalid_scope"
+    )
+    login, _ = chmlfrp_login_with(LoginClock())
+
+    with pytest.raises(FrpVendorError) as raised:
+        login.start()
+
+    assert raised.value.params["detail"] == "HTTP 400: invalid_scope"
+    assert login.view()["state"] == "failed"
+
+
+def test_the_access_token_is_renewed_before_it_expires(box):
+    clock = LoginClock()
+    vendors = box["vendors"]
+    vendors.answers[("POST", FRP_CHMLFRP_TOKEN_URL)] = [
+        qzhua_tokens("QzhuaAccessToken.one", "", expires_in=300),
+        qzhua_tokens("QzhuaAccessToken.two", "", expires_in=300),
+    ]
+    login, _ = chmlfrp_login_with(clock)
+
+    first = login.access_token()
+    clock.now = 239.0
+    kept = login.access_token()
+    clock.now = 240.0
+    renewed = login.access_token()
+
+    assert (first, kept, renewed) == (
+        "QzhuaAccessToken.one",
+        "QzhuaAccessToken.one",
+        "QzhuaAccessToken.two",
+    )
+    assert [form["grant_type"] for form in token_forms(vendors)] == [
+        "refresh_token",
+        "refresh_token",
+    ]
+    assert token_forms(vendors)[0]["refresh_token"] == QZHUA_REFRESH_TOKEN
+    assert stored_refresh_token(read_frp(FRP_CHMLFRP)) == QZHUA_REFRESH_TOKEN
+
+
+def test_a_rotated_refresh_token_is_sealed_in_place_of_the_stored_one(box):
+    box["vendors"].answers[("POST", FRP_CHMLFRP_TOKEN_URL)] = qzhua_tokens(
+        QZHUA_ACCESS_TOKEN, "QzhuaRefreshToken.second"
+    )
+    login, _ = chmlfrp_login_with(LoginClock())
+
+    login.access_token()
+
+    stored = read_frp(FRP_CHMLFRP)
+    assert stored_refresh_token(stored) == "QzhuaRefreshToken.second"
+    assert stored.tunnel_id == "73001"
+    assert "QzhuaRefreshToken.second" not in json.dumps(stored.to_dict())
+
+
+def test_a_refused_renewal_is_signed_out_and_frpc_keeps_its_file(box):
+    controller = FakeController()
+    apply, _ = applier(controller, FRP_CHMLFRP)
+    login, _ = chmlfrp_login_with(LoginClock())
+    apply.apply(read_frp(FRP_CHMLFRP))
+    box["vendors"].answers[("POST", FRP_CHMLFRP_TOKEN_URL)] = qzhua_error(
+        "invalid_grant"
+    )
+
+    with pytest.raises(FrpVendorError) as raised:
+        login.access_token(True)
+
+    assert raised.value.code == "frp_not_signed_in"
+    assert login.is_expired is True
+    assert login.is_login_expired() is True
+    assert frp_file(FRP_CHMLFRP).is_file()
+    assert read_frp(FRP_CHMLFRP).tunnel_id == "73001"
+
+
+def test_a_0_7_4_token_is_signed_out_and_never_sent(box):
+    """A 0.7.4 hub sealed ChmlFrp's account token as the credential."""
+    config = read_frp(FRP_CHMLFRP)
+    config.set_credential(CHMLFRP_TOKEN)
+    write_frp(config)
+    login, _ = chmlfrp_login_with(LoginClock())
+
+    assert login.is_login_expired() is True
+    with pytest.raises(FrpVendorError) as raised:
+        login.access_token()
+
+    assert raised.value.code == "frp_not_signed_in"
+    assert box["vendors"].requests == []
+    stored = read_frp(FRP_CHMLFRP)
+    assert (stored.is_enabled, stored.tunnel_id) == (True, "73001")
+
+
+def test_the_view_of_a_sign_in_or_of_none_is_not_expired(box):
+    login, _ = chmlfrp_login_with(LoginClock())
+
+    assert login.is_login_expired() is False
+    config = read_frp(FRP_CHMLFRP)
+    config.forget()
+    write_frp(config)
+    assert login.is_login_expired() is False
+
+
+def test_the_logout_revokes_the_refresh_token_and_forgets_the_access_token(box):
+    vendors = box["vendors"]
+    login, _ = chmlfrp_login_with(LoginClock())
+    login.access_token()
+    login.is_expired = True
+
+    login.log_out()
+
+    revoked = [
+        dict(urllib.parse.parse_qsl(body.decode()))
+        for _, url, _, body in vendors.requests
+        if url == FRP_CHMLFRP_REVOKE_URL
+    ]
+    assert revoked == [
+        {
+            "token": QZHUA_REFRESH_TOKEN,
+            "token_type_hint": "refresh_token",
+            "client_id": QZHUA_CLIENT_ID,
+        }
+    ]
+    assert login.is_expired is False
+    asked = len(vendors.requests)
+    login.access_token()
+    assert len(vendors.requests) == asked + 1
+
+
+def test_a_revocation_that_fails_does_not_stop_the_logout(box):
+    box["vendors"].answers.pop(("POST", FRP_CHMLFRP_REVOKE_URL))
+    login, _ = chmlfrp_login_with(LoginClock())
+
+    login.log_out()
+
+    assert login.view()["state"] == "idle"
+
+
+def test_the_chmlfrp_apply_without_a_login_signs_in_from_the_file(box):
+    """nhub apply builds no panel runtime, and a fetch makes its own login."""
+    apply = FrpApplier(
+        controller=FakeController(),
+        monitor=FrpMonitor(vendor=FRP_CHMLFRP, controller=FakeController()),
+    )
+
+    assert apply.apply(read_frp(FRP_CHMLFRP)) == "frp_started"
+
+    bearers = {
+        headers["Authorization"]
+        for _, url, headers, _ in box["vendors"].requests
+        if url.startswith(FRP_CHMLFRP_API)
+    }
+    assert bearers == {f"Bearer {QZHUA_ACCESS_TOKEN}"}
+    assert len(token_forms(box["vendors"])) == 1
 
 
 def test_a_second_start_runs_no_second_monitor():

@@ -125,12 +125,43 @@ FRP_OPENFRP_LOGIN_PENDING_STATUS = 204
 # A node's classify: its region.
 FRP_OPENFRP_REGIONS = {1: "mainland", 2: "hk_mo_tw", 3: "abroad"}
 
-# ChmlFrp's API. It takes the account's token as a bearer token and answers
-# HTTP 200 with its own `code`, 200 for success and 401 for a refused token.
+# ChmlFrp's API. It takes the access token of a QZhua Account sign-in as a
+# bearer token and answers HTTP 200 with its own `code`, 200 for success and
+# 401 for a refused token.
 FRP_CHMLFRP_API = "https://cf-v2.uapis.cn"
 FRP_CHMLFRP_CONSOLE_URL = "https://panel.chmlfrp.net/"
 FRP_CHMLFRP_CODE_OK = 200
-FRP_CHMLFRP_CODES_REFUSED = (400, 401, 403)
+FRP_CHMLFRP_CODE_UNAUTHORIZED = 401
+FRP_CHMLFRP_CODES_REFUSED = (400, 403)
+
+# ChmlFrp's sign-in: QZhua Account's device authorization grant, as its
+# discovery document at https://account-api.qzhua.net names the endpoints.
+# The public client ID of ChmlFrp's own launcher, TechCat-Team/ChmlFrpLauncher.
+FRP_CHMLFRP_CLIENT_ID = "019d4334b34972ca9fd41513e5703dfd"
+FRP_CHMLFRP_DEVICE_URL = "https://account-api.qzhua.net/oauth2/device_authorization"
+FRP_CHMLFRP_TOKEN_URL = "https://account-api.qzhua.net/oauth2/token"
+FRP_CHMLFRP_REVOKE_URL = "https://account-api.qzhua.net/oauth2/revoke"
+# The device authorization endpoint refuses `openid`.
+FRP_CHMLFRP_SCOPES = "offline_access chmlfrp_api"
+FRP_CHMLFRP_DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
+FRP_CHMLFRP_REFRESH_GRANT = "refresh_token"
+# The poll interval and the code's lifetime when the answer names none; the
+# wait for the person ends at the lifetime or at FRP_CHMLFRP_LOGIN_TIMEOUT_S,
+# whichever comes first. A `slow_down` adds FRP_CHMLFRP_SLOW_DOWN_S.
+FRP_CHMLFRP_LOGIN_POLL_S = 5.0
+FRP_CHMLFRP_LOGIN_TIMEOUT_S = 300.0
+FRP_CHMLFRP_SLOW_DOWN_S = 5.0
+# The token endpoint's errors while the person has not confirmed yet, and the
+# ones that end the wait.
+FRP_CHMLFRP_PENDING = "authorization_pending"
+FRP_CHMLFRP_SLOW_DOWN = "slow_down"
+FRP_CHMLFRP_EXPIRED_TOKEN = "expired_token"
+# An access token is renewed this long before it expires; one whose answer
+# names no lifetime lasts FRP_CHMLFRP_TOKEN_LIFETIME_S.
+FRP_CHMLFRP_TOKEN_MARGIN_S = 60.0
+FRP_CHMLFRP_TOKEN_LIFETIME_S = 300.0
+# The key of the refresh token in the sealed credential.
+FRP_CHMLFRP_REFRESH_KEY = "refresh_token"
 # A node's `china`: yes for a mainland China node, and the areas that are
 # Hong Kong, Macao and Taiwan among them.
 FRP_CHMLFRP_CHINA_YES = "yes"

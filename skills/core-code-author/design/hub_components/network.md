@@ -868,7 +868,7 @@ upstream frpc 0.71.1 logs in to upstream frps 0.51.2 with `user` and
 | Key | Holds |
 | --- | --- |
 | `is_enabled` | whether the way in is on; written by the **Access** page's switch together with the other ways in |
-| `credential` | sealed under the vault's data key: SakuraFrp's access key or ChmlFrp's token as the person pasted it, or OpenFrp's `Authorization` from the last login; empty for none |
+| `credential` | sealed under the vault's data key: SakuraFrp's access key as the person pasted it, OpenFrp's `Authorization` from the last login, or ChmlFrp's `{"refresh_token": ...}` from the last login; empty for none |
 | `tunnel_id` | the vendor's id of the picked tunnel, empty for none |
 | `node_name` | the picked tunnel's node name, as the apply read it |
 | `local_port` | the picked tunnel's local port at the vendor, as the apply read it |
@@ -883,8 +883,8 @@ A way in is signed in when `credential` is set, and has a tunnel when
 | Vendor | What the person does | What the hub does and keeps |
 | --- | --- | --- |
 | SakuraFrp | pastes the account's access key into **Access key** and saves it | checks the key with `GET https://api.natfrp.com/v4/user/info` and stores it only when the vendor accepts it; sends it as `Authorization: Bearer <access-key>` |
-| ChmlFrp | pastes the account's token into **Token** and saves it | checks the token with `GET https://cf-v2.uapis.cn/userinfo` and stores it only when the vendor accepts it; sends it as `Authorization: Bearer <token>` |
 | OpenFrp | presses **Log in**, and confirms in the browser tab the panel opens | makes an X25519 key pair, asks `POST https://access.openfrp.net/argoAccess/requestLogin` for an authorization URL with its public key, polls every `FRP_OPENFRP_LOGIN_POLL_S`, 5 seconds, for at most `FRP_OPENFRP_LOGIN_TIMEOUT_S`, 300 seconds, opens the answer with its private key (a NaCl box), and stores the `Authorization` it holds; sends it as the header `Authorization` with no scheme |
+| ChmlFrp | presses **Log in**, and confirms in the browser tab the panel opens, at QZhua Account, ChmlFrp's account service | asks QZhua Account's device authorization endpoint for a device code with `FRP_CHMLFRP_CLIENT_ID` and the scopes `offline_access chmlfrp_api`, opens its `verification_uri_complete`, polls the token endpoint with the device grant at the answer's `interval`, 5 seconds when it names none and 5 more after each `slow_down`, for at most the code's `expires_in` or `FRP_CHMLFRP_LOGIN_TIMEOUT_S`, 300 seconds, whichever is shorter, and stores the refresh token of the answer; keeps the access token in memory and sends it as `Authorization: Bearer <access-token>` ("ChmlFrp's API" below) |
 
 OpenFrp can return a new `Authorization` in the header of any response. The
 hub reseals it in `openfrp.json` whenever it differs from the stored one. A
@@ -892,6 +892,25 @@ login lasts at most 30 days. Once OpenFrp answers 401 to the stored
 `Authorization`, the login is expired: frpc keeps running from its file, and
 listing or picking a tunnel is refused with `frp_not_signed_in` until the
 next login.
+
+ChmlFrp's access token lasts minutes. The hub renews it with the refresh
+grant `FRP_CHMLFRP_TOKEN_MARGIN_S`, 60 seconds, before it expires, and once
+more when ChmlFrp refuses it. It reads the refresh token from `chmlfrp.json`
+at each renewal and reseals a new one when QZhua Account rotates it. A
+renewal QZhua Account refuses, a renewed token ChmlFrp refuses too, or a
+sign-in that came with no refresh token once its access token expires, is
+expired as OpenFrp's is: frpc keeps running, and listing or picking is
+refused with `frp_not_signed_in` until the next login. A credential that is
+not that JSON object, the account token a 0.7.4 hub stored, reads as
+expired the same way and is never sent. **Log out** revokes the refresh
+token at QZhua Account's revocation endpoint, whose failure is logged and
+ignored, then forgets it.
+
+| Rule | Reason |
+| --- | --- |
+| ChmlFrp signs in through QZhua Account, with the public client ID of ChmlFrp's own launcher (TechCat-Team/ChmlFrpLauncher). | ChmlFrp's API refuses the account's token, by header or by query, and takes only a QZhua Account access token, measured on 2026-12-23. The launcher's client is a public one with the device grant and the refresh grant. |
+| The device authorization grant, not the authorization code grant. | The panel and the hub may sit on different machines, and the device grant needs no redirect back to the hub. |
+| The access token stays in memory and only the refresh token is stored. | An access token lasts minutes, and a restarted hub renews one at its first call. |
 
 ### The tunnel list
 
@@ -1069,19 +1088,35 @@ number of online clients whose `reached_through` is its key.
 | --- | --- |
 | OpenFrp's section shows `ui.overlay.openfrp_openapi` and `ui.overlay.openfrp_notice` where the person reads them without opening anything. | OpenFrp's terms ask a third-party client to state that it uses the OpenFrp OPENAPI and that OpenFrp supports only its nodes. |
 | Every request to a vendor carries `User-Agent: Neutrino/<version>`, `FRP_USER_AGENT`. | OpenFrp's terms ask a client to name itself, and the same header serves every vendor. |
-| The hub calls a vendor only for the calls on this page: the key check or the login, the tunnel list, and a tunnel's config at the apply and when its file is missing. It makes no check-in and no call on a timer. | OpenFrp's terms forbid an automatic check-in, and a call nobody asked for is load on a free service. |
+| The hub calls a vendor only for the calls on this page: the key check or the login, the tunnel list, a tunnel's config at the apply and when its file is missing, and ChmlFrp's renewal before one of those. It makes no check-in and no call on a timer. | OpenFrp's terms forbid an automatic check-in, and a call nobody asked for is load on a free service. |
 
 ## ChmlFrp's API
 
 ChmlFrp's API at `FRP_CHMLFRP_API`, `https://cf-v2.uapis.cn`, answers every
 call with HTTP 200 and a JSON body `{code, state, msg, data}`; `code` 200 is
 a success. A token it refuses answers `code` 401 and `msg` `无效的登录状态`,
-and a call with no token `code` 400, both recorded on 2026-12-22; the hub
-reads 400, 401 and 403 as `frp_credential_refused` and any other code as
-`frp_vendor_unreachable {title, detail}`, the detail being the code and
-`msg`. The token travels in the `Authorization` header, as ChmlFrp's own
-launcher sends it, so it is in no URL. ChmlFrp asks the account to pass its
-real-name check before a tunnel can be made.
+and a call with no token `code` 400, both recorded on 2026-12-22. The hub
+reads `code` 401 or HTTP 401 as a refused access token, renews it once and
+asks again, and a second refusal is `frp_not_signed_in`; it reads 400 and 403
+as `frp_credential_refused` and any other code as `frp_vendor_unreachable
+{title, detail}`, the detail being the code and `msg`. The access token
+travels in the `Authorization` header, as ChmlFrp's own launcher sends it, so
+it is in no URL. ChmlFrp asks the account to pass its real-name check before
+a tunnel can be made.
+
+QZhua Account, at `https://account-api.qzhua.net`, is a standard OAuth
+server. The hub calls three endpoints of its discovery document, each a form
+`POST` with `client_id` and no secret: `FRP_CHMLFRP_DEVICE_URL`,
+`/oauth2/device_authorization`; `FRP_CHMLFRP_TOKEN_URL`, `/oauth2/token`,
+with the device grant while a login waits and the refresh grant after;
+`FRP_CHMLFRP_REVOKE_URL`, `/oauth2/revoke`, at a logout. A device code
+answers with `verification_uri_complete`, the user code in it, and
+`expires_in` 300 with no `interval`, measured on 2026-12-23. While the person
+has not confirmed, the token endpoint answers 400 with `error`
+`authorization_pending`; `expired_token` ends the login as `timed_out`, and
+any other error ends it as `failed`. A refresh refused with 400 or 401 and an
+`error` is `frp_not_signed_in`. The device authorization endpoint refuses the
+`openid` scope, so the hub asks for `offline_access chmlfrp_api` alone.
 
 ## The own frp server
 

@@ -4,7 +4,7 @@
   "_comment_is_enabled": "Whether the way in is on, written by the Access page's switch.",
   "is_enabled": false,
 
-  "_comment_credential": "The account's token, sealed under the vault's data key; empty for none. The Access page stores it once ChmlFrp accepts it.",
+  "_comment_credential": "The refresh token of the last QZhua Account login, as {\"refresh_token\": ...}, sealed under the vault's data key; empty for none. The Access page stores it once the person confirms the login.",
   "credential": {},
 
   "_comment_tunnel_id": "ChmlFrp's id of the picked tunnel, empty for none.",

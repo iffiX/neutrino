@@ -1,7 +1,7 @@
 """Each frp way in's settings, as ``config/overlay/<way>.json`` stores them.
 
 A vendor's credential, SakuraFrp's access key, OpenFrp's ``Authorization``
-or ChmlFrp's token, and the own frp server's token are sealed under the
+or ChmlFrp's sign-in, and the own frp server's token are sealed under the
 vault's data key and never sit in the file in the clear.
 
 Parsing only. Running frpc is :mod:`neutrino_hub.modules.frp.ops`.
@@ -29,8 +29,8 @@ class FrpConfig:
         vendor: ``sakurafrp``, ``openfrp`` or ``chmlfrp``; not stored, the
             file names it.
         is_enabled: Whether the way in is on.
-        credential_sealed: The access key or the ``Authorization``, sealed;
-            empty for none.
+        credential_sealed: The access key, the ``Authorization`` or the
+            sign-in, sealed; empty for none.
         tunnel_id: The vendor's id of the picked tunnel, empty for none.
         node_name: The picked tunnel's node name, as the apply read it.
         local_port: The picked tunnel's local port at the vendor.
@@ -118,8 +118,8 @@ class FrpConfig:
         """The credential in the clear.
 
         Returns:
-            The access key, the ``Authorization`` or the token; empty when
-            none is stored.
+            The access key, the ``Authorization``, or ChmlFrp's sign-in as
+            JSON; empty when none is stored.
 
         Raises:
             VaultLockedError: If the vault is locked.
@@ -135,7 +135,8 @@ class FrpConfig:
         """Seal a credential in place of the stored one.
 
         Args:
-            credential: The access key, the ``Authorization`` or the token.
+            credential: The access key, the ``Authorization``, or ChmlFrp's
+                sign-in as JSON.
 
         Raises:
             VaultLockedError: If the vault is locked.

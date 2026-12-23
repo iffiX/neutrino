@@ -733,21 +733,21 @@ way a revocation does ("When an effect happens").
 
 SakuraFrp's, OpenFrp's and ChmlFrp's sections are shaped alike, from the
 words in [ui_text.md](ui_text.md), "The frp cards' words"; ChmlFrp's
-account panel is SakuraFrp's with **Token** in place of **Access key**. Once the card is applied
+account panel is OpenFrp's without OpenFrp's two notices. Once the card is applied
 on, its section appears with the state it has then, `not_signed_in` until
 the person signs in. Each holds three panels, top to bottom:
 
 | Panel | Kind | Holds |
 | --- | --- | --- |
 | Status | visualizing, read from `GET /api/hub/overlay/<vendor>` on the page's 10 s cadence | the state as a `StatusDot` with its word; **Node**, `node_name`; **Address for clients**, the `url` in mono; `last_error` in mono under the state while it is not empty; `ui.overlay.frp_port_mismatch` while `local_port` is not the connection port |
-| Account | SakuraFrp: configurable, a `settings_group` with its own apply bar; OpenFrp: buttons that act at once | SakuraFrp: **Access key**, a `KeptSecretRow` ("Secrets") with the hint `ui.overlay.frp_access_key_hint` and the bar **Save access key**; its **Forget** asks, then writes `access_key/set` with an empty key at once. OpenFrp: **Log in** while signed out or expired, which opens `login.authorization_url` in a new tab; while `login.state` is `waiting`, `ui.overlay.openfrp_login_waiting` with **Open the login page again**, and the page reads the view every 5 s until the state changes; `timed_out` and `failed` worded under the button; **Log out** while signed in; `ui.overlay.openfrp_login_expired` while `is_login_expired`. Under OpenFrp's panel, always shown, `ui.overlay.openfrp_openapi` and `ui.overlay.openfrp_notice` in the panel's small text |
+| Account | SakuraFrp: configurable, a `settings_group` with its own apply bar; OpenFrp and ChmlFrp: buttons that act at once | SakuraFrp: **Access key**, a `KeptSecretRow` ("Secrets") with the hint `ui.overlay.frp_access_key_hint` and the bar **Save access key**; its **Forget** asks, then writes `access_key/set` with an empty key at once. OpenFrp and ChmlFrp, one panel: **Log in** while signed out or expired, which opens `login.authorization_url` in a new tab; while `login.state` is `waiting`, `ui.overlay.frp_login_waiting` with **Open the login page again**, and the page reads the view every 5 s until the state changes; `timed_out` and `failed` worded under the button; **Log out** while signed in; `ui.overlay.frp_login_expired` while `is_login_expired`. Under OpenFrp's panel, always shown, `ui.overlay.openfrp_openapi` and `ui.overlay.openfrp_notice` in the panel's small text |
 | Tunnels | configurable, its own apply bar, shown while signed in | one row per tunnel of `GET /api/hub/overlay/<vendor>/tunnel`, read when the section opens and on **Refresh** in the panel's header: a radio mark, the tunnel's name, the node's name, the region's word and the latency in mono at the right edge, the picked tunnel's row marked; an empty list is `ui.overlay.frp_empty` (`ui.overlay.openfrp_empty` for OpenFrp) with **Open the {vendor} console**, a link to `console_url` in a new tab. The bar's label is **Apply tunnel**, its hint `ui.overlay.frp_apply_hint`, and its warning `ui.overlay.frp_apply_warning` while the state is `connected` |
 
 The state's tone follows "Status dots and badges": `connected` is `ok`,
 `connecting` is `warn`, `disabled`, `not_signed_in` and `no_tunnel` are
 `idle`, and every other state is `error`. **Log out** asks through
 `useConfirm`, with the apply warning's sentence as the body while the state
-is `connected`; the access key's and the token's **Forget** ask with
+is `connected`; the access key's **Forget** asks with
 `ui.overlay.frp_key_forget_body`.
 
 The own frp server's section holds two panels: Status, as a vendor's with

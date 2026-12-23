@@ -6,14 +6,17 @@ unit of its own on Linux and a child of the hub's service on macOS and
 Windows. A vendor is called only when a tunnel is picked and the file is
 missing; the own frp server's file is rendered from its settings at every
 apply. The monitor reads the process every second and checks the public
-address from outside, and its view is the way in's state. The login asks
-OpenFrp for an authorization URL and polls until the person confirms.
+address from outside, and its view is the way in's state. OpenFrp's login
+asks OpenFrp for an authorization URL and polls until the person confirms;
+ChmlFrp's asks QZhua Account for a device code, polls the same way, and
+keeps the access token in memory, renewed by the stored refresh token.
 Nothing here prints a credential.
 """
 
 import base64
 import concurrent.futures
 import datetime
+import json
 import logging
 import socket
 import subprocess
@@ -35,6 +38,14 @@ from neutrino_hub.modules.frp.config import (
 from neutrino_hub.modules.frp.constants import (
     FRP_BINARY_PATH,
     FRP_CHMLFRP,
+    FRP_CHMLFRP_CLIENT_ID,
+    FRP_CHMLFRP_EXPIRED_TOKEN,
+    FRP_CHMLFRP_LOGIN_TIMEOUT_S,
+    FRP_CHMLFRP_PENDING,
+    FRP_CHMLFRP_REFRESH_KEY,
+    FRP_CHMLFRP_SLOW_DOWN,
+    FRP_CHMLFRP_SLOW_DOWN_S,
+    FRP_CHMLFRP_TOKEN_MARGIN_S,
     FRP_CHANGE_STARTED,
     FRP_CHANGE_STOPPED,
     FRP_CHECK_FIRST_S,
@@ -92,7 +103,14 @@ from neutrino_hub.modules.frp.tunnels import (
     openfrp_tunnels,
     sakurafrp_tunnels,
 )
-from neutrino_hub.modules.frp.vendor_api import ChmlFrpApi, OpenFrpApi, SakuraFrpApi
+from neutrino_hub.modules.frp.vendor_api import (
+    ChmlFrpApi,
+    OpenFrpApi,
+    QzhuaAccountApi,
+    QzhuaDeviceCode,
+    QzhuaTokens,
+    SakuraFrpApi,
+)
 from neutrino_hub.modules.overlay.relay_ops import check_public_address
 from neutrino_hub.platforms.detect import hub_platform, is_linux
 from neutrino_hub.system.constants import SYSTEM_SYSTEMD_DIR
@@ -139,7 +157,12 @@ def is_frpc_present() -> bool:
     return FRP_BINARY_PATH.is_file()
 
 
-def vendor_api(config: FrpConfig, *, transport: "Callable | None" = None):
+def vendor_api(
+    config: FrpConfig,
+    *,
+    transport: "Callable | None" = None,
+    chmlfrp_login: "ChmlFrpLogin | None" = None,
+):
     """The vendor's API under the stored credential.
 
     A new ``Authorization`` OpenFrp hands back is sealed into the file.
@@ -147,6 +170,8 @@ def vendor_api(config: FrpConfig, *, transport: "Callable | None" = None):
     Args:
         config: The stored vendor.
         transport: How requests reach the vendor.
+        chmlfrp_login: ChmlFrp's sign-in, which keeps the access token; None
+            makes one for this call.
 
     Returns:
         A :class:`SakuraFrpApi`, an :class:`OpenFrpApi` or a
@@ -163,7 +188,8 @@ def vendor_api(config: FrpConfig, *, transport: "Callable | None" = None):
     if config.vendor == FRP_SAKURAFRP:
         return SakuraFrpApi(credential, transport=transport)
     if config.vendor == FRP_CHMLFRP:
-        return ChmlFrpApi(credential, transport=transport)
+        login = chmlfrp_login or ChmlFrpLogin(transport=transport)
+        return ChmlFrpApi(login.access_token, transport=transport)
     return OpenFrpApi(credential, on_rotated=reseal_authorization, transport=transport)
 
 
@@ -493,7 +519,12 @@ class FrpApplier:
     """Makes one stored way in the frpc that runs."""
 
     def __init__(
-        self, *, controller, monitor: "FrpMonitor", transport: "Callable | None" = None
+        self,
+        *,
+        controller,
+        monitor: "FrpMonitor",
+        transport: "Callable | None" = None,
+        chmlfrp_login: "ChmlFrpLogin | None" = None,
     ):
         """
         Args:
@@ -501,10 +532,12 @@ class FrpApplier:
             monitor: The way in's monitor, told of a config that could not
                 be fetched and of each new run.
             transport: How requests reach the vendor.
+            chmlfrp_login: ChmlFrp's sign-in; None makes one for each fetch.
         """
         self._controller = controller
         self._monitor = monitor
         self._transport = transport
+        self._chmlfrp_login = chmlfrp_login
 
     def apply(
         self, config: "FrpConfig | FrpServerConfig", *, is_restarted: bool = False
@@ -564,7 +597,9 @@ class FrpApplier:
         """
         vendor = config.vendor
         try:
-            api = vendor_api(config, transport=self._transport)
+            api = vendor_api(
+                config, transport=self._transport, chmlfrp_login=self._chmlfrp_login
+            )
             rows = account_tunnels(api, vendor, agent_port=None)
             tunnel = find_tunnel(rows, vendor, config.tunnel_id)
             text = tunnel_file_text(api, vendor, tunnel)
@@ -1022,6 +1057,310 @@ class OpenFrpLogin:
             self._authorization_url = ""
 
 
+class ChmlFrpLogin:
+    """ChmlFrp's sign-in through QZhua Account: the device login, one at a
+    time and polled on a thread, and the access token it keeps in memory.
+
+    The refresh token is read from ``chmlfrp.json`` at each renewal, so a
+    rotated one stored by another process is the one used.
+
+    Attributes:
+        is_expired: Whether QZhua Account or ChmlFrp refused the stored
+            sign-in; cleared by a login and a logout.
+    """
+
+    def __init__(
+        self,
+        *,
+        on_signed_in: Callable[[], None] = lambda: None,
+        transport: "Callable | None" = None,
+        clock=time.monotonic,
+        wait: "Callable[[float], bool] | None" = None,
+        spawn: "Callable | None" = None,
+    ):
+        """
+        Args:
+            on_signed_in: Called after a login's refresh token is stored.
+            transport: How requests reach QZhua Account.
+            clock: The monotonic clock.
+            wait: ``wait(seconds)`` sleeps and returns True when the login
+                was replaced or ended meanwhile; None waits on an event.
+            spawn: ``spawn(target, args)`` runs the poll; None runs it on a
+                thread of its own.
+        """
+        self._on_signed_in = on_signed_in
+        self._transport = transport
+        self._clock = clock
+        self._wait = wait
+        self._spawn = spawn or _spawn_thread
+        self._lock = threading.Lock()
+        self._token_lock = threading.Lock()
+        self._generation = 0
+        self._cancelled = MonotonicEvent()
+        self._state = FRP_LOGIN_IDLE
+        self._verification_url = ""
+        self._access_token = ""
+        self._expires_at = 0.0
+        self.is_expired = False
+
+    def view(self) -> dict:
+        """Where the login stands.
+
+        Returns:
+            ``{state, authorization_url}``, the URL empty unless ``waiting``.
+        """
+        with self._lock:
+            url = self._verification_url if self._state == FRP_LOGIN_WAITING else ""
+            return {"state": self._state, "authorization_url": url}
+
+    def is_login_expired(self) -> bool:
+        """Whether the stored credential no longer signs the hub in.
+
+        Returns:
+            True after a refusal, and for a credential that is no sign-in,
+            as the account token a 0.7.4 hub stored; False with no
+            credential or while the vault does not open it.
+        """
+        if self.is_expired:
+            return True
+        config = read_frp(FRP_CHMLFRP)
+        if not config.is_signed_in:
+            return False
+        try:
+            return stored_refresh_token(config) is None
+        except (VaultLockedError, ValueError):
+            return False
+
+    def start(self) -> None:
+        """Ask QZhua Account for a device code and poll for the person's
+        confirmation. Any login in progress is replaced.
+
+        Raises:
+            FrpVendorError: ``frp_vendor_unreachable`` when QZhua Account
+                gives no device code.
+        """
+        api = QzhuaAccountApi(FRP_CHMLFRP_CLIENT_ID, transport=self._transport)
+        with self._lock:
+            self._generation += 1
+            generation = self._generation
+            self._cancelled.set()
+            self._cancelled = MonotonicEvent()
+            cancelled = self._cancelled
+        try:
+            device = api.request_device_code()
+        except FrpVendorError:
+            self._settle(generation, FRP_LOGIN_FAILED)
+            raise
+        with self._lock:
+            if generation != self._generation:
+                return
+            self._state = FRP_LOGIN_WAITING
+            self._verification_url = device.verification_url
+        self._spawn(self.poll, (api, device, generation, cancelled))
+
+    def end(self) -> None:
+        """Stop any login in progress and go back to idle."""
+        with self._lock:
+            self._generation += 1
+            self._cancelled.set()
+            self._state = FRP_LOGIN_IDLE
+            self._verification_url = ""
+
+    def poll(
+        self,
+        api: QzhuaAccountApi,
+        device: QzhuaDeviceCode,
+        generation: int,
+        cancelled: MonotonicEvent,
+    ) -> None:
+        """Poll at the device code's interval until the person confirms, for
+        at most its lifetime or ``FRP_CHMLFRP_LOGIN_TIMEOUT_S``, and store
+        the sign-in.
+
+        Args:
+            api: The client the device code came from.
+            device: The device authorization.
+            generation: Which login this is; a newer one ends this one.
+            cancelled: Set when this login is replaced or ended.
+        """
+        started = self._clock()
+        deadline = min(device.expires_in, FRP_CHMLFRP_LOGIN_TIMEOUT_S)
+        interval = device.interval
+        while True:
+            if self._is_waited_out(cancelled, interval):
+                return
+            if generation != self._generation:
+                return
+            try:
+                answer = api.poll_device_code(device.device_code)
+            except FrpVendorError as error:
+                LOGGER.info("chmlfrp login: %s", error.params.get("detail", ""))
+                answer = FRP_CHMLFRP_PENDING
+            if isinstance(answer, QzhuaTokens):
+                self._finish(answer, generation)
+                return
+            if answer == FRP_CHMLFRP_SLOW_DOWN:
+                interval += FRP_CHMLFRP_SLOW_DOWN_S
+            elif answer == FRP_CHMLFRP_EXPIRED_TOKEN:
+                self._settle(generation, FRP_LOGIN_TIMED_OUT)
+                return
+            elif answer != FRP_CHMLFRP_PENDING:
+                LOGGER.info("chmlfrp login: %s", answer)
+                self._settle(generation, FRP_LOGIN_FAILED)
+                return
+            if self._clock() - started >= deadline:
+                self._settle(generation, FRP_LOGIN_TIMED_OUT)
+                return
+
+    def access_token(self, is_renewed: bool = False) -> str:
+        """The access token, renewed when it is near its expiry or asked to.
+
+        A refresh token QZhua Account rotates is sealed in place of the
+        stored one. A refused renewal marks the sign-in expired.
+
+        Args:
+            is_renewed: Whether a new token is asked for whatever the kept
+                one's expiry.
+
+        Returns:
+            The access token.
+
+        Raises:
+            FrpVendorError: ``frp_not_signed_in`` when the stored credential
+                holds no refresh token or QZhua Account refuses it,
+                ``frp_vendor_unreachable`` when it does not answer.
+            VaultLockedError: If the vault is locked.
+            ValueError: If the sealed credential does not open.
+        """
+        with self._token_lock:
+            if (
+                not is_renewed
+                and self._access_token
+                and self._clock() < self._expires_at - FRP_CHMLFRP_TOKEN_MARGIN_S
+            ):
+                return self._access_token
+            refresh_token = stored_refresh_token(read_frp(FRP_CHMLFRP))
+            if not refresh_token:
+                self._drop_token()
+                raise FrpVendorError(
+                    FRP_CODE_NOT_SIGNED_IN, title=FRP_TITLES[FRP_CHMLFRP]
+                )
+            api = QzhuaAccountApi(FRP_CHMLFRP_CLIENT_ID, transport=self._transport)
+            try:
+                tokens = api.refresh(refresh_token)
+            except FrpVendorError as error:
+                if error.code == FRP_CODE_NOT_SIGNED_IN:
+                    self._drop_token()
+                raise
+            if tokens.refresh_token and tokens.refresh_token != refresh_token:
+                _store_refresh_token(tokens.refresh_token)
+            self._keep(tokens)
+            return tokens.access_token
+
+    def log_out(self) -> None:
+        """End any login, forget the access token, and revoke the stored
+        refresh token at QZhua Account when there is one to revoke.
+
+        A revocation that fails is logged and the logout goes on.
+        """
+        self.end()
+        with self._token_lock:
+            self._access_token = ""
+            self._expires_at = 0.0
+            self.is_expired = False
+        try:
+            refresh_token = stored_refresh_token(read_frp(FRP_CHMLFRP))
+        except (VaultLockedError, ValueError):
+            return
+        if not refresh_token:
+            return
+        api = QzhuaAccountApi(FRP_CHMLFRP_CLIENT_ID, transport=self._transport)
+        try:
+            if not api.revoke(refresh_token):
+                LOGGER.info("chmlfrp logout: QZhua Account kept the refresh token")
+        except FrpVendorError as error:
+            LOGGER.info("chmlfrp logout: %s", error.params.get("detail", ""))
+
+    def _is_waited_out(self, cancelled: MonotonicEvent, seconds: float) -> bool:
+        """Wait one poll interval; True when the login ended meanwhile."""
+        if self._wait is not None:
+            return self._wait(seconds)
+        return cancelled.wait(seconds)
+
+    def _finish(self, tokens: QzhuaTokens, generation: int) -> None:
+        """Store the sign-in's refresh token and keep its access token."""
+        try:
+            _store_refresh_token(tokens.refresh_token)
+        except (VaultLockedError, OSError) as error:
+            LOGGER.warning("chmlfrp login: not stored: %s", error)
+            self._settle(generation, FRP_LOGIN_FAILED)
+            return
+        with self._token_lock:
+            self._keep(tokens)
+        self._settle(generation, FRP_LOGIN_IDLE)
+        self._on_signed_in()
+
+    def _keep(self, tokens: QzhuaTokens) -> None:
+        """Keep an access token and its expiry; the caller holds the token lock."""
+        self._access_token = tokens.access_token
+        self._expires_at = self._clock() + tokens.expires_in
+        self.is_expired = False
+
+    def _drop_token(self) -> None:
+        """Forget the access token and mark the sign-in expired; the caller
+        holds the token lock."""
+        self._access_token = ""
+        self._expires_at = 0.0
+        self.is_expired = True
+
+    def _settle(self, generation: int, state: str) -> None:
+        """End this login in a state, unless a newer one replaced it."""
+        with self._lock:
+            if generation != self._generation:
+                return
+            self._state = state
+            self._verification_url = ""
+
+
+def stored_refresh_token(config: FrpConfig) -> "str | None":
+    """The refresh token of ChmlFrp's stored sign-in.
+
+    Args:
+        config: ChmlFrp's stored settings.
+
+    Returns:
+        The refresh token, empty when the sign-in came with none or nothing
+        is stored; None for a credential that is no sign-in, as the account
+        token a 0.7.4 hub stored.
+
+    Raises:
+        VaultLockedError: If the vault is locked.
+        ValueError: If the sealed credential does not open.
+    """
+    credential = config.credential()
+    if not credential:
+        return ""
+    try:
+        stored = json.loads(credential)
+    except ValueError:
+        return None
+    if not isinstance(stored, dict):
+        return None
+    return str(stored.get(FRP_CHMLFRP_REFRESH_KEY) or "")
+
+
+def _store_refresh_token(refresh_token: str) -> None:
+    """Seal a sign-in's refresh token into ``chmlfrp.json``.
+
+    Raises:
+        VaultLockedError: If the vault is locked.
+        OSError: If the file cannot be written.
+    """
+    config = read_frp(FRP_CHMLFRP)
+    config.set_credential(json.dumps({FRP_CHMLFRP_REFRESH_KEY: refresh_token}))
+    write_frp(config)
+
+
 def _vendor_setup_state(config: FrpConfig) -> str:
     """A vendor's state before frpc is read: signed in, the vault, a tunnel.
 
@@ -1058,9 +1397,7 @@ def _server_setup_state(config: FrpServerConfig) -> str:
 
 def _spawn_thread(target: Callable, args: tuple) -> None:
     """Run the login's poll on a daemon thread."""
-    threading.Thread(
-        target=target, args=args, name="openfrp_login", daemon=True
-    ).start()
+    threading.Thread(target=target, args=args, name="frp_login", daemon=True).start()
 
 
 def _base64_bytes(text: str) -> bytes:

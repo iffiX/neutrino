@@ -14,10 +14,10 @@ from neutrino_hub.modules.frp.config import read_frp, write_frp
 from neutrino_hub.modules.frp.constants import FRP_OPENFRP
 from neutrino_hub.web.dependencies import get_runtime, require_session
 from neutrino_hub.web.models import (
+    FrpLoginVendorView,
+    FrpLoginView,
     FrpTunnelListView,
     FrpTunnelSetRequest,
-    OpenFrpLoginView,
-    OpenFrpView,
 )
 from neutrino_hub.web.panel_runtime import PanelRuntime
 from neutrino_hub.web.routers.hub.overlay_sakurafrp import (
@@ -33,8 +33,8 @@ router = APIRouter(
 )
 
 
-@router.get("/openfrp", response_model=OpenFrpView)
-def read_state(runtime: PanelRuntime = Depends(get_runtime)) -> OpenFrpView:
+@router.get("/openfrp", response_model=FrpLoginVendorView)
+def read_state(runtime: PanelRuntime = Depends(get_runtime)) -> FrpLoginVendorView:
     """Read OpenFrp's settings, its login and where it stands, calling nobody.
 
     Args:
@@ -46,8 +46,10 @@ def read_state(runtime: PanelRuntime = Depends(get_runtime)) -> OpenFrpView:
     return openfrp_view(runtime)
 
 
-@router.post("/openfrp/login/start", response_model=OpenFrpView)
-async def start_login(runtime: PanelRuntime = Depends(get_runtime)) -> OpenFrpView:
+@router.post("/openfrp/login/start", response_model=FrpLoginVendorView)
+async def start_login(
+    runtime: PanelRuntime = Depends(get_runtime),
+) -> FrpLoginVendorView:
     """Ask OpenFrp for an authorization URL and wait for the person in the
     background, replacing any login in progress.
 
@@ -67,8 +69,8 @@ async def start_login(runtime: PanelRuntime = Depends(get_runtime)) -> OpenFrpVi
     return openfrp_view(runtime)
 
 
-@router.post("/openfrp/logout", response_model=OpenFrpView)
-async def log_out(runtime: PanelRuntime = Depends(get_runtime)) -> OpenFrpView:
+@router.post("/openfrp/logout", response_model=FrpLoginVendorView)
+async def log_out(runtime: PanelRuntime = Depends(get_runtime)) -> FrpLoginVendorView:
     """Forget the ``Authorization`` and the picked tunnel, without calling OpenFrp.
 
     Args:
@@ -109,10 +111,10 @@ async def list_tunnels(
     return await tunnel_list(runtime, FRP_OPENFRP)
 
 
-@router.post("/openfrp/tunnel/set", response_model=OpenFrpView)
+@router.post("/openfrp/tunnel/set", response_model=FrpLoginVendorView)
 async def set_tunnel(
     request: FrpTunnelSetRequest, runtime: PanelRuntime = Depends(get_runtime)
-) -> OpenFrpView:
+) -> FrpLoginVendorView:
     """Pick a tunnel: fetch its node's config, write frpc's file, store it,
     converge.
 
@@ -132,7 +134,7 @@ async def set_tunnel(
     return openfrp_view(runtime)
 
 
-def openfrp_view(runtime: PanelRuntime) -> OpenFrpView:
+def openfrp_view(runtime: PanelRuntime) -> FrpLoginVendorView:
     """OpenFrp's view: the frp fields, whether its login expired, and the login.
 
     Args:
@@ -141,8 +143,8 @@ def openfrp_view(runtime: PanelRuntime) -> OpenFrpView:
     Returns:
         The view.
     """
-    return OpenFrpView(
+    return FrpLoginVendorView(
         **frp_view_fields(runtime, FRP_OPENFRP),
         is_login_expired=runtime.openfrp_login.is_expired,
-        login=OpenFrpLoginView(**runtime.openfrp_login.view()),
+        login=FrpLoginView(**runtime.openfrp_login.view()),
     )

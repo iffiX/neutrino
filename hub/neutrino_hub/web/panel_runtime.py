@@ -104,7 +104,12 @@ from neutrino_hub.modules.cloudflare.ops import CloudflareApplier, CloudflareSta
 from neutrino_hub.modules.ddns.ops import DdnsUpdater, plain_fetch_text
 from neutrino_hub.modules.frp.config import read_way
 from neutrino_hub.modules.frp.constants import FRP_OPENFRP, FRP_WAYS
-from neutrino_hub.modules.frp.ops import FrpApplier, FrpMonitor, OpenFrpLogin
+from neutrino_hub.modules.frp.ops import (
+    ChmlFrpLogin,
+    FrpApplier,
+    FrpMonitor,
+    OpenFrpLogin,
+)
 from neutrino_hub.modules.overlay.peer_latency import OverlayPeerLatencies
 from neutrino_hub.modules.overlay.relay_config import read_relay
 from neutrino_hub.modules.overlay.relay_ops import (
@@ -396,6 +401,10 @@ class PanelRuntime:
         # OpenFrp's browser login, one at a time; a login that stores an
         # Authorization runs the converge step.
         self.openfrp_login = OpenFrpLogin(on_signed_in=self._converge_quietly)
+        # ChmlFrp's sign-in through QZhua Account, one login at a time, and the
+        # access token it keeps; a login that stores a refresh token runs the
+        # converge step.
+        self.chmlfrp_login = ChmlFrpLogin(on_signed_in=self._converge_quietly)
         # A cable, a lease or a radio moving is a change nothing writes, so
         # it is sampled. The application starts it; a CLI run builds a runtime
         # and never wants the thread.
@@ -999,7 +1008,9 @@ class PanelRuntime:
             subprocess.SubprocessError: If the system refuses the unit.
         """
         note = FrpApplier(
-            controller=self.services, monitor=self.frp_monitors[vendor]
+            controller=self.services,
+            monitor=self.frp_monitors[vendor],
+            chmlfrp_login=self.chmlfrp_login,
         ).apply(read_way(vendor), is_restarted=is_restarted)
         if note:
             LOGGER.info("%s: %s", vendor, note)
