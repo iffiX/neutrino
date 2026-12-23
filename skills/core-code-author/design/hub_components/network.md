@@ -501,7 +501,7 @@ owner, and its key does not expire.
 | `--advertise-routes` offers every IPv4 network the box is on outside its overlays, the served ones first; the person approves them in Tailscale's console, and the routes panel lists them with the console's steps. | The tailnet reaches the LAN only where the person chose to; a client reaches a published service through the hub and needs no route. |
 | The converge step reads `tailscale debug prefs` and runs `tailscale up --reset` with every pref only when they differ; a daemon with no node joins with a new key while a complete OAuth client is stored. | A `tailscale up` that changes a pref re-establishes the session, so an apply that changed nothing of Tailscale's costs no reconnection. |
 | Saving the OAuth client joins while Tailscale is on: at once when the daemon holds no node, after `tailscale logout` when the client ID or the tag changed. A new secret alone keeps the device. | A device carries its tag from its key; a new tag is a new device. |
-| **Leave** runs `tailscale logout`, which deletes the hub's device from the tailnet, and forgets the whole OAuth client. **Forget** on the secret forgets the secret alone; the hub stays on the tailnet and new clients get no key. | The two actions the section's settings name. |
+| **Leave** runs `tailscale logout`, which takes the hub's device offline, and forgets the whole OAuth client; the device stays in the tailnet until the person deletes it in Tailscale's console. **Forget** on the secret forgets the secret alone; the hub stays on the tailnet and new clients get no key. | The two actions the section's settings name. The OAuth client holds only the scope to create keys, and deleting a device needs a scope of its own. |
 
 ### The Tailscale states
 
