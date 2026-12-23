@@ -22,7 +22,8 @@ connect in either stage and Disconnect a network that is on; a press that
 does not fit the state is dropped; the picker changes the engine only while
 off and nothing changes it by itself; a network the hub stops naming goes
 off with ``overlay_withdrawn``; an engine that stops by itself goes off with
-its code; the one hub whose Use at start is on gets one connect at start; a
+its code, and a status it gives no answer to leaves the network on; the one
+hub whose Use at start is on gets one connect at start; a
 hub's network that one of this machine's own networks holds the hub's address
 in is running here, unless the client's own engine runs it or was left on with
 it, and a connect of it is refused ``overlay_running_here``, a /32 beside it
@@ -321,6 +322,48 @@ def test_an_instance_the_core_does_not_run_is_off(tmp_path):
 
     assert easytier.status(EASYTIER)["is_on"] is False
 
+    platform.answer(
+        "easytier-cli",
+        "peer",
+        returncode=1,
+        stderr="Error: Rust error: No instance matches the selector",
+    )
+
+    assert easytier.status(EASYTIER)["is_on"] is False
+
+
+def test_a_core_that_is_not_running_is_off_without_asking_it(tmp_path):
+    easytier, platform = drivers(tmp_path)
+    joined(platform, "home")
+    platform.socket.supervisor.is_running = False
+
+    assert easytier.status(EASYTIER)["is_on"] is False
+    assert platform.runs == []
+
+
+def test_a_peer_table_the_cli_does_not_give_is_unread_and_never_off(tmp_path):
+    """A loaded machine's CLI that times out or fails says nothing of the
+    network: a status that read it as off took the line off while the core
+    kept the network."""
+    easytier, platform = drivers(tmp_path)
+    joined(platform, "home")
+    platform.answer(
+        "easytier-cli",
+        "peer",
+        returncode=1,
+        stderr="Error: failed to get peer manager client",
+    )
+    assert easytier.status(EASYTIER) is None
+
+    platform.answer("easytier-cli", "peer", stdout="not a table")
+    assert easytier.status(EASYTIER) is None
+
+    def times_out(binary, args, timeout_s):
+        raise subprocess.TimeoutExpired([binary], timeout_s)
+
+    platform.run_overlay = times_out
+    assert easytier.status(EASYTIER) is None
+
 
 def test_a_daemon_that_does_not_answer_is_daemon_down_for_easytier(tmp_path):
     easytier, platform = drivers(tmp_path)
@@ -483,6 +526,7 @@ class FakeDriver:
         address: The address it reports while on; empty for none yet.
         join_refusal: The code a join fails with, empty for none.
         status_refusal: The code a status fails with, empty for none.
+        is_unread: Whether a status gives no answer to read.
         on_join: Called inside a join, for a test to act mid-step.
         routes: Every ``(is_accepted, networks)`` a join or a routes call
             named, in order.
@@ -495,6 +539,7 @@ class FakeDriver:
         self.address = "10.0.0.5"
         self.join_refusal = ""
         self.status_refusal = ""
+        self.is_unread = False
         self.on_join = None
         self.on_status = None
         self.is_waiting = False
@@ -507,6 +552,8 @@ class FakeDriver:
             self.on_status()
         if self.status_refusal:
             raise OverlayControlError(self.status_refusal)
+        if self.is_unread:
+            return None
         return {
             "is_on": self.is_on,
             "is_waiting": self.is_waiting,
@@ -858,6 +905,25 @@ def test_an_engine_that_stops_by_itself_goes_off_with_a_code():
     subject.watch()
     assert subject.hub_row("h1")["state"] == "off"
     assert subject.hub_row("h1")["error"]["code"] == "overlay_daemon_down"
+
+
+def test_a_status_the_engine_gives_no_answer_to_leaves_the_network_on():
+    subject, engines, hubs, steps = subject_for({"h1": [EASYTIER]})
+    subject.connect("h1")
+
+    engines["easytier"].is_unread = True
+    subject.watch()
+
+    row = subject.hub_row("h1")
+    assert (row["state"], row["error"], row["address"]) == ("on", None, "10.0.0.5")
+    assert steps == [("join", "easytier")]
+    assert hubs.kept[-1] == ("h1", True, "easytier")
+
+    engines["easytier"].is_unread = False
+    engines["easytier"].is_on = False
+    subject.watch()
+
+    assert subject.hub_row("h1")["error"]["code"] == "overlay_engine_stopped"
 
 
 def test_a_peer_appearing_or_going_names_the_hubs_route_again():
@@ -1285,6 +1351,25 @@ def test_a_network_the_client_left_on_at_its_last_quit_is_not_running_here():
 
     assert running_here(subject, "h1") == {"netbird": False}
     assert running_here(subject, "h2") == {"netbird": False}
+
+
+def test_a_network_the_clients_own_engine_runs_with_its_line_off_is_not_running_here():
+    """A line that went off while the client's daemon kept the network: the
+    next start connects to it, never refuses it ``overlay_running_here``."""
+    subject, engines, hubs, steps = subject_for(
+        {"h1": [EASYTIER]}, networks=["10.144.144.0/24"]
+    )
+    engines["easytier"].is_on = True
+    hubs.auto_connect.add("h1")
+    subject.refresh_bindings()
+    subject.look_here()
+
+    assert running_here(subject, "h1") == {"easytier": False}
+
+    subject.resume()
+
+    assert subject.hub_row("h1")["state"] == "on"
+    assert steps == [("join", "easytier")]
 
 
 # --- a driver that asks the hub for a key ---

@@ -59,9 +59,10 @@ OVERLAY_JOB_DISCONNECTING = "disconnecting"
 # The one stage of a connect, which the line's reason names: the engine
 # logging in until it has an address.
 OVERLAY_STAGE_LOGIN = "login"
-# What ``easytier-cli`` prints for an instance the daemon does not run, with
-# exit status 0, and for a portal nothing listens on.
+# What ``easytier-cli`` prints for an instance the core does not run.
 EASYTIER_NO_INSTANCE_MARK = "No instance matches the selector"
+# A peer table the CLI gave no answer to read.
+_UNREAD = object()
 EASYTIER_PEER_LOCAL_COST = "Local"
 # The two ways an EasyTier network is joined; an object that names neither
 # is a manual one.
@@ -280,7 +281,8 @@ class OverlayEasytierDriver:
             "network", "is_hub_seen", "peers"}``, ``peers`` being the other
             nodes of the instance's peer table, by address, sorted; a core
             that is not running runs no network, which reads as off, and a
-            console's core that runs no instance is waiting.
+            console's core that runs no instance is waiting. None when the
+            core runs but its CLI gives no peer table to read.
 
         Raises:
             OverlayControlError: ``bundle_missing``, or
@@ -290,11 +292,15 @@ class OverlayEasytierDriver:
         _raise_refusal(status)
         if is_console_material(material):
             return self._console_status(material, status)
-        if material["network_name"] not in (status.get("networks") or []):
+        if material["network_name"] not in (
+            status.get("networks") or []
+        ) or not status.get("is_running"):
             return _easytier_off()
         peers = self._peers(material["network_name"])
         if peers is None:
             return _easytier_off()
+        if peers is _UNREAD:
+            return None
         return _easytier_on(peers, material.get("hub_address", ""))
 
     def join(
@@ -475,6 +481,8 @@ class OverlayEasytierDriver:
         peers = self._peers(names[0])
         if peers is None:
             return _easytier_off()
+        if peers is _UNREAD:
+            return None
         return _easytier_on(peers, material.get("hub_address", ""))
 
     def _instances(self) -> list:
@@ -496,17 +504,20 @@ class OverlayEasytierDriver:
             if isinstance(node, dict) and node.get("instance_name")
         ]
 
-    def _peers(self, instance: str) -> "list | None":
-        """One instance's peers, None when the core runs no such instance."""
-        result = self._cli(["-n", instance, "peer"])
-        if result is None or EASYTIER_NO_INSTANCE_MARK in _detail(result):
+    def _peers(self, instance: str):
+        """One instance's peers; None when the core runs no such instance, and
+        ``_UNREAD`` when the CLI timed out, failed or printed no peer table."""
+        result = self._run_cli(["-n", instance, "peer"])
+        if result is not None and EASYTIER_NO_INSTANCE_MARK in _detail(result):
             return None
+        if result is None or result.returncode != 0:
+            return _UNREAD
         try:
             peers = json.loads(result.stdout or "")
         except ValueError:
-            return None
+            return _UNREAD
         if not isinstance(peers, list):
-            return None
+            return _UNREAD
         return [peer for peer in peers if isinstance(peer, dict)]
 
     def _cli(self, args: list):
@@ -515,8 +526,18 @@ class OverlayEasytierDriver:
         Raises:
             OverlayControlError: ``bundle_missing``.
         """
+        result = self._run_cli(args)
+        return result if result is not None and result.returncode == 0 else None
+
+    def _run_cli(self, args: list):
+        """Run the carried CLI against the daemon's core; None when it did not
+        start or end in time.
+
+        Raises:
+            OverlayControlError: ``bundle_missing``.
+        """
         try:
-            result = self._platform.run_overlay(
+            return self._platform.run_overlay(
                 "easytier-cli",
                 ["-p", CLIENT_EASYTIER_RPC_PORTAL, "-o", "json"] + list(args),
                 CLIENT_OVERLAY_STATUS_TIMEOUT_S,
@@ -525,7 +546,6 @@ class OverlayEasytierDriver:
             raise
         except (OSError, subprocess.SubprocessError):
             return None
-        return result if result.returncode == 0 else None
 
     def _request(self, request: dict) -> dict:
         """One request to the daemon.
@@ -735,6 +755,9 @@ class OverlayMemberships:
         # The providers whose hub's address this machine's own networks hold
         # at the last look, by hub id, the client's own engine's or not.
         self._held_here: dict = {}
+        # Of those, the providers whose network the client's own engine runs
+        # though no hub's line claims the engine, by hub id.
+        self._own_here: dict = {}
         # This machine's networks at the last look.
         self._networks: list = []
         # The last failure to apply the routes switch, by hub id.
@@ -1019,8 +1042,10 @@ class OverlayMemberships:
 
         A network whose engine names other peers than at the last look has
         its route named again, which the hub's session takes as a network
-        change, and every network that stands takes the routes switch. This
-        machine's networks are read again first.
+        change, and every network that stands takes the routes switch. A
+        status the engine gives no answer to leaves the network as it
+        stands until the next look. This machine's networks are read again
+        first.
         """
         self.refresh()
         self.look_here()
@@ -1035,6 +1060,9 @@ class OverlayMemberships:
                 status = self._drivers[material["provider"]].status(material)
             except OverlayControlError as error:
                 self._lost(hub_id, material, count, _refusal(error))
+                continue
+            if status is None:
+                self._log(f"overlay: {overlay_network(material)}: status not read")
                 continue
             if not status["is_on"]:
                 self._lost(hub_id, material, count, _engine_stopped())
@@ -1082,13 +1110,28 @@ class OverlayMemberships:
             for hub_id, materials, urls in hubs
         }
         with self._lock:
+            unclaimed = [
+                (hub_id, material)
+                for hub_id, materials, _urls in hubs
+                for material in materials
+                if material["provider"] in held[hub_id]
+                and not self._is_claimed(material["provider"])
+            ]
+        own = {hub_id: set() for hub_id in held}
+        for hub_id, material in unclaimed:
+            if self._is_own_engine_on(material):
+                own[hub_id].add(material["provider"])
+        with self._lock:
             is_changed = held != self._held_here
+            is_own_changed = own != self._own_here
             self._held_here = held
+            self._own_here = own
         if is_changed:
             named = [
                 f"{hub_id} {sorted(each)}" for hub_id, each in held.items() if each
             ]
             self._log("overlay: networks held here: " + (", ".join(named) or "none"))
+        if is_changed or is_own_changed:
             self._on_change()
 
     def release_hub(self, hub_id: str) -> int:
@@ -1370,17 +1413,34 @@ class OverlayMemberships:
 
     def _is_running_here(self, hub_id: str, provider: str) -> bool:
         """Whether an engine the client did not start holds a hub's network here; the lock is held."""
-        if provider not in self._held_here.get(hub_id, set()):
-            return False
+        return (
+            provider in self._held_here.get(hub_id, set())
+            and provider not in self._own_here.get(hub_id, set())
+            and not self._is_claimed(provider)
+        )
+
+    def _is_claimed(self, provider: str) -> bool:
+        """Whether a hub's line runs the engine or was last left on with it; the lock is held."""
         for record in self._records.values():
             material = record["material"]
             if material is not None and material["provider"] == provider:
-                return False
+                return True
         for other_id, choice in self._choices.items():
             chosen = self._chosen(other_id)
             if choice.get("is_on") and chosen and chosen["provider"] == provider:
-                return False
-        return True
+                return True
+        return False
+
+    def _is_own_engine_on(self, material: dict) -> bool:
+        """Whether the client's own engine runs the network an object names."""
+        driver = self._drivers.get(material["provider"])
+        if driver is None:
+            return False
+        try:
+            status = driver.status(material)
+        except (OverlayControlError, PlatformUnsupportedError):
+            return False
+        return bool(status and status["is_on"])
 
     def _chosen(self, hub_id: str) -> "dict | None":
         """The network the person chose for a hub, its first until they do; the lock is held."""

@@ -497,6 +497,7 @@ as `ui.job.disconnecting` with the pulsing dot:
 | A connect is one attempt with one stage, `login`: the engine starts, logs in and gets an address within 90 s, with the reason line `ui.stage.login` under the job's word. When the engine has an address the line reads `on`, whatever the hub's channel does. | A mobile network needs most of a minute for the login alone. The line says what the engine did, and the hub row says what the channel did. |
 | Nothing on the line depends on the hub's channel: the client sends no probe to the hub through the network, shows no wait for the hub, and never holds the channel to the network's address. | A line that waited on the hub read as a broken network while the network was up, and a channel held to one address missed the others of the round. |
 | The `login` stage's start and end is one log line with its duration. | A connect that fails on a phone is explained from the log or not at all. |
+| A status the engine gives no answer to leaves the line as it stands until the next poll, logged as `status not read`: on the desktop, an `easytier-cli` that times out, fails, or prints no peer table while the daemon's core runs. The network goes `off` when the core does not run or runs no such instance. | On a loaded Windows machine the CLI took over its 10 s limit, and a line that read this as `off` lost a network the core still held. |
 | In EasyTier's console mode the `login` stage's 90 s cover the registration with the console; after it the job stays `connecting` with the reason line `ui.reason.console_waiting` (registered with the console, waiting for it to assign a network) until the owner assigns one or the person saves **Use** off. | The console's owner decides when a new machine gets a network; the client cannot hurry that, and failing after a minute would read as a fault. |
 | At start, the one hub whose **Use at start** is on gets one connect; a failure leaves it `off` with the error and no retry. | A machine that should be on the network after a reboot comes back on it; a hub that is gone does not keep the machine trying. |
 | The hub's address on each network it publishes, the material's `address` (never the hub's name on that network), is a candidate of every round, `on` or `off`, and is dialled with the others at once, with no head start. A path's `result` is what its dial gave. | The computer is often on the hub's network another way: the hub runs on the same computer, the person runs the engine themselves, or another hub's network on the same account reaches this hub. The network is one more path to the hub, and the round picks the path as for every other address. The desktop runs NetBird without its DNS, so the name resolves nowhere. |
@@ -509,9 +510,10 @@ On the desktop, an engine of the hub's is `is_running_here` when this
 computer is already on the hub's network through that engine and the client
 did not start it: an address of this computer's own sits in a network that
 holds the hub's address on that engine (the material's `hub_address`, else
-the binding's address inside the engine's prefix), and no hub's line of the
+the binding's address inside the engine's prefix), no hub's line of the
 client's runs that engine (`on`, or a step running) nor was last left `on`
-with it (`is_overlay_on` on a binding whose engine it is). The addresses are
+with it (`is_overlay_on` on a binding whose engine it is), and the client's
+own engine's status does not read `on` for that network. The addresses are
 the ones the client already reads for the `lan` path: `ip -j address show up`
 on Linux, `ifconfig` on macOS, `Get-NetIPAddress` on Windows; the client
 reads them each time its overlay poll looks at the networks. A read that
@@ -528,7 +530,7 @@ before the first read wait for one.
 | --- | --- |
 | The check reads addresses and prefixes, never interface names. Tailscale's is the one exception to the network test: any address of this computer's with a full-length prefix in `100.64.0.0/10` or `fd7a:115c:a1e0::/48` makes the hub's Tailscale `is_running_here`. | Every engine on macOS is a `utunN`, a person's own EasyTier names its device as they like, and the hub's NetBird and the client's both use `wt0`; an address inside the hub's network says the computer is on that network, whatever its interface is called. |
 | The address must sit in the network of the interface's own prefix, so a Tailscale address (a /32 in 100.64.0.0/10) never reads as NetBird. | Tailscale and NetBird share 100.64.0.0/10, and only the prefix tells the hub's NetBird network from a Tailscale address beside it. |
-| A network the client's own engine runs, or left `on` at the last quit, is never `is_running_here`. | The client's engine holds the same address while it runs, and the daemons keep a network up across a restart of the client. |
+| A network the client's own engine runs, or left `on` at the last quit, is never `is_running_here`, whatever the line says. | The client's engine holds the same address while it runs, and the daemons keep a network up across a restart of the client. A line that went `off` while the daemon kept the network was hidden, and its connect at start refused `overlay_running_here`. |
 | The chosen engine `is_running_here` hides the hub's line. In **Configure**, an engine `is_running_here` is greyed in the picker, and **Use** is disabled with `ui.reason.overlay_running_here` while it is the one chosen; with every engine the hub publishes `is_running_here`, **Configure** has no virtual network part. The core refuses a connect of an engine `is_running_here` with `overlay_running_here {engine}`. | The round dials the hub's address on that network anyway, so the path's result in **Details** says whether it reaches the hub, and a second engine on the same network would carry the same addresses twice. |
 | The phones have no such check. | A phone cannot tell which engine another app's VPN runs. |
 
