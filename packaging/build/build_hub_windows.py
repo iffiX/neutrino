@@ -93,10 +93,10 @@ UPGRADE_CODE = "5B0C1E7A-3D2F-4E8B-9A61-2C7D4F0E8B53"
 DATA_FOLDER_SDDL = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
 
 # The Neutrino folder under ProgramData and the data folder in it, taken
-# before the installer creates its folders: one that is a link or another
-# account's is set aside under another name and made anew, and the install
-# fails when it cannot be. Run as SYSTEM on every install, upgrade and
-# repair.
+# before the installer creates its folders: one that is a link, another
+# account's, or one whose access list lets another account change it is set
+# aside under another name and made anew, and the install fails when it
+# cannot be. Run as SYSTEM on every install, upgrade and repair.
 SECURE_DATA_COMMAND = wix_build.secure_data_command(
     "HUBDATAFOLDER", is_tree_closed=False
 )

@@ -41,9 +41,7 @@ MSI_PLATFORMS = {"amd64": "x64", "arm64": "arm64"}
 UTIL_LIBRARY = {"amd64": "Wix4UtilCA_X64", "arm64": "Wix4UtilCA_A64"}
 
 # The folder every package's data folder stands in, ``Neutrino`` under
-# ProgramData, by the Id each installer declares it with. Any account may
-# make a folder under ProgramData, so an install takes both folders before
-# it creates anything in them.
+# ProgramData, by the Id each installer declares it with.
 DATA_PARENT_DIRECTORY = "NeutrinoDataFolder"
 # Each folder's whole access list: a data folder's is SYSTEM and the
 # administrators, inherited by everything under it, and the Neutrino
@@ -54,6 +52,13 @@ DATA_PARENT_SDDL = DATA_FOLDER_SDDL + "(A;;0x1200a9;;;BU)"
 # a descriptor names them, and what the name of an entry set aside carries.
 DATA_OWNERS_PATTERN = "^O:(BA|SY)"
 DATA_ASIDE_MARK = ".set_aside_"
+# SYSTEM and the administrators as an access list names them, and the rights
+# a kept folder's list gives any other account: reading on a data folder,
+# and on the Neutrino folder also what ProgramData gives the Users group on
+# a folder made under it, adding entries and writing attributes.
+DATA_KEEPERS_PATTERN = "^S-1-5-(18|32-544)$"
+DATA_READ_RIGHTS = "0x1200A9"
+DATA_ADD_RIGHTS = "0x1201BF"
 # How many times a folder is set aside and made again before the install
 # fails.
 DATA_TAKE_TURNS = 5
@@ -61,26 +66,39 @@ DATA_TAKE_TURNS = 5
 # not.
 SECURE_DATA_CONDITION = 'NOT REMOVE~="ALL"'
 # What the script asks of Windows: whether an entry's owner is one an
-# install keeps, a folder made with its access list on it from its first
+# install keeps, the rights its access list gives every other account on
+# the entry itself, a folder made with its access list on it from its first
 # moment, a folder's whole access list set, and an entry's access list
 # reset to what it inherits.
 SECURE_DATA_SYSTEM_FUNCTIONS = (
     "function Test-Owned($path) { "
     "try { return ((Get-Acl -LiteralPath $path -ErrorAction Stop).Sddl "
     f"-match '{DATA_OWNERS_PATTERN}') }} catch {{ return $false }} }}; "
+    "function Get-OtherRights($path) { "
+    "$list = Get-Acl -LiteralPath $path -ErrorAction Stop; "
+    "if ($list.Sddl -match 'NO_ACCESS_CONTROL') { return 0x1F01FF }; "
+    "$list.GetAccessRules($true, $true, "
+    "[System.Security.Principal.SecurityIdentifier]) | Where-Object { "
+    "$_.AccessControlType -eq 'Allow' -and "
+    "$_.PropagationFlags -notmatch 'InheritOnly' -and "
+    f"$_.IdentityReference.Value -notmatch '{DATA_KEEPERS_PATTERN}' }} | "
+    "ForEach-Object { [int]$_.FileSystemRights } }; "
     "function New-List($sddl) { "
     "$list = New-Object System.Security.AccessControl.DirectorySecurity; "
     "$list.SetSecurityDescriptorSddlForm($sddl, 'Access'); return $list }; "
     "function New-Closed($path, $sddl) { "
     "[System.IO.Directory]::CreateDirectory($path, (New-List $sddl)) | Out-Null }; "
     "function Set-List($path, $sddl) { "
-    "Set-Acl -LiteralPath $path -AclObject (New-List $sddl) }; "
+    "Set-Acl -LiteralPath $path -AclObject (New-List $sddl) -ErrorAction Stop }; "
     "function Reset-List($path) { icacls $path /reset /L /C /Q | Out-Null }; "
 )
 # The script's steps. An entry is the install's when it is no link and its
 # owner is one an install keeps; any other is renamed where it stands, never
-# entered and never changed. A folder is taken by setting aside what is not
-# the install's and making it anew. A tree is listed one folder at a time.
+# entered and never changed. A data folder is kept when it is the install's
+# and its list gives other accounts reading alone; the Neutrino folder also
+# when its list lets them add entries and it holds a folder kept that way.
+# A folder is taken by setting aside what is not kept and making it anew. A
+# tree is listed one folder at a time.
 SECURE_DATA_STEP_FUNCTIONS = (
     "function Test-Ours($path) { "
     "try { $entry = Get-Item -LiteralPath $path -Force -ErrorAction Stop } "
@@ -91,11 +109,23 @@ SECURE_DATA_STEP_FUNCTIONS = (
     "try { Rename-Item -LiteralPath $path -NewName ((Split-Path -Leaf $path) + "
     f"'{DATA_ASIDE_MARK}' + [guid]::NewGuid().ToString('N')) -ErrorAction Stop }} "
     "catch { } }; "
-    "function Take-Folder($path, $sddl) { "
+    "function Test-Closed($path, $allowed) { "
+    "if (-not (Test-Ours $path)) { return $false }; "
+    "try { foreach ($rights in @(Get-OtherRights $path)) { "
+    "if (($rights -band (-bnot $allowed)) -ne 0) { return $false } } } "
+    "catch { return $false }; return $true }; "
+    f"function Test-Folder($path) {{ return (Test-Closed $path {DATA_READ_RIGHTS}) }}; "
+    "function Test-Parent($path) { "
+    f"if (Test-Closed $path {DATA_READ_RIGHTS}) {{ return $true }}; "
+    f"if (-not (Test-Closed $path {DATA_ADD_RIGHTS})) {{ return $false }}; "
+    "foreach ($entry in @(Get-ChildItem -LiteralPath $path -Force "
+    "-ErrorAction SilentlyContinue)) { if ($entry.PSIsContainer -and "
+    "(Test-Folder $entry.FullName)) { return $true } }; return $false }; "
+    "function Take-Folder($path, $sddl, $test) { "
     f"foreach ($turn in 1..{DATA_TAKE_TURNS}) {{ "
-    "if (Test-Ours $path) { return $true }; Move-Aside $path; "
+    "if (& $test $path) { return $true }; Move-Aside $path; "
     "try { New-Closed $path $sddl } catch { } }; "
-    "return (Test-Ours $path) }; "
+    "return (& $test $path) }; "
     "function Close-Tree($folder) { "
     "Get-ChildItem -LiteralPath $folder -Force -ErrorAction SilentlyContinue | "
     f"ForEach-Object {{ if ($_.Name -like '*{DATA_ASIDE_MARK}*') {{ return }}; "
@@ -178,11 +208,13 @@ def secure_data_script(parent: str, folder: str, *, is_tree_closed: bool) -> str
     """What an install runs once its functions are defined, to take the
     Neutrino folder and its own data folder.
 
-    Each folder that is a link or another account's is set aside and made
-    anew with its access list; one that cannot be taken ends the script
-    with 1. The Neutrino folder then gets its whole access list, and so
-    does a data folder whose tree is closed: every entry under it that is
-    the install's has its access list reset, and every other is set aside.
+    Each folder that is not kept, a link, another account's, or one whose
+    access list lets another account change it, is set aside and made anew
+    with its access list; one that cannot be taken ends the script with 1,
+    and so does an access list that cannot be set. The Neutrino folder then
+    gets its whole access list, and so does a data folder whose tree is
+    closed: every entry under it that is the install's has its access list
+    reset, and every other is set aside.
 
     Args:
         parent: The Neutrino folder's path.
@@ -194,13 +226,15 @@ def secure_data_script(parent: str, folder: str, *, is_tree_closed: bool) -> str
     """
     script = (
         f"$parent = '{parent}'.TrimEnd('\\'); $folder = '{folder}'.TrimEnd('\\'); "
-        f"if (-not (Take-Folder $parent '{DATA_PARENT_SDDL}')) {{ exit 1 }}; "
-        f"try {{ Set-List $parent '{DATA_PARENT_SDDL}' }} catch {{ }}; "
-        f"if (-not (Take-Folder $folder '{DATA_FOLDER_SDDL}')) {{ exit 1 }}"
+        f"if (-not (Take-Folder $parent '{DATA_PARENT_SDDL}' 'Test-Parent')) "
+        "{ exit 1 }; "
+        f"try {{ Set-List $parent '{DATA_PARENT_SDDL}' }} catch {{ exit 1 }}; "
+        f"if (-not (Take-Folder $folder '{DATA_FOLDER_SDDL}' 'Test-Folder')) "
+        "{ exit 1 }"
     )
     if is_tree_closed:
         script += (
-            f"; try {{ Set-List $folder '{DATA_FOLDER_SDDL}' }} catch {{ }}; "
+            f"; try {{ Set-List $folder '{DATA_FOLDER_SDDL}' }} catch {{ exit 1 }}; "
             "Close-Tree $folder"
         )
     return script

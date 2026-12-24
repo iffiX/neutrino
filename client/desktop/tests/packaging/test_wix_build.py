@@ -185,29 +185,52 @@ POWERSHELL = (
 )
 
 # What stands in for Windows in the script's own steps: an entry another
-# account owns is one others may write, a folder is made plainly, and each
-# access list set or reset is written down.
+# account owns is one others may write, the rights a list gives other
+# accounts are read from a table of ``<path>|<rights>`` lines, a folder is
+# made plainly and leaves that table, each access list set or reset is
+# written down, and the list of one named path cannot be set.
 SYSTEM_STAND_INS = (
     "function Test-Owned($path) { return -not "
     "((Get-Item -LiteralPath $path -Force).UnixMode -match 'w.$') }; "
+    "function Get-OtherRights($path) { "
+    "Get-Content -LiteralPath $env:GRANTS | "
+    "Where-Object { $_.StartsWith($path + '|') } | "
+    "ForEach-Object { [int]($_.Substring($path.Length + 1)) } }; "
     "function New-Closed($path, $sddl) { "
     "New-Item -ItemType Directory -Path $path -ErrorAction Stop | Out-Null; "
+    "[System.IO.File]::WriteAllLines($env:GRANTS, [string[]]@("
+    "Get-Content -LiteralPath $env:GRANTS | "
+    "Where-Object { -not $_.StartsWith($path + '|') })); "
     "Add-Content -LiteralPath $env:CALLS ('new ' + $path + ' ' + $sddl) }; "
     "function Set-List($path, $sddl) { "
+    "if ($path -eq $env:REFUSED) { throw 'refused' }; "
     "Add-Content -LiteralPath $env:CALLS ('set ' + $path + ' ' + $sddl) }; "
     "function Reset-List($path) { "
     "Add-Content -LiteralPath $env:CALLS ('reset ' + $path) }; "
 )
 PARENT_SDDL = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)"
 FOLDER_SDDL = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
+# What an access list gives the Users group, as Windows numbers the rights:
+# reading; passing through and reading attributes, the agent's grant on its
+# own folder; what ProgramData adds on a folder made under it, adding
+# entries and writing attributes; and everything.
+READS = 0x1200A9
+PASSES = 0x1000A0
+ADDS = 0x116
+ALL = 0x1F01FF
 
 
-def take(tmp_path, *, is_tree_closed: bool = False):
+def take(tmp_path, *, is_tree_closed: bool = False, grants=None, refused: str = ""):
     """Run the script's steps over ``Neutrino/client`` under a directory.
 
     Args:
         tmp_path: The directory standing in for ProgramData.
         is_tree_closed: Whether the data folder's tree is closed.
+        grants: ``{path under tmp_path: [rights]}``, what each folder's
+            access list gives accounts other than SYSTEM and the
+            administrators; a folder not named gives them nothing.
+        refused: The path under ``tmp_path`` whose access list cannot be
+            set.
 
     Returns:
         The exit status, and each folder made and each access list set or
@@ -218,6 +241,14 @@ def take(tmp_path, *, is_tree_closed: bool = False):
         pytest.skip("PowerShell is not installed")
     calls = tmp_path.parent / f"{tmp_path.name}_calls"
     calls.write_text("")
+    table = tmp_path.parent / f"{tmp_path.name}_grants"
+    table.write_text(
+        "".join(
+            f"{tmp_path}/{path}|{rights}\n"
+            for path, listed in (grants or {}).items()
+            for rights in listed
+        )
+    )
     written = tmp_path.parent / f"{tmp_path.name}_take.ps1"
     script = (
         SYSTEM_STAND_INS
@@ -231,7 +262,12 @@ def take(tmp_path, *, is_tree_closed: bool = False):
     written.write_text(script)
     result = subprocess.run(
         [pwsh, "-NoProfile", "-NonInteractive", "-File", str(written)],
-        env={**os.environ, "CALLS": str(calls)},
+        env={
+            **os.environ,
+            "CALLS": str(calls),
+            "GRANTS": str(table),
+            "REFUSED": f"{tmp_path}/{refused}" if refused else "",
+        },
         capture_output=True,
         text=True,
     )
@@ -331,6 +367,93 @@ def test_a_neutrino_folder_another_account_made_is_set_aside_whole(tmp_path):
     assert set_aside(tmp_path) == ["Neutrino"]
     assert (aside(tmp_path, "Neutrino") / "client" / "planted.txt").is_file()
     assert list(client.iterdir()) == []
+
+
+def test_the_tree_an_earlier_version_left_is_kept(tmp_path):
+    """A Neutrino folder with ProgramData's grants on it holds a data folder
+    whose list gives other accounts reading alone, as the agent's does."""
+    client = tmp_path / "Neutrino" / "client"
+    (client / "state").mkdir(parents=True)
+
+    status, calls = take(
+        tmp_path,
+        grants={"Neutrino": [READS, ADDS], "Neutrino/client": [PASSES]},
+    )
+
+    assert status == 0
+    assert calls == [f"set Neutrino {PARENT_SDDL}"]
+    assert (client / "state").is_dir()
+    assert set_aside(tmp_path) == set_aside(tmp_path / "Neutrino") == []
+
+
+@pytest.mark.parametrize(
+    "held, grants",
+    [
+        ([], {"Neutrino": [READS, ADDS]}),
+        (["client"], {"Neutrino": [READS, ADDS], "Neutrino/client": [READS, ADDS]}),
+        (["client.txt"], {"Neutrino": [READS, ADDS]}),
+        (["client"], {"Neutrino": [ALL]}),
+    ],
+    ids=["empty", "holding an open folder", "holding a file", "open to removal"],
+)
+def test_an_open_neutrino_folder_holding_no_kept_data_folder_is_set_aside(
+    tmp_path, held, grants
+):
+    """The administrators' own, with a list that lets other accounts
+    change it: kept only when they may add entries at most and it holds a
+    data folder that is kept."""
+    parent = tmp_path / "Neutrino"
+    parent.mkdir()
+    for name in held:
+        if name.endswith(".txt"):
+            (parent / name).write_text("x")
+        else:
+            (parent / name).mkdir()
+            (parent / name / "planted.txt").write_text("x")
+
+    status, calls = take(tmp_path, grants=grants)
+
+    assert status == 0
+    assert calls == [
+        f"new Neutrino {PARENT_SDDL}",
+        f"set Neutrino {PARENT_SDDL}",
+        f"new Neutrino/client {FOLDER_SDDL}",
+    ]
+    assert set_aside(tmp_path) == ["Neutrino"]
+    assert sorted(path.name for path in aside(tmp_path, "Neutrino").iterdir()) == held
+    assert [path.name for path in parent.iterdir()] == ["client"]
+    assert list((parent / "client").iterdir()) == []
+
+
+@pytest.mark.parametrize("rights", [ADDS, ALL])
+def test_a_data_folder_whose_list_lets_another_account_change_it_is_set_aside(
+    tmp_path, rights
+):
+    client = tmp_path / "Neutrino" / "client"
+    client.mkdir(parents=True)
+    (client / "planted.txt").write_text("x")
+
+    status, calls = take(tmp_path, grants={"Neutrino/client": [READS, rights]})
+
+    assert status == 0
+    assert calls == [
+        f"set Neutrino {PARENT_SDDL}",
+        f"new Neutrino/client {FOLDER_SDDL}",
+    ]
+    assert set_aside(tmp_path / "Neutrino") == ["client"]
+    assert (aside(tmp_path / "Neutrino", "client") / "planted.txt").is_file()
+    assert list(client.iterdir()) == []
+
+
+@pytest.mark.parametrize("refused", ["Neutrino", "Neutrino/client"])
+def test_an_access_list_that_cannot_be_set_ends_the_script_with_1(tmp_path, refused):
+    client = tmp_path / "Neutrino" / "client"
+    (client / "log").mkdir(parents=True)
+
+    status, calls = take(tmp_path, is_tree_closed=True, refused=refused)
+
+    assert status == 1
+    assert calls == ([f"set Neutrino {PARENT_SDDL}"] if refused != "Neutrino" else [])
 
 
 @pytest.mark.parametrize("planted", ["another account's", "a link", "a file"])

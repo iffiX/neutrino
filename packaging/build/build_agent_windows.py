@@ -102,10 +102,10 @@ UPGRADE_CODE = "9F4E4A1C-9C0B-4C0E-9E2E-6C5A2C7C1E33"
 DATA_FOLDER_SDDL = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
 
 # The Neutrino folder under ProgramData and the data folder in it, taken
-# before the installer creates its folders: one that is a link or another
-# account's is set aside under another name and made anew, and the install
-# fails when it cannot be. Run as SYSTEM on every install, upgrade and
-# repair.
+# before the installer creates its folders: one that is a link, another
+# account's, or one whose access list lets another account change it is set
+# aside under another name and made anew, and the install fails when it
+# cannot be. Run as SYSTEM on every install, upgrade and repair.
 SECURE_DATA_COMMAND = wix_build.secure_data_command(
     "AGENTDATAFOLDER", is_tree_closed=False
 )

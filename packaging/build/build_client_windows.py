@@ -245,8 +245,9 @@ DATA_FOLDER_SDDL = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
 # installer changes anything in them, and everything under the data folder
 # closed to every account but SYSTEM and the administrators: run as SYSTEM
 # on every install, upgrade and repair. A folder or a file that is a link or
-# another account's is set aside under another name, and the install fails
-# when a folder cannot be taken.
+# another account's is set aside under another name, and so is either of
+# the two folders when its access list lets another account change it; the
+# install fails when a folder cannot be taken.
 SECURE_DATA_COMMAND = wix_build.secure_data_command(
     "CLIENTDATAFOLDER", is_tree_closed=True
 )
