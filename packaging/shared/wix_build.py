@@ -116,7 +116,7 @@ PACKAGE_SOURCE = """<?xml version="1.0" encoding="utf-8"?>
            UpgradeCode="@UPGRADE_CODE@"
            Scope="perMachine"
            Compressed="yes">
-    <MajorUpgrade AllowSameVersionUpgrades="yes"
+    <MajorUpgrade AllowSameVersionUpgrades="yes"@SCHEDULE@
                   DowngradeErrorMessage="A newer @NAME@ is already installed." />
     <MediaTemplate EmbedCab="yes" />
 @BODY@
@@ -242,6 +242,7 @@ def package_source(
     version: str,
     upgrade_code: str,
     body: str,
+    upgrade_schedule: str = "",
 ) -> str:
     """The whole ``.wxs`` document around a package's body.
 
@@ -252,19 +253,31 @@ def package_source(
         upgrade_code: The product's identity across every version it ships
             as.
         body: The XML inside ``Package``, holes already filled.
+        upgrade_schedule: When the earlier version is removed, as
+            ``MajorUpgrade``'s ``Schedule`` names it; WiX's own default,
+            before the install's transaction, when empty.
 
     Returns:
         The .wxs document.
     """
-    return fill(
-        PACKAGE_SOURCE,
-        {
-            "NAME": name,
-            "MANUFACTURER": manufacturer,
-            "VERSION": version,
-            "UPGRADE_CODE": upgrade_code,
-        },
-    ).replace("@BODY@", body.rstrip("\n"))
+    schedule = (
+        f'\n                  Schedule="{attribute_text(upgrade_schedule)}"'
+        if upgrade_schedule
+        else ""
+    )
+    return (
+        fill(
+            PACKAGE_SOURCE,
+            {
+                "NAME": name,
+                "MANUFACTURER": manufacturer,
+                "VERSION": version,
+                "UPGRADE_CODE": upgrade_code,
+            },
+        )
+        .replace("@SCHEDULE@", schedule)
+        .replace("@BODY@", body.rstrip("\n"))
+    )
 
 
 def element(tag: str, attributes: dict, children: tuple = ()) -> str:

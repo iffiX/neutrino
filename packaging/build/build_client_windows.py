@@ -231,6 +231,10 @@ CLIENT_CONFIG_DIR_NAME = "Neutrino\\client"
 # changing it makes an upgrade install beside the old one instead of over it.
 UPGRADE_CODE = "0221A508-0A7E-4CFE-B517-B901D9318962"
 
+# The earlier version is removed inside this install's own transaction, so
+# an install that fails puts the earlier client back.
+UPGRADE_SCHEDULE = "afterInstallInitialize"
+
 # The data folder's whole security descriptor, the hub's and the agent's:
 # SYSTEM and the administrators, inherited by everything under it, and
 # nothing inherited from ProgramData, whose own grants let every account
@@ -877,6 +881,7 @@ def _wix_source(staged: dict, version: str, publisher: str, machine: str) -> str
         version=version,
         upgrade_code=UPGRADE_CODE,
         body=body,
+        upgrade_schedule=UPGRADE_SCHEDULE,
     )
 
 

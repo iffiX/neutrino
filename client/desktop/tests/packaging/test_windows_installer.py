@@ -443,6 +443,17 @@ def test_the_removal_leaves_a_folder_whose_path_holds_a_link():
     assert command.count("rd /s /q") == 2
 
 
+def test_a_failed_upgrade_puts_the_earlier_client_back(source):
+    """The earlier version is removed inside the install's transaction, and
+    no action of this package's is placed by its removal."""
+    root = xml.etree.ElementTree.fromstring(source)
+
+    upgrade = root.find(f"{WXS}Package/{WXS}MajorUpgrade")
+    assert upgrade.get("Schedule") == "afterInstallInitialize"
+    for node in root.iter(WXS + "Custom"):
+        assert "RemoveExistingProducts" not in (node.get("Before"), node.get("After"))
+
+
 def test_the_data_folder_is_taken_before_the_installer_changes_anything_in_it(
     source,
 ):

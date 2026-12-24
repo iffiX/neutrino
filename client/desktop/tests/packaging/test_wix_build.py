@@ -39,10 +39,29 @@ def test_the_package_wraps_the_body_and_upgrades_over_earlier_versions():
     assert package.get("Name") == "Neutrino Agent"
     assert package.get("Manufacturer") == "iffiX <someone@example.com>"
     assert package.get("Scope") == "perMachine"
-    assert package.find(WXS + "MajorUpgrade").get("DowngradeErrorMessage") == (
+    upgrade = package.find(WXS + "MajorUpgrade")
+    assert upgrade.get("DowngradeErrorMessage") == (
         "A newer Neutrino Agent is already installed."
     )
+    assert upgrade.get("Schedule") is None
     assert package.find(WXS + "Property").get("Id") == "X"
+
+
+def test_a_package_can_remove_the_earlier_version_inside_its_transaction():
+    source = wix_build.package_source(
+        name="Neutrino Client",
+        manufacturer="someone",
+        version="9.9.9",
+        upgrade_code="0221A508-0A7E-4CFE-B517-B901D9318962",
+        body="",
+        upgrade_schedule="afterInstallInitialize",
+    )
+
+    upgrade = xml.etree.ElementTree.fromstring(source).find(
+        f"{WXS}Package/{WXS}MajorUpgrade"
+    )
+    assert upgrade.get("Schedule") == "afterInstallInitialize"
+    assert upgrade.get("AllowSameVersionUpgrades") == "yes"
 
 
 def test_a_service_is_installed_controlled_and_permitted():
