@@ -178,8 +178,8 @@ def service_component(
         permissions: :func:`permission_ex` elements set on the service.
         is_started_on_install: Whether the install starts it; False leaves
             it registered and stopped.
-        also: More services the same binary runs, as
-            :func:`service_entries` makes them.
+        also: More elements of the component, such as the control of
+            another service.
 
     Returns:
         The component element.

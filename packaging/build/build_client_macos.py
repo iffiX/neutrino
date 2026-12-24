@@ -24,7 +24,9 @@ running, or with nobody at the screen, opens nothing. The installer puts the bun
 daemons it carries are LaunchDaemons, all kept running: NetBird's own
 daemon, and the client daemon,
 ``nclient client-daemon``, which runs EasyTier's core only while a network
-or a console is configured.
+or a console is configured. An upgrade over a 0.7.5 client unloads that
+client's daemon, removes its LaunchDaemon and its socket, and moves its log
+to the client daemon's.
 
 The bundle is read back with ``otool`` and refused when a file of it loads
 a library from outside the system, then signed ad hoc. Apple silicon
@@ -59,6 +61,11 @@ from shared import nuitka_build  # noqa: E402
 import netbird_payload  # noqa: E402
 import tailscale_payload  # noqa: E402
 import payload  # noqa: E402
+from constants import (  # noqa: E402
+    PACKAGING_EARLIER_LAUNCHD_LABEL,
+    PACKAGING_EARLIER_LOG_DARWIN,
+    PACKAGING_EARLIER_SOCKET_DARWIN,
+)
 from shared import pkg_build  # noqa: E402
 
 # The labels, the directories and the portal are the client's own, named here
@@ -66,6 +73,7 @@ from shared import pkg_build  # noqa: E402
 from neutrino_client.constants import (  # noqa: E402
     CLIENT_DAEMON_VERB,
     CLIENT_DAEMON_LAUNCHD_LABEL,
+    CLIENT_DAEMON_LOG_NAME,
     CLIENT_EASYTIER_STATE_DIR_DARWIN,
     CLIENT_LAUNCHD_DAEMONS_DIR,
     CLIENT_LOG_DIR_DARWIN,
@@ -102,7 +110,7 @@ INSTALL_LINK_PATH = Path("/usr/local/bin") / CLIENT_BINARY_NAME
 
 # Where each daemon's output goes.
 LOG_DIR = CLIENT_LOG_DIR_DARWIN
-EASYTIER_LOG_PATH = LOG_DIR + "/easytier.log"
+DAEMON_LOG_PATH = LOG_DIR + "/" + CLIENT_DAEMON_LOG_NAME
 
 # NetBird's and Tailscale's LaunchDaemons, written before EasyTier's, each ``{label,
 # program_arguments, log_path, extra, state_dir}``.
@@ -134,11 +142,17 @@ CONSOLE_UID_FLOOR = 501
 # before it ends it.
 QUIT_WAIT_TURNS = 30
 
+# The LaunchDaemon a 0.7.5 client registered for its daemon.
+EARLIER_DAEMON_PLIST = (
+    f"{CLIENT_LAUNCHD_DAEMONS_DIR}/{PACKAGING_EARLIER_LAUNCHD_LABEL}.plist"
+)
+
 # What the install runs around the files: the running client of the person
-# at the screen asked to quit and every daemon unloaded before; their
-# directories made, root's alone, every daemon loaded after, the install
-# failing when one does not start, and the client opened again for the
-# person it was running for.
+# at the screen asked to quit, every daemon unloaded and a 0.7.5 client's
+# daemon unloaded and removed with its socket, its log moved to the client
+# daemon's, before; their directories made, root's alone, every daemon
+# loaded after, the install failing when one does not start, and the client
+# opened again for the person it was running for.
 PREINSTALL = f"""#!/bin/sh
 {pkg_build.CONSOLE_USER_FUNCTION}
 rm -f "{REOPEN_MARKER}"
@@ -159,9 +173,13 @@ if [ -n "$user" ] && [ "$uid" -ge {CONSOLE_UID_FLOOR} ] && [ -x "{APP_PROGRAM}" 
         done
     fi
 fi
-for label in {DAEMON_LABELS}; do
+for label in {DAEMON_LABELS} {PACKAGING_EARLIER_LAUNCHD_LABEL}; do
     launchctl bootout "system/$label" >/dev/null 2>&1 || true
 done
+rm -f "{EARLIER_DAEMON_PLIST}" "{PACKAGING_EARLIER_SOCKET_DARWIN}"
+if [ -f "{PACKAGING_EARLIER_LOG_DARWIN}" ]; then
+    mv -f "{PACKAGING_EARLIER_LOG_DARWIN}" "{DAEMON_LOG_PATH}"
+fi
 exit 0
 """
 POSTINSTALL = f"""#!/bin/sh
@@ -407,7 +425,7 @@ def write_daemons(package_root: Path) -> None:
         package_root,
         label=CLIENT_DAEMON_LAUNCHD_LABEL,
         program_arguments=client_daemon_arguments(),
-        log_path=EASYTIER_LOG_PATH,
+        log_path=DAEMON_LOG_PATH,
     )
 
 

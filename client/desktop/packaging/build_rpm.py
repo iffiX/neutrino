@@ -11,6 +11,8 @@ The same maintainer scripts too: every resident is asked to quit before its
 files are taken, erasing the package keeps each person's own configuration,
 and the overlay daemons' units, the client daemon's and those
 a part of the payload adds, are registered on install and stopped on erase.
+An upgrade over a 0.7.5 client first takes away that client's daemon unit,
+root helper and polkit action.
 
 Needs `rpmbuild`, from the `rpm` package on Debian family and `rpm-build` on
 RHEL family, a C compiler and patchelf for Nuitka, and `dpkg` for the viewer
@@ -115,8 +117,10 @@ cp -a {staged}/. %{{buildroot}}/
 
 %pre
 {stop}
+{retire}
 if [ "$1" -ge 2 ]; then
     stop_residents
+    retire_earlier_client
 fi
 
 %post
@@ -198,6 +202,7 @@ def main() -> int:
                 prefix=payload.INSTALL_PREFIX,
                 desktop=CLIENT_DESKTOP_NAME,
                 stop=payload.STOP_RESIDENTS,
+                retire=payload.RETIRE_EARLIER_CLIENT,
                 **overlay_spec_values(),
             ),
             encoding="utf-8",

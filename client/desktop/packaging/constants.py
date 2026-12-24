@@ -11,3 +11,18 @@ on.
 # container is chosen to stay under, and the build reads every ELF in its own
 # tree against it.
 PACKAGING_GLIBC_FLOOR = "2.34"
+
+# What a 0.7.5 client registered and an upgrade retires: its daemon's unit
+# and socket on Linux with the root helper's directory and the polkit action,
+# its daemon's LaunchDaemon, socket and log on macOS, and its two services on
+# Windows.
+PACKAGING_EARLIER_UNIT_LINUX = "neutrino_client_easytier.service"
+PACKAGING_EARLIER_SOCKET_LINUX = "/run/neutrino/client/easytier.sock"
+PACKAGING_EARLIER_MOUNT_HELPER_DIR_LINUX = "/opt/neutrino/client/libexec"
+PACKAGING_EARLIER_POLKIT_ACTION_LINUX = (
+    "/usr/share/polkit-1/actions/com.neutrino.client.mount.policy"
+)
+PACKAGING_EARLIER_LAUNCHD_LABEL = "com.neutrino.client.easytier"
+PACKAGING_EARLIER_SOCKET_DARWIN = "/var/run/neutrino/client/easytier.sock"
+PACKAGING_EARLIER_LOG_DARWIN = "/Library/Logs/Neutrino/client/easytier.log"
+PACKAGING_EARLIER_SERVICES_WINDOWS = ("NeutrinoClientEasytier", "NeutrinoClientFiles")

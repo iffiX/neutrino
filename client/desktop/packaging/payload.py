@@ -41,7 +41,13 @@ from shared.constants import (  # noqa: E402
     PACKAGING_CC_SWITCH_UPSTREAM_VERSION,
     PACKAGING_TUN2SOCKS_LICENSE,
 )
-from constants import PACKAGING_GLIBC_FLOOR  # noqa: E402
+from constants import (  # noqa: E402
+    PACKAGING_EARLIER_MOUNT_HELPER_DIR_LINUX,
+    PACKAGING_EARLIER_POLKIT_ACTION_LINUX,
+    PACKAGING_EARLIER_SOCKET_LINUX,
+    PACKAGING_EARLIER_UNIT_LINUX,
+    PACKAGING_GLIBC_FLOOR,
+)
 from gui_assets import stage_gui  # noqa: E402
 import netbird_payload  # noqa: E402
 import tailscale_payload  # noqa: E402
@@ -262,6 +268,18 @@ wipe_personal_state() {
     rmdir /root/.config/neutrino 2>/dev/null || true
     rm -f /run/user/*/neutrino/client.sock
 }
+"""
+
+# What every format runs before an upgrade replaces the files. The unit is
+# disabled while its file is still there.
+RETIRE_EARLIER_CLIENT = f"""# The daemon, the root helper and the polkit action of a 0.7.5 client.
+retire_earlier_client() {{
+    if [ -d /run/systemd/system ]; then
+        systemctl disable --now {PACKAGING_EARLIER_UNIT_LINUX} >/dev/null 2>&1 || true
+    fi
+    rm -f {PACKAGING_EARLIER_SOCKET_LINUX} {PACKAGING_EARLIER_POLKIT_ACTION_LINUX}
+    rm -rf {PACKAGING_EARLIER_MOUNT_HELPER_DIR_LINUX}
+}}
 """
 
 

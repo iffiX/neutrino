@@ -18,6 +18,7 @@ from shared import icons
 import build_deb
 import build_pkg
 import build_rpm
+import constants as packaging_constants
 import netbird_payload
 import payload
 
@@ -95,6 +96,7 @@ def spec():
         prefix=payload.INSTALL_PREFIX,
         desktop="neutrino_client",
         stop=payload.STOP_RESIDENTS,
+        retire=payload.RETIRE_EARLIER_CLIENT,
         **build_rpm.overlay_spec_values(),
     )
 
@@ -167,6 +169,106 @@ def test_the_deb_enables_the_daemons_and_stops_them_on_remove(deb):
     assert 'systemctl restart "$unit"' in postinst
     assert "[ -d /run/systemd/system ]" in postinst
     assert "systemctl disable --now" in on_remove
+
+
+def run_retire(tmp_path, *, has_systemd=True) -> list:
+    """Run the upgrade's retire step under a root of its own.
+
+    Args:
+        tmp_path: The directory standing in for the filesystem root, with
+            what a 0.7.5 client left laid down in it.
+        has_systemd: Whether the machine runs systemd.
+
+    Returns:
+        Each ``systemctl`` call, its arguments in one string.
+    """
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    calls = tmp_path / "calls"
+    (bin_dir / "systemctl").write_text(f'#!/bin/sh\necho "$*" >> "{calls}"\n')
+    (bin_dir / "systemctl").chmod(0o755)
+    for path in (
+        packaging_constants.PACKAGING_EARLIER_SOCKET_LINUX,
+        packaging_constants.PACKAGING_EARLIER_POLKIT_ACTION_LINUX,
+        packaging_constants.PACKAGING_EARLIER_MOUNT_HELPER_DIR_LINUX + "/mount_helper",
+        "/opt/neutrino/client/nclient",
+        "/usr/share/polkit-1/actions/other.policy",
+        "/run/neutrino/client/netbird.sock",
+    ):
+        (tmp_path / path.lstrip("/")).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path.lstrip("/")).write_text("")
+    if has_systemd:
+        (tmp_path / "run/systemd/system").mkdir(parents=True)
+    script = payload.RETIRE_EARLIER_CLIENT + "retire_earlier_client\n"
+    for root in ("/run/", "/usr/share/", "/opt/"):
+        script = script.replace(f" {root}", f" {tmp_path}{root}")
+    subprocess.run(
+        ["sh", "-ec", script], env={"PATH": f"{bin_dir}:/usr/bin:/bin"}, check=True
+    )
+    return calls.read_text().splitlines() if calls.exists() else []
+
+
+def test_the_retire_step_takes_what_a_0_7_5_client_registered(tmp_path):
+    calls = run_retire(tmp_path)
+
+    assert calls == ["disable --now neutrino_client_easytier.service"]
+    assert not (tmp_path / "run/neutrino/client/easytier.sock").exists()
+    assert not (tmp_path / "opt/neutrino/client/libexec").exists()
+    assert sorted(
+        path.name for path in (tmp_path / "usr/share/polkit-1/actions").iterdir()
+    ) == ["other.policy"]
+    assert (tmp_path / "opt/neutrino/client/nclient").is_file()
+    assert (tmp_path / "run/neutrino/client/netbird.sock").is_file()
+
+
+def test_the_retire_step_asks_systemd_only_where_it_runs(tmp_path):
+    assert run_retire(tmp_path, has_systemd=False) == []
+    assert not (tmp_path / "opt/neutrino/client/libexec").exists()
+
+
+def test_the_deb_retires_a_0_7_5_client_before_an_upgrade_unpacks(deb):
+    """The unit is disabled while its file is there, so in the preinst."""
+    preinst = deb / "DEBIAN/preinst"
+    script = preinst.read_text()
+
+    assert preinst.stat().st_mode & 0o777 == 0o755
+    assert payload.RETIRE_EARLIER_CLIENT in script
+    assert 'if [ "$1" = upgrade ]; then\n    retire_earlier_client\nfi\n' in script
+    assert "retire_earlier_client" not in (deb / "DEBIAN/postinst").read_text()
+
+
+def test_the_rpm_retires_a_0_7_5_client_before_an_upgrade_unpacks(spec):
+    before_upgrade = spec.split("%pre\n")[1].split("%post\n")[0]
+
+    assert payload.RETIRE_EARLIER_CLIENT in before_upgrade
+    assert (
+        'if [ "$1" -ge 2 ]; then\n    stop_residents\n    retire_earlier_client\nfi\n'
+        in before_upgrade
+    )
+    assert "retire_earlier_client" not in spec.split("%post\n")[1]
+
+
+def test_the_arch_install_script_retires_a_0_7_5_client_before_an_upgrade():
+    script = build_pkg.install_script()
+
+    assert payload.RETIRE_EARLIER_CLIENT in script
+    before_upgrade = script.split("pre_upgrade() {")[1].split("\n}\n")[0]
+    assert before_upgrade == "\n    stop_residents\n    retire_earlier_client"
+    assert script.count("    retire_earlier_client\n") == 1
+
+
+def test_the_new_daemon_is_enabled_and_started_after_the_files_land(deb, spec):
+    """The retire step runs before the files change and the start after."""
+    unit = CLIENT_DAEMON_SERVICE_LINUX
+    for start in (
+        (deb / "DEBIAN/postinst").read_text(),
+        spec.split("%post\n")[1].split("%preun\n")[0],
+        build_pkg.install_script().split("post_upgrade() {")[1].split("\n}\n")[0],
+    ):
+        assert f"systemctl enable {unit} " in start
+        assert f"for unit in {unit}; do" in start
+        assert 'systemctl restart "$unit"' in start
+        assert "neutrino_client_easytier" not in start
 
 
 def test_a_purge_takes_the_daemons_configuration(deb):
@@ -320,7 +422,7 @@ def test_the_rpm_registers_the_daemons_too(rpm, spec):
 
     assert (rpm / "usr/lib/systemd/system" / CLIENT_DAEMON_SERVICE_LINUX).is_file()
     assert f"/usr/lib/systemd/system/{CLIENT_DAEMON_SERVICE_LINUX}" in files
-    assert "polkit-1" not in spec
+    assert "polkit-1" not in files
     assert "systemctl enable" in after_install
     assert "    systemctl disable --now" in before_erase
     for name in payload.CONFLICTS:

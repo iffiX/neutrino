@@ -20,7 +20,8 @@ The targets:
 - ``client_windows``: the .msi installs, ``nclient --version`` answers,
   ``nclient hub list`` exits 1 with no client running, the folder is on PATH, ``packet.dll``
   lies beside EasyTier's core, the client daemon runs, answers on its
-  pipe and makes its state under ``Neutrino\\client\\state``, and removing
+  pipe and makes its state under ``Neutrino\\client\\state``, a service
+  planted under each name a 0.7.5 client registered is gone, and removing
   it takes the folder and the daemon away. Windows.
 - ``agent_macos``: the .pkg installs, its LaunchDaemon runs, ``nagent
   --version`` answers, its ``config`` is root's alone and its ``state`` open
@@ -237,12 +238,17 @@ CLIENT_WINDOWS_RELAUNCH_WAIT_S = 60
 # writes the same properties.
 CLIENT_WINDOWS_REPAIR_PROPERTIES = ("REINSTALL=ALL", "REINSTALLMODE=vomus")
 CLIENT_WINDOWS_DAEMON_SERVICE = "NeutrinoClientDaemon"
+# The services a 0.7.5 client registered, and the program the check plants
+# under each name before the install, which stops and deletes them.
+CLIENT_WINDOWS_EARLIER_SERVICES = ("NeutrinoClientEasytier", "NeutrinoClientFiles")
+CLIENT_WINDOWS_EARLIER_SERVICE_PROGRAM = str(
+    Path(os.environ.get("SystemRoot", "C:/Windows")) / "System32" / "svchost.exe"
+)
 # Every service a client package may register, stopped first by a rescue.
 CLIENT_WINDOWS_SERVICES = (
     "NeutrinoClientNetbird",
     "NeutrinoClientDaemon",
-    "NeutrinoClientFiles",
-)
+) + CLIENT_WINDOWS_EARLIER_SERVICES
 CLIENT_WINDOWS_DAEMON_PIPE = "neutrino_client_daemon"
 # What ``sc query`` exits with for a service that does not exist.
 SERVICE_DOES_NOT_EXIST = 1060
@@ -798,6 +804,7 @@ def _client_windows_install(msi: Path) -> None:
     """Install over what an earlier build is made to have left."""
     _note("install: planting what an earlier build left")
     _plant_client_windows_leftovers()
+    _plant_client_windows_earlier_services()
     CHECK_RESCUES.append(
         functools.partial(
             _remove_windows_package, msi, services=CLIENT_WINDOWS_SERVICES
@@ -834,6 +841,9 @@ def _client_windows_installed(msi: Path) -> None:
         raise SystemExit("the client daemon is not running")
     if CLIENT_WINDOWS_DAEMON_PIPE not in os.listdir("\\\\.\\pipe\\"):
         raise SystemExit("the client daemon has no pipe")
+    for name in CLIENT_WINDOWS_EARLIER_SERVICES:
+        if _service_exists(name):
+            raise SystemExit(f"the earlier service {name} outlived the install")
     if not CLIENT_WINDOWS_EASYTIER_STATE.is_dir():
         raise SystemExit(f"no EasyTier state at {CLIENT_WINDOWS_EASYTIER_STATE}")
     _note("installed: the data tree's access lists")
@@ -1015,6 +1025,26 @@ def _plant_client_windows_leftovers() -> None:
         path = CLIENT_WINDOWS_DATA / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("left by an earlier build\n", encoding="utf-8")
+
+
+def _plant_client_windows_earlier_services() -> None:
+    """Register a stopped service under each name a 0.7.5 client registered.
+
+    Raises:
+        SystemExit: When a service cannot be registered.
+    """
+    for name in CLIENT_WINDOWS_EARLIER_SERVICES:
+        _answer(
+            [
+                "sc.exe",
+                "create",
+                name,
+                "binPath=",
+                CLIENT_WINDOWS_EARLIER_SERVICE_PROGRAM,
+                "start=",
+                "demand",
+            ]
+        )
 
 
 def _check_client_windows_data() -> None:

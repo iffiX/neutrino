@@ -18,7 +18,9 @@ holds the same state and socket as one of them.
 
 The client's services last only as long as it runs, so the maintainer scripts
 ask every resident to quit before they take its files; removing the package
-keeps each person's own configuration and purging it takes it.
+keeps each person's own configuration and purging it takes it. An upgrade
+over a 0.7.5 client first takes away that client's daemon unit, root helper
+and polkit action.
 
 Needs the development headers the window's bindings compile against, a C
 compiler and patchelf for Nuitka, and `dpkg-deb` for both the build and the
@@ -97,6 +99,15 @@ Description: Neutrino Client
  Compiled with its interpreter and the window's bindings inside, so it
  installs on a machine with no Python and touches none the machine already
  has.
+"""
+
+PREINST = """#!/bin/sh
+set -e
+
+{retire}
+if [ "$1" = upgrade ]; then
+    retire_earlier_client
+fi
 """
 
 POSTINST = """#!/bin/sh
@@ -216,6 +227,11 @@ def _lay_out(tree: Path, version: str, architecture: str, maintainer: str) -> No
         maintainer=maintainer,
     )
     payload.write(tree / "DEBIAN/control", control)
+    payload.write(
+        tree / "DEBIAN/preinst",
+        PREINST.format(retire=payload.RETIRE_EARLIER_CLIENT),
+        is_executable=True,
+    )
     payload.write(
         tree / "DEBIAN/postinst",
         POSTINST.format(overlay_start=payload.OVERLAY_UNITS_START),

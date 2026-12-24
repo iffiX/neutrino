@@ -10,7 +10,8 @@ two, which keeps the client's glibc floor, and is described as a PKGBUILD.
 The same maintainer scripts too: every resident is asked to quit before its
 files are taken, removing the package keeps each person's own configuration,
 and the overlay daemons' units are registered on install and stopped on
-removal.
+removal. An upgrade over a 0.7.5 client first takes away that client's daemon
+unit, root helper and polkit action.
 
 Needs `makepkg`, which refuses to run as root, `bsdtar` and `zstd`, a C
 compiler and patchelf for Nuitka, and `dpkg` for the viewer it unpacks out of
@@ -81,6 +82,7 @@ package() {{
 """
 
 INSTALL_SCRIPT = """@STOP@
+@RETIRE@
 register_desktop() {
     if [ -d /usr/share/icons/hicolor ]; then
         gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
@@ -100,6 +102,7 @@ post_install() {
 
 pre_upgrade() {
     stop_residents
+    retire_earlier_client
 }
 
 post_upgrade() {
@@ -201,6 +204,7 @@ def install_script() -> str:
     """
     return (
         INSTALL_SCRIPT.replace("@STOP@", payload.STOP_RESIDENTS)
+        .replace("@RETIRE@", payload.RETIRE_EARLIER_CLIENT)
         .replace("@OVERLAY_START@", _indented(payload.OVERLAY_UNITS_START))
         .replace("@OVERLAY_STOP@", _indented(payload.OVERLAY_UNITS_STOP))
         .replace("@PREFIX@", str(payload.INSTALL_PREFIX))

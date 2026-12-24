@@ -403,7 +403,7 @@ def daemon(tmp_path, label) -> dict:
     return plistlib.loads(path.read_bytes())
 
 
-def test_the_easytier_job_is_the_clients_own_daemon_kept_running(tmp_path):
+def test_the_daemon_job_is_the_client_daemon_kept_running(tmp_path):
     """The daemon decides when the core runs; launchd only keeps it up."""
     job = daemon(tmp_path, "com.neutrino.client.daemon")
 
@@ -438,12 +438,22 @@ def test_the_install_scripts_unload_then_make_the_directories_and_load(tmp_path)
 
 
 def test_each_daemon_writes_into_the_clients_log_directory(tmp_path):
-    easytier = daemon(tmp_path, "com.neutrino.client.daemon")
+    client_daemon = daemon(tmp_path, "com.neutrino.client.daemon")
 
     for added in build_client_macos.ENGINE_DAEMONS:
         job = daemon(tmp_path, added["label"])
         assert job["StandardOutPath"].startswith("/Library/Logs/Neutrino/client/")
-    assert easytier["StandardOutPath"] == "/Library/Logs/Neutrino/client/easytier.log"
+    assert (
+        client_daemon["StandardOutPath"] == "/Library/Logs/Neutrino/client/daemon.log"
+    )
+
+
+def test_the_package_writes_no_launch_daemon_of_a_0_7_5_client(tmp_path):
+    build_client_macos.write_daemons(tmp_path)
+
+    written = [path.name for path in (tmp_path / "Library/LaunchDaemons").iterdir()]
+    assert "com.neutrino.client.daemon.plist" in written
+    assert "com.neutrino.client.easytier.plist" not in written
 
 
 def test_the_build_pins_what_the_other_platforms_pin():
@@ -552,12 +562,15 @@ def run_install_scripts(tmp_path, *, console_uid, quit_rc=0, pgrep_rc=1, open_rc
     marker = state / ".reopen_for"
 
     def localised(script):
-        return (
+        script = (
             script.replace(str(build_client_macos.REOPEN_MARKER), str(marker))
             .replace(str(build_client_macos.APP_PROGRAM), str(program))
             .replace(str(build_client_macos.APP_PATH), str(program.parents[2]))
             .replace(build_client_macos.CLIENT_STATE_DIR_DARWIN, str(state))
         )
+        for root in ('"/Library/', '"/var/run/'):
+            script = script.replace(root, f'"{tmp_path}{root[1:]}')
+        return script
 
     environment = {
         "PATH": f"{bin_dir}:/usr/bin:/bin",
@@ -606,6 +619,44 @@ def test_an_install_with_no_client_running_opens_nothing(tmp_path):
     assert "nclient quit" in calls
     assert not any(line.startswith("launchctl asuser") for line in calls)
     assert not is_marker_left
+
+
+def test_an_upgrade_over_a_0_7_5_client_retires_its_daemon(tmp_path):
+    """Unloaded with the others before the files change, its LaunchDaemon
+    and socket removed, and its log moved to the client daemon's."""
+    daemons = tmp_path / "Library/LaunchDaemons"
+    sockets = tmp_path / "var/run/neutrino/client"
+    logs = tmp_path / "Library/Logs/Neutrino/client"
+    for directory in (daemons, sockets, logs):
+        directory.mkdir(parents=True)
+    (daemons / "com.neutrino.client.easytier.plist").write_text("")
+    (daemons / "com.neutrino.client.netbird.plist").write_text("")
+    (sockets / "easytier.sock").write_text("")
+    (sockets / "netbird.sock").write_text("")
+    (logs / "easytier.log").write_text("earlier lines\n")
+
+    pre, post, calls, _ = run_install_scripts(tmp_path, console_uid=0)
+
+    assert (pre, post) == (0, 0)
+    unloaded = [line for line in calls if line.startswith("launchctl bootout")]
+    assert unloaded[-1] == "launchctl bootout system/com.neutrino.client.easytier"
+    assert "launchctl bootout system/com.neutrino.client.daemon" in unloaded
+    loaded = [line for line in calls if line.startswith("launchctl bootstrap")]
+    assert len(loaded) == len(unloaded) - 1
+    assert not any("com.neutrino.client.easytier" in line for line in loaded)
+    assert sorted(path.name for path in daemons.iterdir()) == [
+        "com.neutrino.client.netbird.plist"
+    ]
+    assert sorted(path.name for path in sockets.iterdir()) == ["netbird.sock"]
+    assert [path.name for path in logs.iterdir()] == ["daemon.log"]
+    assert (logs / "daemon.log").read_text() == "earlier lines\n"
+
+
+def test_an_install_over_no_0_7_5_client_moves_no_log(tmp_path):
+    pre, post, _, _ = run_install_scripts(tmp_path, console_uid=0)
+
+    assert (pre, post) == (0, 0)
+    assert not list((tmp_path / "Library/Logs/Neutrino/client").iterdir())
 
 
 @pytest.mark.parametrize("console_uid", [0, 248])

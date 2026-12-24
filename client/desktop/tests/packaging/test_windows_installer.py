@@ -3,8 +3,9 @@
 wix is not run here — it needs Windows and the .NET tool — and neither is
 the compiler, so what is asserted is the document the build writes and the
 command the compile is given: a product identity of its own, the
-overlay daemons as services, the EasyTier one the client run as its daemon, no autostart Run
-entry, the shortcut, the quit that comes before
+daemons as services, the client daemon the client run with its verb, the
+services of a 0.7.5 client stopped and deleted, no autostart Run entry, the
+shortcut, the quit that comes before
 anything ends a resident and opens no window doing it, the two questions and
 what they answer to unasked, and the bootstrapper chained only where the
 runtime's key is absent. The payload's own laying out is checked with the
@@ -20,6 +21,7 @@ from pathlib import Path
 import pytest
 
 import build_client_windows
+import constants as packaging_constants
 from shared import nuitka_build
 import netbird_payload
 import tailscale_payload
@@ -38,6 +40,8 @@ UTIL = "{http://wixtoolset.org/schemas/v4/wxs/util}"
 
 # The daemons that start with Windows; NetBird's service starts on demand.
 DAEMON_SERVICES = {"NeutrinoClientDaemon"}
+# The services a 0.7.5 client registered.
+EARLIER_SERVICES = {"NeutrinoClientEasytier", "NeutrinoClientFiles"}
 
 
 @pytest.fixture
@@ -93,8 +97,8 @@ def test_every_service_stop_is_waited_for_before_the_files_are_written(source):
         element for element in root.iter(f"{WXS}ServiceControl") if element.get("Stop")
     ]
 
-    assert {element.get("Name") for element in stops} == DAEMON_SERVICES | set(
-        netbird_payload.WINDOWS_SERVICES
+    assert {element.get("Name") for element in stops} == (
+        DAEMON_SERVICES | set(netbird_payload.WINDOWS_SERVICES) | EARLIER_SERVICES
     )
     for element in stops:
         assert element.get("Wait") == "yes", element.get("Name")
@@ -151,16 +155,53 @@ def test_tailscaled_rides_in_the_payload_with_its_state_folder(source):
     )
 
 
-def test_the_easytier_service_is_the_client_run_as_its_daemon(source):
+def test_an_upgrade_stops_and_deletes_the_services_of_a_0_7_5_client(source):
+    """Each is controlled on install from the client daemon's component and
+    registered by nothing."""
+    root = xml.etree.ElementTree.fromstring(source)
+    components = {
+        component.get("Id"): component for component in root.iter(f"{WXS}Component")
+    }
+    retired = {
+        element.get("Name"): element.attrib
+        for element in components["ClientDaemon"].iter(f"{WXS}ServiceControl")
+        if element.get("Name") != "NeutrinoClientDaemon"
+    }
+
+    assert set(packaging_constants.PACKAGING_EARLIER_SERVICES_WINDOWS) == (
+        EARLIER_SERVICES
+    )
+    assert set(retired) == EARLIER_SERVICES
+    for name, control in retired.items():
+        assert control == {
+            "Id": f"Retire{name}",
+            "Name": name,
+            "Stop": "install",
+            "Remove": "install",
+            "Wait": "yes",
+        }
+        assert name not in services(source)
+        assert len(source.split(f'Name="{name}"')) == 2
+
+
+def test_the_daemon_service_is_named_for_the_client_daemon(source):
+    daemon = services(source)["NeutrinoClientDaemon"]
+
+    assert daemon.get("DisplayName") == "Neutrino Client Daemon"
+    assert daemon.get("Description") == "The daemon of the Neutrino Client"
+    assert "EasyTier" not in daemon.get("DisplayName") + daemon.get("Description")
+
+
+def test_the_daemon_service_is_the_client_run_as_its_daemon(source):
     """The core is the daemon's child, never a service of its own."""
     root = xml.etree.ElementTree.fromstring(source)
-    easytier = services(source)["NeutrinoClientDaemon"].get("Arguments")
+    arguments = services(source)["NeutrinoClientDaemon"].get("Arguments")
     components = {
         component.get("Id"): component for component in root.iter(f"{WXS}Component")
     }
     (daemon_file,) = components["ClientDaemon"].iter(f"{WXS}File")
 
-    assert easytier == "client-daemon --service"
+    assert arguments == "client-daemon --service"
     assert (
         daemon_file.get("Source").replace("\\", "/") == "C:/build/payload/nclient.exe"
     )
@@ -188,7 +229,7 @@ def test_the_installer_registers_no_files_service(source):
     assert "tun2socks" not in source.split("<Files")[0]
 
 
-def test_the_easytier_daemon_is_restarted_after_every_failure(source):
+def test_the_client_daemon_is_restarted_after_every_failure(source):
     """As Linux's Restart=always and macOS's KeepAlive keep it up."""
     (recovery,) = services(source)["NeutrinoClientDaemon"].iter(f"{UTIL}ServiceConfig")
 
@@ -197,7 +238,7 @@ def test_the_easytier_daemon_is_restarted_after_every_failure(source):
     assert recovery.get("RestartServiceDelayInSeconds") == "10"
 
 
-def test_users_are_granted_nothing_on_easytier(source):
+def test_users_are_granted_nothing_on_the_client_daemon(source):
     """The daemon's pipe is how a person reaches EasyTier; no service right,
     no writable folder."""
     root = xml.etree.ElementTree.fromstring(source)

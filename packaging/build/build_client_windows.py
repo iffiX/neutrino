@@ -23,6 +23,8 @@ that start with Windows: NetBird's own daemon, and the client daemon,
 ``nclient.exe client-daemon --service`` as SYSTEM, which runs
 EasyTier's core as its child only while a network or a console is
 configured and tailscaled as its child only while Tailscale is in use.
+An upgrade over a 0.7.5 client stops and deletes the two services that
+client registered.
 Beside EasyTier's core and CLI ride tun2socks, wintun.dll and a stand-in
 packet.dll: the core does not start without a Packet.dll to load, Npcap's
 may not be carried, and the stand-in, built from
@@ -77,6 +79,7 @@ from shared import nuitka_build  # noqa: E402
 import netbird_payload  # noqa: E402
 import tailscale_payload  # noqa: E402
 import payload  # noqa: E402
+from constants import PACKAGING_EARLIER_SERVICES_WINDOWS  # noqa: E402
 from shared import release_sites  # noqa: E402
 from shared import wix_build  # noqa: E402
 
@@ -763,7 +766,8 @@ def main() -> int:
 
 def daemons_source(payload_dir: Path) -> str:
     """The daemons as services: the client daemon, and NetBird's with the
-    folder its state is in.
+    folder its state is in. The client daemon's component also stops and
+    deletes, on install, the services a 0.7.5 client registered.
 
     Args:
         payload_dir: The staged payload: the console client, which is the
@@ -773,19 +777,32 @@ def daemons_source(payload_dir: Path) -> str:
     Returns:
         The ``Daemons`` component group.
     """
-    easytier = wix_build.service_component(
+    client_daemon = wix_build.service_component(
         component_id="ClientDaemon",
         source=payload_dir / CLIENT_BINARY_NAME,
         service_name=CLIENT_DAEMON_SERVICE_WINDOWS,
-        display_name="Neutrino Client EasyTier",
-        description="The daemon that runs EasyTier for the Neutrino client",
+        display_name="Neutrino Client Daemon",
+        description="The daemon of the Neutrino Client",
         arguments=CLIENT_DAEMON_ARGUMENTS,
         permissions=(CLIENT_DAEMON_RECOVERY,),
+        also=tuple(
+            wix_build.element(
+                "ServiceControl",
+                {
+                    "Id": f"Retire{name}",
+                    "Name": name,
+                    "Stop": "install",
+                    "Remove": "install",
+                    "Wait": "yes",
+                },
+            )
+            for name in PACKAGING_EARLIER_SERVICES_WINDOWS
+        ),
     )
     return wix_build.element(
         "ComponentGroup",
         {"Id": "Daemons", "Directory": "INSTALLFOLDER"},
-        (easytier,)
+        (client_daemon,)
         + tuple(netbird_payload.windows_components(wix_build, payload_dir))
         + tuple(tailscale_payload.windows_components(wix_build)),
     )

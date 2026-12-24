@@ -6,6 +6,7 @@ setup`` accepts, and a directory the scripts install from.
 """
 
 import hashlib
+import inspect
 import io
 import importlib.util
 import json
@@ -1129,9 +1130,37 @@ def test_a_rescue_stops_the_clients_services_before_it_removes_the_package(
     assert commands == [
         ["sc.exe", "stop", "NeutrinoClientNetbird"],
         ["sc.exe", "stop", "NeutrinoClientDaemon"],
+        ["sc.exe", "stop", "NeutrinoClientEasytier"],
         ["sc.exe", "stop", "NeutrinoClientFiles"],
         ["msiexec", "/x", str(tmp_path / "client.msi")],
     ]
+
+
+def test_the_check_plants_a_stopped_service_under_each_earlier_name(check, monkeypatch):
+    commands = []
+    monkeypatch.setattr(check, "_answer", commands.append)
+
+    check._plant_client_windows_earlier_services()
+
+    program = check.CLIENT_WINDOWS_EARLIER_SERVICE_PROGRAM
+    assert commands == [
+        ["sc.exe", "create", name, "binPath=", program, "start=", "demand"]
+        for name in ("NeutrinoClientEasytier", "NeutrinoClientFiles")
+    ]
+    assert program.replace("\\", "/").endswith("System32/svchost.exe")
+
+
+def test_an_earlier_service_left_after_the_install_fails_the_check(check):
+    """The installed phase asks for each earlier name after the pipe."""
+    source = inspect.getsource(check._client_windows_installed)
+    after_pipe = source.split("the client daemon has no pipe")[1]
+
+    assert "for name in CLIENT_WINDOWS_EARLIER_SERVICES:" in after_pipe
+    assert "if _service_exists(name):" in after_pipe
+    install = inspect.getsource(check._client_windows_install)
+    assert install.index("_plant_client_windows_earlier_services()") < (
+        install.index("_msiexec(")
+    )
 
 
 def test_a_check_with_no_rescue_is_not_ended_by_the_network(
