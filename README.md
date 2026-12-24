@@ -255,7 +255,6 @@ API 密钥或者订阅账号在中枢上添加一次，每台电脑上的 AI 工
 
 - [Xray-core](https://github.com/XTLS/Xray-core)：网络内核
 - [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)：AI 网关
-- [cpa-usage-keeper](https://github.com/Willxup/cpa-usage-keeper)：网关的用量记录
 - [NetBird](https://github.com/netbirdio/netbird)：带管理面的虚拟网
 - [EasyTier](https://github.com/EasyTier/EasyTier)：去中心化的虚拟网
 - [Tailscale](https://github.com/tailscale/tailscale)：带协调服务器的虚拟网

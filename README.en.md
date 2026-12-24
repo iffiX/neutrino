@@ -255,7 +255,6 @@ Neutrino Hub ships with:
 
 - [Xray-core](https://github.com/XTLS/Xray-core): the network core
 - [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI): the AI gateway
-- [cpa-usage-keeper](https://github.com/Willxup/cpa-usage-keeper): the gateway's usage records
 - [NetBird](https://github.com/netbirdio/netbird): a virtual network with a management plane
 - [EasyTier](https://github.com/EasyTier/EasyTier): a decentralised virtual network
 - [Tailscale](https://github.com/tailscale/tailscale): a virtual network with a coordination server
