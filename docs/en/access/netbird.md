@@ -12,7 +12,7 @@ NetBird is a virtual network service: the hub and your devices join one NetBird 
 | ------------------ | ------------------------------------------------ |
 | Users              | Up to 5                                          |
 | Devices            | Up to 100                                        |
-| Reading date       | 2026-10-30; the NetBird website is authoritative |
+| Reading date       | 2026-12-24; the NetBird website is authoritative |
 
 Before you start, [join the device to the hub](/en/access/join) and turn on its **Virtual network** permission, as [Clients](/en/hub/clients) describes. The following steps also use a netbird.io account and a setup key.
 

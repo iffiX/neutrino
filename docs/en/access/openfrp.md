@@ -12,7 +12,7 @@ OpenFrp is a tunnel service run by a third party: the hub runs frpc against an O
 | ------------------ | ------------------------------------------------ |
 | Bandwidth          | 12 Mbps                                          |
 | Free servers       | Often overloaded at peak hours                   |
-| Reading date       | 2026-10-30; the OpenFrp website is authoritative |
+| Reading date       | 2026-12-24; the OpenFrp website is authoritative |
 
 ## Register an account
 

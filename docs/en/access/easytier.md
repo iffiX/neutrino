@@ -13,7 +13,7 @@ EasyTier is software that connects your devices in a virtual network. The hub an
 | Features           | All features                                      |
 | Official console   | Unlimited P2P, 1 GB of relay traffic per month    |
 | Devices            | Up to 20                                          |
-| Reading date       | 2026-10-30; the EasyTier website is authoritative |
+| Reading date       | 2026-12-24; the EasyTier website is authoritative |
 
 EasyTier runs in one of these modes:
 

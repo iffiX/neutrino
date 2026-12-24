@@ -91,6 +91,6 @@ Free accounts have these limits:
 | OpenFrp                                    | 12 Mbps                                                          | See the official website                | Real-person verification; free servers are often overloaded at peak hours |
 | ChmlFrp                                    | 8 Mbps on nodes in China, 32 Mbps on nodes outside               | 4 tunnels                               | Real-name verification                                                    |
 | [Cloudflare Tunnel](/en/access/cloudflare) | See the official website                                         | See the official website                | Needs a domain on Cloudflare                                              |
-| Reading date                               | 2026-12-24, EasyTier 2026-10-30                                  | Each service's website is authoritative |                                                                           |
+| Reading date                               | 2026-12-24                                                       | Each service's website is authoritative |                                                                           |
 
 The hub uses one tunnel. The service you use sets your quota. In Tailscale, the hub and each client count as one tagged device. To send links to visitors outside without a public address or a VPS, turn on at least one of SakuraFrp, OpenFrp and ChmlFrp.

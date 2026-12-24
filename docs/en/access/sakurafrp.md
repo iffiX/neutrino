@@ -13,7 +13,7 @@ SakuraFrp is a third-party tunnel service. The hub runs frpc, which connects to 
 | Tunnels            | 2, of which the hub uses 1                         |
 | Bandwidth          | 10 Mibps                                           |
 | Traffic            | 5 GiB per month                                    |
-| Reading date       | 2026-10-30; the SakuraFrp website is authoritative |
+| Reading date       | 2026-12-24; the SakuraFrp website is authoritative |
 
 ## Register an account
 

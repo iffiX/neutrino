@@ -91,6 +91,6 @@ iPhone 的 App 没有虚拟网那一行。如果你使用 NetBird、EasyTier 或
 | OpenFrp                                 | 12 Mbps                                     | 以官网为准                            | 要实人验证，免费服务器高峰期常超载 |
 | ChmlFrp                                 | 国内节点 8 Mbps，境外节点 32 Mbps           | 4 条隧道                              | 要实名认证                         |
 | [Cloudflare Tunnel](/access/cloudflare) | 以官网为准                                  | 以官网为准                            | 要一个托管在 Cloudflare 的域名     |
-| 读取日期                                | 2026-12-24，EasyTier 2026-10-30             | 以各服务的官网为准                    |                                    |
+| 读取日期                                | 2026-12-24                                  | 以各服务的官网为准                    |                                    |
 
 中枢只使用一条隧道。你使用哪种服务，就受这种服务的额度限制。中枢和每个客户端在 Tailscale 里都是一台带标签的设备。如果你要把链接发给外部网络的访客，又没有公网地址和 VPS，至少要开启 SakuraFrp、OpenFrp 或 ChmlFrp 中的一种。
