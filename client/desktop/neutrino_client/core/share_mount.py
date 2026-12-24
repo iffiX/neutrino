@@ -62,11 +62,13 @@ CIFS_HELPER_ENVIRONMENT = {"PATH": CIFS_HELPER_PATH, "LC_ALL": "C"}
 MOUNT_FIXED_OPTIONS = ("nosuid", "nodev")
 PORT_MIN = 1
 PORT_MAX = 65535
-# What a share's name may be: no path separator, no control character.
-SHARE_NAME_PATTERN = re.compile(r"[^\x00-\x1f\x7f/\\]{1,255}")
-# What a user name may be: no control character, and none of the two
-# characters ``mount.cifs`` reads as the start of an option or a password.
-USER_PATTERN = re.compile(r"[^\x00-\x1f\x7f,%]{1,255}")
+# What a share's name may be: no path separator, no control character, and
+# no comma, which ``mount.cifs`` reads as the start of an option.
+SHARE_NAME_PATTERN = re.compile(r"[^\x00-\x1f\x7f/\\,]{1,255}")
+# What a user name may be: no control character, and none of the three
+# characters ``mount.cifs`` reads as the start of an option, a password or
+# a value in its credentials file.
+USER_PATTERN = re.compile(r"[^\x00-\x1f\x7f,%=]{1,255}")
 # What a password may be: one line.
 PASSWORD_PATTERN = re.compile(r"[^\x00\r\n]{0,1024}")
 # What ``mount.cifs`` prints for a failure: ``mount error(13): Permission
