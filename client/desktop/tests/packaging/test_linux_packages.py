@@ -672,5 +672,22 @@ def test_the_arch_install_script_runs_in_a_plain_shell(tmp_path):
     subprocess.run(["sh", "-n", str(script)], check=True)
 
 
+def test_every_deb_script_and_rpm_scriptlet_runs_in_a_plain_shell(deb, spec, tmp_path):
+    scripts = {
+        name: (deb / "DEBIAN" / name).read_text()
+        for name in ("preinst", "postinst", "prerm", "postrm")
+    }
+    sections = ("%pre\n", "%post\n", "%preun\n", "%postun\n")
+    for section, following in zip(sections, sections[1:] + ("",)):
+        body = spec.split(section, 1)[1]
+        scripts[section.strip()] = body.split(following, 1)[0] if following else body
+
+    for name, text in scripts.items():
+        script = tmp_path / "script"
+        script.write_text(text.replace("%%", "%"))
+        checked = subprocess.run(["sh", "-n", str(script)], capture_output=True)
+        assert checked.returncode == 0, (name, checked.stderr)
+
+
 def test_the_rpm_build_allows_the_viewers_upstream_runpath_and_nothing_else():
     assert build_rpm.RPMBUILD_ENVIRONMENT == {"QA_RPATHS": "0x0002"}
