@@ -36,10 +36,8 @@ AGENT_UPGRADE_CODE = "9F4E4A1C-9C0B-4C0E-9E2E-6C5A2C7C1E33"
 WXS = "{http://wixtoolset.org/schemas/v4/wxs}"
 UTIL = "{http://wixtoolset.org/schemas/v4/wxs/util}"
 
-# The services the installer registers: the EasyTier, files and NetBird
-# daemons.
 # The daemons that start with Windows; NetBird's service starts on demand.
-DAEMON_SERVICES = {"NeutrinoClientDaemon", "NeutrinoClientFiles"}
+DAEMON_SERVICES = {"NeutrinoClientDaemon"}
 
 
 @pytest.fixture
@@ -171,27 +169,23 @@ def test_the_easytier_service_is_the_client_run_as_its_daemon(source):
     assert "--config-dir" not in source
 
 
-def test_the_files_service_is_the_client_run_as_its_files_daemon(source):
-    """The same nclient.exe as the client daemon, so the same component."""
+def test_the_installer_registers_no_files_service(source):
+    """The files adapter is the client daemon's, so nclient.exe is one
+    service and tun2socks rides in the payload."""
     root = xml.etree.ElementTree.fromstring(source)
     components = {
         component.get("Id"): component for component in root.iter(f"{WXS}Component")
     }
-    files = services(source)["NeutrinoClientFiles"]
 
-    assert files.get("Arguments") == "files-daemon --service"
-    assert files.get("Account") == "LocalSystem"
+    assert "NeutrinoClientFiles" not in services(source)
+    assert "files-daemon" not in source
     installs = [
         element.get("Name")
         for element in components["ClientDaemon"].iter(f"{WXS}ServiceInstall")
     ]
-    assert installs == ["NeutrinoClientDaemon", "NeutrinoClientFiles"]
+    assert installs == ["NeutrinoClientDaemon"]
     assert len(list(components["ClientDaemon"].iter(f"{WXS}File"))) == 1
     assert "tun2socks" not in source.split("<Files")[0]
-    (recovery,) = files.iter(f"{UTIL}ServiceConfig")
-    assert recovery.get("FirstFailureActionType") == "restart"
-    children = list(files.iter())[1:]
-    assert [child.tag for child in children] == [f"{UTIL}ServiceConfig"]
 
 
 def test_the_easytier_daemon_is_restarted_after_every_failure(source):

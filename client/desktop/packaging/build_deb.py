@@ -3,9 +3,8 @@
     python3 client/desktop/packaging/build_deb.py --output-dir dist/ --architecture amd64
 
 The package carries the client compiled under /opt/neutrino/client, the
-window's bindings inside it, the mount helper compiled under its libexec at
-the path polkit pins, and the binaries the client drives, so it names no
-Python at all.
+window's bindings inside it, and the binaries the client drives, so it names
+no Python at all.
 That fixes it to one architecture and one glibc: build it in a container of
 the machine it is for, the way the hub's package is built.
 
@@ -42,27 +41,23 @@ from shared import deb_build  # noqa: E402
 from shared import edition_build  # noqa: E402
 from gui_assets import stage_launcher_icons  # noqa: E402
 
-# The helper's path and the desktop name are the client's own, named here so
-# the package and the runtime cannot drift.
-from neutrino_client.constants import (  # noqa: E402
-    CLIENT_DESKTOP_NAME,
-    CLIENT_MOUNT_HELPER_PATH,
-    CLIENT_MOUNT_POLKIT_ACTION,
-)
+# The desktop name is the client's own, named here so the package and the
+# runtime cannot drift.
+from neutrino_client.constants import CLIENT_DESKTOP_NAME  # noqa: E402
 
 CLIENT_ROOT = payload.CLIENT_ROOT
 PACKAGE_NAME = payload.PACKAGE_NAME
 
 # Everything a feature of the client runs on: the C stack the window's
-# bindings load, the authorization and the tool a mount goes through, the
-# tray indicator, and what the RustDesk viewer the package carries loads
-# (upstream's own list, with the alternatives Debian's t64 transition split
-# names over). All of it is depended on, so a package that installed is a
-# client whose every feature works; `apt install ./<file>.deb` brings the
-# list in, and `dpkg -i` stops and names what is missing. The mount goes
-# through `pkexec`, its own package since Debian 12 and Ubuntu 22.04, where
-# `polkitd` carries none; `policykit-1` carries it on older releases, and
-# both bring `polkitd`.
+# bindings load, the authorization an update goes through, the tool a mount
+# goes through, the tray indicator, and what the RustDesk viewer the package
+# carries loads (upstream's own list, with the alternatives Debian's t64
+# transition split names over). All of it is depended on, so a package that
+# installed is a client whose every feature works; `apt install
+# ./<file>.deb` brings the list in, and `dpkg -i` stops and names what is
+# missing. The update goes through `pkexec`, its own package since Debian 12
+# and Ubuntu 22.04, where `polkitd` carries none; `policykit-1` carries it on
+# older releases, and both bring `polkitd`.
 RUNTIME_DEPENDENCIES = (
     "gir1.2-webkit2-4.1 | gir1.2-webkit2-4.0",
     "libwebkit2gtk-4.1-0 | libwebkit2gtk-4.0-37",
@@ -202,21 +197,12 @@ def _lay_out(tree: Path, version: str, architecture: str, maintainer: str) -> No
         maintainer: The Maintainer field's value.
     """
     compiled = payload.compile_linux(tree.parent / "build", architecture, version)
-    payload.lay_out_compiled(tree, compiled, Path(CLIENT_MOUNT_HELPER_PATH))
+    payload.lay_out_compiled(tree, compiled)
     bundled.stage_linux_binaries(tree, architecture)
     payload.stage_linux_overlay(tree)
     payload.stage_licenses(tree)
     payload.require_glibc_floor(tree)
     _lay_out_desktop(tree)
-
-    payload.write(
-        tree / f"usr/share/polkit-1/actions/{CLIENT_MOUNT_POLKIT_ACTION}.policy",
-        (
-            CLIENT_ROOT
-            / "neutrino_client/data/polkit"
-            / f"{CLIENT_MOUNT_POLKIT_ACTION}.policy"
-        ).read_text(encoding="utf-8"),
-    )
 
     control = CONTROL.format(
         name=PACKAGE_NAME,

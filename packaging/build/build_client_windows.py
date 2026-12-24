@@ -19,14 +19,11 @@ build machine's Python is pinned to a minor here and checked.
 
 The client is a person's application, not a service and not an autostart: it
 runs when the person opens it. The overlay daemons it carries are services
-that start with Windows: NetBird's own daemon, the client daemon,
+that start with Windows: NetBird's own daemon, and the client daemon,
 ``nclient.exe client-daemon --service`` as SYSTEM, which runs
 EasyTier's core as its child only while a network or a console is
-configured and tailscaled as its child only while Tailscale is in use, and
-the files daemon, ``nclient.exe files-daemon --service`` as
-SYSTEM, which runs tun2socks on the files adapter only while a resident
-asks for it. Beside EasyTier's core and CLI ride tun2socks, wintun.dll and a
-stand-in
+configured and tailscaled as its child only while Tailscale is in use.
+Beside EasyTier's core and CLI ride tun2socks, wintun.dll and a stand-in
 packet.dll: the core does not start without a Packet.dll to load, Npcap's
 may not be carried, and the stand-in, built from
 ``client/desktop/packaging/packet_stub.c`` with MSVC before this script
@@ -83,13 +80,11 @@ import payload  # noqa: E402
 from shared import release_sites  # noqa: E402
 from shared import wix_build  # noqa: E402
 
-# The service names and the portal are the client's own, named here so the
+# The service name and the verb are the client's own, named here so the
 # installer and the runtime cannot drift.
 from neutrino_client.constants import (  # noqa: E402
     CLIENT_DAEMON_VERB,
     CLIENT_DAEMON_SERVICE_WINDOWS,
-    CLIENT_FILES_DAEMON_VERB,
-    CLIENT_FILES_SERVICE_WINDOWS,
 )
 
 CLIENT_ROOT = payload.CLIENT_ROOT
@@ -314,10 +309,8 @@ PACKET_DLL_NAME = "packet.dll"
 # The client daemon is the console program run with its verb, and makes its
 # own state directory under ProgramData.
 CLIENT_DAEMON_ARGUMENTS = f"{CLIENT_DAEMON_VERB} --service"
-# The files daemon is the same console program run with its own verb.
-FILES_DAEMON_ARGUMENTS = f"{CLIENT_FILES_DAEMON_VERB} --service"
-# What the service control manager does when either daemon of the client
-# ends without being stopped: start it again, as the agent's service does.
+# What the service control manager does when the client daemon ends without
+# being stopped: start it again, as the agent's service does.
 CLIENT_DAEMON_RECOVERY = (
     '<util:ServiceConfig FirstFailureActionType="restart" '
     'SecondFailureActionType="restart" ThirdFailureActionType="restart" '
@@ -769,13 +762,13 @@ def main() -> int:
 
 
 def daemons_source(payload_dir: Path) -> str:
-    """The overlay daemons and the files daemon as services: the client
-    and files daemons, and NetBird's with the folder its state is in.
+    """The daemons as services: the client daemon, and NetBird's with the
+    folder its state is in.
 
     Args:
         payload_dir: The staged payload: the console client, which is the
-            client daemon and the files daemon, is at its top, and
-            NetBird's binary where its staging put it.
+            client daemon, is at its top, and NetBird's binary where its
+            staging put it.
 
     Returns:
         The ``Daemons`` component group.
@@ -788,14 +781,6 @@ def daemons_source(payload_dir: Path) -> str:
         description="The daemon that runs EasyTier for the Neutrino client",
         arguments=CLIENT_DAEMON_ARGUMENTS,
         permissions=(CLIENT_DAEMON_RECOVERY,),
-        also=wix_build.service_entries(
-            entry_id="FilesDaemon",
-            service_name=CLIENT_FILES_SERVICE_WINDOWS,
-            display_name="Neutrino Client Files",
-            description="The daemon that runs the files adapter for the Neutrino client",
-            arguments=FILES_DAEMON_ARGUMENTS,
-            permissions=(CLIENT_DAEMON_RECOVERY,),
-        ),
     )
     return wix_build.element(
         "ComponentGroup",

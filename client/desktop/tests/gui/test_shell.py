@@ -679,22 +679,6 @@ def test_the_name_the_window_wears_is_the_one_the_packages_install():
     assert "Exec=nclient gui\n" in launcher.read_text(encoding="utf-8")
 
 
-def test_the_polkit_policy_names_the_helper_and_the_active_seat():
-    policy = (
-        CLIENT_ROOT / "neutrino_client/data/polkit/com.neutrino.client.mount.policy"
-    )
-    text = policy.read_text(encoding="utf-8")
-
-    assert '<action id="com.neutrino.client.mount">' in text
-    assert "<allow_any>no</allow_any>" in text
-    assert "<allow_inactive>no</allow_inactive>" in text
-    assert "<allow_active>yes</allow_active>" in text
-    assert (
-        'key="org.freedesktop.policykit.exec.path">'
-        "/opt/neutrino/client/libexec/mount_helper<"
-    ) in text
-
-
 def test_the_windows_window_pushes_state_into_the_page(monkeypatch):
     fake = windows_toolkit(monkeypatch)
     pushers = []

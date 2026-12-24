@@ -65,11 +65,8 @@ GLIBC_VERSION = re.compile(r"GLIBC_(\d+)\.(\d+)")
 # three.
 INSTALL_PREFIX = Path("/opt/neutrino/client")
 
-# What the compiled client and the root helper are called. The helper's
-# directory holds the path polkit pins, so the binary sits at its path and
-# its libraries beside it rather than behind a link pkexec would resolve.
+# What the compiled client is called.
 CLIENT_BINARY_NAME = "nclient"
-MOUNT_HELPER_BINARY_NAME = "mount_helper"
 
 # The overlay daemons' units the tree holds, where systemd reads a package's
 # own, and the directory their state lives under. The EasyTier one runs the
@@ -658,14 +655,13 @@ def _glibc_needed(path: Path) -> tuple:
 
 
 def compile_linux(build: Path, architecture: str, package_version: str) -> dict:
-    """Compile the client and the root helper for a Linux package.
+    """Compile the client for a Linux package.
 
     The pinned interpreter is unpacked into the build directory, the window's
     bindings are built into it, the compiler is installed beside them, and
-    two standalone programs come out: the client with the bindings inside it
-    and the introspection library beside them, and the mount helper, which
-    is standard library alone and small. The client daemon is the client
-    itself, run as ``nclient client-daemon``.
+    one standalone program comes out: the client with the bindings inside it
+    and the introspection library beside them. The client daemon is the
+    client itself, run as ``nclient client-daemon``.
 
     Args:
         build: The directory to work under.
@@ -673,13 +669,13 @@ def compile_linux(build: Path, architecture: str, package_version: str) -> dict:
         package_version: The version stamped into the client tree.
 
     Returns:
-        ``{"client": dir, "helper": dir, "package": dir}``: the two
-        standalone directories, each holding its binary and what it loads,
-        and the staged package whose ``data`` the client reads at runtime.
+        ``{"client": dir, "package": dir}``: the standalone directory,
+        holding the binary and what it loads, and the staged package whose
+        ``data`` the client reads at runtime.
 
     Raises:
         SystemExit: When a download is not what was pinned, the container
-            lacks what the bindings need, or a compile writes no binary.
+            lacks what the bindings need, or the compile writes no binary.
     """
     python_dir = build / "python"
     stage_linux_interpreter(python_dir, architecture)
@@ -704,25 +700,15 @@ def compile_linux(build: Path, architecture: str, package_version: str) -> dict:
         is_output_captured=True,
     )
     stage_linux_introspection_library(client)
-    helper = nuitka_build.compile_standalone(
-        python,
-        package / "cli" / "mount_helper.py",
-        build / "helper",
-        MOUNT_HELPER_BINARY_NAME,
-        source_root=tree,
-        is_output_captured=True,
-    )
-    return {"client": client, "helper": helper, "package": package}
+    return {"client": client, "package": package}
 
 
-def lay_out_compiled(tree: Path, compiled: dict, helper_path: Path) -> None:
-    """Put the compiled programs where the package installs them.
+def lay_out_compiled(tree: Path, compiled: dict) -> None:
+    """Put the compiled client where the package installs it.
 
     Args:
         tree: The package tree being staged.
         compiled: What :func:`compile_linux` returned.
-        helper_path: The absolute path polkit pins the mount helper at; its
-            directory takes the helper's whole standalone directory.
     """
     prefix = tree / str(INSTALL_PREFIX).lstrip("/")
     shutil.copytree(compiled["client"], prefix, dirs_exist_ok=True)
@@ -731,8 +717,6 @@ def lay_out_compiled(tree: Path, compiled: dict, helper_path: Path) -> None:
     shutil.copytree(
         compiled["package"] / "data", prefix / compiled["package"].name / "data"
     )
-    helper_dir = tree / str(helper_path.parent).lstrip("/")
-    shutil.copytree(compiled["helper"], helper_dir, dirs_exist_ok=True)
     launcher = tree / "usr/bin" / CLIENT_BINARY_NAME
     launcher.parent.mkdir(parents=True, exist_ok=True)
     launcher.symlink_to(INSTALL_PREFIX / CLIENT_BINARY_NAME)

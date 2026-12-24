@@ -202,13 +202,13 @@ def test_the_staged_tree_carries_an_icon_windows_can_load(tmp_path):
     assert icon.read_bytes()[:4] == b"\x00\x00\x01\x00"
 
 
-def test_the_staged_tree_carries_the_desktop_entries_and_the_policy(tmp_path):
+def test_the_staged_tree_carries_the_desktop_entries_and_no_polkit_action(tmp_path):
     staged = payload.stage_client_tree(tmp_path / "site-packages", "9.9.9")
 
     desktop = staged / "data" / "desktop"
     assert (desktop / "neutrino_client.desktop").is_file()
     assert not (desktop / "neutrino_client_autostart.desktop").exists()
-    assert (staged / "data" / "polkit" / "com.neutrino.client.mount.policy").is_file()
+    assert not (staged / "data" / "polkit").exists()
 
 
 def test_the_staged_tree_takes_the_builds_own_umask_off(tmp_path):
@@ -225,11 +225,11 @@ def test_no_bytecode_of_the_build_machines_own_is_carried(tmp_path):
     assert list(staged.rglob("*.pyc")) == []
 
 
-def test_the_compile_is_two_standalone_programs_against_the_pinned_interpreter(
+def test_the_compile_is_one_standalone_program_against_the_pinned_interpreter(
     tmp_path, monkeypatch
 ):
-    """The client with the window's bindings inside it, and the helper on
-    its own; both from the staged tree, both against the build's Python."""
+    """The client with the window's bindings inside it, from the staged tree
+    and against the build's Python, and no root helper beside it."""
     commands = []
     python = tmp_path / "build" / "python" / "bin" / "python3"
 
@@ -278,19 +278,16 @@ def test_the_compile_is_two_standalone_programs_against_the_pinned_interpreter(
             "nuitka==4.2.1",
         ],
     )
-    assert len(commands) == 3
-    client, helper = commands[1], commands[2]
+    assert len(commands) == 2
+    client = commands[1]
     assert client[1][:4] == [str(python), "-m", "nuitka", "--standalone"]
     assert "--include-package=neutrino_client" in client[1]
     assert "--include-module=gi" in client[1]
     assert client[1][-1].endswith("neutrino_client/cli/entry.py")
     assert client[2]["PYTHONPATH"] == str(tmp_path / "build" / "tree")
-    assert "--include-package=neutrino_client" not in helper[1]
-    assert helper[1][-1].endswith("neutrino_client/cli/mount_helper.py")
-    assert set(compiled) == {"client", "helper", "package"}
+    assert set(compiled) == {"client", "package"}
     assert (compiled["client"] / "nclient").is_file()
     assert (compiled["client"] / "libgirepository-1.0.so.1").is_file()
-    assert (compiled["helper"] / "mount_helper").is_file()
     assert (compiled["package"] / "data" / "gui" / "index.html").is_file()
 
 
@@ -319,32 +316,22 @@ def test_a_compile_that_writes_no_binary_is_refused(tmp_path, monkeypatch):
     assert "nclient" in str(refused.value)
 
 
-def test_the_compiled_programs_land_where_the_package_installs_them(tmp_path):
+def test_the_compiled_client_lands_where_the_package_installs_it(tmp_path):
     """The client under the prefix with its data beside where a compiled
-    module's __file__ points, a link on the path, and the helper's whole
-    directory at the path polkit pins."""
+    module's __file__ points, a link on the path, and no root helper."""
     client = tmp_path / "client.dist"
     (client / "gi").mkdir(parents=True)
     (client / "nclient").write_text("")
-    helper = tmp_path / "helper.dist"
-    helper.mkdir()
-    (helper / "mount_helper").write_text("")
-    (helper / "libpython3.13.so.1.0").write_text("")
     package = payload.stage_client_tree(tmp_path / "tree", "9.9.9")
     tree = tmp_path / "pkg"
 
-    payload.lay_out_compiled(
-        tree,
-        {"client": client, "helper": helper, "package": package},
-        pathlib.Path("/opt/neutrino/client/libexec/mount_helper"),
-    )
+    payload.lay_out_compiled(tree, {"client": client, "package": package})
 
     prefix = tree / "opt" / "neutrino" / "client"
     assert (prefix / "nclient").is_file()
     assert (prefix / "gi").is_dir()
     assert (prefix / "neutrino_client" / "data" / "gui" / "index.html").is_file()
-    assert (tree / "opt/neutrino/client/libexec/mount_helper").is_file()
-    assert (prefix / "libexec" / "libpython3.13.so.1.0").is_file()
+    assert not (prefix / "libexec").exists()
     launcher = tree / "usr/bin/nclient"
     assert launcher.is_symlink()
     assert pathlib.Path(launcher.readlink()) == pathlib.Path(

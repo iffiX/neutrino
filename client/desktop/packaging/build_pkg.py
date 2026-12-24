@@ -3,10 +3,9 @@
     python3 client/desktop/packaging/build_pkg.py --output-dir dist/ --architecture x86_64
 
 The same payload the .deb and the .rpm carry: the client compiled under
-/opt/neutrino/client with the window's bindings inside it, the mount helper
-compiled under its libexec at the path polkit pins, and the binaries the client
-drives. It comes out of the same Debian 12 container as the other two, which
-keeps the client's glibc floor, and is described as a PKGBUILD.
+/opt/neutrino/client with the window's bindings inside it, and the binaries
+the client drives. It comes out of the same Debian 12 container as the other
+two, which keeps the client's glibc floor, and is described as a PKGBUILD.
 
 The same maintainer scripts too: every resident is asked to quit before its
 files are taken, removing the package keeps each person's own configuration,
@@ -35,11 +34,7 @@ from gui_assets import stage_launcher_icons  # noqa: E402
 from shared import arch_build  # noqa: E402
 from shared import edition_build  # noqa: E402
 
-from neutrino_client.constants import (  # noqa: E402
-    CLIENT_DESKTOP_NAME,
-    CLIENT_MOUNT_HELPER_PATH,
-    CLIENT_MOUNT_POLKIT_ACTION,
-)
+from neutrino_client.constants import CLIENT_DESKTOP_NAME  # noqa: E402
 
 CLIENT_ROOT = payload.CLIENT_ROOT
 PACKAGE_NAME = payload.PACKAGE_NAME
@@ -221,21 +216,12 @@ def _lay_out(staged: Path, version: str, architecture: str) -> None:
         architecture: The Arch architecture name.
     """
     compiled = payload.compile_linux(staged.parent / "build", architecture, version)
-    payload.lay_out_compiled(staged, compiled, Path(CLIENT_MOUNT_HELPER_PATH))
+    payload.lay_out_compiled(staged, compiled)
     bundled.stage_linux_binaries(staged, architecture)
     payload.stage_linux_overlay(staged)
     payload.stage_licenses(staged)
     payload.require_glibc_floor(staged)
     _lay_out_desktop(staged)
-
-    payload.write(
-        staged / f"usr/share/polkit-1/actions/{CLIENT_MOUNT_POLKIT_ACTION}.policy",
-        (
-            CLIENT_ROOT
-            / "neutrino_client/data/polkit"
-            / f"{CLIENT_MOUNT_POLKIT_ACTION}.policy"
-        ).read_text(encoding="utf-8"),
-    )
 
 
 def _lay_out_desktop(staged: Path) -> None:

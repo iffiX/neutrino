@@ -2,8 +2,8 @@
 
 Compiling the client and fetching a viewer need a build container; what they
 produce is stood in for here, so what is asserted is the shape around them —
-where the compiled client and the helper go, what the desktop gets, the
-policy that gates the helper, the overlay daemons' units and what the
+where the compiled client goes, what the desktop gets, the absence of a root
+helper and of a polkit action, the overlay daemons' units and what the
 maintainer scripts do with them, what the scripts do to a running resident
 and to a person's own configuration, and what the package still asks the
 machine for.
@@ -25,7 +25,6 @@ from neutrino_client.constants import (
     CLIENT_DAEMON_VERB,
     CLIENT_DAEMON_SERVICE_LINUX,
     CLIENT_INSTALL_PREFIX_LINUX,
-    CLIENT_MOUNT_POLKIT_ACTION,
     CLIENT_TRAY_FACES,
 )
 from neutrino_client.platforms.linux import CONFIG_DIR_NAME
@@ -50,14 +49,10 @@ def carried(monkeypatch, tmp_path):
         (client / "gi").mkdir(parents=True, exist_ok=True)
         (client / "nclient").write_text("")
         (client / "libpython3.13.so.1.0").write_text("")
-        helper = tmp_path / "compiled" / "mount_helper.dist"
-        helper.mkdir(parents=True, exist_ok=True)
-        (helper / "mount_helper").write_text("")
-        (helper / "libpython3.13.so.1.0").write_text("")
         package = payload.stage_client_tree(
             tmp_path / "compiled" / "tree", package_version
         )
-        return {"client": client, "helper": helper, "package": package}
+        return {"client": client, "package": package}
 
     def stage_binaries(tree, architecture):
         prefix = tree / str(payload.INSTALL_PREFIX).lstrip("/")
@@ -98,7 +93,6 @@ def spec():
         staged="/staged",
         prefix=payload.INSTALL_PREFIX,
         desktop="neutrino_client",
-        action="com.neutrino.client.mount",
         stop=payload.STOP_RESIDENTS,
         **build_rpm.overlay_spec_values(),
     )
@@ -181,14 +175,10 @@ def test_a_purge_takes_the_daemons_configuration(deb):
     assert "rm -rf /var/lib/neutrino/client" in on_purge
 
 
-def test_the_deb_carries_no_overlay_helper_and_no_overlay_action(deb):
-    """EasyTier is asked of its daemon; nothing about it asks for root."""
-    actions = sorted(
-        path.name for path in (deb / "usr/share/polkit-1/actions").iterdir()
-    )
-
-    assert actions == ["com.neutrino.client.mount.policy"]
-    assert not (deb / "opt/neutrino/client/libexec/overlay_helper").exists()
+def test_the_deb_carries_no_root_helper_and_no_polkit_action(deb):
+    """A mount and EasyTier are asked of the client daemon."""
+    assert not (deb / "usr/share/polkit-1").exists()
+    assert not (deb / "opt/neutrino/client/libexec").exists()
 
 
 def test_the_deb_lays_down_the_launcher_and_no_autostart(deb):
@@ -218,18 +208,6 @@ def test_the_deb_carries_each_tray_face_under_the_name_the_tray_shows(deb):
 
 def test_the_rpm_spec_lists_the_tray_faces(spec):
     assert "/usr/share/icons/hicolor/*/apps/neutrino_client_*.png\n" in spec
-
-
-def test_the_deb_lays_down_the_mount_helper_and_the_policy_that_gates_it(deb):
-    helper = deb / "opt/neutrino/client/libexec/mount_helper"
-    policy = deb / "usr/share/polkit-1/actions/com.neutrino.client.mount.policy"
-
-    # The binary itself at the path the policy pins, its libraries beside
-    # it: pkexec resolves links, so a link would not match the annotation.
-    assert helper.is_file() and not helper.is_symlink()
-    assert (helper.parent / "libpython3.13.so.1.0").is_file()
-    assert '<action id="com.neutrino.client.mount">' in policy.read_text()
-    assert "/opt/neutrino/client/libexec/mount_helper" in policy.read_text()
 
 
 def test_the_deb_carries_the_binaries_the_client_drives(deb):
@@ -329,10 +307,8 @@ def test_the_rpm_lays_the_same_payload_under_the_same_prefix(rpm):
     assert (prefix / "nclient").is_file()
     assert (prefix / "neutrino_client/data/gui/index.html").is_file()
     assert os.readlink(rpm / "usr/bin/nclient") == "/opt/neutrino/client/nclient"
-    assert (rpm / "opt/neutrino/client/libexec/mount_helper").is_file()
-    assert (
-        rpm / "usr/share/polkit-1/actions/com.neutrino.client.mount.policy"
-    ).is_file()
+    assert not (rpm / "opt/neutrino/client/libexec").exists()
+    assert not (rpm / "usr/share/polkit-1").exists()
     assert not (rpm / "etc/xdg/autostart/neutrino_client.desktop").exists()
 
 
@@ -343,7 +319,7 @@ def test_the_rpm_registers_the_daemons_too(rpm, spec):
 
     assert (rpm / "usr/lib/systemd/system" / CLIENT_DAEMON_SERVICE_LINUX).is_file()
     assert f"/usr/lib/systemd/system/{CLIENT_DAEMON_SERVICE_LINUX}" in files
-    assert "com.neutrino.client.overlay" not in spec
+    assert "polkit-1" not in spec
     assert "systemctl enable" in after_install
     assert "    systemctl disable --now" in before_erase
     for name in payload.CONFLICTS:
@@ -388,12 +364,10 @@ def test_the_rpm_files_list_names_everything_the_package_lays_down(spec):
 
     assert "/opt/neutrino/client" in files
     assert "/usr/bin/nclient" in files
-    # The helper's whole directory, the binary and what it loads, is under
-    # the prefix and listed with it.
     assert "libexec" not in files
     assert "/usr/share/applications/neutrino_client.desktop" in files
     assert "/etc/xdg/autostart/neutrino_client.desktop" not in files
-    assert "/usr/share/polkit-1/actions/com.neutrino.client.mount.policy" in files
+    assert "polkit-1" not in files
     assert "/usr/share/doc/neutrino-client" in files
 
 
@@ -418,9 +392,8 @@ def test_the_arch_package_lays_the_same_payload_under_the_same_prefix(arch_tree)
 
     assert (prefix / "nclient").is_file()
     assert (arch_tree / "usr/bin/nclient").is_symlink()
-    assert (
-        arch_tree / f"usr/share/polkit-1/actions/{CLIENT_MOUNT_POLKIT_ACTION}.policy"
-    ).is_file()
+    assert not (arch_tree / "opt/neutrino/client/libexec").exists()
+    assert not (arch_tree / "usr/share/polkit-1").exists()
     assert (arch_tree / "usr/share/applications").is_dir()
     assert (
         arch_tree / "usr/lib/systemd/system" / CLIENT_DAEMON_SERVICE_LINUX

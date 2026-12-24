@@ -8,7 +8,7 @@ Three more everywhere: the RustDesk viewer, which opens a desktop the
 fleet shares; and EasyTier, whose daemon the packages register as a service
 so the client can join a hub's virtual network, and NetBird, whose daemon
 they register the same way (:mod:`netbird_payload`). Windows adds
-tun2socks, which the files daemon runs on the files adapter, at the pin the
+tun2socks, which the client daemon runs on the files adapter, at the pin the
 hub's packages share. Each is fetched from its own upstream release and
 checked against a hash recorded here, so a build either produces the
 binaries this project was tested against or fails.

@@ -22,7 +22,6 @@ include = ["neutrino_client*"]
 [tool.setuptools.package-data]
 neutrino_client = [
     "data/desktop/*",
-    "data/polkit/*",
     "data/gui/*",
     "data/gui/locales/*",
     "data/gui/vendor/*",
