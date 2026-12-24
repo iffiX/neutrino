@@ -271,6 +271,39 @@ def test_show_prints_the_session_its_usage_its_paths_and_the_last_test(running, 
     assert "No answer in 10 s" in out
 
 
+@pytest.mark.parametrize(
+    "path, english, chinese_word",
+    [
+        ("tailscale", "Tailscale", "Tailscale"),
+        ("ddns", "DDNS", "DDNS"),
+        ("frps", "Own frp server", "自己的 frp"),
+    ],
+)
+def test_every_way_in_prints_the_windows_word_in_each_language(
+    running, capsys, path, english, chinese_word
+):
+    home = detailed(running)
+    home["reached_through"] = path
+    home["paths"] = [dict(PATHS[0], path=path)]
+
+    assert hub.main_list() == 0
+    assert hub.main_show("home") == 0
+    wording.fix_language("zh-CN")
+    assert hub.main_list() == 0
+    assert hub.main_show("home") == 0
+
+    out = capsys.readouterr().out
+    assert f"Connected · {english} · 3 ms" in out
+    assert ["Path", english] in _cells(out)
+    assert f"已连接 · {chinese_word} · 3 ms" in out
+    assert ["通路", chinese_word] in _cells(out)
+
+
+def _cells(out: str) -> list:
+    lines = [line.split("  ") for line in out.splitlines()]
+    return [[cell.strip() for cell in line if cell.strip()] for line in lines]
+
+
 def test_show_of_a_hub_not_connected_says_when_it_last_was(running, capsys):
     running.state["hubs"][1].update(paths=[], last_connected_at=None)
 

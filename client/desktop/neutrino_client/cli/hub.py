@@ -31,14 +31,17 @@ CONNECTION_WAITING = "waiting"
 CONNECTION_REPLACED = "replaced"
 WAIT_JOIN_REFUSED = "join_refused"
 WAIT_TOO_OLD = "too_old"
-# The ways a hub is reached, each with its word in the catalog.
+# The ways a hub is reached, each with its word in the catalog, as the
+# window's THROUGH_WAYS lists them.
 THROUGH_WAYS = (
     "lan",
     "netbird",
     "easytier",
+    "tailscale",
     "ssh_relay",
     "frps",
     "direct",
+    "ddns",
     "sakurafrp",
     "openfrp",
     "chmlfrp",
