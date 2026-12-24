@@ -1325,6 +1325,62 @@ def test_the_linux_rustdesk_check_says_what_is_wrong(check, tmp_path, present, s
     assert result.stderr.startswith(said)
 
 
+def test_the_linux_check_asks_the_client_package_for_its_unit_and_no_earlier_file(
+    check, monkeypatch, tmp_path
+):
+    calls = []
+    monkeypatch.setattr(check.shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(
+        check.subprocess,
+        "run",
+        _fake_container_run(
+            "go program: /opt/neutrino/client/bin/neutrino_transport 0.7.6\n"
+            "nclient 0.7.6\n",
+            calls,
+        ),
+    )
+    package = tmp_path / "neutrino-client_0.7.6_amd64.deb"
+    package.write_bytes(b"deb")
+
+    check.check_linux(package)
+
+    script = calls[0][-1]
+    assert check.CLIENT_LINUX_CHECK in script
+    assert script.index(check.CLIENT_LINUX_CHECK) < script.index("nclient --version")
+    assert check.AGENT_LINUX_RUSTDESK_CHECK not in script
+
+
+@pytest.mark.parametrize(
+    "present, said",
+    [
+        (("unit",), ""),
+        ((), "the client's package laid down no "),
+        (("unit", "earlier_unit"), "the client's package installed "),
+        (("unit", "helper"), "the client's package installed "),
+        (("unit", "action"), "the client's package installed "),
+    ],
+)
+def test_the_linux_client_check_says_what_is_wrong(check, tmp_path, present, said):
+    paths = dict(
+        zip(
+            ("unit", "earlier_unit", "helper", "action"),
+            (check.CLIENT_LINUX_UNIT, *check.CLIENT_LINUX_ABSENT),
+        )
+    )
+    snippet = check.CLIENT_LINUX_CHECK
+    for name, absolute in paths.items():
+        snippet = snippet.replace(absolute, str(tmp_path) + absolute)
+        if name in present:
+            path = tmp_path / absolute.lstrip("/")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.mkdir() if name == "helper" else path.write_text("")
+
+    result = subprocess.run(["sh", "-c", snippet], capture_output=True, text=True)
+
+    assert (result.returncode == 0) is (not said)
+    assert result.stderr.startswith(said)
+
+
 @pytest.mark.parametrize(
     "options, said",
     [

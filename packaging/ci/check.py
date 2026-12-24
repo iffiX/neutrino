@@ -62,8 +62,10 @@ The targets:
   agent cache holds the agent package of its own family and machine alone,
   none for Arch; the agent's RustDesk is at
   ``/usr/lib/neutrino/agent/rustdesk/rustdesk``, and no RustDesk unit and
-  no ``/usr/bin/rustdesk`` came with it. Linux with podman or docker; another architecture needs QEMU registered with
-  binfmt_misc.
+  no ``/usr/bin/rustdesk`` came with it; the client's daemon unit is there,
+  and no unit, root helper or polkit action of a 0.7.5 client came with it.
+  Linux with podman or docker; another architecture needs QEMU registered
+  with binfmt_misc.
 
 Not pure: installs and removes packages.
 """
@@ -485,6 +487,23 @@ AGENT_LINUX_RUSTDESK_CHECK = (
     f"for found in {' '.join(AGENT_LINUX_RUSTDESK_ABSENT)}; do "
     'if [ -e "$found" ]; then '
     'echo "the agent\'s package installed $found" >&2; exit 1; fi; done'
+)
+# What an installed client package must hold, its daemon's unit, and what it
+# must not, a 0.7.5 client's unit, root helper or polkit action: each one
+# sentence on the error stream when it fails.
+CLIENT_LINUX_UNIT = "/usr/lib/systemd/system/neutrino_client_daemon.service"
+CLIENT_LINUX_ABSENT = (
+    "/usr/lib/systemd/system/neutrino_client_easytier.service",
+    "/opt/neutrino/client/libexec",
+    "/usr/share/polkit-1/actions/com.neutrino.client.mount.policy",
+)
+CLIENT_LINUX_CHECK = (
+    f"{{ test -f {CLIENT_LINUX_UNIT} || "
+    f'{{ echo "the client\'s package laid down no {CLIENT_LINUX_UNIT}" >&2; '
+    "exit 1; }; } && "
+    f"for found in {' '.join(CLIENT_LINUX_ABSENT)}; do "
+    'if [ -e "$found" ]; then '
+    'echo "the client\'s package installed $found" >&2; exit 1; fi; done'
 )
 # The command each package puts on the path.
 LINUX_COMMANDS = {
@@ -1579,6 +1598,8 @@ def check_linux(package: Path) -> None:
         )
     if command == LINUX_COMMANDS["neutrino-agent"]:
         script += f" && {AGENT_LINUX_RUSTDESK_CHECK}"
+    if command == LINUX_COMMANDS["neutrino-client"]:
+        script += f" && {CLIENT_LINUX_CHECK}"
     for program in GO_PROGRAM_PATHS[match.group(1)]["linux"]:
         script += f' && echo "{GO_PROGRAM_LINE}{program} $({program} --version)"'
     script += f" && {command} --version"
