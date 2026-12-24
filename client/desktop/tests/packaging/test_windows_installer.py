@@ -409,10 +409,9 @@ def test_the_person_is_asked_before_their_configuration_goes(source):
     assert "AppDataFolder" in build_client_windows.REMOVE_CONFIG_COMMAND
 
 
-def test_the_removal_runs_with_no_account_and_is_handed_the_path(source):
-    """[AppDataFolder] is the installing person's while the installer is
-    still them, so the expanded command travels as data to the deferred
-    half."""
+def test_the_removal_runs_as_the_person_and_is_handed_the_path(source):
+    """The deferred half runs as the person installing, never as SYSTEM,
+    and the expanded command travels to it as data."""
     root = xml.etree.ElementTree.fromstring(source)
     actions = {
         action.get("Id"): action
@@ -423,8 +422,25 @@ def test_the_removal_runs_with_no_account_and_is_handed_the_path(source):
     assert actions["SetRemoveClientConfig"].get("Property") == "RemoveClientConfig"
     assert actions["SetRemoveClientConfig"].get("Execute") == "immediate"
     assert actions["RemoveClientConfig"].get("Execute") == "deferred"
-    assert actions["RemoveClientConfig"].get("Impersonate") == "no"
+    assert actions["RemoveClientConfig"].get("Impersonate") == "yes"
     assert actions["RemoveClientConfig"].get("Return") == "ignore"
+
+
+def test_the_removal_leaves_a_folder_whose_path_holds_a_link():
+    """Each root's folder goes only when neither it nor the folder above it
+    is among its parent's links, as ``dir /al`` lists them."""
+    command = build_client_windows.REMOVE_CONFIG_COMMAND
+    roaming, local = command.split('"[SystemFolder]cmd.exe" /d /c ')[1].split(" & ")
+
+    for root, part in (("AppDataFolder", roaming), ("LocalAppDataFolder", local)):
+        assert part == (
+            f'dir /al /b "[{root}]" 2>nul | '
+            '"[SystemFolder]findstr.exe" /x /i /c:"Neutrino" >nul || '
+            f'(dir /al /b "[{root}]Neutrino" 2>nul | '
+            '"[SystemFolder]findstr.exe" /x /i /c:"client" >nul || '
+            f'rd /s /q "[{root}]Neutrino\\client")'
+        )
+    assert command.count("rd /s /q") == 2
 
 
 def test_the_data_tree_is_closed_before_the_folders_are_made_and_again_at_the_end(

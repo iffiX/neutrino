@@ -317,12 +317,16 @@ CONFIG_GOES_CONDITION = 'REMOVE~="ALL" AND ISCONFIGKEPT <> "1"'
 PATH_DECLINED_CONDITION = 'ISPATHADDED <> "1"'
 
 # Taking the person's configuration and log away, when they said to. The
-# paths are expanded while the installer still runs as them; the removal
-# itself runs without an account, so the expanded paths travel to it as data.
-REMOVE_CONFIG_COMMAND = (
-    '"[SystemFolder]cmd.exe" /c '
-    f'rd /s /q "[AppDataFolder]{CLIENT_CONFIG_DIR_NAME}" & '
-    f'rd /s /q "[LocalAppDataFolder]{CLIENT_CONFIG_DIR_NAME}"'
+# removal runs as the person, and leaves a folder alone when it or the
+# folder above it is a link.
+CLIENT_CONFIG_PARENT_NAME, CLIENT_CONFIG_LEAF_NAME = CLIENT_CONFIG_DIR_NAME.split("\\")
+REMOVE_CONFIG_COMMAND = '"[SystemFolder]cmd.exe" /d /c ' + " & ".join(
+    f'dir /al /b "[{root}]" 2>nul | "[SystemFolder]findstr.exe" /x /i '
+    f'/c:"{CLIENT_CONFIG_PARENT_NAME}" >nul || '
+    f'(dir /al /b "[{root}]{CLIENT_CONFIG_PARENT_NAME}" 2>nul | '
+    f'"[SystemFolder]findstr.exe" /x /i /c:"{CLIENT_CONFIG_LEAF_NAME}" >nul || '
+    f'rd /s /q "[{root}]{CLIENT_CONFIG_DIR_NAME}")'
+    for root in ("AppDataFolder", "LocalAppDataFolder")
 )
 
 # The stand-in for Npcap's Packet.dll, as it lands beside easytier-core.exe.
@@ -492,9 +496,8 @@ WIX_BODY = r"""
                   Impersonate="no"
                   Return="ignore" />
 
-    <!-- The configuration, when the person said to take it. The path is
-         expanded while the installer is still them; the removal runs with no
-         account at all, so the expanded path reaches it as data. -->
+    <!-- The configuration, when the person said to take it, removed as
+         the person. -->
     <CustomAction Id="SetRemoveClientConfig"
                   Property="RemoveClientConfig"
                   Value="@REMOVE_CONFIG_COMMAND@"
@@ -503,7 +506,7 @@ WIX_BODY = r"""
                   DllEntry="WixQuietExec"
                   BinaryRef="@UTIL_LIBRARY@"
                   Execute="deferred"
-                  Impersonate="no"
+                  Impersonate="yes"
                   Return="ignore" />
 
     <!-- The data folder and everything under it, the administrators' own
