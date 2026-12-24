@@ -457,23 +457,6 @@ walk theirs. A new code and its wording are one change.
 | `tailscale_unreachable` | `{detail}` | the same, when Tailscale does not answer |
 | `tailscale_not_configured` | none | the same, when no complete OAuth client is stored |
 
-### The codes 0.7.6 adds and removes
-
-The client daemon answers the client over its local socket
-([privilege.md](privilege.md), "The client daemon is the client's one
-privileged part"). These are a client's own, never a frame between the hub
-and a client.
-
-| Code | `params` | Where |
-| --- | --- | --- |
-| `client_binary_invalid` | none | a `hold` from a process whose program file is not the installed client; it holds nothing |
-| `client_not_holder` | none | any verb but `status`, `holder` and `hold` from a process that does not hold the machine |
-| `mount_request_invalid` | `{field}` | a `mount` or `unmount` whose named field cannot be used, a field the verb does not take among them |
-
-Removed: `pkexec_missing`, the Linux mount no longer going through
-`pkexec`, and `files_adapter_in_use`, the files adapter now serving the one
-client that holds the machine and refusing another with `client_not_holder`.
-
 ## What exists
 
 The pages of the hub group come first, in sidebar order. The machine page of

@@ -293,8 +293,10 @@ Linux, the LaunchDaemon `com.neutrino.client.daemon` run as root on macOS,
 and the SYSTEM service `NeutrinoClientDaemon` on Windows. It changes the
 machine for the client that holds it: it runs easytier-core and, on
 Windows, tailscaled and tun2socks; it drives the client's NetBird; and on
-Linux it mounts a share. Every other privileged step the client once took
-is now one of its requests, so there is one door to reason about.
+Linux it mounts a share. Every other privileged step the client takes while
+it runs is one of its requests. One step stays outside it: an **Update** on
+Linux hands the package to the system's package tool under `pkexec`
+([client.md](client.md), "The Settings page").
 
 The daemon answers one JSON request per connection on a socket every local
 account may open, mode 0666 on Linux and macOS and a named pipe on Windows
@@ -308,7 +310,7 @@ impersonation with `GetNamedPipeClientProcessId` on Windows.
 | Only `hold` makes a holder, and the daemon keeps the holder's account, its process id and a handle on that process: a pidfd on Linux, a kqueue process event on macOS, a process handle on Windows. The holder frees only when that process ends. | The handle is held open, so a process id the system reuses for another process never passes as the holder. |
 | While a holder lives, a `hold` from any other process is refused `client_held`, naming the account, even a process of the same account. | One client holds the machine at a time ([client.md](client.md), "The hold"), and the first to take it keeps it. |
 | `hold` requires the asking process's own program file to be the installed client: `/proc/<pid>/exe` on Linux, `proc_pidpath` on macOS, `QueryFullProcessImageName` on Windows, compared with the installed path as the system compares files. Otherwise it is refused `client_binary_invalid` and holds nothing. A client run from a checkout, where no client is installed, holds nothing and keeps that behaviour. | The socket is open to every account, so the one process the daemon acts for is pinned to the program the package installed, not to a name a request carries. |
-| Every verb but `status`, `holder` and `hold` is answered to the holding process alone, by the same account and process id, and is refused `client_not_holder` otherwise. `status` and `holder` read nothing of the machine and answer anyone. | A request that changes the machine comes from the one client that holds it; the two open verbs let any process learn who holds it and ask to hold it. |
+| Every verb but `status`, `holder` and `hold` is answered to the holding process alone, by the same account and process id, and is refused `client_not_holder` otherwise. `status` answers anyone with the names of the EasyTier networks the daemon holds, a digest of the console's address and whether it is in secure mode, whether the core runs and whether NetBird is in use; `holder` answers anyone with the holding account. | A request that changes the machine comes from the one client that holds it; the two open verbs let any process learn who holds it and ask to hold it. |
 
 The verbs are bounded at the daemon, not at the caller. A subnet route is
 refused when it is a default route or not an IPv4 network, and a list of
@@ -346,13 +348,19 @@ local account reaches it and can read a network's secret or change a
 network. Closing either needs a change in the upstream program, so both
 stand as known exposures until then.
 
-### The client daemon cannot tell the client from another program of the same account
+### A program of the same account can reach the client daemon
 
-The client's programs are not signed. The client daemon pins the holder to
-the installed program file, so a program that is not the installed client
-holds nothing and reaches no verb. It cannot, though, tell the installed
-client from another copy of that same program file run by the same account,
-nor from any program that account starts from the installed path. Such a
+The client's programs are not signed. The client daemon gives the hold to a
+process that runs the installed program file, and answers that process
+alone, so a program of another account reaches no verb through a client
+that holds the machine. A program of the same account can reach the
+daemon. The daemon reads the asking process's id when the connection
+opens and reads that process's program file when the request arrives, so a
+program that opens its connections and then starts the installed client in
+its own process is taken for the client, and what it wrote on those
+connections is answered. On macOS the program file is told by the path
+`proc_pidpath` names, read after the process has started, and the file at
+that path is compared, not the file the process runs. Such a
 program can do no more than the client already can for that account, and
 gets no root: every mount is `nosuid,nodev` under that account's own home
 with that account's uid, every virtual network is the person's own, and
@@ -361,10 +369,11 @@ client. A report that one of the person's own programs can drive the
 person's own client daemon is treated as a limitation, not a hole, until
 the programs are signed.
 
-### The client daemon deletes an account's files as that account
+### A package's scripts delete an account's files as that account
 
 An uninstall removes the person's client bindings and state under their
-home. It does this as the person, never as root or SYSTEM: on Linux through
+home. The package's own scripts do this, not the client daemon, and as the
+person, never as root or SYSTEM: on Linux through
 `runuser` to the account, following no link out of the home, and on Windows
 run as the person with any path that holds a link skipped. No client code
 removes a file inside a person's home as root, for the reason the agent

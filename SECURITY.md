@@ -38,22 +38,28 @@ A report holds / 报告里写：
 
 The desktop client's programs are not signed. The client's one privileged
 part, the client daemon, runs as root or SYSTEM and acts for the one client
-that holds the machine; it checks that the holder's program file is the
-installed client, so another program holds nothing. It cannot tell the
-installed client from another copy of that same program file run by the
-same account. Such a program does no more than the client already can for
-that account and gains no root: every share mounts `nosuid,nodev` under
-that account's own home, every virtual network is the person's own. A report
-that one of the person's own programs can drive their own client daemon is
-treated as a limitation, not a hole, until the programs are signed.
+that holds the machine. It checks that the holding process runs the installed
+client's program file, and it answers that process alone. A program of
+another account cannot reach it through a client that holds the machine. A
+program of the same account can: it opens its connection to the daemon and
+then starts the installed client in its own process, and the daemon takes it
+for the client. On macOS the program file is told by its path, read after the
+process has started, not by the running file itself. Such a program does no
+more than the client already can for that account and gains no root: every
+share mounts `nosuid,nodev` under that account's own home, every virtual
+network is the person's own. A report that one of the person's own programs
+can drive their own client daemon is treated as a limitation, not a hole,
+until the programs are signed.
 
 桌面客户端的程序没有签名。客户端唯一的特权部分是客户端守护进程，它以 root 或
-SYSTEM 运行，只为持有本机的那一个客户端服务；它会检查持有者的程序文件是不是已
-安装的客户端，所以别的程序什么都持有不了。但它分不清已安装的客户端和同一账号运
-行的同一程序文件的另一份副本。这样的程序能做的，不超过客户端本来就能替这个账号
-做的，也拿不到 root：每个共享都以 `nosuid,nodev` 挂在这个账号自己的家目录下，每
-个虚拟网都是本人的。有人报告说本人自己的程序能驱动本人自己的客户端守护进程，在
-程序签名之前，这算一个局限，不算漏洞。
+SYSTEM 运行，只为持有本机的那一个客户端服务。它会检查持有本机的进程运行的是不
+是已安装客户端的程序文件，并且只回应这一个进程。别的账号的程序，无法通过一个正
+持有本机的客户端使用它。同一账号的程序可以：它先连上守护进程，再在自己的进程里
+启动已安装的客户端，守护进程就把它当成客户端。在 macOS 上，程序文件是按进程启
+动之后读到的路径来认的，不是按正在运行的文件本身。这样的程序能做的，不超过客户
+端本来就能替这个账号做的，也拿不到 root：每个共享都以 `nosuid,nodev` 挂在这个账
+号自己的家目录下，每个虚拟网都是本人的。有人报告说本人自己的程序能驱动本人自己
+的客户端守护进程，在程序签名之前，这算一个局限，不算漏洞。
 
 ## Supported versions / 支持的版本
 

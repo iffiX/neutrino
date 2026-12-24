@@ -541,8 +541,9 @@ tailscaled `ProtectedPrefix\Administrators\Neutrino\tailscaled_hub` and
 `ProtectedPrefix\Administrators\Neutrino\tailscaled_client`; the hub's
 NetBird daemon answers on `tcp://127.0.0.1:41732`, and the client's on the
 pipe `neutrino_client_netbird`, which NetBird creates under
-`ProtectedPrefix\Administrators\` so SYSTEM and the administrators reach
-it ([privilege.md](privilege.md), "The client daemon is the client's one
+`ProtectedPrefix\Administrators\` with a descriptor that lets any local
+account open it and run NetBird's unauthenticated commands
+([privilege.md](privilege.md), "The client daemon is the client's one
 privileged part").
 
 `hub/panel_port` is readable by every local account. The application entry
