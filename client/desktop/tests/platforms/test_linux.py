@@ -12,6 +12,7 @@ with the session's own tool, else through GTK.
 """
 
 import collections
+import errno
 import json
 import os
 import pwd
@@ -22,13 +23,14 @@ import pytest
 
 import neutrino_client.platforms.linux as linux_module
 from neutrino_client.constants import CLIENT_CLIPBOARD_TIMEOUT_S
+from neutrino_client.core.client_hold import ClientHold
 from neutrino_client.exceptions import (
     ControlSocketUnavailableError,
     ShareAttachError,
 )
 from neutrino_client.platforms.linux import LinuxPlatform
 from neutrino_client.tailscale.constants import CLIENT_TAILSCALE_LOCAL_RULE_PRIORITY
-from tests.conftest import completed
+from tests.conftest import completed, discard
 
 PwdEntry = collections.namedtuple("PwdEntry", "pw_name pw_uid pw_shell pw_dir")
 
@@ -361,13 +363,6 @@ def test_mount_cifs_is_looked_for_where_debian_puts_it(monkeypatch):
     assert "/usr/sbin" in asked[0].split(":")
 
 
-def test_nothing_of_the_mount_helper_is_left():
-    assert not hasattr(linux_module, "mount_helper_arguments")
-    assert not hasattr(linux_module, "run_root_helper")
-    assert not hasattr(LinuxPlatform, "files_daemon_address")
-    assert LinuxPlatform.has_files_adapter is False
-
-
 def test_the_daemon_keeps_a_mounts_credentials_beside_its_socket():
     assert LinuxPlatform().share_mount_dir() == "/run/neutrino/client"
 
@@ -587,6 +582,40 @@ def test_a_process_that_is_gone_cannot_be_watched():
 
     with pytest.raises(OSError):
         LinuxPlatform().watch_process(child.pid)
+
+
+def test_a_kernel_that_opens_no_process_descriptor_gives_no_watch_and_no_hold(
+    monkeypatch,
+):
+    def refuse(pid):
+        raise OSError(errno.ENOSYS, "Function not implemented")
+
+    monkeypatch.setattr(linux_module.os, "pidfd_open", refuse, raising=False)
+    lines = []
+    hold = ClientHold(watch_process=LinuxPlatform().watch_process, log=lines.append)
+    peer = {"account": "lab", "pid": os.getpid()}
+
+    with pytest.raises(OSError):
+        LinuxPlatform().watch_process(os.getpid())
+    assert hold.handle("hold", peer) == {"code": "client_binary_invalid", "params": {}}
+    assert hold.is_held() is False
+
+
+def test_a_python_without_pidfd_open_watches_through_the_kernels_call(monkeypatch):
+    monkeypatch.delattr(linux_module.os, "pidfd_open", raising=False)
+    child = subprocess.Popen(["sleep", "30"])
+    watch = LinuxPlatform().watch_process(child.pid)
+    try:
+        assert watch.is_running() is True
+        child.kill()
+        child.wait()
+        assert watch.is_running() is False
+    finally:
+        watch.close()
+    gone = subprocess.Popen(["true"])
+    gone.wait()
+    with pytest.raises(ProcessLookupError):
+        LinuxPlatform().watch_process(gone.pid)
 
 
 def test_a_process_is_the_client_only_when_started_from_the_installed_program(

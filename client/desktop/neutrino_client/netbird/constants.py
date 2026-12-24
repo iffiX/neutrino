@@ -33,12 +33,8 @@ CLIENT_NETBIRD_SERVICE_WINDOWS = "NeutrinoClientNetbird"
 CLIENT_NETBIRD_CONFIG_PATH_DARWIN = CLIENT_STATE_DIR_DARWIN + "/netbird/config.json"
 CLIENT_NETBIRD_LAUNCHD_LABEL = "com.neutrino.client.netbird"
 
-# Where the client's NetBird daemon answers on each system, apart from
-# NetBird's default, which the hub's daemon and a person's own install use.
-# NetBird opens its socket to every account, so on Linux and macOS the
-# socket sits in a directory only root enters. On Windows NetBird makes the
-# pipe under the administrators' prefix and reads each caller's account
-# from it.
+# Where the client's NetBird daemon answers on each system: a socket in a
+# directory of root's own on Linux and macOS, a named pipe on Windows.
 CLIENT_NETBIRD_SOCKET_PATH_LINUX = "/run/neutrino/client/netbird/netbird.sock"
 CLIENT_NETBIRD_SOCKET_PATH_DARWIN = "/var/run/neutrino/client/netbird/netbird.sock"
 CLIENT_NETBIRD_DAEMON_ADDRESS_WINDOWS = "npipe://neutrino_client_netbird"

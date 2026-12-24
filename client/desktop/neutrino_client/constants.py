@@ -330,7 +330,6 @@ CLIENT_LOG_KEEP_BYTES = 1024 * 1024
 # directory of the one Neutrino tree elsewhere, under /Library/Application
 # Support on macOS and %PROGRAMDATA% on Windows.
 CLIENT_STATE_DIR_LINUX = "/var/lib/neutrino/client"
-CLIENT_DAEMON_SERVICE_LINUX = "neutrino_client_daemon.service"
 CLIENT_STATE_SUBDIR_WINDOWS = ("Neutrino", "client", "state")
 CLIENT_STATE_DIR_DARWIN = "/Library/Application Support/Neutrino/client/state"
 CLIENT_DAEMON_SERVICE_WINDOWS = "NeutrinoClientDaemon"

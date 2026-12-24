@@ -23,12 +23,13 @@ import payload
 
 from neutrino_client.constants import (
     CLIENT_DAEMON_VERB,
-    CLIENT_DAEMON_SERVICE_LINUX,
     CLIENT_INSTALL_PREFIX_LINUX,
     CLIENT_TRAY_FACES,
 )
 from neutrino_client.platforms.linux import CONFIG_DIR_NAME
 
+# The client daemon's unit, as every Linux package installs it.
+CLIENT_DAEMON_SERVICE_LINUX = "neutrino_client_daemon.service"
 # The first layout in a process draws the icons the rest reuse.
 pytestmark = pytest.mark.xdist_group("client_linux_packages")
 

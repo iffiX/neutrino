@@ -11,7 +11,7 @@ else here needs root.
 # client still imports on Python 3.9.
 from __future__ import annotations
 
-import errno
+import ctypes
 import ipaddress
 import json
 import os
@@ -73,6 +73,8 @@ from neutrino_client.platforms.posix_terminal import PosixRawTerminal
 
 # The program file a process runs, as the kernel names it.
 PROC_PROGRAM_PATH = "/proc/{pid}/exe"
+# The number of the kernel's ``pidfd_open`` call on amd64, arm64 and armhf.
+PIDFD_OPEN_SYSCALL = 434
 PROC_MOUNTS_PATH = "/proc/mounts"
 # How /proc/mounts spells the characters a mount point may not carry plainly.
 PROC_MOUNTS_ESCAPES = (
@@ -658,11 +660,7 @@ class LinuxPlatform(ClientPlatform):
 
 
 def _real_location(location: str) -> str:
-    """A mount point as the client daemon walks it: its folder's real path, then its own name.
-
-    The mount point itself is never read, so one whose server is gone does
-    not hold the caller.
-    """
+    """A mount point as the client daemon walks it: its folder's real path, then its own name."""
     folder, name = os.path.split(os.path.abspath(location))
     return os.path.join(os.path.realpath(folder), name)
 
@@ -738,12 +736,32 @@ def gtk_set_clipboard_text(text: str, timeout_s: float) -> None:
         raise TimeoutError("the clipboard did not answer")
 
 
-class LinuxProcessWatch:
-    """One process the daemon waits on, through a process file descriptor.
+def open_process_descriptor(pid: int) -> int:
+    """A process file descriptor on one process, from the kernel's ``pidfd_open``.
 
-    Where the kernel has no ``pidfd_open``, the process id is asked after
-    with signal 0 instead.
+    Args:
+        pid: The process id.
+
+    Returns:
+        The descriptor, closed on exec.
+
+    Raises:
+        OSError: When the process does not run, or the kernel has no
+            ``pidfd_open``.
     """
+    opener = getattr(os, "pidfd_open", None)
+    if opener is not None:
+        return opener(pid)
+    libc = ctypes.CDLL(None, use_errno=True)
+    descriptor = libc.syscall(PIDFD_OPEN_SYSCALL, pid, 0)
+    if descriptor < 0:
+        number = ctypes.get_errno()
+        raise OSError(number, os.strerror(number))
+    return descriptor
+
+
+class LinuxProcessWatch:
+    """One process the daemon waits on, through a process file descriptor."""
 
     def __init__(self, pid: int, *, programs=()):
         """
@@ -752,17 +770,12 @@ class LinuxProcessWatch:
             programs: The installed client's program files.
 
         Raises:
-            OSError: When the process does not run.
+            OSError: When the process does not run, or the kernel opens no
+                process file descriptor.
         """
         self._pid = pid
         self._programs = tuple(programs)
-        self._fd: "int | None" = None
-        try:
-            self._fd = os.pidfd_open(pid)
-        except (AttributeError, OSError) as error:
-            if isinstance(error, OSError) and error.errno == errno.ESRCH:
-                raise
-            os.kill(pid, 0)
+        self._fd: "int | None" = open_process_descriptor(pid)
 
     def is_running(self) -> bool:
         """Whether the process has not ended.
@@ -770,16 +783,8 @@ class LinuxProcessWatch:
         Returns:
             True while it runs.
         """
-        if self._pid is None:
-            return False
         if self._fd is None:
-            try:
-                os.kill(self._pid, 0)
-            except ProcessLookupError:
-                return False
-            except PermissionError:
-                return True
-            return True
+            return False
         readable, _, _ = select.select([self._fd], [], [], 0)
         return not readable
 

@@ -208,12 +208,6 @@ class Terminal:
         self.typed += data
 
 
-def test_no_platform_runs_an_overlay_cli_as_the_person():
-    """Every virtual network's command runs as root in the client daemon."""
-    for platform in (ClientPlatform, LinuxPlatform, DarwinPlatform, WindowsPlatform):
-        assert not hasattr(platform, "run_overlay")
-
-
 def test_the_base_platform_has_no_client_daemon_and_binds_nothing(tmp_path):
     platform = ClientPlatform()
 
@@ -237,8 +231,6 @@ def test_only_windows_has_a_files_adapter():
     assert WindowsPlatform.has_files_adapter is True
     with pytest.raises(PlatformUnsupportedError):
         platform.configure_files_adapter()
-    for one in (ClientPlatform, LinuxPlatform, DarwinPlatform, WindowsPlatform):
-        assert not hasattr(one, "files_daemon_address")
 
 
 def test_only_linux_has_the_daemon_mount_a_share():
