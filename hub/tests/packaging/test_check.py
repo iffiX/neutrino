@@ -6,7 +6,6 @@ setup`` accepts, and a directory the scripts install from.
 """
 
 import hashlib
-import inspect
 import io
 import importlib.util
 import json
@@ -1136,23 +1135,7 @@ def test_a_rescue_stops_the_clients_services_before_it_removes_the_package(
     ]
 
 
-def test_the_check_makes_this_account_the_owner_of_each_leftover(
-    check, monkeypatch, tmp_path
-):
-    commands = []
-    monkeypatch.setattr(check, "CLIENT_WINDOWS_DATA", tmp_path)
-    monkeypatch.setattr(check, "_answer", commands.append)
-    monkeypatch.setenv("USERNAME", "runner")
-
-    check._plant_client_windows_owner()
-
-    assert commands == [
-        ["icacls", str(tmp_path / relative), "/setowner", "runner"]
-        for relative in check.CLIENT_WINDOWS_DATA_LEFTOVERS
-    ]
-
-
-@pytest.mark.parametrize("owner", ["S-1-5-32-544", "S-1-5-21-1-2-3-1001"])
+@pytest.mark.parametrize("owner", ["S-1-5-32-544", "S-1-5-18", "S-1-5-21-1-2-3-1001"])
 def test_a_data_tree_owned_by_another_account_fails_the_check(
     check, monkeypatch, tmp_path, owner
 ):
@@ -1165,7 +1148,7 @@ def test_a_data_tree_owned_by_another_account_fails_the_check(
     monkeypatch.setattr(check, "CLIENT_WINDOWS_DATA", tmp_path)
     monkeypatch.setattr(check, "_powershell", powershell)
 
-    if owner == check.WINDOWS_DATA_OWNER:
+    if owner in check.WINDOWS_DATA_OWNERS:
         check._check_client_windows_owners()
         assert len(asked) == len(check.CLIENT_WINDOWS_DATA_FOLDERS) + len(
             check.CLIENT_WINDOWS_DATA_LEFTOVERS
@@ -1176,24 +1159,18 @@ def test_a_data_tree_owned_by_another_account_fails_the_check(
             check._check_client_windows_owners()
 
 
-def test_the_check_leaves_a_data_folder_as_this_accounts(check, monkeypatch, tmp_path):
+def test_the_check_leaves_a_folder_as_this_accounts(check, monkeypatch, tmp_path):
     commands = []
-    parent = tmp_path / "Neutrino"
-    monkeypatch.setattr(check, "WINDOWS_DATA_PARENT", parent)
+    folder = tmp_path / "Neutrino" / "hub"
     monkeypatch.setattr(check, "_answer", commands.append)
     monkeypatch.setenv("USERNAME", "runner")
 
-    check._plant_windows_data(parent / "hub")
+    check._plant_windows_folder(folder)
 
-    assert (parent / "hub" / "earlier_account" / "planted.txt").is_file()
+    assert (folder / "planted.txt").is_file()
     assert commands == [
-        ["icacls", str(path), "/setowner", "runner"]
-        for path in (
-            parent,
-            parent / "hub",
-            parent / "hub" / "earlier_account",
-            parent / "hub" / "earlier_account" / "planted.txt",
-        )
+        ["icacls", str(folder / "planted.txt"), "/setowner", "runner"],
+        ["icacls", str(folder), "/setowner", "runner"],
     ]
 
 
@@ -1204,6 +1181,7 @@ DESCRIPTOR = "O:BAG:SYD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)"
     "descriptor, said",
     [
         (DESCRIPTOR, ""),
+        (DESCRIPTOR.replace("O:BA", "O:SY"), ""),
         ("O:BAG:DUD:P(A;;0x1200a9;;;BU)(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)", ""),
         (DESCRIPTOR.replace("O:BA", "O:S-1-5-21-1-2-3-1001"), "is owned by S-1-5-21"),
         (DESCRIPTOR.replace("D:PAI", "D:AI"), "takes its access list from ProgramData"),
@@ -1213,7 +1191,7 @@ DESCRIPTOR = "O:BAG:SYD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)"
         ("", "has the descriptor "),
     ],
 )
-def test_the_neutrino_folder_is_the_administrators_with_its_whole_access_list(
+def test_the_neutrino_folder_is_the_installs_with_its_whole_access_list(
     check, descriptor, said
 ):
     problem = check.windows_data_parent_problem(descriptor)
@@ -1221,80 +1199,113 @@ def test_the_neutrino_folder_is_the_administrators_with_its_whole_access_list(
     assert (said in problem) if said else problem == ""
 
 
-@pytest.mark.parametrize(
-    "owners, access, said",
-    [
-        ({}, "", ""),
-        ({"hub": "S-1-5-21-1-2-3-1001"}, "", "hub is owned by S-1-5-21-1-2-3-1001"),
-        (
-            {"planted.txt": "S-1-5-21-1-2-3-1001"},
-            "",
-            "planted.txt is owned by S-1-5-21-1-2-3-1001",
-        ),
-        ({}, "BUILTIN\\Users:(RX)", "earlier_account is open to BUILTIN"),
-    ],
-)
-def test_a_planted_data_folder_left_as_it_was_fails_the_check(
-    check, monkeypatch, tmp_path, owners, access, said
-):
-    parent = tmp_path / "Neutrino"
-    asked = []
-
-    def powershell(script):
-        if script.endswith(".Sddl"):
-            return DESCRIPTOR
-        path = Path(script.split("'")[1])
-        return owners.get(path.name, check.WINDOWS_DATA_OWNER)
-
-    def answer(command):
-        asked.append(command)
-        return access
-
-    monkeypatch.setattr(check, "WINDOWS_DATA_PARENT", parent)
-    monkeypatch.setattr(check, "_powershell", powershell)
-    monkeypatch.setattr(check, "_answer", answer)
-
-    if said:
-        with pytest.raises(SystemExit) as raised:
-            check._check_windows_data(parent / "hub")
-        assert said in str(raised.value)
-    else:
-        check._check_windows_data(parent / "hub")
-        assert asked == [
-            ["icacls", str(parent / "hub" / "earlier_account")],
-            ["icacls", str(parent / "hub" / "earlier_account" / "planted.txt")],
-        ]
-
-
 def test_the_neutrino_folder_with_another_descriptor_fails_the_check(
     check, monkeypatch, tmp_path
 ):
     monkeypatch.setattr(check, "WINDOWS_DATA_PARENT", tmp_path / "Neutrino")
     monkeypatch.setattr(
-        check, "_powershell", lambda script: DESCRIPTOR.replace("O:BA", "O:SY")
+        check, "_powershell", lambda script: DESCRIPTOR.replace("D:PAI", "D:AI")
     )
 
-    with pytest.raises(SystemExit, match="Neutrino is owned by SY"):
-        check._check_windows_data(tmp_path / "Neutrino" / "agent")
+    with pytest.raises(SystemExit, match="Neutrino takes its access list from"):
+        check._check_windows_data_parent()
 
 
 @pytest.mark.parametrize(
-    "target, folder",
+    "left, is_made_anew, said",
     [
-        ("check_agent_windows", "AGENT_WINDOWS_DATA"),
-        ("check_hub_windows", "HUB_WINDOWS_DATA"),
+        ("set aside, a new one made", True, ""),
+        ("set aside", False, ""),
+        ("kept", True, "kept"),
+        ("nothing", False, "did not set"),
+        ("set aside twice", False, "did not set"),
+        ("set aside without its file", False, "did not set"),
+        ("set aside as the administrators'", False, "for S-1-5-32-544"),
+        ("set aside", True, "no "),
+        ("set aside, a new one made", False, "is there again"),
+        ("set aside, another account's made", True, "is owned by S-1-5-21-1-2-3-1001"),
     ],
 )
-def test_the_hub_and_the_agent_install_over_a_planted_data_folder(
-    check, target, folder
+def test_a_planted_folder_is_set_aside_whole_and_not_adopted(
+    check, monkeypatch, tmp_path, left, is_made_anew, said
 ):
-    """Planted before the install and read once it is in."""
-    source = inspect.getsource(getattr(check, target))
+    folder = tmp_path / "Neutrino" / "hub"
+    folder.parent.mkdir()
+    theirs, administrators = "S-1-5-21-1-2-3-1001", "S-1-5-32-544"
+    owners = {}
+    if left == "kept":
+        folder.mkdir()
+        (folder / "planted.txt").write_text("x")
+    if left.startswith("set aside"):
+        aside = folder.parent / "hub.set_aside_0123"
+        aside.mkdir()
+        if "without its file" not in left:
+            (aside / "planted.txt").write_text("x")
+        owners[aside] = administrators if "administrators'" in left else theirs
+    if left == "set aside twice":
+        (folder.parent / "hub.set_aside_4567").mkdir()
+    if "made" in left:
+        folder.mkdir()
+        owners[folder] = theirs if "another account's made" in left else "S-1-5-18"
+    monkeypatch.setattr(
+        check, "_powershell", lambda script: owners[Path(script.split("'")[1])]
+    )
 
-    planted = source.index(f"_plant_windows_data({folder})")
-    installed = source.index('_msiexec("/i", msi, log)')
-    checked = source.index(f"_check_windows_data({folder})")
-    assert planted < installed < checked
+    if said:
+        with pytest.raises(SystemExit) as raised:
+            check._check_windows_folder_set_aside(folder, is_made_anew=is_made_anew)
+        assert said in str(raised.value)
+    else:
+        check._check_windows_folder_set_aside(folder, is_made_anew=is_made_anew)
+
+
+def test_the_hub_installs_over_a_planted_neutrino_folder(check, monkeypatch, tmp_path):
+    done = []
+    monkeypatch.setattr(check, "_require_host", lambda *_: None)
+    monkeypatch.setattr(check, "_set_runner_password", lambda account: "x")
+    monkeypatch.setattr(check, "_plant_windows_folder", done.append)
+    monkeypatch.setattr(check, "_print_log", lambda *_: None)
+    monkeypatch.setattr(
+        check, "_msiexec", lambda action, msi, log: done.append(action) or 1603
+    )
+
+    with pytest.raises(SystemExit, match="the hub did not install"):
+        check.check_hub_windows(tmp_path / "hub.msi")
+
+    assert done == [check.WINDOWS_DATA_PARENT, "/i"]
+
+
+def test_the_client_installs_over_what_the_check_planted(check, monkeypatch, tmp_path):
+    done = []
+    monkeypatch.setattr(check, "_note", lambda text: None)
+    monkeypatch.setattr(check, "CHECK_RESCUES", [])
+    monkeypatch.setattr(check, "CLIENT_WINDOWS_FOLDER", tmp_path)
+    monkeypatch.setattr(check, "_phase_log", lambda phase: tmp_path / "install.log")
+    monkeypatch.setattr(check, "_print_log", lambda *_: None)
+    monkeypatch.setattr(
+        check, "_plant_client_windows_leftovers", lambda: done.append("leftovers")
+    )
+    monkeypatch.setattr(check, "_plant_windows_folder", done.append)
+    monkeypatch.setattr(
+        check, "_plant_client_windows_link", lambda: done.append("link")
+    )
+    monkeypatch.setattr(
+        check, "_plant_client_windows_earlier_services", lambda: done.append("services")
+    )
+    monkeypatch.setattr(
+        check, "_msiexec", lambda action, msi, log: done.append(action) or 1603
+    )
+
+    with pytest.raises(SystemExit, match="the client did not install"):
+        check._client_windows_install(tmp_path / "client.msi")
+
+    assert done == [
+        "leftovers",
+        check.CLIENT_WINDOWS_DATA_PLANTED,
+        "link",
+        "services",
+        "/i",
+    ]
 
 
 def test_the_check_plants_a_junction_and_fails_one_the_install_left_or_followed(
@@ -1307,28 +1318,16 @@ def test_the_check_plants_a_junction_and_fails_one_the_install_left_or_followed(
     monkeypatch.setattr(check, "CLIENT_WINDOWS_DATA_LINK_TARGET", target)
     monkeypatch.setattr(check, "_answer", commands.append)
     link = data / "state" / "earlier_link"
-    attributes = {"value": 0}
-    read = check.os.lstat
-
-    def lstat(path, *arguments, **options):
-        if Path(path) == link:
-            return SimpleNamespace(st_file_attributes=attributes["value"])
-        return read(path, *arguments, **options)
-
-    monkeypatch.setattr(check.os, "lstat", lstat)
-    monkeypatch.setattr(
-        check.stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400, raising=False
-    )
 
     check._plant_client_windows_link()
 
     assert commands == [["cmd", "/c", "mklink", "/J", str(link), str(target)]]
     assert (target / "kept.txt").is_file()
     check._check_client_windows_link()
-    attributes["value"] = 0x410
-    with pytest.raises(SystemExit, match="is still a link after the install"):
+    link.symlink_to(target)
+    with pytest.raises(SystemExit, match="is still there after the install"):
         check._check_client_windows_link()
-    attributes["value"] = 0x10
+    link.unlink()
     (target / "kept.txt").unlink()
     with pytest.raises(SystemExit, match="through the link"):
         check._check_client_windows_link()
@@ -1348,17 +1347,34 @@ def test_the_check_plants_a_stopped_service_under_each_earlier_name(check, monke
     assert program.replace("\\", "/").endswith("System32/svchost.exe")
 
 
-def test_an_earlier_service_left_after_the_install_fails_the_check(check):
-    """The installed phase asks for each earlier name after the pipe."""
-    source = inspect.getsource(check._client_windows_installed)
-    after_pipe = source.split("the client daemon has no pipe")[1]
+def test_an_earlier_service_left_after_the_install_fails_the_check(
+    check, monkeypatch, tmp_path
+):
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "packet.dll").write_bytes(b"")
+    listed = check.os.listdir
 
-    assert "for name in CLIENT_WINDOWS_EARLIER_SERVICES:" in after_pipe
-    assert "if _service_exists(name):" in after_pipe
-    install = inspect.getsource(check._client_windows_install)
-    assert install.index("_plant_client_windows_earlier_services()") < (
-        install.index("_msiexec(")
+    def listdir(path):
+        if str(path) == "\\\\.\\pipe\\":
+            return [check.CLIENT_WINDOWS_DAEMON_PIPE]
+        return listed(path)
+
+    monkeypatch.setattr(check, "CLIENT_WINDOWS_FOLDER", tmp_path)
+    monkeypatch.setattr(check, "_answer", lambda command: "0.7.6")
+    monkeypatch.setattr(check, "check_go_programs", lambda *_: None)
+    monkeypatch.setattr(check, "_note", lambda text: None)
+    monkeypatch.setattr(
+        check.subprocess, "run", lambda *_, **__: SimpleNamespace(returncode=1)
     )
+    monkeypatch.setattr(check, "_machine_path", lambda: "C:\\x;C:\\Neutrino\\client")
+    monkeypatch.setattr(check, "_wait_for_service", lambda name, is_running: True)
+    monkeypatch.setattr(check.os, "listdir", listdir)
+    monkeypatch.setattr(
+        check, "_service_exists", lambda name: name == "NeutrinoClientFiles"
+    )
+
+    with pytest.raises(SystemExit, match="NeutrinoClientFiles outlived the install"):
+        check._client_windows_installed(tmp_path / "client.msi")
 
 
 def test_a_check_with_no_rescue_is_not_ended_by_the_network(
@@ -1833,7 +1849,7 @@ def upgrade_box(check, monkeypatch, tmp_path):
     monkeypatch.setattr(check, "AGENT_WINDOWS_FOLDER", folder)
     monkeypatch.setattr(check, "_wait_for_earlier_rustdesk", lambda: True)
     monkeypatch.setattr(check, "_wait_for_earlier_rustdesk_gone", lambda: True)
-    monkeypatch.setattr(check, "_plant_windows_data", done.append)
+    monkeypatch.setattr(check, "_plant_windows_folder", done.append)
     monkeypatch.setattr(check, "_print_log", lambda *_: None)
     monkeypatch.setattr(
         check, "_drop_pending_renames_of_ours", lambda: done.append("drop") or []
