@@ -34,7 +34,7 @@ from neutrino_client.constants import (
     CLIENT_OVERLAY_POLL_INTERVAL_S,
     CLIENT_OVERLAY_TITLES,
 )
-from neutrino_client.control.daemon_socket import ask_client_daemon
+from neutrino_client.control.daemon_socket import ask_as_holder
 from neutrino_client.core.client_daemon import console_digest
 from neutrino_client.core.easytier_config import easytier_route, safe_hostname
 from neutrino_client.core.easytier_status import (
@@ -261,7 +261,7 @@ class OverlayEasytierDriver:
                 None asks over the real socket.
         """
         self._platform = platform
-        self._ask = ask if ask is not None else ask_client_daemon
+        self._ask = ask if ask is not None else ask_as_holder
         # The routes each manual network's file was last given, by name.
         self._applied_routes: dict = {}
 

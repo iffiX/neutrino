@@ -50,6 +50,7 @@ import urllib.parse
 import pytest
 
 from neutrino_client.constants import CLIENT_EASYTIER_RPC_PORTAL
+from neutrino_client.control.daemon_socket import ask_as_holder
 from neutrino_client.core import overlay as overlay_module
 from neutrino_client.core.client_daemon import ClientDaemon
 from neutrino_client.core.easytier_status import EasytierStatusReader
@@ -192,6 +193,83 @@ def drivers(tmp_path):
         OverlayEasytierDriver(platform=platform, ask=platform.socket),
         platform,
     )
+
+
+class RestartingSocket:
+    """The daemon's socket over a daemon that can start again.
+
+    A restart is a new daemon over the same state directory: it holds the
+    networks the first one joined and knows no holder.
+
+    Attributes:
+        verbs: The verb of every request, in order.
+    """
+
+    def __init__(self, tmp_path, platform):
+        self._tmp_path = tmp_path
+        self._platform = platform
+        self.verbs = []
+        self.restart()
+
+    def restart(self) -> None:
+        platform = self._platform
+        self.daemon = ClientDaemon(
+            state_dir=str(self._tmp_path / "easytier_state"),
+            core_path="/opt/easytier-core",
+            supervisor=RunningSupervisor(),
+            log=discard,
+            watch_process=FakeProcessWatches(),
+            easytier_status=EasytierStatusReader(
+                cli_path="/opt/easytier-cli",
+                run=lambda command, timeout_s: platform.run_cli(command, timeout_s),
+            ),
+        )
+        self.daemon.restore()
+
+    def __call__(self, address, request, *, timeout_s=0, pipe_api=None):
+        crossed = json.loads(json.dumps(request))
+        self.verbs.append(crossed["verb"])
+        return json.loads(json.dumps(self.daemon.handle(crossed, peer=HOLDER)))
+
+
+def test_a_network_stays_on_over_a_daemon_that_started_again(tmp_path):
+    platform = ScriptedPlatform(tmp_path)
+    platform.answer("easytier-cli", "peer", stdout=easytier_peers())
+    socket = RestartingSocket(tmp_path, platform)
+    socket.daemon.handle({"verb": "hold"}, peer=HOLDER)
+    easytier = OverlayEasytierDriver(
+        platform=platform,
+        ask=functools.partial(ask_as_holder, ask=socket),
+    )
+    hubs = Hubs({"h1": [EASYTIER]})
+    subject = OverlayMemberships(
+        platform=None,
+        bindings_of=hubs,
+        hostname="box",
+        log=discard,
+        on_route=hubs.route,
+        keep_choice=hubs.keep,
+        drivers={"easytier": easytier},
+        start_thread=run_inline,
+        login_timeout_s=0.05,
+        poll_s=0.01,
+        local_networks=lambda: [],
+    )
+    subject.connect("h1")
+    assert subject.hub_row("h1")["state"] == "on"
+
+    socket.restart()
+    del socket.verbs[:]
+    subject.watch()
+
+    row = subject.hub_row("h1")
+    assert (row["state"], row["error"], row["address"]) == (
+        "on",
+        None,
+        "10.144.144.5",
+    )
+    assert socket.verbs.count("hold") == 1
+    assert socket.daemon.handle({"verb": "holder"}, peer=HOLDER)["is_holder"] is True
 
 
 def test_the_hubs_address_is_its_own_then_a_url_inside_the_network():

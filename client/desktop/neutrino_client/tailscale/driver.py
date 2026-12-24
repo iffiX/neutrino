@@ -19,7 +19,7 @@ once no peer's route overlaps a network this machine is known to hold.
 
 import ipaddress
 
-from neutrino_client.control.daemon_socket import ask_client_daemon, is_answer_late
+from neutrino_client.control.daemon_socket import ask_as_holder, is_answer_late
 from neutrino_client.core.easytier_config import safe_hostname
 from neutrino_client.core.subnet_routes import is_default_route, overlapped_networks
 from neutrino_client.exceptions import OverlayControlError
@@ -57,7 +57,7 @@ class OverlayTailscaleDriver:
                 daemon's answer; None asks over the real socket.
         """
         self._platform = platform
-        self._ask = ask if ask is not None else ask_client_daemon
+        self._ask = ask if ask is not None else ask_as_holder
         # The routes switch and the networks kept local, as last applied.
         self._applied_routes = None
 

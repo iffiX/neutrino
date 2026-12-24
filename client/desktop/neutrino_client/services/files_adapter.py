@@ -37,7 +37,7 @@ from neutrino_client.constants import (
     CLIENT_FILES_SHARE_PORT,
     CLIENT_FILES_SOCKS_HANDSHAKE_TIMEOUT_S,
 )
-from neutrino_client.control.daemon_socket import ask_client_daemon
+from neutrino_client.control.daemon_socket import ask_as_holder
 from neutrino_client.exceptions import PlatformUnsupportedError, ShareAttachError
 from neutrino_client.services.base import StateLines, is_unhealthy
 
@@ -542,7 +542,7 @@ class FilesAdapter:
         self._platform = platform
         self._plan = plan
         self._endpoint = endpoint
-        self._ask = ask if ask is not None else ask_client_daemon
+        self._ask = ask if ask is not None else ask_as_holder
         self._log = log
         self._lock = threading.Lock()
         self._is_asked_up = False

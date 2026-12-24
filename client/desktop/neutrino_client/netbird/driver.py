@@ -21,7 +21,7 @@ from neutrino_client.constants import (
     CLIENT_OVERLAY_JOIN_TIMEOUT_S,
     CLIENT_OVERLAY_STATUS_TIMEOUT_S,
 )
-from neutrino_client.control.daemon_socket import ask_client_daemon, is_answer_late
+from neutrino_client.control.daemon_socket import ask_as_holder, is_answer_late
 from neutrino_client.exceptions import OverlayControlError
 from neutrino_client.netbird.constants import (
     CLIENT_NETBIRD_START_WAIT_S,
@@ -70,7 +70,7 @@ class OverlayNetbirdDriver:
                 daemon's answer; None asks over the real socket.
         """
         self._platform = platform
-        self._ask = ask if ask is not None else ask_client_daemon
+        self._ask = ask if ask is not None else ask_as_holder
 
     @staticmethod
     def key(material: dict) -> str:

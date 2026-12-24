@@ -28,6 +28,7 @@ from neutrino_client.constants import (
     CLIENT_DAEMON_REQUEST_TIMEOUT_S,
     CLIENT_DAEMON_SOCKET_MODE,
 )
+from neutrino_client.core.client_hold import CLIENT_NOT_HOLDER_CODE, VERB_HOLD
 from neutrino_client.platforms import win32
 
 # What a request over the size limit is answered with.
@@ -115,6 +116,43 @@ def ask_client_daemon(
     if not isinstance(answer, dict):
         raise ValueError("the daemon answered with no object")
     return answer
+
+
+def ask_as_holder(
+    address: str,
+    request: dict,
+    *,
+    timeout_s: float = CLIENT_DAEMON_REQUEST_TIMEOUT_S,
+    pipe_api=None,
+    ask=ask_client_daemon,
+) -> dict:
+    """Send one request as the client that holds the machine.
+
+    A daemon that answers ``client_not_holder`` is asked ``hold`` once and
+    given the request once more.
+
+    Args:
+        address: The daemon's socket path or pipe name.
+        request: The request.
+        timeout_s: How long connecting and each answer may take on a Unix
+            socket.
+        pipe_api: The Win32 pipe seam; None uses the real one.
+        ask: Callable sending one request, :func:`ask_client_daemon` by
+            default.
+
+    Returns:
+        The answer; ``client_not_holder`` when the daemon refused the
+        request again after the ``hold``.
+
+    Raises:
+        OSError: When nothing answers.
+        ValueError: When an answer is not one JSON object.
+    """
+    answer = ask(address, request, timeout_s=timeout_s, pipe_api=pipe_api)
+    if answer.get("code") != CLIENT_NOT_HOLDER_CODE:
+        return answer
+    ask(address, {"verb": VERB_HOLD}, pipe_api=pipe_api)
+    return ask(address, request, timeout_s=timeout_s, pipe_api=pipe_api)
 
 
 class _DaemonRequestHandler(socketserver.StreamRequestHandler):

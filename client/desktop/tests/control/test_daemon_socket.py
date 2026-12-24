@@ -7,7 +7,10 @@ account, a request reaches the daemon as sent and its answer comes back
 whole, an oversized or unreadable request is refused without reaching the
 daemon, a daemon that raises answers ``client_internal`` and keeps serving,
 a stale socket is replaced, a stop takes the socket away, and the pipe's
-descriptor admits interactive users without letting them make an instance.
+descriptor admits interactive users without letting them make an instance;
+a request asked as the holder of a daemon that started again is answered
+after one ``hold``, and a refusal that stands after the ``hold`` is the
+answer.
 """
 
 import io
@@ -23,9 +26,11 @@ from neutrino_client.constants import CLIENT_DAEMON_REQUEST_LIMIT_BYTES
 from neutrino_client.control.daemon_socket import (
     CLIENT_DAEMON_PIPE_SDDL,
     DaemonSocketServer,
+    ask_as_holder,
     ask_client_daemon,
 )
-from tests.conftest import discard
+from neutrino_client.core.client_hold import ClientHold, client_not_holder
+from tests.conftest import FakeProcessWatches, discard
 
 PIPE_NAME = "\\\\.\\pipe\\neutrino_client_daemon_test"
 
@@ -316,3 +321,95 @@ def test_a_peer_that_cannot_be_read_reaches_the_daemon_as_none(tmp_path):
         server.stop()
 
     assert daemon.peers == [None]
+
+
+class HoldingDaemon:
+    """Serves one verb to the process that holds it, as the client daemon does.
+
+    Attributes:
+        requests: The verb of every request, in order.
+    """
+
+    def __init__(self, *, foreign=()):
+        self._hold = ClientHold(
+            watch_process=FakeProcessWatches(foreign=foreign), log=discard
+        )
+        self.requests = []
+
+    def handle(self, request, peer=None):
+        verb = request.get("verb")
+        self.requests.append(verb)
+        if verb == "hold":
+            return self._hold.handle(verb, peer)
+        if self._hold.holder(peer) is None:
+            return client_not_holder()
+        return {"served": verb}
+
+
+def one_client(connection):
+    return {"account": "lab", "pid": 4100}
+
+
+def holding_server(address, daemon):
+    server = DaemonSocketServer(
+        daemon=daemon, address=address, log=discard, identify=one_client
+    )
+    server.start()
+    return server
+
+
+def test_a_daemon_started_again_is_asked_to_hold_and_then_answers(tmp_path):
+    address = str(tmp_path / "daemon.sock")
+    first = HoldingDaemon()
+    server = holding_server(address, first)
+    try:
+        assert ask_client_daemon(address, {"verb": "hold"})["is_holder"] is True
+        assert ask_as_holder(address, {"verb": "netbird_status"}) == {
+            "served": "netbird_status"
+        }
+    finally:
+        server.stop()
+    second = HoldingDaemon()
+    server = holding_server(address, second)
+    try:
+        assert ask_client_daemon(address, {"verb": "netbird_status"}) == (
+            client_not_holder()
+        )
+        answer = ask_as_holder(address, {"verb": "netbird_status"})
+    finally:
+        server.stop()
+
+    assert answer == {"served": "netbird_status"}
+    assert first.requests == ["hold", "netbird_status"]
+    assert second.requests == [
+        "netbird_status",
+        "netbird_status",
+        "hold",
+        "netbird_status",
+    ]
+
+
+def test_a_refusal_that_stands_after_the_hold_is_the_answer(tmp_path):
+    address = str(tmp_path / "daemon.sock")
+    daemon = HoldingDaemon(foreign={4100})
+    server = holding_server(address, daemon)
+    try:
+        answer = ask_as_holder(address, {"verb": "netbird_status"})
+    finally:
+        server.stop()
+
+    assert answer == client_not_holder()
+    assert daemon.requests == ["netbird_status", "hold", "netbird_status"]
+
+
+def test_a_request_the_daemon_answers_is_asked_once(tmp_path):
+    address = str(tmp_path / "daemon.sock")
+    daemon = HoldingDaemon()
+    server = holding_server(address, daemon)
+    try:
+        ask_client_daemon(address, {"verb": "hold"})
+        ask_as_holder(address, {"verb": "tailscale_status"})
+    finally:
+        server.stop()
+
+    assert daemon.requests == ["hold", "tailscale_status"]

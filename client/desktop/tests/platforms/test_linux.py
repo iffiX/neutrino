@@ -163,7 +163,7 @@ class DaemonAsks:
 @pytest.fixture
 def daemon(monkeypatch):
     asks = DaemonAsks()
-    monkeypatch.setattr(linux_module, "ask_client_daemon", asks)
+    monkeypatch.setattr(linux_module, "ask_as_holder", asks)
     return asks
 
 

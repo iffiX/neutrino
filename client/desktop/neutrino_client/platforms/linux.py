@@ -44,7 +44,7 @@ from neutrino_client.constants import (
     CLIENT_UPDATE_RESULT_NAME,
     CLIENT_UPDATE_RUNNER_VERB,
 )
-from neutrino_client.control.daemon_socket import ask_client_daemon
+from neutrino_client.control.daemon_socket import ask_as_holder
 from neutrino_client.core.share_mount import CIFS_HELPER, CIFS_HELPER_PATH
 from neutrino_client.exceptions import (
     ClientUpdateError,
@@ -641,7 +641,7 @@ class LinuxPlatform(ClientPlatform):
                 ``failure_code`` when it does not answer.
         """
         try:
-            answer = ask_client_daemon(
+            answer = ask_as_holder(
                 self.client_daemon_address(),
                 request,
                 timeout_s=CLIENT_MOUNT_REQUEST_TIMEOUT_S,
