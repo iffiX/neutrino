@@ -267,6 +267,14 @@ Neutrino Hub ships with:
 - [hostapd](https://w1.fi/hostapd/): the wireless access point
 - [v2fly geodata](https://github.com/v2fly/domain-list-community): the domain and IP lists for split routing
 
+## Reporting problems and wishes
+
+Neutrino Hub aims to make reaching your own machines easy and to keep that access safe. One person cannot find every problem, so scan this repository as hard as you like with Claude or any other AI tool.
+
+- Security problems: [report privately](https://github.com/iffiX/neutrino/security/advisories/new), not in a public issue; [SECURITY.md](SECURITY.md) has the process. Thank you to everyone who reports privately.
+- Other problems: [bug report](https://github.com/iffiX/neutrino/issues/new?template=bug_report.yml)
+- Wishes: [something you want Neutrino to do](https://github.com/iffiX/neutrino/issues/new?template=feature_request.yml)
+
 ## License
 
 Neutrino is distributed under the [MIT](LICENSE) and [AGPL-3.0](client/android/LICENSE) licenses. The Android and iOS apps use AGPL-3.0. Author: Muhan Li / iffiX.

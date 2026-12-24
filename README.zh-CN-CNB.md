@@ -246,6 +246,14 @@ API 密钥或者订阅账号在中枢上添加一次，每台电脑上的 AI 工
 - [dnsmasq](https://thekelleys.org.uk/dnsmasq/doc.html)：局域网的 DHCP 和 DNS
 - [hostapd](https://w1.fi/hostapd/)：无线接入点
 
+## 报告问题和许愿
+
+微子·中枢想让大家方便地访问自己的机器，也要让这份访问是安全的。一个人查不完所有问题，欢迎用 Claude 或任何 AI 工具猛猛地扫描这个仓库。
+
+- 安全问题：[私下报告](https://github.com/iffiX/neutrino/security/advisories/new)，不要开公开的 issue，处理流程见 [SECURITY.md](SECURITY.md)。非常感谢每一位私下报告的人。
+- 其他问题：[问题反馈](https://github.com/iffiX/neutrino/issues/new?template=bug_report.yml)
+- 许愿：[想让微子做的事](https://github.com/iffiX/neutrino/issues/new?template=feature_request.yml)
+
 ## 许可证
 
 微子使用 [MIT](LICENSE) 与 [AGPL-3.0](client/android/LICENSE) 许可证分发，其中 Android 和 iOS 应用使用 AGPL-3.0。作者 Muhan Li / iffiX。

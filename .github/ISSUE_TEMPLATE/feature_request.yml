@@ -1,5 +1,5 @@
-name: Feature request / 功能建议
-description: Something you want Neutrino to do. / 想让它做的事。
+name: Wish / 许愿
+description: Something you want Neutrino to do. / 想让微子做的事。
 labels: [enhancement]
 body:
   - type: textarea
@@ -29,3 +29,9 @@ body:
     id: more
     attributes:
       label: Anything else / 其他
+  - type: checkboxes
+    id: test
+    attributes:
+      label: Testing / 测试
+      options:
+        - label: I can help test it. / 我愿意帮忙测试。

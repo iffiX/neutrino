@@ -5,4 +5,4 @@ contact_links:
     about: Install, quick start, every panel page, troubleshooting. / 安装、快速上手、面板每一页、故障排查。
   - name: Security issue / 安全问题
     url: https://github.com/iffiX/neutrino/security/advisories/new
-    about: Report it privately here, not as a public issue. / 在这里私下报告，不要开公开的 issue。
+    about: Report it privately here, not as a public issue; SECURITY.md has the process. / 在这里私下报告，不要开公开的 issue；流程见 SECURITY.md。
