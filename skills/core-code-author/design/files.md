@@ -458,25 +458,41 @@ it, and has the same descriptor. The rule covers the whole tree: every folder
 and file under the folder carries only what it inherits from it. A descriptor
 set on a folder does not reach what already stands under it, so the client's
 installer resets each access list under its folder on every install, upgrade
-and repair. `C:\ProgramData` lets every account make a folder, so each
-installer takes `C:\ProgramData\Neutrino` before it creates anything there:
-it makes the folder when it is not there, removes a link it stands on, makes
-the administrators its owner, and sets its whole access list to SYSTEM and the
-administrators, with the Users group reading that folder alone. It does the
-same to its own `<package>` folder, and when that folder was a link or
-belonged to an account other than the administrators or SYSTEM it closes
-everything under it: each link removed without being entered, the owner set,
-each access list reset. The hub's and the agent's installers leave a tree the
-administrators or SYSTEM own as it is, since the agent sets access lists of
-its own under `state`; the client's installer closes its tree at every
-install, upgrade and repair. A junction that relocates
-`C:\ProgramData\Neutrino` or a package's folder is not supported and is
-removed at install: an installer that followed it would write its folders and
+and repair.
+
+**An installer on Windows keeps only a folder of its own.**
+`C:\ProgramData` lets every account make a folder, and the account that made
+one can change its access list, and keep files open in it, after its owner
+changes. So each installer keeps `C:\ProgramData\Neutrino` and its own
+`<package>` folder only when SYSTEM or the administrators own the folder and
+it is no link, and checks both before it creates anything there. A folder it
+keeps has its access list set again: SYSTEM and the administrators, with the
+Users group reading `C:\ProgramData\Neutrino` alone. Anything else at the
+name, a link, a file or another account's folder, is renamed beside itself to
+`<name>.set_aside_<id>` without being entered, and the installer creates the
+folder with its access list in the same call. What is set aside keeps its
+content and its owner, and a later install leaves it as it is. The hub's and
+the agent's installers leave what stands under a folder they keep, since the
+agent sets access lists of its own under `state`. The client's installer goes
+through its tree at every install, upgrade and repair: an entry SYSTEM or the
+administrators own has its access list reset, and every other entry, each
+link among them, is set aside the same way. A junction that relocates
+`C:\ProgramData\Neutrino` or a package's folder is not supported and is set
+aside at install: an installer that followed it would write its folders and
 their secrets wherever the link points, and it does not tell a link an
-administrator made from one another account planted. On macOS the postinstall
-creates `config` and `state`
-owned by root:wheel with mode 0700, and the `chmod 0600` on each secret holds
-as on Linux. The agent's `state` alone is mode 755, so every account reaches
+administrator made from one another account planted.
+
+A name that cannot be freed, as when another account holds a file open under
+it, ends the install in an error before the installer writes anything under
+that name.
+The client's package removes the earlier version inside its own transaction,
+so that failed install puts the earlier client back with its services
+running. The hub's and the agent's packages remove the earlier version before
+their transaction, which the agent's removal of an earlier RustDesk depends
+on, and a failed install of either leaves neither version installed.
+
+On macOS the postinstall creates `config` and `state` owned by root:wheel
+with mode 0700, and the `chmod 0600` on each secret holds as on Linux. The agent's `state` alone is mode 755, so every account reaches
 `vscode/`, `code_server/`, `cloudcli/`, `codeg/`, `dsh/`, `kimi_code/`, `siyuan/` and each command line program's directory under it.
 
 ## /var/log/neutrino: what happened
