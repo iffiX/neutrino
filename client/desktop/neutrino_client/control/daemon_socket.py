@@ -4,9 +4,10 @@ A request is one line of JSON and so is its answer; the connection then
 ends. On Linux and macOS the socket is a Unix socket every account may
 open, mode 0666; on Windows it is a named pipe whose security
 descriptor admits SYSTEM, the administrators and the accounts logged on at
-the machine, none of which may create an instance of it. What a request may
-do is the daemon's to judge; nothing here reads who asked. The files
-daemon answers on a pipe of its own through the same server.
+the machine, none of which may create an instance of it. The server reads
+the account and the process on the other end of each connection from the
+system and hands them to the daemon with the request; the daemon judges
+what the request may do.
 """
 
 # PEP 604 unions below are annotations only; this keeps them lazy so the
@@ -27,6 +28,10 @@ from neutrino_client.constants import (
     CLIENT_DAEMON_REQUEST_TIMEOUT_S,
     CLIENT_DAEMON_SOCKET_MODE,
 )
+from neutrino_client.platforms import win32
+
+# What a request over the size limit is answered with.
+REQUEST_INVALID_CODE = "overlay_request_invalid"
 
 
 def _is_pipe(address: str) -> bool:
@@ -44,6 +49,21 @@ def _is_answering(path: str) -> bool:
         return False
     finally:
         probe.close()
+
+
+def is_answer_late(error) -> bool:
+    """Whether a request found the daemon there but got no answer in time.
+
+    Args:
+        error: What :func:`ask_client_daemon` raised.
+
+    Returns:
+        True for a timeout, and for a Windows pipe whose every instance
+        stayed busy.
+    """
+    return isinstance(error, (TimeoutError, socket.timeout)) or (
+        getattr(error, "winerror", None) == win32.ERROR_PIPE_BUSY
+    )
 
 
 def ask_client_daemon(
@@ -106,7 +126,7 @@ class _DaemonRequestHandler(socketserver.StreamRequestHandler):
         daemon = self.server.client_daemon
         line = self.rfile.readline(CLIENT_DAEMON_REQUEST_LIMIT_BYTES + 1)
         if len(line) > CLIENT_DAEMON_REQUEST_LIMIT_BYTES:
-            answer = {"code": self.server.daemon_invalid_code, "params": {}}
+            answer = {"code": REQUEST_INVALID_CODE, "params": {}}
         else:
             try:
                 request = json.loads(line.decode("utf-8"))
@@ -165,24 +185,20 @@ class DaemonSocketServer:
         address: str,
         log=print,
         pipe_api=None,
-        invalid_code: str = "overlay_request_invalid",
         identify=None,
     ):
         """
         Args:
-            daemon: What answers each request through ``handle(request)``:
-                the :class:`~neutrino_client.core.client_daemon.ClientDaemon`
-                or the files daemon.
+            daemon: What answers each request through ``handle(request,
+                peer=)``: the
+                :class:`~neutrino_client.core.client_daemon.ClientDaemon`.
             address: The socket path or pipe name to serve on.
             log: Callable used for progress messages.
             pipe_api: The Win32 pipe seam; None uses the real one.
-            invalid_code: The code a request over the size limit is answered
-                with.
             identify: ``identify(connection)`` returns who is on the other
-                end, ``{"account", "pid"}``, handed to the daemon as
+                end, ``{"account", "pid", "uid"}``, handed to the daemon as
                 ``peer``; None hands nothing.
         """
-        self._invalid_code = invalid_code
         self._identify = identify
         self._daemon = daemon
         self._address = address
@@ -227,7 +243,6 @@ class DaemonSocketServer:
             os.chmod(self._address, CLIENT_DAEMON_SOCKET_MODE)
         server.client_daemon = self._daemon
         server.daemon_log = self._log
-        server.daemon_invalid_code = self._invalid_code
         server.daemon_identify = self._identify
         self._server = server
 

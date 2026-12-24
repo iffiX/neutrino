@@ -167,7 +167,7 @@ def test_a_mount_that_failed_prints_its_words_and_exits_1(running, capsys):
                 "path": "/x",
                 "state": "failed",
                 "is_attached": False,
-                "code": "pkexec_missing",
+                "code": "mount_tooling_missing",
                 "params": {},
             }
         ]
@@ -175,7 +175,7 @@ def test_a_mount_that_failed_prints_its_words_and_exits_1(running, capsys):
     running.answers["/api/services/file"] = _then(running, failed)
 
     assert file.main_mount("lab-gpu") == 1
-    assert capsys.readouterr().err.strip() == wording.word_code("pkexec_missing")
+    assert capsys.readouterr().err.strip() == wording.word_code("mount_tooling_missing")
 
 
 def test_a_mount_waits_while_the_record_is_at_work(running):

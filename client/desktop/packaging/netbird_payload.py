@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from neutrino_client.constants import CLIENT_INSTALL_PREFIX_LINUX  # noqa: E402
 from neutrino_client.netbird.constants import (  # noqa: E402
     CLIENT_NETBIRD_CONFIG_PATH_DARWIN,
-    CLIENT_NETBIRD_DAEMON_PORT_WINDOWS,
+    CLIENT_NETBIRD_DAEMON_ADDRESS_WINDOWS,
     CLIENT_NETBIRD_LAUNCHD_LABEL,
     CLIENT_NETBIRD_SERVICE_LINUX,
     CLIENT_NETBIRD_SERVICE_WINDOWS,
@@ -85,11 +85,11 @@ LINUX_UNITS_STOP = (
 )
 
 # How NetBird's Windows service runs, its state and its log under the
-# client's directories in ProgramData, answering on a loopback port of its own.
+# client's directories in ProgramData, answering on a pipe of its own.
 NETBIRD_SERVICE_ARGUMENTS = (
     "service run --config "
     '"[CommonAppDataFolder]Neutrino\\client\\state\\netbird\\config.json"'
-    f" --daemon-addr tcp://127.0.0.1:{CLIENT_NETBIRD_DAEMON_PORT_WINDOWS}"
+    f" --daemon-addr {CLIENT_NETBIRD_DAEMON_ADDRESS_WINDOWS}"
     ' --log-file "[CommonAppDataFolder]Neutrino\\client\\log\\netbird.log"'
 )
 # The services the Windows package registers for it.
@@ -274,7 +274,8 @@ def darwin_daemons(installed_contents: Path, log_dir: str) -> tuple:
 
     Returns:
         One ``{label, program_arguments, log_path, extra, state_dir}``: the
-        daemon runs NetBird on a socket of its own, is not started at load,
+        daemon runs NetBird on a socket of its own in a directory only root
+        enters, is not started at load,
         since the client daemon starts it while NetBird is in use, and is
         kept running unless it exits cleanly.
     """
@@ -284,7 +285,7 @@ def darwin_daemons(installed_contents: Path, log_dir: str) -> tuple:
     config = shlex.quote(CLIENT_NETBIRD_CONFIG_PATH_DARWIN)
     socket_dir = shlex.quote(str(Path(CLIENT_NETBIRD_SOCKET_PATH_DARWIN).parent))
     command = (
-        f"mkdir -p {socket_dir}; "
+        f"mkdir -p {socket_dir}; chmod 0700 {socket_dir}; "
         f"exec {netbird} service run --config {config}"
         f" --daemon-addr unix://{CLIENT_NETBIRD_SOCKET_PATH_DARWIN}"
         " --log-file console"

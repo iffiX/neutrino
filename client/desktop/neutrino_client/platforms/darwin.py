@@ -8,7 +8,7 @@ under ``/Volumes``, read back from the mount table. The place the person
 chose, a directory under the home, is made a symbolic link to that volume,
 and removed at the unmount; ``diskutil unmount`` ejects the volume. The control channel is a
 Unix socket in the person's client directory, whose peer identity comes
-from the kernel's ``LOCAL_PEERCRED``. An EasyTier network is asked of the
+from the kernel's ``LOCAL_PEERCRED``. Every virtual network is asked of the
 client daemon over its socket, which needs no administrator.
 """
 
@@ -16,6 +16,8 @@ client daemon over its socket, which needs no administrator.
 # client still imports on Python 3.9.
 from __future__ import annotations
 
+import ctypes
+import ctypes.util
 import ipaddress
 import os
 import re
@@ -30,6 +32,7 @@ try:
 except ImportError:  # Windows has no account database module.
     pwd = None
 
+from neutrino_client import bundled
 from neutrino_client.constants import (
     CLIENT_AGENT_PROGRAM_DIR_DARWIN,
     CLIENT_CLIPBOARD_TIMEOUT_S,
@@ -39,6 +42,7 @@ from neutrino_client.constants import (
     CLIENT_LAUNCHD_DAEMONS_DIR,
     CLIENT_LOCAL_NETWORKS_TIMEOUT_S,
     CLIENT_LOG_DIR_DARWIN,
+    CLIENT_PROGRAM_DARWIN,
     CLIENT_TRANSPORT_SOCKET_NAME,
     CLIENT_UPDATE_OPEN_DARWIN,
 )
@@ -49,12 +53,14 @@ from neutrino_client.tailscale.constants import (
 )
 from neutrino_client.netbird.constants import (
     CLIENT_NETBIRD_LAUNCHD_LABEL,
+    CLIENT_NETBIRD_SOCKET_DIR_MODE,
     CLIENT_NETBIRD_SOCKET_PATH_DARWIN,
 )
 from neutrino_client.platforms.base import (
     ClientPlatform,
     ifconfig_broadcast_addresses,
     ifconfig_networks,
+    make_private_directory,
     netstat_routes,
     read_share_credentials,
     run_quietly,
@@ -73,6 +79,10 @@ LOCAL_PEERCRED = 0x0001
 LOCAL_PEERPID = 0x0002
 XUCRED_FORMAT = "II"
 XUCRED_SIZE = 76
+# The library that names a process's program file, and the most its path
+# may be, ``PROC_PIDPATHINFO_MAXSIZE``.
+PROCESS_LIBRARY = "proc"
+PROCESS_PATH_LIMIT_BYTES = 4096
 
 MOUNT_SCRIPT_COMMAND = ["osascript", "-"]
 # The script waits on the system's own dialogs; one killed under a dialog
@@ -254,14 +264,14 @@ class DarwinPlatform(ClientPlatform):
             connection: The accepted socket.
 
         Returns:
-            ``{"account", "pid"}``.
+            ``{"account", "pid", "uid"}``.
 
         Raises:
             OSError: When the socket carries no credentials.
         """
         identity = self.read_peer_identity(connection)
         pid = connection.getsockopt(SOL_LOCAL, LOCAL_PEERPID)
-        return {"account": identity["account"], "pid": pid}
+        return {"account": identity["account"], "pid": pid, "uid": identity["uid"]}
 
     def watch_process(self, pid: int) -> "DarwinProcessWatch":
         """A kqueue watch on one running process's exit.
@@ -275,7 +285,12 @@ class DarwinPlatform(ClientPlatform):
         Raises:
             OSError: When the process does not run.
         """
-        return DarwinProcessWatch(pid)
+        return DarwinProcessWatch(pid, programs=self.client_programs())
+
+    def client_programs(self) -> list:
+        """``nclient`` in the app bundle's ``Contents/MacOS``, when it is there."""
+        program = os.path.join(bundled.package_parent_dir(), CLIENT_PROGRAM_DARWIN)
+        return [program] if os.path.isfile(program) else []
 
     def validate_mount_location(self, *, location: str) -> "dict | None":
         """Judge a place: an absolute path under the home.
@@ -595,8 +610,15 @@ class DarwinPlatform(ClientPlatform):
         return CLIENT_DAEMON_SOCKET_PATH_DARWIN
 
     def netbird_daemon_address(self) -> str:
-        """``unix:///var/run/neutrino/client/netbird.sock``."""
+        """``unix:///var/run/neutrino/client/netbird/netbird.sock``."""
         return "unix://" + CLIENT_NETBIRD_SOCKET_PATH_DARWIN
+
+    def secure_netbird_socket_dir(self) -> None:
+        """Make ``/var/run/neutrino/client/netbird``, mode 0700."""
+        make_private_directory(
+            os.path.dirname(CLIENT_NETBIRD_SOCKET_PATH_DARWIN),
+            CLIENT_NETBIRD_SOCKET_DIR_MODE,
+        )
 
     def netbird_service_commands(self, is_on: bool) -> list:
         """The LaunchDaemon loaded and ``launchctl kickstart``, or ``launchctl bootout``."""
@@ -692,17 +714,46 @@ class DarwinPlatform(ClientPlatform):
         return ""
 
 
+def process_program_path(pid: int) -> str:
+    """The program file a process runs, as ``proc_pidpath`` names it.
+
+    Args:
+        pid: The process id.
+
+    Returns:
+        The absolute path.
+
+    Raises:
+        OSError: When the process does not run or its path cannot be read.
+    """
+    library = ctypes.CDLL(ctypes.util.find_library(PROCESS_LIBRARY), use_errno=True)
+    buffer = ctypes.create_string_buffer(PROCESS_PATH_LIMIT_BYTES)
+    length = library.proc_pidpath(pid, buffer, PROCESS_PATH_LIMIT_BYTES)
+    if length <= 0:
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error))
+    return os.fsdecode(buffer.value)
+
+
 class DarwinProcessWatch:
     """One process the daemon waits on, through a kqueue exit event."""
 
-    def __init__(self, pid: int):
+    def __init__(self, pid: int, *, programs=(), program_path=None):
         """
         Args:
             pid: The process id.
+            programs: The installed client's program files.
+            program_path: ``program_path(pid)`` returns the program file a
+                process runs; None is :func:`process_program_path`.
 
         Raises:
             OSError: When the process does not run.
         """
+        self._pid = pid
+        self._programs = tuple(programs)
+        self._program_path = (
+            program_path if program_path is not None else process_program_path
+        )
         self._queue = select.kqueue()
         self._has_ended = False
         try:
@@ -732,6 +783,24 @@ class DarwinProcessWatch:
         if self._queue.control(None, 1, 0):
             self._has_ended = True
         return not self._has_ended
+
+    def is_client_program(self) -> bool:
+        """Whether the process runs one of the installed client's program files.
+
+        Returns:
+            True when its program is the same file as one of the programs.
+
+        Raises:
+            OSError: When the process's program cannot be read.
+        """
+        running = self._program_path(self._pid)
+        for program in self._programs:
+            try:
+                if os.path.samefile(running, program):
+                    return True
+            except OSError:
+                continue
+        return False
 
     def close(self) -> None:
         """Let the queue go. Idempotent."""

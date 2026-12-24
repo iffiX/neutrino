@@ -5,9 +5,10 @@ per machine from the second up, kept per hub and machine across a restart.
 The SOCKS endpoint, driven by a real SOCKS5 client over the loopback: it
 takes ``<address>:445`` of a machine it knows behind its login and hands it
 to the connector naming a ``file`` entry of that machine, and refuses every
-other address, port, command and login. The hold on the daemon: ``up`` with
-the endpoint before a mount, every failure the one refusal, ``down`` only
-while the daemon serves this resident.
+other address, port, command and login. The use of the client daemon:
+``files_up`` with the endpoint before a mount, every failure the one
+refusal but a daemon that does not take this client for the holder, which
+is ``client_not_holder``, and ``files_down`` only after an up.
 """
 
 import socket
@@ -340,8 +341,8 @@ def test_each_start_makes_a_fresh_login_and_a_stop_ends_every_relay(plan, connec
 
 
 class FilesPlatform(ClientPlatform):
-    def files_daemon_address(self):
-        return "\\\\.\\pipe\\neutrino_client_files"
+    def client_daemon_address(self):
+        return "\\\\.\\pipe\\neutrino_client_daemon"
 
 
 class Daemon:
@@ -354,16 +355,16 @@ class Daemon:
         self.serving = 0
 
     def __call__(self, address, request):
-        assert address == "\\\\.\\pipe\\neutrino_client_files"
+        assert address == "\\\\.\\pipe\\neutrino_client_daemon"
         self.requests.append(dict(request))
         if self.error is not None:
             raise self.error
         verb = request["verb"]
         if verb in self.answers:
             return self.answers[verb]
-        if verb == "up":
+        if verb == "files_up":
             self.serving = request["port"]
-        if verb == "down":
+        if verb == "files_down":
             self.serving = 0
         return {"is_up": bool(self.serving), "port": self.serving}
 
@@ -394,7 +395,7 @@ def test_a_mount_brings_the_adapter_up_for_this_endpoint(adapter, daemon):
 
     assert daemon.requests == [
         {
-            "verb": "up",
+            "verb": "files_up",
             "port": endpoint.port,
             "user": endpoint.user,
             "password": endpoint.password,
@@ -409,7 +410,10 @@ def test_every_mount_asks_again_so_a_restarted_service_comes_back(adapter, daemo
     held.host("h1", "d1", ANN)
     held.host("h1", "d2", ANN)
 
-    assert [request["verb"] for request in daemon.requests] == ["up", "up"]
+    assert [request["verb"] for request in daemon.requests] == [
+        "files_up",
+        "files_up",
+    ]
 
 
 def test_a_missing_or_stopped_service_is_the_one_refusal(adapter, daemon):
@@ -420,12 +424,12 @@ def test_a_missing_or_stopped_service_is_the_one_refusal(adapter, daemon):
         held.host("h1", "d1", ANN)
 
     assert raised.value.code == "files_adapter_unavailable"
-    assert raised.value.detail == "NeutrinoClientFiles does not answer"
+    assert raised.value.detail == "NeutrinoClientDaemon does not answer"
 
 
 def test_a_refusing_service_names_what_failed(adapter, daemon):
     held, _ = adapter
-    daemon.answers["up"] = {
+    daemon.answers["files_up"] = {
         "code": "files_adapter_unavailable",
         "params": {"detail": "the adapter neutrino_files is not up"},
     }
@@ -438,7 +442,7 @@ def test_a_refusing_service_names_what_failed(adapter, daemon):
 
 def test_an_answer_that_is_not_up_is_refused(adapter, daemon):
     held, _ = adapter
-    daemon.answers["up"] = {"is_up": False, "port": 1}
+    daemon.answers["files_up"] = {"is_up": False, "port": 1}
 
     with pytest.raises(ShareAttachError) as raised:
         held.host("h1", "d1", ANN)
@@ -460,27 +464,17 @@ def test_a_platform_with_no_adapter_is_refused(plan, connector):
     assert raised.value.detail == "unsupported_platform"
 
 
-def test_down_takes_the_adapter_down_while_it_serves_this_resident(adapter, daemon):
+def test_down_takes_the_adapter_down_after_an_up(adapter, daemon):
     held, _ = adapter
     held.host("h1", "d1", ANN)
 
+    held.down()
     held.down()
 
     assert [request["verb"] for request in daemon.requests] == [
-        "up",
-        "status",
-        "down",
+        "files_up",
+        "files_down",
     ]
-
-
-def test_down_leaves_an_adapter_another_resident_asked_for_last(adapter, daemon):
-    held, _ = adapter
-    held.host("h1", "d1", ANN)
-    daemon.serving = 1
-
-    held.down()
-
-    assert [request["verb"] for request in daemon.requests] == ["up", "status"]
 
 
 def test_down_asks_nothing_when_nothing_was_brought_up(adapter, daemon):
@@ -505,7 +499,7 @@ def test_a_quit_takes_the_adapter_down_and_stops_the_endpoint(adapter, daemon):
 
     held.stop()
 
-    assert daemon.requests[-1] == {"verb": "down"}
+    assert daemon.requests[-1] == {"verb": "files_down"}
     assert not endpoint.is_running
 
 
@@ -542,15 +536,17 @@ def test_the_daemons_probe_is_refused_without_a_log_line(plan, connector):
     assert "files endpoint refused 198.19.255.9:445" in lines  # scan: allow
 
 
-def test_an_adapter_held_by_another_account_is_its_own_refusal(adapter, daemon):
+def test_a_client_that_does_not_hold_the_machine_is_its_own_refusal(adapter, daemon):
     held, _ = adapter
-    daemon.answers["up"] = {"code": "files_adapter_in_use", "params": {}}
+    daemon.answers["files_up"] = {"code": "client_not_holder", "params": {}}
 
     with pytest.raises(ShareAttachError) as raised:
         held.host("h1", "d1", ANN)
 
-    assert raised.value.code == "files_adapter_in_use"
+    assert raised.value.code == "client_not_holder"
     assert raised.value.detail == ""
+    held.down()
+    assert [request["verb"] for request in daemon.requests] == ["files_up"]
 
 
 def test_a_share_nobody_publishes_is_one_line_until_it_comes_back(plan, connector):

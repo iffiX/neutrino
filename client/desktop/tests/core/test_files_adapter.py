@@ -1,22 +1,23 @@
-"""The files daemon: tun2socks on the adapter for the resident that asked last.
+"""The files adapter in the client daemon: tun2socks on the adapter for the holder.
 
 tun2socks is a fake process and giving the adapter its address a recorded
 call, so the whole state machine runs here: up starts tun2socks towards the
 endpoint and gives the adapter its address, the same up again changes
 nothing, another endpoint restarts it, down ends it, and every failure is
 the one refusal with what failed. No answer and no log line carries the
-user name or the password.
+user name or the password. The adapter is taken down within a tick once no
+client holds the machine, and stays up while one does.
 """
 
 import pytest
 
-from neutrino_client.core.files_daemon import (
-    FilesAdapterDaemon,
+from neutrino_client.core.files_adapter import (
+    FilesAdapterRoot,
     adapter_carries,
     tun2socks_command,
 )
 
-UP = {"verb": "up", "port": 40001, "user": "u1", "password": "p-Secret_1"}
+UP = {"verb": "files_up", "port": 40001, "user": "u1", "password": "p-Secret_1"}
 
 
 def answered():
@@ -80,7 +81,7 @@ def daemon(started, adapter, lines):
         started.append(process)
         return process
 
-    return FilesAdapterDaemon(
+    return FilesAdapterRoot(
         tun2socks_path="C:\\nc\\bin\\tun2socks.exe",
         configure_adapter=adapter.configure,
         log=lines.append,
@@ -103,16 +104,16 @@ def test_tun2socks_runs_on_the_adapter_towards_the_endpoint():
     ]
 
 
-def test_nothing_runs_until_a_resident_asks(daemon, started):
+def test_nothing_runs_until_the_holder_asks(daemon, started):
     assert daemon.command() is None
-    assert daemon.handle({"verb": "status"}) == {"is_up": False, "port": 0}
+    assert daemon.status() == {"is_up": False, "port": 0}
     assert started == []
 
 
 def test_up_starts_tun2socks_and_gives_the_adapter_its_address(
     daemon, started, adapter, lines
 ):
-    answer = daemon.handle(dict(UP))
+    answer = daemon.up(dict(UP))
 
     assert answer == {"is_up": True, "port": 40001}
     (process,) = started
@@ -126,8 +127,8 @@ def test_up_starts_tun2socks_and_gives_the_adapter_its_address(
 
 
 def test_the_same_up_again_changes_nothing(daemon, started, adapter):
-    daemon.handle(dict(UP))
-    answer = daemon.handle(dict(UP))
+    daemon.up(dict(UP))
+    answer = daemon.up(dict(UP))
 
     assert answer == {"is_up": True, "port": 40001}
     assert len(started) == 1
@@ -137,8 +138,8 @@ def test_the_same_up_again_changes_nothing(daemon, started, adapter):
 def test_another_endpoint_restarts_tun2socks_for_the_one_that_asked_last(
     daemon, started, adapter
 ):
-    daemon.handle(dict(UP))
-    answer = daemon.handle(dict(UP, port=40002, password="p2"))
+    daemon.up(dict(UP))
+    answer = daemon.up(dict(UP, port=40002, password="p2"))
 
     assert answer == {"is_up": True, "port": 40002}
     assert len(started) == 2
@@ -148,8 +149,8 @@ def test_another_endpoint_restarts_tun2socks_for_the_one_that_asked_last(
 
 
 def test_down_ends_tun2socks(daemon, started, lines):
-    daemon.handle(dict(UP))
-    answer = daemon.handle({"verb": "down"})
+    daemon.up(dict(UP))
+    answer = daemon.down()
 
     assert answer == {"is_up": False, "port": 0}
     assert started[0].status == -15
@@ -160,19 +161,21 @@ def test_down_ends_tun2socks(daemon, started, lines):
 @pytest.mark.parametrize(
     "request_",
     [
-        None,
-        {"verb": "launch"},
         dict(UP, port=0),
+        dict(UP, port=65536),
+        dict(UP, port=-1),
         dict(UP, port=True),
         dict(UP, port="40001"),
         dict(UP, user=""),
+        dict(UP, user="u" * 129),
+        dict(UP, user=7),
         dict(UP, password="has space"),
         dict(UP, password="has@at"),
-        {"verb": "up"},
+        {"verb": "files_up"},
     ],
 )
 def test_a_request_of_another_shape_is_refused(daemon, started, request_):
-    assert daemon.handle(request_) == {
+    assert daemon.up(request_) == {
         "code": "files_adapter_unavailable",
         "params": {"detail": "request_invalid"},
     }
@@ -180,14 +183,14 @@ def test_a_request_of_another_shape_is_refused(daemon, started, request_):
 
 
 def test_an_install_with_no_tun2socks_is_refused(adapter, lines):
-    daemon = FilesAdapterDaemon(
+    daemon = FilesAdapterRoot(
         tun2socks_path="",
         configure_adapter=adapter.configure,
         log=lines.append,
         probe=answered,
     )
 
-    assert daemon.handle(dict(UP)) == {
+    assert daemon.up(dict(UP)) == {
         "code": "files_adapter_unavailable",
         "params": {"detail": "bundle_missing"},
     }
@@ -198,7 +201,7 @@ def test_a_tun2socks_that_cannot_start_is_refused(adapter, lines):
     def refuse(argv, env):
         raise OSError("not a valid Win32 application")
 
-    daemon = FilesAdapterDaemon(
+    daemon = FilesAdapterRoot(
         tun2socks_path="t.exe",
         configure_adapter=adapter.configure,
         log=lines.append,
@@ -206,7 +209,7 @@ def test_a_tun2socks_that_cannot_start_is_refused(adapter, lines):
         probe=answered,
     )
 
-    assert daemon.handle(dict(UP)) == {
+    assert daemon.up(dict(UP)) == {
         "code": "files_adapter_unavailable",
         "params": {"detail": "tun2socks_not_started"},
     }
@@ -220,7 +223,7 @@ def test_an_adapter_that_cannot_take_its_address_ends_tun2socks(
 ):
     adapter.error = OSError("the adapter neutrino_files is not up")
 
-    answer = daemon.handle(dict(UP))
+    answer = daemon.up(dict(UP))
 
     assert answer == {
         "code": "files_adapter_unavailable",
@@ -237,7 +240,7 @@ def test_an_adapter_that_cannot_take_its_address_ends_tun2socks(
 def test_a_tun2socks_that_ended_and_came_back_gets_the_address_again(
     daemon, started, adapter, lines
 ):
-    daemon.handle(dict(UP))
+    daemon.up(dict(UP))
     started[0].status = 2
 
     assert daemon.status()["is_up"] is False
@@ -253,7 +256,7 @@ def test_a_tun2socks_that_ended_and_came_back_gets_the_address_again(
 
 def test_a_tick_with_nothing_due_does_nothing(daemon, adapter):
     daemon.tick()
-    daemon.handle(dict(UP))
+    daemon.up(dict(UP))
     daemon.tick()
 
     assert adapter.count == 1
@@ -261,7 +264,7 @@ def test_a_tick_with_nothing_due_does_nothing(daemon, adapter):
 
 def test_a_started_tun2socks_is_tied_to_the_daemon(adapter):
     tied = []
-    daemon = FilesAdapterDaemon(
+    daemon = FilesAdapterRoot(
         tun2socks_path="t.exe",
         configure_adapter=adapter.configure,
         bind_child=tied.append,
@@ -270,13 +273,13 @@ def test_a_started_tun2socks_is_tied_to_the_daemon(adapter):
         probe=answered,
     )
 
-    daemon.handle(dict(UP))
+    daemon.up(dict(UP))
 
     assert len(tied) == 1 and tied[0].argv[0] == "t.exe"
 
 
 def test_a_stop_ends_tun2socks_and_serves_nobody(daemon, started):
-    daemon.handle(dict(UP))
+    daemon.up(dict(UP))
     daemon.stop()
 
     assert started[0].status == -15
@@ -317,7 +320,7 @@ def test_up_is_answered_only_once_a_connection_through_the_adapter_is(
     and a mount sent then fails as a refused login."""
     clock = Clock()
     probe = LateProbe(clock, lost=3)
-    daemon = FilesAdapterDaemon(
+    daemon = FilesAdapterRoot(
         tun2socks_path="t.exe",
         configure_adapter=adapter.configure,
         log=lines.append,
@@ -327,7 +330,7 @@ def test_up_is_answered_only_once_a_connection_through_the_adapter_is(
         sleep=clock.sleep,
     )
 
-    answer = daemon.handle(dict(UP))
+    answer = daemon.up(dict(UP))
 
     assert answer == {"is_up": True, "port": 40001}
     assert probe.count == 4
@@ -342,7 +345,7 @@ def test_an_adapter_that_never_carries_a_connection_is_refused(adapter, lines):
         processes.append(FakeTun2socks(argv, env))
         return processes[-1]
 
-    daemon = FilesAdapterDaemon(
+    daemon = FilesAdapterRoot(
         tun2socks_path="t.exe",
         configure_adapter=adapter.configure,
         log=lines.append,
@@ -352,7 +355,7 @@ def test_an_adapter_that_never_carries_a_connection_is_refused(adapter, lines):
         sleep=clock.sleep,
     )
 
-    answer = daemon.handle(dict(UP))
+    answer = daemon.up(dict(UP))
 
     assert answer == {
         "code": "files_adapter_unavailable",
@@ -408,143 +411,51 @@ def test_a_probe_that_cannot_connect_is_not_carried():
     assert adapter_carries(dial) is False
 
 
-ALICE = {"account": "alice", "pid": 4100}
-ALICE_AGAIN = {"account": "Alice", "pid": 4200}
-BOB = {"account": "bob", "pid": 5100}
-IN_USE = {"code": "files_adapter_in_use", "params": {}}
-
-
-class Watches:
-    """Each watched process, running until the test ends it."""
-
-    def __init__(self):
-        self.ended = set()
-        self.opened = []
-        self.closed = []
-
-    def __call__(self, pid):
-        self.opened.append(pid)
-        watches = self
-
-        class Watch:
-            def is_running(self):
-                return pid not in watches.ended
-
-            def close(self):
-                watches.closed.append(pid)
-
-        return Watch()
-
-
-@pytest.fixture
-def watches():
-    return Watches()
-
-
-@pytest.fixture
-def shared(started, adapter, lines, watches):
-    """A daemon two accounts reach through the pipe."""
-
+def held_daemon(started, adapter, lines, is_held):
     def start(argv, env):
         process = FakeTun2socks(argv, env)
         started.append(process)
         return process
 
-    return FilesAdapterDaemon(
+    return FilesAdapterRoot(
         tun2socks_path="C:\\nc\\bin\\tun2socks.exe",
         configure_adapter=adapter.configure,
         log=lines.append,
         start_process=start,
         probe=answered,
-        watch_process=watches,
+        is_held=is_held,
     )
-
-
-def test_a_second_account_is_refused_and_the_first_keeps_its_adapter(
-    shared, started, lines
-):
-    assert shared.handle(dict(UP), peer=ALICE) == {"is_up": True, "port": 40001}
-
-    answer = shared.handle(dict(UP, port=40009, password="p9"), peer=BOB)
-
-    assert answer == IN_USE
-    assert len(started) == 1 and started[0].status is None
-    assert "socks5://u1:p-Secret_1@127.0.0.1:40001" in started[0].argv  # scan: allow
-    assert shared.status() == {"is_up": True, "port": 40001}
-    assert "up from bob refused: the adapter is held by alice" in lines
-
-
-def test_a_second_account_cannot_take_the_adapter_down(shared, started):
-    shared.handle(dict(UP), peer=ALICE)
-
-    assert shared.handle({"verb": "down"}, peer=BOB) == IN_USE
-    assert started[0].status is None
-    assert shared.handle({"verb": "status"}, peer=BOB) == {
-        "is_up": True,
-        "port": 40001,
-    }
-
-
-def test_a_later_client_of_the_same_account_is_served_in_its_place(
-    shared, started, watches
-):
-    shared.handle(dict(UP), peer=ALICE)
-
-    answer = shared.handle(dict(UP, port=40002, password="p2"), peer=ALICE_AGAIN)
-
-    assert answer == {"is_up": True, "port": 40002}
-    assert len(started) == 2
-    assert watches.opened == [4100, 4200]
-    assert watches.closed == [4100]
-
-
-def test_the_holders_down_frees_the_adapter_for_another_account(shared, started):
-    shared.handle(dict(UP), peer=ALICE)
-    shared.handle({"verb": "down"}, peer=ALICE)
-
-    answer = shared.handle(dict(UP, port=40009, password="p9"), peer=BOB)
-
-    assert answer == {"is_up": True, "port": 40009}
 
 
 def test_a_holder_that_ended_without_down_frees_the_adapter_within_a_tick(
-    shared, started, watches, lines
+    started, adapter, lines
 ):
-    shared.handle(dict(UP), peer=ALICE)
-    watches.ended.add(4100)
+    held = [True]
+    daemon = held_daemon(started, adapter, lines, lambda: held[0])
+    daemon.up(dict(UP))
+    held[0] = False
 
-    shared.tick()
+    daemon.tick()
 
     assert started[0].status == -15
-    assert shared.status() == {"is_up": False, "port": 0}
-    assert "the client of alice that held the adapter has ended" in lines
-    assert watches.closed == [4100]
-    assert shared.handle(dict(UP, port=40009, password="p9"), peer=BOB) == {
-        "is_up": True,
-        "port": 40009,
-    }
+    assert daemon.status() == {"is_up": False, "port": 0}
+    assert "the client the adapter served has ended" in lines
 
 
-def test_a_request_whose_asker_the_pipe_cannot_tell_is_refused_while_held(shared):
-    shared.handle(dict(UP), peer=ALICE)
+def test_the_adapter_stays_up_while_a_client_holds_the_machine(started, adapter, lines):
+    daemon = held_daemon(started, adapter, lines, lambda: True)
+    daemon.up(dict(UP))
 
-    assert shared.handle(dict(UP, port=40009, password="p9"), peer=None) == IN_USE
-    assert shared.handle({"verb": "down"}, peer=None) == IN_USE
+    daemon.tick()
+
+    assert started[0].status is None
+    assert daemon.status() == {"is_up": True, "port": 40001}
 
 
-def test_a_holder_that_cannot_be_watched_still_holds(started, adapter, lines):
-    def refuse(pid):
-        raise OSError("access denied")
+def test_a_tick_with_the_adapter_down_asks_nobody_who_holds(started, adapter, lines):
+    asked = []
+    daemon = held_daemon(started, adapter, lines, lambda: asked.append(1) or False)
 
-    daemon = FilesAdapterDaemon(
-        tun2socks_path="t.exe",
-        configure_adapter=adapter.configure,
-        log=lines.append,
-        start_process=FakeTun2socks,
-        probe=answered,
-        watch_process=refuse,
-    )
-    daemon.handle(dict(UP), peer=ALICE)
+    daemon.tick()
 
-    assert daemon.handle(dict(UP, port=40009), peer=BOB) == IN_USE
-    assert "the holding client cannot be watched: access denied" in lines
+    assert asked == [] and started == []

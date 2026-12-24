@@ -21,11 +21,13 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import time
 
 from neutrino_client import bundled
 from neutrino_client.core import files
+from neutrino_client.core.easytier_config import is_hostname
 from neutrino_client.core.subnet_routes import is_route
 from neutrino_client.tailscale.constants import (
     CLIENT_TAILSCALE_COMMAND_TIMEOUT_S,
@@ -39,6 +41,11 @@ from neutrino_client.tailscale.constants import (
     TAILSCALE_DAEMON_DOWN_MARKS,
     TAILSCALE_KEY_REFUSED_MARKS,
 )
+
+# What a tailnet's name, its MagicDNS suffix, may be.
+TAILNET_PATTERN = re.compile(r"[A-Za-z0-9.-]{0,255}")
+# What a key may be: one word of printable characters.
+AUTH_KEY_PATTERN = re.compile(r"[!-~]{1,1024}")
 
 
 def parse_status(text: str) -> "dict | None":
@@ -172,7 +179,8 @@ class ClientTailscaleRoot:
 
         Returns:
             None once ``tailscale up`` returned; else a refusal:
-            ``overlay_key_needed`` when the daemon holds no node of that
+            ``overlay_request_invalid`` for a tailnet, a hostname or a key
+            it does not take, ``overlay_key_needed`` when the daemon holds no node of that
             tailnet and no key came, ``overlay_key_refused`` when Tailscale
             refused the key, ``overlay_join_failed {detail}`` otherwise, and
             ``overlay_daemon_down`` when the daemon does not answer.
@@ -180,9 +188,15 @@ class ClientTailscaleRoot:
         Raises:
             OSError: When the service cannot be started or a file written.
         """
-        tailnet = str(request.get("tailnet", "") or "")
-        hostname = str(request.get("hostname", "") or "")
-        key = str(request.get("auth_key", "") or "")
+        tailnet = request.get("tailnet")
+        hostname = request.get("hostname", "")
+        key = request.get("auth_key", "")
+        if not isinstance(tailnet, str) or not TAILNET_PATTERN.fullmatch(tailnet):
+            return _refusal("overlay_request_invalid")
+        if not isinstance(hostname, str) or (hostname and not is_hostname(hostname)):
+            return _refusal("overlay_request_invalid")
+        if not isinstance(key, str) or (key and not AUTH_KEY_PATTERN.fullmatch(key)):
+            return _refusal("overlay_request_invalid")
         is_routes_accepted = request.get("is_routes_accepted") is not False
         files.write_text(self._in_use_path, "", mode=0o600)
         self._switch(True)

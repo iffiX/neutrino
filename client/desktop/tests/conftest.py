@@ -599,6 +599,34 @@ def discard(message: str) -> None:
     """Swallow the log lines."""
 
 
+class FakeProcessWatches:
+    """Stands in for the platform's process watch, for a client daemon.
+
+    A process runs until its id is added to ``ended``, and runs the
+    installed client unless its id is in ``foreign``.
+    """
+
+    def __init__(self, *, foreign=()):
+        self.ended = set()
+        self.foreign = set(foreign)
+        self.closed = []
+
+    def __call__(self, pid):
+        watches = self
+
+        class Watch:
+            def is_client_program(self):
+                return pid not in watches.foreign
+
+            def is_running(self):
+                return pid not in watches.ended
+
+            def close(self):
+                watches.closed.append(pid)
+
+        return Watch()
+
+
 # The hub's static public key a link carries, and this client's private key.
 HUB_KEY = "11" * 32
 PRIVATE_KEY = "22" * 32

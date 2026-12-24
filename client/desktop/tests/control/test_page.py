@@ -180,7 +180,7 @@ STATE_PATTERNS = (
 )
 
 # Strings the else-pattern catches that are not states: the CLI's own
-# switch words and the mount helper's mount type.
+# switch words and the mount's type.
 NON_STATES = {"off", "cifs"}
 
 # Mount record states the page words through ``is_attached`` rather than a
@@ -196,14 +196,7 @@ def emitted_codes() -> set:
         text = path.read_text(encoding="utf-8")
         for pattern in CODE_PATTERNS:
             codes.update(pattern.findall(text))
-    codes.update(_helper_exit_codes())
     return codes
-
-
-def _helper_exit_codes() -> set:
-    from neutrino_client.constants import CLIENT_MOUNT_HELPER_EXIT_CODES
-
-    return set(CLIENT_MOUNT_HELPER_EXIT_CODES.values())
 
 
 def emitted_states() -> set:
@@ -3664,8 +3657,6 @@ def test_the_managed_reason_is_one_text_with_its_code_in_both_languages():
 # The keys whose Chinese keeps 电脑, by the computer each names.
 KEYS_KEEPING_COMPUTER_WORD = {
     "code.client_held": "the computer the client runs on",
-    "code.files_adapter_in_use": "the computer the client runs on",
-    "code.pkexec_missing": "the computer the client runs on",
     "code.mount_not_authorized": "the computer the client runs on",
     "code.mount_tooling_missing": "the computer the client runs on",
     "code.crashed": "the computer the client runs on",

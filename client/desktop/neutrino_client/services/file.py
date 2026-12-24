@@ -10,7 +10,7 @@ system's own shape: on Linux and macOS a directory under the home,
 ``~/remote/<machine>-<share>`` by default, ``-<account>`` after it for a
 folder share's entry; on Windows a drive letter, the
 first free one by default. The privileged part of a mount is the
-platform's: on Linux it goes through the root helper under ``pkexec``.
+platform's: on Linux it is asked of the client daemon.
 The page's Open shows a mounted record's place in the system's file manager.
 
 A record in the store is the hub and entry a share came from, its host, its
@@ -849,7 +849,8 @@ class FileServiceHandler(ServiceTypeHandler):
 
         A share refusal the person has to act on, and every refusal the hub
         gave for the share's login, is not tried again on the timer; a host
-        out of reach is, since the network comes back on its own.
+        out of reach is, since the network comes back on its own, and so is
+        a client daemon that had not yet heard this client's hold.
         """
         self._problems[record_id] = refusal
         self._stages.pop(record_id, None)
@@ -858,6 +859,7 @@ class FileServiceHandler(ServiceTypeHandler):
             "share_unreachable",
             "hub_unreachable",
             "mount_failed",
+            "client_not_holder",
         )
         if is_settled:
             self._attached.discard(record_id)

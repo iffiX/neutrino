@@ -104,7 +104,8 @@ ENABLE_PROCESSED_OUTPUT = 0x0001
 ENABLE_VIRTUAL_TERMINAL_PROCESSING = 0x0004
 WAIT_OBJECT_0 = 0
 INFINITE = 0xFFFFFFFF
-# Waiting on a process the files daemon holds a handle on.
+# Waiting on a process the client daemon holds a handle on, and reading its
+# program file.
 SYNCHRONIZE = 0x00100000
 PROCESS_QUERY_LIMITED_INFORMATION = 0x00001000
 WAIT_TIMEOUT = 0x00000102
@@ -652,6 +653,12 @@ class Win32Libraries:
         self.kernel32.OpenProcess.argtypes = [DWORD, ctypes.c_int, DWORD]
         self.kernel32.GetNamedPipeClientProcessId.argtypes = [
             ctypes.c_void_p,
+            ctypes.POINTER(DWORD),
+        ]
+        self.kernel32.QueryFullProcessImageNameW.argtypes = [
+            ctypes.c_void_p,
+            DWORD,
+            ctypes.c_wchar_p,
             ctypes.POINTER(DWORD),
         ]
         self.kernel32.CreateJobObjectW.restype = ctypes.c_void_p

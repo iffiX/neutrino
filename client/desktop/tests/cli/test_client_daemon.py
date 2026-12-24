@@ -3,9 +3,12 @@
 The platform is a fake over a temporary directory and the core a fake
 process, so the whole daemon runs here: its state directory is made for
 root alone, what it held is restored and run at start with no client
-asking, a join over the real socket starts the core, a stop takes the core
-and the socket down. The verb is the one the system runs as root, and the
-one no person is refused for being root.
+asking, a join from the holder over the real socket starts the core, a stop
+takes the core and the socket down, and a request before a hold is refused.
+Each part is there only where the platform has it: the mount where it names
+a run directory, the files adapter where it has one, NetBird and EasyTier's
+tables where the install carries their programs. The verb is the one the
+system runs as root, and the one no person is refused for being root.
 """
 
 import os
@@ -17,7 +20,7 @@ import neutrino_client.core.easytier_supervisor as supervisor_module
 from neutrino_client.cli import entry
 from neutrino_client.control.daemon_socket import ask_client_daemon
 from neutrino_client.platforms.base import ClientPlatform
-from tests.conftest import discard
+from tests.conftest import FakeProcessWatches, discard
 
 
 class DaemonPlatform(ClientPlatform):
@@ -29,6 +32,7 @@ class DaemonPlatform(ClientPlatform):
         self.address = str(tmp_path / "daemon.sock")
         self.bound = []
         self.netbird_switches = []
+        self.watches = FakeProcessWatches()
 
     def easytier_state_dir(self):
         return self.state
@@ -44,6 +48,17 @@ class DaemonPlatform(ClientPlatform):
 
     def switch_netbird_service(self, is_on):
         self.netbird_switches.append(is_on)
+
+    def daemon_peer(self, connection):
+        return {"account": "lab", "pid": os.getpid(), "uid": os.getuid()}
+
+    def watch_process(self, pid):
+        return self.watches(pid)
+
+
+def ask(platform, request):
+    """One request over the daemon's real socket."""
+    return ask_client_daemon(platform.address, request)
 
 
 class FakeCore:
@@ -106,21 +121,23 @@ def test_the_daemon_makes_its_state_for_root_alone_and_answers(tmp_path, cores):
 
 def test_a_join_over_the_socket_starts_the_core_and_a_stop_ends_it(tmp_path, cores):
     platform = DaemonPlatform(tmp_path)
+    join = {
+        "verb": "join",
+        "network_name": "home",
+        "network_secret": "s3cret",  # scan: allow
+        "peer": "tcp://203.0.113.7:11010",
+        "hostname": "box",
+    }
     parts = daemon_cli.start_daemon(platform, platform.state, discard)
     try:
-        answer = ask_client_daemon(
-            platform.address,
-            {
-                "verb": "join",
-                "network_name": "home",
-                "network_secret": "s3cret",  # scan: allow
-                "peer": "tcp://203.0.113.7:11010",
-                "hostname": "box",
-            },
-        )
+        before = ask(platform, join)
+        held = ask(platform, {"verb": "hold"})
+        answer = ask(platform, join)
     finally:
         daemon_cli.stop_daemon(parts, discard)
 
+    assert before == {"code": "client_not_holder", "params": {}}
+    assert held == {"holder": "lab", "is_holder": True}
     assert answer["networks"] == ["home"] and answer["is_running"] is True
     (core,) = cores
     assert core.argv[0] == "/opt/easytier-core"
@@ -164,8 +181,9 @@ def test_tailscale_not_in_use_starts_no_child(tmp_path, cores):
 def test_what_was_joined_comes_back_at_start_with_no_client(tmp_path, cores):
     platform = DaemonPlatform(tmp_path)
     parts = daemon_cli.start_daemon(platform, platform.state, discard)
-    ask_client_daemon(
-        platform.address,
+    ask(platform, {"verb": "hold"})
+    ask(
+        platform,
         {
             "verb": "join_console",
             "config_server": "tcp://et-web.console.easytier.net:22020/etk_a",
@@ -182,6 +200,124 @@ def test_what_was_joined_comes_back_at_start_with_no_client(tmp_path, cores):
         "--config-server",
         "tcp://et-web.console.easytier.net:22020/etk_a",
         "--secure-mode=true",
+    ]
+
+
+def test_a_client_whose_program_is_not_the_installed_one_is_answered_nothing(
+    tmp_path, cores
+):
+    platform = DaemonPlatform(tmp_path)
+    platform.watches.foreign.add(os.getpid())
+    parts = daemon_cli.start_daemon(platform, platform.state, discard)
+    try:
+        held = ask(platform, {"verb": "hold"})
+        answer = ask(platform, {"verb": "leave_console"})
+        status = ask(platform, {"verb": "status"})
+    finally:
+        daemon_cli.stop_daemon(parts, discard)
+
+    assert held == {"code": "client_binary_invalid", "params": {}}
+    assert answer == {"code": "client_not_holder", "params": {}}
+    assert status["networks"] == []
+
+
+def test_a_platform_that_reads_no_peer_answers_only_the_open_verbs(tmp_path, cores):
+    class Unread(DaemonPlatform):
+        def daemon_peer(self, connection):
+            raise OSError("no credentials on this socket")
+
+    platform = Unread(tmp_path)
+    parts = daemon_cli.start_daemon(platform, platform.state, discard)
+    try:
+        held = ask(platform, {"verb": "hold"})
+        answer = ask(platform, {"verb": "netbird_status"})
+    finally:
+        daemon_cli.stop_daemon(parts, discard)
+
+    assert held == {"holder": "", "is_holder": False}
+    assert answer == {"code": "client_not_holder", "params": {}}
+
+
+def test_the_mount_is_there_only_where_the_platform_names_its_run_directory(
+    tmp_path, cores
+):
+    class Mounting(DaemonPlatform):
+        def share_mount_dir(self):
+            return str(tmp_path)
+
+    answers = []
+    for platform in (DaemonPlatform(tmp_path), Mounting(tmp_path)):
+        parts = daemon_cli.start_daemon(platform, platform.state, discard)
+        try:
+            ask(platform, {"verb": "hold"})
+            answers.append(ask(platform, {"verb": "mount", "share": ""}))
+        finally:
+            daemon_cli.stop_daemon(parts, discard)
+
+    assert answers == [
+        {"code": "unsupported_platform", "params": {}},
+        {"code": "mount_request_invalid", "params": {"field": "share"}},
+    ]
+
+
+def test_the_files_adapter_is_there_only_where_the_platform_has_one(tmp_path, cores):
+    class WithAdapter(DaemonPlatform):
+        has_files_adapter = True
+
+        def configure_files_adapter(self):
+            pass
+
+    answers = []
+    for platform in (DaemonPlatform(tmp_path), WithAdapter(tmp_path)):
+        parts = daemon_cli.start_daemon(platform, platform.state, discard)
+        try:
+            ask(platform, {"verb": "hold"})
+            answers.append(ask(platform, {"verb": "files_up", "port": 0}))
+            assert (parts["files_adapter"] is not None) is platform.has_files_adapter
+        finally:
+            daemon_cli.stop_daemon(parts, discard)
+
+    assert answers == [
+        {
+            "code": "files_adapter_unavailable",
+            "params": {"detail": "unsupported_platform"},
+        },
+        {"code": "files_adapter_unavailable", "params": {"detail": "request_invalid"}},
+    ]
+    assert os.path.isfile(os.path.join(platform.logs, "tun2socks.log"))
+    assert cores == []
+
+
+def test_netbird_and_easytiers_tables_are_there_only_when_carried(
+    tmp_path, cores, monkeypatch
+):
+    answers = []
+    for carried in (True, False):
+        monkeypatch.setattr(
+            daemon_cli,
+            "bundled_path",
+            lambda binary: "/opt/" + binary if carried else "",
+        )
+        platform = DaemonPlatform(tmp_path)
+        parts = daemon_cli.start_daemon(platform, platform.state, discard)
+        try:
+            ask(platform, {"verb": "hold"})
+            answers.append(
+                (
+                    ask(platform, {"verb": "netbird_on", "management_url": ""}),
+                    ask(platform, {"verb": "easytier_status", "table": "config"}),
+                )
+            )
+        finally:
+            daemon_cli.stop_daemon(parts, discard)
+
+    invalid = {"code": "overlay_request_invalid", "params": {}}
+    assert answers == [
+        (invalid, invalid),
+        (
+            {"code": "bundle_missing", "params": {"binary": "netbird"}},
+            {"code": "bundle_missing", "params": {"binary": "easytier-cli"}},
+        ),
     ]
 
 

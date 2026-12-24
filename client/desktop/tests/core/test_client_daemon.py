@@ -1,16 +1,23 @@
 """The client daemon's state and the requests that change it.
 
-A recording supervisor stands in for the core. Pinned here: every refusal
-the daemon answers and with which code, what a join writes and with which
-mode, that the state directory alone is what a restart reads back, the
-core's argument vector and environment for each kind of state (never a
-core with nothing configured, a console as ``--config-server``, a manual
-network only through its directory, no inherited ``ET_`` variable), that an
-unchanged join restarts nothing, that each start or stop of the core is
-followed by the restore of the routes to this machine's networks, and that
-no answer carries a secret or a console's address. The NetBird service:
-``netbird_on`` keeps its file and starts it, ``netbird_off`` removes the
-file and stops it, and a restart starts or stops it as the file says.
+A recording supervisor stands in for the core. Pinned here: who is
+answered, ``status``, ``hold`` and ``holder`` to anyone and every other
+verb to the holding process alone, ``client_not_holder`` otherwise with
+nothing changed; every refusal the daemon answers and with which code, what
+a join writes and with which mode, that the state directory alone is what a
+restart reads back, the core's argument vector and environment for each
+kind of state (never a core with nothing configured, a console as
+``--config-server``, a manual network only through its directory, no
+inherited ``ET_`` variable), that an unchanged join restarts nothing, that
+each start or stop of the core is followed by the restore of the routes to
+this machine's networks, and that no answer carries a secret or a
+console's address. The other parts: each of NetBird's and Tailscale's verbs
+reaches its engine's root half and no other, a ``*_routes`` naming a
+default route, too many networks or a value of another type reaches
+nothing, an engine this install does not carry is ``bundle_missing``, a
+start sweeps the mount's credentials and restores both engines, ``mount``
+and ``unmount`` reach the mount with the holder, ``files_up`` and
+``files_down`` the adapter, and ``easytier_status`` the reader.
 """
 
 import json
@@ -20,11 +27,14 @@ import pytest
 
 from neutrino_client.constants import CLIENT_EASYTIER_RPC_PORTAL
 from neutrino_client.core.client_daemon import ClientDaemon, console_digest
-from tests.conftest import discard
+from tests.conftest import FakeProcessWatches, discard
 
 SECRET = 's3cret "quoted"'  # scan: allow
 CONSOLE = "tcp://et-web.console.easytier.net:22020/etk_abc123"  # scan: allow
 CORE = "/opt/neutrino/client/easytier/easytier-core"
+# The client that holds the machine, as the daemon's socket reads it.
+HOLDER = {"account": "lab", "pid": 4100, "uid": 1000}
+NOT_HOLDER = {"code": "client_not_holder", "params": {}}
 
 
 class RecordingSupervisor:
@@ -41,17 +51,25 @@ class RecordingSupervisor:
         self.is_running = command is not None
 
 
-def make_daemon(tmp_path, core_path=CORE, switches=None):
+def make_daemon(tmp_path, core_path=CORE, **parts):
+    """A daemon the client ``HOLDER`` holds, with its recording supervisor."""
     supervisor = RecordingSupervisor()
+    parts.setdefault("log", discard)
+    parts.setdefault("watch_process", FakeProcessWatches())
     daemon = ClientDaemon(
         state_dir=str(tmp_path / "state"),
         core_path=core_path,
         supervisor=supervisor,
-        log=discard,
-        switch_netbird=switches.append if switches is not None else None,
+        **parts,
     )
     supervisor.daemon = daemon
+    assert daemon.handle({"verb": "hold"}, peer=HOLDER)["is_holder"] is True
     return daemon, supervisor
+
+
+def ask(daemon, request):
+    """One request from the holding client."""
+    return daemon.handle(request, peer=HOLDER)
 
 
 def join_request(**changes):
@@ -70,6 +88,195 @@ def console_request(**changes):
     request = {"verb": "join_console", "config_server": CONSOLE, "is_secure_mode": True}
     request.update(changes)
     return request
+
+
+class RecordingEngine:
+    """Stands in for an engine's root half: records each step it is asked."""
+
+    def __init__(self, *, is_in_use=False, refusal=None, error=None):
+        self.is_in_use = is_in_use
+        self.steps = []
+        self._refusal = refusal
+        self._error = error
+
+    def restore(self):
+        self._step("restore", None)
+
+    def on(self, request):
+        return self._step("on", request)
+
+    def off(self, request):
+        return self._step("off", request)
+
+    def routes(self, request):
+        return self._step("routes", request)
+
+    def status(self):
+        self._step("status", None)
+        return {"engine": {"is_read": True}}
+
+    def _step(self, name, request):
+        self.steps.append((name, request))
+        if self._error is not None:
+            raise self._error
+        return self._refusal
+
+
+class RecordingPart:
+    """Stands in for the mount, the files adapter or the status reader."""
+
+    def __init__(self, refusal=None):
+        self.calls = []
+        self._refusal = refusal
+
+    def sweep(self):
+        self.calls.append(("sweep",))
+
+    def mount(self, request, holder):
+        self.calls.append(("mount", request, holder))
+        return self._refusal
+
+    def unmount(self, request, holder):
+        self.calls.append(("unmount", request, holder))
+        return self._refusal
+
+    def up(self, request):
+        self.calls.append(("up", request))
+        return {"is_up": True, "port": request["port"]}
+
+    def down(self):
+        self.calls.append(("down",))
+        return {"is_up": False, "port": 0}
+
+    def read(self, request):
+        self.calls.append(("read", request))
+        return {"easytier": {"is_read": True, "is_instance_missing": False, "rows": []}}
+
+
+# The requests only the holder is answered, one of each verb.
+HOLDER_REQUESTS = [
+    join_request(),
+    console_request(),
+    {"verb": "leave", "network_name": "home"},
+    {"verb": "leave_console"},
+    {"verb": "easytier_status", "table": "peer", "instance": "home"},
+    {"verb": "netbird_on", "management_url": "https://nb.example", "setup_key": "k"},
+    {"verb": "netbird_off"},
+    {"verb": "netbird_routes", "is_routes_accepted": True, "local_networks": []},
+    {"verb": "netbird_status"},
+    {"verb": "tailscale_on", "tailnet": "", "hostname": "box", "auth_key": ""},
+    {"verb": "tailscale_off"},
+    {"verb": "tailscale_routes", "is_routes_accepted": True, "local_networks": []},
+    {"verb": "tailscale_status"},
+    {"verb": "mount", "share": "lab", "port": 1445, "location": "/home/lab/remote"},
+    {"verb": "unmount", "location": "/home/lab/remote"},
+    {"verb": "files_up", "port": 1500, "user": "u", "password": "p"},
+    {"verb": "files_down"},
+    {"verb": "delete"},
+]
+
+
+def make_full_daemon(tmp_path, **parts):
+    """A held daemon with a recorder for every part, and the recorders by name."""
+    recorders = {
+        "netbird": RecordingEngine(),
+        "tailscale": RecordingEngine(),
+        "share_mount": RecordingPart(),
+        "files_adapter": RecordingPart(),
+        "easytier_status": RecordingPart(),
+    }
+    recorders.update(parts)
+    daemon, supervisor = make_daemon(tmp_path, **recorders)
+    return daemon, supervisor, recorders
+
+
+def _recorded(recorders) -> list:
+    """Everything every recorder was asked."""
+    return [
+        call
+        for recorder in recorders.values()
+        for call in getattr(recorder, "steps", None) or getattr(recorder, "calls", [])
+    ]
+
+
+# --- who is answered ---
+
+
+@pytest.mark.parametrize("request_", HOLDER_REQUESTS, ids=lambda r: r["verb"])
+@pytest.mark.parametrize(
+    "peer",
+    [
+        None,
+        {"account": "lab", "pid": 4200, "uid": 1000},
+        {"account": "second", "pid": 4100, "uid": 1001},
+        {"account": "root", "pid": 1, "uid": 0},
+        {"account": "lab"},
+    ],
+    ids=["unread", "same_account", "other_account", "root", "no_pid"],
+)
+def test_a_process_that_does_not_hold_the_machine_is_refused(tmp_path, request_, peer):
+    daemon, supervisor, recorders = make_full_daemon(tmp_path)
+
+    assert daemon.handle(request_, peer=peer) == NOT_HOLDER
+    assert supervisor.commands == [] and _recorded(recorders) == []
+    assert daemon.networks() == [] and daemon.console() is None
+
+
+@pytest.mark.parametrize("request_", HOLDER_REQUESTS, ids=lambda r: r["verb"])
+def test_nobody_is_answered_while_no_client_holds(tmp_path, request_):
+    supervisor = RecordingSupervisor()
+    daemon = ClientDaemon(
+        state_dir=str(tmp_path / "state"),
+        core_path=CORE,
+        supervisor=supervisor,
+        log=discard,
+        watch_process=FakeProcessWatches(),
+    )
+    supervisor.daemon = daemon
+
+    assert daemon.handle(request_, peer=HOLDER) == NOT_HOLDER
+    assert supervisor.commands == [] and daemon.networks() == []
+
+
+def test_a_program_that_is_not_the_installed_client_is_answered_nothing(tmp_path):
+    supervisor = RecordingSupervisor()
+    daemon = ClientDaemon(
+        state_dir=str(tmp_path / "state"),
+        core_path=CORE,
+        supervisor=supervisor,
+        log=discard,
+        watch_process=FakeProcessWatches(foreign={4100}),
+    )
+    supervisor.daemon = daemon
+
+    assert daemon.handle({"verb": "hold"}, peer=HOLDER) == {
+        "code": "client_binary_invalid",
+        "params": {},
+    }
+    assert daemon.handle(join_request(), peer=HOLDER) == NOT_HOLDER
+    assert supervisor.commands == []
+
+
+def test_a_holder_that_ended_is_answered_nothing(tmp_path):
+    watches = FakeProcessWatches()
+    daemon, supervisor = make_daemon(tmp_path, watch_process=watches)
+    watches.ended.add(HOLDER["pid"])
+
+    assert ask(daemon, join_request()) == NOT_HOLDER
+    assert supervisor.commands == [] and daemon.is_held() is False
+
+
+def test_the_status_is_answered_to_anyone(tmp_path):
+    daemon, _supervisor = make_daemon(tmp_path)
+    ask(daemon, join_request())
+
+    for peer in (None, {"account": "second", "pid": 5200, "uid": 1001}):
+        assert daemon.handle({"verb": "status"}, peer=peer) == {
+            "networks": ["home"],
+            "console": None,
+            "is_running": True,
+            "is_netbird_on": False,
+        }
 
 
 # --- refusals ---
@@ -108,6 +315,9 @@ def console_request(**changes):
         (console_request(is_secure_mode="yes"), "overlay_request_invalid"),
         (join_request(routes="10.80.0.0/24"), "overlay_request_invalid"),
         (join_request(routes=["0.0.0.0/0"]), "overlay_request_invalid"),
+        (join_request(routes=["::/0"]), "overlay_request_invalid"),
+        (join_request(routes=["fd00::/64"]), "overlay_request_invalid"),
+        (join_request(routes=[7]), "overlay_request_invalid"),
         (join_request(routes=["10.80.0.0/24"] * 257), "overlay_request_invalid"),
         ({"verb": "leave", "network_name": "a/b"}, "overlay_network_invalid"),
     ],
@@ -115,7 +325,7 @@ def console_request(**changes):
 def test_every_refusal_is_typed_and_changes_nothing(tmp_path, request_, code):
     daemon, supervisor = make_daemon(tmp_path)
 
-    answer = daemon.handle(request_)
+    answer = ask(daemon, request_)
 
     assert answer["code"] == code
     assert supervisor.commands == []
@@ -125,18 +335,18 @@ def test_every_refusal_is_typed_and_changes_nothing(tmp_path, request_, code):
 def test_an_install_without_the_core_refuses_a_join(tmp_path):
     daemon, _supervisor = make_daemon(tmp_path, core_path="")
 
-    assert daemon.handle(join_request()) == {
+    assert ask(daemon, join_request()) == {
         "code": "bundle_missing",
         "params": {"binary": "easytier-core"},
     }
-    assert daemon.handle(console_request())["code"] == "bundle_missing"
+    assert ask(daemon, console_request())["code"] == "bundle_missing"
 
 
 def test_a_second_console_is_another_network(tmp_path):
     daemon, supervisor = make_daemon(tmp_path)
-    daemon.handle(console_request())
+    ask(daemon, console_request())
 
-    answer = daemon.handle(console_request(config_server="tcp://o.example:1/etk_o"))
+    answer = ask(daemon, console_request(config_server="tcp://o.example:1/etk_o"))
 
     assert answer["code"] == "overlay_other_network"
     assert daemon.console()["config_server"] == CONSOLE
@@ -149,7 +359,7 @@ def test_a_second_console_is_another_network(tmp_path):
 def test_a_join_writes_the_networks_file_for_root_alone(tmp_path):
     daemon, supervisor = make_daemon(tmp_path)
 
-    answer = daemon.handle(join_request())
+    answer = ask(daemon, join_request())
 
     path = tmp_path / "state" / "networks" / "home.toml"
     assert os.stat(path).st_mode & 0o777 == 0o600
@@ -168,11 +378,11 @@ def test_a_join_writes_the_networks_file_for_root_alone(tmp_path):
 
 def test_a_join_writes_its_routes_and_a_change_restarts_the_core(tmp_path):
     daemon, supervisor = make_daemon(tmp_path)
-    daemon.handle(join_request())
+    ask(daemon, join_request())
     path = tmp_path / "state" / "networks" / "home.toml"
     assert "routes = []" in path.read_text().splitlines()
 
-    daemon.handle(join_request(routes=["10.80.0.0/24"]))
+    ask(daemon, join_request(routes=["10.80.0.0/24"]))
 
     assert 'routes = ["10.80.0.0/24"]' in path.read_text().splitlines()
     assert len(supervisor.commands) == 2
@@ -181,24 +391,19 @@ def test_a_join_writes_its_routes_and_a_change_restarts_the_core(tmp_path):
 def test_each_start_of_the_core_restores_the_routes_and_logs_each(tmp_path):
     lines = []
     restores = []
-    supervisor = RecordingSupervisor()
+    made = {}
 
     def restore_routes():
-        restores.append(len(supervisor.commands))
+        restores.append(len(made["supervisor"].commands))
         return ["192.168.1.0/24 on en0"]
 
-    daemon = ClientDaemon(
-        state_dir=str(tmp_path / "state"),
-        core_path=CORE,
-        supervisor=supervisor,
-        log=lines.append,
-        restore_routes=restore_routes,
+    daemon, made["supervisor"] = make_daemon(
+        tmp_path, log=lines.append, restore_routes=restore_routes
     )
-    supervisor.daemon = daemon
 
-    daemon.handle(join_request())
-    daemon.handle(join_request())
-    daemon.handle({"verb": "leave", "network_name": "home"})
+    ask(daemon, join_request())
+    ask(daemon, join_request())
+    ask(daemon, {"verb": "leave", "network_name": "home"})
 
     assert restores == [1, 2]
     assert lines.count("restored the route to 192.168.1.0/24 on en0") == 2
@@ -206,22 +411,22 @@ def test_each_start_of_the_core_restores_the_routes_and_logs_each(tmp_path):
 
 def test_an_unchanged_join_restarts_nothing(tmp_path):
     daemon, supervisor = make_daemon(tmp_path)
-    daemon.handle(join_request())
-    daemon.handle(console_request())
+    ask(daemon, join_request())
+    ask(daemon, console_request())
 
-    daemon.handle(join_request())
-    daemon.handle(console_request())
+    ask(daemon, join_request())
+    ask(daemon, console_request())
 
     assert len(supervisor.commands) == 2
 
 
 def test_a_changed_secret_or_secure_mode_restarts_the_core(tmp_path):
     daemon, supervisor = make_daemon(tmp_path)
-    daemon.handle(join_request())
-    daemon.handle(console_request())
+    ask(daemon, join_request())
+    ask(daemon, console_request())
 
-    daemon.handle(join_request(network_secret="other"))
-    daemon.handle(console_request(is_secure_mode=False))
+    ask(daemon, join_request(network_secret="other"))
+    ask(daemon, console_request(is_secure_mode=False))
 
     assert len(supervisor.commands) == 4
     assert daemon.console()["is_secure_mode"] is False
@@ -229,11 +434,11 @@ def test_a_changed_secret_or_secure_mode_restarts_the_core(tmp_path):
 
 def test_leaving_takes_the_network_and_the_console_away(tmp_path):
     daemon, supervisor = make_daemon(tmp_path)
-    daemon.handle(join_request())
-    daemon.handle(console_request())
+    ask(daemon, join_request())
+    ask(daemon, console_request())
 
-    assert daemon.handle({"verb": "leave", "network_name": "home"})["networks"] == []
-    assert daemon.handle({"verb": "leave_console"})["console"] is None
+    assert ask(daemon, {"verb": "leave", "network_name": "home"})["networks"] == []
+    assert ask(daemon, {"verb": "leave_console"})["console"] is None
     assert supervisor.commands[-1] is None
     assert supervisor.is_running is False
 
@@ -241,8 +446,8 @@ def test_leaving_takes_the_network_and_the_console_away(tmp_path):
 def test_leaving_what_is_not_there_restarts_nothing(tmp_path):
     daemon, supervisor = make_daemon(tmp_path)
 
-    daemon.handle({"verb": "leave", "network_name": "home"})
-    daemon.handle({"verb": "leave_console"})
+    ask(daemon, {"verb": "leave", "network_name": "home"})
+    ask(daemon, {"verb": "leave_console"})
 
     assert supervisor.commands == []
 
@@ -260,7 +465,7 @@ def test_manual_networks_run_the_core_on_their_directory(tmp_path, monkeypatch):
     monkeypatch.setenv("ET_NETWORK_NAME", "stray")
     monkeypatch.setenv("PATH", "/usr/bin")
     daemon, _supervisor = make_daemon(tmp_path)
-    daemon.handle(join_request())
+    ask(daemon, join_request())
 
     argv, env = daemon.core_command()
 
@@ -282,7 +487,7 @@ def test_a_console_reaches_the_core_as_its_arguments(tmp_path, monkeypatch):
     monkeypatch.setenv("ET_CONFIG_SERVER", "tcp://stray.example:1/etk_stray")
     monkeypatch.setenv("ET_SECURE_MODE", "false")
     daemon, _supervisor = make_daemon(tmp_path)
-    daemon.handle(console_request())
+    ask(daemon, console_request())
 
     argv, env = daemon.core_command()
 
@@ -301,8 +506,8 @@ def test_a_console_reaches_the_core_as_its_arguments(tmp_path, monkeypatch):
 
 def test_a_console_and_a_network_run_one_core_with_both(tmp_path):
     daemon, _supervisor = make_daemon(tmp_path)
-    daemon.handle(join_request())
-    daemon.handle(console_request(is_secure_mode=False))
+    ask(daemon, join_request())
+    ask(daemon, console_request(is_secure_mode=False))
 
     argv, env = daemon.core_command()
 
@@ -321,9 +526,9 @@ def test_a_console_and_a_network_run_one_core_with_both(tmp_path):
 
 def test_a_restart_restores_what_the_directory_holds(tmp_path):
     first, _supervisor = make_daemon(tmp_path)
-    first.handle(join_request())
-    first.handle(join_request(network_name="office"))
-    first.handle(console_request())
+    ask(first, join_request())
+    ask(first, join_request(network_name="office"))
+    ask(first, console_request())
 
     second, supervisor = make_daemon(tmp_path)
     second.restore()
@@ -356,7 +561,7 @@ def test_a_console_file_the_daemon_did_not_write_is_no_console(tmp_path):
 
 def test_the_console_file_is_root_alone(tmp_path):
     daemon, _supervisor = make_daemon(tmp_path)
-    daemon.handle(console_request())
+    ask(daemon, console_request())
 
     path = tmp_path / "state" / "console.json"
     assert os.stat(path).st_mode & 0o777 == 0o600
@@ -368,9 +573,9 @@ def test_the_console_file_is_root_alone(tmp_path):
 def test_no_answer_carries_a_secret_or_a_consoles_address(tmp_path):
     daemon, _supervisor = make_daemon(tmp_path)
     answers = [
-        daemon.handle(join_request()),
-        daemon.handle(console_request()),
-        daemon.handle({"verb": "status"}),
+        ask(daemon, join_request()),
+        ask(daemon, console_request()),
+        ask(daemon, {"verb": "status"}),
     ]
 
     words = json.dumps(answers)
@@ -389,64 +594,207 @@ def test_a_write_that_fails_is_a_typed_refusal(tmp_path, monkeypatch):
 
     monkeypatch.setattr("neutrino_client.core.files.write_text", refuse)
 
-    assert daemon.handle(join_request()) == {
+    assert ask(daemon, join_request()) == {
         "code": "overlay_restart_failed",
         "params": {"detail": "Permission denied"},
     }
     assert supervisor.commands == []
 
 
-# --- the NetBird service ---
+# --- NetBird and Tailscale ---
 
 
-def test_netbird_on_keeps_its_file_and_starts_the_service(tmp_path):
-    switches = []
-    daemon, _supervisor = make_daemon(tmp_path, switches=switches)
+@pytest.mark.parametrize("name", ["netbird", "tailscale"])
+def test_each_verb_of_an_engine_reaches_its_root_half_and_no_other(tmp_path, name):
+    daemon, _supervisor, recorders = make_full_daemon(tmp_path)
+    on = {"verb": f"{name}_on", "hostname": "box"}
+    routes = {
+        "verb": f"{name}_routes",
+        "is_routes_accepted": False,
+        "local_networks": ["192.168.1.0/24", "fd00::/64"],
+    }
 
-    answer = daemon.handle({"verb": "netbird_on"})
+    answers = [
+        ask(daemon, on),
+        ask(daemon, routes),
+        ask(daemon, {"verb": f"{name}_status"}),
+        ask(daemon, {"verb": f"{name}_off"}),
+    ]
 
-    assert answer["is_netbird_on"] is True
-    assert switches == [True]
-    assert os.stat(tmp_path / "state" / "netbird_in_use").st_mode & 0o777 == 0o600
+    other = "tailscale" if name == "netbird" else "netbird"
+    assert recorders[name].steps == [
+        ("on", on),
+        ("routes", routes),
+        ("status", None),
+        ("off", {"verb": f"{name}_off"}),
+    ]
+    assert recorders[other].steps == []
+    assert answers[2] == {"engine": {"is_read": True}}
+    assert [sorted(answer) for answer in (answers[0], answers[1], answers[3])] == [
+        ["console", "is_netbird_on", "is_running", "networks"]
+    ] * 3
 
 
-def test_netbird_off_removes_the_file_and_stops_the_service(tmp_path):
-    switches = []
-    daemon, _supervisor = make_daemon(tmp_path, switches=switches)
-    daemon.handle({"verb": "netbird_on"})
+@pytest.mark.parametrize("name", ["netbird", "tailscale"])
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"local_networks": ["0.0.0.0/0"]},
+        {"local_networks": ["::/0"]},
+        {"local_networks": ["192.168.1.0/24"] * 257},
+        {"local_networks": ["not a network"]},
+        {"local_networks": [7]},
+        {"local_networks": "192.168.1.0/24"},
+        {"is_routes_accepted": "yes"},
+        {"is_routes_accepted": 1},
+    ],
+)
+def test_routes_out_of_bounds_reach_no_engine(tmp_path, name, changes):
+    daemon, _supervisor, recorders = make_full_daemon(tmp_path)
+    request = {"verb": f"{name}_routes", "is_routes_accepted": True}
+    request.update(changes)
 
-    answer = daemon.handle({"verb": "netbird_off"})
+    assert ask(daemon, request)["code"] == "overlay_request_invalid"
+    assert recorders[name].steps == []
 
-    assert answer["is_netbird_on"] is False
-    assert switches == [True, False]
-    assert not (tmp_path / "state" / "netbird_in_use").exists()
+
+def test_the_most_networks_a_routes_request_may_name_is_accepted(tmp_path):
+    daemon, _supervisor, recorders = make_full_daemon(tmp_path)
+    networks = [f"10.{index // 256}.{index % 256}.0/24" for index in range(256)]
+    request = {"verb": "netbird_routes", "local_networks": networks}
+
+    assert "code" not in ask(daemon, request)
+    assert recorders["netbird"].steps == [("routes", request)]
+
+
+@pytest.mark.parametrize("name", ["netbird", "tailscale"])
+@pytest.mark.parametrize("step", ["on", "off", "routes", "status"])
+def test_an_engine_this_install_does_not_carry_is_bundle_missing(tmp_path, name, step):
+    daemon, _supervisor = make_daemon(tmp_path)
+
+    assert ask(daemon, {"verb": f"{name}_{step}"}) == {
+        "code": "bundle_missing",
+        "params": {"binary": name},
+    }
+
+
+def test_an_engines_refusal_is_the_answer(tmp_path):
+    refusal = {"code": "overlay_other_network", "params": {}}
+    daemon, _supervisor, _recorders = make_full_daemon(
+        tmp_path, netbird=RecordingEngine(refusal=refusal)
+    )
+
+    assert ask(daemon, {"verb": "netbird_on"}) == refusal
+
+
+def test_an_engine_whose_service_does_not_start_is_refused_with_its_words(tmp_path):
+    daemon, _supervisor, _recorders = make_full_daemon(
+        tmp_path, netbird=RecordingEngine(error=OSError("systemctl start: unit failed"))
+    )
+
+    assert ask(daemon, {"verb": "netbird_on"}) == {
+        "code": "overlay_restart_failed",
+        "params": {"detail": "systemctl start: unit failed"},
+    }
 
 
 @pytest.mark.parametrize("is_in_use", [True, False])
-def test_a_restart_starts_or_stops_the_service_as_its_file_says(tmp_path, is_in_use):
-    first, _supervisor = make_daemon(tmp_path, switches=[])
-    first.restore()
-    if is_in_use:
-        first.handle({"verb": "netbird_on"})
-    switches = []
-    second, _supervisor = make_daemon(tmp_path, switches=switches)
-
-    second.restore()
-
-    assert switches == [is_in_use]
-
-
-def test_a_service_that_does_not_start_is_refused_with_its_words(tmp_path):
-    def fail(is_on):
-        raise OSError("systemctl start: unit failed")
-
-    daemon = ClientDaemon(
-        state_dir=str(tmp_path / "state"),
-        core_path=CORE,
-        log=discard,
-        switch_netbird=fail,
+def test_the_status_says_whether_netbird_is_in_use(tmp_path, is_in_use):
+    daemon, _supervisor, _recorders = make_full_daemon(
+        tmp_path, netbird=RecordingEngine(is_in_use=is_in_use)
     )
 
-    answer = daemon.handle({"verb": "netbird_on"})
+    assert daemon.status()["is_netbird_on"] is is_in_use
 
-    assert answer["code"] == "overlay_restart_failed"
+
+def test_a_start_sweeps_the_mount_and_restores_both_engines(tmp_path):
+    daemon, _supervisor, recorders = make_full_daemon(tmp_path)
+
+    daemon.restore()
+
+    assert recorders["share_mount"].calls == [("sweep",)]
+    assert recorders["netbird"].steps == [("restore", None)]
+    assert recorders["tailscale"].steps == [("restore", None)]
+
+
+def test_an_engine_that_does_not_start_leaves_the_other_restored(tmp_path):
+    lines = []
+    daemon, _supervisor, recorders = make_full_daemon(
+        tmp_path,
+        log=lines.append,
+        netbird=RecordingEngine(error=OSError("unit failed")),
+    )
+
+    daemon.restore()
+
+    assert recorders["tailscale"].steps == [("restore", None)]
+    assert "could not start NetBird: unit failed" in lines
+
+
+# --- the mount, the files adapter and EasyTier's tables ---
+
+
+def test_a_mount_and_an_unmount_reach_the_mount_with_the_holder(tmp_path):
+    daemon, _supervisor, recorders = make_full_daemon(tmp_path)
+    mount = {"verb": "mount", "share": "lab", "port": 1445, "location": "/home/lab/r"}
+    unmount = {"verb": "unmount", "location": "/home/lab/r"}
+
+    assert ask(daemon, mount) == {"is_mounted": True}
+    assert ask(daemon, unmount) == {"is_mounted": False}
+    assert recorders["share_mount"].calls == [
+        ("mount", mount, HOLDER),
+        ("unmount", unmount, HOLDER),
+    ]
+
+
+def test_a_mounts_refusal_is_the_answer(tmp_path):
+    refusal = {"code": "mountpoint_invalid", "params": {}}
+    daemon, _supervisor, _recorders = make_full_daemon(
+        tmp_path, share_mount=RecordingPart(refusal)
+    )
+
+    assert ask(daemon, {"verb": "mount"}) == refusal
+    assert ask(daemon, {"verb": "unmount"}) == refusal
+
+
+@pytest.mark.parametrize("verb", ["mount", "unmount"])
+def test_a_daemon_that_mounts_nothing_refuses_a_mount(tmp_path, verb):
+    daemon, _supervisor = make_daemon(tmp_path)
+
+    assert ask(daemon, {"verb": verb}) == {"code": "unsupported_platform", "params": {}}
+
+
+def test_the_files_verbs_reach_the_adapter(tmp_path):
+    daemon, _supervisor, recorders = make_full_daemon(tmp_path)
+    up = {"verb": "files_up", "port": 1500, "user": "u", "password": "p"}
+
+    assert ask(daemon, up) == {"is_up": True, "port": 1500}
+    assert ask(daemon, {"verb": "files_down"}) == {"is_up": False, "port": 0}
+    assert recorders["files_adapter"].calls == [("up", up), ("down",)]
+
+
+@pytest.mark.parametrize("verb", ["files_up", "files_down"])
+def test_a_daemon_without_the_adapter_refuses_the_files_verbs(tmp_path, verb):
+    daemon, _supervisor = make_daemon(tmp_path)
+
+    assert ask(daemon, {"verb": verb}) == {
+        "code": "files_adapter_unavailable",
+        "params": {"detail": "unsupported_platform"},
+    }
+
+
+def test_easytier_status_reaches_the_reader(tmp_path):
+    daemon, _supervisor, recorders = make_full_daemon(tmp_path)
+    request = {"verb": "easytier_status", "table": "peer", "instance": "home"}
+
+    assert ask(daemon, request)["easytier"]["is_read"] is True
+    assert recorders["easytier_status"].calls == [("read", request)]
+
+
+def test_an_install_without_easytiers_cli_refuses_its_status(tmp_path):
+    daemon, _supervisor = make_daemon(tmp_path)
+
+    assert ask(daemon, {"verb": "easytier_status", "table": "peer"}) == {
+        "code": "bundle_missing",
+        "params": {"binary": "easytier-cli"},
+    }

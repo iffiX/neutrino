@@ -1,7 +1,7 @@
 """The one easytier-core process the client daemon runs, as its own child.
 
-The files daemon runs its tun2socks under the same supervisor, by name, and
-the client daemon its tailscaled on Windows.
+The client daemon runs its tun2socks and its tailscaled on Windows under
+the same supervisor, by name.
 
 The core runs only while its command is not None, which is while at least
 one manual network or a console is configured. A change restarts it at

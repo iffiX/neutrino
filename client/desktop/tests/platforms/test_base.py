@@ -208,32 +208,10 @@ class Terminal:
         self.typed += data
 
 
-def test_an_overlay_cli_the_install_does_not_carry_is_bundle_missing(monkeypatch):
-    monkeypatch.setattr(base_module.bundled, "bundled_path", lambda binary: "")
-
-    with pytest.raises(OverlayControlError) as caught:
-        ClientPlatform().run_overlay("easytier-cli", ["node"], timeout_s=1)
-
-    assert caught.value.code == "bundle_missing"
-    assert caught.value.params == {"binary": "easytier-cli"}
-
-
-def test_an_overlay_cli_runs_as_this_person_with_its_arguments(monkeypatch):
-    monkeypatch.setattr(
-        base_module.bundled, "bundled_path", lambda binary: "/opt/x/" + binary
-    )
-    seen = []
-
-    def run(command, **kwargs):
-        seen.append(list(command))
-        return subprocess.CompletedProcess(command, 0, stdout="{}", stderr="")
-
-    monkeypatch.setattr(base_module.subprocess, "run", run)
-
-    result = ClientPlatform().run_overlay("easytier-cli", ["node"], timeout_s=1)
-
-    assert seen == [["/opt/x/easytier-cli", "node"]]
-    assert result.stdout == "{}"
+def test_no_platform_runs_an_overlay_cli_as_the_person():
+    """Every virtual network's command runs as root in the client daemon."""
+    for platform in (ClientPlatform, LinuxPlatform, DarwinPlatform, WindowsPlatform):
+        assert not hasattr(platform, "run_overlay")
 
 
 def test_the_base_platform_has_no_client_daemon_and_binds_nothing(tmp_path):
@@ -251,10 +229,45 @@ def test_the_base_platform_has_no_client_daemon_and_binds_nothing(tmp_path):
 def test_only_windows_has_a_files_adapter():
     platform = ClientPlatform()
 
-    with pytest.raises(PlatformUnsupportedError):
-        platform.files_daemon_address()
+    assert platform.has_files_adapter is False
+    assert (LinuxPlatform.has_files_adapter, DarwinPlatform.has_files_adapter) == (
+        False,
+        False,
+    )
+    assert WindowsPlatform.has_files_adapter is True
     with pytest.raises(PlatformUnsupportedError):
         platform.configure_files_adapter()
+    for one in (ClientPlatform, LinuxPlatform, DarwinPlatform, WindowsPlatform):
+        assert not hasattr(one, "files_daemon_address")
+
+
+def test_only_linux_has_the_daemon_mount_a_share():
+    with pytest.raises(PlatformUnsupportedError):
+        ClientPlatform().share_mount_dir()
+    assert DarwinPlatform.share_mount_dir is ClientPlatform.share_mount_dir
+    assert WindowsPlatform.share_mount_dir is ClientPlatform.share_mount_dir
+    assert LinuxPlatform.share_mount_dir is not ClientPlatform.share_mount_dir
+
+
+def test_the_base_platform_has_no_client_program_and_watches_no_process():
+    platform = ClientPlatform()
+
+    assert platform.client_programs() == []
+    with pytest.raises(PlatformUnsupportedError):
+        platform.watch_process(1)
+    with pytest.raises(PlatformUnsupportedError):
+        platform.daemon_peer(object())
+    assert platform.secure_netbird_socket_dir() is None
+
+
+def test_a_private_directory_is_made_with_its_mode_and_narrowed_when_there(tmp_path):
+    made = tmp_path / "a" / "netbird"
+
+    base_module.make_private_directory(str(made), 0o700)
+    os.chmod(made, 0o755)
+    base_module.make_private_directory(str(made), 0o700)
+
+    assert os.stat(made).st_mode & 0o777 == 0o700
 
 
 def test_the_state_directory_is_made_for_its_owner_alone(tmp_path):

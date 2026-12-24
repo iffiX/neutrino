@@ -17,10 +17,10 @@ follow the window's pages, with the program itself and ``ssh`` above them:
     nclient update check | install
 
 Every level prints its help with ``-h``, in the client's language. The
-client runs as a person and never as root. The exceptions are ``nclient
-client-daemon`` and ``nclient files-daemon``, the services the package
-installs, which no person runs; ``nclient update-runner``, what an update
-runs on Linux, runs as the person and no person types it either.
+client runs as a person and never as root. The exception is ``nclient
+client-daemon``, the service the package installs, which no person runs;
+``nclient update-runner``, what an update runs on Linux, runs as the person
+and no person types it either.
 """
 
 import argparse
@@ -33,7 +33,6 @@ from neutrino_client.cli import (
     app,
     client_daemon,
     file,
-    files_daemon,
     gui,
     help_pages,
     hub,
@@ -48,7 +47,6 @@ from neutrino_client.cli import (
 )
 from neutrino_client.constants import (
     CLIENT_DAEMON_VERB,
-    CLIENT_FILES_DAEMON_VERB,
     CLIENT_TEST_TRAFFIC_MB,
     CLIENT_UPDATE_RUNNER_VERB,
 )
@@ -147,8 +145,6 @@ def main() -> int:
         return 2
     if arguments.command == CLIENT_DAEMON_VERB:
         return client_daemon.main(is_service=arguments.service)
-    if arguments.command == CLIENT_FILES_DAEMON_VERB:
-        return files_daemon.main(is_service=arguments.service)
     if arguments.command == CLIENT_UPDATE_RUNNER_VERB:
         return update_runner.main(kind=arguments.kind, path=arguments.file)
     if hasattr(os, "geteuid") and os.geteuid() == 0:
@@ -331,8 +327,6 @@ def _parser():
 
     daemon_parser = commands.add_parser(CLIENT_DAEMON_VERB, level="")
     daemon_parser.add_argument("--service", action="store_true")
-    files_daemon_parser = commands.add_parser(CLIENT_FILES_DAEMON_VERB, level="")
-    files_daemon_parser.add_argument("--service", action="store_true")
     runner_parser = commands.add_parser(CLIENT_UPDATE_RUNNER_VERB, level="")
     runner_parser.add_argument("--kind", default="")
     runner_parser.add_argument("--file", default="")

@@ -3954,14 +3954,14 @@ def test_clear_sends_ctrl_c_and_drops_the_output_until_the_stream_is_quiet(
 
 # --- a share on Windows, through the files adapter ---
 
-FILES_PIPE = "\\\\.\\pipe\\neutrino_client_files"
+DAEMON_PIPE = "\\\\.\\pipe\\neutrino_client_daemon"
 FIRST_FILES_ADDRESS = "198.19.255.2"  # scan: allow
 STRANGER_FILES_ADDRESS = "198.19.255.9"  # scan: allow
 SHARE_LOGIN = {"user": "media", "password": "pw"}  # scan: allow
 
 
 class DrivePlatform(FakeClientPlatform):
-    """A platform that maps a share to a drive letter through the files daemon."""
+    """A platform that maps a share to a drive letter through the daemon's adapter."""
 
     os_name = "windows"
     mount_location_shape = "drive_letter"
@@ -3972,12 +3972,12 @@ class DrivePlatform(FakeClientPlatform):
     def prepare_mount_location(self, *, location: str) -> "dict | None":
         return None
 
-    def files_daemon_address(self) -> str:
-        return FILES_PIPE
+    def client_daemon_address(self) -> str:
+        return DAEMON_PIPE
 
 
 class FilesDaemon:
-    """The files daemon behind its pipe, scripted."""
+    """The client daemon's files verbs behind its pipe, scripted."""
 
     def __init__(self):
         self.verbs = []
@@ -3985,13 +3985,13 @@ class FilesDaemon:
         self.serving = 0
 
     def __call__(self, address, request):
-        assert address == FILES_PIPE
+        assert address == DAEMON_PIPE
         self.verbs.append(request["verb"])
-        if self.refusal is not None and request["verb"] == "up":
+        if self.refusal is not None and request["verb"] == "files_up":
             return dict(self.refusal)
-        if request["verb"] == "up":
+        if request["verb"] == "files_up":
             self.serving = request["port"]
-        if request["verb"] == "down":
+        if request["verb"] == "files_down":
             self.serving = 0
         return {"is_up": bool(self.serving), "port": self.serving}
 
@@ -4052,7 +4052,7 @@ def test_a_windows_mount_asks_the_hub_for_the_login_and_maps_the_machines_addres
     (call,) = platform.attach_calls
     assert call["share_url"] == f"//{FIRST_FILES_ADDRESS}/media"
     assert (call["location"], call["port"]) == ("Z:", 0)
-    assert daemon.verbs == ["up"]
+    assert daemon.verbs == ["files_up"]
     assert [frame["id"] for frame in transport.frames_of("service")] == ["share_media"]
     assert not __import__("os").path.exists(call["credentials_path"])
     (row,) = resident._services["file"].rows()
@@ -4109,11 +4109,11 @@ def test_the_adapter_stays_up_after_the_last_unmount_and_goes_with_a_quit(
         )
         == {}
     )
-    assert daemon.verbs == ["up"]
+    assert daemon.verbs == ["files_up"]
 
     resident.shutdown()
 
-    assert daemon.verbs == ["up", "status", "down"]
+    assert daemon.verbs == ["files_up", "files_down"]
 
 
 def test_a_daemon_that_refuses_fails_the_row_with_the_adapters_code(windows_hub):
@@ -4173,7 +4173,7 @@ def test_a_quit_takes_the_adapter_down_and_stops_the_endpoint(windows_hub):
 
     resident.shutdown()
 
-    assert daemon.verbs[-1] == "down"
+    assert daemon.verbs[-1] == "files_down"
     assert resident._files_adapter._endpoint.is_running is False
 
 

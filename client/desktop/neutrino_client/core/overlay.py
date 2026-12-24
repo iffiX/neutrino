@@ -10,8 +10,9 @@ connect in progress is the job ``connecting``, and a failure is kept as the
 error while it is off. The daemons the packages register as
 services hold the network itself; this side starts and stops them and asks
 where they stand, and leaves nothing behind on exit because nothing here is
-what keeps a network up. EasyTier is asked of the client daemon over its
-local socket, the secret and the console's address in the request's body.
+what keeps a network up. Every engine is asked of the client daemon over its
+local socket, a secret, a key and the console's address in the request's
+body.
 
 Errors are ``{"code", "params"}``, never an English sentence; every surface
 does its own wording.
@@ -23,23 +24,25 @@ from __future__ import annotations
 
 import functools
 import ipaddress
-import json
-import subprocess
 import threading
 import time
 import urllib.parse
 
 from neutrino_client.constants import (
-    CLIENT_EASYTIER_RPC_PORTAL,
     CLIENT_OVERLAY_CONNECT_POLL_S,
     CLIENT_OVERLAY_LOGIN_TIMEOUT_S,
     CLIENT_OVERLAY_POLL_INTERVAL_S,
-    CLIENT_OVERLAY_STATUS_TIMEOUT_S,
     CLIENT_OVERLAY_TITLES,
 )
 from neutrino_client.control.daemon_socket import ask_client_daemon
 from neutrino_client.core.client_daemon import console_digest
 from neutrino_client.core.easytier_config import easytier_route, safe_hostname
+from neutrino_client.core.easytier_status import (
+    EASYTIER_TABLE_NODE,
+    EASYTIER_TABLE_PEER,
+    EASYTIER_TABLE_ROUTE,
+    VERB_EASYTIER_STATUS,
+)
 from neutrino_client.core.monotonic_wait import MonotonicEvent
 from neutrino_client.core.subnet_routes import is_route_taken
 from neutrino_client.exceptions import OverlayControlError, PlatformUnsupportedError
@@ -58,9 +61,7 @@ OVERLAY_JOB_DISCONNECTING = "disconnecting"
 # The one stage of a connect, which the line's reason names: the engine
 # logging in until it has an address.
 OVERLAY_STAGE_LOGIN = "login"
-# What ``easytier-cli`` prints for an instance the core does not run.
-EASYTIER_NO_INSTANCE_MARK = "No instance matches the selector"
-# A peer table the CLI gave no answer to read.
+# A table the client daemon gave no answer to read.
 _UNREAD = object()
 EASYTIER_PEER_LOCAL_COST = "Local"
 # The two ways an EasyTier network is joined; an object that names neither
@@ -215,11 +216,6 @@ def _no_networks() -> list:
     return []
 
 
-def _detail(result) -> str:
-    """A finished CLI's last words."""
-    return (result.stderr or result.stdout or "").strip()[-200:]
-
-
 def _address(value) -> str:
     """An address without its prefix length."""
     return str(value or "").split("/", 1)[0]
@@ -247,7 +243,7 @@ def _is_inside(host: str, network: str) -> bool:
 
 
 class OverlayEasytierDriver:
-    """The client daemon, asked over its socket, and EasyTier's CLI.
+    """The client daemon, asked over its socket.
 
     A manual network's file names the subnet routes it takes, and the daemon
     restarts the core when it changes. A console's networks take what the
@@ -260,7 +256,7 @@ class OverlayEasytierDriver:
         """
         Args:
             platform: The machine's platform, which names the daemon's
-                socket and runs the carried CLI.
+                socket.
             ask: ``ask(address, request)`` returns the daemon's answer;
                 None asks over the real socket.
         """
@@ -435,18 +431,10 @@ class OverlayEasytierDriver:
 
     def _offered_routes(self, instance: str) -> "list | None":
         """The IPv4 routes the other peers offer, sorted; None with no other peer."""
-        result = self._cli(["-n", instance, "route"])
-        if result is None or EASYTIER_NO_INSTANCE_MARK in _detail(result):
-            return None
-        try:
-            rows = json.loads(result.stdout or "")
-        except ValueError:
-            return None
+        rows = self._table(EASYTIER_TABLE_ROUTE, instance)
         if not isinstance(rows, list):
             return None
-        others = [
-            row for row in rows if isinstance(row, dict) and row.get("path_len", 0) != 0
-        ]
+        others = [row for row in rows if row.get("path_len", 0) != 0]
         if not others:
             return None
         routes = set()
@@ -485,66 +473,50 @@ class OverlayEasytierDriver:
         return _easytier_on(peers, material.get("hub_address", ""))
 
     def _instances(self) -> list:
-        """The names of the instances the core runs; empty when it answers none."""
-        result = self._cli(["node"])
-        if result is None:
-            return []
-        try:
-            nodes = json.loads(result.stdout or "")
-        except ValueError:
-            return []
-        if isinstance(nodes, dict):
-            nodes = [{"instance_name": _instance_name(nodes.get("config"))}]
-        if not isinstance(nodes, list):
+        """The names of the instances the core runs; empty when it lists none."""
+        rows = self._table(EASYTIER_TABLE_NODE, "")
+        if not isinstance(rows, list):
             return []
         return [
-            str(node.get("instance_name") or "")
-            for node in nodes
-            if isinstance(node, dict) and node.get("instance_name")
+            str(row.get("instance_name") or "")
+            for row in rows
+            if row.get("instance_name")
         ]
 
     def _peers(self, instance: str):
         """One instance's peers; None when the core runs no such instance, and
         ``_UNREAD`` when the CLI timed out, failed or printed no peer table."""
-        result = self._run_cli(["-n", instance, "peer"])
-        if result is not None and EASYTIER_NO_INSTANCE_MARK in _detail(result):
-            return None
-        if result is None or result.returncode != 0:
-            return _UNREAD
-        try:
-            peers = json.loads(result.stdout or "")
-        except ValueError:
-            return _UNREAD
-        if not isinstance(peers, list):
-            return _UNREAD
-        return [peer for peer in peers if isinstance(peer, dict)]
+        return self._table(EASYTIER_TABLE_PEER, instance)
 
-    def _cli(self, args: list):
-        """Run the carried CLI against the daemon's core; None when it failed.
+    def _table(self, table: str, instance: str):
+        """One table of the daemon's core, read by the client daemon.
+
+        Returns:
+            The rows, each an object; None when the core runs no such
+            instance, and ``_UNREAD`` when the client daemon or the CLI gave
+            no table to read.
 
         Raises:
-            OverlayControlError: ``bundle_missing``.
+            OverlayControlError: The client daemon's refusal,
+                ``bundle_missing`` or ``client_not_holder``.
         """
-        result = self._run_cli(args)
-        return result if result is not None and result.returncode == 0 else None
-
-    def _run_cli(self, args: list):
-        """Run the carried CLI against the daemon's core; None when it did not
-        start or end in time.
-
-        Raises:
-            OverlayControlError: ``bundle_missing``.
-        """
+        request = {"verb": VERB_EASYTIER_STATUS, "table": table}
+        if instance:
+            request["instance"] = instance
         try:
-            return self._platform.run_overlay(
-                "easytier-cli",
-                ["-p", CLIENT_EASYTIER_RPC_PORTAL, "-o", "json"] + list(args),
-                CLIENT_OVERLAY_STATUS_TIMEOUT_S,
-            )
+            answer = self._request(request)
         except OverlayControlError:
-            raise
-        except (OSError, subprocess.SubprocessError):
+            return _UNREAD
+        _raise_refusal(answer)
+        found = answer.get("easytier")
+        if not isinstance(found, dict):
+            return _UNREAD
+        if found.get("is_instance_missing"):
             return None
+        rows = found.get("rows")
+        if not found.get("is_read") or not isinstance(rows, list):
+            return _UNREAD
+        return [row for row in rows if isinstance(row, dict)]
 
     def _request(self, request: dict) -> dict:
         """One request to the daemon.
@@ -604,15 +576,6 @@ def _easytier_on(peers: list, hub_address: str) -> dict:
             }
         ),
     }
-
-
-def _instance_name(config) -> str:
-    """The ``instance_name`` a lone instance's configuration text names."""
-    for line in str(config or "").splitlines():
-        key, _, value = line.partition("=")
-        if key.strip() == "instance_name":
-            return value.strip().strip('"')
-    return ""
 
 
 def _raise_refusal(answer: dict) -> None:

@@ -18,12 +18,11 @@ once no peer's route overlaps a network this machine is known to hold.
 """
 
 import ipaddress
-import socket
 
-from neutrino_client.control.daemon_socket import ask_client_daemon
+from neutrino_client.control.daemon_socket import ask_client_daemon, is_answer_late
+from neutrino_client.core.easytier_config import safe_hostname
 from neutrino_client.core.subnet_routes import is_default_route, overlapped_networks
 from neutrino_client.exceptions import OverlayControlError
-from neutrino_client.platforms import win32
 from neutrino_client.tailscale.constants import (
     CLIENT_TAILSCALE_UP_TIMEOUT_S,
     TAILSCALE_BACKEND_RUNNING,
@@ -35,13 +34,6 @@ from neutrino_client.tailscale.constants import (
 # How long the daemon may take over a join: starting the service, waiting
 # for it, and ``tailscale up``.
 TAILSCALE_JOIN_REQUEST_S = CLIENT_TAILSCALE_UP_TIMEOUT_S + 45.0
-
-
-def _is_late(error) -> bool:
-    """Whether a request to the client daemon found it there but got no answer in time."""
-    return isinstance(error, (TimeoutError, socket.timeout)) or (
-        getattr(error, "winerror", None) == win32.ERROR_PIPE_BUSY
-    )
 
 
 def _address(value) -> str:
@@ -179,7 +171,7 @@ class OverlayTailscaleDriver:
                 self._platform.client_daemon_address(), {"verb": "tailscale_status"}
             )
         except (OSError, ValueError) as error:
-            if _is_late(error):
+            if is_answer_late(error):
                 return None
             raise OverlayControlError(
                 "overlay_daemon_down", {"detail": str(error)[:200]}
@@ -245,7 +237,7 @@ class OverlayTailscaleDriver:
                 {
                     "verb": "tailscale_on",
                     "tailnet": self.network(material),
-                    "hostname": hostname,
+                    "hostname": safe_hostname(hostname),
                     "auth_key": key,
                     "is_routes_accepted": is_routes_accepted
                     and self._platform.os_name == "linux",

@@ -42,8 +42,6 @@ HELP_PAGES_KEEPING_DEVICE_WORDS = {"ai": "a computer as a kind of client device"
 # The codes whose Chinese keeps 电脑, by the computer each names.
 CODES_KEEPING_COMPUTER_WORD = {
     "client_held": "the computer the client runs on",
-    "files_adapter_in_use": "the computer the client runs on",
-    "pkexec_missing": "the computer the client runs on",
     "mount_not_authorized": "the computer the client runs on",
     "mount_tooling_missing": "the computer the client runs on",
     "crashed": "the computer the client runs on",

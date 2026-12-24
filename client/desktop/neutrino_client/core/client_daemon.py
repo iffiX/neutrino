@@ -1,47 +1,51 @@
-"""What the client daemon keeps this machine joined to, and what it answers.
+"""The client daemon: the client's one privileged part, and what it answers.
 
-The daemon holds two kinds of membership in one root-owned directory: a
-manual network is one file under ``networks/``, which the core reads through
-``--config-dir``; the console is ``console.json``, whose address the core
-takes as ``--config-server``, with ``--secure-mode=true`` when it is set.
-The core's environment carries none of its own ``ET_`` variables, so only
-its arguments configure it. What is in the directory is the whole state: a start
-reads it back and runs the core to match, and a request changes it and
-restarts the core.
+The daemon runs as root, SYSTEM on Windows, and changes the machine for the
+client that holds it (:mod:`neutrino_client.core.client_hold`). It reads the
+asking account and process from its socket. ``hold``, ``holder`` and
+``status`` are answered to anyone; every other request is answered to the
+holding process alone, and refused ``client_not_holder`` otherwise.
 
 One request is one JSON object with a ``verb``:
 
+    {"verb": "hold"}
+    {"verb": "holder"}
+    {"verb": "status"}
     {"verb": "join", "network_name", "network_secret", "peer", "hostname",
      "routes"}
     {"verb": "join_console", "config_server", "is_secure_mode"}
     {"verb": "leave", "network_name"}
     {"verb": "leave_console"}
-    {"verb": "netbird_on"}
+    {"verb": "easytier_status", "table", "instance"}
+    {"verb": "netbird_on", "management_url", "setup_key"}
     {"verb": "netbird_off"}
+    {"verb": "netbird_routes", "is_routes_accepted", "local_networks"}
+    {"verb": "netbird_status"}
     {"verb": "tailscale_on", "tailnet", "hostname", "auth_key",
      "is_routes_accepted"}
     {"verb": "tailscale_off"}
     {"verb": "tailscale_routes", "is_routes_accepted", "local_networks"}
     {"verb": "tailscale_status"}
-    {"verb": "status"}
+    {"verb": "mount", "share", "port", "location", "user", "password"}
+    {"verb": "unmount", "location"}
+    {"verb": "files_up", "port", "user", "password"}
+    {"verb": "files_down"}
 
-Every accepted request is answered with the status, ``{"networks",
-"console", "is_running", "is_netbird_on"}``, ``console`` being ``{"digest",
-"is_secure_mode"}`` or None; a refusal is ``{"code", "params"}``. Neither
-ever carries a secret or a console's address.
+EasyTier's memberships live in one root-owned directory: a manual network
+is one file under ``networks/``, which the core reads through
+``--config-dir``; the console is ``console.json``, whose address the core
+takes as ``--config-server``, with ``--secure-mode=true`` when it is set.
+The core's environment carries none of its own ``ET_`` variables, so only
+its arguments configure it. The directory is the whole state: a start reads
+it back and runs the core to match, and a request changes it and restarts
+the core.
 
-The daemon also runs the client's NetBird service while NetBird is in use:
-``netbird_on`` keeps the file ``netbird_in_use`` and starts the service,
-``netbird_off`` removes the file and stops it, and a start of the daemon
-starts or stops the service as the file says. It runs the client's Tailscale
-the same way, with the file ``tailscale_in_use``, and runs every
-``tailscale`` command that changes the daemon's prefs, which tailscaled takes
-from root alone (:mod:`neutrino_client.tailscale.service`); ``tailscale_on``
-is answered with the status or a refusal, ``tailscale_status`` with
-``{"tailscale"}``, and neither ever carries a key.
-
-The daemon also keeps which account's client holds the machine, through
-``hold`` and ``holder`` (:mod:`neutrino_client.core.client_hold`).
+A request that changes a network is answered with the status,
+``{"networks", "console", "is_running", "is_netbird_on"}``, ``console``
+being ``{"digest", "is_secure_mode"}`` or None; a ``*_status`` with what it
+read; ``mount`` and ``unmount`` with ``{"is_mounted"}``; ``files_up`` and
+``files_down`` with ``{"is_up", "port"}``. A refusal is ``{"code",
+"params"}``. No answer carries a secret, a key or a console's address.
 """
 
 # PEP 604 unions below are annotations only; this keeps them lazy so the
@@ -58,11 +62,16 @@ from neutrino_client.constants import (
     CLIENT_EASYTIER_CONSOLE_FILE_NAME,
     CLIENT_EASYTIER_NETWORKS_DIR_NAME,
     CLIENT_EASYTIER_RPC_PORTAL,
+    CLIENT_OVERLAY_ROUTES_LIMIT,
 )
 from neutrino_client.core import files
 from neutrino_client.exceptions import PlatformUnsupportedError
-from neutrino_client.core.client_hold import VERB_HOLD, VERB_HOLDER, ClientHold
-from neutrino_client.netbird.constants import CLIENT_NETBIRD_IN_USE_FILE_NAME
+from neutrino_client.core.client_hold import (
+    VERB_HOLD,
+    VERB_HOLDER,
+    ClientHold,
+    client_not_holder,
+)
 from neutrino_client.core.easytier_config import (
     easytier_route,
     is_console_address,
@@ -71,6 +80,14 @@ from neutrino_client.core.easytier_config import (
     is_peer_uri,
     render_easytier_config,
 )
+from neutrino_client.core.easytier_status import VERB_EASYTIER_STATUS
+from neutrino_client.core.files_adapter import (
+    VERB_FILES_DOWN,
+    VERB_FILES_UP,
+    files_refusal,
+)
+from neutrino_client.core.share_mount import VERB_MOUNT, VERB_UNMOUNT
+from neutrino_client.core.subnet_routes import is_network_list
 
 VERB_JOIN = "join"
 VERB_JOIN_CONSOLE = "join_console"
@@ -79,16 +96,14 @@ VERB_LEAVE_CONSOLE = "leave_console"
 VERB_STATUS = "status"
 VERB_NETBIRD_ON = "netbird_on"
 VERB_NETBIRD_OFF = "netbird_off"
+VERB_NETBIRD_STATUS = "netbird_status"
+VERB_NETBIRD_ROUTES = "netbird_routes"
 VERB_TAILSCALE_ON = "tailscale_on"
 VERB_TAILSCALE_OFF = "tailscale_off"
 VERB_TAILSCALE_STATUS = "tailscale_status"
 VERB_TAILSCALE_ROUTES = "tailscale_routes"
-VERBS_TAILSCALE = (
-    VERB_TAILSCALE_ON,
-    VERB_TAILSCALE_OFF,
-    VERB_TAILSCALE_STATUS,
-    VERB_TAILSCALE_ROUTES,
-)
+# The verbs answered to anyone. Every other verb is the holder's alone.
+VERBS_OPEN = (VERB_HOLD, VERB_HOLDER, VERB_STATUS)
 # The core's own environment variables; every one the daemon inherited is
 # dropped, so only its arguments configure the core.
 CORE_ENV_PREFIX = "ET_"
@@ -96,8 +111,8 @@ CORE_ENV_PREFIX = "ET_"
 CORE_LOG_LEVEL = "warn"
 # The most a network's secret may be.
 SECRET_LIMIT_CHARS = 4096
-# The most subnet routes a network's file may name.
-ROUTES_LIMIT = 256
+# The most a refusal's detail carries.
+DETAIL_LIMIT_CHARS = 200
 
 
 def console_digest(config_server: str) -> str:
@@ -117,11 +132,24 @@ def _refusal(code: str, params: "dict | None" = None) -> dict:
 
 
 def _is_route_list(routes) -> bool:
-    """Whether a join's ``routes`` is a list of subnet routes a file may name."""
+    """Whether a join's ``routes`` is a list of subnet routes a file may name.
+
+    A default route and a route that is not an IPv4 network are refused,
+    and so is a list longer than ``CLIENT_OVERLAY_ROUTES_LIMIT``.
+    """
     return (
         isinstance(routes, list)
-        and len(routes) <= ROUTES_LIMIT
+        and len(routes) <= CLIENT_OVERLAY_ROUTES_LIMIT
         and all(isinstance(route, str) and easytier_route(route) for route in routes)
+    )
+
+
+def _is_routes_request(request: dict) -> bool:
+    """Whether a ``*_routes`` request names a switch and a list of this machine's networks."""
+    return isinstance(
+        request.get("is_routes_accepted", True), bool
+    ) and is_network_list(
+        request.get("local_networks", []), CLIENT_OVERLAY_ROUTES_LIMIT
     )
 
 
@@ -139,82 +167,128 @@ class ClientDaemon:
         *,
         state_dir: str,
         core_path: str,
+        watch_process,
         supervisor=None,
         log=print,
-        watch_process=None,
-        switch_netbird=None,
+        easytier_status=None,
+        netbird=None,
         tailscale=None,
         restore_routes=None,
+        share_mount=None,
+        files_adapter=None,
     ):
         """
         Args:
             state_dir: The root-owned directory the state lives in.
             core_path: The carried easytier-core, empty when this install
                 carries none.
+            watch_process: ``watch_process(pid)`` returns a watch on the
+                process of a client that asks to hold the machine, with
+                ``is_client_program()``, ``is_running()`` and ``close()``.
             supervisor: What runs the core; its ``apply()`` is called after
                 every change and ``is_running`` read for a status. None runs
                 nothing.
             log: Callable used for progress messages; it never sees a
                 secret or a console's address.
-            watch_process: ``watch_process(pid)`` returns a watch on the
-                process of the client that holds the machine; None watches
-                nothing.
-            switch_netbird: ``switch_netbird(is_on)`` starts the client's
-                NetBird service, or stops it, raising OSError when a start
-                fails; None runs nothing.
+            easytier_status: The core's tables as root, an
+                :class:`neutrino_client.core.easytier_status.EasytierStatusReader`;
+                None answers its verb with ``bundle_missing``.
+            netbird: The client's NetBird daemon as root, a
+                :class:`neutrino_client.netbird.service.ClientNetbirdRoot`;
+                None answers its verbs with ``bundle_missing``.
             tailscale: The client's tailscaled as root, a
                 :class:`neutrino_client.tailscale.service.ClientTailscaleRoot`;
                 None answers its verbs with ``bundle_missing``.
             restore_routes: Called after each start or stop of the core;
                 adds back the routes to this machine's own networks a core
                 removed, and returns each one added. None adds nothing.
+            share_mount: A share's mount as root, a
+                :class:`neutrino_client.core.share_mount.ShareMountRoot`;
+                None answers its verbs with ``unsupported_platform``.
+            files_adapter: The files adapter as SYSTEM, a
+                :class:`neutrino_client.core.files_adapter.FilesAdapterRoot`;
+                None answers its verbs with ``files_adapter_unavailable``.
         """
         self._state_dir = state_dir
         self._networks_dir = os.path.join(state_dir, CLIENT_EASYTIER_NETWORKS_DIR_NAME)
         self._console_path = os.path.join(state_dir, CLIENT_EASYTIER_CONSOLE_FILE_NAME)
-        self._netbird_path = os.path.join(state_dir, CLIENT_NETBIRD_IN_USE_FILE_NAME)
-        self._switch_netbird = switch_netbird
+        self._easytier_status = easytier_status
+        self._netbird = netbird
         self._tailscale = tailscale
         self._restore_routes = restore_routes
-        # Tailscale's steps take up to a minute, so they hold a lock of their
-        # own and every other request goes on meanwhile.
+        self._share_mount = share_mount
+        self._files_adapter = files_adapter
+        # NetBird's and Tailscale's steps take up to a minute. Each engine
+        # locks its own lock, and every other request goes on meanwhile.
+        self._netbird_lock = threading.Lock()
         self._tailscale_lock = threading.Lock()
         self._core_path = core_path
         self._supervisor = supervisor
         self._log = log
         self._lock = threading.Lock()
         self._hold = ClientHold(watch_process=watch_process, log=log)
+        # What answers each of the holder's verbs, by verb.
+        self._answers = {
+            VERB_JOIN: self._answer_easytier,
+            VERB_JOIN_CONSOLE: self._answer_easytier,
+            VERB_LEAVE: self._answer_easytier,
+            VERB_LEAVE_CONSOLE: self._answer_easytier,
+            VERB_EASYTIER_STATUS: self._answer_easytier_status,
+            VERB_NETBIRD_ON: self._answer_netbird,
+            VERB_NETBIRD_OFF: self._answer_netbird,
+            VERB_NETBIRD_STATUS: self._answer_netbird,
+            VERB_NETBIRD_ROUTES: self._answer_netbird,
+            VERB_TAILSCALE_ON: self._answer_tailscale,
+            VERB_TAILSCALE_OFF: self._answer_tailscale,
+            VERB_TAILSCALE_STATUS: self._answer_tailscale,
+            VERB_TAILSCALE_ROUTES: self._answer_tailscale,
+            VERB_MOUNT: self._answer_mount,
+            VERB_UNMOUNT: self._answer_mount,
+            VERB_FILES_UP: self._answer_files,
+            VERB_FILES_DOWN: self._answer_files,
+        }
 
     @property
     def networks_dir(self) -> str:
         """The directory the core reads the manual networks from."""
         return self._networks_dir
 
+    def is_held(self) -> bool:
+        """Whether a running client holds the machine.
+
+        Returns:
+            True while the holding process runs.
+        """
+        return self._hold.is_held()
+
     def restore(self) -> None:
-        """Run the core and the NetBird service to match what the state directory holds.
+        """Run the core and the engines' services to match what the state directory holds.
 
         Raises:
             OSError: When the networks' directory cannot be made.
         """
         os.makedirs(self._networks_dir, mode=0o700, exist_ok=True)
+        if self._share_mount is not None:
+            self._share_mount.sweep()
         networks = self.networks()
         console = self.console()
-        is_netbird_on = os.path.exists(self._netbird_path)
+        is_netbird_on = self._netbird is not None and self._netbird.is_in_use
         self._log(
             f"restored {len(networks)} network(s)"
             + (" and a console" if console else "")
             + (", NetBird in use" if is_netbird_on else ", NetBird not in use")
         )
         self._apply()
-        try:
-            self._switch(is_netbird_on)
-        except OSError as error:
-            self._log(f"could not start NetBird: {error}")
-        if self._tailscale is not None:
+        for name, engine in (
+            ("NetBird", self._netbird),
+            ("Tailscale", self._tailscale),
+        ):
+            if engine is None:
+                continue
             try:
-                self._tailscale.restore()
+                engine.restore()
             except (OSError, PlatformUnsupportedError) as error:
-                self._log(f"could not start Tailscale: {error}")
+                self._log(f"could not start {name}: {error}")
 
     def networks(self) -> list:
         """The manual networks configured, by name.
@@ -285,7 +359,7 @@ class ClientDaemon:
         """What is configured and whether the core runs.
 
         Returns:
-            ``{"networks", "console", "is_running"}``.
+            ``{"networks", "console", "is_running", "is_netbird_on"}``.
         """
         console = self.console()
         return {
@@ -301,7 +375,9 @@ class ClientDaemon:
             "is_running": bool(
                 self._supervisor is not None and self._supervisor.is_running
             ),
-            "is_netbird_on": os.path.exists(self._netbird_path),
+            "is_netbird_on": bool(
+                self._netbird is not None and self._netbird.is_in_use
+            ),
         }
 
     def handle(self, request, peer=None) -> dict:
@@ -309,64 +385,127 @@ class ClientDaemon:
 
         Args:
             request: The decoded request.
-            peer: Who asks, as the socket says, ``{"account", "pid"}``;
-                None where it could not tell.
+            peer: The asking account and process, ``{"account", "pid"}``, as
+                read from the socket; None where it could not be read, which
+                is never the holder.
 
         Returns:
-            The status after it, the hold's answer, or ``{"code", "params"}``.
+            The verb's answer, or the refusal ``{"code", "params"}``:
+            ``client_not_holder`` for any verb but ``hold``, ``holder`` and
+            ``status`` from a process that does not hold the machine.
         """
         if not isinstance(request, dict):
             return _refusal("overlay_request_invalid")
         verb = request.get("verb")
-        if verb in (VERB_HOLD, VERB_HOLDER):
+        if verb == VERB_STATUS:
+            return self.status()
+        if verb in VERBS_OPEN:
             return self._hold.handle(verb, peer)
-        if verb in VERBS_TAILSCALE:
-            return self._handle_tailscale(verb, request)
+        holder = self._hold.holder(peer)
+        if holder is None:
+            return client_not_holder()
+        answer = self._answers.get(verb) if isinstance(verb, str) else None
+        if answer is None:
+            return _refusal("overlay_request_invalid")
+        return answer(verb, request, holder)
+
+    def _answer_easytier(self, verb: str, request: dict, _holder: dict) -> dict:
+        """Answer a verb that changes EasyTier's memberships, under the lock."""
         handlers = {
             VERB_JOIN: self._join,
             VERB_JOIN_CONSOLE: self._join_console,
             VERB_LEAVE: self._leave,
             VERB_LEAVE_CONSOLE: self._leave_console,
-            VERB_NETBIRD_ON: self._netbird_on,
-            VERB_NETBIRD_OFF: self._netbird_off,
-            VERB_STATUS: lambda _request: None,
         }
-        handler = handlers.get(verb) if isinstance(verb, str) else None
-        if handler is None:
-            return _refusal("overlay_request_invalid")
         with self._lock:
             try:
-                refusal = handler(request)
+                refusal = handlers[verb](request)
             except OSError as error:
                 self._log(f"{verb}: {error.strerror or error}")
                 return _refusal(
                     "overlay_restart_failed",
-                    {"detail": str(error.strerror or error)[:200]},
+                    {"detail": str(error.strerror or error)[:DETAIL_LIMIT_CHARS]},
                 )
             if refusal is not None:
                 return refusal
             return self.status()
 
-    def _handle_tailscale(self, verb: str, request: dict) -> dict:
+    def _answer_easytier_status(self, _verb: str, request: dict, _holder: dict) -> dict:
+        """Answer ``easytier_status`` with a table of the core."""
+        if self._easytier_status is None:
+            return _refusal("bundle_missing", {"binary": "easytier-cli"})
+        return self._easytier_status.read(request)
+
+    def _answer_netbird(self, verb: str, request: dict, _holder: dict) -> dict:
+        """Answer one of NetBird's verbs, under NetBird's own lock."""
+        return self._answer_engine(
+            self._netbird, self._netbird_lock, "netbird", verb, request
+        )
+
+    def _answer_tailscale(self, verb: str, request: dict, _holder: dict) -> dict:
         """Answer one of Tailscale's verbs, under Tailscale's own lock."""
-        if self._tailscale is None:
-            return _refusal("bundle_missing", {"binary": "tailscale"})
-        with self._tailscale_lock:
+        return self._answer_engine(
+            self._tailscale, self._tailscale_lock, "tailscale", verb, request
+        )
+
+    def _answer_engine(self, engine, lock, name: str, verb: str, request: dict) -> dict:
+        """Run one step of an engine's root half, under the engine's lock.
+
+        Args:
+            engine: The engine's root half, with ``on``, ``off``, ``routes``
+                and ``status``; None for an engine this install does not
+                carry.
+            lock: The engine's lock.
+            name: The engine's name, the start of each of its verbs and its
+                carried program.
+            verb: The verb asked, ``<name>_on``, ``<name>_off``,
+                ``<name>_routes`` or ``<name>_status``.
+            request: The request.
+
+        Returns:
+            What ``status`` read, the daemon's status after another step, or
+            the refusal.
+        """
+        if engine is None:
+            return _refusal("bundle_missing", {"binary": name})
+        step = verb[len(name) + 1 :]
+        if step == "routes" and not _is_routes_request(request):
+            return _refusal("overlay_request_invalid")
+        steps = {"on": engine.on, "off": engine.off, "routes": engine.routes}
+        with lock:
             try:
-                if verb == VERB_TAILSCALE_STATUS:
-                    return self._tailscale.status()
-                if verb == VERB_TAILSCALE_ON:
-                    refusal = self._tailscale.on(request)
-                elif verb == VERB_TAILSCALE_ROUTES:
-                    refusal = self._tailscale.routes(request)
-                else:
-                    refusal = self._tailscale.off(request)
+                if step == "status":
+                    return engine.status()
+                refusal = steps[step](request)
             except (OSError, PlatformUnsupportedError) as error:
                 self._log(f"{verb}: {error}")
-                return _refusal("overlay_restart_failed", {"detail": str(error)[:200]})
+                return _refusal(
+                    "overlay_restart_failed",
+                    {"detail": str(error)[:DETAIL_LIMIT_CHARS]},
+                )
         if refusal is not None:
             return refusal
         return self.status()
+
+    def _answer_mount(self, verb: str, request: dict, holder: dict) -> dict:
+        """Answer ``mount`` or ``unmount`` for the holder."""
+        if self._share_mount is None:
+            return _refusal(PlatformUnsupportedError.code)
+        if verb == VERB_MOUNT:
+            refusal = self._share_mount.mount(request, holder)
+        else:
+            refusal = self._share_mount.unmount(request, holder)
+        if refusal is not None:
+            return refusal
+        return {"is_mounted": verb == VERB_MOUNT}
+
+    def _answer_files(self, verb: str, request: dict, _holder: dict) -> dict:
+        """Answer ``files_up`` or ``files_down`` for the holder."""
+        if self._files_adapter is None:
+            return files_refusal(PlatformUnsupportedError.code)
+        if verb == VERB_FILES_UP:
+            return self._files_adapter.up(request)
+        return self._files_adapter.down()
 
     def _join(self, request: dict) -> "dict | None":
         name = _text(request, "network_name")
@@ -441,28 +580,6 @@ class ClientDaemon:
         self._log("left the console")
         self._apply()
         return None
-
-    def _netbird_on(self, _request: dict) -> "dict | None":
-        files.write_text(self._netbird_path, "", mode=0o600)
-        self._log("NetBird in use")
-        self._switch(True)
-        return None
-
-    def _netbird_off(self, _request: dict) -> "dict | None":
-        if os.path.exists(self._netbird_path):
-            os.unlink(self._netbird_path)
-            self._log("NetBird not in use")
-        self._switch(False)
-        return None
-
-    def _switch(self, is_on: bool) -> None:
-        """Start the NetBird service, or stop it.
-
-        Raises:
-            OSError: When a start fails.
-        """
-        if self._switch_netbird is not None:
-            self._switch_netbird(is_on)
 
     def _network_path(self, name: str) -> str:
         return os.path.join(self._networks_dir, name + CLIENT_EASYTIER_CONFIG_SUFFIX)

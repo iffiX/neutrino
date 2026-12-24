@@ -759,10 +759,6 @@ def test_a_clipboard_another_program_holds_refuses_the_write(monkeypatch):
     assert libraries.calls == [("OpenClipboard", None)]
 
 
-def test_the_files_daemon_answers_on_its_own_pipe(platform):
-    assert platform.files_daemon_address() == "\\\\.\\pipe\\neutrino_client_files"
-
-
 def script_of(command):
     """The PowerShell script an encoded command carries."""
     import base64
@@ -838,6 +834,8 @@ class FilesPeerWin32(FakeWin32):
         super().__init__(account="Bob")
         self.ended = set()
         self.closed = []
+        self.images = {}
+        self.unreadable = set()
 
     def pipe_client_process_id(self, handle):
         self.calls.append(("pipe_client_process_id", handle))
@@ -851,6 +849,11 @@ class FilesPeerWin32(FakeWin32):
     def is_waitable_running(self, handle):
         return handle not in self.ended
 
+    def process_image_path(self, handle):
+        if handle in self.unreadable:
+            raise OSError(5, "Access is denied")
+        return self.images.get(handle, "C:\\Windows\\System32\\notepad.exe")
+
     def close_handle(self, handle):
         self.closed.append(handle)
 
@@ -862,7 +865,11 @@ class PipePeer:
 def test_a_daemon_pipes_peer_is_its_account_and_process():
     platform = WindowsPlatform(win32=FilesPeerWin32())
 
-    assert platform.daemon_peer(PipePeer()) == {"account": "Bob", "pid": 5100}
+    assert platform.daemon_peer(PipePeer()) == {
+        "account": "Bob",
+        "pid": 5100,
+        "uid": -1,
+    }
 
 
 def test_another_accounts_client_is_its_own_pipe():
@@ -891,6 +898,85 @@ def test_a_watched_process_runs_until_it_ends_and_its_handle_closes_once():
 def test_a_process_that_cannot_be_opened_is_an_os_error():
     with pytest.raises(OSError):
         WindowsPlatform(win32=FilesPeerWin32()).watch_process(0)
+
+
+@pytest.fixture
+def installed(monkeypatch, tmp_path):
+    """The folder of the installed client's programs, both of them there."""
+    folder = tmp_path / "Neutrino" / "client"
+    folder.mkdir(parents=True)
+    for name in ("nclient.exe", "nclientw.exe"):
+        (folder / name).write_bytes(b"MZ")
+    monkeypatch.setattr(
+        windows_module.bundled, "package_parent_dir", lambda: str(folder)
+    )
+    return folder
+
+
+def test_the_clients_programs_are_both_exes_beside_the_package(installed):
+    platform = WindowsPlatform(win32=FilesPeerWin32())
+
+    assert platform.client_programs() == [
+        str(installed / "nclient.exe"),
+        str(installed / "nclientw.exe"),
+    ]
+    os.unlink(installed / "nclient.exe")
+    assert platform.client_programs() == [str(installed / "nclientw.exe")]
+
+
+def test_a_process_is_the_client_only_when_its_image_is_an_installed_program(
+    installed, tmp_path
+):
+    api = FilesPeerWin32()
+    copy = tmp_path / "nclient.exe"
+    copy.write_bytes(b"MZ")
+    api.images = {
+        6000: str(installed / "nclientw.exe"),
+        6001: str(installed / "nclient.exe"),
+        6002: str(copy),
+        6003: str(installed / "python.exe"),
+    }
+    platform = WindowsPlatform(win32=api)
+
+    found = [
+        platform.watch_process(pid).is_client_program()
+        for pid in (5100, 5101, 5102, 5103, 5104)
+    ]
+
+    assert found == [True, True, False, False, False]
+
+
+def test_an_image_path_is_compared_as_windows_compares_paths(installed, monkeypatch):
+    api = FilesPeerWin32()
+    api.images = {6000: str(installed / "NCLIENTW.EXE")}
+    monkeypatch.setattr(windows_module.os.path, "normcase", lambda path: path.lower())
+
+    assert WindowsPlatform(win32=api).watch_process(5100).is_client_program() is True
+
+
+def test_an_image_windows_refuses_to_name_is_an_os_error(installed):
+    api = FilesPeerWin32()
+    api.unreadable.add(6000)
+    watch = WindowsPlatform(win32=api).watch_process(5100)
+
+    with pytest.raises(OSError):
+        watch.is_client_program()
+    watch.close()
+    assert watch.is_client_program() is False
+
+
+def test_a_machine_without_the_installed_client_has_no_client_program(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setattr(
+        windows_module.bundled, "package_parent_dir", lambda: str(tmp_path)
+    )
+    api = FilesPeerWin32()
+    api.images = {6000: str(tmp_path / "nclient.exe")}
+    platform = WindowsPlatform(win32=api)
+
+    assert platform.client_programs() == []
+    assert platform.watch_process(5100).is_client_program() is False
 
 
 def test_the_relaunch_task_runs_the_windowed_program_limited_and_signed_in_only():
@@ -1047,10 +1133,11 @@ def test_msiexec_that_cannot_start_is_an_install_failure():
     assert caught.value.params == {"exit_code": -1}
 
 
-def test_netbird_answers_on_a_loopback_port_of_its_own_and_starts_on_demand():
+def test_netbird_answers_on_a_pipe_of_its_own_and_starts_on_demand():
     subject = WindowsPlatform(win32=FakeDaemonWin32())
 
-    assert subject.netbird_daemon_address() == "tcp://127.0.0.1:41733"
+    assert subject.netbird_daemon_address() == "npipe://neutrino_client_netbird"
+    assert subject.secure_netbird_socket_dir() is None
     (start,) = subject.netbird_service_commands(True)
     (stop,) = subject.netbird_service_commands(False)
     assert start[-1] == "Start-Service -Name NeutrinoClientNetbird"

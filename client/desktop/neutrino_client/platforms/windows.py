@@ -41,8 +41,8 @@ from neutrino_client.constants import (
     CLIENT_FILES_ADAPTER_SCRIPT_TIMEOUT_S,
     CLIENT_FILES_ADAPTER_WAIT_S,
     CLIENT_FILES_NETWORK,
-    CLIENT_FILES_PIPE_WINDOWS,
     CLIENT_LOCAL_NETWORKS_TIMEOUT_S,
+    CLIENT_PROGRAM_WINDOWS,
     CLIENT_RELAUNCH_ARGUMENTS,
     CLIENT_RELAUNCH_TASK_PREFIX_WINDOWS,
     CLIENT_RELAUNCH_TIMEOUT_S,
@@ -67,7 +67,7 @@ from neutrino_client.tailscale.constants import (
     TAILSCALE_WINDOWS_MODE_FLAG,
 )
 from neutrino_client.netbird.constants import (
-    CLIENT_NETBIRD_DAEMON_PORT_WINDOWS,
+    CLIENT_NETBIRD_DAEMON_ADDRESS_WINDOWS,
     CLIENT_NETBIRD_SERVICE_WINDOWS,
 )
 from neutrino_client.exceptions import (
@@ -109,6 +109,8 @@ SHCNE_DRIVEADD = win32.SHCNE_DRIVEADD
 SHCNE_DRIVEREMOVED = win32.SHCNE_DRIVEREMOVED
 # How often a job's wait looks at its live processes again.
 WINDOWS_JOB_WAIT_INTERVAL_S = 0.05
+# The most characters a process's image path may be.
+PROCESS_IMAGE_PATH_LIMIT_CHARS = 32768
 # A drive letter with its colon alone.
 WINDOWS_DRIVE_LETTER = re.compile(r"[A-Za-z]:")
 
@@ -249,6 +251,11 @@ def relaunch_task_command(name: str, program: str) -> list:
     ]
 
 
+def _program_key(path: str) -> str:
+    """A program file's path as Windows compares paths: real, absolute, case folded."""
+    return os.path.normcase(os.path.realpath(path))
+
+
 def _powershell_path() -> str:
     """Windows PowerShell under ``%SystemRoot%``, whatever the service's PATH."""
     root = os.environ.get("SystemRoot", "") or WINDOWS_SYSTEM_ROOT_DEFAULT
@@ -259,6 +266,7 @@ class WindowsPlatform(ClientPlatform):
     """Windows behind the platform contract."""
 
     os_name = "windows"
+    has_files_adapter = True
     mount_location_shape = "drive_letter"
 
     def __init__(self, *, win32=None):
@@ -596,8 +604,8 @@ class WindowsPlatform(ClientPlatform):
         return CLIENT_DAEMON_PIPE_WINDOWS
 
     def netbird_daemon_address(self) -> str:
-        """``tcp://127.0.0.1:41733``."""
-        return f"tcp://127.0.0.1:{CLIENT_NETBIRD_DAEMON_PORT_WINDOWS}"
+        """``npipe://neutrino_client_netbird``."""
+        return CLIENT_NETBIRD_DAEMON_ADDRESS_WINDOWS
 
     def netbird_service_commands(self, is_on: bool) -> list:
         """PowerShell's ``Start-Service`` on the NetBird service, or ``Stop-Service``."""
@@ -659,10 +667,6 @@ class WindowsPlatform(ClientPlatform):
         """
         os.makedirs(path, exist_ok=True)
         self._win32().protect_directory(path, EASYTIER_STATE_SDDL)
-
-    def files_daemon_address(self) -> str:
-        """The pipe named ``neutrino_client_files``."""
-        return CLIENT_FILES_PIPE_WINDOWS
 
     def local_networks(self) -> list:
         """The networks this machine holds an address in, as PowerShell names them.
@@ -777,7 +781,7 @@ class WindowsPlatform(ClientPlatform):
             connection: The accepted pipe connection.
 
         Returns:
-            ``{"account", "pid"}``.
+            ``{"account", "pid", "uid"}``, ``uid`` -1.
 
         Raises:
             PlatformUnsupportedError: When the peer is not a pipe or its
@@ -786,7 +790,7 @@ class WindowsPlatform(ClientPlatform):
         """
         identity = self.read_peer_identity(connection)
         pid = self._win32().pipe_client_process_id(connection.pipe_handle)
-        return {"account": identity["account"], "pid": pid}
+        return {"account": identity["account"], "pid": pid, "uid": identity["uid"]}
 
     def watch_process(self, pid: int) -> "WindowsProcessWatch":
         """A handle on one running process, to see whether it has ended.
@@ -801,7 +805,20 @@ class WindowsPlatform(ClientPlatform):
             OSError: When the process cannot be opened.
         """
         api = self._win32()
-        return WindowsProcessWatch(api=api, handle=api.open_process_to_wait(pid))
+        return WindowsProcessWatch(
+            api=api,
+            handle=api.open_process_to_wait(pid),
+            programs=self.client_programs(),
+        )
+
+    def client_programs(self) -> list:
+        """``nclient.exe`` and ``nclientw.exe`` beside the package, each when it is there."""
+        folder = bundled.package_parent_dir()
+        programs = [
+            os.path.join(folder, name)
+            for name in (CLIENT_PROGRAM_WINDOWS, CLIENT_WINDOWED_PROGRAM_WINDOWS)
+        ]
+        return [program for program in programs if os.path.isfile(program)]
 
     def bind_child_process(self, process) -> None:
         """Put a child in a job that ends it when the daemon ends.
@@ -957,14 +974,16 @@ class WindowsJobProcess:
 class WindowsProcessWatch:
     """One process the daemon waits on, through a handle it keeps open."""
 
-    def __init__(self, *, api, handle: int):
+    def __init__(self, *, api, handle: int, programs=()):
         """
         Args:
             api: The Win32 seam.
             handle: The process handle, opened to wait on.
+            programs: The installed client's program files.
         """
         self._api = api
         self._handle: "int | None" = handle
+        self._programs = tuple(programs)
 
     def is_running(self) -> bool:
         """Whether the process has not ended.
@@ -978,6 +997,21 @@ class WindowsProcessWatch:
         if self._handle is None:
             return False
         return self._api.is_waitable_running(self._handle)
+
+    def is_client_program(self) -> bool:
+        """Whether the process runs one of the installed client's program files.
+
+        Returns:
+            True when its image is one of the programs, as Windows compares
+            paths.
+
+        Raises:
+            OSError: When Windows refuses the image's path.
+        """
+        if self._handle is None:
+            return False
+        running = _program_key(self._api.process_image_path(self._handle))
+        return any(running == _program_key(program) for program in self._programs)
 
     def close(self) -> None:
         """Let the handle go. Idempotent."""
@@ -1347,6 +1381,27 @@ class _WindowsApi:
         if not handle:
             raise win32.last_error()
         return handle
+
+    def process_image_path(self, handle: int) -> str:
+        """The program file of the process a handle names.
+
+        Args:
+            handle: A process handle opened with
+                ``PROCESS_QUERY_LIMITED_INFORMATION``.
+
+        Returns:
+            The image's full path.
+
+        Raises:
+            OSError: When Windows refuses.
+        """
+        size = win32.DWORD(PROCESS_IMAGE_PATH_LIMIT_CHARS)
+        buffer = ctypes.create_unicode_buffer(PROCESS_IMAGE_PATH_LIMIT_CHARS)
+        if not win32.libraries().kernel32.QueryFullProcessImageNameW(
+            ctypes.c_void_p(handle), 0, buffer, ctypes.byref(size)
+        ):
+            raise win32.last_error()
+        return buffer.value
 
     def is_waitable_running(self, handle: int) -> bool:
         """Whether the object a handle names is not signalled yet.

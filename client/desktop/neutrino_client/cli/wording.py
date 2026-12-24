@@ -168,10 +168,7 @@ CLIENT_CODE_WORDS = {
             "the system did not finish the mount in ten minutes; mount again"
         ),
         "mount_tooling_missing": "the mount tooling is missing on this machine",
-        "pkexec_missing": (
-            "this machine has no pkexec, which a mount goes through; install pkexec "
-            "and mount again"
-        ),
+        "mount_request_invalid": "the mount was refused: its {field} cannot be used",
         "control_peer_refused": "the running client belongs to another account",
         "control_quit_only": (
             "the running client belongs to another account; an administrator "
@@ -258,13 +255,17 @@ CLIENT_CODE_WORDS = {
             "{account}'s client is running on this machine; one person's client "
             "runs at a time"
         ),
-        "files_adapter_in_use": (
-            "the files adapter is in use by another account on this machine; the "
-            "mount is tried again once that account's client has quit"
+        "client_binary_invalid": (
+            "this program is not the installed client, so the client's system "
+            "service does not serve it"
+        ),
+        "client_not_holder": (
+            "the client's system service did not accept this client; quit the "
+            "client and open it again"
         ),
         "files_adapter_unavailable": (
             "the files adapter could not start: {detail}; check the "
-            "NeutrinoClientFiles service"
+            "NeutrinoClientDaemon service"
         ),
         "folder_open_failed": "the file manager could not open {path}",
         "share_not_mounted": "mount the share first: nclient file mount",
@@ -397,7 +398,7 @@ CLIENT_CODE_WORDS = {
         "mount_not_authorized": "这台电脑上的挂载未获授权",
         "mount_timed_out": "系统十分钟内没有完成挂载，再挂载一次",
         "mount_tooling_missing": "这台电脑上缺少挂载工具",
-        "pkexec_missing": "这台电脑没有 pkexec，挂载要经过它；请安装 pkexec 后再挂载",
+        "mount_request_invalid": "非法挂载请求：{field} 不能用",
         "control_peer_refused": "正在运行的客户端属于另一个账户",
         "control_quit_only": "正在运行的客户端属于另一个账户；另一个账户的管理员只能让它退出",
         "control_socket_unavailable": "客户端在这个会话里启动不了",
@@ -444,11 +445,14 @@ CLIENT_CODE_WORDS = {
         "client_held": (
             "{account} 的客户端正在这台电脑上运行；一台电脑同一时间只运行一个人的客户端"
         ),
-        "files_adapter_in_use": (
-            "文件适配器正被这台电脑上的另一个账户使用；那个账户的客户端退出后会再试挂载"
+        "client_binary_invalid": (
+            "非法程序：它不是已安装的客户端，客户端的系统服务不为它服务"
+        ),
+        "client_not_holder": (
+            "客户端的系统服务没有接受这个客户端；请退出客户端后重新打开"
         ),
         "files_adapter_unavailable": (
-            "文件适配器无法启动：{detail}；检查 NeutrinoClientFiles 服务"
+            "文件适配器无法启动：{detail}；检查 NeutrinoClientDaemon 服务"
         ),
         "folder_open_failed": "文件管理器打不开 {path}",
         "share_not_mounted": "先挂载这个共享：nclient file mount",
@@ -1007,7 +1011,7 @@ def hold_machine() -> str:
 
     Returns:
         The account whose client holds it instead; empty when this process
-        holds it, or no daemon answers.
+        holds it, the daemon refused its program, or no daemon answers.
     """
     answer = ask_hold(VERB_HOLD)
     if answer.get("code") != "client_held":

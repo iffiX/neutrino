@@ -1,10 +1,10 @@
 """The Linux platform, complete.
 
-The client runs as the person, so a CIFS mount is the one privileged step:
-it goes through the root helper under ``pkexec``, which polkit gates on the
-person being at the console, and mounts under the person's home with their
-uid and gid. An EasyTier network is asked of the client daemon over its
-socket, which needs no root of the person. Nothing else here needs root.
+The client runs as the person. A CIFS mount and every virtual network are
+asked of the client daemon over its socket, the client's one root part,
+which mounts under the person's home with their uid and gid. An update
+hands its package to the system's package tool under ``pkexec``. Nothing
+else here needs root.
 """
 
 # PEP 604 unions below are annotations only; this keeps them lazy so the
@@ -36,14 +36,16 @@ from neutrino_client.constants import (
     CLIENT_EASYTIER_STATE_DIR_LINUX,
     CLIENT_LOCAL_NETWORKS_TIMEOUT_S,
     CLIENT_LOG_DIR_LINUX,
-    CLIENT_MOUNT_HELPER_EXIT_CODES,
-    CLIENT_MOUNT_HELPER_PATH,
+    CLIENT_MOUNT_REQUEST_TIMEOUT_S,
+    CLIENT_MOUNT_SHARE_HOST,
     CLIENT_PKEXEC_REFUSAL_EXIT_CODES,
     CLIENT_PROGRAM_LINUX,
     CLIENT_UPDATE_LINUX_COMMANDS,
     CLIENT_UPDATE_RESULT_NAME,
     CLIENT_UPDATE_RUNNER_VERB,
 )
+from neutrino_client.control.daemon_socket import ask_client_daemon
+from neutrino_client.core.share_mount import CIFS_HELPER, CIFS_HELPER_PATH
 from neutrino_client.exceptions import (
     ClientUpdateError,
     ControlSocketUnavailableError,
@@ -52,7 +54,10 @@ from neutrino_client.exceptions import (
 from neutrino_client.platforms.base import (
     ClientPlatform,
     ip_json_networks,
+    make_private_directory,
+    read_share_credentials,
     run_quietly,
+    share_parts,
 )
 from neutrino_client.tailscale.constants import (
     CLIENT_TAILSCALE_LOCAL_RULE_PRIORITY,
@@ -61,15 +66,13 @@ from neutrino_client.tailscale.constants import (
 )
 from neutrino_client.netbird.constants import (
     CLIENT_NETBIRD_SERVICE_LINUX,
+    CLIENT_NETBIRD_SOCKET_DIR_MODE,
     CLIENT_NETBIRD_SOCKET_PATH_LINUX,
 )
 from neutrino_client.platforms.posix_terminal import PosixRawTerminal
 
-CIFS_HELPER = "mount.cifs"
-# Where the distributions put it. A person's PATH on Debian carries no sbin
-# directory, and the helper that runs it as root finds it either way.
-CIFS_HELPER_PATH = "/sbin:/usr/sbin:/bin:/usr/bin"
-CIFS_MOUNT_TIMEOUT_S = 120
+# The program file a process runs, as the kernel names it.
+PROC_PROGRAM_PATH = "/proc/{pid}/exe"
 PROC_MOUNTS_PATH = "/proc/mounts"
 # How /proc/mounts spells the characters a mount point may not carry plainly.
 PROC_MOUNTS_ESCAPES = (
@@ -99,28 +102,7 @@ CLIPBOARD_WRITE_TOOLS = (
 XDG_OPEN = "xdg-open"
 
 
-def mount_helper_arguments(
-    *, share_url: str, port: int, location: str, credentials_path: str
-) -> list:
-    """The root helper's arguments for one mount.
-
-    Args:
-        share_url: The share, as ``//host/name``.
-        port: The port the server answers SMB on; 0 for its own.
-        location: The mount point.
-        credentials_path: The credentials file.
-
-    Returns:
-        ``mount --share <url> [--port <port>] --location <path>
-        --credentials <file>``.
-    """
-    arguments = ["mount", "--share", share_url]
-    if port:
-        arguments += ["--port", str(int(port))]
-    return arguments + ["--location", location, "--credentials", credentials_path]
-
-
-# What runs the mount helper as root, on the person's own approval.
+# What runs the update's package tool as root, on the person's own approval.
 PKEXEC = "pkexec"
 # The field of the runner's result file that holds the package tool's exit
 # status.
@@ -305,7 +287,7 @@ class LinuxPlatform(ClientPlatform):
             connection: The accepted socket.
 
         Returns:
-            ``{"account", "pid"}``.
+            ``{"account", "pid", "uid"}``.
 
         Raises:
             OSError: When the socket carries no credentials.
@@ -318,7 +300,7 @@ class LinuxPlatform(ClientPlatform):
             account = pwd.getpwuid(uid).pw_name if pwd is not None else str(uid)
         except KeyError:
             account = str(uid)
-        return {"account": account, "pid": pid}
+        return {"account": account, "pid": pid, "uid": uid}
 
     def watch_process(self, pid: int) -> "LinuxProcessWatch":
         """A process file descriptor on one running process.
@@ -332,59 +314,71 @@ class LinuxPlatform(ClientPlatform):
         Raises:
             OSError: When the process cannot be opened.
         """
-        return LinuxProcessWatch(pid)
+        return LinuxProcessWatch(pid, programs=self.client_programs())
+
+    def client_programs(self) -> list:
+        """``/opt/neutrino/client/nclient``, when the package installed it."""
+        if os.path.isfile(CLIENT_PROGRAM_LINUX):
+            return [CLIENT_PROGRAM_LINUX]
+        return []
 
     def has_mount_tooling(self) -> bool:
-        """Whether the root helper and ``mount.cifs`` are on this machine."""
-        return (
-            os.path.isfile(CLIENT_MOUNT_HELPER_PATH)
-            and shutil.which(CIFS_HELPER, path=CIFS_HELPER_PATH) is not None
-        )
+        """Whether ``mount.cifs`` is on this machine."""
+        return shutil.which(CIFS_HELPER, path=CIFS_HELPER_PATH) is not None
 
     def attach_share(
         self, *, share_url: str, location: str, credentials_path: str, port: int = 0
     ) -> str:
-        """Mount a CIFS share through the root helper under ``pkexec``.
+        """Have the client daemon mount a share of a forward on this machine.
 
         Args:
-            share_url: The share, as ``//host/name``.
-            port: The port the server answers SMB on; 0 for its own.
-            location: The mount point.
-            credentials_path: The credentials file.
+            share_url: The share, as ``//127.0.0.1/name``.
+            port: The forward's port.
+            location: The mount point, a directory under the home.
+            credentials_path: The credentials file, read here and sent in
+                the request.
 
         Returns:
             The mount point given.
 
         Raises:
-            ShareAttachError: ``mount_not_authorized`` when the person
-                declined or is not allowed, the helper's own code otherwise,
-                ``mount_failed`` with the tool's words for anything else.
+            ShareAttachError: ``credentials_missing`` with no file; the
+                client daemon's own code, ``client_not_holder`` among them;
+                ``mount_failed`` when the share names another server or the
+                daemon does not answer.
         """
         if not os.path.isfile(credentials_path):
             raise ShareAttachError("credentials_missing")
-        self._run_mount_helper(
-            mount_helper_arguments(
-                share_url=share_url,
-                port=port,
-                location=location,
-                credentials_path=credentials_path,
-            ),
+        host, share = share_parts(share_url)
+        if host != CLIENT_MOUNT_SHARE_HOST:
+            raise ShareAttachError("mount_failed", detail=f"{host} is not this machine")
+        username, password = read_share_credentials(credentials_path)
+        self._ask_mount(
+            {
+                "verb": "mount",
+                "share": share,
+                "port": int(port),
+                "location": _real_location(location),
+                "user": username,
+                "password": password,
+            },
             failure_code="mount_failed",
         )
         return location
 
     def detach_share(self, *, location: str) -> None:
-        """Unmount the share at a location through the root helper.
+        """Have the client daemon unmount the share at a location.
 
         Args:
             location: The mount point.
 
         Raises:
-            ShareAttachError: ``mount_not_authorized`` when the person
-                declined, ``unmount_failed`` with the tool's own words.
+            ShareAttachError: The client daemon's own code, or
+                ``unmount_failed`` when it does not answer.
         """
-        self._run_mount_helper(
-            ["unmount", "--location", location], failure_code="unmount_failed"
+        self._ask_mount(
+            {"verb": "unmount", "location": _real_location(location)},
+            failure_code="unmount_failed",
         )
 
     def is_share_attached(self, *, location: str) -> bool:
@@ -506,8 +500,15 @@ class LinuxPlatform(ClientPlatform):
         return CLIENT_DAEMON_SOCKET_PATH_LINUX
 
     def netbird_daemon_address(self) -> str:
-        """``unix:///run/neutrino/client/netbird.sock``."""
+        """``unix:///run/neutrino/client/netbird/netbird.sock``."""
         return "unix://" + CLIENT_NETBIRD_SOCKET_PATH_LINUX
+
+    def secure_netbird_socket_dir(self) -> None:
+        """Make ``/run/neutrino/client/netbird``, mode 0700."""
+        make_private_directory(
+            os.path.dirname(CLIENT_NETBIRD_SOCKET_PATH_LINUX),
+            CLIENT_NETBIRD_SOCKET_DIR_MODE,
+        )
 
     def netbird_service_commands(self, is_on: bool) -> list:
         """``systemctl start``, or ``systemctl disable --now``, without waiting."""
@@ -586,6 +587,10 @@ class LinuxPlatform(ClientPlatform):
         """``/var/log/neutrino/client``."""
         return CLIENT_LOG_DIR_LINUX
 
+    def share_mount_dir(self) -> str:
+        """``/run/neutrino/client``, the directory of the daemon's socket."""
+        return os.path.dirname(CLIENT_DAEMON_SOCKET_PATH_LINUX)
+
     def install_update(self, path: str, *, kind: str) -> None:
         """Hand the package to the update runner and wait for it.
 
@@ -628,25 +633,38 @@ class LinuxPlatform(ClientPlatform):
         if failure is not None:
             raise failure
 
-    def _run_mount_helper(self, arguments: list, *, failure_code: str) -> None:
-        """Run the mount helper and judge its exit status.
+    def _ask_mount(self, request: dict, *, failure_code: str) -> None:
+        """Send the client daemon a mount request and raise its refusal.
 
         Raises:
-            ShareAttachError: ``pkexec_missing`` when this machine has no
-                ``pkexec``; otherwise typed from the exit status.
+            ShareAttachError: The daemon's code with its detail, or
+                ``failure_code`` when it does not answer.
         """
-        if shutil.which(PKEXEC) is None:
-            raise ShareAttachError("pkexec_missing")
-        outcome = run_root_helper(
-            CLIENT_MOUNT_HELPER_PATH,
-            arguments,
-            exit_codes=CLIENT_MOUNT_HELPER_EXIT_CODES,
-            refusal_code="mount_not_authorized",
-            failure_code=failure_code,
-            timeout_s=CIFS_MOUNT_TIMEOUT_S,
-        )
-        if outcome is not None:
-            raise ShareAttachError(outcome[0], detail=outcome[1])
+        try:
+            answer = ask_client_daemon(
+                self.client_daemon_address(),
+                request,
+                timeout_s=CLIENT_MOUNT_REQUEST_TIMEOUT_S,
+            )
+        except (OSError, ValueError) as error:
+            raise ShareAttachError(
+                failure_code, detail=f"the client daemon: {error}"[:200]
+            )
+        code = answer.get("code")
+        if isinstance(code, str) and code:
+            params = answer.get("params")
+            detail = params.get("detail", "") if isinstance(params, dict) else ""
+            raise ShareAttachError(code, detail=str(detail)[:200])
+
+
+def _real_location(location: str) -> str:
+    """A mount point as the client daemon walks it: its folder's real path, then its own name.
+
+    The mount point itself is never read, so one whose server is gone does
+    not hold the caller.
+    """
+    folder, name = os.path.split(os.path.abspath(location))
+    return os.path.join(os.path.realpath(folder), name)
 
 
 def gtk_clipboard_text(timeout_s: float) -> str:
@@ -720,46 +738,6 @@ def gtk_set_clipboard_text(text: str, timeout_s: float) -> None:
         raise TimeoutError("the clipboard did not answer")
 
 
-def run_root_helper(
-    helper: str,
-    arguments: list,
-    *,
-    exit_codes: dict,
-    refusal_code: str,
-    failure_code: str,
-    timeout_s: float,
-) -> "tuple[str, str] | None":
-    """Run one root helper under ``pkexec`` and type its exit status.
-
-    Args:
-        helper: The helper's path, the one its polkit action pins.
-        arguments: The helper's own arguments.
-        exit_codes: What each helper exit status means.
-        refusal_code: The code for pkexec's own 126 and 127, the person
-            declining or not being allowed.
-        failure_code: The code for a status outside the table, or a helper
-            that could not be run.
-        timeout_s: How long the helper may take.
-
-    Returns:
-        None on success, otherwise ``(code, detail)``, the detail being the
-        tool's last words.
-    """
-    command = [PKEXEC, helper] + list(arguments)
-    try:
-        result = subprocess.run(
-            command, capture_output=True, text=True, timeout=timeout_s
-        )
-    except (OSError, subprocess.SubprocessError) as error:
-        return failure_code, str(error)[:200]
-    if result.returncode == 0:
-        return None
-    detail = (result.stderr or result.stdout or "").strip()[-200:]
-    if result.returncode in CLIENT_PKEXEC_REFUSAL_EXIT_CODES:
-        return refusal_code, ""
-    return exit_codes.get(result.returncode, failure_code), detail
-
-
 class LinuxProcessWatch:
     """One process the daemon waits on, through a process file descriptor.
 
@@ -767,15 +745,17 @@ class LinuxProcessWatch:
     with signal 0 instead.
     """
 
-    def __init__(self, pid: int):
+    def __init__(self, pid: int, *, programs=()):
         """
         Args:
             pid: The process id.
+            programs: The installed client's program files.
 
         Raises:
             OSError: When the process does not run.
         """
         self._pid = pid
+        self._programs = tuple(programs)
         self._fd: "int | None" = None
         try:
             self._fd = os.pidfd_open(pid)
@@ -802,6 +782,29 @@ class LinuxProcessWatch:
             return True
         readable, _, _ = select.select([self._fd], [], [], 0)
         return not readable
+
+    def is_client_program(self) -> bool:
+        """Whether the process runs one of the installed client's program files.
+
+        The file is read through ``/proc/<pid>/exe``, the program the kernel
+        started, whatever path the process names for it.
+
+        Returns:
+            True when it is the same file as one of the programs.
+        """
+        if self._pid is None:
+            return False
+        try:
+            running = os.stat(PROC_PROGRAM_PATH.format(pid=self._pid))
+        except OSError:
+            return False
+        for program in self._programs:
+            try:
+                if os.path.samestat(running, os.stat(program)):
+                    return True
+            except OSError:
+                continue
+        return False
 
     def close(self) -> None:
         """Let the descriptor go. Idempotent."""

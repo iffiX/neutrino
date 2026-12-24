@@ -650,7 +650,8 @@ def test_a_declined_authorization_is_typed_and_not_retried(service):
         "share_not_found",
         "share_session_conflict",
         "mount_timed_out",
-        "pkexec_missing",
+        "mount_request_invalid",
+        "mount_tooling_missing",
     ],
 )
 def test_a_share_refusal_the_person_must_act_on_is_not_retried(service, code):
@@ -669,14 +670,19 @@ def test_a_share_refusal_the_person_must_act_on_is_not_retried(service, code):
     assert len(platform.attach_calls) == 1
 
 
-def test_an_unreachable_host_is_tried_again_on_the_timer(service):
+@pytest.mark.parametrize("code", ["share_unreachable", "client_not_holder"])
+def test_an_unreachable_host_and_an_unheard_hold_are_tried_again_on_the_timer(
+    service, code
+):
+    """The network comes back on its own, and so does the hold: a client
+    daemon that was started again hears the client's hold within its timer."""
     subject, platform, _store, tmp_path = service
-    platform.attach_error = ShareAttachError("share_unreachable")
+    platform.attach_error = ShareAttachError(code)
 
     assert attach(subject, path=str(tmp_path / "nas")) == {}
     subject.reconcile()
 
-    assert subject.rows()[0]["code"] == "share_unreachable"
+    assert subject.rows()[0]["code"] == code
     assert len(platform.attach_calls) == 2
 
 
@@ -1450,9 +1456,9 @@ def test_linux_mounts_its_own_machines_share_through_its_forward(tmp_path):
     assert subject._forwards.ensured
 
 
-def test_an_adapter_another_account_holds_does_not_stop_the_own_share(tmp_path):
+def test_an_adapter_this_client_cannot_use_does_not_stop_the_own_share(tmp_path):
     def adapter_host(hub_id, machine, user):
-        raise ShareAttachError("files_adapter_in_use")
+        raise ShareAttachError("client_not_holder")
 
     entry = dict(entry_for(PAYLOAD), device_id="d_self", is_own_machine=True)
     subject, platform = drive_service(tmp_path, adapter_host, [entry])
@@ -1471,14 +1477,15 @@ def test_a_refused_mount_says_so_in_the_log(tmp_path):
     subject, platform, _store, _hub = handler_on(
         tmp_path, entries=[entry_for(PAYLOAD)], log=lines.append
     )
-    platform.attach_error = ShareAttachError("pkexec_missing")
+    platform.attach_error = ShareAttachError("mount_tooling_missing")
 
     assert attach(subject, path=str(tmp_path / "nas")) == {}
     subject.reconcile()
 
-    assert subject.rows()[0]["code"] == "pkexec_missing"
+    assert subject.rows()[0]["code"] == "mount_tooling_missing"
     assert any(
-        line.startswith("could not mount //") and line.endswith(": pkexec_missing")
+        line.startswith("could not mount //")
+        and line.endswith(": mount_tooling_missing")
         for line in lines
     )
 

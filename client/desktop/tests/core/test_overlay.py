@@ -1,11 +1,12 @@
 """This machine's place on each hub's virtual network.
 
 The drivers run on a scripted platform. Pinned here: EasyTier is asked of the
-client's client daemon, here the real daemon behind a fake socket, with
-the secret and the console's address in the request's body and never on a
-CLI's argument vector; a manual network's status asks the one portal by the
-network's name, and a console's is the instance the daemon's own networks do
-not name.
+client daemon, here the real daemon behind a fake socket and held by the
+client, with the secret and the console's address in the request's body and
+never on a CLI's argument vector; the core's tables are read through the
+daemon too, which runs the CLI, and the driver runs none; a manual network's
+status asks the one portal by the network's name, and a console's is the
+instance the daemon's own networks do not name.
 
 The memberships run on recording drivers, beside a second engine shaped as
 NetBird's in every tree. Pinned here: the three states
@@ -51,6 +52,7 @@ import pytest
 from neutrino_client.constants import CLIENT_EASYTIER_RPC_PORTAL
 from neutrino_client.core import overlay as overlay_module
 from neutrino_client.core.client_daemon import ClientDaemon
+from neutrino_client.core.easytier_status import EasytierStatusReader
 from neutrino_client.core.overlay import (
     OVERLAY_STATES,
     OverlayEasytierDriver,
@@ -60,11 +62,12 @@ from neutrino_client.core.overlay import (
     overlay_network,
 )
 from neutrino_client.exceptions import OverlayControlError
-from tests.conftest import discard
+from tests.conftest import FakeProcessWatches, discard
 
 # How long a test leaves a write held before it looks at a stop still waiting.
 WRITE_HELD_S = 0.2
-NETBIRD_DAEMON = "unix:///run/fake_netbird.sock"
+# The client that holds the machine, as the daemon's socket reads it.
+HOLDER = {"account": "lab", "pid": 4100, "uid": 1000}
 KEY = "SETUP-KEY-1"  # scan: allow
 NETBIRD = {
     "provider": "netbird",
@@ -112,9 +115,6 @@ class ScriptedPlatform:
     def client_daemon_address(self) -> str:
         return "/run/fake_daemon.sock"
 
-    def netbird_daemon_address(self) -> str:
-        return NETBIRD_DAEMON
-
     def local_networks(self) -> list:
         return list(self.networks)
 
@@ -123,10 +123,11 @@ class ScriptedPlatform:
             [binary], returncode, stdout=stdout, stderr=stderr
         )
 
-    def run_overlay(self, binary, args, timeout_s):
-        self.runs.append((binary, list(args)))
-        verb = args[0] if binary == "netbird" else args[-1]
-        answer = self.answers.get((binary, verb))
+    def run_cli(self, command, timeout_s):
+        """Stands in for the daemon's run of ``easytier-cli``, as root."""
+        binary, args = "easytier-cli", list(command[1:])
+        self.runs.append((binary, args))
+        answer = self.answers.get((binary, args[-1]))
         if answer is None:
             return subprocess.CompletedProcess([binary], 0, stdout="", stderr="")
         return answer
@@ -153,14 +154,20 @@ class FakeSocket:
         refusal: Answered to every request but a status.
     """
 
-    def __init__(self, tmp_path):
+    def __init__(self, tmp_path, platform):
         self.supervisor = RunningSupervisor()
         self.daemon = ClientDaemon(
             state_dir=str(tmp_path / "easytier_state"),
             core_path="/opt/easytier-core",
             supervisor=self.supervisor,
             log=discard,
+            watch_process=FakeProcessWatches(),
+            easytier_status=EasytierStatusReader(
+                cli_path="/opt/easytier-cli",
+                run=lambda command, timeout_s: platform.run_cli(command, timeout_s),
+            ),
         )
+        self.daemon.handle({"verb": "hold"}, peer=HOLDER)
         self.requests = []
         self.addresses = []
         self.error = None
@@ -174,13 +181,13 @@ class FakeSocket:
         self.requests.append(crossed)
         if self.refusal is not None and crossed["verb"] != "status":
             return dict(self.refusal)
-        return json.loads(json.dumps(self.daemon.handle(crossed)))
+        return json.loads(json.dumps(self.daemon.handle(crossed, peer=HOLDER)))
 
 
 def drivers(tmp_path):
     """The EasyTier driver over one scripted platform."""
     platform = ScriptedPlatform(tmp_path)
-    platform.socket = FakeSocket(tmp_path)
+    platform.socket = FakeSocket(tmp_path, platform)
     return (
         OverlayEasytierDriver(platform=platform, ask=platform.socket),
         platform,
@@ -222,7 +229,8 @@ def joined(platform, *names):
                 "network_secret": "x",  # scan: allow
                 "peer": "tcp://203.0.113.7:11010",
                 "hostname": "box",
-            }
+            },
+            peer=HOLDER,
         )
 
 
@@ -358,10 +366,7 @@ def test_a_peer_table_the_cli_does_not_give_is_unread_and_never_off(tmp_path):
     platform.answer("easytier-cli", "peer", stdout="not a table")
     assert easytier.status(EASYTIER) is None
 
-    def times_out(binary, args, timeout_s):
-        raise subprocess.TimeoutExpired([binary], timeout_s)
-
-    platform.run_overlay = times_out
+    platform.run_cli = lambda command, timeout_s: None
     assert easytier.status(EASYTIER) is None
 
 
@@ -476,7 +481,9 @@ def test_a_console_whose_core_runs_no_instance_yet_has_no_address(tmp_path):
 def test_another_console_held_by_the_daemon_is_another_network(tmp_path):
     other = "tcp://console.example:22020/etk_other"
     easytier, platform = drivers(tmp_path)
-    platform.socket.daemon.handle({"verb": "join_console", "config_server": other})
+    platform.socket.daemon.handle(
+        {"verb": "join_console", "config_server": other}, peer=HOLDER
+    )
 
     assert easytier.status(CONSOLE)["is_other_network"] is True
     easytier.leave(CONSOLE)
@@ -1509,7 +1516,9 @@ def test_a_core_listing_no_other_peer_leaves_the_file_as_it_is(tmp_path):
     easytier.apply_routes(EASYTIER, hostname="box", is_accepted=True, networks=[])
 
     assert routes_line(tmp_path) == ['routes = ["10.80.0.0/24"]']
-    assert len(platform.socket.requests) == asked
+    assert [request["verb"] for request in platform.socket.requests[asked:]] == [
+        "easytier_status"
+    ] * 4
     assert platform.socket.supervisor.applies == applies
 
 

@@ -8,7 +8,8 @@ stopped with it. Its log goes to standard error, and as a Windows service
 to ``daemon.log`` in the client's log root, rotated; the core's output goes
 to ``core.log`` beside it. Where the platform names a start line for
 tailscaled, the daemon runs it as its own child too, its output in
-``tailscaled.log``.
+``tailscaled.log``. On Windows it runs tun2socks on the files adapter as
+well, its output in ``tun2socks.log``.
 """
 
 import logging
@@ -24,18 +25,23 @@ from neutrino_client.constants import (
     CLIENT_DAEMON_LOG_NAME,
     CLIENT_DAEMON_LOG_KEEP_BYTES,
     CLIENT_DAEMON_SERVICE_WINDOWS,
+    CLIENT_FILES_TUN2SOCKS_LOG_NAME,
 )
 from neutrino_client.control.daemon_socket import DaemonSocketServer
+from neutrino_client.core.client_daemon import ClientDaemon
+from neutrino_client.core.easytier_status import EasytierStatusReader
+from neutrino_client.core.easytier_supervisor import EasytierCoreSupervisor
+from neutrino_client.core.files_adapter import FilesAdapterRoot
+from neutrino_client.core.share_mount import ShareMountRoot
+from neutrino_client.exceptions import PlatformUnsupportedError
+from neutrino_client.netbird.service import ClientNetbirdRoot
+from neutrino_client.platforms.detect import detect_platform
 from neutrino_client.tailscale.constants import CLIENT_TAILSCALE_LOG_NAME
 from neutrino_client.tailscale.service import ClientTailscaleRoot
-from neutrino_client.core.client_daemon import ClientDaemon
-from neutrino_client.core.easytier_supervisor import EasytierCoreSupervisor
-from neutrino_client.exceptions import PlatformUnsupportedError
-from neutrino_client.platforms.detect import detect_platform
 
 # --- config ---
 LOG_FORMAT = "%(asctime)s %(message)s"
-# The core stamps its own lines.
+# The core, tailscaled and tun2socks stamp their own lines.
 CORE_LOG_FORMAT = "%(message)s"
 LOG_BACKUP_COUNT = 1
 NOT_FROM_MANAGER = (
@@ -87,9 +93,10 @@ def start_daemon(platform, state_dir: str, log) -> dict:
         log: Callable used for progress messages.
 
     Returns:
-        ``{"daemon", "supervisor", "tailscale_child", "server"}``, for
-        :func:`stop_daemon`; ``tailscale_child`` None where a system service
-        runs tailscaled.
+        ``{"daemon", "supervisor", "tailscale_child", "files_adapter",
+        "server"}``, for :func:`stop_daemon`; ``tailscale_child`` None where
+        a system service runs tailscaled, ``files_adapter`` None where the
+        platform has no files adapter.
 
     Raises:
         OSError: When a directory or the socket cannot be taken.
@@ -126,15 +133,38 @@ def start_daemon(platform, state_dir: str, log) -> dict:
             platform=platform, state_dir=state_dir, log=log, child=tailscale_child
         )
         holder["tailscale"] = tailscale
+    netbird = None
+    if bundled_path("netbird"):
+        netbird = ClientNetbirdRoot(platform=platform, state_dir=state_dir, log=log)
+    easytier_status = None
+    if bundled_path("easytier-cli"):
+        easytier_status = EasytierStatusReader(cli_path=bundled_path("easytier-cli"))
+    files_adapter = None
+    if platform.has_files_adapter:
+        files_adapter = FilesAdapterRoot(
+            tun2socks_path=bundled_path("tun2socks"),
+            configure_adapter=platform.configure_files_adapter,
+            bind_child=platform.bind_child_process,
+            log=log,
+            tun2socks_log=file_log(
+                os.path.join(_log_dir(platform), CLIENT_FILES_TUN2SOCKS_LOG_NAME),
+                "tun2socks",
+                log_format=CORE_LOG_FORMAT,
+            ),
+            is_held=lambda: holder["daemon"].is_held(),
+        )
     daemon = ClientDaemon(
         state_dir=state_dir,
         core_path=bundled_path("easytier-core"),
         supervisor=supervisor,
         log=log,
         watch_process=platform.watch_process,
-        switch_netbird=platform.switch_netbird_service,
+        easytier_status=easytier_status,
+        netbird=netbird,
         tailscale=tailscale,
         restore_routes=platform.restore_interface_routes,
+        share_mount=_share_mount(platform, log),
+        files_adapter=files_adapter,
     )
     holder["daemon"] = daemon
     server = DaemonSocketServer(
@@ -148,17 +178,20 @@ def start_daemon(platform, state_dir: str, log) -> dict:
     supervisor.start()
     if tailscale_child is not None:
         tailscale_child.start()
+    if files_adapter is not None:
+        files_adapter.start()
     server.start()
     return {
         "daemon": daemon,
         "supervisor": supervisor,
         "tailscale_child": tailscale_child,
+        "files_adapter": files_adapter,
         "server": server,
     }
 
 
 def stop_daemon(parts: dict, log) -> None:
-    """Stop serving and stop the core and tailscaled.
+    """Stop serving and stop the core, tailscaled and tun2socks.
 
     Args:
         parts: What :func:`start_daemon` returned.
@@ -169,6 +202,8 @@ def stop_daemon(parts: dict, log) -> None:
     parts["supervisor"].stop()
     if parts["tailscale_child"] is not None:
         parts["tailscale_child"].stop()
+    if parts["files_adapter"] is not None:
+        parts["files_adapter"].stop()
 
 
 def file_log(path: str, name: str, *, log_format: str = LOG_FORMAT):
@@ -229,6 +264,15 @@ def _run_as_service(platform, state_dir: str) -> int:
         print(f"{NOT_FROM_MANAGER} ({error})", file=sys.stderr)
         return 1
     return 0
+
+
+def _share_mount(platform, log) -> "ShareMountRoot | None":
+    """What mounts a share as root, or None where the daemon mounts none."""
+    try:
+        run_dir = platform.share_mount_dir()
+    except PlatformUnsupportedError:
+        return None
+    return ShareMountRoot(run_dir=run_dir, log=log)
 
 
 def _log_dir(platform) -> str:

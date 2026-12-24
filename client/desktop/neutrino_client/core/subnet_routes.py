@@ -40,6 +40,24 @@ def is_default_route(route: str) -> bool:
     return network is not None and network.prefixlen == 0
 
 
+def is_network_list(networks, limit: int) -> bool:
+    """Whether a value is a list of networks a request may name.
+
+    Args:
+        networks: The value.
+        limit: The most networks the list may name.
+
+    Returns:
+        True for a list of at most ``limit`` networks, none of them a
+        default route.
+    """
+    return (
+        isinstance(networks, list)
+        and len(networks) <= limit
+        and all(is_route(text) and not is_default_route(text) for text in networks)
+    )
+
+
 def overlapped_networks(route: str, networks: list) -> list:
     """This machine's networks a route overlaps.
 

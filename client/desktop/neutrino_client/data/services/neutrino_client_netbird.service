@@ -4,8 +4,8 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-ExecStartPre=/bin/mkdir -p /run/neutrino/client
-ExecStart=/opt/neutrino/client/netbird/netbird service run --config /var/lib/neutrino/client/netbird/config.json --daemon-addr unix:///run/neutrino/client/netbird.sock --log-file console
+ExecStartPre=/usr/bin/install -d -m 0700 /run/neutrino/client/netbird
+ExecStart=/opt/neutrino/client/netbird/netbird service run --config /var/lib/neutrino/client/netbird/config.json --daemon-addr unix:///run/neutrino/client/netbird/netbird.sock --log-file console
 Restart=on-failure
 RestartSec=5
 

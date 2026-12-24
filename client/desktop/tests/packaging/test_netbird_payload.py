@@ -110,7 +110,10 @@ def test_the_linux_unit_runs_the_carried_binary_on_its_own_state(deb):
         f"--config {CLIENT_NETBIRD_CONFIG_PATH_LINUX} "
         f"--daemon-addr unix://{CLIENT_NETBIRD_SOCKET_PATH_LINUX} "
     ) in unit
-    assert "ExecStartPre=/bin/mkdir -p /run/neutrino/client\n" in unit
+    assert (
+        "ExecStartPre=/usr/bin/install -d -m 0700 /run/neutrino/client/netbird\n"
+        in unit
+    )
     assert "Restart=on-failure\n" in unit
 
 
@@ -121,7 +124,7 @@ def test_the_linux_packages_take_it_off_its_network_and_conflict(deb, spec):
 
     assert (
         "/opt/neutrino/client/netbird/netbird down"
-        " --daemon-addr unix:///run/neutrino/client/netbird.sock"
+        " --daemon-addr unix:///run/neutrino/client/netbird/netbird.sock"
     ) in on_remove
     assert "Conflicts: netbird\n" in (deb / "DEBIAN/control").read_text()
     assert "Conflicts:      netbird" in spec
@@ -139,7 +142,7 @@ def test_the_windows_service_runs_the_binary_on_its_own_state(source):
     assert services(source)["NeutrinoClientNetbird"].get("Arguments") == (
         "service run --config "
         '"[CommonAppDataFolder]Neutrino\\client\\state\\netbird\\config.json"'
-        " --daemon-addr tcp://127.0.0.1:41733"
+        " --daemon-addr npipe://neutrino_client_netbird"
         ' --log-file "[CommonAppDataFolder]Neutrino\\client\\log\\netbird.log"'
     )
     assert services(source)["NeutrinoClientNetbird"].get("Account") == "LocalSystem"
@@ -179,12 +182,15 @@ def test_the_macos_daemon_runs_on_its_own_socket_and_not_at_load(tmp_path):
     shell, flag, command = job["ProgramArguments"]
 
     assert (shell, flag) == ("/bin/sh", "-c")
-    assert command.startswith("mkdir -p /var/run/neutrino/client; ")
+    assert command.startswith(
+        "mkdir -p /var/run/neutrino/client/netbird; "
+        "chmod 0700 /var/run/neutrino/client/netbird; "
+    )
     assert (
         "exec '/Applications/Neutrino Client.app/Contents/Resources/netbird/netbird'"
         " service run --config"
         " '/Library/Application Support/Neutrino/client/state/netbird/config.json'"
-        " --daemon-addr unix:///var/run/neutrino/client/netbird.sock"
+        " --daemon-addr unix:///var/run/neutrino/client/netbird/netbird.sock"
         " --log-file console"
     ) in command
     assert job["RunAtLoad"] is False

@@ -4,14 +4,15 @@ The contract names intents, not mechanisms: where this person's configuration
 and log live; which language this machine is set up in; where the control socket is
 and who its peer is; judge a proposed mount location; attach, detach and
 query a share at a location; open a link; show a folder in the file
-manager; start a windowed program; run
-the carried overlay CLIs and say where the client daemon answers and keeps
-its state; say where the files daemon answers and give its adapter an
-address, on Windows; put this process's terminal in raw mode, and open the system's
-own terminal. A new platform is a new class, and nothing above this seam
-changes. The client runs as the person, so every file operation is the
-standard library's own on the person's home; the client daemon alone runs
-as root, and makes and narrows its own directory through this seam.
+manager; start a windowed program; say where the client daemon answers and
+keeps its state, read the account and the process on its socket's other
+end, watch that process and name the installed client's programs; give the
+files adapter its address, on Windows; put this process's terminal in raw
+mode, and open the system's own terminal. A new platform is a new class,
+and nothing above this seam changes. The client runs as the person, so
+every file operation is the standard library's own on the person's home;
+the client daemon alone runs as root, and makes and narrows its own
+directories through this seam.
 
 Invoking a capability a platform does not have raises
 :class:`PlatformUnsupportedError`, whose ``code`` every surface reports.
@@ -29,11 +30,9 @@ import socket
 import subprocess
 import webbrowser
 
-from neutrino_client import bundled
 from neutrino_client.constants import CLIENT_DEFAULT_LANGUAGE
 from neutrino_client.exceptions import (
     ControlSocketUnavailableError,
-    OverlayControlError,
     PlatformUnsupportedError,
 )
 from neutrino_client.netbird.constants import CLIENT_NETBIRD_SERVICE_TIMEOUT_S
@@ -85,6 +84,22 @@ def run_quietly(
         env=environment,
         creationflags=CREATE_NO_WINDOW if os.name == "nt" else 0,
     )
+
+
+def make_private_directory(path: str, mode: int) -> None:
+    """Make a directory with a mode, and set the mode on one already there.
+
+    Args:
+        path: The directory.
+        mode: Its permission bits.
+
+    Raises:
+        OSError: When it cannot be made or narrowed, or the path is a link.
+    """
+    os.makedirs(path, mode=mode, exist_ok=True)
+    if os.path.islink(path):
+        raise OSError(f"{path} is a link")
+    os.chmod(path, mode)
 
 
 def share_parts(share_url: str) -> "tuple[str, str]":
@@ -259,6 +274,9 @@ class ClientPlatform:
     # letter on Windows, or a volume the system places on macOS. Surfaces
     # draw the form's place control off it.
     mount_location_shape = "path"
+    # Whether shares mount through the files adapter, which the client
+    # daemon then runs.
+    has_files_adapter = False
 
     def config_dir(self) -> str:
         """Where this person's client keeps its files.
@@ -457,7 +475,8 @@ class ClientPlatform:
         Raises:
             PlatformUnsupportedError: When the platform cannot attach.
             ShareAttachError: When the tooling is missing, the credentials
-                file is gone, the person declined, or the mount refuses.
+                file is gone, the client daemon or the person refuses, or
+                the mount refuses.
         """
         raise PlatformUnsupportedError("cannot attach a share here")
 
@@ -603,30 +622,6 @@ class ClientPlatform:
         """
         raise PlatformUnsupportedError("no clipboard is written here")
 
-    def run_overlay(
-        self, binary: str, args: list, timeout_s: float
-    ) -> "subprocess.CompletedProcess":
-        """Run one of the carried overlay CLIs as this person.
-
-        Args:
-            binary: ``easytier-cli``, ``easytier-core`` or ``netbird``.
-            args: Its arguments.
-            timeout_s: How long it may take.
-
-        Returns:
-            The completed process, its output as text.
-
-        Raises:
-            OverlayControlError: ``bundle_missing`` when this install does
-                not carry the binary.
-            OSError: When it cannot be started.
-            subprocess.SubprocessError: When it times out.
-        """
-        path = bundled.bundled_path(binary)
-        if not path:
-            raise OverlayControlError("bundle_missing", {"binary": binary})
-        return run_quietly([path] + list(args), timeout_s=timeout_s, encoding="utf-8")
-
     def local_networks(self) -> list:
         """The networks this machine holds an address in.
 
@@ -682,7 +677,7 @@ class ClientPlatform:
         """Where the client's NetBird daemon answers, as ``--daemon-addr`` names it.
 
         Returns:
-            A ``unix://`` socket or a ``tcp://`` loopback address.
+            A ``unix://`` socket, or an ``npipe://`` pipe on Windows.
 
         Raises:
             PlatformUnsupportedError: Where the client carries no NetBird.
@@ -704,8 +699,19 @@ class ClientPlatform:
         """
         raise PlatformUnsupportedError("no NetBird here")
 
+    def secure_netbird_socket_dir(self) -> None:
+        """Make the directory of the NetBird daemon's socket, root's alone.
+
+        Nothing here: only Linux and macOS keep the socket in a directory.
+
+        Raises:
+            OSError: When it cannot be made or narrowed.
+        """
+
     def switch_netbird_service(self, is_on: bool) -> None:
         """Start the client's NetBird service, or stop it; run as root.
+
+        The socket's directory is made root's alone before a start.
 
         Args:
             is_on: Start it; False stops it.
@@ -715,6 +721,8 @@ class ClientPlatform:
             PlatformUnsupportedError: Where the client carries no NetBird.
         """
         commands = self.netbird_service_commands(is_on)
+        if is_on:
+            self.secure_netbird_socket_dir()
         for command in commands:
             try:
                 result = run_quietly(
@@ -824,17 +832,17 @@ class ClientPlatform:
             OSError: When it cannot be tied.
         """
 
-    def files_daemon_address(self) -> str:
-        """Where the files daemon answers on this machine.
+    def share_mount_dir(self) -> str:
+        """The client daemon's run directory, where it keeps a mount's credentials file.
 
         Returns:
-            Its pipe name.
+            The absolute path.
 
         Raises:
-            PlatformUnsupportedError: Everywhere but Windows, whose SMB
-                client alone needs the files adapter.
+            PlatformUnsupportedError: Everywhere but Linux, where alone the
+                client daemon mounts a share.
         """
-        raise PlatformUnsupportedError("no files adapter here")
+        raise PlatformUnsupportedError("the client daemon mounts no share here")
 
     def configure_files_adapter(self) -> None:
         """Give the files adapter tun2socks opened its address, metric and DNS settings.
@@ -884,8 +892,9 @@ class ClientPlatform:
             connection: The accepted connection.
 
         Returns:
-            ``{"account", "pid"}``: the calling account and process, as the
-            system says.
+            ``{"account", "pid", "uid"}``: the calling account and process,
+            as the system names them; ``uid`` is -1 where the platform
+            names accounts by name alone.
 
         Raises:
             PlatformUnsupportedError: When the platform cannot read peers,
@@ -901,14 +910,25 @@ class ClientPlatform:
             pid: The process id.
 
         Returns:
-            An object with ``is_running()`` and ``close()``; the handle it
-            holds keeps the id from naming another process meanwhile.
+            An object with ``is_running()``, ``is_client_program()`` and
+            ``close()``; the handle it holds keeps the id from naming
+            another process meanwhile, and ``is_client_program()`` is
+            whether the process's program is one of :meth:`client_programs`.
 
         Raises:
             PlatformUnsupportedError: When the platform cannot watch one.
             OSError: When the process cannot be opened.
         """
         raise PlatformUnsupportedError("cannot watch a process here")
+
+    def client_programs(self) -> list:
+        """The installed client's own program files.
+
+        Returns:
+            Each program's absolute path that stands on this machine; empty
+            in a checkout, which installs none.
+        """
+        return []
 
     def control_socket_path_of(self, account: str) -> str:
         """Where another account's control socket lives.

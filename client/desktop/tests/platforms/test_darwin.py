@@ -13,6 +13,7 @@ import collections
 import os
 import struct
 import subprocess
+import types
 
 import pytest
 
@@ -751,8 +752,118 @@ def test_a_daemon_sockets_peer_is_its_account_and_process(monkeypatch):
 
     peer = DarwinPlatform().daemon_peer(connection)
 
-    assert peer == {"account": "alice", "pid": 4321}
+    assert peer == {"account": "alice", "pid": 4321, "uid": 501}
     assert (darwin_module.SOL_LOCAL, darwin_module.LOCAL_PEERPID) in connection.asked
+
+
+class FakeQueue:
+    """Stands in for a kqueue: the changes it was given and the events it holds."""
+
+    def __init__(self):
+        self.closed = False
+        self.changes = []
+        self.events = []
+
+    def control(self, changes, max_events, timeout=None):
+        if changes:
+            self.changes.extend(changes)
+            return []
+        return list(self.events)
+
+    def close(self):
+        self.closed = True
+
+
+@pytest.fixture
+def queue(monkeypatch):
+    """A kqueue the watch under test opens, on a system that has none."""
+    made = FakeQueue()
+    monkeypatch.setattr(
+        darwin_module,
+        "select",
+        types.SimpleNamespace(
+            kqueue=lambda: made,
+            kevent=lambda pid, **keywords: (pid, keywords),
+            KQ_FILTER_PROC=-5,
+            KQ_EV_ADD=1,
+            KQ_NOTE_EXIT=0x80000000,
+        ),
+    )
+    return made
+
+
+def test_a_watched_process_runs_until_its_exit_event(queue):
+    watch = darwin_module.DarwinProcessWatch(4321)
+
+    assert queue.changes == [(4321, {"filter": -5, "flags": 1, "fflags": 0x80000000})]
+    assert watch.is_running() is True
+    queue.events.append(object())
+    assert watch.is_running() is False
+    queue.events.clear()
+    assert watch.is_running() is False
+    watch.close()
+    assert queue.closed is True
+
+
+def test_a_process_is_the_client_only_when_its_program_is_the_bundles_own(
+    queue, tmp_path
+):
+    """The program is the file ``proc_pidpath`` names, compared as a file:
+    a link to the bundle's program is it, a copy elsewhere is not."""
+    bundle = tmp_path / "Neutrino.app" / "Contents" / "MacOS"
+    bundle.mkdir(parents=True)
+    program = bundle / "nclient"
+    program.write_bytes(b"\xcf\xfa\xed\xfe")
+    copy = tmp_path / "nclient"
+    copy.write_bytes(program.read_bytes())
+    link = tmp_path / "link"
+    os.symlink(program, link)
+    paths = {1: str(program), 2: str(copy), 3: str(link), 4: str(tmp_path / "gone")}
+
+    found = [
+        darwin_module.DarwinProcessWatch(
+            pid, programs=[str(program)], program_path=paths.__getitem__
+        ).is_client_program()
+        for pid in (1, 2, 3, 4)
+    ]
+
+    assert found == [True, False, True, False]
+
+
+def test_a_process_whose_program_cannot_be_read_is_an_os_error(queue):
+    def refuse(pid):
+        raise OSError(3, "No such process")
+
+    watch = darwin_module.DarwinProcessWatch(7, programs=["/x"], program_path=refuse)
+
+    with pytest.raises(OSError):
+        watch.is_client_program()
+
+
+def test_the_clients_program_is_nclient_beside_the_package(
+    monkeypatch, tmp_path, queue
+):
+    monkeypatch.setattr(
+        darwin_module.bundled, "package_parent_dir", lambda: str(tmp_path)
+    )
+    assert DarwinPlatform().client_programs() == []
+
+    (tmp_path / "nclient").write_bytes(b"x")
+
+    assert DarwinPlatform().client_programs() == [str(tmp_path / "nclient")]
+    watch = DarwinPlatform().watch_process(9)
+    assert watch._programs == (str(tmp_path / "nclient"),)
+
+
+def test_the_netbird_sockets_directory_is_roots_alone(monkeypatch, tmp_path):
+    socket_path = tmp_path / "client" / "netbird" / "netbird.sock"
+    monkeypatch.setattr(
+        darwin_module, "CLIENT_NETBIRD_SOCKET_PATH_DARWIN", str(socket_path)
+    )
+
+    DarwinPlatform().secure_netbird_socket_dir()
+
+    assert os.stat(socket_path.parent).st_mode & 0o777 == 0o700
 
 
 # --- the update ---
@@ -784,7 +895,7 @@ def test_netbird_answers_on_the_clients_own_socket_and_starts_on_demand():
 
     assert (
         platform.netbird_daemon_address()
-        == "unix:///var/run/neutrino/client/netbird.sock"
+        == "unix:///var/run/neutrino/client/netbird/netbird.sock"
     )
     assert platform.netbird_service_commands(True) == [
         [

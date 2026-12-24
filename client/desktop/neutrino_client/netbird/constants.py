@@ -35,9 +35,15 @@ CLIENT_NETBIRD_LAUNCHD_LABEL = "com.neutrino.client.netbird"
 
 # Where the client's NetBird daemon answers on each system, apart from
 # NetBird's default, which the hub's daemon and a person's own install use.
-CLIENT_NETBIRD_SOCKET_PATH_LINUX = "/run/neutrino/client/netbird.sock"
-CLIENT_NETBIRD_SOCKET_PATH_DARWIN = "/var/run/neutrino/client/netbird.sock"
-CLIENT_NETBIRD_DAEMON_PORT_WINDOWS = 41733
+# NetBird opens its socket to every account, so on Linux and macOS the
+# socket sits in a directory only root enters. On Windows NetBird makes the
+# pipe under the administrators' prefix and reads each caller's account
+# from it.
+CLIENT_NETBIRD_SOCKET_PATH_LINUX = "/run/neutrino/client/netbird/netbird.sock"
+CLIENT_NETBIRD_SOCKET_PATH_DARWIN = "/var/run/neutrino/client/netbird/netbird.sock"
+CLIENT_NETBIRD_DAEMON_ADDRESS_WINDOWS = "npipe://neutrino_client_netbird"
+# The mode of the socket's directory on Linux and macOS.
+CLIENT_NETBIRD_SOCKET_DIR_MODE = 0o700
 # The WireGuard interface and port the client's NetBird takes, apart from the
 # hub's wt0 (utun100 on macOS) and 51820. macOS names every tunnel utunN.
 CLIENT_NETBIRD_INTERFACE_NAMES = {
@@ -49,6 +55,9 @@ CLIENT_NETBIRD_WIREGUARD_PORT = 51821
 # The file the client daemon keeps while NetBird is in use; its NetBird
 # service runs while the file is there and is stopped otherwise.
 CLIENT_NETBIRD_IN_USE_FILE_NAME = "netbird_in_use"
+# The file a join hands its setup key over in, read by ``netbird up`` and
+# deleted after it.
+CLIENT_NETBIRD_KEY_FILE_NAME = "netbird_setup_key"
 # How long a join waits for a NetBird daemon just started to answer.
 CLIENT_NETBIRD_START_WAIT_S = 20.0
 CLIENT_NETBIRD_START_POLL_S = 0.5

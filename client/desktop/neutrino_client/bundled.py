@@ -68,6 +68,16 @@ def bundled_path(binary: str) -> str:
     return ""
 
 
+def package_parent_dir() -> str:
+    """The directory the package sits in.
+
+    Returns:
+        The absolute path: the folder of the client's programs on Windows,
+        and the app bundle's ``Contents/MacOS`` on macOS.
+    """
+    return str(_PACKAGE_DIR.parent)
+
+
 def cc_switch_path() -> str:
     """The carried cc-switch-headless, empty when the bundle is absent."""
     return bundled_path("cc-switch-headless")

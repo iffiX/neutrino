@@ -160,7 +160,7 @@ def test_the_stop_control_returns_to_the_manager_before_the_daemon_stops():
         may_finish.wait(timeout=5)
 
     dispatcher = ServiceControlDispatcher(
-        "NeutrinoClientFiles",
+        "NeutrinoClientDaemon",
         on_start=holding.wait,
         on_stop=on_stop,
         advapi32=advapi32,

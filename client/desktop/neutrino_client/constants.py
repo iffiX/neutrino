@@ -281,31 +281,21 @@ CLIENT_BUNDLED_PATHS_DARWIN = {
     "easytier-cli": "Resources/easytier/easytier-cli",
 }
 
-# The root helper a mount goes through on Linux, and the polkit action that
-# gates it.
-CLIENT_MOUNT_HELPER_PATH = CLIENT_INSTALL_PREFIX_LINUX + "/libexec/mount_helper"
-CLIENT_MOUNT_POLKIT_ACTION = "com.neutrino.client.mount"
-# What each helper exit status means; pkexec's own 126 and 127 mean the
-# person declined or was not allowed.
-CLIENT_MOUNT_HELPER_EXIT_CODES = {
-    2: "mount_not_authorized",
-    3: "mountpoint_invalid",
-    4: "mountpoint_not_empty",
-    5: "credentials_missing",
-    6: "mount_failed",
-    7: "unmount_failed",
-    8: "share_login_rejected",
-    9: "share_access_denied",
-    10: "share_not_found",
-    11: "share_unreachable",
-}
+# A share's mount on Linux, made by the client daemon: the one server it
+# mounts from, the name of the credentials file of a mount in the daemon's
+# run directory, how long ``mount.cifs`` may take, and how long the resident
+# waits for the daemon's answer.
+CLIENT_MOUNT_SHARE_HOST = "127.0.0.1"
+CLIENT_MOUNT_CREDENTIALS_NAME = "share_mount.credentials"
+CLIENT_MOUNT_TIMEOUT_S = 90
+CLIENT_MOUNT_REQUEST_TIMEOUT_S = 120
 # The share refusals a person has to act on; a record with one of these
 # waits for its login or its share to be changed rather than being mounted
 # again on the timer. An unreachable host is not among them: the network
 # comes back on its own.
 CLIENT_MOUNT_SETTLED_CODES = (
     "mount_not_authorized",
-    "pkexec_missing",
+    "mount_request_invalid",
     "mount_timed_out",
     "share_login_rejected",
     "share_hub_login_rejected",
@@ -314,6 +304,7 @@ CLIENT_MOUNT_SETTLED_CODES = (
     "share_session_conflict",
     "files_adapter_unavailable",
 )
+# pkexec's own exit statuses for a person who declined or was not allowed.
 CLIENT_PKEXEC_REFUSAL_EXIT_CODES = (126, 127)
 
 # How often a record this run attached and lost is mounted again.
@@ -331,9 +322,9 @@ CLIENT_CLIPBOARD_TIMEOUT_S = 5
 CLIENT_LOG_FILE_NAME = "client.log"
 CLIENT_LOG_KEEP_BYTES = 1024 * 1024
 
-# The overlay daemons the packages carry and register as system services:
-# the client daemon, which runs EasyTier's core and which the
-# person asks over its socket, and NetBird's. None asks the person for an
+# The daemons the packages carry and register as system services: the
+# client daemon, which runs EasyTier's core and which the client asks over
+# its socket, NetBird's and Tailscale's. None asks the person for an
 # administrator. What the machine
 # accumulated for them: under /var/lib on Linux, and the client's state
 # directory of the one Neutrino tree elsewhere, under /Library/Application
@@ -357,15 +348,19 @@ CLIENT_OVERLAY_JOIN_TIMEOUT_S = 90
 CLIENT_OVERLAY_STATUS_TIMEOUT_S = 10
 # How often each network that is on is asked whether it still stands.
 CLIENT_OVERLAY_POLL_INTERVAL_S = 15
+# The most subnet routes, and the most networks of this machine, a request
+# to the client daemon may name.
+CLIENT_OVERLAY_ROUTES_LIMIT = 256
 # One connect, the ``login`` stage: the engine up and an address on the
 # network within its limit, looked at this often.
 CLIENT_OVERLAY_LOGIN_TIMEOUT_S = 90
 CLIENT_OVERLAY_CONNECT_POLL_S = 1
 
 # The client daemon: a long-running process of this package, root on Linux
-# and macOS and SYSTEM on Windows, the only thing that runs easytier-core. It
+# and macOS and SYSTEM on Windows, the client's one privileged part. It
 # answers one JSON request per connection on a local socket every account on
-# the machine may open.
+# the machine may open, reads the asking account and process from the
+# socket, and changes the machine for the holding client alone.
 CLIENT_DAEMON_VERB = "client-daemon"
 CLIENT_DAEMON_SOCKET_PATH_LINUX = "/run/neutrino/client/daemon.sock"
 CLIENT_DAEMON_SOCKET_PATH_DARWIN = "/var/run/neutrino/client/daemon.sock"
@@ -411,16 +406,15 @@ CLIENT_EASYTIER_STOP_TIMEOUT_S = 10
 # prefix. The task starts the windowed program with these arguments.
 CLIENT_RELAUNCH_TASK_PREFIX_WINDOWS = "NeutrinoClientRelaunch_"
 CLIENT_WINDOWED_PROGRAM_WINDOWS = "nclientw.exe"
+# The client's own programs beside the package: the console program on
+# Windows, and the app bundle's program on macOS.
+CLIENT_PROGRAM_WINDOWS = "nclient.exe"
+CLIENT_PROGRAM_DARWIN = "nclient"
 CLIENT_RELAUNCH_ARGUMENTS = "gui --hidden"
 CLIENT_RELAUNCH_TIMEOUT_S = 30
 
 # The files adapter on Windows: a wintun adapter whose SMB connections reach
-# the hub. The daemon is a service of this package run as SYSTEM, the only
-# thing that runs tun2socks; it answers one JSON request per connection on
-# a pipe with the client daemon's security descriptor.
-CLIENT_FILES_DAEMON_VERB = "files-daemon"
-CLIENT_FILES_SERVICE_WINDOWS = "NeutrinoClientFiles"
-CLIENT_FILES_PIPE_WINDOWS = "\\\\.\\pipe\\neutrino_client_files"
+# the hub. The client daemon runs tun2socks on it for the holding client.
 # The adapter, its own address and network, and the addresses the machines
 # that provide a share take on it, from the second up. The range is set
 # aside for benchmarking, whose first block the hub's own TUN takes.
@@ -448,12 +442,11 @@ CLIENT_FILES_ADAPTER_SCRIPT_TIMEOUT_S = 60
 CLIENT_FILES_SHARE_PORT = 445
 # What tun2socks prints: warnings and worse.
 CLIENT_FILES_TUN2SOCKS_LOG_LEVEL = "warn"
-# The daemon's own log and tun2socks's output, under the client's log root.
-CLIENT_FILES_DAEMON_LOG_NAME = "files.log"
+# tun2socks's output, under the client's log root.
 CLIENT_FILES_TUN2SOCKS_LOG_NAME = "tun2socks.log"
-# How often the daemon looks whether a restarted tun2socks needs the
-# adapter's address again.
-CLIENT_FILES_DAEMON_TICK_S = 1
+# How often the daemon looks whether the holder has ended, and whether a
+# restarted tun2socks needs the adapter's address again.
+CLIENT_FILES_ADAPTER_TICK_S = 1
 # How long a SOCKS client may take to say where it goes.
 CLIENT_FILES_SOCKS_HANDSHAKE_TIMEOUT_S = 10
 # The most one relay read takes from either side.

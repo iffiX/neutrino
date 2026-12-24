@@ -1,72 +1,42 @@
-"""NetBird's driver: its CLI, run as this person against the packaged daemon.
+"""NetBird's driver: the client's NetBird daemon, reached through the client
+daemon.
 
 Besides joining, leaving and asking where this machine stands, the driver
-says what a NetBird overlay object means for the virtual network line: the
+names what a NetBird overlay object means for the virtual network line: the
 membership it belongs to, the network it names, and where the hub is on it.
 
-Every call names the client's own daemon with ``--daemon-addr``, and a join
-takes the client's own WireGuard interface and port, so the hub's NetBird or
-a person's own on the same machine is never touched. The daemon's service
-runs only while NetBird is in use: a join asks the client daemon
-to start it first, and a leave to stop it after.
+Every ``netbird`` command runs as root in the client daemon, against the
+client's own NetBird daemon, so the hub's NetBird or a person's own on the
+same machine is never touched. The setup key reaches the client daemon in
+the request's body. The service runs only while NetBird is in use: a join
+starts it and a leave stops it.
 
-The subnet routes the network offers are NetBird's networks: the driver
-selects the ones the routes switch allows and deselects the rest.
+The subnet routes the network offers are NetBird's networks: the client
+daemon selects the ones the routes switch allows and deselects the rest.
 """
 
-import json
-import subprocess
-import time
 import urllib.parse
 
 from neutrino_client.constants import (
     CLIENT_OVERLAY_JOIN_TIMEOUT_S,
     CLIENT_OVERLAY_STATUS_TIMEOUT_S,
 )
-from neutrino_client.control.daemon_socket import ask_client_daemon
-from neutrino_client.core.subnet_routes import is_route_taken
+from neutrino_client.control.daemon_socket import ask_client_daemon, is_answer_late
 from neutrino_client.exceptions import OverlayControlError
 from neutrino_client.netbird.constants import (
-    CLIENT_NETBIRD_INTERFACE_NAMES,
-    CLIENT_NETBIRD_START_POLL_S,
     CLIENT_NETBIRD_START_WAIT_S,
-    CLIENT_NETBIRD_WIREGUARD_PORT,
-    NETBIRD_DAEMON_DOWN_MARKS,
-    NETBIRD_DEFAULT_MANAGEMENT_URL,
     NETBIRD_NETWORK,
     NETBIRD_PROVIDER,
 )
+from neutrino_client.netbird.service import netbird_management_key
 
-
-def netbird_management_key(url: str) -> str:
-    """A NetBird management URL as one membership key.
-
-    Args:
-        url: The URL the hub named, empty for NetBird's own.
-
-    Returns:
-        ``<scheme>://<host>:<port>``, lower-cased, the default port filled.
-    """
-    parts = urllib.parse.urlsplit((url or NETBIRD_DEFAULT_MANAGEMENT_URL).strip())
-    scheme = parts.scheme or "https"
-    try:
-        port = parts.port
-    except ValueError:
-        port = None
-    if port is None:
-        port = 443 if scheme == "https" else 80
-    return f"{scheme}://{(parts.hostname or '').lower()}:{port}"
-
-
-def _detail(result) -> str:
-    """A finished CLI's last words."""
-    return (result.stderr or result.stdout or "").strip()[-200:]
-
-
-def _is_daemon_down(result) -> bool:
-    """Whether a finished CLI found no daemon answering."""
-    words = (result.stdout or "") + (result.stderr or "")
-    return any(mark in words.lower() for mark in NETBIRD_DAEMON_DOWN_MARKS)
+# How long the client daemon may take over a join or a leave: starting the
+# service, waiting for it, and ``netbird up``.
+NETBIRD_JOIN_REQUEST_S = (
+    CLIENT_OVERLAY_JOIN_TIMEOUT_S + CLIENT_NETBIRD_START_WAIT_S + 25
+)
+# How long it may take over the routes: listing them and selecting them.
+NETBIRD_ROUTES_REQUEST_S = 2 * CLIENT_OVERLAY_STATUS_TIMEOUT_S + 5
 
 
 def _address(value) -> str:
@@ -74,63 +44,33 @@ def _address(value) -> str:
     return str(value or "").split("/", 1)[0]
 
 
-def _peer_details(status: dict) -> list:
-    """The peers ``netbird status --json`` lists, each an object."""
-    peers = status.get("peers")
-    details = peers.get("details") if isinstance(peers, dict) else None
-    return [peer for peer in details or [] if isinstance(peer, dict)]
+def _raise_refusal(answer: dict) -> None:
+    """Raise the client daemon's refusal, when its answer is one.
 
-
-def _connected_peers(status: dict) -> list:
-    """The connected peers, by address or else by name, sorted."""
-    return sorted(
-        {
-            _address(peer.get("netbirdIp")) or str(peer.get("fqdn", "") or "")
-            for peer in _peer_details(status)
-            if peer.get("status") == "Connected"
-        }
-    )
-
-
-def parse_networks(text: str) -> list:
-    """``netbird networks list`` as the driver reads it.
-
-    Args:
-        text: What the command printed.
-
-    Returns:
-        ``[{"id", "network", "is_selected"}]`` in the listed order;
-        ``network`` is empty for a route named by domains.
+    Raises:
+        OverlayControlError: The refusal's code and params.
     """
-    routes = []
-    for line in (text or "").splitlines():
-        key, _, value = line.strip().partition(": ")
-        if key == "- ID":
-            routes.append({"id": value.strip(), "network": "", "is_selected": False})
-        elif routes and key == "Network":
-            routes[-1]["network"] = value.strip()
-        elif routes and key == "Status":
-            routes[-1]["is_selected"] = value.strip() == "Selected"
-    return routes
+    code = answer.get("code")
+    if isinstance(code, str) and code:
+        params = answer.get("params")
+        raise OverlayControlError(code, params if isinstance(params, dict) else {})
 
 
 class OverlayNetbirdDriver:
-    """NetBird's CLI, run as this person against the packaged daemon."""
+    """The client's NetBird daemon, through the client daemon."""
 
     provider = NETBIRD_PROVIDER
 
-    def __init__(self, *, platform, ask=None, sleep=None):
+    def __init__(self, *, platform, ask=None):
         """
         Args:
-            platform: The machine's platform, which runs the carried CLI
-                and names the daemons' addresses.
-            ask: ``ask(address, request)`` returns the client daemon's
-                answer; None asks over the real socket.
-            sleep: Waits a number of seconds; None uses ``time.sleep``.
+            platform: The machine's platform, which names the client
+                daemon's address.
+            ask: ``ask(address, request, timeout_s=)`` returns the client
+                daemon's answer; None asks over the real socket.
         """
         self._platform = platform
         self._ask = ask if ask is not None else ask_client_daemon
-        self._sleep = sleep if sleep is not None else time.sleep
 
     @staticmethod
     def key(material: dict) -> str:
@@ -191,66 +131,62 @@ class OverlayNetbirdDriver:
         Returns:
             ``{"is_on", "is_other_network", "address", "network",
             "is_hub_seen", "peers"}``; the hub is seen when its peer is
-            ``Connected``, and ``peers`` are the connected peers by
-            address, sorted. None when the CLI times out or fails while a
-            daemon answers.
+            connected, and ``peers`` are the connected peers by address,
+            sorted. None when the client daemon or NetBird's CLI gives no
+            answer in time.
 
         Raises:
             OverlayControlError: ``bundle_missing``, or
                 ``overlay_daemon_down`` when no daemon answers.
         """
         try:
-            result = self._run_netbird(
-                ["status", "--json"], CLIENT_OVERLAY_STATUS_TIMEOUT_S
+            answer = self._ask(
+                self._platform.client_daemon_address(), {"verb": "netbird_status"}
             )
-        except subprocess.TimeoutExpired:
-            return None
-        except (OSError, subprocess.SubprocessError) as error:
-            if isinstance(error, OverlayControlError):
-                raise
+        except (OSError, ValueError) as error:
+            if is_answer_late(error):
+                return None
             raise OverlayControlError(
                 "overlay_daemon_down", {"detail": str(error)[:200]}
             )
-        if _is_daemon_down(result):
+        _raise_refusal(answer)
+        found = answer.get("netbird")
+        if not isinstance(found, dict):
             raise OverlayControlError("overlay_daemon_down")
-        if result.returncode != 0:
+        if not found.get("is_read"):
             return None
-        try:
-            status = json.loads(result.stdout or "")
-        except ValueError:
-            status = None
-        if not isinstance(status, dict):
-            return {
-                "is_on": False,
-                "is_other_network": False,
-                "address": "",
-                "network": "",
-                "is_hub_seen": False,
-                "peers": [],
-            }
-        management = status.get("management")
-        management = management if isinstance(management, dict) else {}
-        is_connected = bool(management.get("connected"))
-        daemon_status = status.get("daemonStatus")
-        if daemon_status is not None:
-            is_connected = is_connected and daemon_status == "Connected"
+        is_connected = bool(found.get("is_connected"))
         is_same = netbird_management_key(
-            str(management.get("url", "") or "")
+            str(found.get("management_url", "") or "")
         ) == netbird_management_key(material.get("management_url", ""))
         is_on = is_connected and is_same
+        peers = [
+            peer
+            for peer in found.get("peers") or []
+            if isinstance(peer, dict) and peer.get("is_connected")
+        ]
         return {
             "is_on": is_on,
             "is_other_network": is_connected and not is_same,
-            "address": _address(status.get("netbirdIp")) if is_on else "",
+            "address": str(found.get("address", "") or "") if is_on else "",
             "network": NETBIRD_NETWORK if is_on else "",
-            "is_hub_seen": is_on and self._sees(status, material),
-            "peers": _connected_peers(status) if is_on else [],
+            "is_hub_seen": is_on and self._sees(peers, material),
+            "peers": (
+                sorted(
+                    {
+                        str(peer.get("address") or peer.get("fqdn") or "")
+                        for peer in peers
+                    }
+                )
+                if is_on
+                else []
+            ),
         }
 
     def join(
         self, material: dict, hostname: str, *, is_routes_accepted: bool = True
     ) -> None:
-        """Bring the daemon up on the network the setup key names.
+        """Have the client daemon bring NetBird up on the network the setup key names.
 
         Args:
             material: The hub's overlay object.
@@ -262,37 +198,29 @@ class OverlayNetbirdDriver:
             OverlayControlError: ``overlay_other_network`` while the daemon
                 is connected to another management server, which is left
                 alone; ``overlay_join_failed`` with NetBird's words;
-                ``overlay_daemon_down`` when its service does not start.
+                ``overlay_daemon_down`` when its service does not start or
+                the client daemon does not answer.
         """
-        self._service("netbird_on")
-        if self._started_status(material)["is_other_network"]:
+        answer = self._request(
+            {
+                "verb": "netbird_on",
+                "management_url": netbird_management_key(
+                    material.get("management_url", "")
+                ),
+                "setup_key": material["setup_key"],
+            },
+            timeout_s=NETBIRD_JOIN_REQUEST_S,
+        )
+        if answer.get("code") == "overlay_other_network":
             raise OverlayControlError(
                 "overlay_other_network", {"network": self.network(material)}
             )
-        result = self._netbird(
-            [
-                "up",
-                "--setup-key",
-                material["setup_key"],
-                "--management-url",
-                netbird_management_key(material.get("management_url", "")),
-                "--disable-dns",
-                "--interface-name",
-                CLIENT_NETBIRD_INTERFACE_NAMES.get(self._platform.os_name, "wt0"),
-                "--wireguard-port",
-                str(CLIENT_NETBIRD_WIREGUARD_PORT),
-            ],
-            CLIENT_OVERLAY_JOIN_TIMEOUT_S,
-        )
-        if result.returncode != 0:
-            raise OverlayControlError(
-                "overlay_join_failed", {"detail": _detail(result)}
-            )
+        _raise_refusal(answer)
 
     def apply_routes(
         self, material: dict, *, hostname: str, is_accepted: bool, networks: list
     ) -> None:
-        """Select the routes the switch allows, and deselect the rest.
+        """Have the client daemon select the routes the switch allows.
 
         While the switch is off no route is selected. While it is on every
         route is selected but a default route and a route overlapping one of
@@ -308,131 +236,55 @@ class OverlayNetbirdDriver:
             OverlayControlError: ``overlay_routes_failed`` with NetBird's
                 words, ``bundle_missing`` or ``overlay_daemon_down``.
         """
-        result = self._netbird(["networks", "list"], CLIENT_OVERLAY_STATUS_TIMEOUT_S)
-        if result.returncode != 0:
-            raise OverlayControlError(
-                "overlay_routes_failed", {"detail": _detail(result)}
+        _raise_refusal(
+            self._request(
+                {
+                    "verb": "netbird_routes",
+                    "is_routes_accepted": bool(is_accepted),
+                    "local_networks": list(networks),
+                },
+                timeout_s=NETBIRD_ROUTES_REQUEST_S,
             )
-        routes = parse_networks(result.stdout)
-        if is_accepted:
-            wanted = [
-                route["id"]
-                for route in routes
-                if not route["network"] or is_route_taken(route["network"], networks)
-            ]
-        else:
-            wanted = []
-        if all((route["id"] in wanted) == route["is_selected"] for route in routes):
-            return
-        words = ["select", *wanted] if wanted else ["deselect", "all"]
-        result = self._netbird(["networks", *words], CLIENT_OVERLAY_STATUS_TIMEOUT_S)
-        if result.returncode != 0:
-            raise OverlayControlError(
-                "overlay_routes_failed", {"detail": _detail(result)}
-            )
+        )
 
     def leave(self, material: dict) -> None:
-        """Bring the daemon down, then have its service stopped.
-
-        A daemon that does not answer is already down.
+        """Have the client daemon bring NetBird down and stop its service.
 
         Args:
             material: The hub's overlay object.
 
         Raises:
             OverlayControlError: ``overlay_leave_failed`` with NetBird's
-                words; the client daemon's refusal of the stop.
+                words, or ``overlay_daemon_down``.
         """
-        try:
-            result = self._netbird(["down"], CLIENT_OVERLAY_JOIN_TIMEOUT_S)
-        except OverlayControlError as error:
-            if error.code != "overlay_daemon_down":
-                raise
-        else:
-            if result.returncode != 0 and not _is_daemon_down(result):
-                raise OverlayControlError(
-                    "overlay_leave_failed", {"detail": _detail(result)}
-                )
-        self._service("netbird_off")
+        _raise_refusal(
+            self._request({"verb": "netbird_off"}, timeout_s=NETBIRD_JOIN_REQUEST_S)
+        )
 
-    def _started_status(self, material: dict) -> dict:
-        """The status once the daemon just started answers.
+    def _request(self, request: dict, timeout_s: float = 0) -> dict:
+        """One request to the client daemon.
 
         Raises:
             OverlayControlError: ``overlay_daemon_down`` when it does not
-                answer within its wait.
+                answer.
         """
-        waited = 0.0
-        while True:
-            try:
-                status = self.status(material)
-            except OverlayControlError as error:
-                if (
-                    error.code != "overlay_daemon_down"
-                    or waited >= CLIENT_NETBIRD_START_WAIT_S
-                ):
-                    raise
-            else:
-                if status is not None:
-                    return status
-                if waited >= CLIENT_NETBIRD_START_WAIT_S:
-                    raise OverlayControlError("overlay_daemon_down")
-            self._sleep(CLIENT_NETBIRD_START_POLL_S)
-            waited += CLIENT_NETBIRD_START_POLL_S
-
-    def _service(self, verb: str) -> None:
-        """Ask the client daemon to start or stop the NetBird service.
-
-        Raises:
-            OverlayControlError: Its refusal, or ``overlay_daemon_down``
-                when it does not answer.
-        """
+        keywords = {"timeout_s": timeout_s} if timeout_s else {}
         try:
-            answer = self._ask(self._platform.client_daemon_address(), {"verb": verb})
+            answer = self._ask(
+                self._platform.client_daemon_address(), request, **keywords
+            )
         except (OSError, ValueError) as error:
             raise OverlayControlError(
                 "overlay_daemon_down", {"detail": str(error)[:200]}
             )
-        code = answer.get("code")
-        if isinstance(code, str) and code:
-            params = answer.get("params")
-            raise OverlayControlError(code, params if isinstance(params, dict) else {})
+        return answer if isinstance(answer, dict) else {}
 
-    def _netbird(self, args: list, timeout_s: float):
-        """Run the carried ``netbird`` as this person, against the client's daemon.
-
-        Raises:
-            OverlayControlError: ``bundle_missing``, or
-                ``overlay_daemon_down`` when it cannot run or times out.
-        """
-        try:
-            return self._run_netbird(args, timeout_s)
-        except (OSError, subprocess.SubprocessError) as error:
-            if isinstance(error, OverlayControlError):
-                raise
-            raise OverlayControlError(
-                "overlay_daemon_down", {"detail": str(error)[:200]}
-            )
-
-    def _run_netbird(self, args: list, timeout_s: float):
-        """Run the carried ``netbird`` as this person, against the client's daemon.
-
-        Raises:
-            OverlayControlError: ``bundle_missing``.
-            OSError: When it cannot start.
-            subprocess.SubprocessError: When it times out.
-        """
-        address = ["--daemon-addr", self._platform.netbird_daemon_address()]
-        return self._platform.run_overlay("netbird", list(args) + address, timeout_s)
-
-    def _sees(self, status: dict, material: dict) -> bool:
+    def _sees(self, peers: list, material: dict) -> bool:
         """Whether the hub is among the connected peers, by its address or name."""
         fqdn = str(material.get("fqdn", "") or "").rstrip(".")
         address = _address(material.get("hub_address", ""))
-        for peer in _peer_details(status):
-            if peer.get("status") != "Connected":
-                continue
-            if address and _address(peer.get("netbirdIp")) == address:
+        for peer in peers:
+            if address and _address(peer.get("address")) == address:
                 return True
             if fqdn and str(peer.get("fqdn", "")).rstrip(".") == fqdn:
                 return True

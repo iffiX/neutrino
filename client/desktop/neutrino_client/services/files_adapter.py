@@ -8,8 +8,9 @@ time, so two accounts' shares of one machine are two servers to it. The
 SOCKS endpoint listens on the loopback behind a user name and password made
 at each start; it accepts a connection to ``<address>:445`` of a pair the
 table knows and hands it to a connector naming a ``file`` entry of that
-machine for that user, and refuses anything else. The files daemon, a service running as SYSTEM, runs tun2socks
-on the adapter towards that endpoint when the resident asks it ``up``.
+machine for that user, and refuses anything else. The client daemon, a
+service running as SYSTEM, runs tun2socks on the adapter towards that
+endpoint when the resident that holds the machine asks it ``files_up``.
 
 A connector is ``connector(hub_id, entry_id)``, which opens one ``connect``
 stream to the entry and returns it with ``recv(size)`` (empty at its end),
@@ -31,8 +32,8 @@ from neutrino_client.constants import (
     CLIENT_FILES_ADAPTER_ADDRESS,
     CLIENT_FILES_NETWORK,
     CLIENT_FILES_PROBE_ADDRESS,
+    CLIENT_DAEMON_SERVICE_WINDOWS,
     CLIENT_FILES_RELAY_CHUNK_BYTES,
-    CLIENT_FILES_SERVICE_WINDOWS,
     CLIENT_FILES_SHARE_PORT,
     CLIENT_FILES_SOCKS_HANDSHAKE_TIMEOUT_S,
 )
@@ -43,7 +44,8 @@ from neutrino_client.services.base import StateLines, is_unhealthy
 FILES_ENDPOINT_HOST = "127.0.0.1"
 FILES_ENDPOINT_BACKLOG = 64
 FILES_REFUSAL_CODE = "files_adapter_unavailable"
-FILES_IN_USE_CODE = "files_adapter_in_use"
+# The daemon's refusal of a client that does not hold the machine.
+FILES_NOT_HOLDER_CODE = "client_not_holder"
 # The SOCKS5 words the endpoint speaks (RFC 1928, RFC 1929).
 SOCKS_VERSION = 5
 SOCKS_AUTH_VERSION = 1
@@ -525,7 +527,7 @@ class FilesSocksEndpoint:
 
 
 class FilesAdapter:
-    """The resident's hold on the files daemon: up before a mount, down after the last."""
+    """The resident's use of the daemon's adapter: up before a mount, down after the last."""
 
     def __init__(self, *, platform, plan, endpoint, ask=None, log=print):
         """
@@ -559,7 +561,8 @@ class FilesAdapter:
         Raises:
             ShareAttachError: ``files_adapter_unavailable`` with what failed
                 when the service is missing, stopped or refuses, or every
-                address is taken.
+                address is taken; ``client_not_holder`` when this client
+                does not hold the machine.
         """
         address = self._plan.address_for(hub_id, machine, user)
         with self._lock:
@@ -567,17 +570,14 @@ class FilesAdapter:
         return address
 
     def down(self) -> None:
-        """Ask the daemon down when it still serves this resident. Best-effort."""
+        """Ask the daemon down when this resident asked it up. Best-effort."""
         with self._lock:
             if not self._is_asked_up:
                 return
             self._is_asked_up = False
             try:
-                pipe = self._platform.files_daemon_address()
-                status = self._ask(pipe, {"verb": "status"})
-                if status.get("port") != self._endpoint.port:
-                    return
-                self._ask(pipe, {"verb": "down"})
+                pipe = self._platform.client_daemon_address()
+                self._ask(pipe, {"verb": "files_down"})
             except (OSError, ValueError, PlatformUnsupportedError) as error:
                 self._log(f"files adapter: down was not heard: {error}")
                 return
@@ -595,11 +595,11 @@ class FilesAdapter:
         except OSError as error:
             raise _unavailable(f"the endpoint cannot listen: {error}")
         try:
-            pipe = self._platform.files_daemon_address()
+            pipe = self._platform.client_daemon_address()
         except PlatformUnsupportedError:
             raise _unavailable("unsupported_platform")
         request = {
-            "verb": "up",
+            "verb": "files_up",
             "port": self._endpoint.port,
             "user": self._endpoint.user,
             "password": self._endpoint.password,
@@ -608,10 +608,10 @@ class FilesAdapter:
             answer = self._ask(pipe, request)
         except (OSError, ValueError) as error:
             self._log(f"files adapter: the service does not answer: {error}")
-            raise _unavailable(f"{CLIENT_FILES_SERVICE_WINDOWS} does not answer")
-        if answer.get("code") == FILES_IN_USE_CODE:
-            self._log("files adapter: in use by another account on this machine")
-            raise ShareAttachError("files_adapter_in_use")
+            raise _unavailable(f"{CLIENT_DAEMON_SERVICE_WINDOWS} does not answer")
+        if answer.get("code") == FILES_NOT_HOLDER_CODE:
+            self._log("files adapter: this client does not hold the machine")
+            raise ShareAttachError(FILES_NOT_HOLDER_CODE)
         if answer.get("code"):
             params = answer.get("params") or {}
             raise _unavailable(str(params.get("detail") or answer.get("code")))
