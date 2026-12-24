@@ -72,8 +72,8 @@ def create_share(
             outside 1, 7, 30 and null; 400 ``web_share_site_invalid {site}``;
             400 ``web_share_entry_invalid {entry_id}`` for an entry no share
             can offer now; 400 ``web_share_no_public_address`` while none of
-            Direct, SakuraFrp, OpenFrp and the SSH relay gives the hub a
-            public address; 400 ``no_reachable_address`` while that address
+            Direct, DDNS, the own frp server, SakuraFrp, OpenFrp, ChmlFrp
+            and the SSH relay gives the hub a public address; 400 ``no_reachable_address`` while that address
             does not resolve; 409 ``transport_key_missing`` while the
             transport has made no DTLS certificate; 409 ``vault_locked``.
         OSError: When the shares file cannot be written.
