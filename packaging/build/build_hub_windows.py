@@ -17,9 +17,11 @@ tun2socks, with EasyTier's ``wintun.dll`` and the stand-in ``packet.dll``
 beside them. The
 geodata and the agent's ``.msi`` land under the state directory in
 ``C:\\ProgramData\\Neutrino\\hub``, which the installer creates open to SYSTEM
-and the administrators alone. With ``--release-sites`` the release sites
-are stamped and every agent package of the edition in the directory is
-named in the manifest; without it, the agent's ``.msi`` alone.
+and the administrators alone, after it has taken that folder and the
+``Neutrino`` folder above it for the administrators. With
+``--release-sites`` the release sites are stamped and every agent package
+of the edition in the directory is named in the manifest; without it, the
+agent's ``.msi`` alone.
 
 The installer registers the ``neutrino_hub`` service, run as LocalSystem at
 boot with ``service run`` and recovered when it ends, and starts it, on a
@@ -89,6 +91,14 @@ UPGRADE_CODE = "5B0C1E7A-3D2F-4E8B-9A61-2C7D4F0E8B53"
 # whose own grants let every account read. The agent's data folder has the
 # same.
 DATA_FOLDER_SDDL = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
+
+# The Neutrino folder under ProgramData taken for the administrators, and
+# the data folder with it: a folder there that was a link or another
+# account's is closed with everything under it. Run as SYSTEM on every
+# install, upgrade and repair, before the installer creates its folders.
+SECURE_DATA_COMMAND = wix_build.secure_data_command(
+    "HUBDATAFOLDER", is_always_walked=False
+)
 
 # What the service control manager does when the hub ends without being
 # stopped: start it again.
@@ -199,8 +209,15 @@ WIX_BODY = r"""
     </ComponentGroup>
 
     @RESET_NETWORK@
+    @SECURE_DATA_ACTIONS@
 
     <InstallExecuteSequence>
+      <Custom Action="SetSecureHubData"
+              Before="SecureHubData"
+              Condition="@SECURE_DATA@" />
+      <Custom Action="SecureHubData"
+              Before="CreateFolders"
+              Condition="@SECURE_DATA@" />
       <Custom Action="SetResetNetwork"
               Before="ResetNetwork"
               Condition="@HUB_REMOVED@" />
@@ -370,6 +387,7 @@ def wix_source(staged: dict, version: str, publisher: str) -> str:
             "STATE": staged["state"],
             "DATA_SDDL": DATA_FOLDER_SDDL,
             "HUB_REMOVED": HUB_REMOVED_CONDITION,
+            "SECURE_DATA": wix_build.SECURE_DATA_CONDITION,
             "ICON": staged["icon"],
             "ENTRY_NAME": ENTRY_NAME,
             "ENTRY_ARGUMENTS": ENTRY_ARGUMENTS,
@@ -378,6 +396,10 @@ def wix_source(staged: dict, version: str, publisher: str) -> str:
     )
     body = body.replace("@SERVICE_COMPONENT@", service)
     body = body.replace("@RESET_NETWORK@", reset_network)
+    body = body.replace(
+        "@SECURE_DATA_ACTIONS@",
+        wix_build.quiet_command("SecureHubData", SECURE_DATA_COMMAND),
+    )
     return wix_build.package_source(
         name="Neutrino Hub",
         manufacturer=publisher,

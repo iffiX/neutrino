@@ -235,33 +235,12 @@ UPGRADE_CODE = "0221A508-0A7E-4CFE-B517-B901D9318962"
 DATA_FOLDER_SDDL = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
 
 # The data folder and everything under it, closed to every account but
-# SYSTEM and the administrators. The walk lists one folder at a time and
-# enters no link: a link is turned into the empty folder or file it stands
-# on, the administrators are made the owner, and each access list under the
-# folder is reset to what it inherits from the folder alone. Run as SYSTEM on
-# every install, upgrade and repair, before the installer creates its
-# folders and again after it has set the folder's descriptor.
-DATA_OWNER_SID = "*S-1-5-32-544"
-SECURE_DATA_SCRIPT = (
-    "function Close-Entry($entry, $isTop) { "
-    "if ($entry.Attributes -match 'ReparsePoint') "
-    "{ fsutil reparsepoint delete $entry.FullName | Out-Null }; "
-    f"icacls $entry.FullName /setowner {DATA_OWNER_SID} /L /C /Q | Out-Null; "
-    "if (-not $isTop) { icacls $entry.FullName /reset /L /C /Q | Out-Null }; "
-    "if ($entry.PSIsContainer) "
-    "{ Get-ChildItem -LiteralPath $entry.FullName -Force -ErrorAction "
-    "SilentlyContinue | ForEach-Object { Close-Entry $_ $false } } }; "
-    "$top = '[CLIENTDATAFOLDER]'.TrimEnd('\\'); "
-    "if (Test-Path -LiteralPath $top) "
-    "{ Close-Entry (Get-Item -LiteralPath $top -Force) $true }"
+# SYSTEM and the administrators, and the Neutrino folder above it taken for
+# the administrators: run as SYSTEM on every install, upgrade and repair,
+# before the installer creates its folders.
+SECURE_DATA_COMMAND = wix_build.secure_data_command(
+    "CLIENTDATAFOLDER", is_always_walked=True
 )
-SECURE_DATA_COMMAND = (
-    '"[System64Folder]WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile '
-    '-NonInteractive -Command "'
-    + wix_build.formatted_literal(SECURE_DATA_SCRIPT, ("CLIENTDATAFOLDER",))
-    + '"'
-)
-SECURE_DATA_CONDITION = 'NOT REMOVE~="ALL"'
 
 # The quit, run elevated as the person installing, through the windowed
 # program: an installer's custom action has no console, and a console
@@ -511,29 +490,8 @@ WIX_BODY = r"""
 
     <!-- The data folder and everything under it, the administrators' own
          with no link among them, and every folder and file under it closed
-         as the folder is: before the installer creates its folders, and
-         again after the extension has set the folder's descriptor, which it
-         does in its own deferred action before InstallFinalize. -->
-    <CustomAction Id="SetUnlinkClientData"
-                  Property="UnlinkClientData"
-                  Value="@SECURE_DATA_COMMAND@"
-                  Execute="immediate" />
-    <CustomAction Id="UnlinkClientData"
-                  DllEntry="WixQuietExec"
-                  BinaryRef="@UTIL_LIBRARY@"
-                  Execute="deferred"
-                  Impersonate="no"
-                  Return="ignore" />
-    <CustomAction Id="SetSecureClientData"
-                  Property="SecureClientData"
-                  Value="@SECURE_DATA_COMMAND@"
-                  Execute="immediate" />
-    <CustomAction Id="SecureClientData"
-                  DllEntry="WixQuietExec"
-                  BinaryRef="@UTIL_LIBRARY@"
-                  Execute="deferred"
-                  Impersonate="no"
-                  Return="ignore" />
+         as the folder is, before the installer creates its folders. -->
+    @SECURE_DATA_ACTIONS@
 
     <!-- The clients an upgrade quit, started again in their own sessions;
          and on a removal, every task that would. -->
@@ -588,23 +546,17 @@ WIX_BODY = r"""
       <Custom Action="RemoveClientConfig"
               After="RemoveFiles"
               Condition="@CONFIG_GOES@" />
-      <Custom Action="SetUnlinkClientData"
-              Before="UnlinkClientData"
-              Condition="@SECURE_DATA@" />
-      <Custom Action="UnlinkClientData"
-              Before="CreateFolders"
-              Condition="@SECURE_DATA@" />
       <Custom Action="SetSecureClientData"
               Before="SecureClientData"
               Condition="@SECURE_DATA@" />
       <Custom Action="SecureClientData"
-              Before="InstallFinalize"
+              Before="CreateFolders"
               Condition="@SECURE_DATA@" />
       <Custom Action="SetRelaunchClients"
               Before="RelaunchClients"
               Condition="@RELAUNCH@" />
       <Custom Action="RelaunchClients"
-              After="SecureClientData"
+              Before="InstallFinalize"
               Condition="@RELAUNCH@" />
       <Custom Action="SetForgetRelaunches"
               Before="ForgetRelaunches"
@@ -884,8 +836,7 @@ def _wix_source(staged: dict, version: str, publisher: str, machine: str) -> str
             "FORGET_FIREWALL_COMMAND": FORGET_FIREWALL_COMMAND,
             "FORGET_RELAUNCH": FORGET_RELAUNCH_CONDITION,
             "REMOVE_CONFIG_COMMAND": REMOVE_CONFIG_COMMAND,
-            "SECURE_DATA_COMMAND": SECURE_DATA_COMMAND,
-            "SECURE_DATA": SECURE_DATA_CONDITION,
+            "SECURE_DATA": wix_build.SECURE_DATA_CONDITION,
             "CONFIG_GOES": CONFIG_GOES_CONDITION,
             "PATH_DECLINED": PATH_DECLINED_CONDITION,
             "CLIENT_EXE": Path(staged["payload"]) / CLIENT_BINARY_NAME,
@@ -904,6 +855,10 @@ def _wix_source(staged: dict, version: str, publisher: str, machine: str) -> str
         body.replace("@NETBIRD_EXCLUDES@", excludes)
         .replace("@STATE_FOLDERS@", folders)
         .replace("@DAEMONS@", daemons_source(payload_dir))
+        .replace(
+            "@SECURE_DATA_ACTIONS@",
+            wix_build.quiet_command("SecureClientData", SECURE_DATA_COMMAND, machine),
+        )
     )
     return wix_build.package_source(
         name="Neutrino Client",

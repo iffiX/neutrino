@@ -156,6 +156,130 @@ def test_a_formatted_literal_escapes_every_bracket_and_brace_but_its_properties(
     assert wix_build.formatted_literal("plain text") == "plain text"
 
 
+POWERSHELL = (
+    '"[System64Folder]WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile '
+    '-NonInteractive -Command "'
+)
+
+
+def data_script(directory: str, *, is_always_walked: bool) -> str:
+    """The script of a data command, as PowerShell reads it."""
+    command = wix_build.secure_data_command(
+        directory, is_always_walked=is_always_walked
+    )
+    assert command.startswith(POWERSHELL) and command.endswith('"')
+    written = command[len(POWERSHELL) : -1]
+    return written.replace("[\\{]", "{").replace("[\\}]", "}")
+
+
+def test_a_data_command_reaches_the_installer_with_its_braces_as_written():
+    """A formatted value reads a brace or a bracket as its own; each is
+    escaped but the two folders' references, and the script holds no double
+    quote to end the command's."""
+    command = wix_build.secure_data_command("OWNDATAFOLDER", is_always_walked=False)
+
+    written = command[len(POWERSHELL) : -1]
+    assert '"' not in written
+    bare = written.replace("'[NeutrinoDataFolder]'", "").replace(
+        "'[OWNDATAFOLDER]'", ""
+    )
+    for escaped in ("[\\{]", "[\\}]"):
+        bare = bare.replace(escaped, "")
+    assert not set(bare) & set("[]{}")
+
+
+def test_a_data_command_takes_the_neutrino_folder_for_the_administrators():
+    """Made when it is not there, and whoever made it: the link it stands
+    on removed and the owner set, then its whole access list, the Users
+    group reading that folder alone."""
+    script = data_script("OWNDATAFOLDER", is_always_walked=False)
+
+    assert (
+        "$parent = '[NeutrinoDataFolder]'.TrimEnd('\\'); "
+        "if (-not (Test-Path -LiteralPath $parent)) "
+        "{ New-Item -ItemType Directory -Path $parent | Out-Null }; "
+        "if (Test-Path -LiteralPath $parent) "
+        "{ $entry = Get-Item -LiteralPath $parent -Force; Close-Entry $entry; "
+        "Set-Grants $entry @('*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', "
+        "'*S-1-5-32-545:(RX)') }; "
+    ) in script
+    assert (
+        "function Close-Entry($entry) { "
+        "if ($entry.Attributes -match 'ReparsePoint') "
+        "{ fsutil reparsepoint delete $entry.FullName | Out-Null }; "
+        "icacls $entry.FullName /setowner *S-1-5-32-544 /L /C /Q | Out-Null }; "
+    ) in script
+    assert (
+        "function Set-Grants($entry, $grants) { "
+        "icacls $entry.FullName /reset /L /C /Q | Out-Null; "
+        "icacls $entry.FullName /inheritance:r /grant $grants /L /C /Q | Out-Null }; "
+    ) in script
+
+
+@pytest.mark.parametrize(
+    "is_always_walked, is_walked", [(False, "(Test-Foreign $entry)"), (True, "$true")]
+)
+def test_a_data_command_closes_a_data_folder_that_was_another_accounts(
+    is_always_walked, is_walked
+):
+    """Read before the owner is set: a link, or an owner that is neither
+    the administrators nor SYSTEM. Its access list is then set and its tree
+    closed; a package that asks closes the tree at every run."""
+    script = data_script("OWNDATAFOLDER", is_always_walked=is_always_walked)
+
+    assert script.endswith(
+        "$top = '[OWNDATAFOLDER]'.TrimEnd('\\'); "
+        "if (Test-Path -LiteralPath $top) "
+        "{ $entry = Get-Item -LiteralPath $top -Force; "
+        f"$isWalked = {is_walked}; Close-Entry $entry; "
+        "if ($isWalked) { Set-Grants $entry "
+        "@('*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F'); Close-Tree $entry } }"
+    )
+    assert (
+        "function Test-Foreign($entry) { "
+        "if ($entry.Attributes -match 'ReparsePoint') { return $true }; "
+        "try { return ((Get-Acl -LiteralPath $entry.FullName -ErrorAction Stop).Sddl "
+        "-notmatch '^O:(BA|SY)') } catch { return $true } }; "
+    ) in script
+
+
+def test_a_data_tree_is_listed_one_folder_at_a_time_and_no_link_is_entered():
+    """Each entry loses its link before anything is set on it, gets the
+    owner and has its access list reset; a folder is listed after that."""
+    script = data_script("OWNDATAFOLDER", is_always_walked=True)
+
+    assert (
+        "function Close-Tree($folder) { "
+        "Get-ChildItem -LiteralPath $folder.FullName -Force -ErrorAction "
+        "SilentlyContinue | ForEach-Object { Close-Entry $_; "
+        "icacls $_.FullName /reset /L /C /Q | Out-Null; "
+        "if ($_.PSIsContainer) { Close-Tree $_ } } }; "
+    ) in script
+    assert "-Recurse" not in script
+    assert "/T" not in script
+
+
+def test_a_quiet_command_is_handed_to_a_deferred_action_run_as_system():
+    written = wix_build.quiet_command("CloseIt", "run [FOLDER]", "arm64")
+    command, action = xml.etree.ElementTree.fromstring(f"<a>{written}</a>")
+
+    assert command.attrib == {
+        "Id": "SetCloseIt",
+        "Property": "CloseIt",
+        "Value": "run [FOLDER]",
+        "Execute": "immediate",
+    }
+    assert action.attrib == {
+        "Id": "CloseIt",
+        "BinaryRef": "Wix4UtilCA_A64",
+        "DllEntry": "WixQuietExec",
+        "Execute": "deferred",
+        "Impersonate": "no",
+        "Return": "ignore",
+    }
+    assert 'BinaryRef="Wix4UtilCA_X64"' in wix_build.quiet_command("CloseIt", "run")
+
+
 def test_a_component_takes_more_elements_beside_its_service():
     control = wix_build.element("ServiceControl", {"Id": "Other", "Name": "other"})
     component = xml.etree.ElementTree.fromstring(

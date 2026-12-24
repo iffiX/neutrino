@@ -112,7 +112,12 @@ def test_the_installer_runs_and_registers_nothing_of_rustdesks(document):
     services = [node.get("Name") for node in root.iter(WXS + "ServiceInstall")]
     assert services == ["neutrino_agent"]
     actions = [node.get("Id") for node in root.iter(WXS + "CustomAction")]
-    assert sorted(actions) == ["RemoveOldRustDesk", "UninstallAdded"]
+    assert sorted(actions) == [
+        "RemoveOldRustDesk",
+        "SecureAgentData",
+        "SetSecureAgentData",
+        "UninstallAdded",
+    ]
 
 
 def test_an_earlier_package_is_known_by_the_installer_it_left(document):
@@ -202,6 +207,32 @@ def test_the_data_folder_admits_system_and_the_administrators_alone(document):
     assert sddl.startswith("D:P")
     for everyone_else in ("BU", "AU", "WD", "IU"):
         assert everyone_else not in sddl
+
+
+def test_the_data_folder_and_the_one_above_it_are_taken_before_they_are_made(
+    document,
+):
+    """As SYSTEM at every install, upgrade and repair, before the installer
+    creates its folders; the tree is closed only when the folder was a link
+    or another account's."""
+    _source, root = document
+
+    command = wix_build.secure_data_command("AGENTDATAFOLDER", is_always_walked=False)
+    assert "$isWalked = (Test-Foreign $entry); " in command
+    assert by_id(root, WXS + "Directory", "AGENTDATAFOLDER") in list(
+        by_id(root, WXS + "Directory", wix_build.DATA_PARENT_DIRECTORY)
+    )
+    hand = by_id(root, WXS + "CustomAction", "SetSecureAgentData")
+    assert (hand.get("Property"), hand.get("Value")) == ("SecureAgentData", command)
+    action = by_id(root, WXS + "CustomAction", "SecureAgentData")
+    assert action.get("DllEntry") == "WixQuietExec"
+    assert action.get("Impersonate") == "no"
+    assert action.get("Return") == "ignore"
+    scheduled = {custom.get("Action"): custom for custom in root.iter(WXS + "Custom")}
+    assert scheduled["SetSecureAgentData"].get("Before") == "SecureAgentData"
+    assert scheduled["SecureAgentData"].get("Before") == "CreateFolders"
+    for name in ("SetSecureAgentData", "SecureAgentData"):
+        assert scheduled[name].get("Condition") == 'NOT REMOVE~="ALL"'
 
 
 def test_the_agent_is_on_the_machines_path(document):

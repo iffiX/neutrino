@@ -9,7 +9,9 @@ interpreter it runs on into ``nagent.exe``, a console program, with the
 libraries beside it. The installer registers it as the ``neutrino_agent``
 service, run as LocalSystem at boot with ``service run``, puts its folder on
 PATH so an administrator's terminal answers ``nagent``, and creates the data
-folder under ``%ProgramData%`` open to SYSTEM and the administrators alone.
+folder under ``%ProgramData%`` open to SYSTEM and the administrators alone,
+after it has taken that folder and the ``Neutrino`` folder above it for the
+administrators.
 
 The Go programs the agent runs, ``neutrino_transport.exe`` and
 ``neutrino_ssh_server.exe``, come from ``dist/go/windows-amd64/`` into
@@ -99,6 +101,14 @@ UPGRADE_CODE = "9F4E4A1C-9C0B-4C0E-9E2E-6C5A2C7C1E33"
 # whose own grants let every account read.
 DATA_FOLDER_SDDL = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
 
+# The Neutrino folder under ProgramData taken for the administrators, and
+# the data folder with it: a folder there that was a link or another
+# account's is closed with everything under it. Run as SYSTEM on every
+# install, upgrade and repair, before the installer creates its folders.
+SECURE_DATA_COMMAND = wix_build.secure_data_command(
+    "AGENTDATAFOLDER", is_always_walked=False
+)
+
 # What the modules added is taken away when the agent is removed, and kept
 # through an upgrade, whose removal of the old version carries the upgrading
 # code.
@@ -174,8 +184,15 @@ WIX_BODY = r"""
     @OLD_RUSTDESK_SEARCH@
     @REMOVE_OLD_RUSTDESK@
     @UNINSTALL_ADDED@
+    @SECURE_DATA_ACTIONS@
 
     <InstallExecuteSequence>
+      <Custom Action="SetSecureAgentData"
+              Before="SecureAgentData"
+              Condition="@SECURE_DATA@" />
+      <Custom Action="SecureAgentData"
+              Before="CreateFolders"
+              Condition="@SECURE_DATA@" />
       <Custom Action="RemoveOldRustDesk"
               After="InstallInitialize"
               Condition="@OLD_RUSTDESK@" />
@@ -346,6 +363,7 @@ def wix_source(staged: dict, version: str, publisher: str) -> str:
             "DATA_SDDL": DATA_FOLDER_SDDL,
             "AGENT_REMOVED": AGENT_REMOVED_CONDITION,
             "OLD_RUSTDESK": OLD_RUSTDESK_CONDITION,
+            "SECURE_DATA": wix_build.SECURE_DATA_CONDITION,
         },
     )
     body = (
@@ -353,6 +371,10 @@ def wix_source(staged: dict, version: str, publisher: str) -> str:
         .replace("@OLD_RUSTDESK_SEARCH@", old_rustdesk_search)
         .replace("@REMOVE_OLD_RUSTDESK@", remove_old_rustdesk)
         .replace("@UNINSTALL_ADDED@", uninstall_added)
+        .replace(
+            "@SECURE_DATA_ACTIONS@",
+            wix_build.quiet_command("SecureAgentData", SECURE_DATA_COMMAND),
+        )
     )
     return wix_build.package_source(
         name="Neutrino Agent",

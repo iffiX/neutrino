@@ -19,6 +19,7 @@ import pytest
 
 import build_hub_windows
 import compiled_tree
+from shared import wix_build
 from shared.constants import PACKAGING_EDITION_ENV, PACKAGING_RELEASE_SITES_ENV
 
 WXS = "{http://wixtoolset.org/schemas/v4/wxs}"
@@ -102,8 +103,8 @@ def test_the_removal_hands_the_network_back_quietly_and_no_action_starts_the_ser
 ):
     _source, root = document
 
-    command, action = root.iter(WXS + "CustomAction")
-    assert command.get("Id") == "SetResetNetwork"
+    command = by_id(root, WXS + "CustomAction", "SetResetNetwork")
+    action = by_id(root, WXS + "CustomAction", "ResetNetwork")
     assert command.get("Property") == "ResetNetwork"
     assert command.get("Value") == '"[INSTALLFOLDER]nhub.exe" reset network --yes'
     assert command.get("Execute") == "immediate"
@@ -114,16 +115,40 @@ def test_the_removal_hands_the_network_back_quietly_and_no_action_starts_the_ser
     assert action.get("Impersonate") == "no"
     assert action.get("Return") == "ignore"
     removed = 'REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE'
-    first, second = root.iter(WXS + "Custom")
-    assert (first.get("Action"), first.get("Before")) == (
-        "SetResetNetwork",
-        "ResetNetwork",
-    )
-    assert (second.get("Action"), second.get("Before")) == (
-        "ResetNetwork",
-        "RemoveFiles",
-    )
+    scheduled = {custom.get("Action"): custom for custom in root.iter(WXS + "Custom")}
+    first, second = scheduled["SetResetNetwork"], scheduled["ResetNetwork"]
+    assert first.get("Before") == "ResetNetwork"
+    assert second.get("Before") == "RemoveFiles"
     assert first.get("Condition") == second.get("Condition") == removed
+    assert sorted(scheduled) == [
+        "ResetNetwork",
+        "SecureHubData",
+        "SetResetNetwork",
+        "SetSecureHubData",
+    ]
+
+
+def test_the_data_folder_and_the_one_above_it_are_taken_before_they_are_made(
+    document,
+):
+    """As SYSTEM at every install, upgrade and repair, before the installer
+    creates its folders; the tree is closed only when the folder was a link
+    or another account's."""
+    _source, root = document
+
+    command = wix_build.secure_data_command("HUBDATAFOLDER", is_always_walked=False)
+    assert "$isWalked = (Test-Foreign $entry); " in command
+    hand = by_id(root, WXS + "CustomAction", "SetSecureHubData")
+    assert (hand.get("Property"), hand.get("Value")) == ("SecureHubData", command)
+    action = by_id(root, WXS + "CustomAction", "SecureHubData")
+    assert action.get("DllEntry") == "WixQuietExec"
+    assert action.get("Impersonate") == "no"
+    assert action.get("Return") == "ignore"
+    scheduled = {custom.get("Action"): custom for custom in root.iter(WXS + "Custom")}
+    assert scheduled["SetSecureHubData"].get("Before") == "SecureHubData"
+    assert scheduled["SecureHubData"].get("Before") == "CreateFolders"
+    for name in ("SetSecureHubData", "SecureHubData"):
+        assert scheduled[name].get("Condition") == 'NOT REMOVE~="ALL"'
 
 
 def test_the_start_menu_entry_runs_nhub_open(document):
