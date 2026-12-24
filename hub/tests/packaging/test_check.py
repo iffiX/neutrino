@@ -1158,14 +1158,14 @@ def test_a_data_tree_owned_by_another_account_fails_the_check(
 ):
     asked = []
 
-    def answer(command):
-        asked.append(command[-1])
+    def powershell(script):
+        asked.append(script)
         return owner
 
     monkeypatch.setattr(check, "CLIENT_WINDOWS_DATA", tmp_path)
-    monkeypatch.setattr(check, "_answer", answer)
+    monkeypatch.setattr(check, "_powershell", powershell)
 
-    if owner == check.CLIENT_WINDOWS_DATA_OWNER:
+    if owner == check.WINDOWS_DATA_OWNER:
         check._check_client_windows_owners()
         assert len(asked) == len(check.CLIENT_WINDOWS_DATA_FOLDERS) + len(
             check.CLIENT_WINDOWS_DATA_LEFTOVERS
@@ -1174,6 +1174,127 @@ def test_a_data_tree_owned_by_another_account_fails_the_check(
     else:
         with pytest.raises(SystemExit, match="is owned by S-1-5-21-1-2-3-1001"):
             check._check_client_windows_owners()
+
+
+def test_the_check_leaves_a_data_folder_as_this_accounts(check, monkeypatch, tmp_path):
+    commands = []
+    parent = tmp_path / "Neutrino"
+    monkeypatch.setattr(check, "WINDOWS_DATA_PARENT", parent)
+    monkeypatch.setattr(check, "_answer", commands.append)
+    monkeypatch.setenv("USERNAME", "runner")
+
+    check._plant_windows_data(parent / "hub")
+
+    assert (parent / "hub" / "earlier_account" / "planted.txt").is_file()
+    assert commands == [
+        ["icacls", str(path), "/setowner", "runner"]
+        for path in (
+            parent,
+            parent / "hub",
+            parent / "hub" / "earlier_account",
+            parent / "hub" / "earlier_account" / "planted.txt",
+        )
+    ]
+
+
+DESCRIPTOR = "O:BAG:SYD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)"
+
+
+@pytest.mark.parametrize(
+    "descriptor, said",
+    [
+        (DESCRIPTOR, ""),
+        ("O:BAG:DUD:P(A;;0x1200a9;;;BU)(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)", ""),
+        (DESCRIPTOR.replace("O:BA", "O:S-1-5-21-1-2-3-1001"), "is owned by S-1-5-21"),
+        (DESCRIPTOR.replace("D:PAI", "D:AI"), "takes its access list from ProgramData"),
+        (DESCRIPTOR + "(A;OICI;FA;;;S-1-5-21-1-2-3-1001)", "grants (A;OICI;FA;;;SY)"),
+        (DESCRIPTOR.replace("(A;;0x1200a9;;;BU)", "(A;CI;0x1201bf;;;BU)"), "grants "),
+        (DESCRIPTOR.replace("(A;OICI;FA;;;SY)", ""), "grants (A;OICI;FA;;;BA)"),
+        ("", "has the descriptor "),
+    ],
+)
+def test_the_neutrino_folder_is_the_administrators_with_its_whole_access_list(
+    check, descriptor, said
+):
+    problem = check.windows_data_parent_problem(descriptor)
+
+    assert (said in problem) if said else problem == ""
+
+
+@pytest.mark.parametrize(
+    "owners, access, said",
+    [
+        ({}, "", ""),
+        ({"hub": "S-1-5-21-1-2-3-1001"}, "", "hub is owned by S-1-5-21-1-2-3-1001"),
+        (
+            {"planted.txt": "S-1-5-21-1-2-3-1001"},
+            "",
+            "planted.txt is owned by S-1-5-21-1-2-3-1001",
+        ),
+        ({}, "BUILTIN\\Users:(RX)", "earlier_account is open to BUILTIN"),
+    ],
+)
+def test_a_planted_data_folder_left_as_it_was_fails_the_check(
+    check, monkeypatch, tmp_path, owners, access, said
+):
+    parent = tmp_path / "Neutrino"
+    asked = []
+
+    def powershell(script):
+        if script.endswith(".Sddl"):
+            return DESCRIPTOR
+        path = Path(script.split("'")[1])
+        return owners.get(path.name, check.WINDOWS_DATA_OWNER)
+
+    def answer(command):
+        asked.append(command)
+        return access
+
+    monkeypatch.setattr(check, "WINDOWS_DATA_PARENT", parent)
+    monkeypatch.setattr(check, "_powershell", powershell)
+    monkeypatch.setattr(check, "_answer", answer)
+
+    if said:
+        with pytest.raises(SystemExit) as raised:
+            check._check_windows_data(parent / "hub")
+        assert said in str(raised.value)
+    else:
+        check._check_windows_data(parent / "hub")
+        assert asked == [
+            ["icacls", str(parent / "hub" / "earlier_account")],
+            ["icacls", str(parent / "hub" / "earlier_account" / "planted.txt")],
+        ]
+
+
+def test_the_neutrino_folder_with_another_descriptor_fails_the_check(
+    check, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(check, "WINDOWS_DATA_PARENT", tmp_path / "Neutrino")
+    monkeypatch.setattr(
+        check, "_powershell", lambda script: DESCRIPTOR.replace("O:BA", "O:SY")
+    )
+
+    with pytest.raises(SystemExit, match="Neutrino is owned by SY"):
+        check._check_windows_data(tmp_path / "Neutrino" / "agent")
+
+
+@pytest.mark.parametrize(
+    "target, folder",
+    [
+        ("check_agent_windows", "AGENT_WINDOWS_DATA"),
+        ("check_hub_windows", "HUB_WINDOWS_DATA"),
+    ],
+)
+def test_the_hub_and_the_agent_install_over_a_planted_data_folder(
+    check, target, folder
+):
+    """Planted before the install and read once it is in."""
+    source = inspect.getsource(getattr(check, target))
+
+    planted = source.index(f"_plant_windows_data({folder})")
+    installed = source.index('_msiexec("/i", msi, log)')
+    checked = source.index(f"_check_windows_data({folder})")
+    assert planted < installed < checked
 
 
 def test_the_check_plants_a_junction_and_fails_one_the_install_left_or_followed(
@@ -1712,6 +1833,7 @@ def upgrade_box(check, monkeypatch, tmp_path):
     monkeypatch.setattr(check, "AGENT_WINDOWS_FOLDER", folder)
     monkeypatch.setattr(check, "_wait_for_earlier_rustdesk", lambda: True)
     monkeypatch.setattr(check, "_wait_for_earlier_rustdesk_gone", lambda: True)
+    monkeypatch.setattr(check, "_plant_windows_data", done.append)
     monkeypatch.setattr(check, "_print_log", lambda *_: None)
     monkeypatch.setattr(
         check, "_drop_pending_renames_of_ours", lambda: done.append("drop") or []
@@ -1741,6 +1863,7 @@ def test_the_agent_upgrade_may_owe_a_restart_and_the_fresh_install_starts_clean(
         ("/i", True),
         ("/x", True),
         "drop",
+        check.AGENT_WINDOWS_DATA,
         ("/i", False),
     ]
 
