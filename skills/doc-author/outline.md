@@ -105,11 +105,15 @@ docs. Each is used once, in words written for this product.
 Reader: someone on GitHub deciding in one screen whether to install. `README.md`
 is Chinese, the default; `README.en.md` is English. The two come from one outline.
 Opens with the product's name and what the reader gets, in one line.
+The README tells the product the way iffi tells it to a person: what it is in
+everyday words, then the trouble the reader has with what they use today, then
+why this is the simple way out. A program's name, a mechanism or a price list
+comes only where that reader would ask for it.
 
 | Part | Holds | Budget |
 | --- | --- | --- |
-| Top | the icon, the name as the only H1, the site's address, one line on what the reader gets, the badges, links to the demo and to the site's install and docs, a picture of the product | one screen |
-| What it is | the definition first, then what each part does and where it runs, then the reader's trouble it removes, one picture | one sentence, two lines, one sentence |
+| Top | the icon, the name as the only H1, the site's address, one line on what the reader gets, in iffi's own words, the badges, links to the demo and to the site's install and docs, a picture of the product | one screen |
+| What it is | what the product is and who it is for, in everyday words; the two things the reader gets, one line each; the reader's trouble it removes; one picture; never its programs or how they are built | one sentence, two lines, one sentence |
 | Blocks | one per thing the reader gets: a heading, the text, one picture | three blocks, three lines of text each |
 | Comparison | one line per claim, then a table against products the reader knows; on the network side Tailscale alone, never frp, EasyTier or NetBird; the full table on the site | ten rows |
 | Install | the simplest case: one computer, one package, the phone app, one scan; the other ways folded | three steps |
