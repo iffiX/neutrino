@@ -8,7 +8,8 @@ helpers write the pieces an installer adds to that body, a Windows service
 with its control and its permissions, a custom action, a directory, with
 every value escaped, and :func:`secure_data_command` writes the command
 every installer runs to take its data folder under ProgramData and the
-``Neutrino`` folder above it for the administrators.
+``Neutrino`` folder above it: a folder another account made is set aside
+and a new one made in its place.
 
 Needs WiX 6: ``dotnet tool install --global wix --version 6.0.2``, and its
 Util and UI extensions: ``wix extension add -g WixToolset.Util.wixext/6.0.2``
@@ -41,42 +42,66 @@ UTIL_LIBRARY = {"amd64": "Wix4UtilCA_X64", "arm64": "Wix4UtilCA_A64"}
 
 # The folder every package's data folder stands in, ``Neutrino`` under
 # ProgramData, by the Id each installer declares it with. Any account may
-# make a folder under ProgramData, so an install takes both folders for the
-# administrators before it creates anything in them.
+# make a folder under ProgramData, so an install takes both folders before
+# it creates anything in them.
 DATA_PARENT_DIRECTORY = "NeutrinoDataFolder"
-# The owner an install gives them, and an owner it leaves a data folder's
-# tree with: the administrators or SYSTEM, as a descriptor names them.
-DATA_OWNER_SID = "*S-1-5-32-544"
+# Each folder's whole access list: a data folder's is SYSTEM and the
+# administrators, inherited by everything under it, and the Neutrino
+# folder's adds the Users group reading that folder alone.
+DATA_FOLDER_SDDL = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
+DATA_PARENT_SDDL = DATA_FOLDER_SDDL + "(A;;0x1200a9;;;BU)"
+# The owners of a folder an install keeps, the administrators or SYSTEM, as
+# a descriptor names them, and what the name of an entry set aside carries.
 DATA_OWNERS_PATTERN = "^O:(BA|SY)"
-# Each folder's whole access list, as icacls spells a grant: a data folder's
-# is SYSTEM and the administrators, inherited by everything under it, and
-# the Neutrino folder's adds the Users group reading that folder alone.
-DATA_FOLDER_GRANTS = ("*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F")
-DATA_PARENT_GRANTS = DATA_FOLDER_GRANTS + ("*S-1-5-32-545:(RX)",)
-# The install, upgrade and repair, which close the folders; a removal does
+DATA_ASIDE_MARK = ".set_aside_"
+# How many times a folder is set aside and made again before the install
+# fails.
+DATA_TAKE_TURNS = 5
+# The install, upgrade and repair, which take the folders; a removal does
 # not.
 SECURE_DATA_CONDITION = 'NOT REMOVE~="ALL"'
-# The script that closes them, run as SYSTEM. A link is turned into the
-# empty folder or file it stands on and the administrators are made the
-# owner. A tree is listed one folder at a time, so no link is entered, and
-# each access list under it is reset to what it inherits.
-SECURE_DATA_FUNCTIONS = (
-    "function Close-Entry($entry) { "
-    "if ($entry.Attributes -match 'ReparsePoint') "
-    "{ fsutil reparsepoint delete $entry.FullName | Out-Null }; "
-    f"icacls $entry.FullName /setowner {DATA_OWNER_SID} /L /C /Q | Out-Null }}; "
+# What the script asks of Windows: whether an entry's owner is one an
+# install keeps, a folder made with its access list on it from its first
+# moment, a folder's whole access list set, and an entry's access list
+# reset to what it inherits.
+SECURE_DATA_SYSTEM_FUNCTIONS = (
+    "function Test-Owned($path) { "
+    "try { return ((Get-Acl -LiteralPath $path -ErrorAction Stop).Sddl "
+    f"-match '{DATA_OWNERS_PATTERN}') }} catch {{ return $false }} }}; "
+    "function New-List($sddl) { "
+    "$list = New-Object System.Security.AccessControl.DirectorySecurity; "
+    "$list.SetSecurityDescriptorSddlForm($sddl, 'Access'); return $list }; "
+    "function New-Closed($path, $sddl) { "
+    "[System.IO.Directory]::CreateDirectory($path, (New-List $sddl)) | Out-Null }; "
+    "function Set-List($path, $sddl) { "
+    "Set-Acl -LiteralPath $path -AclObject (New-List $sddl) }; "
+    "function Reset-List($path) { icacls $path /reset /L /C /Q | Out-Null }; "
+)
+# The script's steps. An entry is the install's when it is no link and its
+# owner is one an install keeps; any other is renamed where it stands, never
+# entered and never changed. A folder is taken by setting aside what is not
+# the install's and making it anew. A tree is listed one folder at a time.
+SECURE_DATA_STEP_FUNCTIONS = (
+    "function Test-Ours($path) { "
+    "try { $entry = Get-Item -LiteralPath $path -Force -ErrorAction Stop } "
+    "catch { return $false }; "
+    "if ($entry.Attributes -match 'ReparsePoint') { return $false }; "
+    "return (Test-Owned $path) }; "
+    "function Move-Aside($path) { "
+    "try { Rename-Item -LiteralPath $path -NewName ((Split-Path -Leaf $path) + "
+    f"'{DATA_ASIDE_MARK}' + [guid]::NewGuid().ToString('N')) -ErrorAction Stop }} "
+    "catch { } }; "
+    "function Take-Folder($path, $sddl) { "
+    f"foreach ($turn in 1..{DATA_TAKE_TURNS}) {{ "
+    "if (Test-Ours $path) { return $true }; Move-Aside $path; "
+    "try { New-Closed $path $sddl } catch { } }; "
+    "return (Test-Ours $path) }; "
     "function Close-Tree($folder) { "
-    "Get-ChildItem -LiteralPath $folder.FullName -Force -ErrorAction "
-    "SilentlyContinue | ForEach-Object { Close-Entry $_; "
-    "icacls $_.FullName /reset /L /C /Q | Out-Null; "
-    "if ($_.PSIsContainer) { Close-Tree $_ } } }; "
-    "function Set-Grants($entry, $grants) { "
-    "icacls $entry.FullName /reset /L /C /Q | Out-Null; "
-    "icacls $entry.FullName /inheritance:r /grant $grants /L /C /Q | Out-Null }; "
-    "function Test-Foreign($entry) { "
-    "if ($entry.Attributes -match 'ReparsePoint') { return $true }; "
-    "try { return ((Get-Acl -LiteralPath $entry.FullName -ErrorAction Stop).Sddl "
-    f"-notmatch '{DATA_OWNERS_PATTERN}') }} catch {{ return $true }} }}; "
+    "Get-ChildItem -LiteralPath $folder -Force -ErrorAction SilentlyContinue | "
+    f"ForEach-Object {{ if ($_.Name -like '*{DATA_ASIDE_MARK}*') {{ return }}; "
+    "if (Test-Ours $_.FullName) { Reset-List $_.FullName; "
+    "if ($_.PSIsContainer) { Close-Tree $_.FullName } } "
+    "else { Move-Aside $_.FullName } } }; "
 )
 
 # The package every installer shares. @NAME@ rather than str.format: the
@@ -149,39 +174,58 @@ def _escaped_character(match: re.Match) -> str:
     return f"[\\{match.group(0)}]"
 
 
-def secure_data_command(directory: str, *, is_always_walked: bool) -> str:
-    """The command an install runs as SYSTEM to close its data folder and
-    the Neutrino folder above it.
+def secure_data_script(parent: str, folder: str, *, is_tree_closed: bool) -> str:
+    """What an install runs once its functions are defined, to take the
+    Neutrino folder and its own data folder.
 
-    The Neutrino folder is made when it is not there, loses a link it
-    stands on, and gets the administrators as its owner and its whole access
-    list. The data folder loses a link and gets the owner; its access list
-    is set and its tree closed when the folder was a link or another
-    account's, or at every run.
+    Each folder that is a link or another account's is set aside and made
+    anew with its access list; one that cannot be taken ends the script
+    with 1. The Neutrino folder then gets its whole access list, and so
+    does a data folder whose tree is closed: every entry under it that is
+    the install's has its access list reset, and every other is set aside.
+
+    Args:
+        parent: The Neutrino folder's path.
+        folder: The data folder's path.
+        is_tree_closed: Whether the data folder's tree is closed.
+
+    Returns:
+        The PowerShell statements, holding no double quote.
+    """
+    script = (
+        f"$parent = '{parent}'.TrimEnd('\\'); $folder = '{folder}'.TrimEnd('\\'); "
+        f"if (-not (Take-Folder $parent '{DATA_PARENT_SDDL}')) {{ exit 1 }}; "
+        f"try {{ Set-List $parent '{DATA_PARENT_SDDL}' }} catch {{ }}; "
+        f"if (-not (Take-Folder $folder '{DATA_FOLDER_SDDL}')) {{ exit 1 }}"
+    )
+    if is_tree_closed:
+        script += (
+            f"; try {{ Set-List $folder '{DATA_FOLDER_SDDL}' }} catch {{ }}; "
+            "Close-Tree $folder"
+        )
+    return script
+
+
+def secure_data_command(directory: str, *, is_tree_closed: bool) -> str:
+    """The command an install runs as SYSTEM to take its data folder and
+    the Neutrino folder above it.
 
     Args:
         directory: The Id of the data folder's ``Directory``.
-        is_always_walked: Whether the tree is closed at every run.
+        is_tree_closed: Whether the data folder's tree is closed at every
+            run.
 
     Returns:
         The command, a formatted value with both folders left to expand.
     """
-    is_walked = "$true" if is_always_walked else "(Test-Foreign $entry)"
-    parent_grants = _grant_list(DATA_PARENT_GRANTS)
-    folder_grants = _grant_list(DATA_FOLDER_GRANTS)
     script = (
-        f"{SECURE_DATA_FUNCTIONS}"
-        f"$parent = '[{DATA_PARENT_DIRECTORY}]'.TrimEnd('\\'); "
-        "if (-not (Test-Path -LiteralPath $parent)) "
-        "{ New-Item -ItemType Directory -Path $parent | Out-Null }; "
-        "if (Test-Path -LiteralPath $parent) "
-        "{ $entry = Get-Item -LiteralPath $parent -Force; Close-Entry $entry; "
-        f"Set-Grants $entry {parent_grants} }}; "
-        f"$top = '[{directory}]'.TrimEnd('\\'); "
-        "if (Test-Path -LiteralPath $top) "
-        "{ $entry = Get-Item -LiteralPath $top -Force; "
-        f"$isWalked = {is_walked}; Close-Entry $entry; "
-        f"if ($isWalked) {{ Set-Grants $entry {folder_grants}; Close-Tree $entry }} }}"
+        SECURE_DATA_SYSTEM_FUNCTIONS
+        + SECURE_DATA_STEP_FUNCTIONS
+        + secure_data_script(
+            f"[{DATA_PARENT_DIRECTORY}]",
+            f"[{directory}]",
+            is_tree_closed=is_tree_closed,
+        )
     )
     return (
         '"[System64Folder]WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile '
@@ -189,11 +233,6 @@ def secure_data_command(directory: str, *, is_always_walked: bool) -> str:
         + formatted_literal(script, (DATA_PARENT_DIRECTORY, directory))
         + '"'
     )
-
-
-def _grant_list(grants: tuple) -> str:
-    """Grants as the PowerShell array icacls is handed."""
-    return "@(" + ", ".join(f"'{grant}'" for grant in grants) + ")"
 
 
 def package_source(
@@ -405,8 +444,9 @@ def quiet_command(action_id: str, command: str, machine: str = "amd64") -> str:
 
     Args:
         action_id: The Id of the deferred action, which runs the command and
-            whose exit code is ignored. ``Set<action_id>`` is the immediate
-            one that hands it the command.
+            fails the install when it exits with anything but 0.
+            ``Set<action_id>`` is the immediate one that hands it the
+            command.
         command: The command, a formatted value.
         machine: ``amd64`` or ``arm64``, whose Util library runs it.
 
@@ -423,7 +463,6 @@ def quiet_command(action_id: str, command: str, machine: str = "amd64") -> str:
         },
     ) + custom_action(
         action_id,
-        is_failure_ignored=True,
         BinaryRef=UTIL_LIBRARY[machine],
         DllEntry="WixQuietExec",
     )

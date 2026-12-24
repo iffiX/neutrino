@@ -1,9 +1,13 @@
 """The WiX pieces an installer adds to its body, read back as XML.
 
 wix is not run here; what is asserted is the document the helpers write and
-the command the build is given.
+the command the build is given. The steps of the script that takes a data
+folder are run by PowerShell over a directory, with what they ask of
+Windows stood in for.
 """
 
+import os
+import shutil
 import subprocess
 from pathlib import Path
 import xml.etree.ElementTree
@@ -161,102 +165,251 @@ POWERSHELL = (
     '-NonInteractive -Command "'
 )
 
+# What stands in for Windows in the script's own steps: an entry another
+# account owns is one others may write, a folder is made plainly, and each
+# access list set or reset is written down.
+SYSTEM_STAND_INS = (
+    "function Test-Owned($path) { return -not "
+    "((Get-Item -LiteralPath $path -Force).UnixMode -match 'w.$') }; "
+    "function New-Closed($path, $sddl) { "
+    "New-Item -ItemType Directory -Path $path -ErrorAction Stop | Out-Null; "
+    "Add-Content -LiteralPath $env:CALLS ('new ' + $path + ' ' + $sddl) }; "
+    "function Set-List($path, $sddl) { "
+    "Add-Content -LiteralPath $env:CALLS ('set ' + $path + ' ' + $sddl) }; "
+    "function Reset-List($path) { "
+    "Add-Content -LiteralPath $env:CALLS ('reset ' + $path) }; "
+)
+PARENT_SDDL = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)"
+FOLDER_SDDL = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
 
-def data_script(directory: str, *, is_always_walked: bool) -> str:
-    """The script of a data command, as PowerShell reads it."""
-    command = wix_build.secure_data_command(
-        directory, is_always_walked=is_always_walked
+
+def take(tmp_path, *, is_tree_closed: bool = False):
+    """Run the script's steps over ``Neutrino/client`` under a directory.
+
+    Args:
+        tmp_path: The directory standing in for ProgramData.
+        is_tree_closed: Whether the data folder's tree is closed.
+
+    Returns:
+        The exit status, and each folder made and each access list set or
+        reset, as ``<verb> <path under tmp_path> [descriptor]``.
+    """
+    pwsh = shutil.which("pwsh")
+    if pwsh is None:
+        pytest.skip("PowerShell is not installed")
+    calls = tmp_path.parent / f"{tmp_path.name}_calls"
+    calls.write_text("")
+    written = tmp_path.parent / f"{tmp_path.name}_take.ps1"
+    script = (
+        SYSTEM_STAND_INS
+        + wix_build.SECURE_DATA_STEP_FUNCTIONS
+        + wix_build.secure_data_script(
+            f"{tmp_path}/Neutrino/",
+            f"{tmp_path}/Neutrino/client/",
+            is_tree_closed=is_tree_closed,
+        ).replace("TrimEnd('\\')", "TrimEnd('/')")
     )
-    assert command.startswith(POWERSHELL) and command.endswith('"')
-    written = command[len(POWERSHELL) : -1]
-    return written.replace("[\\{]", "{").replace("[\\}]", "}")
+    written.write_text(script)
+    result = subprocess.run(
+        [pwsh, "-NoProfile", "-NonInteractive", "-File", str(written)],
+        env={**os.environ, "CALLS": str(calls)},
+        capture_output=True,
+        text=True,
+    )
+    lines = calls.read_text().replace(f"{tmp_path}/", "").splitlines()
+    return result.returncode, lines
+
+
+def set_aside(folder: Path) -> list:
+    """The entries of a folder that were set aside, by the name each had."""
+    return sorted(
+        path.name.split(wix_build.DATA_ASIDE_MARK)[0]
+        for path in folder.iterdir()
+        if wix_build.DATA_ASIDE_MARK in path.name
+    )
+
+
+def aside(folder: Path, name: str) -> Path:
+    """Where one entry of a folder was set aside."""
+    (found,) = folder.glob(f"{name}{wix_build.DATA_ASIDE_MARK}*")
+    return found
 
 
 def test_a_data_command_reaches_the_installer_with_its_braces_as_written():
     """A formatted value reads a brace or a bracket as its own; each is
-    escaped but the two folders' references, and the script holds no double
-    quote to end the command's."""
-    command = wix_build.secure_data_command("OWNDATAFOLDER", is_always_walked=False)
+    escaped but the two folders' references, the script holds no double
+    quote to end the command's, and what PowerShell reads is the functions
+    and the steps over the two folders."""
+    command = wix_build.secure_data_command("OWNDATAFOLDER", is_tree_closed=True)
 
+    assert command.startswith(POWERSHELL) and command.endswith('"')
     written = command[len(POWERSHELL) : -1]
     assert '"' not in written
     bare = written.replace("'[NeutrinoDataFolder]'", "").replace(
         "'[OWNDATAFOLDER]'", ""
     )
-    for escaped in ("[\\{]", "[\\}]"):
+    for escaped in ("[\\[]", "[\\]]", "[\\{]", "[\\}]"):
         bare = bare.replace(escaped, "")
     assert not set(bare) & set("[]{}")
-
-
-def test_a_data_command_takes_the_neutrino_folder_for_the_administrators():
-    """Made when it is not there, and whoever made it: the link it stands
-    on removed and the owner set, then its whole access list, the Users
-    group reading that folder alone."""
-    script = data_script("OWNDATAFOLDER", is_always_walked=False)
-
-    assert (
-        "$parent = '[NeutrinoDataFolder]'.TrimEnd('\\'); "
-        "if (-not (Test-Path -LiteralPath $parent)) "
-        "{ New-Item -ItemType Directory -Path $parent | Out-Null }; "
-        "if (Test-Path -LiteralPath $parent) "
-        "{ $entry = Get-Item -LiteralPath $parent -Force; Close-Entry $entry; "
-        "Set-Grants $entry @('*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', "
-        "'*S-1-5-32-545:(RX)') }; "
-    ) in script
-    assert (
-        "function Close-Entry($entry) { "
-        "if ($entry.Attributes -match 'ReparsePoint') "
-        "{ fsutil reparsepoint delete $entry.FullName | Out-Null }; "
-        "icacls $entry.FullName /setowner *S-1-5-32-544 /L /C /Q | Out-Null }; "
-    ) in script
-    assert (
-        "function Set-Grants($entry, $grants) { "
-        "icacls $entry.FullName /reset /L /C /Q | Out-Null; "
-        "icacls $entry.FullName /inheritance:r /grant $grants /L /C /Q | Out-Null }; "
-    ) in script
-
-
-@pytest.mark.parametrize(
-    "is_always_walked, is_walked", [(False, "(Test-Foreign $entry)"), (True, "$true")]
-)
-def test_a_data_command_closes_a_data_folder_that_was_another_accounts(
-    is_always_walked, is_walked
-):
-    """Read before the owner is set: a link, or an owner that is neither
-    the administrators nor SYSTEM. Its access list is then set and its tree
-    closed; a package that asks closes the tree at every run."""
-    script = data_script("OWNDATAFOLDER", is_always_walked=is_always_walked)
-
-    assert script.endswith(
-        "$top = '[OWNDATAFOLDER]'.TrimEnd('\\'); "
-        "if (Test-Path -LiteralPath $top) "
-        "{ $entry = Get-Item -LiteralPath $top -Force; "
-        f"$isWalked = {is_walked}; Close-Entry $entry; "
-        "if ($isWalked) { Set-Grants $entry "
-        "@('*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F'); Close-Tree $entry } }"
+    read = written.replace("'[NeutrinoDataFolder]'", "'<parent>'").replace(
+        "'[OWNDATAFOLDER]'", "'<folder>'"
     )
-    assert (
-        "function Test-Foreign($entry) { "
-        "if ($entry.Attributes -match 'ReparsePoint') { return $true }; "
-        "try { return ((Get-Acl -LiteralPath $entry.FullName -ErrorAction Stop).Sddl "
-        "-notmatch '^O:(BA|SY)') } catch { return $true } }; "
-    ) in script
+    for escaped, character in (("[\\[]", "["), ("[\\]]", "]")):
+        read = read.replace(escaped, character)
+    for escaped, character in (("[\\{]", "{"), ("[\\}]", "}")):
+        read = read.replace(escaped, character)
+    assert read == (
+        wix_build.SECURE_DATA_SYSTEM_FUNCTIONS
+        + wix_build.SECURE_DATA_STEP_FUNCTIONS
+        + wix_build.secure_data_script("<parent>", "<folder>", is_tree_closed=True)
+    )
 
 
-def test_a_data_tree_is_listed_one_folder_at_a_time_and_no_link_is_entered():
-    """Each entry loses its link before anything is set on it, gets the
-    owner and has its access list reset; a folder is listed after that."""
-    script = data_script("OWNDATAFOLDER", is_always_walked=True)
+def test_the_first_install_makes_both_folders_with_their_access_lists(tmp_path):
+    status, calls = take(tmp_path)
 
-    assert (
-        "function Close-Tree($folder) { "
-        "Get-ChildItem -LiteralPath $folder.FullName -Force -ErrorAction "
-        "SilentlyContinue | ForEach-Object { Close-Entry $_; "
-        "icacls $_.FullName /reset /L /C /Q | Out-Null; "
-        "if ($_.PSIsContainer) { Close-Tree $_ } } }; "
-    ) in script
-    assert "-Recurse" not in script
-    assert "/T" not in script
+    assert status == 0
+    assert calls == [
+        f"new Neutrino {PARENT_SDDL}",
+        f"set Neutrino {PARENT_SDDL}",
+        f"new Neutrino/client {FOLDER_SDDL}",
+    ]
+    assert (tmp_path / "Neutrino" / "client").is_dir()
+
+
+def test_folders_the_install_owns_are_kept_and_not_entered(tmp_path):
+    """The Neutrino folder gets its access list again; nothing under the
+    data folder is read, a link and another account's file among it."""
+    state = tmp_path / "Neutrino" / "client" / "state"
+    state.mkdir(parents=True)
+    (state / "models").symlink_to(tmp_path)
+    (state / "theirs.txt").write_text("x")
+    (state / "theirs.txt").chmod(0o666)
+
+    status, calls = take(tmp_path)
+
+    assert status == 0
+    assert calls == [f"set Neutrino {PARENT_SDDL}"]
+    assert (state / "models").is_symlink()
+    assert sorted(path.name for path in state.iterdir()) == ["models", "theirs.txt"]
+    assert set_aside(tmp_path) == set_aside(tmp_path / "Neutrino") == []
+
+
+def test_a_neutrino_folder_another_account_made_is_set_aside_whole(tmp_path):
+    client = tmp_path / "Neutrino" / "client"
+    client.mkdir(parents=True)
+    (client / "planted.txt").write_text("x")
+    (tmp_path / "Neutrino").chmod(0o777)
+
+    status, calls = take(tmp_path)
+
+    assert status == 0
+    assert calls == [
+        f"new Neutrino {PARENT_SDDL}",
+        f"set Neutrino {PARENT_SDDL}",
+        f"new Neutrino/client {FOLDER_SDDL}",
+    ]
+    assert set_aside(tmp_path) == ["Neutrino"]
+    assert (aside(tmp_path, "Neutrino") / "client" / "planted.txt").is_file()
+    assert list(client.iterdir()) == []
+
+
+@pytest.mark.parametrize("planted", ["another account's", "a link", "a file"])
+def test_a_data_folder_that_is_not_the_installs_is_set_aside(tmp_path, planted):
+    """Renamed where it stands and never entered: what a link points at is
+    as it was, and a new folder stands in its place."""
+    parent, target = tmp_path / "Neutrino", tmp_path / "target"
+    parent.mkdir()
+    target.mkdir()
+    (target / "kept.txt").write_text("kept")
+    client = parent / "client"
+    if planted == "a link":
+        client.symlink_to(target)
+    elif planted == "a file":
+        client.write_text("x")
+        client.chmod(0o666)
+    else:
+        client.mkdir()
+        (client / "planted.txt").write_text("x")
+        client.chmod(0o777)
+
+    status, calls = take(tmp_path, is_tree_closed=True)
+
+    assert status == 0
+    assert calls == [
+        f"set Neutrino {PARENT_SDDL}",
+        f"new Neutrino/client {FOLDER_SDDL}",
+        f"set Neutrino/client {FOLDER_SDDL}",
+    ]
+    assert set_aside(parent) == ["client"]
+    assert client.is_dir() and not client.is_symlink()
+    assert list(client.iterdir()) == []
+    assert [path.name for path in target.iterdir()] == ["kept.txt"]
+    assert aside(parent, "client").is_symlink() == (planted == "a link")
+
+
+def test_a_closed_tree_resets_what_is_the_installs_and_sets_the_rest_aside(tmp_path):
+    """Listed one folder at a time: a link, another account's folder and
+    another account's file are renamed where they stand, nothing under
+    them is reset, and an entry set aside before is left as it is."""
+    client, target = tmp_path / "Neutrino" / "client", tmp_path / "target"
+    (client / "state" / "netbird").mkdir(parents=True)
+    (client / "log").mkdir()
+    (client / "log" / "daemon.log").write_text("x")
+    (client / "state" / "netbird" / "theirs.json").write_text("x")
+    (client / "state" / "netbird" / "theirs.json").chmod(0o666)
+    (client / "state" / "theirs").mkdir()
+    (client / "state" / "theirs" / "inside.txt").write_text("x")
+    (client / "state" / "theirs").chmod(0o777)
+    (target / "inner").mkdir(parents=True)
+    (client / "state" / "link").symlink_to(target)
+    earlier = client / f"old{wix_build.DATA_ASIDE_MARK}0123"
+    earlier.mkdir()
+    earlier.chmod(0o777)
+
+    status, calls = take(tmp_path, is_tree_closed=True)
+
+    assert status == 0
+    assert sorted(calls) == sorted(
+        [
+            f"set Neutrino {PARENT_SDDL}",
+            f"set Neutrino/client {FOLDER_SDDL}",
+            "reset Neutrino/client/log",
+            "reset Neutrino/client/log/daemon.log",
+            "reset Neutrino/client/state",
+            "reset Neutrino/client/state/netbird",
+        ]
+    )
+    assert set_aside(client / "state") == ["link", "theirs"]
+    assert set_aside(client / "state" / "netbird") == ["theirs.json"]
+    assert (aside(client / "state", "theirs") / "inside.txt").is_file()
+    assert aside(client / "state", "link").is_symlink()
+    assert [path.name for path in target.iterdir()] == ["inner"]
+    assert sorted(path.name for path in client.iterdir()) == [
+        "log",
+        earlier.name,
+        "state",
+    ]
+
+
+@pytest.mark.parametrize("held", ["Neutrino", "client"])
+def test_a_folder_that_cannot_be_taken_ends_the_script_with_1(tmp_path, held):
+    """Another account's folder that will not be renamed is left, nothing
+    is made in it, and the install is told."""
+    client = tmp_path / "Neutrino" / "client"
+    client.mkdir(parents=True)
+    folder = tmp_path / "Neutrino" if held == "Neutrino" else client
+    folder.chmod(0o777)
+    folder.parent.chmod(0o555)
+    try:
+        status, calls = take(tmp_path, is_tree_closed=True)
+    finally:
+        folder.parent.chmod(0o755)
+
+    assert status == 1
+    assert not any(line.startswith("new ") for line in calls)
+    assert not any(line.startswith("reset ") for line in calls)
+    assert set_aside(folder.parent) == []
 
 
 def test_a_quiet_command_is_handed_to_a_deferred_action_run_as_system():
@@ -275,7 +428,7 @@ def test_a_quiet_command_is_handed_to_a_deferred_action_run_as_system():
         "DllEntry": "WixQuietExec",
         "Execute": "deferred",
         "Impersonate": "no",
-        "Return": "ignore",
+        "Return": "check",
     }
     assert 'BinaryRef="Wix4UtilCA_X64"' in wix_build.quiet_command("CloseIt", "run")
 

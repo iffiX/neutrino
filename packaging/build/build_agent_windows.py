@@ -10,8 +10,8 @@ libraries beside it. The installer registers it as the ``neutrino_agent``
 service, run as LocalSystem at boot with ``service run``, puts its folder on
 PATH so an administrator's terminal answers ``nagent``, and creates the data
 folder under ``%ProgramData%`` open to SYSTEM and the administrators alone,
-after it has taken that folder and the ``Neutrino`` folder above it for the
-administrators.
+after it has set aside one another account made there, and one made in
+place of the ``Neutrino`` folder above it.
 
 The Go programs the agent runs, ``neutrino_transport.exe`` and
 ``neutrino_ssh_server.exe``, come from ``dist/go/windows-amd64/`` into
@@ -101,12 +101,13 @@ UPGRADE_CODE = "9F4E4A1C-9C0B-4C0E-9E2E-6C5A2C7C1E33"
 # whose own grants let every account read.
 DATA_FOLDER_SDDL = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
 
-# The Neutrino folder under ProgramData taken for the administrators, and
-# the data folder with it: a folder there that was a link or another
-# account's is closed with everything under it. Run as SYSTEM on every
-# install, upgrade and repair, before the installer creates its folders.
+# The Neutrino folder under ProgramData and the data folder in it, taken
+# before the installer creates its folders: one that is a link or another
+# account's is set aside under another name and made anew, and the install
+# fails when it cannot be. Run as SYSTEM on every install, upgrade and
+# repair.
 SECURE_DATA_COMMAND = wix_build.secure_data_command(
-    "AGENTDATAFOLDER", is_always_walked=False
+    "AGENTDATAFOLDER", is_tree_closed=False
 )
 
 # What the modules added is taken away when the agent is removed, and kept

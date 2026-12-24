@@ -443,26 +443,26 @@ def test_the_removal_leaves_a_folder_whose_path_holds_a_link():
     assert command.count("rd /s /q") == 2
 
 
-def test_the_data_tree_is_closed_before_the_folders_are_made(source):
-    """Once, as SYSTEM, at every run: before the installer makes a folder
-    under a path a link could stand in."""
+def test_the_data_folder_is_taken_before_the_installer_changes_anything_in_it(
+    source,
+):
+    """Once, as SYSTEM, at every run, with its tree closed; the install
+    fails when the folder cannot be taken."""
     root = xml.etree.ElementTree.fromstring(source)
     actions = {action.get("Id"): action for action in root.iter(WXS + "CustomAction")}
     scheduled = {custom.get("Action"): custom for custom in root.iter(WXS + "Custom")}
 
-    command = wix_build.secure_data_command("CLIENTDATAFOLDER", is_always_walked=True)
-    assert "$isWalked = $true; " in command
+    command = wix_build.secure_data_command("CLIENTDATAFOLDER", is_tree_closed=True)
     assert actions["SetSecureClientData"].get("Property") == "SecureClientData"
     assert actions["SetSecureClientData"].get("Value") == command
     assert actions["SecureClientData"].get("Execute") == "deferred"
     assert actions["SecureClientData"].get("Impersonate") == "no"
-    assert actions["SecureClientData"].get("Return") == "ignore"
+    assert actions["SecureClientData"].get("Return") == "check"
     for name in ("SetSecureClientData", "SecureClientData"):
         assert scheduled[name].get("Condition") == 'NOT REMOVE~="ALL"'
     assert scheduled["SetSecureClientData"].get("Before") == "SecureClientData"
-    assert scheduled["SecureClientData"].get("Before") == "CreateFolders"
+    assert scheduled["SecureClientData"].get("Before") == "RemoveFiles"
     assert scheduled["RelaunchClients"].get("Before") == "InstallFinalize"
-    assert "icacls.exe" not in source
 
 
 def test_the_build_loads_the_extensions_those_elements_come_from():

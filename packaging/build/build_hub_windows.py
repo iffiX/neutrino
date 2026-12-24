@@ -17,8 +17,8 @@ tun2socks, with EasyTier's ``wintun.dll`` and the stand-in ``packet.dll``
 beside them. The
 geodata and the agent's ``.msi`` land under the state directory in
 ``C:\\ProgramData\\Neutrino\\hub``, which the installer creates open to SYSTEM
-and the administrators alone, after it has taken that folder and the
-``Neutrino`` folder above it for the administrators. With
+and the administrators alone, after it has set aside one another account
+made there, and one made in place of the ``Neutrino`` folder above it. With
 ``--release-sites`` the release sites are stamped and every agent package
 of the edition in the directory is named in the manifest; without it, the
 agent's ``.msi`` alone.
@@ -92,12 +92,13 @@ UPGRADE_CODE = "5B0C1E7A-3D2F-4E8B-9A61-2C7D4F0E8B53"
 # same.
 DATA_FOLDER_SDDL = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
 
-# The Neutrino folder under ProgramData taken for the administrators, and
-# the data folder with it: a folder there that was a link or another
-# account's is closed with everything under it. Run as SYSTEM on every
-# install, upgrade and repair, before the installer creates its folders.
+# The Neutrino folder under ProgramData and the data folder in it, taken
+# before the installer creates its folders: one that is a link or another
+# account's is set aside under another name and made anew, and the install
+# fails when it cannot be. Run as SYSTEM on every install, upgrade and
+# repair.
 SECURE_DATA_COMMAND = wix_build.secure_data_command(
-    "HUBDATAFOLDER", is_always_walked=False
+    "HUBDATAFOLDER", is_tree_closed=False
 )
 
 # What the service control manager does when the hub ends without being

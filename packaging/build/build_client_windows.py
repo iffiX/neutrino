@@ -234,12 +234,14 @@ UPGRADE_CODE = "0221A508-0A7E-4CFE-B517-B901D9318962"
 # read. The overlay daemons' state under it holds their private keys.
 DATA_FOLDER_SDDL = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
 
-# The data folder and everything under it, closed to every account but
-# SYSTEM and the administrators, and the Neutrino folder above it taken for
-# the administrators: run as SYSTEM on every install, upgrade and repair,
-# before the installer creates its folders.
+# The data folder and the Neutrino folder above it, taken before the
+# installer changes anything in them, and everything under the data folder
+# closed to every account but SYSTEM and the administrators: run as SYSTEM
+# on every install, upgrade and repair. A folder or a file that is a link or
+# another account's is set aside under another name, and the install fails
+# when a folder cannot be taken.
 SECURE_DATA_COMMAND = wix_build.secure_data_command(
-    "CLIENTDATAFOLDER", is_always_walked=True
+    "CLIENTDATAFOLDER", is_tree_closed=True
 )
 
 # The quit, run elevated as the person installing, through the windowed
@@ -488,9 +490,8 @@ WIX_BODY = r"""
                   Impersonate="yes"
                   Return="ignore" />
 
-    <!-- The data folder and everything under it, the administrators' own
-         with no link among them, and every folder and file under it closed
-         as the folder is, before the installer creates its folders. -->
+    <!-- The data folder taken and everything under it closed, before the
+         installer removes or creates anything in it. -->
     @SECURE_DATA_ACTIONS@
 
     <!-- The clients an upgrade quit, started again in their own sessions;
@@ -550,7 +551,7 @@ WIX_BODY = r"""
               Before="SecureClientData"
               Condition="@SECURE_DATA@" />
       <Custom Action="SecureClientData"
-              Before="CreateFolders"
+              Before="RemoveFiles"
               Condition="@SECURE_DATA@" />
       <Custom Action="SetRelaunchClients"
               Before="RelaunchClients"

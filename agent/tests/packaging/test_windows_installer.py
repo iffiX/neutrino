@@ -213,26 +213,25 @@ def test_the_data_folder_and_the_one_above_it_are_taken_before_they_are_made(
     document,
 ):
     """As SYSTEM at every install, upgrade and repair, before the installer
-    creates its folders; the tree is closed only when the folder was a link
-    or another account's."""
+    creates its folders, with nothing under the data folder entered; the
+    install fails when a folder cannot be taken."""
     _source, root = document
 
-    command = wix_build.secure_data_command("AGENTDATAFOLDER", is_always_walked=False)
-    assert "$isWalked = (Test-Foreign $entry); " in command
-    assert by_id(root, WXS + "Directory", "AGENTDATAFOLDER") in list(
-        by_id(root, WXS + "Directory", wix_build.DATA_PARENT_DIRECTORY)
-    )
+    command = wix_build.secure_data_command("AGENTDATAFOLDER", is_tree_closed=False)
     hand = by_id(root, WXS + "CustomAction", "SetSecureAgentData")
     assert (hand.get("Property"), hand.get("Value")) == ("SecureAgentData", command)
     action = by_id(root, WXS + "CustomAction", "SecureAgentData")
     assert action.get("DllEntry") == "WixQuietExec"
     assert action.get("Impersonate") == "no"
-    assert action.get("Return") == "ignore"
+    assert action.get("Return") == "check"
     scheduled = {custom.get("Action"): custom for custom in root.iter(WXS + "Custom")}
     assert scheduled["SetSecureAgentData"].get("Before") == "SecureAgentData"
     assert scheduled["SecureAgentData"].get("Before") == "CreateFolders"
     for name in ("SetSecureAgentData", "SecureAgentData"):
         assert scheduled[name].get("Condition") == 'NOT REMOVE~="ALL"'
+    assert by_id(root, WXS + "Directory", "AGENTDATAFOLDER") in list(
+        by_id(root, WXS + "Directory", wix_build.DATA_PARENT_DIRECTORY)
+    )
 
 
 def test_the_agent_is_on_the_machines_path(document):
