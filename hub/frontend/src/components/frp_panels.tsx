@@ -476,6 +476,11 @@ function FrpLoginAccountPanel({
           <span>{t("ui.overlay.openfrp_notice")}</span>
         </div>
       )}
+      {vendor === "chmlfrp" && (
+        <div className="frp_terms">
+          <span>{t("ui.overlay.chmlfrp_api")}</span>
+        </div>
+      )}
       {confirm.modal}
     </section>
   );

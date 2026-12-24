@@ -1281,6 +1281,7 @@ page", places them.
 | `ui.overlay.frp_login_failed` | The login failed. | 登录失败。 |
 | `ui.overlay.frp_login_expired` | The login has expired. The tunnel keeps running; log in again to pick another. | 登录已过期。隧道照常运行，要换隧道得重新登录。 |
 | `ui.overlay.openfrp_openapi` | Uses the OpenFrp OPENAPI | 使用 OpenFrp OPENAPI |
+| `ui.overlay.chmlfrp_api` | Uses the ChmlFrp API, signed in through QZhua Account | 使用 ChmlFrp API，通过轻爪账号登录 |
 | `ui.overlay.openfrp_notice` | This project is developed by its community. OpenFrp offers technical support for node problems only. | 此项目由社区开发，OpenFrp 官方不负责除节点问题以外的技术支持 |
 | `ui.overlay.frp_tunnels` | Tunnels | 隧道 |
 | `ui.overlay.frp_refresh` | Refresh | 刷新 |

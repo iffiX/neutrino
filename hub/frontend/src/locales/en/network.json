@@ -562,6 +562,7 @@
   "ui.overlay.frp_login_failed": "The login failed.",
   "ui.overlay.frp_login_expired": "The login has expired. The tunnel keeps running; log in again to pick another.",
   "ui.overlay.openfrp_openapi": "Uses the OpenFrp OPENAPI",
+  "ui.overlay.chmlfrp_api": "Uses the ChmlFrp API, signed in through QZhua Account",
   "ui.overlay.openfrp_notice": "This project is developed by its community. OpenFrp offers technical support for node problems only.",
   "ui.overlay.frp_tunnels": "Tunnels",
   "ui.overlay.frp_refresh": "Refresh",

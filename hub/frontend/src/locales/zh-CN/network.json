@@ -562,6 +562,7 @@
   "ui.overlay.frp_login_failed": "登录失败。",
   "ui.overlay.frp_login_expired": "登录已过期。隧道照常运行，要换隧道得重新登录。",
   "ui.overlay.openfrp_openapi": "使用 OpenFrp OPENAPI",
+  "ui.overlay.chmlfrp_api": "使用 ChmlFrp API，通过轻爪账号登录",
   "ui.overlay.openfrp_notice": "此项目由社区开发，OpenFrp 官方不负责除节点问题以外的技术支持",
   "ui.overlay.frp_tunnels": "隧道",
   "ui.overlay.frp_refresh": "刷新",
