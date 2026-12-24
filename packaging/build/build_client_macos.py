@@ -64,6 +64,7 @@ import payload  # noqa: E402
 from constants import (  # noqa: E402
     PACKAGING_EARLIER_LAUNCHD_LABEL,
     PACKAGING_EARLIER_LOG_DARWIN,
+    PACKAGING_EARLIER_NETBIRD_SOCKET_DARWIN,
     PACKAGING_EARLIER_SOCKET_DARWIN,
 )
 from shared import pkg_build  # noqa: E402
@@ -149,10 +150,10 @@ EARLIER_DAEMON_PLIST = (
 
 # What the install runs around the files: the running client of the person
 # at the screen asked to quit, every daemon unloaded and a 0.7.5 client's
-# daemon unloaded and removed with its socket, its log moved to the client
-# daemon's, before; their directories made, root's alone, every daemon
-# loaded after, the install failing when one does not start, and the client
-# opened again for the person it was running for.
+# daemon unloaded and removed with its socket and its NetBird's, its log
+# moved to the client daemon's, before; their directories made, root's
+# alone, every daemon loaded after, the install failing when one does not
+# start, and the client opened again for the person it was running for.
 PREINSTALL = f"""#!/bin/sh
 {pkg_build.CONSOLE_USER_FUNCTION}
 rm -f "{REOPEN_MARKER}"
@@ -177,6 +178,7 @@ for label in {DAEMON_LABELS} {PACKAGING_EARLIER_LAUNCHD_LABEL}; do
     launchctl bootout "system/$label" >/dev/null 2>&1 || true
 done
 rm -f "{EARLIER_DAEMON_PLIST}" "{PACKAGING_EARLIER_SOCKET_DARWIN}"
+rm -f "{PACKAGING_EARLIER_NETBIRD_SOCKET_DARWIN}"
 if [ -f "{PACKAGING_EARLIER_LOG_DARWIN}" ]; then
     mv -f "{PACKAGING_EARLIER_LOG_DARWIN}" "{DAEMON_LOG_PATH}"
 fi

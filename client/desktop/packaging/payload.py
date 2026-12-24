@@ -43,6 +43,7 @@ from shared.constants import (  # noqa: E402
 )
 from constants import (  # noqa: E402
     PACKAGING_EARLIER_MOUNT_HELPER_DIR_LINUX,
+    PACKAGING_EARLIER_NETBIRD_SOCKET_LINUX,
     PACKAGING_EARLIER_POLKIT_ACTION_LINUX,
     PACKAGING_EARLIER_SOCKET_LINUX,
     PACKAGING_EARLIER_UNIT_LINUX,
@@ -274,12 +275,14 @@ wipe_personal_state() {
 
 # What every format runs before an upgrade replaces the files. The unit is
 # disabled while its file is still there.
-RETIRE_EARLIER_CLIENT = f"""# The daemon, the root helper and the polkit action of a 0.7.5 client.
+RETIRE_EARLIER_CLIENT = f"""# The daemon, the root helper and the polkit action of a 0.7.5 client, and
+# its NetBird's socket.
 retire_earlier_client() {{
     if [ -d /run/systemd/system ]; then
         systemctl disable --now {PACKAGING_EARLIER_UNIT_LINUX} >/dev/null 2>&1 || true
     fi
-    rm -f {PACKAGING_EARLIER_SOCKET_LINUX} {PACKAGING_EARLIER_POLKIT_ACTION_LINUX}
+    rm -f {PACKAGING_EARLIER_SOCKET_LINUX} {PACKAGING_EARLIER_NETBIRD_SOCKET_LINUX}
+    rm -f {PACKAGING_EARLIER_POLKIT_ACTION_LINUX}
     rm -rf {PACKAGING_EARLIER_MOUNT_HELPER_DIR_LINUX}
 }}
 """

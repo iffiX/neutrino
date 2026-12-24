@@ -193,7 +193,8 @@ def run_retire(tmp_path, *, has_systemd=True) -> list:
         packaging_constants.PACKAGING_EARLIER_MOUNT_HELPER_DIR_LINUX + "/mount_helper",
         "/opt/neutrino/client/nclient",
         "/usr/share/polkit-1/actions/other.policy",
-        "/run/neutrino/client/netbird.sock",
+        packaging_constants.PACKAGING_EARLIER_NETBIRD_SOCKET_LINUX,
+        "/run/neutrino/client/netbird/netbird.sock",
     ):
         (tmp_path / path.lstrip("/")).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / path.lstrip("/")).write_text("")
@@ -218,7 +219,10 @@ def test_the_retire_step_takes_what_a_0_7_5_client_registered(tmp_path):
         path.name for path in (tmp_path / "usr/share/polkit-1/actions").iterdir()
     ) == ["other.policy"]
     assert (tmp_path / "opt/neutrino/client/nclient").is_file()
-    assert (tmp_path / "run/neutrino/client/netbird.sock").is_file()
+    assert sorted(
+        path.name for path in (tmp_path / "run/neutrino/client").rglob("*.sock")
+    ) == ["netbird.sock"]
+    assert (tmp_path / "run/neutrino/client/netbird/netbird.sock").is_file()
 
 
 def test_the_retire_step_asks_systemd_only_where_it_runs(tmp_path):

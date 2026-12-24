@@ -622,8 +622,9 @@ def test_an_install_with_no_client_running_opens_nothing(tmp_path):
 
 
 def test_an_upgrade_over_a_0_7_5_client_retires_its_daemon(tmp_path):
-    """Unloaded with the others before the files change, its LaunchDaemon
-    and socket removed, and its log moved to the client daemon's."""
+    """Unloaded with the others before the files change, its LaunchDaemon,
+    its socket and its NetBird's removed, and its log moved to the client
+    daemon's."""
     daemons = tmp_path / "Library/LaunchDaemons"
     sockets = tmp_path / "var/run/neutrino/client"
     logs = tmp_path / "Library/Logs/Neutrino/client"
@@ -633,6 +634,8 @@ def test_an_upgrade_over_a_0_7_5_client_retires_its_daemon(tmp_path):
     (daemons / "com.neutrino.client.netbird.plist").write_text("")
     (sockets / "easytier.sock").write_text("")
     (sockets / "netbird.sock").write_text("")
+    (sockets / "netbird").mkdir()
+    (sockets / "netbird" / "netbird.sock").write_text("")
     (logs / "easytier.log").write_text("earlier lines\n")
 
     pre, post, calls, _ = run_install_scripts(tmp_path, console_uid=0)
@@ -647,7 +650,9 @@ def test_an_upgrade_over_a_0_7_5_client_retires_its_daemon(tmp_path):
     assert sorted(path.name for path in daemons.iterdir()) == [
         "com.neutrino.client.netbird.plist"
     ]
-    assert sorted(path.name for path in sockets.iterdir()) == ["netbird.sock"]
+    assert [path.relative_to(sockets) for path in sockets.rglob("*.sock")] == [
+        Path("netbird/netbird.sock")
+    ]
     assert [path.name for path in logs.iterdir()] == ["daemon.log"]
     assert (logs / "daemon.log").read_text() == "earlier lines\n"
 
