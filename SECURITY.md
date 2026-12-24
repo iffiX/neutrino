@@ -51,6 +51,15 @@ network is the person's own. A report that one of the person's own programs
 can drive their own client daemon is treated as a limitation, not a hole,
 until the programs are signed.
 
+Two parts of the virtual network programs the client runs can be reached by
+any local account, outside the client daemon. EasyTier always serves its
+management port on `127.0.0.1:15889` and has no setting to close it, so any
+local account can read a network's secret or change a network. On Windows,
+NetBird's pipe `neutrino_client_netbird` admits any account to NetBird's
+unauthenticated commands, so any local account can turn NetBird on or off
+and read its status. Neither gives root. Both stand until EasyTier and
+NetBird can close them.
+
 桌面客户端的程序没有签名。客户端唯一的特权部分是客户端守护进程，它以 root 或
 SYSTEM 运行，只为持有本机的那一个客户端服务。它会检查持有本机的进程运行的是不
 是已安装客户端的程序文件，并且只回应这一个进程。别的账号的程序，无法通过一个正
@@ -60,6 +69,13 @@ SYSTEM 运行，只为持有本机的那一个客户端服务。它会检查持�
 端本来就能替这个账号做的，也拿不到 root：每个共享都以 `nosuid,nodev` 挂在这个账
 号自己的家目录下，每个虚拟网都是本人的。有人报告说本人自己的程序能驱动本人自己
 的客户端守护进程，在程序签名之前，这算一个局限，不算漏洞。
+
+客户端运行的虚拟网程序里，有两处不经过客户端守护进程，本机任何账号都能用到。
+EasyTier 总在 `127.0.0.1:15889` 上开着管理端口，没有关掉它的设置，所以本机任何
+账号都能读到网络的密钥，或者改动网络。在 Windows 上，NetBird 的管道
+`neutrino_client_netbird` 让任何账号使用 NetBird 不需验证的命令，所以本机任何账
+号都能打开或关掉 NetBird、读它的状态。两处都拿不到 root。在 EasyTier 和 NetBird
+能关掉它们之前，这两处一直存在。
 
 ## Supported versions / 支持的版本
 
