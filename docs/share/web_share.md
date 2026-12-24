@@ -10,7 +10,7 @@ description: "微子中枢让你发个链接，对方用浏览器就能打开你
 
 应用分享只能分享带网页的应用，比如 code-server、思源笔记、Gitea，或者你在容器里运行的网站。终端、文件共享、远程桌面、SSH、端口入口、AI 网关和面板都不能分享。
 
-生成链接之前，你要先打开[直连](/access/direct)、DDNS、自己的 frp 服务器、[SakuraFrp](/access/sakurafrp)、[OpenFrp](/access/openfrp)、[ChmlFrp](/access/chmlfrp) 或 [SSH 中继](/access/vps)中的一种，让外部网络能连接中枢。如果一种都没有打开，中枢不生成链接，面板显示 **先打开一种公网可达的外部访问：直连、DDNS、SakuraFrp、OpenFrp 或 SSH 中继。** 只打开 EasyTier、NetBird、Tailscale 或 Cloudflare Tunnel 也不能生成链接。如果你不确定选择哪一种，见[外部访问：选择一种方式](/access/ways_in)。
+生成链接之前，你要先打开[自己的 frp 服务器](/access/frps)、[SakuraFrp](/access/sakurafrp)、[OpenFrp](/access/openfrp)、[ChmlFrp](/access/chmlfrp)、[SSH 中继](/access/vps)、[直连](/access/direct) 或 [DDNS](/access/ddns) 中的一种，让外部网络能连接中枢。如果一种都没有打开，中枢不生成链接，面板显示 **先打开一种公网可达的外部访问：直连、DDNS、SakuraFrp、OpenFrp 或 SSH 中继。** 只打开 NetBird、EasyTier、Tailscale 或 Cloudflare Tunnel 也不能生成链接。如果你不确定选择哪一种，见[外部访问：选择一种方式](/access/ways_in)。
 
 ## 生成链接
 
@@ -105,7 +105,7 @@ code-server 里有这个账户的终端，所以访客能访问这个账户能�
 
 ## 链接使用的地址
 
-每条链接只包含一个地址，这个地址在生成时确定，之后不会改变。中枢按下面的顺序选择第一个已打开的外部访问：直连的公网地址、DDNS、自己的 frp 服务器、SakuraFrp、OpenFrp、ChmlFrp、SSH 中继。如果一种都没有打开，或者只打开了 EasyTier、NetBird、Tailscale 或 Cloudflare Tunnel，中枢不生成链接。
+每条链接只包含一个地址，这个地址在生成时确定，之后不会改变。中枢按下面的顺序选择第一个已打开的外部访问：直连的公网地址、DDNS、自己的 frp 服务器、SakuraFrp、OpenFrp、ChmlFrp、SSH 中继。如果一种都没有打开，或者只打开了 NetBird、EasyTier、Tailscale 或 Cloudflare Tunnel，中枢不生成链接。
 
 旧链接只包含生成时的地址，所以无法使用后来才打开的外部访问，公网地址变化后也无法使用。这两种情况都要重新生成链接。
 

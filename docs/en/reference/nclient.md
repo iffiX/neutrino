@@ -54,18 +54,18 @@ nclient hub list
 1  my-computer  Connected · LAN · 0 ms
 ```
 
-The connection methods are LAN, Direct, DDNS, NetBird, EasyTier, Tailscale, Own frp server, SakuraFrp, OpenFrp, ChmlFrp, Cloudflare and SSH relay.
+The connection methods are LAN, NetBird, EasyTier, Tailscale, Own frp server, SakuraFrp, OpenFrp, ChmlFrp, SSH relay, Direct and Cloudflare. A connection through a DDNS address shows Direct.
 
-| Command                                                           | Effect                                                                                                                                                          |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `nclient hub list`                                                | Lists each hub and its state                                                                                                                                    |
-| `nclient hub join '<link>'`                                       | Joins with a link made by **New client link** in the panel. A link works one time and stays valid for 30 minutes                                                |
-| `nclient hub leave <hub> [--yes]`                                 | Closes the forwards, unmounts the shares, leaves the virtual network and deletes the binding. Shows `[y/N]` first                                               |
-| `nclient hub open <hub>`                                          | Opens the panel in the browser. This client needs the panel permission                                                                                          |
-| `nclient hub show <hub>`                                          | Prints the hub's **Details**: the connection, today's usage by feature, each path's result, and the last test's summary                                         |
-| `nclient hub set <hub> --path <path>=on\|off`                     | Turns one path on or off, and repeats for more. The paths are `lan`, `direct`, `netbird`, `easytier`, `ssh_relay`, `sakurafrp` and `openfrp`; one stays on      |
-| `nclient hub set <hub> --auto-connect on\|off`                    | Turns **Connect at start** on or off. One hub at a time has it on                                                                                               |
-| `nclient hub test <hub> [--traffic 1\|10\|100] [--export <file>]` | Runs the performance test and prints the summary table. `--traffic` is the traffic per path in MB, 10 by default; `--export` writes the JSON report to the file |
+| Command                                                           | Effect                                                                                                                                                                                                   |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nclient hub list`                                                | Lists each hub and its state                                                                                                                                                                             |
+| `nclient hub join '<link>'`                                       | Joins with a link made by **New client link** in the panel. A link works one time and stays valid for 30 minutes                                                                                         |
+| `nclient hub leave <hub> [--yes]`                                 | Closes the forwards, unmounts the shares, leaves the virtual network and deletes the binding. Shows `[y/N]` first                                                                                        |
+| `nclient hub open <hub>`                                          | Opens the panel in the browser. This client needs the panel permission                                                                                                                                   |
+| `nclient hub show <hub>`                                          | Prints the hub's **Details**: the connection, today's usage by feature, each path's result, and the last test's summary                                                                                  |
+| `nclient hub set <hub> --path <path>=on\|off`                     | Turns one path on or off, and repeats for more. The paths are `lan`, `netbird`, `easytier`, `tailscale`, `frps`, `sakurafrp`, `openfrp`, `chmlfrp`, `ssh_relay`, `direct` and `cloudflare`; one stays on |
+| `nclient hub set <hub> --auto-connect on\|off`                    | Turns **Use at start** on or off. One hub at a time has it on                                                                                                                                            |
+| `nclient hub test <hub> [--traffic 1\|10\|100] [--export <file>]` | Runs the performance test and prints the summary table. `--traffic` is the traffic per path in MB, 10 by default; `--export` writes the JSON report to the file                                          |
 
 `<hub>` is the hub's name or its number in `nclient hub list`. For a wrong value, the command lists the hubs available:
 
@@ -223,12 +223,13 @@ nclient settings show
 ```
 
 ```text
-language     en  en, zh-CN
-theme        system  system, dark, light
-ssh_include  off  on, off
+language        en  en, zh-CN
+theme           system  system, dark, light
+overlay_routes  on  on, off
+ssh_include     off  on, off
 ```
 
-`nclient settings set <setting> <value>` changes one setting, for example `nclient settings set theme dark`. `ssh_include` is **SSH programs reach the machines** on the client's **SSH** page.
+`nclient settings set <setting> <value>` changes one setting, for example `nclient settings set theme dark`. `overlay_routes` is **Accept subnet routes from virtual networks** in the **Network** card of the **Settings** page. `ssh_include` is **SSH programs reach the machines** on the client's **SSH** page.
 
 ## update: client updates
 

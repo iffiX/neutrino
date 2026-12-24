@@ -22,11 +22,11 @@ EasyTier 有两种用法：**EasyTier 控制台** 和 **手动引导节点**。
 
 开始之前，你要把设备[加入中枢](/access/join)，并打开这台设备的 **虚拟网** 权限，见[客户端](/hub/clients)。
 
-只打开 EasyTier 时，中枢不生成[应用分享](/share/web_share)的链接。如果你要分享应用，再开启 [SakuraFrp](/access/sakurafrp)。一台设备同一时间只使用 EasyTier 和 NetBird 中的一个。在 iPhone 上，你要安装 EasyTier 自己的 App。
+只打开 EasyTier 时，中枢不生成[应用分享](/share/web_share)的链接。如果你要分享应用，再开启 [SakuraFrp](/access/sakurafrp)。一台设备同一时间只使用 [NetBird](/access/netbird)、EasyTier 和 [Tailscale](/access/tailscale) 中的一个。在 iPhone 上，你要安装 EasyTier 自己的 App。
 
 ## 打开 EasyTier
 
-在面板左侧栏点 **外部访问**，打开 **EasyTier** 卡片的开关，再按 **应用外部访问**。下面会出现 **设置**，里面有 **EasyTier 控制台** 和 **手动引导节点** 两张卡片。选择一张，再按下面对应的一节操作。
+在面板左侧栏点 **外部访问**。如果页面上没有 **EasyTier** 卡片，按 **添加外部访问**，勾选 **EasyTier**，再按 **关闭**，见[外部访问：选择一种方式](/access/ways_in#开启外部访问)。然后打开 **EasyTier** 卡片的 **启用** 开关，再按 **应用外部访问**。下面会出现 **设置**，里面有 **EasyTier 控制台** 和 **手动引导节点** 两张卡片。选择一张，再按下面对应的一节操作。
 
 ![EasyTier 开关已打开，应用外部访问按钮标红](/guide/zh/access_easytier_01_switch.webp "按 应用外部访问")
 ![EasyTier 的设置，EasyTier 控制台卡片标红](/guide/zh/access_easytier_02_settings.webp "选择一张卡片")
@@ -55,7 +55,7 @@ EasyTier 有两种用法：**EasyTier 控制台** 和 **手动引导节点**。
 
    ![EasyTier 显示已连接，拓扑里连着一台设备](/guide/zh/access_easytier_08_connected.webp)
 
-你在每个客户端上第一次打开 **连接** 并保存后，中枢那一行下面的虚拟网状态显示 **连接中…**，下面显示本机已登记到控制台。这时到控制台把这个客户端也挂载到同一个网络，这一行就会显示 **已连接** 和地址。
+你在每个客户端上第一次打开 **使用** 并保存后，中枢那一行下面的虚拟网状态显示 **正在连接**，下面显示 **本机已登记到控制台，请在控制台里把它挂载到一个网络。** 这时到控制台把这个客户端也挂载到同一个网络，这一行就会显示 **已连接** 和地址。
 
 ## 使用手动引导节点
 
@@ -74,25 +74,27 @@ EasyTier 有两种用法：**EasyTier 控制台** 和 **手动引导节点**。
 
 你不需要在客户端上填写任何内容。
 
-打开客户端的 **中枢** 页，中枢那一行下面显示 **虚拟网 EasyTier · 未连接**。
+打开客户端的 **中枢** 页，中枢那一行下面显示 **虚拟网 EasyTier · 未使用**。
 
-1. 按这一行的 **配置**，在 **虚拟网** 下打开 **连接**，再按 **保存**。
+1. 按这一行的 **配置**，在 **虚拟网** 下打开 **使用**，再按 **保存**。
 
-   ![配置弹窗，虚拟网下的连接开关标红](/guide/zh/access_easytier_08_client_connect.webp)
+   ![配置弹窗，虚拟网下的使用开关标红](/guide/zh/access_easytier_08_client_connect.webp)
 
 1. 在 Android 上第一次连接时，系统会弹出 **网络连接请求**，按 **确定**。
 
-1. 中枢那一行下面显示 **虚拟网 EasyTier · 已连接** 和地址，就说明连接成功。在 Android 上，这一行先显示 **虚拟网 · 未连接 · EasyTier**，连接成功后显示 **虚拟网 · 已连接**、地址和 EasyTier。
+1. 中枢那一行下面显示 **虚拟网 EasyTier · 已连接** 和地址，就说明连接成功。在 Android 上，这一行先显示 **虚拟网 · 未使用 · EasyTier**，连接成功后显示 **虚拟网 · 已连接**、地址和 EasyTier。
 
    ![中枢那一行下面显示虚拟网 EasyTier 已连接和地址](/guide/zh/access_easytier_09_client_connected.webp)
 
-如果客户端要换用 NetBird，先在 **配置** 里关闭 **连接** 并保存，等虚拟网状态显示 **未连接** 后再选择。一台设备同一时间只加入一个中枢的虚拟网。
+如果客户端要换用 NetBird 或 Tailscale，先在 **配置** 里关闭 **使用** 并保存。等虚拟网这一行显示 **未使用** 后，再在 **使用** 旁边选择。一台设备同一时间只加入一个中枢的虚拟网。
 
 ## 后续维护
 
 **节点** 一栏列出虚拟网里的每台设备，**拓扑** 显示它们的关系。
 
-![节点一栏，还没有设备加入](/guide/zh/access_easytier_07_nodes.webp)
+![节点一栏，列出已加入的 laptop](/guide/zh/access_easytier_07_nodes.webp)
+
+如果你要更换 **网络密码** 或 **控制台地址**，在它那一行按 **替换**，填写新的值，再按 **应用 EasyTier 设置**。如果你要删除，按 **忘掉**，再在弹窗里按 **忘掉**。删除以后、再次保存之前，EasyTier 停止运行。
 
 更换模式时，EasyTier 会重启，经过它的连接会短暂中断。如果中转经过 EasyTier 的服务器，流量按控制台的额度计算。
 

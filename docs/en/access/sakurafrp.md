@@ -25,7 +25,9 @@ SakuraFrp is a third-party tunnel service. The hub runs frpc, which connects to 
 
 ## Save the access key
 
-1. In the panel's left sidebar, select **Access**, turn on the **SakuraFrp** card's switch, then select **Apply access**. The **Status** section appears and shows **Not signed in**.
+1. In the panel's left sidebar, select **Access**. If the page has no **SakuraFrp** card, select **Add access**, tick **SakuraFrp**, then select **Close**, as [Choose an access method](/en/access/ways_in#turn-on-an-access-method) describes.
+
+1. Turn on the **SakuraFrp** card's **Enable** switch, then select **Apply access**. The **Status** section appears and shows **Not signed in**.
 
    ![Status section showing Not signed in](/guide/en/access_sakurafrp_01_status.webp)
 
@@ -50,15 +52,15 @@ SakuraFrp is a third-party tunnel service. The hub runs frpc, which connects to 
 
 1. Back in the panel, select **Refresh** in the **Tunnels** section. The list shows only usable tunnels, and each row shows the tunnel name, the node, **Region** and **Latency**.
 
-   ![Tunnels section in the panel with the neutrino row marked in red](/guide/zh/access_sakurafrp_20_tunnels.webp)
+   ![Tunnels section in the panel with the neutrino row marked in red](/guide/en/access_sakurafrp_20_tunnels.webp)
 
 1. Select the tunnel, then select **Apply tunnel**.
 
-   ![neutrino selected, Apply tunnel button marked in red](/guide/zh/access_sakurafrp_21_apply.webp)
+   ![neutrino selected, Apply tunnel button marked in red](/guide/en/access_sakurafrp_21_apply.webp)
 
 1. Wait for the status to show **Connected**; the result appears within a minute.
 
-   ![Status showing Connected, with the client address masked](/guide/zh/access_sakurafrp_22_connected.webp)
+   ![Status showing Connected, with a sample client address](/guide/en/access_sakurafrp_22_connected.webp)
 
 Each status means:
 
@@ -87,4 +89,5 @@ Joined devices receive this address automatically, so you do not join them again
 - **Changing the tunnel or turning off the card:** clients connected through this tunnel disconnect. If another access method is on, the clients reconnect automatically.
 - **Changing the connection port:** after you change it on the **Network** page, change the local port in the SakuraFrp console, then select **Refresh** and **Apply tunnel**.
 - **Pausing:** turn off the card's **Enable** switch. The hub keeps the account and the tunnel.
-- **Stopping use of this account:** select **Forget access key**.
+- **Changing the access key:** select **Replace** in the **Access key** row, paste the new key, then select **Save access key**.
+- **Stopping use of this account:** select **Forget** in the **Access key** row, then select **Forget** in the dialog. The tunnel stops, and clients connected through SakuraFrp disconnect.

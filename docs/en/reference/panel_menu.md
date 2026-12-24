@@ -79,14 +79,19 @@ Each row on the left of **Module configuration** is an app, and selecting it ope
 
 Each card on the **Access** page has its own manual page:
 
-| Card          | Manual page                       |
-| ------------- | --------------------------------- |
-| **NetBird**   | [NetBird](/en/access/netbird)     |
-| **EasyTier**  | [EasyTier](/en/access/easytier)   |
-| **SSH relay** | [SSH relay](/en/access/vps)       |
-| **Direct**    | [Direct](/en/access/direct)       |
-| **SakuraFrp** | [SakuraFrp](/en/access/sakurafrp) |
-| **OpenFrp**   | [OpenFrp](/en/access/openfrp)     |
+| Card                  | Manual page                                |
+| --------------------- | ------------------------------------------ |
+| **NetBird**           | [NetBird](/en/access/netbird)              |
+| **EasyTier**          | [EasyTier](/en/access/easytier)            |
+| **Tailscale**         | [Tailscale](/en/access/tailscale)          |
+| **Own frp server**    | [Own frp server](/en/access/frps)          |
+| **SakuraFrp**         | [SakuraFrp](/en/access/sakurafrp)          |
+| **OpenFrp**           | [OpenFrp](/en/access/openfrp)              |
+| **ChmlFrp**           | [ChmlFrp](/en/access/chmlfrp)              |
+| **SSH relay**         | [SSH relay](/en/access/vps)                |
+| **Direct**            | [Direct](/en/access/direct)                |
+| **DDNS**              | [DDNS](/en/access/ddns)                    |
+| **Cloudflare Tunnel** | [Cloudflare Tunnel](/en/access/cloudflare) |
 
 ## Narrow screens and old names
 

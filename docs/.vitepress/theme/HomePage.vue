@@ -123,13 +123,13 @@ async function copy(text: string): Promise<void> {
 const FROM = { x: 500, y: 268 };
 const PHONE = { x: 911, y: 235 };
 const lines = computed(() =>
-  page.value.WAYS_IN.map((name, index) => {
-    const y = 62 + (index * 380) / (page.value.WAYS_IN.length - 1);
+  page.value.WAYS_DRAWN.map((name, index) => {
+    const y = 62 + (index * 380) / (page.value.WAYS_DRAWN.length - 1);
     return {
       name,
       d: `M${FROM.x} ${FROM.y} C 590 ${y}, 750 ${y}, ${PHONE.x} ${PHONE.y}`,
       labelY: 0.75 * y + 0.25 * ((FROM.y + PHONE.y) / 2) - 8,
-      isFastest: index === 3,
+      isFastest: name === page.value.WAYS_FASTEST,
     };
   }),
 );

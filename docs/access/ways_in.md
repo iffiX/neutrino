@@ -8,14 +8,14 @@ description: "微子中枢帮你接好 11 种外部访问方式，客户端自�
 
 手机和电脑连接同一个 Wi-Fi 或路由器时，不需要开启外部访问。你不在这个网络时，按你已有的条件选择一种：
 
-| 你已有的条件                       | 开启的方式                                                                               |
-| ---------------------------------- | ---------------------------------------------------------------------------------------- |
-| 宽带有固定的公网地址               | [直连](/access/direct)                                                                   |
-| 宽带有公网地址，但地址会变         | DDNS                                                                                     |
-| 一台自己的 VPS                     | [SSH 中继](/access/vps) 或 自己的 frp 服务器                                             |
-| 一个托管在 Cloudflare 的域名       | Cloudflare Tunnel                                                                        |
-| 都没有，要把链接发给外部网络的访客 | [SakuraFrp](/access/sakurafrp)、[OpenFrp](/access/openfrp) 或 [ChmlFrp](/access/chmlfrp) |
-| 都没有，只有自己使用               | [EasyTier](/access/easytier)、[NetBird](/access/netbird) 或 Tailscale                    |
+| 你已有的条件                       | 开启的方式                                                                                 |
+| ---------------------------------- | ------------------------------------------------------------------------------------------ |
+| 都没有，只有自己使用               | [NetBird](/access/netbird)、[EasyTier](/access/easytier) 或 [Tailscale](/access/tailscale) |
+| 都没有，要把链接发给外部网络的访客 | [SakuraFrp](/access/sakurafrp)、[OpenFrp](/access/openfrp) 或 [ChmlFrp](/access/chmlfrp)   |
+| 一台自己的 VPS                     | [自己的 frp 服务器](/access/frps) 或 [SSH 中继](/access/vps)                               |
+| 宽带有固定的公网地址               | [直连](/access/direct)                                                                     |
+| 宽带有公网地址，但地址会变         | [DDNS](/access/ddns)                                                                       |
+| 一个托管在 Cloudflare 的域名       | [Cloudflare Tunnel](/access/cloudflare)                                                    |
 
 这些方式可以同时开启，各服务都有免费额度。SakuraFrp 的实名认证要 1 元，DDNS 和 Cloudflare Tunnel 要你自己的域名。
 
@@ -23,22 +23,22 @@ description: "微子中枢帮你接好 11 种外部访问方式，客户端自�
 
 ## 各种方式的要求
 
-| 方式                           | 要准备的东西                                          | 外部网络的访客能否打开分享链接 |
-| ------------------------------ | ----------------------------------------------------- | ------------------------------ |
-| 局域网                         | 不需要准备                                            | 不能                           |
-| [NetBird](/access/netbird)     | 一个账号，一个可以重复使用的 setup key                | 不能                           |
-| [EasyTier](/access/easytier)   | 一个控制台账号；或者不使用账号，自己填写引导节点      | 不能                           |
-| Tailscale                      | 一个账号，在它的控制台创建一个带标签的 OAuth 客户端   | 不能                           |
-| [直连](/access/direct)         | 公网地址，路由器已设置端口转发                        | 能，你要填写 **公网地址**      |
-| DDNS                           | 公网地址，端口转发，一个域名，DNS 服务商的密钥        | 能                             |
-| [SSH 中继](/access/vps)        | 一台你自己的 VPS，并且你能修改它的 SSH 设置           | 能                             |
-| 自己的 frp 服务器              | 一台运行 frps 的服务器                                | 能                             |
-| [SakuraFrp](/access/sakurafrp) | 一个账号，实名认证要 1 元，在它的网站创建一条隧道     | 能                             |
-| [OpenFrp](/access/openfrp)     | 一个账号，实人验证，在它的网站创建一条隧道            | 能                             |
-| [ChmlFrp](/access/chmlfrp)     | 一个账号，实名认证，在它的网站创建一条隧道            | 能                             |
-| Cloudflare Tunnel              | 一个 Cloudflare 账号，一个托管在上面的域名和 API 令牌 | 不能                           |
+| 方式                                    | 要准备的东西                                          | 外部网络的访客能否打开分享链接 |
+| --------------------------------------- | ----------------------------------------------------- | ------------------------------ |
+| 局域网                                  | 不需要准备                                            | 不能                           |
+| [NetBird](/access/netbird)              | 一个账号，一个可以重复使用的 setup key                | 不能                           |
+| [EasyTier](/access/easytier)            | 一个控制台账号；或者不使用账号，自己填写引导节点      | 不能                           |
+| [Tailscale](/access/tailscale)          | 一个账号，在它的控制台创建一个带标签的 OAuth 客户端   | 不能                           |
+| [自己的 frp 服务器](/access/frps)       | 一台运行 frps 的服务器                                | 能                             |
+| [SakuraFrp](/access/sakurafrp)          | 一个账号，实名认证要 1 元，在它的网站创建一条隧道     | 能                             |
+| [OpenFrp](/access/openfrp)              | 一个账号，实人验证，在它的网站创建一条隧道            | 能                             |
+| [ChmlFrp](/access/chmlfrp)              | 一个账号，实名认证，在它的网站创建一条隧道            | 能                             |
+| [SSH 中继](/access/vps)                 | 一台你自己的 VPS，并且你能修改它的 SSH 设置           | 能                             |
+| [直连](/access/direct)                  | 公网地址，路由器已设置端口转发                        | 能，你要填写 **对外地址**      |
+| [DDNS](/access/ddns)                    | 公网地址，端口转发，一个域名，DNS 服务商的密钥        | 能                             |
+| [Cloudflare Tunnel](/access/cloudflare) | 一个 Cloudflare 账号，一个托管在上面的域名和 API 令牌 | 不能                           |
 
-iPhone 的 App 没有虚拟网那一行。如果你使用 EasyTier、NetBird 或 Tailscale，要在手机上安装它们自己的 App。
+iPhone 的 App 没有虚拟网那一行。如果你使用 NetBird、EasyTier 或 Tailscale，要在手机上安装它们自己的 App。
 
 ## 开启外部访问
 
@@ -74,7 +74,7 @@ iPhone 的 App 没有虚拟网那一行。如果你使用 EasyTier、NetBird 或
 
 在客户端中枢那一行的 **配置** 里，你可以关闭不想使用的线路。**详情** 显示每条线路最近一次的结果，还可以逐条测速，见[桌面客户端](/access/desktop#详情)。
 
-中枢可以同时开启 EasyTier、NetBird 和 Tailscale，你在客户端中枢那一行的 **配置** 里选择一个。
+中枢可以同时开启 NetBird、EasyTier 和 Tailscale，你在客户端中枢那一行的 **配置** 里选择一个。
 
 智能路由只对客户端生效。一个分享链接只带一个地址，这个地址在生成时确定。如果你要让分享使用后来开启的线路，重新分享一次，见[应用分享](/share/web_share)。
 
@@ -82,15 +82,15 @@ iPhone 的 App 没有虚拟网那一行。如果你使用 EasyTier、NetBird 或
 
 免费账号的限制如下。
 
-| 服务              | 带宽和流量                                  | 数量                                  | 其他限制                           |
-| ----------------- | ------------------------------------------- | ------------------------------------- | ---------------------------------- |
-| SakuraFrp         | 10 Mibps，每月 5 GiB                        | 2 条隧道                              | 实名认证要 1 元                    |
-| OpenFrp           | 12 Mbps                                     | 以官网为准                            | 要实人验证，免费服务器高峰期常超载 |
-| ChmlFrp           | 国内节点 8 Mbps，境外节点 32 Mbps           | 4 条隧道                              | 要实名认证                         |
-| EasyTier          | 官方控制台 P2P 直连无限，中转每月 1 GB 流量 | 最多 20 台设备                        | 提供全部功能                       |
-| NetBird 云        | 以官网为准                                  | 最多 5 个用户、100 台设备             | 以官网为准                         |
-| Tailscale         | 以官网为准                                  | 最多 6 个用户，带标签的设备最多 50 台 | 只限非商业使用                     |
-| Cloudflare Tunnel | 以官网为准                                  | 以官网为准                            | 要一个托管在 Cloudflare 的域名     |
-| 读取日期          | 2026-12-24，EasyTier 2026-10-30             | 以各服务的官网为准                    |                                    |
+| 服务                                    | 带宽和流量                                  | 数量                                  | 其他限制                           |
+| --------------------------------------- | ------------------------------------------- | ------------------------------------- | ---------------------------------- |
+| NetBird 云                              | 以官网为准                                  | 最多 5 个用户、100 台设备             | 以官网为准                         |
+| EasyTier                                | 官方控制台 P2P 直连无限，中转每月 1 GB 流量 | 最多 20 台设备                        | 提供全部功能                       |
+| [Tailscale](/access/tailscale)          | 以官网为准                                  | 最多 6 个用户，带标签的设备最多 50 台 | 只限非商业使用                     |
+| SakuraFrp                               | 10 Mibps，每月 5 GiB                        | 2 条隧道                              | 实名认证要 1 元                    |
+| OpenFrp                                 | 12 Mbps                                     | 以官网为准                            | 要实人验证，免费服务器高峰期常超载 |
+| ChmlFrp                                 | 国内节点 8 Mbps，境外节点 32 Mbps           | 4 条隧道                              | 要实名认证                         |
+| [Cloudflare Tunnel](/access/cloudflare) | 以官网为准                                  | 以官网为准                            | 要一个托管在 Cloudflare 的域名     |
+| 读取日期                                | 2026-12-24，EasyTier 2026-10-30             | 以各服务的官网为准                    |                                    |
 
 中枢只使用一条隧道。你使用哪种服务，就受这种服务的额度限制。中枢和每个客户端在 Tailscale 里都是一台带标签的设备。如果你要把链接发给外部网络的访客，又没有公网地址和 VPS，至少要开启 SakuraFrp、OpenFrp 或 ChmlFrp 中的一种。

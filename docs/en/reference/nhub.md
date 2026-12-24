@@ -27,9 +27,13 @@ nhub status
   cliproxyapi: running, enabled
   netbird: stopped, disabled
   easytier: stopped, disabled
+  tailscale: not installed
   relay: not installed
+  frps: not installed
   sakurafrp: not installed
   openfrp: not installed
+  chmlfrp: not installed
+  cloudflared: not installed
 ```
 
 The service behind each line is in [Service names](#service-names).
@@ -53,21 +57,21 @@ When repeated wrong passwords lock the panel, `sudo nhub unlock` lifts the panel
 
 The order matches `nhub -h`:
 
-| Command               | Effect                                                                                                              | Options                                                                               |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `nhub setup`          | Sets up this system for the first time, and runs one time only. The wizard in the browser usually does this instead | `--stdin`, `--json <file>`: read one JSON file as every answer                        |
-| `nhub run`            | Runs one process in the foreground. Only the service manager calls it                                               | `--only-<name>`                                                                       |
-| `nhub open`           | Opens the panel in the browser, or the wizard before setup                                                          | `--print`: print the address only                                                     |
-| `nhub start`          | Starts every enabled service                                                                                        | `--yes`, `--only-<name>`, `--interface <interface>`                                   |
-| `nhub stop`           | Stops the hub's services, which start again at the next boot                                                        | `--yes`, `--only-<name>`, `--interface <interface>`                                   |
-| `nhub status`         | Shows whether each service is running                                                                               | None                                                                                  |
-| `nhub service run`    | The entry point that only the Windows service manager calls                                                         | None                                                                                  |
-| `nhub apply`          | Renders every configuration from `config/` again, validates it, then applies it                                     | `--dry-run`: render and validate only, apply nothing. `--skip-apply`, `--only <part>` |
-| `nhub unlock`         | Lifts the panel's sign-in lock and the SSH ban                                                                      | None                                                                                  |
-| `nhub reset <target>` | Returns one part to its state right after install. The targets are in the next section                              | `--yes`, `--stdin`                                                                    |
-| `nhub update`         | Installs the latest release, and restores the old version when the new one does not respond                         | `--yes`, `--package <file>`: install this file                                        |
-| `nhub vault rekey`    | Changes the vault passphrase. Old backups still use the old passphrase                                              | `--stdin`                                                                             |
-| `nhub scan-secrets`   | For developers: checks for keys before a commit                                                                     | `--staged`, `--history`, `--no-entropy`, `--no-vendor`, `--quiet`                     |
+| Command               | Effect                                                                                                               | Options                                                                               |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `nhub setup`          | Sets up this system for the first time, and runs one time only. The wizard in the browser usually does this instead  | `--stdin`, `--json <file>`: read one JSON file as every answer                        |
+| `nhub run`            | Runs one process in the foreground. Only the service manager calls it                                                | `--only-<name>`                                                                       |
+| `nhub open`           | Opens the panel in the browser, or the wizard before setup                                                           | `--print`: print the address only                                                     |
+| `nhub start`          | Starts every enabled service                                                                                         | `--yes`, `--only-<name>`, `--interface <interface>`                                   |
+| `nhub stop`           | Stops the hub's services, which start again at the next boot. On Linux, NetBird, EasyTier and Tailscale keep running | `--yes`, `--only-<name>`, `--interface <interface>`                                   |
+| `nhub status`         | Shows whether each service is running                                                                                | None                                                                                  |
+| `nhub service run`    | The entry point that only the Windows service manager calls                                                          | None                                                                                  |
+| `nhub apply`          | Renders every configuration from `config/` again, validates it, then applies it                                      | `--dry-run`: render and validate only, apply nothing. `--skip-apply`, `--only <part>` |
+| `nhub unlock`         | Lifts the panel's sign-in lock and the SSH ban                                                                       | None                                                                                  |
+| `nhub reset <target>` | Returns one part to its state right after install. The targets are in the next section                               | `--yes`, `--stdin`                                                                    |
+| `nhub update`         | Installs the latest release, and restores the old version when the new one does not respond                          | `--yes`, `--package <file>`: install this file                                        |
+| `nhub vault rekey`    | Changes the vault passphrase. Old backups still use the old passphrase                                               | `--stdin`                                                                             |
+| `nhub scan-secrets`   | For developers: checks for keys before a commit                                                                      | `--staged`, `--history`, `--no-entropy`, `--no-vendor`, `--quiet`                     |
 
 The global options are `--version` and `--dev`:
 
@@ -92,28 +96,35 @@ nhub reset <target>, where target is one of:
 Nothing was reset.
 ```
 
-| Target     | Effect                                                                                                           | Next step                                           |
-| ---------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| `password` | Changes the panel password and signs everyone out. With `--stdin`, it reads the new password from standard input | Sign in with the new password                       |
-| `network`  | Hands this system's network back to the system without changing any config. The panel stops                      | Run `sudo nhub start` after the network works again |
-| `all`      | Resets every config to the examples, clears the password and the keys, and stops the services                    | Run `sudo nhub setup`, or complete the wizard again |
+| Target     | Effect                                                                                                                                                             | Next step                                           |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| `password` | Changes the panel password and signs everyone out. With `--stdin`, it reads the new password from standard input                                                   | Sign in with the new password                       |
+| `network`  | Hands this system's network back to the system without changing any config. The panel stops                                                                        | Run `sudo nhub start` after the network works again |
+| `all`      | Deletes the tunnel and the DNS record the hub created at Cloudflare, resets every config to the examples, clears the password and the keys, and stops the services | Run `sudo nhub setup`, or complete the wizard again |
 
-After `nhub reset all`, every agent and client must join again with a new link, because the hub key changes.
+After `nhub reset all`, every agent and client must join again with a new link, because the hub key changes. The target `all` also clears the data of these ways in:
+
+- Virtual networks: the NetBird identity and the Tailscale node key. The hub's device stays listed in the Tailscale console, where you can delete it.
+- frp: the frpc file of the own frp server, SakuraFrp, OpenFrp and ChmlFrp, which holds the account's or the server's token.
+- DDNS: the records at the DNS provider stay as they are.
+- Cloudflare Tunnel: the tunnel and its DNS record are deleted first, then the API token. If Cloudflare refuses or does not answer, the command prints the reason and goes on with the reset.
 
 ## Service names
 
-`--only-<name>` starts or stops one service, for example `sudo nhub stop --only-web`. The option is available on Linux only. `nhub status` uses the same names.
+`--only-<name>` starts or stops one service, for example `sudo nhub stop --only-web`. The option is available on Linux only. `nhub status` uses the same names. Without `--only-`, `nhub stop` stops the panel first. Next it stops the programs that publish the connection port outside: each frpc, the SSH relay and cloudflared. The connection port and the other services stop last.
 
-| Name                   | Meaning                                                    |
-| ---------------------- | ---------------------------------------------------------- |
-| `web`                  | The panel                                                  |
-| `transport`            | The connection port, which clients and agents connect to   |
-| `relay`                | The SSH relay                                              |
-| `sakurafrp`, `openfrp` | The frpc of SakuraFrp and of OpenFrp                       |
-| `cliproxyapi`          | The AI gateway                                             |
-| `dnsmasq`, `router`    | DNS and routing                                            |
-| `xray`                 | The exit program                                           |
-| `supplicant`, `dhcpcd` | Run per interface, and also take `--interface <interface>` |
+| Name                                      | Meaning                                                                                      |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `web`                                     | The panel                                                                                    |
+| `transport`                               | The connection port, which clients and agents connect to                                     |
+| `netbird`, `easytier`, `tailscale`        | The three virtual networks. They appear in `nhub status` only and do not work with `--only-` |
+| `frps`, `sakurafrp`, `openfrp`, `chmlfrp` | The frpc of the own frp server, SakuraFrp, OpenFrp and ChmlFrp                               |
+| `relay`                                   | The SSH relay                                                                                |
+| `cloudflared`                             | The cloudflared of Cloudflare Tunnel                                                         |
+| `cliproxyapi`                             | The AI gateway                                                                               |
+| `dnsmasq`, `router`                       | DNS and routing                                                                              |
+| `xray`                                    | The exit program                                                                             |
+| `supplicant`, `dhcpcd`                    | Run per interface, and also take `--interface <interface>`                                   |
 
 `nhub apply --only` takes `router`, `dnsmasq`, `cliproxyapi`, `overlay`, `transport` or `xray`.
 

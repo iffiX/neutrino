@@ -17,7 +17,7 @@ description: "微子中枢在术语表里列出手册和面板的每个用词、
 | 模块       | Modules         | 面板对应用的叫法                                                           |
 | **系统页** | machine page    | 每个系统自己的页面，你在这个页面上安装应用                                 |
 | 保险库     | vault           | 中枢保存密钥和密码的加密文件                                               |
-| 虚拟网     | Virtual network | NetBird 或 EasyTier 建立的私有网络                                         |
+| 虚拟网     | Virtual network | NetBird、EasyTier 或 Tailscale 建立的私有网络                              |
 | 运行账户   | 界面不显示      | 运行这个应用的系统账户，访客使用的也是这个账户                             |
 | 智能路由   | 界面不显示      | 客户端的一个功能：同时尝试每一条线路，从最先连上的几条里选用排在前面的一条 |
 
@@ -48,17 +48,27 @@ description: "微子中枢在术语表里列出手册和面板的每个用词、
 
 ## 外部访问
 
-| 中文                 | 英文界面                  | 含义                                                               |
-| -------------------- | ------------------------- | ------------------------------------------------------------------ |
-| 外部访问             | Access                    | 你不在同一个局域网时连接中枢的方式，共 11 种，每种在面板上一张卡片 |
-| 直连                 | Direct                    | 经过公网地址和路由器的端口转发，直接连接中枢的方式                 |
-| SSH 中继             | SSH relay                 | 经过你自己服务器上的一个公网端口连接中枢的方式                     |
-| SakuraFrp、OpenFrp   | SakuraFrp、OpenFrp        | 两个第三方隧道服务，为连接端口提供一个公网地址                     |
-| 隧道                 | Tunnel                    | 服务商提供的一条转发线路                                           |
-| 控制台               | Console                   | NetBird 或 EasyTier 官方的网页管理界面                             |
-| setup key            | setup key                 | NetBird 控制台生成的加入密钥                                       |
-| 引导节点             | Bootstrap peers           | EasyTier 手动模式下，已经在虚拟网里的系统的地址                    |
-| 子网路由、局域网路由 | Subnet routes、LAN routes | 让设备经过虚拟网访问没有安装被控端的设备的路由                     |
+| 中文                        | 英文界面                    | 含义                                                                                                             |
+| --------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 外部访问                    | Access                      | 你不在同一个局域网时连接中枢的方式，共 11 种，添加后每种在面板上一张卡片                                         |
+| 添加外部访问                | Add access                  | 外部访问页的按钮，打开按技术分组的外部访问列表，勾选一种就加到页面上                                             |
+| 控制台                      | Console                     | NetBird、EasyTier 或 Tailscale 官方的网页管理界面                                                                |
+| setup key                   | setup key                   | NetBird 控制台生成的加入密钥                                                                                     |
+| 引导节点                    | Bootstrap peers             | EasyTier 手动模式下，已经在虚拟网里的系统的地址                                                                  |
+| tailnet                     | tailnet                     | Tailscale 的一张虚拟网                                                                                           |
+| OAuth 客户端                | OAuth client                | 在 Tailscale 控制台建立的凭据，中枢用它加入 tailnet，并为每个客户端生成一次性密钥                                |
+| 标签                        | Tag                         | OAuth 客户端分配给中枢和客户端的 Tailscale 标签，形如 `tag:neutrino`                                             |
+| 子网路由、局域网路由        | Subnet routes、LAN routes   | 让设备经过虚拟网访问没有安装被控端的设备的路由                                                                   |
+| 自己的 frp 服务器           | Own frp server              | 你在有公网地址的服务器上运行的 frps，中枢的 frpc 连接它                                                          |
+| SakuraFrp、OpenFrp、ChmlFrp | SakuraFrp、OpenFrp、ChmlFrp | 三个第三方 frp 服务，为连接端口提供一个公网地址                                                                  |
+| 隧道                        | Tunnel                      | 服务商提供的一条转发线路                                                                                         |
+| 轻爪账号                    | QZhua Account               | ChmlFrp 的账号服务，中枢经它登录 ChmlFrp                                                                         |
+| SSH 中继                    | SSH relay                   | 经过你自己服务器上的一个公网端口连接中枢的方式                                                                   |
+| 直连                        | Direct                      | 经过公网地址和路由器的端口转发，直接连接中枢的方式                                                               |
+| 对外地址                    | External address            | 直连时客户端从外面连接中枢用的地址，比如路由器的公网 IP                                                          |
+| DDNS                        | DDNS                        | 让一个域名跟着中枢的公网地址更新的方式，服务商可以是 Cloudflare、阿里云 DNS、腾讯云 DNSPod 或 Hurricane Electric |
+| Cloudflare Tunnel           | Cloudflare Tunnel           | 经过 Cloudflare 的网络和你自己的域名连接中枢的方式                                                               |
+| API 令牌                    | API token                   | DDNS 和 Cloudflare Tunnel 调用 Cloudflare 时使用的凭据                                                           |
 
 ## 系统和应用
 

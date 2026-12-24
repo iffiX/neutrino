@@ -20,11 +20,11 @@ EasyTier runs in one of these modes:
 - **EasyTier console:** uses the official console, where you register an account.
 - **Manual bootstrap peers:** works without an account. You enter a bootstrap peer address, that is, the address of a computer already on the virtual network.
 
-Before you start, [join the device to the hub](/en/access/join) and turn on its **Virtual network** permission, as [Clients](/en/hub/clients) describes. With only EasyTier on, the hub refuses to generate [App share](/en/share/web_share) links; to share an app, also turn on [SakuraFrp](/en/access/sakurafrp). A device uses one of EasyTier and NetBird at a time. On an iPhone, install EasyTier's own app.
+Before you start, [join the device to the hub](/en/access/join) and turn on its **Virtual network** permission, as [Clients](/en/hub/clients) describes. With only EasyTier on, the hub refuses to generate [App share](/en/share/web_share) links; to share an app, also turn on [SakuraFrp](/en/access/sakurafrp). A device uses one of [NetBird](/en/access/netbird), EasyTier and [Tailscale](/en/access/tailscale) at a time. On an iPhone, install EasyTier's own app.
 
 ## Turn on EasyTier
 
-In the panel's left sidebar, select **Access**, turn on the **EasyTier** card's switch, then select **Apply access**. The **Settings** section appears with the **EasyTier console** and **Manual bootstrap peers** cards. Choose one card, then follow its section.
+In the panel's left sidebar, select **Access**. If the page has no **EasyTier** card, select **Add access**, tick **EasyTier**, then select **Close**, as [Choose an access method](/en/access/ways_in#turn-on-an-access-method) describes. Then turn on the **EasyTier** card's **Enable** switch and select **Apply access**. The **Settings** section appears with the **EasyTier console** and **Manual bootstrap peers** cards. Choose one card, then follow its section.
 
 ![EasyTier switch on, Apply access button marked in red](/guide/en/access_easytier_01_switch.webp "Select Apply access")
 ![EasyTier settings with the EasyTier console card marked in red](/guide/en/access_easytier_02_settings.webp "Choose a card")
@@ -53,7 +53,7 @@ In the panel's left sidebar, select **Access**, turn on the **EasyTier** card's 
 
    ![EasyTier shows connected, with one device linked in the topology](/guide/en/access_easytier_08_connected.webp)
 
-The first time you turn on **Connect** on each client and save, the virtual network line under its hub row shows **Connecting…**. A line under it states that this machine is registered with the console. Attach that client to the same network in the console, and the row shows **Connected** and an address.
+The first time you turn on **Use** on each client and save, the virtual network line under its hub row shows **Connecting**. Under it, the client shows **This machine is registered with the console. Attach it to a network there.** Attach that client to the same network in the console, and the row shows **Connected** and an address.
 
 ## Use manual bootstrap peers
 
@@ -74,25 +74,27 @@ Changing the secret amounts to creating a new virtual network. Other computers s
 
 The client receives its EasyTier settings from the hub, so you enter nothing on the client.
 
-Open the client's **Hubs** page. Under the hub row, the virtual network line shows EasyTier as **Not connected**.
+Open the client's **Hubs** page. Under the hub row, the line shows **Virtual network EasyTier · Not in use**.
 
-1. Select **Configure** on the row, turn on **Connect** under **Virtual network**, then select **Save**.
+1. Select **Configure** on the row, turn on **Use** under **Virtual network**, then select **Save**.
 
-   ![Configure dialog with the Connect switch under Virtual network marked in red](/guide/en/access_easytier_08_client_connect.webp)
+   ![Configure dialog with the Use switch under Virtual network marked in red](/guide/en/access_easytier_08_client_connect.webp)
 
 1. On Android, the system shows a connection request dialog at the first connection; select **OK**.
 
-1. The connection works when the virtual network line shows EasyTier as **Connected** with an address. On Android, the line shows **Not connected** and EasyTier first, then **Connected**, the address and EasyTier.
+1. The connection works when the virtual network line shows EasyTier as **Connected** with an address. On Android, the line shows **Virtual network · Not in use · EasyTier** first, then **Connected**, the address and EasyTier.
 
    ![Virtual network line under the hub row showing EasyTier connected and an address](/guide/en/access_easytier_09_client_connected.webp)
 
-To switch the client to NetBird, turn off **Connect** in **Configure** and save, then pick NetBird after the line shows **Not connected**. A device joins the virtual network of one hub at a time.
+To switch the client to NetBird or Tailscale, turn off **Use** in **Configure** and save. After the virtual network line shows **Not in use**, pick the other network beside **Use**. A device joins the virtual network of one hub at a time.
 
 ## Maintenance
 
 The **Peers** section lists every device on the virtual network, and **Topology** shows how they connect.
 
-![Peers section with no device joined yet](/guide/en/access_easytier_07_nodes.webp)
+![Peers section listing the joined laptop](/guide/en/access_easytier_07_nodes.webp)
+
+To change the **Network secret** or the **Console address**, select **Replace** in its row, enter the new value, then select **Apply EasyTier settings**. To delete one, select **Forget**, then select **Forget** in the dialog. EasyTier stops until you save a value again.
 
 Changing the mode restarts EasyTier, and connections through it drop for a moment. Relay traffic through EasyTier's servers counts against the console quota.
 

@@ -56,15 +56,26 @@ export const WAYS_IN = [
   "NetBird*",
   "EasyTier*",
   "Tailscale*",
-  "Direct",
-  "DDNS",
   "Own frp server",
   "SakuraFrp",
   "OpenFrp",
   "ChmlFrp",
-  "Cloudflare Tunnel",
   "SSH relay",
+  "Direct",
+  "DDNS",
+  "Cloudflare Tunnel",
 ];
+
+export const WAYS_DRAWN = [
+  "NetBird*",
+  "EasyTier*",
+  "SSH relay",
+  "Direct",
+  "SakuraFrp",
+  "OpenFrp",
+];
+
+export const WAYS_FASTEST = "Direct";
 
 export const APP_GROUPS = [
   {
@@ -335,7 +346,7 @@ export const WORDS = {
   waysText:
     "Scan a code once with your phone, then open your computer's apps from the subway, a train, in-flight Wi-Fi or another country. Eleven ways connect the two, and smart routing takes the fastest*.",
   waysAria:
-    "Eleven ways between the computer and the phone, with the fastest one lit",
+    "Six ways between the computer and the phone, with the fastest one lit",
   laptopAlt: "VS Code on a laptop",
   waysSeparator: ", ",
   waysNote:

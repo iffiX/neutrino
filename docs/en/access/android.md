@@ -24,13 +24,13 @@ The **Hubs** page has one row per hub and shows its status as a computer does, s
 ![Phone bottom bar and Hubs page, connected](/guide/en/access_android_07_joined.webp "The row shows the status")
 ![A row on the phone Hubs page with the Leave button marked in red](/guide/en/access_android_08_hub_row.webp "Leave takes two presses")
 
-When the hub publishes NetBird or EasyTier, the phone can join its virtual network:
+When the hub publishes NetBird, EasyTier or Tailscale, the phone can join its virtual network:
 
-1. Select **Configure** on the row, turn on **Connect** under **Virtual network**, then select **Save**. Under **Paths** at the top of the dialog, you can turn off a path you do not want used; at least one stays on.
+1. Select **Configure** on the row, turn on **Use** under **Virtual network**, then select **Save**. Under **Paths** at the top of the dialog, you can turn off a path you do not want used; at least one stays on.
 
-   ![Configure dialog on the phone with the Connect switch marked in red](/guide/en/access_android_09_configure.webp)
+   ![Configure dialog on the phone with the virtual network switch marked in red](/guide/en/access_android_09_configure.webp)
 
-1. At the first connection, the system shows a connection request dialog; select **OK**. The virtual network line under the hub's row changes from **Not connected** to **Connected**. The phone's address and the engine's name follow it.
+1. At the first connection, the system shows a connection request dialog; select **OK**. The virtual network line under the hub's row changes from **Not in use** to **Connected**. The phone's address and the engine's name follow it.
 
    ![Phone Hubs page with the virtual network line showing Connected](/guide/en/access_android_10_overlay_on.webp)
 
@@ -86,13 +86,13 @@ Turn on sharing on that system first, as [Remote desktop](/en/deploy/remote_desk
 
 ## Settings
 
-In the bottom bar, select **Settings**. **About** shows the phone's name, the app version and the bundled programs. In the **Settings** card at the bottom, change **Language** and **Theme**, then select **Save**.
+In the bottom bar, select **Settings**. **About** shows the phone's name, the app version and the bundled programs. In the **Network** card, **Accept subnet routes from virtual networks** is on by default and works as on the [desktop client](/en/access/desktop#settings). In the **Settings** card at the bottom, change **Language** and **Theme**, then select **Save**.
 
 ![Phone Settings page](/guide/en/access_android_20_settings.webp)
 
 The **Update** card updates the app:
 
-1. Select **Check for updates**. When a newer version exists, the button becomes **Update to** with that version, such as **Update to 0.7.2**. Select it.
+1. Select **Check for updates**. When a newer version exists, the button becomes **Update to** with that version, such as **Update to 0.7.5**. Select it.
 
    ![Update card on the phone Settings page with the Update to button marked in red](/guide/en/access_android_34_update.webp)
 

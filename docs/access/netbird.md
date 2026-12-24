@@ -16,7 +16,7 @@ NetBird 是把你的设备组成一张虚拟网的软件。中枢和设备加入
 
 开始之前，你要把设备[加入中枢](/access/join)，并打开这台设备的 **虚拟网** 权限，见[客户端](/hub/clients)。下面的步骤还会用到一个 netbird.io 账号和一个 setup key。
 
-只打开 NetBird 时，中枢不生成[应用分享](/share/web_share)的链接。如果你要分享应用，再开启 [SakuraFrp](/access/sakurafrp)。一台设备同一时间只使用 NetBird 和 EasyTier 中的一个。在 iPhone 上，你要安装 NetBird 自己的 App，见 [iOS 应用](/access/ios)。
+只打开 NetBird 时，中枢不生成[应用分享](/share/web_share)的链接。如果你要分享应用，再开启 [SakuraFrp](/access/sakurafrp)。一台设备同一时间只使用 NetBird、EasyTier 和 [Tailscale](/access/tailscale) 中的一个。在 iPhone 上，你要安装 NetBird 自己的 App，见 [iOS 应用](/access/ios)。
 
 ## 创建 setup key
 
@@ -40,12 +40,14 @@ NetBird 是把你的设备组成一张虚拟网的软件。中枢和设备加入
 
 ## 把中枢加入虚拟网
 
-1. 在面板左侧栏点 **外部访问**，打开 **NetBird** 卡片的开关，再按 **应用外部访问**。下面会出现 **设置**。标题旁的 **打开控制台** 也能打开 NetBird 的网站。
+1. 在面板左侧栏点 **外部访问**。如果页面上没有 **NetBird** 卡片，按 **添加外部访问**，勾选 **NetBird**，再按 **关闭**，见[外部访问：选择一种方式](/access/ways_in#开启外部访问)。
+
+1. 打开 **NetBird** 卡片的 **启用** 开关，再按 **应用外部访问**。下面会出现 **设置**。**NetBird** 标题旁的 **打开控制台** 也能打开 NetBird 的网站。
 
    ![NetBird 开关已打开，应用外部访问按钮标红](/guide/zh/access_netbird_01_switch.webp "按 应用外部访问")
    ![NetBird 的设置，打开控制台标红](/guide/zh/access_netbird_02_console.webp "这里也能打开 NetBird 的网站")
 
-1. 把 key 粘贴到 **Setup key**。如果你使用 netbird.io，旁边的管理面地址（NetBird 管理服务器的地址）留空，只有自建的 NetBird 才填写它。再按 **加入**。
+1. 把 key 粘贴到 setup key 输入框。如果你使用 netbird.io，旁边的管理面地址（NetBird 管理服务器的地址）留空，只有自建的 NetBird 才填写它。再按 **加入**。
 
    ![Setup key 输入框标红](/guide/zh/access_netbird_03_steps.webp "粘贴 key")
    ![key 已填写，加入按钮标红](/guide/zh/access_netbird_04_join.webp "按 加入")
@@ -69,12 +71,12 @@ NetBird 是把你的设备组成一张虚拟网的软件。中枢和设备加入
 
 你不需要在客户端上填写 key。
 
-打开客户端的 **中枢** 页，中枢那一行下面显示 **虚拟网 NetBird · 未连接**。按这一行的 **配置**，在 **虚拟网** 下打开 **连接**，再按 **保存**。在 Android 上第一次连接时，系统会弹出 **网络连接请求**，按 **确定**。虚拟网状态显示 **已连接** 和地址，就说明连接成功。然后关闭 Wi-Fi，用移动网络再试一次，中枢那一行会显示 **已连接 · NetBird**。
+打开客户端的 **中枢** 页，中枢那一行下面显示 **虚拟网 NetBird · 未使用**。按这一行的 **配置**，在 **虚拟网** 下打开 **使用**，再按 **保存**。在 Android 上第一次连接时，系统会弹出 **网络连接请求**，按 **确定**。虚拟网这一行显示 **已连接** 和地址，就说明连接成功。然后关闭 Wi-Fi，用移动网络再试一次，中枢那一行会显示 **已连接 · NetBird**。
 
-![中枢那一行下面显示 NetBird 未连接，连接按钮标红](/guide/zh/access_netbird_08_client_connect.webp "按 连接")
-![这一行显示 NetBird 已连接和地址](/guide/zh/access_netbird_09_client_connected.webp "显示 已连接")
+![配置弹窗，虚拟网下的使用开关标红](/guide/zh/access_netbird_08_client_connect.webp "打开 使用")
+![中枢那一行显示已连接 · NetBird，下面显示虚拟网 NetBird 已连接和地址](/guide/zh/access_netbird_09_client_connected.webp "显示 已连接")
 
-如果客户端要换用 EasyTier，先在 **配置** 里关闭 **连接** 并保存，等虚拟网状态显示 **未连接** 后再选择。
+如果客户端要换用 EasyTier 或 Tailscale，先在 **配置** 里关闭 **使用** 并保存。等虚拟网这一行显示 **未使用** 后，再在 **使用** 旁边选择。
 
 ## 后续维护
 
@@ -86,7 +88,7 @@ NetBird 是把你的设备组成一张虚拟网的软件。中枢和设备加入
 
 ![局域网路由一栏](/guide/zh/access_netbird_05_routes.webp)
 
-如果你要更换 key，在 **Setup key** 一行按 **替换**。如果你要删除已保存的 key，按 **忘掉**。按 **忘掉** 后、保存新 key 前，客户端无法加入虚拟网。
+如果你要更换 key，在 **Setup key** 一行按 **替换**，粘贴新 key 后按 **保存**。如果你要删除已保存的 key，按 **忘掉**，再在弹窗里按 **忘掉**。删除以后、保存新 key 之前，客户端无法加入虚拟网。
 
 如果你要退出，按 **离开**，再在弹窗里按 **离开**。这时只通过 NetBird 连接的设备无法连接中枢。然后到控制台的 **Peers** 删除中枢的旧记录。
 

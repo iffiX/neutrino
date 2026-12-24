@@ -209,6 +209,18 @@ Reinstalling or updating the agent failed. Run the install script on that system
 
 ## Access page
 
+The entries in this group apply to every way in.
+
+### Vault locked
+
+This is the same as the earlier `vault_locked` entry. Restore a backup on the **Settings** page.
+
+### `overlay_switch_failed`
+
+The hub could not start or stop the program of a way in. The reason follows the code. Fix the reason, then select the apply button again.
+
+## Access page: virtual networks
+
 ### `overlay_subnet_overlap`
 
 The virtual network's subnet overlaps another virtual network or this system's network. Change the EasyTier address, or change the LAN address on the **Network** page. NetBird's range is changed in its console, as [Change the range NetBird assigns](/en/access/netbird#change-the-range-netbird-assigns) describes.
@@ -221,9 +233,13 @@ A virtual network route overlaps this system's network. Change that route in the
 
 The console sent the hub a default route. The hub removed it and reaches the internet through its own uplink as before. Delete that route in the console as well.
 
-### `direct_host_invalid`
+### `overlay_not_integrated`, `overlay_not_supported`
 
-**Public address** is neither an IP address nor a host name. Correct it, then select **Apply Direct**.
+The hub's package has no build of this virtual network, or none for this system. Use another way in.
+
+### `overlay_leave_failed`
+
+After you selected **Leave**, the hub could not leave the NetBird or Tailscale network. The reason follows the code. Fix the reason, then select **Leave** again.
 
 ### `easytier_config_server_invalid`
 
@@ -232,6 +248,10 @@ The console address is wrong. Copy it again from the EasyTier console.
 ### `easytier_invalid`
 
 Manual mode has no bootstrap peer. Enter at least one.
+
+### `easytier_secret_missing`
+
+Manual mode has no network secret, as after you forget it. Fill in **Network secret**, then select **Apply EasyTier settings**.
 
 ### NetBird shows not joined
 
@@ -249,9 +269,101 @@ NetBird is not running. Turn the card off and on again, then select **Apply acce
 
 The network name or the password on the other system differs. Copy the command again and run it on that system again.
 
+### `tailscale_invalid`
+
+**Client ID** or **Tag** has the wrong form, or **Client secret** is empty. Copy the client ID and the secret again from the Tailscale console, write the tag in the form `tag:neutrino`, then select **Save OAuth client**.
+
+### `tailscale_join_failed`
+
+The hub's tailscaled could not join the tailnet. The reason follows the code. Fix the reason, then select **Save OAuth client** again.
+
+### Tailscale shows Not configured (`tailscale_not_configured`)
+
+The hub has not joined a tailnet and has no complete OAuth client saved. Fill in **Client ID**, **Client secret** and **Tag**, then select **Save OAuth client**.
+
+### OAuth client refused (`tailscale_oauth_refused`)
+
+Tailscale rejects this OAuth client. The client was deleted, or it lacks write access to `auth_keys`.
+
+1. In the Tailscale console, open **Trust credentials** and create an OAuth client with write access to `auth_keys` and your tag.
+1. On the **Client secret** row, select **Replace**, then enter the new client ID and secret.
+1. Select **Save OAuth client**. The card then shows **Connected**.
+
+### Tag not permitted (`tailscale_tag_refused`)
+
+This OAuth client cannot give the tag you entered. In the Tailscale console, name the tag in `tagOwners` of the tailnet policy and add it to the OAuth client. You can also change **Tag** to a tag the client already has. Then select **Save OAuth client**.
+
+### Control server unreachable (`tailscale_unreachable`)
+
+Tailscale's servers did not answer properly. Check the uplink and the DNS of this system, then select **Save OAuth client**.
+
 ### No connection to the hub through the virtual network
 
 **Exposure** has the virtual network turned off. On the **Network** page, turn it on, then select **Apply exposure**.
+
+## Access page: frp
+
+### `frpc_missing`
+
+The hub's package lacks frpc. Reinstall the hub on the original system.
+
+### `frps_host_invalid`
+
+**Server address** is neither an IP address nor a host name. Correct it, then select **Apply own frp server**.
+
+### Own frp server shows Not configured
+
+**Server address** is empty. Fill it in, then select **Apply own frp server**.
+
+### `frp_credential_refused`
+
+The provider rejects these sign-in details. Copy the access key again, or sign in again.
+
+### `frp_not_signed_in`, Not signed in
+
+You are not signed in to the provider, or the sign-in expired. Sign in again, as [OpenFrp](/en/access/openfrp) and [ChmlFrp](/en/access/chmlfrp) describe. For SakuraFrp, save the access key again.
+
+### `frp_tunnel_unknown`
+
+The selected tunnel is no longer in the account's list. Refresh the list and select a listed tunnel.
+
+### `frp_vendor_unreachable`
+
+The hub got no usable reply from the provider. Check the hub's uplink and DNS, then try again.
+
+### `frp_config_unusable`
+
+The configuration the provider returned lacks this tunnel. Check it in the provider's console, then refresh.
+
+### Enabled, not connected
+
+You are signed in, and no tunnel is selected yet. Select a row, then select **Apply tunnel**.
+
+### Local port in use
+
+Another program uses the local port: 18443 for SakuraFrp, 18444 for OpenFrp, 18445 for ChmlFrp and 18446 for the own frp server. Stop that program, then turn the card off and on again.
+
+### Other red text on a card
+
+The provider's tunnel or server has a problem. Open that provider's page from [Access: choose a method](/en/access/ways_in). With the own frp server, each red text has its own cause:
+
+- **Node login failed**: the server rejects the token, or it requires a token and none is saved. On the **Token** row, select **Replace** and enter the server's `auth.token`.
+- **Tunnel refused by the node**: the server's `allowPorts` lacks **Public port**. Add the port on the server, or choose another port.
+- **Node unreachable**: the server is not running, or its firewall blocks **Server port**.
+
+## Access page: SSH relay
+
+### `relay_host_invalid`, `relay_account_invalid`
+
+**Server** or **Account** is empty, holds a space, or starts with a dash. An account also cannot hold `@`. Enter only the host name or IP address as the server, and the account in its own field.
+
+### `relay_ssh_missing`
+
+This system has no OpenSSH client. Install the OpenSSH client, then turn the SSH relay on again.
+
+### `relay_apply_failed`
+
+The hub could not apply the SSH relay's settings. The reason follows the code. Fix the reason, then select **Apply SSH relay** again.
 
 ### SSH relay shows Connecting
 
@@ -271,7 +383,7 @@ The server rejects the listen request, another program uses this port, or an old
 
 ### Public port closed
 
-The forward is running, but the public address does not respond. With the SSH relay, check `GatewayPorts` and the firewall. With frp, check with the provider.
+The forward is running, but the public address does not respond. With the SSH relay, check `GatewayPorts` and the firewall. With the own frp server, check that the server's firewall lets the public port through. With another frp service, check with the provider.
 
 ### Host key changed
 
@@ -281,45 +393,95 @@ The key the server presents has changed. Confirm that you reinstalled the server
 
 SSH cannot connect to the server. Check that the server is running and that the SSH port is correct.
 
-### Vault locked
+## Access page: Direct and DDNS
 
-This is the same as the earlier `vault_locked` entry. Restore a backup on the **Settings** page.
+### `direct_host_invalid`
 
-### `frpc_missing`
+**External address** is neither an IP address nor a host name. Correct it, then select **Apply Direct**.
 
-The hub's package lacks frpc. Reinstall the hub on the original system.
+### `direct_apply_failed`
 
-### `frp_credential_refused`
+The hub could not apply Direct's settings. The reason follows the code. Fix the reason, then select **Apply Direct** again.
 
-The provider rejects these sign-in details. Copy the access key again, or sign in again.
+### DDNS shows Not configured
 
-### `frp_not_signed_in`, Not signed in
+The credential, the domain or the subdomain is missing, or neither record type is checked. With Hurricane Electric, the field to fill in is **Hostname**. Fill them in, then select **Apply DDNS**.
 
-You are not signed in to the provider, or the sign-in expired. Sign in again, as [SakuraFrp](/en/access/sakurafrp) and [OpenFrp](/en/access/openfrp) describe.
+### `ddns_subdomain_invalid`
 
-### `frp_tunnel_unknown`
+**Subdomain** is neither `@` nor a host name. Use letters, digits and hyphens only. `@` stands for the domain itself.
 
-The selected tunnel is no longer in the account's list. Refresh the list and select a listed tunnel.
+### `ddns_hostname_invalid`
 
-### `frp_vendor_unreachable`
+**Hostname** is not a full domain name. Enter the full name of the record you made at dns.he.net, such as `home.example.com`.
 
-The hub got no usable reply from the provider. Check the hub's uplink and DNS, then try again.
+### `ddns_zone_unknown`
 
-### `frp_config_unusable`
+The saved credential cannot read this domain. Select a domain from the list. If the domain is missing there, give the credential access to it at the provider, then select **Replace** on the credential's row.
 
-The configuration the provider returned lacks this tunnel. Check it in the provider's console, then refresh.
+### `ddns_provider_unreachable`
 
-### Enabled, not connected
+The provider did not answer properly. The reason follows the code. Check the hub's uplink and DNS, then select **Apply DDNS**.
 
-You are signed in, and no tunnel is selected yet. Select a row, then select the apply button.
+### `ddns_apply_failed`
 
-### Local port in use
+The hub could not apply DDNS's settings. The reason follows the code. Fix the reason, then select **Apply DDNS** again.
 
-Another program uses the local port, which is 18443 for SakuraFrp and 18444 for OpenFrp. Stop that program, then turn the card off and on again.
+### DDNS shows Update failed
 
-### Other red text on a card
+The provider rejected the update. The card shows the provider's own words or the hub's reason. Fix the case that matches, then select **Apply DDNS**:
 
-The provider's tunnel or server has a problem. See [SakuraFrp](/en/access/sakurafrp) or [OpenFrp](/en/access/openfrp).
+- The credential is rejected, or it lacks write access to the records: add the access at the provider, then select **Replace**.
+- The name already holds a CNAME record or a URL forward, which the hub does not overwrite: choose another subdomain, or delete that record at the provider.
+- The name holds more than one record of the same type: keep only one at the provider.
+- Hurricane Electric answers `badauth`: the DDNS key is wrong, or the record lacks **Enable entry for dynamic dns**.
+- Hurricane Electric answers `abuse`: the updates came too often, and sending resumes after an hour.
+
+## Access page: Cloudflare Tunnel
+
+### `cloudflared_missing`
+
+The hub's package lacks cloudflared. Reinstall the hub on the original system.
+
+### `cloudflare_no_token`
+
+No API token is saved. Fill in **API token**, then select **Apply Cloudflare Tunnel**.
+
+### Token refused (`cloudflare_token_refused`)
+
+Cloudflare rejects this API token. Cloudflare's own words follow the code.
+
+1. In the Cloudflare dashboard, create an API token with Account / Cloudflare Tunnel / Edit, Zone / DNS / Edit and Zone / Zone / Read.
+1. On the **API token** row, select **Replace** and paste the new token.
+1. Select **Apply Cloudflare Tunnel**. The card then shows **Connected**.
+
+### `cloudflare_zone_unknown`
+
+This API token cannot read the domain you selected. Give the token Zone / Zone / Read on that domain, or select another domain from the list.
+
+### `cloudflare_subdomain_invalid`
+
+**Subdomain** holds a character Cloudflare Tunnel cannot use. Use letters, digits, hyphens and dots only.
+
+### Hostname taken (`cloudflare_hostname_taken`)
+
+The hostname already has a DNS record that the hub did not create, and the hub does not overwrite it. Choose another subdomain. If nothing uses that record any more, delete it on Cloudflare's DNS page, then select **Apply Cloudflare Tunnel**.
+
+### `cloudflare_api_failed`
+
+Cloudflare rejected the request, and its words often name the missing permission. Check the token's three permissions, then try again. When this happens as you forget the token, the hub keeps every setting, so you can select **Forget** again later.
+
+### `cloudflare_unreachable`
+
+Cloudflare did not answer. Check the hub's uplink and DNS, then try again. When this happens as you forget the token, the hub keeps every setting, so you can select **Forget** again later.
+
+### Cloudflare Tunnel shows Not configured
+
+No API token is saved, or no domain and subdomain are chosen. Fill them in, then select **Apply Cloudflare Tunnel**.
+
+### Cloudflare Tunnel shows Failed
+
+cloudflared has exited, and the card shows the last line it wrote. Fix what that line names, turn the card off and on again, then select **Apply access**.
 
 ## Network page
 
@@ -333,7 +495,7 @@ The port is outside the allowed range. Use a port in the range that the message 
 
 ### `port_already_in_use`
 
-The page shows that the port **is already in use**, because another program uses it. Change the port, or stop that program.
+The page shows that the port **is already in use**, because another program uses it. Change the port, or stop that program. Ports 18443 to 18448 belong to frp and Cloudflare Tunnel, so neither the connection port nor the panel port can use them.
 
 ### `lan_subnet_overlaps`
 
@@ -754,9 +916,9 @@ This share no longer exists. Refresh the page.
 
 ### `web_share_no_public_address`
 
-No access method that outside networks can reach is on, so the hub refuses to generate the share link. The panel shows **First turn on one way in from the internet: Direct, DDNS, SakuraFrp, OpenFrp or the SSH relay.** EasyTier, NetBird, Tailscale or Cloudflare Tunnel alone gives the same result. To fix it:
+No access method that outside networks can reach is on, so the hub generates no share link. The panel shows **First turn on one way in from the internet: Direct, DDNS, SakuraFrp, OpenFrp or the SSH relay.** NetBird, EasyTier, Tailscale or Cloudflare Tunnel alone gives the same result. To fix it:
 
-1. Turn on one of Direct, DDNS, Own frp server, SakuraFrp, OpenFrp, ChmlFrp or the SSH relay; see [Choose an access method](/en/access/ways_in).
+1. Turn on one of the own frp server, SakuraFrp, OpenFrp, ChmlFrp, the SSH relay, Direct or DDNS; see [Choose an access method](/en/access/ways_in).
 1. Generate the share link again, as [App shares](/en/share/web_share) describes.
 
 ## Client: the hub row
@@ -830,7 +992,7 @@ The link is not pasted in full. Copy the whole link from the panel.
 
 ## Client: the virtual network row
 
-After a failure, the client does not retry automatically. Fix the cause, then select **Connect**.
+After a failure, the client does not retry automatically. Fix the cause, then select **Use**.
 
 ### `overlay_join_failed`
 
@@ -842,7 +1004,7 @@ This device is already on another virtual network. Disconnect from that network 
 
 ### `overlay_no_address`
 
-No address arrived within 90 seconds. Check that this device can reach the internet, then select **Connect**.
+No address arrived within 90 seconds. Check that this device can reach the internet, then select **Use**.
 
 ### `overlay_daemon_down`, `bundle_missing`
 
@@ -858,11 +1020,32 @@ The hub no longer offers this network. Turn it on again on the **Access** page.
 
 ### `overlay_not_authorized`
 
-The permission was not allowed on the phone, or it was revoked in the system settings. Allow it in the system settings, then select **Connect**.
+The permission was not allowed on the phone, or it was revoked in the system settings. Allow it in the system settings, then select **Use**.
 
 ### Stays on Connecting… and shows that this machine is registered with the console
 
 The EasyTier console has not attached this device to a network yet. In the console, attach it to the hub's network.
+
+### `overlay_key_failed`
+
+Joining Tailscale needs a key from the hub, and the client is not connected to the hub now. Connect to the hub over the LAN or another way in, then select **Use**.
+
+### `overlay_key_refused`
+
+Tailscale rejects the key the hub gave. Select **Use** again, and the hub makes a new key.
+
+### `overlay_unknown`
+
+The hub does not run Tailscale. Turn Tailscale on on the hub's **Access** page, then select **Use**.
+
+### Codes that start with `tailscale_`
+
+The hub's OAuth client has a problem, so the client gets no key. The client shows one of these codes. Fix it on the hub, as [Access page: virtual networks](#access-page-virtual-networks) describes.
+
+- `tailscale_not_configured`
+- `tailscale_oauth_refused`
+- `tailscale_tag_refused`
+- `tailscale_unreachable`
 
 ## Client: a hub's configuration and details
 

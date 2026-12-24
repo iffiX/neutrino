@@ -167,15 +167,26 @@ export const WAYS_IN = [
   "NetBird*",
   "EasyTier*",
   "Tailscale*",
-  "直连",
-  "DDNS",
   "自己的 frp 服务器",
   "SakuraFrp",
   "OpenFrp",
   "ChmlFrp",
-  "Cloudflare Tunnel",
   "SSH 中继",
+  "直连",
+  "DDNS",
+  "Cloudflare Tunnel",
 ];
+
+export const WAYS_DRAWN = [
+  "NetBird*",
+  "EasyTier*",
+  "SSH 中继",
+  "直连",
+  "SakuraFrp",
+  "OpenFrp",
+];
+
+export const WAYS_FASTEST = "直连";
 
 export const APP_GROUPS = [
   {
@@ -389,7 +400,7 @@ export const WORDS = {
   waysTitle: "到处使用",
   waysText:
     "手机扫一次码，地铁、高铁、飞机 Wi-Fi、国外都能用电脑上的软件。11 种连接方式，智能路由自动使用最快的一条*。",
-  waysAria: "电脑和手机之间有十一种连接方式，走最快的一条",
+  waysAria: "电脑和手机之间有六种连接方式，走最快的一条",
   laptopAlt: "笔记本上的 VS Code",
   waysSeparator: "、",
   waysNote:

@@ -24,7 +24,7 @@ The **Hubs** page has one row per hub, with its connection status and connection
 
 ![Hubs page with the Panel button marked in red](/guide/en/access_desktop_01_hubs.webp)
 
-When connected, the row shows **Connected**, followed by the connection method and the round-trip time. The method is one of **LAN**, **Direct**, **DDNS**, **NetBird**, **EasyTier**, **Tailscale**, **Own frp server**, **SakuraFrp**, **OpenFrp**, **ChmlFrp**, **Cloudflare** or **SSH relay**. When not connected, the row shows the reason, such as **The hub did not answer**, **Hub key mismatch** or **Version too old**. [Troubleshooting](/en/reference/troubleshooting) lists the fixes.
+When connected, the row shows **Connected**, followed by the connection method and the round-trip time. The method is one of **LAN**, **NetBird**, **EasyTier**, **Tailscale**, **Own frp server**, **SakuraFrp**, **OpenFrp**, **ChmlFrp**, **SSH relay**, **Direct** or **Cloudflare**. A connection through a DDNS address shows **Direct**. When not connected, the row shows the reason, such as **The hub did not answer**, **Hub key mismatch** or **Version too old**. [Troubleshooting](/en/reference/troubleshooting) lists the fixes.
 
 When the network changes, for example on a new Wi-Fi, the client immediately tries every path again. It moves to a better path when one answers. After the network drops and returns, the client switches to a new connection within seconds.
 
@@ -38,19 +38,21 @@ The right side of the row has these buttons, from left to right:
 
 ### Configure
 
-A path is one way the client reaches the hub, such as LAN, Direct or SakuraFrp. At each connection, the client tries every path that is on at the same time.
+A path is one way the client reaches the hub, such as LAN, SakuraFrp or Direct. At each connection, the client tries every path that is on at the same time.
 
 1. Select **Configure** on the row. Under **Paths**, the dialog has one switch per path, with the path's address beside it. Turn off a path you do not want used, such as one billed by traffic. At least one path stays on.
 
    ![Configure dialog with a switch under Paths marked in red](/guide/en/access_desktop_16_configure.webp)
 
-1. If the hub publishes NetBird or EasyTier, the dialog also has **Virtual network**. To join it, turn on **Connect**. When the hub publishes both, pick one beside it. To join every time the client starts, also turn on **Connect at start**.
+1. If the hub publishes NetBird, EasyTier or Tailscale, the dialog also has **Virtual network**. To join it, turn on **Use**. When the hub publishes two or more, pick one beside it. To join every time the client starts, also turn on **Use at start**.
 
-1. Select **Save**. The path changes take effect immediately. If you turned on **Connect**, the virtual network line under the hub's row shows **Connecting…** and **Logging in to NetBird**. It then shows **Connected** with this computer's address on the virtual network.
+1. Select **Save**. The path changes take effect immediately. If you turned on **Use**, the virtual network line under the hub's row shows **Connecting** and **Logging in to NetBird**. It then shows **Connected** with this computer's address on the virtual network. While the virtual network is off, the line shows **Not in use**.
 
    ![Virtual network line under the hub row showing Connected](/guide/en/access_desktop_17_overlay_on.webp)
 
-If you turn off the path in use, the client moves the connection to the paths still on. Turning off any other path leaves the connection as it is. A computer joins the virtual network of one hub at a time, and **Connect at start** is on for one hub at a time.
+If you turn off the path in use, the client moves the connection to the paths still on. Turning off any other path leaves the connection as it is. A computer joins the virtual network of one hub at a time, and **Use at start** is on for one hub at a time.
+
+Another program on this computer can already be on one of the hub's virtual networks, such as a Tailscale you installed. The client then shows no line for that network. In the dialog, that network is grey and cannot be picked. The client still reaches the hub over it, and **Paths** in **Details** shows the result.
 
 ### Details
 
@@ -62,7 +64,7 @@ The page has four cards:
 
 - **Connection** shows the path, the round trip, the session's length, and its traffic up and down. A chart under them shows the round trips of the last 10 minutes. For a hub that is not connected, it shows when the hub was last connected and through which path.
 - **Today's usage** shows the traffic through the hub today, under the tabs **By feature**, **By app** and **By path**.
-- **Paths** shows each path's result and handshake time in the last connection attempt. The path the client chose shows **Handshake completed · won**, and a path that completed its handshake but was not chosen shows **Handshake completed**. The other results are **No answer in 10 s**, **Refused**, **Virtual network off** and **Switched off in Configure**.
+- **Paths** shows each path's result and handshake time in the last connection attempt. The path the client chose shows **Handshake completed · won**, and a path that completed its handshake but was not chosen shows **Handshake completed**. The other results are **No answer in 10 s**, **Refused** and **Switched off in Configure**.
 - **Performance test** measures the speed and round trips of each path in turn.
 
 ### Performance test
@@ -165,13 +167,19 @@ In the sidebar, the **SSH** page is the entry before **Settings**. It holds the 
 
 ## Settings
 
-The **Settings** page has three cards, from top to bottom: **About**, **Update** and **Settings**. **About** shows this computer's name, the client version and the bundled programs.
+The **Settings** page has four cards, from top to bottom: **About**, **Update**, **Network** and **Settings**. In **About**, **This machine** shows this computer's name and platform. **Carried** lists the client version and the programs it carries, such as NetBird, EasyTier, Tailscale and RustDesk. Each row ends in its license and a **Source** link.
 
-1. In the **Update** card, select **Check for updates**. When a newer client exists, the card shows its version, and the button becomes **Update to** with that version, such as **Update to 0.7.2**. When none exists, the card shows **This client is the newest version.**
+1. In the **Update** card, select **Check for updates**. When a newer client exists, the card shows its version, and the button becomes **Update to** with that version, such as **Update to 0.7.5**. When none exists, the card shows **This client is the newest version.**
 
    ![Update card of the Settings page with Check for updates marked in red](/guide/en/access_desktop_22_update.webp)
 
-1. Select **Update to 0.7.2**. The client downloads the new version, checks it, and hands it to the system's installer, which asks for administrator consent: polkit's password prompt on Linux, User Account Control on Windows, and the Installer's password prompt on macOS. After the install, the client opens again with every hub you joined.
+1. Select **Update to 0.7.5**. The client downloads the new version, checks it, and hands it to the system's installer, which asks for administrator consent: polkit's password prompt on Linux, User Account Control on Windows, and the Installer's password prompt on macOS. After the install, the client opens again with every hub you joined.
+
+The **Network** card holds one switch, **Accept subnet routes from virtual networks**. It is on by default and takes effect as you press it, with no **Save**. While it is on, the client takes the subnet routes that the hub and other network members offer. You then reach the other devices on the hub's LAN.
+
+The client never takes a default route, so this computer's other traffic uses its own network. The client skips a route that overlaps a network this computer is on, and takes it after the computer leaves that network. On Windows and macOS, a Tailscale route can overlap a network this computer is on. While it does, the client takes none of Tailscale's subnet routes.
+
+![Network card of the Settings page with Accept subnet routes from virtual networks marked in red](/guide/en/access_desktop_23_routes.webp)
 
 In the **Settings** card, change **Language** and **Theme** (**System**, **Dark** or **Light**), then select **Save**.
 

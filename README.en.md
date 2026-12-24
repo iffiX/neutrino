@@ -39,7 +39,7 @@ Editors, remote desktop, terminals and files come too. Installs on Windows, macO
 Neutrino Hub is a panel for deploying AI-era apps across the major operating systems, plus secure routing for reaching them from outside, built for programmers and students.
 
 - **Panel**: installs on the Windows, macOS or Linux computer you already own. One click installs an app, and one panel holds everything.
-- **Outside access routing**: scan a code once and your phone opens those apps from anywhere. Six ways connect the two, encrypted all the way between the device and the hub.
+- **Outside access routing**: scan a code once and your phone opens those apps from anywhere. Eleven ways connect the two, encrypted all the way between the device and the hub.
 
 **Deploy it on your own computer. You need no domain and no extra server.**
 
@@ -72,13 +72,13 @@ Apps missing from the list work too: declare a service yourself or run it in a c
 
 ## Use it anywhere
 
-Scan a code once with your phone, then open your computer's apps from the subway, a train, in-flight Wi-Fi or another country. Six ways connect the two, and smart routing takes the fastest\*.
+Scan a code once with your phone, then open your computer's apps from the subway, a train, in-flight Wi-Fi or another country. Eleven ways connect the two, and smart routing takes the fastest\*.
 
 <img src="images/web/readme_ways.webp" width="100%" alt="Six ways between a laptop and the phone in the mascot's paw, with the fastest one lit" />
 
 The client runs on Windows, macOS, Linux, Android and iOS, with apps, the desktop, terminals, files and SSH already set up.
 
-\* You pick NetBird and EasyTier by hand; the rest are automatic. iOS leaves those two out, and you need a US App Store account to install their own apps.
+\* You pick NetBird, EasyTier or Tailscale by hand; the rest are automatic. iOS leaves those three out, and you need a US App Store account to install their own apps.
 
 ## Share with a link
 
@@ -113,7 +113,7 @@ Select **Share** on any web app to get a link. A friend opens it in a browser wi
 | App sharing | ✅ One link | ❌ No | ❌ Needs a domain | ❌ Files only |
 | Encrypted transport | ✅ Yes | ❌ DIY | ❌ Needs a domain | ✅ Yes |
 | Fingerprint on a scan | ✅ None | ❌ Yes | ❌ Yes | ❌ Yes |
-| Ways to connect | ✅ 6 | ❌ Open a port | ❌ Open a port | ❌ 3 |
+| Ways to connect | ✅ 11 | ❌ Open a port | ❌ Open a port | ❌ 3 |
 | Global access | ✅ Free | ❌ Open a port | ❌ Open a port | ❌ $19.8/month |
 | Paid tier | ✅ None | ❌ Yes | ❌ Yes | ❌ Yes |
 
@@ -232,7 +232,7 @@ Use the [China edition](https://cnb.cool/iffi-X/neutrino/-/releases). Each app h
 <details>
 <summary><b>How is it different from 1Panel or aaPanel</b></summary>
 
-They manage websites and databases on Linux servers. Neutrino Hub manages the work tools on your own Windows, macOS or Linux computers, and has six ways to reach them from outside.
+They manage websites and databases on Linux servers. Neutrino Hub manages the work tools on your own Windows, macOS or Linux computers, and has eleven ways to reach them from outside.
 
 </details>
 
@@ -258,7 +258,9 @@ Neutrino Hub ships with:
 - [cpa-usage-keeper](https://github.com/Willxup/cpa-usage-keeper): the gateway's usage records
 - [NetBird](https://github.com/netbirdio/netbird): a virtual network with a management plane
 - [EasyTier](https://github.com/EasyTier/EasyTier): a decentralised virtual network
-- [frp](https://github.com/fatedier/frp): the client for SakuraFrp and OpenFrp
+- [Tailscale](https://github.com/tailscale/tailscale): a virtual network with a coordination server
+- [frp](https://github.com/fatedier/frp): the client for your own frp server, SakuraFrp, OpenFrp and ChmlFrp
+- [cloudflared](https://github.com/cloudflare/cloudflared): the client for Cloudflare Tunnel
 - [cc-switch](https://github.com/farion1231/cc-switch): switches the configuration of Claude Code, Codex, Gemini CLI and the other coding agents
 - [RustDesk](https://github.com/rustdesk/rustdesk): the remote desktop host and viewer
 - [dnsmasq](https://thekelleys.org.uk/dnsmasq/doc.html): DHCP and DNS on the local network

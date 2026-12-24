@@ -46,7 +46,7 @@ App 不在 App Store，也不在 TestFlight。你要下载 `.ipa` 文件，用�
 
 ## 连接中枢
 
-App 会同时尝试连接中枢的每个地址，从最先连上的几个里选用排在前面的一个，顺序见[外部访问：选择一种方式](/access/ways_in#同时开启多种方式)。使用 EasyTier、NetBird、Tailscale 以外的方式时，你不用安装其他软件。
+App 会同时尝试连接中枢的每个地址，从最先连上的几个里选用排在前面的一个，顺序见[外部访问：选择一种方式](/access/ways_in#同时开启多种方式)。使用 NetBird、EasyTier、Tailscale 以外的方式时，你不用安装其他软件。
 
 **中枢** 页每台中枢一行，从左到右有下面这些按钮。
 
@@ -57,7 +57,7 @@ App 会同时尝试连接中枢的每个地址，从最先连上的几个里选�
 
 ![iPhone 的中枢页，一行中枢和它的按钮](/guide/zh/access_ios_11_hub_row.webp)
 
-使用虚拟网时步骤不同，App 里没有虚拟网这一行。你要在手机上安装 NetBird 或 EasyTier 自己的 App，并加入同一个虚拟网。如果国区没有这些 App，你可以使用美区账号。NetBird 或 EasyTier 连接或断开时，App 会重新尝试连接。
+使用虚拟网时步骤不同，App 里没有虚拟网这一行。你要在手机上安装 NetBird、EasyTier 或 Tailscale 自己的 App，并加入同一个虚拟网。如果国区没有这些 App，你可以使用美区账号。NetBird、EasyTier 或 Tailscale 连接或断开时，App 会重新尝试连接。
 
 ## 应用
 

@@ -16,7 +16,7 @@ NetBird is a virtual network service: the hub and your devices join one NetBird 
 
 Before you start, [join the device to the hub](/en/access/join) and turn on its **Virtual network** permission, as [Clients](/en/hub/clients) describes. The following steps also use a netbird.io account and a setup key.
 
-With only NetBird on, the hub refuses to generate [App share](/en/share/web_share) links. To share an app, also turn on [SakuraFrp](/en/access/sakurafrp). A device uses one of NetBird and EasyTier at a time. On an iPhone, install NetBird's own app, as [iOS app](/en/access/ios) describes.
+With only NetBird on, the hub refuses to generate [App share](/en/share/web_share) links. To share an app, also turn on [SakuraFrp](/en/access/sakurafrp). A device uses one of NetBird, EasyTier and [Tailscale](/en/access/tailscale) at a time. On an iPhone, install NetBird's own app, as [iOS app](/en/access/ios) describes.
 
 ## Create a setup key
 
@@ -40,12 +40,14 @@ The hub and every client share one setup key, so the key must be reusable with n
 
 ## Join the hub to the virtual network
 
-1. In the panel's left sidebar, select **Access**, turn on the **NetBird** card's switch, then select **Apply access**. The **Settings** section appears. **Open console** beside its title also opens the NetBird website.
+1. In the panel's left sidebar, select **Access**. If the page has no **NetBird** card, select **Add access**, tick **NetBird**, then select **Close**, as [Choose an access method](/en/access/ways_in#turn-on-an-access-method) describes.
+
+1. Turn on the **NetBird** card's **Enable** switch, then select **Apply access**. The **Settings** section appears. **Open console** beside the **NetBird** heading also opens the NetBird website.
 
    ![NetBird switch on, Apply access button marked in red](/guide/en/access_netbird_01_switch.webp "Select Apply access")
    ![NetBird settings with Open console marked in red](/guide/en/access_netbird_02_console.webp "This also opens the NetBird website")
 
-1. Paste the key into **Setup key**. With netbird.io, leave the management URL box beside it empty; it holds the NetBird management server address and is only for a self-hosted NetBird. Then select **Join**.
+1. Paste the key into the setup key box. With netbird.io, leave the management URL box beside it empty; it holds the NetBird management server address and is only for a self-hosted NetBird. Then select **Join**.
 
    ![Setup key box marked in red](/guide/en/access_netbird_03_steps.webp "Paste the key")
    ![Key filled in, Join button marked in red](/guide/en/access_netbird_04_join.webp "Select Join")
@@ -69,12 +71,12 @@ Each status means:
 
 The client receives the setup key from the hub, so you enter no key on the client.
 
-Open the client's **Hubs** page; the virtual network line under the hub row shows NetBird as **Not connected**. Select **Configure** on the row, turn on **Connect** under **Virtual network**, then select **Save**. On Android, the system shows a connection request dialog at the first connection; select **OK**. The connection works when the line shows **Connected** and an address. Then turn off Wi-Fi and try again over mobile data, and the hub row shows **Connected · NetBird**.
+Open the client's **Hubs** page; the line under the hub row shows **Virtual network NetBird · Not in use**. Select **Configure** on the row, turn on **Use** under **Virtual network**, then select **Save**. On Android, the system shows a connection request dialog at the first connection; select **OK**. The connection works when the virtual network line shows **Connected** and an address. Then turn off Wi-Fi and try again over mobile data, and the hub row shows **Connected · NetBird**.
 
-![NetBird not connected under the hub row, Connect button marked in red](/guide/en/access_netbird_08_client_connect.webp "Select Connect")
-![The row shows NetBird connected and an address](/guide/en/access_netbird_09_client_connected.webp "Connected appears")
+![Configure dialog with the Use switch under Virtual network marked in red](/guide/en/access_netbird_08_client_connect.webp "Turn on Use")
+![The hub row shows Connected · NetBird, and the line under it shows NetBird connected with an address](/guide/en/access_netbird_09_client_connected.webp "Connected appears")
 
-To switch the client to EasyTier, turn off **Connect** in **Configure** and save, then pick EasyTier after the line shows **Not connected**.
+To switch the client to EasyTier or Tailscale, turn off **Use** in **Configure** and save. After the virtual network line shows **Not in use**, pick the other network beside **Use**.
 
 ## Maintenance
 
@@ -86,7 +88,7 @@ The virtual network's switch under **Exposure** on the **Network** page is on by
 
 ![LAN routes section](/guide/en/access_netbird_05_routes.webp)
 
-To change the key, select **Replace** in the **Setup key** row. To delete the saved key, select **Forget**. Between **Forget** and saving a new key, clients cannot join the virtual network.
+To change the key, select **Replace** in the **Setup key** row, paste the new key, then select **Save**. To delete the saved key, select **Forget**, then select **Forget** in the dialog. Until you save a new key, clients cannot join the virtual network.
 
 To leave, select **Leave**, then select **Leave** in the dialog. Devices that connect only through NetBird then lose their connection to the hub. Afterwards, delete the hub's old entry under **Peers** in the console.
 

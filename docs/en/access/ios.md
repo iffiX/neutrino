@@ -46,7 +46,7 @@ A signature from a free Apple ID expires after 7 days, and a phone holds at most
 
 ## Connect to the hub
 
-The app tries every hub address at the same time. Among the first that connect, it uses the one ranked highest, in the order [Choose an access method](/en/access/ways_in#turn-on-several-methods) gives. Every method other than EasyTier, NetBird and Tailscale works with the app alone.
+The app tries every hub address at the same time. Among the first that connect, it uses the one ranked highest, in the order [Choose an access method](/en/access/ways_in#turn-on-several-methods) gives. Every method other than NetBird, EasyTier and Tailscale works with the app alone.
 
 On the **Hubs** page, each hub's row has these buttons, from left to right:
 
@@ -57,7 +57,7 @@ On the **Hubs** page, each hub's row has these buttons, from left to right:
 
 ![iPhone Hubs page with one hub row and its buttons](/guide/en/access_ios_11_hub_row.webp)
 
-A virtual network takes different steps, because the app has no virtual network row. Install the NetBird or EasyTier app on the phone and join the same virtual network. If the App Store in mainland China lacks these apps, you can use an Apple ID from the United States store. When NetBird or EasyTier connects or disconnects, the app tries to connect again.
+A virtual network takes different steps, because the app has no virtual network row. Install the NetBird, EasyTier or Tailscale app on the phone and join the same virtual network. If the App Store in mainland China lacks these apps, you can use an Apple ID from the United States store. When NetBird, EasyTier or Tailscale connects or disconnects, the app tries to connect again.
 
 ## Apps
 

@@ -153,13 +153,38 @@ export const sidebar: DefaultTheme.SidebarItem[] = [
         text: "外部访问：选择一种方式",
         link: "/access/ways_in",
         items: [
-          { text: "直连", link: "/access/direct" },
-          { text: "SSH 中继", link: "/access/vps" },
-          { text: "EasyTier", link: "/access/easytier" },
-          { text: "NetBird", link: "/access/netbird" },
-          { text: "SakuraFrp", link: "/access/sakurafrp" },
-          { text: "OpenFrp", link: "/access/openfrp" },
-          { text: "ChmlFrp", link: "/access/chmlfrp" },
+          {
+            text: "虚拟网",
+            items: [
+              { text: "NetBird", link: "/access/netbird" },
+              { text: "EasyTier", link: "/access/easytier" },
+              { text: "Tailscale", link: "/access/tailscale" },
+            ],
+          },
+          {
+            text: "frp",
+            items: [
+              { text: "自己的 frp 服务器", link: "/access/frps" },
+              { text: "SakuraFrp", link: "/access/sakurafrp" },
+              { text: "OpenFrp", link: "/access/openfrp" },
+              { text: "ChmlFrp", link: "/access/chmlfrp" },
+            ],
+          },
+          {
+            text: "SSH",
+            items: [{ text: "SSH 中继", link: "/access/vps" }],
+          },
+          {
+            text: "直连",
+            items: [
+              { text: "直连", link: "/access/direct" },
+              { text: "DDNS", link: "/access/ddns" },
+            ],
+          },
+          {
+            text: "Cloudflare",
+            items: [{ text: "Cloudflare Tunnel", link: "/access/cloudflare" }],
+          },
         ],
       },
       {
@@ -247,6 +272,8 @@ const ENGLISH: Record<string, string> = {
   "外部访问：选择一种方式": "Access from outside: choose a method",
   直连: "Direct",
   "SSH 中继": "SSH relay",
+  虚拟网: "Virtual networks",
+  "自己的 frp 服务器": "Own frp server",
   客户端高级功能: "Advanced client features",
   终端命令: "Terminal commands",
   "SSH 连接": "SSH connections",

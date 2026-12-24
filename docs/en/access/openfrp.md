@@ -22,7 +22,9 @@ OpenFrp is a tunnel service run by a third party: the hub runs frpc against an O
 
 ## Sign in from the panel
 
-1. In the panel's left sidebar, select **Access**, turn on the **OpenFrp** card's switch, then select **Apply access**. The **Status** section appears and shows **Not signed in**.
+1. In the panel's left sidebar, select **Access**. If the page has no **OpenFrp** card, select **Add access**, tick **OpenFrp**, then select **Close**, as [Choose an access method](/en/access/ways_in#turn-on-an-access-method) describes.
+
+1. Turn on the **OpenFrp** card's **Enable** switch, then select **Apply access**. The **Status** section appears and shows **Not signed in**.
 
    ![Status section showing Not signed in](/guide/en/access_openfrp_01_status.webp)
 
@@ -34,7 +36,7 @@ OpenFrp is a tunnel service run by a third party: the hub runs frpc against an O
 
 1. After a successful login, **Log in** changes to **Log out**, and the status changes to **Enabled, not connected**.
 
-   ![Account section with the Log out button marked in red](/guide/zh/access_openfrp_04_signed_in.webp)
+   ![Account section with the Log out button marked in red](/guide/en/access_openfrp_04_signed_in.webp)
 
 A login lasts at most 30 days. After it expires, the panel shows **The login has expired. The tunnel keeps running; log in again to pick another.**
 
@@ -58,11 +60,11 @@ A login lasts at most 30 days. After it expires, the panel shows **The login has
 
 1. Back in the panel, select **Refresh** in the **Tunnels** section. The list shows only usable tunnels, and each row shows the tunnel name, the node, **Region** and **Latency**.
 
-   ![Tunnels section in the panel with the neutrino row marked in red](/guide/zh/access_openfrp_20_tunnels.webp)
+   ![Tunnels section in the panel with the neutrino row marked in red](/guide/en/access_openfrp_20_tunnels.webp)
 
 1. Select the tunnel, then select **Apply tunnel**.
 
-   ![neutrino selected, Apply tunnel button marked in red](/guide/zh/access_openfrp_21_apply.webp)
+   ![neutrino selected, Apply tunnel button marked in red](/guide/en/access_openfrp_21_apply.webp)
 
 1. Wait for the status to show **Connected**; the result appears within a minute.
 
@@ -95,4 +97,4 @@ Joined devices pick up this address automatically, so you do not join them again
 - **Changing the tunnel or turning off the card:** clients connected through this tunnel disconnect. If another access method is on, the clients reconnect automatically.
 - **Changing the connection port:** after you change it on the **Network** page, change the local port in the OpenFrp console, then select **Refresh** and **Apply tunnel**.
 - **Pausing:** turn off the card's **Enable** switch. The hub keeps the account and the tunnel.
-- **Stopping use of this account:** select **Log out**.
+- **Stopping use of this account:** select **Log out**, then select **Log out** in the dialog.

@@ -209,6 +209,18 @@ Firefox 有自己的证书列表，所以你要按 **安装证书** 里 Firefox 
 
 ## 外部访问页
 
+这一组是每种外部访问都会遇到的条目。
+
+### **保险库已锁定**
+
+这和上面的 `vault_locked` 相同，到 **设置** 页恢复一份备份。
+
+### `overlay_switch_failed`
+
+中枢没能启动或停止外部访问的程序，后面显示原因。按原因处理后，再按一次应用按钮。
+
+## 外部访问页：虚拟网
+
 ### `overlay_subnet_overlap`
 
 虚拟网的网段和另一个虚拟网重叠，或者和这个系统的网络重叠。修改 EasyTier 的地址，或者到 **网络** 页修改局域网地址。NetBird 的网段在它的控制台里修改，见[修改 NetBird 分配的网段](/access/netbird#修改-netbird-分配的网段)。
@@ -221,9 +233,13 @@ Firefox 有自己的证书列表，所以你要按 **安装证书** 里 Firefox 
 
 控制台向中枢下发了一条默认路由，中枢已经删除它，始终从自己的上行网络访问互联网。你也要到控制台删除这条路由。
 
-### `direct_host_invalid`
+### `overlay_not_integrated`、`overlay_not_supported`
 
-**公网地址** 既不是 IP 地址，也不是主机名。改正后按 **应用直连**。
+这个中枢的安装包里没有这种虚拟网，或者没有适合这个系统的版本。改用另一种外部访问。
+
+### `overlay_leave_failed`
+
+按 **离开** 时，中枢没能退出 NetBird 或 Tailscale 的网络，后面显示原因。按原因处理后，再按一次 **离开**。
 
 ### `easytier_config_server_invalid`
 
@@ -232,6 +248,10 @@ Firefox 有自己的证书列表，所以你要按 **安装证书** 里 Firefox 
 ### `easytier_invalid`
 
 手动模式下没有填写引导节点，至少要填写一个。
+
+### `easytier_secret_missing`
+
+手动模式下没有网络密码，忘掉密码后会出现这种情况。填写 **网络密码**，再按 **应用 EasyTier 设置**。
 
 ### NetBird 显示 **未加入**
 
@@ -249,9 +269,101 @@ NetBird 没有运行。关闭卡片再打开，然后按 **应用外部访问**�
 
 另一个系统的网络名或者密码不一致。重新复制命令，到那个系统上再运行一次。
 
+### `tailscale_invalid`
+
+**客户端 ID** 或 **标签** 的格式不对，或者还没有填写 **客户端密钥**。从 Tailscale 控制台重新复制客户端 ID 和密钥，标签写成 `tag:neutrino` 这样的形式，再按 **保存 OAuth 客户端**。
+
+### `tailscale_join_failed`
+
+中枢的 tailscaled 没能加入 tailnet，后面显示原因。按原因处理后，再按 **保存 OAuth 客户端**。
+
+### Tailscale 显示 **未配置**（`tailscale_not_configured`）
+
+中枢还没有加入 tailnet，也没有保存完整的 OAuth 客户端。填写 **客户端 ID**、**客户端密钥** 和 **标签**，再按 **保存 OAuth 客户端**。
+
+### **OAuth 客户端被拒**（`tailscale_oauth_refused`）
+
+Tailscale 不接受这个 OAuth 客户端。它可能已经删除，或者没有写入 `auth_keys` 的权限。
+
+1. 打开 Tailscale 控制台的 **Trust credentials**，新建一个 OAuth 客户端，勾选 `auth_keys` 的写入权限和你的标签。
+1. 在 **客户端密钥** 一行按 **替换**，填写新的客户端 ID 和密钥。
+1. 按 **保存 OAuth 客户端**，卡片显示 **已连上** 就恢复了。
+
+### **标签不被允许**（`tailscale_tag_refused`）
+
+这个 OAuth 客户端不能分配你填写的标签。到 Tailscale 控制台，在 tailnet 策略的 `tagOwners` 里写上这个标签，并把它加到 OAuth 客户端上，或者把 **标签** 改成客户端已有的标签。再按 **保存 OAuth 客户端**。
+
+### **连不上控制服务器**（`tailscale_unreachable`）
+
+Tailscale 的服务器没有正常回答。检查这个系统的上行网络和 DNS，再按 **保存 OAuth 客户端**。
+
 ### 无法通过虚拟网连接中枢
 
 **开放范围** 里没有打开虚拟网。到 **网络** 页打开它，再按 **应用开放范围**。
+
+## 外部访问页：frp
+
+### `frpc_missing`
+
+中枢的安装包缺少 frpc。在原来的系统上重新安装中枢。
+
+### `frps_host_invalid`
+
+**服务器地址** 既不是 IP 地址，也不是主机名。改正后按 **应用自己的 frp 服务器**。
+
+### 自己的 frp 服务器显示 **未配置**
+
+还没有填写 **服务器地址**。填写后按 **应用自己的 frp 服务器**。
+
+### `frp_credential_refused`
+
+服务商不接受这个登录信息。重新复制访问密钥，或者重新登录。
+
+### `frp_not_signed_in`、**未登录**
+
+你还没有登录服务商，或者登录已过期。重新登录，见 [OpenFrp](/access/openfrp) 和 [ChmlFrp](/access/chmlfrp)。SakuraFrp 要重新保存访问密钥。
+
+### `frp_tunnel_unknown`
+
+选中的隧道已经不在账户的列表里。刷新列表，选择一条列出的隧道。
+
+### `frp_vendor_unreachable`
+
+中枢没有从服务商获取到可用的回复。检查中枢的上行网络和 DNS，再试一次。
+
+### `frp_config_unusable`
+
+服务商返回的配置里没有这条隧道。到服务商的控制台查询，再刷新。
+
+### **已启用，未连接**
+
+你已经登录，但还没有选择隧道。选择一行，再按 **应用隧道**。
+
+### **本机端口已有程序在用**
+
+其他程序占用了本机端口。SakuraFrp 使用 18443，OpenFrp 使用 18444，ChmlFrp 使用 18445，自己的 frp 服务器使用 18446。停止那个程序，关闭卡片再打开。
+
+### 卡片上的其他红字
+
+服务商的隧道或者服务器出现问题，见[外部访问：选择一种方式](/access/ways_in)里这个服务商的页面。使用自己的 frp 服务器时，按下面的红字处理。
+
+- **节点登录失败**：服务器不接受这个令牌，或者要求令牌而你没有填写。在 **令牌** 一行按 **替换**，填写服务器的 `auth.token`。
+- **节点拒绝了隧道**：服务器的 `allowPorts` 不包含 **对外端口**。在服务器上加上这个端口，或者换一个端口。
+- **连不上节点**：服务器没有运行，或者防火墙挡住了 **服务器端口**。
+
+## 外部访问页：SSH 中继
+
+### `relay_host_invalid`、`relay_account_invalid`
+
+**服务器** 或 **账户** 为空，含有空格，或者以短横线开头，账户里还不能有 `@`。服务器只填写主机名或 IP 地址，账户单独填写。
+
+### `relay_ssh_missing`
+
+这个系统没有 OpenSSH 客户端。安装 OpenSSH 客户端，再打开 SSH 中继。
+
+### `relay_apply_failed`
+
+中枢没能应用 SSH 中继的设置，后面显示原因。按原因处理后，再按 **应用 SSH 中继**。
 
 ### SSH 中继显示 **连接中**
 
@@ -271,7 +383,7 @@ NetBird 没有运行。关闭卡片再打开，然后按 **应用外部访问**�
 
 ### **对外端口不通**
 
-转发在运行，但公网地址没有响应。使用 SSH 中继时，检查 `GatewayPorts` 和防火墙。使用 frp 时，到服务商那里查询。
+转发在运行，但公网地址没有响应。使用 SSH 中继时，检查 `GatewayPorts` 和防火墙。使用自己的 frp 服务器时，检查服务器的防火墙是否放行对外端口。使用其他 frp 服务时，到服务商那里查询。
 
 ### **主机密钥已变**
 
@@ -281,45 +393,95 @@ NetBird 没有运行。关闭卡片再打开，然后按 **应用外部访问**�
 
 SSH 无法连接服务器。检查服务器是否正在运行，SSH 端口是否填写正确。
 
-### **保险库已锁定**
+## 外部访问页：直连和 DDNS
 
-这和上面的 `vault_locked` 相同，到 **设置** 页恢复一份备份。
+### `direct_host_invalid`
 
-### `frpc_missing`
+**对外地址** 既不是 IP 地址，也不是主机名。改正后按 **应用直连**。
 
-中枢的安装包缺少 frpc。在原来的系统上重新安装中枢。
+### `direct_apply_failed`
 
-### `frp_credential_refused`
+中枢没能应用直连的设置，后面显示原因。按原因处理后，再按 **应用直连**。
 
-服务商不接受这个登录信息。重新复制访问密钥，或者重新登录。
+### DDNS 显示 **未配置**
 
-### `frp_not_signed_in`、**未登录**
+凭据、域名、子域名还没有填写完整，或者两种记录都没有勾选。Hurricane Electric 要填写的是 **主机名**。填写后按 **应用 DDNS**。
 
-你还没有登录服务商，或者登录已过期。重新登录，见 [SakuraFrp](/access/sakurafrp) 和 [OpenFrp](/access/openfrp)。
+### `ddns_subdomain_invalid`
 
-### `frp_tunnel_unknown`
+**子域名** 既不是 `@`，也不是主机名。只用字母、数字和短横线，`@` 表示域名本身。
 
-选中的隧道已经不在账户的列表里。刷新列表，选择一条列出的隧道。
+### `ddns_hostname_invalid`
 
-### `frp_vendor_unreachable`
+**主机名** 不是完整的域名。填写你在 dns.he.net 建立记录的完整名字，比如 `home.example.com`。
 
-中枢没有从服务商获取到可用的回复。检查中枢的上行网络和 DNS，再试一次。
+### `ddns_zone_unknown`
 
-### `frp_config_unusable`
+保存的凭据读不到这个域名。从列表里选择一个域名。如果列表里没有它，先到服务商那里给凭据加上这个域名的权限，再在凭据一行按 **替换**。
 
-服务商返回的配置里没有这条隧道。到服务商的控制台查询，再刷新。
+### `ddns_provider_unreachable`
 
-### **已启用，未连接**
+服务商没有正常回答，后面显示原因。检查中枢的上行网络和 DNS，再按 **应用 DDNS**。
 
-你已经登录，但还没有选择隧道。选择一行，再按应用按钮。
+### `ddns_apply_failed`
 
-### **本机端口已有程序在用**
+中枢没能应用 DDNS 的设置，后面显示原因。按原因处理后，再按 **应用 DDNS**。
 
-其他程序占用了本机端口，SakuraFrp 使用 18443，OpenFrp 使用 18444。停止那个程序，关闭卡片再打开。
+### DDNS 显示 **更新失败**
 
-### 卡片上的其他红字
+服务商拒绝了这次更新，卡片上显示服务商的原话或者中枢的原因。按下面的情况处理后，再按 **应用 DDNS**。
 
-服务商的隧道或者服务器出现问题。查看 [SakuraFrp](/access/sakurafrp) 或者 [OpenFrp](/access/openfrp)。
+- 服务商拒绝凭据，或者凭据没有写入解析记录的权限：到服务商那里给凭据加上权限，再按 **替换**。
+- 这个名字上已有 CNAME 记录或者 URL 转发：中枢不覆盖它。换一个子域名，或者到服务商那里删除它。
+- 这个名字上有不止一条同类型的记录：到服务商那里只留一条。
+- Hurricane Electric 显示 `badauth`：DDNS 密钥不对，或者这条记录没有勾选 **Enable entry for dynamic dns**。
+- Hurricane Electric 显示 `abuse`：更新太频繁，一小时后自动恢复。
+
+## 外部访问页：Cloudflare Tunnel
+
+### `cloudflared_missing`
+
+中枢的安装包缺少 cloudflared。在原来的系统上重新安装中枢。
+
+### `cloudflare_no_token`
+
+还没有保存 API 令牌。填写 **API 令牌**，再按 **应用 Cloudflare Tunnel**。
+
+### **令牌被拒绝**（`cloudflare_token_refused`）
+
+Cloudflare 不接受这个 API 令牌，后面显示 Cloudflare 的原话。
+
+1. 在 Cloudflare 控制台新建一个 API 令牌，给它 Account / Cloudflare Tunnel / Edit、Zone / DNS / Edit、Zone / Zone / Read 三项权限。
+1. 在 **API 令牌** 一行按 **替换**，粘贴新令牌。
+1. 按 **应用 Cloudflare Tunnel**，卡片显示 **已连上** 就恢复了。
+
+### `cloudflare_zone_unknown`
+
+这个 API 令牌读不到你选的域名。给令牌加上这个域名的 Zone / Zone / Read 权限，或者从列表里选择另一个域名。
+
+### `cloudflare_subdomain_invalid`
+
+**子域名** 里有不能用的字符。只用字母、数字、短横线和点。
+
+### **主机名已被占用**（`cloudflare_hostname_taken`）
+
+这个主机名上已有一条 DNS 记录，不是中枢建立的，中枢不覆盖它。换一个子域名。如果那条记录已经不用，到 Cloudflare 的 DNS 页面删除它，再按 **应用 Cloudflare Tunnel**。
+
+### `cloudflare_api_failed`
+
+Cloudflare 拒绝了这个请求，后面显示的原话常常写出缺少的权限。核对令牌的三项权限，再试一次。忘掉令牌时遇到它，中枢保留全部设置，你可以稍后再按 **忘掉**。
+
+### `cloudflare_unreachable`
+
+Cloudflare 没有应答。检查中枢的上行网络和 DNS，再试一次。忘掉令牌时遇到它，中枢保留全部设置，你可以稍后再按 **忘掉**。
+
+### Cloudflare Tunnel 显示 **未配置**
+
+还没有保存 API 令牌，或者还没有选择域名和子域名。填写后按 **应用 Cloudflare Tunnel**。
+
+### Cloudflare Tunnel 显示 **出错**
+
+cloudflared 已经退出，卡片上显示它的最后一行输出。按这一行处理后，关闭卡片再打开，然后按 **应用外部访问**。
 
 ## 网络页
 
@@ -333,7 +495,7 @@ SSH 无法连接服务器。检查服务器是否正在运行，SSH 端口是否
 
 ### `port_already_in_use`
 
-页面显示 **已被占用**，其他程序正在使用这个端口。更换端口，或者停止那个程序。
+页面显示 **已被占用**，其他程序正在使用这个端口。更换端口，或者停止那个程序。端口 18443 到 18448 留给外部访问，连接端口和面板端口都不能用它们。
 
 ### `lan_subnet_overlaps`
 
@@ -752,9 +914,9 @@ cc-switch 无法把工具指向网关，后面显示出错的工具和原因。�
 
 ### `web_share_no_public_address`
 
-能让外部网络连接的外部访问一种都没有打开，中枢不生成分享链接。面板显示 **先打开一种公网可达的外部访问：直连、DDNS、SakuraFrp、OpenFrp 或 SSH 中继。** 只打开 EasyTier、NetBird、Tailscale 或 Cloudflare Tunnel 也是这样。
+能让外部网络连接的外部访问一种都没有打开，中枢不生成分享链接。面板显示 **先打开一种公网可达的外部访问：直连、DDNS、SakuraFrp、OpenFrp 或 SSH 中继。** 只打开 NetBird、EasyTier、Tailscale 或 Cloudflare Tunnel 也是这样。
 
-1. 打开直连、DDNS、自己的 frp 服务器、SakuraFrp、OpenFrp、ChmlFrp 或者 SSH 中继中的一种，见[外部访问：选择一种方式](/access/ways_in)。
+1. 打开自己的 frp 服务器、SakuraFrp、OpenFrp、ChmlFrp、SSH 中继、直连或者 DDNS 中的一种，见[外部访问：选择一种方式](/access/ways_in)。
 1. 重新生成分享链接，见[应用分享](/share/web_share)。
 
 ## 客户端：中枢一行
@@ -828,7 +990,7 @@ cc-switch 无法把工具指向网关，后面显示出错的工具和原因。�
 
 ## 客户端：虚拟网一行
 
-失败后客户端不会自动重试，你处理后再按 **连接**。
+失败后客户端不会自动重试，你处理后再按 **使用**。
 
 ### `overlay_join_failed`
 
@@ -840,7 +1002,7 @@ cc-switch 无法把工具指向网关，后面显示出错的工具和原因。�
 
 ### `overlay_no_address`
 
-90 秒内没有获取到地址。确认本机能访问互联网，再按 **连接**。
+90 秒内没有获取到地址。确认本机能访问互联网，再按 **使用**。
 
 ### `overlay_daemon_down`、`bundle_missing`
 
@@ -856,11 +1018,32 @@ cc-switch 无法把工具指向网关，后面显示出错的工具和原因。�
 
 ### `overlay_not_authorized`
 
-你没有在手机上选择允许，或者在系统设置里撤销了授权。到系统设置里允许，再按 **连接**。
+你没有在手机上选择允许，或者在系统设置里撤销了授权。到系统设置里允许，再按 **使用**。
 
 ### 一直显示 **连接中…**，提示本机已登记到控制台
 
 EasyTier 控制台还没有把它挂载到网络。到控制台把它挂载到中枢所在的网络。
+
+### `overlay_key_failed`
+
+加入 Tailscale 要先从中枢领取密钥，但客户端现在没有连上中枢。先通过局域网或者另一种外部访问连上中枢，再按 **使用**。
+
+### `overlay_key_refused`
+
+Tailscale 不接受中枢给的这个密钥。再按一次 **使用**，中枢会生成新的密钥。
+
+### `overlay_unknown`
+
+中枢没有运行 Tailscale。到中枢的 **外部访问** 页打开 Tailscale，再按 **使用**。
+
+### 以 `tailscale_` 开头的代码
+
+中枢的 OAuth 客户端出了问题，客户端领不到密钥。客户端显示的代码是下面四个之一，到中枢上处理，见上面的[外部访问页：虚拟网](#外部访问页-虚拟网)。
+
+- `tailscale_not_configured`
+- `tailscale_oauth_refused`
+- `tailscale_tag_refused`
+- `tailscale_unreachable`
 
 ## 客户端：中枢的配置和详情
 

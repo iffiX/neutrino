@@ -39,7 +39,7 @@
 微子·中枢是一个跨主流操作系统部署 AI 时代应用的面板，加一套安全的外部访问路由，给程序员和学生用。
 
 - **面板**：安装在你已有的 Windows、macOS 或 Linux 电脑上。应用点一下就能安装，全都在一个面板里管理。
-- **外部访问路由**：手机扫一次码，在外面也能打开这些应用。有 6 种连接方式，设备和中枢之间全程加密。
+- **外部访问路由**：手机扫一次码，在外面也能打开这些应用。有 11 种连接方式，设备和中枢之间全程加密。
 
 **部署在自己电脑上就行，不需要域名，也不需要额外的服务器。**
 
@@ -72,13 +72,13 @@ AI 工具更新快、配置多，有些默认源安装还慢。微子中枢点�
 
 ## 到处使用
 
-手机扫一次码，地铁、高铁、飞机 Wi-Fi、国外都能用电脑上的软件。6 种连接方式，智能路由自动使用最快的一条\*。
+手机扫一次码，地铁、高铁、飞机 Wi-Fi、国外都能用电脑上的软件。11 种连接方式，智能路由自动使用最快的一条\*。
 
 <img src="images/web/readme_ways_zh.webp" width="100%" alt="电脑和手机之间有六种连接方式，走最快的一条" />
 
 客户端有 Windows、macOS、Linux、Android 和 iOS 版，应用、桌面、终端、文件和 SSH 都配好了。
 
-\* NetBird 和 EasyTier 要手动选择，其余的自动。iOS 不包含这两种，你要用美区账号安装它们的 App。
+\* NetBird、EasyTier 和 Tailscale 要手动选择，其余的自动。iOS 不包含这三种，你要用美区账号安装它们的 App。
 
 ## 任意分享
 
@@ -113,7 +113,7 @@ AI 工具更新快、配置多，有些默认源安装还慢。微子中枢点�
 | 应用分享 | ✅ 一个链接 | ❌ 没有 | ❌ 要域名 | ❌ 只有文件 |
 | 传输加密 | ✅ 有 | ❌ 自己配 | ❌ 要域名 | ✅ 有 |
 | 扫描有指纹 | ✅ 没有 | ❌ 有 | ❌ 有 | ❌ 有 |
-| 连接方式 | ✅ 6 种 | ❌ 自己开端口 | ❌ 自己开端口 | ❌ 3 种 |
+| 连接方式 | ✅ 11 种 | ❌ 自己开端口 | ❌ 自己开端口 | ❌ 3 种 |
 | 全球连接 | ✅ 免费 | ❌ 自己开端口 | ❌ 自己开端口 | ❌ $19.8/月 |
 | 付费档 | ✅ 没有 | ❌ 有 | ❌ 有 | ❌ 有 |
 
@@ -232,7 +232,7 @@ API 密钥或者订阅账号在中枢上添加一次，每台电脑上的 AI 工
 <details>
 <summary><b>和 1Panel、宝塔有什么区别</b></summary>
 
-它们管理 Linux 服务器上的网站和数据库。微子·中枢管理你自己 Windows、macOS、Linux 电脑上的工作软件，还提供 6 种外部访问方式。
+它们管理 Linux 服务器上的网站和数据库。微子·中枢管理你自己 Windows、macOS、Linux 电脑上的工作软件，还提供 11 种外部访问方式。
 
 </details>
 
@@ -258,7 +258,9 @@ API 密钥或者订阅账号在中枢上添加一次，每台电脑上的 AI 工
 - [cpa-usage-keeper](https://github.com/Willxup/cpa-usage-keeper)：网关的用量记录
 - [NetBird](https://github.com/netbirdio/netbird)：带管理面的虚拟网
 - [EasyTier](https://github.com/EasyTier/EasyTier)：去中心化的虚拟网
-- [frp](https://github.com/fatedier/frp)：连 SakuraFrp 和 OpenFrp 的客户端
+- [Tailscale](https://github.com/tailscale/tailscale)：带协调服务器的虚拟网
+- [frp](https://github.com/fatedier/frp)：连自己的 frp 服务器、SakuraFrp、OpenFrp 和 ChmlFrp 的客户端
+- [cloudflared](https://github.com/cloudflare/cloudflared)：连 Cloudflare Tunnel 的客户端
 - [cc-switch](https://github.com/farion1231/cc-switch)：切换 Claude Code、Codex、Gemini CLI 等编程助手的配置
 - [RustDesk](https://github.com/rustdesk/rustdesk)：远程桌面的主机和查看器
 - [dnsmasq](https://thekelleys.org.uk/dnsmasq/doc.html)：局域网的 DHCP 和 DNS

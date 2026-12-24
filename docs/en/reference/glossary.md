@@ -17,7 +17,7 @@ Every term that the manual and the panel use is in the following tables, with it
 | 模块     | Modules                    | The panel's name for apps                                                                                                 |
 | 系统页   | machine page               | Each system's own page, where you install apps                                                                            |
 | 保险库   | vault                      | The encrypted file where the hub keeps keys and passwords                                                                 |
-| 虚拟网   | Virtual network            | A private network that NetBird or EasyTier builds                                                                         |
+| 虚拟网   | Virtual network            | A private network that NetBird, EasyTier or Tailscale builds                                                              |
 | 运行账户 | Not shown in the interface | The system account that runs an app. Visitors also use this account                                                       |
 | 智能路由 | Not shown in the interface | The client feature that tries every route at the same time and, among the first that connect, uses the one ranked highest |
 
@@ -48,17 +48,27 @@ Every term that the manual and the panel use is in the following tables, with it
 
 ## Access
 
-| Chinese              | English interface         | Meaning                                                                                           |
-| -------------------- | ------------------------- | ------------------------------------------------------------------------------------------------- |
-| 外部访问             | Access                    | The ways to connect to the hub from outside its LAN. There are eleven, one card each on the panel |
-| 直连                 | Direct                    | Connecting to the hub directly through a public address and port forwarding on the router         |
-| SSH 中继             | SSH relay                 | Connecting to the hub through a public port on a server of your own                               |
-| SakuraFrp、OpenFrp   | SakuraFrp, OpenFrp        | Two third-party tunnel services that give the connection port a public address                    |
-| 隧道                 | Tunnel                    | A forwarding route that a provider offers                                                         |
-| 控制台               | Console                   | The official web management interface of NetBird or EasyTier                                      |
-| setup key            | setup key                 | The join key that the NetBird console generates                                                   |
-| 引导节点             | Bootstrap peers           | In EasyTier manual mode, the addresses of systems already in the virtual network                  |
-| 子网路由、局域网路由 | Subnet routes, LAN routes | Routes through the virtual network to devices that have no agent installed                        |
+| Chinese                     | English interface           | Meaning                                                                                                                             |
+| --------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 外部访问                    | Access                      | The ways to connect to the hub from outside its LAN. There are eleven, and each one added has a card on the panel                   |
+| 添加外部访问                | Add access                  | The button on the **Access** page that opens the list of ways in, grouped by technology. Checking one adds it to the page           |
+| 控制台                      | Console                     | The official web management interface of NetBird, EasyTier or Tailscale                                                             |
+| setup key                   | setup key                   | The join key that the NetBird console generates                                                                                     |
+| 引导节点                    | Bootstrap peers             | In EasyTier manual mode, the addresses of systems already in the virtual network                                                    |
+| tailnet                     | tailnet                     | One Tailscale virtual network                                                                                                       |
+| OAuth 客户端                | OAuth client                | A credential made in the Tailscale console. The hub joins the tailnet with it and makes a one-time key for each client              |
+| 标签                        | Tag                         | The Tailscale tag that the OAuth client gives the hub and the clients, such as `tag:neutrino`                                       |
+| 子网路由、局域网路由        | Subnet routes, LAN routes   | Routes through the virtual network to devices that have no agent installed                                                          |
+| 自己的 frp 服务器           | Own frp server              | An frps you run on a server with a public address. The hub's frpc connects to it                                                    |
+| SakuraFrp、OpenFrp、ChmlFrp | SakuraFrp, OpenFrp, ChmlFrp | Three third-party frp services that give the connection port a public address                                                       |
+| 隧道                        | Tunnel                      | A forwarding route that a provider offers                                                                                           |
+| 轻爪账号                    | QZhua Account               | ChmlFrp's account service, through which the hub signs in to ChmlFrp                                                                |
+| SSH 中继                    | SSH relay                   | Connecting to the hub through a public port on a server of your own                                                                 |
+| 直连                        | Direct                      | Connecting to the hub directly through a public address and port forwarding on the router                                           |
+| 对外地址                    | External address            | The address a client uses from outside to reach the hub through Direct, such as the router's public IP                              |
+| DDNS                        | DDNS                        | Keeping one domain name on the hub's public addresses, at Cloudflare, Alibaba Cloud DNS, Tencent Cloud DNSPod or Hurricane Electric |
+| Cloudflare Tunnel           | Cloudflare Tunnel           | Connecting to the hub through Cloudflare's network on a domain of your own                                                          |
+| API 令牌                    | API token                   | The credential DDNS and Cloudflare Tunnel use to call Cloudflare                                                                    |
 
 ## Systems and apps
 

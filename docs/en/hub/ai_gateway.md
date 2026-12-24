@@ -35,7 +35,7 @@ Save the key on the **Credentials** page, then create a provider on the **AI** p
 1. A new row appears in the list, and a yellow notice states that the gateway restarts and requests in progress fail. Select **Apply providers** to put the change into effect. Refresh the page after a few seconds. The key is added when **Activity** at the top of the page shows **running** and **answering**, with **deepseek 2** after **Serving**. The total also counts the other models you already have.
 
    ![The provider list and the yellow notice, with Apply providers marked](/guide/en/hub_ai_gateway_06_provider_list.webp "Select Apply providers")
-   ![The Activity area serving 4 models, 2 of them from deepseek](/guide/en/hub_ai_gateway_09_page_serving.webp "deepseek 2 after Serving")
+   ![The Serving line of the Activity area, with deepseek 2 marked in red](/guide/en/hub_ai_gateway_09_page_serving.webp "deepseek 2 after Serving")
 
 **Vendor** lists DeepSeek, Kimi, Zhipu GLM, Qwen, Doubao, MiniMax, OpenRouter, SiliconFlow, Mistral and xAI. Some vendors have a mainland China address and an international one, or a Coding Plan of their own. For those the form adds **Plan and region**; choose the one you pay for, and the address and model names change with it.
 
@@ -64,9 +64,11 @@ If you have an AI subscription, sign in with the account one time to use it, wit
 
 ## Account quota
 
-Under **Accounts**, each account is a row while the window is wide enough, and a card in a narrower window. Every limit window is a ring with the used percent inside, and the window and its reset time under it. Claude and ChatGPT accounts have **5 h** and **7 days**, and Kimi also has **Month**. A ring turns yellow at 80 percent and red when the window is used up. A ChatGPT account also shows its plan and the date it runs until.
+Under **Accounts**, each account is a row while the window is wide enough, and a card in a narrower window. Every limit window is a ring with the used percent inside, and the window and its reset time under it. An account shows one ring for each window its vendor lists for it. Most accounts have **5 h** and **7 days**, and Kimi also has **Month**. A Claude account can also have a weekly limit of one model, such as **Fable 7 days**. A plan with no 5-hour limit has no **5 h** ring.
 
-![The Accounts panel with an account's two quota rings, and the Refresh button marked in red](/guide/en/hub_ai_gateway_23_account_quota.webp)
+While a window has no requests yet, or its reset time has passed, its ring shows 0 with **not started** under it. A ring turns yellow at 80 percent and red when the window is used up. A ChatGPT account also shows its plan and the date it runs until.
+
+![The Accounts panel with three accounts and their quota rings, and the first account's Refresh button marked in red](/guide/en/hub_ai_gateway_23_account_quota.webp)
 
 The rings of a Claude or ChatGPT account follow the account's own requests, and **updated** on the right tells how old the numbers are. Select **Refresh** to have the hub read the quota from the vendor right away. A Kimi or Antigravity account shows rings only after its first **Refresh**. An xAI account has neither **Refresh** nor rings.
 
@@ -150,9 +152,9 @@ The default model is the model that the AI tools, Ayakaleaf, Hermes WebUI, AstrB
 
 ## Models
 
-The **Models** panel of the **AI** page lists every model the gateway serves, the cloud models first and then the Ollama models. Each row shows the model's name, **From** and **Context**, where **From** names the accounts and providers that serve it. On the right are **Configure** and **Details**; an Ollama model has **Details** alone.
+The **Models** panel of the **AI** page lists every model the gateway serves, the cloud models first and then the Ollama models. Each model shows **From**, **Context**, and its **Requests**, **Tokens**, **Actual cost** and **Equivalent cost** over the range picked under **Activity**. **From** names the accounts and providers that serve it, and [View usage and cost](#view-usage-and-cost) explains the two costs. In a wide window each model is a row, and in a narrower window a card. Each model has a **Configure** and a **Details** button; an Ollama model has **Details** alone.
 
-![The Models panel of the AI page, with the Configure button of a cloud model marked in red](/guide/en/hub_ai_gateway_40_models.webp)
+![The Models panel of the AI page, with the first model's Configure button marked in red](/guide/en/hub_ai_gateway_40_models.webp)
 
 ### Context length
 
@@ -180,7 +182,7 @@ models.dev keeps every price in USD, and it converts the CNY prices of mainland 
 
 ### One model's details
 
-Select **Details** on a row. The top of the dialog shows, in large type, the model's requests, tokens and cost over the range picked under **Activity**. Under them each source has a box with its own requests, tokens and cost, and a cloud source also shows its input and output price.
+Select **Details** on a model. The top of the dialog shows, in large type, the model's **Requests**, **Tokens**, **Actual cost** and **Equivalent cost** over the range picked under **Activity**. Under them each source has a box with its own four numbers, and a cloud source also shows its input and output price.
 
 In an Ollama model's details each system has a box with its **setting** and **model max**, the one equal to the model's length bright. A system's name opens that system's Ollama tab.
 
@@ -208,18 +210,18 @@ To stop one client from using the gateway, turn off its **AI gateway** permissio
 
 ## View usage and cost
 
-**Activity**, at the top of the **AI** page, shows **requests today**, **tokens today** and **cost today**. It adds **API value today** while a subscription account served requests. Select **Journal** to read the gateway's log.
+**Activity**, at the top of the **AI** page, shows **requests today**, **tokens today**, **actual cost today** and **equivalent cost today**. Select **Journal** to read the gateway's log.
 
-![The Activity area with today's cost and the usage table under it](/guide/en/hub_ai_gateway_07_activity.webp)
+![The Activity area with today's two costs and the usage table under it](/guide/en/hub_ai_gateway_07_activity.webp)
 
-The usage table under it switches its range with **Day**, **Week**, **Month** and **Year**, and its view with **Providers**, **Keys** and **Models**. The last column of each view is **Cost**.
+The usage table under it switches its range with **Day**, **Week**, **Month** and **Year**, and its view with **Providers**, **Keys** and **Models**. The last two columns of each view are **Actual cost** and **Equivalent cost**.
 
-![The usage table switched to Models, with the Cost column marked in red](/guide/en/hub_ai_gateway_45_usage_models.webp)
+![The usage table switched to Models, with the Actual cost and Equivalent cost columns marked in red](/guide/en/hub_ai_gateway_45_usage_models.webp)
 
-Each request's cost is the tokens it used at the price of that moment, with cache reads and cache writes at their own prices. Cost reads as follows:
+Each request's cost is the tokens it used at the price of that moment, with cache reads and cache writes at their own prices. **Actual cost** is what your API keys spent. **Equivalent cost** is every request counted at the API's prices. Cost reads as follows:
 
+- A subscription account or a Coding Plan is paid already. Its requests count only in the equivalent cost, and their actual cost is 0, for example **$0**.
 - USD and CNY show apart and are never converted, for example **$3.10 + ¥12.40**.
-- A subscription account or a Coding Plan is paid already, so its requests add nothing to the cost. They show as **API value**, what the same tokens would cost with an API key.
 - A request with no price found shows **no price**, never 0.
 - Ollama on your systems costs nothing and has no cost.
 

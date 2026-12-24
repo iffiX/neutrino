@@ -56,18 +56,18 @@ nclient hub list
 1  my-computer  已连接 · 局域网 · 0 ms
 ```
 
-连接方式有局域网、直连、DDNS、NetBird、EasyTier、Tailscale、自己的 frp、SakuraFrp、OpenFrp、ChmlFrp、Cloudflare、SSH 中继。
+连接方式有局域网、NetBird、EasyTier、Tailscale、自己的 frp、SakuraFrp、OpenFrp、ChmlFrp、SSH 中继、直连、Cloudflare。通过 DDNS 地址连接时显示直连。
 
-| 命令                                                               | 作用                                                                                                                               |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `nclient hub list`                                                 | 列出每个中枢和它的状态                                                                                                             |
-| `nclient hub join '<链接>'`                                        | 用面板 **新建客户端链接** 生成的链接加入。链接只能使用一次，30 分钟内有效                                                          |
-| `nclient hub leave <中枢> [--yes]`                                 | 关闭转发并卸载共享，退出虚拟网，删除绑定。运行前先提示 `[y/N]`                                                                     |
-| `nclient hub open <中枢>`                                          | 在浏览器打开面板，这个客户端要有面板权限                                                                                           |
-| `nclient hub show <中枢>`                                          | 打印中枢的 **详情**：连接、今天按功能分的用量、每条通路的结果、上次测试的汇总                                                      |
-| `nclient hub set <中枢> --path <通路>=on\|off`                     | 打开或关闭一条通路，可以写多次。通路写 `lan`、`direct`、`netbird`、`easytier`、`ssh_relay`、`sakurafrp`、`openfrp`，至少留一条打开 |
-| `nclient hub set <中枢> --auto-connect on\|off`                    | 打开或关闭 **启动时自动连接**，同一时间只有一台中枢能打开                                                                          |
-| `nclient hub test <中枢> [--traffic 1\|10\|100] [--export <文件>]` | 运行性能测试，测完打印汇总表。`--traffic` 是每条通路的流量（MB），默认 10；`--export` 把 JSON 报告写到文件                         |
+| 命令                                                               | 作用                                                                                                                                                                             |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nclient hub list`                                                 | 列出每个中枢和它的状态                                                                                                                                                           |
+| `nclient hub join '<链接>'`                                        | 用面板 **新建客户端链接** 生成的链接加入。链接只能使用一次，30 分钟内有效                                                                                                        |
+| `nclient hub leave <中枢> [--yes]`                                 | 关闭转发并卸载共享，退出虚拟网，删除绑定。运行前先提示 `[y/N]`                                                                                                                   |
+| `nclient hub open <中枢>`                                          | 在浏览器打开面板，这个客户端要有面板权限                                                                                                                                         |
+| `nclient hub show <中枢>`                                          | 打印中枢的 **详情**：连接、今天按功能分的用量、每条通路的结果、上次测试的汇总                                                                                                    |
+| `nclient hub set <中枢> --path <通路>=on\|off`                     | 打开或关闭一条通路，可以写多次。通路写 `lan`、`netbird`、`easytier`、`tailscale`、`frps`、`sakurafrp`、`openfrp`、`chmlfrp`、`ssh_relay`、`direct`、`cloudflare`，至少留一条打开 |
+| `nclient hub set <中枢> --auto-connect on\|off`                    | 打开或关闭 **启动时自动使用**，同一时间只有一台中枢能打开                                                                                                                        |
+| `nclient hub test <中枢> [--traffic 1\|10\|100] [--export <文件>]` | 运行性能测试，测完打印汇总表。`--traffic` 是每条通路的流量（MB），默认 10；`--export` 把 JSON 报告写到文件                                                                       |
 
 `<中枢>` 可以写名称，也可以写 `nclient hub list` 里的序号。写错时，命令会列出可用的中枢。
 
@@ -233,12 +233,13 @@ nclient settings show
 ```
 
 ```text
-language     zh-CN  en, zh-CN
-theme        system  system, dark, light
-ssh_include  off  on, off
+language        zh-CN  en, zh-CN
+theme           system  system, dark, light
+overlay_routes  on  on, off
+ssh_include     off  on, off
 ```
 
-如果要修改一项，运行 `nclient settings set <项> <值>`，比如 `nclient settings set theme dark`。`ssh_include` 对应 **SSH** 页的 **让 SSH 程序直接连被控端**。
+如果要修改一项，运行 `nclient settings set <项> <值>`，比如 `nclient settings set theme dark`。`overlay_routes` 是 **网络** 卡片的 **接受虚拟网的子网路由**，在 **设置** 页上。`ssh_include` 对应 **SSH** 页的 **让 SSH 程序直接连被控端**。
 
 ## update：更新
 

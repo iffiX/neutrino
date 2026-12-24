@@ -37,7 +37,9 @@ The following settings use the account `relay` and the public port `8443` as exa
 
 ## Connect the VPS
 
-1. In the left sidebar, select **Access**, turn on the **SSH relay** card's switch, then select **Apply access**. The **Status** and **Settings** sections appear, and the status shows **Not configured**.
+1. In the left sidebar, select **Access**. If the page has no **SSH relay** card, select **Add access**, tick **SSH relay**, then select **Close**, as [Choose an access method](/en/access/ways_in#turn-on-an-access-method) describes.
+
+1. Turn on the **SSH relay** card's **Enable** switch, then select **Apply access**. The **Status** and **Settings** sections appear, and the status shows **Not configured**.
 
    ![Status section showing Not configured](/guide/en/access_vps_05_status.webp)
 

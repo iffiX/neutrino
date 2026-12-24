@@ -26,7 +26,7 @@ The link has these limits:
 - Send it only to the device that joins. Anyone holding the link can join your hub with it.
 - It is valid for 30 minutes and works one time.
 - One link joins one device. A new link invalidates the previous unused one. Join two devices one after the other, and generate the second link after the first device joins.
-- When the **Virtual network** permission is on, the link contains the credentials for joining the virtual network: the NetBird setup key, or the EasyTier network secret or console address.
+- When the **Virtual network** permission is on, the link contains the credentials for joining the virtual network: the NetBird setup key, the EasyTier network secret or console address, or the Tailscale auth key.
 
 Select **Done** after the device joins. If you close the dialog first, the panel stops showing the link. A link you copied still works until it expires; otherwise, generate a new one.
 
@@ -83,4 +83,4 @@ A device can join several hubs at the same time:
 
 After joining, the **Hubs** page has one more row, and the **Apps**, **Files**, **Terminals** and **Remote desktops** pages list the content of both hubs. Each hub's own **Clients** page sets what the device can use there.
 
-A device joins the virtual network of one hub at a time. To switch, turn off **Connect** in the current hub's **Configure** and select **Save**, then turn on **Connect** in the other hub's **Configure**. The computer's **AI** page also opens the gateway of one hub at a time. Selecting **Leave** on one hub leaves the other hub unchanged.
+A device joins the virtual network of one hub at a time. To switch, turn off **Use** in the current hub's **Configure** and select **Save**, then turn on **Use** in the other hub's **Configure**. The computer's **AI** page also opens the gateway of one hub at a time. Selecting **Leave** on one hub leaves the other hub unchanged.

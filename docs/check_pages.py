@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SKIP = {"index.md", "app.md", "README.md", "SOURCES.md", "layout_demo.md"}
-EXPECTED_PAGES = 74
+EXPECTED_PAGES = 78
 
 VALUE_MIN, VALUE_MAX = 10, 60
 # The search description: its subject, its longest length, and words it never holds.
@@ -81,7 +81,7 @@ TERMS = [
 # Pages that survey vendors state a reading date.
 DATED_PAGES = {
     "compare.md", "access/ways_in.md", "access/sakurafrp.md", "access/openfrp.md", "access/chmlfrp.md",
-    "access/netbird.md", "access/easytier.md",
+    "access/netbird.md", "access/easytier.md", "access/tailscale.md", "access/cloudflare.md",
 }
 DATE = re.compile(r"20\d\d-\d\d-\d\d")
 # Protection thresholds stay out of the manual.

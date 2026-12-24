@@ -14,7 +14,7 @@ Claude 自带的远程只管 Claude。微子·中枢把 Claude Code、Codex、Op
 
 ### 和 1Panel、宝塔有什么区别
 
-1Panel 和宝塔管理 Linux 服务器上的网站和数据库。微子·中枢管理你的 Windows、macOS、Linux 电脑上的工作软件，还提供 11 种外部访问：NetBird、EasyTier、Tailscale、直连、DDNS、SSH 中继、自己的 frp 服务器、SakuraFrp、OpenFrp、ChmlFrp 和 Cloudflare Tunnel。完整比较见[和其他工具比较](/compare)。
+1Panel 和宝塔管理 Linux 服务器上的网站和数据库。微子·中枢管理你的 Windows、macOS、Linux 电脑上的工作软件，还提供 11 种外部访问：NetBird、EasyTier、Tailscale、自己的 frp 服务器、SakuraFrp、OpenFrp、ChmlFrp、SSH 中继、直连、DDNS 和 Cloudflare Tunnel。完整比较见[和其他工具比较](/compare)。
 
 ## AI 工具
 

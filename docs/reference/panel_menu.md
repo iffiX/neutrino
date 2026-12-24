@@ -79,14 +79,19 @@ description: "微子中枢在这张表里列出面板的每个菜单和对应的
 
 **外部访问** 页的各张卡片对应的手册页如下。
 
-| 卡片          | 手册页                         |
-| ------------- | ------------------------------ |
-| **NetBird**   | [NetBird](/access/netbird)     |
-| **EasyTier**  | [EasyTier](/access/easytier)   |
-| **SSH 中继**  | [SSH 中继](/access/vps)        |
-| **直连**      | [直连](/access/direct)         |
-| **SakuraFrp** | [SakuraFrp](/access/sakurafrp) |
-| **OpenFrp**   | [OpenFrp](/access/openfrp)     |
+| 卡片                  | 手册页                                  |
+| --------------------- | --------------------------------------- |
+| **NetBird**           | [NetBird](/access/netbird)              |
+| **EasyTier**          | [EasyTier](/access/easytier)            |
+| **Tailscale**         | [Tailscale](/access/tailscale)          |
+| **自己的 frp 服务器** | [自己的 frp 服务器](/access/frps)       |
+| **SakuraFrp**         | [SakuraFrp](/access/sakurafrp)          |
+| **OpenFrp**           | [OpenFrp](/access/openfrp)              |
+| **ChmlFrp**           | [ChmlFrp](/access/chmlfrp)              |
+| **SSH 中继**          | [SSH 中继](/access/vps)                 |
+| **直连**              | [直连](/access/direct)                  |
+| **DDNS**              | [DDNS](/access/ddns)                    |
+| **Cloudflare Tunnel** | [Cloudflare Tunnel](/access/cloudflare) |
 
 ## 窄屏和旧名字
 
