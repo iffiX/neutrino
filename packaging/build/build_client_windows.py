@@ -79,7 +79,10 @@ from shared import nuitka_build  # noqa: E402
 import netbird_payload  # noqa: E402
 import tailscale_payload  # noqa: E402
 import payload  # noqa: E402
-from constants import PACKAGING_EARLIER_SERVICES_WINDOWS  # noqa: E402
+from constants import (  # noqa: E402
+    PACKAGING_EARLIER_FILES_LOG_WINDOWS,
+    PACKAGING_EARLIER_SERVICES_WINDOWS,
+)
 from shared import release_sites  # noqa: E402
 from shared import wix_build  # noqa: E402
 
@@ -402,6 +405,7 @@ WIX_BODY = r"""
       <Directory Id="NeutrinoDataFolder" Name="Neutrino">
         <Directory Id="CLIENTDATAFOLDER" Name="client">
           <Directory Id="CLIENTSTATEFOLDER" Name="state">@STATE_FOLDERS@</Directory>
+          <Directory Id="CLIENTLOGFOLDER" Name="log" />
         </Directory>
       </Directory>
     </StandardDirectory>
@@ -583,6 +587,11 @@ WIX_BODY = r"""
         <CreateFolder>
           <PermissionEx Sddl="@DATA_SDDL@" />
         </CreateFolder>
+        <!-- The log of a 0.7.5 client's files service. -->
+        <RemoveFile Id="RetireFilesLog"
+                    Directory="CLIENTLOGFOLDER"
+                    Name="@EARLIER_FILES_LOG@"
+                    On="install" />
         <RegistryValue Root="HKLM"
                        Key="Software\Neutrino\Client"
                        Name="DataFolder"
@@ -838,6 +847,7 @@ def _wix_source(staged: dict, version: str, publisher: str, machine: str) -> str
             "FORGET_RELAUNCH": FORGET_RELAUNCH_CONDITION,
             "REMOVE_CONFIG_COMMAND": REMOVE_CONFIG_COMMAND,
             "SECURE_DATA": wix_build.SECURE_DATA_CONDITION,
+            "EARLIER_FILES_LOG": PACKAGING_EARLIER_FILES_LOG_WINDOWS,
             "CONFIG_GOES": CONFIG_GOES_CONDITION,
             "PATH_DECLINED": PATH_DECLINED_CONDITION,
             "CLIENT_EXE": Path(staged["payload"]) / CLIENT_BINARY_NAME,

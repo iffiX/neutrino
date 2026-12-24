@@ -465,6 +465,18 @@ def test_the_data_folder_is_taken_before_the_installer_changes_anything_in_it(
     assert scheduled["RelaunchClients"].get("Before") == "InstallFinalize"
 
 
+def test_an_install_removes_the_log_of_a_0_7_5_clients_files_service(source):
+    root = xml.etree.ElementTree.fromstring(source)
+    folders = {folder.get("Id"): folder for folder in root.iter(WXS + "Directory")}
+
+    (removed,) = root.iter(WXS + "RemoveFile")
+    assert removed.get("Name") == "files.log"
+    assert removed.get("On") == "install"
+    assert removed.get("Directory") == "CLIENTLOGFOLDER"
+    assert folders["CLIENTLOGFOLDER"].get("Name") == "log"
+    assert folders["CLIENTLOGFOLDER"] in list(folders["CLIENTDATAFOLDER"])
+
+
 def test_the_build_loads_the_extensions_those_elements_come_from():
     assert wix_build.WIX_UTIL_EXTENSION == "WixToolset.Util.wixext/6.0.2"
     assert wix_build.WIX_UI_EXTENSION == "WixToolset.UI.wixext/6.0.2"
