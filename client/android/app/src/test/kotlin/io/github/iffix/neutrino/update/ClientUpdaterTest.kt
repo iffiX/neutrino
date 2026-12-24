@@ -5,6 +5,7 @@ import io.github.iffix.neutrino.channel.ChannelResult
 import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -104,6 +105,60 @@ class ClientUpdaterTest {
     }
 
     @Test
+    fun aFailedCheckAtStartIsTriedAgainAfterGrowingWaits() = runTest {
+        val updater = updater()
+        updater.start()
+        runCurrent()
+        assertEquals(1, read.size)
+        assertEquals("download_failed", updater.state.value.lastError?.code)
+        advanceTimeBy(9_999)
+        runCurrent()
+        assertEquals(1, read.size)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(2, read.size)
+        documents["latest.json"] = ChannelResult.Ok("""{"tag": "v0.7.0", "version": "0.7.0"}""".toByteArray())
+        advanceTimeBy(20_000)
+        runCurrent()
+        assertEquals(3, read.size)
+        assertEquals("0.7.0", updater.state.value.version)
+        assertNull(updater.state.value.lastError)
+        advanceTimeBy(DAY_MILLIS - 1)
+        runCurrent()
+        assertEquals(3, read.size)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(4, read.size)
+    }
+
+    @Test
+    fun aCheckThatKeepsFailingStopsAfterFiveTries() = runTest {
+        val updater = updater()
+        updater.start()
+        runCurrent()
+        advanceTimeBy((10 + 20 + 40 + 80 + 160) * 1000L)
+        runCurrent()
+        assertEquals(6, read.size)
+        advanceTimeBy(DAY_MILLIS - 1)
+        runCurrent()
+        assertEquals(6, read.size)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(7, read.size)
+        assertEquals("download_failed", updater.state.value.lastError?.code)
+    }
+
+    @Test
+    fun aFailedCheckThePersonStartedIsNotTriedAgain() = runTest {
+        val updater = updater()
+        updater.startCheck()
+        runCurrent()
+        advanceTimeBy(DAY_MILLIS)
+        runCurrent()
+        assertEquals(1, read.size)
+    }
+
+    @Test
     fun anUpdateFetchesTheApkByItsDigestAndHandsItToTheInstaller() = runTest {
         documents["latest.json"] = ChannelResult.Ok("""{"tag": "v0.7.0", "version": "0.7.0"}""".toByteArray())
         documents["SHA256SUMS"] = ChannelResult.Ok("$digest  $apk\n".toByteArray())
@@ -145,5 +200,9 @@ class ClientUpdaterTest {
         assertEquals("update_install_failed", updater.state.value.lastError?.code)
         updater.installFailed(ChannelResult.refused("update_declined"))
         assertEquals("update_declined", updater.state.value.lastError?.code)
+    }
+
+    private companion object {
+        const val DAY_MILLIS = 24L * 3600 * 1000
     }
 }

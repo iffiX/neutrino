@@ -460,6 +460,11 @@ CLIENT_FILES_RELAY_CHUNK_BYTES = 64 * 1024
 # is. A release's tag is its version after the prefix; the two files a
 # release holds beside its packages are named here.
 CLIENT_UPDATE_CHECK_INTERVAL_S = 86400
+# The wait before the first try again of a check at start or on the
+# interval that failed, doubled at each next try, and how many tries follow
+# before the next interval.
+CLIENT_UPDATE_RETRY_FIRST_S = 10
+CLIENT_UPDATE_RETRY_COUNT = 5
 CLIENT_UPDATE_DOCUMENT_TIMEOUT_S = 15
 CLIENT_UPDATE_STALL_S = 20
 CLIENT_UPDATE_DOCUMENT_LIMIT_BYTES = 1024 * 1024

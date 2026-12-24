@@ -5,6 +5,8 @@ import io.github.iffix.neutrino.CLIENT_LOG_TAG
 import io.github.iffix.neutrino.CLIENT_UPDATE_APK_NAME
 import io.github.iffix.neutrino.CLIENT_UPDATE_CHECKSUMS_NAME
 import io.github.iffix.neutrino.CLIENT_UPDATE_CHECK_INTERVAL_H
+import io.github.iffix.neutrino.CLIENT_UPDATE_RETRY_COUNT
+import io.github.iffix.neutrino.CLIENT_UPDATE_RETRY_FIRST_S
 import io.github.iffix.neutrino.ReleaseSite
 import io.github.iffix.neutrino.channel.ChannelResult
 import java.io.File
@@ -19,7 +21,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The app's own update. The release sites' `latest.json` is read at start, every 24 hours and at
- * Check for updates, and the version kept when it is newer than this app. Update reads the release's
+ * Check for updates, and the version kept when it is newer than this app. A read at start or on the
+ * 24 hours that fails is tried again after 10 seconds, doubling, five times. Update reads the release's
  * `SHA256SUMS` and its APK from the same sites, checks the APK's digest, and hands it to the system's
  * package installer, which asks the person once to allow installs from the app and to confirm each
  * install. A build that stamped no site checks nothing, and says `update_not_packaged`.
@@ -51,7 +54,10 @@ class ClientUpdater(
     /** The update as the Settings page draws it. */
     val state: StateFlow<ClientUpdate> = current.asStateFlow()
 
-    /** Remove the last update's download, then check now and every 24 hours while the app runs. */
+    /**
+     * Remove the last update's download, then check now and every 24 hours while the app runs, a failed
+     * check tried again after `CLIENT_UPDATE_RETRY_FIRST_S`, doubling, `CLIENT_UPDATE_RETRY_COUNT` times.
+     */
     fun start() {
         directory.deleteRecursively()
         if (sites.isEmpty()) {
@@ -60,7 +66,13 @@ class ClientUpdater(
         }
         scope.launch {
             while (isActive) {
-                check()
+                var waitS = CLIENT_UPDATE_RETRY_FIRST_S
+                var tries = 0
+                while (!check() && tries < CLIENT_UPDATE_RETRY_COUNT) {
+                    delay(waitS * 1000)
+                    waitS *= 2
+                    tries += 1
+                }
                 delay(CLIENT_UPDATE_CHECK_INTERVAL_H * 3600 * 1000)
             }
         }
@@ -94,21 +106,24 @@ class ClientUpdater(
         current.update { it.copy(lastError = refusal) }
     }
 
-    private suspend fun check() {
-        if (!begin(ClientUpdateJob.CHECKING)) return
-        checkNow()
+    /** A check on the app's own turn; false when no site answered. A turn a running step holds counts as done. */
+    private suspend fun check(): Boolean {
+        if (!begin(ClientUpdateJob.CHECKING)) return true
+        return checkNow()
     }
 
-    private suspend fun checkNow() {
+    /** Read `latest.json` and end the job; whether a site answered. */
+    private suspend fun checkNow(): Boolean {
         val answer = fetcher.document(sites.map { it.latest }) { ReleaseFiles.latestOf(it) != null }
         val now = clock() / 1000.0
         when (answer) {
-            is ChannelResult.Refused -> current.update {
-                it.copy(job = ClientUpdateJob.NONE, checkedAt = now, lastError = answer)
+            is ChannelResult.Refused -> {
+                current.update { it.copy(job = ClientUpdateJob.NONE, checkedAt = now, lastError = answer) }
+                return false
             }
 
             is ChannelResult.Ok -> {
-                val (latestTag, version) = ReleaseFiles.latestOf(answer.value) ?: return
+                val (latestTag, version) = ReleaseFiles.latestOf(answer.value) ?: return false
                 val isNewer = ReleaseFiles.isNewer(version, currentVersion)
                 tag = latestTag
                 Log.i(CLIENT_LOG_TAG, "update: the newest release is $version; this app is $currentVersion")
@@ -120,6 +135,7 @@ class ClientUpdater(
                         lastError = null,
                     )
                 }
+                return true
             }
         }
     }

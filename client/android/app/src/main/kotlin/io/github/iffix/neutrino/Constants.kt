@@ -609,6 +609,12 @@ const val CLIENT_UPDATE_DIR = "update"
 /** How often the app looks for a newer release while it runs, in hours. */
 const val CLIENT_UPDATE_CHECK_INTERVAL_H = 24L
 
+/** The wait before the first of the tries after a failed check at start or on the 24 hours, in seconds; doubled at each next try. */
+const val CLIENT_UPDATE_RETRY_FIRST_S = 10L
+
+/** How many tries follow a failed check at start or on the 24 hours before the next 24 hours. */
+const val CLIENT_UPDATE_RETRY_COUNT = 5
+
 /** The file a release lists the sha256 of each of its files in. */
 const val CLIENT_UPDATE_CHECKSUMS_NAME = "SHA256SUMS"
 

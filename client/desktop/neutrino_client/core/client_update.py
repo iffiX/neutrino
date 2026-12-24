@@ -5,7 +5,10 @@ the newest client when it is newer than this one, else
 empty; ``job``, empty, ``checking`` or ``updating``; ``checked_at``, when
 the last check ended; and ``last_error``. A check reads ``latest.json``
 from the release sites the build stamped, at start, every
-``CLIENT_UPDATE_CHECK_INTERVAL_S`` and at **Check for updates**. An update
+``CLIENT_UPDATE_CHECK_INTERVAL_S`` and at **Check for updates**. A check at
+start or on the interval that failed is tried again after
+``CLIENT_UPDATE_RETRY_FIRST_S``, doubling, ``CLIENT_UPDATE_RETRY_COUNT``
+times. An update
 reads the release's ``SHA256SUMS``, downloads this machine's package into a
 directory of its own under the system's temporary directory, checks it, and
 hands it to the platform's installer, which asks for the administrator's
@@ -31,6 +34,8 @@ from neutrino_client.constants import (
     CLIENT_UPDATE_CHECKSUMS_NAME,
     CLIENT_UPDATE_DIR_PREFIX,
     CLIENT_UPDATE_LATEST_NAME,
+    CLIENT_UPDATE_RETRY_COUNT,
+    CLIENT_UPDATE_RETRY_FIRST_S,
 )
 from neutrino_client.core import client_release, release_fetch
 from neutrino_client.core.monotonic_wait import MonotonicEvent
@@ -138,11 +143,27 @@ class ClientUpdater:
     # --- the jobs ---
 
     def _check_forever(self) -> None:
-        """Check at start and every interval, skipping a turn a job holds."""
+        """Check at start and every interval, skipping a turn a job holds,
+        and try a failed check again after growing waits."""
         while not self._stop.is_set():
-            if self._take_job(JOB_CHECKING):
-                self._run_check()
+            wait_s = CLIENT_UPDATE_RETRY_FIRST_S
+            tries = 0
+            while not self._check_on_turn() and tries < CLIENT_UPDATE_RETRY_COUNT:
+                if self._stop.wait(wait_s):
+                    return
+                wait_s *= 2
+                tries += 1
             self._stop.wait(CLIENT_UPDATE_CHECK_INTERVAL_S)
+
+    def _check_on_turn(self) -> bool:
+        """One check on the client's own turn.
+
+        Returns:
+            False when the check failed; a turn a job holds counts as done.
+        """
+        if not self._take_job(JOB_CHECKING):
+            return True
+        return self._run_check()
 
     def _take_job(self, job: str) -> bool:
         """Start a job when none runs, and say so in the row.
@@ -163,8 +184,12 @@ class ClientUpdater:
         self._changed()
         return True
 
-    def _run_check(self) -> None:
-        """Read the newest release's version, and end the job."""
+    def _run_check(self) -> bool:
+        """Read the newest release's version, and end the job.
+
+        Returns:
+            Whether the check found the newest release.
+        """
         newer = None
         failure = None
         try:
@@ -182,6 +207,7 @@ class ClientUpdater:
         elif newer:
             self._log(f"neutrino_client {newer} is out")
         self._changed()
+        return failure is None
 
     def _run_update(self) -> None:
         """Download, check and hand over the package, and end the job."""
