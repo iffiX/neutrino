@@ -344,6 +344,7 @@ wherever it appears.
 | a stream | a `close` record, `{code, params}`; a close without a code is the stream's result |
 | a frame that asks | `reply {request, code, params}`; a reply without a code is the answer |
 | a local question | the Python's `{id, code, params}`; the transport's own `control_unavailable` when none comes |
+| the client daemon's socket | the answer itself, `{code, params}`, a client's own and never a frame of the channel: `client_binary_invalid`, `client_not_holder` and `mount_request_invalid {field}` ([client.md](client.md), "One client per machine" and "The Files page"; [privilege.md](privilege.md), "The client daemon is the client's one privileged part") |
 
 The codes of the channel take no HTTP status.
 

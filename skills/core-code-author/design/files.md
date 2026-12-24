@@ -463,15 +463,24 @@ and repair.
 **An installer on Windows keeps only a folder of its own.**
 `C:\ProgramData` lets every account make a folder, and the account that made
 one can change its access list, and keep files open in it, after its owner
-changes. So each installer keeps `C:\ProgramData\Neutrino` and its own
-`<package>` folder only when SYSTEM or the administrators own the folder and
-it is no link, and checks both before it creates anything there. A folder it
-keeps has its access list set again: SYSTEM and the administrators, with the
-Users group reading `C:\ProgramData\Neutrino` alone. Anything else at the
-name, a link, a file or another account's folder, is renamed beside itself to
-`<name>.set_aside_<id>` without being entered, and the installer creates the
-folder with its access list in the same call. What is set aside keeps its
-content and its owner, and a later install leaves it as it is. The hub's and
+changes. An account that may write to an empty folder can also turn it into a
+link, through a handle it opened before the folder's access list was set. So
+each installer keeps its own `<package>` folder only when SYSTEM or the
+administrators own it, it is no link, and its access list gives every other
+account reading at most, which is what each version since 0.5.0 left on it.
+`C:\ProgramData\Neutrino` is kept on the same terms. It is also kept with
+the grants `C:\ProgramData` gives the Users group on a folder made under it,
+adding entries and writing attributes, when it holds a data folder that is
+kept: a version before 0.7.6 left it so, and a folder holding an entry no
+other account can remove cannot be made a link. Each installer checks both
+folders before it creates anything there. A folder it keeps has its access
+list set again: SYSTEM and the administrators, with the Users group reading
+`C:\ProgramData\Neutrino` alone. Anything else at the name, a link, a file,
+another account's folder or a folder whose access list lets another account
+change it, is renamed beside itself to `<name>.set_aside_<id>` without being
+entered, and the installer creates the folder with its access list in the
+same call. What is set aside keeps its content and its owner, and a later
+install leaves it as it is. The hub's and
 the agent's installers leave what stands under a folder they keep, since the
 agent sets access lists of its own under `state`. The client's installer goes
 through its tree at every install, upgrade and repair: an entry SYSTEM or the
@@ -484,7 +493,7 @@ administrator made from one another account planted.
 
 A name that cannot be freed, as when another account holds a file open under
 it, ends the install in an error before the installer writes anything under
-that name.
+that name, and so does an access list that cannot be set.
 The client's package removes the earlier version inside its own transaction,
 so that failed install puts the earlier client back with its services
 running. The hub's and the agent's packages remove the earlier version before
