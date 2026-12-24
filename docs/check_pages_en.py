@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent / "en"
 SKIP = {"index.md", "app.md"}
-EXPECTED_PAGES = 73
+EXPECTED_PAGES = 74
 
 VALUE_MIN, VALUE_MAX = 6, 45
 # The search description: its subject, its longest length, and words it never holds.
@@ -79,7 +79,7 @@ BANNED_PHRASES = [
 BANNED_WORD = re.compile(r"\b(" + "|".join(re.escape(w) for w in BANNED_WORDS) + r")\b", re.IGNORECASE)
 # Pages that survey vendors state a reading date.
 DATED_PAGES = {
-    "compare.md", "access/ways_in.md", "access/sakurafrp.md", "access/openfrp.md",
+    "compare.md", "access/ways_in.md", "access/sakurafrp.md", "access/openfrp.md", "access/chmlfrp.md",
     "access/netbird.md", "access/easytier.md",
 }
 DATE = re.compile(r"20\d\d-\d\d-\d\d")

@@ -24,7 +24,7 @@ The **Hubs** page has one row per hub, with its connection status and connection
 
 ![Hubs page with the Panel button marked in red](/guide/en/access_desktop_01_hubs.webp)
 
-When connected, the row shows **Connected**, followed by the connection method and the round-trip time. The method is one of **LAN**, **Direct**, **NetBird**, **EasyTier**, **SSH relay**, **SakuraFrp** or **OpenFrp**. When not connected, the row shows the reason, such as **The hub did not answer**, **Hub key mismatch** or **Version too old**. [Troubleshooting](/en/reference/troubleshooting) lists the fixes.
+When connected, the row shows **Connected**, followed by the connection method and the round-trip time. The method is one of **LAN**, **Direct**, **DDNS**, **NetBird**, **EasyTier**, **Tailscale**, **Own frp server**, **SakuraFrp**, **OpenFrp**, **ChmlFrp**, **Cloudflare** or **SSH relay**. When not connected, the row shows the reason, such as **The hub did not answer**, **Hub key mismatch** or **Version too old**. [Troubleshooting](/en/reference/troubleshooting) lists the fixes.
 
 When the network changes, for example on a new Wi-Fi, the client immediately tries every path again. It moves to a better path when one answers. After the network drops and returns, the client switches to a new connection within seconds.
 

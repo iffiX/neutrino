@@ -89,3 +89,13 @@ The virtual network's switch under **Exposure** on the **Network** page is on by
 To change the key, select **Replace** in the **Setup key** row. To delete the saved key, select **Forget**. Between **Forget** and saving a new key, clients cannot join the virtual network.
 
 To leave, select **Leave**, then select **Leave** in the dialog. Devices that connect only through NetBird then lose their connection to the hub. Afterwards, delete the hub's old entry under **Peers** in the console.
+
+## Change the range NetBird assigns
+
+When the hub reports `overlay_subnet_overlap` because NetBird's range overlaps this system's network or another virtual network, choose another range in the NetBird console. The hub changes nothing on the NetBird side. A new account's range is a `/16` picked at random inside `100.64.0.0/10`.
+
+1. Sign in to the NetBird console with an owner or admin account. Only these two roles can change the range.
+1. Open **Settings** → **Networks**, enter an IPv4 range under **Network Range**, and save. The smallest range is a `/28`, and it must hold your current devices plus half again. It need not lie inside `100.64.0.0/10`.
+1. After the save, every device on the virtual network moves to an address in the new range right away. Update any rule elsewhere that names an old address, such as a firewall rule.
+
+A self-hosted NetBird has the setting in the same place. [NetBird's documentation](https://docs.netbird.io/manage/settings/networks) describes it in detail.

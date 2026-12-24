@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SKIP = {"index.md", "app.md", "README.md", "SOURCES.md", "layout_demo.md"}
-EXPECTED_PAGES = 73
+EXPECTED_PAGES = 74
 
 VALUE_MIN, VALUE_MAX = 10, 60
 # The search description: its subject, its longest length, and words it never holds.
@@ -50,7 +50,7 @@ LONG_PAGES = {
 CLAUSE_MAX = 40
 LABEL_MAX = 30
 PICTURES_MAX = 2
-PICTURE_LIMITS = {"access/sakurafrp.md": 3, "access/openfrp.md": 3}
+PICTURE_LIMITS = {"access/sakurafrp.md": 3, "access/openfrp.md": 3, "access/chmlfrp.md": 3}
 
 APP_PAGES = {
     f"deploy/{name}.md"
@@ -70,7 +70,7 @@ BANNED_ALWAYS = [
 # Words a page uses only inside a label quoted from the screen; 机器人, a chat bot, is another word.
 LABEL_ONLY = [re.compile(r"机器(?!人)")]
 # Screen labels quoted in bold that hold a banned word or mark.
-VENDOR_LABELS = ["**VPN与设备管理**", "**OpenAI 兼容 — /chat/completions**"]
+VENDOR_LABELS = ["**VPN与设备管理**", "**非会员节点**", "**OpenAI 兼容 — /chat/completions**"]
 # Everyday words that stand in for a term, or lines that talk about the page.
 TERMS = [
     "钥匙", "认出", "认不出", "认得", "碰到", "碰得到", "碰不到", "守着", "开头字节", "拿掉", "拿走", "点几下",
@@ -80,7 +80,7 @@ TERMS = [
 ]
 # Pages that survey vendors state a reading date.
 DATED_PAGES = {
-    "compare.md", "access/ways_in.md", "access/sakurafrp.md", "access/openfrp.md",
+    "compare.md", "access/ways_in.md", "access/sakurafrp.md", "access/openfrp.md", "access/chmlfrp.md",
     "access/netbird.md", "access/easytier.md",
 }
 DATE = re.compile(r"20\d\d-\d\d-\d\d")

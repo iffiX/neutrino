@@ -14,7 +14,7 @@ Claude's built-in remote access covers Claude alone. Neutrino Hub installs Claud
 
 ### How is it different from 1Panel and BT Panel
 
-1Panel and BT Panel manage websites and databases on Linux servers. Neutrino Hub manages the software you work with on your Windows, macOS or Linux computers. It also provides 6 access methods: NetBird, EasyTier, SSH relay, Direct, SakuraFrp and OpenFrp. For the full comparison, see [Comparison with other tools](/en/compare).
+1Panel and BT Panel manage websites and databases on Linux servers. Neutrino Hub manages the software you work with on your Windows, macOS or Linux computers. It also provides 11 access methods: NetBird, EasyTier, Tailscale, Direct, DDNS, SSH relay, Own frp server, SakuraFrp, OpenFrp, ChmlFrp and Cloudflare Tunnel. For the full comparison, see [Comparison with other tools](/en/compare).
 
 ## AI tools
 

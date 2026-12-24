@@ -159,6 +159,7 @@ export const sidebar: DefaultTheme.SidebarItem[] = [
           { text: "NetBird", link: "/access/netbird" },
           { text: "SakuraFrp", link: "/access/sakurafrp" },
           { text: "OpenFrp", link: "/access/openfrp" },
+          { text: "ChmlFrp", link: "/access/chmlfrp" },
         ],
       },
       {

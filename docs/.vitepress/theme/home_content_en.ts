@@ -55,10 +55,15 @@ export const SYSTEMS = SYSTEMS_ZH.map((entry) => ({
 export const WAYS_IN = [
   "NetBird*",
   "EasyTier*",
-  "SSH relay",
+  "Tailscale*",
   "Direct",
+  "DDNS",
+  "Own frp server",
   "SakuraFrp",
   "OpenFrp",
+  "ChmlFrp",
+  "Cloudflare Tunnel",
+  "SSH relay",
 ];
 
 export const APP_GROUPS = [
@@ -233,7 +238,7 @@ export const COMPARE_GROUPS = [
       ],
       [
         "Ways back to the computer",
-        "6",
+        "11",
         "x:Open a port",
         "x:Open a port",
         "x:3",
@@ -328,13 +333,13 @@ export const WORDS = {
   wolfSitAlt: "The mascot on a block, using a laptop",
   waysTitle: "Use it anywhere",
   waysText:
-    "Scan a code once with your phone, then open your computer's apps from the subway, a train, in-flight Wi-Fi or another country. Six ways connect the two, and smart routing takes the fastest*.",
+    "Scan a code once with your phone, then open your computer's apps from the subway, a train, in-flight Wi-Fi or another country. Eleven ways connect the two, and smart routing takes the fastest*.",
   waysAria:
-    "Six ways between the computer and the phone, with the fastest one lit",
+    "Eleven ways between the computer and the phone, with the fastest one lit",
   laptopAlt: "VS Code on a laptop",
   waysSeparator: ", ",
   waysNote:
-    "* You pick NetBird and EasyTier by hand; the rest are automatic. iOS leaves those two out, and you need a US App Store account to install their own apps.",
+    "* You pick NetBird, EasyTier or Tailscale by hand; the rest are automatic. iOS leaves those three out, and you need a US App Store account to install their own apps.",
   shareTitle: "Share with a link",
   shareText:
     "Select Share on any web app to get a link. A friend opens it in a browser with nothing to install. The link expires on its own, and you can revoke it sooner.",

@@ -23,14 +23,14 @@ Neutrino Hub does these jobs from one panel: it deploys apps, connects your phon
 
 ## Core concepts
 
-| Concept       | What it is                                                                                                                                                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hub           | The main program installed on your computer. It runs the panel, stores credentials, checks permissions and forwards every connection. The computer with the hub is also the first system.                                 |
-| System        | A computer that joined the hub. The system runs an agent, and the agent starts the connection to the hub, so this computer does not open a port for it.                                                                   |
-| App           | Software deployed on a system, which the panel calls a module. It can be an app from the catalog that installs in one step, or a service or container you declare.                                                        |
-| Client        | The program you use to connect to the hub: the desktop client (Windows, macOS, Linux) and the phone app (Android, iOS). It lists the apps you have permission to use and opens a local address that forwards to each one. |
-| Access method | A way to connect to the hub when you are not on its LAN: NetBird, EasyTier, SSH relay, Direct, SakuraFrp or OpenFrp. You can turn on several at the same time, and the client uses the first one that connects.           |
-| App share     | The feature that shares one web app with another person through a link. The other person opens the link in a browser and installs nothing.                                                                                |
+| Concept       | What it is                                                                                                                                                                                                                                                                   |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hub           | The main program installed on your computer. It runs the panel, stores credentials, checks permissions and forwards every connection. The computer with the hub is also the first system.                                                                                    |
+| System        | A computer that joined the hub. The system runs an agent, and the agent starts the connection to the hub, so this computer does not open a port for it.                                                                                                                      |
+| App           | Software deployed on a system, which the panel calls a module. It can be an app from the catalog that installs in one step, or a service or container you declare.                                                                                                           |
+| Client        | The program you use to connect to the hub: the desktop client (Windows, macOS, Linux) and the phone app (Android, iOS). It lists the apps you have permission to use and opens a local address that forwards to each one.                                                    |
+| Access method | A way to connect to the hub when you are not on its LAN: eleven in all, among them NetBird, EasyTier, Tailscale, Direct, DDNS, SSH relay, four frp methods and Cloudflare Tunnel. You can turn on several at the same time, and the client uses the first one that connects. |
+| App share     | The feature that shares one web app with another person through a link. The other person opens the link in a browser and installs nothing.                                                                                                                                   |
 
 ## Responsibilities
 

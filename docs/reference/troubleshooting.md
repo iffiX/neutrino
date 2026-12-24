@@ -211,7 +211,7 @@ Firefox 有自己的证书列表，所以你要按 **安装证书** 里 Firefox 
 
 ### `overlay_subnet_overlap`
 
-虚拟网的网段和另一个虚拟网重叠，或者和这个系统的网络重叠。修改 EasyTier 的地址，或者到 **网络** 页修改局域网地址。
+虚拟网的网段和另一个虚拟网重叠，或者和这个系统的网络重叠。修改 EasyTier 的地址，或者到 **网络** 页修改局域网地址。NetBird 的网段在它的控制台里修改，见[修改 NetBird 分配的网段](/access/netbird#修改-netbird-分配的网段)。
 
 ### `overlay_route_overlap`
 
@@ -752,9 +752,9 @@ cc-switch 无法把工具指向网关，后面显示出错的工具和原因。�
 
 ### `web_share_no_public_address`
 
-直连、SakuraFrp、OpenFrp 和 SSH 中继都没有打开，中枢不生成分享链接。面板显示 **先打开一种公网可达的外部访问：直连、SakuraFrp、OpenFrp 或 SSH 中继。** 只打开 EasyTier 或 NetBird 也是这样。
+能让外部网络连接的外部访问一种都没有打开，中枢不生成分享链接。面板显示 **先打开一种公网可达的外部访问：直连、DDNS、SakuraFrp、OpenFrp 或 SSH 中继。** 只打开 EasyTier、NetBird、Tailscale 或 Cloudflare Tunnel 也是这样。
 
-1. 打开直连、SakuraFrp、OpenFrp 或者 SSH 中继中的一种，见[外部访问：选择一种方式](/access/ways_in)。
+1. 打开直连、DDNS、自己的 frp 服务器、SakuraFrp、OpenFrp、ChmlFrp 或者 SSH 中继中的一种，见[外部访问：选择一种方式](/access/ways_in)。
 1. 重新生成分享链接，见[应用分享](/share/web_share)。
 
 ## 客户端：中枢一行

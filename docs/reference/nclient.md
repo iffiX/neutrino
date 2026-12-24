@@ -56,7 +56,7 @@ nclient hub list
 1  my-computer  已连接 · 局域网 · 0 ms
 ```
 
-连接方式有局域网、NetBird、EasyTier、SSH 中继、直连、SakuraFrp、OpenFrp。
+连接方式有局域网、直连、DDNS、NetBird、EasyTier、Tailscale、自己的 frp、SakuraFrp、OpenFrp、ChmlFrp、Cloudflare、SSH 中继。
 
 | 命令                                                               | 作用                                                                                                                               |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |

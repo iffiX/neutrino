@@ -211,7 +211,7 @@ Reinstalling or updating the agent failed. Run the install script on that system
 
 ### `overlay_subnet_overlap`
 
-The virtual network's subnet overlaps another virtual network or this system's network. Change the EasyTier address, or change the LAN address on the **Network** page.
+The virtual network's subnet overlaps another virtual network or this system's network. Change the EasyTier address, or change the LAN address on the **Network** page. NetBird's range is changed in its console, as [Change the range NetBird assigns](/en/access/netbird#change-the-range-netbird-assigns) describes.
 
 ### `overlay_route_overlap`
 
@@ -754,9 +754,9 @@ This share no longer exists. Refresh the page.
 
 ### `web_share_no_public_address`
 
-None of Direct, SakuraFrp, OpenFrp and the SSH relay is on, so the hub refuses to generate the share link. The panel shows **First turn on one way in from the internet: Direct, SakuraFrp, OpenFrp or the SSH relay.** EasyTier or NetBird alone gives the same result. To fix it:
+No access method that outside networks can reach is on, so the hub refuses to generate the share link. The panel shows **First turn on one way in from the internet: Direct, DDNS, SakuraFrp, OpenFrp or the SSH relay.** EasyTier, NetBird, Tailscale or Cloudflare Tunnel alone gives the same result. To fix it:
 
-1. Turn on one of Direct, SakuraFrp, OpenFrp or the SSH relay; see [Choose an access method](/en/access/ways_in).
+1. Turn on one of Direct, DDNS, Own frp server, SakuraFrp, OpenFrp, ChmlFrp or the SSH relay; see [Choose an access method](/en/access/ways_in).
 1. Generate the share link again, as [App shares](/en/share/web_share) describes.
 
 ## Client: the hub row

@@ -24,7 +24,7 @@ description: "微子中枢在 Windows、macOS、Linux 上都有桌面客户端�
 
 ![中枢页，面板按钮标红](/guide/zh/access_desktop_01_hubs.webp)
 
-连接成功后，这一行显示 **已连接**，后面是连接方式和往返时间。连接方式可能是 **局域网**、**直连**、**NetBird**、**EasyTier**、**SSH 中继**、**SakuraFrp** 或 **OpenFrp**。未连接时，这里显示原因，比如 **中枢未响应**、**中枢密钥不符**、**版本太旧**，处理办法见[故障排查](/reference/troubleshooting)。
+连接成功后，这一行显示 **已连接**，后面是连接方式和往返时间。连接方式可能是 **局域网**、**直连**、**DDNS**、**NetBird**、**EasyTier**、**Tailscale**、**自己的 frp**、**SakuraFrp**、**OpenFrp**、**ChmlFrp**、**Cloudflare** 或 **SSH 中继**。未连接时，这里显示原因，比如 **中枢未响应**、**中枢密钥不符**、**版本太旧**，处理办法见[故障排查](/reference/troubleshooting)。
 
 网络变化时，比如换了 Wi-Fi，客户端会立即重新尝试每条通路，有更好的通路时就换过去。网络断开又恢复后，客户端会在几秒内换用新的连接。
 

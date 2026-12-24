@@ -10,7 +10,7 @@ App share is the feature that shares a web app with other people through a link.
 
 App share works only for apps with a web page, such as code-server, SiYuan, Gitea, or a website you run in a container. Terminals, file sharing, remote desktop, SSH, port entries, the AI gateway and the panel cannot be shared.
 
-Before you generate a link, turn on one of [Direct](/en/access/direct), [SakuraFrp](/en/access/sakurafrp), [OpenFrp](/en/access/openfrp) or [SSH relay](/en/access/vps), so that the hub is reachable from outside. If none of them is on, the hub refuses to generate the link. The panel then shows **First turn on one way in from the internet: Direct, SakuraFrp, OpenFrp or the SSH relay.** EasyTier or NetBird alone is not enough. If you are unsure which one to choose, see [Choose an access method](/en/access/ways_in).
+Before you generate a link, make the hub reachable from outside. Turn on one of [Direct](/en/access/direct), DDNS, Own frp server, [SakuraFrp](/en/access/sakurafrp), [OpenFrp](/en/access/openfrp), [ChmlFrp](/en/access/chmlfrp) or [SSH relay](/en/access/vps). If none of them is on, the hub refuses to generate the link. The panel then shows **First turn on one way in from the internet: Direct, DDNS, SakuraFrp, OpenFrp or the SSH relay.** EasyTier, NetBird, Tailscale or Cloudflare Tunnel alone is not enough. If you are unsure which one to choose, see [Choose an access method](/en/access/ways_in).
 
 ## Generate a link
 
@@ -85,7 +85,7 @@ Before the app opens, the page shows a one-line message. Only the last two scree
 
 This website cannot see the content between you and the visitor. It serves only a static client under 40 KB, which is the page that the visitor's browser loads. The website runs no program and stores no data.
 
-After the page loads, the visitor's browser connects directly to your hub and to no other server of Neutrino Hub. Every connection is encrypted, with the visitor's browser and your hub at the two ends. The same holds through SakuraFrp, OpenFrp or the SSH relay: neither those routes nor this website can see the content.
+After the page loads, the visitor's browser connects directly to your hub and to no other server of Neutrino Hub. Every connection is encrypted, with the visitor's browser and your hub at the two ends. The same holds through frp nodes or the SSH relay: neither those routes nor this website can see the content.
 
 The hub's address and the share details are in the part of the link after `#`. Browsers do not send that part to the website, so the website cannot learn whose app a visitor opens.
 
@@ -109,7 +109,7 @@ If you prefer not to depend on this website, you can host the page yourself:
 
 ## Address in a link
 
-Each link holds one address, which is fixed when the link is generated. The hub picks the first access method that is on, in this order: the public address of Direct, SakuraFrp, OpenFrp, SSH relay. If none of them is on, or only EasyTier or NetBird is on, the hub refuses to generate the link.
+Each link holds one address, which is fixed when the link is generated. The hub picks the first access method that is on, in this order: the public address of Direct, DDNS, Own frp server, SakuraFrp, OpenFrp, ChmlFrp, SSH relay. If none of them is on, or only EasyTier, NetBird, Tailscale or Cloudflare Tunnel is on, the hub refuses to generate the link.
 
 An older link holds only the address from when it was generated. It cannot use an access method you turned on later, and it stops working when the public address changes. In both cases, generate a new link.
 

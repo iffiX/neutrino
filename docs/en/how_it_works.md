@@ -38,13 +38,16 @@ The hub forwards every stream, whether the device is on the LAN or outside it. C
 
 Every connection method arrives at the same connection port, and the methods differ only in the path to it.
 
-| Method             | Path to the port                                                                                                   | Requirement                                       |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| LAN                | The device connects directly to the hub's LAN address                                                              | The device and the hub are on the same network    |
-| Direct             | The router forwards a port of the public address to the hub                                                        | Your internet connection has a public address     |
-| SSH relay          | The hub connects to your VPS over SSH, and the VPS forwards a port to the hub                                      | A VPS of your own                                 |
-| SakuraFrp, OpenFrp | The hub runs frpc, which connects to the provider's node, and the node forwards connections                        | An account                                        |
-| NetBird, EasyTier  | The hub and the device join the same virtual network, and the device connects to the hub's address on that network | An account, or bootstrap peers you enter yourself |
+| Method                       | Path to the port                                                                                                       | Requirement                                       |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| LAN                          | The device connects directly to the hub's LAN address                                                                  | The device and the hub are on the same network    |
+| Direct                       | The router forwards a port of the public address to the hub                                                            | Your internet connection has a public address     |
+| DDNS                         | A domain follows the hub's public address, and the router forwards a port to the hub                                   | A public address and a domain                     |
+| SSH relay                    | The hub connects to your VPS over SSH, and the VPS forwards a port to the hub                                          | A VPS of your own                                 |
+| Own frp server               | The hub runs frpc, which connects to your frps, and frps forwards connections                                          | A server that runs frps                           |
+| SakuraFrp, OpenFrp, ChmlFrp  | The hub runs frpc, which connects to the provider's node, and the node forwards connections                            | An account                                        |
+| Cloudflare Tunnel            | The hub runs cloudflared, which connects to Cloudflare, and Cloudflare passes connections to your domain on to the hub | A Cloudflare account and a domain on it           |
+| NetBird, EasyTier, Tailscale | The hub and the device join the same virtual network, and the device connects to the hub's address on that network     | An account, or bootstrap peers you enter yourself |
 
 Whatever the method, the device and the hub are the two ends of the encryption, so servers in between cannot read the content.
 

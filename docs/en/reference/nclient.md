@@ -54,7 +54,7 @@ nclient hub list
 1  my-computer  Connected · LAN · 0 ms
 ```
 
-The connection methods are LAN, NetBird, EasyTier, SSH relay, Direct, SakuraFrp and OpenFrp.
+The connection methods are LAN, Direct, DDNS, NetBird, EasyTier, Tailscale, Own frp server, SakuraFrp, OpenFrp, ChmlFrp, Cloudflare and SSH relay.
 
 | Command                                                           | Effect                                                                                                                                                          |
 | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |

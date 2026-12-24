@@ -48,17 +48,17 @@ Every term that the manual and the panel use is in the following tables, with it
 
 ## Access
 
-| Chinese              | English interface         | Meaning                                                                                   |
-| -------------------- | ------------------------- | ----------------------------------------------------------------------------------------- |
-| 外部访问             | Access                    | The ways to connect to the hub from outside its LAN. The panel has six cards for them     |
-| 直连                 | Direct                    | Connecting to the hub directly through a public address and port forwarding on the router |
-| SSH 中继             | SSH relay                 | Connecting to the hub through a public port on a server of your own                       |
-| SakuraFrp、OpenFrp   | SakuraFrp, OpenFrp        | Two third-party tunnel services that give the connection port a public address            |
-| 隧道                 | Tunnel                    | A forwarding route that a provider offers                                                 |
-| 控制台               | Console                   | The official web management interface of NetBird or EasyTier                              |
-| setup key            | setup key                 | The join key that the NetBird console generates                                           |
-| 引导节点             | Bootstrap peers           | In EasyTier manual mode, the addresses of systems already in the virtual network          |
-| 子网路由、局域网路由 | Subnet routes, LAN routes | Routes through the virtual network to devices that have no agent installed                |
+| Chinese              | English interface         | Meaning                                                                                           |
+| -------------------- | ------------------------- | ------------------------------------------------------------------------------------------------- |
+| 外部访问             | Access                    | The ways to connect to the hub from outside its LAN. There are eleven, one card each on the panel |
+| 直连                 | Direct                    | Connecting to the hub directly through a public address and port forwarding on the router         |
+| SSH 中继             | SSH relay                 | Connecting to the hub through a public port on a server of your own                               |
+| SakuraFrp、OpenFrp   | SakuraFrp, OpenFrp        | Two third-party tunnel services that give the connection port a public address                    |
+| 隧道                 | Tunnel                    | A forwarding route that a provider offers                                                         |
+| 控制台               | Console                   | The official web management interface of NetBird or EasyTier                                      |
+| setup key            | setup key                 | The join key that the NetBird console generates                                                   |
+| 引导节点             | Bootstrap peers           | In EasyTier manual mode, the addresses of systems already in the virtual network                  |
+| 子网路由、局域网路由 | Subnet routes, LAN routes | Routes through the virtual network to devices that have no agent installed                        |
 
 ## Systems and apps
 

@@ -119,12 +119,12 @@ async function copy(text: string): Promise<void> {
   }, 1500);
 }
 
-// The six ways in: from the computer's edge, fanning out, into the phone in the wolf's paw.
+// The ways in: from the computer's edge, fanning out, into the phone in the wolf's paw.
 const FROM = { x: 500, y: 268 };
 const PHONE = { x: 911, y: 235 };
 const lines = computed(() =>
   page.value.WAYS_IN.map((name, index) => {
-    const y = 62 + index * 76;
+    const y = 62 + (index * 380) / (page.value.WAYS_IN.length - 1);
     return {
       name,
       d: `M${FROM.x} ${FROM.y} C 590 ${y}, 750 ${y}, ${PHONE.x} ${PHONE.y}`,

@@ -46,7 +46,7 @@ A signature from a free Apple ID expires after 7 days, and a phone holds at most
 
 ## Connect to the hub
 
-The app tries every hub address at the same time. Among the first that connect, it uses the one ranked highest, in the order [Choose an access method](/en/access/ways_in#turn-on-several-methods) gives. Direct, SakuraFrp, OpenFrp and SSH relay work with the app alone.
+The app tries every hub address at the same time. Among the first that connect, it uses the one ranked highest, in the order [Choose an access method](/en/access/ways_in#turn-on-several-methods) gives. Every method other than EasyTier, NetBird and Tailscale works with the app alone.
 
 On the **Hubs** page, each hub's row has these buttons, from left to right:
 

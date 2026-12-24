@@ -166,10 +166,15 @@ export const DOCS_ORIGIN = "https://neutrinohub.net";
 export const WAYS_IN = [
   "NetBird*",
   "EasyTier*",
-  "SSH 中继",
+  "Tailscale*",
   "直连",
+  "DDNS",
+  "自己的 frp 服务器",
   "SakuraFrp",
   "OpenFrp",
+  "ChmlFrp",
+  "Cloudflare Tunnel",
+  "SSH 中继",
 ];
 
 export const APP_GROUPS = [
@@ -298,7 +303,7 @@ export const COMPARE_GROUPS = [
     title: "自主",
     rows: [
       ["装在哪", "已有电脑", "x:Linux 服务器", "x:Linux 服务器", "x:裸机"],
-      ["连回电脑的办法", "6 种", "x:自己开端口", "x:自己开端口", "x:3 种"],
+      ["连回电脑的办法", "11 种", "x:自己开端口", "x:自己开端口", "x:3 种"],
       ["靠厂商服务器", "不靠", "不靠", "不靠", "x:远程靠"],
       ["分享范围", "一个应用", "x:不能分享", "一个应用", "文件"],
     ],
@@ -383,12 +388,12 @@ export const WORDS = {
   wolfSitAlt: "小狼坐在方块上用电脑",
   waysTitle: "到处使用",
   waysText:
-    "手机扫一次码，地铁、高铁、飞机 Wi-Fi、国外都能用电脑上的软件。6 种连接方式，智能路由自动使用最快的一条*。",
-  waysAria: "电脑和手机之间有六种连接方式，走最快的一条",
+    "手机扫一次码，地铁、高铁、飞机 Wi-Fi、国外都能用电脑上的软件。11 种连接方式，智能路由自动使用最快的一条*。",
+  waysAria: "电脑和手机之间有十一种连接方式，走最快的一条",
   laptopAlt: "笔记本上的 VS Code",
   waysSeparator: "、",
   waysNote:
-    "* NetBird 和 EasyTier 要手动选择，其余的自动。iOS 不包含这两种，你要用美区账号安装它们的 App。",
+    "* NetBird、EasyTier 和 Tailscale 要手动选择，其余的自动。iOS 不包含这三种，你要用美区账号安装它们的 App。",
   shareTitle: "任意分享",
   shareText:
     "任何网页应用，点“分享”得到一个链接。同学用浏览器打开就能用，什么都不用安装。到期失效，也能随时收回。",
