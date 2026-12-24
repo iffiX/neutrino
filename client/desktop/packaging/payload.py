@@ -253,20 +253,22 @@ fi
 """)
 )
 
-# What both maintainer scripts run once the package's own files are gone.
-# Uninstalling the client takes every person's configuration with it, and the
-# socket their resident answered on.
+# What the .deb runs on a purge. Each person's client directory and socket
+# are removed as that person, and a link in the path is left as it is.
 WIPE_PERSONAL_STATE = """# Every person's own client directory on this machine, and their socket.
 wipe_personal_state() {
     getent passwd | while IFS=: read -r account password uid gid gecos home shell; do
-        [ "$uid" -ge 1000 ] 2>/dev/null || continue
+        [ "$uid" = 0 ] || [ "$uid" -ge 1000 ] 2>/dev/null || continue
         [ -n "$home" ] || continue
-        rm -rf "$home/.config/neutrino/client"
-        rmdir "$home/.config/neutrino" 2>/dev/null || true
+        runuser -u "$account" -- sh -c '
+            cd "$1" 2>/dev/null || exit 0
+            if [ ! -L .config ] && [ ! -L .config/neutrino ]; then
+                rm -rf .config/neutrino/client
+                rmdir .config/neutrino 2>/dev/null
+            fi
+            [ -L "/run/user/$2/neutrino" ] || rm -f "/run/user/$2/neutrino/client.sock"
+        ' sh "$home" "$uid" </dev/null >/dev/null 2>&1 || true
     done
-    rm -rf /root/.config/neutrino/client
-    rmdir /root/.config/neutrino 2>/dev/null || true
-    rm -f /run/user/*/neutrino/client.sock
 }
 """
 

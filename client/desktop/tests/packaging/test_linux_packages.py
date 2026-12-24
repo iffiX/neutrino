@@ -400,8 +400,112 @@ def test_the_deb_keeps_every_persons_own_directory_on_remove_and_takes_it_on_pur
     assert "wipe_personal_state" in wiped
     assert "getent passwd" in postrm
     assert '[ "$uid" -ge 1000 ]' in postrm
-    assert f'rm -rf "$home/.config/{CONFIG_DIR_NAME}"' in postrm
-    assert f"rm -rf /root/.config/{CONFIG_DIR_NAME}" in postrm
+    assert f"rm -rf .config/{CONFIG_DIR_NAME}\n" in postrm
+
+
+def run_wipe(tmp_path, accounts, *, has_runuser=True) -> list:
+    """Run the purge's wipe with ``getent`` and ``runuser`` faked.
+
+    Args:
+        tmp_path: Where the fakes go.
+        accounts: ``(name, uid, home)`` for each line ``getent passwd`` prints.
+        has_runuser: Whether the machine has ``runuser``.
+
+    Returns:
+        The account of each ``runuser`` call, in order.
+    """
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    asked = tmp_path / "asked"
+    lines = "".join(
+        f"{name}:x:{uid}:{uid}::{home}:/bin/sh\n" for name, uid, home in accounts
+    )
+    fakes = {"getent": f"cat <<'END'\n{lines}END\n"}
+    if has_runuser:
+        fakes["runuser"] = f'echo "$2" >> "{asked}"\nshift 3\nexec "$@"\n'
+    for name, body in fakes.items():
+        (bin_dir / name).write_text(f"#!/bin/sh\n{body}")
+        (bin_dir / name).chmod(0o755)
+    subprocess.run(
+        ["sh", "-ec", payload.WIPE_PERSONAL_STATE + "wipe_personal_state\n"],
+        env={"PATH": f"{bin_dir}:/usr/bin:/bin"},
+        check=True,
+    )
+    return asked.read_text().split() if asked.exists() else []
+
+
+def client_directory(home):
+    """A person's client directory with a binding in it, under a home."""
+    directory = home / ".config" / CONFIG_DIR_NAME
+    directory.mkdir(parents=True)
+    (directory / "bindings.json").write_text("{}")
+    return directory
+
+
+def test_the_wipe_removes_each_persons_directory_as_that_person(tmp_path):
+    ann, root, daemon = tmp_path / "ann", tmp_path / "root", tmp_path / "daemon"
+    for home in (ann, root, daemon):
+        client_directory(home)
+    (ann / ".config" / "other").write_text("kept")
+    (root / ".config" / "neutrino" / "hub").mkdir()
+
+    asked = run_wipe(
+        tmp_path, [("daemon", 1, daemon), ("ann", 1000, ann), ("root", 0, root)]
+    )
+
+    assert asked == ["ann", "root"]
+    assert sorted(path.name for path in (ann / ".config").iterdir()) == ["other"]
+    assert not (root / ".config" / CONFIG_DIR_NAME).exists()
+    assert (root / ".config" / "neutrino" / "hub").is_dir()
+    assert (daemon / ".config" / CONFIG_DIR_NAME / "bindings.json").is_file()
+
+
+def test_the_wipe_removes_nothing_as_root():
+    """Every removal is inside the command ``runuser`` runs as the person."""
+    before, as_the_person = payload.WIPE_PERSONAL_STATE.split("runuser", 1)
+
+    assert "rm" not in before
+    assert "rm" not in as_the_person.split("' sh ", 1)[1]
+
+
+@pytest.mark.parametrize("linked", [".config", ".config/neutrino"])
+def test_the_wipe_follows_no_link_out_of_a_home(tmp_path, linked):
+    home = tmp_path / "ann"
+    elsewhere = tmp_path / "elsewhere"
+    kept = client_directory(elsewhere) / "bindings.json"
+    home.mkdir()
+    if linked == ".config":
+        (home / ".config").symlink_to(elsewhere / ".config")
+    else:
+        (home / ".config").mkdir()
+        (home / ".config" / "neutrino").symlink_to(elsewhere / ".config" / "neutrino")
+
+    run_wipe(tmp_path, [("ann", 1000, home)])
+
+    assert kept.is_file()
+    assert (home / linked).is_symlink()
+
+
+def test_the_wipe_removes_a_linked_client_directory_and_keeps_its_target(tmp_path):
+    home = tmp_path / "ann"
+    target = tmp_path / "elsewhere"
+    target.mkdir()
+    (target / "kept").write_text("")
+    (home / ".config" / "neutrino").mkdir(parents=True)
+    (home / ".config" / CONFIG_DIR_NAME).symlink_to(target)
+
+    run_wipe(tmp_path, [("ann", 1000, home)])
+
+    assert not (home / ".config" / "neutrino").exists()
+    assert (target / "kept").is_file()
+
+
+def test_a_machine_with_no_runuser_keeps_every_directory(tmp_path):
+    home = tmp_path / "ann"
+    kept = client_directory(home) / "bindings.json"
+
+    assert run_wipe(tmp_path, [("ann", 1000, home)], has_runuser=False) == []
+    assert kept.is_file()
 
 
 def test_the_rpm_lays_the_same_payload_under_the_same_prefix(rpm):

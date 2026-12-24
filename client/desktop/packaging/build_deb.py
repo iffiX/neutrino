@@ -18,9 +18,9 @@ holds the same state and socket as one of them.
 
 The client's services last only as long as it runs, so the maintainer scripts
 ask every resident to quit before they take its files; removing the package
-keeps each person's own configuration and purging it takes it. An upgrade
-over a 0.7.5 client first takes away that client's daemon unit, root helper
-and polkit action.
+keeps each person's own configuration and purging it takes it, as that
+person. An upgrade over a 0.7.5 client first takes away that client's daemon
+unit, root helper and polkit action.
 
 Needs the development headers the window's bindings compile against, a C
 compiler and patchelf for Nuitka, and `dpkg-deb` for both the build and the
