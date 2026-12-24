@@ -167,6 +167,10 @@ AGENT_UPDATE_LOCK_TIMEOUT_S = 300
 # most, while no result tells it ended: the lock's wait and an install's own
 # timeout.
 AGENT_UPDATE_HOLD_S = 2100
+# The wait before a self-update whose package the hub did not hand over is
+# asked again, doubling at each next failure up to the longest.
+AGENT_UPDATE_RETRY_MIN_S = 60
+AGENT_UPDATE_RETRY_MAX_S = 3600
 # The name before the kind's extension of the file a Linux or macOS install
 # links the received package to beside its script, and installs from: an
 # agent that starts clears the packages directory.

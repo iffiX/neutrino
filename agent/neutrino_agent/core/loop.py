@@ -62,6 +62,8 @@ from neutrino_agent.constants import (
     AGENT_SOFTWARE_PREFIX,
     AGENT_STATE_NAME,
     AGENT_UPDATE_HOLD_S,
+    AGENT_UPDATE_RETRY_MAX_S,
+    AGENT_UPDATE_RETRY_MIN_S,
     AGENT_UPDATE_UNIT,
     PROTOCOL,
 )
@@ -241,7 +243,8 @@ class Agent:
                 transport of this process's own, for a join, a leave or a
                 probe while the service's transport does not run here; None
                 starts one.
-            clock: The monotonic clock the refusal lines are spaced on.
+            clock: The monotonic clock the refusal lines and the
+                self-update's tries are spaced on.
         """
         self._log = log
         self._clock = clock
@@ -342,6 +345,10 @@ class Agent:
         # that failed is not retried on every session.
         self._update_target = ""
         self._update_error: "dict | None" = None
+        # When a target whose package the hub did not hand over is asked
+        # again, None while none waits, and the wait after the next failure.
+        self._update_retry_at: "float | None" = None
+        self._update_retry_s = AGENT_UPDATE_RETRY_MIN_S
         # Each source of failure the report may show, with the serial of
         # when its current value was first seen; the newest is the one shown.
         self._errors: dict = {}
@@ -606,6 +613,8 @@ class Agent:
             self._reported = session
             # The hub names this agent's package by the platform the first
             # report carries.
+            self._maybe_self_update(session.hub_software)
+        elif self._is_update_retry_due():
             self._maybe_self_update(session.hub_software)
         self._tick()
         return AGENT_REPORT_INTERVAL_S
@@ -1445,6 +1454,8 @@ class Agent:
             self._is_replaced = False
             self._update_target = ""
             self._update_error = None
+            self._update_retry_at = None
+            self._update_retry_s = AGENT_UPDATE_RETRY_MIN_S
             self._backoff_s = AGENT_BACKOFF_MIN_S
             self._reported = None
 
@@ -1517,6 +1528,7 @@ class Agent:
                 return
             self._update_target = target
             self._update_error = None
+            self._update_retry_at = None
             session = self._session
         kind = self_update.package_kind(self._engine.platform_tuple)
         if not kind:
@@ -1549,6 +1561,7 @@ class Agent:
                 return
             self._update_target = hub_version
             self._update_error = None
+            self._update_retry_at = None
         if is_dev_version(hub_version) or is_dev_version(AGENT_VERSION):
             self._log(f"no self-update: {AGENT_VERSION} or {hub_version} is a checkout")
             return
@@ -1567,13 +1580,29 @@ class Agent:
         if self._install_from_hub(hub_version, kind, hub_version):
             self._log(f"self-update to {hub_version} launched; the service restarts")
 
+    def _is_update_retry_due(self) -> bool:
+        """Whether a target whose package the hub did not hand over is
+        asked again now; a due target is unlatched.
+
+        Returns:
+            True once its wait has passed.
+        """
+        with self._lock:
+            if self._update_retry_at is None or self._clock() < self._update_retry_at:
+                return False
+            self._update_retry_at = None
+            self._update_target = ""
+        return True
+
     def _install_from_hub(self, target: str, kind: str, version: str) -> bool:
         """Take this agent's package down a ``package {}`` stream and install it.
 
         A transfer the session dropped leaves the target unlatched, so the
-        next session asks again; a package that did not match, a hub that
-        refused, and an install that could not be launched latch it with
-        their code.
+        next session asks again. A package that did not match and a hub
+        that refused latch it with their code; for a version target, a
+        later turn asks again after ``AGENT_UPDATE_RETRY_MIN_S``, doubling
+        up to ``AGENT_UPDATE_RETRY_MAX_S``. An install that could not be
+        launched latches it with its code.
 
         Args:
             target: What the attempt is latched under.
@@ -1603,8 +1632,17 @@ class Agent:
         except SelfUpdateError as error:
             with self._lock:
                 self._update_error = {"code": str(error), "params": {"target": target}}
+                wait_s = self._update_retry_s
+                if target == version:
+                    self._update_retry_at = self._clock() + wait_s
+                    self._update_retry_s = min(wait_s * 2, AGENT_UPDATE_RETRY_MAX_S)
             self._log(f"update to {target} refused: {error}")
+            if target == version:
+                self._log(f"update to {target} asked again in {wait_s} s")
             return False
+        with self._lock:
+            self._update_retry_at = None
+            self._update_retry_s = AGENT_UPDATE_RETRY_MIN_S
         launch = functools.partial(self._launch_update, target, path, kind, version)
         locks = self._desired.locks
         if locks.try_acquire(PACKAGE_MANAGER_LOCKS, AGENT_LOCK_SELF_UPDATE_HOLDER):

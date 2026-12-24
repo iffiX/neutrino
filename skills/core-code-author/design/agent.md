@@ -192,7 +192,11 @@ receives are already resolved for its platform; it has no manifest logic and
 no version table. A module it has no runner for is `unsupported`, which is an
 older agent meeting a newer hub. The `software` in `welcome` names the newer
 package, and the agent installs it over itself ([transport.md](transport.md),
-"Admission and the binding").
+"Admission and the binding"). A package the hub could not hand over, a
+release whose files are not up yet among them, is asked again on a later
+turn, after 60 seconds doubling up to an hour ([protocol.md](protocol.md),
+"The rules the details settle"); the self-update follows the hub's version,
+which no person presses.
 
 **A press writes `want`, and the machine's report is the answer.** Pressing
 a button writes the value, the agent makes the machine match it, and what

@@ -52,7 +52,11 @@ from neutrino_agent.constants import (
 from neutrino_agent.core.commands import CommandOutcome
 from neutrino_agent.core.loop import IDLE_POLL_INTERVAL_S, Agent, link_address
 from neutrino_agent.core.metrics import HostMetrics
-from neutrino_agent.exceptions import GatewayUnreachable, PlatformUnsupportedError
+from neutrino_agent.exceptions import (
+    GatewayUnreachable,
+    PlatformUnsupportedError,
+    SelfUpdateError,
+)
 from neutrino_agent.modules.podman.constants import PODMAN_BINARY
 from neutrino_agent.modules.podman.machine_runner import PodmanMachineModuleRunner
 from neutrino_agent.modules.shared.hub_clock import HubClock, hub_time
@@ -1237,6 +1241,72 @@ def test_a_newer_hub_opens_the_package_stream_after_the_first_report_once(
     ]
     assert fake.wait_opened().first["open"] == {"kind": "package"}
     assert len(fake.opened) == 1
+
+
+def test_a_package_the_hub_refused_is_asked_again_after_a_growing_wait(
+    fake, config_path, monkeypatch, tmp_path
+):
+    """A release whose files are not up yet: the hub refuses the package
+    stream, the agent asks again on a later turn after 60 s, then 120 s,
+    and installs once the hub hands it over."""
+    monkeypatch.setattr(loop_module, "AGENT_VERSION", "1.0.0")
+    installed = installer(monkeypatch)
+    received = loop_module.self_update.receive_package
+    answers = ["download_failed", "download_failed"]
+
+    def receive(channel, directory, kind):
+        if answers:
+            channel.close()
+            raise SelfUpdateError(answers.pop(0))
+        return received(channel, directory, kind)
+
+    monkeypatch.setattr(loop_module.self_update, "receive_package", receive)
+    now = [1000.0]
+    agent = agent_on(fake, config=config_path)
+    agent._clock = lambda: now[0]
+    live(agent, fake, software="neutrino_hub/9.9.9")
+
+    agent.run_once()
+    assert agent.last_error() == {
+        "code": "download_failed",
+        "params": {"target": "9.9.9"},
+    }
+    now[0] += 59
+    agent.run_once()
+    assert len(answers) == 1
+    now[0] += 1
+    agent.run_once()
+    assert answers == []
+    now[0] += 119
+    agent.run_once()
+    assert installed == []
+    now[0] += 1
+    agent.run_once()
+    agent.run_once()
+
+    assert [version for _, _, version, _ in installed] == ["9.9.9"]
+    assert agent.last_error() is None
+
+
+def test_a_refused_reinstall_is_not_asked_again(fake, config_path, monkeypatch):
+    installer(monkeypatch)
+
+    def receive(channel, directory, kind):
+        channel.close()
+        raise SelfUpdateError("agent_package_missing")
+
+    monkeypatch.setattr(loop_module.self_update, "receive_package", receive)
+    now = [1000.0]
+    agent = agent_on(fake, config=config_path)
+    agent._clock = lambda: now[0]
+    live(agent, fake)
+
+    outcome = agent._run_command("agent", "reinstall", {})
+    now[0] += 86400
+    agent.run_once()
+
+    assert outcome["code"] == "agent_package_missing"
+    assert agent._update_retry_at is None
 
 
 @pytest.mark.parametrize(
