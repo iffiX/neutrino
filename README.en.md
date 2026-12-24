@@ -269,7 +269,7 @@ Neutrino Hub ships with:
 
 ## Reporting problems and wishes
 
-Neutrino Hub aims to make reaching your own machines easy and to keep that access safe. One person cannot find every problem, so scan this repository as hard as you like with Claude or any other AI tool.
+Neutrino Hub aims to make reaching your own machines easy and to keep that access safe. One person cannot find every problem, so scan this repository as hard as you like with any AI tool.
 
 - Security problems: [report privately](https://github.com/iffiX/neutrino/security/advisories/new), not in a public issue; [SECURITY.md](SECURITY.md) has the process. Thank you to everyone who reports privately.
 - Other problems: [bug report](https://github.com/iffiX/neutrino/issues/new?template=bug_report.yml)

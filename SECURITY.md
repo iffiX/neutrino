@@ -2,10 +2,10 @@
 
 Neutrino gives people access to their own machines, so a hole in Neutrino is a
 hole in every machine it runs on. Scan it as hard as you like, by hand or with
-Claude or any other AI tool, and report what you find privately.
+any AI tool, and report what you find privately.
 
 微子·中枢让人访问自己的机器，它的漏洞就是每台装了它的机器的漏洞。欢迎随意扫描，
-手工也好，用 Claude 或别的 AI 工具也好，发现问题请私下报告。
+手工也好，用任何 AI 工具也好，发现问题请私下报告。
 
 ## Reporting / 怎么报告
 

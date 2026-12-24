@@ -269,7 +269,7 @@ API 密钥或者订阅账号在中枢上添加一次，每台电脑上的 AI 工
 
 ## 报告问题和许愿
 
-微子·中枢想让大家方便地访问自己的机器，也要让这份访问是安全的。一个人查不完所有问题，欢迎用 Claude 或任何 AI 工具猛猛地扫描这个仓库。
+微子·中枢想让大家方便地访问自己的机器，也要让这份访问是安全的。一个人查不完所有问题，欢迎用任何 AI 工具猛猛地扫描这个仓库。
 
 - 安全问题：[私下报告](https://github.com/iffiX/neutrino/security/advisories/new)，不要开公开的 issue，处理流程见 [SECURITY.md](SECURITY.md)。非常感谢每一位私下报告的人。
 - 其他问题：[问题反馈](https://github.com/iffiX/neutrino/issues/new?template=bug_report.yml)
