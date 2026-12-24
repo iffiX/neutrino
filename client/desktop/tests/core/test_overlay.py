@@ -24,7 +24,9 @@ does not fit the state is dropped; the picker changes the engine only while
 off and nothing changes it by itself; a network the hub stops naming goes
 off with ``overlay_withdrawn``; an engine that stops by itself goes off with
 its code, and a status it gives no answer to leaves the network on; the one
-hub whose Use at start is on gets one connect at start; a
+hub whose Use at start is on gets one connect at start; a network the
+client's own engine still runs at start is ``on`` with no join, the hub
+last left on first, and is turned off as any other; a
 hub's network that one of this machine's own networks holds the hub's address
 in is running here, unless the client's own engine runs it or was left on with
 it, and a connect of it is refused ``overlay_running_here``, a /32 beside it
@@ -270,6 +272,66 @@ def test_a_network_stays_on_over_a_daemon_that_started_again(tmp_path):
     )
     assert socket.verbs.count("hold") == 1
     assert socket.daemon.handle({"verb": "holder"}, peer=HOLDER)["is_holder"] is True
+
+
+def test_a_network_the_daemon_kept_reads_on_when_the_client_starts_again(tmp_path):
+    platform = ScriptedPlatform(tmp_path)
+    platform.answer("easytier-cli", "peer", stdout=easytier_peers())
+    socket = RestartingSocket(tmp_path, platform)
+    socket.daemon.handle({"verb": "hold"}, peer=HOLDER)
+    socket.daemon.handle(
+        {
+            "verb": "join",
+            "network_name": "home",
+            "network_secret": "s3cret",  # scan: allow
+            "peer": "tcp://203.0.113.7:11010",
+            "hostname": "box",
+        },
+        peer=HOLDER,
+    )
+    socket.restart()
+    del socket.verbs[:]
+    hubs = Hubs({"h1": [EASYTIER]})
+    hubs.choices = {"h1": (True, "easytier")}
+    subject = OverlayMemberships(
+        platform=None,
+        bindings_of=hubs,
+        hostname="box",
+        log=discard,
+        on_route=hubs.route,
+        keep_choice=hubs.keep,
+        drivers={
+            "easytier": OverlayEasytierDriver(
+                platform=platform,
+                ask=functools.partial(ask_as_holder, ask=socket),
+            )
+        },
+        start_thread=run_inline,
+        login_timeout_s=0.05,
+        poll_s=0.01,
+        local_networks=discard_networks,
+    )
+
+    subject.resume()
+
+    row = subject.hub_row("h1")
+    assert (row["state"], row["address"], row["error"]) == (
+        "on",
+        "10.144.144.5",
+        None,
+    )
+    assert "join" not in socket.verbs
+    assert hubs.kept[-1] == ("h1", True, "easytier")
+
+    subject.disconnect("h1")
+
+    assert subject.hub_row("h1")["state"] == "off"
+    assert socket.verbs[-1] == "leave"
+    assert socket.daemon.networks() == []
+
+
+def discard_networks() -> list:
+    return []
 
 
 def test_the_hubs_address_is_its_own_then_a_url_inside_the_network():
@@ -1078,7 +1140,7 @@ def test_the_hub_with_connect_at_start_gets_one_connect_and_no_retry():
     assert subject.hub_row("h2")["state"] == "off"
 
 
-def test_a_hub_last_on_without_connect_at_start_stays_off_at_start():
+def test_a_hub_last_on_whose_engine_no_longer_runs_stays_off_at_start():
     subject, _engines, hubs, steps = subject_for({"h1": [EASYTIER]})
     hubs.choices = {"h1": (True, "easytier")}
 
@@ -1086,6 +1148,117 @@ def test_a_hub_last_on_without_connect_at_start_stays_off_at_start():
 
     assert steps == []
     assert subject.hub_row("h1")["state"] == "off"
+
+
+def test_a_network_the_engine_still_runs_reads_on_at_start_with_no_join():
+    subject, engines, hubs, steps = subject_for(
+        {"h1": [EASYTIER]}, networks=["192.168.1.0/24"], routes_accepted=[True]
+    )
+    hubs.choices = {"h1": (True, "easytier")}
+    engines["easytier"].is_on = True
+    engines["easytier"].peers = ["10.0.0.1"]
+
+    subject.resume()
+
+    row = subject.hub_row("h1")
+    assert (row["state"], row["address"], row["error"]) == ("on", "10.0.0.5", None)
+    assert (row["network"], row["stage"]) == ("easytier", "")
+    assert subject.job("h1") == ""
+    assert steps == []
+    assert hubs.kept[-1] == ("h1", True, "easytier")
+    assert hubs.routes[-1] == ("h1", "10.144.144.1", "easytier")
+    assert engines["easytier"].routes == [(True, ["192.168.1.0/24"])]
+
+    subject.disconnect("h1")
+
+    assert subject.hub_row("h1")["state"] == "off"
+    assert steps == [("leave", "easytier")]
+    assert hubs.kept[-1] == ("h1", False, "easytier")
+
+
+def test_a_running_network_is_taken_whatever_the_binding_last_said():
+    subject, engines, hubs, steps = subject_for({"h1": [NETBIRD, EASYTIER]})
+    hubs.choices = {"h1": (False, "netbird")}
+    engines["easytier"].is_on = True
+
+    subject.resume()
+
+    row = subject.hub_row("h1")
+    assert (row["state"], row["network"]) == ("on", "easytier")
+    assert steps == []
+    assert hubs.kept[-1] == ("h1", True, "easytier")
+
+
+def test_the_hub_last_left_on_takes_the_running_network_and_no_other_does():
+    subject, engines, hubs, steps = subject_for(
+        {"h1": [NETBIRD], "h2": [dict(NETBIRD, setup_key="K2")]}
+    )
+    hubs.choices = {"h2": (True, "netbird")}
+    engines["netbird"].is_on = True
+
+    subject.resume()
+
+    assert subject.hub_row("h2")["state"] == "on"
+    assert subject.hub_row("h1")["state"] == "off"
+    assert steps == []
+
+
+@pytest.mark.parametrize("fault", ["no_address", "unread", "daemon_down"])
+def test_an_engine_that_gives_no_address_at_start_leaves_the_line_off(fault):
+    subject, engines, hubs, steps = subject_for({"h1": [EASYTIER]})
+    hubs.choices = {"h1": (True, "easytier")}
+    engines["easytier"].is_on = True
+    if fault == "no_address":
+        engines["easytier"].address = ""
+    elif fault == "unread":
+        engines["easytier"].is_unread = True
+    else:
+        engines["easytier"].status_refusal = "overlay_daemon_down"
+
+    subject.resume()
+
+    assert subject.hub_row("h1")["state"] == "off"
+    assert subject.hub_row("h1")["error"] is None
+    assert steps == [] and hubs.kept == []
+
+
+def test_a_connect_begun_while_the_start_looks_keeps_the_line_its_own():
+    held = []
+    subject, engines, hubs, steps = subject_for(
+        {"h1": [EASYTIER]}, start_thread=held.append
+    )
+    engines["easytier"].is_on = True
+
+    def press_connect():
+        engines["easytier"].on_status = None
+        subject.connect("h1")
+
+    engines["easytier"].on_status = press_connect
+
+    subject.resume()
+
+    assert subject.job("h1") == "connecting"
+    assert subject.hub_row("h1")["state"] == "off"
+    assert engines["easytier"].routes == [] and hubs.kept == []
+
+    held[0]()
+
+    assert subject.hub_row("h1")["state"] == "on"
+    assert steps == [("join", "easytier")]
+
+
+def test_connect_at_start_of_another_hub_is_refused_over_a_running_network():
+    subject, engines, hubs, steps = subject_for({"h1": [EASYTIER], "h2": [NETBIRD]})
+    hubs.choices = {"h1": (True, "easytier")}
+    hubs.auto_connect = {"h2"}
+    engines["easytier"].is_on = True
+
+    subject.resume()
+
+    assert subject.hub_row("h1")["state"] == "on"
+    assert subject.hub_row("h2")["state"] == "off"
+    assert subject.hub_row("h2")["error"]["code"] == "overlay_other_network"
+    assert steps == []
 
 
 def test_a_release_stops_the_engine_of_the_hub_left():
@@ -1440,7 +1613,7 @@ def test_a_network_the_client_left_on_at_its_last_quit_is_not_running_here():
 
 def test_a_network_the_clients_own_engine_runs_with_its_line_off_is_not_running_here():
     """A line that went off while the client's daemon kept the network: the
-    next start connects to it, never refuses it ``overlay_running_here``."""
+    next start takes it over, never refuses it ``overlay_running_here``."""
     subject, engines, hubs, steps = subject_for(
         {"h1": [EASYTIER]}, networks=["10.144.144.0/24"]
     )
@@ -1454,7 +1627,7 @@ def test_a_network_the_clients_own_engine_runs_with_its_line_off_is_not_running_
     subject.resume()
 
     assert subject.hub_row("h1")["state"] == "on"
-    assert steps == [("join", "easytier")]
+    assert steps == []
 
 
 # --- a driver that asks the hub for a key ---

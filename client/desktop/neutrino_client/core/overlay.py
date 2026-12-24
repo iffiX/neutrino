@@ -600,7 +600,9 @@ class OverlayMemberships:
     ``connecting`` in its one stage ``login``: the engine up and an address
     on the network within its limit, and the network is then ``on``,
     whatever the hub's channel does. Nothing here retries, moves to another
-    network, or changes the choice. While a hub's network is on, the poll asks its
+    network, or changes the choice. At start, the one network the client's
+    own engine already runs is ``on`` with no connect. While a hub's network
+    is on, the poll asks its
     engine whether it still stands, a change of the engine's peers between
     two polls names the hub's route again as a network change, and a
     network the hub stops naming is left with ``overlay_withdrawn``.
@@ -951,13 +953,17 @@ class OverlayMemberships:
             self._is_keeping = False
 
     def resume(self) -> None:
-        """Connect once the hub whose Use at start is on."""
+        """Take over a network the client's own engine runs, then connect once the hub whose Use at start is on."""
         self.refresh_bindings()
+        self._take_over_running()
         with self._lock:
             hub_ids = [
                 hub_id
                 for hub_id, choice in self._choices.items()
-                if choice.get("is_auto_connect") and self._materials.get(hub_id)
+                if choice.get("is_auto_connect")
+                and self._materials.get(hub_id)
+                and (self._records.get(hub_id) or _off_record())["state"]
+                == OVERLAY_STATE_OFF
             ]
         for hub_id in hub_ids[:1]:
             self._log(f"overlay: {hub_id} connects at start; connecting once")
@@ -1177,6 +1183,75 @@ class OverlayMemberships:
         if not is_current:
             return
         self._log(f"overlay: on {overlay_network(material)} as {address}")
+        self._tell_on(hub_id, material, status, urls)
+
+    def _take_over_running(self) -> None:
+        """Turn on the line of the one network the client's own engine already runs.
+
+        The hubs last left on come first, each with its chosen network
+        first. The first network whose engine reads on with an address is
+        taken, with no join. Nothing is taken while any line is not off or
+        a step runs, a connect begun during the look among them.
+        """
+        with self._lock:
+            is_busy = any(
+                record["state"] != OVERLAY_STATE_OFF or record["job"]
+                for record in self._records.values()
+            )
+            left_on = [
+                hub_id
+                for hub_id in self._materials
+                if (self._choices.get(hub_id) or {}).get("is_on")
+            ]
+            others = [hub_id for hub_id in self._materials if hub_id not in left_on]
+            candidates = []
+            for hub_id in left_on + others:
+                chosen = self._chosen(hub_id)
+                rest = [
+                    material
+                    for material in self._materials.get(hub_id) or []
+                    if material is not chosen
+                ]
+                candidates += [
+                    (hub_id, material)
+                    for material in ([chosen] if chosen else []) + rest
+                ]
+        if is_busy:
+            return
+        for hub_id, material in candidates:
+            status = self._own_engine_status(material)
+            if not status or not status["is_on"] or not status["address"]:
+                continue
+            with self._lock:
+                is_busy = any(
+                    record["state"] != OVERLAY_STATE_OFF or record["job"]
+                    for record in self._records.values()
+                )
+                if is_busy or hub_id not in self._materials:
+                    return
+                record = self._records.setdefault(hub_id, _off_record())
+                record.update(
+                    state=OVERLAY_STATE_ON,
+                    stage="",
+                    is_waiting=False,
+                    address=status["address"],
+                    peers=list(status.get("peers") or []),
+                    error=None,
+                    job="",
+                    material=material,
+                    count=record["count"] + 1,
+                    cancel=None,
+                )
+                urls = list(self._urls.get(hub_id) or [])
+            self._log(
+                f"overlay: on {overlay_network(material)} as {status['address']},"
+                " running at start"
+            )
+            self._tell_on(hub_id, material, status, urls)
+            return
+
+    def _tell_on(self, hub_id: str, material: dict, status: dict, urls: list) -> None:
+        """Give a network that turned on the routes switch, its place on the binding and its route to the hub."""
         self._apply_routes(hub_id, material)
         self._keep(hub_id, True, material["provider"])
         self._on_change()
@@ -1396,14 +1471,18 @@ class OverlayMemberships:
 
     def _is_own_engine_on(self, material: dict) -> bool:
         """Whether the client's own engine runs the network an object names."""
+        status = self._own_engine_status(material)
+        return bool(status and status["is_on"])
+
+    def _own_engine_status(self, material: dict) -> "dict | None":
+        """The client's own engine's status for a network; None when it gives none."""
         driver = self._drivers.get(material["provider"])
         if driver is None:
-            return False
+            return None
         try:
-            status = driver.status(material)
+            return driver.status(material)
         except (OverlayControlError, PlatformUnsupportedError):
-            return False
-        return bool(status and status["is_on"])
+            return None
 
     def _chosen(self, hub_id: str) -> "dict | None":
         """The network the person chose for a hub, its first until they do; the lock is held."""
