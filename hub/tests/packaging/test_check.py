@@ -620,8 +620,9 @@ def client_data(check, monkeypatch, tmp_path):
         asked.append(command[1])
         return command[1] + " " + access.get(command[1], closed)
 
-    monkeypatch.setattr(check, "_answer", answer)
+    monkeypatch.setattr(check, "_answer", lambda command: None)
     check._plant_client_windows_leftovers()
+    monkeypatch.setattr(check, "_answer", answer)
     return data, access, asked
 
 
@@ -1174,6 +1175,110 @@ def test_the_check_leaves_a_folder_as_this_accounts(check, monkeypatch, tmp_path
     ]
 
 
+def test_the_check_leaves_what_an_earlier_build_would_have(
+    check, monkeypatch, tmp_path
+):
+    """Both folders closed before anything is made under the data folder,
+    each leftover file with its own grant, and the whole tree the
+    administrators' own."""
+    commands = []
+    data = tmp_path / "ProgramData" / "Neutrino" / "client"
+    monkeypatch.setattr(check, "CLIENT_WINDOWS_DATA", data)
+    monkeypatch.setattr(
+        check,
+        "_answer",
+        lambda command: commands.append(
+            command + [sorted(path.name for path in data.rglob("*"))]
+        ),
+    )
+
+    check._plant_client_windows_leftovers()
+
+    owner, closed = ["/setowner", "*S-1-5-32-544"], ["/inheritance:r", "/grant:r"]
+    grants = ["*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F"]
+    files = ["earlier_build.log", "earlier_build.txt", "log", "state"]
+    assert commands == [
+        ["icacls", str(data.parent), *owner, []],
+        ["icacls", str(data.parent), *closed, *grants, "*S-1-5-32-545:RX", []],
+        ["icacls", str(data), *owner, []],
+        ["icacls", str(data), *closed, *grants, []],
+        [
+            "icacls",
+            str(data / "log" / "earlier_build.log"),
+            "/grant",
+            "*S-1-5-32-545:R",
+            ["earlier_build.log", "log"],
+        ],
+        [
+            "icacls",
+            str(data / "state" / "earlier_build.txt"),
+            "/grant",
+            "*S-1-5-32-545:R",
+            files,
+        ],
+        ["icacls", str(data), *owner, "/T", files],
+    ]
+
+
+def test_the_check_leaves_a_folder_as_the_administrators_open_to_every_person(
+    check, monkeypatch, tmp_path
+):
+    commands = []
+    folder = tmp_path / "Neutrino"
+    monkeypatch.setattr(check, "_answer", commands.append)
+
+    check._plant_windows_open_folder(folder)
+
+    assert (folder / "planted.txt").is_file()
+    assert commands == [
+        ["icacls", str(folder), "/setowner", "*S-1-5-32-544"],
+        ["icacls", str(folder), "/grant", "*S-1-5-32-545:(OI)(CI)M"],
+    ]
+
+
+def test_the_check_leaves_a_folder_as_an_install_does(check, monkeypatch, tmp_path):
+    commands = []
+    folder = tmp_path / "Neutrino"
+    monkeypatch.setattr(check, "_answer", commands.append)
+
+    check._leave_windows_folder(folder, check.WINDOWS_DATA_PARENT_GRANTS)
+
+    assert folder.is_dir()
+    assert commands == [
+        ["icacls", str(folder), "/setowner", "*S-1-5-32-544"],
+        [
+            "icacls",
+            str(folder),
+            "/inheritance:r",
+            "/grant:r",
+            "*S-1-5-18:(OI)(CI)F",
+            "*S-1-5-32-544:(OI)(CI)F",
+            "*S-1-5-32-545:RX",
+        ],
+    ]
+
+
+def test_a_data_folder_set_aside_is_found_alone_or_with_the_folder_above_it(
+    check, tmp_path
+):
+    """A Neutrino folder set aside without the data folder in it, and
+    another package's folder set aside, are not the data folder's."""
+    parent = tmp_path / "Neutrino"
+    (parent / "agent").mkdir(parents=True)
+    (parent / "client.set_aside_89ab").mkdir()
+    (tmp_path / "Neutrino.set_aside_0000").mkdir()
+
+    assert check._windows_asides(parent / "agent") == []
+
+    (parent / "agent.set_aside_0123").mkdir()
+    (tmp_path / "Neutrino.set_aside_4567" / "agent").mkdir(parents=True)
+
+    assert check._windows_asides(parent / "agent") == [
+        str(tmp_path / "Neutrino.set_aside_4567" / "agent"),
+        str(parent / "agent.set_aside_0123"),
+    ]
+
+
 DESCRIPTOR = "O:BAG:SYD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1200a9;;;BU)"
 
 
@@ -1221,6 +1326,7 @@ def test_the_neutrino_folder_with_another_descriptor_fails_the_check(
         ("set aside twice", False, "did not set"),
         ("set aside without its file", False, "did not set"),
         ("set aside as the administrators'", False, "for S-1-5-32-544"),
+        ("set aside as the administrators', planted as theirs", False, ""),
         ("set aside", True, "no "),
         ("set aside, a new one made", False, "is there again"),
         ("set aside, another account's made", True, "is owned by S-1-5-21-1-2-3-1001"),
@@ -1251,19 +1357,26 @@ def test_a_planted_folder_is_set_aside_whole_and_not_adopted(
         check, "_powershell", lambda script: owners[Path(script.split("'")[1])]
     )
 
+    is_another_accounts = "planted as theirs" not in left
     if said:
         with pytest.raises(SystemExit) as raised:
-            check._check_windows_folder_set_aside(folder, is_made_anew=is_made_anew)
+            check._check_windows_folder_set_aside(
+                folder,
+                is_made_anew=is_made_anew,
+                is_another_accounts=is_another_accounts,
+            )
         assert said in str(raised.value)
     else:
-        check._check_windows_folder_set_aside(folder, is_made_anew=is_made_anew)
+        check._check_windows_folder_set_aside(
+            folder, is_made_anew=is_made_anew, is_another_accounts=is_another_accounts
+        )
 
 
 def test_the_hub_installs_over_a_planted_neutrino_folder(check, monkeypatch, tmp_path):
     done = []
     monkeypatch.setattr(check, "_require_host", lambda *_: None)
     monkeypatch.setattr(check, "_set_runner_password", lambda account: "x")
-    monkeypatch.setattr(check, "_plant_windows_folder", done.append)
+    monkeypatch.setattr(check, "_plant_windows_open_folder", done.append)
     monkeypatch.setattr(check, "_print_log", lambda *_: None)
     monkeypatch.setattr(
         check, "_msiexec", lambda action, msi, log: done.append(action) or 1603
@@ -1849,6 +1962,15 @@ def upgrade_box(check, monkeypatch, tmp_path):
     monkeypatch.setattr(check, "AGENT_WINDOWS_FOLDER", folder)
     monkeypatch.setattr(check, "_wait_for_earlier_rustdesk", lambda: True)
     monkeypatch.setattr(check, "_wait_for_earlier_rustdesk_gone", lambda: True)
+    monkeypatch.setattr(check, "WINDOWS_DATA_PARENT", tmp_path / "data" / "Neutrino")
+    monkeypatch.setattr(
+        check, "AGENT_WINDOWS_DATA", tmp_path / "data" / "Neutrino" / "agent"
+    )
+    monkeypatch.setattr(
+        check,
+        "_leave_windows_folder",
+        lambda folder, grants: done.append([folder.name, *grants]),
+    )
     monkeypatch.setattr(check, "_plant_windows_folder", done.append)
     monkeypatch.setattr(check, "_print_log", lambda *_: None)
     monkeypatch.setattr(
@@ -1879,9 +2001,23 @@ def test_the_agent_upgrade_may_owe_a_restart_and_the_fresh_install_starts_clean(
         ("/i", True),
         ("/x", True),
         "drop",
+        ["Neutrino", *check.WINDOWS_DATA_PARENT_GRANTS],
         check.AGENT_WINDOWS_DATA,
         ("/i", False),
     ]
+
+
+def test_an_agent_upgrade_that_sets_the_earlier_tree_aside_fails_the_check(
+    check, upgrade_box, tmp_path
+):
+    (check.WINDOWS_DATA_PARENT / "agent.set_aside_0123").mkdir(parents=True)
+
+    with pytest.raises(
+        SystemExit, match="the upgrade set aside .*agent.set_aside_0123"
+    ):
+        check.check_agent_windows(tmp_path / "agent.msi")
+
+    assert upgrade_box == ["agent_windows", ("/i", True)]
 
 
 def test_the_runners_windows_password_reaches_powershell_by_its_environment(

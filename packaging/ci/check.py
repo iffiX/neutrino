@@ -16,7 +16,8 @@ The targets:
   entry, no ``Program Files\\RustDesk``, no process; removing it takes the
   service and the folder away, with a scheduled task and a firewall rule
   named as a module names them, and leaves a rule named as the hub names
-  its own; a data folder planted as another account's is set aside under
+  its own; the install over the released 0.4.0 keeps that agent's data
+  folder, a data folder planted as another account's is set aside under
   another name and a new one stands in its place, and the ``Neutrino``
   folder under ProgramData is closed. Windows.
 - ``client_windows``: the .msi installs, ``nclient --version`` answers,
@@ -42,8 +43,9 @@ The targets:
   the screen, the app opened and the .pkg installed again leaves a new app
   running, and an install with the app quit opens none. macOS.
 - ``hub_windows``: the .msi installs over a ``Neutrino`` folder planted
-  under ProgramData as another account's, which is set aside under another
-  name with a new, closed one in its place, ``nhub --version`` answers, the
+  under ProgramData as the administrators' own with a grant that lets every
+  person change it, which is set aside under another name with a new,
+  closed one in its place, ``nhub --version`` answers, the
   carried ``frpc --version`` answers the pinned version, the
   ``neutrino_hub`` service runs and serves the setup wizard on the panel's
   port with the rule ``neutrino_hub_setup`` in Windows Firewall, ``nhub
@@ -231,8 +233,8 @@ CLIENT_WINDOWS_EASYTIER_STATE = (
     PROGRAM_DATA / "Neutrino" / "client" / "state" / "easytier"
 )
 # The client's data folder, the folders under it whose access lists the check
-# reads, and what an earlier build is made to have left there before the
-# install: each readable by every person, as ProgramData's grants make it.
+# reads, and the files an earlier build is made to have left there before
+# the install, each with a grant of its own to every person.
 CLIENT_WINDOWS_DATA = PROGRAM_DATA / "Neutrino" / "client"
 CLIENT_WINDOWS_DATA_FOLDERS = ("", "state", "state/netbird", "log")
 CLIENT_WINDOWS_DATA_LEFTOVERS = ("log/earlier_build.log", "state/earlier_build.txt")
@@ -264,12 +266,22 @@ WINDOWS_DESCRIPTOR_PATTERN = re.compile(
 # The hub's and the agent's data folders, the folder the check plants under
 # the client's, the file each planted folder holds, and what the name of a
 # folder the install set aside carries. A planted folder has this account as
-# its owner, as an account that made it before the install would be.
+# its owner, as an account that made it before the install would be, or is
+# the administrators' own with a grant that lets every person change it.
 HUB_WINDOWS_DATA = PROGRAM_DATA / "Neutrino" / "hub"
 AGENT_WINDOWS_DATA = PROGRAM_DATA / "Neutrino" / "agent"
 CLIENT_WINDOWS_DATA_PLANTED = CLIENT_WINDOWS_DATA / "state" / "earlier_account"
 WINDOWS_DATA_PLANTED_FILE = "planted.txt"
 WINDOWS_DATA_ASIDE_MARK = ".set_aside_"
+# What icacls is given: the administrators as an owner, the whole access
+# list an install leaves on a data folder and on the Neutrino folder, a
+# leftover file's own grant to every person, and the grant that lets every
+# person change a folder.
+WINDOWS_ADMINISTRATORS = "*S-1-5-32-544"
+WINDOWS_DATA_FOLDER_GRANTS = ("*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F")
+WINDOWS_DATA_PARENT_GRANTS = WINDOWS_DATA_FOLDER_GRANTS + ("*S-1-5-32-545:RX",)
+WINDOWS_LEFTOVER_GRANT = "*S-1-5-32-545:R"
+WINDOWS_OPEN_GRANT = "*S-1-5-32-545:(OI)(CI)M"
 # The relaunch tasks an upgrade starts, and the one the check plants in their
 # name: run as SYSTEM, it writes a marker, which shows the installer's last
 # step starts every such task. A runner has no signed-in person to start a
@@ -609,6 +621,7 @@ def check_agent_windows(msi: Path) -> None:
     """
     _require_host("win32", "Windows")
     _agent_windows_upgrade(msi)
+    _leave_windows_folder(WINDOWS_DATA_PARENT, WINDOWS_DATA_PARENT_GRANTS)
     _plant_windows_folder(AGENT_WINDOWS_DATA)
     log = Path(tempfile.gettempdir()) / "agent_install.log"
     code = _msiexec("/i", msi, log)
@@ -692,6 +705,9 @@ def _agent_windows_upgrade(msi: Path) -> None:
             "or its service"
         )
     print(f"the agent installed over its {PACKAGING_EARLIER_VERSION}")
+    asides = _windows_asides(AGENT_WINDOWS_DATA)
+    if asides:
+        raise SystemExit(f"the upgrade set aside {', '.join(asides)}")
     _take_upgrade_away(msi, "agent_windows", AGENT_WINDOWS_FOLDER)
 
 
@@ -1090,11 +1106,30 @@ def _relaunch_tasks() -> list:
 
 
 def _plant_client_windows_leftovers() -> None:
-    """Leave what an earlier build would have, with ProgramData's grants on it."""
+    """Leave what an earlier build would have: the Neutrino folder and the
+    data folder the administrators' own, each with the access list an
+    install leaves on it, and under the data folder files with a grant of
+    their own to every person.
+
+    Raises:
+        SystemExit: When icacls refuses.
+    """
+    _leave_windows_folder(CLIENT_WINDOWS_DATA.parent, WINDOWS_DATA_PARENT_GRANTS)
+    _leave_windows_folder(CLIENT_WINDOWS_DATA, WINDOWS_DATA_FOLDER_GRANTS)
     for relative in CLIENT_WINDOWS_DATA_LEFTOVERS:
         path = CLIENT_WINDOWS_DATA / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("left by an earlier build\n", encoding="utf-8")
+        _answer(["icacls", str(path), "/grant", WINDOWS_LEFTOVER_GRANT])
+    _answer(
+        [
+            "icacls",
+            str(CLIENT_WINDOWS_DATA),
+            "/setowner",
+            WINDOWS_ADMINISTRATORS,
+            "/T",
+        ]
+    )
 
 
 def _plant_client_windows_link() -> None:
@@ -1163,18 +1198,73 @@ def _plant_windows_folder(folder: Path) -> None:
         _answer(["icacls", str(path), "/setowner", os.environ["USERNAME"]])
 
 
-def _check_windows_folder_set_aside(folder: Path, *, is_made_anew: bool) -> None:
+def _plant_windows_open_folder(folder: Path) -> None:
+    """Leave a folder holding one file, the administrators' own, with a
+    grant that lets every person change it.
+
+    Raises:
+        SystemExit: When icacls refuses.
+    """
+    _leave_windows_folder(folder)
+    planted = folder / WINDOWS_DATA_PLANTED_FILE
+    planted.write_text("left by an administrator\n", encoding="utf-8")
+    _answer(["icacls", str(folder), "/grant", WINDOWS_OPEN_GRANT])
+
+
+def _leave_windows_folder(folder: Path, grants: tuple = ()) -> None:
+    """Leave a folder the administrators' own, with the named grants as its
+    whole access list when any is named.
+
+    Args:
+        folder: The folder, made when it is missing.
+        grants: Each grant as icacls takes it.
+
+    Raises:
+        SystemExit: When icacls refuses.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    _answer(["icacls", str(folder), "/setowner", WINDOWS_ADMINISTRATORS])
+    if grants:
+        _answer(["icacls", str(folder), "/inheritance:r", "/grant:r", *grants])
+
+
+def _windows_asides(folder: Path) -> list:
+    """Where an install set a data folder aside: alone, or inside the
+    Neutrino folder set aside whole.
+
+    Args:
+        folder: The data folder, by the path it had.
+
+    Returns:
+        Each place, as text.
+    """
+    parent = folder.parent
+    found = list(parent.glob(f"{folder.name}{WINDOWS_DATA_ASIDE_MARK}*"))
+    found += [
+        aside / folder.name
+        for aside in parent.parent.glob(f"{parent.name}{WINDOWS_DATA_ASIDE_MARK}*")
+        if (aside / folder.name).exists()
+    ]
+    return sorted(str(path) for path in found)
+
+
+def _check_windows_folder_set_aside(
+    folder: Path, *, is_made_anew: bool, is_another_accounts: bool = True
+) -> None:
     """A planted folder was set aside under another name with its file and
     its owner, and what stands in its place is the install's.
 
     Args:
         folder: The planted folder.
         is_made_anew: Whether the install makes a folder in its place.
+        is_another_accounts: Whether the folder was planted as another
+            account's.
 
     Raises:
         SystemExit: When the folder was kept, was set aside more or less
-            than once, or was set aside as the administrators' or SYSTEM's,
-            or when the folder in its place is missing or another account's.
+            than once, or another account's was set aside as the
+            administrators' or SYSTEM's, or when the folder in its place is
+            missing or another account's.
     """
     if (folder / WINDOWS_DATA_PLANTED_FILE).exists():
         raise SystemExit(f"the install kept {folder} as another account left it")
@@ -1183,7 +1273,7 @@ def _check_windows_folder_set_aside(folder: Path, *, is_made_anew: bool) -> None
     if len(asides) != 1 or not (asides[0] / WINDOWS_DATA_PLANTED_FILE).is_file():
         raise SystemExit(f"the install did not set {folder} aside once, whole")
     owner = _powershell(WINDOWS_OWNER_SCRIPT.format(path=asides[0]))
-    if owner in WINDOWS_DATA_OWNERS:
+    if is_another_accounts and owner in WINDOWS_DATA_OWNERS:
         raise SystemExit(f"the install took {asides[0]} for {owner}")
     if is_made_anew:
         if not folder.is_dir():
@@ -1467,7 +1557,7 @@ def check_hub_windows(msi: Path) -> None:
     _require_host("win32", "Windows")
     account = os.environ.get("USERNAME", "")
     account_password = _set_runner_password(account)
-    _plant_windows_folder(WINDOWS_DATA_PARENT)
+    _plant_windows_open_folder(WINDOWS_DATA_PARENT)
     log = Path(tempfile.gettempdir()) / "hub_install.log"
     code = _msiexec("/i", msi, log)
     print(f"msiexec /i exited {code}")
@@ -1477,7 +1567,9 @@ def check_hub_windows(msi: Path) -> None:
         raise SystemExit("the hub did not install")
     _check_no_pending_rename()
     _check_windows_data_parent()
-    _check_windows_folder_set_aside(WINDOWS_DATA_PARENT, is_made_anew=True)
+    _check_windows_folder_set_aside(
+        WINDOWS_DATA_PARENT, is_made_anew=True, is_another_accounts=False
+    )
     _check_windows_owner(HUB_WINDOWS_DATA)
     version = _answer([str(nhub), "--version"])
     print(f"nhub {version}")
