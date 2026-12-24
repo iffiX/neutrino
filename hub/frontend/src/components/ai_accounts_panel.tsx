@@ -70,6 +70,8 @@ const WINDOW_WORD_KEYS: Record<string, string> = {
 };
 /** A model's own weekly window: this, then the model's family. */
 const MODEL_WEEK_PREFIX = "7d_";
+/** A usage scope no model has claimed yet: this, then the scope's id. */
+const MODEL_SCOPE_PREFIX = "7d_scope_";
 
 /** The sentence keying each error code the accounts endpoints return. */
 const ERROR_KEYS: Record<string, string> = {
@@ -801,12 +803,15 @@ function describeAccount(account: CliproxyApiAccountView): {
   return { tone: "ok", word: t("state.serving") };
 }
 
-/** The word under a window's ring: its own word, a model's week by the
- * model's family, else its name. */
+/** The word under a window's ring: its own word, an unclaimed scope's
+ * week, a model's week by the model's family, else its name. */
 function windowWord(name: string): string {
   const key = WINDOW_WORD_KEYS[name];
   if (key !== undefined) {
     return t(key);
+  }
+  if (name.startsWith(MODEL_SCOPE_PREFIX)) {
+    return t("ui.ai.quota_7d_scope");
   }
   if (name.startsWith(MODEL_WEEK_PREFIX)) {
     const family = name.slice(MODEL_WEEK_PREFIX.length);

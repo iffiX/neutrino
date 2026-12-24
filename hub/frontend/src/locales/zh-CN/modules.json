@@ -185,6 +185,7 @@
   "ui.ai.quota_5h": "5 小时",
   "ui.ai.quota_7d": "7 天",
   "ui.ai.quota_7d_model": "{model} 7 天",
+  "ui.ai.quota_7d_scope": "单个模型 7 天",
   "ui.ai.quota_month": "本月",
   "ui.ai.quota_not_started": "未开始",
   "ui.ai.quota_resets": "{time} 重置",

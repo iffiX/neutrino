@@ -385,6 +385,7 @@ gateway listens on the hub's loopback alone.
 | `ui.ai.plan_until`, the end of that subscription | until {date} | {date} 到期 |
 | `ui.ai.quota_5h`, `ui.ai.quota_7d`, `ui.ai.quota_month`, the words under an account's rings | 5 h, 7 days, Month | 5 小时、7 天、本月 |
 | `ui.ai.quota_7d_model`, the word under a model's own weekly ring, `{model}` its family such as `Fable` | {model} 7 days | {model} 7 天 |
+| `ui.ai.quota_7d_scope`, the word under the weekly ring of a usage scope no model has claimed yet | One model 7 days | 单个模型 7 天 |
 | `ui.ai.quota_not_started`, under a ring in place of its reset, a window not started | not started | 未开始 |
 | `ui.ai.quota_resets`, under a ring | resets {time} | {time} 重置 |
 | `ui.ai.quota_updated`, after the rings, `{ago}` the newest window's time | updated {ago} | 更新于 {ago} |

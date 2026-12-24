@@ -262,7 +262,7 @@ def test_a_claude_plan_with_no_5h_header_shows_its_week_and_each_scope_by_its_id
 
     assert [(w["name"], w["used_share"], w["resets_at"]) for w in windows] == [
         ("7d", 0.07, "2026-12-23T03:00:00Z"),
-        ("7d_264d05e766ec", 0.09, "2026-12-23T03:00:00Z"),
+        ("7d_scope_264d05e766ec", 0.09, "2026-12-23T03:00:00Z"),
     ]
     assert {w["seen_at"] for w in windows} == {"2026-12-21T10:00:00Z"}
 
@@ -307,7 +307,7 @@ def test_each_window_comes_from_the_newest_snapshot_naming_it_in_any_case():
 
     assert [(w["name"], w["used_share"], w["seen_at"]) for w in windows] == [
         ("7d", 0.07, "2026-12-21T10:00:00Z"),
-        ("7d_264d05e766ec", 0.09, "2026-12-21T10:00:00Z"),
+        ("7d_scope_264d05e766ec", 0.09, "2026-12-21T10:00:00Z"),
         ("5h", 0.4, "2026-12-21T08:00:00Z"),
     ]
 
@@ -551,5 +551,5 @@ def test_merged_windows_put_5h_7d_and_month_first():
     assert [w["name"] for w in merged_windows(signals, read)] == [
         "5h",
         "7d",
-        "7d_264d05e766ec",
+        "7d_scope_264d05e766ec",
     ]

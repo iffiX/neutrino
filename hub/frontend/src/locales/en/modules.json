@@ -185,6 +185,7 @@
   "ui.ai.quota_5h": "5 h",
   "ui.ai.quota_7d": "7 days",
   "ui.ai.quota_7d_model": "{model} 7 days",
+  "ui.ai.quota_7d_scope": "One model 7 days",
   "ui.ai.quota_month": "Month",
   "ui.ai.quota_not_started": "not started",
   "ui.ai.quota_resets": "resets {time}",

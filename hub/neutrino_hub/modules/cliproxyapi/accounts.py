@@ -87,6 +87,8 @@ CLAUDE_LIMIT_SCOPED = "weekly_scoped"
 WINDOW_RANKS = {"5h": 0, "7d": 1, "month": 2}
 # A model's own weekly window: this, then the model's family.
 MODEL_WEEK_PREFIX = "7d_"
+# A usage scope no model has claimed yet: this, then the scope's id.
+MODEL_SCOPE_PREFIX = "7d_scope_"
 # The word a Claude model's name starts with, before its family.
 CLAUDE_NAME_WORD = "claude"
 KIMI_READ_WINDOWS = {"limit_5h": "5h", "limit_7d": "7d", "limit_month_total": "month"}
@@ -654,7 +656,7 @@ def _claude_signal_windows(signals: dict, scope_names: dict) -> list:
             continue
         windows.append(_window(name, _share(share, percent=False), reset))
     for scope, held in _usage_scopes(signals).items():
-        name = scope_names.get(scope) or MODEL_WEEK_PREFIX + scope
+        name = scope_names.get(scope) or MODEL_SCOPE_PREFIX + scope
         windows.append(
             _window(
                 name,

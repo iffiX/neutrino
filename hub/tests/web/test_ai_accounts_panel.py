@@ -63,7 +63,7 @@ def test_the_row_words_say_what_ui_text_writes(language):
         catalog.update(json.loads((LOCALES_DIR / language / name).read_text("utf-8")))
     words = ui_text_words()[language]
 
-    assert len(words) == 17
+    assert len(words) == 18
     for key, sentence in words.items():
         assert catalog[key] == sentence
 
@@ -172,6 +172,8 @@ def test_a_window_not_started_reads_0_and_a_models_week_its_model():
     )
     assert "return Number.isNaN(resetsAt) || resetsAt > Date.now();" in source
     assert 'const MODEL_WEEK_PREFIX = "7d_";' in source
+    assert 'const MODEL_SCOPE_PREFIX = "7d_scope_";' in source
+    assert 'return t("ui.ai.quota_7d_scope");' in source
     assert 'return t("ui.ai.quota_7d_model", {' in source
 
 
