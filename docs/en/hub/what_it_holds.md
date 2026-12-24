@@ -46,6 +46,8 @@ The hub keeps this data in these directories:
 | Configuration | `/etc/neutrino/hub`     | `/Library/Application Support/Neutrino/hub/config` | `C:\ProgramData\Neutrino\hub\config` |
 | State         | `/var/lib/neutrino/hub` | `/Library/Application Support/Neutrino/hub/state`  | `C:\ProgramData\Neutrino\hub\state`  |
 
+On Windows, the installer checks the folders under `C:\ProgramData\Neutrino`. When a folder was made by another account or is a link, the installer renames it and makes the folder again. So a junction cannot move these folders to another drive.
+
 ## Connections the hub makes
 
 The hub itself makes these connections:

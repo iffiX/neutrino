@@ -46,6 +46,8 @@ frpc 和 cloudflared 运行时读取的文件里也有令牌。这些文件和 T
 | 配置 | `/etc/neutrino/hub`     | `/Library/Application Support/Neutrino/hub/config` | `C:\ProgramData\Neutrino\hub\config` |
 | 状态 | `/var/lib/neutrino/hub` | `/Library/Application Support/Neutrino/hub/state`  | `C:\ProgramData\Neutrino\hub\state`  |
 
+在 Windows 上，安装程序会检查 `C:\ProgramData\Neutrino` 下的目录。如果某个目录是别的账户创建的，或者是一个链接，安装程序会给它改名，再新建这个目录。所以不能用目录联接（junction）把这些目录移到别的盘。
+
 ## 中枢发起的连接
 
 中枢自身发起的连接如下。

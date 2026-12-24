@@ -916,7 +916,7 @@ This share no longer exists. Refresh the page.
 
 ### `web_share_no_public_address`
 
-No access method that outside networks can reach is on, so the hub generates no share link. The panel shows **First turn on one way in from the internet: Direct, DDNS, SakuraFrp, OpenFrp or the SSH relay.** NetBird, EasyTier, Tailscale or Cloudflare Tunnel alone gives the same result. To fix it:
+No access method that outside networks can reach is on, so the hub generates no share link. The panel shows **First turn on one way in from the internet: Direct, DDNS, frps, SakuraFrp, OpenFrp, ChmlFrp or the SSH relay.** NetBird, EasyTier, Tailscale or Cloudflare Tunnel alone gives the same result. To fix it:
 
 1. Turn on one of the own frp server, SakuraFrp, OpenFrp, ChmlFrp, the SSH relay, Direct or DDNS; see [Choose an access method](/en/access/ways_in).
 1. Generate the share link again, as [App shares](/en/share/web_share) describes.
@@ -1205,7 +1205,7 @@ Windows already connects to this server with another account. Disconnect that co
 
 ### `files_adapter_unavailable`
 
-The Windows files adapter service is missing or stopped. Run `sc query NeutrinoClientFiles`. If the service is missing, reinstall the client.
+The Windows client daemon service, which runs the files adapter, is missing or stopped. Run `sc query NeutrinoClientDaemon`. If the service is missing, reinstall the client.
 
 ### `files_adapter_in_use`
 

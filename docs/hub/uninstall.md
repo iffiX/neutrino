@@ -83,8 +83,7 @@ sudo rm -rf "/Library/Application Support/Neutrino/agent" /Library/Logs/Neutrino
 卸载客户端时，运行下面的命令。
 
 ```bash
-sudo launchctl bootout system/com.neutrino.client.easytier
-sudo launchctl bootout system/com.neutrino.client.netbird
+sudo launchctl bootout system/com.neutrino.client.daemon
 sudo rm -f /Library/LaunchDaemons/com.neutrino.client.*.plist /usr/local/bin/nclient
 sudo rm -rf "/Applications/Neutrino Client.app"
 ```
@@ -121,3 +120,5 @@ sudo setsebool -P samba_export_all_rw off
 | 日志                            | `/var/log/neutrino/<包名>`      | `/Library/Logs/Neutrino/<包名>`                       | `C:\ProgramData\Neutrino\<包名>\log`    |
 | 每个账户的客户端配置            | `~/.config/neutrino/client`     | `~/Library/Application Support/Neutrino/client`       | `%APPDATA%\Neutrino\client`             |
 | CloudCLI、Codeg、思源笔记的数据 | `~/.local/share/neutrino/agent` | `~/Library/Application Support/Neutrino/agent`        | `%LOCALAPPDATA%\Neutrino\agent`         |
+
+在 Windows 上，安装程序会检查 `C:\ProgramData\Neutrino` 下的目录。如果某个目录是别的账户创建的，或者是一个链接，安装程序会给它改名，再新建这个目录。所以不能用目录联接（junction）把这些目录移到别的盘。

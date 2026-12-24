@@ -92,7 +92,7 @@ In the bottom bar, select **Settings**. **About** shows the phone's name, the ap
 
 The **Update** card updates the app:
 
-1. Select **Check for updates**. When a newer version exists, the button becomes **Update to** with that version, such as **Update to 0.7.5**. Select it.
+1. Select **Check for updates**. When a newer version exists, the button becomes **Update to** with that version, such as **Update to 0.7.6**. Select it.
 
    ![Update card on the phone Settings page with the Update to button marked in red](/guide/en/access_android_34_update.webp)
 

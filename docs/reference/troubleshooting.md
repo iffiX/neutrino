@@ -914,7 +914,7 @@ cc-switch 无法把工具指向网关，后面显示出错的工具和原因。�
 
 ### `web_share_no_public_address`
 
-能让外部网络连接的外部访问一种都没有打开，中枢不生成分享链接。面板显示 **先打开一种公网可达的外部访问：直连、DDNS、SakuraFrp、OpenFrp 或 SSH 中继。** 只打开 NetBird、EasyTier、Tailscale 或 Cloudflare Tunnel 也是这样。
+能让外部网络连接的外部访问一种都没有打开，中枢不生成分享链接。面板显示 **先打开一种公网可达的外部访问：直连、DDNS、frps、SakuraFrp、OpenFrp、ChmlFrp 或 SSH 中继。** 只打开 NetBird、EasyTier、Tailscale 或 Cloudflare Tunnel 也是这样。
 
 1. 打开自己的 frp 服务器、SakuraFrp、OpenFrp、ChmlFrp、SSH 中继、直连或者 DDNS 中的一种，见[外部访问：选择一种方式](/access/ways_in)。
 1. 重新生成分享链接，见[应用分享](/share/web_share)。
@@ -1203,7 +1203,7 @@ Windows 已经用另一个账号连接这台服务器。先断开那个连接。
 
 ### `files_adapter_unavailable`
 
-Windows 的文件适配器服务缺失或者已停止。运行 `sc query NeutrinoClientFiles`。如果服务缺失，重新安装客户端。
+Windows 的客户端守护服务缺失或者已停止，文件适配器由它运行。运行 `sc query NeutrinoClientDaemon`。如果服务缺失，重新安装客户端。
 
 ### `files_adapter_in_use`
 

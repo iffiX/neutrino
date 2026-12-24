@@ -83,8 +83,7 @@ sudo rm -rf "/Library/Application Support/Neutrino/agent" /Library/Logs/Neutrino
 To uninstall the client, run the following commands:
 
 ```bash
-sudo launchctl bootout system/com.neutrino.client.easytier
-sudo launchctl bootout system/com.neutrino.client.netbird
+sudo launchctl bootout system/com.neutrino.client.daemon
 sudo rm -f /Library/LaunchDaemons/com.neutrino.client.*.plist /usr/local/bin/nclient
 sudo rm -rf "/Applications/Neutrino Client.app"
 ```
@@ -121,3 +120,5 @@ If you no longer need these items, delete them by hand. In the following table, 
 | Logs                                 | `/var/log/neutrino/<part>`      | `/Library/Logs/Neutrino/<part>`                       | `C:\ProgramData\Neutrino\<part>\log`    |
 | Client configuration of each account | `~/.config/neutrino/client`     | `~/Library/Application Support/Neutrino/client`       | `%APPDATA%\Neutrino\client`             |
 | CloudCLI, Codeg and SiYuan data      | `~/.local/share/neutrino/agent` | `~/Library/Application Support/Neutrino/agent`        | `%LOCALAPPDATA%\Neutrino\agent`         |
+
+On Windows, the installer checks the folders under `C:\ProgramData\Neutrino`. When a folder was made by another account or is a link, the installer renames it and makes the folder again. So a junction cannot move these folders to another drive.

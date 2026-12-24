@@ -59,10 +59,10 @@ App 不在 App Store，也不在 TestFlight。你要下载 `.ipa` 文件，用�
 1. 等待脚本运行结束。终端最后显示 `Installed`，下一行提示加入中枢，这时安装完成。
 
    ```text
-   neutrino-client_0.7.5_amd64.deb matches its SHA256SUMS line
-   Installing neutrino-client_0.7.5_amd64.deb
+   neutrino-client_0.7.6_amd64.deb matches its SHA256SUMS line
+   Installing neutrino-client_0.7.6_amd64.deb
    ...
-   Installed neutrino-client_0.7.5_amd64.deb
+   Installed neutrino-client_0.7.6_amd64.deb
    Next, join this computer to a hub: nclient hub join '<client link from the hub's Clients page>'
    ```
 

@@ -169,15 +169,15 @@ In the sidebar, the **SSH** page is the entry before **Settings**. It holds the 
 
 The **Settings** page has four cards, from top to bottom: **About**, **Update**, **Network** and **Settings**. In **About**, **This machine** shows this computer's name and platform. **Carried** lists the client version and the programs it carries, such as NetBird, EasyTier, Tailscale and RustDesk. Each row ends in its license and a **Source** link.
 
-1. In the **Update** card, select **Check for updates**. When a newer client exists, the card shows its version, and the button becomes **Update to** with that version, such as **Update to 0.7.5**. When none exists, the card shows **This client is the newest version.**
+1. In the **Update** card, select **Check for updates**. When a newer client exists, the card shows its version, and the button becomes **Update to** with that version, such as **Update to 0.7.6**. When none exists, the card shows **This client is the newest version.**
 
    ![Update card of the Settings page with Check for updates marked in red](/guide/en/access_desktop_22_update.webp)
 
-1. Select **Update to 0.7.5**. The client downloads the new version, checks it, and hands it to the system's installer, which asks for administrator consent: polkit's password prompt on Linux, User Account Control on Windows, and the Installer's password prompt on macOS. After the install, the client opens again with every hub you joined.
+1. Select **Update to 0.7.6**. The client downloads the new version, checks it, and hands it to the system's installer, which asks for administrator consent: polkit's password prompt on Linux, User Account Control on Windows, and the Installer's password prompt on macOS. After the install, the client opens again with every hub you joined.
 
 The **Network** card holds one switch, **Accept subnet routes from virtual networks**. It is on by default and takes effect as you press it, with no **Save**. While it is on, the client takes the subnet routes that the hub and other network members offer. You then reach the other devices on the hub's LAN.
 
-The client never takes a default route, so this computer's other traffic uses its own network. The client skips a route that overlaps a network this computer is on, and takes it after the computer leaves that network. On Windows and macOS, a Tailscale route can overlap a network this computer is on. While it does, the client takes none of Tailscale's subnet routes.
+The client never takes a default route or a route broader than a /8, so this computer's other traffic uses its own network. The client skips a route that overlaps a network this computer is on, and takes it after the computer leaves that network. On Windows and macOS, a Tailscale route can overlap a network this computer is on. While it does, the client takes none of Tailscale's subnet routes.
 
 ![Network card of the Settings page with Accept subnet routes from virtual networks marked in red](/guide/en/access_desktop_23_routes.webp)
 

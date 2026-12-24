@@ -10,7 +10,7 @@ App share is the feature that shares a web app with other people through a link.
 
 App share works only for apps with a web page, such as code-server, SiYuan, Gitea, or a website you run in a container. Terminals, file sharing, remote desktop, SSH, port entries, the AI gateway and the panel cannot be shared.
 
-Before you generate a link, make the hub reachable from outside. Turn on one of [Own frp server](/en/access/frps), [SakuraFrp](/en/access/sakurafrp), [OpenFrp](/en/access/openfrp), [ChmlFrp](/en/access/chmlfrp), [SSH relay](/en/access/vps), [Direct](/en/access/direct) or [DDNS](/en/access/ddns). If none of them is on, the hub refuses to generate the link. The panel then shows **First turn on one way in from the internet: Direct, DDNS, SakuraFrp, OpenFrp or the SSH relay.** NetBird, EasyTier, Tailscale or Cloudflare Tunnel alone is not enough. If you are unsure which one to choose, see [Choose an access method](/en/access/ways_in).
+Before you generate a link, make the hub reachable from outside. Turn on one of [Own frp server](/en/access/frps), [SakuraFrp](/en/access/sakurafrp), [OpenFrp](/en/access/openfrp), [ChmlFrp](/en/access/chmlfrp), [SSH relay](/en/access/vps), [Direct](/en/access/direct) or [DDNS](/en/access/ddns). If none of them is on, the hub refuses to generate the link. The panel then shows **First turn on one way in from the internet: Direct, DDNS, frps, SakuraFrp, OpenFrp, ChmlFrp or the SSH relay.** NetBird, EasyTier, Tailscale or Cloudflare Tunnel alone is not enough. If you are unsure which one to choose, see [Choose an access method](/en/access/ways_in).
 
 ## Generate a link
 

@@ -61,10 +61,10 @@ The iPhone app comes as an `.ipa` file from outside the App Store and TestFlight
 1. Wait for the script to finish. The installation is complete when the terminal shows `Installed`, with a prompt to join a hub on the next line.
 
    ```text
-   neutrino-client_0.7.5_amd64.deb matches its SHA256SUMS line
-   Installing neutrino-client_0.7.5_amd64.deb
+   neutrino-client_0.7.6_amd64.deb matches its SHA256SUMS line
+   Installing neutrino-client_0.7.6_amd64.deb
    ...
-   Installed neutrino-client_0.7.5_amd64.deb
+   Installed neutrino-client_0.7.6_amd64.deb
    Next, join this computer to a hub: nclient hub join '<client link from the hub's Clients page>'
    ```
 
