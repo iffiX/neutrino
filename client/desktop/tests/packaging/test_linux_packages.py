@@ -22,8 +22,8 @@ import netbird_payload
 import payload
 
 from neutrino_client.constants import (
-    CLIENT_EASYTIER_DAEMON_VERB,
-    CLIENT_EASYTIER_SERVICE_LINUX,
+    CLIENT_DAEMON_VERB,
+    CLIENT_DAEMON_SERVICE_LINUX,
     CLIENT_INSTALL_PREFIX_LINUX,
     CLIENT_MOUNT_POLKIT_ACTION,
     CLIENT_TRAY_FACES,
@@ -136,22 +136,22 @@ def test_the_deb_registers_the_daemons_and_no_unit_of_the_clients(deb):
     units = sorted(path.name for path in (deb / "usr/lib/systemd/system").iterdir())
 
     assert units == list(payload.OVERLAY_UNITS)
-    assert CLIENT_EASYTIER_SERVICE_LINUX in units
+    assert CLIENT_DAEMON_SERVICE_LINUX in units
     assert not (deb / "lib/systemd/system").exists()
 
 
 def test_the_units_run_the_carried_daemons_where_the_runtime_looks(deb):
     unit_dir = deb / "usr/lib/systemd/system"
-    easytier = (unit_dir / CLIENT_EASYTIER_SERVICE_LINUX).read_text()
+    easytier = (unit_dir / CLIENT_DAEMON_SERVICE_LINUX).read_text()
     prefix = CLIENT_INSTALL_PREFIX_LINUX
 
-    assert (f"ExecStart={prefix}/nclient {CLIENT_EASYTIER_DAEMON_VERB}\n") in easytier
+    assert (f"ExecStart={prefix}/nclient {CLIENT_DAEMON_VERB}\n") in easytier
 
 
 def test_the_easytier_unit_runs_the_daemon_always_and_never_the_core(deb):
     """The daemon decides when the core runs; the unit only keeps it up."""
     easytier = (
-        deb / "usr/lib/systemd/system" / CLIENT_EASYTIER_SERVICE_LINUX
+        deb / "usr/lib/systemd/system" / CLIENT_DAEMON_SERVICE_LINUX
     ).read_text()
 
     assert "Restart=always\n" in easytier
@@ -166,7 +166,7 @@ def test_the_deb_enables_the_daemons_and_stops_them_on_remove(deb):
     on_remove = prerm.split('if [ "$1" = remove ]; then')[1]
 
     assert "systemctl daemon-reload" in postinst
-    assert "systemctl enable neutrino_client_easytier.service " in postinst
+    assert "systemctl enable neutrino_client_daemon.service " in postinst
     assert "systemctl disable --now neutrino_client_netbird.service " in postinst
     assert "systemctl enable neutrino_client_netbird" not in postinst
     assert 'systemctl restart "$unit"' in postinst
@@ -341,8 +341,8 @@ def test_the_rpm_registers_the_daemons_too(rpm, spec):
     after_install = spec.split("%post\n")[1].split("%preun\n")[0]
     before_erase = spec.split("%preun\n")[1].split("%postun\n")[0]
 
-    assert (rpm / "usr/lib/systemd/system" / CLIENT_EASYTIER_SERVICE_LINUX).is_file()
-    assert f"/usr/lib/systemd/system/{CLIENT_EASYTIER_SERVICE_LINUX}" in files
+    assert (rpm / "usr/lib/systemd/system" / CLIENT_DAEMON_SERVICE_LINUX).is_file()
+    assert f"/usr/lib/systemd/system/{CLIENT_DAEMON_SERVICE_LINUX}" in files
     assert "com.neutrino.client.overlay" not in spec
     assert "systemctl enable" in after_install
     assert "    systemctl disable --now" in before_erase
@@ -423,7 +423,7 @@ def test_the_arch_package_lays_the_same_payload_under_the_same_prefix(arch_tree)
     ).is_file()
     assert (arch_tree / "usr/share/applications").is_dir()
     assert (
-        arch_tree / "usr/lib/systemd/system" / CLIENT_EASYTIER_SERVICE_LINUX
+        arch_tree / "usr/lib/systemd/system" / CLIENT_DAEMON_SERVICE_LINUX
     ).is_file()
     assert not (arch_tree / "lib").exists()
 
@@ -466,7 +466,7 @@ def test_the_arch_install_script_asks_every_resident_to_quit_first():
 
 def test_the_arch_install_script_registers_the_daemons_and_stops_them_on_removal():
     script = build_pkg.install_script()
-    unit = CLIENT_EASYTIER_SERVICE_LINUX
+    unit = CLIENT_DAEMON_SERVICE_LINUX
 
     for hook in ("post_install", "post_upgrade"):
         start = script.split(f"{hook}() {{")[1].split("\n}\n")[0]

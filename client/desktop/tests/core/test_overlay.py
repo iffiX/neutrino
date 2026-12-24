@@ -1,7 +1,7 @@
 """This machine's place on each hub's virtual network.
 
 The drivers run on a scripted platform. Pinned here: EasyTier is asked of the
-client's EasyTier daemon, here the real daemon behind a fake socket, with
+client's client daemon, here the real daemon behind a fake socket, with
 the secret and the console's address in the request's body and never on a
 CLI's argument vector; a manual network's status asks the one portal by the
 network's name, and a console's is the instance the daemon's own networks do
@@ -50,7 +50,7 @@ import pytest
 
 from neutrino_client.constants import CLIENT_EASYTIER_RPC_PORTAL
 from neutrino_client.core import overlay as overlay_module
-from neutrino_client.core.easytier_daemon import EasytierDaemon
+from neutrino_client.core.client_daemon import ClientDaemon
 from neutrino_client.core.overlay import (
     OVERLAY_STATES,
     OverlayEasytierDriver,
@@ -109,8 +109,8 @@ class ScriptedPlatform:
     def config_dir(self) -> str:
         return self._config_dir
 
-    def easytier_daemon_address(self) -> str:
-        return "/run/fake_easytier.sock"
+    def client_daemon_address(self) -> str:
+        return "/run/fake_daemon.sock"
 
     def netbird_daemon_address(self) -> str:
         return NETBIRD_DAEMON
@@ -155,7 +155,7 @@ class FakeSocket:
 
     def __init__(self, tmp_path):
         self.supervisor = RunningSupervisor()
-        self.daemon = EasytierDaemon(
+        self.daemon = ClientDaemon(
             state_dir=str(tmp_path / "easytier_state"),
             core_path="/opt/easytier-core",
             supervisor=self.supervisor,
@@ -242,7 +242,7 @@ def test_an_easytier_join_hands_the_daemon_the_secret_in_the_body(tmp_path):
             "routes": [],
         }
     ]
-    assert platform.socket.addresses[0] == "/run/fake_easytier.sock"
+    assert platform.socket.addresses[0] == "/run/fake_daemon.sock"
     assert platform.socket.daemon.networks() == ["home"]
     assert all("s3cret" not in " ".join(args) for _b, args in platform.runs)
 

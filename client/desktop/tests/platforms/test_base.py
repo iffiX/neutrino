@@ -236,11 +236,11 @@ def test_an_overlay_cli_runs_as_this_person_with_its_arguments(monkeypatch):
     assert result.stdout == "{}"
 
 
-def test_the_base_platform_has_no_easytier_daemon_and_binds_nothing(tmp_path):
+def test_the_base_platform_has_no_client_daemon_and_binds_nothing(tmp_path):
     platform = ClientPlatform()
 
     with pytest.raises(PlatformUnsupportedError):
-        platform.easytier_daemon_address()
+        platform.client_daemon_address()
     with pytest.raises(PlatformUnsupportedError):
         platform.easytier_state_dir()
     with pytest.raises(PlatformUnsupportedError):

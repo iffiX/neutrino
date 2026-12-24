@@ -20,7 +20,7 @@ Everything a person does with what the hub publishes belongs to the client,
 a separate package in that person's own session
 ([architecture.md](architecture.md), "The shape of the system"). The client
 also joins the hub's virtual network as an ordinary peer, through the NetBird
-and EasyTier daemons its own package registers as services. A terminal it
+daemon and the client daemon its own package registers as services. A terminal it
 opens on a managed machine is a `shell` stream the hub bridges to that
 machine's agent, the same shell the panel's terminal reaches; a command it
 runs there is an `exec` stream bridged the same way; and every other

@@ -206,7 +206,7 @@ CLIENT_CONTROL_REQUEST_TIMEOUT_S = 5
 # The one route an elevated caller of any account may take: an installer
 # asking the client to quit.
 CLIENT_CONTROL_ELEVATED_ROUTE = "/api/quit"
-# How often the resident asks the EasyTier daemon again to hold the machine,
+# How often the resident asks the client daemon again to hold the machine,
 # so the hold outlives a restart of the daemon; and how long one ask may
 # take.
 CLIENT_HOLD_RENEW_S = 10
@@ -332,18 +332,18 @@ CLIENT_LOG_FILE_NAME = "client.log"
 CLIENT_LOG_KEEP_BYTES = 1024 * 1024
 
 # The overlay daemons the packages carry and register as system services:
-# the client's EasyTier daemon, which runs EasyTier's core and which the
+# the client daemon, which runs EasyTier's core and which the
 # person asks over its socket, and NetBird's. None asks the person for an
 # administrator. What the machine
 # accumulated for them: under /var/lib on Linux, and the client's state
 # directory of the one Neutrino tree elsewhere, under /Library/Application
 # Support on macOS and %PROGRAMDATA% on Windows.
 CLIENT_STATE_DIR_LINUX = "/var/lib/neutrino/client"
-CLIENT_EASYTIER_SERVICE_LINUX = "neutrino_client_easytier.service"
+CLIENT_DAEMON_SERVICE_LINUX = "neutrino_client_daemon.service"
 CLIENT_STATE_SUBDIR_WINDOWS = ("Neutrino", "client", "state")
 CLIENT_STATE_DIR_DARWIN = "/Library/Application Support/Neutrino/client/state"
-CLIENT_EASYTIER_SERVICE_WINDOWS = "NeutrinoClientEasytier"
-CLIENT_EASYTIER_LAUNCHD_LABEL = "com.neutrino.client.easytier"
+CLIENT_DAEMON_SERVICE_WINDOWS = "NeutrinoClientDaemon"
+CLIENT_DAEMON_LAUNCHD_LABEL = "com.neutrino.client.daemon"
 CLIENT_LAUNCHD_DAEMONS_DIR = "/Library/LaunchDaemons"
 # The one RPC portal the EasyTier core listens on, for every network it
 # runs: a command-line flag of the core, never a line of a network's file.
@@ -362,14 +362,20 @@ CLIENT_OVERLAY_POLL_INTERVAL_S = 15
 CLIENT_OVERLAY_LOGIN_TIMEOUT_S = 90
 CLIENT_OVERLAY_CONNECT_POLL_S = 1
 
-# The EasyTier daemon: a long-running process of this package, root on Linux
+# The client daemon: a long-running process of this package, root on Linux
 # and macOS and SYSTEM on Windows, the only thing that runs easytier-core. It
 # answers one JSON request per connection on a local socket every account on
 # the machine may open.
-CLIENT_EASYTIER_DAEMON_VERB = "easytier-daemon"
-CLIENT_EASYTIER_SOCKET_PATH_LINUX = "/run/neutrino/client/easytier.sock"
-CLIENT_EASYTIER_SOCKET_PATH_DARWIN = "/var/run/neutrino/client/easytier.sock"
-CLIENT_EASYTIER_PIPE_WINDOWS = "\\\\.\\pipe\\neutrino_client_easytier"
+CLIENT_DAEMON_VERB = "client-daemon"
+CLIENT_DAEMON_SOCKET_PATH_LINUX = "/run/neutrino/client/daemon.sock"
+CLIENT_DAEMON_SOCKET_PATH_DARWIN = "/var/run/neutrino/client/daemon.sock"
+CLIENT_DAEMON_PIPE_WINDOWS = "\\\\.\\pipe\\neutrino_client_daemon"
+# Everyone may open the Unix socket.
+CLIENT_DAEMON_SOCKET_MODE = 0o666
+# Full access for LocalSystem and the administrators; for interactive users,
+# read and write but not FILE_CREATE_PIPE_INSTANCE, so none can stand up a
+# pipe of the same name to take another account's request.
+CLIENT_DAEMON_PIPE_SDDL = "D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x12019b;;;IU)"
 # Its state, one directory only root reads: the manual networks' files the
 # core loads, and the console it is pointed at. On Windows it is under
 # %PROGRAMDATA%\Neutrino\client\state.
@@ -385,12 +391,12 @@ CLIENT_LOG_DIR_LINUX = "/var/log/neutrino/client"
 CLIENT_LOG_DIR_DARWIN = "/Library/Logs/Neutrino/client"
 CLIENT_LOG_SUBDIR_WINDOWS = ("Neutrino", "client", "log")
 CLIENT_EASYTIER_CORE_LOG_NAME = "core.log"
-CLIENT_EASYTIER_DAEMON_LOG_NAME = "daemon.log"
-CLIENT_EASYTIER_LOG_KEEP_BYTES = 1024 * 1024
+CLIENT_DAEMON_LOG_NAME = "daemon.log"
+CLIENT_DAEMON_LOG_KEEP_BYTES = 1024 * 1024
 # The most one request may carry, and how long the client waits for its
 # answer.
-CLIENT_EASYTIER_REQUEST_LIMIT_BYTES = 64 * 1024
-CLIENT_EASYTIER_REQUEST_TIMEOUT_S = 10
+CLIENT_DAEMON_REQUEST_LIMIT_BYTES = 64 * 1024
+CLIENT_DAEMON_REQUEST_TIMEOUT_S = 10
 # A core that ends by itself is started again after a wait that doubles from
 # the least to the most; one that ran this long first waits the least again.
 CLIENT_EASYTIER_RESTART_MIN_S = 1
@@ -411,7 +417,7 @@ CLIENT_RELAUNCH_TIMEOUT_S = 30
 # The files adapter on Windows: a wintun adapter whose SMB connections reach
 # the hub. The daemon is a service of this package run as SYSTEM, the only
 # thing that runs tun2socks; it answers one JSON request per connection on
-# a pipe with the EasyTier daemon's security descriptor.
+# a pipe with the client daemon's security descriptor.
 CLIENT_FILES_DAEMON_VERB = "files-daemon"
 CLIENT_FILES_SERVICE_WINDOWS = "NeutrinoClientFiles"
 CLIENT_FILES_PIPE_WINDOWS = "\\\\.\\pipe\\neutrino_client_files"

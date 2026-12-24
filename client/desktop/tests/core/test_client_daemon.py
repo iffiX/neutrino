@@ -1,4 +1,4 @@
-"""The EasyTier daemon's state and the requests that change it.
+"""The client daemon's state and the requests that change it.
 
 A recording supervisor stands in for the core. Pinned here: every refusal
 the daemon answers and with which code, what a join writes and with which
@@ -19,7 +19,7 @@ import os
 import pytest
 
 from neutrino_client.constants import CLIENT_EASYTIER_RPC_PORTAL
-from neutrino_client.core.easytier_daemon import EasytierDaemon, console_digest
+from neutrino_client.core.client_daemon import ClientDaemon, console_digest
 from tests.conftest import discard
 
 SECRET = 's3cret "quoted"'  # scan: allow
@@ -43,7 +43,7 @@ class RecordingSupervisor:
 
 def make_daemon(tmp_path, core_path=CORE, switches=None):
     supervisor = RecordingSupervisor()
-    daemon = EasytierDaemon(
+    daemon = ClientDaemon(
         state_dir=str(tmp_path / "state"),
         core_path=core_path,
         supervisor=supervisor,
@@ -187,7 +187,7 @@ def test_each_start_of_the_core_restores_the_routes_and_logs_each(tmp_path):
         restores.append(len(supervisor.commands))
         return ["192.168.1.0/24 on en0"]
 
-    daemon = EasytierDaemon(
+    daemon = ClientDaemon(
         state_dir=str(tmp_path / "state"),
         core_path=CORE,
         supervisor=supervisor,
@@ -440,7 +440,7 @@ def test_a_service_that_does_not_start_is_refused_with_its_words(tmp_path):
     def fail(is_on):
         raise OSError("systemctl start: unit failed")
 
-    daemon = EasytierDaemon(
+    daemon = ClientDaemon(
         state_dir=str(tmp_path / "state"),
         core_path=CORE,
         log=discard,

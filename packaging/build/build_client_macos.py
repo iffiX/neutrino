@@ -22,8 +22,8 @@ opens the new one for that person afterwards; an install with no client
 running, or with nobody at the screen, opens nothing. The installer puts the bundle under
 ``/Applications`` and links ``nclient`` into ``/usr/local/bin``. The overlay
 daemons it carries are LaunchDaemons, all kept running: NetBird's own
-daemon, and the client's own EasyTier daemon,
-``nclient easytier-daemon``, which runs EasyTier's core only while a network
+daemon, and the client daemon,
+``nclient client-daemon``, which runs EasyTier's core only while a network
 or a console is configured.
 
 The bundle is read back with ``otool`` and refused when a file of it loads
@@ -64,8 +64,8 @@ from shared import pkg_build  # noqa: E402
 # The labels, the directories and the portal are the client's own, named here
 # so the installer and the runtime cannot drift.
 from neutrino_client.constants import (  # noqa: E402
-    CLIENT_EASYTIER_DAEMON_VERB,
-    CLIENT_EASYTIER_LAUNCHD_LABEL,
+    CLIENT_DAEMON_VERB,
+    CLIENT_DAEMON_LAUNCHD_LABEL,
     CLIENT_EASYTIER_STATE_DIR_DARWIN,
     CLIENT_LAUNCHD_DAEMONS_DIR,
     CLIENT_LOG_DIR_DARWIN,
@@ -112,7 +112,7 @@ ENGINE_DAEMONS = netbird_payload.darwin_daemons(
     INSTALL_APPLICATIONS_DIR / APP_BUNDLE_NAME / "Contents", LOG_DIR
 )
 DAEMON_LABELS = " ".join(
-    [daemon["label"] for daemon in ENGINE_DAEMONS] + [CLIENT_EASYTIER_LAUNCHD_LABEL]
+    [daemon["label"] for daemon in ENGINE_DAEMONS] + [CLIENT_DAEMON_LAUNCHD_LABEL]
 )
 DAEMON_STATE_DIRS = " ".join(
     f'"{directory}"'
@@ -372,8 +372,8 @@ def _lay_out(root: Path, version: str, machine: str) -> dict:
     return {"root": package_root, "app": app, "scripts": scripts}
 
 
-def easytier_daemon_arguments() -> list:
-    """The client's EasyTier daemon, as its LaunchDaemon runs it.
+def client_daemon_arguments() -> list:
+    """The client daemon, as its LaunchDaemon runs it.
 
     Returns:
         The installed client and the daemon's verb.
@@ -385,7 +385,7 @@ def easytier_daemon_arguments() -> list:
             / "Contents/MacOS"
             / CLIENT_BINARY_NAME
         ),
-        CLIENT_EASYTIER_DAEMON_VERB,
+        CLIENT_DAEMON_VERB,
     ]
 
 
@@ -405,8 +405,8 @@ def write_daemons(package_root: Path) -> None:
         )
     pkg_build.write_launchd_plist(
         package_root,
-        label=CLIENT_EASYTIER_LAUNCHD_LABEL,
-        program_arguments=easytier_daemon_arguments(),
+        label=CLIENT_DAEMON_LAUNCHD_LABEL,
+        program_arguments=client_daemon_arguments(),
         log_path=EASYTIER_LOG_PATH,
     )
 

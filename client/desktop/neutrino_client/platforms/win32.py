@@ -67,7 +67,7 @@ ERROR_SESSION_CREDENTIAL_CONFLICT = 1219
 ERROR_NO_NETWORK = 1222
 ERROR_LOGON_FAILURE = 1326
 
-# Running as a service: the one kind the EasyTier daemon is, the states it
+# Running as a service: the one kind the client daemon is, the states it
 # reports, the controls it accepts and answers.
 DWORD = ctypes.c_ulong
 SERVICE_WIN32_OWN_PROCESS = 0x00000010

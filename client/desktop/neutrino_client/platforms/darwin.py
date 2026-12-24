@@ -9,7 +9,7 @@ chose, a directory under the home, is made a symbolic link to that volume,
 and removed at the unmount; ``diskutil unmount`` ejects the volume. The control channel is a
 Unix socket in the person's client directory, whose peer identity comes
 from the kernel's ``LOCAL_PEERCRED``. An EasyTier network is asked of the
-EasyTier daemon over its socket, which needs no administrator.
+client daemon over its socket, which needs no administrator.
 """
 
 # PEP 604 unions below are annotations only; this keeps them lazy so the
@@ -34,7 +34,7 @@ from neutrino_client.constants import (
     CLIENT_AGENT_PROGRAM_DIR_DARWIN,
     CLIENT_CLIPBOARD_TIMEOUT_S,
     CLIENT_CONTROL_SOCKET_NAME,
-    CLIENT_EASYTIER_SOCKET_PATH_DARWIN,
+    CLIENT_DAEMON_SOCKET_PATH_DARWIN,
     CLIENT_EASYTIER_STATE_DIR_DARWIN,
     CLIENT_LAUNCHD_DAEMONS_DIR,
     CLIENT_LOCAL_NETWORKS_TIMEOUT_S,
@@ -590,9 +590,9 @@ class DarwinPlatform(ClientPlatform):
                 added.append(f"{held.network} on {interface}")
         return added
 
-    def easytier_daemon_address(self) -> str:
-        """``/var/run/neutrino/client/easytier.sock``."""
-        return CLIENT_EASYTIER_SOCKET_PATH_DARWIN
+    def client_daemon_address(self) -> str:
+        """``/var/run/neutrino/client/daemon.sock``."""
+        return CLIENT_DAEMON_SOCKET_PATH_DARWIN
 
     def netbird_daemon_address(self) -> str:
         """``unix:///var/run/neutrino/client/netbird.sock``."""

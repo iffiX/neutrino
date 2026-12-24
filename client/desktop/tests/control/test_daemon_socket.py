@@ -1,4 +1,4 @@
-"""The EasyTier daemon's socket: one JSON line in, one JSON line out.
+"""The client daemon's socket: one JSON line in, one JSON line out.
 
 On Linux and macOS a real Unix socket in a temporary directory, served by
 the real server and asked by the real client; on Windows the named pipe,
@@ -19,15 +19,15 @@ import time
 
 import pytest
 
-from neutrino_client.constants import CLIENT_EASYTIER_REQUEST_LIMIT_BYTES
-from neutrino_client.control.easytier_socket import (
-    EASYTIER_PIPE_SDDL,
-    EasytierSocketServer,
-    ask_easytier_daemon,
+from neutrino_client.constants import CLIENT_DAEMON_REQUEST_LIMIT_BYTES
+from neutrino_client.control.daemon_socket import (
+    CLIENT_DAEMON_PIPE_SDDL,
+    DaemonSocketServer,
+    ask_client_daemon,
 )
 from tests.conftest import discard
 
-PIPE_NAME = "\\\\.\\pipe\\neutrino_client_easytier_test"
+PIPE_NAME = "\\\\.\\pipe\\neutrino_client_daemon_test"
 
 
 class RecordingDaemon:
@@ -46,9 +46,9 @@ class RecordingDaemon:
 
 @pytest.fixture
 def served(tmp_path):
-    address = str(tmp_path / "run" / "easytier.sock")
+    address = str(tmp_path / "run" / "daemon.sock")
     daemon = RecordingDaemon()
-    server = EasytierSocketServer(daemon=daemon, address=address, log=discard)
+    server = DaemonSocketServer(daemon=daemon, address=address, log=discard)
     server.start()
     yield address, daemon, server
     server.stop()
@@ -64,7 +64,7 @@ def test_a_request_crosses_whole_and_its_answer_comes_back(served):
     address, daemon, _server = served
     request = {"verb": "join", "network_secret": "s3cret é"}  # scan: allow
 
-    answer = ask_easytier_daemon(address, request)
+    answer = ask_client_daemon(address, request)
 
     assert daemon.requests == [request]
     assert answer["echo"] == request
@@ -74,7 +74,7 @@ def test_each_connection_carries_one_request(served):
     address, daemon, _server = served
 
     for number in range(3):
-        ask_easytier_daemon(address, {"verb": "status", "n": number})
+        ask_client_daemon(address, {"verb": "status", "n": number})
 
     assert [request["n"] for request in daemon.requests] == [0, 1, 2]
 
@@ -93,9 +93,7 @@ def raw_exchange(address, payload: bytes) -> dict:
 
 def test_an_oversized_request_is_refused_before_the_daemon(served):
     address, daemon, _server = served
-    payload = (
-        b'{"verb": "' + b"x" * (CLIENT_EASYTIER_REQUEST_LIMIT_BYTES + 10) + b'"}\n'
-    )
+    payload = b'{"verb": "' + b"x" * (CLIENT_DAEMON_REQUEST_LIMIT_BYTES + 10) + b'"}\n'
 
     answer = raw_exchange(address, payload)
 
@@ -115,50 +113,50 @@ def test_a_daemon_that_raises_answers_internal_and_keeps_serving(served):
     address, daemon, _server = served
     daemon.error = RuntimeError("boom")
 
-    answer = ask_easytier_daemon(address, {"verb": "status"})
+    answer = ask_client_daemon(address, {"verb": "status"})
 
     assert answer == {"code": "client_internal", "params": {"kind": "RuntimeError"}}
     daemon.error = None
-    assert ask_easytier_daemon(address, {"verb": "status"})["is_running"] is False
+    assert ask_client_daemon(address, {"verb": "status"})["is_running"] is False
 
 
 def test_a_stale_socket_is_replaced_and_a_stop_takes_it_away(tmp_path):
-    address = str(tmp_path / "easytier.sock")
+    address = str(tmp_path / "daemon.sock")
     stale = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     stale.bind(address)
     stale.close()
-    server = EasytierSocketServer(
-        daemon=RecordingDaemon(), address=address, log=discard
-    )
+    server = DaemonSocketServer(daemon=RecordingDaemon(), address=address, log=discard)
 
     server.start()
-    assert ask_easytier_daemon(address, {"verb": "status"})["is_running"] is False
+    assert ask_client_daemon(address, {"verb": "status"})["is_running"] is False
     server.stop()
 
     assert not os.path.exists(address)
     with pytest.raises(OSError):
-        ask_easytier_daemon(address, {"verb": "status"}, timeout_s=1)
+        ask_client_daemon(address, {"verb": "status"}, timeout_s=1)
 
 
 def test_nothing_listening_is_an_os_error(tmp_path):
     with pytest.raises(OSError):
-        ask_easytier_daemon(str(tmp_path / "none.sock"), {"verb": "status"})
+        ask_client_daemon(str(tmp_path / "none.sock"), {"verb": "status"})
 
 
 # --- the named pipe ---
 
 
 def test_the_pipe_admits_interactive_users_but_not_as_instance_makers():
-    assert EASYTIER_PIPE_SDDL.startswith("D:P")
-    assert "(A;;GA;;;SY)" in EASYTIER_PIPE_SDDL
-    assert "(A;;GA;;;BA)" in EASYTIER_PIPE_SDDL
-    interactive = EASYTIER_PIPE_SDDL.split("(A;;")[-1]
+    assert CLIENT_DAEMON_PIPE_SDDL.startswith("D:P")
+    assert "(A;;GA;;;SY)" in CLIENT_DAEMON_PIPE_SDDL
+    assert "(A;;GA;;;BA)" in CLIENT_DAEMON_PIPE_SDDL
+    interactive = CLIENT_DAEMON_PIPE_SDDL.split("(A;;")[-1]
     assert interactive.endswith(";;;IU)")
     rights = int(interactive.split(";")[0], 16)
     file_create_pipe_instance = 0x0004
     assert rights & 0x0001 and rights & 0x0002
     assert not rights & file_create_pipe_instance
-    assert ";WD)" not in EASYTIER_PIPE_SDDL and ";BU)" not in EASYTIER_PIPE_SDDL
+    assert (
+        ";WD)" not in CLIENT_DAEMON_PIPE_SDDL and ";BU)" not in CLIENT_DAEMON_PIPE_SDDL
+    )
 
 
 class FakePipeApi:
@@ -206,7 +204,7 @@ class FakePipeApi:
 def test_the_pipe_serves_one_request_to_the_daemon():
     api = FakePipeApi([b'{"verb": "status"}\n'])
     daemon = RecordingDaemon()
-    server = EasytierSocketServer(
+    server = DaemonSocketServer(
         daemon=daemon, address=PIPE_NAME, log=discard, pipe_api=api
     )
 
@@ -253,7 +251,7 @@ class FakeClientPipe:
 def test_the_client_asks_over_the_pipe_and_closes_it():
     api = FakeClientPipe(b'{"networks": ["home"]}\n')
 
-    answer = ask_easytier_daemon(PIPE_NAME, {"verb": "status"}, pipe_api=api)
+    answer = ask_client_daemon(PIPE_NAME, {"verb": "status"}, pipe_api=api)
 
     assert answer == {"networks": ["home"]}
     assert api.opened == [PIPE_NAME]
@@ -265,7 +263,7 @@ def test_an_answer_that_is_no_object_is_a_value_error():
     api = FakeClientPipe(b"[1, 2]\n")
 
     with pytest.raises(ValueError):
-        ask_easytier_daemon(PIPE_NAME, {"verb": "status"}, pipe_api=api)
+        ask_client_daemon(PIPE_NAME, {"verb": "status"}, pipe_api=api)
 
 
 class PeerDaemon:
@@ -288,12 +286,12 @@ def test_a_server_that_identifies_hands_the_daemon_its_peer(tmp_path):
         seen.append(connection)
         return {"account": "alice", "pid": 4100}
 
-    server = EasytierSocketServer(
+    server = DaemonSocketServer(
         daemon=daemon, address=address, log=discard, identify=identify
     )
     server.start()
     try:
-        ask_easytier_daemon(address, {"verb": "status"})
+        ask_client_daemon(address, {"verb": "status"})
     finally:
         server.stop()
 
@@ -308,12 +306,12 @@ def test_a_peer_that_cannot_be_read_reaches_the_daemon_as_none(tmp_path):
     def identify(connection):
         raise OSError("no token")
 
-    server = EasytierSocketServer(
+    server = DaemonSocketServer(
         daemon=daemon, address=address, log=discard, identify=identify
     )
     server.start()
     try:
-        ask_easytier_daemon(address, {"verb": "status"})
+        ask_client_daemon(address, {"verb": "status"})
     finally:
         server.stop()
 

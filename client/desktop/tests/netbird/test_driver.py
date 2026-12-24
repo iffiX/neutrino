@@ -2,7 +2,7 @@
 
 The driver runs on the scripted platform of the overlay tests. Pinned here:
 every ``netbird`` call names the client's own daemon with ``--daemon-addr``;
-NetBird's join asks the EasyTier daemon to start the NetBird service first,
+NetBird's join asks the client daemon to start the NetBird service first,
 waits for the daemon to answer, carries the setup key, the management URL,
 ``--disable-dns`` and the client's own WireGuard interface and port, and
 refuses without running while the daemon is on another network; a leave is
@@ -43,8 +43,8 @@ def netbird_status(url="https://nb.example:443", is_connected=True, peers=()):
     )
 
 
-class EasytierDaemonAsks:
-    """The EasyTier daemon's socket, recording each verb asked."""
+class ClientDaemonAsks:
+    """The client daemon's socket, recording each verb asked."""
 
     def __init__(self):
         self.verbs = []
@@ -57,7 +57,7 @@ class EasytierDaemonAsks:
 def drivers(tmp_path):
     """NetBird's driver over one scripted platform."""
     platform = ScriptedPlatform(tmp_path)
-    platform.asks = EasytierDaemonAsks()
+    platform.asks = ClientDaemonAsks()
     driver = OverlayNetbirdDriver(
         platform=platform, ask=platform.asks, sleep=lambda _s: None
     )

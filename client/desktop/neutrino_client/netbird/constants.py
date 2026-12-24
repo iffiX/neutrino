@@ -46,7 +46,7 @@ CLIENT_NETBIRD_INTERFACE_NAMES = {
     "darwin": "utun109",
 }
 CLIENT_NETBIRD_WIREGUARD_PORT = 51821
-# The file the EasyTier daemon keeps while NetBird is in use; its NetBird
+# The file the client daemon keeps while NetBird is in use; its NetBird
 # service runs while the file is there and is stopped otherwise.
 CLIENT_NETBIRD_IN_USE_FILE_NAME = "netbird_in_use"
 # How long a join waits for a NetBird daemon just started to answer.

@@ -1,5 +1,5 @@
 """Tailscale's driver: what an object means for the line, the status read
-from the EasyTier daemon, and a join that asks the hub for a key."""
+from the client daemon, and a join that asks the hub for a key."""
 
 import pytest
 
@@ -31,12 +31,12 @@ RUNNING = {
 class FakePlatform:
     os_name = "linux"
 
-    def easytier_daemon_address(self) -> str:
-        return "/run/neutrino/client/easytier.sock"
+    def client_daemon_address(self) -> str:
+        return "/run/neutrino/client/daemon.sock"
 
 
 class FakeDaemon:
-    """The EasyTier daemon's answers, one list per verb, and the requests."""
+    """The client daemon's answers, one list per verb, and the requests."""
 
     def __init__(self, **answers):
         self.answers = {verb: list(found) for verb, found in answers.items()}
@@ -101,7 +101,7 @@ def test_a_daemon_that_does_not_answer_is_down():
 
 
 class LateDaemon:
-    """An EasyTier daemon that raises one error for every request."""
+    """An client daemon that raises one error for every request."""
 
     def __init__(self, error):
         self.error = error

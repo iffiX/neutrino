@@ -1,4 +1,4 @@
-"""``nclient easytier-daemon``: the daemon put together, and its verb.
+"""``nclient client-daemon``: the daemon put together, and its verb.
 
 The platform is a fake over a temporary directory and the core a fake
 process, so the whole daemon runs here: its state directory is made for
@@ -12,10 +12,10 @@ import os
 
 import pytest
 
-import neutrino_client.cli.easytier_daemon as daemon_cli
+import neutrino_client.cli.client_daemon as daemon_cli
 import neutrino_client.core.easytier_supervisor as supervisor_module
 from neutrino_client.cli import entry
-from neutrino_client.control.easytier_socket import ask_easytier_daemon
+from neutrino_client.control.daemon_socket import ask_client_daemon
 from neutrino_client.platforms.base import ClientPlatform
 from tests.conftest import discard
 
@@ -26,14 +26,14 @@ class DaemonPlatform(ClientPlatform):
     def __init__(self, tmp_path):
         self.state = str(tmp_path / "state")
         self.logs = str(tmp_path / "log" / "client")
-        self.address = str(tmp_path / "easytier.sock")
+        self.address = str(tmp_path / "daemon.sock")
         self.bound = []
         self.netbird_switches = []
 
     def easytier_state_dir(self):
         return self.state
 
-    def easytier_daemon_address(self):
+    def client_daemon_address(self):
         return self.address
 
     def easytier_log_dir(self):
@@ -86,7 +86,7 @@ def test_the_daemon_makes_its_state_for_root_alone_and_answers(tmp_path, cores):
 
     parts = daemon_cli.start_daemon(platform, platform.state, discard)
     try:
-        answer = ask_easytier_daemon(platform.address, {"verb": "status"})
+        answer = ask_client_daemon(platform.address, {"verb": "status"})
     finally:
         daemon_cli.stop_daemon(parts, discard)
 
@@ -108,7 +108,7 @@ def test_a_join_over_the_socket_starts_the_core_and_a_stop_ends_it(tmp_path, cor
     platform = DaemonPlatform(tmp_path)
     parts = daemon_cli.start_daemon(platform, platform.state, discard)
     try:
-        answer = ask_easytier_daemon(
+        answer = ask_client_daemon(
             platform.address,
             {
                 "verb": "join",
@@ -164,7 +164,7 @@ def test_tailscale_not_in_use_starts_no_child(tmp_path, cores):
 def test_what_was_joined_comes_back_at_start_with_no_client(tmp_path, cores):
     platform = DaemonPlatform(tmp_path)
     parts = daemon_cli.start_daemon(platform, platform.state, discard)
-    ask_easytier_daemon(
+    ask_client_daemon(
         platform.address,
         {
             "verb": "join_console",
@@ -191,7 +191,7 @@ def test_a_second_daemon_on_a_live_socket_is_refused(tmp_path, cores):
     try:
         with pytest.raises(OSError):
             daemon_cli.start_daemon(platform, platform.state, discard)
-        assert ask_easytier_daemon(platform.address, {"verb": "status"})
+        assert ask_client_daemon(platform.address, {"verb": "status"})
     finally:
         daemon_cli.stop_daemon(parts, discard)
 
@@ -200,15 +200,15 @@ def test_a_platform_with_no_easytier_is_refused(monkeypatch, capsys):
     monkeypatch.setattr(daemon_cli, "detect_platform", lambda: ClientPlatform())
 
     assert daemon_cli.main() == 1
-    assert "no EasyTier daemon" in capsys.readouterr().err
+    assert "no client daemon" in capsys.readouterr().err
 
 
 def test_the_verb_runs_the_daemon_as_root(monkeypatch):
     seen = []
     monkeypatch.setattr(entry.os, "geteuid", lambda: 0, raising=False)
-    monkeypatch.setattr(entry.sys, "argv", ["nclient", "easytier-daemon"])
+    monkeypatch.setattr(entry.sys, "argv", ["nclient", "client-daemon"])
     monkeypatch.setattr(
-        entry.easytier_daemon,
+        entry.client_daemon,
         "main",
         lambda *, is_service: seen.append(is_service) or 0,
     )
@@ -219,9 +219,9 @@ def test_the_verb_runs_the_daemon_as_root(monkeypatch):
 
 def test_the_windows_service_passes_its_flag(monkeypatch):
     seen = []
-    monkeypatch.setattr(entry.sys, "argv", ["nclient", "easytier-daemon", "--service"])
+    monkeypatch.setattr(entry.sys, "argv", ["nclient", "client-daemon", "--service"])
     monkeypatch.setattr(
-        entry.easytier_daemon,
+        entry.client_daemon,
         "main",
         lambda *, is_service: seen.append(is_service) or 0,
     )
@@ -236,4 +236,4 @@ def test_the_verb_is_not_in_a_persons_help(monkeypatch, capsys):
     with pytest.raises(SystemExit):
         entry.main()
 
-    assert "easytier-daemon" not in capsys.readouterr().out
+    assert "client-daemon" not in capsys.readouterr().out

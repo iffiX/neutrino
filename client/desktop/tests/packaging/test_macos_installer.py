@@ -286,7 +286,7 @@ def test_the_package_root_carries_the_signed_bundle_and_the_link(monkeypatch, tm
     )
     assert daemons == sorted(
         [f"{daemon['label']}.plist" for daemon in build_client_macos.ENGINE_DAEMONS]
-        + ["com.neutrino.client.easytier.plist"]
+        + ["com.neutrino.client.daemon.plist"]
     )
 
 
@@ -405,11 +405,11 @@ def daemon(tmp_path, label) -> dict:
 
 def test_the_easytier_job_is_the_clients_own_daemon_kept_running(tmp_path):
     """The daemon decides when the core runs; launchd only keeps it up."""
-    job = daemon(tmp_path, "com.neutrino.client.easytier")
+    job = daemon(tmp_path, "com.neutrino.client.daemon")
 
     assert job["ProgramArguments"] == [
         "/Applications/Neutrino Client.app/Contents/MacOS/nclient",
-        "easytier-daemon",
+        "client-daemon",
     ]
     assert job["RunAtLoad"] is True
     assert job["KeepAlive"] is True
@@ -438,7 +438,7 @@ def test_the_install_scripts_unload_then_make_the_directories_and_load(tmp_path)
 
 
 def test_each_daemon_writes_into_the_clients_log_directory(tmp_path):
-    easytier = daemon(tmp_path, "com.neutrino.client.easytier")
+    easytier = daemon(tmp_path, "com.neutrino.client.daemon")
 
     for added in build_client_macos.ENGINE_DAEMONS:
         job = daemon(tmp_path, added["label"])

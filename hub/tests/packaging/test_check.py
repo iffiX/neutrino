@@ -1128,7 +1128,7 @@ def test_a_rescue_stops_the_clients_services_before_it_removes_the_package(
 
     assert commands == [
         ["sc.exe", "stop", "NeutrinoClientNetbird"],
-        ["sc.exe", "stop", "NeutrinoClientEasytier"],
+        ["sc.exe", "stop", "NeutrinoClientDaemon"],
         ["sc.exe", "stop", "NeutrinoClientFiles"],
         ["msiexec", "/x", str(tmp_path / "client.msi")],
     ]

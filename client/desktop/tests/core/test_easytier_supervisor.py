@@ -1,4 +1,4 @@
-"""The one core the EasyTier daemon runs, against fake processes and a fake clock.
+"""The one core the client daemon runs, against fake processes and a fake clock.
 
 Pinned here: no core starts while the command is None; a change stops the
 running core before the next starts; a core that ends by itself waits

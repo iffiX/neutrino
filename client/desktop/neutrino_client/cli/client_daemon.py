@@ -1,4 +1,4 @@
-"""``nclient easytier-daemon``: the EasyTier daemon, started by the system.
+"""``nclient client-daemon``: the client daemon, started by the system.
 
 systemd on Linux and launchd on macOS run it as root in the foreground; the
 Windows service control manager runs it as SYSTEM with ``--service``. It
@@ -21,14 +21,14 @@ import threading
 from neutrino_client.bundled import bundled_path
 from neutrino_client.constants import (
     CLIENT_EASYTIER_CORE_LOG_NAME,
-    CLIENT_EASYTIER_DAEMON_LOG_NAME,
-    CLIENT_EASYTIER_LOG_KEEP_BYTES,
-    CLIENT_EASYTIER_SERVICE_WINDOWS,
+    CLIENT_DAEMON_LOG_NAME,
+    CLIENT_DAEMON_LOG_KEEP_BYTES,
+    CLIENT_DAEMON_SERVICE_WINDOWS,
 )
-from neutrino_client.control.easytier_socket import EasytierSocketServer
+from neutrino_client.control.daemon_socket import DaemonSocketServer
 from neutrino_client.tailscale.constants import CLIENT_TAILSCALE_LOG_NAME
 from neutrino_client.tailscale.service import ClientTailscaleRoot
-from neutrino_client.core.easytier_daemon import EasytierDaemon
+from neutrino_client.core.client_daemon import ClientDaemon
 from neutrino_client.core.easytier_supervisor import EasytierCoreSupervisor
 from neutrino_client.exceptions import PlatformUnsupportedError
 from neutrino_client.platforms.detect import detect_platform
@@ -39,7 +39,7 @@ LOG_FORMAT = "%(asctime)s %(message)s"
 CORE_LOG_FORMAT = "%(message)s"
 LOG_BACKUP_COUNT = 1
 NOT_FROM_MANAGER = (
-    "nclient easytier-daemon --service is started by the service control "
+    "nclient client-daemon --service is started by the service control "
     "manager; run it without --service in a terminal instead"
 )
 
@@ -59,7 +59,7 @@ def main(*, is_service: bool = False) -> int:
     try:
         state_dir = platform.easytier_state_dir()
     except PlatformUnsupportedError as error:
-        print(f"no EasyTier daemon on this platform: {error}", file=sys.stderr)
+        print(f"no client daemon on this platform: {error}", file=sys.stderr)
         return 1
     if is_service:
         return _run_as_service(platform, state_dir)
@@ -126,7 +126,7 @@ def start_daemon(platform, state_dir: str, log) -> dict:
             platform=platform, state_dir=state_dir, log=log, child=tailscale_child
         )
         holder["tailscale"] = tailscale
-    daemon = EasytierDaemon(
+    daemon = ClientDaemon(
         state_dir=state_dir,
         core_path=bundled_path("easytier-core"),
         supervisor=supervisor,
@@ -137,9 +137,9 @@ def start_daemon(platform, state_dir: str, log) -> dict:
         restore_routes=platform.restore_interface_routes,
     )
     holder["daemon"] = daemon
-    server = EasytierSocketServer(
+    server = DaemonSocketServer(
         daemon=daemon,
-        address=platform.easytier_daemon_address(),
+        address=platform.client_daemon_address(),
         log=log,
         identify=platform.daemon_peer,
     )
@@ -185,7 +185,7 @@ def file_log(path: str, name: str, *, log_format: str = LOG_FORMAT):
     logger = logging.Logger(name, logging.INFO)
     handler = logging.handlers.RotatingFileHandler(
         path,
-        maxBytes=CLIENT_EASYTIER_LOG_KEEP_BYTES,
+        maxBytes=CLIENT_DAEMON_LOG_KEEP_BYTES,
         backupCount=LOG_BACKUP_COUNT,
         encoding="utf-8",
     )
@@ -201,8 +201,8 @@ def _run_as_service(platform, state_dir: str) -> int:
     try:
         platform.secure_easytier_state_dir(state_dir)
         log = file_log(
-            os.path.join(_log_dir(platform), CLIENT_EASYTIER_DAEMON_LOG_NAME),
-            "easytier_daemon",
+            os.path.join(_log_dir(platform), CLIENT_DAEMON_LOG_NAME),
+            "client_daemon",
         )
     except OSError as error:
         print(f"could not make {state_dir}: {error}", file=sys.stderr)
@@ -221,7 +221,7 @@ def _run_as_service(platform, state_dir: str) -> int:
         stopped.set()
 
     dispatcher = ServiceControlDispatcher(
-        CLIENT_EASYTIER_SERVICE_WINDOWS, on_start, on_stop
+        CLIENT_DAEMON_SERVICE_WINDOWS, on_start, on_stop
     )
     try:
         dispatcher.run()
@@ -242,6 +242,6 @@ def _stream_log():
     """A log callable that writes one line to standard error."""
 
     def log(message: str) -> None:
-        print(f"easytier-daemon: {message}", file=sys.stderr, flush=True)
+        print(f"client-daemon: {message}", file=sys.stderr, flush=True)
 
     return log

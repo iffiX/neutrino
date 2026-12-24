@@ -73,7 +73,7 @@ MOUNT_HELPER_BINARY_NAME = "mount_helper"
 
 # The overlay daemons' units the tree holds, where systemd reads a package's
 # own, and the directory their state lives under. The EasyTier one runs the
-# client's own EasyTier daemon, ``nclient easytier-daemon``.
+# client's own client daemon, ``nclient client-daemon``.
 OVERLAY_UNITS = tuple(
     sorted(
         path.name
@@ -218,7 +218,7 @@ stop_residents() {
 }
 """
 
-# The unit the EasyTier daemon starts and stops while NetBird is in use, and
+# The unit the client daemon starts and stops while NetBird is in use, and
 # the daemon's own unit.
 NETBIRD_UNIT = netbird_payload.LINUX_UNIT
 TAILSCALE_UNIT = tailscale_payload.LINUX_UNIT
@@ -227,7 +227,7 @@ DAEMON_UNITS = tuple(
 )
 
 # What every format runs once the files are in place: NetBird's unit stopped
-# and kept from starting at boot, and the EasyTier daemon enabled and
+# and kept from starting at boot, and the client daemon enabled and
 # restarted, which starts NetBird again when it is in use.
 OVERLAY_UNITS_START = f"""if [ -d /run/systemd/system ]; then
     systemctl daemon-reload || true
@@ -664,8 +664,8 @@ def compile_linux(build: Path, architecture: str, package_version: str) -> dict:
     bindings are built into it, the compiler is installed beside them, and
     two standalone programs come out: the client with the bindings inside it
     and the introspection library beside them, and the mount helper, which
-    is standard library alone and small. The EasyTier daemon is the client
-    itself, run as ``nclient easytier-daemon``.
+    is standard library alone and small. The client daemon is the client
+    itself, run as ``nclient client-daemon``.
 
     Args:
         build: The directory to work under.

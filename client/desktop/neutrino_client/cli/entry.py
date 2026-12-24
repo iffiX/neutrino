@@ -18,7 +18,7 @@ follow the window's pages, with the program itself and ``ssh`` above them:
 
 Every level prints its help with ``-h``, in the client's language. The
 client runs as a person and never as root. The exceptions are ``nclient
-easytier-daemon`` and ``nclient files-daemon``, the services the package
+client-daemon`` and ``nclient files-daemon``, the services the package
 installs, which no person runs; ``nclient update-runner``, what an update
 runs on Linux, runs as the person and no person types it either.
 """
@@ -31,7 +31,7 @@ from neutrino_client import CLIENT_VERSION
 from neutrino_client.cli import (
     ai,
     app,
-    easytier_daemon,
+    client_daemon,
     file,
     files_daemon,
     gui,
@@ -47,7 +47,7 @@ from neutrino_client.cli import (
     wording,
 )
 from neutrino_client.constants import (
-    CLIENT_EASYTIER_DAEMON_VERB,
+    CLIENT_DAEMON_VERB,
     CLIENT_FILES_DAEMON_VERB,
     CLIENT_TEST_TRAFFIC_MB,
     CLIENT_UPDATE_RUNNER_VERB,
@@ -145,8 +145,8 @@ def main() -> int:
             return gui.main(is_hidden=False)
         parser.print_help()
         return 2
-    if arguments.command == CLIENT_EASYTIER_DAEMON_VERB:
-        return easytier_daemon.main(is_service=arguments.service)
+    if arguments.command == CLIENT_DAEMON_VERB:
+        return client_daemon.main(is_service=arguments.service)
     if arguments.command == CLIENT_FILES_DAEMON_VERB:
         return files_daemon.main(is_service=arguments.service)
     if arguments.command == CLIENT_UPDATE_RUNNER_VERB:
@@ -329,7 +329,7 @@ def _parser():
         "--yes", action="store_true"
     )
 
-    daemon_parser = commands.add_parser(CLIENT_EASYTIER_DAEMON_VERB, level="")
+    daemon_parser = commands.add_parser(CLIENT_DAEMON_VERB, level="")
     daemon_parser.add_argument("--service", action="store_true")
     files_daemon_parser = commands.add_parser(CLIENT_FILES_DAEMON_VERB, level="")
     files_daemon_parser.add_argument("--service", action="store_true")

@@ -10,7 +10,7 @@ built in a container of the machine it is for.
 
 The same maintainer scripts too: every resident is asked to quit before its
 files are taken, erasing the package keeps each person's own configuration,
-and the overlay daemons' units, the client's own EasyTier daemon's and those
+and the overlay daemons' units, the client daemon's and those
 a part of the payload adds, are registered on install and stopped on erase.
 
 Needs `rpmbuild`, from the `rpm` package on Debian family and `rpm-build` on

@@ -1,6 +1,6 @@
 """Running as a Windows service: the dispatcher, the handler, the states.
 
-The service control manager starts ``nclient.exe easytier-daemon --service``
+The service control manager starts ``nclient.exe client-daemon --service``
 and waits for the process to call ``StartServiceCtrlDispatcherW``; a process
 that has not within 30 seconds is failed with error 1053. The dispatcher
 calls the service's main on a thread of its own, which registers the control
@@ -92,7 +92,7 @@ class ServiceControlDispatcher:
             return
         self._report(win32.SERVICE_START_PENDING, wait_hint_ms=SERVICE_WAIT_HINT_MS)
         worker = threading.Thread(
-            target=self._run_daemon, name="easytier_service", daemon=True
+            target=self._run_daemon, name="daemon_service", daemon=True
         )
         worker.start()
         self._report(win32.SERVICE_RUNNING)

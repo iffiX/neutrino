@@ -14,13 +14,13 @@ import sys
 import threading
 
 from neutrino_client.bundled import bundled_path
-from neutrino_client.cli.easytier_daemon import file_log
+from neutrino_client.cli.client_daemon import file_log
 from neutrino_client.constants import (
     CLIENT_FILES_DAEMON_LOG_NAME,
     CLIENT_FILES_SERVICE_WINDOWS,
     CLIENT_FILES_TUN2SOCKS_LOG_NAME,
 )
-from neutrino_client.control.easytier_socket import EasytierSocketServer
+from neutrino_client.control.daemon_socket import DaemonSocketServer
 from neutrino_client.core.files_daemon import FILES_REFUSAL_CODE, FilesAdapterDaemon
 from neutrino_client.exceptions import PlatformUnsupportedError
 from neutrino_client.platforms.detect import detect_platform
@@ -97,7 +97,7 @@ def start_daemon(platform, log, *, tun2socks_log=None) -> dict:
         tun2socks_log=tun2socks_log,
         watch_process=platform.watch_process,
     )
-    server = EasytierSocketServer(
+    server = DaemonSocketServer(
         daemon=daemon,
         address=platform.files_daemon_address(),
         log=log,

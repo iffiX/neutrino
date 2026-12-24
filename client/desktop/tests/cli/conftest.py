@@ -427,8 +427,8 @@ class _SocketPlatform:
     def control_socket_path(self) -> str:
         return "/nowhere/client.sock"
 
-    def easytier_daemon_address(self) -> str:
-        return "/nowhere/easytier.sock"
+    def client_daemon_address(self) -> str:
+        return "/nowhere/daemon.sock"
 
     def config_dir(self) -> str:
         return "/nowhere"

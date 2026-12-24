@@ -19,7 +19,7 @@ The targets:
   its own. Windows.
 - ``client_windows``: the .msi installs, ``nclient --version`` answers,
   ``nclient hub list`` exits 1 with no client running, the folder is on PATH, ``packet.dll``
-  lies beside EasyTier's core, the EasyTier daemon runs, answers on its
+  lies beside EasyTier's core, the client daemon runs, answers on its
   pipe and makes its state under ``Neutrino\\client\\state``, and removing
   it takes the folder and the daemon away. Windows.
 - ``agent_macos``: the .pkg installs, its LaunchDaemon runs, ``nagent
@@ -236,14 +236,14 @@ CLIENT_WINDOWS_RELAUNCH_WAIT_S = 60
 # The repair, as the product's own reinstall runs it: the agent's self-update
 # writes the same properties.
 CLIENT_WINDOWS_REPAIR_PROPERTIES = ("REINSTALL=ALL", "REINSTALLMODE=vomus")
-CLIENT_WINDOWS_EASYTIER_SERVICE = "NeutrinoClientEasytier"
+CLIENT_WINDOWS_DAEMON_SERVICE = "NeutrinoClientDaemon"
 # Every service a client package may register, stopped first by a rescue.
 CLIENT_WINDOWS_SERVICES = (
     "NeutrinoClientNetbird",
-    "NeutrinoClientEasytier",
+    "NeutrinoClientDaemon",
     "NeutrinoClientFiles",
 )
-CLIENT_WINDOWS_EASYTIER_PIPE = "neutrino_client_easytier"
+CLIENT_WINDOWS_DAEMON_PIPE = "neutrino_client_daemon"
 # What ``sc query`` exits with for a service that does not exist.
 SERVICE_DOES_NOT_EXIST = 1060
 # How long a service is given to start, or to go after removal.
@@ -808,7 +808,7 @@ def _client_windows_install(msi: Path) -> None:
     nclient = CLIENT_WINDOWS_FOLDER / "nclient.exe"
     if code != 0 or not nclient.is_file():
         _print_log(
-            log, ("return value 3", "Error 19", CLIENT_WINDOWS_EASYTIER_SERVICE), 25
+            log, ("return value 3", "Error 19", CLIENT_WINDOWS_DAEMON_SERVICE), 25
         )
         raise SystemExit("the client did not install")
     _check_no_pending_rename()
@@ -830,10 +830,10 @@ def _client_windows_installed(msi: Path) -> None:
         raise SystemExit("the install is not on PATH")
     if not (CLIENT_WINDOWS_FOLDER / "bin" / "packet.dll").is_file():
         raise SystemExit("no packet.dll beside easytier-core.exe")
-    if not _wait_for_service(CLIENT_WINDOWS_EASYTIER_SERVICE, is_running=True):
-        raise SystemExit("the EasyTier daemon is not running")
-    if CLIENT_WINDOWS_EASYTIER_PIPE not in os.listdir("\\\\.\\pipe\\"):
-        raise SystemExit("the EasyTier daemon has no pipe")
+    if not _wait_for_service(CLIENT_WINDOWS_DAEMON_SERVICE, is_running=True):
+        raise SystemExit("the client daemon is not running")
+    if CLIENT_WINDOWS_DAEMON_PIPE not in os.listdir("\\\\.\\pipe\\"):
+        raise SystemExit("the client daemon has no pipe")
     if not CLIENT_WINDOWS_EASYTIER_STATE.is_dir():
         raise SystemExit(f"no EasyTier state at {CLIENT_WINDOWS_EASYTIER_STATE}")
     _note("installed: the data tree's access lists")
@@ -905,8 +905,8 @@ def _client_windows_remove(msi: Path) -> None:
     _note(f"remove: msiexec /x exited {code}")
     if CLIENT_WINDOWS_FOLDER.exists():
         raise SystemExit("the folder outlived the uninstaller")
-    if _service_exists(CLIENT_WINDOWS_EASYTIER_SERVICE):
-        raise SystemExit("the EasyTier daemon outlived the uninstaller")
+    if _service_exists(CLIENT_WINDOWS_DAEMON_SERVICE):
+        raise SystemExit("the client daemon outlived the uninstaller")
     if _relaunch_tasks():
         raise SystemExit(
             f"relaunch tasks outlived the uninstaller: {_relaunch_tasks()}"

@@ -26,7 +26,7 @@ from neutrino_client.constants import (
     CLIENT_STATE_FILE_NAME,
 )
 from neutrino_client.control import client
-from neutrino_client.control.easytier_socket import ask_easytier_daemon
+from neutrino_client.control.daemon_socket import ask_client_daemon
 from neutrino_client.core.client_hold import VERB_HOLD, VERB_HOLDER
 from neutrino_client.exceptions import PlatformUnsupportedError
 from neutrino_client.platforms.detect import detect_platform
@@ -968,7 +968,7 @@ def ambiguous_name(what: str, name: str, names: list) -> None:
 
 
 def ask_hold(verb: str) -> dict:
-    """One ``hold`` or ``holder`` asked of the EasyTier daemon.
+    """One ``hold`` or ``holder`` asked of the client daemon.
 
     Args:
         verb: ``hold`` or ``holder``.
@@ -978,11 +978,11 @@ def ask_hold(verb: str) -> dict:
         none answers.
     """
     try:
-        address = detect_platform().easytier_daemon_address()
+        address = detect_platform().client_daemon_address()
     except PlatformUnsupportedError:
         return {}
     try:
-        return ask_easytier_daemon(
+        return ask_client_daemon(
             address, {"verb": verb}, timeout_s=CLIENT_HOLD_TIMEOUT_S
         )
     except (OSError, ValueError):
@@ -1003,7 +1003,7 @@ def other_holder() -> str:
 
 
 def hold_machine() -> str:
-    """Ask the EasyTier daemon to hold this machine for this process.
+    """Ask the client daemon to hold this machine for this process.
 
     Returns:
         The account whose client holds it instead; empty when this process

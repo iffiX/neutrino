@@ -3,7 +3,7 @@
 The client runs as the person, so a CIFS mount is the one privileged step:
 it goes through the root helper under ``pkexec``, which polkit gates on the
 person being at the console, and mounts under the person's home with their
-uid and gid. An EasyTier network is asked of the EasyTier daemon over its
+uid and gid. An EasyTier network is asked of the client daemon over its
 socket, which needs no root of the person. Nothing else here needs root.
 """
 
@@ -32,7 +32,7 @@ from neutrino_client.constants import (
     CLIENT_CLIPBOARD_TIMEOUT_S,
     CLIENT_CONTROL_SOCKET_NAME,
     CLIENT_TRANSPORT_SOCKET_NAME,
-    CLIENT_EASYTIER_SOCKET_PATH_LINUX,
+    CLIENT_DAEMON_SOCKET_PATH_LINUX,
     CLIENT_EASYTIER_STATE_DIR_LINUX,
     CLIENT_LOCAL_NETWORKS_TIMEOUT_S,
     CLIENT_LOG_DIR_LINUX,
@@ -501,9 +501,9 @@ class LinuxPlatform(ClientPlatform):
             return []
         return ip_json_networks(result.stdout)
 
-    def easytier_daemon_address(self) -> str:
-        """``/run/neutrino/client/easytier.sock``."""
-        return CLIENT_EASYTIER_SOCKET_PATH_LINUX
+    def client_daemon_address(self) -> str:
+        """``/run/neutrino/client/daemon.sock``."""
+        return CLIENT_DAEMON_SOCKET_PATH_LINUX
 
     def netbird_daemon_address(self) -> str:
         """``unix:///run/neutrino/client/netbird.sock``."""

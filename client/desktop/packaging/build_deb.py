@@ -11,8 +11,8 @@ the machine it is for, the way the hub's package is built.
 
 The client is a person's application, not a service: the package installs a
 launcher and no autostart entry. The overlay daemons it carries are
-services: the package registers the unit of the client's own EasyTier
-daemon, ``nclient easytier-daemon``, and the unit of each daemon a part of
+services: the package registers the unit of the client daemon,
+``nclient client-daemon``, and the unit of each daemon a part of
 the payload adds, and a purge takes their state under
 /var/lib/neutrino/client. It conflicts with each distribution package that
 holds the same state and socket as one of them.

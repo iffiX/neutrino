@@ -14,7 +14,7 @@ import pytest
 import neutrino_client.cli.files_daemon as daemon_cli
 import neutrino_client.core.files_daemon as files_daemon_module
 from neutrino_client.cli import entry
-from neutrino_client.control.easytier_socket import ask_easytier_daemon
+from neutrino_client.control.daemon_socket import ask_client_daemon
 from neutrino_client.platforms.base import ClientPlatform
 from tests.conftest import discard
 
@@ -85,7 +85,7 @@ def test_the_daemon_serves_nobody_at_start_and_answers(tmp_path, started):
 
     parts = daemon_cli.start_daemon(platform, discard)
     try:
-        answer = ask_easytier_daemon(platform.address, {"verb": "status"})
+        answer = ask_client_daemon(platform.address, {"verb": "status"})
     finally:
         daemon_cli.stop_daemon(parts, discard)
 
@@ -99,7 +99,7 @@ def test_up_over_the_socket_starts_tun2socks_and_a_stop_ends_it(tmp_path, starte
     platform = FilesPlatform(tmp_path)
     parts = daemon_cli.start_daemon(platform, discard)
     try:
-        answer = ask_easytier_daemon(platform.address, dict(UP))
+        answer = ask_client_daemon(platform.address, dict(UP))
     finally:
         daemon_cli.stop_daemon(parts, discard)
 
@@ -116,8 +116,8 @@ def test_down_over_the_socket_ends_tun2socks(tmp_path, started):
     platform = FilesPlatform(tmp_path)
     parts = daemon_cli.start_daemon(platform, discard)
     try:
-        ask_easytier_daemon(platform.address, dict(UP))
-        answer = ask_easytier_daemon(platform.address, {"verb": "down"})
+        ask_client_daemon(platform.address, dict(UP))
+        answer = ask_client_daemon(platform.address, {"verb": "down"})
     finally:
         daemon_cli.stop_daemon(parts, discard)
 
@@ -129,7 +129,7 @@ def test_a_request_over_the_size_limit_is_the_files_refusal(tmp_path, started):
     platform = FilesPlatform(tmp_path)
     parts = daemon_cli.start_daemon(platform, discard)
     try:
-        answer = ask_easytier_daemon(
+        answer = ask_client_daemon(
             platform.address, {"verb": "up", "user": "u" * 70000}
         )
     finally:

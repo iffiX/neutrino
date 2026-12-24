@@ -671,15 +671,13 @@ def test_a_windowed_program_starts_with_no_handles_of_this_process(monkeypatch):
     assert process.wait(timeout=20) == 0
 
 
-# --- the EasyTier daemon ---
+# --- the client daemon ---
 
 
 def test_easytier_is_asked_of_the_daemons_socket_and_prompts_for_nothing():
     platform = DarwinPlatform()
 
-    assert (
-        platform.easytier_daemon_address() == "/var/run/neutrino/client/easytier.sock"
-    )
+    assert platform.client_daemon_address() == "/var/run/neutrino/client/daemon.sock"
     assert (
         platform.easytier_state_dir()
         == "/Library/Application Support/Neutrino/client/state/easytier"

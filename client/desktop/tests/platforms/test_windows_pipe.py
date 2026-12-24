@@ -294,8 +294,8 @@ def test_a_busy_pipe_is_waited_for_and_opened(monkeypatch):
     """The server makes its next instance only after it took a client."""
     api, kernel32 = busy_api(monkeypatch, busy=2)
 
-    assert api.open_client(r"\\.\pipe\neutrino_client_easytier") == 77
-    assert kernel32.waits == [(r"\\.\pipe\neutrino_client_easytier", 1000)] * 2
+    assert api.open_client(r"\\.\pipe\neutrino_client_daemon") == 77
+    assert kernel32.waits == [(r"\\.\pipe\neutrino_client_daemon", 1000)] * 2
 
 
 def test_a_pipe_busy_past_the_timeout_is_refused(monkeypatch):
@@ -303,5 +303,5 @@ def test_a_pipe_busy_past_the_timeout_is_refused(monkeypatch):
     monkeypatch.setattr(windows_pipe, "PIPE_BUSY_TIMEOUT_S", 0.0)
 
     with pytest.raises(OSError):
-        api.open_duplex(r"\\.\pipe\neutrino_client_easytier")
+        api.open_duplex(r"\\.\pipe\neutrino_client_daemon")
     assert kernel32.waits == []

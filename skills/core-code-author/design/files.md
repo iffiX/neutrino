@@ -507,7 +507,7 @@ start line names and the one `journal("netbird")` reads. The agent writes
         agent.sock          the root-only control socket
         transport.sock      the agent's local channel to its transport
     client/
-        easytier.sock       the EasyTier daemon's socket, open to local users
+        daemon.sock         the client daemon's socket, open to local users
         netbird.sock        the client's NetBird daemon, while it runs
         tailscaled.sock     the client's tailscaled, while it runs
 ```
@@ -519,7 +519,7 @@ where the machine's own supplicant puts its sockets; two of them in one
 directory is a collision that shows up as whichever started second failing
 to bind. On Windows the same things are named pipes: `neutrino_agent`,
 `neutrino_hub_transport`, `neutrino_agent_transport`,
-`neutrino_client_easytier`, `neutrino_client_<user>` and
+`neutrino_client_daemon`, `neutrino_client_<user>` and
 `neutrino_client_transport_<user>`, and the hub's and the client's tailscaled
 `ProtectedPrefix\Administrators\Neutrino\tailscaled_hub` and
 `ProtectedPrefix\Administrators\Neutrino\tailscaled_client`; the client's

@@ -5,7 +5,7 @@ holds one socket per hub joined, keeps the service handlers, and runs the
 window on the main thread. Closing the window hides it; the tray's Quit is what
 stops the resident. A second invocation finds the socket held, asks the
 running one to show its window, and exits. One person's client runs on a
-machine at a time: a resident the EasyTier daemon refuses to hold the
+machine at a time: a resident the client daemon refuses to hold the
 machine for, because another account's client holds it, exits with no
 window and no word.
 
@@ -92,7 +92,7 @@ def main(*, is_hidden: bool = False) -> int:
 
 
 def _keep_holding() -> None:
-    """Ask the EasyTier daemon again on a timer to hold the machine."""
+    """Ask the client daemon again on a timer to hold the machine."""
 
     def renew() -> None:
         while True:

@@ -320,14 +320,14 @@ def test_a_question_with_no_terminal_says_how_to_go_ahead(monkeypatch, capsys):
 # --- who holds the machine ---
 
 
-def test_the_hold_is_asked_of_the_easytier_daemon(monkeypatch):
+def test_the_hold_is_asked_of_the_client_daemon(monkeypatch):
     from tests.conftest import REAL_ASK_HOLD
 
     asked = []
 
     class Platform:
-        def easytier_daemon_address(self):
-            return "/run/neutrino/client/easytier.sock"
+        def client_daemon_address(self):
+            return "/run/neutrino/client/daemon.sock"
 
     def ask(address, request, *, timeout_s):
         asked.append((address, request, timeout_s))
@@ -335,25 +335,25 @@ def test_the_hold_is_asked_of_the_easytier_daemon(monkeypatch):
 
     monkeypatch.setattr(wording, "ask_hold", REAL_ASK_HOLD)
     monkeypatch.setattr(wording, "detect_platform", Platform)
-    monkeypatch.setattr(wording, "ask_easytier_daemon", ask)
+    monkeypatch.setattr(wording, "ask_client_daemon", ask)
 
     assert wording.hold_machine() == "lab"
-    assert asked == [("/run/neutrino/client/easytier.sock", {"verb": "hold"}, 2)]
+    assert asked == [("/run/neutrino/client/daemon.sock", {"verb": "hold"}, 2)]
 
 
 def test_no_daemon_holds_nothing_and_names_nobody(monkeypatch):
     from tests.conftest import REAL_ASK_HOLD
 
     class Platform:
-        def easytier_daemon_address(self):
-            return "/nowhere/easytier.sock"
+        def client_daemon_address(self):
+            return "/nowhere/daemon.sock"
 
     def ask(address, request, *, timeout_s):
         raise FileNotFoundError(address)
 
     monkeypatch.setattr(wording, "ask_hold", REAL_ASK_HOLD)
     monkeypatch.setattr(wording, "detect_platform", Platform)
-    monkeypatch.setattr(wording, "ask_easytier_daemon", ask)
+    monkeypatch.setattr(wording, "ask_client_daemon", ask)
 
     assert wording.hold_machine() == ""
     assert wording.other_holder() == ""

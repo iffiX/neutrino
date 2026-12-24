@@ -72,7 +72,7 @@ CARRIED_VERSIONS = {"netbird": NETBIRD_VERSION}
 CARRIED_LICENSES = ("netbird.txt",)
 CONFLICTS = ("netbird",)
 
-# NetBird's unit on Linux, which the EasyTier daemon starts while NetBird is
+# NetBird's unit on Linux, which the client daemon starts while NetBird is
 # in use.
 LINUX_UNIT = CLIENT_NETBIRD_SERVICE_LINUX
 
@@ -231,7 +231,7 @@ def windows_components(wix_build, payload_dir: Path) -> tuple:
             ),
             # The stop is waited for, so netbird.exe is free before the
             # files are written and no upgrade owes a restart. Nothing starts
-            # it here: the EasyTier daemon starts it while NetBird is in use.
+            # it here: the client daemon starts it while NetBird is in use.
             wix_build.element(
                 "ServiceControl",
                 {
@@ -275,7 +275,7 @@ def darwin_daemons(installed_contents: Path, log_dir: str) -> tuple:
     Returns:
         One ``{label, program_arguments, log_path, extra, state_dir}``: the
         daemon runs NetBird on a socket of its own, is not started at load,
-        since the EasyTier daemon starts it while NetBird is in use, and is
+        since the client daemon starts it while NetBird is in use, and is
         kept running unless it exits cleanly.
     """
     netbird = shlex.quote(

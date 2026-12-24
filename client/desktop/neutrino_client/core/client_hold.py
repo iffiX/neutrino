@@ -1,4 +1,4 @@
-"""Which account's client holds this machine, kept by the EasyTier daemon.
+"""Which account's client holds this machine, kept by the client daemon.
 
 A machine runs one person's client at a time. The resident asks ``hold``
 once its own control socket is bound and again on a timer; the daemon's

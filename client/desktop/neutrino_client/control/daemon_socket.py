@@ -1,4 +1,4 @@
-"""The EasyTier daemon's local socket: one JSON request and one answer per connection.
+"""The client daemon's local socket: one JSON request and one answer per connection.
 
 A request is one line of JSON and so is its answer; the connection then
 ends. On Linux and macOS the socket is a Unix socket every account may
@@ -22,16 +22,11 @@ import threading
 
 from neutrino_client.constants import (
     CLIENT_CONTROL_PIPE_PREFIX,
-    CLIENT_EASYTIER_REQUEST_LIMIT_BYTES,
-    CLIENT_EASYTIER_REQUEST_TIMEOUT_S,
+    CLIENT_DAEMON_PIPE_SDDL,
+    CLIENT_DAEMON_REQUEST_LIMIT_BYTES,
+    CLIENT_DAEMON_REQUEST_TIMEOUT_S,
+    CLIENT_DAEMON_SOCKET_MODE,
 )
-
-# Full access for LocalSystem and the administrators; for interactive users,
-# read and write but not FILE_CREATE_PIPE_INSTANCE, so none can stand up a
-# pipe of the same name to take another account's request.
-EASYTIER_PIPE_SDDL = "D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x12019b;;;IU)"
-# Everyone may open the Unix socket.
-EASYTIER_SOCKET_MODE = 0o666
 
 
 def _is_pipe(address: str) -> bool:
@@ -51,11 +46,11 @@ def _is_answering(path: str) -> bool:
         probe.close()
 
 
-def ask_easytier_daemon(
+def ask_client_daemon(
     address: str,
     request: dict,
     *,
-    timeout_s: float = CLIENT_EASYTIER_REQUEST_TIMEOUT_S,
+    timeout_s: float = CLIENT_DAEMON_REQUEST_TIMEOUT_S,
     pipe_api=None,
 ) -> dict:
     """Send one request to the daemon and read its answer.
@@ -91,7 +86,7 @@ def ask_easytier_daemon(
         connection.sendall(payload)
         reader = connection.makefile("rb")
         try:
-            line = reader.readline(CLIENT_EASYTIER_REQUEST_LIMIT_BYTES + 1)
+            line = reader.readline(CLIENT_DAEMON_REQUEST_LIMIT_BYTES + 1)
         finally:
             reader.close()
     finally:
@@ -102,23 +97,23 @@ def ask_easytier_daemon(
     return answer
 
 
-class _EasytierRequestHandler(socketserver.StreamRequestHandler):
+class _DaemonRequestHandler(socketserver.StreamRequestHandler):
     """Reads one request line, answers one line, and ends."""
 
-    timeout = CLIENT_EASYTIER_REQUEST_TIMEOUT_S
+    timeout = CLIENT_DAEMON_REQUEST_TIMEOUT_S
 
     def handle(self) -> None:
-        daemon = self.server.easytier_daemon
-        line = self.rfile.readline(CLIENT_EASYTIER_REQUEST_LIMIT_BYTES + 1)
-        if len(line) > CLIENT_EASYTIER_REQUEST_LIMIT_BYTES:
-            answer = {"code": self.server.easytier_invalid_code, "params": {}}
+        daemon = self.server.client_daemon
+        line = self.rfile.readline(CLIENT_DAEMON_REQUEST_LIMIT_BYTES + 1)
+        if len(line) > CLIENT_DAEMON_REQUEST_LIMIT_BYTES:
+            answer = {"code": self.server.daemon_invalid_code, "params": {}}
         else:
             try:
                 request = json.loads(line.decode("utf-8"))
             except (UnicodeDecodeError, ValueError):
                 request = None
             try:
-                identify = self.server.easytier_identify
+                identify = self.server.daemon_identify
                 if identify is None:
                     answer = daemon.handle(request)
                 else:
@@ -126,7 +121,7 @@ class _EasytierRequestHandler(socketserver.StreamRequestHandler):
             except (
                 Exception
             ) as error:  # noqa: BLE001 - one request must not end the daemon
-                self.server.easytier_log(
+                self.server.daemon_log(
                     f"a request failed: {type(error).__name__}: {error}"
                 )
                 answer = {
@@ -154,15 +149,13 @@ def _unix_server(address: str, handler) -> socketserver.BaseServer:
         OSError: When the socket cannot be bound.
     """
 
-    class _EasytierUnixServer(
-        socketserver.ThreadingMixIn, socketserver.UnixStreamServer
-    ):
+    class _DaemonUnixServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
         daemon_threads = True
 
-    return _EasytierUnixServer(address, handler)
+    return _DaemonUnixServer(address, handler)
 
 
-class EasytierSocketServer:
+class DaemonSocketServer:
     """Serves the daemon's requests on its socket or pipe."""
 
     def __init__(
@@ -178,7 +171,7 @@ class EasytierSocketServer:
         """
         Args:
             daemon: What answers each request through ``handle(request)``:
-                the :class:`~neutrino_client.core.easytier_daemon.EasytierDaemon`
+                the :class:`~neutrino_client.core.client_daemon.ClientDaemon`
                 or the files daemon.
             address: The socket path or pipe name to serve on.
             log: Callable used for progress messages.
@@ -215,10 +208,10 @@ class EasytierSocketServer:
             api = (
                 self._pipe_api
                 if self._pipe_api is not None
-                else Win32PipeApi(sddl=EASYTIER_PIPE_SDDL)
+                else Win32PipeApi(sddl=CLIENT_DAEMON_PIPE_SDDL)
             )
             server = ControlPipeHttpServer(
-                self._address, _EasytierRequestHandler, api=api
+                self._address, _DaemonRequestHandler, api=api
             )
         else:
             directory = os.path.dirname(self._address)
@@ -230,12 +223,12 @@ class EasytierSocketServer:
                         errno.EADDRINUSE, "a daemon answers there", self._address
                     )
                 os.unlink(self._address)
-            server = _unix_server(self._address, _EasytierRequestHandler)
-            os.chmod(self._address, EASYTIER_SOCKET_MODE)
-        server.easytier_daemon = self._daemon
-        server.easytier_log = self._log
-        server.easytier_invalid_code = self._invalid_code
-        server.easytier_identify = self._identify
+            server = _unix_server(self._address, _DaemonRequestHandler)
+            os.chmod(self._address, CLIENT_DAEMON_SOCKET_MODE)
+        server.client_daemon = self._daemon
+        server.daemon_log = self._log
+        server.daemon_invalid_code = self._invalid_code
+        server.daemon_identify = self._identify
         self._server = server
 
     def start(self) -> None:
@@ -247,7 +240,7 @@ class EasytierSocketServer:
         if self._server is None:
             self.bind()
         threading.Thread(
-            target=self._server.serve_forever, name="easytier_socket", daemon=True
+            target=self._server.serve_forever, name="daemon_socket", daemon=True
         ).start()
         self._log(f"answering on {self._address}")
 

@@ -530,13 +530,13 @@ def _isolated_person_paths(tmp_path, monkeypatch):
     (tmp_path / "home").mkdir()
 
 
-# The real ask of the EasyTier daemon, for the tests that drive it.
+# The real ask of the client daemon, for the tests that drive it.
 REAL_ASK_HOLD = wording_module.ask_hold
 
 
 @pytest.fixture(autouse=True)
 def _isolated_network(monkeypatch):
-    """No route is looked at, no EasyTier daemon of this machine is asked
+    """No route is looked at, no client daemon of this machine is asked
     who holds it, and the machine has the IPv6 loopback, unless a test says
     otherwise."""
     monkeypatch.setattr(wording_module, "ask_hold", lambda verb: {})

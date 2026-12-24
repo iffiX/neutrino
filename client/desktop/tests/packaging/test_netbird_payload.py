@@ -153,7 +153,7 @@ def test_the_windows_service_runs_the_binary_on_its_own_state(source):
 
 def test_the_netbird_service_stop_is_waited_for_and_none_starts_it(source):
     """netbird.exe must be free before the files are written, or the upgrade
-    owes a restart; the EasyTier daemon starts it while NetBird is in use."""
+    owes a restart; the client daemon starts it while NetBird is in use."""
     root = xml.etree.ElementTree.fromstring(source)
     controls = {
         element.get("Id"): element

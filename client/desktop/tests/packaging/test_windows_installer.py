@@ -39,7 +39,7 @@ UTIL = "{http://wixtoolset.org/schemas/v4/wxs/util}"
 # The services the installer registers: the EasyTier, files and NetBird
 # daemons.
 # The daemons that start with Windows; NetBird's service starts on demand.
-DAEMON_SERVICES = {"NeutrinoClientEasytier", "NeutrinoClientFiles"}
+DAEMON_SERVICES = {"NeutrinoClientDaemon", "NeutrinoClientFiles"}
 
 
 @pytest.fixture
@@ -130,7 +130,7 @@ def test_the_engine_services_start_on_demand_and_go_with_the_client(source):
 
 
 def test_tailscaled_rides_in_the_payload_with_its_state_folder(source):
-    """The EasyTier daemon runs tailscaled as its child, so no service names
+    """The client daemon runs tailscaled as its child, so no service names
     it and the payload's glob carries it."""
     root = xml.etree.ElementTree.fromstring(source)
     folders = {
@@ -156,23 +156,23 @@ def test_tailscaled_rides_in_the_payload_with_its_state_folder(source):
 def test_the_easytier_service_is_the_client_run_as_its_daemon(source):
     """The core is the daemon's child, never a service of its own."""
     root = xml.etree.ElementTree.fromstring(source)
-    easytier = services(source)["NeutrinoClientEasytier"].get("Arguments")
+    easytier = services(source)["NeutrinoClientDaemon"].get("Arguments")
     components = {
         component.get("Id"): component for component in root.iter(f"{WXS}Component")
     }
-    (daemon_file,) = components["EasytierDaemon"].iter(f"{WXS}File")
+    (daemon_file,) = components["ClientDaemon"].iter(f"{WXS}File")
 
-    assert easytier == "easytier-daemon --service"
+    assert easytier == "client-daemon --service"
     assert (
         daemon_file.get("Source").replace("\\", "/") == "C:/build/payload/nclient.exe"
     )
-    assert components["EasytierDaemon"].get("Subdirectory") is None
+    assert components["ClientDaemon"].get("Subdirectory") is None
     assert "easytier-core" not in source.split("<Files")[0]
     assert "--config-dir" not in source
 
 
 def test_the_files_service_is_the_client_run_as_its_files_daemon(source):
-    """The same nclient.exe as the EasyTier daemon, so the same component."""
+    """The same nclient.exe as the client daemon, so the same component."""
     root = xml.etree.ElementTree.fromstring(source)
     components = {
         component.get("Id"): component for component in root.iter(f"{WXS}Component")
@@ -183,10 +183,10 @@ def test_the_files_service_is_the_client_run_as_its_files_daemon(source):
     assert files.get("Account") == "LocalSystem"
     installs = [
         element.get("Name")
-        for element in components["EasytierDaemon"].iter(f"{WXS}ServiceInstall")
+        for element in components["ClientDaemon"].iter(f"{WXS}ServiceInstall")
     ]
-    assert installs == ["NeutrinoClientEasytier", "NeutrinoClientFiles"]
-    assert len(list(components["EasytierDaemon"].iter(f"{WXS}File"))) == 1
+    assert installs == ["NeutrinoClientDaemon", "NeutrinoClientFiles"]
+    assert len(list(components["ClientDaemon"].iter(f"{WXS}File"))) == 1
     assert "tun2socks" not in source.split("<Files")[0]
     (recovery,) = files.iter(f"{UTIL}ServiceConfig")
     assert recovery.get("FirstFailureActionType") == "restart"
@@ -196,9 +196,7 @@ def test_the_files_service_is_the_client_run_as_its_files_daemon(source):
 
 def test_the_easytier_daemon_is_restarted_after_every_failure(source):
     """As Linux's Restart=always and macOS's KeepAlive keep it up."""
-    (recovery,) = services(source)["NeutrinoClientEasytier"].iter(
-        f"{UTIL}ServiceConfig"
-    )
+    (recovery,) = services(source)["NeutrinoClientDaemon"].iter(f"{UTIL}ServiceConfig")
 
     for failure in ("First", "Second", "Third"):
         assert recovery.get(f"{failure}FailureActionType") == "restart"
@@ -210,7 +208,7 @@ def test_users_are_granted_nothing_on_easytier(source):
     no writable folder."""
     root = xml.etree.ElementTree.fromstring(source)
 
-    children = list(services(source)["NeutrinoClientEasytier"].iter())[1:]
+    children = list(services(source)["NeutrinoClientDaemon"].iter())[1:]
     assert [child.tag for child in children] == [f"{UTIL}ServiceConfig"]
     assert "EASYTIERDATAFOLDER" not in source
     for granted in root.iter(f"{UTIL}PermissionEx"):
@@ -233,7 +231,7 @@ def test_the_daemon_binaries_are_service_components_and_not_files_of_the_glob(
     assert [name.replace("\\", "/") for name in excluded] == netbird_excluded + [
         "C:/build/payload/nclient.exe"
     ]
-    assert components["EasytierDaemon"].get("Subdirectory") is None
+    assert components["ClientDaemon"].get("Subdirectory") is None
     main = [
         feature for feature in root.iter(f"{WXS}Feature") if feature.get("Id") == "Main"
     ][0]

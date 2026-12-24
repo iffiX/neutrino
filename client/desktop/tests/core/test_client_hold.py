@@ -1,4 +1,4 @@
-"""Which account's client holds the machine, as the EasyTier daemon keeps it.
+"""Which account's client holds the machine, as the client daemon keeps it.
 
 Pinned here: the first resident to ask holds; another account is refused
 ``client_held`` with the holder's account while the holder runs; the same
@@ -9,7 +9,7 @@ could not read never holds.
 """
 
 from neutrino_client.core.client_hold import ClientHold
-from neutrino_client.core.easytier_daemon import EasytierDaemon
+from neutrino_client.core.client_daemon import ClientDaemon
 from tests.conftest import discard
 
 LAB = {"account": "lab", "pid": 4100}
@@ -96,8 +96,8 @@ def test_a_holder_that_cannot_be_watched_still_holds():
     assert hold.handle("hold", OTHER)["code"] == "client_held"
 
 
-def test_the_easytier_daemon_answers_the_hold_with_the_peer(tmp_path):
-    daemon = EasytierDaemon(
+def test_the_client_daemon_answers_the_hold_with_the_peer(tmp_path):
+    daemon = ClientDaemon(
         state_dir=str(tmp_path / "state"),
         core_path="",
         log=discard,

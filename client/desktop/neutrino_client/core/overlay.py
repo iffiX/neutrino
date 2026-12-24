@@ -10,9 +10,8 @@ connect in progress is the job ``connecting``, and a failure is kept as the
 error while it is off. The daemons the packages register as
 services hold the network itself; this side starts and stops them and asks
 where they stand, and leaves nothing behind on exit because nothing here is
-what keeps a network up. EasyTier is asked of the client's own EasyTier
-daemon over its local socket, the secret and the console's address in the
-request's body.
+what keeps a network up. EasyTier is asked of the client daemon over its
+local socket, the secret and the console's address in the request's body.
 
 Errors are ``{"code", "params"}``, never an English sentence; every surface
 does its own wording.
@@ -38,8 +37,8 @@ from neutrino_client.constants import (
     CLIENT_OVERLAY_STATUS_TIMEOUT_S,
     CLIENT_OVERLAY_TITLES,
 )
-from neutrino_client.control.easytier_socket import ask_easytier_daemon
-from neutrino_client.core.easytier_daemon import console_digest
+from neutrino_client.control.daemon_socket import ask_client_daemon
+from neutrino_client.core.client_daemon import console_digest
 from neutrino_client.core.easytier_config import easytier_route, safe_hostname
 from neutrino_client.core.monotonic_wait import MonotonicEvent
 from neutrino_client.core.subnet_routes import is_route_taken
@@ -248,7 +247,7 @@ def _is_inside(host: str, network: str) -> bool:
 
 
 class OverlayEasytierDriver:
-    """The client's EasyTier daemon, asked over its socket, and EasyTier's CLI.
+    """The client daemon, asked over its socket, and EasyTier's CLI.
 
     A manual network's file names the subnet routes it takes, and the daemon
     restarts the core when it changes. A console's networks take what the
@@ -266,7 +265,7 @@ class OverlayEasytierDriver:
                 None asks over the real socket.
         """
         self._platform = platform
-        self._ask = ask if ask is not None else ask_easytier_daemon
+        self._ask = ask if ask is not None else ask_client_daemon
         # The routes each manual network's file was last given, by name.
         self._applied_routes: dict = {}
 
@@ -555,7 +554,7 @@ class OverlayEasytierDriver:
                 answer.
             PlatformUnsupportedError: Where the client carries no EasyTier.
         """
-        address = self._platform.easytier_daemon_address()
+        address = self._platform.client_daemon_address()
         try:
             return self._ask(address, request)
         except (OSError, ValueError) as error:

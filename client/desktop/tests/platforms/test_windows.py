@@ -431,7 +431,7 @@ def test_every_letter_taken_offers_nothing(platform, monkeypatch):
 
 
 class FakeDaemonWin32(FakeWin32):
-    """The Win32 the EasyTier daemon reaches: access lists and a job."""
+    """The Win32 the client daemon reaches: access lists and a job."""
 
     def protect_directory(self, path, sddl):
         self.calls.append(("protect_directory", path, sddl))
@@ -453,7 +453,7 @@ def test_easytier_is_asked_of_the_daemons_pipe(monkeypatch, tmp_path):
     monkeypatch.setenv("PROGRAMDATA", str(tmp_path / "ProgramData"))
     subject = WindowsPlatform(win32=FakeDaemonWin32())
 
-    assert subject.easytier_daemon_address() == "\\\\.\\pipe\\neutrino_client_easytier"
+    assert subject.client_daemon_address() == "\\\\.\\pipe\\neutrino_client_daemon"
     assert subject.easytier_state_dir() == os.path.join(
         str(tmp_path / "ProgramData"), "Neutrino", "client", "state", "easytier"
     )

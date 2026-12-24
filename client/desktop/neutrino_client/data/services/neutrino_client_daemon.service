@@ -1,10 +1,10 @@
 [Unit]
-Description=EasyTier daemon of the Neutrino Client
+Description=Daemon of the Neutrino Client
 After=network-online.target
 Wants=network-online.target
 
 [Service]
-ExecStart=/opt/neutrino/client/nclient easytier-daemon
+ExecStart=/opt/neutrino/client/nclient client-daemon
 Restart=always
 RestartSec=5
 

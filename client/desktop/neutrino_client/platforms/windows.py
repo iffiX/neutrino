@@ -6,7 +6,7 @@ made it, and one made anywhere else is reachable by name yet drawn as
 disconnected in File Explorer. The login travels in a structure, on no
 argument vector. The control channel is a named pipe of the person's own,
 whose peer identity comes from pipe impersonation and must be the same
-account. An EasyTier network is asked of the EasyTier daemon, a service
+account. An EasyTier network is asked of the client daemon, a service
 running as SYSTEM, over its named pipe; the daemon keeps its state under
 ProgramData in a directory only SYSTEM and the administrators may open, and
 ties the core it starts to its own life with a job object. The files
@@ -33,7 +33,7 @@ from neutrino_client.constants import (
     CLIENT_CONTROL_PIPE_NAME_PREFIX,
     CLIENT_CONTROL_PIPE_PREFIX,
     CLIENT_DEFAULT_LANGUAGE,
-    CLIENT_EASYTIER_PIPE_WINDOWS,
+    CLIENT_DAEMON_PIPE_WINDOWS,
     CLIENT_EASYTIER_STATE_NAME_WINDOWS,
     CLIENT_FILES_ADAPTER_ADDRESS,
     CLIENT_FILES_ADAPTER_METRIC,
@@ -138,7 +138,7 @@ SHARE_REFUSALS = {
 }
 
 
-# The EasyTier daemon's state directory: SYSTEM and the administrators alone,
+# The client daemon's state directory: SYSTEM and the administrators alone,
 # every file in it the same, nothing taken from ProgramData above it.
 EASYTIER_STATE_SDDL = "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
 
@@ -591,9 +591,9 @@ class WindowsPlatform(ClientPlatform):
         """
         self._win32().set_clipboard_text(text)
 
-    def easytier_daemon_address(self) -> str:
-        """The pipe named ``neutrino_client_easytier``."""
-        return CLIENT_EASYTIER_PIPE_WINDOWS
+    def client_daemon_address(self) -> str:
+        """The pipe named ``neutrino_client_daemon``."""
+        return CLIENT_DAEMON_PIPE_WINDOWS
 
     def netbird_daemon_address(self) -> str:
         """``tcp://127.0.0.1:41733``."""

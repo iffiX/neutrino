@@ -3,7 +3,7 @@
 The packages carry tailscaled and tailscale, built from Tailscale's pinned
 source by the release into ``dist/go/<target>/`` beside the transport, and
 register the daemon as a systemd unit on Linux and a LaunchDaemon on macOS.
-None of them starts it: the EasyTier daemon starts it while Tailscale is in
+None of them starts it: the client daemon starts it while Tailscale is in
 use, on Windows as its own child. This module
 gives the version and licence the package carries for it, what the Linux
 maintainer scripts run before the package goes, and its staging and daemon
@@ -44,7 +44,7 @@ TAILSCALE_PROGRAMS = ("tailscaled", "tailscale")
 CARRIED_VERSIONS = {"tailscale": TAILSCALE_VERSION}
 CARRIED_LICENSES = ("tailscale.txt",)
 
-# Tailscale's unit on Linux, which the EasyTier daemon starts while
+# Tailscale's unit on Linux, which the client daemon starts while
 # Tailscale is in use.
 LINUX_UNIT = CLIENT_TAILSCALE_SERVICE_LINUX
 

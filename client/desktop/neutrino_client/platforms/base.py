@@ -5,12 +5,12 @@ and log live; which language this machine is set up in; where the control socket
 and who its peer is; judge a proposed mount location; attach, detach and
 query a share at a location; open a link; show a folder in the file
 manager; start a windowed program; run
-the carried overlay CLIs and say where the EasyTier daemon answers and keeps
+the carried overlay CLIs and say where the client daemon answers and keeps
 its state; say where the files daemon answers and give its adapter an
 address, on Windows; put this process's terminal in raw mode, and open the system's
 own terminal. A new platform is a new class, and nothing above this seam
 changes. The client runs as the person, so every file operation is the
-standard library's own on the person's home; the EasyTier daemon alone runs
+standard library's own on the person's home; the client daemon alone runs
 as root, and makes and narrows its own directory through this seam.
 
 Invoking a capability a platform does not have raises
@@ -645,8 +645,8 @@ class ClientPlatform:
         """
         return []
 
-    def easytier_daemon_address(self) -> str:
-        """Where the EasyTier daemon answers on this machine.
+    def client_daemon_address(self) -> str:
+        """Where the client daemon answers on this machine.
 
         Returns:
             Its socket path or pipe name.
@@ -657,7 +657,7 @@ class ClientPlatform:
         raise PlatformUnsupportedError("no EasyTier here")
 
     def easytier_state_dir(self) -> str:
-        """The directory the EasyTier daemon keeps what it joins in.
+        """The directory the client daemon keeps what it joins in.
 
         Returns:
             The absolute path.
@@ -668,7 +668,7 @@ class ClientPlatform:
         raise PlatformUnsupportedError("no EasyTier here")
 
     def easytier_log_dir(self) -> str:
-        """The directory the EasyTier daemon and its core write their logs in.
+        """The directory the client daemon and its core write their logs in.
 
         Returns:
             The absolute path: the client's log root.
@@ -755,7 +755,7 @@ class ClientPlatform:
         raise PlatformUnsupportedError("no Tailscale here")
 
     def tailscale_child_command(self) -> "tuple[list, dict] | None":
-        """How the EasyTier daemon runs the client's tailscaled as its own child.
+        """How the client daemon runs the client's tailscaled as its own child.
 
         Returns:
             ``(argv, env)``; None where a system service runs it.

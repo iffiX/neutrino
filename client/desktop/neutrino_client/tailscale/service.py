@@ -1,10 +1,10 @@
-"""The client's tailscaled, driven as root by the EasyTier daemon.
+"""The client's tailscaled, driven as root by the client daemon.
 
 The daemon's service runs only while Tailscale is in use: ``tailscale_on``
 keeps the file ``tailscale_in_use``, starts the service and brings the
 daemon up on the tailnet the hub names, with a key when it holds no node of
 that tailnet; ``tailscale_off`` brings it down, keeping its node, and stops
-the service. On Windows the EasyTier daemon runs tailscaled as its own child
+the service. On Windows the client daemon runs tailscaled as its own child
 in place of a service. ``tailscale_status`` reads where it stands, and
 ``tailscale_routes`` sets whether it accepts the tailnet's subnet routes and
 which of this machine's networks stay on its own routes. Every change of
@@ -120,13 +120,13 @@ class ClientTailscaleRoot:
         Args:
             platform: The machine's platform: it starts and stops the
                 service and names the socket and the device.
-            state_dir: The EasyTier daemon's root-owned directory, where the
+            state_dir: The client daemon's root-owned directory, where the
                 in-use file and the key file live.
             log: Callable used for progress messages; it never sees a key.
             run: ``run(command, timeout_s)`` returns a completed process;
                 None runs the command.
             sleep: Waits a number of seconds; None uses ``time.sleep``.
-            child: The supervisor that runs tailscaled as the EasyTier
+            child: The supervisor that runs tailscaled as the client
                 daemon's child, its command :meth:`child_command`; None
                 starts and stops the platform's service.
         """
@@ -152,7 +152,7 @@ class ClientTailscaleRoot:
         self._switch(self.is_in_use)
 
     def child_command(self) -> "tuple[list, dict] | None":
-        """tailscaled's start line as the EasyTier daemon's child.
+        """tailscaled's start line as the client daemon's child.
 
         Returns:
             The platform's ``(argv, env)`` while Tailscale is in use; None

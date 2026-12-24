@@ -6,7 +6,7 @@ serves it unchanged, and the platform reads the peer's identity from pipe
 impersonation through the connection's ``pipe_handle``. The pipe's security
 descriptor gives the current user's SID full access and the administrators,
 as an elevated installer is, read and write without making an instance,
-unless the server is given its own, as the EasyTier daemon's pipe is. Every Win32 call rides one
+unless the server is given its own, as the client daemon's pipe is. Every Win32 call rides one
 seam class, so nothing here needs Windows to import or to test.
 """
 

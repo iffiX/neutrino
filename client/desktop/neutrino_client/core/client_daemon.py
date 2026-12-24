@@ -1,4 +1,4 @@
-"""What the EasyTier daemon keeps this machine joined to, and what it answers.
+"""What the client daemon keeps this machine joined to, and what it answers.
 
 The daemon holds two kinds of membership in one root-owned directory: a
 manual network is one file under ``networks/``, which the core reads through
@@ -131,7 +131,7 @@ def _text(request: dict, key: str) -> "str | None":
     return value.strip() if isinstance(value, str) else None
 
 
-class EasytierDaemon:
+class ClientDaemon:
     """The daemon's state and the requests that change it."""
 
     def __init__(

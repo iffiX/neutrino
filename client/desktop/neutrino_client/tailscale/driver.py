@@ -1,4 +1,4 @@
-"""Tailscale's driver: the client's tailscaled, reached through the EasyTier
+"""Tailscale's driver: the client's tailscaled, reached through the client
 daemon.
 
 Besides joining, leaving and asking where this machine stands, the driver
@@ -6,7 +6,7 @@ says what a Tailscale overlay object means for the virtual network line: the
 membership it belongs to, the tailnet it names, and where the hub is on it.
 
 tailscaled takes its prefs from root alone, so every step is a request to
-the client's EasyTier daemon, which runs as root. A join hands it the key
+the client daemon, which runs as root. A join hands it the key
 the hub's link carried; when the daemon holds no node of the tailnet and
 there is no key, or Tailscale refuses a link's key, the hub is asked for a
 new one with ``overlay_key``.
@@ -20,7 +20,7 @@ once no peer's route overlaps a network this machine is known to hold.
 import ipaddress
 import socket
 
-from neutrino_client.control.easytier_socket import ask_easytier_daemon
+from neutrino_client.control.daemon_socket import ask_client_daemon
 from neutrino_client.core.subnet_routes import is_default_route, overlapped_networks
 from neutrino_client.exceptions import OverlayControlError
 from neutrino_client.platforms import win32
@@ -38,7 +38,7 @@ TAILSCALE_JOIN_REQUEST_S = CLIENT_TAILSCALE_UP_TIMEOUT_S + 45.0
 
 
 def _is_late(error) -> bool:
-    """Whether a request to the EasyTier daemon found it there but got no answer in time."""
+    """Whether a request to the client daemon found it there but got no answer in time."""
     return isinstance(error, (TimeoutError, socket.timeout)) or (
         getattr(error, "winerror", None) == win32.ERROR_PIPE_BUSY
     )
@@ -50,7 +50,7 @@ def _address(value) -> str:
 
 
 class OverlayTailscaleDriver:
-    """The client's tailscaled, through the EasyTier daemon."""
+    """The client's tailscaled, through the client daemon."""
 
     provider = TAILSCALE_PROVIDER
     # The memberships hand a join a way to ask the hub for a key.
@@ -59,13 +59,13 @@ class OverlayTailscaleDriver:
     def __init__(self, *, platform, ask=None):
         """
         Args:
-            platform: The machine's platform, which names the EasyTier
+            platform: The machine's platform, which names the client
                 daemon's address.
-            ask: ``ask(address, request, timeout_s=)`` returns the EasyTier
+            ask: ``ask(address, request, timeout_s=)`` returns the client
                 daemon's answer; None asks over the real socket.
         """
         self._platform = platform
-        self._ask = ask if ask is not None else ask_easytier_daemon
+        self._ask = ask if ask is not None else ask_client_daemon
         # The routes switch and the networks kept local, as last applied.
         self._applied_routes = None
 
@@ -168,7 +168,7 @@ class OverlayTailscaleDriver:
             ``{"is_on", "is_other_network", "address", "network",
             "is_hub_seen", "peers"}``; the hub is seen when its peer is
             online, and ``peers`` are the online peers by address, sorted.
-            None when the EasyTier daemon gives no answer in time.
+            None when the client daemon gives no answer in time.
 
         Raises:
             OverlayControlError: ``overlay_daemon_down`` when the daemon
@@ -176,7 +176,7 @@ class OverlayTailscaleDriver:
         """
         try:
             answer = self._ask(
-                self._platform.easytier_daemon_address(), {"verb": "tailscale_status"}
+                self._platform.client_daemon_address(), {"verb": "tailscale_status"}
             )
         except (OSError, ValueError) as error:
             if _is_late(error):
@@ -286,7 +286,7 @@ class OverlayTailscaleDriver:
             networks: This machine's networks.
 
         Raises:
-            OverlayControlError: The EasyTier daemon's refusal, or
+            OverlayControlError: The client daemon's refusal, or
                 ``overlay_daemon_down``.
         """
         kept = []
@@ -326,7 +326,7 @@ class OverlayTailscaleDriver:
             material: The hub's overlay object.
 
         Raises:
-            OverlayControlError: The EasyTier daemon's refusal.
+            OverlayControlError: The client daemon's refusal.
         """
         self._applied_routes = None
         answer = self._request({"verb": "tailscale_off"})
@@ -336,7 +336,7 @@ class OverlayTailscaleDriver:
             raise OverlayControlError(code, params if isinstance(params, dict) else {})
 
     def _request(self, request: dict, timeout_s: float = 0) -> dict:
-        """One request to the EasyTier daemon.
+        """One request to the client daemon.
 
         Raises:
             OverlayControlError: ``overlay_daemon_down`` when it does not
@@ -345,7 +345,7 @@ class OverlayTailscaleDriver:
         keywords = {"timeout_s": timeout_s} if timeout_s else {}
         try:
             answer = self._ask(
-                self._platform.easytier_daemon_address(), request, **keywords
+                self._platform.client_daemon_address(), request, **keywords
             )
         except (OSError, ValueError) as error:
             raise OverlayControlError(

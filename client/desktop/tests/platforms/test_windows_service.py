@@ -91,7 +91,7 @@ def test_the_service_starts_pending_then_runs_the_daemon():
     started = threading.Event()
     exits = Exits()
     dispatcher = ServiceControlDispatcher(
-        "NeutrinoClientEasytier",
+        "NeutrinoClientDaemon",
         on_start=lambda: started.wait(),
         on_stop=lambda: None,
         advapi32=advapi32,
@@ -101,7 +101,7 @@ def test_the_service_starts_pending_then_runs_the_daemon():
     dispatch_in_thread(dispatcher)
     wait_for(lambda: win32.SERVICE_RUNNING in advapi32.states)
 
-    assert advapi32.names == ["NeutrinoClientEasytier"]
+    assert advapi32.names == ["NeutrinoClientDaemon"]
     assert advapi32.states[:2] == [win32.SERVICE_START_PENDING, win32.SERVICE_RUNNING]
     assert advapi32.accepted[1] == (
         win32.SERVICE_ACCEPT_STOP | win32.SERVICE_ACCEPT_SHUTDOWN
@@ -118,7 +118,7 @@ def test_a_stop_runs_on_stop_then_reports_stopped_and_ends(control):
     exits = Exits()
     holding = threading.Event()
     dispatcher = ServiceControlDispatcher(
-        "NeutrinoClientEasytier",
+        "NeutrinoClientDaemon",
         on_start=holding.wait,
         on_stop=lambda: order.append(("on_stop", list(advapi32.states))),
         advapi32=advapi32,
@@ -190,7 +190,7 @@ def test_a_daemon_that_ends_by_itself_ends_the_process_as_a_crash():
     advapi32 = FakeAdvapi32()
     exits = Exits()
     dispatcher = ServiceControlDispatcher(
-        "NeutrinoClientEasytier",
+        "NeutrinoClientDaemon",
         on_start=lambda: None,
         on_stop=lambda: None,
         advapi32=advapi32,
@@ -208,7 +208,7 @@ def test_interrogate_is_answered_and_an_unknown_control_is_not_implemented():
     advapi32 = FakeAdvapi32()
     holding = threading.Event()
     dispatcher = ServiceControlDispatcher(
-        "NeutrinoClientEasytier",
+        "NeutrinoClientDaemon",
         on_start=holding.wait,
         on_stop=lambda: None,
         advapi32=advapi32,
@@ -230,7 +230,7 @@ def test_interrogate_is_answered_and_an_unknown_control_is_not_implemented():
 def test_a_process_the_manager_did_not_start_is_refused(monkeypatch):
     monkeypatch.setattr(windows_service.win32, "last_error", lambda: OSError(1063))
     dispatcher = ServiceControlDispatcher(
-        "NeutrinoClientEasytier",
+        "NeutrinoClientDaemon",
         on_start=lambda: None,
         on_stop=lambda: None,
         advapi32=FakeAdvapi32(is_from_manager=False),

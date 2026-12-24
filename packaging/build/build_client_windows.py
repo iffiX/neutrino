@@ -19,8 +19,8 @@ build machine's Python is pinned to a minor here and checked.
 
 The client is a person's application, not a service and not an autostart: it
 runs when the person opens it. The overlay daemons it carries are services
-that start with Windows: NetBird's own daemon, the client's own EasyTier
-daemon, ``nclient.exe easytier-daemon --service`` as SYSTEM, which runs
+that start with Windows: NetBird's own daemon, the client daemon,
+``nclient.exe client-daemon --service`` as SYSTEM, which runs
 EasyTier's core as its child only while a network or a console is
 configured and tailscaled as its child only while Tailscale is in use, and
 the files daemon, ``nclient.exe files-daemon --service`` as
@@ -86,8 +86,8 @@ from shared import wix_build  # noqa: E402
 # The service names and the portal are the client's own, named here so the
 # installer and the runtime cannot drift.
 from neutrino_client.constants import (  # noqa: E402
-    CLIENT_EASYTIER_DAEMON_VERB,
-    CLIENT_EASYTIER_SERVICE_WINDOWS,
+    CLIENT_DAEMON_VERB,
+    CLIENT_DAEMON_SERVICE_WINDOWS,
     CLIENT_FILES_DAEMON_VERB,
     CLIENT_FILES_SERVICE_WINDOWS,
 )
@@ -250,7 +250,7 @@ SECURE_DATA_CONDITION = 'NOT REMOVE~="ALL"'
 # program: an installer's custom action has no console, and a console
 # program started by one opens a black window over the wizard. It reaches
 # the one client that runs on the machine, whichever account it belongs to,
-# through the account the EasyTier daemon names as the holder. The ask
+# through the account the client daemon names as the holder. The ask
 # itself is bounded by the control socket's own timeout, so nothing here has
 # to time it out.
 QUIT_COMMAND = f'"[INSTALLFOLDER]{CLIENT_WINDOWED_BINARY_NAME}" quit'
@@ -311,14 +311,14 @@ REMOVE_CONFIG_COMMAND = (
 # The stand-in for Npcap's Packet.dll, as it lands beside easytier-core.exe.
 PACKET_DLL_NAME = "packet.dll"
 
-# The EasyTier daemon is the console program run with its verb, and makes its
+# The client daemon is the console program run with its verb, and makes its
 # own state directory under ProgramData.
-EASYTIER_DAEMON_ARGUMENTS = f"{CLIENT_EASYTIER_DAEMON_VERB} --service"
+CLIENT_DAEMON_ARGUMENTS = f"{CLIENT_DAEMON_VERB} --service"
 # The files daemon is the same console program run with its own verb.
 FILES_DAEMON_ARGUMENTS = f"{CLIENT_FILES_DAEMON_VERB} --service"
 # What the service control manager does when either daemon of the client
 # ends without being stopped: start it again, as the agent's service does.
-EASYTIER_DAEMON_RECOVERY = (
+CLIENT_DAEMON_RECOVERY = (
     '<util:ServiceConfig FirstFailureActionType="restart" '
     'SecondFailureActionType="restart" ThirdFailureActionType="restart" '
     'RestartServiceDelayInSeconds="10" ResetPeriodInDays="1" />'
@@ -769,32 +769,32 @@ def main() -> int:
 
 
 def daemons_source(payload_dir: Path) -> str:
-    """The overlay daemons and the files daemon as services: the EasyTier
+    """The overlay daemons and the files daemon as services: the client
     and files daemons, and NetBird's with the folder its state is in.
 
     Args:
         payload_dir: The staged payload: the console client, which is the
-            EasyTier daemon and the files daemon, is at its top, and
+            client daemon and the files daemon, is at its top, and
             NetBird's binary where its staging put it.
 
     Returns:
         The ``Daemons`` component group.
     """
     easytier = wix_build.service_component(
-        component_id="EasytierDaemon",
+        component_id="ClientDaemon",
         source=payload_dir / CLIENT_BINARY_NAME,
-        service_name=CLIENT_EASYTIER_SERVICE_WINDOWS,
+        service_name=CLIENT_DAEMON_SERVICE_WINDOWS,
         display_name="Neutrino Client EasyTier",
         description="The daemon that runs EasyTier for the Neutrino client",
-        arguments=EASYTIER_DAEMON_ARGUMENTS,
-        permissions=(EASYTIER_DAEMON_RECOVERY,),
+        arguments=CLIENT_DAEMON_ARGUMENTS,
+        permissions=(CLIENT_DAEMON_RECOVERY,),
         also=wix_build.service_entries(
             entry_id="FilesDaemon",
             service_name=CLIENT_FILES_SERVICE_WINDOWS,
             display_name="Neutrino Client Files",
             description="The daemon that runs the files adapter for the Neutrino client",
             arguments=FILES_DAEMON_ARGUMENTS,
-            permissions=(EASYTIER_DAEMON_RECOVERY,),
+            permissions=(CLIENT_DAEMON_RECOVERY,),
         ),
     )
     return wix_build.element(
