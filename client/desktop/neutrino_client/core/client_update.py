@@ -8,7 +8,8 @@ from the release sites the build stamped, at start, every
 ``CLIENT_UPDATE_CHECK_INTERVAL_S`` and at **Check for updates**. A check at
 start or on the interval that failed is tried again after
 ``CLIENT_UPDATE_RETRY_FIRST_S``, doubling, ``CLIENT_UPDATE_RETRY_COUNT``
-times. An update
+times, its job ``checking`` and no error on the row until the last try; a
+press during a wait reads at once and ends the job with that read. An update
 reads the release's ``SHA256SUMS``, downloads this machine's package into a
 directory of its own under the system's temporary directory, checks it, and
 hands it to the platform's installer, which asks for the administrator's
@@ -99,6 +100,10 @@ class ClientUpdater:
         self._checked_at: "float | None" = None
         self._last_error: "dict | None" = None
         self._stop = MonotonicEvent()
+        # Set by a press or a stop during a scheduled check's wait to try
+        # again; ``_is_retry_waiting`` while that wait runs.
+        self._wake = MonotonicEvent()
+        self._is_retry_waiting = False
 
     def row(self) -> dict:
         """The state document's ``client_update``.
@@ -122,9 +127,16 @@ class ClientUpdater:
     def stop(self) -> None:
         """End the checks on their interval."""
         self._stop.set()
+        self._wake.set()
 
     def check(self) -> None:
-        """**Check for updates**: read ``latest.json`` now, as a job."""
+        """**Check for updates**: read ``latest.json`` now, as a job; during a
+        scheduled check's wait to try again, that check reads now."""
+        with self._lock:
+            is_retry_waiting = self._is_retry_waiting
+        if is_retry_waiting:
+            self._wake.set()
+            return
         if not self._take_job(JOB_CHECKING):
             return
         self._start_thread(self._run_check)
@@ -143,27 +155,36 @@ class ClientUpdater:
     # --- the jobs ---
 
     def _check_forever(self) -> None:
-        """Check at start and every interval, skipping a turn a job holds,
-        and try a failed check again after growing waits."""
+        """Check at start and every interval, skipping a turn a job holds."""
         while not self._stop.is_set():
-            wait_s = CLIENT_UPDATE_RETRY_FIRST_S
-            tries = 0
-            while not self._check_on_turn() and tries < CLIENT_UPDATE_RETRY_COUNT:
-                if self._stop.wait(wait_s):
-                    return
-                wait_s *= 2
-                tries += 1
+            if self._take_job(JOB_CHECKING):
+                self._check_with_retries()
             self._stop.wait(CLIENT_UPDATE_CHECK_INTERVAL_S)
 
-    def _check_on_turn(self) -> bool:
-        """One check on the client's own turn.
-
-        Returns:
-            False when the check failed; a turn a job holds counts as done.
-        """
-        if not self._take_job(JOB_CHECKING):
-            return True
-        return self._run_check()
+    def _check_with_retries(self) -> None:
+        """Read until one read finds the newest release, the last try fails,
+        or a press during a wait reads once more, then end the job."""
+        wait_s = CLIENT_UPDATE_RETRY_FIRST_S
+        newer, failure = self._read_newest()
+        for _ in range(CLIENT_UPDATE_RETRY_COUNT):
+            if failure is None or self._stop.is_set():
+                break
+            self._log(
+                f"the update check failed: {failure['code']}; again in {wait_s} s"
+            )
+            with self._lock:
+                self._is_retry_waiting = True
+                self._wake.clear()
+            is_woken = self._wake.wait(wait_s)
+            with self._lock:
+                self._is_retry_waiting = False
+            if self._stop.is_set():
+                break
+            newer, failure = self._read_newest()
+            if is_woken:
+                break
+            wait_s *= 2
+        self._end_check(newer, failure)
 
     def _take_job(self, job: str) -> bool:
         """Start a job when none runs, and say so in the row.
@@ -184,18 +205,24 @@ class ClientUpdater:
         self._changed()
         return True
 
-    def _run_check(self) -> bool:
-        """Read the newest release's version, and end the job.
+    def _run_check(self) -> None:
+        """Read the newest release's version, and end the job."""
+        self._end_check(*self._read_newest())
+
+    def _read_newest(self) -> tuple:
+        """One read of the release sites.
 
         Returns:
-            Whether the check found the newest release.
+            ``(newer, failure)``: the newer version or empty, and None or
+            the refusal as ``{code, params}``.
         """
-        newer = None
-        failure = None
         try:
-            newer = self._newest_if_newer()
+            return self._newest_if_newer(), None
         except ClientUpdateError as error:
-            failure = {"code": error.code, "params": dict(error.params)}
+            return "", {"code": error.code, "params": dict(error.params)}
+
+    def _end_check(self, newer: str, failure: "dict | None") -> None:
+        """End the check's job with what its last read found."""
         with self._lock:
             self._job = ""
             self._checked_at = self._clock()
@@ -207,7 +234,6 @@ class ClientUpdater:
         elif newer:
             self._log(f"neutrino_client {newer} is out")
         self._changed()
-        return failure is None
 
     def _run_update(self) -> None:
         """Download, check and hand over the package, and end the job."""

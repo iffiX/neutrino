@@ -236,50 +236,83 @@ def test_a_new_press_clears_the_last_error(tmp_path):
 
 
 class Waits:
-    """The stop event of the checks' loop: each wait recorded, the turn
-    after it changed by ``on_wait``, and the loop ended after ``limit``."""
+    """Both events of the checks' loop, the stop and the wake of a wait to
+    try again: each wait recorded, the turn after it changed by ``on_wait``,
+    a press's wake kept until cleared, and the loop ended after ``limit``."""
 
     def __init__(self, limit, on_wait=None):
         self.limit = limit
         self.on_wait = on_wait
         self.waited = []
+        self.is_woken = False
 
     def is_set(self):
         return len(self.waited) >= self.limit
+
+    def set(self):
+        self.is_woken = True
+
+    def clear(self):
+        self.is_woken = False
 
     def wait(self, timeout):
         self.waited.append(timeout)
         if self.on_wait is not None:
             self.on_wait(len(self.waited))
-        return self.is_set()
+        return self.is_woken or self.is_set()
 
 
-def test_a_failed_check_at_start_is_tried_again_after_growing_waits(tmp_path):
+def looping(made, waits):
+    made._stop = waits
+    made._wake = waits
+    made._check_forever()
+
+
+def test_a_failed_check_at_start_is_tried_again_and_reads_checking_meanwhile(
+    tmp_path,
+):
     made, _ = updater(tmp_path, files={})
+    rows = []
 
     def release_after_two_waits(count):
+        rows.append(made.row())
         if count == 2:
             made._opener.files.update(release())
 
-    made._stop = Waits(3, release_after_two_waits)
-
-    made._check_forever()
+    looping(made, Waits(3, release_after_two_waits))
 
     assert made._stop.waited == [10, 20, 86400]
+    assert [(row["job"], row["last_error"]) for row in rows[:2]] == [
+        ("checking", None),
+        ("checking", None),
+    ]
     assert made.row()["version"] == "0.7.0"
     assert made.row()["last_error"] is None
 
 
-def test_a_check_that_keeps_failing_is_tried_five_times_then_waits_the_interval(
-    tmp_path,
-):
+def test_a_check_that_keeps_failing_shows_its_error_after_the_last_try(tmp_path):
     made, _ = updater(tmp_path, files={})
-    made._stop = Waits(6)
-
-    made._check_forever()
+    rows = []
+    looping(made, Waits(6, lambda count: rows.append(made.row())))
 
     assert made._stop.waited == [10, 20, 40, 80, 160, 86400]
     assert len(made._opener.asked) == 6
+    assert all(row["last_error"] is None for row in rows[:5])
+    assert made.row()["job"] == ""
+    assert made.row()["last_error"]["code"] == "download_failed"
+
+
+def test_a_press_during_a_wait_reads_at_once_and_ends_the_check(tmp_path):
+    made, _ = updater(tmp_path, files={})
+
+    def press_in_the_first_wait(count):
+        if count == 1:
+            made.check()
+
+    looping(made, Waits(2, press_in_the_first_wait))
+
+    assert made._stop.waited == [10, 86400]
+    assert len(made._opener.asked) == 2
     assert made.row()["last_error"]["code"] == "download_failed"
 
 

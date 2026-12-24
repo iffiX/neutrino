@@ -11,6 +11,7 @@ import io.github.iffix.neutrino.ReleaseSite
 import io.github.iffix.neutrino.channel.ChannelResult
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,11 +19,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The app's own update. The release sites' `latest.json` is read at start, every 24 hours and at
  * Check for updates, and the version kept when it is newer than this app. A read at start or on the
- * 24 hours that fails is tried again after 10 seconds, doubling, five times. Update reads the release's
+ * 24 hours that fails is tried again after 10 seconds, doubling, five times, the job checking and no
+ * error shown until the last try; a press during a wait reads at once and ends the job with that read. Update reads the release's
  * `SHA256SUMS` and its APK from the same sites, checks the APK's digest, and hands it to the system's
  * package installer, which asks the person once to allow installs from the app and to confirm each
  * install. A build that stamped no site checks nothing, and says `update_not_packaged`.
@@ -50,13 +53,17 @@ class ClientUpdater(
 ) {
     private val current = MutableStateFlow(ClientUpdate())
     private var tag = ""
+    private val presses = Channel<Unit>(Channel.CONFLATED)
+
+    @Volatile
+    private var isRetryWaiting = false
 
     /** The update as the Settings page draws it. */
     val state: StateFlow<ClientUpdate> = current.asStateFlow()
 
     /**
      * Remove the last update's download, then check now and every 24 hours while the app runs, a failed
-     * check tried again after `CLIENT_UPDATE_RETRY_FIRST_S`, doubling, `CLIENT_UPDATE_RETRY_COUNT` times.
+     * read tried again after `CLIENT_UPDATE_RETRY_FIRST_S`, doubling, `CLIENT_UPDATE_RETRY_COUNT` times.
      */
     fun start() {
         directory.deleteRecursively()
@@ -66,26 +73,27 @@ class ClientUpdater(
         }
         scope.launch {
             while (isActive) {
-                var waitS = CLIENT_UPDATE_RETRY_FIRST_S
-                var tries = 0
-                while (!check() && tries < CLIENT_UPDATE_RETRY_COUNT) {
-                    delay(waitS * 1000)
-                    waitS *= 2
-                    tries += 1
-                }
+                if (begin(ClientUpdateJob.CHECKING)) checkWithRetries()
                 delay(CLIENT_UPDATE_CHECK_INTERVAL_H * 3600 * 1000)
             }
         }
     }
 
-    /** Press Check for updates: read `latest.json` now. A press while a step runs is dropped. */
+    /**
+     * Press Check for updates: read `latest.json` now. During a wait to try a scheduled check again, that
+     * check reads now; another press while a step runs is dropped.
+     */
     fun startCheck() {
         if (sites.isEmpty()) {
             current.update { it.copy(lastError = ChannelResult.refused(CODE_NOT_PACKAGED)) }
             return
         }
+        if (isRetryWaiting) {
+            presses.trySend(Unit)
+            return
+        }
         if (!begin(ClientUpdateJob.CHECKING)) return
-        scope.launch { checkNow() }
+        scope.launch { endCheck(read()) }
     }
 
     /** Press Update to the newer version: fetch, check and install it. A press while a step runs is dropped. */
@@ -106,24 +114,41 @@ class ClientUpdater(
         current.update { it.copy(lastError = refusal) }
     }
 
-    /** A check on the app's own turn; false when no site answered. A turn a running step holds counts as done. */
-    private suspend fun check(): Boolean {
-        if (!begin(ClientUpdateJob.CHECKING)) return true
-        return checkNow()
+    /** Read until a read answers, the last try fails or a press during a wait reads once more; then end the job. */
+    private suspend fun checkWithRetries() {
+        var waitS = CLIENT_UPDATE_RETRY_FIRST_S
+        var answer = read()
+        var tries = 0
+        while (answer is ChannelResult.Refused && tries < CLIENT_UPDATE_RETRY_COUNT) {
+            tries += 1
+            Log.i(CLIENT_LOG_TAG, "update: no site answered; again in $waitS s")
+            presses.tryReceive()
+            isRetryWaiting = true
+            val isPressed = try {
+                withTimeoutOrNull(waitS * 1000) { presses.receive() } != null
+            } finally {
+                isRetryWaiting = false
+            }
+            answer = read()
+            if (isPressed) break
+            waitS *= 2
+        }
+        endCheck(answer)
     }
 
-    /** Read `latest.json` and end the job; whether a site answered. */
-    private suspend fun checkNow(): Boolean {
-        val answer = fetcher.document(sites.map { it.latest }) { ReleaseFiles.latestOf(it) != null }
+    private suspend fun read(): ChannelResult<ByteArray> =
+        fetcher.document(sites.map { it.latest }) { ReleaseFiles.latestOf(it) != null }
+
+    /** End the check's job with what its last read found. */
+    private fun endCheck(answer: ChannelResult<ByteArray>) {
         val now = clock() / 1000.0
         when (answer) {
-            is ChannelResult.Refused -> {
-                current.update { it.copy(job = ClientUpdateJob.NONE, checkedAt = now, lastError = answer) }
-                return false
+            is ChannelResult.Refused -> current.update {
+                it.copy(job = ClientUpdateJob.NONE, checkedAt = now, lastError = answer)
             }
 
             is ChannelResult.Ok -> {
-                val (latestTag, version) = ReleaseFiles.latestOf(answer.value) ?: return false
+                val (latestTag, version) = ReleaseFiles.latestOf(answer.value) ?: return
                 val isNewer = ReleaseFiles.isNewer(version, currentVersion)
                 tag = latestTag
                 Log.i(CLIENT_LOG_TAG, "update: the newest release is $version; this app is $currentVersion")
@@ -135,7 +160,6 @@ class ClientUpdater(
                         lastError = null,
                     )
                 }
-                return true
             }
         }
     }

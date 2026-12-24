@@ -105,23 +105,26 @@ class ClientUpdaterTest {
     }
 
     @Test
-    fun aFailedCheckAtStartIsTriedAgainAfterGrowingWaits() = runTest {
+    fun aFailedCheckAtStartIsTriedAgainAndReadsCheckingMeanwhile() = runTest {
         val updater = updater()
         updater.start()
         runCurrent()
         assertEquals(1, read.size)
-        assertEquals("download_failed", updater.state.value.lastError?.code)
+        assertEquals(ClientUpdateJob.CHECKING, updater.state.value.job)
+        assertNull(updater.state.value.lastError)
         advanceTimeBy(9_999)
         runCurrent()
         assertEquals(1, read.size)
         advanceTimeBy(1)
         runCurrent()
         assertEquals(2, read.size)
+        assertEquals(ClientUpdateJob.CHECKING, updater.state.value.job)
         documents["latest.json"] = ChannelResult.Ok("""{"tag": "v0.7.0", "version": "0.7.0"}""".toByteArray())
         advanceTimeBy(20_000)
         runCurrent()
         assertEquals(3, read.size)
         assertEquals("0.7.0", updater.state.value.version)
+        assertEquals(ClientUpdateJob.NONE, updater.state.value.job)
         assertNull(updater.state.value.lastError)
         advanceTimeBy(DAY_MILLIS - 1)
         runCurrent()
@@ -132,20 +135,41 @@ class ClientUpdaterTest {
     }
 
     @Test
-    fun aCheckThatKeepsFailingStopsAfterFiveTries() = runTest {
+    fun aCheckThatKeepsFailingShowsItsErrorAfterTheLastTry() = runTest {
         val updater = updater()
         updater.start()
         runCurrent()
-        advanceTimeBy((10 + 20 + 40 + 80 + 160) * 1000L)
+        advanceTimeBy((10 + 20 + 40 + 80) * 1000L)
+        runCurrent()
+        assertEquals(5, read.size)
+        assertEquals(ClientUpdateJob.CHECKING, updater.state.value.job)
+        assertNull(updater.state.value.lastError)
+        advanceTimeBy(160 * 1000L)
         runCurrent()
         assertEquals(6, read.size)
+        assertEquals(ClientUpdateJob.NONE, updater.state.value.job)
+        assertEquals("download_failed", updater.state.value.lastError?.code)
         advanceTimeBy(DAY_MILLIS - 1)
         runCurrent()
         assertEquals(6, read.size)
         advanceTimeBy(1)
         runCurrent()
         assertEquals(7, read.size)
+    }
+
+    @Test
+    fun aPressDuringAWaitReadsAtOnceAndEndsTheCheck() = runTest {
+        val updater = updater()
+        updater.start()
+        runCurrent()
+        updater.startCheck()
+        runCurrent()
+        assertEquals(2, read.size)
+        assertEquals(ClientUpdateJob.NONE, updater.state.value.job)
         assertEquals("download_failed", updater.state.value.lastError?.code)
+        advanceTimeBy(DAY_MILLIS - 1)
+        runCurrent()
+        assertEquals(2, read.size)
     }
 
     @Test
