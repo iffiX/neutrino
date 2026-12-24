@@ -283,6 +283,94 @@ transport asks over the local channel.
 | On a managed machine the agent starts its transport as its child, with the agent's own account, root or SYSTEM; its socket is the agent's run directory's, 0600 under 0700. The SSH server's instances run as their accounts ([agent/modules/ssh_server.md](agent/modules/ssh_server.md)). | The agent's binding file, which the transport's static key and token are read from, is root's, and a shell or a file of an account is that account's alone. |
 | On a person's computer the client's resident starts its transport as its child, with the person's own account, and a phone app runs it inside the app. | A client is never root. |
 
+## The client daemon is the client's one privileged part
+
+The client runs as the person: a tray and a window, its resident, and its
+transport, all in the person's own session, never as root. One part of the
+client is privileged, the client daemon ([client.md](client.md), "The
+client daemon"): the unit `neutrino_client_daemon.service` run as root on
+Linux, the LaunchDaemon `com.neutrino.client.daemon` run as root on macOS,
+and the SYSTEM service `NeutrinoClientDaemon` on Windows. It changes the
+machine for the client that holds it: it runs easytier-core and, on
+Windows, tailscaled and tun2socks; it drives the client's NetBird; and on
+Linux it mounts a share. Every other privileged step the client once took
+is now one of its requests, so there is one door to reason about.
+
+The daemon answers one JSON request per connection on a socket every local
+account may open, mode 0666 on Linux and macOS and a named pipe on Windows
+([files.md](files.md)). It trusts nothing in the request about who asks: it
+reads the asking account and process from the kernel, by `SO_PEERCRED` on
+Linux, `LOCAL_PEERCRED` and `LOCAL_PEERPID` on macOS, and pipe
+impersonation with `GetNamedPipeClientProcessId` on Windows.
+
+| Rule | Reason |
+| --- | --- |
+| Only `hold` makes a holder, and the daemon keeps the holder's account, its process id and a handle on that process: a pidfd on Linux, a kqueue process event on macOS, a process handle on Windows. The holder frees only when that process ends. | The handle is held open, so a process id the system reuses for another process never passes as the holder. |
+| While a holder lives, a `hold` from any other process is refused `client_held`, naming the account, even a process of the same account. | One client holds the machine at a time ([client.md](client.md), "The hold"), and the first to take it keeps it. |
+| `hold` requires the asking process's own program file to be the installed client: `/proc/<pid>/exe` on Linux, `proc_pidpath` on macOS, `QueryFullProcessImageName` on Windows, compared with the installed path as the system compares files. Otherwise it is refused `client_binary_invalid` and holds nothing. A client run from a checkout, where no client is installed, holds nothing and keeps that behaviour. | The socket is open to every account, so the one process the daemon acts for is pinned to the program the package installed, not to a name a request carries. |
+| Every verb but `status`, `holder` and `hold` is answered to the holding process alone, by the same account and process id, and is refused `client_not_holder` otherwise. `status` and `holder` read nothing of the machine and answer anyone. | A request that changes the machine comes from the one client that holds it; the two open verbs let any process learn who holds it and ask to hold it. |
+
+The verbs are bounded at the daemon, not at the caller. A subnet route is
+refused when it is a default route or not an IPv4 network, and a list of
+routes is capped ([hub_components/network.md](hub_components/network.md)).
+The Linux mount names its server as `127.0.0.1` and never takes a host from
+the request, writes the login to a 0600 file of root's own under the
+daemon's run directory and deletes it once `mount.cifs` has ended, builds
+the option string from fixed parts that end with `nosuid,nodev`, opens the
+location from the holder's home one directory at a time with
+`O_NOFOLLOW|O_DIRECTORY`, requires it be the holder's own empty directory,
+and reads the mount table afterwards to check the share landed on that
+directory, unmounting at once when it did not ([client.md](client.md), "The
+mount"). A request carrying a field its verb does not take, a `host` among
+them, is refused. The NetBird and EasyTier commands run as root inside the
+daemon, so the person's own `netbird` or `easytier-cli` never drives the
+client's daemon.
+
+The client's NetBird daemon is reached by root alone where the system
+allows it: on Linux and macOS its socket sits in a 0700 directory of
+root's, and NetBird's own setup key reaches `netbird up` through a file
+only root reads, as Tailscale's auth key does.
+
+| System | The client's NetBird daemon | What another local account can do |
+| --- | --- | --- |
+| Linux, macOS | A Unix socket in `netbird/`, a 0700 directory root owns ([files.md](files.md)). | Nothing: the directory turns every other account away before the socket is reached. |
+| Windows | The pipe `neutrino_client_netbird`. NetBird creates it under `ProtectedPrefix\Administrators\` with a descriptor that lets any account open it, and the unix socket breaks NetBird's identification on Windows while a loopback TCP port carries no identity at all. | Open the pipe and run NetBird's unauthenticated commands: bring it up, bring it down, read its status and its networks. NetBird still refuses, by the caller's token, the changes it gates: enabling its SSH server or root login, disabling SSH authentication, running a remote job, moving metrics off the loopback, and changing the management URL or deregistering while the SSH server is on. |
+
+The Windows pipe is the safest address NetBird 0.78.1 accepts there, and
+what it leaves open is a local account turning the person's overlay on or
+off, not root and not the person's identity on the network. The EasyTier
+core's RPC portal is the same kind of residue: easytier-core always serves
+it on `127.0.0.1:15889`, 2.6.4 has no flag to close it or to put it behind
+a socket, and its whitelist admits every address on the loopback, so any
+local account reaches it and can read a network's secret or change a
+network. Closing either needs a change in the upstream program, so both
+stand as known exposures until then.
+
+### The client daemon cannot tell the client from another program of the same account
+
+The client's programs are not signed. The client daemon pins the holder to
+the installed program file, so a program that is not the installed client
+holds nothing and reaches no verb. It cannot, though, tell the installed
+client from another copy of that same program file run by the same account,
+nor from any program that account starts from the installed path. Such a
+program can do no more than the client already can for that account, and
+gets no root: every mount is `nosuid,nodev` under that account's own home
+with that account's uid, every virtual network is the person's own, and
+nothing the daemon does steps outside what the person could ask through the
+client. A report that one of the person's own programs can drive the
+person's own client daemon is treated as a limitation, not a hole, until
+the programs are signed.
+
+### The client daemon deletes an account's files as that account
+
+An uninstall removes the person's client bindings and state under their
+home. It does this as the person, never as root or SYSTEM: on Linux through
+`runuser` to the account, following no link out of the home, and on Windows
+run as the person with any path that holds a link skipped. No client code
+removes a file inside a person's home as root, for the reason the agent
+follows the same rule ([agent.md](agent.md), "Acting for an account"): an
+account can point a file of its home at a file only root reads.
+
 ## Where privilege is allowed to live
 
 Root-requiring calls stay in `neutrino_hub/system/` and in each module's `ops` or `apply`

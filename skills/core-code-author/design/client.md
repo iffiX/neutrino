@@ -51,18 +51,22 @@ the only places a running action is recorded. A button reads its own job from th
 
 A desktop runs one person's client at a time, as RustDesk does. The
 client daemon, which every desktop install runs as root or SYSTEM and
-which keeps the machine's one virtual network, keeps which account's
-client holds the machine, as the files daemon keeps which account holds
-the adapter ("The files adapter on Windows"). The rule and its mechanism
-are the same on Linux, Windows and macOS.
+which keeps the machine's one virtual network, keeps which client process
+holds the machine; the files adapter on Windows follows the same hold
+("The files adapter on Windows"). The rule and its mechanism are the same
+on Linux, Windows and macOS, and the daemon's own authentication and
+bounds are in [privilege.md](privilege.md), "The client daemon is the
+client's one privileged part".
 
 | Rule | Reason |
 | --- | --- |
-| The resident asks the daemon `hold` once its own control socket is bound, and again every 10 s. The daemon reads the account and the process from its socket or pipe. | A request names nothing the daemon trusts. Asking again keeps the hold after the daemon restarts. |
-| While a resident of one account holds the machine, a `hold` from another account is refused `client_held` with the holder's account; a resident of the same account is served in the first one's place. | The virtual network, the files adapter and the loopback ports belong to the machine, and two people's clients would take them from each other. |
+| The resident asks the daemon `hold` once its own control socket is bound, and again every 10 s. The daemon reads the account and the process from the kernel, never from the request. | A request names nothing the daemon trusts. Asking again keeps the hold after the daemon restarts. |
+| `hold` is given only to a process whose own program file is the installed client; another program is refused `client_binary_invalid` and holds nothing. | The socket is open to every local account, so the one process the daemon acts for is the program the package installed, not a name a caller gives ([privilege.md](privilege.md)). |
+| While a holder lives, a `hold` from any other process is refused `client_held` with the holder's account, a process of the same account among them; the holding process keeps the hold by asking again. | The virtual network, the files adapter and the loopback ports belong to the machine, and the one process that took it keeps it until it ends, so nothing takes them from a running client. |
 | The daemon keeps a handle on the holding process and frees the machine once it has ended, by a quit, a crash or the end of its session. | A crashed resident never says it is done, and the handle keeps the process id from naming another process meanwhile. |
+| Every daemon verb but `status`, `holder` and `hold` is answered to the holding process alone, and refused `client_not_holder` otherwise. | A request that changes the machine comes from the one client that holds it. |
 | `nclient gui` refused a hold exits with no window, no tray icon and no message. Every other `nclient` command of another account prints the one line `client_held`, naming the holder's account, and exits 1. | A second window that can do nothing is noise; a terminal is where a person asks why. |
-| Where no daemon answers, as in a checkout, the resident starts and holds nothing. | A checkout runs no daemon, and a client that cannot start is worse than two. |
+| Where no daemon answers, as in a checkout, the resident starts and holds nothing; a client run from a checkout, its program not the installed one, is refused `client_binary_invalid` and holds nothing too. | A checkout runs no daemon, and a client that cannot start is worse than two. |
 | An installer, which runs elevated as whichever administrator started it, asks the one running client to quit for an upgrade, whoever's account it belongs to; the client registers its return as its own account and comes back in its own session ("A client upgraded while it runs comes back"). | An upgrade replaces the files of the one client that runs, whoever installs it. |
 | The client's control socket or pipe admits its own account to every request, elevated or not. An elevated caller of another account, root on Linux and macOS, may only ask it to quit, and is refused `control_quit_only` for anything else; a caller of another account that is not elevated is refused `control_peer_refused`. | Elevation does not change the account: an administrator's SSH session on Windows runs elevated as that same person. The installer runs as whichever administrator started it. |
 
@@ -550,7 +554,7 @@ before the first read wait for one.
 
 | Rule | Reason |
 | --- | --- |
-| The client's NetBird daemon answers at an address of its own: `/run/neutrino/client/netbird.sock` on Linux, `/var/run/neutrino/client/netbird.sock` on macOS and `tcp://127.0.0.1:41733` on Windows, and every `netbird` command the client runs names it with `--daemon-addr`. Its `up` takes the WireGuard interface `nbclient0`, `utun109` on macOS, and the port 51821. | The hub's daemon on Linux and a person's own install answer at NetBird's default socket with `wt0` and 51820. Two daemons on one socket leave the second unable to bind, and systemd restarts it every 5 s for ever; when the hub's daemon restarts, the client's can take the socket and the hub's NetBird stays down. |
+| The client's NetBird daemon answers at an address of its own: the socket `netbird/netbird.sock` under the client's run directory on Linux and macOS, in a 0700 directory root owns, and the pipe `neutrino_client_netbird` on Windows ([files.md](files.md)). Every `netbird` command the client daemon runs names it with `--daemon-addr`, and the setup key reaches `netbird up` through a file only root reads, deleted after it. Its `up` takes the WireGuard interface `nbclient0`, `utun109` on macOS, and the port 51821. | The hub's daemon on Linux and a person's own install answer at NetBird's default socket with `wt0` and 51820. Two daemons on one socket leave the second unable to bind, and systemd restarts it every 5 s for ever. On Windows NetBird's unix socket breaks its own identification and a loopback port carries no identity, so the pipe is the one address it accepts, open to other local accounts for its unprivileged commands alone ([privilege.md](privilege.md), "The client daemon is the client's one privileged part"). |
 | The daemon's service runs only while NetBird is in use. The client daemon, root or SYSTEM, keeps the file `netbird_in_use` in its state directory: **Use** sends it `netbird_on`, which writes the file and starts the service, before `netbird up`; a leave sends `netbird_off` after `netbird down`, which removes the file and stops the service, and on Linux disables it. At its own start the daemon starts the service when the file is there and stops it otherwise. | A NetBird the client does not use holds nothing open. The client daemon already runs as root on every desktop, and the client runs as the person, who cannot start a system service. |
 | No package starts the service: the Linux unit is never enabled and an install runs `systemctl disable --now` on it, the Windows service starts on demand, and the macOS LaunchDaemon is not run at load. | An older package enabled it and left it restarting for ever; the install stops it, and a person who used NetBird before the upgrade turns **Use** on again, since no older package wrote the file. |
 
@@ -968,7 +972,7 @@ share's own address:
 
 | System | The mount |
 | --- | --- |
-| Linux | the entry's forward, mounted by the root helper under `pkexec`: `mount_helper mount --share //127.0.0.1/<share> --port <local-port> --location <path> --credentials <file>`, which runs `mount.cifs` with `port=<local-port>` among its options and deletes the credentials file once the mount answered; a machine with no `pkexec` refuses the mount `pkexec_missing`, a `failed` the timer does not retry |
+| Linux | the entry's forward, mounted by the client daemon: the resident reads the share's login from the credentials file and asks `mount {share, port, location, user, password}`, the host always `127.0.0.1`. The daemon writes a 0600 credentials file of its own, runs `mount.cifs` with the fixed options that end `nosuid,nodev`, and checks the share landed on the holder's folder, unmounting at once when it did not ([privilege.md](privilege.md), "The client daemon is the client's one privileged part"). A machine with no `mount.cifs` refuses the mount `mount_tooling_missing`, a `failed` the timer does not retry; a client that does not hold the machine is `client_not_holder`, which the timer does retry |
 | macOS | the entry's forward, mounted by the system as below, with the place a symbolic link to the volume |
 | Windows | the files adapter's address for the share's machine and SMB user, `net use <letter>: \\<fake-address>\<share>` ("The files adapter on Windows"); a share of the client's own machine (`is_own_machine`) is mounted from the machine's own SMB server directly, through no adapter, at `\\127.0.0.1`, `\\localhost` or `\\<host name>`, one server name per SMB user |
 
@@ -1036,36 +1040,30 @@ accounts, are two pairs, and so two servers to Windows, each mounted at
 its own fake address.
 
 The adapter and tun2socks need administrator rights, and the resident has
-none. The privileged part is a service the `.msi` installs beside the
-client daemon, in the same way: `NeutrinoClientFiles`, which runs
-`nclient.exe files-daemon --service` as LocalSystem and answers one JSON
-request per connection on the pipe `\\.\pipe\neutrino_client_files`, with
-the EasyTier pipe's security descriptor. The resident asks it `up` with the
-endpoint's port, user name and password before its first Windows mount; the
-daemon makes the adapter, gives it its address and runs tun2socks as its
-child, and answers only once a connection of its own through the adapter is
-answered, because the adapter drops what enters it in its first seconds. A
-mount made before that moment times out inside Windows' SMB client. The
-resident asks it `down` when it quits and at no other time: Windows' SMB
-client keeps its connection to a fake address past an unmount, and an
-adapter taken away and made again under that connection fails every mount
-that follows. The daemon then stops tun2socks and removes the adapter. A
-`status` answers whether the adapter is up.
+none. The privileged part is the client daemon, the same SYSTEM service as
+on every desktop ("One client per machine"): the resident asks it `files_up`
+with the endpoint's port, user name and password before its first Windows
+mount, and the daemon makes the adapter, gives it its address and runs
+tun2socks as its child, and answers only once a connection of its own
+through the adapter is answered, because the adapter drops what enters it in
+its first seconds. A mount made before that moment times out inside Windows'
+SMB client. The resident asks `files_down` when it quits and at no other
+time: Windows' SMB client keeps its connection to a fake address past an
+unmount, and an adapter taken away and made again under that connection
+fails every mount that follows. The daemon then stops tun2socks and removes
+the adapter.
 
-The adapter serves one account at a time, since a drive letter of one
+The adapter follows the machine's one hold, since a drive letter of one
 person must never reach another person's endpoint:
 
 | Rule | Reason |
 | --- | --- |
-| The daemon reads who asks from the pipe itself: the account by impersonating the caller, and the calling process by its process id. | A request names nothing the daemon trusts; the pipe's peer is what the system vouches for. |
-| While a resident of one account holds the adapter, an `up` or a `down` from another account is refused `files_adapter_in_use`; the holder's adapter, endpoint and mounts are untouched. | Serving the second person would send the first person's drive letters to the second person's endpoint. |
-| A resident of the same account that asks later is served in the first one's place. | A restarted resident is the same person with a new endpoint. |
-| The daemon keeps a handle on the holding process and looks at it every second; when it has ended, by a quit, a crash or the end of its session, the daemon stops tun2socks, removes the adapter and is free for any account. | A crashed resident never asks `down`, and a handle the daemon holds keeps the process id from naming another process meanwhile. |
+| `files_up` and `files_down` are the holder's alone, as every daemon verb but the open three is ("One client per machine"); a resident that does not hold the machine is refused `client_not_holder`. | The adapter serves the one client that holds the machine, and the hold already pins that to one process the daemon trusts from the kernel. |
+| The daemon looks at the holder every second and, once it has ended by a quit, a crash or the end of its session, stops tun2socks and removes the adapter. | A crashed resident never asks `files_down`, and the hold's own handle frees the machine when its process ends ("One client per machine"). |
 
-A mount the refusal stops goes `failed` with `files_adapter_in_use` on the
-row's error line, which says the files adapter is in use by another account
-on this machine, and is tried again on the remount timer, so it mounts once
-the other account's client has quit.
+A mount the refusal stops goes `failed` with `client_not_holder` on the
+row's error line and is tried again on the remount timer, so it mounts once
+the client's own daemon has taken its hold.
 
 A share of the client's own machine never goes through the adapter.
 Windows refuses a login that leaves the machine and comes back to it
@@ -1416,7 +1414,7 @@ follow the window's pages, with the program itself and `ssh` above them:
 | A session id is matched by prefix among the sessions the state lists on that machine, as git matches a commit id: one match is the session; none exits 2 with `session_unknown`; several print every candidate and exit 2. | Eight characters are short enough to type, and a prefix that matches two sessions is never guessed at. |
 | `exec` takes no session id, never opens a persistent or shared session, exits 125 and 126 for its own outcomes and never 1 or 2, and without `--tty` puts neither stdin nor stdout in raw mode. | A script's input reaches no session another window sees, the remote command's own 1 and 2 stay apart from the client's, as ssh and docker keep them, and a pipe has no terminal mode. |
 | `terminal set` changes a session for its owner only; any other client gets the hub's `session_not_owned` and exits 1. | The person who opened a session decides whether it stays and who sees it. |
-| The hidden `client-daemon` and `files-daemon` are the services the package installs, and no person types them. The hidden `update-runner` is what an **Update** runs on Linux ("The Settings page"), and no person types it either. | They are the client's privileged halves ("One client per machine", "The files adapter on Windows"), and the runner is the update's outlasting half. |
+| The hidden `client-daemon` is the one service the package installs, and no person types it. The hidden `update-runner` is what an **Update** runs on Linux ("The Settings page"), and no person types it either. | It is the client's one privileged part ("One client per machine"), and the runner is the update's outlasting half. |
 
 ## The Settings page
 
@@ -1477,7 +1475,7 @@ How each system takes the package:
 
 | System | The client runs | The consent | Follows |
 | --- | --- | --- | --- |
-| Linux | its runner, the hidden `nclient update-runner`, in a process group of its own, which runs `pkexec` over the family's package tool as `install.sh` runs it under sudo: `env LC_ALL=C apt-get install -y -o DPkg::Lock::Timeout=300 <file>`, `dnf install -y <file>`, `env LC_ALL=C pacman -U --noconfirm <file>`; the runner writes the tool's exit status beside the package, and after a 0 starts `nclient gui` again, as the person, in the session it was started from | polkit's administrator authentication for `pkexec`, as a mount's root helper asks polkit; `pkexec`'s own 126 and 127 are `update_declined`, and a machine with no `pkexec` writes `update_pkexec_missing` | `install.sh`, and the mount helper's `pkexec` ("The Files page") |
+| Linux | its runner, the hidden `nclient update-runner`, in a process group of its own, which runs `pkexec` over the family's package tool as `install.sh` runs it under sudo: `env LC_ALL=C apt-get install -y -o DPkg::Lock::Timeout=300 <file>`, `dnf install -y <file>`, `env LC_ALL=C pacman -U --noconfirm <file>`; the runner writes the tool's exit status beside the package, and after a 0 starts `nclient gui` again, as the person, in the session it was started from | polkit's administrator authentication for `pkexec`, as a mount's root helper asks polkit; `pkexec`'s own 126 and 127 are `update_declined`, and a machine with no `pkexec` writes `update_pkexec_missing` | `install.sh` ("The Files page") |
 | Windows | `msiexec /i <file> /qn /norestart`, started with the `runas` verb, which `install.ps1` runs elevated | User Account Control; a refusal is `update_declined` | `install.ps1`, and the installer's own quit and relaunch ("A client upgraded while it runs comes back") |
 | macOS | `open -W <file>`, which hands the `.pkg` to Installer | Installer's own administrator prompt, as when the person opens the package | the package's own preinstall and postinstall |
 

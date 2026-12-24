@@ -208,8 +208,8 @@ client/desktop/
     bundled.py       Where the carried tools (cc-switch, the RustDesk
                      viewer) are found.
     netbird/         NetBird's driver and constants.
-    data/            Ships inside the package: desktop/ its .desktop entry,
-                     polkit/ the policy for the mount helper.
+    data/            Ships inside the package: desktop/ its .desktop
+                     entry, services/ the client daemon's unit.
   frontend/          The window's page: plain HTML, CSS and JavaScript, no
                      framework and no node toolchain.
   packaging/         The .deb, .rpm and Arch builders, the payload every
@@ -394,7 +394,7 @@ editing it should not need to know how the code is arranged.
 | The new thing is… | It goes in… |
 | --- | --- |
 | A feature the appliance offers (a VPN, a DNS blocker, a media server) | `hub/neutrino_hub/modules/<name>/`, in the standard shape |
-| A new way to drive the OS (a mount helper, a journal reader) | `hub/neutrino_hub/system/` |
+| A new way to drive the OS (a firewall driver, a journal reader) | `hub/neutrino_hub/system/` |
 | Something the hub does differently on Linux, macOS and Windows | `hub/neutrino_hub/platforms/` |
 | A page or API for an existing module | `hub/neutrino_hub/web/routers/`, `hub/frontend/src/pages/` |
 | A helper with no domain at all | `hub/neutrino_hub/utils/` — and only if two packages already need it |

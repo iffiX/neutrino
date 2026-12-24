@@ -63,8 +63,7 @@ because the service managers read from there and nowhere else, which is
 also why the Remote desktop module writes RustDesk's registration there
 under RustDesk's own names while its switch is on ([agent/modules/remote_desktop.md](agent/modules/remote_desktop.md),
 "The desktop is the hub's order"); `/usr/share/doc/<package>/licenses/` because that is where a
-package's licences are looked for; the polkit rule of the client's mount
-helper under polkit's own directory; the agent's copy of RustDesk on Linux
+package's licences are looked for; the agent's copy of RustDesk on Linux
 under `/usr/lib/neutrino/agent/rustdesk/`, where every Linux agent package
 has put it; and `~/.ssh/neutrino_config` and `~/.ssh/neutrino/`, because
 `ssh` and every program that reads its configuration look under `~/.ssh`.
@@ -114,7 +113,6 @@ and the client with their own three directories.
     client/
         the compiled client, its libraries and the carried programs,
         neutrino_transport among them
-        libexec/mount_helper
 ```
 
 Static. Nothing writes here after the install, and an upgrade replaces the
@@ -460,7 +458,23 @@ it, and has the same descriptor. The rule covers the whole tree: every folder
 and file under the folder carries only what it inherits from it. A descriptor
 set on a folder does not reach what already stands under it, so the client's
 installer resets each access list under its folder on every install, upgrade
-and repair. On macOS the postinstall creates `config` and `state`
+and repair. `C:\ProgramData` lets every account make a folder, so each
+installer takes `C:\ProgramData\Neutrino` before it creates anything there:
+it makes the folder when it is not there, removes a link it stands on, makes
+the administrators its owner, and sets its whole access list to SYSTEM and the
+administrators, with the Users group reading that folder alone. It does the
+same to its own `<package>` folder, and when that folder was a link or
+belonged to an account other than the administrators or SYSTEM it closes
+everything under it: each link removed without being entered, the owner set,
+each access list reset. The hub's and the agent's installers leave a tree the
+administrators or SYSTEM own as it is, since the agent sets access lists of
+its own under `state`; the client's installer closes its tree at every
+install, upgrade and repair. A junction that relocates
+`C:\ProgramData\Neutrino` or a package's folder is not supported and is
+removed at install: an installer that followed it would write its folders and
+their secrets wherever the link points, and it does not tell a link an
+administrator made from one another account planted. On macOS the postinstall
+creates `config` and `state`
 owned by root:wheel with mode 0700, and the `chmod 0600` on each secret holds
 as on Linux. The agent's `state` alone is mode 755, so every account reaches
 `vscode/`, `code_server/`, `cloudcli/`, `codeg/`, `dsh/`, `kimi_code/`, `siyuan/` and each command line program's directory under it.
@@ -508,7 +522,9 @@ start line names and the one `journal("netbird")` reads. The agent writes
         transport.sock      the agent's local channel to its transport
     client/
         daemon.sock         the client daemon's socket, open to local users
-        netbird.sock        the client's NetBird daemon, while it runs
+        netbird/            0700, root's own: netbird.sock, the client's
+                            NetBird daemon, which opens its own socket to
+                            every account, while it runs
         tailscaled.sock     the client's tailscaled, while it runs
 ```
 
@@ -519,11 +535,15 @@ where the machine's own supplicant puts its sockets; two of them in one
 directory is a collision that shows up as whichever started second failing
 to bind. On Windows the same things are named pipes: `neutrino_agent`,
 `neutrino_hub_transport`, `neutrino_agent_transport`,
-`neutrino_client_daemon`, `neutrino_client_<user>` and
-`neutrino_client_transport_<user>`, and the hub's and the client's tailscaled
-`ProtectedPrefix\Administrators\Neutrino\tailscaled_hub` and
-`ProtectedPrefix\Administrators\Neutrino\tailscaled_client`; the client's
-NetBird daemon answers on `tcp://127.0.0.1:41733`, the hub's on 41732.
+`neutrino_client_daemon`, `neutrino_client_netbird`, `neutrino_client_<user>`
+and `neutrino_client_transport_<user>`, and the hub's and the client's
+tailscaled `ProtectedPrefix\Administrators\Neutrino\tailscaled_hub` and
+`ProtectedPrefix\Administrators\Neutrino\tailscaled_client`; the hub's
+NetBird daemon answers on `tcp://127.0.0.1:41732`, and the client's on the
+pipe `neutrino_client_netbird`, which NetBird creates under
+`ProtectedPrefix\Administrators\` so SYSTEM and the administrators reach
+it ([privilege.md](privilege.md), "The client daemon is the client's one
+privileged part").
 
 `hub/panel_port` is readable by every local account. The application entry
 `Neutrino Hub` runs as the person who opened it and probes the panel at that

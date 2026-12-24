@@ -21,9 +21,9 @@ new floor is written down.
 | agent Arch package | 2.34 | the same tree and floor check as the `.deb`, RustDesk's host out of upstream's Arch package (`agent/packaging/build_pkg.py`) | Arch, a rolling release, x86-64 |
 | agent `.msi` | none | the pseudo console the shell stream runs PowerShell on (`agent/neutrino_agent/streams/windows_shell.py:76`) | Windows 10 1809 |
 | agent `.pkg` | none | `neutrino_transport` and `neutrino_ssh_server`, built by Go 1.27 for macOS 13; the RustDesk app asks for 12.3 (`packaging/shared/rustdesk_assets.py:41`) | macOS 13, arm64 and amd64 |
-| client `.deb` | 2.34 | `nclient` and `mount_helper`, compiled in `debian:12` (`packaging/build/build_client_desktop.py:40`) | Debian 12, Ubuntu 22.04 |
-| client `.rpm` | 2.34 | the same two binaries out of the same container (`packaging/build/build_client_desktop.py:50`) | RHEL 9, AlmaLinux 9 |
-| client Arch package | 2.34 | the same two binaries out of the same `debian:12` container (`packaging/build/build_client_desktop.py`) | Arch, a rolling release, x86-64 |
+| client `.deb` | 2.34 | `nclient`, compiled in `debian:12` (`packaging/build/build_client_desktop.py`) | Debian 12, Ubuntu 22.04 |
+| client `.rpm` | 2.34 | the same binary out of the same container (`packaging/build/build_client_desktop.py`) | RHEL 9, AlmaLinux 9 |
+| client Arch package | 2.34 | the same binary out of the same `debian:12` container (`packaging/build/build_client_desktop.py`) | Arch, a rolling release, x86-64 |
 | client `.pkg` | none | `neutrino_transport`, built by Go 1.27 for macOS 13; the RustDesk app asks for 12.3 (`packaging/shared/rustdesk_assets.py:41`) | macOS 13, arm64 and amd64 |
 | client `.msi` | none | the WebView2 Evergreen runtime and CPython 3.13 (`packaging/build/build_client_windows.py:41`, `packaging/build/build_client_windows.py:90`) | Windows 10 1809 |
 | client `.apk` | none | `openProxyFileDescriptor`, which the Files provider serves a share's file through, from API level 26 (`minSdk` in `client/android/`) | Android 8.0 |
@@ -172,9 +172,8 @@ none of it: `pip install -e agent` installs the agent alone.
 The client is a person's application: it runs when the person opens it, in
 their own session, never as root. Its packages hold the client compiled by
 Nuitka, with the interpreter compiled in, so none of them holds a Python
-tree and none depends on one: `nclient` on Linux under `/opt/neutrino/client`
-with the root mount helper compiled under its `libexec` at the path polkit
-pins, `nclient.exe` from the Windows installer, `Neutrino Client.app` from
+tree and none depends on one: `nclient` on Linux under `/opt/neutrino/client`,
+`nclient.exe` from the Windows installer, `Neutrino Client.app` from
 the macOS one. Beside the binary are the two tools it drives,
 cc-switch-headless, built by the same release, and the RustDesk viewer,
 pinned by digest; the hub's build stamps the digests of the same
@@ -295,7 +294,7 @@ versions").
 ## Why the client's floor comes from its build container
 
 The client is the one package that compiles C where it is built. Nuitka
-generates C for `nclient` and for `mount_helper`, and the container's linker
+generates C for `nclient`, and the container's linker
 binds every libc call to the newest symbol version that container's glibc
 defines (`packaging/shared/nuitka_build.py:57`). An older machine refuses those
 symbol versions whatever its distribution is called.
