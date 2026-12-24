@@ -17,6 +17,7 @@ maintenance-fee EULA is accepted, and the extension's own 7 does not load in
 Not pure: :func:`build` runs wix.
 """
 
+import re
 import shutil
 import subprocess
 import xml.sax.saxutils
@@ -82,6 +83,28 @@ def fill(template: str, values: dict) -> str:
     for name, value in values.items():
         template = template.replace(f"@{name}@", attribute_text(str(value)))
     return template
+
+
+def formatted_literal(text: str, properties: tuple = ()) -> str:
+    """Text a formatted installer value reads as written, with its named
+    property references left for the installer to expand.
+
+    Args:
+        text: The text, with ``[NAME]`` for each property it refers to.
+        properties: The names of those properties.
+
+    Returns:
+        The text with every other bracket and brace escaped as ``[\\x]``.
+    """
+    escaped = re.sub(r"[\[\]{}]", _escaped_character, text)
+    for name in properties:
+        escaped = escaped.replace(f"[\\[]{name}[\\]]", f"[{name}]")
+    return escaped
+
+
+def _escaped_character(match: re.Match) -> str:
+    """One bracket or brace as a formatted value's literal character."""
+    return f"[\\{match.group(0)}]"
 
 
 def package_source(

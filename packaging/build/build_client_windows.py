@@ -234,14 +234,33 @@ UPGRADE_CODE = "0221A508-0A7E-4CFE-B517-B901D9318962"
 # read. The overlay daemons' state under it holds their private keys.
 DATA_FOLDER_SDDL = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
 
-# Everything under the data folder, after the folder has its descriptor:
-# each access list reset to what it inherits from the folder alone. The
-# installer creates the folders under it before it sets the folder's
-# descriptor, which reaches no folder or file that already stands, so a
-# clean install leaves state and state\netbird with ProgramData's grants and
-# an upgrade leaves whatever an earlier build left. Run as SYSTEM on every
-# install, upgrade and repair.
-SECURE_DATA_COMMAND = '"[SystemFolder]icacls.exe" "[CLIENTDATAFOLDER]*" /reset /T /C /Q'
+# The data folder and everything under it, closed to every account but
+# SYSTEM and the administrators. The walk lists one folder at a time and
+# enters no link: a link is turned into the empty folder or file it stands
+# on, the administrators are made the owner, and each access list under the
+# folder is reset to what it inherits from the folder alone. Run as SYSTEM on
+# every install, upgrade and repair, before the installer creates its
+# folders and again after it has set the folder's descriptor.
+DATA_OWNER_SID = "*S-1-5-32-544"
+SECURE_DATA_SCRIPT = (
+    "function Close-Entry($entry, $isTop) { "
+    "if ($entry.Attributes -match 'ReparsePoint') "
+    "{ fsutil reparsepoint delete $entry.FullName | Out-Null }; "
+    f"icacls $entry.FullName /setowner {DATA_OWNER_SID} /L /C /Q | Out-Null; "
+    "if (-not $isTop) { icacls $entry.FullName /reset /L /C /Q | Out-Null }; "
+    "if ($entry.PSIsContainer) "
+    "{ Get-ChildItem -LiteralPath $entry.FullName -Force -ErrorAction "
+    "SilentlyContinue | ForEach-Object { Close-Entry $_ $false } } }; "
+    "$top = '[CLIENTDATAFOLDER]'.TrimEnd('\\'); "
+    "if (Test-Path -LiteralPath $top) "
+    "{ Close-Entry (Get-Item -LiteralPath $top -Force) $true }"
+)
+SECURE_DATA_COMMAND = (
+    '"[System64Folder]WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile '
+    '-NonInteractive -Command "'
+    + wix_build.formatted_literal(SECURE_DATA_SCRIPT, ("CLIENTDATAFOLDER",))
+    + '"'
+)
 SECURE_DATA_CONDITION = 'NOT REMOVE~="ALL"'
 
 # The quit, run elevated as the person installing, through the windowed
@@ -487,9 +506,21 @@ WIX_BODY = r"""
                   Impersonate="no"
                   Return="ignore" />
 
-    <!-- Every folder and file under the data folder, closed as the folder
-         is: after the extension has set the folder's descriptor, which it
+    <!-- The data folder and everything under it, the administrators' own
+         with no link among them, and every folder and file under it closed
+         as the folder is: before the installer creates its folders, and
+         again after the extension has set the folder's descriptor, which it
          does in its own deferred action before InstallFinalize. -->
+    <CustomAction Id="SetUnlinkClientData"
+                  Property="UnlinkClientData"
+                  Value="@SECURE_DATA_COMMAND@"
+                  Execute="immediate" />
+    <CustomAction Id="UnlinkClientData"
+                  DllEntry="WixQuietExec"
+                  BinaryRef="@UTIL_LIBRARY@"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="ignore" />
     <CustomAction Id="SetSecureClientData"
                   Property="SecureClientData"
                   Value="@SECURE_DATA_COMMAND@"
@@ -554,6 +585,12 @@ WIX_BODY = r"""
       <Custom Action="RemoveClientConfig"
               After="RemoveFiles"
               Condition="@CONFIG_GOES@" />
+      <Custom Action="SetUnlinkClientData"
+              Before="UnlinkClientData"
+              Condition="@SECURE_DATA@" />
+      <Custom Action="UnlinkClientData"
+              Before="CreateFolders"
+              Condition="@SECURE_DATA@" />
       <Custom Action="SetSecureClientData"
               Before="SecureClientData"
               Condition="@SECURE_DATA@" />

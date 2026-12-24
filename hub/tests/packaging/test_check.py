@@ -1136,6 +1136,83 @@ def test_a_rescue_stops_the_clients_services_before_it_removes_the_package(
     ]
 
 
+def test_the_check_makes_this_account_the_owner_of_each_leftover(
+    check, monkeypatch, tmp_path
+):
+    commands = []
+    monkeypatch.setattr(check, "CLIENT_WINDOWS_DATA", tmp_path)
+    monkeypatch.setattr(check, "_answer", commands.append)
+    monkeypatch.setenv("USERNAME", "runner")
+
+    check._plant_client_windows_owner()
+
+    assert commands == [
+        ["icacls", str(tmp_path / relative), "/setowner", "runner"]
+        for relative in check.CLIENT_WINDOWS_DATA_LEFTOVERS
+    ]
+
+
+@pytest.mark.parametrize("owner", ["S-1-5-32-544", "S-1-5-21-1-2-3-1001"])
+def test_a_data_tree_owned_by_another_account_fails_the_check(
+    check, monkeypatch, tmp_path, owner
+):
+    asked = []
+
+    def answer(command):
+        asked.append(command[-1])
+        return owner
+
+    monkeypatch.setattr(check, "CLIENT_WINDOWS_DATA", tmp_path)
+    monkeypatch.setattr(check, "_answer", answer)
+
+    if owner == check.CLIENT_WINDOWS_DATA_OWNER:
+        check._check_client_windows_owners()
+        assert len(asked) == len(check.CLIENT_WINDOWS_DATA_FOLDERS) + len(
+            check.CLIENT_WINDOWS_DATA_LEFTOVERS
+        )
+        assert f"-LiteralPath '{tmp_path / 'state'}'" in asked[1]
+    else:
+        with pytest.raises(SystemExit, match="is owned by S-1-5-21-1-2-3-1001"):
+            check._check_client_windows_owners()
+
+
+def test_the_check_plants_a_junction_and_fails_one_the_install_left_or_followed(
+    check, monkeypatch, tmp_path
+):
+    commands = []
+    data, target = tmp_path / "data", tmp_path / "target"
+    (data / "state").mkdir(parents=True)
+    monkeypatch.setattr(check, "CLIENT_WINDOWS_DATA", data)
+    monkeypatch.setattr(check, "CLIENT_WINDOWS_DATA_LINK_TARGET", target)
+    monkeypatch.setattr(check, "_answer", commands.append)
+    link = data / "state" / "earlier_link"
+    attributes = {"value": 0}
+    read = check.os.lstat
+
+    def lstat(path, *arguments, **options):
+        if Path(path) == link:
+            return SimpleNamespace(st_file_attributes=attributes["value"])
+        return read(path, *arguments, **options)
+
+    monkeypatch.setattr(check.os, "lstat", lstat)
+    monkeypatch.setattr(
+        check.stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400, raising=False
+    )
+
+    check._plant_client_windows_link()
+
+    assert commands == [["cmd", "/c", "mklink", "/J", str(link), str(target)]]
+    assert (target / "kept.txt").is_file()
+    check._check_client_windows_link()
+    attributes["value"] = 0x410
+    with pytest.raises(SystemExit, match="is still a link after the install"):
+        check._check_client_windows_link()
+    attributes["value"] = 0x10
+    (target / "kept.txt").unlink()
+    with pytest.raises(SystemExit, match="through the link"):
+        check._check_client_windows_link()
+
+
 def test_the_check_plants_a_stopped_service_under_each_earlier_name(check, monkeypatch):
     commands = []
     monkeypatch.setattr(check, "_answer", commands.append)

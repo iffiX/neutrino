@@ -5,6 +5,7 @@ the command the build is given.
 """
 
 import subprocess
+from pathlib import Path
 import xml.etree.ElementTree
 
 import pytest
@@ -144,6 +145,36 @@ def test_fill_escapes_every_value():
     assert wix_build.fill('<A B="@V@" />', {"V": 'a "b" <c>'}) == (
         '<A B="a &quot;b&quot; &lt;c&gt;" />'
     )
+
+
+def test_a_formatted_literal_escapes_every_bracket_and_brace_but_its_properties():
+    written = wix_build.formatted_literal(
+        "if ($a) { run '[FOLDER]' [x] } [OTHER]", ("FOLDER",)
+    )
+
+    assert written == ("if ($a) [\\{] run '[FOLDER]' [\\[]x[\\]] [\\}] [\\[]OTHER[\\]]")
+    assert wix_build.formatted_literal("plain text") == "plain text"
+
+
+def test_a_component_takes_more_elements_beside_its_service():
+    control = wix_build.element("ServiceControl", {"Id": "Other", "Name": "other"})
+    component = xml.etree.ElementTree.fromstring(
+        wix_build.service_component(
+            component_id="Daemon",
+            source=Path("C:/build/daemon.exe"),
+            service_name="daemon",
+            display_name="Daemon",
+            description="A daemon",
+            also=(control,),
+        )
+    )
+
+    assert [child.get("Id") for child in component] == [
+        "DaemonFile",
+        "DaemonInstall",
+        "DaemonControl",
+        "Other",
+    ]
 
 
 def test_the_licence_becomes_rich_text(tmp_path):

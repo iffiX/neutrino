@@ -427,6 +427,78 @@ def test_the_removal_runs_with_no_account_and_is_handed_the_path(source):
     assert actions["RemoveClientConfig"].get("Return") == "ignore"
 
 
+def test_the_data_tree_is_closed_before_the_folders_are_made_and_again_at_the_end(
+    source,
+):
+    """The same walk twice, as SYSTEM: before the installer makes a folder
+    under a path a link could stand in, and after the folder's descriptor is
+    set."""
+    root = xml.etree.ElementTree.fromstring(source)
+    actions = {action.get("Id"): action for action in root.iter(WXS + "CustomAction")}
+    scheduled = {custom.get("Action"): custom for custom in root.iter(WXS + "Custom")}
+
+    for name in ("UnlinkClientData", "SecureClientData"):
+        assert actions[f"Set{name}"].get("Property") == name
+        assert actions[f"Set{name}"].get("Value") == (
+            build_client_windows.SECURE_DATA_COMMAND
+        )
+        assert actions[name].get("Execute") == "deferred"
+        assert actions[name].get("Impersonate") == "no"
+        assert scheduled[name].get("Condition") == (
+            build_client_windows.SECURE_DATA_CONDITION
+        )
+    assert scheduled["UnlinkClientData"].get("Before") == "CreateFolders"
+    assert scheduled["SecureClientData"].get("Before") == "InstallFinalize"
+    assert "icacls.exe" not in source
+
+
+def test_the_data_walk_enters_no_link_and_makes_the_administrators_the_owner():
+    """One folder listed at a time: a link loses its target before anything
+    is set on it, every entry gets the owner, and every entry but the folder
+    itself has its access list reset."""
+    script = build_client_windows.SECURE_DATA_SCRIPT
+    entry = script.split("function Close-Entry($entry, $isTop) { ", 1)[1]
+
+    assert entry.startswith(
+        "if ($entry.Attributes -match 'ReparsePoint') "
+        "{ fsutil reparsepoint delete $entry.FullName | Out-Null }; "
+        "icacls $entry.FullName /setowner *S-1-5-32-544 /L /C /Q | Out-Null; "
+        "if (-not $isTop) { icacls $entry.FullName /reset /L /C /Q | Out-Null }; "
+        "if ($entry.PSIsContainer) { Get-ChildItem -LiteralPath $entry.FullName "
+    )
+    assert "-Recurse" not in script
+    assert "/T" not in script
+    assert script.endswith(
+        "$top = '[CLIENTDATAFOLDER]'.TrimEnd('\\'); "
+        "if (Test-Path -LiteralPath $top) "
+        "{ Close-Entry (Get-Item -LiteralPath $top -Force) $true }"
+    )
+
+
+def test_the_data_walk_reaches_the_installer_with_its_braces_as_written():
+    """A formatted value reads a brace or a bracket as its own; each is
+    escaped but the data folder's reference, and the script holds no double
+    quote to end the command's."""
+    command = build_client_windows.SECURE_DATA_COMMAND
+    head = (
+        '"[System64Folder]WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile '
+        '-NonInteractive -Command "'
+    )
+
+    assert command.startswith(head) and command.endswith('"')
+    written = command[len(head) : -1]
+    assert '"' not in written
+    assert "'[CLIENTDATAFOLDER]'" in written
+    bare = written.replace("[CLIENTDATAFOLDER]", "")
+    for escaped in ("[\\{]", "[\\}]"):
+        bare = bare.replace(escaped, "")
+    assert not set(bare) & set("[]{}")
+    assert (
+        written.replace("[\\{]", "{").replace("[\\}]", "}")
+        == build_client_windows.SECURE_DATA_SCRIPT
+    )
+
+
 def test_the_build_loads_the_extensions_those_elements_come_from():
     assert wix_build.WIX_UTIL_EXTENSION == "WixToolset.Util.wixext/6.0.2"
     assert wix_build.WIX_UI_EXTENSION == "WixToolset.UI.wixext/6.0.2"

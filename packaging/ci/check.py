@@ -21,8 +21,10 @@ The targets:
   ``nclient hub list`` exits 1 with no client running, the folder is on PATH, ``packet.dll``
   lies beside EasyTier's core, the client daemon runs, answers on its
   pipe and makes its state under ``Neutrino\\client\\state``, a service
-  planted under each name a 0.7.5 client registered is gone, and removing
-  it takes the folder and the daemon away. Windows.
+  planted under each name a 0.7.5 client registered is gone, the data
+  folder and what was planted under it are the administrators' own, a
+  junction planted under it is a plain folder with its target as it was,
+  and removing it takes the folder and the daemon away. Windows.
 - ``agent_macos``: the .pkg installs, its LaunchDaemon runs, ``nagent
   --version`` answers, its ``config`` is root's alone and its ``state`` open
   to every account, ``app/rustdesk/RustDesk.app`` passes ``codesign
@@ -78,6 +80,7 @@ import re
 import secrets
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
@@ -226,6 +229,18 @@ CLIENT_WINDOWS_EASYTIER_STATE = (
 CLIENT_WINDOWS_DATA = PROGRAM_DATA / "Neutrino" / "client"
 CLIENT_WINDOWS_DATA_FOLDERS = ("", "state", "state/netbird", "log")
 CLIENT_WINDOWS_DATA_LEFTOVERS = ("log/earlier_build.log", "state/earlier_build.txt")
+# The junction the check plants under the data folder before the install,
+# and the folder it points at, which the install must leave as it is.
+CLIENT_WINDOWS_DATA_LINK = "state/earlier_link"
+CLIENT_WINDOWS_DATA_LINK_TARGET = Path(tempfile.gettempdir()) / "earlier_link_target"
+CLIENT_WINDOWS_DATA_LINK_KEPT = "kept.txt"
+# The owner the install gives the data folder and everything under it, the
+# administrators, and the script that prints a path's owner as a SID.
+CLIENT_WINDOWS_DATA_OWNER = "S-1-5-32-544"
+CLIENT_WINDOWS_OWNER_SCRIPT = (
+    "(Get-Acl -LiteralPath '{path}')"
+    ".GetOwner([System.Security.Principal.SecurityIdentifier]).Value"
+)
 # The relaunch tasks an upgrade starts, and the one the check plants in their
 # name: run as SYSTEM, it writes a marker, which shows the installer's last
 # step starts every such task. A runner has no signed-in person to start a
@@ -804,6 +819,8 @@ def _client_windows_install(msi: Path) -> None:
     """Install over what an earlier build is made to have left."""
     _note("install: planting what an earlier build left")
     _plant_client_windows_leftovers()
+    _plant_client_windows_owner()
+    _plant_client_windows_link()
     _plant_client_windows_earlier_services()
     CHECK_RESCUES.append(
         functools.partial(
@@ -846,8 +863,10 @@ def _client_windows_installed(msi: Path) -> None:
             raise SystemExit(f"the earlier service {name} outlived the install")
     if not CLIENT_WINDOWS_EASYTIER_STATE.is_dir():
         raise SystemExit(f"no EasyTier state at {CLIENT_WINDOWS_EASYTIER_STATE}")
-    _note("installed: the data tree's access lists")
+    _note("installed: the data tree's access lists and owners")
     _check_client_windows_data()
+    _check_client_windows_owners()
+    _check_client_windows_link()
     _note("installed: no relaunch task and no window")
     _check_client_windows_nothing_started()
 
@@ -1025,6 +1044,69 @@ def _plant_client_windows_leftovers() -> None:
         path = CLIENT_WINDOWS_DATA / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("left by an earlier build\n", encoding="utf-8")
+
+
+def _plant_client_windows_owner() -> None:
+    """Make this account the owner of each leftover, as an account that made
+    the folder before the first install would be.
+
+    Raises:
+        SystemExit: When an owner cannot be set.
+    """
+    for relative in CLIENT_WINDOWS_DATA_LEFTOVERS:
+        path = CLIENT_WINDOWS_DATA / relative
+        _answer(["icacls", str(path), "/setowner", os.environ["USERNAME"]])
+
+
+def _plant_client_windows_link() -> None:
+    """Put a junction under the data folder, pointing at a folder holding one file.
+
+    Raises:
+        SystemExit: When the junction cannot be made.
+    """
+    CLIENT_WINDOWS_DATA_LINK_TARGET.mkdir(parents=True, exist_ok=True)
+    (CLIENT_WINDOWS_DATA_LINK_TARGET / CLIENT_WINDOWS_DATA_LINK_KEPT).write_text(
+        "kept\n", encoding="utf-8"
+    )
+    link = CLIENT_WINDOWS_DATA / CLIENT_WINDOWS_DATA_LINK
+    _answer(
+        ["cmd", "/c", "mklink", "/J", str(link), str(CLIENT_WINDOWS_DATA_LINK_TARGET)]
+    )
+
+
+def _check_client_windows_link() -> None:
+    """The planted junction is a plain folder and its target holds its file.
+
+    Raises:
+        SystemExit: When the install left the junction, or reached its target.
+    """
+    link = CLIENT_WINDOWS_DATA / CLIENT_WINDOWS_DATA_LINK
+    attributes = os.lstat(link).st_file_attributes
+    if attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        raise SystemExit(f"{link} is still a link after the install")
+    kept = CLIENT_WINDOWS_DATA_LINK_TARGET / CLIENT_WINDOWS_DATA_LINK_KEPT
+    if not kept.is_file():
+        raise SystemExit(f"the install removed {kept} through the link")
+
+
+def _check_client_windows_owners() -> None:
+    """Every folder and file under the client's data folder is the administrators'.
+
+    Raises:
+        SystemExit: When one has another owner.
+    """
+    for relative in CLIENT_WINDOWS_DATA_FOLDERS + CLIENT_WINDOWS_DATA_LEFTOVERS:
+        path = CLIENT_WINDOWS_DATA / relative
+        owner = _answer(
+            [
+                "powershell",
+                "-NoProfile",
+                "-Command",
+                CLIENT_WINDOWS_OWNER_SCRIPT.format(path=path),
+            ]
+        )
+        if owner != CLIENT_WINDOWS_DATA_OWNER:
+            raise SystemExit(f"{path} is owned by {owner}")
 
 
 def _plant_client_windows_earlier_services() -> None:
