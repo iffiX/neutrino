@@ -4,7 +4,7 @@ The file is the hub's own shape less what only a hub does: it listens on
 nothing, asks the network for an address, names its instance after the
 network so ``easytier-cli -n`` selects it, and carries no RPC portal, which
 is the daemon's flag. Its ``routes`` list names the subnet routes taken, each
-an IPv4 network, never the default route.
+an IPv4 network of a /8 or longer, never a broader one.
 """
 
 import pytest
@@ -62,6 +62,11 @@ def test_the_routes_list_comes_ahead_of_every_table():
         ("10.80.0.0/24", "10.80.0.0/24"),
         (" 192.168.1.5/24 ", "192.168.1.0/24"),
         ("0.0.0.0/0", ""),
+        ("0.0.0.0/1", ""),
+        ("128.0.0.0/1", ""),  # scan: allow
+        ("10.0.0.0/7", ""),
+        ("10.0.0.0/8", "10.0.0.0/8"),
+        ("172.16.0.0/12", "172.16.0.0/12"),
         ("fd00::/64", ""),
         ("not a route", ""),
         (None, ""),
@@ -93,6 +98,8 @@ def test_a_secret_with_quotes_and_line_ends_stays_one_string():
         {"hostname": "a b"},
         {"network_secret": ""},
         {"routes": ["0.0.0.0/0"]},
+        {"routes": ["0.0.0.0/1"]},
+        {"routes": ["10.0.0.0/7"]},
         {"routes": ['10.0.0.0/8"]\nx = "']},
     ],
 )

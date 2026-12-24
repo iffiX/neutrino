@@ -134,8 +134,9 @@ def _refusal(code: str, params: "dict | None" = None) -> dict:
 def _is_route_list(routes) -> bool:
     """Whether a join's ``routes`` is a list of subnet routes a file may name.
 
-    A default route and a route that is not an IPv4 network are refused,
-    and so is a list longer than ``CLIENT_OVERLAY_ROUTES_LIMIT``.
+    A route that is not an IPv4 network, and one whose prefix is shorter
+    than ``CLIENT_OVERLAY_ROUTE_PREFIX_MIN``, a default route among them,
+    are refused, and so is a list longer than ``CLIENT_OVERLAY_ROUTES_LIMIT``.
     """
     return (
         isinstance(routes, list)

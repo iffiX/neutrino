@@ -340,8 +340,9 @@ class OverlayEasytierDriver:
         """Have a manual network's file name the subnet routes it takes.
 
         While the switch is on these are the IPv4 routes the other peers
-        offer, but a default route and a route overlapping one of
-        ``networks``; while it is off, none. The daemon restarts the core
+        offer, but one broader than a /8, a default route among them, and
+        one overlapping one of ``networks``; while it is off, none. The
+        daemon restarts the core
         when the file changes. A console's network, a manual one whose file
         already names these routes, and one whose core lists no other peer
         are left as they are.

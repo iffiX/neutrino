@@ -9,6 +9,8 @@ restart reads back, the core's argument vector and environment for each
 kind of state (never a core with nothing configured, a console as
 ``--config-server``, a manual network only through its directory, no
 inherited ``ET_`` variable), that an unchanged join restarts nothing, that
+a join takes a route of a /8 or longer and writes nothing for a broader
+one, that
 each start or stop of the core is followed by the restore of the routes to
 this machine's networks, and that no answer carries a secret or a
 console's address. The other parts: each of NetBird's and Tailscale's verbs
@@ -70,6 +72,10 @@ def make_daemon(tmp_path, core_path=CORE, **parts):
 def ask(daemon, request):
     """One request from the holding client."""
     return daemon.handle(request, peer=HOLDER)
+
+
+# The upper half of the IPv4 addresses, as a route.
+HIGH_HALF = "128.0.0.0/1"  # scan: allow
 
 
 def join_request(**changes):
@@ -316,6 +322,13 @@ def test_the_status_is_answered_to_anyone(tmp_path):
         (join_request(routes="10.80.0.0/24"), "overlay_request_invalid"),
         (join_request(routes=["0.0.0.0/0"]), "overlay_request_invalid"),
         (join_request(routes=["::/0"]), "overlay_request_invalid"),
+        (join_request(routes=["0.0.0.0/1"]), "overlay_request_invalid"),
+        (join_request(routes=[HIGH_HALF]), "overlay_request_invalid"),
+        (join_request(routes=["10.0.0.0/7"]), "overlay_request_invalid"),
+        (
+            join_request(routes=["10.80.0.0/24", "0.0.0.0/1"]),
+            "overlay_request_invalid",
+        ),
         (join_request(routes=["fd00::/64"]), "overlay_request_invalid"),
         (join_request(routes=[7]), "overlay_request_invalid"),
         (join_request(routes=["10.80.0.0/24"] * 257), "overlay_request_invalid"),
@@ -386,6 +399,35 @@ def test_a_join_writes_its_routes_and_a_change_restarts_the_core(tmp_path):
 
     assert 'routes = ["10.80.0.0/24"]' in path.read_text().splitlines()
     assert len(supervisor.commands) == 2
+
+
+def test_a_join_takes_routes_from_a_slash_eight_down(tmp_path):
+    daemon, _supervisor = make_daemon(tmp_path)
+    routes = ["10.0.0.0/8", "172.16.0.0/12", "192.168.7.0/24"]
+
+    answer = ask(daemon, join_request(routes=routes))
+
+    assert "code" not in answer
+    path = tmp_path / "state" / "networks" / "home.toml"
+    assert (
+        'routes = ["10.0.0.0/8", "172.16.0.0/12", "192.168.7.0/24"]'
+        in path.read_text().splitlines()
+    )
+
+
+@pytest.mark.parametrize("route", ["10.0.0.0/7", "0.0.0.0/1", HIGH_HALF])
+def test_a_join_with_a_route_broader_than_a_slash_eight_writes_nothing(tmp_path, route):
+    daemon, supervisor = make_daemon(tmp_path)
+    ask(daemon, join_request(routes=["10.80.0.0/24"]))
+    path = tmp_path / "state" / "networks" / "home.toml"
+    before = path.read_text()
+    commands = len(supervisor.commands)
+
+    answer = ask(daemon, join_request(routes=["10.80.0.0/24", route]))
+
+    assert answer == {"code": "overlay_request_invalid", "params": {}}
+    assert path.read_text() == before
+    assert len(supervisor.commands) == commands
 
 
 def test_each_start_of_the_core_restores_the_routes_and_logs_each(tmp_path):

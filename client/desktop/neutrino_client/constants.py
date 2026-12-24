@@ -350,6 +350,9 @@ CLIENT_OVERLAY_POLL_INTERVAL_S = 15
 # The most subnet routes, and the most networks of this machine, a request
 # to the client daemon may name.
 CLIENT_OVERLAY_ROUTES_LIMIT = 256
+# The shortest prefix a subnet route of a virtual network may have. A
+# broader route is never taken, the default route among them.
+CLIENT_OVERLAY_ROUTE_PREFIX_MIN = 8
 # One connect, the ``login`` stage: the engine up and an address on the
 # network within its limit, looked at this often.
 CLIENT_OVERLAY_LOGIN_TIMEOUT_S = 90

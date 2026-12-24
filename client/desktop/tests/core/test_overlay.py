@@ -34,8 +34,8 @@ in with the network as it stands; a write onto a binding finishes before
 ``stop_keeping`` returns, and none starts after it; a join names the routes
 switch, and a network that is on takes it with this machine's networks at
 the connect and at each poll, a failure logged once; a manual EasyTier
-network's file names the IPv4 routes the other peers offer but a default
-route and one overlapping this machine's networks while the switch is on,
+network's file names the IPv4 routes the other peers offer but one broader
+than a /8 and one overlapping this machine's networks while the switch is on,
 none while it is off, and is left as it is while the core lists no other
 peer.
 """
@@ -1533,6 +1533,33 @@ def offered_routes(*cidrs):
 def routes_line(tmp_path):
     path = tmp_path / "easytier_state" / "networks" / "home.toml"
     return [line for line in path.read_text().splitlines() if line.startswith("routes")]
+
+
+def test_a_manual_network_takes_no_offered_route_broader_than_a_slash_eight(
+    tmp_path,
+):
+    easytier, platform = drivers(tmp_path)
+    easytier.join(EASYTIER, "box")
+    platform.answer(
+        "easytier-cli",
+        "route",
+        stdout=offered_routes(
+            "0.0.0.0/1",
+            "128.0.0.0/1",  # scan: allow
+            "10.0.0.0/7",
+            "10.0.0.0/8",
+            "172.16.0.0/12",
+            "192.168.7.0/24",
+        ),
+    )
+
+    easytier.apply_routes(EASYTIER, hostname="box", is_accepted=True, networks=[])
+
+    assert routes_line(tmp_path) == [
+        'routes = ["10.0.0.0/8", "172.16.0.0/12", "192.168.7.0/24"]'
+    ]
+    joins = [r for r in platform.socket.requests if r["verb"] == "join"]
+    assert joins[-1]["routes"] == ["10.0.0.0/8", "172.16.0.0/12", "192.168.7.0/24"]
 
 
 def test_a_manual_network_takes_the_offered_routes_but_the_overlapping_ones(

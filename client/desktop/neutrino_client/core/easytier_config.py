@@ -17,6 +17,8 @@ import ipaddress
 import re
 import urllib.parse
 
+from neutrino_client.constants import CLIENT_OVERLAY_ROUTE_PREFIX_MIN
+
 # What a network name, and so a file name, may be.
 NETWORK_NAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 # What a hostname this side names itself by may be.
@@ -123,13 +125,16 @@ def easytier_route(text) -> str:
 
     Returns:
         The IPv4 network as ``a.b.c.d/n``; empty for text that is not one
-        and for ``0.0.0.0/0``.
+        and for a network whose prefix is shorter than
+        ``CLIENT_OVERLAY_ROUTE_PREFIX_MIN``, ``0.0.0.0/0`` among them.
     """
     try:
         network = ipaddress.IPv4Network(str(text).strip(), strict=False)
     except ValueError:
         return ""
-    return str(network) if network.prefixlen else ""
+    if network.prefixlen < CLIENT_OVERLAY_ROUTE_PREFIX_MIN:
+        return ""
+    return str(network)
 
 
 def safe_hostname(name: str) -> str:

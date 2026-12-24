@@ -305,8 +305,9 @@ class ClientNetbirdRoot:
         """Select the subnet routes the switch allows, and deselect the rest.
 
         While the switch is off no route is selected. While it is on every
-        route is selected but a default route and a route overlapping one of
-        this machine's networks; a route named by domains is selected.
+        route is selected but one broader than a /8, a default route among
+        them, and one overlapping one of this machine's networks; a route
+        named by domains is selected.
         Nothing runs while the selection already matches.
 
         Args:

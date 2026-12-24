@@ -11,8 +11,9 @@ refused and left alone; ``netbird_off`` is ``netbird down``, then the
 service stopped and the file removed, also with the daemon already down; a
 restart starts or stops the service as the file says; a status the CLI
 times out or fails on is not read, and a daemon that does not answer reads
-as None; the routes switch selects every route but a default route and one
-overlapping this machine's networks, deselects every route while off, and
+as None; the routes switch selects every route but one broader than a /8
+and one overlapping this machine's networks, deselects every route while
+off, and
 runs nothing while the selection already matches; every command names the
 client's own daemon address.
 """
@@ -462,6 +463,41 @@ def test_the_switch_on_selects_all_but_the_default_and_an_overlap(made):
 
     assert answer is None
     assert selections(netbird) == [["select", "office", "docs"]]
+
+
+def test_the_switch_on_selects_no_route_broader_than_a_slash_eight(made):
+    root, _platform, netbird, _lines = made
+    high_half = "128.0.0.0/1"  # scan: allow
+    listed = f"""Available Networks:
+
+  - ID: low_half
+    Network: 0.0.0.0/1
+    Status: Selected
+
+  - ID: high_half
+    Network: {high_half}
+    Status: Not Selected
+
+  - ID: seven
+    Network: 10.0.0.0/7
+    Status: Not Selected
+
+  - ID: eight
+    Network: 10.0.0.0/8
+    Status: Not Selected
+
+  - ID: twelve
+    Network: 172.16.0.0/12
+    Status: Not Selected
+
+  - ID: office
+    Network: 192.168.7.0/24
+    Status: Not Selected
+"""
+    netbird.answer("networks", completed(stdout=listed), completed())
+
+    assert root.routes({"is_routes_accepted": True, "local_networks": []}) is None
+    assert selections(netbird) == [["select", "eight", "twelve", "office"]]
 
 
 def test_the_switch_off_deselects_every_route(made):
