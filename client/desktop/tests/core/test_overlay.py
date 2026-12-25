@@ -1448,6 +1448,28 @@ def test_the_login_stage_has_its_own_limit():
     assert steps == [("join", "netbird"), ("leave", "netbird")]
 
 
+def test_a_pick_made_while_a_disconnect_settles_is_kept():
+    subject, _engines, hubs, steps = subject_for({"h1": [NETBIRD, EASYTIER]})
+    subject.connect("h1")
+    assert subject.hub_row("h1")["state"] == "on"
+    told = hubs.route
+
+    def route(hub_id, host, provider):
+        told(hub_id, host, provider)
+        if not host:
+            subject.pick("h1", "easytier")
+
+    hubs.route = route
+    subject._on_route = route
+
+    subject.disconnect("h1")
+
+    assert subject.hub_row("h1")["network"] == "easytier"
+    assert hubs.kept[-1] == ("h1", False, "easytier")
+    subject.connect("h1")
+    assert steps[-1] == ("join", "easytier")
+
+
 def test_a_join_that_never_ends_leaves_the_login_stage_at_the_deadline():
     subject, engines, _hubs, steps = subject_for(
         {"h1": [EASYTIER]}, start_thread=_thread, timeout_s=0.2

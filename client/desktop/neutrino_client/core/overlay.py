@@ -814,7 +814,6 @@ class OverlayMemberships:
                     "code": "overlay_other_network",
                     "params": {"network": overlay_network(material)},
                 }
-                pick = (self._choices.get(hub_id) or {}).get("pick", "")
             elif self._is_running_here(hub_id, material["provider"]):
                 is_other_busy = True
                 provider = material["provider"]
@@ -822,7 +821,6 @@ class OverlayMemberships:
                     "code": "overlay_running_here",
                     "params": {"engine": CLIENT_OVERLAY_TITLES.get(provider, provider)},
                 }
-                pick = (self._choices.get(hub_id) or {}).get("pick", "")
             else:
                 record.update(
                     stage=OVERLAY_STAGE_LOGIN,
@@ -840,7 +838,7 @@ class OverlayMemberships:
             return
         if is_other_busy:
             self._log(f"overlay: {hub_id}: {record['error']['code']}")
-            self._keep(hub_id, False, pick)
+            self._keep(hub_id, False)
             self._on_change()
             return
         self._log(f"overlay: connecting to {overlay_network(material)}")
@@ -1487,9 +1485,8 @@ class OverlayMemberships:
                 material=None,
                 cancel=None,
             )
-            pick = (self._choices.get(hub_id) or {}).get("pick", "")
         self._on_route(hub_id, "", "")
-        self._keep(hub_id, False, pick)
+        self._keep(hub_id, False)
         self._on_change()
 
     def _stop_engine(self, material: dict) -> "dict | None":
@@ -1558,13 +1555,21 @@ class OverlayMemberships:
         by_provider = {item["provider"]: item for item in materials}
         return by_provider.get(pick, materials[0])
 
-    def _keep(self, hub_id: str, is_on: bool, pick: str) -> None:
-        """Write where one hub's network stands onto its binding, until ``stop_keeping``."""
-        with self._lock:
-            choice = self._choices.setdefault(hub_id, {"pick": pick})
-            choice["is_on"] = is_on
-            choice["pick"] = pick
+    def _keep(self, hub_id: str, is_on: bool, pick: "str | None" = None) -> None:
+        """Write where one hub's network stands onto its binding, until ``stop_keeping``.
+
+        Args:
+            hub_id: The hub, by its id.
+            is_on: Whether its network is on.
+            pick: The engine chosen; None keeps the one chosen now.
+        """
         with self._keep_lock:
+            with self._lock:
+                choice = self._choices.setdefault(hub_id, {"pick": pick or ""})
+                choice["is_on"] = is_on
+                if pick is not None:
+                    choice["pick"] = pick
+                pick = choice["pick"]
             if not self._is_keeping:
                 return
             try:
