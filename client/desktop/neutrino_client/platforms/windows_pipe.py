@@ -173,37 +173,49 @@ class Win32PipeApi:
         """
         return self._open(pipe_name, win32.FILE_FLAG_OVERLAPPED)
 
-    def read_overlapped(self, handle: int, size: int) -> bytes:
+    def read_overlapped(
+        self, handle: int, size: int, *, timeout_s: "float | None" = None
+    ) -> bytes:
         """Read up to ``size`` bytes, waiting for them; an ended pipe reads empty.
 
         Args:
             handle: A handle opened by :meth:`open_duplex`.
             size: The most to read.
+            timeout_s: How long the read may wait; None waits for ever.
 
         Returns:
             The bytes read, empty at end of stream or once cancelled.
 
         Raises:
+            TimeoutError: When nothing came within ``timeout_s``.
             OSError: On any other read failure.
         """
         buffer = ctypes.create_string_buffer(size)
-        done = self._overlapped(self._kernel32.ReadFile, handle, buffer, size)
+        done = self._overlapped(
+            self._kernel32.ReadFile, handle, buffer, size, timeout_s=timeout_s
+        )
         return buffer.raw[:done]
 
-    def write_overlapped(self, handle: int, data: bytes) -> None:
+    def write_overlapped(
+        self, handle: int, data: bytes, *, timeout_s: "float | None" = None
+    ) -> None:
         """Write every byte, waiting for each write.
 
         Args:
             handle: A handle opened by :meth:`open_duplex`.
             data: What to write.
+            timeout_s: How long each write may wait; None waits for ever.
 
         Raises:
+            TimeoutError: When a write did not finish within ``timeout_s``.
             OSError: When the pipe refuses the write or has ended.
         """
         view = memoryview(data)
         while view:
             chunk = bytes(view)
-            done = self._overlapped(self._kernel32.WriteFile, handle, chunk, len(chunk))
+            done = self._overlapped(
+                self._kernel32.WriteFile, handle, chunk, len(chunk), timeout_s=timeout_s
+            )
             if not done:
                 raise ctypes.WinError(win32.ERROR_BROKEN_PIPE)
             view = view[done:]
@@ -232,11 +244,15 @@ class Win32PipeApi:
                 raise ctypes.WinError(code)
             self._kernel32.WaitNamedPipeW(pipe_name, PIPE_BUSY_WAIT_MS)
 
-    def _overlapped(self, call, handle: int, buffer, size: int) -> int:
+    def _overlapped(
+        self, call, handle: int, buffer, size: int, *, timeout_s=None
+    ) -> int:
         """Run one overlapped ``ReadFile`` or ``WriteFile`` and wait for its
         count; an ended pipe counts 0.
 
         Raises:
+            TimeoutError: When the call did not finish within ``timeout_s``;
+                it is cancelled first.
             OSError: When the call fails for any other reason.
         """
         event = self._kernel32.CreateEventW(None, True, False, None)
@@ -251,6 +267,18 @@ class Win32PipeApi:
                     return 0
                 if code != win32.ERROR_IO_PENDING:
                     raise ctypes.WinError(code)
+                if timeout_s is not None and (
+                    self._kernel32.WaitForSingleObject(
+                        event, max(int(timeout_s * 1000), 0)
+                    )
+                    == win32.WAIT_TIMEOUT
+                ):
+                    self._kernel32.CancelIoEx(handle, ctypes.byref(overlapped))
+                    count = win32.DWORD(0)
+                    self._kernel32.GetOverlappedResult(
+                        handle, ctypes.byref(overlapped), ctypes.byref(count), True
+                    )
+                    raise TimeoutError("the pipe did not answer in time")
             count = win32.DWORD(0)
             if not self._kernel32.GetOverlappedResult(
                 handle, ctypes.byref(overlapped), ctypes.byref(count), True
@@ -454,26 +482,38 @@ class DuplexPipeConnection:
         self._handle = handle
         self._lock = threading.Lock()
         self._is_closed = False
+        # How long each read and write may wait; None waits for ever.
+        self._timeout_s: "float | None" = None
+
+    def settimeout(self, value: "float | None") -> None:
+        """How long each read and write may wait, as a socket's timeout.
+
+        Args:
+            value: Seconds; None waits for ever.
+        """
+        self._timeout_s = value
 
     def recv(self, size: int) -> bytes:
         """Up to ``size`` bytes; empty at the end.
 
         Raises:
+            TimeoutError: When nothing came within the timeout.
             OSError: On a read failure.
         """
         if self._is_closed:
             return b""
-        return self._api.read_overlapped(self._handle, size)
+        return self._api.read_overlapped(self._handle, size, timeout_s=self._timeout_s)
 
     def sendall(self, data: bytes) -> None:
         """Write every byte.
 
         Raises:
+            TimeoutError: When a write did not finish within the timeout.
             OSError: When the pipe has ended or refuses.
         """
         if self._is_closed:
             raise OSError("the pipe is closed")
-        self._api.write_overlapped(self._handle, bytes(data))
+        self._api.write_overlapped(self._handle, bytes(data), timeout_s=self._timeout_s)
 
     def shutdown(self, how) -> None:
         """Wake every read and write waiting on the pipe."""

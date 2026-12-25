@@ -1266,24 +1266,17 @@ class OverlayMemberships:
         started = self._clock()
         deadline = started + self._login_timeout_s
         self._log(f"overlay: {network}: stage login started")
-        is_routes_accepted = self._is_routes_accepted()
-        try:
-            if getattr(driver, "is_key_asked", False):
-                driver.join(
-                    material,
-                    self._hostname,
-                    is_routes_accepted=is_routes_accepted,
-                    ask_key=functools.partial(
-                        self._ask_overlay_key, hub_id, material["provider"]
-                    ),
-                )
-            else:
-                driver.join(
-                    material, self._hostname, is_routes_accepted=is_routes_accepted
-                )
-        except (OverlayControlError, PlatformUnsupportedError) as error:
-            self._log_end("login", network, started, error.code)
-            self._settle_off(hub_id, count, _refusal(error))
+        joined = self._join_in_time(hub_id, material, count, cancel, driver, deadline)
+        if isinstance(joined, (OverlayControlError, PlatformUnsupportedError)):
+            self._log_end("login", network, started, joined.code)
+            self._settle_off(hub_id, count, _refusal(joined))
+            return None
+        if isinstance(joined, BaseException):
+            raise joined
+        if joined:
+            self._log_end("login", network, started, joined)
+            if joined == "overlay_no_address":
+                self._settle_off(hub_id, count, {"code": joined, "params": {}})
             return None
         while not cancel.is_set() and not self._stop.is_set():
             try:
@@ -1304,6 +1297,78 @@ class OverlayMemberships:
             cancel.wait(self._poll_s)
         self._log_end("login", network, started, "cancelled")
         return None
+
+    def _join_in_time(
+        self, hub_id: str, material: dict, count: int, cancel, driver, deadline: float
+    ):
+        """Run the engine's join on a thread of its own, within the login deadline.
+
+        A join still running at the deadline or a cancel is given up, and
+        the engine is stopped once it ends, unless the client is stopping, a
+        later connect holds the hub's network or another hub's network runs
+        on it.
+
+        Returns:
+            None once the join ended; the exception it raised; or
+            ``overlay_no_address`` past the deadline, ``cancelled`` after a
+            cancel or a stop, while it still runs.
+        """
+        finished = threading.Event()
+        gate = threading.Lock()
+        outcome: dict = {"error": None, "is_done": False, "is_given_up": False}
+
+        def join() -> None:
+            try:
+                if getattr(driver, "is_key_asked", False):
+                    driver.join(
+                        material,
+                        self._hostname,
+                        is_routes_accepted=self._is_routes_accepted(),
+                        ask_key=functools.partial(
+                            self._ask_overlay_key, hub_id, material["provider"]
+                        ),
+                    )
+                else:
+                    driver.join(
+                        material,
+                        self._hostname,
+                        is_routes_accepted=self._is_routes_accepted(),
+                    )
+            except Exception as error:  # noqa: BLE001 - handed to the stage
+                outcome["error"] = error
+            with gate:
+                outcome["is_done"] = True
+                is_late = bool(outcome["is_given_up"]) and not self._stop.is_set()
+            finished.set()
+            if is_late:
+                self._leave_late(hub_id, material)
+
+        threading.Thread(target=join, name="client_overlay_join", daemon=True).start()
+        while not finished.wait(self._poll_s):
+            if cancel.is_set() or self._stop.is_set():
+                reason = "cancelled"
+            elif deadline and self._clock() >= deadline:
+                reason = "overlay_no_address"
+            else:
+                continue
+            with gate:
+                if not outcome["is_done"]:
+                    outcome["is_given_up"] = reason
+                    return reason
+        return outcome["error"]
+
+    def _leave_late(self, hub_id: str, material: dict) -> None:
+        """Stop the engine of a join that ended after its connect was given up."""
+        with self._lock:
+            record = self._records.get(hub_id)
+            is_taken = record is not None and (
+                record["job"] == OVERLAY_JOB_CONNECTING
+                or record["state"] != OVERLAY_STATE_OFF
+            )
+        if is_taken or self._is_shared(hub_id, material):
+            return
+        self._log(f"overlay: {overlay_network(material)}: join ended late; leaving")
+        self._stop_engine(material)
 
     def _apply_routes(self, hub_id: str, material: dict) -> None:
         """Have the engine of a network that is on take the routes switch.

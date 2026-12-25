@@ -1448,6 +1448,49 @@ def test_the_login_stage_has_its_own_limit():
     assert steps == [("join", "netbird"), ("leave", "netbird")]
 
 
+def test_a_join_that_never_ends_leaves_the_login_stage_at_the_deadline():
+    subject, engines, _hubs, steps = subject_for(
+        {"h1": [EASYTIER]}, start_thread=_thread, timeout_s=0.2
+    )
+    released = threading.Event()
+    engines["easytier"].on_join = released.wait
+    started = time.monotonic()
+
+    subject.connect("h1")
+    _wait_for(lambda: subject.job("h1") == "")
+    row = subject.hub_row("h1")
+    assert time.monotonic() - started < 2
+    assert (row["state"], row["stage"], row["error"]["code"]) == (
+        "off",
+        "",
+        "overlay_no_address",
+    )
+    assert steps == [("join", "easytier")]
+
+    released.set()
+    _wait_for(lambda: ("leave", "easytier") in steps)
+    assert steps == [("join", "easytier"), ("leave", "easytier")]
+
+
+def test_a_stop_ends_a_join_that_never_ends_and_leaves_the_network_as_it_is():
+    subject, engines, _hubs, steps = subject_for(
+        {"h1": [EASYTIER]}, start_thread=_thread, timeout_s=60
+    )
+    released = threading.Event()
+    joining = threading.Event()
+    engines["easytier"].on_join = lambda: (joining.set(), released.wait())
+    finished = threading.Event()
+    subject._start_thread = lambda target: _thread(lambda: (target(), finished.set()))
+
+    subject.connect("h1")
+    joining.wait(timeout=5)
+    subject.stop()
+    assert finished.wait(timeout=2)
+    released.set()
+    time.sleep(0.1)
+    assert steps == [("join", "easytier")]
+
+
 def test_a_console_that_assigns_no_network_keeps_the_connect_waiting():
     lines = []
     subject, engines, hubs, _steps = subject_for(

@@ -305,3 +305,56 @@ def test_a_pipe_busy_past_the_timeout_is_refused(monkeypatch):
     with pytest.raises(OSError):
         api.open_duplex(r"\\.\pipe\neutrino_client_daemon")
     assert kernel32.waits == []
+
+
+class SilentKernel32:
+    """An overlapped ReadFile left pending: the wait times out, the cancel lands."""
+
+    def __init__(self):
+        self.waits = []
+        self.cancelled = []
+        self.closed = []
+
+    def CreateEventW(self, *_args):
+        return 31
+
+    def ReadFile(self, *_args):
+        return 0
+
+    def WaitForSingleObject(self, event, timeout_ms):
+        self.waits.append((event, timeout_ms))
+        return windows_pipe.win32.WAIT_TIMEOUT
+
+    def CancelIoEx(self, handle, _overlapped):
+        self.cancelled.append(handle)
+        return 1
+
+    def GetOverlappedResult(self, *_args):
+        return 0
+
+    def CloseHandle(self, handle):
+        self.closed.append(handle)
+        return 1
+
+
+def test_a_read_that_waits_past_its_timeout_is_cancelled_and_late(monkeypatch):
+    kernel32 = SilentKernel32()
+    api = object.__new__(windows_pipe.Win32PipeApi)
+    api._kernel32 = kernel32
+    real = windows_pipe.ctypes
+    monkeypatch.setattr(
+        windows_pipe,
+        "ctypes",
+        types.SimpleNamespace(
+            create_string_buffer=real.create_string_buffer,
+            byref=real.byref,
+            get_last_error=lambda: windows_pipe.win32.ERROR_IO_PENDING,
+            WinError=lambda code: OSError(code, "failed"),
+        ),
+    )
+
+    with pytest.raises(TimeoutError):
+        api.read_overlapped(9, 64, timeout_s=0.25)
+    assert kernel32.waits == [(31, 250)]
+    assert kernel32.cancelled == [9]
+    assert kernel32.closed == [31]
