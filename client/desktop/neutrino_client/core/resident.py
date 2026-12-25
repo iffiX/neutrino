@@ -973,7 +973,8 @@ class ClientResident:
             ``[{hub_id, device_id, name, host, is_healthy, accounts}]``, the
             host without ``.nt``, ``is_healthy`` false while the hub reports
             an account's instance unhealthy, and ``accounts`` ``[{account,
-            local_port}]`` with the default first.
+            local_port, key_file}]`` with the default first, ``key_file``
+            the full path of the account's key file.
         """
         return [
             {
@@ -985,7 +986,11 @@ class ClientResident:
                     entry.get("is_healthy") is not False for entry in row["entries"]
                 ),
                 "accounts": [
-                    {"account": account, "local_port": entry.get("local_port")}
+                    {
+                        "account": account,
+                        "local_port": entry.get("local_port"),
+                        "key_file": self._ssh.key_path(row["host"], account),
+                    }
                     for account, entry in zip(row["accounts"], row["entries"])
                 ],
             }

@@ -42,6 +42,7 @@ import functools
 import hashlib
 import io
 import json
+import os
 import queue
 import socket
 import threading
@@ -1736,7 +1737,15 @@ def test_a_jump_host_is_kept_changed_and_removed_through_its_machine(
             "name": "lab",
             "host": "lab",
             "is_healthy": False,
-            "accounts": [{"account": "lab", "local_port": 26017}],
+            "accounts": [
+                {
+                    "account": "lab",
+                    "local_port": 26017,
+                    "key_file": os.path.join(
+                        two_hubs.home(), ".ssh", "neutrino", "lab_lab"
+                    ),
+                }
+            ],
         }
     ]
     assert two_hubs.ssh_jump_hosts() == []

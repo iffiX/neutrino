@@ -65,11 +65,12 @@ Example: nclient ssh open lab-gpu""",
 List the machines with ssh: one line per machine, then its enabled accounts,
 the first being the default, each followed by its local address for a program
 that takes only a host and a port, such as FileZilla. The client forwards it
-while it runs.
+while it runs. After the address comes the path of the account's key file,
+which such a program logs in with.
 
 Example: nclient ssh list
-  lab-gpu     iffi 127.0.0.1:26017  lab 127.0.0.1:29443
-  iffi-mac    iffi 127.0.0.1:24802""",
+  lab-gpu     iffi 127.0.0.1:26017 /home/iffi/.ssh/neutrino/lab-gpu_iffi
+  iffi-mac    iffi 127.0.0.1:24802 /home/iffi/.ssh/neutrino/iffi-mac_iffi""",
         "ssh open": """Usage: nclient ssh open [<account>@]<machine> [-- <command>]
 
 Log in to a machine. With no account the first enabled one is used; with --
@@ -447,11 +448,11 @@ Example: nclient update install --yes""",
 
 列出开了 ssh 的系统：每个系统一行，后面是启用的账户，第一个是默认账户。
 每个账户后面是它的本机地址，给 FileZilla 这类只支持主机和端口的软件用；
-客户端运行时一直转发着。
+客户端运行时一直转发着。地址后面是账户的密钥文件路径，这类软件用它登录。
 
 例子：nclient ssh list
-  lab-gpu     iffi 127.0.0.1:26017  lab 127.0.0.1:29443
-  iffi-mac    iffi 127.0.0.1:24802""",
+  lab-gpu     iffi 127.0.0.1:26017 /home/iffi/.ssh/neutrino/lab-gpu_iffi
+  iffi-mac    iffi 127.0.0.1:24802 /home/iffi/.ssh/neutrino/iffi-mac_iffi""",
         "ssh open": """用法：nclient ssh open [<账户>@]<系统> [-- <命令>]
 
 登录一个系统。不写账户就用第一个启用的；写了 -- 就只跑那条命令然后退出。

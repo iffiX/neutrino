@@ -304,6 +304,11 @@ function nowSeconds(): number {
   return Date.now() / 1000;
 }
 
+/** One account's key file, under the sample home `~`. */
+function sshKeyFile(host: string, account: string): string {
+  return `~/.ssh/neutrino/${host}_${account}`;
+}
+
 function hostPort(url: string): string {
   return url.replace(/^[a-z]+:\/\//, "");
 }
@@ -397,7 +402,7 @@ interface DemoSshMachine {
   name: string;
   host: string;
   is_healthy: boolean;
-  accounts: { account: string; local_port: number }[];
+  accounts: { account: string; local_port: number; key_file: string }[];
 }
 
 /** A host outside the hubs, reached through a machine with SSH. */
@@ -418,7 +423,13 @@ const DEMO_SSH_VIA: DemoSshMachine = {
   name: "lab-server",
   host: "lab-server",
   is_healthy: true,
-  accounts: [{ account: DEMO_ACCOUNT, local_port: 52022 }],
+  accounts: [
+    {
+      account: DEMO_ACCOUNT,
+      local_port: 52022,
+      key_file: sshKeyFile("lab-server", DEMO_ACCOUNT),
+    },
+  ],
 };
 const DEMO_JUMP_ACCOUNT = "alice";
 const DEMO_JUMP_DOMAIN = "example.edu";
@@ -1628,15 +1639,17 @@ export class DemoClientCore {
       .filter((app) => app.id.startsWith(SSH_APP_PREFIX))
       .map((app) => {
         const entries = app.entries.filter((entry) => entry.type === "ssh");
+        const host = app.local_name.split(".")[1] ?? app.device_id;
         return {
           hub_id: DEMO_HUB_ID,
           device_id: app.device_id,
           name: app.device_name,
-          host: app.local_name.split(".")[1] ?? app.device_id,
+          host,
           is_healthy: entries.every((entry) => entry.is_healthy !== false),
           accounts: entries.map((entry) => ({
             account: entry.payload.account ?? "",
             local_port: entry.local_port,
+            key_file: sshKeyFile(host, entry.payload.account ?? ""),
           })),
         };
       });

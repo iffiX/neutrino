@@ -41,7 +41,7 @@ The document has these parts:
 | `mounts[]` | the desktop's mount records, one per share mounted or being mounted |
 | `terminals` | `machines[]`, each with its enabled `accounts`, and `sessions[]`, as the hub sends them |
 | `language`, `theme`, `terminal_font_size`, `is_overlay_routes_accepted`, `is_ssh_include_enabled` | the client's own settings, at the top level; `is_overlay_routes_accepted` (true until the person turns it off) on a desktop and on Android ("The subnet routes"), and `is_ssh_include_enabled` on a desktop alone ("SSH for other programs") |
-| `ssh_machines[]`, `ssh_jump_hosts[]` | on a desktop alone ("The SSH page"): one row per machine with an `ssh` entry, `hub_id`, `device_id`, `name`, `host` (without `.nt`), `is_healthy` (false while the hub reports an account's entry unhealthy) and `accounts[]` (`account`, `local_port`, the default first); and one row per jump host, `name`, `host`, `port`, `account`, `key_file`, `via_hub_id` and `via_device_id`, in the order they were added |
+| `ssh_machines[]`, `ssh_jump_hosts[]` | on a desktop alone ("The SSH page"): one row per machine with an `ssh` entry, `hub_id`, `device_id`, `name`, `host` (without `.nt`), `is_healthy` (false while the hub reports an account's entry unhealthy) and `accounts[]` (`account`, `local_port`, `key_file` the full path of the account's key file, the default first); and one row per jump host, `name`, `host`, `port`, `account`, `key_file`, `via_hub_id` and `via_device_id`, in the order they were added |
 | `client_update` | `version` (the newest client when it is newer than this one, else empty), `job` (empty, `checking` or `updating`), `checked_at` (when the last check ended; null before the first) and `last_error`; on a desktop and on Android ("The Settings page") |
 
 `apps[].job`, `services[].job`, `hubs[].jobs` and `client_update.job` are
@@ -1302,7 +1302,9 @@ programs reach the machines** (`ui.settings.ssh_include`) and its hint,
 which act at once with no **Save**, then one row per machine with an `ssh`
 entry, as `nclient ssh list` prints them: its name, `ui.machine_provided_by`,
 and one mono line per account, the default first,
-`<account>@<machine>.nt · 127.0.0.1:<local port>`.
+`<account>@<machine>.nt · 127.0.0.1:<local port> · <key file>`, the key
+file the full path of `~/.ssh/neutrino/<host>_<account>` ("SSH for other
+programs").
 
 **Add** and **Edit** open one dialog, its title `ui.ssh.jump_add_title` or
 `ui.ssh.jump_edit_title` with the jump host's name beside it. Its fields, in
@@ -1329,7 +1331,9 @@ Gateway through an SSH configuration of the client's own, and a program that
 takes only a host and a port, such as FileZilla, WinSCP or Termius, through
 the fixed local address of the account's `ssh` entry, `127.0.0.1:<local
 port>`, which `nclient ssh list` prints and the client forwards while it
-runs ("The local port table"). The SSH server is no app, and no Apps page
+runs ("The local port table"), and the account's key file, whose path
+`nclient ssh list` and the SSH page print beside the address and never its
+content. The SSH server is no app, and no Apps page
 shows it ([protocol.md](protocol.md), "Apps"). A phone has none of this; it
 reaches a shell on its Terminals page.
 
@@ -1373,7 +1377,7 @@ follow the window's pages, with the program itself and `ssh` above them:
 | --- | --- | --- |
 | `gui` | runs the client and its window, or brings a running client's window to the front | 0 |
 | `quit` | stops the running client: closes the window, and ends every forward and mount | 0 |
-| `ssh list` | prints each machine with an `ssh` entry and its accounts, the default first, each account followed by its entry's local address `127.0.0.1:<local port>` | 0 |
+| `ssh list` | prints each machine with an `ssh` entry and its accounts, the default first, each account followed by its entry's local address `127.0.0.1:<local port>` and the full path of its key file | 0 |
 | `ssh open [<account>@]<machine> [-- <command>]` | runs the system's `ssh` with `-F ~/.ssh/neutrino_config` against `<account>@<machine>.nt`, the first account when none is named; with `--` it runs the command alone and exits with its code | `ssh`'s own |
 | `ssh config show` | prints the path and the text of `~/.ssh/neutrino_config` | 0 |
 | `ssh config install`, `ssh config uninstall` | adds or takes out the `Include` line ("SSH for other programs") | 0 |

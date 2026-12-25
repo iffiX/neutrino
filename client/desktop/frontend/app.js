@@ -4222,14 +4222,16 @@ function hubOf(state, hubId) {
 }
 
 // One machine: its name, the hub it is on, and a mono line per account, the
-// default first: the name SSH programs use and the fixed local address.
+// default first: the name SSH programs use, the fixed local address and the
+// key file.
 function sshMachineRow(state, machine) {
   const extras = (machine.accounts || []).map((entry) => {
     const line = document.createElement('div');
     line.className = 'sub';
     const port = typeof entry.local_port === 'number' && entry.local_port > 0
       ? ' · ' + LOOPBACK_SERVER + ':' + entry.local_port : '';
-    line.textContent = entry.account + '@' + machine.host + SSH_HOST_SUFFIX + port;
+    const keyFile = entry.key_file ? ' · ' + entry.key_file : '';
+    line.textContent = entry.account + '@' + machine.host + SSH_HOST_SUFFIX + port + keyFile;
     return line;
   });
   return rowElement({
