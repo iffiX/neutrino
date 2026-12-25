@@ -84,9 +84,9 @@ SOURCE_ARCHIVES = (
         "992a4997e6bb846d11469435d687f99ef812fcde1e0a009bb8e95189ea20331d",  # scan: allow
     ),
     (
-        "cliproxyapi-8.1.5-source.tar.gz",
-        "https://github.com/router-for-me/CLIProxyAPI/archive/refs/tags/v8.1.5.tar.gz",
-        "f3e9eaee86d986a3ac76f4142c335c905cb9fe19a47d798833ec404aa3f2233a",  # scan: allow
+        "cliproxyapi-8.1.37-source.tar.gz",
+        "https://github.com/router-for-me/CLIProxyAPI/archive/refs/tags/v8.1.37.tar.gz",
+        "2bb0a985b932c2065e44d1701aa66e8fadcfcae1292f891896c5ca6b8a8aa257",  # scan: allow
     ),
     (
         "frp-0.71.1-source.tar.gz",

@@ -377,7 +377,7 @@ def test_the_stamp_names_the_cc_switch_headless_archives_the_release_built(
     exec(venv_tree.version_stamp("0.3.1", "x"), namespace)  # noqa: S102
     assert namespace["HUB_BUILT_TOOLS"] == {}
 
-    name = "cc-switch-headless-v4.0.51-1a2b3c4d-linux-amd64.tar.gz"
+    name = "cc-switch-headless-v4.0.61-1a2b3c4d-linux-amd64.tar.gz"
     (tmp_path / name).write_bytes(b"archive")
     monkeypatch.setattr(venv_tree.cc_switch_assets, "CC_SWITCH_RELEASE_DIR", tmp_path)
     namespace = {}
@@ -386,7 +386,7 @@ def test_the_stamp_names_the_cc_switch_headless_archives_the_release_built(
     digest = "sha256:" + hashlib.sha256(b"archive").hexdigest()
     assert namespace["HUB_BUILT_TOOLS"] == {
         venv_tree.HUB_CC_SWITCH_TOOL: {
-            "version": "4.0.51-1a2b3c4d",
+            "version": "4.0.61-1a2b3c4d",
             "digests": {name: digest},
         }
     }

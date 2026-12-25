@@ -1,5 +1,5 @@
-cc-switch-headless, built from the desktop cc-switch 4.0.51 with Neutrino's driver, carried in the Neutrino client packages and attached to both release sites under the terms below.
-Corresponding source: https://github.com/farion1231/cc-switch/tree/v4.0.51, and third_party/cc_switch_headless/ in Neutrino's source archive.
+cc-switch-headless, built from the desktop cc-switch 4.0.61 with Neutrino's driver, carried in the Neutrino client packages and attached to both release sites under the terms below.
+Corresponding source: https://github.com/farion1231/cc-switch/tree/v4.0.61, and third_party/cc_switch_headless/ in Neutrino's source archive.
 
 MIT License
 

@@ -53,7 +53,7 @@ def go_programs(tmp_path, monkeypatch):
 
 
 # The version the stand-in cc-switch-headless archives are built as.
-CC_SWITCH_BUILT_VERSION = "4.0.51-1a2b3c4d"
+CC_SWITCH_BUILT_VERSION = "4.0.61-1a2b3c4d"
 
 
 @pytest.fixture(autouse=True)

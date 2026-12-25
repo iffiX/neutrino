@@ -165,15 +165,15 @@ PACKAGING_TUN2SOCKS_LICENSE = "tun2socks.txt"
 # the interpreter releases name them, and the directory the release's builds
 # write the archives into. The program's name inside each archive, and its
 # licence under licenses/.
-PACKAGING_CC_SWITCH_UPSTREAM_VERSION = "4.0.51"
+PACKAGING_CC_SWITCH_UPSTREAM_VERSION = "4.0.61"
 PACKAGING_CC_SWITCH_UPSTREAM_COMMIT = (
-    "53d25c999f6e29ff34cac52ab5c2668c04a813dc"  # scan: allow
+    "2773c2fee01245384f3eafdd8cf0339f2baf7248"  # scan: allow
 )
 PACKAGING_CC_SWITCH_SOURCE_URL = (
     "https://github.com/farion1231/cc-switch/archive/refs/tags/v{version}.tar.gz"
 )
 PACKAGING_CC_SWITCH_SOURCE_SHA256 = (
-    "53d4fef7e2f1acb7d579c6a73599bdc2ec6c194c96faab02f0704314078833a1"  # scan: allow
+    "32994835567319fd37931f96b39c858144dc54efa75d46ba869b8f92a442c56f"  # scan: allow
 )
 PACKAGING_CC_SWITCH_ASSETS = {
     ("linux", "x86_64"): "linux-amd64.tar.gz",
