@@ -175,7 +175,9 @@ overrides both, which is what makes a second instance testable. Details of the f
 /var/lib/neutrino/
     hub/
         generated/          rendered nftables, dnsmasq, hostapd, wpa_supplicant,
-                            dhcpcd, smb.conf, xray and gateway configs
+                            dhcpcd, smb.conf, xray and gateway configs, and
+                            easytier_console.env, root-only, the EasyTier
+                            console address with its token
         geodata/            geoip.dat and geosite.dat
         cliproxyapi/        the AI gateway's accounts and tokens, and what the
                             hub read from it: its usage, its catalog, and
@@ -497,7 +499,9 @@ that name, and so does an access list that cannot be set.
 Each package, the hub's, the agent's and the client's, removes the earlier
 version inside its own transaction, so that failed install puts the earlier
 version back with its services running. The agent's removal of an earlier
-RustDesk runs after the earlier version's removal in that transaction.
+RustDesk runs after the earlier version's removal in that transaction. It
+runs upstream's own uninstaller, which the transaction does not record, so a
+failed agent install puts the earlier agent back without that RustDesk.
 
 On macOS the postinstall creates `config` and `state` owned by root:wheel
 with mode 0700, and the `chmod 0600` on each secret holds as on Linux. The agent's `state` alone is mode 755, so every account reaches

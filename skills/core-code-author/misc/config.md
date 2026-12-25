@@ -86,7 +86,10 @@ console address from that variable or from `--config-server` and from no
 file of its own. On macOS and Windows no drop-in exists: the supervising
 service reads the same file at each start of EasyTier and adds its variable
 to the process's environment, and `services.json` holds the file's path
-alone. Manual mode deletes the file.
+alone. Manual mode deletes the file. A 0.7.6 drop-in or start line that
+named the token differs from the rendered one, so the first converge after
+the upgrade, the package's `nhub apply` among them, writes it again without
+the token.
 
 The relay's start line is the drop-in
 `/etc/systemd/system/neutrino_hub_relay.service.d/arguments.conf`, mode 0644.
