@@ -55,7 +55,7 @@ class OverlayRoutesTest {
     }
 
     @Test
-    fun aDefaultRouteNeverGoesInAndHoldsNothingBack() {
+    fun aDefaultRouteNeverGoesInAndHoldsNothingBack() { // scan: allow
         val own = OverlayRoutes.ownNetworks("10.0.0.2", 24, "easytier")
         val choice = choose(listOf("0.0.0.0/0", "::/0", "10.0.0.0/24", "172.16.5.0/24"), own)
         assertEquals(listOf("10.0.0.0/24", "172.16.5.0/24"), choice.routes)
@@ -110,7 +110,7 @@ class OverlayRoutesTest {
     }
 
     @Test
-    fun aSubnetRouteHoldingTheEnginesPeerStaysOutAndHoldsNothingBack() {
+    fun aSubnetRouteHoldingTheEnginesPeerStaysOutAndHoldsNothingBack() { // scan: allow
         val own = OverlayRoutes.ownNetworks("10.0.0.2", 24, "easytier")
         val choice = choose(
             listOf("10.0.0.0/24", "192.168.122.0/24", "10.89.0.0/24"),

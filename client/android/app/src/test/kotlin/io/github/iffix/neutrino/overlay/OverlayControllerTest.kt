@@ -72,7 +72,7 @@ class OverlayControllerTest {
         report(OverlayStatus("b1", "netbird", phase, address, code?.let { ChannelResult.refused(it) }))
 
     @Test
-    fun aHubRangeOverlappingThePhonesNetworkIsNotJoined() = runTest {
+    fun aHubRangeOverlappingThePhonesNetworkIsNotJoined() = runTest { // scan: allow
         val controller = controller()
         store.update("b1") { it.copy(overlays = listOf(netbird.copy(hubNetwork = "192.168.0.0/16"), easytier)) }
         controller.connect("b1")
@@ -88,7 +88,7 @@ class OverlayControllerTest {
     }
 
     @Test
-    fun aHubRangeClearOfThePhonesNetworksOrUnknownIsJoined() = runTest {
+    fun aHubRangeClearOfThePhonesNetworksOrUnknownIsJoined() = runTest { // scan: allow
         val controller = controller()
         store.update("b1") { it.copy(overlays = listOf(netbird.copy(hubNetwork = "100.88.0.0/16"), easytier)) }
         controller.connect("b1")
