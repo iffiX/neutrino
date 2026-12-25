@@ -1522,6 +1522,29 @@ def test_a_join_that_never_ends_leaves_the_login_stage_at_the_deadline():
     assert steps == [("join", "easytier"), ("leave", "easytier")]
 
 
+def test_a_join_ending_while_the_line_settles_off_still_stops_its_engine():
+    subject, engines, _hubs, steps = subject_for(
+        {"h1": [EASYTIER]}, start_thread=_thread, timeout_s=0.2
+    )
+    released = threading.Event()
+    engines["easytier"].on_join = released.wait
+    settle = subject._settle_off
+
+    def settle_after_the_join(*args):
+        released.set()
+        _wait_for(lambda: engines["easytier"].is_on)
+        time.sleep(0.05)
+        settle(*args)
+
+    subject._settle_off = settle_after_the_join
+
+    subject.connect("h1")
+    _wait_for(lambda: ("leave", "easytier") in steps)
+
+    assert steps == [("join", "easytier"), ("leave", "easytier")]
+    assert subject.hub_row("h1")["error"]["code"] == "overlay_no_address"
+
+
 def test_a_stop_ends_a_join_that_never_ends_and_leaves_the_network_as_it_is():
     subject, engines, _hubs, steps = subject_for(
         {"h1": [EASYTIER]}, start_thread=_thread, timeout_s=60

@@ -1361,8 +1361,6 @@ class OverlayMemberships:
             raise joined
         if joined:
             self._log_end("login", network, started, joined)
-            if joined == "overlay_no_address":
-                self._settle_off(hub_id, count, {"code": joined, "params": {}})
             return None
         while not cancel.is_set() and not self._stop.is_set():
             try:
@@ -1389,10 +1387,11 @@ class OverlayMemberships:
     ):
         """Run the engine's join on a thread of its own, within the login deadline.
 
-        A join still running at the deadline or a cancel is given up, and
-        the engine is stopped once it ends, unless the client is stopping, a
-        later connect holds the hub's network or another hub's network runs
-        on it.
+        A join still running at the deadline or a cancel is given up: past
+        the deadline the line goes off with ``overlay_no_address`` here. The
+        engine is stopped once the join ends and the line is settled,
+        whichever comes last, unless the client is stopping, a later connect
+        holds the hub's network or another hub's network runs on it.
 
         Returns:
             None once the join ended; the exception it raised; or
@@ -1401,7 +1400,7 @@ class OverlayMemberships:
         """
         finished = threading.Event()
         gate = threading.Lock()
-        outcome: dict = {"error": None, "is_done": False, "is_given_up": False}
+        outcome: dict = {"error": None, "is_done": False, "is_settled": False}
 
         def join() -> None:
             try:
@@ -1424,7 +1423,7 @@ class OverlayMemberships:
                 outcome["error"] = error
             with gate:
                 outcome["is_done"] = True
-                is_late = bool(outcome["is_given_up"]) and not self._stop.is_set()
+                is_late = outcome["is_settled"] and not self._stop.is_set()
             finished.set()
             if is_late:
                 self._leave_late(hub_id, material)
@@ -1438,9 +1437,16 @@ class OverlayMemberships:
             else:
                 continue
             with gate:
-                if not outcome["is_done"]:
-                    outcome["is_given_up"] = reason
-                    return reason
+                if outcome["is_done"]:
+                    break
+            if reason == "overlay_no_address":
+                self._settle_off(hub_id, count, {"code": reason, "params": {}})
+            with gate:
+                outcome["is_settled"] = True
+                is_late = outcome["is_done"] and not self._stop.is_set()
+            if is_late:
+                self._leave_late(hub_id, material)
+            return reason
         return outcome["error"]
 
     def _leave_late(self, hub_id: str, material: dict) -> None:
