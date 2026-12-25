@@ -396,21 +396,35 @@ utun4: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1280
 """
 
 
-def test_ip_json_names_every_network_once():
-    assert base_module.ip_json_networks(IP_JSON) == [
-        "127.0.0.0/8",
-        "192.168.10.0/24",
-        "fe80::/64",
-        "10.144.144.0/24",
+def test_ip_json_names_every_network_once_with_its_interface():
+    assert base_module.ip_json_interfaces(IP_JSON) == [
+        {"network": "127.0.0.0/8", "name": "lo"},
+        {"network": "192.168.10.0/24", "name": "eth0"},
+        {"network": "fe80::/64", "name": "eth0"},
+        {"network": "10.144.144.0/24", "name": "et0"},
     ]
-    assert base_module.ip_json_networks("not json") == []
+    assert base_module.ip_json_interfaces("not json") == []
 
 
-def test_ifconfig_names_every_network_with_its_mask():
-    assert base_module.ifconfig_networks(IFCONFIG) == [
-        "192.168.10.0/24",
-        "100.88.0.0/16",
-        "fe80::/64",
+def test_ifconfig_names_every_network_with_its_mask_and_interface():
+    assert base_module.ifconfig_interfaces(IFCONFIG) == [
+        {"network": "192.168.10.0/24", "name": "en0"},
+        {"network": "100.88.0.0/16", "name": "utun4"},
+        {"network": "fe80::/64", "name": "en0"},
+    ]
+
+
+def test_powershell_names_every_network_with_its_alias():
+    text = (
+        "192.168.10.23/24\tWi-Fi\r\n"
+        "fe80::1%12/64\tEthernet 2\r\n"
+        "127.0.0.1/8\tLoopback Pseudo-Interface 1\r\n"
+    )
+
+    assert base_module.windows_address_interfaces(text) == [
+        {"network": "192.168.10.0/24", "name": "Wi-Fi"},
+        {"network": "fe80::/64", "name": "Ethernet 2"},
+        {"network": "127.0.0.0/8", "name": "Loopback Pseudo-Interface 1"},
     ]
 
 
@@ -451,13 +465,31 @@ def test_netstat_names_each_routes_network_but_the_default():
     }
 
 
-def test_address_lines_drop_the_zone_and_skip_what_is_not_one():
-    assert base_module.address_networks(
-        ["192.168.10.23/24", "fe80::1%12/64", "garbage", ""]
-    ) == ["192.168.10.0/24", "fe80::/64"]
+def test_address_rows_drop_the_zone_and_skip_what_is_not_one():
+    assert base_module.address_interfaces(
+        [
+            ("192.168.10.23/24", "eth0"),
+            ("fe80::1%12/64", "eth0"),
+            ("192.168.10.40/24", "eth1"),
+            ("garbage", "eth2"),
+            ("", ""),
+        ]
+    ) == [
+        {"network": "192.168.10.0/24", "name": "eth0"},
+        {"network": "fe80::/64", "name": "eth0"},
+    ]
+
+
+def test_the_networks_are_those_of_the_interfaces_read():
+    class Reading(ClientPlatform):
+        def local_interfaces(self) -> list:
+            return [{"network": "192.168.10.0/24", "name": "eth0"}]
+
+    assert Reading().local_networks() == ["192.168.10.0/24"]
 
 
 def test_a_platform_that_does_not_say_knows_no_network():
+    assert ClientPlatform().local_interfaces() == []
     assert ClientPlatform().local_networks() == []
     assert ClientPlatform().restore_interface_routes() == []
 

@@ -44,7 +44,7 @@ from neutrino_client.core.easytier_status import (
     VERB_EASYTIER_STATUS,
 )
 from neutrino_client.core.monotonic_wait import MonotonicEvent
-from neutrino_client.core.subnet_routes import is_route_taken
+from neutrino_client.core.subnet_routes import choose_routes, overlapped_networks
 from neutrino_client.exceptions import OverlayControlError, PlatformUnsupportedError
 from neutrino_client.netbird.constants import NETBIRD_PROVIDER
 from neutrino_client.netbird.driver import OverlayNetbirdDriver
@@ -211,7 +211,16 @@ def _accepted() -> bool:
     return True
 
 
-def _no_networks() -> list:
+def _routes_words(choice: dict) -> str:
+    """A route choice in one log line."""
+    if choice["overlaps"]:
+        return "held, " + ", ".join(
+            f"{item['route']} overlaps {item['network']}" for item in choice["overlaps"]
+        )
+    return "accepted " + (", ".join(choice["accepted"]) or "none offered")
+
+
+def _no_interfaces() -> list:
     """No network of this machine is known."""
     return []
 
@@ -245,9 +254,9 @@ def _is_inside(host: str, network: str) -> bool:
 class OverlayEasytierDriver:
     """The client daemon, asked over its socket.
 
-    A manual network's file names the subnet routes it takes, and the daemon
-    restarts the core when it changes. A console's networks take what the
-    console sets.
+    A manual network's file names the subnet routes it takes, all or none,
+    and the daemon restarts the core when it changes. A console's networks
+    take what the console sets.
     """
 
     provider = "easytier"
@@ -304,8 +313,8 @@ class OverlayEasytierDriver:
         """Have the daemon join the network the object names.
 
         A manual network's file names the routes :meth:`apply_routes` would
-        take when the core already runs it, else the routes last given, else
-        none.
+        take when the core already runs it and this machine's networks are
+        read, else the routes last given, else none.
 
         Args:
             material: The hub's overlay object.
@@ -329,23 +338,26 @@ class OverlayEasytierDriver:
             )
             return
         name = material["network_name"]
-        routes = self._taken_routes(name, is_routes_accepted, None)
-        if routes is None:
-            routes = self._applied_routes.get(name, [])
+        routes = []
+        if is_routes_accepted:
+            networks = self._platform.local_networks()
+            choice = self._route_choice(name, networks, material) if networks else None
+            if choice is None:
+                routes = self._applied_routes.get(name, [])
+            else:
+                routes = choice["accepted"]
         self._join_manual(material, hostname, routes)
 
     def apply_routes(
         self, material: dict, *, hostname: str, is_accepted: bool, networks: list
-    ) -> None:
-        """Have a manual network's file name the subnet routes it takes.
+    ) -> "dict | None":
+        """Have a manual network's file name the subnet routes it takes, all or none.
 
         While the switch is on these are the IPv4 routes the other peers
-        offer, but one broader than a /8, a default route among them, and
-        one overlapping one of ``networks``; while it is off, none. The
-        daemon restarts the core
-        when the file changes. A console's network, a manual one whose file
-        already names these routes, and one whose core lists no other peer
-        are left as they are.
+        offer, unless one overlaps one of ``networks``; then none. While it
+        is off, none. The daemon restarts the core when the file changes. A
+        console's network, a manual one whose file already names these
+        routes, and one whose core lists no other peer are left as they are.
 
         Args:
             material: The hub's overlay object.
@@ -353,18 +365,28 @@ class OverlayEasytierDriver:
             is_accepted: The routes switch.
             networks: This machine's networks.
 
+        Returns:
+            ``{"state", "accepted", "overlaps"}`` while the switch is on,
+            each overlap ``{"route", "network"}``; None while it is off, for
+            a console, and while the core lists no other peer.
+
         Raises:
             OverlayControlError: The daemon's refusal, ``bundle_missing`` or
                 ``overlay_daemon_down``.
             PlatformUnsupportedError: Where the client carries no EasyTier.
         """
         if is_console_material(material):
-            return
+            return None
         name = material["network_name"]
-        routes = self._taken_routes(name, is_accepted, networks)
-        if routes is None or self._applied_routes.get(name) == routes:
-            return
-        self._join_manual(material, hostname, routes)
+        choice = None
+        if is_accepted:
+            choice = self._route_choice(name, networks, material)
+        if is_accepted and choice is None:
+            return None
+        routes = choice["accepted"] if choice is not None else []
+        if self._applied_routes.get(name) != routes:
+            self._join_manual(material, hostname, routes)
+        return choice
 
     def leave(self, material: dict) -> None:
         """Have the daemon leave the network the object names.
@@ -414,39 +436,33 @@ class OverlayEasytierDriver:
             )
         _raise_refusal(answer)
 
-    def _taken_routes(
-        self, instance: str, is_accepted: bool, networks: "list | None"
-    ) -> "list | None":
+    def _route_choice(
+        self, instance: str, networks: list, material: dict
+    ) -> "dict | None":
         """The routes a manual network takes; None when its core lists no other peer.
 
-        ``networks`` None reads this machine's networks from the platform.
+        A route inside the network of this node's own address, or inside the
+        hub's network the object names, is no subnet route.
         """
-        if not is_accepted:
-            return []
-        offered = self._offered_routes(instance)
-        if offered is None:
-            return None
-        if networks is None:
-            networks = self._platform.local_networks()
-        return [route for route in offered if is_route_taken(route, networks)]
-
-    def _offered_routes(self, instance: str) -> "list | None":
-        """The IPv4 routes the other peers offer, sorted; None with no other peer."""
         rows = self._table(EASYTIER_TABLE_ROUTE, instance)
         if not isinstance(rows, list):
             return None
         others = [row for row in rows if row.get("path_len", 0) != 0]
         if not others:
             return None
-        routes = set()
+        own = [
+            _network_of(row.get("ipv4")) for row in rows if row.get("path_len", 0) == 0
+        ]
+        own.append(str(material.get("hub_network", "") or ""))
+        offered = set()
         for row in others:
             cidrs = row.get("proxy_cidrs") or []
             if isinstance(cidrs, str):
                 cidrs = cidrs.split(",")
             if isinstance(cidrs, list):
-                routes.update(easytier_route(cidr) for cidr in cidrs)
-        routes.discard("")
-        return sorted(routes)
+                offered.update(easytier_route(cidr) for cidr in cidrs)
+        offered.discard("")
+        return choose_routes(sorted(offered), networks, [text for text in own if text])
 
     def _console_status(self, material: dict, status: dict) -> dict:
         """Where this machine stands on the console the object names."""
@@ -614,8 +630,10 @@ class OverlayMemberships:
 
     The engine of a network that is on takes the subnet routes the switch
     allows, at the connect, at each poll and at once when the switch moves:
-    none while it is off, and while it is on every route but the default
-    route and those overlapping one of this machine's networks.
+    none while it is off or this machine's networks are not read, and while
+    it is on every route unless one overlaps one of this machine's networks,
+    then none. A connect to a network whose range overlaps one of this
+    machine's networks stays off with ``overlay_range_overlap``.
     """
 
     def __init__(
@@ -631,7 +649,7 @@ class OverlayMemberships:
         drivers=None,
         start_thread=None,
         clock=None,
-        local_networks=None,
+        local_interfaces=None,
         ask_key=None,
         is_routes_accepted=None,
         login_timeout_s: float = CLIENT_OVERLAY_LOGIN_TIMEOUT_S,
@@ -660,8 +678,9 @@ class OverlayMemberships:
             start_thread: ``start_thread(target)`` runs a step; None uses a
                 daemon thread. Tests pass one that runs inline.
             clock: Returns the monotonic time; None uses ``time.monotonic``.
-            local_networks: Returns this machine's networks, as
-                ``a.b.c.d/n`` or IPv6 prefixes; None knows none.
+            local_interfaces: Returns this machine's networks, each
+                ``{"network", "name"}``, the network as ``a.b.c.d/n`` or an
+                IPv6 prefix and the name its interface; None knows none.
             ask_key: ``ask_key(hub_id, provider)`` returns a key the hub
                 made for this client to join its network, raising
                 OverlayControlError when the hub refuses or does not answer;
@@ -684,8 +703,8 @@ class OverlayMemberships:
             start_thread if start_thread is not None else _start_daemon_thread
         )
         self._clock = clock if clock is not None else time.monotonic
-        self._local_networks = (
-            local_networks if local_networks is not None else _no_networks
+        self._local_interfaces = (
+            local_interfaces if local_interfaces is not None else _no_interfaces
         )
         self._login_timeout_s = login_timeout_s
         self._poll_s = poll_s
@@ -723,10 +742,15 @@ class OverlayMemberships:
         # Of those, the providers whose network the client's own engine runs
         # though no hub's line claims the engine, by hub id.
         self._own_here: dict = {}
-        # This machine's networks at the last look.
+        # This machine's networks at the last look, each {network, name}, and
+        # their networks alone.
+        self._interfaces: list = []
         self._networks: list = []
         # The last failure to apply the routes switch, by hub id.
         self._routes_errors: dict = {}
+        # The routes each network that is on took while the switch is on, as
+        # its driver chose them, by hub id.
+        self._routes_choices: dict = {}
         self._news = MonotonicEvent()
         self._stop = threading.Event()
         self._thread: "threading.Thread | None" = None
@@ -785,6 +809,46 @@ class OverlayMemberships:
         with self._lock:
             return (self._records.get(hub_id) or {}).get("job", "")
 
+    def routes_view(self) -> "dict | None":
+        """The subnet routes the network that is on takes, as the Network card draws them.
+
+        Returns:
+            None while the switch is off, no network is on, or its routes
+            are not read; else ``{"is_routes_accepted", "state",
+            "accepted", "overlaps"}``, ``state`` being ``accepted`` with
+            every route taken or ``held`` with none, and each overlap
+            ``{"route", "network", "name"}``, ``name`` being the interface
+            holding the network.
+        """
+        if not self._is_routes_accepted():
+            return None
+        with self._lock:
+            choices = [
+                self._routes_choices[hub_id]
+                for hub_id, record in self._records.items()
+                if record["state"] == OVERLAY_STATE_ON
+                and hub_id in self._routes_choices
+            ]
+            names = {}
+            for item in self._interfaces:
+                names.setdefault(item["network"], item.get("name", ""))
+        if not choices:
+            return None
+        choice = choices[0]
+        return {
+            "is_routes_accepted": True,
+            "state": choice["state"],
+            "accepted": list(choice["accepted"]),
+            "overlaps": [
+                {
+                    "route": item["route"],
+                    "network": item["network"],
+                    "name": names.get(item["network"], ""),
+                }
+                for item in choice["overlaps"]
+            ],
+        }
+
     # --- what a press does ---
 
     def connect(self, hub_id: str) -> None:
@@ -792,8 +856,10 @@ class OverlayMemberships:
 
         A press while the network is not off, or on a hub that names no
         network, is dropped and logged. While another hub's network is not
-        off, the line stays off with ``overlay_other_network``, and while
-        the chosen engine already runs here, with ``overlay_running_here``.
+        off, the line stays off with ``overlay_other_network``; while the
+        chosen engine already runs here, with ``overlay_running_here``; and
+        while the network's range overlaps one of this machine's networks,
+        with ``overlay_range_overlap``.
 
         Args:
             hub_id: The hub, by its id.
@@ -802,6 +868,7 @@ class OverlayMemberships:
         with self._lock:
             record = self._records.setdefault(hub_id, _off_record())
             material = self._chosen(hub_id)
+            overlap = self._range_overlap(hub_id, material) if material else None
             is_other_busy = any(
                 other_id != hub_id
                 and (other["state"] != OVERLAY_STATE_OFF or other["job"])
@@ -822,6 +889,10 @@ class OverlayMemberships:
                     "code": "overlay_running_here",
                     "params": {"engine": CLIENT_OVERLAY_TITLES.get(provider, provider)},
                 }
+                pick = (self._choices.get(hub_id) or {}).get("pick", "")
+            elif overlap is not None:
+                is_other_busy = True
+                record["error"] = {"code": "overlay_range_overlap", "params": overlap}
                 pick = (self._choices.get(hub_id) or {}).get("pick", "")
             else:
                 record.update(
@@ -1060,12 +1131,16 @@ class OverlayMemberships:
 
         A read that finds no network failed, and the last networks read stand.
         """
-        networks = list(self._local_networks())
+        interfaces = [
+            dict(item)
+            for item in self._local_interfaces()
+            if isinstance(item, dict) and item.get("network")
+        ]
         with self._lock:
-            if networks:
-                self._networks = networks
-            else:
-                networks = list(self._networks)
+            if interfaces:
+                self._interfaces = interfaces
+                self._networks = [item["network"] for item in interfaces]
+            networks = list(self._networks)
             hubs = [
                 (hub_id, list(materials), list(self._urls.get(hub_id) or []))
                 for hub_id, materials in self._materials.items()
@@ -1114,6 +1189,7 @@ class OverlayMemberships:
         """
         with self._lock:
             record = self._records.pop(hub_id, None)
+            self._routes_choices.pop(hub_id, None)
             self._materials.pop(hub_id, None)
             self._urls.pop(hub_id, None)
             self._choices.pop(hub_id, None)
@@ -1308,6 +1384,7 @@ class OverlayMemberships:
     def _apply_routes(self, hub_id: str, material: dict) -> None:
         """Have the engine of a network that is on take the routes switch.
 
+        The switch reads as off while this machine's networks are not read.
         A failure is logged once, until the switch applies again.
         """
         with self._lock:
@@ -1316,11 +1393,13 @@ class OverlayMemberships:
             self.look_here()
             with self._lock:
                 networks = list(self._networks)
+        is_accepted = self._is_routes_accepted()
+        choice = None
         try:
-            self._drivers[material["provider"]].apply_routes(
+            choice = self._drivers[material["provider"]].apply_routes(
                 material,
                 hostname=self._hostname,
-                is_accepted=self._is_routes_accepted(),
+                is_accepted=is_accepted and bool(networks),
                 networks=networks,
             )
             error = ""
@@ -1329,8 +1408,20 @@ class OverlayMemberships:
         with self._lock:
             is_new = self._routes_errors.get(hub_id, "") != error
             self._routes_errors[hub_id] = error
+            last = self._routes_choices.get(hub_id)
+            if not is_accepted or not networks:
+                self._routes_choices.pop(hub_id, None)
+            elif isinstance(choice, dict):
+                self._routes_choices[hub_id] = choice
+            is_moved = self._routes_choices.get(hub_id) != last
         if is_new and error:
             self._log(f"overlay: {overlay_network(material)}: routes: {error}")
+        if is_moved and isinstance(choice, dict):
+            self._log(
+                f"overlay: {overlay_network(material)}: routes: {_routes_words(choice)}"
+            )
+        if is_moved:
+            self._on_change()
 
     def _ask_overlay_key(self, hub_id: str, provider: str) -> str:
         """A key the hub makes for this client to join its network.
@@ -1411,6 +1502,7 @@ class OverlayMemberships:
             record = self._records.get(hub_id)
             if record is None or record["count"] != count:
                 return
+            self._routes_choices.pop(hub_id, None)
             record.update(
                 state=OVERLAY_STATE_OFF,
                 stage="",
@@ -1456,6 +1548,30 @@ class OverlayMemberships:
             and provider not in self._own_here.get(hub_id, set())
             and not self._is_claimed(provider)
         )
+
+    def _range_overlap(self, hub_id: str, material: dict) -> "dict | None":
+        """The first of this machine's networks a network's range overlaps; the lock is held.
+
+        A network that holds the hub's address here is no overlap: this
+        machine is on that network already.
+
+        Returns:
+            ``{"range", "network", "name"}``; None with no overlap, and for
+            a network that names no ``hub_network``.
+        """
+        hub_network = str(material.get("hub_network", "") or "")
+        if not hub_network or material["provider"] in self._held_here.get(
+            hub_id, set()
+        ):
+            return None
+        for item in self._interfaces:
+            for network in overlapped_networks(hub_network, [item["network"]]):
+                return {
+                    "range": hub_network,
+                    "network": network,
+                    "name": item.get("name", ""),
+                }
+        return None
 
     def _is_claimed(self, provider: str) -> bool:
         """Whether a hub's line runs the engine or was last left on with it; the lock is held."""

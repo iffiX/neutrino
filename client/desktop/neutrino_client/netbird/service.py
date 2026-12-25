@@ -5,7 +5,7 @@ keeps the file ``netbird_in_use``, starts the service and brings the daemon
 up on the management server the hub names; ``netbird_off`` brings it down,
 stops the service and removes the file. ``netbird_status`` reads where it
 stands, and ``netbird_routes`` selects the subnet routes the routes switch
-allows. Every ``netbird`` command runs as root and names the client's own
+allows, all or none. Every ``netbird`` command runs as root and names the client's own
 daemon address, which only root reaches on Linux and macOS.
 
 A setup key reaches ``netbird up`` in a file only root reads, deleted after
@@ -29,7 +29,7 @@ from neutrino_client.constants import (
     CLIENT_OVERLAY_STATUS_TIMEOUT_S,
 )
 from neutrino_client.core import files
-from neutrino_client.core.subnet_routes import is_route_taken
+from neutrino_client.core.subnet_routes import choose_routes, route_text
 from neutrino_client.netbird.constants import (
     CLIENT_NETBIRD_IN_USE_FILE_NAME,
     CLIENT_NETBIRD_INTERFACE_NAMES,
@@ -39,6 +39,7 @@ from neutrino_client.netbird.constants import (
     CLIENT_NETBIRD_WIREGUARD_PORT,
     NETBIRD_DAEMON_DOWN_MARKS,
     NETBIRD_DEFAULT_MANAGEMENT_URL,
+    NETBIRD_NETWORK,
 )
 
 # The schemes a management server's address may use.
@@ -301,23 +302,25 @@ class ClientNetbirdRoot:
         self._platform.switch_netbird_service(False)
         return None
 
-    def routes(self, request: dict) -> "dict | None":
-        """Select the subnet routes the switch allows, and deselect the rest.
+    def routes(self, request: dict) -> dict:
+        """Select the subnet routes the switch allows, all or none.
 
         While the switch is off no route is selected. While it is on every
-        route is selected but one broader than a /8, a default route among
-        them, and one overlapping one of this machine's networks; a route
-        named by domains is selected.
-        Nothing runs while the selection already matches.
+        route is selected, a route named by domains among them, unless one
+        overlaps one of this machine's networks; then none is. An exit
+        route, one broader than a /8 and one inside NetBird's own range are
+        never selected. Nothing runs while the selection already matches.
 
         Args:
             request: ``{is_routes_accepted, local_networks}``: the switch,
                 and this machine's networks.
 
         Returns:
-            None once selected; ``overlay_routes_failed {detail}`` when a
-            command fails, and ``overlay_daemon_down`` when the daemon does
-            not answer.
+            ``{"routes": {"state", "accepted", "overlaps"}}`` once selected,
+            as :func:`neutrino_client.core.subnet_routes.choose_routes`
+            gives them, ``{"routes": None}`` while the switch is off;
+            ``overlay_routes_failed {detail}`` when a command fails, and
+            ``overlay_daemon_down`` when the daemon does not answer.
         """
         is_accepted = request.get("is_routes_accepted") is not False
         networks = request.get("local_networks") or []
@@ -328,14 +331,22 @@ class ClientNetbirdRoot:
             if listed.returncode != 0:
                 return _refusal("overlay_routes_failed", {"detail": _words(listed)})
             routes = parse_networks(listed.stdout)
+            choice = choose_routes(
+                [route["network"] for route in routes if route["network"]],
+                networks,
+                [NETBIRD_NETWORK],
+            )
+            is_taken = is_accepted and not choice["overlaps"]
+            taken = set(choice["accepted"])
             wanted = [
                 route["id"]
                 for route in routes
-                if is_accepted
-                and (not route["network"] or is_route_taken(route["network"], networks))
+                if is_taken
+                and (not route["network"] or route_text(route["network"]) in taken)
             ]
+            answer = {"routes": choice if is_accepted else None}
             if all((route["id"] in wanted) == route["is_selected"] for route in routes):
-                return None
+                return answer
             words = ["select", *wanted] if wanted else ["deselect", "all"]
             result = self._run(["networks", *words], CLIENT_OVERLAY_STATUS_TIMEOUT_S)
         except subprocess.TimeoutExpired:
@@ -343,7 +354,7 @@ class ClientNetbirdRoot:
         if result.returncode != 0:
             return _refusal("overlay_routes_failed", {"detail": _words(result)})
         self._log(f"NetBird routes selected: {len(wanted)} of {len(routes)}")
-        return None
+        return answer
 
     def status(self) -> dict:
         """Where the daemon stands.

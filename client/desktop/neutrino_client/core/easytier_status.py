@@ -10,7 +10,7 @@ client reads:
 
 The answer is ``{"easytier": {"is_read", "is_instance_missing", "rows"}}``.
 A ``node`` row is ``{"instance_name"}``, a ``peer`` row ``{"cost", "ipv4",
-"hostname"}`` and a ``route`` row ``{"path_len", "proxy_cidrs"}``. No row
+"hostname"}`` and a ``route`` row ``{"path_len", "ipv4", "proxy_cidrs"}``. No row
 carries a network's configuration or its secret.
 """
 
@@ -40,7 +40,7 @@ EASYTIER_INSTANCE_PATTERN = re.compile(r"[^\x00-\x20\x7f-][^\x00-\x1f\x7f]{0,127
 # The fields each table's rows keep.
 EASYTIER_ROW_FIELDS = {
     EASYTIER_TABLE_PEER: ("cost", "ipv4", "hostname"),
-    EASYTIER_TABLE_ROUTE: ("path_len", "proxy_cidrs"),
+    EASYTIER_TABLE_ROUTE: ("path_len", "ipv4", "proxy_cidrs"),
 }
 # The most rows an answer carries.
 EASYTIER_ROWS_LIMIT = 1024

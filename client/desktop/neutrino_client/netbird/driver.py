@@ -12,7 +12,7 @@ the request's body. The service runs only while NetBird is in use: a join
 starts it and a leave stops it.
 
 The subnet routes the network offers are NetBird's networks: the client
-daemon selects the ones the routes switch allows and deselects the rest.
+daemon selects every one the routes switch allows or none.
 """
 
 import urllib.parse
@@ -219,13 +219,12 @@ class OverlayNetbirdDriver:
 
     def apply_routes(
         self, material: dict, *, hostname: str, is_accepted: bool, networks: list
-    ) -> None:
-        """Have the client daemon select the routes the switch allows.
+    ) -> "dict | None":
+        """Have the client daemon select the routes the switch allows, all or none.
 
         While the switch is off no route is selected. While it is on every
-        route is selected but one broader than a /8, a default route among
-        them, and one overlapping one of this machine's networks; a route
-        named by domains is selected.
+        route is selected unless one overlaps one of this machine's
+        networks; then none is.
 
         Args:
             material: The hub's overlay object.
@@ -233,20 +232,25 @@ class OverlayNetbirdDriver:
             is_accepted: The routes switch.
             networks: This machine's networks.
 
+        Returns:
+            ``{"state", "accepted", "overlaps"}`` while the switch is on,
+            each overlap ``{"route", "network"}``; None while it is off.
+
         Raises:
             OverlayControlError: ``overlay_routes_failed`` with NetBird's
                 words, ``bundle_missing`` or ``overlay_daemon_down``.
         """
-        _raise_refusal(
-            self._request(
-                {
-                    "verb": "netbird_routes",
-                    "is_routes_accepted": bool(is_accepted),
-                    "local_networks": list(networks),
-                },
-                timeout_s=NETBIRD_ROUTES_REQUEST_S,
-            )
+        answer = self._request(
+            {
+                "verb": "netbird_routes",
+                "is_routes_accepted": bool(is_accepted),
+                "local_networks": list(networks),
+            },
+            timeout_s=NETBIRD_ROUTES_REQUEST_S,
         )
+        _raise_refusal(answer)
+        choice = answer.get("routes")
+        return choice if isinstance(choice, dict) else None
 
     def leave(self, material: dict) -> None:
         """Have the client daemon bring NetBird down and stop its service.

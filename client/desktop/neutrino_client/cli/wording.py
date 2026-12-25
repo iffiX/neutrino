@@ -139,6 +139,9 @@ CLIENT_CODE_WORDS = {
             "{hub} already uses its virtual network at start"
         ),
         "overlay_running_here": "{engine} already runs on this machine",
+        "overlay_range_overlap": (
+            "the virtual network's range {range} overlaps {network} on {name}"
+        ),
         "bench_busy": "the hub is already running a test; try again when it ends",
         "path_last": "at least one path stays on",
         "test_missing": "this hub has no finished test yet",
@@ -377,6 +380,7 @@ CLIENT_CODE_WORDS = {
         "overlay_withdrawn": "中枢不再提供 {network}",
         "overlay_auto_connect_other": "{hub} 已在启动时自动使用它的虚拟网",
         "overlay_running_here": "本机已在运行 {engine}",
+        "overlay_range_overlap": "虚拟网的网段 {range} 和本机 {name} 的 {network} 重叠",
         "bench_busy": "中枢正在跑另一个测试，等它结束再试",
         "path_last": "至少要留一条通路开着",
         "test_missing": "这个中枢还没有做完的测试",

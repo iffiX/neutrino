@@ -59,7 +59,7 @@ from neutrino_client.netbird.constants import (
 from neutrino_client.platforms.base import (
     ClientPlatform,
     ifconfig_broadcast_addresses,
-    ifconfig_networks,
+    ifconfig_interfaces,
     make_private_directory,
     netstat_routes,
     read_share_credentials,
@@ -550,12 +550,12 @@ class DarwinPlatform(ClientPlatform):
         """Standard input in raw mode."""
         return PosixRawTerminal()
 
-    def local_networks(self) -> list:
+    def local_interfaces(self) -> list:
         """The networks this machine holds an address in, as ``ifconfig`` names them.
 
         Returns:
-            Each network as ``a.b.c.d/n`` or an IPv6 prefix; empty when
-            ``ifconfig`` does not answer.
+            ``{"network", "name"}`` for each network once, with its
+            interface; empty when ``ifconfig`` does not answer.
         """
         try:
             result = run_quietly(
@@ -565,7 +565,7 @@ class DarwinPlatform(ClientPlatform):
             )
         except (OSError, subprocess.SubprocessError):
             return []
-        return ifconfig_networks(result.stdout)
+        return ifconfig_interfaces(result.stdout)
 
     def restore_interface_routes(self) -> list:
         """Add back a missing route to each network a broadcast interface sits in.

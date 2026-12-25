@@ -137,70 +137,102 @@ def read_share_credentials(path: str) -> "tuple[str, str]":
     return values["username"], values["password"]
 
 
-def address_networks(lines: list) -> list:
-    """The networks a list of ``address/prefix`` lines names.
+def address_interfaces(rows: list) -> list:
+    """The networks a list of ``(address/prefix, interface)`` rows names.
 
     Args:
-        lines: One ``address/prefix`` each; an IPv6 zone after ``%`` is
-            dropped, and a line that is not one is skipped.
+        rows: One ``(address/prefix, interface)`` each; an IPv6 zone after
+            ``%`` is dropped, and a row whose address is not one is skipped.
 
     Returns:
-        Each line's network as ``a.b.c.d/n`` or an IPv6 prefix, each once.
+        ``{"network", "name"}`` for each network once, ``network`` as
+        ``a.b.c.d/n`` or an IPv6 prefix and ``name`` the first interface
+        holding it.
     """
-    networks = []
-    for line in lines:
-        text = str(line).strip()
-        address, _, prefix = text.partition("/")
+    found = []
+    seen = set()
+    for line, name in rows:
+        address, _, prefix = str(line).strip().partition("/")
         address = address.split("%", 1)[0]
         try:
             network = str(ipaddress.ip_interface(f"{address}/{prefix}").network)
         except ValueError:
             continue
-        if network not in networks:
-            networks.append(network)
-    return networks
+        if network not in seen:
+            seen.add(network)
+            found.append({"network": network, "name": str(name or "")})
+    return found
 
 
-def ip_json_networks(text: str) -> list:
-    """The networks ``ip -j address show`` names.
+def ip_json_interfaces(text: str) -> list:
+    """The networks ``ip -j address show`` names, with their interfaces.
 
     Args:
         text: The command's output.
 
     Returns:
-        Each address's network, each once; empty for output that is not
-        the command's.
+        Each address's network and interface, as :func:`address_interfaces`
+        gives them; empty for output that is not the command's.
     """
     try:
         links = json.loads(text or "[]")
     except ValueError:
         return []
-    lines = []
+    rows = []
     for link in links if isinstance(links, list) else []:
-        for info in link.get("addr_info") or [] if isinstance(link, dict) else []:
+        if not isinstance(link, dict):
+            continue
+        for info in link.get("addr_info") or []:
             if isinstance(info, dict) and info.get("local"):
-                lines.append(f"{info['local']}/{info.get('prefixlen', '')}")
-    return address_networks(lines)
+                line = f"{info['local']}/{info.get('prefixlen', '')}"
+                rows.append((line, link.get("ifname", "")))
+    return address_interfaces(rows)
 
 
-def ifconfig_networks(text: str) -> list:
-    """The networks ``ifconfig`` names, as macOS prints it.
+def ifconfig_interfaces(text: str) -> list:
+    """The networks ``ifconfig`` names, as macOS prints it, with their interfaces.
 
     Args:
         text: The command's output.
 
     Returns:
-        Each ``inet`` and ``inet6`` address's network, each once.
+        Each ``inet`` address's network, then each ``inet6`` one's, with its
+        interface, as :func:`address_interfaces` gives them.
     """
-    lines = []
-    for match in re.finditer(
-        r"inet (\S+)(?: --> \S+)? netmask 0x([0-9a-fA-F]{8})", text or ""
-    ):
-        prefix = bin(int(match.group(2), 16)).count("1")
-        lines.append(f"{match.group(1)}/{prefix}")
-    for match in re.finditer(r"inet6 (\S+) prefixlen (\d+)", text or ""):
-        lines.append(f"{match.group(1)}/{match.group(2)}")
-    return address_networks(lines)
+    inet = []
+    inet6 = []
+    interface = ""
+    for line in (text or "").splitlines():
+        header = re.match(r"^(\S+): flags=", line)
+        if header:
+            interface = header.group(1)
+            continue
+        match = re.match(r"\s+inet (\S+)(?: --> \S+)? netmask 0x([0-9a-fA-F]{8})", line)
+        if match:
+            prefix = bin(int(match.group(2), 16)).count("1")
+            inet.append((f"{match.group(1)}/{prefix}", interface))
+            continue
+        match = re.match(r"\s+inet6 (\S+) prefixlen (\d+)", line)
+        if match:
+            inet6.append((f"{match.group(1)}/{match.group(2)}", interface))
+    return address_interfaces(inet + inet6)
+
+
+def windows_address_interfaces(text: str) -> list:
+    """The networks PowerShell names, one ``address/prefix<TAB>alias`` a line.
+
+    Args:
+        text: The command's output.
+
+    Returns:
+        Each line's network and interface alias, as
+        :func:`address_interfaces` gives them.
+    """
+    rows = []
+    for line in (text or "").splitlines():
+        address, _, name = line.partition("\t")
+        rows.append((address, name.strip()))
+    return address_interfaces(rows)
 
 
 def ifconfig_broadcast_addresses(text: str) -> list:
@@ -622,14 +654,24 @@ class ClientPlatform:
         """
         raise PlatformUnsupportedError("no clipboard is written here")
 
+    def local_interfaces(self) -> list:
+        """The networks this machine holds an address in, with their interfaces.
+
+        Returns:
+            ``{"network", "name"}`` for each network once, ``network`` as
+            ``a.b.c.d/n`` or an IPv6 prefix and ``name`` its interface;
+            empty where the system does not say.
+        """
+        return []
+
     def local_networks(self) -> list:
         """The networks this machine holds an address in.
 
         Returns:
-            Each network as ``a.b.c.d/n`` or an IPv6 prefix; empty where the
-            system does not say.
+            Each network of :meth:`local_interfaces`, as ``a.b.c.d/n`` or an
+            IPv6 prefix.
         """
-        return []
+        return [item["network"] for item in self.local_interfaces()]
 
     def restore_interface_routes(self) -> list:
         """Add back a missing route to each network a broadcast interface sits in.
@@ -793,20 +835,6 @@ class ClientPlatform:
             if result.returncode != 0 and is_on and command is commands[-1]:
                 detail = (result.stderr or result.stdout or "").strip()[-200:]
                 raise OSError(f"{' '.join(command)}: {detail}")
-
-    def keep_tailscale_networks_local(self, networks: list) -> None:
-        """Keep networks of this machine off tailscaled's routes; run as root.
-
-        Where tailscaled's routes do not come ahead of the system's own,
-        nothing is done.
-
-        Args:
-            networks: The networks, as ``a.b.c.d/n`` or IPv6 prefixes; the
-                ones kept before and not named are let go.
-
-        Raises:
-            OSError: When a command cannot run or fails.
-        """
 
     def secure_easytier_state_dir(self, path: str) -> None:
         """Make the daemon's state directory, readable by its owner alone.

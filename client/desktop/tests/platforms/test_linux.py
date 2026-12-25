@@ -29,7 +29,6 @@ from neutrino_client.exceptions import (
     ShareAttachError,
 )
 from neutrino_client.platforms.linux import LinuxPlatform
-from neutrino_client.tailscale.constants import CLIENT_TAILSCALE_LOCAL_RULE_PRIORITY
 from tests.conftest import completed, discard
 
 PwdEntry = collections.namedtuple("PwdEntry", "pw_name pw_uid pw_shell pw_dir")
@@ -850,54 +849,22 @@ def test_netbird_answers_on_the_clients_own_socket_and_starts_on_demand():
     ]
 
 
-def test_the_networks_kept_local_are_rules_to_main_ahead_of_tailscale(monkeypatch):
-    held = json.dumps(
+def test_the_networks_are_read_with_their_interfaces(monkeypatch):
+    listed = json.dumps(
         [
-            {"priority": 0, "src": "all", "table": "local"},
             {
-                "priority": CLIENT_TAILSCALE_LOCAL_RULE_PRIORITY,
-                "src": "all",
-                "dst": "10.0.0.0",
-                "dstlen": 8,
-                "table": "main",
-            },
-            {
-                "priority": CLIENT_TAILSCALE_LOCAL_RULE_PRIORITY,
-                "src": "all",
-                "dst": "192.168.1.0",
-                "dstlen": 24,
-                "table": "main",
-            },
+                "ifname": "wlp2s0",
+                "addr_info": [{"local": "192.168.1.23", "prefixlen": 24}],
+            }
         ]
     )
-    recorder = CommandRecorder([completed(stdout=held), completed(stdout="[]")])
+    recorder = CommandRecorder([completed(stdout=listed)])
     monkeypatch.setattr(linux_module.subprocess, "run", recorder)
 
-    LinuxPlatform().keep_tailscale_networks_local(["192.168.1.0/24", "fd00:1::/64"])
-
-    priority = str(CLIENT_TAILSCALE_LOCAL_RULE_PRIORITY)
-    assert recorder.commands == [
-        ["ip", "-4", "-j", "rule", "show"],
-        ["ip", "-6", "-j", "rule", "show"],
-        ["ip", "rule", "del", "pref", priority, "to", "10.0.0.0/8", "table", "main"],
-        ["ip", "rule", "add", "pref", priority, "to", "fd00:1::/64", "table", "main"],
+    assert LinuxPlatform().local_interfaces() == [
+        {"network": "192.168.1.0/24", "name": "wlp2s0"}
     ]
-
-
-def test_a_rule_ip_refuses_to_add_is_an_os_error(monkeypatch):
-    recorder = CommandRecorder(
-        [
-            completed(stdout="[]"),
-            completed(stdout="[]"),
-            completed(
-                returncode=2, stderr="RTNETLINK answers: Operation not permitted"
-            ),
-        ]
-    )
-    monkeypatch.setattr(linux_module.subprocess, "run", recorder)
-
-    with pytest.raises(OSError):
-        LinuxPlatform().keep_tailscale_networks_local(["192.168.1.0/24"])
+    assert recorder.commands == [["ip", "-j", "address", "show", "up"]]
 
 
 def test_the_netbird_sockets_directory_is_roots_alone(monkeypatch, tmp_path):

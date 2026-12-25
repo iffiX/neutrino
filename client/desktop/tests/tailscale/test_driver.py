@@ -12,6 +12,7 @@ MATERIAL = {
     "tailnet": "tail1234.ts.net",
     "fqdn": "hub.tail1234.ts.net",
     "hub_address": "100.101.102.103",
+    "hub_network": "",
 }
 RUNNING = {
     "backend_state": "Running",
@@ -141,7 +142,6 @@ def test_a_link_key_joins_without_asking_the_hub():
         "tailnet": "tail1234.ts.net",
         "hostname": "laptop",
         "auth_key": "tskey-auth-link",
-        "is_routes_accepted": True,
     }
     assert asked == []
 
@@ -205,63 +205,128 @@ def offering(*routes) -> dict:
     return {**RUNNING, "routes": list(routes)}
 
 
-def test_the_switch_on_keeps_the_networks_a_route_overlaps_local():
-    daemon = FakeDaemon(
-        tailscale_status=[
-            {"tailscale": offering("0.0.0.0/0", "192.168.1.0/24", "10.8.0.0/16")}
-        ]
-    )
-
-    driver_over(daemon).apply_routes(
-        MATERIAL,
-        hostname="laptop",
-        is_accepted=True,
-        networks=["192.168.1.0/24", "172.20.0.0/16", "fe80::/64"],
-    )
-
-    assert daemon.requests[-1] == {
-        "verb": "tailscale_routes",
-        "is_routes_accepted": True,
-        "local_networks": ["192.168.1.0/24"],
-    }
-
-
-def test_the_switch_off_keeps_nothing_local_and_reads_no_status():
-    daemon = FakeDaemon()
-
-    driver_over(daemon).apply_routes(
-        MATERIAL, hostname="laptop", is_accepted=False, networks=["192.168.1.0/24"]
-    )
-
-    assert daemon.requests == [
-        {"verb": "tailscale_routes", "is_routes_accepted": False, "local_networks": []}
+def routes_sent(daemon) -> list:
+    """Every ``tailscale_routes`` request's switch, in order."""
+    return [
+        r["is_routes_accepted"]
+        for r in daemon.requests
+        if r["verb"] == "tailscale_routes"
     ]
 
 
-def test_the_routes_are_asked_again_only_when_they_change():
+def test_no_overlap_accepts_every_route_and_names_them():
+    daemon = FakeDaemon(
+        tailscale_status=[
+            {"tailscale": offering("0.0.0.0/0", "192.168.1.0/24", "10.0.0.0/7")}
+        ]
+    )
+
+    choice = driver_over(daemon).apply_routes(
+        MATERIAL,
+        hostname="laptop",
+        is_accepted=True,
+        networks=["192.168.50.0/24", "11.0.0.0/24", "fe80::/64"],
+    )
+
+    assert choice == {
+        "state": "accepted",
+        "accepted": ["10.0.0.0/7", "192.168.1.0/24"],
+        "overlaps": [],
+    }
+    assert daemon.requests[-1] == {
+        "verb": "tailscale_routes",
+        "is_routes_accepted": True,
+    }
+
+
+def test_one_overlap_accepts_no_route_until_it_ends():
+    daemon = FakeDaemon(
+        tailscale_status=[{"tailscale": offering("10.8.0.0/16", "192.168.1.0/24")}]
+    )
+    driver = driver_over(daemon)
+
+    held = driver.apply_routes(
+        MATERIAL, hostname="laptop", is_accepted=True, networks=["192.168.1.0/24"]
+    )
+    driver.apply_routes(
+        MATERIAL, hostname="laptop", is_accepted=True, networks=["192.168.1.0/24"]
+    )
+    driver.apply_routes(
+        MATERIAL, hostname="laptop", is_accepted=True, networks=["10.4.0.0/24"]
+    )
+
+    assert held["state"] == "held"
+    assert held["overlaps"] == [
+        {"route": "192.168.1.0/24", "network": "192.168.1.0/24"}
+    ]
+    assert routes_sent(daemon) == [False, True]
+
+
+def test_a_route_inside_tailscales_own_range_is_no_overlap():
+    daemon = FakeDaemon(
+        tailscale_status=[{"tailscale": offering("100.101.0.0/16", "10.8.0.0/16")}]
+    )
+
+    choice = driver_over(daemon).apply_routes(
+        MATERIAL, hostname="laptop", is_accepted=True, networks=["100.101.0.0/16"]
+    )
+
+    assert choice["accepted"] == ["10.8.0.0/16"]
+    assert routes_sent(daemon) == [True]
+
+
+def test_the_switch_off_accepts_nothing_and_reads_no_status():
+    daemon = FakeDaemon()
+
+    choice = driver_over(daemon).apply_routes(
+        MATERIAL, hostname="laptop", is_accepted=False, networks=["192.168.1.0/24"]
+    )
+
+    assert choice is None
+    assert daemon.requests == [
+        {"verb": "tailscale_routes", "is_routes_accepted": False}
+    ]
+
+
+def test_no_route_offered_accepts_nothing_yet():
+    """Just after a join the daemon names no peer, and so no route either."""
+    daemon = FakeDaemon(tailscale_status=[{"tailscale": {**RUNNING, "peers": []}}])
+
+    choice = driver_over(daemon).apply_routes(
+        MATERIAL, hostname="laptop", is_accepted=True, networks=["192.168.1.0/24"]
+    )
+
+    assert choice == {"state": "accepted", "accepted": [], "overlaps": []}
+    assert routes_sent(daemon) == [False]
+
+
+def test_a_status_not_read_accepts_nothing():
+    daemon = FakeDaemon(tailscale_status=[{"tailscale": None}])
+
+    choice = driver_over(daemon).apply_routes(
+        MATERIAL, hostname="laptop", is_accepted=True, networks=["192.168.1.0/24"]
+    )
+
+    assert choice is None
+    assert routes_sent(daemon) == [False]
+
+
+def test_a_join_takes_no_route_and_asks_the_routes_again():
     daemon = FakeDaemon(tailscale_status=[{"tailscale": offering("10.8.0.0/16")}])
     driver = driver_over(daemon)
+    networks = ["192.168.1.0/24"]
+    driver.apply_routes(
+        MATERIAL, hostname="laptop", is_accepted=True, networks=networks
+    )
 
-    for networks in (["192.168.1.0/24"], ["192.168.1.0/24"], ["10.8.4.0/24"]):
-        driver.apply_routes(
-            MATERIAL, hostname="laptop", is_accepted=True, networks=networks
-        )
+    driver.join(MATERIAL, "laptop", is_routes_accepted=True)
+    driver.apply_routes(
+        MATERIAL, hostname="laptop", is_accepted=True, networks=networks
+    )
 
-    sent = [r for r in daemon.requests if r["verb"] == "tailscale_routes"]
-    assert [r["local_networks"] for r in sent] == [[], ["10.8.4.0/24"]]
-
-
-def test_a_join_asks_the_routes_again():
-    daemon = FakeDaemon(tailscale_status=[{"tailscale": offering()}])
-    driver = driver_over(daemon)
-    driver.apply_routes(MATERIAL, hostname="laptop", is_accepted=True, networks=[])
-
-    driver.join(MATERIAL, "laptop", is_routes_accepted=False)
-    driver.apply_routes(MATERIAL, hostname="laptop", is_accepted=True, networks=[])
-
-    assert [r["verb"] for r in daemon.requests].count("tailscale_routes") == 2
+    assert routes_sent(daemon) == [True, True]
     (joined,) = [r for r in daemon.requests if r["verb"] == "tailscale_on"]
-    assert joined["is_routes_accepted"] is False
+    assert "is_routes_accepted" not in joined
 
 
 def test_a_refused_routes_request_is_the_refusal():
@@ -275,73 +340,3 @@ def test_a_refused_routes_request_is_the_refusal():
         )
 
     assert raised.value.code == "overlay_routes_failed"
-
-
-@pytest.mark.parametrize("os_name", ["windows", "darwin"])
-def test_off_linux_an_overlap_takes_no_route_until_it_ends(os_name):
-    daemon = FakeDaemon(
-        tailscale_status=[{"tailscale": offering("0.0.0.0/0", "192.168.1.0/24")}]
-    )
-    driver = driver_over(daemon, os_name)
-
-    driver.apply_routes(
-        MATERIAL, hostname="laptop", is_accepted=True, networks=["192.168.1.0/24"]
-    )
-    driver.apply_routes(
-        MATERIAL, hostname="laptop", is_accepted=True, networks=["10.4.0.0/24"]
-    )
-
-    sent = [r for r in daemon.requests if r["verb"] == "tailscale_routes"]
-    assert sent == [
-        {"verb": "tailscale_routes", "is_routes_accepted": False, "local_networks": []},
-        {"verb": "tailscale_routes", "is_routes_accepted": True, "local_networks": []},
-    ]
-
-
-@pytest.mark.parametrize("os_name", ["windows", "darwin"])
-def test_off_linux_no_overlap_takes_the_routes(os_name):
-    daemon = FakeDaemon(tailscale_status=[{"tailscale": offering("10.8.0.0/16")}])
-
-    driver_over(daemon, os_name).apply_routes(
-        MATERIAL, hostname="laptop", is_accepted=True, networks=["192.168.1.0/24"]
-    )
-
-    assert daemon.requests[-1]["is_routes_accepted"] is True
-
-
-@pytest.mark.parametrize("os_name", ["windows", "darwin"])
-def test_off_linux_a_join_takes_no_route_whatever_the_switch(os_name):
-    """The routes come once the overlap check has read the networks."""
-    daemon = FakeDaemon(tailscale_on=[{}])
-
-    driver_over(daemon, os_name).join(MATERIAL, "laptop", is_routes_accepted=True)
-
-    (joined,) = [r for r in daemon.requests if r["verb"] == "tailscale_on"]
-    assert joined["is_routes_accepted"] is False
-
-
-@pytest.mark.parametrize("os_name", ["windows", "darwin"])
-def test_off_linux_networks_not_yet_read_take_no_route(os_name):
-    daemon = FakeDaemon(tailscale_status=[{"tailscale": offering("192.168.1.0/24")}])
-
-    driver_over(daemon, os_name).apply_routes(
-        MATERIAL, hostname="laptop", is_accepted=True, networks=[]
-    )
-
-    assert daemon.requests[-1] == {
-        "verb": "tailscale_routes",
-        "is_routes_accepted": False,
-        "local_networks": [],
-    }
-
-
-@pytest.mark.parametrize("os_name", ["windows", "darwin"])
-def test_off_linux_a_status_with_no_peers_yet_takes_no_route(os_name):
-    """Just after a join the daemon names no peer, and so no route either."""
-    daemon = FakeDaemon(tailscale_status=[{"tailscale": {**RUNNING, "peers": []}}])
-
-    driver_over(daemon, os_name).apply_routes(
-        MATERIAL, hostname="laptop", is_accepted=True, networks=["192.168.1.0/24"]
-    )
-
-    assert daemon.requests[-1]["is_routes_accepted"] is False

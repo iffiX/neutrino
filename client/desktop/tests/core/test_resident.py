@@ -1940,6 +1940,13 @@ class FakeOverlayDriver:
 
     def apply_routes(self, material, *, hostname, is_accepted, networks):
         self.routes.append(is_accepted)
+        if not is_accepted:
+            return None
+        return {
+            "state": "held",
+            "accepted": [],
+            "overlaps": [{"route": "192.168.1.0/24", "network": "192.168.1.0/24"}],
+        }
 
     def leave(self, material):
         self.steps.append(("leave", material["network_name"]))
@@ -2212,15 +2219,27 @@ def test_the_routes_switch_is_kept_and_reaches_the_network_that_is_on(
     overlay_resident,
 ):
     resident, driver = overlay_resident
+    resident._overlay._local_interfaces = lambda: [
+        {"network": "192.168.1.0/24", "name": "wlp2s0"}
+    ]
     assert resident.connect_overlay("h1") == {}
     wait_until(lambda: resident.hubs()[0]["overlay"]["state"] == "on")
-    assert driver.routes == [True]
+    assert driver.routes == [False]
+    assert resident.overlay_routes() is None
 
-    assert resident.apply_settings({"is_overlay_routes_accepted": False}) == {}
+    assert resident.apply_settings({"is_overlay_routes_accepted": True}) == {}
     resident._overlay.watch()
 
-    assert resident.is_overlay_routes_accepted() is False
-    assert driver.routes[-1] is False
+    assert resident.is_overlay_routes_accepted() is True
+    assert driver.routes[-1] is True
+    assert resident.overlay_routes() == {
+        "is_routes_accepted": True,
+        "state": "held",
+        "accepted": [],
+        "overlaps": [
+            {"route": "192.168.1.0/24", "network": "192.168.1.0/24", "name": "wlp2s0"}
+        ],
+    }
 
 
 def test_a_second_connect_while_one_runs_is_dropped_and_never_busy(

@@ -393,7 +393,7 @@ class ClientResident:
             on_route=self._overlay_route,
             keep_choice=self._overlay_keep,
             drivers=overlay_drivers,
-            local_networks=self.platform.local_networks,
+            local_interfaces=self.platform.local_interfaces,
             ask_key=self._overlay_key,
             is_routes_accepted=self._store.is_overlay_routes_accepted,
         )
@@ -957,6 +957,14 @@ class ClientResident:
         """
         self._store.set_theme(theme)
         self.notify()
+
+    def overlay_routes(self) -> "dict | None":
+        """The subnet routes the virtual network that is on takes.
+
+        Returns:
+            What :meth:`OverlayMemberships.routes_view` gives.
+        """
+        return self._overlay.routes_view()
 
     def is_overlay_routes_accepted(self) -> bool:
         """Whether the virtual networks' subnet routes are accepted."""

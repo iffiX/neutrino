@@ -331,7 +331,6 @@ def test_the_status_is_answered_to_anyone(tmp_path):
         ),
         (join_request(routes=["fd00::/64"]), "overlay_request_invalid"),
         (join_request(routes=[7]), "overlay_request_invalid"),
-        (join_request(routes=["10.80.0.0/24"] * 257), "overlay_request_invalid"),
         ({"verb": "leave", "network_name": "a/b"}, "overlay_network_invalid"),
     ],
 )
@@ -413,6 +412,17 @@ def test_a_join_takes_routes_from_a_slash_eight_down(tmp_path):
         'routes = ["10.0.0.0/8", "172.16.0.0/12", "192.168.7.0/24"]'
         in path.read_text().splitlines()
     )
+
+
+def test_a_join_naming_many_routes_writes_them_all(tmp_path):
+    daemon, _supervisor = make_daemon(tmp_path)
+    routes = [f"10.{index // 256}.{index % 256}.0/24" for index in range(1000)]
+
+    answer = ask(daemon, join_request(routes=routes))
+
+    assert "code" not in answer
+    path = tmp_path / "state" / "networks" / "home.toml"
+    assert '"10.3.231.0/24"' in path.read_text()
 
 
 @pytest.mark.parametrize("route", ["10.0.0.0/7", "0.0.0.0/1", HIGH_HALF])
@@ -683,7 +693,6 @@ def test_each_verb_of_an_engine_reaches_its_root_half_and_no_other(tmp_path, nam
     [
         {"local_networks": ["0.0.0.0/0"]},
         {"local_networks": ["::/0"]},
-        {"local_networks": ["192.168.1.0/24"] * 257},
         {"local_networks": ["not a network"]},
         {"local_networks": [7]},
         {"local_networks": "192.168.1.0/24"},
@@ -700,9 +709,9 @@ def test_routes_out_of_bounds_reach_no_engine(tmp_path, name, changes):
     assert recorders[name].steps == []
 
 
-def test_the_most_networks_a_routes_request_may_name_is_accepted(tmp_path):
+def test_a_routes_request_naming_many_networks_is_accepted(tmp_path):
     daemon, _supervisor, recorders = make_full_daemon(tmp_path)
-    networks = [f"10.{index // 256}.{index % 256}.0/24" for index in range(256)]
+    networks = [f"10.{index // 256}.{index % 256}.0/24" for index in range(1000)]
     request = {"verb": "netbird_routes", "local_networks": networks}
 
     assert "code" not in ask(daemon, request)

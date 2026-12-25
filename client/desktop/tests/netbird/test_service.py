@@ -11,10 +11,10 @@ refused and left alone; ``netbird_off`` is ``netbird down``, then the
 service stopped and the file removed, also with the daemon already down; a
 restart starts or stops the service as the file says; a status the CLI
 times out or fails on is not read, and a daemon that does not answer reads
-as None; the routes switch selects every route but one broader than a /8
-and one overlapping this machine's networks, deselects every route while
-off, and
-runs nothing while the selection already matches; every command names the
+as None; the routes switch selects every route but an exit route and one
+broader than a /8 while none overlaps this machine's networks, and none
+while one does or the switch is off, answers the routes chosen, and runs
+nothing while the selection already matches; every command names the
 client's own daemon address.
 """
 
@@ -453,7 +453,25 @@ def test_the_list_names_each_route_and_whether_it_is_selected():
     assert parse_networks("No networks available.\n") == []
 
 
-def test_the_switch_on_selects_all_but_the_default_and_an_overlap(made):
+def test_the_switch_on_selects_every_route_but_the_default(made):
+    root, _platform, netbird, _lines = made
+    netbird.answer("networks", completed(stdout=NETWORKS_LIST), completed())
+
+    answer = root.routes(
+        {"is_routes_accepted": True, "local_networks": ["192.168.50.0/24"]}
+    )
+
+    assert answer == {
+        "routes": {
+            "state": "accepted",
+            "accepted": ["10.8.0.0/16", "192.168.1.0/24"],
+            "overlaps": [],
+        }
+    }
+    assert selections(netbird) == [["select", "lan", "office", "docs"]]
+
+
+def test_one_overlapping_route_deselects_every_route_and_names_it(made):
     root, _platform, netbird, _lines = made
     netbird.answer("networks", completed(stdout=NETWORKS_LIST), completed())
 
@@ -461,8 +479,36 @@ def test_the_switch_on_selects_all_but_the_default_and_an_overlap(made):
         {"is_routes_accepted": True, "local_networks": ["192.168.1.0/24"]}
     )
 
-    assert answer is None
-    assert selections(netbird) == [["select", "office", "docs"]]
+    assert answer == {
+        "routes": {
+            "state": "held",
+            "accepted": [],
+            "overlaps": [{"route": "192.168.1.0/24", "network": "192.168.1.0/24"}],
+        }
+    }
+    assert selections(netbird) == [["deselect", "all"]]
+
+
+def test_a_route_inside_netbirds_own_range_is_never_selected(made):
+    root, _platform, netbird, _lines = made
+    listed = """Available Networks:
+
+  - ID: peer
+    Network: 100.88.0.0/16
+    Status: Not Selected
+
+  - ID: office
+    Network: 10.8.0.0/16
+    Status: Not Selected
+"""
+    netbird.answer("networks", completed(stdout=listed), completed())
+
+    answer = root.routes(
+        {"is_routes_accepted": True, "local_networks": ["100.88.0.0/16"]}
+    )
+
+    assert answer["routes"]["state"] == "accepted"
+    assert selections(netbird) == [["select", "office"]]
 
 
 def test_the_switch_on_selects_no_route_broader_than_a_slash_eight(made):
@@ -496,7 +542,11 @@ def test_the_switch_on_selects_no_route_broader_than_a_slash_eight(made):
 """
     netbird.answer("networks", completed(stdout=listed), completed())
 
-    assert root.routes({"is_routes_accepted": True, "local_networks": []}) is None
+    answer = root.routes(
+        {"is_routes_accepted": True, "local_networks": ["11.0.0.0/24"]}
+    )
+
+    assert answer["routes"]["state"] == "accepted"
     assert selections(netbird) == [["select", "eight", "twelve", "office"]]
 
 
@@ -504,7 +554,9 @@ def test_the_switch_off_deselects_every_route(made):
     root, _platform, netbird, _lines = made
     netbird.answer("networks", completed(stdout=NETWORKS_LIST), completed())
 
-    assert root.routes({"is_routes_accepted": False, "local_networks": []}) is None
+    answer = root.routes({"is_routes_accepted": False, "local_networks": []})
+
+    assert answer == {"routes": None}
     assert selections(netbird) == [["deselect", "all"]]
 
 
@@ -513,7 +565,9 @@ def test_a_selection_already_as_the_switch_says_runs_nothing(made):
     unselected = NETWORKS_LIST.replace("Status: Selected", "Status: Not Selected")
     netbird.answer("networks", completed(stdout=unselected))
 
-    assert root.routes({"is_routes_accepted": False, "local_networks": []}) is None
+    answer = root.routes({"is_routes_accepted": False, "local_networks": []})
+
+    assert answer == {"routes": None}
     assert selections(netbird) == []
 
 

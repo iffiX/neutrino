@@ -314,12 +314,7 @@ impersonation with `GetNamedPipeClientProcessId` on Windows.
 
 The verbs are bounded at the daemon, not at the caller. A subnet route is
 refused when it is not an IPv4 network or is broader than a /8, the default
-route among them, and a list of routes is capped at 256
-([client.md](client.md), "The subnet routes"). The daemon selects no
-NetBird route broader than a /8 either. `0.0.0.0/1` and `128.0.0.0/1` <!-- scan: allow -->
-together would carry every account's IPv4 traffic into the network. The
-limit and the cap bound one route and one list: 256 routes of a /8 each
-still cover every IPv4 address.
+route among them ([client.md](client.md), "The subnet routes").
 The Linux mount names its server as `127.0.0.1` and never takes a host from
 the request, writes the login to a 0600 file of root's own under the
 daemon's run directory and deletes it once `mount.cifs` has ended, builds

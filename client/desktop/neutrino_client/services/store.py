@@ -255,8 +255,7 @@ def _kept(data: dict) -> dict:
         "language": _language(data.get("language")),
         "theme": _theme(data.get("theme")),
         "terminal_font_size": _font_size(data.get("terminal_font_size")),
-        "is_overlay_routes_accepted": data.get("is_overlay_routes_accepted")
-        is not False,
+        "is_overlay_routes_accepted": data.get("is_overlay_routes_accepted") is True,
         "ai": {"tool_configs": _tool_configs(ai.get("tool_configs"))},
         "local_ports": kept_ports,
         "files_addresses": kept_addresses,
@@ -386,7 +385,7 @@ class ClientServiceStore:
         """Whether the virtual networks' subnet routes are accepted.
 
         Returns:
-            True until this person turns it off.
+            False until this person turns it on.
         """
         return self._read()["is_overlay_routes_accepted"]
 

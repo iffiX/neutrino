@@ -86,7 +86,9 @@ def test_a_route_table_keeps_the_path_and_the_offered_networks():
     answer = reader.read({"table": "route", "instance": "home"})
 
     assert cli.runs[0][-3:] == ["-n", "home", "route"]
-    assert rows_of(answer) == [{"path_len": 1, "proxy_cidrs": "10.80.0.0/24"}]
+    assert rows_of(answer) == [
+        {"path_len": 1, "ipv4": "10.144.144.1/24", "proxy_cidrs": "10.80.0.0/24"}
+    ]
 
 
 def test_a_node_table_names_each_instance_and_carries_no_configuration():

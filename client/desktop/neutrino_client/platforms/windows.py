@@ -77,10 +77,10 @@ from neutrino_client.exceptions import (
 )
 from neutrino_client.platforms.base import (
     ClientPlatform,
-    address_networks,
     read_share_credentials,
     run_quietly,
     share_parts,
+    windows_address_interfaces,
 )
 from neutrino_client.platforms.windows_console import WindowsRawConsole
 from neutrino_client.platforms.windows_identity import WindowsIdentityApi
@@ -206,7 +206,7 @@ def files_adapter_command() -> list:
 
 
 def local_networks_command() -> list:
-    """How PowerShell lists this machine's addresses, one ``address/prefix`` a line.
+    """How PowerShell lists this machine's addresses, one ``address/prefix<TAB>alias`` a line.
 
     Returns:
         The argument vector.
@@ -216,7 +216,8 @@ def local_networks_command() -> list:
         "-NoProfile",
         "-NonInteractive",
         "-Command",
-        "Get-NetIPAddress | ForEach-Object { $_.IPAddress + '/' + $_.PrefixLength }",
+        "Get-NetIPAddress | ForEach-Object"
+        " { $_.IPAddress + '/' + $_.PrefixLength + [char]9 + $_.InterfaceAlias }",
     ]
 
 
@@ -668,12 +669,12 @@ class WindowsPlatform(ClientPlatform):
         os.makedirs(path, exist_ok=True)
         self._win32().protect_directory(path, EASYTIER_STATE_SDDL)
 
-    def local_networks(self) -> list:
+    def local_interfaces(self) -> list:
         """The networks this machine holds an address in, as PowerShell names them.
 
         Returns:
-            Each network as ``a.b.c.d/n`` or an IPv6 prefix; empty when
-            PowerShell does not answer.
+            ``{"network", "name"}`` for each network once, with its
+            interface alias; empty when PowerShell does not answer.
         """
         try:
             result = run_quietly(
@@ -681,7 +682,7 @@ class WindowsPlatform(ClientPlatform):
             )
         except (OSError, subprocess.SubprocessError):
             return []
-        return address_networks((result.stdout or "").splitlines())
+        return windows_address_interfaces(result.stdout or "")
 
     def configure_files_adapter(self) -> None:
         """Give the files adapter its address, metric and DNS settings.

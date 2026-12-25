@@ -11,17 +11,16 @@ the hub's link carried; when the daemon holds no node of the tailnet and
 there is no key, or Tailscale refuses a link's key, the hub is asked for a
 new one with ``overlay_key``.
 
-The routes switch reaches tailscaled as ``--accept-routes``; while it is on,
-this machine's networks that a peer's route overlaps stay on this machine's
-own routes. On Windows and macOS a join takes no route, and the routes come
-once no peer's route overlaps a network this machine is known to hold.
+The routes switch reaches tailscaled as ``--accept-routes``, all or none: a
+join takes no route, and the routes come once the peers offer one and none
+overlaps a network this machine holds.
 """
 
 import ipaddress
 
 from neutrino_client.control.daemon_socket import ask_as_holder, is_answer_late
 from neutrino_client.core.easytier_config import safe_hostname
-from neutrino_client.core.subnet_routes import is_default_route, overlapped_networks
+from neutrino_client.core.subnet_routes import choose_routes
 from neutrino_client.exceptions import OverlayControlError
 from neutrino_client.tailscale.constants import (
     CLIENT_TAILSCALE_UP_TIMEOUT_S,
@@ -58,7 +57,7 @@ class OverlayTailscaleDriver:
         """
         self._platform = platform
         self._ask = ask if ask is not None else ask_as_holder
-        # The routes switch and the networks kept local, as last applied.
+        # The tailnet and whether its routes are accepted, as last applied.
         self._applied_routes = None
 
     @staticmethod
@@ -220,8 +219,8 @@ class OverlayTailscaleDriver:
         Args:
             material: The hub's overlay object.
             hostname: What this machine is called on the tailnet.
-            is_routes_accepted: Whether the tailnet's subnet routes are
-                accepted, at the join on Linux alone.
+            is_routes_accepted: Unused; the routes follow at
+                :meth:`apply_routes`.
             ask_key: ``ask_key()`` returns a key the hub made for this
                 client; None asks nobody.
 
@@ -239,8 +238,6 @@ class OverlayTailscaleDriver:
                     "tailnet": self.network(material),
                     "hostname": safe_hostname(hostname),
                     "auth_key": key,
-                    "is_routes_accepted": is_routes_accepted
-                    and self._platform.os_name == "linux",
                 },
                 timeout_s=TAILSCALE_JOIN_REQUEST_S,
             )
@@ -262,14 +259,13 @@ class OverlayTailscaleDriver:
 
     def apply_routes(
         self, material: dict, *, hostname: str, is_accepted: bool, networks: list
-    ) -> None:
-        """Have tailscaled take the tailnet's routes as the switch says.
+    ) -> "dict | None":
+        """Have tailscaled take the tailnet's routes as the switch says, all or none.
 
-        While the switch is on, each of this machine's networks a peer's
-        route overlaps stays on this machine's own routes on Linux; on
-        Windows and macOS any such overlap takes no route at all until it
-        ends, and so do networks or peers not read yet. Nothing is asked while the switch and those networks are as
-        last applied.
+        While the switch is on the routes are accepted when the peers offer
+        one and none overlaps one of this machine's networks; a route
+        broader than a /8 is accepted with the rest and is never an
+        overlap. Nothing is asked while the answer is as last applied.
 
         Args:
             material: The hub's overlay object.
@@ -277,39 +273,38 @@ class OverlayTailscaleDriver:
             is_accepted: The routes switch.
             networks: This machine's networks.
 
+        Returns:
+            ``{"state", "accepted", "overlaps"}`` while the switch is on,
+            each overlap ``{"route", "network"}``; None while it is off and
+            when no status was read.
+
         Raises:
             OverlayControlError: The client daemon's refusal, or
                 ``overlay_daemon_down``.
         """
-        kept = []
-        is_known = bool(networks)
+        choice = None
         if is_accepted:
             found = self._request({"verb": "tailscale_status"}).get("tailscale")
-            routes = found.get("routes") if isinstance(found, dict) else None
-            is_known = is_known and isinstance(found, dict) and bool(found.get("peers"))
-            for route in routes or []:
-                if is_default_route(route):
-                    continue
-                for network in overlapped_networks(route, networks):
-                    if network not in kept:
-                        kept.append(network)
-        if (kept or not is_known) and self._platform.os_name != "linux":
-            is_accepted, kept = False, []
-        wanted = (self.network(material), is_accepted, sorted(kept))
+            if isinstance(found, dict):
+                choice = choose_routes(
+                    found.get("routes") or [],
+                    networks,
+                    [TAILSCALE_NETWORK, TAILSCALE_IPV6_NETWORK],
+                    is_broad_taken=True,
+                )
+        is_taken = choice is not None and bool(choice["accepted"])
+        wanted = (self.network(material), is_taken)
         if wanted == self._applied_routes:
-            return
+            return choice
         answer = self._request(
-            {
-                "verb": "tailscale_routes",
-                "is_routes_accepted": is_accepted,
-                "local_networks": sorted(kept),
-            }
+            {"verb": "tailscale_routes", "is_routes_accepted": is_taken}
         )
         code = answer.get("code")
         if code:
             params = answer.get("params")
             raise OverlayControlError(code, params if isinstance(params, dict) else {})
         self._applied_routes = wanted
+        return choice
 
     def leave(self, material: dict) -> None:
         """Bring the daemon down, keeping its node, and stop its service.

@@ -347,12 +347,13 @@ CLIENT_OVERLAY_JOIN_TIMEOUT_S = 90
 CLIENT_OVERLAY_STATUS_TIMEOUT_S = 10
 # How often each network that is on is asked whether it still stands.
 CLIENT_OVERLAY_POLL_INTERVAL_S = 15
-# The most subnet routes, and the most networks of this machine, a request
-# to the client daemon may name.
-CLIENT_OVERLAY_ROUTES_LIMIT = 256
 # The shortest prefix a subnet route of a virtual network may have. A
 # broader route is never taken, the default route among them.
 CLIENT_OVERLAY_ROUTE_PREFIX_MIN = 8
+# Where a network's subnet routes stand while the switch is on: every route
+# taken, or none while one overlaps a network of this machine.
+CLIENT_OVERLAY_ROUTES_ACCEPTED = "accepted"
+CLIENT_OVERLAY_ROUTES_HELD = "held"
 # One connect, the ``login`` stage: the engine up and an address on the
 # network within its limit, looked at this often.
 CLIENT_OVERLAY_LOGIN_TIMEOUT_S = 90

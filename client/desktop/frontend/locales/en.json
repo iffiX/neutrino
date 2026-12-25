@@ -85,6 +85,7 @@
   "code.overlay_not_authorized": "Joining the virtual network was not authorized on this machine",
   "code.overlay_other_network": "This machine is on another virtual network; leave it first to join {network}",
   "code.overlay_peer_invalid": "The hub named an address this client cannot connect to",
+  "code.overlay_range_overlap": "The virtual network's range {range} overlaps {network} on {name}",
   "code.overlay_request_invalid": "The virtual network service did not understand the request; update the client",
   "code.overlay_restart_failed": "The virtual network service could not be restarted",
   "code.overlay_running_here": "{engine} already runs on this machine",

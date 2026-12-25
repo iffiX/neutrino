@@ -64,9 +64,6 @@ TAILSCALE_LOGS_DIR_VARIABLE = "TS_LOGS_DIR"
 # The file of the daemon's output in the client's log directory, on macOS
 # and Windows.
 CLIENT_TAILSCALE_LOG_NAME = "tailscaled.log"
-# The priority of the Linux rules that keep a network of this machine on the
-# main table, ahead of tailscaled's rule for its table 52 at 5270.
-CLIENT_TAILSCALE_LOCAL_RULE_PRIORITY = 5260
 # The file the client daemon keeps while Tailscale is in use; its
 # Tailscale service runs while the file is there and is stopped otherwise.
 CLIENT_TAILSCALE_IN_USE_FILE_NAME = "tailscale_in_use"

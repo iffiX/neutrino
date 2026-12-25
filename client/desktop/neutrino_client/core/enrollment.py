@@ -120,17 +120,35 @@ KEY_BYTES = 32
 # EasyTier, by mode. An EasyTier object that names no mode is a manual one,
 # as a hub before the console mode sends it.
 OVERLAY_FIELDS = {
-    ("netbird", ""): ("setup_key", "management_url", "fqdn", "hub_address"),
-    ("easytier", "manual"): ("network_name", "network_secret", "peer", "hub_address"),
-    ("easytier", "console"): ("config_server", "hub_address"),
-    ("tailscale", ""): ("tailnet", "fqdn", "hub_address", "auth_key"),
+    ("netbird", ""): (
+        "setup_key",
+        "management_url",
+        "fqdn",
+        "hub_address",
+        "hub_network",
+    ),
+    ("easytier", "manual"): (
+        "network_name",
+        "network_secret",
+        "peer",
+        "hub_address",
+        "hub_network",
+    ),
+    ("easytier", "console"): ("config_server", "hub_address", "hub_network"),
+    ("tailscale", ""): ("tailnet", "fqdn", "hub_address", "hub_network", "auth_key"),
 }
 OVERLAY_DEFAULT_MODES = {"netbird": "", "easytier": "manual", "tailscale": ""}
 # The fields that may be empty: a NetBird management URL left empty is
 # NetBird's own cloud, a hub whose daemon reports no name has no fqdn, and a
-# hub that does not know its own virtual address names none, and a Tailscale
-# key comes in a link alone.
-OVERLAY_OPTIONAL_FIELDS = ("management_url", "fqdn", "hub_address", "auth_key")
+# hub that does not know its own virtual address names none, nor its
+# network, and a Tailscale key comes in a link alone.
+OVERLAY_OPTIONAL_FIELDS = (
+    "management_url",
+    "fqdn",
+    "hub_address",
+    "hub_network",
+    "auth_key",
+)
 
 
 def parse_link(link: str) -> "tuple[list, str, str, list]":

@@ -1,9 +1,11 @@
 """Which subnet routes of a virtual network this machine takes.
 
-Pinned here: a route broader than a /8 is never taken, a default route
-among them, and a /8 is; a route overlapping one of this
-machine's networks of its own family is not taken, whichever holds the
-other; text that is not a network is not a route.
+Pinned here: the routes are taken all or none, none while one overlaps one
+of this machine's networks of its own family, whichever holds the other; a
+default route is never taken and is no overlap; a route broader than a /8
+is no overlap and is taken only where the engine takes every route as one;
+a route inside the network's own range is no subnet route; text that is not
+a network is not a route.
 """
 
 import pytest
@@ -11,39 +13,114 @@ import pytest
 from neutrino_client.core.subnet_routes import (
     is_broad_route,
     is_default_route,
+    choose_routes,
+    is_network_list,
     is_route,
-    is_route_taken,
     overlapped_networks,
+    route_text,
 )
 
 NETWORKS = ["192.168.1.0/24", "100.71.3.0/16", "fd00:1::/64", "127.0.0.0/8"]
 
 
 @pytest.mark.parametrize(
-    "route, is_taken",
+    "route",
     [
-        ("10.8.0.0/16", True),
-        ("192.168.2.0/24", True),
-        ("0.0.0.0/0", False),
-        ("::/0", False),
-        ("0.0.0.0/1", False),
-        ("128.0.0.0/1", False),  # scan: allow
-        ("10.0.0.0/7", False),
-        ("8000::/1", False),
-        ("2000::/7", False),
-        ("10.0.0.0/8", True),
-        ("172.16.0.0/12", True),
-        ("2400::/8", True),
-        ("192.168.1.0/24", False),
-        ("192.168.0.0/16", False),
-        ("192.168.1.128/25", False),
-        ("fd00:1::/48", False),
-        ("fd00:2::/64", True),
-        ("not a route", False),
+        "10.8.0.0/16",
+        "192.168.2.0/24",
+        "10.0.0.0/8",
+        "172.16.0.0/12",
+        "2400::/8",
+        "fd00:2::/64",
     ],
 )
-def test_a_route_is_taken_unless_default_or_overlapping(route, is_taken):
-    assert is_route_taken(route, NETWORKS) is is_taken
+def test_a_route_overlapping_nothing_is_taken_with_the_rest(route):
+    choice = choose_routes([route, "10.90.0.0/24"], NETWORKS, [])
+
+    assert choice["state"] == "accepted"
+    assert route_text(route) in choice["accepted"]
+    assert "10.90.0.0/24" in choice["accepted"]
+
+
+@pytest.mark.parametrize(
+    "route", ["192.168.1.0/24", "192.168.0.0/16", "192.168.1.128/25", "fd00:1::/48"]
+)
+def test_one_overlapping_route_holds_every_route_back(route):
+    choice = choose_routes([route, "10.90.0.0/24"], NETWORKS, [])
+
+    assert choice["state"] == "held"
+    assert choice["accepted"] == []
+    assert [item["route"] for item in choice["overlaps"]] == [route_text(route)]
+
+
+@pytest.mark.parametrize(
+    "route",
+    [
+        "0.0.0.0/0",
+        "::/0",
+        "0.0.0.0/1",
+        "128.0.0.0/1",  # scan: allow
+        "10.0.0.0/7",
+        "8000::/1",
+        "2000::/7",
+        "not a route",
+    ],
+)
+def test_a_default_or_broad_route_is_never_taken_and_no_overlap(route):
+    choice = choose_routes([route, "10.90.0.0/24"], NETWORKS, [])
+
+    assert choice == {"state": "accepted", "accepted": ["10.90.0.0/24"], "overlaps": []}
+
+
+def test_a_broad_route_is_taken_where_every_route_is_taken_as_one():
+    choice = choose_routes(
+        ["0.0.0.0/0", "10.0.0.0/7", "10.90.0.0/24"],
+        ["11.0.0.0/24"],
+        [],
+        is_broad_taken=True,
+    )
+
+    assert choice["accepted"] == ["10.0.0.0/7", "10.90.0.0/24"]
+
+
+def test_a_route_inside_the_networks_own_range_is_no_subnet_route():
+    choice = choose_routes(
+        ["10.144.144.0/24", "10.144.144.9/32", "10.80.0.0/24"],
+        ["10.144.144.0/24"],
+        ["10.144.144.0/24"],
+    )
+
+    assert choice == {"state": "accepted", "accepted": ["10.80.0.0/24"], "overlaps": []}
+
+
+def test_each_overlap_names_the_route_and_the_network_it_overlaps():
+    choice = choose_routes(
+        ["192.168.0.0/16", "fd00::/16", "10.90.0.0/24"],
+        ["192.168.1.0/24", "192.168.2.0/24", "fd00:1::/64"],
+        [],
+    )
+
+    assert choice["overlaps"] == [
+        {"route": "192.168.0.0/16", "network": "192.168.1.0/24"},
+        {"route": "192.168.0.0/16", "network": "192.168.2.0/24"},
+        {"route": "fd00::/16", "network": "fd00:1::/64"},
+    ]
+
+
+def test_the_routes_taken_are_sorted_once_each():
+    choice = choose_routes(
+        ["fd00:2::/64", "10.90.0.0/24", "10.8.0.0/16", "10.90.0.1/24"], [], []
+    )
+
+    assert choice["accepted"] == ["10.8.0.0/16", "10.90.0.0/24", "fd00:2::/64"]
+
+
+def test_a_request_may_name_any_number_of_networks_but_no_default_route():
+    many = [f"10.{index // 256}.{index % 256}.0/24" for index in range(1000)]
+
+    assert is_network_list(many)
+    assert not is_network_list(["0.0.0.0/0"])
+    assert not is_network_list("10.0.0.0/8")
 
 
 def test_the_overlapped_networks_are_those_of_the_routes_family():

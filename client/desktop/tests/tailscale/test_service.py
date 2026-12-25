@@ -26,9 +26,6 @@ class FakePlatform:
     def switch_tailscale_service(self, is_on: bool) -> None:
         self.switches.append(is_on)
 
-    def keep_tailscale_networks_local(self, networks: list) -> None:
-        self.__dict__.setdefault("kept", []).append(list(networks))
-
     def tailscale_child_command(self):
         return (["tailscaled", "--socket=pipe"], {"TS_LOGS_DIR": "state"})
 
@@ -116,7 +113,7 @@ def test_a_key_reaches_up_in_a_file_deleted_after_it(tmp_path):
     assert not os.path.exists(tmp_path / "tailscale_join_key")
     assert "--netfilter-mode=off" in words
     assert "--accept-dns=false" in words
-    assert "--accept-routes=true" in words
+    assert "--accept-routes=false" in words
     assert "--hostname=laptop" in words
 
 
@@ -163,7 +160,6 @@ def test_off_brings_it_down_and_stops_the_service(tmp_path):
 
     assert cli.ran[-1][0] == ["down"]
     assert platform.switches == [True, False]
-    assert platform.kept == [[]]
     assert not root.is_in_use
 
 
@@ -243,45 +239,22 @@ def test_the_start_wait_counts_the_time_each_status_takes(tmp_path, monkeypatch)
     assert len(asked) <= 4
 
 
-def test_up_refuses_the_routes_while_the_switch_is_off(tmp_path):
+def test_accepting_sets_the_routes_on(tmp_path):
     cli = FakeCli(STATUS_RUNNING)
     root, _ = root_over(tmp_path, cli)
 
-    assert root.on(request(is_routes_accepted=False)) is None
+    assert root.routes({"is_routes_accepted": True}) is None
 
-    words, _key = cli.ran[-1]
-    assert "--accept-routes=false" in words
-
-
-def test_accepting_keeps_the_networks_local_before_the_routes_come(tmp_path):
-    cli = FakeCli(STATUS_RUNNING)
-    root, platform = root_over(tmp_path, cli)
-
-    assert (
-        root.routes(
-            {
-                "is_routes_accepted": True,
-                "local_networks": ["192.168.1.0/24", "not a network"],
-            }
-        )
-        is None
-    )
-
-    assert platform.kept == [["192.168.1.0/24"]]
     assert cli.ran[-1][0] == ["set", "--accept-routes=true"]
 
 
-def test_refusing_lets_every_network_go_after_the_routes_went(tmp_path):
+def test_refusing_sets_the_routes_off(tmp_path):
     cli = FakeCli(STATUS_RUNNING)
-    root, platform = root_over(tmp_path, cli)
+    root, _ = root_over(tmp_path, cli)
 
-    assert (
-        root.routes({"is_routes_accepted": False, "local_networks": ["10.0.0.0/8"]})
-        is None
-    )
+    assert root.routes({"is_routes_accepted": False}) is None
 
     assert cli.ran[-1][0] == ["set", "--accept-routes=false"]
-    assert platform.kept == [[]]
 
 
 def test_a_set_tailscale_refuses_is_routes_failed(tmp_path):

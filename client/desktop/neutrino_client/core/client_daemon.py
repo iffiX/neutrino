@@ -21,10 +21,9 @@ One request is one JSON object with a ``verb``:
     {"verb": "netbird_off"}
     {"verb": "netbird_routes", "is_routes_accepted", "local_networks"}
     {"verb": "netbird_status"}
-    {"verb": "tailscale_on", "tailnet", "hostname", "auth_key",
-     "is_routes_accepted"}
+    {"verb": "tailscale_on", "tailnet", "hostname", "auth_key"}
     {"verb": "tailscale_off"}
-    {"verb": "tailscale_routes", "is_routes_accepted", "local_networks"}
+    {"verb": "tailscale_routes", "is_routes_accepted"}
     {"verb": "tailscale_status"}
     {"verb": "mount", "share", "port", "location", "user", "password"}
     {"verb": "unmount", "location"}
@@ -43,7 +42,8 @@ the core.
 A request that changes a network is answered with the status,
 ``{"networks", "console", "is_running", "is_netbird_on"}``, ``console``
 being ``{"digest", "is_secure_mode"}`` or None; a ``*_status`` with what it
-read; ``mount`` and ``unmount`` with ``{"is_mounted"}``; ``files_up`` and
+read; ``netbird_routes`` with ``{"routes"}``, the routes chosen or None;
+``mount`` and ``unmount`` with ``{"is_mounted"}``; ``files_up`` and
 ``files_down`` with ``{"is_up", "port"}``. A refusal is ``{"code",
 "params"}``. No answer carries a secret, a key or a console's address.
 """
@@ -62,7 +62,6 @@ from neutrino_client.constants import (
     CLIENT_EASYTIER_CONSOLE_FILE_NAME,
     CLIENT_EASYTIER_NETWORKS_DIR_NAME,
     CLIENT_EASYTIER_RPC_PORTAL,
-    CLIENT_OVERLAY_ROUTES_LIMIT,
 )
 from neutrino_client.core import files
 from neutrino_client.exceptions import PlatformUnsupportedError
@@ -136,12 +135,10 @@ def _is_route_list(routes) -> bool:
 
     A route that is not an IPv4 network, and one whose prefix is shorter
     than ``CLIENT_OVERLAY_ROUTE_PREFIX_MIN``, a default route among them,
-    are refused, and so is a list longer than ``CLIENT_OVERLAY_ROUTES_LIMIT``.
+    are refused.
     """
-    return (
-        isinstance(routes, list)
-        and len(routes) <= CLIENT_OVERLAY_ROUTES_LIMIT
-        and all(isinstance(route, str) and easytier_route(route) for route in routes)
+    return isinstance(routes, list) and all(
+        isinstance(route, str) and easytier_route(route) for route in routes
     )
 
 
@@ -149,9 +146,7 @@ def _is_routes_request(request: dict) -> bool:
     """Whether a ``*_routes`` request names a switch and a list of this machine's networks."""
     return isinstance(
         request.get("is_routes_accepted", True), bool
-    ) and is_network_list(
-        request.get("local_networks", []), CLIENT_OVERLAY_ROUTES_LIMIT
-    )
+    ) and is_network_list(request.get("local_networks", []))
 
 
 def _text(request: dict, key: str) -> "str | None":
@@ -464,8 +459,8 @@ class ClientDaemon:
             request: The request.
 
         Returns:
-            What ``status`` read, the daemon's status after another step, or
-            the refusal.
+            What ``status`` read, what a step answered, the daemon's status
+            after a step that answered nothing, or the refusal.
         """
         if engine is None:
             return _refusal("bundle_missing", {"binary": name})
@@ -477,15 +472,15 @@ class ClientDaemon:
             try:
                 if step == "status":
                     return engine.status()
-                refusal = steps[step](request)
+                answer = steps[step](request)
             except (OSError, PlatformUnsupportedError) as error:
                 self._log(f"{verb}: {error}")
                 return _refusal(
                     "overlay_restart_failed",
                     {"detail": str(error)[:DETAIL_LIMIT_CHARS]},
                 )
-        if refusal is not None:
-            return refusal
+        if answer is not None:
+            return answer
         return self.status()
 
     def _answer_mount(self, verb: str, request: dict, holder: dict) -> dict:

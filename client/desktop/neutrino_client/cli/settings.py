@@ -1,8 +1,8 @@
 """``nclient settings``: the client's own settings, as the Settings page holds them.
 
 Each setting is one control of the page: ``language``, ``theme``,
-``overlay_routes``, the switch **Accept subnet routes from virtual
-networks**, and ``ssh_include``, the switch **SSH programs reach the
+``overlay_routes``, the switch **Try to accept this network's routes**,
+and ``ssh_include``, the switch **SSH programs reach the
 machines**. ``show`` prints each with its value and the values it takes;
 ``set`` changes one.
 """

@@ -613,6 +613,7 @@ NETBIRD = {
     "management_url": "",
     "fqdn": "hub.netbird.cloud",
     "hub_address": "100.88.92.30",
+    "hub_network": "",
 }
 EASYTIER = {
     "provider": "easytier",
@@ -621,6 +622,7 @@ EASYTIER = {
     "network_secret": "s3cret",  # scan: allow
     "peer": "tcp://203.0.113.7:11010",
     "hub_address": "10.144.144.1",
+    "hub_network": "",
 }
 CONSOLE = {
     "provider": "easytier",
@@ -628,6 +630,7 @@ CONSOLE = {
     "is_secure_mode": True,
     "config_server": "tcp://et-web.console.easytier.net:22020/etk_x",  # scan: allow
     "hub_address": "",
+    "hub_network": "",
 }
 
 
@@ -664,6 +667,14 @@ def test_an_overlay_keeps_only_its_providers_fields():
     raw = dict(EASYTIER, peer=" tcp://203.0.113.7:11010/ ", extra="x", fqdn="y")
 
     assert enrollment.clean_overlay(raw) == EASYTIER
+
+
+def test_an_overlay_keeps_the_hubs_network_and_reads_none_as_empty():
+    raw = dict(NETBIRD, hub_network=" 100.88.0.0/16 ")
+    older = {key: value for key, value in EASYTIER.items() if key != "hub_network"}
+
+    assert enrollment.clean_overlay(raw)["hub_network"] == "100.88.0.0/16"
+    assert enrollment.clean_overlay(older)["hub_network"] == ""
 
 
 def test_an_easytier_object_with_no_mode_reads_as_a_manual_one():

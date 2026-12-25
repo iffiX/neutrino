@@ -560,16 +560,33 @@ def test_saving_the_settings_keeps_them_and_answers_the_new_state():
     assert state["is_ssh_include_enabled"] is True
 
 
-def test_the_state_holds_the_routes_switch_on_until_turned_off():
+def test_the_state_holds_the_routes_switch_off_until_turned_on():
     resident = FakeResident()
-    assert routes.state_payload(resident)["is_overlay_routes_accepted"] is True
+    assert routes.state_payload(resident)["is_overlay_routes_accepted"] is False
 
     status, state = routes.dispatch(
-        "POST", "/api/settings/set", {"is_overlay_routes_accepted": False}, resident
+        "POST", "/api/settings/set", {"is_overlay_routes_accepted": True}, resident
     )
 
     assert status == 200
-    assert state["is_overlay_routes_accepted"] is False
+    assert state["is_overlay_routes_accepted"] is True
+
+
+def test_the_state_carries_the_routes_the_network_takes():
+    resident = FakeResident()
+    assert routes.state_payload(resident)["overlay_routes"] is None
+    resident.routes_view = {
+        "is_routes_accepted": True,
+        "state": "held",
+        "accepted": [],
+        "overlaps": [
+            {"route": "192.168.1.0/24", "network": "192.168.1.0/24", "name": "wlp2s0"}
+        ],
+    }
+
+    state = routes.state_payload(resident)
+
+    assert state["overlay_routes"]["overlaps"][0]["name"] == "wlp2s0"
 
 
 def test_the_jump_host_routes_reach_the_resident_and_answer_the_state():

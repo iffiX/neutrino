@@ -255,7 +255,7 @@ def test_a_network_stays_on_over_a_daemon_that_started_again(tmp_path):
         start_thread=run_inline,
         login_timeout_s=0.05,
         poll_s=0.01,
-        local_networks=lambda: [],
+        local_interfaces=lambda: [],
     )
     subject.connect("h1")
     assert subject.hub_row("h1")["state"] == "on"
@@ -309,7 +309,7 @@ def test_a_network_the_daemon_kept_reads_on_when_the_client_starts_again(tmp_pat
         start_thread=run_inline,
         login_timeout_s=0.05,
         poll_s=0.01,
-        local_networks=discard_networks,
+        local_interfaces=lambda: interfaces_of(["192.168.1.0/24"]),
     )
 
     subject.resume()
@@ -328,10 +328,6 @@ def test_a_network_the_daemon_kept_reads_on_when_the_client_starts_again(tmp_pat
     assert subject.hub_row("h1")["state"] == "off"
     assert socket.verbs[-1] == "leave"
     assert socket.daemon.networks() == []
-
-
-def discard_networks() -> list:
-    return []
 
 
 def test_the_hubs_address_is_its_own_then_a_url_inside_the_network():
@@ -693,6 +689,7 @@ class FakeDriver:
         self.peers = []
         self.routes = []
         self.routes_refusal = ""
+        self.choice = None
 
     def status(self, material):
         if self.on_status is not None:
@@ -724,6 +721,7 @@ class FakeDriver:
         self.routes.append((is_accepted, list(networks)))
         if self.routes_refusal:
             raise OverlayControlError(self.routes_refusal)
+        return dict(self.choice) if is_accepted and self.choice else None
 
     def leave(self, material):
         self.steps.append(("leave", self.provider))
@@ -793,6 +791,11 @@ def run_inline(target) -> None:
     target()
 
 
+def interfaces_of(networks) -> list:
+    """This machine's networks as the platform reads them, each on ``lan0``."""
+    return [{"network": network, "name": "lan0"} for network in networks]
+
+
 def subject_for(
     rows,
     *,
@@ -823,7 +826,9 @@ def subject_for(
         clock=clock,
         login_timeout_s=timeout_s if login_s is None else login_s,
         poll_s=poll_s,
-        local_networks=(lambda: list(networks)) if networks is not None else None,
+        local_interfaces=(
+            (lambda: interfaces_of(networks)) if networks is not None else None
+        ),
         is_routes_accepted=(
             (lambda: routes_accepted[0]) if routes_accepted is not None else None
         ),
@@ -1708,6 +1713,9 @@ def routes_line(tmp_path):
     return [line for line in path.read_text().splitlines() if line.startswith("routes")]
 
 
+LAN = ["192.168.50.0/24"]
+
+
 def test_a_manual_network_takes_no_offered_route_broader_than_a_slash_eight(
     tmp_path,
 ):
@@ -1726,7 +1734,7 @@ def test_a_manual_network_takes_no_offered_route_broader_than_a_slash_eight(
         ),
     )
 
-    easytier.apply_routes(EASYTIER, hostname="box", is_accepted=True, networks=[])
+    easytier.apply_routes(EASYTIER, hostname="box", is_accepted=True, networks=LAN)
 
     assert routes_line(tmp_path) == [
         'routes = ["10.0.0.0/8", "172.16.0.0/12", "192.168.7.0/24"]'
@@ -1735,9 +1743,7 @@ def test_a_manual_network_takes_no_offered_route_broader_than_a_slash_eight(
     assert joins[-1]["routes"] == ["10.0.0.0/8", "172.16.0.0/12", "192.168.7.0/24"]
 
 
-def test_a_manual_network_takes_the_offered_routes_but_the_overlapping_ones(
-    tmp_path,
-):
+def test_a_manual_network_takes_every_offered_route_while_none_overlaps(tmp_path):
     easytier, platform = drivers(tmp_path)
     easytier.join(EASYTIER, "box")
     platform.answer(
@@ -1749,39 +1755,90 @@ def test_a_manual_network_takes_the_offered_routes_but_the_overlapping_ones(
     )
     applies = platform.socket.supervisor.applies
 
-    easytier.apply_routes(
-        EASYTIER, hostname="box", is_accepted=True, networks=["192.168.1.0/24"]
+    choice = easytier.apply_routes(
+        EASYTIER, hostname="box", is_accepted=True, networks=LAN
     )
 
-    assert routes_line(tmp_path) == ['routes = ["10.0.0.0/8", "10.80.0.0/24"]']
+    assert choice == {
+        "state": "accepted",
+        "accepted": ["10.0.0.0/8", "10.80.0.0/24", "192.168.1.0/24"],
+        "overlaps": [],
+    }
+    assert routes_line(tmp_path) == [
+        'routes = ["10.0.0.0/8", "10.80.0.0/24", "192.168.1.0/24"]'
+    ]
     assert platform.socket.supervisor.applies == applies + 1
     assert platform.runs[-1] == (
         "easytier-cli",
         ["-p", CLIENT_EASYTIER_RPC_PORTAL, "-o", "json", "-n", "home", "route"],
     )
 
-    easytier.apply_routes(
-        EASYTIER, hostname="box", is_accepted=True, networks=["10.80.0.0/24"]
+
+def test_one_overlapping_route_empties_the_list_until_it_is_gone(tmp_path):
+    easytier, platform = drivers(tmp_path)
+    platform.networks = LAN
+    platform.answer(
+        "easytier-cli", "route", stdout=offered_routes("192.168.1.0/24", "10.80.0.0/24")
+    )
+    easytier.join(EASYTIER, "box")
+    assert routes_line(tmp_path) == ['routes = ["10.80.0.0/24", "192.168.1.0/24"]']
+
+    held = easytier.apply_routes(
+        EASYTIER, hostname="box", is_accepted=True, networks=["192.168.1.0/24"]
     )
 
-    assert routes_line(tmp_path) == ['routes = ["192.168.1.0/24"]']
+    assert held == {
+        "state": "held",
+        "accepted": [],
+        "overlaps": [{"route": "192.168.1.0/24", "network": "192.168.1.0/24"}],
+    }
+    assert routes_line(tmp_path) == ["routes = []"]
+
+    easytier.apply_routes(EASYTIER, hostname="box", is_accepted=True, networks=LAN)
+
+    assert routes_line(tmp_path) == ['routes = ["10.80.0.0/24", "192.168.1.0/24"]']
+
+
+def test_a_route_inside_the_networks_own_range_is_left_out(tmp_path):
+    easytier, platform = drivers(tmp_path)
+    easytier.join(EASYTIER, "box")
+    platform.answer(
+        "easytier-cli",
+        "route",
+        stdout=offered_routes("10.144.144.0/24", "10.80.0.0/24"),
+    )
+
+    choice = easytier.apply_routes(
+        EASYTIER,
+        hostname="box",
+        is_accepted=True,
+        networks=["10.144.144.0/24", *LAN],
+    )
+
+    assert choice["state"] == "accepted"
+    assert routes_line(tmp_path) == ['routes = ["10.80.0.0/24"]']
 
 
 def test_a_manual_network_refusing_routes_names_an_empty_routes_list(tmp_path):
     easytier, platform = drivers(tmp_path)
+    platform.networks = LAN
     platform.answer("easytier-cli", "route", stdout=offered_routes("10.80.0.0/24"))
     easytier.join(EASYTIER, "box")
     assert routes_line(tmp_path) == ['routes = ["10.80.0.0/24"]']
     runs = len(platform.runs)
 
-    easytier.apply_routes(EASYTIER, hostname="box", is_accepted=False, networks=[])
+    choice = easytier.apply_routes(
+        EASYTIER, hostname="box", is_accepted=False, networks=LAN
+    )
 
+    assert choice is None
     assert routes_line(tmp_path) == ["routes = []"]
     assert len(platform.runs) == runs
 
 
 def test_a_core_listing_no_other_peer_leaves_the_file_as_it_is(tmp_path):
     easytier, platform = drivers(tmp_path)
+    platform.networks = LAN
     platform.answer("easytier-cli", "route", stdout=offered_routes("10.80.0.0/24"))
     easytier.join(EASYTIER, "box")
     applies = platform.socket.supervisor.applies
@@ -1789,9 +1846,14 @@ def test_a_core_listing_no_other_peer_leaves_the_file_as_it_is(tmp_path):
 
     for stdout in ("[]", json.dumps([{"proxy_cidrs": "", "path_len": 0}]), "x"):
         platform.answer("easytier-cli", "route", stdout=stdout)
-        easytier.apply_routes(EASYTIER, hostname="box", is_accepted=True, networks=[])
+        assert (
+            easytier.apply_routes(
+                EASYTIER, hostname="box", is_accepted=True, networks=LAN
+            )
+            is None
+        )
     platform.answer("easytier-cli", "route", returncode=1)
-    easytier.apply_routes(EASYTIER, hostname="box", is_accepted=True, networks=[])
+    easytier.apply_routes(EASYTIER, hostname="box", is_accepted=True, networks=LAN)
 
     assert routes_line(tmp_path) == ['routes = ["10.80.0.0/24"]']
     assert [request["verb"] for request in platform.socket.requests[asked:]] == [
@@ -1802,6 +1864,7 @@ def test_a_core_listing_no_other_peer_leaves_the_file_as_it_is(tmp_path):
 
 def test_a_join_while_the_core_runs_nothing_names_the_routes_last_given(tmp_path):
     easytier, platform = drivers(tmp_path)
+    platform.networks = LAN
     platform.answer("easytier-cli", "route", stdout=offered_routes("10.80.0.0/24"))
     easytier.join(EASYTIER, "box")
     platform.answer("easytier-cli", "route", returncode=1)
@@ -1820,7 +1883,16 @@ def test_a_join_reads_this_machines_networks_from_the_platform(tmp_path):
 
     easytier.join(EASYTIER, "box")
 
-    assert routes_line(tmp_path) == ['routes = ["10.90.0.0/24"]']
+    assert routes_line(tmp_path) == ["routes = []"]
+
+
+def test_a_join_before_the_networks_are_read_names_the_routes_last_given(tmp_path):
+    easytier, platform = drivers(tmp_path)
+    platform.answer("easytier-cli", "route", stdout=offered_routes("10.90.0.0/24"))
+
+    easytier.join(EASYTIER, "box")
+
+    assert routes_line(tmp_path) == ["routes = []"]
 
 
 def test_a_manual_network_already_on_its_routes_asks_the_daemon_nothing(tmp_path):
@@ -1835,13 +1907,14 @@ def test_a_manual_network_already_on_its_routes_asks_the_daemon_nothing(tmp_path
 
 def test_a_client_started_again_gives_the_daemon_the_routes_once(tmp_path):
     easytier, platform = drivers(tmp_path)
+    platform.networks = LAN
     platform.answer("easytier-cli", "route", stdout=offered_routes("10.80.0.0/24"))
     easytier.join(EASYTIER, "box")
     applies = platform.socket.supervisor.applies
     again = OverlayEasytierDriver(platform=platform, ask=platform.socket)
 
-    again.apply_routes(EASYTIER, hostname="box", is_accepted=True, networks=[])
-    again.apply_routes(EASYTIER, hostname="box", is_accepted=True, networks=[])
+    again.apply_routes(EASYTIER, hostname="box", is_accepted=True, networks=LAN)
+    again.apply_routes(EASYTIER, hostname="box", is_accepted=True, networks=LAN)
 
     assert [r["verb"] for r in platform.socket.requests].count("join") == 2
     assert platform.socket.supervisor.applies == applies
@@ -1850,8 +1923,11 @@ def test_a_client_started_again_gives_the_daemon_the_routes_once(tmp_path):
 def test_a_console_takes_no_routes_switch(tmp_path):
     easytier, platform = drivers(tmp_path)
 
-    easytier.apply_routes(CONSOLE, hostname="box", is_accepted=False, networks=[])
+    choice = easytier.apply_routes(
+        CONSOLE, hostname="box", is_accepted=True, networks=LAN
+    )
 
+    assert choice is None
     assert platform.socket.requests == []
 
 
@@ -1927,3 +2003,137 @@ def test_a_read_that_finds_no_network_keeps_the_last_networks():
     subject.watch()
 
     assert engines["netbird"].routes[-1] == (True, ["192.168.1.0/24"])
+
+
+# --- the routes the Network card draws ---
+
+HELD = {
+    "state": "held",
+    "accepted": [],
+    "overlaps": [{"route": "192.168.1.0/24", "network": "192.168.1.0/24"}],
+}
+
+
+def test_a_held_network_names_each_overlap_with_its_interface():
+    subject, engines, _hubs, _steps = subject_for(
+        {"h1": [NETBIRD]}, networks=["192.168.1.0/24"], routes_accepted=[True]
+    )
+    engines["netbird"].choice = HELD
+
+    subject.connect("h1")
+
+    assert subject.routes_view() == {
+        "is_routes_accepted": True,
+        "state": "held",
+        "accepted": [],
+        "overlaps": [
+            {"route": "192.168.1.0/24", "network": "192.168.1.0/24", "name": "lan0"}
+        ],
+    }
+
+
+def test_the_view_follows_the_next_poll_back_to_accepted():
+    subject, engines, _hubs, _steps = subject_for(
+        {"h1": [NETBIRD]}, networks=["192.168.1.0/24"], routes_accepted=[True]
+    )
+    engines["netbird"].choice = HELD
+    subject.connect("h1")
+    engines["netbird"].choice = {
+        "state": "accepted",
+        "accepted": ["192.168.1.0/24"],
+        "overlaps": [],
+    }
+
+    subject.watch()
+
+    view = subject.routes_view()
+    assert (view["state"], view["accepted"]) == ("accepted", ["192.168.1.0/24"])
+
+
+def test_no_view_while_the_switch_is_off_or_no_network_is_on():
+    switch = [True]
+    subject, engines, _hubs, _steps = subject_for(
+        {"h1": [NETBIRD]}, networks=["192.168.1.0/24"], routes_accepted=switch
+    )
+    engines["netbird"].choice = HELD
+    assert subject.routes_view() is None
+    subject.connect("h1")
+    assert subject.routes_view() is not None
+
+    switch[0] = False
+    subject.watch()
+    assert subject.routes_view() is None
+
+    switch[0] = True
+    subject.disconnect("h1")
+    assert subject.routes_view() is None
+
+
+def test_networks_not_read_take_no_route():
+    subject, engines, _hubs, _steps = subject_for(
+        {"h1": [NETBIRD]}, networks=[], routes_accepted=[True]
+    )
+
+    subject.connect("h1")
+
+    assert engines["netbird"].routes[-1] == (False, [])
+
+
+def test_a_network_whose_range_overlaps_this_machines_is_not_joined():
+    subject, engines, hubs, steps = subject_for(
+        {"h1": [dict(EASYTIER, hub_network="192.168.1.0/24")]},
+        networks=["192.168.1.0/24"],
+    )
+    subject.look_here()
+    subject.connect("h1")
+
+    row = subject.hub_row("h1")
+    assert row["state"] == "off"
+    assert row["error"] == {
+        "code": "overlay_range_overlap",
+        "params": {
+            "range": "192.168.1.0/24",
+            "network": "192.168.1.0/24",
+            "name": "lan0",
+        },
+    }
+    assert steps == []
+
+
+def test_a_range_no_network_of_this_machine_overlaps_is_joined():
+    subject, _engines, _hubs, steps = subject_for(
+        {"h1": [dict(NETBIRD, hub_network="100.88.0.0/16")]},
+        networks=["192.168.1.0/24"],
+    )
+    subject.look_here()
+
+    subject.connect("h1")
+
+    assert subject.hub_row("h1")["state"] == "on"
+    assert steps == [("join", "netbird")]
+
+
+def test_a_network_naming_no_range_is_joined_unchecked():
+    subject, _engines, _hubs, steps = subject_for(
+        {"h1": [dict(NETBIRD, hub_network="")]}, networks=["100.88.0.0/16"]
+    )
+    subject.look_here()
+
+    subject.connect("h1")
+
+    assert steps == [("join", "netbird")]
+
+
+def test_a_range_this_machine_is_already_on_through_its_own_engine_is_joined():
+    """The client's own engine left on: the range holds the hub's address."""
+    subject, _engines, hubs, steps = subject_for(
+        {"h1": [dict(NETBIRD_HERE, hub_network="100.88.0.0/16")]},
+        networks=["100.88.0.0/16"],
+    )
+    hubs.choices = {"h1": (True, "netbird")}
+    subject.refresh_bindings()
+    subject.look_here()
+
+    subject.connect("h1")
+
+    assert steps == [("join", "netbird")]

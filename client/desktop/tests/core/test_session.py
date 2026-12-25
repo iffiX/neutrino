@@ -79,6 +79,7 @@ EASYTIER = {
     "network_secret": "s3cret",  # scan: allow
     "peer": "tcp://203.0.113.7:11010",
     "hub_address": "10.0.0.1",
+    "hub_network": "",
 }
 NETBIRD_NAME_URL = "tcp://neon.netbird.selfhosted:8443"
 NETBIRD = {
@@ -87,6 +88,7 @@ NETBIRD = {
     "management_url": "",
     "fqdn": "neon.netbird.selfhosted.",
     "hub_address": "100.88.92.30",
+    "hub_network": "",
 }
 
 
@@ -511,6 +513,7 @@ def test_the_links_tailscale_key_outlives_the_hubs_state(config_path):
         "tailnet": "example.ts.net",
         "fqdn": "hub.example.ts.net",
         "hub_address": "100.64.0.1",
+        "hub_network": "",
     }
     linked = dict(tailscale, auth_key="tskey-auth-link")  # scan: allow
     bind(config_path, bindings=[dict(BINDING, overlays=[linked])])

@@ -20,6 +20,7 @@ NETBIRD = {
     "management_url": "",
     "fqdn": "",
     "hub_address": "",
+    "hub_network": "",
 }
 
 
