@@ -89,8 +89,6 @@ EASYTIER_DEVICE_NAME = "easytier"
 # the device is found by its address there.
 EASYTIER_SYSTEM_NAMED_DEVICE_OS = ("darwin",)
 EASYTIER_PEER_PORT = 11010
-# The names of this box a peer may carry beside its interfaces' addresses.
-EASYTIER_LOOPBACK_HOSTS = ("127.0.0.1", "::1", "localhost")
 # Loopback only, and the engine's own default port. Reading the node's state
 # goes through it; nothing else may.
 EASYTIER_RPC_PORTAL = "127.0.0.1:15888"

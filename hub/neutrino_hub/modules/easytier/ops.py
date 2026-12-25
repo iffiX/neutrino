@@ -27,7 +27,6 @@ from neutrino_hub.modules.easytier.constants import (
     EASYTIER_CORE_PATH,
     EASYTIER_GENERATED_NAME,
     EASYTIER_INSTANCE_FIELDS,
-    EASYTIER_LOOPBACK_HOSTS,
     EASYTIER_RPC_PORTAL,
     EASYTIER_DEVICE_NAME,
     EASYTIER_STATUS_TIMEOUT_S,
@@ -42,6 +41,7 @@ from neutrino_hub.modules.easytier.renderer import (
     render_dropin,
 )
 from neutrino_hub.modules.router.link_status import device_addresses
+from neutrino_hub.modules.services.constants import SERVICES_HUB_SELF_HOSTS
 from neutrino_hub.platforms.detect import hub_os, is_linux, process_controller
 from neutrino_hub.system.constants import (
     SYSTEM_SERVICES_STATE_PATH,
@@ -534,7 +534,7 @@ def _device_name() -> str:
 def _own_hosts() -> frozenset:
     """Every address of this box a peer may name: its interfaces' and loopback."""
     held = {address.split("/")[0] for address in device_addresses().values()}
-    return frozenset(held) | frozenset(EASYTIER_LOOPBACK_HOSTS)
+    return frozenset(held) | frozenset(SERVICES_HUB_SELF_HOSTS)
 
 
 def _dropin_path():
