@@ -42,9 +42,10 @@ Options
                  with one, and with several a command that needs it lists their names
 
 Add -h after any command for its arguments, such as nclient app open -h.""",
-        "gui": """Usage: nclient gui
+        "gui": """Usage: nclient gui [<link>]
 
-Run the client and its window. When it already runs, bring its window to the front.""",
+Run the client and its window. When it already runs, bring its window to the front.
+With a neutrino://enroll/ link, the link is put in the join row.""",
         "quit": """Usage: nclient quit
 
 Stop the running client: close the window, and end every forward and mount.""",
@@ -427,9 +428,10 @@ Example: nclient update install --yes""",
                  绑了几个又不写就报错并列出名字
 
 每条命令后面加 -h 看它的参数，比如 nclient app open -h。""",
-        "gui": """用法：nclient gui
+        "gui": """用法：nclient gui [<链接>]
 
-运行客户端和它的窗口。已经在运行就把窗口叫到前面。""",
+运行客户端和它的窗口。已经在运行就把窗口叫到前面。
+带上 neutrino://enroll/ 链接时，把链接填进加入那一行。""",
         "quit": """用法：nclient quit
 
 停止运行中的客户端：关窗口，收回所有转发和挂载。""",

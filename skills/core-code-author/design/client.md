@@ -41,6 +41,7 @@ The document has these parts:
 | `mounts[]` | the desktop's mount records, one per share mounted or being mounted |
 | `terminals` | `machines[]`, each with its enabled `accounts`, and `sessions[]`, as the hub sends them |
 | `language`, `theme`, `terminal_font_size`, `is_overlay_routes_accepted`, `is_ssh_include_enabled` | the client's own settings, at the top level; `is_overlay_routes_accepted` (true until the person turns it off) on a desktop and on Android ("The subnet routes"), and `is_ssh_include_enabled` on a desktop alone ("SSH for other programs") |
+| `join_link_serial` | on a desktop alone: how many `neutrino://enroll/` links the system handed the client since its start ("The Hubs page"); never the link |
 | `ssh_machines[]`, `ssh_jump_hosts[]` | on a desktop alone ("The SSH page"): one row per machine with an `ssh` entry, `hub_id`, `device_id`, `name`, `host` (without `.nt`), `is_healthy` (false while the hub reports an account's entry unhealthy) and `accounts[]` (`account`, `local_port`, `key_file` the full path of the account's key file, the default first); and one row per jump host, `name`, `host`, `port`, `account`, `key_file`, `via_hub_id` and `via_device_id`, in the order they were added |
 | `client_update` | `version` (the newest client when it is newer than this one, else empty), `job` (empty, `checking` or `updating`), `checked_at` (when the last check ended; null before the first) and `last_error`; on a desktop and on Android ("The Settings page") |
 
@@ -459,6 +460,18 @@ reads `ui.state.connecting` as its first round starts; a failure writes the
 code (`link_unreadable`, `hub_untrusted`) under the input. A hub none of the
 link's addresses reaches yet leaves the row on the waiting line the Hubs
 table gives, with its ticket unspent.
+
+A `neutrino://enroll/` link opened anywhere else on the machine, from a
+browser, a chat or a QR reader, opens the client with the link in the join
+input: on the Hubs page on a desktop and on Join on Android. The person
+presses **Join**; iOS takes no link.
+
+| Rule | Reason |
+| --- | --- |
+| Linux's packages install the desktop entry with `MimeType=x-scheme-handler/neutrino;` and `Exec=nclient gui %u`; the Windows msi registers the URL protocol `neutrino` under `HKLM\Software\Classes`, its command `"<install folder>\nclientw.exe" gui "%1"`; the macOS app claims the scheme with `CFBundleURLTypes` and takes the link in `application:openURLs:`; Android's MainActivity is `singleTask` and takes a `VIEW` intent of the scheme `neutrino` and the host `enroll`. | The link opens the client the system already knows, by the system's own mechanism. |
+| One running client takes the link. `nclient gui <link>` that finds a client running hands it the link with `POST /api/show {link}` and exits; macOS and Android hand it to the running app themselves. A link that does not start with `neutrino://enroll/` is dropped. | A second client would hold nothing; a click goes to the window the person already has. |
+| The state carries `join_link_serial`, how many links were handed over, and never the link; the window takes the link once with `POST /api/join_link/take` and puts it in the input. | The link holds the ticket and the virtual networks' material, and the state holds no secret. |
+| A link fills the input and never joins by itself. | A web page could otherwise join the client to any hub without a press. |
 
 ### Joining before the hub is reached
 
@@ -1382,7 +1395,7 @@ follow the window's pages, with the program itself and `ssh` above them:
 
 | Command | Does | Exit status |
 | --- | --- | --- |
-| `gui` | runs the client and its window, or brings a running client's window to the front | 0 |
+| `gui [<link>]` | runs the client and its window, or brings a running client's window to the front; a `neutrino://enroll/` link goes in the join input ("The Hubs page") | 0 |
 | `quit` | stops the running client: closes the window, and ends every forward and mount | 0 |
 | `ssh list` | prints each machine with an `ssh` entry and its accounts, the default first, each account followed by its entry's local address `127.0.0.1:<local port>` and the full path of its key file | 0 |
 | `ssh open [<account>@]<machine> [-- <command>]` | runs the system's `ssh` with `-F ~/.ssh/neutrino_config` against `<account>@<machine>.nt`, the first account when none is named; with `--` it runs the command alone and exits with its code | `ssh`'s own |
@@ -1507,7 +1520,7 @@ How each system takes the package:
 
 | Feature | Desktop | Phone |
 | --- | --- | --- |
-| join | paste the link | scan the QR, or paste the link; either adds the hub at once |
+| join | paste the link, or open a `neutrino://enroll/` link, which fills the input | scan the QR, or paste the link; either adds the hub at once; on Android a `neutrino://enroll/` link opened elsewhere fills Join's input |
 | app | **Use** forwards every entry; **Open** opens the system browser at the first web entry, with the token for an entry with `is_token_required` | the same: the app forwards in its core, and **Open** opens the system browser, the in-app browser on iOS |
 | file entry | mount the forward, or the files adapter's address on Windows, with the share's user and password from the hub | a location in the system's Files app on Android and the share page on iOS, their sockets `connect` streams, with the user and password from the hub |
 | SSH for other programs | the SSH page, `~/.ssh/neutrino_config`, `nclient ssh` and each `ssh` entry's local port | none; a shell is on the Terminals page |

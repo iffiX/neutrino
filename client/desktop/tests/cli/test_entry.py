@@ -287,10 +287,22 @@ def test_the_update_runner_reaches_its_command_with_no_hold_asked(monkeypatch):
     assert seen == [{"kind": "deb", "path": "/tmp/u/client.deb"}]
 
 
+def test_a_link_after_gui_reaches_the_gui(person, monkeypatch):
+    seen = []
+    monkeypatch.setattr(
+        entry.gui, "main", lambda *, is_hidden, link="": seen.append(link) or 0
+    )
+
+    assert run(monkeypatch, ["gui", "neutrino://enroll/abc"]) == 0
+    assert run(monkeypatch, ["gui"]) == 0
+
+    assert seen == ["neutrino://enroll/abc", ""]
+
+
 def test_the_gui_and_quit_reach_their_commands(person, monkeypatch):
     seen = []
     monkeypatch.setattr(
-        entry.gui, "main", lambda *, is_hidden: seen.append(is_hidden) or 0
+        entry.gui, "main", lambda *, is_hidden, link="": seen.append(is_hidden) or 0
     )
     monkeypatch.setattr(
         entry.quit, "main", lambda *, is_upgrade: seen.append(("quit", is_upgrade)) or 0
@@ -464,7 +476,9 @@ def test_gui_and_quit_run_whoever_holds_the_machine(monkeypatch):
         wording, "ask_hold", lambda verb: {"holder": "lab", "is_holder": False}
     )
     ran = []
-    monkeypatch.setattr(entry.gui, "main", lambda *, is_hidden: ran.append("gui") or 0)
+    monkeypatch.setattr(
+        entry.gui, "main", lambda *, is_hidden, link="": ran.append("gui") or 0
+    )
     monkeypatch.setattr(
         entry.quit, "main", lambda *, is_upgrade: ran.append("quit") or 0
     )
@@ -509,7 +523,7 @@ def test_a_click_on_the_app_icon_opens_the_window(monkeypatch):
     )
     monkeypatch.setattr(entry.os, "geteuid", lambda: 1000, raising=False)
     monkeypatch.setattr(
-        entry.gui, "main", lambda *, is_hidden: opened.append(is_hidden) or 0
+        entry.gui, "main", lambda *, is_hidden, link="": opened.append(is_hidden) or 0
     )
 
     assert entry.main() == 0

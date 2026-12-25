@@ -56,14 +56,15 @@ import io.github.iffix.neutrino.scan.QrScanner
  * camera, or reads again a code a join refused; beside the sidebar it is the header's action.
  *
  * @param join The join the app core runs.
+ * @param offered A link the system opened the app with, put in the field for the person to join.
  * @param onJoin What joining with a link's text does.
  * @param onJoined What happens once the binding is kept.
  */
 @Composable
-fun JoinScreen(join: HubJoin, onJoin: (String) -> Unit, onJoined: () -> Unit) {
+fun JoinScreen(join: HubJoin, offered: String = "", onJoin: (String) -> Unit, onJoined: () -> Unit) {
     val words = NeutrinoTheme.words
     val palette = NeutrinoTheme.palette
-    var link by remember { mutableStateOf("") }
+    var link by remember(offered) { mutableStateOf(offered) }
     var scanned by remember { mutableStateOf("") }
     var ignored by remember { mutableStateOf("") }
     LaunchedEffect(join.joinedId) { if (join.joinedId != null) onJoined() }

@@ -179,6 +179,46 @@ def test_a_second_invocation_posts_show_and_exits(platform, residents, monkeypat
     assert all(resident.started == 0 for resident in residents.made)
 
 
+def test_a_second_invocation_with_a_link_hands_the_link_to_the_running_client(
+    platform, residents, monkeypatch
+):
+    running = FakeResident()
+    server = ControlServer(
+        resident=running,
+        platform=platform,
+        log=discard,
+        socket_path=platform.control_socket_path(),
+    )
+    assert server.start()
+    monkeypatch.setattr(
+        gui_cli, "open_shell_window", lambda **kwargs: pytest.fail("no window")
+    )
+    try:
+        assert gui_cli.main(link="neutrino://enroll/abc") == 0
+    finally:
+        server.stop()
+
+    assert running.links == ["neutrino://enroll/abc"]
+    assert all(resident.started == 0 for resident in residents.made)
+
+
+def test_a_first_invocation_with_a_link_hands_it_to_its_own_resident(
+    platform, residents, monkeypatch
+):
+    seen = {}
+
+    def fake_shell(*, on_link, **rest):
+        seen["on_link"] = on_link
+
+    monkeypatch.setattr(gui_cli, "open_shell_window", fake_shell)
+
+    assert gui_cli.main(link="neutrino://enroll/abc") == 0
+
+    (resident,) = residents.made
+    assert resident.links == ["neutrino://enroll/abc"]
+    assert seen["on_link"] == resident.offer_join_link
+
+
 def test_a_held_socket_that_answers_nobody_is_worded(
     platform, residents, monkeypatch, capsys
 ):

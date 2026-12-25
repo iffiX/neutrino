@@ -43,6 +43,7 @@ compiles, signs, writes a package tree, runs pkgbuild and productbuild.
 
 import argparse
 import platform
+import plistlib
 import shutil
 import sys
 import tempfile
@@ -103,6 +104,8 @@ APP_BUNDLE_NAME = f"{APP_NAME}.app"
 # The identity the installer records the package under, and the app bundle's
 # own identifier.
 PACKAGE_IDENTIFIER = "com.neutrino.client"
+# The scheme of the join links the app opens.
+LINK_SCHEME = "neutrino"
 
 # Where the installer puts the bundle, and the link a terminal reaches the
 # command through.
@@ -371,6 +374,7 @@ def _lay_out(root: Path, version: str, machine: str) -> dict:
     # Compiled modules keep a __file__ under Contents/MacOS, so the
     # package's own data goes beside where that points.
     shutil.copytree(package / "data", contents / "MacOS" / package.name / "data")
+    claim_links(contents / "Info.plist")
 
     bundled.stage_darwin_binaries(contents, machine)
     _stage_licenses(contents / "Resources" / "licenses")
@@ -524,6 +528,19 @@ def _compile(python: Path, tree: Path, build: Path, version: str) -> Path:
             f"--macos-signed-app-name={PACKAGE_IDENTIFIER}",
         ),
     )
+
+
+def claim_links(info_path: Path) -> None:
+    """Have the bundle open ``neutrino://`` links, by its ``CFBundleURLTypes``.
+
+    Args:
+        info_path: The bundle's ``Info.plist``.
+    """
+    information = plistlib.loads(info_path.read_bytes())
+    information["CFBundleURLTypes"] = [
+        {"CFBundleURLName": PACKAGE_IDENTIFIER, "CFBundleURLSchemes": [LINK_SCHEME]}
+    ]
+    info_path.write_bytes(plistlib.dumps(information))
 
 
 def _stage_licenses(destination: Path) -> None:

@@ -172,6 +172,8 @@ def test_each_platform_dispatches_to_its_own_shell(monkeypatch, os_name, module_
             "on_tray_ready": None,
             "on_title_ready": None,
             "on_saver_ready": None,
+            # macOS alone hands a running app a link; elsewhere a start does.
+            **({"on_link": None} if os_name == "darwin" else {}),
         }
     ]
 
@@ -676,7 +678,7 @@ def test_the_name_the_window_wears_is_the_one_the_packages_install():
 
     assert launcher.is_file() and not autostart.exists()
     assert f"Icon={CLIENT_DESKTOP_NAME}" in launcher.read_text(encoding="utf-8")
-    assert "Exec=nclient gui\n" in launcher.read_text(encoding="utf-8")
+    assert "Exec=nclient gui %u\n" in launcher.read_text(encoding="utf-8")
 
 
 def test_the_windows_window_pushes_state_into_the_page(monkeypatch):
@@ -1110,6 +1112,30 @@ def test_the_dock_brings_the_macos_window_back_and_a_quit_from_it_shuts_down(
     assert window.shows == 1
     assert app.delegate.applicationShouldTerminate_(app) == 1
     assert stopped == [1]
+
+
+class FakeLinkURL:
+    """Foundation's URL of a link Launch Services opens the app with."""
+
+    def __init__(self, text: str):
+        self._text = text
+
+    def absoluteString(self) -> str:
+        return self._text
+
+
+def test_a_link_launch_services_opens_the_macos_app_with_is_handed_over(monkeypatch):
+    app = macos_toolkit(monkeypatch)
+    links = []
+
+    wkwebview.open_window(
+        title="t", html="<html>", bridge=None, is_hidden=True, on_link=links.append
+    )
+    app.delegate.application_openURLs_(
+        app, [FakeLinkURL("neutrino://enroll/abc"), FakeLinkURL("neutrino://enroll/d")]
+    )
+
+    assert links == ["neutrino://enroll/abc", "neutrino://enroll/d"]
 
 
 def test_the_show_the_macos_shell_hands_back_brings_the_window_up(monkeypatch):

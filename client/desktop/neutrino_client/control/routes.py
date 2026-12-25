@@ -59,9 +59,11 @@ def state_payload(resident) -> dict:
         sessions they list as ``terminals`` ``{machines, sessions}``, each
         stamped with its ``hub_id``, the notices above the hubs, the
         Update card's ``client_update``, the machines with SSH as
-        ``ssh_machines`` and the jump hosts as ``ssh_jump_hosts``, then
+        ``ssh_machines``, the jump hosts as ``ssh_jump_hosts``, how many
+        join links the system handed over as ``join_link_serial``, then
         every handler's state; no
-        token, password or network secret is in it.
+        token, password or network secret is in it, the join link itself
+        among them.
     """
     state = {
         "version": CLIENT_VERSION,
@@ -90,6 +92,7 @@ def state_payload(resident) -> dict:
             "sessions": resident.terminal_sessions(),
         },
         "client_update": resident.client_update(),
+        "join_link_serial": resident.join_link_serial(),
     }
     state.update(resident.service_states())
     return state
@@ -238,8 +241,14 @@ def dispatch(method: str, path: str, body: "dict | None", resident):
         if route == "/api/fs":
             return _make_directory(resident, payload)
         if route == "/api/show":
-            resident.request_show()
+            link = payload.get("link")
+            if isinstance(link, str) and link:
+                resident.offer_join_link(link)
+            else:
+                resident.request_show()
             return 200, {}
+        if route == "/api/join_link/take":
+            return 200, {"link": resident.take_join_link()}
         if route == "/api/open_link":
             return _open_link(resident, payload)
         if route == "/api/hub/config":

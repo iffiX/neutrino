@@ -161,7 +161,7 @@ def main() -> int:
         or arguments.top_hub
     )
     if arguments.command == "gui":
-        return gui.main(is_hidden=arguments.hidden)
+        return gui.main(is_hidden=arguments.hidden, link=arguments.link)
     if arguments.command == "quit":
         return quit.main(is_upgrade=arguments.upgrade)
     verb = getattr(arguments, "verb", None)
@@ -196,6 +196,7 @@ def _parser():
     levels = {}
     gui_parser = commands.add_parser("gui", level="gui")
     gui_parser.add_argument("--hidden", action="store_true")
+    gui_parser.add_argument("link", nargs="?", default="")
     quit_parser = commands.add_parser("quit", level="quit")
     quit_parser.add_argument("--upgrade", action="store_true")
 

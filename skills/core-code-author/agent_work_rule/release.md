@@ -349,6 +349,10 @@ macOS and Windows packages of `intl` take the same pin for the proxy's
 TUN. The Linux
 packages depend on the WebKitGTK stack and the appindicator library for the
 window and the tray.
+Every package makes the client the opener of `neutrino://` links: the Linux
+desktop entry's `x-scheme-handler/neutrino`, the msi's URL protocol, the
+macOS app's `CFBundleURLTypes` ([../design/client.md](../design/client.md),
+"The Hubs page"). The Android app takes them with its intent filter.
 
 | File | For |
 | --- | --- |

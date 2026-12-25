@@ -131,6 +131,11 @@ let fileStaged = {};
 // under the input until the next press.
 let isJoining = false;
 let joinError = null;
+// The join row's text, kept across redraws: what the person typed, or the
+// link the system opened the client with. The serial is the state's
+// `join_link_serial` this page last took a link for.
+let joinDraft = '';
+let joinLinkSerial = 0;
 
 // What one hub is keyed by on this page: its id once its welcome named
 // it, its binding's id before that.
@@ -273,8 +278,23 @@ window.neutrinoState = (state) => {
   if (!state) return;
   if (state.terminal) { takeShellPiece(state.terminal); return; }
   if (state.code) { renderHint(wordCode(state.code, state.params)); return; }
+  takeJoinLink(state);
   present(state);
 };
+
+// A join link the system opened the client with: the Hubs page, the link in
+// the join row, and Join left for the person to press.
+async function takeJoinLink(state) {
+  const serial = Number(state.join_link_serial) || 0;
+  if (serial === joinLinkSerial) return;
+  joinLinkSerial = serial;
+  const reply = await api('/api/join_link/take', {});
+  if (!reply || !reply.link) return;
+  joinDraft = reply.link;
+  joinError = null;
+  openTab = 'hubs';
+  redraw();
+}
 
 async function firstFrame() {
   const state = await api('/api/state');
@@ -1225,6 +1245,8 @@ function joinRow() {
   line.className = 'row';
   const input = document.createElement('input');
   input.placeholder = 'neutrino://enroll/...';
+  input.value = joinDraft;
+  input.oninput = () => { joinDraft = input.value; };
   input.onkeydown = (e) => { if (e.key === 'Enter') join(); };
   input.onblur = settle;
   const button = jobButton(t('ui.join'), isJoining ? 'joining' : '');
@@ -1237,6 +1259,7 @@ function joinRow() {
     api('/api/join', { link: input.value }).then((reply) => {
       isJoining = false;
       joinError = reply && reply.error ? reply.error : null;
+      if (!joinError) joinDraft = '';
       if (reply && !reply.code) { lastSerialized = JSON.stringify(reply); draw(reply); }
     });
   }

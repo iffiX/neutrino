@@ -53,11 +53,13 @@ from neutrino_client.gui.tray_face import tray_face
 from neutrino_client.platforms.detect import detect_platform
 
 
-def main(*, is_hidden: bool = False) -> int:
+def main(*, is_hidden: bool = False, link: str = "") -> int:
     """Run the resident, or hand the ask to the one already running.
 
     Args:
         is_hidden: Whether to start in the tray with no window shown.
+        link: A ``neutrino://enroll/`` link the system opened the client
+            with, for the join row; empty for none.
 
     Returns:
         Process exit status.
@@ -74,7 +76,7 @@ def main(*, is_hidden: bool = False) -> int:
         resident=resident, platform=platform, log=log, socket_path=socket_path
     )
     if not server.bind():
-        return _show_running(socket_path)
+        return _show_running(socket_path, link)
     if wording.hold_machine():
         server.stop()
         return 0
@@ -82,6 +84,8 @@ def main(*, is_hidden: bool = False) -> int:
     platform.forget_relaunch()
     resident.start()
     server.start()
+    if link:
+        resident.offer_join_link(link)
     _install_quit_signals(resident, server)
     try:
         status = _open(platform.os_name, resident, is_hidden=is_hidden)
@@ -179,11 +183,12 @@ class ResidentLog:
         os.replace(self._path, self._path + ".1")
 
 
-def _show_running(socket_path: str) -> int:
+def _show_running(socket_path: str, link: str = "") -> int:
     """Ask the resident already holding the socket to show its window.
 
     Args:
         socket_path: The socket it holds.
+        link: A join link to hand it with the ask; empty for none.
 
     Returns:
         0 when it answered, 1 when nothing did.
@@ -193,7 +198,12 @@ def _show_running(socket_path: str) -> int:
             socket_path=socket_path, method="GET", path="/api/state", timeout_s=2
         )
         if status == 200:
-            client.request(socket_path=socket_path, method="POST", path="/api/show")
+            client.request(
+                socket_path=socket_path,
+                method="POST",
+                path="/api/show",
+                body={"link": link} if link else None,
+            )
             return 0
     except (OSError, ValueError):
         pass
@@ -274,6 +284,7 @@ def _open(os_name: str, resident, *, is_hidden: bool) -> int:
             on_tray_ready=register_tray,
             on_title_ready=register_title,
             on_saver_ready=resident.set_file_saver,
+            on_link=resident.offer_join_link,
         )
     except GuiShellUnavailableError as error:
         print(wording.word_code(error.code, error.params), file=sys.stderr)

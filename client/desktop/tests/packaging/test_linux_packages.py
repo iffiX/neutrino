@@ -292,7 +292,8 @@ def test_the_deb_lays_down_the_launcher_and_no_autostart(deb):
     launcher = deb / "usr/share/applications/neutrino_client.desktop"
     autostart = deb / "etc/xdg/autostart/neutrino_client.desktop"
 
-    assert "Exec=nclient gui\n" in launcher.read_text()
+    assert "Exec=nclient gui %u\n" in launcher.read_text()
+    assert "MimeType=x-scheme-handler/neutrino;\n" in launcher.read_text()
     assert not autostart.exists()
     assert launcher.stat().st_mode & 0o777 == 0o644
 
