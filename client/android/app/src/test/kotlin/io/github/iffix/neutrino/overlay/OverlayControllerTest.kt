@@ -39,6 +39,7 @@ class OverlayControllerTest {
     private var stops = 0
     private val routes = mutableListOf<Pair<String, ChannelOverlayRoute?>>()
     private val peers = mutableListOf<String>()
+    private var phoneNetworks = listOf(OverlayLocalNetwork("wlan0", "192.168.1.23/24"))
     private val launcher = object : OverlayLauncher {
         override fun start(bindingId: String, provider: String) {
             started += bindingId to provider
@@ -54,7 +55,13 @@ class OverlayControllerTest {
         store = BindingStore(folder.root.resolve("b.sealed"), FakeSecretSealer())
         store.put(Samples.binding.copy(overlays = listOf(netbird, easytier)))
         store.put(Samples.binding.copy(id = "b2", overlays = listOf(netbird)))
-        return OverlayController(store, launcher, backgroundScope, onPeersChanged = { peers += it }) { id, route ->
+        return OverlayController(
+            store,
+            launcher,
+            backgroundScope,
+            localNetworks = { phoneNetworks },
+            onPeersChanged = { peers += it },
+        ) { id, route ->
             routes += id to route
         }
     }
@@ -63,6 +70,50 @@ class OverlayControllerTest {
 
     private fun OverlayController.engineSays(phase: OverlayPhase, address: String = "", code: String? = null) =
         report(OverlayStatus("b1", "netbird", phase, address, code?.let { ChannelResult.refused(it) }))
+
+    @Test
+    fun aHubRangeOverlappingThePhonesNetworkIsNotJoined() = runTest {
+        val controller = controller()
+        store.update("b1") { it.copy(overlays = listOf(netbird.copy(hubNetwork = "192.168.0.0/16"), easytier)) }
+        controller.connect("b1")
+        assertEquals(emptyList<Pair<String, String>>(), started)
+        val line = controller.line()
+        assertEquals(OverlayState.OFF, line.state)
+        assertEquals(OverlayJob.NONE, line.job)
+        assertEquals("overlay_range_overlap", line.error?.code)
+        assertEquals(
+            mapOf("range" to "192.168.0.0/16", "network" to "192.168.1.0/24", "name" to "wlan0"),
+            line.error?.wordParams,
+        )
+    }
+
+    @Test
+    fun aHubRangeClearOfThePhonesNetworksOrUnknownIsJoined() = runTest {
+        val controller = controller()
+        store.update("b1") { it.copy(overlays = listOf(netbird.copy(hubNetwork = "100.88.0.0/16"), easytier)) }
+        controller.connect("b1")
+        assertEquals(listOf("b1" to "netbird"), started)
+        controller.cancel("b1")
+        phoneNetworks = listOf(OverlayLocalNetwork("wlan0", "100.88.3.4/24"))
+        store.update("b1") { it.copy(overlays = listOf(netbird, easytier)) }
+        controller.connect("b1")
+        assertEquals(listOf("b1" to "netbird", "b1" to "netbird"), started)
+    }
+
+    @Test
+    fun theRoutesChosenAreKeptWhileTheNetworkRunsOnly() = runTest {
+        val controller = controller()
+        val choice = OverlayRouteChoice(listOf("10.30.0.0/24"), OverlayRoutesState.ACCEPTED, listOf("10.30.0.0/24"))
+        controller.routesChosen("b1", "netbird", choice)
+        assertNull(controller.routes.value)
+        controller.connect("b1")
+        controller.routesChosen("b2", "netbird", choice)
+        assertNull(controller.routes.value)
+        controller.routesChosen("b1", "netbird", choice)
+        assertEquals(choice, controller.routes.value)
+        controller.cancel("b1")
+        assertNull(controller.routes.value)
+    }
 
     @Test
     fun aPeerListChangeOnANetworkThatIsOnIsANetworkChangeOfItsHub() = runTest {

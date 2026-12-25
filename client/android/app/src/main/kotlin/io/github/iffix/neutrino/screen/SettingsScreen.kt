@@ -39,6 +39,9 @@ import io.github.iffix.neutrino.design.ScreenColumn
 import io.github.iffix.neutrino.design.SectionLabel
 import io.github.iffix.neutrino.design.SurfaceCard
 import io.github.iffix.neutrino.design.ToggleSwitch
+import io.github.iffix.neutrino.overlay.OverlayRouteChoice
+import io.github.iffix.neutrino.overlay.OverlayRouteOverlap
+import io.github.iffix.neutrino.overlay.OverlayRoutesState
 import io.github.iffix.neutrino.settings.ClientSettings
 import io.github.iffix.neutrino.update.ClientUpdate
 import io.github.iffix.neutrino.update.ClientUpdateJob
@@ -47,11 +50,12 @@ import io.github.iffix.neutrino.words.WordCatalog
 /**
  * Four cards, in the panel's order: About, the panel's About card in two groups (this phone's name
  * and platform; the app and each core it carries as a credits row, its name and version, its
- * licence and the Source and Patch links), then Update, then Network: whether the virtual networks'
- * subnet routes are accepted, saved at each switch, then Settings: the language and the theme, staged
- * until saved.
+ * licence and the Source and Patch links), then Update, then Network: whether the app tries to take the
+ * routes of the virtual network in use, saved at each switch, with the routes taken or each route that
+ * holds them all back, then Settings: the language and the theme, staged until saved.
  *
  * @param saved The settings in force.
+ * @param routes What the routes switch gives on the network that runs, null while none runs.
  * @param deviceName This phone's name.
  * @param platform This phone's platform.
  * @param version The app's version.
@@ -63,6 +67,7 @@ import io.github.iffix.neutrino.words.WordCatalog
 @Composable
 fun SettingsScreen(
     saved: ClientSettings,
+    routes: OverlayRouteChoice?,
     deviceName: String,
     platform: String,
     version: String,
@@ -77,16 +82,7 @@ fun SettingsScreen(
     ScreenColumn {
         AboutCard(deviceName, platform, version)
         UpdateCard(version, update, onCheckUpdate, onUpdate)
-        SurfaceCard {
-            CardHeader(words.word("ui.network_title"), modifier = Modifier.padding(top = 12.dp))
-            ToggleSwitch(
-                label = words.word("ui.settings.overlay_routes"),
-                isOn = saved.isOverlayRoutesAccepted,
-                onChange = { onSave(saved.copy(isOverlayRoutesAccepted = it)) },
-                modifier = Modifier.padding(bottom = 12.dp),
-                isLabelAfter = true,
-            )
-        }
+        NetworkCard(saved, routes, onSave)
         SurfaceCard(isDirty = isDirty) {
             CardHeader(words.word("ui.settings_title"), modifier = Modifier.padding(top = 12.dp))
             Column(modifier = Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -123,6 +119,51 @@ fun SettingsScreen(
                         isCommit = true,
                         isEnabled = isDirty,
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NetworkCard(saved: ClientSettings, routes: OverlayRouteChoice?, onSave: (ClientSettings) -> Unit) {
+    val words = NeutrinoTheme.words
+    val error = NeutrinoTheme.note.copy(color = NeutrinoTheme.palette.warn)
+    SurfaceCard {
+        CardHeader(words.word("ui.network_title"), modifier = Modifier.padding(top = 12.dp))
+        Column(modifier = Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToggleSwitch(
+                label = words.word("ui.settings.overlay_routes"),
+                isOn = saved.isOverlayRoutesAccepted,
+                onChange = { onSave(saved.copy(isOverlayRoutesAccepted = it)) },
+                isLabelAfter = true,
+            )
+            if (saved.isOverlayRoutesAccepted && routes != null) {
+                when (routes.state) {
+                    OverlayRoutesState.HELD -> {
+                        BasicText(words.word("ui.settings.overlay_routes_held"), style = error)
+                        for (overlap in routes.overlaps) {
+                            BasicText(
+                                words.word("ui.settings.overlay_route_overlap", overlap.wordParams),
+                                style = error,
+                            )
+                        }
+                        BasicText(words.word("ui.settings.overlay_routes_return"), style = NeutrinoTheme.note)
+                    }
+
+                    OverlayRoutesState.ACCEPTED -> BasicText(
+                        if (routes.accepted.isEmpty()) {
+                            words.word("ui.settings.overlay_routes_none")
+                        } else {
+                            words.word(
+                                "ui.settings.overlay_routes_accepted",
+                                mapOf("routes" to routes.accepted.joinToString(", ")),
+                            )
+                        },
+                        style = NeutrinoTheme.note,
+                    )
+
+                    OverlayRoutesState.OFF -> Unit
                 }
             }
         }
@@ -288,7 +329,12 @@ private fun SettingsScreenPreview() {
     )
     NeutrinoTheme(NeutrinoPalette.dark, words) {
         SettingsScreen(
-            ClientSettings("zh-CN", "system"),
+            ClientSettings("zh-CN", "system", isOverlayRoutesAccepted = true),
+            routes = OverlayRouteChoice(
+                routes = emptyList(),
+                state = OverlayRoutesState.HELD,
+                overlaps = listOf(OverlayRouteOverlap("192.168.1.0/24", "192.168.1.0/24", "wlan0")),
+            ),
             deviceName = "Pixel 8",
             platform = "android/arm64 · Android 15",
             version = "0.5.0",

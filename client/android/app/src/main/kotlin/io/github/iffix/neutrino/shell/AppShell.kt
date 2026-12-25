@@ -56,6 +56,7 @@ import io.github.iffix.neutrino.design.PageActionSlot
 import io.github.iffix.neutrino.design.disarmOnPress
 import io.github.iffix.neutrino.forward.PortForwards
 import io.github.iffix.neutrino.overlay.OverlayJob
+import io.github.iffix.neutrino.overlay.OverlayRouteChoice
 import io.github.iffix.neutrino.remotedesktop.RemoteDesktopCore
 import io.github.iffix.neutrino.remotedesktop.RemoteDesktopSessions
 import io.github.iffix.neutrino.remotedesktop.RemoteDesktopViewer
@@ -82,6 +83,7 @@ import io.github.iffix.neutrino.update.ClientUpdate
  * @param platform This phone's platform, for the About card.
  * @param version The app's version.
  * @param settings The settings in force.
+ * @param overlayRoutes What the routes switch gives on the network that runs, null while none runs.
  * @param onSaveSettings What saving the settings does.
  * @param hubs Every hub joined, with its virtual network and its jobs.
  * @param join The join the app core runs.
@@ -98,6 +100,7 @@ fun AppShell(
     platform: String,
     version: String,
     settings: ClientSettings,
+    overlayRoutes: OverlayRouteChoice?,
     onSaveSettings: (ClientSettings) -> Unit,
     hubs: List<HubView>,
     join: HubJoin,
@@ -278,6 +281,7 @@ fun AppShell(
                             composable(AppScreen.SETTINGS.route) {
                                 SettingsScreen(
                                     saved = settings,
+                                    routes = overlayRoutes,
                                     deviceName = deviceName,
                                     platform = platform,
                                     version = version,

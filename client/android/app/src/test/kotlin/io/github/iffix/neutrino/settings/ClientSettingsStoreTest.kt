@@ -20,16 +20,26 @@ class ClientSettingsStoreTest {
     }
 
     @Test
-    fun subnetRoutesAreAcceptedUntilTurnedOff() {
+    fun theRoutesSwitchIsOffUntilTurnedOn() {
         val preferences = FakeSharedPreferences()
         val store = ClientSettingsStore(preferences, phoneLanguage = "en")
-        assertEquals(true, store.settings.value.isOverlayRoutesAccepted)
-        store.save(store.settings.value.copy(isOverlayRoutesAccepted = false))
+        assertEquals(false, store.settings.value.isOverlayRoutesAccepted)
+        store.save(store.settings.value.copy(isOverlayRoutesAccepted = true))
         assertEquals(
-            false,
+            true,
             ClientSettingsStore(preferences, phoneLanguage = "en").settings.value.isOverlayRoutesAccepted,
         )
-        assertEquals(false, preferences.getBoolean("is_overlay_routes_accepted", true))
+        assertEquals(true, preferences.getBoolean("is_overlay_routes_accepted", false))
+    }
+
+    @Test
+    fun aRoutesSwitchSavedOnStaysOn() {
+        val preferences = FakeSharedPreferences()
+        preferences.edit().putBoolean("is_overlay_routes_accepted", true).apply()
+        assertEquals(
+            true,
+            ClientSettingsStore(preferences, phoneLanguage = "en").settings.value.isOverlayRoutesAccepted,
+        )
     }
 
     @Test

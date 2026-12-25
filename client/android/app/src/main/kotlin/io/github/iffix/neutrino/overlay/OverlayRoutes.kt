@@ -7,9 +7,10 @@ import io.github.iffix.neutrino.channel.ChannelOverlay
 
 /**
  * Which of the routes an engine asks for go into the phone's VPN. A route inside the network's own
- * addresses always goes in. Any other route is a subnet route the network hands the phone: it goes in
- * while the person accepts subnet routes, overlaps no network the phone is on, and holds no address the
- * engine dials outside the network. A default route never goes in.
+ * addresses always goes in, a default route never does, and a route holding an address the engine dials
+ * outside the network stays out. Every other route is a subnet route: while the person accepts the
+ * network's routes, all of them go in when none overlaps a network the phone is on, and none goes in when
+ * one does.
  */
 object OverlayRoutes {
     private const val IPV4_BITS = 32
@@ -19,33 +20,59 @@ object OverlayRoutes {
     private const val ALL_BITS = 0xFFFFFFFFL
 
     /**
-     * The routes that go into the VPN, in the order asked.
+     * The routes that go into the VPN, and what the routes switch gives.
      *
      * @param routes The routes the engine asked for, as `address/prefix`.
      * @param ownNetworks The network's own addresses, as `address/prefix`.
-     * @param isAccepted Whether the person accepts subnet routes.
-     * @param avoided The networks the phone is on outside the VPN, and the addresses the engine dials
-     *   outside the network, as `address/prefix`.
-     * @return The routes kept; an IPv6 route other than the default passes as it came.
+     * @param isAccepted Whether the person accepts the network's routes.
+     * @param localNetworks The addresses the phone holds outside the VPN.
+     * @param underlay The addresses the engine dials outside the network, as `address/prefix`.
+     * @return The choice; an IPv6 route other than the default passes as it came.
      */
-    fun chosen(
+    fun choose(
         routes: List<String>,
         ownNetworks: List<String>,
         isAccepted: Boolean,
-        avoided: List<String>,
-    ): List<String> {
+        localNetworks: List<OverlayLocalNetwork>,
+        underlay: List<String>,
+    ): OverlayRouteChoice {
         val own = ownNetworks.mapNotNull(::parse)
-        val local = avoided.mapNotNull(::parse)
-        return routes.filter { route ->
+        val avoided = underlay.mapNotNull(::parse)
+        val kept = mutableSetOf<String>()
+        val subnets = mutableListOf<String>()
+        for (route in routes) {
             val length = route.substringAfter('/', "").toIntOrNull()
             val network = parse(route)
             when {
-                length == 0 -> false
-                network == null -> true
-                own.any { it.contains(network) } -> true
-                else -> isAccepted && local.none { it.overlaps(network) }
+                length == 0 -> Unit
+                network == null -> kept.add(route)
+                own.any { it.contains(network) } -> kept.add(route)
+                avoided.any { it.overlaps(network) } -> Unit
+                route !in subnets -> subnets.add(route)
             }
         }
+        if (!isAccepted) return OverlayRouteChoice(routes.filter { it in kept }, OverlayRoutesState.OFF)
+        val overlaps = subnets.flatMap { route -> overlapsOf(route, localNetworks) }
+        if (overlaps.isNotEmpty()) {
+            return OverlayRouteChoice(routes.filter { it in kept }, OverlayRoutesState.HELD, overlaps = overlaps)
+        }
+        return OverlayRouteChoice(
+            routes.filter { it in kept || it in subnets },
+            OverlayRoutesState.ACCEPTED,
+            accepted = subnets,
+        )
+    }
+
+    /**
+     * The first network of the phone's that a range overlaps.
+     *
+     * @param range The range, as `address/prefix`; an empty or unreadable one overlaps nothing.
+     * @param localNetworks The addresses the phone holds outside the VPN.
+     * @return The overlapped network, its address with the host bits cleared, or null.
+     */
+    fun overlapping(range: String, localNetworks: List<OverlayLocalNetwork>): OverlayLocalNetwork? {
+        if (range.isBlank()) return null
+        return overlapsOf(range, localNetworks).firstOrNull()?.let { OverlayLocalNetwork(it.name, it.network) }
     }
 
     /**
@@ -90,6 +117,15 @@ object OverlayRoutes {
         return host.ifBlank { null }
     }
 
+    private fun overlapsOf(route: String, localNetworks: List<OverlayLocalNetwork>): List<OverlayRouteOverlap> {
+        val network = parse(route) ?: return emptyList()
+        return localNetworks.mapNotNull { local ->
+            parse(local.address)?.takeIf {
+                it.overlaps(network)
+            }?.let { OverlayRouteOverlap(route, it.text, local.name) }
+        }.distinct()
+    }
+
     private fun parse(text: String): Network? {
         val parts = text.split('/')
         val octets = parts[0].split('.')
@@ -108,6 +144,11 @@ object OverlayRoutes {
 
     /** One IPv4 network: its first address and its prefix length. */
     private data class Network(val base: Long, val length: Int) {
+        val text: String
+            get() = (0 until IPV4_PARTS).joinToString(".") {
+                ((base shr (BYTE_BITS * (IPV4_PARTS - 1 - it))) and BYTE_MAX.toLong()).toString()
+            } + "/$length"
+
         fun contains(other: Network): Boolean = other.length >= length && (other.base and mask(length)) == base
 
         fun overlaps(other: Network): Boolean = contains(other) || other.contains(this)

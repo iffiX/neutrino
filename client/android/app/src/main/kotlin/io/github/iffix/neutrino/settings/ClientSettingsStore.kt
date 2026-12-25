@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * The language, the theme and whether the virtual networks' subnet routes are accepted, kept on the
+ * The language, the theme and whether the app tries to take the virtual network's routes, kept on the
  * phone and watched by every screen and the VPN service.
  *
  * @param preferences Where the values are written.

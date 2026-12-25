@@ -30,12 +30,14 @@ import kotlinx.coroutines.launch
  * console that has the phone registered and has assigned no network holds the stage with no
  * deadline until it assigns one, or until Cancel. Nothing retries, nothing moves to another
  * network, and nothing changes the pick. The VPN runs one network at a time. The stage's start
- * and end is one log line with its duration.
+ * and end is one log line with its duration. A network whose hub range overlaps a network the phone
+ * is on is not joined.
  *
  * @param store The bindings, where the pick and Connect at start are kept.
  * @param launcher What starts and stops the VPN service.
  * @param scope Where the stage's deadline runs.
  * @param clock The time in milliseconds, for the stage's duration in the log.
+ * @param localNetworks The addresses the phone holds outside the VPN, read at each connect.
  * @param onPeersChanged Called with a hub whose network is on when the engine's peer list changed.
  * @param onNetworkChanged Called with a hub and its network once the network is on, and with
  *   null once it is off.
@@ -45,16 +47,21 @@ class OverlayController(
     private val launcher: OverlayLauncher,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val localNetworks: () -> List<OverlayLocalNetwork> = { emptyList() },
     private val onPeersChanged: (String) -> Unit = {},
     private val onNetworkChanged: (String, ChannelOverlayRoute?) -> Unit,
 ) {
     private val lock = Any()
     private val current = MutableStateFlow<Map<String, OverlayLine>>(emptyMap())
+    private val chosenRoutes = MutableStateFlow<OverlayRouteChoice?>(null)
     private var active: Attempt? = null
     private var timer: Job? = null
 
     /** Every hub's virtual network by binding id; a hub not in the map is off with no error. */
     val lines: StateFlow<Map<String, OverlayLine>> = current.asStateFlow()
+
+    /** What the routes switch gives on the network that runs, null while none runs. */
+    val routes: StateFlow<OverlayRouteChoice?> = chosenRoutes.asStateFlow()
 
     /** Connect once the one hub whose Connect at start is on, and follow the bindings from now on. */
     fun start() {
@@ -64,7 +71,8 @@ class OverlayController(
 
     /**
      * Press Connect: one attempt on the hub's picked network, in its `login` stage. A press while
-     * any network runs is dropped.
+     * any network runs is dropped, and a network whose hub range overlaps one of the phone's networks
+     * ends off with `overlay_range_overlap`.
      *
      * @param bindingId The hub.
      */
@@ -77,6 +85,18 @@ class OverlayController(
         val overlay = OverlayChoice.preferred(binding)
         if (overlay == null) {
             put(bindingId, OverlayLine(error = ChannelResult.refused("overlay_missing")))
+            return@synchronized
+        }
+        val overlapped = OverlayRoutes.overlapping(overlay.hubNetwork, localNetworks())
+        if (overlapped != null) {
+            val error = ChannelResult.refused(
+                "overlay_range_overlap",
+                "range" to overlay.hubNetwork,
+                "network" to overlapped.address,
+                "name" to overlapped.name,
+            )
+            put(bindingId, OverlayLine(network = overlay.provider, error = error))
+            Log.i(CLIENT_LOG_TAG, "virtual network ${overlay.provider} of $bindingId: not joined, ${error.wordParams}")
             return@synchronized
         }
         val attempt = Attempt(bindingId, overlay.provider, clock())
@@ -179,6 +199,19 @@ class OverlayController(
     }
 
     /**
+     * Take which routes the VPN service put in the running network's device.
+     *
+     * @param bindingId The hub whose network runs.
+     * @param provider The network's provider.
+     * @param choice The routes that went in, and what the routes switch gave.
+     */
+    fun routesChosen(bindingId: String, provider: String, choice: OverlayRouteChoice) = synchronized(lock) {
+        val attempt = active ?: return@synchronized
+        if (attempt.bindingId != bindingId || attempt.provider != provider) return@synchronized
+        chosenRoutes.value = choice
+    }
+
+    /**
      * The running engine's peer list changed: a peer appeared or went. A network that is on
      * passes it to its hub as a network change.
      *
@@ -275,6 +308,7 @@ class OverlayController(
             log(attempt, "stage ${stage.wireName} ended after ${elapsed(attempt)}: ${error?.code ?: "cancelled"}")
         }
         active = null
+        chosenRoutes.value = null
         timer?.cancel()
         timer = null
         if (!isStopped) launcher.stop()

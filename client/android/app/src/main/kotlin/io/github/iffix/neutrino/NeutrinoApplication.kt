@@ -33,6 +33,7 @@ import io.github.iffix.neutrino.forward.PortForwardRow
 import io.github.iffix.neutrino.forward.PortForwards
 import io.github.iffix.neutrino.forward.TransportLocalForwarder
 import io.github.iffix.neutrino.overlay.OverlayController
+import io.github.iffix.neutrino.overlay.OverlayLocalNetwork
 import io.github.iffix.neutrino.overlay.ServiceOverlayLauncher
 import io.github.iffix.neutrino.pathtest.PathTestLine
 import io.github.iffix.neutrino.pathtest.PathTests
@@ -84,7 +85,7 @@ class NeutrinoApplication : Application() {
     /** Where every session and every service runs; a job that fails is logged and ends alone. */
     val scope: CoroutineScope = appScope()
 
-    /** The language, the theme and whether the virtual networks' subnet routes are accepted. */
+    /** The language, the theme and whether the app tries to take the virtual network's routes. */
     val settingsStore: ClientSettingsStore by lazy {
         ClientSettingsStore(
             preferences = getSharedPreferences(CLIENT_SETTINGS_FILE_NAME, Context.MODE_PRIVATE),
@@ -174,6 +175,7 @@ class NeutrinoApplication : Application() {
             store = bindingStore,
             launcher = ServiceOverlayLauncher(this),
             scope = scope,
+            localNetworks = ::localNetworks,
             onPeersChanged = { bindingId -> connections.session(bindingId)?.networkChanged() },
         ) { bindingId, route -> connections.session(bindingId)?.overlayChanged(route) }
     }
@@ -376,6 +378,17 @@ class NeutrinoApplication : Application() {
             put("id", entryId)
         }
         return connections.session(bindingId)?.openStream(open) ?: ChannelResult.refused("unknown_hub")
+    }
+
+    /** The addresses the phone holds on its networks that are not a VPN. */
+    private fun localNetworks(): List<OverlayLocalNetwork> {
+        val connectivity = getSystemService(ConnectivityManager::class.java)
+
+        @Suppress("DEPRECATION")
+        val networks = connectivity.allNetworks
+        return networks.filter {
+            connectivity.getNetworkCapabilities(it)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) == true
+        }.flatMap { OverlayLocalNetwork.ofLink(connectivity.getLinkProperties(it)) }
     }
 
     private fun hasNetwork(): Boolean = getSystemService(ConnectivityManager::class.java).activeNetwork != null

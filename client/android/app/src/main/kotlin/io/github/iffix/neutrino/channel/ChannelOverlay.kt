@@ -22,6 +22,8 @@ import kotlinx.serialization.Serializable
  * @property configServer The EasyTier console with its account token, in console mode.
  * @property isSecureMode Whether the console is spoken to over its secure tunnel.
  * @property hubAddress The hub's own address on the network, empty when not known.
+ * @property hubNetwork The network of the hub's address with its prefix, as `100.88.0.0/16`, empty when
+ *   not known.
  * @property tailnet The tailnet, by its MagicDNS suffix.
  * @property authKey A one-time key to join the tailnet with, carried by a link alone and kept on the binding.
  */
@@ -38,6 +40,7 @@ data class ChannelOverlay(
     @SerialName("config_server") val configServer: String = "",
     @SerialName("is_secure_mode") val isSecureMode: Boolean = false,
     @SerialName("hub_address") val hubAddress: String = "",
+    @SerialName("hub_network") val hubNetwork: String = "",
     val tailnet: String = "",
     @SerialName("auth_key") val authKey: String = "",
 ) {

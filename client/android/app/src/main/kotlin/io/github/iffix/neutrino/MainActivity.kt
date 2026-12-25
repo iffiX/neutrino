@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
         val hubs by application.hubs.collectAsStateWithLifecycle()
         val join by application.connections.join.collectAsStateWithLifecycle()
         val update by application.updater.state.collectAsStateWithLifecycle()
+        val overlayRoutes by application.overlays.routes.collectAsStateWithLifecycle()
         val context = LocalContext.current
         val actions =
             remember(context) {
@@ -75,6 +76,7 @@ class MainActivity : ComponentActivity() {
                     platform = platform,
                     version = BuildConfig.VERSION_NAME,
                     settings = settings,
+                    overlayRoutes = overlayRoutes,
                     onSaveSettings = application.settingsStore::save,
                     hubs = hubs,
                     join = join,

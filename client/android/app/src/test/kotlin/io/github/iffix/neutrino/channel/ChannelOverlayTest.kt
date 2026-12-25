@@ -1,5 +1,8 @@
 package io.github.iffix.neutrino.channel
 
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -32,6 +35,26 @@ class ChannelOverlayTest {
         assertEquals(listOf(other), withLinkKeys(listOf(other), listOf(linked)))
         val fresh = state.copy(authKey = "k2")
         assertEquals(listOf(fresh), withLinkKeys(listOf(fresh), listOf(linked)))
+    }
+
+    @Test
+    fun theHubsRangeIsReadAndEmptyWhenTheHubSendsNone() {
+        val named = buildJsonObject {
+            put("provider", JsonPrimitive("netbird"))
+            put("setup_key", JsonPrimitive("k"))
+            put("hub_network", JsonPrimitive("100.88.0.0/16"))
+        }
+        val bare = buildJsonObject {
+            put("provider", JsonPrimitive("netbird"))
+            put("setup_key", JsonPrimitive("k"))
+        }
+        val overlays = EnrollmentLink.cleanOverlays(
+            buildJsonArray {
+                add(named)
+                add(bare)
+            },
+        )
+        assertEquals(listOf("100.88.0.0/16", ""), overlays.map { it.hubNetwork })
     }
 
     @Test
