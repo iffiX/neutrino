@@ -574,3 +574,66 @@ def test_the_windows_save_dialog_is_where_the_resident_saves(
 
     (resident,) = residents.made
     assert resident.file_saver is save
+
+
+LINK = "neutrino://enroll/abc"
+
+
+def test_a_start_with_a_link_starts_the_client_without_it(
+    platform, residents, monkeypatch, tmp_path
+):
+    program = str(tmp_path / "nclient")
+    monkeypatch.setattr(platform, "client_programs", lambda: [program])
+    started = []
+    monkeypatch.setattr(gui_cli, "_start_detached", started.append)
+    monkeypatch.setattr(
+        gui_cli, "open_shell_window", lambda **kwargs: pytest.fail("no window")
+    )
+
+    assert gui_cli.main(link=LINK) == 0
+
+    assert started == [[program, "gui"]]
+    assert residents.made == []
+    left = os.path.join(platform.config_dir(), gui_cli.CLIENT_JOIN_LINK_FILE_NAME)
+    with open(left, encoding="utf-8") as stream:
+        assert stream.read() == LINK
+    assert os.stat(left).st_mode & 0o777 == 0o600
+
+
+def test_the_client_a_link_started_takes_the_link_from_the_file_once(
+    platform, residents, monkeypatch
+):
+    left = os.path.join(platform.config_dir(), gui_cli.CLIENT_JOIN_LINK_FILE_NAME)
+    os.makedirs(os.path.dirname(left), exist_ok=True)
+    gui_cli._write_private(left, LINK)
+    monkeypatch.setattr(gui_cli, "open_shell_window", lambda **kwargs: None)
+
+    assert gui_cli.main() == 0
+
+    (resident,) = residents.made
+    assert resident.links == [LINK]
+    assert not os.path.exists(left)
+
+
+def test_a_link_left_for_a_client_that_holds_nothing_is_dropped_and_logged(
+    platform, residents, monkeypatch, capsys
+):
+    left = os.path.join(platform.config_dir(), gui_cli.CLIENT_JOIN_LINK_FILE_NAME)
+    os.makedirs(os.path.dirname(left), exist_ok=True)
+    gui_cli._write_private(left, LINK)
+    monkeypatch.setattr(
+        gui_cli, "open_shell_window", lambda **kwargs: pytest.fail("no window")
+    )
+    monkeypatch.setattr(
+        wording,
+        "ask_hold",
+        lambda verb: {"code": "client_held", "params": {"account": "lab"}},
+    )
+
+    assert gui_cli.main() == 0
+
+    (resident,) = residents.made
+    assert resident.links == []
+    assert not os.path.exists(left)
+    err = capsys.readouterr().err
+    assert "join link was dropped" in err and LINK not in err

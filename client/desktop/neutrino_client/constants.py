@@ -321,6 +321,9 @@ CLIENT_CLIPBOARD_TIMEOUT_S = 5
 # previous one beside it. A window process has no terminal to speak to.
 CLIENT_LOG_FILE_NAME = "client.log"
 CLIENT_LOG_KEEP_BYTES = 1024 * 1024
+# The 0600 file a start opened with a join link leaves the client it starts,
+# under the configuration directory, read and deleted at that client's start.
+CLIENT_JOIN_LINK_FILE_NAME = "join_link"
 
 # The daemons the packages carry and register as system services: the
 # client daemon, which runs EasyTier's core and which the client asks over

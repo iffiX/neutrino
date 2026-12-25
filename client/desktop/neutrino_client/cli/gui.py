@@ -22,6 +22,7 @@ import base64
 import datetime
 import os
 import signal
+import subprocess
 import sys
 import threading
 import time
@@ -31,6 +32,7 @@ from neutrino_client.cli import wording
 from neutrino_client.constants import (
     CLIENT_GUI_WINDOW_TITLE_KEY,
     CLIENT_HOLD_RENEW_S,
+    CLIENT_JOIN_LINK_FILE_NAME,
     CLIENT_LOG_FILE_NAME,
     CLIENT_LOG_KEEP_BYTES,
 )
@@ -56,6 +58,12 @@ from neutrino_client.platforms.detect import detect_platform
 def main(*, is_hidden: bool = False, link: str = "") -> int:
     """Run the resident, or hand the ask to the one already running.
 
+    A start with a link never runs the client itself: it hands the link to
+    the client running, or leaves it in a 0600 file and starts the
+    installed client with no link, so no long-lived process carries the
+    link on its command line. Only a checkout, which has no installed
+    client to start, runs with the link it was given.
+
     Args:
         is_hidden: Whether to start in the tray with no window shown.
         link: A ``neutrino://enroll/`` link the system opened the client
@@ -70,6 +78,8 @@ def main(*, is_hidden: bool = False, link: str = "") -> int:
     except PlatformUnsupportedError as error:
         print(wording.word_code(error.code), file=sys.stderr)
         return 1
+    if link and _hand_over_link(platform, socket_path, link):
+        return 0
     log = ResidentLog(path=os.path.join(platform.log_dir(), CLIENT_LOG_FILE_NAME))
     resident = ClientResident(platform=platform, log=log)
     server = ControlServer(
@@ -77,7 +87,10 @@ def main(*, is_hidden: bool = False, link: str = "") -> int:
     )
     if not server.bind():
         return _show_running(socket_path, link)
+    link = _take_link_file(platform) or link
     if wording.hold_machine():
+        if link:
+            log("a join link was dropped: another account's client holds the machine")
         server.stop()
         return 0
     _keep_holding()
@@ -93,6 +106,85 @@ def main(*, is_hidden: bool = False, link: str = "") -> int:
         resident.shutdown()
         server.stop()
     return _end(status)
+
+
+def _hand_over_link(platform, socket_path: str, link: str) -> bool:
+    """Hand a join link to the running client, or to a client started for it.
+
+    Args:
+        platform: The platform.
+        socket_path: The control socket.
+        link: The link.
+
+    Returns:
+        True once the link is handed over; False in a checkout, with no
+        installed client to start, where this process runs the client.
+    """
+    if _ask_running(socket_path, link):
+        return True
+    programs = platform.client_programs()
+    if not programs:
+        return False
+    path = os.path.join(platform.config_dir(), CLIENT_JOIN_LINK_FILE_NAME)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        _write_private(path, link)
+        _start_detached([programs[-1], "gui"])
+    except OSError as error:
+        print(f"the client could not be started: {error}", file=sys.stderr)
+        return True
+    return True
+
+
+def _write_private(path: str, text: str) -> None:
+    """Write a file only its owner reads, replacing one there."""
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+        stream.write(text)
+
+
+def _start_detached(argv: list) -> None:
+    """Start a program apart from this process, which ends at once.
+
+    Raises:
+        OSError: When it cannot be started.
+    """
+    if os.name == "nt":
+        flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        subprocess.Popen(
+            argv,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=flags,
+        )
+        return
+    subprocess.Popen(
+        argv,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+
+
+def _take_link_file(platform) -> str:
+    """The join link a start left for this client, read and deleted; empty for none."""
+    path = os.path.join(platform.config_dir(), CLIENT_JOIN_LINK_FILE_NAME)
+    try:
+        with open(path, "r", encoding="utf-8") as stream:
+            link = stream.read().strip()
+    except OSError:
+        return ""
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+    return link
 
 
 def _keep_holding() -> None:
@@ -193,6 +285,22 @@ def _show_running(socket_path: str, link: str = "") -> int:
     Returns:
         0 when it answered, 1 when nothing did.
     """
+    if _ask_running(socket_path, link):
+        return 0
+    print(wording.word_code("control_socket_unavailable"), file=sys.stderr)
+    return 1
+
+
+def _ask_running(socket_path: str, link: str) -> bool:
+    """Ask the client holding the socket, if one answers, to show its window.
+
+    Args:
+        socket_path: The control socket.
+        link: A join link to hand it with the ask; empty for none.
+
+    Returns:
+        Whether a running client took the ask.
+    """
     try:
         status, _state = client.request(
             socket_path=socket_path, method="GET", path="/api/state", timeout_s=2
@@ -204,11 +312,10 @@ def _show_running(socket_path: str, link: str = "") -> int:
                 path="/api/show",
                 body={"link": link} if link else None,
             )
-            return 0
+            return True
     except (OSError, ValueError):
         pass
-    print(wording.word_code("control_socket_unavailable"), file=sys.stderr)
-    return 1
+    return False
 
 
 def _open(os_name: str, resident, *, is_hidden: bool) -> int:
