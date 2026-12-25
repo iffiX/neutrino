@@ -2799,7 +2799,8 @@ function drawAiEntry(card, state, hub, entry) {
     reason = entryReason(hub, entry, true);
   }
   card.appendChild(entryRow(hub, entry, (payload.endpoint || '') + forwardedTo(entry),
-    isInUse && ai.is_active ? t('ui.ai_on') : '', [config, toggle], reason, extras));
+    isInUse && ai.is_active ? t('ui.ai_on') : '', [config, toggle], reason, extras,
+    t('ui.module_ai_gateway')));
 }
 
 // Switching a gateway on makes its hub the exit first, then points the
