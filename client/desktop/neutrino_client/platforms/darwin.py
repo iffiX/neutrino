@@ -418,7 +418,7 @@ class DarwinPlatform(ClientPlatform):
         Raises:
             ShareAttachError: ``unmount_failed`` with the tool's own words.
         """
-        volume = os.path.realpath(location) if os.path.islink(location) else location
+        volume = _linked_volume(location)
         try:
             result = run_quietly(
                 [UNMOUNT_TOOL, "unmount", volume], timeout_s=UNMOUNT_TIMEOUT_S
@@ -445,7 +445,7 @@ class DarwinPlatform(ClientPlatform):
         """
         if not location:
             return False
-        volume = os.path.realpath(location) if os.path.islink(location) else location
+        volume = _linked_volume(location)
         for _source, mounted_at, _options in self._mount_table():
             if mounted_at == volume:
                 return True
@@ -712,6 +712,18 @@ class DarwinPlatform(ClientPlatform):
             ):
                 return mounted_at
         return ""
+
+
+def _linked_volume(location: str) -> str:
+    """The volume a place links to, read from the link alone; the place itself when it is no link.
+
+    Nothing inside the volume is touched, so no read waits on the system's
+    network volume prompt.
+    """
+    try:
+        return os.readlink(location)
+    except OSError:
+        return location
 
 
 def process_program_path(pid: int) -> str:

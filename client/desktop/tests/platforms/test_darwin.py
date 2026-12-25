@@ -502,6 +502,32 @@ def test_attachment_is_read_from_the_mount_table(monkeypatch):
     assert recorder.commands == [["mount"]] * 3
 
 
+def test_a_linked_place_is_read_without_touching_its_volume(monkeypatch, tmp_path):
+    recorder = CommandRecorder([completed(stdout=volume_table())] * 2)
+    monkeypatch.setattr(darwin_module.subprocess, "run", recorder)
+    place = tmp_path / "media"
+    place.symlink_to("/Volumes/media")
+    touched = []
+    real_lstat, real_stat = os.lstat, os.stat
+
+    def lstat(path, *args, **kwargs):
+        touched.append(str(path))
+        return real_lstat(path, *args, **kwargs)
+
+    def stat(path, *args, **kwargs):
+        touched.append(str(path))
+        return real_stat(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "lstat", lstat)
+    monkeypatch.setattr(os, "stat", stat)
+
+    assert DarwinPlatform().is_share_attached(location=str(place))
+    DarwinPlatform().detach_share(location=str(place))
+
+    assert not [path for path in touched if path.startswith("/Volumes")]
+    assert recorder.commands[-1] == ["diskutil", "unmount", "/Volumes/media"]
+
+
 def test_an_empty_location_is_not_attached_and_asks_nothing(monkeypatch):
     recorder = CommandRecorder()
     monkeypatch.setattr(darwin_module.subprocess, "run", recorder)

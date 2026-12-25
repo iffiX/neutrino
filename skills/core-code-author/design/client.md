@@ -1001,6 +1001,12 @@ and the client makes the place a symbolic link to it, removed at the
 unmount; **Unmount** ejects that mount point with `diskutil unmount`, which
 needs no administrator. A volume the system already has mounted for the
 same address, port and share is taken as mounted, not mounted twice.
+Whether a place is mounted, and which volume an unmount ejects, is read from
+the link itself and the mount table, and nothing inside the volume is
+touched: a first touch of a network volume by a new client program waits on
+the system's prompt to reach network volumes, and the start of a client
+upgraded with a share still mounted, which undoes what the last run left
+before it dials any hub, waited on it with every hub reading connecting.
 
 The system's own dialogs belong to the system, and the client waits for
 them rather than answering or killing them: the first connection to a server
