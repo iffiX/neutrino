@@ -32,12 +32,16 @@ SERVICES_CONTAINER_WEB = "web"
 
 SERVICES_HTTP_SCHEMES = ("http", "https")
 
+# A new declared app's name: English letters, digits, space, -, _ and .
+SERVICES_DECLARED_NAME_PATTERN = r"[A-Za-z0-9 ._-]+"
+
 SERVICES_PORT_MIN = 1
 SERVICES_PORT_MAX = 65535
 SERVICES_SAMBA_DEFAULT_PORT = 445
 
 # What the API answers with when a declared service is refused or missing.
 SERVICES_ERROR_INVALID = "declared_service_invalid"
+SERVICES_ERROR_NAME_INVALID = "declared_service_name_invalid"
 SERVICES_ERROR_UNKNOWN = "declared_service_unknown"
 # The panel's Open of an id that names no web entry published now.
 SERVICES_CODE_ENTRY_UNKNOWN = "entry_unknown"

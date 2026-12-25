@@ -50,18 +50,28 @@ class _WallClock:
 
 
 class _WallTimedCondition(threading.Condition):
-    """A condition whose timed wait ends at a time on the fake wall clock."""
+    """A condition whose timed wait ends at a time on the fake wall clock.
+
+    A notify is counted, so one that lands between two polls still ends the
+    wait.
+    """
 
     def __init__(self, wall: _WallClock, lock=None) -> None:
         super().__init__(lock)
         self._wall = wall
+        self._notified = 0
+
+    def notify(self, n=1) -> None:
+        self._notified += 1
+        super().notify(n)
 
     def wait(self, timeout=None) -> bool:
         if timeout is None:
             return super().wait()
+        seen = self._notified
         deadline = self._wall.now() + timeout
         while self._wall.now() < deadline:
-            if super().wait(0.01):
+            if super().wait(0.01) or self._notified != seen:
                 return True
         return False
 
@@ -121,8 +131,12 @@ def test_a_timer_fires_on_time_when_the_wall_clock_is_set_back(wall):
     fired = threading.Event()
     timer = _made_on(wall, lambda: MonotonicTimer(WAIT_S, fired.set))
     wall.set_back_later(SET_BACK_BY_S)
-    timer.start()
-    took = _took(lambda: fired.wait(WAIT_S + SLACK_S))
+
+    def start_and_wait() -> None:
+        timer.start()
+        fired.wait(WAIT_S + SLACK_S)
+
+    took = _took(start_and_wait)
     assert fired.is_set()
     assert WAIT_S - 0.01 <= took < WAIT_S + SLACK_S
 

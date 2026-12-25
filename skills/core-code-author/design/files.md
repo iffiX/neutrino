@@ -494,11 +494,10 @@ administrator made from one another account planted.
 A name that cannot be freed, as when another account holds a file open under
 it, ends the install in an error before the installer writes anything under
 that name, and so does an access list that cannot be set.
-The client's package removes the earlier version inside its own transaction,
-so that failed install puts the earlier client back with its services
-running. The hub's and the agent's packages remove the earlier version before
-their transaction, which the agent's removal of an earlier RustDesk depends
-on, and a failed install of either leaves neither version installed.
+Each package, the hub's, the agent's and the client's, removes the earlier
+version inside its own transaction, so that failed install puts the earlier
+version back with its services running. The agent's removal of an earlier
+RustDesk runs after the earlier version's removal in that transaction.
 
 On macOS the postinstall creates `config` and `state` owned by root:wheel
 with mode 0700, and the `chmod 0600` on each secret holds as on Linux. The agent's `state` alone is mode 755, so every account reaches

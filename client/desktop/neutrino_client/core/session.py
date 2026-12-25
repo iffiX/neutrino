@@ -812,7 +812,7 @@ class ClientHubSession:
             self._overlay_provider = provider if host else ""
             self._is_overlay_on = bool(provider)
             if is_changed:
-                self._is_dial_due = self._is_dialed
+                self._is_dial_due = True
         if provider:
             self.change_network()
         elif is_changed:
@@ -843,7 +843,7 @@ class ClientHubSession:
         """Take the binding back from the client that replaced it, and connect now."""
         with self._lock:
             self._is_replaced = False
-            self._is_dial_due = self._is_dialed
+            self._is_dial_due = True
         self._news.set()
         self._on_change()
 
@@ -1287,7 +1287,7 @@ class ClientHubSession:
             self._binding["paths_off"] = sorted(paths_off)
             self._binding["is_auto_connect"] = bool(is_auto_connect)
             if is_changed:
-                self._is_dial_due = self._is_dialed
+                self._is_dial_due = True
                 self._is_round_due = (
                     self._is_round_due
                     or not self._is_welcomed
@@ -1497,10 +1497,14 @@ class ClientHubSession:
 
     def _dial(self) -> None:
         """Give the transport the binding and every candidate."""
+        # The round taken here is one asked for before the candidates are
+        # read; one asked for later stays due for the next turn.
         with self._lock:
             binding = dict(self._binding)
             label = self._label
             self._is_dial_due = False
+            is_round_wanted = self._is_round_due
+            self._is_round_due = False
         candidates = self._candidates()
         answer = self._command(
             "dial",
@@ -1515,13 +1519,13 @@ class ClientHubSession:
             },
         )
         if answer is None:
+            with self._lock:
+                self._is_round_due = self._is_round_due or is_round_wanted
             return
         with self._lock:
             was_dialed = self._is_dialed
             self._is_dialed = True
-            is_round_due = self._is_round_due and was_dialed
-            self._is_round_due = False
-        if is_round_due:
+        if is_round_wanted and was_dialed:
             self._command("round", {"binding": label})
         self._log(
             "dialling the hub at "
@@ -1791,7 +1795,7 @@ class ClientHubSession:
             self._state_hash = str(message.get("hash", "") or "")
             self._is_refreshing = False
             if is_moved:
-                self._is_dial_due = self._is_dialed
+                self._is_dial_due = True
                 self._is_round_due = True
         self._take_disabled(is_disabled)
         if not is_disabled:
@@ -2436,7 +2440,7 @@ class ClientHubSession:
             self._networks = networks
             self._networks_read_at = self._clock()
             if is_changed:
-                self._is_dial_due = self._is_dialed
+                self._is_dial_due = True
         if is_changed:
             self._news.set()
             self._on_change()

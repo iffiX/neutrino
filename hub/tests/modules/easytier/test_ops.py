@@ -381,6 +381,7 @@ def applier_box(monkeypatch, tmp_path):
     monkeypatch.setattr(ops, "SYSTEM_SYSTEMD_DIR", tmp_path / "systemd")
     monkeypatch.setattr(ops, "EASYTIER_CORE_PATH", core)
     monkeypatch.setattr(ops, "is_dev_root_set", lambda: False)
+    monkeypatch.setattr(ops, "device_addresses", lambda: {"enp1s0": "192.168.1.5/24"})
     monkeypatch.setattr(ops, "refresh_unit", lambda: commands.append(["refresh"]))
     monkeypatch.setattr(
         ops, "run", lambda command, **kwargs: commands.append(list(command))
@@ -413,6 +414,23 @@ def test_manual_mode_runs_the_engine_on_the_network_file(applier_box):
     ]
 
 
+def test_manual_mode_leaves_out_a_peer_at_one_of_the_boxs_own_addresses(
+    applier_box,
+):
+    generated, _commands, _core, _systemd = applier_box
+    config = EasyTierConfig(
+        network_name="home",
+        peers=["tcp://192.168.1.5:11010", "tcp://198.51.100.7:11010"],
+    )
+    config.set_secret("a-network-secret")
+
+    ops.EasyTierConfigApplier().apply(config, hostname="neutrino")
+
+    network = (generated / "easytier.toml").read_text()
+    assert "192.168.1.5" not in network
+    assert 'uri = "tcp://198.51.100.7:11010"' in network
+
+
 def test_console_mode_runs_the_engine_on_the_console_and_leaves_no_network_file(
     applier_box,
 ):
@@ -426,12 +444,16 @@ def test_console_mode_runs_the_engine_on_the_console_and_leaves_no_network_file(
     ops.EasyTierConfigApplier().apply(config, hostname="neutrino")
 
     dropin = dropin_of(systemd)
+    environment = generated / "easytier_console.env"
     assert dropin.read_text().splitlines()[-1] == (
-        f'ExecStart="{core}" "--config-server" "{CONSOLE}" "--secure-mode=true" '
-        '"--rpc-portal" "127.0.0.1:15888"'
+        f'ExecStart="{core}" "--secure-mode=true" "--rpc-portal" "127.0.0.1:15888"'
     )
+    assert f"EnvironmentFile={environment}" in dropin.read_text().splitlines()
+    assert "etk_example" not in dropin.read_text()
     assert oct(dropin.stat().st_mode & 0o777) == "0o644"
-    assert list(generated.iterdir()) == []
+    assert environment.read_text() == f"ET_CONFIG_SERVER={CONSOLE}\n"
+    assert oct(environment.stat().st_mode & 0o777) == "0o600"
+    assert list(generated.iterdir()) == [environment]
     assert commands[-2:] == [
         ["systemctl", "daemon-reload"],
         ["systemctl", "restart", "neutrino_hub_easytier.service"],
@@ -487,7 +509,17 @@ def supervised_box(elsewhere, applier_box, monkeypatch, tmp_path, fake_controlle
     generated, commands, core, systemd = applier_box
     monkeypatch.setattr(ops, "SYSTEM_SERVICES_STATE_PATH", tmp_path / "services.json")
     monkeypatch.setattr(ops, "EASYTIER_HUB_HOME_DIR", tmp_path / "easytier")
+    monkeypatch.setattr(ops, "hub_platform", RootOnlyFiles)
     return generated, commands, core, systemd, fake_controller
+
+
+class RootOnlyFiles:
+    """The platform as the applier asks it to close a file to root."""
+
+    closed: list = []
+
+    def make_root_only(self, path) -> None:
+        self.closed.append(path)
 
 
 def test_elsewhere_the_start_line_goes_to_the_controller(supervised_box):
@@ -513,30 +545,27 @@ def test_elsewhere_the_start_line_goes_to_the_controller(supervised_box):
 
 
 def test_elsewhere_an_enabled_engine_is_restarted_on_its_new_line(supervised_box):
-    _, _, core, _, controller = supervised_box
+    generated, _, core, _, controller = supervised_box
     controller.enabled.add("easytier")
     config = EasyTierConfig(mode="console", is_secure_mode=True)
     config.set_config_server(CONSOLE)
 
     ops.EasyTierConfigApplier().apply(config, hostname="neutrino")
 
+    environment = generated / "easytier_console.env"
     assert controller.verbs() == [
         (
             "set_start_line",
             "easytier",
-            [
-                str(core),
-                "--config-server",
-                CONSOLE,
-                "--secure-mode=true",
-                "--rpc-portal",
-                "127.0.0.1:15888",
-            ],
+            [str(core), "--secure-mode=true", "--rpc-portal", "127.0.0.1:15888"],
             {"HOME": str(ops.EASYTIER_HUB_HOME_DIR)},
             None,
+            str(environment),
         ),
         ("restart", "easytier"),
     ]
+    assert environment.read_text() == f"ET_CONFIG_SERVER={CONSOLE}\n"
+    assert RootOnlyFiles.closed[-1] == environment
 
 
 def test_elsewhere_nothing_to_run_stops_the_engine_and_forgets_its_line(
@@ -563,11 +592,13 @@ def test_elsewhere_the_held_start_line_is_what_current_means(supervised_box, tmp
     generated, _, core, _, controller = supervised_box
     config = EasyTierConfig(mode="console")
     config.set_config_server(CONSOLE)
-    argv = [str(core), "--config-server", CONSOLE, "--rpc-portal", "127.0.0.1:15888"]
+    argv = [str(core), "--rpc-portal", "127.0.0.1:15888"]
+    environment = generated / "easytier_console.env"
+    generated.mkdir()
+    environment.write_text(f"ET_CONFIG_SERVER={CONSOLE}\n")
+    line = {"argv": argv, "env_file": str(environment)}
     (tmp_path / "services.json").write_text(
-        json.dumps(
-            {"enabled": ["easytier"], "start_lines": {"easytier": {"argv": argv}}}
-        )
+        json.dumps({"enabled": ["easytier"], "start_lines": {"easytier": line}})
     )
     controller.active.add("easytier")
     applier = ops.EasyTierConfigApplier()
@@ -575,8 +606,11 @@ def test_elsewhere_the_held_start_line_is_what_current_means(supervised_box, tmp
     assert applier.is_current(config, hostname="neutrino")
     config.is_secure_mode = True
     assert not applier.is_current(config, hostname="neutrino")
-    controller.active.clear()
     config.is_secure_mode = False
+    config.set_config_server(CONSOLE + "2")
+    assert not applier.is_current(config, hostname="neutrino")
+    config.set_config_server(CONSOLE)
+    controller.active.clear()
     assert not applier.is_current(config, hostname="neutrino")
 
 

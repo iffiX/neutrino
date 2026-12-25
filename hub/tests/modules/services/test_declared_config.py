@@ -6,8 +6,11 @@ or ``generic_udp`` reads as an app of one entry with the record's id, a
 ``samba`` record as an app with one ``file`` entry per share, and each is
 written into ``apps`` at the next write; a declaration is refused
 ``declared_service_invalid {field}`` naming ``name``, ``host``, ``entries``
-(no entry, or two entries of one name) or ``entries.<n>.<field>``; and a ``file`` entry left without a port gets
-445.
+(no entry, or two entries of one name) or ``entries.<n>.<field>``; a name
+of other characters than English letters, digits, space, ``-``, ``_`` and
+``.`` refused ``declared_service_name_invalid {field: name}``, while an app
+stored with one reads back as it was; and a ``file`` entry left without a
+port gets 445.
 """
 
 import json
@@ -172,6 +175,58 @@ def test_a_declaration_is_refused_by_the_field_that_is_wrong(config_dir, fields,
     assert refused.value.code == "declared_service_invalid"
     assert refused.value.params == {"field": field}
     assert not (config_dir / SERVICES_DECLARED_PATH).exists()
+
+
+@pytest.mark.parametrize("name", ["NAS box", "my-app_2.0", "Gitea"])
+def test_a_name_of_english_letters_digits_space_and_three_marks_is_kept(
+    config_dir, name
+):
+    app = DeclaredAppRegistry().add(
+        name=name, host="h", entries=[{"type": "port", "port": 22}], description=""
+    )
+
+    assert DeclaredAppRegistry().get(app.id).name == name
+
+
+@pytest.mark.parametrize("name", ["笔记", "NAS 盒子", "café", "a/b", "a+b", "a:b"])
+def test_a_name_of_any_other_character_is_refused_by_its_own_code(config_dir, name):
+    with pytest.raises(ServiceFieldInvalidError) as refused:
+        DeclaredAppRegistry().add(
+            name=name, host="h", entries=[{"type": "port", "port": 22}], description=""
+        )
+
+    assert refused.value.code == "declared_service_name_invalid"
+    assert refused.value.params == {"field": "name"}
+    assert not (config_dir / SERVICES_DECLARED_PATH).exists()
+
+
+def test_an_app_stored_with_a_name_of_other_characters_reads_back_as_it_was(
+    config_dir,
+):
+    write_config(
+        SERVICES_DECLARED_PATH,
+        {
+            "apps": [
+                {
+                    "id": "a1",
+                    "name": "笔记",
+                    "host": "h",
+                    "description": "",
+                    "created_at": "",
+                    "entries": [{"type": "port", "port": 22}],
+                }
+            ]
+        },
+    )
+    registry = DeclaredAppRegistry()
+    registry.add(
+        name="NAS", host="h", entries=[{"type": "port", "port": 23}], description=""
+    )
+
+    assert sorted(app.name for app in DeclaredAppRegistry().list_apps()) == [
+        "NAS",
+        "笔记",
+    ]
 
 
 def test_deleting_an_unknown_app_is_a_key_error(config_dir):

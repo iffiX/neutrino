@@ -68,6 +68,7 @@
   "code.account_logon_refused": "Windows refused the logon of {account}: {detail}",
   "code.credential_missing": "{account} needs its Windows password; type it in the account's form.",
   "code.declared_service_invalid": "The {field} is not one this service can have.",
+  "code.declared_service_name_invalid": "The service name may use only English letters, digits, spaces, -, _ and .",
   "code.declared_service_unknown": "That service is already gone; reload.",
   "code.default_account_missing": "This machine has no default account yet.",
   "code.device_unknown": "There is no device {device_id}.",

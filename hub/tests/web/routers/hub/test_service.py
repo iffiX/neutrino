@@ -311,6 +311,22 @@ def test_a_bad_declaration_is_refused_by_field(api):
     }
 
 
+def test_a_declaration_named_in_chinese_is_refused_naming_the_field(api):
+    client, _ = api
+
+    answer = client.post(
+        "/api/hub/service/declaration/add",
+        json={"name": "笔记", "host": "h", "entries": [{"type": "port", "port": 22}]},
+    )
+
+    assert answer.status_code == 400
+    assert answer.json()["detail"] == {
+        "code": "declared_service_name_invalid",
+        "params": {"field": "name"},
+    }
+    assert DeclaredAppRegistry().list_apps() == []
+
+
 def test_removing_and_probing_name_the_app(api):
     client, runtime = api
     app = DeclaredAppRegistry().add(

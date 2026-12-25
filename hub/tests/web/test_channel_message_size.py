@@ -99,7 +99,7 @@ class LargeRuntime:
         self.agent_sessions = FakeChannelSessions(online=[d.id for d in devices])
         self.desired_states = StubDesiredStates()
         self.client_scope: dict = {}
-        self.client_reached: dict = {}
+        self.client_sessions = FakeChannelSessions()
         self.device_hostname = {d.id: text(32, d.id) for d in devices}
         self.device_address = {
             d.id: f"192.168.100.{i + 2}" for i, d in enumerate(devices)

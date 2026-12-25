@@ -1455,6 +1455,57 @@ def test_a_save_that_switches_a_path_on_starts_a_round(config_path):
         made.close()
 
 
+def held_dial(held_index: int) -> tuple:
+    """A dial answer that waits for a gate at the dial of one index."""
+    gate = threading.Event()
+    dials = []
+
+    def answer(line):
+        dials.append(line)
+        if len(dials) == held_index:
+            gate.wait(WAIT_S)
+        return {}
+
+    return gate, answer
+
+
+def test_a_save_before_the_first_dial_is_answered_dials_again(config_path):
+    gate, answer = held_dial(1)
+    made = two_paths(config_path, answers={"dial": answer})
+    try:
+        made.transport.next_command("dial")
+
+        made.session.configure({"lan": True, "direct": False}, True)
+        gate.set()
+
+        dial = made.transport.next_command("dial")
+        assert {item["path"] for item in dial["candidates"]} == {"lan"}
+    finally:
+        gate.set()
+        made.close()
+
+
+def test_a_save_while_a_dial_waits_for_its_answer_starts_its_round_after_the_dial(
+    config_path,
+):
+    gate, answer = held_dial(2)
+    made = two_paths(config_path, answers={"dial": answer})
+    try:
+        made.connect()
+        made.session.configure({"lan": True, "direct": False}, True)
+        made.transport.next_command("dial")
+
+        made.session.configure({"lan": True, "direct": True}, True)
+        gate.set()
+
+        dial = made.transport.next_command("dial")
+        assert {item["path"] for item in dial["candidates"]} == {"lan", "direct"}
+        assert made.transport.next_command()["command"] == "round"
+    finally:
+        gate.set()
+        made.close()
+
+
 def test_a_save_that_leaves_no_path_on_is_path_last(harness):
     assert harness.session.configure({"lan": False}, False) == {
         "code": "path_last",

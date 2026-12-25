@@ -69,6 +69,9 @@ class StubPublishedServices:
         self.entries = [ENTRY]
         self.scopes: list = []
 
+    def hub_addresses(self):
+        return {"192.168.100.1"}
+
     def entries_for(self, scope):
         self.scopes.append(scope)
         return resolve_entries(
@@ -88,7 +91,6 @@ class FakeRuntime:
         self.client_sessions = ChannelSessionRegistry(CHANNEL_ROLE_CLIENT)
         self.desired_states = StubDesiredStates()
         self.client_scope: dict = {}
-        self.client_reached: dict = {}
         self.published_services = StubPublishedServices()
         self.desired = (
             "h9",
@@ -205,20 +207,58 @@ def test_a_client_whose_scope_was_never_settled_is_handed_the_composed_list(
     assert runtime.published_services.scopes == [link_scope("")]
 
 
+def attached(runtime, client_id, session_id, peer_host, reached_host):
+    """A client's session admitted at one peer and hub address."""
+    session = ChannelSession(
+        key=client_id,
+        role=CHANNEL_ROLE_CLIENT,
+        session_id=session_id,
+        channel=None,
+        loop=None,
+        address=peer_host,
+    )
+    session.local_address = reached_host
+    runtime.client_sessions.attach(session)
+    return session
+
+
+def note_scope(runtime, client_id, *, peer_host, reached_host, listener_port=0):
+    """Admit a client's session at one peer and hub address, and note it."""
+    session = attached(runtime, client_id, f"s-{peer_host}", peer_host, reached_host)
+    return channel_state.note_client_scope(
+        runtime, session, listener_port=listener_port
+    )
+
+
 def test_a_clients_scope_is_settled_from_its_peer_and_kept(config_dir):
     runtime = FakeRuntime()
     client_id = ClientRegistry().create("alice")
 
     on_lan = channel_state.note_client_scope(
-        runtime, client_id, peer_host="192.168.100.9", reached_host="192.168.100.1"
+        runtime, attached(runtime, client_id, "s1", "192.168.100.9", "192.168.100.1")
     )
     assert on_lan == LAN and runtime.client_scope[client_id] == LAN
 
     elsewhere = channel_state.note_client_scope(
-        runtime, client_id, peer_host="203.0.113.5", reached_host="198.51.100.2"
+        runtime, attached(runtime, client_id, "s2", "203.0.113.5", "198.51.100.2")
     )
     assert elsewhere == link_scope("198.51.100.2")
     assert runtime.client_scope[client_id] == elsewhere
+
+
+def test_a_replaced_session_keeps_neither_its_scope_nor_its_way_in(config_dir):
+    runtime = FakeRuntime()
+    runtime.interface_networks = lambda *, is_ipv6=False: ["192.168.100.1/24"]
+    client_id = ClientRegistry().create("alice")
+    first = attached(runtime, client_id, "s1", "203.0.113.5", "198.51.100.2")
+    second = attached(runtime, client_id, "s2", "192.168.100.9", "192.168.100.1")
+
+    channel_state.note_client_scope(runtime, second)
+    channel_state.note_client_scope(runtime, first)
+
+    assert runtime.client_scope[client_id] == LAN
+    assert (first.reached_through, second.reached_through) == ("", "lan")
+    assert channel_state.client_state(runtime, client_id)["reached_through"] == "lan"
 
 
 def test_a_disabled_or_missing_client_is_handed_an_empty_list(config_dir):
@@ -987,9 +1027,7 @@ def test_the_way_a_socket_reached_the_hub_is_settled_at_hello_and_hashed(
     ways = []
     hashes = []
     for peer in ("192.168.100.9", "100.64.3.3", "127.0.0.1", "203.0.113.9"):
-        channel_state.note_client_scope(
-            runtime, client_id, peer_host=peer, reached_host="192.168.100.1"
-        )
+        note_scope(runtime, client_id, peer_host=peer, reached_host="192.168.100.1")
         state = channel_state.client_state(runtime, client_id)
         ways.append(state["reached_through"])
         hashes.append(state["hash"])
@@ -1009,7 +1047,7 @@ def test_a_loopback_socket_is_settled_by_the_listener_it_arrived_on(
     runtime.interface_networks = lambda *, is_ipv6=False: ["192.168.100.1/24"]
     client_id = ClientRegistry().create("alice")
 
-    channel_state.note_client_scope(
+    note_scope(
         runtime,
         client_id,
         peer_host="127.0.0.1",
@@ -1047,9 +1085,7 @@ def test_an_ipv6_peer_is_judged_by_the_box_s_ipv6_networks(config_dir, peer, way
     )
     client_id = ClientRegistry().create("alice")
 
-    channel_state.note_client_scope(
-        runtime, client_id, peer_host=peer, reached_host="192.168.100.1"
-    )
+    note_scope(runtime, client_id, peer_host=peer, reached_host="192.168.100.1")
 
     assert channel_state.client_state(runtime, client_id)["reached_through"] == way
     assert asked == [not peer.startswith("::ffff:")]
@@ -1149,7 +1185,7 @@ def test_through_the_relay_the_hubs_own_entries_name_the_hub(config_dir, peer):
     runtime = FakeRuntime()
     client_id = ClientRegistry().create("alice")
 
-    scope = channel_state.note_client_scope(
+    scope = note_scope(
         runtime, client_id, peer_host=peer, reached_host="192.168.10.164"
     )
     state = channel_state.client_state(runtime, client_id)
@@ -1163,9 +1199,7 @@ def test_a_state_pushed_again_keeps_naming_the_hub_through_the_relay(config_dir)
     identity.set_hub_name("hub-one")
     runtime = FakeRuntime()
     client_id = ClientRegistry().create("alice")
-    channel_state.note_client_scope(
-        runtime, client_id, peer_host="127.0.0.1", reached_host="192.168.10.164"
-    )
+    note_scope(runtime, client_id, peer_host="127.0.0.1", reached_host="192.168.10.164")
     identity.set_hub_name("hub-two")
 
     held = runtime.client_scope[client_id]
@@ -1182,9 +1216,7 @@ def test_a_client_from_outside_through_direct_is_given_the_address_it_dialled(
     runtime = FakeRuntime()
     client_id = ClientRegistry().create("alice")
 
-    channel_state.note_client_scope(
-        runtime, client_id, peer_host="203.0.113.5", reached_host="198.51.100.2"
-    )
+    note_scope(runtime, client_id, peer_host="203.0.113.5", reached_host="198.51.100.2")
     state = channel_state.client_state(runtime, client_id)
 
     assert state["services"][0]["payload"] == {"url": "http://198.51.100.2:3000"}

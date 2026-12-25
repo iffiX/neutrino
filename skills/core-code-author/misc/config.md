@@ -77,12 +77,16 @@ while keeping every `*.example.json` tracked.
 
 The EasyTier engine's start line is a systemd drop-in,
 `/etc/systemd/system/neutrino_hub_easytier.service.d/arguments.conf`, mode
-0644. In console mode it names the console address with its token. systemd
-shows every unit's start line to any local user over D-Bus, as `ps` shows any
-process's arguments, so a local account on the hub can read that token; a
-stricter mode on the file hides nothing. On macOS and Windows no drop-in
-exists: the supervising service starts EasyTier with that line, and the
-process list shows it in the same way.
+0644, and names no secret: systemd shows every unit's start line to any local
+user over D-Bus, as `ps` shows any process's arguments. In console mode the
+console address with its token is the one line `ET_CONFIG_SERVER=<address>`
+of `generated/easytier_console.env`, mode 0600 and readable by root alone,
+which the drop-in names as its `EnvironmentFile=`; EasyTier 2.6.4 reads the
+console address from that variable or from `--config-server` and from no
+file of its own. On macOS and Windows no drop-in exists: the supervising
+service reads the same file at each start of EasyTier and adds its variable
+to the process's environment, and `services.json` holds the file's path
+alone. Manual mode deletes the file.
 
 The relay's start line is the drop-in
 `/etc/systemd/system/neutrino_hub_relay.service.d/arguments.conf`, mode 0644.

@@ -146,7 +146,8 @@ def add_declared_app(
     Raises:
         HTTPException: 400 with ``declared_service_invalid`` naming the field
             that was refused, ``name``, ``host``, ``entries`` or
-            ``entries.<n>.<field>``.
+            ``entries.<n>.<field>``; or ``declared_service_name_invalid``
+            for a name of other characters.
     """
     try:
         DeclaredAppRegistry().add(

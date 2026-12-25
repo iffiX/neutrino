@@ -86,6 +86,9 @@ class ChildStartLine:
         is_secret_on_stdin: Whether the supervisor makes a fresh secret at
             each start and writes it as the first line of the child's
             standard input, telling :data:`on_secret` what it made.
+        env_file: A root-only file of ``NAME=value`` lines whose variables
+            are added at each start; empty for none. Its values stay out
+            of ``services.json``.
     """
 
     argv: list
@@ -93,12 +96,14 @@ class ChildStartLine:
     cwd: str = ""
     log_name: str = ""
     is_secret_on_stdin: bool = False
+    env_file: str = ""
 
     def to_dict(self) -> dict:
         """The start line as ``services.json`` keeps it.
 
         Returns:
-            ``argv``, ``env``, ``cwd`` and ``log_name``.
+            ``argv``, ``env``, ``cwd``, ``log_name``, ``is_secret_on_stdin``
+            and ``env_file``.
         """
         return {
             "argv": [str(word) for word in self.argv],
@@ -106,6 +111,7 @@ class ChildStartLine:
             "cwd": str(self.cwd),
             "log_name": self.log_name,
             "is_secret_on_stdin": bool(self.is_secret_on_stdin),
+            "env_file": str(self.env_file),
         }
 
     @classmethod
@@ -130,7 +136,28 @@ class ChildStartLine:
             cwd=str(data.get("cwd") or ""),
             log_name=str(data.get("log_name") or ""),
             is_secret_on_stdin=data.get("is_secret_on_stdin") is True,
+            env_file=str(data.get("env_file") or ""),
         )
+
+
+def _env_file_variables(path: str) -> dict:
+    """The variables of one ``NAME=value`` file, a value taken as written.
+
+    Args:
+        path: The file.
+
+    Returns:
+        Name to value; a line with no ``=`` is left out.
+
+    Raises:
+        OSError: When the file cannot be read.
+    """
+    found = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        name, separator, value = line.partition("=")
+        if separator and name.strip():
+            found[name.strip()] = value
+    return found
 
 
 class ChildProcessSupervisor:
@@ -428,6 +455,8 @@ class ChildProcessSupervisor:
         env.update({str(key): str(value) for key, value in line.env.items()})
         secret = self._make_secret() if line.is_secret_on_stdin else ""
         try:
+            if line.env_file:
+                env.update(_env_file_variables(line.env_file))
             if secret:
                 process = self._start_process(
                     [str(word) for word in line.argv],

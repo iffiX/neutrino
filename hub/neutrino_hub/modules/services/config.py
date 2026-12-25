@@ -14,6 +14,7 @@ Pure: this module parses, validates and stores configuration. Measuring
 whether an entry answers is :mod:`neutrino_hub.modules.services.probe`.
 """
 
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -22,11 +23,13 @@ from neutrino_hub.exceptions import ServiceFieldInvalidError
 from neutrino_hub.modules.services.apps import slug
 from neutrino_hub.modules.services.constants import (
     SERVICES_DECLARED_ENTRY_TYPES,
+    SERVICES_DECLARED_NAME_PATTERN,
     SERVICES_DECLARED_PATH,
     SERVICES_ENTRY_DECLARED_FILE,
     SERVICES_ENTRY_DECLARED_PORT,
     SERVICES_ENTRY_DECLARED_WEB,
     SERVICES_ERROR_INVALID,
+    SERVICES_ERROR_NAME_INVALID,
     SERVICES_HTTP_SCHEMES,
     SERVICES_KIND_GENERIC_TCP,
     SERVICES_KIND_GENERIC_UDP,
@@ -408,10 +411,14 @@ def build_app(
         ServiceFieldInvalidError: Naming the first field that does not
             validate: ``name``, ``host``, ``entries`` for no entry, two of
             one type, port and protocol or two shares of one slug, or
-            ``entries.<n>.<field>``.
+            ``entries.<n>.<field>``; with ``declared_service_name_invalid``
+            for a name of other characters than English letters, digits,
+            space, ``-``, ``_`` and ``.``.
     """
     if not name.strip():
         _refuse("name")
+    if not re.fullmatch(SERVICES_DECLARED_NAME_PATTERN, name.strip()):
+        raise ServiceFieldInvalidError(SERVICES_ERROR_NAME_INVALID, {"field": "name"})
     if not host.strip():
         _refuse("host")
     if not isinstance(entries, list) or not entries:

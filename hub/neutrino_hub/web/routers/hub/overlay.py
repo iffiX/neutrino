@@ -739,11 +739,10 @@ def _reached_count(runtime: PanelRuntime, way: str) -> int:
     Returns:
         The online clients whose ``reached_through`` is that way.
     """
-    online = set(runtime.client_sessions.keys())
     return sum(
         1
-        for key, reached in runtime.client_reached.items()
-        if reached == way and key in online
+        for session in runtime.client_sessions.sessions()
+        if session.reached_through == way
     )
 
 

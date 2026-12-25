@@ -248,7 +248,9 @@ def test_easytier_restarts_once_and_not_again_on_the_same_console(
     restarts = [command for command in box.commands if command[1] == "restart"]
     assert restarts == [["systemctl", "restart", EASYTIER_UNIT]]
     dropin = tmp_path / "systemd" / "neutrino_hub_easytier.service.d"
-    assert '"--config-server" "etk_example"' in (dropin / "arguments.conf").read_text()
+    assert "etk_example" not in (dropin / "arguments.conf").read_text()
+    environment = tmp_path / "generated" / "easytier_console.env"
+    assert environment.read_text() == "ET_CONFIG_SERVER=etk_example\n"
 
 
 # --- the devices an overlay rides on ----------------------------------------

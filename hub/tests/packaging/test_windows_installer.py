@@ -88,6 +88,17 @@ def test_an_upgrade_stops_the_service_before_the_files_and_starts_it_after(docum
     assert control.get("Start") == "install"
 
 
+def test_a_failed_upgrade_puts_the_earlier_hub_back(document):
+    """The earlier version is removed inside the install's transaction, and
+    no action of this package's is placed by its removal."""
+    _source, root = document
+
+    upgrade = root.find(f"{WXS}Package/{WXS}MajorUpgrade")
+    assert upgrade.get("Schedule") == "afterInstallInitialize"
+    for node in root.iter(WXS + "Custom"):
+        assert "RemoveExistingProducts" not in (node.get("Before"), node.get("After"))
+
+
 def test_the_service_is_started_again_when_it_ends(document):
     _source, root = document
 

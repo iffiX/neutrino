@@ -19,6 +19,10 @@ import time
 import pytest
 
 from neutrino_hub.modules.channel.constants import CHANNEL_ROLE_CLIENT
+from neutrino_hub.modules.channel.sessions import (
+    ChannelSession,
+    ChannelSessionRegistry,
+)
 from neutrino_hub.modules.clients import ai_keys
 from neutrino_hub.modules.cliproxyapi import ops as cliproxyapi_ops
 from neutrino_hub.modules.cliproxyapi.config import CliproxyApiClientKey
@@ -653,13 +657,21 @@ def test_a_clients_hello_asks_no_engine_and_is_settled_within_a_second(
     )
     panel = object.__new__(PanelRuntime)
     panel.client_scope = {}
-    panel.client_reached = {}
+    panel.client_sessions = ChannelSessionRegistry(CHANNEL_ROLE_CLIENT)
+    session = ChannelSession(
+        key="client-one",
+        role=CHANNEL_ROLE_CLIENT,
+        session_id="s1",
+        channel=None,
+        loop=None,
+        address="100.64.0.9",
+    )
+    session.local_address = "100.64.0.5"
+    panel.client_sessions.attach(session)
     monkeypatch.setattr(panel, "host_scopes", lambda: [], raising=False)
 
     started = time.monotonic()
-    channel_state.note_client_scope(
-        panel, "client-one", peer_host="100.64.0.9", reached_host="100.64.0.5"
-    )
+    channel_state.note_client_scope(panel, session)
     took = time.monotonic() - started
 
     assert took < 1.0
@@ -670,7 +682,7 @@ def test_a_clients_hello_asks_no_engine_and_is_settled_within_a_second(
         "tailscale": [],
     }
     assert panel.interface_networks() == ["192.168.10.105/24"]
-    assert panel.client_reached["client-one"] == "netbird"
+    assert session.reached_through == "netbird"
 
 
 @pytest.mark.skipif("netbird" not in OVERLAY_ENGINES, reason="this tree has no NetBird")

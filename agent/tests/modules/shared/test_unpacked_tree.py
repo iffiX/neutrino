@@ -17,6 +17,8 @@ import os
 import stat
 import sys
 import tarfile
+import threading
+import time
 import zipfile
 
 import pytest
@@ -436,21 +438,35 @@ def test_a_relative_link_is_judged_from_its_own_folder(tmp_path):
 
 
 def held_rename(monkeypatch, failures: int, code: int = win32.ERROR_SHARING_VIOLATION):
-    """``os.replace`` failing its first calls as Windows does on a held file."""
+    """``os.replace`` failing its first calls as Windows does on a held file.
+
+    Only the test's own thread is counted; another thread left running in
+    the process renames and sleeps as usual.
+    """
     real_replace = os.replace
+    real_sleep = time.sleep
+    test_thread = threading.get_ident()
     calls: list = []
     waits: list = []
 
     def replace(source, target):
+        if threading.get_ident() != test_thread:
+            return real_replace(source, target)
         calls.append(os.path.basename(target))
         if len(calls) <= failures:
             error = PermissionError(13, "held by another process")
             error.winerror = code
             raise error
-        real_replace(source, target)
+        return real_replace(source, target)
+
+    def sleep(seconds):
+        if threading.get_ident() != test_thread:
+            return real_sleep(seconds)
+        waits.append(seconds)
+        return None
 
     monkeypatch.setattr(unpacked_tree.os, "replace", replace)
-    monkeypatch.setattr(unpacked_tree.time, "sleep", waits.append)
+    monkeypatch.setattr(unpacked_tree.time, "sleep", sleep)
     return calls, waits
 
 

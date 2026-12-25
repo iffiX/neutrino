@@ -1853,8 +1853,9 @@ class FakeProcessController:
         self.calls.append(("journal", name))
         return self.journals.get(name, "")
 
-    def set_start_line(self, name, argv, env, cwd) -> None:
-        self.calls.append(("set_start_line", name, list(argv or []), env, cwd))
+    def set_start_line(self, name, argv, env, cwd, env_file="") -> None:
+        call = ("set_start_line", name, list(argv or []), env, cwd)
+        self.calls.append((*call, env_file) if env_file else call)
 
     def verbs(self) -> list:
         """The calls without the reads."""

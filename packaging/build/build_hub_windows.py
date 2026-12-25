@@ -407,6 +407,7 @@ def wix_source(staged: dict, version: str, publisher: str) -> str:
         version=version,
         upgrade_code=UPGRADE_CODE,
         body=body,
+        upgrade_schedule=wix_build.UPGRADE_SCHEDULE,
     )
 
 

@@ -83,7 +83,6 @@ class FakeRuntime:
         self.device_address: dict = {}
         self.device_metrics: dict = {}
         self.client_scope: dict = {}
-        self.client_reached: dict = {}
         self.settings = {"listen_port": 8080}
         self.forgotten: list = []
         # Set when a binding is forgotten.
@@ -137,7 +136,7 @@ def recorded(monkeypatch):
     monkeypatch.setattr(
         channel_state,
         "note_client_scope",
-        lambda runtime, key, **fields: seen["scopes"].append((key, fields))
+        lambda runtime, session, **fields: seen["scopes"].append((session.key, fields))
         or link_scope(""),
     )
     monkeypatch.setattr(channel_state, "push_states", lambda runtime, role: None)
