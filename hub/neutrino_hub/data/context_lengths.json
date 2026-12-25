@@ -1,15 +1,17 @@
 {
-  "_comment": "The context lengths the vendors state for the models the gateway can serve, read from the vendors' pages on 2026-11-22: the window, the longest prompt where it is stated apart from it, and the longest answer, 0 where none is named. account holds the numbers through a login where they differ. These rows are exactly the table of skills/core-code-author/design/hub_components/ai.md, \"The table of known models\", and change with it in one hub release.",
+  "_comment": "The context lengths the vendors state for the models the gateway can serve, read from the vendors' pages on 2026-11-22, and claude-opus-5-6, claude-sonnet-5-6 and gpt-6.3-astra on 2026-12-25: the window, the longest prompt where it is stated apart from it, and the longest answer, 0 where none is named. account holds the numbers through a login where they differ. These rows are exactly the table of skills/core-code-author/design/hub_components/ai.md, \"The table of known models\", and change with it in one hub release.",
   "models": [
     {
       "names": [
         "claude-fable-5-2",
         "claude-fable-5-1",
         "claude-fable-5",
+        "claude-opus-5-6",
         "claude-opus-5-5",
         "claude-opus-5",
         "claude-opus-4-8",
         "claude-opus-4-7",
+        "claude-sonnet-5-6",
         "claude-sonnet-5-5",
         "claude-sonnet-5",
         "claude-haiku-5-5"
@@ -64,6 +66,7 @@
     },
     {
       "names": [
+        "gpt-6.3-astra",
         "gpt-6.2-astra"
       ],
       "context_length": 1050000,

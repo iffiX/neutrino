@@ -131,6 +131,43 @@ def test_a_provider_takes_its_row_s_own_numbers():
     assert found["gpt-6.2-astra"] == length(1050000, 922000, 128000)
 
 
+def test_the_shipped_table_gives_the_models_of_cliproxyapi_8_1_37():
+    context_lengths._KNOWN_MODELS.clear()
+    catalog = {
+        "channels": {},
+        "accounts": [
+            {
+                "name": "codex-person.json",
+                "provider": "codex",
+                "models": ["gpt-6.3-astra"],
+            }
+        ],
+    }
+    through_login = resolver(known_models=load_known_models(), catalog=catalog)
+    through_key = resolver(
+        known_models=load_known_models(),
+        catalog={"channels": {}, "accounts": []},
+        providers=[
+            provider(
+                "relay",
+                "anthropic",
+                [{"name": "claude-opus-5-6"}, {"name": "claude-sonnet-5-6"}],
+            ),
+            provider("openai", "openai", [{"name": "gpt-6.3-astra"}]),
+        ],
+    )
+
+    assert through_login.lengths(["gpt-6.3-astra"])["gpt-6.3-astra"] == length(
+        272000, 0, 128000
+    )
+    found = through_key.lengths(
+        ["claude-opus-5-6", "claude-sonnet-5-6", "gpt-6.3-astra"]
+    )
+    assert found["claude-opus-5-6"] == length(1000000, 0, 128000)
+    assert found["claude-sonnet-5-6"] == length(1000000, 0, 128000)
+    assert found["gpt-6.3-astra"] == length(1050000, 922000, 128000)
+
+
 def test_a_name_the_table_lacks_takes_the_catalog_s_window_then_200000():
     found = resolver().lengths(["claude-new-model", "claude-unknown"])
 
