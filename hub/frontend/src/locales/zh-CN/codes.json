@@ -68,6 +68,7 @@
   "code.account_logon_refused": "Windows 拒绝了 {account} 的登录：{detail}",
   "code.credential_missing": "{account} 需要它的 Windows 密码，在账户的表单里填上。",
   "code.declared_service_invalid": "非法服务字段：{field} 不是这个服务能用的值。",
+  "code.declared_service_name_invalid": "非法服务名称：只能用英文字母、数字、空格、-、_ 和 .。",
   "code.declared_service_unknown": "这个服务已经不存在，请重新加载。",
   "code.default_account_missing": "这个系统还没有默认账户。",
   "code.device_unknown": "没有 {device_id} 这个系统。",

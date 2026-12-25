@@ -1451,6 +1451,7 @@ page and SSH setting ([client.md](client.md)). A code is in the hub's
 | `ui.services.apps_title`, the Services page's section | Apps | 应用 |
 | `ui.services.entries`, `ui.services.add_entry`, `ui.services.entry_type`, `ui.services.entry_path`, `ui.services.entry_remove` | Entries, Add entry, Type, Path, Remove | 入口、添加入口、类型、路径、移除 |
 | `ui.services.entry_share`, a `file` entry's field | Share name | 共享名 |
+| `code.declared_service_name_invalid`, a declared service's name of other characters | The service name may use only English letters, digits, spaces, -, _ and . | 非法服务名称：只能用英文字母、数字、空格、-、_ 和 .。 |
 
 `ui.panel_web` and `ui.panel_ports` go with the Web and Ports pages.
 
