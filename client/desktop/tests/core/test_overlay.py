@@ -2218,6 +2218,25 @@ def test_a_network_whose_range_overlaps_this_machines_is_not_joined():
     assert steps == []
 
 
+def test_a_connect_right_after_a_disconnect_reads_the_adapter_gone():
+    """The EasyTier adapter of the network just left is gone by the press."""
+    networks = ["192.168.1.0/24"]
+    subject, _engines, _hubs, steps = subject_for(
+        {"h1": [dict(EASYTIER, hub_network="10.144.144.0/24")]}, networks=networks
+    )
+    subject.connect("h1")
+    networks.append("10.144.144.0/24")
+    subject.look_here()
+    subject.disconnect("h1")
+    networks.remove("10.144.144.0/24")
+
+    subject.connect("h1")
+
+    assert subject.hub_row("h1")["state"] == "on"
+    assert subject.hub_row("h1")["error"] is None
+    assert steps == [("join", "easytier"), ("leave", "easytier"), ("join", "easytier")]
+
+
 def test_a_range_no_network_of_this_machine_overlaps_is_joined():
     subject, _engines, _hubs, steps = subject_for(
         {"h1": [dict(NETBIRD, hub_network="100.88.0.0/16")]},

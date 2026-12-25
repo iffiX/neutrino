@@ -872,12 +872,14 @@ class OverlayMemberships:
         off, the line stays off with ``overlay_other_network``; while the
         network's range overlaps one of this machine's networks, with
         ``overlay_range_overlap``; and while the chosen engine already runs
-        here, with ``overlay_running_here``.
+        here, with ``overlay_running_here``. This machine's networks are
+        read again first.
 
         Args:
             hub_id: The hub, by its id.
         """
         self.refresh_bindings()
+        self.look_here()
         with self._lock:
             record = self._records.setdefault(hub_id, _off_record())
             material = self._chosen(hub_id)
