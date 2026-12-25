@@ -2,7 +2,11 @@ import { getLanguage, hasWord, t } from "./i18n";
 import { moduleTitle } from "./module_title";
 
 /** What joins the modules a `module_in_use` names, by language. */
-const MODULE_SEPARATORS: Record<string, string> = { "zh-CN": "、" };
+const MODULE_SEPARATORS: Record<string, string> = {
+  "zh-CN": "、",
+  "zh-TW": "、",
+  ja: "、",
+};
 const MODULE_SEPARATOR_DEFAULT = ", ";
 
 /** The params a module's task names that the panel words itself. */

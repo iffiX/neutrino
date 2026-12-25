@@ -18,7 +18,7 @@ import zipfile
 
 import pytest
 
-from neutrino_client.constants import CLIENT_TRAY_FACES
+from neutrino_client.constants import CLIENT_LANGUAGES, CLIENT_TRAY_FACES
 from shared import icons, nuitka_build
 import netbird_payload
 import payload
@@ -166,15 +166,14 @@ def test_the_staged_tree_carries_each_tray_face(tmp_path):
         assert icons.png(16, face=face) in members
 
 
-def test_the_staged_tree_carries_both_word_catalogs(tmp_path):
+def test_the_staged_tree_carries_every_word_catalog(tmp_path):
     """Package data, or the window opens with nothing to say."""
     staged = payload.stage_client_tree(tmp_path / "site-packages", "9.9.9")
 
     locales = staged / "data" / "gui" / "locales"
-    assert sorted(path.name for path in locales.glob("*.json")) == [
-        "en.json",
-        "zh-CN.json",
-    ]
+    assert sorted(path.name for path in locales.glob("*.json")) == sorted(
+        f"{language}.json" for language in CLIENT_LANGUAGES
+    )
     assert '"ui.tray.open"' in (locales / "en.json").read_text(encoding="utf-8")
 
 

@@ -8,7 +8,13 @@
     "is_deleted": false,
     "text": {
       "en": "Each account's notes stay in {data_dir}.",
-      "zh-CN": "每个账户的笔记留在 {data_dir}。"
+      "zh-CN": "每个账户的笔记留在 {data_dir}。",
+      "zh-TW": "每個帳戶的筆記留在 {data_dir}。",
+      "ja": "各アカウントのノートは{data_dir}に残ります。",
+      "ko": "각 계정의 노트는 {data_dir}에 유지됩니다.",
+      "tr": "Her hesabın notları {data_dir} içinde kalır.",
+      "ru": "Заметки каждой учётной записи остаются в {data_dir}.",
+      "de": "Die Notizen jedes Kontos bleiben in {data_dir}."
     }
   },
   "web_share": {

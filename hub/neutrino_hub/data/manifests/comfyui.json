@@ -8,7 +8,13 @@
     "is_deleted": false,
     "text": {
       "en": "The models, inputs, outputs and custom nodes stay in its data directory.",
-      "zh-CN": "模型、输入、输出和自定义节点都留在它的数据目录里。"
+      "zh-CN": "模型、输入、输出和自定义节点都留在它的数据目录里。",
+      "zh-TW": "模型、輸入、輸出和自訂節點都留在它的資料目錄裡。",
+      "ja": "モデル、入力、出力、カスタムノードはデータディレクトリに残ります。",
+      "ko": "모델, 입력, 출력, 사용자 지정 노드는 데이터 디렉터리에 유지됩니다.",
+      "tr": "Modeller, girdiler, çıktılar ve özel düğümler veri dizininde kalır.",
+      "ru": "Модели, входные и выходные файлы и пользовательские узлы остаются в каталоге данных.",
+      "de": "Modelle, Eingaben, Ausgaben und eigene Knoten bleiben im Datenverzeichnis."
     }
   },
   "web_share": {"guest_login": "run_account"},

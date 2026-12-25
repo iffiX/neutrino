@@ -4,7 +4,7 @@ Each verb reaches its command with what was typed; a bare machine after
 ``terminal`` is ``open``, and the words after ``--`` of ``terminal exec``
 and ``ssh open`` are the command. ``--hub`` is taken before the group,
 after it, or after the verb. Every level prints its help with ``-h`` in
-the client's language and exits 0; a group with no verb prints its help
+English and exits 0; a group with no verb prints its help
 and exits 2, and a usage error prints the level's usage line and where its
 help is. The levels of 0.5 are gone. Root is refused, and another
 account's client holding the machine is named, for every command but
@@ -29,12 +29,9 @@ class FakeStream:
 
 @pytest.fixture
 def person(monkeypatch):
-    """A person's account, holding the machine, in English."""
+    """A person's account, holding the machine."""
     monkeypatch.setattr(entry.os, "geteuid", lambda: 1000, raising=False)
     monkeypatch.setattr(wording, "other_holder", lambda: "")
-    wording.fix_language("en")
-    yield
-    wording.fix_language("")
 
 
 def run(monkeypatch, argv):
@@ -322,23 +319,22 @@ def test_the_version_answers_any_caller(monkeypatch, capsys):
     assert CLIENT_VERSION in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("language, opening", [("en", "Usage: "), ("zh-CN", "用法：")])
 @pytest.mark.parametrize("level", help_pages.levels())
-def test_every_level_prints_its_help_in_the_clients_language(
-    person, monkeypatch, capsys, level, language, opening
-):
-    wording.fix_language(language)
-
+def test_every_level_prints_its_help_in_english(person, monkeypatch, capsys, level):
     with pytest.raises(SystemExit) as ended:
         run(monkeypatch, level.split() + ["-h"])
 
     assert ended.value.code == 0
     out = capsys.readouterr().out
-    assert out.startswith(opening + "nclient")
-    assert out.strip() == help_pages.CLIENT_HELP[language][level].strip()
+    assert out.startswith("Usage: nclient")
+    assert out.strip() == help_pages.CLIENT_HELP["en"][level].strip()
 
 
-def test_every_level_of_the_tree_has_a_help_in_both_languages():
+def test_the_help_is_english_alone():
+    assert list(help_pages.CLIENT_HELP) == ["en"]
+
+
+def test_every_level_of_the_tree_has_a_help():
     tree = {""} | {
         group if verb is None else f"{group} {verb}"
         for group, verb in [(key[0], key[1]) for key in entry.DISPATCH]
@@ -351,28 +347,12 @@ def test_every_level_of_the_tree_has_a_help_in_both_languages():
 
     for level in tree | groups:
         assert level in help_pages.CLIENT_HELP["en"], level
-        assert level in help_pages.CLIENT_HELP["zh-CN"], level
-    assert set(help_pages.CLIENT_HELP["en"]) == set(help_pages.CLIENT_HELP["zh-CN"])
 
 
 def test_each_help_says_what_it_does_under_its_usage_line():
-    for language in ("en", "zh-CN"):
-        for level, text in help_pages.CLIENT_HELP[language].items():
-            lines = text.splitlines()
-            assert len(lines) >= 3 and lines[1] == "" and lines[2], (language, level)
-
-
-def test_the_chinese_help_is_the_help_pages_own_words():
-    text = help_pages.CLIENT_HELP["zh-CN"]
-
-    assert (
-        text["file mount"].splitlines()[2] == "挂载一个共享。什么都不写就用默认位置："
-    )
-    assert (
-        "  --tty        给命令一个终端：要交互的程序（htop、vim、带进度条的）用它；"
-        in (text["terminal exec"])
-    )
-    assert "--hub <中枢>" in text[""]
+    for level, text in help_pages.CLIENT_HELP["en"].items():
+        lines = text.splitlines()
+        assert len(lines) >= 3 and lines[1] == "" and lines[2], level
 
 
 @pytest.mark.parametrize(
@@ -441,12 +421,10 @@ def test_the_levels_of_0_5_are_gone(person, monkeypatch, argv):
 )
 def test_root_is_refused_with_a_typed_line(monkeypatch, capsys, argv):
     monkeypatch.setattr(entry.os, "geteuid", lambda: 0, raising=False)
-    wording.fix_language("en")
 
     assert run(monkeypatch, argv) == 2
 
     assert wording.word_code("root_refused") in capsys.readouterr().err
-    wording.fix_language("")
 
 
 @pytest.mark.parametrize(
@@ -460,14 +438,12 @@ def test_another_accounts_client_holding_the_machine_is_named(
     monkeypatch.setattr(
         wording, "ask_hold", lambda verb: {"holder": "lab", "is_holder": False}
     )
-    wording.fix_language("en")
 
     assert run(monkeypatch, argv) == 1
 
     err = capsys.readouterr().err
     assert err.strip() == wording.word_code("client_held", {"account": "lab"})
     assert err.count("\n") == 1
-    wording.fix_language("")
 
 
 def test_gui_and_quit_run_whoever_holds_the_machine(monkeypatch):

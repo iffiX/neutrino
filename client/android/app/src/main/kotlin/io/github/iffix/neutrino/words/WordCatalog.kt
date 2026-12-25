@@ -2,6 +2,7 @@ package io.github.iffix.neutrino.words
 
 import android.content.res.AssetManager
 import io.github.iffix.neutrino.CLIENT_APP_LOCALES_DIR
+import io.github.iffix.neutrino.CLIENT_DEFAULT_LANGUAGE
 import io.github.iffix.neutrino.CLIENT_DESKTOP_LOCALES_DIR
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -12,7 +13,8 @@ import kotlinx.serialization.json.jsonObject
  * Every sentence a screen shows in one language, by the dotted key the desktop client uses.
  *
  * The desktop client's catalog is read first and the app's own on top of it; the two hold no
- * key in common. A key with no sentence reads as the key itself.
+ * key in common. A key the language has no sentence for reads in English, and a key with no
+ * sentence in English either reads as the key itself.
  *
  * @param words The sentences by key, `{name}` marking where a parameter goes.
  */
@@ -78,15 +80,30 @@ class WordCatalog(private val words: Map<String, String>) {
          *
          * @param assets The app's assets.
          * @param language One of the client's languages.
-         * @return The desktop client's sentences with the app's own on top.
+         * @return The English sentences with the language's own on top, the desktop client's and the
+         *   app's alike.
          * @throws java.io.IOException When a catalog file cannot be read.
          */
-        fun load(assets: AssetManager, language: String): WordCatalog {
-            val desktop = assets.open("$CLIENT_DESKTOP_LOCALES_DIR/$language.json")
-                .bufferedReader().use { flatten(it.readText()) }
-            val app = assets.open("$CLIENT_APP_LOCALES_DIR/$language.json")
-                .bufferedReader().use { flatten(it.readText()) }
-            return WordCatalog(desktop + app)
+        fun load(assets: AssetManager, language: String): WordCatalog =
+            layered(language) { path -> assets.open(path).bufferedReader().use { it.readText() } }
+
+        /**
+         * The catalog of one language, its files read through [read].
+         *
+         * @param language One of the client's languages.
+         * @param read The text of one catalog file, by its path under the assets.
+         * @return The English sentences with the language's own on top, the desktop client's and the
+         *   app's alike.
+         * @throws java.io.IOException When a catalog file cannot be read.
+         */
+        fun layered(language: String, read: (String) -> String): WordCatalog {
+            val words = linkedMapOf<String, String>()
+            for (each in listOf(CLIENT_DEFAULT_LANGUAGE, language).distinct()) {
+                for (directory in listOf(CLIENT_DESKTOP_LOCALES_DIR, CLIENT_APP_LOCALES_DIR)) {
+                    words += flatten(read("$directory/$each.json"))
+                }
+            }
+            return WordCatalog(words)
         }
 
         private fun collect(prefix: String, node: JsonObject, into: MutableMap<String, String>) {

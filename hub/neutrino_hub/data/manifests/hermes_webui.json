@@ -8,7 +8,13 @@
     "is_deleted": true,
     "text": {
       "en": "The conversations, settings and workspace files are deleted and cannot be recovered.",
-      "zh-CN": "对话、设置和工作区里的文件都会删除，无法恢复。"
+      "zh-CN": "对话、设置和工作区里的文件都会删除，无法恢复。",
+      "zh-TW": "對話、設定和工作區裡的檔案都會刪除，無法復原。",
+      "ja": "会話、設定、ワークスペースのファイルは削除され、復元できません。",
+      "ko": "대화, 설정, 작업 공간의 파일이 삭제되며 복구할 수 없습니다.",
+      "tr": "Konuşmalar, ayarlar ve çalışma alanındaki dosyalar silinir ve geri getirilemez.",
+      "ru": "Диалоги, настройки и файлы рабочей области удаляются без возможности восстановления.",
+      "de": "Unterhaltungen, Einstellungen und Dateien im Arbeitsbereich werden gelöscht und lassen sich nicht wiederherstellen."
     }
   },
   "web_share": {

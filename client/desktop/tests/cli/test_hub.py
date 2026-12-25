@@ -48,12 +48,6 @@ def test_list_says_a_refused_join_and_a_client_too_old(running, capsys):
     assert "Version too old · update the client" in out
 
 
-def test_list_speaks_chinese_when_the_client_does(running, chinese, capsys):
-    assert hub.main_list() == 0
-
-    assert "已连接 · 局域网 · 3 ms" in capsys.readouterr().out
-
-
 def test_list_says_no_hub_is_joined(running, capsys):
     running.state["hubs"] = []
 
@@ -272,31 +266,24 @@ def test_show_prints_the_session_its_usage_its_paths_and_the_last_test(running, 
 
 
 @pytest.mark.parametrize(
-    "path, english, chinese_word",
+    "path, english",
     [
-        ("tailscale", "Tailscale", "Tailscale"),
-        ("ddns", "DDNS", "DDNS"),
-        ("frps", "Own frp server", "自己的 frp"),
+        ("tailscale", "Tailscale"),
+        ("ddns", "DDNS"),
+        ("frps", "Own frp server"),
     ],
 )
-def test_every_way_in_prints_the_windows_word_in_each_language(
-    running, capsys, path, english, chinese_word
-):
+def test_every_way_in_prints_the_windows_english_word(running, capsys, path, english):
     home = detailed(running)
     home["reached_through"] = path
     home["paths"] = [dict(PATHS[0], path=path)]
 
     assert hub.main_list() == 0
     assert hub.main_show("home") == 0
-    wording.fix_language("zh-CN")
-    assert hub.main_list() == 0
-    assert hub.main_show("home") == 0
 
     out = capsys.readouterr().out
     assert f"Connected · {english} · 3 ms" in out
     assert ["Path", english] in _cells(out)
-    assert f"已连接 · {chinese_word} · 3 ms" in out
-    assert ["通路", chinese_word] in _cells(out)
 
 
 def _cells(out: str) -> list:

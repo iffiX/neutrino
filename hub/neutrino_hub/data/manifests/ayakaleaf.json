@@ -4,7 +4,7 @@
   "title": "Ayakaleaf",
   "description": "LaTeX papers written and compiled in Ayakaleaf, Overleaf with its Server Pro features, opened from a client with a token",
   "publisher": "ayaka-notes/ayakaleaf-pro",
-  "uninstall_data": {"is_deleted": true, "text": {"en": "The papers and projects are deleted and cannot be recovered.", "zh-CN": "论文和项目都会删除，无法恢复。"}},
+  "uninstall_data": {"is_deleted": true, "text": {"en": "The papers and projects are deleted and cannot be recovered.", "zh-CN": "论文和项目都会删除，无法恢复。", "zh-TW": "論文和專案都會刪除，無法復原。", "ja": "論文とプロジェクトは削除され、復元できません。", "ko": "논문과 프로젝트가 삭제되며 복구할 수 없습니다.", "tr": "Makaleler ve projeler silinir ve geri getirilemez.", "ru": "Статьи и проекты удаляются без возможности восстановления.", "de": "Arbeiten und Projekte werden gelöscht und lassen sich nicht wiederherstellen."}},
   "web_share": {
     "guest_login": "guest_account"
   },

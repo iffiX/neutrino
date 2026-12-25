@@ -27,13 +27,6 @@ def test_list_prints_each_machines_shares_and_where_they_are(running, capsys):
     ]
 
 
-def test_list_speaks_chinese(running, chinese, capsys):
-    assert file.main_list() == 0
-    assert (
-        "  alice  /home/alice/remote/lab-gpu-alice  已挂载" in capsys.readouterr().out
-    )
-
-
 def test_a_machines_share_mounts_with_no_question(running, monkeypatch, capsys):
     running.state["mounts"] = []
     monkeypatch.setattr(wording, "ask_text", _never)
@@ -240,13 +233,6 @@ def test_open_shows_the_mounted_share_in_the_file_manager(running, capsys):
     ]
     assert capsys.readouterr().out.strip() == (
         "opening /home/alice/remote/lab-gpu-alice"
-    )
-
-
-def test_open_speaks_chinese(running, chinese, capsys):
-    assert file.main_open("lab-gpu") == 0
-    assert capsys.readouterr().out.strip() == (
-        "正在打开 /home/alice/remote/lab-gpu-alice"
     )
 
 

@@ -59,8 +59,23 @@ class WordCatalogTest {
     }
 
     @Test
-    fun theAppsKeysAreTheSameInBothLanguages() {
-        assertEquals(app("en").keys, app("zh-CN").keys)
+    fun theAppsKeysAreTheSameInEveryLanguage() {
+        for (language in CLIENT_LANGUAGES) {
+            assertEquals(language, app("en").keys, app(language).keys)
+        }
+    }
+
+    @Test
+    fun aKeyTheLanguageLacksReadsInEnglish() {
+        val files = mapOf(
+            "locales/desktop/en.json" to """{"ui.a": "A", "ui.b": "B"}""",
+            "locales/app/en.json" to """{"ui": {"c": "C"}}""",
+            "locales/desktop/ja.json" to """{"ui.a": "エー"}""",
+            "locales/app/ja.json" to "{}",
+        )
+        val words = WordCatalog.layered("ja") { files.getValue(it) }
+        assertEquals(listOf("エー", "B", "C"), listOf(words.word("ui.a"), words.word("ui.b"), words.word("ui.c")))
+        assertEquals("ui.d", words.word("ui.d"))
     }
 
     @Test

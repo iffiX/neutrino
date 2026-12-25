@@ -15,7 +15,10 @@ enum Client {
     static let platformOs = "ios"
 
     /// The languages every page offers, as the desktop client names them.
-    static let languages = ["en", "zh-CN"]
+    static let languages = ["en", "zh-CN", "zh-TW", "ja", "ko", "tr", "ru", "de"]
+
+    /// The parts of a Chinese language tag that ask for Traditional characters.
+    static let traditionalChineseParts: Set<String> = ["tw", "hk", "mo", "hant"]
 
     /// The language used when the phone's own is none of `languages`.
     static let defaultLanguage = "en"

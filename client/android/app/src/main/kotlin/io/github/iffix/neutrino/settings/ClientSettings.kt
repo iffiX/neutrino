@@ -3,6 +3,7 @@ package io.github.iffix.neutrino.settings
 import io.github.iffix.neutrino.CLIENT_DEFAULT_LANGUAGE
 import io.github.iffix.neutrino.CLIENT_DEFAULT_THEME
 import io.github.iffix.neutrino.CLIENT_LANGUAGES
+import io.github.iffix.neutrino.CLIENT_TRADITIONAL_CHINESE_PARTS
 import io.github.iffix.neutrino.CLIENT_THEMES
 
 /**
@@ -25,12 +26,27 @@ data class ClientSettings(val language: String, val theme: String, val isOverlay
          * The settings of a fresh install on a phone speaking [phoneLanguage].
          *
          * @param phoneLanguage The phone's language tag, such as `zh-CN` or `en-US`.
-         * @return Chinese for a Chinese phone, else the default language, with the default theme and the
+         * @return The phone's language as [languageForTag] names it, with the default theme and the
          *   routes switch off.
          */
-        fun fresh(phoneLanguage: String): ClientSettings {
-            val language = if (phoneLanguage.startsWith("zh")) "zh-CN" else CLIENT_DEFAULT_LANGUAGE
-            return ClientSettings(language = language, theme = CLIENT_DEFAULT_THEME)
+        fun fresh(phoneLanguage: String): ClientSettings =
+            ClientSettings(language = languageForTag(phoneLanguage), theme = CLIENT_DEFAULT_THEME)
+
+        /**
+         * The client's language a phone's language tag asks for.
+         *
+         * @param tag A language tag, such as `zh-Hant-TW`, `zh-CN` or `de-AT`.
+         * @return `zh-TW` for a Chinese tag naming Taiwan, Hong Kong, Macau or `Hant`, `zh-CN` for any
+         *   other Chinese tag, the language itself where the client offers it, else the default language.
+         */
+        fun languageForTag(tag: String): String {
+            val parts = tag.lowercase().split('-', '_')
+            return when {
+                parts.first() == "zh" && parts.any { it in CLIENT_TRADITIONAL_CHINESE_PARTS } -> "zh-TW"
+                parts.first() == "zh" -> "zh-CN"
+                parts.first() in CLIENT_LANGUAGES -> parts.first()
+                else -> CLIENT_DEFAULT_LANGUAGE
+            }
         }
     }
 }

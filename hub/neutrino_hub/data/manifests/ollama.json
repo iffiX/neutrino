@@ -8,7 +8,13 @@
     "is_deleted": false,
     "text": {
       "en": "The pulled models stay in its data directory.",
-      "zh-CN": "拉取的模型都留在它的数据目录里。"
+      "zh-CN": "拉取的模型都留在它的数据目录里。",
+      "zh-TW": "拉取的模型都留在它的資料目錄裡。",
+      "ja": "取得したモデルはデータディレクトリに残ります。",
+      "ko": "받아 온 모델은 데이터 디렉터리에 유지됩니다.",
+      "tr": "İndirilen modeller veri dizininde kalır.",
+      "ru": "Загруженные модели остаются в каталоге данных.",
+      "de": "Die geladenen Modelle bleiben im Datenverzeichnis."
     }
   },
   "platforms": {

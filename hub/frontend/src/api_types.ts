@@ -1480,7 +1480,7 @@ export interface ModuleInstanceState {
 export interface ModuleUninstallData {
   /** True when the data goes with the module. */
   is_deleted: boolean;
-  /** The line in each language of the panel, keyed `en` and `zh-CN`. */
+  /** The line in each language of the panel, keyed by language. */
   text: Record<string, string>;
 }
 

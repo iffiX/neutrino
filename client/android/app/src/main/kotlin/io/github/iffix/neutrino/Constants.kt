@@ -1,10 +1,13 @@
 package io.github.iffix.neutrino
 
 /** The languages every screen offers, as the desktop client names them. */
-val CLIENT_LANGUAGES: List<String> = listOf("en", "zh-CN")
+val CLIENT_LANGUAGES: List<String> = listOf("en", "zh-CN", "zh-TW", "ja", "ko", "tr", "ru", "de")
 
 /** The language used when the phone's own is none of [CLIENT_LANGUAGES]. */
 const val CLIENT_DEFAULT_LANGUAGE = "en"
+
+/** The parts of a Chinese language tag that ask for Traditional characters. */
+val CLIENT_TRADITIONAL_CHINESE_PARTS: Set<String> = setOf("tw", "hk", "mo", "hant")
 
 /** The palettes the app draws itself in; `system` follows the phone. */
 val CLIENT_THEMES: List<String> = listOf("system", "dark", "light")

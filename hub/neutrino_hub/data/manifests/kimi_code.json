@@ -8,7 +8,13 @@
     "is_deleted": false,
     "text": {
       "en": "Each account's settings and sessions in ~/.kimi-code stay, and so does a copy of Kimi Code installed outside this module.",
-      "zh-CN": "每个账户在 ~/.kimi-code 里的设置和会话都保留，在本模块之外安装的 Kimi Code 也保留。"
+      "zh-CN": "每个账户在 ~/.kimi-code 里的设置和会话都保留，在本模块之外安装的 Kimi Code 也保留。",
+      "zh-TW": "每個帳戶在 ~/.kimi-code 裡的設定和工作階段都保留，在本模組之外安裝的 Kimi Code 也保留。",
+      "ja": "各アカウントの~/.kimi-codeにある設定とセッションは残り、このモジュール以外でインストールしたKimi Codeも残ります。",
+      "ko": "각 계정의 ~/.kimi-code에 있는 설정과 세션은 유지되며, 이 모듈 밖에서 설치한 Kimi Code도 유지됩니다.",
+      "tr": "Her hesabın ~/.kimi-code içindeki ayarları ve oturumları kalır; bu modülün dışında kurulmuş Kimi Code de kalır.",
+      "ru": "Настройки и сеансы каждой учётной записи в ~/.kimi-code сохраняются, как и Kimi Code, установленный вне этого модуля.",
+      "de": "Die Einstellungen und Sitzungen jedes Kontos in ~/.kimi-code bleiben erhalten, ebenso eine außerhalb dieses Moduls installierte Kopie von Kimi Code."
     }
   },
   "web_share": {

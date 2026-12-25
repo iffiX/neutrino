@@ -439,7 +439,7 @@ class _SocketPlatform:
 
 @pytest.fixture
 def running(monkeypatch):
-    """A running client the commands reach, in English."""
+    """A running client the commands reach."""
     scripted = ScriptedClient()
     monkeypatch.setattr(client, "request", scripted.request)
     monkeypatch.setattr(client, "upgrade", scripted.upgrade)
@@ -447,14 +447,4 @@ def running(monkeypatch):
     monkeypatch.setattr(wording, "CLIENT_JOB_POLL_S", 0)
     monkeypatch.setattr(terminal, "detect_platform", _SocketPlatform)
     monkeypatch.setattr(ssh, "detect_platform", _SocketPlatform)
-    wording.fix_language("en")
     yield scripted
-    wording.fix_language("")
-
-
-@pytest.fixture
-def chinese():
-    """The client's language fixed to Chinese for one test."""
-    wording.fix_language("zh-CN")
-    yield
-    wording.fix_language("")

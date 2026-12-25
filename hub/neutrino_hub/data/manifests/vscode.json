@@ -8,7 +8,13 @@
     "is_deleted": false,
     "text": {
       "en": "Each account's settings and extensions stay in its home folder.",
-      "zh-CN": "每个账户的设置和扩展都留在它的主目录里。"
+      "zh-CN": "每个账户的设置和扩展都留在它的主目录里。",
+      "zh-TW": "每個帳戶的設定和擴充功能都留在它的主目錄裡。",
+      "ja": "各アカウントの設定と拡張機能は、そのホームフォルダーに残ります。",
+      "ko": "각 계정의 설정과 확장은 해당 홈 폴더에 유지됩니다.",
+      "tr": "Her hesabın ayarları ve uzantıları kendi ana klasöründe kalır.",
+      "ru": "Настройки и расширения каждой учётной записи остаются в её домашней папке.",
+      "de": "Die Einstellungen und Erweiterungen jedes Kontos bleiben in seinem Home-Ordner."
     }
   },
   "web_share": {

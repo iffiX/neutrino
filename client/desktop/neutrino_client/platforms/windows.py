@@ -326,10 +326,10 @@ class WindowsPlatform(ClientPlatform):
             language_id = self._win32().user_ui_language_id()
         except OSError:
             return CLIENT_DEFAULT_LANGUAGE
+        if language_id in win32.LANGUAGE_TRADITIONAL_CHINESE:
+            return language_for_tag("zh-Hant")
         primary = language_id & win32.LANGUAGE_PRIMARY_MASK
-        if primary == win32.LANGUAGE_PRIMARY_CHINESE:
-            return language_for_tag("zh")
-        return CLIENT_DEFAULT_LANGUAGE
+        return language_for_tag(win32.LANGUAGE_PRIMARY_TAGS.get(primary, ""))
 
     def control_socket_path(self) -> str:
         """This person's own named pipe."""

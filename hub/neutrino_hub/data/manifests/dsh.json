@@ -9,7 +9,13 @@
     "is_deleted": false,
     "text": {
       "en": "Each account's settings and sessions in ~/.dsh stay, and so do its DeepSeek Harness files in {data_dir}.",
-      "zh-CN": "每个账户在 ~/.dsh 里的设置和会话都保留，{data_dir} 里的 DeepSeek Harness 文件也保留。"
+      "zh-CN": "每个账户在 ~/.dsh 里的设置和会话都保留，{data_dir} 里的 DeepSeek Harness 文件也保留。",
+      "zh-TW": "每個帳戶在 ~/.dsh 裡的設定和工作階段都保留，{data_dir} 裡的 DeepSeek Harness 檔案也保留。",
+      "ja": "各アカウントの~/.dshにある設定とセッションは残り、{data_dir}にあるDeepSeek Harnessのファイルも残ります。",
+      "ko": "각 계정의 ~/.dsh에 있는 설정과 세션은 유지되며, {data_dir}에 있는 DeepSeek Harness 파일도 유지됩니다.",
+      "tr": "Her hesabın ~/.dsh içindeki ayarları ve oturumları kalır; {data_dir} içindeki DeepSeek Harness dosyaları da kalır.",
+      "ru": "Настройки и сеансы каждой учётной записи в ~/.dsh сохраняются, как и файлы DeepSeek Harness в {data_dir}.",
+      "de": "Die Einstellungen und Sitzungen jedes Kontos in ~/.dsh bleiben erhalten, ebenso die DeepSeek-Harness-Dateien in {data_dir}."
     }
   },
   "web_share": {

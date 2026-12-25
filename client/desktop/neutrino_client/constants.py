@@ -6,7 +6,7 @@ this file holds only what is wired into the protocol and the desktop.
 
 # The languages every localized surface offers; anything else reads as the
 # default.
-CLIENT_LANGUAGES = ("en", "zh-CN")
+CLIENT_LANGUAGES = ("en", "zh-CN", "zh-TW", "ja", "ko", "tr", "ru", "de")
 CLIENT_DEFAULT_LANGUAGE = "en"
 
 # The palettes the window draws itself in; ``system`` follows the desktop's

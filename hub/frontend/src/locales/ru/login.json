@@ -1,0 +1,11 @@
+{
+  "ui.login.subtitle": "панель управления",
+  "ui.login.password": "Пароль панели",
+  "ui.login.locked": "Вход заблокирован после нескольких неудачных попыток.",
+  "ui.login.wrong_password": "Неверный пароль.",
+  "ui.login.api_unreachable": "Не удалось связаться с хабом: {detail}",
+  "ui.login.sign_in": "Войти",
+  "ui.login.signing_in": "Вход…",
+  "ui.login.stale_session": "Старый сеанс в этом браузере мешает войти.",
+  "ui.login.stale_session_link": "Удалить старый сеанс"
+}

@@ -17,6 +17,7 @@ import copy
 import hashlib
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -42,6 +43,7 @@ from neutrino_hub.modules.devices.manifests import (
     resolve_platform_entry,
 )
 from neutrino_hub.modules.devices.module_releases import is_locked
+from neutrino_hub.web.constants import WEB_LANGUAGES
 
 GITEA_VERSION = "1.27.3"
 # Git for Windows' MinGit for 64-bit Windows, which Gitea runs as its git on
@@ -1831,13 +1833,13 @@ def test_siyuan_pins_the_publishers_desktop_build_per_platform_from_two_sources(
     copied out; no floor; the notes kept at an uninstall."""
     manifest = load_module_manifests()["siyuan"]
 
-    assert manifest["uninstall_data"] == {
-        "is_deleted": False,
-        "text": {
-            "en": "Each account's notes stay in {data_dir}.",
-            "zh-CN": "每个账户的笔记留在 {data_dir}。",
-        },
-    }
+    assert manifest["uninstall_data"]["is_deleted"] is False
+    assert manifest["uninstall_data"]["text"]["en"] == (
+        "Each account's notes stay in {data_dir}."
+    )
+    assert (
+        manifest["uninstall_data"]["text"]["zh-CN"] == "每个账户的笔记留在 {data_dir}。"
+    )
     assert manifest["web_share"] == {"guest_login": "run_account"}
     assert set(manifest["platforms"]) == set(SIYUAN_BUILDS)
     for key, (file, kind, digest) in SIYUAN_BUILDS.items():
@@ -2048,10 +2050,53 @@ def test_every_shipped_module_a_person_can_uninstall_names_its_line():
             assert "uninstall_data" not in manifest, name
             continue
         is_deleted, english, chinese = SHIPPED_UNINSTALL_LINES[name]
-        assert manifest["uninstall_data"] == {
-            "is_deleted": is_deleted,
-            "text": {"en": english, "zh-CN": chinese},
-        }, name
+        held = manifest["uninstall_data"]
+        assert held["is_deleted"] is is_deleted, name
+        assert (held["text"]["en"], held["text"]["zh-CN"]) == (english, chinese), name
+
+
+def test_every_shipped_uninstall_line_is_in_every_language_of_the_panel():
+    """Each language carries the line, with English's placeholders and no
+    empty sentence (ui_text.md, "Localization")."""
+    for name, manifest in load_module_manifests().items():
+        if "uninstall_data" not in manifest:
+            continue
+        text = manifest["uninstall_data"]["text"]
+        assert set(text) == set(WEB_LANGUAGES), name
+        for language, line in text.items():
+            assert line.strip(), (name, language)
+            assert set(re.findall(r"\{(\w+)\}", line)) == set(
+                re.findall(r"\{(\w+)\}", text["en"])
+            ), (name, language)
+
+
+def test_an_uninstall_line_may_leave_out_a_language_past_the_two_it_needs(
+    manifests_dir,
+):
+    manifest = valid_manifest()
+    manifest["uninstall_data"] = {
+        "is_deleted": False,
+        "text": {"en": "Data stays.", "zh-CN": "数据留下。", "de": "Daten bleiben."},
+    }
+    write_manifest(manifests_dir, "sample", manifest)
+
+    assert load_module_manifests()["sample"]["uninstall_data"]["text"]["de"] == (
+        "Daten bleiben."
+    )
+
+
+@pytest.mark.parametrize("missing", ["en", "zh-CN"])
+def test_an_uninstall_line_without_english_or_simplified_chinese_is_refused(
+    manifests_dir, missing
+):
+    manifest = valid_manifest()
+    text = {"en": "Data stays.", "zh-CN": "数据留下。"}
+    del text[missing]
+    manifest["uninstall_data"] = {"is_deleted": False, "text": text}
+    write_manifest(manifests_dir, "sample", manifest)
+
+    with pytest.raises(ValueError, match=missing):
+        load_module_manifests()
 
 
 def test_every_shipped_uninstall_data_agrees_with_its_entries(manifests_dir):

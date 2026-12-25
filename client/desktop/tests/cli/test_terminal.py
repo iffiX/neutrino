@@ -378,18 +378,6 @@ def test_list_of_a_machine_with_no_session_says_so(running, capsys):
     assert capsys.readouterr().out.strip() == "build keeps no session"
 
 
-def test_list_speaks_chinese(running, chinese, capsys):
-    assert terminal.main_list("d1") == 0
-    assert capsys.readouterr().out.splitlines()[0].split() == [
-        "会话",
-        "账户",
-        "开了多久",
-        "持久",
-        "共享",
-        "在看",
-    ]
-
-
 def test_list_of_a_machine_nobody_offers_is_exit_2(running):
     assert terminal.main_list("pion") == 2
 

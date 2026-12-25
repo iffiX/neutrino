@@ -190,8 +190,9 @@ that any hub matches decides.
 
 ## Words and colours
 
-The state words, by key. Each client's catalog has every key in both
-languages, and the English column is the wording the English catalog holds.
+The state words, by key. Each client's catalog has every key in each of the
+eight languages of [ui_text.md](ui_text.md), "Localization", and the English
+column is the wording the English catalog holds.
 
 | Key | English |
 | --- | --- |
@@ -1455,10 +1456,11 @@ follow the window's pages, with the program itself and `ssh` above them:
 
 | Rule | Reason |
 | --- | --- |
-| Every level prints its help with `-h`: the first line what it does, then one line per argument, then an example. The words are the same in meaning as the window's. | A person finds the next word where they stand. |
+| Every level prints its help with `-h`: the first line what it does, then one line per argument, then an example. The words are the same in meaning as the window's English. | A person finds the next word where they stand. |
+| `nclient` prints English only, its help, lines and refusals alike, whatever language the window speaks ([ui_text.md](ui_text.md), "Localization"). | A command line is copied into scripts, issues and searches, where one language reads the same for everyone. |
 | A machine, a hub, an app and a share are named as `list` prints them; an app two machines hold under one name is named `<machine>/<app>`, and a hub's ordinal from `hub list` names it as well. A name that matches nothing prints the names there are and exits 1. | The name a person reads is the name they type. |
 | `--hub <hub>` names the hub where several hold the same machine. `exec` also takes `--tty`, which opens it with `is_tty` on a pseudo-terminal of this terminal's size, for programs such as `top` and `vim`. | Two hubs can manage machines of one name, and a full-screen program needs a terminal. |
-| A refusal prints one line, the code's words in the client's language, and no stack: `client_not_running`, `permission_denied {kind}` as "the hub gives this client no `<kind>` permission", `agent_offline {device}` as "`<machine>` is offline". | A command line is read by a person or a script, and both want the one line that says why. |
+| A refusal prints one line, the code's English words, and no stack: `client_not_running`, `permission_denied {kind}` as "the hub gives this client no `<kind>` permission", `agent_offline {device}` as "`<machine>` is offline". | A command line is read by a person or a script, and both want the one line that says why. |
 | A session id is matched by prefix among the sessions the state lists on that machine, as git matches a commit id: one match is the session; none exits 2 with `session_unknown`; several print every candidate and exit 2. | Eight characters are short enough to type, and a prefix that matches two sessions is never guessed at. |
 | `exec` takes no session id, never opens a persistent or shared session, exits 125 and 126 for its own outcomes and never 1 or 2, and without `--tty` puts neither stdin nor stdout in raw mode. | A script's input reaches no session another window sees, the remote command's own 1 and 2 stay apart from the client's, as ssh and docker keep them, and a pipe has no terminal mode. |
 | `terminal set` changes a session for its owner only; any other client gets the hub's `session_not_owned` and exits 1. | The person who opened a session decides whether it stays and who sees it. |
@@ -1635,7 +1637,7 @@ the release's unsigned `.ipa` with their own Apple ID
 | remote desktop | the viewer page | the same, with the RustDesk core linked into a device build ("The remote desktop viewer") |
 | terminal | the key row and the long-press menu | the same, drawn by SwiftTerm |
 | the app's icon | an adaptive icon: the wink inside the safe circle on the icon's black, `#000000`, and the wolf in one colour as its monochrome layer, for a themed launcher and the notification's small icon | the wink at 992 px, centred on an opaque black 1024 px square that iOS rounds. iOS lights the square's outer pixels, and at 992 px the coloured corners stay inside them |
-| the app's name under its icon | 微子 with the phone's language Chinese (`app_name` in `values-zh-rCN/strings.xml`), Neutrino otherwise | the same, from `CFBundleDisplayName` in `zh-Hans.lproj/InfoPlist.strings` and `en.lproj/InfoPlist.strings` |
+| the app's name under its icon | 微子 with the phone's language Chinese (`app_name` in `values-zh-rCN/strings.xml` and `values-b+zh+Hant/strings.xml`), Neutrino otherwise | the same, from `CFBundleDisplayName` in each language's `<language>.lproj/InfoPlist.strings`: 微子 in `zh-Hans` and `zh-Hant`, Neutrino in `en`, `ja`, `ko`, `tr`, `ru` and `de` |
 | background | a foreground service keeps every connection | the app closes every connection before iOS suspends it ("In the background") |
 
 The in-app browser and the share page are reached from another page, as

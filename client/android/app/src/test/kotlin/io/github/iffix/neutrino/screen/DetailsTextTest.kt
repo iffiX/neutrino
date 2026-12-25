@@ -70,6 +70,10 @@ class DetailsTextTest {
         val at = 1_765_237_140.0
         assertEquals("12月8日 23:39", detailsDateTime(at, "zh-CN", ZoneOffset.UTC))
         assertEquals("Dec 8, 23:39", detailsDateTime(at, "en", ZoneOffset.UTC))
+        assertEquals("12月8日 23:39", detailsDateTime(at, "zh-TW", ZoneOffset.UTC))
+        assertEquals("12月8日 23:39", detailsDateTime(at, "ja", ZoneOffset.UTC))
+        assertEquals("12월 8일 23:39", detailsDateTime(at, "ko", ZoneOffset.UTC))
+        assertEquals("8 Dez. 23:39", detailsDateTime(at, "de", ZoneOffset.UTC))
         assertEquals("23:39", detailsClock(at, ZoneOffset.UTC))
     }
 

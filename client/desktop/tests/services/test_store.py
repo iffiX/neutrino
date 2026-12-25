@@ -50,7 +50,7 @@ def test_the_language_round_trips(store, tmp_path):
 
 
 def test_a_language_the_client_does_not_offer_is_kept_as_the_default(store):
-    store.set_language("de")
+    store.set_language("fr")
 
     assert store.language() == CLIENT_DEFAULT_LANGUAGE
 

@@ -9,7 +9,13 @@
     "is_deleted": false,
     "text": {
       "en": "Each account's CloudCLI data stays in {data_dir}.",
-      "zh-CN": "每个账户的 CloudCLI 数据留在 {data_dir}。"
+      "zh-CN": "每个账户的 CloudCLI 数据留在 {data_dir}。",
+      "zh-TW": "每個帳戶的 CloudCLI 資料留在 {data_dir}。",
+      "ja": "各アカウントのCloudCLIのデータは{data_dir}に残ります。",
+      "ko": "각 계정의 CloudCLI 데이터는 {data_dir}에 유지됩니다.",
+      "tr": "Her hesabın CloudCLI verileri {data_dir} içinde kalır.",
+      "ru": "Данные CloudCLI каждой учётной записи остаются в {data_dir}.",
+      "de": "Die CloudCLI-Daten jedes Kontos bleiben in {data_dir}."
     }
   },
   "web_share": {

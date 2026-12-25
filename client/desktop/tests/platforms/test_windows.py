@@ -129,13 +129,30 @@ def test_the_windows_ui_language_is_what_the_first_start_takes():
     assert english.system_language() == "en"
 
 
-def test_every_chinese_region_reads_as_the_one_chinese_the_client_offers():
-    """0x0404 is Taiwan, 0x0C04 Hong Kong; the client offers one Chinese."""
-    for language_id in (0x0404, 0x0C04, 0x1004):
-        assert (
-            WindowsPlatform(win32=FakeWin32(language_id=language_id)).system_language()
-            == "zh-CN"
-        )
+@pytest.mark.parametrize(
+    "language_id, language",
+    [
+        (0x0804, "zh-CN"),
+        (0x1004, "zh-CN"),
+        (0x0404, "zh-TW"),
+        (0x0C04, "zh-TW"),
+        (0x1404, "zh-TW"),
+        (0x0411, "ja"),
+        (0x0412, "ko"),
+        (0x041F, "tr"),
+        (0x0419, "ru"),
+        (0x0407, "de"),
+        (0x0C07, "de"),
+        (0x040C, "en"),
+    ],
+)
+def test_each_windows_ui_language_reads_as_the_client_s_language(language_id, language):
+    """0x0404 is Taiwan, 0x0C04 Hong Kong, 0x1404 Macau; a language the client
+    does not offer reads as English."""
+    assert (
+        WindowsPlatform(win32=FakeWin32(language_id=language_id)).system_language()
+        == language
+    )
 
 
 def test_a_windows_that_cannot_be_asked_leaves_the_language_english():

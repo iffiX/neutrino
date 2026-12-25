@@ -153,8 +153,9 @@ introduction, four refusals, and two screens of a tab that is not active
 app cannot be reached, the frame kept under it. Each screen is centred on
 the page background: a face of the client's wolf, with one or two lines of
 text under it, and a button under them on two screens. Their words are in
-[ui_text.md](ui_text.md), "The App share page's words", Chinese when the
-browser's language starts with `zh` and English otherwise.
+[ui_text.md](ui_text.md), "The App share page's words", in the one of the
+eight languages the browser's language names, as ui_text.md, "Localization",
+maps a tag, and English for any other.
 
 | Screen | Face | Shown | Under the face |
 | --- | --- | --- | --- |
