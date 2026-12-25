@@ -460,6 +460,37 @@ def test_console_mode_runs_the_engine_on_the_console_and_leaves_no_network_file(
     ]
 
 
+def test_the_first_converge_after_0_7_6_takes_the_token_off_the_drop_in(
+    applier_box, monkeypatch
+):
+    """0.7.6 put the console address with its token on the start line."""
+    generated, commands, core, systemd = applier_box
+    config = EasyTierConfig(mode="console")
+    config.set_config_server(CONSOLE)
+    dropin_of(systemd).parent.mkdir(parents=True)
+    dropin_of(systemd).write_text(
+        "[Service]\nExecStart=\n"
+        f'ExecStart="{core}" "--config-server" "{CONSOLE}" '
+        '"--rpc-portal" "127.0.0.1:15888"\n'
+    )
+    monkeypatch.setattr(ops, "read_stored", lambda: config)
+
+    def systemctl(command, **kwargs):
+        commands.append(list(command))
+        return FakeResult("", True)
+
+    monkeypatch.setattr(ops, "run", systemctl)
+
+    note = ops.apply_stored_if_changed(hostname="neutrino")
+
+    assert note == "applied the console network and restarted"
+    assert "etk_example" not in dropin_of(systemd).read_text()
+    environment = generated / "easytier_console.env"
+    assert environment.read_text() == f"ET_CONFIG_SERVER={CONSOLE}\n"
+    assert ["systemctl", "restart", "neutrino_hub_easytier.service"] in commands
+    assert ops.apply_stored_if_changed(hostname="neutrino") == ""
+
+
 def test_a_mode_with_nothing_to_run_stops_the_engine_and_leaves_no_file(
     applier_box,
 ):

@@ -9,9 +9,10 @@ Type=simple
 # Root: the engine opens the tunnel device and edits the routes.
 User=root
 # The engine the package carries, on the network file the panel renders. The
-# panel's apply replaces this line with a root-only drop-in in
-# neutrino_hub_easytier.service.d/: the network file in manual mode, the
-# console address with its token in console mode.
+# panel's apply replaces this line with a drop-in in
+# neutrino_hub_easytier.service.d/, mode 0644 and holding no secret: the
+# network file in manual mode, and in console mode the root-only
+# generated/easytier_console.env that holds the console address.
 ExecStart=/opt/neutrino/hub/bin/easytier-core -c /var/lib/neutrino/hub/generated/easytier.toml --rpc-portal 127.0.0.1:15888
 Restart=always
 RestartSec=5
