@@ -50,15 +50,6 @@
   font-weight: 600;
 }
 
-.overlay_range_mode {
-  color: var(--color-text-muted);
-  font-size: 12px;
-}
-
-.overlay_range--overlap .overlay_range_mode {
-  color: inherit;
-}
-
 .overlay_range_overlaps {
   display: flex;
   flex-direction: column;

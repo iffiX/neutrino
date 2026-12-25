@@ -8,10 +8,10 @@ import "./overlay_ranges_panel.css";
  * hub's own networks and with every other virtual network's range.
  */
 
-/** The words of EasyTier's two modes, as its settings name them. */
+/** The short word of EasyTier's two modes, after its name. */
 const MODE_KEYS: Record<EasyTierMode, string> = {
-  manual: "ui.overlay.mode_manual",
-  console: "ui.overlay.mode_console",
+  manual: "ui.overlay.ranges_mode_manual",
+  console: "ui.overlay.ranges_mode_console",
 };
 
 /** Where each network's range is changed, by its key and mode. */
@@ -64,10 +64,14 @@ function OverlayRangeRow({ row }: { row: OverlayRangeView }) {
   return (
     <tr className={isOverlapping ? "overlay_range--overlap" : ""}>
       <td>
-        <div className="overlay_range_name">{row.title}</div>
-        {row.mode !== "" && (
-          <div className="overlay_range_mode">{t(MODE_KEYS[row.mode])}</div>
-        )}
+        <div className="overlay_range_name">
+          {row.mode === ""
+            ? row.title
+            : t("ui.overlay.ranges_name_mode", {
+                title: row.title,
+                mode: t(MODE_KEYS[row.mode]),
+              })}
+        </div>
       </td>
       <td className="mono">
         {row.ranges.map((range) => (
@@ -81,11 +85,6 @@ function OverlayRangeRow({ row }: { row: OverlayRangeView }) {
           </span>
         ) : (
           <div className="overlay_range_overlaps">
-            {row.state === "blocked" && (
-              <span className="badge badge--error">
-                {t("ui.overlay.ranges_blocked")}
-              </span>
-            )}
             {row.overlaps.map((overlap) => (
               <div key={`${overlap.range}-${overlap.network}`}>
                 {t("ui.overlay.ranges_overlaps", {
