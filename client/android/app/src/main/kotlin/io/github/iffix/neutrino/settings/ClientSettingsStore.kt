@@ -33,7 +33,7 @@ class ClientSettingsStore(private val preferences: SharedPreferences, phoneLangu
         preferences.edit {
             putString(CLIENT_SETTINGS_KEY_LANGUAGE, cleaned.language)
             putString(CLIENT_SETTINGS_KEY_THEME, cleaned.theme)
-            putBoolean(CLIENT_SETTINGS_KEY_OVERLAY_ROUTES, cleaned.isOverlayRoutesAccepted)
+            putBoolean(CLIENT_SETTINGS_KEY_OVERLAY_ROUTES, cleaned.isOverlayRoutesWanted)
         }
         current.value = cleaned
     }
@@ -41,9 +41,9 @@ class ClientSettingsStore(private val preferences: SharedPreferences, phoneLangu
     private fun read(): ClientSettings = ClientSettings(
         language = preferences.getString(CLIENT_SETTINGS_KEY_LANGUAGE, null) ?: fresh.language,
         theme = preferences.getString(CLIENT_SETTINGS_KEY_THEME, null) ?: fresh.theme,
-        isOverlayRoutesAccepted = preferences.getBoolean(
+        isOverlayRoutesWanted = preferences.getBoolean(
             CLIENT_SETTINGS_KEY_OVERLAY_ROUTES,
-            fresh.isOverlayRoutesAccepted,
+            fresh.isOverlayRoutesWanted,
         ),
     ).cleaned()
 }

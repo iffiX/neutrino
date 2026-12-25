@@ -162,7 +162,7 @@ SERVICE_SETTLE_TIMEOUT_S = 300
 SETTING_LANGUAGE = "language"
 SETTING_THEME = "theme"
 SETTING_SSH_INCLUDE = "is_ssh_include_enabled"
-SETTING_OVERLAY_ROUTES = "is_overlay_routes_accepted"
+SETTING_OVERLAY_ROUTES = "is_overlay_routes_wanted"
 
 
 def end_process(status: int = 0) -> None:
@@ -395,7 +395,7 @@ class ClientResident:
             drivers=overlay_drivers,
             local_interfaces=self.platform.local_interfaces,
             ask_key=self._overlay_key,
-            is_routes_accepted=self._store.is_overlay_routes_accepted,
+            is_routes_accepted=self._store.is_overlay_routes_wanted,
         )
         # One session per binding, by binding id, in the order joined.
         self._sessions: dict = {}
@@ -970,9 +970,9 @@ class ClientResident:
         """
         return self._overlay.routes_view()
 
-    def is_overlay_routes_accepted(self) -> bool:
+    def is_overlay_routes_wanted(self) -> bool:
         """Whether the virtual networks' subnet routes are accepted."""
-        return self._store.is_overlay_routes_accepted()
+        return self._store.is_overlay_routes_wanted()
 
     def is_ssh_include_enabled(self) -> bool:
         """Whether ``~/.ssh/config`` holds the line that includes Neutrino's own."""
@@ -1088,7 +1088,7 @@ class ClientResident:
 
         Args:
             body: ``{language, theme, is_ssh_include_enabled,
-                is_overlay_routes_accepted}``, any of them.
+                is_overlay_routes_wanted}``, any of them.
 
         Returns:
             Empty when kept; ``setting_value_unknown {name, value}`` for a
@@ -1115,7 +1115,7 @@ class ClientResident:
         if theme is not None:
             self._store.set_theme(theme)
         if routes is not None:
-            self._store.set_overlay_routes_accepted(routes)
+            self._store.set_overlay_routes_wanted(routes)
             self._overlay.apply_routes()
         if include is not None:
             try:

@@ -78,7 +78,7 @@ class OverlayVpnService : VpnService() {
         getSystemService(ConnectivityManager::class.java).registerNetworkCallback(request, localWatch)
         val app = application as NeutrinoApplication
         settingsWatch = app.scope.launch {
-            app.settingsStore.settings.map { it.isOverlayRoutesAccepted }.distinctUntilChanged().drop(1).collect {
+            app.settingsStore.settings.map { it.isOverlayRoutesWanted }.distinctUntilChanged().drop(1).collect {
                 renewIfStale()
             }
         }
@@ -239,7 +239,7 @@ class OverlayVpnService : VpnService() {
             val choice = OverlayRoutes.choose(
                 routes,
                 own,
-                app.settingsStore.settings.value.isOverlayRoutesAccepted,
+                app.settingsStore.settings.value.isOverlayRoutesWanted,
                 localNetworks.values.flatten(),
                 underlay.orEmpty(),
             )

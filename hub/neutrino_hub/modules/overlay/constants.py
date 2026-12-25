@@ -87,15 +87,16 @@ OVERLAY_ADDRESS_POLL_S = 0.5
 # A route an overlay installs for every address. The hub's way out is its own
 # uplink, so such a route is deleted wherever it appears.
 OVERLAY_DEFAULT_ROUTE = "0.0.0.0/0"
-OVERLAY_DEFAULT_ROUTE_V6 = "::/0"
 
 # Each engine's switch "Try to accept this network's routes", off by default.
 OVERLAY_ROUTES_CONFIG_NAME = "overlay/routes.json"
 # What the last read of an engine's offered routes gave: the switch is off,
-# every offered route is taken, or none is while one overlaps.
+# every offered route is taken, none is while one overlaps, or the offered
+# routes could not be read and what the engine takes is left as it was.
 OVERLAY_ROUTES_OFF = "off"
 OVERLAY_ROUTES_ACCEPTED = "accepted"
 OVERLAY_ROUTES_HELD = "held"
+OVERLAY_ROUTES_UNREAD = "unread"
 # A range table row: the engine runs, or it cannot start because its range
 # overlaps one of the hub's own networks.
 OVERLAY_RANGE_RUNNING = "running"

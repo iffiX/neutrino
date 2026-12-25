@@ -336,7 +336,7 @@ class FakeEasyTierReader:
 
 
 @pytest.fixture
-def routed(monkeypatch):
+def routed(monkeypatch, tmp_path):
     """NetBird and EasyTier in manual mode running, the kernel holding the
     routes above."""
     commands: list = []
@@ -363,6 +363,10 @@ def routed(monkeypatch):
     FakePart.taken = []
     FakeEasyTierReader.offered = None
     monkeypatch.setattr(ops, "run", run)
+    monkeypatch.setattr(ops, "is_dev_root_set", lambda: False)
+    monkeypatch.setattr(
+        easytier_ops, "EASYTIER_ROUTES_WITHHELD_PATH", tmp_path / "withheld"
+    )
     monkeypatch.setattr(ops, "overlay_parts", lambda: {OVERLAY_NETBIRD: FakePart})
     monkeypatch.setattr(ops, "EasyTierStatusReader", FakeEasyTierReader)
     monkeypatch.setattr(ops, "is_engine_active", lambda provider: True)
@@ -422,6 +426,14 @@ def test_a_switch_off_takes_no_route(routed):
     assert FakePart.taken == [([], False)]
 
 
+def test_a_switch_off_still_records_every_route_offered(routed):
+    FakePart.offered = ["10.30.0.0/24", "0.0.0.0/0", "100.64.3.0/24"]
+
+    found = ops.OverlayRoutesKeeper().check(both(), switches())
+
+    assert found.routes[OVERLAY_NETBIRD].offered == ["10.30.0.0/24"]
+
+
 def test_routes_apart_from_every_network_are_all_taken(routed):
     FakePart.offered = ["10.30.0.0/24", "0.0.0.0/0"]
 
@@ -454,12 +466,13 @@ def test_a_route_onto_another_virtual_networks_range_holds_the_routes_back(route
     ]
 
 
-def test_routes_not_read_are_left_as_they_are(routed):
+def test_routes_not_read_are_left_as_they_are_and_reported_unread(routed):
     FakePart.offered = None
 
     found = ops.OverlayRoutesKeeper().check(both(), switches(OVERLAY_NETBIRD))
 
-    assert found.routes[OVERLAY_NETBIRD].state == "accepted"
+    assert found.routes[OVERLAY_NETBIRD].state == "unread"
+    assert found.routes[OVERLAY_NETBIRD].accepted == []
     assert FakePart.taken == []
 
 
@@ -501,6 +514,21 @@ def test_a_console_easytier_taking_none_has_its_routes_deleted_then_restarts(
     assert easytier["applied"] == 1
 
 
+def test_a_console_easytiers_deleted_routes_come_back_after_a_panel_restart(
+    routed,
+):
+    _, easytier = routed
+    easytier["console"] = True
+    ops.OverlayRoutesKeeper().check(both(), switches())
+
+    FakeEasyTierReader.offered = ["10.20.0.0/24"]
+    restarted = ops.OverlayRoutesKeeper()
+    restarted.check(both(), switches(OVERLAY_EASYTIER))
+    restarted.check(both(), switches(OVERLAY_EASYTIER))
+
+    assert easytier["applied"] == 1
+
+
 def test_each_range_is_compared_with_the_box_and_the_other_networks(
     routed, monkeypatch
 ):
@@ -538,6 +566,29 @@ def test_a_manual_easytier_range_on_the_lan_is_blocked(routed, monkeypatch):
     found = ops.OverlayRoutesKeeper().check(both(), switches())
 
     assert [row.is_blocked for row in found.ranges] == [False, True]
+
+
+def test_a_running_manual_easytier_a_new_network_overlaps_is_stopped_not_restarted(
+    routed, monkeypatch
+):
+    commands, easytier = routed
+    FakeEasyTierReader.offered = ["10.40.0.0/24"]
+    monkeypatch.setattr(
+        ops,
+        "device_addresses",
+        lambda: {
+            "enp1s0": "192.168.100.1/24",
+            "enp2s0": "10.126.126.9/24",
+            "wt0": "100.64.0.1/16",
+        },
+    )
+
+    found = ops.OverlayRoutesKeeper().check(both(), switches(OVERLAY_EASYTIER))
+
+    assert ["systemctl", "disable", "--now", EASYTIER_UNIT] in commands
+    assert found.routes[OVERLAY_EASYTIER].state == "off"
+    assert easytier["written"] == []
+    assert easytier["applied"] == 0
 
 
 def test_an_easytier_consoles_own_device_is_not_a_network_of_the_box(

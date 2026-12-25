@@ -11,10 +11,10 @@ import io.github.iffix.neutrino.CLIENT_THEMES
  *
  * @property language One of [CLIENT_LANGUAGES].
  * @property theme One of [CLIENT_THEMES].
- * @property isOverlayRoutesAccepted Whether the app tries to take the subnet routes of the virtual
+ * @property isOverlayRoutesWanted Whether the app tries to take the subnet routes of the virtual
  *   network in use into the VPN.
  */
-data class ClientSettings(val language: String, val theme: String, val isOverlayRoutesAccepted: Boolean = false) {
+data class ClientSettings(val language: String, val theme: String, val isOverlayRoutesWanted: Boolean = false) {
     /** The same settings with any value outside its list replaced by the default. */
     fun cleaned(): ClientSettings = copy(
         language = language.takeIf { it in CLIENT_LANGUAGES } ?: CLIENT_DEFAULT_LANGUAGE,

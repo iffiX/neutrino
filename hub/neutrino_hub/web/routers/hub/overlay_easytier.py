@@ -252,6 +252,10 @@ def suggest(runtime: PanelRuntime = Depends(get_runtime)) -> EasyTierSuggestionV
 
     Returns:
         A name, a secret and an address, none of them stored.
+
+    Raises:
+        HTTPException: 400 ``easytier_range_exhausted`` when every /24 the
+            rule allows overlaps a network in use.
     """
     return EasyTierSuggestionView(
         network_name=generated_name(),
@@ -273,7 +277,9 @@ async def rotate_range(runtime: PanelRuntime = Depends(get_runtime)) -> EasyTier
 
     Raises:
         HTTPException: 400 ``easytier_range_console`` in console mode, where
-            the console sets the range; 502 when the converge step fails.
+            the console sets the range; 400 ``easytier_range_exhausted`` when
+            every /24 the rule allows overlaps a network in use; 502 when the
+            converge step fails.
     """
     config = _config()
     if config.is_console_mode:
@@ -452,17 +458,23 @@ def _picked_address(runtime: PanelRuntime) -> str:
 
     Returns:
         The first host of a random /24 that overlaps none of this machine's
-        networks, the other virtual networks' ranges, the routes they offer
-        or EasyTier's own range now.
+        networks, the virtual networks' ranges, the routes they offer or
+        EasyTier's own range now.
+
+    Raises:
+        HTTPException: 400 ``easytier_range_exhausted`` when every /24 the
+            rule allows is taken.
     """
     taken = [cidr for cidr, _ in _machine_networks(runtime)]
     taken += [cidr for row in runtime.overlay_check.ranges for cidr in row.ranges]
     for choice in runtime.overlay_check.routes.values():
-        taken += list(choice.accepted)
-        taken += [overlap.subject for overlap in choice.overlaps]
+        taken += list(choice.offered)
     if _config().address:
         taken.append(_config().address)
-    return generated_address(taken)
+    try:
+        return generated_address(taken)
+    except ValueError as error:
+        raise _bad_request("easytier_range_exhausted") from error
 
 
 def _machine_networks(runtime: PanelRuntime) -> list:

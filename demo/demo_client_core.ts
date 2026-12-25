@@ -551,7 +551,7 @@ export class DemoClientCore {
   private clipboard = "";
   private terminalFontSize = TERMINAL_FONT_DEFAULT;
   private isSshIncludeEnabled = true;
-  private isOverlayRoutesAccepted = false;
+  private isOverlayRoutesWanted = false;
   private readonly jumpHosts: DemoJumpHost[] = DEMO_JUMP_NAMES.map((name) => ({
     name,
     host: `${name}.${DEMO_JUMP_DOMAIN}`,
@@ -658,8 +658,8 @@ export class DemoClientCore {
         if (typeof body.is_ssh_include_enabled === "boolean") {
           this.isSshIncludeEnabled = body.is_ssh_include_enabled;
         }
-        if (typeof body.is_overlay_routes_accepted === "boolean") {
-          this.isOverlayRoutesAccepted = body.is_overlay_routes_accepted;
+        if (typeof body.is_overlay_routes_wanted === "boolean") {
+          this.isOverlayRoutesWanted = body.is_overlay_routes_wanted;
         }
         return this.pushed();
       case "/api/ssh/jump/set":
@@ -794,7 +794,7 @@ export class DemoClientCore {
       mount_location_choices: [],
       home: "~",
       is_ssh_include_enabled: this.isSshIncludeEnabled,
-      is_overlay_routes_accepted: this.isOverlayRoutesAccepted,
+      is_overlay_routes_wanted: this.isOverlayRoutesWanted,
       overlay_routes: this.overlayRoutes(),
       ssh_machines: isVisible ? this.sshMachines(apps) : [],
       ssh_jump_hosts: this.jumpHosts,
@@ -1266,7 +1266,7 @@ export class DemoClientCore {
   /** What the routes switch gives on the network this machine is on, or
    * null while the switch is off or no network is on. */
   private overlayRoutes(): OverlayRoutesView | null {
-    if (!this.isOverlayRoutesAccepted || this.overlay.state !== "on") {
+    if (!this.isOverlayRoutesWanted || this.overlay.state !== "on") {
       return null;
     }
     const offered =

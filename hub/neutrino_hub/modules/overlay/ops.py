@@ -21,6 +21,8 @@ from neutrino_hub.modules.easytier.ops import (
     EasyTierStatusReader,
     apply_stored,
     apply_stored_if_changed,
+    is_routes_withheld,
+    set_routes_withheld,
     write_taken_routes,
 )
 from neutrino_hub.modules.easytier.ops import console_device_names, devices_holding
@@ -37,6 +39,7 @@ from neutrino_hub.modules.overlay.constants import (
     OVERLAY_NETBIRD,
     OVERLAY_ROUTES_ACCEPTED,
     OVERLAY_ROUTES_OFF,
+    OVERLAY_ROUTES_UNREAD,
     OVERLAY_TAILSCALE,
 )
 from neutrino_hub.modules.overlay.route_check import (
@@ -208,6 +211,43 @@ def is_engine_active(provider: str) -> bool:
     return is_unit_active(OVERLAY_ENGINES[provider].unit)
 
 
+def stand_down(provider: str) -> bool:
+    """Stop one engine and keep it stopped.
+
+    Args:
+        provider: The engine.
+
+    Returns:
+        True when it ran or was set to start.
+    """
+    if is_dev_root_set():
+        return False
+    if not is_linux():
+        return _stand_down_supervised(provider)
+    unit = OVERLAY_ENGINES[provider].unit
+    if not _is_standing(unit):
+        return False
+    return run(["systemctl", "disable", "--now", unit], is_checked=False).is_success
+
+
+def _stand_down_supervised(provider: str) -> bool:
+    """Stop one engine the hub's service runs, and keep it stopped."""
+    controller = process_controller()
+    if not controller.is_active(provider) and not controller.is_enabled(provider):
+        return False
+    controller.disable(provider)
+    return True
+
+
+def _is_standing(unit: str) -> bool:
+    """Whether a unit is running or would start at boot."""
+    if is_unit_active(unit):
+        return True
+    return run(
+        ["systemctl", "is-enabled", "--quiet", unit], is_checked=False
+    ).is_success
+
+
 class OverlaySwitcher:
     """Starts the enabled overlays and stands the others down."""
 
@@ -262,7 +302,7 @@ class OverlaySwitcher:
             if not engine.is_integrated or provider not in OVERLAY_PROVISIONERS:
                 raise NotImplementedError(f"this hub does not run {engine.title} yet")
             if blocked_range(network, provider):
-                if self._stand_down(provider):
+                if stand_down(provider):
                     say(report, f"stopped {provider}: its range overlaps this box")
                 notes.append(f"{engine.title} not started: its range overlaps this box")
                 self._change("overlay_range_blocked", engine.title)
@@ -319,12 +359,12 @@ class OverlaySwitcher:
             if key in enabled:
                 continue
             if not is_linux():
-                if self._stand_down_supervised(key):
+                if _stand_down_supervised(key):
                     say(report, f"stopped {key}")
                     notes.append(f"{engine.title} stopped")
                     self._change("overlay_stopped", engine.title)
                 continue
-            if not self._is_standing(engine.unit):
+            if not _is_standing(engine.unit):
                 continue
             result = run(
                 ["systemctl", "disable", "--now", engine.unit], is_checked=False
@@ -340,34 +380,6 @@ class OverlaySwitcher:
         change = {"code": code, "params": {"title": title}}
         if change not in self.changes:
             self.changes.append(change)
-
-    def _stand_down(self, provider: str) -> bool:
-        """Stop one engine and keep it stopped; True when it ran or was set
-        to start."""
-        if is_dev_root_set():
-            return False
-        if not is_linux():
-            return self._stand_down_supervised(provider)
-        unit = OVERLAY_ENGINES[provider].unit
-        if not self._is_standing(unit):
-            return False
-        return run(["systemctl", "disable", "--now", unit], is_checked=False).is_success
-
-    def _stand_down_supervised(self, provider: str) -> bool:
-        """Stop one engine the hub's service runs, and keep it stopped."""
-        controller = process_controller()
-        if not controller.is_active(provider) and not controller.is_enabled(provider):
-            return False
-        controller.disable(provider)
-        return True
-
-    def _is_standing(self, unit: str) -> bool:
-        """Whether a unit is running or would start at boot."""
-        if is_unit_active(unit):
-            return True
-        return run(
-            ["systemctl", "is-enabled", "--quiet", unit], is_checked=False
-        ).is_success
 
     def _await_address(self, provider: str) -> bool:
         """Wait until one of an engine's devices holds an address.
@@ -436,22 +448,20 @@ class OverlayCheck:
 class OverlayRoutesKeeper:
     """Compares the running virtual networks' ranges, takes each one's
     offered routes as its routes switch says, and deletes a default route
-    an overlay installed."""
-
-    def __init__(self):
-        # The engines whose routes this keeper deleted from the kernel, which
-        # a restart of the engine brings back.
-        self._withheld: set = set()
+    an overlay installed. The caller holds the router lock, so no converge
+    starts or stops an engine meanwhile."""
 
     def check(
         self, network: RouterNetworkConfig, switches: OverlayRoutesConfig
     ) -> OverlayCheck:
         """One pass: the ranges, the routes, the default routes.
 
-        Each switched-on engine's offered routes are read without taking
-        them; all are taken when none overlaps one of the hub's own networks
-        or another virtual network's range, and none while one does. A
-        switched-off engine takes none. The default route is never taken.
+        A manual EasyTier whose range overlaps one of the hub's own networks
+        is stopped. Each switched-on engine's offered routes are read without
+        taking them; all are taken when none overlaps one of the hub's own
+        networks or another virtual network's range, and none while one
+        does. A switched-off engine takes none. The default route is never
+        taken.
 
         Args:
             network: The parsed router configuration.
@@ -474,14 +484,19 @@ class OverlayRoutesKeeper:
                 for cidr in ranges.get(other, [])
             ]
             on_hub = overlaps_of(own, local)
+            is_blocked = bool(on_hub) and is_range_blocking(provider)
             found.ranges.append(
                 OverlayRangeRow(
                     provider=provider,
                     ranges=list(own),
-                    is_blocked=bool(on_hub) and is_range_blocking(provider),
+                    is_blocked=is_blocked,
                     overlaps=on_hub + overlaps_of(own, others),
                 )
             )
+            if is_blocked:
+                stand_down(provider)
+                found.routes[provider] = OverlayRoutesChoice(state=OVERLAY_ROUTES_OFF)
+                continue
             found.routes[provider] = self._keep(
                 provider,
                 is_accepted=switches.is_accepted(provider),
@@ -515,21 +530,26 @@ class OverlayRoutesKeeper:
             devices: Its devices.
 
         Returns:
-            What its switch gave; ``off`` while the switch is off.
+            What its switch gave, with every subnet route offered; ``off``
+            while the switch is off; ``unread`` when the offered routes could
+            not be read, what the engine takes left as it was.
         """
+        offered = self._offered(provider)
         if not is_accepted:
             self._take(provider, [], is_taking=False, own=own, devices=devices)
-            return OverlayRoutesChoice(state=OVERLAY_ROUTES_OFF)
-        offered = self._offered(provider)
-        choice = choose_routes(offered or [], own, held)
-        if offered is not None:
-            self._take(
-                provider,
-                choice.accepted,
-                is_taking=choice.state == OVERLAY_ROUTES_ACCEPTED,
-                own=own,
-                devices=devices,
+            return OverlayRoutesChoice(
+                state=OVERLAY_ROUTES_OFF, offered=subnet_routes(offered or [], own)
             )
+        if offered is None:
+            return OverlayRoutesChoice(state=OVERLAY_ROUTES_UNREAD)
+        choice = choose_routes(offered, own, held)
+        self._take(
+            provider,
+            choice.accepted,
+            is_taking=choice.state == OVERLAY_ROUTES_ACCEPTED,
+            own=own,
+            devices=devices,
+        )
         return choice
 
     def _offered(self, provider: str) -> "list | None":
@@ -572,12 +592,12 @@ class OverlayRoutesKeeper:
                     apply_stored(hostname=socket.gethostname())
                 return
             if is_taking:
-                if provider in self._withheld:
-                    self._withheld.discard(provider)
+                if is_routes_withheld():
+                    set_routes_withheld(False)
                     apply_stored(hostname=socket.gethostname())
                 return
             if is_linux() and _delete_routes(devices, own):
-                self._withheld.add(provider)
+                set_routes_withheld(True)
         except (OSError, subprocess.SubprocessError, RuntimeError, ValueError):
             return
 

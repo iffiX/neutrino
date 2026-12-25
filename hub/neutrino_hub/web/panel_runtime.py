@@ -427,7 +427,6 @@ class PanelRuntime:
         # deleted. Runtime only: the next pass reads everything again.
         self.overlay_check = OverlayCheck()
         self._overlay_keeper = OverlayRoutesKeeper()
-        self._overlay_check_lock = threading.Lock()
         # What the nodes panel last drew, so a cycle reading the same numbers
         # tells nobody. One place, since a collector lives per open socket.
         self._node_readings: dict = {}
@@ -520,9 +519,14 @@ class PanelRuntime:
                 addresses += part().relayed_peer_addresses()
         self.peer_latencies.refresh(addresses)
 
-    def check_overlay_routes(self) -> OverlayCheck:
+    def check_overlay_routes(self, *, is_router_locked: bool = False) -> OverlayCheck:
         """One pass over the running virtual networks: their ranges, their
         routes as each routes switch says, and the default routes.
+
+        Args:
+            is_router_locked: Whether the caller already holds the router
+                lock; else the pass takes it, and is skipped when a converge
+                holds it past the lock's timeout.
 
         Returns:
             What the pass found, also kept on :attr:`overlay_check` for the
@@ -532,8 +536,20 @@ class PanelRuntime:
             network = RouterNetworkConfig.from_dict(read_config("router/network.json"))
         except (FileNotFoundError, ValueError):
             return self.overlay_check
-        with self._overlay_check_lock:
+        if is_router_locked:
             found = self._overlay_keeper.check(network, read_routes())
+        else:
+            try:
+                with router_lock():
+                    found = self._overlay_keeper.check(network, read_routes())
+            except TimeoutError:
+                return self.overlay_check
+        for row in found.ranges:
+            if row.is_blocked and not any(
+                old.provider == row.provider and old.is_blocked
+                for old in self.overlay_check.ranges
+            ):
+                LOGGER.warning("overlay %s stopped: its range overlaps", row.provider)
         for conflict in found.default_routes:
             if conflict not in self.overlay_check.default_routes:
                 LOGGER.warning("overlay default route deleted: %s", conflict)
@@ -920,7 +936,7 @@ class PanelRuntime:
                         },
                     }
                 )
-            self.check_overlay_routes()
+            self.check_overlay_routes(is_router_locked=True)
         router_failure = failure_text(results)
         if router_failure:
             failures.append(router_failure)

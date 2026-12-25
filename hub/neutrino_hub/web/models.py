@@ -3180,9 +3180,9 @@ class OverlayRoutesView(BaseModel):
     offered routes gave. The default route is never taken nor listed."""
 
     is_routes_accepted: bool = False
-    # `off`, `accepted` (every offered route taken) or `held` (none, while
-    # one overlaps).
-    state: Literal["off", "accepted", "held"] = "off"
+    # `off`, `accepted` (every offered route taken), `held` (none, while
+    # one overlaps) or `unread` (the offered routes could not be read).
+    state: Literal["off", "accepted", "held", "unread"] = "off"
     # The routes taken while `accepted`.
     accepted: list[str] = Field(default_factory=list)
     # Each offered route that overlaps, while `held`.

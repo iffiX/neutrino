@@ -510,7 +510,8 @@ def routes_view(runtime: PanelRuntime, provider: str) -> OverlayRoutesView:
 
     Returns:
         The switch, and the routes taken or each route that holds them back;
-        ``off`` while the switch is off.
+        ``off`` while the switch is off; ``unread`` when the last pass could
+        not read the offered routes.
     """
     is_accepted = read_routes().is_accepted(provider)
     choice = runtime.overlay_check.routes.get(provider)

@@ -225,7 +225,7 @@ def test_no_overlap_accepts_every_route_and_names_them():
         MATERIAL,
         hostname="laptop",
         is_accepted=True,
-        networks=["192.168.50.0/24", "11.0.0.0/24", "fe80::/64"],
+        networks=["192.168.50.0/24", "172.16.0.0/24", "fe80::/64"],
     )
 
     assert choice == {
@@ -236,6 +236,26 @@ def test_no_overlap_accepts_every_route_and_names_them():
     assert daemon.requests[-1] == {
         "verb": "tailscale_routes",
         "is_routes_accepted": True,
+    }
+
+
+def test_a_route_broader_than_a_slash_8_overlapping_a_network_accepts_no_route():
+    daemon = FakeDaemon(
+        tailscale_status=[{"tailscale": offering("10.0.0.0/7", "192.168.1.0/24")}]
+    )
+
+    choice = driver_over(daemon).apply_routes(
+        MATERIAL, hostname="laptop", is_accepted=True, networks=["11.0.0.0/24"]
+    )
+
+    assert choice == {
+        "state": "held",
+        "accepted": [],
+        "overlaps": [{"route": "10.0.0.0/7", "network": "11.0.0.0/24"}],
+    }
+    assert daemon.requests[-1] == {
+        "verb": "tailscale_routes",
+        "is_routes_accepted": False,
     }
 
 

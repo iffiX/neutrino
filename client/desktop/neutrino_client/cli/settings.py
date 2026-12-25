@@ -19,7 +19,7 @@ SETTING_SWITCH_VALUES = ("on", "off")
 SETTINGS = (
     ("language", "language", CLIENT_LANGUAGES),
     ("theme", "theme", CLIENT_THEMES),
-    ("overlay_routes", "is_overlay_routes_accepted", SETTING_SWITCH_VALUES),
+    ("overlay_routes", "is_overlay_routes_wanted", SETTING_SWITCH_VALUES),
     ("ssh_include", "is_ssh_include_enabled", SETTING_SWITCH_VALUES),
 )
 
