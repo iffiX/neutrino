@@ -29,13 +29,20 @@ import time
 import urllib.parse
 
 from neutrino_client.constants import (
+    CLIENT_DAEMON_EASYTIER_TIMEOUT_S,
     CLIENT_OVERLAY_CONNECT_POLL_S,
     CLIENT_OVERLAY_LOGIN_TIMEOUT_S,
     CLIENT_OVERLAY_POLL_INTERVAL_S,
     CLIENT_OVERLAY_TITLES,
 )
 from neutrino_client.control.daemon_socket import ask_as_holder
-from neutrino_client.core.client_daemon import console_digest
+from neutrino_client.core.client_daemon import (
+    VERB_JOIN,
+    VERB_JOIN_CONSOLE,
+    VERB_LEAVE,
+    VERB_LEAVE_CONSOLE,
+    console_digest,
+)
 from neutrino_client.core.easytier_config import easytier_route, safe_hostname
 from neutrino_client.core.easytier_status import (
     EASYTIER_TABLE_NODE,
@@ -63,6 +70,8 @@ OVERLAY_JOB_DISCONNECTING = "disconnecting"
 OVERLAY_STAGE_LOGIN = "login"
 # A table the client daemon gave no answer to read.
 _UNREAD = object()
+# The EasyTier verbs the daemon answers after it restarted the core.
+EASYTIER_CORE_VERBS = (VERB_JOIN, VERB_JOIN_CONSOLE, VERB_LEAVE, VERB_LEAVE_CONSOLE)
 EASYTIER_PEER_LOCAL_COST = "Local"
 # The two ways an EasyTier network is joined; an object that names neither
 # is a manual one.
@@ -536,7 +545,7 @@ class OverlayEasytierDriver:
         return [row for row in rows if isinstance(row, dict)]
 
     def _request(self, request: dict) -> dict:
-        """One request to the daemon.
+        """One request to the daemon; a join or a leave waits out the core's restart.
 
         Raises:
             OverlayControlError: ``overlay_daemon_down`` when it does not
@@ -545,6 +554,10 @@ class OverlayEasytierDriver:
         """
         address = self._platform.client_daemon_address()
         try:
+            if request.get("verb") in EASYTIER_CORE_VERBS:
+                return self._ask(
+                    address, request, timeout_s=CLIENT_DAEMON_EASYTIER_TIMEOUT_S
+                )
             return self._ask(address, request)
         except (OSError, ValueError) as error:
             raise OverlayControlError(

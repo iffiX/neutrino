@@ -29,6 +29,7 @@ import socket
 import threading
 
 from neutrino_client.constants import (
+    CLIENT_DAEMON_FILES_UP_TIMEOUT_S,
     CLIENT_FILES_ADAPTER_ADDRESS,
     CLIENT_FILES_NETWORK,
     CLIENT_FILES_PROBE_ADDRESS,
@@ -605,7 +606,9 @@ class FilesAdapter:
             "password": self._endpoint.password,
         }
         try:
-            answer = self._ask(pipe, request)
+            answer = self._ask(
+                pipe, request, timeout_s=CLIENT_DAEMON_FILES_UP_TIMEOUT_S
+            )
         except (OSError, ValueError) as error:
             self._log(f"files adapter: the service does not answer: {error}")
             raise _unavailable(f"{CLIENT_DAEMON_SERVICE_WINDOWS} does not answer")

@@ -17,6 +17,11 @@ import threading
 
 import pytest
 
+from neutrino_client.constants import (
+    CLIENT_DAEMON_FILES_UP_TIMEOUT_S,
+    CLIENT_FILES_ADAPTER_READY_S,
+    CLIENT_FILES_ADAPTER_SCRIPT_TIMEOUT_S,
+)
 from neutrino_client.exceptions import ShareAttachError
 from neutrino_client.platforms.base import ClientPlatform
 from neutrino_client.services.files_adapter import (
@@ -351,12 +356,14 @@ class Daemon:
     def __init__(self):
         self.requests = []
         self.answers = {}
+        self.timeouts = {}
         self.error = None
         self.serving = 0
 
-    def __call__(self, address, request):
+    def __call__(self, address, request, *, timeout_s=None):
         assert address == "\\\\.\\pipe\\neutrino_client_daemon"
         self.requests.append(dict(request))
+        self.timeouts[request["verb"]] = timeout_s
         if self.error is not None:
             raise self.error
         verb = request["verb"]
@@ -402,6 +409,15 @@ def test_a_mount_brings_the_adapter_up_for_this_endpoint(adapter, daemon):
         }
     ]
     assert endpoint.is_running
+
+
+def test_files_up_waits_out_the_adapter_step_and_the_probe(adapter, daemon):
+    held, _ = adapter
+
+    held.host("h1", "d1", ANN)
+
+    steps = CLIENT_FILES_ADAPTER_SCRIPT_TIMEOUT_S + CLIENT_FILES_ADAPTER_READY_S
+    assert daemon.timeouts["files_up"] == CLIENT_DAEMON_FILES_UP_TIMEOUT_S > steps
 
 
 def test_every_mount_asks_again_so_a_restarted_service_comes_back(adapter, daemon):

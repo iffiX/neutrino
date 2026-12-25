@@ -51,7 +51,11 @@ import urllib.parse
 
 import pytest
 
-from neutrino_client.constants import CLIENT_EASYTIER_RPC_PORTAL
+from neutrino_client.constants import (
+    CLIENT_DAEMON_EASYTIER_TIMEOUT_S,
+    CLIENT_EASYTIER_RPC_PORTAL,
+    CLIENT_EASYTIER_STOP_TIMEOUT_S,
+)
 from neutrino_client.control.daemon_socket import ask_as_holder
 from neutrino_client.core import overlay as overlay_module
 from neutrino_client.core.client_daemon import ClientDaemon
@@ -173,11 +177,13 @@ class FakeSocket:
         self.daemon.handle({"verb": "hold"}, peer=HOLDER)
         self.requests = []
         self.addresses = []
+        self.timeouts = {}
         self.error = None
         self.refusal = None
 
-    def __call__(self, address, request):
+    def __call__(self, address, request, *, timeout_s=None):
         self.addresses.append(address)
+        self.timeouts[request["verb"]] = timeout_s
         if self.error is not None:
             raise self.error
         crossed = json.loads(json.dumps(request))
@@ -576,6 +582,23 @@ def test_a_console_join_hands_the_daemon_the_address_in_the_body(tmp_path):
         }
     ]
     assert all("etk_token1" not in " ".join(args) for _b, args in platform.runs)
+
+
+def test_a_join_and_a_leave_wait_out_the_daemons_core_restart(tmp_path):
+    easytier, platform = drivers(tmp_path)
+    platform.answer("easytier-cli", "peer", stdout=easytier_peers())
+
+    easytier.join(EASYTIER, "box")
+    easytier.status(EASYTIER)
+    easytier.leave(EASYTIER)
+    easytier.join(CONSOLE, "box")
+    easytier.leave(CONSOLE)
+
+    timeouts = platform.socket.timeouts
+    restart = 2 * CLIENT_EASYTIER_STOP_TIMEOUT_S
+    for verb in ("join", "leave", "join_console", "leave_console"):
+        assert timeouts[verb] == CLIENT_DAEMON_EASYTIER_TIMEOUT_S > restart
+    assert timeouts["status"] is None
 
 
 def test_a_console_is_on_at_the_instance_no_manual_network_names(tmp_path):

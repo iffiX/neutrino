@@ -4014,7 +4014,7 @@ class FilesDaemon:
         self.refusal = None
         self.serving = 0
 
-    def __call__(self, address, request):
+    def __call__(self, address, request, *, timeout_s=None):
         assert address == DAEMON_PIPE
         self.verbs.append(request["verb"])
         if self.refusal is not None and request["verb"] == "files_up":

@@ -444,6 +444,18 @@ CLIENT_FILES_PROBE_PAUSE_S = 0.5
 CLIENT_FILES_ADAPTER_READY_S = 45
 # How long giving the adapter its address may take in all.
 CLIENT_FILES_ADAPTER_SCRIPT_TIMEOUT_S = 60
+# How long the client waits for the daemon's answer to a request whose own
+# steps take longer than CLIENT_DAEMON_REQUEST_TIMEOUT_S: files_up gives the
+# adapter its address and probes it; an EasyTier join or leave stops the
+# core, terminated and then killed, before it starts it again.
+CLIENT_DAEMON_FILES_UP_TIMEOUT_S = (
+    CLIENT_FILES_ADAPTER_SCRIPT_TIMEOUT_S
+    + CLIENT_FILES_ADAPTER_READY_S
+    + CLIENT_DAEMON_REQUEST_TIMEOUT_S
+)
+CLIENT_DAEMON_EASYTIER_TIMEOUT_S = (
+    2 * CLIENT_EASYTIER_STOP_TIMEOUT_S + CLIENT_DAEMON_REQUEST_TIMEOUT_S
+)
 # The one port the SMB client dials, and the one the endpoint accepts.
 CLIENT_FILES_SHARE_PORT = 445
 # What tun2socks prints: warnings and worse.
