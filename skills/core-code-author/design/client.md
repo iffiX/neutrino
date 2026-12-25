@@ -188,8 +188,9 @@ that any hub matches decides.
 
 ## Words and colours
 
-The state words, by key. Each client's catalog has every key in both
-languages, and the English column is the wording the English catalog holds.
+The state words, by key. Each client's catalog has every key in each of the
+eight languages of [ui_text.md](ui_text.md), "Localization", and the English
+column is the wording the English catalog holds.
 
 | Key | English |
 | --- | --- |
@@ -1590,7 +1591,7 @@ the release's unsigned `.ipa` with their own Apple ID
 | remote desktop | the viewer page | the same, with the RustDesk core linked into a device build ("The remote desktop viewer") |
 | terminal | the key row and the long-press menu | the same, drawn by SwiftTerm |
 | the app's icon | an adaptive icon: the wink inside the safe circle on the icon's black, `#000000`, and the wolf in one colour as its monochrome layer, for a themed launcher and the notification's small icon | the wink at 992 px, centred on an opaque black 1024 px square that iOS rounds. iOS lights the square's outer pixels, and at 992 px the coloured corners stay inside them |
-| the app's name under its icon | 微子 with the phone's language Chinese (`app_name` in `values-zh-rCN/strings.xml`), Neutrino otherwise | the same, from `CFBundleDisplayName` in `zh-Hans.lproj/InfoPlist.strings` and `en.lproj/InfoPlist.strings` |
+| the app's name under its icon | 微子 with the phone's language Chinese (`app_name` in `values-zh-rCN/strings.xml` and `values-b+zh+Hant/strings.xml`), Neutrino otherwise | the same, from `CFBundleDisplayName` in each language's `<language>.lproj/InfoPlist.strings`: 微子 in `zh-Hans` and `zh-Hant`, Neutrino in `en`, `ja`, `ko`, `tr`, `ru` and `de` |
 | background | a foreground service keeps every connection | the app closes every connection before iOS suspends it ("In the background") |
 
 The in-app browser and the share page are reached from another page, as

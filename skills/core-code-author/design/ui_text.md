@@ -335,9 +335,9 @@ keys are in `locales/<language>/devices.json` beside the page's other `ui.creden
 ## The App share page's words
 
 The page an App share link opens ([web_share.md](web_share.md), "The
-screens") carries its words in `shell.js`, in the language the browser
-names: Chinese when it starts with `zh`, English otherwise. `<app>` is the
-link's `app.title`.
+screens") carries its words in `shell.js`, in each of the eight languages
+of "Localization", and shows the one the browser names, as "Where the
+language is chosen" maps a tag. `<app>` is the link's `app.title`.
 
 | Screen | English | Chinese |
 | --- | --- | --- |
@@ -1474,28 +1474,51 @@ clients read these keys from the desktop's catalog.
 
 ## Localization
 
-The panel, the client page and `nclient` speak English and Simplified
-Chinese, `nclient` in the client's own language, its `-h` help included;
-`nhub` and `nagent` stay English. Every word a surface shows comes from a catalog,
-never from a literal in a component.
+The panel, the client page, the Android and iOS apps, the App share page and
+`nclient` speak eight languages, the set cc-switch speaks: English (`en`),
+简体中文 (`zh-CN`), 繁體中文 (`zh-TW`), 日本語 (`ja`), 한국어 (`ko`),
+Türkçe (`tr`), Русский (`ru`) and Deutsch (`de`). `nclient` speaks the
+client's own language, its `-h` help included; `nhub` and `nagent` stay
+English. Every word a surface shows comes from a catalog, never from a
+literal in a component.
+
+**Simplified Chinese is the source, English the second.** A sentence is
+written first in `zh-CN`, then in `en`; the other six are translated from
+both, follow the table of "The fixed names in every language", and carry no
+mark of how they were made. `zh-TW` is written in Traditional characters
+with Taiwan's usage.
 
 **One catalog format on both surfaces.** A flat JSON object per language, keys
 `ui.<area>.<thing>`, `state.<token>` and `code.<code>`, values whole sentences
 or labels with `{name}` placeholders. The hub keeps one file per page group
 under `hub/frontend/src/locales/<language>/`; the client keeps
-`client/desktop/frontend/locales/<language>.json`. `t(key, params)` reads the
-current language, falls back to English, then to the key itself. A key set
-differing between the two languages, a key used in the source but absent from
-English, or a backend code with no `code.<code>` entry fails the tests.
+`client/desktop/frontend/locales/<language>.json`; the phone apps read the
+client's catalog with their own beside it, `assets/locales/app/<language>.json`
+on Android and `app_locales/<language>.json` on iOS. `nclient` keeps its
+English and Simplified Chinese tables in `cli/wording.py` and
+`cli/help_pages.py`, and every other language's in its own module of
+`cli/languages/`. `t(key, params)` reads the current language, falls back to
+English, then to the key itself, on every surface. A language whose keys
+differ from English's, a sentence whose placeholders differ from English's, an
+empty sentence, a key used in the source but absent from English, or a backend
+code with no `code.<code>` entry fails the tests.
 
 **Where the language is chosen.** The hub's is a setting in
 `config/web/settings.json`, asked first by `nhub setup` and by the web setup
 page, changed later on the Settings page, and read before login through
-`GET /api/language`. The web setup page starts in the browser's language,
-Chinese for a `zh` locale and English for any other, until its language
-screen sets one. The client's is a preference in its store, taken from the
-system locale on the first start and changed on its own page. Nothing else
-is per browser.
+`GET /api/language`. The web setup page starts in the browser's language
+until its language screen sets one. The client's is a preference in its
+store, taken from the system locale on the first start and changed on its
+own page. The App share page takes the browser's. Nothing else is per
+browser.
+
+A locale tag maps to a language one way on every surface: a Chinese tag
+naming Taiwan, Hong Kong, Macau or the `Hant` script reads `zh-TW`, any other
+Chinese tag `zh-CN`, a tag whose language is one of the eight that language,
+and every other tag English. Windows names its UI language by a LANGID, read
+the same way. Every language picker lists the eight, each under its own name
+in its own script; the terminal wizard of `nhub setup` names them in
+English.
 
 **The backend returns codes, not sentences.** An error a person reads is
 composed in the frontend from an identifier the API returned; a backend that
@@ -1507,7 +1530,8 @@ them, so `applied (xray restarted; desired state pushed to 1 devices)` never
 reaches a Chinese page.
 
 **A Chinese `*_invalid` code opens with 非法<名词>.** Every code whose name
-ends in `_invalid` reads `非法<名词>：…` in each Chinese catalog, the noun
+ends in `_invalid` reads `非法<名词>：…` in the `zh-CN` catalog and
+`無效的<名詞>：…` in the `zh-TW` one, the noun
 naming the value refused, and the rest of the sentence keeps its
 placeholders and what to write instead: `volume_invalid` is `非法卷：容器
 {name} 的卷 {volume} 要写成文件夹或卷名、冒号、容器里的路径。`. English
@@ -1515,10 +1539,19 @@ keeps its own shape.
 
 **A translation is not a port of the structure.** Each language follows its own
 typographic authority, exactly as `docs/` does: Google's developer
-documentation style guide for English, 中文文案排版指北 for Chinese. Never
+documentation style guide for English, 中文文案排版指北 for both Chineses,
+the JTF 日本語標準スタイルガイド for Japanese (no space between Japanese and a
+Latin word or a number), and Microsoft's style guide of the language for
+Korean, Turkish, Russian and German. Never
 translate sentence by sentence — the `Whether …` shape is an English shape, and
 the Chinese rendering of a switch description is whatever that guide says a
 switch description is.
+
+**A placeholder carries no ending glued to it.** In Turkish, Russian and
+German a noun stands beside the placeholder (`{account} hesabı`, `учётной
+записи {account}`), or the placeholder follows a colon (`Kaldır: {name}`), so
+no case ending is written onto a value the sentence does not know; Korean
+writes the double particle, `{name}은(는)`.
 
 **What cannot be translated must not be assembled.** A string built by joining
 fragments (`"port " + n + " is already in use"`) has an English word order
@@ -1528,3 +1561,72 @@ concatenation does not.
 **Interface terms keep their English beside the Chinese on first use**, the way
 the Xray documentation does it, because the config keys, the upstream tools and
 this standard are all English.
+
+## The fixed names in every language
+
+A fixed name of "Names that are fixed" is spelled one way in each of the
+eight languages, on every surface. A product, a vendor, a protocol and a
+program keep their own spelling in every language (Gitea, NetBird,
+EasyTier, Tailscale, Cloudflare Tunnel, SakuraFrp, frps, SSH, SMB, DNS,
+xray, cc-switch), and so does a module named after its product; SiYuan is
+思源笔记 in Simplified and 思源筆記 in Traditional Chinese. A page's name is
+the column's word with a capital where the language capitalizes a title.
+
+| Thing | en | zh-CN | zh-TW | ja | ko | tr | ru | de |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| the product | Neutrino | 微子 | 微子 | Neutrino | Neutrino | Neutrino | Neutrino | Neutrino |
+| the hub's full name | Neutrino Hub | 微子·中枢 | 微子·中樞 | Neutrinoハブ | Neutrino 허브 | Neutrino Hub | Хаб Neutrino | Neutrino Hub |
+| the client's full name | Neutrino Client | 微子·客户端 | 微子·用戶端 | Neutrinoクライアント | Neutrino 클라이언트 | Neutrino İstemcisi | Клиент Neutrino | Neutrino Client |
+| the hub | hub | 中枢 | 中樞 | ハブ | 허브 | hub | хаб | Hub |
+| the Agents page, an agent | Agents, agent | 被控端 | 被控端 | エージェント | 에이전트 | Ajanlar, ajan | Агенты, агент | Agents, Agent |
+| a computer joined to the hub | machine | 系统 | 系統 | マシン | 머신 | makine | машина | Rechner |
+| the machine page | machine page | 系统页 | 系統頁 | マシンページ | 머신 페이지 | makine sayfası | страница машины | Rechnerseite |
+| a client, the Clients page | client, Clients | 客户端 | 用戶端 | クライアント | 클라이언트 | istemci, İstemciler | клиент, Клиенты | Client, Clients |
+| the virtual network | virtual network | 虚拟网 | 虛擬網路 | 仮想ネットワーク | 가상 네트워크 | sanal ağ | виртуальная сеть | virtuelles Netzwerk |
+| the Access page | Access | 外部访问 | 外部存取 | 外部アクセス | 외부 접속 | Dış erişim | Внешний доступ | Externer Zugriff |
+| the proxy | proxy | 代理 | 代理 | プロキシ | 프록시 | proxy | прокси | Proxy |
+| an exit node | exit node | 出口节点 | 出口節點 | 出口ノード | 출구 노드 | çıkış düğümü | выходной узел | Exit-Knoten |
+| a node | node | 节点 | 節點 | ノード | 노드 | düğüm | узел | Knoten |
+| the side gateway mode | side gateway | 旁路网关 | 旁路閘道 | サイドゲートウェイ | 사이드 게이트웨이 | yan ağ geçidi | боковой шлюз | Seiten-Gateway |
+| the AI gateway | AI gateway | AI 网关 | AI 閘道 | AIゲートウェイ | AI 게이트웨이 | AI ağ geçidi | AI-шлюз | AI-Gateway |
+| the panel | panel | 面板 | 面板 | パネル | 패널 | panel | панель | Panel |
+| a module | module | 模块 | 模組 | モジュール | 모듈 | modül | модуль | Modul |
+| a system account | account | 账户 | 帳戶 | アカウント | 계정 | hesap | учётная запись | Konto |
+| an AI vendor's account | account | 账号 | 帳號 | アカウント | 계정 | hesap | аккаунт | Konto |
+| the default account | default account | 默认账户 | 預設帳戶 | 既定のアカウント | 기본 계정 | varsayılan hesap | учётная запись по умолчанию | Standardkonto |
+| the Credentials page, a credential | Credentials, credential | 凭据 | 認證資訊 | 認証情報 | 자격 증명 | Kimlik bilgileri | Учётные данные | Zugangsdaten |
+| a key | key | 密钥 | 金鑰 | 鍵 | 키 | anahtar | ключ | Schlüssel |
+| a token | token | 令牌 | 權杖 | トークン | 토큰 | token | токен | Token |
+| the vault | vault | 保险库 | 保險庫 | ボールト | 보관함 | kasa | хранилище | Tresor |
+| a passphrase | passphrase | 口令 | 通關密語 | パスフレーズ | 암호 문구 | parola ifadesi | парольная фраза | Passphrase |
+| an app | app | 应用 | 應用程式 | アプリ | 앱 | uygulama | приложение | App |
+| an App share | App share | 应用分享 | 應用程式分享 | アプリ共有 | 앱 공유 | uygulama paylaşımı | общий доступ к приложению | App-Freigabe |
+| an apply bar's button | Apply … | 应用… | 套用… | …を適用 | … 적용 | … uygula | Применить … | … anwenden |
+| the Configure button | Configure | 配置 | 配置 | 構成 | 구성 | Yapılandır | Настроить | Konfigurieren |
+| the Services page | Services | 服务 | 服務 | サービス | 서비스 | Hizmetler | Сервисы | Dienste |
+| a terminal | terminal | 终端 | 終端機 | ターミナル | 터미널 | terminal | терминал | Terminal |
+| a kept terminal session | kept | 持久 | 持久 | 保持 | 유지 | kalıcı | постоянный | dauerhaft |
+| remote desktop | remote desktop | 远程桌面 | 遠端桌面 | リモートデスクトップ | 원격 데스크톱 | uzak masaüstü | удалённый рабочий стол | Remotedesktop |
+| the file share | file share | 文件共享 | 檔案共用 | ファイル共有 | 파일 공유 | dosya paylaşımı | общий доступ к файлам | Dateifreigabe |
+| to mount a share | mount | 挂载 | 掛載 | マウント | 마운트 | bağlamak | подключить | einbinden |
+| to unmount a share | unmount | 卸载 | 卸載 | マウント解除 | 마운트 해제 | ayırmak | отключить | aushängen |
+| containers | containers | 容器 | 容器 | コンテナ | 컨테이너 | konteynerler | контейнеры | Container |
+| the LAN | LAN | 局域网 | 區域網路 | LAN | LAN | yerel ağ | локальная сеть | LAN |
+| a subnet route | subnet route | 子网路由 | 子網路由 | サブネットルート | 서브넷 경로 | alt ağ rotası | маршрут подсети | Subnetzroute |
+| a network interface | port | 网口 | 網路埠 | ポート | 포트 | port | порт | Port |
+| a TCP or UDP port | port | 端口 | 連接埠 | ポート | 포트 | port | порт | Port |
+| the SSH relay | SSH relay | SSH 中继 | SSH 中繼 | SSHリレー | SSH 릴레이 | SSH aktarıcısı | SSH-ретранслятор | SSH-Relay |
+| a tunnel | tunnel | 隧道 | 通道 | トンネル | 터널 | tünel | туннель | Tunnel |
+| the Direct way in | Direct | 直连 | 直連 | 直接接続 | 직접 연결 | Doğrudan | Напрямую | Direkt |
+| a join link | join link | 加入链接 | 加入連結 | 参加リンク | 참가 링크 | katılma bağlantısı | ссылка для подключения | Beitrittslink |
+| an overlay's console | console | 控制台 | 控制台 | コンソール | 콘솔 | konsol | консоль | Konsole |
+| a bootstrap peer | bootstrap peer | 引导节点 | 引導節點 | ブートストラップピア | 부트스트랩 피어 | önyükleme eşi | начальный узел | Bootstrap-Peer |
+| an AI provider | provider | 提供方 | 提供者 | プロバイダー | 제공자 | sağlayıcı | провайдер | Anbieter |
+| an AI vendor | vendor | 服务商 | 服務商 | ベンダー | 공급업체 | satıcı | поставщик | Dienstanbieter |
+| a quota | quota | 额度 | 額度 | クォータ | 할당량 | kota | квота | Kontingent |
+| a model | model | 模型 | 模型 | モデル | 모델 | model | модель | Modell |
+| a session | session | 会话 | 工作階段 | セッション | 세션 | oturum | сеанс | Sitzung |
+| the server mode | server | 服务器 | 伺服器 | サーバー | 서버 | sunucu | сервер | Server |
+| the Dashboard page | Dashboard | 总览 | 總覽 | ダッシュボード | 대시보드 | Pano | Обзор | Übersicht |
+| the Network page | Network | 网络 | 網路 | ネットワーク | 네트워크 | Ağ | Сеть | Netzwerk |
+| the Settings page | Settings | 设置 | 設定 | 設定 | 설정 | Ayarlar | Настройки | Einstellungen |
