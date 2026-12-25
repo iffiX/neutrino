@@ -137,6 +137,7 @@ def test_the_windows_ui_language_is_what_the_first_start_takes():
         (0x0404, "zh-TW"),
         (0x0C04, "zh-TW"),
         (0x1404, "zh-TW"),
+        (0x7C04, "zh-TW"),
         (0x0411, "ja"),
         (0x0412, "ko"),
         (0x041F, "tr"),
@@ -147,8 +148,8 @@ def test_the_windows_ui_language_is_what_the_first_start_takes():
     ],
 )
 def test_each_windows_ui_language_reads_as_the_client_s_language(language_id, language):
-    """0x0404 is Taiwan, 0x0C04 Hong Kong, 0x1404 Macau; a language the client
-    does not offer reads as English."""
+    """0x0404 is Taiwan, 0x0C04 Hong Kong, 0x1404 Macau, 0x7C04 zh-Hant; a
+    language the client does not offer reads as English."""
     assert (
         WindowsPlatform(win32=FakeWin32(language_id=language_id)).system_language()
         == language

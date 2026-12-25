@@ -128,7 +128,7 @@
   "code.test_missing": "這個中樞還沒有完成的測試",
   "code.ticket_spent": "中樞拒絕了這個連結：它已被用過或已過期；請離開這台中樞，用新連結重新加入",
   "code.transport_missing": "這份安裝缺少 neutrino_transport，請重新安裝用戶端。",
-  "code.transport_unavailable": "用戶端的傳輸程序沒有執行，請結束用戶端再重新開啟。",
+  "code.transport_unavailable": "用戶端的傳輸程式沒有執行，請結束用戶端再重新開啟。",
   "code.unknown_app": "中樞已不再發布這個應用程式。",
   "code.unknown_hub": "此用戶端沒有加入那台中樞",
   "code.unknown_request": "用戶端無法辨識這個請求",

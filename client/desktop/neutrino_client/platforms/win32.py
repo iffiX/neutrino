@@ -177,8 +177,9 @@ LANGUAGE_PRIMARY_TAGS = {
     0x19: "ru",
     0x1F: "tr",
 }
-# The LANGIDs of Chinese in Traditional characters: Taiwan, Hong Kong, Macau.
-LANGUAGE_TRADITIONAL_CHINESE = frozenset({0x0404, 0x0C04, 0x1404})
+# The LANGIDs of Chinese in Traditional characters: Taiwan, Hong Kong, Macau
+# and the script-only zh-Hant.
+LANGUAGE_TRADITIONAL_CHINESE = frozenset({0x0404, 0x0C04, 0x1404, 0x7C04})
 
 
 def win_error(code: int) -> str:

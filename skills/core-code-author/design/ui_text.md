@@ -1616,6 +1616,7 @@ the column's word with a capital where the language capitalizes a title.
 | to unmount a share | unmount | 卸载 | 卸載 | マウント解除 | 마운트 해제 | ayırmak | отключить | aushängen |
 | containers | containers | 容器 | 容器 | コンテナ | 컨테이너 | konteynerler | контейнеры | Container |
 | the LAN | LAN | 局域网 | 區域網路 | LAN | LAN | yerel ağ | локальная сеть | LAN |
+| an address range | address range | 网段 | 網段 | アドレス範囲 | 대역 | adres aralığı | диапазон адресов | Adressbereich |
 | a subnet route | subnet route | 子网路由 | 子網路由 | サブネットルート | 서브넷 경로 | alt ağ rotası | маршрут подсети | Subnetzroute |
 | a network interface | port | 网口 | 網路埠 | ポート | 포트 | port | порт | Port |
 | a TCP or UDP port | port | 端口 | 連接埠 | ポート | 포트 | port | порт | Port |
