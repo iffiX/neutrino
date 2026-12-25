@@ -28,8 +28,21 @@ final class ClientSettingsStore {
         defaults.set(settings.theme, forKey: Client.settingsKeyTheme)
     }
 
+    /// The client's language a phone's language tag asks for.
+    ///
+    /// - Parameter tag: A language tag, such as `zh-Hant-TW`, `zh-Hans-CN` or `de-AT`.
+    /// - Returns: `zh-TW` for a Chinese tag naming Taiwan, Hong Kong, Macau or `Hant`, `zh-CN` for any other
+    ///   Chinese tag, the language itself where the client offers it, else the default language.
+    static func language(forTag tag: String) -> String {
+        let parts = tag.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).map(String.init)
+        let first = parts.first ?? ""
+        if first == "zh" {
+            return parts.contains(where: Client.traditionalChineseParts.contains) ? "zh-TW" : "zh-CN"
+        }
+        return Client.languages.contains(first) ? first : Client.defaultLanguage
+    }
+
     private static func phoneLanguage() -> String {
-        let first = Locale.preferredLanguages.first ?? ""
-        return first.hasPrefix("zh") ? "zh-CN" : Client.defaultLanguage
+        language(forTag: Locale.preferredLanguages.first ?? "")
     }
 }

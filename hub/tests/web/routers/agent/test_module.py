@@ -881,13 +881,11 @@ def test_the_uninstall_line_names_the_machine_s_data_directory(
         ]
     }
 
-    assert rows["cloudcli"]["uninstall_data"] == {
-        "is_deleted": False,
-        "text": {
-            "en": f"Each account's CloudCLI data stays in {data_dir}.",
-            "zh-CN": f"每个账户的 CloudCLI 数据留在 {data_dir}。",
-        },
-    }
+    held = rows["cloudcli"]["uninstall_data"]
+    assert held["is_deleted"] is False
+    assert held["text"]["en"] == f"Each account's CloudCLI data stays in {data_dir}."
+    assert held["text"]["zh-CN"] == f"每个账户的 CloudCLI 数据留在 {data_dir}。"
+    assert all(data_dir in line for line in held["text"].values())
 
 
 def test_the_uninstall_line_says_whether_the_data_goes(api, monkeypatch):

@@ -173,8 +173,7 @@ val launcherIconRender =
 
 val desktopLocalesCopy =
     tasks.register<RepositoryAssetsCopy>("desktopLocalesCopy") {
-        sources.from(repositoryRoot.resolve("client/desktop/frontend/locales/en.json"))
-        sources.from(repositoryRoot.resolve("client/desktop/frontend/locales/zh-CN.json"))
+        sources.from(fileTree(repositoryRoot.resolve("client/desktop/frontend/locales")) { include("*.json") })
         into.set("locales/desktop")
         output.set(layout.buildDirectory.dir("generated/desktop_locales"))
     }

@@ -15,35 +15,45 @@
 import { useSyncExternalStore } from "react";
 
 /** The languages this panel ships. Anything else reads as the first. */
-export const LANGUAGES = ["en", "zh-CN"] as const;
+export const LANGUAGES = [
+  "en",
+  "zh-CN",
+  "zh-TW",
+  "ja",
+  "ko",
+  "tr",
+  "ru",
+  "de",
+] as const;
 
 export type Language = (typeof LANGUAGES)[number];
 
 export const LANGUAGE_DEFAULT: Language = "en";
 
+/** The parts of a Chinese locale tag that ask for Traditional characters. */
+const TRADITIONAL_CHINESE_PARTS = ["tw", "hk", "mo", "hant"];
+
 /** What each language calls itself; a picker never translates its own list. */
 export const LANGUAGE_NAMES: Record<Language, string> = {
   en: "English",
   "zh-CN": "简体中文",
+  "zh-TW": "繁體中文",
+  ja: "日本語",
+  ko: "한국어",
+  tr: "Türkçe",
+  ru: "Русский",
+  de: "Deutsch",
 };
 
 /** One language's sentences, by key. */
 type Catalog = Record<string, string>;
 
-const CATALOGS: Record<Language, Catalog> = {
-  en: merged(
-    import.meta.glob<Catalog>("./locales/en/*.json", {
-      eager: true,
-      import: "default",
-    }),
-  ),
-  "zh-CN": merged(
-    import.meta.glob<Catalog>("./locales/zh-CN/*.json", {
-      eager: true,
-      import: "default",
-    }),
-  ),
-};
+const CATALOGS: Record<Language, Catalog> = byLanguage(
+  import.meta.glob<Catalog>("./locales/*/*.json", {
+    eager: true,
+    import: "default",
+  }),
+);
 
 const listeners = new Set<() => void>();
 
@@ -94,12 +104,26 @@ export function setLanguage(language: string): void {
   }
 }
 
-/** The browser's language as the panel ships it: Chinese for any `zh`
- * locale, English for every other. */
+/** The browser's language as the panel ships it. */
 export function browserLanguage(): Language {
-  return navigator.language.toLowerCase().startsWith("zh")
-    ? "zh-CN"
-    : LANGUAGE_DEFAULT;
+  return languageForTag(navigator.language);
+}
+
+/**
+ * The language a locale tag such as `zh-Hant-TW` or `de-AT` asks for:
+ * Traditional Chinese for Taiwan, Hong Kong, Macau and `Hant`, Simplified
+ * for any other `zh`, the language itself where the panel ships it, and
+ * English for every other.
+ */
+export function languageForTag(tag: string): Language {
+  const parts = tag.toLowerCase().replace(/_/g, "-").split("-");
+  const primary = parts[0] ?? "";
+  if (primary === "zh") {
+    return parts.some((part) => TRADITIONAL_CHINESE_PARTS.includes(part))
+      ? "zh-TW"
+      : "zh-CN";
+  }
+  return asLanguage(primary);
 }
 
 /** The language this name is, or English where the panel ships no such one. */
@@ -114,12 +138,19 @@ export function useLanguage(): Language {
   return useSyncExternalStore(subscribe, getLanguage, getLanguage);
 }
 
-function merged(files: Record<string, Catalog>): Catalog {
-  const catalog: Catalog = {};
-  for (const file of Object.values(files)) {
-    Object.assign(catalog, file);
+/** Every language's files merged into one catalog, by the directory each
+ * file is in. */
+function byLanguage(files: Record<string, Catalog>): Record<Language, Catalog> {
+  const catalogs = Object.fromEntries(
+    LANGUAGES.map((language) => [language, {}]),
+  ) as Record<Language, Catalog>;
+  for (const [path, file] of Object.entries(files)) {
+    const directory = path.split("/")[2] ?? "";
+    if ((LANGUAGES as readonly string[]).includes(directory)) {
+      Object.assign(catalogs[directory as Language], file);
+    }
   }
-  return catalog;
+  return catalogs;
 }
 
 function subscribe(onChange: () => void): () => void {

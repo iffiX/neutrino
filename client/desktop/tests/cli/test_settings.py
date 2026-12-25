@@ -12,7 +12,7 @@ def test_show_prints_each_setting_its_value_and_its_values(running, capsys):
     assert settings.main_show() == 0
 
     assert capsys.readouterr().out.splitlines() == [
-        "language        en  en, zh-CN",
+        "language        en  en, zh-CN, zh-TW, ja, ko, tr, ru, de",
         "theme           dark  system, dark, light",
         "overlay_routes  on  on, off",
         "ssh_include     on  on, off",

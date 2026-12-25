@@ -9,7 +9,13 @@
     "is_deleted": false,
     "text": {
       "en": "Each account's settings in ~/.config/opencode stay, and so does a copy of OpenCode installed outside this module.",
-      "zh-CN": "每个账户在 ~/.config/opencode 里的设置都保留，在本模块之外安装的 OpenCode 也保留。"
+      "zh-CN": "每个账户在 ~/.config/opencode 里的设置都保留，在本模块之外安装的 OpenCode 也保留。",
+      "zh-TW": "每個帳戶在 ~/.config/opencode 裡的設定都保留，在本模組之外安裝的 OpenCode 也保留。",
+      "ja": "各アカウントの~/.config/opencodeにある設定は残り、このモジュール以外でインストールしたOpenCodeも残ります。",
+      "ko": "각 계정의 ~/.config/opencode에 있는 설정은 유지되며, 이 모듈 밖에서 설치한 OpenCode도 유지됩니다.",
+      "tr": "Her hesabın ~/.config/opencode içindeki ayarları kalır; bu modülün dışında kurulmuş OpenCode de kalır.",
+      "ru": "Настройки каждой учётной записи в ~/.config/opencode сохраняются, как и OpenCode, установленный вне этого модуля.",
+      "de": "Die Einstellungen jedes Kontos in ~/.config/opencode bleiben erhalten, ebenso eine außerhalb dieses Moduls installierte Kopie von OpenCode."
     }
   },
   "platforms": {

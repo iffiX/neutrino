@@ -292,8 +292,20 @@ def test_a_key_no_catalog_carries_reads_as_itself():
 
 def test_the_language_falls_back_to_english_and_never_past_it():
     assert "CATALOGS[DEFAULT_LANGUAGE]" in PAGE_JS
-    assert "const LANGUAGES = ['en', 'zh-CN'];" in PAGE_JS
-    assert list(CLIENT_LANGUAGES) == ["en", "zh-CN"]
+    assert (
+        "const LANGUAGES = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko', 'tr', 'ru', 'de'];"
+        in PAGE_JS
+    )
+    assert list(CLIENT_LANGUAGES) == [
+        "en",
+        "zh-CN",
+        "zh-TW",
+        "ja",
+        "ko",
+        "tr",
+        "ru",
+        "de",
+    ]
 
 
 def test_every_code_the_client_emits_has_a_word():

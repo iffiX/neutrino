@@ -8,7 +8,13 @@
     "is_deleted": false,
     "text": {
       "en": "Each account's settings and sessions in ~/.grok stay, and so does its copy of Grok Build in {data_dir}.",
-      "zh-CN": "每个账户在 ~/.grok 里的设置和会话都保留，{data_dir} 里它的 Grok Build 也保留。"
+      "zh-CN": "每个账户在 ~/.grok 里的设置和会话都保留，{data_dir} 里它的 Grok Build 也保留。",
+      "zh-TW": "每個帳戶在 ~/.grok 裡的設定和工作階段都保留，{data_dir} 裡它的 Grok Build 也保留。",
+      "ja": "各アカウントの~/.grokにある設定とセッションは残り、{data_dir}にあるGrok Buildも残ります。",
+      "ko": "각 계정의 ~/.grok에 있는 설정과 세션은 유지되며, {data_dir}에 있는 Grok Build도 유지됩니다.",
+      "tr": "Her hesabın ~/.grok içindeki ayarları ve oturumları kalır; {data_dir} içindeki Grok Build kopyası da kalır.",
+      "ru": "Настройки и сеансы каждой учётной записи в ~/.grok сохраняются, как и копия Grok Build в {data_dir}.",
+      "de": "Die Einstellungen und Sitzungen jedes Kontos in ~/.grok bleiben erhalten, ebenso die Kopie von Grok Build in {data_dir}."
     }
   },
   "platforms": {

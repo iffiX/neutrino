@@ -4,7 +4,7 @@
   "title": "AstrBot",
   "description": "Chat bots that answer with the hub's AI models, set up in AstrBot's own page, opened from a client with a token",
   "publisher": "AstrBotDevs/AstrBot",
-  "uninstall_data": {"is_deleted": true, "text": {"en": "The bots, conversations, plugins and settings are deleted and cannot be recovered.", "zh-CN": "机器人、对话、插件和设置都会删除，无法恢复。"}},
+  "uninstall_data": {"is_deleted": true, "text": {"en": "The bots, conversations, plugins and settings are deleted and cannot be recovered.", "zh-CN": "机器人、对话、插件和设置都会删除，无法恢复。", "zh-TW": "機器人、對話、外掛程式和設定都會刪除，無法復原。", "ja": "ボット、会話、プラグイン、設定はすべて削除され、復元できません。", "ko": "봇, 대화, 플러그인, 설정이 모두 삭제되며 복구할 수 없습니다.", "tr": "Botlar, konuşmalar, eklentiler ve ayarlar silinir ve geri getirilemez.", "ru": "Боты, диалоги, плагины и настройки удаляются без возможности восстановления.", "de": "Bots, Unterhaltungen, Plugins und Einstellungen werden gelöscht und lassen sich nicht wiederherstellen."}},
   "web_share": {
     "guest_login": "run_account"
   },

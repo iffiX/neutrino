@@ -126,7 +126,16 @@ WIZARD_SERVER_NOTE = (
 )
 # The languages the panel is drawn in, as the first screen lists them. The
 # screen asks in English, whatever it answers.
-WIZARD_LANGUAGE_NAMES = {"en": "English", "zh-CN": "Chinese (Simplified)"}
+WIZARD_LANGUAGE_NAMES = {
+    "en": "English",
+    "zh-CN": "Chinese (Simplified)",
+    "zh-TW": "Chinese (Traditional)",
+    "ja": "Japanese",
+    "ko": "Korean",
+    "tr": "Turkish",
+    "ru": "Russian",
+    "de": "German",
+}
 WIZARD_ABORTED = "setup was aborted by user, nothing was written"
 # What a shell reports for a command somebody interrupted.
 WIZARD_STOPPED_STATUS = 130

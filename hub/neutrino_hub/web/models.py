@@ -2517,8 +2517,8 @@ class ModuleUninstallDataView(BaseModel):
 
     # True when the data goes with the module.
     is_deleted: bool = False
-    # The dialog's line in each language of the panel, keyed ``en`` and
-    # ``zh-CN``, the machine's data directory written in.
+    # The dialog's line in each language of the panel, keyed by language,
+    # the machine's data directory written in.
     text: dict[str, str] = Field(default_factory=dict)
 
 

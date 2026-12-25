@@ -9,7 +9,13 @@
     "is_deleted": false,
     "text": {
       "en": "Each account's Codeg data stays in {data_dir}.",
-      "zh-CN": "每个账户的 Codeg 数据留在 {data_dir}。"
+      "zh-CN": "每个账户的 Codeg 数据留在 {data_dir}。",
+      "zh-TW": "每個帳戶的 Codeg 資料留在 {data_dir}。",
+      "ja": "各アカウントのCodegのデータは{data_dir}に残ります。",
+      "ko": "각 계정의 Codeg 데이터는 {data_dir}에 유지됩니다.",
+      "tr": "Her hesabın Codeg verileri {data_dir} içinde kalır.",
+      "ru": "Данные Codeg каждой учётной записи остаются в {data_dir}.",
+      "de": "Die Codeg-Daten jedes Kontos bleiben in {data_dir}."
     }
   },
   "web_share": {

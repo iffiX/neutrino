@@ -1,4 +1,4 @@
-"""What ``-h`` prints at every level of ``nclient``, in both languages.
+"""What ``-h`` prints at every level of ``nclient``, in every language.
 
 Each level's text has one shape: the usage line, one sentence of what it
 does, one line per argument, then an example. The texts are keyed by the
@@ -11,6 +11,7 @@ for ``nclient ssh config``.
 from __future__ import annotations
 
 from neutrino_client.cli import wording
+from neutrino_client.cli.languages import LANGUAGE_MODULES
 
 CLIENT_HELP = {
     "en": {
@@ -753,6 +754,11 @@ Linux 和 macOS 是 ~/remote/<系统-共享>，文件夹共享再加 -<账户>�
 例子：nclient update install --yes""",
     },
 }
+
+
+# The help of every language past these two, from its own module.
+for _language, _module in LANGUAGE_MODULES.items():
+    CLIENT_HELP[_language] = _module.HELP
 
 
 def page(level: str) -> str:

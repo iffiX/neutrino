@@ -1,7 +1,7 @@
 // Every word this surface says comes from the two catalogs the loader
 // inlines above; the wire carries only codes.
 const CATALOGS = JSON.parse(document.getElementById('words').textContent);
-const LANGUAGES = ['en', 'zh-CN'];
+const LANGUAGES = ['en', 'zh-CN', 'zh-TW', 'ja', 'ko', 'tr', 'ru', 'de'];
 const DEFAULT_LANGUAGE = 'en';
 const THEMES = ['system', 'dark', 'light'];
 const DEFAULT_THEME = 'dark';
@@ -88,7 +88,7 @@ function t(key, params) {
   return word === undefined ? key : fill(word, params);
 }
 
-// The language every word is taken in; anything but the two reads as English.
+// The language every word is taken in; anything not offered reads as English.
 function setLanguage(chosen) {
   language = LANGUAGES.indexOf(chosen) >= 0 ? chosen : DEFAULT_LANGUAGE;
   document.documentElement.lang = language;

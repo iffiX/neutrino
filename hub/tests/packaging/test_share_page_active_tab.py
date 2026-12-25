@@ -20,7 +20,7 @@ WAITING_WORDS = {
         "moved": '["This app is now open in another tab."]',
         "useHere": '"Use here"',
     },
-    "zh": {
+    "zh-CN": {
         "elsewhere": '["已经在另一个标签页打开了一个应用。", "一次只能打开一个。"]',
         "moved": '["这个应用已在另一个标签页打开。"]',
         "useHere": '"在这里使用"',
@@ -175,7 +175,9 @@ def test_a_moved_tab_shows_the_moved_screen():
 
 def test_the_waiting_screens_carry_iffi_s_words():
     for language, words in WAITING_WORDS.items():
-        block = re.search(rf"\n  {language}: \{{\n(.*?)\n  \}},", SHELL, re.S).group(1)
+        block = re.search(
+            rf'\n  "?{language}"?: \{{\n(.*?)\n  \}},', SHELL, re.S
+        ).group(1)
         for key, text in words.items():
             assert f"    {key}: {text}," in block, (language, key)
 

@@ -10,6 +10,7 @@ otherwise, never from the command line.
 """
 
 import json
+import re
 
 import pytest
 
@@ -57,20 +58,45 @@ def language(request):
     wording.fix_language("")
 
 
-def test_both_languages_word_the_same_codes():
+def test_every_language_words_the_same_codes():
     tables = wording.CLIENT_CODE_WORDS
 
     assert set(tables) == set(CLIENT_LANGUAGES)
-    assert set(tables["en"]) == set(tables["zh-CN"])
+    for each in CLIENT_LANGUAGES:
+        assert set(tables[each]) == set(tables["en"]), each
 
 
-def test_both_languages_carry_the_same_lines_and_states():
+@pytest.mark.parametrize("each", CLIENT_LANGUAGES)
+def test_every_language_carries_english_s_keys_and_placeholders_and_no_empty_word(
+    each,
+):
     for tables in (
+        wording.CLIENT_CODE_WORDS,
         wording.CLIENT_LINES,
         wording.CLIENT_STATE_WORDS,
         wording.CLIENT_MOUNT_STATE_WORDS,
+        help_pages.CLIENT_HELP,
     ):
-        assert set(tables["en"]) == set(tables["zh-CN"])
+        assert set(tables[each]) == set(tables["en"])
+        for key, words in tables[each].items():
+            assert words.strip(), (each, key)
+            assert set(re.findall(r"\{(\w+)\}", words)) == set(
+                re.findall(r"\{(\w+)\}", tables["en"][key])
+            ), (each, key)
+
+
+def test_a_line_a_language_lacks_reads_in_english(monkeypatch):
+    monkeypatch.setitem(wording.CLIENT_LINES, "ja", {})
+    monkeypatch.setitem(wording.CLIENT_STATE_WORDS, "ja", {})
+    wording.fix_language("ja")
+    try:
+        assert (
+            wording.line("nothing_changed")
+            == wording.CLIENT_LINES["en"]["nothing_changed"]
+        )
+        assert wording.word_state("installed") == "ready"
+    finally:
+        wording.fix_language("")
 
 
 def test_chinese_lines_name_a_computer_joined_to_the_hub_only_as_a_system():

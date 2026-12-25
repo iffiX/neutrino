@@ -2,9 +2,10 @@
 
 A key the current language has no sentence for falls back to English, so a
 missing translation is invisible in a review and obvious to whoever reads the
-panel in Chinese. These assert the three things that cannot be seen by reading
-one file: both languages carry the same keys in the same file, both fill the
-same placeholders, and every key a source names is one English has.
+panel in another language. These assert what cannot be seen by reading one
+file: every language carries English's keys in the same file, fills the same
+placeholders and leaves no sentence empty, and every key a source names is one
+English has.
 """
 
 import json
@@ -110,6 +111,13 @@ def test_every_sentence_fills_the_same_placeholders(language, name):
         assert set(PLACEHOLDER_PATTERN.findall(sentence)) == set(
             PLACEHOLDER_PATTERN.findall(english[key])
         ), key
+
+
+@pytest.mark.parametrize("name", catalog_names())
+@pytest.mark.parametrize("language", list(WEB_LANGUAGES))
+def test_no_sentence_is_empty(language, name):
+    for key, sentence in catalog(language, name).items():
+        assert isinstance(sentence, str) and sentence.strip(), key
 
 
 @pytest.mark.parametrize("name", catalog_names())

@@ -8,7 +8,13 @@
     "is_deleted": false,
     "text": {
       "en": "Each account's settings in ~/.copilot stay, and so does a copy of Copilot CLI installed outside this module.",
-      "zh-CN": "每个账户在 ~/.copilot 里的设置都保留，在本模块之外安装的 Copilot CLI 也保留。"
+      "zh-CN": "每个账户在 ~/.copilot 里的设置都保留，在本模块之外安装的 Copilot CLI 也保留。",
+      "zh-TW": "每個帳戶在 ~/.copilot 裡的設定都保留，在本模組之外安裝的 Copilot CLI 也保留。",
+      "ja": "各アカウントの~/.copilotにある設定は残り、このモジュール以外でインストールしたCopilot CLIも残ります。",
+      "ko": "각 계정의 ~/.copilot에 있는 설정은 유지되며, 이 모듈 밖에서 설치한 Copilot CLI도 유지됩니다.",
+      "tr": "Her hesabın ~/.copilot içindeki ayarları kalır; bu modülün dışında kurulmuş Copilot CLI de kalır.",
+      "ru": "Настройки каждой учётной записи в ~/.copilot сохраняются, как и Copilot CLI, установленный вне этого модуля.",
+      "de": "Die Einstellungen jedes Kontos in ~/.copilot bleiben erhalten, ebenso eine außerhalb dieses Moduls installierte Kopie von Copilot CLI."
     }
   },
   "platforms": {

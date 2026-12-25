@@ -15,6 +15,7 @@ import pytest
 
 from neutrino_client import CLIENT_VERSION
 from neutrino_client.cli import entry, help_pages, wording
+from neutrino_client.constants import CLIENT_LANGUAGES
 
 
 class FakeStream:
@@ -344,7 +345,7 @@ def test_every_level_of_the_tree_has_a_help_in_both_languages():
 
 
 def test_each_help_says_what_it_does_under_its_usage_line():
-    for language in ("en", "zh-CN"):
+    for language in CLIENT_LANGUAGES:
         for level, text in help_pages.CLIENT_HELP[language].items():
             lines = text.splitlines()
             assert len(lines) >= 3 and lines[1] == "" and lines[2], (language, level)

@@ -166,10 +166,19 @@ CF_UNICODETEXT = 13
 # Memory the clipboard takes over once it is handed the data.
 GMEM_MOVEABLE = 0x0002
 
-# The language a LANGID names: its low ten bits are the primary language,
-# and 0x04 is Chinese in every region Windows knows.
+# The language a LANGID names: its low ten bits are the primary language.
 LANGUAGE_PRIMARY_MASK = 0x3FF
-LANGUAGE_PRIMARY_CHINESE = 0x04
+# The locale tag of each primary language the client offers.
+LANGUAGE_PRIMARY_TAGS = {
+    0x04: "zh",
+    0x07: "de",
+    0x11: "ja",
+    0x12: "ko",
+    0x19: "ru",
+    0x1F: "tr",
+}
+# The LANGIDs of Chinese in Traditional characters: Taiwan, Hong Kong, Macau.
+LANGUAGE_TRADITIONAL_CHINESE = frozenset({0x0404, 0x0C04, 0x1404})
 
 
 def win_error(code: int) -> str:

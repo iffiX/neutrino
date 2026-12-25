@@ -2,7 +2,8 @@
 
 The resident answers with typed ``{"code", "params"}`` refusals and state
 tokens; every surface words them itself, and this file is where the
-terminal surface keeps its tables, one per language the client offers. The
+terminal surface keeps its tables in English and Simplified Chinese, each
+other language the client offers keeping its own in ``languages/``. The
 language is the one the client keeps in its store, else the machine's own.
 The one way these commands ask the resident lives here too: over the
 control socket, as whoever ran them, with ``client_not_running`` when
@@ -25,6 +26,7 @@ from neutrino_client.constants import (
     CLIENT_LANGUAGES,
     CLIENT_STATE_FILE_NAME,
 )
+from neutrino_client.cli.languages import LANGUAGE_MODULES
 from neutrino_client.control import client
 from neutrino_client.control.daemon_socket import ask_client_daemon
 from neutrino_client.core.client_hold import VERB_HOLD, VERB_HOLDER
@@ -733,6 +735,13 @@ CLIENT_LINES = {
     },
 }
 
+# The tables of every language past these two, from its own module.
+for _language, _module in LANGUAGE_MODULES.items():
+    CLIENT_CODE_WORDS[_language] = _module.CODE_WORDS
+    CLIENT_STATE_WORDS[_language] = _module.STATE_WORDS
+    CLIENT_MOUNT_STATE_WORDS[_language] = _module.MOUNT_STATE_WORDS
+    CLIENT_LINES[_language] = _module.LINES
+
 # Whether the commands print to a Windows console, and what they print there
 # in place of two characters of the window's words, which a console reading
 # in code page 437 garbles.
@@ -817,7 +826,8 @@ def word_state(state: str) -> str:
         The words to print.
     """
     table = _table(CLIENT_STATE_WORDS)
-    return table.get(state, table["unknown"])
+    english = CLIENT_STATE_WORDS["en"]
+    return table.get(state) or english.get(state) or table["unknown"]
 
 
 def word_mount_state(state: str) -> str:
@@ -829,7 +839,8 @@ def word_mount_state(state: str) -> str:
     Returns:
         The words to print.
     """
-    return _table(CLIENT_MOUNT_STATE_WORDS).get(state, "")
+    table = _table(CLIENT_MOUNT_STATE_WORDS)
+    return table.get(state) or CLIENT_MOUNT_STATE_WORDS["en"].get(state, "")
 
 
 def line(key: str, **params) -> str:

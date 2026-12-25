@@ -1,0 +1,11 @@
+{
+  "ui.login.subtitle": "Kontrollpanel",
+  "ui.login.password": "Passwort für das Panel",
+  "ui.login.locked": "Nach wiederholten Fehlversuchen gesperrt.",
+  "ui.login.wrong_password": "Falsches Passwort.",
+  "ui.login.api_unreachable": "Hub nicht erreichbar: {detail}",
+  "ui.login.sign_in": "Anmelden",
+  "ui.login.signing_in": "Anmeldung läuft…",
+  "ui.login.stale_session": "Eine alte Sitzung in diesem Browser blockiert diese Anmeldung.",
+  "ui.login.stale_session_link": "Alte Sitzung löschen"
+}

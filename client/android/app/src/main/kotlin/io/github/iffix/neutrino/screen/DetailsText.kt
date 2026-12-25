@@ -140,14 +140,18 @@ fun detailsClock(at: Double, zone: ZoneId): String =
  * A moment's day and time, in the page's language.
  *
  * @param at The moment, in seconds since the epoch.
- * @param language The page's language, `zh-CN` or `en`.
+ * @param language The page's language, one of the client's languages.
  * @param zone The phone's time zone.
- * @return Such as `12月8日 23:39` or `Dec 8, 23:39`.
+ * @return Such as `12月8日 23:39`, `Dec 8, 23:39` or `8 Dez. 23:39`.
  */
 fun detailsDateTime(at: Double, language: String, zone: ZoneId): String {
-    val isChinese = language.startsWith("zh")
-    val pattern = if (isChinese) "M月d日 HH:mm" else "MMM d, HH:mm"
-    val locale = if (isChinese) Locale.SIMPLIFIED_CHINESE else Locale.ENGLISH
+    val pattern = when (language.substringBefore('-')) {
+        "zh", "ja" -> "M月d日 HH:mm"
+        "ko" -> "M월 d일 HH:mm"
+        "en" -> "MMM d, HH:mm"
+        else -> "d MMM HH:mm"
+    }
+    val locale = Locale.forLanguageTag(language)
     return DateTimeFormatter.ofPattern(pattern, locale).format(Instant.ofEpochMilli((at * 1000).toLong()).atZone(zone))
 }
 

@@ -1,0 +1,11 @@
+{
+  "ui.login.subtitle": "kontrol paneli",
+  "ui.login.password": "Panel parolası",
+  "ui.login.locked": "Tekrarlanan hatalardan sonra kilitlendi.",
+  "ui.login.wrong_password": "Parola yanlış.",
+  "ui.login.api_unreachable": "Hub'a ulaşılamadı: {detail}",
+  "ui.login.sign_in": "Oturum aç",
+  "ui.login.signing_in": "Oturum açılıyor…",
+  "ui.login.stale_session": "Bu tarayıcıdaki eski bir oturum bu girişi engelliyor.",
+  "ui.login.stale_session_link": "Eski oturumu temizle"
+}

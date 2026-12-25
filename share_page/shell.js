@@ -34,6 +34,8 @@ const KEPT_MOVED = "neutrino_moved";
 const FACES = { loading: "waiting", intro: "wink", incomplete: "sad", link: "sad", hub: "sleep", unavailable: "error", elsewhere: "wink", moved: "wink" };
 // images/icons/neutrino_client/wolf_wink_16.png, on the introduction's tab.
 const WINK_ICON_16 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAyUlEQVR4nJWSvQ2DMBCFH2mRaVNGSh1lACbIEOxGhzJBRsgEdElDSRUJRGfppcGOf86GPMkSOvx9OvsMrDnfSQD/rF9C+MjdsjzcarLV5NhlhT5sBK32oZTkgCBjUYSlzSTbM13sPkLdD6z7QZSk9hT2NtfU/QAAeF5O2FO3gmlebLFSpXhWs8f9H11ipUpPFsLhdyTIpVKl2B3ftxcBcJoXTvMSPSJpCoaBUPAmsAH7Y4TwlF0BG1/2uT7sBCOJK2LDLCxKcsuFv7EqGoqvgTPAAAAAAElFTkSuQmCC";  // scan: allow
+// The parts of a Chinese locale tag that ask for Traditional characters.
+const TRADITIONAL_CHINESE_PARTS = ["tw", "hk", "mo", "hant"];
 const WORDS = {
   en: {
     opening: "Opening {app}…",
@@ -48,7 +50,7 @@ const WORDS = {
     moved: ["This app is now open in another tab."],
     useHere: "Use here",
   },
-  zh: {
+  "zh-CN": {
     opening: "正在打开 {app}…",
     slowConnecting: "线路较慢，仍在连接…",
     slowLoading: "线路较慢，仍在加载…",
@@ -60,6 +62,84 @@ const WORDS = {
     elsewhere: ["已经在另一个标签页打开了一个应用。", "一次只能打开一个。"],
     moved: ["这个应用已在另一个标签页打开。"],
     useHere: "在这里使用",
+  },
+  "zh-TW": {
+    opening: "正在開啟 {app}…",
+    slowConnecting: "線路較慢，仍在連線…",
+    slowLoading: "線路較慢，仍在載入…",
+    intro: ["微子應用程式分享", "用別人傳給你的完整分享連結，就能開啟他分享的應用程式。"],
+    incomplete: ["這個連結不完整。", "請把分享連結整段複製下來再開啟。"],
+    link: ["這個連結已失效。", "請向分享給你的人要一個新連結。"],
+    hub: ["中樞已離線。", "分享這個應用程式的系統現在連不上。"],
+    unavailable: ["應用程式暫時打不開。", "恢復後會自動開啟。"],
+    elsewhere: ["已經在另一個分頁開啟了一個應用程式。", "一次只能開啟一個。"],
+    moved: ["這個應用程式已在另一個分頁開啟。"],
+    useHere: "在這裡使用",
+  },
+  ja: {
+    opening: "{app}を開いています…",
+    slowConnecting: "回線が遅いため、まだ接続しています…",
+    slowLoading: "回線が遅いため、まだ読み込んでいます…",
+    intro: ["Neutrinoアプリ共有", "共有されたアプリを使うには、送られてきた共有リンクをそのまま開いてください。"],
+    incomplete: ["このリンクは不完全です。", "共有リンク全体をコピーして、もう一度開いてください。"],
+    link: ["このリンクは無効になっています。", "共有した人に新しいリンクを依頼してください。"],
+    hub: ["ハブがオフラインです。", "このアプリを共有しているマシンに今は接続できません。"],
+    unavailable: ["アプリを今は開けません。", "復旧すると自動的に開きます。"],
+    elsewhere: ["別のタブでアプリがすでに開いています。", "一度に開けるのは1つだけです。"],
+    moved: ["このアプリは別のタブで開いています。"],
+    useHere: "ここで使う",
+  },
+  ko: {
+    opening: "{app} 여는 중…",
+    slowConnecting: "회선이 느려 아직 연결하는 중…",
+    slowLoading: "회선이 느려 아직 불러오는 중…",
+    intro: ["Neutrino 앱 공유", "공유된 앱을 사용하려면 받은 공유 링크 전체를 여세요."],
+    incomplete: ["이 링크는 불완전합니다.", "공유 링크 전체를 복사해서 다시 여세요."],
+    link: ["이 링크는 더 이상 유효하지 않습니다.", "공유한 사람에게 새 링크를 요청하세요."],
+    hub: ["허브가 오프라인입니다.", "이 앱을 공유하는 머신에 지금 연결할 수 없습니다."],
+    unavailable: ["지금은 앱을 열 수 없습니다.", "복구되면 자동으로 열립니다."],
+    elsewhere: ["다른 탭에서 이미 앱이 열려 있습니다.", "한 번에 하나만 열 수 있습니다."],
+    moved: ["이 앱은 이제 다른 탭에서 열려 있습니다."],
+    useHere: "여기에서 사용",
+  },
+  tr: {
+    opening: "Açılıyor: {app}…",
+    slowConnecting: "Hat yavaş, hâlâ bağlanıyor…",
+    slowLoading: "Hat yavaş, hâlâ yükleniyor…",
+    intro: ["Neutrino uygulama paylaşımı", "Paylaşılan uygulamayı kullanmak için size gönderilen paylaşım bağlantısının tamamını açın."],
+    incomplete: ["Bu bağlantı eksik.", "Paylaşım bağlantısının tamamını kopyalayıp yeniden açın."],
+    link: ["Bu bağlantı artık geçerli değil.", "Paylaşan kişiden yeni bir bağlantı isteyin."],
+    hub: ["Hub çevrimdışı.", "Bu uygulamayı paylaşan makineye şu anda ulaşılamıyor."],
+    unavailable: ["Uygulama şu anda açılamıyor.", "Geri geldiğinde kendiliğinden açılır."],
+    elsewhere: ["Başka bir sekmede zaten bir uygulama açık.", "Aynı anda yalnızca bir tane açık olabilir."],
+    moved: ["Bu uygulama artık başka bir sekmede açık."],
+    useHere: "Burada kullan",
+  },
+  ru: {
+    opening: "Открывается {app}…",
+    slowConnecting: "Медленная линия, подключение продолжается…",
+    slowLoading: "Медленная линия, загрузка продолжается…",
+    intro: ["Общий доступ к приложению Neutrino", "Чтобы открыть общее приложение, откройте полную ссылку, которую вам прислали."],
+    incomplete: ["Ссылка неполная.", "Скопируйте ссылку целиком и откройте её снова."],
+    link: ["Ссылка больше не действует.", "Попросите новую ссылку у того, кто ею поделился."],
+    hub: ["Хаб не в сети.", "Машина, которая делится этим приложением, сейчас недоступна."],
+    unavailable: ["Приложение сейчас не открывается.", "Оно откроется само, когда снова станет доступно."],
+    elsewhere: ["Приложение уже открыто в другой вкладке.", "Одновременно можно открыть только одно."],
+    moved: ["Это приложение теперь открыто в другой вкладке."],
+    useHere: "Использовать здесь",
+  },
+  de: {
+    opening: "{app} wird geöffnet…",
+    slowConnecting: "Die Leitung ist langsam, Verbindung läuft noch…",
+    slowLoading: "Die Leitung ist langsam, Laden läuft noch…",
+    intro: ["Neutrino App-Freigabe", "Um die freigegebene App zu nutzen, den vollständigen Freigabelink öffnen, der gesendet wurde."],
+    incomplete: ["Dieser Link ist unvollständig.", "Den ganzen Freigabelink kopieren und erneut öffnen."],
+    link: ["Dieser Link ist nicht mehr gültig.", "Bei der Person, die ihn geteilt hat, einen neuen anfordern."],
+    hub: ["Der Hub ist offline.", "Der Rechner, der diese App freigibt, ist gerade nicht erreichbar."],
+    unavailable: ["Die App lässt sich gerade nicht öffnen.", "Sie öffnet sich von selbst, sobald sie wieder da ist."],
+    elsewhere: ["In einem anderen Tab ist bereits eine App geöffnet.", "Es kann nur eine gleichzeitig geöffnet sein."],
+    moved: ["Diese App ist jetzt in einem anderen Tab geöffnet."],
+    useHere: "Hier verwenden",
   },
 };
 // The codes that show the app-unavailable screen, and those that end the share.
@@ -190,8 +270,17 @@ function cacheName(facts) { return "neutrino:" + facts.hub.fp + ":" + facts.app.
 
 // --- screens ---------------------------------------------------------------
 
-const words = WORDS[/^zh/i.test(navigator.language || "") ? "zh" : "en"];
-if (words === WORDS.zh) document.documentElement.lang = "zh-CN";
+// The page's language for a browser locale tag: Traditional Chinese for Taiwan, Hong Kong, Macau
+// and Hant, Simplified for any other zh, the language itself where the page has it, else English.
+function pageLanguage(tag) {
+  const parts = tag.toLowerCase().replace(/_/g, "-").split("-");
+  if (parts[0] === "zh") return parts.some((part) => TRADITIONAL_CHINESE_PARTS.includes(part)) ? "zh-TW" : "zh-CN";
+  return Object.prototype.hasOwnProperty.call(WORDS, parts[0]) ? parts[0] : "en";
+}
+
+const language = pageLanguage(navigator.language || "");
+const words = WORDS[language];
+document.documentElement.lang = language;
 
 const screen = {
   kind: "",

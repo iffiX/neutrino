@@ -97,9 +97,11 @@ TOOL_KEYS = (
     "is_module",
     "version",
 }
-# What ``uninstall_data`` holds, and the languages its line is in.
+# What ``uninstall_data`` holds, the languages its line may be in, and the two
+# it must be in; the panel reads English for a language the line lacks.
 UNINSTALL_DATA_KEYS = {"is_deleted", "text"}
-UNINSTALL_DATA_LANGUAGES = {"en", "zh-CN"}
+UNINSTALL_DATA_LANGUAGES = {"en", "zh-CN", "zh-TW", "ja", "ko", "tr", "ru", "de"}
+UNINSTALL_DATA_REQUIRED_LANGUAGES = {"en", "zh-CN"}
 # What ``web_share`` holds.
 WEB_SHARE_KEYS = {"guest_login"}
 ENTRY_KEYS = {"runner", "min_version", "install", "requires"}
@@ -861,7 +863,8 @@ def _check_uninstall_data(file_name: str, manifest: dict) -> None:
 
     Raises:
         ValueError: For keys outside ``{is_deleted, text}``, a line missing in
-            a language of the panel, or ``is_deleted`` against what an entry's
+            English or Simplified Chinese, a line in a language the panel does
+            not speak, an empty line, or ``is_deleted`` against what an entry's
             method or ``is_data_kept`` says.
     """
     held = manifest["uninstall_data"]
@@ -875,12 +878,10 @@ def _check_uninstall_data(file_name: str, manifest: dict) -> None:
         "uninstall_data text",
         held["text"],
         UNINSTALL_DATA_LANGUAGES,
-        UNINSTALL_DATA_LANGUAGES,
+        UNINSTALL_DATA_REQUIRED_LANGUAGES,
     )
-    for language in UNINSTALL_DATA_LANGUAGES:
-        _check_text(
-            file_name, f"uninstall_data text {language}", held["text"][language]
-        )
+    for language, line in held["text"].items():
+        _check_text(file_name, f"uninstall_data text {language}", line)
     for key, entry in manifest["platforms"].items():
         install = entry.get("install") if isinstance(entry, dict) else None
         method = install.get("method") if isinstance(install, dict) else None

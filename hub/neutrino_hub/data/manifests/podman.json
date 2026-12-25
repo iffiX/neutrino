@@ -8,7 +8,13 @@
     "is_deleted": false,
     "text": {
       "en": "The declared containers' volumes stay, and on Windows and macOS so does the Podman machine.",
-      "zh-CN": "声明的容器的卷都保留，Windows 和 macOS 上的 Podman 虚拟机也保留。"
+      "zh-CN": "声明的容器的卷都保留，Windows 和 macOS 上的 Podman 虚拟机也保留。",
+      "zh-TW": "宣告的容器的磁碟區都保留，Windows 和 macOS 上的 Podman 虛擬機器也保留。",
+      "ja": "宣言したコンテナのボリュームは残り、WindowsとmacOSではPodman仮想マシンも残ります。",
+      "ko": "선언한 컨테이너의 볼륨은 유지되며, Windows와 macOS에서는 Podman 가상 머신도 유지됩니다.",
+      "tr": "Bildirilen konteynerlerin birimleri kalır; Windows ve macOS'ta Podman sanal makinesi de kalır.",
+      "ru": "Тома объявленных контейнеров сохраняются, а в Windows и macOS сохраняется и виртуальная машина Podman.",
+      "de": "Die Volumes der deklarierten Container bleiben erhalten, unter Windows und macOS auch die Podman-VM."
     }
   },
   "platforms": {

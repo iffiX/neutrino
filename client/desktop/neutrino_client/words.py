@@ -7,7 +7,7 @@ no built copy reads the source directory directly. One flat object per
 language, keys such as ``ui.tray.open`` and ``code.busy``, values whole
 sentences with ``{name}`` holes.
 
-The page is handed both catalogs inlined in its document; Python reads the
+The page is handed every catalog inlined in its document; Python reads the
 same files here, so the window title, the tray menu and the page never drift
 apart. A key the chosen language does not carry falls back to English, and a
 key neither carries reads as itself.
@@ -26,6 +26,8 @@ from neutrino_client.constants import CLIENT_DEFAULT_LANGUAGE, CLIENT_LANGUAGES
 _PACKAGE_DIR = pathlib.Path(__file__).resolve().parent
 LOCALES_DATA_DIR = _PACKAGE_DIR / "data" / "gui" / "locales"
 LOCALES_SOURCE_DIR = _PACKAGE_DIR.parent / "frontend" / "locales"
+# The parts of a Chinese locale tag that ask for Traditional characters.
+TRADITIONAL_CHINESE_PARTS = frozenset({"tw", "hk", "mo", "hant"})
 
 
 def locales_dir() -> pathlib.Path:
@@ -111,13 +113,20 @@ def language_for_tag(tag: str) -> str:
 
     Args:
         tag: A locale tag as the operating system spells it, such as
-            ``zh_CN.UTF-8`` or ``en_GB``.
+            ``zh_CN.UTF-8``, ``zh-Hant-TW`` or ``en_GB``.
 
     Returns:
-        ``zh-CN`` for any Chinese tag, ``en`` for everything else.
+        ``zh-TW`` for a Chinese tag naming Taiwan, Hong Kong, Macau or
+        ``Hant``, ``zh-CN`` for any other Chinese tag, the language itself
+        where the client offers it, ``en`` for everything else.
     """
-    if tag.lower().replace("-", "_").startswith("zh"):
+    parts = re.split(r"[-_.@]", tag.lower())
+    if parts[0] == "zh":
+        if TRADITIONAL_CHINESE_PARTS.intersection(parts):
+            return "zh-TW"
         return "zh-CN"
+    if parts[0] in CLIENT_LANGUAGES:
+        return parts[0]
     return CLIENT_DEFAULT_LANGUAGE
 
 

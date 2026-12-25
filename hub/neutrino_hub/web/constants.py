@@ -98,7 +98,7 @@ WEB_SESSION_SECRET_PATH = UTILS_STATE_ROOT / "session.secret"
 WEB_SESSION_SECRET_BYTES = 32
 
 # The languages the panel is drawn in. Anything else reads as the first.
-WEB_LANGUAGES = ("en", "zh-CN")
+WEB_LANGUAGES = ("en", "zh-CN", "zh-TW", "ja", "ko", "tr", "ru", "de")
 WEB_DEFAULT_LANGUAGE = "en"
 
 # The palettes the panel is drawn in. `system` follows the browser's scheme.

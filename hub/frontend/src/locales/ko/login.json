@@ -1,0 +1,11 @@
+{
+  "ui.login.subtitle": "제어 패널",
+  "ui.login.password": "패널 비밀번호",
+  "ui.login.locked": "여러 번 실패하여 잠겼습니다.",
+  "ui.login.wrong_password": "비밀번호가 틀렸습니다.",
+  "ui.login.api_unreachable": "허브에 연결할 수 없습니다: {detail}",
+  "ui.login.sign_in": "로그인",
+  "ui.login.signing_in": "로그인 중…",
+  "ui.login.stale_session": "이 브라우저의 이전 세션이 로그인을 막고 있습니다.",
+  "ui.login.stale_session_link": "이전 세션 지우기"
+}

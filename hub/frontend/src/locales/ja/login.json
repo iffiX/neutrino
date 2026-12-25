@@ -1,0 +1,11 @@
+{
+  "ui.login.subtitle": "コントロールパネル",
+  "ui.login.password": "パネルのパスワード",
+  "ui.login.locked": "失敗が続いたためロックされました。",
+  "ui.login.wrong_password": "パスワードが違います。",
+  "ui.login.api_unreachable": "ハブに接続できません：{detail}",
+  "ui.login.sign_in": "ログイン",
+  "ui.login.signing_in": "ログイン中…",
+  "ui.login.stale_session": "このブラウザの古いセッションが今回のログインを妨げています。",
+  "ui.login.stale_session_link": "古いセッションを消去"
+}

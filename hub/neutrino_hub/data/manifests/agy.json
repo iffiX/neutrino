@@ -8,7 +8,13 @@
     "is_deleted": false,
     "text": {
       "en": "Each account's settings in ~/.gemini/antigravity-cli stay, and so does a copy of Antigravity CLI installed outside this module.",
-      "zh-CN": "每个账户在 ~/.gemini/antigravity-cli 里的设置都保留，在本模块之外安装的 Antigravity CLI 也保留。"
+      "zh-CN": "每个账户在 ~/.gemini/antigravity-cli 里的设置都保留，在本模块之外安装的 Antigravity CLI 也保留。",
+      "zh-TW": "每個帳戶在 ~/.gemini/antigravity-cli 裡的設定都保留，在本模組之外安裝的 Antigravity CLI 也保留。",
+      "ja": "各アカウントの~/.gemini/antigravity-cliにある設定は残り、このモジュール以外でインストールしたAntigravity CLIも残ります。",
+      "ko": "각 계정의 ~/.gemini/antigravity-cli에 있는 설정은 유지되며, 이 모듈 밖에서 설치한 Antigravity CLI도 유지됩니다.",
+      "tr": "Her hesabın ~/.gemini/antigravity-cli içindeki ayarları kalır; bu modülün dışında kurulmuş Antigravity CLI de kalır.",
+      "ru": "Настройки каждой учётной записи в ~/.gemini/antigravity-cli сохраняются, как и Antigravity CLI, установленный вне этого модуля.",
+      "de": "Die Einstellungen jedes Kontos in ~/.gemini/antigravity-cli bleiben erhalten, ebenso eine außerhalb dieses Moduls installierte Kopie von Antigravity CLI."
     }
   },
   "platforms": {
