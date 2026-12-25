@@ -453,6 +453,23 @@ WIX_BODY = r"""
                        Value="1"
                        KeyPath="yes" />
       </Component>
+      <!-- neutrino:// links: a browser or another program opens them with
+           the windowed program, which hands the link to the running
+           client. -->
+      <Component Id="LinkProtocol" Guid="*">
+        <RegistryKey Root="HKLM" Key="Software\Classes\neutrino">
+          <RegistryValue Type="string" Value="URL:Neutrino" KeyPath="yes" />
+          <RegistryValue Name="URL Protocol" Type="string" Value="" />
+          <RegistryKey Key="DefaultIcon">
+            <RegistryValue Type="string"
+                           Value="&quot;[INSTALLFOLDER]@CLIENT_WINDOWED_BINARY@&quot;,0" />
+          </RegistryKey>
+          <RegistryKey Key="shell\open\command">
+            <RegistryValue Type="string"
+                           Value="&quot;[INSTALLFOLDER]@CLIENT_WINDOWED_BINARY@&quot; gui &quot;%1&quot;" />
+          </RegistryKey>
+        </RegistryKey>
+      </Component>
     </ComponentGroup>
 
     <!-- Its own feature rather than a conditioned component: a feature's

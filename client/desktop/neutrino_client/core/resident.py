@@ -432,6 +432,10 @@ class ClientResident:
         self._is_started = False
         self._is_shut_down = False
         self.on_show = None
+        # The last join link the system handed over, until the window takes
+        # it, and how many were handed over.
+        self._join_link = ""
+        self._join_link_serial = 0
         # Takes each piece of a window terminal, ``{"id", "data"}`` with the
         # output's bytes or ``{"id", "end"}`` with how the shell ended; None
         # while no window shows one.
@@ -981,7 +985,8 @@ class ClientResident:
             ``[{hub_id, device_id, name, host, is_healthy, accounts}]``, the
             host without ``.nt``, ``is_healthy`` false while the hub reports
             an account's instance unhealthy, and ``accounts`` ``[{account,
-            local_port}]`` with the default first.
+            local_port, key_file}]`` with the default first, ``key_file``
+            the full path of the account's key file.
         """
         return [
             {
@@ -993,7 +998,11 @@ class ClientResident:
                     entry.get("is_healthy") is not False for entry in row["entries"]
                 ),
                 "accounts": [
-                    {"account": account, "local_port": entry.get("local_port")}
+                    {
+                        "account": account,
+                        "local_port": entry.get("local_port"),
+                        "key_file": self._ssh.key_path(row["host"], account),
+                    }
                     for account, entry in zip(row["accounts"], row["entries"])
                 ],
             }
@@ -1821,6 +1830,35 @@ class ClientResident:
         callback = self.on_show
         if callback is not None:
             callback()
+
+    def offer_join_link(self, link: str) -> None:
+        """Hand the window a join link the system opened the client with, and show it.
+
+        A link that is no ``neutrino://enroll/`` link is dropped and logged.
+
+        Args:
+            link: The link.
+        """
+        if not link.startswith(enrollment.LINK_PREFIX):
+            self._log("a link the system handed over is no join link; dropped")
+            return
+        with self._lock:
+            self._join_link = link
+            self._join_link_serial += 1
+        self._log("a join link was handed over")
+        self.notify()
+        self.request_show()
+
+    def join_link_serial(self) -> int:
+        """How many join links the system handed over since the start."""
+        with self._lock:
+            return self._join_link_serial
+
+    def take_join_link(self) -> str:
+        """The join link handed over last, once; empty after it was taken."""
+        with self._lock:
+            link, self._join_link = self._join_link, ""
+            return link
 
     def service_action(self, service_type: str, body: dict) -> dict:
         """Start one page action on a service entry, as that entry's job.

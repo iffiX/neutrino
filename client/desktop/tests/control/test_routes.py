@@ -512,6 +512,21 @@ def test_show_reaches_the_resident():
     assert resident.shows == 1
 
 
+def test_a_show_with_a_link_hands_the_link_over_and_the_window_takes_it():
+    resident = FakeResident()
+    link = "neutrino://enroll/abc"
+
+    status, reply = routes.dispatch("POST", "/api/show", {"link": link}, resident)
+    state = routes.state_payload(resident)
+    taken = routes.dispatch("POST", "/api/join_link/take", {}, resident)
+
+    assert (status, reply) == (200, {})
+    assert resident.links == [link]
+    assert state["join_link_serial"] == 1
+    assert link not in str(state)
+    assert taken == (200, {"link": link})
+
+
 @pytest.fixture
 def quit_without_ending(monkeypatch):
     """The quit route with the process end recorded instead of taken."""

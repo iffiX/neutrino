@@ -110,6 +110,8 @@ fun AppShell(
     desktops: RemoteDesktopSessions,
     forwards: PortForwards,
     remoteDesktopCore: RemoteDesktopCore,
+    offeredLink: String? = null,
+    onLinkTaken: () -> Unit = {},
 ) {
     var consentFor by remember { mutableStateOf("") }
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -161,6 +163,15 @@ fun AppShell(
     val tab = screen.parent ?: screen
     val open = { target: AppScreen -> openTab(navigation, target) }
     val back: (() -> Unit)? = if (screen.parent != null) ({ navigation.popBackStack() }) else null
+    var joinDraft by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(offeredLink) {
+        val link = offeredLink ?: return@LaunchedEffect
+        actions.clearJoin()
+        joinDraft = link
+        openTab(navigation, AppScreen.HUBS)
+        navigation.navigate(AppScreen.JOIN.route) { launchSingleTop = true }
+        onLinkTaken()
+    }
     CompositionLocalProvider(LocalArm provides arm) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().background(palette.bg).disarmOnPress(arm)) {
             val isWide = maxWidth > maxHeight || maxWidth >= CLIENT_SIDEBAR_MIN_WIDTH_DP.dp
@@ -207,6 +218,7 @@ fun AppShell(
                         ) {
                             val toJoin = {
                                 actions.clearJoin()
+                                joinDraft = ""
                                 navigation.navigate(AppScreen.JOIN.route)
                             }
                             composable(AppScreen.HUBS.route) {
@@ -294,9 +306,11 @@ fun AppShell(
                             composable(AppScreen.JOIN.route) {
                                 JoinScreen(
                                     join = join,
+                                    offered = joinDraft,
                                     onJoin = actions::join,
                                     onJoined = {
                                         actions.clearJoin()
+                                        joinDraft = ""
                                         navigation.popBackStack()
                                     },
                                 )

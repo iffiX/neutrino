@@ -5,7 +5,8 @@ The running client writes ``~/.ssh/neutrino_config``: one ``Host
 command's ``proxy``. ``list`` prints the machines and their accounts, the
 default first, each account with its entry's fixed local address
 ``127.0.0.1:<local port>``, where the running client forwards it for a
-program that takes only a host and a port; ``open`` runs the system's
+program that takes only a host and a port, and the path of its key file;
+``open`` runs the system's
 ``ssh`` against that file; ``config`` shows it and adds or takes out the
 ``Include`` line in ``~/.ssh/config``, as the SSH page's switch does;
 ``proxy`` joins its standard input and output to the account's SSH server
@@ -28,7 +29,7 @@ from neutrino_client.cli import names, terminal, wording
 from neutrino_client.exceptions import PlatformUnsupportedError
 from neutrino_client.platforms.detect import detect_platform
 from neutrino_client.services.forward import FORWARD_BIND_HOST
-from neutrino_client.services.ssh import SSH_JUMP_PORT_DEFAULT, jump_via
+from neutrino_client.services.ssh import SSH_JUMP_PORT_DEFAULT, jump_via, key_path
 
 SSH_PROGRAM = "ssh"
 SSH_PROXY_ROUTE = "/api/ssh/proxy"
@@ -46,7 +47,7 @@ def main_list(*, hub: str = "") -> int:
     """Print each machine with an ``ssh`` entry and its accounts, the default first.
 
     Each account is followed by its entry's local address, left out while
-    the entry has no number.
+    the entry has no number, then the path of its key file.
 
     Args:
         hub: What ``--hub`` named; empty lists every hub's.
@@ -63,10 +64,13 @@ def main_list(*, hub: str = "") -> int:
     machines = [
         row for row in names.ssh_hosts(state) if not hub_id or row["hub_id"] == hub_id
     ]
+    home = str(state.get("home", "") or "")
     width = max((len(row["host"]) for row in machines), default=0)
     for row in machines:
         accounts = "  ".join(
             _account_address(account, entry)
+            + " "
+            + key_path(home, row["host"], account)
             for account, entry in zip(row["accounts"], row["entries"])
         )
         wording.say(f"{row['host']:<{width}}  {accounts}")

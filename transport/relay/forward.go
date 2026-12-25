@@ -112,8 +112,18 @@ func (f *Forward) serveConnection(conn net.Conn) {
 		conn.Close()
 		return
 	}
-	Splice(conn, stream.Stream)
+	Splice(conn, &readerConn{Conn: stream.Stream, reader: stream.Reader})
 }
+
+// readerConn reads a stream through the reader that holds its unread bytes.
+type readerConn struct {
+	Conn   io.ReadWriteCloser
+	reader io.Reader
+}
+
+func (c *readerConn) Read(p []byte) (int, error)  { return c.reader.Read(p) }
+func (c *readerConn) Write(p []byte) (int, error) { return c.Conn.Write(p) }
+func (c *readerConn) Close() error                { return c.Conn.Close() }
 
 // serveUDP carries the listener's datagrams on one stream per live session:
 // a datagram waits for the stream's accept, at most UdpHeldDatagramsMax, and a

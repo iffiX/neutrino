@@ -42,7 +42,8 @@ The document has these parts:
 | `terminals` | `machines[]`, each with its enabled `accounts`, and `sessions[]`, as the hub sends them |
 | `language`, `theme`, `terminal_font_size`, `is_overlay_routes_accepted`, `is_ssh_include_enabled` | the client's own settings, at the top level; `is_overlay_routes_accepted` (false until the person turns it on) on a desktop and on Android ("The subnet routes"), and `is_ssh_include_enabled` on a desktop alone ("SSH for other programs") |
 | `overlay_routes` | on a desktop: null while the routes switch is off, no network is on, or its routes are not read; else `is_routes_accepted`, `state` (`accepted` or `held`), `accepted[]` and `overlaps[]`, each `{route, network, name}` ("The subnet routes") |
-| `ssh_machines[]`, `ssh_jump_hosts[]` | on a desktop alone ("The SSH page"): one row per machine with an `ssh` entry, `hub_id`, `device_id`, `name`, `host` (without `.nt`), `is_healthy` (false while the hub reports an account's entry unhealthy) and `accounts[]` (`account`, `local_port`, the default first); and one row per jump host, `name`, `host`, `port`, `account`, `key_file`, `via_hub_id` and `via_device_id`, in the order they were added |
+| `join_link_serial` | on a desktop alone: how many `neutrino://enroll/` links the system handed the client since its start ("The Hubs page"); never the link |
+| `ssh_machines[]`, `ssh_jump_hosts[]` | on a desktop alone ("The SSH page"): one row per machine with an `ssh` entry, `hub_id`, `device_id`, `name`, `host` (without `.nt`), `is_healthy` (false while the hub reports an account's entry unhealthy) and `accounts[]` (`account`, `local_port`, `key_file` the full path of the account's key file, the default first); and one row per jump host, `name`, `host`, `port`, `account`, `key_file`, `via_hub_id` and `via_device_id`, in the order they were added |
 | `client_update` | `version` (the newest client when it is newer than this one, else empty), `job` (empty, `checking` or `updating`), `checked_at` (when the last check ended; null before the first) and `last_error`; on a desktop and on Android ("The Settings page") |
 
 `apps[].job`, `services[].job`, `hubs[].jobs` and `client_update.job` are
@@ -461,6 +462,18 @@ code (`link_unreadable`, `hub_untrusted`) under the input. A hub none of the
 link's addresses reaches yet leaves the row on the waiting line the Hubs
 table gives, with its ticket unspent.
 
+A `neutrino://enroll/` link opened anywhere else on the machine, from a
+browser, a chat or a QR reader, opens the client with the link in the join
+input: on the Hubs page on a desktop and on Join on Android. The person
+presses **Join**; iOS takes no link.
+
+| Rule | Reason |
+| --- | --- |
+| Linux's packages install the desktop entry with `MimeType=x-scheme-handler/neutrino;` and `Exec=nclient gui %u`; the Windows msi registers the URL protocol `neutrino` under `HKLM\Software\Classes`, its command `"<install folder>\nclientw.exe" gui "%1"`; the macOS app claims the scheme with `CFBundleURLTypes` and takes the link in `application:openURLs:`; Android's MainActivity is `singleTask` and takes a `VIEW` intent of the scheme `neutrino` and the host `enroll`. | The link opens the client the system already knows, by the system's own mechanism. |
+| One running client takes the link. `nclient gui <link>` that finds a client running hands it the link with `POST /api/show {link}` and exits; macOS and Android hand it to the running app themselves. A link that does not start with `neutrino://enroll/` is dropped. | A second client would hold nothing; a click goes to the window the person already has. |
+| The state carries `join_link_serial`, how many links were handed over, and never the link; the window takes the link once with `POST /api/join_link/take` and puts it in the input. | The link holds the ticket and the virtual networks' material, and the state holds no secret. |
+| A link fills the input and never joins by itself. | A web page could otherwise join the client to any hub without a press. |
+
 ### Joining before the hub is reached
 
 | Rule | Reason |
@@ -506,10 +519,12 @@ as `ui.job.disconnecting` with the pulsing dot:
 | --- | --- |
 | The client never changes the chosen engine, never retries a failed connect and never moves to another network by itself. | The person chose; a client that changes the choice cannot be reasoned with. |
 | A connect is one attempt with one stage, `login`: the engine starts, logs in and gets an address within 90 s, with the reason line `ui.stage.login` under the job's word. When the engine has an address the line reads `on`, whatever the hub's channel does. | A mobile network needs most of a minute for the login alone. The line says what the engine did, and the hub row says what the channel did. |
+| The 90 s of `login` cover the engine's join. A join still running at the end of them is given up and the line goes `off` with `overlay_no_address`; a cancel or **Use** off gives it up at once. A given-up join that ends later stops its engine, unless a later connect or another hub's network holds it or the client is quitting. On the desktop every request to the client daemon, over the Unix socket or the Windows pipe, waits at most `CLIENT_DAEMON_REQUEST_TIMEOUT_S`, 10 s, for each write and each read of the answer. | A join the daemon never answered kept the line at `ui.stage.login` for ever, and a Windows pipe read had no limit at all. |
 | Nothing on the line depends on the hub's channel: the client sends no probe to the hub through the network, shows no wait for the hub, and never holds the channel to the network's address. | A line that waited on the hub read as a broken network while the network was up, and a channel held to one address missed the others of the round. |
 | The `login` stage's start and end is one log line with its duration. | A connect that fails on a phone is explained from the log or not at all. |
 | A status the engine gives no answer to leaves the line as it stands until the next poll, logged as `status not read`, on the desktop for all three engines: an `easytier-cli` that times out, fails, or prints no peer table while the daemon's core runs; a `netbird status --json` that times out or fails while its daemon answers; a `tailscale_status` request the client daemon does not answer in time. The network goes `off` when the engine says so, and `overlay_daemon_down` stays for a daemon that is not there. | On a loaded Windows machine the CLI took over its 10 s limit, and a line that read this as `off` lost a network the core still held. |
 | In EasyTier's console mode the `login` stage's 90 s cover the registration with the console; after it the job stays `connecting` with the reason line `ui.reason.console_waiting` (registered with the console, waiting for it to assign a network) until the owner assigns one or the person saves **Use** off. | The console's owner decides when a new machine gets a network; the client cannot hurry that, and failing after a minute would read as a fault. |
+| On the desktop the client daemon runs easytier-core with no secret on its command line: a manual network's secret in its file, and a console's address, its token in the path, in the core's environment as `ET_CONFIG_SERVER`, the one `ET_` variable the daemon lets through; no log line or state field carries it ([privilege.md](privilege.md), "The client daemon is the client's one privileged part"). | Every local account reads the process list, and EasyTier 2.6.4 takes the console's address from an argument or that variable alone. |
 | At start, the one hub whose **Use at start** is on gets one connect; a failure leaves it `off` with the error and no retry. | A machine that should be on the network after a reboot comes back on it; a hub that is gone does not keep the machine trying. |
 | At the start of a desktop client, a hub's network that the client's own engine already runs, with an address, reads `on` at once, whatever **Use at start** says, and **Use** off stops it as any other. The hubs last left `on` are asked first, each with its chosen engine first, and one network is taken. **Use at start** then connects only a hub whose line is still `off`, and another hub's is refused `overlay_other_network`. | iffi 2026-12-24: the client daemon keeps a network up across a restart of the client and of the computer, so the network is in use whatever the line says. A line that read `off` over it gave the person nothing to turn off. |
 | The phones have no such case. On Android the engine's program and the VPN service live in the app's own process and end with it, so a network never outlasts the line that shows it; the iOS app runs no virtual network. | A phone has no daemon that keeps a network while the app is gone. |
@@ -1012,6 +1027,12 @@ and the client makes the place a symbolic link to it, removed at the
 unmount; **Unmount** ejects that mount point with `diskutil unmount`, which
 needs no administrator. A volume the system already has mounted for the
 same address, port and share is taken as mounted, not mounted twice.
+Whether a place is mounted, and which volume an unmount ejects, is read from
+the link itself and the mount table, and nothing inside the volume is
+touched: a first touch of a network volume by a new client program waits on
+the system's prompt to reach network volumes, and the start of a client
+upgraded with a share still mounted, which undoes what the last run left
+before it dials any hub, waited on it with every hub reading connecting.
 
 The system's own dialogs belong to the system, and the client waits for
 them rather than answering or killing them: the first connection to a server
@@ -1184,6 +1205,9 @@ hub lists its session.
 | A hub whose row reads `disabled` lists no sessions, and a tab's session missing from that list ends no tab. | A persistent session ended on that empty list would be lost to its tab after the Enable. |
 | A machine whose terminals entry reads `is_online` false lists no sessions, and a tab's session missing from that list ends no tab; the tab is judged at the first list that has its machine online. | A persistent session ended on that empty list would be lost to its tab when its machine comes back. |
 
+A tab's label is `<machine> · <n>`, `<n>` its place in the tab strip from 1,
+the same on the desktop, Android and iOS, and `ui.terminal_ended` once its
+session ended; **×**'s `ui.terminal_close` names the tab by that label.
 A tab shows these badges after its label: `kept` for a persistent session,
 `shared` for a shared one, the count of attached windows when above one.
 The active tab is marked the way the panel marks a selected chip: the
@@ -1314,7 +1338,9 @@ programs reach the machines** (`ui.settings.ssh_include`) and its hint,
 which act at once with no **Save**, then one row per machine with an `ssh`
 entry, as `nclient ssh list` prints them: its name, `ui.machine_provided_by`,
 and one mono line per account, the default first,
-`<account>@<machine>.nt · 127.0.0.1:<local port>`.
+`<account>@<machine>.nt · 127.0.0.1:<local port> · <key file>`, the key
+file the full path of `~/.ssh/neutrino/<host>_<account>` ("SSH for other
+programs").
 
 **Add** and **Edit** open one dialog, its title `ui.ssh.jump_add_title` or
 `ui.ssh.jump_edit_title` with the jump host's name beside it. Its fields, in
@@ -1341,7 +1367,9 @@ Gateway through an SSH configuration of the client's own, and a program that
 takes only a host and a port, such as FileZilla, WinSCP or Termius, through
 the fixed local address of the account's `ssh` entry, `127.0.0.1:<local
 port>`, which `nclient ssh list` prints and the client forwards while it
-runs ("The local port table"). The SSH server is no app, and no Apps page
+runs ("The local port table"), and the account's key file, whose path
+`nclient ssh list` and the SSH page print beside the address and never its
+content. The SSH server is no app, and no Apps page
 shows it ([protocol.md](protocol.md), "Apps"). A phone has none of this; it
 reaches a shell on its Terminals page.
 
@@ -1383,9 +1411,9 @@ follow the window's pages, with the program itself and `ssh` above them:
 
 | Command | Does | Exit status |
 | --- | --- | --- |
-| `gui` | runs the client and its window, or brings a running client's window to the front | 0 |
+| `gui [<link>]` | runs the client and its window, or brings a running client's window to the front; a `neutrino://enroll/` link goes in the join input ("The Hubs page") | 0 |
 | `quit` | stops the running client: closes the window, and ends every forward and mount | 0 |
-| `ssh list` | prints each machine with an `ssh` entry and its accounts, the default first, each account followed by its entry's local address `127.0.0.1:<local port>` | 0 |
+| `ssh list` | prints each machine with an `ssh` entry and its accounts, the default first, each account followed by its entry's local address `127.0.0.1:<local port>` and the full path of its key file | 0 |
 | `ssh open [<account>@]<machine> [-- <command>]` | runs the system's `ssh` with `-F ~/.ssh/neutrino_config` against `<account>@<machine>.nt`, the first account when none is named; with `--` it runs the command alone and exits with its code | `ssh`'s own |
 | `ssh config show` | prints the path and the text of `~/.ssh/neutrino_config` | 0 |
 | `ssh config install`, `ssh config uninstall` | adds or takes out the `Include` line ("SSH for other programs") | 0 |
@@ -1513,7 +1541,7 @@ How each system takes the package:
 
 | Feature | Desktop | Phone |
 | --- | --- | --- |
-| join | paste the link | scan the QR, or paste the link; either adds the hub at once |
+| join | paste the link, or open a `neutrino://enroll/` link, which fills the input | scan the QR, or paste the link; either adds the hub at once; on Android a `neutrino://enroll/` link opened elsewhere fills Join's input |
 | app | **Use** forwards every entry; **Open** opens the system browser at the first web entry, with the token for an entry with `is_token_required` | the same: the app forwards in its core, and **Open** opens the system browser, the in-app browser on iOS |
 | file entry | mount the forward, or the files adapter's address on Windows, with the share's user and password from the hub | a location in the system's Files app on Android and the share page on iOS, their sockets `connect` streams, with the user and password from the hub |
 | SSH for other programs | the SSH page, `~/.ssh/neutrino_config`, `nclient ssh` and each `ssh` entry's local port | none; a shell is on the Terminals page |

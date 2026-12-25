@@ -42,6 +42,7 @@ import functools
 import hashlib
 import io
 import json
+import os
 import queue
 import socket
 import threading
@@ -1736,7 +1737,15 @@ def test_a_jump_host_is_kept_changed_and_removed_through_its_machine(
             "name": "lab",
             "host": "lab",
             "is_healthy": False,
-            "accounts": [{"account": "lab", "local_port": 26017}],
+            "accounts": [
+                {
+                    "account": "lab",
+                    "local_port": 26017,
+                    "key_file": os.path.join(
+                        two_hubs.home(), ".ssh", "neutrino", "lab_lab"
+                    ),
+                }
+            ],
         }
     ]
     assert two_hubs.ssh_jump_hosts() == []
@@ -4314,3 +4323,16 @@ def test_an_upgrade_quit_arranges_the_return_and_says_how_it_went(
     resident.arrange_relaunch()
 
     assert line in lines
+
+
+def test_a_join_link_handed_over_shows_the_window_and_is_taken_once(two_hubs):
+    shown = []
+    two_hubs.on_show = lambda: shown.append(1)
+
+    two_hubs.offer_join_link("https://example.com/enroll")
+    two_hubs.offer_join_link("neutrino://enroll/abc")
+
+    assert two_hubs.join_link_serial() == 1
+    assert shown == [1]
+    assert two_hubs.take_join_link() == "neutrino://enroll/abc"
+    assert two_hubs.take_join_link() == ""

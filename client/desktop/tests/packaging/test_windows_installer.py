@@ -593,6 +593,31 @@ def test_the_start_menu_shortcut_opens_the_window(source):
     assert shortcuts[0].get("Arguments") == "gui"
 
 
+def test_neutrino_links_open_the_windowed_program_with_the_link(source):
+    root = xml.etree.ElementTree.fromstring(source)
+    (component,) = [
+        item
+        for item in root.iter(WXS + "Component")
+        if item.get("Id") == "LinkProtocol"
+    ]
+    (scheme,) = list(component.iter(WXS + "RegistryKey"))[:1]
+    values = {
+        (key.get("Key"), value.get("Name")): value.get("Value")
+        for key in component.iter(WXS + "RegistryKey")
+        for value in key.findall(WXS + "RegistryValue")
+    }
+
+    assert (scheme.get("Root"), scheme.get("Key")) == (
+        "HKLM",
+        r"Software\Classes\neutrino",
+    )
+    assert values[(r"Software\Classes\neutrino", "URL Protocol")] == ""
+    assert (
+        values[(r"shell\open\command", None)]
+        == '"[INSTALLFOLDER]nclientw.exe" gui "%1"'
+    )
+
+
 def test_the_bootstrapper_runs_only_where_the_runtime_key_is_absent(source):
     assert build_client_windows.WEBVIEW2_REGISTRY_KEY in source
     assert 'Condition="NOT WEBVIEW2INSTALLED AND NOT REMOVE"' in source

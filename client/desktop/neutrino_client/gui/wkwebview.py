@@ -52,6 +52,7 @@ def open_window(
     on_tray_ready=None,
     on_title_ready=None,
     on_saver_ready=None,
+    on_link=None,
 ) -> None:
     """Open the window and run the application loop until Quit ends it.
 
@@ -73,6 +74,8 @@ def open_window(
             safe to call from any thread.
         on_saver_ready: Called with a callable that saves a file where the
             system's save dialog points, from any thread but the window's.
+        on_link: Called with each URL Launch Services opens the app with,
+            at its start and while it runs; None drops them.
 
     Raises:
         GuiShellUnavailableError: When pyobjc is not in this install.
@@ -161,6 +164,7 @@ def open_window(
     app_delegate = classes["application_delegate"].alloc().init()
     app_delegate.on_reopen = present
     app_delegate.on_terminate = on_terminate
+    app_delegate.on_link = on_link
     app_delegate.terminate_reply = AppKit.NSTerminateNow
     app.setDelegate_(app_delegate)
     view.loadHTMLString_baseURL_(html, None)
@@ -300,6 +304,12 @@ def _delegate_classes(base) -> dict:
         def applicationShouldTerminate_(self, _sender) -> int:
             self.on_terminate()
             return self.terminate_reply
+
+        def application_openURLs_(self, _application, urls) -> None:
+            if self.on_link is None:
+                return
+            for url in urls:
+                self.on_link(str(url.absoluteString()))
 
     return {
         "message_handler": NeutrinoScriptMessageHandler,

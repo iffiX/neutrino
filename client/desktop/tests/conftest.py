@@ -1132,6 +1132,7 @@ class FakeResident:
         self.service_reply = {}
         self.service_error = None
         self.shows = 0
+        self.links = []
         self.shutdowns = 0
         self.is_shut_down = threading.Event()
         self.relaunches = 0
@@ -1479,6 +1480,15 @@ class FakeResident:
 
     def request_show(self) -> None:
         self.shows += 1
+
+    def offer_join_link(self, link: str) -> None:
+        self.links.append(link)
+
+    def join_link_serial(self) -> int:
+        return len(self.links)
+
+    def take_join_link(self) -> str:
+        return self.links[-1] if self.links else ""
 
     def shutdown(self) -> None:
         self.shutdowns += 1

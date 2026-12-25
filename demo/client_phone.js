@@ -459,17 +459,12 @@ shellPanel = function (state) {
   return panel;
 };
 
-// A tab reads as `name · 1` on a phone, with no dot before it.
+// A tab on a phone has no dot before its label.
 const desktopShellTabButton = shellTabButton;
 shellTabButton = function (tab) {
   const wrap = desktopShellTabButton(tab);
-  const label = wrap.querySelector(".term_tab_label");
-  const dot = label.querySelector(".dot");
+  const dot = wrap.querySelector(".term_tab_label .dot");
   if (dot) dot.remove();
-  if (tab.state !== "ended") {
-    label.firstChild.textContent =
-      tab.name + " · " + (shellTabs.indexOf(tab) + 1);
-  }
   return wrap;
 };
 

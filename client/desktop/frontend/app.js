@@ -131,6 +131,11 @@ let fileStaged = {};
 // under the input until the next press.
 let isJoining = false;
 let joinError = null;
+// The join row's text, kept across redraws: what the person typed, or the
+// link the system opened the client with. The serial is the state's
+// `join_link_serial` this page last took a link for.
+let joinDraft = '';
+let joinLinkSerial = 0;
 
 // What one hub is keyed by on this page: its id once its welcome named
 // it, its binding's id before that.
@@ -273,8 +278,23 @@ window.neutrinoState = (state) => {
   if (!state) return;
   if (state.terminal) { takeShellPiece(state.terminal); return; }
   if (state.code) { renderHint(wordCode(state.code, state.params)); return; }
+  takeJoinLink(state);
   present(state);
 };
+
+// A join link the system opened the client with: the Hubs page, the link in
+// the join row, and Join left for the person to press.
+async function takeJoinLink(state) {
+  const serial = Number(state.join_link_serial) || 0;
+  if (serial === joinLinkSerial) return;
+  joinLinkSerial = serial;
+  const reply = await api('/api/join_link/take', {});
+  if (!reply || !reply.link) return;
+  joinDraft = reply.link;
+  joinError = null;
+  openTab = 'hubs';
+  redraw();
+}
 
 async function firstFrame() {
   const state = await api('/api/state');
@@ -1225,6 +1245,8 @@ function joinRow() {
   line.className = 'row';
   const input = document.createElement('input');
   input.placeholder = 'neutrino://enroll/...';
+  input.value = joinDraft;
+  input.oninput = () => { joinDraft = input.value; };
   input.onkeydown = (e) => { if (e.key === 'Enter') join(); };
   input.onblur = settle;
   const button = jobButton(t('ui.join'), isJoining ? 'joining' : '');
@@ -1237,6 +1259,7 @@ function joinRow() {
     api('/api/join', { link: input.value }).then((reply) => {
       isJoining = false;
       joinError = reply && reply.error ? reply.error : null;
+      if (!joinError) joinDraft = '';
       if (reply && !reply.code) { lastSerialized = JSON.stringify(reply); draw(reply); }
     });
   }
@@ -2799,7 +2822,8 @@ function drawAiEntry(card, state, hub, entry) {
     reason = entryReason(hub, entry, true);
   }
   card.appendChild(entryRow(hub, entry, (payload.endpoint || '') + forwardedTo(entry),
-    isInUse && ai.is_active ? t('ui.ai_on') : '', [config, toggle], reason, extras));
+    isInUse && ai.is_active ? t('ui.ai_on') : '', [config, toggle], reason, extras,
+    t('ui.module_ai_gateway')));
 }
 
 // Switching a gateway on makes its hub the exit first, then points the
@@ -3243,6 +3267,12 @@ function askPersist(tab, isPersistent, isShared) {
   });
 }
 
+// What a tab is called: its machine and its place in the strip, as every
+// client names it.
+function shellTabName(tab) {
+  return tab.name + ' · ' + (shellTabs.indexOf(tab) + 1);
+}
+
 // One tab: its dot, its label, its badges and its ×; a middle click closes
 // it as × does.
 function shellTabButton(tab) {
@@ -3252,9 +3282,9 @@ function shellTabButton(tab) {
   label.type = 'button';
   label.className = 'term_tab_label';
   label.appendChild(marker(shellTone(tab)));
-  label.title = tab.name;
+  label.title = shellTabName(tab);
   label.appendChild(document.createTextNode(
-    tab.state === 'ended' ? t('ui.terminal_ended') : tab.name));
+    tab.state === 'ended' ? t('ui.terminal_ended') : shellTabName(tab)));
   const flags = tabFlags(tab);
   if (flags.is_persistent) label.appendChild(badge(t('ui.badge.kept')));
   if (flags.is_shared) label.appendChild(badge(t('ui.badge.shared')));
@@ -3294,7 +3324,7 @@ function closeButton(tab) {
   close.dataset.arm = key;
   close.className = isArmed(key) ? 'term_tab_close armed' : 'term_tab_close';
   close.textContent = isArmed(key) ? t('ui.terminal_end_armed') : '×';
-  close.title = t('ui.terminal_close', { name: tab.name });
+  close.title = t('ui.terminal_close', { name: shellTabName(tab) });
   close.setAttribute('aria-label', close.title);
   close.onclick = () => pressClose(tab);
   return close;
@@ -4222,14 +4252,16 @@ function hubOf(state, hubId) {
 }
 
 // One machine: its name, the hub it is on, and a mono line per account, the
-// default first: the name SSH programs use and the fixed local address.
+// default first: the name SSH programs use, the fixed local address and the
+// key file.
 function sshMachineRow(state, machine) {
   const extras = (machine.accounts || []).map((entry) => {
     const line = document.createElement('div');
     line.className = 'sub';
     const port = typeof entry.local_port === 'number' && entry.local_port > 0
       ? ' · ' + LOOPBACK_SERVER + ':' + entry.local_port : '';
-    line.textContent = entry.account + '@' + machine.host + SSH_HOST_SUFFIX + port;
+    const keyFile = entry.key_file ? ' · ' + entry.key_file : '';
+    line.textContent = entry.account + '@' + machine.host + SSH_HOST_SUFFIX + port + keyFile;
     return line;
   });
   return rowElement({

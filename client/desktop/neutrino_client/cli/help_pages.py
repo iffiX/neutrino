@@ -42,9 +42,10 @@ Options
                  with one, and with several a command that needs it lists their names
 
 Add -h after any command for its arguments, such as nclient app open -h.""",
-        "gui": """Usage: nclient gui
+        "gui": """Usage: nclient gui [<link>]
 
-Run the client and its window. When it already runs, bring its window to the front.""",
+Run the client and its window. When it already runs, bring its window to the front.
+With a neutrino://enroll/ link, the link is put in the join row.""",
         "quit": """Usage: nclient quit
 
 Stop the running client: close the window, and end every forward and mount.""",
@@ -65,11 +66,12 @@ Example: nclient ssh open lab-gpu""",
 List the machines with ssh: one line per machine, then its enabled accounts,
 the first being the default, each followed by its local address for a program
 that takes only a host and a port, such as FileZilla. The client forwards it
-while it runs.
+while it runs. After the address comes the path of the account's key file,
+which such a program logs in with.
 
 Example: nclient ssh list
-  lab-gpu     iffi 127.0.0.1:26017  lab 127.0.0.1:29443
-  iffi-mac    iffi 127.0.0.1:24802""",
+  lab-gpu     iffi 127.0.0.1:26017 /home/iffi/.ssh/neutrino/lab-gpu_iffi
+  iffi-mac    iffi 127.0.0.1:24802 /home/iffi/.ssh/neutrino/iffi-mac_iffi""",
         "ssh open": """Usage: nclient ssh open [<account>@]<machine> [-- <command>]
 
 Log in to a machine. With no account the first enabled one is used; with --
@@ -426,9 +428,10 @@ Example: nclient update install --yes""",
                  绑了几个又不写就报错并列出名字
 
 每条命令后面加 -h 看它的参数，比如 nclient app open -h。""",
-        "gui": """用法：nclient gui
+        "gui": """用法：nclient gui [<链接>]
 
-运行客户端和它的窗口。已经在运行就把窗口叫到前面。""",
+运行客户端和它的窗口。已经在运行就把窗口叫到前面。
+带上 neutrino://enroll/ 链接时，把链接填进加入那一行。""",
         "quit": """用法：nclient quit
 
 停止运行中的客户端：关窗口，收回所有转发和挂载。""",
@@ -447,11 +450,11 @@ Example: nclient update install --yes""",
 
 列出开了 ssh 的系统：每个系统一行，后面是启用的账户，第一个是默认账户。
 每个账户后面是它的本机地址，给 FileZilla 这类只支持主机和端口的软件用；
-客户端运行时一直转发着。
+客户端运行时一直转发着。地址后面是账户的密钥文件路径，这类软件用它登录。
 
 例子：nclient ssh list
-  lab-gpu     iffi 127.0.0.1:26017  lab 127.0.0.1:29443
-  iffi-mac    iffi 127.0.0.1:24802""",
+  lab-gpu     iffi 127.0.0.1:26017 /home/iffi/.ssh/neutrino/lab-gpu_iffi
+  iffi-mac    iffi 127.0.0.1:24802 /home/iffi/.ssh/neutrino/iffi-mac_iffi""",
         "ssh open": """用法：nclient ssh open [<账户>@]<系统> [-- <命令>]
 
 登录一个系统。不写账户就用第一个启用的；写了 -- 就只跑那条命令然后退出。

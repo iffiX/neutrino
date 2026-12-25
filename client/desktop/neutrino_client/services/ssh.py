@@ -225,6 +225,20 @@ def host_key_alias(host: str, account: str) -> str:
     return f"{spelled}@{host}{SSH_HOST_SUFFIX}"
 
 
+def key_path(home: str, host: str, account: str) -> str:
+    """``~/.ssh/neutrino/<host>_<account>``, one account's key file.
+
+    Args:
+        home: The person's home directory.
+        host: The machine's host, without ``.nt``.
+        account: The account.
+
+    Returns:
+        The full path of the file.
+    """
+    return os.path.join(home, SSH_DIR_NAME, SSH_KEYS_DIR_NAME, f"{host}_{account}")
+
+
 def config_block(host: str, accounts: list, proxy_program: str) -> str:
     """One machine's blocks of ``~/.ssh/neutrino_config``.
 
@@ -427,6 +441,10 @@ class SshConfigWriter:
     def keys_dir(self) -> str:
         """``~/.ssh/neutrino``."""
         return os.path.join(self._home, SSH_DIR_NAME, SSH_KEYS_DIR_NAME)
+
+    def key_path(self, host: str, account: str) -> str:
+        """One account's key file, as :func:`key_path` names it."""
+        return key_path(self._home, host, account)
 
     @property
     def user_config_path(self) -> str:

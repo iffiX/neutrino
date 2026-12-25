@@ -97,6 +97,7 @@ def open_shell_window(
     on_tray_ready=None,
     on_title_ready=None,
     on_saver_ready=None,
+    on_link=None,
 ):
     """Open the platform's window and block until its Quit ends the loop.
 
@@ -120,6 +121,9 @@ def open_shell_window(
             to save through the system's save dialog, writes the file and
             returns its path, empty when the person cancelled; it blocks
             its caller, which must not be the window's own thread.
+        on_link: Called with each link the system opens the running app
+            with, as macOS hands a ``neutrino://`` link to the app; Linux
+            and Windows start ``nclient gui <link>`` instead.
 
     Raises:
         GuiShellUnavailableError: When the platform has no shell, or its
@@ -141,6 +145,7 @@ def open_shell_window(
         on_tray_ready=on_tray_ready,
         on_title_ready=on_title_ready,
         on_saver_ready=on_saver_ready,
+        **({"on_link": on_link} if os_name == "darwin" else {}),
     )
 
 

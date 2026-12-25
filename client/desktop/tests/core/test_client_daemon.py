@@ -29,6 +29,7 @@ import pytest
 
 from neutrino_client.constants import CLIENT_EASYTIER_RPC_PORTAL
 from neutrino_client.core.client_daemon import ClientDaemon, console_digest
+from neutrino_client.core.easytier_supervisor import start_core_process
 from tests.conftest import FakeProcessWatches, discard
 
 SECRET = 's3cret "quoted"'  # scan: allow
@@ -535,7 +536,9 @@ def test_manual_networks_run_the_core_on_their_directory(tmp_path, monkeypatch):
     assert env["PATH"] == "/usr/bin"
 
 
-def test_a_console_reaches_the_core_as_its_arguments(tmp_path, monkeypatch):
+def test_a_consoles_address_reaches_the_core_in_its_environment_alone(
+    tmp_path, monkeypatch
+):
     monkeypatch.setenv("ET_CONFIG_SERVER", "tcp://stray.example:1/etk_stray")
     monkeypatch.setenv("ET_SECURE_MODE", "false")
     daemon, _supervisor = make_daemon(tmp_path)
@@ -549,11 +552,36 @@ def test_a_console_reaches_the_core_as_its_arguments(tmp_path, monkeypatch):
         CLIENT_EASYTIER_RPC_PORTAL,
         "--console-log-level",
         "warn",
-        "--config-server",
-        CONSOLE,
         "--secure-mode=true",
     ]
-    assert not [key for key in env if key.startswith("ET_")]
+    assert not [part for part in argv if CONSOLE.rsplit("/", 1)[-1] in part]
+    assert [key for key in env if key.startswith("ET_")] == ["ET_CONFIG_SERVER"]
+    assert env["ET_CONFIG_SERVER"] == CONSOLE
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the stand-in core is a shell script")
+def test_the_started_core_has_the_token_in_its_environment_and_no_line_names_it(
+    tmp_path,
+):
+    core = tmp_path / "easytier-core"
+    core.write_text('#!/bin/sh\necho "args: $*"\necho "server: $ET_CONFIG_SERVER"\n')
+    core.chmod(0o755)
+    lines = []
+    daemon, _supervisor = make_daemon(tmp_path, core_path=str(core), log=lines.append)
+    ask(daemon, console_request())
+    status = ask(daemon, {"verb": "status"})
+
+    process = start_core_process(*daemon.core_command())
+    output, _ = process.communicate(timeout=10)
+    token = CONSOLE.rsplit("/", 1)[-1]
+
+    assert output.decode().splitlines() == [
+        f"args: --rpc-portal {CLIENT_EASYTIER_RPC_PORTAL} --console-log-level warn"
+        " --secure-mode=true",
+        f"server: {CONSOLE}",
+    ]
+    assert lines and not [line for line in lines if token in line]
+    assert token not in json.dumps(status)
 
 
 def test_a_console_and_a_network_run_one_core_with_both(tmp_path):
@@ -563,14 +591,13 @@ def test_a_console_and_a_network_run_one_core_with_both(tmp_path):
 
     argv, env = daemon.core_command()
 
-    assert argv[-4:] == [
+    assert argv[-2:] == [
         "--config-dir",
         str(tmp_path / "state" / "networks"),
-        "--config-server",
-        CONSOLE,
     ]
     assert "--secure-mode=true" not in argv
-    assert not [key for key in env if key.startswith("ET_")]
+    assert [key for key in env if key.startswith("ET_")] == ["ET_CONFIG_SERVER"]
+    assert env["ET_CONFIG_SERVER"] == CONSOLE
 
 
 # --- persistence ---

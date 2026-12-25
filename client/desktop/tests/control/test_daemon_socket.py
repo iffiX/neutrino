@@ -28,6 +28,7 @@ from neutrino_client.control.daemon_socket import (
     DaemonSocketServer,
     ask_as_holder,
     ask_client_daemon,
+    is_answer_late,
 )
 from neutrino_client.core.client_hold import ClientHold, client_not_holder
 from tests.conftest import FakeProcessWatches, discard
@@ -228,25 +229,30 @@ def test_the_pipe_serves_one_request_to_the_daemon():
 
 
 class FakeClientPipe:
-    """The client end of the daemon's pipe: one answer queued."""
+    """The client end of the daemon's pipe: one answer queued, or none ever."""
 
-    def __init__(self, answer: bytes):
-        self.answer = io.BytesIO(answer)
+    def __init__(self, answer: "bytes | None"):
+        self.answer = io.BytesIO(answer) if answer is not None else None
         self.sent = bytearray()
         self.opened = []
         self.closed = []
+        self.timeouts = []
 
-    def open_client(self, pipe_name):
+    def open_duplex(self, pipe_name):
         self.opened.append(pipe_name)
         return 5
 
-    def read(self, handle, size):
+    def read_overlapped(self, handle, size, *, timeout_s=None):
+        self.timeouts.append(timeout_s)
+        if self.answer is None:
+            time.sleep(timeout_s)
+            raise TimeoutError("the pipe did not answer in time")
         return self.answer.read(size)
 
-    def write(self, handle, data):
+    def write_overlapped(self, handle, data, *, timeout_s=None):
         self.sent.extend(data)
 
-    def disconnect(self, handle):
+    def cancel(self, handle):
         pass
 
     def close(self, handle):
@@ -262,6 +268,35 @@ def test_the_client_asks_over_the_pipe_and_closes_it():
     assert api.opened == [PIPE_NAME]
     assert json.loads(bytes(api.sent)) == {"verb": "status"}
     assert api.closed == [5]
+
+
+def test_a_pipe_daemon_that_never_answers_is_late_within_the_timeout():
+    api = FakeClientPipe(None)
+    started = time.monotonic()
+
+    with pytest.raises(TimeoutError) as raised:
+        ask_client_daemon(PIPE_NAME, {"verb": "status"}, timeout_s=0.2, pipe_api=api)
+
+    assert time.monotonic() - started < 2
+    assert is_answer_late(raised.value)
+    assert api.timeouts == [0.2]
+    assert api.closed == [5]
+
+
+def test_a_unix_daemon_that_never_answers_is_late_within_the_timeout(tmp_path):
+    address = str(tmp_path / "silent.sock")
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    listener.bind(address)
+    listener.listen(1)
+    started = time.monotonic()
+    try:
+        with pytest.raises(TimeoutError) as raised:
+            ask_client_daemon(address, {"verb": "status"}, timeout_s=0.2)
+    finally:
+        listener.close()
+
+    assert time.monotonic() - started < 2
+    assert is_answer_late(raised.value)
 
 
 def test_an_answer_that_is_no_object_is_a_value_error():

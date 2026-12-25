@@ -79,22 +79,25 @@ def ask_client_daemon(
     Args:
         address: The daemon's socket path or pipe name.
         request: The request.
-        timeout_s: How long connecting and the answer may take on a Unix
-            socket.
+        timeout_s: How long connecting, the request and each read of the
+            answer may take.
         pipe_api: The Win32 pipe seam; None uses the real one.
 
     Returns:
         The answer.
 
     Raises:
+        TimeoutError: When the daemon took the connection but did not
+            answer in time.
         OSError: When nothing answers.
         ValueError: When the answer is not one JSON object.
     """
     payload = (json.dumps(request) + "\n").encode("utf-8")
     if _is_pipe(address):
-        from neutrino_client.platforms.windows_pipe import open_pipe_connection
+        from neutrino_client.platforms.windows_pipe import open_duplex_pipe
 
-        connection = open_pipe_connection(address, api=pipe_api)
+        connection = open_duplex_pipe(address, api=pipe_api)
+        connection.settimeout(timeout_s)
     else:
         connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         connection.settimeout(timeout_s)
@@ -105,17 +108,24 @@ def ask_client_daemon(
             raise
     try:
         connection.sendall(payload)
-        reader = connection.makefile("rb")
-        try:
-            line = reader.readline(CLIENT_DAEMON_REQUEST_LIMIT_BYTES + 1)
-        finally:
-            reader.close()
+        line = _read_line(connection)
     finally:
         connection.close()
     answer = json.loads(line.decode("utf-8") or "null")
     if not isinstance(answer, dict):
         raise ValueError("the daemon answered with no object")
     return answer
+
+
+def _read_line(connection) -> bytes:
+    """The answer's line, read up to its newline, its end or one byte past the limit."""
+    taken = b""
+    while b"\n" not in taken and len(taken) <= CLIENT_DAEMON_REQUEST_LIMIT_BYTES:
+        chunk = connection.recv(CLIENT_DAEMON_REQUEST_LIMIT_BYTES + 1 - len(taken))
+        if not chunk:
+            break
+        taken += chunk
+    return taken.partition(b"\n")[0]
 
 
 def ask_as_holder(
@@ -134,8 +144,8 @@ def ask_as_holder(
     Args:
         address: The daemon's socket path or pipe name.
         request: The request.
-        timeout_s: How long connecting and each answer may take on a Unix
-            socket.
+        timeout_s: How long connecting, each request and each read of an
+            answer may take.
         pipe_api: The Win32 pipe seam; None uses the real one.
         ask: Callable sending one request, :func:`ask_client_daemon` by
             default.

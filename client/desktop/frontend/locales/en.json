@@ -440,7 +440,7 @@
   "ui.test.stage.upload": "Upload",
   "ui.test.stage.waiting": "Waiting",
   "ui.test.start": "Start test",
-  "ui.test.steps": "Per path: handshake, 200 idle round trips, 10 s down, 10 s up, round trips under load",
+  "ui.test.steps": "Per path: handshake, 200 idle round trips, up to 10 s down, up to 10 s up, round trips under load",
   "ui.test.title": "Performance test",
   "ui.test.traffic": "About {mb} MB per path",
   "ui.test.uploading": "Uploading",

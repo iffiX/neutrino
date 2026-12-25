@@ -217,7 +217,9 @@ def test_the_package_root_carries_the_signed_bundle_and_the_link(monkeypatch, tm
         app = build / "entry.app"
         (app / "Contents" / "MacOS").mkdir(parents=True)
         (app / "Contents" / "MacOS" / "nclient").write_bytes(b"")
-        (app / "Contents" / "Info.plist").write_text("")
+        (app / "Contents" / "Info.plist").write_bytes(
+            plistlib.dumps({"CFBundleIdentifier": "com.neutrino.client"})
+        )
         return app
 
     def stage_binaries(contents, architecture):
@@ -250,6 +252,11 @@ def test_the_package_root_carries_the_signed_bundle_and_the_link(monkeypatch, tm
     }
     contents = app / "Contents"
     assert (contents / "MacOS" / "nclient").is_file()
+    information = plistlib.loads((contents / "Info.plist").read_bytes())
+    assert information["CFBundleIdentifier"] == "com.neutrino.client"
+    assert information["CFBundleURLTypes"] == [
+        {"CFBundleURLName": "com.neutrino.client", "CFBundleURLSchemes": ["neutrino"]}
+    ]
     assert (
         contents / "MacOS" / "neutrino_client" / "data" / "gui" / "index.html"
     ).is_file()
