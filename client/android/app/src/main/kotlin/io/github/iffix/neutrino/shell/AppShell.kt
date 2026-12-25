@@ -166,7 +166,7 @@ fun AppShell(
     var joinDraft by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(offeredLink) {
         val link = offeredLink ?: return@LaunchedEffect
-        actions.clearJoin()
+        clearJoinForLink(join, actions::clearJoin)
         joinDraft = link
         openTab(navigation, AppScreen.HUBS)
         navigation.navigate(AppScreen.JOIN.route) { launchSingleTop = true }
@@ -327,6 +327,17 @@ fun AppShell(
             }
         }
     }
+}
+
+/**
+ * Clears the last join's outcome before Join shows a link the system handed over; a join that runs
+ * keeps its state, and Join shows it until it ends.
+ *
+ * @param join The join the app core runs.
+ * @param clearJoin What clears the last join's outcome.
+ */
+internal fun clearJoinForLink(join: HubJoin, clearJoin: () -> Unit) {
+    if (!join.isJoining) clearJoin()
 }
 
 private fun openTab(navigation: NavHostController, target: AppScreen) {
