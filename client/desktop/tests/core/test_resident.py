@@ -2233,6 +2233,7 @@ def test_the_routes_switch_is_kept_and_reaches_the_network_that_is_on(
     ]
     assert resident.connect_overlay("h1") == {}
     wait_until(lambda: resident.hubs()[0]["overlay"]["state"] == "on")
+    wait_until(lambda: driver.routes == [False])
     assert driver.routes == [False]
     assert resident.overlay_routes() is None
 
@@ -2318,7 +2319,8 @@ def test_a_peer_list_change_on_a_network_that_is_on_starts_a_round(
     assert resident.connect_overlay("h1") == {}
     # The step names the route after the state reads on.
     for step in set(threading.enumerate()) - before:
-        step.join(timeout=5)
+        if step.is_alive():
+            step.join(timeout=5)
     changes = []
     session.change_network = functools.partial(changes.append, "change")
 
