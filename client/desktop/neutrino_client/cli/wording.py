@@ -1,13 +1,11 @@
-"""The shared voice of the client's commands, in the client's own language.
+"""The shared voice of the client's commands, in English.
 
 The resident answers with typed ``{"code", "params"}`` refusals and state
 tokens; every surface words them itself, and this file is where the
-terminal surface keeps its tables in English and Simplified Chinese, each
-other language the client offers keeping its own in ``languages/``. The
-language is the one the client keeps in its store, else the machine's own.
-The one way these commands ask the resident lives here too: over the
-control socket, as whoever ran them, with ``client_not_running`` when
-nothing answers.
+terminal surface keeps its tables, in English whatever language the
+client's window speaks. The one way these commands ask the resident lives
+here too: over the control socket, as whoever ran them, with
+``client_not_running`` when nothing answers.
 """
 
 # PEP 604 unions below are annotations only; this keeps them lazy so the
@@ -21,26 +19,20 @@ import sys
 import time
 
 from neutrino_client.constants import (
-    CLIENT_DEFAULT_LANGUAGE,
     CLIENT_HOLD_TIMEOUT_S,
-    CLIENT_LANGUAGES,
-    CLIENT_STATE_FILE_NAME,
 )
-from neutrino_client.cli.languages import LANGUAGE_MODULES
 from neutrino_client.control import client
 from neutrino_client.control.daemon_socket import ask_client_daemon
 from neutrino_client.core.client_hold import VERB_HOLD, VERB_HOLDER
 from neutrino_client.exceptions import PlatformUnsupportedError
 from neutrino_client.platforms.detect import detect_platform
-from neutrino_client.services.store import ClientServiceStore
 
-CLIENT_LANGUAGE_CHINESE = "zh-CN"
 # How often a command looks again at a job it started, and how long it
 # waits for one.
 CLIENT_JOB_POLL_S = 0.2
 CLIENT_JOB_WAIT_S = 300
 
-# What each typed refusal or failure code says on this surface, by language.
+# What each typed refusal or failure code says on this surface.
 CLIENT_CODE_WORDS = {
     "en": {
         "client_not_running": ("The client is not running; start it with nclient gui."),
@@ -323,178 +315,6 @@ CLIENT_CODE_WORDS = {
         "rdp_screen_not_allowed": "that machine does not let its screen be shared yet",
         "unknown_request": "the client does not know this request",
     },
-    CLIENT_LANGUAGE_CHINESE: {
-        "client_not_running": "客户端没有运行，先 nclient gui。",
-        "resident_not_running": "客户端没有运行，先 nclient gui。",
-        "busy": "仍在处理上一个请求",
-        "crashed": "上一个请求在这台电脑上失败了",
-        "root_refused": "nclient 以你自己的身份运行，不能用 root",
-        "bundle_missing": "此安装未包含 {binary}，请重新安装客户端",
-        "unknown_terminal": "中枢没有提供 {device_id} 的终端",
-        "permission_denied": "中枢没有给这个客户端 {kind} 权限",
-        "agent_offline": "{device} 不在线",
-        "connect_failed": "中枢连不上那个服务（{reason}）",
-        "connect_limit": "这个客户端经中枢开着的连接太多了（{limit}）",
-        "port_not_published": "那个系统现在没有发布 {port} 端口",
-        "admission_paused": "中枢暂停了新的加入；本客户端 {retry_after_s} 秒后再试",
-        "control_unavailable": "中枢正忙，没有应答，稍后再试。",
-        "shell_unknown": "中枢那边已经没有这个终端了",
-        "terminal_input_failed": "客户端结束了这个终端：读不到它的按键（{detail}）",
-        "terminal_account_missing": (
-            "这个系统的终端没有启用的账户，到它的系统页上启用一个。"
-        ),
-        "account_not_enabled": "这个系统的终端没有启用 {account}。",
-        "key_missing": "{account} 的 SSH 服务器没有中枢发的密钥，重新应用这个模块。",
-        "op_unknown": "这个被控端不能对文件做 {op}。",
-        "session_not_owned": "这个会话属于别人，且没有共享",
-        "session_unknown": "那个系统已不再保留这个会话",
-        "account_unknown": "那个系统上没有账户 {account}",
-        "shell_program_unusable": "那个系统无法运行 {path}",
-        "kind_unknown": "中枢版本太旧，打不开这个；请先更新中枢",
-        "overlay_daemon_down": "本机的虚拟网服务没有运行；请重新安装客户端",
-        "overlay_not_authorized": "本机没有授权加入虚拟网",
-        "overlay_other_network": "本机已在另一个虚拟网里；先离开它再加入 {network}",
-        "overlay_join_failed": "加入虚拟网失败：{detail}",
-        "overlay_leave_failed": "离开虚拟网失败：{detail}",
-        "overlay_routes_failed": "应用子网路由失败：{detail}",
-        "overlay_key_failed": "中枢没有给出加入 {provider} 的 key；先用别的方式连上中枢再试",
-        "overlay_key_refused": "Tailscale 拒绝了这个 key：{detail}",
-        "overlay_unknown": "这台中枢没有运行能生成 key 的 {provider}",
-        "tailscale_oauth_refused": "Tailscale 拒绝了中枢的 OAuth 客户端：{detail}",
-        "tailscale_tag_refused": "中枢的 OAuth 客户端不能分配它的标签：{detail}",
-        "tailscale_unreachable": "中枢连不上 Tailscale：{detail}",
-        "tailscale_not_configured": "中枢没有存 Tailscale OAuth 客户端",
-        "overlay_network_invalid": "非法虚拟网名称：中枢给出的名称本客户端不能使用",
-        "overlay_peer_invalid": "非法引导节点：中枢给出的地址本客户端连不上",
-        "overlay_secret_missing": "虚拟网的密钥没有送到；请再试一次",
-        "overlay_restart_failed": "虚拟网服务无法重启",
-        "overlay_console_invalid": (
-            "非法控制台地址：中枢给出的 EasyTier 控制台本客户端用不了"
-        ),
-        "overlay_request_invalid": ("非法请求：虚拟网服务看不懂这个请求；请更新客户端"),
-        "overlay_missing": "这台中枢没有发布虚拟网",
-        "overlay_no_address": "虚拟网没有及时给本机分配地址",
-        "overlay_hub_unreachable": "中枢没有及时经虚拟网应答",
-        "overlay_engine_stopped": "虚拟网停了",
-        "overlay_withdrawn": "中枢不再提供 {network}",
-        "overlay_auto_connect_other": "{hub} 已在启动时自动使用它的虚拟网",
-        "overlay_running_here": "本机已在运行 {engine}",
-        "bench_busy": "中枢正在跑另一个测试，等它结束再试",
-        "path_last": "至少要留一条通路开着",
-        "test_missing": "这个中枢还没有做完的测试",
-        "export_failed": "报告没能保存：{detail}",
-        "config_unwritable": "客户端的设置写不进去：{detail}",
-        "clipboard_unreadable": "读不到剪贴板：{detail}",
-        "clipboard_unwritable": "写不进剪贴板：{detail}",
-        "web_token_missing": "中枢没有给出这个网页的令牌；请再试一次",
-        "port_taken": "本机端口 {port} 已被占用，用 nclient app set 给这个入口换一个",
-        "local_port_invalid": "端口要在 1024 到 65535 之间，{port} 不行",
-        "app_in_use": "先停止这个应用：nclient app stop",
-        "app_not_in_use": "先使用这个应用：nclient app use",
-        "app_no_page": "这个应用没有可以打开的网页",
-        "unknown_app": "这个客户端没有这个应用",
-        "setting_value_unknown": "{name} 不能设成 {value}，看 nclient settings show",
-        "ticket_spent": (
-            "中枢拒绝了这个链接：它已被用过或已过期；请离开这台中枢，用新链接重新加入"
-        ),
-        "mount_not_authorized": "这台电脑上的挂载未获授权",
-        "mount_timed_out": "系统十分钟内没有完成挂载，再挂载一次",
-        "mount_tooling_missing": "这台电脑上缺少挂载工具",
-        "mount_request_invalid": "非法挂载请求：{field} 不能用",
-        "control_peer_refused": "正在运行的客户端属于另一个账户",
-        "control_quit_only": "正在运行的客户端属于另一个账户；另一个账户的管理员只能让它退出",
-        "control_socket_unavailable": "客户端在这个会话里启动不了",
-        "control_channel_closed": "客户端不再应答，请重新打开它",
-        "client_internal": "客户端遇到意外错误，请查看它的日志",
-        "client_disabled": "中枢已把本机停用",
-        "link_missing": "粘贴中枢客户端页面上的链接",
-        "link_unreadable": "这不是加入链接，请从中枢复制整行",
-        "link_incomplete": "此链接不带中枢地址和令牌",
-        "link_not_for_client": "这是被控端的链接",
-        "enroll_refused": "中枢拒绝了这个链接，它可能已过期，请重新生成一个",
-        "enroll_no_token": "中枢没有返回令牌",
-        "hub_refused": "中枢拒绝了此客户端的令牌",
-        "hub_untrusted": "中枢的密钥对不上；中枢重置过的话就重新加入。",
-        "hub_key_missing": "这份绑定来自 0.5，中枢已不再迁移；用新链接重新加入中枢。",
-        "binding_unknown": "这台中枢已没有这个客户端的记录，请用新链接重新加入",
-        "role_mismatch": "中枢说这不是客户端的链接",
-        "hello_invalid": "非法握手：中枢读不懂这个客户端，请更新客户端",
-        "unknown_hub": "此客户端没有加入那台中枢",
-        "ambiguous_hub": "已加入多台中枢，用 --hub 指明其中一台：{hubs}",
-        "no_exit_hub": "AI 工具只能指向已连接的中枢",
-        "hub_unreachable": "连接不上中枢",
-        "hub_reply_unreadable": "客户端读不懂中枢的应答",
-        "protocol_too_old": (
-            "此客户端使用协议 {peer}，中枢接受 {min} 及以上，请升级客户端"
-        ),
-        "protocol_too_new": "此客户端使用协议 {peer}，中枢使用 {hub}，请先升级中枢",
-        "no_endpoint": "中枢还没有给你密钥",
-        "ai_tools_managed": (
-            "这是被管理的系统，请到中枢面板它的系统页上设置它的 AI 工具。"
-        ),
-        "mountpoint_not_empty": "那个文件夹不是空的",
-        "share_login_rejected": "用户名或密码不对，重新挂载并重新填写。",
-        "share_hub_login_rejected": "中枢给的登录被拒了，请在面板检查这个系统的文件共享。",
-        "share_access_denied": "登录被拒绝：密码不对，或者这个账号不能用这个共享。",
-        "share_not_found": "主机上没有这个共享。",
-        "share_unreachable": "连不上主机，稍后会再试挂载。",
-        "share_session_conflict": (
-            "Windows 已经用另一个账号连着这台服务器，先断开那个连接。"
-        ),
-        "mountpoint_in_use": "另一个共享已设为挂载到 {path}",
-        "credentials_missing": "保存的登录信息已丢失，重新挂载并重新填写",
-        "fs_refused": "此账户不能使用那个文件夹",
-        "client_held": (
-            "{account} 的客户端正在这台电脑上运行；一台电脑同一时间只运行一个人的客户端"
-        ),
-        "client_binary_invalid": (
-            "非法程序：它不是已安装的客户端，客户端的系统服务不为它服务"
-        ),
-        "client_not_holder": (
-            "客户端的系统服务没有接受这个客户端；请退出客户端后重新打开"
-        ),
-        "files_adapter_unavailable": (
-            "文件适配器无法启动：{detail}；检查 NeutrinoClientDaemon 服务"
-        ),
-        "folder_open_failed": "文件管理器打不开 {path}",
-        "share_not_mounted": "先挂载这个共享：nclient file mount",
-        "mountpoint_invalid": (
-            "非法挂载路径：请填家目录下的文件夹，例如 ~/remote/share"
-        ),
-        "mountpoint_not_drive_letter": "请填一个空闲盘符，例如 N:",
-        "service_unknown": "中枢已不再发布那个服务",
-        "rdp_not_shared": "那个桌面已不再共享",
-        "vault_locked": "中枢的保险库已锁定，取不到此客户端的密钥",
-        "rdp_no_desktop": "此会话没有可供查看器打开的屏幕",
-        "rdp_launch_failed": "RustDesk 查看器启动不了：{detail}",
-        "rdp_no_address": "那个系统没有发布可连接的地址",
-        "rdp_viewer_open": "这台桌面已经开着一个查看器，请先关掉它",
-        "unsupported_platform": "这台电脑不支持此操作",
-        "update_not_packaged": "这台客户端不是发布的安装包，不会自己更新",
-        "update_no_package": "最新发布里没有 {os} {arch} 的客户端安装包",
-        "update_declined": "没有得到管理员授权，什么都没有安装",
-        "update_install_failed": "系统的安装程序出错退出（{exit_code}）",
-        "update_pkexec_missing": (
-            "这台电脑没有 pkexec，更新要经过它；请安装 pkexec，或者手动安装新版客户端"
-        ),
-        "download_failed": "没有发布站给出 {file}，稍后再试",
-        "gui_webkitgtk_missing": (
-            "窗口需要 WebKitGTK，请安装：sudo apt install {packages}"
-        ),
-        "gui_webview2_missing": "窗口需要 {runtime}，请安装后再试",
-        "gui_wkwebview_missing": "窗口需要 pyobjc，请安装：pip install {packages}",
-        "ssh_entry_unknown": "{machine} 没有给 {account} 开 SSH",
-        "ssh_jump_invalid": "非法跳转主机：{field} 填得不对",
-        "ssh_jump_name_taken": "已有名为 {name} 的跳转主机",
-        "ssh_jump_unknown": "没有名为 {name} 的跳转主机",
-        "ssh_jump_via_unknown": "已连接的中枢里没有开放 SSH 的这个系统",
-        "ssh_key_unwritable": "{machine} 的 SSH 密钥写不进去：{detail}",
-        "transport_missing": "这份安装缺少 neutrino_transport，重新安装客户端",
-        "transport_unavailable": "客户端的传输进程没有运行，退出客户端再重新打开",
-        "rdp_nobody_seated": "那个系统的屏幕前没有人",
-        "rdp_screen_not_allowed": "那个系统还不允许共享屏幕",
-        "unknown_request": "客户端无法识别这个请求",
-    },
 }
 
 # Codes worded through their params' own detail text when they carry one.
@@ -506,7 +326,7 @@ CLIENT_DETAIL_CODES = (
     "forward_failed",
 )
 
-# The state tokens a row reports, by language.
+# The state tokens a row reports.
 CLIENT_STATE_WORDS = {
     "en": {
         "installed": "ready",
@@ -518,19 +338,9 @@ CLIENT_STATE_WORDS = {
         "joining": "joining",
         "leaving": "leaving",
     },
-    CLIENT_LANGUAGE_CHINESE: {
-        "installed": "就绪",
-        "absent": "未安装",
-        "failed": "失败",
-        "unknown": "正在等待客户端",
-        "replaced": "已被另一个客户端取代",
-        "on": "已加入",
-        "joining": "加入中",
-        "leaving": "离开中",
-    },
 }
 
-# Where a mount record stands, by language; a failed record is worded by
+# Where a mount record stands; a failed record is worded by
 # its code.
 CLIENT_MOUNT_STATE_WORDS = {
     "en": {
@@ -542,18 +352,9 @@ CLIENT_MOUNT_STATE_WORDS = {
         "detached": "not mounted",
         "failed": "failed",
     },
-    CLIENT_LANGUAGE_CHINESE: {
-        "queued": "正在等待客户端",
-        "mounting": "挂载中",
-        "pending": "等待挂载",
-        "mounted": "已挂载",
-        "unmounting": "卸载中",
-        "detached": "未挂载",
-        "failed": "失败",
-    },
 }
 
-# Every other line a command prints, by language.
+# Every other line a command prints.
 CLIENT_LINES = {
     "en": {
         "not_joined": "this client has joined no hub",
@@ -649,136 +450,13 @@ CLIENT_LINES = {
         "hub_saved": "saved the switches of {hub}",
         "test_exported": "wrote the report to {path}",
     },
-    CLIENT_LANGUAGE_CHINESE: {
-        "not_joined": "这个客户端还没有加入中枢",
-        "quit_asked": "已请客户端退出",
-        "nothing_changed": "没有改动",
-        "no_terminal": "错误：没有终端可以回答；加上 --yes 再运行一次就不再确认",
-        "exec_command_missing": (
-            "在 -- 后面写命令，例如：nclient terminal exec <系统> -- uptime"
-        ),
-        "session_ambiguous": "{machine} 上有几个会话都以 {prefix} 开头；多写几位：",
-        "joined": "已加入 {url}，正在连接",
-        "link_prompt": "粘贴加入链接：",
-        "leave_question": "离开 {hub}？它的转发、挂载和查看器都会结束 [y/N] ",
-        "left": "已离开 {hub}",
-        "panel_opening": "正在打开 {hub} 的面板",
-        "unknown_name": "没有叫 {name} 的{what}，有这些：{names}",
-        "unknown_name_none": "没有叫 {name} 的{what}，一个也没有",
-        "ambiguous_name": "{name} 对得上不止一个{what}，指明是哪个：{names}",
-        "what_machine": "系统",
-        "what_hub": "中枢",
-        "what_app": "应用",
-        "what_share": "共享",
-        "what_entry": "入口",
-        "what_account": "账户",
-        "what_setting": "设置项",
-        "opening": "正在打开 {address}",
-        "forwarding": "已转发 {address}",
-        "stopped": "已停止 {app}",
-        "port_value_invalid": "--port 要写成 <入口>=<端口>，不是 {value}",
-        "port_missing": "至少写一个 --port <入口>=<端口>",
-        "in_use": "在用",
-        "not_in_use": "未用",
-        "yes": "是",
-        "no": "否",
-        "none": "-",
-        "source_module": "模块",
-        "source_declared": "声明",
-        "source_manual": "手动",
-        "kind_web": "网页",
-        "kind_port": "端口",
-        "kind_ssh": "ssh",
-        "kind_file": "文件",
-        "unhealthy": "现在连不上",
-        "ask_user": "{share} 的用户名：",
-        "ask_password": "{share} 的密码：",
-        "user_missing": "声明的共享要填用户名",
-        "ai_hub": "中枢的",
-        "ai_own": "它自己的",
-        "ai_switching": "切换工具中",
-        "ai_none": "没有中枢给这个客户端发布 AI 网关",
-        "ai_set": "工具已指向 {address}",
-        "rdp_open": "查看器开着",
-        "rdp_opening": "正在打开 {machine} 的查看器",
-        "rdp_nobody": "屏幕前没有人",
-        "on": "on",
-        "off": "off",
-        "ssh_config_absent": "{path} 还没有写出来",
-        "ssh_jump_via_gone": "经由的系统已不在",
-        "ssh_jump_saved": "已保存 {name}",
-        "ssh_jump_removed": "已删除 {name}",
-        "ssh_jump_unchanged": "至少写一个 --name、--host、--port、--via、--account、--key",
-        "ssh_installed": "已在 ~/.ssh/config 里加上 Include ~/.ssh/neutrino_config",
-        "ssh_uninstalled": "已从 ~/.ssh/config 里拿掉 Include ~/.ssh/neutrino_config",
-        "session_flags_missing": "写 --persist on|off、--share on|off，或者两个都写",
-        "terminal_none": "{machine} 上没有会话",
-        "terminal_session": "会话",
-        "terminal_account": "账户",
-        "terminal_open_for": "开了多久",
-        "terminal_persistent": "持久",
-        "terminal_shared": "共享",
-        "terminal_attached": "在看",
-        "see_help": "看 {command} -h",
-        "update_newer": "这台客户端是 {current}；{version} 已发布",
-        "update_on_newest": "这台客户端是 {current}，已是最新版",
-        "update_question": (
-            "把这台客户端从 {current} 更新到 {version}？安装程序会关掉它再启动新版 [y/N] "
-        ),
-        "update_downloading": "正在下载 {version}",
-        "update_handed_over": "系统的安装程序已接手 {version}；装好后客户端会再启动",
-        "hub_flags_missing": "写 --path <通路>=on|off、--auto-connect on|off，或者两个都写",
-        "path_value_invalid": "--path 要写成 <通路>=on|off，不是 {value}",
-        "what_path": "通路",
-        "hub_saved": "已保存 {hub} 的开关",
-        "test_exported": "报告已写到 {path}",
-    },
 }
-
-# The tables of every language past these two, from its own module.
-for _language, _module in LANGUAGE_MODULES.items():
-    CLIENT_CODE_WORDS[_language] = _module.CODE_WORDS
-    CLIENT_STATE_WORDS[_language] = _module.STATE_WORDS
-    CLIENT_MOUNT_STATE_WORDS[_language] = _module.MOUNT_STATE_WORDS
-    CLIENT_LINES[_language] = _module.LINES
 
 # Whether the commands print to a Windows console, and what they print there
 # in place of two characters of the window's words, which a console reading
 # in code page 437 garbles.
 CLIENT_IS_WINDOWS_CONSOLE = os.name == "nt"
 CLIENT_WINDOWS_CONSOLE_TEXT = str.maketrans({"·": "-", "…": "..."})
-
-# The language a caller fixed for this process; empty reads the store.
-_FIXED_LANGUAGE = {"value": ""}
-
-
-def language() -> str:
-    """The language this client's commands speak.
-
-    Returns:
-        The language the client's store keeps, else the machine's own, one
-        of ``CLIENT_LANGUAGES``; English when neither can be read.
-    """
-    if _FIXED_LANGUAGE["value"]:
-        return _FIXED_LANGUAGE["value"]
-    try:
-        platform = detect_platform()
-        store = ClientServiceStore(
-            path=os.path.join(platform.config_dir(), CLIENT_STATE_FILE_NAME)
-        )
-        chosen = store.language() or platform.system_language()
-    except (OSError, ValueError, PlatformUnsupportedError):
-        return CLIENT_DEFAULT_LANGUAGE
-    return chosen if chosen in CLIENT_LANGUAGES else CLIENT_DEFAULT_LANGUAGE
-
-
-def fix_language(chosen: str) -> None:
-    """Speak one language from now on in this process, whatever the store keeps.
-
-    Args:
-        chosen: One of ``CLIENT_LANGUAGES``; empty reads the store again.
-    """
-    _FIXED_LANGUAGE["value"] = chosen if chosen in CLIENT_LANGUAGES else ""
 
 
 def console_text(text: str) -> str:
@@ -796,7 +474,7 @@ def console_text(text: str) -> str:
 
 
 def word_code(code: str, params: "dict | None" = None) -> str:
-    """One typed code's wording on this surface, in the client's language.
+    """One typed code's wording on this surface.
 
     Args:
         code: The code the resident or the channel answered with.
@@ -812,7 +490,7 @@ def word_code(code: str, params: "dict | None" = None) -> str:
         return str(values.get("detail", "")) or word_state("failed")
     if code == "hub_unreachable" and values.get("detail"):
         return str(values["detail"])
-    word = _table(CLIENT_CODE_WORDS).get(code) or CLIENT_CODE_WORDS["en"].get(code)
+    word = CLIENT_CODE_WORDS["en"].get(code)
     return _fill(word, values) if word else code
 
 
@@ -825,9 +503,8 @@ def word_state(state: str) -> str:
     Returns:
         The words to print.
     """
-    table = _table(CLIENT_STATE_WORDS)
-    english = CLIENT_STATE_WORDS["en"]
-    return table.get(state) or english.get(state) or table["unknown"]
+    table = CLIENT_STATE_WORDS["en"]
+    return table.get(state, table["unknown"])
 
 
 def word_mount_state(state: str) -> str:
@@ -839,12 +516,11 @@ def word_mount_state(state: str) -> str:
     Returns:
         The words to print.
     """
-    table = _table(CLIENT_MOUNT_STATE_WORDS)
-    return table.get(state) or CLIENT_MOUNT_STATE_WORDS["en"].get(state, "")
+    return CLIENT_MOUNT_STATE_WORDS["en"].get(state, "")
 
 
 def line(key: str, **params) -> str:
-    """One of the commands' own lines, in the client's language.
+    """One of the commands' own lines.
 
     Args:
         key: The line's key in ``CLIENT_LINES``.
@@ -853,7 +529,7 @@ def line(key: str, **params) -> str:
     Returns:
         The filled line; a key no table carries reads as itself.
     """
-    word = _table(CLIENT_LINES).get(key) or CLIENT_LINES["en"].get(key)
+    word = CLIENT_LINES["en"].get(key)
     return _fill(word, params) if word else key
 
 
@@ -1169,11 +845,6 @@ def is_confirmed(question: str) -> bool:
         print()
         return False
     return answer.strip().lower() in ("y", "yes")
-
-
-def _table(tables: dict) -> dict:
-    """The client's language's table among one set of tables."""
-    return tables.get(language()) or tables["en"]
 
 
 def _fill(template: str, params: dict) -> str:

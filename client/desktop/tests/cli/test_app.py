@@ -94,11 +94,6 @@ def test_on_macos_a_forwarders_page_is_at_127_0_0_1_and_any_other_at_ipv6(
     assert "    web  web  http://127.0.0.1:25101/explore" in capsys.readouterr().out
 
 
-def test_list_speaks_chinese(running, chinese, capsys):
-    assert app.main_list(hub="office") == 0
-    assert "  gitea  模块  未用" in capsys.readouterr().out
-
-
 def test_use_posts_use_waits_and_prints_the_addresses(running, capsys):
     reads = []
 

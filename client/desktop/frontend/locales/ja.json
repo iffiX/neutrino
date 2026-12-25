@@ -61,7 +61,7 @@
   "code.mountpoint_invalid": "無効なマウントパス：ホームフォルダー内のフォルダーを指定してください（例：~/nas/share）",
   "code.mountpoint_not_drive_letter": "空いているドライブ文字を指定してください（例：N:）",
   "code.mountpoint_not_empty": "そのフォルダーは空ではありません",
-  "code.no_endpoint": "ハブからまだ鍵が付与されていません",
+  "code.no_endpoint": "ハブからまだキーが付与されていません",
   "code.no_exit_hub": "AIツールの接続先にできるのは接続済みのハブだけです",
   "code.op_unknown": "このエージェントはファイルに対して{op}を実行できません。",
   "code.overlay_auto_connect_other": "{hub}がすでに起動時に仮想ネットワークを使用しています",

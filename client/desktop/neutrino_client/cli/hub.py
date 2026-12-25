@@ -20,6 +20,7 @@ import time
 from neutrino_client import words
 from neutrino_client.cli import names, wording
 from neutrino_client.constants import (
+    CLIENT_DEFAULT_LANGUAGE,
     CLIENT_REFUSAL_CODE_PROTOCOL_TOO_OLD,
     CLIENT_TEST_PATH_TIMEOUT_S,
     CLIENT_TEST_TRAFFIC_DEFAULT_MB,
@@ -366,7 +367,7 @@ def state_line(hub: dict) -> str:
 def _connected_line(hub: dict) -> str:
     """A connected hub's word with its way in and its round trip."""
     way = str(hub.get("reached_through", "") or "")
-    catalog = words.words(wording.language())
+    catalog = words.words(CLIENT_DEFAULT_LANGUAGE)
     if way and f"ui.through.{way}" in catalog:
         text = _word(
             "ui.state.connected_through",
@@ -573,11 +574,10 @@ def _clock(at: float) -> str:
 
 
 def _word(key: str, fallback: str, params: "dict | None" = None) -> str:
-    """One catalog key's word in the client's language, or the fallback."""
-    language = wording.language()
-    if key not in words.words(language):
+    """One catalog key's English word, or the fallback."""
+    if key not in words.words(CLIENT_DEFAULT_LANGUAGE):
         return fallback
-    return words.word(language, key, params or {})
+    return words.word(CLIENT_DEFAULT_LANGUAGE, key, params or {})
 
 
 def _hub_row(state: dict, hub_id: str) -> dict:

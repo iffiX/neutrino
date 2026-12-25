@@ -58,13 +58,21 @@ const DEMO_NARROW_QUERY = "@media (max-width: 640px)";
 // The words the demo never shows. A catalog sentence holding one is dropped and
 // falls back to English, except those reworded here and those only the
 // international edition draws.
-const BANNED_WORDS = /VPN|翻墙|收费|会员|代理|福瑞|内网穿透|青龙/;
+const BANNED_WORDS =
+  /VPN|翻墙|翻牆|收费|收費|会员|會員|代理|福瑞|内网穿透|內網穿透|青龙|青龍/;
 const INTERNATIONAL_KEYS =
   /^(ui\.proxy\.|ui\.nav\.proxy$|ui\.shell\.chip_proxy$|ui\.dashboard\.(scope_proxied|tile_proxy_exits)$|ui\.network\.upstream_hint$|code\.(no_exit_node_enabled|policy_route_|tun_|xray_))/;
-const CATALOG_REWORDED: Record<string, string> = {
-  "ui.list.empty": "没有条目。",
-  "ui.network.exposure_hint":
-    "哪些网段的主机能连到中枢自己的端口：面板的 HTTP 和 HTTPS、连接端口、DNS。SSH 等不归中枢的服务由系统防火墙管。",
+const CATALOG_REWORDED: Record<string, Record<string, string>> = {
+  "zh-CN": {
+    "ui.list.empty": "没有条目。",
+    "ui.network.exposure_hint":
+      "哪些网段的主机能连到中枢自己的端口：面板的 HTTP 和 HTTPS、连接端口、DNS。SSH 等不归中枢的服务由系统防火墙管。",
+  },
+  "zh-TW": {
+    "ui.list.empty": "沒有項目。",
+    "ui.network.exposure_hint":
+      "哪些網段的主機能連到中樞自己的連接埠：面板的 HTTP 和 HTTPS、連線連接埠、DNS。SSH 等不歸中樞管的服務由系統防火牆管理。",
+  },
 };
 
 /** Puts the demo's edition table in place of `hub/frontend/src/edition.ts`. */
@@ -98,18 +106,22 @@ function panelStyles(): Plugin {
   };
 }
 
-/** Takes the banned words out of the panel's Chinese catalog. */
+/** Takes the banned words out of the panel's two Chinese catalogs. */
 function panelCatalog(): Plugin {
   return {
     name: "demo_panel_catalog",
     enforce: "pre",
     transform(code, id) {
-      if (!/\/src\/locales\/zh-CN\/[a-z_]+\.json$/.test(id)) {
+      const language = /\/src\/locales\/(zh-CN|zh-TW)\/[a-z_]+\.json$/.exec(
+        id,
+      )?.[1];
+      if (language === undefined) {
         return null;
       }
+      const reworded = CATALOG_REWORDED[language] ?? {};
       const words = JSON.parse(code) as Record<string, string>;
       const kept = Object.entries(words)
-        .map(([key, word]) => [key, CATALOG_REWORDED[key] ?? word] as const)
+        .map(([key, word]) => [key, reworded[key] ?? word] as const)
         .filter(
           ([key, word]) =>
             INTERNATIONAL_KEYS.test(key) || !BANNED_WORDS.test(word),

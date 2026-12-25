@@ -1474,13 +1474,19 @@ clients read these keys from the desktop's catalog.
 
 ## Localization
 
-The panel, the client page, the Android and iOS apps, the App share page and
-`nclient` speak eight languages, the set cc-switch speaks: English (`en`),
-简体中文 (`zh-CN`), 繁體中文 (`zh-TW`), 日本語 (`ja`), 한국어 (`ko`),
-Türkçe (`tr`), Русский (`ru`) and Deutsch (`de`). `nclient` speaks the
-client's own language, its `-h` help included; `nhub` and `nagent` stay
-English. Every word a surface shows comes from a catalog, never from a
-literal in a component.
+The interface and the docs are translated; the command lines are not.
+
+- The panel, the client page, the Android and iOS apps and the App share
+  page speak eight languages, the set cc-switch speaks: English (`en`),
+  简体中文 (`zh-CN`), 繁體中文 (`zh-TW`), 日本語 (`ja`), 한국어 (`ko`),
+  Türkçe (`tr`), Русский (`ru`) and Deutsch (`de`).
+- The docs are translated as [../../doc-author/](../../doc-author/SKILL.md)
+  says.
+- `nhub`, `nagent` and `nclient` print English only, their `-h` help
+  included, whatever language the panel or the client's window speaks.
+
+Every word an interface shows comes from a catalog, never from a literal in a
+component.
 
 **Simplified Chinese is the source, English the second.** A sentence is
 written first in `zh-CN`, then in `en`; the other six are translated from
@@ -1495,9 +1501,7 @@ under `hub/frontend/src/locales/<language>/`; the client keeps
 `client/desktop/frontend/locales/<language>.json`; the phone apps read the
 client's catalog with their own beside it, `assets/locales/app/<language>.json`
 on Android and `app_locales/<language>.json` on iOS. `nclient` keeps its
-English and Simplified Chinese tables in `cli/wording.py` and
-`cli/help_pages.py`, and every other language's in its own module of
-`cli/languages/`. `t(key, params)` reads the current language, falls back to
+English tables in `cli/wording.py` and `cli/help_pages.py`. `t(key, params)` reads the current language, falls back to
 English, then to the key itself, on every surface. A language whose keys
 differ from English's, a sentence whose placeholders differ from English's, an
 empty sentence, a key used in the source but absent from English, or a backend
@@ -1595,7 +1599,7 @@ the column's word with a capital where the language capitalizes a title.
 | an AI vendor's account | account | 账号 | 帳號 | アカウント | 계정 | hesap | аккаунт | Konto |
 | the default account | default account | 默认账户 | 預設帳戶 | 既定のアカウント | 기본 계정 | varsayılan hesap | учётная запись по умолчанию | Standardkonto |
 | the Credentials page, a credential | Credentials, credential | 凭据 | 認證資訊 | 認証情報 | 자격 증명 | Kimlik bilgileri | Учётные данные | Zugangsdaten |
-| a key | key | 密钥 | 金鑰 | 鍵 | 키 | anahtar | ключ | Schlüssel |
+| a key | key | 密钥 | 金鑰 | 鍵 for an SSH key or a secret key, キー for an API key or an access key | 키 | anahtar | ключ | Schlüssel |
 | a token | token | 令牌 | 權杖 | トークン | 토큰 | token | токен | Token |
 | the vault | vault | 保险库 | 保險庫 | ボールト | 보관함 | kasa | хранилище | Tresor |
 | a passphrase | passphrase | 口令 | 通關密語 | パスフレーズ | 암호 문구 | parola ifadesi | парольная фраза | Passphrase |
@@ -1615,7 +1619,7 @@ the column's word with a capital where the language capitalizes a title.
 | a subnet route | subnet route | 子网路由 | 子網路由 | サブネットルート | 서브넷 경로 | alt ağ rotası | маршрут подсети | Subnetzroute |
 | a network interface | port | 网口 | 網路埠 | ポート | 포트 | port | порт | Port |
 | a TCP or UDP port | port | 端口 | 連接埠 | ポート | 포트 | port | порт | Port |
-| the SSH relay | SSH relay | SSH 中继 | SSH 中繼 | SSHリレー | SSH 릴레이 | SSH aktarıcısı | SSH-ретранслятор | SSH-Relay |
+| the SSH relay | SSH relay | SSH 中继 | SSH 中繼 | SSHリレー | SSH 릴레이 | SSH rölesi | SSH-ретранслятор | SSH-Relay |
 | a tunnel | tunnel | 隧道 | 通道 | トンネル | 터널 | tünel | туннель | Tunnel |
 | the Direct way in | Direct | 直连 | 直連 | 直接接続 | 직접 연결 | Doğrudan | Напрямую | Direkt |
 | a join link | join link | 加入链接 | 加入連結 | 参加リンク | 참가 링크 | katılma bağlantısı | ссылка для подключения | Beitrittslink |

@@ -458,7 +458,7 @@
   "ui.through.netbird": "NetBird",
   "ui.through.openfrp": "OpenFrp",
   "ui.through.sakurafrp": "SakuraFrp",
-  "ui.through.ssh_relay": "SSH aktarıcısı",
+  "ui.through.ssh_relay": "SSH rölesi",
   "ui.through.tailscale": "Tailscale",
   "ui.time.days_ago": "{n} gün önce",
   "ui.time.h_min": "{h} sa {min} dk",

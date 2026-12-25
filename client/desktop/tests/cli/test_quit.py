@@ -15,13 +15,6 @@ from neutrino_client.exceptions import ControlSocketUnavailableError
 from tests.conftest import FakeClientPlatform, FakeResident, discard
 
 
-@pytest.fixture(autouse=True)
-def english():
-    wording.fix_language("en")
-    yield
-    wording.fix_language("")
-
-
 @pytest.fixture
 def platform(monkeypatch):
     platform = FakeClientPlatform()
