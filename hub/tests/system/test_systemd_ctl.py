@@ -109,6 +109,29 @@ def test_a_start_line_is_the_drop_in_easytier_wrote(systemctl, monkeypatch, tmp_
     assert systemctl == [["systemctl", "daemon-reload"]]
 
 
+def test_a_start_line_with_an_environment_file_is_the_drop_in_easytier_wrote(
+    systemctl, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(systemd_ctl, "SYSTEM_SYSTEMD_DIR", tmp_path)
+    arguments = ["--rpc-portal", "x"]
+    environment = "/var/lib/neutrino/hub/generated/easytier_console.env"
+
+    SystemdServiceController().set_start_line(
+        "easytier",
+        ["/opt/neutrino/hub/bin/easytier-core", *arguments],
+        {},
+        None,
+        env_file=environment,
+    )
+
+    path = tmp_path / "neutrino_hub_easytier.service.d" / "arguments.conf"
+    assert path.read_text() == render_dropin(
+        arguments,
+        core_path="/opt/neutrino/hub/bin/easytier-core",
+        environment_path=environment,
+    )
+
+
 def test_no_start_line_removes_the_drop_in(systemctl, monkeypatch, tmp_path):
     monkeypatch.setattr(systemd_ctl, "SYSTEM_SYSTEMD_DIR", tmp_path)
     controller = SystemdServiceController()

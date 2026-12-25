@@ -28,13 +28,15 @@ from neutrino_hub.system.process_control import (
 )
 
 
-def start_line_dropin(argv, env: dict, cwd) -> str:
+def start_line_dropin(argv, env: dict, cwd, env_file: str = "") -> str:
     """The unit drop-in that starts a unit with this argument vector.
 
     Args:
         argv: The argument vector, the program first.
         env: Variables the unit's environment adds.
         cwd: The directory it starts in; None keeps the unit's.
+        env_file: A root-only file of ``NAME=value`` lines the unit's
+            environment adds, as ``EnvironmentFile=``; empty for none.
 
     Returns:
         The drop-in's text: an empty ``ExecStart=`` clearing the unit's own,
@@ -43,6 +45,8 @@ def start_line_dropin(argv, env: dict, cwd) -> str:
     lines = ["[Service]"]
     for key, value in sorted((env or {}).items()):
         lines.append(f"Environment={_systemd_quoted(f'{key}={value}')}")
+    if env_file:
+        lines.append(f"EnvironmentFile={env_file}")
     if cwd:
         lines.append(f"WorkingDirectory={cwd}")
     words = " ".join(_systemd_quoted(str(word)) for word in argv)
@@ -326,7 +330,9 @@ class SystemdServiceController(ProcessController):
         """
         run(["systemctl", "daemon-reload"])
 
-    def set_start_line(self, name: str, argv, env: dict, cwd) -> None:
+    def set_start_line(
+        self, name: str, argv, env: dict, cwd, env_file: str = ""
+    ) -> None:
         """Write one unit's start line as a drop-in, and reload.
 
         Args:
@@ -335,6 +341,8 @@ class SystemdServiceController(ProcessController):
                 drop-in and the unit's own start line holds again.
             env: Variables the unit's environment adds.
             cwd: The directory it starts in; None keeps the unit's.
+            env_file: A root-only file of ``NAME=value`` lines the unit's
+                environment adds at each start; empty for none.
 
         Raises:
             KeyError: If the name is not a managed unit.
@@ -348,7 +356,9 @@ class SystemdServiceController(ProcessController):
                 return
             path.unlink()
         else:
-            write_generated(path, start_line_dropin(argv, env, cwd), mode=0o644)
+            write_generated(
+                path, start_line_dropin(argv, env, cwd, env_file), mode=0o644
+            )
         self.reload()
 
     def _unit_for(self, name: str) -> str:

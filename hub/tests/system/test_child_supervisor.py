@@ -57,6 +57,41 @@ def test_a_child_starts_from_its_start_line_with_its_environment(supervisor, pop
     assert supervisor.is_running("xray")
 
 
+def test_a_childs_environment_file_is_read_at_each_start_and_never_kept(
+    supervisor, popen, tmp_path
+):
+    secret = tmp_path / "engine.env"
+    secret.write_text("ET_CONFIG_SERVER=tcp://console:22020/etk_one\n")
+    line = ChildStartLine(
+        argv=["/app/bin/easytier-core", "--rpc-portal", "127.0.0.1:15888"],
+        env_file=str(secret),
+    )
+    supervisor.set_start_line("easytier", line)
+
+    supervisor.start("easytier")
+    secret.write_text("ET_CONFIG_SERVER=tcp://console:22020/etk_two\n")
+    supervisor.stop("easytier")
+    supervisor.start("easytier")
+
+    first, second = popen.started
+    assert first.env["ET_CONFIG_SERVER"] == "tcp://console:22020/etk_one"
+    assert second.env["ET_CONFIG_SERVER"] == "tcp://console:22020/etk_two"
+    assert not any("etk_" in word for word in first.argv + second.argv)
+    assert "etk_" not in str(line.to_dict())
+    assert ChildStartLine.from_dict(line.to_dict()) == line
+
+
+def test_a_child_whose_environment_file_is_gone_does_not_start(
+    supervisor, popen, tmp_path
+):
+    line = ChildStartLine(argv=["/a"], env_file=str(tmp_path / "missing.env"))
+    supervisor.set_start_line("easytier", line)
+
+    supervisor.start("easytier")
+
+    assert popen.started == []
+
+
 def test_a_child_with_no_start_line_is_refused(supervisor):
     with pytest.raises(KeyError):
         supervisor.start("easytier")

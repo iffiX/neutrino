@@ -22,6 +22,7 @@ from neutrino_hub.modules.easytier.constants import (
     EASYTIER_HUB_HOME_DIR,
     EASYTIER_DROPIN_DIR_NAME,
     EASYTIER_DROPIN_NAME,
+    EASYTIER_ENVIRONMENT_NAME,
     EASYTIER_STALE_ARGUMENTS_NAME,
     EASYTIER_CLI_PATH,
     EASYTIER_CORE_PATH,
@@ -39,10 +40,16 @@ from neutrino_hub.modules.easytier.renderer import (
     render_arguments,
     render_config,
     render_dropin,
+    render_environment,
 )
 from neutrino_hub.modules.router.link_status import device_addresses
 from neutrino_hub.modules.services.constants import SERVICES_HUB_SELF_HOSTS
-from neutrino_hub.platforms.detect import hub_os, is_linux, process_controller
+from neutrino_hub.platforms.detect import (
+    hub_os,
+    hub_platform,
+    is_linux,
+    process_controller,
+)
 from neutrino_hub.system.constants import (
     SYSTEM_SERVICES_STATE_PATH,
     SYSTEM_SYSTEMD_DIR,
@@ -376,11 +383,13 @@ class EasyTierConfigApplier:
             subprocess.CalledProcessError: If the engine refuses to restart.
         """
         network_path = UTILS_GENERATED_DIR / EASYTIER_GENERATED_NAME
+        environment_path = UTILS_GENERATED_DIR / EASYTIER_ENVIRONMENT_NAME
         dropin_path = _dropin_path()
         (UTILS_GENERATED_DIR / EASYTIER_STALE_ARGUMENTS_NAME).unlink(missing_ok=True)
         is_unit_owned = not is_dev_root_set()
         if not config.is_configured:
             network_path.unlink(missing_ok=True)
+            environment_path.unlink(missing_ok=True)
             if not is_linux():
                 return self._stop_supervised()
             if is_unit_owned and dropin_path.is_file():
@@ -391,13 +400,20 @@ class EasyTierConfigApplier:
             run(["systemctl", "stop", EASYTIER_UNIT], is_checked=False)
             return "stopped; there is no network to run"
         if config.is_console_mode:
-            arguments = render_arguments(
-                config,
-                config_server=config.config_server(),
-                config_path=str(network_path),
+            # The console address carries its token: root-only, never on the
+            # command line.
+            write_generated(
+                environment_path,
+                render_environment(config_server=config.config_server()),
+                mode=0o600,
             )
+            hub_platform().make_root_only(environment_path)
+            arguments = render_arguments(config, config_path=str(network_path))
             network_path.unlink(missing_ok=True)
+            environment_file = str(environment_path)
         else:
+            environment_path.unlink(missing_ok=True)
+            environment_file = ""
             rendered = render_config(
                 config,
                 secret=config.secret(),
@@ -408,19 +424,21 @@ class EasyTierConfigApplier:
             # The network file carries the secret, so it is root-only like
             # every other rendered file that does.
             write_generated(network_path, rendered, mode=0o600)
-            arguments = render_arguments(
-                config, config_server="", config_path=str(network_path)
-            )
+            arguments = render_arguments(config, config_path=str(network_path))
         if not self.is_installed:
             return "rendered; the engine is not installed yet"
         if not is_linux():
-            self._start_supervised(arguments)
+            self._start_supervised(arguments, environment_file)
             return f"applied the {config.mode} network and restarted"
         if is_unit_owned:
             refresh_unit()
             write_generated(
                 dropin_path,
-                render_dropin(arguments, core_path=str(EASYTIER_CORE_PATH)),
+                render_dropin(
+                    arguments,
+                    core_path=str(EASYTIER_CORE_PATH),
+                    environment_path=environment_file,
+                ),
                 mode=0o644,
             )
             run(["systemctl", "daemon-reload"])
@@ -453,16 +471,21 @@ class EasyTierConfigApplier:
             ).is_success
         else:
             is_active = process_controller().is_active(EASYTIER_SUPERVISED_NAME)
+        environment_path = UTILS_GENERATED_DIR / EASYTIER_ENVIRONMENT_NAME
         if not config.is_configured:
-            return not network_path.exists() and not is_active
+            return (
+                not network_path.exists()
+                and not environment_path.exists()
+                and not is_active
+            )
         if config.is_console_mode:
             network_text = None
-            arguments = render_arguments(
-                config,
-                config_server=config.config_server(),
-                config_path=str(network_path),
-            )
+            environment_text = render_environment(config_server=config.config_server())
+            environment_file = str(environment_path)
+            arguments = render_arguments(config, config_path=str(network_path))
         else:
+            environment_text = None
+            environment_file = ""
             network_text = render_config(
                 config,
                 secret=config.secret(),
@@ -470,18 +493,24 @@ class EasyTierConfigApplier:
                 device_name=_device_name(),
                 own_hosts=_own_hosts(),
             )
-            arguments = render_arguments(
-                config, config_server="", config_path=str(network_path)
-            )
+            arguments = render_arguments(config, config_path=str(network_path))
         if _text_of(network_path) != network_text:
+            return False
+        if _text_of(environment_path) != environment_text:
             return False
         if not is_linux():
             held = read_services_state(SYSTEM_SERVICES_STATE_PATH)["start_lines"]
             line = held.get(EASYTIER_SUPERVISED_NAME) or {}
             if line.get("argv") != _start_line(arguments):
                 return False
+            if str(line.get("env_file") or "") != environment_file:
+                return False
         elif not is_dev_root_set():
-            dropin = render_dropin(arguments, core_path=str(EASYTIER_CORE_PATH))
+            dropin = render_dropin(
+                arguments,
+                core_path=str(EASYTIER_CORE_PATH),
+                environment_path=environment_file,
+            )
             if _text_of(_dropin_path()) != dropin:
                 return False
         return is_active
@@ -491,7 +520,7 @@ class EasyTierConfigApplier:
         """Whether the engine is on the box."""
         return EASYTIER_CORE_PATH.is_file()
 
-    def _start_supervised(self, arguments: list) -> None:
+    def _start_supervised(self, arguments: list, environment_file: str) -> None:
         """Hand the start line to the process controller and run the engine on it."""
         controller = process_controller()
         EASYTIER_HUB_HOME_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -500,6 +529,7 @@ class EasyTierConfigApplier:
             _start_line(arguments),
             {"HOME": str(EASYTIER_HUB_HOME_DIR)},
             None,
+            env_file=environment_file,
         )
         if controller.is_enabled(EASYTIER_SUPERVISED_NAME):
             controller.restart(EASYTIER_SUPERVISED_NAME)

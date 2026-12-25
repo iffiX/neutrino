@@ -65,6 +65,11 @@ EASYTIER_DROPIN_DIR_NAME = f"{EASYTIER_UNIT}.d"
 EASYTIER_DROPIN_NAME = "arguments.conf"
 # The start arguments file of the 0.4.0 development builds; apply deletes it.
 EASYTIER_STALE_ARGUMENTS_NAME = "easytier.env"
+# The root-only file that hands the engine the console address in console
+# mode, and the variable the engine reads it from; a command line is open
+# to every local account.
+EASYTIER_ENVIRONMENT_NAME = "easytier_console.env"
+EASYTIER_CONFIG_SERVER_ENV = "ET_CONFIG_SERVER"
 # The name the process controller knows the engine by; on macOS and
 # Windows it holds the start line in place of the drop-in.
 EASYTIER_SUPERVISED_NAME = "easytier"

@@ -113,7 +113,9 @@ class ProcessController:
         """
         raise NotImplementedError
 
-    def set_start_line(self, name: str, argv, env: dict, cwd) -> None:
+    def set_start_line(
+        self, name: str, argv, env: dict, cwd, env_file: str = ""
+    ) -> None:
         """Say how one daemon starts from now on.
 
         Args:
@@ -122,6 +124,8 @@ class ProcessController:
                 daemon to its own start line.
             env: Variables its environment adds.
             cwd: The directory it starts in; None keeps the default.
+            env_file: A root-only file of ``NAME=value`` lines its
+                environment adds at each start; empty for none.
 
         Raises:
             KeyError: If the name is not a managed daemon.
@@ -529,7 +533,9 @@ class SupervisedProcessController(ProcessController):
     def reload(self) -> None:
         """Nothing to read again: the service holds every start line itself."""
 
-    def set_start_line(self, name: str, argv, env: dict, cwd) -> None:
+    def set_start_line(
+        self, name: str, argv, env: dict, cwd, env_file: str = ""
+    ) -> None:
         """Hold how one child starts, and keep it in ``services.json``.
 
         Args:
@@ -537,6 +543,8 @@ class SupervisedProcessController(ProcessController):
             argv: The argument vector, the program first; None forgets it.
             env: Variables its environment adds.
             cwd: The directory it starts in; None keeps the service's.
+            env_file: A root-only file of ``NAME=value`` lines its
+                environment adds at each start; empty for none.
 
         Raises:
             KeyError: If the name is not one the service runs.
@@ -549,6 +557,7 @@ class SupervisedProcessController(ProcessController):
                 argv=[str(word) for word in argv],
                 env=dict(env or {}),
                 cwd=str(cwd or ""),
+                env_file=str(env_file or ""),
             )
         with self._lock:
             state = read_services_state(self._state_path)

@@ -33,6 +33,7 @@ from neutrino_hub.modules.easytier.constants import (
     EASYTIER_CORE_PATH,
     EASYTIER_DROPIN_DIR_NAME,
     EASYTIER_DROPIN_NAME,
+    EASYTIER_ENVIRONMENT_NAME,
     EASYTIER_GENERATED_NAME,
 )
 from neutrino_hub.modules.easytier.ops import read_stored as read_easytier
@@ -312,10 +313,20 @@ def _print_artifacts(artifacts: dict) -> None:
         print(
             f"\n--- {SYSTEM_SYSTEMD_DIR / EASYTIER_DROPIN_DIR_NAME / EASYTIER_DROPIN_NAME} ---"
         )
-        arguments = render_arguments(
-            overlay, config_server="<console address>", config_path=str(network_path)
+        arguments = render_arguments(overlay, config_path=str(network_path))
+        environment_path = (
+            str(UTILS_GENERATED_DIR / EASYTIER_ENVIRONMENT_NAME)
+            if overlay.is_console_mode
+            else ""
         )
-        print(render_dropin(arguments, core_path=str(EASYTIER_CORE_PATH)), end="")
+        print(
+            render_dropin(
+                arguments,
+                core_path=str(EASYTIER_CORE_PATH),
+                environment_path=environment_path,
+            ),
+            end="",
+        )
     if "relay" in artifacts:
         relay = artifacts["relay"]
         if not relay.is_enabled or not is_relay_configured(relay):

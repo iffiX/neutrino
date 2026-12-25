@@ -13,6 +13,7 @@ from neutrino_hub.modules.easytier.renderer import (
     render_arguments,
     render_config,
     render_dropin,
+    render_environment,
 )
 
 
@@ -115,43 +116,50 @@ CONSOLE = "tcp://et-web.console.easytier.net:22020/etk_example"  # scan: allow
 
 
 def test_manual_mode_starts_the_engine_on_the_file_and_names_the_portal():
-    arguments = render_arguments(
-        EasyTierConfig(), config_server=CONSOLE, config_path="/x/easytier.toml"
-    )
+    arguments = render_arguments(EasyTierConfig(), config_path="/x/easytier.toml")
 
     assert arguments == ["-c", "/x/easytier.toml", "--rpc-portal", "127.0.0.1:15888"]
 
 
-def test_console_mode_starts_the_engine_on_the_console_only():
+def test_console_mode_carries_no_console_address_on_the_command_line():
     arguments = render_arguments(
-        EasyTierConfig(mode="console"),
-        config_server=CONSOLE,
-        config_path="/x/easytier.toml",
+        EasyTierConfig(mode="console"), config_path="/x/easytier.toml"
     )
 
-    assert arguments == [
-        "--config-server",
-        CONSOLE,
-        "--rpc-portal",
-        "127.0.0.1:15888",
-    ]
+    assert arguments == ["--rpc-portal", "127.0.0.1:15888"]
+    assert not any("etk_example" in word for word in arguments)
+
+
+def test_the_console_address_is_one_environment_line():
+    assert render_environment(config_server=CONSOLE) == f"ET_CONFIG_SERVER={CONSOLE}\n"
 
 
 def test_secure_mode_is_one_more_argument():
     arguments = render_arguments(
-        EasyTierConfig(mode="console", is_secure_mode=True),
-        config_server=CONSOLE,
-        config_path="",
+        EasyTierConfig(mode="console", is_secure_mode=True), config_path=""
     )
 
-    assert arguments[2] == "--secure-mode=true"
+    assert arguments[0] == "--secure-mode=true"
 
 
 def test_console_mode_with_no_address_renders_nothing():
     with pytest.raises(ValueError):
-        render_arguments(
-            EasyTierConfig(mode="console"), config_server="", config_path=""
-        )
+        render_environment(config_server="")
+
+
+def test_the_drop_in_names_the_environment_file_before_the_start_line():
+    text = render_dropin(
+        ["--rpc-portal", "127.0.0.1:15888"],
+        core_path="/opt/e/core",
+        environment_path="/g/easytier_console.env",
+    )
+
+    assert text == (
+        "[Service]\n"
+        "EnvironmentFile=/g/easytier_console.env\n"
+        "ExecStart=\n"
+        'ExecStart="/opt/e/core" "--rpc-portal" "127.0.0.1:15888"\n'
+    )
 
 
 def test_the_drop_in_clears_the_units_start_line_and_sets_its_own():
