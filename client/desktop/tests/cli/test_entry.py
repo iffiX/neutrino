@@ -11,6 +11,8 @@ account's client holding the machine is named, for every command but
 ``gui`` and ``quit``.
 """
 
+import re
+
 import pytest
 
 from neutrino_client import CLIENT_VERSION
@@ -327,11 +329,12 @@ def test_every_level_prints_its_help_in_english(person, monkeypatch, capsys, lev
     assert ended.value.code == 0
     out = capsys.readouterr().out
     assert out.startswith("Usage: nclient")
-    assert out.strip() == help_pages.CLIENT_HELP["en"][level].strip()
+    assert out.strip() == help_pages.CLIENT_HELP[level].strip()
 
 
 def test_the_help_is_english_alone():
-    assert list(help_pages.CLIENT_HELP) == ["en"]
+    for text in help_pages.CLIENT_HELP.values():
+        assert not re.search(r"[\u3000-\u9fff\uac00-\ud7af]", text), text
 
 
 def test_every_level_of_the_tree_has_a_help():
@@ -346,11 +349,11 @@ def test_every_level_of_the_tree_has_a_help():
     }
 
     for level in tree | groups:
-        assert level in help_pages.CLIENT_HELP["en"], level
+        assert level in help_pages.CLIENT_HELP, level
 
 
 def test_each_help_says_what_it_does_under_its_usage_line():
-    for level, text in help_pages.CLIENT_HELP["en"].items():
+    for level, text in help_pages.CLIENT_HELP.items():
         lines = text.splitlines()
         assert len(lines) >= 3 and lines[1] == "" and lines[2], level
 
@@ -361,17 +364,14 @@ def test_each_help_says_what_it_does_under_its_usage_line():
 def test_a_group_with_no_verb_prints_its_help(person, monkeypatch, capsys, group):
     assert run(monkeypatch, [group]) == 2
 
-    assert (
-        capsys.readouterr().out.strip() == help_pages.CLIENT_HELP["en"][group].strip()
-    )
+    assert capsys.readouterr().out.strip() == help_pages.CLIENT_HELP[group].strip()
 
 
 def test_ssh_config_with_no_verb_prints_its_help(person, monkeypatch, capsys):
     assert run(monkeypatch, ["ssh", "config"]) == 2
 
     assert (
-        capsys.readouterr().out.strip()
-        == help_pages.CLIENT_HELP["en"]["ssh config"].strip()
+        capsys.readouterr().out.strip() == help_pages.CLIENT_HELP["ssh config"].strip()
     )
 
 
@@ -401,7 +401,7 @@ def test_a_usage_error_prints_the_usage_line_and_where_the_help_is(
 
     assert ended.value.code == 2
     err = capsys.readouterr().err.splitlines()
-    assert err[0] == help_pages.CLIENT_HELP["en"][level].splitlines()[0]
+    assert err[0] == help_pages.CLIENT_HELP[level].splitlines()[0]
     assert err[1] == f"see nclient {level} -h".replace("nclient  -h", "nclient -h")
 
 

@@ -34,290 +34,263 @@ CLIENT_JOB_WAIT_S = 300
 
 # What each typed refusal or failure code says on this surface.
 CLIENT_CODE_WORDS = {
-    "en": {
-        "client_not_running": ("The client is not running; start it with nclient gui."),
-        "resident_not_running": (
-            "The client is not running; start it with nclient gui."
-        ),
-        "busy": "the client is still handling the last request",
-        "crashed": "the last request failed on this machine",
-        "root_refused": "nclient runs as a person, never as root",
-        "bundle_missing": "this install carries no {binary}; reinstall the client",
-        "unknown_terminal": "the hub offers no terminal on {device_id}",
-        "permission_denied": "the hub gives this client no {kind} permission",
-        "agent_offline": "{device} is offline",
-        "connect_failed": "the hub could not reach that service ({reason})",
-        "connect_limit": (
-            "this client has too many connections open through the hub ({limit})"
-        ),
-        "port_not_published": "that machine does not publish port {port} now",
-        "admission_paused": (
-            "the hub has paused new joins; this client tries again in "
-            "{retry_after_s} s"
-        ),
-        "control_unavailable": "The hub is busy and did not answer; try again.",
-        "shell_unknown": "the hub no longer has that terminal open",
-        "terminal_input_failed": (
-            "the client ended this terminal: its keys could not be read ({detail})"
-        ),
-        "terminal_account_missing": (
-            "No account is enabled for this machine's terminal; enable one on its "
-            "machine page."
-        ),
-        "account_not_enabled": (
-            "{account} is not enabled for this machine's terminal."
-        ),
-        "key_missing": (
-            "The SSH server of {account} has no key from the hub; apply the module "
-            "again."
-        ),
-        "op_unknown": "This agent cannot do {op} on files.",
-        "session_not_owned": "this session belongs to someone else and is not shared",
-        "session_unknown": "the machine no longer keeps this session",
-        "account_unknown": "that machine has no account {account}",
-        "shell_program_unusable": "that machine cannot run {path}",
-        "kind_unknown": "the hub is too old to open this; update the hub",
-        "overlay_daemon_down": (
-            "the virtual network service is not running on this machine; "
-            "reinstall the client"
-        ),
-        "overlay_not_authorized": (
-            "joining the virtual network was not authorized on this machine"
-        ),
-        "overlay_other_network": (
-            "this machine is on another virtual network; leave it first to join "
-            "{network}"
-        ),
-        "overlay_join_failed": "joining the virtual network failed: {detail}",
-        "overlay_leave_failed": "leaving the virtual network failed: {detail}",
-        "overlay_routes_failed": "applying the subnet routes failed: {detail}",
-        "overlay_key_failed": (
-            "the hub gave no key to join {provider}; connect to the hub another "
-            "way and try again"
-        ),
-        "overlay_key_refused": "Tailscale refused the key: {detail}",
-        "overlay_unknown": "this hub runs no {provider} that makes keys",
-        "tailscale_oauth_refused": "Tailscale refused the hub's OAuth client: {detail}",
-        "tailscale_tag_refused": "the hub's OAuth client may not give its tag: {detail}",
-        "tailscale_unreachable": "the hub could not reach Tailscale: {detail}",
-        "tailscale_not_configured": "the hub stores no Tailscale OAuth client",
-        "overlay_network_invalid": (
-            "the hub named a virtual network this client cannot use"
-        ),
-        "overlay_peer_invalid": (
-            "the hub named an address this client cannot connect to"
-        ),
-        "overlay_secret_missing": (
-            "the virtual network's secret did not arrive; try again"
-        ),
-        "overlay_restart_failed": (
-            "the virtual network service could not be restarted"
-        ),
-        "overlay_console_invalid": (
-            "the hub named an EasyTier console this client cannot use"
-        ),
-        "overlay_request_invalid": (
-            "the virtual network service did not understand the request; update "
-            "the client"
-        ),
-        "overlay_missing": "this hub publishes no virtual network",
-        "overlay_no_address": (
-            "the virtual network gave this machine no address in time"
-        ),
-        "overlay_hub_unreachable": (
-            "the hub did not answer through the virtual network in time"
-        ),
-        "overlay_engine_stopped": "the virtual network stopped",
-        "overlay_withdrawn": "the hub no longer offers {network}",
-        "overlay_auto_connect_other": (
-            "{hub} already uses its virtual network at start"
-        ),
-        "overlay_running_here": "{engine} already runs on this machine",
-        "overlay_range_overlap": (
-            "the virtual network's range {range} overlaps {network} on {name}"
-        ),
-        "bench_busy": "the hub is already running a test; try again when it ends",
-        "path_last": "at least one path stays on",
-        "test_missing": "this hub has no finished test yet",
-        "export_failed": "the report could not be saved: {detail}",
-        "config_unwritable": "the client's settings could not be written: {detail}",
-        "clipboard_unreadable": "the clipboard could not be read: {detail}",
-        "clipboard_unwritable": "the clipboard could not be written: {detail}",
-        "web_token_missing": "the hub sent no token for this page; try again",
-        "port_taken": (
-            "local port {port} is in use; give this entry another with nclient "
-            "app set"
-        ),
-        "local_port_invalid": "give a port from 1024 to 65535, not {port}",
-        "app_in_use": "stop the app first: nclient app stop",
-        "app_not_in_use": "use the app first: nclient app use",
-        "app_no_page": "this app has no web page to open",
-        "unknown_app": "this client has no such app",
-        "setting_value_unknown": (
-            "{name} does not take {value}; see nclient settings show"
-        ),
-        "ticket_spent": (
-            "the hub refused this link; it was used already or has expired, "
-            "so leave this hub and join with a fresh link"
-        ),
-        "mount_not_authorized": "mounting was not authorized on this machine",
-        "mount_timed_out": (
-            "the system did not finish the mount in ten minutes; mount again"
-        ),
-        "mount_tooling_missing": "the mount tooling is missing on this machine",
-        "mount_request_invalid": "the mount was refused: its {field} cannot be used",
-        "control_peer_refused": "the running client belongs to another account",
-        "control_quit_only": (
-            "the running client belongs to another account; an administrator "
-            "of another account may only ask it to quit"
-        ),
-        "control_socket_unavailable": (
-            "this session has no place for the client's socket"
-        ),
-        "control_channel_closed": "the client stopped answering; open it again",
-        "client_internal": "the client hit an unexpected error; check its log",
-        "client_disabled": "the hub has switched this client off",
-        "link_missing": "paste the link from the hub's Clients page",
-        "link_unreadable": (
-            "that is not an enrollment link; copy the whole line from the hub"
-        ),
-        "link_incomplete": "that link carries no hub address and token",
-        "link_not_for_client": "that link is for a device agent, not for a client",
-        "enroll_refused": (
-            "the hub refused this link; it may have expired, so generate a fresh one"
-        ),
-        "enroll_no_token": "the hub sent no token back",
-        "hub_refused": "the hub refused this client's token",
-        "hub_untrusted": (
-            "The hub's key does not match; if it was reset, join it again."
-        ),
-        "hub_key_missing": (
-            "This binding is from 0.5 and the hub no longer moves it; join the hub "
-            "again with a new link."
-        ),
-        "binding_unknown": (
-            "this hub no longer knows this client; join it again with a new link"
-        ),
-        "role_mismatch": "the hub says this binding is not a client's",
-        "hello_invalid": (
-            "the hub could not read this client's hello; update the client"
-        ),
-        "unknown_hub": "this client has not joined that hub",
-        "ambiguous_hub": (
-            "this client has joined several hubs; name one with --hub: {hubs}"
-        ),
-        "no_exit_hub": "the AI tools can only point at a connected hub",
-        "hub_unreachable": "the hub cannot be reached",
-        "hub_reply_unreadable": "the hub sent a reply this client could not read",
-        "protocol_too_old": (
-            "this client speaks protocol {peer}; the hub accepts {min} and up, "
-            "so update the client"
-        ),
-        "protocol_too_new": (
-            "this client speaks protocol {peer}; the hub speaks {hub}, "
-            "so update the hub first"
-        ),
-        "no_endpoint": "the hub has not granted this client a key yet",
-        "ai_tools_managed": (
-            "This is a managed device: set its AI tools on the hub's panel, "
-            "on its machine page."
-        ),
-        "mountpoint_not_empty": "that folder is not empty",
-        "share_login_rejected": (
-            "the share rejected the user name or password; mount it again and "
-            "enter them again"
-        ),
-        "share_hub_login_rejected": (
-            "the share refused the login the hub gave; check this machine's "
-            "file share in the panel"
-        ),
-        "share_access_denied": (
-            "the share refused this login: the password is wrong, or this "
-            "account may not use the share"
-        ),
-        "share_not_found": "the host has no share by this name",
-        "share_unreachable": (
-            "the host cannot be reached; mounting is tried again shortly"
-        ),
-        "share_session_conflict": (
-            "Windows already holds a connection to this server under another "
-            "login; disconnect it first"
-        ),
-        "mountpoint_in_use": "another share is already set to mount at {path}",
-        "credentials_missing": (
-            "the saved login is gone; mount the share again and enter it"
-        ),
-        "fs_refused": "this account may not use that folder",
-        "client_held": (
-            "{account}'s client is running on this machine; one person's client "
-            "runs at a time"
-        ),
-        "client_binary_invalid": (
-            "this program is not the installed client, so the client's system "
-            "service does not serve it"
-        ),
-        "client_not_holder": (
-            "the client's system service did not accept this client; quit the "
-            "client and open it again"
-        ),
-        "files_adapter_unavailable": (
-            "the files adapter could not start: {detail}; check the "
-            "NeutrinoClientDaemon service"
-        ),
-        "folder_open_failed": "the file manager could not open {path}",
-        "share_not_mounted": "mount the share first: nclient file mount",
-        "mountpoint_invalid": "give a folder under your home, like ~/remote/share",
-        "mountpoint_not_drive_letter": "give an unused drive letter, like N:",
-        "service_unknown": "the hub no longer publishes that service",
-        "rdp_not_shared": "that desktop is not shared any more",
-        "vault_locked": (
-            "the hub's vault is locked, so it cannot open this client's key"
-        ),
-        "rdp_no_desktop": "this session has no screen to open a viewer on",
-        "rdp_launch_failed": "the RustDesk viewer could not be started: {detail}",
-        "rdp_no_address": "that machine published no address to connect to",
-        "rdp_viewer_open": ("a viewer is already open on this desktop; close it first"),
-        "unsupported_platform": "this machine cannot do this",
-        "update_not_packaged": (
-            "this client was not built as a release package, so it does not "
-            "update itself"
-        ),
-        "update_no_package": "the newest release has no client package for {os} {arch}",
-        "update_declined": (
-            "the administrator's consent was not given; nothing was installed"
-        ),
-        "update_install_failed": "the system's installer ended with error {exit_code}",
-        "update_pkexec_missing": (
-            "this machine has no pkexec, which an update goes through; install "
-            "pkexec, or install the new client by hand"
-        ),
-        "download_failed": "no release site served {file}; try again later",
-        "gui_webkitgtk_missing": (
-            "the window needs WebKitGTK; install it: sudo apt install {packages}"
-        ),
-        "gui_webview2_missing": (
-            "the window needs {runtime}; install it and try again"
-        ),
-        "gui_wkwebview_missing": (
-            "the window needs pyobjc; install it: pip install {packages}"
-        ),
-        "ssh_entry_unknown": "{machine} offers no SSH for {account}",
-        "ssh_jump_invalid": "the jump host's {field} is not one it takes",
-        "ssh_jump_name_taken": "another jump host is named {name}",
-        "ssh_jump_unknown": "no jump host is named {name}",
-        "ssh_jump_via_unknown": "no connected hub lists that machine with SSH",
-        "ssh_key_unwritable": "the SSH key for {machine} could not be written: {detail}",
-        "transport_missing": (
-            "this install carries no neutrino_transport; reinstall the client"
-        ),
-        "transport_unavailable": (
-            "the client's transport is not running; quit the client and start it "
-            "again"
-        ),
-        "rdp_nobody_seated": "nobody is at that machine's screen",
-        "rdp_screen_not_allowed": "that machine does not let its screen be shared yet",
-        "unknown_request": "the client does not know this request",
-    },
+    "client_not_running": ("The client is not running; start it with nclient gui."),
+    "resident_not_running": ("The client is not running; start it with nclient gui."),
+    "busy": "the client is still handling the last request",
+    "crashed": "the last request failed on this machine",
+    "root_refused": "nclient runs as a person, never as root",
+    "bundle_missing": "this install carries no {binary}; reinstall the client",
+    "unknown_terminal": "the hub offers no terminal on {device_id}",
+    "permission_denied": "the hub gives this client no {kind} permission",
+    "agent_offline": "{device} is offline",
+    "connect_failed": "the hub could not reach that service ({reason})",
+    "connect_limit": (
+        "this client has too many connections open through the hub ({limit})"
+    ),
+    "port_not_published": "that machine does not publish port {port} now",
+    "admission_paused": (
+        "the hub has paused new joins; this client tries again in " "{retry_after_s} s"
+    ),
+    "control_unavailable": "The hub is busy and did not answer; try again.",
+    "shell_unknown": "the hub no longer has that terminal open",
+    "terminal_input_failed": (
+        "the client ended this terminal: its keys could not be read ({detail})"
+    ),
+    "terminal_account_missing": (
+        "No account is enabled for this machine's terminal; enable one on its "
+        "machine page."
+    ),
+    "account_not_enabled": ("{account} is not enabled for this machine's terminal."),
+    "key_missing": (
+        "The SSH server of {account} has no key from the hub; apply the module "
+        "again."
+    ),
+    "op_unknown": "This agent cannot do {op} on files.",
+    "session_not_owned": "this session belongs to someone else and is not shared",
+    "session_unknown": "the machine no longer keeps this session",
+    "account_unknown": "that machine has no account {account}",
+    "shell_program_unusable": "that machine cannot run {path}",
+    "kind_unknown": "the hub is too old to open this; update the hub",
+    "overlay_daemon_down": (
+        "the virtual network service is not running on this machine; "
+        "reinstall the client"
+    ),
+    "overlay_not_authorized": (
+        "joining the virtual network was not authorized on this machine"
+    ),
+    "overlay_other_network": (
+        "this machine is on another virtual network; leave it first to join "
+        "{network}"
+    ),
+    "overlay_join_failed": "joining the virtual network failed: {detail}",
+    "overlay_leave_failed": "leaving the virtual network failed: {detail}",
+    "overlay_routes_failed": "applying the subnet routes failed: {detail}",
+    "overlay_key_failed": (
+        "the hub gave no key to join {provider}; connect to the hub another "
+        "way and try again"
+    ),
+    "overlay_key_refused": "Tailscale refused the key: {detail}",
+    "overlay_unknown": "this hub runs no {provider} that makes keys",
+    "tailscale_oauth_refused": "Tailscale refused the hub's OAuth client: {detail}",
+    "tailscale_tag_refused": "the hub's OAuth client may not give its tag: {detail}",
+    "tailscale_unreachable": "the hub could not reach Tailscale: {detail}",
+    "tailscale_not_configured": "the hub stores no Tailscale OAuth client",
+    "overlay_network_invalid": (
+        "the hub named a virtual network this client cannot use"
+    ),
+    "overlay_peer_invalid": ("the hub named an address this client cannot connect to"),
+    "overlay_secret_missing": (
+        "the virtual network's secret did not arrive; try again"
+    ),
+    "overlay_restart_failed": ("the virtual network service could not be restarted"),
+    "overlay_console_invalid": (
+        "the hub named an EasyTier console this client cannot use"
+    ),
+    "overlay_request_invalid": (
+        "the virtual network service did not understand the request; update "
+        "the client"
+    ),
+    "overlay_missing": "this hub publishes no virtual network",
+    "overlay_no_address": ("the virtual network gave this machine no address in time"),
+    "overlay_hub_unreachable": (
+        "the hub did not answer through the virtual network in time"
+    ),
+    "overlay_engine_stopped": "the virtual network stopped",
+    "overlay_withdrawn": "the hub no longer offers {network}",
+    "overlay_auto_connect_other": ("{hub} already uses its virtual network at start"),
+    "overlay_running_here": "{engine} already runs on this machine",
+    "overlay_range_overlap": (
+        "the virtual network's range {range} overlaps {network} on {name}"
+    ),
+    "bench_busy": "the hub is already running a test; try again when it ends",
+    "path_last": "at least one path stays on",
+    "test_missing": "this hub has no finished test yet",
+    "export_failed": "the report could not be saved: {detail}",
+    "config_unwritable": "the client's settings could not be written: {detail}",
+    "clipboard_unreadable": "the clipboard could not be read: {detail}",
+    "clipboard_unwritable": "the clipboard could not be written: {detail}",
+    "web_token_missing": "the hub sent no token for this page; try again",
+    "port_taken": (
+        "local port {port} is in use; give this entry another with nclient " "app set"
+    ),
+    "local_port_invalid": "give a port from 1024 to 65535, not {port}",
+    "app_in_use": "stop the app first: nclient app stop",
+    "app_not_in_use": "use the app first: nclient app use",
+    "app_no_page": "this app has no web page to open",
+    "unknown_app": "this client has no such app",
+    "setting_value_unknown": (
+        "{name} does not take {value}; see nclient settings show"
+    ),
+    "ticket_spent": (
+        "the hub refused this link; it was used already or has expired, "
+        "so leave this hub and join with a fresh link"
+    ),
+    "mount_not_authorized": "mounting was not authorized on this machine",
+    "mount_timed_out": (
+        "the system did not finish the mount in ten minutes; mount again"
+    ),
+    "mount_tooling_missing": "the mount tooling is missing on this machine",
+    "mount_request_invalid": "the mount was refused: its {field} cannot be used",
+    "control_peer_refused": "the running client belongs to another account",
+    "control_quit_only": (
+        "the running client belongs to another account; an administrator "
+        "of another account may only ask it to quit"
+    ),
+    "control_socket_unavailable": ("this session has no place for the client's socket"),
+    "control_channel_closed": "the client stopped answering; open it again",
+    "client_internal": "the client hit an unexpected error; check its log",
+    "client_disabled": "the hub has switched this client off",
+    "link_missing": "paste the link from the hub's Clients page",
+    "link_unreadable": (
+        "that is not an enrollment link; copy the whole line from the hub"
+    ),
+    "link_incomplete": "that link carries no hub address and token",
+    "link_not_for_client": "that link is for a device agent, not for a client",
+    "enroll_refused": (
+        "the hub refused this link; it may have expired, so generate a fresh one"
+    ),
+    "enroll_no_token": "the hub sent no token back",
+    "hub_refused": "the hub refused this client's token",
+    "hub_untrusted": ("The hub's key does not match; if it was reset, join it again."),
+    "hub_key_missing": (
+        "This binding is from 0.5 and the hub no longer moves it; join the hub "
+        "again with a new link."
+    ),
+    "binding_unknown": (
+        "this hub no longer knows this client; join it again with a new link"
+    ),
+    "role_mismatch": "the hub says this binding is not a client's",
+    "hello_invalid": ("the hub could not read this client's hello; update the client"),
+    "unknown_hub": "this client has not joined that hub",
+    "ambiguous_hub": (
+        "this client has joined several hubs; name one with --hub: {hubs}"
+    ),
+    "no_exit_hub": "the AI tools can only point at a connected hub",
+    "hub_unreachable": "the hub cannot be reached",
+    "hub_reply_unreadable": "the hub sent a reply this client could not read",
+    "protocol_too_old": (
+        "this client speaks protocol {peer}; the hub accepts {min} and up, "
+        "so update the client"
+    ),
+    "protocol_too_new": (
+        "this client speaks protocol {peer}; the hub speaks {hub}, "
+        "so update the hub first"
+    ),
+    "no_endpoint": "the hub has not granted this client a key yet",
+    "ai_tools_managed": (
+        "This is a managed device: set its AI tools on the hub's panel, "
+        "on its machine page."
+    ),
+    "mountpoint_not_empty": "that folder is not empty",
+    "share_login_rejected": (
+        "the share rejected the user name or password; mount it again and "
+        "enter them again"
+    ),
+    "share_hub_login_rejected": (
+        "the share refused the login the hub gave; check this machine's "
+        "file share in the panel"
+    ),
+    "share_access_denied": (
+        "the share refused this login: the password is wrong, or this "
+        "account may not use the share"
+    ),
+    "share_not_found": "the host has no share by this name",
+    "share_unreachable": (
+        "the host cannot be reached; mounting is tried again shortly"
+    ),
+    "share_session_conflict": (
+        "Windows already holds a connection to this server under another "
+        "login; disconnect it first"
+    ),
+    "mountpoint_in_use": "another share is already set to mount at {path}",
+    "credentials_missing": (
+        "the saved login is gone; mount the share again and enter it"
+    ),
+    "fs_refused": "this account may not use that folder",
+    "client_held": (
+        "{account}'s client is running on this machine; one person's client "
+        "runs at a time"
+    ),
+    "client_binary_invalid": (
+        "this program is not the installed client, so the client's system "
+        "service does not serve it"
+    ),
+    "client_not_holder": (
+        "the client's system service did not accept this client; quit the "
+        "client and open it again"
+    ),
+    "files_adapter_unavailable": (
+        "the files adapter could not start: {detail}; check the "
+        "NeutrinoClientDaemon service"
+    ),
+    "folder_open_failed": "the file manager could not open {path}",
+    "share_not_mounted": "mount the share first: nclient file mount",
+    "mountpoint_invalid": "give a folder under your home, like ~/remote/share",
+    "mountpoint_not_drive_letter": "give an unused drive letter, like N:",
+    "service_unknown": "the hub no longer publishes that service",
+    "rdp_not_shared": "that desktop is not shared any more",
+    "vault_locked": ("the hub's vault is locked, so it cannot open this client's key"),
+    "rdp_no_desktop": "this session has no screen to open a viewer on",
+    "rdp_launch_failed": "the RustDesk viewer could not be started: {detail}",
+    "rdp_no_address": "that machine published no address to connect to",
+    "rdp_viewer_open": ("a viewer is already open on this desktop; close it first"),
+    "unsupported_platform": "this machine cannot do this",
+    "update_not_packaged": (
+        "this client was not built as a release package, so it does not "
+        "update itself"
+    ),
+    "update_no_package": "the newest release has no client package for {os} {arch}",
+    "update_declined": (
+        "the administrator's consent was not given; nothing was installed"
+    ),
+    "update_install_failed": "the system's installer ended with error {exit_code}",
+    "update_pkexec_missing": (
+        "this machine has no pkexec, which an update goes through; install "
+        "pkexec, or install the new client by hand"
+    ),
+    "download_failed": "no release site served {file}; try again later",
+    "gui_webkitgtk_missing": (
+        "the window needs WebKitGTK; install it: sudo apt install {packages}"
+    ),
+    "gui_webview2_missing": ("the window needs {runtime}; install it and try again"),
+    "gui_wkwebview_missing": (
+        "the window needs pyobjc; install it: pip install {packages}"
+    ),
+    "ssh_entry_unknown": "{machine} offers no SSH for {account}",
+    "ssh_jump_invalid": "the jump host's {field} is not one it takes",
+    "ssh_jump_name_taken": "another jump host is named {name}",
+    "ssh_jump_unknown": "no jump host is named {name}",
+    "ssh_jump_via_unknown": "no connected hub lists that machine with SSH",
+    "ssh_key_unwritable": "the SSH key for {machine} could not be written: {detail}",
+    "transport_missing": (
+        "this install carries no neutrino_transport; reinstall the client"
+    ),
+    "transport_unavailable": (
+        "the client's transport is not running; quit the client and start it " "again"
+    ),
+    "rdp_nobody_seated": "nobody is at that machine's screen",
+    "rdp_screen_not_allowed": "that machine does not let its screen be shared yet",
+    "unknown_request": "the client does not know this request",
 }
 
 # Codes worded through their params' own detail text when they carry one.
@@ -331,128 +304,121 @@ CLIENT_DETAIL_CODES = (
 
 # The state tokens a row reports.
 CLIENT_STATE_WORDS = {
-    "en": {
-        "installed": "ready",
-        "absent": "not installed",
-        "failed": "failed",
-        "unknown": "waiting for the client",
-        "replaced": "another client took this connection",
-        "on": "on",
-        "joining": "joining",
-        "leaving": "leaving",
-    },
+    "installed": "ready",
+    "absent": "not installed",
+    "failed": "failed",
+    "unknown": "waiting for the client",
+    "replaced": "another client took this connection",
+    "on": "on",
+    "joining": "joining",
+    "leaving": "leaving",
 }
 
 # Where a mount record stands; a failed record is worded by
 # its code.
 CLIENT_MOUNT_STATE_WORDS = {
-    "en": {
-        "queued": "waiting for the client",
-        "mounting": "mounting",
-        "pending": "waiting to mount",
-        "mounted": "mounted",
-        "unmounting": "unmounting",
-        "detached": "not mounted",
-        "failed": "failed",
-    },
+    "queued": "waiting for the client",
+    "mounting": "mounting",
+    "pending": "waiting to mount",
+    "mounted": "mounted",
+    "unmounting": "unmounting",
+    "detached": "not mounted",
+    "failed": "failed",
 }
 
 # Every other line a command prints.
 CLIENT_LINES = {
-    "en": {
-        "not_joined": "this client has joined no hub",
-        "quit_asked": "asked the client to quit",
-        "nothing_changed": "nothing changed",
-        "no_terminal": (
-            "error: no terminal to answer on; run it again with --yes to go "
-            "ahead without asking"
-        ),
-        "exec_command_missing": (
-            "name the command after --, like: nclient terminal exec <machine> -- "
-            "uptime"
-        ),
-        "session_ambiguous": (
-            "several sessions on {machine} start with {prefix}; give more of the id:"
-        ),
-        "joined": "joined {url}; connecting",
-        "link_prompt": "paste the enrollment link: ",
-        "leave_question": "leave {hub}? Its forwards, mounts and viewers end [y/N] ",
-        "left": "left {hub}",
-        "panel_opening": "opening the panel of {hub}",
-        "unknown_name": "no {what} named {name}; there are: {names}",
-        "unknown_name_none": "no {what} named {name}; there are none",
-        "ambiguous_name": "{name} names more than one {what}; say which: {names}",
-        "what_machine": "machine",
-        "what_hub": "hub",
-        "what_app": "app",
-        "what_share": "share",
-        "what_entry": "entry",
-        "what_account": "account",
-        "what_setting": "setting",
-        "opening": "opening {address}",
-        "forwarding": "forwarding {address}",
-        "stopped": "stopped {app}",
-        "port_value_invalid": "give --port as <entry>=<port>, not {value}",
-        "port_missing": "name at least one --port <entry>=<port>",
-        "in_use": "in use",
-        "not_in_use": "not in use",
-        "yes": "yes",
-        "no": "no",
-        "none": "-",
-        "source_module": "module",
-        "source_declared": "declared",
-        "source_manual": "manual",
-        "kind_web": "web",
-        "kind_port": "port",
-        "kind_ssh": "ssh",
-        "kind_file": "file",
-        "unhealthy": "not reachable now",
-        "ask_user": "User name for {share}: ",
-        "ask_password": "Password for {share}: ",  # scan: allow
-        "user_missing": "a declared share needs a user name",
-        "ai_hub": "the hub's",
-        "ai_own": "its own",
-        "ai_switching": "switching the tools",
-        "ai_none": "no hub publishes an AI gateway to this client",
-        "ai_set": "the tools point at {address}",
-        "rdp_open": "viewer open",
-        "rdp_opening": "opening the viewer on {machine}",
-        "rdp_nobody": "nobody at the screen",
-        "on": "on",
-        "off": "off",
-        "ssh_config_absent": "{path} is not written yet",
-        "ssh_jump_via_gone": "its machine is gone",
-        "ssh_jump_saved": "saved {name}",
-        "ssh_jump_removed": "removed {name}",
-        "ssh_jump_unchanged": "name at least one of --name, --host, --port, --via, --account, --key",
-        "ssh_installed": "added Include ~/.ssh/neutrino_config to ~/.ssh/config",
-        "ssh_uninstalled": ("took Include ~/.ssh/neutrino_config out of ~/.ssh/config"),
-        "session_flags_missing": "name --persist on|off, --share on|off, or both",
-        "terminal_none": "{machine} keeps no session",
-        "terminal_session": "SESSION",
-        "terminal_account": "ACCOUNT",
-        "terminal_open_for": "OPEN",
-        "terminal_persistent": "PERSISTENT",
-        "terminal_shared": "SHARED",
-        "terminal_attached": "ATTACHED",
-        "see_help": "see {command} -h",
-        "update_newer": "this client is {current}; {version} is out",
-        "update_on_newest": "this client is {current}, the newest version",
-        "update_question": (
-            "update this client from {current} to {version}? The installer "
-            "closes it and starts the new one [y/N] "
-        ),
-        "update_downloading": "downloading {version}",
-        "update_handed_over": (
-            "the system's installer took {version}; the client starts again "
-            "once it is installed"
-        ),
-        "hub_flags_missing": "name --path <path>=on|off, --auto-connect on|off, or both",
-        "path_value_invalid": "give --path as <path>=on|off, not {value}",
-        "what_path": "path",
-        "hub_saved": "saved the switches of {hub}",
-        "test_exported": "wrote the report to {path}",
-    },
+    "not_joined": "this client has joined no hub",
+    "quit_asked": "asked the client to quit",
+    "nothing_changed": "nothing changed",
+    "no_terminal": (
+        "error: no terminal to answer on; run it again with --yes to go "
+        "ahead without asking"
+    ),
+    "exec_command_missing": (
+        "name the command after --, like: nclient terminal exec <machine> -- " "uptime"
+    ),
+    "session_ambiguous": (
+        "several sessions on {machine} start with {prefix}; give more of the id:"
+    ),
+    "joined": "joined {url}; connecting",
+    "link_prompt": "paste the enrollment link: ",
+    "leave_question": "leave {hub}? Its forwards, mounts and viewers end [y/N] ",
+    "left": "left {hub}",
+    "panel_opening": "opening the panel of {hub}",
+    "unknown_name": "no {what} named {name}; there are: {names}",
+    "unknown_name_none": "no {what} named {name}; there are none",
+    "ambiguous_name": "{name} names more than one {what}; say which: {names}",
+    "what_machine": "machine",
+    "what_hub": "hub",
+    "what_app": "app",
+    "what_share": "share",
+    "what_entry": "entry",
+    "what_account": "account",
+    "what_setting": "setting",
+    "opening": "opening {address}",
+    "forwarding": "forwarding {address}",
+    "stopped": "stopped {app}",
+    "port_value_invalid": "give --port as <entry>=<port>, not {value}",
+    "port_missing": "name at least one --port <entry>=<port>",
+    "in_use": "in use",
+    "not_in_use": "not in use",
+    "yes": "yes",
+    "no": "no",
+    "none": "-",
+    "source_module": "module",
+    "source_declared": "declared",
+    "source_manual": "manual",
+    "kind_web": "web",
+    "kind_port": "port",
+    "kind_ssh": "ssh",
+    "kind_file": "file",
+    "unhealthy": "not reachable now",
+    "ask_user": "User name for {share}: ",
+    "ask_password": "Password for {share}: ",  # scan: allow
+    "user_missing": "a declared share needs a user name",
+    "ai_hub": "the hub's",
+    "ai_own": "its own",
+    "ai_switching": "switching the tools",
+    "ai_none": "no hub publishes an AI gateway to this client",
+    "ai_set": "the tools point at {address}",
+    "rdp_open": "viewer open",
+    "rdp_opening": "opening the viewer on {machine}",
+    "rdp_nobody": "nobody at the screen",
+    "on": "on",
+    "off": "off",
+    "ssh_config_absent": "{path} is not written yet",
+    "ssh_jump_via_gone": "its machine is gone",
+    "ssh_jump_saved": "saved {name}",
+    "ssh_jump_removed": "removed {name}",
+    "ssh_jump_unchanged": "name at least one of --name, --host, --port, --via, --account, --key",
+    "ssh_installed": "added Include ~/.ssh/neutrino_config to ~/.ssh/config",
+    "ssh_uninstalled": ("took Include ~/.ssh/neutrino_config out of ~/.ssh/config"),
+    "session_flags_missing": "name --persist on|off, --share on|off, or both",
+    "terminal_none": "{machine} keeps no session",
+    "terminal_session": "SESSION",
+    "terminal_account": "ACCOUNT",
+    "terminal_open_for": "OPEN",
+    "terminal_persistent": "PERSISTENT",
+    "terminal_shared": "SHARED",
+    "terminal_attached": "ATTACHED",
+    "see_help": "see {command} -h",
+    "update_newer": "this client is {current}; {version} is out",
+    "update_on_newest": "this client is {current}, the newest version",
+    "update_question": (
+        "update this client from {current} to {version}? The installer "
+        "closes it and starts the new one [y/N] "
+    ),
+    "update_downloading": "downloading {version}",
+    "update_handed_over": (
+        "the system's installer took {version}; the client starts again "
+        "once it is installed"
+    ),
+    "hub_flags_missing": "name --path <path>=on|off, --auto-connect on|off, or both",
+    "path_value_invalid": "give --path as <path>=on|off, not {value}",
+    "what_path": "path",
+    "hub_saved": "saved the switches of {hub}",
+    "test_exported": "wrote the report to {path}",
 }
 
 # Whether the commands print to a Windows console, and what they print there
@@ -493,7 +459,7 @@ def word_code(code: str, params: "dict | None" = None) -> str:
         return str(values.get("detail", "")) or word_state("failed")
     if code == "hub_unreachable" and values.get("detail"):
         return str(values["detail"])
-    word = CLIENT_CODE_WORDS["en"].get(code)
+    word = CLIENT_CODE_WORDS.get(code)
     return _fill(word, values) if word else code
 
 
@@ -506,7 +472,7 @@ def word_state(state: str) -> str:
     Returns:
         The words to print.
     """
-    table = CLIENT_STATE_WORDS["en"]
+    table = CLIENT_STATE_WORDS
     return table.get(state, table["unknown"])
 
 
@@ -519,7 +485,7 @@ def word_mount_state(state: str) -> str:
     Returns:
         The words to print.
     """
-    return CLIENT_MOUNT_STATE_WORDS["en"].get(state, "")
+    return CLIENT_MOUNT_STATE_WORDS.get(state, "")
 
 
 def line(key: str, **params) -> str:
@@ -532,7 +498,7 @@ def line(key: str, **params) -> str:
     Returns:
         The filled line; a key no table carries reads as itself.
     """
-    word = CLIENT_LINES["en"].get(key)
+    word = CLIENT_LINES.get(key)
     return _fill(word, params) if word else key
 
 

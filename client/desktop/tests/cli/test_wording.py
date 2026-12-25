@@ -9,6 +9,8 @@ are. A password is asked without echo at a terminal and read from a pipe
 otherwise, never from the command line.
 """
 
+import re
+
 from neutrino_client.cli import help_pages, wording
 from tests.control.test_page import (
     ATTACH_RENDERED_STATES,
@@ -41,22 +43,23 @@ def test_every_table_is_english_alone():
         wording.CLIENT_MOUNT_STATE_WORDS,
         help_pages.CLIENT_HELP,
     ):
-        assert list(tables) == ["en"]
+        for text in tables.values():
+            assert not re.search(r"[\u3000-\u9fff\uac00-\ud7af]", str(text)), text
 
 
 def test_every_code_the_catalogs_word_has_words():
     for code in catalog_keys("code."):
-        assert wording.CLIENT_CODE_WORDS["en"].get(code), code
+        assert wording.CLIENT_CODE_WORDS.get(code), code
 
 
 def test_every_emitted_code_has_words():
     for code in emitted_codes() - DETAIL_FALLBACK_CODES:
-        assert wording.CLIENT_CODE_WORDS["en"].get(code), code
+        assert wording.CLIENT_CODE_WORDS.get(code), code
 
 
 def test_the_new_codes_of_0_6_have_words():
     for code in NEW_CODES:
-        assert wording.CLIENT_CODE_WORDS["en"].get(code), code
+        assert wording.CLIENT_CODE_WORDS.get(code), code
 
 
 def test_the_three_refusals_say_what_the_standard_says():
@@ -80,7 +83,7 @@ def test_the_detail_codes_are_the_pages_own():
 
 def test_every_state_the_catalogs_word_has_words():
     for state in catalog_keys("state."):
-        assert state in wording.CLIENT_STATE_WORDS["en"], state
+        assert state in wording.CLIENT_STATE_WORDS, state
 
 
 def test_every_mount_record_state_has_words():
@@ -93,7 +96,7 @@ def test_a_code_outside_the_table_prints_as_itself():
 
 
 def test_a_state_outside_the_table_reads_as_unknown():
-    assert wording.word_state("x") == wording.CLIENT_STATE_WORDS["en"]["unknown"]
+    assert wording.word_state("x") == wording.CLIENT_STATE_WORDS["unknown"]
 
 
 def test_an_unreachable_hub_prints_its_own_detail():

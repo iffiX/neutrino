@@ -16,7 +16,7 @@ follow the window's pages, with the program itself and ``ssh`` above them:
     nclient settings show | set
     nclient update check | install
 
-Every level prints its help with ``-h``, in the client's language. The
+Every level prints its help with ``-h``, in English. The
 client runs as a person and never as root. The exception is ``nclient
 client-daemon``, the service the package installs, which no person runs;
 ``nclient update-runner``, what an update runs on Linux, runs as the person
@@ -67,7 +67,7 @@ LAUNCH_SERVICES_ARGUMENT_PREFIX = "-psn_"
 
 
 class CliHelpAction(argparse.Action):
-    """``-h``: print one level's help in the client's language, and exit 0."""
+    """``-h``: print one level's help, in English, and exit 0."""
 
     def __init__(self, option_strings, dest, level: str = "", **kwargs):
         """
@@ -109,7 +109,7 @@ class CliArgumentParser(argparse.ArgumentParser):
         self.add_argument("-h", "--help", action=CliHelpAction, level=level)
 
     def print_help(self, file=None):
-        """Print this level's help in the client's language.
+        """Print this level's help, in English.
 
         Args:
             file: Where to print; None is stdout.

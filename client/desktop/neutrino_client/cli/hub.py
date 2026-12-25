@@ -344,7 +344,7 @@ def main_test(hub: str, *, traffic_mb: int = 0, export: str = "") -> int:
 
 
 def state_line(hub: dict) -> str:
-    """One hub's state line, in the window's words and the client's language.
+    """One hub's state line, in the window's English words.
 
     Args:
         hub: The hub's row of the state payload.
