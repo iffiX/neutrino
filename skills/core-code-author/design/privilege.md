@@ -333,6 +333,17 @@ them, is refused. The NetBird and EasyTier commands run as root inside the
 daemon, so the person's own `netbird` or `easytier-cli` never drives the
 client's daemon.
 
+easytier-core runs with no secret on its command line, which every local
+account reads in the process list. A manual network's secret is in its file
+under the daemon's state directory, and a console's address, its token in
+the path, reaches the core in the environment variable `ET_CONFIG_SERVER`
+alone, which EasyTier 2.6.4 takes in place of `--config-server` and its
+configuration file does not take at all. A process's environment is read by
+its own account and root alone, on Linux through `/proc/<pid>/environ` at
+0400, and on macOS and Windows likewise. The daemon drops every other `ET_`
+variable it inherited, and no log line or state field carries the address,
+the daemon's `status` giving a digest of it.
+
 The client's NetBird daemon is reached by root alone where the system
 allows it: on Linux and macOS its socket sits in a 0700 directory of
 root's, and NetBird's own setup key reaches `netbird up` through a file

@@ -196,11 +196,10 @@ def test_what_was_joined_comes_back_at_start_with_no_client(tmp_path, cores):
     daemon_cli.stop_daemon(parts, discard)
 
     assert len(cores) == 2
-    assert cores[1].argv[-3:] == [
-        "--config-server",
-        "tcp://et-web.console.easytier.net:22020/etk_a",
-        "--secure-mode=true",
-    ]
+    assert cores[1].argv[-1] == "--secure-mode=true"
+    assert cores[1].env["ET_CONFIG_SERVER"] == (
+        "tcp://et-web.console.easytier.net:22020/etk_a"
+    )
 
 
 def test_a_client_whose_program_is_not_the_installed_one_is_answered_nothing(

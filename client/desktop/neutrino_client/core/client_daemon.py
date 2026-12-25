@@ -105,8 +105,11 @@ VERB_TAILSCALE_ROUTES = "tailscale_routes"
 # The verbs answered to anyone. Every other verb is the holder's alone.
 VERBS_OPEN = (VERB_HOLD, VERB_HOLDER, VERB_STATUS)
 # The core's own environment variables; every one the daemon inherited is
-# dropped, so only its arguments configure the core.
+# dropped, so only what the daemon sets configures the core.
 CORE_ENV_PREFIX = "ET_"
+# The one the daemon sets: a console's address, its token in the path, which
+# an argument would show to every account in the process list.
+CORE_ENV_CONFIG_SERVER = "ET_CONFIG_SERVER"
 # What the core prints: warnings and worse.
 CORE_LOG_LEVEL = "warn"
 # The most a network's secret may be.
@@ -328,9 +331,10 @@ class ClientDaemon:
         """The core's argument vector and environment for what is configured.
 
         Returns:
-            ``(argv, env)``; None when nothing is configured or this install
-            carries no core, since a core with neither a network nor a
-            console runs a default network of its own.
+            ``(argv, env)``, a console's address in ``ET_CONFIG_SERVER``
+            and in no argument; None when nothing is configured or this
+            install carries no core, since a core with neither a network
+            nor a console runs a default network of its own.
         """
         networks = self.networks()
         console = self.console()
@@ -345,15 +349,15 @@ class ClientDaemon:
         ]
         if networks:
             argv += ["--config-dir", self._networks_dir]
-        if console is not None:
-            argv += ["--config-server", console["config_server"]]
-            if console["is_secure_mode"]:
-                argv.append("--secure-mode=true")
         env = {
             key: value
             for key, value in os.environ.items()
             if not key.upper().startswith(CORE_ENV_PREFIX)
         }
+        if console is not None:
+            env[CORE_ENV_CONFIG_SERVER] = console["config_server"]
+            if console["is_secure_mode"]:
+                argv.append("--secure-mode=true")
         return argv, env
 
     def status(self) -> dict:
