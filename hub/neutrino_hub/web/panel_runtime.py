@@ -305,8 +305,6 @@ class PanelRuntime:
         # The scope each client's socket arrived from, settled at its hello;
         # its list and its gateway URL are resolved for it.
         self.client_scope: dict[str, HostScope] = {}
-        # The way each client's socket reached the hub, settled at its hello.
-        self.client_reached: dict[str, str] = {}
         # Where each device is, keyed by id: the address its socket leaves
         # by, or the peer address when the report names none, refreshed
         # every report.
@@ -1425,7 +1423,6 @@ class PanelRuntime:
             client_id: The client.
         """
         self.client_scope.pop(client_id, None)
-        self.client_reached.pop(client_id, None)
         self.client_sessions.refuse_from_thread(client_id, CHANNEL_CODE_BINDING_UNKNOWN)
 
     def publish_node_readings(self, readings: dict) -> None:

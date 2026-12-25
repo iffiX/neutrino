@@ -155,6 +155,7 @@ def client_state(runtime, client_id: str) -> dict:
         ]
         is_panel_allowed = is_permitted(permission, CLIENT_PERMISSION_PANEL)
     urls = channel_urls(runtime)
+    session = runtime.client_sessions.get(client_id)
     servers = {
         "ssh_relay_url": relay_url(),
         "frps_url": frp_url(FRP_SERVER),
@@ -171,42 +172,37 @@ def client_state(runtime, client_id: str) -> dict:
         "overlays": overlays,
         "terminals": terminals,
         "is_panel_allowed": is_panel_allowed,
-        "reached_through": runtime.client_reached.get(client_id, ""),
+        "reached_through": session.reached_through if session is not None else "",
     }
     serialized = json.dumps(body, sort_keys=True).encode("utf-8")
     return {"hash": hashlib.sha256(serialized).hexdigest()[:16], **body}
 
 
-def note_client_scope(
-    runtime,
-    client_id: str,
-    *,
-    peer_host: str,
-    reached_host: str,
-    listener_port: int = 0,
-) -> HostScope:
-    """Settle and keep the scope a client's socket arrived from, and the
-    way it reached the hub.
+def note_client_scope(runtime, session, *, listener_port: int = 0) -> HostScope:
+    """Settle the scope a client's session arrived from, and the way it
+    reached the hub, and keep both while the session is its client's
+    attached one.
 
     Args:
         runtime: The shared runtime.
-        client_id: The client.
-        peer_host: Where its socket comes from.
-        reached_host: The address it connected to.
+        session: The client's admitted session.
         listener_port: The hub's port the socket arrived on; 0 when unknown.
 
     Returns:
         The scope.
     """
-    scope = _client_scope(runtime, peer_host, reached_host)
-    runtime.client_scope[client_id] = scope
+    peer_host = session.address
+    scope = _client_scope(runtime, peer_host, getattr(session, "local_address", ""))
     is_ipv6 = ":" in unmapped(peer_host)
-    runtime.client_reached[client_id] = reached_through(
+    reached = reached_through(
         peer_host,
         runtime.overlay_networks(is_ipv6=is_ipv6),
         runtime.interface_networks(is_ipv6=is_ipv6),
         listener_port=listener_port,
     )
+    if runtime.client_sessions.get(session.key) is session:
+        runtime.client_scope[session.key] = scope
+        session.reached_through = reached
     return scope
 
 

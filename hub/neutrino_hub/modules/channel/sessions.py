@@ -47,6 +47,8 @@ class ChannelSession:
         software: The package and version the hello named.
         address: Where its connection comes from.
         listener: The listener it arrived on, ``main`` or a frp vendor's.
+        reached_through: The way a client's session reached the hub, settled
+            at its hello; empty for an agent.
         report: The most recent report, whole.
         reported_at: When that report arrived, as an ISO stamp; empty
             before the first one.
@@ -91,6 +93,7 @@ class ChannelSession:
         self.software = software
         self.address = address
         self.listener = listener
+        self.reached_through = ""
         self.report: dict = {}
         self.reported_at = ""
         self.reported_modules: set = set()

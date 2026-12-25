@@ -473,16 +473,18 @@ class ChannelControlHandler:
         if hello.is_probe:
             await session.send_json(await asyncio.to_thread(welcome_frame))
             return
+        welcome = await asyncio.to_thread(welcome_frame)
+        try:
+            await session.send_json(welcome)
+        except AgentOfflineError:
+            return
         runtime.client_sessions.attach(session)
         await asyncio.to_thread(
             channel_state.note_client_scope,
             runtime,
-            client.id,
-            peer_host=session.address,
-            reached_host=getattr(session, "local_address", ""),
+            session,
             listener_port=TRANSPORT_LOOPBACK_PORTS.get(session.listener, 0),
         )
-        await session.send_json(await asyncio.to_thread(welcome_frame))
         await asyncio.to_thread(
             ClientRegistry().record_seen,
             client.id,

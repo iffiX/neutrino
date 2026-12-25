@@ -123,13 +123,17 @@ class FakeCloudflareStatus:
 
 
 class FakeSession:
-    def __init__(self, address: str):
+    def __init__(self, address: str, reached_through: str = ""):
         self.address = address
+        self.reached_through = reached_through
 
 
 class FakeSessions:
-    def __init__(self, addresses: list):
-        self._sessions = [FakeSession(address) for address in addresses]
+    def __init__(self, addresses: list, ways: "list | None" = None):
+        ways = ways or [""] * len(addresses)
+        self._sessions = [
+            FakeSession(address, way) for address, way in zip(addresses, ways)
+        ]
 
     def sessions(self) -> list:
         return list(self._sessions)
@@ -151,7 +155,6 @@ class FakeRuntime:
         self.relay_monitor = FakeRelayMonitor()
         self.frp_monitors = {way: FakeFrpMonitor() for way in FRP_WAYS}
         self.cloudflare_status = FakeCloudflareStatus()
-        self.client_reached: dict = {}
         self.ddns_updater = FakeDdnsUpdater()
 
     def network(self) -> RouterNetworkConfig:
@@ -281,16 +284,9 @@ def test_a_connected_relay_is_active_and_counts_the_clients_through_it(box):
     write_relay(OverlayRelayConfig(is_enabled=True, host="vps", account="r"))
     runtime.relay_monitor.state = "connected"
     runtime.client_sessions = FakeSessions(
-        ["127.0.0.1", "127.0.0.1", "192.168.100.20", "::1", "127.0.0.1"]
+        ["127.0.0.1", "127.0.0.1", "192.168.100.20", "::1", "127.0.0.1"],
+        ["ssh_relay", "ssh_relay", "lan", "ssh_relay", "sakurafrp"],
     )
-    runtime.client_reached = {
-        "client-0": "ssh_relay",
-        "client-1": "ssh_relay",
-        "client-2": "lan",
-        "client-3": "ssh_relay",
-        "client-4": "sakurafrp",
-        "client-gone": "ssh_relay",
-    }
 
     relay = kinds_of(client.get("/api/hub/overlay").json())[OVERLAY_RELAY]
 
@@ -319,12 +315,9 @@ def test_a_connected_frp_vendor_is_active_and_counts_its_own_clients(box):
     client, runtime = box
     write_frp(FrpConfig(vendor=FRP_OPENFRP, is_enabled=True))
     runtime.frp_monitors[FRP_OPENFRP].state = "connected"
-    runtime.client_sessions = FakeSessions(["127.0.0.1", "127.0.0.1", "127.0.0.1"])
-    runtime.client_reached = {
-        "client-0": "openfrp",
-        "client-1": "sakurafrp",
-        "client-2": "openfrp",
-    }
+    runtime.client_sessions = FakeSessions(
+        ["127.0.0.1", "127.0.0.1", "127.0.0.1"], ["openfrp", "sakurafrp", "openfrp"]
+    )
 
     kinds = kinds_of(client.get("/api/hub/overlay").json())
 
@@ -392,7 +385,9 @@ def test_turning_cloudflare_on_without_cloudflared_is_refused(box, monkeypatch):
 def test_turning_cloudflare_on_writes_its_file_and_counts_its_clients(box, monkeypatch):
     client, runtime = box
     monkeypatch.setattr(overlay_router, "is_cloudflared_present", lambda: True)
-    runtime.client_reached = {"client-0": "cloudflare", "client-1": "lan"}
+    runtime.client_sessions = FakeSessions(
+        ["127.0.0.1", "192.168.100.20"], ["cloudflare", "lan"]
+    )
     runtime.cloudflare_status.state = "connected"
 
     payload = client.post(
@@ -788,7 +783,7 @@ def test_the_refused_routes_are_named_on_the_page(box):
 
 def test_direct_is_off_until_turned_on_and_counts_no_client(box):
     client, runtime = box
-    runtime.client_reached = {"client-0": "direct"}
+    runtime.client_sessions = FakeSessions(["203.0.113.5"], ["direct"])
 
     direct = kinds_of(client.get("/api/hub/overlay").json())[OVERLAY_DIRECT]
 
@@ -837,7 +832,9 @@ def test_an_updated_ddns_is_active_and_counts_the_clients_from_outside(box):
     client, runtime = box
     write_ddns(DdnsConfig(is_enabled=True))
     runtime.ddns_updater.state = "updated"
-    runtime.client_reached = {"client-0": "direct", "client-1": "lan"}
+    runtime.client_sessions = FakeSessions(
+        ["203.0.113.5", "192.168.100.20"], ["direct", "lan"]
+    )
 
     kinds = kinds_of(client.get("/api/hub/overlay").json())
 
@@ -856,11 +853,9 @@ def test_an_upgraded_hub_lists_ddns_with_a_domain_stored(box):
 def test_direct_counts_the_online_clients_that_came_from_outside(box):
     client, runtime = box
     write_direct(OverlayDirectConfig(is_enabled=True))
-    runtime.client_reached = {
-        "client-0": "direct",
-        "client-1": "lan",
-        "gone": "direct",
-    }
+    runtime.client_sessions = FakeSessions(
+        ["203.0.113.5", "192.168.100.20"], ["direct", "lan"]
+    )
 
     direct = kinds_of(client.get("/api/hub/overlay").json())[OVERLAY_DIRECT]
 

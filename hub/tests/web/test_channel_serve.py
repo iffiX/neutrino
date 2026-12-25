@@ -2,7 +2,8 @@
 it waited with, and a machine that has a row lands back on it with the link's
 name and permission while the waiting row goes. A package stream: how it ends
 when the file or the agent goes. A client's report that lands after its
-session ended: nothing raised and nothing else hidden. An agent's module
+session ended: nothing raised and nothing else hidden. A client's second
+hello whose welcome fails: the first session stays with its way in. An agent's module
 taken over at the first report on the session that carries its row, and
 never at a later one."""
 
@@ -12,6 +13,12 @@ from types import SimpleNamespace
 import pytest
 
 from neutrino_hub.exceptions import AgentOfflineError
+from neutrino_hub.modules.channel.constants import (
+    CHANNEL_ROLE_AGENT,
+    CHANNEL_ROLE_CLIENT,
+    PROTOCOL,
+)
+from neutrino_hub.modules.channel.sessions import ChannelSessionRegistry
 from neutrino_hub.modules.clients.permissions import ClientPermission
 from neutrino_hub.modules.clients.registry import ClientRegistry
 from neutrino_hub.modules.channel.sessions import ChannelSession
@@ -21,6 +28,7 @@ from neutrino_hub.modules.services.device_shares import DeviceShareRegistry
 from neutrino_hub.web import channel_serve
 from neutrino_hub.web.channel_serve import join_client, serve_package_stream
 from neutrino_hub.web.models import ChannelJoin
+from neutrino_hub.web.web_share_access import WebShareGuestSessions
 from tests.conftest import (
     StubDesiredStates,
     StubHubForwards,
@@ -292,6 +300,83 @@ def test_a_client_s_report_keeps_a_failure_that_is_not_its_session_s_end(
         asyncio.run(
             channel_serve._ClientFrames(Runtime(), session, client).take_report({})
         )
+
+
+class WelcomeChannel:
+    """The local channel, a welcome on a session it lost raising."""
+
+    def __init__(self, lost: set):
+        self.lost = lost
+        self.welcomed: list = []
+
+    async def send_frame(self, session, frame, *, is_last=False):
+        if session in self.lost:
+            raise AgentOfflineError(session)
+        self.welcomed.append(session)
+
+
+class HelloRuntime(Runtime):
+    """The runtime as a client's hello reaches it."""
+
+    def __init__(self, channel):
+        super().__init__()
+        self.channel = channel
+        self.agent_sessions = ChannelSessionRegistry(CHANNEL_ROLE_AGENT)
+        self.client_sessions = ChannelSessionRegistry(CHANNEL_ROLE_CLIENT)
+        self.client_scope: dict = {}
+        self.web_share_guests = WebShareGuestSessions()
+
+    def overlay_networks(self, *, is_ipv6=False):
+        return {"easytier": ["10.126.0.1/24"]}
+
+    def interface_networks(self, *, is_ipv6=False):
+        return ["192.168.100.1/24"]
+
+    def host_scopes(self):
+        return []
+
+
+def test_a_second_hello_whose_welcome_fails_leaves_the_first_sessions_way_in(
+    config, monkeypatch
+):
+    monkeypatch.setattr(channel_serve, "welcome_frame", lambda: {"type": "welcome"})
+    client_id = ClientRegistry().create("laptop")
+    channel = WelcomeChannel(lost={"s-easytier"})
+    runtime = HelloRuntime(channel)
+    handler = channel_serve.ChannelControlHandler(runtime)
+    hello = {
+        "type": "hello",
+        "protocol": PROTOCOL,
+        "role": "client",
+        "id": client_id,
+        "name": "laptop",
+        "software": "neutrino_client/0.7.7",
+    }
+
+    async def two_hellos():
+        for session_id, address in (
+            ("s-lan", "192.168.100.20"),
+            ("s-easytier", "10.126.0.5"),
+        ):
+            await handler.take_event(
+                "session_open",
+                {
+                    "session": session_id,
+                    "binding_id": client_id,
+                    "role": "client",
+                    "address": address,
+                    "listener": "main",
+                },
+            )
+            await handler.take_frame(session_id, hello)
+        await handler.take_event("session_end", {"session": "s-easytier"})
+
+    asyncio.run(two_hellos())
+
+    session = runtime.client_sessions.get(client_id)
+    assert channel.welcomed == ["s-lan"]
+    assert session.session_id == "s-lan" and not session.is_closed
+    assert session.reached_through == "lan"
 
 
 class AgentRuntime:

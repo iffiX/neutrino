@@ -1308,7 +1308,10 @@ being turned off is pushed before that engine stops.
 `is_panel_allowed` is true while the client is switched on and its
 permission allows `panel`. `reached_through` is settled at `hello` from the
 connection's peer address and listener ("The address a caller is given") and names the word
-the client's Hubs row shows. Both are in the state's hash, so a client that
+the client's Hubs row shows. The hub keeps it on the session and sends the
+word of the client's attached session: a session becomes attached once its
+`welcome` is written, and a session replaced before its word is settled keeps
+none. Both are in the state's hash, so a client that
 reconnects another way is pushed its state.
 
 `terminals` lists every managed machine the client's `terminal` kind
