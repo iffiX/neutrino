@@ -44,6 +44,16 @@ def test_list_prints_an_account_with_no_number_and_its_key_file(running, capsys)
     )
 
 
+def test_list_quotes_a_key_file_path_holding_a_space(running, capsys):
+    running.state["home"] = "/home/alice smith"
+
+    assert ssh.main_list() == 0
+    assert capsys.readouterr().out.strip() == (
+        'lab-gpu  iffi 127.0.0.1:27001 "/home/alice smith/.ssh/neutrino/lab-gpu_iffi"'
+        '  lab 127.0.0.1:27002 "/home/alice smith/.ssh/neutrino/lab-gpu_lab"'
+    )
+
+
 def test_two_hubs_holding_one_machine_slug_name_each_by_its_hub(running):
     running.state["apps"].append(
         {

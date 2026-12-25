@@ -70,7 +70,7 @@ def main_list(*, hub: str = "") -> int:
         accounts = "  ".join(
             _account_address(account, entry)
             + " "
-            + key_path(home, row["host"], account)
+            + _quoted(key_path(home, row["host"], account))
             for account, entry in zip(row["accounts"], row["entries"])
         )
         wording.say(f"{row['host']:<{width}}  {accounts}")
@@ -365,6 +365,11 @@ def _account_address(account: str, entry: dict) -> str:
     if isinstance(port, bool) or not isinstance(port, int) or port <= 0:
         return account
     return f"{account} {FORWARD_BIND_HOST}:{port}"
+
+
+def _quoted(path: str) -> str:
+    """A path as ``list`` prints it: in double quotes when it holds a space."""
+    return f'"{path}"' if " " in path else path
 
 
 def _relay(stdin, stdout, up, down) -> None:
