@@ -7,7 +7,7 @@ import org.junit.Test
 class MainActivityTest {
     @Test
     fun aViewIntentOfAJoinLinkCarriesTheLink() {
-        val link = "neutrino://enroll/eJyrVkpKLEpRslJQqgUAEo0DXQ"
+        val link = "neutrino://enroll/abc"
         assertEquals(link, joinLinkOf("android.intent.action.VIEW", link))
     }
 
