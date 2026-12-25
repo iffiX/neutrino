@@ -3,8 +3,8 @@ package io.github.iffix.neutrino.settings
 import io.github.iffix.neutrino.CLIENT_DEFAULT_LANGUAGE
 import io.github.iffix.neutrino.CLIENT_DEFAULT_THEME
 import io.github.iffix.neutrino.CLIENT_LANGUAGES
-import io.github.iffix.neutrino.CLIENT_TRADITIONAL_CHINESE_PARTS
 import io.github.iffix.neutrino.CLIENT_THEMES
+import io.github.iffix.neutrino.CLIENT_TRADITIONAL_CHINESE_PARTS
 
 /**
  * What a person chose on the settings screen.
