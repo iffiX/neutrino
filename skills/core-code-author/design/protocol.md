@@ -765,7 +765,8 @@ The function answers the `service` frame, `connect`, `shell` and `exec`, and
 composes the client's `services`, `apps`, `terminals`, `overlays` and
 `is_panel_allowed`. The device providing an entry is the device that hosts
 it; the hub's own modules belong to the hub's own device when it has one; a
-declared app belongs to the device at its address, and one at no device's
+declared app belongs to the device at its address, every address of the
+hub box counting as the hub's own device, and one at no device's
 address passes only a kind with no list, or its own row.
 
 | Rule | Reason |

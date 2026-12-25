@@ -454,7 +454,8 @@ def device_owners(runtime) -> tuple:
     Returns:
         ``(hub_device_id, device_ids_by_address)``: the stored device this
         machine is, empty when none is; and every stored device's id by the
-        address it is reached at.
+        address it is reached at, the hub's own device at every address of
+        the box.
     """
     own_machine = machine_id()
     stored = DeviceRegistry().all_stored()
@@ -472,6 +473,9 @@ def device_owners(runtime) -> tuple:
         for device_id, address in runtime.device_address.items()
         if address and device_id in stored_ids
     }
+    if hub_device_id:
+        for address in runtime.published_services.hub_addresses():
+            device_ids_by_address.setdefault(address, hub_device_id)
     return hub_device_id, device_ids_by_address
 
 

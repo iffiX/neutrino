@@ -30,6 +30,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_AYAKALEAF_MODULE,
     DEVICE_COMFYUI_MODULE,
     DEVICE_HERMES_WEBUI_MODULE,
+    DEVICE_HUB_ADDRESS,
     DEVICE_MODULE_NAMES,
     DEVICE_OLLAMA_MODULE,
     DEVICE_SAMBA_MODULE,
@@ -312,14 +313,28 @@ class PublishedServiceCache:
             ),
             machine_slugs=machine_slugs(names),
             hub_slug=self._hub_slug(),
-            device_ids_by_address={
-                address: device_id
-                for device_id, address in self._device_addresses.items()
-                if address and device_id in names
-            },
+            device_ids_by_address=self._device_ids_by_address(names),
             device_names=names,
         )
         return collector.render(), collector.apps()
+
+    def hub_addresses(self) -> set:
+        """Every host that means the hub box itself, as of the last compose."""
+        return set(self._hub_addresses)
+
+    def _device_ids_by_address(self, names: dict) -> dict:
+        """Each stored device's id by the address it is reached at, the hub
+        box's own device at every address of the box."""
+        found = {
+            address: device_id
+            for device_id, address in self._device_addresses.items()
+            if address and device_id in names
+        }
+        hub_device_id = found.get(DEVICE_HUB_ADDRESS, "")
+        if hub_device_id:
+            for address in self._hub_addresses:
+                found.setdefault(address, hub_device_id)
+        return found
 
     def _refresh_if_stale(self) -> None:
         if (

@@ -69,6 +69,9 @@ class StubPublishedServices:
         self.entries = [ENTRY]
         self.scopes: list = []
 
+    def hub_addresses(self):
+        return {"192.168.100.1"}
+
     def entries_for(self, scope):
         self.scopes.append(scope)
         return resolve_entries(

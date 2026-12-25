@@ -1,7 +1,8 @@
 """The rows the fine mode lists under each kind: an app under each kind of
 its entries in the Services page's order, a machine's SSH server, a Home
 share each, a folder share once for all its accounts, a desktop and a
-managed machine, each with the machine that provides it."""
+managed machine, each with the machine that provides it; a declared
+service at an address of the hub box on the hub's own machine."""
 
 import pytest
 
@@ -25,6 +26,10 @@ class PublishedServices:
     def __init__(self, entries, apps):
         self.listed = entries
         self.listed_apps = apps
+        self.hub_hosts: set = set()
+
+    def hub_addresses(self):
+        return set(self.hub_hosts)
 
     def entries(self):
         return list(self.listed), "f"
@@ -121,4 +126,45 @@ def test_a_managed_machine_is_a_terminal_row(config):
             "device_id": device.id,
             "device_name": "lab",
         }
+    ]
+
+
+def test_a_declared_service_at_an_address_of_the_hub_box_names_the_hubs_machine(
+    config, monkeypatch
+):
+    monkeypatch.setattr(
+        "neutrino_hub.modules.clients.services.machine_id", lambda: "hub-m"
+    )
+    hub = DeviceRegistry().create("hub-box", machine_id="hub-m")
+    apps = [
+        {"id": "notes", "title": "Notes", "source": "declared"},
+        {"id": "nas", "title": "NAS", "source": "declared"},
+    ]
+    entries = [
+        entry(
+            "notes_web_8080",
+            "web",
+            app_id="notes",
+            device_id="",
+            source="declared",
+            url="http://192.168.122.197:8080/",
+        ),
+        entry(
+            "nas_web_80",
+            "web",
+            app_id="nas",
+            device_id="",
+            source="declared",
+            url="http://192.168.122.50/",
+        ),
+    ]
+    runtime = Runtime(entries, apps)
+    runtime.device_address = {hub.id: "127.0.0.1"}
+    runtime.published_services.hub_hosts = {"127.0.0.1", "192.168.122.197"}
+
+    rows = permission_rows(runtime)["web"]
+
+    assert [(row["title"], row["device_name"]) for row in rows] == [
+        ("NAS", ""),
+        ("Notes", "hub-box"),
     ]
