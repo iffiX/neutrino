@@ -33,11 +33,10 @@ One request is one JSON object with a ``verb``:
 EasyTier's memberships live in one root-owned directory: a manual network
 is one file under ``networks/``, which the core reads through
 ``--config-dir``; the console is ``console.json``, whose address the core
-takes as ``--config-server``, with ``--secure-mode=true`` when it is set.
-The core's environment carries none of its own ``ET_`` variables, so only
-its arguments configure it. The directory is the whole state: a start reads
-it back and runs the core to match, and a request changes it and restarts
-the core.
+takes from ``ET_CONFIG_SERVER``, with ``--secure-mode=true`` when it is set.
+The core's environment carries no other ``ET_`` variable. The directory is
+the whole state: a start reads it back and runs the core to match, and a
+request changes it and restarts the core.
 
 A request that changes a network is answered with the status,
 ``{"networks", "console", "is_running", "is_netbird_on"}``, ``console``
