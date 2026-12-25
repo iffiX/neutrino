@@ -434,7 +434,7 @@
   "ui.test.stage.upload": "测上行",
   "ui.test.stage.waiting": "等待",
   "ui.test.start": "开始测试",
-  "ui.test.steps": "每条通路：握手、空闲时 200 次往返、下行 10 秒、上行 10 秒、满载时的往返",
+  "ui.test.steps": "每条通路：握手、空闲时 200 次往返、下行最多 10 秒、上行最多 10 秒、满载时的往返",
   "ui.test.title": "性能测试",
   "ui.test.traffic": "每条约 {mb} MB",
   "ui.test.uploading": "上行满载",
