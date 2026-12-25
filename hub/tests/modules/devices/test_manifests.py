@@ -2129,7 +2129,7 @@ CC_SWITCH_KEYS = {
 
 
 # The version the stand-in stamp names.
-CC_SWITCH_BUILT_VERSION = "4.0.51-1a2b3c4d"
+CC_SWITCH_BUILT_VERSION = "4.0.61-1a2b3c4d"
 
 
 def cc_switch_stamp(pins, *, left_out=()) -> dict:

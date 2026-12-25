@@ -76,7 +76,7 @@ def test_the_collection_takes_every_job_s_files_but_checks_and_go_programs(
         "check_client_windows_x64_install": ["check.log"],
         "go_linux-amd64": ["neutrino_transport"],
         "cc_switch_headless_linux-amd64": [
-            "cc-switch-headless-v4.0.51-1a2b3c4d-linux-amd64.tar.gz"
+            "cc-switch-headless-v4.0.61-1a2b3c4d-linux-amd64.tar.gz"
         ],
     }
     for artifact, names in artifacts.items():
@@ -95,7 +95,7 @@ def test_the_collection_takes_every_job_s_files_but_checks_and_go_programs(
 
     assert finished.returncode == 0, finished.stderr
     assert sorted(path.name for path in (tmp_path / "collected").iterdir()) == [
-        "cc-switch-headless-v4.0.51-1a2b3c4d-linux-amd64.tar.gz",
+        "cc-switch-headless-v4.0.61-1a2b3c4d-linux-amd64.tar.gz",
         "install-cn.sh",
         "install.sh",
         "neutrino-9.9.9-cn-source.tar.xz",

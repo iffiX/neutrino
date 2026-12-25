@@ -164,6 +164,12 @@ To pin a tag:
 1. Write the tag's version, commit and archive sha256 into
    `PACKAGING_CC_SWITCH_*`, and the version above `licenses/cc_switch.txt`.
    `build_sources.py` takes the tag's archive from the same pin.
+1. When the build stops at fewer device directory sites, read where the tag
+   builds `~/.cc-switch` now. If every use still reaches one of the sites
+   the build changes, write the new count into `HEADLESS_DEVICE_DIR_SITES`
+   in the build script. 4.0.61 builds it in one function of `config.rs`
+   that the settings, the backups and the live store call, so 10 sites
+   became 7.
 
 The next release builds the binary from the new pin. A change to
 `third_party/cc_switch_headless/` or to the build script changes the recipe, and so the

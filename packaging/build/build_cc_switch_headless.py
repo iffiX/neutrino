@@ -115,7 +115,7 @@ HEADLESS_DIST_NAME = Path(PACKAGING_CC_SWITCH_DIR).name
 HEADLESS_VERSION_VARIABLE = "CC_SWITCH_HEADLESS_VERSION"
 # How many device directory sites the desktop has at least; fewer means an
 # upstream tag moved them.
-HEADLESS_DEVICE_DIR_SITES = 9
+HEADLESS_DEVICE_DIR_SITES = 7
 # The device directory, as every one of those sites names it.
 HEADLESS_DEVICE_DIR_PATTERN = re.compile(
     r'(?:crate::config::)?get_home_dir\(\)\s*\.join\("\.cc-switch"\)'

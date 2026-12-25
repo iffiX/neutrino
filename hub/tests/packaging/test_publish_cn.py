@@ -31,7 +31,7 @@ UPLOADS = "https://uploads.cnb.invalid"
 
 
 # Stand-ins for the five cc-switch-headless archives the release built.
-CC_SWITCH_VERSION = "4.0.51-1a2b3c4d"
+CC_SWITCH_VERSION = "4.0.61-1a2b3c4d"
 CC_SWITCH_FILES = {
     f"cc-switch-headless-v{CC_SWITCH_VERSION}-{asset}": asset.encode()
     for asset in (
