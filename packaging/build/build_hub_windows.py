@@ -86,6 +86,10 @@ AGENT_FAMILY = "msi"
 # changing it makes an upgrade install beside the old one instead of over it.
 UPGRADE_CODE = "5B0C1E7A-3D2F-4E8B-9A61-2C7D4F0E8B53"
 
+# The earlier version is removed inside this install's own transaction, so
+# an install that fails puts the earlier hub back.
+UPGRADE_SCHEDULE = "afterInstallInitialize"
+
 # The data folder's whole security descriptor: SYSTEM and the administrators,
 # inherited by everything under it, and nothing inherited from ProgramData,
 # whose own grants let every account read. The agent's data folder has the
@@ -407,6 +411,7 @@ def wix_source(staged: dict, version: str, publisher: str) -> str:
         version=version,
         upgrade_code=UPGRADE_CODE,
         body=body,
+        upgrade_schedule=UPGRADE_SCHEDULE,
     )
 
 

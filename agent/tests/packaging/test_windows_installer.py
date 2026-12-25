@@ -143,9 +143,9 @@ def test_an_upgrade_runs_upstreams_uninstall_once_the_earlier_version_is_gone(
     document,
 ):
     """Upstream's install is uninstalled the way its own uninstall entry
-    does it, as the system, after InstallInitialize: no action of this
-    package's runs before the earlier version's removal, which stays at
-    WiX's default place before the transaction."""
+    does it, as the system, after the earlier version's removal, which runs
+    inside the install's transaction so a failed upgrade puts the earlier
+    agent back."""
     _source, root = document
 
     action = by_id(root, WXS + "CustomAction", "RemoveOldRustDesk")
@@ -162,13 +162,11 @@ def test_an_upgrade_runs_upstreams_uninstall_once_the_earlier_version_is_gone(
         for node in root.iter(WXS + "Custom")
         if node.get("Action") == "RemoveOldRustDesk"
     ]
-    assert scheduled.get("After") == "InstallInitialize"
+    assert scheduled.get("After") == "RemoveExistingProducts"
     assert scheduled.get("Before") is None
     assert scheduled.get("Condition") == "OLDRUSTDESKINSTALLER AND NOT REMOVE"
-    for node in root.iter(WXS + "Custom"):
-        assert "RemoveExistingProducts" not in (node.get("Before"), node.get("After"))
     upgrade = root.find(f"{WXS}Package/{WXS}MajorUpgrade")
-    assert upgrade.get("Schedule") is None
+    assert upgrade.get("Schedule") == "afterInstallInitialize"
 
 
 def test_a_removal_runs_the_agent_to_take_away_what_its_modules_added(document):

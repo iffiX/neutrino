@@ -96,6 +96,10 @@ OLD_RUSTDESK_PROPERTY = "OLDRUSTDESKINSTALLER"
 # changing it makes an upgrade install beside the old one instead of over it.
 UPGRADE_CODE = "9F4E4A1C-9C0B-4C0E-9E2E-6C5A2C7C1E33"
 
+# The earlier version is removed inside this install's own transaction, so
+# an install that fails puts the earlier agent back.
+UPGRADE_SCHEDULE = "afterInstallInitialize"
+
 # The data folder's whole security descriptor: SYSTEM and the administrators,
 # inherited by everything under it, and nothing inherited from ProgramData,
 # whose own grants let every account read.
@@ -195,7 +199,7 @@ WIX_BODY = r"""
               Before="CreateFolders"
               Condition="@SECURE_DATA@" />
       <Custom Action="RemoveOldRustDesk"
-              After="InstallInitialize"
+              After="RemoveExistingProducts"
               Condition="@OLD_RUSTDESK@" />
       <Custom Action="UninstallAdded"
               Before="RemoveFiles"
@@ -383,6 +387,7 @@ def wix_source(staged: dict, version: str, publisher: str) -> str:
         version=version,
         upgrade_code=UPGRADE_CODE,
         body=body,
+        upgrade_schedule=UPGRADE_SCHEDULE,
     )
 
 
