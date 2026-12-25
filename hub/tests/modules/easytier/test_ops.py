@@ -381,6 +381,7 @@ def applier_box(monkeypatch, tmp_path):
     monkeypatch.setattr(ops, "SYSTEM_SYSTEMD_DIR", tmp_path / "systemd")
     monkeypatch.setattr(ops, "EASYTIER_CORE_PATH", core)
     monkeypatch.setattr(ops, "is_dev_root_set", lambda: False)
+    monkeypatch.setattr(ops, "device_addresses", lambda: {"enp1s0": "192.168.1.5/24"})
     monkeypatch.setattr(ops, "refresh_unit", lambda: commands.append(["refresh"]))
     monkeypatch.setattr(
         ops, "run", lambda command, **kwargs: commands.append(list(command))
@@ -411,6 +412,23 @@ def test_manual_mode_runs_the_engine_on_the_network_file(applier_box):
         ["systemctl", "daemon-reload"],
         ["systemctl", "restart", "neutrino_hub_easytier.service"],
     ]
+
+
+def test_manual_mode_leaves_out_a_peer_at_one_of_the_boxs_own_addresses(
+    applier_box,
+):
+    generated, _commands, _core, _systemd = applier_box
+    config = EasyTierConfig(
+        network_name="home",
+        peers=["tcp://192.168.1.5:11010", "tcp://198.51.100.7:11010"],
+    )
+    config.set_secret("a-network-secret")
+
+    ops.EasyTierConfigApplier().apply(config, hostname="neutrino")
+
+    network = (generated / "easytier.toml").read_text()
+    assert "192.168.1.5" not in network
+    assert 'uri = "tcp://198.51.100.7:11010"' in network
 
 
 def test_console_mode_runs_the_engine_on_the_console_and_leaves_no_network_file(

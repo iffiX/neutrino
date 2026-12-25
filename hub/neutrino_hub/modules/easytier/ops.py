@@ -27,6 +27,7 @@ from neutrino_hub.modules.easytier.constants import (
     EASYTIER_CORE_PATH,
     EASYTIER_GENERATED_NAME,
     EASYTIER_INSTANCE_FIELDS,
+    EASYTIER_LOOPBACK_HOSTS,
     EASYTIER_RPC_PORTAL,
     EASYTIER_DEVICE_NAME,
     EASYTIER_STATUS_TIMEOUT_S,
@@ -402,6 +403,7 @@ class EasyTierConfigApplier:
                 secret=config.secret(),
                 hostname=hostname,
                 device_name=_device_name(),
+                own_hosts=_own_hosts(),
             )
             # The network file carries the secret, so it is root-only like
             # every other rendered file that does.
@@ -466,6 +468,7 @@ class EasyTierConfigApplier:
                 secret=config.secret(),
                 hostname=hostname,
                 device_name=_device_name(),
+                own_hosts=_own_hosts(),
             )
             arguments = render_arguments(
                 config, config_server="", config_path=str(network_path)
@@ -526,6 +529,12 @@ def _device_name() -> str:
     if hub_os() in EASYTIER_SYSTEM_NAMED_DEVICE_OS:
         return ""
     return EASYTIER_DEVICE_NAME
+
+
+def _own_hosts() -> frozenset:
+    """Every address of this box a peer may name: its interfaces' and loopback."""
+    held = {address.split("/")[0] for address in device_addresses().values()}
+    return frozenset(held) | frozenset(EASYTIER_LOOPBACK_HOSTS)
 
 
 def _dropin_path():

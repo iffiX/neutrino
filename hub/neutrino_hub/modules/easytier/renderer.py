@@ -8,6 +8,8 @@ mode, and the console address in console mode, where the console pushes the
 network and no file is rendered; they reach the engine as a unit drop-in.
 """
 
+from urllib.parse import urlsplit
+
 from neutrino_hub.modules.easytier.config import EasyTierConfig
 from neutrino_hub.modules.easytier.constants import (
     EASYTIER_DEVICE_NAME,
@@ -22,6 +24,7 @@ def render_config(
     secret: str,
     hostname: str,
     device_name: str = EASYTIER_DEVICE_NAME,
+    own_hosts: frozenset = frozenset(),
 ) -> str:
     """Render ``easytier.toml``.
 
@@ -31,6 +34,9 @@ def render_config(
         hostname: What this box is called when the configuration names none.
         device_name: The tunnel device the engine is told to make; empty
             leaves the name to the engine.
+        own_hosts: The box's own addresses. A ``tcp`` or ``udp`` peer at
+            one of them on the peer port is this box's own listener and is
+            left out.
 
     Returns:
         The file's text.
@@ -54,6 +60,8 @@ def render_config(
     lines.append(f'network_name = "{_escaped(config.network_name)}"')
     lines.append(f'network_secret = "{_escaped(secret)}"')
     for uri in config.peers:
+        if _is_own_listener(uri, own_hosts):
+            continue
         lines.append("")
         lines.append("[[peer]]")
         lines.append(f'uri = "{_escaped(uri)}"')
@@ -113,6 +121,29 @@ def render_dropin(arguments: list, *, core_path: str) -> str:
     """
     words = " ".join(_systemd_quoted(word) for word in [core_path, *arguments])
     return f"[Service]\nExecStart=\nExecStart={words}\n"
+
+
+def _is_own_listener(uri: str, own_hosts: frozenset) -> bool:
+    """Whether a peer names this box's own peer port.
+
+    Args:
+        uri: The peer as stored.
+        own_hosts: The box's own addresses.
+
+    Returns:
+        True for a ``tcp`` or ``udp`` peer at one of ``own_hosts`` on the
+        peer port, the port the engine's own listeners take.
+    """
+    try:
+        parts = urlsplit(uri)
+        port = parts.port or EASYTIER_PEER_PORT
+    except ValueError:
+        return False
+    return (
+        parts.scheme in ("tcp", "udp")
+        and parts.hostname in own_hosts
+        and port == EASYTIER_PEER_PORT
+    )
 
 
 def _systemd_quoted(word: str) -> str:

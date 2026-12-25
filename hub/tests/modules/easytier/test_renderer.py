@@ -64,6 +64,34 @@ def test_every_peer_and_network_gets_its_own_table():
     assert 'cidr = "10.20.0.0/16"' in text
 
 
+def test_a_peer_at_this_boxs_own_listener_is_left_out():
+    """The hub dialled its own address once a second, peer id conflict."""
+    config = EasyTierConfig(
+        network_name="neutrino-1234",
+        peers=[
+            "tcp://192.168.122.197:11010",
+            "udp://192.168.122.197",
+            "tcp://localhost:11010",
+            "tcp://192.168.122.197:11011",
+            "ws://192.168.122.197:11010",
+            "tcp://198.51.100.7:11010",
+        ],
+    )
+
+    text = render_config(
+        config,
+        secret="s",
+        hostname="hub",
+        own_hosts=frozenset({"192.168.122.197", "localhost"}),
+    )
+
+    assert [line for line in text.splitlines() if line.startswith("uri")] == [
+        'uri = "tcp://192.168.122.197:11011"',
+        'uri = "ws://192.168.122.197:11010"',
+        'uri = "tcp://198.51.100.7:11010"',
+    ]
+
+
 def test_the_boxs_own_name_is_used_when_the_configuration_names_none():
     assert 'hostname = "neutrino"' in rendered()
     assert 'hostname = "laptop"' in rendered(hostname="laptop")
