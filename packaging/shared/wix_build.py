@@ -65,6 +65,10 @@ DATA_TAKE_TURNS = 5
 # The install, upgrade and repair, which take the folders; a removal does
 # not.
 SECURE_DATA_CONDITION = 'NOT REMOVE~="ALL"'
+
+# Where every package removes the earlier version: inside its own
+# transaction, so an install that fails puts the earlier version back.
+UPGRADE_SCHEDULE = "afterInstallInitialize"
 # What the script asks of Windows: whether an entry's owner is one an
 # install keeps, the rights its access list gives every other account on
 # the entry itself, a folder made with its access list on it from its first
