@@ -32,6 +32,7 @@ per SMB user that its record stores. A fourth user is refused
 
 import json
 import os
+import threading
 
 import pytest
 
@@ -888,6 +889,48 @@ def test_leftovers_of_an_unclean_exit_are_detached(service, tmp_path):
     assert platform.detach_calls == [location]
     assert platform.attached == set()
     assert fresh.rows()[0]["state"] == "detached"
+
+
+def test_the_start_returns_at_once_and_mounts_only_once_the_leftovers_are_cleared(
+    tmp_path,
+):
+    """A leftover's unmount runs on the handler's own thread; a share asked
+    for at the same place meanwhile is mounted after it, never over it."""
+    subject, platform, _store, _hub = handler_on(tmp_path)
+    location = str(tmp_path / "nas")
+    assert attach(subject, path=location) == {}
+    fresh, _platform, _store, _hub = handler_on(tmp_path, platform=platform)
+    order = []
+    entered = threading.Event()
+    hold = threading.Event()
+    mounted = threading.Event()
+    detach_share = platform.detach_share
+    attach_share = platform.attach_share
+
+    def held_detach(*, location):
+        order.append("detach")
+        entered.set()
+        hold.wait(timeout=5)
+        detach_share(location=location)
+
+    def noted_attach(**fields):
+        order.append("attach")
+        reply = attach_share(**fields)
+        mounted.set()
+        return reply
+
+    platform.detach_share = held_detach
+    platform.attach_share = noted_attach
+
+    fresh.start()
+    assert entered.wait(timeout=5)
+    assert fresh.attach(hub_id="h1", entry=entry_for(PAYLOAD), path=location) == {}
+    is_mount_held = not mounted.wait(timeout=0.3)
+    hold.set()
+
+    assert mounted.wait(timeout=5)
+    assert is_mount_held
+    assert order == ["detach", "attach"]
 
 
 def test_a_mounts_credentials_file_an_unclean_exit_left_is_deleted(service, tmp_path):

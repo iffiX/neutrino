@@ -2052,18 +2052,19 @@ class ClientResident:
     def start(self) -> None:
         """Run the resident's own thread, and return at once.
 
-        That thread clears what an unclean exit left, starts the handlers
-        and the sessions in that order, then watches the binding file.
-        Nothing this person had on is turned on again: the client opens with
-        every service off, and the leftovers of a run that did not shut down
-        are undone before any hub's first state arrives.
+        That thread puts back the AI tools an unclean exit left, starts the
+        transport, the handlers and the sessions in that order, then watches
+        the binding file. Nothing this person had on is turned on again: the
+        client opens with every service off. The shares an unclean exit left
+        mounted are unmounted on the file handler's own thread, before its
+        first mount, and the hubs are dialled without waiting for that.
         """
         thread = threading.Thread(target=self.run_forever, daemon=True)
         thread.start()
         self._thread = thread
 
     def run_forever(self) -> None:
-        """Clear the leftovers, start everything, then watch the binding file."""
+        """Put the AI tools back, start everything, then watch the binding file."""
         self._log(f"neutrino_client {CLIENT_VERSION} starting on {self.hostname()}")
         self._clear_leftovers()
         self._check_ai_gate()
@@ -2825,12 +2826,11 @@ class ClientResident:
             self._log(f"ai: could not look for the agent: {error}")
 
     def _clear_leftovers(self) -> None:
-        """Undo what a run that did not end cleanly left on this machine."""
-        for service_type in ("ai", "file"):
-            try:
-                self._services[service_type].clear_leftovers()
-            except Exception as error:  # noqa: BLE001 - reported, never fatal
-                self._log(f"{service_type}: could not clear what was left: {error}")
+        """Put back the AI tools a run that did not end cleanly left pointed at a hub."""
+        try:
+            self._services["ai"].clear_leftovers()
+        except Exception as error:  # noqa: BLE001 - reported, never fatal
+            self._log(f"ai: could not clear what was left: {error}")
 
     def _release_hub(self, hub_id: str, overlay_key: str) -> None:
         """Undo everything the handlers hold for one hub, in the shutdown order."""

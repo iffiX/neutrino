@@ -1004,6 +1004,14 @@ has a user name; **Mount** on a declared share is disabled until
 **Configure** saved one, with the reason on the row. **Cancel** keeps
 nothing.
 
+At its start the desktop client unmounts every share an earlier run left
+mounted on the file handler's own thread, before that thread mounts
+anything: the hubs are dialled without waiting for it, and a share asked for
+meanwhile is mounted once it is done, never over a leftover still being
+unmounted. An unmount can wait on a system prompt for its whole timeout,
+60 s for `diskutil unmount` on macOS, and every hub read connecting through
+it while the start waited.
+
 Every system mounts the share from the hub's channel, never from the
 share's own address:
 
@@ -1032,9 +1040,9 @@ same address, port and share is taken as mounted, not mounted twice.
 Whether a place is mounted, and which volume an unmount ejects, is read from
 the link itself and the mount table, and nothing inside the volume is
 touched: a first touch of a network volume by a new client program waits on
-the system's prompt to reach network volumes, and the start of a client
-upgraded with a share still mounted, which undoes what the last run left
-before it dials any hub, waited on it with every hub reading connecting.
+the system's prompt to reach network volumes. The `diskutil unmount` of a
+share the last run left mounted waits on the same prompt after an upgrade,
+off the path that dials the hubs (above).
 
 The system's own dialogs belong to the system, and the client waits for
 them rather than answering or killing them: the first connection to a server

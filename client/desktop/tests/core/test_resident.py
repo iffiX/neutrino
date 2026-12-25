@@ -1469,17 +1469,46 @@ def test_the_start_returns_before_the_leftovers_are_cleared(config_path, transpo
     resident.start()
     elapsed = time.monotonic() - started
     assert entered.wait(timeout=5)
-    is_file_untouched = resident._services["file"].cleared == 0
     is_ai_unstarted = resident._services["ai"].starts == 0
     hold.set()
-    wait_until(
-        lambda: resident._services["file"].cleared == 1
-        and resident._services["ai"].starts == 1
-    )
+    wait_until(lambda: resident._services["ai"].starts == 1)
     resident.shutdown()
 
     assert elapsed < 1
-    assert is_file_untouched and is_ai_unstarted
+    assert is_ai_unstarted
+
+
+def test_the_hubs_are_dialled_while_a_leftover_share_still_unmounts(
+    config_path, transport
+):
+    """A leftover share's unmount, which macOS can hold on a prompt for its
+    whole timeout, is the file handler's own and never holds up the transport."""
+    bind(config_path, bindings=[dict(BINDING)])
+    resident = ClientResident(
+        log=discard, platform=FakeClientPlatform(), transport=transport
+    )
+    released_handlers(resident)
+    file_handler = resident._services["file"]
+    hold = threading.Event()
+
+    def clear() -> None:
+        hold.wait(timeout=10)
+
+    def start() -> None:
+        file_handler.starts += 1
+        threading.Thread(target=clear, daemon=True).start()
+
+    file_handler.clear_leftovers = clear
+    file_handler.start = start
+
+    resident.start()
+    wait_until(lambda: transport.started == 1, timeout_s=2)
+    is_dialled = transport.started == 1
+    hold.set()
+    resident.shutdown()
+
+    assert is_dialled
+    assert file_handler.starts == 1
 
 
 def test_the_start_clears_what_an_unclean_exit_left(config_path, transport):
@@ -1493,7 +1522,7 @@ def test_the_start_clears_what_an_unclean_exit_left(config_path, transport):
     resident.shutdown()
 
     assert resident._services["ai"].cleared == 1
-    assert resident._services["file"].cleared == 1
+    assert resident._services["file"].cleared == 0
     assert resident._services["ai"].starts == 1
 
 
@@ -1507,14 +1536,14 @@ def test_a_handler_that_cannot_clear_is_logged_and_never_fatal(config_path, tran
     def refuse() -> None:
         raise OSError("busy")
 
-    resident._services["file"].clear_leftovers = refuse
+    resident._services["ai"].clear_leftovers = refuse
 
     resident.start()
-    wait_until(lambda: resident._services["file"].starts == 1)
+    wait_until(lambda: resident._services["ai"].starts == 1)
     resident.shutdown()
 
-    assert any(line.startswith("file: could not clear") for line in lines)
-    assert resident._services["file"].starts == 1
+    assert any(line.startswith("ai: could not clear") for line in lines)
+    assert resident._services["ai"].starts == 1
 
 
 def test_the_shutdown_logs_one_line_a_step_in_order(config_path, transport):

@@ -346,7 +346,8 @@ class FileServiceHandler(ServiceTypeHandler):
         }
 
     def start(self) -> None:
-        """Reconcile now and keep reconciling on a timer."""
+        """Clear what an earlier run left, then reconcile and keep reconciling
+        on a timer, all on the handler's own thread; return at once."""
         threading.Thread(target=self._run, daemon=True).start()
 
     def release(self) -> int:
@@ -735,6 +736,10 @@ class FileServiceHandler(ServiceTypeHandler):
         }
 
     def _run(self) -> None:
+        try:
+            self.clear_leftovers()
+        except Exception as error:  # noqa: BLE001 - reported, never fatal
+            self._log(f"file: could not clear what was left: {error}")
         while True:
             try:
                 self.reconcile()
