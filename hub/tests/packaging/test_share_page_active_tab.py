@@ -7,6 +7,7 @@ leaves on the moved screen. A page put in the back-forward cache ends its
 lock, and only a reload of the active tab steals it back.
 """
 
+import json
 import pathlib
 import re
 
@@ -16,16 +17,28 @@ INDEX = (REPOSITORY_ROOT / "share_page" / "index.html").read_text(encoding="utf-
 # The waiting screens' words, as iffi agreed them.
 WAITING_WORDS = {
     "en": {
-        "elsewhere": '["An app is already open in another tab.", "Only one can be open at a time."]',
-        "moved": '["This app is now open in another tab."]',
-        "useHere": '"Use here"',
+        "elsewhere": [
+            "An app is already open in another tab.",
+            "Only one can be open at a time.",
+        ],
+        "moved": ["This app is now open in another tab."],
+        "useHere": "Use here",
     },
     "zh": {
-        "elsewhere": '["已经在另一个标签页打开了一个应用。", "一次只能打开一个。"]',
-        "moved": '["这个应用已在另一个标签页打开。"]',
-        "useHere": '"在这里使用"',
+        "elsewhere": ["已经在另一个标签页打开了一个应用。", "一次只能打开一个。"],
+        "moved": ["这个应用已在另一个标签页打开。"],
+        "useHere": "在这里使用",
     },
 }
+
+
+def shown_words() -> dict:
+    """The words the page shows, read from its ``WORDS`` table as data."""
+    start = SHELL.index("const WORDS = ") + len("const WORDS = ")
+    table = SHELL[start : SHELL.index("\n};", start) + 2]
+    table = re.sub(r"^(\s*)(\w+):", r'\1"\2":', table, flags=re.M)
+    table = re.sub(r",(\s*[}\]])", r"\1", table)
+    return json.loads(table)
 
 
 def member(signature: str) -> str:
@@ -174,10 +187,11 @@ def test_a_moved_tab_shows_the_moved_screen():
 
 
 def test_the_waiting_screens_carry_iffi_s_words():
-    for language, words in WAITING_WORDS.items():
-        block = re.search(rf"\n  {language}: \{{\n(.*?)\n  \}},", SHELL, re.S).group(1)
-        for key, text in words.items():
-            assert f"    {key}: {text}," in block, (language, key)
+    words = shown_words()
+
+    for language, agreed in WAITING_WORDS.items():
+        for key, text in agreed.items():
+            assert words[language][key] == text, (language, key)
 
 
 def test_only_the_waiting_screens_show_the_button():
