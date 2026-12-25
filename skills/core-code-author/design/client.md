@@ -1192,6 +1192,9 @@ hub lists its session.
 | A hub whose row reads `disabled` lists no sessions, and a tab's session missing from that list ends no tab. | A persistent session ended on that empty list would be lost to its tab after the Enable. |
 | A machine whose terminals entry reads `is_online` false lists no sessions, and a tab's session missing from that list ends no tab; the tab is judged at the first list that has its machine online. | A persistent session ended on that empty list would be lost to its tab when its machine comes back. |
 
+A tab's label is `<machine> · <n>`, `<n>` its place in the tab strip from 1,
+the same on the desktop, Android and iOS, and `ui.terminal_ended` once its
+session ended; **×**'s `ui.terminal_close` names the tab by that label.
 A tab shows these badges after its label: `kept` for a persistent session,
 `shared` for a shared one, the count of attached windows when above one.
 The active tab is marked the way the panel marks a selected chip: the

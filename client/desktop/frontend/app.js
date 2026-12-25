@@ -3267,6 +3267,12 @@ function askPersist(tab, isPersistent, isShared) {
   });
 }
 
+// What a tab is called: its machine and its place in the strip, as every
+// client names it.
+function shellTabName(tab) {
+  return tab.name + ' · ' + (shellTabs.indexOf(tab) + 1);
+}
+
 // One tab: its dot, its label, its badges and its ×; a middle click closes
 // it as × does.
 function shellTabButton(tab) {
@@ -3276,9 +3282,9 @@ function shellTabButton(tab) {
   label.type = 'button';
   label.className = 'term_tab_label';
   label.appendChild(marker(shellTone(tab)));
-  label.title = tab.name;
+  label.title = shellTabName(tab);
   label.appendChild(document.createTextNode(
-    tab.state === 'ended' ? t('ui.terminal_ended') : tab.name));
+    tab.state === 'ended' ? t('ui.terminal_ended') : shellTabName(tab)));
   const flags = tabFlags(tab);
   if (flags.is_persistent) label.appendChild(badge(t('ui.badge.kept')));
   if (flags.is_shared) label.appendChild(badge(t('ui.badge.shared')));
@@ -3318,7 +3324,7 @@ function closeButton(tab) {
   close.dataset.arm = key;
   close.className = isArmed(key) ? 'term_tab_close armed' : 'term_tab_close';
   close.textContent = isArmed(key) ? t('ui.terminal_end_armed') : '×';
-  close.title = t('ui.terminal_close', { name: tab.name });
+  close.title = t('ui.terminal_close', { name: shellTabName(tab) });
   close.setAttribute('aria-label', close.title);
   close.onclick = () => pressClose(tab);
   return close;
