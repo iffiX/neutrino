@@ -857,9 +857,9 @@ class OverlayMemberships:
         A press while the network is not off, or on a hub that names no
         network, is dropped and logged. While another hub's network is not
         off, the line stays off with ``overlay_other_network``; while the
-        chosen engine already runs here, with ``overlay_running_here``; and
-        while the network's range overlaps one of this machine's networks,
-        with ``overlay_range_overlap``.
+        network's range overlaps one of this machine's networks, with
+        ``overlay_range_overlap``; and while the chosen engine already runs
+        here, with ``overlay_running_here``.
 
         Args:
             hub_id: The hub, by its id.
@@ -882,6 +882,10 @@ class OverlayMemberships:
                     "params": {"network": overlay_network(material)},
                 }
                 pick = (self._choices.get(hub_id) or {}).get("pick", "")
+            elif overlap is not None:
+                is_other_busy = True
+                record["error"] = {"code": "overlay_range_overlap", "params": overlap}
+                pick = (self._choices.get(hub_id) or {}).get("pick", "")
             elif self._is_running_here(hub_id, material["provider"]):
                 is_other_busy = True
                 provider = material["provider"]
@@ -889,10 +893,6 @@ class OverlayMemberships:
                     "code": "overlay_running_here",
                     "params": {"engine": CLIENT_OVERLAY_TITLES.get(provider, provider)},
                 }
-                pick = (self._choices.get(hub_id) or {}).get("pick", "")
-            elif overlap is not None:
-                is_other_busy = True
-                record["error"] = {"code": "overlay_range_overlap", "params": overlap}
                 pick = (self._choices.get(hub_id) or {}).get("pick", "")
             else:
                 record.update(
@@ -1552,16 +1552,20 @@ class OverlayMemberships:
     def _range_overlap(self, hub_id: str, material: dict) -> "dict | None":
         """The first of this machine's networks a network's range overlaps; the lock is held.
 
-        A network that holds the hub's address here is no overlap: this
-        machine is on that network already.
+        A network the client's own engine holds here, or one a hub's line
+        runs or was last left on with, is no overlap: that is this network
+        itself.
 
         Returns:
             ``{"range", "network", "name"}``; None with no overlap, and for
             a network that names no ``hub_network``.
         """
         hub_network = str(material.get("hub_network", "") or "")
-        if not hub_network or material["provider"] in self._held_here.get(
-            hub_id, set()
+        provider = material["provider"]
+        if (
+            not hub_network
+            or provider in self._own_here.get(hub_id, set())
+            or self._is_claimed(provider)
         ):
             return None
         for item in self._interfaces:

@@ -125,6 +125,9 @@ function RoutesOutcome({ routes, returnKey }: RoutesOutcomeProps) {
       </div>
     );
   }
+  if (routes.state === "unread") {
+    return <p className="field_hint">{t("ui.overlay.routes_unread")}</p>;
+  }
   if (routes.state !== "accepted") {
     return null;
   }

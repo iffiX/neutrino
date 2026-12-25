@@ -4498,9 +4498,9 @@ function networkCard(state) {
   const card = document.createElement('div');
   card.className = 'card settings';
   card.appendChild(cardHeader(t('ui.network_title')));
-  const isOn = state.is_overlay_routes_accepted === true;
+  const isOn = state.is_overlay_routes_wanted === true;
   card.appendChild(flagSwitch(t('ui.settings.overlay_routes'), isOn, true, () => {
-    send('/api/settings/set', { is_overlay_routes_accepted: !isOn });
+    send('/api/settings/set', { is_overlay_routes_wanted: !isOn });
   }));
   const routes = state.overlay_routes;
   if (!isOn || !routes) return card;

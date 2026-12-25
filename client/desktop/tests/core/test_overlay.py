@@ -2080,8 +2080,15 @@ def test_networks_not_read_take_no_route():
 
 
 def test_a_network_whose_range_overlaps_this_machines_is_not_joined():
+    """The hub's EasyTier on 192.168.1.1/24 and this machine's LAN on the
+    same /24: the LAN holds the hub's address, and the refusal still names
+    the overlap rather than an engine running here."""
     subject, engines, hubs, steps = subject_for(
-        {"h1": [dict(EASYTIER, hub_network="192.168.1.0/24")]},
+        {
+            "h1": [
+                dict(EASYTIER, hub_address="192.168.1.1", hub_network="192.168.1.0/24")
+            ]
+        },
         networks=["192.168.1.0/24"],
     )
     subject.look_here()

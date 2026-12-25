@@ -2371,8 +2371,9 @@ export interface OverlayChoiceView {
 }
 
 /** Whether the hub takes a virtual network's routes: the switch is off,
- * every offered route is taken, or none is while one overlaps. */
-export type OverlayRoutesState = "off" | "accepted" | "held";
+ * every offered route is taken, none is while one overlaps, or the offered
+ * routes could not be read. */
+export type OverlayRoutesState = "off" | "accepted" | "held" | "unread";
 
 /** One offered route that overlaps one of the hub's networks. */
 export interface OverlayRouteOverlapView {

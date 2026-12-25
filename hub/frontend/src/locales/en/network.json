@@ -439,6 +439,7 @@
   "ui.overlay.routes_accept_description": "Every route is accepted while none overlaps the hub's networks, and none while one does.",
   "ui.overlay.routes_accepted": "Accepted routes",
   "ui.overlay.routes_offered_none": "This network offers no routes.",
+  "ui.overlay.routes_unread": "The routes this network offers could not be read.",
   "ui.overlay.routes_held": "No route is accepted:",
   "ui.overlay.routes_overlap": "{route} overlaps {network} ({name}).",
   "ui.overlay.routes_return_console": "Once these routes are withdrawn in the console, every route is accepted again.",

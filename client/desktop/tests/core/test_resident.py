@@ -1675,7 +1675,7 @@ def test_the_settings_save_keeps_each_value_given(two_hubs, tmp_path):
         ({"language": "fr"}, "language", "fr"),
         ({"theme": "pink"}, "theme", "pink"),
         ({"is_ssh_include_enabled": "yes"}, "is_ssh_include_enabled", "yes"),
-        ({"is_overlay_routes_accepted": "no"}, "is_overlay_routes_accepted", "no"),
+        ({"is_overlay_routes_wanted": "no"}, "is_overlay_routes_wanted", "no"),
     ],
 )
 def test_a_setting_value_it_does_not_take_keeps_nothing(two_hubs, body, name, value):
@@ -2227,10 +2227,10 @@ def test_the_routes_switch_is_kept_and_reaches_the_network_that_is_on(
     assert driver.routes == [False]
     assert resident.overlay_routes() is None
 
-    assert resident.apply_settings({"is_overlay_routes_accepted": True}) == {}
+    assert resident.apply_settings({"is_overlay_routes_wanted": True}) == {}
     resident._overlay.watch()
 
-    assert resident.is_overlay_routes_accepted() is True
+    assert resident.is_overlay_routes_wanted() is True
     assert driver.routes[-1] is True
     assert resident.overlay_routes() == {
         "is_routes_accepted": True,

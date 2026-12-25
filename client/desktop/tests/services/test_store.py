@@ -73,20 +73,29 @@ def test_a_theme_the_client_does_not_offer_is_kept_as_the_default(store):
 
 
 def test_the_routes_switch_is_off_until_turned_on_and_round_trips(store, tmp_path):
-    assert store.is_overlay_routes_accepted() is False
+    assert store.is_overlay_routes_wanted() is False
 
-    store.set_overlay_routes_accepted(True)
+    store.set_overlay_routes_wanted(True)
 
-    assert store.is_overlay_routes_accepted() is True
+    assert store.is_overlay_routes_wanted() is True
     written = json.loads((tmp_path / "state.json").read_text())
-    assert written["is_overlay_routes_accepted"] is True
+    assert written["is_overlay_routes_wanted"] is True
 
 
 def test_a_routes_switch_already_saved_on_stays_on(tmp_path):
     path = tmp_path / "state.json"
+    path.write_text(json.dumps({"is_overlay_routes_wanted": True}))
+
+    assert ClientServiceStore(path=str(path)).is_overlay_routes_wanted() is True
+
+
+def test_the_0_7_6_routes_key_is_ignored_and_the_switch_starts_off(tmp_path):
+    """0.7.6 wrote its default true on every save, so its key says nothing
+    the person chose."""
+    path = tmp_path / "state.json"
     path.write_text(json.dumps({"is_overlay_routes_accepted": True}))
 
-    assert ClientServiceStore(path=str(path)).is_overlay_routes_accepted() is True
+    assert ClientServiceStore(path=str(path)).is_overlay_routes_wanted() is False
 
 
 def test_mount_records_round_trip(store):
@@ -140,7 +149,7 @@ def test_a_file_an_older_build_wrote_is_read_without_its_keys(tmp_path):
         "language": "",
         "theme": "",
         "terminal_font_size": 0,
-        "is_overlay_routes_accepted": False,
+        "is_overlay_routes_wanted": False,
         "ai": {"tool_configs": {"claude": {"default": "m2"}}},
         "local_ports": {},
         "files_addresses": {},

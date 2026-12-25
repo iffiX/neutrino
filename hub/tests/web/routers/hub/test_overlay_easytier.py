@@ -28,7 +28,11 @@ from neutrino_hub.web.routers.hub import overlay as overlay_router
 from neutrino_hub.web.routers.hub import overlay_easytier as easytier_router
 from neutrino_hub.modules.overlay.ops import OverlayCheck, OverlayRangeRow
 from neutrino_hub.modules.overlay.route_check import OverlayOverlap, OverlayRoutesChoice
-from neutrino_hub.modules.overlay.routes_config import read_routes
+from neutrino_hub.modules.overlay.routes_config import (
+    OverlayRoutesConfig,
+    read_routes,
+    write_routes,
+)
 from neutrino_hub.utils.json_file import write_config
 from tests.conftest import unlock_vault
 
@@ -667,7 +671,11 @@ def test_the_suggestion_avoids_the_other_networks_ranges_and_routes(box, monkeyp
     client, runtime = box
     runtime.overlay_check = OverlayCheck(
         ranges=[OverlayRangeRow("netbird", ["10.0.0.0/9"], False, [])],
-        routes={"tailscale": OverlayRoutesChoice("accepted", ["10.128.0.0/10"])},
+        routes={
+            "tailscale": OverlayRoutesChoice(
+                "accepted", ["10.128.0.0/10"], offered=["10.128.0.0/10"]
+            )
+        },
     )
 
     suggestion = client.post("/api/hub/overlay/easytier/suggestion/create").json()
@@ -675,6 +683,38 @@ def test_the_suggestion_avoids_the_other_networks_ranges_and_routes(box, monkeyp
     assert ipaddress.ip_interface(suggestion["address"]).ip in ipaddress.ip_network(
         "10.192.0.0/10"
     )
+
+
+def test_the_suggestion_avoids_routes_offered_while_none_is_taken(box):
+    client, runtime = box
+    runtime.overlay_check = OverlayCheck(
+        routes={
+            "netbird": OverlayRoutesChoice("off", offered=["10.0.0.0/9"]),
+            "tailscale": OverlayRoutesChoice(
+                "held",
+                overlaps=[OverlayOverlap("10.128.0.0/10", "10.128.0.0/16", "enp3s0")],
+                offered=["10.128.0.0/10", "10.192.0.0/11"],
+            ),
+        },
+    )
+
+    suggestion = client.post("/api/hub/overlay/easytier/suggestion/create").json()
+
+    assert ipaddress.ip_interface(suggestion["address"]).ip in ipaddress.ip_network(
+        "10.224.0.0/11"
+    )
+
+
+def test_a_suggestion_with_every_range_in_use_is_refused(box):
+    client, runtime = box
+    runtime.overlay_check = OverlayCheck(
+        routes={"netbird": OverlayRoutesChoice("off", offered=["10.0.0.0/8"])}
+    )
+
+    reply = client.post("/api/hub/overlay/easytier/suggestion/create")
+
+    assert reply.status_code == 400
+    assert reply.json()["detail"]["code"] == "easytier_range_exhausted"
 
 
 # --- another range ----------------------------------------------------------
@@ -706,6 +746,26 @@ def test_another_range_is_refused_in_console_mode(box):
 
     assert reply.status_code == 400
     assert reply.json()["detail"]["code"] == "easytier_range_console"
+    assert runtime.converged == []
+
+
+def test_another_range_with_every_range_in_use_is_refused(box):
+    client, runtime = box
+    write_config(
+        EASYTIER_CONFIG_NAME,
+        EasyTierConfig(
+            network_name="home", secret_sealed={"x": 1}, address="10.0.0.1/24"
+        ).to_dict(),
+    )
+    runtime.overlay_check = OverlayCheck(
+        ranges=[OverlayRangeRow("netbird", ["10.0.0.0/8"], False, [])]
+    )
+
+    reply = client.post("/api/hub/overlay/easytier/range/rotate")
+
+    assert reply.status_code == 400
+    assert reply.json()["detail"]["code"] == "easytier_range_exhausted"
+    assert read_stored().address == "10.0.0.1/24"
     assert runtime.converged == []
 
 
@@ -742,6 +802,21 @@ def test_the_routes_switch_is_stored_and_acted_on_at_once(box):
                 "name": "enp1s0",
             }
         ],
+    }
+
+
+def test_routes_the_last_pass_could_not_read_are_shown_unread(box):
+    client, runtime = box
+    write_routes(OverlayRoutesConfig(accepted=["easytier"]))
+    runtime.overlay_check = OverlayCheck(
+        routes={"easytier": OverlayRoutesChoice("unread")}
+    )
+
+    assert client.get("/api/hub/overlay/easytier").json()["routes"] == {
+        "is_routes_accepted": True,
+        "state": "unread",
+        "accepted": [],
+        "overlaps": [],
     }
 
 

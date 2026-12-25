@@ -145,14 +145,17 @@ class OverlayRoutesChoice:
 
     Attributes:
         state: ``accepted`` when every offered route is taken, ``held`` when
-            none is while one overlaps.
+            none is while one overlaps, ``off`` while the switch is off,
+            ``unread`` when the offered routes could not be read.
         accepted: The routes taken.
         overlaps: Each offered route that overlaps, while held.
+        offered: Every subnet route offered, whatever the switch.
     """
 
     state: str
     accepted: list = field(default_factory=list)
     overlaps: list = field(default_factory=list)
+    offered: list = field(default_factory=list)
 
 
 def overlaps_of(subjects: list, held: list) -> list[OverlayOverlap]:
@@ -222,8 +225,12 @@ def choose_routes(offered: list, own: list, held: list) -> OverlayRoutesChoice:
     routes = subnet_routes(offered, own)
     overlaps = overlaps_of(routes, held)
     if overlaps:
-        return OverlayRoutesChoice(state=OVERLAY_ROUTES_HELD, overlaps=overlaps)
-    return OverlayRoutesChoice(state=OVERLAY_ROUTES_ACCEPTED, accepted=routes)
+        return OverlayRoutesChoice(
+            state=OVERLAY_ROUTES_HELD, overlaps=overlaps, offered=routes
+        )
+    return OverlayRoutesChoice(
+        state=OVERLAY_ROUTES_ACCEPTED, accepted=routes, offered=routes
+    )
 
 
 def _is_inside(route, range_text: str) -> bool:

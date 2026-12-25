@@ -350,6 +350,7 @@
   "code.overlay_started": "{title} started.",
   "code.overlay_started_no_address": "{title} started, with no address yet.",
   "code.easytier_range_console": "In console mode the range is changed in EasyTier's console.",
+  "code.easytier_range_exhausted": "Every range in 10.0.0.0/8 is in use. Free one, then try again.",
   "code.overlay_range_blocked": "{title}'s range overlaps a network of this box, so it did not start.",
   "code.overlay_stopped": "{title} stopped.",
   "code.overlay_failed": "An overlay could not start: {detail}",

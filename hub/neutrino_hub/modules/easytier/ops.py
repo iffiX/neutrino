@@ -29,6 +29,7 @@ from neutrino_hub.modules.easytier.constants import (
     EASYTIER_GENERATED_NAME,
     EASYTIER_INSTANCE_FIELDS,
     EASYTIER_ROUTES_PATH,
+    EASYTIER_ROUTES_WITHHELD_PATH,
     EASYTIER_RPC_PORTAL,
     EASYTIER_DEVICE_NAME,
     EASYTIER_STATUS_TIMEOUT_S,
@@ -179,6 +180,26 @@ def write_taken_routes(routes: list) -> bool:
     EASYTIER_ROUTES_PATH.parent.mkdir(parents=True, exist_ok=True)
     EASYTIER_ROUTES_PATH.write_text(json.dumps(list(routes)), encoding="utf-8")
     return True
+
+
+def is_routes_withheld() -> bool:
+    """Whether the hub has deleted the console network's routes from the
+    kernel since the engine last started."""
+    return EASYTIER_ROUTES_WITHHELD_PATH.exists()
+
+
+def set_routes_withheld(is_withheld: bool) -> None:
+    """Record whether the console network's routes are deleted.
+
+    Args:
+        is_withheld: True once they are deleted, False once a restart brought
+            them back.
+    """
+    if not is_withheld:
+        EASYTIER_ROUTES_WITHHELD_PATH.unlink(missing_ok=True)
+        return
+    EASYTIER_ROUTES_WITHHELD_PATH.parent.mkdir(parents=True, exist_ok=True)
+    EASYTIER_ROUTES_WITHHELD_PATH.touch()
 
 
 def console_device_names() -> list:

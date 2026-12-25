@@ -3,7 +3,8 @@
 Pinned here: the routes are taken all or none, none while one overlaps one
 of this machine's networks of its own family, whichever holds the other; a
 default route is never taken and is no overlap; a route broader than a /8
-is no overlap and is taken only where the engine takes every route as one;
+is taken only where the engine takes every route as one, and there it
+overlaps as any route does;
 a route inside the network's own range is no subnet route; text that is not
 a network is not a route.
 """
@@ -75,12 +76,27 @@ def test_a_default_or_broad_route_is_never_taken_and_no_overlap(route):
 def test_a_broad_route_is_taken_where_every_route_is_taken_as_one():
     choice = choose_routes(
         ["0.0.0.0/0", "10.0.0.0/7", "10.90.0.0/24"],
-        ["11.0.0.0/24"],
+        ["192.168.1.0/24"],
         [],
         is_broad_taken=True,
     )
 
     assert choice["accepted"] == ["10.0.0.0/7", "10.90.0.0/24"]
+
+
+def test_a_taken_broad_route_overlapping_a_network_holds_every_route_back():
+    choice = choose_routes(
+        ["0.0.0.0/1", "10.90.0.0/24"],
+        ["10.1.0.0/24"],
+        [],
+        is_broad_taken=True,
+    )
+
+    assert choice == {
+        "state": "held",
+        "accepted": [],
+        "overlaps": [{"route": "0.0.0.0/1", "network": "10.1.0.0/24"}],
+    }
 
 
 def test_a_route_inside_the_networks_own_range_is_no_subnet_route():

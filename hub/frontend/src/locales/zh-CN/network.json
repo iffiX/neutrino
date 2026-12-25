@@ -439,6 +439,7 @@
   "ui.overlay.routes_accept_description": "一条都不和中枢的网络重叠时全部接受，有一条重叠就都不接受。",
   "ui.overlay.routes_accepted": "已接受的路由",
   "ui.overlay.routes_offered_none": "这个虚拟网没有发布路由。",
+  "ui.overlay.routes_unread": "读不到这个虚拟网发布的路由。",
   "ui.overlay.routes_held": "一条路由都没有接受：",
   "ui.overlay.routes_overlap": "{route} 和 {name} 的 {network} 重叠。",
   "ui.overlay.routes_return_console": "在控制台撤掉这些路由后，自动全部接受。",

@@ -71,7 +71,9 @@ def test_routes_apart_from_every_held_network_are_all_taken():
     choice = choose_routes(["10.20.0.0/24", "10.30.0.0/24"], ["10.0.5.0/24"], HELD)
 
     assert choice == OverlayRoutesChoice(
-        state="accepted", accepted=["10.20.0.0/24", "10.30.0.0/24"]
+        state="accepted",
+        accepted=["10.20.0.0/24", "10.30.0.0/24"],
+        offered=["10.20.0.0/24", "10.30.0.0/24"],
     )
 
 
@@ -80,6 +82,7 @@ def test_one_route_onto_the_lan_holds_every_route_back():
 
     assert choice.state == "held"
     assert choice.accepted == []
+    assert choice.offered == ["10.20.0.0/24", "192.168.100.0/25"]
     assert choice.overlaps == [
         OverlayOverlap(subject="192.168.100.0/25", network=LAN, name="eth0")
     ]

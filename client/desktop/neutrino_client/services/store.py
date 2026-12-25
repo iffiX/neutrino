@@ -224,7 +224,7 @@ def _kept(data: dict) -> dict:
 
     Returns:
         ``{"machine_id": str, "language": str, "theme": str,
-        "terminal_font_size": int, "is_overlay_routes_accepted": bool,
+        "terminal_font_size": int, "is_overlay_routes_wanted": bool,
         "ai": {"tool_configs": {...}},
         "local_ports": {service key: record}, "files_addresses": {address:
         record}, "ssh_jump_hosts": [jump host], "mounts": {id: record}}``.
@@ -255,7 +255,7 @@ def _kept(data: dict) -> dict:
         "language": _language(data.get("language")),
         "theme": _theme(data.get("theme")),
         "terminal_font_size": _font_size(data.get("terminal_font_size")),
-        "is_overlay_routes_accepted": data.get("is_overlay_routes_accepted") is True,
+        "is_overlay_routes_wanted": data.get("is_overlay_routes_wanted") is True,
         "ai": {"tool_configs": _tool_configs(ai.get("tool_configs"))},
         "local_ports": kept_ports,
         "files_addresses": kept_addresses,
@@ -381,15 +381,15 @@ class ClientServiceStore:
 
         self._mutate(change)
 
-    def is_overlay_routes_accepted(self) -> bool:
+    def is_overlay_routes_wanted(self) -> bool:
         """Whether the virtual networks' subnet routes are accepted.
 
         Returns:
             False until this person turns it on.
         """
-        return self._read()["is_overlay_routes_accepted"]
+        return self._read()["is_overlay_routes_wanted"]
 
-    def set_overlay_routes_accepted(self, is_accepted: bool) -> None:
+    def set_overlay_routes_wanted(self, is_accepted: bool) -> None:
         """Record whether the virtual networks' subnet routes are accepted.
 
         Args:
@@ -397,7 +397,7 @@ class ClientServiceStore:
         """
 
         def change(data: dict) -> None:
-            data["is_overlay_routes_accepted"] = bool(is_accepted)
+            data["is_overlay_routes_wanted"] = bool(is_accepted)
 
         self._mutate(change)
 

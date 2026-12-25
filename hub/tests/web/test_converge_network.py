@@ -13,7 +13,6 @@ import copy
 import json
 import subprocess
 import sys
-import threading
 from pathlib import Path
 
 import pytest
@@ -232,7 +231,6 @@ def applied(monkeypatch):
     panel.agent_sessions = _Sessions([])
     panel.overlay_check = OverlayCheck()
     panel._overlay_keeper = Keeper()
-    panel._overlay_check_lock = threading.Lock()
     monkeypatch.setattr(
         runtime_module.PanelRuntime,
         "desired_state_for",
@@ -409,6 +407,52 @@ def test_the_steps_run_under_the_router_lock(applied, monkeypatch):
     panel.converge_network_blocking()
 
     assert held == [True, False]
+
+
+def test_a_routes_pass_outside_a_converge_runs_under_the_router_lock(
+    applied, monkeypatch
+):
+    """No converge can stand an engine down between the pass reading it and
+    the pass restarting it."""
+    panel, written, _, _ = applied
+    held = []
+
+    class Lock:
+        def __enter__(self):
+            held.append(True)
+
+        def __exit__(self, *exc):
+            held.append(False)
+
+    class Keeper:
+        def check(self, network, switches):
+            written.append(("routes checked", list(held)))
+            return OverlayCheck()
+
+    monkeypatch.setattr(runtime_module, "router_lock", Lock)
+    panel._overlay_keeper = Keeper()
+
+    panel.check_overlay_routes()
+
+    assert written == [("routes checked", [True])]
+    assert held == [True, False]
+
+
+def test_a_routes_pass_waiting_past_the_lock_timeout_is_skipped(applied, monkeypatch):
+    panel, written, _, _ = applied
+    before = panel.overlay_check
+
+    class Lock:
+        def __enter__(self):
+            raise TimeoutError("another apply holds the lock")
+
+        def __exit__(self, *exc):
+            return False
+
+    monkeypatch.setattr(runtime_module, "router_lock", Lock)
+
+    assert panel.check_overlay_routes() is before
+    assert written == []
 
 
 # --- a step that fails stops none of the others ------------------------------

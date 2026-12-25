@@ -1493,7 +1493,7 @@ class FakeResident:
     def is_ssh_include_enabled(self) -> bool:
         return self.__dict__.get("ssh_include", False)
 
-    def is_overlay_routes_accepted(self) -> bool:
+    def is_overlay_routes_wanted(self) -> bool:
         return self.__dict__.get("routes_switch", False)
 
     def overlay_routes(self) -> "dict | None":
@@ -1527,8 +1527,8 @@ class FakeResident:
             self.theme_value = body["theme"]
         if "is_ssh_include_enabled" in body:
             self.ssh_include = body["is_ssh_include_enabled"]
-        if "is_overlay_routes_accepted" in body:
-            self.routes_switch = body["is_overlay_routes_accepted"]
+        if "is_overlay_routes_wanted" in body:
+            self.routes_switch = body["is_overlay_routes_wanted"]
         return {}
 
     def app_rows(self) -> list:

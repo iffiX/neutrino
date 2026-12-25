@@ -123,6 +123,9 @@ EASYTIER_STATUS_TIMEOUT_S = 10
 # The routes the peers offer that the manual network's file names, as the
 # hub's routes switch last chose them; run-time state, never in config/.
 EASYTIER_ROUTES_PATH = UTILS_STATE_ROOT / "easytier_routes.json"
+# Present while the hub has deleted a console network's routes from the
+# kernel; a restart of the engine brings them back.
+EASYTIER_ROUTES_WITHHELD_PATH = UTILS_STATE_ROOT / "easytier_routes_withheld"
 
 # The instance fields a console in secure mode may keep from this box, by the
 # name the page shows them under.

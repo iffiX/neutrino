@@ -7,7 +7,7 @@ from neutrino_client.cli import settings, wording
 
 def test_show_prints_each_setting_its_value_and_its_values(running, capsys):
     running.state["is_ssh_include_enabled"] = True
-    running.state["is_overlay_routes_accepted"] = True
+    running.state["is_overlay_routes_wanted"] = True
 
     assert settings.main_show() == 0
 
@@ -20,7 +20,7 @@ def test_show_prints_each_setting_its_value_and_its_values(running, capsys):
 
 
 def test_the_routes_switch_shows_off_once_turned_off(running, capsys):
-    running.state["is_overlay_routes_accepted"] = False
+    running.state["is_overlay_routes_wanted"] = False
 
     assert settings.main_show() == 0
 
@@ -34,8 +34,8 @@ def test_the_routes_switch_shows_off_once_turned_off(running, capsys):
         ("theme", "light", {"theme": "light"}),
         ("ssh_include", "on", {"is_ssh_include_enabled": True}),
         ("ssh_include", "off", {"is_ssh_include_enabled": False}),
-        ("overlay_routes", "off", {"is_overlay_routes_accepted": False}),
-        ("overlay_routes", "on", {"is_overlay_routes_accepted": True}),
+        ("overlay_routes", "off", {"is_overlay_routes_wanted": False}),
+        ("overlay_routes", "on", {"is_overlay_routes_wanted": True}),
     ],
 )
 def test_set_sends_the_one_setting(running, name, value, body):

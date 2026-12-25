@@ -134,11 +134,11 @@ private fun NetworkCard(saved: ClientSettings, routes: OverlayRouteChoice?, onSa
         Column(modifier = Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             ToggleSwitch(
                 label = words.word("ui.settings.overlay_routes"),
-                isOn = saved.isOverlayRoutesAccepted,
-                onChange = { onSave(saved.copy(isOverlayRoutesAccepted = it)) },
+                isOn = saved.isOverlayRoutesWanted,
+                onChange = { onSave(saved.copy(isOverlayRoutesWanted = it)) },
                 isLabelAfter = true,
             )
-            if (saved.isOverlayRoutesAccepted && routes != null) {
+            if (saved.isOverlayRoutesWanted && routes != null) {
                 when (routes.state) {
                     OverlayRoutesState.HELD -> {
                         BasicText(words.word("ui.settings.overlay_routes_held"), style = error)
@@ -329,7 +329,7 @@ private fun SettingsScreenPreview() {
     )
     NeutrinoTheme(NeutrinoPalette.dark, words) {
         SettingsScreen(
-            ClientSettings("zh-CN", "system", isOverlayRoutesAccepted = true),
+            ClientSettings("zh-CN", "system", isOverlayRoutesWanted = true),
             routes = OverlayRouteChoice(
                 routes = emptyList(),
                 state = OverlayRoutesState.HELD,

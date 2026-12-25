@@ -562,14 +562,14 @@ def test_saving_the_settings_keeps_them_and_answers_the_new_state():
 
 def test_the_state_holds_the_routes_switch_off_until_turned_on():
     resident = FakeResident()
-    assert routes.state_payload(resident)["is_overlay_routes_accepted"] is False
+    assert routes.state_payload(resident)["is_overlay_routes_wanted"] is False
 
     status, state = routes.dispatch(
-        "POST", "/api/settings/set", {"is_overlay_routes_accepted": True}, resident
+        "POST", "/api/settings/set", {"is_overlay_routes_wanted": True}, resident
     )
 
     assert status == 200
-    assert state["is_overlay_routes_accepted"] is True
+    assert state["is_overlay_routes_wanted"] is True
 
 
 def test_the_state_carries_the_routes_the_network_takes():

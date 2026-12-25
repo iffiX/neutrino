@@ -128,7 +128,7 @@ def choose_routes(
         own_networks: The network's own ranges. A route inside one is no
             subnet route.
         is_broad_taken: Whether a route broader than a /8 is taken with the
-            rest. It is never an overlap.
+            rest, and then overlaps as any route does; else it is left out.
 
     Returns:
         ``{"state", "accepted", "overlaps"}``: ``held`` with no route
@@ -151,9 +151,10 @@ def choose_routes(
             broad.append(str(route))
         else:
             subnet.append(str(route))
+    taken = subnet + (broad if is_broad_taken else [])
     overlaps = [
         {"route": route, "network": network}
-        for route in subnet
+        for route in taken
         for network in overlapped_networks(route, networks)
     ]
     if overlaps:
@@ -162,10 +163,9 @@ def choose_routes(
             "accepted": [],
             "overlaps": overlaps,
         }
-    accepted = subnet + (broad if is_broad_taken else [])
     return {
         "state": CLIENT_OVERLAY_ROUTES_ACCEPTED,
-        "accepted": sorted(accepted, key=_route_order),
+        "accepted": sorted(taken, key=_route_order),
         "overlaps": [],
     }
 
