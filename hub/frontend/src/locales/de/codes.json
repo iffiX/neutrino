@@ -351,6 +351,7 @@
   "code.overlay_started": "{title} gestartet.",
   "code.overlay_started_no_address": "{title} gestartet, noch ohne Adresse.",
   "code.easytier_range_console": "Im Konsolenmodus wird der Adressbereich in der EasyTier-Konsole geändert.",
+  "code.easytier_range_exhausted": "Jeder Adressbereich in 10.0.0.0/8 ist belegt. Einen freigeben und dann erneut versuchen.",
   "code.overlay_range_blocked": "{title} wurde nicht gestartet: Sein Adressbereich überschneidet sich mit einem Netzwerk dieses Rechners.",
   "code.overlay_stopped": "{title} gestoppt.",
   "code.overlay_failed": "Ein virtuelles Netzwerk konnte nicht starten: {detail}",

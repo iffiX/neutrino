@@ -351,6 +351,7 @@
   "code.overlay_started": "{title} 已啟動。",
   "code.overlay_started_no_address": "{title} 已啟動，還沒有位址。",
   "code.easytier_range_console": "控制台模式的網段要在 EasyTier 控制台裡改。",
+  "code.easytier_range_exhausted": "10.0.0.0/8 裡的網段都已占用。先空出一個，再試一次。",
   "code.overlay_range_blocked": "{title} 的網段和這個系統自己的網路重疊，沒有啟動。",
   "code.overlay_stopped": "{title} 已停止。",
   "code.overlay_failed": "虛擬網路沒能啟動：{detail}",

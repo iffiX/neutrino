@@ -439,6 +439,7 @@
   "ui.overlay.routes_accept_description": "Если ни один маршрут не пересекается с сетями хаба, принимаются все; если пересекается хотя бы один, не принимается ни один.",
   "ui.overlay.routes_accepted": "Принятые маршруты",
   "ui.overlay.routes_offered_none": "Эта виртуальная сеть не предлагает маршрутов.",
+  "ui.overlay.routes_unread": "Не удалось прочитать маршруты, которые предлагает эта виртуальная сеть.",
   "ui.overlay.routes_held": "Ни один маршрут не принят:",
   "ui.overlay.routes_overlap": "{route} пересекается с {network} ({name}).",
   "ui.overlay.routes_return_console": "Когда эти маршруты будут сняты в консоли, все маршруты снова будут приняты.",

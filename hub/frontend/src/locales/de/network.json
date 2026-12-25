@@ -439,6 +439,7 @@
   "ui.overlay.routes_accept_description": "Überschneidet sich keine Route mit den Netzwerken des Hubs, werden alle angenommen; überschneidet sich eine, wird keine angenommen.",
   "ui.overlay.routes_accepted": "Angenommene Routen",
   "ui.overlay.routes_offered_none": "Dieses virtuelle Netzwerk bietet keine Routen an.",
+  "ui.overlay.routes_unread": "Die Routen, die dieses virtuelle Netzwerk anbietet, konnten nicht gelesen werden.",
   "ui.overlay.routes_held": "Keine Route angenommen:",
   "ui.overlay.routes_overlap": "{route} überschneidet sich mit {network} ({name}).",
   "ui.overlay.routes_return_console": "Sobald diese Routen in der Konsole zurückgezogen sind, werden wieder alle Routen angenommen.",

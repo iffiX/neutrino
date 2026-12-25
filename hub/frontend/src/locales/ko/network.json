@@ -439,6 +439,7 @@
   "ui.overlay.routes_accept_description": "허브의 네트워크와 겹치는 경로가 하나도 없으면 모두 수락하고, 하나라도 겹치면 하나도 수락하지 않습니다.",
   "ui.overlay.routes_accepted": "수락된 경로",
   "ui.overlay.routes_offered_none": "이 가상 네트워크가 제공하는 경로가 없습니다.",
+  "ui.overlay.routes_unread": "이 가상 네트워크가 제공하는 경로를 읽을 수 없습니다.",
   "ui.overlay.routes_held": "수락된 경로가 없습니다:",
   "ui.overlay.routes_overlap": "{route}이(가) {name}의 {network}와(과) 겹칩니다.",
   "ui.overlay.routes_return_console": "콘솔에서 이 경로를 철회하면 자동으로 모두 수락합니다.",

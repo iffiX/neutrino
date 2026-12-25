@@ -439,6 +439,7 @@
   "ui.overlay.routes_accept_description": "Hiçbiri hub'ın ağlarıyla çakışmıyorsa tüm rotalar kabul edilir, biri bile çakışıyorsa hiçbiri kabul edilmez.",
   "ui.overlay.routes_accepted": "Kabul edilen rotalar",
   "ui.overlay.routes_offered_none": "Bu sanal ağ hiç rota sunmuyor.",
+  "ui.overlay.routes_unread": "Bu sanal ağın sunduğu rotalar okunamadı.",
   "ui.overlay.routes_held": "Hiçbir rota kabul edilmedi:",
   "ui.overlay.routes_overlap": "{route}, {network} ({name}) ile çakışıyor.",
   "ui.overlay.routes_return_console": "Bu rotalar konsolda geri çekildiğinde tüm rotalar yeniden kabul edilir.",

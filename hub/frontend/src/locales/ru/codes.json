@@ -351,6 +351,7 @@
   "code.overlay_started": "{title}: запущено.",
   "code.overlay_started_no_address": "{title}: запущено, адреса пока нет.",
   "code.easytier_range_console": "В режиме консоли диапазон адресов меняется в консоли EasyTier.",
+  "code.easytier_range_exhausted": "Все диапазоны адресов в 10.0.0.0/8 заняты. Освободите один и попробуйте снова.",
   "code.overlay_range_blocked": "{title}: диапазон адресов пересекается с сетью этой машины, поэтому сеть не запущена.",
   "code.overlay_stopped": "{title}: остановлено.",
   "code.overlay_failed": "Не удалось запустить виртуальную сеть: {detail}",

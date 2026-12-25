@@ -439,6 +439,7 @@
   "ui.overlay.routes_accept_description": "ハブのネットワークと重なるルートが1つもなければすべて受け入れ、1つでも重なればどれも受け入れません。",
   "ui.overlay.routes_accepted": "受け入れたルート",
   "ui.overlay.routes_offered_none": "この仮想ネットワークはルートを提供していません。",
+  "ui.overlay.routes_unread": "この仮想ネットワークが提供するルートを読み取れませんでした。",
   "ui.overlay.routes_held": "どのルートも受け入れていません：",
   "ui.overlay.routes_overlap": "{route}が{name}の{network}と重なっています。",
   "ui.overlay.routes_return_console": "コンソールでこれらのルートを取り下げると、自動的にすべて受け入れます。",

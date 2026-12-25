@@ -351,6 +351,7 @@
   "code.overlay_started": "{title}을(를) 시작했습니다.",
   "code.overlay_started_no_address": "{title}을(를) 시작했지만 아직 주소가 없습니다.",
   "code.easytier_range_console": "콘솔 모드의 대역은 EasyTier 콘솔에서 변경합니다.",
+  "code.easytier_range_exhausted": "10.0.0.0/8 안의 대역이 모두 사용 중입니다. 하나를 비운 뒤 다시 시도하세요.",
   "code.overlay_range_blocked": "{title}의 대역이 이 머신 자체의 네트워크와 겹쳐 시작하지 않았습니다.",
   "code.overlay_stopped": "{title}을(를) 중지했습니다.",
   "code.overlay_failed": "가상 네트워크를 시작하지 못했습니다: {detail}",

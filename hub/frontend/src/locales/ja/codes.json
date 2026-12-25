@@ -351,6 +351,7 @@
   "code.overlay_started": "{title}を起動しました。",
   "code.overlay_started_no_address": "{title}を起動しました。まだアドレスがありません。",
   "code.easytier_range_console": "コンソールモードのアドレス範囲は、EasyTierのコンソールで変更します。",
+  "code.easytier_range_exhausted": "10.0.0.0/8 のアドレス範囲はすべて使用中です。どれかを空けてから、もう一度試してください。",
   "code.overlay_range_blocked": "{title}のアドレス範囲がこのマシン自身のネットワークと重なっているため、起動しませんでした。",
   "code.overlay_stopped": "{title}を停止しました。",
   "code.overlay_failed": "仮想ネットワークを起動できませんでした：{detail}",

@@ -351,6 +351,7 @@
   "code.overlay_started": "{title} başlatıldı.",
   "code.overlay_started_no_address": "{title} başlatıldı, henüz adresi yok.",
   "code.easytier_range_console": "Konsol modunda adres aralığı EasyTier konsolunda değiştirilir.",
+  "code.easytier_range_exhausted": "10.0.0.0/8 içindeki her adres aralığı kullanımda. Birini boşaltıp yeniden deneyin.",
   "code.overlay_range_blocked": "{title} adres aralığı bu makinenin kendi ağlarından biriyle çakıştığı için başlatılmadı.",
   "code.overlay_stopped": "{title} durduruldu.",
   "code.overlay_failed": "Bir sanal ağ başlatılamadı: {detail}",
