@@ -434,25 +434,13 @@ def test_a_console_overlay_is_forwarded_to_and_from_on_the_device_found():
     assert 'iifname { "enp1s0" } oifname { "tun0" } accept' in ruleset
 
 
-@pytest.mark.feature("proxy")
-def test_the_overlay_scope_diverts_the_console_device_found():
-    ruleset = render_console(
-        wan_entry("enp2s0"),
-        lan_entry("enp1s0", address="192.168.100.1"),
-        devices=["tun0", "tun1"],
-        routing={"is_proxy_enabled": True, "is_overlay_proxy_enabled": True},
-    )
-
-    assert 'iifname != { "enp1s0", "tun0", "tun1" } return' in ruleset
-
-
 def test_a_console_overlay_with_no_device_found_is_named_nowhere():
     """Its peers still knock on the peer port; nothing else names it."""
     ruleset = render_console(
         wan_entry("enp2s0"),
         lan_entry("enp1s0", address="192.168.100.1"),
         devices=[],
-        routing={"is_overlay_proxy_enabled": True},
+        routing={},
     )
 
     assert "easytier" not in ruleset
@@ -499,14 +487,16 @@ def test_two_overlays_answer_and_are_forwarded_on_both_devices():
 
 
 @pytest.mark.feature("proxy")
-def test_the_overlay_scope_diverts_both_overlays():
+def test_no_overlay_is_ever_diverted_into_the_proxy():
+    """A client picks which hub serves its requests; no virtual network
+    makes the hub its gateway."""
     ruleset = render_both(
         wan_entry("enp2s0"),
         lan_entry("enp1s0", address="192.168.100.1"),
         routing={"is_proxy_enabled": True, "is_overlay_proxy_enabled": True},
     )
 
-    assert 'iifname != { "enp1s0", "wt0", "easytier" } return' in ruleset
+    assert 'iifname != { "enp1s0" } return' in ruleset
 
 
 def test_nothing_is_forwarded_from_one_overlay_to_the_other():
@@ -904,61 +894,15 @@ def test_the_mark_is_not_accepted_while_nothing_diverts():
 
 
 @pytest.mark.feature("proxy")
-def test_the_overlay_scope_diverts_the_exposed_overlay_beside_the_lan():
-    """An overlay whose members use this box as their exit node is taken the
-    way the served networks are, under a switch of its own."""
-    ruleset = render(
-        wan_entry("enp2s0"),
-        lan_entry("enp1s0", address="192.168.100.1"),
-        routing={"is_proxy_enabled": True, "is_overlay_proxy_enabled": True},
-    )
-
-    assert 'iifname != { "enp1s0", "wt0" } return' in ruleset
-
-
-SERVER_OVERLAY_PREROUTING = """    chain prerouting {
-        type filter hook prerouting priority mangle + 1; policy accept;
-        meta l4proto tcp socket transparent 1 meta mark set 0x1 accept
-        iifname != { "wt0" } return
-        ip daddr @reserved_v4 return
-        meta l4proto { tcp, udp } tproxy ip to 127.0.0.1:12345 meta mark set 0x1 accept
-    }"""
-
-
-@pytest.mark.feature("proxy")
-@pytest.mark.parametrize("is_proxy_enabled", [True, False], ids=["lan on", "lan off"])
-def test_a_server_diverts_its_exposed_overlay_and_nothing_else(is_proxy_enabled):
+def test_a_server_diverts_nothing_forwarded():
     """Server mode serves no network, so the served networks' switch reads
-    as nothing there; the overlay scope diverts the overlay's members whose
-    exit this box is, as in every mode."""
+    as nothing there, and no overlay is diverted in any mode."""
     ruleset = render(
         mode="server",
-        routing={
-            "is_proxy_enabled": is_proxy_enabled,
-            "is_overlay_proxy_enabled": True,
-            "is_local_proxy_enabled": False,
-        },
+        routing={"is_proxy_enabled": True, "is_local_proxy_enabled": False},
     )
 
-    start = ruleset.index("    chain prerouting {")
-    end = ruleset.index("    }", start) + len("    }")
-    chain = without_comments(ruleset[start:end])
-    assert "\n".join(line for line in chain.splitlines() if line.strip()) == (
-        SERVER_OVERLAY_PREROUTING
-    )
-    assert "meta mark 0x1 accept" in ruleset
-
-
-@pytest.mark.feature("proxy")
-def test_the_overlay_scope_alone_diverts_only_the_overlay():
-    ruleset = render(
-        wan_entry("enp2s0"),
-        lan_entry("enp1s0", address="192.168.100.1"),
-        routing={"is_proxy_enabled": False, "is_overlay_proxy_enabled": True},
-    )
-
-    assert 'iifname != { "wt0" } return' in ruleset
-    assert f"meta mark {hex(ROUTER_FWMARK_TPROXY)} accept" in ruleset
+    assert "tproxy ip to" not in ruleset
 
 
 def forward_chain(ruleset: str) -> list:

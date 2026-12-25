@@ -67,9 +67,9 @@ class XrayConfigRenderer:
     upstream, and ``api_in`` answers the panel on loopback. ``socks_probe_in``
     carries one account per resident node, and one rule per account sends that
     account out its own node. Outside Linux nothing marks, so ``tproxy_in``
-    and every ``sockopt.mark`` are left out; there the hub's own scope and
-    the overlay scope arrive from the TUN device at ``socks_local_in``, and
-    the outbounds that leave directly are bound to the uplink instead.
+    and every ``sockopt.mark`` are left out; there the hub's own scope
+    arrives from the TUN device at ``socks_local_in``, and the outbounds
+    that leave directly are bound to the uplink instead.
     """
 
     def __init__(
@@ -92,7 +92,7 @@ class XrayConfigRenderer:
                 and routes by the mark xray sets, as on Linux. False renders
                 no ``tproxy_in`` and no ``sockopt.mark``, the served
                 networks' scope off, and ``socks_local_in`` for the hub's
-                own scope and the overlay scope.
+                own scope.
             egress_interface: The uplink the direct and node outbounds are
                 bound to while ``socks_local_in`` is rendered, so what they
                 send does not enter the TUN device; empty binds nothing.
@@ -121,17 +121,13 @@ class XrayConfigRenderer:
         # switches off when the list empties, so the two agree; this is what
         # keeps a hand-edited file from being unrenderable.
         has_exit = bool(self._selectable_nodes)
-        # The forwarded scopes read alike here: what the firewall diverts,
-        # LAN or overlay, arrives on the one transparent inbound.
+        # What the firewall diverts arrives on the one transparent inbound.
         is_diverting = has_exit and is_transparent
         self._is_lan_proxied = routing.get("is_proxy_enabled", True) and is_diverting
-        self._is_overlay_proxied = (
-            routing.get("is_overlay_proxy_enabled", False) and has_exit
-        )
         self._is_local_proxied = (
             routing.get("is_local_proxy_enabled", False) and has_exit
         )
-        # Outside Linux those two scopes reach xray from the TUN device.
+        # Outside Linux the hub's own scope reaches xray from the TUN device.
         self._is_tunneled = not is_transparent and is_tun_wanted(
             routing, has_exit=has_exit
         )
@@ -148,15 +144,13 @@ class XrayConfigRenderer:
     @property
     def _is_anything_proxied(self) -> bool:
         """Whether any scope sends traffic to the balancer at all."""
-        return bool(
-            self._is_lan_proxied or self._is_overlay_proxied or self._is_local_proxied
-        )
+        return bool(self._is_lan_proxied or self._is_local_proxied)
 
     @property
     def _is_transparent_proxied(self) -> bool:
         """Whether what the firewall diverts goes to the balancer."""
         return self._is_transparent and bool(
-            self._is_lan_proxied or self._is_overlay_proxied or self._is_local_proxied
+            self._is_lan_proxied or self._is_local_proxied
         )
 
     @property

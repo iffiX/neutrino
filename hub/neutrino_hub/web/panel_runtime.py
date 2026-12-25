@@ -8,7 +8,6 @@ by itself.
 
 import asyncio
 import logging
-import re
 import subprocess
 import threading
 
@@ -144,7 +143,6 @@ from neutrino_hub.web.constants import (
     WEB_PROXY_SCOPE_JOINER,
     WEB_PROXY_SCOPE_LAN,
     WEB_PROXY_SCOPE_OFF,
-    WEB_PROXY_SCOPE_OVERLAY,
     WEB_PROXY_SCOPE_UNUSED,
 )
 from neutrino_hub.platforms.detect import is_linux, process_controller
@@ -726,13 +724,7 @@ class PanelRuntime:
             is_lan_diverted = routing.get("is_proxy_enabled", True) and bool(
                 network.lan_interfaces
             )
-            is_overlay_diverted = routing.get(
-                "is_overlay_proxy_enabled", False
-            ) and bool(network.exposed_overlay_device_names)
-            # Outside Linux the overlay scope's TUN routes the whole machine.
-            is_hub_diverted = bool(routing.get("is_local_proxy_enabled", False)) or (
-                not is_linux() and bool(routing.get("is_overlay_proxy_enabled", False))
-            )
+            is_hub_diverted = bool(routing.get("is_local_proxy_enabled", False))
         else:
             # The hub's own diversion hairpins through loopback, which is the
             # one tproxy statement naming that interface; the forwarded one
@@ -741,27 +733,20 @@ class PanelRuntime:
             diversions = [
                 line for line in ruleset.splitlines() if "tproxy ip to" in line
             ]
-            is_forwarded = any('iifname "lo"' not in line for line in diversions)
-            taken = _diverted_interface_names(ruleset)
-            overlays = set(network.exposed_overlay_device_names)
-            is_overlay_diverted = is_forwarded and bool(taken & overlays)
-            is_lan_diverted = is_forwarded and (not taken or bool(taken - overlays))
+            is_lan_diverted = any('iifname "lo"' not in line for line in diversions)
             is_hub_diverted = any('iifname "lo"' in line for line in diversions)
         parts = [
             word
             for word, is_on in (
                 (WEB_PROXY_SCOPE_LAN, is_lan_diverted),
-                (WEB_PROXY_SCOPE_OVERLAY, is_overlay_diverted),
                 (WEB_PROXY_SCOPE_HUB, is_hub_diverted),
             )
             if is_on
         ]
         if parts:
             return WEB_PROXY_SCOPE_JOINER.join(parts)
-        if (
-            routing.get("is_proxy_enabled", True)
-            or routing.get("is_overlay_proxy_enabled", False)
-            or routing.get("is_local_proxy_enabled", False)
+        if routing.get("is_proxy_enabled", True) or routing.get(
+            "is_local_proxy_enabled", False
         ):
             return WEB_PROXY_SCOPE_UNUSED
         return WEB_PROXY_SCOPE_OFF
@@ -1599,22 +1584,6 @@ def generated_dir_exists() -> bool:
 
 
 __all__ = ["PanelRuntime", "generated_dir_exists"]
-
-
-def _diverted_interface_names(ruleset: str) -> set:
-    """The interfaces the applied ruleset diverts forwarded traffic from.
-
-    Args:
-        ruleset: The ruleset text as it was loaded.
-
-    Returns:
-        The names in the ``iifname != { ... } return`` statement ahead of
-        the forwarded tproxy, empty when there is none.
-    """
-    for line in ruleset.splitlines():
-        if "iifname !=" in line and line.strip().endswith("return"):
-            return set(re.findall(r'"([^"]+)"', line))
-    return set()
 
 
 def _held_addresses(is_ipv6: bool) -> dict:

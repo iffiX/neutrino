@@ -1,6 +1,6 @@
 # The proxy the hub runs
 
-The proxy is one xray process on the hub, a set of exit nodes, and three
+The proxy is one xray process on the hub, a set of exit nodes, and two
 switches that each send one scope of traffic to those exits. The firewall
 states what reaches xray, dnsmasq states where the served networks' names
 resolve, and the hub states which exit a connection takes. This page holds
@@ -15,7 +15,6 @@ the panel writes all of them off.
 | Scope | Switch | What reaches xray | How on Linux | How on macOS and Windows | Modes |
 | --- | --- | --- | --- | --- | --- |
 | served networks | `is_proxy_enabled` | every TCP and UDP connection forwarded from a LAN interface to a public address | `prerouting` TPROXY on the LAN interfaces | no such scope | router and side_gateway; the switch is not drawn in server mode |
-| overlays | `is_overlay_proxy_enabled` | the same, forwarded from an exposed interface of any running overlay | every running overlay's exposed interfaces join the TPROXY set, NetBird's and EasyTier's alike when both run | the TUN below, with forwarding on the overlay interfaces | every mode |
 | the hub itself | `is_local_proxy_enabled` | the box's own connections, every process except xray and the hub's own overlay engines | `output` marks the packet, it hairpins through `lo`, TPROXY takes it; a packet from the NetBird or EasyTier unit's cgroup is accepted before the mark | the TUN below, with the engines' endpoints kept out | every mode |
 
 The hub opens no proxy port to anyone. What a person sends to the exits is
@@ -35,10 +34,10 @@ device of its own would need its port returned the same way.
 
 ### The TUN on macOS and Windows
 
-Those systems have no nftables, so the two scopes that divert the machine's
-own packets there go through a TUN device. `tun2socks` runs as a child of
-the supervising service ([../architecture.md](../architecture.md)) while
-either scope is on and xray runs. It owns one TUN device (`utun` on macOS,
+Those systems have no nftables, so the hub-itself scope goes through a TUN
+device there; it is the TUN's one use. `tun2socks` runs as a child of the
+supervising service ([../architecture.md](../architecture.md)) while that
+scope is on and xray runs. It owns one TUN device (`utun` on macOS,
 a wintun adapter on Windows) and hands every TCP connection and UDP flow
 that enters it to `socks_local_in`, a SOCKS inbound of xray's on loopback
 with sniffing on, so the domain rules of the split apply as they do to
@@ -74,27 +73,17 @@ without the scoped default a bound outbound or socket has no route to any
 address the halves cover. The device is `utun225`
 on macOS and the adapter `neutrino_tun` on Windows, with a /30 from the
 benchmark range of RFC 2544.
-The routes are the machine's, so with the overlay scope on alone the box's
-own traffic enters the TUN as well: those systems have no routing by
-source interface. The scope then reads `hub`, beside `overlay` while an
-exposed overlay runs.
 
-With both scopes off there is no TUN device and no route. When xray stops,
+With the scope off there is no TUN device and no route. When xray stops,
 the supervisor stops `tun2socks` and withdraws the route, so the machine's
-traffic leaves direct rather than into a device nothing reads. The overlay
-scope there turns IP forwarding on for the overlay interfaces, and a member
-whose exit this box is follows the same default route into the TUN.
+traffic leaves direct rather than into a device nothing reads.
 
 The rendered xray configuration on those systems has no `tproxy_in`
 inbound and no `sockopt.mark` on any outbound. `socks_probe_in`,
 `socks_local_in`, `api_in`, the balancer, the geodata and the exit measurement
 are the same on every system.
 
-The overlay interface of EasyTier in console mode is the one holding the
-console network's address, found at run time;
-[network.md](network.md) says how.
-
-Off, a forwarded scope is forwarded and masqueraded like any router's. The
+Off, the forwarded scope is forwarded and masqueraded like any router's. The
 firewall's `input` chain accepts what TPROXY diverted from any served
 network, exposed or not: the mark is set on the way in and on nothing else.
 
@@ -105,19 +94,21 @@ One more listener reaches xray outside every scope: `socks_probe_in`, on
 loopback, which carries the hub's own measurement of each node. "Exit
 selection" holds it.
 
-## What an overlay member can and cannot do
+## How a client uses a hub
 
-An overlay interface is a WireGuard tunnel: it has no ARP, and a packet
-enters it only when a peer's AllowedIPs covers the destination. An overlay
-member that sets this box as its gateway sends its internet traffic into a
-tunnel that drops it. The overlay itself has to name this box an exit node
-(NetBird: a network route for `0.0.0.0/0` with this box as the routing
-peer; EasyTier: this box published as an exit node). NetBird then adds its
-own forward and masquerade rules for that route, and the member's AllowedIPs
-covers everything. The member's traffic then leaves through the box's own
-uplink, or through the exit nodes with `is_overlay_proxy_enabled` on.
+A client picks which hub serves its requests: the client sends a request to
+the hub it chose, over the hub's channel, and that hub carries it out with
+its own way out and its proxy scopes. A request does not reach a hub by an
+overlay route. No virtual network makes the hub its members' gateway, and no
+member's traffic is diverted into the proxy; the hub builds no gateway
+feature for overlays.
 
-The hub builds no gateway feature for overlays.
+| Rule | Reason |
+| --- | --- |
+| A virtual network carries a client's channel to the hub and the subnet routes a person chose ([network.md](network.md), "Two overlays at once"; [../client.md](../client.md), "The subnet routes"), and nothing the proxy diverts. | iffi 2026-12-25: a client chooses which hub serves its requests, per app from 0.8, so an overlay gateway would be a second way to the same thing. |
+| The talk and the routes between hubs are a matter of their own, apart from this page. | Two hubs joined by a virtual network are two peers of it, not a client and its gateway. |
+| An agent runs no TUN. | The agent is a puppet of the hub ([../agent.md](../agent.md)), and a managed machine's traffic is its own. |
+| A `routing.json` that still holds `is_overlay_proxy_enabled` loads with the key dropped, and the next write leaves it out. | 0.7.7 removed the scope with no transition. |
 
 ## What setup writes
 
@@ -130,9 +121,8 @@ in the browser alike.
 | `server` | nothing by themselves: no network is served | asked, on by default | the nodes are saved, every scope is off, and the review and the status strip say the proxy is not used |
 
 An answers document states `is_local` itself, and false when it names none,
-so a document that gives a server nodes alone turns no scope on. On macOS and
-Windows the answer sets the overlay scope as well, since one TUN carries both.
-The **Proxy** page turns any scope on or off later.
+so a document that gives a server nodes alone turns no scope on. The
+**Proxy** page turns any scope on or off later.
 
 ## A configuration from an earlier build
 
@@ -309,8 +299,7 @@ decides where they resolve. The measurements and the lookup of an exit's
 own name leave by the direct routes the TUN section names.
 
 An overlay member's names are its own resolver's: dnsmasq serves the served
-networks only, and the member's query to a public resolver is diverted like
-any other connection when the overlay scope is on.
+networks only.
 
 The direct resolver's query is one packet per name: xray asks for A records
 only, and a NAT router in front of the uplink was measured dropping the
@@ -333,7 +322,7 @@ address resolved nothing until the daemon restarted.
 | --- | --- |
 | every exit node down, direct fallback off | forwarded and hub-scope traffic fails, and so do the served networks' names; the panel and the proxy's own lookups keep working |
 | every exit node down, direct fallback on | that traffic leaves through the uplink; dnsmasq asks `direct_dns` after xray does not answer |
-| every enabled exit node down while the scope reads `lan`, `overlay`, `hub` or several | the **Dashboard** and the **Proxy** page show `ui.proxy.dead_exits`, or `ui.proxy.dead_exits_fallback` while traffic falls back; a scope reading `off` or `unused` sends nothing to the exits and shows no notice |
+| every enabled exit node down while the scope reads `lan`, `hub` or both | the **Dashboard** and the **Proxy** page show `ui.proxy.dead_exits`, or `ui.proxy.dead_exits_fallback` while traffic falls back; a scope reading `off` or `unused` sends nothing to the exits and shows no notice |
 | the frame that first shows every enabled exit node down, or the `direct` exit pinned, while a scope takes traffic | the status strip's proxy chip and the **Proxy** page's badges turn warn and read `<scope> → state.exit_down_cut` while the fallback is off, `<scope> → state.exit_down_direct` while traffic falls back |
 | the exit node goes down | the first failed dial through it starts a measurement at once ("A failed dial"); the hub measures the failure twice, then overrides the balancer with the next node by score |
 | a node other than the exit goes down | the hub records the failure and drops that node from the candidates |

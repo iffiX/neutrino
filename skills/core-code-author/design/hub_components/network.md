@@ -213,8 +213,7 @@ is the cost of closing it, said before the press: how many managed devices
 are reaching this hub across it right now. Closing an overlay's chip closes
 the hub's ports to that overlay's senders. It also takes the overlay's
 devices out of the forward chain's accepts, so where that chain's policy is
-drop, no new connection is forwarded to or from the overlay. The proxy's
-overlay scope stops diverting from it too. Its peer port stays open while its
+drop, no new connection is forwarded to or from the overlay. Its peer port stays open while its
 engine runs, and every other port on the overlay is the engine's and the
 system firewall's matter.
 
@@ -242,8 +241,8 @@ EasyTier in console mode is the one provider whose device the hub does not
 name: the engine brings up its own, `tun0` on Neutrino. The overlay's
 interface is then the one holding the address the engine reports for the
 console's network, found at run time by `overlay/ops.py` and handed to the
-renderer in place of `easytier`, for the input chain, the forward chain and
-the overlay scope alike. Each routing pass records which devices the loaded
+renderer in place of `easytier`, for the input chain and the forward chain
+alike. Each routing pass records which devices the loaded
 ruleset names; every half minute the panel compares the devices found with
 that record and runs the pass again when they differ. With no network from
 the console yet, the rules name no device for it. The found name is run-time
@@ -1381,25 +1380,25 @@ global in dnsmasq and the address itself says which network it is in.
 ## What the proxy may divert
 
 The proxy is one xray process, and the mode decides which traffic can reach
-it. Four paths exist, each with its own mechanism, and none of them implies
+it. Three paths exist, each with its own mechanism, and none of them implies
 another:
 
 | Traffic | server | side_gateway | router | Diverted by |
 | --- | --- | --- | --- | --- |
 | Machines on a served network | — | yes | yes | the prerouting chain, into the TPROXY inbound |
-| Overlay members whose exit this box is | yes | yes | yes | the prerouting chain on the overlay interfaces on Linux, behind `is_overlay_proxy_enabled`; the TUN on macOS and Windows |
 | This box's own traffic | yes | yes | yes | the output chain on Linux, behind `is_local_proxy_enabled`, which returns xray's own packets, the hub's NetBird and EasyTier units' packets (matched by their cgroup), every packet another subsystem already marked and the UDP NetBird's WireGuard port sends, before anything is marked; the TUN on macOS and Windows, with the engines' endpoints routed past it ([proxy.md](proxy.md)) |
 | The served networks' DNS | — | yes | yes | dnsmasq's only upstream, the xray DNS inbound |
 
 `server` has no row for a served network because it serves none: no
 interface holds a role, so there is no network to divert, and the panel does
-not draw that switch in server mode on any system. An overlay member that
-named this box its exit is forwarded in every mode, by the overlay's own
-rules, so that scope exists in every mode. What the panel reports is a
-*scope*: off, unused, the served networks, the overlays, this box, or
-several. On macOS and Windows the overlay scope and the box's own
-scope divert through a TUN device rather than a chain
-([proxy.md](proxy.md), "The TUN on macOS and Windows").
+not draw that switch in server mode on any system. What the panel reports
+is a *scope*: off, unused, the served networks, this box, or both. On macOS
+and Windows the box's own scope diverts through a TUN device rather than a
+chain ([proxy.md](proxy.md), "The TUN on macOS and Windows"). No virtual
+network's traffic is diverted: a client picks which hub serves its
+requests, the hub is no overlay gateway, the talk between hubs is apart,
+and an agent runs no TUN ([proxy.md](proxy.md), "How a client uses a
+hub").
 
 There is no master switch above these: each scope is its own switch, and
 off is all of them off — the honest state for finding out whether the proxy

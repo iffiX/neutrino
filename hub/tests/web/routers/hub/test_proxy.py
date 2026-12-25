@@ -30,7 +30,6 @@ from tests.modules.xray.test_geodata import NEW, fake_release_fetcher
 
 ROUTING = {
     "is_proxy_enabled": True,
-    "is_overlay_proxy_enabled": False,
     "is_direct_fallback_enabled": False,
     "is_geoip_split_enabled": True,
     "direct_domains": [],
@@ -204,13 +203,13 @@ def test_saving_the_settings_answers_with_the_same_view(client):
 @pytest.mark.parametrize("system", ["linux", "darwin", "win32"])
 @pytest.mark.parametrize(
     "switch",
-    ["is_proxy_enabled", "is_overlay_proxy_enabled", "is_local_proxy_enabled"],
+    ["is_proxy_enabled", "is_local_proxy_enabled"],
 )
 def test_every_scope_may_be_switched_on_on_every_system(
     client, monkeypatch, system, switch
 ):
-    """macOS and Windows divert the hub's own and the overlays' traffic
-    through the TUN device; no scope is refused for the system it runs on."""
+    """macOS and Windows divert the hub's own traffic through the TUN
+    device; no scope is refused for the system it runs on."""
     opened, runtime = client
     monkeypatch.setattr(sys, "platform", system)
     routing = {**ROUTING, "is_proxy_enabled": False, switch: True}
@@ -416,3 +415,16 @@ def test_the_page_shows_and_stores_no_listener(client):
     assert saved.status_code == 200
     assert "socks_ports" not in saved.json()
     assert "socks_ports" not in runtime.files["xray/routing.json"]
+
+
+def test_a_0_7_6_overlay_scope_is_dropped_from_the_file(client):
+    opened, runtime = client
+    runtime.files["xray/routing.json"] = {**ROUTING, "is_overlay_proxy_enabled": True}
+
+    view = opened.get("/api/hub/proxy").json()
+    opened.post(
+        "/api/hub/proxy/set", json={**ROUTING, "is_overlay_proxy_enabled": True}
+    )
+
+    assert "is_overlay_proxy_enabled" not in view
+    assert "is_overlay_proxy_enabled" not in runtime.files["xray/routing.json"]

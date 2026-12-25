@@ -506,8 +506,6 @@ export interface DnsServer {
 export interface ProxySettings {
   /** The served networks' switch: off leaves forwarded traffic alone. */
   is_proxy_enabled: boolean;
-  /** The overlays' switch, for members using this box as their exit node. */
-  is_overlay_proxy_enabled: boolean;
   is_direct_fallback_enabled: boolean;
   is_geoip_split_enabled: boolean;
   direct_domains: string[];

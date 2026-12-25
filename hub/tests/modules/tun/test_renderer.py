@@ -35,7 +35,6 @@ def plan(**facts) -> TunPlan:
         "gateway": "192.168.1.1",
         "local_networks": ["192.168.1.20/24"],
         "kept_out": [],
-        "forwarding_devices": [],
         **facts,
     }
     return render_tun_plan(**given)
@@ -68,16 +67,11 @@ def test_tun2socks_starts_on_the_device_pointed_at_the_local_inbound(device, bin
         ({}, True, False),
         ({"is_proxy_enabled": True}, True, False),
         ({"is_local_proxy_enabled": True}, True, True),
-        ({"is_overlay_proxy_enabled": True}, True, True),
-        (
-            {"is_local_proxy_enabled": True, "is_overlay_proxy_enabled": True},
-            True,
-            True,
-        ),
+        ({"is_overlay_proxy_enabled": True}, True, False),
         ({"is_local_proxy_enabled": True}, False, False),
     ],
 )
-def test_the_device_is_wanted_for_the_hub_or_the_overlays_with_an_exit(
+def test_the_device_is_wanted_for_the_hubs_own_traffic_with_an_exit(
     routing, has_exit, is_wanted
 ):
     assert is_tun_wanted(routing, has_exit=has_exit) is is_wanted
@@ -136,10 +130,9 @@ def test_an_uplink_with_no_gateway_keeps_its_routes_on_the_interface():
 
 
 def test_a_plan_reads_back_what_it_wrote():
-    rendered = plan(kept_out=["223.5.5.5"], forwarding_devices=["utun4", "utun4"])
+    rendered = plan(kept_out=["223.5.5.5"])
 
     assert TunPlan.from_dict(rendered.to_dict()) == rendered
-    assert rendered.forwarding_devices == ("utun4",)
 
 
 def test_macos_addresses_the_utun_to_itself_and_routes_by_host_or_net():

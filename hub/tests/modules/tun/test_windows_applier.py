@@ -1,10 +1,9 @@
 """The TUN plan on Windows, with PowerShell faked.
 
-What these pin: one script gives the adapter its address, turns forwarding
-on where the plan forwards and adds every route in the plan's order; what
-it reports added is what is recorded, in that order, with the refused ones
-as failures; a withdrawal removes the recorded routes in reverse and turns
-off only the forwarding the hub turned on.
+What these pin: one script gives the adapter its address and adds every
+route in the plan's order; what it reports added is what is recorded, in
+that order, with the refused ones as failures; a withdrawal removes the
+recorded routes in reverse.
 """
 
 import pytest
@@ -25,7 +24,7 @@ UPPER_HALF = "128.0.0.0/1"  # scan: allow
 TUN_ADDRESS = "198.18.0.1"  # scan: allow
 
 
-def plan(*, forwarding=()):
+def plan():
     return render_tun_plan(
         device="neutrino_tun",
         start_argv=["C:\\hub\\bin\\tun2socks.exe"],
@@ -33,7 +32,6 @@ def plan(*, forwarding=()):
         gateway="192.168.1.1",
         local_networks=["192.168.1.20/24"],
         kept_out=["203.0.113.10", "223.5.5.5"],
-        forwarding_devices=list(forwarding),
     )
 
 
@@ -54,16 +52,13 @@ def test_one_script_addresses_the_adapter_and_adds_every_route_in_order():
         {
             TUN_WINDOWS_UP_SCRIPT: {
                 "added": [entry["prefix"] for entry in ROUTES],
-                "forwarded": ["wt0", "neutrino_tun"],
                 "failed": [],
             }
         }
     )
     kept = []
 
-    state = TunWindowsApplier(powershell=powershell).bring_up(
-        plan(forwarding=["wt0", "neutrino_tun"]), keep=kept.append
-    )
+    state = TunWindowsApplier(powershell=powershell).bring_up(plan(), keep=kept.append)
 
     assert powershell.runs == [
         (
@@ -72,7 +67,6 @@ def test_one_script_addresses_the_adapter_and_adds_every_route_in_order():
                 "alias": "neutrino_tun",
                 "address": TUN_ADDRESS,
                 "prefix_length": 30,
-                "forwarding": ["wt0", "neutrino_tun"],
                 "routes": ROUTES,
             },
         )
@@ -80,7 +74,6 @@ def test_one_script_addresses_the_adapter_and_adds_every_route_in_order():
     assert [entry.destination for entry in state.routes] == [
         entry["prefix"] for entry in ROUTES
     ]
-    assert state.forwarded_devices == ["wt0", "neutrino_tun"]
     assert kept == [state]
 
 
@@ -89,7 +82,6 @@ def test_a_route_the_script_could_not_add_is_a_failure_and_not_recorded():
         {
             TUN_WINDOWS_UP_SCRIPT: {
                 "added": ["223.5.5.5/32", "0.0.0.0/1", UPPER_HALF],
-                "forwarded": [],
                 "failed": {
                     "prefix": "203.0.113.10/32",
                     "detail": "The object already exists.",
@@ -108,26 +100,21 @@ def test_a_route_the_script_could_not_add_is_a_failure_and_not_recorded():
     assert state.failures == ["203.0.113.10/32: The object already exists."]
 
 
-def test_a_withdrawal_removes_in_reverse_and_turns_off_what_was_turned_on():
+def test_a_withdrawal_removes_in_reverse():
     powershell = FakePowerShell(
-        {
-            TUN_WINDOWS_UP_SCRIPT: {
-                "added": [entry["prefix"] for entry in ROUTES],
-                "forwarded": "wt0",
-            }
-        }
+        {TUN_WINDOWS_UP_SCRIPT: {"added": [entry["prefix"] for entry in ROUTES]}}
     )
     applier = TunWindowsApplier(powershell=powershell)
-    state = applier.bring_up(plan(forwarding=["wt0", "neutrino_tun"]))
+    state = applier.bring_up(plan())
 
     notes = applier.withdraw(state)
 
     assert powershell.runs[-1] == (
         TUN_WINDOWS_DOWN_SCRIPT,
-        {"routes": list(reversed(ROUTES)), "forwarding": ["wt0"]},
+        {"routes": list(reversed(ROUTES))},
     )
     assert notes[0] == f"route {UPPER_HALF} withdrawn"
-    assert notes[-1] == "forwarding off on wt0"
+    assert len(notes) == len(ROUTES)
 
 
 def test_nothing_applied_runs_no_script():
@@ -160,7 +147,7 @@ def test_endpoint_routes_are_added_and_removed_beside_the_plan():
 
     assert powershell.runs == [
         (TUN_WINDOWS_ROUTES_SCRIPT, {"routes": ROUTES[:2]}),
-        (TUN_WINDOWS_DOWN_SCRIPT, {"routes": ROUTES[:1], "forwarding": []}),
+        (TUN_WINDOWS_DOWN_SCRIPT, {"routes": ROUTES[:1]}),
     ]
     assert [route.destination for route in added] == ["203.0.113.10/32"]
     assert failures == ["223.5.5.5/32: exists"]

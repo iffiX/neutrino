@@ -4,8 +4,7 @@ Each routing pass there renders the plan from the scopes and from what the
 machine says now, keeps it in the plan file, and hands tun2socks's start
 line to the process controller, enabled while the plan stands and disabled
 when it does not. Inside the service a keeper follows the plan file: once
-tun2socks has opened the device it brings the address, the forwarding and
-the routes up, keeps a host route for every address the running overlay
+tun2socks has opened the device it brings the address and the routes up, keeps a host route for every address the running overlay
 engines reach their peers at as those come and go, and when tun2socks ends
 it withdraws exactly what it added.
 The supervisor ends tun2socks before xray stops, restarts or is found
@@ -77,7 +76,6 @@ from neutrino_hub.modules.xray.constants import (
     XRAY_LOCAL_SOCKS_PORT,
     XRAY_NODES_FILE,
     XRAY_ROUTING_FILE,
-    XRAY_SCOPE_OVERLAY,
 )
 from neutrino_hub.modules.xray.node_config import XrayNodeList
 from neutrino_hub.modules.xray.node_probe import resolve_direct
@@ -127,14 +125,6 @@ def plan_tun(network: RouterNetworkConfig, routing: dict) -> "TunPlan | None":
         address = _resolved(name, resolvers=resolvers)
         if address and address not in kept_out:
             kept_out.append(address)
-    forwarding = []
-    if routing.get(XRAY_SCOPE_OVERLAY, False):
-        present = _present_devices()
-        forwarding = [
-            name for name in network.exposed_overlay_device_names if name in present
-        ]
-        if forwarding and hub_os() == PLATFORM_OS_WINDOWS:
-            forwarding.append(device)
     return render_tun_plan(
         device=device,
         start_argv=render_start_line(
@@ -146,7 +136,6 @@ def plan_tun(network: RouterNetworkConfig, routing: dict) -> "TunPlan | None":
         gateway=uplink.get("gateway", ""),
         local_networks=_local_networks(device),
         kept_out=kept_out,
-        forwarding_devices=forwarding,
     )
 
 

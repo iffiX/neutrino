@@ -1,10 +1,10 @@
 """What the TUN device on a macOS or Windows hub is and which routes it takes.
 
 Pure: the scopes, the uplink and the addresses that stay out in, the
-tun2socks start line and the route plan out. Two scopes divert through the
-device, the hub's own and the overlays'; the plan sends both halves of the
-address space to it, and keeps a direct route through the uplink for every
-address that has to stay out of it. Applying the plan is
+tun2socks start line and the route plan out. The hub's own scope diverts
+through the device; the plan sends both halves of the address space to it,
+and keeps a direct route through the uplink for every address that has to
+stay out of it. Applying the plan is
 :mod:`neutrino_hub.modules.tun.ops`.
 """
 
@@ -20,11 +20,7 @@ from neutrino_hub.modules.tun.constants import (
     TUN_WINDOWS_ON_LINK,
     TUN_WINDOWS_ROUTE_METRIC,
 )
-from neutrino_hub.modules.xray.constants import (
-    XRAY_LOCAL_SOCKS_LISTEN,
-    XRAY_SCOPE_HUB,
-    XRAY_SCOPE_OVERLAY,
-)
+from neutrino_hub.modules.xray.constants import XRAY_LOCAL_SOCKS_LISTEN, XRAY_SCOPE_HUB
 
 
 @dataclass(frozen=True)
@@ -97,8 +93,6 @@ class TunPlan:
             none.
         routes: The routes, in the order they are added: the direct ones
             first, the two halves onto the device last.
-        forwarding_devices: The interfaces IP forwarding is turned on for,
-            when the overlay scope is on.
     """
 
     device: str
@@ -108,7 +102,6 @@ class TunPlan:
     start_argv: tuple
     uplink: str
     routes: tuple
-    forwarding_devices: tuple = ()
     gateway: str = ""
 
     def to_dict(self) -> dict:
@@ -126,7 +119,6 @@ class TunPlan:
             "uplink": self.uplink,
             "gateway": self.gateway,
             "routes": [route.to_dict() for route in self.routes],
-            "forwarding_devices": list(self.forwarding_devices),
         }
 
     @classmethod
@@ -151,28 +143,22 @@ class TunPlan:
             start_argv=tuple(str(word) for word in data["start_argv"]),
             uplink=str(data["uplink"]),
             routes=tuple(TunRoute.from_dict(route) for route in data["routes"]),
-            forwarding_devices=tuple(
-                str(name) for name in data.get("forwarding_devices") or ()
-            ),
             gateway=str(data.get("gateway") or ""),
         )
 
 
 def is_tun_wanted(routing: dict, *, has_exit: bool) -> bool:
-    """Whether a scope that diverts through the TUN is on.
+    """Whether the scope that diverts through the TUN is on.
 
     Args:
         routing: Parsed ``config/xray/routing.json``.
         has_exit: Whether an enabled exit node can be rendered.
 
     Returns:
-        True when the hub's own scope or the overlay scope is on and there
-        is an exit to send it to.
+        True when the hub's own scope is on and there is an exit to send it
+        to.
     """
-    is_scoped = bool(routing.get(XRAY_SCOPE_HUB, False)) or bool(
-        routing.get(XRAY_SCOPE_OVERLAY, False)
-    )
-    return is_scoped and has_exit
+    return bool(routing.get(XRAY_SCOPE_HUB, False)) and has_exit
 
 
 def render_start_line(*, binary: str, device: str, socks_port: int) -> list:
@@ -207,7 +193,6 @@ def render_tun_plan(
     gateway: str,
     local_networks: list,
     kept_out: list,
-    forwarding_devices: list,
 ) -> TunPlan:
     """The plan for the device and the routes around it.
 
@@ -221,8 +206,6 @@ def render_tun_plan(
         kept_out: The addresses that stay out of the device: the exit nodes,
             the direct resolver, the reference host, the overlays' servers.
             Anything that is not an IPv4 address is left out.
-        forwarding_devices: The interfaces forwarding is turned on for; empty
-            when the overlay scope is off.
 
     Returns:
         The plan. Each address kept out is one host route through the
@@ -242,7 +225,6 @@ def render_tun_plan(
         start_argv=tuple(start_argv),
         uplink=uplink,
         routes=tuple(routes),
-        forwarding_devices=tuple(dict.fromkeys(forwarding_devices)),
         gateway=gateway,
     )
 

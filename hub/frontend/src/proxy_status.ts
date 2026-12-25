@@ -33,7 +33,6 @@ export interface ProxyStatus {
 
 const SCOPE_KEYS: Record<string, string> = {
   lan: "state.lan",
-  overlay: "state.overlay",
   hub: "state.hub",
 };
 const SCOPE_JOINER = "+";

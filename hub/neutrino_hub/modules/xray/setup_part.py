@@ -95,8 +95,6 @@ def write_answers(proxy) -> None:
     routing = read_config(XRAY_ROUTING_FILE)
     routing["is_proxy_enabled"] = proxy.is_enabled
     routing["is_local_proxy_enabled"] = proxy.is_enabled and proxy.is_local
-    if not is_linux():
-        routing["is_overlay_proxy_enabled"] = routing["is_local_proxy_enabled"]
     write_config(XRAY_ROUTING_FILE, routing)
 
 

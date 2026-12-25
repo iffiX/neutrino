@@ -102,7 +102,6 @@ class RouterNftRenderer:
                 routing=routing,
                 xray_uid=xray_uid,
                 lan_devices=self._lans,
-                exposed_overlay_devices=self._exposed_overlays,
                 engine_cgroups=list(engine_cgroups or []),
             )
         )

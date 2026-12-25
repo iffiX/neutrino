@@ -92,12 +92,9 @@ SYSTEMS = {
 }
 SCOPES = {
     "hub": {"is_local_proxy_enabled": True},
-    "overlay": {"is_overlay_proxy_enabled": True},
-    "both": {"is_local_proxy_enabled": True, "is_overlay_proxy_enabled": True},
 }
 ROUTING = {
     "is_proxy_enabled": False,
-    "is_overlay_proxy_enabled": False,
     "is_local_proxy_enabled": False,
     "direct_dns": [{"address": "223.5.5.5", "port": 53}],
 }
@@ -197,8 +194,6 @@ CASES = [
     for scope, has_overlays in (
         ("hub", False),
         ("hub", True),
-        ("overlay", True),
-        ("both", True),
     )
 ]
 
@@ -277,8 +272,12 @@ def test_a_console_named_by_its_token_alone_is_easytiers_own(machine, monkeypatc
 
 @pytest.mark.parametrize(
     "routing",
-    [ROUTING, {**ROUTING, "is_proxy_enabled": True}],
-    ids=["every scope off", "the served networks alone"],
+    [
+        ROUTING,
+        {**ROUTING, "is_proxy_enabled": True},
+        {**ROUTING, "is_overlay_proxy_enabled": True},
+    ],
+    ids=["every scope off", "the served networks alone", "a 0.7.6 overlay scope"],
 )
 def test_no_tun_scope_is_no_plan(machine, routing):
     network = machine("darwin", has_overlays=True)
@@ -290,7 +289,7 @@ def test_no_enabled_exit_is_no_plan(machine, monkeypatch):
     network = machine("windows", has_overlays=False)
     monkeypatch.setattr(ops, "resolve_node_secrets", lambda node_list: None)
 
-    assert ops.plan_tun(network, {**ROUTING, **SCOPES["both"]}) is None
+    assert ops.plan_tun(network, {**ROUTING, **SCOPES["hub"]}) is None
 
 
 def test_no_way_out_is_no_plan(machine, monkeypatch):
@@ -310,7 +309,7 @@ def test_linux_has_no_plan(machine, monkeypatch):
 def test_xray_is_bound_to_the_uplink_while_a_tun_scope_is_on(machine):
     machine("windows", has_overlays=False)
 
-    assert ops.egress_interface({**ROUTING, **SCOPES["overlay"]}) == "Ethernet"
+    assert ops.egress_interface({**ROUTING, **SCOPES["hub"]}) == "Ethernet"
     assert ops.egress_interface(ROUTING) == ""
 
 
@@ -463,7 +462,6 @@ def a_plan(**facts) -> TunPlan:
         "gateway": "192.168.1.1",
         "local_networks": ["192.168.1.20/24"],
         "kept_out": ["223.5.5.5"],
-        "forwarding_devices": [],
         **facts,
     }
     return render_tun_plan(**given)

@@ -1,12 +1,9 @@
 """Bringing the TUN plan up on Windows and taking it down again.
 
 One script gives the wintun adapter tun2socks opened its address with
-``New-NetIPAddress``, turns forwarding on with ``Set-NetIPInterface`` for
-the interfaces the plan forwards for, and adds each route in the plan's
-order with ``New-NetRoute``, all in the active store so a reboot keeps
-none of it. Another removes each recorded route in reverse with
-``Remove-NetRoute`` and turns forwarding off again where the hub turned it
-on.
+``New-NetIPAddress`` and adds each route in the plan's order with
+``New-NetRoute``, all in the active store so a reboot keeps none of it.
+Another removes each recorded route in reverse with ``Remove-NetRoute``.
 
 Not pure: runs PowerShell.
 """
@@ -22,7 +19,7 @@ from neutrino_hub.system.powershell_run import listed, run_powershell
 
 
 class TunWindowsApplier:
-    """Drives the wintun adapter's address, forwarding and routes."""
+    """Drives the wintun adapter's address and routes."""
 
     def __init__(self, *, powershell=None):
         """
@@ -34,7 +31,7 @@ class TunWindowsApplier:
         self._powershell = powershell if powershell is not None else run_powershell
 
     def bring_up(self, plan: TunPlan, *, keep=None) -> TunAppliedState:
-        """Give the adapter its address, turn forwarding on, add the routes.
+        """Give the adapter its address and add the routes.
 
         Args:
             plan: The plan.
@@ -46,8 +43,7 @@ class TunWindowsApplier:
             as a failure.
 
         Raises:
-            OSError: When PowerShell cannot run or the address or forwarding
-                is refused.
+            OSError: When PowerShell cannot run or the address is refused.
         """
         answer = self._powershell(
             TUN_WINDOWS_UP_SCRIPT,
@@ -55,7 +51,6 @@ class TunWindowsApplier:
                 "alias": plan.device,
                 "address": plan.address,
                 "prefix_length": plan.prefix_length,
-                "forwarding": list(plan.forwarding_devices),
                 "routes": [windows_route_document(route) for route in plan.routes],
             },
         )
@@ -63,7 +58,6 @@ class TunWindowsApplier:
         state = TunAppliedState(
             plan=plan.to_dict(),
             routes=[route for route in plan.routes if route.destination in added],
-            forwarded_devices=[str(name) for name in listed(answer.get("forwarded"))],
             failures=[
                 f"{entry.get('prefix', '')}: {entry.get('detail', '')}"
                 for entry in listed(answer.get("failed"))
@@ -113,27 +107,23 @@ class TunWindowsApplier:
             return []
         self._powershell(
             TUN_WINDOWS_DOWN_SCRIPT,
-            {
-                "routes": [windows_route_document(route) for route in routes],
-                "forwarding": [],
-            },
+            {"routes": [windows_route_document(route) for route in routes]},
         )
         return [f"route {route.destination} withdrawn" for route in routes]
 
     def withdraw(self, state: TunAppliedState) -> list:
-        """Remove every recorded route in reverse and turn forwarding back off.
+        """Remove every recorded route in reverse.
 
         Args:
             state: What a bring-up applied.
 
         Returns:
-            One line per route removed and one per interface whose
-            forwarding was turned off.
+            One line per route removed.
 
         Raises:
             OSError: When PowerShell cannot run.
         """
-        if not state.routes and not state.forwarded_devices:
+        if not state.routes:
             return []
         self._powershell(
             TUN_WINDOWS_DOWN_SCRIPT,
@@ -141,9 +131,8 @@ class TunWindowsApplier:
                 "routes": [
                     windows_route_document(route) for route in reversed(state.routes)
                 ],
-                "forwarding": list(state.forwarded_devices),
             },
         )
         return [
             f"route {route.destination} withdrawn" for route in reversed(state.routes)
-        ] + [f"forwarding off on {name}" for name in state.forwarded_devices]
+        ]

@@ -2,9 +2,7 @@
 
 The switches here are the proxy's scopes, and each stands alone.
 ``is_proxy_enabled`` sends the traffic this box forwards for the networks it
-serves through the exit nodes; ``is_overlay_proxy_enabled`` does the same for
-the overlay members using this box as their exit node;
-``is_local_proxy_enabled`` sends the box's own traffic — including netbird,
+serves through the exit nodes; ``is_local_proxy_enabled`` sends the box's own traffic — including netbird,
 which is the way back in when the overlay cannot reach its management plane
 directly; ``is_geoip_split_enabled`` decides whether Chinese destinations
 skip the proxy for whatever is sent to it.
@@ -42,6 +40,7 @@ from neutrino_hub.modules.xray.constants import (
     XRAY_NODES_FILE,
     XRAY_REMOTE_DNS_FIELD,
     XRAY_ROUTING_FILE,
+    XRAY_REMOVED_ROUTING_KEYS,
     XRAY_SCOPE_SWITCHES,
     XRAY_SUPERVISED_NAME,
     XRAY_VERSION,
@@ -159,11 +158,7 @@ def update_settings(
             config, where a bad value is a proxy that will not start rather
             than a setting that does nothing.
     """
-    is_exit_needed = (
-        settings.is_proxy_enabled
-        or settings.is_overlay_proxy_enabled
-        or settings.is_local_proxy_enabled
-    )
+    is_exit_needed = settings.is_proxy_enabled or settings.is_local_proxy_enabled
     if is_exit_needed and not runtime.node_list().enabled_nodes:
         raise _refusal("no_exit_node_enabled")
     if not settings.remote_dns:
@@ -435,13 +430,16 @@ class ProxyPanelPart:
 
         Returns:
             Parsed ``config/xray/routing.json``, its two resolver fields read
-            as lists.
+            as lists, and the keys of 0.7.6 that 0.7.7 removed dropped.
 
         Raises:
             FileNotFoundError: When the box is not set up.
             ValueError: When the file is not valid JSON.
         """
-        return with_resolver_lists(read_config(XRAY_ROUTING_FILE))
+        routing = with_resolver_lists(read_config(XRAY_ROUTING_FILE))
+        for key in XRAY_REMOVED_ROUTING_KEYS:
+            routing.pop(key, None)
+        return routing
 
     def node_list(self) -> XrayNodeList:
         """Read the current node list.

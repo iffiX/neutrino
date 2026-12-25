@@ -322,9 +322,11 @@ XRAY_RESTART_LOG_LINES = 5
 # The routing switches that send a scope to the exit nodes. Each stands
 # alone; every one needs an enabled exit, and with none they all read off.
 XRAY_SCOPE_LAN = "is_proxy_enabled"
-XRAY_SCOPE_OVERLAY = "is_overlay_proxy_enabled"
 XRAY_SCOPE_HUB = "is_local_proxy_enabled"
-XRAY_SCOPE_SWITCHES = (XRAY_SCOPE_LAN, XRAY_SCOPE_OVERLAY, XRAY_SCOPE_HUB)
+XRAY_SCOPE_SWITCHES = (XRAY_SCOPE_LAN, XRAY_SCOPE_HUB)
+# The routing keys a later release removed, dropped wherever the file is read
+# so the next write leaves them out: the overlay scope of 0.7.6.
+XRAY_REMOVED_ROUTING_KEYS = ("is_overlay_proxy_enabled",)
 
 # The proxy's two files under ``config/``, copied from their examples at setup.
 XRAY_NODES_FILE = "xray/nodes.json"

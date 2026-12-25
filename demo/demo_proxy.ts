@@ -55,7 +55,6 @@ const STAT_INTERVAL_S = 1;
 const SCOPE_OFF = "off";
 const SCOPE_UNUSED = "unused";
 const SCOPE_LAN = "lan";
-const SCOPE_OVERLAY = "overlay";
 const SCOPE_HUB = "hub";
 const SCOPE_JOINER = "+";
 
@@ -127,7 +126,6 @@ export class DemoProxy {
   };
   private settings: ProxySettings = {
     is_proxy_enabled: true,
-    is_overlay_proxy_enabled: false,
     is_local_proxy_enabled: false,
     is_direct_fallback_enabled: false,
     is_geoip_split_enabled: true,
@@ -370,17 +368,15 @@ export class DemoProxy {
   private scope(mode: NetworkModeKey): string {
     const {
       is_proxy_enabled: isLanOn,
-      is_overlay_proxy_enabled: isOverlayOn,
       is_local_proxy_enabled: isHubOn,
     } = this.applied;
     const parts = [
       ...(isLanOn && mode !== "server" ? [SCOPE_LAN] : []),
-      ...(isOverlayOn ? [SCOPE_OVERLAY] : []),
       ...(isHubOn ? [SCOPE_HUB] : []),
     ];
     if (parts.length > 0) {
       return parts.join(SCOPE_JOINER);
     }
-    return isLanOn || isOverlayOn || isHubOn ? SCOPE_UNUSED : SCOPE_OFF;
+    return isLanOn || isHubOn ? SCOPE_UNUSED : SCOPE_OFF;
   }
 }

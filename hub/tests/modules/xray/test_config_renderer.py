@@ -638,20 +638,6 @@ def test_the_resolvers_other_queries_follow_the_balancer():
     assert balanced["inboundTag"][-1] == "dns_internal"
 
 
-def test_the_overlay_scope_sends_the_transparent_inbound_to_the_balancer():
-    """An overlay whose members use this box as their exit node arrives on
-    the same transparent inbound the LAN does; dnsmasq is not its resolver,
-    so the DNS inbound answers directly while the LAN scope is off."""
-    config = render_with_exit(
-        "exit.example.net", is_proxy_enabled=False, is_overlay_proxy_enabled=True
-    )
-
-    balanced = next(r for r in config["routing"]["rules"] if r.get("balancerTag"))
-    assert balanced["inboundTag"][0] == "tproxy_in"
-    assert "dns_in" not in balanced["inboundTag"]
-    assert "node_hk1" in tags(config, "outbounds")
-
-
 def test_with_every_scope_off_an_exits_name_still_resolves_where_it_answers():
     """The hub keeps measuring with every scope off, and a node addressed by
     name is dialled by an address xray looks up itself. Only the direct
@@ -705,13 +691,11 @@ GOLDEN_DIR = Path(__file__).parent / "golden"
 def render_for_golden(
     *,
     is_transparent: bool,
-    is_overlay_proxy_enabled: bool = True,
     is_local_proxy_enabled: bool = True,
 ) -> dict:
     """Every scope switched on; the uplink is en0."""
     settings = {
         "is_proxy_enabled": True,
-        "is_overlay_proxy_enabled": is_overlay_proxy_enabled,
         "is_local_proxy_enabled": is_local_proxy_enabled,
         "is_geoip_split_enabled": True,
         "direct_domains": ["geosite:cn"],
@@ -763,19 +747,8 @@ def test_outside_linux_nothing_marks_and_the_tun_scopes_arrive_on_loopback():
     assert local["sniffing"]["destOverride"] == ["http", "tls", "quic"]
 
 
-@pytest.mark.parametrize(
-    ("is_overlay_proxy_enabled", "is_local_proxy_enabled"),
-    [(True, False), (False, True)],
-    ids=["overlay alone", "hub alone"],
-)
-def test_outside_linux_either_tun_scope_alone_opens_the_local_inbound(
-    is_overlay_proxy_enabled, is_local_proxy_enabled
-):
-    config = render_for_golden(
-        is_transparent=False,
-        is_overlay_proxy_enabled=is_overlay_proxy_enabled,
-        is_local_proxy_enabled=is_local_proxy_enabled,
-    )
+def test_outside_linux_the_hubs_own_scope_opens_the_local_inbound():
+    config = render_for_golden(is_transparent=False, is_local_proxy_enabled=True)
 
     assert "socks_local_in" in tags(config, "inbounds")
     (balancer,) = [
@@ -815,12 +788,8 @@ def test_outside_linux_what_leaves_directly_is_bound_to_the_uplink():
             assert outbound["streamSettings"]["sockopt"]["interface"] == "en0"
 
 
-def test_outside_linux_with_both_tun_scopes_off_nothing_is_tunneled():
-    config = render_for_golden(
-        is_transparent=False,
-        is_overlay_proxy_enabled=False,
-        is_local_proxy_enabled=False,
-    )
+def test_outside_linux_with_the_hubs_own_scope_off_nothing_is_tunneled():
+    config = render_for_golden(is_transparent=False, is_local_proxy_enabled=False)
 
     assert "socks_local_in" not in tags(config, "inbounds")
     assert "dns_out" not in tags(config, "outbounds")

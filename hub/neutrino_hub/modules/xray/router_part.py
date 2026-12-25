@@ -117,9 +117,9 @@ def dnsmasq_upstream(routing: dict, network_resolvers: list[dict]) -> list | Non
 class XrayNftPart:
     """The chains and rules of the ruleset that divert traffic into xray.
 
-    Three independent scopes: the networks the box serves, the overlay
-    members using it as their exit node, and the box itself. None implies
-    another, so a server can proxy its own traffic while forwarding nobody's.
+    Two independent scopes: the networks the box serves, and the box itself.
+    Neither implies the other, so a server can proxy its own traffic while
+    forwarding nobody's.
     """
 
     def __init__(
@@ -128,26 +128,22 @@ class XrayNftPart:
         routing: dict,
         xray_uid: int,
         lan_devices: list,
-        exposed_overlay_devices: list,
         engine_cgroups: list,
     ):
         """
         Args:
-            routing: Parsed ``config/xray/routing.json``; only the three scope
+            routing: Parsed ``config/xray/routing.json``; only the two scope
                 switches are read here.
             xray_uid: Numeric uid the xray service runs as. Traffic from this
                 uid is never diverted, which is what stops the proxy from
                 looping into itself.
             lan_devices: The served networks' devices.
-            exposed_overlay_devices: The exposed overlays' devices.
             engine_cgroups: The overlay engines' cgroups present now, each a
                 path under the cgroup root. Their packets leave directly while
                 the local proxy is on.
         """
         self._lans = list(lan_devices)
-        self._exposed_overlays = list(exposed_overlay_devices)
         self._is_lan_proxy_enabled = routing.get("is_proxy_enabled", True)
-        self._is_overlay_proxy_enabled = routing.get("is_overlay_proxy_enabled", False)
         self._is_local_proxy_enabled = routing.get("is_local_proxy_enabled", False)
         self._xray_uid = xray_uid
         self._engine_cgroups = list(engine_cgroups)
@@ -201,7 +197,7 @@ class XrayNftPart:
             return "\n".join(lines)
         lines += [
             "        # Everything below is forwarded traffic being proxied: the",
-            "        # served networks, and the overlays whose members exit here.",
+            "        # served networks.",
             f"        iifname != {interface_set(diverted)} return",
             "        ip daddr @reserved_v4 return",
             "        meta l4proto { tcp, udp } "
@@ -260,12 +256,7 @@ class XrayNftPart:
     @property
     def diverted_interfaces(self) -> list[str]:
         """The interfaces whose forwarded traffic the proxy takes."""
-        names = []
-        if self._is_lan_proxy_enabled:
-            names += self._lans
-        if self._is_overlay_proxy_enabled:
-            names += self._exposed_overlays
-        return names
+        return list(self._lans) if self._is_lan_proxy_enabled else []
 
     def _overlay_wireguard_returns(self) -> list:
         """The output chain's returns for what an overlay's WireGuard sends.

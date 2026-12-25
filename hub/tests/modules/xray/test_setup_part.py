@@ -97,7 +97,7 @@ def test_a_server_given_nodes_and_not_its_own_traffic_saves_them_with_every_scop
     routing = read_config("xray/routing.json")
     assert routing["is_proxy_enabled"] is False
     assert routing["is_local_proxy_enabled"] is False
-    assert routing["is_overlay_proxy_enabled"] is False
+    assert "is_overlay_proxy_enabled" not in routing
     assert len(read_config("xray/nodes.json")["nodes"]) == 1
 
 
@@ -128,13 +128,12 @@ def _proxy_answered(path: str, is_local: bool, monkeypatch) -> wizard.WizardProx
     return asked._proxy
 
 
-@pytest.mark.parametrize("system", ["darwin", "win32"])
+@pytest.mark.parametrize("system", ["darwin", "win32", "linux"])
 @pytest.mark.parametrize("path", ["terminal", "browser"])
 @pytest.mark.parametrize("is_local", [True, False])
-def test_macos_and_windows_move_the_overlay_with_this_boxs_own_traffic(
+def test_this_boxs_own_traffic_is_the_one_answer_on_every_system(
     config_dir, monkeypatch, system, path, is_local
 ):
-    """Both scopes divert the whole machine there, so one answer sets both."""
     from neutrino_hub.utils.json_file import read_config
 
     monkeypatch.setattr("sys.platform", system)
@@ -142,19 +141,7 @@ def test_macos_and_windows_move_the_overlay_with_this_boxs_own_traffic(
 
     routing = read_config("xray/routing.json")
     assert routing["is_local_proxy_enabled"] is is_local
-    assert routing["is_overlay_proxy_enabled"] is is_local
-
-
-@pytest.mark.parametrize("path", ["terminal", "browser"])
-def test_linux_leaves_the_overlay_to_the_proxy_page(config_dir, monkeypatch, path):
-    from neutrino_hub.utils.json_file import read_config
-
-    monkeypatch.setattr("sys.platform", "linux")
-    setup_part.write_answers(_proxy_answered(path, True, monkeypatch))
-
-    routing = read_config("xray/routing.json")
-    assert routing["is_local_proxy_enabled"] is True
-    assert routing["is_overlay_proxy_enabled"] is False
+    assert "is_overlay_proxy_enabled" not in routing
 
 
 def test_skipping_the_proxy_empties_the_example_nodes(config_dir):

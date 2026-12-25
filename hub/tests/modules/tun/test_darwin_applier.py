@@ -1,12 +1,10 @@
-"""The TUN plan on macOS, with ifconfig, sysctl and route faked.
+"""The TUN plan on macOS, with ifconfig and route faked.
 
-What these pin: the utun device takes its address first, forwarding is
-turned on only when the plan forwards and was off, the uplink's scoped
+What these pin: the utun device takes its address first, the uplink's scoped
 default route goes in ahead of the plan's routes and one the system already
 holds is no failure, each route is added in the plan's order and kept as it
 is added, a route that is refused is recorded and the rest still go in, and
-a withdrawal deletes the recorded routes in reverse and sets forwarding
-back.
+a withdrawal deletes the recorded routes in reverse.
 """
 
 from neutrino_hub.modules.tun.darwin_applier import TunDarwinApplier
@@ -21,7 +19,7 @@ EVERYTHING = "0.0.0.0/0"  # scan: allow
 SCOPED_DEFAULT = ["-ifscope", "en0", "-net", EVERYTHING, "192.168.1.1"]
 
 
-def plan(*, forwarding=()):
+def plan():
     return render_tun_plan(
         device="utun225",
         start_argv=["/app/bin/tun2socks"],
@@ -29,7 +27,6 @@ def plan(*, forwarding=()):
         gateway="192.168.1.1",
         local_networks=["192.168.1.20/24"],
         kept_out=["203.0.113.10", "223.5.5.5"],
-        forwarding_devices=list(forwarding),
     )
 
 
@@ -59,7 +56,7 @@ def test_the_address_then_each_route_in_order():
     assert state.routes[0].is_scoped
     assert kept == [1, 2, 3, 4, 5]
     assert state.failures == []
-    assert state.forwarding_before == ""
+    assert not tools.ran("sysctl")
 
 
 def test_a_scoped_default_the_system_holds_is_left_alone():
@@ -95,38 +92,12 @@ def test_an_uplink_without_a_gateway_gets_no_scoped_default():
         gateway="",
         local_networks=["192.168.1.20/24"],
         kept_out=[],
-        forwarding_devices=[],
     )
 
     state = TunDarwinApplier(run=tools).bring_up(rendered)
 
     assert not tools.ran("route", "-n", "add", "-ifscope")
     assert [route.destination for route in state.routes] == ["0.0.0.0/1", UPPER_HALF]
-
-
-def test_forwarding_is_turned_on_when_the_overlays_exit_here_and_set_back_after():
-    tools = FakeTools()
-    tools.answers[("sysctl", "-n", "net.inet.ip.forwarding")] = "0\n"
-    applier = TunDarwinApplier(run=tools)
-
-    state = applier.bring_up(plan(forwarding=["utun4"]))
-    applier.withdraw(state)
-
-    assert ["sysctl", "-w", "net.inet.ip.forwarding=1"] in tools.calls
-    assert state.forwarding_before == "0"
-    assert tools.calls[-1] == ["sysctl", "-w", "net.inet.ip.forwarding=0"]
-
-
-def test_forwarding_already_on_is_left_alone():
-    tools = FakeTools()
-    tools.answers[("sysctl", "-n", "net.inet.ip.forwarding")] = "1\n"
-    applier = TunDarwinApplier(run=tools)
-
-    state = applier.bring_up(plan(forwarding=["utun4"]))
-    applier.withdraw(state)
-
-    assert not tools.ran("sysctl", "-w")
-    assert state.forwarding_before == ""
 
 
 def test_a_refused_route_is_recorded_and_the_rest_still_go_in():

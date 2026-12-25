@@ -1,18 +1,16 @@
 """Bringing the TUN plan up on macOS and taking it down again.
 
-``ifconfig`` gives the utun device tun2socks opened its address, ``sysctl``
-turns IP forwarding on when the plan forwards for the overlays, and
+``ifconfig`` gives the utun device tun2socks opened its address, and
 ``route add`` adds the uplink's scoped default route and then each route in
 the plan's order. Taking it down deletes each recorded route in reverse with
-``route delete`` and sets forwarding back to what it read before. A route
+``route delete``. A route
 onto the device that went away with it is already gone, which is not an
 error, and a scoped default route the system already held is left as it is.
 
-Not pure: runs ``ifconfig``, ``sysctl`` and ``route``.
+Not pure: runs ``ifconfig`` and ``route``.
 """
 
 from neutrino_hub.modules.tun.applied_state import TunAppliedState
-from neutrino_hub.modules.tun.constants import TUN_DARWIN_FORWARDING_KEY
 from neutrino_hub.modules.tun.renderer import (
     TunPlan,
     darwin_address_command,
@@ -35,7 +33,7 @@ class TunDarwinApplier:
         self._run = run if run is not None else run_command
 
     def bring_up(self, plan: TunPlan, *, keep=None) -> TunAppliedState:
-        """Give the device its address, turn forwarding on, add the routes.
+        """Give the device its address and add the routes.
 
         The uplink's scoped default route goes in ahead of the plan's
         routes, so the outbounds bound to the uplink keep a route to every
@@ -56,21 +54,6 @@ class TunDarwinApplier:
         if not address.is_success:
             state.failures.append(_failure(address))
             return state
-        if plan.forwarding_devices:
-            before = self._run(
-                ["sysctl", "-n", TUN_DARWIN_FORWARDING_KEY], is_checked=False
-            )
-            value = before.stdout.strip() if before.is_success else ""
-            if value != "1":
-                turned = self._run(
-                    ["sysctl", "-w", f"{TUN_DARWIN_FORWARDING_KEY}=1"],
-                    is_checked=False,
-                )
-                if turned.is_success:
-                    state.forwarding_before = value or "0"
-                else:
-                    state.failures.append(_failure(turned))
-                _keep(keep, state)
         routes = list(plan.routes)
         scoped = darwin_scoped_default_route(plan)
         if scoped is not None:
@@ -121,29 +104,19 @@ class TunDarwinApplier:
         return notes
 
     def withdraw(self, state: TunAppliedState) -> list:
-        """Delete every recorded route in reverse and set forwarding back.
+        """Delete every recorded route in reverse.
 
         Args:
             state: What a bring-up applied.
 
         Returns:
-            One line per route deleted and one when forwarding was set back.
+            One line per route deleted.
         """
         notes = []
         for route in reversed(state.routes):
             deleted = self._run(darwin_route_command("delete", route), is_checked=False)
             if deleted.is_success:
                 notes.append(f"route {route.destination} withdrawn")
-        if state.forwarding_before:
-            self._run(
-                [
-                    "sysctl",
-                    "-w",
-                    f"{TUN_DARWIN_FORWARDING_KEY}={state.forwarding_before}",
-                ],
-                is_checked=False,
-            )
-            notes.append("forwarding set back")
         return notes
 
 

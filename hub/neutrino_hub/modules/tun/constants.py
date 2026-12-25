@@ -31,8 +31,6 @@ TUN_DIVERTED_PREFIXES = ("0.0.0.0/1", "128.0.0.0/1")  # scan: allow
 TUN_WINDOWS_ROUTE_METRIC = 1
 # What Windows names as the next hop of a route onto an interface.
 TUN_WINDOWS_ON_LINK = "0.0.0.0"
-# macOS turns IP forwarding on for every interface at once.
-TUN_DARWIN_FORWARDING_KEY = "net.inet.ip.forwarding"
 
 # The plan the last routing pass rendered, and what the service applied of
 # it: every route added, in order, and the forwarding it turned on.
@@ -75,8 +73,7 @@ TUN_WINDOWS_ROUTES_SCRIPT = (
     + """@{added = $added; failed = $failed} | ConvertTo-Json -Compress -Depth 4
 """
 )
-# Gives the adapter its address, turns forwarding on where the document
-# asks, then adds each route in order.
+# Gives the adapter its address, then adds each route in order.
 TUN_WINDOWS_UP_SCRIPT = (
     """
 $present = Get-NetIPAddress -InterfaceAlias $d.alias -IPAddress $d.address `
@@ -85,34 +82,18 @@ if (-not $present) {
   New-NetIPAddress -InterfaceAlias $d.alias -IPAddress $d.address `
     -PrefixLength $d.prefix_length -PolicyStore ActiveStore | Out-Null
 }
-$forwarded = @()
-foreach ($alias in @($d.forwarding)) {
-  if (-not $alias) { continue }
-  $held = Get-NetIPInterface -InterfaceAlias $alias -AddressFamily IPv4 `
-    -ErrorAction SilentlyContinue
-  if ($held -and [string]$held.Forwarding -ne 'Enabled') {
-    Set-NetIPInterface -InterfaceAlias $alias -AddressFamily IPv4 `
-      -Forwarding Enabled
-    $forwarded += [string]$alias
-  }
-}"""
+"""
     + TUN_WINDOWS_ROUTE_LOOP
-    + """@{added = $added; forwarded = $forwarded; failed = $failed} |
-  ConvertTo-Json -Compress -Depth 4
+    + """@{added = $added; failed = $failed} | ConvertTo-Json -Compress -Depth 4
 """
 )
-# Removes each route in the order given and turns forwarding off again
-# where the hub turned it on. A route already gone is not an error.
+# Removes each route in the order given. A route already gone is not an
+# error.
 TUN_WINDOWS_DOWN_SCRIPT = """
 foreach ($route in @($d.routes)) {
   if (-not $route) { continue }
   Remove-NetRoute -DestinationPrefix $route.prefix -InterfaceAlias $route.alias `
     -NextHop $route.next_hop -Confirm:$false -ErrorAction SilentlyContinue
-}
-foreach ($alias in @($d.forwarding)) {
-  if (-not $alias) { continue }
-  Set-NetIPInterface -InterfaceAlias $alias -AddressFamily IPv4 `
-    -Forwarding Disabled -ErrorAction SilentlyContinue
 }
 @{withdrawn = $true} | ConvertTo-Json -Compress
 """

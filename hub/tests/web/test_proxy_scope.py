@@ -213,44 +213,6 @@ def test_nothing_applied_yet_answers_from_the_configuration(monkeypatch, tmp_pat
     assert runtime.proxy_scope() == "lan"
 
 
-OVERLAY_NETWORK = {
-    "mode": "router",
-    "interfaces": [
-        {"name": "enp2s0", "role": "wan"},
-        {"name": "enp1s0", "role": "lan", "lan": {"address": "192.168.100.1"}},
-    ],
-    "overlays": [{"provider": "netbird", "is_exposed": True}],
-}
-
-
-@pytest.mark.feature("proxy")
-def test_the_diverted_overlay_reads_beside_the_lan(monkeypatch, tmp_path):
-    """The interfaces the forwarded tproxy takes from are the set on the
-    line before it; which of them are overlays is the network's to say."""
-    runtime = runtime_with(
-        monkeypatch,
-        tmp_path,
-        routing=routing(is_overlay_proxy_enabled=True),
-        ruleset='        iifname != { "enp1s0", "wt0" } return\n' + LAN_DIVERSION,
-        network=OVERLAY_NETWORK,
-    )
-
-    assert runtime.proxy_scope() == "lan+overlay"
-
-
-@pytest.mark.feature("proxy")
-def test_the_overlay_alone_reads_as_overlay(monkeypatch, tmp_path):
-    runtime = runtime_with(
-        monkeypatch,
-        tmp_path,
-        routing=routing(is_proxy_enabled=False, is_overlay_proxy_enabled=True),
-        ruleset='        iifname != { "wt0" } return\n' + LAN_DIVERSION + HUB_DIVERSION,
-        network=OVERLAY_NETWORK,
-    )
-
-    assert runtime.proxy_scope() == "overlay+hub"
-
-
 SERVED_INTERFACES = [
     {"name": "enp2s0", "role": "wan"},
     {"name": "enp1s0", "role": "lan", "lan": {"address": "192.168.100.1"}},
@@ -268,11 +230,7 @@ SIDE_GATEWAY = {"mode": "side_gateway", "interfaces": SERVED_INTERFACES[1:]}
 
 def switches(*scopes: dict) -> dict:
     """The routing options with the scopes named on and every other off."""
-    routing = {
-        "is_proxy_enabled": False,
-        "is_overlay_proxy_enabled": False,
-        "is_local_proxy_enabled": False,
-    }
+    routing = {"is_proxy_enabled": False, "is_local_proxy_enabled": False}
     for scope in scopes:
         routing.update(scope)
     return routing
@@ -285,18 +243,12 @@ def switches(*scopes: dict) -> dict:
         (ROUTER, [], switches(LAN), "lan"),
         (SIDE_GATEWAY, [], switches(LAN), "lan"),
         (ROUTER, [], switches(LAN, HUB), "lan+hub"),
-        (ROUTER, NETBIRD_EXPOSED, switches(OVERLAY), "overlay"),
-        (SIDE_GATEWAY, NETBIRD_EXPOSED, switches(OVERLAY), "overlay"),
-        (SERVER, NETBIRD_EXPOSED, switches(OVERLAY), "overlay"),
-        (SERVER, EASYTIER_EXPOSED, switches(OVERLAY), "overlay"),
-        (ROUTER, NETBIRD_EXPOSED, switches(LAN, OVERLAY), "lan+overlay"),
-        (SERVER, NETBIRD_EXPOSED, switches(OVERLAY, HUB), "overlay+hub"),
-        (ROUTER, NETBIRD_EXPOSED, switches(LAN, OVERLAY, HUB), "lan+overlay+hub"),
+        (ROUTER, NETBIRD_EXPOSED, switches(LAN), "lan"),
+        (SIDE_GATEWAY, EASYTIER_EXPOSED, switches(LAN, HUB), "lan+hub"),
         (SERVER, [], switches(HUB), "hub"),
         (ROUTER, [], switches(HUB), "hub"),
-        (ROUTER, [], switches(OVERLAY), "unused"),
-        (SERVER, [], switches(OVERLAY), "unused"),
-        (SERVER, NETBIRD_CLOSED, switches(OVERLAY), "unused"),
+        (SERVER, NETBIRD_EXPOSED, switches(OVERLAY), "off"),
+        (SERVER, NETBIRD_CLOSED, switches(HUB), "hub"),
         (SERVER, [], switches(LAN), "unused"),
         (SERVER, NETBIRD_EXPOSED, switches(), "off"),
     ],
@@ -323,16 +275,16 @@ def test_the_ruleset_rendered_for_each_scope_reads_back(
     ("overlays", "routing", "scope"),
     [
         ([], switches(HUB), "hub"),
-        ([], switches(OVERLAY), "hub"),
-        (NETBIRD_EXPOSED, switches(OVERLAY), "overlay+hub"),
-        (NETBIRD_EXPOSED, switches(OVERLAY, HUB), "overlay+hub"),
+        (NETBIRD_EXPOSED, switches(HUB), "hub"),
+        (NETBIRD_EXPOSED, switches(OVERLAY), "off"),
         (NETBIRD_EXPOSED, switches(), "off"),
     ],
 )
-def test_outside_linux_the_overlay_switch_alone_takes_the_machine(
+def test_outside_linux_the_tun_is_the_hubs_own_scope_alone(
     monkeypatch, tmp_path, overlays, routing, scope
 ):
-    """The two scopes share one TUN, and its routes are the machine's."""
+    """The TUN carries the hub's own traffic, and a 0.7.6 overlay scope
+    diverts nothing."""
     runtime = runtime_with(
         monkeypatch,
         tmp_path,
@@ -360,7 +312,7 @@ def test_the_notice_shows_for_every_scope_that_takes_traffic():
         'const isScoped = frame.proxy_scope !== "off" && '
         'frame.proxy_scope !== "unused";'
     ) in strip
-    for word in ("lan", "overlay", "hub"):
+    for word in ("lan", "hub"):
         assert f'{word}: "state.{word}",' in strip
 
 
