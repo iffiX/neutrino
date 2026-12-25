@@ -68,7 +68,6 @@ const BADGE_TONES: Record<ProxyTone, string> = {
 type ProxyRouteDraft = Pick<
   ProxySettings,
   | "is_proxy_enabled"
-  | "is_overlay_proxy_enabled"
   | "is_local_proxy_enabled"
   | "is_direct_fallback_enabled"
   | "is_geoip_split_enabled"
@@ -159,9 +158,8 @@ export function ProxyPage() {
     );
   }
 
-  // The split's switches depend on the network view: the mode says whether
-  // the LAN switch is drawn and the system says whether two of them are one
-  // setting, so the page waits for it rather than redrawing the switches.
+  // The network mode says whether the LAN switch is drawn, so the page waits
+  // for it rather than redrawing the switches.
   const isNetworkPending = network.data === null && network.error === null;
   if (draft === null || saved === null || isNetworkPending) {
     return (
@@ -173,24 +171,6 @@ export function ProxyPage() {
   }
 
   const mode = network.data?.mode ?? null;
-  // Outside Linux both scopes route the whole machine through one TUN, so
-  // the two switches are one setting there.
-  const isScopeLinked =
-    network.data !== null && network.data.hub_os !== "linux";
-  const updateScope = (
-    key: "is_overlay_proxy_enabled" | "is_local_proxy_enabled",
-    isOn: boolean,
-  ) => {
-    updateDraft(
-      isScopeLinked
-        ? { is_overlay_proxy_enabled: isOn, is_local_proxy_enabled: isOn }
-        : { [key]: isOn },
-    );
-  };
-  const describeScope = (key: string) =>
-    isScopeLinked
-      ? t("ui.proxy.scope_linked_description", { description: t(key) })
-      : t(key);
   // The same describer the strip's chip uses, so the page and its thumbnail
   // are one answer rather than two. An on/off badge here used to mean "is a
   // node enabled", which a server could show as `on` beside a strip saying
@@ -245,20 +225,12 @@ export function ProxyPage() {
           />
         )}
         <ToggleSwitch
-          isOn={draft.is_overlay_proxy_enabled}
-          onChange={(isOn) => {
-            updateScope("is_overlay_proxy_enabled", isOn);
-          }}
-          label={t("ui.proxy.overlay_toggle")}
-          description={describeScope("ui.proxy.overlay_toggle_description")}
-        />
-        <ToggleSwitch
           isOn={draft.is_local_proxy_enabled}
           onChange={(isOn) => {
-            updateScope("is_local_proxy_enabled", isOn);
+            updateDraft({ is_local_proxy_enabled: isOn });
           }}
           label={t("ui.proxy.local_toggle")}
-          description={describeScope("ui.proxy.local_toggle_description")}
+          description={t("ui.proxy.local_toggle_description")}
         />
 
         <ToggleSwitch
@@ -400,7 +372,6 @@ export function ProxyPage() {
 function routeDraftOf(view: ProxyView): ProxyRouteDraft {
   return {
     is_proxy_enabled: view.is_proxy_enabled,
-    is_overlay_proxy_enabled: view.is_overlay_proxy_enabled,
     is_local_proxy_enabled: view.is_local_proxy_enabled,
     is_direct_fallback_enabled: view.is_direct_fallback_enabled,
     is_geoip_split_enabled: view.is_geoip_split_enabled,

@@ -3,14 +3,27 @@ import {
   DEMO_CLOUDFLARE_ZONES,
   DEMO_CHMLFRP,
   DEMO_EASYTIER,
+  DEMO_HUB_ADDRESS,
+  DEMO_NETBIRD,
   DEMO_SAKURAFRP,
   DEMO_CHMLFRP_TUNNELS,
   DEMO_DDNS,
   DEMO_DDNS_ZONES,
   DEMO_FRPS,
   DEMO_TAILSCALE,
+  IS_RANGES_CONSOLE_DEMO,
+  IS_RANGES_DEMO,
 } from "./demo_fixtures";
+import { WIRED_PORT } from "./demo_network";
 import { DemoRefusal } from "./demo_proxy";
+import {
+  movedAddress,
+  overlapsOf,
+  pickRangeAddress,
+  rangeOf,
+  routesView,
+} from "./demo_ranges";
+import type { DemoHeldNetwork } from "./demo_ranges";
 import type {
   CloudflareView,
   DdnsProvider,
@@ -20,19 +33,102 @@ import type {
   FrpTunnelListView,
   FrpView,
   FrpsView,
+  NetbirdView,
+  OverlayRangeView,
+  OverlayRoutesView,
   TailscaleView,
 } from "../hub/frontend/src/api_types";
 
 /**
- * The Access page's Tailscale, ChmlFrp, own frp server and DDNS sections over
- * the fake hub: each view, and the writes that move it from one state to
- * another. A save lands in its state a moment later, as a connect or an
- * update does on a hub, and the inputs a hub would have refused end in that
- * refusal's state.
+ * The Access page's NetBird, EasyTier, Tailscale, ChmlFrp, own frp server
+ * and DDNS sections over the fake hub: each view, and the writes that move
+ * it from one state to another. A save lands in its state a moment later, as
+ * a connect or an update does on a hub, and the inputs a hub would have
+ * refused end in that refusal's state. The virtual networks' ranges and
+ * routes are worked out from the views as a read asks for them.
  */
 
 type DemoBody = Record<string, unknown>;
 type DemoAccessRoute = (query: URLSearchParams, body: DemoBody) => unknown;
+
+/** The virtual networks whose ranges and routes the fake hub compares. */
+type DemoRoutedKey = "netbird" | "easytier" | "tailscale";
+const ROUTED_KEYS: DemoRoutedKey[] = ["netbird", "easytier", "tailscale"];
+const ROUTED_TITLES: Record<DemoRoutedKey, string> = {
+  netbird: "NetBird",
+  easytier: "EasyTier",
+  tailscale: "Tailscale",
+};
+
+// The hub's own networks: its LAN, and on the sample hub of overlapping
+// ranges a container bridge.
+const HUB_NETWORKS: DemoHeldNetwork[] = [
+  { network: rangeOf(DEMO_HUB_ADDRESS), name: WIRED_PORT },
+  ...(IS_RANGES_DEMO ? [{ network: "172.17.0.0/16", name: "docker0" }] : []),
+];
+
+// The NetBird account's range; the hub's NetBird address is in it.
+const NETBIRD_RANGE = "100.92.0.0/16";
+
+/** The routes each virtual network's peers offer, the default one among
+ * them. */
+const OFFERED_ROUTES: Record<DemoRoutedKey, string[]> = {
+  netbird: ["10.20.0.0/24", "172.20.5.0/24", "0.0.0.0/0"],
+  easytier: ["10.30.0.0/24"],
+  tailscale: ["192.168.1.0/24", "10.50.0.0/24", "0.0.0.0/0"],
+};
+
+// The sample hub of overlapping ranges: a tailnet address inside NetBird's
+// range, and an EasyTier range inside the container bridge or the LAN.
+const RANGES_TAILSCALE_ADDRESS = "100.92.14.7";
+const RANGES_EASYTIER_ADDRESS = "172.17.0.1";
+const RANGES_EASYTIER_PEER = "tcp://198.51.100.7:11010";
+const RANGES_CONSOLE_ADDRESS = "192.168.1.200/24";
+const RANGES_CONSOLE_NETWORK = "office";
+
+/** EasyTier as the demo opens: on the sample hub of overlapping ranges, on
+ * a range the hub's own networks hold. */
+function openingEasyTier(): EasyTierView {
+  const view = structuredClone(DEMO_EASYTIER);
+  if (!IS_RANGES_DEMO) {
+    return view;
+  }
+  if (IS_RANGES_CONSOLE_DEMO) {
+    return {
+      ...view,
+      mode: "console",
+      has_config_server: true,
+      instances: [
+        {
+          instance_name: view.hostname,
+          network_name: RANGES_CONSOLE_NETWORK,
+          address: RANGES_CONSOLE_ADDRESS,
+          hostname: view.hostname,
+          subnet_routes: [],
+          withheld: [],
+        },
+      ],
+    };
+  }
+  return movedEasyTier(
+    { ...view, peers: [RANGES_EASYTIER_PEER] },
+    RANGES_EASYTIER_ADDRESS,
+  );
+}
+
+/** EasyTier's manual network moved to the /24 of `address`, each peer's
+ * host kept. */
+function movedEasyTier(view: EasyTierView, address: string): EasyTierView {
+  return {
+    ...view,
+    address,
+    node: view.node === null ? null : { ...view.node, address },
+    live_peers: view.live_peers.map((peer) => ({
+      ...peer,
+      address: movedAddress(peer.address, address),
+    })),
+  };
+}
 
 // How long a save takes to reach its state.
 const SETTLE_MS = 1800;
@@ -121,10 +217,20 @@ function port(body: DemoBody, name: string): number {
 }
 
 export class DemoAccess {
-  private tailscale: TailscaleView = structuredClone(DEMO_TAILSCALE);
+  private readonly netbird: NetbirdView = structuredClone(DEMO_NETBIRD);
+  private tailscale: TailscaleView = IS_RANGES_DEMO
+    ? { ...structuredClone(DEMO_TAILSCALE), address: RANGES_TAILSCALE_ADDRESS }
+    : structuredClone(DEMO_TAILSCALE);
   private chmlfrp: FrpLoginVendorView = structuredClone(DEMO_CHMLFRP);
   private sakurafrp: FrpView = structuredClone(DEMO_SAKURAFRP);
-  private easytier: EasyTierView = structuredClone(DEMO_EASYTIER);
+  private easytier: EasyTierView = openingEasyTier();
+  // Each routes switch: on the sample hub of overlapping ranges, NetBird's
+  // routes are taken and Tailscale's are held back.
+  private readonly routesOn: Record<DemoRoutedKey, boolean> = {
+    netbird: IS_RANGES_DEMO,
+    easytier: false,
+    tailscale: IS_RANGES_DEMO,
+  };
   private frps: FrpsView = structuredClone(DEMO_FRPS);
   private ddns: DdnsView = structuredClone(DEMO_DDNS);
   // Whether the stored Hurricane Electric key is the one it refuses.
@@ -135,15 +241,20 @@ export class DemoAccess {
    * Args:
    *   onChange: Called with a way in's file under `config/` once its view
    *     moved on its own.
+   *   isWayOn: Whether the hub has a way in switched on, by its key.
    */
-  constructor(private readonly onChange: (file: string) => void) {}
+  constructor(
+    private readonly onChange: (file: string) => void,
+    private readonly isWayOn: (key: string) => boolean,
+  ) {}
 
-  /** The reads of the four sections. */
+  /** The reads of the sections. */
   reads(): Record<string, DemoAccessRoute> {
     return {
-      "/hub/overlay/tailscale": () => this.tailscale,
+      "/hub/overlay/netbird": () => this.netbirdView(),
+      "/hub/overlay/tailscale": () => this.tailscaleView(),
       "/hub/overlay/sakurafrp": () => this.sakurafrp,
-      "/hub/overlay/easytier": () => this.easytier,
+      "/hub/overlay/easytier": () => this.easytierView(),
       "/hub/overlay/chmlfrp": () => this.chmlfrp,
       "/hub/overlay/chmlfrp/tunnel": () => this.chmlfrpTunnels(),
       "/hub/overlay/frps": () => this.frps,
@@ -152,14 +263,28 @@ export class DemoAccess {
     };
   }
 
-  /** The writes of the four sections. */
+  /** The writes of the sections. */
   writes(): Record<string, DemoAccessRoute> {
     return {
-      "/hub/overlay/tailscale/oauth/set": (_query, body) =>
-        this.setTailscale(body),
-      "/hub/overlay/tailscale/client_secret/set": (_query, body) =>
-        this.setTailscaleSecret(body),
-      "/hub/overlay/tailscale/leave": () => this.leaveTailscale(),
+      "/hub/overlay/netbird/routes/set": (_query, body) =>
+        this.setRoutes("netbird", body),
+      "/hub/overlay/easytier/routes/set": (_query, body) =>
+        this.setRoutes("easytier", body),
+      "/hub/overlay/tailscale/routes/set": (_query, body) =>
+        this.setRoutes("tailscale", body),
+      "/hub/overlay/easytier/range/rotate": () => this.rotateEasyTierRange(),
+      "/hub/overlay/tailscale/oauth/set": (_query, body) => {
+        this.setTailscale(body);
+        return this.tailscaleView();
+      },
+      "/hub/overlay/tailscale/client_secret/set": (_query, body) => {
+        this.setTailscaleSecret(body);
+        return this.tailscaleView();
+      },
+      "/hub/overlay/tailscale/leave": () => {
+        this.leaveTailscale();
+        return this.tailscaleView();
+      },
       "/hub/overlay/chmlfrp/login/start": () => this.startChmlfrpLogin(),
       "/hub/overlay/chmlfrp/logout": () => this.logOutChmlfrp(),
       "/hub/overlay/chmlfrp/tunnel/set": (_query, body) =>
@@ -171,22 +296,52 @@ export class DemoAccess {
         this.setDdnsSecret(body),
       "/hub/overlay/sakurafrp/access_key/set": (_query, body) =>
         this.setSakurafrpKey(body),
-      "/hub/overlay/easytier/secret/set": (_query, body) =>
-        this.setEasyTierSecret(body),
-      "/hub/overlay/easytier/set": (_query, body) => this.setEasyTier(body),
+      "/hub/overlay/easytier/secret/set": (_query, body) => {
+        this.setEasyTierSecret(body);
+        return this.easytierView();
+      },
+      "/hub/overlay/easytier/set": (_query, body) => {
+        this.setEasyTier(body);
+        this.onChange("easytier/easytier.json");
+        return this.easytierView();
+      },
       "/hub/overlay/cloudflare/set": (_query, body) => this.setCloudflare(body),
       "/hub/overlay/cloudflare/token/set": (_query, body) =>
         this.setCloudflareToken(body),
-      "/hub/overlay/easytier/config_server/set": (_query, body) =>
-        this.setEasyTierConfigServer(body),
+      "/hub/overlay/easytier/config_server/set": (_query, body) => {
+        this.setEasyTierConfigServer(body);
+        return this.easytierView();
+      },
     };
   }
 
   /**
-   * Whether a way in of these four runs as it should, which its card's
-   * active badge shows; null for any other way in.
+   * Returns one row per virtual network switched on, with its range and
+   * each network of the hub's or of another virtual network it overlaps.
+   */
+  ranges(): OverlayRangeView[] {
+    return ROUTED_KEYS.filter((key) => this.isWayOn(key)).map((key) => ({
+      key,
+      title: ROUTED_TITLES[key],
+      mode: key === "easytier" ? this.easytier.mode : "",
+      ranges: this.rangesOf(key),
+      state: this.isBlocked(key) ? "blocked" : "running",
+      overlaps: overlapsOf(this.rangesOf(key), this.heldBeside(key)),
+    }));
+  }
+
+  /**
+   * Whether a way in runs as it should, which its card's active badge
+   * shows: false for a virtual network whose range keeps it from starting,
+   * the state of Tailscale, ChmlFrp, the own frp server, DDNS and Cloudflare
+   * Tunnel, and null for any other way in.
    */
   isActive(key: string): boolean | null {
+    if (
+      ROUTED_KEYS.some((routed) => routed === key && this.isBlocked(routed))
+    ) {
+      return false;
+    }
     switch (key) {
       case "tailscale":
         return this.tailscale.state === "connected";
@@ -201,6 +356,116 @@ export class DemoAccess {
       default:
         return null;
     }
+  }
+
+  /** A virtual network's range: NetBird's account range, EasyTier's
+   * network in either mode, and each address Tailscale's device holds. */
+  private rangesOf(key: DemoRoutedKey): string[] {
+    switch (key) {
+      case "netbird":
+        return this.netbird.is_enrolled ? [NETBIRD_RANGE] : [];
+      case "easytier":
+        if (this.easytier.mode === "console") {
+          return this.easytier.instances
+            .filter((instance) => instance.address !== "")
+            .map((instance) => rangeOf(instance.address));
+        }
+        return this.easytier.address === ""
+          ? []
+          : [rangeOf(this.easytier.address)];
+      case "tailscale":
+        return this.tailscale.address === ""
+          ? []
+          : [`${this.tailscale.address}/32`];
+    }
+  }
+
+  /** Whether a virtual network's range overlaps one of the hub's own
+   * networks, which keeps it from starting. */
+  private isBlocked(key: DemoRoutedKey): boolean {
+    return overlapsOf(this.rangesOf(key), HUB_NETWORKS).length > 0;
+  }
+
+  /** The hub's own networks and every other running virtual network's
+   * range, as one network's range and routes are compared with them. */
+  private heldBeside(key: DemoRoutedKey): DemoHeldNetwork[] {
+    const others = ROUTED_KEYS.filter(
+      (other) => other !== key && this.isWayOn(other),
+    ).flatMap((other) =>
+      this.rangesOf(other).map((network) => ({
+        network,
+        name: ROUTED_TITLES[other],
+      })),
+    );
+    return [...HUB_NETWORKS, ...others];
+  }
+
+  private routesOf(key: DemoRoutedKey, isRunning: boolean): OverlayRoutesView {
+    return routesView(
+      this.routesOn[key],
+      isRunning ? OFFERED_ROUTES[key] : [],
+      this.heldBeside(key),
+    );
+  }
+
+  private netbirdView(): NetbirdView {
+    return {
+      ...this.netbird,
+      routes: this.routesOf("netbird", this.netbird.is_enrolled),
+    };
+  }
+
+  private tailscaleView(): TailscaleView {
+    return {
+      ...this.tailscale,
+      routes: this.routesOf("tailscale", this.tailscale.state === "connected"),
+    };
+  }
+
+  /** EasyTier as read: stopped while its range overlaps one of the hub's
+   * own networks. */
+  private easytierView(): EasyTierView {
+    const isRunning = this.easytier.is_active && !this.isBlocked("easytier");
+    const view = isRunning
+      ? this.easytier
+      : { ...this.easytier, is_active: false, node: null, live_peers: [] };
+    return { ...view, routes: this.routesOf("easytier", isRunning) };
+  }
+
+  /** Turns a virtual network's routes switch on or off. */
+  private setRoutes(key: DemoRoutedKey, body: DemoBody): unknown {
+    this.routesOn[key] = body.is_routes_accepted === true;
+    this.onChange(`overlay/${key}.json`);
+    switch (key) {
+      case "netbird":
+        return this.netbirdView();
+      case "easytier":
+        return this.easytierView();
+      case "tailscale":
+        return this.tailscaleView();
+    }
+  }
+
+  /** Moves EasyTier's manual network to a new /24 that overlaps none of the
+   * hub's networks, the other ranges or the routes offered. */
+  private rotateEasyTierRange(): EasyTierView {
+    const taken = [
+      ...this.heldBeside("easytier").map((entry) => entry.network),
+      ...ROUTED_KEYS.flatMap((key) => OFFERED_ROUTES[key]).filter(
+        (route) => !route.startsWith("0.0.0.0/"),
+      ),
+      ...this.rangesOf("easytier"),
+    ];
+    const address = pickRangeAddress(taken);
+    const node = this.easytier.node ?? {
+      is_connected: true,
+      address,
+      hostname: this.easytier.hostname,
+      nat_type: DEMO_EASYTIER.node?.nat_type ?? "",
+    };
+    this.easytier = movedEasyTier({ ...this.easytier, node }, address);
+    this.onChange("easytier/easytier.json");
+    return this.easytierView();
   }
 
   private settle(file: string, land: () => void): void {

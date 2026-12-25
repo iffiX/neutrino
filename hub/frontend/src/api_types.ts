@@ -2332,12 +2332,73 @@ export interface OverlayRouteConflictView {
   is_withdrawn: boolean;
 }
 
+/** One network a virtual network's range overlaps: one of the hub's own,
+ * or another virtual network's range. */
+export interface OverlayRangeOverlapView {
+  /** The row's own range that overlaps. */
+  range: string;
+  /** The network it overlaps. */
+  network: string;
+  /** The interface holding that network, or the virtual network's title. */
+  name: string;
+}
+
+/** Whether a virtual network runs, or cannot start because its range
+ * overlaps one of the hub's own networks. */
+export type OverlayRangeState = "running" | "blocked";
+
+/** One running virtual network's range, compared with the hub's networks
+ * and every other virtual network's. */
+export interface OverlayRangeView {
+  /** netbird, easytier or tailscale. */
+  key: string;
+  /** The product's own name, the same in every language. */
+  title: string;
+  /** EasyTier's mode, manual or console; empty for the others. */
+  mode: EasyTierMode | "";
+  /** The network's range; for Tailscale, each address the device holds. */
+  ranges: string[];
+  state: OverlayRangeState;
+  overlaps: OverlayRangeOverlapView[];
+}
+
 export interface OverlayChoiceView {
   /** Every way in the hub offers, the ones not added among them. */
   kinds: OverlayKindView[];
   /** The keys of the ways in the person added, in the order added. */
   added: string[];
   route_conflicts: OverlayRouteConflictView[];
+  /** One row per virtual network switched on, in the order of `kinds`. */
+  ranges: OverlayRangeView[];
+}
+
+/** Whether the hub takes a virtual network's routes: the switch is off,
+ * every offered route is taken, or none is while one overlaps. */
+export type OverlayRoutesState = "off" | "accepted" | "held";
+
+/** One offered route that overlaps one of the hub's networks. */
+export interface OverlayRouteOverlapView {
+  route: string;
+  /** The network it overlaps. */
+  network: string;
+  /** The interface holding that network, or the virtual network's title. */
+  name: string;
+}
+
+/** A virtual network's routes switch, and what the last read of its
+ * offered routes gave. The default route is never taken nor listed. */
+export interface OverlayRoutesView {
+  is_routes_accepted: boolean;
+  state: OverlayRoutesState;
+  /** The routes taken while `accepted`. */
+  accepted: string[];
+  /** Each offered route that overlaps, while `held`. */
+  overlaps: OverlayRouteOverlapView[];
+}
+
+/** The routes switch of one virtual network. */
+export interface OverlayRoutesSetRequest {
+  is_routes_accepted: boolean;
 }
 
 /** One way in to add to the Access page's list, or to take off it. */
@@ -2731,6 +2792,7 @@ export interface TailscaleView {
   peers: TailscalePeer[];
   /** The served networks the hub offers as routes on the tailnet. */
   lan_subnets: string[];
+  routes: OverlayRoutesView;
 }
 
 /** An empty `client_secret` keeps the stored secret. */
@@ -2775,6 +2837,7 @@ export interface NetbirdView {
   lan_subnets: string[];
   /** Whether a setup key is kept for the clients admitted to the overlay. */
   has_setup_key: boolean;
+  routes: OverlayRoutesView;
 }
 
 /** One node on the EasyTier network, as this box sees it. */
@@ -2845,6 +2908,7 @@ export interface EasyTierView {
   join_host: string;
   node: EasyTierNode | null;
   live_peers: EasyTierPeer[];
+  routes: OverlayRoutesView;
 }
 
 /** Every EasyTier setting, applied at once. */

@@ -5,6 +5,7 @@ import { ErrorPanel } from "./error_panel";
 import { Icon } from "./icon";
 import { KeptSecretRow } from "./kept_secret_row";
 import { OverlayPeers } from "./overlay_peers";
+import { OverlayRoutesPanel } from "./overlay_routes_panel";
 import type { OverlayPeerRow } from "./overlay_peers";
 import { OverlayTopology } from "./overlay_topology";
 import { StatusDot } from "./status_dot";
@@ -204,7 +205,7 @@ export function TailscaleSection({ onStateChange }: TailscaleSectionProps) {
         onChanged={resource.setData}
         onReload={resource.reload}
       />
-      <TailscaleRoutesPanel view={view} />
+      <TailscaleRoutesPanel view={view} onChanged={resource.setData} />
 
       <section className="settings_group">
         <div className="settings_group_title">
@@ -422,8 +423,14 @@ function TailscaleSettingsPanel({
   );
 }
 
-/** The served networks as chips to copy, and where Tailscale approves them. */
-function TailscaleRoutesPanel({ view }: { view: TailscaleView }) {
+interface TailscaleRoutesPanelProps {
+  view: TailscaleView;
+  onChanged: (view: TailscaleView) => void;
+}
+
+/** The served networks as chips to copy, where Tailscale approves them, and
+ * the routes switch. */
+function TailscaleRoutesPanel({ view, onChanged }: TailscaleRoutesPanelProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
   const [copied, setCopied] = useState<string | null>(null);
@@ -437,10 +444,12 @@ function TailscaleRoutesPanel({ view }: { view: TailscaleView }) {
   };
 
   return (
-    <section className="settings_group">
-      <div className="settings_group_title">
-        <h2>{t("ui.overlay.routes_title")}</h2>
-      </div>
+    <OverlayRoutesPanel
+      path={TAILSCALE_PATH}
+      routes={view.routes}
+      returnKey="ui.overlay.routes_return_console"
+      onApplied={onChanged}
+    >
       <p className="field_hint">{t("ui.overlay.tailscale_routes_hint")}</p>
       <div className="netbird_subnets">
         {view.lan_subnets.map((subnet) => (
@@ -461,7 +470,7 @@ function TailscaleRoutesPanel({ view }: { view: TailscaleView }) {
           <span className="field_hint">{t("ui.overlay.routes_empty")}</span>
         )}
       </div>
-    </section>
+    </OverlayRoutesPanel>
   );
 }
 

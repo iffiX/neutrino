@@ -26,7 +26,6 @@ import {
   DEMO_KEYS,
   DEMO_LOGINS,
   DEMO_MODEL_PRICES,
-  DEMO_NETBIRD,
   DEMO_NEW_PODMAN_MACHINE,
   DEMO_OPENCODE_MODEL,
   DEMO_OPENFRP,
@@ -559,8 +558,11 @@ export class DemoHub {
   }));
   /** The ways in the person added, in the order added. */
   private readonly addedKinds = [...DEMO_ADDED_KINDS];
-  private readonly access = new DemoAccess((file) =>
-    this.publish("config", file),
+  private readonly access = new DemoAccess(
+    (file) => {
+      this.publish("config", file);
+    },
+    (key) => this.isWayOn(key),
   );
   private readonly reads: Record<string, DemoRoute>;
   private readonly writes: Record<string, DemoRoute>;
@@ -952,7 +954,6 @@ export class DemoHub {
       "/hub/ai/ollama": () => this.ollamaProviders(),
       "/hub/ai/model": () => this.aiModel(),
       "/hub/overlay": () => this.overlayChoice(),
-      "/hub/overlay/netbird": () => DEMO_NETBIRD,
       "/hub/overlay/direct": () => DEMO_DIRECT,
       "/hub/overlay/relay": () => DEMO_RELAY,
       "/hub/overlay/sakurafrp/tunnel": () => DEMO_SAKURAFRP_TUNNELS,
@@ -2965,6 +2966,7 @@ export class DemoHub {
       })),
       added: [...this.addedKinds],
       route_conflicts: [],
+      ranges: this.access.ranges(),
     };
   }
 

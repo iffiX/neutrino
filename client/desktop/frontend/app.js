@@ -4491,16 +4491,31 @@ function drawSettings(state) {
   return page;
 }
 
-// Network: the switch that accepts the virtual networks' subnet routes,
-// acted on at once.
+// Network: the switch that tries to accept the routes of the virtual network
+// in use, acted on at once, then the routes taken, or each route that holds
+// them all back.
 function networkCard(state) {
   const card = document.createElement('div');
   card.className = 'card settings';
   card.appendChild(cardHeader(t('ui.network_title')));
-  const isOn = state.is_overlay_routes_accepted !== false;
+  const isOn = state.is_overlay_routes_accepted === true;
   card.appendChild(flagSwitch(t('ui.settings.overlay_routes'), isOn, true, () => {
     send('/api/settings/set', { is_overlay_routes_accepted: !isOn });
   }));
+  const routes = state.overlay_routes;
+  if (!isOn || !routes) return card;
+  if (routes.state === 'held') {
+    card.appendChild(errorLine(t('ui.settings.overlay_routes_held')));
+    for (const overlap of routes.overlaps || []) {
+      card.appendChild(errorLine(t('ui.settings.overlay_route_overlap', overlap)));
+    }
+    card.appendChild(noteLine(t('ui.settings.overlay_routes_return')));
+  } else if ((routes.accepted || []).length > 0) {
+    card.appendChild(noteLine(t('ui.settings.overlay_routes_accepted',
+      { routes: routes.accepted.join(', ') })));
+  } else {
+    card.appendChild(noteLine(t('ui.settings.overlay_routes_none')));
+  }
   return card;
 }
 

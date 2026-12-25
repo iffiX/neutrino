@@ -38,7 +38,7 @@ const MODES: NetworkMode[] = [
   { key: MODE_ROUTER, is_addressing_owned: true },
 ];
 
-const WIRED_PORT = "eth0";
+export const WIRED_PORT = "eth0";
 const UPLINK_PORT = "eth1";
 const RADIO_PORT = "wlan0";
 const UNTAGGED_SUFFIX = ".main";

@@ -9,6 +9,7 @@ import { FrpSection } from "../components/frp_panels";
 import { FrpsSection } from "../components/frps_panels";
 import { Icon } from "../components/icon";
 import { OverlayModePanel } from "../components/overlay_mode_panel";
+import { OverlayRangesPanel } from "../components/overlay_ranges_panel";
 import { DirectSection } from "../components/direct_panels";
 import { NetbirdCard } from "../components/netbird_card";
 import { RelaySection } from "../components/relay_panels";
@@ -145,6 +146,10 @@ export function OverlayPage() {
           onSelect={setPicked}
           onApplied={resource.setData}
         />
+      )}
+
+      {choice.ranges.length > 0 && (
+        <OverlayRangesPanel ranges={choice.ranges} />
       )}
 
       {isCatalogOpen && (

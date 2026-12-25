@@ -5,6 +5,7 @@ import { ErrorPanel } from "./error_panel";
 import { Icon } from "./icon";
 import { KeptSecretRow } from "./kept_secret_row";
 import { OverlayPeers } from "./overlay_peers";
+import { OverlayRoutesPanel } from "./overlay_routes_panel";
 import type { OverlayPeerRow } from "./overlay_peers";
 import { OverlayTopology } from "./overlay_topology";
 import { StatusDot } from "./status_dot";
@@ -42,6 +43,8 @@ import "./overlay_mode_panel.css";
 
 /** The product's own name, which is the same in every language. */
 const EASYTIER_PRODUCT_NAME = "EasyTier";
+
+const EASYTIER_PATH = "/hub/overlay/easytier";
 
 /** The two modes, by the key `config/` names them. */
 const MODE_MANUAL: EasyTierMode = "manual";
@@ -193,6 +196,24 @@ export function EasyTierSection() {
         isJoined && <CommandPanel view={view} />
       )}
 
+      {isJoined && (
+        <OverlayRoutesPanel
+          path={EASYTIER_PATH}
+          routes={view.routes}
+          returnKey={
+            isConsole
+              ? "ui.overlay.routes_return_console"
+              : "ui.overlay.routes_return_peers"
+          }
+          warning={
+            view.is_active
+              ? t("ui.overlay.routes_apply_warning_easytier")
+              : undefined
+          }
+          onApplied={resource.setData}
+        />
+      )}
+
       <section className="settings_group">
         <div className="settings_group_title">
           <h2>{t("ui.overlay.peers_title")}</h2>
@@ -306,6 +327,32 @@ function SettingsPanel({ view, onApplied }: SettingsPanelProps) {
       body: t("ui.overlay.config_server_forget_body"),
       confirmLabel: t("ui.overlay.setup_key_forget"),
       onConfirm: () => void forgetConfigServer(),
+    });
+  };
+
+  const rotateRange = async () => {
+    setIsBusy(true);
+    setError(null);
+    try {
+      const next = await apiPost<EasyTierView>(
+        `${EASYTIER_PATH}/range/rotate`,
+        {},
+      );
+      onApplied(next);
+      setDraft((current) => ({ ...current, address: next.address }));
+    } catch (cause: unknown) {
+      setError(describeError(cause));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const askRotateRange = () => {
+    confirm.ask({
+      title: t("ui.overlay.range_rotate_title"),
+      body: t("ui.overlay.range_rotate_body"),
+      confirmLabel: t("ui.overlay.range_rotate"),
+      onConfirm: () => void rotateRange(),
     });
   };
 
@@ -440,6 +487,8 @@ function SettingsPanel({ view, onApplied }: SettingsPanelProps) {
           revision={revision}
           onChange={change}
           onForgetSecret={askForgetSecret}
+          onRotateRange={view.mode === MODE_MANUAL ? askRotateRange : undefined}
+          isBusy={isBusy}
         />
       )}
 
@@ -489,6 +538,9 @@ interface FieldsProps {
   onForgetSecret?: () => void;
   /** Asks, then forgets the console address at once. */
   onForgetConsole?: () => void;
+  /** Asks, then moves the manual network to a new range at once. */
+  onRotateRange?: () => void;
+  isBusy?: boolean;
 }
 
 /** The console's address, kept sealed, and whether it runs in secure mode. */
@@ -535,6 +587,8 @@ function ManualFields({
   revision,
   onChange,
   onForgetSecret,
+  onRotateRange,
+  isBusy = false,
 }: FieldsProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
@@ -585,18 +639,33 @@ function ManualFields({
             }}
           />
         </label>
-        <label className="field">
-          <span className="field_label">{t("ui.overlay.own_address")}</span>
-          <input
-            className="input"
-            value={draft.address}
-            spellCheck={false}
-            placeholder="10.0.0.1/24"
-            onChange={(event) => {
-              onChange({ address: event.target.value });
-            }}
-          />
-        </label>
+        <div className="field">
+          <label className="field_label" htmlFor="easytier_own_address">
+            {t("ui.overlay.own_address")}
+          </label>
+          <div className="easytier_address">
+            <input
+              id="easytier_own_address"
+              className="input"
+              value={draft.address}
+              spellCheck={false}
+              placeholder="10.0.0.1/24"
+              onChange={(event) => {
+                onChange({ address: event.target.value });
+              }}
+            />
+            {onRotateRange !== undefined && (
+              <button
+                type="button"
+                className="button"
+                disabled={isBusy}
+                onClick={onRotateRange}
+              >
+                {t("ui.overlay.range_rotate")}
+              </button>
+            )}
+          </div>
+        </div>
       </div>
       <KeptSecretRow
         key={revision}

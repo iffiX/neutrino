@@ -28,6 +28,7 @@ import type {
   LoginsResponse,
   NetbirdView,
   OverlayKindView,
+  OverlayRoutesView,
   PanelHttpsView,
   PodmanNewMachineView,
   RelayView,
@@ -51,16 +52,30 @@ export const IS_ENGLISH_DEMO = ((): boolean => {
   }
 })();
 
-/** Whether the demo opens as a new hub with no way in added (?access=new),
- * read from the top page like the language. */
-export const IS_NEW_HUB_DEMO = ((): boolean => {
+/**
+ * The Access page's sample hub (?access=<name>), read from the top page like
+ * the language: `new` has no way in added; `ranges` runs NetBird, EasyTier in
+ * manual mode and Tailscale on ranges that overlap; `ranges_console` runs
+ * EasyTier in console mode instead.
+ */
+const DEMO_ACCESS_SAMPLE = ((): string => {
   try {
     const top = window.top ?? window;
-    return new URLSearchParams(top.location.search).get("access") === "new";
+    return new URLSearchParams(top.location.search).get("access") ?? "";
   } catch {
-    return false;
+    return "";
   }
 })();
+
+/** Whether the demo opens as a new hub with no way in added. */
+export const IS_NEW_HUB_DEMO = DEMO_ACCESS_SAMPLE === "new";
+
+/** Whether the demo opens on the sample hub of overlapping ranges. */
+export const IS_RANGES_DEMO =
+  DEMO_ACCESS_SAMPLE === "ranges" || DEMO_ACCESS_SAMPLE === "ranges_console";
+
+/** Whether that sample hub runs EasyTier in console mode. */
+export const IS_RANGES_CONSOLE_DEMO = DEMO_ACCESS_SAMPLE === "ranges_console";
 
 /** A sample name or text in the language the demo was opened in. */
 export function sample(chinese: string, english: string): string {
@@ -681,7 +696,9 @@ function overlayKind(
 /** The ways in on as the demo opens: none on a new hub. */
 const DEMO_WAYS_ON = IS_NEW_HUB_DEMO
   ? new Set<string>()
-  : new Set(["netbird", "direct", "sakurafrp"]);
+  : IS_RANGES_DEMO
+    ? new Set(["netbird", "easytier", "tailscale", "direct"])
+    : new Set(["netbird", "direct", "sakurafrp"]);
 
 function sampleKind(
   key: string,
@@ -709,7 +726,17 @@ export const DEMO_OVERLAY_KINDS: OverlayKindView[] = [
 /** The ways in the person added, in the order added: none on a new hub. */
 export const DEMO_ADDED_KINDS: string[] = IS_NEW_HUB_DEMO
   ? []
-  : ["netbird", "direct", "sakurafrp", "ddns"];
+  : IS_RANGES_DEMO
+    ? ["netbird", "easytier", "tailscale", "direct"]
+    : ["netbird", "direct", "sakurafrp", "ddns"];
+
+/** A virtual network's routes switch as a new hub has it: off. */
+export const DEMO_ROUTES_OFF: OverlayRoutesView = {
+  is_routes_accepted: false,
+  state: "off",
+  accepted: [],
+  overlaps: [],
+};
 
 export const DEMO_NETBIRD: NetbirdView = {
   is_installed: true,
@@ -735,6 +762,7 @@ export const DEMO_NETBIRD: NetbirdView = {
   ],
   lan_subnets: ["192.168.1.0/24"],
   has_setup_key: true,
+  routes: DEMO_ROUTES_OFF,
 };
 
 export const DEMO_TAILSCALE: TailscaleView = {
@@ -770,6 +798,7 @@ export const DEMO_TAILSCALE: TailscaleView = {
     },
   ],
   lan_subnets: ["192.168.1.0/24"],
+  routes: DEMO_ROUTES_OFF,
 };
 
 export const DEMO_EASYTIER: EasyTierView = {
@@ -809,6 +838,7 @@ export const DEMO_EASYTIER: EasyTierView = {
       is_connected: true,
     },
   ],
+  routes: DEMO_ROUTES_OFF,
 };
 
 export const DEMO_DIRECT: DirectView = {

@@ -94,3 +94,14 @@
   margin: var(--space-4) 0 var(--space-2);
   font-size: 14px;
 }
+
+/* The own address with Pick another range beside it. */
+.easytier_address {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.easytier_address .input {
+  flex: 1;
+  min-width: 0;
+}

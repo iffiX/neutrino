@@ -6,6 +6,7 @@ import { ErrorPanel } from "./error_panel";
 import { Icon } from "./icon";
 import { KeptSecretRow } from "./kept_secret_row";
 import { OverlayPeers } from "./overlay_peers";
+import { OverlayRoutesPanel } from "./overlay_routes_panel";
 import type { OverlayPeerRow } from "./overlay_peers";
 import { OverlayTopology } from "./overlay_topology";
 import { PasswordInput } from "./password_input";
@@ -187,7 +188,7 @@ export function NetbirdCard() {
         onJoining={setIsJoining}
       />
 
-      <RoutesSection view={view} />
+      <RoutesSection view={view} onChanged={resource.setData} />
       <PeersSection view={view} />
     </>
   );
@@ -440,7 +441,13 @@ function SetupKeyRow({ hasSetupKey, onChanged }: SetupKeyRowProps) {
   );
 }
 
-function RoutesSection({ view }: { view: NetbirdView }) {
+interface RoutesSectionProps {
+  view: NetbirdView;
+  onChanged: (view: NetbirdView) => void;
+}
+
+/** The served networks to add in NetBird's console, then the routes switch. */
+function RoutesSection({ view, onChanged }: RoutesSectionProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
   const [copied, setCopied] = useState<string | null>(null);
@@ -454,10 +461,12 @@ function RoutesSection({ view }: { view: NetbirdView }) {
   };
 
   return (
-    <section className="settings_group">
-      <div className="settings_group_title">
-        <h2>{t("ui.overlay.routes_title")}</h2>
-      </div>
+    <OverlayRoutesPanel
+      path="/hub/overlay/netbird"
+      routes={view.routes}
+      returnKey="ui.overlay.routes_return_console"
+      onApplied={onChanged}
+    >
       <p className="field_hint">{t("ui.overlay.routes_hint")}</p>
       <div className="netbird_subnets">
         {view.lan_subnets.map((subnet) => (
@@ -478,7 +487,7 @@ function RoutesSection({ view }: { view: NetbirdView }) {
           <span className="field_hint">{t("ui.overlay.routes_empty")}</span>
         )}
       </div>
-    </section>
+    </OverlayRoutesPanel>
   );
 }
 

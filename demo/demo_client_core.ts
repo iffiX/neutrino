@@ -2,7 +2,7 @@ import qrcode from "qrcode-generator";
 
 import { textField } from "./demo_hub";
 import type { DemoHub } from "./demo_hub";
-import type { AppView } from "../hub/frontend/src/api_types";
+import type { AppView, OverlayRoutesView } from "../hub/frontend/src/api_types";
 import {
   DEMO_AGENT_PORT,
   DEMO_CHMLFRP,
@@ -30,6 +30,7 @@ import {
   sample,
 } from "./demo_fixtures";
 import { DEMO_ACCOUNT } from "./demo_modules";
+import { rangeOf, routesView } from "./demo_ranges";
 import { DemoShell } from "./demo_shell";
 import { CODING_AGENT_TOOLS } from "../hub/frontend/src/ai_tool_rows";
 import { demoWord } from "./demo_words";
@@ -214,6 +215,17 @@ const OVERLAY_HUB_ADDRESSES: Record<string, string> = {
   easytier: DEMO_EASYTIER_HUB_ADDRESS,
   tailscale: DEMO_TAILSCALE_ADDRESS,
 };
+// The routes each hub's network offers: the home hub's LAN, which this
+// machine's Wi-Fi also holds, and the office hub's LAN.
+const HOME_OFFERED_ROUTES = [rangeOf(DEMO_HUB_ADDRESS)];
+const OFFICE_OFFERED_ROUTES = ["10.30.0.0/24"];
+// The machine's own Wi-Fi, by its system.
+const CLIENT_WIFI_NETWORK = rangeOf(DEMO_HUB_ADDRESS);
+const CLIENT_WIFI_NAMES: Record<string, string> = {
+  android: "wlan0",
+  linux: "wlp2s0",
+};
+const CLIENT_WIFI_NAME_DEFAULT = "Wi-Fi";
 const OVERLAY_CLIENT_ADDRESSES: Record<string, string> = {
   netbird: DEMO_NETBIRD_ADDRESS.replace(/\d+$/, "77"),
   easytier: "10.144.0.77",
@@ -528,7 +540,7 @@ export class DemoClientCore {
   private clipboard = "";
   private terminalFontSize = TERMINAL_FONT_DEFAULT;
   private isSshIncludeEnabled = true;
-  private isOverlayRoutesAccepted = true;
+  private isOverlayRoutesAccepted = false;
   private readonly jumpHosts: DemoJumpHost[] = DEMO_JUMP_NAMES.map((name) => ({
     name,
     host: `${name}.${DEMO_JUMP_DOMAIN}`,
@@ -772,6 +784,7 @@ export class DemoClientCore {
       home: "~",
       is_ssh_include_enabled: this.isSshIncludeEnabled,
       is_overlay_routes_accepted: this.isOverlayRoutesAccepted,
+      overlay_routes: this.overlayRoutes(),
       ssh_machines: isVisible ? this.sshMachines(apps) : [],
       ssh_jump_hosts: this.jumpHosts,
       notices: [],
@@ -1237,6 +1250,24 @@ export class DemoClientCore {
       error: null,
       is_auto_connect: this.autoConnectHubId === hubId,
     };
+  }
+
+  /** What the routes switch gives on the network this machine is on, or
+   * null while the switch is off or no network is on. */
+  private overlayRoutes(): OverlayRoutesView | null {
+    if (!this.isOverlayRoutesAccepted || this.overlay.state !== "on") {
+      return null;
+    }
+    const offered =
+      this.overlay.hubId === DEMO_OFFICE_HUB_ID
+        ? OFFICE_OFFERED_ROUTES
+        : HOME_OFFERED_ROUTES;
+    return routesView(true, offered, [
+      {
+        network: CLIENT_WIFI_NETWORK,
+        name: CLIENT_WIFI_NAMES[this.machine.os] ?? CLIENT_WIFI_NAME_DEFAULT,
+      },
+    ]);
   }
 
   private overlayJob(hubId: string): string {
