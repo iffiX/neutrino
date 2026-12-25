@@ -599,3 +599,40 @@ def test_console_devices_are_found_by_address_on_the_psutil_path(
     )
 
     assert ops.console_device_names() == ["utun5"]
+
+
+def test_the_routes_the_other_peers_offer_are_read(monkeypatch, tmp_path):
+    installed(monkeypatch, tmp_path)
+    table = [
+        {"path_len": 0, "ipv4": "10.86.42.1", "proxy_cidrs": "192.168.100.0/24"},
+        {
+            "path_len": 1,
+            "ipv4": "10.86.42.2",
+            "proxy_cidrs": "10.30.0.0/24,10.20.0.1/24",
+        },
+        {"path_len": 2, "ipv4": "10.86.42.3", "proxy_cidrs": ["10.30.0.0/24", "bad"]},
+    ]
+    monkeypatch.setattr(
+        ops, "run", lambda command, **kwargs: FakeResult(json.dumps(table))
+    )
+
+    assert EasyTierStatusReader().offered_routes() == ["10.20.0.0/24", "10.30.0.0/24"]
+
+
+def test_with_no_other_peer_the_offered_routes_are_not_read(monkeypatch, tmp_path):
+    installed(monkeypatch, tmp_path)
+    table = [{"path_len": 0, "ipv4": "10.86.42.1", "proxy_cidrs": ""}]
+    monkeypatch.setattr(
+        ops, "run", lambda command, **kwargs: FakeResult(json.dumps(table))
+    )
+
+    assert EasyTierStatusReader().offered_routes() is None
+
+
+def test_the_routes_taken_are_recorded_once(monkeypatch, tmp_path):
+    monkeypatch.setattr(ops, "EASYTIER_ROUTES_PATH", tmp_path / "routes.json")
+
+    assert ops.read_taken_routes() == []
+    assert ops.write_taken_routes(["10.20.0.0/24"])
+    assert not ops.write_taken_routes(["10.20.0.0/24"])
+    assert ops.read_taken_routes() == ["10.20.0.0/24"]

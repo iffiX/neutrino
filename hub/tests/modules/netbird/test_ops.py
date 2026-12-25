@@ -496,22 +496,21 @@ ROUTES_LISTING = """Available Networks:
 """
 
 
-def test_the_routes_for_one_destination_are_found_under_either_word():
-    assert ops.route_ids(ROUTES_LISTING, "192.168.100.0/24") == [
-        "office",
-        "office-backup",
+def test_every_route_is_read_under_either_word_with_its_selection():
+    assert ops.parse_routes(ROUTES_LISTING) == [
+        ops.NetbirdRoute("office", "192.168.100.0/24", True),
+        ops.NetbirdRoute("exit", "0.0.0.0/0", True),
+        ops.NetbirdRoute("office-backup", "192.168.100.0/24", True),
     ]
 
 
-def test_an_exit_route_is_found_by_the_default_destination():
-    assert ops.route_ids(ROUTES_LISTING, "0.0.0.0/0") == ["exit"]
+def test_a_route_named_by_domains_has_no_network():
+    listing = "  - ID: docs\n    Domains: docs.example.com\n    Status: Not Selected\n"
+
+    assert ops.parse_routes(listing) == [ops.NetbirdRoute("docs", "", False)]
 
 
-def test_a_destination_nothing_routes_has_no_ids():
-    assert ops.route_ids(ROUTES_LISTING, "10.0.0.0/24") == []
-
-
-def test_deselecting_names_every_route_for_the_destination(monkeypatch):
+def test_selecting_names_exactly_the_wanted_routes(monkeypatch):
     commands = []
 
     def run(command, **kwargs):
@@ -519,12 +518,13 @@ def test_deselecting_names_every_route_for_the_destination(monkeypatch):
         return FakeResult(ROUTES_LISTING)
 
     monkeypatch.setattr(ops, "run", run)
+    selector = ops.NetbirdRouteSelector()
 
-    assert ops.NetbirdRouteSelector().deselect("192.168.100.0/24")
-    assert commands[-1] == [NETBIRD, "routes", "deselect", "office,office-backup"]
+    assert selector.select(selector.routes(), ["office"])
+    assert commands[-1] == [NETBIRD, "networks", "select", "office"]
 
 
-def test_a_destination_nothing_routes_is_not_deselected(monkeypatch):
+def test_taking_none_deselects_all(monkeypatch):
     commands = []
 
     def run(command, **kwargs):
@@ -532,9 +532,24 @@ def test_a_destination_nothing_routes_is_not_deselected(monkeypatch):
         return FakeResult(ROUTES_LISTING)
 
     monkeypatch.setattr(ops, "run", run)
+    selector = ops.NetbirdRouteSelector()
 
-    assert ops.NetbirdRouteSelector().deselect("10.0.0.0/24") is False
-    assert commands == [[NETBIRD, "routes", "list"]]
+    assert selector.select(selector.routes(), [])
+    assert commands[-1] == [NETBIRD, "networks", "deselect", "all"]
+
+
+def test_a_selection_that_already_matches_runs_nothing(monkeypatch):
+    commands = []
+
+    def run(command, **kwargs):
+        commands.append(command)
+        return FakeResult(ROUTES_LISTING)
+
+    monkeypatch.setattr(ops, "run", run)
+    selector = ops.NetbirdRouteSelector()
+
+    assert selector.select(selector.routes(), ["office", "exit", "office-backup"])
+    assert commands == [[NETBIRD, "networks", "list"]]
 
 
 # --- the devices NetBird does not listen on -----------------------------------
@@ -591,11 +606,11 @@ def test_elsewhere_every_command_names_the_hubs_own_daemon(elsewhere, monkeypatc
     tail = daemon_tail(elsewhere)
 
     NetbirdStatusReader().survey()
-    ops.NetbirdRouteSelector().deselect("10.0.0.0/24")
+    ops.NetbirdRouteSelector().routes()
 
     assert commands == [
         [NETBIRD, "status", "--json", *tail],
-        [NETBIRD, "routes", "list", *tail],
+        [NETBIRD, "networks", "list", *tail],
     ]
 
 

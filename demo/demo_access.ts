@@ -266,11 +266,11 @@ export class DemoAccess {
   /** The writes of the sections. */
   writes(): Record<string, DemoAccessRoute> {
     return {
-      "/hub/overlay/netbird/routes/set": (_query, body) =>
+      "/hub/overlay/netbird/route/set": (_query, body) =>
         this.setRoutes("netbird", body),
-      "/hub/overlay/easytier/routes/set": (_query, body) =>
+      "/hub/overlay/easytier/route/set": (_query, body) =>
         this.setRoutes("easytier", body),
-      "/hub/overlay/tailscale/routes/set": (_query, body) =>
+      "/hub/overlay/tailscale/route/set": (_query, body) =>
         this.setRoutes("tailscale", body),
       "/hub/overlay/easytier/range/rotate": () => this.rotateEasyTierRange(),
       "/hub/overlay/tailscale/oauth/set": (_query, body) => {

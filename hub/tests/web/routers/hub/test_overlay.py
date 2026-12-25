@@ -48,7 +48,11 @@ from neutrino_hub.modules.overlay.relay_config import (
     read_relay,
     write_relay,
 )
-from neutrino_hub.modules.overlay.route_check import OverlayRouteConflict
+from neutrino_hub.modules.overlay.ops import OverlayCheck, OverlayRangeRow
+from neutrino_hub.modules.overlay.route_check import (
+    OverlayOverlap,
+    OverlayRouteConflict,
+)
 from neutrino_hub.modules.router.interfaces import RouterNetworkConfig
 from neutrino_hub.system.systemd_ctl import ServiceStatus
 from neutrino_hub.web.dependencies import get_runtime, require_session
@@ -147,7 +151,8 @@ class FakeRuntime:
         self.client_sessions = FakeSessions(["100.64.3.9", "192.168.100.20"])
         self.converged: list = []
         self.refusal: Exception | None = None
-        self.overlay_route_conflicts: list = []
+        self.overlay_check = OverlayCheck()
+        self.routes_checked = 0
         self.relay_monitor = FakeRelayMonitor()
         self.frp_monitors = {way: FakeFrpMonitor() for way in FRP_WAYS}
         self.cloudflare_status = FakeCloudflareStatus()
@@ -744,42 +749,72 @@ def test_turning_an_engine_off_is_never_refused_for_an_overlap(box, monkeypatch)
     assert response.status_code == 200
 
 
-# --- Routes the hub refused -------------------------------------------------
+# --- Default routes, ranges and the routes switch ---------------------------
 
 
-def test_the_refused_routes_are_named_on_the_page(box):
+def test_a_deleted_default_route_is_named_on_the_page(box):
     client, runtime = box
-    runtime.overlay_route_conflicts = [
-        OverlayRouteConflict(
-            provider=OVERLAY_NETBIRD,
-            route="0.0.0.0/0",
-            conflict="",
-            is_withdrawn=True,
-        ),
-        OverlayRouteConflict(
-            provider=OVERLAY_EASYTIER,
-            route="192.168.100.0/24",
-            conflict="192.168.100.0/24",
-        ),
-    ]
+    runtime.overlay_check = OverlayCheck(
+        default_routes=[
+            OverlayRouteConflict(
+                provider=OVERLAY_NETBIRD, route="0.0.0.0/0", is_withdrawn=True
+            )
+        ]
+    )
 
     conflicts = client.get("/api/hub/overlay").json()["route_conflicts"]
 
     assert conflicts == [
         {
             "code": "overlay_default_route_refused",
-            "params": {"title": "NetBird", "route": "0.0.0.0/0", "conflict": ""},
+            "params": {"title": "NetBird", "route": "0.0.0.0/0"},
             "is_withdrawn": True,
-        },
+        }
+    ]
+
+
+def test_each_running_networks_range_is_a_row_with_what_it_overlaps(box):
+    client, runtime = box
+    runtime.overlay_check = OverlayCheck(
+        ranges=[
+            OverlayRangeRow(
+                provider=OVERLAY_NETBIRD,
+                ranges=["100.92.0.0/16"],
+                is_blocked=False,
+                overlaps=[
+                    OverlayOverlap(
+                        subject="100.92.0.0/16",
+                        network="100.92.14.7/32",
+                        name="Tailscale",
+                    )
+                ],
+            ),
+            OverlayRangeRow(
+                provider=OVERLAY_EASYTIER,
+                ranges=["192.168.100.0/24"],
+                is_blocked=True,
+                overlaps=[],
+            ),
+        ]
+    )
+
+    ranges = client.get("/api/hub/overlay").json()["ranges"]
+
+    assert ranges == [
         {
-            "code": "overlay_route_overlap",
-            "params": {
-                "title": "EasyTier",
-                "route": "192.168.100.0/24",
-                "conflict": "192.168.100.0/24",
-            },
-            "is_withdrawn": False,
-        },
+            "key": "netbird",
+            "title": "NetBird",
+            "mode": "",
+            "ranges": ["100.92.0.0/16"],
+            "state": "running",
+            "overlaps": [
+                {
+                    "range": "100.92.0.0/16",
+                    "network": "100.92.14.7/32",
+                    "name": "Tailscale",
+                }
+            ],
+        }
     ]
 
 

@@ -81,16 +81,18 @@ def tailscale_command(*words: str) -> list:
     return [str(TAILSCALE_CLI_PATH), f"--socket={socket_address()}", *words]
 
 
-def up_flags(*, tag: str, routes: list) -> list:
+def up_flags(*, tag: str, routes: list, is_routes_accepted: bool = False) -> list:
     """The prefs every ``tailscale up`` of the hub states.
 
     Args:
         tag: The tag the device carries.
         routes: The networks offered as subnet routes.
+        is_routes_accepted: Whether the tailnet's subnet routes are taken,
+            as the routes switch last chose.
 
     Returns:
         ``--reset`` and every pref: the tag, the routes, no DNS from the
-        tailnet, no routes from it, and on Linux no firewall rules of the
+        tailnet, its routes as given, and on Linux no firewall rules of the
         daemon's own.
 
     Raises:
@@ -101,7 +103,7 @@ def up_flags(*, tag: str, routes: list) -> list:
         f"--advertise-tags={tag}",
         f"--advertise-routes={','.join(routes)}",
         "--accept-dns=false",
-        "--accept-routes=false",
+        f"--accept-routes={'true' if is_routes_accepted else 'false'}",
     ]
     if is_linux():
         flags.append(f"--netfilter-mode={TAILSCALE_NETFILTER_OFF}")
@@ -150,6 +152,8 @@ class TailscaleStatus:
         tailnet: The tailnet's MagicDNS suffix.
         peers: The other machines, connected ones first.
         peer_endpoints: Where the daemon reaches each peer directly now.
+        offered_routes: The subnet routes the other machines offer and the
+            tailnet approved, sorted, each once.
     """
 
     is_installed: bool
@@ -160,6 +164,7 @@ class TailscaleStatus:
     tailnet: str = ""
     peers: list = field(default_factory=list)
     peer_endpoints: list = field(default_factory=list)
+    offered_routes: list = field(default_factory=list)
 
     @property
     def is_logged_in(self) -> bool:
@@ -198,9 +203,11 @@ def parse_status(text: str) -> TailscaleStatus:
         suffix = str(tailnet["MagicDNSSuffix"])
     peers = []
     endpoints = []
+    routes = set()
     for entry in (status.get("Peer") or {}).values():
         if not isinstance(entry, dict):
             continue
+        routes.update(str(route) for route in entry.get("PrimaryRoutes") or [])
         direct = str(entry.get("CurAddr", "") or "")
         if direct:
             endpoints.append(direct)
@@ -226,6 +233,7 @@ def parse_status(text: str) -> TailscaleStatus:
         tailnet=suffix,
         peers=peers,
         peer_endpoints=endpoints,
+        offered_routes=sorted(routes),
     )
 
 
@@ -317,8 +325,9 @@ def is_prefs_current(prefs: dict, *, tag: str, routes: list) -> bool:
 
     Returns:
         True when it wants to run, carries the tag, offers exactly the
-        routes, takes neither DNS nor routes from the tailnet, and on Linux
-        keeps no firewall rules of its own.
+        routes, takes no DNS from the tailnet, and on Linux keeps no
+        firewall rules of its own. Whether it takes the tailnet's routes is
+        the routes switch's, set apart by :meth:`TailscaleSession.set_routes`.
 
     Raises:
         RuntimeError: The system is none of the three.
@@ -329,7 +338,7 @@ def is_prefs_current(prefs: dict, *, tag: str, routes: list) -> bool:
         return False
     if sorted(prefs.get("AdvertiseRoutes") or []) != sorted(routes):
         return False
-    if prefs.get("CorpDNS") or prefs.get("RouteAll"):
+    if prefs.get("CorpDNS"):
         return False
     if is_linux() and prefs.get("NetfilterMode") != TAILSCALE_PREF_NETFILTER_OFF:
         return False
@@ -492,18 +501,43 @@ class TailscaleSession:
             return "Tailscale joined"
         if not config.tag:
             return ""
-        if is_prefs_current(self._reader.prefs(), tag=config.tag, routes=routes):
+        prefs = self._reader.prefs()
+        if is_prefs_current(prefs, tag=config.tag, routes=routes):
             return ""
         run(
             tailscale_command(
                 "up",
                 f"--timeout={TAILSCALE_UP_TIMEOUT_S - 10}s",
-                *up_flags(tag=config.tag, routes=routes),
+                *up_flags(
+                    tag=config.tag,
+                    routes=routes,
+                    is_routes_accepted=bool(prefs.get("RouteAll")),
+                ),
             ),
             timeout_s=TAILSCALE_UP_TIMEOUT_S,
         )
         self._record.set()
         return "Tailscale prefs set"
+
+    def set_routes(self, is_accepted: bool) -> bool:
+        """Have the daemon take the tailnet's subnet routes, or none.
+
+        Args:
+            is_accepted: Whether it takes them.
+
+        Returns:
+            True when the daemon's pref matches; nothing runs while it
+            already did.
+        """
+        if bool(self._reader.prefs().get("RouteAll")) == is_accepted:
+            return True
+        return run(
+            tailscale_command(
+                "set", f"--accept-routes={'true' if is_accepted else 'false'}"
+            ),
+            is_checked=False,
+            timeout_s=TAILSCALE_COMMAND_TIMEOUT_S,
+        ).is_success
 
     def leave(self) -> None:
         """Take the hub's device off the tailnet; the daemon keeps running.

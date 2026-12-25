@@ -649,7 +649,7 @@ function ManualFields({
               className="input"
               value={draft.address}
               spellCheck={false}
-              placeholder="10.0.0.1/24"
+              placeholder="10.86.42.1/24"
               onChange={(event) => {
                 onChange({ address: event.target.value });
               }}

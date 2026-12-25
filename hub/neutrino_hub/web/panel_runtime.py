@@ -92,8 +92,10 @@ from neutrino_hub.modules.devices.ollama_models import OllamaPullQueue
 from neutrino_hub.modules.devices.registry import DeviceRegistry
 from neutrino_hub.system.machine import machine_id
 from neutrino_hub.modules.overlay.constants import OVERLAY_ENGINES
+from neutrino_hub.modules.overlay.routes_config import read_routes
 from neutrino_hub.modules.overlay.ops import (
-    OverlayRouteGuard,
+    OverlayCheck,
+    OverlayRoutesKeeper,
     OverlaySwitcher,
     overlay_devices,
     overlay_parts,
@@ -424,10 +426,12 @@ class PanelRuntime:
         self.traffic_history = RouterTrafficHistory(
             drawn_interface=self._traffic_interface
         )
-        # The routes the running overlays installed that the hub refused, as
-        # the last check found them. Runtime only: the next check reads the
-        # kernel again.
-        self.overlay_route_conflicts: list = []
+        # What the last pass over the running virtual networks found: their
+        # ranges, what each routes switch gave, and the default routes
+        # deleted. Runtime only: the next pass reads everything again.
+        self.overlay_check = OverlayCheck()
+        self._overlay_keeper = OverlayRoutesKeeper()
+        self._overlay_check_lock = threading.Lock()
         # What the nodes panel last drew, so a cycle reading the same numbers
         # tells nobody. One place, since a collector lives per open socket.
         self._node_readings: dict = {}
@@ -520,24 +524,28 @@ class PanelRuntime:
                 addresses += part().relayed_peer_addresses()
         self.peer_latencies.refresh(addresses)
 
-    def check_overlay_routes(self) -> list:
-        """Read the running overlays' routes and withdraw the refused ones.
+    def check_overlay_routes(self) -> OverlayCheck:
+        """One pass over the running virtual networks: their ranges, their
+        routes as each routes switch says, and the default routes.
 
         Returns:
-            The refused routes, as
-            :class:`neutrino_hub.modules.overlay.route_check.OverlayRouteConflict`;
-            also kept on :attr:`overlay_route_conflicts` for the Overlay page.
+            What the pass found, also kept on :attr:`overlay_check` for the
+            Access page.
         """
         try:
             network = RouterNetworkConfig.from_dict(read_config("router/network.json"))
         except (FileNotFoundError, ValueError):
-            return []
-        conflicts = OverlayRouteGuard().check(network)
-        if conflicts != self.overlay_route_conflicts:
-            for conflict in conflicts:
-                LOGGER.warning("overlay route refused: %s", conflict)
-        self.overlay_route_conflicts = conflicts
-        return conflicts
+            return self.overlay_check
+        with self._overlay_check_lock:
+            found = self._overlay_keeper.check(network, read_routes())
+        for conflict in found.default_routes:
+            if conflict not in self.overlay_check.default_routes:
+                LOGGER.warning("overlay default route deleted: %s", conflict)
+        for provider, choice in found.routes.items():
+            if choice != self.overlay_check.routes.get(provider):
+                LOGGER.info("overlay routes of %s: %s", provider, choice)
+        self.overlay_check = found
+        return found
 
     def write_network(self, network: RouterNetworkConfig) -> None:
         """Store the router configuration.

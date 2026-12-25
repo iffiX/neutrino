@@ -13,6 +13,7 @@ import copy
 import json
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -23,6 +24,8 @@ from neutrino_hub.modules.channel.constants import CHANNEL_ROLE_CLIENT
 from neutrino_hub.modules.firewall.renderer import render_exposure
 from neutrino_hub.modules.overlay.config import enabled_providers, set_enabled
 from neutrino_hub.modules.overlay.constants import OVERLAY_EASYTIER, OVERLAY_NETBIRD
+from neutrino_hub.modules.overlay.ops import OverlayCheck
+from neutrino_hub.modules.overlay.routes_config import OverlayRoutesConfig
 from neutrino_hub.modules.router.constants import (
     ROUTER_CODE_COMMAND_FAILED,
     ROUTER_CODE_LEASE_PENDING,
@@ -200,13 +203,13 @@ def applied(monkeypatch):
     monkeypatch.setattr(runtime_module, "RouterStateController", Controller)
     monkeypatch.setattr(runtime_module, "OverlaySwitcher", Switcher)
 
-    class Guard:
-        def check(self, network):
+    class Keeper:
+        def check(self, network, switches):
             written.append(("routes checked", None))
-            return []
+            return OverlayCheck()
 
     monkeypatch.setattr(runtime_module, "install_dnsmasq", install_dnsmasq)
-    monkeypatch.setattr(runtime_module, "OverlayRouteGuard", Guard)
+    monkeypatch.setattr(runtime_module, "read_routes", OverlayRoutesConfig)
     monkeypatch.setattr(
         runtime_module,
         "read_network_resolvers",
@@ -227,7 +230,9 @@ def applied(monkeypatch):
     panel.is_config_dirty = True
     panel.settings = {}
     panel.agent_sessions = _Sessions([])
-    panel.overlay_route_conflicts = []
+    panel.overlay_check = OverlayCheck()
+    panel._overlay_keeper = Keeper()
+    panel._overlay_check_lock = threading.Lock()
     monkeypatch.setattr(
         runtime_module.PanelRuntime,
         "desired_state_for",

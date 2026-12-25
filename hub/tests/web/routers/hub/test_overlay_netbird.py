@@ -19,6 +19,8 @@ from neutrino_hub.modules.router.interfaces import RouterNetworkConfig
 from neutrino_hub.system.systemd_ctl import ServiceStatus
 from neutrino_hub.web.dependencies import get_runtime, require_session
 from neutrino_hub.web.routers.hub import overlay_netbird as netbird_router
+from neutrino_hub.modules.overlay.ops import OverlayCheck
+from neutrino_hub.modules.overlay.route_check import OverlayRoutesChoice
 from tests.conftest import unlock_vault
 
 SETUP_KEY = "A1B2C3D4-0000-4000-8000-000000000000"  # scan: allow
@@ -44,9 +46,15 @@ class FakeRuntime:
         self._pushes = pushes
         self.peer_latencies = OverlayPeerLatencies(echo=lambda address: 41.6)
         self.peer_latencies.refresh(["100.64.0.9"])
+        self.overlay_check = OverlayCheck()
+        self.routes_checked = 0
 
     def network(self) -> RouterNetworkConfig:
         return RouterNetworkConfig.from_dict({"mode": "server", "interfaces": []})
+
+    def check_overlay_routes(self) -> OverlayCheck:
+        self.routes_checked += 1
+        return self.overlay_check
 
     async def converge_network(self, *, only=None) -> str:
         self._pushes.append("converged")
@@ -237,3 +245,35 @@ def test_a_relayed_peer_the_daemon_gives_no_latency_shows_the_hubs_echo(box):
         ("phone.netbird.cloud", None),
         ("desk.netbird.cloud", 7),
     ]
+
+
+# --- the routes switch ------------------------------------------------------
+
+
+def test_the_routes_switch_shows_the_routes_taken(box):
+    client, _ = box
+    runtime = client.app.dependency_overrides[get_runtime]()
+    runtime.overlay_check = OverlayCheck(
+        routes={"netbird": OverlayRoutesChoice("accepted", ["10.20.0.0/24"])}
+    )
+
+    view = client.post(
+        "/api/hub/overlay/netbird/route/set", json={"is_routes_accepted": True}
+    ).json()
+
+    assert view["routes"]["state"] == "accepted"
+    assert view["routes"]["accepted"] == ["10.20.0.0/24"]
+    assert runtime.routes_checked == 1
+
+
+def test_the_routes_switch_turned_off_reads_off(box):
+    client, _ = box
+    runtime = client.app.dependency_overrides[get_runtime]()
+    runtime.overlay_check = OverlayCheck(routes={"netbird": OverlayRoutesChoice("off")})
+
+    view = client.post(
+        "/api/hub/overlay/netbird/route/set", json={"is_routes_accepted": False}
+    ).json()
+
+    assert view["routes"]["is_routes_accepted"] is False
+    assert view["routes"]["state"] == "off"

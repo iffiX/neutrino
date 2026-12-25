@@ -12,12 +12,16 @@ import dataclasses
 import ipaddress
 import json
 import socket
+import subprocess
 import time
+from dataclasses import dataclass
 from typing import Callable
 
 from neutrino_hub.modules.easytier.ops import (
     EasyTierStatusReader,
+    apply_stored,
     apply_stored_if_changed,
+    write_taken_routes,
 )
 from neutrino_hub.modules.easytier.ops import console_device_names, devices_holding
 from neutrino_hub.modules.easytier.ops import read_stored as read_easytier
@@ -31,13 +35,19 @@ from neutrino_hub.modules.overlay.constants import (
     OVERLAY_EASYTIER,
     OVERLAY_ENGINES,
     OVERLAY_NETBIRD,
+    OVERLAY_ROUTES_ACCEPTED,
+    OVERLAY_ROUTES_OFF,
     OVERLAY_TAILSCALE,
 )
 from neutrino_hub.modules.overlay.route_check import (
     OverlayRouteConflict,
-    find_route_conflicts,
-    find_subnet_overlap,
+    OverlayRoutesChoice,
+    choose_routes,
+    find_default_routes,
+    overlaps_of,
+    subnet_routes,
 )
+from neutrino_hub.modules.overlay.routes_config import OverlayRoutesConfig
 from neutrino_hub.modules.router.interfaces import RouterNetworkConfig
 from neutrino_hub.modules.router.link_status import device_addresses
 from neutrino_hub.platforms.detect import is_linux, process_controller
@@ -251,6 +261,12 @@ class OverlaySwitcher:
             engine = OVERLAY_ENGINES[provider]
             if not engine.is_integrated or provider not in OVERLAY_PROVISIONERS:
                 raise NotImplementedError(f"this hub does not run {engine.title} yet")
+            if blocked_range(network, provider):
+                if self._stand_down(provider):
+                    say(report, f"stopped {provider}: its range overlaps this box")
+                notes.append(f"{engine.title} not started: its range overlaps this box")
+                self._change("overlay_range_blocked", engine.title)
+                continue
             was_active = is_engine_active(provider)
             result = OVERLAY_PROVISIONERS[provider]().provision(report=report)
             if result.is_changed:
@@ -325,6 +341,18 @@ class OverlaySwitcher:
         if change not in self.changes:
             self.changes.append(change)
 
+    def _stand_down(self, provider: str) -> bool:
+        """Stop one engine and keep it stopped; True when it ran or was set
+        to start."""
+        if is_dev_root_set():
+            return False
+        if not is_linux():
+            return self._stand_down_supervised(provider)
+        unit = OVERLAY_ENGINES[provider].unit
+        if not self._is_standing(unit):
+            return False
+        return run(["systemctl", "disable", "--now", unit], is_checked=False).is_success
+
     def _stand_down_supervised(self, provider: str) -> bool:
         """Stop one engine the hub's service runs, and keep it stopped."""
         controller = process_controller()
@@ -368,64 +396,195 @@ def _is_easytier_console_mode() -> bool:
         return False
 
 
-class OverlayRouteGuard:
-    """Reads the routes the running overlays installed and takes away the
-    ones the hub does not accept."""
+@dataclass(frozen=True)
+class OverlayRangeRow:
+    """One running virtual network's range, compared with the hub's own
+    networks and every other virtual network's range.
 
-    def check(self, network: RouterNetworkConfig) -> list[OverlayRouteConflict]:
-        """Find the refused routes, and withdraw the ones that can be.
+    Attributes:
+        provider: The engine.
+        ranges: Its ranges; for Tailscale, the address the device holds.
+        is_blocked: Whether it does not run because a range overlaps one
+            of the hub's own networks.
+        overlaps: Each network of the hub's or of another virtual network
+            a range overlaps, as :class:`OverlayOverlap`.
+    """
 
-        A default route is deleted from the kernel, and NetBird is told to
-        stop using it; a NetBird route overlapping another network is
-        deselected. EasyTier's routes come from its console or its peers and
-        are only reported. An overlay's own network overlapping another
-        network is reported last, as the route to that network, and never
-        withdrawn. Outside Linux the routes are not read and no conflict is
-        reported.
+    provider: str
+    ranges: list
+    is_blocked: bool
+    overlaps: list
+
+
+@dataclass
+class OverlayCheck:
+    """What one pass over the running virtual networks found.
+
+    Attributes:
+        ranges: One row per running virtual network, in the engine table's
+            order.
+        routes: Provider to what its routes switch gave, as
+            :class:`OverlayRoutesChoice`.
+        default_routes: The default routes found on an overlay's device.
+    """
+
+    ranges: list = dataclasses.field(default_factory=list)
+    routes: dict = dataclasses.field(default_factory=dict)
+    default_routes: list = dataclasses.field(default_factory=list)
+
+
+class OverlayRoutesKeeper:
+    """Compares the running virtual networks' ranges, takes each one's
+    offered routes as its routes switch says, and deletes a default route
+    an overlay installed."""
+
+    def __init__(self):
+        # The engines whose routes this keeper deleted from the kernel, which
+        # a restart of the engine brings back.
+        self._withheld: set = set()
+
+    def check(
+        self, network: RouterNetworkConfig, switches: OverlayRoutesConfig
+    ) -> OverlayCheck:
+        """One pass: the ranges, the routes, the default routes.
+
+        Each switched-on engine's offered routes are read without taking
+        them; all are taken when none overlaps one of the hub's own networks
+        or another virtual network's range, and none while one does. A
+        switched-off engine takes none. The default route is never taken.
 
         Args:
             network: The parsed router configuration.
+            switches: Each engine's routes switch.
 
         Returns:
-            One conflict per refused route, ``is_withdrawn`` saying whether
-            it was taken away.
+            What the pass found.
         """
-        if not is_linux():
-            return []
         providers = enabled_providers(network)
         devices = {provider: engine_devices(provider) for provider in providers}
-        routes = _kernel_routes(devices)
-        subnets = overlay_subnets(providers)
-        local = [
-            cidr
-            for cidr, _ in network.with_overlay_devices(devices).local_networks(
-                device_addresses()
-            )
-        ]
-        conflicts = find_route_conflicts(
-            {
-                provider: [entry[0] for entry in found]
-                for provider, found in routes.items()
-            },
-            subnets,
-            local,
-        )
-        refused = [self._withdraw(conflict, routes) for conflict in conflicts]
-        overlap = find_subnet_overlap(subnets, local)
-        if overlap is not None:
-            refused.append(
-                OverlayRouteConflict(
-                    provider=overlap.provider,
-                    route=overlap.subnet,
-                    conflict=overlap.conflict,
+        ranges = overlay_subnets(providers)
+        local = network.with_overlay_devices(devices).local_networks(device_addresses())
+        found = OverlayCheck()
+        for provider in providers:
+            own = ranges.get(provider, [])
+            others = [
+                (cidr, OVERLAY_ENGINES[other].title)
+                for other in providers
+                if other != provider
+                for cidr in ranges.get(other, [])
+            ]
+            on_hub = overlaps_of(own, local)
+            found.ranges.append(
+                OverlayRangeRow(
+                    provider=provider,
+                    ranges=list(own),
+                    is_blocked=bool(on_hub) and is_range_blocking(provider),
+                    overlaps=on_hub + overlaps_of(own, others),
                 )
             )
-        return refused
+            found.routes[provider] = self._keep(
+                provider,
+                is_accepted=switches.is_accepted(provider),
+                own=own,
+                held=list(local) + others,
+                devices=devices.get(provider, []),
+            )
+        if is_linux():
+            routes = _kernel_routes(devices)
+            found.default_routes = [
+                self._withdraw(conflict, routes)
+                for conflict in find_default_routes(
+                    {
+                        provider: [entry[0] for entry in entries]
+                        for provider, entries in routes.items()
+                    }
+                )
+            ]
+        return found
+
+    def _keep(
+        self, provider: str, *, is_accepted: bool, own: list, held: list, devices: list
+    ) -> OverlayRoutesChoice:
+        """Read one engine's offered routes and take all or none of them.
+
+        Args:
+            provider: The engine.
+            is_accepted: Its routes switch.
+            own: Its own ranges.
+            held: ``(network, name)`` pairs its routes may not overlap.
+            devices: Its devices.
+
+        Returns:
+            What its switch gave; ``off`` while the switch is off.
+        """
+        if not is_accepted:
+            self._take(provider, [], is_taking=False, own=own, devices=devices)
+            return OverlayRoutesChoice(state=OVERLAY_ROUTES_OFF)
+        offered = self._offered(provider)
+        choice = choose_routes(offered or [], own, held)
+        if offered is not None:
+            self._take(
+                provider,
+                choice.accepted,
+                is_taking=choice.state == OVERLAY_ROUTES_ACCEPTED,
+                own=own,
+                devices=devices,
+            )
+        return choice
+
+    def _offered(self, provider: str) -> "list | None":
+        """The routes one engine's network offers; None when not read."""
+        try:
+            if provider == OVERLAY_EASYTIER:
+                return EasyTierStatusReader().offered_routes()
+            part = overlay_parts().get(provider)
+            return part().offered_routes() if part is not None else None
+        except (OSError, subprocess.SubprocessError, RuntimeError):
+            return None
+
+    def _take(
+        self,
+        provider: str,
+        accepted: list,
+        *,
+        is_taking: bool,
+        own: list,
+        devices: list,
+    ) -> None:
+        """Have one engine take the accepted routes, or none.
+
+        NetBird selects them, Tailscale accepts them as one, EasyTier in
+        manual mode names them in its file and restarts on a change. EasyTier
+        in console mode takes what the console sets: on Linux its routes
+        outside its own ranges are deleted while it takes none, and the
+        engine restarts to bring them back.
+        """
+        try:
+            if provider != OVERLAY_EASYTIER:
+                part = overlay_parts().get(provider)
+                if part is not None:
+                    part().take_routes(accepted, is_taking=is_taking)
+                return
+            if not is_engine_active(OVERLAY_EASYTIER):
+                return
+            if not _is_easytier_console_mode():
+                if write_taken_routes(accepted if is_taking else []):
+                    apply_stored(hostname=socket.gethostname())
+                return
+            if is_taking:
+                if provider in self._withheld:
+                    self._withheld.discard(provider)
+                    apply_stored(hostname=socket.gethostname())
+                return
+            if is_linux() and _delete_routes(devices, own):
+                self._withheld.add(provider)
+        except (OSError, subprocess.SubprocessError, RuntimeError, ValueError):
+            return
 
     def _withdraw(
         self, conflict: OverlayRouteConflict, routes: dict
     ) -> OverlayRouteConflict:
-        """Take one refused route away where that is possible.
+        """Delete one default route from the kernel.
 
         Args:
             conflict: The route.
@@ -433,23 +592,76 @@ class OverlayRouteGuard:
                 kernel holds them.
 
         Returns:
-            The conflict, ``is_withdrawn`` set when it was taken away.
+            The conflict, ``is_withdrawn`` set when it was deleted.
         """
         is_withdrawn = False
-        part = overlay_parts().get(conflict.provider)
-        if part is not None:
-            is_withdrawn = part().deselect(conflict.route)
-        if conflict.is_default:
-            for destination, device, table in routes.get(conflict.provider, []):
-                if _network_of(destination) != conflict.route:
-                    continue
-                result = run(
-                    ["ip", "route", "del", conflict.route, "dev", device]
-                    + (["table", table] if table else []),
-                    is_checked=False,
-                )
-                is_withdrawn = result.is_success or is_withdrawn
+        for destination, device, table in routes.get(conflict.provider, []):
+            if _network_of(destination) != conflict.route:
+                continue
+            result = run(
+                ["ip", "route", "del", conflict.route, "dev", device]
+                + (["table", table] if table else []),
+                is_checked=False,
+            )
+            is_withdrawn = result.is_success or is_withdrawn
         return dataclasses.replace(conflict, is_withdrawn=is_withdrawn)
+
+
+def is_range_blocking(provider: str) -> bool:
+    """Whether a range overlapping the hub's own networks keeps an engine
+    from starting.
+
+    Args:
+        provider: The engine.
+
+    Returns:
+        True for EasyTier in manual mode, whose range is known before it
+        runs; the others' ranges are read from the running engine.
+    """
+    return provider == OVERLAY_EASYTIER and not _is_easytier_console_mode()
+
+
+def blocked_range(network: RouterNetworkConfig, provider: str) -> list:
+    """The overlaps that keep one engine from starting.
+
+    Args:
+        network: The parsed router configuration.
+        provider: The engine.
+
+    Returns:
+        Each overlap of its range with one of the hub's own networks, as
+        :class:`OverlayOverlap`; empty when nothing keeps it from starting.
+    """
+    if not is_range_blocking(provider):
+        return []
+    local = network.with_overlay_devices(overlay_devices(network)).local_networks(
+        device_addresses()
+    )
+    return overlaps_of(_easytier_subnets(), local)
+
+
+def _delete_routes(devices: list, own: list) -> bool:
+    """Delete the routes on these devices outside their own ranges.
+
+    Args:
+        devices: An engine's devices.
+        own: Its own ranges.
+
+    Returns:
+        True when a route was deleted.
+    """
+    found = _kernel_routes({OVERLAY_EASYTIER: devices}).get(OVERLAY_EASYTIER, [])
+    is_deleted = False
+    for destination, device, table in found:
+        if not subnet_routes([destination], own):
+            continue
+        result = run(
+            ["ip", "route", "del", _network_of(destination), "dev", device]
+            + (["table", table] if table else []),
+            is_checked=False,
+        )
+        is_deleted = result.is_success or is_deleted
+    return is_deleted
 
 
 def _kernel_routes(devices: dict) -> dict:

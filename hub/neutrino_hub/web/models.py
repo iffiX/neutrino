@@ -2449,6 +2449,10 @@ class ChannelOverlay(BaseModel):
     # The hub's own address on the network, which a client probes; empty
     # when unknown.
     hub_address: str = ""
+    # The network that address is in, with its prefix: NetBird's account
+    # range, EasyTier's network, Tailscale's address as a /32; a client
+    # joins no network that overlaps its own. Empty when unknown.
+    hub_network: str = ""
 
 
 class ChannelTerminal(BaseModel):
@@ -3161,6 +3165,37 @@ class PodmanTagListView(BaseModel):
     tags: list[str] = Field(default_factory=list)
 
 
+class OverlayRouteOverlapView(BaseModel):
+    """One offered route that overlaps a network of the hub's or another
+    virtual network's range."""
+
+    route: str
+    # The network it overlaps.
+    network: str
+    # The interface holding that network, or the virtual network's title.
+    name: str
+
+
+class OverlayRoutesView(BaseModel):
+    """A virtual network's routes switch, and what the last read of its
+    offered routes gave. The default route is never taken nor listed."""
+
+    is_routes_accepted: bool = False
+    # `off`, `accepted` (every offered route taken) or `held` (none, while
+    # one overlaps).
+    state: Literal["off", "accepted", "held"] = "off"
+    # The routes taken while `accepted`.
+    accepted: list[str] = Field(default_factory=list)
+    # Each offered route that overlaps, while `held`.
+    overlaps: list[OverlayRouteOverlapView] = Field(default_factory=list)
+
+
+class OverlayRoutesSetRequest(BaseModel):
+    """The routes switch of one virtual network."""
+
+    is_routes_accepted: bool
+
+
 class EasyTierPeerView(BaseModel):
     """One node on the EasyTier network, as this box sees it."""
 
@@ -3229,6 +3264,7 @@ class EasyTierView(BaseModel):
     join_host: str = ""
     node: EasyTierNodeView | None = None
     live_peers: list[EasyTierPeerView] = Field(default_factory=list)
+    routes: OverlayRoutesView = Field(default_factory=OverlayRoutesView)
 
 
 class EasyTierSettingsRequest(BaseModel):
@@ -3290,10 +3326,10 @@ class OverlayKindView(BaseModel):
 
 
 class OverlayRouteConflictView(BaseModel):
-    """A route a running overlay installed that the hub refused.
+    """A default route a running overlay installed, which the hub deleted.
 
-    ``code`` is ``overlay_default_route_refused`` or ``overlay_route_overlap``,
-    and ``params`` is ``{title, route, conflict}``.
+    ``code`` is ``overlay_default_route_refused``, and ``params`` is
+    ``{title, route}``.
     """
 
     code: str
@@ -3302,14 +3338,47 @@ class OverlayRouteConflictView(BaseModel):
     is_withdrawn: bool = False
 
 
+class OverlayRangeOverlapView(BaseModel):
+    """One network a virtual network's range overlaps: one of the hub's own,
+    or another virtual network's range."""
+
+    # The row's own range that overlaps.
+    range: str
+    # The network it overlaps.
+    network: str
+    # The interface holding that network, or the virtual network's title.
+    name: str
+
+
+class OverlayRangeView(BaseModel):
+    """One running virtual network's range, compared with the hub's networks
+    and every other virtual network's."""
+
+    # netbird, easytier or tailscale.
+    key: str
+    # The product's own name, the same in every language.
+    title: str
+    # EasyTier's mode, manual or console; empty for the others.
+    mode: Literal["manual", "console", ""] = ""
+    # The network's range; for Tailscale, the address the device holds.
+    ranges: list[str] = Field(default_factory=list)
+    # `blocked` when it cannot start because its range overlaps one of the
+    # hub's own networks.
+    state: Literal["running", "blocked"] = "running"
+    overlaps: list[OverlayRangeOverlapView] = Field(default_factory=list)
+
+
 class OverlayChoiceView(BaseModel):
-    """Which overlays this box runs, and the routes of theirs it refused."""
+    """Which overlays this box runs, their ranges, and the default routes of
+    theirs it deleted."""
 
     # Every way in this hub runs, the ones not added among them.
     kinds: list[OverlayKindView] = Field(default_factory=list)
     # The keys of the ways in the person added, in the order added.
     added: list[str] = Field(default_factory=list)
     route_conflicts: list[OverlayRouteConflictView] = Field(default_factory=list)
+    # One row per virtual network switched on, in the order of `kinds`.
+    ranges: list[OverlayRangeView] = Field(default_factory=list)
 
 
 class OverlayKindAddRequest(BaseModel):
@@ -3626,6 +3695,7 @@ class TailscaleView(BaseModel):
     peers: list[TailscalePeerView] = Field(default_factory=list)
     # The networks the hub offers as routes on the tailnet.
     lan_subnets: list[str] = Field(default_factory=list)
+    routes: OverlayRoutesView = Field(default_factory=OverlayRoutesView)
 
 
 class TailscaleOAuthSetRequest(BaseModel):
@@ -3675,6 +3745,7 @@ class NetbirdView(BaseModel):
     lan_subnets: list[str] = Field(default_factory=list)
     # Whether a setup key is kept for the clients admitted to the overlay.
     has_setup_key: bool = False
+    routes: OverlayRoutesView = Field(default_factory=OverlayRoutesView)
 
 
 class NetbirdJoinRequest(BaseModel):

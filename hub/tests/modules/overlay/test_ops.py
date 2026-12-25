@@ -14,6 +14,7 @@ from neutrino_hub.modules.easytier.config import EasyTierConfig
 from neutrino_hub.modules.easytier.ops import EASYTIER_CONFIG_NAME
 from neutrino_hub.modules.overlay import ops
 from neutrino_hub.modules.overlay.constants import OVERLAY_EASYTIER, OVERLAY_NETBIRD
+from neutrino_hub.modules.overlay.routes_config import OverlayRoutesConfig
 from neutrino_hub.modules.router.interfaces import RouterNetworkConfig
 from neutrino_hub.system.provisioning import ProvisionResult
 from neutrino_hub.utils.json_file import write_config
@@ -97,6 +98,27 @@ def network_of(*enabled: str) -> RouterNetworkConfig:
 
 def switcher() -> ops.OverlaySwitcher:
     return ops.OverlaySwitcher(address_wait_s=0.0, address_poll_s=0.0)
+
+
+def test_a_manual_easytier_range_on_the_boxs_network_is_not_started(box, monkeypatch):
+    box.active.add(EASYTIER_UNIT)
+    box.enabled.add(EASYTIER_UNIT)
+    monkeypatch.setattr(ops, "_is_easytier_console_mode", lambda: False)
+    monkeypatch.setattr(ops, "_easytier_subnets", lambda: ["192.168.100.0/24"])
+    monkeypatch.setattr(
+        ops,
+        "device_addresses",
+        lambda: {"enp1s0": "192.168.100.1/24", "wt0": "100.64.0.1/16"},
+    )
+    started = switcher()
+
+    started.start(network_of(OVERLAY_NETBIRD, OVERLAY_EASYTIER))
+
+    assert FakeProvisioner.calls == ["provision"]
+    assert ["systemctl", "disable", "--now", EASYTIER_UNIT] in box.commands
+    assert {"code": "overlay_range_blocked", "params": {"title": "EasyTier"}} in (
+        started.changes
+    )
 
 
 def test_every_enabled_engine_is_provisioned(box):
@@ -278,24 +300,45 @@ def test_an_engine_that_names_its_device_is_not_looked_up(monkeypatch, provider)
     assert ops.overlay_devices(network_on(provider)) == {}
 
 
-# --- the routes the overlays installed --------------------------------------
+# --- the ranges and the routes switch ----------------------------------------
 
 KERNEL_ROUTES = [
     {"dst": "default", "dev": "wt0", "table": "7120", "type": "unicast"},
     {"dst": "100.64.0.0/16", "dev": "wt0", "protocol": "kernel"},
-    {"dst": "192.168.100.0/24", "dev": "wt0", "table": "7120"},
     {"dst": "192.168.100.0/24", "dev": "enp1s0", "protocol": "kernel"},
-    {"dst": "192.168.100.0/24", "dev": "tun0"},
+    {"dst": "10.126.126.0/24", "dev": "tun0", "protocol": "kernel"},
     {"dst": "10.20.0.0/24", "dev": "tun0"},
     {"dst": "100.64.0.1", "dev": "wt0", "table": "local", "type": "local"},
 ]
 
 
+class FakePart:
+    """NetBird's part: the routes it offers, and what it was told to take."""
+
+    offered: "list | None" = []
+    taken: list = []
+
+    def offered_routes(self):
+        return FakePart.offered
+
+    def take_routes(self, accepted, *, is_taking):
+        FakePart.taken.append((list(accepted), is_taking))
+        return True
+
+
+class FakeEasyTierReader:
+    offered: "list | None" = None
+
+    def offered_routes(self):
+        return FakeEasyTierReader.offered
+
+
 @pytest.fixture
 def routed(monkeypatch):
-    """Both overlays running, the kernel holding the routes above."""
+    """NetBird and EasyTier in manual mode running, the kernel holding the
+    routes above."""
     commands: list = []
-    deselected: list = []
+    easytier: dict = {"written": [], "applied": 0, "console": False}
 
     def run(command, **kwargs):
         commands.append(list(command))
@@ -306,16 +349,24 @@ def routed(monkeypatch):
             result.stdout = json.dumps(KERNEL_ROUTES)
         return result
 
-    class Selector:
-        def deselect(self, cidr):
-            deselected.append(cidr)
-            return True
+    def written(routes):
+        easytier["written"].append(list(routes))
+        return True
 
-    def parts():
-        return {OVERLAY_NETBIRD: Selector}
+    def applied(**kwargs):
+        easytier["applied"] += 1
+        return "restarted"
 
+    FakePart.offered = []
+    FakePart.taken = []
+    FakeEasyTierReader.offered = None
     monkeypatch.setattr(ops, "run", run)
-    monkeypatch.setattr(ops, "overlay_parts", parts)
+    monkeypatch.setattr(ops, "overlay_parts", lambda: {OVERLAY_NETBIRD: FakePart})
+    monkeypatch.setattr(ops, "EasyTierStatusReader", FakeEasyTierReader)
+    monkeypatch.setattr(ops, "is_engine_active", lambda provider: True)
+    monkeypatch.setattr(ops, "write_taken_routes", written)
+    monkeypatch.setattr(ops, "apply_stored", applied)
+    monkeypatch.setattr(ops, "_is_easytier_console_mode", lambda: easytier["console"])
     monkeypatch.setattr(
         ops,
         "engine_devices",
@@ -338,71 +389,119 @@ def routed(monkeypatch):
         "device_addresses",
         lambda: {"enp1s0": "192.168.100.1/24", "wt0": "100.64.0.1/16"},
     )
-    return commands, deselected
+    return commands, easytier
 
 
-def test_a_default_route_is_deleted_and_deselected(routed):
-    commands, deselected = routed
-
-    conflicts = ops.OverlayRouteGuard().check(
-        network_of(OVERLAY_NETBIRD, OVERLAY_EASYTIER)
-    )
-
-    default = [conflict for conflict in conflicts if conflict.is_default]
-    assert [(c.provider, c.is_withdrawn) for c in default] == [(OVERLAY_NETBIRD, True)]
-    assert [
-        "ip",
-        "route",
-        "del",
-        "0.0.0.0/0",
-        "dev",
-        "wt0",
-        "table",
-        "7120",
-    ] in commands
-    assert "0.0.0.0/0" in deselected
+def both() -> RouterNetworkConfig:
+    return network_of(OVERLAY_NETBIRD, OVERLAY_EASYTIER)
 
 
-def test_a_netbird_route_onto_the_lan_is_deselected(routed):
-    _, deselected = routed
-
-    conflicts = ops.OverlayRouteGuard().check(
-        network_of(OVERLAY_NETBIRD, OVERLAY_EASYTIER)
-    )
-
-    netbird = [
-        c for c in conflicts if c.provider == OVERLAY_NETBIRD and not c.is_default
-    ]
-    assert [(c.route, c.conflict, c.is_withdrawn) for c in netbird] == [
-        ("192.168.100.0/24", "192.168.100.0/24", True)
-    ]
-    assert "192.168.100.0/24" in deselected
+def switches(*accepted: str) -> OverlayRoutesConfig:
+    return OverlayRoutesConfig(accepted=list(accepted))
 
 
-def test_an_easytier_route_onto_the_lan_is_only_reported(routed):
+def test_a_default_route_is_deleted(routed):
     commands, _ = routed
 
-    conflicts = ops.OverlayRouteGuard().check(
-        network_of(OVERLAY_NETBIRD, OVERLAY_EASYTIER)
+    found = ops.OverlayRoutesKeeper().check(both(), switches())
+
+    assert [(c.provider, c.is_withdrawn) for c in found.default_routes] == [
+        (OVERLAY_NETBIRD, True)
+    ]
+    assert ["ip", "route", "del", "0.0.0.0/0", "dev", "wt0", "table", "7120"] in (
+        commands
     )
 
-    easytier = [c for c in conflicts if c.provider == OVERLAY_EASYTIER]
-    assert [(c.route, c.is_withdrawn) for c in easytier] == [
-        ("192.168.100.0/24", False)
+
+def test_a_switch_off_takes_no_route(routed):
+    found = ops.OverlayRoutesKeeper().check(both(), switches())
+
+    assert found.routes[OVERLAY_NETBIRD].state == "off"
+    assert FakePart.taken == [([], False)]
+
+
+def test_routes_apart_from_every_network_are_all_taken(routed):
+    FakePart.offered = ["10.30.0.0/24", "0.0.0.0/0"]
+
+    found = ops.OverlayRoutesKeeper().check(both(), switches(OVERLAY_NETBIRD))
+
+    assert found.routes[OVERLAY_NETBIRD].state == "accepted"
+    assert FakePart.taken == [(["10.30.0.0/24"], True)]
+
+
+def test_one_route_onto_the_lan_holds_every_route_back(routed):
+    FakePart.offered = ["10.30.0.0/24", "192.168.100.0/24"]
+
+    found = ops.OverlayRoutesKeeper().check(both(), switches(OVERLAY_NETBIRD))
+
+    choice = found.routes[OVERLAY_NETBIRD]
+    assert choice.state == "held"
+    assert [(o.subject, o.name) for o in choice.overlaps] == [
+        ("192.168.100.0/24", "enp1s0")
     ]
-    assert not any("tun0" in command and "del" in command for command in commands)
+    assert FakePart.taken == [([], False)]
 
 
-def test_an_overlay_turned_off_is_not_read(routed):
-    conflicts = ops.OverlayRouteGuard().check(network_of(OVERLAY_EASYTIER))
+def test_a_route_onto_another_virtual_networks_range_holds_the_routes_back(routed):
+    FakePart.offered = ["10.126.126.0/25"]
 
-    assert {c.provider for c in conflicts} == {OVERLAY_EASYTIER}
+    found = ops.OverlayRoutesKeeper().check(both(), switches(OVERLAY_NETBIRD))
+
+    assert [(o.network, o.name) for o in found.routes[OVERLAY_NETBIRD].overlaps] == [
+        ("10.126.126.0/24", "EasyTier")
+    ]
 
 
-def test_an_overlays_own_network_over_a_carrier_address_is_reported_last(
+def test_routes_not_read_are_left_as_they_are(routed):
+    FakePart.offered = None
+
+    found = ops.OverlayRoutesKeeper().check(both(), switches(OVERLAY_NETBIRD))
+
+    assert found.routes[OVERLAY_NETBIRD].state == "accepted"
+    assert FakePart.taken == []
+
+
+def test_a_manual_easytier_names_the_routes_it_takes_in_its_file(routed):
+    _, easytier = routed
+    FakeEasyTierReader.offered = ["10.40.0.0/24"]
+
+    ops.OverlayRoutesKeeper().check(both(), switches(OVERLAY_EASYTIER))
+
+    assert easytier["written"] == [["10.40.0.0/24"]]
+    assert easytier["applied"] == 1
+
+
+def test_a_manual_easytier_held_back_names_no_route(routed):
+    _, easytier = routed
+    FakeEasyTierReader.offered = ["192.168.100.0/24"]
+
+    ops.OverlayRoutesKeeper().check(both(), switches(OVERLAY_EASYTIER))
+
+    assert easytier["written"] == [[]]
+
+
+def test_a_console_easytier_taking_none_has_its_routes_deleted_then_restarts(
+    routed,
+):
+    commands, easytier = routed
+    easytier["console"] = True
+    keeper = ops.OverlayRoutesKeeper()
+
+    keeper.check(both(), switches())
+
+    assert ["ip", "route", "del", "10.20.0.0/24", "dev", "tun0"] in commands
+    assert ["ip", "route", "del", "10.126.126.0/24", "dev", "tun0"] not in commands
+    assert easytier["applied"] == 0
+
+    FakeEasyTierReader.offered = ["10.20.0.0/24"]
+    keeper.check(both(), switches(OVERLAY_EASYTIER))
+
+    assert easytier["applied"] == 1
+
+
+def test_each_range_is_compared_with_the_box_and_the_other_networks(
     routed, monkeypatch
 ):
-    _, deselected = routed
     monkeypatch.setattr(
         ops,
         "device_addresses",
@@ -413,39 +512,30 @@ def test_an_overlays_own_network_over_a_carrier_address_is_reported_last(
         },
     )
 
-    conflicts = ops.OverlayRouteGuard().check(
-        network_of(OVERLAY_NETBIRD, OVERLAY_EASYTIER)
-    )
+    found = ops.OverlayRoutesKeeper().check(both(), switches())
 
-    assert (conflicts[-1].provider, conflicts[-1].route) == (
-        OVERLAY_NETBIRD,
-        "100.64.0.0/16",
-    )
-    assert (conflicts[-1].conflict, conflicts[-1].is_withdrawn) == (
-        "100.64.9.0/24",
-        False,
-    )
-    assert "100.64.0.0/16" not in deselected
+    netbird, easytier = found.ranges
+    assert (netbird.provider, netbird.ranges) == (OVERLAY_NETBIRD, ["100.64.0.0/16"])
+    assert [(o.network, o.name) for o in netbird.overlaps] == [
+        ("100.64.9.0/24", "enp2s0")
+    ]
+    assert not netbird.is_blocked
+    assert easytier.overlaps == []
 
 
-def test_a_carrier_address_outside_the_overlays_networks_is_not_reported(
-    routed, monkeypatch
-):
+def test_a_manual_easytier_range_on_the_lan_is_blocked(routed, monkeypatch):
     monkeypatch.setattr(
         ops,
-        "device_addresses",
-        lambda: {
-            "enp1s0": "192.168.100.1/24",
-            "enp2s0": "100.100.9.7/24",
-            "wt0": "100.64.0.1/16",
+        "overlay_subnets",
+        lambda providers: {
+            OVERLAY_NETBIRD: [],
+            OVERLAY_EASYTIER: ["192.168.100.0/24"],
         },
     )
 
-    conflicts = ops.OverlayRouteGuard().check(
-        network_of(OVERLAY_NETBIRD, OVERLAY_EASYTIER)
-    )
+    found = ops.OverlayRoutesKeeper().check(both(), switches())
 
-    assert "100.100.9.0/24" not in [c.conflict for c in conflicts]
+    assert [row.is_blocked for row in found.ranges] == [False, True]
 
 
 def test_an_easytier_consoles_own_device_is_not_a_network_of_the_box(
@@ -457,9 +547,9 @@ def test_an_easytier_consoles_own_device_is_not_a_network_of_the_box(
         lambda: {"enp1s0": "192.168.100.1/24", "tun0": "10.126.126.4/24"},
     )
 
-    conflicts = ops.OverlayRouteGuard().check(network_of(OVERLAY_EASYTIER))
+    found = ops.OverlayRoutesKeeper().check(network_of(OVERLAY_EASYTIER), switches())
 
-    assert "10.126.126.0/24" not in [c.conflict for c in conflicts]
+    assert found.ranges[0].overlaps == []
 
 
 # --- the networks each overlay's addresses come from ------------------------
@@ -621,8 +711,14 @@ def test_elsewhere_netbird_rides_on_the_device_holding_its_address(
     }
 
 
-def test_elsewhere_the_route_guard_reports_no_conflict(elsewhere, routed):
-    commands, deselected = routed
+def test_elsewhere_the_kernel_routes_are_not_read(elsewhere, routed):
+    commands, _ = routed
+    FakePart.offered = ["10.30.0.0/24"]
 
-    assert ops.OverlayRouteGuard().check(network_of(OVERLAY_NETBIRD)) == []
-    assert commands == [] and deselected == []
+    found = ops.OverlayRoutesKeeper().check(
+        network_of(OVERLAY_NETBIRD), switches(OVERLAY_NETBIRD)
+    )
+
+    assert found.default_routes == []
+    assert commands == []
+    assert FakePart.taken == [(["10.30.0.0/24"], True)]

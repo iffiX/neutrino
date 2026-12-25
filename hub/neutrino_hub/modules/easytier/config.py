@@ -23,7 +23,6 @@ from neutrino_hub.modules.credentials.vault import seal_bytes, unseal_bytes
 from neutrino_hub.modules.easytier.constants import (
     EASYTIER_CONFIG_SERVER_AAD,
     EASYTIER_CONFIG_SERVER_SCHEMES,
-    EASYTIER_DEFAULT_ADDRESS,
     EASYTIER_DEFAULT_PREFIX_LEN,
     EASYTIER_DISCOVERY_SCHEMES,
     EASYTIER_MODE_CONSOLE,
@@ -33,6 +32,9 @@ from neutrino_hub.modules.easytier.constants import (
     EASYTIER_NAME_MAX_LEN,
     EASYTIER_NAME_PREFIX,
     EASYTIER_PEER_SCHEMES,
+    EASYTIER_PICK_ATTEMPTS,
+    EASYTIER_PICK_AVOIDED,
+    EASYTIER_PICK_FIRST_OCTET,
     EASYTIER_SECRET_AAD,
     EASYTIER_SECRET_BYTES,
 )
@@ -236,20 +238,23 @@ def generated_secret() -> str:
 
 
 def generated_address(taken: list) -> str:
-    """An address for this box that no network of its own overlaps.
+    """An address for this box on a fresh /24 that no network in use overlaps.
 
-    The engine's own automatic addressing starts at the first address of
-    ``10.0.0.0/24``, so that network is the first choice: a machine joining
-    with nothing but ``--dhcp`` then lands beside this box rather than on a
-    network of its own. A box already on that range is given a random one and
-    the machines it invites are given an address to use.
+    The /24 is a random one in ``10.0.0.0/8`` outside ``10.0.0.0/24`` and
+    ``10.0.1.0/24``, the first networks other software picks, and so far from
+    ``192.168.0.0/16`` and ``172.16.0.0/12``, where home routers and
+    containers sit.
 
     Args:
-        taken: CIDRs this machine already has, in any form ``ip_network``
-            accepts.
+        taken: The networks in use, in any form ``ip_network`` accepts:
+            this machine's own, the other virtual networks' ranges and the
+            routes they offer.
 
     Returns:
-        An address in CIDR form.
+        The /24's first host address in CIDR form.
+
+    Raises:
+        ValueError: If every /24 the rule allows is taken.
     """
     used = []
     for entry in taken:
@@ -257,19 +262,35 @@ def generated_address(taken: list) -> str:
             used.append(ipaddress.ip_network(entry, strict=False))
         except ValueError:
             continue
-    candidates = [ipaddress.ip_network(EASYTIER_DEFAULT_ADDRESS, strict=False)]
-    for _ in range(16):
-        octets = (secrets.randbelow(254) + 1, secrets.randbelow(254) + 1)
-        candidates.append(
-            ipaddress.ip_network(
-                f"10.{octets[0]}.{octets[1]}.0/{EASYTIER_DEFAULT_PREFIX_LEN}"
-            )
+
+    def is_free(second: int, third: int) -> bool:
+        if (second, third) in EASYTIER_PICK_AVOIDED:
+            return False
+        candidate = ipaddress.ip_network(
+            f"{EASYTIER_PICK_FIRST_OCTET}.{second}.{third}.0/"
+            f"{EASYTIER_DEFAULT_PREFIX_LEN}"
         )
-    for candidate in candidates:
-        if any(candidate.overlaps(network) for network in used):
-            continue
-        return f"{candidate.network_address + 1}/{candidate.prefixlen}"
-    return EASYTIER_DEFAULT_ADDRESS
+        return not any(
+            network.version == candidate.version and candidate.overlaps(network)
+            for network in used
+        )
+
+    for _ in range(EASYTIER_PICK_ATTEMPTS):
+        second, third = secrets.randbelow(256), secrets.randbelow(256)
+        if is_free(second, third):
+            return _first_host(second, third)
+    for second in range(256):
+        for third in range(256):
+            if is_free(second, third):
+                return _first_host(second, third)
+    raise ValueError("every range the rule allows is taken")
+
+
+def _first_host(second: int, third: int) -> str:
+    """The first host address of one /24 in ``10.0.0.0/8``, in CIDR form."""
+    return (
+        f"{EASYTIER_PICK_FIRST_OCTET}.{second}.{third}.1/{EASYTIER_DEFAULT_PREFIX_LEN}"
+    )
 
 
 def validate_name(name: str) -> None:

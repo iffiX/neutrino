@@ -13,6 +13,7 @@ MATERIAL = {
     "tailnet": "tail1234.ts.net",
     "fqdn": "hub.tail1234.ts.net",
     "hub_address": "100.101.102.103",
+    "hub_network": "100.101.102.103/32",
 }
 
 

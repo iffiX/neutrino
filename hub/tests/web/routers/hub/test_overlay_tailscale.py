@@ -21,6 +21,8 @@ from neutrino_hub.modules.tailscale.ops import TailscaleStatus, parse_status
 from neutrino_hub.utils.json_file import read_config
 from neutrino_hub.web.dependencies import get_runtime, require_session
 from neutrino_hub.web.routers.hub import overlay_tailscale as tailscale_router
+from neutrino_hub.modules.overlay.ops import OverlayCheck
+from neutrino_hub.modules.overlay.routes_config import read_routes
 from tests.conftest import unlock_vault
 from tests.modules.tailscale.fake_tailscale import (
     FAKE_CLIENT_ID,
@@ -39,12 +41,18 @@ class FakeRuntime:
         self.converged = 0
         self.peer_latencies = OverlayPeerLatencies(echo=lambda address: 41.6)
         self.peer_latencies.refresh(["100.88.21.8"])
+        self.overlay_check = OverlayCheck()
+        self.routes_checked = 0
 
     def network(self) -> RouterNetworkConfig:
         overlays = [{"provider": "tailscale", "is_enabled": self.is_enabled}]
         return RouterNetworkConfig.from_dict(
             {"mode": "server", "interfaces": [], "overlays": overlays}
         )
+
+    def check_overlay_routes(self) -> OverlayCheck:
+        self.routes_checked += 1
+        return self.overlay_check
 
     async def converge_network(self, *, only=None) -> str:
         self.converged += 1
@@ -275,3 +283,18 @@ def test_a_daemon_that_refuses_the_join_is_a_502_without_the_key(api, monkeypatc
     detail = response.json()["detail"]
     assert detail["code"] == "tailscale_join_failed"
     assert "tskey-auth" not in detail["params"]["detail"]
+
+
+# --- the routes switch ------------------------------------------------------
+
+
+def test_the_routes_switch_is_stored_and_acted_on_at_once(api):
+    client, runtime, _, _ = api
+
+    view = client.post(
+        "/api/hub/overlay/tailscale/route/set", json={"is_routes_accepted": True}
+    ).json()
+
+    assert read_routes().is_accepted("tailscale")
+    assert runtime.routes_checked == 1
+    assert view["routes"]["is_routes_accepted"] is True

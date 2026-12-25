@@ -7,6 +7,7 @@ stay one fact rather than two that can disagree. Which ways in the page
 lists, and in which order, is ``config/overlay/access.json``.
 """
 
+import asyncio
 import ipaddress
 import subprocess
 
@@ -26,6 +27,7 @@ from neutrino_hub.modules.cloudflare.constants import (
 from neutrino_hub.modules.cloudflare.ops import is_cloudflared_present
 from neutrino_hub.modules.ddns.config import DdnsConfig, read_ddns, write_ddns
 from neutrino_hub.modules.ddns.constants import DDNS, DDNS_STATE_UPDATED, DDNS_TITLE
+from neutrino_hub.modules.easytier.ops import read_stored as read_easytier
 from neutrino_hub.modules.frp.config import read_way, write_way
 from neutrino_hub.modules.frp.constants import (
     FRP_CODE_FRPC_MISSING,
@@ -40,7 +42,11 @@ from neutrino_hub.modules.overlay.constants import (
     OVERLAY_ACCESS_KINDS,
     OVERLAY_DIRECT,
     OVERLAY_DIRECT_TITLE,
+    OVERLAY_EASYTIER,
     OVERLAY_ENGINES,
+    OVERLAY_RANGE_BLOCKED,
+    OVERLAY_RANGE_RUNNING,
+    OVERLAY_ROUTES_OFF,
     OVERLAY_RELAY,
     OVERLAY_RELAY_STATE_CONNECTED,
     OVERLAY_RELAY_TITLE,
@@ -57,6 +63,7 @@ from neutrino_hub.modules.overlay.relay_config import (
     write_relay,
 )
 from neutrino_hub.modules.overlay.relay_ops import ssh_path
+from neutrino_hub.modules.overlay.routes_config import read_routes, write_routes
 from neutrino_hub.modules.overlay.route_check import (
     find_subnet_overlap,
     overlay_address,
@@ -75,7 +82,12 @@ from neutrino_hub.web.models import (
     OverlayChoiceView,
     OverlayKindAddRequest,
     OverlayKindView,
+    OverlayRangeOverlapView,
+    OverlayRangeView,
     OverlayRouteConflictView,
+    OverlayRouteOverlapView,
+    OverlayRoutesSetRequest,
+    OverlayRoutesView,
 )
 from neutrino_hub.web.panel_runtime import PanelRuntime
 
@@ -434,31 +446,103 @@ def _view(runtime: PanelRuntime) -> OverlayChoiceView:
         runtime: The shared runtime.
 
     Returns:
-        A row per way in this hub runs, the list the person added, and the
-        routes refused.
+        A row per way in this hub runs, the list the person added, the
+        default routes deleted, and the range of every virtual network
+        switched on, as the last pass found them.
     """
     kinds = _kind_rows(runtime)
     enabled = {kind.key for kind in kinds if kind.is_enabled}
+    check = runtime.overlay_check
     return OverlayChoiceView(
         kinds=kinds,
         added=added_access(runtime.network(), enabled).added,
         route_conflicts=[
             OverlayRouteConflictView(
-                code=(
-                    "overlay_default_route_refused"
-                    if conflict.is_default
-                    else "overlay_route_overlap"
-                ),
+                code="overlay_default_route_refused",
                 params={
                     "title": OVERLAY_ENGINES[conflict.provider].title,
                     "route": conflict.route,
-                    "conflict": conflict.conflict,
                 },
                 is_withdrawn=conflict.is_withdrawn,
             )
-            for conflict in runtime.overlay_route_conflicts
+            for conflict in check.default_routes
+        ],
+        ranges=[_range_view(row) for row in check.ranges if row.provider in enabled],
+    )
+
+
+def _range_view(row) -> OverlayRangeView:
+    """One row of the range table.
+
+    Args:
+        row: An :class:`neutrino_hub.modules.overlay.ops.OverlayRangeRow`.
+
+    Returns:
+        The row as the Access page draws it.
+    """
+    mode = ""
+    if row.provider == OVERLAY_EASYTIER:
+        try:
+            mode = read_easytier().mode
+        except ValueError:
+            mode = ""
+    return OverlayRangeView(
+        key=row.provider,
+        title=OVERLAY_ENGINES[row.provider].title,
+        mode=mode,
+        ranges=list(row.ranges),
+        state=OVERLAY_RANGE_BLOCKED if row.is_blocked else OVERLAY_RANGE_RUNNING,
+        overlaps=[
+            OverlayRangeOverlapView(
+                range=overlap.subject, network=overlap.network, name=overlap.name
+            )
+            for overlap in row.overlaps
         ],
     )
+
+
+def routes_view(runtime: PanelRuntime, provider: str) -> OverlayRoutesView:
+    """One virtual network's routes switch, and what the last pass gave.
+
+    Args:
+        runtime: The shared runtime.
+        provider: A key of :data:`OVERLAY_ENGINES`.
+
+    Returns:
+        The switch, and the routes taken or each route that holds them back;
+        ``off`` while the switch is off.
+    """
+    is_accepted = read_routes().is_accepted(provider)
+    choice = runtime.overlay_check.routes.get(provider)
+    if not is_accepted or choice is None or choice.state == OVERLAY_ROUTES_OFF:
+        return OverlayRoutesView(is_routes_accepted=is_accepted)
+    return OverlayRoutesView(
+        is_routes_accepted=True,
+        state=choice.state,
+        accepted=list(choice.accepted),
+        overlaps=[
+            OverlayRouteOverlapView(
+                route=overlap.subject, network=overlap.network, name=overlap.name
+            )
+            for overlap in choice.overlaps
+        ],
+    )
+
+
+async def set_routes(
+    runtime: PanelRuntime, provider: str, request: OverlayRoutesSetRequest
+) -> None:
+    """Store one virtual network's routes switch, and act on it at once.
+
+    Args:
+        runtime: The shared runtime.
+        provider: A key of :data:`OVERLAY_ENGINES`.
+        request: The switch.
+    """
+    config = read_routes()
+    config.set_accepted(provider, request.is_routes_accepted)
+    write_routes(config)
+    await asyncio.to_thread(runtime.check_overlay_routes)
 
 
 def _enabled_kinds(runtime: PanelRuntime) -> set:

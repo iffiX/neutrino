@@ -149,6 +149,7 @@ def test_netbird_hands_its_key_its_plane_and_the_hubs_name(box):
         "management_url": "https://nb.example.org",
         "fqdn": "hub.netbird.cloud",
         "hub_address": "100.88.0.1",
+        "hub_network": "100.88.0.0/16",
     }
 
 
@@ -168,6 +169,7 @@ def test_easytier_hands_its_name_its_secret_and_the_uplinks_address(box):
         "network_secret": "a-network-secret",
         "peer": "tcp://203.0.113.7:11010",
         "hub_address": "10.0.0.1",
+        "hub_network": "10.0.0.0/24",
     }
 
 
@@ -211,6 +213,7 @@ def test_the_console_hands_its_address_secure_mode_and_the_hubs_address(box):
         "config_server": CONSOLE,
         "is_secure_mode": True,
         "hub_address": "10.126.126.1",
+        "hub_network": "10.126.126.0/24",
     }
 
 
@@ -310,6 +313,7 @@ def test_tailscale_names_the_tailnet_and_the_hub_and_carries_no_key(tailnet):
         "tailnet": "tail1234.ts.net",
         "fqdn": "hub.tail1234.ts.net",
         "hub_address": "100.101.102.103",
+        "hub_network": "100.101.102.103/32",
     }
 
 

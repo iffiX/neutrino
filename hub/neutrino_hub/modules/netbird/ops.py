@@ -39,6 +39,7 @@ from neutrino_hub.modules.netbird.constants import (
     NETBIRD_OWN_DEVICE_PREFIXES,
     NETBIRD_RESTART_SETTLE_S,
     NETBIRD_ROUTE_RANGE_KEYS,
+    NETBIRD_ROUTE_SELECTED,
     NETBIRD_ROUTES_TIMEOUT_S,
     NETBIRD_STATE_DIR,
     NETBIRD_STATE_FILE_NAME,
@@ -554,65 +555,88 @@ class NetbirdEnroller:
             time.sleep(0.5)
 
 
+@dataclass(frozen=True)
+class NetbirdRoute:
+    """One network route the plane hands this box.
+
+    Attributes:
+        route_id: Its identifier, which ``select`` names.
+        network: Its destination in CIDR form; empty for a route named by
+            domains.
+        is_selected: Whether this box uses it now.
+    """
+
+    route_id: str
+    network: str
+    is_selected: bool
+
+
 class NetbirdRouteSelector:
-    """Turns off, on this box only, a network route the plane hands it."""
+    """Reads the network routes the plane hands this box, and chooses which
+    of them this box uses."""
 
-    def deselect(self, cidr: str) -> bool:
-        """Stop using every network route for one destination.
-
-        Args:
-            cidr: The route's destination.
+    def routes(self) -> "list | None":
+        """Every route the plane hands this box, used or not.
 
         Returns:
-            True when at least one route was deselected.
+            The routes in the listed order; None when the daemon does not
+            answer.
         """
         result = run(
-            netbird_command("routes", "list"),
+            netbird_command("networks", "list"),
             is_checked=False,
             timeout_s=NETBIRD_ROUTES_TIMEOUT_S,
         )
         if not result.is_success:
-            return False
-        ids = route_ids(result.stdout, cidr)
-        if not ids:
-            return False
-        result = run(
-            netbird_command("routes", "deselect", ",".join(ids)),
+            return None
+        return parse_routes(result.stdout)
+
+    def select(self, routes: list, wanted: list) -> bool:
+        """Use exactly the wanted routes, and no other.
+
+        Args:
+            routes: What :meth:`routes` read.
+            wanted: The identifiers to use; empty uses none.
+
+        Returns:
+            True when the selection matches; nothing runs while it already
+            did.
+        """
+        if all((route.route_id in wanted) == route.is_selected for route in routes):
+            return True
+        words = ["select", *wanted] if wanted else ["deselect", "all"]
+        return run(
+            netbird_command("networks", *words),
             is_checked=False,
             timeout_s=NETBIRD_ROUTES_TIMEOUT_S,
-        )
-        return result.is_success
+        ).is_success
 
 
-def route_ids(listing: str, cidr: str) -> list:
-    """The ids of the network routes for one destination.
+def parse_routes(listing: str) -> list:
+    """The routes ``netbird networks list`` printed.
 
     Args:
-        listing: What ``netbird routes list`` printed: one block per route,
-            its ``ID:`` line first and its destination on a ``Network:`` or
-            ``Range:`` line.
-        cidr: The destination.
+        listing: One block per route: its ``ID:`` line first, its
+            destination on a ``Network:`` or ``Range:`` line, or a
+            ``Domains:`` line, and its ``Status:`` line.
 
     Returns:
-        The ids, in the order listed.
+        One :class:`NetbirdRoute` per block, in the listed order.
     """
-    try:
-        wanted = ipaddress.ip_network(cidr, strict=False)
-    except ValueError:
-        return []
-    ids = []
-    current = ""
+    found = []
     for line in listing.splitlines():
         text = line.strip().lstrip("-").strip()
         key, _, value = text.partition(":")
         value = value.strip()
         if key == "ID":
-            current = value
-        elif key in NETBIRD_ROUTE_RANGE_KEYS and current:
+            found.append({"route_id": value, "network": "", "is_selected": False})
+        elif not found:
+            continue
+        elif key in NETBIRD_ROUTE_RANGE_KEYS:
             try:
-                network = ipaddress.ip_network(value, strict=False)
+                found[-1]["network"] = str(ipaddress.ip_network(value, strict=False))
             except ValueError:
                 continue
-            if network == wanted and current not in ids:
-                ids.append(current)
-    return ids
+        elif key == "Status":
+            found[-1]["is_selected"] = value == NETBIRD_ROUTE_SELECTED
+    return [NetbirdRoute(**entry) for entry in found]

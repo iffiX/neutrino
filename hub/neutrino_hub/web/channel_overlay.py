@@ -14,6 +14,7 @@ asks for one with ``overlay_key`` when it joins.
 """
 
 import asyncio
+import ipaddress
 
 from neutrino_hub.exceptions import (
     AgentOfflineError,
@@ -59,11 +60,13 @@ def overlay_materials(runtime) -> list:
 
     Returns:
         One object per running overlay that has material, in the engine
-        table's order: ``{provider, setup_key, management_url, fqdn}`` for
-        NetBird; ``{provider, mode, network_name, network_secret, peer,
-        hub_address}`` for EasyTier in manual mode and ``{provider, mode,
-        config_server, is_secure_mode, hub_address}`` in console mode;
-        ``{provider, tailnet, fqdn, hub_address}`` for Tailscale. An
+        table's order: ``{provider, setup_key, management_url, fqdn,
+        hub_address, hub_network}`` for NetBird; ``{provider, mode,
+        network_name, network_secret, peer, hub_address, hub_network}`` for
+        EasyTier in manual mode and ``{provider, mode, config_server,
+        is_secure_mode, hub_address, hub_network}`` in console mode;
+        ``{provider, tailnet, fqdn, hub_address, hub_network}`` for
+        Tailscale. An
         overlay is left out when NetBird has no kept key, EasyTier has no
         network, no address to dial or no console address, or the vault is
         locked, and Tailscale when no OAuth client is stored or the hub
@@ -126,6 +129,7 @@ def _easytier_material(runtime) -> "dict | None":
             "config_server": config_server,
             "is_secure_mode": config.is_secure_mode,
             "hub_address": _host(instances[0].address) if instances else "",
+            "hub_network": _network(instances[0].address) if instances else "",
         }
     host = easytier_join_host(runtime)
     if not host:
@@ -141,12 +145,21 @@ def _easytier_material(runtime) -> "dict | None":
         "network_secret": secret,
         "peer": f"tcp://{host}:{EASYTIER_PEER_PORT}",
         "hub_address": _host(config.address),
+        "hub_network": _network(config.address),
     }
 
 
 def _host(address: str) -> str:
     """An address without its prefix length."""
     return address.split("/")[0]
+
+
+def _network(address: str) -> str:
+    """The network of an address with its prefix length; empty for none."""
+    try:
+        return str(ipaddress.ip_interface(address).network) if "/" in address else ""
+    except ValueError:
+        return ""
 
 
 def with_link_keys(overlays: list, *, name: str, transport=None) -> list:

@@ -93,12 +93,13 @@ EASYTIER_PEER_PORT = 11010
 # goes through it; nothing else may.
 EASYTIER_RPC_PORTAL = "127.0.0.1:15888"
 
-# What a fresh network is given. The address is the engine's own first DHCP
-# address, so a machine joining with `-d` lands in the same /24 without anybody
-# working out an address; a box whose own networks collide with it is given a
-# generated one instead.
-EASYTIER_DEFAULT_ADDRESS = "10.0.0.1/24"
+# What a fresh network is given: the first host of a random /24 in 10.0.0.0/8,
+# never 10.0.0.x or 10.0.1.x, the first networks other software picks, and
+# none a network in use overlaps.
 EASYTIER_DEFAULT_PREFIX_LEN = 24
+EASYTIER_PICK_FIRST_OCTET = 10
+EASYTIER_PICK_AVOIDED = ((0, 0), (0, 1))
+EASYTIER_PICK_ATTEMPTS = 64
 EASYTIER_NAME_PREFIX = "neutrino-"
 EASYTIER_NAME_BYTES = 4
 EASYTIER_SECRET_BYTES = 24
@@ -118,6 +119,10 @@ EASYTIER_PEER_SCHEMES = ("tcp", "udp", "ws", "wss", "quic", "ring")
 EASYTIER_DISCOVERY_SCHEMES = ("http", "https", "txt", "srv")
 
 EASYTIER_STATUS_TIMEOUT_S = 10
+
+# The routes the peers offer that the manual network's file names, as the
+# hub's routes switch last chose them; run-time state, never in config/.
+EASYTIER_ROUTES_PATH = UTILS_STATE_ROOT / "easytier_routes.json"
 
 # The instance fields a console in secure mode may keep from this box, by the
 # name the page shows them under.

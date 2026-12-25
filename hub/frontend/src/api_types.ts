@@ -2322,11 +2322,11 @@ export interface OverlayKindView {
   client_count: number;
 }
 
-/** A route a running overlay installed that the hub refused. */
+/** A default route a running overlay installed, which the hub deleted. */
 export interface OverlayRouteConflictView {
-  /** overlay_default_route_refused or overlay_route_overlap. */
+  /** overlay_default_route_refused. */
   code: string;
-  /** {title, route, conflict}. */
+  /** {title, route}. */
   params: Record<string, string>;
   /** Whether the hub took the route away. */
   is_withdrawn: boolean;

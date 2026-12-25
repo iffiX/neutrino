@@ -6,8 +6,11 @@ a name, an address or a peer from reaching the engine as something it would
 read differently than it looks.
 """
 
+import ipaddress
+
 import pytest
 
+from neutrino_hub.modules.easytier import config as easytier_config
 from neutrino_hub.modules.easytier.config import (
     EasyTierConfig,
     generated_address,
@@ -143,18 +146,42 @@ def test_a_generated_network_is_its_own():
     assert len(generated_secret()) >= 24
 
 
-def test_the_generated_address_is_the_one_a_joining_machine_lands_beside():
-    """The engine's own automatic addressing starts there, so a machine that
-    joins with nothing but `--dhcp` is on the same network as this box."""
-    assert generated_address(["192.168.100.0/24"]) == "10.0.0.1/24"
+def test_the_generated_address_is_a_random_slash24_in_ten_slash8():
+    addresses = {generated_address(["192.168.100.0/24"]) for _ in range(20)}
+
+    assert len(addresses) > 1
+    for address in addresses:
+        network = ipaddress.ip_interface(address).network
+        assert ipaddress.ip_interface(address).ip == network.network_address + 1
+        assert network.prefixlen == 24
+        assert network.subnet_of(ipaddress.ip_network("10.0.0.0/8"))
 
 
-def test_a_box_already_on_that_network_is_given_another():
-    address = generated_address(["10.0.0.1/24"])
+def test_the_generated_address_avoids_the_first_networks_other_software_picks(
+    monkeypatch,
+):
+    picks = iter([0, 0, 0, 1, 7, 9])
+    monkeypatch.setattr(easytier_config.secrets, "randbelow", lambda n: next(picks))
 
-    assert address != "10.0.0.1/24"
-    assert address.startswith("10.")
-    assert address.endswith("/24")
+    assert generated_address([]) == "10.7.9.1/24"
+
+
+def test_the_generated_address_avoids_every_network_in_use(monkeypatch):
+    picks = iter([5, 5, 5, 6])
+    monkeypatch.setattr(easytier_config.secrets, "randbelow", lambda n: next(picks))
+
+    assert generated_address(["10.5.5.0/24"]) == "10.5.6.1/24"
+
+
+def test_with_every_random_pick_taken_the_first_free_slash24_is_given(monkeypatch):
+    monkeypatch.setattr(easytier_config.secrets, "randbelow", lambda n: 0)
+
+    assert generated_address(["10.0.2.0/23"]) == "10.0.4.1/24"
+
+
+def test_with_ten_slash8_taken_no_address_is_given():
+    with pytest.raises(ValueError):
+        generated_address(["10.0.0.0/8"])
 
 
 # --- refusals ---------------------------------------------------------------

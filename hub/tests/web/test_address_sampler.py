@@ -31,9 +31,8 @@ class StubRuntime:
     def sample_peer_latencies(self) -> None:
         self.latency_samples = getattr(self, "latency_samples", 0) + 1
 
-    def check_overlay_routes(self) -> list:
+    def check_overlay_routes(self):
         self.calls.append("routes")
-        return []
 
     def converge_network_blocking(self, only=None) -> str:
         self.calls.append("converge")

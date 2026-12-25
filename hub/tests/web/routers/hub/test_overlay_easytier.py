@@ -7,11 +7,15 @@ network. Every setting travels in that one write, and a write that stored
 something converges once.
 """
 
+import ipaddress
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from neutrino_hub.modules.easytier.config import EasyTierConfig
 from neutrino_hub.modules.easytier.ops import (
+    EASYTIER_CONFIG_NAME,
     EasyTierInstance,
     EasyTierPeer,
     read_stored,
@@ -22,6 +26,10 @@ from neutrino_hub.web import channel_overlay
 from neutrino_hub.web.dependencies import get_runtime, require_session
 from neutrino_hub.web.routers.hub import overlay as overlay_router
 from neutrino_hub.web.routers.hub import overlay_easytier as easytier_router
+from neutrino_hub.modules.overlay.ops import OverlayCheck, OverlayRangeRow
+from neutrino_hub.modules.overlay.route_check import OverlayOverlap, OverlayRoutesChoice
+from neutrino_hub.modules.overlay.routes_config import read_routes
+from neutrino_hub.utils.json_file import write_config
 from tests.conftest import unlock_vault
 
 PEERS = [
@@ -74,9 +82,15 @@ class FakeRuntime:
         # What was stored each time the converge step ran.
         self.converged: list = []
         self.refusal: Exception | None = None
+        self.overlay_check = OverlayCheck()
+        self.routes_checked = 0
 
     def network(self) -> RouterNetworkConfig:
         return self._network
+
+    def check_overlay_routes(self) -> OverlayCheck:
+        self.routes_checked += 1
+        return self.overlay_check
 
     async def converge_network(self, *, only=None) -> str:
         if self.refusal is not None:
@@ -639,5 +653,104 @@ def test_a_suggestion_stores_nothing_and_avoids_this_boxs_own_networks(box):
 
     assert suggestion["network_name"].startswith("neutrino-")
     assert suggestion["network_secret"]
-    assert suggestion["address"] == "10.0.0.1/24"
+    address = ipaddress.ip_interface(suggestion["address"])
+    assert address.network.prefixlen == 24
+    assert address.ip in ipaddress.ip_network("10.0.0.0/8")
+    assert address.network not in (
+        ipaddress.ip_network("10.0.0.0/24"),
+        ipaddress.ip_network("10.0.1.0/24"),
+    )
     assert client.get("/api/hub/overlay/easytier").json()["network_name"] == ""
+
+
+def test_the_suggestion_avoids_the_other_networks_ranges_and_routes(box, monkeypatch):
+    client, runtime = box
+    runtime.overlay_check = OverlayCheck(
+        ranges=[OverlayRangeRow("netbird", ["10.0.0.0/9"], False, [])],
+        routes={"tailscale": OverlayRoutesChoice("accepted", ["10.128.0.0/10"])},
+    )
+
+    suggestion = client.post("/api/hub/overlay/easytier/suggestion/create").json()
+
+    assert ipaddress.ip_interface(suggestion["address"]).ip in ipaddress.ip_network(
+        "10.192.0.0/10"
+    )
+
+
+# --- another range ----------------------------------------------------------
+
+
+def test_another_range_moves_the_manual_network_and_converges_at_once(box):
+    client, runtime = box
+    write_config(
+        EASYTIER_CONFIG_NAME,
+        EasyTierConfig(
+            network_name="home", secret_sealed={"x": 1}, address="10.0.0.1/24"
+        ).to_dict(),
+    )
+
+    view = client.post("/api/hub/overlay/easytier/range/rotate").json()
+
+    address = ipaddress.ip_interface(view["address"])
+    assert address.network != ipaddress.ip_network("10.0.0.0/24")
+    assert address.network.prefixlen == 24
+    assert read_stored().address == view["address"]
+    assert len(runtime.converged) == 1
+
+
+def test_another_range_is_refused_in_console_mode(box):
+    client, runtime = box
+    write_config(EASYTIER_CONFIG_NAME, EasyTierConfig(mode="console").to_dict())
+
+    reply = client.post("/api/hub/overlay/easytier/range/rotate")
+
+    assert reply.status_code == 400
+    assert reply.json()["detail"]["code"] == "easytier_range_console"
+    assert runtime.converged == []
+
+
+# --- the routes switch ------------------------------------------------------
+
+
+def test_the_routes_switch_is_stored_and_acted_on_at_once(box):
+    client, runtime = box
+    runtime.overlay_check = OverlayCheck(
+        routes={
+            "easytier": OverlayRoutesChoice(
+                "held",
+                overlaps=[
+                    OverlayOverlap("192.168.100.0/24", "192.168.100.0/24", "enp1s0")
+                ],
+            )
+        }
+    )
+
+    view = client.post(
+        "/api/hub/overlay/easytier/route/set", json={"is_routes_accepted": True}
+    ).json()
+
+    assert read_routes().is_accepted("easytier")
+    assert runtime.routes_checked == 1
+    assert view["routes"] == {
+        "is_routes_accepted": True,
+        "state": "held",
+        "accepted": [],
+        "overlaps": [
+            {
+                "route": "192.168.100.0/24",
+                "network": "192.168.100.0/24",
+                "name": "enp1s0",
+            }
+        ],
+    }
+
+
+def test_the_routes_switch_starts_off(box):
+    client, _ = box
+
+    assert client.get("/api/hub/overlay/easytier").json()["routes"] == {
+        "is_routes_accepted": False,
+        "state": "off",
+        "accepted": [],
+        "overlaps": [],
+    }

@@ -15,6 +15,7 @@ from neutrino_hub.exceptions import VaultLockedError
 from neutrino_hub.modules.netbird.config import read_stored, write_stored
 from neutrino_hub.modules.netbird.constants import NETBIRD_CONNECTION_RELAYED
 from neutrino_hub.modules.netbird.ops import NetbirdEnroller, NetbirdStatusReader
+from neutrino_hub.modules.overlay.constants import OVERLAY_NETBIRD
 from neutrino_hub.modules.router.link_status import device_addresses
 from neutrino_hub.utils.subprocess_run import command_failure_text
 from neutrino_hub.web.dependencies import get_runtime, require_session
@@ -23,8 +24,10 @@ from neutrino_hub.web.models import (
     NetbirdPeerView,
     NetbirdSetupKeyRequest,
     NetbirdView,
+    OverlayRoutesSetRequest,
 )
 from neutrino_hub.web.panel_runtime import PanelRuntime
+from neutrino_hub.web.routers.hub.overlay import routes_view, set_routes
 
 router = APIRouter(
     prefix="/api/hub/overlay", tags=["overlay"], dependencies=[Depends(require_session)]
@@ -60,7 +63,25 @@ def read_status(runtime: PanelRuntime = Depends(get_runtime)) -> NetbirdView:
         peers=[_peer_view(runtime, peer) for peer in state.peers],
         lan_subnets=subnets,
         has_setup_key=read_stored().has_setup_key,
+        routes=routes_view(runtime, OVERLAY_NETBIRD),
     )
+
+
+@router.post("/netbird/route/set", response_model=NetbirdView)
+async def set_netbird_routes(
+    request: OverlayRoutesSetRequest, runtime: PanelRuntime = Depends(get_runtime)
+) -> NetbirdView:
+    """Turn the switch that tries to accept NetBird's routes on or off.
+
+    Args:
+        request: The switch.
+        runtime: The shared runtime.
+
+    Returns:
+        The state afterwards, with what the switch gave.
+    """
+    await set_routes(runtime, OVERLAY_NETBIRD, request)
+    return await asyncio.to_thread(read_status, runtime)
 
 
 def _peer_view(runtime: PanelRuntime, peer) -> NetbirdPeerView:

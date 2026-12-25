@@ -4,6 +4,8 @@ The overlay module, the router's pass, the proxy's TUN and the channel reach
 NetBird's daemon and its stored settings through this one class.
 """
 
+import ipaddress
+
 from neutrino_hub.modules.netbird.config import read_stored
 from neutrino_hub.modules.netbird.constants import NETBIRD_CONNECTION_RELAYED
 from neutrino_hub.modules.netbird.ops import (
@@ -76,8 +78,9 @@ class NetbirdOverlayPart:
         """What a client joins the overlay with.
 
         Returns:
-            ``{provider, setup_key, management_url, fqdn, hub_address}``;
-            None when no setup key is kept or the vault cannot unseal it.
+            ``{provider, setup_key, management_url, fqdn, hub_address,
+            hub_network}``; None when no setup key is kept or the vault
+            cannot unseal it.
         """
         config = read_stored()
         if not config.has_setup_key:
@@ -93,18 +96,41 @@ class NetbirdOverlayPart:
             "management_url": config.management_url,
             "fqdn": str(survey.fqdn or ""),
             "hub_address": str(survey.netbird_ip or "").split("/")[0],
+            "hub_network": _network_of(str(survey.netbird_ip or "")),
         }
 
-    def deselect(self, route: str) -> bool:
-        """Tell the daemon to stop using one route.
-
-        Args:
-            route: The route's destination network.
+    def offered_routes(self) -> "list | None":
+        """The routes the plane hands this box, used or not.
 
         Returns:
-            True when the daemon took it away.
+            Each route's destination in CIDR form; None when the daemon does
+            not answer.
         """
-        return NetbirdRouteSelector().deselect(route)
+        routes = NetbirdRouteSelector().routes()
+        if routes is None:
+            return None
+        return [route.network for route in routes if route.network]
+
+    def take_routes(self, accepted: list, *, is_taking: bool) -> bool:
+        """Use the accepted routes, or none.
+
+        Args:
+            accepted: The destinations the routes switch takes.
+            is_taking: False uses no route at all.
+
+        Returns:
+            True when the daemon's selection matches.
+        """
+        selector = NetbirdRouteSelector()
+        routes = selector.routes()
+        if routes is None:
+            return False
+        wanted = [
+            route.route_id
+            for route in routes
+            if is_taking and (not route.network or route.network in accepted)
+        ]
+        return selector.select(routes, wanted)
 
     def converge_session(self) -> str:
         """Make the daemon's stored session settings the hub's.
@@ -116,3 +142,13 @@ class NetbirdOverlayPart:
             subprocess.CalledProcessError: When the daemon refuses.
         """
         return NetbirdSessionApplier().converge()
+
+
+def _network_of(address: str) -> str:
+    """The network of an address with its prefix length; empty for none."""
+    if "/" not in address:
+        return ""
+    try:
+        return str(ipaddress.ip_interface(address).network)
+    except ValueError:
+        return ""

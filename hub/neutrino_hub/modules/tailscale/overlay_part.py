@@ -103,7 +103,7 @@ class TailscaleOverlayPart:
         none.
 
         Returns:
-            ``{provider, tailnet, fqdn, hub_address}``, as the daemon reports
+            ``{provider, tailnet, fqdn, hub_address, hub_network}``, as the daemon reports
             them while it runs and as it last ran while it starts or does
             not answer; None while no OAuth client is stored, the daemon
             holds no node, or it never ran.
@@ -118,6 +118,7 @@ class TailscaleOverlayPart:
                 "tailnet": status.tailnet,
                 "fqdn": status.fqdn,
                 "hub_address": status.address,
+                "hub_network": f"{status.address}/32",
             }
             _remember(path, material)
             return material
@@ -125,16 +126,29 @@ class TailscaleOverlayPart:
             return None
         return _remembered(path)
 
-    def deselect(self, route: str) -> bool:
-        """Tailscale's routes are taken on no device of the hub's.
-
-        Args:
-            route: The route's destination network.
+    def offered_routes(self) -> "list | None":
+        """The subnet routes the tailnet's other machines offer.
 
         Returns:
-            False: the hub accepts no routes from the tailnet.
+            Each route in CIDR form; None while the daemon is not on the
+            tailnet.
         """
-        return False
+        status = TailscaleStatusReader().survey()
+        if not status.is_running:
+            return None
+        return list(status.offered_routes)
+
+    def take_routes(self, accepted: list, *, is_taking: bool) -> bool:
+        """Have the daemon take the tailnet's routes, which it takes as one.
+
+        Args:
+            accepted: The routes the routes switch takes.
+            is_taking: False takes none.
+
+        Returns:
+            True when the daemon's pref matches.
+        """
+        return TailscaleSession().set_routes(is_taking and bool(accepted))
 
     def converge_session(self) -> str:
         """Bring the daemon onto the tailnet with the hub's prefs.

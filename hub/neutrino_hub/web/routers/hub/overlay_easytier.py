@@ -7,6 +7,7 @@ console pushes the network, this page keeps only the console's address, and
 what the engine then runs is read back and shown.
 """
 
+import asyncio
 import ipaddress
 import subprocess
 
@@ -54,9 +55,14 @@ from neutrino_hub.web.models import (
     EasyTierSuggestedNetwork,
     EasyTierSuggestionView,
     EasyTierView,
+    OverlayRoutesSetRequest,
 )
 from neutrino_hub.web.panel_runtime import PanelRuntime
-from neutrino_hub.web.routers.hub.overlay import subnet_overlap_refusal
+from neutrino_hub.web.routers.hub.overlay import (
+    routes_view,
+    set_routes,
+    subnet_overlap_refusal,
+)
 
 # Refuses a manual network with no bootstrap peer, naming the field.
 CODE_EASYTIER_INVALID = "easytier_invalid"
@@ -77,6 +83,23 @@ def read_state(runtime: PanelRuntime = Depends(get_runtime)) -> EasyTierView:
         The EasyTier payload.
     """
     return _view(runtime, _config())
+
+
+@router.post("/easytier/route/set", response_model=EasyTierView)
+async def set_easytier_routes(
+    request: OverlayRoutesSetRequest, runtime: PanelRuntime = Depends(get_runtime)
+) -> EasyTierView:
+    """Turn the switch that tries to accept EasyTier's routes on or off.
+
+    Args:
+        request: The switch.
+        runtime: The shared runtime.
+
+    Returns:
+        The state afterwards, with what the switch gave.
+    """
+    await set_routes(runtime, OVERLAY_EASYTIER, request)
+    return await asyncio.to_thread(_view, runtime, _config())
 
 
 @router.post("/easytier/set", response_model=EasyTierView)
@@ -230,12 +253,33 @@ def suggest(runtime: PanelRuntime = Depends(get_runtime)) -> EasyTierSuggestionV
     Returns:
         A name, a secret and an address, none of them stored.
     """
-    taken = [cidr for cidr, _ in _machine_networks(runtime)]
     return EasyTierSuggestionView(
         network_name=generated_name(),
         network_secret=generated_secret(),
-        address=generated_address(taken),
+        address=_picked_address(runtime),
     )
+
+
+@router.post("/easytier/range/rotate", response_model=EasyTierView)
+async def rotate_range(runtime: PanelRuntime = Depends(get_runtime)) -> EasyTierView:
+    """Move the manual network to a new range, and converge on it at once.
+
+    Args:
+        runtime: The shared runtime.
+
+    Returns:
+        The state afterwards: this box's address is the first host of a new
+        /24 that no network in use overlaps.
+
+    Raises:
+        HTTPException: 400 ``easytier_range_console`` in console mode, where
+            the console sets the range; 502 when the converge step fails.
+    """
+    config = _config()
+    if config.is_console_mode:
+        raise _bad_request("easytier_range_console")
+    config.address = _picked_address(runtime)
+    return await _store(runtime, config)
 
 
 @router.get("/easytier/secret", response_model=EasyTierSecretView)
@@ -396,7 +440,29 @@ def _view(runtime: PanelRuntime, config: EasyTierConfig) -> EasyTierView:
             for peer in peers
             if peer.link != EASYTIER_LINK_LOCAL
         ],
+        routes=routes_view(runtime, OVERLAY_EASYTIER),
     )
+
+
+def _picked_address(runtime: PanelRuntime) -> str:
+    """An address on a new /24 for the manual network.
+
+    Args:
+        runtime: The shared runtime.
+
+    Returns:
+        The first host of a random /24 that overlaps none of this machine's
+        networks, the other virtual networks' ranges, the routes they offer
+        or EasyTier's own range now.
+    """
+    taken = [cidr for cidr, _ in _machine_networks(runtime)]
+    taken += [cidr for row in runtime.overlay_check.ranges for cidr in row.ranges]
+    for choice in runtime.overlay_check.routes.values():
+        taken += list(choice.accepted)
+        taken += [overlap.subject for overlap in choice.overlaps]
+    if _config().address:
+        taken.append(_config().address)
+    return generated_address(taken)
 
 
 def _machine_networks(runtime: PanelRuntime) -> list:

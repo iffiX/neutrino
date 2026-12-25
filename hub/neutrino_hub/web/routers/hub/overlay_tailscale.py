@@ -40,12 +40,14 @@ from neutrino_hub.modules.tailscale.overlay_part import offered_routes
 from neutrino_hub.utils.subprocess_run import command_failure_text
 from neutrino_hub.web.dependencies import get_runtime, require_session
 from neutrino_hub.web.models import (
+    OverlayRoutesSetRequest,
     TailscaleOAuthSetRequest,
     TailscalePeerView,
     TailscaleSecretSetRequest,
     TailscaleView,
 )
 from neutrino_hub.web.panel_runtime import PanelRuntime
+from neutrino_hub.web.routers.hub.overlay import routes_view, set_routes
 
 router = APIRouter(
     prefix="/api/hub/overlay", tags=["overlay"], dependencies=[Depends(require_session)]
@@ -81,7 +83,25 @@ def read_status(runtime: PanelRuntime = Depends(get_runtime)) -> TailscaleView:
         last_error="" if state == TAILSCALE_STATE_CONNECTED else outcome.detail,
         peers=[_peer_view(runtime, peer) for peer in survey.peers] if is_joined else [],
         lan_subnets=offered_routes(),
+        routes=routes_view(runtime, OVERLAY_TAILSCALE),
     )
+
+
+@router.post("/tailscale/route/set", response_model=TailscaleView)
+async def set_tailscale_routes(
+    request: OverlayRoutesSetRequest, runtime: PanelRuntime = Depends(get_runtime)
+) -> TailscaleView:
+    """Turn the switch that tries to accept the tailnet's routes on or off.
+
+    Args:
+        request: The switch.
+        runtime: The shared runtime.
+
+    Returns:
+        The state afterwards, with what the switch gave.
+    """
+    await set_routes(runtime, OVERLAY_TAILSCALE, request)
+    return await asyncio.to_thread(read_status, runtime)
 
 
 def tailscale_state(

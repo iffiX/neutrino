@@ -22,6 +22,7 @@ def render_config(
     secret: str,
     hostname: str,
     device_name: str = EASYTIER_DEVICE_NAME,
+    routes: "list | tuple" = (),
 ) -> str:
     """Render ``easytier.toml``.
 
@@ -31,6 +32,9 @@ def render_config(
         hostname: What this box is called when the configuration names none.
         device_name: The tunnel device the engine is told to make; empty
             leaves the name to the engine.
+        routes: The routes the peers offer that this box takes. The list
+            takes the place of every route the peers offer, so an empty one
+            takes none.
 
     Returns:
         The file's text.
@@ -49,6 +53,7 @@ def render_config(
     for scheme in ("tcp", "udp"):
         lines.append(f'    "{scheme}://0.0.0.0:{EASYTIER_PEER_PORT}",')
     lines.append("]")
+    lines.append("routes = [" + ", ".join(f'"{_escaped(r)}"' for r in routes) + "]")
     lines.append("")
     lines.append("[network_identity]")
     lines.append(f'network_name = "{_escaped(config.network_name)}"')

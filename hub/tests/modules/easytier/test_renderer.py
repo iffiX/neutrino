@@ -147,3 +147,16 @@ def test_an_empty_device_name_leaves_the_name_to_the_engine():
 
     assert "dev_name" not in rendered
     assert 'dev_name = "easytier"' in render_config(config, secret="s", hostname="hub")
+
+
+def test_the_routes_taken_are_named_and_none_takes_no_peers_route():
+    config = EasyTierConfig(network_name="neutrino-1234")
+
+    taken = render_config(
+        config, secret="s", hostname="hub", routes=["10.20.0.0/24", "10.30.0.0/24"]
+    )
+    none = render_config(config, secret="s", hostname="hub")
+
+    assert 'routes = ["10.20.0.0/24", "10.30.0.0/24"]' in taken
+    assert "routes = []" in none
+    assert none.index("routes = []") < none.index("[network_identity]")

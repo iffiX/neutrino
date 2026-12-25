@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from neutrino_hub.modules.tailscale import ops
+from neutrino_hub.utils.subprocess_run import CommandResult
 from neutrino_hub.modules.tailscale.config import TailscaleConfig
 from neutrino_hub.modules.tailscale.ops import (
     TailscaleJoinRecord,
@@ -154,7 +155,6 @@ def current_prefs(**changes) -> dict:
         {"AdvertiseTags": ["tag:other"]},
         {"AdvertiseRoutes": []},
         {"CorpDNS": True},
-        {"RouteAll": True},
         {"NetfilterMode": 2},
     ],
 )
@@ -164,6 +164,16 @@ def test_prefs_that_differ_in_anything_are_not_current(monkeypatch, changes):
     assert is_prefs_current(current_prefs(), tag="tag:neutrino", routes=ROUTES)
     assert not is_prefs_current(
         current_prefs(**changes), tag="tag:neutrino", routes=ROUTES
+    )
+
+
+def test_whether_the_tailnets_routes_are_taken_is_the_switchs_not_the_prefs(
+    monkeypatch,
+):
+    monkeypatch.setattr("sys.platform", "linux")
+
+    assert is_prefs_current(
+        current_prefs(RouteAll=True), tag="tag:neutrino", routes=ROUTES
     )
 
 
@@ -380,3 +390,57 @@ def test_every_command_names_the_hubs_own_daemon(monkeypatch, system, socket):
     )
 
     assert ops.tailscale_command("status")[1:] == [socket, "status"]
+
+
+def test_the_routes_the_peers_offer_are_read():
+    status = dict(RUNNING_STATUS)
+    status["Peer"] = {
+        "nodekey:aa": {
+            **RUNNING_STATUS["Peer"]["nodekey:aa"],
+            "PrimaryRoutes": ["10.50.0.0/24"],
+        },
+        "nodekey:bb": {
+            **RUNNING_STATUS["Peer"]["nodekey:bb"],
+            "PrimaryRoutes": ["10.50.0.0/24", "192.168.1.0/24"],
+        },
+    }
+
+    assert parse_status(json.dumps(status)).offered_routes == [
+        "10.50.0.0/24",
+        "192.168.1.0/24",
+    ]
+
+
+def test_the_routes_pref_is_set_only_when_it_differs(commands, monkeypatch):
+    ran = []
+    monkeypatch.setattr(
+        ops,
+        "run",
+        lambda command, **keywords: ran.append(command)
+        or CommandResult(command=command, exit_code=0, stdout="", stderr=""),
+    )
+    session = TailscaleSession(
+        reader=FakeReader(TailscaleStatus(is_installed=True), {"RouteAll": False})
+    )
+
+    assert session.set_routes(False)
+    assert ran == []
+    assert session.set_routes(True)
+    assert ran[-1][-2:] == ["set", "--accept-routes=true"]
+
+
+def test_a_converge_keeps_the_routes_pref_the_switch_set(commands, stored):
+    prefs = current_prefs(RouteAll=True, AdvertiseRoutes=[])
+    session = TailscaleSession(
+        reader=FakeReader(
+            TailscaleStatus(
+                is_installed=True, backend_state="Running", address="100.101.102.103"
+            ),
+            prefs,
+        )
+    )
+
+    session.converge(stored, ROUTES)
+
+    up = [command for command, _ in commands][-1]
+    assert "--accept-routes=true" in up

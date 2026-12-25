@@ -10,6 +10,7 @@ Windows the process controller holds it, and the engine is a child of the
 hub's one service.
 """
 
+import ipaddress
 import json
 import re
 import subprocess
@@ -27,6 +28,7 @@ from neutrino_hub.modules.easytier.constants import (
     EASYTIER_CORE_PATH,
     EASYTIER_GENERATED_NAME,
     EASYTIER_INSTANCE_FIELDS,
+    EASYTIER_ROUTES_PATH,
     EASYTIER_RPC_PORTAL,
     EASYTIER_DEVICE_NAME,
     EASYTIER_STATUS_TIMEOUT_S,
@@ -145,6 +147,38 @@ def apply_stored_if_changed(*, hostname: str) -> str:
         if applier.is_current(config, hostname=hostname):
             return ""
         return applier.apply(config, hostname=hostname)
+
+
+def read_taken_routes() -> list:
+    """The routes the manual network's file names.
+
+    Returns:
+        The routes as the routes switch last chose them; empty when none
+        were chosen or the record does not read.
+    """
+    try:
+        routes = json.loads(EASYTIER_ROUTES_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    if not isinstance(routes, list):
+        return []
+    return [str(route) for route in routes if isinstance(route, str)]
+
+
+def write_taken_routes(routes: list) -> bool:
+    """Record the routes the manual network's file is to name.
+
+    Args:
+        routes: The routes, in CIDR form.
+
+    Returns:
+        True when the record changed.
+    """
+    if read_taken_routes() == list(routes):
+        return False
+    EASYTIER_ROUTES_PATH.parent.mkdir(parents=True, exist_ok=True)
+    EASYTIER_ROUTES_PATH.write_text(json.dumps(list(routes)), encoding="utf-8")
+    return True
 
 
 def console_device_names() -> list:
@@ -297,6 +331,35 @@ class EasyTierStatusReader:
                 found.append(address)
         return found
 
+    def offered_routes(self) -> "list | None":
+        """The routes the other peers offer, on every network the engine runs.
+
+        Returns:
+            The IPv4 networks in CIDR form, sorted, each once; None when the
+            engine answers with no other peer on any network, or not at all.
+        """
+        rows = [
+            row
+            for _, table in _by_instance(self._read("route"))
+            for row in (table if isinstance(table, list) else [])
+            if isinstance(row, dict) and row.get("path_len", 0) != 0
+        ]
+        if not rows:
+            return None
+        found = set()
+        for row in rows:
+            cidrs = row.get("proxy_cidrs") or []
+            if isinstance(cidrs, str):
+                cidrs = cidrs.split(",")
+            for cidr in cidrs if isinstance(cidrs, list) else []:
+                try:
+                    found.add(
+                        str(ipaddress.ip_network(str(cidr).strip(), strict=False))
+                    )
+                except ValueError:
+                    continue
+        return sorted(found)
+
     def endpoints(self) -> list:
         """Where the engine reaches its peers now, and every peer it dials.
 
@@ -402,6 +465,7 @@ class EasyTierConfigApplier:
                 secret=config.secret(),
                 hostname=hostname,
                 device_name=_device_name(),
+                routes=read_taken_routes(),
             )
             # The network file carries the secret, so it is root-only like
             # every other rendered file that does.
@@ -466,6 +530,7 @@ class EasyTierConfigApplier:
                 secret=config.secret(),
                 hostname=hostname,
                 device_name=_device_name(),
+                routes=read_taken_routes(),
             )
             arguments = render_arguments(
                 config, config_server="", config_path=str(network_path)

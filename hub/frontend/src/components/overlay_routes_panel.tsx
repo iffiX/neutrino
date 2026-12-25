@@ -22,7 +22,7 @@ function routesSwitchOf(routes: OverlayRoutesView): boolean {
 }
 
 interface OverlayRoutesPanelProps<V> {
-  /** The engine's read, whose `routes/set` writes the switch. */
+  /** The engine's read, whose `route/set` writes the switch. */
   path: string;
   routes: OverlayRoutesView;
   /** The sentence on how a held route comes back. */
@@ -55,7 +55,7 @@ export function OverlayRoutesPanel<V>({
     setError(null);
     const request: OverlayRoutesSetRequest = { is_routes_accepted: isOn };
     try {
-      onApplied(await apiPost<V>(`${path}/routes/set`, request));
+      onApplied(await apiPost<V>(`${path}/route/set`, request));
     } catch (cause: unknown) {
       setError(describeError(cause));
     } finally {

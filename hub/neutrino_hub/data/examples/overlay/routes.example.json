@@ -1,0 +1,7 @@
+{
+  "_comment": "Each virtual network's switch Try to accept this network's routes. While it is on, the hub reads the routes the network offers every half minute and takes all of them when none overlaps the hub's own networks or another virtual network's range, and none of them while one does. The default route is never taken. The LAN routes panel of each virtual network on the Access page writes this file.",
+
+  "netbird": {"is_routes_accepted": false},
+  "easytier": {"is_routes_accepted": false},
+  "tailscale": {"is_routes_accepted": false}
+}
