@@ -1140,6 +1140,44 @@ def test_a_desktop_program_is_supported_where_the_machine_has_a_desktop(
     assert all(checked[name] for name in checked if name != "grok_build_desktop")
 
 
+def test_a_persons_grok_build_desktop_reads_locked_as_a_persons_podman(
+    api, tmp_path, monkeypatch
+):
+    """A Grok Build installed for the whole Windows machine before the
+    module, its details saying ``has_package_mark`` false: one version, the
+    one the machine reports, locked, and a version press refused."""
+    client, runtime = api
+    monkeypatch.setattr(device_modules, "load_module_manifests", shipped_manifests)
+    runtime.device_platform[DEVICE] = {**WINDOWS, "has_desktop": True}
+    runtime.agent_sessions.online.add(DEVICE)
+    runtime.module_releases = ModuleReleaseStore(path=tmp_path / "releases.json")
+    runtime.module_releases.versions = lambda module, platform: [
+        {"version": "3.37.1", "is_tested": False, "is_untested": True},
+        {"version": "3.36.4", "is_tested": True, "is_untested": False},
+    ]
+    runtime.device_modules[DEVICE] = {
+        "grok_build_desktop": {
+            "state": "installed",
+            "details": {"version": "3.35.2", "has_package_mark": False},
+        }
+    }
+    runtime.desired_states.set_want(DEVICE, "grok_build_desktop", "installed")
+
+    view = client.get(
+        f"{MODULE_PATH}/version",
+        params={"device_id": DEVICE, "module": "grok_build_desktop"},
+    ).json()
+    answer = client.post(
+        f"{MODULE_PATH}/version/set",
+        json={"device_id": DEVICE, "module": "grok_build_desktop", "version": "3.36.4"},
+    )
+
+    assert view["is_locked"] is True
+    assert [row["version"] for row in view["versions"]] == ["3.35.2"]
+    assert answer.status_code == 409
+    assert answer.json()["detail"]["code"] == "version_locked"
+
+
 @pytest.mark.parametrize(
     ("platform", "identity"),
     [

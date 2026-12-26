@@ -122,6 +122,23 @@ class GrokBuildDesktopModuleRunner(DesktopProgramModuleRunner):
         """
         return not self.is_marked() and bool(self._uninstaller())
 
+    def details(self, recipe: dict) -> dict:
+        """The installed version, and on Windows whose install it is.
+
+        Args:
+            recipe: The module's recipe, empty for a module the state does
+                not name.
+
+        Returns:
+            ``{version}``, with ``has_package_mark`` on Windows while a
+            Grok Build is installed for the whole machine: false for the
+            person's own install, which locks its version in the hub.
+        """
+        held = super().details(recipe)
+        if self._uninstaller():
+            held["has_package_mark"] = self.is_marked()
+        return held
+
     def installed_version(self, recipe: dict) -> str:
         """The version of the app on this machine.
 

@@ -61,6 +61,7 @@ installed. The install's uninstall key is `<app id>_is1`, the app id
 | --- | --- |
 | The module writes the file `package_mark` in its directory before it runs the installer, and drops it when no install stands afterwards. | The mark is the one record that the install under the key is the module's, as Containers keeps one for Podman ([containers.md](containers.md)). |
 | Where the key stands and no mark does, the module runs no installer, and its uninstall leaves the app installed. | A Grok Build the person installed for the whole machine is the person's ([../../agent.md](../../agent.md), "Parallel, never take over"). |
+| On Windows, while a Grok Build is installed for the whole machine, `details` carries `has_package_mark`, false for the person's install. The hub then lists that install's one version, locked, refuses `version/set` with `version_locked`, and leaves it out of the automatic update, as for a person's Podman ([containers.md](containers.md)). | The module installs no version over a person's copy, so a version offered there would change nothing. |
 | A copy the person installed for one account only, under that account's own key, is not looked at, and the module installs its own beside it. | SYSTEM reads the machine's keys and no account's. |
 
 ## The version
@@ -84,6 +85,6 @@ and extensions in its `~/.cursor`.
 An uninstall removes the shortcut, `grok_build_desktop/` under the state
 root, and on Windows runs the app's uninstaller where the mark stands. Its
 line in the uninstall dialog is "Each account's settings and extensions in
-~/.cursor and its projects stay." `details` is `{version}`. Its journal is
+~/.cursor and its projects stay." `details` is `{version}`, with `has_package_mark` on Windows while an install stands. Its journal is
 the agent's lines that name the module ([../../agent.md](../../agent.md),
 "Which modules each system runs").
