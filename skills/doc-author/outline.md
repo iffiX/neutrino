@@ -102,8 +102,22 @@ docs. Each is used once, in words written for this product.
 
 ## Landing README
 
-Reader: someone on GitHub deciding in one screen whether to install. `README.md`
-is Chinese, the default; `README.en.md` is English. The two come from one outline.
+Reader: someone on GitHub deciding in one screen whether to install. The README
+exists in the eight languages of the interface. `README.md` is Chinese, the default
+and the source; `README.en.md` is English, written from the same outline.
+`README.zh-TW.md`, `README.ja.md`, `README.ko.md`, `README.tr.md`, `README.ru.md` and
+`README.de.md` are translations of `README.md`, checked against `README.en.md`, and
+change in the same commit as `README.md`. A translation keeps the source's sections,
+tables, pictures, links, commands and numbers in the same order; its product and
+feature names are the ones the table "The fixed names in every language" in
+[ui_text.md](../core-code-author/design/ui_text.md) gives, and its interface labels
+are the ones the interface shows in that language. `README.zh-TW.md` uses the `_zh`
+pictures and the Chinese site pages; the other five use the English pictures and the
+English site pages, because the site is Chinese and English only.
+`README.zh-CN-CNB.md` is the copy the CNB mirror shows. Line 15 of every README is
+the language row, the same eight names in the same order, 简体中文 · 繁體中文 ·
+English · 日本語 · 한국어 · Türkçe · Русский · Deutsch: the current one bold, the
+others linked, and in the CNB copy linked by their full GitHub address.
 Opens with the product's name and what the reader gets, in one line.
 The README tells the product the way iffi tells it to a person: what it is in
 everyday words, then the trouble the reader has with what they use today, then
@@ -130,7 +144,7 @@ security mechanism (the site has them), design rationale (the design pages have
 it), the three-package model before the end of the install, roadmap or history,
 slogans in headings.
 Checks: every claim shows in a picture or holds in the product as shipped; the
-install block runs as pasted; the two READMEs' headings map one to one.
+install block runs as pasted; the eight READMEs' headings, tables and pictures map one to one.
 
 ## Site home page
 

@@ -12,7 +12,7 @@
 
 编辑器、远程桌面、终端和文件也都有。Windows、macOS、Linux 都能安装，开源免费，MIT 许可证。
 
-**简体中文** · [English](https://github.com/iffiX/neutrino/blob/main/README.en.md)
+**简体中文** · [繁體中文](https://github.com/iffiX/neutrino/blob/main/README.zh-TW.md) · [English](https://github.com/iffiX/neutrino/blob/main/README.en.md) · [日本語](https://github.com/iffiX/neutrino/blob/main/README.ja.md) · [한국어](https://github.com/iffiX/neutrino/blob/main/README.ko.md) · [Türkçe](https://github.com/iffiX/neutrino/blob/main/README.tr.md) · [Русский](https://github.com/iffiX/neutrino/blob/main/README.ru.md) · [Deutsch](https://github.com/iffiX/neutrino/blob/main/README.de.md)
 
 [![许可证 MIT](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-0a0e14?labelColor=0a0e14&color=22d3ee)](LICENSE)
 [![版本](https://img.shields.io/github/v/release/iffiX/neutrino?label=%E7%89%88%E6%9C%AC&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)

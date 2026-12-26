@@ -12,7 +12,7 @@ AI coding tools, AI assistants, chat bots and local models install on your own c
 
 Editors, remote desktop, terminals and files come too. Installs on Windows, macOS and Linux. Open source, free, MIT license.
 
-[简体中文](README.md) · **English**
+[简体中文](README.md) · [繁體中文](README.zh-TW.md) · **English** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Deutsch](README.de.md)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-0a0e14?labelColor=0a0e14&color=22d3ee)](LICENSE)
 [![Version](https://img.shields.io/github/v/release/iffiX/neutrino?label=version&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
