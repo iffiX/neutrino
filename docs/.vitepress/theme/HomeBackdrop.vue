@@ -28,12 +28,12 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
-/* The moving light behind the first screen, on black. */
+/* The moving light behind the first screen. */
 .home-backdrop {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: #020305;
+  background: var(--home-page);
   pointer-events: none;
   contain: strict;
 }
@@ -50,7 +50,7 @@ onBeforeUnmount(() => {
   opacity: 1;
 }
 
-/* The fade from black into the page below. */
+/* The fade into the page below. */
 .home-backdrop::after {
   position: absolute;
   inset: 0;

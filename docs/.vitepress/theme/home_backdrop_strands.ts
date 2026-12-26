@@ -1,9 +1,16 @@
 /**
  * Backdrop shader: strands of light that fall down a far wall, bend onto a
- * glossy floor and run toward the viewer.
+ * glossy floor and run toward the viewer. With IS_LIGHT defined, the strands
+ * are coloured lines on white.
  */
 export const STRANDS = `
 precision highp float;
+
+#ifdef IS_LIGHT
+const float CORE_WHITE = 0.0;
+#else
+const float CORE_WHITE = 0.55;
+#endif
 
 uniform vec2 u_size;
 uniform float u_time;
@@ -57,7 +64,7 @@ vec3 strands(float x, float s, float blur, float gap) {
     float q = fract((s - u_time * speed) / span + hash(id + 31.0));
     float pulse = 0.5 + 1.7 * pow(q, 5.0) * (1.0 - smoothstep(0.94, 1.0, q));
     vec3 colour = tint(hash(id + 19.0));
-    light += level * pulse * (colour * (core + halo) + 0.55 * core);
+    light += level * pulse * (colour * (core + halo) + CORE_WHITE * core);
   }
   return light;
 }
@@ -110,9 +117,19 @@ void main() {
     );
   }
 
+#ifdef IS_LIGHT
+  vec3 ink = light * mix(0.7, 1.0, isWide);
+  float strength = max(ink.r, max(ink.g, ink.b));
+  vec3 hue = ink / max(strength, 0.0001);
+  vec3 colour = mix(vec3(1.0), hue, 1.0 - exp(-strength * 1.5));
+#else
   vec3 colour = vec3(0.008, 0.01, 0.018) + light * mix(0.7, 1.0, isWide);
   colour = 1.0 - exp(-colour * 1.5);
+#endif
   float grain = hash(gl_FragCoord.x + hash(gl_FragCoord.y) * 913.0);
   gl_FragColor = vec4(colour + (grain - 0.5) / 255.0, 1.0);
 }
 `;
+
+/** The strands shader for the light theme. */
+export const STRANDS_LIGHT = `#define IS_LIGHT\n${STRANDS}`;

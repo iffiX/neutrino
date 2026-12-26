@@ -5,7 +5,7 @@ import * as chinese from "./home_content";
 import * as english from "./home_content_en";
 import { DEMO_URL, fastestSite } from "./home_content";
 import HomeBackdrop from "./HomeBackdrop.vue";
-import { STRANDS } from "./home_backdrop_strands";
+import { STRANDS, STRANDS_LIGHT } from "./home_backdrop_strands";
 
 const { lang, isDark } = useData();
 const isEnglish = computed(() => lang.value === "en");
@@ -125,15 +125,10 @@ async function copy(text: string): Promise<void> {
 <template>
   <div class="home">
     <section class="home-hero">
-      <HomeBackdrop v-if="isDark" :fragment="STRANDS" />
-      <div v-else class="home-glow" aria-hidden="true">
-        <i class="home-glow-arc is-wide" />
-        <i class="home-glow-arc is-mid" />
-        <i class="home-glow-arc is-core" />
-        <i class="home-glow-arc is-hot" />
-        <i class="home-glow-arc is-thin" />
-        <i class="home-glow-arc is-corner" />
-      </div>
+      <HomeBackdrop
+        :key="isDark ? 'dark' : 'light'"
+        :fragment="isDark ? STRANDS : STRANDS_LIGHT"
+      />
 
       <div class="home-wrap home-hero-grid">
         <div class="home-hero-text">
@@ -288,7 +283,7 @@ async function copy(text: string): Promise<void> {
         </div>
         <img
           class="home-ways-picture"
-          :src="pictures.ways"
+          :src="isDark ? pictures.ways : pictures.waysLight"
           :alt="w.waysAlt"
           loading="lazy"
         />

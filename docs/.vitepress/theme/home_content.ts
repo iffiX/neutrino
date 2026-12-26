@@ -7,6 +7,7 @@ export const PICTURES = {
   store: "/home/panel_store.webp",
   wolfSit: "/home/wolf_sit_block.webp",
   ways: "/home/ways_wide.webp",
+  waysLight: "/home/ways_wide_light.webp",
   shareDialog: "/home/share_dialog.webp",
   wolfTwo: "/home/wolf_two.webp",
   shareBrowser: "/home/share_browser.webp",
