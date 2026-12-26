@@ -17,12 +17,16 @@ import hashlib
 import json
 
 from neutrino_hub.modules.devices.constants import (
+    DEVICE_CAPABILITIES,
+    DEVICE_CAPABILITY_CLI,
+    DEVICE_CAPABILITY_NETWORK_APP,
     DEVICE_METHOD_AGENT,
     DEVICE_METHOD_BUILTIN,
     DEVICE_METHOD_CONTAINER,
     DEVICE_METHOD_HUB,
     DEVICE_METHOD_SYSTEM,
     DEVICE_MODULE_CATALOG_PATH,
+    DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
     DEVICE_SOURCE_AGENT,
     DEVICE_SOURCE_CONTAINER,
     DEVICE_SOURCE_SYSTEM,
@@ -30,15 +34,25 @@ from neutrino_hub.modules.devices.constants import (
 )
 from neutrino_hub.modules.devices.module_table import module_row
 from neutrino_hub.modules.devices.manifests import (
+    component_capabilities,
     entry_method,
     entry_version,
     load_module_manifests,
     manifests_stamp,
+    module_components,
     module_recipe,
     resolve_platform_entry,
 )
 from neutrino_hub.modules.services.collector import catalog_entries
+from neutrino_hub.modules.services.constants import (
+    SERVICES_TYPE_PORT,
+    SERVICES_TYPE_WEB,
+)
 from neutrino_hub.modules.services.host_scope import HostScope
+
+# The entry types that make a module a network app: an HTTP or HTTPS page,
+# and a TCP or UDP port.
+NETWORK_APP_ENTRY_TYPES = {SERVICES_TYPE_WEB, SERVICES_TYPE_PORT}
 
 
 def resolve_module(manifest: dict, platform: dict) -> dict:
@@ -108,6 +122,40 @@ def module_kind(module: str) -> str:
         return module_row(module).kind_chip
     except KeyError:
         return ""
+
+
+def module_capabilities(
+    module: str, manifest: "dict | None", entry: "dict | None"
+) -> list:
+    """The capabilities one module gives a machine, the words of its capability chip.
+
+    A module of several components gives what its components name. Every
+    other module is a command line where a launcher puts its command on
+    ``PATH``, and a network app where it publishes a ``web`` or a ``port``
+    entry.
+
+    Args:
+        module: The module.
+        manifest: Its manifest.
+        entry: Its entry for the machine's platform; None reads every
+            component.
+
+    Returns:
+        ``cli``, ``network_app`` and ``desktop``, each the module gives, in
+        that order; empty for a module the table does not hold.
+    """
+    if module_components(manifest):
+        return component_capabilities(manifest, entry)
+    try:
+        row = module_row(module)
+    except KeyError:
+        return []
+    given = set()
+    if row.kind == DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM or row.has_launcher:
+        given.add(DEVICE_CAPABILITY_CLI)
+    if set(row.entry_types) & NETWORK_APP_ENTRY_TYPES:
+        given.add(DEVICE_CAPABILITY_NETWORK_APP)
+    return [capability for capability in DEVICE_CAPABILITIES if capability in given]
 
 
 def read_module_catalog() -> dict:

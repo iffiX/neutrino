@@ -316,6 +316,35 @@ function Set-NeutrinoRelayRule {
     return @{}
 }
 
+# The program a shortcut starts; empty for no shortcut at the path.
+function Get-NeutrinoShortcut($Request) {
+    if (-not (Test-Path -LiteralPath $Request.path -PathType Leaf)) {
+        return @{target = ''}
+    }
+    $shell = New-Object -ComObject WScript.Shell
+    return @{target = "$($shell.CreateShortcut($Request.path).TargetPath)"}
+}
+
+# Writes a shortcut to a program, starting in the folder asked for.
+function Set-NeutrinoShortcut {
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    [OutputType([hashtable])]
+    param($Request)
+    if (-not $PSCmdlet.ShouldProcess($Request.path)) {
+        return @{}
+    }
+    $folder = Split-Path -Parent $Request.path
+    if (-not (Test-Path -LiteralPath $folder -PathType Container)) {
+        New-Item -ItemType Directory -Path $folder -Force | Out-Null
+    }
+    $shell = New-Object -ComObject WScript.Shell
+    $shortcut = $shell.CreateShortcut($Request.path)
+    $shortcut.TargetPath = $Request.target
+    $shortcut.WorkingDirectory = $Request.directory
+    $shortcut.Save()
+    return @{}
+}
+
 # The thermal zones the firmware exposes, in tenths of a kelvin; none on most
 # machines.
 function Get-NeutrinoThermalZone {
@@ -800,6 +829,8 @@ $NeutrinoOperations = @{
     'share_password' = 'Set-NeutrinoSharePassword'
     'relay_rules_read' = 'Get-NeutrinoRelayRule'
     'relay_rules_write' = 'Set-NeutrinoRelayRule'
+    'shortcut_read' = 'Get-NeutrinoShortcut'
+    'shortcut_write' = 'Set-NeutrinoShortcut'
 }
 
 # The answer to one request line: the function's value, its refusal, or the

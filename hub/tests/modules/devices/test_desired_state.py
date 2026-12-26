@@ -196,6 +196,52 @@ def test_the_three_carried_modules_are_always_composed_with_the_agent_recipe(con
     assert set(desired) == {"modules", "desktop", "urls", "ai_tools", "source_sets"}
 
 
+def test_a_module_of_several_components_is_composed_with_the_machine_s_choice(
+    config, monkeypatch
+):
+    manifest = {
+        "name": "vscode",
+        "components": {
+            "web": {"title": {"en": "Web"}, "capabilities": ["network_app"]},
+            "desktop": {
+                "title": {"en": "Desktop"},
+                "capabilities": ["desktop"],
+                "desktop": {"name": "VS Code", "programs": {"linux": "desktop/code"}},
+            },
+        },
+        "platforms": {
+            "linux": {
+                "runner": "vscode",
+                "install": {
+                    "method": "hub",
+                    "params": {
+                        "version": "1.0",
+                        "verify": {"web": "a", "desktop": "b"},
+                    },
+                },
+            }
+        },
+    }
+    monkeypatch.setattr(
+        desired_state_module, "load_module_manifests", lambda: {"vscode": manifest}
+    )
+    store = DesiredStateStore()
+    store.set_want(DEVICE, "vscode", "running")
+
+    desired, _ = store.compose(DEVICE, {**PLATFORM, "has_desktop": True})
+    headless, _ = store.compose(DEVICE, PLATFORM)
+    store.set_components(DEVICE, "vscode", ["desktop"])
+    chosen, _ = store.compose(DEVICE, {**PLATFORM, "has_desktop": True})
+
+    recipe = desired["modules"]["vscode"]["install"]
+    assert recipe["components"] == ["web", "desktop"]
+    assert recipe["desktops"]["desktop"]["program"] == "desktop/code"
+    assert headless["modules"]["vscode"]["install"]["components"] == ["web"]
+    assert chosen["modules"]["vscode"]["install"]["components"] == ["desktop"]
+    assert store.components_of(DEVICE, "vscode") == ["desktop"]
+    assert store.modules(DEVICE)["vscode"]["want"] == "running"
+
+
 def test_the_hash_moves_with_the_state_and_nothing_else(config):
     store = DesiredStateStore()
     first, hash_one = store.compose(DEVICE, PLATFORM)

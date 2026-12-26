@@ -25,6 +25,7 @@ def test_the_agent_resolves_no_platform_tables():
 
 
 def test_the_tuple_is_read_from_the_os_facts(monkeypatch, tmp_path):
+    monkeypatch.setattr(detect_module, "has_desktop", lambda os_name: False)
     release = tmp_path / "os-release"
     monkeypatch.setattr(detect_module, "OS_RELEASE_PATH", str(release))
     monkeypatch.setattr(detect_module.sys, "platform", "linux")
@@ -39,6 +40,7 @@ def test_the_tuple_is_read_from_the_os_facts(monkeypatch, tmp_path):
         "family": "debian",
         "arch": "armhf",
         "version": "2.36",
+        "has_desktop": False,
     }
 
     release.write_text('ID=rocky\nID_LIKE="rhel centos fedora"\n')
@@ -48,6 +50,7 @@ def test_the_tuple_is_read_from_the_os_facts(monkeypatch, tmp_path):
         "family": "rhel",
         "arch": "arm64",
         "version": "2.36",
+        "has_desktop": False,
     }
 
     release.write_text("ID=alpine\n")
@@ -86,6 +89,7 @@ def windows_version():
 def test_an_os_that_is_not_linux_is_named_as_the_client_names_it(
     monkeypatch, reported, named, version
 ):
+    monkeypatch.setattr(detect_module, "has_desktop", lambda os_name: os_name == named)
     monkeypatch.setattr(detect_module.platform, "machine", lambda: "AMD64")
     monkeypatch.setenv("PROCESSOR_ARCHITECTURE", "AMD64")
     monkeypatch.delenv("PROCESSOR_ARCHITEW6432", raising=False)
@@ -102,6 +106,7 @@ def test_an_os_that_is_not_linux_is_named_as_the_client_names_it(
         "family": "",
         "arch": "amd64",
         "version": version,
+        "has_desktop": True,
     }
 
 

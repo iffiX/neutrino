@@ -138,6 +138,10 @@ class FakeEngine:
         self.refreshed: list = []
         # The modules whose task ran an install step, as a restart finds them.
         self.install_marks: set = set()
+        # Module name to the components installed and no longer chosen, and
+        # each component removed, in order.
+        self.removable: dict = {}
+        self.removed: list = []
         self.lock = threading.Lock()
 
     def take_state(self, modules, source_sets=None):
@@ -150,8 +154,21 @@ class FakeEngine:
     def runner_of(self, name):
         return self.runners.get(name)
 
-    def is_installed(self, name, entry=None):
+    def is_installed(self, name, entry=None, *, is_any=False):
         return name in self.installed
+
+    def component_removal_steps(self, name, entry):
+        return [
+            ModuleStep(
+                name="remove_component",
+                params={"component": component},
+                run=functools.partial(self._remove_component, name, component),
+            )
+            for component in self.removable.get(name, ())
+        ]
+
+    def _remove_component(self, name, component, context):
+        self.removed.append((name, component))
 
     def is_install_failed(self, name):
         return (self.failures.get(name) or {}).get("state") == "install_failed"
@@ -599,6 +616,35 @@ def test_an_installed_module_of_another_version_is_switched_then_applied(tmp_pat
     run(held, state(gitea="running"))
 
     assert engine.switches == ["gitea"]
+    assert runners["gitea"].applied == [{"n": "gitea"}]
+    assert "installing" in engine.states_of("gitea")
+
+
+def test_a_component_no_longer_chosen_is_removed_before_the_switch_and_the_apply(
+    tmp_path,
+):
+    runners = {"gitea": FakeRunner()}
+    held, engine = applier(runners, tmp_path=tmp_path)
+    engine.removable["gitea"] = ["desktop"]
+    engine.switching.add("gitea")
+
+    run(held, state(gitea="running"))
+
+    assert engine.removed == [("gitea", "desktop")]
+    assert engine.switches == ["gitea"]
+    assert runners["gitea"].applied == [{"n": "gitea"}]
+    assert "installing" in engine.states_of("gitea")
+
+
+def test_a_removal_alone_reads_installing_and_applies_after_it(tmp_path):
+    runners = {"gitea": FakeRunner()}
+    held, engine = applier(runners, tmp_path=tmp_path)
+    engine.removable["gitea"] = ["desktop"]
+
+    run(held, state(gitea="running"))
+
+    assert engine.removed == [("gitea", "desktop")]
+    assert engine.switches == []
     assert runners["gitea"].applied == [{"n": "gitea"}]
     assert "installing" in engine.states_of("gitea")
 
