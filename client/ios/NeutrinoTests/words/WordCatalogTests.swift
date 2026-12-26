@@ -20,7 +20,7 @@ final class WordCatalogTests: XCTestCase {
         let english = WordCatalog.load(language: Client.defaultLanguage, bundle: bundle)
         let japanese = WordCatalog.load(language: "ja", bundle: bundle)
         XCTAssertNotEqual(japanese.word("ui.settings"), english.word("ui.settings"))
-        for key in english.keys {
+        for key in english.words.keys {
             XCTAssertTrue(japanese.has(key), "ja reads no \(key)")
         }
     }
