@@ -28,6 +28,11 @@ from neutrino_hub.modules.devices.agent_module_cache import AgentModuleCache
 from neutrino_hub.modules.devices.catalog import resolve_module
 from neutrino_hub.modules.devices.manifests import (
     artifact_file,
+    chosen_components,
+    component_capabilities,
+    component_recipe,
+    entry_components,
+    is_obsolete,
     artifact_sources,
     entry_artifacts,
     entry_params,
@@ -3573,3 +3578,238 @@ def test_comfyui_s_recipe_names_the_lock_of_one_build_with_its_sets():
         "source",
         "mcp",
     ]
+
+
+# --- components, their shortcuts and a module no longer supported ---
+
+
+def components_manifest() -> dict:
+    """The sample with two components on its hub entry: a page and a desktop program."""
+    manifest = valid_manifest()
+    del manifest["platforms"]["linux-debian"]
+    manifest["components"] = {
+        "web": {
+            "title": {"en": "Web service", "zh-CN": "网页服务"},
+            "capabilities": ["network_app"],
+        },
+        "desktop": {
+            "title": {"en": "Desktop app", "zh-CN": "桌面版"},
+            "capabilities": ["desktop"],
+            "desktop": {
+                "name": "Sample",
+                "programs": {
+                    "windows": "desktop/Sample.exe",
+                    "linux": "desktop/sample",
+                },
+                "icon": "desktop/sample.png",
+                "environment": {"SAMPLE_MODE": "1"},
+            },
+        },
+    }
+    params = hub_params(manifest)
+    params["artifacts"] = [
+        sample_artifact(component="web"),
+        sample_artifact(name="desktop", directory="desktop", component="desktop"),
+    ]
+    params["verify"] = {"web": "sample --version", "desktop": "sample-ui --version"}
+    return manifest
+
+
+def test_a_module_of_several_components_loads(manifests_dir):
+    write_manifest(manifests_dir, "sample", components_manifest())
+
+    loaded = load_module_manifests()["sample"]
+
+    assert list(loaded["components"]) == ["web", "desktop"]
+
+
+def _verify_one_command(manifest):
+    hub_params(manifest)["verify"] = "sample --version"
+
+
+def _verify_unknown_component(manifest):
+    hub_params(manifest)["verify"]["tray"] = "tray --version"
+
+
+def _artifact_without_component(manifest):
+    del hub_params(manifest)["artifacts"][1]["component"]
+
+
+def _component_without_artifact(manifest):
+    hub_params(manifest)["artifacts"][1]["component"] = "web"
+
+
+def _component_artifact_without_directory(manifest):
+    del hub_params(manifest)["artifacts"][1]["directory"]
+
+
+def _component_beside_a_one_component_module(manifest):
+    del manifest["components"]
+    hub_params(manifest)["verify"] = "sample --version"
+
+
+def _desktop_capability_without_desktop(manifest):
+    del manifest["components"]["desktop"]["desktop"]
+
+
+def _desktop_without_its_capability(manifest):
+    manifest["components"]["desktop"]["capabilities"] = []
+
+
+def _unknown_capability(manifest):
+    manifest["components"]["web"]["capabilities"] = ["web"]
+
+
+def _title_in_one_language(manifest):
+    manifest["components"]["web"]["title"] = {"en": "Web service"}
+
+
+def _bad_component_id(manifest):
+    manifest["components"]["Web"] = manifest["components"].pop("web")
+
+
+def _program_of_no_system(manifest):
+    manifest["components"]["desktop"]["desktop"]["programs"]["solaris"] = "x"
+
+
+def _program_outside_the_module(manifest):
+    manifest["components"]["desktop"]["desktop"]["programs"]["linux"] = "../bin/sh"
+
+
+def _two_desktops(manifest):
+    manifest["components"]["web"]["capabilities"] = ["desktop"]
+    manifest["components"]["web"]["desktop"] = {
+        "name": "Web",
+        "programs": {"linux": "web/web"},
+    }
+
+
+def _bad_variable(manifest):
+    manifest["components"]["desktop"]["desktop"]["environment"] = {"1X": "y"}
+
+
+def _obsolete_not_a_bool(manifest):
+    manifest["is_obsolete"] = "yes"
+
+
+@pytest.mark.parametrize(
+    "spoil, said",
+    [
+        (_verify_one_command, "verify"),
+        (_verify_unknown_component, "tray"),
+        (_artifact_without_component, "None"),
+        (_component_without_artifact, "names no artifact"),
+        (_component_artifact_without_directory, "directory"),
+        (_component_beside_a_one_component_module, "name no component"),
+        (_desktop_capability_without_desktop, "desktop"),
+        (_desktop_without_its_capability, "desktop"),
+        (_unknown_capability, "capabilities"),
+        (_title_in_one_language, "zh-CN"),
+        (_bad_component_id, "Web"),
+        (_program_of_no_system, "solaris"),
+        (_program_outside_the_module, "inside the module"),
+        (_two_desktops, "one component at most"),
+        (_bad_variable, "1X"),
+        (_obsolete_not_a_bool, "is_obsolete"),
+    ],
+)
+def test_the_loader_refuses_components_outside_their_shape(spoil, said, manifests_dir):
+    manifest = components_manifest()
+    spoil(manifest)
+    write_manifest(manifests_dir, "sample", manifest)
+
+    with pytest.raises(ValueError) as refusal:
+        load_module_manifests()
+
+    assert "sample.json" in str(refusal.value)
+    assert said in str(refusal.value)
+
+
+DESKTOP_WINDOWS = {"os": "windows", "arch": "amd64", "has_desktop": True}
+
+
+@pytest.mark.parametrize(
+    "platform, stored, chosen",
+    [
+        (DESKTOP_WINDOWS, None, ["web", "desktop"]),
+        ({**DESKTOP_WINDOWS, "has_desktop": False}, None, ["web"]),
+        ({"os": "windows", "arch": "amd64"}, None, ["web"]),
+        (DESKTOP_WINDOWS, ["desktop"], ["desktop"]),
+        ({**DESKTOP_WINDOWS, "has_desktop": False}, ["desktop"], []),
+    ],
+)
+def test_a_machine_installs_its_choice_among_the_components_it_can(
+    platform, stored, chosen
+):
+    manifest = components_manifest()
+    _, entry = resolve_platform_entry(manifest, platform)
+
+    assert chosen_components(manifest, entry, platform, stored) == chosen
+
+
+def test_a_recipe_carries_the_chosen_components_and_each_shortcut_of_its_system():
+    manifest = components_manifest()
+    _, entry = resolve_platform_entry(manifest, DESKTOP_WINDOWS)
+
+    recipe = component_recipe(module_recipe(entry), manifest, DESKTOP_WINDOWS, ["web"])
+
+    assert recipe["components"] == ["web"]
+    assert recipe["desktops"] == {
+        "desktop": {
+            "name": "Sample",
+            "program": "desktop/Sample.exe",
+            "icon": "desktop/sample.png",
+            "environment": {"SAMPLE_MODE": "1"},
+        }
+    }
+    assert [artifact["component"] for artifact in recipe["params"]["artifacts"]] == [
+        "web",
+        "desktop",
+    ]
+    assert recipe["params"]["verify"] == {
+        "web": "sample --version",
+        "desktop": "sample-ui --version",
+    }
+
+
+def test_a_shortcut_of_no_program_for_the_system_is_left_out_of_the_recipe():
+    manifest = components_manifest()
+    platform = {"os": "darwin", "arch": "arm64", "has_desktop": True}
+    manifest["platforms"]["darwin-arm64"] = manifest["platforms"]["windows-amd64"]
+    _, entry = resolve_platform_entry(manifest, platform)
+
+    recipe = component_recipe(module_recipe(entry), manifest, platform, ["web"])
+
+    assert recipe["desktops"] == {}
+
+
+def test_a_module_of_one_component_keeps_its_recipe_as_it_was():
+    manifest = valid_manifest()
+    _, entry = resolve_platform_entry(manifest, DESKTOP_WINDOWS)
+    recipe = module_recipe(entry)
+
+    assert component_recipe(recipe, manifest, DESKTOP_WINDOWS, []) == recipe
+    assert entry_components(manifest, entry) == []
+    assert component_capabilities(manifest, entry) == []
+
+
+def test_a_module_s_components_give_their_capabilities_in_the_chip_s_order():
+    manifest = components_manifest()
+    manifest["components"]["desktop"]["capabilities"] = ["desktop", "cli"]
+    _, entry = resolve_platform_entry(manifest, DESKTOP_WINDOWS)
+
+    assert component_capabilities(manifest, entry) == [
+        "cli",
+        "network_app",
+        "desktop",
+    ]
+
+
+def test_the_shipped_obsolete_modules_are_the_ones_named():
+    obsolete = [
+        name
+        for name, manifest in load_module_manifests().items()
+        if is_obsolete(manifest)
+    ]
+
+    assert obsolete == []

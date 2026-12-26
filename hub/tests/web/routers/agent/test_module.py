@@ -2827,3 +2827,237 @@ def test_every_write_of_the_machine_page_but_the_account_routes_checks_the_defau
             "/api/hub/device/desktop/seat_password/reset",
         )
     ]
+
+
+# --- components, capabilities and a module no longer supported ---
+
+
+def components_manifest(*, is_obsolete: bool = False) -> dict:
+    """Fakedesk as a module of two components: a page and a desktop program."""
+    manifest = device_box_manifest()
+    manifest["components"] = {
+        "web": {
+            "title": {"en": "Web service", "zh-CN": "网页服务"},
+            "capabilities": ["network_app"],
+        },
+        "desktop": {
+            "title": {"en": "Desktop app", "zh-CN": "桌面版"},
+            "capabilities": ["desktop"],
+            "desktop": {"name": "FakeDesk", "programs": {"linux": "desktop/fakedesk"}},
+        },
+    }
+    params = manifest["platforms"]["linux-debian"]["install"]["params"]
+    params["verify"] = {"web": "fakedesk --version", "desktop": "fakedesk-ui -v"}
+    if is_obsolete:
+        manifest["is_obsolete"] = True
+    return manifest
+
+
+def with_components(runtime, monkeypatch, *, has_desktop=True, is_obsolete=False):
+    manifest = components_manifest(is_obsolete=is_obsolete)
+    monkeypatch.setattr(
+        device_modules, "load_module_manifests", lambda: {"fakedesk": manifest}
+    )
+    runtime.device_platform[DEVICE] = {
+        "os": "linux",
+        "family": "debian",
+        "arch": "amd64",
+        "has_desktop": has_desktop,
+    }
+    runtime.agent_sessions.online.add(DEVICE)
+
+
+def fakedesk_row(client) -> dict:
+    rows = client.get(MODULE_PATH, params={"device_id": DEVICE}).json()["modules"]
+    return {row["name"]: row for row in rows}["fakedesk"]
+
+
+def test_a_row_lists_its_components_every_one_chosen_while_none_is_stored(
+    api, monkeypatch
+):
+    client, runtime = api
+    with_components(runtime, monkeypatch)
+
+    row = fakedesk_row(client)
+
+    assert row["capabilities"] == ["network_app", "desktop"]
+    assert [
+        (item["id"], item["is_supported"], item["is_chosen"])
+        for item in row["components"]
+    ] == [("web", True, True), ("desktop", True, True)]
+    assert row["components"][1]["title"]["zh-CN"] == "桌面版"
+    assert row["is_obsolete"] is False
+
+
+def test_a_desktop_component_reads_unsupported_on_a_machine_with_no_desktop(
+    api, monkeypatch
+):
+    client, runtime = api
+    with_components(runtime, monkeypatch, has_desktop=False)
+
+    row = fakedesk_row(client)
+
+    assert [
+        (item["id"], item["is_supported"], item["is_chosen"])
+        for item in row["components"]
+    ] == [("web", True, True), ("desktop", False, False)]
+    assert row["is_supported"] is True
+
+
+def test_a_module_of_one_component_lists_none_and_reads_its_table_s_capabilities(
+    api, monkeypatch
+):
+    client, runtime = api
+    monkeypatch.setattr(device_modules, "load_module_manifests", shipped_manifests)
+
+    rows = client.get(MODULE_PATH, params={"device_id": DEVICE}).json()["modules"]
+    by_name = {row["name"]: row for row in rows}
+
+    assert by_name["codex"]["components"] == []
+    assert by_name["codex"]["capabilities"] == ["cli"]
+    assert by_name["kimi_code"]["capabilities"] == ["cli", "network_app"]
+    assert by_name["gitea"]["capabilities"] == ["network_app"]
+    assert by_name["samba"]["capabilities"] == []
+
+
+def test_a_component_press_writes_the_choice_in_the_manifest_s_order_and_pushes(
+    api, tmp_path, monkeypatch
+):
+    client, runtime = api
+    with_components(runtime, monkeypatch)
+    runtime.desired_states.set_want(DEVICE, "fakedesk", "running")
+
+    answer = client.post(
+        f"{MODULE_PATH}/component/set",
+        json={"device_id": DEVICE, "module": "fakedesk", "components": ["web"]},
+    )
+
+    assert answer.status_code == 200
+    assert modules_file(tmp_path)["fakedesk"]["components"] == ["web"]
+    assert modules_file(tmp_path)["fakedesk"]["want"] == "running"
+    assert len(runtime.agent_sessions.pushes) == 1
+    row = {row["name"]: row for row in answer.json()["modules"]}["fakedesk"]
+    assert [item["is_chosen"] for item in row["components"]] == [True, False]
+
+    client.post(
+        f"{MODULE_PATH}/component/set",
+        json={
+            "device_id": DEVICE,
+            "module": "fakedesk",
+            "components": ["desktop", "web"],
+        },
+    )
+    assert modules_file(tmp_path)["fakedesk"]["components"] == ["web", "desktop"]
+
+
+def test_a_later_press_keeps_the_chosen_components(api, tmp_path, monkeypatch):
+    client, runtime = api
+    with_components(runtime, monkeypatch)
+    runtime.desired_states.set_components(DEVICE, "fakedesk", ["desktop"])
+
+    runtime.desired_states.set_want(DEVICE, "fakedesk", "running")
+    runtime.desired_states.set_version(DEVICE, "fakedesk", "1.1")
+
+    assert modules_file(tmp_path)["fakedesk"]["components"] == ["desktop"]
+
+
+@pytest.mark.parametrize(
+    "components, has_desktop, code, params",
+    [
+        ([], True, "components_empty", {}),
+        (["tray"], True, "component_unknown", {"component": "tray"}),
+        (["desktop"], False, "component_unsupported", {"component": "desktop"}),
+    ],
+)
+def test_a_component_press_outside_the_machine_s_components_is_refused(
+    api, tmp_path, monkeypatch, components, has_desktop, code, params
+):
+    client, runtime = api
+    with_components(runtime, monkeypatch, has_desktop=has_desktop)
+
+    answer = client.post(
+        f"{MODULE_PATH}/component/set",
+        json={"device_id": DEVICE, "module": "fakedesk", "components": components},
+    )
+
+    assert answer.status_code == 400
+    assert answer.json()["detail"] == {"code": code, "params": params}
+    assert "fakedesk" not in modules_file(tmp_path)
+    assert runtime.agent_sessions.pushes == []
+
+
+def test_an_obsolete_module_reads_obsolete_and_takes_no_install(
+    api, tmp_path, monkeypatch
+):
+    client, runtime = api
+    with_components(runtime, monkeypatch, is_obsolete=True)
+
+    assert fakedesk_row(client)["is_obsolete"] is True
+    for path, body in (
+        ("install", {}),
+        ("start", {}),
+        ("version/set", {"version": ""}),
+        ("version/auto_update/set", {"is_auto_update": True}),
+        ("component/set", {"components": ["web"]}),
+    ):
+        answer = client.post(
+            f"{MODULE_PATH}/{path}",
+            json={"device_id": DEVICE, "module": "fakedesk", **body},
+        )
+        assert answer.status_code == 409, path
+        assert answer.json()["detail"] == {
+            "code": "module_obsolete",
+            "params": {"module": "fakedesk"},
+        }
+    assert modules_file(tmp_path) == {}
+
+
+def test_an_obsolete_module_installed_starts_stops_and_uninstalls(
+    api, tmp_path, monkeypatch
+):
+    client, runtime = api
+    with_components(runtime, monkeypatch, is_obsolete=True)
+    runtime.device_modules[DEVICE] = {"fakedesk": {"state": "stopped"}}
+
+    for path, want in (("start", "running"), ("stop", "stopped")):
+        answer = client.post(
+            f"{MODULE_PATH}/{path}", json={"device_id": DEVICE, "module": "fakedesk"}
+        )
+        assert answer.status_code == 200, path
+        assert modules_file(tmp_path)["fakedesk"]["want"] == want
+    answer = client.post(
+        f"{MODULE_PATH}/uninstall", json={"device_id": DEVICE, "module": "fakedesk"}
+    )
+    assert answer.status_code == 200
+    assert modules_file(tmp_path)["fakedesk"]["want"] == "absent"
+
+
+def test_an_obsolete_module_s_versions_read_locked(api, tmp_path, monkeypatch):
+    client, runtime = api
+    with_components(runtime, monkeypatch, is_obsolete=True)
+    runtime.module_releases = ModuleReleaseStore(path=tmp_path / "releases.json")
+
+    view = client.get(
+        f"{MODULE_PATH}/version", params={"device_id": DEVICE, "module": "fakedesk"}
+    ).json()
+
+    assert view["is_locked"] is True
+
+
+def test_the_catalog_carries_each_module_s_capabilities_and_obsolete_flag(
+    api, monkeypatch
+):
+    client, runtime = api
+    with_components(runtime, monkeypatch, is_obsolete=True)
+    monkeypatch.setattr(
+        device_modules,
+        "read_module_catalog",
+        lambda: {"categories": ["ai_editor"], "modules": [{"name": "fakedesk"}]},
+    )
+
+    rows = client.get(f"{MODULE_PATH}/catalog", params={"device_id": DEVICE}).json()[
+        "modules"
+    ]
+
+    assert rows[0]["capabilities"] == ["network_app", "desktop"]
+    assert rows[0]["is_obsolete"] is True

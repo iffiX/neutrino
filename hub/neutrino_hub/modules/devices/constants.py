@@ -149,6 +149,26 @@ DEVICE_TAKEN_OVER_KEY = "is_taken_over"
 # catalog category whose modules have it on where the key is absent.
 DEVICE_AUTO_UPDATE_KEY = "is_auto_update"
 DEVICE_AUTO_UPDATE_CATEGORY = "ai_agent"
+# The key of a machine's chosen components of a module in ``modules.json``
+# and in the module's recipe, and the key of the recipe's shortcuts.
+DEVICE_COMPONENTS_KEY = "components"
+DEVICE_DESKTOPS_KEY = "desktops"
+# What a component's id looks like.
+DEVICE_COMPONENT_PATTERN = r"[a-z][a-z0-9_]*"
+# The capabilities a module row names, in the order its chip lists them: a
+# command on each enabled account's ``PATH``, a published app entry, and a
+# program with a window and a shortcut.
+DEVICE_CAPABILITY_CLI = "cli"
+DEVICE_CAPABILITY_NETWORK_APP = "network_app"
+DEVICE_CAPABILITY_DESKTOP = "desktop"
+DEVICE_CAPABILITIES = (
+    DEVICE_CAPABILITY_CLI,
+    DEVICE_CAPABILITY_NETWORK_APP,
+    DEVICE_CAPABILITY_DESKTOP,
+)
+# The key of the platform tuple an agent reports whether the machine has a
+# desktop under.
+DEVICE_PLATFORM_DESKTOP_KEY = "has_desktop"
 
 # Per platform key, ``{name, url, sha256, size}``. Stamped by the build that
 # seeded the cache: a release names every platform it publishes, with the URL

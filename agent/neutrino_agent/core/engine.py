@@ -78,6 +78,8 @@ from neutrino_agent.constants import (
     AGENT_STEP_SWITCH,
     AGENT_STEP_UNINSTALL,
     AGENT_STEP_VERIFY,
+    AGENT_STEP_DESKTOP,
+    AGENT_STEP_REMOVE_COMPONENT,
     AGENT_STEP_WAIT_MODULE,
     AGENT_TAKEN_OVER_KEY,
     AGENT_NEWEST_RUN_DIR_NAME,
@@ -128,8 +130,13 @@ from neutrino_agent.modules.shared.base import ModuleStep
 from neutrino_agent.modules.shared.instances import InstancesModuleRunner
 from neutrino_agent.modules.shared.programs import ProgramsModuleRunner
 from neutrino_agent.modules.podman.container_runner import recipe_images
+from neutrino_agent.modules.shared import desktop_entry
 from neutrino_agent.modules.shared.package import (
+    all_artifacts,
     check_received,
+    component_verify,
+    components_of,
+    desktops_of,
     drop_replaced,
     is_archive_kind,
     joiner,
@@ -142,8 +149,10 @@ from neutrino_agent.modules.shared.package import (
     swap_back,
     swap_in,
     program_stamp,
+    verify_commands,
     verify_detail,
     verify_passes,
+    whole_recipe,
 )
 from neutrino_agent.modules.shared.step_locks import (
     CONTAINERS_ALONE_LOCKS,
@@ -564,24 +573,30 @@ class ModuleEngine(ReconcileWorker):
             self._clear_uninstalled_marks()
         self._wakeup.set()
 
-    def is_installed(self, name: str, entry: "dict | None" = None) -> bool:
+    def is_installed(
+        self, name: str, entry: "dict | None" = None, *, is_any: bool = False
+    ) -> bool:
         """Whether one module's software is on this machine, checked now.
 
         Args:
             name: The module name.
             entry: The state's entry whose recipe is checked; None takes the
                 latest state's.
+            is_any: Whether one component of a module of several components
+                is enough, of every component its recipe names.
 
         Returns:
             True when the method's presence check passes; False for a module
             this agent has no runner for or cannot read.
         """
         recipe = _recipe_of(entry if entry is not None else self._wanted_of(name))
+        if is_any:
+            recipe = whole_recipe(recipe)
         runner = self._runner_for(name, recipe)
         if runner is None:
             return False
         try:
-            return self._is_present(runner, recipe)
+            return self._is_present(runner, recipe, is_any=is_any)
         except Exception:  # noqa: BLE001 - an unreadable module is not installed
             return False
 
@@ -849,8 +864,12 @@ class ModuleEngine(ReconcileWorker):
             ``wait_module {module}`` per module the recipe requires, then
             ``packages`` for a ``system`` recipe and a ``hub`` recipe that
             names system packages, ``artifact {name}`` per artifact a
-            ``hub`` recipe receives, then ``verify``; a ``container``
-            recipe's ``pull {image}`` per image, ``verify`` and ``render``.
+            ``hub`` recipe receives, then ``verify``, then ``desktop
+            {component}`` per chosen component with a shortcut; a
+            ``container`` recipe's ``pull {image}`` per image, ``verify``
+            and ``render``. A recipe of several components receives no
+            artifact already in place: one whose kept digest is the
+            recipe's and whose component's ``verify`` passes.
         """
         recipe = _recipe_of(entry)
         runner = self._runner_for(name, recipe)
@@ -909,9 +928,10 @@ class ModuleEngine(ReconcileWorker):
                         failed_state=AGENT_MODULE_STATE_INSTALL_FAILED,
                         error_code="install_failed",
                     )
-                    for artifact in received_artifacts(recipe)
+                    for artifact in self._owed_artifacts(name, runner, recipe)
                 ]
             steps.append(self._verify_step(name, runner, recipe, ()))
+            steps += self._desktop_steps(name, runner, recipe)
         waits = self._wait_module_steps(recipe, AGENT_MODULE_STATE_INSTALL_FAILED)
         return waits + self._with_runner_locks(
             runner, runner.install_steps(recipe, steps)
@@ -938,6 +958,47 @@ class ModuleEngine(ReconcileWorker):
             error_code="version_switch_failed",
         )
         return self._with_runner_locks(runner, [step])
+
+    def component_removal_steps(self, name: str, entry: dict) -> list:
+        """The ``remove_component {component}`` steps of each component installed and no longer chosen.
+
+        Args:
+            name: The module name.
+            entry: The state's entry the task plans from.
+
+        Returns:
+            One step per component an artifact of which the kept version
+            names and the recipe's ``components`` does not, in the
+            recipe's order, under ``package_manager`` where one of its
+            artifacts is an msi or a pkg; empty for a module of one
+            component or a module this agent has no runner for.
+        """
+        recipe = _recipe_of(entry)
+        runner = self._runner_for(name, recipe)
+        chosen = components_of(recipe)
+        if runner is None or chosen is None:
+            return []
+        steps = []
+        for component in self._kept_components(name, recipe):
+            if component in chosen:
+                continue
+            artifacts = [
+                artifact
+                for artifact in all_artifacts(recipe)
+                if artifact.get("component") == component
+            ]
+            steps.append(
+                ModuleStep(
+                    name=AGENT_STEP_REMOVE_COMPONENT,
+                    params={"component": component},
+                    run=functools.partial(
+                        self._run_remove_component, name, runner, recipe, component
+                    ),
+                    locks=_installer_locks(artifacts),
+                    error_code="uninstall_failed",
+                )
+            )
+        return self._with_runner_locks(runner, steps)
 
     def configure_steps(self, name: str, entry: dict, want: str) -> list:
         """The steps that apply one module's configuration and settle its unit.
@@ -1132,6 +1193,111 @@ class ModuleEngine(ReconcileWorker):
             self._keep_version(name, recipe)
             return False
         return bool(wanted) and held["version"] != wanted
+
+    def _owed_artifacts(self, name: str, runner, recipe: dict) -> list:
+        """The artifacts an install receives: every one, less those of several components already in place."""
+        received = received_artifacts(recipe)
+        if components_of(recipe) is None:
+            return received
+        digests = self.installed_version(name).get("digests") or {}
+        environment = runner.verify_environment()
+        owed = []
+        for artifact in received:
+            command = component_verify(recipe, str(artifact.get("component", "")))
+            is_in_place = digests.get(
+                str(artifact.get("name", "") or "")
+            ) == artifact.get("digest") and self._verify_passes(command, environment)
+            if not is_in_place:
+                owed.append(artifact)
+        return owed
+
+    def _kept_components(self, name: str, recipe: dict) -> list:
+        """The components an artifact of which the kept version names, in the recipe's order."""
+        digests = self.installed_version(name).get("digests") or {}
+        kept = []
+        for artifact in all_artifacts(recipe):
+            component = str(artifact.get("component", "") or "")
+            if component and component not in kept and artifact.get("name") in digests:
+                kept.append(component)
+        return kept
+
+    def _desktop_steps(self, name: str, runner, recipe: dict) -> list:
+        """A ``desktop {component}`` step per chosen component the recipe names a shortcut of."""
+        chosen = components_of(recipe) or []
+        return [
+            ModuleStep(
+                name=AGENT_STEP_DESKTOP,
+                params={"component": component},
+                run=functools.partial(self._run_desktop, name, runner, dict(desktop)),
+                failed_state=AGENT_MODULE_STATE_INSTALL_FAILED,
+                error_code="install_failed",
+            )
+            for component, desktop in desktops_of(recipe).items()
+            if component in chosen
+        ]
+
+    def _run_desktop(self, name: str, runner, desktop: dict, context) -> None:
+        """Make one component's shortcut, where the machine has a desktop.
+
+        Raises:
+            ModuleApplyError: ``install_failed {detail}`` when the shortcut
+                cannot be written.
+        """
+        if not desktop_entry.has_desktop(self._platform.os_name):
+            self._collect(f"{name}: no desktop on this machine, no shortcut")
+            return
+        try:
+            made = desktop_entry.make_shortcut(
+                self._platform, name, runner.module_dir, desktop
+            )
+        except (OSError, ValueError) as error:
+            raise ModuleApplyError(
+                "install_failed", {"detail": f"shortcut: {error}"[:200]}
+            ) from error
+        if made:
+            self._collect(f"{name}: shortcut {made}")
+        else:
+            self._collect(f"{name}: a shortcut named {desktop.get('name')} stays")
+
+    def _run_remove_component(
+        self, name: str, runner, recipe: dict, component: str, context
+    ) -> None:
+        """Remove one component's shortcut and files, and drop its artifacts from the kept version.
+
+        Raises:
+            ModuleApplyError: ``uninstall_failed {detail}`` when a part
+                cannot be removed.
+        """
+        desktop = desktops_of(recipe).get(component)
+        try:
+            if desktop is not None:
+                desktop_entry.remove_shortcut(
+                    self._platform, name, runner.module_dir, desktop
+                )
+            runner.remove_component(whole_recipe(recipe), component)
+        except (OSError, ValueError) as error:
+            raise ModuleApplyError(
+                "uninstall_failed", {"detail": str(error)[:200]}
+            ) from error
+        removed = {
+            str(artifact.get("name", "") or "")
+            for artifact in all_artifacts(recipe)
+            if artifact.get("component") == component
+        }
+        self._drop_kept_artifacts(name, removed)
+        self._collect(f"{name}: removed {component}")
+
+    def _drop_kept_artifacts(self, name: str, names: set) -> None:
+        """Take some artifacts out of one module's kept version, its version as it was."""
+        held = self.installed_version(name)
+        if not held:
+            return
+        digests = {
+            artifact: digest
+            for artifact, digest in held["digests"].items()
+            if artifact not in names
+        }
+        self._write_version(name, {"version": held["version"], "digests": digests})
 
     def _verify_step(self, name: str, runner, recipe: dict, locks: tuple) -> ModuleStep:
         """The ``verify`` step: the method's presence check, a ``hub`` module's version kept."""
@@ -1332,9 +1498,13 @@ class ModuleEngine(ReconcileWorker):
                     runner.install_artifact(recipe, dict(artifact), path)
                 finally:
                     remove_received(path)
-            detail = verify_detail(
-                str(params_of(recipe).get("verify", "") or ""),
-                runner.verify_environment(),
+            detail = "; ".join(
+                said
+                for said in (
+                    verify_detail(command, runner.verify_environment())
+                    for command in verify_commands(recipe)
+                )
+                if said
             )
         except Exception as error:  # noqa: BLE001 - every failure puts the old back
             swapped = getattr(error, "swapped", swapped)
@@ -1373,8 +1543,6 @@ class ModuleEngine(ReconcileWorker):
 
     def _keep_version(self, name: str, recipe: dict) -> None:
         """Keep the version a recipe names as one module's installed one, with its digests."""
-        if not _is_plain(name):
-            return
         held = {
             "version": str(params_of(recipe).get("version", "") or ""),
             "digests": {
@@ -1384,6 +1552,12 @@ class ModuleEngine(ReconcileWorker):
                 for artifact in received_artifacts(recipe)
             },
         }
+        self._write_version(name, held)
+
+    def _write_version(self, name: str, held: dict) -> None:
+        """Write one module's kept version, ``{version, digests}``, root-only and whole."""
+        if not _is_plain(name):
+            return
         try:
             os.makedirs(self._versions_dir, mode=0o700, exist_ok=True)
             handle, temporary = tempfile.mkstemp(
@@ -1518,7 +1692,7 @@ class ModuleEngine(ReconcileWorker):
         Samba with the person, so the uninstalled mark stands from here until
         the module's next install's ``verify``.
         """
-        recipe = _recipe_of(wanted)
+        recipe = whole_recipe(_recipe_of(wanted))
         removal = params_of(recipe).get("uninstall")
         removal = dict(removal) if isinstance(removal, dict) else {}
         runner = self._runner_for(name, recipe)
@@ -1528,7 +1702,7 @@ class ModuleEngine(ReconcileWorker):
                 "params": {"runner": str(recipe.get("runner", "") or "")},
             }
         try:
-            is_leftover = not self._is_present(runner, recipe)
+            is_leftover = not self._is_present(runner, recipe, is_any=True)
         except Exception:  # noqa: BLE001 - an unreadable module is not installed
             is_leftover = True
         is_software_kept = (
@@ -1550,7 +1724,7 @@ class ModuleEngine(ReconcileWorker):
         self.clear_configured(name)
         if is_software_kept:
             self._keep_uninstalled_mark(name)
-        if self._is_present(runner, recipe):
+        if self._is_present(runner, recipe, is_any=True):
             return {"code": "uninstall_unconfirmed", "params": {}}
         self._forget_version(name)
         self._forget_recipe(name)
@@ -1597,6 +1771,10 @@ class ModuleEngine(ReconcileWorker):
             with contextlib.suppress(Exception):
                 runner.stop()
             runner.remove_configuration()
+        for desktop in desktops_of(recipe).values():
+            desktop_entry.remove_shortcut(
+                self._platform, name, runner.module_dir, desktop
+            )
         runner.uninstall(recipe)
         for step in removal.get("post_uninstall") or []:
             self._collect(str(step))
@@ -1902,7 +2080,12 @@ class ModuleEngine(ReconcileWorker):
             self._log(f"{name}: could not keep its failure: {error}")
 
     def _is_present(
-        self, runner, recipe: dict, *, is_after_install: bool = False
+        self,
+        runner,
+        recipe: dict,
+        *,
+        is_after_install: bool = False,
+        is_any: bool = False,
     ) -> bool:
         """Whether the software is there, by the method's one presence check.
 
@@ -1913,7 +2096,9 @@ class ModuleEngine(ReconcileWorker):
         Containers' Podman, as its runner reads it. A ``builtin`` recipe, and
         a module the state does not name, which comes with no recipe, are
         judged by the runner's own check. Right after an install the
-        ``verify`` has the install's time, and a failure is logged.
+        ``verify`` has the install's time, and a failure is logged. A recipe
+        of several components is there while the ``verify`` of every
+        component it installs passes, and with ``is_any`` while one does.
         """
         method = str(recipe.get("method", "") or "")
         if method == AGENT_METHOD_AGENT:
@@ -1921,12 +2106,18 @@ class ModuleEngine(ReconcileWorker):
         if self._has_uninstalled_mark(runner.name):
             return False
         if method in VERIFIED_METHODS:
-            command = str(params_of(recipe).get("verify", "") or "")
+            environment = runner.verify_environment()
             if is_after_install:
-                return self._verify_installed(
-                    runner.name, command, runner.verify_environment()
+                passes = [
+                    self._verify_installed(runner.name, command, environment)
+                    for command in verify_commands(recipe)
+                ]
+            else:
+                passes = (
+                    self._verify_passes(command, environment)
+                    for command in verify_commands(recipe)
                 )
-            return self._verify_passes(command, runner.verify_environment())
+            return any(passes) if is_any else all(passes)
         return bool(runner.verify(recipe))
 
     def _verify_passes(self, command: str, environment: "dict | None" = None) -> bool:

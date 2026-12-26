@@ -47,6 +47,12 @@ from neutrino_agent.modules.shared.package import (
     program_stamp,
     verify_detail,
     verify_passes,
+    all_artifacts,
+    component_verify,
+    components_of,
+    desktops_of,
+    verify_commands,
+    whole_recipe,
 )
 from neutrino_agent.platforms.base import AgentPlatform
 
@@ -576,3 +582,56 @@ def test_a_failed_verify_is_named_by_its_own_output():
     assert verify_detail("echo broken >&2; exit 3") == "exit 3: broken"
     assert verify_detail("exit 4") == "exit 4"
     assert verify_detail("") == "no verify command"
+
+
+# --- a recipe of several components ---
+
+
+COMPONENT_RECIPE = {
+    "runner": "vscode",
+    "method": "hub",
+    "params": {
+        "version": "1.0",
+        "artifacts": [
+            {"name": "cli", "kind": "tar_gz", "component": "web"},
+            {"name": "app", "kind": "tar_gz", "component": "desktop"},
+        ],
+        "verify": {"web": "cli --version", "desktop": "app --version"},
+    },
+    "components": ["desktop"],
+    "desktops": {"desktop": {"name": "VS Code", "program": "app/code"}},
+}
+
+
+def test_a_recipe_of_several_components_installs_the_chosen_ones_alone():
+    assert [artifact["name"] for artifact in artifacts_of(COMPONENT_RECIPE)] == ["app"]
+    assert [artifact["name"] for artifact in all_artifacts(COMPONENT_RECIPE)] == [
+        "cli",
+        "app",
+    ]
+    assert components_of(COMPONENT_RECIPE) == ["desktop"]
+    assert components_of({"params": {}}) is None
+
+
+def test_a_recipe_s_verify_is_one_command_or_one_per_chosen_component():
+    assert verify_commands(COMPONENT_RECIPE) == ["app --version"]
+    assert verify_commands(whole_recipe(COMPONENT_RECIPE)) == [
+        "cli --version",
+        "app --version",
+    ]
+    assert verify_commands({"params": {"verify": "code --version"}}) == [
+        "code --version"
+    ]
+    assert verify_commands({"params": {}}) == [""]
+    assert verify_commands(dict(COMPONENT_RECIPE, components=[])) == [""]
+    assert component_verify(COMPONENT_RECIPE, "web") == "cli --version"
+    assert component_verify(COMPONENT_RECIPE, "tray") == ""
+
+
+def test_a_whole_recipe_names_every_component_and_keeps_its_shortcuts():
+    whole = whole_recipe(COMPONENT_RECIPE)
+
+    assert "components" not in whole
+    assert "components" in COMPONENT_RECIPE
+    assert desktops_of(whole) == {"desktop": {"name": "VS Code", "program": "app/code"}}
+    assert desktops_of({"params": {}}) == {}

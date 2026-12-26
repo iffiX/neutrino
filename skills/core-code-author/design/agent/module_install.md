@@ -20,6 +20,8 @@ is the module's identity, the same on every platform:
 | `description` | one line on what the module does |
 | `publisher` | who publishes the software, such as `coder/code-server` or `Microsoft` |
 | `is_data_forward_only` | true when the software migrates its data forward and never back, as Gitea does: the module then installs no version older than the newest it has run on the machine; absent is false, and every listed version installs, older ones too ("Module versions") |
+| `is_obsolete` | true for a module no longer supported: a copy installed runs and uninstalls, and nothing installs it anew ("A module no longer supported"); absent is false |
+| `components` | the parts of a module a machine installs one by one, by id, each `{title, capabilities, desktop}`; absent for a module of one component, which installs whole as before ("Components") |
 | `uninstall_data` | `{is_deleted, text}`: what an uninstall does to the module's data, the line the uninstall dialog shows ([../ui_behavior.md](../ui_behavior.md), "The machine page"); `is_deleted` is true when the data goes with the module, and `text` is the line in each language of the panel, keyed `en` and `zh-CN` |
 | `memory_mib` | optional, and only on a module whose entries name the `container` method: the memory in MiB its containers run in without swapping from their first start, a whole number above 0; on Windows and macOS the hub sums it over the container modules of a machine against the Podman machine's memory ([modules/containers.md](modules/containers.md), "Memory for the container modules") |
 | `web_share` | `{guest_login}`, present for every module with a page and absent for a module without one: `guest_login` is how an App share's visitor is signed in, `app` for the app's own login page, `guest_account` for one account of the app per share, which the forwarder signs every visitor of that share in as, and `run_account` for the account the app runs as, which the visitor is signed in as, the way the owner's clients are ([module_template.md](module_template.md), "The run") |
@@ -71,7 +73,7 @@ the client's own pin.
 | `agent` | `{}` | the agent's own package | the agent's install | Terminal, Remote desktop, the SSH server |
 | `builtin` | `{}` | the system itself | nothing; the runner checks that the software is there | the file share on Windows and macOS |
 | `system` | `{version: "system", packages, pre_install, verify, uninstall: {packages, post_uninstall}}` | the system's package repositories | the system's package manager, run by the agent | the file share and Containers on Linux |
-| `hub` | `{version, releases, artifacts, packages, verify, uninstall: {post_uninstall, is_data_kept}}` | the publisher's release, fetched into the hub's cache | the agent, from the `package` stream | Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, SiYuan, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi, Antigravity CLI, Containers on Windows and macOS |
+| `hub` | `{version, releases, artifacts, packages, verify, uninstall: {post_uninstall, is_data_kept}}`, `verify` one command per component in a module of several components ("Components") | the publisher's release, fetched into the hub's cache | the agent, from the `package` stream | Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, SiYuan, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi, Antigravity CLI, Containers on Windows and macOS |
 | `container` | `{version, releases, artifacts, source_sets}`, `releases` and `source_sets` optional | the registries each image's `sources` name | the Containers module's Podman | Hermes WebUI ([modules/hermes_webui.md](modules/hermes_webui.md)), Ayakaleaf ([modules/ayakaleaf.md](modules/ayakaleaf.md)), AstrBot ([modules/astrbot.md](modules/astrbot.md)) |
 
 `pre_install` is optional, for a system that needs a step before its package
@@ -519,6 +521,62 @@ and no folder but one of Neutrino's own.
 | --- | --- |
 | An uninstall removes only directories whose name shows they are Neutrino's: the module's directory under the state root, `agent/<module>/`, the folders of its data directory `agent/<module>_data/` its page names, ComfyUI's `venv/`, `uv_cache/`, `tmp/` and `pycache/` ([modules/comfyui.md](modules/comfyui.md), "Uninstall"), and the module's folder in an account's own Neutrino tree, `~/.local/share/neutrino/agent/<module>/` on Linux, `~/Library/Application Support/Neutrino/agent/<module>/` on macOS and `%LOCALAPPDATA%\Neutrino\agent\<module>\` on Windows ([module_template.md](module_template.md), "Disk layout"). A shared directory, `~/.local/bin`, `~/.local`, `~/.config`, an account's home or `/usr/local/bin`, is never removed, whoever made it, and only the module's own files in it go, such as a unit file, a launcher or a line. On Linux, writing a command line program's env file makes `~/.local/share` and `~/.local` for an account that had neither, and both stay after an uninstall, as every shared directory does; on macOS the env file sits in `~/Library/Application Support/Neutrino/agent/` and makes no `~/.local`. | A shared directory may hold the person's files, and one the module made may have been taken into use since. |
 | A command line program's uninstall, and Kimi Code's, removes, for each account it enabled, its line from each startup file, and once no command line program names the account `env.sh`, `env.fish` and the Neutrino folders that hold nothing else; on Windows it removes the account's entry in the user `PATH` ([../agent.md](../agent.md), "The account's startup files"). | Each startup file is byte for byte what it was, and the person's copy stays as it is. |
+
+## Components
+
+A component is a part of a module a machine installs or removes alone, such
+as VS Code's page and its desktop program. A module of several components
+names them in its manifest's top-level `components`, and a machine's choice
+of them is one more field beside `want`, `version` and `is_auto_update`; the
+module keeps its four states, its one version and its one `want`.
+
+```json
+"components": {
+  "web": {"title": {"en": "Web service", "zh-CN": "网页服务"}, "capabilities": ["network_app"]},
+  "desktop": {
+    "title": {"en": "Desktop app", "zh-CN": "桌面版"},
+    "capabilities": ["desktop"],
+    "desktop": {
+      "name": "VS Code",
+      "programs": {"linux": "desktop/code", "windows": "desktop/Code.exe", "darwin": "desktop/Visual Studio Code.app"},
+      "icon": "desktop/resources/app/resources/linux/code.png",
+      "environment": {}
+    }
+  }
+}
+```
+
+| Key | Holds |
+| --- | --- |
+| `title` | the component's name in each language of the panel, English and Simplified Chinese required, the word its checkbox shows |
+| `capabilities` | what the component gives, `cli`, `network_app` or `desktop`, each at most once; the module's capability chip joins its components' ([module_template.md](module_template.md), "Capabilities") |
+| `desktop` | the shortcut of a component with a desktop program, present exactly when `capabilities` names `desktop`: `name`, the shortcut's name; `programs`, per system `linux`, `windows` or `darwin`, the program's path under the module's directory with `/` between its parts; `icon`, optional, the Linux icon's path there; `environment`, optional, the variables a Linux shortcut starts the program with ([module_template.md](module_template.md), "Shortcuts") |
+
+| Rule | Reason |
+| --- | --- |
+| Every platform entry of a module with `components` is a `hub` entry. Its `verify` is one command per component the entry installs, keyed by the component's id, and each artifact names its `component`. A component is installed on a platform where its entry's `verify` names it, and each `verify` names at least one artifact. | The entry's other keys stay as they are, so the cache, the feeds and the switch read a module of several components as any `hub` module. A component that one system lacks, such as a page with no Windows server, is left out of that entry. |
+| A module with no `components` names no `component` on an artifact and one `verify` command. | Every existing module keeps the path it has. |
+| In a module of more than one component, each artifact of a file kind other than `binary` names its `directory`. | The removal of one component removes its directories, and the files of an archive unpacked into the module's directory itself have no name to remove them by. |
+| A module names a `desktop` in one component at most. | One shortcut stands per module on each system, `neutrino-<module>.desktop` on Linux. |
+| A component with a `desktop` is supported on a machine whose report says `has_desktop` true in its platform, and on no other: the machine page shows its checkbox greyed and no install takes it. A machine on which no component is supported cannot run the module, as one with no entry, and a press is refused `no_platform_build {module}`. | A program with a window needs a desktop to open on, and a server with none installs the page alone ("No desktop" in [module_template.md](module_template.md), "Shortcuts"). |
+| `config/devices/<id>/modules.json` keeps the machine's chosen ids as `components` beside `version`. Absent, the machine installs every component it supports. `POST /api/agent/module/component/set` writes it, in the manifest's order, and pushes the state ([../protocol.md](../protocol.md), "`/api/agent/module`"); an empty choice is refused `components_empty`. | The first install takes every component the machine can run, and a later press changes one choice the way **Install another version…** changes another. |
+| The recipe the state carries names `components`, the chosen ids the machine supports, and `desktops`, the shortcut of each component whose `desktop` names a program for the machine's system. The agent installs the artifacts of the chosen components alone. | The agent reads which files to install and to remove from the recipe alone, as it reads everything else of a module. |
+| The module is there while every chosen component's `verify` passes, and an absent `want` uninstalls it while one component's does. | A component checked and not installed yet is an install the next task owes, and a half-removed module still holds software to remove. |
+| A component checked is installed by an install task of its own artifacts and its shortcut: an artifact whose kept digest is the recipe's and whose component's `verify` passes is not received again. | A component added beside a running one leaves the running one's files untouched. |
+| A component unchecked, one an artifact of which the kept version names and the recipe's `components` does not, is removed by a `remove_component {component}` step before any other step of the task: its shortcut, then its files as the runner's `remove_component` takes them off, an `msi` or `pkg` by its installer's uninstall, and the kept version loses its artifacts with its version unchanged. | The removal touches nothing of the other components, and a version switch planned in the same task still finds the version installed. |
+| An uninstall removes every component the recipe names and every shortcut, whichever the machine chose. | A component left over from an earlier choice goes with the module. |
+
+## A module no longer supported
+
+A module whose manifest says `is_obsolete` is one Neutrino no longer
+supports: code-server from 0.7.8 on, replaced by VSCodium
+([modules/code_server.md](modules/code_server.md)).
+
+| Rule | Reason |
+| --- | --- |
+| A copy installed before keeps running, starting, stopping and uninstalling as before, and its runner stays in the agent. Nothing uninstalls it by itself. | The person decides when to move to the module that replaces it. |
+| The hub refuses `module_obsolete {module}` to **Install**, to **Start** on a machine that does not report the module installed, to `version/set`, to `version/auto_update/set`, to `component/set`, and to an account the module does not enable yet. The automatic update writes no version of it. Its version reads locked. | No machine gets the module anew, and no copy moves to a version Neutrino has not run. |
+| The module row carries `is_obsolete`. The catalog's card shows a yellow Obsolete (不再支持) tag at its bottom right; the machine page's module list shows a yellow warning sign left of the state dot, and the module's chips show a yellow Obsolete chip left of the state ([../ui_behavior.md](../ui_behavior.md), "The machine page"). | A person sees at every place the module shows that it will not be updated. |
 
 ## Module versions
 

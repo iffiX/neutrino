@@ -13,6 +13,8 @@ naming the module and the source, once until it reads again; and a module
 with no forwarder has no forwarder port.
 """
 
+import os
+
 import neutrino_agent.modules.shared.base as base_module
 from neutrino_agent.exceptions import ModuleApplyError
 from neutrino_agent.modules.shared.base import ModuleRunner
@@ -226,3 +228,67 @@ def test_a_source_that_cannot_be_read_is_warned_of_once():
 
 def test_a_module_with_no_forwarder_has_no_forwarder_port():
     assert picky_runner([]).forwarder_ports() == ()
+
+
+class ComponentPlatform(AgentPlatform):
+    os_name = "linux"
+
+    def __init__(self, root):
+        self.root = root
+
+    def agent_var_dir(self):
+        return self.root
+
+
+class PackageRunner(ModuleRunner):
+    """A module whose desktop component is an msi beside an archive and a program."""
+
+    runner = "editor"
+    name = "editor"
+
+    def __init__(self, root):
+        super().__init__(platform=ComponentPlatform(root), log=lambda line: None)
+        self.uninstalled: list = []
+
+    def uninstall_package(self, recipe, artifact):
+        self.uninstalled.append(artifact["name"])
+
+    def binary_path(self, recipe, artifact):
+        return f"{self.module_dir}/editor-ui"
+
+
+def test_a_component_s_removal_takes_its_files_and_leaves_the_others(tmp_path):
+    runner = PackageRunner(str(tmp_path))
+    for directory in ("web", "desktop", "installer"):
+        (tmp_path / "editor" / directory).mkdir(parents=True)
+    (tmp_path / "editor" / "editor-ui").write_bytes(b"\x7fELF")
+    recipe = {
+        "params": {
+            "artifacts": [
+                {
+                    "name": "web",
+                    "kind": "tar_gz",
+                    "directory": "web",
+                    "component": "web",
+                },
+                {
+                    "name": "app",
+                    "kind": "zip",
+                    "directory": "desktop",
+                    "component": "desktop",
+                },
+                {
+                    "name": "setup",
+                    "kind": "msi",
+                    "directory": "installer",
+                    "component": "desktop",
+                },
+                {"name": "ui", "kind": "binary", "component": "desktop"},
+            ]
+        }
+    }
+
+    runner.remove_component(recipe, "desktop")
+
+    assert runner.uninstalled == ["setup"]
+    assert sorted(os.listdir(tmp_path / "editor")) == ["web"]

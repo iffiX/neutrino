@@ -37,6 +37,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_VSCODE_TERMS_URL,
 )
 from neutrino_hub.modules.devices.desired_state import smb_user
+from neutrino_hub.modules.devices.manifests import is_obsolete, load_module_manifests
 from neutrino_hub.modules.devices.folder_shares import folder_shares
 from neutrino_hub.modules.devices.module_table import (
     DeviceModuleRow,
@@ -55,6 +56,7 @@ from neutrino_hub.web.models import (
 from neutrino_hub.web.panel_runtime import PanelRuntime
 from neutrino_hub.web.routers.agent.module import (
     CODE_AGENT_OFFLINE,
+    CODE_MODULE_OBSOLETE,
     DeviceModuleContext,
     account_home,
     device_context,
@@ -189,8 +191,10 @@ def replace_accounts(
             share account a folder share's name takes, ``share_path_missing
             {name, path}`` or ``share_path_link {name, path}`` for a newly
             checked file share account whose folder the machine reads as no
-            real folder; 400 with the agent's code when it refuses the
-            configuration; 500 ``config_unwritable``.
+            real folder; 409 ``module_obsolete {module}`` for an account
+            newly enabled in a module no longer supported; 400 with the
+            agent's code when it refuses the configuration; 500
+            ``config_unwritable``.
         VaultLockedError: When a secret has to be sealed and the vault is
             locked.
     """
@@ -210,6 +214,12 @@ def replace_accounts(
                 status.HTTP_400_BAD_REQUEST, CODE_ACCOUNT_DUPLICATE, account=account
             )
         chosen.append(account)
+    if is_obsolete(load_module_manifests().get(row.name)):
+        enabled = runtime.desired_states.enabled_accounts(context.key, row.name)
+        if any(account not in enabled for account in chosen):
+            raise _refusal(
+                status.HTTP_409_CONFLICT, CODE_MODULE_OBSOLETE, module=row.name
+            )
     default = accounts.default_account(context.key)
     if default and default not in chosen:
         raise _refusal(
