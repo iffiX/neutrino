@@ -787,5 +787,12 @@
   "ui.comfyui.models_dir": "模型資料夾",
   "ui.comfyui.settings_apply": "套用設定",
   "ui.comfyui.settings_apply_hint": "變更「執行於」會安裝對應的 PyTorch 並重新啟動 ComfyUI。閒置時間立即生效。",
-  "ui.comfyui.torch_build_warning": "下載新的 PyTorch 期間 ComfyUI 會停止，需要下載數 GB。"
+  "ui.comfyui.torch_build_warning": "下載新的 PyTorch 期間 ComfyUI 會停止，需要下載數 GB。",
+  "ui.module_title.openidea": "OpenIDEA",
+  "ui.module_catalog.openidea": "瀏覽器裡的 OpenIDEA，每個帳戶一個，還有它的桌面版。",
+  "ui.openidea.apply": "套用 OpenIDEA",
+  "ui.openidea.apply_hint": "在這個系統上為每個勾選的帳戶啟動 OpenIDEA。",
+  "ui.modules.step.artifact.openidea.server": "安裝 OpenIDEA 伺服器端",
+  "ui.modules.step.artifact.openidea.frontend": "安裝 OpenIDEA 網頁",
+  "ui.modules.step.artifact.openidea.desktop": "安裝 OpenIDEA 桌面版"
 }

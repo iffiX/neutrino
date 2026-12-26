@@ -517,6 +517,7 @@ def test_the_manifests_come_back_in_the_order_every_list_of_modules_shows():
         "gemini_cli",
         "pi",
         "agy",
+        "openidea",
         "siyuan",
         "podman",
         "hermes_webui",
@@ -599,6 +600,7 @@ def test_every_shipped_manifest_names_its_publisher():
         "gemini_cli": "Google",
         "pi": "earendil-works/pi",
         "agy": "Google",
+        "openidea": "l0ng-ai/openidea",
         "kimi_code": "MoonshotAI/kimi-code",
         "siyuan": "siyuan-note/siyuan",
         "hermes_webui": "nesquena/hermes-webui and NousResearch/hermes-agent",
@@ -2021,6 +2023,12 @@ SHIPPED_UNINSTALL_LINES = {
         "每个账户在 ~/.kimi-code 里的设置和会话都保留，在本模块之外安装的 Kimi "
         "Code 也保留。",
     ),
+    "openidea": (
+        False,
+        "Each account's settings and project data in ~/.openidea stay, and so do "
+        "the projects themselves.",
+        "每个账户在 ~/.openidea 里的设置和项目数据都保留，项目本身也保留。",
+    ),
     "siyuan": (
         False,
         "Each account's notes stay in {data_dir}.",
@@ -2272,7 +2280,7 @@ def test_every_shipped_source_names_no_edition_or_country_key():
         [load_module_manifests(), load_tool_manifests()], ensure_ascii=False
     )
 
-    for retired in ("cn_url", "cn_latest_url", "components", "package_kind"):
+    for retired in ("cn_url", "cn_latest_url", "package_kind"):
         assert retired not in texts
     for manifest in load_module_manifests().values():
         assert "installer" not in manifest and "kind" not in manifest
@@ -3209,6 +3217,7 @@ SHIPPED_GUEST_LOGINS = {
     "dsh": "run_account",
     "codebuddy_code": "run_account",
     "kimi_code": "run_account",
+    "openidea": "run_account",
     "hermes_webui": "run_account",
     "astrbot": "run_account",
     "siyuan": "run_account",

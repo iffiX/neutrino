@@ -4,8 +4,10 @@ What these pin: a machine that follows the tested version, and one whose
 chosen version is older, is sent the newest run's listed recipe, or the
 tested recipe when the newest run is the tested version, while
 ``modules.json`` keeps the choice; a newest run the feeds do not list holds
-the module by ``is_taken_over`` in the entry alone; a module without the
-flag and a newest run older than the choice change nothing; and Containers'
+the module by ``is_taken_over`` in the entry alone, as a chosen version
+whose made file the hub has not made does, which also asks for its make; a
+module without the flag and a newest run older than the choice change
+nothing; and Containers'
 ``hub_containers`` names the newest run's images, or leaves a held module's
 containers out.
 """
@@ -34,6 +36,9 @@ class ListedReleases:
 
     def __init__(self, listed=("28.0.0", "1.27.2")):
         self.listed = set(listed)
+
+    def unmade(self, module, platform, version):
+        return []
 
     def recipe(self, module, platform, version):
         return recipe_of(module, version) if version in self.listed else None
@@ -111,6 +116,33 @@ def test_a_module_without_the_flag_and_a_newer_choice_change_nothing(store):
     assert "is_taken_over" not in modules["fwd"]
 
 
+class UnmadeReleases(ListedReleases):
+    """The feeds as read: 2.0.0 of each module is listed, its made file not made yet."""
+
+    def unmade(self, module, platform, version):
+        return ["front"] if version == "2.0.0" else []
+
+    def recipe(self, module, platform, version):
+        return None if version == "2.0.0" else super().recipe(module, platform, version)
+
+
+def test_a_chosen_version_not_made_yet_holds_the_module_and_asks_for_its_make(store):
+    store.set_version(DEVICE, "plain", "2.0.0")
+    asked = []
+
+    desired, _ = store.compose(
+        DEVICE,
+        PLATFORM,
+        releases=UnmadeReleases(),
+        on_unmade=lambda *args: asked.append(args),
+    )
+
+    assert desired["modules"]["plain"]["is_taken_over"] is True
+    assert "is_taken_over" not in desired["modules"]["fwd"]
+    assert asked == [("plain", "2.0.0", ["front"])]
+    assert "is_taken_over" not in store.modules(DEVICE)["plain"]
+
+
 @pytest.fixture
 def flagged_demo(demo_container_module, monkeypatch, tmp_path):
     (demo_container_module / "demo.json").write_text(
@@ -125,6 +157,9 @@ def flagged_demo(demo_container_module, monkeypatch, tmp_path):
 
 class DemoReleases:
     """Version 2.0.0 of demo names its own digest for ``web``."""
+
+    def unmade(self, module, platform, version):
+        return []
 
     def recipe(self, module, platform, version):
         if version != "2.0.0":

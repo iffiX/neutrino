@@ -448,5 +448,6 @@
   "code.ollama_pull_unknown": "No pull of {name} is waiting or running.",
   "code.ollama_pull_failed": "Ollama could not pull {name}: {detail}",
   "code.entry_unknown": "This app's page is no longer published.",
-  "code.forward_port_unavailable": "Every port from {minimum} to {maximum} is in use; try again later."
+  "code.forward_port_unavailable": "Every port from {minimum} to {maximum} is in use; try again later.",
+  "code.openidea_port_taken": "Port {port} on the machine is taken, so OpenIDEA of {account} has nowhere to listen."
 }

@@ -448,5 +448,6 @@
   "code.ollama_pull_unknown": "待機中または実行中の{name}の取得はありません。",
   "code.ollama_pull_failed": "Ollamaが{name}を取得できませんでした：{detail}",
   "code.entry_unknown": "このアプリのWebページはもう公開されていません。",
-  "code.forward_port_unavailable": "{minimum}～{maximum}のポートはすべて使用中です。しばらくしてからもう一度お試しください。"
+  "code.forward_port_unavailable": "{minimum}～{maximum}のポートはすべて使用中です。しばらくしてからもう一度お試しください。",
+  "code.openidea_port_taken": "このマシンのポート{port}は使用中のため、{account}のOpenIDEAが待ち受けできません。"
 }

@@ -36,6 +36,7 @@ from neutrino_hub.web import channel_state
 from neutrino_hub.web import panel_runtime as runtime_module
 from neutrino_hub.web.constants import WEB_EVENT_DEVICES, WEB_EVENT_SERVICES
 from neutrino_hub.utils.json_file import CONFIG_WRITE_LOCK
+from neutrino_hub.web.module_making import ModuleMaking
 from neutrino_hub.web.panel_runtime import PanelRuntime
 from tests.conftest import unlock_vault
 
@@ -70,6 +71,7 @@ def test_an_agent_coming_or_going_pushes_every_client_its_state(monkeypatch):
 
     monkeypatch.setattr(runtime_module.channel_state, "push_states", push_states)
     panel = object.__new__(PanelRuntime)
+    panel.module_making = ModuleMaking(runtime=panel)
     panel.events = RecordingEvents()
     panel.published_services = CountingServices()
 
@@ -91,6 +93,7 @@ def test_a_moved_list_pushes_every_client_on_a_thread_of_its_own(monkeypatch):
 
     monkeypatch.setattr(runtime_module.channel_state, "push_states", push_states)
     panel = object.__new__(PanelRuntime)
+    panel.module_making = ModuleMaking(runtime=panel)
     panel.events = RecordingEvents()
 
     panel._services_changed()
@@ -122,6 +125,7 @@ def following(monkeypatch, found: dict, recorded: "dict | None") -> tuple:
     monkeypatch.setattr(runtime_module, "read_proxy_routing", lambda: {})
     passes = CountingConverge()
     panel = object.__new__(PanelRuntime)
+    panel.module_making = ModuleMaking(runtime=panel)
     panel.converge_network_blocking = passes
     return panel, passes
 
@@ -229,6 +233,7 @@ def following_resolvers(monkeypatch, routing: dict, found: list) -> tuple:
     monkeypatch.setattr(runtime_module, "read_network_resolvers", lambda network: found)
     passes = CountingConverge()
     panel = object.__new__(PanelRuntime)
+    panel.module_making = ModuleMaking(runtime=panel)
     panel.converge_network_blocking = passes
     panel.proxy = FakeProxy(routing)
     return panel, passes
@@ -318,6 +323,7 @@ def test_the_hubs_own_device_is_handed_loopback_first(monkeypatch):
     """A state whose addresses lack loopback would take it from the hub's own
     agent; its state names loopback first, every other device's does not."""
     panel = object.__new__(PanelRuntime)
+    panel.module_making = ModuleMaking(runtime=panel)
     devices = OwnMachineDevices()
     monkeypatch.setattr(runtime_module, "DeviceRegistry", lambda: devices)
     monkeypatch.setattr(runtime_module, "machine_id", lambda: "hub-machine")
@@ -359,6 +365,7 @@ class NoRetryMarks:
 def test_the_hubs_own_device_is_composed_as_the_hub_machine(monkeypatch):
     """Its AI tools reach the gateway itself, every other device's its agent's forward."""
     panel = object.__new__(PanelRuntime)
+    panel.module_making = ModuleMaking(runtime=panel)
     panel.desired_states = ComposingStates()
     panel.device_platform = {}
     panel.device_modules = {}
@@ -385,6 +392,7 @@ def test_the_hubs_own_device_is_composed_as_the_hub_machine(monkeypatch):
 def test_each_device_s_state_is_composed_with_its_reported_newest_runs(monkeypatch):
     """A failed upgrade's note counts, and a running row's version counts."""
     panel = object.__new__(PanelRuntime)
+    panel.module_making = ModuleMaking(runtime=panel)
     panel.desired_states = ComposingStates()
     panel.device_platform = {}
     panel.device_modules = {}
@@ -450,6 +458,7 @@ def gateway_reader(monkeypatch, tmp_path, answers: list) -> PanelRuntime:
     monkeypatch.setattr(cliproxyapi_ops.CliproxyApiConfigApplier, "probe", probe)
     monkeypatch.setattr(cliproxyapi_ops, "CLIPROXYAPI_SERVED_MODELS_TTL_S", -1.0)
     panel = object.__new__(PanelRuntime)
+    panel.module_making = ModuleMaking(runtime=panel)
     panel.desired_states = store
     panel.served_models = cliproxyapi_ops.CliproxyApiServedModelCache()
     panel.device_platform = {"other": LINUX}
@@ -479,6 +488,7 @@ def test_a_state_composed_during_a_press_carries_the_want_with_its_mark(
     store = DesiredStateStore()
     store.set_want("other", "fakedesk", "running")
     panel = object.__new__(PanelRuntime)
+    panel.module_making = ModuleMaking(runtime=panel)
     panel.desired_states = store
     panel.device_platform = {"other": LINUX}
     panel.device_modules = {}
@@ -656,6 +666,7 @@ def test_a_clients_hello_asks_no_engine_and_is_settled_within_a_second(
         runtime_module, "rendered_overlay_devices", lambda: {"netbird": ["NetBird"]}
     )
     panel = object.__new__(PanelRuntime)
+    panel.module_making = ModuleMaking(runtime=panel)
     panel.client_scope = {}
     panel.client_sessions = ChannelSessionRegistry(CHANNEL_ROLE_CLIENT)
     session = ChannelSession(
@@ -700,6 +711,7 @@ def test_on_linux_an_engine_the_converge_did_not_record_rides_its_own_device(
     )
     monkeypatch.setattr(runtime_module, "rendered_overlay_devices", lambda: {})
     panel = object.__new__(PanelRuntime)
+    panel.module_making = ModuleMaking(runtime=panel)
 
     assert panel.overlay_networks()["netbird"] == ["100.64.0.5/16"]
     assert panel.interface_networks() == ["192.168.1.5/24"]
@@ -723,6 +735,7 @@ def test_a_changed_length_hands_the_states_on_once_and_tells_the_ai_page(
     monkeypatch,
 ):
     panel = object.__new__(PanelRuntime)
+    panel.module_making = ModuleMaking(runtime=panel)
     panel._context_lengths = None
     panel._context_lock = threading.Lock()
     computed = [{"m": {"context_length": 16384}}] * 2 + [
@@ -748,6 +761,7 @@ def test_a_gateway_change_offers_each_machine_its_state_and_composes_the_list_ag
     monkeypatch,
 ):
     panel = object.__new__(PanelRuntime)
+    panel.module_making = ModuleMaking(runtime=panel)
     sessions = [
         type("Session", (), {"offered_hash": "h0"})(),
         type("Session", (), {"offered_hash": "h1"})(),
@@ -774,6 +788,7 @@ def test_a_gateway_change_offers_each_machine_its_state_and_composes_the_list_ag
 
 def test_a_write_of_a_file_the_lengths_come_from_computes_them_again(monkeypatch):
     panel = object.__new__(PanelRuntime)
+    panel.module_making = ModuleMaking(runtime=panel)
     panel.events = type("Events", (), {"publish": lambda self, *args: None})()
     noted = threading.Event()
     monkeypatch.setattr(panel, "note_context_lengths", noted.set, raising=False)
@@ -820,6 +835,7 @@ def test_the_lengths_come_from_the_stored_files_an_offline_machine_among_them(
     catalog = tmp_path / "state" / "cliproxyapi" / "model_catalog.json"
     catalog.write_text(json.dumps({"channels": {}, "accounts": []}))
     panel = object.__new__(PanelRuntime)
+    panel.module_making = ModuleMaking(runtime=panel)
     panel.desired_states = store
     monkeypatch.setattr(
         panel, "device_names", lambda: {"one": "One", "two": "Two"}, raising=False

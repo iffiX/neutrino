@@ -787,5 +787,12 @@
   "ui.comfyui.models_dir": "Папка моделей",
   "ui.comfyui.settings_apply": "Применить настройки",
   "ui.comfyui.settings_apply_hint": "Новое значение «Выполняется на» устанавливает соответствующий PyTorch и перезапускает ComfyUI. Время простоя действует сразу.",
-  "ui.comfyui.torch_build_warning": "Пока скачивается новый PyTorch (несколько GB), ComfyUI будет остановлен."
+  "ui.comfyui.torch_build_warning": "Пока скачивается новый PyTorch (несколько GB), ComfyUI будет остановлен.",
+  "ui.module_title.openidea": "OpenIDEA",
+  "ui.module_catalog.openidea": "OpenIDEA в браузере, по одному на учётную запись, и его настольное приложение.",
+  "ui.openidea.apply": "Применить OpenIDEA",
+  "ui.openidea.apply_hint": "Запускает OpenIDEA для каждой отмеченной учётной записи на этой машине.",
+  "ui.modules.step.artifact.openidea.server": "Установка сервера OpenIDEA",
+  "ui.modules.step.artifact.openidea.frontend": "Установка веб-страницы OpenIDEA",
+  "ui.modules.step.artifact.openidea.desktop": "Установка OpenIDEA для рабочего стола"
 }

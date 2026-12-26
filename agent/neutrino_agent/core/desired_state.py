@@ -128,6 +128,7 @@ APPLY_ORDER = (
     "gemini_cli",
     "pi",
     "agy",
+    "openidea",
     "siyuan",
     "remote_desktop",
 )

@@ -55,6 +55,7 @@ CATALOG_MODULES = [
     ("comfyui", "ai_image_video"),
     ("vscode", "ai_editor"),
     ("code_server", "ai_editor"),
+    ("openidea", "ai_editor"),
     ("ayakaleaf", "ai_paper"),
     ("siyuan", "ai_notes"),
     ("gitea", "code_hosting"),

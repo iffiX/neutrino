@@ -787,5 +787,12 @@
   "ui.comfyui.models_dir": "モデルフォルダ",
   "ui.comfyui.settings_apply": "設定を適用",
   "ui.comfyui.settings_apply_hint": "「実行環境」を変えると、対応するPyTorchをインストールしてComfyUIを再起動します。アイドル時間はすぐに有効になります。",
-  "ui.comfyui.torch_build_warning": "新しいPyTorchのダウンロード中はComfyUIが停止します。ダウンロードは数GBです。"
+  "ui.comfyui.torch_build_warning": "新しいPyTorchのダウンロード中はComfyUIが停止します。ダウンロードは数GBです。",
+  "ui.module_title.openidea": "OpenIDEA",
+  "ui.module_catalog.openidea": "ブラウザで使うOpenIDEAです。アカウントごとに1つで、デスクトップ版もあります。",
+  "ui.openidea.apply": "OpenIDEAを適用",
+  "ui.openidea.apply_hint": "このマシンで、チェックした各アカウントのOpenIDEAを起動します。",
+  "ui.modules.step.artifact.openidea.server": "OpenIDEAサーバーをインストール",
+  "ui.modules.step.artifact.openidea.frontend": "OpenIDEAのWebページをインストール",
+  "ui.modules.step.artifact.openidea.desktop": "OpenIDEAデスクトップ版をインストール"
 }

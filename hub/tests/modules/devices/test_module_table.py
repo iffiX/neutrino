@@ -3,9 +3,9 @@
 What these pin: the rows come in the order the machine page lists them,
 every row's kind is one of the six and its kind chip the one
 module_install.md names for the module; the account-layer rows are the
-twenty-one the shared router, the accounts form and the state composition
+twenty-two the shared router, the accounts form and the state composition
 are driven by, each with the fields it seals; the programs run as an
-account are eight of them and the command line programs ten, sealing
+account are nine of them and the command line programs ten, sealing
 nothing; the modules with a launcher are the command line programs,
 CodeBuddy Code and Kimi Code; a row's file and panel are named after the
 module unless the table says otherwise; the modules that use the AI
@@ -73,6 +73,7 @@ def test_the_rows_come_in_the_order_every_list_of_modules_shows():
         "gemini_cli",
         "pi",
         "agy",
+        "openidea",
         "siyuan",
         "podman",
         "hermes_webui",
@@ -114,6 +115,7 @@ def test_every_row_is_one_of_the_six_kinds():
         "gemini_cli": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
         "pi": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
         "agy": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        "openidea": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
         "siyuan": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
         "podman": DEVICE_MODULE_KIND_SYSTEM_PACKAGE,
         "hermes_webui": DEVICE_MODULE_KIND_CONTAINER,
@@ -148,6 +150,7 @@ def test_every_row_names_the_kind_chip_of_its_module():
         "gemini_cli": DEVICE_KIND_PROGRAM,
         "pi": DEVICE_KIND_PROGRAM,
         "agy": DEVICE_KIND_PROGRAM,
+        "openidea": DEVICE_KIND_ACCOUNT_SERVICE,
         "siyuan": DEVICE_KIND_ACCOUNT_SERVICE,
         "podman": DEVICE_KIND_SYSTEM_SERVICE,
         "hermes_webui": DEVICE_KIND_SYSTEM_SERVICE,
@@ -156,7 +159,7 @@ def test_every_row_names_the_kind_chip_of_its_module():
     }
 
 
-def test_the_account_layer_is_twenty_one_rows_in_table_order():
+def test_the_account_layer_is_its_rows_in_table_order():
     assert account_layer_names() == (
         "terminal",
         "ssh_server",
@@ -178,6 +181,7 @@ def test_the_account_layer_is_twenty_one_rows_in_table_order():
         "gemini_cli",
         "pi",
         "agy",
+        "openidea",
         "siyuan",
     )
     assert command_line_program_names() == (
@@ -206,6 +210,7 @@ def test_the_account_layer_is_twenty_one_rows_in_table_order():
         "dsh",
         "codebuddy_code",
         "kimi_code",
+        "openidea",
         "siyuan",
     )
     assert [row.name for row in account_program_rows()] == list(account_program_names())
@@ -250,6 +255,7 @@ def test_each_account_layer_row_seals_its_own_fields():
         "gemini_cli": [],
         "pi": [],
         "agy": [],
+        "openidea": [("secret_sealed", "secret")],
         "siyuan": [
             ("secret_sealed", "secret"),
             ("access_code_sealed", "access_code"),
@@ -365,6 +371,7 @@ def test_each_program_run_as_an_account_names_its_token_its_login_and_its_forwar
         "dsh": ("secret_sealed", True),
         "codebuddy_code": ("secret_sealed", True),
         "kimi_code": ("secret_sealed", True),
+        "openidea": ("secret_sealed", True),
         "siyuan": ("secret_sealed", True),
     }
     assert {name: row.is_login_named for name, row in rows.items()} == {
@@ -375,6 +382,7 @@ def test_each_program_run_as_an_account_names_its_token_its_login_and_its_forwar
         "dsh": True,
         "codebuddy_code": True,
         "kimi_code": True,
+        "openidea": True,
         "siyuan": True,
     }
     assert {name: row.has_forwarder for name, row in rows.items()} == {
@@ -385,6 +393,7 @@ def test_each_program_run_as_an_account_names_its_token_its_login_and_its_forwar
         "dsh": True,
         "codebuddy_code": True,
         "kimi_code": True,
+        "openidea": True,
         "siyuan": True,
     }
     assert rows["vscode"].config_head == (("address", ""),)
@@ -429,6 +438,7 @@ def test_each_row_names_its_published_entry():
         "gemini_cli": ("", ""),
         "pi": ("", ""),
         "agy": ("", ""),
+        "openidea": ("openidea_module", "OpenIDEA ({account})"),
         "siyuan": ("siyuan_module", "SiYuan ({account})"),
         "podman": ("container", ""),
         "hermes_webui": ("hermes_webui_module", "Hermes WebUI"),
@@ -496,6 +506,7 @@ SERVES = {
     "gemini_cli": "several",
     "pi": "several",
     "agy": "several",
+    "openidea": "several",
     "siyuan": "several",
     "podman": "one",
     "hermes_webui": "one",

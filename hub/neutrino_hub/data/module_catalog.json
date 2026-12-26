@@ -36,6 +36,7 @@
     {"name": "comfyui", "category": "ai_image_video"},
     {"name": "vscode", "category": "ai_editor"},
     {"name": "code_server", "category": "ai_editor"},
+    {"name": "openidea", "category": "ai_editor"},
     {"name": "ayakaleaf", "category": "ai_paper"},
     {"name": "siyuan", "category": "ai_notes"},
     {"name": "gitea", "category": "code_hosting"},

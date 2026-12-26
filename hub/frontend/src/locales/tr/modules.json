@@ -787,5 +787,12 @@
   "ui.comfyui.models_dir": "Modeller klasörü",
   "ui.comfyui.settings_apply": "Ayarları uygula",
   "ui.comfyui.settings_apply_hint": "Çalıştığı donanım değişirse uygun PyTorch yüklenir ve ComfyUI yeniden başlar. Boşta bellekten çıkarma süresi hemen geçerli olur.",
-  "ui.comfyui.torch_build_warning": "Yeni PyTorch indirilirken ComfyUI durur; indirme birkaç GB'tır."
+  "ui.comfyui.torch_build_warning": "Yeni PyTorch indirilirken ComfyUI durur; indirme birkaç GB'tır.",
+  "ui.module_title.openidea": "OpenIDEA",
+  "ui.module_catalog.openidea": "Tarayıcıda OpenIDEA, her hesap için bir tane, ve masaüstü uygulaması.",
+  "ui.openidea.apply": "OpenIDEA'yı uygula",
+  "ui.openidea.apply_hint": "Bu makinede işaretlenen her hesap için OpenIDEA'yı başlatır.",
+  "ui.modules.step.artifact.openidea.server": "OpenIDEA sunucusunu yükle",
+  "ui.modules.step.artifact.openidea.frontend": "OpenIDEA web sayfasını yükle",
+  "ui.modules.step.artifact.openidea.desktop": "OpenIDEA masaüstünü yükle"
 }

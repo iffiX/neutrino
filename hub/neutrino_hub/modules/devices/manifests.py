@@ -198,7 +198,15 @@ LOCK_ARTIFACT_KEYS = {
 # A file the hub's cache makes: a tarball whose digest is the git tree of
 # what its recipe wrote, and ``from``, the upstream file of the same version
 # the recipe reads, ``{file, digest, sources}``.
-MADE_ARTIFACT_KEYS = {"name", "kind", "digest", "directory", "recipe", "from"}
+MADE_ARTIFACT_KEYS = {
+    "name",
+    "kind",
+    "digest",
+    "directory",
+    "recipe",
+    "from",
+    "component",
+}
 MADE_FROM_KEYS = {"file", "digest", "sources"}
 # What the recipe keeps of a hub artifact the agent takes from the package
 # stream: the bytes come down the stream, so no source is sent. A lock keeps
@@ -1631,7 +1639,13 @@ def _check_made(file_name: str, named: str, artifact: dict) -> None:
             ``tar_gz``, a recipe the hub does not hold, a digest that is no
             git tree, or a ``from`` whose file, digest or sources are wrong.
     """
-    _check_keys(file_name, named, artifact, MADE_ARTIFACT_KEYS, MADE_ARTIFACT_KEYS)
+    _check_keys(
+        file_name,
+        named,
+        artifact,
+        MADE_ARTIFACT_KEYS,
+        MADE_ARTIFACT_KEYS - {"component"},
+    )
     if artifact["kind"] != DEVICE_ARTIFACT_KIND_TAR_GZ:
         _refuse(file_name, f"{named} kind", "of a made file must be tar_gz")
     if artifact["recipe"] not in DEVICE_RECIPES:

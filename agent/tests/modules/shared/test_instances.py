@@ -32,7 +32,8 @@ changed by the hooks asks for a configure task; the first reading after
 the agent starts asks for one when an instance is owed a start; and an
 instance whose account is not signed in at the desktop keeps the module
 running, never reads ``page_silent``, and carries ``account_not_signed_in``
-until the module stops.
+until the module stops; a program the module keeps lands where the hooks
+say, and a module whose hooks name no place is ``install_failed``.
 """
 
 import dataclasses
@@ -2162,3 +2163,24 @@ def test_a_stopped_instance_or_none_is_not_restarted(runner, systemd):
     runner.apply(TWO)
 
     assert systemd.units("restart") == []
+
+
+# --- a program the module keeps ---
+
+
+def test_a_program_is_kept_where_the_hooks_say_and_none_without_a_place(
+    runner, machine, platform
+):
+    class KeepingHooks(DemoHooks):
+        def binary_path(self, artifact):
+            return "/kept/" + artifact["name"]
+
+    keeping = InstancesModuleRunner(
+        hooks_class=KeepingHooks, platform=platform, machine=machine
+    )
+    artifact = {"name": "desk", "kind": "appimage"}
+
+    assert keeping.binary_path({}, artifact) == "/kept/desk"
+    with pytest.raises(ModuleApplyError) as caught:
+        runner.binary_path({}, artifact)
+    assert caught.value.code == "install_failed"

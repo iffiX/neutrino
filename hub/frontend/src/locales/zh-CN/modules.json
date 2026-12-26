@@ -787,5 +787,12 @@
   "ui.comfyui.models_dir": "模型文件夹",
   "ui.comfyui.settings_apply": "应用设置",
   "ui.comfyui.settings_apply_hint": "换了“运行在”会安装对应的 PyTorch 并重启 ComfyUI。空闲时间立即生效。",
-  "ui.comfyui.torch_build_warning": "下载新的 PyTorch 期间 ComfyUI 会停止，要下载几 GB。"
+  "ui.comfyui.torch_build_warning": "下载新的 PyTorch 期间 ComfyUI 会停止，要下载几 GB。",
+  "ui.module_title.openidea": "OpenIDEA",
+  "ui.module_catalog.openidea": "浏览器里的 OpenIDEA，每个账户一个，还有它的桌面版。",
+  "ui.openidea.apply": "应用 OpenIDEA",
+  "ui.openidea.apply_hint": "在这个系统上为每个勾选的账户启动 OpenIDEA。",
+  "ui.modules.step.artifact.openidea.server": "安装 OpenIDEA 服务端",
+  "ui.modules.step.artifact.openidea.frontend": "安装 OpenIDEA 网页",
+  "ui.modules.step.artifact.openidea.desktop": "安装 OpenIDEA 桌面版"
 }

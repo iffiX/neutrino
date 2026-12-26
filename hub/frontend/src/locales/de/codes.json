@@ -448,5 +448,6 @@
   "code.ollama_pull_unknown": "Kein Abruf von {name} wartet oder läuft.",
   "code.ollama_pull_failed": "Ollama konnte {name} nicht abrufen: {detail}",
   "code.entry_unknown": "Die Seite dieser App wird nicht mehr veröffentlicht.",
-  "code.forward_port_unavailable": "Alle Ports von {minimum} bis {maximum} sind belegt; später erneut versuchen."
+  "code.forward_port_unavailable": "Alle Ports von {minimum} bis {maximum} sind belegt; später erneut versuchen.",
+  "code.openidea_port_taken": "Port {port} auf dem Rechner ist belegt, daher kann OpenIDEA von {account} dort nicht lauschen."
 }

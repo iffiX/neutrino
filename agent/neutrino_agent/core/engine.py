@@ -100,6 +100,7 @@ from neutrino_agent.modules.cloudcli.hooks import CloudcliHooks
 from neutrino_agent.modules.dsh.hooks import DshHooks
 from neutrino_agent.modules.code_server.hooks import CodeServerHooks
 from neutrino_agent.modules.codebuddy_code.hooks import CodebuddyCodeHooks
+from neutrino_agent.modules.openidea.hooks import OpenideaHooks
 from neutrino_agent.modules.codeg.hooks import CodegHooks
 from neutrino_agent.modules.codex.hooks import CodexHooks
 from neutrino_agent.modules.copilot_cli.hooks import CopilotCliHooks
@@ -202,6 +203,9 @@ CodebuddyCodeModuleRunner = functools.partial(
 )
 KimiCodeModuleRunner = functools.partial(
     InstancesModuleRunner, hooks_class=KimiCodeHooks
+)
+OpenideaModuleRunner = functools.partial(
+    InstancesModuleRunner, hooks_class=OpenideaHooks
 )
 SshServerModuleRunner = functools.partial(
     InstancesModuleRunner, hooks_class=SshServerHooks
@@ -429,6 +433,7 @@ class ModuleEngine(ReconcileWorker):
                 GeminiCliModuleRunner,
                 PiModuleRunner,
                 AgyModuleRunner,
+                OpenideaModuleRunner,
                 SiyuanModuleRunner,
             ]
         else:
@@ -456,6 +461,7 @@ class ModuleEngine(ReconcileWorker):
                 kinds.append(GeminiCliModuleRunner)
                 kinds.append(PiModuleRunner)
                 kinds.append(AgyModuleRunner)
+                kinds.append(OpenideaModuleRunner)
                 kinds.append(SiyuanModuleRunner)
                 if platform.os_name in ("windows", "darwin"):
                     kinds.append(PodmanMachineModuleRunner)

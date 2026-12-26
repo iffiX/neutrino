@@ -1076,6 +1076,7 @@ def test_a_made_file_lists_its_upstream_digest_and_its_recipe_names_the_made_tre
     listed = reader.read_entry(WEB_MANIFEST, WEB_ENTRY)
     store.replace({"webdesk": {"linux": listed}})
     unmade = store.recipe("webdesk", {"os": "linux"}, "2.1")
+    names = store.unmade("webdesk", {"os": "linux"}, "2.1")
     made_files.record_made("openidea_frontend", DEB_21, "git-tree:" + "6" * 40)
     recipe = store.recipe("webdesk", {"os": "linux"}, "2.1")
 
@@ -1089,6 +1090,10 @@ def test_a_made_file_lists_its_upstream_digest_and_its_recipe_names_the_made_tre
         }
     ]
     assert unmade is None
+    assert names == ["front"]
+    assert store.unmade("webdesk", {"os": "linux"}, "2.1") == []
+    assert store.unmade("webdesk", {"os": "linux"}, "2.0") == []
+    assert store.unmade("webdesk", {"os": "linux"}, "9.9") == []
     assert recipe["params"]["artifacts"] == [
         {
             "name": "server",

@@ -787,5 +787,12 @@
   "ui.comfyui.models_dir": "Models folder",
   "ui.comfyui.settings_apply": "Apply settings",
   "ui.comfyui.settings_apply_hint": "A new Runs on installs its PyTorch and restarts ComfyUI. The idle unload time takes effect at once.",
-  "ui.comfyui.torch_build_warning": "ComfyUI stops while the new PyTorch downloads, several GB of it."
+  "ui.comfyui.torch_build_warning": "ComfyUI stops while the new PyTorch downloads, several GB of it.",
+  "ui.module_title.openidea": "OpenIDEA",
+  "ui.module_catalog.openidea": "OpenIDEA in the browser, one per account, and its desktop app.",
+  "ui.openidea.apply": "Apply OpenIDEA",
+  "ui.openidea.apply_hint": "Starts OpenIDEA for each checked account on this machine.",
+  "ui.modules.step.artifact.openidea.server": "Install the OpenIDEA server",
+  "ui.modules.step.artifact.openidea.frontend": "Install the OpenIDEA web page",
+  "ui.modules.step.artifact.openidea.desktop": "Install OpenIDEA desktop"
 }

@@ -319,6 +319,9 @@ WEB_ADDRESS_SAMPLE_INTERVAL_S = 30.0
 WEB_TASK_LABEL_AGENT_INSTALL = "install_client {device_id}"
 WEB_TASK_LABEL_AGENT_REINSTALL = "reinstall {device_id}"
 WEB_TASK_LABEL_MODULE = "module:{device_id}:{module}"
+# How long the hub waits before it makes a version's made files again after
+# a make failed.
+WEB_MODULE_MAKE_RETRY_S = 600.0
 
 # How long a reinstall task waits for the machine's record of the install
 # before it says nothing was reported.

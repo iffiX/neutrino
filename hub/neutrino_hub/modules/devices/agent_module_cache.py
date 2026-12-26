@@ -50,6 +50,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_ARTIFACT_FILE_KINDS,
     DEVICE_ARTIFACT_KIND_UV_LOCK,
     DEVICE_RECIPE_OPENIDEA_FRONTEND,
+    DEVICE_RECIPE_OPENIDEA_SERVER,
 )
 from neutrino_hub.modules.devices.made_files import made_digest, record_made
 from neutrino_hub.modules.devices.module_releases import ModuleReleaseStore
@@ -66,6 +67,7 @@ from neutrino_hub.modules.devices.manifests import (
     resolve_platform_entry,
 )
 from neutrino_hub.modules.devices.openidea_frontend import make_openidea_frontend
+from neutrino_hub.modules.devices.openidea_server import make_openidea_server
 from neutrino_hub.utils.git_tree import GIT_TREE_PREFIX, tar_gz_tree_hex
 from neutrino_hub.utils.source_fetch import (
     REASON_DIGEST_MISMATCH,
@@ -86,7 +88,10 @@ CACHE_NAME_PATTERN = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}|[0-9a-f]{128}")
 CACHE_OLD_NAME_PATTERN = re.compile(r"[a-z0-9_]+(?:-[a-z0-9_]+)+-[0-9a-f]{16}")
 # Each recipe's function, by the name a made file's ``recipe`` names. It reads
 # the upstream file and writes the made tarball.
-RECIPES = {DEVICE_RECIPE_OPENIDEA_FRONTEND: make_openidea_frontend}
+RECIPES = {
+    DEVICE_RECIPE_OPENIDEA_FRONTEND: make_openidea_frontend,
+    DEVICE_RECIPE_OPENIDEA_SERVER: make_openidea_server,
+}
 # The folder a recipe works in, named after the upstream file's digest, and
 # the tarball it writes there.
 MADE_WORK_PREFIX = ".make-"

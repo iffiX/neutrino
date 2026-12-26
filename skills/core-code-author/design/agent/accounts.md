@@ -91,6 +91,7 @@ chip"), in the description table's order.
 | DeepSeek Harness | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account, with its own npm install and a gateway key while that account's `dsh` row is on |
 | CodeBuddy Code | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account, with its own npm install, and each enabled account's `PATH` reaches its own copy first |
 | Kimi Code | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account, and each enabled account's `PATH` reaches the module's `kimi` first |
+| OpenIDEA | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance of the web service per enabled account while `web` is installed, its `PATH` leading with the account's command line programs; the desktop program for the machine |
 | Claude Code | Program | a program you run | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
 | Codex | Program | a program you run | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
 | OpenCode | Program | a program you run | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |

@@ -829,6 +829,38 @@ class ModuleReleaseStore:
         recipe["params"]["artifacts"] = artifacts
         return recipe
 
+    def unmade(self, module: str, platform: dict, version: str) -> list:
+        """The made files of one listed version the hub's cache has not made yet.
+
+        Args:
+            module: The module.
+            platform: The tuple the machine reported.
+            version: The version the machine chose.
+
+        Returns:
+            Their names, in the entry's order; empty for the tested
+            version, a version the feeds do not list, and one whose made
+            files are all made.
+        """
+        manifest = load_module_manifests().get(module) or {}
+        _, entry = resolve_platform_entry(manifest, platform)
+        if entry is None or version == entry_version(manifest, entry):
+            return []
+        found = self._found(module, platform, version)
+        if found is None:
+            return []
+        return [
+            artifact["name"]
+            for artifact in entry_artifacts(manifest, entry)
+            if is_made_artifact(artifact)
+            and not made_digest(
+                artifact["recipe"],
+                ((found.get(artifact["name"]) or {}).get("from") or {}).get(
+                    "digest", ""
+                ),
+            )
+        ]
+
     def artifact_sources(
         self, module: str, platform: dict, name: str, digest: str
     ) -> "list | None":

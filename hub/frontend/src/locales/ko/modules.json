@@ -787,5 +787,12 @@
   "ui.comfyui.models_dir": "모델 폴더",
   "ui.comfyui.settings_apply": "설정 적용",
   "ui.comfyui.settings_apply_hint": "'실행 장치'를 바꾸면 해당 PyTorch를 설치하고 ComfyUI를 다시 시작합니다. 유휴 시간은 즉시 적용됩니다.",
-  "ui.comfyui.torch_build_warning": "새 PyTorch를 다운로드하는 동안 ComfyUI가 중지되며, 몇 GB를 다운로드해야 합니다."
+  "ui.comfyui.torch_build_warning": "새 PyTorch를 다운로드하는 동안 ComfyUI가 중지되며, 몇 GB를 다운로드해야 합니다.",
+  "ui.module_title.openidea": "OpenIDEA",
+  "ui.module_catalog.openidea": "브라우저에서 쓰는 OpenIDEA, 계정마다 하나씩이며 데스크톱 앱도 있습니다.",
+  "ui.openidea.apply": "OpenIDEA 적용",
+  "ui.openidea.apply_hint": "이 머신에서 선택한 각 계정의 OpenIDEA를 시작합니다.",
+  "ui.modules.step.artifact.openidea.server": "OpenIDEA 서버 설치",
+  "ui.modules.step.artifact.openidea.frontend": "OpenIDEA 웹 페이지 설치",
+  "ui.modules.step.artifact.openidea.desktop": "OpenIDEA 데스크톱 설치"
 }

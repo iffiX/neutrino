@@ -787,5 +787,12 @@
   "ui.comfyui.models_dir": "Modellordner",
   "ui.comfyui.settings_apply": "Einstellungen anwenden",
   "ui.comfyui.settings_apply_hint": "Ein neues „Läuft auf“ installiert das passende PyTorch und startet ComfyUI neu. Die Leerlaufzeit wirkt sofort.",
-  "ui.comfyui.torch_build_warning": "ComfyUI stoppt, während das neue PyTorch heruntergeladen wird, mehrere GB."
+  "ui.comfyui.torch_build_warning": "ComfyUI stoppt, während das neue PyTorch heruntergeladen wird, mehrere GB.",
+  "ui.module_title.openidea": "OpenIDEA",
+  "ui.module_catalog.openidea": "OpenIDEA im Browser, einer pro Konto, und seine Desktop-App.",
+  "ui.openidea.apply": "OpenIDEA anwenden",
+  "ui.openidea.apply_hint": "Startet OpenIDEA für jedes markierte Konto auf diesem Rechner.",
+  "ui.modules.step.artifact.openidea.server": "OpenIDEA-Server installieren",
+  "ui.modules.step.artifact.openidea.frontend": "OpenIDEA-Webseite installieren",
+  "ui.modules.step.artifact.openidea.desktop": "OpenIDEA Desktop installieren"
 }

@@ -477,5 +477,6 @@
   "ui.services.terminal_opened": "Geöffnet von {owner} um {time}",
   "ui.services.terminal_attached": "{count} verbunden",
   "ui.services.terminal_kept": "dauerhaft",
-  "ui.services.terminal_shared": "freigegeben"
+  "ui.services.terminal_shared": "freigegeben",
+  "ui.services.description_openidea_module": "veröffentlicht vom Modul OpenIDEA auf {host} für {account}"
 }

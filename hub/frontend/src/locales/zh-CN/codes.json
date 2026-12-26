@@ -448,5 +448,6 @@
   "code.ollama_pull_unknown": "没有在等待或进行中的 {name} 拉取。",
   "code.ollama_pull_failed": "Ollama 没能拉取 {name}：{detail}",
   "code.entry_unknown": "这个应用的网页已经不再发布。",
-  "code.forward_port_unavailable": "{minimum} 到 {maximum} 的端口都在用，稍后再试。"
+  "code.forward_port_unavailable": "{minimum} 到 {maximum} 的端口都在用，稍后再试。",
+  "code.openidea_port_taken": "这个系统的端口 {port} 已被占用，{account} 的 OpenIDEA 无法在上面监听。"
 }

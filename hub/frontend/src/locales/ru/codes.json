@@ -448,5 +448,6 @@
   "code.ollama_pull_unknown": "Нет ожидающей или выполняющейся загрузки {name}.",
   "code.ollama_pull_failed": "Ollama не смогла скачать {name}: {detail}",
   "code.entry_unknown": "Страница этого приложения больше не публикуется.",
-  "code.forward_port_unavailable": "Все порты от {minimum} до {maximum} заняты; повторите попытку позже."
+  "code.forward_port_unavailable": "Все порты от {minimum} до {maximum} заняты; повторите попытку позже.",
+  "code.openidea_port_taken": "Порт {port} на машине занят, и OpenIDEA учётной записи {account} негде слушать."
 }

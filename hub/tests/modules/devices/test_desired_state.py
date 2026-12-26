@@ -470,6 +470,27 @@ def test_the_ssh_server_sends_each_accounts_public_key_and_shell(unlocked):
     assert private.startswith("-----BEGIN OPENSSH PRIVATE KEY-----")
 
 
+def test_openidea_runs_instances_with_the_account_s_programs_while_web_is_chosen(
+    unlocked,
+):
+    store = DesiredStateStore()
+    with_accounts(store, "ann")
+    store.set_enabled_accounts(DEVICE, "openidea", ["ann"])
+    store.set_enabled_accounts(DEVICE, "codex", ["ann"])
+    store.set_want(DEVICE, "codex", "installed")
+    store.set_want(DEVICE, "openidea", "running")
+    desktop = {**PLATFORM, "has_desktop": True}
+
+    both, _ = store.compose(DEVICE, desktop)
+    store.set_components(DEVICE, "openidea", ["desktop"])
+    alone, _ = store.compose(DEVICE, desktop)
+
+    (instance,) = both["modules"]["openidea"]["config"]["instances"]
+    assert instance["programs"] == ["codex"]
+    assert instance["secret"]
+    assert alone["modules"]["openidea"]["config"]["instances"] == []
+
+
 def test_a_program_behind_a_forwarder_carries_its_local_name_and_cookie(unlocked):
     store = DesiredStateStore()
     with_accounts(store, "ann")
