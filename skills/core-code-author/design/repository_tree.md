@@ -79,6 +79,8 @@ images/              Source artwork: icons/ the one icon source, the wolf's face
                      in neutrino_hub/ and neutrino_client/ and the device
                      modules' glyphs in modules/, original/ the raw artwork,
                      web/ the README's images.
+readme/              The README in seven languages besides the root README.md,
+                     and readme/README.zh-CN-CNB.md, the page CNB shows.
 licenses/            The upstream licences of the software the packages carry.
 .github/workflows/   Continuous integration, the release build, the
                      documentation site, and cc-switch-headless's tests

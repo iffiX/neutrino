@@ -6,13 +6,13 @@
 
 [neutrinohub.net](https://neutrinohub.net)
 
-**一键部署 AI 应用，走到哪用到哪**
+**一键部署应用，走到哪用到哪**
 
-写代码的 AI 工具、AI 助手、聊天机器人、本地大模型，点一下装到自己电脑上，一个 AI 网关管好密钥和模型，手机和笔记本随时打开。
+手机和笔记本在哪都能连回自己的电脑，11 种连接方式自动选最快的。应用、终端、远程桌面和文件都在一个面板里，一个链接就能分享给同学。
 
-编辑器、远程桌面、终端和文件也都有。Windows、macOS、Linux 都能安装，开源免费，MIT 许可证。
+编辑器、Git 仓库、笔记、容器、AI 编程工具和本地大模型，点一下就装好。Windows、macOS、Linux 都能安装，开源免费，MIT 许可证。
 
-**简体中文** · [繁體中文](README.zh-TW.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Deutsch](README.de.md)
+**简体中文** · [繁體中文](readme/README.zh-TW.md) · [English](readme/README.en.md) · [日本語](readme/README.ja.md) · [한국어](readme/README.ko.md) · [Türkçe](readme/README.tr.md) · [Русский](readme/README.ru.md) · [Deutsch](readme/README.de.md)
 
 [![许可证 MIT](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-0a0e14?labelColor=0a0e14&color=22d3ee)](LICENSE)
 [![版本](https://img.shields.io/github/v/release/iffiX/neutrino?label=%E7%89%88%E6%9C%AC&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
@@ -40,7 +40,7 @@
 
 - **一体化路由**：网络再严苛也能连回家里的电脑，11 种连接方式，全球组网。
 - **一体化访问中枢**：应用、SSH、终端、文件、远程桌面，一个客户端都能打开。每台设备能用什么分开设置，多台电脑一起管。
-- **一键部署面板**：AI 工作流要用的应用，点一下就装好，都调好了，还能选版本。
+- **一键部署面板**：编辑器、Git 仓库、笔记、容器和 AI 工具，点一下就装好，都调好了，还能选版本。
 
 **部署在自己电脑上就行，不需要域名，也不需要额外的服务器。**
 
@@ -290,7 +290,7 @@ API 密钥或者订阅账号在中枢上添加一次，每台电脑上的 AI 工
 
 <table>
 <tr>
-<td width="50%"><img src="images/web/outro.webp" width="100%" alt="小狼靠着霓虹地球，拉下墨镜眨眼" /><br /><img src="images/icons/neutrino_hub/wolf_open.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/neutrino"><b>微子</b></a><br />个人网络访问和 AI 工作流</td>
+<td width="50%"><img src="images/web/outro.webp" width="100%" alt="小狼靠着霓虹地球，拉下墨镜眨眼" /><br /><img src="images/icons/neutrino_hub/wolf_open.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/neutrino"><b>微子</b></a><br />网络访问与应用部署</td>
 <td width="50%"><img src="images/web/particle_gluono.webp" width="100%" alt="红色小狼站在存储转盘旁，转盘上是 git、S3、R2、B2、NAS、SSH 和分享" /><br /><img src="images/web/particle_gluono_icon.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/gluono"><b>胶子</b></a><br />大文件存储与版本控制</td>
 </tr>
 </table>

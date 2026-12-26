@@ -1,20 +1,20 @@
 <div align="center">
 
-<img src="images/icons/neutrino_hub/wolf_open.svg" width="128" alt="Neutrino 허브" />
+<img src="../images/icons/neutrino_hub/wolf_open.svg" width="128" alt="Neutrino 허브" />
 
 # Neutrino 허브
 
 [neutrinohub.net](https://neutrinohub.net/en/)
 
-**AI 앱을 클릭 한 번으로 배포하고, 어디서든 사용하세요**
+**앱을 클릭 한 번으로 배포하고, 어디서든 사용하세요**
 
-코딩용 AI 도구, AI 어시스턴트, 챗봇, 로컬 LLM을 클릭 한 번으로 내 컴퓨터에 설치합니다. AI 게이트웨이 하나가 키와 모델을 관리하고, 휴대폰과 노트북에서 언제든 열 수 있습니다.
+휴대폰과 노트북이 어디서든 내 컴퓨터에 연결되고, 11가지 연결 방법 중 가장 빠른 것을 자동으로 고릅니다. 앱, 터미널, 원격 데스크톱, 파일이 한 패널에 모여 있고, 링크 하나로 같은 반 친구에게 앱을 공유할 수 있습니다.
 
-에디터, 원격 데스크톱, 터미널, 파일도 모두 있습니다. Windows, macOS, Linux에 설치할 수 있고, 오픈 소스이며 무료이고, MIT 라이선스입니다.
+에디터, Git 저장소, 노트, 컨테이너, AI 코딩 도구, 로컬 LLM을 클릭 한 번으로 설치합니다. Windows, macOS, Linux에 설치할 수 있고, 오픈 소스이며 무료이고, MIT 라이선스입니다.
 
-[简体中文](README.md) · [繁體中文](README.zh-TW.md) · [English](README.en.md) · [日本語](README.ja.md) · **한국어** · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Deutsch](README.de.md)
+[简体中文](../README.md) · [繁體中文](README.zh-TW.md) · [English](README.en.md) · [日本語](README.ja.md) · **한국어** · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Deutsch](README.de.md)
 
-[![라이선스 MIT](https://img.shields.io/badge/%EB%9D%BC%EC%9D%B4%EC%84%A0%EC%8A%A4-MIT-0a0e14?labelColor=0a0e14&color=22d3ee)](LICENSE)
+[![라이선스 MIT](https://img.shields.io/badge/%EB%9D%BC%EC%9D%B4%EC%84%A0%EC%8A%A4-MIT-0a0e14?labelColor=0a0e14&color=22d3ee)](../LICENSE)
 [![버전](https://img.shields.io/github/v/release/iffiX/neutrino?label=%EB%B2%84%EC%A0%84&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
 [![중국 본토판](https://img.shields.io/badge/%EC%A4%91%EA%B5%AD%20%EB%B3%B8%ED%86%A0%ED%8C%90-CNB-0a0e14?labelColor=0a0e14&color=22d3ee)](https://cnb.cool/iffi-X/neutrino/-/releases)
 [![지원 OS](https://img.shields.io/badge/%EC%A7%80%EC%9B%90%20OS-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20iOS-0a0e14?labelColor=0a0e14&color=a78bfa)](https://neutrinohub.net/en/reference/platforms)
@@ -30,7 +30,7 @@
 
 **[온라인 데모](https://neutrinohub.net/demo/)** · **[설치 및 문서](https://neutrinohub.net/en/)** · [다운로드](https://github.com/iffiX/neutrino/releases/latest)
 
-<img src="images/web/readme_hero.webp" width="100%" alt="노트북의 패널 대시보드와 휴대폰의 앱 목록" />
+<img src="../images/web/readme_hero.webp" width="100%" alt="노트북의 패널 대시보드와 휴대폰의 앱 목록" />
 
 </div>
 
@@ -40,19 +40,19 @@ Neutrino 허브는 여러분의 Windows, macOS, Linux 컴퓨터에서 실행되�
 
 - **올인원 라우팅**: 아무리 까다로운 네트워크에서도 집 컴퓨터에 연결합니다. 연결 방식은 11가지이며, 전 세계를 잇는 네트워크를 만들 수 있습니다.
 - **올인원 접속 허브**: 앱, SSH, 터미널, 파일, 원격 데스크톱을 클라이언트 하나로 엽니다. 기기마다 쓸 수 있는 것을 따로 정하고, 여러 컴퓨터를 함께 관리합니다.
-- **원클릭 배포 패널**: AI 워크플로에 필요한 앱을 클릭 한 번으로 설치합니다. 설정이 모두 되어 있고 버전도 고를 수 있습니다.
+- **원클릭 배포 패널**: 에디터, Git 저장소, 노트, 컨테이너, AI 도구를 클릭 한 번으로 설치합니다. 설정이 모두 되어 있고 버전도 고를 수 있습니다.
 
 **내 컴퓨터에 배포하기만 하면 됩니다. 도메인도, 별도의 서버도 필요 없습니다.**
 
 휴대폰에서 Claude Code를 이어서 돌리고, 기숙사에서 연구실의 VS Code를 열고, 친구와 함께 논문을 고치세요. 어떤 소프트웨어도 더 이상 환경을 구성하거나 포트를 열 필요가 없습니다.
 
-<img src="images/web/one_scan.webp" width="100%" alt="빛나는 구슬을 건네는 마스코트와 그 주위의 앱 아이콘 여섯 개" />
+<img src="../images/web/one_scan.webp" width="100%" alt="빛나는 구슬을 건네는 마스코트와 그 주위의 앱 아이콘 여섯 개" />
 
 ## 올인원 라우팅
 
 휴대폰으로 코드를 한 번 스캔하면 지하철, 고속열차, 기내 Wi-Fi, 해외에서도 컴퓨터의 앱을 쓸 수 있습니다. 11가지 연결 방식은 모두 실제로 테스트했으며, 스마트 라우팅이 가장 빠른 방식을 자동으로 사용합니다\*. 비행기에서 Starlink로 태평양을 건너 후베이의 컴퓨터에 연결한 실측값은 왕복 253ms, 다운로드 6.7Mbps, 업로드 10.1Mbps입니다. 시카고 공항의 Wi-Fi에서 집으로는 왕복 61ms, 업로드 20Mbps였습니다. 밖에서 집으로 연결하는 전체 과정은 [블로그 가이드](#블로그-가이드) 4편에 있습니다.
 
-<img src="images/web/readme_ways.webp" width="100%" alt="네온 지구에 기댄 마스코트와 그 주위의 11가지 연결 방식" />
+<img src="../images/web/readme_ways.webp" width="100%" alt="네온 지구에 기댄 마스코트와 그 주위의 11가지 연결 방식" />
 
 \* NetBird, EasyTier, Tailscale은 직접 선택해야 하고 나머지는 자동입니다. iOS에는 이 세 가지가 포함되지 않으므로, 각각의 앱을 미국 App Store 계정으로 설치해야 합니다.
 
@@ -62,7 +62,7 @@ Neutrino 허브는 여러분의 Windows, macOS, Linux 컴퓨터에서 실행되�
 
 어떤 웹 앱이든 '공유'를 누르면 링크가 하나 생깁니다. 친구는 브라우저로 열기만 하면 되고, 아무것도 설치하지 않습니다. 링크는 기한이 지나면 만료되고, 언제든 회수할 수도 있습니다.
 
-<img src="images/web/readme_share.webp" width="100%" alt="나란히 앉은 마스코트 둘. 하나는 휴대폰을 들고, 다른 하나는 화면을 가리킨다" />
+<img src="../images/web/readme_share.webp" width="100%" alt="나란히 앉은 마스코트 둘. 하나는 휴대폰을 들고, 다른 하나는 화면을 가리킨다" />
 
 **공유 주소 share.neutrinohub.net은 40KB가 안 되는 정적 클라이언트만 제공하며, Neutrino 서버에 따로 연결하지 않습니다. 방문자의 브라우저와 허브 사이는 처음부터 끝까지 암호화되어, 제3자의 회선에서는 내용을 볼 수 없습니다. 이 페이지의 미러를 직접 호스팅할 수도 있습니다.**
 
@@ -70,7 +70,7 @@ Neutrino 허브는 여러분의 Windows, macOS, Linux 컴퓨터에서 실행되�
 
 AI 도구는 업데이트가 빠르고 설정할 것이 많으며, 기본 소스에서 설치가 느린 것도 있습니다. Neutrino 허브는 클릭 한 번으로 설치해 드립니다. 여러 AI 제공자, 로컬 모델, 챗봇부터 이미지와 동영상 생성, 노트, 논문, 컨테이너까지 갖추었고, 모델과 키는 모두 AI 게이트웨이에서 옵니다. 많은 사람이 원하는 새 도구도 빠르게 추가됩니다. Windows, macOS, Linux에서 같은 방식으로 배포하며, 여러 다운로드 소스 중 가장 빠른 곳을 자동으로 고릅니다.
 
-<img src="images/web/readme_deploy.webp" width="100%" alt="블록 위에 앉아 노트북을 쓰는 마스코트. 뒤로 앱 아이콘이 벽 한가득" />
+<img src="../images/web/readme_deploy.webp" width="100%" alt="블록 위에 앉아 노트북을 쓰는 마스코트. 뒤로 앱 아이콘이 벽 한가득" />
 
 | 용도 | 앱 |
 | --- | --- |
@@ -128,13 +128,13 @@ AI 도구는 업데이트가 빠르고 설정할 것이 많으며, 기본 소스
 
    [![다운로드: Windows, macOS, Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C-22d3ee?style=for-the-badge&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases/latest)
 
-   <img src="images/web/search_hub.svg" width="100%" alt="Neutrino Hub를 검색해 여는 모습" />
+   <img src="../images/web/search_hub.svg" width="100%" alt="Neutrino Hub를 검색해 여는 모습" />
 
 1. 휴대폰이나 다른 컴퓨터에 클라이언트를 설치합니다. iPhone은 [직접 서명](https://neutrinohub.net/en/access/ios)해야 합니다.
 
    [![다운로드: Windows, macOS, Linux, Android, iPhone](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android%20%C2%B7%20iPhone-%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C-22d3ee?style=for-the-badge&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases/latest)
 
-   <img src="images/web/client_app.svg" width="100%" alt="데스크톱에 있는 Neutrino 클라이언트 아이콘" />
+   <img src="../images/web/client_app.svg" width="100%" alt="데스크톱에 있는 Neutrino 클라이언트 아이콘" />
 
 1. 패널의 **클라이언트** 페이지에서 **새 클라이언트 링크**를 누릅니다. 휴대폰은 앱의 **허브 참가**에서 코드를 스캔하고, 컴퓨터는 링크를 **허브** 페이지에 붙여 넣습니다.
 
@@ -204,12 +204,12 @@ nhub setup
 
 Neutrino 허브 AI 워크플로 설정 시리즈입니다. 중국어로 쓰였고, 처음부터 한 단계씩 진행하며 모든 단계에 스크린샷이 있습니다. 아이콘을 누르면 해당 사이트에서 읽을 수 있습니다.
 
-| 글 | <img src="images/web/blogs/csdn.png" width="20" alt="" /><br>CSDN | <img src="images/web/blogs/zhihu.png" width="20" alt="" /><br>Zhihu | <img src="images/web/blogs/tencent.png" width="20" alt="" /><br>Tencent Cloud | <img src="images/web/blogs/aliyun.png" width="20" alt="" /><br>Alibaba Cloud | <img src="images/web/blogs/juejin.png" width="20" alt="" /><br>Juejin | <img src="images/web/blogs/segmentfault.png" width="20" alt="" /><br>SegmentFault |
+| 글 | <img src="../images/web/blogs/csdn.png" width="20" alt="" /><br>CSDN | <img src="../images/web/blogs/zhihu.png" width="20" alt="" /><br>Zhihu | <img src="../images/web/blogs/tencent.png" width="20" alt="" /><br>Tencent Cloud | <img src="../images/web/blogs/aliyun.png" width="20" alt="" /><br>Alibaba Cloud | <img src="../images/web/blogs/juejin.png" width="20" alt="" /><br>Juejin | <img src="../images/web/blogs/segmentfault.png" width="20" alt="" /><br>SegmentFault |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| 1편: OpenCode를 배포하고 그래픽 카드로 로컬 LLM 돌리기 | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171421753) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383544258371895) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2794264) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1789987) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713173731507781686) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048432631) |
-| 2편: Codeg를 원클릭 배포하고 중국 모델로 에이전트 팀 꾸리기 | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171604442) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383957569188230) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2796749) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1791494) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713060527442182163) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048471547) |
-| 3편: DeepSeek Harness를 원클릭 배포하고 플러그인으로 에이전트 조립하기 | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/172802301) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2118188039067415341) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2816375) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1802616) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7721175831317676083) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048474252) |
-| 4편: 어디서든 내 컴퓨터와 DeepSeek에 접속하기 | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/173057472) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2119894214834242822) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2821678) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1805898) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7723117772741296168) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048486362) |
+| 1편: OpenCode를 배포하고 그래픽 카드로 로컬 LLM 돌리기 | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171421753) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383544258371895) | [<img src="../images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2794264) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1789987) | [<img src="../images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713173731507781686) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048432631) |
+| 2편: Codeg를 원클릭 배포하고 중국 모델로 에이전트 팀 꾸리기 | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171604442) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383957569188230) | [<img src="../images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2796749) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1791494) | [<img src="../images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713060527442182163) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048471547) |
+| 3편: DeepSeek Harness를 원클릭 배포하고 플러그인으로 에이전트 조립하기 | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/172802301) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2118188039067415341) | [<img src="../images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2816375) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1802616) | [<img src="../images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7721175831317676083) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048474252) |
+| 4편: 어디서든 내 컴퓨터와 DeepSeek에 접속하기 | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/173057472) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2119894214834242822) | [<img src="../images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2821678) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1805898) | [<img src="../images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7723117772741296168) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048486362) |
 
 ## 자주 묻는 질문
 
@@ -282,7 +282,7 @@ Neutrino 허브에는 다음 소프트웨어가 포함되어 있습니다.
 
 Neutrino 허브는 누구나 자기 머신에 편하게 접속하고, 그 접속이 안전하기를 바랍니다. 혼자서는 모든 문제를 찾을 수 없으니, 어떤 AI 도구로든 이 저장소를 마음껏 스캔해 주세요.
 
-- 보안 문제: [비공개로 보고](https://github.com/iffiX/neutrino/security/advisories/new)해 주세요. 공개 issue는 열지 마세요. 처리 과정은 [SECURITY.md](SECURITY.md)에 있습니다. 비공개로 보고해 주시는 모든 분께 감사드립니다.
+- 보안 문제: [비공개로 보고](https://github.com/iffiX/neutrino/security/advisories/new)해 주세요. 공개 issue는 열지 마세요. 처리 과정은 [SECURITY.md](../SECURITY.md)에 있습니다. 비공개로 보고해 주시는 모든 분께 감사드립니다.
 - 기타 문제: [버그 보고](https://github.com/iffiX/neutrino/issues/new?template=bug_report.yml)
 - 요청: [Neutrino가 해 주었으면 하는 일](https://github.com/iffiX/neutrino/issues/new?template=feature_request.yml)
 
@@ -290,8 +290,8 @@ Neutrino 허브는 누구나 자기 머신에 편하게 접속하고, 그 접속
 
 <table>
 <tr>
-<td width="50%"><img src="images/web/outro.webp" width="100%" alt="네온 지구에 기대어 선글라스를 내리고 윙크하는 마스코트" /><br /><img src="images/icons/neutrino_hub/wolf_open.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/neutrino"><b>Neutrino</b></a><br />개인 네트워크 접속과 AI 워크플로</td>
-<td width="50%"><img src="images/web/particle_gluono.webp" width="100%" alt="스토리지 다이얼 옆에 선 붉은 늑대. 다이얼에는 git, S3, R2, B2, NAS, SSH, 공유" /><br /><img src="images/web/particle_gluono_icon.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/gluono"><b>Gluono</b></a><br />대용량 파일 저장과 버전 관리</td>
+<td width="50%"><img src="../images/web/outro.webp" width="100%" alt="네온 지구에 기대어 선글라스를 내리고 윙크하는 마스코트" /><br /><img src="../images/icons/neutrino_hub/wolf_open.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/neutrino"><b>Neutrino</b></a><br />네트워크 접속과 앱 배포</td>
+<td width="50%"><img src="../images/web/particle_gluono.webp" width="100%" alt="스토리지 다이얼 옆에 선 붉은 늑대. 다이얼에는 git, S3, R2, B2, NAS, SSH, 공유" /><br /><img src="../images/web/particle_gluono_icon.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/gluono"><b>Gluono</b></a><br />대용량 파일 저장과 버전 관리</td>
 </tr>
 </table>
 
@@ -306,4 +306,4 @@ Neutrino 허브는 누구나 자기 머신에 편하게 접속하고, 그 접속
 
 ## 라이선스
 
-Neutrino는 [MIT](LICENSE)와 [AGPL-3.0](client/android/LICENSE) 라이선스로 배포됩니다. Android와 iOS 앱은 AGPL-3.0을 사용합니다. 저자는 Muhan Li / iffiX입니다.
+Neutrino는 [MIT](../LICENSE)와 [AGPL-3.0](../client/android/LICENSE) 라이선스로 배포됩니다. Android와 iOS 앱은 AGPL-3.0을 사용합니다. 저자는 Muhan Li / iffiX입니다.

@@ -177,6 +177,7 @@ config/               Source of truth at runtime. Real files gitignored.
 skills/core-code-author/        This standard. The single source of truth for rules.
 skills/doc-author/              How every .md is written: the gate, the page kinds,
                       the two registers, the checklist.
+readme/               The README in seven more languages, and the CNB page.
 images/               Source artwork and README screenshots. Ships nowhere
                       directly — packaging copies images/icons in at build
                       time.

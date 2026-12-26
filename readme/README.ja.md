@@ -1,20 +1,20 @@
 <div align="center">
 
-<img src="images/icons/neutrino_hub/wolf_open.svg" width="128" alt="Neutrinoハブ" />
+<img src="../images/icons/neutrino_hub/wolf_open.svg" width="128" alt="Neutrinoハブ" />
 
 # Neutrinoハブ
 
 [neutrinohub.net](https://neutrinohub.net/en/)
 
-**AIアプリをワンクリックでデプロイ、どこでも使える**
+**アプリをワンクリックでデプロイ、どこでも使える**
 
-コーディング用のAIツール、AIアシスタント、チャットボット、ローカルLLMを、ワンクリックで自分のコンピューターにインストールできます。1つのAIゲートウェイがキーとモデルをまとめ、スマホやノートPCからいつでも開けます。
+スマートフォンとノートPCから、どこにいても自分のコンピューターにつながります。11 通りの接続方法から最も速いものを自動で選びます。アプリ、ターミナル、リモートデスクトップ、ファイルは一つのパネルにまとまり、リンク一つでクラスメートにアプリを共有できます。
 
-エディター、リモートデスクトップ、ターミナル、ファイルもそろっています。Windows、macOS、Linuxにインストールでき、オープンソースで無料、MITライセンスです。
+エディター、Git リポジトリ、ノート、コンテナ、AI コーディングツール、ローカルの大規模モデルがワンクリックでインストールされます。Windows、macOS、Linuxにインストールでき、オープンソースで無料、MITライセンスです。
 
-[简体中文](README.md) · [繁體中文](README.zh-TW.md) · [English](README.en.md) · **日本語** · [한국어](README.ko.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Deutsch](README.de.md)
+[简体中文](../README.md) · [繁體中文](README.zh-TW.md) · [English](README.en.md) · **日本語** · [한국어](README.ko.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Deutsch](README.de.md)
 
-[![ライセンス MIT](https://img.shields.io/badge/%E3%83%A9%E3%82%A4%E3%82%BB%E3%83%B3%E3%82%B9-MIT-0a0e14?labelColor=0a0e14&color=22d3ee)](LICENSE)
+[![ライセンス MIT](https://img.shields.io/badge/%E3%83%A9%E3%82%A4%E3%82%BB%E3%83%B3%E3%82%B9-MIT-0a0e14?labelColor=0a0e14&color=22d3ee)](../LICENSE)
 [![バージョン](https://img.shields.io/github/v/release/iffiX/neutrino?label=%E3%83%90%E3%83%BC%E3%82%B8%E3%83%A7%E3%83%B3&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
 [![中国本土版](https://img.shields.io/badge/%E4%B8%AD%E5%9B%BD%E6%9C%AC%E5%9C%9F%E7%89%88-CNB-0a0e14?labelColor=0a0e14&color=22d3ee)](https://cnb.cool/iffi-X/neutrino/-/releases)
 [![対応OS](https://img.shields.io/badge/%E5%AF%BE%E5%BF%9COS-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20iOS-0a0e14?labelColor=0a0e14&color=a78bfa)](https://neutrinohub.net/en/reference/platforms)
@@ -30,7 +30,7 @@
 
 **[オンラインデモ](https://neutrinohub.net/demo/)** · **[インストールとドキュメント](https://neutrinohub.net/en/)** · [ダウンロード](https://github.com/iffiX/neutrino/releases/latest)
 
-<img src="images/web/readme_hero.webp" width="100%" alt="ノートPCに表示したパネルのダッシュボードと、スマホのアプリ一覧" />
+<img src="../images/web/readme_hero.webp" width="100%" alt="ノートPCに表示したパネルのダッシュボードと、スマホのアプリ一覧" />
 
 </div>
 
@@ -40,19 +40,19 @@ Neutrinoハブは、あなた自身のWindows、macOS、Linuxのコンピュー�
 
 - **オールインワンのルーティング**：どんなに厳しいネットワークからでも自宅のコンピューターにつながります。接続方法は11種類で、世界中をつなぐネットワークを組めます。
 - **オールインワンのアクセスハブ**：アプリ、SSH、ターミナル、ファイル、リモートデスクトップを1つのクライアントで開けます。デバイスごとに使えるものを設定でき、複数のコンピューターをまとめて管理できます。
-- **ワンクリックデプロイのパネル**：AIワークフローに必要なアプリがワンクリックでインストールされ、設定済みで、バージョンも選べます。
+- **ワンクリックデプロイのパネル**：エディター、Git リポジトリ、ノート、コンテナ、AI ツールがワンクリックでインストールされ、設定済みで、バージョンも選べます。
 
 **自分のコンピューターにデプロイするだけです。ドメインも追加のサーバーもいりません。**
 
 スマホでClaude Codeの続きを動かす、寮から研究室のVS Codeを開く、同級生と一緒に論文を直す。どのソフトウェアも、環境構築やポート開放はもう必要ありません。
 
-<img src="images/web/one_scan.webp" width="100%" alt="光る玉を差し出すマスコットの周りに、6つのアプリのアイコン" />
+<img src="../images/web/one_scan.webp" width="100%" alt="光る玉を差し出すマスコットの周りに、6つのアプリのアイコン" />
 
 ## オールインワンのルーティング
 
 スマホで一度コードを読み取れば、地下鉄、新幹線、機内Wi-Fi、海外からでも、コンピューターのアプリを使えます。11種類の接続方法はすべて実際に試してあり、スマートルーティングが一番速いものを自動で使います\*。機内でStarlinkを使い、太平洋を越えて湖北省のコンピューターにつないだ実測値は、往復253ミリ秒、下り6.7 Mbps、上り10.1 Mbpsです。シカゴの空港のWi-Fiから自宅へは、往復61ミリ秒、上り20 Mbpsでした。外から自宅につなぐ詳しい手順は、[ブログガイド](#ブログガイド)の第4回にあります。
 
-<img src="images/web/readme_ways.webp" width="100%" alt="ネオンの地球にもたれるマスコットの周りに、11種類の接続方法" />
+<img src="../images/web/readme_ways.webp" width="100%" alt="ネオンの地球にもたれるマスコットの周りに、11種類の接続方法" />
 
 \* NetBird、EasyTier、Tailscaleは手動で選び、それ以外は自動です。iOSにはこの3つが含まれないため、それぞれのアプリをアメリカのApp Storeアカウントでインストールします。
 
@@ -62,7 +62,7 @@ Neutrinoハブは、あなた自身のWindows、macOS、Linuxのコンピュー�
 
 どのWebアプリでも、「共有」を押すとリンクが1つできます。相手はブラウザーで開くだけで使え、何もインストールしません。リンクは期限が来ると無効になり、いつでも取り消せます。
 
-<img src="images/web/readme_share.webp" width="100%" alt="並んで座る2匹のマスコット。1匹がスマホを持ち、もう1匹が画面を指さしている" />
+<img src="../images/web/readme_share.webp" width="100%" alt="並んで座る2匹のマスコット。1匹がスマホを持ち、もう1匹が画面を指さしている" />
 
 **共有アドレスのshare.neutrinohub.netが配信するのは40 KB未満の静的クライアントだけで、Neutrinoのサーバーへ別に接続することはありません。訪問者のブラウザーとハブの間は最初から最後まで暗号化され、第三者の回線からは内容が見えません。このページのミラーを自分でホストすることもできます。**
 
@@ -70,7 +70,7 @@ Neutrinoハブは、あなた自身のWindows、macOS、Linuxのコンピュー�
 
 AIツールは更新が速く設定が多いうえ、既定のソースからのインストールが遅いものもあります。Neutrinoハブならワンクリックでインストールできます。多くのAIプロバイダー、ローカルモデル、チャットボットから、画像・動画生成、ノート、論文、コンテナまでそろい、モデルとキーはすべてAIゲートウェイから届きます。みんなが必要とする新しいツールにもすぐ対応します。Windows、macOS、Linuxで同じ方法でデプロイでき、複数のダウンロード元から一番速いものを自動で選びます。
 
-<img src="images/web/readme_deploy.webp" width="100%" alt="ブロックに座ってノートPCを使うマスコット。後ろにはアプリのアイコンが壁一面に並ぶ" />
+<img src="../images/web/readme_deploy.webp" width="100%" alt="ブロックに座ってノートPCを使うマスコット。後ろにはアプリのアイコンが壁一面に並ぶ" />
 
 | 用途 | アプリ |
 | --- | --- |
@@ -128,13 +128,13 @@ AIツールは更新が速く設定が多いうえ、既定のソースからの
 
    [![ダウンロード：Windows、macOS、Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-22d3ee?style=for-the-badge&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases/latest)
 
-   <img src="images/web/search_hub.svg" width="100%" alt="Neutrino Hubを検索して開く" />
+   <img src="../images/web/search_hub.svg" width="100%" alt="Neutrino Hubを検索して開く" />
 
 1. スマホか別のコンピューターにクライアントをインストールします。iPhoneでは[自分で署名](https://neutrinohub.net/en/access/ios)する必要があります。
 
    [![ダウンロード：Windows、macOS、Linux、Android、iPhone](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android%20%C2%B7%20iPhone-%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-22d3ee?style=for-the-badge&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases/latest)
 
-   <img src="images/web/client_app.svg" width="100%" alt="デスクトップにあるNeutrinoクライアントのアイコン" />
+   <img src="../images/web/client_app.svg" width="100%" alt="デスクトップにあるNeutrinoクライアントのアイコン" />
 
 1. パネルの**クライアント**ページで**新しいクライアントリンク**を押します。スマホはアプリの**ハブに参加**でコードを読み取り、コンピューターはリンクを**ハブ**ページに貼り付けます。
 
@@ -204,12 +204,12 @@ nhub setup
 
 NeutrinoハブのAIワークフロー設定シリーズです。中国語で書かれ、ゼロから一歩ずつ進み、すべての手順にスクリーンショットがあります。アイコンを押すと、そのサイトで読めます。
 
-| 記事 | <img src="images/web/blogs/csdn.png" width="20" alt="" /><br>CSDN | <img src="images/web/blogs/zhihu.png" width="20" alt="" /><br>Zhihu | <img src="images/web/blogs/tencent.png" width="20" alt="" /><br>Tencent Cloud | <img src="images/web/blogs/aliyun.png" width="20" alt="" /><br>Alibaba Cloud | <img src="images/web/blogs/juejin.png" width="20" alt="" /><br>Juejin | <img src="images/web/blogs/segmentfault.png" width="20" alt="" /><br>SegmentFault |
+| 記事 | <img src="../images/web/blogs/csdn.png" width="20" alt="" /><br>CSDN | <img src="../images/web/blogs/zhihu.png" width="20" alt="" /><br>Zhihu | <img src="../images/web/blogs/tencent.png" width="20" alt="" /><br>Tencent Cloud | <img src="../images/web/blogs/aliyun.png" width="20" alt="" /><br>Alibaba Cloud | <img src="../images/web/blogs/juejin.png" width="20" alt="" /><br>Juejin | <img src="../images/web/blogs/segmentfault.png" width="20" alt="" /><br>SegmentFault |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| 第1回：OpenCodeをデプロイし、GPUでローカルLLMを動かす | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171421753) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383544258371895) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2794264) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1789987) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713173731507781686) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048432631) |
-| 第2回：Codegをワンクリックでデプロイし、中国のモデルでエージェントチームを組む | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171604442) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383957569188230) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2796749) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1791494) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713060527442182163) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048471547) |
-| 第3回：DeepSeek Harnessをワンクリックでデプロイし、プラグインでエージェントを組み立てる | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/172802301) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2118188039067415341) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2816375) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1802616) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7721175831317676083) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048474252) |
-| 第4回：どこからでも自分のコンピューターとDeepSeekにアクセスする | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/173057472) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2119894214834242822) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2821678) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1805898) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7723117772741296168) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048486362) |
+| 第1回：OpenCodeをデプロイし、GPUでローカルLLMを動かす | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171421753) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383544258371895) | [<img src="../images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2794264) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1789987) | [<img src="../images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713173731507781686) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048432631) |
+| 第2回：Codegをワンクリックでデプロイし、中国のモデルでエージェントチームを組む | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171604442) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383957569188230) | [<img src="../images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2796749) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1791494) | [<img src="../images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713060527442182163) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048471547) |
+| 第3回：DeepSeek Harnessをワンクリックでデプロイし、プラグインでエージェントを組み立てる | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/172802301) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2118188039067415341) | [<img src="../images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2816375) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1802616) | [<img src="../images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7721175831317676083) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048474252) |
+| 第4回：どこからでも自分のコンピューターとDeepSeekにアクセスする | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/173057472) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2119894214834242822) | [<img src="../images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2821678) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1805898) | [<img src="../images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7723117772741296168) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048486362) |
 
 ## よくある質問
 
@@ -282,7 +282,7 @@ Neutrinoハブには次のソフトウェアが含まれています。
 
 Neutrinoハブは、自分のマシンに手軽にアクセスでき、そのアクセスが安全であることを目指しています。1人ではすべての問題を見つけきれないので、どんなAIツールでも、このリポジトリを思いきりスキャンしてください。
 
-- セキュリティの問題：[非公開で報告](https://github.com/iffiX/neutrino/security/advisories/new)してください。公開のissueは開かないでください。対応の流れは[SECURITY.md](SECURITY.md)にあります。非公開で報告してくださるすべての方に感謝します。
+- セキュリティの問題：[非公開で報告](https://github.com/iffiX/neutrino/security/advisories/new)してください。公開のissueは開かないでください。対応の流れは[SECURITY.md](../SECURITY.md)にあります。非公開で報告してくださるすべての方に感謝します。
 - その他の問題：[バグ報告](https://github.com/iffiX/neutrino/issues/new?template=bug_report.yml)
 - リクエスト：[Neutrinoにしてほしいこと](https://github.com/iffiX/neutrino/issues/new?template=feature_request.yml)
 
@@ -290,8 +290,8 @@ Neutrinoハブは、自分のマシンに手軽にアクセスでき、そのア
 
 <table>
 <tr>
-<td width="50%"><img src="images/web/outro.webp" width="100%" alt="ネオンの地球にもたれ、サングラスを下げてウインクするマスコット" /><br /><img src="images/icons/neutrino_hub/wolf_open.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/neutrino"><b>Neutrino</b></a><br />個人のネットワークアクセスとAIワークフロー</td>
-<td width="50%"><img src="images/web/particle_gluono.webp" width="100%" alt="ストレージのダイヤルの横に立つ赤いオオカミ。ダイヤルにはgit、S3、R2、B2、NAS、SSH、共有" /><br /><img src="images/web/particle_gluono_icon.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/gluono"><b>Gluono</b></a><br />大容量ファイルのストレージとバージョン管理</td>
+<td width="50%"><img src="../images/web/outro.webp" width="100%" alt="ネオンの地球にもたれ、サングラスを下げてウインクするマスコット" /><br /><img src="../images/icons/neutrino_hub/wolf_open.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/neutrino"><b>Neutrino</b></a><br />ネットワークアクセスとアプリのデプロイ</td>
+<td width="50%"><img src="../images/web/particle_gluono.webp" width="100%" alt="ストレージのダイヤルの横に立つ赤いオオカミ。ダイヤルにはgit、S3、R2、B2、NAS、SSH、共有" /><br /><img src="../images/web/particle_gluono_icon.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/gluono"><b>Gluono</b></a><br />大容量ファイルのストレージとバージョン管理</td>
 </tr>
 </table>
 
@@ -306,4 +306,4 @@ Neutrinoハブは、自分のマシンに手軽にアクセスでき、そのア
 
 ## ライセンス
 
-Neutrinoは[MIT](LICENSE)と[AGPL-3.0](client/android/LICENSE)のライセンスで配布されています。AndroidとiOSのアプリはAGPL-3.0です。作者はMuhan Li / iffiXです。
+Neutrinoは[MIT](../LICENSE)と[AGPL-3.0](../client/android/LICENSE)のライセンスで配布されています。AndroidとiOSのアプリはAGPL-3.0です。作者はMuhan Li / iffiXです。

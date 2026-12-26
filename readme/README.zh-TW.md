@@ -1,20 +1,20 @@
 <div align="center">
 
-<img src="images/icons/neutrino_hub/wolf_open.svg" width="128" alt="微子中樞" />
+<img src="../images/icons/neutrino_hub/wolf_open.svg" width="128" alt="微子中樞" />
 
 # 微子·中樞
 
 [neutrinohub.net](https://neutrinohub.net)
 
-**一鍵部署 AI 應用程式，走到哪用到哪**
+**一鍵部署應用程式，走到哪用到哪**
 
-寫程式的 AI 工具、AI 助理、聊天機器人、本機大模型，點一下就裝到自己的電腦上，一個 AI 閘道管好金鑰和模型，手機和筆電隨時打開。
+手機和筆記型電腦在哪都能連回自己的電腦，11 種連線方式自動選最快的。應用程式、終端機、遠端桌面和檔案都在一個面板裡，一個連結就能分享給同學。
 
-編輯器、遠端桌面、終端機和檔案也都有。Windows、macOS、Linux 都能安裝，開源免費，MIT 授權條款。
+編輯器、Git 儲存庫、筆記、容器、AI 程式設計工具和本機大模型，點一下就裝好。Windows、macOS、Linux 都能安裝，開源免費，MIT 授權條款。
 
-[简体中文](README.md) · **繁體中文** · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Deutsch](README.de.md)
+[简体中文](../README.md) · **繁體中文** · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · [Deutsch](README.de.md)
 
-[![授權條款 MIT](https://img.shields.io/badge/%E6%8E%88%E6%AC%8A%E6%A2%9D%E6%AC%BE-MIT-0a0e14?labelColor=0a0e14&color=22d3ee)](LICENSE)
+[![授權條款 MIT](https://img.shields.io/badge/%E6%8E%88%E6%AC%8A%E6%A2%9D%E6%AC%BE-MIT-0a0e14?labelColor=0a0e14&color=22d3ee)](../LICENSE)
 [![版本](https://img.shields.io/github/v/release/iffiX/neutrino?label=%E7%89%88%E6%9C%AC&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
 [![中國大陸版](https://img.shields.io/badge/%E4%B8%AD%E5%9C%8B%E5%A4%A7%E9%99%B8%E7%89%88-CNB-0a0e14?labelColor=0a0e14&color=22d3ee)](https://cnb.cool/iffi-X/neutrino/-/releases)
 [![系統](https://img.shields.io/badge/%E7%B3%BB%E7%B5%B1-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20iOS-0a0e14?labelColor=0a0e14&color=a78bfa)](https://neutrinohub.net/reference/platforms)
@@ -30,7 +30,7 @@
 
 **[線上展示](https://neutrinohub.net/demo/)** · **[安裝及文件](https://neutrinohub.net/)** · [下載](https://github.com/iffiX/neutrino/releases/latest)
 
-<img src="images/web/readme_hero_zh.webp" width="100%" alt="電腦上的面板總覽，手機上的應用程式清單" />
+<img src="../images/web/readme_hero_zh.webp" width="100%" alt="電腦上的面板總覽，手機上的應用程式清單" />
 
 </div>
 
@@ -40,19 +40,19 @@
 
 - **一體化路由**：網路再嚴苛也能連回家裡的電腦，11 種連線方式，全球組網。
 - **一體化存取中樞**：應用程式、SSH、終端機、檔案、遠端桌面，一個用戶端都能打開。每台裝置能用什麼分開設定，多台電腦一起管。
-- **一鍵部署面板**：AI 工作流程要用的應用程式，點一下就裝好，都調好了，還能選版本。
+- **一鍵部署面板**：編輯器、Git 儲存庫、筆記、容器和 AI 工具，點一下就裝好，都調好了，還能選版本。
 
 **部署在自己的電腦上就行，不需要網域，也不需要額外的伺服器。**
 
 想在手機上接著跑 Claude Code，在宿舍打開實驗室的 VS Code，再拉同學一起改論文，每樣軟體都不用再設定環境、開連接埠。
 
-<img src="images/web/one_scan.webp" width="100%" alt="小狼遞出光球，周圍是六個應用程式圖示" />
+<img src="../images/web/one_scan.webp" width="100%" alt="小狼遞出光球，周圍是六個應用程式圖示" />
 
 ## 一體化路由
 
 手機掃一次碼，捷運、高鐵、飛機 Wi-Fi、國外都能用電腦上的軟體。11 種連線方式都經過實測，智慧路由自動使用最快的一條\*。實測在飛機上用星鏈跨太平洋連回湖北的電腦，往返 253 毫秒，下行 6.7 Mbps，上行 10.1 Mbps；在芝加哥機場的 Wi-Fi 連回家裡，往返 61 毫秒，上行 20 Mbps。在外面連回家裡的完整教學見[部落格教學](#部落格教學)第四期。
 
-<img src="images/web/readme_ways_zh.webp" width="100%" alt="小狼靠著霓虹地球，周圍是 11 種連線方式" />
+<img src="../images/web/readme_ways_zh.webp" width="100%" alt="小狼靠著霓虹地球，周圍是 11 種連線方式" />
 
 \* NetBird、EasyTier 和 Tailscale 要手動選擇，其餘的自動。iOS 不包含這三種，你要用美國區帳號安裝它們的 App。
 
@@ -62,7 +62,7 @@
 
 任何網頁應用程式，點「分享」得到一個連結。同學用瀏覽器打開就能用，什麼都不用安裝。到期失效，也能隨時收回。
 
-<img src="images/web/readme_share_zh.webp" width="100%" alt="兩隻小狼坐在一起，一隻托著手機，另一隻指著螢幕" />
+<img src="../images/web/readme_share_zh.webp" width="100%" alt="兩隻小狼坐在一起，一隻托著手機，另一隻指著螢幕" />
 
 **分享網址 share.neutrinohub.net 只提供一個不到 40 KB 的靜態用戶端，不會另外連到微子的伺服器。訪客的瀏覽器和中樞之間全程加密，第三方線路看不到內容。你也可以自己部署這個頁面的鏡像。**
 
@@ -70,7 +70,7 @@
 
 AI 工具更新快、設定多，有些預設來源安裝還慢。微子中樞點一下就幫你裝好，從多家 AI 提供者、本機模型、聊天機器人，到生圖和影片、筆記、論文和容器，模型和金鑰統一從 AI 閘道來；大家需要的新工具，微子中樞很快就跟上。Windows、macOS、Linux 用同樣的方法部署，多個下載來源自動選最快的。
 
-<img src="images/web/readme_deploy_zh.webp" width="100%" alt="小狼坐在方塊上用電腦，身後是一整面應用程式圖示" />
+<img src="../images/web/readme_deploy_zh.webp" width="100%" alt="小狼坐在方塊上用電腦，身後是一整面應用程式圖示" />
 
 | 用途 | 應用程式 |
 | --- | --- |
@@ -128,13 +128,13 @@ AI 工具更新快、設定多，有些預設來源安裝還慢。微子中樞�
 
    [![下載：Windows、macOS、Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-%E4%B8%8B%E8%BC%89-22d3ee?style=for-the-badge&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases/latest)
 
-   <img src="images/web/search_hub_zh.svg" width="100%" alt="搜尋 Neutrino Hub 並打開" />
+   <img src="../images/web/search_hub_zh.svg" width="100%" alt="搜尋 Neutrino Hub 並打開" />
 
 1. 在手機或另一台電腦上安裝用戶端。iPhone 要[自己簽署](https://neutrinohub.net/access/ios)。
 
    [![下載：Windows、macOS、Linux、Android、iPhone](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android%20%C2%B7%20iPhone-%E4%B8%8B%E8%BC%89-22d3ee?style=for-the-badge&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases/latest)
 
-   <img src="images/web/client_app_zh.svg" width="100%" alt="桌面上的微子用戶端圖示" />
+   <img src="../images/web/client_app_zh.svg" width="100%" alt="桌面上的微子用戶端圖示" />
 
 1. 在面板的 **用戶端** 頁按 **新增用戶端連結**。手機在 App 的 **加入中樞** 裡掃碼，電腦把連結貼到 **中樞** 頁。
 
@@ -204,12 +204,12 @@ nhub setup
 
 微子中樞 AI 工作流程設定系列，從零開始一步一步做，每一步都有截圖。點圖示在對應的網站上閱讀。
 
-| 文章 | <img src="images/web/blogs/csdn.png" width="20" alt="" /><br>CSDN | <img src="images/web/blogs/zhihu.png" width="20" alt="" /><br>知乎 | <img src="images/web/blogs/tencent.png" width="20" alt="" /><br>騰訊雲 | <img src="images/web/blogs/aliyun.png" width="20" alt="" /><br>阿里雲 | <img src="images/web/blogs/juejin.png" width="20" alt="" /><br>掘金 | <img src="images/web/blogs/segmentfault.png" width="20" alt="" /><br>思否 |
+| 文章 | <img src="../images/web/blogs/csdn.png" width="20" alt="" /><br>CSDN | <img src="../images/web/blogs/zhihu.png" width="20" alt="" /><br>知乎 | <img src="../images/web/blogs/tencent.png" width="20" alt="" /><br>騰訊雲 | <img src="../images/web/blogs/aliyun.png" width="20" alt="" /><br>阿里雲 | <img src="../images/web/blogs/juejin.png" width="20" alt="" /><br>掘金 | <img src="../images/web/blogs/segmentfault.png" width="20" alt="" /><br>思否 |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| 第一期：部署 OpenCode，用顯示卡跑本機大模型 | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171421753) | [<img src="images/web/blogs/zhihu.png" width="20" alt="知乎" />](https://zhuanlan.zhihu.com/p/2110383544258371895) | [<img src="images/web/blogs/tencent.png" width="20" alt="騰訊雲" />](https://cloud.tencent.com/developer/article/2794264) | [<img src="images/web/blogs/aliyun.png" width="20" alt="阿里雲" />](https://developer.aliyun.com/article/1789987) | [<img src="images/web/blogs/juejin.png" width="20" alt="掘金" />](https://juejin.cn/post/7713173731507781686) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="思否" />](https://segmentfault.com/a/1190000048432631) |
-| 第二期：一鍵部署 Codeg，用中國的模型組 Agent 團隊 | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171604442) | [<img src="images/web/blogs/zhihu.png" width="20" alt="知乎" />](https://zhuanlan.zhihu.com/p/2110383957569188230) | [<img src="images/web/blogs/tencent.png" width="20" alt="騰訊雲" />](https://cloud.tencent.com/developer/article/2796749) | [<img src="images/web/blogs/aliyun.png" width="20" alt="阿里雲" />](https://developer.aliyun.com/article/1791494) | [<img src="images/web/blogs/juejin.png" width="20" alt="掘金" />](https://juejin.cn/post/7713060527442182163) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="思否" />](https://segmentfault.com/a/1190000048471547) |
-| 第三期：一鍵部署 DeepSeek Harness，用外掛拼出 Agent | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/172802301) | [<img src="images/web/blogs/zhihu.png" width="20" alt="知乎" />](https://zhuanlan.zhihu.com/p/2118188039067415341) | [<img src="images/web/blogs/tencent.png" width="20" alt="騰訊雲" />](https://cloud.tencent.com/developer/article/2816375) | [<img src="images/web/blogs/aliyun.png" width="20" alt="阿里雲" />](https://developer.aliyun.com/article/1802616) | [<img src="images/web/blogs/juejin.png" width="20" alt="掘金" />](https://juejin.cn/post/7721175831317676083) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="思否" />](https://segmentfault.com/a/1190000048474252) |
-| 第四期：在任何地方存取你的電腦和 DeepSeek | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/173057472) | [<img src="images/web/blogs/zhihu.png" width="20" alt="知乎" />](https://zhuanlan.zhihu.com/p/2119894214834242822) | [<img src="images/web/blogs/tencent.png" width="20" alt="騰訊雲" />](https://cloud.tencent.com/developer/article/2821678) | [<img src="images/web/blogs/aliyun.png" width="20" alt="阿里雲" />](https://developer.aliyun.com/article/1805898) | [<img src="images/web/blogs/juejin.png" width="20" alt="掘金" />](https://juejin.cn/post/7723117772741296168) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="思否" />](https://segmentfault.com/a/1190000048486362) |
+| 第一期：部署 OpenCode，用顯示卡跑本機大模型 | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171421753) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="知乎" />](https://zhuanlan.zhihu.com/p/2110383544258371895) | [<img src="../images/web/blogs/tencent.png" width="20" alt="騰訊雲" />](https://cloud.tencent.com/developer/article/2794264) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="阿里雲" />](https://developer.aliyun.com/article/1789987) | [<img src="../images/web/blogs/juejin.png" width="20" alt="掘金" />](https://juejin.cn/post/7713173731507781686) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="思否" />](https://segmentfault.com/a/1190000048432631) |
+| 第二期：一鍵部署 Codeg，用中國的模型組 Agent 團隊 | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171604442) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="知乎" />](https://zhuanlan.zhihu.com/p/2110383957569188230) | [<img src="../images/web/blogs/tencent.png" width="20" alt="騰訊雲" />](https://cloud.tencent.com/developer/article/2796749) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="阿里雲" />](https://developer.aliyun.com/article/1791494) | [<img src="../images/web/blogs/juejin.png" width="20" alt="掘金" />](https://juejin.cn/post/7713060527442182163) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="思否" />](https://segmentfault.com/a/1190000048471547) |
+| 第三期：一鍵部署 DeepSeek Harness，用外掛拼出 Agent | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/172802301) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="知乎" />](https://zhuanlan.zhihu.com/p/2118188039067415341) | [<img src="../images/web/blogs/tencent.png" width="20" alt="騰訊雲" />](https://cloud.tencent.com/developer/article/2816375) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="阿里雲" />](https://developer.aliyun.com/article/1802616) | [<img src="../images/web/blogs/juejin.png" width="20" alt="掘金" />](https://juejin.cn/post/7721175831317676083) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="思否" />](https://segmentfault.com/a/1190000048474252) |
+| 第四期：在任何地方存取你的電腦和 DeepSeek | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/173057472) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="知乎" />](https://zhuanlan.zhihu.com/p/2119894214834242822) | [<img src="../images/web/blogs/tencent.png" width="20" alt="騰訊雲" />](https://cloud.tencent.com/developer/article/2821678) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="阿里雲" />](https://developer.aliyun.com/article/1805898) | [<img src="../images/web/blogs/juejin.png" width="20" alt="掘金" />](https://juejin.cn/post/7723117772741296168) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="思否" />](https://segmentfault.com/a/1190000048486362) |
 
 ## 常見問題
 
@@ -282,7 +282,7 @@ API 金鑰或者訂閱帳號在中樞上新增一次，每台電腦上的 AI 工
 
 微子·中樞想讓大家方便地存取自己的機器，也要讓這份存取是安全的。一個人查不完所有問題，歡迎用任何 AI 工具盡情掃描這個儲存庫。
 
-- 安全問題：[私下回報](https://github.com/iffiX/neutrino/security/advisories/new)，不要開公開的 issue，處理流程見 [SECURITY.md](SECURITY.md)。非常感謝每一位私下回報的人。
+- 安全問題：[私下回報](https://github.com/iffiX/neutrino/security/advisories/new)，不要開公開的 issue，處理流程見 [SECURITY.md](../SECURITY.md)。非常感謝每一位私下回報的人。
 - 其他問題：[問題回報](https://github.com/iffiX/neutrino/issues/new?template=bug_report.yml)
 - 許願：[想讓微子做的事](https://github.com/iffiX/neutrino/issues/new?template=feature_request.yml)
 
@@ -290,8 +290,8 @@ API 金鑰或者訂閱帳號在中樞上新增一次，每台電腦上的 AI 工
 
 <table>
 <tr>
-<td width="50%"><img src="images/web/outro.webp" width="100%" alt="小狼靠著霓虹地球，拉下墨鏡眨眼" /><br /><img src="images/icons/neutrino_hub/wolf_open.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/neutrino"><b>微子</b></a><br />個人網路存取和 AI 工作流程</td>
-<td width="50%"><img src="images/web/particle_gluono.webp" width="100%" alt="紅色小狼站在儲存轉盤旁，轉盤上是 git、S3、R2、B2、NAS、SSH 和分享" /><br /><img src="images/web/particle_gluono_icon.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/gluono"><b>膠子</b></a><br />大檔案儲存與版本控制</td>
+<td width="50%"><img src="../images/web/outro.webp" width="100%" alt="小狼靠著霓虹地球，拉下墨鏡眨眼" /><br /><img src="../images/icons/neutrino_hub/wolf_open.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/neutrino"><b>微子</b></a><br />網路存取與應用程式部署</td>
+<td width="50%"><img src="../images/web/particle_gluono.webp" width="100%" alt="紅色小狼站在儲存轉盤旁，轉盤上是 git、S3、R2、B2、NAS、SSH 和分享" /><br /><img src="../images/web/particle_gluono_icon.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/gluono"><b>膠子</b></a><br />大檔案儲存與版本控制</td>
 </tr>
 </table>
 
@@ -306,4 +306,4 @@ API 金鑰或者訂閱帳號在中樞上新增一次，每台電腦上的 AI 工
 
 ## 授權條款
 
-微子使用 [MIT](LICENSE) 與 [AGPL-3.0](client/android/LICENSE) 授權條款發布，其中 Android 和 iOS 應用程式使用 AGPL-3.0。作者 Muhan Li / iffiX。
+微子使用 [MIT](../LICENSE) 與 [AGPL-3.0](../client/android/LICENSE) 授權條款發布，其中 Android 和 iOS 應用程式使用 AGPL-3.0。作者 Muhan Li / iffiX。

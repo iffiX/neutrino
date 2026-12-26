@@ -1,20 +1,20 @@
 <div align="center">
 
-<img src="images/icons/neutrino_hub/wolf_open.svg" width="128" alt="Хаб Neutrino" />
+<img src="../images/icons/neutrino_hub/wolf_open.svg" width="128" alt="Хаб Neutrino" />
 
 # Хаб Neutrino
 
 [neutrinohub.net](https://neutrinohub.net/en/)
 
-**AI-приложения в один клик, где бы вы ни были**
+**Приложения в один клик, где бы вы ни были**
 
-AI-инструменты для программирования, AI-ассистенты, чат-боты и локальные большие модели ставятся на ваш собственный компьютер в один клик. Один AI-шлюз хранит ключи и модели, а телефон и ноутбук открывают всё это в любой момент.
+Телефон и ноутбук подключаются к вашему компьютеру откуда угодно, а из одиннадцати способов подключения сам выбирается самый быстрый. Приложения, терминалы, удалённые рабочие столы и файлы собраны в одной панели, а одной ссылкой можно поделиться приложением с одногруппником.
 
-Есть и редакторы, удалённый рабочий стол, терминалы и файлы. Устанавливается на Windows, macOS и Linux. Открытый исходный код, бесплатно, лицензия MIT.
+Редакторы, Git-репозитории, заметки, контейнеры, AI-инструменты для программирования и локальные большие модели ставятся одним кликом. Устанавливается на Windows, macOS и Linux. Открытый исходный код, бесплатно, лицензия MIT.
 
-[简体中文](README.md) · [繁體中文](README.zh-TW.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Türkçe](README.tr.md) · **Русский** · [Deutsch](README.de.md)
+[简体中文](../README.md) · [繁體中文](README.zh-TW.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Türkçe](README.tr.md) · **Русский** · [Deutsch](README.de.md)
 
-[![Лицензия MIT](https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-MIT-0a0e14?labelColor=0a0e14&color=22d3ee)](LICENSE)
+[![Лицензия MIT](https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-MIT-0a0e14?labelColor=0a0e14&color=22d3ee)](../LICENSE)
 [![Версия](https://img.shields.io/github/v/release/iffiX/neutrino?label=%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
 [![Версия для материкового Китая](https://img.shields.io/badge/%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F%20%D0%B4%D0%BB%D1%8F%20%D0%BC%D0%B0%D1%82%D0%B5%D1%80%D0%B8%D0%BA%D0%BE%D0%B2%D0%BE%D0%B3%D0%BE%20%D0%9A%D0%B8%D1%82%D0%B0%D1%8F-CNB-0a0e14?labelColor=0a0e14&color=22d3ee)](https://cnb.cool/iffi-X/neutrino/-/releases)
 [![Системы](https://img.shields.io/badge/%D1%81%D0%B8%D1%81%D1%82%D0%B5%D0%BC%D1%8B-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20iOS-0a0e14?labelColor=0a0e14&color=a78bfa)](https://neutrinohub.net/en/reference/platforms)
@@ -30,7 +30,7 @@ AI-инструменты для программирования, AI-ассис
 
 **[Онлайн-демо](https://neutrinohub.net/demo/)** · **[Установка и документация](https://neutrinohub.net/en/)** · [Скачать](https://github.com/iffiX/neutrino/releases/latest)
 
-<img src="images/web/readme_hero.webp" width="100%" alt="Обзорная страница панели на ноутбуке и список приложений на телефоне" />
+<img src="../images/web/readme_hero.webp" width="100%" alt="Обзорная страница панели на ноутбуке и список приложений на телефоне" />
 
 </div>
 
@@ -40,19 +40,19 @@ AI-инструменты для программирования, AI-ассис
 
 - **Маршрутизация в одном месте**: связь с домашним компьютером даже из самых строгих сетей, 11 способов подключения и сеть по всему миру.
 - **Хаб доступа в одном месте**: приложения, SSH, терминалы, файлы и удалённые рабочие столы открываются в одном клиенте. Вы отдельно задаёте, что доступно каждому устройству, и управляете многими компьютерами сразу.
-- **Панель развёртывания в один клик**: приложения, нужные для AI-процессов, ставятся одним кликом, уже настроенными, а версию можно выбрать.
+- **Панель развёртывания в один клик**: редакторы, Git-репозитории, заметки, контейнеры и AI-инструменты ставятся одним кликом, уже настроенные, в выбранной вами версии.
 
 **Достаточно развернуть его на своём компьютере. Не нужны ни домен, ни отдельный сервер.**
 
 Продолжить работу Claude Code на телефоне, открыть из общежития VS Code на лабораторном компьютере, позвать однокурсника вместе править диплом: ни одной программе больше не нужна настройка окружения или открытый порт.
 
-<img src="images/web/one_scan.webp" width="100%" alt="Маскот протягивает светящийся шар, вокруг шесть значков приложений" />
+<img src="../images/web/one_scan.webp" width="100%" alt="Маскот протягивает светящийся шар, вокруг шесть значков приложений" />
 
 ## Маршрутизация в одном месте
 
 Отсканируйте код телефоном один раз, и приложения вашего компьютера доступны в метро, в скоростном поезде, через Wi-Fi в самолёте или за границей. Все 11 способов подключения проверены на деле, а умная маршрутизация сама выбирает самый быстрый\*. Замер в самолёте через Starlink, через Тихий океан до компьютера в провинции Хубэй: 253 мс туда и обратно, 6,7 Мбит/с на загрузку, 10,1 Мбит/с на отдачу. Из Wi-Fi аэропорта Чикаго до дома: 61 мс туда и обратно, 20 Мбит/с на отдачу. Полное руководство по подключению к дому извне есть в четвёртой части [статей в блогах](#статьи-в-блогах).
 
-<img src="images/web/readme_ways.webp" width="100%" alt="Маскот опирается на неоновый глобус, вокруг 11 способов подключения" />
+<img src="../images/web/readme_ways.webp" width="100%" alt="Маскот опирается на неоновый глобус, вокруг 11 способов подключения" />
 
 \* NetBird, EasyTier и Tailscale выбираются вручную, остальные автоматически. В iOS этих трёх нет, их собственные приложения нужно ставить с американского аккаунта App Store.
 
@@ -62,7 +62,7 @@ AI-инструменты для программирования, AI-ассис
 
 У любого веб-приложения нажмите **Открыть доступ** и получите ссылку. Друг открывает её в браузере и пользуется, ничего не устанавливая. Срок ссылки истекает сам, и её можно отозвать в любой момент.
 
-<img src="images/web/readme_share.webp" width="100%" alt="Два маскота сидят рядом: один держит телефон, другой показывает на экран" />
+<img src="../images/web/readme_share.webp" width="100%" alt="Два маскота сидят рядом: один держит телефон, другой показывает на экран" />
 
 **Адрес для общего доступа share.neutrinohub.net отдаёт только статический клиент размером меньше 40 КБ и не подключается отдельно к серверам Neutrino. Между браузером посетителя и хабом всё зашифровано от начала до конца, и сторонние каналы не видят содержимого. Зеркало этой страницы можно разместить и у себя.**
 
@@ -70,7 +70,7 @@ AI-инструменты для программирования, AI-ассис
 
 AI-инструменты быстро обновляются, требуют много настройки, а некоторые медленно ставятся из источников по умолчанию. Хаб Neutrino ставит их в один клик: от множества AI-провайдеров, локальных моделей и чат-ботов до генерации изображений и видео, заметок, научных статей и контейнеров. Модели и ключи приходят из AI-шлюза, а новые инструменты, которые нужны людям, появляются быстро. Windows, macOS и Linux развёртываются одинаково, и из нескольких источников загрузки сам выбирается самый быстрый.
 
-<img src="images/web/readme_deploy.webp" width="100%" alt="Маскот сидит на блоке с ноутбуком, за ним стена значков приложений" />
+<img src="../images/web/readme_deploy.webp" width="100%" alt="Маскот сидит на блоке с ноутбуком, за ним стена значков приложений" />
 
 | Назначение | Приложения |
 | --- | --- |
@@ -128,13 +128,13 @@ AI-инструменты быстро обновляются, требуют м
 
    [![Скачать: Windows, macOS, Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-22d3ee?style=for-the-badge&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases/latest)
 
-   <img src="images/web/search_hub.svg" width="100%" alt="Поиск Neutrino Hub и запуск" />
+   <img src="../images/web/search_hub.svg" width="100%" alt="Поиск Neutrino Hub и запуск" />
 
 1. Установите клиент на телефон или другой компьютер. iPhone требует [самостоятельной подписи](https://neutrinohub.net/en/access/ios).
 
    [![Скачать: Windows, macOS, Linux, Android, iPhone](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android%20%C2%B7%20iPhone-%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-22d3ee?style=for-the-badge&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases/latest)
 
-   <img src="images/web/client_app.svg" width="100%" alt="Значок клиента Neutrino на рабочем столе" />
+   <img src="../images/web/client_app.svg" width="100%" alt="Значок клиента Neutrino на рабочем столе" />
 
 1. На странице **Клиенты** в панели нажмите **Новая ссылка для клиента**. Телефон сканирует код в разделе **Присоединиться к хабу** приложения, а компьютер вставляет ссылку на странице **Хабы**.
 
@@ -204,12 +204,12 @@ nhub setup
 
 Серия о настройке AI-процессов в Хабе Neutrino написана на китайском. Она ведёт с нуля шаг за шагом, и на каждый шаг есть снимок экрана. Нажмите на значок, чтобы читать часть на этом сайте.
 
-| Статья | <img src="images/web/blogs/csdn.png" width="20" alt="" /><br>CSDN | <img src="images/web/blogs/zhihu.png" width="20" alt="" /><br>Zhihu | <img src="images/web/blogs/tencent.png" width="20" alt="" /><br>Tencent Cloud | <img src="images/web/blogs/aliyun.png" width="20" alt="" /><br>Alibaba Cloud | <img src="images/web/blogs/juejin.png" width="20" alt="" /><br>Juejin | <img src="images/web/blogs/segmentfault.png" width="20" alt="" /><br>SegmentFault |
+| Статья | <img src="../images/web/blogs/csdn.png" width="20" alt="" /><br>CSDN | <img src="../images/web/blogs/zhihu.png" width="20" alt="" /><br>Zhihu | <img src="../images/web/blogs/tencent.png" width="20" alt="" /><br>Tencent Cloud | <img src="../images/web/blogs/aliyun.png" width="20" alt="" /><br>Alibaba Cloud | <img src="../images/web/blogs/juejin.png" width="20" alt="" /><br>Juejin | <img src="../images/web/blogs/segmentfault.png" width="20" alt="" /><br>SegmentFault |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| Часть 1: развернуть OpenCode и запустить локальную большую модель на видеокарте | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171421753) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383544258371895) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2794264) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1789987) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713173731507781686) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048432631) |
-| Часть 2: развернуть Codeg в один клик и собрать команду агентов из китайских моделей | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171604442) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383957569188230) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2796749) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1791494) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713060527442182163) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048471547) |
-| Часть 3: развернуть DeepSeek Harness в один клик и собрать агентов из плагинов | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/172802301) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2118188039067415341) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2816375) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1802616) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7721175831317676083) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048474252) |
-| Часть 4: доступ к своему компьютеру и DeepSeek из любого места | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/173057472) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2119894214834242822) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2821678) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1805898) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7723117772741296168) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048486362) |
+| Часть 1: развернуть OpenCode и запустить локальную большую модель на видеокарте | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171421753) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383544258371895) | [<img src="../images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2794264) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1789987) | [<img src="../images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713173731507781686) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048432631) |
+| Часть 2: развернуть Codeg в один клик и собрать команду агентов из китайских моделей | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171604442) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383957569188230) | [<img src="../images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2796749) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1791494) | [<img src="../images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713060527442182163) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048471547) |
+| Часть 3: развернуть DeepSeek Harness в один клик и собрать агентов из плагинов | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/172802301) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2118188039067415341) | [<img src="../images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2816375) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1802616) | [<img src="../images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7721175831317676083) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048474252) |
+| Часть 4: доступ к своему компьютеру и DeepSeek из любого места | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/173057472) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2119894214834242822) | [<img src="../images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2821678) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1805898) | [<img src="../images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7723117772741296168) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048486362) |
 
 ## Частые вопросы
 
@@ -282,7 +282,7 @@ nhub setup
 
 Хаб Neutrino стремится сделать доступ к своим машинам простым и при этом безопасным. Один человек не найдёт все проблемы, поэтому сканируйте этот репозиторий любым AI-инструментом сколько угодно.
 
-- Проблемы безопасности: [сообщите закрыто](https://github.com/iffiX/neutrino/security/advisories/new), не в публичном issue; порядок работы описан в [SECURITY.md](SECURITY.md). Большое спасибо всем, кто сообщает закрыто.
+- Проблемы безопасности: [сообщите закрыто](https://github.com/iffiX/neutrino/security/advisories/new), не в публичном issue; порядок работы описан в [SECURITY.md](../SECURITY.md). Большое спасибо всем, кто сообщает закрыто.
 - Другие проблемы: [сообщить об ошибке](https://github.com/iffiX/neutrino/issues/new?template=bug_report.yml)
 - Пожелания: [что вы хотите от Neutrino](https://github.com/iffiX/neutrino/issues/new?template=feature_request.yml)
 
@@ -290,8 +290,8 @@ nhub setup
 
 <table>
 <tr>
-<td width="50%"><img src="images/web/outro.webp" width="100%" alt="Маскот опирается на неоновый глобус, приспускает солнечные очки и подмигивает" /><br /><img src="images/icons/neutrino_hub/wolf_open.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/neutrino"><b>Neutrino</b></a><br />Личный сетевой доступ и AI-процессы</td>
-<td width="50%"><img src="images/web/particle_gluono.webp" width="100%" alt="Красный волк у диска хранилища с надписями git, S3, R2, B2, NAS, SSH и общий доступ" /><br /><img src="images/web/particle_gluono_icon.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/gluono"><b>Gluono</b></a><br />Хранение больших файлов и контроль версий</td>
+<td width="50%"><img src="../images/web/outro.webp" width="100%" alt="Маскот опирается на неоновый глобус, приспускает солнечные очки и подмигивает" /><br /><img src="../images/icons/neutrino_hub/wolf_open.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/neutrino"><b>Neutrino</b></a><br />Сетевой доступ и развёртывание приложений</td>
+<td width="50%"><img src="../images/web/particle_gluono.webp" width="100%" alt="Красный волк у диска хранилища с надписями git, S3, R2, B2, NAS, SSH и общий доступ" /><br /><img src="../images/web/particle_gluono_icon.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/gluono"><b>Gluono</b></a><br />Хранение больших файлов и контроль версий</td>
 </tr>
 </table>
 
@@ -306,4 +306,4 @@ nhub setup
 
 ## Лицензия
 
-Neutrino распространяется по лицензиям [MIT](LICENSE) и [AGPL-3.0](client/android/LICENSE). Приложения для Android и iOS используют AGPL-3.0. Автор: Muhan Li / iffiX.
+Neutrino распространяется по лицензиям [MIT](../LICENSE) и [AGPL-3.0](../client/android/LICENSE). Приложения для Android и iOS используют AGPL-3.0. Автор: Muhan Li / iffiX.

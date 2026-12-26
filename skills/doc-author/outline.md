@@ -103,18 +103,21 @@ docs. Each is used once, in words written for this product.
 ## Landing README
 
 Reader: someone on GitHub deciding in one screen whether to install. The README
-exists in the eight languages of the interface. `README.md` is Chinese, the default
-and the source; `README.en.md` is English, written from the same outline.
-`README.zh-TW.md`, `README.ja.md`, `README.ko.md`, `README.tr.md`, `README.ru.md` and
-`README.de.md` are translations of `README.md`, checked against `README.en.md`, and
-change in the same commit as `README.md`. A translation keeps the source's sections,
+exists in the eight languages of the interface. `README.md`, at the root, is Chinese,
+the default and the source; the other seven sit in `readme/`, so the root holds one
+README. `readme/README.en.md` is English, written from the same outline.
+`readme/README.zh-TW.md`, `README.ja.md`, `README.ko.md`, `README.tr.md`, `README.ru.md`
+and `README.de.md` are translations of `README.md`, checked against `README.en.md`, and
+change in the same commit as `README.md`. A path in a file under `readme/` starts with
+`../`. A translation keeps the source's sections,
 tables, pictures, links, commands and numbers in the same order; its product and
 feature names are the ones the table "The fixed names in every language" in
 [ui_text.md](../core-code-author/design/ui_text.md) gives, and its interface labels
 are the ones the interface shows in that language. `README.zh-TW.md` uses the `_zh`
 pictures and the Chinese site pages; the other five use the English pictures and the
 English site pages, because the site is Chinese and English only.
-`README.zh-CN-CNB.md` is the copy the CNB mirror shows. Line 15 of every README is
+`readme/README.zh-CN-CNB.md` is the copy the CNB mirror shows; it becomes the mainland
+tree's root `README.md`, so its paths are written from the root, without `../`. Line 15 of every README is
 the language row, the same eight names in the same order, 简体中文 · 繁體中文 ·
 English · 日本語 · 한국어 · Türkçe · Русский · Deutsch: the current one bold, the
 others linked, and in the CNB copy linked by their full GitHub address.

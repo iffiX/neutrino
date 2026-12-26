@@ -1,20 +1,20 @@
 <div align="center">
 
-<img src="images/icons/neutrino_hub/wolf_open.svg" width="128" alt="Neutrino Hub" />
+<img src="../images/icons/neutrino_hub/wolf_open.svg" width="128" alt="Neutrino Hub" />
 
 # Neutrino Hub
 
 [neutrinohub.net](https://neutrinohub.net/en/)
 
-**AI-Apps mit einem Klick bereitstellen, überall nutzen**
+**Apps mit einem Klick bereitstellen, überall nutzen**
 
-AI-Werkzeuge zum Programmieren, AI-Assistenten, Chatbots und lokale große Modelle installieren sich mit einem Klick auf Ihrem eigenen Rechner. Ein AI-Gateway verwaltet Schlüssel und Modelle, und Smartphone und Laptop öffnen alles jederzeit.
+Smartphone und Laptop erreichen Ihren eigenen Computer von überall, und aus elf Verbindungswegen wird automatisch der schnellste gewählt. Apps, Terminals, Remotedesktops und Dateien liegen in einem Panel, und ein Link teilt eine App mit einem Kommilitonen.
 
-Editoren, Remotedesktop, Terminals und Dateien sind auch dabei. Läuft auf Windows, macOS und Linux. Open Source, kostenlos, MIT-Lizenz.
+Editoren, Git-Repositorys, Notizen, Container, AI-Programmierwerkzeuge und lokale große Modelle installieren sich mit einem Klick. Läuft auf Windows, macOS und Linux. Open Source, kostenlos, MIT-Lizenz.
 
-[简体中文](README.md) · [繁體中文](README.zh-TW.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · **Deutsch**
+[简体中文](../README.md) · [繁體中文](README.zh-TW.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Türkçe](README.tr.md) · [Русский](README.ru.md) · **Deutsch**
 
-[![Lizenz MIT](https://img.shields.io/badge/Lizenz-MIT-0a0e14?labelColor=0a0e14&color=22d3ee)](LICENSE)
+[![Lizenz MIT](https://img.shields.io/badge/Lizenz-MIT-0a0e14?labelColor=0a0e14&color=22d3ee)](../LICENSE)
 [![Version](https://img.shields.io/github/v/release/iffiX/neutrino?label=Version&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
 [![Festlandchina-Version](https://img.shields.io/badge/Festlandchina--Version-CNB-0a0e14?labelColor=0a0e14&color=22d3ee)](https://cnb.cool/iffi-X/neutrino/-/releases)
 [![Systeme](https://img.shields.io/badge/Systeme-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20iOS-0a0e14?labelColor=0a0e14&color=a78bfa)](https://neutrinohub.net/en/reference/platforms)
@@ -30,7 +30,7 @@ Editoren, Remotedesktop, Terminals und Dateien sind auch dabei. Läuft auf Windo
 
 **[Live-Demo](https://neutrinohub.net/demo/)** · **[Installation und Doku](https://neutrinohub.net/en/)** · [Herunterladen](https://github.com/iffiX/neutrino/releases/latest)
 
-<img src="images/web/readme_hero.webp" width="100%" alt="Die Übersicht des Panels auf einem Laptop und die App-Liste auf einem Smartphone" />
+<img src="../images/web/readme_hero.webp" width="100%" alt="Die Übersicht des Panels auf einem Laptop und die App-Liste auf einem Smartphone" />
 
 </div>
 
@@ -40,19 +40,19 @@ Neutrino Hub läuft auf Ihrem eigenen Windows-, macOS- oder Linux-Rechner und is
 
 - **Routing aus einer Hand**: erreicht Ihren Rechner zu Hause auch aus den strengsten Netzen, mit 11 Verbindungswegen und einem Netz, das die ganze Welt umspannt.
 - **Zugriffs-Hub aus einer Hand**: Apps, SSH, Terminals, Dateien und Remotedesktops öffnen sich in einem einzigen Client. Sie legen für jedes Gerät fest, was es nutzen darf, und verwalten viele Rechner gemeinsam.
-- **Panel für Bereitstellung mit einem Klick**: die Apps, die ein AI-Workflow braucht, installieren sich mit einem Klick, fertig eingestellt, in der Version Ihrer Wahl.
+- **Panel für Bereitstellung mit einem Klick**: Editoren, Git-Repositorys, Notizen, Container und AI-Werkzeuge installieren sich mit einem Klick, fertig eingestellt, in der Version Ihrer Wahl.
 
 **Stellen Sie es einfach auf Ihrem eigenen Rechner bereit. Sie brauchen weder eine Domain noch einen zusätzlichen Server.**
 
 Claude Code auf dem Smartphone weiterlaufen lassen, im Wohnheim das VS Code des Laborrechners öffnen, mit Kommilitonen gemeinsam an der Abschlussarbeit feilen: Keine dieser Anwendungen braucht mehr eine eingerichtete Umgebung oder einen geöffneten Port.
 
-<img src="images/web/one_scan.webp" width="100%" alt="Das Maskottchen reicht eine leuchtende Kugel, umgeben von sechs App-Symbolen" />
+<img src="../images/web/one_scan.webp" width="100%" alt="Das Maskottchen reicht eine leuchtende Kugel, umgeben von sechs App-Symbolen" />
 
 ## Routing aus einer Hand
 
 Scannen Sie einmal mit dem Smartphone einen Code, dann nutzen Sie die Apps Ihres Rechners in der U-Bahn, im Schnellzug, im WLAN an Bord oder im Ausland. Alle 11 Verbindungswege sind in der Praxis getestet, und intelligentes Routing nimmt automatisch den schnellsten\*. Gemessen im Flugzeug über Starlink, über den Pazifik bis zu einem Rechner in Hubei: 253 ms Umlaufzeit, 6,7 Mbit/s im Download und 10,1 Mbit/s im Upload. Aus dem WLAN des Flughafens Chicago nach Hause: 61 ms Umlaufzeit und 20 Mbit/s im Upload. Wie Sie von unterwegs Ihren Rechner zu Hause erreichen, zeigt Teil 4 der [Blog-Anleitungen](#blog-anleitungen) Schritt für Schritt.
 
-<img src="images/web/readme_ways.webp" width="100%" alt="Das Maskottchen lehnt an einem Neon-Globus, umgeben von den 11 Verbindungswegen" />
+<img src="../images/web/readme_ways.webp" width="100%" alt="Das Maskottchen lehnt an einem Neon-Globus, umgeben von den 11 Verbindungswegen" />
 
 \* NetBird, EasyTier und Tailscale wählen Sie von Hand, die übrigen laufen automatisch. iOS enthält diese drei nicht; ihre eigenen Apps installieren Sie mit einem US-App-Store-Konto.
 
@@ -62,7 +62,7 @@ Den Client gibt es für Windows, macOS, Linux, Android und iOS. Die Apps, SSH, T
 
 Wählen Sie bei einer beliebigen Web-App **Freigeben**, und Sie erhalten einen Link. Ein Freund öffnet ihn im Browser und nutzt die App, ohne etwas zu installieren. Der Link läuft von selbst ab, und Sie können ihn jederzeit früher widerrufen.
 
-<img src="images/web/readme_share.webp" width="100%" alt="Zwei Maskottchen sitzen nebeneinander, eines hält ein Smartphone, das andere zeigt auf den Bildschirm" />
+<img src="../images/web/readme_share.webp" width="100%" alt="Zwei Maskottchen sitzen nebeneinander, eines hält ein Smartphone, das andere zeigt auf den Bildschirm" />
 
 **Die Freigabeadresse share.neutrinohub.net liefert nur einen statischen Client von unter 40 KB und baut keine zusätzliche Verbindung zu einem Neutrino-Server auf. Zwischen dem Browser des Besuchers und dem Hub ist alles durchgehend verschlüsselt, und Leitungen Dritter sehen den Inhalt nicht. Sie können auch eine eigene Kopie dieser Seite hosten.**
 
@@ -70,7 +70,7 @@ Wählen Sie bei einer beliebigen Web-App **Freigeben**, und Sie erhalten einen L
 
 AI-Werkzeuge ändern sich schnell, brauchen viel Einrichtung, und manche installieren sich aus ihren Standardquellen langsam. Neutrino Hub installiert sie mit einem Klick: von vielen AI-Anbietern, lokalen Modellen und Chatbots bis zu Bild- und Videoerzeugung, Notizen, wissenschaftlichen Arbeiten und Containern. Modelle und Schlüssel kommen alle aus dem AI-Gateway, und neue Werkzeuge, die viele brauchen, kommen schnell dazu. Windows, macOS und Linux werden auf dieselbe Weise bereitgestellt, und von mehreren Downloadquellen wird automatisch die schnellste gewählt.
 
-<img src="images/web/readme_deploy.webp" width="100%" alt="Das Maskottchen sitzt mit einem Laptop auf einem Block, dahinter eine Wand voller App-Symbole" />
+<img src="../images/web/readme_deploy.webp" width="100%" alt="Das Maskottchen sitzt mit einem Laptop auf einem Block, dahinter eine Wand voller App-Symbole" />
 
 | Zweck | Apps |
 | --- | --- |
@@ -128,13 +128,13 @@ Installieren Sie den Hub auf einem Rechner und die App auf dem Smartphone, dann 
 
    [![Herunterladen: Windows, macOS, Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-Herunterladen-22d3ee?style=for-the-badge&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases/latest)
 
-   <img src="images/web/search_hub.svg" width="100%" alt="Neutrino Hub suchen und öffnen" />
+   <img src="../images/web/search_hub.svg" width="100%" alt="Neutrino Hub suchen und öffnen" />
 
 1. Installieren Sie den Client auf dem Smartphone oder einem anderen Rechner. Ein iPhone braucht eine [eigene Signatur](https://neutrinohub.net/en/access/ios).
 
    [![Herunterladen: Windows, macOS, Linux, Android, iPhone](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android%20%C2%B7%20iPhone-Herunterladen-22d3ee?style=for-the-badge&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases/latest)
 
-   <img src="images/web/client_app.svg" width="100%" alt="Das Symbol des Neutrino Client auf einem Desktop" />
+   <img src="../images/web/client_app.svg" width="100%" alt="Das Symbol des Neutrino Client auf einem Desktop" />
 
 1. Wählen Sie auf der Seite **Clients** des Panels **Neuer Client-Link**. Ein Smartphone scannt ihn in der App unter **Einem Hub beitreten**, ein Rechner fügt ihn auf der Seite **Hubs** ein.
 
@@ -204,12 +204,12 @@ Wie Sie einen weiteren Rechner hinzufügen, steht unter [Agents](https://neutrin
 
 Die Reihe zur Einrichtung von AI-Workflows mit Neutrino Hub ist auf Chinesisch geschrieben. Sie führt von null an Schritt für Schritt, mit einem Screenshot für jeden Schritt. Wählen Sie ein Symbol, um einen Teil auf der jeweiligen Website zu lesen.
 
-| Artikel | <img src="images/web/blogs/csdn.png" width="20" alt="" /><br>CSDN | <img src="images/web/blogs/zhihu.png" width="20" alt="" /><br>Zhihu | <img src="images/web/blogs/tencent.png" width="20" alt="" /><br>Tencent Cloud | <img src="images/web/blogs/aliyun.png" width="20" alt="" /><br>Alibaba Cloud | <img src="images/web/blogs/juejin.png" width="20" alt="" /><br>Juejin | <img src="images/web/blogs/segmentfault.png" width="20" alt="" /><br>SegmentFault |
+| Artikel | <img src="../images/web/blogs/csdn.png" width="20" alt="" /><br>CSDN | <img src="../images/web/blogs/zhihu.png" width="20" alt="" /><br>Zhihu | <img src="../images/web/blogs/tencent.png" width="20" alt="" /><br>Tencent Cloud | <img src="../images/web/blogs/aliyun.png" width="20" alt="" /><br>Alibaba Cloud | <img src="../images/web/blogs/juejin.png" width="20" alt="" /><br>Juejin | <img src="../images/web/blogs/segmentfault.png" width="20" alt="" /><br>SegmentFault |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| Teil 1: OpenCode bereitstellen und ein lokales großes Modell auf der Grafikkarte betreiben | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171421753) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383544258371895) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2794264) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1789987) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713173731507781686) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048432631) |
-| Teil 2: Codeg mit einem Klick bereitstellen und aus chinesischen Modellen Agenten-Teams bilden | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171604442) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383957569188230) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2796749) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1791494) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713060527442182163) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048471547) |
-| Teil 3: DeepSeek Harness mit einem Klick bereitstellen und Agenten aus Plugins zusammensetzen | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/172802301) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2118188039067415341) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2816375) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1802616) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7721175831317676083) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048474252) |
-| Teil 4: Ihren Rechner und DeepSeek von überall erreichen | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/173057472) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2119894214834242822) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2821678) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1805898) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7723117772741296168) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048486362) |
+| Teil 1: OpenCode bereitstellen und ein lokales großes Modell auf der Grafikkarte betreiben | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171421753) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383544258371895) | [<img src="../images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2794264) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1789987) | [<img src="../images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713173731507781686) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048432631) |
+| Teil 2: Codeg mit einem Klick bereitstellen und aus chinesischen Modellen Agenten-Teams bilden | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171604442) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383957569188230) | [<img src="../images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2796749) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1791494) | [<img src="../images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713060527442182163) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048471547) |
+| Teil 3: DeepSeek Harness mit einem Klick bereitstellen und Agenten aus Plugins zusammensetzen | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/172802301) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2118188039067415341) | [<img src="../images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2816375) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1802616) | [<img src="../images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7721175831317676083) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048474252) |
+| Teil 4: Ihren Rechner und DeepSeek von überall erreichen | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/173057472) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2119894214834242822) | [<img src="../images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2821678) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1805898) | [<img src="../images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7723117772741296168) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048486362) |
 
 ## Häufige Fragen
 
@@ -282,7 +282,7 @@ Neutrino Hub bringt diese Software mit:
 
 Neutrino Hub soll den Zugriff auf die eigenen Maschinen einfach machen und diesen Zugriff sicher halten. Eine Person allein findet nicht jedes Problem, also scannen Sie dieses Repository mit jedem AI-Werkzeug, so gründlich Sie wollen.
 
-- Sicherheitsprobleme: [vertraulich melden](https://github.com/iffiX/neutrino/security/advisories/new), nicht in einem öffentlichen Issue; den Ablauf beschreibt [SECURITY.md](SECURITY.md). Herzlichen Dank an alle, die vertraulich melden.
+- Sicherheitsprobleme: [vertraulich melden](https://github.com/iffiX/neutrino/security/advisories/new), nicht in einem öffentlichen Issue; den Ablauf beschreibt [SECURITY.md](../SECURITY.md). Herzlichen Dank an alle, die vertraulich melden.
 - Andere Probleme: [Fehlerbericht](https://github.com/iffiX/neutrino/issues/new?template=bug_report.yml)
 - Wünsche: [was Neutrino für Sie tun soll](https://github.com/iffiX/neutrino/issues/new?template=feature_request.yml)
 
@@ -290,8 +290,8 @@ Neutrino Hub soll den Zugriff auf die eigenen Maschinen einfach machen und diese
 
 <table>
 <tr>
-<td width="50%"><img src="images/web/outro.webp" width="100%" alt="Das Maskottchen lehnt an einem Neon-Globus, zieht die Sonnenbrille herunter und zwinkert" /><br /><img src="images/icons/neutrino_hub/wolf_open.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/neutrino"><b>Neutrino</b></a><br />Persönlicher Netzwerkzugriff und AI-Workflows</td>
-<td width="50%"><img src="images/web/particle_gluono.webp" width="100%" alt="Ein roter Wolf neben einer Speicherscheibe mit git, S3, R2, B2, NAS, SSH und Freigabe" /><br /><img src="images/web/particle_gluono_icon.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/gluono"><b>Gluono</b></a><br />Speicherung großer Dateien und Versionskontrolle</td>
+<td width="50%"><img src="../images/web/outro.webp" width="100%" alt="Das Maskottchen lehnt an einem Neon-Globus, zieht die Sonnenbrille herunter und zwinkert" /><br /><img src="../images/icons/neutrino_hub/wolf_open.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/neutrino"><b>Neutrino</b></a><br />Netzwerkzugriff und App-Bereitstellung</td>
+<td width="50%"><img src="../images/web/particle_gluono.webp" width="100%" alt="Ein roter Wolf neben einer Speicherscheibe mit git, S3, R2, B2, NAS, SSH und Freigabe" /><br /><img src="../images/web/particle_gluono_icon.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/gluono"><b>Gluono</b></a><br />Speicherung großer Dateien und Versionskontrolle</td>
 </tr>
 </table>
 
@@ -306,4 +306,4 @@ Mehr Zeit für das, wofür Sie sie einst aufgebaut haben.
 
 ## Lizenz
 
-Neutrino wird unter den Lizenzen [MIT](LICENSE) und [AGPL-3.0](client/android/LICENSE) verteilt. Die Android- und iOS-Apps verwenden AGPL-3.0. Autor: Muhan Li / iffiX.
+Neutrino wird unter den Lizenzen [MIT](../LICENSE) und [AGPL-3.0](../client/android/LICENSE) verteilt. Die Android- und iOS-Apps verwenden AGPL-3.0. Autor: Muhan Li / iffiX.

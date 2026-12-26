@@ -21,19 +21,11 @@ from shared.constants import (
     PACKAGING_RELEASE_SITES,
 )
 
-# The mainland tree's README is the CNB one, under the name CNB shows.
+# The mainland tree's README is the CNB one, under the name CNB shows; the
+# folder of the other languages' READMEs is dropped with it.
 EDITION_README = "README.md"
-EDITION_CN_README_SOURCE = "README.zh-CN-CNB.md"
-EDITION_CN_DROPPED_READMES = (
-    "README.en.md",
-    "README.zh-TW.md",
-    "README.ja.md",
-    "README.ko.md",
-    "README.tr.md",
-    "README.ru.md",
-    "README.de.md",
-    EDITION_CN_README_SOURCE,
-)
+EDITION_README_DIR = "readme"
+EDITION_CN_README_SOURCE = f"{EDITION_README_DIR}/README.zh-CN-CNB.md"
 
 
 def make_cn_tree(root: Path) -> None:
@@ -63,8 +55,7 @@ def make_cn_tree(root: Path) -> None:
     (root / EDITION_README).write_text(
         source.read_text(encoding="utf-8"), encoding="utf-8"
     )
-    for name in EDITION_CN_DROPPED_READMES:
-        (root / name).unlink(missing_ok=True)
+    shutil.rmtree(root / EDITION_README_DIR)
     check_tree(root, "cn")
 
 

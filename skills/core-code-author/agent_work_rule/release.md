@@ -103,9 +103,9 @@ commit without the listed paths, with the root `EDITION` file holding
 of the CNB repository, a development run from it and its install scripts
 all read `cn`, and `upstream_sources/` holding the upstream
 source of what the `cn` packages hold. Its `README.md` is the
-repository's `README.zh-CN-CNB.md`, the page CNB shows, and its root
-holds no other README, so a tree holding `README.zh-CN-CNB.md` is a full
-tree. Every `cn` package, a hub or an agent, is built from
+repository's `readme/README.zh-CN-CNB.md`, the page CNB shows, and it
+holds no `readme/` folder, so a tree holding `readme/README.zh-CN-CNB.md` is
+a full tree. Every `cn` package, a hub or an agent, is built from
 this tree, unpacked, and never from the full checkout.
 
 A `cn` build exits with one sentence naming the path when any listed path

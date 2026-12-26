@@ -1,20 +1,20 @@
 <div align="center">
 
-<img src="images/icons/neutrino_hub/wolf_open.svg" width="128" alt="Neutrino Hub" />
+<img src="../images/icons/neutrino_hub/wolf_open.svg" width="128" alt="Neutrino Hub" />
 
 # Neutrino Hub
 
 [neutrinohub.net](https://neutrinohub.net/en/)
 
-**AI uygulamalarını tek tıkla kurun, her yerde kullanın**
+**Uygulamaları tek tıkla kurun, her yerde kullanın**
 
-Kod yazan AI araçları, AI asistanları, sohbet botları ve yerel büyük modeller tek tıkla kendi bilgisayarınıza kurulur. Tek bir AI ağ geçidi anahtarları ve modelleri yönetir, telefonunuz ve dizüstü bilgisayarınız onları her an açar.
+Telefonunuz ve dizüstü bilgisayarınız her yerden kendi bilgisayarınıza bağlanır; on bir bağlantı yolu arasından en hızlısı kendiliğinden seçilir. Uygulamalar, terminaller, uzak masaüstleri ve dosyalar tek bir panelde durur; tek bir bağlantıyla bir uygulamayı sınıf arkadaşınızla paylaşırsınız.
 
-Düzenleyiciler, uzak masaüstü, terminaller ve dosyalar da var. Windows, macOS ve Linux'a kurulur. Açık kaynak, ücretsiz, MIT lisanslı.
+Düzenleyiciler, Git depoları, notlar, konteynerler, AI kodlama araçları ve yerel büyük modeller tek tıkla kurulur. Windows, macOS ve Linux'a kurulur. Açık kaynak, ücretsiz, MIT lisanslı.
 
-[简体中文](README.md) · [繁體中文](README.zh-TW.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · **Türkçe** · [Русский](README.ru.md) · [Deutsch](README.de.md)
+[简体中文](../README.md) · [繁體中文](README.zh-TW.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · **Türkçe** · [Русский](README.ru.md) · [Deutsch](README.de.md)
 
-[![Lisans MIT](https://img.shields.io/badge/lisans-MIT-0a0e14?labelColor=0a0e14&color=22d3ee)](LICENSE)
+[![Lisans MIT](https://img.shields.io/badge/lisans-MIT-0a0e14?labelColor=0a0e14&color=22d3ee)](../LICENSE)
 [![Sürüm](https://img.shields.io/github/v/release/iffiX/neutrino?label=s%C3%BCr%C3%BCm&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
 [![Çin anakarası sürümü](https://img.shields.io/badge/%C3%87in%20anakaras%C4%B1%20s%C3%BCr%C3%BCm%C3%BC-CNB-0a0e14?labelColor=0a0e14&color=22d3ee)](https://cnb.cool/iffi-X/neutrino/-/releases)
 [![Platformlar](https://img.shields.io/badge/platformlar-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20iOS-0a0e14?labelColor=0a0e14&color=a78bfa)](https://neutrinohub.net/en/reference/platforms)
@@ -30,7 +30,7 @@ Düzenleyiciler, uzak masaüstü, terminaller ve dosyalar da var. Windows, macOS
 
 **[Canlı demo](https://neutrinohub.net/demo/)** · **[Kurulum ve belgeler](https://neutrinohub.net/en/)** · [İndir](https://github.com/iffiX/neutrino/releases/latest)
 
-<img src="images/web/readme_hero.webp" width="100%" alt="Dizüstü bilgisayarda panelin genel görünümü, telefonda uygulama listesi" />
+<img src="../images/web/readme_hero.webp" width="100%" alt="Dizüstü bilgisayarda panelin genel görünümü, telefonda uygulama listesi" />
 
 </div>
 
@@ -40,19 +40,19 @@ Neutrino Hub, kendi Windows, macOS veya Linux bilgisayarınızda çalışır ve 
 
 - **Hepsi bir arada yönlendirme**: en zorlu ağlardan bile evdeki bilgisayarınıza bağlanır; 11 bağlantı yolu vardır ve tüm dünyayı kapsayan bir ağ kurar.
 - **Hepsi bir arada erişim merkezi**: uygulamalar, SSH, terminaller, dosyalar ve uzak masaüstleri tek bir istemciden açılır. Her cihazın neleri kullanabileceğini ayrı ayrı ayarlar, birçok bilgisayarı birlikte yönetirsiniz.
-- **Tek tıkla kurulum paneli**: bir AI iş akışının ihtiyaç duyduğu uygulamalar tek tıkla, ayarları yapılmış olarak kurulur; sürümü de siz seçersiniz.
+- **Tek tıkla kurulum paneli**: düzenleyiciler, Git depoları, notlar, konteynerler ve AI araçları tek tıkla, ayarları yapılmış olarak kurulur; sürümü de siz seçersiniz.
 
 **Kendi bilgisayarınıza kurmanız yeterli. Alan adı da ek sunucu da gerekmez.**
 
 Claude Code'u telefonda kaldığınız yerden sürdürmek, yurttan laboratuvardaki VS Code'u açmak, tezinizi bir arkadaşınızla birlikte düzeltmek: hiçbiri için artık ortam kurmanız ya da port açmanız gerekmez.
 
-<img src="images/web/one_scan.webp" width="100%" alt="Maskot parlayan bir küre uzatıyor, çevresinde altı uygulama simgesi var" />
+<img src="../images/web/one_scan.webp" width="100%" alt="Maskot parlayan bir küre uzatıyor, çevresinde altı uygulama simgesi var" />
 
 ## Hepsi bir arada yönlendirme
 
 Telefonunuzla bir kez kod tarayın; metroda, hızlı trende, uçak Wi-Fi'ında ya da yurt dışında bilgisayarınızdaki uygulamaları kullanın. 11 bağlantı yolunun hepsi gerçekten test edildi ve akıllı yönlendirme en hızlısını kendiliğinden kullanır\*. Uçakta Starlink üzerinden Pasifik'i aşıp Hubei'deki bir bilgisayara bağlanınca ölçülen değerler: 253 ms gidiş-dönüş, 6,7 Mbps indirme, 10,1 Mbps yükleme. Chicago havalimanının Wi-Fi'ından eve: 61 ms gidiş-dönüş, 20 Mbps yükleme. Dışarıdan eve bağlanmanın tam anlatımı [Blog rehberleri](#blog-rehberleri) bölümünün 4. yazısında.
 
-<img src="images/web/readme_ways.webp" width="100%" alt="Maskot neon bir dünyaya yaslanmış, çevresinde 11 bağlantı yolu" />
+<img src="../images/web/readme_ways.webp" width="100%" alt="Maskot neon bir dünyaya yaslanmış, çevresinde 11 bağlantı yolu" />
 
 \* NetBird, EasyTier ve Tailscale'i elle seçersiniz, gerisi otomatiktir. iOS bu üçünü içermez; kendi uygulamalarını bir ABD App Store hesabıyla kurmanız gerekir.
 
@@ -62,7 +62,7 @@ Telefonunuzla bir kez kod tarayın; metroda, hızlı trende, uçak Wi-Fi'ında y
 
 Herhangi bir web uygulamasında **Paylaş**'a basınca bir bağlantı alırsınız. Arkadaşınız onu tarayıcıda açar ve hiçbir şey kurmadan kullanır. Bağlantının süresi kendiliğinden dolar, isterseniz daha önce de geri alabilirsiniz.
 
-<img src="images/web/readme_share.webp" width="100%" alt="İki maskot yan yana oturuyor; biri telefon tutuyor, diğeri ekranı gösteriyor" />
+<img src="../images/web/readme_share.webp" width="100%" alt="İki maskot yan yana oturuyor; biri telefon tutuyor, diğeri ekranı gösteriyor" />
 
 **Paylaşım adresi share.neutrinohub.net yalnızca 40 KB'tan küçük statik bir istemci sunar ve hiçbir Neutrino sunucusuna ayrıca bağlanmaz. Ziyaretçinin tarayıcısı ile hub arasındaki bağlantı baştan sona şifrelidir; üçüncü taraf hatlar içeriği göremez. Bu sayfanın bir kopyasını kendiniz de barındırabilirsiniz.**
 
@@ -70,7 +70,7 @@ Herhangi bir web uygulamasında **Paylaş**'a basınca bir bağlantı alırsın�
 
 AI araçları hızlı güncellenir, çok ayar ister ve bazıları varsayılan kaynaklarından yavaş kurulur. Neutrino Hub onları tek tıkla kurar: birçok AI sağlayıcısından, yerel modellerden ve sohbet botlarından görsel ve video üretimine, notlara, makalelere ve konteynerlere kadar. Modeller ve anahtarlar hep AI ağ geçidinden gelir, insanların ihtiyaç duyduğu yeni araçlar da hızla eklenir. Windows, macOS ve Linux aynı yolla kurulur; birden çok indirme kaynağından en hızlısı kendiliğinden seçilir.
 
-<img src="images/web/readme_deploy.webp" width="100%" alt="Maskot bir bloğun üstünde dizüstü bilgisayar kullanıyor, arkasında uygulama simgeleriyle dolu bir duvar" />
+<img src="../images/web/readme_deploy.webp" width="100%" alt="Maskot bir bloğun üstünde dizüstü bilgisayar kullanıyor, arkasında uygulama simgeleriyle dolu bir duvar" />
 
 | Kullanım | Uygulamalar |
 | --- | --- |
@@ -128,13 +128,13 @@ Bilgisayara hub'ı, telefona uygulamayı kurun ve bir kez kod tarayın.
 
    [![İndir: Windows, macOS, Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-%C4%B0ndir-22d3ee?style=for-the-badge&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases/latest)
 
-   <img src="images/web/search_hub.svg" width="100%" alt="Neutrino Hub'ı arayıp açma" />
+   <img src="../images/web/search_hub.svg" width="100%" alt="Neutrino Hub'ı arayıp açma" />
 
 1. Telefona ya da başka bir bilgisayara istemciyi kurun. iPhone için [kendiniz imzalamanız](https://neutrinohub.net/en/access/ios) gerekir.
 
    [![İndir: Windows, macOS, Linux, Android, iPhone](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android%20%C2%B7%20iPhone-%C4%B0ndir-22d3ee?style=for-the-badge&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases/latest)
 
-   <img src="images/web/client_app.svg" width="100%" alt="Masaüstünde Neutrino istemcisinin simgesi" />
+   <img src="../images/web/client_app.svg" width="100%" alt="Masaüstünde Neutrino istemcisinin simgesi" />
 
 1. Panelin **İstemciler** sayfasında **Yeni istemci bağlantısı**'na basın. Telefon kodu uygulamadaki **Hub'a katıl** bölümünde tarar, bilgisayar bağlantıyı **Hub'lar** sayfasına yapıştırır.
 
@@ -204,12 +204,12 @@ Başka bir bilgisayar eklemek için [Ajanlar](https://neutrinohub.net/en/hub/age
 
 Neutrino Hub AI iş akışı kurulum dizisi Çince yazılmıştır; sıfırdan adım adım ilerler ve her adımın ekran görüntüsü vardır. Bir yazıyı o sitede okumak için simgesine basın.
 
-| Yazı | <img src="images/web/blogs/csdn.png" width="20" alt="" /><br>CSDN | <img src="images/web/blogs/zhihu.png" width="20" alt="" /><br>Zhihu | <img src="images/web/blogs/tencent.png" width="20" alt="" /><br>Tencent Cloud | <img src="images/web/blogs/aliyun.png" width="20" alt="" /><br>Alibaba Cloud | <img src="images/web/blogs/juejin.png" width="20" alt="" /><br>Juejin | <img src="images/web/blogs/segmentfault.png" width="20" alt="" /><br>SegmentFault |
+| Yazı | <img src="../images/web/blogs/csdn.png" width="20" alt="" /><br>CSDN | <img src="../images/web/blogs/zhihu.png" width="20" alt="" /><br>Zhihu | <img src="../images/web/blogs/tencent.png" width="20" alt="" /><br>Tencent Cloud | <img src="../images/web/blogs/aliyun.png" width="20" alt="" /><br>Alibaba Cloud | <img src="../images/web/blogs/juejin.png" width="20" alt="" /><br>Juejin | <img src="../images/web/blogs/segmentfault.png" width="20" alt="" /><br>SegmentFault |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
-| 1. bölüm: OpenCode'u kurun ve ekran kartında yerel bir büyük model çalıştırın | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171421753) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383544258371895) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2794264) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1789987) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713173731507781686) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048432631) |
-| 2. bölüm: Codeg'i tek tıkla kurun, Çin modelleriyle ajan ekipleri oluşturun | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171604442) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383957569188230) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2796749) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1791494) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713060527442182163) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048471547) |
-| 3. bölüm: DeepSeek Harness'ı tek tıkla kurun, eklentilerle ajan oluşturun | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/172802301) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2118188039067415341) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2816375) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1802616) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7721175831317676083) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048474252) |
-| 4. bölüm: Bilgisayarınıza ve DeepSeek'e her yerden erişin | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/173057472) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2119894214834242822) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2821678) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1805898) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7723117772741296168) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048486362) |
+| 1. bölüm: OpenCode'u kurun ve ekran kartında yerel bir büyük model çalıştırın | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171421753) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383544258371895) | [<img src="../images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2794264) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1789987) | [<img src="../images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713173731507781686) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048432631) |
+| 2. bölüm: Codeg'i tek tıkla kurun, Çin modelleriyle ajan ekipleri oluşturun | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171604442) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383957569188230) | [<img src="../images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2796749) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1791494) | [<img src="../images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713060527442182163) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048471547) |
+| 3. bölüm: DeepSeek Harness'ı tek tıkla kurun, eklentilerle ajan oluşturun | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/172802301) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2118188039067415341) | [<img src="../images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2816375) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1802616) | [<img src="../images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7721175831317676083) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048474252) |
+| 4. bölüm: Bilgisayarınıza ve DeepSeek'e her yerden erişin | [<img src="../images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/173057472) | [<img src="../images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2119894214834242822) | [<img src="../images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2821678) | [<img src="../images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1805898) | [<img src="../images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7723117772741296168) | [<img src="../images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048486362) |
 
 ## Sık sorulan sorular
 
@@ -282,7 +282,7 @@ Neutrino Hub şu yazılımlarla birlikte gelir:
 
 Neutrino Hub, herkesin kendi makinelerine kolayca ulaşmasını ve bu erişimin güvenli olmasını amaçlar. Tek bir kişi her sorunu bulamaz; bu depoyu istediğiniz AI aracıyla dilediğiniz kadar tarayın.
 
-- Güvenlik sorunları: [gizlice bildirin](https://github.com/iffiX/neutrino/security/advisories/new), herkese açık bir issue açmayın; süreç [SECURITY.md](SECURITY.md) dosyasında. Gizlice bildiren herkese çok teşekkürler.
+- Güvenlik sorunları: [gizlice bildirin](https://github.com/iffiX/neutrino/security/advisories/new), herkese açık bir issue açmayın; süreç [SECURITY.md](../SECURITY.md) dosyasında. Gizlice bildiren herkese çok teşekkürler.
 - Diğer sorunlar: [hata bildirimi](https://github.com/iffiX/neutrino/issues/new?template=bug_report.yml)
 - İstekler: [Neutrino'nun yapmasını istedikleriniz](https://github.com/iffiX/neutrino/issues/new?template=feature_request.yml)
 
@@ -290,8 +290,8 @@ Neutrino Hub, herkesin kendi makinelerine kolayca ulaşmasını ve bu erişimin 
 
 <table>
 <tr>
-<td width="50%"><img src="images/web/outro.webp" width="100%" alt="Maskot neon bir dünyaya yaslanmış, güneş gözlüğünü indirip göz kırpıyor" /><br /><img src="images/icons/neutrino_hub/wolf_open.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/neutrino"><b>Neutrino</b></a><br />Kişisel ağ erişimi ve AI iş akışları</td>
-<td width="50%"><img src="images/web/particle_gluono.webp" width="100%" alt="Kırmızı bir kurt, üzerinde git, S3, R2, B2, NAS, SSH ve paylaşım yazan bir depolama kadranının yanında" /><br /><img src="images/web/particle_gluono_icon.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/gluono"><b>Gluono</b></a><br />Büyük dosya depolama ve sürüm kontrolü</td>
+<td width="50%"><img src="../images/web/outro.webp" width="100%" alt="Maskot neon bir dünyaya yaslanmış, güneş gözlüğünü indirip göz kırpıyor" /><br /><img src="../images/icons/neutrino_hub/wolf_open.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/neutrino"><b>Neutrino</b></a><br />Ağ erişimi ve uygulama kurulumu</td>
+<td width="50%"><img src="../images/web/particle_gluono.webp" width="100%" alt="Kırmızı bir kurt, üzerinde git, S3, R2, B2, NAS, SSH ve paylaşım yazan bir depolama kadranının yanında" /><br /><img src="../images/web/particle_gluono_icon.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/gluono"><b>Gluono</b></a><br />Büyük dosya depolama ve sürüm kontrolü</td>
 </tr>
 </table>
 
@@ -306,4 +306,4 @@ Daha çok zamanı, o ortamı en baştan kurmanıza yol açan işe verin.
 
 ## Lisans
 
-Neutrino, [MIT](LICENSE) ve [AGPL-3.0](client/android/LICENSE) lisanslarıyla dağıtılır. Android ve iOS uygulamaları AGPL-3.0 kullanır. Yazar: Muhan Li / iffiX.
+Neutrino, [MIT](../LICENSE) ve [AGPL-3.0](../client/android/LICENSE) lisanslarıyla dağıtılır. Android ve iOS uygulamaları AGPL-3.0 kullanır. Yazar: Muhan Li / iffiX.

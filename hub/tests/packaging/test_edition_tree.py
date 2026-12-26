@@ -47,10 +47,13 @@ def intl_tree(root: Path) -> Path:
         )
     (root / "EDITION").write_text("intl\n", encoding="utf-8")
     (root / "README.md").write_text("# 完整的 README\n", encoding="utf-8")
-    (root / "README.en.md").write_text("# the English README\n", encoding="utf-8")
+    (root / "readme").mkdir()
+    (root / "readme" / "README.en.md").write_text("# English\n", encoding="utf-8")
     for language in TRANSLATED_README_LANGUAGES:
-        (root / f"README.{language}.md").write_text("# translated\n", "utf-8")
-    (root / "README.zh-CN-CNB.md").write_text("# CNB 的 README\n", "utf-8")
+        (root / "readme" / f"README.{language}.md").write_text(
+            "# translated\n", "utf-8"
+        )
+    (root / "readme" / "README.zh-CN-CNB.md").write_text("# CNB 的 README\n", "utf-8")
     (root / "hub" / "neutrino_hub" / "kept.py").write_text("", encoding="utf-8")
     return root
 
@@ -107,33 +110,35 @@ def test_the_mainland_readme_is_the_cnb_one_and_the_only_one(tmp_path):
     make_cn_tree(root)
 
     assert (root / "README.md").read_text(encoding="utf-8") == "# CNB 的 README\n"
-    assert not (root / "README.en.md").exists()
-    assert not (root / "README.zh-CN-CNB.md").exists()
+    assert not (root / "readme").exists()
     assert sorted(p.name for p in root.glob("README*")) == ["README.md"]
 
 
 def test_a_tree_without_the_cnb_readme_stops_the_mainland_tree(tmp_path):
     root = intl_tree(tmp_path)
-    (root / "README.zh-CN-CNB.md").unlink()
+    (root / "readme" / "README.zh-CN-CNB.md").unlink()
 
-    with pytest.raises(SystemExit, match="holds no README.zh-CN-CNB.md"):
+    with pytest.raises(SystemExit, match="holds no readme/README.zh-CN-CNB.md"):
         make_cn_tree(root)
 
 
 def test_the_cnb_readme_tells_a_mainland_tree_from_a_full_one(tmp_path):
     root = intl_tree(tmp_path)
     make_cn_tree(root)
-    (root / "README.zh-CN-CNB.md").write_text("# back\n", encoding="utf-8")
+    (root / "readme").mkdir()
+    (root / "readme" / "README.zh-CN-CNB.md").write_text("# back\n", "utf-8")
 
-    with pytest.raises(SystemExit, match="a cn tree holds README.zh-CN-CNB.md"):
+    with pytest.raises(SystemExit, match="a cn tree holds readme/README.zh-CN-CNB.md"):
         check_tree(root, "cn")
 
 
 def test_an_intl_tree_lacking_the_cnb_readme_is_refused(tmp_path):
     root = intl_tree(tmp_path)
-    (root / "README.zh-CN-CNB.md").unlink()
+    (root / "readme" / "README.zh-CN-CNB.md").unlink()
 
-    with pytest.raises(SystemExit, match="an intl tree lacks README.zh-CN-CNB.md"):
+    with pytest.raises(
+        SystemExit, match="an intl tree lacks readme/README.zh-CN-CNB.md"
+    ):
         check_tree(root, "intl")
 
 
