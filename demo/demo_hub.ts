@@ -1632,9 +1632,18 @@ export class DemoHub {
   private accountsView(device: DemoDevice, name: string): EnabledAccountsView {
     const state = this.moduleDeviceState(device, name);
     const spec = demoModule(name);
+    const chosen = device.modules[name]?.components ?? null;
     return {
       ...state,
       device_id: device.id,
+      is_network_app_chosen:
+        spec === null ||
+        spec.components.length === 0 ||
+        spec.components.some(
+          (component) =>
+            (chosen === null || chosen.includes(component.id)) &&
+            component.capabilities.includes("network_app"),
+        ),
       default_account: device.accounts[0] ?? "",
       accounts: device.accounts.map((account) => ({
         account,

@@ -556,6 +556,7 @@ where they fit.
 | `code.version_older_than_run` | {module} has run {newest_run} on this machine and moved its data forward, so it cannot install the older {version}. | {module} 在这个系统上运行过 {newest_run}，数据已经往前迁移，不能安装更旧的 {version}。 |
 | `code.module_obsolete` | {module} is no longer supported and cannot be installed or changed. | {module} 已不再支持，不能安装或更改。 |
 | `code.components_empty` | Choose at least one component. | 至少选择一个组件。 |
+| `code.network_app_not_chosen` | {module} serves no accounts while its web service is not chosen. | {module} 的网页服务没有勾选，不能为账户启用。 |
 | `code.component_unknown` | This machine has no component {component}. | 这个系统没有组件 {component}。 |
 | `code.component_unsupported` | This machine cannot install the component {component}. | 这个系统不能安装组件 {component}。 |
 | `ui.modules.stopped_hint`, the hint of every apply bar of a module's panel while its module's `want` is not `running`, and under the file share's folder shares. The panels of the modules the agent carries keep their own hint | The module is stopped; these settings take effect at the next Start. | 模块已停止，这些设置在下次启动时生效。 |

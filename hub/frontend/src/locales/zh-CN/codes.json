@@ -451,5 +451,6 @@
   "code.module_obsolete": "{module} 已不再支持，不能安装或更改。",
   "code.components_empty": "至少选择一个组件。",
   "code.component_unknown": "这个系统没有组件 {component}。",
-  "code.component_unsupported": "这个系统不能安装组件 {component}。"
+  "code.component_unsupported": "这个系统不能安装组件 {component}。",
+  "code.network_app_not_chosen": "{module} 的网页服务没有勾选，不能为账户启用。"
 }

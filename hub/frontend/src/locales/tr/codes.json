@@ -451,5 +451,6 @@
   "code.module_obsolete": "{module} modülü artık desteklenmiyor; yüklenemez veya değiştirilemez.",
   "code.components_empty": "En az bir bileşen seçin.",
   "code.component_unknown": "Bu makinede {component} bileşeni yok.",
-  "code.component_unsupported": "Bu makineye {component} bileşeni yüklenemez."
+  "code.component_unsupported": "Bu makineye {component} bileşeni yüklenemez.",
+  "code.network_app_not_chosen": "{module} web hizmeti seçili olmadığından hesaplar için açılamaz."
 }

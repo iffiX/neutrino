@@ -6,6 +6,12 @@
   border-radius: var(--radius-md);
 }
 
+/* A module whose network app's component the machine does not install:
+   every row greyed. */
+.instances_rows--off {
+  opacity: 0.45;
+}
+
 .instances_row {
   display: flex;
   flex-wrap: wrap;

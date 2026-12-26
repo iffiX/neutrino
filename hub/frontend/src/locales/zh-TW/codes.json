@@ -451,5 +451,6 @@
   "code.module_obsolete": "{module} 已不再支援，不能安裝或變更。",
   "code.components_empty": "至少選擇一個元件。",
   "code.component_unknown": "這個系統沒有元件 {component}。",
-  "code.component_unsupported": "這個系統不能安裝元件 {component}。"
+  "code.component_unsupported": "這個系統不能安裝元件 {component}。",
+  "code.network_app_not_chosen": "{module} 的網頁服務沒有勾選，不能為帳戶啟用。"
 }

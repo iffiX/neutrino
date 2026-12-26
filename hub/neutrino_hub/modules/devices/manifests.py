@@ -47,6 +47,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_ARTIFACT_KIND_ZIP,
     DEVICE_CAPABILITIES,
     DEVICE_CAPABILITY_DESKTOP,
+    DEVICE_CAPABILITY_NETWORK_APP,
     DEVICE_COMPONENT_PATTERN,
     DEVICE_COMPONENTS_KEY,
     DEVICE_DESKTOPS_KEY,
@@ -334,6 +335,32 @@ def chosen_components(
     if chosen is None:
         return supported
     return [name for name in supported if name in chosen]
+
+
+def is_network_app_chosen(
+    manifest: "dict | None", entry: "dict | None", platform: dict, chosen
+) -> bool:
+    """Whether one machine installs the component of a module that serves its network app.
+
+    Args:
+        manifest: The module's manifest.
+        entry: Its entry for the machine's platform; None for none known.
+        platform: The tuple the agent reported.
+        chosen: The ids ``modules.json`` names for the module; None for
+            none named.
+
+    Returns:
+        True for a module of one component and for no entry known; for a
+        module of several, whether a component the machine installs names
+        ``network_app``.
+    """
+    components = module_components(manifest)
+    if not components or entry is None:
+        return True
+    return any(
+        DEVICE_CAPABILITY_NETWORK_APP in (components[name].get("capabilities") or [])
+        for name in chosen_components(manifest, entry, platform, chosen)
+    )
 
 
 def component_capabilities(manifest: "dict | None", entry: "dict | None") -> list:

@@ -1729,6 +1729,9 @@ export interface EnabledAccountsView extends ModuleDeviceState {
   terms_url?: string;
   /** The version the machine reports; empty before it reports one. */
   version?: string;
+  /** Whether the machine installs the component that serves the module's
+   * network app; false greys every account row. */
+  is_network_app_chosen: boolean;
 }
 
 /** The enabled accounts, in the order they were checked. */

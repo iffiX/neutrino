@@ -451,5 +451,6 @@
   "code.module_obsolete": "{module} is no longer supported and cannot be installed or changed.",
   "code.components_empty": "Choose at least one component.",
   "code.component_unknown": "This machine has no component {component}.",
-  "code.component_unsupported": "This machine cannot install the component {component}."
+  "code.component_unsupported": "This machine cannot install the component {component}.",
+  "code.network_app_not_chosen": "{module} serves no accounts while its web service is not chosen."
 }

@@ -2907,6 +2907,9 @@ class EnabledAccountsView(ModuleDeviceFields):
     # VS Code's: whether the person accepted the terms, and their address.
     is_terms_accepted: bool | None = None
     terms_url: str | None = None
+    # Whether the machine installs the component that serves the module's
+    # network app; false greys every account row.
+    is_network_app_chosen: bool = True
 
 
 class EnabledAccountsUpdate(BaseModel):

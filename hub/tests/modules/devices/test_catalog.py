@@ -9,7 +9,10 @@ name.
 import pytest
 
 from neutrino_hub.modules.devices.catalog import module_capabilities
-from neutrino_hub.modules.devices.manifests import load_module_manifests
+from neutrino_hub.modules.devices.manifests import (
+    is_network_app_chosen,
+    load_module_manifests,
+)
 
 # Every shipped module of one component and the capabilities the hub reads
 # of it, in the chip's order.
@@ -76,3 +79,16 @@ def test_a_module_of_several_components_reads_its_components():
         "network_app",
         "desktop",
     ]
+
+
+def test_a_network_app_is_chosen_while_a_chosen_component_gives_one():
+    manifest = load_module_manifests()["vs_codium"]
+    entry = manifest["platforms"]["linux-amd64"]
+    desktop = {"os": "linux", "has_desktop": True}
+
+    assert is_network_app_chosen(manifest, entry, desktop, None) is True
+    assert is_network_app_chosen(manifest, entry, desktop, ["web"]) is True
+    assert is_network_app_chosen(manifest, entry, desktop, ["desktop"]) is False
+    assert is_network_app_chosen(manifest, None, desktop, ["desktop"]) is True
+    codeg = load_module_manifests()["codeg"]
+    assert is_network_app_chosen(codeg, codeg["platforms"]["linux-amd64"], {}, None)

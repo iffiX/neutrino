@@ -37,7 +37,12 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_VSCODE_TERMS_URL,
 )
 from neutrino_hub.modules.devices.desired_state import smb_user
-from neutrino_hub.modules.devices.manifests import is_obsolete, load_module_manifests
+from neutrino_hub.modules.devices.manifests import (
+    is_network_app_chosen,
+    is_obsolete,
+    load_module_manifests,
+    resolve_platform_entry,
+)
 from neutrino_hub.modules.devices.folder_shares import folder_shares
 from neutrino_hub.modules.devices.module_table import (
     DeviceModuleRow,
@@ -57,6 +62,7 @@ from neutrino_hub.web.panel_runtime import PanelRuntime
 from neutrino_hub.web.routers.agent.module import (
     CODE_AGENT_OFFLINE,
     CODE_MODULE_OBSOLETE,
+    CODE_NETWORK_APP_NOT_CHOSEN,
     DeviceModuleContext,
     account_home,
     device_context,
@@ -158,7 +164,20 @@ def device_view(
         default_account=store.default_account(context.key),
         accounts=rows,
         is_active=context.is_active,
+        is_network_app_chosen=_is_network_app_on(runtime, context.key, row.name),
         **extra,
+    )
+
+
+def _is_network_app_on(runtime: PanelRuntime, key: str, module: str) -> bool:
+    """Whether one machine installs the component that serves a module's network app."""
+    manifest = load_module_manifests().get(module)
+    if manifest is None:
+        return True
+    platform = runtime.device_platform.get(key, {})
+    _, entry = resolve_platform_entry(manifest, platform)
+    return is_network_app_chosen(
+        manifest, entry, platform, runtime.desired_states.components_of(key, module)
     )
 
 
@@ -192,7 +211,10 @@ def replace_accounts(
             {name, path}`` or ``share_path_link {name, path}`` for a newly
             checked file share account whose folder the machine reads as no
             real folder; 409 ``module_obsolete {module}`` for an account
-            newly enabled in a module no longer supported; 400 with the
+            newly enabled in a module no longer supported, and
+            ``network_app_not_chosen {module}`` for one newly enabled in a
+            module whose network app's component the machine does not
+            install; 400 with the
             agent's code when it refuses the configuration; 500
             ``config_unwritable``.
         VaultLockedError: When a secret has to be sealed and the vault is
@@ -214,12 +236,14 @@ def replace_accounts(
                 status.HTTP_400_BAD_REQUEST, CODE_ACCOUNT_DUPLICATE, account=account
             )
         chosen.append(account)
-    if is_obsolete(load_module_manifests().get(row.name)):
-        enabled = runtime.desired_states.enabled_accounts(context.key, row.name)
-        if any(account not in enabled for account in chosen):
-            raise _refusal(
-                status.HTTP_409_CONFLICT, CODE_MODULE_OBSOLETE, module=row.name
-            )
+    enabled = runtime.desired_states.enabled_accounts(context.key, row.name)
+    is_added = any(account not in enabled for account in chosen)
+    if is_added and is_obsolete(load_module_manifests().get(row.name)):
+        raise _refusal(status.HTTP_409_CONFLICT, CODE_MODULE_OBSOLETE, module=row.name)
+    if is_added and not _is_network_app_on(runtime, context.key, row.name):
+        raise _refusal(
+            status.HTTP_409_CONFLICT, CODE_NETWORK_APP_NOT_CHOSEN, module=row.name
+        )
     default = accounts.default_account(context.key)
     if default and default not in chosen:
         raise _refusal(

@@ -172,6 +172,7 @@ CODE_MODULE_OBSOLETE = "module_obsolete"
 CODE_COMPONENT_UNKNOWN = "component_unknown"
 CODE_COMPONENT_UNSUPPORTED = "component_unsupported"
 CODE_COMPONENTS_EMPTY = "components_empty"
+CODE_NETWORK_APP_NOT_CHOSEN = "network_app_not_chosen"
 # What the file share's folder read refuses a share's folder with.
 CODE_SHARE_PATH_MISSING = "share_path_missing"
 CODE_SHARE_PATH_LINK = "share_path_link"

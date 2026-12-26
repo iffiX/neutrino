@@ -812,3 +812,42 @@ def test_a_row_of_another_module_names_no_ai_tools(api, module):
         row["ai_tools"] is None and row["is_ai_tools_enabled"] is None
         for row in body["accounts"]
     )
+
+
+# --- a module whose network app's component is not chosen ---
+
+
+def test_with_the_web_service_unchosen_no_account_turns_on_and_the_view_says_so(
+    api, tmp_path
+):
+    client, runtime = api
+    runtime.device_platform[DEVICE] = {
+        "os": "linux",
+        "family": "debian",
+        "arch": "amd64",
+        "has_desktop": True,
+    }
+    view = client.get(f"/api/agent/module/vs_codium?device_id={DEVICE}")
+    assert view.json()["is_network_app_chosen"] is True
+    runtime.desired_states.set_components(DEVICE, "vs_codium", ["desktop"])
+
+    view = client.get(f"/api/agent/module/vs_codium?device_id={DEVICE}")
+    answer = client.post(
+        "/api/agent/module/vs_codium/set",
+        json={"device_id": DEVICE, "accounts": ["alice"]},
+    )
+
+    assert view.json()["is_network_app_chosen"] is False
+    assert answer.status_code == 409
+    assert answer.json()["detail"] == {
+        "code": "network_app_not_chosen",
+        "params": {"module": "vs_codium"},
+    }
+
+
+def test_a_module_of_one_component_always_reads_its_network_app_chosen(api):
+    client, _runtime = api
+
+    view = client.get(f"/api/agent/module/codeg?device_id={DEVICE}")
+
+    assert view.json()["is_network_app_chosen"] is True

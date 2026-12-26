@@ -451,5 +451,6 @@
   "code.module_obsolete": "Das Modul {module} wird nicht mehr unterstützt und kann nicht installiert oder geändert werden.",
   "code.components_empty": "Wählen Sie mindestens eine Komponente.",
   "code.component_unknown": "Dieser Rechner hat keine Komponente {component}.",
-  "code.component_unsupported": "Die Komponente {component} kann auf diesem Rechner nicht installiert werden."
+  "code.component_unsupported": "Die Komponente {component} kann auf diesem Rechner nicht installiert werden.",
+  "code.network_app_not_chosen": "Der Webdienst von {module} ist nicht gewählt, daher lässt er sich für keine Konten einschalten."
 }

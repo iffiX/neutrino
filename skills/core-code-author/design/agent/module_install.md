@@ -559,6 +559,7 @@ module keeps its four states, its one version and its one `want`.
 | A component checked is installed by an install task of its own artifacts and its shortcut: an artifact whose kept digest is the recipe's and whose component's `verify` passes is not received again. | A component added beside a running one leaves the running one's files untouched. |
 | A component unchecked, one an artifact of which the kept version names and the recipe's `components` does not, is removed by a `remove_component {component}` step before any other step of the task: its shortcut, then its files as the runner's `remove_component` takes them off, an `msi` or `pkg` by its installer's uninstall, and the kept version loses its artifacts with its version unchanged. | The removal touches nothing of the other components, and a version switch planned in the same task still finds the version installed. |
 | An uninstall removes every component the recipe names and every shortcut, whichever the machine chose. | A component left over from an earlier choice goes with the module. |
+| While no chosen component gives `network_app`, as VS Code's or VSCodium's with **Web service** unchecked, the module's `EnabledAccountsView` says `is_network_app_chosen` false, the panel greys every account row and disables its checkbox, and the hub refuses an account turned on with `network_app_not_chosen {module}`. An account already on stays on and runs nothing. | The accounts choose who gets the network app, and with none installed there is nothing to give them. |
 
 ## A module no longer supported
 

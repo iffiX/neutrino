@@ -451,5 +451,6 @@
   "code.module_obsolete": "Модуль {module} больше не поддерживается: его нельзя установить или изменить.",
   "code.components_empty": "Выберите хотя бы один компонент.",
   "code.component_unknown": "На этой машине нет компонента {component}.",
-  "code.component_unsupported": "На эту машину нельзя установить компонент {component}."
+  "code.component_unsupported": "На эту машину нельзя установить компонент {component}.",
+  "code.network_app_not_chosen": "Веб-сервис {module} не выбран, поэтому его нельзя включить для учётных записей."
 }
