@@ -9,7 +9,9 @@ every download uses (:mod:`neutrino_hub.utils.source_fetch`), the digest and
 the head checked, a file larger than 2 GiB refused. A tarball on the npm
 source set is read under each of the set's registries and checked by npm's
 integrity, its SHA-512, and a tag's archive named by a git tree is checked
-and kept by the tree of its files. A lock of Python packages is a file of
+and kept by the tree of its files. A file whose publisher names no digest
+is kept under the hex of its ``none:`` digest, the SHA-256 of its address,
+its head alone checked. A lock of Python packages is a file of
 the hub's own package beside its manifest, served once its sha256 holds.
 A made file is a tarball the cache makes once per version: it fetches the
 upstream file the artifact's ``from`` names, runs the artifact's recipe, and
@@ -40,6 +42,7 @@ from neutrino_hub.modules.devices.constants import (
     AGENT_MODULE_CACHE_DIR,
     AGENT_MODULE_FETCH_LIMIT_BYTES,
     AGENT_MODULE_PACKAGE_MAGIC,
+    AGENT_MODULE_PACKAGE_MARK,
     AGENT_MODULE_PACKAGE_TAIL_BYTES,
     AGENT_MODULE_PACKAGE_TAIL_MAGIC,
     AGENT_MODULE_PROGRESS_INTERVAL_S,
@@ -75,7 +78,8 @@ from neutrino_hub.utils.source_fetch import (
 LOGGER = logging.getLogger(__name__)
 
 # A file the cache keeps is named by the hex of its digest's bytes: a
-# sha256 digest's, the SHA-512 an npm integrity names, or a git tree's SHA-1.
+# sha256 digest's, the SHA-512 an integrity names, a git tree's SHA-1, or the
+# SHA-256 of the address a ``none:`` digest names.
 CACHE_NAME_PATTERN = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}|[0-9a-f]{128}")
 # A file a 0.5 hub kept, ``<module>-<platform>-<16 hex of its digest>``,
 # which no hub serves any more.
@@ -115,8 +119,9 @@ def looks_like_kind(head: bytes, kind: str, tail: bytes = b"") -> bool:
         tail: The file's last bytes, which a disk image is told by.
 
     Returns:
-        True when the head starts with one of the kind's magic prefixes, or
-        the tail with the kind's trailer, or when the kind names neither.
+        True when the head starts with one of the kind's magic prefixes and
+        holds the kind's mark where it names one, or the tail starts with
+        the kind's trailer, or when the kind names neither.
     """
     trailer = AGENT_MODULE_PACKAGE_TAIL_MAGIC.get(kind)
     if trailer:
@@ -124,6 +129,11 @@ def looks_like_kind(head: bytes, kind: str, tail: bytes = b"") -> bool:
     magic = AGENT_MODULE_PACKAGE_MAGIC.get(kind)
     if not magic:
         return True
+    mark = AGENT_MODULE_PACKAGE_MARK.get(kind)
+    if mark is not None:
+        offset, held = mark
+        if head[offset : offset + len(held)] != held:
+            return False
     return any(head.startswith(prefix) for prefix in magic)
 
 

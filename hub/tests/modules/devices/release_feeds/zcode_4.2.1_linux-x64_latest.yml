@@ -1,0 +1,29 @@
+version: 4.2.1
+files:
+  - url: ZCode-4.2.1-linux-x64.AppImage
+    sha512: R1j5h9mI0sftGyHjVgGjg8nBczY3DeQIMlqbCHRW9jq00yg3CQp2RDhDxomhhH66i47+M6TpPn9TkBlSOo417w==  # scan: allow, a published file digest
+    size: 265472173
+    blockMapSize: 276673
+  - url: ZCode-4.2.1-linux-x64.deb
+    sha512: s/tCOpC6QBnc//5nugokds4YS81byMs8h792lOpYwmh/0jmlnGTd+ylx+rGA4dPDHZlFSNcERJou12LDxsz2KA==  # scan: allow, a published file digest
+    size: 212050492
+  - url: ZCode-4.2.1-linux-x64.rpm
+    sha512: HppML+Vw/ARMYzlrC2r+68HqZZT5Bdfm0ZQhuo7RdxVH8LPb00PXje+tGvkQLXmU//x30a0Q4YiNDAQ4i81w3Q==  # scan: allow, a published file digest
+    size: 168547085
+  - url: ZCode-4.2.1-linux-x64.pkg.tar.zst
+    sha512: 9UdhooWtGOmOJfzpkaP9KK4rADcTJa1r/VhxRQS+gFqDhZAMwB2h5/IV1b0HXYhlua7GGlbpKuT/ci3Z0M3N7Q==  # scan: allow, a published file digest
+    size: 189023784
+path: ZCode-4.2.1-linux-x64.AppImage
+sha512: R1j5h9mI0sftGyHjVgGjg8nBczY3DeQIMlqbCHRW9jq00yg3CQp2RDhDxomhhH66i47+M6TpPn9TkBlSOo417w==  # scan: allow, a published file digest
+releaseDate: '2026-12-14T07:05:45.661Z'
+releaseName: Release v4.2.1
+releaseNotes: |-
+  ## New Features
+
+  - Conversation actions now support undo and redo
+releaseNotesByLocale:
+  en-US:
+    markdown: |-
+      ## New Features
+
+      - url: not a file of the release

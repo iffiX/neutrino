@@ -2630,6 +2630,26 @@ def _msi_without_directory(manifest):
     del artifact["directory"]
 
 
+def _appimage_with_directory(manifest):
+    hub_params(manifest)["artifacts"][0]["kind"] = "appimage"
+
+
+def _inno_without_directory(manifest):
+    artifact = hub_params(manifest)["artifacts"][0]
+    artifact["kind"] = "inno"
+    del artifact["directory"]
+
+
+def _short_unchecked_digest(manifest):
+    hub_params(manifest)["artifacts"][0]["digest"] = "none:abc"
+
+
+def _zcode_feed_without_its_page(manifest):
+    hub_params(manifest)["releases"] = [
+        {"kind": "zcode_cdn", "sources": ["https://cdn.example"], "platform": "x"}
+    ]
+
+
 def _unknown_feed(manifest):
     hub_params(manifest)["releases"][0]["kind"] = "gitlab"
 
@@ -2716,6 +2736,10 @@ def _uninstall_data_on_an_agent_module(manifest):
         (_shared_directory, "server"),
         (_binary_with_directory, "directory"),
         (_msi_without_directory, "directory"),
+        (_appimage_with_directory, "directory"),
+        (_inno_without_directory, "directory"),
+        (_short_unchecked_digest, "digest"),
+        (_zcode_feed_without_its_page, "page"),
         (_unknown_feed, "gitlab"),
         (_feed_without_its_key, "tag"),
         (_bad_floor, "min_version"),
@@ -3322,6 +3346,43 @@ def test_a_hub_entry_naming_no_releases_loads_with_its_version_locked(manifests_
     loaded = load_module_manifests()["sample"]
 
     assert is_locked(loaded, loaded["platforms"]["windows-amd64"])
+
+
+@pytest.mark.parametrize(
+    "kind, digest",
+    [
+        ("appimage", "sha512-" + "b" * 86 + "=="),
+        ("inno", "none:" + "c" * 64),
+        ("dmg", "sha512-" + "b" * 86 + "=="),
+        ("nsis", "none:" + "c" * 64),
+        ("tar_gz", "none:" + "c" * 64),
+    ],
+)
+def test_a_file_takes_a_sha512_or_no_digest_and_the_two_new_feeds(
+    manifests_dir, kind, digest
+):
+    """ZCode's files name the SHA-512 of their ``latest.yml``; Grok Build's
+    desktop app names none."""
+    manifest = valid_manifest()
+    artifact = sample_artifact(kind=kind, digest=digest)
+    if kind == "appimage":
+        artifact.pop("directory")
+    if kind == "dmg":
+        artifact["member"] = "ZCode.app"
+    hub_params(manifest)["artifacts"][0] = artifact
+    hub_params(manifest)["releases"] = [
+        {"kind": "cursor_download", "sources": ["https://a.example"], "platform": "x"},
+        {
+            "kind": "zcode_cdn",
+            "sources": ["https://cdn.example"],
+            "platform": "linux-x64",
+            "page": "https://zcode.example/cn",
+            "min_release": "4.0",
+        },
+    ]
+    write_manifest(manifests_dir, "sample", manifest)
+
+    assert load_module_manifests()["sample"]
 
 
 @pytest.mark.parametrize("kind", ["tar_gz"])

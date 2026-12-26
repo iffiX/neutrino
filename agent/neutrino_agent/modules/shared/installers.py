@@ -1,8 +1,10 @@
 """Installing a downloaded package, the way this machine installs things.
 
 One function per artifact kind, each doing what the machine's own tooling
-does unattended: msiexec on Windows once the Windows Installer is free, and
-``installer`` for a macOS pkg; and the shell steps a recipe names.
+does unattended: msiexec on Windows once the Windows Installer is free,
+``installer`` for a macOS pkg, and an Inno Setup installer run with no
+window, and its own uninstaller found in the registry; and the shell steps
+a recipe names.
 
 Not pure: runs installers.
 """
@@ -13,6 +15,11 @@ from __future__ import annotations
 
 import os
 import subprocess
+
+try:
+    import winreg
+except ImportError:
+    winreg = None
 
 from neutrino_agent.constants import (
     AGENT_MODULE_OUTPUT_LIMIT_BYTES,
@@ -27,6 +34,24 @@ from neutrino_agent.modules.shared.subprocess_run import run_shell_command
 
 INSTALL_TIMEOUT_S = 1800
 COMMAND_TIMEOUT_S = 120
+
+# What an Inno Setup installer runs with: no window, no message box, no
+# restart and no question first. ``/ALLUSERS`` installs for every account
+# where the installer offers the choice.
+INNO_INSTALL_ARGUMENTS = (
+    "/VERYSILENT",
+    "/SUPPRESSMSGBOXES",
+    "/NORESTART",
+    "/SP-",
+    "/ALLUSERS",
+)
+INNO_UNINSTALL_ARGUMENTS = ("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
+# The key Inno Setup records an install for the whole machine under: the
+# app's id and ``_is1`` in the machine's uninstall list. A 64-bit app's key
+# sits in the registry's 64-bit view and a 32-bit app's in the 32-bit one.
+# The uninstaller sits in the app's folder.
+INNO_UNINSTALL_KEY = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{app_id}_is1"
+INNO_UNINSTALLER_NAME = "unins000.exe"
 
 # The PowerShell that runs msiexec: a wait while another install holds the
 # Windows Installer's mutex, msiexec with no window, waited for, and msiexec
@@ -225,6 +250,143 @@ def install_pkg(path: str) -> None:
     run_checked(
         ["installer", "-pkg", path, "-target", "/"], timeout_s=INSTALL_TIMEOUT_S
     )
+
+
+def inno_install_command(path: str, *, log_path: str, arguments=()) -> list:
+    """The command that runs one Inno Setup installer with no window. Pure.
+
+    Args:
+        path: The installer.
+        log_path: Where the installer writes its log.
+        arguments: The module's own, after the common ones, such as
+            ``/MERGETASKS=!runcode``, which keeps a VS Code build from
+            starting once it is installed.
+
+    Returns:
+        The argument vector.
+    """
+    return [path, *INNO_INSTALL_ARGUMENTS, f"/LOG={log_path}", *arguments]
+
+
+def install_inno(path: str, *, log_path: str, arguments=()) -> None:
+    """Install one Inno Setup installer with no window, and wait for it.
+
+    Args:
+        path: The installer.
+        log_path: Where the installer writes its log.
+        arguments: The module's own, as :func:`inno_install_command` takes
+            them.
+
+    Raises:
+        InstallError: When the installer exits other than 0, with its exit
+            code and its own words, or cannot run.
+    """
+    run_checked(
+        inno_install_command(path, log_path=log_path, arguments=arguments),
+        timeout_s=INSTALL_TIMEOUT_S,
+    )
+
+
+def inno_uninstaller(app_id: str, *, program_dir: str = "", read_value=None) -> str:
+    """The uninstaller one Inno Setup install left on this machine.
+
+    Args:
+        app_id: The app's id, as its installer names it, without ``_is1``.
+        program_dir: The app's folder, whose ``unins000.exe`` is taken when
+            the registry names no uninstaller; empty takes none.
+        read_value: Called with ``(key, name)``; returns the value under
+            the machine's key in the 64-bit view, else the 32-bit one, or
+            empty. None reads the registry.
+
+    Returns:
+        The uninstaller's path, unquoted; empty when the app is not
+        installed.
+    """
+    read = read_value if read_value is not None else registry_value
+    named = read(INNO_UNINSTALL_KEY.format(app_id=app_id), "UninstallString")
+    named = named.strip()
+    if named.startswith('"'):
+        named = named[1:].split('"', 1)[0]
+    if named:
+        return named
+    if program_dir:
+        found = os.path.join(program_dir, INNO_UNINSTALLER_NAME)
+        if os.path.isfile(found):
+            return found
+    return ""
+
+
+def inno_version(app_id: str, *, read_value=None) -> str:
+    """The version one Inno Setup install recorded on this machine.
+
+    Args:
+        app_id: The app's id, without ``_is1``.
+        read_value: As :func:`inno_uninstaller` takes it.
+
+    Returns:
+        Its ``DisplayVersion``; empty when the app is not installed.
+    """
+    read = read_value if read_value is not None else registry_value
+    return read(INNO_UNINSTALL_KEY.format(app_id=app_id), "DisplayVersion").strip()
+
+
+def uninstall_inno(
+    app_id: str, *, log_path: str, program_dir: str = "", read_value=None
+) -> bool:
+    """Run one Inno Setup install's own uninstaller with no window, and wait for it.
+
+    Args:
+        app_id: The app's id, without ``_is1``.
+        log_path: Where the uninstaller writes its log.
+        program_dir: As :func:`inno_uninstaller` takes it.
+        read_value: As :func:`inno_uninstaller` takes it.
+
+    Returns:
+        Whether an uninstaller ran; False when the app was not installed.
+
+    Raises:
+        InstallError: When the uninstaller exits other than 0, with its exit
+            code and its own words, or cannot run, or leaves the app's
+            uninstall key behind.
+    """
+    uninstaller = inno_uninstaller(
+        app_id, program_dir=program_dir, read_value=read_value
+    )
+    if not uninstaller:
+        return False
+    run_checked(
+        [uninstaller, *INNO_UNINSTALL_ARGUMENTS, f"/LOG={log_path}"],
+        timeout_s=INSTALL_TIMEOUT_S,
+    )
+    read = read_value if read_value is not None else registry_value
+    if read(INNO_UNINSTALL_KEY.format(app_id=app_id), "UninstallString"):
+        raise InstallError(f"{uninstaller} left {app_id} installed")
+    return True
+
+
+def registry_value(key: str, name: str) -> str:
+    """One text value under a key of the machine's registry, the 64-bit view first.
+
+    Args:
+        key: The key under ``HKEY_LOCAL_MACHINE``.
+        name: The value's name.
+
+    Returns:
+        The value; empty when neither view holds it, or off Windows.
+    """
+    if winreg is None:
+        return ""
+    for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
+        try:
+            with winreg.OpenKey(
+                winreg.HKEY_LOCAL_MACHINE, key, 0, winreg.KEY_READ | view
+            ) as opened:
+                value, _ = winreg.QueryValueEx(opened, name)
+        except OSError:
+            continue
+        if isinstance(value, str) and value:
+            return value
+    return ""
 
 
 def run_shell(command: str, *, timeout_s: int = INSTALL_TIMEOUT_S) -> str:

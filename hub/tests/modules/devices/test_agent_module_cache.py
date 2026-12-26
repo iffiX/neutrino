@@ -34,6 +34,7 @@ from neutrino_hub.modules.devices.constants import AGENT_MODULE_FETCH_LIMIT_BYTE
 from neutrino_hub.modules.devices.made_files import made_digest
 from neutrino_hub.modules.devices.openidea_frontend import make_openidea_frontend
 from neutrino_hub.utils.git_tree import tar_gz_tree_hex
+from neutrino_hub.utils.source_fetch import unchecked_digest
 from tests.conftest import FakeSourceFetcher
 from tests.modules.devices.test_openidea_frontend import (
     build_deb,
@@ -55,6 +56,19 @@ OTHER = GZIP + b"another module's archive"
 SWITCH = GZIP + b"cc-switch's archive"
 OLD = GZIP + b"an artifact no manifest pins any more"
 MEGABYTE = 1024 * 1024
+# The first bytes of real files, read on 2026-12-26: Grok Build 3.36.4's
+# Inno Setup installer for Windows x64, its AppImage for Linux x64, ZCode
+# 4.2.1's AppImage for Linux x64, and an ELF program that is no AppImage.
+INNO_HEAD = bytes.fromhex(
+    "4d5a50000200000004000f00ffff0000b80000000000000040001a0000000000"
+)
+APPIMAGE_HEAD = bytes.fromhex(
+    "7f454c4602010100414902000000000003003e000100000087ae020000000000"
+)
+ZCODE_APPIMAGE_HEAD = bytes.fromhex(
+    "7f454c4602010100414902000000000002003e00010000009046400000000000"
+)
+ELF_HEAD = bytes.fromhex("7f454c4602010100000000000000000003003e0001000000")
 
 LINUX = {"os": "linux", "family": "debian", "arch": "amd64"}
 DARWIN = {"os": "darwin", "family": "", "arch": "arm64", "version": "15.1"}
@@ -406,6 +420,57 @@ def test_a_source_serving_other_bytes_is_dropped_for_the_next_on_loopback(
     assert list(root.glob("*")) == []
 
 
+def test_a_file_with_no_digest_is_kept_under_its_address_and_served_while_there(
+    manifests, root
+):
+    """Grok Build's desktop installer: the real fetcher keeps what the
+    source serves, a PE program, and the cache serves it again with no
+    fetch."""
+    source = Source(Behaviour(body=INNO_HEAD + b"the installer"))
+    try:
+        base = source.url.removesuffix("file.bin")
+        address = base + "GrokBuildSetup-x64-3.36.4.exe"
+        named = unchecked_digest(address)
+        manifests["grok"] = {
+            "name": "grok",
+            "title": "Grok Build",
+            "platforms": {
+                "windows-amd64": hub_entry(
+                    "3.36.4",
+                    [
+                        {
+                            "name": "app",
+                            "kind": "inno",
+                            "directory": "app",
+                            "file": "GrokBuildSetup-x64-{version}.exe",
+                            "digest": named,
+                            "sources": [base + "{file}"],
+                        }
+                    ],
+                )
+            },
+        }
+        cache = make_cache(root, loopback_fetcher())
+        held = cache.artifact(
+            module="grok", artifact="app", digest=named, platform=WINDOWS
+        )
+        lines: list = []
+        again = cache.artifact(
+            module="grok",
+            artifact="app",
+            digest=named,
+            platform=WINDOWS,
+            on_progress=lines.append,
+        )
+    finally:
+        source.close()
+
+    assert held.path == root / hashlib.sha256(address.encode()).hexdigest()
+    assert held.path.read_bytes() == INNO_HEAD + b"the installer"
+    assert again.path == held.path
+    assert lines == ["hub: Grok Build 3.36.4 is in the cache"]
+
+
 class LimitFetcher:
     """A fetcher that records the limit it was given and refuses as too large."""
 
@@ -455,11 +520,20 @@ def test_a_cache_that_cannot_be_written_says_so(manifests, root):
         ("tar_gz", GZIP),
         ("zip", b"PK\x03\x04"),
         ("nsis", b"MZ"),
+        ("inno", INNO_HEAD),
+        ("appimage", APPIMAGE_HEAD),
     ],
 )
 def test_each_kind_is_recognised_by_its_head(kind, head):
     assert looks_like_kind(head + b"the rest", kind)
     assert not looks_like_kind(b"<html>an error page</html>", kind)
+
+
+def test_an_appimage_is_an_elf_program_marked_as_one():
+    """A release binary is no AppImage: its ELF header holds no ``AI`` 2."""
+    assert looks_like_kind(ZCODE_APPIMAGE_HEAD, "appimage")
+    assert not looks_like_kind(ELF_HEAD, "appimage")
+    assert looks_like_kind(ELF_HEAD, "binary")
 
 
 def test_a_disk_image_is_recognised_by_its_trailer(tmp_path):

@@ -604,16 +604,24 @@ AGENT_CONTAINERS_MODULE = "podman"
 # The kinds of artifact a ``hub`` recipe names: the four kinds unpacked
 # under the module's directory, two archives, a macOS disk image whose one
 # folder is copied out and a Windows installer whose 7z archive is read, a
-# program kept as the publisher's bytes, the two installer packages, the two
-# zstd files kept as they came, an npm package the module's runner
-# installs, and a lock of Python packages its runner installs with uv.
+# program and an AppImage kept as the publisher's bytes, the three installer
+# packages, the two zstd files kept as they came, an npm package the
+# module's runner installs, and a lock of Python packages its runner
+# installs with uv.
 AGENT_ARTIFACT_KIND_TAR_GZ = "tar_gz"
 AGENT_ARTIFACT_KIND_ZIP = "zip"
 AGENT_ARTIFACT_KIND_DMG = "dmg"
 AGENT_ARTIFACT_KIND_NSIS = "nsis"
 AGENT_ARTIFACT_KIND_BINARY = "binary"
+AGENT_ARTIFACT_KIND_APPIMAGE = "appimage"
 AGENT_ARTIFACT_KIND_MSI = "msi"
 AGENT_ARTIFACT_KIND_PKG = "pkg"
+AGENT_ARTIFACT_KIND_INNO = "inno"
+# The kinds kept as one program where the module's runner puts it.
+AGENT_ARTIFACT_PROGRAM_KINDS = (
+    AGENT_ARTIFACT_KIND_BINARY,
+    AGENT_ARTIFACT_KIND_APPIMAGE,
+)
 AGENT_ARTIFACT_KIND_NPM = "npm"
 AGENT_ARTIFACT_KIND_TAR_ZST = "tar_zst"
 AGENT_ARTIFACT_KIND_UV_LOCK = "uv_lock"
@@ -628,6 +636,7 @@ AGENT_ARTIFACT_ARCHIVE_KINDS = (
 AGENT_ARTIFACT_KEPT_SUFFIXES = {
     AGENT_ARTIFACT_KIND_MSI: ".msi",
     AGENT_ARTIFACT_KIND_PKG: ".pkg",
+    AGENT_ARTIFACT_KIND_INNO: ".exe",
     AGENT_ARTIFACT_KIND_TAR_ZST: ".tar.zst",
     "raw_zst": ".raw.zst",
 }
@@ -639,6 +648,10 @@ AGENT_DIGEST_SHA512_PREFIX = "sha512-"
 # The digest of a tag's archive a repository's host makes on request: this
 # prefix and the SHA-1 git computes over the tree of the tag's commit, in hex.
 AGENT_DIGEST_GIT_TREE_PREFIX = "git-tree:"
+# The digest of a file whose publisher names none: this prefix and the
+# SHA-256 of the file's address. It names the file and checks none of its
+# bytes; the stream's own SHA-256 still checks that the bytes arrived whole.
+AGENT_DIGEST_UNCHECKED_PREFIX = "none:"
 # The probe of a source: how long it waits for an answer, and how much of a
 # file and of a document it reads.
 AGENT_SOURCE_PROBE_TIMEOUT_S = 5.0

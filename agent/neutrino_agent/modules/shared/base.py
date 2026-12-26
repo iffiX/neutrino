@@ -23,9 +23,10 @@ from dataclasses import dataclass, field
 
 from neutrino_agent.constants import (
     AGENT_ARTIFACT_KEPT_SUFFIXES,
-    AGENT_ARTIFACT_KIND_BINARY,
+    AGENT_ARTIFACT_KIND_INNO,
     AGENT_ARTIFACT_KIND_MSI,
     AGENT_ARTIFACT_KIND_PKG,
+    AGENT_ARTIFACT_PROGRAM_KINDS,
     AGENT_LOG_ROTATED_SUFFIX,
     AGENT_MODULE_JOURNAL_LINES,
     AGENT_MODULE_STATE_FAILED,
@@ -298,10 +299,11 @@ class ModuleRunner:
         """Put one artifact the hub handed down on the machine, as its kind says.
 
         An archive is unpacked under its directory in the module's own,
-        sealed, and labelled so the system's service manager runs it, an msi
-        or a pkg is kept there and installed, a zstd file is kept there, and
-        a program is kept at :meth:`binary_path`; the module's directory is
-        then opened to every account.
+        sealed, and labelled so the system's service manager runs it, an
+        msi, a pkg or an Inno Setup installer is kept there and installed, a
+        zstd file is kept there, and a program or an AppImage is kept at
+        :meth:`binary_path`; the module's directory is then opened to every
+        account.
 
         Args:
             recipe: The module's recipe.
@@ -331,7 +333,13 @@ class ModuleRunner:
                 installers.install_msi(kept, log_path=log_path)
             elif kind == AGENT_ARTIFACT_KIND_PKG:
                 installers.install_pkg(kept)
-        elif kind == AGENT_ARTIFACT_KIND_BINARY:
+            elif kind == AGENT_ARTIFACT_KIND_INNO:
+                installers.install_inno(
+                    kept,
+                    log_path=os.path.splitext(kept)[0] + ".log",
+                    arguments=self.installer_arguments(recipe, artifact),
+                )
+        elif kind in AGENT_ARTIFACT_PROGRAM_KINDS:
             place_binary(path, self.binary_path(recipe, artifact))
             return
         else:
@@ -341,8 +349,20 @@ class ModuleRunner:
             )
         self._platform.open_to_accounts(module_dir)
 
+    def installer_arguments(self, recipe: dict, artifact: dict) -> tuple:
+        """The module's own arguments to an ``inno`` artifact's installer.
+
+        Args:
+            recipe: The module's recipe.
+            artifact: The artifact.
+
+        Returns:
+            The arguments after the common ones; none by default.
+        """
+        return ()
+
     def binary_path(self, recipe: dict, artifact: dict) -> str:
-        """Where a ``binary`` artifact is kept, as the module's page says.
+        """Where a ``binary`` or an ``appimage`` artifact is kept, as the module's page says.
 
         Args:
             recipe: The module's recipe.
@@ -370,9 +390,10 @@ class ModuleRunner:
         """Take one component's software off this machine; the module's other components and its data stay.
 
         Each artifact of the component goes as its kind says: an msi or a
-        pkg is uninstalled through :meth:`uninstall_package`, and its
-        directory under the module's own is removed; a program is removed
-        from :meth:`binary_path`.
+        pkg or an Inno Setup installer is uninstalled through
+        :meth:`uninstall_package`, and its directory under the module's own
+        is removed; a program or an AppImage is removed from
+        :meth:`binary_path`.
 
         Args:
             recipe: The module's recipe, every component's artifacts in it.
@@ -388,9 +409,13 @@ class ModuleRunner:
             if artifact.get("component") != component:
                 continue
             kind = str(artifact.get("kind", "") or "")
-            if kind in (AGENT_ARTIFACT_KIND_MSI, AGENT_ARTIFACT_KIND_PKG):
+            if kind in (
+                AGENT_ARTIFACT_KIND_MSI,
+                AGENT_ARTIFACT_KIND_PKG,
+                AGENT_ARTIFACT_KIND_INNO,
+            ):
                 self.uninstall_package(recipe, dict(artifact))
-            if kind == AGENT_ARTIFACT_KIND_BINARY:
+            if kind in AGENT_ARTIFACT_PROGRAM_KINDS:
                 remove_path(self.binary_path(recipe, dict(artifact)))
                 continue
             directory = str(artifact.get("directory", "") or "")
@@ -398,8 +423,8 @@ class ModuleRunner:
                 remove_path(join(self.module_dir, directory))
 
     def uninstall_package(self, recipe: dict, artifact: dict) -> None:
-        """Take off the package an ``msi`` or a ``pkg`` artifact installed,
-        before another version's is installed; its data stays.
+        """Take off the package an ``msi``, a ``pkg`` or an ``inno`` artifact
+        installed, before another version's is installed; its data stays.
 
         Args:
             recipe: The module's recipe.

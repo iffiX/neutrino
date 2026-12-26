@@ -8,9 +8,11 @@ half the latency score, starts on the first, measures the others again at
 the current offset while enough of the download is left, moves to one whose
 total is clearly higher, resumes on the next source when one
 stalls or fails, and checks the digest when the last byte arrives: a
-sha256, npm's SHA-512 integrity, or the git tree of a gzip tarball's files. A
-document, a version list or a ``latest.json``, is read from every source at
-once and the first valid answer wins. Nothing remembers a past result.
+sha256, a SHA-512 in npm's integrity form, or the git tree of a gzip
+tarball's files; a file whose publisher names no digest is named by its
+address and checked by nothing. A document, a version list or a
+``latest.json``, is read from every source at once and the first valid
+answer wins. Nothing remembers a past result.
 
 When every source fails, :class:`DownloadFailedError` names each source and
 why it failed.
@@ -64,6 +66,10 @@ INTEGRITY_PREFIX = "sha512-"
 INTEGRITY_BYTES = 64
 # The hex characters of a git tree's SHA-1.
 GIT_TREE_HEX_CHARS = 40
+# The digest of a file whose publisher names none: this prefix and the
+# SHA-256 of the file's address in hex. It names the file in the cache and
+# checks none of its bytes.
+UNCHECKED_PREFIX = "none:"
 PARTIAL_PREFIX = ".partial_"
 # The reasons a source fails, as ``download_failed`` names them.
 REASON_UNREACHABLE = "unreachable"
@@ -187,20 +193,51 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def unchecked_digest(address: str) -> str:
+    """The digest of a file whose publisher names none. Pure.
+
+    Args:
+        address: The file's address.
+
+    Returns:
+        ``none:`` and the SHA-256 of the address in hex.
+    """
+    return UNCHECKED_PREFIX + hashlib.sha256(address.encode("utf-8")).hexdigest()
+
+
+def is_unchecked(digest: str) -> bool:
+    """Whether a digest names a file whose publisher names no digest. Pure.
+
+    Args:
+        digest: The digest.
+
+    Returns:
+        True for a ``none:`` digest.
+    """
+    return str(digest or "").startswith(UNCHECKED_PREFIX)
+
+
 def hex_of(digest: str) -> str:
-    """The hex of a ``sha256:<hex>`` digest, of an npm ``sha512-<base64>`` integrity, or of a ``git-tree:<hex>`` tree.
+    """The hex of a ``sha256:<hex>`` digest, of a ``sha512-<base64>`` integrity, of a ``git-tree:<hex>`` tree, or of a ``none:<hex>`` address.
 
     Args:
         digest: The digest as a manifest names it.
 
     Returns:
         The lowercase hex of the digest's bytes: 64 characters for a
-        sha256 digest, 128 for an integrity, 40 for a tree.
+        sha256 digest and an address's, 128 for an integrity, 40 for a tree.
 
     Raises:
         ValueError: For a digest of another form.
     """
     value = str(digest or "")
+    if is_unchecked(value):
+        hexed = value[len(UNCHECKED_PREFIX) :].lower()
+        if len(hexed) != 64 or any(
+            letter not in "0123456789abcdef" for letter in hexed
+        ):
+            raise ValueError(f"{digest!r} is no address digest")
+        return hexed
     if is_git_tree(value):
         hexed = value[len(GIT_TREE_PREFIX) :].lower()
         if len(hexed) != GIT_TREE_HEX_CHARS or any(
@@ -248,11 +285,15 @@ def file_hex(path: Path, digest: str) -> str:
 
     Returns:
         The hex; empty for a git tree's file that is no tarball git could
-        record.
+        record; for a ``none:`` digest, the digest's own hex once the file
+        is there, since nothing checks its bytes.
 
     Raises:
         OSError: When it cannot be read.
     """
+    if is_unchecked(digest):
+        os.stat(path)
+        return hex_of(digest)
     if is_git_tree(digest):
         try:
             return tar_gz_tree_hex(path)
@@ -491,8 +532,8 @@ class SourceFetcher:
         Args:
             file: The file's name, as ``download_failed`` names it.
             sources: Every address that serves it.
-            digest: Its ``sha256:<hex>`` digest, or npm's ``sha512-<base64>``
-                integrity.
+            digest: Its ``sha256:<hex>`` digest, a ``sha512-<base64>``
+                integrity, or a ``none:<hex>`` digest, which checks nothing.
             directory: Where the temporary file is made, beside its place.
             limit: The largest file taken, in bytes.
             on_line: Called with ``hub: fetching <file> from <host>`` when a
@@ -631,6 +672,34 @@ class SourceFetcher:
             return str(error.headers.get("WWW-Authenticate", "") or "")
         except (OSError, http.client.HTTPException):
             return ""
+
+    def final_address(self, *, file: str, source: str) -> str:
+        """The address one address leads to once its redirects are followed.
+
+        Asks for the first byte alone, so a redirect to a large file reads
+        none of it.
+
+        Args:
+            file: What the address names, as ``download_failed`` names it.
+            source: The address.
+
+        Returns:
+            The address of the answer.
+
+        Raises:
+            DownloadFailedError: When the address gives no answer.
+        """
+        headers = {**UTILS_FETCH_HEADERS, "Range": "bytes=0-0"}
+        try:
+            with self._open(
+                urllib.request.Request(source, headers=headers),
+                self._document_wait_s,
+            ) as response:
+                return str(response.geturl() or source)
+        except (OSError, http.client.HTTPException) as error:
+            raise DownloadFailedError(
+                file, [failure_entry(source, *_error_reason(error))]
+            ) from error
 
     def _read_document(
         self, source, parse, limit, answers, arrived, headers=None
@@ -796,7 +865,7 @@ class SourceFetcher:
             True when the digest matches.
         """
         stream.flush()
-        if is_git_tree(wanted):
+        if is_unchecked(wanted) or is_git_tree(wanted):
             found = file_hex(path, wanted)
         else:
             stream.seek(0)

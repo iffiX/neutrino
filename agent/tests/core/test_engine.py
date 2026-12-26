@@ -3246,9 +3246,12 @@ def test_an_artifact_whose_digest_is_unchanged_is_not_fetched_again(switched):
     assert (module / "cli").read_bytes() == b"cli 1.0"
 
 
+@pytest.mark.parametrize("kind", ["msi", "inno"])
 def test_an_msi_is_switched_by_uninstalling_the_old_package_before_installing(
-    tmp_path,
+    tmp_path, kind
 ):
+    """An Inno Setup installer the same way, its digest one that names the
+    file and checks none of its bytes."""
     import hashlib
 
     journal: list = []
@@ -3275,9 +3278,9 @@ def test_an_msi_is_switched_by_uninstalling_the_old_package_before_installing(
                 "artifacts": [
                     {
                         "name": "app",
-                        "kind": "msi",
+                        "kind": kind,
                         "directory": "app",
-                        "digest": "sha256:" + digest,
+                        "digest": ("sha256:" if kind == "msi" else "none:") + digest,
                     }
                 ],
                 "verify": "true",
@@ -3286,6 +3289,8 @@ def test_an_msi_is_switched_by_uninstalling_the_old_package_before_installing(
 
     engine._keep_version("fakedesk", msi_recipe("1.0", "11" * 32))
     digest = hashlib.sha256(data).hexdigest()
+    if kind == "inno":
+        digest = hashlib.sha256(b"https://vendor.example/app-2.0.exe").hexdigest()
     engine.take_state(
         {
             "fakedesk": {
@@ -3299,7 +3304,7 @@ def test_an_msi_is_switched_by_uninstalling_the_old_package_before_installing(
     def receive(name, artifact):
         path = tmp_path / "app.msi"
         path.write_bytes(data)
-        return {"path": str(path), "sha256": digest}
+        return {"path": str(path), "sha256": hashlib.sha256(data).hexdigest()}
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(
