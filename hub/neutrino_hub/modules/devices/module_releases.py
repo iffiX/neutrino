@@ -51,6 +51,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_MODULE_RELEASES_PATH,
     DEVICE_MODULE_RELEASES_VERSIONS_MAX,
 )
+from neutrino_hub.modules.devices.made_files import made_digest
 from neutrino_hub.modules.devices.manifests import (
     artifact_file,
     artifact_sources,
@@ -58,6 +59,7 @@ from neutrino_hub.modules.devices.manifests import (
     entry_method,
     entry_params,
     entry_version,
+    is_made_artifact,
     load_module_manifests,
     module_recipe,
     release_parts,
@@ -631,8 +633,10 @@ class ModuleReleaseStore:
 
         Returns:
             The tested recipe with ``version`` and each artifact's digest
-            replaced by the version's, or None when the feeds did not list
-            the version for the platform.
+            replaced by the version's, a made file's the one the hub's
+            cache recorded for the version's upstream file; None when the
+            feeds did not list the version for the platform, or a made file
+            of it is not made yet.
         """
         manifest = load_module_manifests().get(module) or {}
         _, entry = resolve_platform_entry(manifest, platform)
@@ -641,12 +645,24 @@ class ModuleReleaseStore:
         found = self._found(module, platform, version)
         if found is None:
             return None
+        recipes = {
+            artifact["name"]: artifact["recipe"]
+            for artifact in entry_artifacts(manifest, entry)
+            if is_made_artifact(artifact)
+        }
         recipe = module_recipe(entry)
         recipe["params"] = dict(recipe["params"])
         recipe["params"]["version"] = version
         artifacts = []
         for artifact in recipe["params"].get("artifacts") or []:
             held = found.get(artifact["name"])
+            if artifact["name"] in recipes:
+                upstream = ((held or {}).get("from") or {}).get("digest", "")
+                made = made_digest(recipes[artifact["name"]], upstream)
+                if not made:
+                    return None
+                artifacts.append({**artifact, "digest": made})
+                continue
             artifacts.append(
                 {**artifact, "digest": held["digest"]} if held else dict(artifact)
             )
@@ -870,7 +886,9 @@ class ModuleReleaseReader:
 
         Returns:
             ``[{version, artifacts: {name: {digest, sources?}}}]`` newest
-            first, versions every versioned artifact was found in alone.
+            first, versions every versioned artifact was found in alone; a
+            made file's entry is ``{from: {digest, sources?}}``, its upstream
+            file's.
 
         Raises:
             DownloadFailedError: When a feed's sources did not answer.
@@ -887,6 +905,13 @@ class ModuleReleaseReader:
             found = {}
             is_whole = True
             for artifact in artifacts:
+                if is_made_artifact(artifact):
+                    held = _held_upstream(feeds, answers, artifact, version)
+                    if held is None:
+                        is_whole = False
+                        break
+                    found[artifact["name"]] = {"from": held}
+                    continue
                 repository = _feed_repository(artifact, feeds)
                 if repository:
                     held = next(
@@ -1105,8 +1130,11 @@ def _is_versioned(artifact: dict, feeds: list) -> bool:
         feeds: The entry's feeds.
 
     Returns:
-        True when each listed version names the artifact's digest.
+        True when each listed version names the artifact's digest; for a made
+        file, when its upstream file names ``{version}``.
     """
+    if is_made_artifact(artifact):
+        artifact = {"name": artifact["name"], **artifact["from"]}
     if UTILS_SOURCE_VERSION in str(artifact.get("file", "") or ""):
         return True
     if any(
@@ -1114,6 +1142,21 @@ def _is_versioned(artifact: dict, feeds: list) -> bool:
     ):
         return True
     return any(_answers_for_any_file(feed, artifact) for feed in feeds)
+
+
+def _held_upstream(
+    feeds: list, answers: list, artifact: dict, version: str
+) -> "dict | None":
+    """What a feed names for a made file's upstream file of one version, None for none."""
+    upstream = {"name": artifact["name"], **artifact["from"]}
+    file = artifact_file(upstream, version)
+    for feed, answer in zip(feeds, answers):
+        if version not in answer:
+            continue
+        held = _held_for(answer[version], feed, upstream, file)
+        if held:
+            return dict(held)
+    return None
 
 
 def _held_for(listed: dict, feed: dict, artifact: dict, file: str) -> "dict | None":

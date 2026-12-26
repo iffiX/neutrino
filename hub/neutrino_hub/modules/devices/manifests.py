@@ -53,6 +53,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_METHOD_HUB,
     DEVICE_METHOD_SYSTEM,
     DEVICE_PLATFORM_OS,
+    DEVICE_RECIPES,
     DEVICE_SYSTEM_VERSION,
 )
 from neutrino_hub.utils.constants import (
@@ -156,6 +157,11 @@ LOCK_ARTIFACT_KEYS = {
     "directory",
     "source_sets",
 }
+# A file the hub's cache makes: a tarball whose digest is the git tree of
+# what its recipe wrote, and ``from``, the upstream file of the same version
+# the recipe reads, ``{file, digest, sources}``.
+MADE_ARTIFACT_KEYS = {"name", "kind", "digest", "directory", "recipe", "from"}
+MADE_FROM_KEYS = {"file", "digest", "sources"}
 # What the recipe keeps of a hub artifact the agent takes from the package
 # stream: the bytes come down the stream, so no source is sent. A lock keeps
 # the sets its files come from, which the machine fetches.
@@ -445,6 +451,18 @@ def entry_artifacts(manifest: dict, entry: "dict | None") -> list:
     if manifest.get("is_module") is False:
         return [dict(item) for item in entry.get("artifacts") or []]
     return [dict(item) for item in entry_params(entry).get("artifacts") or []]
+
+
+def is_made_artifact(artifact: dict) -> bool:
+    """Whether an artifact is a file the hub's cache makes from an upstream file.
+
+    Args:
+        artifact: The artifact as the manifest names it.
+
+    Returns:
+        True when it names a ``recipe``.
+    """
+    return "recipe" in artifact
 
 
 def artifact_file(artifact: dict, version: str) -> str:
@@ -1082,6 +1100,16 @@ def _check_artifacts(
                     )
                 directories.add(artifact["directory"])
             continue
+        if is_made_artifact(artifact):
+            _check_made(file_name, named, artifact)
+            if artifact["directory"] in directories:
+                _refuse(
+                    file_name,
+                    named,
+                    f"unpacks into {artifact['directory']!r} beside another",
+                )
+            directories.add(artifact["directory"])
+            continue
         if kind == DEVICE_ARTIFACT_KIND_IMAGE:
             _check_keys(
                 file_name, named, artifact, IMAGE_ARTIFACT_KEYS, IMAGE_ARTIFACT_KEYS
@@ -1218,6 +1246,51 @@ def _check_lock(file_name: str, named: str, artifact: dict, locks) -> None:
         file = artifact["file"].replace(MANIFEST_BUILD_PLACEHOLDER, build)
         if not (locks / file).is_file():
             _refuse(file_name, f"{named} file", f"names no lock, {file!r}")
+
+
+def _check_made(file_name: str, named: str, artifact: dict) -> None:
+    """Refuse a made file of another shape (module_install.md, "A file the hub makes").
+
+    Raises:
+        ValueError: For keys outside a made file's, a kind other than
+            ``tar_gz``, a recipe the hub does not hold, a digest that is no
+            git tree, or a ``from`` whose file, digest or sources are wrong.
+    """
+    _check_keys(file_name, named, artifact, MADE_ARTIFACT_KEYS, MADE_ARTIFACT_KEYS)
+    if artifact["kind"] != DEVICE_ARTIFACT_KIND_TAR_GZ:
+        _refuse(file_name, f"{named} kind", "of a made file must be tar_gz")
+    if artifact["recipe"] not in DEVICE_RECIPES:
+        _refuse(
+            file_name, f"{named} recipe", f"names no recipe, {artifact['recipe']!r}"
+        )
+    _check_text(
+        file_name, f"{named} directory", artifact["directory"], pattern=r"[a-z0-9_]+"
+    )
+    _check_text(
+        file_name,
+        f"{named} digest",
+        artifact["digest"],
+        pattern=MANIFEST_GIT_TREE_PATTERN,
+    )
+    upstream = artifact["from"]
+    if not isinstance(upstream, dict):
+        _refuse(file_name, f"{named} from", "must be an object")
+    _check_keys(file_name, f"{named} from", upstream, MADE_FROM_KEYS, MADE_FROM_KEYS)
+    _check_text(file_name, f"{named} from file", upstream["file"])
+    _check_text(
+        file_name,
+        f"{named} from digest",
+        upstream["digest"],
+        pattern=MANIFEST_SHA256_PATTERN,
+    )
+    _check_texts(
+        file_name, f"{named} from sources", upstream["sources"], is_empty_allowed=False
+    )
+    for source in upstream["sources"]:
+        if UTILS_SOURCE_FILE not in source:
+            _refuse(
+                file_name, f"{named} from source", f"must name {{file}}, not {source!r}"
+            )
 
 
 def _check_set_tarball(file_name: str, named: str, artifact: dict) -> None:

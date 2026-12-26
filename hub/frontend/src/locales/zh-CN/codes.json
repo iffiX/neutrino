@@ -140,6 +140,7 @@
   "code.module_consent_needed": "在这里安装 {name} 需要先同意它的许可条款。",
   "code.module_digest_mismatch": "模块与固定的校验值不符。",
   "code.module_fetch_too_large": "这次下载超过了模块安装文件 {limit_mb} MB 的上限。",
+  "code.module_make_failed": "中枢没能从 {file} 做出模块文件：{detail}",
   "code.module_missing": "这个系统上没有这个模块。",
   "code.module_not_installed": "{name} 没有安装，无法{action}。",
   "code.module_not_optional": "{name} 不是面板能安装或卸载的模块。",

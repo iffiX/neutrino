@@ -359,6 +359,18 @@ hub tests, each in the file its source mirrors:
 | `modules/devices/test_desired_state.py` | DSH's `gateway_key` empty for an account whose switch is off, its `context_lengths` in the `ai_tools` section's shape for every served name, and each instance's `local_name` and `cookie_name`. |
 | `web/routers/agent/test_module_account.py` | A switch change settling DSH's key as it settles SiYuan's. |
 
+A file the hub makes ([agent/module_install.md](agent/module_install.md), "A
+file the hub makes") owes these hub tests, each in the file its source
+mirrors:
+
+| File | What its tests pin |
+| --- | --- |
+| `utils/test_brotli_decode.py` | Streams the `brotli` package 1.1.0 wrote at qualities 0 to 11, in text mode and with a 1 KiB window, decoding back to their inputs, dictionary words and their transforms among them; a metadata block skipped and a stored block copied; a stream cut short, one past its limit, a large window and bytes after the last meta-block refused; a dictionary of another sha256 refused. |
+| `modules/devices/test_openidea_frontend.py` | Real assets of 0.1.54 and 0.1.63 in a program built like Tauri's, each decoded to the bytes the `brotli` package gives, under `dist/` in name order, `0644` and time 0; the longest run holding `/index.html` taken; a deb without the program, a file that is no deb, a program of another machine, a table without `/index.html`, a path outside the tree and bytes that are no Brotli refused. |
+| `modules/devices/test_agent_module_cache.py` | A made file made from its upstream file, kept under its tree with the upstream file gone, and recorded; served again with no fetch; a listed version made from its own upstream file; a version no feed lists refused `module_artifact_unknown`; a tree other than the manifest's and a failing recipe refused `module_make_failed` with nothing kept; an upstream file of other bytes failing `download_failed`; a prune keeping the made files of the tested and of a named version; the real recipe from a deb to the served tarball. |
+| `modules/devices/test_module_releases.py` | A made file listed by its upstream file's digest, and a listed version's recipe naming the recorded tree, or no recipe while it is not made. |
+| `modules/devices/test_manifests.py` | A made file taken beside the entry's artifacts, its `recipe` and `from` left out of the state's recipe; a kind other than `tar_gz`, a recipe the hub does not hold, a digest that is no git tree, a shared directory, a `file`, and a `from` without sources, with a digest that is no sha256 or with a source without `{file}` refused. |
+
 A machine's accounts ([agent/accounts.md](agent/accounts.md)) owe these hub
 tests, each in the file its source mirrors:
 

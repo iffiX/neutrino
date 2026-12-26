@@ -140,6 +140,7 @@
   "code.module_consent_needed": "Installing {name} here needs its license terms accepted first.",
   "code.module_digest_mismatch": "The module arrived as something other than what was pinned.",
   "code.module_fetch_too_large": "That download is past the {limit_mb} MB a module artifact may be.",
+  "code.module_make_failed": "The hub could not make the module file from {file}: {detail}",
   "code.module_missing": "That module is not on the machine.",
   "code.module_not_installed": "{name} is not installed, so there is nothing to {action}.",
   "code.module_not_optional": "{name} is not something the panel installs or removes.",

@@ -140,6 +140,7 @@
   "code.module_consent_needed": "Чтобы установить здесь {name}, сначала примите условия лицензии.",
   "code.module_digest_mismatch": "Полученный модуль не совпадает с закреплённой контрольной суммой.",
   "code.module_fetch_too_large": "Загрузка превышает предел {limit_mb} МБ для установочного файла модуля.",
+  "code.module_make_failed": "Хаб не смог сделать файл модуля из {file}: {detail}",
   "code.module_missing": "Этого модуля нет на машине.",
   "code.module_not_installed": "{name} не установлен, поэтому действие «{action}» невозможно.",
   "code.module_not_optional": "{name} не устанавливается и не удаляется через панель.",

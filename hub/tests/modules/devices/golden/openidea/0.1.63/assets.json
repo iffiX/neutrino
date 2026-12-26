@@ -1,0 +1,15 @@
+{
+  "entries": 1531,
+  "assets": [
+    {"path": "index.html", "file": "asset_0.br",
+     "sha256": "0e4ceacf8cbbd95196652c00cdcbd038a256dd29813205830c40ddd16c969c0e", "_digest_scan": "scan: allow"},
+    {"path": "assets/r-ruMUnmgI.js", "file": "asset_1.br",
+     "sha256": "a18c6912cc2f28055c4b0c975895aedb07f256f44fdaf56551743ccf5433713e", "_digest_scan": "scan: allow"},
+    {"path": "assets/inspectionsModel-0OqseY_O.js", "file": "asset_2.br",
+     "sha256": "29c110e5bda4cd9b89e3dfe077e31c14cfc6d3f865c816c9249f210bf73637ad", "_digest_scan": "scan: allow"},
+    {"path": "assets/ColorSchemeBody-BFo6Gq26.js", "file": "asset_3.br",
+     "sha256": "ddae1756ee4d240507ca93010272fe36fcc170a6cd178cf56fbdcf86c598460d", "_digest_scan": "scan: allow"},
+    {"path": "assets/comments-Cb3dOfdq.css", "file": "asset_4.br",
+     "sha256": "6a683254ed458e03ab3f9e9895332b7882126f58d241385995fd4e1db6624c3c", "_digest_scan": "scan: allow"}
+  ]
+}

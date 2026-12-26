@@ -119,6 +119,18 @@ AGENT_MODULE_FETCH_LIMIT_BYTES = 2 * 1024 * 1024 * 1024
 # after this many seconds when the percent moves slower.
 AGENT_MODULE_PROGRESS_PERCENT_STEP = 5
 AGENT_MODULE_PROGRESS_INTERVAL_S = 2.0
+# A file the hub's cache makes from an upstream file of the same version
+# (design/agent/module_install.md, "A file the hub makes"): the recipes, the
+# folder each made tarball holds its files under, and the record of each made
+# file's digest by its upstream file's digest, in the cache's directory.
+DEVICE_RECIPE_OPENIDEA_FRONTEND = "openidea_frontend"
+DEVICE_RECIPES = (DEVICE_RECIPE_OPENIDEA_FRONTEND,)
+DEVICE_MADE_TOP_DIRECTORY = "dist"
+AGENT_MODULE_MADE_RECORD_NAME = "made.json"
+# The desktop program in OpenIDEA's deb that holds the front end, and the
+# most bytes one of its files decodes to.
+DEVICE_OPENIDEA_PROGRAM_MEMBER = "usr/bin/openidea"
+DEVICE_OPENIDEA_ASSET_LIMIT_BYTES = 256 * 1024 * 1024
 
 # The hub's own agent packages, which are not third-party modules: the hub's
 # package lands the one of its own platform here, and every other platform is

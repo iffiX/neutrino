@@ -140,6 +140,7 @@
   "code.module_consent_needed": "여기에 {name}을(를) 설치하려면 먼저 라이선스 약관에 동의해야 합니다.",
   "code.module_digest_mismatch": "모듈이 고정된 체크섬과 일치하지 않습니다.",
   "code.module_fetch_too_large": "이 다운로드가 모듈 설치 파일의 상한인 {limit_mb} MB를 넘었습니다.",
+  "code.module_make_failed": "허브가 {file}에서 모듈 파일을 만들지 못했습니다: {detail}",
   "code.module_missing": "이 머신에 해당 모듈이 없습니다.",
   "code.module_not_installed": "{name}이(가) 설치되어 있지 않아 {action} 작업을 할 수 없습니다.",
   "code.module_not_optional": "{name}은(는) 패널에서 설치하거나 제거할 수 있는 모듈이 아닙니다.",

@@ -34,6 +34,7 @@ from neutrino_hub.modules.devices.manifests import (
     entry_requires,
     entry_version,
     guest_login_of,
+    is_made_artifact,
     load_module_manifests,
     load_tool_manifests,
     manifest_methods,
@@ -3512,3 +3513,106 @@ def test_comfyui_s_recipe_names_the_lock_of_one_build_with_its_sets():
         "source",
         "mcp",
     ]
+
+
+# --- a file the hub makes ---
+
+
+def made_artifact(**overrides) -> dict:
+    """A front end the hub makes from the version's deb."""
+    artifact = {
+        "name": "front",
+        "kind": "tar_gz",
+        "directory": "dist",
+        "digest": "git-tree:" + "2" * 40,
+        "recipe": "openidea_frontend",
+        "from": {
+            "file": "desk_{version}_amd64.deb",
+            "digest": "sha256:" + "3" * 64,
+            "sources": ["https://vendor.example/v{version}/{file}"],
+        },
+    }
+    artifact.update(overrides)
+    return artifact
+
+
+def with_made(manifest: dict, **overrides) -> dict:
+    hub_params(manifest)["artifacts"].append(made_artifact(**overrides))
+    return manifest
+
+
+def test_the_loader_takes_a_made_file_beside_the_entry_s_artifacts(manifests_dir):
+    write_manifest(manifests_dir, "sample", with_made(valid_manifest()))
+
+    artifacts = entry_artifacts(
+        load_module_manifests()["sample"],
+        load_module_manifests()["sample"]["platforms"]["windows-amd64"],
+    )
+
+    assert artifacts[-1] == made_artifact()
+    assert is_made_artifact(artifacts[-1])
+    assert not is_made_artifact(artifacts[0])
+
+
+def test_the_recipe_the_state_holds_names_no_recipe_and_no_upstream_file():
+    recipe = module_recipe(
+        {
+            "runner": "sample",
+            "install": {
+                "method": "hub",
+                "params": {"version": "1.0", "artifacts": [made_artifact()]},
+            },
+        }
+    )
+
+    assert recipe["params"]["artifacts"] == [
+        {
+            "name": "front",
+            "kind": "tar_gz",
+            "digest": "git-tree:" + "2" * 40,
+            "directory": "dist",
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    "overrides, said",
+    [
+        ({"kind": "zip"}, "must be tar_gz"),
+        ({"recipe": "vscode_frontend"}, "names no recipe"),
+        ({"digest": "sha256:" + "2" * 64}, "git-tree"),
+        ({"directory": "server"}, "beside another"),
+        ({"file": "front.tar.gz"}, "file"),
+        ({"from": {"file": "desk.deb", "digest": "sha256:" + "3" * 64}}, "sources"),
+        (
+            {
+                "from": {
+                    "file": "desk.deb",
+                    "digest": "git-tree:" + "3" * 40,
+                    "sources": ["https://vendor.example/{file}"],
+                }
+            },
+            "from digest",
+        ),
+        (
+            {
+                "from": {
+                    "file": "desk.deb",
+                    "digest": "sha256:" + "3" * 64,
+                    "sources": ["https://vendor.example/desk.deb"],
+                }
+            },
+            "{file}",
+        ),
+    ],
+)
+def test_the_loader_refuses_a_made_file_of_another_shape(
+    overrides, said, manifests_dir
+):
+    write_manifest(manifests_dir, "sample", with_made(valid_manifest(), **overrides))
+
+    with pytest.raises(ValueError) as refusal:
+        load_module_manifests()
+
+    assert "sample.json" in str(refusal.value)
+    assert said in str(refusal.value)

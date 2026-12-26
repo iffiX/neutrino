@@ -140,6 +140,7 @@
   "code.module_consent_needed": "{name} modülünü burada kurmak için önce lisans koşullarının kabul edilmesi gerekir.",
   "code.module_digest_mismatch": "Modül, sabitlenmiş sağlama değeriyle eşleşmiyor.",
   "code.module_fetch_too_large": "Bu indirme, bir modül kurulum dosyasının {limit_mb} MB sınırını aşıyor.",
+  "code.module_make_failed": "Hub, {file} dosyasından modül dosyasını oluşturamadı: {detail}",
   "code.module_missing": "Bu modül makinede yok.",
   "code.module_not_installed": "{name} kurulu değil, bu yüzden bu işlem yapılamaz: {action}",
   "code.module_not_optional": "{name} panelin kurduğu ya da kaldırdığı bir modül değil.",

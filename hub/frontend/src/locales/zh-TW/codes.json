@@ -140,6 +140,7 @@
   "code.module_consent_needed": "在這裡安裝 {name} 需要先同意它的授權條款。",
   "code.module_digest_mismatch": "模組與固定的校驗值不符。",
   "code.module_fetch_too_large": "這次下載超過了模組安裝檔案 {limit_mb} MB 的上限。",
+  "code.module_make_failed": "中樞沒能從 {file} 做出模組檔案：{detail}",
   "code.module_missing": "這個系統上沒有這個模組。",
   "code.module_not_installed": "{name} 沒有安裝，無法{action}。",
   "code.module_not_optional": "{name} 不是面板能安裝或解除安裝的模組。",

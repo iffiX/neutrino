@@ -22,7 +22,9 @@ from feeds other than the ones its entry names now, or kept in a file that
 names no feeds, listing no version and making the next read due at once,
 and a failed read of the new feeds keeping the old list with its old feeds.
 A module's list written while another module's read still waits, that one
-keeping the list the file held.
+keeping the list the file held. A made file listed by its upstream file's
+digest, and a version's recipe naming the made file's recorded tree, or no
+recipe while it is not made.
 """
 
 import copy
@@ -34,7 +36,7 @@ import time
 import pytest
 
 from neutrino_hub.exceptions import DownloadFailedError
-from neutrino_hub.modules.devices import module_releases
+from neutrino_hub.modules.devices import made_files, module_releases
 from neutrino_hub.modules.devices.manifests import (
     entry_artifacts,
     load_module_manifests,
@@ -984,3 +986,107 @@ def test_the_modules_with_a_feed_are_those_with_an_entry_not_locked():
 
     assert {"gitea", "cloudcli", "ayakaleaf", "dsh"} <= named
     assert not {"samba", "terminal", "hermes_webui"} & named
+
+
+# A module of a server archive and a front end the hub makes from its deb.
+WEB_FEED = {
+    "kind": "github",
+    "sources": ["https://api.example"],
+    "repository": "acme/desk",
+    "tag": "v{version}",
+}
+WEB_ENTRY = {
+    "runner": "webdesk",
+    "install": {
+        "method": "hub",
+        "params": {
+            "version": "2.0",
+            "releases": [WEB_FEED],
+            "artifacts": [
+                {
+                    "name": "server",
+                    "kind": "tar_gz",
+                    "directory": "server",
+                    "file": "server-{version}.tar.gz",
+                    "digest": "sha256:" + "1" * 64,
+                    "sources": ["https://vendor.example/v{version}/{file}"],
+                },
+                {
+                    "name": "front",
+                    "kind": "tar_gz",
+                    "directory": "dist",
+                    "digest": "git-tree:" + "2" * 40,
+                    "recipe": "openidea_frontend",
+                    "from": {
+                        "file": "desk_{version}_amd64.deb",
+                        "digest": "sha256:" + "3" * 64,
+                        "sources": ["https://vendor.example/v{version}/{file}"],
+                    },
+                },
+            ],
+            "verify": "true",
+            "uninstall": {"post_uninstall": [], "is_data_kept": True},
+        },
+    },
+}
+WEB_MANIFEST = {
+    "name": "webdesk",
+    "title": "Web desk",
+    "platforms": {"linux": WEB_ENTRY},
+}
+SERVER_21 = "sha256:" + "4" * 64
+DEB_21 = "sha256:" + "5" * 64
+
+
+def web_feed_answer(feed: dict) -> dict:
+    """The GitHub feed's answer: 2.1 with both files, 2.2 without its deb."""
+    return {
+        "2.1": {
+            "server-2.1.tar.gz": {"digest": SERVER_21},
+            "desk_2.1_amd64.deb": {"digest": DEB_21},
+        },
+        "2.2": {"server-2.2.tar.gz": {"digest": SERVER_21}},
+    }
+
+
+def test_a_made_file_lists_its_upstream_digest_and_its_recipe_names_the_made_tree(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        module_releases, "load_module_manifests", lambda: {"webdesk": WEB_MANIFEST}
+    )
+    monkeypatch.setattr(made_files, "AGENT_MODULE_CACHE_DIR", tmp_path / "cache")
+    store = ModuleReleaseStore(path=tmp_path / "module_releases.json")
+    reader = ModuleReleaseReader(fetcher=None, store=store)
+    monkeypatch.setattr(reader, "_read_feed", web_feed_answer)
+
+    listed = reader.read_entry(WEB_MANIFEST, WEB_ENTRY)
+    store.replace({"webdesk": {"linux": listed}})
+    unmade = store.recipe("webdesk", {"os": "linux"}, "2.1")
+    made_files.record_made("openidea_frontend", DEB_21, "git-tree:" + "6" * 40)
+    recipe = store.recipe("webdesk", {"os": "linux"}, "2.1")
+
+    assert listed == [
+        {
+            "version": "2.1",
+            "artifacts": {
+                "server": {"digest": SERVER_21},
+                "front": {"from": {"digest": DEB_21}},
+            },
+        }
+    ]
+    assert unmade is None
+    assert recipe["params"]["artifacts"] == [
+        {
+            "name": "server",
+            "kind": "tar_gz",
+            "digest": SERVER_21,
+            "directory": "server",
+        },
+        {
+            "name": "front",
+            "kind": "tar_gz",
+            "digest": "git-tree:" + "6" * 40,
+            "directory": "dist",
+        },
+    ]
