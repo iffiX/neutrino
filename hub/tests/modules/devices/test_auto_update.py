@@ -174,6 +174,17 @@ def test_a_newer_listed_version_is_chosen(store):
     assert store.want_of(DEVICE, "agentx") == "running"
 
 
+def test_an_obsolete_module_is_never_updated(store, monkeypatch):
+    obsolete = {**MANIFESTS["agentx"], "is_obsolete": True}
+    monkeypatch.setattr(
+        auto_update, "load_module_manifests", lambda: {"agentx": obsolete}
+    )
+    store.set_want(DEVICE, "agentx", "running")
+
+    assert checked(store, {"agentx": running("1.0.0")}) == []
+    assert store.version_of(DEVICE, "agentx") == ""
+
+
 def test_a_first_install_takes_the_newest_version(store):
     store.set_want(DEVICE, "agentx", "running")
 

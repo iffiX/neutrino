@@ -223,6 +223,38 @@ def test_a_set_enables_the_accounts_and_seals_each_ones_fields_once(
     assert [push[0] for push in runtime.agent_sessions.pushes] == [DEVICE] * 3
 
 
+def test_an_obsolete_module_keeps_its_accounts_and_takes_no_new_one(
+    api, tmp_path, monkeypatch
+):
+    client, runtime = api
+    shipped = module_instances.load_module_manifests()
+    monkeypatch.setattr(
+        module_instances,
+        "load_module_manifests",
+        lambda: {**shipped, "codeg": {**shipped["codeg"], "is_obsolete": True}},
+    )
+    runtime.desired_states.set_enabled_accounts(DEVICE, "codeg", ["alice", "bob"])
+
+    kept = client.post(
+        "/api/agent/module/codeg/set",
+        json={"device_id": DEVICE, "accounts": ["alice"]},
+    )
+    added = client.post(
+        "/api/agent/module/codeg/set",
+        json={"device_id": DEVICE, "accounts": ["alice", "bob"]},
+    )
+
+    assert kept.status_code == 200, kept.text
+    assert added.status_code == 409
+    assert added.json()["detail"] == {
+        "code": "module_obsolete",
+        "params": {"module": "codeg"},
+    }
+    assert [row["account"] for row in stored(tmp_path, "codeg")["accounts"]] == [
+        "alice"
+    ]
+
+
 @pytest.mark.parametrize(
     "module", ["samba", "vscode", "code_server", "cloudcli", "codeg", "dsh", "siyuan"]
 )

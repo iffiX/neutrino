@@ -380,6 +380,11 @@ AGENT_STEP_ACCOUNT = "account"
 AGENT_STEP_NPM = "npm"
 # AstrBot's settings step, which its install and its start both plan.
 AGENT_STEP_SETTINGS = "settings"
+# The steps of a module of several components: the shortcut of each chosen
+# component with a desktop program, and the removal of a component no longer
+# chosen.
+AGENT_STEP_DESKTOP = "desktop"
+AGENT_STEP_REMOVE_COMPONENT = "remove_component"
 # The steps a plan holds once: an install's own, and none of the configure
 # steps after it.
 AGENT_PLANNED_ONCE_STEPS = (AGENT_STEP_WAIT_MODULE, AGENT_STEP_SETTINGS)
@@ -659,3 +664,28 @@ AGENT_SOURCE_MANIFEST_ACCEPT = ", ".join(
 AGENT_SOURCE_DOCKER_HUB = "docker.io"
 AGENT_SOURCE_DOCKER_REGISTRY = "registry-1.docker.io"
 AGENT_SOURCE_DOCKER_LIBRARY = "library"
+
+# A recipe's chosen components and their shortcuts, as the hub composes them.
+AGENT_RECIPE_COMPONENTS_KEY = "components"
+AGENT_RECIPE_DESKTOPS_KEY = "desktops"
+# Where a shortcut goes on each system: a Linux desktop file and its icon, a
+# Start menu shortcut for every account on Windows, and an entry in macOS's
+# Applications folder. A Linux file and icon are named after the module.
+AGENT_DESKTOP_LINUX_ENTRY_DIR = "/usr/share/applications"
+AGENT_DESKTOP_LINUX_ICON_DIR = "/usr/share/pixmaps"
+AGENT_DESKTOP_LINUX_PREFIX = "neutrino-"
+AGENT_DESKTOP_LINUX_CATEGORIES = "Development;"
+AGENT_DESKTOP_WINDOWS_START_MENU_PARTS = (
+    "Microsoft",
+    "Windows",
+    "Start Menu",
+    "Programs",
+)
+AGENT_DESKTOP_DARWIN_APPLICATIONS_DIR = "/Applications"
+# The folders whose session files say a Linux machine has a desktop, and the
+# program a Windows machine with a desktop runs it as.
+AGENT_DESKTOP_LINUX_SESSION_DIRS = (
+    "/usr/share/xsessions",
+    "/usr/share/wayland-sessions",
+)
+AGENT_DESKTOP_WINDOWS_SHELL = "explorer.exe"

@@ -59,6 +59,8 @@ WINDOWS_POWERSHELL_HOST_OPS = {
     "share_password": "Set-NeutrinoSharePassword",
     "relay_rules_read": "Get-NeutrinoRelayRule",
     "relay_rules_write": "Set-NeutrinoRelayRule",
+    "shortcut_read": "Get-NeutrinoShortcut",
+    "shortcut_write": "Set-NeutrinoShortcut",
 }
 # The operations that change the system, after whose answer the host is
 # stopped; every other operation reads.
@@ -83,6 +85,7 @@ WINDOWS_POWERSHELL_HOST_CHANGING_OPS = frozenset(
         "share_password",
         "added_remove",
         "relay_rules_write",
+        "shortcut_write",
     }
 )
 WINDOWS_POWERSHELL_HOST_PROGRAM = "powershell.exe"

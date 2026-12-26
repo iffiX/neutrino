@@ -37,11 +37,14 @@ from neutrino_agent.exceptions import ModuleApplyError, PlatformUnsupportedError
 from neutrino_agent.modules.shared import installers
 from neutrino_agent.modules.shared.log_tail import file_tail, mask_secrets
 from neutrino_agent.modules.shared.package import (
+    all_artifacts,
     is_archive_kind,
+    is_plain_name,
     joiner,
     keep_artifact,
     params_of,
     place_binary,
+    remove_path,
     unpack_artifact,
 )
 from neutrino_agent.modules.shared.subprocess_run import units_journal
@@ -362,6 +365,37 @@ class ModuleRunner:
         Args:
             recipe: The module's recipe.
         """
+
+    def remove_component(self, recipe: dict, component: str) -> None:
+        """Take one component's software off this machine; the module's other components and its data stay.
+
+        Each artifact of the component goes as its kind says: an msi or a
+        pkg is uninstalled through :meth:`uninstall_package`, and its
+        directory under the module's own is removed; a program is removed
+        from :meth:`binary_path`.
+
+        Args:
+            recipe: The module's recipe, every component's artifacts in it.
+            component: The component's id.
+
+        Raises:
+            OSError: When a file cannot be removed.
+            InstallError: When the system's installer refuses to remove a
+                package.
+        """
+        join = joiner(self._platform.os_name)
+        for artifact in all_artifacts(recipe):
+            if artifact.get("component") != component:
+                continue
+            kind = str(artifact.get("kind", "") or "")
+            if kind in (AGENT_ARTIFACT_KIND_MSI, AGENT_ARTIFACT_KIND_PKG):
+                self.uninstall_package(recipe, dict(artifact))
+            if kind == AGENT_ARTIFACT_KIND_BINARY:
+                remove_path(self.binary_path(recipe, dict(artifact)))
+                continue
+            directory = str(artifact.get("directory", "") or "")
+            if is_plain_name(directory):
+                remove_path(join(self.module_dir, directory))
 
     def uninstall_package(self, recipe: dict, artifact: dict) -> None:
         """Take off the package an ``msi`` or a ``pkg`` artifact installed,

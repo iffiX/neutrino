@@ -48,6 +48,7 @@ HOST_READS = {
     "thermal_zones",
     "added_list",
     "relay_rules_read",
+    "shortcut_read",
 }
 HOST_CHANGES = {
     "task_write",
@@ -69,6 +70,7 @@ HOST_CHANGES = {
     "share_password",
     "added_remove",
     "relay_rules_write",
+    "shortcut_write",
 }
 
 

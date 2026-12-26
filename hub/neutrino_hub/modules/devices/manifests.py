@@ -12,7 +12,10 @@ says ``is_module: false`` names a program the agent runs itself, cc-switch,
 with ``artifacts`` alone in each entry; the release builds it, so the
 build's stamp gives its version and each file's digest. A
 ``hub`` artifact whose file is a package of an ecosystem with a source set
-names the set in place of its sources, and the set's sources serve it. The
+names the set in place of its sources, and the set's sources serve it. A
+module of several components names them at its top, a ``verify`` per
+component in each ``hub`` entry, and each artifact's ``component``; a
+machine installs the components it chose among those it supports. The
 loader refuses a manifest whose keys or ``params`` fall outside those shapes,
 so a wrong file fails the suite instead of shipping. Comment keys are
 stripped the same way the rest of ``config/`` is.
@@ -42,6 +45,11 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_ARTIFACT_KIND_TAR_GZ,
     DEVICE_ARTIFACT_KIND_UV_LOCK,
     DEVICE_ARTIFACT_KIND_ZIP,
+    DEVICE_CAPABILITIES,
+    DEVICE_CAPABILITY_DESKTOP,
+    DEVICE_COMPONENT_PATTERN,
+    DEVICE_COMPONENTS_KEY,
+    DEVICE_DESKTOPS_KEY,
     DEVICE_FEED_KEYS,
     DEVICE_FEED_MIN_RELEASE_KEY,
     DEVICE_FEED_OPTIONAL_KEYS,
@@ -52,6 +60,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_METHOD_CONTAINER,
     DEVICE_METHOD_HUB,
     DEVICE_METHOD_SYSTEM,
+    DEVICE_PLATFORM_DESKTOP_KEY,
     DEVICE_PLATFORM_OS,
     DEVICE_SYSTEM_VERSION,
 )
@@ -86,13 +95,23 @@ MODULE_KEYS = {
     "description",
     "publisher",
     "is_data_forward_only",
+    "is_obsolete",
     "uninstall_data",
     "web_share",
     "memory_mib",
+    "components",
     "platforms",
 }
 TOOL_KEYS = (
-    MODULE_KEYS - {"is_data_forward_only", "uninstall_data", "web_share", "memory_mib"}
+    MODULE_KEYS
+    - {
+        "is_data_forward_only",
+        "is_obsolete",
+        "uninstall_data",
+        "web_share",
+        "memory_mib",
+        "components",
+    }
 ) | {
     "is_module",
     "version",
@@ -104,6 +123,15 @@ UNINSTALL_DATA_LANGUAGES = {"en", "zh-CN", "zh-TW", "ja", "ko", "tr", "ru", "de"
 UNINSTALL_DATA_REQUIRED_LANGUAGES = {"en", "zh-CN"}
 # What ``web_share`` holds.
 WEB_SHARE_KEYS = {"guest_login"}
+# What a component of ``components`` holds, and what its ``desktop`` holds.
+COMPONENT_KEYS = {"title", "capabilities", "desktop"}
+DESKTOP_KEYS = {"name", "programs", "icon", "environment"}
+# A path a shortcut names under the module's directory: parts joined by ``/``,
+# none of them ``..``.
+MANIFEST_DESKTOP_PATH_PATTERN = r"[A-Za-z0-9 _.+-]+(/[A-Za-z0-9 _.+-]+)*"
+# A shortcut's name, and a variable a Linux shortcut sets.
+MANIFEST_DESKTOP_NAME_PATTERN = r"[A-Za-z0-9][A-Za-z0-9 _.+-]*"
+MANIFEST_VARIABLE_PATTERN = r"[A-Za-z_][A-Za-z0-9_]*"
 ENTRY_KEYS = {"runner", "min_version", "install", "requires"}
 # What each method's params hold: the keys it must name, and those it may.
 PARAMS_REQUIRED = {
@@ -159,8 +187,22 @@ LOCK_ARTIFACT_KEYS = {
 # What the recipe keeps of a hub artifact the agent takes from the package
 # stream: the bytes come down the stream, so no source is sent. A lock keeps
 # the sets its files come from, which the machine fetches.
-RECIPE_FILE_ARTIFACT_KEYS = ("name", "kind", "digest", "directory", "member")
-RECIPE_LOCK_ARTIFACT_KEYS = ("name", "kind", "digest", "directory", "source_sets")
+RECIPE_FILE_ARTIFACT_KEYS = (
+    "name",
+    "kind",
+    "digest",
+    "directory",
+    "member",
+    "component",
+)
+RECIPE_LOCK_ARTIFACT_KEYS = (
+    "name",
+    "kind",
+    "digest",
+    "directory",
+    "source_sets",
+    "component",
+)
 
 
 def load_module_manifests() -> dict:
@@ -200,6 +242,161 @@ def guest_login_of(manifests: dict, module: str) -> str:
     if not isinstance(web_share, dict):
         return ""
     return str(web_share.get("guest_login", "") or "")
+
+
+def is_obsolete(manifest: "dict | None") -> bool:
+    """Whether a module is no longer supported: it runs and uninstalls, and installs nowhere new.
+
+    Args:
+        manifest: The module's manifest; None for no manifest.
+
+    Returns:
+        True when the manifest says ``is_obsolete``.
+    """
+    return isinstance(manifest, dict) and manifest.get("is_obsolete") is True
+
+
+def module_components(manifest: "dict | None") -> dict:
+    """The components a module's manifest names, by id, in its order.
+
+    Args:
+        manifest: The module's manifest; None for no manifest.
+
+    Returns:
+        ``{id: {title, capabilities, desktop}}``; empty for a module of one
+        component, whose manifest names none.
+    """
+    held = (manifest or {}).get("components")
+    return dict(held) if isinstance(held, dict) else {}
+
+
+def entry_components(manifest: "dict | None", entry: "dict | None") -> list:
+    """The components one platform entry installs.
+
+    Args:
+        manifest: The module's manifest.
+        entry: Its entry for one platform; None for no entry.
+
+    Returns:
+        Each component the entry's ``verify`` names, in the order of the
+        manifest's ``components``; empty for a module of one component or
+        for no entry.
+    """
+    verify = entry_params(entry).get("verify")
+    if not isinstance(verify, dict):
+        return []
+    return [name for name in module_components(manifest) if name in verify]
+
+
+def supported_components(
+    manifest: "dict | None", entry: "dict | None", platform: dict
+) -> list:
+    """The components one machine can install.
+
+    Args:
+        manifest: The module's manifest.
+        entry: Its entry for the machine's platform.
+        platform: The tuple the agent reported; a component with a
+            ``desktop`` needs ``has_desktop`` true in it.
+
+    Returns:
+        The entry's components, those with a ``desktop`` left out on a
+        machine that reports no desktop, in the manifest's order.
+    """
+    components = module_components(manifest)
+    is_desktop = platform.get(DEVICE_PLATFORM_DESKTOP_KEY) is True
+    return [
+        name
+        for name in entry_components(manifest, entry)
+        if is_desktop or "desktop" not in components[name]
+    ]
+
+
+def chosen_components(
+    manifest: "dict | None", entry: "dict | None", platform: dict, chosen
+) -> list:
+    """The components one machine installs: its choice among those it can install.
+
+    Args:
+        manifest: The module's manifest.
+        entry: Its entry for the machine's platform.
+        platform: The tuple the agent reported.
+        chosen: The ids ``modules.json`` names for the module; None for
+            none named, which chooses every component the machine can
+            install.
+
+    Returns:
+        The ids, in the manifest's order; empty for a module of one
+        component.
+    """
+    supported = supported_components(manifest, entry, platform)
+    if chosen is None:
+        return supported
+    return [name for name in supported if name in chosen]
+
+
+def component_capabilities(manifest: "dict | None", entry: "dict | None") -> list:
+    """The capabilities a module's components give on one platform.
+
+    Args:
+        manifest: The module's manifest.
+        entry: Its entry for the platform; None reads every component.
+
+    Returns:
+        Each capability any of the entry's components names, in the order
+        ``DEVICE_CAPABILITIES`` lists them; empty for a module of one
+        component.
+    """
+    components = module_components(manifest)
+    names = entry_components(manifest, entry) if entry is not None else components
+    given = {
+        capability
+        for name in names
+        for capability in components[name].get("capabilities") or []
+    }
+    return [capability for capability in DEVICE_CAPABILITIES if capability in given]
+
+
+def component_recipe(
+    recipe: dict, manifest: "dict | None", platform: dict, chosen: list
+) -> dict:
+    """A recipe with the components one machine installs and their shortcuts.
+
+    Args:
+        recipe: The recipe :func:`module_recipe` composed.
+        manifest: The module's manifest.
+        platform: The tuple the agent reported, whose ``os`` picks each
+            shortcut's program.
+        chosen: The ids the machine installs, as :func:`chosen_components`
+            gives them.
+
+    Returns:
+        The recipe with ``components``, the chosen ids, and ``desktops``,
+        ``{id: {name, program, icon, environment}}`` for each component of
+        the manifest whose ``desktop`` names a program for the machine's
+        system; the recipe as it was for a module of one component.
+    """
+    components = module_components(manifest)
+    if not components or not recipe:
+        return recipe
+    os_name = str(platform.get("os", "") or "")
+    desktops = {}
+    for name, component in components.items():
+        desktop = component.get("desktop")
+        program = ((desktop or {}).get("programs") or {}).get(os_name)
+        if not program:
+            continue
+        desktops[name] = {
+            "name": str(desktop["name"]),
+            "program": str(program),
+            "icon": str(desktop.get("icon", "") or ""),
+            "environment": dict(desktop.get("environment") or {}),
+        }
+    return {
+        **recipe,
+        DEVICE_COMPONENTS_KEY: list(chosen),
+        DEVICE_DESKTOPS_KEY: desktops,
+    }
 
 
 def load_tool_manifests() -> dict:
@@ -800,6 +997,12 @@ def _check_module(file_name: str, manifest: dict) -> None:
         _check_web_share(file_name, manifest["web_share"])
     if "memory_mib" in manifest:
         _check_memory(file_name, manifest)
+    if "is_obsolete" in manifest and not isinstance(manifest["is_obsolete"], bool):
+        _refuse(file_name, "is_obsolete", "must be true or false")
+    components = ()
+    if "components" in manifest:
+        _check_components(file_name, manifest["components"])
+        components = tuple(manifest["components"])
     for key, entry in manifest["platforms"].items():
         where = f"platform {key}"
         _check_keys(file_name, where, entry, ENTRY_KEYS, {"runner", "install"})
@@ -824,9 +1027,105 @@ def _check_module(file_name: str, manifest: dict) -> None:
             _refuse(
                 file_name, f"{where} method", f"is no install method, not {method!r}"
             )
-        _check_params(file_name, where, method, install["params"])
+        _check_params(
+            file_name, where, method, install["params"], components=components
+        )
         if "requires" in entry:
             _check_requires(file_name, where, manifest["name"], entry["requires"])
+
+
+def _check_components(file_name: str, components) -> None:
+    """Refuse a ``components`` table of another shape.
+
+    Raises:
+        ValueError: For an empty table, an id not of its form, keys outside
+            a component's, a title missing in English or Simplified Chinese,
+            a capability outside the three or named twice, ``desktop``
+            named in the capabilities without a ``desktop`` or the other way
+            round, a ``desktop`` of another shape, or two components with a
+            ``desktop``.
+    """
+    if not isinstance(components, dict) or not components:
+        _refuse(file_name, "components", "must name at least one component")
+    desktops = 0
+    for name, component in components.items():
+        where = f"component {name}"
+        _check_text(file_name, where, name, pattern=DEVICE_COMPONENT_PATTERN)
+        _check_keys(
+            file_name, where, component, COMPONENT_KEYS, {"title", "capabilities"}
+        )
+        _check_keys(
+            file_name,
+            f"{where} title",
+            component["title"],
+            UNINSTALL_DATA_LANGUAGES,
+            UNINSTALL_DATA_REQUIRED_LANGUAGES,
+        )
+        for language, title in component["title"].items():
+            _check_text(file_name, f"{where} title {language}", title)
+        capabilities = component["capabilities"]
+        _check_texts(file_name, f"{where} capabilities", capabilities)
+        if len(set(capabilities)) != len(capabilities) or not set(capabilities) <= set(
+            DEVICE_CAPABILITIES
+        ):
+            _refuse(
+                file_name,
+                f"{where} capabilities",
+                f"must name each of {', '.join(DEVICE_CAPABILITIES)} at most once",
+            )
+        if (DEVICE_CAPABILITY_DESKTOP in capabilities) != ("desktop" in component):
+            _refuse(
+                file_name,
+                f"{where} desktop",
+                "is named together with the desktop capability alone",
+            )
+        if "desktop" in component:
+            desktops += 1
+            _check_desktop(file_name, f"{where} desktop", component["desktop"])
+    if desktops > 1:
+        _refuse(file_name, "components", "name a desktop in one component at most")
+
+
+def _check_desktop(file_name: str, where: str, desktop) -> None:
+    """Refuse a component's ``desktop`` of another shape.
+
+    Raises:
+        ValueError: For keys outside a desktop's, a name not of its form, no
+            program, a program of a system the manifests do not name, a path
+            not inside the module's directory, or a variable not of its form.
+    """
+    _check_keys(file_name, where, desktop, DESKTOP_KEYS, {"name", "programs"})
+    _check_text(
+        file_name,
+        f"{where} name",
+        desktop["name"],
+        pattern=MANIFEST_DESKTOP_NAME_PATTERN,
+    )
+    programs = desktop["programs"]
+    if not isinstance(programs, dict) or not programs:
+        _refuse(file_name, f"{where} programs", "must name at least one system")
+    paths = list(programs.items())
+    if "icon" in desktop:
+        paths.append(("icon", desktop["icon"]))
+    for system, path in paths:
+        if system != "icon" and system not in DEVICE_PLATFORM_OS:
+            _refuse(file_name, f"{where} programs", f"names no system, {system!r}")
+        _check_text(
+            file_name, f"{where} {system}", path, pattern=MANIFEST_DESKTOP_PATH_PATTERN
+        )
+        if ".." in path.split("/"):
+            _refuse(file_name, f"{where} {system}", "must stay inside the module")
+    environment = desktop.get("environment", {})
+    if not isinstance(environment, dict):
+        _refuse(file_name, f"{where} environment", "must be an object")
+    for variable, value in environment.items():
+        _check_text(
+            file_name,
+            f"{where} environment",
+            variable,
+            pattern=MANIFEST_VARIABLE_PATTERN,
+        )
+        _check_text(file_name, f"{where} environment {variable}", value)
 
 
 def _check_requires(file_name: str, where: str, module: str, requires) -> None:
@@ -913,8 +1212,14 @@ def _check_memory(file_name: str, manifest: dict) -> None:
         _refuse(file_name, "memory_mib", "is named by a container module alone")
 
 
-def _check_params(file_name: str, where: str, method: str, params) -> None:
+def _check_params(
+    file_name: str, where: str, method: str, params, *, components: tuple = ()
+) -> None:
     """Refuse ``params`` outside the shape their method fixes.
+
+    A module that names ``components`` has a ``hub`` entry on every
+    platform, a ``verify`` per component the entry installs, and every
+    artifact naming its component.
 
     Raises:
         ValueError: Naming the place and what is wrong.
@@ -922,6 +1227,8 @@ def _check_params(file_name: str, where: str, method: str, params) -> None:
     required = PARAMS_REQUIRED[method]
     allowed = required | PARAMS_OPTIONAL.get(method, set())
     _check_keys(file_name, f"{where} params", params, allowed, required)
+    if components and method != DEVICE_METHOD_HUB:
+        _refuse(file_name, f"{where} method", "of a module with components is hub")
     if method in (DEVICE_METHOD_AGENT, DEVICE_METHOD_BUILTIN):
         return
     if method == DEVICE_METHOD_SYSTEM and params["version"] != DEVICE_SYSTEM_VERSION:
@@ -930,8 +1237,14 @@ def _check_params(file_name: str, where: str, method: str, params) -> None:
     for field in ("packages", "pre_install"):
         if field in params:
             _check_texts(file_name, f"{where} {field}", params[field])
-    if "verify" in required:
+    if "verify" in required and components:
+        _check_component_verify(file_name, where, params, components)
+    elif "verify" in required:
         _check_text(file_name, f"{where} verify", params["verify"])
+    if not components:
+        for artifact in params.get("artifacts") or []:
+            if isinstance(artifact, dict) and "component" in artifact:
+                _refuse(file_name, f"{where} artifacts", "name no component")
     if method in UNINSTALL_KEYS:
         keys = UNINSTALL_KEYS[method]
         removal = params["uninstall"]
@@ -975,6 +1288,49 @@ def _check_params(file_name: str, where: str, method: str, params) -> None:
             kinds,
             locks=MANIFESTS_DIR / file_name.removesuffix(".json") / params["version"],
         )
+
+
+def _check_component_verify(
+    file_name: str, where: str, params: dict, components: tuple
+) -> None:
+    """Refuse a ``verify`` that is no command per component, or artifacts that do not match it.
+
+    Raises:
+        ValueError: For a ``verify`` that is no object naming at least one
+            component of ``components``, a command that is no string, an
+            artifact naming no component or one ``verify`` lacks, or a
+            component ``verify`` names and no artifact installs.
+    """
+    verify = params["verify"]
+    if not isinstance(verify, dict) or not verify:
+        _refuse(file_name, f"{where} verify", "must name a command per component")
+    for name, command in verify.items():
+        if name not in components:
+            _refuse(file_name, f"{where} verify", f"names no component, {name!r}")
+        _check_text(file_name, f"{where} verify {name}", command)
+    installed = set()
+    for artifact in params.get("artifacts") or []:
+        held = artifact.get("component") if isinstance(artifact, dict) else None
+        if held not in verify:
+            _refuse(
+                file_name,
+                f"{where} artifacts",
+                f"name a component verify names, not {held!r}",
+            )
+        installed.add(held)
+        is_placed = artifact.get("kind") in DEVICE_ARTIFACT_FILE_KINDS
+        if len(components) > 1 and is_placed and "directory" not in artifact:
+            if artifact.get("kind") != "binary":
+                _refuse(
+                    file_name,
+                    f"{where} artifact {artifact.get('name')}",
+                    "of a module of several components names a directory",
+                )
+    for name in verify:
+        if name not in installed:
+            _refuse(
+                file_name, f"{where} verify {name}", "names no artifact's component"
+            )
 
 
 def _check_feed(file_name: str, where: str, feed) -> None:
@@ -1023,7 +1379,12 @@ def _check_artifacts(
         _refuse(file_name, f"{where} artifacts", "must list at least one artifact")
     names: set = set()
     directories: set = set()
-    for artifact in artifacts:
+    for named_artifact in artifacts:
+        artifact = (
+            {key: value for key, value in named_artifact.items() if key != "component"}
+            if isinstance(named_artifact, dict)
+            else named_artifact
+        )
         kind = artifact.get("kind") if isinstance(artifact, dict) else None
         if kind not in kinds:
             _refuse(
