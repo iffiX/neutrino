@@ -26,7 +26,9 @@ off with ``overlay_withdrawn``; an engine that stops by itself goes off with
 its code, and a status it gives no answer to leaves the network on; the one
 hub whose Use at start is on gets one connect at start; a network the
 client's own engine still runs at start is ``on`` with no join, the hub
-last left on first, and is turned off as any other; a
+last left on first, and is turned off as any other, and one that gets its
+address later is ``on`` at the next poll unless the person turned its line
+off since the start; a
 hub's network that one of this machine's own networks holds the hub's address
 in is running here, unless the client's own engine runs it or was left on with
 it, and a connect of it is refused ``overlay_running_here``, a /32 beside it
@@ -1248,6 +1250,46 @@ def test_an_engine_that_gives_no_address_at_start_leaves_the_line_off(fault):
     assert subject.hub_row("h1")["state"] == "off"
     assert subject.hub_row("h1")["error"] is None
     assert steps == [] and hubs.kept == []
+
+
+def test_a_running_network_that_gets_its_address_later_reads_on_at_the_next_poll():
+    networks = ["192.168.1.0/24"]
+    subject, engines, hubs, steps = subject_for({"h1": [EASYTIER]}, networks=networks)
+    hubs.choices = {"h1": (True, "easytier")}
+    engines["easytier"].is_on = True
+    engines["easytier"].address = ""
+
+    subject.look_here()
+    subject.resume()
+
+    assert subject.hub_row("h1")["state"] == "off"
+
+    engines["easytier"].address = "10.144.144.2"
+    networks.append("10.144.144.0/24")
+    subject.watch()
+
+    row = subject.hub_row("h1")
+    assert (row["state"], row["address"], row["error"]) == ("on", "10.144.144.2", None)
+    assert subject.job("h1") == ""
+    assert steps == []
+    assert hubs.kept[-1] == ("h1", True, "easytier")
+    assert hubs.routes[-1] == ("h1", "10.144.144.1", "easytier")
+
+
+def test_a_network_the_person_turned_off_after_the_start_is_not_taken_back():
+    networks = ["192.168.1.0/24", "10.144.144.0/24"]
+    subject, engines, hubs, steps = subject_for({"h1": [EASYTIER]}, networks=networks)
+    hubs.choices = {"h1": (True, "easytier")}
+    engines["easytier"].is_on = True
+
+    subject.resume()
+    subject.disconnect("h1")
+    engines["easytier"].is_on = True
+    subject.watch()
+
+    assert subject.hub_row("h1")["state"] == "off"
+    assert steps == [("leave", "easytier")]
+    assert hubs.kept[-1] == ("h1", False, "easytier")
 
 
 def test_a_connect_begun_while_the_start_looks_keeps_the_line_its_own():

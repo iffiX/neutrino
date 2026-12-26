@@ -630,7 +630,9 @@ class OverlayMemberships:
     on the network within its limit, and the network is then ``on``,
     whatever the hub's channel does. Nothing here retries, moves to another
     network, or changes the choice. At start, the one network the client's
-    own engine already runs is ``on`` with no connect. While a hub's network
+    own engine already runs is ``on`` with no connect, and so is one that
+    gets its address here later, at the poll that sees it, unless the person
+    turned that hub's line off since the start. While a hub's network
     is on, the poll asks its
     engine whether it still stands, a change of the engine's peers between
     two polls names the hub's route again as a network change, and a
@@ -764,6 +766,8 @@ class OverlayMemberships:
         # The routes each network that is on took while the switch is on, as
         # its driver chose them, by hub id.
         self._routes_choices: dict = {}
+        # The hubs whose line the person turned off since the start.
+        self._turned_off: set = set()
         self._news = MonotonicEvent()
         self._stop = threading.Event()
         self._thread: "threading.Thread | None" = None
@@ -907,6 +911,7 @@ class OverlayMemberships:
                     "params": {"engine": CLIENT_OVERLAY_TITLES.get(provider, provider)},
                 }
             else:
+                self._turned_off.discard(hub_id)
                 record.update(
                     stage=OVERLAY_STAGE_LOGIN,
                     is_waiting=False,
@@ -947,6 +952,7 @@ class OverlayMemberships:
                 record["count"] += 1
                 record["job"] = OVERLAY_JOB_DISCONNECTING
                 count, material = record["count"], record["material"]
+                self._turned_off.add(hub_id)
         if record is None:
             self._log(f"overlay: a cancel of {hub_id} was dropped")
             return
@@ -968,6 +974,7 @@ class OverlayMemberships:
                 record["count"] += 1
                 record["job"] = OVERLAY_JOB_DISCONNECTING
                 count, material = record["count"], record["material"]
+                self._turned_off.add(hub_id)
         if record is None:
             self._log(f"overlay: a disconnect of {hub_id} was dropped")
             return
@@ -1097,10 +1104,12 @@ class OverlayMemberships:
         change, and every network that stands takes the routes switch. A
         status the engine gives no answer to leaves the network as it
         stands until the next look. This machine's networks are read again
-        first.
+        first, and a network the client's own engine runs with an address
+        among them is taken over as at start.
         """
         self.refresh()
         self.look_here()
+        self._take_over_running(is_later=True)
         with self._lock:
             held = [
                 (hub_id, record["material"], record["count"])
@@ -1273,13 +1282,18 @@ class OverlayMemberships:
         self._log(f"overlay: on {overlay_network(material)} as {address}")
         self._tell_on(hub_id, material, status, urls)
 
-    def _take_over_running(self) -> None:
+    def _take_over_running(self, *, is_later: bool = False) -> None:
         """Turn on the line of the one network the client's own engine already runs.
 
         The hubs last left on come first, each with its chosen network
         first. The first network whose engine reads on with an address is
         taken, with no join. Nothing is taken while any line is not off or
         a step runs, a connect begun during the look among them.
+
+        Args:
+            is_later: A look after the start: only a network whose hub's
+                address this machine's networks hold is asked, and none of
+                a hub whose line the person turned off since the start.
         """
         with self._lock:
             is_busy = any(
@@ -1303,8 +1317,13 @@ class OverlayMemberships:
                 candidates += [
                     (hub_id, material)
                     for material in ([chosen] if chosen else []) + rest
+                    if not is_later
+                    or (
+                        hub_id not in self._turned_off
+                        and material["provider"] in self._held_here.get(hub_id, set())
+                    )
                 ]
-        if is_busy:
+        if is_busy or not candidates:
             return
         for hub_id, material in candidates:
             status = self._own_engine_status(material)
@@ -1333,7 +1352,7 @@ class OverlayMemberships:
                 urls = list(self._urls.get(hub_id) or [])
             self._log(
                 f"overlay: on {overlay_network(material)} as {status['address']},"
-                " running at start"
+                + (" running here" if is_later else " running at start")
             )
             self._tell_on(hub_id, material, status, urls)
             return
