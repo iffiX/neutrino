@@ -22,6 +22,7 @@ from shared.constants import (
 from shared.edition_tree import check_tree, make_cn_tree
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+TRANSLATED_README_LANGUAGES = ("zh-TW", "ja", "ko", "tr", "ru", "de")
 
 
 def intl_tree(root: Path) -> Path:
@@ -47,6 +48,8 @@ def intl_tree(root: Path) -> Path:
     (root / "EDITION").write_text("intl\n", encoding="utf-8")
     (root / "README.md").write_text("# 完整的 README\n", encoding="utf-8")
     (root / "README.en.md").write_text("# the English README\n", encoding="utf-8")
+    for language in TRANSLATED_README_LANGUAGES:
+        (root / f"README.{language}.md").write_text("# translated\n", "utf-8")
     (root / "README.zh-CN-CNB.md").write_text("# CNB 的 README\n", "utf-8")
     (root / "hub" / "neutrino_hub" / "kept.py").write_text("", encoding="utf-8")
     return root
@@ -106,6 +109,7 @@ def test_the_mainland_readme_is_the_cnb_one_and_the_only_one(tmp_path):
     assert (root / "README.md").read_text(encoding="utf-8") == "# CNB 的 README\n"
     assert not (root / "README.en.md").exists()
     assert not (root / "README.zh-CN-CNB.md").exists()
+    assert sorted(p.name for p in root.glob("README*")) == ["README.md"]
 
 
 def test_a_tree_without_the_cnb_readme_stops_the_mainland_tree(tmp_path):
