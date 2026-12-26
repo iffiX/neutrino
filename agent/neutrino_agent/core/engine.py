@@ -105,6 +105,9 @@ from neutrino_agent.modules.codex.hooks import CodexHooks
 from neutrino_agent.modules.copilot_cli.hooks import CopilotCliHooks
 from neutrino_agent.modules.gitea.runner import GiteaModuleRunner
 from neutrino_agent.modules.grok_build.hooks import GrokBuildHooks
+from neutrino_agent.modules.grok_build_desktop.runner import (
+    GrokBuildDesktopModuleRunner,
+)
 from neutrino_agent.modules.hermes_webui.constants import HERMES_WEBUI_NAME
 from neutrino_agent.modules.gemini_cli.hooks import GeminiCliHooks
 from neutrino_agent.modules.hermes_webui.hooks import HermesWebuiHooks
@@ -165,6 +168,7 @@ from neutrino_agent.modules.siyuan.hooks import SiyuanHooks
 from neutrino_agent.modules.ssh_server.hooks import SshServerHooks
 from neutrino_agent.modules.terminal.runner import TerminalModuleRunner
 from neutrino_agent.modules.vscode.hooks import VscodeHooks
+from neutrino_agent.modules.zcode.runner import ZcodeModuleRunner
 from neutrino_agent.platforms.detect import platform_tuple
 
 # How often to re-check inputs that have not changed. Every heartbeat wakes
@@ -429,6 +433,8 @@ class ModuleEngine(ReconcileWorker):
                 GeminiCliModuleRunner,
                 PiModuleRunner,
                 AgyModuleRunner,
+                GrokBuildDesktopModuleRunner,
+                ZcodeModuleRunner,
                 SiyuanModuleRunner,
             ]
         else:
@@ -456,6 +462,8 @@ class ModuleEngine(ReconcileWorker):
                 kinds.append(GeminiCliModuleRunner)
                 kinds.append(PiModuleRunner)
                 kinds.append(AgyModuleRunner)
+                kinds.append(GrokBuildDesktopModuleRunner)
+                kinds.append(ZcodeModuleRunner)
                 kinds.append(SiyuanModuleRunner)
                 if platform.os_name in ("windows", "darwin"):
                     kinds.append(PodmanMachineModuleRunner)

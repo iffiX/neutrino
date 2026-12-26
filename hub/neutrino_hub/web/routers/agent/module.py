@@ -104,6 +104,7 @@ from neutrino_hub.modules.devices.manifests import (
     chosen_components,
     entry_components,
     entry_requires,
+    is_digest_checked,
     is_obsolete,
     load_module_manifests,
     module_components,
@@ -285,6 +286,7 @@ def list_modules(
                     manifest, entry, platform, runtime.desired_states, key, name
                 ),
                 is_obsolete=is_obsolete(manifest),
+                is_digest_checked=is_digest_checked(manifest, entry),
                 # With no platform reported yet, nothing is ruled out: the
                 # agent will say what it cannot do once it beats.
                 is_supported=(

@@ -1,9 +1,10 @@
-"""The mark that the module installed the computer's Podman.
+"""The mark that a module installed the computer's copy of its software.
 
 The install writes the mark, root-only, into the module's directory under
-the state root right before Podman's package, msi or pkg goes to the
-system's installer on a computer with no Podman. A Podman with no mark is
-the person's: no installer runs over it, and an uninstall keeps it.
+the state root right before the software's installer runs on a computer
+with no copy of it: Podman's msi or pkg, Grok Build Desktop's Inno Setup
+installer. A copy with no mark is the person's: no installer runs over it,
+and an uninstall keeps it.
 
 Not pure: reads and writes one file.
 """
@@ -11,11 +12,11 @@ Not pure: reads and writes one file.
 import contextlib
 import os
 
-from neutrino_agent.modules.podman.constants import PODMAN_PACKAGE_MARK
+from neutrino_agent.constants import AGENT_PACKAGE_MARK
 
 
-class PodmanPackageMark:
-    """The one file that says the module installed the computer's Podman."""
+class ModulePackageMark:
+    """The one file that says a module installed the computer's copy of its software."""
 
     def __init__(self, *, module_dir: str, join=os.path.join):
         """
@@ -24,7 +25,7 @@ class PodmanPackageMark:
             join: How the system joins a path.
         """
         self._module_dir = module_dir
-        self._path = join(module_dir, PODMAN_PACKAGE_MARK)
+        self._path = join(module_dir, AGENT_PACKAGE_MARK)
 
     @property
     def path(self) -> str:

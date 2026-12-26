@@ -2574,6 +2574,9 @@ class DeviceModuleView(BaseModel):
     # Whether the module is no longer supported: it runs and uninstalls, and
     # installs nowhere new.
     is_obsolete: bool = False
+    # Whether every file of the device's entry is checked against its
+    # publisher's digest; false shows the no digest chip.
+    is_digest_checked: bool = True
     is_supported: bool = True
     # The line the uninstall dialog shows under its body. None for a module
     # the agent carries.

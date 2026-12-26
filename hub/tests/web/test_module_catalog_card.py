@@ -55,6 +55,8 @@ CATALOG_MODULES = [
     ("comfyui", "ai_image_video"),
     ("vscode", "ai_editor"),
     ("code_server", "ai_editor"),
+    ("grok_build_desktop", "ai_editor"),
+    ("zcode", "ai_editor"),
     ("ayakaleaf", "ai_paper"),
     ("siyuan", "ai_notes"),
     ("gitea", "code_hosting"),

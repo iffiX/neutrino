@@ -62,6 +62,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_DSH_SECRET_KEY,
     DEVICE_GEMINI_CLI_MODULE,
     DEVICE_GITEA_MODULE,
+    DEVICE_GROK_BUILD_DESKTOP_MODULE,
     DEVICE_GROK_BUILD_MODULE,
     DEVICE_HERMES_WEBUI_MODULE,
     DEVICE_HERMES_WEBUI_PASSWORD_AAD,
@@ -111,6 +112,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_VSCODE_TOKEN_AAD,
     DEVICE_VSCODE_TOKEN_BYTES,
     DEVICE_VSCODE_TOKEN_KEY,
+    DEVICE_ZCODE_MODULE,
 )
 from neutrino_hub.modules.services.constants import (
     SERVICES_ASTRBOT_TITLE,
@@ -604,6 +606,16 @@ DEVICE_MODULE_ROWS = (
         is_login_named=True,
     ),
     _row(
+        DEVICE_GROK_BUILD_DESKTOP_MODULE,
+        DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        kind_chip=DEVICE_KIND_PROGRAM,
+    ),
+    _row(
+        DEVICE_ZCODE_MODULE,
+        DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        kind_chip=DEVICE_KIND_PROGRAM,
+    ),
+    _row(
         DEVICE_SIYUAN_MODULE,
         DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
         kind_chip=DEVICE_KIND_ACCOUNT_SERVICE,
@@ -840,13 +852,16 @@ def launcher_program_names() -> tuple:
     """The names of the modules each enabled account's ``PATH`` reaches first, in the table's order.
 
     Returns:
-        The command line programs and every program run as an account that
-        also puts its command on ``PATH``.
+        The programs of the account layer: the command line programs and
+        every program run as an account that also puts its command on
+        ``PATH``; a desktop program, which serves no account of its own, is
+        none of them.
     """
     return tuple(
         row.name
         for row in DEVICE_MODULE_ROWS
-        if row.kind == DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM or row.has_launcher
+        if row.is_account_layer
+        and (row.kind == DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM or row.has_launcher)
     )
 
 

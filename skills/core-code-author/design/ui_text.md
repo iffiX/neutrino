@@ -492,6 +492,7 @@ where they fit.
 | `ui.modules.source_agent`, `ui.modules.source_system`, `ui.modules.source_upstream`, `ui.modules.source_container`, the source chip of a module's tab | Built-in, System, Upstream, Container | 自带、系统、外部源、容器 |
 | `ui.modules.kind_system_service`, `ui.modules.kind_account_service`, `ui.modules.kind_program`, the kind chip of a module's tab | System service, Account service, Program | 系统服务、账户服务、普通程序 |
 | `ui.modules.forward_only`, the chip of a module whose data moves forward only | Upgrade only | 只能升级 |
+| `ui.modules.no_digest`, the chip of a module a file of which has no publisher's digest | No digest | 无校验值 |
 | `ui.modules.log_title` | Log · last 200 lines | 日志 · 最后 200 行 |
 | `ui.modules.config_title` | Configuration | 配置 |
 | `ui.modules.enabled_accounts` | Enabled accounts | 启用的账户 |

@@ -73,6 +73,8 @@ def test_the_rows_come_in_the_order_every_list_of_modules_shows():
         "gemini_cli",
         "pi",
         "agy",
+        "grok_build_desktop",
+        "zcode",
         "siyuan",
         "podman",
         "hermes_webui",
@@ -114,6 +116,8 @@ def test_every_row_is_one_of_the_six_kinds():
         "gemini_cli": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
         "pi": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
         "agy": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        "grok_build_desktop": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        "zcode": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
         "siyuan": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
         "podman": DEVICE_MODULE_KIND_SYSTEM_PACKAGE,
         "hermes_webui": DEVICE_MODULE_KIND_CONTAINER,
@@ -148,6 +152,8 @@ def test_every_row_names_the_kind_chip_of_its_module():
         "gemini_cli": DEVICE_KIND_PROGRAM,
         "pi": DEVICE_KIND_PROGRAM,
         "agy": DEVICE_KIND_PROGRAM,
+        "grok_build_desktop": DEVICE_KIND_PROGRAM,
+        "zcode": DEVICE_KIND_PROGRAM,
         "siyuan": DEVICE_KIND_ACCOUNT_SERVICE,
         "podman": DEVICE_KIND_SYSTEM_SERVICE,
         "hermes_webui": DEVICE_KIND_SYSTEM_SERVICE,
@@ -191,11 +197,13 @@ def test_the_account_layer_is_twenty_one_rows_in_table_order():
         "gemini_cli",
         "pi",
         "agy",
+        "grok_build_desktop",
+        "zcode",
     )
     assert launcher_program_names() == (
         "codebuddy_code",
         "kimi_code",
-        *command_line_program_names(),
+        *command_line_program_names()[:-2],
     )
     assert [row.name for row in account_layer_rows()] == list(account_layer_names())
     assert account_program_names() == (
@@ -429,6 +437,8 @@ def test_each_row_names_its_published_entry():
         "gemini_cli": ("", ""),
         "pi": ("", ""),
         "agy": ("", ""),
+        "grok_build_desktop": ("", ""),
+        "zcode": ("", ""),
         "siyuan": ("siyuan_module", "SiYuan ({account})"),
         "podman": ("container", ""),
         "hermes_webui": ("hermes_webui_module", "Hermes WebUI"),
@@ -459,6 +469,8 @@ def test_a_row_is_frozen_and_an_unknown_name_is_refused():
 def test_each_command_line_program_runs_as_its_login_with_no_page_or_key():
     for name in command_line_program_names():
         row = module_row(name)
+        if name in DESKTOP_PROGRAMS:
+            continue
 
         assert row.kind == DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM
         assert (row.is_account_layer, row.is_login_named) == (True, True)
@@ -467,6 +479,28 @@ def test_each_command_line_program_runs_as_its_login_with_no_page_or_key():
             "",
             False,
         )
+
+
+# The programs with a window, which serve no account of their own: the
+# engine makes one shortcut every account sees.
+DESKTOP_PROGRAMS = ("grok_build_desktop", "zcode")
+
+
+def test_a_desktop_program_serves_no_account_and_publishes_nothing():
+    for name in DESKTOP_PROGRAMS:
+        row = module_row(name)
+
+        assert (row.kind, row.kind_chip, row.accounts) == (
+            DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+            DEVICE_KIND_PROGRAM,
+            "none",
+        )
+        assert (row.is_login_named, row.has_forwarder, row.is_gateway_used) == (
+            False,
+            False,
+            False,
+        )
+        assert name not in launcher_program_names()
 
 
 # The accounts page's one module table (agent/accounts.md, "Which modules
@@ -496,6 +530,8 @@ SERVES = {
     "gemini_cli": "several",
     "pi": "several",
     "agy": "several",
+    "grok_build_desktop": "none",
+    "zcode": "none",
     "siyuan": "several",
     "podman": "one",
     "hermes_webui": "one",

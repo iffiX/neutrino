@@ -72,6 +72,7 @@ from neutrino_hub.utils.constants import (
     UTILS_SOURCE_VERSION,
 )
 from neutrino_hub.utils.json_file import strip_comments
+from neutrino_hub.utils.source_fetch import UNCHECKED_PREFIX, is_unchecked
 from neutrino_hub.utils.release_sites import release_addresses
 
 MANIFESTS_DIR = UTILS_DATA_DIR / "manifests"
@@ -84,7 +85,7 @@ MANIFEST_INTEGRITY_PATTERN = r"sha512-[A-Za-z0-9+/]+={0,2}"
 MANIFEST_GIT_TREE_PATTERN = r"git-tree:[0-9a-f]{40}"
 # The digest of a file whose publisher names none: ``none:`` and the SHA-256
 # of the file's address. It names the file and checks no byte of it.
-MANIFEST_UNCHECKED_PATTERN = r"none:[0-9a-f]{64}"
+MANIFEST_UNCHECKED_PATTERN = re.escape(UNCHECKED_PREFIX) + r"[0-9a-f]{64}"
 # The digests a file artifact may name: a sha256 digest, a SHA-512 in npm's
 # integrity form, or a ``none:`` digest.
 MANIFEST_FILE_DIGEST_PATTERN = (
@@ -652,6 +653,23 @@ def entry_artifacts(manifest: dict, entry: "dict | None") -> list:
     if manifest.get("is_module") is False:
         return [dict(item) for item in entry.get("artifacts") or []]
     return [dict(item) for item in entry_params(entry).get("artifacts") or []]
+
+
+def is_digest_checked(manifest: dict, entry: "dict | None") -> bool:
+    """Whether every file of one platform entry is checked against its publisher's digest.
+
+    Args:
+        manifest: The module's manifest.
+        entry: Its entry for one platform.
+
+    Returns:
+        False when an artifact's digest is a ``none:`` one, its publisher
+        naming none; True otherwise, and for no entry.
+    """
+    return not any(
+        is_unchecked(str(artifact.get("digest", "") or ""))
+        for artifact in entry_artifacts(manifest, entry)
+    )
 
 
 def artifact_file(artifact: dict, version: str) -> str:
@@ -1480,7 +1498,7 @@ def _check_artifacts(
                     file_name,
                     f"{named} member",
                     artifact["member"],
-                    pattern=r"[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*",
+                    pattern=r"[A-Za-z0-9 _.-]+(/[A-Za-z0-9 _.-]+)*",
                 )
                 if ".." in artifact["member"].split("/"):
                     _refuse(file_name, f"{named} member", "must stay inside the image")

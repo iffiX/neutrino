@@ -1434,6 +1434,9 @@ export interface DeviceModuleView {
   kind: string;
   /** Whether the module's data moves forward only: the upgrade only chip. */
   is_data_forward_only: boolean;
+  /** Whether every file of the machine's entry is checked against its
+   * publisher's digest; false shows the no digest chip. */
+  is_digest_checked: boolean;
   /** absent, installed, stopped or running; empty when the hub asks nothing. */
   want: string;
   state: string;

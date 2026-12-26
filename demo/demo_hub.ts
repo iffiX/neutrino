@@ -216,6 +216,8 @@ const FORWARD_ONLY_MODULES = new Set([
   "astrbot",
   "dsh",
 ]);
+// The modules whose publisher names no digest of their files.
+const UNCHECKED_MODULES = new Set(["grok_build_desktop"]);
 // The modules of the catalog category `ai_agent`, whose automatic update is
 // on by default.
 const AUTO_UPDATE_MODULES = new Set([
@@ -1493,6 +1495,7 @@ export class DemoHub {
       state: held.state,
       is_active: held.state === "running",
       is_data_forward_only: FORWARD_ONLY_MODULES.has(spec.name),
+      is_digest_checked: !UNCHECKED_MODULES.has(spec.name),
       version: held.state === "absent" ? "" : installedVersion(held, spec),
       code: "",
       params: {},

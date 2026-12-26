@@ -128,6 +128,8 @@ APPLY_ORDER = (
     "gemini_cli",
     "pi",
     "agy",
+    "grok_build_desktop",
+    "zcode",
     "siyuan",
     "remote_desktop",
 )

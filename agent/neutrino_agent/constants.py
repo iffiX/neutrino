@@ -648,6 +648,10 @@ AGENT_DIGEST_SHA512_PREFIX = "sha512-"
 # The digest of a tag's archive a repository's host makes on request: this
 # prefix and the SHA-1 git computes over the tree of the tag's commit, in hex.
 AGENT_DIGEST_GIT_TREE_PREFIX = "git-tree:"
+# The mark in a module's directory that the module installed the computer's
+# copy of its software on a computer with no copy. A copy with no mark is
+# the person's.
+AGENT_PACKAGE_MARK = "package_mark"
 # The digest of a file whose publisher names none: this prefix and the
 # SHA-256 of the file's address. It names the file and checks none of its
 # bytes; the stream's own SHA-256 still checks that the bytes arrived whole.

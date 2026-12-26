@@ -282,6 +282,8 @@ DEVICE_MODULE_NAMES = (
     "gemini_cli",
     "pi",
     "agy",
+    "grok_build_desktop",
+    "zcode",
     "siyuan",
 )
 # The directory under ``config/`` that holds one directory per device.
@@ -775,12 +777,14 @@ DEVICE_OPENCODE_MODULE = "opencode"
 # Grok Build, MiniMax Code and Qoder CLI, the command line programs npm
 # installs into each enabled account, hold what the programs above hold.
 DEVICE_GROK_BUILD_MODULE = "grok_build"
+DEVICE_GROK_BUILD_DESKTOP_MODULE = "grok_build_desktop"
 DEVICE_MINIMAX_CODE_MODULE = "minimax_code"
 DEVICE_QODER_CLI_MODULE = "qoder_cli"
 DEVICE_COPILOT_CLI_MODULE = "copilot_cli"
 DEVICE_GEMINI_CLI_MODULE = "gemini_cli"
 DEVICE_PI_MODULE = "pi"
 DEVICE_AGY_MODULE = "agy"
+DEVICE_ZCODE_MODULE = "zcode"
 # SiYuan, once per account. Each enabled account's record holds, beside the
 # account, the secret its tokens are signed with and the kernel's access
 # code, which the hub generates once and keeps sealed, and while the account

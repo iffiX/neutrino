@@ -1236,7 +1236,8 @@ function ModuleListRow({ row, isOn, onSelect }: ModuleListRowProps) {
 
 /** The chips left of a tab's state: the source of the module's software on
  * this machine and the module's kind, each the word the hub sends, then
- * Upgrade only on a module whose data moves forward only. */
+ * Upgrade only on a module whose data moves forward only, then No digest on
+ * a module whose publisher names no digest of its files. */
 function ModuleChips({ row }: { row: DeviceModuleView }) {
   const sourceKey = SOURCE_KEYS[row.source];
   const kindKey = KIND_KEYS[row.kind];
@@ -1246,6 +1247,9 @@ function ModuleChips({ row }: { row: DeviceModuleView }) {
       {kindKey !== undefined && <span className="badge">{t(kindKey)}</span>}
       {row.is_data_forward_only && (
         <span className="badge">{t("ui.modules.forward_only")}</span>
+      )}
+      {!row.is_digest_checked && (
+        <span className="badge">{t("ui.modules.no_digest")}</span>
       )}
     </>
   );
