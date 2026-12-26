@@ -10,6 +10,8 @@
   --vp-c-brand-2: #0891b2;
   --vp-c-brand-3: #0e7490;
   --vp-c-brand-soft: rgba(14, 116, 144, 0.12);
+  --vp-c-divider: #c3c9d0;
+  --vp-c-bg-soft: #e8f0f3;
   --vp-font-family-base:
     "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --vp-font-family-mono:
@@ -17,6 +19,7 @@
 }
 
 .dark {
+  --vp-c-divider: #2e333a;
   --vp-c-brand-1: #67e8f9;
   --vp-c-brand-2: #22d3ee;
   --vp-c-brand-3: #0e7490;
@@ -338,4 +341,16 @@
 .vp-doc .doc-chip.is-since {
   background: var(--vp-c-brand-soft);
   color: var(--vp-c-brand-1);
+}
+
+/* The line between the sidebar and the page. */
+@media (min-width: 960px) {
+  .VPSidebar {
+    border-right: 1px solid var(--vp-c-divider);
+  }
+}
+
+/* Tables: rows unbanded; the header on the same ground as the facts card. */
+.vp-doc tr:nth-child(2n) {
+  background: transparent;
 }
