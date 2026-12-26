@@ -363,10 +363,10 @@ export const ADVANCED = [
 
 export const WORDS = {
   name: "微子·中枢",
-  title: ["一键部署 AI 应用，", "走到哪用到哪"],
-  lead: "写代码的 AI 工具、AI 助手、聊天机器人、本地大模型，点一下装到自己电脑上，一个 AI 网关管好密钥和模型，手机和笔记本随时打开。",
+  title: ["一键部署应用，", "走到哪用到哪"],
+  lead: "手机和笔记本在哪都能连回自己的电脑，11 种连接方式自动选最快的。应用、终端、远程桌面和文件都在一个面板里，一个链接就能分享给同学。",
   small:
-    "编辑器、远程桌面、终端和文件也都有。Windows、macOS、Linux 都能安装，开源免费，MIT 许可证。",
+    "编辑器、Git 仓库、笔记、容器、AI 编程工具和本地大模型，点一下就装好。Windows、macOS、Linux 都能安装，开源免费，MIT 许可证。",
   quickStart: "快速上手",
   quickStartLink: "/quick-start",
   demo: "在线演示",

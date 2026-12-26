@@ -22,14 +22,14 @@ export const DEFAULT_DESCRIPTION = {
 /** The home pages' search title and description, which replace the page's own. */
 const HOMES: Record<string, { title: string; description: string }> = {
   "index.md": {
-    title: "微子中枢：一键部署 AI 应用，走到哪用到哪",
+    title: "微子中枢：一键部署应用，走到哪用到哪",
     description:
-      "微子中枢把写代码的 AI 工具、AI 助手、聊天机器人和本地大模型一键装到你的电脑上，一个 AI 网关管好密钥，手机和笔记本随时打开。",
+      "微子中枢装在你自己的电脑上，手机和笔记本在哪都能连回来。应用、终端、远程桌面和文件都在一个面板里，编辑器、Git 仓库和 AI 工具一键部署。",
   },
   "en/index.md": {
-    title: "Neutrino Hub: deploy AI apps in one click, use them anywhere",
+    title: "Neutrino Hub: deploy apps in one click, use them anywhere",
     description:
-      "Neutrino Hub installs AI coding tools, AI assistants, chat bots and local models on your computer in one click, with one AI gateway for the keys.",
+      "Neutrino Hub runs on your own computer, and your phone and laptop reach it from anywhere. Apps, terminals, remote desktops and files sit in one panel, and editors, Git repositories and AI tools deploy in one click.",
   },
 };
 

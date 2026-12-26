@@ -308,10 +308,10 @@ export const ADVANCED = [
 /** Every sentence and label of the English page. */
 export const WORDS = {
   name: "Neutrino Hub",
-  title: ["Deploy AI apps in one click,", "use them anywhere"],
-  lead: "AI coding tools, AI assistants, chat bots and local models install on your own computer in one click. One AI gateway holds the keys and the models, and your phone and laptop open them anytime.",
+  title: ["Deploy apps in one click,", "use them anywhere"],
+  lead: "Your phone and laptop reach your own computer from anywhere, and eleven ways to connect pick the fastest. Apps, terminals, remote desktops and files sit in one panel, and one link shares an app with a classmate.",
   small:
-    "Editors, remote desktop, terminals and files come too. Installs on Windows, macOS and Linux. Open source, free, MIT license.",
+    "Editors, Git repositories, notes, containers, AI coding tools and local models install in one click. Installs on Windows, macOS and Linux. Open source, free, MIT license.",
   quickStart: "Quick start",
   quickStartLink: "/en/quick-start",
   demo: "Live demo",
