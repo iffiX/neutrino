@@ -66,17 +66,6 @@ export const WAYS_IN = [
   "Cloudflare Tunnel",
 ];
 
-export const WAYS_DRAWN = [
-  "NetBird*",
-  "EasyTier*",
-  "SSH relay",
-  "Direct",
-  "SakuraFrp",
-  "OpenFrp",
-];
-
-export const WAYS_FASTEST = "Direct";
-
 export const APP_GROUPS = [
   {
     label: "AI agents",
@@ -335,28 +324,28 @@ export const WORDS = {
   qrAlt: "QR code to download the Android client",
   heroPanelAlt: "The panel's dashboard",
   heroPhoneAlt: "The app list on a phone",
-  deployTitle: "Deploy in one click",
+  deployTitle: "One-click deploy panel",
   deployText:
-    "AI tools change fast, take a lot of setup, and some install slowly from their default sources. Neutrino Hub installs them in one click, with models and keys from the AI gateway, and adds the new tools people need quickly. Windows, macOS and Linux deploy the same way, from the fastest of several download sources.",
+    "AI tools change fast, take a lot of setup, and some install slowly from their default sources. Neutrino Hub installs them in one click, from many AI providers, local models and chat bots to images and video, notes, papers and containers, with models and keys from the AI gateway, and adds the new tools people need quickly. Windows, macOS and Linux deploy the same way, from the fastest of several download sources.",
   deployNote:
     "Apps missing from the list work too: declare a service yourself or run it in a container, and its ports become apps automatically.",
   storeAlt: "Choosing an app to install on the panel",
   wolfSitAlt: "The mascot on a block, using a laptop",
-  waysTitle: "Use it anywhere",
+  waysTitle: "All-in-one routing",
   waysText:
-    "Scan a code once with your phone, then open your computer's apps from the subway, a train, in-flight Wi-Fi or another country. Eleven ways connect the two, and smart routing takes the fastest*.",
-  waysAria:
-    "Six ways between the computer and the phone, with the fastest one lit",
-  laptopAlt: "VS Code on a laptop",
+    "Scan a code once with your phone, then open your computer's apps from the subway, a train, in-flight Wi-Fi or another country. Eleven ways connect the two, each one tested for real, and smart routing takes the fastest*. On a plane over Starlink, across the Pacific to Hubei, it measured 6.7 Mbps down.",
+  waysAlt:
+    "The mascot leans on a neon globe, ringed by the eleven ways to connect",
   waysSeparator: ", ",
   waysNote:
     "* You pick NetBird, EasyTier or Tailscale by hand; the rest are automatic. iOS leaves those three out, and you need a US App Store account to install their own apps.",
-  shareTitle: "Share with a link",
+  shareTitle: "All-in-one access hub",
   shareText:
-    "Select Share on any web app to get a link. A friend opens it in a browser with nothing to install. The link expires on its own, and you can revoke it sooner.",
+    "Apps, SSH, terminals, files and remote desktops are set up in the client, you switch on what each device may use, and many computers sit in one panel. Select Share on any web app to get a link, and a friend opens it in a browser with nothing to install.",
   shareDialogAlt: "The share dialog on the panel",
   shareYou: "You select Share",
-  wolfTwoAlt: "Two mascots at a table",
+  wolfTwoAlt:
+    "Two mascots side by side, one holding a phone while the other points at it",
   shareBrowserAlt: "Ayakaleaf open in a friend's browser",
   shareFriend: "Your friend opens it",
   advancedTitle: "Advanced features",

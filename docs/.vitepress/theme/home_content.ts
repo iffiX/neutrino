@@ -6,8 +6,7 @@ export const PICTURES = {
   heroPhone: "/home/phone_apps.webp",
   store: "/home/panel_store.webp",
   wolfSit: "/home/wolf_sit_block.webp",
-  laptop: "/home/laptop_vscode.webp",
-  wolfWalk: "/home/wolf_walk_phone.webp",
+  ways: "/home/ways_wide.webp",
   shareDialog: "/home/share_dialog.webp",
   wolfTwo: "/home/wolf_two.webp",
   shareBrowser: "/home/share_browser.webp",
@@ -176,17 +175,6 @@ export const WAYS_IN = [
   "DDNS",
   "Cloudflare Tunnel",
 ];
-
-export const WAYS_DRAWN = [
-  "NetBird*",
-  "EasyTier*",
-  "SSH 中继",
-  "直连",
-  "SakuraFrp",
-  "OpenFrp",
-];
-
-export const WAYS_FASTEST = "直连";
 
 export const APP_GROUPS = [
   {
@@ -390,27 +378,26 @@ export const WORDS = {
   qrAlt: "安卓客户端的下载二维码",
   heroPanelAlt: "面板的总览页",
   heroPhoneAlt: "手机上的应用列表",
-  deployTitle: "一键部署",
+  deployTitle: "一键部署面板",
   deployText:
-    "AI 工具更新快、配置多，有些默认源安装还慢。微子中枢点一下就帮你装好，模型和密钥统一从 AI 网关来；大家需要的新工具，微子中枢很快就跟上。Windows、macOS、Linux 同样的办法部署，多个下载源自动选最快的。",
+    "AI 工具更新快、配置多，有些默认源安装还慢。微子中枢点一下就帮你装好，从多家 AI 提供方、本地模型、聊天机器人，到生图视频、笔记、论文和容器，模型和密钥统一从 AI 网关来；大家需要的新工具，微子中枢很快就跟上。Windows、macOS、Linux 同样的办法部署，多个下载源自动选最快的。",
   deployNote:
     "列表里没有的也能用：自己声明服务或者用容器跑，端口会自动变成应用。",
   storeAlt: "面板上选择要安装的应用",
   wolfSitAlt: "小狼坐在方块上用电脑",
-  waysTitle: "到处使用",
+  waysTitle: "一体化路由",
   waysText:
-    "手机扫一次码，地铁、高铁、飞机 Wi-Fi、国外都能用电脑上的软件。11 种连接方式，智能路由自动使用最快的一条*。",
-  waysAria: "电脑和手机之间有六种连接方式，走最快的一条",
-  laptopAlt: "笔记本上的 VS Code",
+    "手机扫一次码，地铁、高铁、飞机 Wi-Fi、国外都能用电脑上的软件。11 种连接方式均已实测，智能路由自动使用最快的一条*。在飞机上用星链跨太平洋连回湖北，实测下行 6.7 Mbps。",
+  waysAlt: "小狼靠着霓虹地球，周围是 11 种连接方式",
   waysSeparator: "、",
   waysNote:
     "* NetBird、EasyTier 和 Tailscale 要手动选择，其余的自动。iOS 不包含这三种，你要用美区账号安装它们的 App。",
-  shareTitle: "任意分享",
+  shareTitle: "一体化访问中枢",
   shareText:
-    "任何网页应用，点“分享”得到一个链接。同学用浏览器打开就能用，什么都不用安装。到期失效，也能随时收回。",
+    "应用、SSH、终端、文件和远程桌面，客户端里都配好了，每台设备能用哪些分别开关，多台电脑在一个面板里管。任何网页应用，点“分享”得到一个链接，同学用浏览器打开就能用，什么都不用安装。",
   shareDialogAlt: "面板上的分享弹窗",
   shareYou: "你点分享",
-  wolfTwoAlt: "两只小狼一起坐在桌边",
+  wolfTwoAlt: "两只小狼坐在一起，一只托着手机，另一只指着屏幕",
   shareBrowserAlt: "同学的浏览器里打开的 Ayakaleaf",
   shareFriend: "同学打开",
   advancedTitle: "高级功能",
