@@ -113,14 +113,16 @@ comes only where that reader would ask for it.
 | Part | Holds | Budget |
 | --- | --- | --- |
 | Top | the icon, the name as the only H1, the site's address, one line on what the reader gets, in iffi's own words, the badges, links to the demo and to the site's install and docs, a picture of the product | one screen |
-| What it is | what the product is and who it is for, in everyday words; the two things the reader gets, one line each; the reader's trouble it removes; one picture; never its programs or how they are built | one sentence, two lines, one sentence |
+| What it is | what the product is and who it is for, in everyday words; the three things the reader gets, one line each; the reader's trouble it removes; one picture; never its programs or how they are built | one sentence, two lines, one sentence |
 | Blocks | one per thing the reader gets: a heading, the text, one picture | three blocks, three lines of text each |
 | Comparison | one line per claim, then a table against products the reader knows; on the network side Tailscale alone, never frp, EasyTier or NetBird; the full table on the site | ten rows |
 | Install | the simplest case: one computer, one package, the phone app, one scan; the other ways folded | three steps |
+| Blog guides | the published tutorial series, one line per part with its link | one list |
 | FAQ | the questions readers asked, by category and fact, folded | four questions, two lines each |
 | Docs and community | the docs, the forums, a request for help | one list |
 | Apps | the software the product deploys and does not ship: its project link, one line, the page on deploying it | one table |
 | Acknowledgements | the software the product ships | one list |
+| Particle series | the sibling products as cards: each one's picture, icon, name and one line | one table |
 | Licence | the licences | two lines |
 
 Refuses: feature-by-feature detail (the guide has it), uninstall steps and

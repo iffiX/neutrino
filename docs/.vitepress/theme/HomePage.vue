@@ -4,8 +4,10 @@ import { useData, useRouter, withBase } from "vitepress";
 import * as chinese from "./home_content";
 import * as english from "./home_content_en";
 import { DEMO_URL, fastestSite } from "./home_content";
+import HomeBackdrop from "./HomeBackdrop.vue";
+import { STRANDS } from "./home_backdrop_strands";
 
-const { lang } = useData();
+const { lang, isDark } = useData();
 const isEnglish = computed(() => lang.value === "en");
 // The page's words and lists in its own language; commands, files and pictures are shared.
 const page = computed(() => (isEnglish.value ? english : chinese));
@@ -118,27 +120,13 @@ async function copy(text: string): Promise<void> {
     copied.value = false;
   }, 1500);
 }
-
-// The ways in: from the computer's edge, fanning out, into the phone in the wolf's paw.
-const FROM = { x: 500, y: 268 };
-const PHONE = { x: 911, y: 235 };
-const lines = computed(() =>
-  page.value.WAYS_DRAWN.map((name, index) => {
-    const y = 62 + (index * 380) / (page.value.WAYS_DRAWN.length - 1);
-    return {
-      name,
-      d: `M${FROM.x} ${FROM.y} C 590 ${y}, 750 ${y}, ${PHONE.x} ${PHONE.y}`,
-      labelY: 0.75 * y + 0.25 * ((FROM.y + PHONE.y) / 2) - 8,
-      isFastest: name === page.value.WAYS_FASTEST,
-    };
-  }),
-);
 </script>
 
 <template>
   <div class="home">
     <section class="home-hero">
-      <div class="home-glow" aria-hidden="true">
+      <HomeBackdrop v-if="isDark" :fragment="STRANDS" />
+      <div v-else class="home-glow" aria-hidden="true">
         <i class="home-glow-arc is-wide" />
         <i class="home-glow-arc is-mid" />
         <i class="home-glow-arc is-core" />
@@ -293,6 +281,64 @@ const lines = computed(() =>
     </section>
 
     <section class="home-band">
+      <div class="home-wrap">
+        <div class="home-section-head">
+          <h2>{{ w.waysTitle }}</h2>
+          <p class="home-text">{{ w.waysText }}</p>
+        </div>
+        <img
+          class="home-ways-picture"
+          :src="pictures.ways"
+          :alt="w.waysAlt"
+          loading="lazy"
+        />
+        <p class="home-ways-names">
+          {{ page.WAYS_IN.join(w.waysSeparator) }}
+        </p>
+        <p class="home-ways-note">{{ w.waysNote }}</p>
+      </div>
+    </section>
+
+    <section class="home-band is-grey">
+      <div class="home-wrap">
+        <div class="home-section-head">
+          <h2>{{ w.shareTitle }}</h2>
+          <p class="home-text">{{ w.shareText }}</p>
+        </div>
+        <div class="home-share">
+          <figure class="home-share-dialog">
+            <div class="home-frame">
+              <img
+                class="home-shot"
+                :src="pictures.shareDialog"
+                :alt="w.shareDialogAlt"
+                loading="lazy"
+              />
+            </div>
+            <figcaption>{{ w.shareYou }}</figcaption>
+          </figure>
+          <img
+            class="home-wolf home-share-wolves"
+            :src="pictures.wolfTwo"
+            :alt="w.wolfTwoAlt"
+            loading="lazy"
+          />
+          <figure class="home-share-browser">
+            <div class="home-frame">
+              <img
+                class="home-shot"
+                :src="pictures.shareBrowser"
+                :alt="w.shareBrowserAlt"
+                loading="lazy"
+              />
+            </div>
+            <figcaption>{{ w.shareFriend }}</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="home-band">
       <div class="home-wrap home-split">
         <div class="home-copy-col">
           <h2>{{ w.deployTitle }}</h2>
@@ -333,111 +379,6 @@ const lines = computed(() =>
             loading="lazy"
           />
         </figure>
-      </div>
-    </section>
-
-    <section class="home-band is-grey">
-      <div class="home-wrap">
-        <div class="home-section-head">
-          <h2>{{ w.waysTitle }}</h2>
-          <p class="home-text">{{ w.waysText }}</p>
-        </div>
-        <div class="home-ways-stage">
-          <svg
-            class="home-ways"
-            viewBox="0 0 1200 520"
-            role="img"
-            :aria-label="w.waysAria"
-          >
-            <defs>
-              <linearGradient id="ways-neon" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0" stop-color="#08adfe" />
-                <stop offset="0.55" stop-color="#8d61f6" />
-                <stop offset="1" stop-color="#ef2eb6" />
-              </linearGradient>
-            </defs>
-            <image
-              :href="pictures.wolfWalk"
-              x="770"
-              y="0"
-              width="430"
-              height="520"
-              preserveAspectRatio="xMidYMid meet"
-            />
-            <g fill="none" stroke="url(#ways-neon)" stroke-linecap="round">
-              <path
-                v-for="line in lines"
-                :key="line.name"
-                class="home-way"
-                :class="{ 'is-fastest': line.isFastest }"
-                :d="line.d"
-              />
-            </g>
-            <text
-              v-for="line in lines"
-              :key="line.name + '-label'"
-              class="home-way-label"
-              :class="{ 'is-fastest': line.isFastest }"
-              x="679"
-              :y="line.labelY"
-              text-anchor="middle"
-            >
-              {{ line.name }}
-            </text>
-          </svg>
-          <div class="home-frame is-laptop home-ways-laptop">
-            <img
-              class="home-shot"
-              :src="pictures.laptop"
-              :alt="w.laptopAlt"
-              loading="lazy"
-            />
-            <span class="home-frame-base" />
-          </div>
-        </div>
-        <p class="home-ways-names">
-          {{ page.WAYS_IN.join(w.waysSeparator) }}
-        </p>
-        <p class="home-ways-note">{{ w.waysNote }}</p>
-      </div>
-    </section>
-
-    <section class="home-band">
-      <div class="home-wrap">
-        <div class="home-section-head">
-          <h2>{{ w.shareTitle }}</h2>
-          <p class="home-text">{{ w.shareText }}</p>
-        </div>
-        <div class="home-share">
-          <figure class="home-share-dialog">
-            <div class="home-frame">
-              <img
-                class="home-shot"
-                :src="pictures.shareDialog"
-                :alt="w.shareDialogAlt"
-                loading="lazy"
-              />
-            </div>
-            <figcaption>{{ w.shareYou }}</figcaption>
-          </figure>
-          <img
-            class="home-wolf home-share-wolves"
-            :src="pictures.wolfTwo"
-            :alt="w.wolfTwoAlt"
-            loading="lazy"
-          />
-          <figure class="home-share-browser">
-            <div class="home-frame">
-              <img
-                class="home-shot"
-                :src="pictures.shareBrowser"
-                :alt="w.shareBrowserAlt"
-                loading="lazy"
-              />
-            </div>
-            <figcaption>{{ w.shareFriend }}</figcaption>
-          </figure>
-        </div>
       </div>
     </section>
 

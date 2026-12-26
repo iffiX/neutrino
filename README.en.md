@@ -36,22 +36,41 @@ Editors, remote desktop, terminals and files come too. Installs on Windows, macO
 
 ## What it is
 
-Neutrino Hub is a panel for deploying AI-era apps across the major operating systems, plus secure routing for reaching them from outside, built for programmers and students.
+Neutrino Hub runs on your own Windows, macOS or Linux computer, built for programmers and students. It is three things:
 
-- **Panel**: installs on the Windows, macOS or Linux computer you already own. One click installs an app, and one panel holds everything.
-- **Outside access routing**: scan a code once and your phone opens those apps from anywhere. Eleven ways connect the two, encrypted all the way between the device and the hub.
+- **All-in-one routing**: reach your home computer from the harshest networks, with eleven ways to connect and a network that spans the globe.
+- **All-in-one access hub**: apps, SSH, terminals, files and remote desktops open from one client. You set what each device may use, and run many computers from one place.
+- **One-click deploy panel**: the apps an AI workflow needs install in one click, already tuned, with a version you choose.
 
 **Deploy it on your own computer. You need no domain and no extra server.**
 
 Claude Code on your phone, the lab machine's VS Code from your dorm room, a classmate editing your thesis with you: none of them needs environment setup or an open port anymore.
 
-<img src="images/web/one_scan.webp" width="100%" alt="The mascot gathers six services into one glowing orb" />
+<img src="images/web/one_scan.webp" width="100%" alt="The mascot offers a glowing orb, ringed by six app icons" />
 
-## Deploy in one click
+## All-in-one routing
 
-AI tools change fast, take a lot of setup, and some install slowly from their default sources. Neutrino Hub installs them in one click, with models and keys from the AI gateway, and adds the new tools people need quickly. Windows, macOS and Linux deploy the same way, from the fastest of several download sources.
+Scan a code once with your phone, then open your computer's apps from the subway, a train, in-flight Wi-Fi or another country. Eleven ways connect the two, each one tested for real, and smart routing takes the fastest\*. Tested on a plane over Starlink, across the Pacific to a computer in Hubei: 253 ms round trip, 6.7 Mbps down and 10.1 Mbps up. From the Wi-Fi at Chicago's airport to home: 61 ms round trip and 20 Mbps up. Part 4 of the [blog guides](#blog-guides) walks through reaching home from outside.
 
-<img src="images/web/readme_deploy.webp" width="100%" alt="The mascot on a block with a laptop, in front of the panel's app list" />
+<img src="images/web/readme_ways.webp" width="100%" alt="The mascot leans on a neon globe, ringed by the eleven ways to connect" />
+
+\* You pick NetBird, EasyTier or Tailscale by hand; the rest are automatic. iOS leaves those three out, and you need a US App Store account to install their own apps.
+
+## All-in-one access hub
+
+The client runs on Windows, macOS, Linux, Android and iOS. The hub's apps, SSH, terminals, files and remote desktops are set up in it, ready to open. You switch on in the panel what each device may use, and the computers at home and in the lab all sit in one panel.
+
+Select **Share** on any web app to get a link. A friend opens it in a browser with nothing to install. The link expires on its own, and you can revoke it sooner.
+
+<img src="images/web/readme_share.webp" width="100%" alt="Two mascots sit side by side, one holding a phone while the other points at it" />
+
+**The share address, share.neutrinohub.net, serves only a static client of under 40 KB. It opens no extra connection to any Neutrino server. The connection between the visitor's browser and the hub is encrypted all the way, and third-party lines cannot read it. You can also host your own copy of the page.**
+
+## One-click deploy panel
+
+AI tools change fast, take a lot of setup, and some install slowly from their default sources. Neutrino Hub installs them in one click, from many AI providers, local models and chat bots to images and video, notes, papers and containers, with models and keys from the AI gateway, and adds the new tools people need quickly. Windows, macOS and Linux deploy the same way, from the fastest of several download sources.
+
+<img src="images/web/readme_deploy.webp" width="100%" alt="The mascot on a block with a laptop, in front of a wall of app icons" />
 
 | Use | Apps |
 | --- | --- |
@@ -69,24 +88,6 @@ AI tools change fast, take a lot of setup, and some install slowly from their de
 | Containers | [Containers](https://neutrinohub.net/en/deploy/containers) |
 
 Apps missing from the list work too: declare a service yourself or run it in a container, and its ports become apps automatically.
-
-## Use it anywhere
-
-Scan a code once with your phone, then open your computer's apps from the subway, a train, in-flight Wi-Fi or another country. Eleven ways connect the two, and smart routing takes the fastest\*.
-
-<img src="images/web/readme_ways.webp" width="100%" alt="Six ways between a laptop and the phone in the mascot's paw, with the fastest one lit" />
-
-The client runs on Windows, macOS, Linux, Android and iOS, with apps, the desktop, terminals, files and SSH already set up.
-
-\* You pick NetBird, EasyTier or Tailscale by hand; the rest are automatic. iOS leaves those three out, and you need a US App Store account to install their own apps.
-
-## Share with a link
-
-Select **Share** on any web app to get a link. A friend opens it in a browser with nothing to install. The link expires on its own, and you can revoke it sooner.
-
-<img src="images/web/readme_share.webp" width="100%" alt="The share dialog on the left, two mascots at a table in the middle, and Ayakaleaf in a friend's browser on the right" />
-
-**The share address, share.neutrinohub.net, serves only a static client of under 40 KB. It opens no extra connection to any Neutrino server. The connection between the visitor's browser and the hub is encrypted all the way, and third-party lines cannot read it. You can also host your own copy of the page.**
 
 ## Advanced features
 
@@ -199,6 +200,17 @@ nhub setup
 
 To add another computer, see [Agents](https://neutrinohub.net/en/hub/agents). For upgrades and removal, see [Upgrade from 0.5](https://neutrinohub.net/en/hub/upgrade) and [Uninstall](https://neutrinohub.net/en/hub/uninstall).
 
+## Blog guides
+
+The Neutrino Hub AI workflow series, in Chinese, takes you from zero one step at a time, with a screenshot for every step. Select an icon to read a part on that site.
+
+| Article | <img src="images/web/blogs/csdn.png" width="20" alt="" /><br>CSDN | <img src="images/web/blogs/zhihu.png" width="20" alt="" /><br>Zhihu | <img src="images/web/blogs/tencent.png" width="20" alt="" /><br>Tencent Cloud | <img src="images/web/blogs/aliyun.png" width="20" alt="" /><br>Alibaba Cloud | <img src="images/web/blogs/juejin.png" width="20" alt="" /><br>Juejin | <img src="images/web/blogs/segmentfault.png" width="20" alt="" /><br>SegmentFault |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Part 1: deploy OpenCode and run a local model on the graphics card | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171421753) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383544258371895) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2794264) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1789987) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713173731507781686) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048432631) |
+| Part 2: deploy Codeg, so Chinese models form agent teams | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/171604442) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2110383957569188230) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2796749) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1791494) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7713060527442182163) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048471547) |
+| Part 3: deploy DeepSeek Harness and build agents from plugins | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/172802301) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2118188039067415341) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2816375) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1802616) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7721175831317676083) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048474252) |
+| Part 4: reach your computer and DeepSeek from anywhere | [<img src="images/web/blogs/csdn.png" width="20" alt="CSDN" />](https://blog.csdn.net/weixin_60285026/article/details/173057472) | [<img src="images/web/blogs/zhihu.png" width="20" alt="Zhihu" />](https://zhuanlan.zhihu.com/p/2119894214834242822) | [<img src="images/web/blogs/tencent.png" width="20" alt="Tencent Cloud" />](https://cloud.tencent.com/developer/article/2821678) | [<img src="images/web/blogs/aliyun.png" width="20" alt="Alibaba Cloud" />](https://developer.aliyun.com/article/1805898) | [<img src="images/web/blogs/juejin.png" width="20" alt="Juejin" />](https://juejin.cn/post/7723117772741296168) | [<img src="images/web/blogs/segmentfault.png" width="20" alt="SegmentFault" />](https://segmentfault.com/a/1190000048486362) |
+
 ## FAQ
 
 <details>
@@ -274,13 +286,16 @@ Neutrino Hub aims to make reaching your own machines easy and to keep that acces
 - Other problems: [bug report](https://github.com/iffiX/neutrino/issues/new?template=bug_report.yml)
 - Wishes: [something you want Neutrino to do](https://github.com/iffiX/neutrino/issues/new?template=feature_request.yml)
 
-## License
+## Particle series ｜ Infrastructure management
 
-Neutrino is distributed under the [MIT](LICENSE) and [AGPL-3.0](client/android/LICENSE) licenses. The Android and iOS apps use AGPL-3.0. Author: Muhan Li / iffiX.
+<table>
+<tr>
+<td width="50%"><img src="images/web/outro.webp" width="100%" alt="The mascot leans on a neon globe, pulling down its sunglasses with a wink" /><br /><img src="images/icons/neutrino_hub/wolf_open.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/neutrino"><b>Neutrino</b></a><br />Personal network access and AI workflows</td>
+<td width="50%"><img src="images/web/particle_gluono.webp" width="100%" alt="A red wolf beside a storage dial of git, S3, R2, B2, NAS, SSH and sharing" /><br /><img src="images/web/particle_gluono_icon.svg" width="40" align="left" hspace="10" alt="" /><a href="https://github.com/iffiX/gluono"><b>Gluono</b></a><br />Large file storage and version control</td>
+</tr>
+</table>
 
 <div align="center">
-
-<img src="images/web/outro.webp" width="100%" alt="The mascot in headphones, coding on a laptop" />
 
 **Let creation be fun again.**
 
@@ -288,3 +303,7 @@ Spend less time maintaining the environment.<br/>
 Spend more of it on whatever made you build one in the first place.
 
 </div>
+
+## License
+
+Neutrino is distributed under the [MIT](LICENSE) and [AGPL-3.0](client/android/LICENSE) licenses. The Android and iOS apps use AGPL-3.0. Author: Muhan Li / iffiX.

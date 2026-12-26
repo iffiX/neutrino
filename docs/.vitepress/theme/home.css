@@ -19,8 +19,8 @@
   --home-ink: #e8ecef;
   --home-muted: #9aa5af;
   --home-line: #2a3138;
-  --home-grey: #14191f;
-  --home-page: #0b0f14;
+  --home-grey: #020305;
+  --home-page: #020305;
   --home-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
 }
 
@@ -780,55 +780,12 @@
   object-position: right bottom;
 }
 
-/* 走到哪用到哪. */
-.home-ways-stage {
-  position: relative;
-}
-
-.home-ways {
+/* 一体化路由. */
+.home-ways-picture {
   display: block;
   width: 100%;
   height: auto;
-  overflow: visible;
-}
-
-.home-ways-laptop {
-  position: absolute;
-  top: 21%;
-  left: 1.5%;
-  width: 40%;
-}
-
-.home-way {
-  stroke-width: 3;
-  stroke-dasharray: 1 11;
-  opacity: 0.8;
-}
-
-.home-way.is-fastest {
-  stroke-width: 5;
-  stroke-dasharray: 1 10;
-  opacity: 1;
-  animation: home-way-flow 0.9s linear infinite;
-}
-
-@keyframes home-way-flow {
-  to {
-    stroke-dashoffset: -11;
-  }
-}
-
-.home-way-label {
-  fill: var(--home-muted);
-  font-size: 15px;
-  paint-order: stroke;
-  stroke: var(--home-grey);
-  stroke-width: 6px;
-}
-
-.home-way-label.is-fastest {
-  fill: var(--home-ink);
-  font-weight: 700;
+  border-radius: 14px;
 }
 
 .home-ways-names {
@@ -1026,10 +983,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-way.is-fastest {
-    animation: none;
-  }
-
   .home-slide-thumb,
   .home-slide-label,
   .home .home-command-link a {
@@ -1108,10 +1061,6 @@
   .home-share-wolves {
     width: 70%;
     margin: 0 auto;
-  }
-
-  .home-way-label {
-    display: none;
   }
 
   .home-ways-names {
