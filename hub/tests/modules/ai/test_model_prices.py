@@ -291,7 +291,7 @@ def test_the_shipped_snapshot_passes_the_same_checks():
         fetched_at=snapshot["fetched_at"],
     )
     assert reason == ""
-    assert count == count_of_snapshot() == 784
+    assert count == count_of_snapshot() == 828
 
 
 def count_of_snapshot() -> int:
