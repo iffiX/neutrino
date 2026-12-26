@@ -1,4 +1,5 @@
-import { hasWord, t } from "./i18n";
+import { LANGUAGE_DEFAULT, getLanguage, hasWord, t } from "./i18n";
+import type { ModuleComponentView } from "./api_types";
 
 /**
  * A module's title in the panel's language.
@@ -9,6 +10,16 @@ import { hasWord, t } from "./i18n";
 export function moduleTitle(name: string, manifestTitle: string): string {
   const key = `ui.module_title.${name}`;
   return hasWord(key) ? t(key) : manifestTitle;
+}
+
+/** A component's title in the panel's language, else in English, else its
+ * id. */
+export function componentTitle(component: ModuleComponentView): string {
+  return (
+    component.title[getLanguage()] ??
+    component.title[LANGUAGE_DEFAULT] ??
+    component.id
+  );
 }
 
 /** The `module` a step lock's wait names for the agent's own update. */

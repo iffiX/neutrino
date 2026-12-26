@@ -37,6 +37,7 @@ import time
 
 from neutrino_agent import AGENT_BUILD
 from neutrino_agent.constants import (
+    AGENT_ARTIFACT_KIND_MSI,
     AGENT_PAGE_SILENT_S,
     AGENT_STARTED_WATCH_S,
     AGENT_STEP_ACCOUNT,
@@ -44,7 +45,7 @@ from neutrino_agent.constants import (
     AGENT_WANT_RUNNING,
 )
 from neutrino_agent.exceptions import ModuleApplyError, ModuleInstallPending
-from neutrino_agent.modules.shared import account_service
+from neutrino_agent.modules.shared import account_service, installers
 from neutrino_agent.modules.shared.account_service import (
     AccountEntry,
     ServiceMachine,
@@ -62,7 +63,12 @@ from neutrino_agent.modules.shared.loopback_port import (
     pick_page_port,
     pick_port,
 )
-from neutrino_agent.modules.shared.package import joiner, unpacked_paths
+from neutrino_agent.modules.shared.package import (
+    all_artifacts,
+    joiner,
+    kept_artifact_path,
+    unpacked_paths,
+)
 from neutrino_agent.modules.shared.record_store import (
     RECORD_BUILD_FIELD,
     InstanceRecordStore,
@@ -720,7 +726,7 @@ class InstancesModuleRunner(ModuleRunner):
         self._forget_states()
 
     def uninstall(self, recipe: dict) -> None:
-        """Stop every install still running and delete what the applies wrote and the module's directory; each account's own data stays.
+        """Stop every install still running, delete what the applies wrote, uninstall each ``msi`` the recipe names and delete the module's directory; each account's own data stays.
 
         A first start cut short has written the template and no configured
         mark, so the engine does not remove the configuration first.
@@ -731,11 +737,52 @@ class InstancesModuleRunner(ModuleRunner):
         Raises:
             OSError: When the system will not stop an install or let an
                 instance go.
+            InstallError: When msiexec refuses to uninstall a package.
         """
         self._close_forwarders()
         self._hooks.stop_installs()
         self.remove_configuration()
+        for artifact in all_artifacts(recipe):
+            self.uninstall_package(recipe, dict(artifact))
         self._remove_module_dir()
+
+    def remove_component(self, recipe: dict, component: str) -> None:
+        """Stop every instance, then take one component's software off; the task's ``start`` brings the instances back.
+
+        Args:
+            recipe: The module's recipe, every component's artifacts in it.
+            component: The component's id.
+
+        Raises:
+            OSError: When an instance cannot be stopped or a file cannot be
+                removed.
+            InstallError: When msiexec refuses to remove a package.
+        """
+        self.stop()
+        super().remove_component(recipe, component)
+
+    def uninstall_package(self, recipe: dict, artifact: dict) -> None:
+        """Uninstall the product an ``msi`` artifact installed, by its kept file.
+
+        Args:
+            recipe: The module's recipe.
+            artifact: The artifact; any kind but ``msi`` is left alone, as
+                is one whose file is not kept.
+
+        Raises:
+            InstallError: When msiexec refuses to uninstall it.
+        """
+        kind = str(artifact.get("kind", "") or "")
+        if kind != AGENT_ARTIFACT_KIND_MSI:
+            return
+        name = str(artifact.get("name", "") or "")
+        kept = kept_artifact_path(
+            self.module_dir, name, kind, joiner(self._platform.os_name)
+        )
+        if not os.path.isfile(kept):
+            return
+        log_path = os.path.splitext(kept)[0] + "_uninstall.log"
+        installers.uninstall_msi_file(kept, log_path=log_path)
 
     def validate(self, config: dict) -> None:
         """Parse and check a configuration for this system.

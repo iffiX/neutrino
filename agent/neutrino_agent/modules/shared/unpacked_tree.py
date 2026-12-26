@@ -8,8 +8,10 @@ member that would land outside it, then sealed: owned by the agent's own
 account with every write bit taken away, so every account may read and run
 it and none may change it. An artifact's archive lands under the artifact's
 own directory, without the one top directory its publisher may have wrapped
-it in; an artifact that names no directory puts its files directly in the
-module's directory, beside what else is there.
+it in, unless that directory is a macOS bundle, whose name ends ``.app``;
+an artifact that names no directory puts its files directly in the
+module's directory, beside what else is there. A zip's symbolic links,
+which a macOS bundle's frameworks hold, are unpacked as links.
 
 Not pure: writes files.
 """
@@ -43,6 +45,9 @@ from neutrino_agent.platforms import win32
 DMG_STEP_TIMEOUT_S = 600
 # What a directory an archive is unpacked into before it moves is named after.
 STAGING_PREFIX = ".unpack_"
+# What a macOS bundle's directory name ends with, the one top directory an
+# unpack keeps.
+BUNDLE_SUFFIX = ".app"
 # The system's zstd, which writes a ``tar_zst`` archive's tar for the unpack,
 # and the most of its errors a failure names.
 ZSTD_COMMAND = ("zstd", "-dcq")
@@ -102,9 +107,26 @@ def extract_archive(path: str, kind: str, directory: str, *, member: str = "") -
             if member:
                 _extract_zip_folder(archive, member, directory)
                 return
-            for name in archive.namelist():
-                _check_member(name, directory)
-            archive.extractall(directory)
+            links = {}
+            for info in archive.infolist():
+                _check_member(info.filename, directory)
+                if _is_zip_link(info):
+                    target = archive.read(info).decode("utf-8")
+                    _check_member(
+                        os.path.join(os.path.dirname(info.filename), target),
+                        directory,
+                    )
+                    links[info.filename] = target
+            archive.extractall(
+                directory,
+                members=[
+                    info for info in archive.infolist() if info.filename not in links
+                ],
+            )
+            for name, target in links.items():
+                path = os.path.join(directory, name.rstrip("/"))
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                os.symlink(target, path)
             _keep_zip_modes(archive, directory)
     else:
         raise ValueError(f"unknown archive kind {kind!r}")
@@ -202,8 +224,9 @@ def unpack_into(path: str, kind: str, directory: str, *, member: str = "") -> No
 
     An archive whose members all sit under one top directory is unpacked
     without it, so the artifact's files sit directly under the directory;
-    one with files at its top is unpacked as it is. What the directory
-    held before is replaced.
+    one with files at its top, or whose one top directory is a macOS
+    bundle, is unpacked as it is. What the directory held before is
+    replaced.
 
     Args:
         path: The archive on disk.
@@ -328,7 +351,7 @@ def _unpacked_top(path: str, kind: str, staging: str, member: str = "") -> str:
     """Unpack into staging and answer where the archive's files sit there."""
     extract_archive(path, kind, staging, member=member)
     names = os.listdir(staging)
-    if len(names) == 1:
+    if len(names) == 1 and not names[0].endswith(BUNDLE_SUFFIX):
         top = os.path.join(staging, names[0])
         if os.path.isdir(top) and not os.path.islink(top):
             return top
@@ -431,13 +454,18 @@ def _extract_zip_folder(archive: zipfile.ZipFile, member: str, directory: str) -
 def _keep_zip_modes(archive: zipfile.ZipFile, directory: str) -> None:
     """Give each unpacked member the permission bits its zip entry names.
 
-    An entry with no Unix mode keeps the mode the unpack gave it. Setuid,
-    setgid and sticky bits are dropped.
+    An entry with no Unix mode keeps the mode the unpack gave it, and a
+    link keeps its own. Setuid, setgid and sticky bits are dropped.
     """
     for info in archive.infolist():
         mode = (info.external_attr >> 16) & 0o777
-        if mode:
+        if mode and not _is_zip_link(info):
             os.chmod(os.path.join(directory, info.filename), mode)
+
+
+def _is_zip_link(info: zipfile.ZipInfo) -> bool:
+    """Whether a zip entry is a symbolic link, by the Unix mode a macOS zip writes."""
+    return stat.S_ISLNK(info.external_attr >> 16)
 
 
 def _data_member(member, path: str):

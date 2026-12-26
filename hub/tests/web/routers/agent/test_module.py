@@ -1071,6 +1071,7 @@ SUPPORTED_OFF_LINUX = {
     "ssh_server": (True, True),
     "terminal": (True, True),
     "cloudcli": (True, True),
+    "vs_codium": (True, True),
     "code_server": (False, True),
     "codeg": (True, True),
     "dsh": (True, True),
@@ -2546,6 +2547,7 @@ def rows_by_name(client) -> dict:
                 "ollama": "upstream",
                 "comfyui": "upstream",
                 "vscode": "upstream",
+                "vs_codium": "upstream",
                 "code_server": "upstream",
                 "cloudcli": "upstream",
                 "codeg": "upstream",
@@ -2580,6 +2582,7 @@ def rows_by_name(client) -> dict:
                 "ollama": "upstream",
                 "comfyui": "upstream",
                 "vscode": "upstream",
+                "vs_codium": "upstream",
                 "code_server": "",
                 "cloudcli": "upstream",
                 "codeg": "upstream",
@@ -2670,7 +2673,7 @@ def test_install_and_start_enable_the_default_first_under_the_lock(
     client, runtime = shipped
     with_default(runtime, "lab", "ann")
     store = runtime.desired_states
-    store.set_enabled_accounts(DEVICE, "code_server", ["ann"])
+    store.set_enabled_accounts(DEVICE, "vs_codium", ["ann"])
     held_at: list = []
     enable_default = store.enable_default
 
@@ -2681,14 +2684,14 @@ def test_install_and_start_enable_the_default_first_under_the_lock(
     monkeypatch.setattr(store, "enable_default", recorded)
 
     answer = client.post(
-        f"{MODULE_PATH}/{press}", json={"device_id": DEVICE, "module": "code_server"}
+        f"{MODULE_PATH}/{press}", json={"device_id": DEVICE, "module": "vs_codium"}
     )
 
     assert answer.status_code == 200, answer.text
     assert held_at == [True]
-    assert store.enabled_accounts(DEVICE, "code_server") == ["lab", "ann"]
-    assert store.account_secret(DEVICE, "code_server", "lab", "secret_sealed")
-    assert store.want_of(DEVICE, "code_server") in ("installed", "running")
+    assert store.enabled_accounts(DEVICE, "vs_codium") == ["lab", "ann"]
+    assert store.account_secret(DEVICE, "vs_codium", "lab", "secret_sealed")
+    assert store.want_of(DEVICE, "vs_codium") in ("installed", "running")
 
 
 def test_a_module_that_serves_no_accounts_enables_none(shipped, monkeypatch):

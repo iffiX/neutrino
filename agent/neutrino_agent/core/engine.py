@@ -163,6 +163,7 @@ from neutrino_agent.modules.pi.hooks import PiHooks
 from neutrino_agent.modules.siyuan.hooks import SiyuanHooks
 from neutrino_agent.modules.ssh_server.hooks import SshServerHooks
 from neutrino_agent.modules.terminal.runner import TerminalModuleRunner
+from neutrino_agent.modules.vs_codium.hooks import VsCodiumHooks
 from neutrino_agent.modules.vscode.hooks import VscodeHooks
 from neutrino_agent.platforms.detect import platform_tuple
 
@@ -187,6 +188,9 @@ INSTALLED_METHODS = (
 # The programs run as a person's account, each the shared runner with the
 # module's own hooks.
 VscodeModuleRunner = functools.partial(InstancesModuleRunner, hooks_class=VscodeHooks)
+VsCodiumModuleRunner = functools.partial(
+    InstancesModuleRunner, hooks_class=VsCodiumHooks
+)
 CodeServerModuleRunner = functools.partial(
     InstancesModuleRunner, hooks_class=CodeServerHooks
 )
@@ -408,6 +412,7 @@ class ModuleEngine(ReconcileWorker):
                 ComfyuiModuleRunner,
                 PodmanModuleRunner,
                 VscodeModuleRunner,
+                VsCodiumModuleRunner,
                 CodeServerModuleRunner,
                 CloudcliModuleRunner,
                 CodegModuleRunner,
@@ -434,6 +439,7 @@ class ModuleEngine(ReconcileWorker):
                 kinds.append(OllamaModuleRunner)
                 kinds.append(ComfyuiModuleRunner)
                 kinds.append(VscodeModuleRunner)
+                kinds.append(VsCodiumModuleRunner)
                 if platform.os_name == "darwin":
                     kinds.append(CodeServerModuleRunner)
                 kinds.append(CloudcliModuleRunner)

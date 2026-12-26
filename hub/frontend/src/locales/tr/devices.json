@@ -477,5 +477,6 @@
   "ui.services.terminal_opened": "Açan: {owner}, {time}",
   "ui.services.terminal_attached": "{count} bağlı",
   "ui.services.terminal_kept": "kalıcı",
-  "ui.services.terminal_shared": "paylaşılan"
+  "ui.services.terminal_shared": "paylaşılan",
+  "ui.services.description_vs_codium_module": "VSCodium modülü tarafından yayımlandı · {host} · {account}"
 }

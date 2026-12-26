@@ -174,6 +174,8 @@ interface DemoModuleState {
   chosen: string;
   /** The switch of the automatic update; null for the default. */
   isAutoUpdate: boolean | null;
+  /** The components chosen, by id; null for every component. */
+  components: string[] | null;
 }
 
 interface DemoDevice {
@@ -206,6 +208,8 @@ interface DemoDeclaredApp {
   entries: AppEntryView[];
 }
 
+// The states in which a module's software is on the machine.
+const PRESENT_STATES = ["installed", "stopped", "running"];
 // The modules whose data moves forward only: the Upgrade only chip.
 const FORWARD_ONLY_MODULES = new Set([
   "gitea",
@@ -327,6 +331,7 @@ function moduleState(
     version: "",
     chosen: "",
     isAutoUpdate: null,
+    components: null,
   };
 }
 
@@ -374,6 +379,8 @@ function initialDevices(): DemoDevice[] {
       modules: modulesWith([
         "samba",
         "vscode",
+        "vs_codium",
+        "code_server",
         "gitea",
         "ollama",
         "comfyui",
@@ -396,7 +403,7 @@ function initialDevices(): DemoDevice[] {
       platformArch: "amd64",
       lastSeen: null,
       metricsSeed: 1,
-      modules: modulesWith(["code_server", "cloudcli", "ollama"]),
+      modules: modulesWith(["vs_codium", "cloudcli", "ollama"]),
       accounts: [DEMO_ACCOUNT],
       podmanMachine: null,
     },
@@ -1025,6 +1032,7 @@ export class DemoHub {
         this.setModuleVersion(body),
       "/agent/module/version/auto_update/set": (_query, body) =>
         this.setAutoUpdate(body),
+      "/agent/module/component/set": (_query, body) => this.setComponents(body),
       "/agent/module/start": (_query, body) => this.pressModule(body, "start"),
       "/agent/module/stop": (_query, body) => this.pressModule(body, "stop"),
       "/agent/module/uninstall": (_query, body) =>
@@ -1489,6 +1497,14 @@ export class DemoHub {
       method,
       source: DEMO_SOURCE[method] ?? "upstream",
       kind: spec.kind,
+      capabilities: spec.capabilities,
+      components: spec.components.map((component) => ({
+        ...component,
+        is_supported: true,
+        is_chosen:
+          held.components === null || held.components.includes(component.id),
+      })),
+      is_obsolete: spec.isObsolete,
       want: held.want,
       state: held.state,
       is_active: held.state === "running",
@@ -1570,6 +1586,8 @@ export class DemoHub {
           is_shown: device.modules[spec.name]?.isShown ?? false,
           state: device.modules[spec.name]?.state ?? "absent",
           requires: spec.requires,
+          capabilities: spec.capabilities,
+          is_obsolete: spec.isObsolete,
         })),
     };
   }
@@ -2081,7 +2099,11 @@ export class DemoHub {
   /** Whether a module's one version is locked on a machine. */
   private isVersionLocked(device: DemoDevice, spec: DemoModuleSpec): boolean {
     const method = spec.methodByOs?.[device.platformOs] ?? spec.method;
-    return LOCKED_METHODS.has(method) || LOCKED_MODULES.has(spec.name);
+    return (
+      LOCKED_METHODS.has(method) ||
+      LOCKED_MODULES.has(spec.name) ||
+      spec.isObsolete
+    );
   }
 
   /** A version chosen; the machine switches to it. A version other than the
@@ -2122,6 +2144,52 @@ export class DemoHub {
     }
     this.publish("config", name);
     return this.moduleVersion(device.id, name);
+  }
+
+  /** A module's components chosen: the machine installs each one checked
+   * and removes each one unchecked, its desktop app with its shortcut. */
+  private setComponents(body: DemoBody): DeviceModuleListView {
+    const device = this.device(textField(body, "device_id"));
+    const name = textField(body, "module");
+    const spec = demoModule(name);
+    const held = device.modules[name];
+    const chosen = Array.isArray(body.components)
+      ? (body.components as string[])
+      : [];
+    if (spec === null || held === undefined) {
+      return this.moduleList(device.id);
+    }
+    if (spec.isObsolete) {
+      throw new DemoRefusal("module_obsolete", { module: name });
+    }
+    if (chosen.length === 0) {
+      throw new DemoRefusal("components_empty");
+    }
+    const before =
+      held.components ?? spec.components.map((component) => component.id);
+    const steps: ModuleTask["steps"] = [];
+    for (const component of spec.components) {
+      const isChosen = chosen.includes(component.id);
+      if (isChosen && !before.includes(component.id)) {
+        steps.push({ name: "artifact", params: { name: component.id } });
+        if (component.capabilities.includes("desktop")) {
+          steps.push({ name: "desktop", params: { component: component.id } });
+        }
+      } else if (!isChosen && before.includes(component.id)) {
+        steps.push({
+          name: "remove_component",
+          params: { component: component.id },
+        });
+      }
+    }
+    held.components = spec.components
+      .map((component) => component.id)
+      .filter((id) => chosen.includes(id));
+    if (steps.length > 0 && held.state !== "absent") {
+      this.runTask(device, spec, held.state, steps, held.state);
+    }
+    this.publish("config", name);
+    return this.moduleList(device.id);
   }
 
   /** A version switch's task, which leaves the module at the version. */
@@ -2267,6 +2335,13 @@ export class DemoHub {
     const held = device.modules[name];
     if (spec === null || held === undefined) {
       return this.moduleList(device.id);
+    }
+    const isPresent = PRESENT_STATES.includes(held.state);
+    if (
+      spec.isObsolete &&
+      (action === "install" || (action === "start" && !isPresent))
+    ) {
+      throw new DemoRefusal("module_obsolete", { module: name });
     }
     if (action === "install") {
       this.installRequired(device, spec);

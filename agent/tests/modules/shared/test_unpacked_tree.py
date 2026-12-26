@@ -1,8 +1,9 @@
 """A module's software from the hub, unpacked and sealed.
 
 What these pin: a tarball and a zip land whole, each zip member with the
-Unix mode its entry names; a zip's ``member`` folder places its own files
-alone, and a folder with none is refused; an unknown kind and a member outside the
+Unix mode its entry names; a zip's symbolic links land as links and one
+reaching outside is refused; a macOS bundle's one top directory is kept;
+a zip's ``member`` folder places its own files alone, and a folder with none is refused; an unknown kind and a member outside the
 directory are refused; a sealed tree has no write bit
 left; removing a sealed tree takes all of it; and an archive placed beside
 what a directory holds replaces its namesakes and leaves the rest. A disk
@@ -75,6 +76,44 @@ def test_a_zip_members_unix_mode_survives_the_unpack_and_the_seal(tmp_path):
     assert mode("code") == 0o555
     assert mode("notes.txt") == 0o440
     assert mode("bare.txt") & 0o222 == 0
+
+
+def _zip_link(archive, name: str, target: str) -> None:
+    link = zipfile.ZipInfo(name)
+    link.external_attr = (stat.S_IFLNK | 0o755) << 16
+    archive.writestr(link, target)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX links")
+def test_a_zip_s_links_land_as_links_and_a_bundle_keeps_its_top(tmp_path):
+    with zipfile.ZipFile(tmp_path / "app.zip", "w") as archive:
+        archive.writestr("Code.app/Contents/Frameworks/F.framework/Versions/A/F", "b")
+        _zip_link(
+            archive, "Code.app/Contents/Frameworks/F.framework/Versions/Current", "A"
+        )
+        _zip_link(
+            archive, "Code.app/Contents/Frameworks/F.framework/F", "Versions/Current/F"
+        )
+
+    unpack_into(str(tmp_path / "app.zip"), "zip", str(tmp_path / "desktop"))
+
+    framework = (
+        tmp_path / "desktop" / "Code.app" / "Contents" / "Frameworks" / "F.framework"
+    )
+    assert os.readlink(framework / "Versions" / "Current") == "A"
+    assert os.readlink(framework / "F") == "Versions/Current/F"
+    assert (framework / "F").read_text() == "b"
+    remove_tree(str(tmp_path / "desktop"))
+
+
+def test_a_zip_link_reaching_outside_is_refused(tmp_path):
+    with zipfile.ZipFile(tmp_path / "bad.zip", "w") as archive:
+        archive.writestr("a/file", "x")
+        _zip_link(archive, "a/out", "../../etc/passwd")
+
+    with pytest.raises(ValueError):
+        extract_archive(str(tmp_path / "bad.zip"), "zip", str(tmp_path / "x"))
+    assert not os.path.lexists(tmp_path / "x" / "a" / "out")
 
 
 def test_a_zip_s_member_folder_places_its_own_files_alone(tmp_path):

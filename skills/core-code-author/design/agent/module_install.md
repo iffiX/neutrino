@@ -18,7 +18,7 @@ is the module's identity, the same on every platform:
 | `name` | the module's name, as the state and the routes spell it |
 | `title` | the name every surface shows |
 | `description` | one line on what the module does |
-| `publisher` | who publishes the software, such as `coder/code-server` or `Microsoft` |
+| `publisher` | who publishes the software, such as `VSCodium` or `Microsoft` |
 | `is_data_forward_only` | true when the software migrates its data forward and never back, as Gitea does: the module then installs no version older than the newest it has run on the machine; absent is false, and every listed version installs, older ones too ("Module versions") |
 | `is_obsolete` | true for a module no longer supported: a copy installed runs and uninstalls, and nothing installs it anew ("A module no longer supported"); absent is false |
 | `components` | the parts of a module a machine installs one by one, by id, each `{title, capabilities, desktop}`; absent for a module of one component, which installs whole as before ("Components") |
@@ -47,7 +47,7 @@ A platform entry is `{runner, min_version, install, requires}`:
 | Every manifest of a module a person can uninstall names `uninstall_data`, with a line in each language of the panel, of which English and Simplified Chinese the loader requires; a module whose entries name the method `agent` names none. The loader refuses a manifest without it, and one whose `is_deleted` disagrees with its entries: true beside a `system` or `builtin` entry or a `hub` entry whose `is_data_kept` is true, false beside a `container` entry or a `hub` entry whose `is_data_kept` is false. | Every module's uninstall shows one dialog, and the line in it is the one place a person reads what happens to their data before it happens. |
 | A line names the data by what the person keeps in it, and where it stays when it stays. `{data_dir}` in a line is the module's per-account data directory on the machine's system ([module_template.md](module_template.md), "Disk layout"), which the hub writes in before it sends the row. | A path is the answer to "where are my notes now"; the hub knows the machine's system, and one line serves all three. |
 | Every module with a page names `web_share`, so an App share can offer every `web` entry; a module without a page names none. | A person shares the app they use, and the share dialog says what a visitor holds in it ([../ui_behavior.md](../ui_behavior.md), "The Clients page"). |
-| code-server, VS Code, Codeg, CloudCLI, DeepSeek Harness, Kimi Code, Hermes WebUI, AstrBot, SiYuan and ComfyUI name `{guest_login: run_account}`. | Each has one user, the account it runs as, and signs every browser in as that user, a visitor's as the owner's; the visitor can do whatever the app lets that account do until the share ends. ComfyUI has no user at all, and its forwarder signs every browser into its one workspace ([modules/comfyui.md](modules/comfyui.md), "The page"). |
+| VSCodium, code-server, VS Code, Codeg, CloudCLI, DeepSeek Harness, Kimi Code, Hermes WebUI, AstrBot, SiYuan and ComfyUI name `{guest_login: run_account}`. | Each has one user, the account it runs as, and signs every browser in as that user, a visitor's as the owner's; the visitor can do whatever the app lets that account do until the share ends. ComfyUI has no user at all, and its forwarder signs every browser into its one workspace ([modules/comfyui.md](modules/comfyui.md), "The page"). |
 | Ayakaleaf names `{guest_login: guest_account}` ([modules/ayakaleaf.md](modules/ayakaleaf.md), "The guest account"). | The app has accounts of its own and shares a project with an account, so a visitor works in what the owner shares with that account and sees nothing else. |
 | Gitea names `{guest_login: app}`, and a declared app's `web` entry and a container's, declared or started by hand, are offered as they are, with `guest_login` `app`, and have no manifest. | Gitea has accounts and a login page of its own, and the hub holds no login of the others, so the visitor meets the app's own login page, the guard the person already set. |
 | The loader refuses a `web_share` of another shape, and a `guest_login` outside the three. | A manifest decides what a visitor holds, so a wrong one fails the suite. |
@@ -132,8 +132,8 @@ software it holds. Where each class lands on each system is
 
 | Class | Kinds | What the agent does with it | Used today by |
 | --- | --- | --- | --- |
-| archive (压缩包) | `tar_gz`, `zip` | unpacks it into the module's directory and seals it | VS Code, code-server, Codeg's server, SiYuan on Linux, Codex, Claude Code, OpenCode, Copilot CLI, Gemini CLI, pi, Antigravity CLI, Kimi Code, the Node.js of CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Grok Build, MiniMax Code, Qoder CLI and Gemini CLI, Gitea's MinGit on Windows, ComfyUI's Python, uv, source and, on Windows, Visual C++ runtime, and DeepSeek Harness's pnpm and, on Windows, Visual C++ runtime |
-| installer (安装包) | `msi`, `pkg` | keeps it in the module's directory and has the system's installer install it | Containers: Podman and WSL on Windows, Podman on macOS |
+| archive (压缩包) | `tar_gz`, `zip` | unpacks it into the module's directory and seals it | VS Code, VSCodium on Linux and macOS and its web server, code-server, Codeg's server, SiYuan on Linux, Codex, Claude Code, OpenCode, Copilot CLI, Gemini CLI, pi, Antigravity CLI, Kimi Code, the Node.js of CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Grok Build, MiniMax Code, Qoder CLI and Gemini CLI, Gitea's MinGit on Windows, ComfyUI's Python, uv, source and, on Windows, Visual C++ runtime, and DeepSeek Harness's pnpm and, on Windows, Visual C++ runtime |
+| installer (安装包) | `msi`, `pkg` | keeps it in the module's directory and has the system's installer install it | Containers: Podman and WSL on Windows, Podman on macOS; VSCodium's desktop program on Windows |
 | disk image (磁盘映像) | `dmg`, `nsis` | copies the program out of it into the module's directory and seals it; nothing in it runs | SiYuan on macOS and Windows |
 | machine image (虚拟机映像) | `tar_zst`, `raw_zst` | keeps it in the module's directory, and Podman builds its machine from it | Containers on Windows and macOS; Ollama's Linux archive is a `tar_zst` its module unpacks (below) |
 | container image (容器镜像) | `image` | has the Containers module's Podman pull it from a registry | Hermes WebUI, Ayakaleaf, AstrBot |
@@ -242,7 +242,7 @@ lands.
 
 | Download | Fetched by | Its sources |
 | --- | --- | --- |
-| a `hub` artifact | the hub's cache | the publisher's address first, then each mirror that serves the same file, such as the USTC mirror of code-server and npmmirror's copy of Node.js; `{release}` last, where the project's release holds the file |
+| a `hub` artifact | the hub's cache | the publisher's address first, then each mirror that serves the same file, such as the TUNA mirror of VSCodium and npmmirror's copy of Node.js; `{release}` last, where the project's release holds the file |
 | Codeg's archives | the hub's cache | Codeg's GitHub release, the one address that serves them |
 | Ollama's archives | the hub's cache | Ollama's GitHub release, then SourceForge's `ollama.mirror` project, which holds the same files ([modules/ollama.md](modules/ollama.md)) |
 | Claude Code's, Codex's, OpenCode's, Copilot CLI's and Gemini CLI's tarballs, and DeepSeek Harness's pnpm | the hub's cache | the `npm` set: registry.npmjs.org, npmmirror and Tencent's mirror ([modules/claude_code.md](modules/claude_code.md), [modules/codex.md](modules/codex.md), [modules/opencode.md](modules/opencode.md), [modules/copilot_cli.md](modules/copilot_cli.md), [modules/gemini_cli.md](modules/gemini_cli.md), [modules/dsh.md](modules/dsh.md)) |
@@ -626,7 +626,7 @@ version list can be read.
 | Feed `kind` | Its keys | The versions | A version's digest |
 | --- | --- | --- | --- |
 | `github` | `repository`, `tag` such as `v{version}` | the repository's releases, drafts and prereleases left out | each asset's `digest` |
-| `vscode_update` | `platform`, Microsoft's platform name such as `cli-alpine-x64` | Microsoft's list of stable releases | `sha256hash` for that version and platform |
+| `vscode_update` | `platform`, Microsoft's platform name such as `cli-alpine-x64`; `artifact`, where the entry names several, the name of the one artifact the feed answers for, such as VS Code's `cli` and `desktop` each on a feed of its own | Microsoft's list of stable releases | `sha256hash` for that version and platform |
 | `oci` | `repository`, `tag` such as `{version}` | the registry's tags | the manifest digest the registry gives the tag |
 | `npm` | `package`; `is_prerelease_listed` where versions with a stage are listed | the registry's versions of the package, none above its `latest` | `dist.integrity`, read from `registry.npmjs.org`: an `npm` artifact's from the version itself, and a `tar_gz` artifact's from the version whose `dist.tarball` path is the artifact's `file`, such as `0.166.0-linux-x64` for Codex's linux-x64 tarball at 0.166.0 ([modules/codex.md](modules/codex.md)) |
 

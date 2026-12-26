@@ -1434,6 +1434,14 @@ export interface DeviceModuleView {
   kind: string;
   /** Whether the module's data moves forward only: the upgrade only chip. */
   is_data_forward_only: boolean;
+  /** The capability chip's words: `cli`, `network_app` and `desktop`, in
+   * that order, each the module gives; empty shows no chip. */
+  capabilities: string[];
+  /** The module's components on the machine's platform; empty for a module
+   * of one component. */
+  components: ModuleComponentView[];
+  /** Whether the module is no longer supported: the obsolete marks. */
+  is_obsolete: boolean;
   /** absent, installed, stopped or running; empty when the hub asks nothing. */
   want: string;
   state: string;
@@ -1466,6 +1474,20 @@ export interface DeviceModuleView {
   /** The hub's task with the lines of the module's last task, to follow on
    * `/ws/hub/task`; empty when none has run. */
   task_id: string;
+}
+
+/** A component of a module, as the machine page's checkbox shows it. */
+export interface ModuleComponentView {
+  id: string;
+  /** The component's name in each language of the panel, keyed by
+   * language. */
+  title: Record<string, string>;
+  /** What the component gives: `cli`, `network_app` or `desktop`. */
+  capabilities: string[];
+  /** Whether the machine can install it. */
+  is_supported: boolean;
+  /** Whether the machine installs it. */
+  is_chosen: boolean;
 }
 
 /** An instance in the `details` of a module that runs one per account. */
@@ -1519,6 +1541,10 @@ export interface ModuleCatalogEntry {
   state: string;
   /** The modules its entry for the machine's platform requires. */
   requires: string[];
+  /** The capability chip's words, as the module's row names them. */
+  capabilities: string[];
+  /** Whether the module is no longer supported. */
+  is_obsolete: boolean;
 }
 
 export interface ModuleCatalogView {
@@ -1570,6 +1596,13 @@ export interface ModuleAutoUpdateSetRequest {
   device_id: string;
   module: string;
   is_auto_update: boolean;
+}
+
+/** A module's components chosen: the ids of the checked ones. */
+export interface ModuleComponentsSetRequest {
+  device_id: string;
+  module: string;
+  components: string[];
 }
 
 // --- Available accounts ---

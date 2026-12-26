@@ -57,6 +57,7 @@ def test_the_rows_come_in_the_order_every_list_of_modules_shows():
         "ollama",
         "comfyui",
         "vscode",
+        "vs_codium",
         "code_server",
         "cloudcli",
         "codeg",
@@ -98,6 +99,7 @@ def test_every_row_is_one_of_the_six_kinds():
         "ollama": DEVICE_MODULE_KIND_SERVICE_ACCOUNT,
         "comfyui": DEVICE_MODULE_KIND_SERVICE_ACCOUNT,
         "vscode": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
+        "vs_codium": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
         "code_server": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
         "cloudcli": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
         "codeg": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
@@ -132,6 +134,7 @@ def test_every_row_names_the_kind_chip_of_its_module():
         "ollama": DEVICE_KIND_SYSTEM_SERVICE,
         "comfyui": DEVICE_KIND_SYSTEM_SERVICE,
         "vscode": DEVICE_KIND_ACCOUNT_SERVICE,
+        "vs_codium": DEVICE_KIND_ACCOUNT_SERVICE,
         "code_server": DEVICE_KIND_ACCOUNT_SERVICE,
         "cloudcli": DEVICE_KIND_ACCOUNT_SERVICE,
         "codeg": DEVICE_KIND_ACCOUNT_SERVICE,
@@ -156,12 +159,13 @@ def test_every_row_names_the_kind_chip_of_its_module():
     }
 
 
-def test_the_account_layer_is_twenty_one_rows_in_table_order():
+def test_the_account_layer_is_twenty_two_rows_in_table_order():
     assert account_layer_names() == (
         "terminal",
         "ssh_server",
         "samba",
         "vscode",
+        "vs_codium",
         "code_server",
         "cloudcli",
         "codeg",
@@ -200,6 +204,7 @@ def test_the_account_layer_is_twenty_one_rows_in_table_order():
     assert [row.name for row in account_layer_rows()] == list(account_layer_names())
     assert account_program_names() == (
         "vscode",
+        "vs_codium",
         "code_server",
         "cloudcli",
         "codeg",
@@ -231,6 +236,7 @@ def test_each_account_layer_row_seals_its_own_fields():
         "terminal": [],
         "ssh_server": [("private_key_sealed", "authorized_key")],
         "vscode": [("token_sealed", "token")],
+        "vs_codium": [("secret_sealed", "secret")],
         "code_server": [("secret_sealed", "secret")],
         "cloudcli": [
             ("web_password_sealed", "web_password"),
@@ -359,6 +365,7 @@ def test_each_program_run_as_an_account_names_its_token_its_login_and_its_forwar
         name: (row.token_field, row.is_token_minted) for name, row in rows.items()
     } == {
         "vscode": ("token_sealed", False),
+        "vs_codium": ("secret_sealed", True),
         "code_server": ("secret_sealed", True),
         "cloudcli": ("token_secret_sealed", True),
         "codeg": ("secret_sealed", True),
@@ -369,6 +376,7 @@ def test_each_program_run_as_an_account_names_its_token_its_login_and_its_forwar
     }
     assert {name: row.is_login_named for name, row in rows.items()} == {
         "vscode": True,
+        "vs_codium": True,
         "code_server": False,
         "cloudcli": True,
         "codeg": True,
@@ -379,6 +387,7 @@ def test_each_program_run_as_an_account_names_its_token_its_login_and_its_forwar
     }
     assert {name: row.has_forwarder for name, row in rows.items()} == {
         "vscode": False,
+        "vs_codium": True,
         "code_server": True,
         "cloudcli": True,
         "codeg": True,
@@ -413,6 +422,7 @@ def test_each_row_names_its_published_entry():
         "ollama": ("ollama_module", "Ollama"),
         "comfyui": ("comfyui_module", "ComfyUI"),
         "vscode": ("vscode_module", "VS Code ({account})"),
+        "vs_codium": ("vs_codium_module", "VSCodium ({account})"),
         "code_server": ("code_server_module", "code-server ({account})"),
         "cloudcli": ("cloudcli_module", "CloudCLI ({account})"),
         "codeg": ("codeg_module", "Codeg ({account})"),
@@ -480,6 +490,7 @@ SERVES = {
     "ollama": "none",
     "comfyui": "one",
     "vscode": "several",
+    "vs_codium": "several",
     "code_server": "several",
     "cloudcli": "several",
     "codeg": "several",

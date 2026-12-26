@@ -222,6 +222,7 @@ MODULE_NAMES = (
     "comfyui",
     "podman",
     "vscode",
+    "vs_codium",
     "code_server",
     "cloudcli",
     "codeg",

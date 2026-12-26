@@ -477,5 +477,6 @@
   "ui.services.terminal_opened": "Открыто: {owner}, {time}",
   "ui.services.terminal_attached": "Подключено: {count}",
   "ui.services.terminal_kept": "постоянный",
-  "ui.services.terminal_shared": "общий"
+  "ui.services.terminal_shared": "общий",
+  "ui.services.description_vs_codium_module": "опубликовано модулем VSCodium на {host} для {account}"
 }

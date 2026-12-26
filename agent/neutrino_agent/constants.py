@@ -689,3 +689,7 @@ AGENT_DESKTOP_LINUX_SESSION_DIRS = (
     "/usr/share/wayland-sessions",
 )
 AGENT_DESKTOP_WINDOWS_SHELL = "explorer.exe"
+# An Electron program's sandbox helper, which runs setuid root on a Linux
+# that refuses its namespace sandbox, and the mode it is given.
+AGENT_DESKTOP_LINUX_SANDBOX_HELPER = "chrome-sandbox"
+AGENT_DESKTOP_LINUX_SANDBOX_MODE = 0o4555

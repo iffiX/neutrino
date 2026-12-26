@@ -212,6 +212,26 @@ def uninstall_msi(product_code: str, *, log_path: str) -> bool:
     )
 
 
+def uninstall_msi_file(path: str, *, log_path: str) -> bool:
+    """Uninstall the Windows Installer product one ``.msi`` installed, quietly, and wait for it.
+
+    Args:
+        path: The ``.msi`` file the product was installed from.
+        log_path: Where msiexec writes its verbose log.
+
+    Returns:
+        Whether the uninstall finished with a restart owed, exit code 3010.
+
+    Raises:
+        ModuleApplyError: ``package_manager_busy {holder}`` when another
+            install still held the Windows Installer after the wait.
+        InstallError: When msiexec exits other than 0 and 3010, with its
+            exit code, 1 when msiexec did not start; when PowerShell cannot
+            run, with none.
+    """
+    return uninstall_msi(f'"{path}"', log_path=log_path)
+
+
 def install_pkg(path: str) -> None:
     """Install one macOS ``.pkg`` with the system's installer, and wait for it.
 

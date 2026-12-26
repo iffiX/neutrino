@@ -1,10 +1,12 @@
 """VS Code's hooks: where the CLI is, each server's service, the inotify floors.
 
-What these pin: the CLI artifact, which names no directory, lands through
-the shared unpack directly in the module's directory beside the token
-files, runnable by every account and writable by none; the CLI is there
-when its file is, and its version is what it prints, read once per CLI
-file;
+What these pin: the CLI artifact lands through the shared unpack in the
+module's ``cli`` directory beside the token files, runnable by every
+account and writable by none; the CLI is there when its file is, and its
+version is what it prints, read once per CLI file, else what the desktop
+program's ``package.json`` names; after an install the desktop program's
+sandbox helper is setuid on Linux and a CLI of the earlier layout is gone;
+while the recipe leaves the web service out, no instance runs;
 a configuration is checked for this system; each server's service runs the
 CLI as the account with its token in a file of the account's own, reading
 its address, port and token file from the environment on Linux and from
@@ -92,7 +94,7 @@ def parsed_instance(hooks, **changes):
 # --- the CLI ---
 
 
-CLI = {"name": "cli", "kind": "tar_gz"}
+CLI = {"name": "cli", "kind": "tar_gz", "directory": "cli"}
 
 
 def test_the_cli_lands_in_the_modules_directory_beside_the_tokens(tmp_path):
@@ -110,11 +112,11 @@ def test_the_cli_lands_in_the_modules_directory_beside_the_tokens(tmp_path):
     )
 
     assert hooks.verify() is True
-    assert hooks.cli_path == str(tmp_path / "state" / "vscode" / "code")
+    assert hooks.cli_path == str(tmp_path / "state" / "vscode" / "cli" / "code")
     assert open(hooks.cli_path, "rb").read() == b"\x7fELF"
     assert stat.S_IMODE(os.stat(hooks.cli_path).st_mode) & 0o222 == 0
     assert (tokens / "ann.token").read_text() == "t"
-    assert hooks_for("windows", tmp_path).cli_path.endswith("vscode\\code.exe")
+    assert hooks_for("windows", tmp_path).cli_path.endswith("vscode\\cli\\code.exe")
 
 
 def test_the_cli_comes_out_of_a_zip_with_its_one_top_directory_dropped(tmp_path):
@@ -178,6 +180,46 @@ def test_the_version_is_what_the_cli_prints_read_once_per_cli_file(tmp_path):
     assert hooks.module_details() == {"version": "1.145.0"}
     assert hooks.module_details() == {"version": "1.145.0"}
     assert len(run.calls) == 3
+
+
+def test_without_a_cli_the_version_is_the_desktop_programs(tmp_path):
+    hooks = hooks_for("linux", tmp_path)
+    package = tmp_path / "state" / "vscode" / "desktop" / "resources" / "app"
+    package.mkdir(parents=True)
+    (package / "package.json").write_text('{"version": "1.140.0"}')
+
+    assert hooks.module_details() == {"version": "1.140.0"}
+
+
+def test_after_an_install_the_sandbox_helper_is_setuid_and_the_earlier_cli_gone(
+    tmp_path,
+):
+    hooks = hooks_for("linux", tmp_path)
+    module_dir = tmp_path / "state" / "vscode"
+    (module_dir / "desktop").mkdir(parents=True)
+    (module_dir / "desktop" / "chrome-sandbox").write_bytes(b"\x7fELF")
+    (module_dir / "code").write_bytes(b"\x7fELF")
+    os.chmod(module_dir / "code", 0o555)
+
+    hooks.after_install()
+
+    mode = os.stat(module_dir / "desktop" / "chrome-sandbox").st_mode
+    assert stat.S_IMODE(mode) == 0o4555
+    assert not (module_dir / "code").exists()
+    hooks.after_install()
+
+
+def test_no_instance_runs_while_the_recipe_leaves_the_web_service_out(tmp_path):
+    hooks = hooks_for("linux", tmp_path)
+    assert len(hooks.parse(CONFIG).instances) == 1
+
+    hooks.take_recipe({"runner": "vscode", "components": ["desktop"]})
+    assert hooks.parse(CONFIG).instances == []
+
+    hooks.take_recipe({"runner": "vscode", "components": ["web", "desktop"]})
+    assert len(hooks.parse(CONFIG).instances) == 1
+    hooks.take_recipe({"runner": "vscode"})
+    assert len(hooks.parse(CONFIG).instances) == 1
 
 
 def test_a_configuration_is_checked_for_this_system(tmp_path):

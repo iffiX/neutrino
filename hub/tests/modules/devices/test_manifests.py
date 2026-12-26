@@ -87,6 +87,39 @@ VSCODE_COMMIT = "07f806f999227108933c2e30515b26eecc1fda74"  # scan: allow
 # What update.code.visualstudio.com answered for each CLI build of that
 # commit: the platform key, Microsoft's platform name, the archive's kind,
 # its file and its sha256.
+# What it answered for each desktop build of that commit, in the same shape.
+VSCODE_DESKTOP_BUILDS = {
+    "linux-amd64": (
+        "linux-x64",
+        "tar_gz",
+        "code-stable-x64-1790759436.tar.gz",
+        "d32031e9e213d59532af3cf32fcb8b357a1cdd10417967b4f5b5ba30436dc0dc",  # scan: allow
+    ),
+    "linux-arm64": (
+        "linux-arm64",
+        "tar_gz",
+        "code-stable-arm64-1790759311.tar.gz",
+        "9609a7655c4bc2a101b343ff22aa91f6678b46d9565b914c0608bd7f2e577fa6",  # scan: allow
+    ),
+    "windows-amd64": (
+        "win32-x64-archive",
+        "zip",
+        "VSCode-win32-x64-1.140.0.zip",
+        "52f47072473375767d63ea5be9ffb96a3092124223fe5ce036834a299715014e",  # scan: allow
+    ),
+    "darwin-arm64": (
+        "darwin-arm64",
+        "zip",
+        "VSCode-darwin-arm64.zip",
+        "86a64f1cc9f4e0b5fc44969530994742f4bd61e7b98d9637238c5e24b26593b0",  # scan: allow
+    ),
+    "darwin-amd64": (
+        "darwin",
+        "zip",
+        "VSCode-darwin.zip",
+        "5f56ee60956865d79711dd8a1ceef7d94b72ba2c5539a1e46642db07a3d256d2",  # scan: allow
+    ),
+}
 VSCODE_BUILDS = {
     "linux-amd64": (
         "cli-alpine-x64",
@@ -500,6 +533,7 @@ def test_the_manifests_come_back_in_the_order_every_list_of_modules_shows():
         "ollama",
         "comfyui",
         "vscode",
+        "vs_codium",
         "code_server",
         "cloudcli",
         "codeg",
@@ -583,6 +617,7 @@ def test_every_shipped_manifest_names_its_publisher():
         "ollama": "ollama/ollama",
         "comfyui": "Comfy-Org/ComfyUI",
         "vscode": "Microsoft",
+        "vs_codium": "VSCodium",
         "code_server": "coder/code-server",
         "cloudcli": "siteboon/claudecodeui",
         "codeg": "spacering-net/codeg",
@@ -781,7 +816,6 @@ def test_gitea_resolves_by_machine_and_refuses_the_rest():
         ("siyuan", "siyuan\\app\\resources\\kernel\\SiYuan-Kernel.exe"),
         ("gitea", "gitea\\gitea.exe"),
         ("ollama", "ollama\\ollama\\ollama.exe"),
-        ("vscode", "vscode\\code.exe"),
     ],
 )
 def test_a_windows_verify_runs_the_unpacked_program_through_cmd(name, program):
@@ -882,13 +916,18 @@ def test_ollama_pins_the_publishers_release_archive_per_platform_from_github_and
     )
 
 
-def test_vscode_pins_microsofts_cli_per_platform_at_one_build():
-    """Microsoft's address is the one source, and the CLI lands directly in
-    the module's own directory, so its artifact names no directory."""
+def test_vscode_pins_microsofts_cli_and_desktop_per_platform_at_one_build():
+    """Microsoft's address is the one source; the CLI lands in ``cli`` and
+    the desktop program in ``desktop``, each feed answering for its one
+    artifact."""
     manifest = load_module_manifests()["vscode"]
 
     assert set(manifest["platforms"]) == set(VSCODE_BUILDS)
+    assert list(manifest["components"]) == ["web", "desktop"]
     for key, (platform_name, kind, file, digest) in VSCODE_BUILDS.items():
+        desktop_name, desktop_kind, desktop_file, desktop_digest = (
+            VSCODE_DESKTOP_BUILDS[key]
+        )
         entry = manifest["platforms"][key]
         params = entry_params(entry)
         assert params["version"] == VSCODE_VERSION
@@ -897,35 +936,177 @@ def test_vscode_pins_microsofts_cli_per_platform_at_one_build():
                 "kind": "vscode_update",
                 "sources": ["https://update.code.visualstudio.com"],
                 "platform": platform_name,
-            }
+                "artifact": "cli",
+            },
+            {
+                "kind": "vscode_update",
+                "sources": ["https://update.code.visualstudio.com"],
+                "platform": desktop_name,
+                "artifact": "desktop",
+            },
         ]
-        (artifact,) = entry_artifacts(manifest, entry)
-        assert (artifact["name"], artifact["kind"]) == ("cli", kind)
-        assert "directory" not in artifact
-        assert artifact["digest"] == f"sha256:{digest}"
-        assert artifact_sources(artifact, VSCODE_VERSION) == [
-            "https://vscode.download.prss.microsoft.com/dbazure/download/stable/"
-            f"{VSCODE_COMMIT}/{file}"
-        ]
+        cli, desktop = entry_artifacts(manifest, entry)
+        assert (cli["name"], cli["kind"], cli["component"], cli["directory"]) == (
+            "cli",
+            kind,
+            "web",
+            "cli",
+        )
+        assert (desktop["kind"], desktop["component"], desktop["directory"]) == (
+            desktop_kind,
+            "desktop",
+            "desktop",
+        )
+        for artifact, named, sha in (
+            (cli, file, digest),
+            (desktop, desktop_file, desktop_digest),
+        ):
+            assert artifact["digest"] == f"sha256:{sha}"
+            assert artifact_sources(artifact, VSCODE_VERSION) == [
+                "https://vscode.download.prss.microsoft.com/dbazure/download/stable/"
+                f"{VSCODE_COMMIT}/{named}"
+            ]
         assert "min_version" not in entry
 
 
 @pytest.mark.parametrize(
-    "key, path",
+    "key, web, desktop",
     [
-        ("linux-amd64", "/var/lib/neutrino/agent/vscode/code"),
-        ("windows-amd64", "Neutrino\\agent\\state\\vscode\\code.exe"),
+        (
+            "linux-amd64",
+            "/var/lib/neutrino/agent/vscode/cli/code --version",
+            "/var/lib/neutrino/agent/vscode/desktop/bin/code --version",
+        ),
+        (
+            "windows-amd64",
+            '"%ProgramData%\\Neutrino\\agent\\state\\vscode\\cli\\code.exe" --version',
+            '"%ProgramData%\\Neutrino\\agent\\state\\vscode\\desktop\\bin\\code.cmd"'
+            " --version",
+        ),
         (
             "darwin-arm64",
-            "/Library/Application Support/Neutrino/agent/state/vscode/code",
+            '"/Library/Application Support/Neutrino/agent/state/vscode/cli/code"'
+            " --version",
+            '"/Library/Application Support/Neutrino/agent/state/vscode/desktop/'
+            'Visual Studio Code.app/Contents/Resources/app/bin/code" --version',
         ),
     ],
 )
-def test_vscode_verifies_the_cli_where_the_agent_unpacks_it(key, path):
+def test_vscode_verifies_each_component_where_the_agent_unpacks_it(key, web, desktop):
     verify = entry_params(load_module_manifests()["vscode"]["platforms"][key])["verify"]
 
-    assert path in verify
-    assert "--version" in verify
+    assert verify == {"web": web, "desktop": desktop}
+
+
+def test_vscode_names_its_desktop_shortcut_on_each_system():
+    desktop = load_module_manifests()["vscode"]["components"]["desktop"]["desktop"]
+
+    assert desktop["name"] == "VS Code"
+    assert desktop["programs"] == {
+        "linux": "desktop/code",
+        "windows": "desktop/Code.exe",
+        "darwin": "desktop/Visual Studio Code.app",
+    }
+    assert desktop["icon"] == "desktop/resources/app/resources/linux/code.png"
+
+
+VS_CODIUM_VERSION = "1.143.17232"
+# What VSCodium's GitHub release 1.143.17232 names for each platform: the
+# web server's file and digest, then the desktop program's kind, file and
+# digest, each digest the asset's own and its .sha256 file's.
+VS_CODIUM_BUILDS = {
+    "linux-amd64": (
+        "vscodium-reh-web-linux-x64-{version}.tar.gz",
+        "0d1e00fa4e3564617aba798a88395d9a5fb507d771d711e0454bb1065a030f7c",  # scan: allow
+        "tar_gz",
+        "VSCodium-linux-x64-{version}.tar.gz",
+        "ca1895aa040bd91a09c709d79eac7862d8c1aa0237fdc25b503deeb8bcd87efd",  # scan: allow
+    ),
+    "linux-arm64": (
+        "vscodium-reh-web-linux-arm64-{version}.tar.gz",
+        "5ad0ccbda2010e99dbb8306fbabfcfd91c80a56ad579ad7903f6635b95d0615f",  # scan: allow
+        "tar_gz",
+        "VSCodium-linux-arm64-{version}.tar.gz",
+        "9f270ae242561812acd02be9cf5c13c848da359b356327adfe44b815a9532309",  # scan: allow
+    ),
+    "windows-amd64": (
+        "vscodium-reh-web-win32-x64-{version}.tar.gz",
+        "391348e8fcecce9a6a14907d9663d5d0a67726abb2a001a71aaabe2616613489",  # scan: allow
+        "msi",
+        "VSCodium-x64-updates-disabled-{version}.msi",
+        "43da128c14e9091bcb34f4d80a47e2417c21a246d93fc49d9568576fa662b468",  # scan: allow
+    ),
+    "darwin-arm64": (
+        "vscodium-reh-web-darwin-arm64-{version}.tar.gz",
+        "2a33e8d5c39cad9a1f6c81a56c908367a60738f08ff72304ff42b62652c41b01",  # scan: allow
+        "zip",
+        "VSCodium-darwin-arm64-{version}.zip",
+        "ade8f5e0ebf47e5ea9e2478844f150c68e43def192b6f8be05d0329d25ec0917",  # scan: allow
+    ),
+    "darwin-amd64": (
+        "vscodium-reh-web-darwin-x64-{version}.tar.gz",
+        "414a4d2ec2abd60d9a2704d0dd205c256e13ece2f162a3889b914e4a92fb2184",  # scan: allow
+        "zip",
+        "VSCodium-darwin-x64-{version}.zip",
+        "6f11e188a16decf417623a94593370ee87fc40445d09c0ff49e30af57a5087f5",  # scan: allow
+    ),
+}
+VS_CODIUM_SOURCES = [
+    "https://github.com/VSCodium/vscodium/releases/download/{version}/{file}",
+    "https://mirrors.tuna.tsinghua.edu.cn/github-release/VSCodium/vscodium/{version}/{file}",
+]
+
+
+def test_vs_codium_pins_its_web_server_and_desktop_program_per_platform():
+    """VSCodium's GitHub release is the feed and the first source, TUNA's
+    mirror the second; the web server lands in ``web`` and the desktop
+    program in ``desktop``, an msi on Windows."""
+    manifest = load_module_manifests()["vs_codium"]
+
+    assert set(manifest["platforms"]) == set(VS_CODIUM_BUILDS)
+    assert list(manifest["components"]) == ["web", "desktop"]
+    assert manifest["components"]["desktop"]["desktop"]["programs"] == {
+        "linux": "desktop/codium",
+        "darwin": "desktop/VSCodium.app",
+    }
+    for key, (web_file, web_sha, kind, file, sha) in VS_CODIUM_BUILDS.items():
+        entry = manifest["platforms"][key]
+        params = entry_params(entry)
+        assert entry["runner"] == "vs_codium"
+        assert params["version"] == VS_CODIUM_VERSION
+        assert params["releases"] == [
+            {
+                "kind": "github",
+                "sources": ["https://api.github.com"],
+                "repository": "VSCodium/vscodium",
+                "tag": "{version}",
+            }
+        ]
+        web, desktop = entry_artifacts(manifest, entry)
+        assert web == {
+            "name": "web",
+            "component": "web",
+            "kind": "tar_gz",
+            "directory": "web",
+            "file": web_file,
+            "digest": f"sha256:{web_sha}",
+            "sources": VS_CODIUM_SOURCES,
+        }
+        assert desktop == {
+            "name": "desktop",
+            "component": "desktop",
+            "kind": kind,
+            "directory": "desktop",
+            "file": file,
+            "digest": f"sha256:{sha}",
+            "sources": VS_CODIUM_SOURCES,
+        }
+        assert set(params["verify"]) == {"web", "desktop"}
+        assert all("--version" in command for command in params["verify"].values())
+
+
+def test_code_server_is_the_one_module_no_longer_supported():
+    assert load_module_manifests()["code_server"]["is_obsolete"] is True
 
 
 def test_code_server_pins_coders_release_per_platform_with_its_mirror():
@@ -1925,6 +2106,11 @@ SHIPPED_UNINSTALL_LINES = {
         "Each account's settings and extensions stay in its home folder.",
         "每个账户的设置和扩展都留在它的主目录里。",
     ),
+    "vs_codium": (
+        False,
+        "Each account's VSCodium settings and extensions stay in its home folder.",
+        "每个账户的 VSCodium 设置和扩展都留在它的主目录里。",
+    ),
     "code_server": (
         False,
         "Each account's code-server settings and extensions stay in its home folder.",
@@ -2104,6 +2290,25 @@ def test_an_uninstall_line_without_english_or_simplified_chinese_is_refused(
         load_module_manifests()
 
 
+def test_a_vscode_feed_naming_no_artifact_of_its_entry_is_refused(manifests_dir):
+    manifest = valid_manifest()
+    params = hub_params(manifest)
+    feed = {
+        "kind": "vscode_update",
+        "sources": ["https://update.example"],
+        "platform": "linux-x64",
+    }
+    params["releases"] = [{**feed, "artifact": params["artifacts"][0]["name"]}]
+    write_manifest(manifests_dir, "sample", manifest)
+    load_module_manifests()
+
+    params["releases"] = [{**feed, "artifact": "absent"}]
+    write_manifest(manifests_dir, "sample", manifest)
+
+    with pytest.raises(ValueError, match="names no artifact"):
+        load_module_manifests()
+
+
 def test_every_shipped_uninstall_data_agrees_with_its_entries(manifests_dir):
     manifest = valid_manifest()
     manifest["uninstall_data"] = {
@@ -2271,10 +2476,12 @@ def test_every_shipped_source_names_no_edition_or_country_key():
         [load_module_manifests(), load_tool_manifests()], ensure_ascii=False
     )
 
-    for retired in ("cn_url", "cn_latest_url", "components", "package_kind"):
+    for retired in ("cn_url", "cn_latest_url", "package_kind"):
         assert retired not in texts
     for manifest in load_module_manifests().values():
         assert "installer" not in manifest and "kind" not in manifest
+        for entry in manifest["platforms"].values():
+            assert "components" not in entry_params(entry)
 
 
 # --- the catalog's row: only a hub or container entry shows a licence ---
@@ -3178,6 +3385,7 @@ def test_the_loader_refuses_a_program_entry_outside_its_shape(
 SHIPPED_GUEST_LOGINS = {
     "gitea": "app",
     "vscode": "run_account",
+    "vs_codium": "run_account",
     "code_server": "run_account",
     "cloudcli": "run_account",
     "codeg": "run_account",
@@ -3751,4 +3959,4 @@ def test_the_shipped_obsolete_modules_are_the_ones_named():
         if is_obsolete(manifest)
     ]
 
-    assert obsolete == []
+    assert obsolete == ["code_server"]

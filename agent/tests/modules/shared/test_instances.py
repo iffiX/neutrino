@@ -1622,6 +1622,64 @@ def test_an_uninstall_deletes_the_modules_directory(runner, tmp_path):
     assert not (tmp_path / "state" / "demo").exists()
 
 
+MSI_RECIPE = {
+    "runner": "demo",
+    "method": "hub",
+    "params": {
+        "artifacts": [
+            {
+                "name": "desktop",
+                "kind": "msi",
+                "directory": "desktop",
+                "component": "desktop",
+            },
+            {"name": "web", "kind": "tar_gz", "directory": "web", "component": "web"},
+        ]
+    },
+}
+
+
+def test_an_uninstall_takes_each_kept_msi_off_by_its_file(
+    runner, tmp_path, monkeypatch
+):
+    kept = tmp_path / "state" / "demo" / "desktop" / "desktop.msi"
+    kept.parent.mkdir(parents=True)
+    kept.write_bytes(b"\xd0\xcf\x11\xe0")
+    removed = []
+    monkeypatch.setattr(
+        instances_module.installers,
+        "uninstall_msi_file",
+        lambda path, *, log_path: removed.append((path, log_path)),
+    )
+
+    runner.uninstall(MSI_RECIPE)
+
+    assert removed == [(str(kept), str(kept.parent / "desktop_uninstall.log"))]
+    assert not (tmp_path / "state" / "demo").exists()
+
+
+def test_an_uninstall_with_no_kept_msi_runs_no_msiexec(runner, monkeypatch):
+    monkeypatch.setattr(
+        instances_module.installers,
+        "uninstall_msi_file",
+        lambda path, *, log_path: pytest.fail("msiexec ran"),
+    )
+
+    runner.uninstall(MSI_RECIPE)
+
+
+def test_a_component_s_removal_stops_the_instances_first(runner, tmp_path, monkeypatch):
+    web = tmp_path / "state" / "demo" / "web"
+    web.mkdir(parents=True)
+    seen = []
+    monkeypatch.setattr(runner, "stop", lambda: seen.append(web.exists()))
+
+    runner.remove_component(MSI_RECIPE, "web")
+
+    assert seen == [True]
+    assert not web.exists()
+
+
 def test_an_uninstall_deletes_what_a_first_start_cut_short_wrote(
     runner, systemd, tmp_path
 ):

@@ -1,9 +1,24 @@
 {
-  "_comment": "VS Code in the browser: Microsoft's standalone CLI, whose serve-web the agent runs as each chosen account. Each file and digest is what update.code.visualstudio.com/api/update/<platform>/stable/latest answered for the tested build, and Microsoft's address is its one source. The Linux builds are the static Alpine ones; the server the CLI downloads needs glibc 2.28. The archive holds the one CLI, which lands directly in the module's own directory.",
+  "_comment": "VS Code in two components: the web service, Microsoft's standalone CLI whose serve-web the agent runs as each chosen account, and the desktop program with its shortcut. Each file and digest is what update.code.visualstudio.com/api/update/<platform>/stable/latest answered for the tested build, each feed answering for its one artifact, and Microsoft's address is the one source. The CLI builds for Linux are the static Alpine ones; the server the CLI downloads needs glibc 2.28. The CLI lands in the module's cli directory, the desktop program in desktop: Microsoft's archive build for each system, the macOS bundle kept whole.",
   "name": "vscode",
   "title": "VS Code",
-  "description": "VS Code in the browser, opened from a client through localhost",
+  "description": "VS Code in the browser, opened from a client through localhost, and its desktop program",
   "publisher": "Microsoft",
+  "components": {
+    "web": {
+      "title": {"en": "Web service", "zh-CN": "网页服务", "zh-TW": "網頁服務", "ja": "Web サービス", "ko": "웹 서비스", "tr": "Web hizmeti", "ru": "Веб-сервис", "de": "Webdienst"},
+      "capabilities": ["network_app"]
+    },
+    "desktop": {
+      "title": {"en": "Desktop app", "zh-CN": "桌面版", "zh-TW": "桌面版", "ja": "デスクトップ版", "ko": "데스크톱 버전", "tr": "Masaüstü uygulaması", "ru": "Настольное приложение", "de": "Desktop-App"},
+      "capabilities": ["desktop"],
+      "desktop": {
+        "name": "VS Code",
+        "programs": {"linux": "desktop/code", "windows": "desktop/Code.exe", "darwin": "desktop/Visual Studio Code.app"},
+        "icon": "desktop/resources/app/resources/linux/code.png"
+      }
+    }
+  },
   "uninstall_data": {
     "is_deleted": false,
     "text": {
@@ -27,17 +42,34 @@
         "method": "hub",
         "params": {
           "version": "1.140.0",
-          "releases": [{"kind": "vscode_update", "sources": ["https://update.code.visualstudio.com"], "platform": "cli-alpine-x64"}],
+          "releases": [
+            {"kind": "vscode_update", "sources": ["https://update.code.visualstudio.com"], "platform": "cli-alpine-x64", "artifact": "cli"},
+            {"kind": "vscode_update", "sources": ["https://update.code.visualstudio.com"], "platform": "linux-x64", "artifact": "desktop"}
+          ],
           "artifacts": [
             {
               "name": "cli",
+              "component": "web",
+              "directory": "cli",
               "kind": "tar_gz",
               "file": "vscode_cli_alpine_x64_cli.tar.gz",
               "digest": "sha256:938b4f5b4690102e0b5b805af6df42fe7f91e043608ceefd5786ed01e4a6fcd1", "_digest_scan": "scan: allow",
               "sources": ["https://vscode.download.prss.microsoft.com/dbazure/download/stable/07f806f999227108933c2e30515b26eecc1fda74/{file}"], "_sources_scan": "scan: allow"
+            },
+            {
+              "name": "desktop",
+              "component": "desktop",
+              "directory": "desktop",
+              "kind": "tar_gz",
+              "file": "code-stable-x64-1790759436.tar.gz",
+              "digest": "sha256:d32031e9e213d59532af3cf32fcb8b357a1cdd10417967b4f5b5ba30436dc0dc", "_digest_scan": "scan: allow",
+              "sources": ["https://vscode.download.prss.microsoft.com/dbazure/download/stable/07f806f999227108933c2e30515b26eecc1fda74/{file}"], "_sources_scan": "scan: allow"
             }
           ],
-          "verify": "/var/lib/neutrino/agent/vscode/code --version",
+          "verify": {
+            "web": "/var/lib/neutrino/agent/vscode/cli/code --version",
+            "desktop": "/var/lib/neutrino/agent/vscode/desktop/bin/code --version"
+          },
           "uninstall": {"post_uninstall": [], "is_data_kept": true}
         }
       }
@@ -48,17 +80,34 @@
         "method": "hub",
         "params": {
           "version": "1.140.0",
-          "releases": [{"kind": "vscode_update", "sources": ["https://update.code.visualstudio.com"], "platform": "cli-alpine-arm64"}],
+          "releases": [
+            {"kind": "vscode_update", "sources": ["https://update.code.visualstudio.com"], "platform": "cli-alpine-arm64", "artifact": "cli"},
+            {"kind": "vscode_update", "sources": ["https://update.code.visualstudio.com"], "platform": "linux-arm64", "artifact": "desktop"}
+          ],
           "artifacts": [
             {
               "name": "cli",
+              "component": "web",
+              "directory": "cli",
               "kind": "tar_gz",
               "file": "vscode_cli_alpine_arm64_cli.tar.gz",
               "digest": "sha256:6205d8b4787ea0a4e7f7e7f152b456db2fef5fcfd0bff3f130150ebf2886bc86", "_digest_scan": "scan: allow",
               "sources": ["https://vscode.download.prss.microsoft.com/dbazure/download/stable/07f806f999227108933c2e30515b26eecc1fda74/{file}"], "_sources_scan": "scan: allow"
+            },
+            {
+              "name": "desktop",
+              "component": "desktop",
+              "directory": "desktop",
+              "kind": "tar_gz",
+              "file": "code-stable-arm64-1790759311.tar.gz",
+              "digest": "sha256:9609a7655c4bc2a101b343ff22aa91f6678b46d9565b914c0608bd7f2e577fa6", "_digest_scan": "scan: allow",
+              "sources": ["https://vscode.download.prss.microsoft.com/dbazure/download/stable/07f806f999227108933c2e30515b26eecc1fda74/{file}"], "_sources_scan": "scan: allow"
             }
           ],
-          "verify": "/var/lib/neutrino/agent/vscode/code --version",
+          "verify": {
+            "web": "/var/lib/neutrino/agent/vscode/cli/code --version",
+            "desktop": "/var/lib/neutrino/agent/vscode/desktop/bin/code --version"
+          },
           "uninstall": {"post_uninstall": [], "is_data_kept": true}
         }
       }
@@ -69,17 +118,34 @@
         "method": "hub",
         "params": {
           "version": "1.140.0",
-          "releases": [{"kind": "vscode_update", "sources": ["https://update.code.visualstudio.com"], "platform": "cli-win32-x64"}],
+          "releases": [
+            {"kind": "vscode_update", "sources": ["https://update.code.visualstudio.com"], "platform": "cli-win32-x64", "artifact": "cli"},
+            {"kind": "vscode_update", "sources": ["https://update.code.visualstudio.com"], "platform": "win32-x64-archive", "artifact": "desktop"}
+          ],
           "artifacts": [
             {
               "name": "cli",
+              "component": "web",
+              "directory": "cli",
               "kind": "zip",
               "file": "vscode_cli_win32_x64_cli.zip",
               "digest": "sha256:ae2eb828dc2874a43e2ee840d036d2b415cebed29d22417042da145c4bdc6efe", "_digest_scan": "scan: allow",
               "sources": ["https://vscode.download.prss.microsoft.com/dbazure/download/stable/07f806f999227108933c2e30515b26eecc1fda74/{file}"], "_sources_scan": "scan: allow"
+            },
+            {
+              "name": "desktop",
+              "component": "desktop",
+              "directory": "desktop",
+              "kind": "zip",
+              "file": "VSCode-win32-x64-1.140.0.zip",
+              "digest": "sha256:52f47072473375767d63ea5be9ffb96a3092124223fe5ce036834a299715014e", "_digest_scan": "scan: allow",
+              "sources": ["https://vscode.download.prss.microsoft.com/dbazure/download/stable/07f806f999227108933c2e30515b26eecc1fda74/{file}"], "_sources_scan": "scan: allow"
             }
           ],
-          "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\vscode\\code.exe\" --version",
+          "verify": {
+            "web": "\"%ProgramData%\\Neutrino\\agent\\state\\vscode\\cli\\code.exe\" --version",
+            "desktop": "\"%ProgramData%\\Neutrino\\agent\\state\\vscode\\desktop\\bin\\code.cmd\" --version"
+          },
           "uninstall": {"post_uninstall": [], "is_data_kept": true}
         }
       }
@@ -90,17 +156,34 @@
         "method": "hub",
         "params": {
           "version": "1.140.0",
-          "releases": [{"kind": "vscode_update", "sources": ["https://update.code.visualstudio.com"], "platform": "cli-darwin-arm64"}],
+          "releases": [
+            {"kind": "vscode_update", "sources": ["https://update.code.visualstudio.com"], "platform": "cli-darwin-arm64", "artifact": "cli"},
+            {"kind": "vscode_update", "sources": ["https://update.code.visualstudio.com"], "platform": "darwin-arm64", "artifact": "desktop"}
+          ],
           "artifacts": [
             {
               "name": "cli",
+              "component": "web",
+              "directory": "cli",
               "kind": "zip",
               "file": "vscode_cli_darwin_arm64_cli.zip",
               "digest": "sha256:352754c307ff1edb03ea01f55388e17b7e4e5bb1485aa62bcd2663b42ce5420c", "_digest_scan": "scan: allow",
               "sources": ["https://vscode.download.prss.microsoft.com/dbazure/download/stable/07f806f999227108933c2e30515b26eecc1fda74/{file}"], "_sources_scan": "scan: allow"
+            },
+            {
+              "name": "desktop",
+              "component": "desktop",
+              "directory": "desktop",
+              "kind": "zip",
+              "file": "VSCode-darwin-arm64.zip",
+              "digest": "sha256:86a64f1cc9f4e0b5fc44969530994742f4bd61e7b98d9637238c5e24b26593b0", "_digest_scan": "scan: allow",
+              "sources": ["https://vscode.download.prss.microsoft.com/dbazure/download/stable/07f806f999227108933c2e30515b26eecc1fda74/{file}"], "_sources_scan": "scan: allow"
             }
           ],
-          "verify": "\"/Library/Application Support/Neutrino/agent/state/vscode/code\" --version",
+          "verify": {
+            "web": "\"/Library/Application Support/Neutrino/agent/state/vscode/cli/code\" --version",
+            "desktop": "\"/Library/Application Support/Neutrino/agent/state/vscode/desktop/Visual Studio Code.app/Contents/Resources/app/bin/code\" --version"
+          },
           "uninstall": {"post_uninstall": [], "is_data_kept": true}
         }
       }
@@ -111,17 +194,34 @@
         "method": "hub",
         "params": {
           "version": "1.140.0",
-          "releases": [{"kind": "vscode_update", "sources": ["https://update.code.visualstudio.com"], "platform": "cli-darwin-x64"}],
+          "releases": [
+            {"kind": "vscode_update", "sources": ["https://update.code.visualstudio.com"], "platform": "cli-darwin-x64", "artifact": "cli"},
+            {"kind": "vscode_update", "sources": ["https://update.code.visualstudio.com"], "platform": "darwin", "artifact": "desktop"}
+          ],
           "artifacts": [
             {
               "name": "cli",
+              "component": "web",
+              "directory": "cli",
               "kind": "zip",
               "file": "vscode_cli_darwin_x64_cli.zip",
               "digest": "sha256:ef91848ae48438f6589ad013a2ef795e5bd61568f1026042a4bdab934e6bedd4", "_digest_scan": "scan: allow",
               "sources": ["https://vscode.download.prss.microsoft.com/dbazure/download/stable/07f806f999227108933c2e30515b26eecc1fda74/{file}"], "_sources_scan": "scan: allow"
+            },
+            {
+              "name": "desktop",
+              "component": "desktop",
+              "directory": "desktop",
+              "kind": "zip",
+              "file": "VSCode-darwin.zip",
+              "digest": "sha256:5f56ee60956865d79711dd8a1ceef7d94b72ba2c5539a1e46642db07a3d256d2", "_digest_scan": "scan: allow",
+              "sources": ["https://vscode.download.prss.microsoft.com/dbazure/download/stable/07f806f999227108933c2e30515b26eecc1fda74/{file}"], "_sources_scan": "scan: allow"
             }
           ],
-          "verify": "\"/Library/Application Support/Neutrino/agent/state/vscode/code\" --version",
+          "verify": {
+            "web": "\"/Library/Application Support/Neutrino/agent/state/vscode/cli/code\" --version",
+            "desktop": "\"/Library/Application Support/Neutrino/agent/state/vscode/desktop/Visual Studio Code.app/Contents/Resources/app/bin/code\" --version"
+          },
           "uninstall": {"post_uninstall": [], "is_data_kept": true}
         }
       }

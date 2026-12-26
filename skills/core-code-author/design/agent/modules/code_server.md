@@ -1,6 +1,12 @@
 # The code-server module
 
-The `code_server` module runs code-server, the browser build of VS Code
+The `code_server` module is no longer supported from 0.7.8, replaced by
+VSCodium ([vs_codium.md](vs_codium.md)): its manifest says `is_obsolete`, a
+machine that has it keeps running it and can uninstall it, and no machine
+installs it anew ([module_install.md](../module_install.md), "A module no
+longer supported").
+
+The module runs code-server, the browser build of VS Code
 that Coder publishes (MIT), once per enabled account on Linux and macOS. Its
 extensions come from Open VSX, code-server's own default gallery. It is
 a program run as a person's account ([module_template.md](../module_template.md)):

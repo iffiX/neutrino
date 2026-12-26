@@ -447,5 +447,9 @@
   "code.ollama_pull_unknown": "Bekleyen ya da süren bir çekme işlemi yok: {name}",
   "code.ollama_pull_failed": "Ollama şunu çekemedi: {name}. {detail}",
   "code.entry_unknown": "Bu uygulamanın sayfası artık yayımlanmıyor.",
-  "code.forward_port_unavailable": "{minimum} ile {maximum} arasındaki tüm portlar kullanımda; daha sonra yeniden deneyin."
+  "code.forward_port_unavailable": "{minimum} ile {maximum} arasındaki tüm portlar kullanımda; daha sonra yeniden deneyin.",
+  "code.module_obsolete": "{module} modülü artık desteklenmiyor; yüklenemez veya değiştirilemez.",
+  "code.components_empty": "En az bir bileşen seçin.",
+  "code.component_unknown": "Bu makinede {component} bileşeni yok.",
+  "code.component_unsupported": "Bu makineye {component} bileşeni yüklenemez."
 }

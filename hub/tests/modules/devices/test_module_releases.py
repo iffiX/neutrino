@@ -11,7 +11,8 @@ Against a fake that serves documents: an ``npm`` feed's ``dist.integrity``
 going to the npm artifact of its package alone, no version above the
 package's ``latest`` listed and every dotted one where no dotted ``latest``
 is named, a ``vscode_update`` feed's
-digest and address going to the entry's artifact, and every module's manifest
+digest and address going to the entry's artifact, or to the one artifact
+its ``artifact`` names, and every module's manifest
 naming a digest of the chosen version for each artifact that changes with it.
 Against a fake that refuses: a feed read once in one read however many entries
 name it, and one warning with each source's reason. Through the real fetcher:
@@ -765,6 +766,60 @@ def test_a_vscode_feed_gives_each_version_its_digest_and_address(tmp_path, monke
     assert store.artifact_sources("vs", {"os": "linux"}, "cli", digest) == [
         "https://ms.example/1.1.0"
     ]
+
+
+def test_two_vscode_feeds_each_give_the_artifact_they_name_its_digest(
+    tmp_path, monkeypatch
+):
+    desktop = {
+        "name": "desktop",
+        "kind": "tar_gz",
+        "directory": "desktop",
+        "file": "desktop.tar.gz",
+        "digest": TESTED_DIGEST,
+        "sources": ["https://download.example/stable/abc/{file}"],
+    }
+    params = VSCODE_ENTRY["install"]["params"]
+    entry = {
+        "runner": "vscode",
+        "install": {
+            "method": "hub",
+            "params": {
+                **params,
+                "releases": [
+                    {**VSCODE_FEED, "artifact": "cli"},
+                    {**VSCODE_FEED, "platform": "linux-x64", "artifact": "desktop"},
+                ],
+                "artifacts": [*params["artifacts"], desktop],
+            },
+        },
+    }
+    monkeypatch.setattr(
+        module_releases,
+        "load_module_manifests",
+        lambda: {"vs": {"name": "vs", "platforms": {"linux": entry}}},
+    )
+    documents = {
+        "https://update.example" + module_releases.VSCODE_RELEASES_PATH: ["1.1.0"]
+    }
+    for platform, mark in (("cli-alpine-x64", "c"), ("linux-x64", "d")):
+        path = module_releases.VSCODE_VERSION_PATH.format(
+            version="1.1.0", platform=platform
+        )
+        documents["https://update.example" + path] = {
+            "sha256hash": mark * 64,
+            "url": f"https://ms.example/{platform}",
+        }
+    store = ModuleReleaseStore(path=tmp_path / "module_releases.json")
+
+    ModuleReleaseReader(fetcher=FakeDocuments(documents), store=store).read()
+    recipe = store.recipe("vs", {"os": "linux"}, "1.1.0")
+
+    digests = {
+        artifact["name"]: artifact["digest"]
+        for artifact in recipe["params"]["artifacts"]
+    }
+    assert digests == {"cli": "sha256:" + "c" * 64, "desktop": "sha256:" + "d" * 64}
 
 
 def test_each_artifact_of_a_module_with_feeds_follows_the_version_or_stays_pinned():

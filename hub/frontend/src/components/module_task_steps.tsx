@@ -44,6 +44,8 @@ interface ModuleTaskStepsProps {
   failure: string;
   /** Each module's title as its manifest gives it, by name. */
   manifestTitles: Record<string, string>;
+  /** The module's component titles in the panel's language, by id. */
+  componentTitles: Record<string, string>;
 }
 
 export function ModuleTaskSteps({
@@ -52,6 +54,7 @@ export function ModuleTaskSteps({
   isFailed,
   failure,
   manifestTitles,
+  componentTitles,
 }: ModuleTaskStepsProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
@@ -80,7 +83,13 @@ export function ModuleTaskSteps({
               isPulsing={status === "running"}
             />
             <span className="module_step_name">
-              {stepWords(step, module, artifactCount, manifestTitles)}
+              {stepWords(
+                step,
+                module,
+                artifactCount,
+                manifestTitles,
+                componentTitles,
+              )}
             </span>
             {detail !== "" && (
               <span className="module_step_detail">{stripAnsi(detail)}</span>

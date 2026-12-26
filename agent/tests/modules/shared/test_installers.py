@@ -192,6 +192,18 @@ def test_an_uninstall_takes_3010_as_a_success_and_fails_on_anything_else(powersh
     assert caught.value.exit_code == 1605
 
 
+def test_an_msi_file_is_uninstalled_by_its_quoted_path(powershell):
+    powershell.answers.append((0, ""))
+    kept = "C:\\ProgramData\\Neutrino\\agent\\state\\vs_codium\\desktop\\desktop.msi"
+
+    assert installers.uninstall_msi_file(kept, log_path=LOG) is False
+    assert powershell.script() == (
+        "$ErrorActionPreference = 'Continue'\n"
+        + installers.msiexec_script(f'/x "{kept}" /qn /norestart /l*v "{LOG}"')
+        + "if ($code -isnot [int]) { exit 1 }\nexit $code\n"
+    )
+
+
 def test_a_pkg_is_installed_by_the_system_installer_on_the_whole_disk(monkeypatch):
     ran = []
 

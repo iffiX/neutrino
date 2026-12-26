@@ -447,5 +447,9 @@
   "code.ollama_pull_unknown": "待機中または実行中の{name}の取得はありません。",
   "code.ollama_pull_failed": "Ollamaが{name}を取得できませんでした：{detail}",
   "code.entry_unknown": "このアプリのWebページはもう公開されていません。",
-  "code.forward_port_unavailable": "{minimum}～{maximum}のポートはすべて使用中です。しばらくしてからもう一度お試しください。"
+  "code.forward_port_unavailable": "{minimum}～{maximum}のポートはすべて使用中です。しばらくしてからもう一度お試しください。",
+  "code.module_obsolete": "{module}はサポートが終了しているため、インストールや変更はできません。",
+  "code.components_empty": "コンポーネントを1つ以上選んでください。",
+  "code.component_unknown": "このマシンにはコンポーネント{component}がありません。",
+  "code.component_unsupported": "このマシンにはコンポーネント{component}をインストールできません。"
 }

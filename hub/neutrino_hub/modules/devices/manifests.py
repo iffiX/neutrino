@@ -50,6 +50,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_COMPONENT_PATTERN,
     DEVICE_COMPONENTS_KEY,
     DEVICE_DESKTOPS_KEY,
+    DEVICE_FEED_ARTIFACT_KEY,
     DEVICE_FEED_KEYS,
     DEVICE_FEED_MIN_RELEASE_KEY,
     DEVICE_FEED_OPTIONAL_KEYS,
@@ -1265,8 +1266,25 @@ def _check_params(
         feeds = params["releases"]
         if not isinstance(feeds, list) or not feeds:
             _refuse(file_name, f"{where} releases", "must list at least one feed")
+        named = {
+            artifact.get("name")
+            for artifact in params.get("artifacts") or []
+            if isinstance(artifact, dict)
+        }
         for feed in feeds:
             _check_feed(file_name, f"{where} releases", feed)
+            if DEVICE_FEED_ARTIFACT_KEY in feed:
+                _check_text(
+                    file_name,
+                    f"{where} releases {DEVICE_FEED_ARTIFACT_KEY}",
+                    feed[DEVICE_FEED_ARTIFACT_KEY],
+                )
+                if feed[DEVICE_FEED_ARTIFACT_KEY] not in named:
+                    _refuse(
+                        file_name,
+                        f"{where} releases {DEVICE_FEED_ARTIFACT_KEY}",
+                        "names no artifact of the entry",
+                    )
     if "source_sets" in params:
         sets = params["source_sets"]
         _check_texts(file_name, f"{where} source_sets", sets)

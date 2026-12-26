@@ -447,5 +447,9 @@
   "code.ollama_pull_unknown": "No pull of {name} is waiting or running.",
   "code.ollama_pull_failed": "Ollama could not pull {name}: {detail}",
   "code.entry_unknown": "This app's page is no longer published.",
-  "code.forward_port_unavailable": "Every port from {minimum} to {maximum} is in use; try again later."
+  "code.forward_port_unavailable": "Every port from {minimum} to {maximum} is in use; try again later.",
+  "code.module_obsolete": "{module} is no longer supported and cannot be installed or changed.",
+  "code.components_empty": "Choose at least one component.",
+  "code.component_unknown": "This machine has no component {component}.",
+  "code.component_unsupported": "This machine cannot install the component {component}."
 }

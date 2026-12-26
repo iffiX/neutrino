@@ -98,13 +98,16 @@ DEVICE_FEED_KEYS = {
     "npm": ("package",),
 }
 # The keys a feed may name beside them: ``min_release``, the lowest dotted
-# number the first feed lists, on every kind, and an npm feed's
-# ``is_prerelease_listed``, whether it lists versions before a release.
+# number the first feed lists, on every kind; an npm feed's
+# ``is_prerelease_listed``, whether it lists versions before a release; and a
+# ``vscode_update`` feed's ``artifact``, the name of the one artifact it
+# answers for, where its entry names several.
 DEVICE_FEED_MIN_RELEASE_KEY = "min_release"
 DEVICE_FEED_PRERELEASE_KEY = "is_prerelease_listed"
+DEVICE_FEED_ARTIFACT_KEY = "artifact"
 DEVICE_FEED_OPTIONAL_KEYS = {
     "github": (DEVICE_FEED_MIN_RELEASE_KEY,),
-    "vscode_update": (DEVICE_FEED_MIN_RELEASE_KEY,),
+    "vscode_update": (DEVICE_FEED_MIN_RELEASE_KEY, DEVICE_FEED_ARTIFACT_KEY),
     "oci": (DEVICE_FEED_MIN_RELEASE_KEY,),
     "npm": (DEVICE_FEED_MIN_RELEASE_KEY, DEVICE_FEED_PRERELEASE_KEY),
 }
@@ -250,6 +253,7 @@ DEVICE_MODULE_NAMES = (
     "ayakaleaf",
     "astrbot",
     "vscode",
+    "vs_codium",
     "code_server",
     "cloudcli",
     "codeg",
@@ -742,6 +746,14 @@ DEVICE_CONTAINER_SOURCE_MANUAL = "manual"
 DEVICE_CODE_SERVER_SECRET_KEY = "secret_sealed"  # scan: allow
 DEVICE_CODE_SERVER_SECRET_AAD = b"device_code_server:secret"
 DEVICE_CODE_SERVER_SECRET_BYTES = 32
+# VSCodium's web server, once per account. Each instance in its file holds,
+# beside its account and port, the vault login a Windows machine runs it as
+# and the secret its tokens, its login cookie and its connection token come
+# from, which the hub generates once and keeps sealed.
+DEVICE_VS_CODIUM_MODULE = "vs_codium"
+DEVICE_VS_CODIUM_SECRET_KEY = "secret_sealed"  # scan: allow
+DEVICE_VS_CODIUM_SECRET_AAD = b"device_vs_codium:secret"
+DEVICE_VS_CODIUM_SECRET_BYTES = 32
 # Codeg, once per account. Each instance in its file holds, beside its
 # account and port, the vault login a Windows machine runs it as and the
 # secret its tokens are signed with, which the hub generates once and keeps

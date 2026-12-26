@@ -5,10 +5,14 @@ import { Icon } from "./icon";
 import { Spinner } from "./spinner";
 import { apiPath, apiPost, describeError } from "../api_client";
 import { t, useLanguage } from "../i18n";
+import { componentTitle } from "../module_title";
 import { useApiResource } from "../use_api_resource";
 import { HUB_EVENT_CONFIG, HUB_EVENT_DEVICE_REPORT } from "../use_hub_events";
 import type {
+  DeviceModuleListView,
   ModuleAutoUpdateSetRequest,
+  ModuleComponentView,
+  ModuleComponentsSetRequest,
   ModuleVersionSetRequest,
   ModuleVersionView,
 } from "../api_types";
@@ -20,8 +24,11 @@ import "./module_version_block.css";
  * listed where the two differ, **Update** to the newest, **Install another
  * version…**, a dialog of the listed versions newest first with **Follow the
  * tested version** at its top, and **Automatic update**, a check box in a
- * button. While a version switch runs, the line names the version the switch
- * moves to in place of the newest.
+ * button. After it, a module of two or more components shows one such check
+ * box per component. A press installs or removes that component. An
+ * unsupported component's box and the last checked one cannot be pressed.
+ * While a version switch runs, the line names the version the switch moves
+ * to in place of the newest.
  *
  * A locked version, a module whose version follows the system or its image,
  * shows the same line with Update dead, the dialog holding its one version,
@@ -33,6 +40,8 @@ import "./module_version_block.css";
  */
 
 const VERSION_PATH = "/agent/module/version";
+
+const COMPONENTS_PATH = "/agent/module/component/set";
 
 /** The dialog's top row: follow the tested version. */
 const FOLLOW_TESTED = "";
@@ -47,6 +56,12 @@ interface ModuleVersionBlockProps {
   canPress: boolean;
   /** Whether a version switch runs on the module. */
   isSwitching: boolean;
+  /** The module's components; empty for a module of one component. */
+  components: ModuleComponentView[];
+  /** Whether the module is no longer supported, its components fixed. */
+  isObsolete: boolean;
+  /** Called with the modules after a component was checked or unchecked. */
+  onComponentsSet: (list: DeviceModuleListView) => void;
 }
 
 export function ModuleVersionBlock({
@@ -55,6 +70,9 @@ export function ModuleVersionBlock({
   title,
   canPress,
   isSwitching,
+  components,
+  isObsolete,
+  onComponentsSet,
 }: ModuleVersionBlockProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
@@ -70,6 +88,7 @@ export function ModuleVersionBlock({
   const [isPicking, setIsPicking] = useState(false);
   const [busyVersion, setBusyVersion] = useState<string | null>(null);
   const [isTogglingAuto, setIsTogglingAuto] = useState(false);
+  const [isSettingComponents, setIsSettingComponents] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const view = resource.data;
 
@@ -88,6 +107,7 @@ export function ModuleVersionBlock({
     (entry) => entry.is_tested && entry.is_older_than_run,
   );
   const switchTarget = view.chosen !== "" ? view.chosen : view.tested;
+  const chosenCount = components.filter((held) => held.is_chosen).length;
   const isUpdating =
     isSwitching && isReported && switchTarget !== view.installed;
 
@@ -110,6 +130,29 @@ export function ModuleVersionBlock({
       setError(describeError(cause));
     } finally {
       setIsTogglingAuto(false);
+    }
+  };
+
+  const toggleComponent = async (component: ModuleComponentView) => {
+    setIsSettingComponents(true);
+    setError(null);
+    const request: ModuleComponentsSetRequest = {
+      device_id: deviceId,
+      module,
+      components: components
+        .filter((held) =>
+          held.id === component.id ? !held.is_chosen : held.is_chosen,
+        )
+        .map((held) => held.id),
+    };
+    try {
+      onComponentsSet(
+        await apiPost<DeviceModuleListView>(COMPONENTS_PATH, request),
+      );
+    } catch (cause: unknown) {
+      setError(describeError(cause));
+    } finally {
+      setIsSettingComponents(false);
     }
   };
 
@@ -196,6 +239,30 @@ export function ModuleVersionBlock({
             {t("ui.modules.auto_update")}
           </button>
         )}
+        {components.length > 1 &&
+          components.map((component) => (
+            <button
+              key={component.id}
+              type="button"
+              className={
+                component.is_chosen
+                  ? "button button--small module_version_auto module_version_auto--on"
+                  : "button button--small module_version_auto"
+              }
+              aria-pressed={component.is_chosen}
+              disabled={
+                !canPress ||
+                isSettingComponents ||
+                isObsolete ||
+                !component.is_supported ||
+                (component.is_chosen && chosenCount === 1)
+              }
+              onClick={() => void toggleComponent(component)}
+            >
+              <span className="module_version_box" aria-hidden="true" />
+              {componentTitle(component)}
+            </button>
+          ))}
       </span>
       {error !== null && !isPicking && (
         <span className="field_error module_version_error">{error}</span>

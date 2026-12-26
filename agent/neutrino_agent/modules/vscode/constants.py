@@ -6,9 +6,28 @@ VSCODE_RUNNER = "vscode"
 VSCODE_NAME = "vscode"
 VSCODE_TITLE = "VS Code server"
 
-# The CLI's own name inside the archive Microsoft publishes, by system.
+# The CLI's own name inside the archive Microsoft publishes, by system, and
+# the directories the web service's CLI and the desktop program land in.
 VSCODE_CLI_NAMES = {"windows": "code.exe", "linux": "code", "darwin": "code"}
-# The token files' directory beside the CLI, which on Linux holds each
+VSCODE_CLI_DIR_NAME = "cli"
+VSCODE_DESKTOP_DIR_NAME = "desktop"
+# The component whose CLI runs each account's server.
+VSCODE_WEB_COMPONENT = "web"
+# The desktop program's ``package.json`` under its directory, by system,
+# which names its version; on Windows it sits under a folder named after the
+# build's commit, ``*`` here.
+VSCODE_DESKTOP_PACKAGE_PARTS = {
+    "linux": ("resources", "app", "package.json"),
+    "windows": ("*", "resources", "app", "package.json"),
+    "darwin": (
+        "Visual Studio Code.app",
+        "Contents",
+        "Resources",
+        "app",
+        "package.json",
+    ),
+}
+# The token files' directory in the module's, which on Linux holds each
 # account's environment file too.
 VSCODE_TOKEN_DIR_NAME = "tokens"
 

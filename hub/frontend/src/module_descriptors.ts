@@ -58,6 +58,12 @@ export const MODULE_DESCRIPTORS: Record<string, ModuleDescriptor> = {
     applyHint: "ui.vscode.apply_hint",
     field: null,
   },
+  vs_codium: {
+    name: "vs_codium",
+    apply: "ui.vs_codium.apply",
+    applyHint: "ui.vs_codium.apply_hint",
+    field: null,
+  },
   code_server: {
     name: "code_server",
     apply: "ui.code_server.apply",

@@ -136,6 +136,7 @@ const DESCRIPTION_KEYS: Record<string, string> = {
   gitea_module: "ui.services.description_gitea_module",
   samba_module: "ui.services.description_samba_module",
   vscode_module: "ui.services.description_vscode_module",
+  vs_codium_module: "ui.services.description_vs_codium_module",
   cloudcli_module: "ui.services.description_cloudcli_module",
   code_server_module: "ui.services.description_code_server_module",
   codeg_module: "ui.services.description_codeg_module",

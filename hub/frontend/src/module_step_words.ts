@@ -18,12 +18,14 @@ const ARTIFACT_PARAMS: Record<string, string> = {
 
 /** A step's words with its params, a module it names by its title, or its
  * artifact's own words where the catalog has them; a step the catalog lacks
- * reads as its name. `artifactCount` counts the plan's `artifact` steps. */
+ * reads as its name. `artifactCount` counts the plan's `artifact` steps.
+ * `componentTitles` holds the module's component titles by id. */
 export function stepWords(
   step: ModuleTaskStep,
   module: string,
   artifactCount: number,
   manifestTitles: Record<string, string>,
+  componentTitles: Record<string, string> = {},
 ): string {
   const param = ARTIFACT_PARAMS[step.name];
   if (param !== undefined) {
@@ -36,7 +38,15 @@ export function stepWords(
     return t("ui.modules.step.artifact_alone");
   }
   const key = `ui.modules.step.${step.name}`;
-  return hasWord(key)
-    ? t(key, withModuleTitle(codeParams(step.params), manifestTitles))
-    : step.name;
+  if (!hasWord(key)) {
+    return step.name;
+  }
+  const params = withModuleTitle(codeParams(step.params), manifestTitles);
+  const component = params.component;
+  return t(
+    key,
+    typeof component === "string"
+      ? { ...params, component: componentTitles[component] ?? component }
+      : params,
+  );
 }

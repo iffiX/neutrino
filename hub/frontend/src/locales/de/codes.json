@@ -447,5 +447,9 @@
   "code.ollama_pull_unknown": "Kein Abruf von {name} wartet oder läuft.",
   "code.ollama_pull_failed": "Ollama konnte {name} nicht abrufen: {detail}",
   "code.entry_unknown": "Die Seite dieser App wird nicht mehr veröffentlicht.",
-  "code.forward_port_unavailable": "Alle Ports von {minimum} bis {maximum} sind belegt; später erneut versuchen."
+  "code.forward_port_unavailable": "Alle Ports von {minimum} bis {maximum} sind belegt; später erneut versuchen.",
+  "code.module_obsolete": "Das Modul {module} wird nicht mehr unterstützt und kann nicht installiert oder geändert werden.",
+  "code.components_empty": "Wählen Sie mindestens eine Komponente.",
+  "code.component_unknown": "Dieser Rechner hat keine Komponente {component}.",
+  "code.component_unsupported": "Die Komponente {component} kann auf diesem Rechner nicht installiert werden."
 }

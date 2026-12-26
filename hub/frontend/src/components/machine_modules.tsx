@@ -30,9 +30,10 @@ import {
   t,
   useLanguage,
 } from "../i18n";
+import { capabilityText } from "../module_capabilities";
 import { MODULE_DESCRIPTORS } from "../module_descriptors";
 import { stepWords } from "../module_step_words";
-import { moduleTitle, withModuleTitle } from "../module_title";
+import { componentTitle, moduleTitle, withModuleTitle } from "../module_title";
 import { MACHINE_RUN_OS } from "../podman_machine";
 import { stripAnsi } from "../strip_ansi";
 import { useApiResource } from "../use_api_resource";
@@ -709,6 +710,7 @@ export function MachineModules({
   const isTermsGated =
     activeModule === TERMS_MODULE && termsView?.is_terms_accepted !== true;
   const manifestTitles = manifestTitlesOf(modules.data);
+  const componentTitles = componentTitlesOf(activeRow);
   // The step list follows the machine's report, not a press's transient.
   const reportedRow =
     activeModule === null ? undefined : reportedRows[activeModule];
@@ -817,6 +819,7 @@ export function MachineModules({
                   isFailed={isStepFailed}
                   failure={describeFailure(reportedRow, manifestTitles)}
                   manifestTitles={manifestTitles}
+                  componentTitles={componentTitles}
                 />
               )}
               {(isPresent || FAILED_STATES.includes(activeRow.state)) &&
@@ -831,6 +834,9 @@ export function MachineModules({
                     isSwitching={
                       reportedRow !== undefined && isVersionSwitch(reportedRow)
                     }
+                    components={activeRow.components}
+                    isObsolete={activeRow.is_obsolete}
+                    onComponentsSet={modules.setData}
                   />
                 )}
               {!isAgentOnline && (
@@ -892,6 +898,7 @@ export function MachineModules({
                             activeRow.name,
                             0,
                             manifestTitles,
+                            componentTitles,
                           ),
                         })}
                       </span>
@@ -946,6 +953,7 @@ export function MachineModules({
                       action="install"
                       isEnabled={
                         canAct &&
+                        !activeRow.is_obsolete &&
                         (activeRow.state === "absent" ||
                           activeRow.state === "install_failed" ||
                           isRetried(activeRow, "installed") ||
@@ -954,7 +962,16 @@ export function MachineModules({
                               isRetried(activeRow, WANT_RUNNING))))
                       }
                       disabledReason={
-                        isPresent ? t("ui.modules.install_present") : undefined
+                        isPresent
+                          ? t("ui.modules.install_present")
+                          : activeRow.is_obsolete
+                            ? t("code.module_obsolete", {
+                                module: moduleTitle(
+                                  activeRow.name,
+                                  activeRow.title,
+                                ),
+                              })
+                            : undefined
                       }
                       isBusy={busyAction === "install"}
                       onClick={() => void askInstall()}
@@ -966,6 +983,7 @@ export function MachineModules({
                         action="start"
                         isEnabled={
                           canAct &&
+                          (!activeRow.is_obsolete || isPresent) &&
                           (activeRow.state === "installed" ||
                             activeRow.state === "stopped" ||
                             isUnclaimed(activeRow) ||
@@ -1152,6 +1170,18 @@ function rowsByName(
   return rows;
 }
 
+/** A module's component titles in the panel's language, by id. */
+function componentTitlesOf(
+  row: DeviceModuleView | undefined,
+): Record<string, string> {
+  return Object.fromEntries(
+    (row?.components ?? []).map((component) => [
+      component.id,
+      componentTitle(component),
+    ]),
+  );
+}
+
 /** Every module's title as its manifest gives it, by name. */
 function manifestTitlesOf(
   list: DeviceModuleListView | null,
@@ -1207,7 +1237,8 @@ interface ModuleListRowProps {
   onSelect: (name: string) => void;
 }
 
-/** One row of the module list: the module's glyph, its title and a dot. */
+/** One row of the module list: the module's glyph, its title and a dot, and
+ * the warning sign of a module no longer supported left of the dot. */
 function ModuleListRow({ row, isOn, onSelect }: ModuleListRowProps) {
   const title = moduleTitle(row.name, row.title);
   return (
@@ -1229,23 +1260,38 @@ function ModuleListRow({ row, isOn, onSelect }: ModuleListRowProps) {
         </span>
       )}
       {isRowInTransit(row) && <Spinner size={11} />}
+      {row.is_obsolete && (
+        <span
+          className="modules_list_row_obsolete"
+          title={t("ui.modules.obsolete")}
+          aria-label={t("ui.modules.obsolete")}
+        >
+          <Icon name="alert" size={13} />
+        </span>
+      )}
       <StatusDot tone={dotTone(row)} />
     </button>
   );
 }
 
 /** The chips left of a tab's state: the source of the module's software on
- * this machine and the module's kind, each the word the hub sends, then
- * Upgrade only on a module whose data moves forward only. */
+ * this machine, the module's kind and its capabilities, each in the words
+ * the hub sends. Upgrade only follows on a module whose data moves forward
+ * only, and Obsolete in the warn tone on a module no longer supported. */
 function ModuleChips({ row }: { row: DeviceModuleView }) {
   const sourceKey = SOURCE_KEYS[row.source];
   const kindKey = KIND_KEYS[row.kind];
+  const capabilities = capabilityText(row.capabilities);
   return (
     <>
       {sourceKey !== undefined && <span className="badge">{t(sourceKey)}</span>}
       {kindKey !== undefined && <span className="badge">{t(kindKey)}</span>}
+      {capabilities !== "" && <span className="badge">{capabilities}</span>}
       {row.is_data_forward_only && (
         <span className="badge">{t("ui.modules.forward_only")}</span>
+      )}
+      {row.is_obsolete && (
+        <span className="badge badge--warn">{t("ui.modules.obsolete")}</span>
       )}
     </>
   );

@@ -28,6 +28,7 @@ CONFIGURED_STATES = ("stopped", "running")
 # took for them, which their details report.
 INSTANCE_MODULES = (
     "vscode",
+    "vs_codium",
     "cloudcli",
     "code_server",
     "codeg",

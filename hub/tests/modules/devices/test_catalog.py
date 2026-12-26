@@ -52,6 +52,13 @@ def test_each_shipped_module_reads_its_capabilities(module, capabilities):
     assert module_capabilities(module, manifest, None) == capabilities
 
 
+@pytest.mark.parametrize("module", ["vscode", "vs_codium"])
+def test_vs_code_and_vscodium_read_a_page_and_a_desktop(module):
+    manifest = load_module_manifests()[module]
+
+    assert module_capabilities(module, manifest, None) == ["network_app", "desktop"]
+
+
 def test_a_module_the_table_does_not_hold_reads_none():
     assert module_capabilities("unknown", {}, None) == []
 

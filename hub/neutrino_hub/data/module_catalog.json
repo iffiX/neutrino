@@ -35,6 +35,7 @@
     {"name": "ollama", "category": "ai_local_model"},
     {"name": "comfyui", "category": "ai_image_video"},
     {"name": "vscode", "category": "ai_editor"},
+    {"name": "vs_codium", "category": "ai_editor"},
     {"name": "code_server", "category": "ai_editor"},
     {"name": "ayakaleaf", "category": "ai_paper"},
     {"name": "siyuan", "category": "ai_notes"},

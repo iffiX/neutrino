@@ -12,7 +12,8 @@ sets. One shortcut stands per module on each system:
 * macOS: ``/Applications/<name>.app``, a link to the program's bundle.
 
 A Windows or a macOS shortcut of that name the module did not make is a
-person's, and it is neither replaced nor removed.
+person's, and it is neither replaced nor removed. An Electron program's
+sandbox helper on Linux is made setuid root.
 
 Not pure: writes and removes files, and asks the PowerShell host on Windows.
 """
@@ -34,6 +35,8 @@ from neutrino_agent.constants import (
     AGENT_DESKTOP_LINUX_ENTRY_DIR,
     AGENT_DESKTOP_LINUX_ICON_DIR,
     AGENT_DESKTOP_LINUX_PREFIX,
+    AGENT_DESKTOP_LINUX_SANDBOX_HELPER,
+    AGENT_DESKTOP_LINUX_SANDBOX_MODE,
     AGENT_DESKTOP_LINUX_SESSION_DIRS,
     AGENT_DESKTOP_WINDOWS_SHELL,
     AGENT_DESKTOP_WINDOWS_START_MENU_PARTS,
@@ -71,6 +74,27 @@ def has_desktop(os_name: str) -> bool:
             for folder in AGENT_DESKTOP_LINUX_SESSION_DIRS
         )
     return False
+
+
+def allow_sandbox_helper(directory: str) -> bool:
+    """Make an Electron program's sandbox helper setuid root.
+
+    Args:
+        directory: The program's directory, which holds ``chrome-sandbox``.
+
+    Returns:
+        Whether the helper is there.
+
+    Raises:
+        OSError: When its owner or its mode cannot be changed.
+    """
+    path = os.path.join(directory, AGENT_DESKTOP_LINUX_SANDBOX_HELPER)
+    if os.path.islink(path) or not os.path.isfile(path):
+        return False
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        os.chown(path, 0, 0)
+    os.chmod(path, AGENT_DESKTOP_LINUX_SANDBOX_MODE)
+    return True
 
 
 def make_shortcut(platform, module: str, module_dir: str, desktop: dict) -> str:

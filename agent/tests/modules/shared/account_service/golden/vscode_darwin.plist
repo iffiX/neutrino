@@ -8,7 +8,7 @@
 	<string>com.neutrino.vscode.ann</string>
 	<key>ProgramArguments</key>
 	<array>
-		<string>/Library/Application Support/Neutrino/agent/state/vscode/code</string>
+		<string>/Library/Application Support/Neutrino/agent/state/vscode/cli/code</string>
 		<string>serve-web</string>
 		<string>--accept-server-license-terms</string>
 		<string>--host</string>

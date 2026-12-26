@@ -33,11 +33,12 @@ from tests.conftest import unlock_vault
 from tests.web.module_api_box import DEVICE, OFFLINE, module_box
 
 ACCEPTED_AT = "2026-10-05T08:00:00+00:00"
-TWENTY_ONE = [
+TWENTY_TWO = [
     "terminal",
     "ssh_server",
     "samba",
     "vscode",
+    "vs_codium",
     "code_server",
     "cloudcli",
     "codeg",
@@ -85,13 +86,13 @@ def stored(tmp_path, module: str) -> dict:
     return json.loads(path.read_text())
 
 
-def test_the_table_gives_the_twenty_one_account_layer_modules_a_router_and_no_other():
-    assert list(module_instances.ROUTERS) == TWENTY_ONE
+def test_the_table_gives_the_twenty_two_account_layer_modules_a_router_and_no_other():
+    assert list(module_instances.ROUTERS) == TWENTY_TWO
     assert "gitea" not in module_instances.ROUTERS
     assert "remote_desktop" not in module_instances.ROUTERS
 
 
-@pytest.mark.parametrize("module", TWENTY_ONE)
+@pytest.mark.parametrize("module", TWENTY_TWO)
 def test_each_router_serves_the_read_the_apply_and_the_set_at_its_own_path(module):
     paths = sorted(
         (sorted(route.methods - {"HEAD", "OPTIONS"})[0], route.path)
@@ -108,7 +109,7 @@ def test_each_router_serves_the_read_the_apply_and_the_set_at_its_own_path(modul
 
 
 @pytest.mark.parametrize("state", ["failed", "install_failed"])
-@pytest.mark.parametrize("module", TWENTY_ONE)
+@pytest.mark.parametrize("module", TWENTY_TWO)
 def test_an_apply_on_a_failed_module_puts_a_retry_mark_and_pushes(api, module, state):
     client, runtime = api
     runtime.report(DEVICE, module, state=state)
@@ -182,7 +183,7 @@ def test_the_file_shares_rows_carry_the_share_path_and_the_smb_user(api):
         ("samba", {"password_sealed"}),
         ("ssh_server", {"private_key_sealed"}),
         ("vscode", {"token_sealed"}),
-        ("code_server", {"secret_sealed"}),
+        ("vs_codium", {"secret_sealed"}),
         ("cloudcli", {"web_password_sealed", "token_secret_sealed"}),
         ("codeg", {"secret_sealed"}),
         ("terminal", set()),
@@ -256,7 +257,7 @@ def test_an_obsolete_module_keeps_its_accounts_and_takes_no_new_one(
 
 
 @pytest.mark.parametrize(
-    "module", ["samba", "vscode", "code_server", "cloudcli", "codeg", "dsh", "siyuan"]
+    "module", ["samba", "vscode", "vs_codium", "cloudcli", "codeg", "dsh", "siyuan"]
 )
 def test_a_set_on_a_stopped_module_keeps_it_stopped(api, tmp_path, monkeypatch, module):
     from neutrino_hub.modules.clients import ai_keys
@@ -278,7 +279,7 @@ def test_a_set_on_a_stopped_module_keeps_it_stopped(api, tmp_path, monkeypatch, 
 
 @pytest.mark.parametrize("want", ["", "installed"])
 @pytest.mark.parametrize(
-    "module", ["samba", "vscode", "code_server", "cloudcli", "codeg", "dsh", "siyuan"]
+    "module", ["samba", "vscode", "vs_codium", "cloudcli", "codeg", "dsh", "siyuan"]
 )
 def test_a_set_on_a_module_never_started_writes_no_want(
     api, tmp_path, monkeypatch, module, want
@@ -303,7 +304,7 @@ def test_a_set_on_a_module_never_started_writes_no_want(
 
 
 @pytest.mark.parametrize(
-    "module", ["samba", "vscode", "code_server", "cloudcli", "codeg", "dsh", "siyuan"]
+    "module", ["samba", "vscode", "vs_codium", "cloudcli", "codeg", "dsh", "siyuan"]
 )
 def test_a_set_on_a_running_module_with_no_want_writes_running(
     api, monkeypatch, module
@@ -715,14 +716,14 @@ def test_the_view_names_the_default_and_a_set_puts_it_first(api, tmp_path):
     DeviceAccountStore(runtime.desired_states).set_default_account(DEVICE, "bob")
 
     answer = client.post(
-        "/api/agent/module/code_server/set",
+        "/api/agent/module/vs_codium/set",
         json={"device_id": DEVICE, "accounts": ["alice", "bob"]},
     )
 
     assert answer.status_code == 200, answer.text
     assert answer.json()["default_account"] == "bob"
     assert [
-        record["account"] for record in stored(tmp_path, "code_server")["accounts"]
+        record["account"] for record in stored(tmp_path, "vs_codium")["accounts"]
     ] == [
         "bob",
         "alice",

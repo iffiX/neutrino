@@ -42,6 +42,7 @@ from neutrino_hub.exceptions import DownloadFailedError
 from neutrino_hub.modules.channel.constants import CHANNEL_MODULE_STATE_RUNNING
 from neutrino_hub.modules.devices.constants import (
     DEVICE_ARTIFACT_KIND_NPM,
+    DEVICE_FEED_ARTIFACT_KEY,
     DEVICE_FEED_MIN_RELEASE_KEY,
     DEVICE_FEED_PRERELEASE_KEY,
     DEVICE_METHOD_AGENT,
@@ -1138,9 +1139,10 @@ def _held_for(listed: dict, feed: dict, artifact: dict, file: str) -> "dict | No
 
 
 def _answers_for_any_file(feed: dict, artifact: dict) -> bool:
-    """Whether a feed names the one artifact of a ``vscode_update`` entry, or an npm artifact of its package."""
+    """Whether a feed names an artifact of a ``vscode_update`` entry, the one its ``artifact`` names where it names one, or an npm artifact of its package."""
     if feed.get("kind") == FEED_VSCODE_UPDATE:
-        return True
+        named = str(feed.get(DEVICE_FEED_ARTIFACT_KEY, "") or "")
+        return not named or named == artifact.get("name")
     return (
         feed.get("kind") == FEED_NPM
         and artifact.get("kind") == DEVICE_ARTIFACT_KIND_NPM

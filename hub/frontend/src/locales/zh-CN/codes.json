@@ -447,5 +447,9 @@
   "code.ollama_pull_unknown": "没有在等待或进行中的 {name} 拉取。",
   "code.ollama_pull_failed": "Ollama 没能拉取 {name}：{detail}",
   "code.entry_unknown": "这个应用的网页已经不再发布。",
-  "code.forward_port_unavailable": "{minimum} 到 {maximum} 的端口都在用，稍后再试。"
+  "code.forward_port_unavailable": "{minimum} 到 {maximum} 的端口都在用，稍后再试。",
+  "code.module_obsolete": "{module} 已不再支持，不能安装或更改。",
+  "code.components_empty": "至少选择一个组件。",
+  "code.component_unknown": "这个系统没有组件 {component}。",
+  "code.component_unsupported": "这个系统不能安装组件 {component}。"
 }

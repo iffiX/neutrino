@@ -111,3 +111,17 @@
   margin-top: auto;
   font-size: 11px;
 }
+
+/* A module card's last row: its activity and its capabilities at the left,
+   Obsolete at the right. */
+.module_catalog_foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-top: auto;
+}
+
+.module_catalog_obsolete {
+  margin-left: auto;
+}

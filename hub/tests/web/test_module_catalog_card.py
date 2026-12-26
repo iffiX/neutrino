@@ -54,6 +54,7 @@ CATALOG_MODULES = [
     ("ollama", "ai_local_model"),
     ("comfyui", "ai_image_video"),
     ("vscode", "ai_editor"),
+    ("vs_codium", "ai_editor"),
     ("code_server", "ai_editor"),
     ("ayakaleaf", "ai_paper"),
     ("siyuan", "ai_notes"),

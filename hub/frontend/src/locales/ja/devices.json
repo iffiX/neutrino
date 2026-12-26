@@ -477,5 +477,6 @@
   "ui.services.terminal_opened": "{owner}が{time}に開きました",
   "ui.services.terminal_attached": "接続中{count}",
   "ui.services.terminal_kept": "保持",
-  "ui.services.terminal_shared": "共有"
+  "ui.services.terminal_shared": "共有",
+  "ui.services.description_vs_codium_module": "{host}のVSCodiumモジュールが{account}向けに公開"
 }

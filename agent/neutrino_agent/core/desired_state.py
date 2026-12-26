@@ -112,6 +112,7 @@ APPLY_ORDER = (
     "ayakaleaf",
     "astrbot",
     "vscode",
+    "vs_codium",
     "code_server",
     "cloudcli",
     "codeg",
