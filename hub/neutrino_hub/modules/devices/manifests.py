@@ -42,6 +42,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_ARTIFACT_KIND_TAR_GZ,
     DEVICE_ARTIFACT_KIND_UV_LOCK,
     DEVICE_ARTIFACT_KIND_ZIP,
+    DEVICE_ARTIFACT_PROGRAM_KINDS,
     DEVICE_FEED_KEYS,
     DEVICE_FEED_MIN_RELEASE_KEY,
     DEVICE_FEED_OPTIONAL_KEYS,
@@ -72,6 +73,15 @@ MANIFEST_PLATFORM_PATTERN = r"[a-z]+(-[a-z0-9]+){0,2}"
 MANIFEST_SHA256_PATTERN = r"sha256:[0-9a-f]{64}"
 MANIFEST_INTEGRITY_PATTERN = r"sha512-[A-Za-z0-9+/]+={0,2}"
 MANIFEST_GIT_TREE_PATTERN = r"git-tree:[0-9a-f]{40}"
+# The digest of a file whose publisher names none: ``none:`` and the SHA-256
+# of the file's address. It names the file and checks no byte of it.
+MANIFEST_UNCHECKED_PATTERN = r"none:[0-9a-f]{64}"
+# The digests a file artifact may name: a sha256 digest, a SHA-512 in npm's
+# integrity form, or a ``none:`` digest.
+MANIFEST_FILE_DIGEST_PATTERN = (
+    f"{MANIFEST_SHA256_PATTERN}|{MANIFEST_INTEGRITY_PATTERN}"
+    f"|{MANIFEST_UNCHECKED_PATTERN}"
+)
 # A build a lock names, and the place its name takes in the lock's file.
 MANIFEST_BUILD_PATTERN = r"[a-z][a-z0-9_]*"
 MANIFEST_BUILD_PLACEHOLDER = "{build}"
@@ -1092,7 +1102,7 @@ def _check_artifacts(
             if kind in DEVICE_ARTIFACT_DIRECTORY_KINDS:
                 required = FILE_ARTIFACT_KEYS - {"member", "source_set"}
             allowed = FILE_ARTIFACT_KEYS - {"member"}
-            if kind == "binary":
+            if kind in DEVICE_ARTIFACT_PROGRAM_KINDS:
                 allowed = FILE_ARTIFACT_KEYS - {"directory", "member"}
             if kind == DEVICE_ARTIFACT_KIND_DMG:
                 required = required | {"member"}
@@ -1132,9 +1142,13 @@ def _check_artifacts(
             f"{named} digest",
             artifact["digest"],
             pattern=(
-                f"{MANIFEST_SHA256_PATTERN}|{MANIFEST_GIT_TREE_PATTERN}"
+                f"{MANIFEST_FILE_DIGEST_PATTERN}|{MANIFEST_GIT_TREE_PATTERN}"
                 if kind == DEVICE_ARTIFACT_KIND_TAR_GZ
-                else MANIFEST_SHA256_PATTERN
+                else (
+                    MANIFEST_SHA256_PATTERN
+                    if kind == DEVICE_ARTIFACT_KIND_IMAGE
+                    else MANIFEST_FILE_DIGEST_PATTERN
+                )
             ),
         )
         _check_texts(

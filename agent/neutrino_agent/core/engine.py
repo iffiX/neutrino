@@ -40,10 +40,11 @@ import time
 
 from neutrino_agent.constants import (
     AGENT_ARTIFACT_KEPT_SUFFIXES,
-    AGENT_ARTIFACT_KIND_BINARY,
+    AGENT_ARTIFACT_KIND_INNO,
     AGENT_ARTIFACT_KIND_UV_LOCK,
     AGENT_ARTIFACT_KIND_MSI,
     AGENT_ARTIFACT_KIND_PKG,
+    AGENT_ARTIFACT_PROGRAM_KINDS,
     AGENT_CONFIGURED_DIR,
     AGENT_CONTAINER_RUNNER,
     AGENT_CONTAINERS_MODULE,
@@ -232,9 +233,13 @@ CONTAINER_MODULE_HOOKS[ASTRBOT_NAME] = AstrbotHooks
 FAILURE_STATES = (AGENT_MODULE_STATE_INSTALL_FAILED, AGENT_MODULE_STATE_FAILED)
 # The suffix of the file one module's failure is kept in.
 FAILURE_SUFFIX = ".json"
-# The artifacts the system's own installer puts on the machine: another
-# version replaces them by an uninstall and an install.
-SYSTEM_INSTALLED_KINDS = (AGENT_ARTIFACT_KIND_MSI, AGENT_ARTIFACT_KIND_PKG)
+# The artifacts the system's own installer, or the package's own, puts on
+# the machine: another version replaces them by an uninstall and an install.
+SYSTEM_INSTALLED_KINDS = (
+    AGENT_ARTIFACT_KIND_MSI,
+    AGENT_ARTIFACT_KIND_PKG,
+    AGENT_ARTIFACT_KIND_INNO,
+)
 
 
 class ReconcileWorker:
@@ -1302,7 +1307,7 @@ class ModuleEngine(ReconcileWorker):
                         join=joiner(self._platform.os_name),
                         binary_target=(
                             runner.binary_path(recipe, artifact)
-                            if kind == AGENT_ARTIFACT_KIND_BINARY
+                            if kind in AGENT_ARTIFACT_PROGRAM_KINDS
                             else ""
                         ),
                     )
@@ -2023,7 +2028,7 @@ def _switch_failed(version: str, detail: str) -> dict:
 
 
 def _installer_locks(artifacts) -> tuple:
-    """``package_manager`` when an artifact is an msi or a pkg, else no lock."""
+    """``package_manager`` when an artifact is an msi, a pkg or an Inno Setup installer, else no lock."""
     kinds = {str(artifact.get("kind", "") or "") for artifact in artifacts}
     return PACKAGE_MANAGER_LOCKS if kinds & set(SYSTEM_INSTALLED_KINDS) else ()
 
