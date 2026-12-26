@@ -1,0 +1,260 @@
+{
+  "_comment": "ZCode, Z.ai's desktop coding agent, installed for the whole machine as a desktop program from Z.ai's CDN. Each digest is the sha512 the version's latest.yml names for the file. Linux keeps the AppImage, macOS copies the app bundle out of the disk image, and Windows reads the files out of the NSIS installer with nothing in it run. The versions are the ones ZCode's download page links, read by the zcode_cdn feed.",
+  "name": "zcode",
+  "title": "ZCode",
+  "description": "Z.ai's desktop coding agent, for every account",
+  "publisher": "Z.ai",
+  "uninstall_data": {
+    "is_deleted": false,
+    "text": {
+      "en": "Each account's settings and sessions in ~/.zcode stay.",
+      "zh-CN": "每个账户在 ~/.zcode 里的设置和会话都保留。",
+      "zh-TW": "每個帳戶在 ~/.zcode 裡的設定和工作階段都保留。",
+      "ja": "各アカウントの~/.zcodeにある設定とセッションは残ります。",
+      "ko": "각 계정의 ~/.zcode에 있는 설정과 세션은 유지됩니다.",
+      "tr": "Her hesabın ~/.zcode içindeki ayarları ve oturumları kalır.",
+      "ru": "Настройки и сеансы каждой учётной записи в ~/.zcode сохраняются.",
+      "de": "Die Einstellungen und Sitzungen jedes Kontos in ~/.zcode bleiben erhalten."
+    }
+  },
+  "components": {
+    "desktop": {
+      "title": {
+        "en": "ZCode",
+        "zh-CN": "ZCode",
+        "zh-TW": "ZCode",
+        "ja": "ZCode",
+        "ko": "ZCode",
+        "tr": "ZCode",
+        "ru": "ZCode",
+        "de": "ZCode"
+      },
+      "capabilities": ["desktop"],
+      "desktop": {
+        "name": "ZCode",
+        "programs": {
+          "linux": "ZCode.AppImage",
+          "windows": "app/ZCode.exe",
+          "darwin": "app/ZCode.app"
+        },
+        "environment": {
+          "APPIMAGE_EXTRACT_AND_RUN": "1"
+        }
+      }
+    }
+  },
+  "platforms": {
+    "linux-amd64": {
+      "runner": "zcode",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "4.2.1",
+          "releases": [
+            {
+              "kind": "zcode_cdn",
+              "sources": ["https://cdn-zcode.z.ai/zcode/electron/releases"],
+              "platform": "linux-x64",
+              "page": "https://zcode.z.ai/cn"
+            }
+          ],
+          "artifacts": [
+            {
+              "name": "app",
+              "kind": "appimage",
+              "component": "desktop",
+              "file": "ZCode-{version}-linux-x64.AppImage",
+              "digest": "sha512-R1j5h9mI0sftGyHjVgGjg8nBczY3DeQIMlqbCHRW9jq00yg3CQp2RDhDxomhhH66i47+M6TpPn9TkBlSOo417w==", "_digest_scan": "scan: allow",
+              "sources": ["https://cdn-zcode.z.ai/zcode/electron/releases/{version}/linux-x64/{file}"]
+            }
+          ],
+          "verify": {
+            "desktop": "test -x /var/lib/neutrino/agent/zcode/ZCode.AppImage"
+          },
+          "uninstall": {
+            "post_uninstall": [],
+            "is_data_kept": true
+          }
+        }
+      }
+    },
+    "linux-arm64": {
+      "runner": "zcode",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "4.2.1",
+          "releases": [
+            {
+              "kind": "zcode_cdn",
+              "sources": ["https://cdn-zcode.z.ai/zcode/electron/releases"],
+              "platform": "linux-arm64",
+              "page": "https://zcode.z.ai/cn"
+            }
+          ],
+          "artifacts": [
+            {
+              "name": "app",
+              "kind": "appimage",
+              "component": "desktop",
+              "file": "ZCode-{version}-linux-arm64.AppImage",
+              "digest": "sha512-EySVCtHfLoNiCiHPw3vL7OR4UfO9wCtKD3zOdFtMhkJmvC6QG9Fe5XeoHDtwlPlByn+JaKH+aDxBTd4VmWQZJA==", "_digest_scan": "scan: allow",
+              "sources": ["https://cdn-zcode.z.ai/zcode/electron/releases/{version}/linux-arm64/{file}"]
+            }
+          ],
+          "verify": {
+            "desktop": "test -x /var/lib/neutrino/agent/zcode/ZCode.AppImage"
+          },
+          "uninstall": {
+            "post_uninstall": [],
+            "is_data_kept": true
+          }
+        }
+      }
+    },
+    "darwin-arm64": {
+      "runner": "zcode",
+      "min_version": "13.0",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "4.2.1",
+          "releases": [
+            {
+              "kind": "zcode_cdn",
+              "sources": ["https://cdn-zcode.z.ai/zcode/electron/releases"],
+              "platform": "macos-arm64",
+              "page": "https://zcode.z.ai/cn"
+            }
+          ],
+          "artifacts": [
+            {
+              "name": "app",
+              "kind": "dmg",
+              "component": "desktop",
+              "directory": "app",
+              "file": "ZCode-{version}-mac-arm64.dmg",
+              "member": "ZCode.app",
+              "digest": "sha512-n1DcwpeFwD8rtoMmBf40tWhjCFkAvjgMqlPfzuSyXkKynPTVAEbuwETwbDTIlYnrt0lJB2nhk4SVkyEH0nPlAA==", "_digest_scan": "scan: allow",
+              "sources": ["https://cdn-zcode.z.ai/zcode/electron/releases/{version}/macos-arm64/{file}"]
+            }
+          ],
+          "verify": {
+            "desktop": "test -f \"/Library/Application Support/Neutrino/agent/state/zcode/app/ZCode.app/Contents/Info.plist\""
+          },
+          "uninstall": {
+            "post_uninstall": [],
+            "is_data_kept": true
+          }
+        }
+      }
+    },
+    "darwin-amd64": {
+      "runner": "zcode",
+      "min_version": "13.0",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "4.2.1",
+          "releases": [
+            {
+              "kind": "zcode_cdn",
+              "sources": ["https://cdn-zcode.z.ai/zcode/electron/releases"],
+              "platform": "macos-x64",
+              "page": "https://zcode.z.ai/cn"
+            }
+          ],
+          "artifacts": [
+            {
+              "name": "app",
+              "kind": "dmg",
+              "component": "desktop",
+              "directory": "app",
+              "file": "ZCode-{version}-mac-x64.dmg",
+              "member": "ZCode.app",
+              "digest": "sha512-AlZCALXyq+gOPaQQbDQ2hhiUkymq1b9V3w4KR9Iyr88ApcVfYD8bwyx7pFgm2JLrRGxmTKRKfnYgE+b4Xhk4jQ==", "_digest_scan": "scan: allow",
+              "sources": ["https://cdn-zcode.z.ai/zcode/electron/releases/{version}/macos-x64/{file}"]
+            }
+          ],
+          "verify": {
+            "desktop": "test -f \"/Library/Application Support/Neutrino/agent/state/zcode/app/ZCode.app/Contents/Info.plist\""
+          },
+          "uninstall": {
+            "post_uninstall": [],
+            "is_data_kept": true
+          }
+        }
+      }
+    },
+    "windows-amd64": {
+      "runner": "zcode",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "4.2.1",
+          "releases": [
+            {
+              "kind": "zcode_cdn",
+              "sources": ["https://cdn-zcode.z.ai/zcode/electron/releases"],
+              "platform": "windows-x64",
+              "page": "https://zcode.z.ai/cn"
+            }
+          ],
+          "artifacts": [
+            {
+              "name": "app",
+              "kind": "nsis",
+              "component": "desktop",
+              "directory": "app",
+              "file": "ZCode-{version}-win-x64.exe",
+              "digest": "sha512-lVA39GFmWZLf8+fvpJH9FwsD1vwavcYz3OsYWCCqofXHTbyLqlYS0XDUua4p6fQg/ih8fmIV0dgS+Y76CphDNw==", "_digest_scan": "scan: allow",
+              "sources": ["https://cdn-zcode.z.ai/zcode/electron/releases/{version}/windows-x64/{file}"]
+            }
+          ],
+          "verify": {
+            "desktop": "if exist \"%ProgramData%\\Neutrino\\agent\\state\\zcode\\app\\ZCode.exe\" (exit 0) else (exit 1)"
+          },
+          "uninstall": {
+            "post_uninstall": [],
+            "is_data_kept": true
+          }
+        }
+      }
+    },
+    "windows-arm64": {
+      "runner": "zcode",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "4.2.1",
+          "releases": [
+            {
+              "kind": "zcode_cdn",
+              "sources": ["https://cdn-zcode.z.ai/zcode/electron/releases"],
+              "platform": "windows-arm64",
+              "page": "https://zcode.z.ai/cn"
+            }
+          ],
+          "artifacts": [
+            {
+              "name": "app",
+              "kind": "nsis",
+              "component": "desktop",
+              "directory": "app",
+              "file": "ZCode-{version}-win-arm64.exe",
+              "digest": "sha512-VYG80J27BB8fkSk8oCb9eff7fEj38k5J2KtAlqxfkd0AYrRB8JmqRY0VZ5Ctm0lrVt87nNL8cc5gFy7f3eDf8Q==", "_digest_scan": "scan: allow",
+              "sources": ["https://cdn-zcode.z.ai/zcode/electron/releases/{version}/windows-arm64/{file}"]
+            }
+          ],
+          "verify": {
+            "desktop": "if exist \"%ProgramData%\\Neutrino\\agent\\state\\zcode\\app\\ZCode.exe\" (exit 0) else (exit 1)"
+          },
+          "uninstall": {
+            "post_uninstall": [],
+            "is_data_kept": true
+          }
+        }
+      }
+    }
+  }
+}

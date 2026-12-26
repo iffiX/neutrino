@@ -101,6 +101,8 @@ chip"), in the description table's order.
 | Gemini CLI | Program | a program you run | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
 | pi | Program | a program you run | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
 | Antigravity CLI | Program | a program you run | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
+| Grok Build Desktop | Program | a program you run | `hub` (Upstream) | `none`: one copy for the whole machine and a shortcut every account sees |
+| ZCode | Program | a program you run | `hub` (Upstream) | `none`: one copy for the whole machine and a shortcut every account sees |
 | SiYuan | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account, with a gateway key while that account's `siyuan` row is on |
 | Containers | System service | software the module configures | `system` on Linux (System), `hub` on Windows and macOS (Upstream) | `one`: on Windows and macOS the default account's Podman machine; on Linux root, tied to no account |
 | Hermes WebUI | System service | container images | `container` (Container) | `one`: its gateway follows its row on the default account |

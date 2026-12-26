@@ -22,8 +22,10 @@ from neutrino_hub.utils.source_fetch import (
     SourceProbe,
     file_hex,
     hex_of,
+    is_unchecked,
     move_target,
     rank_probes,
+    unchecked_digest,
 )
 
 BODY = bytes(range(256)) * 2048  # 512 KiB
@@ -330,6 +332,60 @@ def test_a_download_named_by_an_npm_integrity_is_checked_by_its_sha512(tmp_path,
     assert download.digest_hex == hashlib.sha512(BODY).hexdigest()
     assert file_hex(download.path, integrity) == hashlib.sha512(BODY).hexdigest()
     assert file_hex(download.path, DIGEST) == hashlib.sha256(BODY).hexdigest()
+
+
+def test_a_file_whose_publisher_names_no_digest_is_named_by_its_address(
+    tmp_path, serve
+):
+    """Grok Build's desktop installers: whatever bytes the source serves are
+    kept, and the file is held while it is there."""
+    source = serve(chunk_delay_s=0.01)
+    named = unchecked_digest(source.url)
+
+    download = fetcher().fetch_file(
+        file="GrokBuildSetup-x64-3.36.4.exe",
+        sources=[source.url],
+        digest=named,
+        directory=tmp_path,
+        limit=10 * 1024 * 1024,
+    )
+
+    assert named == "none:" + hashlib.sha256(source.url.encode()).hexdigest()
+    assert is_unchecked(named) and not is_unchecked(DIGEST)
+    assert download.path.read_bytes() == BODY
+    assert download.digest_hex == hex_of(named)
+    assert file_hex(download.path, named) == hex_of(named)
+    with pytest.raises(OSError):
+        file_hex(tmp_path / "gone", named)
+    with pytest.raises(ValueError):
+        hex_of("none:abc")
+
+
+def test_a_redirect_is_followed_to_the_address_it_names_reading_one_byte():
+    asked: list = []
+
+    class Redirected(_Answer):
+        def geturl(self):
+            return "https://downloads.example/production/abc/app.AppImage"
+
+    def opener(request, timeout):
+        asked.append(dict(request.header_items()))
+        return Redirected(b"\x7f")
+
+    def refusing(request, timeout):
+        raise OSError("no route")
+
+    found = SourceFetcher(opener=opener).final_address(
+        file="app linux-x64 3.36", source="https://api.example/golden/3.36"
+    )
+
+    assert found == "https://downloads.example/production/abc/app.AppImage"
+    assert asked[0]["Range"] == "bytes=0-0"
+    with pytest.raises(DownloadFailedError) as failed:
+        SourceFetcher(opener=refusing).final_address(
+            file="app", source="https://api.example/golden/3.36"
+        )
+    assert failed.value.params["sources"][0]["reason"] == "unreachable"
 
 
 def test_a_document_is_the_first_valid_answer(serve):

@@ -39,6 +39,7 @@ from neutrino_hub.modules.devices.manifests import (
     entry_requires,
     entry_version,
     guest_login_of,
+    is_digest_checked,
     load_module_manifests,
     load_tool_manifests,
     manifest_methods,
@@ -48,6 +49,7 @@ from neutrino_hub.modules.devices.manifests import (
     resolve_platform_entry,
 )
 from neutrino_hub.modules.devices.module_releases import is_locked
+from neutrino_hub.utils.source_fetch import unchecked_digest
 from neutrino_hub.web.constants import WEB_LANGUAGES
 
 GITEA_VERSION = "1.27.3"
@@ -550,6 +552,8 @@ def test_the_manifests_come_back_in_the_order_every_list_of_modules_shows():
         "gemini_cli",
         "pi",
         "agy",
+        "grok_build_desktop",
+        "zcode",
         "siyuan",
         "podman",
         "hermes_webui",
@@ -633,6 +637,8 @@ def test_every_shipped_manifest_names_its_publisher():
         "gemini_cli": "Google",
         "pi": "earendil-works/pi",
         "agy": "Google",
+        "grok_build_desktop": "xAI",
+        "zcode": "Z.ai",
         "kimi_code": "MoonshotAI/kimi-code",
         "siyuan": "siyuan-note/siyuan",
         "hermes_webui": "nesquena/hermes-webui and NousResearch/hermes-agent",
@@ -2071,6 +2077,102 @@ def test_siyuan_pins_the_publishers_desktop_build_per_platform_from_two_sources(
     assert "sources" not in recipe["params"]["artifacts"][0]
 
 
+GROK_BUILD_COMMIT = "5bc9968f8fd296fb222e9752a5194c9ae05aa76c"  # scan: allow
+GROK_BUILD_FILES = {
+    "linux-amd64": ("linux/x64", "appimage", "Cursor-3.36.4-x86_64.AppImage"),
+    "linux-arm64": ("linux/arm64", "appimage", "Cursor-3.36.4-aarch64.AppImage"),
+    "darwin-arm64": ("darwin/arm64", "dmg", "GrokBuild-darwin-arm64.dmg"),
+    "darwin-amd64": ("darwin/x64", "dmg", "GrokBuild-darwin-x64.dmg"),
+    "windows-amd64": (
+        "win32/x64/system-setup",
+        "inno",
+        "GrokBuildSetup-x64-3.36.4.exe",
+    ),
+    "windows-arm64": (
+        "win32/arm64/system-setup",
+        "inno",
+        "GrokBuildSetup-arm64-3.36.4.exe",
+    ),
+}
+
+
+def test_grok_build_desktop_names_no_publisher_digest_and_one_build_per_platform():
+    """Each file's digest is the unchecked one of its address at one commit;
+    the bundle is copied out of the disk image from 3.32 on; Windows runs the
+    installer for the whole machine; the panel marks the module unchecked."""
+    manifest = load_module_manifests()["grok_build_desktop"]
+
+    assert set(manifest["platforms"]) == set(GROK_BUILD_FILES)
+    for key, (folder, kind, name) in GROK_BUILD_FILES.items():
+        entry = manifest["platforms"][key]
+        params = entry_params(entry)
+        assert params["version"] == "3.36.4"
+        (release,) = params["releases"]
+        assert release["kind"] == "cursor_download"
+        assert release.get("min_release") == (
+            "3.32" if key.startswith("darwin") else None
+        )
+        (artifact,) = entry_artifacts(manifest, entry)
+        assert artifact["kind"] == kind
+        assert artifact["component"] == "desktop"
+        (address,) = artifact_sources(artifact, "3.36.4")
+        assert address == (
+            f"https://downloads.cursor.com/production/{GROK_BUILD_COMMIT}/"
+            f"{folder}/{name}"
+        )
+        assert artifact["digest"] == unchecked_digest(address)
+        assert artifact.get("member") == ("Grok Build.app" if kind == "dmg" else None)
+        assert (
+            artifact.get("directory")
+            == {
+                "appimage": None,
+                "dmg": "app",
+                "inno": "installer",
+            }[kind]
+        )
+        assert is_digest_checked(manifest, entry) is False
+    assert manifest["components"]["desktop"]["desktop"]["programs"] == {
+        "linux": "GrokBuild.AppImage",
+        "darwin": "app/Grok Build.app",
+    }
+
+
+def test_zcode_pins_each_platforms_build_and_its_sha512_from_the_cdn():
+    """Each file names the SHA-512 its ``latest.yml`` lists, from the
+    publisher's CDN; the app is one desktop component on each system."""
+    manifest = load_module_manifests()["zcode"]
+
+    assert len(manifest["platforms"]) == 6
+    for key, entry in manifest["platforms"].items():
+        params = entry_params(entry)
+        assert params["version"] == "4.2.1"
+        (release,) = params["releases"]
+        assert (release["kind"], release["page"]) == (
+            "zcode_cdn",
+            "https://zcode.z.ai/cn",
+        )
+        (artifact,) = entry_artifacts(manifest, entry)
+        assert artifact["digest"].startswith("sha512-")
+        (address,) = artifact_sources(artifact, "4.2.1")
+        assert address.startswith(
+            "https://cdn-zcode.z.ai/zcode/electron/releases/4.2.1/"
+        )
+        assert (
+            artifact["kind"]
+            == {
+                "linux": "appimage",
+                "darwin": "dmg",
+                "windows": "nsis",
+            }[key.split("-")[0]]
+        )
+        assert is_digest_checked(manifest, entry) is True
+    assert manifest["components"]["desktop"]["desktop"]["programs"] == {
+        "linux": "ZCode.AppImage",
+        "windows": "app/ZCode.exe",
+        "darwin": "app/ZCode.app",
+    }
+
+
 # The line each shipped module's uninstall dialog shows (ui_text.md, "The
 # uninstall dialog's words"), and whether it is in the error tone.
 SHIPPED_UNINSTALL_LINES = {
@@ -2227,6 +2329,16 @@ SHIPPED_UNINSTALL_LINES = {
         "The bots, conversations, plugins and settings are deleted and cannot be "
         "recovered.",
         "机器人、对话、插件和设置都会删除，无法恢复。",
+    ),
+    "grok_build_desktop": (
+        False,
+        "Each account's settings and extensions in ~/.cursor and its projects stay.",
+        "每个账户在 ~/.cursor 里的设置和扩展都保留，项目也保留。",
+    ),
+    "zcode": (
+        False,
+        "Each account's settings and sessions in ~/.zcode stay.",
+        "每个账户在 ~/.zcode 里的设置和会话都保留。",
     ),
 }
 
@@ -2836,6 +2948,26 @@ def _msi_without_directory(manifest):
     del artifact["directory"]
 
 
+def _appimage_with_directory(manifest):
+    hub_params(manifest)["artifacts"][0]["kind"] = "appimage"
+
+
+def _inno_without_directory(manifest):
+    artifact = hub_params(manifest)["artifacts"][0]
+    artifact["kind"] = "inno"
+    del artifact["directory"]
+
+
+def _short_unchecked_digest(manifest):
+    hub_params(manifest)["artifacts"][0]["digest"] = "none:abc"
+
+
+def _zcode_feed_without_its_page(manifest):
+    hub_params(manifest)["releases"] = [
+        {"kind": "zcode_cdn", "sources": ["https://cdn.example"], "platform": "x"}
+    ]
+
+
 def _unknown_feed(manifest):
     hub_params(manifest)["releases"][0]["kind"] = "gitlab"
 
@@ -2922,6 +3054,10 @@ def _uninstall_data_on_an_agent_module(manifest):
         (_shared_directory, "server"),
         (_binary_with_directory, "directory"),
         (_msi_without_directory, "directory"),
+        (_appimage_with_directory, "directory"),
+        (_inno_without_directory, "directory"),
+        (_short_unchecked_digest, "digest"),
+        (_zcode_feed_without_its_page, "page"),
         (_unknown_feed, "gitlab"),
         (_feed_without_its_key, "tag"),
         (_bad_floor, "min_version"),
@@ -3529,6 +3665,43 @@ def test_a_hub_entry_naming_no_releases_loads_with_its_version_locked(manifests_
     loaded = load_module_manifests()["sample"]
 
     assert is_locked(loaded, loaded["platforms"]["windows-amd64"])
+
+
+@pytest.mark.parametrize(
+    "kind, digest",
+    [
+        ("appimage", "sha512-" + "b" * 86 + "=="),
+        ("inno", "none:" + "c" * 64),
+        ("dmg", "sha512-" + "b" * 86 + "=="),
+        ("nsis", "none:" + "c" * 64),
+        ("tar_gz", "none:" + "c" * 64),
+    ],
+)
+def test_a_file_takes_a_sha512_or_no_digest_and_the_two_new_feeds(
+    manifests_dir, kind, digest
+):
+    """ZCode's files name the SHA-512 of their ``latest.yml``; Grok Build's
+    desktop app names none."""
+    manifest = valid_manifest()
+    artifact = sample_artifact(kind=kind, digest=digest)
+    if kind == "appimage":
+        artifact.pop("directory")
+    if kind == "dmg":
+        artifact["member"] = "ZCode.app"
+    hub_params(manifest)["artifacts"][0] = artifact
+    hub_params(manifest)["releases"] = [
+        {"kind": "cursor_download", "sources": ["https://a.example"], "platform": "x"},
+        {
+            "kind": "zcode_cdn",
+            "sources": ["https://cdn.example"],
+            "platform": "linux-x64",
+            "page": "https://zcode.example/cn",
+            "min_release": "4.0",
+        },
+    ]
+    write_manifest(manifests_dir, "sample", manifest)
+
+    assert load_module_manifests()["sample"]
 
 
 @pytest.mark.parametrize("kind", ["tar_gz"])

@@ -56,6 +56,8 @@ CATALOG_MODULES = [
     ("vscode", "ai_editor"),
     ("vs_codium", "ai_editor"),
     ("code_server", "ai_editor"),
+    ("grok_build_desktop", "ai_editor"),
+    ("zcode", "ai_editor"),
     ("ayakaleaf", "ai_paper"),
     ("siyuan", "ai_notes"),
     ("gitea", "code_hosting"),

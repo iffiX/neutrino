@@ -10,7 +10,11 @@ reads the registry's short document of its package: an ``npm`` artifact of
 the package takes the integrity of the version itself, and a ``tar_gz``
 artifact the integrity of the version whose ``dist.tarball`` path is the
 artifact's file, such as Codex's ``0.166.0-linux-x64`` at 0.166.0; it lists
-no version above the package's ``latest``. What was read is kept
+no version above the package's ``latest``. A ``cursor_download`` feed reads
+the download links of the Grok Build desktop app's newest lines, each the
+address of one build with no digest; a ``zcode_cdn`` feed reads the versions
+ZCode's download page links to, and each version's ``latest.yml`` on the
+CDN, which names each file's SHA-512. What was read is kept
 in ``module_releases.json`` under the state root, ``{read_at, modules:
 {<module>: {<platform key>: [{version, artifacts: {<name>: {digest,
 sources}}}]}}, feeds: {<module>: {<platform key>: <the entry's releases>}}}``,
@@ -29,6 +33,9 @@ module on a thread of its own, and writes each module's lists as its read
 ends.
 """
 
+import base64
+import binascii
+import functools
 import hashlib
 import json
 import logging
@@ -67,6 +74,7 @@ from neutrino_hub.modules.devices.manifests import (
 )
 from neutrino_hub.utils.constants import UTILS_SOURCE_VERSION
 from neutrino_hub.utils.json_file import write_generated
+from neutrino_hub.utils.source_fetch import INTEGRITY_BYTES, unchecked_digest
 
 LOGGER = logging.getLogger(__name__)
 
@@ -74,6 +82,8 @@ FEED_GITHUB = "github"
 FEED_VSCODE_UPDATE = "vscode_update"
 FEED_OCI = "oci"
 FEED_NPM = "npm"
+FEED_CURSOR_DOWNLOAD = "cursor_download"
+FEED_ZCODE_CDN = "zcode_cdn"
 # What a version looks like: a dotted number, as module_install.md reads a tag.
 VERSION_PATTERN = re.compile(r"^\d+(\.\d+)*$")
 # A version before a release, as an npm feed that names
@@ -107,6 +117,26 @@ VERSION_HEAD_PATTERN = re.compile(r"^\d+(\.\d+)*")
 # its own.
 VSCODE_VERSIONS_READ = 10
 OCI_VERSIONS_READ = 10
+# The download link of one line of the Grok Build desktop app: the newest
+# build of a minor version such as ``3.35``, or of ``latest``. It redirects
+# to the build's file under ``/production/<commit>/``, as the app's download
+# page links it.
+CURSOR_LINE_PATH = "/updates/download/golden/{platform}/cursor/{line}"
+CURSOR_LATEST_LINE = "latest"
+# The platform whose file names its version in every line, as
+# ``Cursor-3.36.4-x86_64.AppImage``; a macOS file names none.
+CURSOR_VERSION_PLATFORM = "linux-x64"
+# How many lines are read, the newest first.
+CURSOR_LINES_READ = 10
+# The commit a build's address names, and the version its file names.
+CURSOR_COMMIT_PATTERN = re.compile(r"/production/([0-9a-f]{40})/")
+CURSOR_FILE_VERSION_PATTERN = re.compile(r"-(\d+(?:\.\d+)+)[-.]")
+# One version's ``latest.yml`` under ZCode's CDN, and how many of the newest
+# versions are read for it.
+ZCODE_LATEST_PATH = "/{version}/{platform}/latest.yml"
+ZCODE_VERSIONS_READ = 10
+# A comment after a value in a YAML line.
+YAML_COMMENT_PATTERN = re.compile(r"\s+#.*$")
 # The methods whose version is locked at the tested one.
 LOCKED_METHODS = (DEVICE_METHOD_AGENT, DEVICE_METHOD_BUILTIN, DEVICE_METHOD_SYSTEM)
 
@@ -338,6 +368,136 @@ def parse_npm_tarballs(document) -> dict:
         if integrity and path:
             found[path.lstrip("/")] = (str(version), integrity)
     return found
+
+
+def parse_cursor_address(address: str) -> tuple:
+    """The commit and the version one build's address names. Pure.
+
+    Args:
+        address: Where a line's download link leads, such as
+            ``https://downloads.cursor.com/production/<commit>/linux/x64/Cursor-3.36.4-x86_64.AppImage``.
+
+    Returns:
+        ``(commit, version)``; the version empty for a file that names
+        none, as a macOS disk image.
+
+    Raises:
+        ValueError: When the address names no commit.
+    """
+    path = urllib.parse.urlsplit(address).path
+    commit = CURSOR_COMMIT_PATTERN.search(path)
+    if commit is None:
+        raise ValueError(f"{address!r} names no build")
+    found = CURSOR_FILE_VERSION_PATTERN.search(path.rsplit("/", 1)[-1])
+    return commit.group(1), found.group(1) if found else ""
+
+
+def cursor_lines(newest: str, count: int) -> list:
+    """The lines read below and with the newest version, newest first. Pure.
+
+    Args:
+        newest: The newest version, such as ``3.36.4``.
+        count: How many lines at most.
+
+    Returns:
+        Its minor version and the ones below it within its major version,
+        such as ``["3.36", "3.35", …]``.
+
+    Raises:
+        ValueError: For a version that is no dotted number of two parts or
+            more.
+    """
+    parts = newest.split(".")
+    if len(parts) < 2 or not VERSION_PATTERN.match(newest):
+        raise ValueError(f"{newest!r} is no version of a line")
+    major, minor = parts[0], int(parts[1])
+    return [f"{major}.{line}" for line in range(minor, max(minor - count, -1), -1)]
+
+
+def parse_zcode_page(body: bytes, sources: list, platform: str) -> list:
+    """The versions ZCode's download page links one platform's ``latest.yml`` of.
+
+    Args:
+        body: The page.
+        sources: The feed's CDN addresses, under which a link names
+            ``/<version>/<platform>/latest.yml``.
+        platform: The CDN's folder of the platform, such as ``linux-x64``.
+
+    Returns:
+        Each version a link names, once each.
+
+    Raises:
+        ValueError: When the page links none.
+    """
+    text = body.decode("utf-8", "replace")
+    found = []
+    for source in sources:
+        pattern = re.compile(
+            re.escape(str(source).rstrip("/"))
+            + r"/(\d+(?:\.\d+)*)/"
+            + re.escape(platform)
+            + r"/latest\.yml"
+        )
+        for version in pattern.findall(text):
+            if version not in found:
+                found.append(version)
+    if not found:
+        raise ValueError(f"the page links no latest.yml of {platform}")
+    return found
+
+
+def parse_electron_latest(body: bytes) -> tuple:
+    """The version and each file's SHA-512 an electron-builder ``latest.yml`` names.
+
+    The document is read line by line: ``version`` at the top, and under
+    ``files`` each ``- url`` with its ``sha512``, in base64; a comment after
+    a value is left out.
+
+    Args:
+        body: The document.
+
+    Returns:
+        ``(version, {file: "sha512-<base64>"})``, a file whose SHA-512 is no
+        64 bytes in base64 left out.
+
+    Raises:
+        ValueError: When the document names no version or no file.
+    """
+    version = ""
+    files: dict = {}
+    is_in_files = False
+    current = ""
+    for line in body.decode("utf-8", "replace").splitlines():
+        line = YAML_COMMENT_PATTERN.sub("", line)
+        if line and not line[0].isspace():
+            key, _, value = line.partition(":")
+            is_in_files = key == "files"
+            if key == "version":
+                version = value.strip().strip("'\"")
+            continue
+        if not is_in_files:
+            continue
+        item = line.strip()
+        if item.startswith("- "):
+            item = item[2:].strip()
+            current = ""
+        key, _, value = item.partition(":")
+        value = value.strip().strip("'\"")
+        if key == "url":
+            current = value
+        elif key == "sha512" and current and _is_sha512(value):
+            files[current] = f"sha512-{value}"
+    if not version or not files:
+        raise ValueError("a latest.yml names its version and its files")
+    return version, files
+
+
+def _is_sha512(value: str) -> bool:
+    """Whether a value is a SHA-512 in base64."""
+    try:
+        return len(base64.b64decode(value, validate=True)) == INTEGRITY_BYTES
+    except (binascii.Error, ValueError):
+        return False
 
 
 def sorted_versions(versions, min_release: str = "") -> list:
@@ -777,6 +937,9 @@ class ModuleReleaseReader:
         self._store = store if store is not None else ModuleReleaseStore()
         # Each feed's answer or failure in the read now, by the feed's JSON.
         self._answers: dict = {}
+        # Where each Grok Build download link led in the read now, or its
+        # failure, by the link's path.
+        self._addresses: dict = {}
 
     def read(self) -> dict:
         """Read every feed once, every module at once, and write each module's lists as its read ends.
@@ -795,6 +958,7 @@ class ModuleReleaseReader:
         previous = held.get("modules") or {}
         previous_feeds = held.get("feeds") or {}
         self._answers = {}
+        self._addresses = {}
         manifests = {
             name: manifest
             for name, manifest in load_module_manifests().items()
@@ -984,6 +1148,10 @@ class ModuleReleaseReader:
             return versions
         if kind == FEED_OCI:
             return self._read_oci(feed, sources)
+        if kind == FEED_CURSOR_DOWNLOAD:
+            return self._read_cursor(feed, sources)
+        if kind == FEED_ZCODE_CDN:
+            return self._read_zcode(feed, sources)
         if kind == FEED_NPM:
             document, _ = self._fetcher.fetch_document(
                 file=f"{feed['package']} package",
@@ -1060,6 +1228,96 @@ class ModuleReleaseReader:
             versions[version] = {repository: {"digest": digest}}
         return versions
 
+    def _read_cursor(self, feed: dict, sources: list) -> dict:
+        """The builds of the newest lines of the Grok Build desktop app, each with its address and no digest.
+
+        The newest version comes from the ``latest`` link of the platform
+        whose files name their version; each line below it within the same
+        major version is listed when that platform's link names a version of
+        the line and the feed's platform's link names the same commit. A
+        line whose links cannot be read is left out.
+        """
+        newest = self._cursor_build(
+            sources, CURSOR_VERSION_PLATFORM, CURSOR_LATEST_LINE
+        )
+        _, version = parse_cursor_address(newest)
+        versions = {}
+        for line in cursor_lines(version, CURSOR_LINES_READ):
+            try:
+                commit, found = parse_cursor_address(
+                    self._cursor_build(sources, CURSOR_VERSION_PLATFORM, line)
+                )
+                address = self._cursor_build(sources, feed["platform"], line)
+                own, _ = parse_cursor_address(address)
+            except (DownloadFailedError, ValueError):
+                continue
+            if not found.startswith(line + ".") or own != commit:
+                continue
+            versions[found] = {
+                _ANY_FILE: {
+                    "digest": unchecked_digest(address),
+                    "sources": [address],
+                }
+            }
+        return versions
+
+    def _cursor_build(self, sources: list, platform: str, line: str) -> str:
+        """The address one line's download link leads to, read once per read.
+
+        Raises:
+            DownloadFailedError: When no source answers.
+        """
+        path = CURSOR_LINE_PATH.format(platform=platform, line=line)
+        if path not in self._addresses:
+            failure: "DownloadFailedError | None" = None
+            for source in sources:
+                try:
+                    self._addresses[path] = self._fetcher.final_address(
+                        file=f"grok build {platform} {line}", source=source + path
+                    )
+                    break
+                except DownloadFailedError as error:
+                    failure = error
+            else:
+                self._addresses[path] = failure or DownloadFailedError(path, [])
+        answer = self._addresses[path]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    def _read_zcode(self, feed: dict, sources: list) -> dict:
+        """The newest versions ZCode's page links, each file of one with its SHA-512.
+
+        A version whose ``latest.yml`` cannot be read, or names another
+        version, is left out.
+        """
+        platform = feed["platform"]
+        listed, _ = self._fetcher.fetch_document(
+            file="zcode versions",
+            sources=[feed["page"]],
+            parse=functools.partial(
+                parse_zcode_page, sources=sources, platform=platform
+            ),
+            limit=DEVICE_MODULE_RELEASES_LISTING_LIMIT_BYTES,
+        )
+        versions = {}
+        for version in sorted_versions(listed)[:ZCODE_VERSIONS_READ]:
+            path = ZCODE_LATEST_PATH.format(version=version, platform=platform)
+            try:
+                (named, files), _ = self._fetcher.fetch_document(
+                    file=f"zcode {version}",
+                    sources=[source + path for source in sources],
+                    parse=parse_electron_latest,
+                )
+            except DownloadFailedError:
+                continue
+            if named != version:
+                continue
+            versions[version] = {
+                file: {"digest": integrity} for file, integrity in files.items()
+            }
+        return versions
+
 
 def _failure_words(error: Exception) -> str:
     """A failed read's words, with each source's reason and detail where the failure names them."""
@@ -1093,8 +1351,9 @@ def _feed_repository(artifact: dict, feeds: list) -> str:
     return ""
 
 
-# The one artifact a vscode_update or an npm feed answers for, whatever its
-# file is called: the feed names the platform or the package itself.
+# The one artifact a vscode_update, a cursor_download or an npm feed answers
+# for, whatever its file is called: the feed names the platform or the
+# package itself.
 _ANY_FILE = "*"
 
 
@@ -1139,10 +1398,12 @@ def _held_for(listed: dict, feed: dict, artifact: dict, file: str) -> "dict | No
 
 
 def _answers_for_any_file(feed: dict, artifact: dict) -> bool:
-    """Whether a feed names an artifact of a ``vscode_update`` entry, the one its ``artifact`` names where it names one, or an npm artifact of its package."""
+    """Whether a feed names an artifact of a ``vscode_update`` entry, the one its ``artifact`` names where it names one, the one artifact of a ``cursor_download`` entry, or an npm artifact of its package."""
     if feed.get("kind") == FEED_VSCODE_UPDATE:
         named = str(feed.get(DEVICE_FEED_ARTIFACT_KEY, "") or "")
         return not named or named == artifact.get("name")
+    if feed.get("kind") == FEED_CURSOR_DOWNLOAD:
+        return True
     return (
         feed.get("kind") == FEED_NPM
         and artifact.get("kind") == DEVICE_ARTIFACT_KIND_NPM

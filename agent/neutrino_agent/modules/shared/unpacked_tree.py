@@ -43,6 +43,8 @@ from neutrino_agent.platforms import win32
 
 # How long attaching, copying out of and detaching a disk image may take.
 DMG_STEP_TIMEOUT_S = 600
+# The end of an app bundle's name.
+BUNDLE_SUFFIX = ".app"
 # What a directory an archive is unpacked into before it moves is named after.
 STAGING_PREFIX = ".unpack_"
 # What a macOS bundle's directory name ends with, the one top directory an
@@ -186,12 +188,14 @@ def copy_out_of_image(path: str, member: str, directory: str) -> None:
 
     The image is attached at a mount point of its own with ``hdiutil
     attach -nobrowse -readonly``, the folder's contents are copied with
-    ``ditto``, and the image is detached whatever happened.
+    ``ditto``, and the image is detached whatever happened. An app bundle,
+    a folder whose name ends in ``.app``, is copied whole under its own
+    name: macOS opens a bundle by that name.
 
     Args:
         path: The disk image.
         member: The folder, relative to the image's root.
-        directory: Where its contents go.
+        directory: Where its contents go, or the bundle.
 
     Raises:
         ValueError: For a member outside the image, an image that does not
@@ -210,7 +214,10 @@ def copy_out_of_image(path: str, member: str, directory: str) -> None:
             source = os.path.join(mount, *parts)
             if not os.path.isdir(source):
                 raise ValueError(f"the image holds no folder {member}")
-            _run_image_tool(["ditto", source, directory])
+            target = directory
+            if is_bundle_member(member):
+                target = os.path.join(directory, parts[-1])
+            _run_image_tool(["ditto", source, target])
         finally:
             with contextlib.suppress(ValueError, OSError):
                 _run_image_tool(["hdiutil", "detach", mount])
@@ -347,9 +354,24 @@ def make_staging(parent: str) -> str:
         return staging
 
 
+def is_bundle_member(member: str) -> bool:
+    """Whether the folder a disk image's artifact names is an app bundle. Pure.
+
+    Args:
+        member: The folder, relative to the image's root.
+
+    Returns:
+        True when its last part ends in ``.app``.
+    """
+    parts = [part for part in str(member or "").split("/") if part]
+    return bool(parts) and parts[-1].endswith(BUNDLE_SUFFIX)
+
+
 def _unpacked_top(path: str, kind: str, staging: str, member: str = "") -> str:
     """Unpack into staging and answer where the archive's files sit there."""
     extract_archive(path, kind, staging, member=member)
+    if kind == AGENT_ARTIFACT_KIND_DMG and is_bundle_member(member):
+        return staging
     names = os.listdir(staging)
     if len(names) == 1 and not names[0].endswith(BUNDLE_SUFFIX):
         top = os.path.join(staging, names[0])

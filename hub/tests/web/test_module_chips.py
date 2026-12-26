@@ -55,13 +55,15 @@ ORDER = [
     "gemini_cli",
     "pi",
     "agy",
+    "grok_build_desktop",
+    "zcode",
     "siyuan",
     "podman",
     "hermes_webui",
     "ayakaleaf",
     "astrbot",
 ]
-# The command line programs, whose kind chip reads Program.
+# The programs a person runs, whose kind chip reads Program.
 PROGRAMS = (
     "claude_code",
     "codex",
@@ -73,6 +75,8 @@ PROGRAMS = (
     "gemini_cli",
     "pi",
     "agy",
+    "grok_build_desktop",
+    "zcode",
 )
 # Each module's kind chip, as module_install.md names it.
 KINDS = {
@@ -101,6 +105,8 @@ KINDS = {
     "gemini_cli": "kind_program",
     "pi": "kind_program",
     "agy": "kind_program",
+    "grok_build_desktop": "kind_program",
+    "zcode": "kind_program",
     "siyuan": "kind_account_service",
     "podman": "kind_system_service",
     "hermes_webui": "kind_system_service",
@@ -157,6 +163,8 @@ SOURCES = {
     "gemini_cli": ("source_upstream",) * 3,
     "pi": ("source_upstream",) * 3,
     "agy": ("source_upstream",) * 3,
+    "grok_build_desktop": ("source_upstream",) * 3,
+    "zcode": ("source_upstream",) * 3,
     "siyuan": ("source_upstream",) * 3,
     "podman": ("source_system", "source_upstream", "source_upstream"),
     "hermes_webui": ("source_container",) * 3,

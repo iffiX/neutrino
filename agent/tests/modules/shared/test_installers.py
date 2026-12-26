@@ -1,4 +1,5 @@
-"""Installing a downloaded package: msiexec on Windows, installer on macOS.
+"""Installing a downloaded package: msiexec on Windows, installer on macOS,
+and an Inno Setup installer.
 
 msiexec runs in a PowerShell that waits for the Windows Installer's mutex,
 runs msiexec once more after a busy answer and exits with msiexec's code;
@@ -7,7 +8,12 @@ code, and where ``pwsh`` is installed the script itself runs with a
 stand-in msiexec. What is pinned: the msiexec command lines, the wait and
 the one retry in the script, 0 and 3010 as success with 3010 owing a
 restart, every other exit an ``InstallError`` carrying the code, and the
-``installer`` command line for a pkg.
+``installer`` command line for a pkg. An Inno Setup installer runs with no
+window, for every account, its log beside it and the module's own arguments
+last; its uninstaller is the one the registry names, unquoted, or
+``unins000.exe`` in the app's folder, run with no window and waited for,
+and an uninstall that leaves the app's key behind fails. The registry is a
+table the test hands in.
 """
 
 import os
@@ -306,3 +312,110 @@ def test_a_second_busy_answer_is_the_failure(tmp_path, monkeypatch):
 
     assert caught.value.code == "package_manager_busy"
     assert len(asked.read_text().splitlines()) == 2
+
+
+INNO = "C:\\ProgramData\\Neutrino\\agent\\state\\grok\\app\\app.exe"
+INNO_LOG = "C:\\ProgramData\\Neutrino\\agent\\state\\grok\\app\\app.log"
+APP_ID = "{A1B2C3D4-0000-4000-8000-000000000001}"
+INNO_KEY = installers.INNO_UNINSTALL_KEY.format(app_id=APP_ID)
+UNINSTALLER = "C:\\Program Files\\Grok Build\\unins000.exe"
+
+
+class FakeRegistry:
+    """The machine's registry as a table of ``(key, name)`` to its value."""
+
+    def __init__(self, values: dict):
+        self.values = dict(values)
+
+    def __call__(self, key, name):
+        return self.values.get((key, name), "")
+
+
+def test_an_inno_installer_runs_with_no_window_for_every_account_and_its_own_arguments():
+    assert installers.inno_install_command(
+        INNO, log_path=INNO_LOG, arguments=("/MERGETASKS=!runcode",)
+    ) == [
+        INNO,
+        "/VERYSILENT",
+        "/SUPPRESSMSGBOXES",
+        "/NORESTART",
+        "/SP-",
+        "/ALLUSERS",
+        f"/LOG={INNO_LOG}",
+        "/MERGETASKS=!runcode",
+    ]
+
+
+def test_an_inno_install_waits_and_a_failure_carries_the_exit_code(powershell):
+    powershell.answers = [(0, ""), (5, "Setup failed")]
+
+    installers.install_inno(INNO, log_path=INNO_LOG)
+    with pytest.raises(InstallError) as failed:
+        installers.install_inno(INNO, log_path=INNO_LOG)
+
+    assert powershell.calls[0][0][0] == INNO
+    assert powershell.calls[0][1]["timeout"] == installers.INSTALL_TIMEOUT_S
+    assert failed.value.exit_code == 5
+
+
+def test_the_inno_uninstaller_is_the_one_the_registry_names_unquoted(tmp_path):
+    named = FakeRegistry({(INNO_KEY, "UninstallString"): f'"{UNINSTALLER}"'})
+    (tmp_path / "unins000.exe").write_bytes(b"MZ")
+
+    assert installers.inno_uninstaller(APP_ID, read_value=named) == UNINSTALLER
+    assert installers.inno_uninstaller(
+        APP_ID, program_dir=str(tmp_path), read_value=FakeRegistry({})
+    ) == str(tmp_path / "unins000.exe")
+    assert installers.inno_uninstaller(APP_ID, read_value=FakeRegistry({})) == ""
+
+
+def test_an_inno_install_s_version_is_its_display_version():
+    named = FakeRegistry({(INNO_KEY, "DisplayVersion"): "3.36.4 "})
+
+    assert installers.inno_version(APP_ID, read_value=named) == "3.36.4"
+    assert installers.inno_version(APP_ID, read_value=FakeRegistry({})) == ""
+
+
+def test_an_inno_uninstall_runs_the_uninstaller_with_no_window_and_waits(
+    monkeypatch,
+):
+    registry = FakeRegistry({(INNO_KEY, "UninstallString"): f'"{UNINSTALLER}"'})
+    calls: list = []
+
+    def uninstalled(command, **kwargs):
+        registry.values.clear()
+        calls.append((list(command), kwargs))
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(installers.subprocess, "run", uninstalled)
+
+    assert installers.uninstall_inno(APP_ID, log_path=INNO_LOG, read_value=registry)
+    assert calls[-1][1]["timeout"] == installers.INSTALL_TIMEOUT_S
+    assert calls[-1][0] == [
+        UNINSTALLER,
+        "/VERYSILENT",
+        "/SUPPRESSMSGBOXES",
+        "/NORESTART",
+        f"/LOG={INNO_LOG}",
+    ]
+
+
+def test_an_inno_app_not_installed_runs_no_uninstaller(powershell):
+    assert not installers.uninstall_inno(
+        APP_ID, log_path=INNO_LOG, read_value=FakeRegistry({})
+    )
+    assert powershell.calls == []
+
+
+def test_an_inno_uninstall_that_leaves_the_app_s_key_fails(powershell):
+    powershell.answers = [(0, "")]
+    registry = FakeRegistry({(INNO_KEY, "UninstallString"): UNINSTALLER})
+
+    with pytest.raises(InstallError, match="left"):
+        installers.uninstall_inno(APP_ID, log_path=INNO_LOG, read_value=registry)
+
+
+def test_the_registry_reads_nothing_off_windows(monkeypatch):
+    monkeypatch.setattr(installers, "winreg", None)
+
+    assert installers.registry_value(INNO_KEY, "UninstallString") == ""

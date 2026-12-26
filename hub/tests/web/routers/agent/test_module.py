@@ -1087,6 +1087,9 @@ SUPPORTED_OFF_LINUX = {
     "gemini_cli": (True, True),
     "pi": (True, True),
     "agy": (True, True),
+    # A machine that reports no desktop takes no desktop program.
+    "grok_build_desktop": (False, False),
+    "zcode": (False, False),
     "siyuan": (True, True),
     "gitea": (True, True),
     "ollama": (True, True),
@@ -1100,6 +1103,7 @@ SUPPORTED_OFF_LINUX = {
 }
 WINDOWS = {"os": "windows", "family": "", "arch": "amd64", "version": "26100"}
 DARWIN = {"os": "darwin", "family": "", "arch": "arm64", "version": "15.3.1"}
+LINUX_DESKTOP = {"os": "linux", "family": "debian", "arch": "amd64", "version": "2.36"}
 
 
 def test_each_shipped_module_is_supported_off_linux_as_its_manifest_says(
@@ -1116,6 +1120,63 @@ def test_each_shipped_module_is_supported_off_linux_as_its_manifest_says(
             seen.setdefault(row["name"], []).append(row["is_supported"])
 
     assert {name: tuple(flags) for name, flags in seen.items()} == (SUPPORTED_OFF_LINUX)
+
+
+@pytest.mark.parametrize("platform", [WINDOWS, DARWIN, LINUX_DESKTOP])
+def test_a_desktop_program_is_supported_where_the_machine_has_a_desktop(
+    api, monkeypatch, platform
+):
+    """Grok Build's desktop app and ZCode on every system that reports one;
+    Grok Build's files alone name no digest."""
+    client, runtime = api
+    monkeypatch.setattr(device_modules, "load_module_manifests", shipped_manifests)
+    runtime.device_platform[DEVICE] = {**platform, "has_desktop": True}
+
+    rows = client.get(MODULE_PATH, params={"device_id": DEVICE}).json()["modules"]
+    supported = {row["name"]: row["is_supported"] for row in rows}
+
+    assert (supported["grok_build_desktop"], supported["zcode"]) == (True, True)
+    checked = {row["name"]: row["is_digest_checked"] for row in rows}
+    assert (checked["grok_build_desktop"], checked["zcode"]) == (False, True)
+    assert all(checked[name] for name in checked if name != "grok_build_desktop")
+
+
+def test_a_persons_grok_build_desktop_reads_locked_as_a_persons_podman(
+    api, tmp_path, monkeypatch
+):
+    """A Grok Build installed for the whole Windows machine before the
+    module, its details saying ``has_package_mark`` false: one version, the
+    one the machine reports, locked, and a version press refused."""
+    client, runtime = api
+    monkeypatch.setattr(device_modules, "load_module_manifests", shipped_manifests)
+    runtime.device_platform[DEVICE] = {**WINDOWS, "has_desktop": True}
+    runtime.agent_sessions.online.add(DEVICE)
+    runtime.module_releases = ModuleReleaseStore(path=tmp_path / "releases.json")
+    runtime.module_releases.versions = lambda module, platform: [
+        {"version": "3.37.1", "is_tested": False, "is_untested": True},
+        {"version": "3.36.4", "is_tested": True, "is_untested": False},
+    ]
+    runtime.device_modules[DEVICE] = {
+        "grok_build_desktop": {
+            "state": "installed",
+            "details": {"version": "3.35.2", "has_package_mark": False},
+        }
+    }
+    runtime.desired_states.set_want(DEVICE, "grok_build_desktop", "installed")
+
+    view = client.get(
+        f"{MODULE_PATH}/version",
+        params={"device_id": DEVICE, "module": "grok_build_desktop"},
+    ).json()
+    answer = client.post(
+        f"{MODULE_PATH}/version/set",
+        json={"device_id": DEVICE, "module": "grok_build_desktop", "version": "3.36.4"},
+    )
+
+    assert view["is_locked"] is True
+    assert [row["version"] for row in view["versions"]] == ["3.35.2"]
+    assert answer.status_code == 409
+    assert answer.json()["detail"]["code"] == "version_locked"
 
 
 @pytest.mark.parametrize(
@@ -2564,6 +2625,8 @@ def rows_by_name(client) -> dict:
                 "gemini_cli": "upstream",
                 "pi": "upstream",
                 "agy": "upstream",
+                "grok_build_desktop": "upstream",
+                "zcode": "upstream",
                 "siyuan": "upstream",
                 "podman": "system",
                 "hermes_webui": "container",
@@ -2599,6 +2662,8 @@ def rows_by_name(client) -> dict:
                 "gemini_cli": "upstream",
                 "pi": "upstream",
                 "agy": "upstream",
+                "grok_build_desktop": "upstream",
+                "zcode": "upstream",
                 "siyuan": "upstream",
                 "podman": "upstream",
                 "hermes_webui": "container",

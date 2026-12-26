@@ -1074,6 +1074,7 @@ words":
 | kind | the row's `kind`, the word the hub's description table names for the module: System service, Account service or Program; a word outside the three shows no chip |
 | capability | the row's `capabilities` in one chip, each word in the hub's order joined by ` · `, Command line · Network app · Desktop ([agent/module_template.md](agent/module_template.md), "Capabilities"); a word outside the three is left out, and an empty list shows no chip |
 | upgrade only | `ui.modules.forward_only` on a row whose `is_data_forward_only` is true, after the capability chip; none on any other row |
+| no digest | `ui.modules.no_digest` on a row whose `is_digest_checked` is false, after the upgrade only chip; none on any other row |
 | obsolete | `ui.modules.obsolete` in the warn tone on a row whose `is_obsolete` is true, last, left of the state ([agent/module_install.md](agent/module_install.md), "A module no longer supported"); none on any other row |
 
 A tab whose row reads `is_obsolete` has **Install** disabled, with
@@ -1418,7 +1419,7 @@ version on the version line.
 
 The rows of the module list, each a tab, come in one order, the modules
 every system runs first: Terminal, the SSH server, Remote desktop, File
-share, Gitea, Ollama, ComfyUI, VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, Claude Code, Codex, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi, Antigravity CLI, SiYuan,
+share, Gitea, Ollama, ComfyUI, VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, Claude Code, Codex, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi, Antigravity CLI, Grok Build Desktop, ZCode, SiYuan,
 Containers, Hermes WebUI, Ayakaleaf, AstrBot. The order is the row order of the hub's description table
 ([agent/module_template.md](agent/module_template.md), "The hub side"), in
 which `GET /api/agent/module` sends the rows, and the page keeps it. The

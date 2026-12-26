@@ -1277,7 +1277,8 @@ function ModuleListRow({ row, isOn, onSelect }: ModuleListRowProps) {
 /** The chips left of a tab's state: the source of the module's software on
  * this machine, the module's kind and its capabilities, each in the words
  * the hub sends. Upgrade only follows on a module whose data moves forward
- * only, and Obsolete in the warn tone on a module no longer supported. */
+ * only, No digest on a module whose publisher names no digest of its files,
+ * and Obsolete in the warn tone on a module no longer supported. */
 function ModuleChips({ row }: { row: DeviceModuleView }) {
   const sourceKey = SOURCE_KEYS[row.source];
   const kindKey = KIND_KEYS[row.kind];
@@ -1289,6 +1290,9 @@ function ModuleChips({ row }: { row: DeviceModuleView }) {
       {capabilities !== "" && <span className="badge">{capabilities}</span>}
       {row.is_data_forward_only && (
         <span className="badge">{t("ui.modules.forward_only")}</span>
+      )}
+      {!row.is_digest_checked && (
+        <span className="badge">{t("ui.modules.no_digest")}</span>
       )}
       {row.is_obsolete && (
         <span className="badge badge--warn">{t("ui.modules.obsolete")}</span>

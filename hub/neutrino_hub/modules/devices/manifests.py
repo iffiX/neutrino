@@ -45,6 +45,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_ARTIFACT_KIND_TAR_GZ,
     DEVICE_ARTIFACT_KIND_UV_LOCK,
     DEVICE_ARTIFACT_KIND_ZIP,
+    DEVICE_ARTIFACT_PROGRAM_KINDS,
     DEVICE_CAPABILITIES,
     DEVICE_CAPABILITY_DESKTOP,
     DEVICE_CAPABILITY_NETWORK_APP,
@@ -73,6 +74,7 @@ from neutrino_hub.utils.constants import (
     UTILS_SOURCE_VERSION,
 )
 from neutrino_hub.utils.json_file import strip_comments
+from neutrino_hub.utils.source_fetch import UNCHECKED_PREFIX, is_unchecked
 from neutrino_hub.utils.release_sites import release_addresses
 
 MANIFESTS_DIR = UTILS_DATA_DIR / "manifests"
@@ -83,6 +85,15 @@ MANIFEST_PLATFORM_PATTERN = r"[a-z]+(-[a-z0-9]+){0,2}"
 MANIFEST_SHA256_PATTERN = r"sha256:[0-9a-f]{64}"
 MANIFEST_INTEGRITY_PATTERN = r"sha512-[A-Za-z0-9+/]+={0,2}"
 MANIFEST_GIT_TREE_PATTERN = r"git-tree:[0-9a-f]{40}"
+# The digest of a file whose publisher names none: ``none:`` and the SHA-256
+# of the file's address. It names the file and checks no byte of it.
+MANIFEST_UNCHECKED_PATTERN = re.escape(UNCHECKED_PREFIX) + r"[0-9a-f]{64}"
+# The digests a file artifact may name: a sha256 digest, a SHA-512 in npm's
+# integrity form, or a ``none:`` digest.
+MANIFEST_FILE_DIGEST_PATTERN = (
+    f"{MANIFEST_SHA256_PATTERN}|{MANIFEST_INTEGRITY_PATTERN}"
+    f"|{MANIFEST_UNCHECKED_PATTERN}"
+)
 # A build a lock names, and the place its name takes in the lock's file.
 MANIFEST_BUILD_PATTERN = r"[a-z][a-z0-9_]*"
 MANIFEST_BUILD_PLACEHOLDER = "{build}"
@@ -670,6 +681,23 @@ def entry_artifacts(manifest: dict, entry: "dict | None") -> list:
     if manifest.get("is_module") is False:
         return [dict(item) for item in entry.get("artifacts") or []]
     return [dict(item) for item in entry_params(entry).get("artifacts") or []]
+
+
+def is_digest_checked(manifest: dict, entry: "dict | None") -> bool:
+    """Whether every file of one platform entry is checked against its publisher's digest.
+
+    Args:
+        manifest: The module's manifest.
+        entry: Its entry for one platform.
+
+    Returns:
+        False when an artifact's digest is a ``none:`` one, its publisher
+        naming none; True otherwise, and for no entry.
+    """
+    return not any(
+        is_unchecked(str(artifact.get("digest", "") or ""))
+        for artifact in entry_artifacts(manifest, entry)
+    )
 
 
 def artifact_file(artifact: dict, version: str) -> str:
@@ -1365,7 +1393,7 @@ def _check_component_verify(
         installed.add(held)
         is_placed = artifact.get("kind") in DEVICE_ARTIFACT_FILE_KINDS
         if len(components) > 1 and is_placed and "directory" not in artifact:
-            if artifact.get("kind") != "binary":
+            if artifact.get("kind") not in DEVICE_ARTIFACT_PROGRAM_KINDS:
                 _refuse(
                     file_name,
                     f"{where} artifact {artifact.get('name')}",
@@ -1498,7 +1526,7 @@ def _check_artifacts(
             if kind in DEVICE_ARTIFACT_DIRECTORY_KINDS:
                 required = FILE_ARTIFACT_KEYS - {"member", "source_set"}
             allowed = FILE_ARTIFACT_KEYS - {"member"}
-            if kind == "binary":
+            if kind in DEVICE_ARTIFACT_PROGRAM_KINDS:
                 allowed = FILE_ARTIFACT_KEYS - {"directory", "member"}
             if kind == DEVICE_ARTIFACT_KIND_DMG:
                 required = required | {"member"}
@@ -1515,7 +1543,7 @@ def _check_artifacts(
                     file_name,
                     f"{named} member",
                     artifact["member"],
-                    pattern=r"[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*",
+                    pattern=r"[A-Za-z0-9 _.-]+(/[A-Za-z0-9 _.-]+)*",
                 )
                 if ".." in artifact["member"].split("/"):
                     _refuse(file_name, f"{named} member", "must stay inside the image")
@@ -1538,9 +1566,13 @@ def _check_artifacts(
             f"{named} digest",
             artifact["digest"],
             pattern=(
-                f"{MANIFEST_SHA256_PATTERN}|{MANIFEST_GIT_TREE_PATTERN}"
+                f"{MANIFEST_FILE_DIGEST_PATTERN}|{MANIFEST_GIT_TREE_PATTERN}"
                 if kind == DEVICE_ARTIFACT_KIND_TAR_GZ
-                else MANIFEST_SHA256_PATTERN
+                else (
+                    MANIFEST_SHA256_PATTERN
+                    if kind == DEVICE_ARTIFACT_KIND_IMAGE
+                    else MANIFEST_FILE_DIGEST_PATTERN
+                )
             ),
         )
         _check_texts(

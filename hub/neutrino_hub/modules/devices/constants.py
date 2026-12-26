@@ -63,12 +63,17 @@ DEVICE_ARTIFACT_FILE_KINDS = (
     "dmg",
     "nsis",
     "binary",
+    "appimage",
     "msi",
     "pkg",
+    "inno",
     "tar_zst",
     "raw_zst",
 )
-DEVICE_ARTIFACT_DIRECTORY_KINDS = ("msi", "pkg", "tar_zst", "raw_zst")
+DEVICE_ARTIFACT_DIRECTORY_KINDS = ("msi", "pkg", "inno", "tar_zst", "raw_zst")
+# The kinds kept as one program where the module's page puts it, with no
+# directory: a release binary and an AppImage.
+DEVICE_ARTIFACT_PROGRAM_KINDS = ("binary", "appimage")
 # The kind that names ``member``, the folder a macOS disk image holds the
 # program in.
 DEVICE_ARTIFACT_KIND_DMG = "dmg"
@@ -96,6 +101,8 @@ DEVICE_FEED_KEYS = {
     "vscode_update": ("platform",),
     "oci": ("repository", "tag"),
     "npm": ("package",),
+    "cursor_download": ("platform",),
+    "zcode_cdn": ("platform", "page"),
 }
 # The keys a feed may name beside them: ``min_release``, the lowest dotted
 # number the first feed lists, on every kind; an npm feed's
@@ -110,6 +117,8 @@ DEVICE_FEED_OPTIONAL_KEYS = {
     "vscode_update": (DEVICE_FEED_MIN_RELEASE_KEY, DEVICE_FEED_ARTIFACT_KEY),
     "oci": (DEVICE_FEED_MIN_RELEASE_KEY,),
     "npm": (DEVICE_FEED_MIN_RELEASE_KEY, DEVICE_FEED_PRERELEASE_KEY),
+    "cursor_download": (DEVICE_FEED_MIN_RELEASE_KEY,),
+    "zcode_cdn": (DEVICE_FEED_MIN_RELEASE_KEY,),
 }
 
 # The agent module cache: the files a module's installer fetches for managed
@@ -178,8 +187,9 @@ AGENT_PACKAGE_FETCH_LIMIT_BYTES = 256 * 1024 * 1024
 
 # What each artifact kind starts with, so a page served in a file's place is
 # never kept: a Windows Installer package, a macOS installer package, a gzip
-# stream, a zip, a release binary (ELF, a 64-bit Mach-O or PE), a zstd frame
-# and an NSIS installer, a PE program.
+# stream, a zip, a release binary (ELF, a 64-bit Mach-O or PE), a zstd frame,
+# an NSIS and an Inno Setup installer, each a PE program, and an AppImage, an
+# ELF program.
 AGENT_MODULE_PACKAGE_MAGIC = {
     "msi": (b"\xd0\xcf\x11\xe0",),
     "pkg": (b"xar!",),
@@ -189,7 +199,13 @@ AGENT_MODULE_PACKAGE_MAGIC = {
     "tar_zst": (b"\x28\xb5\x2f\xfd",),
     "raw_zst": (b"\x28\xb5\x2f\xfd",),
     "nsis": (b"MZ",),
+    "inno": (b"MZ",),
+    "appimage": (b"\x7fELF",),
 }
+# What a kind's head holds past its magic, by offset. An AppImage of type 2
+# marks its ELF header with ``AI`` and 2 at byte 8. A plain ELF header holds
+# padding there.
+AGENT_MODULE_PACKAGE_MARK = {"appimage": (8, b"AI\x02")}
 # What a kind's last bytes start with where its head names nothing: a macOS
 # disk image ends with its 512-byte trailer, which opens with ``koly``.
 AGENT_MODULE_PACKAGE_TAIL_MAGIC = {"dmg": b"koly"}
@@ -270,6 +286,8 @@ DEVICE_MODULE_NAMES = (
     "gemini_cli",
     "pi",
     "agy",
+    "grok_build_desktop",
+    "zcode",
     "siyuan",
 )
 # The directory under ``config/`` that holds one directory per device.
@@ -771,12 +789,14 @@ DEVICE_OPENCODE_MODULE = "opencode"
 # Grok Build, MiniMax Code and Qoder CLI, the command line programs npm
 # installs into each enabled account, hold what the programs above hold.
 DEVICE_GROK_BUILD_MODULE = "grok_build"
+DEVICE_GROK_BUILD_DESKTOP_MODULE = "grok_build_desktop"
 DEVICE_MINIMAX_CODE_MODULE = "minimax_code"
 DEVICE_QODER_CLI_MODULE = "qoder_cli"
 DEVICE_COPILOT_CLI_MODULE = "copilot_cli"
 DEVICE_GEMINI_CLI_MODULE = "gemini_cli"
 DEVICE_PI_MODULE = "pi"
 DEVICE_AGY_MODULE = "agy"
+DEVICE_ZCODE_MODULE = "zcode"
 # SiYuan, once per account. Each enabled account's record holds, beside the
 # account, the secret its tokens are signed with and the kernel's access
 # code, which the hub generates once and keeps sealed, and while the account

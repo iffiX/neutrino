@@ -1442,6 +1442,9 @@ export interface DeviceModuleView {
   components: ModuleComponentView[];
   /** Whether the module is no longer supported: the obsolete marks. */
   is_obsolete: boolean;
+  /** Whether every file of the machine's entry is checked against its
+   * publisher's digest; false shows the no digest chip. */
+  is_digest_checked: boolean;
   /** absent, installed, stopped or running; empty when the hub asks nothing. */
   want: string;
   state: string;

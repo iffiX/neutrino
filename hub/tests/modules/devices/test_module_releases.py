@@ -24,11 +24,20 @@ names no feeds, listing no version and making the next read due at once,
 and a failed read of the new feeds keeping the old list with its old feeds.
 A module's list written while another module's read still waits, that one
 keeping the list the file held.
+
+Against the publishers' own answers, saved in ``release_feeds/``: a
+``cursor_download`` feed listing the newest build of each of the Grok Build
+desktop app's lines, its version read from the Linux file of the line and
+its address from the platform's own link, with the digest that names the
+address and checks nothing; a line whose links disagree left out. A
+``zcode_cdn`` feed listing the versions ZCode's page links for the
+platform, each file of a version with the SHA-512 its ``latest.yml`` names.
 """
 
 import copy
 import hashlib
 import json
+import pathlib
 import threading
 import time
 
@@ -44,11 +53,15 @@ from neutrino_hub.modules.devices.module_releases import (
     ModuleReleaseReader,
     ModuleReleaseStore,
     bearer_token_address,
+    cursor_lines,
     is_persons_package,
     oci_index_digest,
+    parse_cursor_address,
+    parse_electron_latest,
+    parse_zcode_page,
     persons_versions,
 )
-from neutrino_hub.utils.source_fetch import SourceFetcher
+from neutrino_hub.utils.source_fetch import SourceFetcher, unchecked_digest
 
 REPOSITORY = "acme/app"
 FEED = {
@@ -1039,3 +1052,304 @@ def test_the_modules_with_a_feed_are_those_with_an_entry_not_locked():
 
     assert {"gitea", "cloudcli", "ayakaleaf", "dsh"} <= named
     assert not {"samba", "terminal", "hermes_webui"} & named
+
+
+# The publishers' own answers, read on 2026-12-26.
+FEEDS_DIR = pathlib.Path(__file__).parent / "release_feeds"
+GROK_SOURCE = "https://api2.cursor.sh"
+GROK_LINUX_364 = (
+    "https://downloads.cursor.com/production/5bc9968f8fd296fb222e9752a5194c9ae05aa76c"
+    "/linux/x64/Cursor-3.36.4-x86_64.AppImage"
+)
+GROK_MAC_3519 = (
+    "https://downloads.cursor.com/production/ce2cef4f36f84f4b6763c85bedfaa51fca51ce9c"
+    "/darwin/arm64/GrokBuild-darwin-arm64.dmg"
+)
+GROK_WINDOWS_3519 = (
+    "https://downloads.cursor.com/production/ce2cef4f36f84f4b6763c85bedfaa51fca51ce9c"
+    "/win32/x64/system-setup/GrokBuildSetup-x64-3.35.19.exe"  # scan: allow
+)
+ZCODE_SOURCE = "https://cdn-zcode.z.ai/zcode/electron/releases"
+ZCODE_PAGE = "https://zcode.z.ai/cn"
+
+
+def grok_lines() -> dict:
+    """Each line's download link, by its path, to the address it led to."""
+    held = json.loads((FEEDS_DIR / "grok_build_lines.json").read_text())
+    return {item["link"]: item["address"] for item in held}
+
+
+class FakeAddresses:
+    """The fetcher's redirect call, answered from a table of paths."""
+
+    def __init__(self, targets: dict):
+        self.targets = dict(targets)
+        self.asked: list = []
+
+    def final_address(self, *, file, source):
+        self.asked.append(source)
+        path = source.removeprefix(GROK_SOURCE)
+        if path not in self.targets:
+            raise DownloadFailedError(file, [{"source": source, "reason": "http_404"}])
+        return self.targets[path]
+
+
+def grok_manifest(platform_key: str, platform: str, file: str) -> dict:
+    return {
+        "name": "grok_build_desktop",
+        "platforms": {
+            platform_key: {
+                "runner": "grok_build_desktop",
+                "install": {
+                    "method": "hub",
+                    "params": {
+                        "version": "3.36.4",
+                        "releases": [
+                            {
+                                "kind": "cursor_download",
+                                "sources": [GROK_SOURCE],
+                                "platform": platform,
+                            }
+                        ],
+                        "artifacts": [
+                            {
+                                "name": "app",
+                                "kind": "dmg",
+                                "member": "Grok Build.app",
+                                "file": file,
+                                "digest": unchecked_digest("https://tested.example"),
+                                "sources": ["https://tested.example/{file}"],
+                            }
+                        ],
+                    },
+                },
+            }
+        },
+    }
+
+
+def test_a_grok_build_address_names_its_commit_and_the_version_its_file_names():
+    assert parse_cursor_address(GROK_LINUX_364) == (
+        "5bc9968f8fd296fb222e9752a5194c9ae05aa76c",  # scan: allow
+        "3.36.4",
+    )
+    assert parse_cursor_address(GROK_WINDOWS_3519)[1] == "3.35.19"
+    assert parse_cursor_address(GROK_MAC_3519) == (
+        "ce2cef4f36f84f4b6763c85bedfaa51fca51ce9c",  # scan: allow
+        "",
+    )
+    with pytest.raises(ValueError):
+        parse_cursor_address("https://cursor.com/download")
+
+
+def test_the_grok_build_lines_run_down_within_the_newest_major_version():
+    assert cursor_lines("3.36.4", 10) == [f"3.{minor}" for minor in range(36, 26, -1)]
+    assert cursor_lines("2.1.7", 10) == ["2.1", "2.0"]
+    with pytest.raises(ValueError):
+        cursor_lines("3", 10)
+
+
+def test_a_grok_build_feed_lists_each_line_s_build_by_its_address_and_no_digest(
+    tmp_path, monkeypatch
+):
+    """A macOS file names no version: the line's Linux file names it, and
+    the line is listed only where both links name one commit."""
+    monkeypatch.setattr(
+        module_releases,
+        "load_module_manifests",
+        lambda: {
+            "grok_build_desktop": grok_manifest(
+                "darwin-arm64", "darwin-arm64", "GrokBuild-darwin-arm64.dmg"
+            )
+        },
+    )
+    targets = grok_lines()
+    # A line whose macOS link leads to another commit than its Linux link.
+    targets["/updates/download/golden/darwin-arm64/cursor/3.34"] = GROK_MAC_3519
+    store = ModuleReleaseStore(path=tmp_path / "module_releases.json")
+
+    ModuleReleaseReader(fetcher=FakeAddresses(targets), store=store).read()
+    listed = {
+        item["version"]: item["artifacts"]["app"]
+        for item in store.listed(
+            "grok_build_desktop", {"os": "darwin", "arch": "arm64"}
+        )
+    }
+
+    assert list(listed) == [
+        "3.36.4",
+        "3.35.19",
+        "3.33.38",
+        "3.32.25",
+        "3.31.15",
+        "3.30.14",
+        "3.29.15",
+        "3.28.7",
+        "3.27.22",
+    ]
+    assert listed["3.35.19"] == {
+        "digest": unchecked_digest(GROK_MAC_3519),
+        "sources": [GROK_MAC_3519],
+    }
+    recipe = store.recipe(
+        "grok_build_desktop", {"os": "darwin", "arch": "arm64"}, "3.35.19"
+    )
+    assert recipe["params"]["artifacts"][0]["digest"] == unchecked_digest(GROK_MAC_3519)
+
+
+def test_a_grok_build_feed_reads_each_link_once_in_one_read(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        module_releases,
+        "load_module_manifests",
+        lambda: {
+            "grok_build_desktop": grok_manifest(
+                "linux-amd64", "linux-x64", "Cursor-{version}-x86_64.AppImage"
+            )
+        },
+    )
+    fetcher = FakeAddresses(grok_lines())
+    store = ModuleReleaseStore(path=tmp_path / "module_releases.json")
+
+    ModuleReleaseReader(fetcher=fetcher, store=store).read()
+
+    assert len(fetcher.asked) == len(set(fetcher.asked)) == 11
+    assert store.listed("grok_build_desktop", {"os": "linux", "arch": "amd64"})[0][
+        "artifacts"
+    ]["app"]["sources"] == [GROK_LINUX_364]
+
+
+def test_a_grok_build_feed_whose_newest_link_fails_reads_nothing(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        module_releases,
+        "load_module_manifests",
+        lambda: {
+            "grok_build_desktop": grok_manifest(
+                "linux-amd64", "linux-x64", "Cursor-{version}-x86_64.AppImage"
+            )
+        },
+    )
+    store = ModuleReleaseStore(path=tmp_path / "module_releases.json")
+
+    ModuleReleaseReader(fetcher=FakeAddresses({}), store=store).read()
+
+    assert store.read_at() == ""
+
+
+def test_zcode_s_page_lists_every_version_it_links_for_the_platform():
+    body = (FEEDS_DIR / "zcode_page.html").read_bytes()
+
+    assert parse_zcode_page(body, [ZCODE_SOURCE], "linux-x64") == [
+        "4.2.1",
+        "4.2.0",
+        "4.1.2",
+    ]
+    assert parse_zcode_page(body, [ZCODE_SOURCE + "/"], "windows-x64")[0] == "4.2.1"
+    with pytest.raises(ValueError):
+        parse_zcode_page(body, [ZCODE_SOURCE], "freebsd-x64")
+    with pytest.raises(ValueError):
+        parse_zcode_page(body, ["https://other.example"], "linux-x64")
+
+
+def test_a_latest_yml_names_its_version_and_each_file_s_sha512():
+    version, files = parse_electron_latest(
+        (FEEDS_DIR / "zcode_4.2.1_linux-x64_latest.yml").read_bytes()
+    )
+    _, mac = parse_electron_latest(
+        (FEEDS_DIR / "zcode_4.2.1_macos-arm64_latest.yml").read_bytes()
+    )
+
+    assert version == "4.2.1"
+    assert list(files) == [
+        "ZCode-4.2.1-linux-x64.AppImage",
+        "ZCode-4.2.1-linux-x64.deb",
+        "ZCode-4.2.1-linux-x64.rpm",
+        "ZCode-4.2.1-linux-x64.pkg.tar.zst",
+    ]
+    assert files["ZCode-4.2.1-linux-x64.AppImage"] == (
+        "sha512-R1j5h9mI0sftGyHjVgGjg8nBczY3DeQIMlqbCHRW9jq00yg3CQp2RDhDxomhhH66i47"  # scan: allow
+        "+M6TpPn9TkBlSOo417w=="
+    )
+    assert list(mac) == ["ZCode-4.2.1-mac-arm64.zip", "ZCode-4.2.1-mac-arm64.dmg"]
+    with pytest.raises(ValueError):
+        parse_electron_latest(b"version: 4.2.1\nfiles:\n  - url: a.exe\n")
+    with pytest.raises(ValueError):
+        parse_electron_latest(b"<html>an error page</html>")
+
+
+class FakeBodies:
+    """The fetcher's document call, answered with the bytes of a table of addresses."""
+
+    def __init__(self, bodies: dict):
+        self.bodies = dict(bodies)
+        self.asked: list = []
+
+    def fetch_document(self, *, file, sources, parse, headers=None, limit=0):
+        for url in sources:
+            self.asked.append(url)
+            if url in self.bodies:
+                return parse(self.bodies[url]), url
+        raise DownloadFailedError(file, [])
+
+
+def zcode_manifest() -> dict:
+    return {
+        "name": "zcode",
+        "platforms": {
+            "linux-amd64": {
+                "runner": "zcode",
+                "install": {
+                    "method": "hub",
+                    "params": {
+                        "version": "4.2.1",
+                        "releases": [
+                            {
+                                "kind": "zcode_cdn",
+                                "sources": [ZCODE_SOURCE],
+                                "platform": "linux-x64",
+                                "page": ZCODE_PAGE,
+                            }
+                        ],
+                        "artifacts": [
+                            {
+                                "name": "app",
+                                "kind": "appimage",
+                                "file": "ZCode-{version}-linux-x64.AppImage",
+                                "digest": "sha512-tested",
+                                "sources": [
+                                    ZCODE_SOURCE + "/{version}/linux-x64/{file}"
+                                ],
+                            }
+                        ],
+                    },
+                },
+            }
+        },
+    }
+
+
+def test_a_zcode_feed_gives_each_version_the_sha512_of_its_file(tmp_path, monkeypatch):
+    """4.2.0's ``latest.yml`` is not served and 4.1.2's names another
+    version: both are left out."""
+    monkeypatch.setattr(
+        module_releases, "load_module_manifests", lambda: {"zcode": zcode_manifest()}
+    )
+    latest = (FEEDS_DIR / "zcode_4.2.1_linux-x64_latest.yml").read_bytes()
+    fetcher = FakeBodies(
+        {
+            ZCODE_PAGE: (FEEDS_DIR / "zcode_page.html").read_bytes(),
+            ZCODE_SOURCE + "/4.2.1/linux-x64/latest.yml": latest,
+            ZCODE_SOURCE + "/4.1.2/linux-x64/latest.yml": latest,
+        }
+    )
+    store = ModuleReleaseStore(path=tmp_path / "module_releases.json")
+
+    ModuleReleaseReader(fetcher=fetcher, store=store).read()
+    listed = store.listed("zcode", {"os": "linux", "arch": "amd64"})
+
+    assert [item["version"] for item in listed] == ["4.2.1"]
+    _, files = parse_electron_latest(latest)
+    digest = files["ZCode-4.2.1-linux-x64.AppImage"]
+    assert listed[0]["artifacts"] == {"app": {"digest": digest}}
+    assert store.artifact_sources(
+        "zcode", {"os": "linux", "arch": "amd64"}, "app", digest
+    ) == [ZCODE_SOURCE + "/4.2.1/linux-x64/ZCode-4.2.1-linux-x64.AppImage"]

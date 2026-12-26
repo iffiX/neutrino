@@ -97,10 +97,6 @@ PODMAN_MACHINE_KEY_PATH = (
 PODMAN_MACHINE_READ_HOST = "127.0.0.1"
 PODMAN_MACHINE_SOCKET_PATH = "/run/podman/podman.sock"
 
-# The mark in the module's directory that the module installed Podman's
-# package, msi or pkg on a computer with no Podman. A Podman with no mark is
-# the person's.
-PODMAN_PACKAGE_MARK = "package_mark"
 # The record in the module's directory of what a person's Podman units were
 # before the module first changed them, on Linux.
 PODMAN_FOUND_UNITS = "found_units"

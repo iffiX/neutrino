@@ -40,10 +40,11 @@ import time
 
 from neutrino_agent.constants import (
     AGENT_ARTIFACT_KEPT_SUFFIXES,
-    AGENT_ARTIFACT_KIND_BINARY,
+    AGENT_ARTIFACT_KIND_INNO,
     AGENT_ARTIFACT_KIND_UV_LOCK,
     AGENT_ARTIFACT_KIND_MSI,
     AGENT_ARTIFACT_KIND_PKG,
+    AGENT_ARTIFACT_PROGRAM_KINDS,
     AGENT_CONFIGURED_DIR,
     AGENT_CONTAINER_RUNNER,
     AGENT_CONTAINERS_MODULE,
@@ -104,6 +105,9 @@ from neutrino_agent.modules.codex.hooks import CodexHooks
 from neutrino_agent.modules.copilot_cli.hooks import CopilotCliHooks
 from neutrino_agent.modules.gitea.runner import GiteaModuleRunner
 from neutrino_agent.modules.grok_build.hooks import GrokBuildHooks
+from neutrino_agent.modules.grok_build_desktop.runner import (
+    GrokBuildDesktopModuleRunner,
+)
 from neutrino_agent.modules.hermes_webui.constants import HERMES_WEBUI_NAME
 from neutrino_agent.modules.gemini_cli.hooks import GeminiCliHooks
 from neutrino_agent.modules.hermes_webui.hooks import HermesWebuiHooks
@@ -165,6 +169,7 @@ from neutrino_agent.modules.ssh_server.hooks import SshServerHooks
 from neutrino_agent.modules.terminal.runner import TerminalModuleRunner
 from neutrino_agent.modules.vs_codium.hooks import VsCodiumHooks
 from neutrino_agent.modules.vscode.hooks import VscodeHooks
+from neutrino_agent.modules.zcode.runner import ZcodeModuleRunner
 from neutrino_agent.platforms.detect import platform_tuple
 
 # How often to re-check inputs that have not changed. Every heartbeat wakes
@@ -245,9 +250,13 @@ CONTAINER_MODULE_HOOKS[ASTRBOT_NAME] = AstrbotHooks
 FAILURE_STATES = (AGENT_MODULE_STATE_INSTALL_FAILED, AGENT_MODULE_STATE_FAILED)
 # The suffix of the file one module's failure is kept in.
 FAILURE_SUFFIX = ".json"
-# The artifacts the system's own installer puts on the machine: another
-# version replaces them by an uninstall and an install.
-SYSTEM_INSTALLED_KINDS = (AGENT_ARTIFACT_KIND_MSI, AGENT_ARTIFACT_KIND_PKG)
+# The artifacts the system's own installer, or the package's own, puts on
+# the machine: another version replaces them by an uninstall and an install.
+SYSTEM_INSTALLED_KINDS = (
+    AGENT_ARTIFACT_KIND_MSI,
+    AGENT_ARTIFACT_KIND_PKG,
+    AGENT_ARTIFACT_KIND_INNO,
+)
 
 
 class ReconcileWorker:
@@ -429,6 +438,8 @@ class ModuleEngine(ReconcileWorker):
                 GeminiCliModuleRunner,
                 PiModuleRunner,
                 AgyModuleRunner,
+                GrokBuildDesktopModuleRunner,
+                ZcodeModuleRunner,
                 SiyuanModuleRunner,
             ]
         else:
@@ -457,6 +468,8 @@ class ModuleEngine(ReconcileWorker):
                 kinds.append(GeminiCliModuleRunner)
                 kinds.append(PiModuleRunner)
                 kinds.append(AgyModuleRunner)
+                kinds.append(GrokBuildDesktopModuleRunner)
+                kinds.append(ZcodeModuleRunner)
                 kinds.append(SiyuanModuleRunner)
                 if platform.os_name in ("windows", "darwin"):
                     kinds.append(PodmanMachineModuleRunner)
@@ -1474,7 +1487,7 @@ class ModuleEngine(ReconcileWorker):
                         join=joiner(self._platform.os_name),
                         binary_target=(
                             runner.binary_path(recipe, artifact)
-                            if kind == AGENT_ARTIFACT_KIND_BINARY
+                            if kind in AGENT_ARTIFACT_PROGRAM_KINDS
                             else ""
                         ),
                     )
@@ -2220,7 +2233,7 @@ def _switch_failed(version: str, detail: str) -> dict:
 
 
 def _installer_locks(artifacts) -> tuple:
-    """``package_manager`` when an artifact is an msi or a pkg, else no lock."""
+    """``package_manager`` when an artifact is an msi, a pkg or an Inno Setup installer, else no lock."""
     kinds = {str(artifact.get("kind", "") or "") for artifact in artifacts}
     return PACKAGE_MANAGER_LOCKS if kinds & set(SYSTEM_INSTALLED_KINDS) else ()
 

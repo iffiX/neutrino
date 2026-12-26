@@ -9,7 +9,8 @@ left; removing a sealed tree takes all of it; and an archive placed beside
 what a directory holds replaces its namesakes and leaves the rest. A disk
 image, against faked ``hdiutil`` and ``ditto`` on ``PATH``, is attached
 read-only at a mount point of its own, its one folder copied out and sealed,
-and detached also when the folder is missing; an installer's 7z archive
+an app bundle copied whole under its own name, and detached also when the
+folder is missing; an installer's 7z archive
 lands whole under the artifact's directory.
 """
 
@@ -27,6 +28,7 @@ import pytest
 from neutrino_agent.modules.shared import unpacked_tree
 from neutrino_agent.modules.shared.unpacked_tree import (
     extract_archive,
+    is_bundle_member,
     remove_tree,
     replace_when_free,
     seal_tree,
@@ -364,6 +366,28 @@ def test_a_disk_image_is_attached_read_only_and_its_folder_copied_out(
     )
     assert lines[2] == f"hdiutil detach {mount}"
     assert not os.path.exists(mount)
+
+
+def test_an_app_bundle_is_copied_whole_under_its_own_name(tmp_path, monkeypatch):
+    """Grok Build's disk image: macOS opens ``Grok Build.app`` by its name,
+    so the copy keeps it, its space too."""
+    _fake_image_tools(tmp_path, monkeypatch)
+    bundle = tmp_path / "image" / "Grok Build.app" / "Contents"
+    bundle.mkdir(parents=True)
+    (bundle / "Info.plist").write_text("plist")
+    dmg = tmp_path / "grok.dmg"
+    dmg.write_bytes(b"image")
+    target = tmp_path / "state" / "grok_build_desktop" / "app"
+
+    unpack_into(str(dmg), "dmg", str(target), member="Grok Build.app")
+
+    assert os.listdir(target) == ["Grok Build.app"]
+    assert (target / "Grok Build.app" / "Contents" / "Info.plist").read_text() == (
+        "plist"
+    )
+    assert is_bundle_member("Grok Build.app")
+    assert is_bundle_member("Apps/ZCode.app")
+    assert not is_bundle_member("SiYuan.app/Contents/Resources")
 
 
 def test_an_image_without_the_folder_is_refused_and_detached(tmp_path, monkeypatch):
