@@ -183,7 +183,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--maintainer",
-        default="iffiX <muhanli2022@u.northwestern.edu>",
+        default="iffiX <muhanli2022@u.northwestern.edu>",  # scan: allow
         help="the Maintainer field",
     )
     arguments = parser.parse_args()

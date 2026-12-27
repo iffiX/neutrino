@@ -20,9 +20,8 @@ def test_an_unprivileged_apply_is_refused_with_the_command(monkeypatch, capsys):
     assert "sudo nhub apply" in output
 
 
-def test_scan_secrets_is_never_gated(monkeypatch):
-    monkeypatch.setattr(os, "geteuid", lambda: 1000)
-    assert "scan-secrets" in entry.COMMANDS
+def test_scan_secrets_is_no_command():
+    assert "scan-secrets" not in entry.COMMANDS
 
 
 def test_run_is_never_gated(monkeypatch, capsys):

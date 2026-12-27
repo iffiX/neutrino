@@ -343,7 +343,7 @@ account the hub signs in to on the service's own login page has **退出登录**
 
 | Rule | Reason |
 | --- | --- |
-| Every kept key and token is shown alike, whichever page or service holds it. | iffi 2026-12-22: one shape is learned once, and a field standing empty beside a separate forget button in the panel's header read as nothing saved. |
+| Every kept key and token is shown alike, whichever page or service holds it. | One shape is learned once, and a field standing empty beside a separate forget button in the panel's header read as nothing saved. |
 
 A copy button goes through `copyText`, which falls back to a selection when
 the panel is served over plain HTTP, where the clipboard API is absent. It
@@ -676,7 +676,7 @@ dialog's foot holds **Close** alone.
 
 | Rule | Reason |
 | --- | --- |
-| The page lists the ways in the person added, not every way the hub offers. | iffi 2026-12-22: with eleven ways in, a page of every card is a catalog, not the person's setup. |
+| The page lists the ways in the person added, not every way the hub offers. | With eleven ways in, a page of every card is a catalog, not the person's setup. |
 | A card in the catalog acts at once, outside the engine panel's draft. | Adding a way in changes nothing on the machine; it is the module catalog's tab, which acts at once the same way. |
 
 An engine section's peer table shows each peer's latency in the same
@@ -1542,7 +1542,7 @@ being locked. It holds no link to the page: a client opens it from its
 | --- | --- |
 | **Runs on** (`ui.comfyui.torch_build`) | the panel's picker over the view's `torch_builds`, in their order, each worded `ui.comfyui.torch_build_<build>`, the view's `torch_build` chosen. The row is not drawn on macOS |
 | **Idle unload time** (`ui.comfyui.idle_unload`) | the panel's picker over `ui.comfyui.idle_unload_5m`, `_30m`, `_1h`, `_4h` and `_never`, the view's `idle_unload` chosen |
-| **Models folder** (`ui.comfyui.models_dir`) | the view's `models_dir` as read-only text, which the apply bar does not count (iffi, 2026-11-26) |
+| **Models folder** (`ui.comfyui.models_dir`) | the view's `models_dir` as read-only text, which the apply bar does not count |
 
 The bar's label is `ui.comfyui.settings_apply` and its hint
 `ui.comfyui.settings_apply_hint`, or `ui.modules.stopped_hint` while the

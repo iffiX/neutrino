@@ -38,7 +38,7 @@ class PortForwardsTest {
 
     private val web = entry("gitea_d1_web", "web", payload("url" to "http://10.0.0.5:3000/explore?tab=1"), 27311)
     private val ssh = entry("gitea_d1_ssh", "port", payload("host" to "10.0.0.5", "port" to 22), 30418)
-    private val sshKey = entry("ssh_server_d1_iffi", "ssh", payload("port" to 2201), 24555, appId = "ssh_server_d1")
+    private val sshKey = entry("ssh_server_d1_iris", "ssh", payload("port" to 2201), 24555, appId = "ssh_server_d1")
     private val app = ChannelApp("gitea_d1", "Gitea", "module", "d1", "lab", "gitea.lab.localhost")
     private val hub = HubView(
         binding = HubBinding(id = "b1", hubId = "hub-1", gatewayUrl = "tcp://192.168.100.1:8443", token = "t"),

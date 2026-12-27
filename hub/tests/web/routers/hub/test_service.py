@@ -246,13 +246,13 @@ def test_the_ssh_server_and_its_ssh_entries_are_not_on_the_page(api):
     )
     runtime.published_services.held_entries.append(
         {
-            "id": "ssh_server_d1_iffi",
+            "id": "ssh_server_d1_iris",
             "type": "ssh",
-            "title": "SSH (iffi)",
+            "title": "SSH (iris)",
             "payload": {
                 "host": "192.168.100.7",
                 "port": 22000,
-                "account": "iffi",
+                "account": "iris",
                 "host_key_fingerprint": "SHA256:abc",
             },
             "is_healthy": True,
@@ -263,7 +263,7 @@ def test_the_ssh_server_and_its_ssh_entries_are_not_on_the_page(api):
             "detail_code": None,
             "device_id": DEVICE,
             "app_id": "ssh_server_d1",
-            "name": "iffi",
+            "name": "iris",
             "local_port": 26001,
         }
     )
@@ -360,7 +360,7 @@ def test_the_terminals_are_the_machines_sessions_oldest_first(api, monkeypatch):
                 "sessions": [
                     {
                         "session_id": "s2",
-                        "account": "iffi",
+                        "account": "iris",
                         "started_at": 20,
                         "title": "htop",
                         "owner": f"client:{alice}",
@@ -382,7 +382,7 @@ def test_the_terminals_are_the_machines_sessions_oldest_first(api, monkeypatch):
         "device_id": lepton.id,
         "device_name": "lepton",
         "session_id": "s2",
-        "account": "iffi",
+        "account": "iris",
         "title": "htop",
         "started_at": 20,
         "owner_name": "alice",
@@ -398,7 +398,7 @@ def test_an_open_starts_the_entry_s_forward_and_answers_its_port_and_token(
 ):
     client, runtime = api
     opened = AppOpen(
-        entry_id="code_server_d1_iffi_web",
+        entry_id="code_server_d1_iris_web",
         scheme="http",
         device_id=DEVICE,
         host="",
@@ -411,14 +411,14 @@ def test_an_open_starts_the_entry_s_forward_and_answers_its_port_and_token(
     )
 
     answer = client.post(
-        "/api/hub/service/entry/open", json={"entry_id": "code_server_d1_iffi_web"}
+        "/api/hub/service/entry/open", json={"entry_id": "code_server_d1_iris_web"}
     )
 
     assert answer.status_code == 200
     assert answer.json() == {"port": 19000, "token": "tkn-1"}
     assert runtime.app_forwards.opened == [
         AppForwardTarget(
-            entry_id="code_server_d1_iffi_web",
+            entry_id="code_server_d1_iris_web",
             scheme="http",
             device_id=DEVICE,
             host="",

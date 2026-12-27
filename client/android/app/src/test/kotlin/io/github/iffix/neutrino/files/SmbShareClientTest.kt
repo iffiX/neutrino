@@ -22,7 +22,7 @@ class SmbShareClientTest {
         bindingId = "b1",
         entryId = "f1",
     )
-    private val login = { ShareLogin("iffi", "secret") }
+    private val login = { ShareLogin("iris", "secret") }
 
     private fun refusingHub() = FakeTransport().apply {
         serve = { _, end -> FakeTransport.refuse(end, "permission_denied", buildJsonObject { put("kind", "file") }) }
@@ -58,7 +58,7 @@ class SmbShareClientTest {
         refusalOf {
             client.list(root, {
                 reads += 1
-                ShareLogin("smb_iffi", "generated")
+                ShareLogin("smb_iris", "generated")
             }, ShareDocumentId(root.key, ""))
         }
         assertEquals(1, reads)

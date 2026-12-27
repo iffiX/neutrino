@@ -307,4 +307,4 @@ API 金鑰或者訂閱帳號在中樞上新增一次，每台電腦上的 AI 工
 
 ## 授權條款
 
-微子使用 [MIT](../LICENSE) 與 [AGPL-3.0](../client/android/LICENSE) 授權條款發布，其中 Android 和 iOS 應用程式使用 AGPL-3.0。作者 Muhan Li / iffiX。
+微子使用 [MIT](../LICENSE) 與 [AGPL-3.0](../client/android/LICENSE) 授權條款發布，其中 Android 和 iOS 應用程式使用 AGPL-3.0。作者 Muhan Li / iffiX。 <!-- scan: allow -->

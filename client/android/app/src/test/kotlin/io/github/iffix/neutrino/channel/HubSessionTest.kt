@@ -278,7 +278,7 @@ class HubSessionTest {
         assertEquals(listOf("gitea_d1"), view.apps.map { it.id })
         assertEquals(27311, view.services.single().localPort)
         assertEquals("gitea_d1", view.services.single().appId)
-        assertEquals(listOf("iffi", "lab"), view.terminals.single().accounts)
+        assertEquals(listOf("iris", "lab"), view.terminals.single().accounts)
         assertEquals("lan", view.reachedThrough)
         assertEquals(listOf(lanUrl), store.get("b1")?.gatewayUrls)
         val report = fake.nextFrame("report")?.second ?: error("no report")
@@ -823,7 +823,7 @@ class HubSessionTest {
                           "local_port":27311}],
              "apps":[{"id":"gitea_d1","title":"Gitea","source":"module","device_id":"d1","device_name":"lab",
                       "local_name":"gitea.lab.localhost"}],
-             "terminals":[{"device_id":"d1","name":"lab","is_online":true,"accounts":["iffi","lab"],"sessions":[]}]}
+             "terminals":[{"device_id":"d1","name":"lab","is_online":true,"accounts":["iris","lab"],"sessions":[]}]}
             """.trimIndent(),
         ).jsonObject
     }

@@ -64,7 +64,7 @@ final class AppForwardsTests: XCTestCase {
         [
             entry("gitea_d1_web", "web", ["url": .string("http://10.0.0.5:3000/explore?tab=1")], port: 27311),
             entry("gitea_d1_ssh", "port", ["port": .int(22)], port: 30418),
-            entry("ssh_server_d1_iffi", "ssh", ["port": .int(2201)], port: 24555),
+            entry("ssh_server_d1_iris", "ssh", ["port": .int(2201)], port: 24555),
         ]
     }
 
@@ -72,7 +72,7 @@ final class AppForwardsTests: XCTestCase {
         let server = ChannelApp(
             id: "ssh_server_d1", title: "SSH", source: "module", deviceId: "d1", deviceName: "lab",
             localName: "ssh.lab.localhost")
-        let shell = entry("ssh_server_d1_iffi", "ssh", ["port": .int(2201)], port: 24555, appId: "ssh_server_d1")
+        let shell = entry("ssh_server_d1_iris", "ssh", ["port": .int(2201)], port: 24555, appId: "ssh_server_d1")
         var shells = hub([shell])
         shells.apps = [server]
         XCTAssertTrue(AppForwards.entries(of: shells, app: server).isEmpty)

@@ -96,15 +96,17 @@ Both must pass on everything the commit will contain:
 
 ```
 .venv/bin/black --check .
-nhub scan-secrets
+python3 packaging/ci/scan_secrets.py
 ```
 
 For frontend changes, `prettier --check` and `eslint --max-warnings 0` as well,
 and the test suites for whatever was touched.
 
 The secret scan is not optional and its findings are not advisory. It reports
-credentials, public addresses, real hardware MACs and high-entropy strings.
-None of these can be taken back once pushed. Every finding is either a real
+credentials, public addresses, real hardware MACs, high-entropy strings and
+the owner's names. None of these can be taken back once pushed. An owner's
+name stands only in a copyright line, an author line marked `scan: allow`,
+and the repository's address; an example names the account `iris` or `lab`. Every finding is either a real
 leak, which is removed, or safe, which earns a `scan: allow` on its line saying
 somebody looked. Never silence it by narrowing a rule.
 
@@ -125,7 +127,7 @@ to answer?
 
 Straight to `main` when everything that judges the change runs on this
 machine. Documentation, a single-file fix, anything `black`, `pytest` and
-`nhub scan-secrets` settle on their own.
+`packaging/ci/scan_secrets.py` settle on their own.
 
 A branch when only CI can say whether it works: a workflow change, a package
 built for a platform this machine is not, anything whose first real test is a

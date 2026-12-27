@@ -307,4 +307,4 @@ Neutrinoハブは、自分のマシンに手軽にアクセスでき、そのア
 
 ## ライセンス
 
-Neutrinoは[MIT](../LICENSE)と[AGPL-3.0](../client/android/LICENSE)のライセンスで配布されています。AndroidとiOSのアプリはAGPL-3.0です。作者はMuhan Li / iffiXです。
+Neutrinoは[MIT](../LICENSE)と[AGPL-3.0](../client/android/LICENSE)のライセンスで配布されています。AndroidとiOSのアプリはAGPL-3.0です。作者はMuhan Li / iffiXです。 <!-- scan: allow -->

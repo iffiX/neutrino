@@ -71,7 +71,6 @@ for the panel's configured address and the setup token, run: sudo nhub open --pr
 | `nhub reset <目标>` | 把一部分恢复到刚安装时的状态，目标见下面                                                   | `--yes`、`--stdin`                                                 |
 | `nhub update`       | 安装最新发行版本，新版本没有应答时恢复旧版本                                               | `--yes`、`--package <文件>`：安装这个文件                          |
 | `nhub vault rekey`  | 更换保险库口令，旧备份仍然使用旧口令                                                       | `--stdin`                                                          |
-| `nhub scan-secrets` | 供开发者使用，提交代码前检查是否带有密钥                                                   | `--staged`、`--history`、`--no-entropy`、`--no-vendor`、`--quiet`  |
 
 全局参数有两个：`--version` 和 `--dev`。
 
@@ -130,7 +129,7 @@ Nothing was reset.
 
 ## 权限、确认和返回值
 
-除了 `nhub status`、`nhub run`、`nhub scan-secrets`，其他命令都需要管理员权限。`nhub open` 是例外：面板正在运行时不需要管理员权限，`nhub open --print` 也一样。
+除了 `nhub status` 和 `nhub run`，其他命令都需要管理员权限。`nhub open` 是例外：面板正在运行时不需要管理员权限，`nhub open --print` 也一样。
 
 `nhub start`、`nhub stop`、`nhub reset <目标>`、`nhub update` 先显示 `[y/N]`，你回答 `y` 后才执行，加 `--yes` 就不显示。没有终端又没有加 `--yes` 时，命令不执行任何操作，所以写入脚本时要加 `--yes`。
 

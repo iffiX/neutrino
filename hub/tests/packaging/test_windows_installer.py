@@ -41,7 +41,7 @@ def document():
         "icon": "C:\\build\\neutrino_hub.ico",
     }
     source = build_hub_windows.wix_source(
-        staged, "9.9.9", "iffiX <someone@example.com>"
+        staged, "9.9.9", "Someone <someone@example.com>"
     )
     return source, xml.etree.ElementTree.fromstring(source)
 

@@ -89,7 +89,7 @@ a site are not budgets.
 | Chinese clause | 20 characters; 30 to 39 only when unambiguous; 40 never; a comma-chained sentence 100 characters | 阮一峰 句子 |
 | Paragraph | four sentences in English; seven lines, best four, in Chinese | Microsoft, 阮一峰 段落 |
 | Steps in one procedure | nine; split at a heading beyond that | yikeke 列表, Microsoft |
-| Step result sentence | whenever the pressed control does not itself show the reader it worked; every procedure ends in a visible result | iffi, 2026-11-01 |
+| Step result sentence | whenever the pressed control does not itself show the reader it worked; every procedure ends in a visible result | this repository's rule |
 | Alerts | one per section, three per page, four lines each, never consecutive | GitHub, GitLab, yikeke |
 | Links | two per section, each in its own sentence | GitHub |
 | Heading depth | H2 to H4 | GitLab, 阮一峰 标题 |

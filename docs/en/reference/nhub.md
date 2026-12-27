@@ -71,7 +71,6 @@ The order matches `nhub -h`:
 | `nhub reset <target>` | Returns one part to its state right after install. The targets are in the next section                               | `--yes`, `--stdin`                                                                    |
 | `nhub update`         | Installs the latest release, and restores the old version when the new one does not respond                          | `--yes`, `--package <file>`: install this file                                        |
 | `nhub vault rekey`    | Changes the vault passphrase. Old backups still use the old passphrase                                               | `--stdin`                                                                             |
-| `nhub scan-secrets`   | For developers: checks for keys before a commit                                                                      | `--staged`, `--history`, `--no-entropy`, `--no-vendor`, `--quiet`                     |
 
 The global options are `--version` and `--dev`:
 
@@ -130,7 +129,7 @@ After `nhub reset all`, every agent and client must join again with a new link, 
 
 ## Rights, confirmation and exit codes
 
-Every command except `nhub status`, `nhub run` and `nhub scan-secrets` needs administrator rights. `nhub open` is an exception while the panel is running: it then works without administrator rights, and so does `nhub open --print`.
+Every command except `nhub status` and `nhub run` needs administrator rights. `nhub open` is an exception while the panel is running: it then works without administrator rights, and so does `nhub open --print`.
 
 `nhub start`, `nhub stop`, `nhub reset <target>` and `nhub update` show `[y/N]` and act only after the answer `y`. `--yes` skips the prompt. Without a terminal and without `--yes`, the command changes nothing, so a script must pass `--yes`.
 

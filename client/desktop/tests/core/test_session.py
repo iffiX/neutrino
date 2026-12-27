@@ -216,8 +216,8 @@ def test_a_terminals_machine_keeps_its_enabled_accounts_in_order():
                 "device_id": "d1",
                 "name": "lab",
                 "is_online": True,
-                "accounts": ["iffi", {"account": "lab"}, "iffi", ""],
-                "sessions": [{"session_id": "s1", "account": "iffi"}],
+                "accounts": ["iris", {"account": "lab"}, "iris", ""],
+                "sessions": [{"session_id": "s1", "account": "iris"}],
             }
         ]
     )
@@ -226,7 +226,7 @@ def test_a_terminals_machine_keeps_its_enabled_accounts_in_order():
             "device_id": "d1",
             "name": "lab",
             "is_online": True,
-            "accounts": ["iffi", "lab"],
+            "accounts": ["iris", "lab"],
         }
     ]
     assert held["sessions"][0]["device_id"] == "d1"

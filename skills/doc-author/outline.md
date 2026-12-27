@@ -33,10 +33,10 @@ below, and any other page that names a title.
 | Rule | Reason |
 | --- | --- |
 | The description is written by hand for its page, and nothing takes the page's first paragraph in its place. | The first paragraph defines the thing for a reader already on the page. A searcher decides from the description whether to open the page, and a definition gives no reason to: Ayakaleaf's page ranked third for its name with its definition as the snippet. |
-| Its subject is 微子中枢 in Chinese and Neutrino Hub in English, and it says what the hub does for the reader: deploys in one click, on Windows, macOS and Linux, opens on the phone and the laptop, and shares by link where the app can be shared. It names only what the page's subject really has. | iffi, 2026-11-24: the search text sells what the hub does for the reader, and a claim the page does not back loses the reader who clicks. |
+| Its subject is 微子中枢 in Chinese and Neutrino Hub in English, and it says what the hub does for the reader: deploys in one click, on Windows, macOS and Linux, opens on the phone and the laptop, and shares by link where the app can be shared. It names only what the page's subject really has. | The search text sells what the hub does for the reader, and a claim the page does not back loses the reader who clicks. |
 | A Chinese description holds at most 80 characters, an English one at most 155. | The length a search engine shows before it cuts. |
-| An app page, each app under `deploy/`, has the title `一键部署 <应用名>` in Chinese and `One-click deploy <App>` in English, the name as the page's H1 has it: a space between 一键部署 and a Latin name and none before a Chinese one (`一键部署 Ayakaleaf`, `一键部署思源笔记`), and an English common noun in lower case (`One-click deploy remote desktop`). The page renders as `微子中枢 \| 一键部署 Ayakaleaf` and `Neutrino Hub \| One-click deploy Ayakaleaf`. | iffi, 2026-11-24: a searcher types the app's name, and the title says at once that the hub deploys it, with the brand first. |
-| Every other page names no title. | iffi, 2026-11-24: the H1 already names the page, and the brand comes before it. |
+| An app page, each app under `deploy/`, has the title `一键部署 <应用名>` in Chinese and `One-click deploy <App>` in English, the name as the page's H1 has it: a space between 一键部署 and a Latin name and none before a Chinese one (`一键部署 Ayakaleaf`, `一键部署思源笔记`), and an English common noun in lower case (`One-click deploy remote desktop`). The page renders as `微子中枢 \| 一键部署 Ayakaleaf` and `Neutrino Hub \| One-click deploy Ayakaleaf`. | A searcher types the app's name, and the title says at once that the hub deploys it, with the brand first. |
+| Every other page names no title. | The H1 already names the page, and the brand comes before it. |
 | A description follows the promotion rules: no 翻墙, VPN, 代理, 内网穿透, 隧道, NAS, 收费, proxy or tunnel, and no comparison with another product. | A description is promotion text. The page's body keeps the precise terms. |
 | Both values are in double quotes. | A value that holds `: ` is otherwise read by YAML as a key. |
 
@@ -122,14 +122,14 @@ the language row, the same eight names in the same order, 简体中文 · 繁體
 English · 日本語 · 한국어 · Türkçe · Русский · Deutsch: the current one bold, the
 others linked, and in the CNB copy linked by their full GitHub address.
 Opens with the product's name and what the reader gets, in one line.
-The README tells the product the way iffi tells it to a person: what it is in
+The README tells the product the way its author tells it to a person: what it is in
 everyday words, then the trouble the reader has with what they use today, then
 why this is the simple way out. A program's name, a mechanism or a price list
 comes only where that reader would ask for it.
 
 | Part | Holds | Budget |
 | --- | --- | --- |
-| Top | the icon, the name as the only H1, the site's address, one line on what the reader gets, in iffi's own words, the badges, links to the demo and to the site's install and docs, a picture of the product | one screen |
+| Top | the icon, the name as the only H1, the site's address, one line on what the reader gets, in the author's own words, the badges, links to the demo and to the site's install and docs, a picture of the product | one screen |
 | What it is | what the product is and who it is for, in everyday words; the three things the reader gets, one line each; the reader's trouble it removes; one picture; never its programs or how they are built | one sentence, two lines, one sentence |
 | Blocks | one per thing the reader gets: a heading, the text, one picture | three blocks, three lines of text each |
 | Comparison | one line per claim, then a table against products the reader knows; on the network side Tailscale alone, never frp, EasyTier or NetBird; the full table on the site | ten rows |

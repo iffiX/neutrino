@@ -54,7 +54,7 @@ def source():
         "license": "C:\\build\\license.rtf",
     }
     return build_client_windows._wix_source(
-        staged, "9.9.9", "iffiX <someone@example.com>", "amd64"
+        staged, "9.9.9", "Someone <someone@example.com>", "amd64"
     )
 
 
@@ -281,7 +281,8 @@ def test_the_source_is_well_formed_and_the_publisher_survives_its_brackets(sourc
     """A publisher with an address in angle brackets is text, not markup."""
     root = xml.etree.ElementTree.fromstring(source)
     assert (
-        root.find(WXS + "Package").get("Manufacturer") == "iffiX <someone@example.com>"
+        root.find(WXS + "Package").get("Manufacturer")
+        == "Someone <someone@example.com>"
     )
 
 
@@ -625,7 +626,7 @@ def test_the_bootstrapper_runs_only_where_the_runtime_key_is_absent(source):
 
 
 def test_a_publisher_with_an_address_stays_a_name(source):
-    assert "iffiX &lt;someone@example.com&gt;" in source
+    assert "Someone &lt;someone@example.com&gt;" in source
     assert "<someone@example.com>" not in source
 
 

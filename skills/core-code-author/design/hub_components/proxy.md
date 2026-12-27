@@ -105,7 +105,7 @@ feature for overlays.
 
 | Rule | Reason |
 | --- | --- |
-| A virtual network carries a client's channel to the hub and the subnet routes a person chose ([network.md](network.md), "Two overlays at once"; [../client.md](../client.md), "The subnet routes"), and nothing the proxy diverts. | iffi 2026-12-25: a client chooses which hub serves its requests, per app from 0.8, so an overlay gateway would be a second way to the same thing. |
+| A virtual network carries a client's channel to the hub and the subnet routes a person chose ([network.md](network.md), "Two overlays at once"; [../client.md](../client.md), "The subnet routes"), and nothing the proxy diverts. | A client chooses which hub serves its requests, per app from 0.8, so an overlay gateway would be a second way to the same thing. |
 | The talk and the routes between hubs are a matter of their own, apart from this page. | Two hubs joined by a virtual network are two peers of it, not a client and its gateway. |
 | An agent runs no TUN. | The agent is a puppet of the hub ([../agent.md](../agent.md)), and a managed machine's traffic is its own. |
 | A `routing.json` that still holds `is_overlay_proxy_enabled` loads with the key dropped, and the next write leaves it out. | 0.7.7 removed the scope with no transition. |

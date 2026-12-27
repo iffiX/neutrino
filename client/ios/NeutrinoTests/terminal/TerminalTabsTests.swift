@@ -70,11 +70,11 @@ final class TerminalTabsTests: XCTestCase {
 
     func testATabOpensAShellStreamWithItsAccountAndSendsItsSizeAsAResizeRecord() throws {
         let tabs = makeTabs()
-        let sessionId = tabs.create(bindingId: "b1", deviceId: "d1", name: "box", account: "iffi")
+        let sessionId = tabs.create(bindingId: "b1", deviceId: "d1", name: "box", account: "iris")
         tabs.sized(sessionId, cols: 80, rows: 24)
         let open = try XCTUnwrap(try end(0).isClosed ? nil : transport.streams.first?.open)
         XCTAssertEqual(open.text("kind"), "shell")
-        XCTAssertEqual(open.text("account"), "iffi")
+        XCTAssertEqual(open.text("account"), "iris")
         XCTAssertEqual(open.text("session_id"), sessionId)
         tabs.sized(sessionId, cols: 100, rows: 30)
         let stream = try end(0)

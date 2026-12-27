@@ -23,7 +23,7 @@ final class ScreenshotTests: XCTestCase {
         text += "\u{1b}[38;5;66m14:23:05 \u{1b}[0m\r\n"
         text += "\u{1b}[1;34mdocs\u{1b}[0m  \u{1b}[1;32mbuild.sh\u{1b}[0m  \u{1b}[1;36mlink\u{1b}[0m  README.md\r\n"
         text += "plain text on the theme's background\r\n"
-        text += "\u{1b}[1;32miffi@nmxrel\u{1b}[0m:\u{1b}[1;34m~\u{1b}[0m$ "
+        text += "\u{1b}[1;32miris@nmxrel\u{1b}[0m:\u{1b}[1;34m~\u{1b}[0m$ "
         return text
     }()
 
@@ -158,7 +158,7 @@ final class ScreenshotTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let core = makeCore(defaults)
         let target = ShareTarget(
-            bindingId: "hub", entryId: "music", title: "music", share: "music", users: ["iffi", "guest"])
+            bindingId: "hub", entryId: "music", title: "music", share: "music", users: ["iris", "guest"])
         for (name, palette) in [("login_light", NeutrinoPalette.light), ("login_dark", NeutrinoPalette.dark)] {
             let sheet = ShareLoginSheet(core: core, target: target)
                 .environment(\.palette, palette)
@@ -947,7 +947,7 @@ final class ScreenshotTests: XCTestCase {
     private static func machine(_ name: String, isOnline: Bool) -> JSONValue {
         .object([
             "device_id": .string(name), "name": .string(name), "is_online": .bool(isOnline),
-            "accounts": .array([.string("iffi"), .string("lab")]),
+            "accounts": .array([.string("iris"), .string("lab")]),
         ])
     }
 

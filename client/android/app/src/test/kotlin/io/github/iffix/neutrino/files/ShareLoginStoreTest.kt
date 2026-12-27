@@ -19,15 +19,15 @@ class ShareLoginStoreTest {
 
     @Test
     fun aKeptLoginOutlivesTheRunSealed() {
-        store().put("r1", ShareLogin("iffi", "secret"), isKept = true)
-        assertEquals(ShareLogin("iffi", "secret"), store().get("r1"))
+        store().put("r1", ShareLogin("iris", "secret"), isKept = true)
+        assertEquals(ShareLogin("iris", "secret"), store().get("r1"))
         assertFalse(String(folder.root.resolve("shares.sealed").readBytes(), Charsets.ISO_8859_1).contains("secret"))
     }
 
     @Test
     fun aLoginForThisRunIsNotWritten() {
         val store = store()
-        store.put("r1", ShareLogin("iffi", "secret"), isKept = false)
+        store.put("r1", ShareLogin("iris", "secret"), isKept = false)
         assertEquals("secret", store.get("r1")?.password)
         assertFalse(store.isKept("r1"))
         assertNull(store().get("r1"))
@@ -36,7 +36,7 @@ class ShareLoginStoreTest {
     @Test
     fun forgettingDropsBoth() {
         val store = store()
-        store.put("r1", ShareLogin("iffi", "a"), isKept = true)
+        store.put("r1", ShareLogin("iris", "a"), isKept = true)
         assertTrue(store.isKept("r1"))
         store.forget("r1")
         assertNull(store.get("r1"))

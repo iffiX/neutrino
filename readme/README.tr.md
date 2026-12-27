@@ -307,4 +307,4 @@ Daha çok zamanı, o ortamı en baştan kurmanıza yol açan işe verin.
 
 ## Lisans
 
-Neutrino, [MIT](../LICENSE) ve [AGPL-3.0](../client/android/LICENSE) lisanslarıyla dağıtılır. Android ve iOS uygulamaları AGPL-3.0 kullanır. Yazar: Muhan Li / iffiX.
+Neutrino, [MIT](../LICENSE) ve [AGPL-3.0](../client/android/LICENSE) lisanslarıyla dağıtılır. Android ve iOS uygulamaları AGPL-3.0 kullanır. Yazar: Muhan Li / iffiX. <!-- scan: allow -->

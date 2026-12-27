@@ -104,7 +104,7 @@ class FakeConnection:
         return FakeSftp(self.uploads, self.dirs)
 
 
-def operator(*, username: str = "iffi") -> DeviceSshOperator:
+def operator(*, username: str = "iris") -> DeviceSshOperator:
     credentials = SshCredentials(host="192.168.100.2", port=22, username=username)
     return DeviceSshOperator(credentials=credentials)
 
@@ -459,7 +459,7 @@ def refused_login(op, packages):
     @asynccontextmanager
     async def connect():
         raise asyncssh.PermissionDenied(
-            "Permission denied for user iffi on host 192.168.100.2"
+            "Permission denied for user iris on host 192.168.100.2"
         )
         yield
 

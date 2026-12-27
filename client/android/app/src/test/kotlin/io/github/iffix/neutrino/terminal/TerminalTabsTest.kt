@@ -75,7 +75,7 @@ class TerminalTabsTest {
         Samples.binding,
         connection = HubConnection.CONNECTED,
         terminals = listOf(
-            ChannelTerminal("d1", "Argon", isOnline = true, accounts = listOf("iffi"), sessions = sessions.toList()),
+            ChannelTerminal("d1", "Argon", isOnline = true, accounts = listOf("iris"), sessions = sessions.toList()),
         ),
     )
 
@@ -112,7 +112,7 @@ class TerminalTabsTest {
         return List(count) { TransportRecord.read(input) ?: error("the stream ended") }
     }
 
-    private fun TestScope.opened(tabs: TerminalTabs, account: String = "iffi"): Pair<String, MemoryConnection> {
+    private fun TestScope.opened(tabs: TerminalTabs, account: String = "iris"): Pair<String, MemoryConnection> {
         val id = tabs.create("b1", "d1", "Argon", account)
         tabs.sized(id, 80, 24)
         val (_, end) = shells.poll(5, TimeUnit.SECONDS) ?: error("no shell")

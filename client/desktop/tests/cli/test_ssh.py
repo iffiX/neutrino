@@ -29,7 +29,7 @@ def config(running):
 def test_list_prints_each_machine_and_its_accounts_default_first(running, capsys):
     assert ssh.main_list() == 0
     assert capsys.readouterr().out.strip() == (
-        "lab-gpu  iffi 127.0.0.1:27001 /home/alice/.ssh/neutrino/lab-gpu_iffi"
+        "lab-gpu  iris 127.0.0.1:27001 /home/alice/.ssh/neutrino/lab-gpu_iris"
         "  lab 127.0.0.1:27002 /home/alice/.ssh/neutrino/lab-gpu_lab"
     )
 
@@ -39,7 +39,7 @@ def test_list_prints_an_account_with_no_number_and_its_key_file(running, capsys)
 
     assert ssh.main_list() == 0
     assert capsys.readouterr().out.strip() == (
-        "lab-gpu  iffi 127.0.0.1:27001 /home/alice/.ssh/neutrino/lab-gpu_iffi"
+        "lab-gpu  iris 127.0.0.1:27001 /home/alice/.ssh/neutrino/lab-gpu_iris"
         "  lab /home/alice/.ssh/neutrino/lab-gpu_lab"
     )
 
@@ -49,7 +49,7 @@ def test_list_quotes_a_key_file_path_holding_a_space(running, capsys):
 
     assert ssh.main_list() == 0
     assert capsys.readouterr().out.strip() == (
-        'lab-gpu  iffi 127.0.0.1:27001 "/home/alice smith/.ssh/neutrino/lab-gpu_iffi"'
+        'lab-gpu  iris 127.0.0.1:27001 "/home/alice smith/.ssh/neutrino/lab-gpu_iris"'
         '  lab 127.0.0.1:27002 "/home/alice smith/.ssh/neutrino/lab-gpu_lab"'
     )
 
@@ -90,7 +90,7 @@ def test_open_runs_ssh_against_the_clients_file(config):
     assert ran[0][1:] == [
         "-F",
         CONFIG["path"],
-        "iffi@lab-gpu.nt",
+        "iris@lab-gpu.nt",
     ]
 
 
@@ -108,7 +108,7 @@ def test_open_with_a_command_runs_it_and_returns_its_code(config):
 def test_an_account_the_machine_does_not_enable_prints_its_accounts(config, capsys):
     assert ssh.main_open("root@lab-gpu", [], run=_never) == 1
     assert capsys.readouterr().err.strip() == (
-        "no account named root; there are: iffi, lab"
+        "no account named root; there are: iris, lab"
     )
 
 
@@ -162,7 +162,7 @@ def test_proxy_carries_stdin_up_and_the_stream_down(running):
 
 def test_proxy_with_no_account_takes_the_first(running):
     assert ssh.main_proxy("lab-gpu", stdin=io.BytesIO(), stdout=io.BytesIO()) == 0
-    assert running.requests[1][2]["entry_id"] == "ssh_server_d1_iffi"
+    assert running.requests[1][2]["entry_id"] == "ssh_server_d1_iris"
 
 
 def test_proxy_refused_at_the_open_is_exit_1_on_stderr_alone(running, capsys):

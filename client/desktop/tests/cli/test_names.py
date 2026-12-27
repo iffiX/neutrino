@@ -52,16 +52,16 @@ def test_ssh_hosts_list_the_accounts_in_the_hubs_order():
     [host] = names.ssh_hosts(state_document())
 
     assert host["host"] == "lab-gpu"
-    assert host["accounts"] == ["iffi", "lab"]
+    assert host["accounts"] == ["iris", "lab"]
     assert [entry["id"] for entry in host["entries"]] == [
-        "ssh_server_d1_iffi",
+        "ssh_server_d1_iris",
         "ssh_server_d1_lab",
     ]
 
 
-@pytest.mark.parametrize("needle", ["lab-gpu", "lab-gpu.nt", "d1", "iffi@lab-gpu.nt"])
+@pytest.mark.parametrize("needle", ["lab-gpu", "lab-gpu.nt", "d1", "iris@lab-gpu.nt"])
 def test_an_ssh_machine_is_named_with_or_without_nt(needle):
     machine, entry = names.choose_ssh(state_document(), needle)
 
     assert machine["host"] == "lab-gpu"
-    assert entry["id"] == "ssh_server_d1_iffi"
+    assert entry["id"] == "ssh_server_d1_iris"

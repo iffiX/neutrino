@@ -14,7 +14,7 @@ import re
 REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[3]
 SHELL = (REPOSITORY_ROOT / "share_page" / "shell.js").read_text(encoding="utf-8")
 INDEX = (REPOSITORY_ROOT / "share_page" / "index.html").read_text(encoding="utf-8")
-# The waiting screens' words, as iffi agreed them.
+# The waiting screens' words.
 WAITING_WORDS = {
     "en": {
         "elsewhere": [
@@ -186,7 +186,7 @@ def test_a_moved_tab_shows_the_moved_screen():
     )
 
 
-def test_the_waiting_screens_carry_iffi_s_words():
+def test_the_waiting_screens_carry_their_words():
     words = shown_words()
 
     for language, agreed in WAITING_WORDS.items():

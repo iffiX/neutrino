@@ -21,7 +21,7 @@ class AppsScreenTest {
     private val web = entry("gitea_d1_web", "web", "url" to "https://10.0.0.5:3000/user/login?next=%2F", port = 27311)
     private val ssh = entry("gitea_d1_ssh", "port", "port" to "22", port = 30418)
     private val udp = entry("gitea_d1_7777_udp", "port", "protocol" to "udp", port = 25001)
-    private val key = entry("ssh_server_d1_iffi", "ssh", "port" to "2201", port = 24555)
+    private val key = entry("ssh_server_d1_iris", "ssh", "port" to "2201", port = 24555)
     private val hub = HubView(
         binding = HubBinding(id = "b1", hubName = "Home", gatewayUrl = "tcp://192.168.100.1:8443", token = "t"),
         connection = HubConnection.CONNECTED,

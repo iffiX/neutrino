@@ -229,7 +229,7 @@ is the same build and applies nothing again. An instance of a program the
 agent's package carries, the SSH server's, keeps in its record the build
 that started it, and that apply of another build starts it again: the
 package replaces the program under the running instance, whose service does
-not change, and on Xenode the SSH server ran the deleted program of the old
+not change, and on one machine the SSH server ran the deleted program of the old
 build until it was restarted by hand. When a
 person presses a module's own action again on a module whose last report is
 `failed` or `install_failed`, the hub writes a fresh `retry_mark` into that
@@ -423,7 +423,7 @@ task, and a forwarder changes nothing but the record.
 An ask that any `configure` answers, as the File share's first read of its
 folders in a run ([agent/modules/file_share.md](agent/modules/file_share.md),
 "A share's folder"), changes nothing while a task of the module runs: that
-task's `configure` reads what the ask is for. On the R166 Windows machine
+task's `configure` reads what the ask is for. On a lab Windows machine
 the File share's first ask reached the task the state had just made after
 its `configure` began, and the task ran `configure` twice.
 
@@ -1137,9 +1137,9 @@ only POSIX has is guarded, so one package imports on all three systems.
 | Rule | Reason |
 | --- | --- |
 | On Windows a command run as an account is waited for at least 600 seconds, whatever shorter time its caller names, and its one-shot task's time limit is the same. | The task signs the account in, loads its profile and starts its program, and each of these reads the disk. In the lab a PowerShell script run as an account took 10 to 15 seconds. On Windows 11 right after a boot, while Microsoft Defender ran a full scan, the first OpenCode install failed at its 90-second limit with no output. A second press worked. 600 seconds is 40 times the slowest run measured, and a command that hangs still ends in ten minutes. |
-| On Windows the commands of one account's AI tools switch or switch back run in one session ([agent/ai_tools.md](agent/ai_tools.md)). | Each one-shot task signs the account in, loads its profile and restarts the PowerShell host at its registration and its removal. In R243 one took 5 to 9 seconds: nine tools on were 61 runs in 457 seconds, where Linux took about 4. In R244 on one Windows 11 overlay nine tools on took 351 seconds in 49 one-shot runs, and 12 seconds in one session. |
+| On Windows the commands of one account's AI tools switch or switch back run in one session ([agent/ai_tools.md](agent/ai_tools.md)). | Each one-shot task signs the account in, loads its profile and restarts the PowerShell host at its registration and its removal. In the lab one took 5 to 9 seconds: nine tools on were 61 runs in 457 seconds, where Linux took about 4. On one Windows 11 overlay nine tools on took 351 seconds in 49 one-shot runs, and 12 seconds in one session. |
 | A session's task is stopped before it is registered again. | A task of an agent that stopped during a session keeps running, and the Task Scheduler starts no second run of a task that runs. |
-| `nagent` writes its output and its errors as UTF-8 on every system, to a console and to a file alike, and a character it cannot write is replaced. | On Windows output redirected to a file took the system's code page, cp1252, and a step whose log line held `→` failed (R243). |
+| `nagent` writes its output and its errors as UTF-8 on every system, to a console and to a file alike, and a character it cannot write is replaced. | On Windows output redirected to a file took the system's code page, cp1252, and a step whose log line held `→` failed. |
 
 Every system reports the same metrics document: CPU in total and per core,
 memory, the system disk, a temperature where one is readable, the load
@@ -1639,4 +1639,4 @@ configuration, holds that text's UTF-8 bytes with the line ends the text
 holds, and is compared as bytes before it is written; a `.cmd` script's text
 holds CRLF itself. The reason: on Windows a write in text mode turned the
 CRLF of a `.cmd` script's text into CR CR LF, and a read in text mode never
-matched it again, so each apply wrote the file anew (R233).
+matched it again, so each apply wrote the file anew.

@@ -24,7 +24,7 @@ def _document(body: str) -> xml.etree.ElementTree.Element:
     return xml.etree.ElementTree.fromstring(
         wix_build.package_source(
             name="Neutrino Agent",
-            manufacturer="iffiX <someone@example.com>",
+            manufacturer="Someone <someone@example.com>",
             version="9.9.9",
             upgrade_code="9F4E4A1C-9C0B-4C0E-9E2E-6C5A2C7C1E33",
             body=body,
@@ -37,7 +37,7 @@ def test_the_package_wraps_the_body_and_upgrades_over_earlier_versions():
 
     package = root.find(WXS + "Package")
     assert package.get("Name") == "Neutrino Agent"
-    assert package.get("Manufacturer") == "iffiX <someone@example.com>"
+    assert package.get("Manufacturer") == "Someone <someone@example.com>"
     assert package.get("Scope") == "perMachine"
     upgrade = package.find(WXS + "MajorUpgrade")
     assert upgrade.get("DowngradeErrorMessage") == (

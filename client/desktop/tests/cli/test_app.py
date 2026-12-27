@@ -234,7 +234,7 @@ def test_set_refused_prints_the_code(running, capsys):
         lambda: app.main_use("ssh"),
         lambda: app.main_open("ssh"),
         lambda: app.main_stop("ssh"),
-        lambda: app.main_set("ssh", ["iffi=2222"]),
+        lambda: app.main_set("ssh", ["iris=2222"]),
     ],
 )
 def test_no_running_client_is_client_not_running(running, capsys, call):

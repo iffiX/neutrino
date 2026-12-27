@@ -223,7 +223,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--publisher",
-        default="iffiX <muhanli2022@u.northwestern.edu>",
+        default="iffiX <muhanli2022@u.northwestern.edu>",  # scan: allow
         help="the Manufacturer field",
     )
     parser.add_argument(

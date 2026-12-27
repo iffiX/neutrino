@@ -20,10 +20,10 @@ class ShareRootTest {
     fun anSmbEntryIsARootNamedByItsHubAndEntry() {
         val root = ShareRoot.of(
             hub,
-            entry("""{"protocol":"smb","host":"10.0.0.5","share":"media","users":["iffi","guest"]}"""),
+            entry("""{"protocol":"smb","host":"10.0.0.5","share":"media","users":["iris","guest"]}"""),
         )
         assertEquals(
-            ShareRoot("b1~f1", "media", "10.0.0.5", "media", listOf("iffi", "guest"), "Neutrino:Argon", "b1", "f1"),
+            ShareRoot("b1~f1", "media", "10.0.0.5", "media", listOf("iris", "guest"), "Neutrino:Argon", "b1", "f1"),
             root,
         )
     }
