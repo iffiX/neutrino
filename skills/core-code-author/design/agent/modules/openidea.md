@@ -121,6 +121,12 @@ those rows cover OpenIDEA's tasks ([../ai_tools.md](../ai_tools.md)). A
 provider a person sets in OpenIDEA's **Settings › Agents › Providers** wins
 over those files for new tasks.
 
+**The version is the one the web server prints.** `details` carries
+`version`, the second word of `openidea-server --version`, such as `0.1.63`
+of `openidea-server 0.1.63 (protocol 5)`, read once per server file; on a
+Mac with the desktop program alone it is the bundle's
+`CFBundleShortVersionString`.
+
 **An uninstall keeps every account's own files.** Its line in the uninstall
 dialog is "Each account's settings and project data in ~/.openidea stay, and
 so do the projects themselves."

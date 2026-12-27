@@ -14,6 +14,13 @@ OPENIDEA_SERVER_PARTS = {
     "windows": ("server", "openidea-server.exe"),
 }
 OPENIDEA_WEB_DIR_NAME = "dist"
+# What the web server prints its version with, ``openidea-server 0.1.63
+# (protocol 5)``, the word its answer opens with, and how long it may take.
+OPENIDEA_VERSION_ARGUMENT = "--version"
+OPENIDEA_VERSION_PREFIX = "openidea-server"
+OPENIDEA_VERSION_TIMEOUT_S = 30
+# The macOS desktop program's bundle under the module's directory.
+OPENIDEA_DARWIN_BUNDLE_PARTS = ("desktop", "OpenIDEA.app")
 OPENIDEA_APPIMAGE_NAME = "OpenIDEA.AppImage"
 # The Windows desktop program the msi installs, under ``%ProgramFiles%``.
 OPENIDEA_MSI_PROGRAM_PARTS = ("OpenIDEA", "openidea.exe")

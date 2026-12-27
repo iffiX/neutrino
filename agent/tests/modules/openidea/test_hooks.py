@@ -14,6 +14,7 @@ module's directory; the configuration refuses what CodeBuddy Code's refuses.
 
 import json
 import os
+import plistlib
 import socket
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -29,6 +30,7 @@ from neutrino_agent.modules.openidea.hooks import (
 )
 from neutrino_agent.modules.shared.account_service import AccountEntry, ServiceMachine
 from neutrino_agent.modules.shared.http_forward import RELAY, ForwardRequest
+from neutrino_agent.modules.shared.subprocess_run import CommandResult
 from neutrino_agent.platforms.base import AgentPlatform
 
 SECRET = "instance-secret"  # scan: allow
@@ -294,3 +296,57 @@ def test_the_page_token_is_derived_and_stable():
     assert page_token(SECRET) == page_token(SECRET)
     assert len(page_token(SECRET)) == 43
     assert page_token(SECRET) != page_token("other")
+
+
+class VersionRun:
+    """``openidea-server --version``, answered and counted."""
+
+    def __init__(self, printed="openidea-server 0.1.63 (protocol 5)\n"):
+        self.calls: list = []
+        self.printed = printed
+
+    def __call__(self, command, *, is_checked=True, input_text=None, timeout_s=0):
+        self.calls.append(list(command))
+        return CommandResult(list(command), 0, self.printed, "")
+
+
+def versioned_hooks(tmp_path, os_name, run):
+    hooks = OpenideaHooks(platform=Platform(os_name), log=lambda line: None)
+    module_dir = tmp_path / "state" / "openidea"
+    hooks.bind(
+        ServiceMachine(
+            os_name=os_name,
+            module_dir=str(module_dir),
+            record_dir=str(module_dir),
+            lookup_account=lambda account: None,
+            run=run,
+        ),
+        None,
+    )
+    return hooks, module_dir
+
+
+def test_the_version_is_what_the_server_prints_read_once_per_server_file(tmp_path):
+    run = VersionRun()
+    hooks, module_dir = versioned_hooks(tmp_path, "linux", run)
+    assert hooks.module_details() == {"version": ""}
+
+    (module_dir / "server").mkdir(parents=True)
+    (module_dir / "server" / "openidea-server").write_bytes(b"\x7fELF")
+
+    assert hooks.module_details() == {"version": "0.1.63"}
+    assert hooks.module_details() == {"version": "0.1.63"}
+    assert run.calls == [[str(module_dir / "server" / "openidea-server"), "--version"]]
+    run.printed = "unexpected words\n"
+    (module_dir / "server" / "openidea-server").write_bytes(b"\x7fELF2")
+    assert hooks.module_details() == {"version": ""}
+
+
+def test_a_mac_with_the_desktop_program_alone_reads_the_bundle_s_version(tmp_path):
+    hooks, module_dir = versioned_hooks(tmp_path, "darwin", VersionRun())
+    contents = module_dir / "desktop" / "OpenIDEA.app" / "Contents"
+    contents.mkdir(parents=True)
+    with open(contents / "Info.plist", "wb") as stream:
+        plistlib.dump({"CFBundleShortVersionString": "0.1.63"}, stream)
+
+    assert hooks.module_details() == {"version": "0.1.63"}

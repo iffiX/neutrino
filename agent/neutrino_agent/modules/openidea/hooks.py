@@ -25,6 +25,7 @@ import json
 import ntpath
 import os
 import socket
+import subprocess
 
 from neutrino_agent.constants import AGENT_FORWARD_UPSTREAM_TIMEOUT_S
 from neutrino_agent.modules.openidea.config import (
@@ -38,6 +39,7 @@ from neutrino_agent.modules.openidea.constants import (
     OPENIDEA_AUTH_PATH,
     OPENIDEA_BASE_PORT,
     OPENIDEA_COOKIE,
+    OPENIDEA_DARWIN_BUNDLE_PARTS,
     OPENIDEA_ENV_HOST,
     OPENIDEA_ENV_PORT,
     OPENIDEA_ENV_TOKEN,
@@ -52,12 +54,19 @@ from neutrino_agent.modules.openidea.constants import (
     OPENIDEA_TITLE,
     OPENIDEA_UMASK,
     OPENIDEA_UPSTREAM_HOST,
+    OPENIDEA_VERSION_ARGUMENT,
+    OPENIDEA_VERSION_PREFIX,
+    OPENIDEA_VERSION_TIMEOUT_S,
     OPENIDEA_WEB_DIR_NAME,
     OPENIDEA_WINDOWS_SERVICE_PATH,
 )
 from neutrino_agent.modules.shared.account_service import (
     AccountEntry,
     AccountService,
+)
+from neutrino_agent.modules.shared.desktop_program import (
+    BUNDLE_INFO_PARTS,
+    bundle_version,
 )
 from neutrino_agent.modules.shared.http_forward import (
     RELAY,
@@ -148,6 +157,7 @@ class OpenideaHooks(InstanceHooks):
         """
         super().__init__(platform=platform, log=log)
         self._login = login if login is not None else page_login
+        self._version: tuple = (None, "")
 
     @property
     def server_path(self) -> str:
@@ -182,6 +192,28 @@ class OpenideaHooks(InstanceHooks):
     def verify(self) -> bool:
         """Whether the web server's file exists."""
         return os.path.isfile(self.server_path)
+
+    def module_details(self, records: "list | tuple" = ()) -> dict:
+        """The version installed.
+
+        Args:
+            records: Every instance's record, unread here.
+
+        Returns:
+            ``{"version"}``, the one ``openidea-server --version`` prints,
+            else on macOS the desktop bundle's; empty while neither names
+            one.
+        """
+        found = self._server_version()
+        if not found and self._os_name == "darwin":
+            found = bundle_version(
+                os.path.join(
+                    self.machine.module_dir,
+                    *OPENIDEA_DARWIN_BUNDLE_PARTS,
+                    *BUNDLE_INFO_PARTS,
+                )
+            )
+        return {"version": found}
 
     def binary_path(self, artifact: dict) -> str:
         """Where the Linux desktop program, an AppImage, is kept.
@@ -343,6 +375,34 @@ class OpenideaHooks(InstanceHooks):
     @property
     def _os_name(self) -> str:
         return self._platform.os_name
+
+    def _server_version(self) -> str:
+        """The version the web server prints, read once per server file.
+
+        A read that fails or names no version is not kept, and runs again at
+        the next call.
+        """
+        server = self.server_path
+        try:
+            found = os.stat(server)
+        except OSError:
+            return ""
+        stamp = (found.st_mtime_ns, found.st_size)
+        if self._version[0] == stamp:
+            return self._version[1]
+        try:
+            result = self.machine.run(
+                [server, OPENIDEA_VERSION_ARGUMENT],
+                is_checked=False,
+                timeout_s=OPENIDEA_VERSION_TIMEOUT_S,
+            )
+            words = result.stdout.split() if result.is_success else []
+        except (OSError, subprocess.SubprocessError):
+            words = []
+        if len(words) < 2 or words[0] != OPENIDEA_VERSION_PREFIX:
+            return ""
+        self._version = (stamp, words[1])
+        return words[1]
 
     def _join(self, *parts: str) -> str:
         return (ntpath.join if self._os_name == "windows" else os.path.join)(*parts)
