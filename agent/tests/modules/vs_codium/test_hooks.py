@@ -383,3 +383,35 @@ def test_a_good_cookie_reaches_the_socket_with_the_servers_cookie(listening, ser
     assert status_of(answer) == 200
     (request,) = server.requests
     assert f"vscode-tkn={connection_token(SECRET)}".encode() in request
+
+
+def test_a_good_cookie_passes_the_page_s_own_tkn_untouched(listening, server):
+    """VSCodium asks for ``vscode-remote-resource?path=…&tkn=<connection
+    token>``; that ``tkn`` is the server's and no forwarder token."""
+    login = mint_login(cookie_key(SECRET), int(time.time()) + 3600)
+    cookies = f"{COOKIE}={login}; vscode-tkn={connection_token(SECRET)}"
+    target = (
+        "/stable-x/vscode-remote-resource?path=%2Fhome%2Fann%2Fa.png"
+        f"&tkn={connection_token(SECRET)}"
+    )
+
+    answer = ask(
+        listening, f"GET {target} HTTP/1.1\r\nCookie: {cookies}\r\n\r\n".encode()
+    )
+
+    assert status_of(answer) == 200
+    (request,) = server.requests
+    assert request.startswith(f"GET {target} HTTP/1.1".encode())
+
+
+def test_a_token_still_logs_in_beside_a_stale_cookie(listening, server):
+    stale = mint_login(cookie_key(SECRET), int(time.time()) - 10)
+    token = mint_token(SECRET, expiry=int(time.time()) + 60, nonce=os.urandom(16))
+
+    answer = ask(
+        listening,
+        f"GET /?tkn={token} HTTP/1.1\r\nCookie: {COOKIE}={stale}\r\n\r\n".encode(),
+    )
+
+    assert status_of(answer) == 302
+    assert server.requests == []

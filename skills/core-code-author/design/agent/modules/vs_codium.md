@@ -70,10 +70,14 @@ Windows to the upstream port:
 
 | A request | The forwarder |
 | --- | --- |
-| carries `?tkn=<token>` that verifies | sets its own login cookie, named by the instance's `cookie_name`, and the server's `vscode-tkn` cookie holding the connection token, and redirects to the same path without the token |
-| carries `?tkn=<token>` that does not verify, has expired or was spent | 401 |
-| carries the login cookie with a good signature and expiry | passes it on unchanged, the `vscode-tkn` cookie and WebSocket included |
+| carries the login cookie with a good signature and expiry | passes it on unchanged, its `?tkn=`, the `vscode-tkn` cookie and WebSocket included |
+| carries no good login cookie and `?tkn=<token>` that verifies | sets its own login cookie, named by the instance's `cookie_name`, and the server's `vscode-tkn` cookie holding the connection token, and redirects to the same path without the token |
+| carries no good login cookie and `?tkn=<token>` that does not verify, has expired or was spent | 401 |
 | carries neither | 401 |
+
+The cookie is read first because the page asks for its own resources, such
+as `vscode-remote-resource?path=…&tkn=…`, with `tkn` holding the server's
+connection token, which the forwarder would take for a spent login.
 
 The token, the login cookie and the record are code-server's: the hub mints
 the token from the instance's secret on every `service` ask, it expires 60

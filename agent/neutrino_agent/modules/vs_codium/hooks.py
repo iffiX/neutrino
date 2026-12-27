@@ -257,19 +257,28 @@ class VsCodiumHooks(InstanceHooks):
         )
 
     def admit(self, request, record: dict) -> ForwardDecision:
-        """The forwarder's rule: a token trades for the login cookie and the server's token cookie, the cookie passes.
+        """The forwarder's rule: the cookie passes, else a token trades for the login cookie and the server's token cookie.
+
+        A request with a good cookie passes whole, its ``tkn`` with it:
+        the page asks for its own resources with ``?tkn=`` holding the
+        server's connection token, which is no forwarder token.
 
         Args:
             request: The request.
             record: The instance's record.
 
         Returns:
-            A redirect setting both cookies for a token that verifies, the
-            relay for a good cookie, 401 otherwise.
+            The relay for a good cookie, a redirect setting both cookies
+            for a token that verifies, 401 otherwise.
         """
         secret = str(record.get("secret", "") or "")
         key = cookie_key(secret)
         name = cookie_name(record)
+        now = self._clock()
+        if any(
+            is_login_valid(value, key, now) for value in request.cookie_values(name)
+        ):
+            return RELAY
         if request.token:
             if not request.take_token():
                 return refused()
@@ -292,11 +301,6 @@ class VsCodiumHooks(InstanceHooks):
                     ("Referrer-Policy", "no-referrer"),
                 ),
             )
-        now = self._clock()
-        if any(
-            is_login_valid(value, key, now) for value in request.cookie_values(name)
-        ):
-            return RELAY
         return refused()
 
     def connect(self, record: dict) -> socket.socket:
