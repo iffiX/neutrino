@@ -1095,7 +1095,7 @@ cards, one per module the hub has a manifest of, each the module's icon,
 its name, one line on it, a check at its top right, and at its foot its
 activity and its capability chip, as on the machine page's tab. A card
 whose entry reads `is_obsolete` adds `ui.modules.obsolete` in the warn tone
-at its bottom right, and its check is disabled while the card is unchecked.
+at its top right, left of its activity, and its check is disabled while the card is unchecked.
 A card of a module that requires another
 ([agent/module_install.md](agent/module_install.md), "Dependencies") shows
 `ui.module_catalog.requires` under its line with the required modules'

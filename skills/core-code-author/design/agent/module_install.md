@@ -642,7 +642,7 @@ supports: code-server from 0.7.8 on, replaced by VSCodium
 | --- | --- |
 | A copy installed before keeps running, starting, stopping and uninstalling as before, and its runner stays in the agent. Nothing uninstalls it by itself. | The person decides when to move to the module that replaces it. |
 | The hub refuses `module_obsolete {module}` to **Install**, to **Start** on a machine that does not report the module installed, to `version/set`, to `version/auto_update/set`, to `component/set`, and to an account the module does not enable yet. The automatic update writes no version of it. Its version reads locked. | No machine gets the module anew, and no copy moves to a version Neutrino has not run. |
-| The module row carries `is_obsolete`. The catalog's card shows a yellow Obsolete (不再支持) tag at its bottom right; the machine page's module list shows a yellow warning sign left of the state dot, and the module's chips show a yellow Obsolete chip left of the state ([../ui_behavior.md](../ui_behavior.md), "The machine page"). | A person sees at every place the module shows that it will not be updated. |
+| The module row carries `is_obsolete`. The catalog's card shows a yellow Obsolete (不再支持) tag at its top right, left of its activity chip; the machine page's module list shows a yellow warning sign left of the state dot, and the module's chips show a yellow Obsolete chip left of the state ([../ui_behavior.md](../ui_behavior.md), "The machine page"). | A person sees at every place the module shows that it will not be updated. |
 
 ## Module versions
 

@@ -29,8 +29,8 @@ import "./module_catalog_modal.css";
  *
  * The modules the agent carries are checked and locked, and so is a module
  * the machine has; a module the machine cannot run is greyed out. A module
- * no longer supported carries the Obsolete tag at its bottom right, and its
- * card cannot be checked while the machine does not have it.
+ * no longer supported carries the Obsolete tag at its top right, left of its
+ * activity, and its card cannot be checked while the machine does not have it.
  */
 
 const CATALOG_PATH = "/agent/module/catalog";
@@ -217,9 +217,18 @@ function CatalogCard({ entry, isBusy, onToggle }: CatalogCardProps) {
           onChange={onToggle}
         />
       )}
-      {isPresent && (
-        <span className="module_catalog_state badge">
-          {t(hasWord(`state.${entry.state}`) ? `state.${entry.state}` : "")}
+      {(isPresent || entry.is_obsolete) && (
+        <span className="module_catalog_marks">
+          {entry.is_obsolete && (
+            <span className="badge badge--warn">
+              {t("ui.modules.obsolete")}
+            </span>
+          )}
+          {isPresent && (
+            <span className="badge">
+              {t(hasWord(`state.${entry.state}`) ? `state.${entry.state}` : "")}
+            </span>
+          )}
         </span>
       )}
       <span className="module_catalog_icon">
@@ -244,11 +253,6 @@ function CatalogCard({ entry, isBusy, onToggle }: CatalogCardProps) {
           {t(`ui.module_catalog.category_${entry.category}`)}
         </span>
         {capabilities !== "" && <span className="badge">{capabilities}</span>}
-        {entry.is_obsolete && (
-          <span className="module_catalog_obsolete badge badge--warn">
-            {t("ui.modules.obsolete")}
-          </span>
-        )}
       </span>
     </label>
   );
