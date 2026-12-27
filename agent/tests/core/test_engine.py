@@ -3102,6 +3102,10 @@ class SwitchRunner(HubRunner):
     def stop(self):
         self.journal.append("stop")
 
+    def after_install(self):
+        with open(os.path.join(self.module_dir, "cli"), "rb") as held:
+            self.journal.append(("after_install", held.read()))
+
     def apply(self, config):
         self.journal.append("apply")
 
@@ -3197,7 +3201,7 @@ def test_another_version_is_staged_swapped_in_and_the_old_files_dropped(switched
     assert (module / "server" / "run").read_bytes() == b"server 2.0"
     assert (module / "cli").read_bytes() == b"cli 2.0"
     assert sorted(os.listdir(module)) == ["cli", "server"]
-    assert journal == ["stop"]
+    assert journal == ["stop", ("after_install", b"cli 2.0")]
     assert asked == ["server", "cli"]
     assert engine.installed_version("fakedesk") == {
         "version": "2.0",
@@ -3224,7 +3228,7 @@ def test_a_switch_that_does_not_verify_puts_the_old_version_back_and_starts_it(
     assert (module / "server" / "run").read_bytes() == b"server 1.0"
     assert (module / "cli").read_bytes() == b"cli 1.0"
     assert sorted(os.listdir(module)) == ["cli", "server"]
-    assert journal == ["stop", "apply", "start"]
+    assert journal == ["stop", ("after_install", b"cli 2.0"), "apply", "start"]
     assert engine.installed_version("fakedesk")["version"] == "1.0"
     assert engine.report()["fakedesk"]["state"] == "failed"
 

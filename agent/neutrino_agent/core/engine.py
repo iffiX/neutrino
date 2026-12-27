@@ -1518,6 +1518,8 @@ class ModuleEngine(ReconcileWorker):
                     runner.install_artifact(recipe, dict(artifact), path)
                 finally:
                     remove_received(path)
+            if swapped:
+                runner.after_install()
             detail = "; ".join(
                 said
                 for said in (

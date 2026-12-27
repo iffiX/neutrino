@@ -779,8 +779,16 @@ class InstancesModuleRunner(ModuleRunner):
                     self._package_mark().forget()
         else:
             super().install_artifact(recipe, artifact, path)
-        self._hooks.after_install()
+        self.after_install()
         self._forget_states()
+
+    def after_install(self) -> None:
+        """Have the hooks tidy the module's directory, as after each artifact an install puts down.
+
+        Raises:
+            OSError: When a file cannot be changed or removed.
+        """
+        self._hooks.after_install()
 
     def uninstall(self, recipe: dict) -> None:
         """Stop every install still running, delete what the applies wrote, uninstall each ``msi`` the recipe names and delete the module's directory; each account's own data stays.

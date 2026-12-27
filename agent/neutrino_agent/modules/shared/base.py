@@ -349,6 +349,15 @@ class ModuleRunner:
             )
         self._platform.open_to_accounts(module_dir)
 
+    def after_install(self) -> None:
+        """Finish the module's files once another version's are in place, as the install does after each artifact.
+
+        Nothing by default.
+
+        Raises:
+            OSError: When a file cannot be changed.
+        """
+
     def installer_arguments(self, recipe: dict, artifact: dict) -> tuple:
         """The module's own arguments to an ``inno`` artifact's installer.
 
