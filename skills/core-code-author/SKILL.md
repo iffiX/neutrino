@@ -66,20 +66,6 @@ conventions explicit so nobody drifts.
      summarise, the filler word list that measures zero, say what is not true);
      the three warning levels and their ratio; what differs between writing
      Chinese and English.
-   - [doc-author/technical_guide_style.md](../doc-author/technical_guide_style.md) —
-     reference pages: page shape, the six-step field entry, types written as
-     literal unions, defaults that say what they do, answering "what if I leave
-     it out", counter-examples on the boundary, skeleton code, and the template
-     table.
-   - [doc-author/usage_guide_style.md](../doc-author/usage_guide_style.md) — guides:
-     the three reader levels and stating which one you are, why sentence length
-     does not change but person does, one command per block for beginners,
-     runnable configurations, translating config into a sentence, handing off
-     instead of half-teaching.
-   - [doc-author/development_guide_style.md](../doc-author/development_guide_style.md)
-     — guides for people changing the code: commands marked REQUIRED, inline
-     directory maps, stating a rule once and pointing at it thereafter, where
-     first person is allowed, and how much personality is too much.
 
 3. **Design philosophy** — how to decompose and name for mature software
    engineering. Judgment, not surface.
