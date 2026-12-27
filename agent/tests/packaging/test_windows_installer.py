@@ -37,7 +37,7 @@ def document():
         "icon": "C:\\build\\neutrino_agent.ico",
     }
     source = build_agent_windows.wix_source(
-        staged, "9.9.9", "iffiX <someone@example.com>"
+        staged, "9.9.9", "Someone <someone@example.com>"
     )
     return source, xml.etree.ElementTree.fromstring(source)
 
@@ -56,7 +56,7 @@ def test_the_installer_has_a_product_identity_of_its_own(document):
     assert build_agent_windows.UPGRADE_CODE != CLIENT_UPGRADE_CODE
     assert package.get("Name") == "Neutrino Agent"
     assert package.get("Version") == "9.9.9"
-    assert package.get("Manufacturer") == "iffiX <someone@example.com>"
+    assert package.get("Manufacturer") == "Someone <someone@example.com>"
 
 
 def test_the_entry_in_installed_apps_has_the_hubs_application_icon(document):

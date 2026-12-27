@@ -22,7 +22,7 @@ const SHOWN_NAME = "微子·中枢";
 const SEARCH_NAME = "微子中枢";
 const REPOSITORY = "https://github.com/iffiX/neutrino";
 const authorLink = (home: string) =>
-  `<a href="${home}" rel="author">Muhan Li / iffiX</a>`;
+  `<a href="${home}" rel="author">Muhan Li / iffiX</a>`; // scan: allow
 
 function forSearch(text: string): string {
   return text.replaceAll(SHOWN_NAME, SEARCH_NAME);

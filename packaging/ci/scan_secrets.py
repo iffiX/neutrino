@@ -2,9 +2,10 @@
 
 Run it the way `black --check` is run, before every commit:
 
-    python scripts/scan_secrets/main.py              # everything git would commit
-    python scripts/scan_secrets/main.py --staged     # only what is staged
-    python scripts/scan_secrets/main.py --history    # every commit reachable now
+    python3 packaging/ci/scan_secrets.py              # everything git would commit
+    python3 packaging/ci/scan_secrets.py --staged     # only what is staged
+
+Runs on: any machine with git.
 
 It reads what git would carry — tracked files plus untracked ones that are not
 ignored — so a real `config/` file that is correctly ignored is never opened,
@@ -28,7 +29,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-from neutrino_hub.utils.secret_scan import (
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "packaging"))
+from shared.secret_scan import (  # noqa: E402
     SecretFinding,
     SecretScanner,
     is_scannable,
@@ -59,11 +62,6 @@ def main() -> int:
         help="only files staged for the next commit",
     )
     parser.add_argument(
-        "--history",
-        action="store_true",
-        help="every blob in every reachable commit, not the working tree",
-    )
-    parser.add_argument(
         "--no-entropy",
         action="store_true",
         help="skip the high-entropy rule, which is the noisiest",
@@ -81,15 +79,11 @@ def main() -> int:
     arguments = parser.parse_args()
 
     scanner = SecretScanner(is_entropy_checked=not arguments.no_entropy)
-    if arguments.history:
-        findings = _scan_history(scanner)
-        scope = "every reachable commit"
-    else:
-        paths = _staged_paths() if arguments.staged else _committable_paths()
-        findings = _scan_paths(scanner, paths)
-        if not arguments.no_vendor:
-            findings += _scan_with_vendors(paths)
-        scope = f"{len(paths)} files"
+    paths = _staged_paths() if arguments.staged else _committable_paths()
+    findings = _scan_paths(scanner, paths)
+    if not arguments.no_vendor:
+        findings += _scan_with_vendors(paths)
+    scope = f"{len(paths)} files"
 
     for finding in findings:
         print(
@@ -137,47 +131,6 @@ def _scan_paths(scanner: SecretScanner, paths: list) -> list:
         except (OSError, UnicodeDecodeError):
             continue
         findings += scanner.scan_text(text, path=path)
-    return findings
-
-
-def _scan_history(scanner: SecretScanner) -> list:
-    """Scan every blob in every reachable commit, and every commit message.
-
-    Slower than the working tree by far, and the only way to answer "is this
-    history safe to publish" — a value deleted in a later commit is still in
-    the one that added it.
-    """
-    findings = _scan_messages(scanner)
-    listing = _git(["rev-list", "--objects", "--all"])
-    seen = set()
-    for entry in listing.splitlines():
-        parts = entry.split(" ", 1)
-        if len(parts) != 2:
-            continue
-        blob, path = parts
-        if blob in seen or not is_scannable(path):
-            continue
-        seen.add(blob)
-        kind = _git(["cat-file", "-t", blob]).strip()
-        if kind != "blob":
-            continue
-        try:
-            text = _git(["cat-file", "blob", blob])
-        except UnicodeDecodeError:
-            continue
-        findings += scanner.scan_text(text, path=f"{blob[:8]} {path}")
-    return findings
-
-
-def _scan_messages(scanner: SecretScanner) -> list:
-    """Scan the commit messages, which no file-based scan would ever read."""
-    messages = _git(["log", "--all", "--format=%H%x00%B%x00"])
-    findings = []
-    for record in messages.split("\x00\x00"):
-        if "\x00" not in record:
-            continue
-        commit, body = record.strip().split("\x00", 1)
-        findings += scanner.scan_text(body, path=f"commit {commit[:8]}")
     return findings
 
 

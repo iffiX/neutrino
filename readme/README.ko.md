@@ -307,4 +307,4 @@ Neutrino 허브는 누구나 자기 머신에 편하게 접속하고, 그 접속
 
 ## 라이선스
 
-Neutrino는 [MIT](../LICENSE)와 [AGPL-3.0](../client/android/LICENSE) 라이선스로 배포됩니다. Android와 iOS 앱은 AGPL-3.0을 사용합니다. 저자는 Muhan Li / iffiX입니다.
+Neutrino는 [MIT](../LICENSE)와 [AGPL-3.0](../client/android/LICENSE) 라이선스로 배포됩니다. Android와 iOS 앱은 AGPL-3.0을 사용합니다. 저자는 Muhan Li / iffiX입니다. <!-- scan: allow -->

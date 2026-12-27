@@ -143,7 +143,7 @@ def test_every_file_carries_the_marker_that_makes_removal_safe():
 
 def test_short_image_names_are_qualified_in_the_unit():
     assert qualified_image("python:3.12") == "docker.io/library/python:3.12"
-    assert qualified_image("iffi/tool:1") == "docker.io/iffi/tool:1"
+    assert qualified_image("iris/tool:1") == "docker.io/iris/tool:1"
     assert qualified_image("ghcr.io/owner/thing:2") == "ghcr.io/owner/thing:2"
     assert qualified_image("localhost:5000/x") == "localhost:5000/x"
 

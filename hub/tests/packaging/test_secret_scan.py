@@ -6,7 +6,7 @@ cases below pin both directions, and several lines here carry `scan: allow`
 because they hold, on purpose, exactly what the scanner is built to find.
 """
 
-from neutrino_hub.utils.secret_scan import (
+from shared.secret_scan import (
     SecretScanner,
     is_scannable,
     is_catalog_line,
@@ -122,6 +122,40 @@ def test_entropy_can_be_switched_off():
     assert scanner.scan_text(noisy, path="x") == []
 
 
+def test_the_owners_name_in_an_example_is_reported():
+    assert rules('accounts = ["iffi", "lab"]') == ["owner-name"]  # scan: allow
+    assert rules("id ssh_server_d1_iffi_web") == ["owner-name"]  # scan: allow
+    assert rules("/home/iffi/.ssh/known_hosts") == ["owner-name"]  # scan: allow
+    assert rules("docker.io/iffi/tool:1") == ["owner-name"]  # scan: allow
+    assert rules("written by Muhan Li") == ["owner-name"]  # scan: allow
+    assert rules("muhanli2022@u.invalid") == ["owner-name"]  # scan: allow
+
+
+def test_the_owners_account_outside_an_address_is_reported():
+    assert rules("iffiX <someone@u.invalid>") == ["owner-name"]  # scan: allow
+    assert rules("the fork of iffi-X") == ["owner-name"]  # scan: allow
+
+
+def test_the_owners_account_in_an_address_is_not():
+    for address in (
+        "https://github.com/iffiX/neutrino/releases",
+        "git@github.com:iffiX/neutrino.git",
+        "https://cnb.cool/iffi-X/neutrino/-/releases",
+        '"publisher": "iffiX/neutrino"',
+        "package io.github.iffix.neutrino.scan",
+        "Java_io_github_iffix_neutrino_Engine_start",
+    ):
+        assert rules(address) == [], address
+
+
+def test_a_copyright_line_names_its_holder():
+    assert rules("Copyright (c) 2026 Muhan Li (iffi/iffiX)") == []
+
+
+def test_a_word_holding_the_owners_name_is_not_the_name():
+    assert rules("jiffies sniffing Diffie-Hellman") == []
+
+
 def test_a_line_marked_as_looked_at_is_left_alone():
     assert rules("mac 0c:5b:8f:11:33:57  # scan: allow") == []
 
@@ -136,6 +170,10 @@ def test_build_output_and_binaries_are_not_read():
     assert is_scannable("hub/frontend/dist/assets/main.js") is False
     assert is_scannable("hub/frontend/package-lock.json") is False
     assert is_scannable("resources/icon.svg") is False
+
+
+def test_the_build_scripts_are_read():
+    assert is_scannable("packaging/build/build_hub.py") is True
 
 
 def test_checksum_lock_files_are_not_read():

@@ -307,4 +307,4 @@ Spend more of it on whatever made you build one in the first place.
 
 ## License
 
-Neutrino is distributed under the [MIT](../LICENSE) and [AGPL-3.0](../client/android/LICENSE) licenses. The Android and iOS apps use AGPL-3.0. Author: Muhan Li / iffiX.
+Neutrino is distributed under the [MIT](../LICENSE) and [AGPL-3.0](../client/android/LICENSE) licenses. The Android and iOS apps use AGPL-3.0. Author: Muhan Li / iffiX. <!-- scan: allow -->

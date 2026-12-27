@@ -25,7 +25,7 @@ final class ChannelInboundTests: XCTestCase {
                 "terminals": .array([
                     .object([
                         "device_id": .string("d1"), "name": .string("box"), "is_online": .bool(true),
-                        "accounts": .array([.string("iffi"), .string("lab")]),
+                        "accounts": .array([.string("iris"), .string("lab")]),
                         "sessions": .array([
                             .object([
                                 "session_id": .string("s1"), "is_shared": .bool(true), "account": .string("lab"),
@@ -59,7 +59,7 @@ final class ChannelInboundTests: XCTestCase {
             [state.sshRelayUrl, state.frpsUrl, state.sakurafrpUrl, state.openfrpUrl, state.chmlfrpUrl],
             ["tcp://relay.example:2222", "tcp://frps.example:7443", "tcp://frp.example:4000", "", ""])
         XCTAssertEqual(state.overlays, [ChannelOverlay(provider: "easytier", hubAddress: "10.0.0.1")])
-        XCTAssertEqual(state.terminals.first?.accounts, ["iffi", "lab"])
+        XCTAssertEqual(state.terminals.first?.accounts, ["iris", "lab"])
         XCTAssertEqual(state.terminals.first?.sessions.first?.account, "lab")
         XCTAssertEqual(state.apps.first?.localName, "gitea.box.localhost")
         XCTAssertEqual(state.services.first?.appId, "gitea_d1")

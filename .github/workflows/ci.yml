@@ -39,7 +39,7 @@ jobs:
 
       # The scan reads what git would carry, so it needs the tree, not an
       # install. detect-secrets comes from the dev extra above.
-      - run: nhub scan-secrets
+      - run: python3 packaging/ci/scan_secrets.py
 
       # The panel is not built here: app.py mounts it only when it exists.
       # Each suite runs on eight pytest-xdist workers, twice the runner's

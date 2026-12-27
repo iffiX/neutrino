@@ -75,26 +75,26 @@ def test_each_ssh_entry_with_a_number_is_forwarded_at_it():
         forwards,
         hub_id="h1",
         entries=[
-            shell("ssh_server_d1_iffi", 26001),
+            shell("ssh_server_d1_iris", 26001),
             page,
             shell("ssh_server_d1_lab", None),
         ],
     )
 
-    assert forwards.asked == [("h1", "ssh_server_d1_iffi", "ssh", 26001)]
-    assert outcomes == {"ssh_server_d1_iffi": {}}
+    assert forwards.asked == [("h1", "ssh_server_d1_iris", "ssh", 26001)]
+    assert outcomes == {"ssh_server_d1_iris": {}}
 
 
 def test_a_taken_number_answers_port_taken():
     forwards = Forwards(taken={26001})
 
     outcomes = keep_forwards(
-        forwards, hub_id="h1", entries=[shell("ssh_server_d1_iffi", 26001)]
+        forwards, hub_id="h1", entries=[shell("ssh_server_d1_iris", 26001)]
     )
 
     assert forwards.asked == []
     assert outcomes == {
-        "ssh_server_d1_iffi": {"code": "port_taken", "params": {"port": 26001}}
+        "ssh_server_d1_iris": {"code": "port_taken", "params": {"port": 26001}}
     }
 
 
@@ -350,16 +350,16 @@ def test_many_include_edits_at_once_all_finish_and_keep_the_persons_lines(tmp_pa
 
 
 def two_accounts() -> dict:
-    """The arguments of a refresh that lists one machine with the accounts lab and Iffi."""
+    """The arguments of a refresh that lists one machine with the accounts lab and Iris."""
     return {
         "entries": [
             dict(ssh_entry("SHA256:one")),
             dict(
                 ssh_entry("SHA256:one"),
-                id="ssh_server_d1_Iffi",
+                id="ssh_server_d1_Iris",
                 payload={
-                    "account": "Iffi",
-                    "host_key_fingerprint": "SHA256:iffi",
+                    "account": "Iris",
+                    "host_key_fingerprint": "SHA256:iris",
                     "account_key_fingerprint": "SHA256:one",
                 },
             ),
@@ -390,8 +390,8 @@ def written_two_accounts(tmp_path) -> SshConfigWriter:
 
 def test_an_alias_writes_each_capital_after_a_mark():
     assert host_key_alias("lab", "lab") == "lab@lab.nt"
-    assert host_key_alias("lab.home", "Iffi") == "+iffi@lab.home.nt"
-    assert host_key_alias("lab", "iffi") != host_key_alias("lab", "Iffi")
+    assert host_key_alias("lab.home", "Iris") == "+iris@lab.home.nt"
+    assert host_key_alias("lab", "iris") != host_key_alias("lab", "Iris")
 
 
 def test_each_account_key_is_kept_under_that_account_alias_alone(tmp_path):
@@ -402,14 +402,14 @@ def test_each_account_key_is_kept_under_that_account_alias_alone(tmp_path):
     text = writer.config_text()["text"]
 
     assert known == (
-        "lab@lab.nt ssh-ed25519 HOSTlab\n" "+iffi@lab.nt ssh-ed25519 HOSTIffi\n"
+        "lab@lab.nt ssh-ed25519 HOSTlab\n" "+iris@lab.nt ssh-ed25519 HOSTIris\n"
     )
     host_block, *match_blocks = text.strip().split("\n\n")
     assert host_block.startswith("Host lab.nt\n    User lab\n")
     assert "HostKeyAlias" not in host_block
     assert match_blocks == [
         'Match originalhost lab.nt user "lab"\n    HostKeyAlias lab@lab.nt',
-        'Match originalhost lab.nt user "Iffi"\n    HostKeyAlias +iffi@lab.nt',
+        'Match originalhost lab.nt user "Iris"\n    HostKeyAlias +iris@lab.nt',
     ]
 
 
@@ -434,7 +434,7 @@ def test_ssh_resolves_each_account_to_its_own_alias(tmp_path):
     writer = written_two_accounts(tmp_path)
 
     assert resolved_alias(writer.config_path, "lab@lab.nt") == "lab@lab.nt"
-    assert resolved_alias(writer.config_path, "Iffi@lab.nt") == "+iffi@lab.nt"
+    assert resolved_alias(writer.config_path, "Iris@lab.nt") == "+iris@lab.nt"
     assert resolved_alias(writer.config_path, "lab.nt") == "lab@lab.nt"
     assert resolved_alias(writer.config_path, "carol@lab.nt") == ""
 

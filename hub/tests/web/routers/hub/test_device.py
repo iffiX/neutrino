@@ -299,7 +299,7 @@ def test_the_ssh_block_carries_its_references_and_no_password_field(listed):
     ListRegistry.device.ssh = {
         "host": "192.168.100.2",
         "port": 22,
-        "username": "iffi",
+        "username": "iris",
         "auth": "password",
         "key_id": None,
         "login_id": "abc123",
@@ -311,7 +311,7 @@ def test_the_ssh_block_carries_its_references_and_no_password_field(listed):
     assert device["ssh"] == {
         "host": "192.168.100.2",
         "port": 22,
-        "username": "iffi",
+        "username": "iris",
         "auth": "password",
         "key_id": None,
         "key_name": None,
@@ -363,7 +363,7 @@ def annotate(client, device_id: str, ssh: dict):
         json={
             "device_id": device_id,
             "name": "xenode",
-            "ssh": {"host": "192.168.100.2", "port": 22, "username": "iffi", **ssh},
+            "ssh": {"host": "192.168.100.2", "port": 22, "username": "iris", **ssh},
         },
     )
 
@@ -386,7 +386,7 @@ def test_valid_references_are_stored_and_echoed(ssh_api):
     assert block == {
         "host": "192.168.100.2",
         "port": 22,
-        "username": "iffi",
+        "username": "iris",
         "auth": "password",
         "key_id": None,
         "login_id": login_id,
@@ -920,7 +920,7 @@ def install(client, device_id: str, **fields):
         "device_id": device_id,
         "host": "192.168.100.2",
         "port": 22,
-        "username": "iffi",
+        "username": "iris",
         **fields,
     }
     return client.post(f"{DEVICE_PATH}/agent/install", json=body)
@@ -954,7 +954,7 @@ def test_a_stored_key_is_the_credential_and_the_block_records_it(
     assert stored_ssh(tmp_path, device_id) == {
         "host": "192.168.100.2",
         "port": 22,
-        "username": "iffi",
+        "username": "iris",
         "auth": "key",
         "key_id": key_id,
         "login_id": None,
@@ -1048,9 +1048,9 @@ def test_a_typed_password_saved_becomes_a_login_the_block_names(
 
     assert started.status_code == 200
     (record,) = SecretVault().list_records(kind="login")
-    assert record.name == "iffi@192.168.100.2"
+    assert record.name == "iris@192.168.100.2"
     assert SecretVault().open(record.id) == {
-        "username": "iffi",
+        "username": "iris",
         "password": TYPED_PASSWORD,
     }
     assert stored_ssh(tmp_path, device_id)["login_id"] == record.id
@@ -1197,7 +1197,7 @@ ADDED_HOST = "192.168.100.40"
 
 
 def add(client, **fields):
-    body = {"host": ADDED_HOST, "port": 22, "username": "iffi", **fields}
+    body = {"host": ADDED_HOST, "port": 22, "username": "iris", **fields}
     return client.post(f"{DEVICE_PATH}/add", json=body)
 
 

@@ -79,7 +79,7 @@ pip install -e agent                 # nagent
 pip install -e client/desktop        # nclient
 
 black --check hub agent client packaging  # REQUIRED before every commit
-nhub scan-secrets                    # REQUIRED before every commit
+python3 packaging/ci/scan_secrets.py # REQUIRED before every commit
 cd hub && pytest -q -n 16 --dist loadgroup             # hub tests
 cd agent && pytest -q -n 16 --dist loadgroup           # agent tests
 cd client/desktop && pytest -q -n 16 --dist loadgroup  # desktop client tests

@@ -14,7 +14,8 @@ format, and they are exactly what identifies whose machine this is.
 The rules here are patterns, never literals. A rule listing the real values
 would itself be the leak, committed and searchable. So a real MAC is caught by
 its globally-unique OUI bit rather than by being on a list, and a real address
-by not being in a range reserved for documentation.
+by not being in a range reserved for documentation. The owner's names are the
+one list: the LICENSE publishes them.
 
 Pure: reads files, decides nothing about them.
 """
@@ -50,12 +51,17 @@ SCAN_MIN_CREDENTIAL_LENGTH = 12
 # Written on a line to say it was looked at and is fine.
 SCAN_ALLOW_MARKER = "scan: allow"
 
+# The owner's names.
+SCAN_OWNER_NAMES = ("iffi", "Muhan Li")  # scan: allow
+
+# The owner's accounts on the release sites.
+SCAN_OWNER_ACCOUNTS = ("iffiX", "iffi-X")  # scan: allow
+
 # Never worth reading: build output, dependencies, binaries, lock files.
 SCAN_SKIPPED_DIRECTORIES = (
     ".git",
     "node_modules",
     "dist",
-    "build",
     ".venv",
     "venv",
     "__pycache__",
@@ -167,6 +173,31 @@ _ASSIGNMENT_PATTERN = re.compile(
     r"|access[_-]?key|private[_-]?key|setup[_-]?key|credential)\b"
     r"\s*[:=]\s*[\"']([^\"']{8,})[\"']"
 )
+_OWNER_ACCOUNT_ALTERNATIVES = "|".join(
+    re.escape(account) for account in SCAN_OWNER_ACCOUNTS
+)
+# An owner's name or account between two characters that are not letters. A
+# name's words may be joined or split by anything but a letter.
+_OWNER_NAME_PATTERN = re.compile(
+    r"(?i)(?<![a-z])(?:"
+    + _OWNER_ACCOUNT_ALTERNATIVES
+    + "|"
+    + "|".join(
+        r"[\W\d_]*".join(re.escape(word) for word in name.split())
+        for name in SCAN_OWNER_NAMES
+    )
+    + r")(?![a-z])"
+)
+# An owner's account in an address: before a repository's name, or after
+# ``github`` in an application id.
+_OWNER_ADDRESS_PATTERN = re.compile(
+    r"(?i)(?<![a-z])(?:"
+    + _OWNER_ACCOUNT_ALTERNATIVES
+    + r")/(?=\w)|github[./_](?:"
+    + _OWNER_ACCOUNT_ALTERNATIVES
+    + r")(?![a-z])"
+)
+_COPYRIGHT_PATTERN = re.compile(r"(?i)\bcopyright\b")
 _ENTROPY_CANDIDATE_PATTERN = re.compile(r"[A-Za-z0-9+/_-]{28,}={0,2}")
 _IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9]*(?:[_-][A-Za-z0-9]+)+$")
 _VERSION_CONTEXT_PATTERN = re.compile(
@@ -264,6 +295,7 @@ class SecretScanner:
         matches += self._match_addresses(line)
         matches += self._match_macs(line)
         matches += self._match_assignments(line)
+        matches += self._match_owner_names(line)
         if self._is_entropy_checked:
             matches += self._match_entropy(line)
         return matches
@@ -307,6 +339,13 @@ class SecretScanner:
                 (f"assigned-{name.lower().replace('-', '_')}", _abbreviate(value))
             )
         return matches
+
+    def _match_owner_names(self, line: str) -> list[tuple]:
+        """The owner's names outside a copyright line and an address."""
+        if _COPYRIGHT_PATTERN.search(line):
+            return []
+        remainder = _OWNER_ADDRESS_PATTERN.sub(" ", line)
+        return [("owner-name", name) for name in _OWNER_NAME_PATTERN.findall(remainder)]
 
     def _match_entropy(self, line: str) -> list[tuple]:
         """Strings random enough to be a key nobody wrote a rule for."""

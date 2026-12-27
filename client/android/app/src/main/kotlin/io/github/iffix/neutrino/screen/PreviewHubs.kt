@@ -63,12 +63,12 @@ object PreviewHubs {
                 localPort = 30418,
             ),
             ChannelServiceEntry(
-                "vscode_d1_iffi_web",
+                "vscode_d1_iris_web",
                 "web",
-                "VS Code (iffi)",
+                "VS Code (iris)",
                 payload("url" to "http://192.168.10.20:8000/", "is_token_required" to true),
                 deviceName = "Argon",
-                appId = "vscode_d1_iffi",
+                appId = "vscode_d1_iris",
                 name = "web",
                 localPort = 25162,
             ),
@@ -82,12 +82,12 @@ object PreviewHubs {
         ),
         apps = listOf(
             ChannelApp("gitea_d1", "Gitea", "module", "d1", "Argon", "gitea.argon.localhost"),
-            ChannelApp("vscode_d1_iffi", "VS Code (iffi)", "module", "d1", "Argon", "vs-code-iffi.argon.localhost"),
+            ChannelApp("vscode_d1_iris", "VS Code (iris)", "module", "d1", "Argon", "vs-code-iris.argon.localhost"),
         ),
         terminals =
             listOf(
-                ChannelTerminal("d1", "Argon", isOnline = true, accounts = listOf("iffi", "lab")),
-                ChannelTerminal("d2", "Neutrino", isOnline = true, accounts = listOf("iffi")),
+                ChannelTerminal("d1", "Argon", isOnline = true, accounts = listOf("iris", "lab")),
+                ChannelTerminal("d2", "Neutrino", isOnline = true, accounts = listOf("iris")),
             ),
     )
 

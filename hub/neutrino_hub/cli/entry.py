@@ -50,10 +50,6 @@ COMMANDS = {
         "Install the newest release of the hub, or a package file",
     ),
     "vault": ("neutrino_hub.cli.vault", "Maintain the credential vault"),
-    "scan-secrets": (
-        "neutrino_hub.cli.scan_secrets",
-        "Check what a commit would carry",
-    ),
 }
 
 
@@ -111,12 +107,12 @@ def main() -> int:
     from neutrino_hub.platforms.detect import hub_platform
     from neutrino_hub.utils.constants import is_dev_root_set
 
-    # `run` is exempt beside scan-secrets: it is every unit's ExecStart, and
+    # `run` is exempt: it is every unit's ExecStart, and
     # systemd starts the proxy core deliberately unprivileged. `open` asks
     # for the rights it needs itself.
     platform = hub_platform()
     if (
-        arguments.command not in ("scan-secrets", "run", "status", "open")
+        arguments.command not in ("run", "status", "open")
         and not is_dev_root_set()
         and not platform.is_elevated()
     ):

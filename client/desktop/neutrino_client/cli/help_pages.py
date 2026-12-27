@@ -67,8 +67,8 @@ while it runs. After the address comes the path of the account's key file,
 which such a program logs in with.
 
 Example: nclient ssh list
-  lab-gpu     iffi 127.0.0.1:26017 /home/iffi/.ssh/neutrino/lab-gpu_iffi
-  iffi-mac    iffi 127.0.0.1:24802 /home/iffi/.ssh/neutrino/iffi-mac_iffi""",
+  lab-gpu     iris 127.0.0.1:26017 /home/iris/.ssh/neutrino/lab-gpu_iris
+  iris-mac    iris 127.0.0.1:24802 /home/iris/.ssh/neutrino/iris-mac_iris""",
     "ssh open": """Usage: nclient ssh open [<account>@]<machine> [-- <command>]
 
 Log in to a machine. With no account the first enabled one is used; with --
@@ -351,7 +351,7 @@ Remote desktop.
   list         the machines sharing their desktop
   connect      open the viewer
 
-Example: nclient rdp connect iffi-mac""",
+Example: nclient rdp connect iris-mac""",
     "rdp list": """Usage: nclient rdp list
 
 One line per machine sharing its desktop: who is at the screen, and whether a

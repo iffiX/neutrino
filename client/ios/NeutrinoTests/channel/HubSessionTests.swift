@@ -117,14 +117,14 @@ final class HubSessionTests: XCTestCase {
                     ]),
                     "terminals": .array([
                         .object([
-                            "device_id": .string("d1"), "name": .string("lab"), "accounts": .array([.string("iffi")]),
+                            "device_id": .string("d1"), "name": .string("lab"), "accounts": .array([.string("iris")]),
                         ])
                     ]),
                 ]))
         XCTAssertTrue(RunLoopWait.until { !session.view.apps.isEmpty })
         XCTAssertEqual(session.view.services.first?.localPort, 27311)
         XCTAssertEqual(session.view.services.first?.appId, "gitea_d1")
-        XCTAssertEqual(session.view.terminals.first?.accounts, ["iffi"])
+        XCTAssertEqual(session.view.terminals.first?.accounts, ["iris"])
         XCTAssertEqual(store.get("b1")?.gatewayUrls, [lan])
         XCTAssertTrue(RunLoopWait.until { self.fake.written("report").contains { $0.text("state_hash") == "h9" } })
     }

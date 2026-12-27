@@ -45,12 +45,12 @@ def test_sudo_steps_down_with_runuser_never_sudo(monkeypatch, tmp_path):
     monkeypatch.setattr(linux.shutil, "which", lambda name: "/usr/bin/xdg-open")
     monkeypatch.setattr(linux.os, "geteuid", lambda: 0)
     (tmp_path / "1000").mkdir()
-    monkeypatch.setenv("SUDO_USER", "iffi")
+    monkeypatch.setenv("SUDO_USER", "iris")
     monkeypatch.setenv("SUDO_UID", "1000")
 
     command = LinuxHubPlatform().browser_command(URL, user_runtime_root=tmp_path)
 
-    assert command[:4] == ["runuser", "-u", "iffi", "--"]
+    assert command[:4] == ["runuser", "-u", "iris", "--"]
     assert "sudo" not in command
 
 

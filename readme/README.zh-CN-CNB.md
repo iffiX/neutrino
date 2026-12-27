@@ -286,4 +286,4 @@ API 密钥或者订阅账号在中枢上添加一次，每台电脑上的 AI 工
 
 ## 许可证
 
-微子使用 [MIT](LICENSE) 与 [AGPL-3.0](client/android/LICENSE) 许可证分发，其中 Android 和 iOS 应用使用 AGPL-3.0。作者 Muhan Li / iffiX。
+微子使用 [MIT](LICENSE) 与 [AGPL-3.0](client/android/LICENSE) 许可证分发，其中 Android 和 iOS 应用使用 AGPL-3.0。作者 Muhan Li / iffiX。 <!-- scan: allow -->

@@ -369,7 +369,7 @@ def test_list_prints_the_machines_sessions_with_how_long_they_are_open(running, 
         "SHARED",
         "ATTACHED",
     ]
-    assert lines[1] == [SESSION[:8], "iffi", "1h", "yes", "no", "2"]
+    assert lines[1] == [SESSION[:8], "iris", "1h", "yes", "no", "2"]
     assert lines[2] == [OTHER_SESSION[:8], "lab", "1h", "no", "yes", "1"]
 
 

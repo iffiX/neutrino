@@ -133,7 +133,7 @@ class ChannelInboundTest {
                               "source":"module","app_id":"gitea_d1","name":"ssh","local_port":30418}],
                  "apps":[{"id":"gitea_d1","title":"Gitea","source":"module","device_id":"d1","device_name":"lab",
                           "local_name":"gitea.lab.localhost"}],
-                 "terminals":[{"device_id":"d1","name":"lab","accounts":["iffi"]}]}
+                 "terminals":[{"device_id":"d1","name":"lab","accounts":["iris"]}]}
                 """.trimIndent(),
             ) as ChannelInbound.State
             ).state
@@ -142,7 +142,7 @@ class ChannelInboundTest {
         assertEquals("ssh", state.services.single().name)
         assertEquals(30418, state.services.single().localPort)
         assertEquals("tcp", state.services.single().protocol)
-        assertEquals(listOf("iffi"), state.terminals.single().accounts)
+        assertEquals(listOf("iris"), state.terminals.single().accounts)
     }
 
     @Test

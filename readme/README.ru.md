@@ -307,4 +307,4 @@ nhub setup
 
 ## Лицензия
 
-Neutrino распространяется по лицензиям [MIT](../LICENSE) и [AGPL-3.0](../client/android/LICENSE). Приложения для Android и iOS используют AGPL-3.0. Автор: Muhan Li / iffiX.
+Neutrino распространяется по лицензиям [MIT](../LICENSE) и [AGPL-3.0](../client/android/LICENSE). Приложения для Android и iOS используют AGPL-3.0. Автор: Muhan Li / iffiX. <!-- scan: allow -->

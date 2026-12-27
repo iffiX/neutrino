@@ -274,7 +274,7 @@ packaging/
   shared/            Library modules, no main(): constants.py the names of
                      package files and machines, the Nuitka, WiX, pkg, makepkg
                      and RustDesk builders, the container runner, the cores
-                     cache.
+                     cache, the secret scan's rules.
   build/             One build_<target>.py per target: build_hub.py,
                      build_agent.py and build_client_desktop.py in containers;
                      build_hub_windows.py, build_hub_macos.py,
@@ -293,7 +293,9 @@ packaging/
                      check_demo.py opens the built panel demo in a
                      headless browser; check_cc_switch.py runs the
                      client's command shapes for every app against a
-                     built cc-switch-headless.
+                     built cc-switch-headless. scan_secrets.py checks what
+                     a commit would carry, in the workflow and before
+                     every commit.
   install/           install.sh for macOS and Linux and install.ps1 for
                      Windows: the one-command installers a release
                      publishes.

@@ -60,7 +60,7 @@ def test_a_devices_key_id_is_opened_from_the_vault(config_dir):
     key_id, fingerprint = stored_key()
 
     credentials = SshCredentials.from_dict(
-        {"host": "192.168.100.2", "username": "iffi", "key_id": key_id}
+        {"host": "192.168.100.2", "username": "iris", "key_id": key_id}
     )
 
     loaded = asyncssh.import_private_key(credentials.private_key)
@@ -72,7 +72,7 @@ def test_an_encrypted_key_carries_its_passphrase(config_dir):
     key_id, fingerprint = stored_key(PASSPHRASE)
 
     credentials = SshCredentials.from_dict(
-        {"host": "192.168.100.2", "username": "iffi", "key_id": key_id}
+        {"host": "192.168.100.2", "username": "iris", "key_id": key_id}
     )
 
     assert credentials.private_key_passphrase == PASSPHRASE
@@ -84,7 +84,7 @@ def test_an_encrypted_key_carries_its_passphrase(config_dir):
 
 def test_a_key_id_that_is_gone_leaves_no_material(config_dir, tmp_path):
     credentials = SshCredentials.from_dict(
-        {"host": "192.168.100.2", "username": "iffi", "key_id": "absent"}
+        {"host": "192.168.100.2", "username": "iris", "key_id": "absent"}
     )
 
     assert credentials.private_key is None
@@ -94,7 +94,7 @@ def test_a_key_id_that_is_gone_leaves_no_material(config_dir, tmp_path):
 def test_the_connection_is_given_a_loaded_key(config_dir, tmp_path):
     key_id, fingerprint = stored_key(PASSPHRASE)
     credentials = SshCredentials.from_dict(
-        {"host": "192.168.100.2", "username": "iffi", "key_id": key_id}
+        {"host": "192.168.100.2", "username": "iris", "key_id": key_id}
     )
 
     options = operator(credentials, tmp_path)._connect_options()
@@ -111,7 +111,7 @@ def test_a_key_file_named_by_the_config_is_still_used(config_dir, tmp_path):
     credentials = SshCredentials.from_dict(
         {
             "host": "192.168.100.2",
-            "username": "iffi",
+            "username": "iris",
             "private_key_path": str(path),
             "private_key_passphrase": PASSPHRASE,
         }
@@ -142,7 +142,7 @@ def test_a_vault_key_its_passphrase_does_not_open_is_refused_by_code(
     credentials = SshCredentials(
         host="192.168.100.2",
         port=22,
-        username="iffi",
+        username="iris",
         private_key=encrypted_key(),
         private_key_passphrase=passphrase,
     )
@@ -158,7 +158,7 @@ def test_a_key_file_with_a_passphrase_and_none_stored_is_refused_by_code(tmp_pat
     path = tmp_path / "id_ed25519"
     path.write_text(encrypted_key())
     credentials = SshCredentials(
-        host="127.0.0.1", port=1, username="iffi", private_key_path=str(path)
+        host="127.0.0.1", port=1, username="iris", private_key_path=str(path)
     )
 
     with pytest.raises(KeyMaterialError) as refused:
@@ -171,7 +171,7 @@ def test_a_password_device_offers_no_key(config_dir, tmp_path):
     credentials = SshCredentials.from_dict(
         {
             "host": "192.168.100.2",
-            "username": "iffi",
+            "username": "iris",
             "login_id": stored_password(LOGIN_PASSWORD),
         }
     )
@@ -186,7 +186,7 @@ def test_a_login_id_is_opened_from_the_vault(config_dir):
     credentials = SshCredentials.from_dict(
         {
             "host": "192.168.100.2",
-            "username": "iffi",
+            "username": "iris",
             "login_id": stored_password(LOGIN_PASSWORD),
         }
     )
@@ -196,7 +196,7 @@ def test_a_login_id_is_opened_from_the_vault(config_dir):
 
 def test_a_login_id_that_is_gone_leaves_no_material(config_dir, tmp_path):
     credentials = SshCredentials.from_dict(
-        {"host": "192.168.100.2", "username": "iffi", "login_id": "absent"}
+        {"host": "192.168.100.2", "username": "iris", "login_id": "absent"}
     )
 
     assert credentials.password is None
@@ -207,7 +207,7 @@ def test_a_login_id_naming_another_kind_leaves_no_material(config_dir):
     key_id, _ = stored_key()
 
     credentials = SshCredentials.from_dict(
-        {"host": "192.168.100.2", "username": "iffi", "login_id": key_id}
+        {"host": "192.168.100.2", "username": "iris", "login_id": key_id}
     )
 
     assert credentials.password is None

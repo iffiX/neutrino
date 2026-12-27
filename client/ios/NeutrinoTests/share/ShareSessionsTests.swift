@@ -8,7 +8,7 @@ final class ShareSessionsTests: XCTestCase {
     private var client = FakeShareClient()
     private var sessions: ShareSessions?
     private var material: Result<[String: JSONValue], ClientError> = .success([
-        "user": .string("smb_iffi"), "password": .string("generated"),
+        "user": .string("smb_iris"), "password": .string("generated"),
     ])
     private var asked = 0
     private var directory = FileManager.default.temporaryDirectory
@@ -249,14 +249,14 @@ final class ShareSessionsTests: XCTestCase {
     func testAMachineShareLogsInWithTheHubsLogin() throws {
         let sessions = try XCTUnwrap(self.sessions)
         sessions.open(machine)
-        XCTAssertEqual(client.connected?.login, ShareLogin(user: "smb_iffi", password: "generated"))  // scan: allow
+        XCTAssertEqual(client.connected?.login, ShareLogin(user: "smb_iris", password: "generated"))  // scan: allow
         XCTAssertNotNil(sessions.session)
         XCTAssertTrue(sessions.heldLogins.isEmpty)
         XCTAssertNil(secrets.items[SharePage.loginsAccount])
         sessions.suspend()
         sessions.foreground()
         XCTAssertEqual(asked, 2)
-        XCTAssertEqual(client.connected?.login, ShareLogin(user: "smb_iffi", password: "generated"))  // scan: allow
+        XCTAssertEqual(client.connected?.login, ShareLogin(user: "smb_iris", password: "generated"))  // scan: allow
     }
 
     func testAMachinesShareRefusingTheHubsLoginReadsTheHubLoginCodeAndForgetsNothing() throws {

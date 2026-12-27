@@ -22,14 +22,14 @@ def test_a_sudo_run_steps_down_to_the_calling_account(monkeypatch, tmp_path):
     monkeypatch.setattr(setup.os, "geteuid", lambda: 0)
     monkeypatch.setattr(setup, "SETUP_USER_RUNTIME_ROOT", tmp_path)
     (tmp_path / "1000").mkdir()
-    monkeypatch.setenv("SUDO_USER", "iffi")
+    monkeypatch.setenv("SUDO_USER", "iris")
     monkeypatch.setenv("SUDO_UID", "1000")
     monkeypatch.setenv("DISPLAY", ":0")
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
 
     command = setup._browser_command(URL)
 
-    assert command[:4] == ["runuser", "-u", "iffi", "--"]
+    assert command[:4] == ["runuser", "-u", "iris", "--"]
     assert f"XDG_RUNTIME_DIR={tmp_path / '1000'}" in command
     assert f"DBUS_SESSION_BUS_ADDRESS=unix:path={tmp_path / '1000'}/bus" in command
     assert "DISPLAY=:0" in command
@@ -50,7 +50,7 @@ def test_a_caller_with_no_session_opens_nothing(monkeypatch, tmp_path):
     monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/xdg-open")
     monkeypatch.setattr(setup.os, "geteuid", lambda: 0)
     monkeypatch.setattr(setup, "SETUP_USER_RUNTIME_ROOT", tmp_path)
-    monkeypatch.setenv("SUDO_USER", "iffi")
+    monkeypatch.setenv("SUDO_USER", "iris")
     monkeypatch.setenv("SUDO_UID", "1000")
 
     assert setup._browser_command(URL) is None

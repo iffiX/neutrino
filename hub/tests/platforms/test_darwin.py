@@ -157,7 +157,7 @@ def test_root_opens_the_page_as_the_account_sudo_names(monkeypatch):
         return completed("")
 
     account = darwin.pwd.struct_passwd(
-        ("iffi", "x", 501, 20, "", "/Users/iffi", "/bin/zsh")
+        ("iris", "x", 501, 20, "", "/Users/iris", "/bin/zsh")
     )
     monkeypatch.setattr(darwin.subprocess, "run", fake_run)
     monkeypatch.setattr(DarwinHubPlatform, "is_elevated", lambda self: True)
@@ -168,7 +168,7 @@ def test_root_opens_the_page_as_the_account_sudo_names(monkeypatch):
     ((command, keywords),) = calls
     assert command == ["open", "http://127.0.0.1:8080/"]
     assert (keywords["user"], keywords["group"]) == (account.pw_uid, account.pw_gid)
-    assert keywords["env"]["HOME"] == "/Users/iffi"
+    assert keywords["env"]["HOME"] == "/Users/iris"
 
 
 def test_root_with_nobody_signed_in_opens_nothing(monkeypatch):

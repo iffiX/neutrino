@@ -174,7 +174,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--packager",
-        default="iffiX <muhanli2022@u.northwestern.edu>",
+        default="iffiX <muhanli2022@u.northwestern.edu>",  # scan: allow
         help="the Packager tag",
     )
     arguments = parser.parse_args()
