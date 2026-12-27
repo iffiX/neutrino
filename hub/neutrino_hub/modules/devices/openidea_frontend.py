@@ -148,6 +148,8 @@ def _copy_program(source: Path, program: Path) -> None:
                 raise ValueError(f"{source.name} holds no {AR_DATA_PREFIX}")
             name = header[:16].decode("ascii", "replace").strip().rstrip("/")
             size = int(header[48:58].decode("ascii").strip() or "0")
+            if size < 0:
+                raise ValueError(f"{source.name} names a member of size {size}")
             if not name.startswith(AR_DATA_PREFIX):
                 deb.seek(size + (size & 1), io.SEEK_CUR)
                 continue

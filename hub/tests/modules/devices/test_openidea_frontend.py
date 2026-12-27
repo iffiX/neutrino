@@ -14,6 +14,7 @@ import io
 import json
 import struct
 import tarfile
+import threading
 from pathlib import Path
 
 import pytest
@@ -173,6 +174,35 @@ def test_a_file_that_is_no_deb_is_refused(tmp_path):
 
     with pytest.raises(ValueError, match="no deb"):
         make_openidea_frontend(source, tmp_path / "made.tar.gz")
+
+
+def test_a_deb_member_of_negative_size_is_refused(tmp_path):
+    """A seek back by the size would read the same header again and again."""
+    header = (
+        b"debian-binary/".ljust(16)
+        + b"0".ljust(12)
+        + b"0".ljust(6)
+        + b"0".ljust(6)
+        + b"100644".ljust(8)
+        + b"-60".ljust(10)
+        + b"`\n"
+    )
+    source = tmp_path / "loop.deb"
+    source.write_bytes(b"!<arch>\n" + header)
+    raised: list = []
+
+    def make():
+        try:
+            make_openidea_frontend(source, tmp_path / "made.tar.gz")
+        except ValueError as error:
+            raised.append(error)
+
+    worker = threading.Thread(target=make, daemon=True)
+    worker.start()
+    worker.join(5)
+
+    assert not worker.is_alive()
+    assert "size" in str(raised[0])
 
 
 def test_a_program_of_another_machine_is_refused():
