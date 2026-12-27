@@ -420,6 +420,7 @@
   "ui.overlay.routes_hint": "コンソールのNetworksで、下の各サブネットをResourceとしてネットワークに追加し、Access Control Policyを設定すると、ピアがこのルートを使えるようになります。",
   "ui.overlay.routes_title": "LANルート",
   "ui.overlay.ranges_title": "仮想ネットワークのアドレス範囲",
+  "ui.overlay.ways_title": "方法",
   "ui.overlay.ranges_network": "仮想ネットワーク",
   "ui.overlay.ranges_range": "アドレス範囲",
   "ui.overlay.ranges_overlap": "重複",

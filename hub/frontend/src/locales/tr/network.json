@@ -420,6 +420,7 @@
   "ui.overlay.routes_hint": "Konsolda Networks altında, aşağıdaki her alt ağı ağınıza Resource olarak ekleyin ve eşlerin rotayı kullanabilmesi için ona bir Access Control Policy verin.",
   "ui.overlay.routes_title": "Yerel ağ rotaları",
   "ui.overlay.ranges_title": "Sanal ağ adres aralıkları",
+  "ui.overlay.ways_title": "Yöntemler",
   "ui.overlay.ranges_network": "Sanal ağ",
   "ui.overlay.ranges_range": "Adres aralığı",
   "ui.overlay.ranges_overlap": "Çakışma",

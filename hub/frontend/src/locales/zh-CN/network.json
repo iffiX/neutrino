@@ -420,6 +420,7 @@
   "ui.overlay.routes_hint": "在控制台的 Networks 下，把下面每个子网作为 Resource 添加到你的网络，并为它配一条 Access Control Policy，节点才能使用这条路由。",
   "ui.overlay.routes_title": "局域网路由",
   "ui.overlay.ranges_title": "虚拟网网段",
+  "ui.overlay.ways_title": "方法",
   "ui.overlay.ranges_network": "虚拟网",
   "ui.overlay.ranges_range": "网段",
   "ui.overlay.ranges_overlap": "重叠",

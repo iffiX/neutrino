@@ -420,6 +420,7 @@
   "ui.overlay.routes_hint": "В консоли в разделе Networks добавьте каждую подсеть ниже как Resource вашей сети и назначьте ей Access Control Policy, чтобы узлы могли пользоваться маршрутом.",
   "ui.overlay.routes_title": "Маршруты локальной сети",
   "ui.overlay.ranges_title": "Диапазоны адресов виртуальных сетей",
+  "ui.overlay.ways_title": "Способы",
   "ui.overlay.ranges_network": "Виртуальная сеть",
   "ui.overlay.ranges_range": "Диапазон",
   "ui.overlay.ranges_overlap": "Пересечение",

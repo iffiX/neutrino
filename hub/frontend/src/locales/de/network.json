@@ -420,6 +420,7 @@
   "ui.overlay.routes_hint": "In der Konsole unter Networks jedes Subnetz unten als Resource des Netzwerks hinzufügen und ihm eine Access Control Policy geben, damit Peers die Route nutzen können.",
   "ui.overlay.routes_title": "LAN-Routen",
   "ui.overlay.ranges_title": "Adressbereiche der virtuellen Netzwerke",
+  "ui.overlay.ways_title": "Methoden",
   "ui.overlay.ranges_network": "Virtuelles Netzwerk",
   "ui.overlay.ranges_range": "Adressbereich",
   "ui.overlay.ranges_overlap": "Überschneidung",

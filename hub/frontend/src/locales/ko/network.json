@@ -420,6 +420,7 @@
   "ui.overlay.routes_hint": "콘솔의 Networks에서 아래의 각 서브넷을 네트워크의 Resource로 추가하고 Access Control Policy를 지정해야 피어가 이 경로를 사용할 수 있습니다.",
   "ui.overlay.routes_title": "LAN 경로",
   "ui.overlay.ranges_title": "가상 네트워크 대역",
+  "ui.overlay.ways_title": "방법",
   "ui.overlay.ranges_network": "가상 네트워크",
   "ui.overlay.ranges_range": "대역",
   "ui.overlay.ranges_overlap": "겹침",

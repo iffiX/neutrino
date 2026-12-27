@@ -420,6 +420,7 @@
   "ui.overlay.routes_hint": "In the console under Networks, add each subnet below as a Resource of your network, and give it an Access Control Policy so peers may use the route.",
   "ui.overlay.routes_title": "LAN routes",
   "ui.overlay.ranges_title": "Virtual network ranges",
+  "ui.overlay.ways_title": "Methods",
   "ui.overlay.ranges_network": "Network",
   "ui.overlay.ranges_range": "Range",
   "ui.overlay.ranges_overlap": "Overlap",
