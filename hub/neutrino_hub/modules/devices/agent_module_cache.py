@@ -655,8 +655,10 @@ class AgentModuleCache:
             if on_progress is not None:
                 on_progress(f"hub: making {title} from {upstream['file']}")
             made = work / MADE_FILE_NAME
+            upstream_path = work / Path(upstream["file"]).name
+            os.replace(download.path, upstream_path)
             try:
-                RECIPES[artifact["recipe"]](download.path, made)
+                RECIPES[artifact["recipe"]](upstream_path, made)
                 tree = GIT_TREE_PREFIX + tar_gz_tree_hex(made)
             except OSError:
                 raise

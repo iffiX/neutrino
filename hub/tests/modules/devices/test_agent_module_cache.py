@@ -1265,6 +1265,24 @@ def test_a_recipe_that_fails_names_the_upstream_file_and_why(made, root, monkeyp
     assert list(root.iterdir()) == []
 
 
+def test_a_recipe_reads_the_upstream_file_under_the_name_the_manifest_gives(
+    made, root, monkeypatch
+):
+    """The server's recipe tells a Windows program by its file's name."""
+    names: list = []
+
+    def recorded(source, target):
+        names.append(source.name)
+        return made_tarball(source, target)
+
+    monkeypatch.setattr(agent_module_cache, "RECIPES", {"openidea_frontend": recorded})
+    cache = made_cache(root, {"https://vendor.example/v2.0/desk_2.0_amd64.deb": DEB})
+
+    cache.artifact(module="webdesk", artifact="front", digest=made, platform=LINUX)
+
+    assert names == ["desk_2.0_amd64.deb"]
+
+
 @pytest.mark.parametrize(
     "error",
     [
