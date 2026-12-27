@@ -806,5 +806,12 @@
   "ui.modules.step.artifact.vscode.cli": "Web hizmetini yükle",
   "ui.modules.step.artifact.vscode.desktop": "Masaüstü uygulamasını yükle",
   "ui.modules.step.artifact.vs_codium.web": "Web hizmetini yükle",
-  "ui.modules.step.artifact.vs_codium.desktop": "Masaüstü uygulamasını yükle"
+  "ui.modules.step.artifact.vs_codium.desktop": "Masaüstü uygulamasını yükle",
+  "ui.module_title.openidea": "OpenIDEA",
+  "ui.module_catalog.openidea": "Tarayıcıda OpenIDEA, her hesap için bir tane, ve masaüstü uygulaması.",
+  "ui.openidea.apply": "OpenIDEA'yı uygula",
+  "ui.openidea.apply_hint": "Bu makinede işaretlenen her hesap için OpenIDEA'yı başlatır.",
+  "ui.modules.step.artifact.openidea.server": "OpenIDEA sunucusunu yükle",
+  "ui.modules.step.artifact.openidea.frontend": "OpenIDEA web sayfasını yükle",
+  "ui.modules.step.artifact.openidea.desktop": "OpenIDEA masaüstünü yükle"
 }

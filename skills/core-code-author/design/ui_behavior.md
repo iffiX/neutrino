@@ -1419,11 +1419,11 @@ version on the version line.
 
 The rows of the module list, each a tab, come in one order, the modules
 every system runs first: Terminal, the SSH server, Remote desktop, File
-share, Gitea, Ollama, ComfyUI, VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, Claude Code, Codex, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi, Antigravity CLI, Grok Build Desktop, ZCode, SiYuan,
+share, Gitea, Ollama, ComfyUI, VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, Claude Code, Codex, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi, Antigravity CLI, Grok Build Desktop, ZCode, OpenIDEA, SiYuan,
 Containers, Hermes WebUI, Ayakaleaf, AstrBot. The order is the row order of the hub's description table
 ([agent/module_template.md](agent/module_template.md), "The hub side"), in
 which `GET /api/agent/module` sends the rows, and the page keeps it. The
-twenty-two modules of the account layer are drawn by one `instances_panel.tsx`
+twenty-three modules of the account layer are drawn by one `instances_panel.tsx`
 from the hub's description table. Its apply bar and frame
 are lit while the module reads `failed` or `install_failed`, and its apply with
 nothing changed sends `POST /api/agent/module/<name>/apply`. A module the machine cannot

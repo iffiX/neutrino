@@ -100,6 +100,12 @@ export const MODULE_DESCRIPTORS: Record<string, ModuleDescriptor> = {
     applyHint: "ui.kimi_code.apply_hint",
     field: null,
   },
+  openidea: {
+    name: "openidea",
+    apply: "ui.openidea.apply",
+    applyHint: "ui.openidea.apply_hint",
+    field: null,
+  },
   claude_code: {
     name: "claude_code",
     apply: "ui.claude_code.apply",

@@ -806,5 +806,12 @@
   "ui.modules.step.artifact.vscode.cli": "Webサービスをインストール",
   "ui.modules.step.artifact.vscode.desktop": "デスクトップ版をインストール",
   "ui.modules.step.artifact.vs_codium.web": "Webサービスをインストール",
-  "ui.modules.step.artifact.vs_codium.desktop": "デスクトップ版をインストール"
+  "ui.modules.step.artifact.vs_codium.desktop": "デスクトップ版をインストール",
+  "ui.module_title.openidea": "OpenIDEA",
+  "ui.module_catalog.openidea": "ブラウザで使うOpenIDEAです。アカウントごとに1つで、デスクトップ版もあります。",
+  "ui.openidea.apply": "OpenIDEAを適用",
+  "ui.openidea.apply_hint": "このマシンで、チェックした各アカウントのOpenIDEAを起動します。",
+  "ui.modules.step.artifact.openidea.server": "OpenIDEAサーバーをインストール",
+  "ui.modules.step.artifact.openidea.frontend": "OpenIDEAのWebページをインストール",
+  "ui.modules.step.artifact.openidea.desktop": "OpenIDEAデスクトップ版をインストール"
 }

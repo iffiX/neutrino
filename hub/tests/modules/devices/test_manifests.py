@@ -40,6 +40,7 @@ from neutrino_hub.modules.devices.manifests import (
     entry_version,
     guest_login_of,
     is_digest_checked,
+    is_made_artifact,
     load_module_manifests,
     load_tool_manifests,
     manifest_methods,
@@ -554,6 +555,7 @@ def test_the_manifests_come_back_in_the_order_every_list_of_modules_shows():
         "agy",
         "grok_build_desktop",
         "zcode",
+        "openidea",
         "siyuan",
         "podman",
         "hermes_webui",
@@ -639,6 +641,7 @@ def test_every_shipped_manifest_names_its_publisher():
         "agy": "Google",
         "grok_build_desktop": "xAI",
         "zcode": "Z.ai",
+        "openidea": "l0ng-ai/openidea",
         "kimi_code": "MoonshotAI/kimi-code",
         "siyuan": "siyuan-note/siyuan",
         "hermes_webui": "nesquena/hermes-webui and NousResearch/hermes-agent",
@@ -2308,6 +2311,12 @@ SHIPPED_UNINSTALL_LINES = {
         "每个账户在 ~/.kimi-code 里的设置和会话都保留，在本模块之外安装的 Kimi "
         "Code 也保留。",
     ),
+    "openidea": (
+        False,
+        "Each account's settings and project data in ~/.openidea stay, and so do "
+        "the projects themselves.",
+        "每个账户在 ~/.openidea 里的设置和项目数据都保留，项目本身也保留。",
+    ),
     "siyuan": (
         False,
         "Each account's notes stay in {data_dir}.",
@@ -3528,6 +3537,7 @@ SHIPPED_GUEST_LOGINS = {
     "dsh": "run_account",
     "codebuddy_code": "run_account",
     "kimi_code": "run_account",
+    "openidea": "run_account",
     "hermes_webui": "run_account",
     "astrbot": "run_account",
     "siyuan": "run_account",
@@ -3898,6 +3908,109 @@ def test_comfyui_s_recipe_names_the_lock_of_one_build_with_its_sets():
         "source",
         "mcp",
     ]
+
+
+# --- a file the hub makes ---
+
+
+def made_artifact(**overrides) -> dict:
+    """A front end the hub makes from the version's deb."""
+    artifact = {
+        "name": "front",
+        "kind": "tar_gz",
+        "directory": "dist",
+        "digest": "git-tree:" + "2" * 40,
+        "recipe": "openidea_frontend",
+        "from": {
+            "file": "desk_{version}_amd64.deb",
+            "digest": "sha256:" + "3" * 64,
+            "sources": ["https://vendor.example/v{version}/{file}"],
+        },
+    }
+    artifact.update(overrides)
+    return artifact
+
+
+def with_made(manifest: dict, **overrides) -> dict:
+    hub_params(manifest)["artifacts"].append(made_artifact(**overrides))
+    return manifest
+
+
+def test_the_loader_takes_a_made_file_beside_the_entry_s_artifacts(manifests_dir):
+    write_manifest(manifests_dir, "sample", with_made(valid_manifest()))
+
+    artifacts = entry_artifacts(
+        load_module_manifests()["sample"],
+        load_module_manifests()["sample"]["platforms"]["windows-amd64"],
+    )
+
+    assert artifacts[-1] == made_artifact()
+    assert is_made_artifact(artifacts[-1])
+    assert not is_made_artifact(artifacts[0])
+
+
+def test_the_recipe_the_state_holds_names_no_recipe_and_no_upstream_file():
+    recipe = module_recipe(
+        {
+            "runner": "sample",
+            "install": {
+                "method": "hub",
+                "params": {"version": "1.0", "artifacts": [made_artifact()]},
+            },
+        }
+    )
+
+    assert recipe["params"]["artifacts"] == [
+        {
+            "name": "front",
+            "kind": "tar_gz",
+            "digest": "git-tree:" + "2" * 40,
+            "directory": "dist",
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    "overrides, said",
+    [
+        ({"kind": "zip"}, "must be tar_gz"),
+        ({"recipe": "vscode_frontend"}, "names no recipe"),
+        ({"digest": "sha256:" + "2" * 64}, "git-tree"),
+        ({"directory": "server"}, "beside another"),
+        ({"file": "front.tar.gz"}, "file"),
+        ({"from": {"file": "desk.deb", "digest": "sha256:" + "3" * 64}}, "sources"),
+        (
+            {
+                "from": {
+                    "file": "desk.deb",
+                    "digest": "git-tree:" + "3" * 40,
+                    "sources": ["https://vendor.example/{file}"],
+                }
+            },
+            "from digest",
+        ),
+        (
+            {
+                "from": {
+                    "file": "desk.deb",
+                    "digest": "sha256:" + "3" * 64,
+                    "sources": ["https://vendor.example/desk.deb"],
+                }
+            },
+            "{file}",
+        ),
+    ],
+)
+def test_the_loader_refuses_a_made_file_of_another_shape(
+    overrides, said, manifests_dir
+):
+    write_manifest(manifests_dir, "sample", with_made(valid_manifest(), **overrides))
+
+    with pytest.raises(ValueError) as refusal:
+        load_module_manifests()
+
+    assert "sample.json" in str(refusal.value)
+    assert said in str(refusal.value)
 
 
 # --- components, their shortcuts and a module no longer supported ---

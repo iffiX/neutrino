@@ -478,5 +478,6 @@
   "ui.services.terminal_attached": "{count}명 연결됨",
   "ui.services.terminal_kept": "유지",
   "ui.services.terminal_shared": "공유",
-  "ui.services.description_vs_codium_module": "{host}의 VSCodium 모듈이 {account} 계정용으로 게시"
+  "ui.services.description_vs_codium_module": "{host}의 VSCodium 모듈이 {account} 계정용으로 게시",
+  "ui.services.description_openidea_module": "{host}의 OpenIDEA 모듈이 {account} 계정용으로 게시"
 }

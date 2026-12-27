@@ -140,6 +140,7 @@
   "code.module_consent_needed": "{name} modülünü burada kurmak için önce lisans koşullarının kabul edilmesi gerekir.",
   "code.module_digest_mismatch": "Modül, sabitlenmiş sağlama değeriyle eşleşmiyor.",
   "code.module_fetch_too_large": "Bu indirme, bir modül kurulum dosyasının {limit_mb} MB sınırını aşıyor.",
+  "code.module_make_failed": "Hub, {file} dosyasından modül dosyasını oluşturamadı: {detail}",
   "code.module_missing": "Bu modül makinede yok.",
   "code.module_not_installed": "{name} kurulu değil, bu yüzden bu işlem yapılamaz: {action}",
   "code.module_not_optional": "{name} panelin kurduğu ya da kaldırdığı bir modül değil.",
@@ -452,5 +453,6 @@
   "code.components_empty": "En az bir bileşen seçin.",
   "code.component_unknown": "Bu makinede {component} bileşeni yok.",
   "code.component_unsupported": "Bu makineye {component} bileşeni yüklenemez.",
-  "code.network_app_not_chosen": "{module} web hizmeti seçili olmadığından hesaplar için açılamaz."
+  "code.network_app_not_chosen": "{module} web hizmeti seçili olmadığından hesaplar için açılamaz.",
+  "code.openidea_port_taken": "Makinedeki {port} portu dolu, bu yüzden {account} hesabının OpenIDEA'sı dinleyecek yer bulamıyor."
 }

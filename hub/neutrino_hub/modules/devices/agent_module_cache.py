@@ -13,6 +13,9 @@ and kept by the tree of its files. A file whose publisher names no digest
 is kept under the hex of its ``none:`` digest, the SHA-256 of its address,
 its head alone checked. A lock of Python packages is a file of
 the hub's own package beside its manifest, served once its sha256 holds.
+A made file is a tarball the cache makes once per version: it fetches the
+upstream file the artifact's ``from`` names, runs the artifact's recipe, and
+keeps the result under the git tree of its files, which it records.
 Once a new file is in
 place, the files of no module some machine names, and of no version the
 manifests pin, are deleted; cc-switch's pinned files stay.
@@ -21,6 +24,7 @@ Not pure: fetches over the network and writes under the state root.
 """
 
 import logging
+import os
 import re
 import shutil
 import threading
@@ -45,19 +49,26 @@ from neutrino_hub.modules.devices.constants import (
     AGENT_MODULE_PROGRESS_PERCENT_STEP,
     DEVICE_ARTIFACT_FILE_KINDS,
     DEVICE_ARTIFACT_KIND_UV_LOCK,
+    DEVICE_RECIPE_OPENIDEA_FRONTEND,
+    DEVICE_RECIPE_OPENIDEA_SERVER,
 )
+from neutrino_hub.modules.devices.made_files import made_digest, record_made
 from neutrino_hub.modules.devices.module_releases import ModuleReleaseStore
 from neutrino_hub.modules.devices.manifests import (
     artifact_file,
     artifact_sources,
     entry_artifacts,
     entry_version,
+    is_made_artifact,
     load_module_manifests,
     lock_digest,
     lock_path,
     load_tool_manifests,
     resolve_platform_entry,
 )
+from neutrino_hub.modules.devices.openidea_frontend import make_openidea_frontend
+from neutrino_hub.modules.devices.openidea_server import make_openidea_server
+from neutrino_hub.utils.git_tree import GIT_TREE_PREFIX, tar_gz_tree_hex
 from neutrino_hub.utils.source_fetch import (
     REASON_DIGEST_MISMATCH,
     SourceFetcher,
@@ -75,6 +86,16 @@ CACHE_NAME_PATTERN = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}|[0-9a-f]{128}")
 # A file a 0.5 hub kept, ``<module>-<platform>-<16 hex of its digest>``,
 # which no hub serves any more.
 CACHE_OLD_NAME_PATTERN = re.compile(r"[a-z0-9_]+(?:-[a-z0-9_]+)+-[0-9a-f]{16}")
+# Each recipe's function, by the name a made file's ``recipe`` names. It reads
+# the upstream file and writes the made tarball.
+RECIPES = {
+    DEVICE_RECIPE_OPENIDEA_FRONTEND: make_openidea_frontend,
+    DEVICE_RECIPE_OPENIDEA_SERVER: make_openidea_server,
+}
+# The folder a recipe works in, named after the upstream file's digest, and
+# the tarball it writes there.
+MADE_WORK_PREFIX = ".make-"
+MADE_FILE_NAME = "made.tar.gz"
 
 
 @dataclass
@@ -303,7 +324,9 @@ class AgentModuleCache:
                 whose file does not hash to it,
                 ``download_failed {file, sources}`` when no source serves
                 it, ``module_fetch_too_large {limit_mb}`` for a file past 2
-                GiB, and ``module_cache_unwritable {detail}`` when the cache
+                GiB, ``module_make_failed {file, detail}`` when a made
+                file's recipe fails or makes another tree than the digest,
+                and ``module_cache_unwritable {detail}`` when the cache
                 cannot be written.
         """
         manifest = load_module_manifests().get(module) or load_tool_manifests().get(
@@ -333,6 +356,10 @@ class AgentModuleCache:
                 artifact=artifact,
                 digest=digest,
             )
+        if is_made_artifact(named):
+            return self._made_file(
+                manifest, entry, module, platform, named, version, digest, on_progress
+            )
         file = artifact_file(named, version)
         title = artifact_title(manifest, entry, named, version=version)
         hexed = hex_of(digest)
@@ -356,6 +383,59 @@ class AgentModuleCache:
                 )
                 self._prune()
         return AgentModuleArtifact(path=path, digest=digest, file=file, title=title)
+
+    def make(
+        self,
+        *,
+        module: str,
+        artifact: str,
+        platform: dict,
+        version: str,
+        on_progress: "Callable[[str], None] | None" = None,
+    ) -> str:
+        """Make one version's made file, or find it made, and give its digest.
+
+        Args:
+            module: The module.
+            artifact: The made file's name.
+            platform: The tuple the machine reported.
+            version: The tested version or a listed one.
+            on_progress: Called with each ``hub:`` line; None writes no line.
+
+        Returns:
+            The made file's ``git-tree:<hex>``, which :func:`made_digest`
+            records.
+
+        Raises:
+            AgentArtifactFetchError: ``module_unknown {name}``,
+                ``no_platform_build {module}``, ``module_artifact_unknown
+                {module, artifact, digest}`` when the entry names no made
+                file of that name or the feeds list no upstream file of the
+                version, and every code :meth:`artifact` raises for a fetch
+                or a make.
+        """
+        manifest = load_module_manifests().get(module)
+        if manifest is None:
+            raise AgentArtifactFetchError("module_unknown", name=module)
+        _, entry = resolve_platform_entry(manifest, platform)
+        if entry is None:
+            raise AgentArtifactFetchError("no_platform_build", module=module)
+        named = next(
+            (
+                held
+                for held in entry_artifacts(manifest, entry)
+                if held.get("name") == artifact and is_made_artifact(held)
+            ),
+            None,
+        )
+        if named is None:
+            raise AgentArtifactFetchError(
+                "module_artifact_unknown", module=module, artifact=artifact, digest=""
+            )
+        made = self._made_file(
+            manifest, entry, module, platform, named, version, "", on_progress
+        )
+        return made.digest
 
     def kept_digests(self) -> set:
         """The digests the cache keeps files of.
@@ -383,11 +463,23 @@ class AgentModuleCache:
                 # A listed version also names its npm package and its images.
                 # Their digests name no file here, and npm's is no sha256.
                 file_names = {artifact.get("name") for artifact in files}
+                recipes = {
+                    artifact["name"]: artifact["recipe"]
+                    for artifact in files
+                    if is_made_artifact(artifact)
+                }
                 for listed in self._releases.listed_by_key(name, platform_key):
                     if str(listed.get("version", "")) not in versions.get(name, ()):
                         continue
                     for artifact_name, held in (listed.get("artifacts") or {}).items():
-                        if artifact_name in file_names and held.get("digest"):
+                        if artifact_name in recipes:
+                            upstream = (held.get("from") or {}).get("digest", "")
+                            made = made_digest(
+                                recipes[artifact_name], upstream, root=self._root
+                            )
+                            if made:
+                                kept.add(hex_of(made))
+                        elif artifact_name in file_names and held.get("digest"):
                             kept.add(hex_of(held["digest"]))
         return kept
 
@@ -409,6 +501,12 @@ class AgentModuleCache:
                 return None, "", None
             for listed in self._releases.listed(module, platform):
                 held = (listed.get("artifacts") or {}).get(name)
+                if held and is_made_artifact(artifact):
+                    upstream = (held.get("from") or {}).get("digest", "")
+                    made = made_digest(artifact["recipe"], upstream, root=self._root)
+                    if made and made == digest:
+                        return artifact, str(listed.get("version", "")), None
+                    continue
                 if not held or held.get("digest") != digest:
                     continue
                 version = str(listed.get("version", ""))
@@ -467,20 +565,134 @@ class AgentModuleCache:
                 return artifact
         return None
 
-    def _fetch(self, artifact, file, digest, path, on_progress, *, sources) -> None:
-        """Fetch one artifact from its sources, check it, and put it in place.
+    def _made_file(
+        self, manifest, entry, module, platform, artifact, version, digest, on_progress
+    ) -> AgentModuleArtifact:
+        """One version's made file, made first when the cache does not hold it.
+
+        Raises:
+            AgentArtifactFetchError: ``module_artifact_unknown`` when no
+                upstream file of the version is known, and every code of a
+                fetch or a make.
+        """
+        upstream = self._upstream(manifest, entry, module, platform, artifact, version)
+        if upstream is None:
+            raise AgentArtifactFetchError(
+                "module_artifact_unknown",
+                module=module,
+                artifact=artifact["name"],
+                digest=digest,
+            )
+        title = artifact_title(manifest, entry, artifact, version=version)
+        recipe = artifact["recipe"]
+        with self._lock_for(MADE_WORK_PREFIX + hex_of(upstream["digest"])):
+            known = digest or made_digest(recipe, upstream["digest"], root=self._root)
+            if known and self._is_held(self._root / hex_of(known), known):
+                if on_progress is not None:
+                    on_progress(f"hub: {title} is in the cache")
+            else:
+                known = self._make(artifact, upstream, title, digest, on_progress)
+                self._prune()
+        return AgentModuleArtifact(
+            path=self._root / hex_of(known),
+            digest=known,
+            file=f"{recipe}-{version}.tar.gz",
+            title=title,
+        )
+
+    def _upstream(
+        self, manifest, entry, module, platform, artifact, version
+    ) -> "dict | None":
+        """The upstream file a made file of one version is made from, as
+        ``{file, digest, sources}``; None when the version is neither the
+        tested one nor listed."""
+        source = artifact["from"]
+        file = artifact_file(source, version)
+        if version == entry_version(manifest, entry):
+            return {
+                "file": file,
+                "digest": source["digest"],
+                "sources": artifact_sources(source, version),
+            }
+        for listed in self._releases.listed(module, platform):
+            if str(listed.get("version", "")) != version:
+                continue
+            held = ((listed.get("artifacts") or {}).get(artifact["name"]) or {}).get(
+                "from"
+            ) or {}
+            if not held.get("digest"):
+                return None
+            return {
+                "file": file,
+                "digest": held["digest"],
+                "sources": list(
+                    held.get("sources") or artifact_sources(source, version)
+                ),
+            }
+        return None
+
+    def _make(self, artifact, upstream, title, digest, on_progress) -> str:
+        """Fetch the upstream file, run the recipe, and keep the tarball under
+        the git tree of its files; return that tree as a digest.
 
         Raises:
             AgentArtifactFetchError: ``download_failed``,
-                ``module_fetch_too_large`` or ``module_cache_unwritable``;
-                nothing is left on disk.
+                ``module_fetch_too_large`` and ``module_cache_unwritable`` as
+                for a fetch, and ``module_make_failed {file, detail}`` when
+                the recipe fails or makes another tree than ``digest``.
+        """
+        work = self._root / (MADE_WORK_PREFIX + hex_of(upstream["digest"]))
+        try:
+            shutil.rmtree(work, ignore_errors=True)
+            work.mkdir(parents=True)
+            download = self._fetch_download(
+                upstream["file"],
+                upstream["digest"],
+                work,
+                on_progress,
+                sources=upstream["sources"],
+            )
+            if on_progress is not None:
+                on_progress(f"hub: making {title} from {upstream['file']}")
+            made = work / MADE_FILE_NAME
+            try:
+                RECIPES[artifact["recipe"]](download.path, made)
+                tree = GIT_TREE_PREFIX + tar_gz_tree_hex(made)
+            except ValueError as error:
+                raise AgentArtifactFetchError(
+                    "module_make_failed",
+                    file=upstream["file"],
+                    detail=str(error)[:200],
+                ) from error
+            if digest and tree != digest:
+                raise AgentArtifactFetchError(
+                    "module_make_failed",
+                    file=upstream["file"],
+                    detail=f"made {tree}, the manifest names {digest}",
+                )
+            os.replace(made, self._root / hex_of(tree))
+            record_made(artifact["recipe"], upstream["digest"], tree, root=self._root)
+        except OSError as error:
+            raise AgentArtifactFetchError(
+                "module_cache_unwritable", detail=str(error)[:200]
+            ) from error
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        return tree
+
+    def _fetch_download(self, file, digest, directory, on_progress, *, sources):
+        """Download one file into ``directory``, its digest checked.
+
+        Raises:
+            AgentArtifactFetchError: ``download_failed``,
+                ``module_fetch_too_large`` or ``module_cache_unwritable``.
         """
         try:
-            download = self._fetcher.fetch_file(
+            return self._fetcher.fetch_file(
                 file=file,
                 sources=sources,
                 digest=digest,
-                directory=self._root,
+                directory=directory,
                 limit=AGENT_MODULE_FETCH_LIMIT_BYTES,
                 on_line=on_progress,
             )
@@ -494,6 +706,18 @@ class AgentModuleCache:
             raise AgentArtifactFetchError(
                 "module_cache_unwritable", detail=str(error)[:200]
             ) from error
+
+    def _fetch(self, artifact, file, digest, path, on_progress, *, sources) -> None:
+        """Fetch one artifact from its sources, check it, and put it in place.
+
+        Raises:
+            AgentArtifactFetchError: ``download_failed``,
+                ``module_fetch_too_large`` or ``module_cache_unwritable``;
+                nothing is left on disk.
+        """
+        download = self._fetch_download(
+            file, digest, self._root, on_progress, sources=sources
+        )
         kind = str(artifact.get("kind", ""))
         tail = (
             file_tail(download.path, download.size)

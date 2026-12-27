@@ -239,6 +239,7 @@ MODULE_NAMES = (
     "gemini_cli",
     "pi",
     "agy",
+    "openidea",
     "siyuan",
     "hermes_webui",
     "ayakaleaf",

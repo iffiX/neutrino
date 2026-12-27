@@ -131,6 +131,7 @@ APPLY_ORDER = (
     "agy",
     "grok_build_desktop",
     "zcode",
+    "openidea",
     "siyuan",
     "remote_desktop",
 )

@@ -297,6 +297,23 @@ class InstanceHooks:
             OSError: When a file cannot be removed.
         """
 
+    def binary_path(self, artifact: dict) -> str:
+        """Where a ``binary`` or an ``appimage`` artifact is kept.
+
+        Args:
+            artifact: The artifact.
+
+        Returns:
+            The program's path.
+
+        Raises:
+            ModuleApplyError: ``install_failed`` for a module that keeps no
+                program of its own.
+        """
+        raise ModuleApplyError(
+            "install_failed", {"detail": f"{self.name} keeps no program"}
+        )
+
     def is_install_owed(self, recipe: dict) -> bool:
         """Whether the install's steps are to run although the module's check finds it.
 
@@ -706,6 +723,22 @@ class InstancesModuleRunner(ModuleRunner):
             The hooks' steps.
         """
         return self._hooks.install_steps(recipe, steps)
+
+    def binary_path(self, recipe: dict, artifact: dict) -> str:
+        """Where a ``binary`` or an ``appimage`` artifact is kept, as the module's hooks say.
+
+        Args:
+            recipe: The module's recipe.
+            artifact: The artifact.
+
+        Returns:
+            The program's path.
+
+        Raises:
+            ModuleApplyError: ``install_failed`` for a module that keeps no
+                program of its own.
+        """
+        return self._hooks.binary_path(artifact)
 
     def install_artifact(self, recipe: dict, artifact: dict, path: str) -> None:
         """Put one artifact on the machine as its kind says, then tidy the module's directory.

@@ -56,6 +56,7 @@ neutrino_hub = [
     "data/context_lengths.json",
     "data/ai_vendors.json",
     "data/model_prices.json",
+    "data/brotli_dictionary.bin",
     "data/examples/*/*.json",
     "data/examples/*/*/*.json",
     "data/frontend/**/*",

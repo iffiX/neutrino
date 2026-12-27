@@ -10,7 +10,7 @@ newly enabled account's secrets once and keeps them across a disable,
 checks the section on the agent as the state will carry it, wants the
 module running and pushes; a set on a stopped module keeps it stopped and
 pushes; an account that is not available or named twice is refused; VS Code's set waits for its terms; the terms route
-answers the same view; an apply on a failed module of any of the twenty-one
+answers the same view; an apply on a failed module of any of the account layer's
 puts a retry mark and pushes; the rows of a command line program whose
 settings the AI tools switch writes carry each account's last AI tools
 result, no module serves ``copy`` or ``prefer``, and CodeBuddy Code and Kimi
@@ -33,7 +33,7 @@ from tests.conftest import unlock_vault
 from tests.web.module_api_box import DEVICE, OFFLINE, module_box
 
 ACCEPTED_AT = "2026-10-05T08:00:00+00:00"
-TWENTY_TWO = [
+ACCOUNT_LAYER = [
     "terminal",
     "ssh_server",
     "samba",
@@ -55,6 +55,7 @@ TWENTY_TWO = [
     "gemini_cli",
     "pi",
     "agy",
+    "openidea",
     "siyuan",
 ]
 
@@ -86,13 +87,13 @@ def stored(tmp_path, module: str) -> dict:
     return json.loads(path.read_text())
 
 
-def test_the_table_gives_the_twenty_two_account_layer_modules_a_router_and_no_other():
-    assert list(module_instances.ROUTERS) == TWENTY_TWO
+def test_the_table_gives_every_account_layer_module_a_router_and_no_other():
+    assert list(module_instances.ROUTERS) == ACCOUNT_LAYER
     assert "gitea" not in module_instances.ROUTERS
     assert "remote_desktop" not in module_instances.ROUTERS
 
 
-@pytest.mark.parametrize("module", TWENTY_TWO)
+@pytest.mark.parametrize("module", ACCOUNT_LAYER)
 def test_each_router_serves_the_read_the_apply_and_the_set_at_its_own_path(module):
     paths = sorted(
         (sorted(route.methods - {"HEAD", "OPTIONS"})[0], route.path)
@@ -109,7 +110,7 @@ def test_each_router_serves_the_read_the_apply_and_the_set_at_its_own_path(modul
 
 
 @pytest.mark.parametrize("state", ["failed", "install_failed"])
-@pytest.mark.parametrize("module", TWENTY_TWO)
+@pytest.mark.parametrize("module", ACCOUNT_LAYER)
 def test_an_apply_on_a_failed_module_puts_a_retry_mark_and_pushes(api, module, state):
     client, runtime = api
     runtime.report(DEVICE, module, state=state)

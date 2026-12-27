@@ -204,6 +204,7 @@ Chinese: SiYuan is 思源笔记.
 | `gemini_cli` | Gemini CLI | Gemini CLI |
 | `pi` | pi | pi |
 | `agy` | Antigravity CLI | Antigravity CLI |
+| `openidea` | OpenIDEA | OpenIDEA |
 | `hermes_webui` | Hermes WebUI | Hermes WebUI |
 | `ayakaleaf` | Ayakaleaf | Ayakaleaf |
 | `astrbot` | AstrBot | AstrBot |
@@ -212,7 +213,7 @@ Chinese: SiYuan is 思源笔记.
 
 ## Software the owner installs
 
-Gitea, Ollama, ComfyUI, VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, SiYuan, Hermes WebUI,
+Gitea, Ollama, ComfyUI, VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, OpenIDEA, SiYuan, Hermes WebUI,
 Ayakaleaf, AstrBot, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code and Qoder CLI are programs the machine's owner installs on their own machine through a module. The text
 rules follow from that:
 
@@ -220,7 +221,7 @@ rules follow from that:
 | --- | --- |
 | A module page names the publisher's terms only where the publisher asks for acceptance; VS Code is the one such module ([ui_behavior.md](ui_behavior.md), "Terms before a module opens"). No other module page carries a licence line or a line saying that the owner installs the software. | |
 | No surface says the hub downloads, provides, bundles or distributes third-party software, in either language (代为下载, 提供, 自带). A sentence about the mechanism, in a standard page or a code comment, makes the module's installer its subject. The source chip's 自带 marks the modules the agent carries alone, and never one of these programs ("The machine page's words"). | `The module's installer fetches the archive.`, never `The hub downloads VS Code.` |
-| The **About** card on the Settings page credits only the components the hub's own package carries on that system and in that edition, such as xray, CLIProxyAPI, NetBird, EasyTier, frp and tun2socks. Gitea, Ollama, ComfyUI, VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, SiYuan, Hermes WebUI, Ayakaleaf, AstrBot, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code and Qoder CLI are never on it. | |
+| The **About** card on the Settings page credits only the components the hub's own package carries on that system and in that edition, such as xray, CLIProxyAPI, NetBird, EasyTier, frp and tun2socks, and Brotli, whose dictionary the hub's Brotli decoder carries. Gitea, Ollama, ComfyUI, VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, OpenIDEA, SiYuan, Hermes WebUI, Ayakaleaf, AstrBot, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code and Qoder CLI are never on it. | |
 
 The VS Code notice and its button:
 
@@ -661,6 +662,9 @@ which takes no step of its own:
 | `ui.modules.step.artifact.cloudcli.node`, `ui.modules.step.artifact.codeg.node`, `ui.modules.step.artifact.dsh.node`, `ui.modules.step.artifact.grok_build.node`, `ui.modules.step.artifact.minimax_code.node`, `ui.modules.step.artifact.codebuddy_code.node`, `ui.modules.step.artifact.qoder_cli.node`, `ui.modules.step.artifact.gemini_cli.node` | Install Node.js | 安装 Node.js |
 | `ui.modules.step.artifact.gemini_cli.gemini` | Install Gemini CLI | 安装 Gemini CLI |
 | `ui.modules.step.artifact.codeg.server` | Install the Codeg server | 安装 Codeg 服务端 |
+| `ui.modules.step.artifact.openidea.server` | Install the OpenIDEA server | 安装 OpenIDEA 服务端 |
+| `ui.modules.step.artifact.openidea.frontend` | Install the OpenIDEA web page | 安装 OpenIDEA 网页 |
+| `ui.modules.step.artifact.openidea.desktop` | Install OpenIDEA desktop | 安装 OpenIDEA 桌面版 |
 | `ui.modules.step.artifact.gitea.git` | Install Git | 安装 Git |
 | `ui.modules.step.artifact.gitea.gitea` | Install Gitea | 安装 Gitea |
 | `ui.modules.step.artifact.comfyui.python` | Install Python | 安装 Python |
@@ -741,6 +745,7 @@ machine's system.
 | `pi` | no | Each account's settings in ~/.pi stay, and so does a copy of pi installed outside this module. | 每个账户在 ~/.pi 里的设置都保留，在本模块之外安装的 pi 也保留。 |
 | `agy` | no | Each account's settings in ~/.gemini/antigravity-cli stay, and so does a copy of Antigravity CLI installed outside this module. | 每个账户在 ~/.gemini/antigravity-cli 里的设置都保留，在本模块之外安装的 Antigravity CLI 也保留。 |
 | `kimi_code` | no | Each account's settings and sessions in ~/.kimi-code stay, and so does a copy of Kimi Code installed outside this module. | 每个账户在 ~/.kimi-code 里的设置和会话都保留，在本模块之外安装的 Kimi Code 也保留。 |
+| `openidea` | no | Each account's settings and project data in ~/.openidea stay, and so do the projects themselves. | 每个账户在 ~/.openidea 里的设置和项目数据都保留，项目本身也保留。 |
 | `siyuan` | no | Each account's notes stay in {data_dir}. | 每个账户的笔记留在 {data_dir}。 |
 | `hermes_webui` | yes | The conversations, settings and workspace files are deleted and cannot be recovered. | 对话、设置和工作区里的文件都会删除，无法恢复。 |
 | `ayakaleaf` | yes | The papers and projects are deleted and cannot be recovered. | 论文和项目都会删除，无法恢复。 |
@@ -873,6 +878,20 @@ are in `locales/<language>/modules.json`, and the Services page's line in
 | `ui.kimi_code.apply` | Apply Kimi Code | 应用 Kimi Code |
 | `ui.kimi_code.apply_hint` | Starts Kimi Code for each checked account on this machine. | 在这个系统上为每个勾选的账户启动 Kimi Code。 |
 | `ui.services.description_kimi_code_module`, the Services page's provenance line of the `web` entry | published by the Kimi Code module on {host} for {account} | 由 {host} 上的 Kimi Code 模块为 {account} 发布 |
+
+## The OpenIDEA tab's words
+
+[ui_behavior.md](ui_behavior.md), "The machine page", places them. The keys
+are in `locales/<language>/modules.json`, the code in `codes.json`, and the
+Services page's line in `devices.json`.
+
+| Key | English | Chinese |
+| --- | --- | --- |
+| `ui.module_catalog.openidea`, in the `ai_editor` category | OpenIDEA in the browser, one per account, and its desktop app. | 浏览器里的 OpenIDEA，每个账户一个，还有它的桌面版。 |
+| `ui.openidea.apply` | Apply OpenIDEA | 应用 OpenIDEA |
+| `ui.openidea.apply_hint` | Starts OpenIDEA for each checked account on this machine. | 在这个系统上为每个勾选的账户启动 OpenIDEA。 |
+| `ui.services.description_openidea_module`, the Services page's provenance line of the `web` entry | published by the OpenIDEA module on {host} for {account} | 由 {host} 上的 OpenIDEA 模块为 {account} 发布 |
+| `code.openidea_port_taken` | Port {port} on the machine is taken, so OpenIDEA of {account} has nowhere to listen. | 这个系统的端口 {port} 已被占用，{account} 的 OpenIDEA 无法在上面监听。 |
 
 ## The Ollama tab's words
 

@@ -806,5 +806,12 @@
   "ui.modules.step.artifact.vscode.cli": "Install the web service",
   "ui.modules.step.artifact.vscode.desktop": "Install the desktop app",
   "ui.modules.step.artifact.vs_codium.web": "Install the web service",
-  "ui.modules.step.artifact.vs_codium.desktop": "Install the desktop app"
+  "ui.modules.step.artifact.vs_codium.desktop": "Install the desktop app",
+  "ui.module_title.openidea": "OpenIDEA",
+  "ui.module_catalog.openidea": "OpenIDEA in the browser, one per account, and its desktop app.",
+  "ui.openidea.apply": "Apply OpenIDEA",
+  "ui.openidea.apply_hint": "Starts OpenIDEA for each checked account on this machine.",
+  "ui.modules.step.artifact.openidea.server": "Install the OpenIDEA server",
+  "ui.modules.step.artifact.openidea.frontend": "Install the OpenIDEA web page",
+  "ui.modules.step.artifact.openidea.desktop": "Install OpenIDEA desktop"
 }

@@ -478,5 +478,6 @@
   "ui.services.terminal_attached": "接続中{count}",
   "ui.services.terminal_kept": "保持",
   "ui.services.terminal_shared": "共有",
-  "ui.services.description_vs_codium_module": "{host}のVSCodiumモジュールが{account}向けに公開"
+  "ui.services.description_vs_codium_module": "{host}のVSCodiumモジュールが{account}向けに公開",
+  "ui.services.description_openidea_module": "{host}のOpenIDEAモジュールが{account}向けに公開"
 }

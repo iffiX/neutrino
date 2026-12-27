@@ -7,11 +7,15 @@ around the fetch: which entry and which artifact a ``package {module,
 artifact, digest}`` names, the file named by its digest, the head check, the
 2 GiB limit, two askers sharing one fetch, and the files a new one leaves.
 A lock comes from the hub's own package while its sha256 holds, and a tag's
-archive is checked and kept by the git tree of its files.
+archive is checked and kept by the git tree of its files. A made file is
+made once from its upstream file by its recipe, checked and kept by the git
+tree of what the recipe wrote, and recorded by its upstream file's digest.
 """
 
 import base64
 import hashlib
+import io
+import tarfile
 import threading
 
 import pytest
@@ -27,8 +31,16 @@ from neutrino_hub.modules.devices.agent_module_cache import (
     looks_like_kind,
 )
 from neutrino_hub.modules.devices.constants import AGENT_MODULE_FETCH_LIMIT_BYTES
+from neutrino_hub.modules.devices.made_files import made_digest
+from neutrino_hub.modules.devices.openidea_frontend import make_openidea_frontend
+from neutrino_hub.utils.git_tree import tar_gz_tree_hex
 from neutrino_hub.utils.source_fetch import unchecked_digest
 from tests.conftest import FakeSourceFetcher
+from tests.modules.devices.test_openidea_frontend import (
+    build_deb,
+    build_program,
+    golden_assets,
+)
 from tests.utils.test_source_fetch import Behaviour, Source
 from tests.utils.test_source_fetch import fetcher as loopback_fetcher
 
@@ -1039,3 +1051,279 @@ def test_a_tag_s_archive_is_checked_by_its_tree_and_kept_under_it(
     assert served.path.read_bytes() == body
     assert again.path == served.path
     assert lines == ["hub: Lock desk 3.0 (source) is in the cache"]
+
+
+# --- A file the hub makes ---
+
+DEB = b"!<arch>\nthe upstream deb of 2.0"
+DEB_LISTED = b"!<arch>\nthe upstream deb of 2.1"
+DEB_URL = "https://vendor.example/v{version}/{file}"
+
+
+def made_tarball(source, target) -> int:
+    """A recipe that packs the upstream file's bytes as ``dist/upstream``."""
+    data = source.read_bytes()
+    with tarfile.open(target, "w:gz") as archive:
+        member = tarfile.TarInfo("dist/upstream")
+        member.size = len(data)
+        member.mode = 0o644
+        archive.addfile(member, io.BytesIO(data))
+    return 1
+
+
+def failing_recipe(source, target) -> int:
+    """A recipe that finds no front end in the upstream file."""
+    raise ValueError("the program holds no front end table with /index.html")
+
+
+def made_tree(upstream: bytes, tmp_path) -> str:
+    """The git tree :func:`made_tarball` writes for an upstream file."""
+    source = tmp_path / "upstream_for_tree"
+    source.write_bytes(upstream)
+    made_tarball(source, tmp_path / "tree.tar.gz")
+    return "git-tree:" + tar_gz_tree_hex(tmp_path / "tree.tar.gz")
+
+
+def made_manifest(tree: str) -> dict:
+    """A module of one archive and one made file, its tested version 2.0."""
+    return {
+        "name": "webdesk",
+        "title": "Web desk",
+        "platforms": {
+            "linux-amd64": hub_entry(
+                "2.0",
+                [
+                    {
+                        "name": "front",
+                        "kind": "tar_gz",
+                        "directory": "dist",
+                        "digest": tree,
+                        "recipe": "openidea_frontend",
+                        "from": {
+                            "file": "desk_{version}_amd64.deb",
+                            "digest": digest(DEB),
+                            "sources": [DEB_URL],
+                        },
+                    }
+                ],
+            )
+        },
+    }
+
+
+class ListedRelease:
+    """The feeds' listing of webdesk 2.1, its made file's upstream deb."""
+
+    def listed(self, module, platform):
+        return self.listed_by_key(module, "linux-amd64")
+
+    def listed_by_key(self, module, platform_key):
+        if module != "webdesk" or platform_key != "linux-amd64":
+            return []
+        return [
+            {
+                "version": "2.1",
+                "artifacts": {"front": {"from": {"digest": digest(DEB_LISTED)}}},
+            }
+        ]
+
+
+@pytest.fixture
+def made(monkeypatch, tmp_path):
+    """The webdesk manifest with the test's recipe in place of the real one."""
+    tree = made_tree(DEB, tmp_path)
+    held = {"webdesk": made_manifest(tree)}
+    monkeypatch.setattr(agent_module_cache, "load_module_manifests", lambda: held)
+    monkeypatch.setattr(agent_module_cache, "load_tool_manifests", lambda: {})
+    monkeypatch.setattr(
+        agent_module_cache, "RECIPES", {"openidea_frontend": made_tarball}
+    )
+    return tree
+
+
+def made_cache(root, bodies: dict, **kw) -> AgentModuleCache:
+    return AgentModuleCache(
+        root=root,
+        fetcher=FakeSourceFetcher(bodies),
+        named_modules=lambda: {"webdesk"},
+        named_versions=lambda: {"webdesk": ("2.1",)},
+        releases=ListedRelease(),
+        **kw,
+    )
+
+
+def test_a_made_file_is_made_from_its_upstream_file_and_kept_under_its_tree(made, root):
+    lines: list = []
+    cache = made_cache(root, {"https://vendor.example/v2.0/desk_2.0_amd64.deb": DEB})
+
+    held = cache.artifact(
+        module="webdesk",
+        artifact="front",
+        digest=made,
+        platform=LINUX,
+        on_progress=lines.append,
+    )
+
+    assert held.path == root / made.split(":")[1]
+    assert held.digest == made
+    assert held.file == "openidea_frontend-2.0.tar.gz"
+    assert tar_gz_tree_hex(held.path) == made.split(":")[1]
+    assert lines == [
+        "hub: fetching desk_2.0_amd64.deb from vendor.example",
+        "hub: making Web desk 2.0 from desk_2.0_amd64.deb",
+    ]
+    assert sorted(path.name for path in root.iterdir()) == sorted(
+        [made.split(":")[1], "made.json"]
+    )
+    assert made_digest("openidea_frontend", digest(DEB), root=root) == made
+
+
+def test_a_made_file_held_is_served_with_no_fetch(made, root):
+    cache = made_cache(root, {"https://vendor.example/v2.0/desk_2.0_amd64.deb": DEB})
+    cache.artifact(module="webdesk", artifact="front", digest=made, platform=LINUX)
+    lines: list = []
+
+    cache.artifact(
+        module="webdesk",
+        artifact="front",
+        digest=made,
+        platform=LINUX,
+        on_progress=lines.append,
+    )
+
+    assert lines == ["hub: Web desk 2.0 is in the cache"]
+    assert len(cache._fetcher.asked) == 1
+
+
+def test_a_listed_version_is_made_from_its_own_upstream_file_and_recorded(
+    made, root, tmp_path
+):
+    cache = made_cache(
+        root, {"https://vendor.example/v2.1/desk_2.1_amd64.deb": DEB_LISTED}
+    )
+
+    tree = cache.make(module="webdesk", artifact="front", platform=LINUX, version="2.1")
+    held = cache.artifact(
+        module="webdesk", artifact="front", digest=tree, platform=LINUX
+    )
+
+    assert tree == made_tree(DEB_LISTED, tmp_path)
+    assert made_digest("openidea_frontend", digest(DEB_LISTED), root=root) == tree
+    assert held.file == "openidea_frontend-2.1.tar.gz"
+    assert root.joinpath(tree.split(":")[1]).is_file()
+
+
+def test_a_version_no_feed_lists_is_refused(made, root):
+    cache = made_cache(root, {})
+
+    with pytest.raises(AgentArtifactFetchError) as raised:
+        cache.make(module="webdesk", artifact="front", platform=LINUX, version="2.2")
+
+    assert raised.value.code == "module_artifact_unknown"
+
+
+def test_a_tree_that_differs_from_the_manifest_s_is_refused_and_kept_nowhere(
+    made, root, monkeypatch
+):
+    monkeypatch.setitem(
+        agent_module_cache.load_module_manifests()["webdesk"]["platforms"][
+            "linux-amd64"
+        ]["install"]["params"]["artifacts"][0],
+        "digest",
+        "git-tree:" + "0" * 40,
+    )
+    cache = made_cache(root, {"https://vendor.example/v2.0/desk_2.0_amd64.deb": DEB})
+
+    with pytest.raises(AgentArtifactFetchError) as raised:
+        cache.artifact(
+            module="webdesk",
+            artifact="front",
+            digest="git-tree:" + "0" * 40,
+            platform=LINUX,
+        )
+
+    assert raised.value.code == "module_make_failed"
+    assert raised.value.params["file"] == "desk_2.0_amd64.deb"
+    assert made.split(":")[1] in raised.value.params["detail"]
+    assert list(root.iterdir()) == []
+
+
+def test_a_recipe_that_fails_names_the_upstream_file_and_why(made, root, monkeypatch):
+    monkeypatch.setattr(
+        agent_module_cache, "RECIPES", {"openidea_frontend": failing_recipe}
+    )
+    cache = made_cache(root, {"https://vendor.example/v2.0/desk_2.0_amd64.deb": DEB})
+
+    with pytest.raises(AgentArtifactFetchError) as raised:
+        cache.artifact(module="webdesk", artifact="front", digest=made, platform=LINUX)
+
+    assert raised.value.code == "module_make_failed"
+    assert raised.value.params == {
+        "file": "desk_2.0_amd64.deb",
+        "detail": "the program holds no front end table with /index.html",
+    }
+    assert list(root.iterdir()) == []
+
+
+def test_an_upstream_file_of_other_bytes_fails_its_download(made, root):
+    cache = made_cache(
+        root, {"https://vendor.example/v2.0/desk_2.0_amd64.deb": DEB_LISTED}
+    )
+
+    with pytest.raises(AgentArtifactFetchError) as raised:
+        cache.artifact(module="webdesk", artifact="front", digest=made, platform=LINUX)
+
+    assert raised.value.code == "download_failed"
+    assert raised.value.params["sources"][0]["reason"] == "digest_mismatch"
+
+
+def test_a_prune_keeps_the_made_files_of_the_tested_and_a_named_version(
+    made, root, tmp_path
+):
+    cache = made_cache(
+        root,
+        {
+            "https://vendor.example/v2.0/desk_2.0_amd64.deb": DEB,
+            "https://vendor.example/v2.1/desk_2.1_amd64.deb": DEB_LISTED,
+        },
+    )
+    listed = cache.make(
+        module="webdesk", artifact="front", platform=LINUX, version="2.1"
+    )
+    (root / hexed(OLD)).write_bytes(OLD)
+
+    cache.artifact(module="webdesk", artifact="front", digest=made, platform=LINUX)
+
+    assert {path.name for path in root.iterdir()} == {
+        made.split(":")[1],
+        listed.split(":")[1],
+        "made.json",
+    }
+
+
+def test_the_real_recipe_makes_the_front_end_of_a_deb(monkeypatch, root, tmp_path):
+    """The deb holds three real assets of 0.1.63 in a program built like Tauri's."""
+    assets = golden_assets("0.1.63")[:3]
+    deb = build_deb(
+        build_program([[(path, data) for path, data, _ in assets]]), tmp_path
+    ).read_bytes()
+    reference = tmp_path / "reference.tar.gz"
+    source = tmp_path / "reference.deb"
+    source.write_bytes(deb)
+    make_openidea_frontend(source, reference)
+    tree = "git-tree:" + tar_gz_tree_hex(reference)
+    held = {"webdesk": made_manifest(tree)}
+    held["webdesk"]["platforms"]["linux-amd64"]["install"]["params"]["artifacts"][0][
+        "from"
+    ]["digest"] = digest(deb)
+    monkeypatch.setattr(agent_module_cache, "load_module_manifests", lambda: held)
+    monkeypatch.setattr(agent_module_cache, "load_tool_manifests", lambda: {})
+    cache = made_cache(root, {"https://vendor.example/v2.0/desk_2.0_amd64.deb": deb})
+
+    served = cache.artifact(
+        module="webdesk", artifact="front", digest=tree, platform=LINUX
+    )
+
+    with tarfile.open(served.path, "r:gz") as archive:
+        names = sorted(member.name for member in archive if member.isfile())
+    assert names == sorted(f"dist{path}" for path, _, _ in assets)

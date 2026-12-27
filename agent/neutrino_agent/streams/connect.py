@@ -35,6 +35,7 @@ INSTANCE_MODULES = (
     "dsh",
     "codebuddy_code",
     "kimi_code",
+    "openidea",
     "siyuan",
 )
 # The modules whose instances publish their port only while they run.

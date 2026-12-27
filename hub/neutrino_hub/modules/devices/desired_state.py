@@ -71,6 +71,7 @@ from neutrino_hub.modules.devices.manifests import (
     guest_login_of,
     load_module_manifests,
     load_tool_manifests,
+    module_components,
     resolve_platform_entry,
 )
 from neutrino_hub.modules.devices.constants import (
@@ -94,11 +95,13 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_SAMBA_USER_PREFIX,
     DEVICE_SAMBA_USER_CUT_OS,
     DEVICE_SSH_SERVER_KEY_KEY,
+    DEVICE_PROGRAMS_PATH_MODULES,
     DEVICE_SSH_SERVER_MODULE,
     DEVICE_TERMINAL_MODULE,
     DEVICE_RETRY_MARK_KEY,
     DEVICE_TAKEN_OVER_KEY,
     DEVICE_AUTO_UPDATE_KEY,
+    DEVICE_CAPABILITY_NETWORK_APP,
     DEVICE_COMPONENTS_KEY,
     DEVICE_FORWARDER_TOKEN_EXPIRY_BYTES,
     DEVICE_FORWARDER_TOKEN_LIFETIME_S,
@@ -335,8 +338,8 @@ def account_layer_agent_config(
         context_lengths: Each served name's ``{context_length,
             input_limit, output_limit}``, for such a module; None names none.
         programs_of: Account to the modules with a launcher it is enabled
-            in, which the Terminal's accounts and the SSH server's instances
-            carry; None names none.
+            in, which the Terminal's accounts and the SSH server's and
+            OpenIDEA's instances carry; None names none.
 
     Returns:
         The Terminal module's ``{accounts: [{account, shell_path,
@@ -401,6 +404,7 @@ def account_layer_agent_config(
             sent[sealed.opened_key] = opened
         if row.name == DEVICE_SSH_SERVER_MODULE:
             sent["shell_path"] = by_name[account].shell_path
+        if row.name in DEVICE_PROGRAMS_PATH_MODULES:
             sent["programs"] = list(programs.get(account) or [])
         if row.is_login_named:
             _with_password(sent, by_name[account], is_windows)
@@ -1959,6 +1963,7 @@ class DesiredStateStore:
         machine_slug: str = SERVICES_MACHINE_SLUG_FALLBACK,
         releases: "ModuleReleaseStore | None" = None,
         newest_runs: "dict | None" = None,
+        on_unmade=None,
     ) -> tuple:
         """One device's whole desired state and its hash.
 
@@ -1969,7 +1974,9 @@ class DesiredStateStore:
         data moves forward only, a chosen or tested version older than the
         module's newest run gives way to the newest run's recipe, and a
         newest run the feeds do not list holds the module with
-        ``is_taken_over``, ``modules.json`` unchanged. One it
+        ``is_taken_over``, ``modules.json`` unchanged. A chosen version whose
+        made files the hub's cache has not made holds the module the same
+        way until they are made. One it
         does not name, and one the machine has already settled, is left out,
         so the agent leaves it as it is. The three modules the agent
         carries, ``terminal``, ``remote_desktop`` and ``ssh_server``, are
@@ -2000,6 +2007,9 @@ class DesiredStateStore:
                 module its tested recipe.
             newest_runs: Module to the newest version it has run at on the
                 machine, as its last report says; None is none.
+            on_unmade: Called with ``(module, version, names)`` for a chosen
+                version whose made files of those names are not made yet;
+                None calls nothing.
 
         Returns:
             ``(desired, hash)``, the document being
@@ -2037,28 +2047,33 @@ class DesiredStateStore:
             )
             if version and releases is not None and recipe:
                 chosen = releases.recipe(name, platform, version)
+                unmade = [] if chosen else releases.unmade(name, platform, version)
+                if unmade:
+                    is_held = True
+                    if on_unmade is not None:
+                        on_unmade(name, version, unmade)
                 recipe = chosen if chosen else recipe
             if name == DEVICE_COMFYUI_MODULE:
                 recipe = comfyui.built_recipe(
                     self.read(key, name), platform, shared["manifests"]
                 )
             manifest = shared["manifests"].get(name)
-            recipe = component_recipe(
-                recipe,
+            components = chosen_components(
                 manifest,
+                resolve_platform_entry(manifest or {}, platform)[1],
                 platform,
-                chosen_components(
-                    manifest,
-                    resolve_platform_entry(manifest or {}, platform)[1],
-                    platform,
-                    entry.get(DEVICE_COMPONENTS_KEY),
-                ),
+                entry.get(DEVICE_COMPONENTS_KEY),
             )
+            recipe = component_recipe(recipe, manifest, platform, components)
+            config = self.agent_config(
+                key, name, self.read(key, name), platform, **shared
+            )
+            is_served = _serves_instances(manifest, components)
+            if components and "instances" in config and not is_served:
+                config["instances"] = []
             modules[name] = {
                 "want": entry["want"],
-                "config": self.agent_config(
-                    key, name, self.read(key, name), platform, **shared
-                ),
+                "config": config,
                 "install": recipe,
             }
             if marks.get(name):
@@ -2187,6 +2202,15 @@ def _fresh_token(secret: str, now: "float | None") -> str:
         secret,
         expiry=int(moment) + DEVICE_FORWARDER_TOKEN_LIFETIME_S,
         nonce=secrets.token_bytes(DEVICE_FORWARDER_TOKEN_NONCE_BYTES),
+    )
+
+
+def _serves_instances(manifest: "dict | None", components: list) -> bool:
+    """Whether one of the components a machine installs gives a network app, whose instances the module runs."""
+    held = module_components(manifest)
+    return any(
+        DEVICE_CAPABILITY_NETWORK_APP in (held.get(name) or {}).get("capabilities", ())
+        for name in components
     )
 
 

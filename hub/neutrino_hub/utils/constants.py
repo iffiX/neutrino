@@ -96,6 +96,11 @@ UTILS_DATA_DIR = UTILS_PACKAGE_ROOT / "data"
 # machine's first config is a copy from here. They ship inside the package
 # rather than beside the real files, which are not in git at all.
 UTILS_EXAMPLES_DIR = UTILS_DATA_DIR / "examples"
+# The static dictionary of RFC 7932, Appendix A, and its sha256.
+UTILS_BROTLI_DICTIONARY_PATH = UTILS_DATA_DIR / "brotli_dictionary.bin"
+UTILS_BROTLI_DICTIONARY_SHA256 = (
+    "20e42eb1b511c21806d4d227d07e5dd06877d8ce7b3a817f378f313653f35c70"  # scan: allow
+)
 # How an example names a placeholder record, as a key or as an id in a list.
 UTILS_EXAMPLE_RECORD_PREFIX = "_example_"
 

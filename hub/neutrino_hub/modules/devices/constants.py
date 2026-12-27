@@ -131,6 +131,23 @@ AGENT_MODULE_FETCH_LIMIT_BYTES = 2 * 1024 * 1024 * 1024
 # after this many seconds when the percent moves slower.
 AGENT_MODULE_PROGRESS_PERCENT_STEP = 5
 AGENT_MODULE_PROGRESS_INTERVAL_S = 2.0
+# A file the hub's cache makes from an upstream file of the same version
+# (design/agent/module_install.md, "A file the hub makes"): the recipes, the
+# folder each made tarball holds its files under, and the record of each made
+# file's digest by its upstream file's digest, in the cache's directory.
+DEVICE_RECIPE_OPENIDEA_FRONTEND = "openidea_frontend"
+DEVICE_RECIPE_OPENIDEA_SERVER = "openidea_server"
+DEVICE_RECIPES = (DEVICE_RECIPE_OPENIDEA_FRONTEND, DEVICE_RECIPE_OPENIDEA_SERVER)
+DEVICE_MADE_TOP_DIRECTORY = "dist"
+AGENT_MODULE_MADE_RECORD_NAME = "made.json"
+# The desktop program in OpenIDEA's deb that holds the front end, and the
+# most bytes one of its files decodes to.
+DEVICE_OPENIDEA_PROGRAM_MEMBER = "usr/bin/openidea"
+DEVICE_OPENIDEA_ASSET_LIMIT_BYTES = 256 * 1024 * 1024
+# The program OpenIDEA's server files hold, and what a Windows file's name
+# holds.
+DEVICE_OPENIDEA_SERVER_NAME = "openidea-server"
+DEVICE_OPENIDEA_SERVER_WINDOWS_MARK = "-windows-"
 
 # The hub's own agent packages, which are not third-party modules: the hub's
 # package lands the one of its own platform here, and every other platform is
@@ -288,6 +305,7 @@ DEVICE_MODULE_NAMES = (
     "agy",
     "grok_build_desktop",
     "zcode",
+    "openidea",
     "siyuan",
 )
 # The directory under ``config/`` that holds one directory per device.
@@ -832,6 +850,16 @@ DEVICE_KIMI_CODE_MODULE = "kimi_code"
 DEVICE_KIMI_CODE_SECRET_KEY = "secret_sealed"  # scan: allow
 DEVICE_KIMI_CODE_SECRET_AAD = b"device_kimi_code:secret"
 DEVICE_KIMI_CODE_SECRET_BYTES = 32
+# OpenIDEA's web service, once per account. Each enabled account's record
+# holds, beside the account, the secret its tokens are signed with and its
+# page's token is derived from, which the hub generates once and keeps sealed.
+DEVICE_OPENIDEA_MODULE = "openidea"
+DEVICE_OPENIDEA_SECRET_KEY = "secret_sealed"  # scan: allow
+DEVICE_OPENIDEA_SECRET_AAD = b"device_openidea:secret"
+DEVICE_OPENIDEA_SECRET_BYTES = 32
+# The modules whose instances carry the account's command line programs for
+# the launcher folders at the front of their ``PATH``.
+DEVICE_PROGRAMS_PATH_MODULES = ("ssh_server", "openidea")
 # Where a program run as an account reaches the AI gateway on a managed
 # machine: the agent's forward on its loopback.
 DEVICE_INSTANCE_GATEWAY_FORWARD_URL = "http://127.0.0.1:8317"

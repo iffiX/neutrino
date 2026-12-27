@@ -806,5 +806,12 @@
   "ui.modules.step.artifact.vscode.cli": "Webdienst installieren",
   "ui.modules.step.artifact.vscode.desktop": "Desktop-App installieren",
   "ui.modules.step.artifact.vs_codium.web": "Webdienst installieren",
-  "ui.modules.step.artifact.vs_codium.desktop": "Desktop-App installieren"
+  "ui.modules.step.artifact.vs_codium.desktop": "Desktop-App installieren",
+  "ui.module_title.openidea": "OpenIDEA",
+  "ui.module_catalog.openidea": "OpenIDEA im Browser, einer pro Konto, und seine Desktop-App.",
+  "ui.openidea.apply": "OpenIDEA anwenden",
+  "ui.openidea.apply_hint": "Startet OpenIDEA für jedes markierte Konto auf diesem Rechner.",
+  "ui.modules.step.artifact.openidea.server": "OpenIDEA-Server installieren",
+  "ui.modules.step.artifact.openidea.frontend": "OpenIDEA-Webseite installieren",
+  "ui.modules.step.artifact.openidea.desktop": "OpenIDEA Desktop installieren"
 }

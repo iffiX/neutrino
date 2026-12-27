@@ -806,5 +806,12 @@
   "ui.modules.step.artifact.vscode.cli": "Установка веб-сервиса",
   "ui.modules.step.artifact.vscode.desktop": "Установка настольного приложения",
   "ui.modules.step.artifact.vs_codium.web": "Установка веб-сервиса",
-  "ui.modules.step.artifact.vs_codium.desktop": "Установка настольного приложения"
+  "ui.modules.step.artifact.vs_codium.desktop": "Установка настольного приложения",
+  "ui.module_title.openidea": "OpenIDEA",
+  "ui.module_catalog.openidea": "OpenIDEA в браузере, по одному на учётную запись, и его настольное приложение.",
+  "ui.openidea.apply": "Применить OpenIDEA",
+  "ui.openidea.apply_hint": "Запускает OpenIDEA для каждой отмеченной учётной записи на этой машине.",
+  "ui.modules.step.artifact.openidea.server": "Установка сервера OpenIDEA",
+  "ui.modules.step.artifact.openidea.frontend": "Установка веб-страницы OpenIDEA",
+  "ui.modules.step.artifact.openidea.desktop": "Установка OpenIDEA для рабочего стола"
 }

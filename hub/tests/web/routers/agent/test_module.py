@@ -1090,6 +1090,7 @@ SUPPORTED_OFF_LINUX = {
     # A machine that reports no desktop takes no desktop program.
     "grok_build_desktop": (False, False),
     "zcode": (False, False),
+    "openidea": (True, True),
     "siyuan": (True, True),
     "gitea": (True, True),
     "ollama": (True, True),
@@ -2627,6 +2628,7 @@ def rows_by_name(client) -> dict:
                 "agy": "upstream",
                 "grok_build_desktop": "upstream",
                 "zcode": "upstream",
+                "openidea": "upstream",
                 "siyuan": "upstream",
                 "podman": "system",
                 "hermes_webui": "container",
@@ -2664,6 +2666,7 @@ def rows_by_name(client) -> dict:
                 "agy": "upstream",
                 "grok_build_desktop": "upstream",
                 "zcode": "upstream",
+                "openidea": "upstream",
                 "siyuan": "upstream",
                 "podman": "upstream",
                 "hermes_webui": "container",

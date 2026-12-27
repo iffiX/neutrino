@@ -140,6 +140,7 @@
   "code.module_consent_needed": "Installing {name} here needs its license terms accepted first.",
   "code.module_digest_mismatch": "The module arrived as something other than what was pinned.",
   "code.module_fetch_too_large": "That download is past the {limit_mb} MB a module artifact may be.",
+  "code.module_make_failed": "The hub could not make the module file from {file}: {detail}",
   "code.module_missing": "That module is not on the machine.",
   "code.module_not_installed": "{name} is not installed, so there is nothing to {action}.",
   "code.module_not_optional": "{name} is not something the panel installs or removes.",
@@ -452,5 +453,6 @@
   "code.components_empty": "Choose at least one component.",
   "code.component_unknown": "This machine has no component {component}.",
   "code.component_unsupported": "This machine cannot install the component {component}.",
-  "code.network_app_not_chosen": "{module} serves no accounts while its web service is not chosen."
+  "code.network_app_not_chosen": "{module} serves no accounts while its web service is not chosen.",
+  "code.openidea_port_taken": "Port {port} on the machine is taken, so OpenIDEA of {account} has nowhere to listen."
 }

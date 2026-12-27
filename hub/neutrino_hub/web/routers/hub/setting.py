@@ -1567,7 +1567,7 @@ def _download_failed(error: DownloadFailedError) -> HTTPException:
 
 # What the hub package itself carries, credited with the exact tag each
 # binary was built from, and the systems whose package carries it: None for
-# every system. The agent and the client carry RustDesk, the client
+# every system. Brotli is the dictionary of the hub's Brotli decoder. The agent and the client carry RustDesk, the client
 # cc-switch, and each credits those in its own package. What the proxy
 # carries comes from the edition table.
 CARRIED_COMPONENTS = (
@@ -1612,6 +1612,13 @@ CARRIED_COMPONENTS = (
         "Wintun Prebuilt Binaries License",
         "https://git.zx2c4.com/wintun/",
         (PLATFORM_OS_WINDOWS,),
+    ),
+    (
+        "Brotli",
+        "",
+        "MIT",
+        "https://github.com/google/brotli",
+        None,
     ),
 )
 

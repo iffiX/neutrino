@@ -806,5 +806,12 @@
   "ui.modules.step.artifact.vscode.cli": "安装网页服务",
   "ui.modules.step.artifact.vscode.desktop": "安装桌面版",
   "ui.modules.step.artifact.vs_codium.web": "安装网页服务",
-  "ui.modules.step.artifact.vs_codium.desktop": "安装桌面版"
+  "ui.modules.step.artifact.vs_codium.desktop": "安装桌面版",
+  "ui.module_title.openidea": "OpenIDEA",
+  "ui.module_catalog.openidea": "浏览器里的 OpenIDEA，每个账户一个，还有它的桌面版。",
+  "ui.openidea.apply": "应用 OpenIDEA",
+  "ui.openidea.apply_hint": "在这个系统上为每个勾选的账户启动 OpenIDEA。",
+  "ui.modules.step.artifact.openidea.server": "安装 OpenIDEA 服务端",
+  "ui.modules.step.artifact.openidea.frontend": "安装 OpenIDEA 网页",
+  "ui.modules.step.artifact.openidea.desktop": "安装 OpenIDEA 桌面版"
 }

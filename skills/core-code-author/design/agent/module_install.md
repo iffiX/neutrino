@@ -456,6 +456,65 @@ owner:
 | The `verify` of a desktop program with no launcher tests that its file is there, `test -x` or `test -f` on Linux and macOS and `if exist` on Windows, and runs nothing of it ([modules/zcode.md](modules/zcode.md), [modules/grok_build_desktop.md](modules/grok_build_desktop.md)). | An app with a window, run as root or SYSTEM, can open a window or write in the agent's home, and an Electron app prints no version without starting. |
 | Containers on Windows and macOS uninstalls Podman only where the module installed it. Its install writes the mark `package_mark` in the module's directory before it hands Podman's msi or pkg to the system's installer, when Podman's program was not on the computer, and runs no installer on a Podman with no such mark. With no such mark the Podman is the person's: its uninstall leaves Podman installed, and the module reads `absent` through the uninstalled mark `uninstalled/podman`, whatever `verify` finds, until the next install's `verify` ([modules/containers.md](modules/containers.md), "A person's Podman and the module's"). | A Podman on the computer before the module is the person's, as a Samba is ("From the system's packages"). |
 
+## A file the hub makes
+
+A made file is a tarball the hub's cache makes from another file of the same
+version, for software whose publisher ships the files a machine needs only
+inside a larger file, or in a form the agent does not unpack. OpenIDEA's two
+files of its web service are the made files ([modules/openidea.md](modules/openidea.md)):
+its front end, which Tauri builds into the desktop program of OpenIDEA's
+Linux deb and no release asset holds alone, and its server, a program
+gzipped alone. The agent
+receives an ordinary `tar_gz` down the `package` stream, and nothing on the
+machine knows the file was made.
+
+A made artifact is `{name, kind, directory, digest, recipe, from}`:
+
+| Key | Holds |
+| --- | --- |
+| `kind` | `tar_gz` |
+| `directory` | the folder the agent unpacks it into, as for any archive |
+| `digest` | `git-tree:<hex>`, the tree of the tested version's made file |
+| `recipe` | the name of the hub's function that makes it, `openidea_frontend` or `openidea_server` |
+| `component` | the component it belongs to, in a module of several components |
+| `from` | the upstream file of the same version, `{file, digest, sources}`, its digest the publisher's |
+
+| Rule | Reason |
+| --- | --- |
+| The cache fetches the upstream file with the method of "Choosing a source" into a folder of its own under the cache, checks the publisher's digest, runs the recipe, and keeps the tarball under the git tree of its files. The upstream file is deleted once the recipe ends. | The machine receives only what it installs. OpenIDEA's deb is 95 to 127 MB, and its front end 13 to 26 MB. |
+| A made file's digest is the git tree the cache computes over the recipe's files, never the sha256 of the tarball. The agent checks it as it checks a tag's archive ("Artifacts"), before it unpacks a member. | gzip writes other bytes under another zlib build, such as zlib-ng, and the tree of the same files is the same on every hub. |
+| The manifest names the tree of the tested version's made file, and a made file of another tree is refused `module_make_failed {file, detail}` and kept nowhere. A recipe that fails is refused the same way, `detail` naming the failure. | A fault in a recipe shows as a refusal, never as other files on a machine. |
+| For a listed version the first feed that lists the upstream file names its digest. The cache records each made tree by its recipe and its upstream digest in `made.json` under the cache's root. A listed version's recipe names the recorded tree, and a version whose made file is not made yet has no recipe. | The tree of a version is known only once the version is made. |
+| A machine's state holds a module with `is_taken_over` while the version the machine chose names a made file not made yet, and the hub makes it on a thread of its own, once for every machine that chose it. Its `hub:` lines, `hub: making <file> from <upstream file>` among them, run as a hub task under the module's task label of the machine whose state asked first, and once every made file of the version is made each agent whose state changed is handed it. A failed make ends that task with its refusal and is not tried again for 10 minutes. | The state names a recipe only with every digest in it, and a choice, an automatic update and an install all reach the state the same way, so one place makes the file for all three. |
+| The cache keeps a made file while it keeps the version, as it keeps every file ("From the hub's cache"). | A made file is a file of the version. |
+| A recipe is a function of the hub in a file of its own, and the loader refuses a name the hub holds no function for. An artifact that names no `recipe` never passes this step. | Each recipe reads one publisher's file, and a wrong name fails the suite. |
+| A recipe uses the standard library alone. | The hub adds no dependency, and its compiled builds for macOS and Windows carry no wheel of a decoder. |
+| A recipe writes its files under one top folder, `dist/`, in name order, each `0644` with time 0, a program `0755`. The agent unpacks the tarball without its top folder, as any archive. | The same upstream file makes the same tree on every hub. |
+
+### The recipe `openidea_frontend`
+
+The recipe reads the program `usr/bin/openidea` out of the deb's `data.tar`,
+finds Tauri's table of the front end in it, and decodes each file:
+
+| Rule | Reason |
+| --- | --- |
+| The deb is read as an `ar` archive, its `data.tar` with `tarfile`, and the program is copied to a scratch file beside the tarball and read through `mmap`. | The program is 263 MB at 0.1.54 and 403 MB at 0.1.63, more than a small hub holds in memory twice. |
+| Each table entry is four words: the path's address and length, then the data's address and length. In the x86-64 PIE program each address is an `R_X86_64_RELATIVE` relocation, and the recipe reads it from the relocation's addend. A program of another machine or class is refused. | The front end is the same on every system, so the one Linux deb serves every machine. |
+| The table is the longest run of entries 32 bytes apart that holds `/index.html`. A path that is empty, holds `.` or `..` as a part, or appears twice is refused. | A program holds other tables of the same shape. |
+| Each file is Brotli bytes, decoded by the hub's own decoder after RFC 7932 (`utils/brotli_decode.py`). Its static dictionary is a file of the hub's package, `data/brotli_dictionary.bin`, checked by its sha256 at its first read. A file decodes to at most 256 MiB, and bytes after a stream's last meta-block are refused. | Tauri stores every file Brotli compressed. |
+| In the lab the recipe made 0.1.54's front end, 1,647 files, in 20 seconds, and 0.1.63's, 1,531 files, in 8 seconds, on an Intel i7-11700K, every file identical to what the `brotli` package 1.1.0 decodes. While other work loaded the host the same runs took up to 60 and 24 seconds. | The decode is pure Python, and each version is made once per hub. |
+
+### The recipe `openidea_server`
+
+The recipe gunzips `openidea-server-<system>-<arch>.gz` into
+`dist/openidea-server`, `dist/openidea-server.exe` from a file whose name
+holds `-windows-`, and writes it in a tarball at gzip level 6.
+
+| Rule | Reason |
+| --- | --- |
+| The program is unpacked to a scratch file beside the tarball and copied into it. A file that is no gzip stream, or ends early, is refused. | The program is 247 to 287 MB unpacked at 0.1.63, more than a small hub holds in memory. |
+| The tarball is written at gzip level 6. | At level 9 one server took 20 to 30 seconds on the lab host, at level 6 about 11, and the tree is the same at every level. |
+
 ## From the system's packages
 
 | Rule | Reason |
