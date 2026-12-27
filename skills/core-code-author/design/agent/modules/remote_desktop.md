@@ -93,7 +93,7 @@ the loopback, and stay otherwise, with the same skips.
 
 | Rule | Reason |
 | --- | --- |
-| Every read, write and removal of a settings file under a home, the seat's and every other account's, runs as the home's account through the platform's step-down: the copy to `kept/` is read as the account, a file is written whole beside its place and renamed in as the account with the mode it had, 644 when it is new, and put back at the switch off as the account. A file under no home of the machine's any more is not put back. Root's own two files are written by root. | The account can put a link where root would write, and as the account the write reaches only what the account reaches itself ([../../privilege.md](../../privilege.md), "The agent touches an account's files as that account"). |
+| Every read, write and removal of a settings file under a home, the seat's and every other account's, runs as the home's account through the platform's step-down: the copy to `kept/` is read as the account, a file is written whole beside its place and renamed in as the account with the mode it had, 644 when it is new, and put back at the switch off as the account. A file under no home of the machine's any more is not put back. Root's own two files are written by root. | The account can put a link where root would write, and as the account the write reaches only what the account reaches itself ([../../privilege.md](../../general/privilege.md), "The agent touches an account's files as that account"). |
 | On a Wayland seat whose screen RustDesk does not read from the kernel, the account's `RustDesk2.toml`, where RustDesk stores the screen permission, is read as the account; root's is read through no link and waiting on no pipe. | The seat's attention is read every 15 seconds, and a pipe at that path would stop the agent. |
 
 While the switch is on, the agent reads the service's two settings files when
@@ -133,7 +133,7 @@ root-only file so it knows what it already set. It enters neither the
 agent's store nor any report.
 
 The panel shows it on the Credentials page, masked until **Reveal**, beside
-**Copy** and **Rotate** ([../../ui_behavior.md](../../ui_behavior.md), "The
+**Copy** and **Rotate** ([../../ui_behavior.md](../../ui/ui_behavior.md), "The
 Credentials page"); the machine page's Remote desktop tab offers **Reset
 seat password**, which generates a new one and disconnects every viewer, as
 **Rotate** does. A client that presses

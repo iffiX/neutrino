@@ -25,13 +25,13 @@ and leave this pointing at it.**
 | Document | What it settles |
 | --- | --- |
 | [coding_style/layout.md](skills/core-code-author/coding_style/layout.md) | Where a file goes. `under_score` everywhere, no grab-bag dirs, library packages vs. `neutrino_hub/cli/<name>.py`, one `constants.py` per package. |
-| [design/architecture.md](skills/core-code-author/design/architecture.md) | `config/` is the only source of truth; render → validate → apply; renderers are pure, appliers touch the system. |
+| [design/general/architecture.md](skills/core-code-author/design/general/architecture.md) | `config/` is the only source of truth; render → validate → apply; renderers are pure, appliers touch the system. |
 | [coding_style/comment.md](skills/core-code-author/coding_style/comment.md) | A comment names the thing and stops, the sentence shapes, KISS, English only, no narrated reasoning anywhere. |
 | [coding_style/exception.md](skills/core-code-author/coding_style/exception.md) | Python's own exceptions first; a package's own kinds live in its one `exceptions.py`; `Raises:` on every public docstring. |
 | [agent_work_rule/commit.md](skills/core-code-author/agent_work_rule/commit.md) | Only the user decides a commit happens. One answerable author, no agent `Co-Authored-By`. One line `Section: text` of at most twenty words. |
-| [design/files.md](skills/core-code-author/design/files.md) | The five roots an installed hub uses on each system, the one question each answers, and the one Neutrino tree on macOS and Windows. |
-| [design/development.md](skills/core-code-author/design/development.md) | Running the hub from a checkout: `--dev` against a root of its own, what it changes on the machine, and why a checkout installs nothing. |
-| [design/privilege.md](skills/core-code-author/design/privilege.md) | Why the panel is root, what the unit narrows, why stepping down uses `runuser` and never `sudo`, and what holds on macOS and Windows. |
+| [design/general/files.md](skills/core-code-author/design/general/files.md) | The five roots an installed hub uses on each system, the one question each answers, and the one Neutrino tree on macOS and Windows. |
+| [design/general/development.md](skills/core-code-author/design/general/development.md) | Running the hub from a checkout: `--dev` against a root of its own, what it changes on the machine, and why a checkout installs nothing. |
+| [design/general/privilege.md](skills/core-code-author/design/general/privilege.md) | Why the panel is root, what the unit narrows, why stepping down uses `runuser` and never `sudo`, and what holds on macOS and Windows. |
 | [kill_on_sight.md](skills/core-code-author/kill_on_sight.md) | The self-check to run before you say you are done. |
 
 **Selective read — open the one your change touches:**
@@ -47,28 +47,28 @@ and leave this pointing at it.**
 | [design/protocol.md](skills/core-code-author/design/protocol.md) | Adding or renaming any endpoint, frame, kind or code: the three ports, path rules and the verb table, refusals as `{code, params}`, every route, the channel's frames, kinds and sections, versioning by protocol number. |
 | [design/transport.md](skills/core-code-author/design/transport.md) | Touching `transport/`, the agent port, or anything a client or an App share reaches through it: the doors the first bytes pick, the member header and its per-hub magic, the knock and the handshake, the guest path of an App share, what each link holds, TCP first, the stream layer and its timings, the ways the port is reached, what the hub spends before admission and the limits on it, admission and the binding, an agent of 0.5, the local channel between each transport and its Python, and why the hub relays every stream; each design with its reason. |
 | [design/web_share.md](skills/core-code-author/design/web_share.md) | Touching `share_page/` or what an App share's visitor sees: the files and the sites, the connection and its timeouts, the app in the page, what the page keeps, and the four screens. |
-| [design/demo.md](skills/core-code-author/design/demo.md) | Touching `demo/`, or a type in `hub/frontend/src/api_types.ts` or a function of `client/desktop/frontend/app.js` the demo reads: what is real code and what is sample data, the build, and the two checks. |
+| [design/ui/demo.md](skills/core-code-author/design/ui/demo.md) | Touching `demo/`, or a type in `hub/frontend/src/api_types.ts` or a function of `client/desktop/frontend/app.js` the demo reads: what is real code and what is sample data, the build, and the two checks. |
 | [design/hub_components/network.md](skills/core-code-author/design/hub_components/network.md) | Touching the router layer: the three engines the hub drives, which modes own a machine's network and which touch nothing, server mode and the system firewall on macOS and Windows, and why it does not build on NetworkManager. |
 | [design/hub_components/proxy.md](skills/core-code-author/design/hub_components/proxy.md) | Touching the proxy: the scopes and what each diverts, exit selection, where every lookup resolves, what an overlay member can do, the consequences of a dead exit. |
 | [design/hub_components/ai.md](skills/core-code-author/design/hub_components/ai.md) | Touching the AI gateway: how a request routes, the gateway-owned model namespace, what each AI panel surface owns, metering, each model's context length and its table of known models. |
 | [design/agent.md](skills/core-code-author/design/agent.md) | Touching the agent: the hub and root as its only authorities, the four module states and `want`, the root-only control socket, the platform layer for Linux, Windows and macOS. |
 | [design/agent/module_template.md](skills/core-code-author/design/agent/module_template.md) | Touching any device module: the kinds by how a module runs and each `runner`, the run and the publish of a program run as an account, the hub side, what a module owns and what `modules/shared/` holds, icons, the disk layout. |
 | [design/agent/module_install.md](skills/core-code-author/design/agent/module_install.md) | Touching how software reaches a machine: the manifest and its platform entries, the five install methods (`agent`, `builtin`, `system`, `hub`, `container`), artifacts and digests, a Python environment, every download's sources, the source sets and how one source is chosen, the one presence check, module versions, what an uninstall removes. |
-| [design/agent/modules/](skills/core-code-author/design/agent/modules/) | Touching one device module: one page per module (`terminal.md`, `remote_desktop.md`, `file_share.md`, `gitea.md`, `ollama.md`, `comfyui.md`, `containers.md`, `vscode.md`, `vs_codium.md`, `code_server.md` (no longer supported from 0.7.8), `cloudcli.md`, `codeg.md`, `dsh.md`, `codebuddy_code.md`, `kimi_code.md`, `openidea.md`, `siyuan.md`, `hermes_webui.md`, `ayakaleaf.md`, `astrbot.md`, `codex.md`, `claude_code.md`, `opencode.md`, `grok_build.md`, `minimax_code.md`, `qoder_cli.md`, `copilot_cli.md`, `gemini_cli.md`, `pi.md`, `agy.md`, `grok_build_desktop.md`, `zcode.md`), [design/agent/ai_tools.md](skills/core-code-author/design/agent/ai_tools.md) beside them for the machine's AI tools setting, and [design/agent/accounts.md](skills/core-code-author/design/agent/accounts.md) for a machine's accounts: the default account, the one module table with the accounts each module serves, `several`, `one` or `none`, and what follows each account's AI switch. |
+| [design/agent/modules/](skills/core-code-author/design/agent/modules) | Touching one device module: one page per module (`terminal.md`, `remote_desktop.md`, `file_share.md`, `gitea.md`, `ollama.md`, `comfyui.md`, `containers.md`, `vscode.md`, `vs_codium.md`, `code_server.md` (no longer supported from 0.7.8), `cloudcli.md`, `codeg.md`, `dsh.md`, `codebuddy_code.md`, `kimi_code.md`, `openidea.md`, `siyuan.md`, `hermes_webui.md`, `ayakaleaf.md`, `astrbot.md`, `codex.md`, `claude_code.md`, `opencode.md`, `grok_build.md`, `minimax_code.md`, `qoder_cli.md`, `copilot_cli.md`, `gemini_cli.md`, `pi.md`, `agy.md`, `grok_build_desktop.md`, `zcode.md`), [design/agent/ai_tools.md](skills/core-code-author/design/agent/ai_tools.md) beside them for the machine's AI tools setting, and [design/agent/accounts.md](skills/core-code-author/design/agent/accounts.md) for a machine's accounts: the default account, the one module table with the accounts each module serves, `several`, `one` or `none`, and what follows each account's AI switch. |
 | [design/third_party/](skills/core-code-author/design/third_party/rule.md) | Adding a folder under `third_party/` or a platform inside one: how the folders, their platform folders and their pages are named. |
 | [design/third_party/cc_switch_headless.md](skills/core-code-author/design/third_party/cc_switch_headless.md) | Touching `third_party/cc_switch_headless/`, its build or its pin: the command the client and the agent run to point AI tools at the gateway, its commands and codes, the changes made to the desktop cc-switch's checkout, each target's build, and taking a new upstream tag. |
 | [design/third_party/netbird.md](skills/core-code-author/design/third_party/netbird.md), [tailscale.md](skills/core-code-author/design/third_party/tailscale.md), [easytier.md](skills/core-code-author/design/third_party/easytier.md) | Touching `third_party/<engine>/android/`, `client/android/engine/`, their build scripts or pins: the program the Android app runs for each virtual network, its build, and what it does; the app's side is in client.md, "The Android app's virtual network". |
-| [design/tests.md](skills/core-code-author/design/tests.md) | Writing or moving any test: the eight blocks (agent / client / hub / go / cc_switch_headless / android / ios / integration), the mirror rule, what each area pins, what a change owes. |
-| [design/visual.md](skills/core-code-author/design/visual.md) | Touching panel CSS: what the accent and the glow may mean, button tiers, frames. |
-| [design/ui_behavior.md](skills/core-code-author/design/ui_behavior.md) | Touching panel pages or components: which idiom a screen reuses, per-panel apply bars, effect timing, ask before inventing an interaction. |
+| [design/general/tests.md](skills/core-code-author/design/general/tests.md) | Writing or moving any test: the eight blocks (agent / client / hub / go / cc_switch_headless / android / ios / integration), the mirror rule, what each area pins, what a change owes. |
+| [design/ui/visual.md](skills/core-code-author/design/ui/visual.md) | Touching panel CSS: what the accent and the glow may mean, button tiers, frames. |
+| [design/ui/ui_behavior.md](skills/core-code-author/design/ui/ui_behavior.md) | Touching panel pages or components: which idiom a screen reuses, per-panel apply bars, effect timing, ask before inventing an interaction. |
 | [design/client.md](skills/core-code-author/design/client.md) | Touching any client (`client/desktop`, `client/android`, `client/ios`): the one state document, the layout, the button rule, refresh, and every page's state machines; the three clients change together. |
-| [design/class_design.md](skills/core-code-author/design/class_design.md) | Adding a class: one concept per class, explicit `__init__` kwargs. |
-| [design/class_hierarchy.md](skills/core-code-author/design/class_hierarchy.md) | Naming a class: the per-package `<Domain><Thing><Role>` families. |
-| [design/repository_tree.md](skills/core-code-author/design/repository_tree.md) | Adding a directory to the source tree, or unsure what an existing one is for. |
+| [design/general/class_design.md](skills/core-code-author/design/general/class_design.md) | Adding a class: one concept per class, explicit `__init__` kwargs. |
+| [design/general/class_hierarchy.md](skills/core-code-author/design/general/class_hierarchy.md) | Naming a class: the per-package `<Domain><Thing><Role>` families. |
+| [design/general/repository_tree.md](skills/core-code-author/design/general/repository_tree.md) | Adding a directory to the source tree, or unsure what an existing one is for. |
 | [misc/config.md](skills/core-code-author/misc/config.md) | Touching `config/`: which files are secrets, how examples map to real ones. |
 | [misc/operations.md](skills/core-code-author/misc/operations.md) | Verifying an install, or running the appliance. |
 | [doc-author/](skills/doc-author/SKILL.md) | Writing any `.md`: the gate before drafting, the kind of page, the rules and budgets, each language's register, the checklist after. |
-| [design/min_support.md](skills/core-code-author/design/min_support.md) | Changing a dependency, a build container, or a `Depends` or `Requires` line: the glibc floor of each package and what sets it, the versions the hub, the agent and the client require of the system, and how a build holds the floor. |
+| [design/general/min_support.md](skills/core-code-author/design/general/min_support.md) | Changing a dependency, a build container, or a `Depends` or `Requires` line: the glibc floor of each package and what sets it, the versions the hub, the agent and the client require of the system, and how a build holds the floor. |
 | [agent_work_rule/release.md](skills/core-code-author/agent_work_rule/release.md) | Cutting a release: the tag, the changelog prefixes, and which package each platform installs. |
 
 ## Commands
@@ -186,7 +186,7 @@ images/               Source artwork and README screenshots. Ships nowhere
 Do not put `main()`, `argparse`, or wiring-config classes in a library
 module — execution lives in `neutrino_hub/cli/<name>.py`, and each of those is
 a subcommand of `nhub`.
-Full tree: [design/repository_tree.md](skills/core-code-author/design/repository_tree.md).
+Full tree: [design/general/repository_tree.md](skills/core-code-author/design/general/repository_tree.md).
 
 ## Conventions that bite
 
@@ -195,7 +195,7 @@ examples in the document named beside it.
 
 - **Renderers are pure.** No `systemctl`, `nft` or `ip` in a renderer; effects
   belong in the apply layer. Do not break the `config/ → render → apply`
-  separation. ([design/architecture.md](skills/core-code-author/design/architecture.md))
+  separation. ([design/general/architecture.md](skills/core-code-author/design/general/architecture.md))
 - **Bools read as questions.** `is_` / `has_` on variables, attributes,
   Pydantic fields, `config/` JSON keys and TypeScript fields alike.
   ([coding_style/naming.md](skills/core-code-author/coding_style/naming.md))
@@ -223,7 +223,7 @@ examples in the document named beside it.
 - **`sudo` never appears in the hub's own code.** The panel is already root, so
   reaching a service account is `runuser -u <account> --`; sudo refuses to run
   under the unit's `NoNewPrivileges`.
-  ([design/privilege.md](skills/core-code-author/design/privilege.md))
+  ([design/general/privilege.md](skills/core-code-author/design/general/privilege.md))
 - **Documents open with a definition and never end with a summary.** No
   "note that", no recap section, no em dash inside a sentence, no verb a
   machine does not perform. ([doc-author/SKILL.md](skills/doc-author/SKILL.md))

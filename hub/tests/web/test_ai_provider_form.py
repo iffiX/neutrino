@@ -21,7 +21,7 @@ FRONTEND_SRC_DIR = HUB_DIR / "frontend/src"
 LOCALES_DIR = FRONTEND_SRC_DIR / "locales"
 SECTION_PATH = FRONTEND_SRC_DIR / "components/ai_providers_section.tsx"
 DESIGN_DIR = HUB_DIR.parent / "skills/core-code-author/design"
-UI_TEXT = DESIGN_DIR / "ui_text.md"
+UI_TEXT = DESIGN_DIR / "ui/ui_text.md"
 AI_MD = DESIGN_DIR / "hub_components/ai.md"
 FORM_KEY_PATTERN = re.compile(
     r"^ui\.ai\.(field_vendor|vendor_|field_endpoint|endpoint_)"

@@ -378,7 +378,7 @@ routing peer, plus an access policy."
 
 UI copy is labels and short hints, one sentence, at most 15 words. No
 paragraphs. Every word the panel shows follows
-[../design/ui_text.md](../design/ui_text.md).
+[../design/ui/ui_text.md](../design/ui/ui_text.md).
 
 UI copy and the messages people read are localised, and English is their
 source language. Write them to be translated: whole sentences, never assembled

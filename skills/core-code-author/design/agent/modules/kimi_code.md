@@ -31,7 +31,7 @@ under the state root. The tarball is 62 MiB for linux-x64 and unpacks to
 | Rule | Reason |
 | --- | --- |
 | The artifact's sources are the GitHub release, its tag `@moonshot-ai/kimi-code@<version>` spelled `%40moonshot-ai%2Fkimi-code%40<version>` in the address, then `https://code.kimi.com/kimi-code/binaries/{version}/{file}`. | The publisher's own address answers with a redirect to its CDN in mainland China, which served the same bytes as GitHub on 2026-12-08, the digests of `linux-x64` and `win32-x64` equal. |
-| On Linux the program needs glibc 2.28 or later. | It is below the agent's floor of 2.34 ([../../min_support.md](../../min_support.md)). |
+| On Linux the program needs glibc 2.28 or later. | It is below the agent's floor of 2.34 ([../../min_support.md](../../general/min_support.md)). |
 
 **The command is the module's copy, first on each enabled account's
 `PATH`.** The module writes the launcher `kimi_code/bin/kimi`, `kimi.cmd`

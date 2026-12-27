@@ -10,22 +10,22 @@ the moment you see them.
   a data class plus a renderer plus an applier. Merge into one cohesive class
   with clear `__init__` kwargs (rendering and applying are genuinely separate
   concepts, though — do not fuse those). See
-  [design/class_design.md](design/class_design.md).
+  [design/general/class_design.md](design/general/class_design.md).
 - **Opaque names.** Non-semantic class or module names (`Manager`, `Handler`,
   `loader.py`, `config_thing.py`) that a reviewer cannot decode from the name
   alone. See
-  [design/class_hierarchy.md](design/class_hierarchy.md)
+  [design/general/class_hierarchy.md](design/general/class_hierarchy.md)
   and [coding_style/naming.md](coding_style/naming.md).
 - **Grab-bag directories.** `utils2/`, `misc/`, `helpers/`, `common/` as source
   directories, or `helpers.py` / `misc.py` dumping grounds inside a package. See
   [coding_style/layout.md](coding_style/layout.md).
 - **Execution in a library.** `main()`, `argparse`, `if __name__ == "__main__"`,
   or a wiring-config class inside a library package. It belongs in `neutrino_hub/cli/`.
-  See [design/architecture.md](design/architecture.md).
+  See [design/general/architecture.md](design/general/architecture.md).
 - **System effects in a renderer.** `systemctl`, `nft`, `ip`, or any subprocess
   with an effect inside a `*_renderer.py` or any `render()` method. Rendering is
   pure; effects live in the apply/routes/services layer. See
-  [design/architecture.md](design/architecture.md).
+  [design/general/architecture.md](design/general/architecture.md).
 - **Hand-editing `/etc`.** Writing a generated file (`/var/lib/neutrino/hub/generated/`,
   a dnsmasq configuration, an nft ruleset) from anywhere other than a renderer +
   apply. The only source of truth is `config/`; everything downstream is

@@ -96,7 +96,7 @@ with the lockfile, the package at the recipe's version, the three native
 modules' `package.json` and the Agent SDK's `claude` for the platform, and
 anything less runs npm. The package's `package.json`, which names its
 version, is read as the account, since the prefix is in the account's home
-([../../privilege.md](../../privilege.md), "The agent touches an account's
+([../../privilege.md](../../general/privilege.md), "The agent touches an account's
 files as that account").
 
 **The module reports the version npm installed.** The `npm {account}` step

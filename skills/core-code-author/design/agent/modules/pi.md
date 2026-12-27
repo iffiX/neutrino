@@ -35,7 +35,7 @@ the rest of the release.
 | --- | --- |
 | The artifact is the release's archive, a program with its runtime inside, never the npm package. | The npm package runs on a Node.js of 22.19 or later that the module would have to hold, and the release's archive runs alone. |
 | GitHub's release is the one source of the archives. | No mirror serves them, and no other address of the publisher's does. |
-| On Linux the program needs glibc 2.17 or later. | It is below the agent's floor of 2.34 ([../../min_support.md](../../min_support.md)). |
+| On Linux the program needs glibc 2.17 or later. | It is below the agent's floor of 2.34 ([../../min_support.md](../../general/min_support.md)). |
 
 The tarball is 56 MiB for linux-x64 and unpacks to 126 MB, once per machine
 whatever the number of accounts.

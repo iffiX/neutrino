@@ -18,7 +18,7 @@ with no Python and touches none the machine already has.
 
 Everything a person does with what the hub publishes belongs to the client,
 a separate package in that person's own session
-([architecture.md](architecture.md), "The shape of the system"). The client
+([architecture.md](general/architecture.md), "The shape of the system"). The client
 also joins the hub's virtual network as an ordinary peer, through the NetBird
 daemon and the client daemon its own package registers as services. A terminal it
 opens on a managed machine is a `shell` stream the hub bridges to that
@@ -840,7 +840,7 @@ per-user include ([modules/file_share.md](agent/modules/file_share.md),
 "Linux").
 **Rotate** on the Credentials page generates the password again and pushes
 the state, and the agent sets the new one on the SMB user; a client reads it
-at its next mount ([ui_behavior.md](ui_behavior.md), "The Credentials
+at its next mount ([ui_behavior.md](ui/ui_behavior.md), "The Credentials
 page"). Disabling an account takes it out of every folder share. On Linux
 it removes the SMB user's Samba credential, and the user itself when the
 module made it; on Windows and macOS it disables the SMB user. Removing the
@@ -1008,7 +1008,7 @@ it.
 
 The agent is root, so reaching down to an account is `runuser -u <account>
 --`, never `sudo`, for the reason the hub bans it
-([privilege.md](privilege.md)). The agent reaches an account in the cases
+([privilege.md](general/privilege.md)). The agent reaches an account in the cases
 that follow and in no other. One is the seat
 whose desktop is shared, whose RustDesk configuration lives in that
 account's own session. Another is the programs run as an account, VS Code,
@@ -1066,7 +1066,7 @@ each own files there: root writes their access entries the same way, and on
 Windows on each folder's handle with no reparse point followed
 ([modules/comfyui.md](agent/modules/comfyui.md), "The shared folders"). A file the account must not change
 lives in a folder root owns, as the SSH server's run folder and the script
-of a one-shot task on Windows do ([privilege.md](privilege.md), "The agent
+of a one-shot task on Windows do ([privilege.md](general/privilege.md), "The agent
 touches an account's files as that account").
 Everything else the agent does is root's own work.
 
@@ -1273,7 +1273,7 @@ for one record is cut ([transport.md](transport.md), "The stream layer"), so
 a cut never leaves part of a token.
 
 The hub's own machine on macOS and Windows runs the local agent
-`nhub setup` installs ([architecture.md](architecture.md), "`nhub setup`
+`nhub setup` installs ([architecture.md](general/architecture.md), "`nhub setup`
 configures and starts, and installs nothing"), so its
 shares and VS Code are that agent's modules, as on any device.
 
@@ -1306,7 +1306,7 @@ The agent starts the host on the first request and talks to it over the
 host's inherited standard input and output alone. No other account on the
 machine holds those handles. A password the agent sets or registers
 therefore reaches the host inside a request, never on a command line
-([privilege.md](privilege.md)).
+([privilege.md](general/privilege.md)).
 
 Each request is one JSON line, `{id, op, args}`, and each answer one line
 with the request's `id` and the host's `private_bytes`. A result comes back
@@ -1534,7 +1534,7 @@ needs it, for an install over SSH or for a self-update:
 A platform the manifest does not name is refused with `agent_package_missing`,
 never served another machine's build. A package dropped under
 `config/devices/packages` wins over both. Where those files are and what an
-upgrade does to them is in [files.md](files.md).
+upgrade does to them is in [files.md](general/files.md).
 
 ## What an attacker in each position gets
 
@@ -1599,9 +1599,9 @@ settings, or a DeepSeek Harness instance's, held in its account's
 **Rooting the hub box** is outside the model: the static key, the vault and
 the panel all live there. Owning the transport's account alone gives the
 sessions' bytes and no decision: every permission, ticket and secret stays
-with the hub's Python ([privilege.md](privilege.md)). The panel port itself
+with the hub's Python ([privilege.md](general/privilege.md)). The panel port itself
 is plain HTTP unless its HTTPS is turned on, by
-[architecture.md](architecture.md)'s local-trust decision; the agent channel
+[architecture.md](general/architecture.md)'s local-trust decision; the agent channel
 is hardened separately because it crosses networks the panel never does.
 
 ## Atomicity is a rule, not a habit

@@ -91,7 +91,7 @@ unit or on a command line ([containers.md](containers.md), "Linux").
 | The module reads `running` while the three containers run and the app's `GET /status` returns 200 at its published port. | `/status` answers with no login, once the app has started. |
 | After a task with a `start` step ends, the agent reads a container module's row every 2 seconds while it reads `stopped`, until it reads another state, a task of the module runs or 2 minutes pass. | The `start` step does not wait for `/status`, which came up 42 and 78 seconds after the task ended on Windows. |
 | The module's journal is the three containers' journals, the app's first. | Each container's journal is read as Containers reads any container's journal. |
-| An uninstall removes the three containers, the network and the four volumes, the papers and projects among them, and the images no other container uses. The manifest's `uninstall_data` says so, and the dialog shows its line in red ([../../ui_behavior.md](../../ui_behavior.md), "The machine page"). | A container module is removed whole, and its data is in its volumes ([module_install.md](../module_install.md), "From container images"). |
+| An uninstall removes the three containers, the network and the four volumes, the papers and projects among them, and the images no other container uses. The manifest's `uninstall_data` says so, and the dialog shows its line in red ([../../ui_behavior.md](../../ui/ui_behavior.md), "The machine page"). | A container module is removed whole, and its data is in its volumes ([module_install.md](../module_install.md), "From container images"). |
 
 ## The first start
 
@@ -225,7 +225,7 @@ The app's AI assistant reads one model from its environment and lists no
 other in the page. The Ayakaleaf row of the default account's **Other
 apps** tab holds it with the row's switch, the `ayakaleaf` entry of the
 default account's `tool_configs` ([../accounts.md](../accounts.md), "The AI
-tools and what follows them"; [../../ui_behavior.md](../../ui_behavior.md),
+tools and what follows them"; [../../ui_behavior.md](../../ui/ui_behavior.md),
 "The machine page").
 
 | Rule | Reason |
@@ -244,6 +244,6 @@ about 0.2 GB while it compiles. On Windows the first start peaked at 2584 MB
 in a 4 GiB Podman machine, and in a 2 GiB machine it finished only by
 swapping. The manifest names 2600 as `memory_mib`
 ([containers.md](containers.md), "Memory for the container modules";
-[../../min_support.md](../../min_support.md), "What the agent drives"). The
+[../../min_support.md](../../general/min_support.md), "What the agent drives"). The
 three images take 4.7 GB on the disk of Podman's storage, and the TeX volume
 777 MB after the first start.

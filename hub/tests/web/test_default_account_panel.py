@@ -28,7 +28,7 @@ FRONTEND_SRC_DIR = HUB_DIR / "frontend/src"
 COMPONENTS_DIR = FRONTEND_SRC_DIR / "components"
 PAGES_DIR = FRONTEND_SRC_DIR / "pages"
 LOCALES_DIR = FRONTEND_SRC_DIR / "locales"
-UI_TEXT = HUB_DIR.parent / "skills/core-code-author/design/ui_text.md"
+UI_TEXT = HUB_DIR.parent / "skills/core-code-author/design/ui/ui_text.md"
 LANGUAGES = ("en", "zh-CN")
 ROW_PATTERN = re.compile(
     r"^\| `((?:ui|code|state)\.[a-z0-9_.]+)`[^|]* \| (.+?) \| (.+?) \|$"

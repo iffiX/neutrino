@@ -5,7 +5,7 @@ The load-bearing structural principles of this repo.
 ## The shape of the system
 
 One box runs the hub: a Linux machine in any network mode, or a macOS or
-Windows machine in `server` mode ([network.md](hub_components/network.md)). A Linux,
+Windows machine in `server` mode ([network.md](../hub_components/network.md)). A Linux,
 Windows or macOS machine the hub manages runs the agent, as root, headless.
 A person's own machine, Linux, Windows or macOS, runs the client in that
 person's session, never as root. The hub box runs its own
@@ -62,7 +62,7 @@ Inside the hub package the layers only reach downward:
 The agent has no dependencies and listens on `127.0.0.1`, for the programs on
 its own machine. For the containers there it also listens on the gateway of
 each Podman bridge on Linux and on WSL's vEthernet adapter on Windows, with a
-firewall rule for each where the machine's firewall drops it ([agent.md](agent.md),
+firewall rule for each where the machine's firewall drops it ([agent.md](../agent.md),
 "The listeners a container reaches"). Through the transport it carries, it keeps one session open to the hub and reconnects when it drops, so it survives restarts, sleep
 and NAT in between. It decides nothing: the hub says in `state` what each
 module is to be, and the agent observes, installs and configures until the
@@ -91,7 +91,7 @@ config/<module>/*.json  ->  render (pure library)  ->  /var/lib/neutrino/hub/gen
   memory.
 - Because `config/` is the contract, `config/<module>/<name>.example.json` is
   committed and documents every field; the real file may be `.gitignore`d for
-  secrets. See [config.md](../misc/config.md).
+  secrets. See [config.md](../../misc/config.md).
 
 ## Render and apply are separate layers
 
@@ -135,14 +135,14 @@ as its own child:
 
 | Child | Started as |
 | --- | --- |
-| the transport | `neutrino_transport` with `generated/transport.json`, the local channel's secret on its standard input ([transport.md](transport.md), "The local channel") |
+| the transport | `neutrino_transport` with `generated/transport.json`, the local channel's secret on its standard input ([transport.md](../transport.md), "The local channel") |
 | xray | the rendered configuration, with no service account and no capabilities |
 | CLIProxyAPI | `cli-proxy-api --config` the rendered YAML |
 | NetBird | `netbird service run --config <state>/netbird/config.json --log-file <log>/netbird.log --daemon-addr` the hub's own address: `unix:///var/run/neutrino/hub/netbird.sock` on macOS, a loopback TCP port of the hub's own on Windows |
 | EasyTier | `easytier-core` with its rendered file and `--rpc-portal 127.0.0.1:15888` |
-| the relay | the system's OpenSSH client with the start line rendered from `config/overlay/relay.json`, while the relay is on and configured; its output in `relay.log` ([network.md](hub_components/network.md), "The relay, the third way in") |
-| the frp ways in | `frpc -c <state>/<way>/frpc.toml`, `<way>` being `frps`, `sakurafrp`, `openfrp` or `chmlfrp`, while the way in is on and a tunnel is picked or a server named; its output in `<way>.log` ([network.md](hub_components/network.md), "SakuraFrp, OpenFrp and ChmlFrp") |
-| tun2socks | `tun2socks` on the hub's TUN device, pointed at xray's `socks_local_in`, while the box's own scope is on and xray runs; it requires xray, so it is ended before xray stops or restarts and started again once xray is back, and the routes follow it ([proxy.md](hub_components/proxy.md), "The TUN on macOS and Windows") |
+| the relay | the system's OpenSSH client with the start line rendered from `config/overlay/relay.json`, while the relay is on and configured; its output in `relay.log` ([network.md](../hub_components/network.md), "The relay, the third way in") |
+| the frp ways in | `frpc -c <state>/<way>/frpc.toml`, `<way>` being `frps`, `sakurafrp`, `openfrp` or `chmlfrp`, while the way in is on and a tunnel is picked or a server named; its output in `<way>.log` ([network.md](../hub_components/network.md), "SakuraFrp, OpenFrp and ChmlFrp") |
+| tun2socks | `tun2socks` on the hub's TUN device, pointed at xray's `socks_local_in`, while the box's own scope is on and xray runs; it requires xray, so it is ended before xray stops or restarts and started again once xray is back, and the routes follow it ([proxy.md](../hub_components/proxy.md), "The TUN on macOS and Windows") |
 
 - Every `netbird` command the hub runs names the same `--daemon-addr`, so a
   client's NetBird on the same machine is never the one it talks to.
@@ -165,7 +165,7 @@ as its own child:
   `KeepAlive` and the service control manager's failure recovery start it
   again.
 - No nftables layer exists outside Linux. The hub renders its exposure into
-  the system firewall instead ([network.md](hub_components/network.md), "What
+  the system firewall instead ([network.md](../hub_components/network.md), "What
   answers, and where").
 - The service runs from the install. Before the box is set up it serves the
   setup wizard on the panel's HTTP port and nothing else; when the wizard's
@@ -248,13 +248,13 @@ On macOS and Windows the package registers the one service and starts it
 | Installing units | writes them | skipped: the installer registered the one service |
 | Applying interface roles | by the mode | skipped |
 | The network mode | asks for one of three; `cn` offers `router` and `server` | `server`, with no question |
-| The hub's own traffic through the proxy | asked in `intl` | asked in `intl`; it diverts through the TUN there ([hub_components/proxy.md](hub_components/proxy.md), "The TUN on macOS and Windows") |
+| The hub's own traffic through the proxy | asked in `intl` | asked in `intl`; it diverts through the TUN there ([hub_components/proxy.md](../hub_components/proxy.md), "The TUN on macOS and Windows") |
 | Starting services | each unit | the service is already running; the steps before this one write `services.json`, and the service starts each child as the file names it. From the terminal path this step is a restart of the service into the panel, after the panel password and before the local agent; from the browser path the service restarts itself; on macOS and Windows this step also writes the system firewall once, so the panel is reachable through it from the first minute |
 | The local agent | from the cache by `AGENT_PACKAGE_FAMILY_OF_PLATFORM` | from the cache by `AGENT_PACKAGE_FAMILY_OF_OS`: `installer -pkg <file> -target /` or `msiexec /i <file> /qn /norestart`, then `nagent join <link> --yes` |
 
 `nhub start`, `nhub stop` and `nhub status` drive that one service. The
 machine's shares and VS Code come from its local agent, as on any device
-([agent.md](agent.md)).
+([agent.md](../agent.md)).
 
 ## The hub updates itself outside its own process
 
@@ -262,11 +262,11 @@ The one package the panel installs for itself is its own. Settings has an
 Update panel, and `nhub update` is the same from a terminal:
 
 1. The hub reads `latest.json` from the release sites, the newest release's
-   tag ([../agent_work_rule/release.md](../agent_work_rule/release.md),
+   tag ([../agent_work_rule/release.md](../../agent_work_rule/release.md),
    "Release sites").
 1. It takes that release's `SHA256SUMS` and its own edition's package from
    the release sites, with the method every download uses
-   ([agent/module_install.md](agent/module_install.md), "Choosing a
+   ([agent/module_install.md](../agent/module_install.md), "Choosing a
    source").
 1. It checks the package against `SHA256SUMS` and hands the install to a
    transient unit, `neutrino_hub_update`.
@@ -287,7 +287,7 @@ the `.msi` or the `.pkg`, holds the same gate (the service running,
 target), installs the kept previous package when the gate fails, and writes
 each turn into `state.json`. The local agent follows the version the update
 ends on, as after every install of the hub's package
-([../misc/operations.md](../misc/operations.md), "The hub's own agent
+([../misc/operations.md](../../misc/operations.md), "The hub's own agent
 follows its hub").
 
 ## Libraries carry the logic; `nhub` carries the execution
@@ -305,16 +305,16 @@ running.
 - Each tool is a `neutrino_hub/cli/<name>.py` that wires the libraries together
   with plain-variable config sections, and one `nhub` subcommand.
   `cli/entry.py` holds the subcommand table and dispatches; what each command
-  does is [docs/reference/nhub.md](../../../docs/reference/nhub.md).
+  does is [docs/reference/nhub.md](../../../../docs/reference/nhub.md).
 
 The mechanical placement rules are in
-[../coding_style/layout.md](../coding_style/layout.md).
+[../coding_style/layout.md](../../coding_style/layout.md).
 
 ## A left-out feature is reached through one table
 
 A left-out feature is a feature the mainland edition `cn` builds without,
 by deleting its files from the tree: the proxy, and with it the side
-gateway mode ([../agent_work_rule/release.md](../agent_work_rule/release.md),
+gateway mode ([../agent_work_rule/release.md](../../agent_work_rule/release.md),
 "Two editions of the hub from one source"). The code that stays must import, start and
 pass its tests in a tree without those files, so it reaches a left-out
 feature through one table and through no other import.
@@ -364,7 +364,7 @@ full tree and once on the mainland tree ([tests.md](tests.md), "Editions").
 
 Two different things leave the hub, and confusing them is what the
 modules/services split exists to prevent
-([agent.md](agent.md), "Who may tell the agent what").
+([agent.md](../agent.md), "Who may tell the agent what").
 
 - **A module** is software a managed machine hosts. The hub administers it:
   the panel's Samba, Gitea and Containers pages pick the devices, the
@@ -383,7 +383,7 @@ hand on machines the hub does not run. A module's entries live only while
 the module runs on an enabled device; a hand-declared entry is probed, a UDP
 port excepted; a desktop entry is the machine's own word and lives only
 while it keeps reporting. Every `web`, `port` and `ssh` entry belongs to one
-app, the thing a person uses ([protocol.md](protocol.md), "Apps").
+app, the thing a person uses ([protocol.md](../protocol.md), "Apps").
 
 ```
 module on a device (samba, gitea, podman)   -> service entries, an app's
@@ -401,7 +401,7 @@ and pushed to every client resolved for the address that client reaches the
 hub on. Every secret a service takes from the hub travels one at a time, as
 the answer to one `service` frame of one client: its own gateway key, a
 desktop's seat password, a page's token, a share's password, an account's
-SSH key ([protocol.md](protocol.md), "The service frame"). The panel's Services page shows
+SSH key ([protocol.md](../protocol.md), "The service frame"). The panel's Services page shows
 the four kinds it can declare or module-publish; a shared desktop appears
 only in the machine page's Remote desktop tab and on clients.
 
@@ -435,7 +435,7 @@ that exist:
   one refusal that unbinds. The agent deletes its binding, goes back to
   waiting for a link, and says why in `nagent status`. Every other refusal
   keeps the binding: the agent records it and sends `hello` again a minute
-  later ([transport.md](transport.md), "Admission and the binding").
+  later ([transport.md](../transport.md), "Admission and the binding").
 - **The device lets go by leaving** — `nagent leave` or the package's
   own removal — which tells the hub first; the hub drops
   the token and keeps the row with everything the owner typed, the module
@@ -445,7 +445,7 @@ that exist:
 
 Whichever end lets go, the agent stops every module the hub wanted running
 and keeps each one installed, and the next hub it joins lists them stopped
-([agent.md](agent.md), "Leaving a hub, and joining again").
+([agent.md](../agent.md), "Leaving a hub, and joining again").
 
 The agent mirrors the three states: unbound and waiting for a link, bound and
 reporting, and bound but rejected, which stays bound until the hub ends the
@@ -466,7 +466,7 @@ What is wanted is one word per module, `want`, in
 `config/devices/<id>/modules.json`: `absent`, `installed`, `stopped` or
 `running`. The machine page writes it directly. The hub composes it with the
 module's configuration and the recipes for the machine's platform into the
-`state` it pushes ([protocol.md](protocol.md), "The channel").
+`state` it pushes ([protocol.md](../protocol.md), "The channel").
 
 There is no queue between the page and the machine. The state is the whole
 of what a press leaves behind, and `config/` is where it is.
@@ -484,7 +484,7 @@ every device of that platform and version, presenting a browser's TLS
 fingerprint where a vendor gates on one. Losing it costs a download and
 nothing else. A container image and an npm package are fetched by the
 machine itself, from the source the agent chose among the ones the state
-names ([agent/module_install.md](agent/module_install.md), "Sources").
+names ([agent/module_install.md](../agent/module_install.md), "Sources").
 
 Every way software moves on a managed machine is one serialized stream, and
 its output is one stream too. Package operations on one machine run one at a
@@ -520,7 +520,7 @@ report on a session the hub imports what the machine already has into its
 own configuration, and **Configure** does the same for a module whose import
 was empty then. The hub keeps no record of a failure beyond the machine's own
 report. A hub restart loses nothing, because `want` is in `config/`
-([kill_on_sight.md](../kill_on_sight.md), "Unasked survival machinery").
+([kill_on_sight.md](../../kill_on_sight.md), "Unasked survival machinery").
 
 What the agent keeps is only what it can answer for. That is which modules
 are present, the state of each, whether the hub's configuration was applied,
@@ -540,7 +540,7 @@ is not multi-tenant and does not defend one enrolled machine from another.
 The wire gets no such trust. A "LAN" can be a campus network with a thousand
 strangers on it, so the hub's ports answer only senders inside a segment
 deliberately exposed, a running overlay's among them
-([network.md](hub_components/network.md), "What answers, and where"), the
+([network.md](../hub_components/network.md), "What answers, and where"), the
 panel behind a password, and the agent channel carries its secrets inside
 a Noise session under the hub's pinned static key. Trusting the machines and
 distrusting the wire is the whole model.
@@ -558,7 +558,7 @@ installs a CA and no name has to match.
 The transport carries every byte and decides nothing: every permission, and
 every ticket, token and secret, stays with the hub's Python, which the
 transport asks over the local channel at a session's start and at each
-stream's open ([transport.md](transport.md), "The local channel"). One record
+stream's open ([transport.md](../transport.md), "The local channel"). One record
 of who can do what is kept, and it is in `config/`.
 
 The panel a browser reads speaks plain HTTP on its own port until somebody
@@ -569,11 +569,11 @@ constraints permit private and CGNAT addresses and a few private names only,
 so installing it trusts nothing public. Two audiences, two transports,
 because they verify differently.
 
-Which port serves what and the frames are in [protocol.md](protocol.md).
-The wire under the channel is [transport.md](transport.md), with admission
+Which port serves what and the frames are in [protocol.md](../protocol.md).
+The wire under the channel is [transport.md](../transport.md), with admission
 by protocol number and, in "Admission and the binding", what each refusal
 does to the binding. The enrolment ticket and what an attacker in each
-position gets are [agent.md](agent.md).
+position gets are [agent.md](../agent.md).
 
 ## The credential vault
 
@@ -661,7 +661,7 @@ bar.
 Both kinds serve the same names, and the renderer ranks them: accounts
 first, then the providers in the order the Providers panel lists them, each
 taking over while the ones above it are limited
-([hub_components/ai.md](hub_components/ai.md), "How a request routes"). A
+([hub_components/ai.md](../hub_components/ai.md), "How a request routes"). A
 subscription is paid for already, so it is spent before a key spends money.
 
 ## The panel heals itself; nothing ever asks for a manual refresh
@@ -700,6 +700,6 @@ the surface that needs privilege is small and auditable. What the unit narrows,
 and what it deliberately does not, is [privilege.md](privilege.md). On macOS
 and Windows the one service runs as root and as SYSTEM, and no input chain
 narrows what reaches the panel: it answers on every interface, behind the
-same password ([network.md](hub_components/network.md)). If this
+same password ([network.md](../hub_components/network.md)). If this
 ever becomes multi-user or WAN-exposed, split the privileged helper out then —
 the apply layer is already the seam to split on.

@@ -1553,7 +1553,7 @@ def _step_fail2ban(reporter: InstallReporter) -> str:
 def _step_users_and_dirs(reporter: InstallReporter) -> str:
     if not is_linux():
         return _make_directories() or "present"
-    # The layout is in skills/core-code-author/design/files.md: configuration under
+    # The layout is in skills/core-code-author/design/general/files.md: configuration under
     # /etc, everything a render produces or a service accumulates under
     # /var/lib, logs under /var/log.
     is_changed = bool(_make_directories())

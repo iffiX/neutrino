@@ -112,7 +112,7 @@ change in the same commit as `README.md`. A path in a file under `readme/` start
 `../`. A translation keeps the source's sections,
 tables, pictures, links, commands and numbers in the same order; its product and
 feature names are the ones the table "The fixed names in every language" in
-[ui_text.md](../core-code-author/design/ui_text.md) gives, and its interface labels
+[ui_text.md](../core-code-author/design/ui/ui_text.md) gives, and its interface labels
 are the ones the interface shows in that language. `README.zh-TW.md` uses the `_zh`
 pictures and the Chinese site pages; the other five use the English pictures and the
 English site pages, because the site is Chinese and English only.

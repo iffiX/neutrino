@@ -25,8 +25,8 @@ LOCALES_DIR = FRONTEND_SRC_DIR / "locales"
 PANEL_PATH = FRONTEND_SRC_DIR / "components/ai_accounts_panel.tsx"
 STYLE_PATH = FRONTEND_SRC_DIR / "components/ai_accounts_panel.css"
 DESIGN_DIR = HUB_DIR.parent / "skills/core-code-author/design"
-UI_TEXT = DESIGN_DIR / "ui_text.md"
-UI_BEHAVIOR = DESIGN_DIR / "ui_behavior.md"
+UI_TEXT = DESIGN_DIR / "ui/ui_text.md"
+UI_BEHAVIOR = DESIGN_DIR / "ui/ui_behavior.md"
 # The account rows' words in ui_text.md.
 ROW_KEY_PATTERN = re.compile(
     r"^(state\.paused|ui\.ai\.(limited_until|plan|plan_until|quota_[a-z0-9_]+"

@@ -22,7 +22,7 @@ which accounts").
 | Listens on | `127.0.0.1` alone: ComfyUI at a port the agent takes from 15000 up, and its forwarder at a port the agent takes from 8188 up | the same | the same |
 
 In every list of modules ComfyUI comes after Ollama, and the catalog lists
-it under `other`, after AstrBot ([../../ui_behavior.md](../../ui_behavior.md),
+it under `other`, after AstrBot ([../../ui_behavior.md](../../ui/ui_behavior.md),
 "The machine page").
 
 ## The service
@@ -111,11 +111,11 @@ The settings' `torch_build` names which PyTorch the venv's lock holds:
 
 | Rule | Reason |
 | --- | --- |
-| At **Install** the hub writes `torch_build` into `comfyui.json` from the machine's last report, under the same hold of `CONFIG_WRITE_LOCK` as the `want`: `nvidia` while a card is NVIDIA's, else `amd` on Linux while a card is AMD's, else `intel` while a card is Intel's and its name holds `Arc`, else `cpu`. A Mac's file names none. The tab's **Settings** changes it ([../../ui_behavior.md](../../ui_behavior.md), "The machine page"). | `config/` is the one source of truth. A build read from each report installs another torch, gigabytes of it, at the first report that misses a card. An Intel card with no `Arc` in its name is the graphics of a processor, which the `xpu` build does not serve. |
+| At **Install** the hub writes `torch_build` into `comfyui.json` from the machine's last report, under the same hold of `CONFIG_WRITE_LOCK` as the `want`: `nvidia` while a card is NVIDIA's, else `amd` on Linux while a card is AMD's, else `intel` while a card is Intel's and its name holds `Arc`, else `cpu`. A Mac's file names none. The tab's **Settings** changes it ([../../ui_behavior.md](../../ui/ui_behavior.md), "The machine page"). | `config/` is the one source of truth. A build read from each report installs another torch, gigabytes of it, at the first report that misses a card. An Intel card with no `Arc` in its name is the graphics of a processor, which the `xpu` build does not serve. |
 | NVIDIA's build is cu132. | torch 2.15.0 has no cu130 build, which stops at 2.14.1, and cu132 gives the same torch as the CPU and Intel builds. |
 | An AMD GPU on Windows takes the CPU build. | AMD's Windows index serves no sha256 and no upload date, so no lock pins its files, and under uv's first index rule 11 common packages, numpy and pillow among them, came from AMD's copies in the lab. |
 | No entry names an Intel Mac or Windows on arm64, and no build serves Ascend, Cambricon or Iluvatar GPUs. | PyTorch publishes no x86 macOS wheel from 2.5 on. The other GPUs are out of the module's scope. |
-| The macOS entry names `min_version` 14. | torch from 2.12 publishes `macosx_14_0` wheels alone, above the agent's 13 ([../../min_support.md](../../min_support.md)). |
+| The macOS entry names `min_version` 14. | torch from 2.12 publishes `macosx_14_0` wheels alone, above the agent's 13 ([../../min_support.md](../../general/min_support.md)). |
 | The lab runs the CPU build alone. Every GPU build is locked, and installs on a person's machine; a person's report shows whether it runs. | No GPU of the lab can run a test, and the module is complete once each build locks. |
 
 ## The shared folders

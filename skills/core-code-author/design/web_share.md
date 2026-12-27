@@ -11,7 +11,7 @@ introduction. The guest path's
 bytes, the link's form and its address are in
 [transport.md](transport.md), "The guest path" and "The links"; the panel's
 side of a share is in [protocol.md](protocol.md), "App shares", and
-[ui_behavior.md](ui_behavior.md), "The Clients page".
+[ui_behavior.md](ui/ui_behavior.md), "The Clients page".
 
 ## The files and the sites
 
@@ -153,7 +153,7 @@ introduction, four refusals, and two screens of a tab that is not active
 app cannot be reached, the frame kept under it. Each screen is centred on
 the page background: a face of the client's wolf, with one or two lines of
 text under it, and a button under them on two screens. Their words are in
-[ui_text.md](ui_text.md), "The App share page's words", in the one of the
+[ui_text.md](ui/ui_text.md), "The App share page's words", in the one of the
 eight languages the browser's language names, as ui_text.md, "Localization",
 maps a tag, and English for any other.
 
@@ -172,7 +172,7 @@ maps a tag, and English for any other.
 | --- | --- |
 | The faces are the client's, from `images/icons/neutrino_client/`, 46 px, the five inline as SVG symbols that share their gradients and paths. While loading the face breathes as the panel's session check does, `splash_breathe`, 2.2 seconds. | The page belongs to the client's family, and it loads no image. |
 | The colours are the panel's dark and light tokens, `--color-bg`, `--color-text`, `--color-text-muted` and `--color-accent`, with their values, chosen by the system's setting. | The page has no Settings of its own, and reads as the panel does. |
-| A screen shows no link. The two screens of a tab that is not active show one button, **Use here**, in the panel's primary tier with no glow ([visual.md](visual.md), "Buttons come in three tiers"), and no other screen shows a button. | A visitor has nothing to do on a refusal but ask the person who shared the link, and nothing to do on the introduction but open the link they were sent. A tab that is not active has one thing to do: take the app. |
+| A screen shows no link. The two screens of a tab that is not active show one button, **Use here**, in the panel's primary tier with no glow ([visual.md](ui/visual.md), "Buttons come in three tiers"), and no other screen shows a button. | A visitor has nothing to do on a refusal but ask the person who shared the link, and nothing to do on the introduction but open the link they were sent. A tab that is not active has one thing to do: take the app. |
 | From 10 seconds after the page's start until the app's first page shows, the loading line reads that the line is slow. It names the connection until the session is admitted and the app's load after the admission, and a line that reads `still connecting` changes to `still loading` at the admission. | In Safari on an iPhone through SakuraFrp, every page was admitted within 6 seconds. code-server's first page then showed at 50 to 63 seconds and Ayakaleaf's at 37 to 46, under a line that read `Opening`. |
 | While a screen shows, the tab's title is the screen's first line, the slow line among them. The introduction's tab shows the wink, `wolf_wink_16.png` inline at 16 px and the SVG above it, and every other screen's tab has no icon. The app's title and icon come back with the app. | The tab reads as what the window shows, and a share that ended leaves nothing of its app on the tab. The introduction belongs to no share, and its tab reads as Neutrino. |
 | The app-unavailable screen has one wording for a machine that is offline and for a shared app that is down. | The visitor waits in both cases, and the page shows the app once it is back. |

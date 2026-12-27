@@ -89,7 +89,7 @@ def test_the_tab_shows_the_upgrade_only_chip_after_the_kind_chip():
 
 @pytest.mark.parametrize("language", list(CHIP))
 def test_the_chip_says_what_ui_text_writes(language):
-    text = " ".join((DESIGN_DIR / "ui_text.md").read_text(encoding="utf-8").split())
+    text = " ".join((DESIGN_DIR / "ui/ui_text.md").read_text(encoding="utf-8").split())
 
     assert words(language)["ui.modules.forward_only"] == CHIP[language]
     assert (

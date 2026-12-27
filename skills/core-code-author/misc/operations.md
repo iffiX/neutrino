@@ -317,7 +317,7 @@ manager's output, to `local_agent.log` beside it:
 
 A machine with no agent gets none. A hub that is not set up serves the setup
 wizard and starts no panel, and `nhub setup` installs its agent
-([../design/architecture.md](../design/architecture.md), "`nhub setup`
+([../design/general/architecture.md](../design/general/architecture.md), "`nhub setup`
 configures and starts, and installs nothing").
 
 The panel also joins the agent again when the row of the hub's machine, the

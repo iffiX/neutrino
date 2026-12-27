@@ -80,7 +80,7 @@ attribute on its root, and every token under it resolves from that file.
   where a halo of a dark accent reads as a smudge.
 - Nothing outside CSS owns a theme colour. Recharts props take
   `var(--color-accent)`.
-- The panel's terminal follows the clients' rule in [client.md](client.md),
+- The panel's terminal follows the clients' rule in [client.md](../client.md),
   "The colours". `terminalTheme()` resolves the default foreground, the default
   background, the cursor and the selection through `themeToken()` when a
   terminal is created and again on a theme change. The 16 ANSI colours are

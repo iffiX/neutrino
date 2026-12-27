@@ -59,7 +59,7 @@ class ChannelSocketClient(private val socket: WebSocket) {
   from a wire field is the camelCase form of that field (`is_token_required`
   becomes `isTokenRequired`), mapped once with `@SerialName`.
 - Classes follow the `<Domain><Thing><Role>` families of
-  [../design/class_hierarchy.md](../design/class_hierarchy.md). An Android
+  [../design/general/class_hierarchy.md](../design/general/class_hierarchy.md). An Android
   base class names the role: `OverlayVpnService`, `FilesDocumentsProvider`.
 
 ## Comments
@@ -100,6 +100,6 @@ private previews at the end.
 - JUnit, run by `./gradlew test`. A source file
   `src/main/kotlin/<package path>/<Type>.kt` is tested by
   `src/test/kotlin/<package path>/<Type>Test.kt`; the mirror rule of
-  [../design/tests.md](../design/tests.md) applies unchanged.
+  [../design/general/tests.md](../design/general/tests.md) applies unchanged.
 - The channel's frames are checked against
   `hub/tests/web/channel_schema.json`, the golden the hub's own tests pin.

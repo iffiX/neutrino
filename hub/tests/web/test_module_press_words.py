@@ -57,7 +57,7 @@ def test_each_press_shows_its_own_word():
 
 
 def test_ui_behavior_names_each_press_s_word():
-    text = design("ui_behavior.md")
+    text = design("ui/ui_behavior.md")
 
     assert (
         "The step reads the press's own word: `state.installing` after "
@@ -88,7 +88,7 @@ def test_each_pressed_word_has_its_key():
 def test_the_words_say_what_ui_text_writes(language):
     path = FRONTEND_SRC_DIR / "locales" / language / "modules.json"
     words = json.loads(path.read_text(encoding="utf-8"))
-    text = design("ui_text.md")
+    text = design("ui/ui_text.md")
 
     for key, word in WORDS[language].items():
         assert words[key] == word

@@ -341,7 +341,7 @@ textarea {
    perform: the Apply that commits a form, the Save that ends an edit. It is
    what makes that button findable without reading; spending it on every
    accent-coloured control would leave nothing to find. Each theme draws it
-   its own way through --shadow-commit. See docs/standard/design/visual.md. */
+   its own way through --shadow-commit. See docs/standard/design/ui/visual.md. */
 .page_actions .button--primary,
 .apply_bar .button--primary,
 .button--commit {

@@ -229,7 +229,7 @@ def test_the_page_keeps_the_hub_s_order():
 
 
 def test_ui_behavior_names_the_table_s_order():
-    text = design("ui_behavior.md")
+    text = design("ui/ui_behavior.md")
     start = text.index("The rows of the module list, each a tab, come in one order")
     listed = text[text.index("runs first: ", start) + len("runs first: ") :]
     titles = listed[: listed.index(". ")].split(", ")
@@ -321,7 +321,7 @@ def test_the_words_say_what_ui_text_writes(language):
 
 @pytest.mark.parametrize("chip,names", [("source", SOURCE_WORDS), ("kind", KIND_WORDS)])
 def test_ui_text_writes_both_languages_of_each_chip(chip, names):
-    text = design("ui_text.md")
+    text = design("ui/ui_text.md")
     en, zh = WORDS["en"], WORDS["zh-CN"]
     keys = [f"ui.modules.{chip}_{name}" for name in names]
 

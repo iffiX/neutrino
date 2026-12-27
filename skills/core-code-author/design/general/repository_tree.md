@@ -68,7 +68,9 @@ demo/                The panel demo the site serves at /demo/: the fake hub,
 tmp-docs/            The working copy's own notes, memory.md among them, and
                      drafts; gitignored.
 skills/              core-code-author/, this standard: design/ the design
-                     pages, design/hub_components/ the hub's AI gateway,
+                     pages, design/general/ the pages that hold for the
+                     whole program, design/ui/ the panel's look, behaviour,
+                     words and demo, design/hub_components/ the hub's AI gateway,
                      network and proxy, design/agent/ the agent's AI tools
                      setting, module_template.md the flow every device
                      module shares, module_install.md the install methods,
@@ -132,7 +134,7 @@ hub/
 and gitignored, because the real files hold node passwords, the panel's
 password hash and device keys. What each file may contain is documented by the
 `*.example.json` beside it in `data/examples/`, which is committed. Details:
-[../misc/config.md](../misc/config.md).
+[../misc/config.md](../../misc/config.md).
 
 ## Inside `agent/`
 
@@ -227,7 +229,7 @@ client/desktop/
 Each app is one person's session on a phone: it joins a hub by the client
 link and shows the services the hub publishes, and the Android app runs one
 overlay network at a time. Neither shares code with the desktop client. Both speak the channel
-([protocol.md](protocol.md), "The channel"), and
+([protocol.md](../protocol.md), "The channel"), and
 their tests read `hub/tests/web/channel_schema.json`, the golden the hub's
 tests pin, so one commit changes the channel for all three clients.
 
@@ -349,7 +351,7 @@ and `connections.py` are the two files under `config/router/`, `modes.py` turns
 a mode into interface roles, `uplink_plan.py` decides which uplink carries
 traffic, `link_status.py` reads what the kernel says, `credentials.py` reads
 what another manager knew, and `stack.py` stops whatever was driving the
-machine before. Which engines and why: [network.md](hub_components/network.md).
+machine before. Which engines and why: [network.md](../hub_components/network.md).
 
 **Every module declares what machines it runs on.** The appliance is meant to
 land on whatever box is around — an x86 mini PC, a Raspberry Pi — so each
@@ -410,11 +412,11 @@ editing it should not need to know how the code is arranged.
 | Anything the managed machines run | `agent/neutrino_agent/`, or `agent/sshserver/` for the SSH server's Go |
 | Anything of the channel's wire, the knock, the handshake, the sessions and the relay | `transport/`, in Go |
 | Anything a person's computer runs | `client/desktop/neutrino_client/` |
-| Anything an App share's visitor's browser runs | `share_page/`, in plain JavaScript ([web_share.md](web_share.md)) |
+| Anything an App share's visitor's browser runs | `share_page/`, in plain JavaScript ([web_share.md](../web_share.md)) |
 | A screen, a service kind or a platform piece of the Android app | `client/android/`, in Kotlin |
 | A page or a platform piece of the iOS app | `client/ios/`, in Swift |
 | A script that builds a core the phones compile in | `packaging/build/build_core_<core>.py` |
-| A change to how the Android app runs NetBird, EasyTier or Tailscale | `third_party/<engine>/android/`, built by `packaging/build/build_core_<engine>.py`, and `client/android/engine/` for the control channel ([client.md](client.md), "The Android app's virtual network") |
-| A change to what the client and the agent run to point AI tools at the gateway | `third_party/cc_switch_headless/`, in Rust, built by `packaging/build/build_cc_switch_headless.py` ([third_party/cc_switch_headless.md](third_party/cc_switch_headless.md)) |
+| A change to how the Android app runs NetBird, EasyTier or Tailscale | `third_party/<engine>/android/`, built by `packaging/build/build_core_<engine>.py`, and `client/android/engine/` for the control channel ([client.md](../client.md), "The Android app's virtual network") |
+| A change to what the client and the agent run to point AI tools at the gateway | `third_party/cc_switch_headless/`, in Rust, built by `packaging/build/build_cc_switch_headless.py` ([third_party/cc_switch_headless.md](../third_party/cc_switch_headless.md)) |
 | A script that builds or checks a release target | `packaging/build/build_<target>.py`, `packaging/ci/check.py` |
 | A feature the mainland edition leaves out | its own files, every path listed in `PACKAGING_CN_LEFT_OUT_PATHS`, reached from outside only through the package's `edition.py` ([architecture.md](architecture.md)) |

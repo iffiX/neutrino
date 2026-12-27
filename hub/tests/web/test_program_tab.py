@@ -73,7 +73,7 @@ def words(language: str) -> dict:
 
 def section_rows(heading: str) -> dict:
     """The rows of one ui_text.md section's key table, as {key: (en, zh)}."""
-    text = design("ui_text.md")
+    text = design("ui/ui_text.md")
     body = text[text.index(f"\n## {heading}\n") :]
     body = body[: body.index("\n## ", 1)]
     rows = {}
@@ -127,7 +127,7 @@ def test_each_program_s_apply_bar_has_its_label(language):
 
 
 def test_ui_behavior_draws_the_tab_as_these_check():
-    text = flat(design("ui_behavior.md"))
+    text = flat(design("ui/ui_behavior.md"))
 
     assert (
         "draws **Install**, **Uninstall** and **Configure** alone at the bottom"

@@ -3,7 +3,7 @@
 How to name identifiers so an outside reviewer understands each one without
 context. The philosophy behind class names (tree-like semantic hierarchies, the
 `<Domain><Thing><Role>` family) lives in
-[../design/class_hierarchy.md](../design/class_hierarchy.md);
+[../design/general/class_hierarchy.md](../design/general/class_hierarchy.md);
 this file is the mechanical surface rules.
 
 ## Example: booleans

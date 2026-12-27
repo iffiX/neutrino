@@ -36,7 +36,7 @@ device of its own would need its port returned the same way.
 
 Those systems have no nftables, so the hub-itself scope goes through a TUN
 device there; it is the TUN's one use. `tun2socks` runs as a child of the
-supervising service ([../architecture.md](../architecture.md)) while that
+supervising service ([../architecture.md](../general/architecture.md)) while that
 scope is on and xray runs. It owns one TUN device (`utun` on macOS,
 a wintun adapter on Windows) and hands every TCP connection and UDP flow
 that enters it to `socks_local_in`, a SOCKS inbound of xray's on loopback

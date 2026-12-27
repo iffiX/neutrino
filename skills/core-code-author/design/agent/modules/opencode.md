@@ -33,7 +33,7 @@ under `package/`, and the agent unpacks it without that directory into
 | The packages are the `@opencode/cli` family, never the `opencode-ai` one. | OpenCode 2 is published under `@opencode/cli` and `@opencode/cli-<platform>`, from 2.0.0 on. On 2026-11-28 npm's `latest` of `@opencode/cli` named 2.4.2, the version of GitHub's v2.4.2 release, while `opencode-ai` and `opencode-<platform>` held 1.x alone, their `latest` 1.19.6. |
 | The artifact is the tarball of the platform's package, never of `@opencode/cli`. | `@opencode/cli@2.4.2` holds a 229-byte placeholder `bin/opencode.exe` and a `postinstall.mjs` that runs npm to fetch the platform's package and copies its program over the placeholder. |
 | On amd64 the artifact is the `-baseline` build on every system. | The baseline build runs on a processor without AVX2, and npm's `postinstall.mjs` takes it where `/proc/cpuinfo`, `sysctl` or Windows reports no AVX2. One artifact per platform has to run on every machine of it. At 2.4.2 the two amd64 builds of Linux hold the same program, byte for byte. |
-| On Linux the artifact is the glibc build, never the `-musl` one. | The musl build runs only where the system's loader is musl's. The glibc build names glibc 2.17 at most, below the agent's floor of 2.34 ([../../min_support.md](../../min_support.md)). |
+| On Linux the artifact is the glibc build, never the `-musl` one. | The musl build runs only where the system's loader is musl's. The glibc build names glibc 2.17 at most, below the agent's floor of 2.34 ([../../min_support.md](../../general/min_support.md)). |
 
 The tarball is 124.1 MiB for linux-x64-baseline, 122.3 MiB for linux-arm64,
 110.0 MiB for darwin-x64-baseline, 109.9 MiB for darwin-arm64, 126.5 MiB for

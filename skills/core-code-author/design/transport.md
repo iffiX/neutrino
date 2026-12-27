@@ -304,7 +304,7 @@ with two overlays is about 550 characters and a QR code of 89 modules a
 side; the QR code is that link and nothing less, so a phone that can reach
 the hub only over an overlay it has not joined yet still has what it needs.
 The panel draws the code at four pixels per module at least
-([ui_behavior.md](ui_behavior.md)).
+([ui_behavior.md](ui/ui_behavior.md)).
 
 An App share link opens a static page in the browser, which reads the
 share's facts from the link and connects to the port through the guest path.
@@ -516,7 +516,7 @@ A peer is admitted when its handshake completes under a static key a binding
 holds and its `hello` names that binding. Until then the peer is anyone, and
 the hub spends on it only what recognising it costs. The steps run in the
 transport, a process of its own that is not root
-([privilege.md](privilege.md)), and the one step that reaches the hub's
+([privilege.md](general/privilege.md)), and the one step that reaches the hub's
 Python is a local question.
 
 | Step | What the transport does | Why it comes before admission |
@@ -662,7 +662,7 @@ The hub's static key is the Curve25519 key pair a peer knows the hub by. The
 transport generates it at its first start and keeps it under `config/`: the
 private half is `config/transport/static_key`, mode 0600, in a directory of
 mode 0700, both owned by the transport's own account, which is root or
-SYSTEM on macOS and Windows ([files.md](files.md)), and the public half is
+SYSTEM on macOS and Windows ([files.md](general/files.md)), and the public half is
 `public_key` beside it, 64 lowercase hex characters, which root reads. The
 transport is the one program that uses the private half. The hub's Python
 reads the public half to compose a link, and opens the private half only to
@@ -780,7 +780,7 @@ its row ([../misc/operations.md](../misc/operations.md), "The hub's own
 agent follows its hub"). The hub marks a stored
 device row that holds a token and no static key with `hub_key_missing`, and
 the **Agents** page and the machine page show that code's words for it
-([ui_behavior.md](ui_behavior.md), "The Agents page").
+([ui_behavior.md](ui/ui_behavior.md), "The Agents page").
 
 | Rule | Reason |
 | --- | --- |
@@ -862,7 +862,7 @@ asks nothing while bytes flow.
 ### The socket and its protection
 
 The transport listens and the Python connects. The listener is a Unix socket
-or a Windows named pipe in the run root of the package ([files.md](files.md)):
+or a Windows named pipe in the run root of the package ([files.md](general/files.md)):
 
 | Role | The listener | Who can open it |
 | --- | --- | --- |
@@ -886,7 +886,7 @@ start:
 
 | Role | The state directory |
 | --- | --- |
-| agent | the agent's state root, `/var/lib/neutrino/agent` on Linux ([files.md](files.md)), named by `--state-dir` after `--listen` |
+| agent | the agent's state root, `/var/lib/neutrino/agent` on Linux ([files.md](general/files.md)), named by `--state-dir` after `--listen` |
 | desktop client | the person's client directory, `~/.config/neutrino/client` on Linux, named by `--state-dir` after `--listen` |
 | the Android and iOS apps | the `directory` of `Start`: `noBackupFilesDir` on Android, the app's temporary directory on iOS |
 

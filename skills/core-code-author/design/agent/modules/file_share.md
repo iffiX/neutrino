@@ -7,7 +7,7 @@ the users and the shares it made itself ([agent.md](../../agent.md),
 "Parallel, never take over").
 
 The module serves two kinds of share, each with its own panel on the File
-share tab ([../../ui_behavior.md](../../ui_behavior.md), "The machine
+share tab ([../../ui_behavior.md](../../ui/ui_behavior.md), "The machine
 page"):
 
 | Kind | What it is |
@@ -287,7 +287,7 @@ one of the module's own.
 
 A share's folder is often in an account's home or in a folder an account
 owns, where the account can put a link or a junction at the folder or at a
-folder above it ([../../privilege.md](../../privilege.md), "The agent
+folder above it ([../../privilege.md](../../general/privilege.md), "The agent
 touches an account's files as that account").
 
 | Rule | Reason |

@@ -34,7 +34,7 @@ FRONTEND_SRC_DIR = HUB_DIR / "frontend/src"
 LOCALES_DIR = FRONTEND_SRC_DIR / "locales"
 PANEL_PATH = FRONTEND_SRC_DIR / "components/ai_models_panel.tsx"
 PAGE_PATH = FRONTEND_SRC_DIR / "pages/ai_page.tsx"
-UI_TEXT = HUB_DIR.parent / "skills/core-code-author/design/ui_text.md"
+UI_TEXT = HUB_DIR.parent / "skills/core-code-author/design/ui/ui_text.md"
 # The keys of the panel's words in ui_text.md.
 PANEL_KEY_PATTERN = re.compile(
     r"^(ui\.ai\.(models_|model_|context_|price_|currency_|no_price|details_|source_)"

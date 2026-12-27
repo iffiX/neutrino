@@ -2,7 +2,7 @@
 
 Formatting, docstrings, and the internal order of a file. The reasoning about
 how to split logic into classes lives in
-[../design/class_design.md](../design/class_design.md);
+[../design/general/class_design.md](../design/general/class_design.md);
 this file is the mechanical rules.
 
 ## Example: file internal order and method order

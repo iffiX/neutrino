@@ -130,7 +130,7 @@ VENDOR_DIR = INSTALL_PREFIX / "bin"
 # Not beside the binary. The databases are replaced while the machine runs, so
 # they are state and live with the rest of it; every path that starts xray says
 # where they are. The layout and its reasoning are in
-# ../../skills/core-code-author/design/files.md.
+# ../../skills/core-code-author/design/general/files.md.
 GEODATA_DIR = Path("/var/lib/neutrino/hub/geodata")
 
 # Where the agent packages the hub hands out live once installed, and how they

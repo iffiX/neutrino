@@ -76,13 +76,13 @@ Library packages are purely functional. All execution verbosity lives in
 
 The rationale (why the render libraries never touch the system, why applying is
 its own layer) lives in
-[../design/architecture.md](../design/architecture.md).
+[../design/general/architecture.md](../design/general/architecture.md).
 
 ## `config/` is data, not code
 
 Every module's runtime configuration lives under `config/<module>/` as JSON, the
 single source of truth (see
-[../design/architecture.md](../design/architecture.md)).
+[../design/general/architecture.md](../design/general/architecture.md)).
 Real files carrying secrets (node passwords, admin hash, device SSH keys) are
 `.gitignore`d; a committed `<name>.example.json` documents every field. Library
 code reads `config/` through `utils/json_file.py`; it never hardcodes what

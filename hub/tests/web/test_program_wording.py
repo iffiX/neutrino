@@ -20,7 +20,7 @@ from neutrino_hub.modules.devices.constants import DEVICE_MODULE_CATALOG_PATH
 
 HUB_DIR = Path(__file__).resolve().parents[2]
 LOCALES_DIR = HUB_DIR / "frontend/src/locales"
-UI_TEXT = HUB_DIR.parent / "skills/core-code-author/design/ui_text.md"
+UI_TEXT = HUB_DIR.parent / "skills/core-code-author/design/ui/ui_text.md"
 LANGUAGES = ("en", "zh-CN")
 PROGRAMS = (
     "claude_code",

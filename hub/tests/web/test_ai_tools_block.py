@@ -29,7 +29,7 @@ FRONTEND_SRC_DIR = HUB_DIR / "frontend/src"
 COMPONENTS_DIR = FRONTEND_SRC_DIR / "components"
 LOCALES_DIR = FRONTEND_SRC_DIR / "locales"
 ICONS_DIR = HUB_DIR.parent / "images/icons/modules"
-UI_TEXT = HUB_DIR.parent / "skills/core-code-author/design/ui_text.md"
+UI_TEXT = HUB_DIR.parent / "skills/core-code-author/design/ui/ui_text.md"
 LANGUAGES = ("en", "zh-CN")
 # The tool names ui_text.md writes for ``ui.ai_tools.tool_<key>``, in its order.
 TOOL_NAMES = (

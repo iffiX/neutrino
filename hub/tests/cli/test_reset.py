@@ -202,7 +202,7 @@ def test_reset_all_takes_each_frp_vendors_file_with_the_state_root(box):
 
 
 def test_reset_all_clears_what_the_hub_wrote_to_var_log(box):
-    """design/files.md says a reset clears /var/log of everything the hub
+    """design/general/files.md says a reset clears /var/log of everything the hub
     wrote. The directory stays: the accounts that write into it do."""
     reset._reset_all()
 

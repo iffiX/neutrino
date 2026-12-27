@@ -36,7 +36,7 @@ executable that carries Node.js and the program's own files, beside
 | --- | --- |
 | The artifact is the tarball of the platform's package, never of `@github/copilot`. | `@github/copilot` is npm's wrapper, a script that names the six platform packages as optional dependencies and starts the machine's one. |
 | The module's installer fetches the package from the `npm` set alone. | Its three registries serve each tarball under the one integrity npm's upload fixed, and two of them serve mainland China. |
-| On Linux the program needs glibc 2.28 or later. | It is the floor the program's own Node.js names, below the agent's 2.34 ([../../min_support.md](../../min_support.md)). |
+| On Linux the program needs glibc 2.28 or later. | It is the floor the program's own Node.js names, below the agent's 2.34 ([../../min_support.md](../../general/min_support.md)). |
 
 The tarball is 170 MiB for linux-x64, and unpacked it is 247 MB, npm's
 `unpackedSize` of 246,712,213 bytes. The program's first start unpacks

@@ -26,7 +26,7 @@ then the per-interface form, then routing behavior, then exposure, then the
 panel's own ports and the agent port. Before an agent port change is
 saved, the panel's apply bar warns with `ui.network.agent_port_offline_warning
 {clients, agents}`, the counts `SettingsView` holds: those peers lose the
-hub and join again with a new link ([protocol.md](protocol.md), "Three
+hub and join again with a new link ([protocol.md](../protocol.md), "Three
 ports, two audiences"). While Direct is on, the bar adds
 `ui.network.agent_port_direct_warning`: the router's port forward and
 Direct's public port change with the agent port. While SakuraFrp or OpenFrp
@@ -125,21 +125,21 @@ carries `ui.network.unsaved_interface` as an accent badge on the
 **Network** page, on its exposure chips and in its summary, the way a
 VLAN the next apply creates carries `ui.network.vlan_new_on_apply`.
 The page reads it from the interface's `is_unsaved` and works out
-nothing itself ([hub_components/network.md](hub_components/network.md), "An
+nothing itself ([hub_components/network.md](../hub_components/network.md), "An
 interface the configuration does not name").
 
 A Wi-Fi radio that publishes a network has a **Country code** field
 (`ui.network.field_country_code`) beside **Band**: two letters, or empty.
 The band picker offers 5 GHz only while the field holds a code, and with
 it empty the access point runs on 2.4 GHz
-([hub_components/network.md](hub_components/network.md), "The access point's country").
+([hub_components/network.md](../hub_components/network.md), "The access point's country").
 
 In router mode, a chip turned on for a port whose role is `disabled` carries
 the role choice in the same row: `ui.network.role_wan`, and
 `ui.network.role_lan` for a wired port, as a two-button picker beside the
 chip. **Apply exposure** stays disabled until every such chip has a role
 chosen, and the request sends it in `interface_roles`
-([hub_components/network.md](hub_components/network.md), "An interface the configuration
+([hub_components/network.md](../hub_components/network.md), "An interface the configuration
 does not name").
 
 ## Filters
@@ -303,11 +303,11 @@ interrupts the person until they choose.
 | Every dialog is drawn through `components/dialog_layer.tsx`, a child of the body at the one z-index `--layer-top`, covering the whole window. | A dialog inside the page body sits under the sidebar and the top bar, and a press on them navigates away. |
 | The sidebar, the top bar, the page and every dialog under the top one are blurred and `inert`. | A blurred thing that takes a press or the keyboard does not interrupt anybody. |
 | A dialog opened from a dialog lies above its parent, and Escape and the backdrop act on the top dialog alone. | The parent is still waiting on the person. |
-| Every dialog's title, a confirmation's included, is the grey label of a section (`.section_label`'s size, weight, spacing and capitals, in the muted colour) over the rule of the dialog's head; what the dialog acts on stands beside it in mono, in the same grey. A card's title keeps the card-title style. The dialog's buttons sit at its bottom right, **Cancel** before the action. | One dialog idiom in the panel and in the clients ([client.md](client.md), "The layout"), and a title that reads as a label leaves the eye on the form. |
+| Every dialog's title, a confirmation's included, is the grey label of a section (`.section_label`'s size, weight, spacing and capitals, in the muted colour) over the rule of the dialog's head; what the dialog acts on stands beside it in mono, in the same grey. A card's title keeps the card-title style. The dialog's buttons sit at its bottom right, **Cancel** before the action. | One dialog idiom in the panel and in the clients ([client.md](../client.md), "The layout"), and a title that reads as a label leaves the eye on the form. |
 | A dialog with **Save** lights its frame amber (`dialog--dirty`, the frame a settings group wears while unapplied) once anything in it differs from what it opened on, and goes dark again when it no longer does. | The clients' dialogs do the same, and a lit frame tells the person that **Cancel** would drop something. |
 | A picker's list, a row menu and the device icon grid are dropdowns and no dialog. Each shares `--layer-top`, and the later child of the body lies above. | A dropdown opened from a dialog stays above that dialog, and one left open under a new dialog stays under it. |
 
-The desktop client's window follows the same rule ([client.md](client.md),
+The desktop client's window follows the same rule ([client.md](../client.md),
 "The layout").
 
 A field that takes a directory on a machine has **Browse…** beside it, which
@@ -330,7 +330,7 @@ session's address ("The Credentials page").
 referenced, and deleted, the way a token works on GitHub: replacing one is
 adding a new credential, pointing its consumers at it, and deleting the old
 one, whose dialog words the cascade
-([architecture.md](architecture.md), "The credential vault"). A stored value
+([architecture.md](../general/architecture.md), "The credential vault"). A stored value
 is never read back into a field for any purpose.
 
 A key or token of another service that a section of the panel keeps for
@@ -431,7 +431,7 @@ panel would wear marks nothing, so none wears one. A pulsing dot belongs only
 to a state word that is really being reported (`running`, `answering`, the
 strip's own `live` / `connecting` / `offline`). When the process behind the
 panel changes, the page reloads itself
-([architecture.md](architecture.md), "The panel heals itself").
+([architecture.md](../general/architecture.md), "The panel heals itself").
 
 A Retry on a failed load is not a refresh: it is the way out of an error state,
 and it exists only while the error is on screen.
@@ -530,7 +530,7 @@ module, and its tab on the machine page is the reference:
 | Accepted | The notice stays at the top with its button disabled and reading **Terms accepted**, and the tab opens below it as before. |
 
 The record is per machine, `terms_accepted_at` in that machine's
-`config/devices/<id>/vscode.json` ([protocol.md](protocol.md),
+`config/devices/<id>/vscode.json` ([protocol.md](../protocol.md),
 `/api/agent/module`), so each machine's tab asks once. A failed write
 shows in place under the button, which stays live. VSCodium, CloudCLI,
 Codeg, Gitea and code-server tabs carry no notice ([ui_text.md](ui_text.md), "Software the
@@ -580,12 +580,12 @@ row holds a token and no static key joined under 0.5, and it stays offline
 until its agent is reinstalled and joins again; the panel joins the hub's own
 machine again by itself. Its cell reads the words of
 `code.hub_key_missing` in place of `Offline · <ago>`
-([transport.md](transport.md), "A peer of 0.5"). The rings move on the
+([transport.md](../transport.md), "A peer of 0.5"). The rings move on the
 `metrics` event and ask for nothing.
 
 A machine online with no default account is incomplete, its row's
 `default_account` empty
-([agent/accounts.md](agent/accounts.md), "A machine with no default"): its
+([agent/accounts.md](../agent/accounts.md), "A machine with no default"): its
 row's status dot is `warn` with no word, the cell of when the agent was last
 seen reads `state.incomplete` in place of `state.online`, and its status cell
 keeps its rings. The sidebar's machine group shows the same `warn` dot and
@@ -608,11 +608,11 @@ permission, since an agent's binding has none; and **Add over SSH** (用
 SSH 添加), the install dialog with **Host**, **Port**, **User name**,
 **Credential**, **SSH key** and **Sudo password**. That dialog's button creates
 the machine's row, named by its host until it reports, and starts the install
-([protocol.md](protocol.md), `POST /api/hub/device/add`). An install that
+([protocol.md](../protocol.md), `POST /api/hub/device/add`). An install that
 ends without the machine joining takes that row away again, and after a
 failed install the dialog's button adds the machine again. Wake-on-LAN stays
 on this page: it is a packet on the network and needs no agent
-([protocol.md](protocol.md), `POST /api/hub/device/wake`). The words are
+([protocol.md](../protocol.md), `POST /api/hub/device/wake`). The words are
 [ui_text.md](ui_text.md), "The Agents page's words".
 
 The dot over the install output shows `exit N` when the output ends with the
@@ -623,7 +623,7 @@ N. An output that ends with no such line shows `idle` with
 ## The Exposure section on the Network page
 
 The **Exposure** section (开放范围) draws one chip per segment
-([hub_components/network.md](hub_components/network.md), "What answers, and
+([hub_components/network.md](../hub_components/network.md), "What answers, and
 where"), each a switch, in the design it has for an interface. Each
 interface the page lists gives two chips, its IPv4 segment and its IPv6
 segment, and each names the segment's network and the interface it is on.
@@ -646,7 +646,7 @@ and the page then holds `ui.overlay.empty` and `ui.overlay.empty_hint` with
 the same button under them.
 
 The engine panel draws one card per way in the person added, in the order
-added ([hub_components/network.md](hub_components/network.md), "The list of
+added ([hub_components/network.md](../hub_components/network.md), "The list of
 the ways in"), with no heading and no group: three to a row in both
 editions, one to a row below 720 px. A page with no card switched on says
 nothing about it. Every card is shaped alike: its switch stages into
@@ -685,7 +685,7 @@ column whether the path to it is direct or relayed, with the word
 no latency for a relayed peer, as NetBird does not, the number is the round
 trip the hub measured to the peer's overlay address, one ICMP echo per
 peer at the address sampler's interval, `WEB_ADDRESS_SAMPLE_INTERVAL_S`. The
-cell is empty while that echo had no answer ([protocol.md](protocol.md),
+cell is empty while that echo had no answer ([protocol.md](../protocol.md),
 `GET /api/hub/overlay/netbird`).
 
 EasyTier's apply bar is disabled while **Manual bootstrap peers** is chosen
@@ -765,14 +765,14 @@ and writes `frps/token/set` with an empty token at once. `not_configured` is
 An app's row shows its machine's name beside its title, or its first
 entry's host when no machine the hub knows is there. Each entry shows its
 kind and the local address a client's Apps page shows for it
-([client.md](client.md), "The Apps page"): `<scheme>://<local
+([client.md](../client.md), "The Apps page"): `<scheme>://<local
 name>:<local port><path>` for a `web` entry, and `127.0.0.1:<local port>`
 for a `port` entry, with `/udp` after a UDP one. A declared app's `file`
 entry, which has no local port, shows its share as `//<host>/<share>`. The
 page leaves out a `web` or `port` entry's payload address, since a program
 such as VS Code listens on its machine's loopback alone. It shows no `ssh`
 entry and no row for a machine's SSH server, which is no app
-([protocol.md](protocol.md), "Apps").
+([protocol.md](../protocol.md), "Apps").
 
 An app's row with a `web` entry carries **Share** (分享), a ghost button
 that opens the Clients page's App share dialog with that entry chosen ("The
@@ -782,11 +782,11 @@ An app's row with a `web` entry carries **Open** (打开), a ghost button at
 the row's right before **Share**, with the row's other actions and its
 source chip, the one button the page gives an app's page. It opens the
 app's first `web` entry in the order the hub lists them, as a client's
-**Open** does ([client.md](client.md), "The Apps page"). A press opens a new
+**Open** does ([client.md](../client.md), "The Apps page"). A press opens a new
 tab at once, asks `POST /api/hub/service/entry/open`, which starts the
 hub's app forward for the entry when it has none, and sends the tab to
 `<scheme>://<the panel's host>:<port><path>`, with `?tkn=<token>` when the
-answer holds a token ([protocol.md](protocol.md), "The app forwards"). The
+answer holds a token ([protocol.md](../protocol.md), "The app forwards"). The
 button shows a spinner while the request is out. A refusal closes the tab
 and writes the code's words on the row's error line. The hub ends an idle
 forward by itself, and the page has no **Use** and no **Stop**. A `port`
@@ -795,7 +795,7 @@ on the row changes.
 
 | Rule | Reason |
 | --- | --- |
-| **Open** shows while the session's `is_opened_by_client` is false and the page's own address is no client's loopback forward, a loopback host on a port other than the panel's (`isThroughClient` in `origins.ts`), and is disabled while its entry reads unhealthy. | A panel a client opened is reached at the client's loopback forward, a password session there included, and the hub's app forwards are not; the client's Apps page opens the app there. An unhealthy entry has no app to open, as a client's button rule says ([client.md](client.md), "The button rule"). |
+| **Open** shows while the session's `is_opened_by_client` is false and the page's own address is no client's loopback forward, a loopback host on a port other than the panel's (`isThroughClient` in `origins.ts`), and is disabled while its entry reads unhealthy. | A panel a client opened is reached at the client's loopback forward, a password session there included, and the hub's app forwards are not; the client's Apps page opens the app there. An unhealthy entry has no app to open, as a client's button rule says ([client.md](../client.md), "The button rule"). |
 | The tab opens before the request and with no `opener`, and goes to the app once the answer comes. | A browser blocks a tab a page opens after it waited for an answer, and the app's page gets no hold on the panel's. |
 | **Open** sits at the row's right with **Share**, **Test**, **Delete** and the source chip, and wraps with them; it never sits beside an entry's address. | A row keeps its actions in one place ("Where buttons live"), and one **Open** per app is what a client's Apps page gives. |
 | The chip keeps the address a client's Apps page shows. | The forward's port is the tab's alone; a program on another computer keeps the client's address. |
@@ -817,7 +817,7 @@ badge wrap onto a second line when the title's line is too short for them.
 
 Below **Files**, the **Terminals** panel (终端) lists the terminal sessions
 of every online machine, `terminals` of `GET /api/hub/service`
-([protocol.md](protocol.md), "The sections"), oldest first, one row each:
+([protocol.md](../protocol.md), "The sections"), oldest first, one row each:
 the session's title; `ui.services.terminal_where {account, machine}`;
 `ui.services.terminal_opened {owner, time}`, the owner's name and the
 start in the panel's language; `ui.services.terminal_attached {count}`;
@@ -828,7 +828,7 @@ shows `ui.services.terminals_empty`.
 
 | Rule | Reason |
 | --- | --- |
-| The panel is visualizing and has no button. | The standard gives the panel no verb on a session: a person ends a client's kept session from a client ([protocol.md](protocol.md), "`/api/agent/module`"). |
+| The panel is visualizing and has no button. | The standard gives the panel no verb on a session: a person ends a client's kept session from a client ([protocol.md](../protocol.md), "`/api/agent/module`"). |
 | It lists every session, a client's unshared one among them, and none of a machine that is offline. | The panel is the hub's own viewer, and an offline machine's report is no longer live. |
 | The page reads its list again at each `device_report` and `devices` event. | The hub publishes `device_report` when a report's sessions change and `devices` when a machine's channel opens or ends, so the panel moves by itself. |
 
@@ -845,7 +845,7 @@ bordered button in the Clients panel's header, opens the default's dialog.
 the install dialog's style that adds one device. It asks **Name** and the
 permission, the permission form below with **Follow the default** on, and
 its foot is **Generate link** (生成链接), disabled while the name is empty.
-The press creates the client's row and its link ([protocol.md](protocol.md),
+The press creates the client's row and its link ([protocol.md](../protocol.md),
 `/api/hub/client`), and the same dialog then shows the link in mono with a
 copy button, its QR under it, and `ui.clients.enrollment_hint`, which says
 the link works for 30 minutes; the form goes, and the foot becomes **Done**.
@@ -861,7 +861,7 @@ unused, and the page's next read drops it; a join makes it an ordinary row
 with the permission it waited with.
 
 **New App share link** (新建应用分享链接) opens a dialog in the same style
-that makes one share ([protocol.md](protocol.md), "App shares"). The Services
+that makes one share ([protocol.md](../protocol.md), "App shares"). The Services
 page's **Share** on an app's row opens the same dialog with the app's `web`
 entry chosen ("The Services page").
 
@@ -875,7 +875,7 @@ entry chosen ("The Services page").
 While the chosen app's `guest_login` is `run_account`, the dialog shows
 `ui.web_shares.run_account_warning {account}` under **App** in the warn tone
 ([visual.md](visual.md), "Colour carries one meaning each"), `{account}`
-being the entry's `visitor_account` ([protocol.md](protocol.md), "Web
+being the entry's `visitor_account` ([protocol.md](../protocol.md), "Web
 shares"); no other app shows a line there.
 
 | Rule | Reason |
@@ -900,7 +900,7 @@ and, for a guest account, `ui.web_shares.revoke_guest {email}` after it,
 and the button **Revoke**; it acts at once, as a revocation does ("When an
 effect happens"). A share that ends, at its expiry or by **Revoke**, leaves
 the list at the page's next read, and the hub keeps nothing of it
-([protocol.md](protocol.md), "App shares").
+([protocol.md](../protocol.md), "App shares").
 With no share the panel shows `ui.web_shares.empty` and its hint.
 
 | Rule | Reason |
@@ -910,7 +910,7 @@ With no share the panel shows `ui.web_shares.empty` and its hint.
 | A visitor has no row anywhere in the panel. | The share is what the owner manages: one press ends every visitor's access. |
 
 **The permission form.** One form, `client_permission_form.tsx`, edits
-every permission ([protocol.md](protocol.md), `/api/hub/client`): the
+every permission ([protocol.md](../protocol.md), `/api/hub/client`): the
 default's dialog, a client's row, and the client link dialog. It reads
 `permission_kinds` and `permission_rows` from `GET /api/hub/client` and
 works out no row itself.
@@ -919,7 +919,7 @@ works out no row itself.
 | --- | --- |
 | **Follow the default** | in a client's row and in the link dialog: a switch that, while on, shows the default's values and sends none of its own |
 | a kind | one line per kind in `permission_kinds` order: its switch, and for every kind but **Virtual network** and the panel the chip **All agents**, which opens the machine checklist under the line |
-| **Choose per app** | a switch at the form's foot, the fine mode of [protocol.md](protocol.md), `/api/hub/client`; off, the form is the coarse mode. While it is on, each kind with rows lists them under its line, one line per row: the row's title, its machine's name and a switch |
+| **Choose per app** | a switch at the form's foot, the fine mode of [protocol.md](../protocol.md), `/api/hub/client`; off, the form is the coarse mode. While it is on, each kind with rows lists them under its line, one line per row: the row's title, its machine's name and a switch |
 | a row's switch | shows what the judging function gives the row now. A press stores the row with the value it then shows, and a stored row has **Follow the kind**, a ghost button that takes it out again |
 
 | Rule | Reason |
@@ -928,7 +928,7 @@ works out no row itself.
 | The form opens with **Choose per app** on when the permission's `entries` holds a row, and off otherwise. | The coarse mode is what most permissions need, and a permission with exceptions shows them at once. |
 | Turning **Choose per app** off takes every stored row out at the apply, and the apply bar's warning says so while it is off with rows stored. | A row the mode hides still decides its app. |
 | A kind lists every app of its kind on every machine, whatever its chip names. | A row is how one app on a machine the kind leaves out is given. |
-| An app with entries of two kinds is a row under both, and a press on either switches both. | The two lines are one id ([protocol.md](protocol.md), `/api/hub/client`). |
+| An app with entries of two kinds is a row under both, and a press on either switches both. | The two lines are one id ([protocol.md](../protocol.md), `/api/hub/client`). |
 | A kind with no rows yet shows `ui.clients.rows_empty` under its line while **Choose per app** is on. | A kind with nothing published reads as empty, and its line keeps its place. |
 
 ## The Credentials page
@@ -936,7 +936,7 @@ works out no row itself.
 The **Credentials** page, at `/credentials`, holds four sections: **SSH
 keys**, **Logins** and **Tokens**, the secrets the hub is given, and
 **Generated by the hub** (中枢生成的), the ones it made for the machines
-([protocol.md](protocol.md), `/api/hub/credential`).
+([protocol.md](../protocol.md), `/api/hub/credential`).
 
 **Generated by the hub** lists one block per machine, under the machine's
 name, and in it one row per secret:
@@ -963,7 +963,7 @@ online dot, `warn` and labelled `state.incomplete` on an incomplete machine
 the system and the architecture, the host name and the address, and at the
 right one bordered `button`, **Agents** (`ui.nav.devices`), back to the
 table. Three sections follow, top to bottom; what each reads is
-[protocol.md](protocol.md), "The agent group":
+[protocol.md](../protocol.md), "The agent group":
 
 | Section | Holds |
 | --- | --- |
@@ -976,7 +976,7 @@ in each section, and an id the hub holds no row for shows
 `ui.machine.not_found` with the **Agents** button alone.
 
 **Available accounts** (`ui.accounts.title`) is the machine's accounts the
-person added ([agent/accounts.md](agent/accounts.md), "Available accounts"). A
+person added ([agent/accounts.md](../agent/accounts.md), "Available accounts"). A
 new machine shows none, with `ui.accounts.empty` and its hint; **Add**, a
 bordered `button` at the panel's top right, opens the inline form under the
 list, the panel add of "Inline forms", lit with the accent frame:
@@ -990,12 +990,12 @@ list, the panel add of "Inline forms", lit with the accent frame:
 | **AI tools use the hub's gateway** (`ui.accounts.ai_tools`) | the AI tools block below |
 
 The AI tools block holds one row per tool or app of the account's
-`tool_configs` ([agent/accounts.md](agent/accounts.md), "The AI tools and
+`tool_configs` ([agent/accounts.md](../agent/accounts.md), "The AI tools and
 what follows them"), under two tabs:
 
 | Part | Holds |
 | --- | --- |
-| The tabs | **Coding agent** (`ui.ai_tools.coding_agent`), every tool of [agent/ai_tools.md](agent/ai_tools.md), "The tools", in that order; and **Other apps** (`ui.ai_tools.other_apps`), the apps that account has: SiYuan, and on the default account Hermes WebUI, Ayakaleaf and AstrBot. Each tab's label carries a count chip, the rows on and the rows in the tab, `on/total`; a tab with no row is not drawn, and with one tab left the bar shows no tab |
+| The tabs | **Coding agent** (`ui.ai_tools.coding_agent`), every tool of [agent/ai_tools.md](../agent/ai_tools.md), "The tools", in that order; and **Other apps** (`ui.ai_tools.other_apps`), the apps that account has: SiYuan, and on the default account Hermes WebUI, Ayakaleaf and AstrBot. Each tab's label carries a count chip, the rows on and the rows in the tab, `on/total`; a tab with no row is not drawn, and with one tab left the bar shows no tab |
 | The bar | **All on** and **All off** (`ui.ai_tools.all_on`, `ui.ai_tools.all_off`), ghost buttons at the bar's right, turning every row of the open tab on or off |
 | A row | a `ToggleSwitch`, the tool's icon (`images/icons/modules/<module>.svg`, the generic glyph for a tool with none) and its name; while it is on, its pickers in two aligned columns of a fixed width: Claude Code's four slots over two lines, Codex's model and effort, every other tool's model and Ayakaleaf's; DeepSeek Harness, SiYuan, Hermes WebUI and AstrBot have none. Each picker's first choice is `ui.ai_tools.gateway_default` |
 | The list | the rows in a frame of their own, eight rows high, the rest scrolled inside it |
@@ -1015,7 +1015,7 @@ asks through `useConfirm`, the body naming the modules that lose the
 account (`ui.accounts.remove_body`, or `ui.accounts.remove_body_none` when
 none enables it).
 
-The default account's row ([agent/accounts.md](agent/accounts.md), "The
+The default account's row ([agent/accounts.md](../agent/accounts.md), "The
 default account") carries `ui.accounts.default`, a plain `badge` after the
 name, and **Edit** alone. The **Save** of the first account added to a
 machine with no default asks through `useConfirm` first: the title
@@ -1045,14 +1045,14 @@ opens and **Hide configuration** closes; and the buttons **Install**,
 to the right edge. Once a module is installed it is a service: **Start** starts
 it and **Stop** stops it, whatever instances it has. **Configure** opens the
 panel and writes no `want`, after the first import of Gitea or Containers, and
-the module stays as it is until its **Start** ([protocol.md](protocol.md), "The
+the module stays as it is until its **Start** ([protocol.md](../protocol.md), "The
 modules section, one entry per module").
 
 While the machine has no default account, every
 tab's buttons, every apply bar and **+ Add module** are disabled, as while
 the agent is offline, and each apply bar shows `ui.modules.default_needed`
 in place of its hint. Each tab keeps its state, its steps and its log, and
-**Available accounts** stays live ([agent/accounts.md](agent/accounts.md), "A
+**Available accounts** stays live ([agent/accounts.md](../agent/accounts.md), "A
 machine with no default").
 
 An address with `?module=<name>&configure=1` opens the page on that tab with
@@ -1064,7 +1064,7 @@ The chips are `badge`s between the title and the state, in the table's
 order, each plain but the obsolete chip, which wears the warn tone
 ([visual.md](visual.md), "Colour carries one meaning each"); what each means
 and which install method reads as which source is
-[agent/module_install.md](agent/module_install.md), "The source chip and the
+[agent/module_install.md](../agent/module_install.md), "The source chip and the
 kind chip", and their words [ui_text.md](ui_text.md), "The machine page's
 words":
 
@@ -1072,10 +1072,10 @@ words":
 | --- | --- |
 | source | the row's `source`, the word the hub derives from the install method of the module's entry for the machine's platform; a word outside the four shows no chip |
 | kind | the row's `kind`, the word the hub's description table names for the module: System service, Account service or Program; a word outside the three shows no chip |
-| capability | the row's `capabilities` in one chip, each word in the hub's order joined by ` · `, Command line · Network app · Desktop ([agent/module_template.md](agent/module_template.md), "Capabilities"); a word outside the three is left out, and an empty list shows no chip |
+| capability | the row's `capabilities` in one chip, each word in the hub's order joined by ` · `, Command line · Network app · Desktop ([agent/module_template.md](../agent/module_template.md), "Capabilities"); a word outside the three is left out, and an empty list shows no chip |
 | upgrade only | `ui.modules.forward_only` on a row whose `is_data_forward_only` is true, after the capability chip; none on any other row |
 | no digest | `ui.modules.no_digest` on a row whose `is_digest_checked` is false, after the upgrade only chip; none on any other row |
-| obsolete | `ui.modules.obsolete` in the warn tone on a row whose `is_obsolete` is true, last, left of the state ([agent/module_install.md](agent/module_install.md), "A module no longer supported"); none on any other row |
+| obsolete | `ui.modules.obsolete` in the warn tone on a row whose `is_obsolete` is true, last, left of the state ([agent/module_install.md](../agent/module_install.md), "A module no longer supported"); none on any other row |
 
 A tab whose row reads `is_obsolete` has **Install** disabled, with
 `code.module_obsolete`'s words as its reason, and **Start** disabled while
@@ -1097,7 +1097,7 @@ activity and its capability chip, as on the machine page's tab. A card
 whose entry reads `is_obsolete` adds `ui.modules.obsolete` in the warn tone
 at its top right, left of its activity, and its check is disabled while the card is unchecked.
 A card of a module that requires another
-([agent/module_install.md](agent/module_install.md), "Dependencies") shows
+([agent/module_install.md](../agent/module_install.md), "Dependencies") shows
 `ui.module_catalog.requires` under its line with the required modules'
 titles, whether they are installed or not. Checking a card adds its tab, and unchecking takes
 it away; Terminal, Remote desktop and the SSH server are checked and locked,
@@ -1129,7 +1129,7 @@ VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi C
 account, Terminal's showing each account's shell and the file share's each
 account's share path. The default account's row comes first, checked and
 disabled, with `ui.accounts.default` after its name
-([agent/accounts.md](agent/accounts.md), "The default account"). The panel is configurable, with its apply
+([agent/accounts.md](../agent/accounts.md), "The default account"). The panel is configurable, with its apply
 bar; an account checked goes to the end of the order, and each row shows the
 module's own field, its running dot and its code's words. Terminal's row shows
 `state.ready` in place of its running dot while the module reads `running`,
@@ -1148,18 +1148,18 @@ accounts. No module asks for a port: the agent takes them.
 
 The tab of a command line program, Codex, Claude Code, OpenCode, Grok Build,
 MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi or Antigravity CLI
-([agent/modules/codex.md](agent/modules/codex.md),
-[agent/modules/claude_code.md](agent/modules/claude_code.md),
-[agent/modules/opencode.md](agent/modules/opencode.md),
-[agent/modules/grok_build.md](agent/modules/grok_build.md),
-[agent/modules/minimax_code.md](agent/modules/minimax_code.md),
-[agent/modules/qoder_cli.md](agent/modules/qoder_cli.md),
-[agent/modules/copilot_cli.md](agent/modules/copilot_cli.md),
-[agent/modules/gemini_cli.md](agent/modules/gemini_cli.md),
-[agent/modules/pi.md](agent/modules/pi.md),
-[agent/modules/agy.md](agent/modules/agy.md)), draws
+([agent/modules/codex.md](../agent/modules/codex.md),
+[agent/modules/claude_code.md](../agent/modules/claude_code.md),
+[agent/modules/opencode.md](../agent/modules/opencode.md),
+[agent/modules/grok_build.md](../agent/modules/grok_build.md),
+[agent/modules/minimax_code.md](../agent/modules/minimax_code.md),
+[agent/modules/qoder_cli.md](../agent/modules/qoder_cli.md),
+[agent/modules/copilot_cli.md](../agent/modules/copilot_cli.md),
+[agent/modules/gemini_cli.md](../agent/modules/gemini_cli.md),
+[agent/modules/pi.md](../agent/modules/pi.md),
+[agent/modules/agy.md](../agent/modules/agy.md)), draws
 **Install**, **Uninstall** and **Configure** alone at the bottom, since it
-has no **Start** or **Stop** ([agent.md](agent.md), "The
+has no **Start** or **Stop** ([agent.md](../agent.md), "The
 kinds of module"). Its state line reads `state.ready` in place of
 `running`, as Terminal's rows do, with or without an enabled account, since
 a program runs only when a person runs it. A program the machine reports
@@ -1176,11 +1176,11 @@ a program runs only when a person runs it. A program the machine reports
 
 | Rule | Reason |
 | --- | --- |
-| The panel shows each account's AI tools state and holds no switch for it. The account's form under **Available accounts** is the one place it is set. | Installing a program changes no switch, and one form per account holds the account's settings ([agent/accounts.md](agent/accounts.md), "Available accounts"). |
-| **Install** and checking an account put the module's copy first on the account's `PATH`, with no read of another copy and no dialog. | The machine is taken as a clean one ([agent.md](agent.md), "Parallel, never take over"). |
+| The panel shows each account's AI tools state and holds no switch for it. The account's form under **Available accounts** is the one place it is set. | Installing a program changes no switch, and one form per account holds the account's settings ([agent/accounts.md](../agent/accounts.md), "Available accounts"). |
+| **Install** and checking an account put the module's copy first on the account's `PATH`, with no read of another copy and no dialog. | The machine is taken as a clean one ([agent.md](../agent.md), "Parallel, never take over"). |
 
 The File share tab's panel holds two panels, one under the other, one for
-each kind of share ([agent/modules/file_share.md](agent/modules/file_share.md)):
+each kind of share ([agent/modules/file_share.md](../agent/modules/file_share.md)):
 
 | Panel | Idiom |
 | --- | --- |
@@ -1196,11 +1196,11 @@ each kind of share ([agent/modules/file_share.md](agent/modules/file_share.md)):
 **Cancel** and **Save** sit at the form's bottom right, and **Save** is
 disabled while the name or the folder is empty or no account is checked.
 **Save** writes at once, `folder_share/add` or `folder_share/set`
-([protocol.md](protocol.md), "`/api/agent/module`"), as the form of
+([protocol.md](../protocol.md), "`/api/agent/module`"), as the form of
 **Available accounts** does. A refused **Save** keeps the form open with
 what was typed and shows the refusal's words under it, a folder the
 machine reads as no real folder, `share_path_missing` or `share_path_link`,
-among them ([agent/modules/file_share.md](agent/modules/file_share.md), "A
+among them ([agent/modules/file_share.md](../agent/modules/file_share.md), "A
 share's folder"); the account form shows the same two for its share path,
 and **Home shares** under its apply bar for an account it checks. A row shows the share's name, its folder in
 mono and its accounts, with **Edit** (`ui.samba.folder_edit`) and **Remove**
@@ -1219,20 +1219,20 @@ or until the person removes the share or unchecks the account.
 | --- | --- |
 | **Folder shares** writes each add, edit and remove at once and has no apply bar, while **Home shares** stages. | A folder share is a record the person adds, as an available account is; the Home shares are the module's one setting. |
 | The checkboxes list the accounts **Home shares** enables as applied, not the draft. | A folder share's account logs in with the SMB user that enabling the account makes. |
-| A folder share's name does not change after **Save**. | A permission's row and a client's mount name the share by it ([protocol.md](protocol.md), `/api/hub/client`). |
+| A folder share's name does not change after **Save**. | A permission's row and a client's mount name the share by it ([protocol.md](../protocol.md), `/api/hub/client`). |
 
 A module the machine reports `installed`, `stopped` or `running` while
 the hub holds no `want` for it, as after a reset or a new join on a machine
 that kept its modules, has **Start** live, whatever its state; the press
 gives it the `want` `running`, and an apply of its configuration writes no
 `want`, except `running` on a module that reads `running`, whose panel's hint
-and bar then read `running` too ([protocol.md](protocol.md), "Taking over a
+and bar then read `running` too ([protocol.md](../protocol.md), "Taking over a
 machine").
 
 A module the machine reports `queued` is in transit, as `installing` and
 `uninstalling` are: every button of its tab is disabled until the machine
 reports another state, and the tab names what it waits for by the row's
-code ([agent.md](agent.md), "Step locks"). Every button of a module's tab is
+code ([agent.md](../agent.md), "Step locks"). Every button of a module's tab is
 also disabled while its row's `task` runs, a configure task's among them.
 The **Cancel** of a first install, below, is the one exception to both.
 After a press, the tab's optimistic step holds until the machine reports the
@@ -1251,12 +1251,12 @@ it. A wait's words and a failure's words show under their step, and no
 notice of the tab repeats them. The notice at the top of the tab words a
 row's code where the step list does not. Such a row has no task, as an
 `absent` row with a code or a failed row after the agent restarted
-([agent.md](agent.md), "A failure outlives a restart"), or is a failed row
+([agent.md](../agent.md), "A failure outlives a restart"), or is a failed row
 whose next task runs. A `stopped` row whose `want` is not `stopped` words its
 code in the notice too. So does a `running` row, in the warn tone, whether a
 task runs or not. Its code names what the module leaves out while it runs, as
 a share the file share leaves off the server
-([agent/modules/file_share.md](agent/modules/file_share.md), "A share's
+([agent/modules/file_share.md](../agent/modules/file_share.md), "A share's
 folder"). A failed row's notice opens with the step its `step`
 names, `ui.modules.failed_step` with that step's words, and the code's words
 under it keep their line breaks, as they do under a step. A `reboot_required`
@@ -1268,14 +1268,14 @@ own words ([ui_text.md](ui_text.md), "A module task's words"), a lock's
 `ui.modules.lock.<lock>`, and a wait's the code catalog's. A finished
 task's steps stay until the next task starts. The module list shows `<i>/<n>`,
 the running step's index and the plan's length, beside the spinner of a row
-whose task runs ([agent.md](agent.md), "The steps").
+whose task runs ([agent.md](../agent.md), "The steps").
 
 A module reported `install_failed` has an `error` dot in the module list.
 Its tab reads `state.install_failed` beside the same dot, and shows the
 code's words as a `failed` module does. **Install** and **Uninstall** are
 live, and **Start**, **Stop** and **Configure** are not:
 **Install** runs the install again, and **Uninstall** removes what the
-install left ([agent.md](agent.md), "An install that fails ends
+install left ([agent.md](../agent.md), "An install that fails ends
 install_failed"). That install has ended, so the row has no **Cancel**.
 
 While a module's first install runs, **Install** reads **Cancel**
@@ -1284,7 +1284,7 @@ button that removes something ([visual.md](visual.md), "Colour carries one
 meaning each"). A first install is a row reading `installing` or `queued`
 whose `task` runs and whose plan holds a `verify` step, and not both `pull`
 and `start`. The row names no kind of plan, and only an install plan holds
-`verify` ([agent.md](agent.md), "The steps"). A first start with a long step
+`verify` ([agent.md](../agent.md), "The steps"). A first start with a long step
 counts as a first install: a row whose `task` runs and whose plan holds no
 `switch`, and that either reads `running`, `installed`, `installing` or
 `queued` with `npm {account}` in its plan and no instance in
@@ -1299,7 +1299,7 @@ Every module has this one behaviour:
 | **Cancel** shows through every step of a first start with a long step, in the words and the dialog of a first install. `npm {account}` runs 2 to 3.5 minutes on Linux, 14 minutes in the Windows lab and at most four hours there, and `tex` 4 to 5 minutes. | A person who pressed **Start** on a module the machine never ran can leave it as they can leave its install, and every button would otherwise stay off for that long. |
 | A version switch shows no **Cancel**, and its buttons stay disabled: a plan holding `switch`, and a container module's plan holding both `pull` and `start`. So does any other task on a module already running. So does a plan holding `npm {account}` while another account's instance runs, since **Cancel** uninstalls the whole module. | The machine holds the module's data then. |
 | **Cancel** asks through `useConfirm`: the title `ui.modules.cancel_title`, the body `ui.modules.cancel_body`, under it the row's `uninstall_data` line, and the buttons `ui.modules.cancel_confirm` and `ui.modules.cancel_keep`. The line's tone and the confirming button follow `is_deleted`, as in the **Uninstall** table below. Escape and the backdrop keep installing. | Two buttons that both read as cancelling leave the person guessing, and outside a dialog means cancel the dialog. |
-| The confirming button sends `POST /api/agent/module/uninstall`, the route and the `want` of **Uninstall**. The running step ends as it would, no further step runs, and the new plan removes what the install left ([agent.md](agent.md), "A newer entry while a task runs"). | **Cancel** waits for the running step, since a step cut in the middle leaves its work half done. |
+| The confirming button sends `POST /api/agent/module/uninstall`, the route and the `want` of **Uninstall**. The running step ends as it would, no further step runs, and the new plan removes what the install left ([agent.md](../agent.md), "A newer entry while a task runs"). | **Cancel** waits for the running step, since a step cut in the middle leaves its work half done. |
 | A row whose `want` is `absent` while its first install still runs reads `ui.modules.cancelling` on the same button, disabled. The page reads this from the row, and a reload shows it. | A press's memory ends with the page. |
 | The step list follows the report until the row reads `absent`. The new plan's one `uninstall` step reads as any uninstall on the row, so a page that showed `ui.modules.cancelling` keeps it until the uninstall ends, and a page opened during that step shows any uninstall's buttons. | The row names no first install once the plan is the uninstall. |
 | **Uninstall** is disabled while a first install runs. | Before the install ends, **Cancel** is what removes it. |
@@ -1314,7 +1314,7 @@ the top of its tab, and its buttons are those of any `absent` module. A
 (`ui.modules.restart_now`), which asks through `useConfirm`
 (`ui.modules.restart_title`, `ui.modules.restart_body`) and sends `POST
 /api/hub/device/reboot`. The agent never restarts the machine itself, and
-the install goes on after the restart with no press ([agent.md](agent.md),
+the install goes on after the restart with no press ([agent.md](../agent.md),
 "Status is typed"). A row in transit that requires a module reading
 `reboot_required` shows that module's notice with the same **Restart now**,
 since its own step only waits.
@@ -1350,7 +1350,7 @@ the first dialog's **Yes** counts for nothing. **Install** sends `machine/set`
 with the numbers shown, then the press itself, and a refusal shows in the
 dialog and installs nothing. A `podman/new_machine` read that fails shows
 `ErrorPanel` with its retry in place of the fields, and **Install** stays
-disabled ([agent/modules/containers.md](agent/modules/containers.md), "The
+disabled ([agent/modules/containers.md](../agent/modules/containers.md), "The
 account and its machine").
 
 **Stop** on the File share asks through `useConfirm` first, with the title
@@ -1361,7 +1361,7 @@ at once.
 **Uninstall** asks through `useConfirm`, one dialog for every module: the
 title `ui.modules.uninstall_title`, the body `ui.modules.uninstall_body`, and
 under it the module's own line, the row's `uninstall_data` text in the
-panel's language ([agent/module_install.md](agent/module_install.md), "The
+panel's language ([agent/module_install.md](../agent/module_install.md), "The
 manifest"):
 
 | The row's `uninstall_data` | The line | The confirming button |
@@ -1378,10 +1378,10 @@ asked for live: **Install** while its `want` is `installed`, **Start** while
 it is `running`, **Stop** while it is `stopped`, and **Uninstall** always.
 A `failed` row whose code is `module_needed` keeps **Start** live whatever its
 `want`.
-That press tries the same step again ([agent.md](agent.md), "A retry is the
+That press tries the same step again ([agent.md](../agent.md), "A retry is the
 same press again"); there is no other retry button. A `failed` Containers
 keeps **Stop** live whatever its `want`, on every system: it ends the retries
-of Containers' keeper ([agent/modules/containers.md](agent/modules/containers.md),
+of Containers' keeper ([agent/modules/containers.md](../agent/modules/containers.md),
 "The keeper") and keeps the module. A module panel's apply on a refused
 configuration tries again the same way, and **Configure** only opens the
 panel. A
@@ -1392,7 +1392,7 @@ module that reads its `want` asks for nothing new.
 
 A module's tab shows a version line under its state line once the module is
 installed, from `GET /api/agent/module/version`
-([agent/module_install.md](agent/module_install.md), "Module versions"); a
+([agent/module_install.md](../agent/module_install.md), "Module versions"); a
 module that is not installed shows its state, its log box and its buttons
 alone, and its **Install** installs the version the machine chose, the
 tested one when it chose none. A `failed` or `install_failed` row shows the
@@ -1405,10 +1405,10 @@ shows:
 | The version line | `ui.modules.version_installed` with the version the machine reports, then `ui.modules.version_newest` with the newest listed version when the two differ; while a version switch runs, a spinner and `ui.modules.version_updating` with the version the state names, the chosen one or the tested one while the machine chose none, in place of the newest |
 | **Update** (`ui.modules.update`) | a bordered `button` beside the line, live while the newest version differs from the one installed and the module is installed and not in transit; it sends `POST /api/agent/module/version/set` with the newest version |
 | **Install another version…** (`ui.modules.install_version`) | a bordered `button` beside it, live under the same conditions; it opens a dialog listing the versions newest first, the tested one marked `ui.modules.version_tested` and each newer one `ui.modules.version_untested`, with **Follow the tested version** (`ui.modules.version_follow_tested`) at the top; a press on a row sends `version/set` with that version, or empty for the top row, and closes the dialog |
-| **Automatic update** (`ui.modules.auto_update`) | a bordered `button` after **Install another version…** and live while it is, holding a small check box: filled with the accent and holding a tick while the module's automatic update is on, empty while it is off; a press sends `POST /api/agent/module/version/auto_update/set` with the other value ([agent/module_install.md](agent/module_install.md), "Module versions") |
-| A component | on a row with two or more `components`, one button of **Automatic update**'s shape per component after it, in the row's order: the component's `title` in the panel's language, else in English, its box ticked while `is_chosen`; a press sends `POST /api/agent/module/component/set` with the ids ticked after it, and the steps of the task show under the state line ([agent/module_install.md](agent/module_install.md), "Components"). A component not `is_supported`, the one ticked box left, and every box of an obsolete module are disabled. A row of one component shows none. While no ticked component gives `network_app`, the tab's **Enabled accounts** rows are greyed and their checkboxes disabled |
-| A version older than the newest run | on a module whose manifest says `is_data_forward_only`, each row the view marks `is_older_than_run` is shown greyed out, in the faint text colour, and cannot be pressed, and so is **Follow the tested version** while the tested row is marked; a press on any other row asks nothing ([agent/module_install.md](agent/module_install.md), "Module versions") |
-| A locked version | a module of the `builtin` or `system` method, a `container` module whose manifest names no `releases`, a `hub` module whose entry names a `uv_lock` or no `releases`, ComfyUI among them, and Containers on a person's Podman, whose one version is the one Podman prints ([agent/modules/containers.md](agent/modules/containers.md), "A person's Podman and the module's"), shows the same line and buttons, with no **Automatic update**: **Update** disabled, and **Install another version…** opening the dialog with its one version as a row that cannot be pressed and no **Follow the tested version** row |
+| **Automatic update** (`ui.modules.auto_update`) | a bordered `button` after **Install another version…** and live while it is, holding a small check box: filled with the accent and holding a tick while the module's automatic update is on, empty while it is off; a press sends `POST /api/agent/module/version/auto_update/set` with the other value ([agent/module_install.md](../agent/module_install.md), "Module versions") |
+| A component | on a row with two or more `components`, one button of **Automatic update**'s shape per component after it, in the row's order: the component's `title` in the panel's language, else in English, its box ticked while `is_chosen`; a press sends `POST /api/agent/module/component/set` with the ids ticked after it, and the steps of the task show under the state line ([agent/module_install.md](../agent/module_install.md), "Components"). A component not `is_supported`, the one ticked box left, and every box of an obsolete module are disabled. A row of one component shows none. While no ticked component gives `network_app`, the tab's **Enabled accounts** rows are greyed and their checkboxes disabled |
+| A version older than the newest run | on a module whose manifest says `is_data_forward_only`, each row the view marks `is_older_than_run` is shown greyed out, in the faint text colour, and cannot be pressed, and so is **Follow the tested version** while the tested row is marked; a press on any other row asks nothing ([agent/module_install.md](../agent/module_install.md), "Module versions") |
+| A locked version | a module of the `builtin` or `system` method, a `container` module whose manifest names no `releases`, a `hub` module whose entry names a `uv_lock` or no `releases`, ComfyUI among them, and Containers on a person's Podman, whose one version is the one Podman prints ([agent/modules/containers.md](../agent/modules/containers.md), "A person's Podman and the module's"), shows the same line and buttons, with no **Automatic update**: **Update** disabled, and **Install another version…** opening the dialog with its one version as a row that cannot be pressed and no **Follow the tested version** row |
 
 A version switch the automatic update starts shows as one **Update** starts:
 its steps under the state line, the buttons disabled, and
@@ -1422,13 +1422,13 @@ The rows of the module list, each a tab, come in one order, the modules
 every system runs first: Terminal, the SSH server, Remote desktop, File
 share, Gitea, Ollama, ComfyUI, VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, Claude Code, Codex, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi, Antigravity CLI, Grok Build Desktop, ZCode, OpenIDEA, SiYuan,
 Containers, Hermes WebUI, Ayakaleaf, AstrBot. The order is the row order of the hub's description table
-([agent/module_template.md](agent/module_template.md), "The hub side"), in
+([agent/module_template.md](../agent/module_template.md), "The hub side"), in
 which `GET /api/agent/module` sends the rows, and the page keeps it. The
 twenty-three modules of the account layer are drawn by one `instances_panel.tsx`
 from the hub's description table. Its apply bar and frame
 are lit while the module reads `failed` or `install_failed`, and its apply with
 nothing changed sends `POST /api/agent/module/<name>/apply`. A module the machine cannot
-run is left out, as before ([agent.md](agent.md), "Which modules each system
+run is left out, as before ([agent.md](../agent.md), "Which modules each system
 runs").
 
 Terminal, Remote desktop and the SSH server are a tab on every managed
@@ -1448,18 +1448,18 @@ version line shows the version the machine reports; it has no panel, since
 the agent takes its port.
 
 The tab holds no link to the page: a client opens it from its **Apps** page
-with the token the hub hands ([agent/modules/hermes_webui.md](agent/modules/hermes_webui.md),
+with the token the hub hands ([agent/modules/hermes_webui.md](../agent/modules/hermes_webui.md),
 "The page").
 
 The Ayakaleaf tab draws its state, its log and its buttons, and holds no
 link to its page and no panel. Its model and its use of the gateway are its
 row on the default account's **Other apps** tab
-([agent/modules/ayakaleaf.md](agent/modules/ayakaleaf.md), "The model").
+([agent/modules/ayakaleaf.md](../agent/modules/ayakaleaf.md), "The model").
 
 The AstrBot tab draws its state, its log and its buttons, and the version
 line shows the version the machine reports, as the Hermes WebUI tab does. It
 has no panel, since the agent takes its port, and holds no link to its
-page ([agent/modules/astrbot.md](agent/modules/astrbot.md), "The page").
+page ([agent/modules/astrbot.md](../agent/modules/astrbot.md), "The page").
 
 The path window is the one the account form's **Browse…** opens
 (`directory_picker_modal.tsx`); its file mode opens at the field's path, or
@@ -1472,14 +1472,14 @@ TeamViewer detection with their unattended passwords.
 On Windows and macOS the tab of a container module whose `want` is not
 `absent` shows `ui.modules.memory_need {memory, need}` as a warn notice
 under its state line while the module list's `memory_need` is set
-([agent/modules/containers.md](agent/modules/containers.md), "Memory for the
+([agent/modules/containers.md](../agent/modules/containers.md), "Memory for the
 container modules"). It is a hint: every button stays as its state makes it.
 
 A tab whose module the machine reports `unsupported`, an agent older than the
 module, keeps its state word `unsupported` and draws its panel with every
 field, the switch and the apply bar disabled, and no sentence added.
 
-The Ollama tab ([agent/modules/ollama.md](agent/modules/ollama.md)) draws
+The Ollama tab ([agent/modules/ollama.md](../agent/modules/ollama.md)) draws
 its state, its log and its buttons. **Configure** opens two panels,
 **Settings** and under it **Models**.
 
@@ -1529,12 +1529,12 @@ bar, each press acting at once, as the Containers tab's rows do:
 The tab holds no link to Ollama: a client forwards its `api` entry, and a
 tool there reaches the API at the forward's address.
 
-The ComfyUI tab ([agent/modules/comfyui.md](agent/modules/comfyui.md))
+The ComfyUI tab ([agent/modules/comfyui.md](../agent/modules/comfyui.md))
 draws its state, its log and its buttons, and the version line shows the
 version the machine reports with **Update** disabled, its one version
 being locked. It holds no link to the page: a client opens it from its
 **Apps** page with the token the hub hands
-([agent/modules/comfyui.md](agent/modules/comfyui.md), "The page").
+([agent/modules/comfyui.md](../agent/modules/comfyui.md), "The page").
 **Configure** opens **Settings** (`ui.comfyui.settings_title`), one
 `settings_group` with its own apply bar, as the Ollama tab's **Settings**:
 
@@ -1556,15 +1556,15 @@ tab's steps.
 
 | Rule | Reason |
 | --- | --- |
-| **Runs on** offers only the builds the machine's entry has a lock of. | No lock serves AMD on Windows or Intel on Linux arm64, and a build with no lock installs nothing ([agent/modules/comfyui.md](agent/modules/comfyui.md), "The PyTorch build"). |
-| The tab draws no account. | ComfyUI serves the machine's default account alone, which every machine with any has ([agent/accounts.md](agent/accounts.md), "Which modules serve which accounts"). |
+| **Runs on** offers only the builds the machine's entry has a lock of. | No lock serves AMD on Windows or Intel on Linux arm64, and a build with no lock installs nothing ([agent/modules/comfyui.md](../agent/modules/comfyui.md), "The PyTorch build"). |
+| The tab draws no account. | ComfyUI serves the machine's default account alone, which every machine with any has ([agent/accounts.md](../agent/accounts.md), "Which modules serve which accounts"). |
 
 The Containers tab on Windows and macOS opens with **Run settings**
 (`components/containers_run_settings.tsx`), above **Running now**,
 **Registry mirrors** and **Declared containers**, as the mode panel opens
 the Network page: nothing under it works before the Podman machine runs.
 On Linux the tab has no Run settings, since root runs Podman there
-([agent/modules/containers.md](agent/modules/containers.md)).
+([agent/modules/containers.md](../agent/modules/containers.md)).
 
 | Control | Idiom |
 | --- | --- |
@@ -1575,13 +1575,13 @@ The group is one `settings_group` with its own apply bar,
 `ui.containers.run_apply`. The bar's hint is `ui.containers.run_apply_hint`,
 and `ui.modules.stopped_hint` while the module's `want` is not `running`.
 Such an apply keeps the settings for the next **Start**
-([agent/modules/containers.md](agent/modules/containers.md)). While it is dirty, the bar's warning is
+([agent/modules/containers.md](../agent/modules/containers.md)). While it is dirty, the bar's warning is
 `ui.containers.run_restart_warning` when the CPUs, the memory or the disk
 changed on a machine that exists, one the report names for the default
 account (`machine_state.account`), followed on Windows by
 `ui.containers.run_wsl_warning`. The Podman machine is the default
 account's, and no control names another
-([agent/accounts.md](agent/accounts.md), "The default account").
+([agent/accounts.md](../agent/accounts.md), "The default account").
 
 Each apply bar of the tab, Run settings, mirrors and containers, stays busy
 after its press until the machine reports the module where its `want` asks,
@@ -1600,7 +1600,7 @@ container, with its module's title, its image, its ports and its volumes,
 no module runs a hub container the panel shows `ui.containers.hub_empty`.
 A hub container's row of **Running now** shows its module's title in the
 middle, and has **Journal** alone, with no **Shell**, **Restart**, **Stop**
-or **Start** ([agent/modules/containers.md](agent/modules/containers.md),
+or **Start** ([agent/modules/containers.md](../agent/modules/containers.md),
 "Hub containers"). Every row ends at its right edge with one small chip of
 where the container comes from, the view's `source`, as the Services page
 ends a row with its source: `ui.containers.source_hub` in the accent tone for
@@ -1612,7 +1612,7 @@ A row whose container the view gives a `code`, one whose start systemd
 refused, has its dot in the `error` tone and the code's words under it in
 the error tone, `code.image_pull_failed` or `code.container_start_failed`;
 the module's state, its other rows and the apply bar stay as the report
-makes them ([agent/modules/containers.md](agent/modules/containers.md), "A
+makes them ([agent/modules/containers.md](../agent/modules/containers.md), "A
 container that does not start").
 
 The container editor has a **Services** row under its three lists,
@@ -1625,7 +1625,7 @@ a choice of **http** or **https**, with **Port** two checkboxes, **TCP** and
 `ui.containers.service_pending` before the container runs. A line appears
 with a port added to **Ports** and goes with a port removed; the row is part
 of the editor's draft, and the apply bar writes it with the container
-([protocol.md](protocol.md), "The modules section, one entry per module").
+([protocol.md](../protocol.md), "The modules section, one entry per module").
 
 The AI tools of each account are its rows in its form
 (**Available accounts** above), and the account's row shows its last result
@@ -1636,7 +1636,7 @@ as a `StatusDot` with a word: `switched` `ok`, `switched_back` `idle`, and
 
 The **Activity** panel of the AI page shows the gateway's two dots, the
 served names, today's line, the journal, and the usage tables over a range
-([hub_components/ai.md](hub_components/ai.md), "Metering" and "Cost"). It
+([hub_components/ai.md](../hub_components/ai.md), "Metering" and "Cost"). It
 reads `GET /api/hub/ai/gateway` and
 `GET /api/hub/ai/gateway/usage?range=<range>`, and reads both again at each
 `ai_usage` event.
@@ -1646,7 +1646,7 @@ reads `GET /api/hub/ai/gateway` and
 | Today's line | `requests_today` with `ui.ai.requests_today`, `tokens_today` with `ui.ai.tokens_today`, the actual cost, `cost_today`, with `ui.ai.cost_today`, and the equivalent cost, `cost_today` plus `api_value_today`, with `ui.ai.equivalent_cost_today` |
 | The range | the dashboard's `RangeSwitch` of `ui.usage.range_day`, `ui.usage.range_week`, `ui.usage.range_month` and `ui.usage.range_year`, at the place of the tables' head, starting at `ui.usage.range_month` |
 | The views | `ui.ai.view_providers`, `ui.ai.view_keys` and `ui.ai.view_models`, the chips that switch the table under them |
-| **Actual cost**, **Equivalent cost** | `ui.usage.header_cost` and `ui.usage.header_equivalent_cost`, the last two columns of each of the three tables: the row's actual cost and its equivalent cost ([hub_components/ai.md](hub_components/ai.md), "Cost") |
+| **Actual cost**, **Equivalent cost** | `ui.usage.header_cost` and `ui.usage.header_equivalent_cost`, the last two columns of each of the three tables: the row's actual cost and its equivalent cost ([hub_components/ai.md](../hub_components/ai.md), "Cost") |
 | The Models table | one row per served name of the range: **Model** (`ui.usage.header_model`), the name, mono, or `ui.usage.model_unknown` faint for the days stored before the model field; then the Keys table's **Requests**, **Success**, **Tokens** and **Cache**, **Actual cost** and **Equivalent cost**; its empty state `ui.usage.models_empty`; the sort of the other two tables |
 
 An amount reads as follows, in today's line, in every **Actual cost** and **Equivalent cost** cell, and on the **Models** panel:
@@ -1654,7 +1654,7 @@ An amount reads as follows, in today's line, in every **Actual cost** and **Equi
 | Rule | Reason |
 | --- | --- |
 | An amount is its currency's sign and two decimals, `$3.10` or `¥12.40`; an amount above 0 and under 0.01 reads `<$0.01` or `<¥0.01`, and 0 reads `$0` or `¥0`. | A cent is the least a bill names, and a sum of small requests read as `$0.00` looks free. |
-| Two currencies are two amounts joined by ` + `, USD first: `$3.10 + ¥12.40`. They are never added. | No rate converts one into the other ([hub_components/ai.md](hub_components/ai.md), "Cost"). |
+| Two currencies are two amounts joined by ` + `, USD first: `$3.10 + ¥12.40`. They are never added. | No rate converts one into the other ([hub_components/ai.md](../hub_components/ai.md), "Cost"). |
 | An equivalent cost cell holds the row's `cost` plus its `api_value`, per currency. An actual cost cell holds its `cost`, and `$0` or `¥0` for each currency the equivalent cost holds and the cost does not. While the row has neither amount, both cells hold `ui.usage.no_price`, faint, if its `unpriced_requests` is above 0, else nothing; today's line reads `—` in their place. A cell with an amount and `unpriced_requests` above 0 carries `ui.usage.unpriced_requests {count}` as its title. | A missing price is never a 0, while a request an account served spent no money, so its actual cost is a 0 in the currency of its price. A row of a machine's Ollama alone has nothing to price. |
 | A model-unknown row's two cost cells are empty. | Those days carry no model and no cost. |
 | The range is one for the panel: the three tables and the **Models** panel read the same range, and the Upstream table's health strip keeps its last 5 hours. | A cost column beside a token column of another range compares nothing. |
@@ -1666,7 +1666,7 @@ provider form in place ("Inline forms"). Its fields, in order:
 
 | Field | Idiom |
 | --- | --- |
-| **Vendor** | `ui.ai.field_vendor`, a `Picker` of the vendors of `GET /api/hub/ai`'s `vendors` in the table's order, each by `ui.ai.vendor_<id>`, then `ui.ai.vendor_custom` ([hub_components/ai.md](hub_components/ai.md), "Vendor presets") |
+| **Vendor** | `ui.ai.field_vendor`, a `Picker` of the vendors of `GET /api/hub/ai`'s `vendors` in the table's order, each by `ui.ai.vendor_<id>`, then `ui.ai.vendor_custom` ([hub_components/ai.md](../hub_components/ai.md), "Vendor presets") |
 | **Plan and region** | `ui.ai.field_endpoint`, a `Picker` of the vendor's endpoints by `ui.ai.endpoint_<id>`, shown while the vendor has more than one |
 | **Name** | `ui.ai.field_name`, a text field |
 | **Kind** | `ui.ai.field_kind`, a `Picker` of the four kinds, shown while the vendor is **Custom** alone; a preset's kind is `custom` |
@@ -1683,7 +1683,7 @@ provider form in place ("Inline forms"). Its fields, in order:
 
 The **Providers** panel of the AI page lists, after the stored providers,
 one read-only row for each provider the hub generates from a machine's
-Ollama ([hub_components/ai.md](hub_components/ai.md), "Every machine's
+Ollama ([hub_components/ai.md](../hub_components/ai.md), "Every machine's
 Ollama"), by the machine's name. The rows come from `GET /api/hub/ai/ollama`,
 read again at each `ai_usage` event.
 
@@ -1696,14 +1696,14 @@ read again at each `ai_usage` event.
 | Rule | Reason |
 | --- | --- |
 | A row has no grip, no switch, no **Edit** and no **Delete**, and belongs to no draft: the panel's apply bar does not light for it. | The hub generates the row from the machine's Ollama, and its models change on the machine's Models panel. |
-| The rows come after the stored rows, and a drag moves the stored rows alone. | The stored rows' order is their serving order, and a generated provider serves its names at 0, with the accounts and ahead of every stored row ([hub_components/ai.md](hub_components/ai.md), "How a request routes"). |
+| The rows come after the stored rows, and a drag moves the stored rows alone. | The stored rows' order is their serving order, and a generated provider serves its names at 0, with the accounts and ahead of every stored row ([hub_components/ai.md](../hub_components/ai.md), "How a request routes"). |
 | The panel's empty state shows while it has neither a stored provider nor a generated one. | A generated row is a provider the gateway serves. |
 | A row goes when its machine goes offline, its Ollama stops or holds no model, and comes back with them, at the event the change publishes. | The page draws the gateway as it serves now ("Nothing asks for a refresh"). |
 
 ## Account sign-in on the AI page
 
 An account sign-in runs in a dialog on the **AI** page's **Accounts**
-surface ([hub_components/ai.md](hub_components/ai.md), "What each panel surface owns"),
+surface ([hub_components/ai.md](../hub_components/ai.md), "What each panel surface owns"),
 which the page polls with `GET /api/hub/ai/gateway/account_login` until the
 gateway reports the flow `complete` or `failed`.
 
@@ -1719,7 +1719,7 @@ The **Accounts** panel lists one row per signed-in account, read with
 In a box that holds every column, the accounts are a table, one line per
 account as the Agents table's rows are, in the card's blocks: the service
 (92 px), the label or email with the plan under it (180 px), the account's
-windows ([hub_components/ai.md](hub_components/ai.md), "Quota on an account
+windows ([hub_components/ai.md](../hub_components/ai.md), "Quota on an account
 row") in cells of 84 px, three across (288 px), then the counts, the status
 and the time the windows were seen stacked and right-aligned (164 px), and
 the buttons at the line's right end, each in one column on every line. The
@@ -1742,10 +1742,10 @@ three lines and the buttons stand in columns every card shares.
 
 | Rule | Reason |
 | --- | --- |
-| **Refresh**, **Pause** and **Resume** write at once, with no confirmation and no apply bar. A refusal shows the code's words under the row, and the button stays live. | Signing in is never staged ([architecture.md](architecture.md)), and a pause is undone by **Resume**. |
-| The 15-second read sends no request to a vendor. Only **Refresh** does. | The windows of a Claude or Codex row follow the account's own requests through the gateway's signals, and the vendors' endpoints are read at a press alone ([hub_components/ai.md](hub_components/ai.md), "Quota on an account row"). |
+| **Refresh**, **Pause** and **Resume** write at once, with no confirmation and no apply bar. A refusal shows the code's words under the row, and the button stays live. | Signing in is never staged ([architecture.md](../general/architecture.md)), and a pause is undone by **Resume**. |
+| The 15-second read sends no request to a vendor. Only **Refresh** does. | The windows of a Claude or Codex row follow the account's own requests through the gateway's signals, and the vendors' endpoints are read at a press alone ([hub_components/ai.md](../hub_components/ai.md), "Quota on an account row"). |
 | A row with no window draws no rings and no updated line. | A Kimi or Antigravity row has windows only after its first **Refresh**, and an xAI row has none. |
-| A row draws every window its view holds, in the view's order, and a window not started as a ring at 0 percent. A window whose reset time has passed is drawn the same, at 0 percent and not started. | A window the vendor names is a limit the account has, used or not ([hub_components/ai.md](hub_components/ai.md), "Quota on an account row"). Past its reset the vendor has started the window again, and the share seen before it is no longer used. |
+| A row draws every window its view holds, in the view's order, and a window not started as a ring at 0 percent. A window whose reset time has passed is drawn the same, at 0 percent and not started. | A window the vendor names is a limit the account has, used or not ([hub_components/ai.md](../hub_components/ai.md), "Quota on an account row"). Past its reset the vendor has started the window again, and the share seen before it is no longer used. |
 | In a panel under 520 px wide the card stacks in the same order: the service and the label, the windows three across, the three lines right-aligned, then the buttons at the foot's right. | The windows and the three lines side by side leave a phone's rings no room. |
 
 ## The Models panel of the AI page
@@ -1754,9 +1754,9 @@ The **Models** panel (`ui.ai.models_title`) of the AI page comes after
 **Accounts** and before **Access**. It has one row for each name the gateway
 serves, the cloud names by name and then the Ollama names by name, each with
 the length the AI tools are given for it
-([hub_components/ai.md](hub_components/ai.md), "Each model's context
+([hub_components/ai.md](../hub_components/ai.md), "Each model's context
 length") and, for a cloud name, its input and output price per million
-tokens ([hub_components/ai.md](hub_components/ai.md), "A price a person
+tokens ([hub_components/ai.md](../hub_components/ai.md), "A price a person
 sets"), and its use over the **Activity** panel's range. It reads
 `GET /api/hub/ai/model`, and reads it again at each `ai_usage` and each
 `config` event; its use is the `models` of the page's read of
@@ -1809,7 +1809,7 @@ The dialog a cloud row's **Configure** opens:
 | A length field that holds no whole number from 4096 to 10000000 shows `code.context_length_invalid {min, max}` under it, as the Ollama tab's **Context length (tokens)** does. | One kind of field has one idiom and one sentence on every page ("An interaction this document does not cover"). |
 | A price field that holds no number from 0 to 10000 with at most 6 decimals, or is empty while the other holds a number, shows `code.price_invalid {min, max}` under the two. Both emptied on a name with no default take its set price away. | A price is the pair of numbers. A name no source prices has nothing to go back to but no price. |
 | A price picked in CNY over the default's numbers is a set price. | The default is USD, and the same numbers in CNY are another price. |
-| An Ollama row has no **Configure**, a name a cloud source also serves among them. Its setting changes on the machine's Ollama tab, which the machine's name in **Details** links to. | The length is computed from each machine's setting and the model, and a new setting restarts that machine's Ollama ([agent/modules/ollama.md](agent/modules/ollama.md), "The settings are the hub's"). A machine's Ollama costs nothing per token. |
+| An Ollama row has no **Configure**, a name a cloud source also serves among them. Its setting changes on the machine's Ollama tab, which the machine's name in **Details** links to. | The length is computed from each machine's setting and the model, and a new setting restarts that machine's Ollama ([agent/modules/ollama.md](../agent/modules/ollama.md), "The settings are the hub's"). A machine's Ollama costs nothing per token. |
 | **Details** edits nothing. Close, Escape and the backdrop close it. | Its figures are the gateway's records and the prices in force; each is changed where it is set. |
 | In a panel under 1024 px wide each row is a card, as a Clients or Agents card is ("Tables"): the name alone on the first line; then **From**, **Context**, **Requests**, **Tokens**, **Actual cost** and **Equivalent cost** as label and value pairs, each label its column's head, faint, over its value, on one grid every card shares, so the fields line up from card to card, the numbers right-aligned in tabular figures; then **Configure** and **Details** at the card's bottom right. Under 640 px the six fields take two lines of three columns, still on the shared grid, and the **Details** boxes stack one per line. | Five number columns of 96 px with 24 px between them, 12 characters of the name, the widest source chip and the buttons need about 1000 px; in less, one card idiom across the panel keeps each value under its own label. |
 
@@ -1823,7 +1823,7 @@ pick is unapplied it says nothing but its warning, where it has one. The picker
 is a `Picker` of the names the gateway serves, by name, and it is the
 panel's draft: a pick lights the frame and the bar, and the bar writes it
 with `POST /api/hub/ai/gateway/set {default_model}`
-([hub_components/ai.md](hub_components/ai.md), "The default model").
+([hub_components/ai.md](../hub_components/ai.md), "The default model").
 Generating and revoking a key write where they are pressed and light
 nothing, as `node_card.tsx` does where a draft and a list that writes meet
 ("Inline forms").
@@ -1848,7 +1848,7 @@ first screen set ([ui_text.md](ui_text.md), "Localization").
 | The review names the mode by `ui.setup.mode_<mode>`, the word its mode screen showed. | The mode's key, such as `server`, is the configuration's word. |
 | A step's row holds its name, `ui.setup.step_<id>`, and its dot. The note a step reports stays in the terminal and in the setup log. | A note is the terminal's English or a program's own output, such as xray's version line, and the dot already shows how the step ended. |
 | Under 480 px the review's names take their own width, and the values the rest. | A name column of 190 px left the values a few characters at 360 px. |
-| The account screen, `ui.setup.screen_account`, comes after the proxy screen and before **Ready**, with `ui.setup.account_lead` under its title: **Account** (`ui.setup.account`), the panel's picker over the context's `accounts`, starting at its `default_account`, and on Windows **Password** (`ui.setup.account_password`), a password field. **Next** is disabled while the Windows password is empty, and tests the account through `POST /api/hub/setup/account/test` before the next screen; a refusal keeps the screen with its code's words under the fields. A context with no account leaves the screen out. | The default account is asked once, at the setup that makes the machine a hub, and cannot be changed later, as the vault passphrase cannot ([agent/accounts.md](agent/accounts.md), "The default account"). |
+| The account screen, `ui.setup.screen_account`, comes after the proxy screen and before **Ready**, with `ui.setup.account_lead` under its title: **Account** (`ui.setup.account`), the panel's picker over the context's `accounts`, starting at its `default_account`, and on Windows **Password** (`ui.setup.account_password`), a password field. **Next** is disabled while the Windows password is empty, and tests the account through `POST /api/hub/setup/account/test` before the next screen; a refusal keeps the screen with its code's words under the fields. A context with no account leaves the screen out. | The default account is asked once, at the setup that makes the machine a hub, and cannot be changed later, as the vault passphrase cannot ([agent/accounts.md](../agent/accounts.md), "The default account"). |
 | The review names the account under `ui.setup.review_account`, and `—` with no account. | The review shows every answer the steps write. |
 
 ## The hub's faces

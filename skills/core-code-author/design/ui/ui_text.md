@@ -2,7 +2,7 @@
 
 Every string a person reads in the panel: switch labels and descriptions,
 field hints, button text, error messages, empty states. Prose in `docs/` is
-governed by [../../doc-author/](../../doc-author/SKILL.md); this page governs the
+governed by [../../doc-author/](../../../doc-author/SKILL.md); this page governs the
 interface itself, where the reader is doing something rather than reading.
 
 The difference is the budget. A documentation page has as many sentences as
@@ -74,7 +74,7 @@ on the same tab.
 
 **No narrated reasoning.** The panel says what is, not why the code does it.
 Rationale belongs in the design pages. This is the same rule the comments obey
-([../coding_style/comment.md](../coding_style/comment.md)), and it
+([../coding_style/comment.md](../../coding_style/comment.md)), and it
 is broken most often in descriptions that start explaining the implementation.
 
 **Sentence case, and a full stop on a sentence.** `Send LAN traffic through
@@ -169,7 +169,7 @@ The sidebar's lines under the renamed entries, the Agents page's among them in "
 | `ui.overlay.join_step_network`, `ui.overlay.join_step_peer`, `ui.overlay.join_step_key` | In the console, open Setup Keys and create a key. Make the key reusable with no usage limit, so every client of this hub can join with it. Copy the key it shows once and paste it below. | 在控制台里打开 Setup Keys，新建一把 key。把它设成可重复使用（reusable）、不限使用次数，这台中枢的每个客户端都用它加入。复制它只显示一次的 key，粘贴到下面。 |
 
 A docs page follows this table where the term list in
-[doc-author](../../doc-author/SKILL.md) offers a choice.
+[doc-author](../../../doc-author/SKILL.md) offers a choice.
 
 A module's title on the panel is the catalog's `ui.module_title.<name>`, and
 every module has a catalog entry. A name the catalog lacks, such as a module
@@ -336,7 +336,7 @@ keys are in `locales/<language>/devices.json` beside the page's other `ui.creden
 
 ## The App share page's words
 
-The page an App share link opens ([web_share.md](web_share.md), "The
+The page an App share link opens ([web_share.md](../web_share.md), "The
 screens") carries its words in `shell.js`, in each of the eight languages
 of "Localization", and shows the one the browser names, as "Where the
 language is chosen" maps a tag. `<app>` is the link's `app.title`.
@@ -361,17 +361,17 @@ The **Access** panel, the **Models** panel, the **Activity** panel's
 cost, range and Models table, the **Gateway port** field, the hints of the **Providers** and **Accounts** panels, the account
 rows' status, quota and buttons, and the Ollama rows of the **Providers**
 panel of the AI page
-([hub_components/ai.md](hub_components/ai.md), "What each panel surface
+([hub_components/ai.md](../hub_components/ai.md), "What each panel surface
 owns"). `ui.ai.endpoint`'s line shows `http://127.0.0.1:<port>`, since the
 gateway listens on the hub's loopback alone.
 
 | Key | English | Chinese |
 | --- | --- | --- |
-| `ui.ai.providers_hint`, the Providers panel's line under its title ([hub_components/ai.md](hub_components/ai.md), "How a request routes") | Accounts serve first, then these providers from the top while the accounts are limited. | 先用账号；账号受限时，从上到下用这些提供方。 |
+| `ui.ai.providers_hint`, the Providers panel's line under its title ([hub_components/ai.md](../hub_components/ai.md), "How a request routes") | Accounts serve first, then these providers from the top while the accounts are limited. | 先用账号；账号受限时，从上到下用这些提供方。 |
 | `ui.ai.accounts_hint`, the Accounts panel's line under its title | Accounts serve before the providers' API keys. | 账号先于提供方的 API 密钥使用。 |
 | `ui.ai.cost_today`, `ui.ai.equivalent_cost_today`, today's line on Activity ([ui_behavior.md](ui_behavior.md), "The Activity panel of the AI page") | actual cost today, equivalent cost today | 今日实际费用、今日等效费用 |
 | `ui.ai.view_models`, the view chip of the Models table | Models | 模型 |
-| `ui.usage.header_cost`, `ui.usage.header_equivalent_cost`, the tables' two cost columns, the **Models** panel's and the **Details** figures' ([hub_components/ai.md](hub_components/ai.md), "Cost") | Actual cost, Equivalent cost | 实际费用、等效费用 |
+| `ui.usage.header_cost`, `ui.usage.header_equivalent_cost`, the tables' two cost columns, the **Models** panel's and the **Details** figures' ([hub_components/ai.md](../hub_components/ai.md), "Cost") | Actual cost, Equivalent cost | 实际费用、等效费用 |
 | `ui.usage.header_model`, the Models table's first column | Model | 模型 |
 | `ui.usage.no_price`, a row with requests and no cost | no price | 无价格 |
 | `ui.usage.unpriced_requests`, the title of a cost with requests left unpriced | {count} requests with no price | {count} 个请求没有价格 |
@@ -567,9 +567,9 @@ where they fit.
 
 A module tab's chips hold one short label each. What each label says and which
 install method reads as which source is
-[agent/module_install.md](agent/module_install.md), "The source chip and the
+[agent/module_install.md](../agent/module_install.md), "The source chip and the
 kind chip", and which module reads as which kind is the one module table of
-[agent/accounts.md](agent/accounts.md), "Which modules serve which accounts":
+[agent/accounts.md](../agent/accounts.md), "Which modules serve which accounts":
 
 | Chip | English | Chinese |
 | --- | --- | --- |
@@ -588,7 +588,7 @@ kind chip", and which module reads as which kind is the one module table of
 The capability chip holds every word of the module's capabilities in one
 label, joined by ` · ` in the order of the table: 命令行 · 网络应用 · 桌面端.
 A component's checkbox reads the component's own title, which its manifest
-gives in each language ([agent/module_install.md](agent/module_install.md),
+gives in each language ([agent/module_install.md](../agent/module_install.md),
 "Components").
 
 Codex, Claude Code, OpenCode, Grok Build, MiniMax Code and Qoder CLI read Program and Upstream, and CodeBuddy Code Account service and Upstream.
@@ -610,7 +610,7 @@ refuses with:
 
 The step list under a module tab's state line, the words of a step's wait,
 and the codes a task ends with ([ui_behavior.md](ui_behavior.md), "The machine
-page"; [agent.md](agent.md), "The steps"). The `ui.*` keys are in
+page"; [agent.md](../agent.md), "The steps"). The `ui.*` keys are in
 `locales/<language>/modules.json` and the `code.*` keys in `codes.json`. A
 step's words are a label with no full stop; a wait and a code are
 sentences.
@@ -716,7 +716,7 @@ Every module's **Uninstall** opens one dialog ([ui_behavior.md](ui_behavior.md),
 
 The line under the body is the module's own, kept in `uninstall_data` of
 its manifest and not in the catalog
-([agent/module_install.md](agent/module_install.md), "The manifest").
+([agent/module_install.md](../agent/module_install.md), "The manifest").
 `{data_dir}` is the per-account data directory the hub writes in for the
 machine's system.
 
@@ -1091,7 +1091,7 @@ keys are in `locales/<language>/devices.json` beside the page's other
 
 The **Terminals** panel's words ([ui_behavior.md](ui_behavior.md), "The
 Services page"), in `locales/<language>/devices.json`. The two badges are
-the words a client's terminal tab wears ([client.md](client.md), "The
+the words a client's terminal tab wears ([client.md](../client.md), "The
 Terminals page").
 
 | Key | English | Chinese |
@@ -1391,7 +1391,7 @@ state words above, with `state.frp_not_configured`, **Not configured** /
 
 ## The iOS share page's words
 
-The iOS app's share page ([client.md](client.md), "The share page") words
+The iOS app's share page ([client.md](../client.md), "The share page") words
 its rows, its dialogs and its codes with these keys of the app's own
 catalog. The password keys are the Android app's.
 
@@ -1427,12 +1427,12 @@ fields and `ui.job.opening` are the desktop client's keys.
 
 ## The iOS remote desktop's words
 
-The iOS app's **Remote desktops** page and its viewer ([client.md](client.md),
+The iOS app's **Remote desktops** page and its viewer ([client.md](../client.md),
 "The remote desktop viewer") use the Android app's keys for the viewer's
 buttons, the Configure sheet and the codes `rdp_closed`, `rdp_core_missing`
 and `rdp_login_failed`, and the desktop client's keys for the page's rows.
 The bar adds one key of the app's own, which the Android app's catalog holds
-too ([client.md](client.md), "The layout").
+too ([client.md](../client.md), "The layout").
 
 | Key | English | Chinese |
 | --- | --- | --- |
@@ -1440,9 +1440,9 @@ too ([client.md](client.md), "The layout").
 
 ## The 0.6.0 channel and the clients' words
 
-The codes 0.6.0 adds ([protocol.md](protocol.md), "The codes 0.6.0 adds and
+The codes 0.6.0 adds ([protocol.md](../protocol.md), "The codes 0.6.0 adds and
 removes") and the words of the clients' Apps page, Files page, Terminals
-page and SSH setting ([client.md](client.md)). A code is in the hub's
+page and SSH setting ([client.md](../client.md)). A code is in the hub's
 `codes.json`, in each client's catalog and in each command line's
 `cli/wording.py`; a `ui.*` key is in the surface that draws it.
 
@@ -1500,7 +1500,7 @@ page and SSH setting ([client.md](client.md)). A code is in the hub's
 ## The clients' virtual network words
 
 The virtual network line under a hub's row and the virtual network part of
-the hub's **Configure** ([client.md](client.md), "The virtual network
+the hub's **Configure** ([client.md](../client.md), "The virtual network
 line"). The line names this client's own engine, so its off word says the
 client does not use it, not that the computer is off the network. The three
 clients read these keys from the desktop's catalog.
@@ -1523,7 +1523,7 @@ The interface and the docs are translated; the command lines are not.
   page speak eight languages, the set cc-switch speaks: English (`en`),
   简体中文 (`zh-CN`), 繁體中文 (`zh-TW`), 日本語 (`ja`), 한국어 (`ko`),
   Türkçe (`tr`), Русский (`ru`) and Deutsch (`de`).
-- The docs are translated as [../../doc-author/](../../doc-author/SKILL.md)
+- The docs are translated as [../../doc-author/](../../../doc-author/SKILL.md)
   says.
 - `nhub`, `nagent` and `nclient` print English only, their `-h` help
   included, whatever language the panel or the client's window speaks.

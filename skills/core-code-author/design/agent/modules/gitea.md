@@ -107,7 +107,7 @@ data the old uid owns. A symbolic link under the data keeps its owner.
 **What is in the account's folders is touched as the account.** The data
 directory and, on Linux, `/etc/gitea` are the server account's, so the
 account can put a link anywhere in them
-([../../privilege.md](../../privilege.md), "The agent touches an account's
+([../../privilege.md](../../general/privilege.md), "The agent touches an account's
 files as that account"):
 
 | Rule | Reason |

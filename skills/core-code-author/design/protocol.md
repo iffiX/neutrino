@@ -30,7 +30,7 @@ guest path").
 The two panel ports are uvicorn servers in the one `nhub run --only-web`
 process. The agent port is the transport's: `neutrino_transport`, the Go
 program of `transport/`, which the hub runs as a process of its own and an
-account of its own ([privilege.md](privilege.md)). It holds every peer's
+account of its own ([privilege.md](general/privilege.md)). It holds every peer's
 session and relays every stream's bytes, and it asks the hub's Python over
 the local channel whatever needs a decision ([transport.md](transport.md),
 "The local channel"). A change
@@ -131,7 +131,7 @@ browser reached the panel through a client's forward.
 
 An app forward is a listener of the hub's own in front of one `web` entry,
 which the Services page's **Open** starts for a browser that reached the
-panel directly ([ui_behavior.md](ui_behavior.md), "The Services page"). It
+panel directly ([ui_behavior.md](ui/ui_behavior.md), "The Services page"). It
 listens on the address the panel listens on, and on `[::1]` at the same port
 where that address is an IPv4 one and the machine has IPv6, at the first
 port free on both from `WEB_APP_FORWARD_PORT_MIN`, 19000, to
@@ -331,7 +331,7 @@ while the machine is away. The path does not say which actions those are.
 What an apply did is said the same way a refusal is: codes with params,
 never a sentence. `POST …/apply` answers `{changes: [{code, params}]}`,
 `xray_restarted` and `devices_pushed {count}` among them, and the frontend
-words each one ([ui_text.md](ui_text.md), "Localization").
+words each one ([ui_text.md](ui/ui_text.md), "Localization").
 
 A refusal is `{code, params}`: `code` is an `under_score` token from a closed
 set, and `params` holds the values a sentence about it needs. It has one shape
@@ -344,7 +344,7 @@ wherever it appears.
 | a stream | a `close` record, `{code, params}`; a close without a code is the stream's result |
 | a frame that asks | `reply {request, code, params}`; a reply without a code is the answer |
 | a local question | the Python's `{id, code, params}`; the transport's own `control_unavailable` when none comes |
-| the client daemon's socket | the answer itself, `{code, params}`, a client's own and never a frame of the channel: `client_binary_invalid`, `client_not_holder` and `mount_request_invalid {field}` ([client.md](client.md), "One client per machine" and "The Files page"; [privilege.md](privilege.md), "The client daemon is the client's one privileged part") |
+| the client daemon's socket | the answer itself, `{code, params}`, a client's own and never a frame of the channel: `client_binary_invalid`, `client_not_holder` and `mount_request_invalid {field}` ([client.md](client.md), "One client per machine" and "The Files page"; [privilege.md](general/privilege.md), "The client daemon is the client's one privileged part") |
 
 The codes of the channel take no HTTP status.
 
@@ -685,7 +685,7 @@ moved. Its steps and their order are [network.md](hub_components/network.md),
 A ticket, the secret a link carries to `join`, is on disk from the moment
 `enrollment/create` makes it, on this page and on the Clients page alike. The
 hub writes it to `enrollment_tickets.json` under the state root, mode 0600
-([files.md](files.md)): one entry per open ticket, `{token_sha256, kind,
+([files.md](general/files.md)): one entry per open ticket, `{token_sha256, kind,
 name, device_id, client_id, expires_at}`, where `token_sha256` is the SHA-256
 of the ticket in hex, `kind` is `agent` or `client`, `device_id` or
 `client_id` names the row it binds, and `expires_at` is Unix seconds. The
@@ -716,7 +716,7 @@ A client ticket's row waits to join for as long as its ticket lives
 One client link adds one device. Its row is made when the link is, and
 waits to join: it holds the name and the permission the link was made with,
 no token and no static key, and the Clients page shows how long the link
-still works ([ui_behavior.md](ui_behavior.md), "The Clients page"). The
+still works ([ui_behavior.md](ui/ui_behavior.md), "The Clients page"). The
 `join` that spends its ticket binds that row, which keeps the permission. A
 row whose ticket expires unused is removed by the hub within
 `ENROLLMENT_SWEEP_INTERVAL_S`, 60 seconds, of its expiry, and so is the row
@@ -751,7 +751,7 @@ none of it, and a stream or a `service` ask for it is refused
 `permission_denied {kind}`. No position has the person type a password.
 
 A permission is `{kinds, devices, entries}`, edited in one of two modes
-([ui_behavior.md](ui_behavior.md), "The Clients page"):
+([ui_behavior.md](ui/ui_behavior.md), "The Clients page"):
 
 | Mode | The person sets | Stored as |
 | --- | --- | --- |
@@ -821,7 +821,7 @@ is not `true` or `false` is refused `body_invalid`.
 
 | Route | Parameters | Does |
 | --- | --- | --- |
-| `GET /api/hub/service` | | `ServiceListView`: `apps`, each `{id, title, source, device_id, device_name, local_name, description, entries}` with each entry `{id, name, type, payload, is_healthy, local_port, detail_code, guest_login}`, `detail_code` the probe's word on an unhealthy declared entry such as `share_missing`, else null, `guest_login` how an App share's visitor signs in to a `web` entry, `app`, `guest_account` or `run_account`, and empty on an entry of another type ("App shares"), a module's apps first, then the declared, then the manual, each group by title; and `services`, the entries of no app, the `ai` and `rdp` entries and a machine's `file` entries, as a client's list holds them; and `terminals`, every terminal session the online machines report, oldest first, each `{device_id, device_name, session_id, account, title, started_at, owner_name, attached_count, is_persistent, is_shared}` as "The sections" names them ([ui_behavior.md](ui_behavior.md), "The Services page") |
+| `GET /api/hub/service` | | `ServiceListView`: `apps`, each `{id, title, source, device_id, device_name, local_name, description, entries}` with each entry `{id, name, type, payload, is_healthy, local_port, detail_code, guest_login}`, `detail_code` the probe's word on an unhealthy declared entry such as `share_missing`, else null, `guest_login` how an App share's visitor signs in to a `web` entry, `app`, `guest_account` or `run_account`, and empty on an entry of another type ("App shares"), a module's apps first, then the declared, then the manual, each group by title; and `services`, the entries of no app, the `ai` and `rdp` entries and a machine's `file` entries, as a client's list holds them; and `terminals`, every terminal session the online machines report, oldest first, each `{device_id, device_name, session_id, account, title, started_at, owner_name, attached_count, is_persistent, is_shared}` as "The sections" names them ([ui_behavior.md](ui/ui_behavior.md), "The Services page") |
 | `POST /api/hub/service/entry/open` | `{entry_id}`, a `web` entry's id | starts the entry's app forward, or keeps the one it has, and mints its token; `ServiceEntryOpenView`, `{port, token}`; 404 `entry_unknown {entry_id}`, 409 `agent_offline` and `forward_port_unavailable {minimum, maximum}`, 400 `vault_locked` ("The app forwards") |
 | `GET /api/hub/service/share` | | the shares devices declared |
 | `POST /api/hub/service/declaration/add` | `{name, host, description, entries}`, each entry `{type, port, scheme, path, protocol, share}`: `type` `web`, `port` or `file`; `scheme` `http` or `https` and `path` for `web`; `protocol` `tcp` or `udp` for `port`, `tcp` when absent; `share` for `file`, an SMB share's name, with `port` 445 when absent; one entry at least, no two of one type, port and protocol, and no two `file` entries whose shares give one slug ("The local name and the local port"); `name` of English letters, digits, space, `-`, `_` and `.` | declares one app; `ServiceListView`; 400 `declared_service_invalid {field}` or `declared_service_name_invalid {field}` |
@@ -834,7 +834,7 @@ description, created_at, entries}` as `declaration/add` takes it, beside
 `generic_tcp` or `generic_udp` reads as an app of one entry with the
 record's id, a `samba` record as an app with one `file` entry for each share
 it names, and each is written into `apps` at the next write of the file. The
-**Declare a service** dialog ([ui_behavior.md](ui_behavior.md), "The
+**Declare a service** dialog ([ui_behavior.md](ui/ui_behavior.md), "The
 page") declares an app alone, a NAS's share as a `file` entry of one.
 
 A declared app's entry is probed as a 0.5 record of its kind was: a `web`
@@ -871,13 +871,13 @@ by a connection to the port, and a UDP one never.
 | `POST /api/hub/setting/restore` | the archive | |
 | `GET /api/hub/setting/about` | | `AboutView`: versions, the credited components, and `os` and `os_version`, the system the hub runs on and its version |
 | `GET /api/hub/setting/release` | | `HubReleaseView`: the version running, whether this hub came from a package, `package_family` (`deb`, `rpm`, `arch`, `msi`, `pkg`, or empty in a checkout) and `log_root`, the record of its last update with its `steps` and `output`, the tail of the package manager's log, and the staging task while one runs |
-| `POST /api/hub/setting/release/scan` | | reads `latest.json` and the release's `SHA256SUMS` from the release sites ([architecture.md](architecture.md), "The hub updates itself outside its own process"); returns `HubReleaseScanView`: the release or none published, whether it carries a package of this hub's family (`has_package`; a release without one is not an error), whether it is newer or a new major, whether a rollback package can be had, and the room the update needs and has; 409 `hub_not_packaged` from a checkout |
+| `POST /api/hub/setting/release/scan` | | reads `latest.json` and the release's `SHA256SUMS` from the release sites ([architecture.md](general/architecture.md), "The hub updates itself outside its own process"); returns `HubReleaseScanView`: the release or none published, whether it carries a package of this hub's family (`has_package`; a release without one is not an error), whether it is newer or a new major, whether a rollback package can be had, and the room the update needs and has; 409 `hub_not_packaged` from a checkout |
 | `POST /api/hub/setting/release/install` | `{version}`, the release confirmed | reads the newest release, or takes the one a scan read in the last 10 minutes, stages the package and hands the install to the `neutrino_hub_update` unit; returns `TaskStarted`, output on `/ws/hub/task`; 409 `release_not_latest` when the newest release is no longer the one named, `release_not_newer`, `release_major`, `disk_space_short`, `update_in_progress` |
 
 ### The agent group
 
 The agent group serves the machine page, `/agents/<id>` in the panel
-([ui_behavior.md](ui_behavior.md), "The machine page"), and the path window
+([ui_behavior.md](ui/ui_behavior.md), "The machine page"), and the path window
 it opens. The page reads:
 
 | Part of the page | Reads |
@@ -904,7 +904,7 @@ to pick one.
 
 | Route | Parameters | Does |
 | --- | --- | --- |
-| `GET /api/agent/module` | `?device_id=` | one row per module, `{name, title, description, runner, method, source, kind, is_data_forward_only, capabilities, components, is_obsolete, is_digest_checked, publisher, uninstall_data, requires, is_configured, is_without_accounts, task_id, want, state, is_active, version, code, params, details, is_supported, is_carried, is_shown}`: the manifest's words first, `source` the source chip's word, `agent`, `system`, `upstream` or `container`, `kind` the kind chip's, `system_service`, `account_service` or `program`, as the description table names it, and `is_data_forward_only` the manifest's flag, which shows the upgrade only chip ([agent/module_install.md](agent/module_install.md), "The source chip and the kind chip"), `capabilities` the capability chip's words, `cli`, `network_app` and `desktop` in that order, each the module gives ([agent/module_template.md](agent/module_template.md), "Capabilities"), `components` one `{id, title, capabilities, is_supported, is_chosen}` per component the machine's entry installs, empty for a module of one component, `title` keyed by language, `is_supported` false for a component the machine cannot install and `is_chosen` the machine's choice or, while `modules.json` names none, every supported component ([agent/module_install.md](agent/module_install.md), "Components"), `is_obsolete` the manifest's flag, `is_digest_checked` false where a file of the machine's entry has a `none:` digest, which shows the no digest chip ([agent/module_install.md](agent/module_install.md), "Artifacts"), `requires` the modules the machine's entry requires ([agent/module_install.md](agent/module_install.md), "Dependencies"), `uninstall_data` being the manifest's `{is_deleted, text}` with `{data_dir}` written in for the machine's system and absent for a module the agent carries ([agent/module_install.md](agent/module_install.md), "The manifest"), `is_configured` whether the hub holds a file for it, `task_id` the running install or removal task's, `want` the stored one, empty when the hub holds none, `version` the version installed as the machine reports it, `code` and `params` the reported failure or hold-up; the rows come in the description table's order, which the page keeps, and its tabs are the rows `is_shown` names, each with its `source` and `kind` chips ([ui_behavior.md](ui_behavior.md), "The machine page"); beside the rows `memory_need`, `{need_gib, memory_gib}` on Windows and macOS while the container modules need more memory than the Podman machine has and null otherwise ([agent/modules/containers.md](agent/modules/containers.md), "Memory for the container modules") |
+| `GET /api/agent/module` | `?device_id=` | one row per module, `{name, title, description, runner, method, source, kind, is_data_forward_only, capabilities, components, is_obsolete, is_digest_checked, publisher, uninstall_data, requires, is_configured, is_without_accounts, task_id, want, state, is_active, version, code, params, details, is_supported, is_carried, is_shown}`: the manifest's words first, `source` the source chip's word, `agent`, `system`, `upstream` or `container`, `kind` the kind chip's, `system_service`, `account_service` or `program`, as the description table names it, and `is_data_forward_only` the manifest's flag, which shows the upgrade only chip ([agent/module_install.md](agent/module_install.md), "The source chip and the kind chip"), `capabilities` the capability chip's words, `cli`, `network_app` and `desktop` in that order, each the module gives ([agent/module_template.md](agent/module_template.md), "Capabilities"), `components` one `{id, title, capabilities, is_supported, is_chosen}` per component the machine's entry installs, empty for a module of one component, `title` keyed by language, `is_supported` false for a component the machine cannot install and `is_chosen` the machine's choice or, while `modules.json` names none, every supported component ([agent/module_install.md](agent/module_install.md), "Components"), `is_obsolete` the manifest's flag, `is_digest_checked` false where a file of the machine's entry has a `none:` digest, which shows the no digest chip ([agent/module_install.md](agent/module_install.md), "Artifacts"), `requires` the modules the machine's entry requires ([agent/module_install.md](agent/module_install.md), "Dependencies"), `uninstall_data` being the manifest's `{is_deleted, text}` with `{data_dir}` written in for the machine's system and absent for a module the agent carries ([agent/module_install.md](agent/module_install.md), "The manifest"), `is_configured` whether the hub holds a file for it, `task_id` the running install or removal task's, `want` the stored one, empty when the hub holds none, `version` the version installed as the machine reports it, `code` and `params` the reported failure or hold-up; the rows come in the description table's order, which the page keeps, and its tabs are the rows `is_shown` names, each with its `source` and `kind` chips ([ui_behavior.md](ui/ui_behavior.md), "The machine page"); beside the rows `memory_need`, `{need_gib, memory_gib}` on Windows and macOS while the container modules need more memory than the Podman machine has and null otherwise ([agent/modules/containers.md](agent/modules/containers.md), "Memory for the container modules") |
 | `GET /api/agent/module/catalog` | `?device_id=` | `ModuleCatalogView`: `categories`, the activity filters in their order, and `modules`, each `{name, category, is_supported, is_carried, is_shown, state, requires, capabilities, is_obsolete}`, in the order `data/module_catalog.json` lists them, every one a module the hub has a manifest of: `is_supported` whether the machine's platform has an entry, each module that entry requires has one too, and the machine can install one of a module's components, `capabilities` and `is_obsolete` as the module's row names them, `requires` the modules that entry requires, `is_carried` for Terminal, Remote desktop and the SSH server, `is_shown` whether its tab is on the page, and `state` as last reported |
 | `POST /api/agent/module/install` | `{device_id, module}` | writes `want: installed`, and `want: running` for a command line program, and a `want` written by this route or the three below ends the module's `is_taken_over` ("The sections"); on a module whose last report is `failed` or `install_failed`, and on one reading `absent`, `stopped` or `running`, also a fresh `retry_mark`; first `want: running` on each module the machine's entry requires, ending its `is_taken_over`, with the same `retry_mark` on one whose `want` is another, and all in one hold of `CONFIG_WRITE_LOCK` ([agent/module_install.md](agent/module_install.md), "Dependencies"); on a module of the account layer, in the same hold, the machine's default account enabled in the module's file, first in its list, with its secrets generated, and on `samba` first the agent's `folder` verb on the default's share path, or its home for an empty one, refused 400 `share_path_missing {name, path}` or `share_path_link {name, path}` ([agent/accounts.md](agent/accounts.md), "The default account"); 409 `no_platform_build {module}` naming a required module with no entry for the machine, or the module where the machine can install none of its components; 409 `module_obsolete {module}` for a module whose manifest says `is_obsolete` |
 | `POST /api/agent/module/start` | `{device_id, module}` | writes `want: running`; the same `retry_mark` on a failed module and on one reading `absent`, `installed` or `stopped`; first `want: running` on each module it requires as **Install** does, and the default account enabled in a module of the account layer as **Install** enables it; 400 `module_not_service {module}` for a command line program; 409 `module_obsolete {module}` for a module whose manifest says `is_obsolete` while the machine does not report it `installed`, `stopped` or `running` |
@@ -1039,7 +1039,7 @@ None of them is keyed by the peer's address.
 | `web/` | `ws.py`, both socket groups |
 
 Each router's test is `hub/tests/web/routers/{hub,agent}/test_<page>.py`
-([tests.md](tests.md)).
+([tests.md](general/tests.md)).
 
 ## The channel
 
@@ -1369,7 +1369,7 @@ nothing else; no configuration reads it, and an entry without one is the
 same entry. The hub
 keeps one mark per module and one for the AI tools per device in
 `device_retry_marks.json` under its state root, replaced by each press and
-dropped with the device ([files.md](files.md)).
+dropped with the device ([files.md](general/files.md)).
 
 `is_taken_over`, in a module's entry, is true from the report at which the
 hub took the module over ("The modules section, one entry per module")
@@ -1589,7 +1589,7 @@ writes it directly:
 | **Start** | `running` | ensures the package, applies the configuration, starts the unit |
 | **Configure** | none written | nothing new: the panel opens, the first import of Gitea or Containers still runs, and the module stays as it is until its **Start** |
 | **Stop** | `stopped` | ensures the package, applies the configuration, stops the unit, the file share's SMB server on every system among them |
-| **Uninstall** | `absent` | uninstalls by `uninstall`, deletes the configuration the hub wrote and the configured mark, and calls the runner's `remove_data` when `is_data_kept` is false; the confirmation shows the row's `uninstall_data` line ([ui_behavior.md](ui_behavior.md), "The machine page"); every shipped `hub` and `system` entry keeps the data, so share directories, repositories and declared containers' volumes stay, and a `container` module is removed with its volumes ([agent/module_install.md](agent/module_install.md), "From container images") |
+| **Uninstall** | `absent` | uninstalls by `uninstall`, deletes the configuration the hub wrote and the configured mark, and calls the runner's `remove_data` when `is_data_kept` is false; the confirmation shows the row's `uninstall_data` line ([ui_behavior.md](ui/ui_behavior.md), "The machine page"); every shipped `hub` and `system` entry keeps the data, so share directories, repositories and declared containers' volumes stay, and a `container` module is removed with its volumes ([agent/module_install.md](agent/module_install.md), "From container images") |
 
 Once the machine reports a module wanted `absent` as `absent`, that want is
 settled (`is_settled` in `modules.json`): the row keeps `absent`, the state
@@ -2384,7 +2384,7 @@ the transport gives whole to the Python on its side.
 | a peer, to the hub | `control` | `{}`: the session's first stream and its only control stream ("The control stream") |
 | hub, to an agent | `shell` | `{cols, rows, account}`, the shell running as `account`, an enabled account of the Terminal module, the first one when `account` is empty, with that account's shell; refused `terminal_account_missing` while the module enables none, `account_not_enabled {account}`, `account_unknown {account}` or `shell_program_unusable {path}` when the machine cannot; with `{module: podman, container}` added for a container's shell, which the module does not touch, and which on Windows and macOS the agent starts as `podman exec -it` through the Podman machine's read URL with the account's machine key, on the pseudo console or pseudo-terminal a shell takes ([agent/modules/containers.md](agent/modules/containers.md), "Reads and writes"), and whose every process in the container the agent ends once the shell exits or the stream closes ([agent/modules/containers.md](agent/modules/containers.md), "A container's shell"), or `{session_id, is_resumed, owner, is_shared}` for a shell the agent keeps: `session_id` names the session and is generated by whoever opened the shell; an id the machine holds attaches to that session beside every stream already attached to it, and its kept output is sent first; `is_resumed: true` asks only for a session the machine holds, refused `session_unknown {session_id}` otherwise; `owner` is the hub's stamp, which the agent keeps as given and reports; `is_shared`, false when absent, says whether a new session starts shared; a shell opened without an id ends with its stream. Terminal bytes both ways as `data`, a later size as `resize`; closed with `params: {exit_code}` once the shell ends, or empty when the stream closed on a shell that runs on. On the agent the transport hands it to the agent's Python, which holds the pseudo-terminal |
 | hub, to an agent | `exec` | `{argv, is_tty, cols, rows, account}`: one run of `argv`, a list of strings run as given with no shell between, as `account`, chosen as a `shell`'s is; never kept, and no `session_id`. Without `is_tty` the process's stdin, stdout and stderr are pipes: its stdout goes down as `data`, its stderr as `stderr`, the `data` up is its stdin, and `eof` closes its stdin; with `is_tty` it runs on a pseudo-terminal of `cols` by `rows` as a shell does. Closed with `params: {exit_code}` once the process ended and its output is sent; refused as a `shell` is, and `shell_program_unusable {path}` when `argv` is empty or its program cannot be found or run. Handed to the agent's Python, as a `shell` is. "The exec stream" has the rest |
-| hub, to an agent | `file` | `{op: list, path}`: one directory listing, every path absolute in the machine's own form, for the panel's path window ([ui_behavior.md](ui_behavior.md), "Modals, and where a record's detail lives"). It sends each entry up as one `data` record in name order, a JSON object `{name, path, kind, size, modified_at, mode}` on one line, and closes with `params: {path, separator}`, `separator` being `\` on Windows and `/` elsewhere ("The verbs on a `command` stream", the rule for output that can grow); the hub joins the entries in order; on Windows a `list` of `/` or of no path closes with `path` `/` after one `dir` entry per drive, named `C:` with `path` `C:\`. Any other `op` is closed `op_unknown {op}`. Opened by the hub's Python and handed to the agent's |
+| hub, to an agent | `file` | `{op: list, path}`: one directory listing, every path absolute in the machine's own form, for the panel's path window ([ui_behavior.md](ui/ui_behavior.md), "Modals, and where a record's detail lives"). It sends each entry up as one `data` record in name order, a JSON object `{name, path, kind, size, modified_at, mode}` on one line, and closes with `params: {path, separator}`, `separator` being `\` on Windows and `/` elsewhere ("The verbs on a `command` stream", the rule for output that can grow); the hub joins the entries in order; on Windows a `list` of `/` or of no path closes with `path` `/` after one `dir` entry per drive, named `C:` with `path` `C:\`. Any other `op` is closed `op_unknown {op}`. Opened by the hub's Python and handed to the agent's |
 | agent, to the hub | `log` | `{module}`: opened for every task of the module, one line `step <i>/<n>: <name> <params>` at each step's start and the step's output line by line, up as `data`, closed with `params: {state}`, and with the failure's code and params when the task failed; the hub's task for it then ends with the `exit_code` those params name, else 1. Handed to the hub's Python |
 | hub, to an agent | `command` | `{module, verb, ...args}`: `{agent, reboot}`, `{samba, reload}`, `{podman, validate, config}`; an unknown module is closed `kind_unknown` and an unknown verb `verb_unknown`, which the panel shows as `unsupported`; the command's output up as `data`, one line per record ("The verbs on a `command` stream"), and closed with `params: {exit_code, result}`. Opened by the hub's Python and handed to the agent's |
 | agent, to the hub | `package` | `{module, artifact, digest}` for one artifact of a module, or of cc-switch, from the hub's cache, `{}` for the agent's own package; the bytes come down as `data`, and the close's `params` has the `sha256` of the bytes sent and `name`, the file's own name as its release gave it, with no directory. Handed to the hub's Python |
@@ -2649,7 +2649,7 @@ with the agent's code:
 An App share offers one app's `web` entry to anyone who holds its link, in a
 browser, for as long as the share lasts; a visitor installs nothing and is
 no client. The Clients page makes and revokes shares
-([ui_behavior.md](ui_behavior.md), "The Clients page"), the visitor's page
+([ui_behavior.md](ui/ui_behavior.md), "The Clients page"), the visitor's page
 is [web_share.md](web_share.md), and its connection is the guest path
 ([transport.md](transport.md), "The guest path").
 

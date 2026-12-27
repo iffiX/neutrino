@@ -223,12 +223,12 @@ the task.
 Windows keeps the password with the task from then on.
 
 CloudCLI runs the same way, as the account it serves and never as root
-([agent/modules/cloudcli.md](agent/modules/cloudcli.md)).
+([agent/modules/cloudcli.md](../agent/modules/cloudcli.md)).
 
 The machine's AI tools go further: cc-switch and every read, write and
 removal in the account's home run as the account, because an account can
 point a file of its home at a file only root reads
-([agent/ai_tools.md](agent/ai_tools.md)). The one file the agent
+([agent/ai_tools.md](../agent/ai_tools.md)). The one file the agent
 hands cc-switch, `payload` under the account's `neutrino/agent/ai_tools/`,
 is written and removed as the account too. On Windows the login an
 account was switched with stays in the agent's state, which SYSTEM and the
@@ -245,7 +245,7 @@ junction where the agent reads or writes, and can change it between a check
 of the path and the write; run as the account, the work reaches only what
 the account could reach itself. How the agent becomes the account on each
 system, and the file share's grants on Windows as the one exception, are in
-[agent.md](agent.md), "Acting for an account". The machine's AI
+[agent.md](../agent.md), "Acting for an account". The machine's AI
 tools above are one case of this rule.
 
 ## The relay's ssh runs as root and opens no session
@@ -264,12 +264,12 @@ reads a key file that only root reads, under the state root
 On the server, the key is limited by the `authorized_keys` options the
 person sets, `restrict,port-forwarding,permitlisten=` the public port, so the
 key opens that one listener and nothing else
-([network.md](hub_components/network.md), "The VPS is the person's").
+([network.md](../hub_components/network.md), "The VPS is the person's").
 
 ## The transport holds the agent port, and is not root
 
 The hub's agent port belongs to `neutrino_transport`, the Go process of
-`transport/` ([transport.md](transport.md)). It
+`transport/` ([transport.md](../transport.md)). It
 holds the hub's static key and every session, and decides nothing: every
 permission, ticket, token and secret stays with the hub's Python, which the
 transport asks over the local channel.
@@ -277,17 +277,17 @@ transport asks over the local channel.
 | Rule | Reason |
 | --- | --- |
 | On Linux the transport is its own unit, `neutrino_hub_transport.service`, run as the system account `neutrino_transport`, with `NoNewPrivileges=yes`, `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, `ReadWritePaths=` its key directory, its state directory and its run directory alone, and no capability but `CAP_NET_BIND_SERVICE`, for an agent port under 1024. | The process every stranger's bytes reach first holds no root, so a fault in its parsing of a knock or a frame gains an account that can write three directories. |
-| The transport generates its static key and keeps it in `/etc/neutrino/hub/transport/`, mode 0700, its own, the one directory of the configuration the hub's Python does not write; the directories above it let the account pass and read nothing else. It writes the public half beside the private half. The hub's Python reads the public half, and opens the private half only to seal it into a backup and to put it back at a restore ([transport.md](transport.md), "The hub's static key"). | The panel's Python, which is root and serves the panel, never uses the private half, so a fault in a route cannot sign as the hub, and a backup of the configuration still keeps the hub's identity. |
-| The local channel's socket is the transport's, mode 0600 under a 0700 directory of its account; root reaches it as root reaches any file, and every connection opens with the secret the transport reads at its start ([transport.md](transport.md), "The local channel"). | The kernel turns every other account away before a line is read, and the secret turns away a process that reaches the socket by some other path. |
+| The transport generates its static key and keeps it in `/etc/neutrino/hub/transport/`, mode 0700, its own, the one directory of the configuration the hub's Python does not write; the directories above it let the account pass and read nothing else. It writes the public half beside the private half. The hub's Python reads the public half, and opens the private half only to seal it into a backup and to put it back at a restore ([transport.md](../transport.md), "The hub's static key"). | The panel's Python, which is root and serves the panel, never uses the private half, so a fault in a route cannot sign as the hub, and a backup of the configuration still keeps the hub's identity. |
+| The local channel's socket is the transport's, mode 0600 under a 0700 directory of its account; root reaches it as root reaches any file, and every connection opens with the secret the transport reads at its start ([transport.md](../transport.md), "The local channel"). | The kernel turns every other account away before a line is read, and the secret turns away a process that reaches the socket by some other path. |
 | On macOS and Windows, where the hub's one service supervises every daemon, the transport is that service's child, and it runs with the service's account, root or SYSTEM, as every other daemon there does ([architecture.md](architecture.md), "One service supervises the daemons on macOS and Windows"). | Those systems have no unit to narrow a child, and the supervisor starts every daemon the same way. |
-| On a managed machine the agent starts its transport as its child, with the agent's own account, root or SYSTEM; its socket is the agent's run directory's, 0600 under 0700. The SSH server's instances run as their accounts ([agent/modules/ssh_server.md](agent/modules/ssh_server.md)). | The agent's binding file, which the transport's static key and token are read from, is root's, and a shell or a file of an account is that account's alone. |
+| On a managed machine the agent starts its transport as its child, with the agent's own account, root or SYSTEM; its socket is the agent's run directory's, 0600 under 0700. The SSH server's instances run as their accounts ([agent/modules/ssh_server.md](../agent/modules/ssh_server.md)). | The agent's binding file, which the transport's static key and token are read from, is root's, and a shell or a file of an account is that account's alone. |
 | On a person's computer the client's resident starts its transport as its child, with the person's own account, and a phone app runs it inside the app. | A client is never root. |
 
 ## The client daemon is the client's one privileged part
 
 The client runs as the person: a tray and a window, its resident, and its
 transport, all in the person's own session, never as root. One part of the
-client is privileged, the client daemon ([client.md](client.md), "The
+client is privileged, the client daemon ([client.md](../client.md), "The
 client daemon"): the unit `neutrino_client_daemon.service` run as root on
 Linux, the LaunchDaemon `com.neutrino.client.daemon` run as root on macOS,
 and the SYSTEM service `NeutrinoClientDaemon` on Windows. It changes the
@@ -296,7 +296,7 @@ Windows, tailscaled and tun2socks; it drives the client's NetBird; and on
 Linux it mounts a share. Every other privileged step the client takes while
 it runs is one of its requests. One step stays outside it: an **Update** on
 Linux hands the package to the system's package tool under `pkexec`
-([client.md](client.md), "The Settings page").
+([client.md](../client.md), "The Settings page").
 
 The daemon answers one JSON request per connection on a socket every local
 account may open, mode 0666 on Linux and macOS and a named pipe on Windows
@@ -308,13 +308,13 @@ impersonation with `GetNamedPipeClientProcessId` on Windows.
 | Rule | Reason |
 | --- | --- |
 | Only `hold` makes a holder, and the daemon keeps the holder's account, its process id and a handle on that process: a pidfd on Linux, a kqueue process event on macOS, a process handle on Windows. The holder frees only when that process ends. | The handle is held open, so a process id the system reuses for another process never passes as the holder. |
-| While a holder lives, a `hold` from any other process is refused `client_held`, naming the account, even a process of the same account. | One client holds the machine at a time ([client.md](client.md), "The hold"), and the first to take it keeps it. |
+| While a holder lives, a `hold` from any other process is refused `client_held`, naming the account, even a process of the same account. | One client holds the machine at a time ([client.md](../client.md), "The hold"), and the first to take it keeps it. |
 | `hold` requires the asking process's own program file to be the installed client: `/proc/<pid>/exe` on Linux, `proc_pidpath` on macOS, `QueryFullProcessImageName` on Windows, compared with the installed path as the system compares files. Otherwise it is refused `client_binary_invalid` and holds nothing. A client run from a checkout, where no client is installed, holds nothing and keeps that behaviour. | The socket is open to every account, so the one process the daemon acts for is pinned to the program the package installed, not to a name a request carries. |
 | Every verb but `status`, `holder` and `hold` is answered to the holding process alone, by the same account and process id, and is refused `client_not_holder` otherwise. `status` answers anyone with the names of the EasyTier networks the daemon holds, a digest of the console's address and whether it is in secure mode, whether the core runs and whether NetBird is in use; `holder` answers anyone with the holding account. | A request that changes the machine comes from the one client that holds it; the two open verbs let any process learn who holds it and ask to hold it. |
 
 The verbs are bounded at the daemon, not at the caller. A subnet route is
 refused when it is not an IPv4 network or is broader than a /8, the default
-route among them ([client.md](client.md), "The subnet routes").
+route among them ([client.md](../client.md), "The subnet routes").
 The Linux mount names its server as `127.0.0.1` and never takes a host from
 the request, writes the login to a 0600 file of root's own under the
 daemon's run directory and deletes it once `mount.cifs` has ended, builds
@@ -322,7 +322,7 @@ the option string from fixed parts that end with `nosuid,nodev`, opens the
 location from the holder's home one directory at a time with
 `O_NOFOLLOW|O_DIRECTORY`, requires it be the holder's own empty directory,
 and reads the mount table afterwards to check the share landed on that
-directory, unmounting at once when it did not ([client.md](client.md), "The
+directory, unmounting at once when it did not ([client.md](../client.md), "The
 mount"). A request carrying a field its verb does not take, a `host` among
 them, is refused. The NetBird and EasyTier commands run as root inside the
 daemon, so the person's own `netbird` or `easytier-cli` never drives the
@@ -388,13 +388,13 @@ person, never as root or SYSTEM: on Linux through
 `runuser` to the account, following no link out of the home, and on Windows
 run as the person with any path that holds a link skipped. No client code
 removes a file inside a person's home as root, for the reason the agent
-follows the same rule ([agent.md](agent.md), "Acting for an account"): an
+follows the same rule ([agent.md](../agent.md), "Acting for an account"): an
 account can point a file of its home at a file only root reads.
 
 ## Where privilege is allowed to live
 
 Root-requiring calls stay in `neutrino_hub/system/` and in each module's `ops` or `apply`
 layer, behind named operations. Renderers never touch the system
-([design/architecture.md](architecture.md)). Keeping that seam is what
+([design/general/architecture.md](architecture.md)). Keeping that seam is what
 makes a privileged helper possible later; spreading `systemctl` calls through
 routers is what would make it impossible.

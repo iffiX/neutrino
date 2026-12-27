@@ -83,7 +83,7 @@ final class ChannelSocketClient {
   from a wire field is the camelCase form of that field (`is_token_required`
   becomes `isTokenRequired`), mapped once in its `CodingKeys`.
 - Classes follow the `<Domain><Thing><Role>` families of
-  [../design/class_hierarchy.md](../design/class_hierarchy.md). A type that
+  [../design/general/class_hierarchy.md](../design/general/class_hierarchy.md). A type that
   fills a system role names the role: `TerminalViewRepresentable`,
   `BrowserNavigationDelegate`.
 
@@ -125,6 +125,6 @@ file holds one screen or one component, with its preview at the end.
 - XCTest, run by `xcodebuild test` on the iOS Simulator. A source file
   `Neutrino/<dir>/<Type>.swift` is tested by
   `NeutrinoTests/<dir>/<Type>Tests.swift`; the mirror rule of
-  [../design/tests.md](../design/tests.md) applies unchanged.
+  [../design/general/tests.md](../design/general/tests.md) applies unchanged.
 - The channel's frames are checked against
   `hub/tests/web/channel_schema.json`, the golden the hub's own tests pin.

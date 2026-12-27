@@ -82,7 +82,7 @@ func (r *RelaySession) OpenEntry(ctx context.Context, entry EntryID) (net.Conn, 
   take, which the gate sets to discard
   ([../design/transport.md](../design/transport.md), "The guest path");
   `pion/ice` and `pion/webrtc` stay out of the module. Adding one is a decision for the user
-  ([../design/min_support.md](../design/min_support.md)).
+  ([../design/general/min_support.md](../design/general/min_support.md)).
 - `CGO_ENABLED=0` for every binary, so one static file per platform;
   `packaging/build` cross-compiles them and stamps the version with
   `-ldflags "-X"`. Nothing in the module reads its version from a file.
@@ -114,7 +114,7 @@ func (r *RelaySession) OpenEntry(ctx context.Context, entry EntryID) (net.Conn, 
   from a wire message is the CamelCase form of that field (`is_token_required`
   becomes `IsTokenRequired`), mapped once in its `json` tag.
 - Types follow the `<Domain><Thing><Role>` families of
-  [../design/class_hierarchy.md](../design/class_hierarchy.md): `RelaySession`,
+  [../design/general/class_hierarchy.md](../design/general/class_hierarchy.md): `RelaySession`,
   `KnockVerifier`, `ControlListener`. An interface with one method is named
   by that method with `-er`, as Go does: `Admitter`, `Dialer`.
 - A package is never named after a layer (`core`, `base`, `internal` holds
@@ -175,14 +175,14 @@ holds `main` and flag parsing and nothing else.
 
 - `go test -race ./...`. A file `relay_session.go` is tested by
   `relay_session_test.go` beside it in the same package; the mirror rule of
-  [../design/tests.md](../design/tests.md) applies unchanged.
+  [../design/general/tests.md](../design/general/tests.md) applies unchanged.
 - A test is a table test where the cases are the same shape; each case is
   named, and the name is what the failure prints.
 - The frames the transport carries for the Python side are checked against
   `hub/tests/web/channel_schema.json`, the golden the hub's own tests pin;
   the handshake is checked against test vectors kept beside the package.
 - A test touches no network interface but loopback and starts no process
-  but its own ([../design/tests.md](../design/tests.md)).
+  but its own ([../design/general/tests.md](../design/general/tests.md)).
 
 ## Logging
 

@@ -56,7 +56,7 @@ hub as a service:
 | Setting the panel password | Stores the hash | Stores the hash |
 
 The fetches of xray, the geodata and frpc go through the hub's fetcher, with
-the method every download uses ([agent/module_install.md](agent/module_install.md),
+the method every download uses ([agent/module_install.md](../agent/module_install.md),
 "Choosing a source").
 
 `nhub --dev run` is what runs in place of the units: the panel, the

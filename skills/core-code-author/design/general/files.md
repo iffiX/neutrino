@@ -50,7 +50,7 @@ What a user's own account holds, one tree per user with the same three names:
 | the input of one cc-switch call, there only during that call | `~/.local/share/neutrino/agent/ai_tools/payload` | `~/Library/Application Support/Neutrino/agent/ai_tools/payload` | `%LOCALAPPDATA%\Neutrino\agent\ai_tools\payload` |
 | cc-switch's store for the agent's runs, mode 700, there while a tool of the account stands on the hub | `~/.local/share/neutrino/agent/ai_tools/cc_switch` | `~/Library/Application Support/Neutrino/agent/ai_tools/cc_switch` | `%LOCALAPPDATA%\Neutrino\agent\ai_tools\cc_switch` |
 | the client's transport socket | `$XDG_RUNTIME_DIR/neutrino/transport.sock` | `~/Library/Application Support/Neutrino/client/transport.sock` | the pipe `neutrino_client_transport_<user>` |
-| the client's SSH configuration for other programs, rewritten when the machines change ([client.md](client.md), "SSH for other programs") | `~/.ssh/neutrino_config` | the same | `%USERPROFILE%\.ssh\neutrino_config` |
+| the client's SSH configuration for other programs, rewritten when the machines change ([client.md](../client.md), "SSH for other programs") | `~/.ssh/neutrino_config` | the same | `%USERPROFILE%\.ssh\neutrino_config` |
 | the keys the hub made for the person's accounts on each machine, mode 0600, and Neutrino's own known_hosts | `~/.ssh/neutrino/` | the same | `%USERPROFILE%\.ssh\neutrino\` |
 | build caches of the packaging scripts | `~/.cache/neutrino` | the same | the same |
 
@@ -61,7 +61,7 @@ the program directory on `PATH` on Windows); `/lib/systemd/system/`,
 `/etc/systemd/system/`, `/Library/LaunchDaemons/` and `/Library/LaunchAgents/`
 because the service managers read from there and nowhere else, which is
 also why the Remote desktop module writes RustDesk's registration there
-under RustDesk's own names while its switch is on ([agent/modules/remote_desktop.md](agent/modules/remote_desktop.md),
+under RustDesk's own names while its switch is on ([agent/modules/remote_desktop.md](../agent/modules/remote_desktop.md),
 "The desktop is the hub's order"); `/usr/share/doc/<package>/licenses/` because that is where a
 package's licences are looked for; the agent's copy of RustDesk on Linux
 under `/usr/lib/neutrino/agent/rustdesk/`, where every Linux agent package
@@ -119,7 +119,7 @@ Static. Nothing writes here after the install, and an upgrade replaces the
 directory whole. The hub's `neutrino_hub/data/` is part of it: `manifests/`,
 one file per device module, and `source_sets.json`, the one list of sources
 for each software ecosystem the modules fetch from
-([agent/module_install.md](agent/module_install.md), "Source sets"). Removing a package removes its directory entirely, which is
+([agent/module_install.md](../agent/module_install.md), "Source sets"). Removing a package removes its directory entirely, which is
 the property that makes it the right place for everything a package holds
 and nobody configures. On macOS and Windows the hub is one compiled `nhub`
 beside its programs, and the agent and the client are compiled the same way.
@@ -146,7 +146,7 @@ it. Until the box is set up that service serves the wizard
 macOS and Windows").
 
 Why the hub carries an interpreter at all, and what that costs, is in
-[../agent_work_rule/release.md](../agent_work_rule/release.md).
+[../agent_work_rule/release.md](../../agent_work_rule/release.md).
 
 ## /etc/neutrino: what somebody decided
 
@@ -167,7 +167,7 @@ configuration in the system directory from its first run, whether or not the
 directory exists yet. A checkout uses the system directory when it exists and
 its own `config/` otherwise. The environment variable `NEUTRINO_CONFIG_DIR`
 overrides both, which is what makes a second instance testable. Details of the files themselves:
-[../misc/config.md](../misc/config.md).
+[../misc/config.md](../../misc/config.md).
 
 ## /var/lib/neutrino: what the machine accumulated
 
@@ -345,10 +345,10 @@ a device and letting an agent update itself need no network at all; an
 upgrade replaces those files the way it replaces `/opt/neutrino/hub`, because
 the package manager owns them. The machine's own agent is installed from it
 at the hub's version after every install of the hub's package
-([../misc/operations.md](../misc/operations.md), "The hub's own agent
+([../misc/operations.md](../../misc/operations.md), "The hub's own agent
 follows its hub"). A platform the package seeded none for is
 fetched once from the release sites, checked against the digest its manifest
-pins, and kept beside them ([agent.md](agent.md), "The agent's packages come
+pins, and kept beside them ([agent.md](../agent.md), "The agent's packages come
 from the hub"). A file already here is served only while it still hashes to
 what the manifest pins; one that does not is fetched again. `nhub reset all`
 clears `agent_module_cache/` and leaves `agent_cache/` alone: one is a cache
@@ -356,7 +356,7 @@ the hub filled, the other is largely what dpkg put there.
 
 `hub/agent_module_cache/` keeps every file of a module version some machine
 names, and deletes the rest after it places a new file
-([agent/module_install.md](agent/module_install.md), "From the hub's
+([agent/module_install.md](../agent/module_install.md), "From the hub's
 cache"). `hub/module_releases.json` is the last daily read of the
 publishers' feeds; losing it costs a read. While a module with a feed
 holds no list the read comes again after a minute, the wait doubling up
@@ -375,28 +375,28 @@ the previous package when the gate fails, writing each turn into
 `hub/enrollment_tickets.json` keeps a link working across a hub restart for
 its 30 minutes. It holds no ticket, only each ticket's hash, so reading the
 file joins nothing; a `join` is judged against the hash and the entry leaves
-the file when it is spent or expires ([protocol.md](protocol.md),
+the file when it is spent or expires ([protocol.md](../protocol.md),
 `/api/hub/device`).
 
 `hub/relay/` holds what the relay's `ssh` reads: `key`, the private key the
 converge step writes from the vault while the relay runs and deletes when it
 stops, and `known_hosts`, the VPS's host key as `ssh` recorded it on its first
-connection ([network.md](hub_components/network.md), "The relay, the third way in").
+connection ([network.md](../hub_components/network.md), "The relay, the third way in").
 Both are state: the key is in the vault, and a lost `known_hosts` is recorded
 again on the next connection.
 
 `hub/sakurafrp/`, `hub/openfrp/` and `hub/chmlfrp/` hold `frpc.toml`, the
 file frpc runs from, which the hub writes from the vendor's config of the
 picked tunnel and which holds the account's token
-([network.md](hub_components/network.md), "SakuraFrp, OpenFrp and
+([network.md](../hub_components/network.md), "SakuraFrp, OpenFrp and
 ChmlFrp"). `hub/frps/` holds the own frp server's `frpc.toml`, rendered from
 `config/overlay/frps.json` and holding the server's token
-([network.md](hub_components/network.md), "The own frp server"). Each is
+([network.md](../hub_components/network.md), "The own frp server"). Each is
 state: a lost file is fetched from the vendor again, or rendered again, by
 the next converge step.
 
 `hub/cloudflare/` holds `tunnel_token`, the file cloudflared reads the
-tunnel's token from ([network.md](hub_components/network.md), "Cloudflare
+tunnel's token from ([network.md](../hub_components/network.md), "Cloudflare
 Tunnel"). It is state: the next converge step writes it again from the token
 sealed in `config/overlay/cloudflare.json`.
 
@@ -407,7 +407,7 @@ replacing the one before, and a device's marks go when the device is
 removed. Losing the file costs the next press.
 
 `hub/traffic_history.json` is the Dashboard's traffic history
-([network.md](hub_components/network.md), "The traffic history"). Losing it
+([network.md](../hub_components/network.md), "The traffic history"). Losing it
 loses the history and nothing else; the hub starts counting again from the
 next reading.
 
@@ -430,7 +430,7 @@ as that account").
 `agent/ssh_server/run/<account>/` is root's, SYSTEM's on Windows, and the
 account reads it and changes nothing: on Linux and macOS mode 700 with an
 access entry for the account, on Windows Read for the account on its
-access list ([agent/modules/ssh_server.md](agent/modules/ssh_server.md)).
+access list ([agent/modules/ssh_server.md](../agent/modules/ssh_server.md)).
 
 `agent/vscode/`, `agent/vs_codium/`, `agent/code_server/`, `agent/cloudcli/`, `agent/codeg/`,
 `agent/dsh/`, `agent/kimi_code/`, `agent/openidea/`, `agent/siyuan/` and each command line program's directory hold programs the accounts of the machine run, so those directories alone
@@ -447,7 +447,7 @@ without it. Where SELinux is
 enforcing or permissive, each module's unpack in them is labelled `bin_t`,
 after the unpack and at every apply of the module, since systemd does not
 run a program labelled `var_lib_t`
-([agent/module_install.md](agent/module_install.md), "From the hub's
+([agent/module_install.md](../agent/module_install.md), "From the hub's
 cache"); nothing else under the state root is labelled.
 
 **The databases live here rather than beside the binary that reads them.**

@@ -73,7 +73,7 @@ update or an install script takes. A build stamps its edition's release
 sites ("Release sites"), and no other download address follows the edition
 ([../design/agent/module_install.md](../design/agent/module_install.md),
 "Sources"). Which features a package has follows from the files
-its tree holds ([../design/architecture.md](../design/architecture.md), "A
+its tree holds ([../design/general/architecture.md](../design/general/architecture.md), "A
 left-out feature is reached through one table").
 
 Every script under `packaging/build/` takes `--edition intl` or
@@ -369,7 +369,7 @@ Windows is x86-64 only: RustDesk publishes no Windows ARM64 build of the
 viewer the client carries. Every macOS package is published for
 both architectures, `arm64` built on GitHub's `macos-15`
 runner and `amd64` on `macos-15-intel`; how long the Intel one lasts is in
-[../design/min_support.md](../design/min_support.md).
+[../design/general/min_support.md](../design/general/min_support.md).
 
 ```bash
 sudo apt install ./neutrino-client_<version>_amd64.deb
@@ -716,7 +716,7 @@ for the dependencies, together with the upstream binaries the package installs.
 After the tree is staged, `require_glibc_floor` reads every ELF in it and fails
 the build when one names a version above `PACKAGING_GLIBC_FLOOR`. The floor of
 each package, and the one item that sets it, is in
-[../design/min_support.md](../design/min_support.md).
+[../design/general/min_support.md](../design/general/min_support.md).
 
 Building the hub on a developer's own machine produces a package that installs
 only on machines like it. That is the mistake this container exists to stop.
@@ -751,7 +751,7 @@ installed and launched once in an emulator; the `.ipa` is unpacked and its
 one `Payload/Neutrino.app` must name the release's version and the bundle
 id `io.github.iffix.neutrino` in its `Info.plist`; the hub's macOS and Windows jobs
 set a hub up from the package and from the install script
-([../design/tests.md](../design/tests.md)). The hub jobs wait for the agent's,
+([../design/general/tests.md](../design/general/tests.md)). The hub jobs wait for the agent's,
 and the hub and client jobs for the `cc_switch_headless` jobs, whose archives
 the clients carry and the hubs stamp.
 

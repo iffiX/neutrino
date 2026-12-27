@@ -8,9 +8,9 @@ every button as one design, and the three implementations follow it line by
 line. A difference between two clients that this page does not name is a
 defect in one of them.
 
-Colours, button tiers and the glow are [visual.md](visual.md); the panel
+Colours, button tiers and the glow are [visual.md](ui/visual.md); the panel
 idioms the client shares with the hub's panel are
-[ui_behavior.md](ui_behavior.md); the frames the client exchanges with a hub
+[ui_behavior.md](ui/ui_behavior.md); the frames the client exchanges with a hub
 are [protocol.md](protocol.md). The strings are keys in each client's catalog,
 and the keys named here are the same in all three catalogs.
 
@@ -57,13 +57,13 @@ which keeps the machine's one virtual network, keeps which client process
 holds the machine; the files adapter on Windows follows the same hold
 ("The files adapter on Windows"). The rule and its mechanism are the same
 on Linux, Windows and macOS, and the daemon's own authentication and
-bounds are in [privilege.md](privilege.md), "The client daemon is the
+bounds are in [privilege.md](general/privilege.md), "The client daemon is the
 client's one privileged part".
 
 | Rule | Reason |
 | --- | --- |
 | The resident asks the daemon `hold` once its own control socket is bound, and again every 10 s. The daemon reads the account and the process from the kernel, never from the request. | A request names nothing the daemon trusts. Asking again keeps the hold after the daemon restarts. |
-| `hold` is given only to a process whose own program file is the installed client; another program is refused `client_binary_invalid` and holds nothing. | The socket is open to every local account, so the one process the daemon acts for is the program the package installed, not a name a caller gives ([privilege.md](privilege.md)). |
+| `hold` is given only to a process whose own program file is the installed client; another program is refused `client_binary_invalid` and holds nothing. | The socket is open to every local account, so the one process the daemon acts for is the program the package installed, not a name a caller gives ([privilege.md](general/privilege.md)). |
 | While a holder lives, a `hold` from any other process is refused `client_held` with the holder's account, a process of the same account among them; the holding process keeps the hold by asking again. | The virtual network, the files adapter and the loopback ports belong to the machine, and the one process that took it keeps it until it ends, so nothing takes them from a running client. |
 | The daemon keeps a handle on the holding process and frees the machine once it has ended, by a quit, a crash or the end of its session. | A crashed resident never says it is done, and the handle keeps the process id from naming another process meanwhile. |
 | Every daemon verb but `status`, `holder` and `hold` is answered to the holding process alone, and refused `client_not_holder` otherwise. | A request that changes the machine comes from the one client that holds it. |
@@ -94,7 +94,7 @@ deletes its own task when it starts. An account that is not signed in, as
 under an install from ssh or a management tool with nobody at the desktop,
 does not run its task, and the install does not fail. An install that fails
 puts the earlier client back with its services running and starts no task:
-the person opens the client again ([files.md](files.md), "An installer on
+the person opens the client again ([files.md](general/files.md), "An installer on
 Windows keeps only a folder of its own"). A removal deletes
 every such task, and every firewall rule whose program is under the client's
 install folder, whatever the rule's name: easytier-core makes an inbound and
@@ -128,7 +128,7 @@ by hand starts nothing, and the person opens the client again.
 | A page changes with no transition animation. | A fade adds time to every press and tells nothing. |
 | The desktop window opens at 1080 by 640 pixels, cut to the screen's work area, and cannot be made smaller than 720 by 480. | At 720 the sidebar layout still holds a page beside the sidebar, and a window below it would cut the Details page's charts. |
 | A hub's connection shows on the Hubs page and on the hub's Details alone. Every other page draws no row for a hub that is not connected, so `ui.state.connecting`, `ui.state.hub_silent` and the other state lines of the Hubs table are on no other page; a page left with no entry shows its `ui.empty_<page>` sentence. The entries a page does draw keep their own dots, words and disabled buttons. | The Hubs page is where a connection is read and acted on, and a row with no action repeating it on every page stands between the person and the entries. |
-| In the desktop window a dialog covers the whole window above every other layer. The page under it is blurred and inert, a dialog opened from a dialog lies above its parent, and Escape closes an open list, else the top dialog. | A dialog interrupts the person until they choose, as in the panel ([ui_behavior.md](ui_behavior.md), "Modals, and where a record's detail lives"). |
+| In the desktop window a dialog covers the whole window above every other layer. The page under it is blurred and inert, a dialog opened from a dialog lies above its parent, and Escape closes an open list, else the top dialog. | A dialog interrupts the person until they choose, as in the panel ([ui_behavior.md](ui/ui_behavior.md), "Modals, and where a record's detail lives"). |
 | Every dialog's title is the grey label of a panel (`panel_title`) over its rule, what the dialog acts on beside it in mono in the same grey; a card's title keeps the card-title style. A dialog with **Save** lights its frame amber once anything in it differs from what it opened on, and **Cancel** and **Save** sit at its bottom right, in that order. | One dialog idiom on every page, on the phone and in the panel, and a lit frame tells the person that **Cancel** would drop something. |
 | A dialog never scrolls as a whole: its title and its buttons stay in view, and its one long part scrolls inside it, the AI tools list at most eight rows and fewer when the window is too short for eight. | Two scrollbars, one inside the other, hide the buttons under the fold. |
 | A rotation or a window resize keeps every page's state and every running job; an attached terminal and an open viewer stay as they are. | The state is in the core, and a page is a view of it. |
@@ -180,8 +180,8 @@ that any hub matches decides.
 | A button neither appears nor disappears with a transient state. The conditional controls are listed on this page by name, and there are no others. | A moving target cannot be pressed. |
 | A destructive action arms on the first press (the label changes to `Press again to <verb>`, the fill turns red) and acts on the second press within 5 s; a press elsewhere disarms it. There is no confirmation dialog. | The arming idiom in ui_behavior.md, and a dialog on a phone covers the row it asks about. |
 | Every button wears one of four looks, the same on every client. **Accent**, the accent's outline and text on its wash, for a verb that does something: **Use**, **Open**, **Panel**, **Mount**, **Connect**, **Reconnect**, **New terminal**, **Join**, **Allow the camera**, **Start test**, **Update to**, **Add**, **Save**. **Bordered**, the strong border and the text colour, as the panel's `button`, for what shows or sets something and for a standalone action: **Details**, **Configure**, **Edit**, **Export JSON**, **Export HTML**, **Check for updates**, **Browse…**, **New folder**, the refresh button. **Borderless**, the muted text colour, as the panel's `button--ghost`, for a minor action beside a main one: **Cancel**, **All on** and **All off** of the AI tools block, a terminal tab's ×. **Red**, the error colour's full outline and text, for what removes or ends: **Leave**, **Stop**, **Unmount**, **Forget password**, **Delete**. | One look means one thing on every page and every client. |
-| A disabled button of any look is drawn at 40% opacity, and nothing else is drawn grey. An armed button, a terminal tab's × among them, is filled with the error colour, its text in the background colour. A **Save** that commits a dialog or a settings card carries the glow ([visual.md](visual.md), "The glow is for the committing action"). | Grey is read as "cannot be pressed", so a grey button that presses is a puzzle. |
-| A picked chip, such as a machine on the Terminals page, and a chip that is on, such as **AI tools use this gateway**, are drawn in the accent. Green is a dot's or a word's healthy or running state alone. | The accent is what is selected ([visual.md](visual.md), "Colour carries one meaning each"). |
+| A disabled button of any look is drawn at 40% opacity, and nothing else is drawn grey. An armed button, a terminal tab's × among them, is filled with the error colour, its text in the background colour. A **Save** that commits a dialog or a settings card carries the glow ([visual.md](ui/visual.md), "The glow is for the committing action"). | Grey is read as "cannot be pressed", so a grey button that presses is a puzzle. |
+| A picked chip, such as a machine on the Terminals page, and a chip that is on, such as **AI tools use this gateway**, are drawn in the accent. Green is a dot's or a word's healthy or running state alone. | The accent is what is selected ([visual.md](ui/visual.md), "Colour carries one meaning each"). |
 | A row's buttons go, left to right: **Details**, **Configure**, the verbs, the red action. **Use** and **Mount** are the last verbs of their rows, and **Stop** and **Unmount** take their place, so a red action is always the rightmost. | One order on every row and every client: what shows and sets sits apart from what acts, and the action that ends sits at the end. |
 | A failed job writes its code's wording on the row's error line, and the line stays until the next press on that row or a refresh. | The person reads what failed where they pressed. |
 | A running job survives a page switch; the page it belongs to shows it again when reopened. | The job runs in the core, and the page is a view of it. |
@@ -191,7 +191,7 @@ that any hub matches decides.
 ## Words and colours
 
 The state words, by key. Each client's catalog has every key in each of the
-eight languages of [ui_text.md](ui_text.md), "Localization", and the English
+eight languages of [ui_text.md](ui/ui_text.md), "Localization", and the English
 column is the wording the English catalog holds.
 
 | Key | English |
@@ -241,10 +241,10 @@ column is the wording the English catalog holds.
 
 The Chinese catalog's words for the ways in are 局域网, NetBird, EasyTier,
 SSH 中继, 自己的 frp, 直连, SakuraFrp, OpenFrp and ChmlFrp, the relay's word
-being the one [ui_text.md](ui_text.md) fixes. Each word is the title of an
+being the one [ui_text.md](ui/ui_text.md) fixes. Each word is the title of an
 **Access** card, 局域网 aside, so the row and the panel name a way in alike.
 
-The dot follows [visual.md](visual.md):
+The dot follows [visual.md](ui/visual.md):
 
 | Dot | Means |
 | --- | --- |
@@ -526,7 +526,7 @@ as `ui.job.disconnecting` with the pulsing dot:
 | The `login` stage's start and end is one log line with its duration. | A connect that fails on a phone is explained from the log or not at all. |
 | A status the engine gives no answer to leaves the line as it stands until the next poll, logged as `status not read`, on the desktop for all three engines: an `easytier-cli` that times out, fails, or prints no peer table while the daemon's core runs; a `netbird status --json` that times out or fails while its daemon answers; a `tailscale_status` request the client daemon does not answer in time. The network goes `off` when the engine says so, and `overlay_daemon_down` stays for a daemon that is not there. | On a loaded Windows machine the CLI took over its 10 s limit, and a line that read this as `off` lost a network the core still held. |
 | In EasyTier's console mode the `login` stage's 90 s cover the registration with the console; after it the job stays `connecting` with the reason line `ui.reason.console_waiting` (registered with the console, waiting for it to assign a network) until the owner assigns one or the person saves **Use** off. | The console's owner decides when a new machine gets a network; the client cannot hurry that, and failing after a minute would read as a fault. |
-| On the desktop the client daemon runs easytier-core with no secret on its command line: a manual network's secret in its file, and a console's address, its token in the path, in the core's environment as `ET_CONFIG_SERVER`, the one `ET_` variable the daemon lets through; no log line or state field carries it ([privilege.md](privilege.md), "The client daemon is the client's one privileged part"). | Every local account reads the process list, and EasyTier 2.6.4 takes the console's address from an argument or that variable alone. |
+| On the desktop the client daemon runs easytier-core with no secret on its command line: a manual network's secret in its file, and a console's address, its token in the path, in the core's environment as `ET_CONFIG_SERVER`, the one `ET_` variable the daemon lets through; no log line or state field carries it ([privilege.md](general/privilege.md), "The client daemon is the client's one privileged part"). | Every local account reads the process list, and EasyTier 2.6.4 takes the console's address from an argument or that variable alone. |
 | At start, the one hub whose **Use at start** is on gets one connect; a failure leaves it `off` with the error and no retry. | A machine that should be on the network after a reboot comes back on it; a hub that is gone does not keep the machine trying. |
 | At the start of a desktop client, a hub's network that the client's own engine already runs, with an address, reads `on` at once, whatever **Use at start** says, and **Use** off stops it as any other. The hubs last left `on` are asked first, each with its chosen engine first, and one network is taken. **Use at start** then connects only a hub whose line is still `off`, and another hub's is refused `overlay_other_network`. A network that has no address yet at the start reads `on` at the first later poll that finds the hub's address inside one of this computer's networks, by the same rules, unless the person turned that hub's line off since the start. | The client daemon keeps a network up across a restart of the client and of the computer, so the network is in use whatever the line says. A line that read `off` over it gave the person nothing to turn off. An upgrade on macOS restarts the client daemon in the same second the new client starts, and EasyTier had no address yet at that look. |
 | The phones have no such case. On Android the engine's program and the VPN service live in the app's own process and end with it, so a network never outlasts the line that shows it; the iOS app runs no virtual network. | A phone has no daemon that keeps a network while the app is gone. |
@@ -581,7 +581,7 @@ before the first read wait for one.
 
 | Rule | Reason |
 | --- | --- |
-| The client's NetBird daemon answers at an address of its own: the socket `netbird/netbird.sock` under the client's run directory on Linux and macOS, in a 0700 directory root owns, and the pipe `neutrino_client_netbird` on Windows ([files.md](files.md)). Every `netbird` command the client daemon runs names it with `--daemon-addr`, and the setup key reaches `netbird up` through a file only root reads, deleted after it. Its `up` takes the WireGuard interface `nbclient0`, `utun109` on macOS, and the port 51821. | The hub's daemon on Linux and a person's own install answer at NetBird's default socket with `wt0` and 51820. Two daemons on one socket leave the second unable to bind, and systemd restarts it every 5 s for ever. On Windows NetBird's unix socket breaks its own identification and a loopback port carries no identity, so the pipe is the one address it accepts, open to other local accounts for its unprivileged commands alone ([privilege.md](privilege.md), "The client daemon is the client's one privileged part"). |
+| The client's NetBird daemon answers at an address of its own: the socket `netbird/netbird.sock` under the client's run directory on Linux and macOS, in a 0700 directory root owns, and the pipe `neutrino_client_netbird` on Windows ([files.md](general/files.md)). Every `netbird` command the client daemon runs names it with `--daemon-addr`, and the setup key reaches `netbird up` through a file only root reads, deleted after it. Its `up` takes the WireGuard interface `nbclient0`, `utun109` on macOS, and the port 51821. | The hub's daemon on Linux and a person's own install answer at NetBird's default socket with `wt0` and 51820. Two daemons on one socket leave the second unable to bind, and systemd restarts it every 5 s for ever. On Windows NetBird's unix socket breaks its own identification and a loopback port carries no identity, so the pipe is the one address it accepts, open to other local accounts for its unprivileged commands alone ([privilege.md](general/privilege.md), "The client daemon is the client's one privileged part"). |
 | The daemon's service runs only while NetBird is in use. The client daemon, root or SYSTEM, keeps the file `netbird_in_use` in its state directory: **Use** sends it `netbird_on`, which writes the file and starts the service, before `netbird up`; a leave sends `netbird_off` after `netbird down`, which removes the file and stops the service, and on Linux disables it. At its own start the daemon starts the service when the file is there and stops it otherwise. | A NetBird the client does not use holds nothing open. The client daemon already runs as root on every desktop, and the client runs as the person, who cannot start a system service. |
 | No package starts the service: the Linux unit is never enabled and an install runs `systemctl disable --now` on it, the Windows service starts on demand, and the macOS LaunchDaemon is not run at load. | An older package enabled it and left it restarting for ever; the install stops it, and a person who used NetBird before the upgrade turns **Use** on again, since no older package wrote the file. |
 
@@ -881,7 +881,7 @@ the forward listens. The desktop controls, from left to right:
 | **AI tools use this gateway** (a chip) | when the entry is not unhealthy, the hub is not disabled and no switch runs | job `ui.job.switching`: makes the entry's forward, reads this client's key with the `service` frame, and points each tool whose row is on in **Configure** at `http://127.0.0.1:<local-port>` with that key ([hub_components/ai.md](hub_components/ai.md)); one hub is the exit at a time, and only a chip the person turned on makes it so: with no chip turned on no hub is the exit; the chip of the other hub turns off in the same push, and its forward ends |
 
 The AI tools block is the panel's own block of an account's form
-([ui_behavior.md](ui_behavior.md), "The machine page"), drawn by the page's
+([ui_behavior.md](ui/ui_behavior.md), "The machine page"), drawn by the page's
 own code in the same shape, with one tab and no tab bar:
 
 | Part | Holds |
@@ -915,7 +915,7 @@ machine's AI tools to the agent ([hub_components/ai.md](hub_components/ai.md), "
 managed machine's tools are pointed at the gateway"). The agent is
 installed when its program directory exists: `/opt/neutrino/agent` on
 Linux, `/Library/Application Support/Neutrino/agent/app` on macOS,
-`C:\Program Files\Neutrino\agent` on Windows ([files.md](files.md)). The
+`C:\Program Files\Neutrino\agent` on Windows ([files.md](general/files.md)). The
 resident checks at its start and each time it takes a state from a hub.
 
 | Rule | Reason |
@@ -1017,7 +1017,7 @@ share's own address:
 
 | System | The mount |
 | --- | --- |
-| Linux | the entry's forward, mounted by the client daemon: the resident reads the share's login from the credentials file and asks `mount {share, port, location, user, password}`, the host always `127.0.0.1`. The daemon writes a 0600 credentials file of its own, runs `mount.cifs` with the fixed options that end `nosuid,nodev`, and checks the share landed on the holder's folder, unmounting at once when it did not ([privilege.md](privilege.md), "The client daemon is the client's one privileged part"). A machine with no `mount.cifs` refuses the mount `mount_tooling_missing`, a `failed` the timer does not retry; a request whose share, port, user, password or location cannot be used, or that carries a field the verb does not take, is `mount_request_invalid {field}`; a client that does not hold the machine is `client_not_holder`, which the timer does retry |
+| Linux | the entry's forward, mounted by the client daemon: the resident reads the share's login from the credentials file and asks `mount {share, port, location, user, password}`, the host always `127.0.0.1`. The daemon writes a 0600 credentials file of its own, runs `mount.cifs` with the fixed options that end `nosuid,nodev`, and checks the share landed on the holder's folder, unmounting at once when it did not ([privilege.md](general/privilege.md), "The client daemon is the client's one privileged part"). A machine with no `mount.cifs` refuses the mount `mount_tooling_missing`, a `failed` the timer does not retry; a request whose share, port, user, password or location cannot be used, or that carries a field the verb does not take, is `mount_request_invalid {field}`; a client that does not hold the machine is `client_not_holder`, which the timer does retry |
 | macOS | the entry's forward, mounted by the system as below, with the place a symbolic link to the volume |
 | Windows | the files adapter's address for the share's machine and SMB user, `net use <letter>: \\<fake-address>\<share>` ("The files adapter on Windows"); a share of the client's own machine (`is_own_machine`) is mounted from the machine's own SMB server directly, through no adapter, at `\\127.0.0.1`, `\\localhost` or `\\<host name>`, one server name per SMB user |
 
@@ -1197,7 +1197,7 @@ Each has `session_id`, `device_id`, `owner`, `is_owned`, `is_persistent`,
 
 A tab's stream ends with no `close` when its hub's session ends, and the
 tab's status line then says why, in the same words on every client
-([ui_text.md](ui_text.md), "The 0.6.0 channel and the clients' words"). A
+([ui_text.md](ui/ui_text.md), "The 0.6.0 channel and the clients' words"). A
 tab that ends keeps its output and these words, attaches no more, and its
 label reads `ui.terminal_ended`; a tab that waits attaches again when its
 hub lists its session.
@@ -1466,7 +1466,7 @@ follow the window's pages, with the program itself and `ssh` above them:
 | Rule | Reason |
 | --- | --- |
 | Every level prints its help with `-h`: the first line what it does, then one line per argument, then an example. The words are the same in meaning as the window's English. | A person finds the next word where they stand. |
-| `nclient` prints English only, its help, lines and refusals alike, whatever language the window speaks ([ui_text.md](ui_text.md), "Localization"). | A command line is copied into scripts, issues and searches, where one language reads the same for everyone. |
+| `nclient` prints English only, its help, lines and refusals alike, whatever language the window speaks ([ui_text.md](ui/ui_text.md), "Localization"). | A command line is copied into scripts, issues and searches, where one language reads the same for everyone. |
 | A machine, a hub, an app and a share are named as `list` prints them; an app two machines hold under one name is named `<machine>/<app>`, and a hub's ordinal from `hub list` names it as well. A name that matches nothing prints the names there are and exits 1. | The name a person reads is the name they type. |
 | `--hub <hub>` names the hub where several hold the same machine. `exec` also takes `--tty`, which opens it with `is_tty` on a pseudo-terminal of this terminal's size, for programs such as `top` and `vim`. | Two hubs can manage machines of one name, and a full-screen program needs a terminal. |
 | A refusal prints one line, the code's English words, and no stack: `client_not_running`, `permission_denied {kind}` as "the hub gives this client no `<kind>` permission", `agent_offline {device}` as "`<machine>` is offline". | A command line is read by a person or a script, and both want the one line that says why. |
@@ -1526,7 +1526,7 @@ panel's Settings cards do.
 
 | Rule | Reason |
 | --- | --- |
-| The core reads `latest.json` from every release site its build stamped, GitHub and CNB ([../agent_work_rule/release.md](../agent_work_rule/release.md), "Release sites"), as the hub's update reads its own ([architecture.md](architecture.md)), at start, every 24 hours and at **Check for updates**, and sets `client_update.version` when the newest client is newer than itself. A check at start or on the 24 hours that no site answered is tried again after 10 seconds, doubling, five times, then waits for the next 24 hours. Until its last try fails, its job stays `checking` and the card shows no error. A press during a wait reads at once and ends the job with that read, and a check the person pressed is not tried again. A build that stamped no site, a checkout among them, checks nothing and writes `update_not_packaged`. A version of its own that does not parse, or that ends in `+dev`, is never older than a release. | A person learns of a new client where its version is written, without a server of Neutrino's. Both sites hold the one client, which works with a hub of either edition, and a test build is never offered a release. A phone or a computer whose network is not up yet when the client starts would otherwise show `download_failed` for a day: on the emulator, an app started before its network gave `Unable to resolve host` for both sites. |
+| The core reads `latest.json` from every release site its build stamped, GitHub and CNB ([../agent_work_rule/release.md](../agent_work_rule/release.md), "Release sites"), as the hub's update reads its own ([architecture.md](general/architecture.md)), at start, every 24 hours and at **Check for updates**, and sets `client_update.version` when the newest client is newer than itself. A check at start or on the 24 hours that no site answered is tried again after 10 seconds, doubling, five times, then waits for the next 24 hours. Until its last try fails, its job stays `checking` and the card shows no error. A press during a wait reads at once and ends the job with that read, and a check the person pressed is not tried again. A build that stamped no site, a checkout among them, checks nothing and writes `update_not_packaged`. A version of its own that does not parse, or that ends in `+dev`, is never older than a release. | A person learns of a new client where its version is written, without a server of Neutrino's. Both sites hold the one client, which works with a hub of either edition, and a test build is never offered a release. A phone or a computer whose network is not up yet when the client starts would otherwise show `download_failed` for a day: on the emulator, an app started before its network gave `Unable to resolve host` for both sites. |
 | A check reads `latest.json` from every site at once and takes the first valid answer, as the hub's does; `checked_at` is set when the check ends, and a failure writes its code in `last_error`, `download_failed {file}` when no site answered. | The check is the hub's own read of the same file. |
 | The core fetches `SHA256SUMS` and the package from the same sites, ranked and moved between as every download is ([agent/module_install.md](agent/module_install.md), "Choosing a source"). | A person in the mainland reaches CNB faster, and anyone else GitHub; the digest makes the two equal. |
 | On a desktop, **Update** reads the release's `SHA256SUMS` and picks the package of this system, its family and its architecture by the name `install.sh` and `install.ps1` match: the deb, the rpm or the Arch package on Linux by `/etc/os-release`, the `.msi` on Windows, the `.pkg` on macOS. A release with none for this machine writes `update_no_package {os, arch}`. It downloads the package into a directory of its own under the system's temporary directory and checks it against `SHA256SUMS`; a package no site served whole writes `download_failed {file}`. | The update is the package the install scripts would pick, checked as they check it. |
@@ -1630,7 +1630,7 @@ Android 12 counts each program the app starts as a phantom process of the app.
 
 The iOS app is the client on an iPhone. Every rule this page gives for a
 phone holds for the iOS app, except where this section says otherwise. Its
-floor is iOS 16 ([min_support.md](min_support.md)), and the person installs it by signing
+floor is iOS 16 ([min_support.md](general/min_support.md)), and the person installs it by signing
 the release's unsigned `.ipa` with their own Apple ID
 ([release.md](../agent_work_rule/release.md), "iOS app").
 

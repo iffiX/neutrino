@@ -442,9 +442,9 @@ agent port. The hub offers NetBird, EasyTier, Tailscale, the SSH relay,
 Direct, DDNS, the own frp server, SakuraFrp, OpenFrp, ChmlFrp and Cloudflare Tunnel, the
 keys of `OVERLAY_ACCESS_KINDS`. The panel draws
 the ones the person added on one page, **Access** (外部访问 in Chinese), as
-one card each in the order added ([../ui_behavior.md](../ui_behavior.md),
+one card each in the order added ([../ui_behavior.md](../ui/ui_behavior.md),
 "The cards on the Access page"); the configuration, the routes and the
-protocol keep the word `overlay` ([ui_text.md](../ui_text.md), "Names that
+protocol keep the word `overlay` ([ui_text.md](../ui/ui_text.md), "Names that
 are fixed"). Where each way reaches the port is
 [../transport.md](../transport.md), "Where the port is reached".
 
@@ -735,7 +735,7 @@ ssh -N -T -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 -o ServerAliveCo
     -R 0.0.0.0:<public-port>:127.0.0.1:<agent-port> <account>@<host>
 ```
 
-`<state>` is the hub's state root ([files.md](../files.md)), `<agent-port>` is
+`<state>` is the hub's state root ([files.md](../general/files.md)), `<agent-port>` is
 `agent_listen_port`, and the other placeholders are the `relay.json` keys of
 the same names. With a login, the line logs in with its password and offers
 no key:
@@ -754,7 +754,7 @@ from the askpass program, which prints the password file, and never from a
 terminal: the password is on no command line and in no environment.
 `SSH_ASKPASS_REQUIRE` is OpenSSH 8.4's; an older client takes `SSH_ASKPASS`
 when it has no terminal and `DISPLAY` is set, which is why the line sets
-`DISPLAY` ([../min_support.md](../min_support.md)). The program is the system's OpenSSH client: `ssh` on
+`DISPLAY` ([../min_support.md](../general/min_support.md)). The program is the system's OpenSSH client: `ssh` on
 Linux and macOS, `%SystemRoot%\System32\OpenSSH\ssh.exe` on Windows. A process
 that exits is started again: by the unit's `RestartSec=10` on Linux, and on
 macOS and Windows by the supervisor's backoff, `SYSTEM_CHILD_RESTART_MIN_S` 1
@@ -857,7 +857,7 @@ in, with no vendor ("The own frp server" below).
 Every frp way in runs upstream frpc (fatedier/frp, Apache-2.0) at one pinned
 version, `FRP_VERSION` in `modules/frp/constants.py`, with its sha256 for
 each system and architecture. Every hub package of both editions holds it
-([../files.md](../files.md), "/opt/neutrino: what the packages put here"),
+([../files.md](../general/files.md), "/opt/neutrino: what the packages put here"),
 and the hub fetches no program later. Neither OpenFrp's own client nor
 ChmlFrp's is used. ChmlFrp's nodes run ChmlFrp's own build of frps 0.51.2;
 upstream frpc 0.71.1 logs in to upstream frps 0.51.2 with `user` and
@@ -1495,7 +1495,7 @@ second for the live chart, and adds each reading's difference to totals it
 keeps in memory for every interface but loopback, by hour, by day and by
 month. Every 5 minutes it writes the totals, the last counters it read and
 the machine's boot time to `traffic_history.json` under the state root
-([../files.md](../files.md)). `GET /api/hub/dashboard/history` serves the
+([../files.md](../general/files.md)). `GET /api/hub/dashboard/history` serves the
 totals of the interface the history card draws.
 
 | Rule | Reason |

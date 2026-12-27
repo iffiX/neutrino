@@ -20,7 +20,7 @@ import pytest
 HUB_DIR = Path(__file__).resolve().parents[2]
 FRONTEND_SRC_DIR = HUB_DIR / "frontend/src"
 LOCALES_DIR = FRONTEND_SRC_DIR / "locales"
-UI_TEXT = HUB_DIR.parent / "skills/core-code-author/design/ui_text.md"
+UI_TEXT = HUB_DIR.parent / "skills/core-code-author/design/ui/ui_text.md"
 # The Activity panel's words in ui_text.md, by the keys of each row.
 ACTIVITY_KEYS = {
     "ui.ai.cost_today",

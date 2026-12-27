@@ -12,7 +12,7 @@ import pytest
 
 HUB_DIR = Path(__file__).resolve().parents[2]
 FRONTEND_SRC_DIR = HUB_DIR / "frontend/src"
-UI_TEXT = HUB_DIR.parent / "skills/core-code-author/design/ui_text.md"
+UI_TEXT = HUB_DIR.parent / "skills/core-code-author/design/ui/ui_text.md"
 WORDS = {
     "en": {
         "ui.credentials.token_delete_node_one": (

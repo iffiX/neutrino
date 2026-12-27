@@ -8,13 +8,13 @@ render+apply makes it live.
 
 This page is the operator's guide to those files. The engineering rules about
 *how code reads* `config/` live in
-[standard/design/architecture.md](../design/architecture.md).
+[standard/design/general/architecture.md](../design/general/architecture.md).
 
 On an installed hub `config/` is `/etc/neutrino/hub` on Linux,
 `/Library/Application Support/Neutrino/hub/config` on macOS and
 `C:\ProgramData\Neutrino\hub\config` on Windows, and the state root holding
 `generated/` and the working vault key is beside it on each system
-([../design/files.md](../design/files.md)).
+([../design/general/files.md](../design/general/files.md)).
 
 ## Real files vs. `.example.json`
 
@@ -292,7 +292,7 @@ Each `*.example.json` is annotated field-by-field. The load-bearing ones:
   `/run/neutrino/hub/panel_port`, mode 0644, written at setup, at a change on
   the Settings page and at each start of the panel. The application entry
   `Neutrino Hub` reads it there as the person who opened it
-  ([../design/files.md](../design/files.md), "/run/neutrino: what is true
+  ([../design/general/files.md](../design/general/files.md), "/run/neutrino: what is true
   until the next boot").
   The agent package the panel installs over SSH rides inside the hub
   package; drop a ``.deb``/``.rpm`` into ``config/devices/packages/`` to pin

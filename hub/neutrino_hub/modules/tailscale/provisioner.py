@@ -96,7 +96,7 @@ class TailscaleProvisioner:
             self._download(architecture)
             is_changed = True
         # A development root runs the panel in the foreground instead of
-        # installing the hub as a service; design/development.md.
+        # installing the hub as a service; design/general/development.md.
         if not is_dev_root_set():
             self._stand_vendor_down(report=report)
             if self._refresh_unit():

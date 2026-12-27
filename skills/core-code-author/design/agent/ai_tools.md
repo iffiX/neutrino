@@ -305,7 +305,7 @@ and straight after removes it as the account, then each of `ai_tools`,
 `agent` and the Neutrino directory that is left empty, in that order, so an
 account that had no Neutrino tree has none afterwards. The file holds a
 tool's live configuration in the shape `extract` reads, or the shared
-settings `set` stores ([files.md](../files.md), "One root, three names").
+settings `set` stores ([files.md](../general/files.md), "One root, three names").
 
 **The delete takes `--yes`.** `provider delete` asks `(y/N)` on its terminal
 without the flag, and with it deletes at once, so every cc-switch run is a
@@ -325,7 +325,7 @@ only with the account's password, and the state carries each account's login
 only while the section names it. The agent therefore keeps the login an account
 was switched with in `ai_tools/<account>/login.json` under the state root,
 readable by SYSTEM and the administrators alone as everything under
-`%ProgramData%\Neutrino\agent` is ([files.md](../files.md)), and deletes it with
+`%ProgramData%\Neutrino\agent` is ([files.md](../general/files.md)), and deletes it with
 the account's records. Every switch back reads it from there: after the
 section turns off, after the account leaves the list, at an uninstall, at a
 leave.

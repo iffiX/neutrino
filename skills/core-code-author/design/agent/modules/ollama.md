@@ -16,7 +16,7 @@ published `port` entry and the model list are the same on every system.
 | Listens on | `127.0.0.1:11434` alone | the same | the same |
 
 In every list of modules Ollama comes after Gitea, and the catalog lists it
-under `code`, after OpenCode ([../../ui_behavior.md](../../ui_behavior.md),
+under `code`, after OpenCode ([../../ui_behavior.md](../../ui/ui_behavior.md),
 "The machine page").
 
 **The environment is the module's.** The service starts `ollama serve` with
@@ -77,7 +77,7 @@ sends it down `package {module: ollama, artifact, digest}`.
 | --- | --- |
 | The Linux entries name `packages: ["zstd"]`, as Gitea's name `git`, and the module unpacks its `tar_zst` artifact itself: the system's `zstd -dc` writes the tar to Python's `tarfile`, which unpacks it under `ollama/` in the module's directory with the checks and the seal of every archive ([../module_install.md](../module_install.md), "Artifacts"). | The agent's Python has no zstd, and Ollama publishes its Linux builds as `.tar.zst` alone. The kind keeps its name, and the system's `zstd` reads the file. |
 | A version switch on Linux unpacks the new archive in a staging directory and replaces `ollama/` in one rename while the server is stopped, as an install does; the old files are gone once the rename took. | The engine stages archive kinds alone, and a `tar_zst` artifact is the module's to place. |
-| The macOS entry names `min_version` 14. | Ollama's floor is macOS 14, above the agent's 13 ([../../min_support.md](../../min_support.md)). |
+| The macOS entry names `min_version` 14. | Ollama's floor is macOS 14, above the agent's 13 ([../../min_support.md](../../general/min_support.md)). |
 | No entry names the ROCm archive. | An AMD GPU runs on the main archive through Vulkan, and the ROCm archive adds 1 GB to every Linux install. |
 | Each archive passes through the hub's cache under its 2 GiB limit: 1.68 GB on Linux amd64, 1.74 GB on arm64, 1.74 GB on Windows and 191 MB on macOS for 0.40.21. | The cache refuses a larger file `module_fetch_too_large`. |
 | The tested version is one SourceForge's mirror still holds. | The mirror keeps the newest releases alone: on 2026-12-09 it held 0.40.17 to 0.40.21, and the tested 0.40.16 answered 404, so it downloaded from GitHub alone. |
@@ -158,7 +158,7 @@ for the models: no verb and no field of the report.
 | --- | --- |
 | The hub keeps one forward per machine whose Ollama row reports `is_running`, starts it at the report that first says so and stops it at the report that says no more, at the machine's leave and when the module is uninstalled. A new control connection to the transport finds no forward, and the hub starts them again. | A forward lasts while the control connection that started it is open, and the transport keeps only what is live. |
 | A pull is a background task of the hub's, one at a time per machine, in the order the person pressed **Pull**; a further **Pull** waits behind the running one. Closing the page or leaving it does not stop it, and the page shows its progress when it comes back. **Cancel** ends a running pull by closing its connection, and takes a waiting one off the queue. | A model is gigabytes, and a pull outlives the page that asked for it. Ollama keeps the layers a cut pull fetched, so a pull of the same name later goes on from them. |
-| The pull's progress is the sum of each layer's `completed` and `total` that `/api/pull` streams, and its speed the bytes of the last 5 seconds. The panel reads the view every 2 seconds while a pull runs or waits ([../../ui_behavior.md](../../ui_behavior.md), "The machine page"). | The hub holds the progress, so a page that comes back draws it at once. |
+| The pull's progress is the sum of each layer's `completed` and `total` that `/api/pull` streams, and its speed the bytes of the last 5 seconds. The panel reads the view every 2 seconds while a pull runs or waits ([../../ui_behavior.md](../../ui/ui_behavior.md), "The machine page"). | The hub holds the progress, so a page that comes back draws it at once. |
 | A pull that fails stays a row with its code, `ollama_pull_failed {name, detail}` and Ollama's own words, until the person dismisses it with **Cancel**. | The person reads why the model is not there. |
 | A name is any name Ollama takes: a library name such as `qwen2.5:7b`, `hf.co/<owner>/<repository>:<quantization>` or `modelscope.cn/<owner>/<repository>:<quantization>`. The hub refuses `ollama_model_name_invalid {name}` for a name that is empty, longer than 200 characters, or holds a character other than a letter, a digit, `.`, `_`, `-`, `:` and `/`. | ModelScope serves Ollama's registry protocol for its GGUF repositories, the way in mainland China. The hub keeps no catalog of models of its own. |
 | A call that does not reach Ollama answers `ollama_unreachable {detail}`. | The machine's row says whether the module runs; this code says the call itself failed. |

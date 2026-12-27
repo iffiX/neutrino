@@ -33,7 +33,7 @@ on a person's `PATH` as `agy`, so the module's launcher is named `agy`.
 
 | Rule | Reason |
 | --- | --- |
-| On Linux the artifact is the glibc build, never the `_musl` one. | The musl build runs only where the system's loader is musl's. The glibc build needs glibc 2.26 or later, below the agent's floor of 2.34 ([../../min_support.md](../../min_support.md)). |
+| On Linux the artifact is the glibc build, never the `_musl` one. | The musl build runs only where the system's loader is musl's. The glibc build needs glibc 2.26 or later, below the agent's floor of 2.34 ([../../min_support.md](../../general/min_support.md)). |
 | GitHub's release is the one source of the archives. | No mirror serves them. The install script reads each platform's file from an update service of Google's whose address names no version. |
 
 The tarball is 105 MiB for linux-x64 and unpacks to one program of 323 MB,

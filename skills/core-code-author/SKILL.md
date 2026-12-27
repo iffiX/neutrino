@@ -83,21 +83,21 @@ conventions explicit so nobody drifts.
 
 3. **Design philosophy** — how to decompose and name for mature software
    engineering. Judgment, not surface.
-   - [design/class_design.md](design/class_design.md) —
+   - [design/general/class_design.md](design/general/class_design.md) —
      cohesion, one concept per class, explicit `__init__` kwargs over config
      objects.
-   - [design/class_hierarchy.md](design/class_hierarchy.md)
+   - [design/general/class_hierarchy.md](design/general/class_hierarchy.md)
      — tree-like semantic class names and the per-package `<Domain><Thing><Role>`
      families.
-   - [design/architecture.md](design/architecture.md) —
+   - [design/general/architecture.md](design/general/architecture.md) —
      the two-tier library-vs-`neutrino_hub/cli/` principle, `config/` as the single
      source of truth, and the render-vs-apply separation.
-   - [design/repository_tree.md](design/repository_tree.md) — what each
+   - [design/general/repository_tree.md](design/general/repository_tree.md) — what each
      top-level directory of the source tree is for, and why it is shaped that
      way.
-   - [design/files.md](design/files.md) — where an installed hub puts things:
+   - [design/general/files.md](design/general/files.md) — where an installed hub puts things:
      five roots, and the one question each of them answers.
-   - [design/development.md](design/development.md): running the hub from
+   - [design/general/development.md](design/general/development.md): running the hub from
      a checkout, what `--dev` does against a root of its own, and why a
      checkout installs nothing.
    - [design/protocol.md](design/protocol.md) — everything the hub speaks:
@@ -116,16 +116,16 @@ conventions explicit so nobody drifts.
    - [design/hub_components/network.md](design/hub_components/network.md) — the three engines the hub drives
      instead of a network manager, which modes own a machine's network and
      which touch nothing at all, and what was measured on each distribution.
-   - [design/visual.md](design/visual.md) — what the accent, the glow and the
+   - [design/ui/visual.md](design/ui/visual.md) — what the accent, the glow and the
      colours are each allowed to mean in the panel, the three button tiers,
      frames and live sections.
-   - [design/ui_behavior.md](design/ui_behavior.md) — how each kind of panel
+   - [design/ui/ui_behavior.md](design/ui/ui_behavior.md) — how each kind of panel
      component behaves: page and panel composition, apply bars and dirty
      frames, when an effect happens, and the ask-before-inventing rule.
    - [design/client.md](design/client.md) — the three clients as one design:
      the one state document, the layout, the button rule, refresh, and every
      page's state machines.
-   - [design/privilege.md](design/privilege.md) — why the panel runs as root, what the
+   - [design/general/privilege.md](design/general/privilege.md) — why the panel runs as root, what the
      systemd unit narrows and what it deliberately does not, and the rule that
      stepping down to a service account uses `runuser` rather than `sudo`.
 

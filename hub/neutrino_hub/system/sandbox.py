@@ -3,7 +3,7 @@
 A child of the panel's unit inherits its hardening, under which apt and a
 vendor's installer cannot drop privileges. The command runs in a transient
 unit of its own instead, and systemd writes its output and errors to files
-the panel reads ([../../../skills/core-code-author/design/privilege.md](../../../skills/core-code-author/design/privilege.md)).
+the panel reads ([../../../skills/core-code-author/design/general/privilege.md](../../../skills/core-code-author/design/general/privilege.md)).
 """
 
 import asyncio

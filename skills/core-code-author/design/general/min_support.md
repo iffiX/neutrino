@@ -33,7 +33,7 @@ Ubuntu 22.04 has glibc 2.35, above every Linux floor, and the hub's `.deb`
 reaches it because the DHCP client is named `dhcpcd-base | dhcpcd5`
 (`hub/neutrino_hub/system/constants.py:197`): Ubuntu has the first name from
 24.04 and the same daemon in the second before it, whose `dhcpcd.service` the
-`.deb`'s postinst disables ([hub_components/network.md](hub_components/network.md),
+`.deb`'s postinst disables ([hub_components/network.md](../hub_components/network.md),
 "The system's dhcpcd unit"). One table spells the names for every
 family, and both the control field of the `.deb` and the packages `nhub setup`
 checks read it (`hub/neutrino_hub/system/package_manager.py:420`), so a
@@ -48,7 +48,7 @@ The cc-switch-headless the agent fetches from the hub
 (`data/manifests/cc_switch.json`) moves no floor. On Linux it is a static
 musl build and names no glibc, and on Windows and macOS it is the build the
 client's `.msi` and `.pkg` already carry, macOS's at 12.0
-([third_party/cc_switch_headless.md](third_party/cc_switch_headless.md), "Where it is built").
+([third_party/cc_switch_headless.md](../third_party/cc_switch_headless.md), "Where it is built").
 
 On the RHEL family every `.rpm` names a package that is in EPEL: the hub's
 `fail2ban` and `arp-scan` (`hub/neutrino_hub/system/constants.py`), and the
@@ -56,7 +56,7 @@ agent's and the client's `xdotool` (`agent/packaging/build_rpm.py:41`,
 `client/desktop/packaging/build_rpm.py:65`). EPEL is therefore a requirement
 of all three there, and `install.sh` and the hub's install of an agent over
 SSH enable it, with CRB, before they install
-([../agent_work_rule/release.md](../agent_work_rule/release.md), "Hub").
+([../agent_work_rule/release.md](../../agent_work_rule/release.md), "Hub").
 
 The client's `.rpm` reaches RHEL 9 and AlmaLinux 9 because either WebKit2 ABI
 satisfies it, and RHEL 9 has 4.0 (`client/desktop/packaging/build_rpm.py:54`).
@@ -78,10 +78,10 @@ enforced by the declaration itself.
 `neutrino_transport` and `neutrino_ssh_server` are built with Go 1.27.3,
 the toolchain `packaging/build` pins, and the Android and iOS libraries with
 gomobile from `golang.org/x/mobile` at the version `transport/go.mod` pins
-([../coding_style/go.md](../coding_style/go.md)). The Android app's NetBird
+([../coding_style/go.md](../../coding_style/go.md)). The Android app's NetBird
 and Tailscale programs are built with the same Go and cgo against the NDK,
 and its EasyTier program with `cargo ndk`
-([third_party/rule.md](third_party/rule.md)).
+([third_party/rule.md](../third_party/rule.md)).
 
 | Target | What sets the floor | Floor |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ follows from who can install the part safely.
 `arp-scan` and `curl` are the hub's dependencies, declared in the
 `Depends:` of the `.deb`, the `Requires:` of the `.rpm` and the `depends=` of
 the Arch package. All three are generated from `SYSTEM_RUNTIME_PACKAGES` in
-[`system/constants.py`](../../../hub/neutrino_hub/system/constants.py), so a
+[`system/constants.py`](../../../../hub/neutrino_hub/system/constants.py), so a
 dependency field and what the hub believes it needs cannot say different
 things. `hostapd` is a recommendation: a gateway with no radio routes
 without it.
@@ -128,14 +128,14 @@ the hub's state says what the machine hosts. The package holds an
 interpreter under `/opt/neutrino/agent` with the agent installed beside it,
 and the RustDesk host, both built for one machine. It holds no cc-switch:
 the agent fetches it from the hub the first time the machine's AI tools
-setting needs it ([agent/ai_tools.md](agent/ai_tools.md)). The hub's build
+setting needs it ([agent/ai_tools.md](../agent/ai_tools.md)). The hub's build
 stamps the version and the digests of the files the same release built for
 the client. The agent draws no window, so it holds no
 bindings and depends on nothing named `python`.
 
 The `.deb` and the `.rpm` depend on `acl` as well, the package of `setfacl`
 and `getfacl`, which give an SSH server instance's account its read entry
-on the run folder ([agent/modules/ssh_server.md](agent/modules/ssh_server.md),
+on the run folder ([agent/modules/ssh_server.md](../agent/modules/ssh_server.md),
 "What runs"). The Ubuntu 22.04 cloud image holds no `acl`, and nothing else
 the agent depends on brings it; there the SSH server's apply failed
 `apply_failed` with `No such file or directory: 'getfacl'`. Every way the
@@ -204,9 +204,9 @@ distribution provides.
 | fail2ban | 0.11 | the `nftables-multiport` ban action the SSH jail sets | `hub/neutrino_hub/system/constants.py:166` |
 | wpa_supplicant, hostapd | 2.9 | SAE with `ieee80211w` for a WPA3 network; the access point renders WPA2 only | `hub/neutrino_hub/modules/router/supplicant_renderer.py:101` |
 | dhcpcd | 7.1 | `nohook`, which keeps the client off resolv.conf and the hostname | `hub/neutrino_hub/modules/router/dhcp_renderer.py:58` |
-| frpc | 0.52.0 | the TOML file the hub writes, which frpc reads from 0.52.0; SakuraFrp's and OpenFrp's config APIs return TOML for it | frpc's file ([hub_components/network.md](hub_components/network.md), "Picking a tunnel"); the carried `FRP_VERSION` is at or above it |
-| OpenSSH client | 7.6 | `StrictHostKeyChecking=accept-new` in the relay's `ssh` start line | the relay's start line ([hub_components/network.md](hub_components/network.md)) |
-| OpenSSH client, a relay with a password | 8.4, or `DISPLAY` set before it | `SSH_ASKPASS_REQUIRE=force`, which makes ssh ask the askpass program and never a terminal; an older client asks it when it has no terminal and `DISPLAY` is set, and the start line sets both | the relay's password start line ([hub_components/network.md](hub_components/network.md), "What the hub runs") |
+| frpc | 0.52.0 | the TOML file the hub writes, which frpc reads from 0.52.0; SakuraFrp's and OpenFrp's config APIs return TOML for it | frpc's file ([hub_components/network.md](../hub_components/network.md), "Picking a tunnel"); the carried `FRP_VERSION` is at or above it |
+| OpenSSH client | 7.6 | `StrictHostKeyChecking=accept-new` in the relay's `ssh` start line | the relay's start line ([hub_components/network.md](../hub_components/network.md)) |
+| OpenSSH client, a relay with a password | 8.4, or `DISPLAY` set before it | `SSH_ASKPASS_REQUIRE=force`, which makes ssh ask the askpass program and never a terminal; an older client asks it when it has no terminal and `DISPLAY` is set, and the start line sets both | the relay's password start line ([hub_components/network.md](../hub_components/network.md), "What the hub runs") |
 
 The relay needs an OpenSSH client on every system the hub runs on, and each
 system has one from its own vendor:
@@ -243,13 +243,13 @@ releases a supported family provides.
 | Podman on Windows and macOS | the tested version each platform entry of `podman.json` names, or the version the machine chose: 6.1.4 for Windows amd64, a 6.x release for macOS arm64, a 5.8.x release for macOS amd64 | Containers there; Podman inside the machine is the machine image's own, and runs the same units as Linux | `hub/neutrino_hub/data/manifests/podman.json` |
 | WSL | 2, from the WSL msi the Windows entry pins at 3.0.3, on Windows 10 2004, build 19041, or later | the Podman machine on Windows; Podman's msi refuses an older build, and the entry's `min_version` is 19041 | `hub/neutrino_hub/data/manifests/podman.json` |
 | macOS, for Containers | 13 | the Podman machine on applehv; the macOS entries' `min_version` | `hub/neutrino_hub/data/manifests/podman.json` |
-| macOS, for DeepSeek Harness and Gemini CLI | 13.5 | Node.js 24's builds for macOS, above the agent's 13 (`BUILDING.md` of v24.22.3); the macOS entries' `min_version` ([agent/modules/dsh.md](agent/modules/dsh.md), [agent/modules/gemini_cli.md](agent/modules/gemini_cli.md)) | `hub/neutrino_hub/data/manifests/dsh.json`, `gemini_cli.json` |
+| macOS, for DeepSeek Harness and Gemini CLI | 13.5 | Node.js 24's builds for macOS, above the agent's 13 (`BUILDING.md` of v24.22.3); the macOS entries' `min_version` ([agent/modules/dsh.md](../agent/modules/dsh.md), [agent/modules/gemini_cli.md](../agent/modules/gemini_cli.md)) | `hub/neutrino_hub/data/manifests/dsh.json`, `gemini_cli.json` |
 | macOS, for Ollama | 14 | Ollama's own floor for `ollama-darwin.tgz`, above the agent's 13; the macOS entry's `min_version` | `hub/neutrino_hub/data/manifests/ollama.json` |
 | Windows, for Ollama | Windows 10 22H2 by its publisher | `ollama-windows-amd64.zip`; the entry names no `min_version`, since the agent's own floor, 1809, is not proven to fail | `hub/neutrino_hub/data/manifests/ollama.json` |
-| macOS, for ComfyUI | 14, on arm64 alone | torch from 2.12 publishes `macosx_14_0` wheels alone, and no x86 macOS wheel from 2.5 on; the macOS entry's `min_version` ([agent/modules/comfyui.md](agent/modules/comfyui.md), "The PyTorch build") | `hub/neutrino_hub/data/manifests/comfyui.json` |
+| macOS, for ComfyUI | 14, on arm64 alone | torch from 2.12 publishes `macosx_14_0` wheels alone, and no x86 macOS wheel from 2.5 on; the macOS entry's `min_version` ([agent/modules/comfyui.md](../agent/modules/comfyui.md), "The PyTorch build") | `hub/neutrino_hub/data/manifests/comfyui.json` |
 | The Visual C++ runtime on Windows, for ComfyUI and DeepSeek Harness | none of the system's | torch needs `msvcp140.dll` and its kin, which the module's Python does not carry, and so does DeepSeek Harness's office engine `dsoffice.exe`; the DLLs of PyPI's `msvc-runtime` wheel sit beside ComfyUI's `python.exe` and in DeepSeek Harness's `vc_runtime\` on its service's `PATH`, and nothing is installed for the system | `hub/neutrino_hub/data/manifests/comfyui.json`, `dsh.json` |
 | zstd on Linux | the distribution's, any | Ollama's `.tar.zst` archive, which `zstd -dc` reads for the agent's unpack; the Linux entries name it in `packages` | `hub/neutrino_hub/data/manifests/ollama.json` |
-| The Podman machine's memory, for Ayakaleaf | 3 GiB, its manifest's `memory_mib` of 2600 rounded up | Ayakaleaf's first start peaked at 2584 MB in a 4 GiB machine, and in a 2 GiB machine it finished only by swapping. The default, half the computer's memory up to 4 GiB, gives 3 GiB from a computer of 6 GiB, and the panel advises more while the container modules need it ([agent/modules/containers.md](agent/modules/containers.md), "Memory for the container modules") | `hub/neutrino_hub/data/manifests/ayakaleaf.json` |
+| The Podman machine's memory, for Ayakaleaf | 3 GiB, its manifest's `memory_mib` of 2600 rounded up | Ayakaleaf's first start peaked at 2584 MB in a 4 GiB machine, and in a 2 GiB machine it finished only by swapping. The default, half the computer's memory up to 4 GiB, gives 3 GiB from a computer of 6 GiB, and the panel advises more while the container modules need it ([agent/modules/containers.md](../agent/modules/containers.md), "Memory for the container modules") | `hub/neutrino_hub/data/manifests/ayakaleaf.json` |
 | Samba | 4.15 | the session list; `smbstatus --json` exists from 4.16, and below it the text tables of `-p` and `-S` are parsed | `agent/neutrino_agent/modules/samba/applier.py:356` |
 | systemd | 236 | `systemd-run --collect` for the transient unit a self-update runs in | `agent/neutrino_agent/core/self_update.py:216` |
 | systemd | 243 | `OOMPolicy=` on the transient service a CloudCLI install runs as and in the Ollama module's unit; systemd 249 refuses it on a scope | `agent/neutrino_agent/modules/cloudcli/linux_applier.py` |
@@ -277,7 +277,7 @@ and starts no machine. A lower or a proven floor moves the entry's
 A floor in these tables is the tested version's. `min_version` belongs to a
 platform entry and holds for every version a machine chooses there. A
 version that does not run on the machine ends `install_failed` with the
-failure's code ([agent/module_install.md](agent/module_install.md), "Module
+failure's code ([agent/module_install.md](../agent/module_install.md), "Module
 versions").
 
 ## What the client's window loads

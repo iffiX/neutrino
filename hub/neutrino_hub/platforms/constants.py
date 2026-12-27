@@ -7,7 +7,7 @@ PLATFORM_OS_DARWIN = "darwin"
 PLATFORM_OS_WINDOWS = "windows"
 PLATFORM_OS_KEYS = (PLATFORM_OS_LINUX, PLATFORM_OS_DARWIN, PLATFORM_OS_WINDOWS)
 
-# The five roots, by the question each answers; design/files.md.
+# The five roots, by the question each answers; design/general/files.md.
 PLATFORM_ROOT_STATIC = "static"
 PLATFORM_ROOT_CONFIG = "config"
 PLATFORM_ROOT_STATE = "state"
