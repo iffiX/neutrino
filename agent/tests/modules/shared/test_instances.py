@@ -33,13 +33,17 @@ the agent starts asks for one when an instance is owed a start; and an
 instance whose account is not signed in at the desktop keeps the module
 running, never reads ``page_silent``, and carries ``account_not_signed_in``
 until the module stops; a program the module keeps lands where the hooks
-say, and a module whose hooks name no place is ``install_failed``.
+say, and a module whose hooks name no place is ``install_failed``; on
+Windows an msi's program with no package mark is the person's, installed
+over by no msi, removed by no uninstall and reported with
+``has_package_mark`` false, and the module's own copy carries the mark.
 """
 
 import dataclasses
 import functools
 import io
 import json
+import ntpath
 import os
 import socket
 import stat
@@ -1667,6 +1671,112 @@ def test_an_uninstall_with_no_kept_msi_runs_no_msiexec(runner, monkeypatch):
     )
 
     runner.uninstall(MSI_RECIPE)
+
+
+class MsiDemoHooks(DemoHooks):
+    """A module whose desktop program is an msi's, under Program Files."""
+
+    msi_program_parts = ("Demo", "demo.exe")
+
+
+def windows_msi_runner(machine, tmp_path, monkeypatch, msiexec):
+    """A Windows runner whose Program Files is under ``tmp_path``, its msiexec ``msiexec``."""
+    monkeypatch.setenv("ProgramFiles", str(tmp_path / "pf"))
+    monkeypatch.setattr(instances_module.installers, "install_msi", msiexec)
+    return InstancesModuleRunner(
+        hooks_class=MsiDemoHooks,
+        platform=Platform(os_name="windows", root=str(tmp_path)),
+        log=lambda line: None,
+        machine=machine,
+        forwarder_factory=FakeForwarder,
+    )
+
+
+def msi_program(tmp_path) -> str:
+    """Where the Windows runner finds the msi's program."""
+    return ntpath.join(str(tmp_path / "pf"), "Demo", "demo.exe")
+
+
+def received_msi(tmp_path):
+    """The msi as the package stream hands it over."""
+    path = tmp_path / "received.msi"
+    path.write_bytes(b"\xd0\xcf\x11\xe0")
+    return str(path)
+
+
+def test_a_person_s_own_msi_program_gets_no_msi_and_reads_unmarked(
+    machine, tmp_path, monkeypatch
+):
+    open(msi_program(tmp_path), "w").close()
+    runner = windows_msi_runner(
+        machine,
+        tmp_path,
+        monkeypatch,
+        lambda path, *, log_path: pytest.fail("msiexec ran"),
+    )
+    monkeypatch.setattr(
+        instances_module.installers,
+        "uninstall_msi_file",
+        lambda path, *, log_path: pytest.fail("msiexec removed the person's copy"),
+    )
+    artifact = MSI_RECIPE["params"]["artifacts"][0]
+
+    runner.install_artifact(MSI_RECIPE, dict(artifact), received_msi(tmp_path))
+
+    assert runner.details(MSI_RECIPE)["has_package_mark"] is False
+    assert runner.is_software_kept()
+    runner.uninstall_package(MSI_RECIPE, dict(artifact))
+    runner.uninstall(MSI_RECIPE)
+    assert os.path.isfile(msi_program(tmp_path))
+
+
+def test_the_module_s_own_msi_program_carries_the_mark_and_is_uninstalled(
+    machine, tmp_path, monkeypatch
+):
+    def install(path, *, log_path):
+        open(msi_program(tmp_path), "w").close()
+
+    runner = windows_msi_runner(machine, tmp_path, monkeypatch, install)
+    removed = []
+    monkeypatch.setattr(
+        instances_module.installers,
+        "uninstall_msi_file",
+        lambda path, *, log_path: removed.append(path),
+    )
+    artifact = MSI_RECIPE["params"]["artifacts"][0]
+
+    runner.install_artifact(MSI_RECIPE, dict(artifact), received_msi(tmp_path))
+
+    assert runner.details(MSI_RECIPE)["has_package_mark"] is True
+    assert not runner.is_software_kept()
+    runner.uninstall(MSI_RECIPE)
+    assert len(removed) == 1
+
+
+def test_an_msi_that_leaves_no_program_drops_the_mark(machine, tmp_path, monkeypatch):
+    runner = windows_msi_runner(
+        machine, tmp_path, monkeypatch, lambda path, *, log_path: None
+    )
+    artifact = MSI_RECIPE["params"]["artifacts"][0]
+
+    runner.install_artifact(MSI_RECIPE, dict(artifact), received_msi(tmp_path))
+
+    assert "has_package_mark" not in runner.details(MSI_RECIPE)
+    open(msi_program(tmp_path), "w").close()
+    assert runner.details(MSI_RECIPE)["has_package_mark"] is False
+
+
+def test_a_desktop_component_not_chosen_reports_no_package_mark(
+    machine, tmp_path, monkeypatch
+):
+    open(msi_program(tmp_path), "w").close()
+    runner = windows_msi_runner(
+        machine, tmp_path, monkeypatch, lambda path, *, log_path: None
+    )
+
+    details = runner.details({**MSI_RECIPE, "components": ["web"]})
+
+    assert "has_package_mark" not in details
 
 
 def test_a_component_s_removal_stops_the_instances_first(runner, tmp_path, monkeypatch):

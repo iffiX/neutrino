@@ -51,6 +51,8 @@ in 8 seconds.
 | --- | --- |
 | An AppImage runs with `APPIMAGE_EXTRACT_AND_RUN=1`. | An AppImage mounts itself through FUSE, which many systems lack; the variable has it unpack itself to a temporary folder instead. |
 | The Windows entry names no program for a shortcut. | A second shortcut of the module would stand beside the msi's own. |
+| On Windows the module writes the file `package_mark` in its directory before it runs the msi, and drops it when no `%ProgramFiles%\OpenIDEA\openidea.exe` stands afterwards. Where that program stands and no mark does, the module runs no msi, and neither a version change, the desktop component taken off, nor an uninstall removes it. | An OpenIDEA the person installed from the same msi is the person's ([../../agent.md](../../agent.md), "Parallel, never take over"), as Grok Build Desktop's install is ([grok_build_desktop.md](grok_build_desktop.md)). |
+| While the program stands and the desktop component is chosen, `details` carries `has_package_mark`, false for the person's copy. The hub then lists that machine's one version, locked, refuses `version/set` with `version_locked`, and leaves it out of the automatic update, as for a person's Podman ([containers.md](containers.md)). | The module installs no version over a person's copy, so a version offered there would change nothing. |
 
 ## The service
 

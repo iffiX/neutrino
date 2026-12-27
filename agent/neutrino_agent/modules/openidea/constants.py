@@ -15,6 +15,8 @@ OPENIDEA_SERVER_PARTS = {
 }
 OPENIDEA_WEB_DIR_NAME = "dist"
 OPENIDEA_APPIMAGE_NAME = "OpenIDEA.AppImage"
+# The Windows desktop program the msi installs, under ``%ProgramFiles%``.
+OPENIDEA_MSI_PROGRAM_PARTS = ("OpenIDEA", "openidea.exe")
 
 # The page listens on loopback alone, on a port the agent picks, and the
 # forwarder's port is taken from this one up.

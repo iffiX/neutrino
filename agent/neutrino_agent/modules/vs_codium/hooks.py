@@ -57,6 +57,7 @@ from neutrino_agent.modules.vs_codium.constants import (
     VS_CODIUM_BASE_PORT,
     VS_CODIUM_COOKIE_PREFIX,
     VS_CODIUM_DARWIN_PATH,
+    VS_CODIUM_MSI_PROGRAM_PARTS,
     VS_CODIUM_DARWIN_SHELL,
     VS_CODIUM_DESKTOP_DIR_NAME,
     VS_CODIUM_DESKTOP_PACKAGE_PARTS,
@@ -104,6 +105,7 @@ class VsCodiumHooks(InstanceHooks):
     record_fields = VS_CODIUM_RECORD_FIELDS
     secret_field = "secret"
     base_port = VS_CODIUM_BASE_PORT
+    msi_program_parts = VS_CODIUM_MSI_PROGRAM_PARTS
 
     def __init__(self, *, platform, log=print, clock=time.time):
         """

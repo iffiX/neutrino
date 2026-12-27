@@ -1180,6 +1180,44 @@ def test_a_persons_grok_build_desktop_reads_locked_as_a_persons_podman(
     assert answer.json()["detail"]["code"] == "version_locked"
 
 
+@pytest.mark.parametrize("module", ["vs_codium", "openidea"])
+def test_a_persons_msi_desktop_program_reads_locked_as_a_persons_podman(
+    api, tmp_path, monkeypatch, module
+):
+    """A VSCodium or an OpenIDEA the person installed from the same msi, its
+    details saying ``has_package_mark`` false: one version, the one the
+    machine reports, locked, and a version press refused."""
+    client, runtime = api
+    monkeypatch.setattr(device_modules, "load_module_manifests", shipped_manifests)
+    runtime.device_platform[DEVICE] = {**WINDOWS, "has_desktop": True}
+    runtime.agent_sessions.online.add(DEVICE)
+    runtime.module_releases = ModuleReleaseStore(path=tmp_path / "releases.json")
+    runtime.module_releases.versions = lambda module, platform: [
+        {"version": "9.2.0", "is_tested": False, "is_untested": True},
+        {"version": "9.1.0", "is_tested": True, "is_untested": False},
+    ]
+    runtime.device_modules[DEVICE] = {
+        module: {
+            "state": "installed",
+            "details": {"instances": [], "has_package_mark": False},
+            "version": "9.0.0",
+        }
+    }
+    runtime.desired_states.set_want(DEVICE, module, "installed")
+
+    view = client.get(
+        f"{MODULE_PATH}/version", params={"device_id": DEVICE, "module": module}
+    ).json()
+    answer = client.post(
+        f"{MODULE_PATH}/version/set",
+        json={"device_id": DEVICE, "module": module, "version": "9.1.0"},
+    )
+
+    assert view["is_locked"] is True
+    assert answer.status_code == 409
+    assert answer.json()["detail"]["code"] == "version_locked"
+
+
 @pytest.mark.parametrize(
     ("platform", "identity"),
     [

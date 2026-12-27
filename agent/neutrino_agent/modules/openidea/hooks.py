@@ -43,6 +43,7 @@ from neutrino_agent.modules.openidea.constants import (
     OPENIDEA_ENV_TOKEN,
     OPENIDEA_ENV_WEB_DIR,
     OPENIDEA_FLAG_WEB,
+    OPENIDEA_MSI_PROGRAM_PARTS,
     OPENIDEA_NAME,
     OPENIDEA_RECORD_FIELDS,
     OPENIDEA_RUNNER,
@@ -136,6 +137,7 @@ class OpenideaHooks(InstanceHooks):
     base_port = OPENIDEA_BASE_PORT
     page_port_field = "upstream_port"
     page_cookie = OPENIDEA_COOKIE
+    msi_program_parts = OPENIDEA_MSI_PROGRAM_PARTS
 
     def __init__(self, *, platform, log=print, login=None):
         """

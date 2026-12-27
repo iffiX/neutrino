@@ -3,7 +3,7 @@
 The install writes the mark, root-only, into the module's directory under
 the state root right before the software's installer runs on a computer
 with no copy of it: Podman's msi or pkg, Grok Build Desktop's Inno Setup
-installer. A copy with no mark is the person's: no installer runs over it,
+installer, the msi of VSCodium's or OpenIDEA's Windows desktop program. A copy with no mark is the person's: no installer runs over it,
 and an uninstall keeps it.
 
 Not pure: reads and writes one file.
