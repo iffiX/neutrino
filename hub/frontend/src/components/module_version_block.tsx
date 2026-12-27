@@ -12,7 +12,7 @@ import type {
   DeviceModuleListView,
   ModuleAutoUpdateSetRequest,
   ModuleComponentView,
-  ModuleComponentsSetRequest,
+  ModuleComponentsRequest,
   ModuleVersionSetRequest,
   ModuleVersionView,
 } from "../api_types";
@@ -136,7 +136,7 @@ export function ModuleVersionBlock({
   const toggleComponent = async (component: ModuleComponentView) => {
     setIsSettingComponents(true);
     setError(null);
-    const request: ModuleComponentsSetRequest = {
+    const request: ModuleComponentsRequest = {
       device_id: deviceId,
       module,
       components: components

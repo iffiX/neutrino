@@ -1603,7 +1603,7 @@ export interface ModuleAutoUpdateSetRequest {
 }
 
 /** A module's components chosen: the ids of the checked ones. */
-export interface ModuleComponentsSetRequest {
+export interface ModuleComponentsRequest {
   device_id: string;
   module: string;
   components: string[];
