@@ -4168,7 +4168,8 @@ DESKTOP_WINDOWS = {"os": "windows", "arch": "amd64", "has_desktop": True}
         ({**DESKTOP_WINDOWS, "has_desktop": False}, None, ["web"]),
         ({"os": "windows", "arch": "amd64"}, None, ["web"]),
         (DESKTOP_WINDOWS, ["desktop"], ["desktop"]),
-        ({**DESKTOP_WINDOWS, "has_desktop": False}, ["desktop"], []),
+        # A choice the machine can no longer install is no choice.
+        ({**DESKTOP_WINDOWS, "has_desktop": False}, ["desktop"], ["web"]),
     ],
 )
 def test_a_machine_installs_its_choice_among_the_components_it_can(

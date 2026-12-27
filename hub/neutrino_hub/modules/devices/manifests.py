@@ -350,7 +350,8 @@ def chosen_components(
         platform: The tuple the agent reported.
         chosen: The ids ``modules.json`` names for the module; None for
             none named, which chooses every component the machine can
-            install.
+            install, as does a choice of none the machine can install,
+            such as a desktop program's on a machine that lost its desktop.
 
     Returns:
         The ids, in the manifest's order; empty for a module of one
@@ -359,7 +360,7 @@ def chosen_components(
     supported = supported_components(manifest, entry, platform)
     if chosen is None:
         return supported
-    return [name for name in supported if name in chosen]
+    return [name for name in supported if name in chosen] or supported
 
 
 def is_network_app_chosen(
