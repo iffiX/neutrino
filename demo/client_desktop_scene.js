@@ -39,17 +39,15 @@ def main() -> None:
 if __name__ == "__main__":
     main()
 `;
-  // The sample files in the language the demo was opened in (?lang=en on the top page).
-  const IS_ENGLISH_DEMO = (() => {
+  // The sample files: Chinese in a demo opened in Chinese, English in any other.
+  const IS_ENGLISH_SAMPLE = (() => {
     try {
-      return (
-        new URLSearchParams(window.top.location.search).get("lang") === "en"
-      );
+      return window.top.neutrinoDemoLanguage !== "zh-CN";
     } catch (e) {
       return false;
     }
   })();
-  const README_MD = IS_ENGLISH_DEMO
+  const README_MD = IS_ENGLISH_SAMPLE
     ? `# The desktop at home
 
 A computer at home that the phone opens anywhere.
@@ -66,7 +64,7 @@ A computer at home that the phone opens anywhere.
 - projects/  正在写的代码
 - train.py   试模型的小脚本
 `;
-  const NOTES_TXT = IS_ENGLISH_DEMO
+  const NOTES_TXT = IS_ENGLISH_SAMPLE
     ? `Weekend to-do
 1. Mount the new disk at /data
 2. The 3060 runs models, the 4070 stays for the desktop
@@ -77,7 +75,7 @@ A computer at home that the phone opens anywhere.
 2. 3060 专门跑模型，4070 留给桌面
 3. 备份 projects 目录
 `;
-  const WINDOWS_NOTES = IS_ENGLISH_DEMO
+  const WINDOWS_NOTES = IS_ENGLISH_SAMPLE
     ? `Weekend to-do
 1. Update the laptop's system
 2. Copy the photos to the desktop
@@ -196,7 +194,7 @@ A computer at home that the phone opens anywhere.
       },
       documents: {
         path: "/home/xiaoming/Documents",
-        items: [{ name: IS_ENGLISH_DEMO ? "weekly.md" : "周报.md" }],
+        items: [{ name: IS_ENGLISH_SAMPLE ? "weekly.md" : "周报.md" }],
       },
       downloads: {
         path: "/home/xiaoming/Downloads",
@@ -259,9 +257,12 @@ A computer at home that the phone opens anywhere.
       const now = new Date();
       const time = now.toTimeString().slice(0, 5);
       const date =
-        language === "en"
-          ? now.toLocaleDateString("en-US", { month: "short", day: "numeric" })
-          : now.getMonth() + 1 + "月" + now.getDate() + "日";
+        language === "zh-CN"
+          ? now.getMonth() + 1 + "月" + now.getDate() + "日"
+          : now.toLocaleDateString(language, {
+              month: "short",
+              day: "numeric",
+            });
       clock.textContent = isWindows ? time : date + " " + time;
     }
     drawClock();

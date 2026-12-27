@@ -1,5 +1,6 @@
 import type { DemoClientCore } from "./demo_client_core";
 import type { DemoHub } from "./demo_hub";
+import type { DemoLanguage } from "./demo_words";
 
 /**
  * The page's top window, as the two frames reach it. They share its one fake
@@ -10,6 +11,8 @@ export interface DemoWindow extends Window {
   neutrinoDemoClient: DemoClientCore;
   /** Turns the phone for the viewer page, and back. */
   neutrinoDemoViewerFrame: (isOpen: boolean) => void;
+  /** The language the demo was opened in, read once for every frame. */
+  neutrinoDemoLanguage?: DemoLanguage;
 }
 
 /** A panel frame, as the top window reaches it. */

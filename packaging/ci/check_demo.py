@@ -4,13 +4,16 @@
 
 Runs on: any machine whose Python has Playwright, with its Chromium
 installed by ``python -m playwright install chromium``. Serves the folder at
-``/demo/`` on a loopback port and opens the demo twice: as it opens, in
-Chinese as the mainland edition, and with ``?lang=en``, in English as the
-international edition. Each time the panel's frame opens each page of
-``DEMO_PANEL_ROUTES`` and the Proxy page, and the client's frame each tab of
-the phone's bar. A page or a tab that fails to draw, an error panel, a Proxy
-page in the mainland edition, an uncaught exception, a console error and a
-file of the demo the server lacks each fail the check.
+``/demo/`` on a loopback port and opens the demo three times: in a Chinese
+browser, in Chinese as the mainland edition; with ``?lang=en``, in English as
+the international edition; and with ``?lang=ja``, in Japanese. In the first
+two the panel's frame opens each page of ``DEMO_PANEL_ROUTES`` and the Proxy
+page, and the client's frame each tab of the phone's bar. A page or a tab that
+fails to draw, an error panel, a Proxy page in the mainland edition, an
+uncaught exception, a console error and a file of the demo the server lacks
+each fail the check. In Japanese, a frame in another language, and a word of
+the page's own or a label of the phone's bar shown as its key or as the Chinese
+or the English run showed it, fail the check.
 
 Not pure: starts a web server on loopback and a browser.
 """
@@ -70,6 +73,23 @@ DEMO_CLIENT_DRAWN = """(label) => {
 }"""
 DEMO_CLIENT_TITLE = "() => document.getElementById('page_title').textContent.trim()"
 DEMO_LANGUAGE = "() => document.documentElement.lang"
+# The page's own words as shown, each under its kind and key, and the home
+# link's address under ``href home_href``.
+DEMO_WORDS_SHOWN = """() => {
+  const shown = {};
+  const add = (kind, key, text) => { shown[`${kind} ${key}`] = (text || "").trim(); };
+  for (const held of document.querySelectorAll("[data-word]")) {
+    add("text", held.dataset.word, held.textContent);
+  }
+  for (const held of document.querySelectorAll("[data-word-aria]")) {
+    add("aria", held.dataset.wordAria, held.getAttribute("aria-label"));
+  }
+  for (const held of document.querySelectorAll("iframe[data-word-title]")) {
+    add("title", held.dataset.wordTitle, held.title);
+  }
+  add("href", "home_href", document.getElementById("demo_home").getAttribute("href"));
+  return shown;
+}"""
 
 
 class DemoHandler(http.server.SimpleHTTPRequestHandler):
@@ -164,8 +184,15 @@ def main() -> int:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=True)
             try:
-                failures += check_run(browser, address, "zh-CN")
-                failures += check_run(browser, f"{address}?lang=en", "en")
+                chinese, chinese_shown = check_run(browser, address, "zh-CN")
+                english, english_shown = check_run(browser, f"{address}?lang=en", "en")
+                failures += chinese + english
+                failures += check_words_run(
+                    browser,
+                    f"{address}?lang=ja",
+                    "ja",
+                    references=(chinese_shown, english_shown),
+                )
             finally:
                 browser.close()
     finally:
@@ -176,23 +203,23 @@ def main() -> int:
     return 1 if failures else 0
 
 
-def check_run(browser, url: str, language: str) -> list:
+def check_run(browser, url: str, language: str) -> tuple:
     """Open the demo once and walk its panel pages and client tabs.
 
     Args:
         browser: The Playwright browser.
         url: The demo's address, with its query.
-        language: ``zh-CN`` or ``en``, the language the demo opens in. In
-            English it opens as the international edition.
+        language: ``zh-CN`` or ``en``, the language the demo opens in. The
+            browser's own language is the run's. In English the demo opens
+            as the international edition.
 
     Returns:
-        One line per failure, each naming the run and what failed.
+        One line per failure, each naming the run and what failed, and the
+        words the run showed, as ``shown_words`` returns them.
     """
     failures = DemoRunFailures(run=f"[{language}]")
-    page = browser.new_page(viewport=DEMO_VIEWPORT)
-    page.on("pageerror", failures.on_page_error)
-    page.on("console", failures.on_console)
-    page.on("response", failures.on_response)
+    page = open_demo(browser, language, failures)
+    shown = {}
     try:
         page.goto(url, wait_until="load")
         page.wait_for_selector(
@@ -201,6 +228,7 @@ def check_run(browser, url: str, language: str) -> list:
         panel = frame_of(page, DEMO_PANEL_FRAME)
         client = frame_of(page, DEMO_CLIENT_FRAME)
         check_languages(failures, page.main_frame, panel, client, language)
+        shown = shown_words(page, client)
         for route in DEMO_PANEL_ROUTES:
             check_panel_page(failures, panel, route)
         check_proxy_page(failures, panel, is_international=language == "en")
@@ -208,8 +236,82 @@ def check_run(browser, url: str, language: str) -> list:
     except PlaywrightError as error:
         failures.add(f"{type(error).__name__}: {error}")
     finally:
-        page.close()
+        page.context.close()
+    return failures.lines, shown
+
+
+def check_words_run(browser, url: str, language: str, *, references) -> list:
+    """Open the demo once in a language and check its own words are that language's.
+
+    Args:
+        browser: The Playwright browser.
+        url: The demo's address, with its query.
+        language: The language the demo opens in, one with its own word for
+            each word of the page and each label of the phone's bar.
+        references: The words other runs showed, as ``shown_words`` returns
+            them.
+
+    Returns:
+        One line per failure, each naming the run and what failed.
+    """
+    failures = DemoRunFailures(run=f"[{language}]")
+    page = open_demo(browser, "en", failures)
+    try:
+        page.goto(url, wait_until="load")
+        page.wait_for_selector(
+            "#demo_loading", state="detached", timeout=DEMO_DRAW_TIMEOUT_MS
+        )
+        panel = frame_of(page, DEMO_PANEL_FRAME)
+        client = frame_of(page, DEMO_CLIENT_FRAME)
+        check_languages(failures, page.main_frame, panel, client, language)
+        shown = shown_words(page, client)
+        for entry, text in shown.items():
+            key = entry.split(" ", 1)[1]
+            if text == key or any(text == other.get(entry) for other in references):
+                failures.add(f"the {entry} reads {text!r}, not a word in {language}")
+        print(f"{failures.run} {len(shown)} words in {language}", flush=True)
+    except PlaywrightError as error:
+        failures.add(f"{type(error).__name__}: {error}")
+    finally:
+        page.context.close()
     return failures.lines
+
+
+def open_demo(browser, locale: str, failures):
+    """A new page in a browser of a language, its events kept as failures.
+
+    Args:
+        browser: The Playwright browser.
+        locale: The browser's language.
+        failures: The run's failures.
+
+    Returns:
+        The Playwright page.
+    """
+    context = browser.new_context(viewport=DEMO_VIEWPORT, locale=locale)
+    page = context.new_page()
+    page.on("pageerror", failures.on_page_error)
+    page.on("console", failures.on_console)
+    page.on("response", failures.on_response)
+    return page
+
+
+def shown_words(page, client) -> dict:
+    """The page's own words and the phone bar's labels, as shown.
+
+    Args:
+        page: The demo's page.
+        client: The client's frame.
+
+    Returns:
+        Each word by its kind and key, as ``DEMO_WORDS_SHOWN`` returns them,
+        and each label of the phone's bar under ``tab <index>``.
+    """
+    shown = page.evaluate(DEMO_WORDS_SHOWN)
+    labels = client.locator(DEMO_CLIENT_TABS).all_inner_texts()
+    for index, label in enumerate(labels):
+        shown[f"tab {index}"] = label.strip()
+    return shown
 
 
 def frame_of(page, selector: str):

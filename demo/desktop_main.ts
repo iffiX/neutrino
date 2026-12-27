@@ -1,5 +1,5 @@
 import { DemoClientCore } from "./demo_client_core";
-import { sample } from "./demo_fixtures";
+import { DEMO_LANGUAGE, sample } from "./demo_fixtures";
 import { DemoHub } from "./demo_hub";
 import type { DemoWindow } from "./demo_window";
 
@@ -7,8 +7,8 @@ import "./desktop.css";
 
 /**
  * The desktop client's window alone, as large as the browser's: the client
- * page without the phone's scripts, over a fake hub of its own. `?lang=en`
- * opens it in English as the international edition.
+ * page without the phone's scripts, over a fake hub of its own. Any language
+ * but Chinese opens it as the international edition.
  */
 
 const CLIENT_DESKTOP_PAGE = "client/desktop.html";
@@ -47,8 +47,12 @@ hub.onNotice((text) => {
   }, NOTICE_MS);
 });
 
-if (new URLSearchParams(window.location.search).get("lang") === "en") {
+if (DEMO_LANGUAGE !== "zh-CN") {
   hub.setEdition("intl");
-  client.request({ path: CLIENT_SETTINGS_PATH, body: { language: "en" } });
+  hub.overwriteDisplay({ language: DEMO_LANGUAGE });
+  client.request({
+    path: CLIENT_SETTINGS_PATH,
+    body: { language: DEMO_LANGUAGE },
+  });
 }
 element<HTMLIFrameElement>("client_frame").src = CLIENT_DESKTOP_PAGE;

@@ -32,6 +32,18 @@ const WORD_GROUP = /(?:"[^"]*"|'[^']*'|[^\s"'])+/g;
 const OPERATORS = /(\|\||&&|;|\|)/;
 const PING_DEFAULT_TARGET = "hub";
 const VIM_DEFAULT_FILE = "untitled.txt";
+// The shell's LANG in each of the demo's languages, and in any other.
+const SHELL_LOCALE_DEFAULT = "en_US.UTF-8";
+const SHELL_LOCALES: Record<string, string | undefined> = {
+  "zh-CN": "zh_CN.UTF-8",
+  en: SHELL_LOCALE_DEFAULT,
+  "zh-TW": "zh_TW.UTF-8",
+  ja: "ja_JP.UTF-8",
+  ko: "ko_KR.UTF-8",
+  tr: "tr_TR.UTF-8",
+  ru: "ru_RU.UTF-8",
+  de: "de_DE.UTF-8",
+};
 
 interface DemoStage {
   args: string[];
@@ -120,7 +132,7 @@ export class DemoShell implements DemoProgramHost {
         ["HOME", tree.home],
         ["HOSTNAME", machine.hostname],
         ["SHELL", "/bin/bash"],
-        ["LANG", machine.language === "en" ? "en_US.UTF-8" : "zh_CN.UTF-8"],
+        ["LANG", SHELL_LOCALES[machine.language] ?? SHELL_LOCALE_DEFAULT],
         ["TERM", "xterm-256color"],
         ["PATH", "/usr/local/bin:/usr/bin:/bin"],
       ]),

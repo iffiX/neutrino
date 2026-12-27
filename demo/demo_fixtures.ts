@@ -1,4 +1,7 @@
 import { DEMO_ACCOUNT } from "./demo_modules";
+import type { DemoWindow } from "./demo_window";
+import { DEMO_LANGUAGES } from "./demo_words";
+import type { DemoLanguage } from "./demo_words";
 import { TOOL_ICONS } from "../hub/frontend/src/ai_tool_rows";
 import type {
   AboutInfo,
@@ -42,13 +45,60 @@ import type {
  * hub at home, on private addresses and the documentation ranges.
  */
 
-/** Whether the demo was opened in English (?lang=en), read from the top page so every frame agrees. */
-export const IS_ENGLISH_DEMO = ((): boolean => {
+// The cookie the website keeps the reader's language in.
+const LANGUAGE_COOKIE = "neutrino_lang";
+const CHINESE = "zh-CN";
+
+/** The demo's language a code names, or undefined for any other code. */
+function knownLanguage(
+  code: string | null | undefined,
+): DemoLanguage | undefined {
+  return DEMO_LANGUAGES.find((language) => language === code);
+}
+
+/** The browser's first language the demo has, mapped as the website maps it. */
+function browserLanguage(): DemoLanguage {
+  for (const tag of navigator.languages ?? [navigator.language]) {
+    const lower = tag.toLowerCase();
+    if (/^zh-(tw|hk|mo|hant)/.test(lower)) {
+      return "zh-TW";
+    }
+    if (lower.startsWith("zh")) {
+      return CHINESE;
+    }
+    const code = DEMO_LANGUAGES.find(
+      (language) => language.length === 2 && lower.startsWith(language),
+    );
+    if (code !== undefined) {
+      return code;
+    }
+  }
+  return "en";
+}
+
+/** A page's language: its `?lang=`, then the website's cookie, then the browser's. */
+function pageLanguage(page: Window): DemoLanguage {
+  const cookie = new RegExp(`(?:^|; )${LANGUAGE_COOKIE}=([^;]+)`).exec(
+    page.document.cookie,
+  );
+  return (
+    knownLanguage(new URLSearchParams(page.location.search).get("lang")) ??
+    knownLanguage(cookie?.[1] && decodeURIComponent(cookie[1])) ??
+    browserLanguage()
+  );
+}
+
+/**
+ * The language the demo was opened in, read once by the top page and kept
+ * there so every frame agrees.
+ */
+export const DEMO_LANGUAGE = ((): DemoLanguage => {
   try {
-    const top = window.top ?? window;
-    return new URLSearchParams(top.location.search).get("lang") === "en";
+    const top = (window.top ?? window) as DemoWindow;
+    top.neutrinoDemoLanguage ??= pageLanguage(top);
+    return top.neutrinoDemoLanguage;
   } catch {
-    return false;
+    return pageLanguage(window);
   }
 })();
 
@@ -77,9 +127,9 @@ export const IS_RANGES_DEMO =
 /** Whether that sample hub runs EasyTier in console mode. */
 export const IS_RANGES_CONSOLE_DEMO = DEMO_ACCESS_SAMPLE === "ranges_console";
 
-/** A sample name or text in the language the demo was opened in. */
+/** A sample name or text: Chinese in a demo opened in Chinese, English in any other. */
 export function sample(chinese: string, english: string): string {
-  return IS_ENGLISH_DEMO ? english : chinese;
+  return DEMO_LANGUAGE === CHINESE ? chinese : english;
 }
 
 export const DEMO_HUB_VERSION = "0.6.1";

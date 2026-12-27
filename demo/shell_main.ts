@@ -1,4 +1,5 @@
 import { DemoClientCore } from "./demo_client_core";
+import { DEMO_LANGUAGE } from "./demo_fixtures";
 import { DemoHub } from "./demo_hub";
 import type { DemoDisplayChange, DemoEdition } from "./demo_hub";
 import { demoWord } from "./demo_words";
@@ -14,11 +15,15 @@ import "./shell.css";
  * switch between the two editions, and the short messages for the visitor.
  */
 
+const CHINESE = "zh-CN";
 const EDITION_CN = "cn";
 const EDITION_INTL = "intl";
 const PROXY_ROUTE = "#/proxy";
 const OVERVIEW_ROUTE = "#/";
 const CLIENT_SETTINGS_PATH = "/api/settings/set";
+// The cookie the website keeps the reader's language in, for a year.
+const LANGUAGE_COOKIE = "neutrino_lang";
+const LANGUAGE_COOKIE_SECONDS = 365 * 24 * 3600;
 const THEME_DARK = "dark";
 const THEME_LIGHT = "light";
 const NOTICE_MS = 3600;
@@ -209,7 +214,9 @@ function startLanguageMenu(): void {
   )) {
     choice.addEventListener("click", () => {
       close();
-      overwriteDisplay({ language: choice.dataset.language });
+      const language = choice.dataset.language ?? CHINESE;
+      document.cookie = `${LANGUAGE_COOKIE}=${language}; path=/; max-age=${LANGUAGE_COOKIE_SECONDS}; samesite=lax`;
+      overwriteDisplay({ language });
     });
   }
 }
@@ -338,10 +345,10 @@ startNotices();
 startLanguageMenu();
 startThemeSwitch();
 startEditionSwitch();
-// A link from the English docs opens the demo in English on every side, as the international edition.
-if (new URLSearchParams(window.location.search).get("lang") === "en") {
+// Any language but Chinese opens the international edition.
+if (DEMO_LANGUAGE !== CHINESE) {
   hub.setEdition(EDITION_INTL);
-  overwriteDisplay({ language: "en" });
+  overwriteDisplay({ language: DEMO_LANGUAGE });
 }
 drawWords();
 drawTheme();

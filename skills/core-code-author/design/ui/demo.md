@@ -13,11 +13,30 @@ stays in `hub/frontend/src/` and the client's page in
 | Part | Comes from | Changed for the demo |
 | --- | --- | --- |
 | The panel: pages, components, words, styles | `hub/frontend/src/`, imported by `demo/panel_main.tsx` | `panel_edition.ts` replaces `src/edition.ts`. `panel_transport.ts` serves `fetch` under `/api` and every `WebSocket` from the fake hub. The build drops the MesloLGS font and narrows the panel's phone query. It also drops each sentence of the `zh-CN` and `zh-TW` catalogs that holds a word the demo never shows, in either script, and puts its own wording in place of a few. |
-| The client's page | `client/desktop/frontend/`: `index.html`, `app.js`, `style.css`, `vendor/` and its two catalogs, copied in at build time. The phone's words come from `client/android/app/src/main/assets/locales/app/`. | `client_bridge.js` replaces the desktop window's pywebview bridge. `client_phone.js`, `client_join.js`, `client_keyboard.js`, `client_viewer.js` and `client_desktop_scene.js` load after `app.js` and replace its functions: the phone's bar, the Join page, the keyboard and the remote desktop viewer. `client/desktop.html` loads `client_bridge.js` and `app.js` alone, as the desktop window draws the page. |
+| The client's page | `client/desktop/frontend/`: `index.html`, `app.js`, `style.css`, `vendor/` and its eight catalogs, copied in at build time. The phone's words come from `client/android/app/src/main/assets/locales/app/`. | `client_bridge.js` replaces the desktop window's pywebview bridge. `client_phone.js`, `client_join.js`, `client_keyboard.js`, `client_viewer.js` and `client_desktop_scene.js` load after `app.js` and replace its functions: the phone's bar, the Join page, the keyboard and the remote desktop viewer. `client/desktop.html` loads `client_bridge.js` and `app.js` alone, as the desktop window draws the page. |
 | The icons | `images/icons/`, through the panel's two aliases | none |
 | The sample data | `demo_hub.ts`, the fake hub's state, routes and sockets; `demo_fixtures.ts`, `demo_network.ts`, `demo_proxy.ts`, `demo_traffic.ts`, `demo_modules.ts` and `demo_ollama.ts`; `demo_client_core.ts`, the client's state document and routes; `demo_shell*.ts`, a shell over a small file tree | Typed by the panel's `hub/frontend/src/api_types.ts`. |
-| The page around the frames | `index.html`, `shell_main.ts`, `shell.css`, `demo_words.ts` | The edition switch, and the language and the palette of both frames. `?lang=en` opens the demo in English as the international edition. |
-| The desktop window's page | `desktop.html`, `desktop_main.ts`, `desktop.css` | One frame as large as the browser, on `client/desktop.html`, and the hub's notices. The hub lets this client open the panel. `?lang=en` opens it in English as the international edition. |
+| The page around the frames | `index.html`, `shell_main.ts`, `shell.css`, `demo_words.ts` | The edition switch, and the language and the palette of both frames. The language menu lists the eight languages, each named in itself, and writes the website's `neutrino_lang` cookie. |
+| The desktop window's page | `desktop.html`, `desktop_main.ts`, `desktop.css` | One frame as large as the browser, on `client/desktop.html`, and the hub's notices. The hub lets this client open the panel. |
+
+## The language
+
+The demo opens in one language, read once by the top page in the order the
+website reads it, and every frame takes it from there.
+
+| Source, first found wins | Read as |
+| --- | --- |
+| `?lang=<code>` on the demo's address | One of `zh-CN`, `zh-TW`, `en`, `ja`, `ko`, `tr`, `ru`, `de`. Any other value is ignored. |
+| The cookie `neutrino_lang` | The same codes. The website's language menu and the demo's write it: `path=/`, one year, `SameSite=Lax`. |
+| The browser's languages, in order | `zh-tw`, `zh-hk`, `zh-mo` and `zh-hant` as `zh-TW`, any other `zh` as `zh-CN`, and a two-letter code of the list as itself. |
+| Nothing found | `en` |
+
+| Part | In the language |
+| --- | --- |
+| The panel and the client page | Their own catalogs, all eight. |
+| The demo's own words, `demo_words.ts` and `client_words.json` | All eight, in the panel's and the client's terms. The home link opens the site's folder of the language. |
+| The sample data: `sample(chinese, english)` and the module titles | Chinese in `zh-CN`, English in any other. |
+| The edition | The mainland edition in `zh-CN`, the international edition in any other. The edition switch changes it. |
 
 ## The build
 
@@ -40,9 +59,10 @@ cd demo && npm run preview  # demo/dist at 127.0.0.1:4780
 
 | Check | Catches | Runs |
 | --- | --- | --- |
-| `tsc -p .`, the first step of `npm run build` | Sample data out of step with the panel's API types: a field the panel adds, renames or drops. The panel's own `tsc -b` passes such a change. | The `demo` job of `ci.yml`, on every push and pull request. `docs.yml`, through `build_docs.py`. |
+| `tsc -p .`, the first step of `npm run build` | Sample data out of step with the panel's API types: a field the panel adds, renames or drops. The panel's own `tsc -b` passes such a change. A word of `demo_words.ts` missing a language. |
+| `vite build`, the second step of `npm run build` | A language of `client_words.json` missing a key the English words hold, or holding one they lack. | The `demo` job of `ci.yml`, on every push and pull request. `docs.yml`, through `build_docs.py`. |
 | `hub/tests/packaging/test_demo_packages.py`, the version check | A package of the panel's that the demo needs, missing from `demo/package.json` or named at another version; a package the panel's `package.json` lacks; an entry of `demo/package-lock.json` at a version the panel's lock does not hold. | The hub's suite, in both trees. |
-| `packaging/ci/check_demo.py <folder>`, which opens the built demo in headless Chromium through Playwright, in Chinese as the mainland edition and with `?lang=en` | In each run: a panel page of nine, a tab of the phone's bar or the Proxy page that fails to draw, a Proxy page in the mainland edition, an uncaught exception in either frame, a console error, a file the server lacks. A `client_*.js` that replaces a function of a changed `app.js` wrongly fails here. | The `demo` job of `ci.yml`, on `demo/dist`, with no `hub/frontend/node_modules`. `docs.yml`, on the site's `demo/` before the deploy. |
+| `packaging/ci/check_demo.py <folder>`, which opens the built demo in headless Chromium through Playwright three times: in a Chinese browser as the mainland edition, with `?lang=en`, and with `?lang=ja` | In the first two runs: a panel page of nine, a tab of the phone's bar or the Proxy page that fails to draw, a Proxy page in the mainland edition, an uncaught exception in either frame, a console error, a file the server lacks. A `client_*.js` that replaces a function of a changed `app.js` wrongly fails here. In the Japanese run, which opens no page: a frame in another language, and a word of the page's own or a label of the phone's bar shown as its key or as the Chinese or the English run showed it. | The `demo` job of `ci.yml`, on `demo/dist`, with no `hub/frontend/node_modules`. `docs.yml`, on the site's `demo/` before the deploy. |
 
 `docs.yml` runs for a pull request that changes `demo/`,
 `hub/frontend/src/`, `client/desktop/frontend/`, the site or its scripts.

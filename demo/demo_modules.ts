@@ -963,7 +963,7 @@ export function demoModule(name: string): DemoModuleSpec | null {
   return DEMO_MODULES.find((spec) => spec.name === name) ?? null;
 }
 
-/** A module's published title in a language. */
+/** A module's published title in a language: Chinese in Chinese, English in any other. */
 export function moduleWebTitle(web: DemoModuleWeb, language: string): string {
-  return language === "en" ? (web.englishTitle ?? web.title) : web.title;
+  return language === "zh-CN" ? web.title : (web.englishTitle ?? web.title);
 }

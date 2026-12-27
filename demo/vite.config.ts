@@ -43,7 +43,7 @@ const DEMO_CLIENT_FILES = [
   "client_viewer.css",
   "client_viewer.js",
 ];
-const CLIENT_LANGUAGES = ["en", "zh-CN"];
+const CLIENT_LANGUAGES = ["en", "zh-CN", "zh-TW", "ja", "ko", "tr", "ru", "de"];
 const CLIENT_WORDS_ELEMENT = '<script id="words" type="application/json">{}';
 const CLIENT_ICONS_ELEMENT =
   '<script id="tool_icons" type="application/json">{}';
@@ -176,19 +176,44 @@ function clientIcons(): Record<string, string> {
 }
 
 /**
- * The client page with the words of both catalogs and the module icons: on
+ * The demo's own client words, each key in every language of the client's.
+ *
+ * Raises:
+ *   Error: When a language lacks a word or holds a key the others lack.
+ */
+function clientDemoWords(): Record<string, Record<string, string>> {
+  const words = readJson(`${DEMO_DIR}client_words.json`) as Record<
+    string,
+    Record<string, string>
+  >;
+  const keysOf = (language: string): string =>
+    Object.keys(words[language] ?? {})
+      .sort()
+      .join(",");
+  for (const language of CLIENT_LANGUAGES) {
+    if (keysOf(language) !== keysOf("en")) {
+      throw new Error(
+        `client_words.json: ${language} does not hold exactly the keys of en`,
+      );
+    }
+  }
+  return words;
+}
+
+/**
+ * The client page with the words of every catalog and the module icons: on
  * a phone, with the bridge and the phone's scripts and styles; in the
  * desktop window, with the bridge alone.
  */
 function clientPage(isPhone: boolean): string {
-  const demoWords = readJson(`${DEMO_DIR}client_words.json`);
+  const demoWords = clientDemoWords();
   const catalogs = Object.fromEntries(
     CLIENT_LANGUAGES.map((language) => [
       language,
       {
         ...readJson(`${CLIENT_DIR}locales/${language}.json`),
         ...flattened(readJson(`${PHONE_WORDS_DIR}${language}.json`)),
-        ...(demoWords[language] as Record<string, string>),
+        ...demoWords[language],
       },
     ]),
   );
