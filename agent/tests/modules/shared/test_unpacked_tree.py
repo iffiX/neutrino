@@ -21,6 +21,7 @@ import sys
 import tarfile
 import threading
 import time
+import warnings
 import zipfile
 
 import pytest
@@ -116,6 +117,43 @@ def test_a_zip_link_reaching_outside_is_refused(tmp_path):
     with pytest.raises(ValueError):
         extract_archive(str(tmp_path / "bad.zip"), "zip", str(tmp_path / "x"))
     assert not os.path.lexists(tmp_path / "x" / "a" / "out")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX links")
+def test_a_chain_of_zip_links_reaching_outside_is_refused(tmp_path):
+    """Each link alone stays inside by its name; through the one before it
+    the second reaches above the unpack, and the third would land there."""
+    root = tmp_path / "deep" / "er" / "x"
+    with zipfile.ZipFile(tmp_path / "chain.zip", "w") as archive:
+        _zip_link(archive, "a/b/c/l1", "../../..")
+        _zip_link(archive, "a/b/c/l1/a/b/c/l2", "../../../../../..")
+        _zip_link(archive, "a/b/c/l1/a/b/c/l2/planted", "anything")
+
+    with pytest.raises(ValueError):
+        extract_archive(str(tmp_path / "chain.zip"), "zip", str(root))
+    assert not os.path.lexists(tmp_path / "deep" / "planted")
+    assert not os.path.lexists(tmp_path / "planted")
+    assert [str(path) for path in tmp_path.rglob("planted")] == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX links")
+def test_a_zip_mode_never_follows_a_link(tmp_path):
+    """A link and a file of the same name: the file's mode is not given to
+    what the link names."""
+    with zipfile.ZipFile(tmp_path / "twice.zip", "w") as archive:
+        target = zipfile.ZipInfo("a/g")
+        target.external_attr = (stat.S_IFREG | 0o644) << 16
+        archive.writestr(target, "g")
+        _zip_link(archive, "a/f", "g")
+        same = zipfile.ZipInfo("a/f")
+        same.external_attr = (stat.S_IFREG | 0o777) << 16
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            archive.writestr(same, "x")
+
+    extract_archive(str(tmp_path / "twice.zip"), "zip", str(tmp_path / "x"))
+
+    assert stat.S_IMODE((tmp_path / "x" / "a" / "g").stat().st_mode) == 0o644
 
 
 def test_a_zip_s_member_folder_places_its_own_files_alone(tmp_path):

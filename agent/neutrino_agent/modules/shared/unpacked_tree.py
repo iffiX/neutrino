@@ -126,6 +126,10 @@ def extract_archive(path: str, kind: str, directory: str, *, member: str = "") -
             for name, target in links.items():
                 path = os.path.join(directory, name.rstrip("/"))
                 os.makedirs(os.path.dirname(path), exist_ok=True)
+                _check_real_path(os.path.dirname(path), directory, name)
+                _check_real_path(
+                    os.path.join(os.path.dirname(path), target), directory, name
+                )
                 os.symlink(target, path)
             _keep_zip_modes(archive, directory)
     else:
@@ -473,12 +477,16 @@ def _keep_zip_modes(archive: zipfile.ZipFile, directory: str) -> None:
     """Give each unpacked member the permission bits its zip entry names.
 
     An entry with no Unix mode keeps the mode the unpack gave it, and a
-    link keeps its own. Setuid, setgid and sticky bits are dropped.
+    link keeps its own; no mode reaches what a link names. Setuid, setgid
+    and sticky bits are dropped.
     """
     for info in archive.infolist():
         mode = (info.external_attr >> 16) & 0o777
-        if mode and not _is_zip_link(info):
-            os.chmod(os.path.join(directory, info.filename), mode)
+        path = os.path.join(directory, info.filename)
+        if not mode or _is_zip_link(info) or os.path.islink(path.rstrip("/")):
+            continue
+        _check_real_path(path, directory, info.filename)
+        os.chmod(path, mode)
 
 
 def _is_zip_link(info: zipfile.ZipInfo) -> bool:
@@ -507,6 +515,18 @@ def _check_member(name: str, directory: str) -> None:
     """Refuse an archive member that would land outside the directory."""
     root = os.path.realpath(directory)
     target = os.path.realpath(os.path.join(directory, name))
+    if target != root and not target.startswith(root + os.sep):
+        raise ValueError(f"the archive names a path outside it: {name}")
+
+
+def _check_real_path(path: str, directory: str, name: str) -> None:
+    """Refuse a path whose real place, its links followed, is outside the directory.
+
+    Raises:
+        ValueError: When it is.
+    """
+    root = os.path.realpath(directory)
+    target = os.path.realpath(path)
     if target != root and not target.startswith(root + os.sep):
         raise ValueError(f"the archive names a path outside it: {name}")
 
