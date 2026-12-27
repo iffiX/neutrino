@@ -355,7 +355,9 @@ def component_views(
 
     Returns:
         One view per component the entry installs, in the manifest's
-        order; empty for a module of one component or no entry.
+        order; empty for a module whose manifest names no ``components``
+        or for no entry, and one view for a module that names one
+        component, whose checkbox the panel hides.
     """
     components = module_components(manifest)
     supported = supported_components(manifest, entry, platform)

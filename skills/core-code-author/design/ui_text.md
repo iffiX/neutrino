@@ -214,14 +214,14 @@ Chinese: SiYuan is 思源笔记.
 ## Software the owner installs
 
 Gitea, Ollama, ComfyUI, VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, OpenIDEA, SiYuan, Hermes WebUI,
-Ayakaleaf, AstrBot, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code and Qoder CLI are programs the machine's owner installs on their own machine through a module. The text
+Ayakaleaf, AstrBot, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Grok Build Desktop and ZCode are programs the machine's owner installs on their own machine through a module. The text
 rules follow from that:
 
 | Rule | Example |
 | --- | --- |
 | A module page names the publisher's terms only where the publisher asks for acceptance; VS Code is the one such module ([ui_behavior.md](ui_behavior.md), "Terms before a module opens"). No other module page carries a licence line or a line saying that the owner installs the software. | |
 | No surface says the hub downloads, provides, bundles or distributes third-party software, in either language (代为下载, 提供, 自带). A sentence about the mechanism, in a standard page or a code comment, makes the module's installer its subject. The source chip's 自带 marks the modules the agent carries alone, and never one of these programs ("The machine page's words"). | `The module's installer fetches the archive.`, never `The hub downloads VS Code.` |
-| The **About** card on the Settings page credits only the components the hub's own package carries on that system and in that edition, such as xray, CLIProxyAPI, NetBird, EasyTier, frp and tun2socks, and Brotli, whose dictionary the hub's Brotli decoder carries. Gitea, Ollama, ComfyUI, VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, OpenIDEA, SiYuan, Hermes WebUI, Ayakaleaf, AstrBot, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code and Qoder CLI are never on it. | |
+| The **About** card on the Settings page credits only the components the hub's own package carries on that system and in that edition, such as xray, CLIProxyAPI, NetBird, EasyTier, frp and tun2socks, and Brotli, whose dictionary the hub's Brotli decoder carries. Gitea, Ollama, ComfyUI, VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, OpenIDEA, SiYuan, Hermes WebUI, Ayakaleaf, AstrBot, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Grok Build Desktop and ZCode are never on it. | |
 
 The VS Code notice and its button:
 

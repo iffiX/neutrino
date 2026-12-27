@@ -1438,7 +1438,8 @@ export interface DeviceModuleView {
    * that order, each the module gives; empty shows no chip. */
   capabilities: string[];
   /** The module's components on the machine's platform; empty for a module
-   * of one component. */
+   * whose manifest names none, and one for a module that names one, whose
+   * checkbox the page hides. */
   components: ModuleComponentView[];
   /** Whether the module is no longer supported: the obsolete marks. */
   is_obsolete: boolean;
