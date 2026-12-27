@@ -53,9 +53,11 @@ The agent runs the installer as every `inno` installer runs
 ([../module_install.md](../module_install.md), "Artifacts"), with
 `/MERGETASKS=!runcode`, so the app does not start under SYSTEM once
 installed. The install's uninstall key is `<app id>_is1`, the app id
-`{D7D7D7D7-7D7D-7D7D-7D7D-7D7D7D7D7D7D}` on amd64 and
-`{D8D8D8D8-8D8D-8D8D-8D8D-8D8D8D8D8D8D}` on arm64, as the app's
-`product.json` names them.
+`{D7D7D7D7-7D7D-7D7D-7D7D-7D7D7D7D7D7D}}` on amd64 and
+`{D8D8D8D8-8D8D-8D8D-8D8D-8D8D8D8D8D8D}}` on arm64: the app's
+`product.json` names `{{…}}`, and Inno Setup reads the doubled opening
+brace as one and keeps the closing two, so the key a Windows machine holds
+is `{D7D7D7D7-7D7D-7D7D-7D7D-7D7D7D7D7D7D}}_is1`.
 
 | Rule | Reason |
 | --- | --- |

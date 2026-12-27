@@ -7,11 +7,12 @@ GROK_BUILD_DESKTOP_NAME = "grok_build_desktop"
 GROK_BUILD_DESKTOP_APPIMAGE = "GrokBuild.AppImage"
 # The app's id each Windows installer for the whole machine records its
 # install under, by architecture: the ``win32x64AppId`` and
-# ``win32arm64AppId`` of the app's ``product.json``, without Inno Setup's
-# doubled brace.
+# ``win32arm64AppId`` of the app's ``product.json``, ``{{…}}``, as Inno
+# Setup writes it, the doubled opening brace made one and the doubled
+# closing brace kept.
 GROK_BUILD_DESKTOP_APP_IDS = {
-    "amd64": "{D7D7D7D7-7D7D-7D7D-7D7D-7D7D7D7D7D7D}",
-    "arm64": "{D8D8D8D8-8D8D-8D8D-8D8D-8D8D8D8D8D8D}",
+    "amd64": "{D7D7D7D7-7D7D-7D7D-7D7D-7D7D7D7D7D7D}}",
+    "arm64": "{D8D8D8D8-8D8D-8D8D-8D8D-8D8D8D8D8D8D}}",
 }
 # The installer's own arguments: no start of the app once it is installed.
 GROK_BUILD_DESKTOP_INNO_ARGUMENTS = ("/MERGETASKS=!runcode",)

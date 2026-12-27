@@ -30,6 +30,11 @@ from neutrino_agent.platforms.base import AgentPlatform
 
 APP_ID = GROK_BUILD_DESKTOP_APP_IDS["amd64"]
 UNINSTALLER = "C:\\Program Files\\cursor\\unins000.exe"
+# The uninstall key a Windows machine holds once the amd64 installer ran.
+REAL_KEY = (
+    "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\"
+    "{D7D7D7D7-7D7D-7D7D-7D7D-7D7D7D7D7D7D}}_is1"
+)
 INNO = {
     "name": "app",
     "kind": "inno",
@@ -162,3 +167,15 @@ def test_with_nothing_installed_the_details_name_no_mark(tmp_path, inno):
     runner = GrokBuildDesktopModuleRunner(platform=StatePlatform(tmp_path))
 
     assert runner.details({}) == {}
+
+
+def test_the_app_id_names_the_uninstall_key_the_installer_writes():
+    """Inno Setup makes ``{{`` one brace and keeps ``}}``."""
+    read = {(REAL_KEY, "UninstallString"): f'"{UNINSTALLER}"'}
+
+    found = installers.inno_uninstaller(
+        APP_ID, read_value=lambda key, name: read.get((key, name), "")
+    )
+
+    assert installers.INNO_UNINSTALL_KEY.format(app_id=APP_ID) == REAL_KEY
+    assert found == UNINSTALLER
