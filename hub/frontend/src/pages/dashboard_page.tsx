@@ -29,6 +29,7 @@ import { t, useLanguage } from "../i18n";
 import { DIRECT_EXIT_TAG } from "../proxy_status";
 import { toHistorySeries, toTrafficSeries } from "../traffic_series";
 import { useApiResource } from "../use_api_resource";
+import { usePolledResource } from "../use_polled_resource";
 import { useDnsLogSocket } from "../use_dns_log_socket";
 import { useLiveStats } from "../use_live_stats";
 import { HUB_EVENT_AI_USAGE, HUB_EVENT_CONFIG } from "../use_hub_events";
@@ -89,7 +90,7 @@ export function DashboardPage() {
   const [historyRange, setHistoryRange] =
     useState<TrafficHistoryRange>("month");
   const summary = useApiResource<DashboardSummary>("/hub/dashboard/summary");
-  const history = useApiResource<TrafficHistoryResponse>(
+  const history = usePolledResource<TrafficHistoryResponse>(
     apiPath("/hub/dashboard/history", { range: historyRange }),
   );
   const dnsLog = useDnsLogSocket();
