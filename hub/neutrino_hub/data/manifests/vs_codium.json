@@ -65,7 +65,7 @@
           ],
           "verify": {
             "web": "/var/lib/neutrino/agent/vs_codium/web/bin/codium-server --version",
-            "desktop": "/var/lib/neutrino/agent/vs_codium/desktop/bin/codium --version"
+            "desktop": "test -f /var/lib/neutrino/agent/vs_codium/desktop/resources/app/package.json"
           },
           "uninstall": {"post_uninstall": [], "is_data_kept": true}
         }
@@ -100,7 +100,7 @@
           ],
           "verify": {
             "web": "/var/lib/neutrino/agent/vs_codium/web/bin/codium-server --version",
-            "desktop": "/var/lib/neutrino/agent/vs_codium/desktop/bin/codium --version"
+            "desktop": "test -f /var/lib/neutrino/agent/vs_codium/desktop/resources/app/package.json"
           },
           "uninstall": {"post_uninstall": [], "is_data_kept": true}
         }
@@ -135,7 +135,7 @@
           ],
           "verify": {
             "web": "\"%ProgramData%\\Neutrino\\agent\\state\\vs_codium\\web\\bin\\codium-server.cmd\" --version",
-            "desktop": "\"C:\\Program Files\\VSCodium\\bin\\codium.cmd\" --version"
+            "desktop": "if exist \"%ProgramFiles%\\VSCodium\\VSCodium.exe\" (exit 0) else (exit 1)"
           },
           "uninstall": {"post_uninstall": [], "is_data_kept": true}
         }
@@ -170,7 +170,7 @@
           ],
           "verify": {
             "web": "\"/Library/Application Support/Neutrino/agent/state/vs_codium/web/bin/codium-server\" --version",
-            "desktop": "\"/Library/Application Support/Neutrino/agent/state/vs_codium/desktop/VSCodium.app/Contents/Resources/app/bin/codium\" --version"
+            "desktop": "test -f \"/Library/Application Support/Neutrino/agent/state/vs_codium/desktop/VSCodium.app/Contents/Info.plist\""
           },
           "uninstall": {"post_uninstall": [], "is_data_kept": true}
         }
@@ -205,7 +205,7 @@
           ],
           "verify": {
             "web": "\"/Library/Application Support/Neutrino/agent/state/vs_codium/web/bin/codium-server\" --version",
-            "desktop": "\"/Library/Application Support/Neutrino/agent/state/vs_codium/desktop/VSCodium.app/Contents/Resources/app/bin/codium\" --version"
+            "desktop": "test -f \"/Library/Application Support/Neutrino/agent/state/vs_codium/desktop/VSCodium.app/Contents/Info.plist\""
           },
           "uninstall": {"post_uninstall": [], "is_data_kept": true}
         }

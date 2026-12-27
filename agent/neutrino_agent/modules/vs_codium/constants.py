@@ -23,7 +23,7 @@ VS_CODIUM_DESKTOP_PACKAGE_PARTS = {
     "darwin": ("VSCodium.app", "Contents", "Resources", "app", "package.json"),
 }
 # The Windows desktop program the msi installs, under ``%ProgramFiles%``.
-VS_CODIUM_MSI_PROGRAM_PARTS = ("VSCodium", "bin", "codium.cmd")
+VS_CODIUM_MSI_PROGRAM_PARTS = ("VSCodium", "VSCodium.exe")
 
 # The token files' directory in the module's and each file's suffix, and
 # each account's run directory, which holds its socket on Linux and macOS.

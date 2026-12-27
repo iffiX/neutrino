@@ -38,11 +38,15 @@ and `/Applications/VSCodium.app` on macOS. On Windows the msi makes its own
 Start menu shortcut, so the manifest names no Windows program, and the
 msi's uninstall removes it. On Linux the agent makes the program's
 `chrome-sandbox` setuid root after the unpack, as VS Code's
-([module_template.md](../module_template.md), "Shortcuts").
+([module_template.md](../module_template.md), "Shortcuts"). The `verify` of
+`desktop` runs nothing of the program, as VS Code's
+([vscode.md](vscode.md)): it tests `desktop/resources/app/package.json` on
+Linux, `%ProgramFiles%\VSCodium\VSCodium.exe` on Windows and the bundle's
+`Contents/Info.plist` on macOS.
 
 | Rule | Reason |
 | --- | --- |
-| On Windows the module writes the file `package_mark` in its directory before it runs the msi, and drops it when no `C:\Program Files\VSCodium\bin\codium.cmd` stands afterwards. Where that program stands and no mark does, the module runs no msi, and neither a version change, the desktop component taken off, nor an uninstall removes it. | A VSCodium the person installed from the same msi is the person's ([../../agent.md](../../agent.md), "Parallel, never take over"), as Grok Build Desktop's install is ([grok_build_desktop.md](grok_build_desktop.md)). |
+| On Windows the module writes the file `package_mark` in its directory before it runs the msi, and drops it when no `%ProgramFiles%\VSCodium\VSCodium.exe` stands afterwards. Where that program stands and no mark does, the module runs no msi, and neither a version change, the desktop component taken off, nor an uninstall removes it. | A VSCodium the person installed from the same msi is the person's ([../../agent.md](../../agent.md), "Parallel, never take over"), as Grok Build Desktop's install is ([grok_build_desktop.md](grok_build_desktop.md)). |
 | While the program stands and the desktop component is chosen, `details` carries `has_package_mark`, false for the person's copy. The hub then lists that machine's one version, locked, refuses `version/set` with `version_locked`, and leaves it out of the automatic update, as for a person's Podman ([containers.md](containers.md)). | The module installs no version over a person's copy, so a version offered there would change nothing. |
 
 **The web server listens where only its account reaches it.** The service

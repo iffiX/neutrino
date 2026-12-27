@@ -46,8 +46,10 @@ with `code.png` as its icon; `VS Code.lnk` in the Start menu of every
 account on Windows, running `desktop\Code.exe`; and
 `/Applications/VS Code.app` on macOS, a link to the bundle. On Linux the
 agent makes `desktop/chrome-sandbox` setuid root after the unpack
-([module_template.md](../module_template.md), "Shortcuts"). Its `verify` runs the program's own `bin/code --version`,
-`bin\code.cmd` on Windows. Each account's settings and extensions are its
+([module_template.md](../module_template.md), "Shortcuts"). Its `verify` runs nothing of the program: it tests
+`desktop/resources/app/package.json` on Linux, `desktop\Code.exe` on
+Windows and the bundle's `Contents/Info.plist` on macOS, since Electron run
+as root refuses to start and as SYSTEM takes minutes to answer. Each account's settings and extensions are its
 own, under its home.
 
 Its journal on Windows reads the end of `<account>.log` beside the CLI,

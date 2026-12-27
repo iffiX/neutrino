@@ -984,27 +984,55 @@ def test_vscode_pins_microsofts_cli_and_desktop_per_platform_at_one_build():
         (
             "linux-amd64",
             "/var/lib/neutrino/agent/vscode/cli/code --version",
-            "/var/lib/neutrino/agent/vscode/desktop/bin/code --version",
+            "test -f /var/lib/neutrino/agent/vscode/desktop/resources/app/package.json",
         ),
         (
             "windows-amd64",
             '"%ProgramData%\\Neutrino\\agent\\state\\vscode\\cli\\code.exe" --version',
-            '"%ProgramData%\\Neutrino\\agent\\state\\vscode\\desktop\\bin\\code.cmd"'
-            " --version",
+            'if exist "%ProgramData%\\Neutrino\\agent\\state\\vscode\\desktop\\Code.exe"'
+            " (exit 0) else (exit 1)",
         ),
         (
             "darwin-arm64",
             '"/Library/Application Support/Neutrino/agent/state/vscode/cli/code"'
             " --version",
-            '"/Library/Application Support/Neutrino/agent/state/vscode/desktop/'
-            'Visual Studio Code.app/Contents/Resources/app/bin/code" --version',
+            'test -f "/Library/Application Support/Neutrino/agent/state/vscode/desktop/'
+            'Visual Studio Code.app/Contents/Info.plist"',
         ),
     ],
 )
 def test_vscode_verifies_each_component_where_the_agent_unpacks_it(key, web, desktop):
+    """The desktop program is a file test: Electron run as root or SYSTEM
+    refuses, or takes minutes."""
     verify = entry_params(load_module_manifests()["vscode"]["platforms"][key])["verify"]
 
     assert verify == {"web": web, "desktop": desktop}
+
+
+@pytest.mark.parametrize(
+    "key, desktop",
+    [
+        (
+            "linux-amd64",
+            "test -f /var/lib/neutrino/agent/vs_codium/desktop/resources/app/package.json",
+        ),
+        (
+            "windows-amd64",
+            'if exist "%ProgramFiles%\\VSCodium\\VSCodium.exe" (exit 0) else (exit 1)',
+        ),
+        (
+            "darwin-arm64",
+            'test -f "/Library/Application Support/Neutrino/agent/state/vs_codium/'
+            'desktop/VSCodium.app/Contents/Info.plist"',
+        ),
+    ],
+)
+def test_vscodium_verifies_its_desktop_program_by_a_file_alone(key, desktop):
+    verify = entry_params(load_module_manifests()["vs_codium"]["platforms"][key])[
+        "verify"
+    ]
+
+    assert verify["desktop"] == desktop
 
 
 def test_vscode_names_its_desktop_shortcut_on_each_system():
@@ -1111,7 +1139,8 @@ def test_vs_codium_pins_its_web_server_and_desktop_program_per_platform():
             "sources": VS_CODIUM_SOURCES,
         }
         assert set(params["verify"]) == {"web", "desktop"}
-        assert all("--version" in command for command in params["verify"].values())
+        assert "--version" in params["verify"]["web"]
+        assert "--version" not in params["verify"]["desktop"]
 
 
 def test_code_server_is_the_one_module_no_longer_supported():
