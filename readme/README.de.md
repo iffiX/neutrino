@@ -279,6 +279,13 @@ Neutrino Hub bringt diese Software mit:
 - [hostapd](https://w1.fi/hostapd/): der WLAN-Zugangspunkt
 - [v2fly geodata](https://github.com/v2fly/domain-list-community): die Domain- und IP-Listen für geteiltes Routing
 
+## Sicherheitsdesign
+
+- **Ein Eingang**: Geräte und Apps erreichen den Hub nur über einen Port, und eine Verbindung ohne Beitrittslink bekommt überhaupt keine Antwort. Jeder Beitrittslink läuft ab.
+- **Gerätezugangsdaten**: Jedes Gerät meldet sich mit seinem eigenen Schlüssel und Token an, und der Hub speichert nur deren Hashes.
+- **Getrennte Rechte**: Bevor der Agent die Dateien eines Kontos anfasst oder ein Programm dafür ausführt, wechselt er zuerst zu diesem Konto; der privilegierte Teil des Clients nimmt nur lokale Programme an, deren Identität er geprüft hat. Das gilt auf allen drei Systemen. Unter Linux läuft außerdem jede Komponente des Hubs unter einem eigenen Systemkonto.
+- **Prüfung vor jeder Version**: Vor jeder Version wird eine Liste von Angreifern Punkt für Punkt geprüft, vom Internet über das lokale Netz, die lokale Rechteausweitung und den Browser bis zur Lieferkette. Automatische Scans und Fuzzing werden gerade in den Veröffentlichungsablauf eingebaut.
+
 ## Probleme melden und Wünsche
 
 Neutrino Hub soll den Zugriff auf die eigenen Maschinen einfach machen und diesen Zugriff sicher halten. Eine Person allein findet nicht jedes Problem, also scannen Sie dieses Repository mit jedem AI-Werkzeug, so gründlich Sie wollen.

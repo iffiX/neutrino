@@ -279,6 +279,13 @@ Neutrino Hub şu yazılımlarla birlikte gelir:
 - [hostapd](https://w1.fi/hostapd/): kablosuz erişim noktası
 - [v2fly geodata](https://github.com/v2fly/domain-list-community): trafik ayırma için alan adı ve IP listeleri
 
+## Güvenlik tasarımı
+
+- **Tek giriş**: cihazlar ve uygulamalar hub'a yalnızca tek bir porttan ulaşır; katılma bağlantısı olmayan bir bağlantı hiçbir yanıt almaz. Her katılma bağlantısının bir süresi vardır.
+- **Cihaz kimlik bilgileri**: her cihaz kendi anahtarı ve belirteciyle bağlanır, hub yalnızca bunların özetlerini saklar.
+- **Ayrılmış yetkiler**: ajan bir hesabın dosyalarına dokunmadan ya da onun yerine bir program çalıştırmadan önce o hesaba geçer; istemcinin yetkili bölümü yalnızca kimliğini doğruladığı yerel programları kabul eder. Bu üç sistemde de böyledir. Linux'ta hub'ın her bileşeni ayrıca kendi sistem hesabıyla çalışır.
+- **Sürüm denetimi**: her sürümden önce bir saldırgan listesi madde madde gözden geçirilir; internet, yerel ağ, yerelde yetki yükseltme, tarayıcı ve tedarik zinciri kapsanır. Otomatik tarama ve fuzzing sürüm sürecine ekleniyor.
+
 ## Sorun bildirme ve istekler
 
 Neutrino Hub, herkesin kendi makinelerine kolayca ulaşmasını ve bu erişimin güvenli olmasını amaçlar. Tek bir kişi her sorunu bulamaz; bu depoyu istediğiniz AI aracıyla dilediğiniz kadar tarayın.

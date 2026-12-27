@@ -279,6 +279,13 @@ Neutrino Hub ships with:
 - [hostapd](https://w1.fi/hostapd/): the wireless access point
 - [v2fly geodata](https://github.com/v2fly/domain-list-community): the domain and IP lists for split routing
 
+## Security design
+
+- **One way in**: devices and apps reach the hub through one port only, and a connection without a join link gets no answer at all. Every join link expires.
+- **Device credentials**: each device joins with its own key and token, and the hub keeps only their hashes.
+- **Separated privileges**: before the agent touches an account's files or runs a program for it, it switches to that account first; the client's privileged part accepts only local programs whose identity it has checked. This holds on all three systems. On Linux, each of the hub's components also runs under its own system account.
+- **Release review**: before every release, a list of attackers is reviewed item by item, covering the internet, the local network, local privilege escalation, the browser and the supply chain. Automatic scanning and fuzzing are being added to the release process.
+
 ## Reporting problems and wishes
 
 Neutrino Hub aims to make reaching your own machines easy and to keep that access safe. One person cannot find every problem, so scan this repository as hard as you like with any AI tool.
