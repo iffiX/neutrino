@@ -95,7 +95,7 @@ The page's cookie is a session of the page's run, not the token, and a
 restart of the service ends it. The page's WebSocket checks `Origin` against
 `Host`, which the forwarder passes on unchanged.
 
-In R294, with the agent's own hooks and forwarder in front of 0.1.63 in a
+With the agent's own hooks and forwarder in front of 0.1.63 in a
 container, headless Chromium read 401 with no token, the page after a token,
 its cookie `HttpOnly` with no `tkn` left in the address, and 401 for the
 same token again. With no project the page opens on OpenIDEA's welcome
@@ -109,7 +109,7 @@ OpenIDEA runs coding agents it finds on its `PATH`, Claude Code as `claude`
 and Codex as `codex app-server` among them, and talks to them over the
 Agent Client Protocol. The launcher folders on the service's `PATH` make
 the copies of the command line program modules the ones OpenIDEA runs,
-whether or not a person installed a copy of their own. In R294 a stand-in
+whether or not a person installed a copy of their own. A stand-in
 `codex` in Codex's launcher folder was the one agent the **New Task** list
 offered.
 
