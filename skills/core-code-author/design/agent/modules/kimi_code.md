@@ -85,7 +85,7 @@ Windows the account's own `PATH`. Kimi Code's output is discarded, and its
 own log is `~/.kimi-code/logs/kimi-code.log`, which the `journal` verb reads
 as the account. The first start of a version unpacks 34 MB, the page's files
 and a native helper, into the account's `~/.cache/kimi-code`, and took 11
-seconds on Linux amd64 in R233.
+seconds on Linux amd64 in the lab.
 
 | Rule | Reason |
 | --- | --- |

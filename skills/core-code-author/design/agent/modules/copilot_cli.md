@@ -53,7 +53,7 @@ every account reads it.
 
 | Rule | Reason |
 | --- | --- |
-| The variable names a folder of the module's copy, and `verify` makes the unpack. | Without it each account would unpack 357 MB into its own home at its first start. In R233 an account that cannot write the module's folder ran from root's unpack, and the program's one complaint was an `INFO` line that it could not make its lock file. |
+| The variable names a folder of the module's copy, and `verify` makes the unpack. | Without it each account would unpack 357 MB into its own home at its first start. In the lab an account that cannot write the module's folder ran from root's unpack, and the program's one complaint was an `INFO` line that it could not make its lock file. |
 | The unpack sits inside `package/`, which a version switch replaces whole. | A new version unpacks under its own `<version>`, and the old one goes with the old copy ([../module_install.md](../module_install.md), "Module versions"). |
 
 **The version moves in the hub.** The tested version, 1.0.123, was the

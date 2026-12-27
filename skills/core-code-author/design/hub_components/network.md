@@ -432,7 +432,7 @@ rules:
 
 | Rule | Reason |
 | --- | --- |
-| The switch is off on a new hub, and takes all or none. | iffi 2026-12-25: a route reaches every port of a machine, which is the advanced use the person chooses; a half-taken set reads as a broken network, and the three engines behave as one. |
+| The switch is off on a new hub, and takes all or none. | A route reaches every port of a machine, which is the advanced use the person chooses; a half-taken set reads as a broken network, and the three engines behave as one. |
 | A console EasyTier outside Linux takes what the console sets, whatever the switch says; the panel still shows what the switch would give. | The console pushes the network, the engine there has no route list the hub can write, and the hub reads no kernel routes outside Linux. |
 
 ## The ways in from outside
@@ -452,7 +452,7 @@ are fixed"). Where each way reaches the port is
 | --- | --- |
 | The hub stands on the LAN of the machines it manages and is not placed on a public address. No way in needs an uplink exposed, and from outside a person opens the panel through a client's **Panel** entry. | The hub dials every machine's services on its own LAN for the clients; a hub on a public address is a panel and an agent port open to every scanner on the internet. |
 | Every way in reaches the one channel: the agent port, or for each frp way in and Cloudflare Tunnel a loopback listener of the same channel ("The loopback listeners" below). The link's and the state's `urls` hold one address per way in. | A peer reaches the set as [transport.md](../transport.md), "Where the port is reached", says and pins one static key, so a way in adds an address and nothing else. |
-| The served networks stay offered as routes on every overlay engine: the NetBird page names them for the routing peer the person sets up in its console, the EasyTier form lists them to export, and Tailscale offers them for the person to approve in its console. The hub withdraws none, and each client decides with its one routes switch whether it takes them ([../client.md](../client.md), "The subnet routes"). The hub takes the routes of its own virtual networks as their switches say ("Two overlays at once"). | A client reaches a published service as a stream through the hub and needs no route. A route reaches every port of a machine, which is the advanced use the person chooses. iffi 2026-12-22: the hub keeps offering, and the client decides. |
+| The served networks stay offered as routes on every overlay engine: the NetBird page names them for the routing peer the person sets up in its console, the EasyTier form lists them to export, and Tailscale offers them for the person to approve in its console. The hub withdraws none, and each client decides with its one routes switch whether it takes them ([../client.md](../client.md), "The subnet routes"). The hub takes the routes of its own virtual networks as their switches say ("Two overlays at once"). | A client reaches a published service as a stream through the hub and needs no route. A route reaches every port of a machine, which is the advanced use the person chooses. The hub keeps offering, and the client decides. |
 
 ### The list of the ways in
 
@@ -462,7 +462,7 @@ one is on stays in its own file.
 
 | Rule | Reason |
 | --- | --- |
-| A new hub's list is empty. A hub with no file derives the list from what is on or has settings stored, in the order of `OVERLAY_ACCESS_KINDS`: NetBird on or a setup key kept; EasyTier on or a network name, secret or console address stored; Tailscale on or an OAuth client ID stored; the relay on or a server stored; Direct on or an external address stored; DDNS on or a secret, a domain or a hostname stored; the own frp server on, or a server or a token stored; a frp vendor on, signed in or with a tunnel picked. The first write of the list stores what was derived. | iffi 2026-12-22: an upgraded hub shows what it already used, and a new one starts empty. |
+| A new hub's list is empty. A hub with no file derives the list from what is on or has settings stored, in the order of `OVERLAY_ACCESS_KINDS`: NetBird on or a setup key kept; EasyTier on or a network name, secret or console address stored; Tailscale on or an OAuth client ID stored; the relay on or a server stored; Direct on or an external address stored; DDNS on or a secret, a domain or a hostname stored; the own frp server on, or a server or a token stored; a frp vendor on, signed in or with a tunnel picked. The first write of the list stores what was derived. | An upgraded hub shows what it already used, and a new one starts empty. |
 | `POST /api/hub/overlay/kind/add` puts a way in at the end, switched off; `kind/remove` takes it off and keeps its settings. Removing one that is on is refused with `overlay_kind_enabled {title}`. | A way in that runs is one a client may be using; it is turned off first, through the apply bar that names the clients it cuts off. |
 | A way in turned on that the list does not name joins its end, and the view adds one that is on and missing the same way. | Every way in that runs has a card, whatever path turned it on. |
 | The view's `kinds` holds a row for every way in this hub runs, added or not. A key this hub does not run is refused with `overlay_kind_unknown {key}` and dropped from a stored list. | The catalog lists `kinds`, so a new way in shows in it once its backend adds its key to `OVERLAY_ACCESS_KINDS` and its row to the view, and a panel that already draws its section shows nothing of it before. |
@@ -529,7 +529,7 @@ join; `last_error` is Tailscale's or the daemon's words for it.
 | While the daemon starts or does not answer, the state names the tailnet, the name and the address it last ran with, kept in `material.json` in its state directory; a daemon that holds no node names none. | A client takes a state without the tailnet as the tailnet withdrawn and stops its own daemon; a restart of the hub's daemon, as an upgrade makes, cut every client that reached the hub through Tailscale alone. |
 | A client's key carries the hub's tag, so a client is a tagged device of the same tailnet, one of the tailnet's tagged devices. | The person needs no Tailscale account on the client, and Tailscale's console lists every client beside the hub. |
 | The overlap check takes Tailscale's network as the address its running daemon reports, a `/32`, compared as NetBird's ("Two overlays at once"). | Tailscale's addresses and NetBird's share `100.64.0.0/10`; only the address the tailnet actually gave can overlap anything. |
-| A client takes the tailnet's routes as its routes switch says, off by default, all or none, and never runs `--exit-node` ([../client.md](../client.md), "The subnet routes"). | iffi 2026-12-22 and 2026-12-25: one switch on the client decides for NetBird, EasyTier and Tailscale alike; the default route never, since it broke the Android app before. |
+| A client takes the tailnet's routes as its routes switch says, off by default, all or none, and never runs `--exit-node` ([../client.md](../client.md), "The subnet routes"). | One switch on the client decides for NetBird, EasyTier and Tailscale alike; the default route never, since it broke the Android app before. |
 | `reached_through` is `tailscale` for a peer inside Tailscale's range while `tailscale0` holds its address, after NetBird's network: a peer in NetBird's `/16` reads `netbird`. | Tailscale's device holds a `/32`, and a peer comes from anywhere in the range. |
 
 ## Direct
@@ -861,7 +861,7 @@ each system and architecture. Every hub package of both editions holds it
 and the hub fetches no program later. Neither OpenFrp's own client nor
 ChmlFrp's is used. ChmlFrp's nodes run ChmlFrp's own build of frps 0.51.2;
 upstream frpc 0.71.1 logs in to upstream frps 0.51.2 with `user` and
-`auth.token` and opens a TCP proxy there, measured on 2026-12-22 (R278).
+`auth.token` and opens a TCP proxy there, measured on 2026-12-22.
 
 `config/overlay/sakurafrp.json`, `config/overlay/openfrp.json` and
 `config/overlay/chmlfrp.json` hold one vendor each, with the same keys:
@@ -1186,7 +1186,7 @@ cloudflared, as through a frp node.
 
 | Rule | Reason |
 | --- | --- |
-| The hostname carries no Cloudflare Access policy. | The hub admits a peer by its static key; an Access policy would ask a client for a browser login or a service token the transport does not carry (iffi 2026-12-22). |
+| The hostname carries no Cloudflare Access policy. | The hub admits a peer by its static key; an Access policy would ask a client for a browser login or a service token the transport does not carry. |
 | The token needs Account / Cloudflare Tunnel / Edit, Zone / DNS / Edit and Zone / Zone / Read, and nothing else. The panel says so beside the field. | Those three are every call the hub makes. |
 | The hub calls Cloudflare when the person applies or forgets the token, and lists the zones once after it starts. It makes no call on a timer. | Where the tunnel stands is read from cloudflared on the hub. |
 

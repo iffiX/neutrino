@@ -1102,7 +1102,7 @@ A client's Hubs row names the way it reached the hub; `reached_through`
 
 | Rule | Reason |
 | --- | --- |
-| Direct takes no listen address. | A connection names no host, so the hub cannot turn one away by the name it dialled (iffi 2026-12-22). |
+| Direct takes no listen address. | A connection names no host, so the hub cannot turn one away by the name it dialled. |
 
 ## DDNS's words
 
