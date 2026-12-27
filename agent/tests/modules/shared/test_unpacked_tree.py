@@ -608,3 +608,23 @@ def test_an_unpack_whose_rename_is_held_a_moment_still_lands(tmp_path, monkeypat
     assert (tmp_path / "gemini_cli" / "cli.js").read_bytes() == b"js"
     assert calls == ["cli.js", "cli.js"]
     assert len(waits) == 1
+
+
+def test_a_tree_whose_folders_refuse_a_chmod_is_removed_still(tmp_path, monkeypatch):
+    """macOS: a bundle a person opened carries ``com.apple.macl``; root's
+    chmod of it fails with EPERM, its removal does not."""
+    bundle = tmp_path / "desktop" / "Demo.app" / "Contents"
+    bundle.mkdir(parents=True)
+    (bundle / "Info.plist").write_text("plist")
+    real_chmod = os.chmod
+
+    def refusing(path, mode, *args, **kwargs):
+        if os.path.isdir(path):
+            raise PermissionError(1, "Operation not permitted", str(path))
+        return real_chmod(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(os, "chmod", refusing)
+
+    remove_tree(str(tmp_path / "desktop"))
+
+    assert not (tmp_path / "desktop").exists()

@@ -420,6 +420,9 @@ def remove_tree(path: str) -> None:
 
     On Windows a file with no write bit has the read-only attribute and
     cannot be deleted, so each file gets its owner's write bit back first.
+    A folder whose mode the system will not change is removed as it is: on
+    macOS an app bundle a person opened carries ``com.apple.macl``, which
+    refuses a chmod even to root and lets the removal through.
 
     Args:
         path: The tree's root; nothing happens when it is not there.
@@ -428,12 +431,18 @@ def remove_tree(path: str) -> None:
         for name in directories:
             child = os.path.join(parent, name)
             if not os.path.islink(child):
-                os.chmod(child, stat.S_IMODE(os.stat(child).st_mode) | 0o700)
+                _unseal_folder(child)
         for name in files:
             _unseal_file(os.path.join(parent, name))
     if os.path.isdir(path) and not os.path.islink(path):
-        os.chmod(path, stat.S_IMODE(os.stat(path).st_mode) | 0o700)
+        _unseal_folder(path)
     shutil.rmtree(path, ignore_errors=True)
+
+
+def _unseal_folder(path: str) -> None:
+    """Give one folder its owner's bits back; a folder that refuses keeps its mode."""
+    with contextlib.suppress(PermissionError):
+        os.chmod(path, stat.S_IMODE(os.stat(path).st_mode) | 0o700)
 
 
 def _unseal_file(path: str) -> None:
