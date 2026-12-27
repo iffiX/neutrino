@@ -505,27 +505,31 @@ def keep_artifact(artifact: dict, path: str, *, module_dir: str, join) -> str:
     target = join(module_dir, directory)
     remove_tree(target)
     os.makedirs(target, exist_ok=True)
-    kept = join(target, name + suffix)
+    kept = kept_artifact_path(module_dir, name, kind, join, directory=directory)
     shutil.move(path, kept)
     return kept
 
 
-def kept_artifact_path(module_dir: str, name: str, kind: str, join) -> str:
+def kept_artifact_path(
+    module_dir: str, name: str, kind: str, join, *, directory: str = ""
+) -> str:
     """Where a kept artifact's file is. Pure.
 
     Args:
         module_dir: The module's directory under the state root.
-        name: The artifact's name, which is also its directory.
+        name: The artifact's name.
         kind: Its kind.
+        directory: The artifact's directory; empty for one named as the
+            artifact.
 
     Returns:
-        ``<module_dir>/<name>/<name><suffix>``; empty for a kind that is
-        not kept.
+        ``<module_dir>/<directory>/<name><suffix>``; empty for a kind that
+        is not kept.
     """
     suffix = AGENT_ARTIFACT_KEPT_SUFFIXES.get(kind)
     if suffix is None:
         return ""
-    return join(module_dir, name, name + suffix)
+    return join(module_dir, directory or name, name + suffix)
 
 
 def place_binary(path: str, target: str) -> str:

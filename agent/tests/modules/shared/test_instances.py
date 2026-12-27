@@ -71,6 +71,7 @@ from neutrino_agent.modules.shared.instances import (
 )
 from neutrino_agent.modules.shared.base import ModuleStep
 from neutrino_agent.modules.shared.loopback_port import is_port_refused
+from neutrino_agent.modules.shared.package import keep_artifact
 from neutrino_agent.modules.shared.subprocess_run import CommandResult
 from neutrino_agent.modules.siyuan.hooks import SiyuanHooks
 from neutrino_agent.modules.ssh_server.hooks import SshServerHooks
@@ -1661,6 +1662,45 @@ def test_an_uninstall_takes_each_kept_msi_off_by_its_file(
 
     assert removed == [(str(kept), str(kept.parent / "desktop_uninstall.log"))]
     assert not (tmp_path / "state" / "demo").exists()
+
+
+def test_an_msi_kept_under_a_directory_of_another_name_is_taken_off(
+    runner, tmp_path, monkeypatch
+):
+    """OpenIDEA keeps its msi, the artifact ``desktop``, in ``installer``."""
+    recipe = {
+        "runner": "demo",
+        "method": "hub",
+        "params": {
+            "artifacts": [
+                {
+                    "name": "desktop",
+                    "kind": "msi",
+                    "directory": "installer",
+                    "component": "desktop",
+                }
+            ]
+        },
+    }
+    received = tmp_path / "received.msi"
+    received.write_bytes(b"\xd0\xcf\x11\xe0")
+    kept = keep_artifact(
+        recipe["params"]["artifacts"][0],
+        str(received),
+        module_dir=str(tmp_path / "state" / "demo"),
+        join=os.path.join,
+    )
+    removed = []
+    monkeypatch.setattr(
+        instances_module.installers,
+        "uninstall_msi_file",
+        lambda path, *, log_path: removed.append(path),
+    )
+
+    runner.uninstall(recipe)
+
+    assert kept == str(tmp_path / "state" / "demo" / "installer" / "desktop.msi")
+    assert removed == [kept]
 
 
 def test_an_uninstall_with_no_kept_msi_runs_no_msiexec(runner, monkeypatch):

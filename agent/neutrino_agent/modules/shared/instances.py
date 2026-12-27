@@ -848,7 +848,11 @@ class InstancesModuleRunner(ModuleRunner):
             return
         name = str(artifact.get("name", "") or "")
         kept = kept_artifact_path(
-            self.module_dir, name, kind, joiner(self._platform.os_name)
+            self.module_dir,
+            name,
+            kind,
+            joiner(self._platform.os_name),
+            directory=str(artifact.get("directory", "") or ""),
         )
         if not os.path.isfile(kept):
             return
