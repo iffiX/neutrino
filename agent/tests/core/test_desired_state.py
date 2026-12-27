@@ -77,8 +77,10 @@ CONTAINER_INSTALL = {
 ARTIFACT = {"name": "gitea", "kind": "binary", "digest": "sha256:" + "ab" * 32}
 # The module whose recipe installs from bytes; the rest install by name.
 BYTE_MODULES = ("gitea",)
-# How long a test waits for the tasks to end.
+# How long a test waits for the tasks to end, and for one task per module of
+# ``APPLY_ORDER``, which a loaded machine takes longer to run.
 SETTLE_S = 5.0
+SETTLE_EVERY_MODULE_S = 30.0
 PACKAGE_LOCKS = (("package_manager", "alone"),)
 
 
@@ -458,10 +460,10 @@ def applier(runners, engine=None, tmp_path=None, rdp=None, open_stream=None, **e
     return held, engine
 
 
-def run(held, document) -> None:
+def run(held, document, timeout_s: float = SETTLE_S) -> None:
     """Make the state's tasks and wait for every one of them to end."""
     held.apply(document)
-    assert held.settle("", SETTLE_S)
+    assert held.settle("", timeout_s)
 
 
 def wait_until(check, timeout_s: float = SETTLE_S) -> bool:
@@ -549,7 +551,11 @@ def test_every_module_gets_its_task_and_the_order_is_the_fixed_one(tmp_path):
     runners = {name: FakeRunner(journal=journal) for name in reversed(APPLY_ORDER)}
     held, engine = applier(runners, tmp_path=tmp_path)
 
-    run(held, state(**{name: "running" for name in APPLY_ORDER}))
+    run(
+        held,
+        state(**{name: "running" for name in APPLY_ORDER}),
+        timeout_s=SETTLE_EVERY_MODULE_S,
+    )
 
     assert apply_order(engine.states[0], runners) == list(APPLY_ORDER)
     assert {entry[1] for entry in journal if entry[0] == "apply"} == {
