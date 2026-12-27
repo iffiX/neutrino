@@ -19,8 +19,10 @@
 [![다운로드](https://img.shields.io/github/downloads/iffiX/neutrino/total?label=%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
 [![중국 본토판](https://img.shields.io/badge/%EC%A4%91%EA%B5%AD%20%EB%B3%B8%ED%86%A0%ED%8C%90-CNB-0a0e14?labelColor=0a0e14&color=22d3ee)](https://cnb.cool/iffi-X/neutrino/-/releases)
 [![지원 OS](https://img.shields.io/badge/%EC%A7%80%EC%9B%90%20OS-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20iOS-0a0e14?labelColor=0a0e14&color=a78bfa)](https://neutrinohub.net/en/reference/platforms)
-[![LINUX DO](https://img.shields.io/badge/LINUX%20DO-%ED%86%A0%EB%A1%A0-0a0e14?labelColor=0a0e14&color=ffb003&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB3aWR0aD0iMTIwIiBoZWlnaHQ9IjEyMCIgdmlld0JveD0iMCAwIDEyMCAxMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI%2BPGNsaXBQYXRoIGlkPSJhIj48Y2lyY2xlIGN4PSI2MCIgY3k9IjYwIiByPSI0NyIvPjwvY2xpcFBhdGg%2BPGNpcmNsZSBmaWxsPSIjZjBmMGYwIiBjeD0iNjAiIGN5PSI2MCIgcj0iNTAiLz48cmVjdCBmaWxsPSIjMWMxYzFlIiBjbGlwLXBhdGg9InVybCgjYSkiIHg9IjEwIiB5PSIxMCIgd2lkdGg9IjEwMCIgaGVpZ2h0PSIzMCIvPjxyZWN0IGZpbGw9IiNmMGYwZjAiIGNsaXAtcGF0aD0idXJsKCNhKSIgeD0iMTAiIHk9IjQwIiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjQwIi8%2BPHJlY3QgZmlsbD0iI2ZmYjAwMyIgY2xpcC1wYXRoPSJ1cmwoI2EpIiB4PSIxMCIgeT0iODAiIHdpZHRoPSIxMDAiIGhlaWdodD0iMzAiLz48L3N2Zz4%3D)](https://linux.do/t/topic/3221736) <!-- scan: allow -->
-[![V2EX](https://img.shields.io/badge/V2EX-%ED%86%A0%EB%A1%A0-0a0e14?labelColor=0a0e14&color=e5e7eb&logo=v2ex&logoColor=white)](https://www.v2ex.com/t/1255790)
+
+[![LINUX DO](https://img.shields.io/badge/LINUX%20DO-%ED%86%A0%EB%A1%A0-0a0e14?labelColor=0a0e14&color=ffb003&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB3aWR0aD0iMTIwIiBoZWlnaHQ9IjEyMCIgdmlld0JveD0iMCAwIDEyMCAxMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI%2BPGNsaXBQYXRoIGlkPSJhIj48Y2lyY2xlIGN4PSI2MCIgY3k9IjYwIiByPSI0NyIvPjwvY2xpcFBhdGg%2BPGNpcmNsZSBmaWxsPSIjZjBmMGYwIiBjeD0iNjAiIGN5PSI2MCIgcj0iNTAiLz48cmVjdCBmaWxsPSIjMWMxYzFlIiBjbGlwLXBhdGg9InVybCgjYSkiIHg9IjEwIiB5PSIxMCIgd2lkdGg9IjEwMCIgaGVpZ2h0PSIzMCIvPjxyZWN0IGZpbGw9IiNmMGYwZjAiIGNsaXAtcGF0aD0idXJsKCNhKSIgeD0iMTAiIHk9IjQwIiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjQwIi8%2BPHJlY3QgZmlsbD0iI2ZmYjAwMyIgY2xpcC1wYXRoPSJ1cmwoI2EpIiB4PSIxMCIgeT0iODAiIHdpZHRoPSIxMDAiIGhlaWdodD0iMzAiLz48L3N2Zz4%3D)](https://linux.do/t/topic/3433251) <!-- scan: allow -->
+[![V2EX](https://img.shields.io/badge/V2EX-%ED%86%A0%EB%A1%A0-0a0e14?labelColor=0a0e14&color=e5e7eb&logo=v2ex&logoColor=white)](https://www.v2ex.com/t/1267742)
+[![NodeSeek](https://img.shields.io/badge/NodeSeek-%ED%86%A0%EB%A1%A0-0a0e14?labelColor=0a0e14&color=e5e7eb)](https://www.nodeseek.com/post-1157807-1)
 
 [![CI](https://img.shields.io/github/actions/workflow/status/iffiX/neutrino/ci.yml?branch=main&label=CI&labelColor=0a0e14)](https://github.com/iffiX/neutrino/actions/workflows/ci.yml)
 [![Release build](https://img.shields.io/github/actions/workflow/status/iffiX/neutrino/release.yml?label=release%20build&labelColor=0a0e14)](https://github.com/iffiX/neutrino/actions/workflows/release.yml)
@@ -259,7 +261,7 @@ API 키나 구독 계정을 허브에 한 번 추가하면 모든 컴퓨터의 A
 ## 문서와 커뮤니티
 
 - [문서](https://neutrinohub.net/en/). 처음이라면 [빠른 시작](https://neutrinohub.net/en/quick-start)부터 읽으세요
-- [LINUX DO 게시글](https://linux.do/t/topic/3221736), [V2EX 게시글](https://www.v2ex.com/t/1255790)
+- [LINUX DO 게시글](https://linux.do/t/topic/3433251), [V2EX 게시글](https://www.v2ex.com/t/1267742), [NodeSeek 게시글](https://www.nodeseek.com/post-1157807-1)
 - PR, 문서 보완, 튜토리얼 작성을 환영합니다
 
 ## 감사의 말
