@@ -54,7 +54,7 @@
         "name": "OpenIDEA",
         "programs": {
           "linux": "OpenIDEA.AppImage",
-          "darwin": "desktop"
+          "darwin": "desktop/OpenIDEA.app"
         },
         "environment": {
           "APPIMAGE_EXTRACT_AND_RUN": "1"
@@ -408,7 +408,7 @@
           ],
           "verify": {
             "web": "\"/Library/Application Support/Neutrino/agent/state/openidea/server/openidea-server\" --version",
-            "desktop": "test -x \"/Library/Application Support/Neutrino/agent/state/openidea/desktop/Contents/MacOS/openidea\""
+            "desktop": "test -x \"/Library/Application Support/Neutrino/agent/state/openidea/desktop/OpenIDEA.app/Contents/MacOS/openidea\""
           },
           "uninstall": {
             "post_uninstall": [],
@@ -480,7 +480,7 @@
           ],
           "verify": {
             "web": "\"/Library/Application Support/Neutrino/agent/state/openidea/server/openidea-server\" --version",
-            "desktop": "test -x \"/Library/Application Support/Neutrino/agent/state/openidea/desktop/Contents/MacOS/openidea\""
+            "desktop": "test -x \"/Library/Application Support/Neutrino/agent/state/openidea/desktop/OpenIDEA.app/Contents/MacOS/openidea\""
           },
           "uninstall": {
             "post_uninstall": [],

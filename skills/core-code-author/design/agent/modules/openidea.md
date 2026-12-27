@@ -45,7 +45,7 @@ in 8 seconds.
 | --- | --- | --- | --- |
 | Linux | the AppImage kept as `OpenIDEA.AppImage` in the module's directory, never run to unpack | `neutrino-openidea.desktop`, its `Exec` setting `APPIMAGE_EXTRACT_AND_RUN=1` | `test -x /var/lib/neutrino/agent/openidea/OpenIDEA.AppImage` |
 | Windows | the msi installed for the machine, into `%ProgramFiles%\OpenIDEA` | none of the module's: the msi makes its own in the Start menu and on the desktop | `%ProgramFiles%\OpenIDEA\openidea.exe` exists |
-| macOS | the dmg's `OpenIDEA.app` copied into `desktop/` in the module's directory | `/Applications/OpenIDEA.app`, a link to `desktop/` | `desktop/Contents/MacOS/openidea` is executable |
+| macOS | the dmg's `OpenIDEA.app` copied whole to `desktop/OpenIDEA.app` in the module's directory, keeping the bundle's name ([../module_install.md](../module_install.md), "Artifacts") | `/Applications/OpenIDEA.app`, a link to `desktop/OpenIDEA.app` | `desktop/OpenIDEA.app/Contents/MacOS/openidea` is executable |
 
 | Rule | Reason |
 | --- | --- |

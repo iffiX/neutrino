@@ -43,12 +43,10 @@ from neutrino_agent.platforms import win32
 
 # How long attaching, copying out of and detaching a disk image may take.
 DMG_STEP_TIMEOUT_S = 600
-# The end of an app bundle's name.
-BUNDLE_SUFFIX = ".app"
 # What a directory an archive is unpacked into before it moves is named after.
 STAGING_PREFIX = ".unpack_"
 # What a macOS bundle's directory name ends with, the one top directory an
-# unpack keeps.
+# unpack keeps, a disk image's bundle copied out included.
 BUNDLE_SUFFIX = ".app"
 # The system's zstd, which writes a ``tar_zst`` archive's tar for the unpack,
 # and the most of its errors a failure names.
@@ -370,8 +368,6 @@ def is_bundle_member(member: str) -> bool:
 def _unpacked_top(path: str, kind: str, staging: str, member: str = "") -> str:
     """Unpack into staging and answer where the archive's files sit there."""
     extract_archive(path, kind, staging, member=member)
-    if kind == AGENT_ARTIFACT_KIND_DMG and is_bundle_member(member):
-        return staging
     names = os.listdir(staging)
     if len(names) == 1 and not names[0].endswith(BUNDLE_SUFFIX):
         top = os.path.join(staging, names[0])
