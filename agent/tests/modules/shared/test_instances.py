@@ -1831,6 +1831,35 @@ def test_a_component_s_removal_stops_the_instances_first(runner, tmp_path, monke
     assert not web.exists()
 
 
+class WebDemoHooks(DemoHooks):
+    """A module whose instances run the ``web`` component's files alone."""
+
+    instance_component = "web"
+
+
+def test_removing_a_component_the_instances_do_not_run_leaves_them_running(
+    machine, platform, tmp_path, monkeypatch
+):
+    runner = InstancesModuleRunner(
+        hooks_class=WebDemoHooks,
+        platform=platform,
+        log=lambda line: None,
+        machine=machine,
+        forwarder_factory=FakeForwarder,
+    )
+    (tmp_path / "state" / "demo" / "desktop").mkdir(parents=True)
+    (tmp_path / "state" / "demo" / "web").mkdir(parents=True)
+    stops = []
+    monkeypatch.setattr(runner, "stop", lambda: stops.append(True))
+
+    runner.remove_component(MSI_RECIPE, "desktop")
+
+    assert stops == []
+    assert not (tmp_path / "state" / "demo" / "desktop").exists()
+    runner.remove_component(MSI_RECIPE, "web")
+    assert stops == [True]
+
+
 def test_an_uninstall_deletes_what_a_first_start_cut_short_wrote(
     runner, systemd, tmp_path
 ):

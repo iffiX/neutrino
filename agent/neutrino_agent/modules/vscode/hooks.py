@@ -74,6 +74,7 @@ class VscodeHooks(InstanceHooks):
     record_fields = ("account", "port", "host")
     is_forwarded = False
     base_port = VSCODE_BASE_PORT
+    instance_component = VSCODE_WEB_COMPONENT
 
     def __init__(
         self,

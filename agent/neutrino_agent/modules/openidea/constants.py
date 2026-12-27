@@ -14,6 +14,8 @@ OPENIDEA_SERVER_PARTS = {
     "windows": ("server", "openidea-server.exe"),
 }
 OPENIDEA_WEB_DIR_NAME = "dist"
+# The component whose files each account's server runs.
+OPENIDEA_WEB_COMPONENT = "web"
 # What the web server prints its version with, ``openidea-server 0.1.63
 # (protocol 5)``, the word its answer opens with, and how long it may take.
 OPENIDEA_VERSION_ARGUMENT = "--version"

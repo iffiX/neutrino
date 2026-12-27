@@ -105,6 +105,7 @@ class VsCodiumHooks(InstanceHooks):
     record_fields = VS_CODIUM_RECORD_FIELDS
     secret_field = "secret"
     base_port = VS_CODIUM_BASE_PORT
+    instance_component = VS_CODIUM_WEB_COMPONENT
     msi_program_parts = VS_CODIUM_MSI_PROGRAM_PARTS
 
     def __init__(self, *, platform, log=print, clock=time.time):

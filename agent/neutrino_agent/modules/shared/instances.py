@@ -196,6 +196,9 @@ class InstanceHooks:
         msi_program_parts: The program the module's ``msi`` installs on
             Windows, under ``%ProgramFiles%``; a copy of it with no package
             mark is the person's. Empty for a module with no ``msi``.
+        instance_component: The component whose files the instances run;
+            removing another leaves them running. Empty for a module whose
+            instances may run any component's files.
     """
 
     name = ""
@@ -214,6 +217,7 @@ class InstanceHooks:
     is_in_desktop_session = False
     is_agent_program = False
     msi_program_parts: tuple = ()
+    instance_component = ""
 
     def __init__(self, *, platform, log=print):
         """
@@ -812,7 +816,10 @@ class InstancesModuleRunner(ModuleRunner):
         self._remove_module_dir()
 
     def remove_component(self, recipe: dict, component: str) -> None:
-        """Stop every instance, then take one component's software off; the task's ``start`` brings the instances back.
+        """Take one component's software off, first stopping every instance when they run its files; the task's ``start`` brings them back.
+
+        A component other than the hooks' ``instance_component``, such as a
+        desktop program, is removed with the instances left running.
 
         Args:
             recipe: The module's recipe, every component's artifacts in it.
@@ -823,7 +830,9 @@ class InstancesModuleRunner(ModuleRunner):
                 removed.
             InstallError: When msiexec refuses to remove a package.
         """
-        self.stop()
+        served = self._hooks.instance_component
+        if not served or served == component:
+            self.stop()
         super().remove_component(recipe, component)
 
     def uninstall_package(self, recipe: dict, artifact: dict) -> None:
