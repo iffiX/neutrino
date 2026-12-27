@@ -83,6 +83,8 @@ images/              Source artwork: icons/ the one icon source, the wolf's face
                      web/ the README's images.
 readme/              The README in seven languages besides the root README.md,
                      and readme/README.zh-CN-CNB.md, the page CNB shows.
+PRIVACY.md           What Neutrino contacts on its own and when, and what
+                     the programs it runs contact, in English and Chinese.
 licenses/            The upstream licences of the software the packages carry.
 .github/workflows/   Continuous integration, the release build, the
                      documentation site, and cc-switch-headless's tests
