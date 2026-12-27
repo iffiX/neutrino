@@ -5,7 +5,9 @@ module's ``cli`` directory beside the token files, runnable by every
 account and writable by none; the CLI is there when its file is, and its
 version is what it prints, read once per CLI file, else what the desktop
 program's ``package.json`` names; after an install the desktop program's
-sandbox helper is setuid on Linux and a CLI of the earlier layout is gone;
+sandbox helper is setuid on Linux, and the configure step deletes a CLI
+of the earlier layout, one a running instance holds staying for a later
+apply;
 while the recipe leaves the web service out, no instance runs;
 a configuration is checked for this system; each server's service runs the
 CLI as the account with its token in a file of the account's own, reading
@@ -191,9 +193,11 @@ def test_without_a_cli_the_version_is_the_desktop_programs(tmp_path):
     assert hooks.module_details() == {"version": "1.140.0"}
 
 
-def test_after_an_install_the_sandbox_helper_is_setuid_and_the_earlier_cli_gone(
+def test_after_an_install_the_sandbox_helper_is_setuid_and_the_earlier_cli_stays(
     tmp_path,
 ):
+    """The earlier CLI may still run an instance on Windows; the install
+    leaves it to the configure step."""
     hooks = hooks_for("linux", tmp_path)
     module_dir = tmp_path / "state" / "vscode"
     (module_dir / "desktop").mkdir(parents=True)
@@ -205,8 +209,39 @@ def test_after_an_install_the_sandbox_helper_is_setuid_and_the_earlier_cli_gone(
 
     mode = os.stat(module_dir / "desktop" / "chrome-sandbox").st_mode
     assert stat.S_IMODE(mode) == 0o4555
+    assert (module_dir / "code").exists()
+
+
+def test_the_configure_step_deletes_the_earlier_cli(tmp_path):
+    hooks = hooks_for("darwin", tmp_path)
+    module_dir = tmp_path / "state" / "vscode"
+    module_dir.mkdir(parents=True)
+    (module_dir / "code").write_bytes(b"\xcf\xfa\xed\xfe")
+    os.chmod(module_dir / "code", 0o555)
+
+    assert hooks.prepare_module() == ["removed the earlier CLI"]
     assert not (module_dir / "code").exists()
-    hooks.after_install()
+    assert hooks.prepare_module() == []
+
+
+def test_an_earlier_cli_a_running_instance_holds_stays_for_a_later_apply(
+    tmp_path, monkeypatch
+):
+    """Windows refuses to delete a program a process runs."""
+    hooks = hooks_for("darwin", tmp_path)
+    module_dir = tmp_path / "state" / "vscode"
+    module_dir.mkdir(parents=True)
+    (module_dir / "code").write_bytes(b"\xcf\xfa\xed\xfe")
+
+    def held(path):
+        raise PermissionError(13, "in use", path)
+
+    monkeypatch.setattr(os, "unlink", held)
+
+    assert hooks.prepare_module() == ["kept the earlier CLI while it runs"]
+    monkeypatch.undo()
+    assert (module_dir / "code").exists()
+    assert hooks.prepare_module() == ["removed the earlier CLI"]
 
 
 def test_no_instance_runs_while_the_recipe_leaves_the_web_service_out(tmp_path):

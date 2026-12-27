@@ -27,8 +27,12 @@ module names no forwarder rule.
 The CLI's versions and digests come from Microsoft's update API, and its
 one source is Microsoft's own address
 ([module_install.md](../module_install.md), "Sources"). The CLI lands in
-the module's `cli` directory. While the recipe's `components` leaves `web`
-out, the module runs no instance.
+the module's `cli` directory. The CLI of 0.7.7 and earlier, `code` or
+`code.exe` directly in the module's directory, goes at the configure step of
+an apply, not at the install: on Windows a server started before the
+upgrade holds it open until its account's step starts it from `cli`, and a
+file still held stays for the next apply. While the recipe's `components`
+leaves `web` out, the module runs no instance.
 
 **The desktop program is Microsoft's archive build.** Its artifact,
 `desktop`, comes from the same update API on a `vscode_update` feed of its

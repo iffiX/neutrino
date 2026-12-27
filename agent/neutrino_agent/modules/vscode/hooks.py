@@ -145,34 +145,53 @@ class VscodeHooks(InstanceHooks):
         self._components = list(held) if isinstance(held, list) else None
 
     def after_install(self) -> None:
-        """Make the desktop program's sandbox helper setuid root on Linux, and delete a CLI an earlier layout left in the module's directory.
+        """Make the desktop program's sandbox helper setuid root on Linux.
 
         Raises:
-            OSError: When the helper's mode or the old CLI cannot be changed.
+            OSError: When the helper's mode cannot be changed.
         """
         if self._os_name == "linux":
             allow_sandbox_helper(self.desktop_dir)
-        earlier = self._join(self.machine.module_dir, VSCODE_CLI_NAMES[self._os_name])
-        if os.path.isfile(earlier):
-            os.chmod(earlier, 0o700)
-            os.unlink(earlier)
 
     def verify(self) -> bool:
         """Whether the CLI's file exists."""
         return os.path.isfile(self.cli_path)
 
     def prepare_module(self) -> list:
-        """Raise a Linux machine's inotify limits to the module's floors.
+        """Delete a CLI an earlier layout left in the module's directory, and raise a Linux machine's inotify limits to the module's floors.
 
         Returns:
-            One note when a drop-in was written.
+            One note per change made, and one for an earlier CLI that stays.
 
         Raises:
             OSError: When the drop-in cannot be written.
         """
+        notes = self._remove_earlier_cli()
         if self._os_name != "linux":
+            return notes
+        if self._raise_watch_limits():
+            notes.append("raised the inotify limits")
+        return notes
+
+    def _remove_earlier_cli(self) -> list:
+        """Delete the CLI an earlier layout left in the module's directory.
+
+        On Windows an instance started before the upgrade holds the file
+        until its account's step starts it from ``cli``; the file then stays
+        for the next apply.
+
+        Returns:
+            One note, or none with no such file.
+        """
+        earlier = self._join(self.machine.module_dir, VSCODE_CLI_NAMES[self._os_name])
+        if not os.path.isfile(earlier):
             return []
-        return ["raised the inotify limits"] if self._raise_watch_limits() else []
+        try:
+            os.chmod(earlier, 0o700)
+            os.unlink(earlier)
+        except PermissionError:
+            return ["kept the earlier CLI while it runs"]
+        return ["removed the earlier CLI"]
 
     def record(
         self, parsed: VscodeConfig, instance: VscodeInstance, held: dict
