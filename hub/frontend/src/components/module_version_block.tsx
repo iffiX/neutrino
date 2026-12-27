@@ -102,7 +102,7 @@ export function ModuleVersionBlock({
   const isNewer =
     isReported && view.newest !== "" && view.newest !== view.installed;
   const canUpdate = canPress && isNewer && !view.is_locked;
-  const canPick = canPress;
+  const canPick = canPress && !isObsolete;
   const isTestedOlderThanRun = view.versions.some(
     (entry) => entry.is_tested && entry.is_older_than_run,
   );
@@ -232,7 +232,7 @@ export function ModuleVersionBlock({
                 : "button button--small module_version_auto"
             }
             aria-pressed={view.is_auto_update}
-            disabled={!canPress || isTogglingAuto}
+            disabled={!canPress || isTogglingAuto || isObsolete}
             onClick={() => void toggleAutoUpdate()}
           >
             <span className="module_version_box" aria-hidden="true" />

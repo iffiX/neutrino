@@ -1081,7 +1081,8 @@ A tab whose row reads `is_obsolete` has **Install** disabled, with
 `code.module_obsolete`'s words as its reason, and **Start** disabled while
 the machine does not report the module `installed`, `stopped` or `running`.
 **Stop** and **Uninstall** follow its state as on any tab, and its version
-reads locked, with no **Automatic update**.
+reads locked, with no **Automatic update** and **Install another version…**
+disabled; the hub refuses `version/set` and `auto_update/set` on it.
 
 In a window 880 px wide or narrower, or one no wider than it is tall, the
 split is one column. The module list is then one row above the picked
