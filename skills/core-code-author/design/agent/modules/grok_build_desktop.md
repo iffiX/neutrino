@@ -87,6 +87,6 @@ and extensions in its `~/.cursor`.
 An uninstall removes the shortcut, `grok_build_desktop/` under the state
 root, and on Windows runs the app's uninstaller where the mark stands. Its
 line in the uninstall dialog is "Each account's settings and extensions in
-~/.cursor and its projects stay." `details` is `{version}`, with `has_package_mark` on Windows while an install stands. Its journal is
+~/.cursor and its projects stay." `details` is `{version, has_module_copy}`, with `has_package_mark` on Windows while an install stands, and the module reads `running` once configured, as a command line program does ([../module_template.md](../module_template.md), "How a module runs"). Its journal is
 the agent's lines that name the module ([../../agent.md](../../agent.md),
 "Which modules each system runs").

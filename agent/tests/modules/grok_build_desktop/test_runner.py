@@ -106,7 +106,11 @@ def test_the_installer_runs_with_no_start_where_none_is_installed(tmp_path, inno
     assert inno.installed == [(kept, ("/MERGETASKS=!runcode",))]
     assert runner.is_marked() is True
     assert runner.is_software_kept() is False
-    assert runner.details({}) == {"version": "3.36.9", "has_package_mark": True}
+    assert runner.details({}) == {
+        "version": "3.36.9",
+        "has_module_copy": True,
+        "has_package_mark": True,
+    }
 
 
 def test_a_person_s_install_is_neither_installed_over_nor_removed(tmp_path, inno):
@@ -121,7 +125,11 @@ def test_a_person_s_install_is_neither_installed_over_nor_removed(tmp_path, inno
     assert inno.uninstalled == []
     assert runner.is_marked() is False
     assert runner.is_software_kept() is True
-    assert runner.details({}) == {"version": "3.36.9", "has_package_mark": False}
+    assert runner.details({}) == {
+        "version": "3.36.9",
+        "has_module_copy": True,
+        "has_package_mark": False,
+    }
 
 
 def test_an_uninstall_runs_the_uninstaller_of_the_module_s_install(tmp_path, inno):
@@ -159,7 +167,10 @@ def test_off_windows_the_app_is_an_appimage_and_no_install_is_the_person_s(
         str(tmp_path), "grok_build_desktop", GROK_BUILD_DESKTOP_APPIMAGE
     )
     assert runner.is_software_kept() is False
-    assert runner.details({"params": {"version": "3.36.4"}}) == {"version": "3.36.4"}
+    assert runner.details({"params": {"version": "3.36.4"}}) == {
+        "version": "3.36.4",
+        "has_module_copy": True,
+    }
     assert runner.installer_arguments({}, dict(INNO)) == ("/MERGETASKS=!runcode",)
 
 

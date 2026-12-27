@@ -69,18 +69,27 @@ class DesktopProgramModuleRunner(ModuleRunner):
         if artifact.get("kind") in AGENT_ARTIFACT_PROGRAM_KINDS:
             self._platform.open_to_accounts(self.module_dir)
 
+    def is_active(self) -> bool:
+        """A desktop program reads running once configured, as a command line program does.
+
+        Returns:
+            True: nothing of it runs until a person opens it.
+        """
+        return True
+
     def details(self, recipe: dict) -> dict:
-        """The installed version.
+        """The installed version, and that the module's own copy is there.
 
         Args:
             recipe: The module's recipe, empty for a module the state does
                 not name.
 
         Returns:
-            ``{version}``; empty while the program is not there.
+            ``{version, has_module_copy}``, which the page reads as a
+            command line program's; empty while the program is not there.
         """
         version = self.installed_version(recipe)
-        return {"version": version} if version else {}
+        return {"version": version, "has_module_copy": True} if version else {}
 
     def installed_version(self, recipe: dict) -> str:
         """The version of the program on this machine.
