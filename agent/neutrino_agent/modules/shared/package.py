@@ -9,8 +9,10 @@ unpacked under ``<directory>`` in the module's own directory and sealed, or
 directly in the module's directory when it names none; an installer package
 or a zstd file kept as the publisher's bytes under ``<directory>``; a program
 kept where its runner says and made executable. An npm artifact is installed
-by its module's runner. Whether the module is there is the recipe's
-``verify`` command, and nothing here decides when to install.
+by its module's runner. A recipe of several components installs the
+artifacts of the components its ``components`` names. Whether the module is
+there is the recipe's ``verify`` command, one per component in a recipe of
+several, and nothing here decides when to install.
 
 Another version of an installed module is staged beside the files it
 replaces, each under its name with ``.new``; swapped in, each file before it
@@ -39,12 +41,15 @@ import zipfile
 from neutrino_agent.constants import (
     AGENT_ARTIFACT_ARCHIVE_KINDS,
     AGENT_ARTIFACT_KEPT_SUFFIXES,
-    AGENT_ARTIFACT_KIND_BINARY,
     AGENT_ARTIFACT_KIND_NPM,
     AGENT_ARTIFACT_KIND_TAR_GZ,
+    AGENT_ARTIFACT_PROGRAM_KINDS,
     AGENT_DIGEST_GIT_TREE_PREFIX,
     AGENT_DIGEST_SHA256_PREFIX,
     AGENT_DIGEST_SHA512_PREFIX,
+    AGENT_DIGEST_UNCHECKED_PREFIX,
+    AGENT_RECIPE_COMPONENTS_KEY,
+    AGENT_RECIPE_DESKTOPS_KEY,
 )
 from neutrino_agent.exceptions import ModuleApplyError
 from neutrino_agent.modules.shared.git_tree import archive_tree
@@ -182,7 +187,27 @@ def params_of(recipe) -> dict:
 
 
 def artifacts_of(recipe) -> list:
-    """The artifacts a recipe names, each a mapping.
+    """The artifacts a recipe installs, each a mapping.
+
+    Args:
+        recipe: ``{runner, method, params}``, and ``components`` for a
+            module of several components.
+
+    Returns:
+        ``params.artifacts``, anything that is not a mapping left out, and
+        an artifact of a component the recipe's ``components`` does not
+        name.
+    """
+    chosen = components_of(recipe)
+    return [
+        artifact
+        for artifact in all_artifacts(recipe)
+        if chosen is None or artifact.get("component") in chosen
+    ]
+
+
+def all_artifacts(recipe) -> list:
+    """Every artifact a recipe names, of every component, each a mapping.
 
     Args:
         recipe: ``{runner, method, params}``.
@@ -194,6 +219,91 @@ def artifacts_of(recipe) -> list:
     if not isinstance(held, list):
         return []
     return [dict(artifact) for artifact in held if isinstance(artifact, dict)]
+
+
+def components_of(recipe) -> "list | None":
+    """The components a recipe installs.
+
+    Args:
+        recipe: ``{runner, method, params, components}``.
+
+    Returns:
+        The ids its ``components`` names; None for a module of one
+        component, whose recipe names none.
+    """
+    held = recipe.get(AGENT_RECIPE_COMPONENTS_KEY) if isinstance(recipe, dict) else None
+    return [str(name) for name in held] if isinstance(held, list) else None
+
+
+def whole_recipe(recipe) -> dict:
+    """A recipe that installs every component it names, as an uninstall removes them.
+
+    Args:
+        recipe: ``{runner, method, params, components}``.
+
+    Returns:
+        The recipe without ``components``.
+    """
+    held = dict(recipe) if isinstance(recipe, dict) else {}
+    held.pop(AGENT_RECIPE_COMPONENTS_KEY, None)
+    return held
+
+
+def component_verify(recipe, component: str) -> str:
+    """The ``verify`` command of one component of a recipe.
+
+    Args:
+        recipe: ``{runner, method, params}``.
+        component: The component's id.
+
+    Returns:
+        The command; empty for a component ``verify`` names none of.
+    """
+    verify = params_of(recipe).get("verify")
+    if not isinstance(verify, dict):
+        return ""
+    return str(verify.get(component, "") or "")
+
+
+def verify_commands(recipe) -> list:
+    """The ``verify`` commands whose passing says a recipe's software is there.
+
+    Args:
+        recipe: ``{runner, method, params}``, and ``components`` for a
+            module of several components.
+
+    Returns:
+        ``[verify]`` for a ``verify`` that is one command; one command per
+        component of the recipe's ``components`` for a ``verify`` per
+        component, every component's where it names none. Empty commands
+        are kept, so a recipe naming none fails.
+    """
+    verify = params_of(recipe).get("verify")
+    if not isinstance(verify, dict):
+        return [str(verify or "")]
+    chosen = components_of(recipe)
+    names = list(verify) if chosen is None else chosen
+    return [component_verify(recipe, name) for name in names] or [""]
+
+
+def desktops_of(recipe) -> dict:
+    """The shortcuts a recipe names, by component.
+
+    Args:
+        recipe: ``{runner, method, params, desktops}``.
+
+    Returns:
+        ``{component: {name, program, icon, environment}}``; empty for a
+        recipe that names none.
+    """
+    held = recipe.get(AGENT_RECIPE_DESKTOPS_KEY) if isinstance(recipe, dict) else None
+    if not isinstance(held, dict):
+        return {}
+    return {
+        str(name): dict(desktop)
+        for name, desktop in held.items()
+        if isinstance(desktop, dict)
+    }
 
 
 def received_artifacts(recipe) -> list:
@@ -266,10 +376,11 @@ def integrity_of(path: str) -> str:
 def check_received(artifact: dict, received: dict) -> "dict | None":
     """Whether the bytes a package stream brought are the recipe's.
 
-    A ``sha256:`` digest is checked against the stream's SHA-256, npm's
+    A ``sha256:`` digest is checked against the stream's SHA-256, a
     ``sha512-`` integrity against the received file's, and a ``git-tree:``
     digest of a ``tar_gz`` against the tree its members hold, before any
-    of them is unpacked.
+    of them is unpacked. A ``none:`` digest names a file whose publisher
+    names no digest, and takes the bytes the stream brought whole.
 
     Args:
         artifact: The recipe's artifact.
@@ -280,6 +391,8 @@ def check_received(artifact: dict, received: dict) -> "dict | None":
         {artifact}`` otherwise.
     """
     digest = str(artifact.get("digest", "") or "")
+    if digest.startswith(AGENT_DIGEST_UNCHECKED_PREFIX):
+        return None
     if digest.startswith(AGENT_DIGEST_SHA512_PREFIX):
         path = str(received.get("path", "") or "")
         if path and integrity_of(path) == digest:
@@ -392,27 +505,31 @@ def keep_artifact(artifact: dict, path: str, *, module_dir: str, join) -> str:
     target = join(module_dir, directory)
     remove_tree(target)
     os.makedirs(target, exist_ok=True)
-    kept = join(target, name + suffix)
+    kept = kept_artifact_path(module_dir, name, kind, join, directory=directory)
     shutil.move(path, kept)
     return kept
 
 
-def kept_artifact_path(module_dir: str, name: str, kind: str, join) -> str:
+def kept_artifact_path(
+    module_dir: str, name: str, kind: str, join, *, directory: str = ""
+) -> str:
     """Where a kept artifact's file is. Pure.
 
     Args:
         module_dir: The module's directory under the state root.
-        name: The artifact's name, which is also its directory.
+        name: The artifact's name.
         kind: Its kind.
+        directory: The artifact's directory; empty for one named as the
+            artifact.
 
     Returns:
-        ``<module_dir>/<name>/<name><suffix>``; empty for a kind that is
-        not kept.
+        ``<module_dir>/<directory>/<name><suffix>``; empty for a kind that
+        is not kept.
     """
     suffix = AGENT_ARTIFACT_KEPT_SUFFIXES.get(kind)
     if suffix is None:
         return ""
-    return join(module_dir, name, name + suffix)
+    return join(module_dir, directory or name, name + suffix)
 
 
 def place_binary(path: str, target: str) -> str:
@@ -524,7 +641,7 @@ def stage_artifact(
     name = str(artifact.get("name", "") or "")
     directory = str(artifact.get("directory", "") or "")
     member = str(artifact.get("member", "") or "")
-    if kind == AGENT_ARTIFACT_KIND_BINARY and binary_target:
+    if kind in AGENT_ARTIFACT_PROGRAM_KINDS and binary_target:
         staged = binary_target + STAGED_SUFFIX
         shutil.copyfile(path, staged)
         os.chmod(staged, 0o755)

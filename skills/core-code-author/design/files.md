@@ -260,9 +260,14 @@ overrides both, which is what makes a second instance testable. Details of the f
         packages/           the module packages the hub sent
         knock_time          the latest knock time the agent's transport
                             sent, root only
-        vscode/             the VS Code CLI, read and run by every account
+        vscode/             VS Code: cli/ the CLI and desktop/ the desktop
+                            program, read and run by every account
+        vs_codium/          VSCodium: web/ the web server, its own Node.js
+                            inside it, and desktop/ the desktop program on
+                            Linux and macOS, read and run by every account
         code_server/        code-server's release, its own Node.js inside
-                            it, read and run by every account
+                            it, read and run by every account; no longer
+                            supported from 0.7.8
         cloudcli/           CloudCLI's Node.js, its one artifact, read
                             and run by every account
         codeg/              Codeg's two artifacts, one subdirectory each:
@@ -276,6 +281,9 @@ overrides both, which is what makes a second instance testable. Details of the f
         kimi_code/          Kimi Code's program under package/ and its
                             launcher under bin/, read and run by every
                             account
+        openidea/           OpenIDEA's server under server/, its front end
+                            under dist/, and on Linux OpenIDEA.AppImage and
+                            on macOS desktop/, read and run by every account
         siyuan/             SiYuan's desktop build under app/, read and
                             run by every account
         codebuddy_code/,    the Node.js of each, under node/, and the
@@ -424,8 +432,8 @@ account reads it and changes nothing: on Linux and macOS mode 700 with an
 access entry for the account, on Windows Read for the account on its
 access list ([agent/modules/ssh_server.md](agent/modules/ssh_server.md)).
 
-`agent/vscode/`, `agent/code_server/`, `agent/cloudcli/`, `agent/codeg/`,
-`agent/dsh/`, `agent/kimi_code/`, `agent/siyuan/` and each command line program's directory hold programs the accounts of the machine run, so those directories alone
+`agent/vscode/`, `agent/vs_codium/`, `agent/code_server/`, `agent/cloudcli/`, `agent/codeg/`,
+`agent/dsh/`, `agent/kimi_code/`, `agent/openidea/`, `agent/siyuan/` and each command line program's directory hold programs the accounts of the machine run, so those directories alone
 are readable and executable by
 every account (mode 755; on Windows the Users group gets read and execute),
 while the rest of the agent's state stays root's, `records/` under
@@ -505,7 +513,7 @@ failed agent install puts the earlier agent back without that RustDesk.
 
 On macOS the postinstall creates `config` and `state` owned by root:wheel
 with mode 0700, and the `chmod 0600` on each secret holds as on Linux. The agent's `state` alone is mode 755, so every account reaches
-`vscode/`, `code_server/`, `cloudcli/`, `codeg/`, `dsh/`, `kimi_code/`, `siyuan/` and each command line program's directory under it.
+`vscode/`, `vs_codium/`, `code_server/`, `cloudcli/`, `codeg/`, `dsh/`, `kimi_code/`, `openidea/`, `siyuan/` and each command line program's directory under it.
 
 ## /var/log/neutrino: what happened
 

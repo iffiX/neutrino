@@ -12,6 +12,7 @@
 
 .module_version_buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
@@ -23,8 +24,8 @@
   color: var(--color-accent);
 }
 
-/* Automatic update's check box: empty while off, the accent and a tick
-   while on. */
+/* The check box of Automatic update and of each component: empty while off,
+   the accent and a tick while on. */
 .module_version_box {
   display: inline-grid;
   flex: none;

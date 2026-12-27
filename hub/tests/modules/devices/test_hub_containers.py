@@ -170,6 +170,9 @@ class ChosenReleases:
     def __init__(self):
         self.asked: list = []
 
+    def unmade(self, module, platform, version):
+        return []
+
     def recipe(self, module, platform, version):
         self.asked.append((module, version))
         if version != "2.0.0":

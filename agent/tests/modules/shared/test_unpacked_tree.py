@@ -1,14 +1,16 @@
 """A module's software from the hub, unpacked and sealed.
 
 What these pin: a tarball and a zip land whole, each zip member with the
-Unix mode its entry names; a zip's ``member`` folder places its own files
-alone, and a folder with none is refused; an unknown kind and a member outside the
+Unix mode its entry names; a zip's symbolic links land as links and one
+reaching outside is refused; a macOS bundle's one top directory is kept;
+a zip's ``member`` folder places its own files alone, and a folder with none is refused; an unknown kind and a member outside the
 directory are refused; a sealed tree has no write bit
 left; removing a sealed tree takes all of it; and an archive placed beside
 what a directory holds replaces its namesakes and leaves the rest. A disk
 image, against faked ``hdiutil`` and ``ditto`` on ``PATH``, is attached
 read-only at a mount point of its own, its one folder copied out and sealed,
-and detached also when the folder is missing; an installer's 7z archive
+an app bundle copied whole under its own name, and detached also when the
+folder is missing; an installer's 7z archive
 lands whole under the artifact's directory.
 """
 
@@ -19,6 +21,7 @@ import sys
 import tarfile
 import threading
 import time
+import warnings
 import zipfile
 
 import pytest
@@ -26,6 +29,7 @@ import pytest
 from neutrino_agent.modules.shared import unpacked_tree
 from neutrino_agent.modules.shared.unpacked_tree import (
     extract_archive,
+    is_bundle_member,
     remove_tree,
     replace_when_free,
     seal_tree,
@@ -75,6 +79,81 @@ def test_a_zip_members_unix_mode_survives_the_unpack_and_the_seal(tmp_path):
     assert mode("code") == 0o555
     assert mode("notes.txt") == 0o440
     assert mode("bare.txt") & 0o222 == 0
+
+
+def _zip_link(archive, name: str, target: str) -> None:
+    link = zipfile.ZipInfo(name)
+    link.external_attr = (stat.S_IFLNK | 0o755) << 16
+    archive.writestr(link, target)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX links")
+def test_a_zip_s_links_land_as_links_and_a_bundle_keeps_its_top(tmp_path):
+    with zipfile.ZipFile(tmp_path / "app.zip", "w") as archive:
+        archive.writestr("Code.app/Contents/Frameworks/F.framework/Versions/A/F", "b")
+        _zip_link(
+            archive, "Code.app/Contents/Frameworks/F.framework/Versions/Current", "A"
+        )
+        _zip_link(
+            archive, "Code.app/Contents/Frameworks/F.framework/F", "Versions/Current/F"
+        )
+
+    unpack_into(str(tmp_path / "app.zip"), "zip", str(tmp_path / "desktop"))
+
+    framework = (
+        tmp_path / "desktop" / "Code.app" / "Contents" / "Frameworks" / "F.framework"
+    )
+    assert os.readlink(framework / "Versions" / "Current") == "A"
+    assert os.readlink(framework / "F") == "Versions/Current/F"
+    assert (framework / "F").read_text() == "b"
+    remove_tree(str(tmp_path / "desktop"))
+
+
+def test_a_zip_link_reaching_outside_is_refused(tmp_path):
+    with zipfile.ZipFile(tmp_path / "bad.zip", "w") as archive:
+        archive.writestr("a/file", "x")
+        _zip_link(archive, "a/out", "../../etc/passwd")
+
+    with pytest.raises(ValueError):
+        extract_archive(str(tmp_path / "bad.zip"), "zip", str(tmp_path / "x"))
+    assert not os.path.lexists(tmp_path / "x" / "a" / "out")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX links")
+def test_a_chain_of_zip_links_reaching_outside_is_refused(tmp_path):
+    """Each link alone stays inside by its name; through the one before it
+    the second reaches above the unpack, and the third would land there."""
+    root = tmp_path / "deep" / "er" / "x"
+    with zipfile.ZipFile(tmp_path / "chain.zip", "w") as archive:
+        _zip_link(archive, "a/b/c/l1", "../../..")
+        _zip_link(archive, "a/b/c/l1/a/b/c/l2", "../../../../../..")
+        _zip_link(archive, "a/b/c/l1/a/b/c/l2/planted", "anything")
+
+    with pytest.raises(ValueError):
+        extract_archive(str(tmp_path / "chain.zip"), "zip", str(root))
+    assert not os.path.lexists(tmp_path / "deep" / "planted")
+    assert not os.path.lexists(tmp_path / "planted")
+    assert [str(path) for path in tmp_path.rglob("planted")] == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX links")
+def test_a_zip_mode_never_follows_a_link(tmp_path):
+    """A link and a file of the same name: the file's mode is not given to
+    what the link names."""
+    with zipfile.ZipFile(tmp_path / "twice.zip", "w") as archive:
+        target = zipfile.ZipInfo("a/g")
+        target.external_attr = (stat.S_IFREG | 0o644) << 16
+        archive.writestr(target, "g")
+        _zip_link(archive, "a/f", "g")
+        same = zipfile.ZipInfo("a/f")
+        same.external_attr = (stat.S_IFREG | 0o777) << 16
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            archive.writestr(same, "x")
+
+    extract_archive(str(tmp_path / "twice.zip"), "zip", str(tmp_path / "x"))
+
+    assert stat.S_IMODE((tmp_path / "x" / "a" / "g").stat().st_mode) == 0o644
 
 
 def test_a_zip_s_member_folder_places_its_own_files_alone(tmp_path):
@@ -327,6 +406,28 @@ def test_a_disk_image_is_attached_read_only_and_its_folder_copied_out(
     assert not os.path.exists(mount)
 
 
+def test_an_app_bundle_is_copied_whole_under_its_own_name(tmp_path, monkeypatch):
+    """Grok Build's disk image: macOS opens ``Grok Build.app`` by its name,
+    so the copy keeps it, its space too."""
+    _fake_image_tools(tmp_path, monkeypatch)
+    bundle = tmp_path / "image" / "Grok Build.app" / "Contents"
+    bundle.mkdir(parents=True)
+    (bundle / "Info.plist").write_text("plist")
+    dmg = tmp_path / "grok.dmg"
+    dmg.write_bytes(b"image")
+    target = tmp_path / "state" / "grok_build_desktop" / "app"
+
+    unpack_into(str(dmg), "dmg", str(target), member="Grok Build.app")
+
+    assert os.listdir(target) == ["Grok Build.app"]
+    assert (target / "Grok Build.app" / "Contents" / "Info.plist").read_text() == (
+        "plist"
+    )
+    assert is_bundle_member("Grok Build.app")
+    assert is_bundle_member("Apps/ZCode.app")
+    assert not is_bundle_member("SiYuan.app/Contents/Resources")
+
+
 def test_an_image_without_the_folder_is_refused_and_detached(tmp_path, monkeypatch):
     log = _fake_image_tools(tmp_path, monkeypatch)
     dmg = tmp_path / "siyuan.dmg"
@@ -507,3 +608,23 @@ def test_an_unpack_whose_rename_is_held_a_moment_still_lands(tmp_path, monkeypat
     assert (tmp_path / "gemini_cli" / "cli.js").read_bytes() == b"js"
     assert calls == ["cli.js", "cli.js"]
     assert len(waits) == 1
+
+
+def test_a_tree_whose_folders_refuse_a_chmod_is_removed_still(tmp_path, monkeypatch):
+    """macOS: a bundle a person opened carries ``com.apple.macl``; root's
+    chmod of it fails with EPERM, its removal does not."""
+    bundle = tmp_path / "desktop" / "Demo.app" / "Contents"
+    bundle.mkdir(parents=True)
+    (bundle / "Info.plist").write_text("plist")
+    real_chmod = os.chmod
+
+    def refusing(path, mode, *args, **kwargs):
+        if os.path.isdir(path):
+            raise PermissionError(1, "Operation not permitted", str(path))
+        return real_chmod(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(os, "chmod", refusing)
+
+    remove_tree(str(tmp_path / "desktop"))
+
+    assert not (tmp_path / "desktop").exists()

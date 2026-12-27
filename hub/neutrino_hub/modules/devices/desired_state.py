@@ -65,10 +65,13 @@ from neutrino_hub.modules.clients.ai_keys import (
 from neutrino_hub.modules.devices.ai_tools import resolved_tool_configs
 from neutrino_hub.modules.devices.catalog import resolved_modules
 from neutrino_hub.modules.devices.manifests import (
+    chosen_components,
+    component_recipe,
     entry_artifacts,
     guest_login_of,
     load_module_manifests,
     load_tool_manifests,
+    module_components,
     resolve_platform_entry,
 )
 from neutrino_hub.modules.devices.constants import (
@@ -92,11 +95,14 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_SAMBA_USER_PREFIX,
     DEVICE_SAMBA_USER_CUT_OS,
     DEVICE_SSH_SERVER_KEY_KEY,
+    DEVICE_PROGRAMS_PATH_MODULES,
     DEVICE_SSH_SERVER_MODULE,
     DEVICE_TERMINAL_MODULE,
     DEVICE_RETRY_MARK_KEY,
     DEVICE_TAKEN_OVER_KEY,
     DEVICE_AUTO_UPDATE_KEY,
+    DEVICE_CAPABILITY_NETWORK_APP,
+    DEVICE_COMPONENTS_KEY,
     DEVICE_FORWARDER_TOKEN_EXPIRY_BYTES,
     DEVICE_FORWARDER_TOKEN_LIFETIME_S,
     DEVICE_FORWARDER_TOKEN_NONCE_BYTES,
@@ -332,8 +338,8 @@ def account_layer_agent_config(
         context_lengths: Each served name's ``{context_length,
             input_limit, output_limit}``, for such a module; None names none.
         programs_of: Account to the modules with a launcher it is enabled
-            in, which the Terminal's accounts and the SSH server's instances
-            carry; None names none.
+            in, which the Terminal's accounts and the SSH server's and
+            OpenIDEA's instances carry; None names none.
 
     Returns:
         The Terminal module's ``{accounts: [{account, shell_path,
@@ -398,6 +404,7 @@ def account_layer_agent_config(
             sent[sealed.opened_key] = opened
         if row.name == DEVICE_SSH_SERVER_MODULE:
             sent["shell_path"] = by_name[account].shell_path
+        if row.name in DEVICE_PROGRAMS_PATH_MODULES:
             sent["programs"] = list(programs.get(account) or [])
         if row.is_login_named:
             _with_password(sent, by_name[account], is_windows)
@@ -828,7 +835,8 @@ class DesiredStateStore:
             machine's choice, empty while it follows the tested one.
             ``is_taken_over`` stands true beside them while the hub took
             the module over and no press has touched it since, and
-            ``is_auto_update`` where the file names the module's switch.
+            ``is_auto_update`` where the file names the module's switch, and
+            ``components`` where it names the machine's chosen components.
         """
         try:
             stored = read_config(self._path(key, DEVICE_MODULES_FILE))
@@ -851,6 +859,10 @@ class DesiredStateStore:
                 if isinstance(entry.get(DEVICE_AUTO_UPDATE_KEY), bool):
                     modules[str(name)][DEVICE_AUTO_UPDATE_KEY] = entry[
                         DEVICE_AUTO_UPDATE_KEY
+                    ]
+                if isinstance(entry.get(DEVICE_COMPONENTS_KEY), list):
+                    modules[str(name)][DEVICE_COMPONENTS_KEY] = [
+                        str(component) for component in entry[DEVICE_COMPONENTS_KEY]
                     ]
         return modules
 
@@ -921,8 +933,9 @@ class DesiredStateStore:
                 "is_settled": False,
                 "version": held.get("version", ""),
             }
-            if DEVICE_AUTO_UPDATE_KEY in held:
-                modules[module][DEVICE_AUTO_UPDATE_KEY] = held[DEVICE_AUTO_UPDATE_KEY]
+            for kept in (DEVICE_AUTO_UPDATE_KEY, DEVICE_COMPONENTS_KEY):
+                if kept in held:
+                    modules[module][kept] = held[kept]
             if is_taken_over:
                 modules[module][DEVICE_TAKEN_OVER_KEY] = True
             write_config(self._path(key, DEVICE_MODULES_FILE), {"modules": modules})
@@ -1006,8 +1019,9 @@ class DesiredStateStore:
                 "is_settled": held.get("is_settled", False),
                 "version": str(version or ""),
             }
-            if DEVICE_AUTO_UPDATE_KEY in held:
-                modules[module][DEVICE_AUTO_UPDATE_KEY] = held[DEVICE_AUTO_UPDATE_KEY]
+            for kept in (DEVICE_AUTO_UPDATE_KEY, DEVICE_COMPONENTS_KEY):
+                if kept in held:
+                    modules[module][kept] = held[kept]
             write_config(self._path(key, DEVICE_MODULES_FILE), {"modules": modules})
 
     def auto_update_of(self, key: str, module: str) -> "bool | None":
@@ -1048,6 +1062,50 @@ class DesiredStateStore:
                 "version": "",
             }
             modules[module] = {**held, DEVICE_AUTO_UPDATE_KEY: bool(is_auto_update)}
+            write_config(self._path(key, DEVICE_MODULES_FILE), {"modules": modules})
+
+    def components_of(self, key: str, module: str) -> "list | None":
+        """One device's chosen components of one module.
+
+        Args:
+            key: The device key.
+            module: The module name.
+
+        Returns:
+            The ids the file names; None while it names none, which chooses
+            every component the machine can install.
+        """
+        return self.modules(key).get(module, {}).get(DEVICE_COMPONENTS_KEY)
+
+    def set_components(
+        self,
+        key: str,
+        module: str,
+        components: list,
+        *,
+        unnamed_want: str = CHANNEL_MODULE_STATE_ABSENT,
+    ) -> None:
+        """Write the components one device is to install of one module.
+
+        Args:
+            key: The device key.
+            module: The module name.
+            components: The chosen ids.
+            unnamed_want: The ``want`` of a module the file does not name yet;
+                ``absent`` is written settled, so the state names no such
+                module.
+        """
+        with CONFIG_WRITE_LOCK:
+            modules = self.modules(key)
+            held = modules.get(module) or {
+                "want": unnamed_want,
+                "is_settled": unnamed_want == CHANNEL_MODULE_STATE_ABSENT,
+                "version": "",
+            }
+            modules[module] = {
+                **held,
+                DEVICE_COMPONENTS_KEY: [str(name) for name in components],
+            }
             write_config(self._path(key, DEVICE_MODULES_FILE), {"modules": modules})
 
     def settle_want(self, key: str, module: str) -> bool:
@@ -1905,16 +1963,20 @@ class DesiredStateStore:
         machine_slug: str = SERVICES_MACHINE_SLUG_FALLBACK,
         releases: "ModuleReleaseStore | None" = None,
         newest_runs: "dict | None" = None,
+        on_unmade=None,
     ) -> tuple:
         """One device's whole desired state and its hash.
 
         Every module ``modules.json`` names and has not settled is sent with
-        its ``want``, the recipe of the version the machine chose, and
+        its ``want``, the recipe of the version the machine chose with the
+        components the machine installs and their shortcuts, and
         ``is_taken_over`` while the takeover mark stands. On a module whose
         data moves forward only, a chosen or tested version older than the
         module's newest run gives way to the newest run's recipe, and a
         newest run the feeds do not list holds the module with
-        ``is_taken_over``, ``modules.json`` unchanged. One it
+        ``is_taken_over``, ``modules.json`` unchanged. A chosen version whose
+        made files the hub's cache has not made holds the module the same
+        way until they are made. One it
         does not name, and one the machine has already settled, is left out,
         so the agent leaves it as it is. The three modules the agent
         carries, ``terminal``, ``remote_desktop`` and ``ssh_server``, are
@@ -1945,6 +2007,9 @@ class DesiredStateStore:
                 module its tested recipe.
             newest_runs: Module to the newest version it has run at on the
                 machine, as its last report says; None is none.
+            on_unmade: Called with ``(module, version, names)`` for a chosen
+                version whose made files of those names are not made yet;
+                None calls nothing.
 
         Returns:
             ``(desired, hash)``, the document being
@@ -1982,16 +2047,33 @@ class DesiredStateStore:
             )
             if version and releases is not None and recipe:
                 chosen = releases.recipe(name, platform, version)
+                unmade = [] if chosen else releases.unmade(name, platform, version)
+                if unmade:
+                    is_held = True
+                    if on_unmade is not None:
+                        on_unmade(name, version, unmade)
                 recipe = chosen if chosen else recipe
             if name == DEVICE_COMFYUI_MODULE:
                 recipe = comfyui.built_recipe(
                     self.read(key, name), platform, shared["manifests"]
                 )
+            manifest = shared["manifests"].get(name)
+            components = chosen_components(
+                manifest,
+                resolve_platform_entry(manifest or {}, platform)[1],
+                platform,
+                entry.get(DEVICE_COMPONENTS_KEY),
+            )
+            recipe = component_recipe(recipe, manifest, platform, components)
+            config = self.agent_config(
+                key, name, self.read(key, name), platform, **shared
+            )
+            is_served = _serves_instances(manifest, components)
+            if components and "instances" in config and not is_served:
+                config["instances"] = []
             modules[name] = {
                 "want": entry["want"],
-                "config": self.agent_config(
-                    key, name, self.read(key, name), platform, **shared
-                ),
+                "config": config,
                 "install": recipe,
             }
             if marks.get(name):
@@ -2120,6 +2202,15 @@ def _fresh_token(secret: str, now: "float | None") -> str:
         secret,
         expiry=int(moment) + DEVICE_FORWARDER_TOKEN_LIFETIME_S,
         nonce=secrets.token_bytes(DEVICE_FORWARDER_TOKEN_NONCE_BYTES),
+    )
+
+
+def _serves_instances(manifest: "dict | None", components: list) -> bool:
+    """Whether one of the components a machine installs gives a network app, whose instances the module runs."""
+    held = module_components(manifest)
+    return any(
+        DEVICE_CAPABILITY_NETWORK_APP in (held.get(name) or {}).get("capabilities", ())
+        for name in components
     )
 
 

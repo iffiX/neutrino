@@ -3,9 +3,9 @@
 What these pin: the rows come in the order the machine page lists them,
 every row's kind is one of the six and its kind chip the one
 module_install.md names for the module; the account-layer rows are the
-twenty-one the shared router, the accounts form and the state composition
+twenty-three the shared router, the accounts form and the state composition
 are driven by, each with the fields it seals; the programs run as an
-account are eight of them and the command line programs ten, sealing
+account are ten of them and the command line programs twelve, sealing
 nothing; the modules with a launcher are the command line programs,
 CodeBuddy Code and Kimi Code; a row's file and panel are named after the
 module unless the table says otherwise; the modules that use the AI
@@ -57,6 +57,7 @@ def test_the_rows_come_in_the_order_every_list_of_modules_shows():
         "ollama",
         "comfyui",
         "vscode",
+        "vs_codium",
         "code_server",
         "cloudcli",
         "codeg",
@@ -73,6 +74,9 @@ def test_the_rows_come_in_the_order_every_list_of_modules_shows():
         "gemini_cli",
         "pi",
         "agy",
+        "grok_build_desktop",
+        "zcode",
+        "openidea",
         "siyuan",
         "podman",
         "hermes_webui",
@@ -98,6 +102,7 @@ def test_every_row_is_one_of_the_six_kinds():
         "ollama": DEVICE_MODULE_KIND_SERVICE_ACCOUNT,
         "comfyui": DEVICE_MODULE_KIND_SERVICE_ACCOUNT,
         "vscode": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
+        "vs_codium": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
         "code_server": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
         "cloudcli": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
         "codeg": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
@@ -114,6 +119,9 @@ def test_every_row_is_one_of_the_six_kinds():
         "gemini_cli": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
         "pi": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
         "agy": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        "grok_build_desktop": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        "zcode": DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        "openidea": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
         "siyuan": DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
         "podman": DEVICE_MODULE_KIND_SYSTEM_PACKAGE,
         "hermes_webui": DEVICE_MODULE_KIND_CONTAINER,
@@ -132,6 +140,7 @@ def test_every_row_names_the_kind_chip_of_its_module():
         "ollama": DEVICE_KIND_SYSTEM_SERVICE,
         "comfyui": DEVICE_KIND_SYSTEM_SERVICE,
         "vscode": DEVICE_KIND_ACCOUNT_SERVICE,
+        "vs_codium": DEVICE_KIND_ACCOUNT_SERVICE,
         "code_server": DEVICE_KIND_ACCOUNT_SERVICE,
         "cloudcli": DEVICE_KIND_ACCOUNT_SERVICE,
         "codeg": DEVICE_KIND_ACCOUNT_SERVICE,
@@ -148,6 +157,9 @@ def test_every_row_names_the_kind_chip_of_its_module():
         "gemini_cli": DEVICE_KIND_PROGRAM,
         "pi": DEVICE_KIND_PROGRAM,
         "agy": DEVICE_KIND_PROGRAM,
+        "grok_build_desktop": DEVICE_KIND_PROGRAM,
+        "zcode": DEVICE_KIND_PROGRAM,
+        "openidea": DEVICE_KIND_ACCOUNT_SERVICE,
         "siyuan": DEVICE_KIND_ACCOUNT_SERVICE,
         "podman": DEVICE_KIND_SYSTEM_SERVICE,
         "hermes_webui": DEVICE_KIND_SYSTEM_SERVICE,
@@ -156,12 +168,13 @@ def test_every_row_names_the_kind_chip_of_its_module():
     }
 
 
-def test_the_account_layer_is_twenty_one_rows_in_table_order():
+def test_the_account_layer_is_its_rows_in_table_order():
     assert account_layer_names() == (
         "terminal",
         "ssh_server",
         "samba",
         "vscode",
+        "vs_codium",
         "code_server",
         "cloudcli",
         "codeg",
@@ -178,6 +191,7 @@ def test_the_account_layer_is_twenty_one_rows_in_table_order():
         "gemini_cli",
         "pi",
         "agy",
+        "openidea",
         "siyuan",
     )
     assert command_line_program_names() == (
@@ -191,21 +205,25 @@ def test_the_account_layer_is_twenty_one_rows_in_table_order():
         "gemini_cli",
         "pi",
         "agy",
+        "grok_build_desktop",
+        "zcode",
     )
     assert launcher_program_names() == (
         "codebuddy_code",
         "kimi_code",
-        *command_line_program_names(),
+        *command_line_program_names()[:-2],
     )
     assert [row.name for row in account_layer_rows()] == list(account_layer_names())
     assert account_program_names() == (
         "vscode",
+        "vs_codium",
         "code_server",
         "cloudcli",
         "codeg",
         "dsh",
         "codebuddy_code",
         "kimi_code",
+        "openidea",
         "siyuan",
     )
     assert [row.name for row in account_program_rows()] == list(account_program_names())
@@ -231,6 +249,7 @@ def test_each_account_layer_row_seals_its_own_fields():
         "terminal": [],
         "ssh_server": [("private_key_sealed", "authorized_key")],
         "vscode": [("token_sealed", "token")],
+        "vs_codium": [("secret_sealed", "secret")],
         "code_server": [("secret_sealed", "secret")],
         "cloudcli": [
             ("web_password_sealed", "web_password"),
@@ -250,6 +269,7 @@ def test_each_account_layer_row_seals_its_own_fields():
         "gemini_cli": [],
         "pi": [],
         "agy": [],
+        "openidea": [("secret_sealed", "secret")],
         "siyuan": [
             ("secret_sealed", "secret"),
             ("access_code_sealed", "access_code"),
@@ -359,32 +379,38 @@ def test_each_program_run_as_an_account_names_its_token_its_login_and_its_forwar
         name: (row.token_field, row.is_token_minted) for name, row in rows.items()
     } == {
         "vscode": ("token_sealed", False),
+        "vs_codium": ("secret_sealed", True),
         "code_server": ("secret_sealed", True),
         "cloudcli": ("token_secret_sealed", True),
         "codeg": ("secret_sealed", True),
         "dsh": ("secret_sealed", True),
         "codebuddy_code": ("secret_sealed", True),
         "kimi_code": ("secret_sealed", True),
+        "openidea": ("secret_sealed", True),
         "siyuan": ("secret_sealed", True),
     }
     assert {name: row.is_login_named for name, row in rows.items()} == {
         "vscode": True,
+        "vs_codium": True,
         "code_server": False,
         "cloudcli": True,
         "codeg": True,
         "dsh": True,
         "codebuddy_code": True,
         "kimi_code": True,
+        "openidea": True,
         "siyuan": True,
     }
     assert {name: row.has_forwarder for name, row in rows.items()} == {
         "vscode": False,
+        "vs_codium": True,
         "code_server": True,
         "cloudcli": True,
         "codeg": True,
         "dsh": True,
         "codebuddy_code": True,
         "kimi_code": True,
+        "openidea": True,
         "siyuan": True,
     }
     assert rows["vscode"].config_head == (("address", ""),)
@@ -413,6 +439,7 @@ def test_each_row_names_its_published_entry():
         "ollama": ("ollama_module", "Ollama"),
         "comfyui": ("comfyui_module", "ComfyUI"),
         "vscode": ("vscode_module", "VS Code ({account})"),
+        "vs_codium": ("vs_codium_module", "VSCodium ({account})"),
         "code_server": ("code_server_module", "code-server ({account})"),
         "cloudcli": ("cloudcli_module", "CloudCLI ({account})"),
         "codeg": ("codeg_module", "Codeg ({account})"),
@@ -429,6 +456,9 @@ def test_each_row_names_its_published_entry():
         "gemini_cli": ("", ""),
         "pi": ("", ""),
         "agy": ("", ""),
+        "grok_build_desktop": ("", ""),
+        "zcode": ("", ""),
+        "openidea": ("openidea_module", "OpenIDEA ({account})"),
         "siyuan": ("siyuan_module", "SiYuan ({account})"),
         "podman": ("container", ""),
         "hermes_webui": ("hermes_webui_module", "Hermes WebUI"),
@@ -459,6 +489,8 @@ def test_a_row_is_frozen_and_an_unknown_name_is_refused():
 def test_each_command_line_program_runs_as_its_login_with_no_page_or_key():
     for name in command_line_program_names():
         row = module_row(name)
+        if name in DESKTOP_PROGRAMS:
+            continue
 
         assert row.kind == DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM
         assert (row.is_account_layer, row.is_login_named) == (True, True)
@@ -467,6 +499,28 @@ def test_each_command_line_program_runs_as_its_login_with_no_page_or_key():
             "",
             False,
         )
+
+
+# The programs with a window, which serve no account of their own: the
+# engine makes one shortcut every account sees.
+DESKTOP_PROGRAMS = ("grok_build_desktop", "zcode")
+
+
+def test_a_desktop_program_serves_no_account_and_publishes_nothing():
+    for name in DESKTOP_PROGRAMS:
+        row = module_row(name)
+
+        assert (row.kind, row.kind_chip, row.accounts) == (
+            DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+            DEVICE_KIND_PROGRAM,
+            "none",
+        )
+        assert (row.is_login_named, row.has_forwarder, row.is_gateway_used) == (
+            False,
+            False,
+            False,
+        )
+        assert name not in launcher_program_names()
 
 
 # The accounts page's one module table (agent/accounts.md, "Which modules
@@ -480,6 +534,7 @@ SERVES = {
     "ollama": "none",
     "comfyui": "one",
     "vscode": "several",
+    "vs_codium": "several",
     "code_server": "several",
     "cloudcli": "several",
     "codeg": "several",
@@ -496,6 +551,9 @@ SERVES = {
     "gemini_cli": "several",
     "pi": "several",
     "agy": "several",
+    "grok_build_desktop": "none",
+    "zcode": "none",
+    "openidea": "several",
     "siyuan": "several",
     "podman": "one",
     "hermes_webui": "one",

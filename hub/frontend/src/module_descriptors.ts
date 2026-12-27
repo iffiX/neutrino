@@ -58,6 +58,12 @@ export const MODULE_DESCRIPTORS: Record<string, ModuleDescriptor> = {
     applyHint: "ui.vscode.apply_hint",
     field: null,
   },
+  vs_codium: {
+    name: "vs_codium",
+    apply: "ui.vs_codium.apply",
+    applyHint: "ui.vs_codium.apply_hint",
+    field: null,
+  },
   code_server: {
     name: "code_server",
     apply: "ui.code_server.apply",
@@ -92,6 +98,12 @@ export const MODULE_DESCRIPTORS: Record<string, ModuleDescriptor> = {
     name: "kimi_code",
     apply: "ui.kimi_code.apply",
     applyHint: "ui.kimi_code.apply_hint",
+    field: null,
+  },
+  openidea: {
+    name: "openidea",
+    apply: "ui.openidea.apply",
+    applyHint: "ui.openidea.apply_hint",
     field: null,
   },
   claude_code: {

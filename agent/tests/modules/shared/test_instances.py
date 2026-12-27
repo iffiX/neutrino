@@ -32,13 +32,18 @@ changed by the hooks asks for a configure task; the first reading after
 the agent starts asks for one when an instance is owed a start; and an
 instance whose account is not signed in at the desktop keeps the module
 running, never reads ``page_silent``, and carries ``account_not_signed_in``
-until the module stops.
+until the module stops; a program the module keeps lands where the hooks
+say, and a module whose hooks name no place is ``install_failed``; on
+Windows an msi's program with no package mark is the person's, installed
+over by no msi, removed by no uninstall and reported with
+``has_package_mark`` false, and the module's own copy carries the mark.
 """
 
 import dataclasses
 import functools
 import io
 import json
+import ntpath
 import os
 import socket
 import stat
@@ -66,6 +71,7 @@ from neutrino_agent.modules.shared.instances import (
 )
 from neutrino_agent.modules.shared.base import ModuleStep
 from neutrino_agent.modules.shared.loopback_port import is_port_refused
+from neutrino_agent.modules.shared.package import keep_artifact
 from neutrino_agent.modules.shared.subprocess_run import CommandResult
 from neutrino_agent.modules.siyuan.hooks import SiyuanHooks
 from neutrino_agent.modules.ssh_server.hooks import SshServerHooks
@@ -1622,6 +1628,238 @@ def test_an_uninstall_deletes_the_modules_directory(runner, tmp_path):
     assert not (tmp_path / "state" / "demo").exists()
 
 
+MSI_RECIPE = {
+    "runner": "demo",
+    "method": "hub",
+    "params": {
+        "artifacts": [
+            {
+                "name": "desktop",
+                "kind": "msi",
+                "directory": "desktop",
+                "component": "desktop",
+            },
+            {"name": "web", "kind": "tar_gz", "directory": "web", "component": "web"},
+        ]
+    },
+}
+
+
+def test_an_uninstall_takes_each_kept_msi_off_by_its_file(
+    runner, tmp_path, monkeypatch
+):
+    kept = tmp_path / "state" / "demo" / "desktop" / "desktop.msi"
+    kept.parent.mkdir(parents=True)
+    kept.write_bytes(b"\xd0\xcf\x11\xe0")
+    removed = []
+    monkeypatch.setattr(
+        instances_module.installers,
+        "uninstall_msi_file",
+        lambda path, *, log_path: removed.append((path, log_path)),
+    )
+
+    runner.uninstall(MSI_RECIPE)
+
+    assert removed == [(str(kept), str(kept.parent / "desktop_uninstall.log"))]
+    assert not (tmp_path / "state" / "demo").exists()
+
+
+def test_an_msi_kept_under_a_directory_of_another_name_is_taken_off(
+    runner, tmp_path, monkeypatch
+):
+    """OpenIDEA keeps its msi, the artifact ``desktop``, in ``installer``."""
+    recipe = {
+        "runner": "demo",
+        "method": "hub",
+        "params": {
+            "artifacts": [
+                {
+                    "name": "desktop",
+                    "kind": "msi",
+                    "directory": "installer",
+                    "component": "desktop",
+                }
+            ]
+        },
+    }
+    received = tmp_path / "received.msi"
+    received.write_bytes(b"\xd0\xcf\x11\xe0")
+    kept = keep_artifact(
+        recipe["params"]["artifacts"][0],
+        str(received),
+        module_dir=str(tmp_path / "state" / "demo"),
+        join=os.path.join,
+    )
+    removed = []
+    monkeypatch.setattr(
+        instances_module.installers,
+        "uninstall_msi_file",
+        lambda path, *, log_path: removed.append(path),
+    )
+
+    runner.uninstall(recipe)
+
+    assert kept == str(tmp_path / "state" / "demo" / "installer" / "desktop.msi")
+    assert removed == [kept]
+
+
+def test_an_uninstall_with_no_kept_msi_runs_no_msiexec(runner, monkeypatch):
+    monkeypatch.setattr(
+        instances_module.installers,
+        "uninstall_msi_file",
+        lambda path, *, log_path: pytest.fail("msiexec ran"),
+    )
+
+    runner.uninstall(MSI_RECIPE)
+
+
+class MsiDemoHooks(DemoHooks):
+    """A module whose desktop program is an msi's, under Program Files."""
+
+    msi_program_parts = ("Demo", "demo.exe")
+
+
+def windows_msi_runner(machine, tmp_path, monkeypatch, msiexec):
+    """A Windows runner whose Program Files is under ``tmp_path``, its msiexec ``msiexec``."""
+    monkeypatch.setenv("ProgramFiles", str(tmp_path / "pf"))
+    monkeypatch.setattr(instances_module.installers, "install_msi", msiexec)
+    return InstancesModuleRunner(
+        hooks_class=MsiDemoHooks,
+        platform=Platform(os_name="windows", root=str(tmp_path)),
+        log=lambda line: None,
+        machine=machine,
+        forwarder_factory=FakeForwarder,
+    )
+
+
+def msi_program(tmp_path) -> str:
+    """Where the Windows runner finds the msi's program."""
+    return ntpath.join(str(tmp_path / "pf"), "Demo", "demo.exe")
+
+
+def received_msi(tmp_path):
+    """The msi as the package stream hands it over."""
+    path = tmp_path / "received.msi"
+    path.write_bytes(b"\xd0\xcf\x11\xe0")
+    return str(path)
+
+
+def test_a_person_s_own_msi_program_gets_no_msi_and_reads_unmarked(
+    machine, tmp_path, monkeypatch
+):
+    open(msi_program(tmp_path), "w").close()
+    runner = windows_msi_runner(
+        machine,
+        tmp_path,
+        monkeypatch,
+        lambda path, *, log_path: pytest.fail("msiexec ran"),
+    )
+    monkeypatch.setattr(
+        instances_module.installers,
+        "uninstall_msi_file",
+        lambda path, *, log_path: pytest.fail("msiexec removed the person's copy"),
+    )
+    artifact = MSI_RECIPE["params"]["artifacts"][0]
+
+    runner.install_artifact(MSI_RECIPE, dict(artifact), received_msi(tmp_path))
+
+    assert runner.details(MSI_RECIPE)["has_package_mark"] is False
+    assert runner.is_software_kept()
+    runner.uninstall_package(MSI_RECIPE, dict(artifact))
+    runner.uninstall(MSI_RECIPE)
+    assert os.path.isfile(msi_program(tmp_path))
+
+
+def test_the_module_s_own_msi_program_carries_the_mark_and_is_uninstalled(
+    machine, tmp_path, monkeypatch
+):
+    def install(path, *, log_path):
+        open(msi_program(tmp_path), "w").close()
+
+    runner = windows_msi_runner(machine, tmp_path, monkeypatch, install)
+    removed = []
+    monkeypatch.setattr(
+        instances_module.installers,
+        "uninstall_msi_file",
+        lambda path, *, log_path: removed.append(path),
+    )
+    artifact = MSI_RECIPE["params"]["artifacts"][0]
+
+    runner.install_artifact(MSI_RECIPE, dict(artifact), received_msi(tmp_path))
+
+    assert runner.details(MSI_RECIPE)["has_package_mark"] is True
+    assert not runner.is_software_kept()
+    runner.uninstall(MSI_RECIPE)
+    assert len(removed) == 1
+
+
+def test_an_msi_that_leaves_no_program_drops_the_mark(machine, tmp_path, monkeypatch):
+    runner = windows_msi_runner(
+        machine, tmp_path, monkeypatch, lambda path, *, log_path: None
+    )
+    artifact = MSI_RECIPE["params"]["artifacts"][0]
+
+    runner.install_artifact(MSI_RECIPE, dict(artifact), received_msi(tmp_path))
+
+    assert "has_package_mark" not in runner.details(MSI_RECIPE)
+    open(msi_program(tmp_path), "w").close()
+    assert runner.details(MSI_RECIPE)["has_package_mark"] is False
+
+
+def test_a_desktop_component_not_chosen_reports_no_package_mark(
+    machine, tmp_path, monkeypatch
+):
+    open(msi_program(tmp_path), "w").close()
+    runner = windows_msi_runner(
+        machine, tmp_path, monkeypatch, lambda path, *, log_path: None
+    )
+
+    details = runner.details({**MSI_RECIPE, "components": ["web"]})
+
+    assert "has_package_mark" not in details
+
+
+def test_a_component_s_removal_stops_the_instances_first(runner, tmp_path, monkeypatch):
+    web = tmp_path / "state" / "demo" / "web"
+    web.mkdir(parents=True)
+    seen = []
+    monkeypatch.setattr(runner, "stop", lambda: seen.append(web.exists()))
+
+    runner.remove_component(MSI_RECIPE, "web")
+
+    assert seen == [True]
+    assert not web.exists()
+
+
+class WebDemoHooks(DemoHooks):
+    """A module whose instances run the ``web`` component's files alone."""
+
+    instance_component = "web"
+
+
+def test_removing_a_component_the_instances_do_not_run_leaves_them_running(
+    machine, platform, tmp_path, monkeypatch
+):
+    runner = InstancesModuleRunner(
+        hooks_class=WebDemoHooks,
+        platform=platform,
+        log=lambda line: None,
+        machine=machine,
+        forwarder_factory=FakeForwarder,
+    )
+    (tmp_path / "state" / "demo" / "desktop").mkdir(parents=True)
+    (tmp_path / "state" / "demo" / "web").mkdir(parents=True)
+    stops = []
+    monkeypatch.setattr(runner, "stop", lambda: stops.append(True))
+
+    runner.remove_component(MSI_RECIPE, "desktop")
+
+    assert stops == []
+    assert not (tmp_path / "state" / "demo" / "desktop").exists()
+    runner.remove_component(MSI_RECIPE, "web")
+    assert stops == [True]
+
+
 def test_an_uninstall_deletes_what_a_first_start_cut_short_wrote(
     runner, systemd, tmp_path
 ):
@@ -2162,3 +2400,24 @@ def test_a_stopped_instance_or_none_is_not_restarted(runner, systemd):
     runner.apply(TWO)
 
     assert systemd.units("restart") == []
+
+
+# --- a program the module keeps ---
+
+
+def test_a_program_is_kept_where_the_hooks_say_and_none_without_a_place(
+    runner, machine, platform
+):
+    class KeepingHooks(DemoHooks):
+        def binary_path(self, artifact):
+            return "/kept/" + artifact["name"]
+
+    keeping = InstancesModuleRunner(
+        hooks_class=KeepingHooks, platform=platform, machine=machine
+    )
+    artifact = {"name": "desk", "kind": "appimage"}
+
+    assert keeping.binary_path({}, artifact) == "/kept/desk"
+    with pytest.raises(ModuleApplyError) as caught:
+        runner.binary_path({}, artifact)
+    assert caught.value.code == "install_failed"

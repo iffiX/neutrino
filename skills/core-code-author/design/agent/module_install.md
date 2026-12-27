@@ -18,8 +18,10 @@ is the module's identity, the same on every platform:
 | `name` | the module's name, as the state and the routes spell it |
 | `title` | the name every surface shows |
 | `description` | one line on what the module does |
-| `publisher` | who publishes the software, such as `coder/code-server` or `Microsoft` |
+| `publisher` | who publishes the software, such as `VSCodium` or `Microsoft` |
 | `is_data_forward_only` | true when the software migrates its data forward and never back, as Gitea does: the module then installs no version older than the newest it has run on the machine; absent is false, and every listed version installs, older ones too ("Module versions") |
+| `is_obsolete` | true for a module no longer supported: a copy installed runs and uninstalls, and nothing installs it anew ("A module no longer supported"); absent is false |
+| `components` | the parts of a module a machine installs one by one, by id, each `{title, capabilities, desktop}`; absent for a module of one component, which installs whole as before ("Components") |
 | `uninstall_data` | `{is_deleted, text}`: what an uninstall does to the module's data, the line the uninstall dialog shows ([../ui_behavior.md](../ui_behavior.md), "The machine page"); `is_deleted` is true when the data goes with the module, and `text` is the line in each language of the panel, keyed `en` and `zh-CN` |
 | `memory_mib` | optional, and only on a module whose entries name the `container` method: the memory in MiB its containers run in without swapping from their first start, a whole number above 0; on Windows and macOS the hub sums it over the container modules of a machine against the Podman machine's memory ([modules/containers.md](modules/containers.md), "Memory for the container modules") |
 | `web_share` | `{guest_login}`, present for every module with a page and absent for a module without one: `guest_login` is how an App share's visitor is signed in, `app` for the app's own login page, `guest_account` for one account of the app per share, which the forwarder signs every visitor of that share in as, and `run_account` for the account the app runs as, which the visitor is signed in as, the way the owner's clients are ([module_template.md](module_template.md), "The run") |
@@ -45,7 +47,7 @@ A platform entry is `{runner, min_version, install, requires}`:
 | Every manifest of a module a person can uninstall names `uninstall_data`, with a line in each language of the panel, of which English and Simplified Chinese the loader requires; a module whose entries name the method `agent` names none. The loader refuses a manifest without it, and one whose `is_deleted` disagrees with its entries: true beside a `system` or `builtin` entry or a `hub` entry whose `is_data_kept` is true, false beside a `container` entry or a `hub` entry whose `is_data_kept` is false. | Every module's uninstall shows one dialog, and the line in it is the one place a person reads what happens to their data before it happens. |
 | A line names the data by what the person keeps in it, and where it stays when it stays. `{data_dir}` in a line is the module's per-account data directory on the machine's system ([module_template.md](module_template.md), "Disk layout"), which the hub writes in before it sends the row. | A path is the answer to "where are my notes now"; the hub knows the machine's system, and one line serves all three. |
 | Every module with a page names `web_share`, so an App share can offer every `web` entry; a module without a page names none. | A person shares the app they use, and the share dialog says what a visitor holds in it ([../ui_behavior.md](../ui_behavior.md), "The Clients page"). |
-| code-server, VS Code, Codeg, CloudCLI, DeepSeek Harness, Kimi Code, Hermes WebUI, AstrBot, SiYuan and ComfyUI name `{guest_login: run_account}`. | Each has one user, the account it runs as, and signs every browser in as that user, a visitor's as the owner's; the visitor can do whatever the app lets that account do until the share ends. ComfyUI has no user at all, and its forwarder signs every browser into its one workspace ([modules/comfyui.md](modules/comfyui.md), "The page"). |
+| VSCodium, code-server, VS Code, Codeg, CloudCLI, DeepSeek Harness, Kimi Code, Hermes WebUI, AstrBot, SiYuan and ComfyUI name `{guest_login: run_account}`. | Each has one user, the account it runs as, and signs every browser in as that user, a visitor's as the owner's; the visitor can do whatever the app lets that account do until the share ends. ComfyUI has no user at all, and its forwarder signs every browser into its one workspace ([modules/comfyui.md](modules/comfyui.md), "The page"). |
 | Ayakaleaf names `{guest_login: guest_account}` ([modules/ayakaleaf.md](modules/ayakaleaf.md), "The guest account"). | The app has accounts of its own and shares a project with an account, so a visitor works in what the owner shares with that account and sees nothing else. |
 | Gitea names `{guest_login: app}`, and a declared app's `web` entry and a container's, declared or started by hand, are offered as they are, with `guest_login` `app`, and have no manifest. | Gitea has accounts and a login page of its own, and the hub holds no login of the others, so the visitor meets the app's own login page, the guard the person already set. |
 | The loader refuses a `web_share` of another shape, and a `guest_login` outside the three. | A manifest decides what a visitor holds, so a wrong one fails the suite. |
@@ -71,7 +73,7 @@ the client's own pin.
 | `agent` | `{}` | the agent's own package | the agent's install | Terminal, Remote desktop, the SSH server |
 | `builtin` | `{}` | the system itself | nothing; the runner checks that the software is there | the file share on Windows and macOS |
 | `system` | `{version: "system", packages, pre_install, verify, uninstall: {packages, post_uninstall}}` | the system's package repositories | the system's package manager, run by the agent | the file share and Containers on Linux |
-| `hub` | `{version, releases, artifacts, packages, verify, uninstall: {post_uninstall, is_data_kept}}` | the publisher's release, fetched into the hub's cache | the agent, from the `package` stream | Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, SiYuan, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi, Antigravity CLI, Containers on Windows and macOS |
+| `hub` | `{version, releases, artifacts, packages, verify, uninstall: {post_uninstall, is_data_kept}}`, `verify` one command per component in a module of several components ("Components") | the publisher's release, fetched into the hub's cache | the agent, from the `package` stream | Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, SiYuan, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi, Antigravity CLI, Containers on Windows and macOS |
 | `container` | `{version, releases, artifacts, source_sets}`, `releases` and `source_sets` optional | the registries each image's `sources` name | the Containers module's Podman | Hermes WebUI ([modules/hermes_webui.md](modules/hermes_webui.md)), Ayakaleaf ([modules/ayakaleaf.md](modules/ayakaleaf.md)), AstrBot ([modules/astrbot.md](modules/astrbot.md)) |
 
 `pre_install` is optional, for a system that needs a step before its package
@@ -107,6 +109,7 @@ in [../ui_text.md](../ui_text.md), "The machine page's words".
 | The kind chip names how many copies of the module run and as whom. System service (系统服务): one runs for the whole system, as the module's own service account, as root or SYSTEM, or in containers. Account service (账户服务): one runs for each enabled account, as that account. Program (普通程序): none runs until a person runs it, as that person, and its tab holds no **Start** and no **Stop**. | A person reads from the kind whether the module runs once for the whole system or once for each account, and as whom. Who the software runs as decides whose files it reaches. |
 | The hub's description table names each module's kind chip once, and the module row carries its word as `kind`: `system_service`, `account_service` or `program`. Which module reads which word is the one module table of [accounts.md](accounts.md), "Which modules serve which accounts". The modules the agent carries read their kind too, though their tab holds no **Start**, since the agent runs them. | No other field of the table names how a module runs. File share keeps a record for each enabled account and runs one SMB server for the whole system. The agent carries Terminal, one shell for each account, and Remote desktop, one for the whole system. |
 | A module whose manifest says `is_data_forward_only` shows a third chip after the kind chip, Upgrade only (只能升级). The module row carries the flag as `is_data_forward_only`. | A person reads before opening the version dialog that the module goes to no older version. |
+| A module a file of whose entry for the machine's platform has a `none:` digest shows a chip after it, No digest (无校验值). The hub derives the row's `is_digest_checked` from the digests, and no manifest names it. | A person reads before installing that nothing checks the bytes that reach the machine against the publisher's ("Artifacts"). |
 
 ## Artifacts
 
@@ -130,12 +133,12 @@ software it holds. Where each class lands on each system is
 
 | Class | Kinds | What the agent does with it | Used today by |
 | --- | --- | --- | --- |
-| archive (压缩包) | `tar_gz`, `zip` | unpacks it into the module's directory and seals it | VS Code, code-server, Codeg's server, SiYuan on Linux, Codex, Claude Code, OpenCode, Copilot CLI, Gemini CLI, pi, Antigravity CLI, Kimi Code, the Node.js of CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Grok Build, MiniMax Code, Qoder CLI and Gemini CLI, Gitea's MinGit on Windows, ComfyUI's Python, uv, source and, on Windows, Visual C++ runtime, and DeepSeek Harness's pnpm and, on Windows, Visual C++ runtime |
-| installer (安装包) | `msi`, `pkg` | keeps it in the module's directory and has the system's installer install it | Containers: Podman and WSL on Windows, Podman on macOS |
-| disk image (磁盘映像) | `dmg`, `nsis` | copies the program out of it into the module's directory and seals it; nothing in it runs | SiYuan on macOS and Windows |
+| archive (压缩包) | `tar_gz`, `zip` | unpacks it into the module's directory and seals it | VS Code, VSCodium on Linux and macOS and its web server, code-server, Codeg's server, SiYuan on Linux, Codex, Claude Code, OpenCode, Copilot CLI, Gemini CLI, pi, Antigravity CLI, Kimi Code, the Node.js of CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Grok Build, MiniMax Code, Qoder CLI and Gemini CLI, Gitea's MinGit on Windows, ComfyUI's Python, uv, source and, on Windows, Visual C++ runtime, and DeepSeek Harness's pnpm and, on Windows, Visual C++ runtime |
+| installer (安装包) | `msi`, `pkg`, `inno` | keeps it in the module's directory and has the system's installer install it, or runs an Inno Setup installer with no window | Containers: Podman and WSL on Windows, Podman on macOS; VSCodium's desktop program and Grok Build Desktop on Windows |
+| disk image (磁盘映像) | `dmg`, `nsis` | copies the program out of it into the module's directory and seals it; nothing in it runs | SiYuan and ZCode on macOS and Windows, Grok Build Desktop on macOS |
 | machine image (虚拟机映像) | `tar_zst`, `raw_zst` | keeps it in the module's directory, and Podman builds its machine from it | Containers on Windows and macOS; Ollama's Linux archive is a `tar_zst` its module unpacks (below) |
 | container image (容器镜像) | `image` | has the Containers module's Podman pull it from a registry | Hermes WebUI, Ayakaleaf, AstrBot |
-| single program (单个程序文件) | `binary` | keeps the publisher's bytes as one program and makes it executable | Gitea |
+| single program (单个程序文件) | `binary`, `appimage` | keeps the publisher's bytes as one program and makes it executable | Gitea; Grok Build Desktop and ZCode on Linux |
 | npm package (npm 包) | `npm` | installs it with npm, run as the account the module runs as | CloudCLI, DeepSeek Harness, CodeBuddy Code, Grok Build, MiniMax Code, Qoder CLI |
 | Python environment (Python 环境) | `uv_lock` | installs the Python packages its lock names into a virtual environment with the module's own uv, each file checked against its hash | ComfyUI's environment and comfy-mcp's |
 
@@ -150,8 +153,10 @@ software it holds. Where each class lands on each system is
 | --- | --- | --- |
 | `tar_gz`, `zip` | an archive | unpacked under `agent/<module>/<directory>/` in the state root and sealed |
 | `binary` | one program, as Gitea publishes it | kept as the publisher's bytes where [module_template.md](module_template.md), "Disk layout", puts a single program, and made executable |
+| `appimage` | a Linux program packed as an AppImage of type 2, such as an Electron app's | kept as the publisher's bytes in the module's directory under the name its runner gives, such as `zcode/ZCode.AppImage`, readable and executable by every account; nothing runs it to unpack it |
 | `msi` | a Windows Installer package | kept under `agent/<module>/<directory>/`, then installed with `installers.install_msi` |
 | `pkg` | a macOS installer package | kept under `agent/<module>/<directory>/`, then installed with `installers.install_pkg` |
+| `inno` | a Windows installer made with Inno Setup | kept under `agent/<module>/<directory>/`, then run with `installers.install_inno` |
 | `tar_zst` | a zstd-compressed tar, such as Podman's machine image for WSL | kept under `agent/<module>/<directory>/`, its path given to the module's program; Ollama's archive unpacked under `agent/ollama/<directory>/` by its runner and sealed |
 | `raw_zst` | a zstd-compressed disk image, such as Podman's machine image for applehv | kept under `agent/<module>/<directory>/`, its path given to the module's program |
 | `dmg` | a macOS disk image, such as SiYuan's desktop build | attached with `hdiutil attach -nobrowse -readonly` at a temporary mount point; the folder `member` names is copied with `ditto` to `agent/<module>/<directory>/` and sealed, and the image is detached |
@@ -163,11 +168,16 @@ software it holds. Where each class lands on each system is
 | Rule | Reason |
 | --- | --- |
 | A digest is `sha256:<hex>`, and the digest of an artifact from the `npm` set, an `npm` artifact or an npm package's tarball of kind `tar_gz`, is npm's `integrity` as the registry gives it, `sha512-<base64>`. The hub's cache checks a tarball's integrity itself, and names the file by the hex of the digest's bytes. | The digest pins the bytes on every source; npm publishes no sha256 of a tarball, and every npm registry serves a published tarball under the integrity the publisher's upload fixed. |
-| The digest is the publisher's: the sha256 file it publishes, the `digest` GitHub's API gives a release asset, Microsoft's `sha256hash`, an OCI manifest digest, npm's `integrity`, PyPI's sha256 of a file, or the tree of a tag's commit. A mirror serves bytes and names no digest. | A mirror that names its own digest can serve anything. |
+| A file artifact of any kind can name a SHA-512 in the same form, `sha512-<base64>`, and the cache and the agent check it as they check npm's integrity. | electron-builder's `latest.yml` names each file of a release by its SHA-512 in base64 and no sha256: ZCode publishes its builds so. |
+| A file whose publisher names no digest has the digest `none:<hex>`, the hex the SHA-256 of the file's address. It names the file in the cache and in the `package` stream, and checks none of its bytes: the cache keeps what the source serves once its head is the kind's, and the agent takes the bytes the stream brought whole. | A publisher's digest is checked where one exists, and software whose publisher names none installs without one. The Grok Build desktop app's download links and update feed name no hash. The address names the build, since each build of it has an address of its own. |
+| The digest is the publisher's: the sha256 file it publishes, the `digest` GitHub's API gives a release asset, Microsoft's `sha256hash`, an OCI manifest digest, npm's `integrity`, the `sha512` of electron-builder's `latest.yml`, PyPI's sha256 of a file, or the tree of a tag's commit. A mirror serves bytes and names no digest. | A mirror that names its own digest can serve anything. |
 | An archive of a tag that a repository's host makes on request, ComfyUI's source, has the tree hash of the tag's commit as its digest, `git-tree:<hex>`, the SHA-1 git computes over the tree. The hub's cache computes it over the archive's files before it keeps the file, names the file by it, and the agent computes it again over the archive's members before it unpacks any of them. A file of the archive the tree lacks, or a mode git does not record, fails the check. | The host can compress the archive again and change its bytes, and the commit's tree is the same in every copy of the repository. Windows keeps no execute bit to read back from an unpacked file, and the members' own modes are what git records. It is the publisher's own object id. In the lab a script of 40 lines of the standard library computed ComfyUI 0.46.0's tree from GitHub's archive in 0.4 seconds ([modules/comfyui.md](modules/comfyui.md), "The Python environment"). |
 | A `uv_lock`'s digest is the sha256 of the lock, a file of the hub's own package; each file the lock names carries its publisher's hash. | The lock is Neutrino's, and the hashes in it pin the publisher's bytes on every source. |
-| The cache checks the head of each file before it keeps it: `msi` and `pkg` by the magic bytes it checks for the agent's own packages, `binary` by the ELF, Mach-O or PE header, the two zstd kinds by `28 b5 2f fd`, `nsis` by the PE header, and `dmg` by `koly` at the start of its last 512 bytes. | A source that answers with an error page passes no head check. |
-| An archive whose members all sit under one top directory is unpacked without it, so its files sit directly under `<directory>`. | A path in `verify` and in a service definition stays the same for every version. |
+| The cache checks the head of each file before it keeps it: `msi` and `pkg` by the magic bytes it checks for the agent's own packages, `binary` by the ELF, Mach-O or PE header, the two zstd kinds by `28 b5 2f fd`, `nsis` and `inno` by the PE header, `appimage` by the ELF header with `AI` and 2 at byte 8, and `dmg` by `koly` at the start of its last 512 bytes. | A source that answers with an error page passes no head check. An AppImage of type 2 marks the padding of its ELF header so, and a plain ELF program is no AppImage. |
+| The agent runs an `inno` installer as `<installer> /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /ALLUSERS /LOG=<log>`, the log beside the installer, then the module's own arguments, such as `/MERGETASKS=!runcode`, and waits for it. Its uninstall runs the uninstaller the machine's uninstall key `<app id>_is1` names, in the registry's 64-bit view or else its 32-bit one, or the `unins000.exe` in the app's folder, with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`, and fails when the key is still there afterwards. The key's `DisplayVersion` is the version installed. | Inno Setup installs for the whole machine where the installer asks for administrator rights or allows `/ALLUSERS`, and records the install under that key. A build of VS Code started from its silent install launches the app unless its task `runcode` is turned off, and SYSTEM would start a window nobody sees. |
+| An `appimage` is never run to unpack it. Whatever starts it, a desktop entry or a launcher, sets `APPIMAGE_EXTRACT_AND_RUN=1`. | The AppImage then unpacks itself into a temporary folder at each start and runs from there, so it starts on a system with no FUSE, a little slower each time. A `verify` of an AppImage tests the file and runs nothing of it. |
+| An app bundle, a folder named `<name>.app`, keeps its name: a `dmg` whose `member` is one is copied whole to `<directory>/<name>.app`, as Grok Build Desktop's, ZCode's and OpenIDEA's are, and an archive whose one top directory is one is unpacked with it, as the zips of VS Code and VSCodium hold `Visual Studio Code.app` and `VSCodium.app`. A `member` may hold spaces, as `Grok Build.app` does. | macOS opens a folder as an app only when its name ends in `.app`, and a shortcut to it links the bundle. The name is the publisher's. |
+| An archive whose members all sit under one top directory that is no app bundle is unpacked without it, so its files sit directly under `<directory>`. | A path in `verify` and in a service definition stays the same for every version. |
 | The unpack is owned by the agent's own account, root or SYSTEM, readable and executable by every account, writable by none, and on no `PATH`. A command line program's launcher folder, `bin/` beside its unpack, is the one folder named on a `PATH`: at the front of each enabled account's `PATH` and of Neutrino's own sessions' ([module_template.md](module_template.md), "The launcher and the account's `PATH`"). | Every account runs the program, and none can change it. A person runs a command line program by its name. |
 | A tarball's relative link is judged from the link's own folder, and one whose target lands outside the unpack is refused. | Python 3.10.12, Ubuntu 22.04's, judged it from the archive's top and refused python-build-standalone's `share/terminfo` links, which stay inside it. |
 | Each member of a `zip` keeps the permission bits its entry names, less the setuid, setgid and sticky bits, as a tarball's members do; the seal then takes every write bit away. | VS Code's CLI for macOS comes as a zip whose `code` is 0755. Unpacked without its bits it read `-r--r--r--`, and VS Code did not start. |
@@ -236,16 +246,19 @@ lands.
 | A `hub` artifact names `source_set` in place of `sources` when its file is a package of an ecosystem with a set: the hub's cache reads the artifact's `file` under each of the set's sources, the first source first. Claude Code's, Codex's, OpenCode's, Copilot CLI's and Gemini CLI's tarballs and DeepSeek Harness's pnpm name the `npm` set ([modules/claude_code.md](modules/claude_code.md), [modules/codex.md](modules/codex.md), [modules/opencode.md](modules/opencode.md), [modules/copilot_cli.md](modules/copilot_cli.md), [modules/gemini_cli.md](modules/gemini_cli.md), [modules/dsh.md](modules/dsh.md)). | Every npm registry serves a published tarball at the same path, so the set's one list of registries, mirrors in mainland China among them, serves the module too. |
 | No Claude Code artifact names `{release}`, and no release of Neutrino's carries Claude Code's files. | Claude Code is Anthropic's proprietary software, and its module's installer fetches it only from the npm registries, which serve the package Anthropic publishes. |
 | No Copilot CLI or Antigravity CLI artifact names `{release}` either, and no release of Neutrino's carries their files. | Copilot CLI is GitHub's proprietary software and Antigravity CLI Google's, and their modules fetch each from its publisher's own channel, the npm registries and Google's GitHub release. |
+| No Grok Build Desktop or ZCode artifact names `{release}`, and no release of Neutrino's carries their files. | Grok Build Desktop is xAI's proprietary software and ZCode Z.ai's, and their modules fetch each from its publisher's own download address. |
 | The Containers module's docker.io mirrors stay the person's ordered list, which Podman applies under any `docker.io` source. | They are the person's configuration, and Podman already tries them in order. |
 
 | Download | Fetched by | Its sources |
 | --- | --- | --- |
-| a `hub` artifact | the hub's cache | the publisher's address first, then each mirror that serves the same file, such as the USTC mirror of code-server and npmmirror's copy of Node.js; `{release}` last, where the project's release holds the file |
+| a `hub` artifact | the hub's cache | the publisher's address first, then each mirror that serves the same file, such as the TUNA mirror of VSCodium and npmmirror's copy of Node.js; `{release}` last, where the project's release holds the file |
 | Codeg's archives | the hub's cache | Codeg's GitHub release, the one address that serves them |
 | Ollama's archives | the hub's cache | Ollama's GitHub release, then SourceForge's `ollama.mirror` project, which holds the same files ([modules/ollama.md](modules/ollama.md)) |
 | Claude Code's, Codex's, OpenCode's, Copilot CLI's and Gemini CLI's tarballs, and DeepSeek Harness's pnpm | the hub's cache | the `npm` set: registry.npmjs.org, npmmirror and Tencent's mirror ([modules/claude_code.md](modules/claude_code.md), [modules/codex.md](modules/codex.md), [modules/opencode.md](modules/opencode.md), [modules/copilot_cli.md](modules/copilot_cli.md), [modules/gemini_cli.md](modules/gemini_cli.md), [modules/dsh.md](modules/dsh.md)) |
 | pi's and Antigravity CLI's archives | the hub's cache | each publisher's GitHub release, the one address that serves them ([modules/pi.md](modules/pi.md), [modules/agy.md](modules/agy.md)) |
 | Kimi Code's archives | the hub's cache | Kimi Code's GitHub release, then the publisher's own `https://code.kimi.com/kimi-code/binaries/{version}/{file}` ([modules/kimi_code.md](modules/kimi_code.md)) |
+| Grok Build Desktop's builds | the hub's cache | the address a download link of the version's line leads to, `https://downloads.cursor.com/production/<commit>/…`, the one address that serves them ([modules/grok_build_desktop.md](modules/grok_build_desktop.md)) |
+| ZCode's builds | the hub's cache | Z.ai's CDN, `https://cdn-zcode.z.ai/zcode/electron/releases/{version}/<folder>/{file}`, the one address that serves them ([modules/zcode.md](modules/zcode.md)) |
 | SiYuan's desktop builds | the hub's cache | SiYuan's GitHub release, then the publisher's own `https://release.liuyun.io/siyuan/{file}` ([modules/siyuan.md](modules/siyuan.md)) |
 | Gitea's MinGit on Windows | the hub's cache | Git for Windows' GitHub release, then npmmirror's copy ([modules/gitea.md](modules/gitea.md)) |
 | VS Code's CLI | the hub's cache | Microsoft's address alone, a list of one |
@@ -439,8 +452,68 @@ owner:
 | A machine names a module's version while its `modules.json` names the module with a `want` other than a settled `absent`: its chosen `version`, or the tested one while that is empty. | A machine that chose nothing follows the tested version. |
 | On Windows `cmd.exe` runs `verify`, which is the program's quoted path with `--version`, such as `"%ProgramData%\Neutrino\agent\state\vscode\code.exe" --version`. | It fails when the file is missing. |
 | On Linux, where SELinux is enforcing or permissive, the agent labels each module's unpack `bin_t` with `chcon -R -t bin_t` right after the unpack and at every apply of the module; the unpack of an artifact that names no directory is the module's directory. Where SELinux is disabled or absent, nothing is labelled. | The unpack under `/var/lib/neutrino/agent` is labelled `var_lib_t`, which systemd does not run: on Rocky 9 code-server, Codeg and VS Code exited 203/EXEC. A relabel of the whole system puts `var_lib_t` back, and the next apply undoes it. |
-| The `verify` of a module installed from an `msi` or a `pkg` names the program where that installer puts it. | The system's installer chooses the place. |
+| The `verify` of a module installed from an `msi`, a `pkg` or an `inno` installer names the program where that installer puts it. | The installer chooses the place. |
+| The `verify` of a desktop program with no launcher tests that its file is there, `test -x` or `test -f` on Linux and macOS and `if exist` on Windows, and runs nothing of it ([modules/zcode.md](modules/zcode.md), [modules/grok_build_desktop.md](modules/grok_build_desktop.md)). | An app with a window, run as root or SYSTEM, can open a window or write in the agent's home, and an Electron app prints no version without starting. |
 | Containers on Windows and macOS uninstalls Podman only where the module installed it. Its install writes the mark `package_mark` in the module's directory before it hands Podman's msi or pkg to the system's installer, when Podman's program was not on the computer, and runs no installer on a Podman with no such mark. With no such mark the Podman is the person's: its uninstall leaves Podman installed, and the module reads `absent` through the uninstalled mark `uninstalled/podman`, whatever `verify` finds, until the next install's `verify` ([modules/containers.md](modules/containers.md), "A person's Podman and the module's"). | A Podman on the computer before the module is the person's, as a Samba is ("From the system's packages"). |
+
+## A file the hub makes
+
+A made file is a tarball the hub's cache makes from another file of the same
+version, for software whose publisher ships the files a machine needs only
+inside a larger file, or in a form the agent does not unpack. OpenIDEA's two
+files of its web service are the made files ([modules/openidea.md](modules/openidea.md)):
+its front end, which Tauri builds into the desktop program of OpenIDEA's
+Linux deb and no release asset holds alone, and its server, a program
+gzipped alone. The agent
+receives an ordinary `tar_gz` down the `package` stream, and nothing on the
+machine knows the file was made.
+
+A made artifact is `{name, kind, directory, digest, recipe, from}`:
+
+| Key | Holds |
+| --- | --- |
+| `kind` | `tar_gz` |
+| `directory` | the folder the agent unpacks it into, as for any archive |
+| `digest` | `git-tree:<hex>`, the tree of the tested version's made file |
+| `recipe` | the name of the hub's function that makes it, `openidea_frontend` or `openidea_server` |
+| `component` | the component it belongs to, in a module of several components |
+| `from` | the upstream file of the same version, `{file, digest, sources}`, its digest the publisher's |
+
+| Rule | Reason |
+| --- | --- |
+| The cache fetches the upstream file with the method of "Choosing a source" into a folder of its own under the cache, checks the publisher's digest, names it as the manifest's `file` names it, runs the recipe on it, and keeps the tarball under the git tree of its files. The upstream file is deleted once the recipe ends. | The machine receives only what it installs. OpenIDEA's deb is 95 to 127 MB, and its front end 13 to 26 MB. A recipe may read the file's name, as `openidea_server` tells a Windows program by `-windows-` in it, and a download is written under a scratch name. |
+| A made file's digest is the git tree the cache computes over the recipe's files, never the sha256 of the tarball. The agent checks it as it checks a tag's archive ("Artifacts"), before it unpacks a member. | gzip writes other bytes under another zlib build, such as zlib-ng, and the tree of the same files is the same on every hub. |
+| The manifest names the tree of the tested version's made file, and a made file of another tree is refused `module_make_failed {file, detail}` and kept nowhere. A recipe that fails in any way but a write to the cache is refused the same way, `detail` naming the failure | A fault in a recipe shows as a refusal, never as other files on a machine. |
+| For a listed version the first feed that lists the upstream file names its digest. The cache records each made tree by its recipe and its upstream digest in `made.json` under the cache's root. A listed version's recipe names the recorded tree, and a version whose made file is not made yet has no recipe. | The tree of a version is known only once the version is made. |
+| A machine's state holds a module with `is_taken_over` while the version the machine chose names a made file not made yet, and the hub makes it on a thread of its own, once for every machine that chose it. Its `hub:` lines, `hub: making <file> from <upstream file>` among them, run as a hub task under the module's task label of the machine whose state asked first, and once every made file of the version is made each agent whose state changed is handed it. A failed make, whatever failed, ends that task with its refusal and is not tried again for 10 minutes. | The state names a recipe only with every digest in it, and a choice, an automatic update and an install all reach the state the same way, so one place makes the file for all three. |
+| The cache keeps a made file while it keeps the version, as it keeps every file ("From the hub's cache"). | A made file is a file of the version. |
+| A recipe is a function of the hub in a file of its own, and the loader refuses a name the hub holds no function for. An artifact that names no `recipe` never passes this step. | Each recipe reads one publisher's file, and a wrong name fails the suite. |
+| A recipe uses the standard library alone. | The hub adds no dependency, and its compiled builds for macOS and Windows carry no wheel of a decoder. |
+| A recipe writes its files under one top folder, `dist/`, in name order, each `0644` with time 0, a program `0755`. The agent unpacks the tarball without its top folder, as any archive. | The same upstream file makes the same tree on every hub. |
+
+### The recipe `openidea_frontend`
+
+The recipe reads the program `usr/bin/openidea` out of the deb's `data.tar`,
+finds Tauri's table of the front end in it, and decodes each file:
+
+| Rule | Reason |
+| --- | --- |
+| The deb is read as an `ar` archive, its `data.tar` with `tarfile`, and the program is copied to a scratch file beside the tarball and read through `mmap`. | The program is 263 MB at 0.1.54 and 403 MB at 0.1.63, more than a small hub holds in memory twice. |
+| Each table entry is four words: the path's address and length, then the data's address and length. In the x86-64 PIE program each address is an `R_X86_64_RELATIVE` relocation, and the recipe reads it from the relocation's addend. A program of another machine or class is refused. | The front end is the same on every system, so the one Linux deb serves every machine. |
+| The table is the longest run of entries 32 bytes apart that holds `/index.html`. A path that is empty, holds `.` or `..` as a part, or appears twice is refused. | A program holds other tables of the same shape. |
+| Each file is Brotli bytes, decoded by the hub's own decoder after RFC 7932 (`utils/brotli_decode.py`). Its static dictionary is a file of the hub's package, `data/brotli_dictionary.bin`, checked by its sha256 at its first read. A file decodes to at most 256 MiB, and bytes after a stream's last meta-block are refused. | Tauri stores every file Brotli compressed. |
+| In the lab the recipe made 0.1.54's front end, 1,647 files, in 20 seconds, and 0.1.63's, 1,531 files, in 8 seconds, on an Intel i7-11700K, every file identical to what the `brotli` package 1.1.0 decodes. While other work loaded the host the same runs took up to 60 and 24 seconds. | The decode is pure Python, and each version is made once per hub. |
+
+### The recipe `openidea_server`
+
+The recipe gunzips `openidea-server-<system>-<arch>.gz` into
+`dist/openidea-server`, `dist/openidea-server.exe` from a file whose name
+holds `-windows-`, and writes it in a tarball at gzip level 6.
+
+| Rule | Reason |
+| --- | --- |
+| The program is unpacked to a scratch file beside the tarball and copied into it. A file that is no gzip stream, or ends early, is refused. | The program is 247 to 287 MB unpacked at 0.1.63, more than a small hub holds in memory. |
+| The tarball is written at gzip level 6. | At level 9 one server took 20 to 30 seconds on the lab host, at level 6 about 11, and the tree is the same at every level. |
 
 ## From the system's packages
 
@@ -514,6 +587,63 @@ and no folder but one of Neutrino's own.
 | An uninstall removes only directories whose name shows they are Neutrino's: the module's directory under the state root, `agent/<module>/`, the folders of its data directory `agent/<module>_data/` its page names, ComfyUI's `venv/`, `uv_cache/`, `tmp/` and `pycache/` ([modules/comfyui.md](modules/comfyui.md), "Uninstall"), and the module's folder in an account's own Neutrino tree, `~/.local/share/neutrino/agent/<module>/` on Linux, `~/Library/Application Support/Neutrino/agent/<module>/` on macOS and `%LOCALAPPDATA%\Neutrino\agent\<module>\` on Windows ([module_template.md](module_template.md), "Disk layout"). A shared directory, `~/.local/bin`, `~/.local`, `~/.config`, an account's home or `/usr/local/bin`, is never removed, whoever made it, and only the module's own files in it go, such as a unit file, a launcher or a line. On Linux, writing a command line program's env file makes `~/.local/share` and `~/.local` for an account that had neither, and both stay after an uninstall, as every shared directory does; on macOS the env file sits in `~/Library/Application Support/Neutrino/agent/` and makes no `~/.local`. | A shared directory may hold the person's files, and one the module made may have been taken into use since. |
 | A command line program's uninstall, and Kimi Code's, removes, for each account it enabled, its line from each startup file, and once no command line program names the account `env.sh`, `env.fish` and the Neutrino folders that hold nothing else; on Windows it removes the account's entry in the user `PATH` ([../agent.md](../agent.md), "The account's startup files"). | Each startup file is byte for byte what it was, and the person's copy stays as it is. |
 
+## Components
+
+A component is a part of a module a machine installs or removes alone, such
+as VS Code's page and its desktop program. A module of several components
+names them in its manifest's top-level `components`, and a machine's choice
+of them is one more field beside `want`, `version` and `is_auto_update`; the
+module keeps its four states, its one version and its one `want`.
+
+```json
+"components": {
+  "web": {"title": {"en": "Web service", "zh-CN": "网页服务"}, "capabilities": ["network_app"]},
+  "desktop": {
+    "title": {"en": "Desktop app", "zh-CN": "桌面版"},
+    "capabilities": ["desktop"],
+    "desktop": {
+      "name": "VS Code",
+      "programs": {"linux": "desktop/code", "windows": "desktop/Code.exe", "darwin": "desktop/Visual Studio Code.app"},
+      "icon": "desktop/resources/app/resources/linux/code.png",
+      "environment": {}
+    }
+  }
+}
+```
+
+| Key | Holds |
+| --- | --- |
+| `title` | the component's name in each language of the panel, English and Simplified Chinese required, the word its checkbox shows |
+| `capabilities` | what the component gives, `cli`, `network_app` or `desktop`, each at most once; the module's capability chip joins its components' ([module_template.md](module_template.md), "Capabilities") |
+| `desktop` | the shortcut of a component with a desktop program, present exactly when `capabilities` names `desktop`: `name`, the shortcut's name; `programs`, per system `linux`, `windows` or `darwin`, the program's path under the module's directory with `/` between its parts; `icon`, optional, the Linux icon's path there; `environment`, optional, the variables a Linux shortcut starts the program with ([module_template.md](module_template.md), "Shortcuts") |
+
+| Rule | Reason |
+| --- | --- |
+| Every platform entry of a module with `components` is a `hub` entry. Its `verify` is one command per component the entry installs, keyed by the component's id, and each artifact names its `component`. A component is installed on a platform where its entry's `verify` names it, and each `verify` names at least one artifact. | The entry's other keys stay as they are, so the cache, the feeds and the switch read a module of several components as any `hub` module. A component that one system lacks, such as a page with no Windows server, is left out of that entry. |
+| A module with no `components` names no `component` on an artifact and one `verify` command. | Every existing module keeps the path it has. |
+| In a module of more than one component, each artifact of a file kind other than `binary` names its `directory`. | The removal of one component removes its directories, and the files of an archive unpacked into the module's directory itself have no name to remove them by. |
+| A module names a `desktop` in one component at most. | One shortcut stands per module on each system, `neutrino-<module>.desktop` on Linux. |
+| A component with a `desktop` is supported on a machine whose report says `has_desktop` true in its platform, and on no other: the machine page shows its checkbox greyed and no install takes it. A machine on which no component is supported cannot run the module, as one with no entry, and a press is refused `no_platform_build {module}`. | A program with a window needs a desktop to open on, and a server with none installs the page alone ("No desktop" in [module_template.md](module_template.md), "Shortcuts"). |
+| `config/devices/<id>/modules.json` keeps the machine's chosen ids as `components` beside `version`. Absent, or naming no component the machine supports now, as a desktop program's on a machine that reports no desktop any more, the machine installs every component it supports. `POST /api/agent/module/component/set` writes it, in the manifest's order, and pushes the state ([../protocol.md](../protocol.md), "`/api/agent/module`"); an empty choice is refused `components_empty`. | The first install takes every component the machine can run, and a later press changes one choice the way **Install another version…** changes another. |
+| The recipe the state carries names `components`, the chosen ids the machine supports, and `desktops`, the shortcut of each component whose `desktop` names a program for the machine's system. The agent installs the artifacts of the chosen components alone. | The agent reads which files to install and to remove from the recipe alone, as it reads everything else of a module. |
+| The module is there while every chosen component's `verify` passes, and an absent `want` uninstalls it while one component's does. | A component checked and not installed yet is an install the next task owes, and a half-removed module still holds software to remove. |
+| A component checked is installed by an install task of its own artifacts and its shortcut: an artifact whose kept digest is the recipe's and whose component's `verify` passes is not received again. | A component added beside a running one leaves the running one's files untouched. |
+| A component unchecked, one an artifact of which the kept version names and the recipe's `components` does not, is removed by a `remove_component {component}` step before any other step of the task: its shortcut, then its files as the runner's `remove_component` takes them off, an `msi` or `pkg` by its installer's uninstall, and the kept version loses its artifacts with its version unchanged. A program run as an account stops its instances first only when they run the removed component's files, so unchecking a desktop program leaves the web service running. | The removal touches nothing of the other components, and a version switch planned in the same task still finds the version installed. |
+| An uninstall removes every component the recipe names and every shortcut, whichever the machine chose. | A component left over from an earlier choice goes with the module. |
+| While no chosen component gives `network_app`, as VS Code's or VSCodium's with **Web service** unchecked, the module's `EnabledAccountsView` says `is_network_app_chosen` false, the panel greys every account row and disables its checkbox, and the hub refuses an account turned on with `network_app_not_chosen {module}`. An account already on stays on and runs nothing. | The accounts choose who gets the network app, and with none installed there is nothing to give them. |
+
+## A module no longer supported
+
+A module whose manifest says `is_obsolete` is one Neutrino no longer
+supports: code-server from 0.7.8 on, replaced by VSCodium
+([modules/code_server.md](modules/code_server.md)).
+
+| Rule | Reason |
+| --- | --- |
+| A copy installed before keeps running, starting, stopping and uninstalling as before, and its runner stays in the agent. Nothing uninstalls it by itself. | The person decides when to move to the module that replaces it. |
+| The hub refuses `module_obsolete {module}` to **Install**, to **Start** on a machine that does not report the module installed, to `version/set`, to `version/auto_update/set`, to `component/set`, and to an account the module does not enable yet. The automatic update writes no version of it. Its version reads locked. | No machine gets the module anew, and no copy moves to a version Neutrino has not run. |
+| The module row carries `is_obsolete`. The catalog's card shows a yellow Obsolete (不再支持) tag at its top right, left of its activity chip; the machine page's module list shows a yellow warning sign left of the state dot, and the module's chips show a yellow Obsolete chip left of the state ([../ui_behavior.md](../ui_behavior.md), "The machine page"). | A person sees at every place the module shows that it will not be updated. |
+
 ## Module versions
 
 A module's version follows its publisher's releases, apart from Neutrino's
@@ -568,9 +698,11 @@ version list can be read.
 | Feed `kind` | Its keys | The versions | A version's digest |
 | --- | --- | --- | --- |
 | `github` | `repository`, `tag` such as `v{version}` | the repository's releases, drafts and prereleases left out | each asset's `digest` |
-| `vscode_update` | `platform`, Microsoft's platform name such as `cli-alpine-x64` | Microsoft's list of stable releases | `sha256hash` for that version and platform |
+| `vscode_update` | `platform`, Microsoft's platform name such as `cli-alpine-x64`; `artifact`, where the entry names several, the name of the one artifact the feed answers for, such as VS Code's `cli` and `desktop` each on a feed of its own | Microsoft's list of stable releases | `sha256hash` for that version and platform |
 | `oci` | `repository`, `tag` such as `{version}` | the registry's tags | the manifest digest the registry gives the tag |
 | `npm` | `package`; `is_prerelease_listed` where versions with a stage are listed | the registry's versions of the package, none above its `latest` | `dist.integrity`, read from `registry.npmjs.org`: an `npm` artifact's from the version itself, and a `tar_gz` artifact's from the version whose `dist.tarball` path is the artifact's `file`, such as `0.166.0-linux-x64` for Codex's linux-x64 tarball at 0.166.0 ([modules/codex.md](modules/codex.md)) |
+| `cursor_download` | `platform`, the platform name of the Grok Build desktop app's download links, such as `linux-x64`, `win32-x64` or `darwin-arm64` | the newest build of each of the 10 newest minor versions of the newest major version | none: `none:` and the SHA-256 of the build's address, which the feed gives the entry's one artifact as its source |
+| `zcode_cdn` | `platform`, the CDN's folder of the platform, such as `linux-x64`, `windows-x64` or `macos-arm64`; `page`, the download page that links every version | the versions the page links that platform's `latest.yml` of under a source, the 10 newest read | each file's `sha512` in the version's `latest.yml`, `<source>/<version>/<platform>/latest.yml`, as `sha512-<base64>` |
 
 A feed's `sources` are the publisher's API addresses, such as
 `https://api.github.com`.
@@ -579,16 +711,18 @@ A feed's `sources` are the publisher's API addresses, such as
 | --- | --- |
 | An `npm` feed asks for the package's short document, with `Accept: application/vnd.npm.install-v1+json`, which still holds each version's `dist`. | On 2026-11-04 the whole document of `@openai/codex` was 18.5 MB and its short document 5.4 MB, each naming 5,702 versions. |
 | An `npm` feed lists no version above the one the document's `dist-tags` name `latest`. A document whose `dist-tags` name no `latest`, or a `latest` that is no dotted number, lists every version that is a dotted number. | A publisher names its release `latest` and can publish a build before its release under another tag as a dotted number above it, which the hub would list and a module's automatic update would install. On 2026-12-09 the `alpha` tag of `@xai-official/grok` named 1.0.109, with 1.0.107 and 1.0.108 also above `latest` 1.0.106, and the `next` tag of `@anthropic-ai/claude-code-linux-x64` named 2.1.340, with 2.1.339 also above `latest` 2.1.337. |
+| A `cursor_download` feed's source is `https://api2.cursor.sh`, and a line's link is `<source>/updates/download/golden/<platform>/cursor/<line>`, `<line>` a minor version such as `3.35` or `latest`. The feed asks each link for its first byte and takes the address the redirects end at, `https://downloads.cursor.com/production/<commit>/…`. The newest version is the one the file of `linux-x64`'s `latest` link names. A line is listed when the file of `linux-x64`'s link names a version of the line and the platform's own link names the same commit; the version is that file's. | The app's download page links each line so, and `cursor.com/api/download` names only the newest build. Every build has an address of its own under its commit, and an older build's address still serves it. A macOS file names no version, as `GrokBuild-darwin-arm64.dmg`, and the Linux AppImage of the same commit names it, as `Cursor-3.35.19-x86_64.AppImage`. One byte of the file reads no more of it. |
+| A `zcode_cdn` feed reads its `page`, `https://zcode.z.ai/cn`, and the versions are those of the links `<source>/<version>/<platform>/latest.yml` it holds, `<source>` `https://cdn-zcode.z.ai/zcode/electron/releases`. A `latest.yml` that cannot be read, or that names another version, lists nothing of its version. | ZCode's CDN serves each version's files and its `latest.yml` under the version's folder and names no newest one; the download page is the one list of every version, 20 of them from 3.10.1 to 4.2.1 on 2026-12-26. |
 
 Installing another version of a `hub` module replaces its files as one step:
 
 | Rule | Reason |
 | --- | --- |
 | The agent keeps the version it installed in the module's record, and a recipe naming another version starts the switch. | The recipe holds the version the machine is to run. |
-| Each artifact's new files are placed beside the old ones under `<directory>.new`; then the module's services stop, `<directory>` is renamed `<directory>.old` and `<directory>.new` takes its place, `verify` runs and the services start. The `.old` files go once the services run. | The paths in `verify` and in every service definition stay the same. |
+| Each artifact's new files are placed beside the old ones under `<directory>.new`; then the module's services stop, `<directory>` is renamed `<directory>.old` and `<directory>.new` takes its place, the runner finishes the files as after an install's artifact, `verify` runs and the services start. The `.old` files go once the services run. | The paths in `verify` and in every service definition stay the same. The seal of the new files takes a setuid bit away, and the desktop program's `chrome-sandbox` needs it back ([module_template.md](module_template.md), "Shortcuts"). |
 | A failure before the rename leaves the old version as it was and removes the new files. | Nothing of the running version has changed yet. |
 | A failure after the rename puts the old files back, starts the old version, and reports the module `failed` with `version_switch_failed {version, detail}`, `detail` being the failed step's output. The module's record keeps the old version, and the agent tries the switch again only when the module's entry changes, as after any failure. | The machine keeps a working module, and the report says which version failed and why. |
-| An `msi` or a `pkg` is switched by uninstalling the old package and installing the chosen one, keeping the data. A person's Podman is neither uninstalled nor installed over, and stays at its own version. | Windows Installer and macOS's installer own their packages' files, and the person's Podman is the person's. |
+| An `msi`, a `pkg` or an `inno` installer is switched by uninstalling the old package and installing the chosen one, keeping the data. A person's Podman is neither uninstalled nor installed over, and stays at its own version. | Windows Installer, macOS's installer and an Inno Setup uninstaller own their packages' files, and the person's Podman is the person's. |
 
 A module's automatic update moves a machine to the newest listed version
 with no press:

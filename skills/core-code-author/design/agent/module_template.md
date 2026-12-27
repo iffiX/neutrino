@@ -17,9 +17,14 @@ a module the agent has no runner for reads `unsupported`.
 | Carried by the agent | Terminal, `terminal`; Remote desktop, `remote_desktop`, which also detects a person's own AnyDesk and TeamViewer; the SSH server, `ssh_server` | runs the module's applier; the four presses are refused `module_not_optional` | its configuration file, its runner, one applier per system where the systems differ ([modules/terminal.md](modules/terminal.md), [modules/remote_desktop.md](modules/remote_desktop.md), [modules/ssh_server.md](modules/ssh_server.md)) |
 | Software the module configures | File share, `samba` on Linux and `samba_native` on Windows and macOS; Containers, `podman` on Linux and `podman_machine` on Windows and macOS | renders the module's files and drives the system's own service; on Windows and macOS the file share drives the system's SMB server, and Containers runs a Podman machine of one account | its configuration, its renderer and its applier ([modules/file_share.md](modules/file_share.md), [modules/containers.md](modules/containers.md)) |
 | A service with a system account of its own | Gitea, `gitea`; Ollama, `ollama`; ComfyUI, `comfyui` | makes the account and the service: Gitea in the publisher's layout on every system, Ollama and ComfyUI in the module's directory and its data directory under the state root, ComfyUI's Python environment in its data directory, and ComfyUI's forwarder | its configuration, one applier per system, Gitea's rendered `app.ini`, Ollama's and ComfyUI's environment, and ComfyUI's shared folders and comfy-mcp ([modules/gitea.md](modules/gitea.md), [modules/ollama.md](modules/ollama.md), [modules/comfyui.md](modules/comfyui.md)) |
-| A program run as a person's account | VS Code, `vscode`; code-server, `code_server`; CloudCLI, `cloudcli`; Codeg, `codeg`; DeepSeek Harness, `dsh`; CodeBuddy Code, `codebuddy_code`; Kimi Code, `kimi_code`; SiYuan, `siyuan` | the whole flow of this page: one account service per instance, the forwarder, the `web` entry, the shared router and the shared panel; for CodeBuddy Code and Kimi Code also a command line program's launcher and `PATH` ([modules/codebuddy_code.md](modules/codebuddy_code.md), [modules/kimi_code.md](modules/kimi_code.md)) | `config.py`, `constants.py` and `hooks.py` ([modules/vscode.md](modules/vscode.md), [modules/code_server.md](modules/code_server.md), [modules/cloudcli.md](modules/cloudcli.md), [modules/codeg.md](modules/codeg.md), [modules/dsh.md](modules/dsh.md), [modules/codebuddy_code.md](modules/codebuddy_code.md), [modules/kimi_code.md](modules/kimi_code.md), [modules/siyuan.md](modules/siyuan.md)) |
+| A program run as a person's account | VS Code, `vscode`; VSCodium, `vs_codium`; code-server, `code_server`, no longer supported from 0.7.8; CloudCLI, `cloudcli`; Codeg, `codeg`; DeepSeek Harness, `dsh`; CodeBuddy Code, `codebuddy_code`; Kimi Code, `kimi_code`; SiYuan, `siyuan` | the whole flow of this page: one account service per instance, the forwarder, the `web` entry, the shared router and the shared panel; for CodeBuddy Code and Kimi Code also a command line program's launcher and `PATH` ([modules/codebuddy_code.md](modules/codebuddy_code.md), [modules/kimi_code.md](modules/kimi_code.md)) | `config.py`, `constants.py` and `hooks.py` ([modules/vscode.md](modules/vscode.md), [modules/code_server.md](modules/code_server.md), [modules/cloudcli.md](modules/cloudcli.md), [modules/codeg.md](modules/codeg.md), [modules/dsh.md](modules/dsh.md), [modules/codebuddy_code.md](modules/codebuddy_code.md), [modules/kimi_code.md](modules/kimi_code.md), [modules/siyuan.md](modules/siyuan.md)) |
 | Container images | Hermes WebUI, Ayakaleaf and AstrBot, `container` | runs the images as hub containers on the Containers module, one network per module, and the forwarder where the module has a page | its images in the manifest, the containers it composes on the hub, and its `hooks.py` where it has a page or a step after its first start ([module_install.md](module_install.md), "From container images", [modules/hermes_webui.md](modules/hermes_webui.md), [modules/ayakaleaf.md](modules/ayakaleaf.md), [modules/astrbot.md](modules/astrbot.md)) |
-| A command line program per account | Codex, `codex`; Claude Code, `claude_code`; OpenCode, `opencode`; Grok Build, `grok_build`; MiniMax Code, `minimax_code`; Qoder CLI, `qoder_cli`; Copilot CLI, `copilot_cli`; Gemini CLI, `gemini_cli`; pi, `pi`; Antigravity CLI, `agy` | `modules/shared/programs.py` and `modules/shared/program_path.py`: the module's copy, the launcher, the record and each enabled account's `PATH` put first ([agent.md](../agent.md), "Parallel, never take over"); for Grok Build, MiniMax Code and Qoder CLI, each account's own copy installed by CloudCLI's npm install; no service, no port, no forwarder and no published entry | `config.py`, `constants.py` and `hooks.py`: the program's name, how its version reads, what its launcher sets, and where the program needs it the runtime it runs with ([modules/codex.md](modules/codex.md), [modules/claude_code.md](modules/claude_code.md), [modules/opencode.md](modules/opencode.md), [modules/grok_build.md](modules/grok_build.md), [modules/minimax_code.md](modules/minimax_code.md), [modules/qoder_cli.md](modules/qoder_cli.md), [modules/copilot_cli.md](modules/copilot_cli.md), [modules/gemini_cli.md](modules/gemini_cli.md), [modules/pi.md](modules/pi.md), [modules/agy.md](modules/agy.md)) |
+| A program you run (普通程序) | Codex, `codex`; Claude Code, `claude_code`; OpenCode, `opencode`; Grok Build, `grok_build`; MiniMax Code, `minimax_code`; Qoder CLI, `qoder_cli`; Copilot CLI, `copilot_cli`; Gemini CLI, `gemini_cli`; pi, `pi`; Antigravity CLI, `agy`; Grok Build Desktop, `grok_build_desktop`; ZCode, `zcode` | a launcher on each enabled account's `PATH`, a shortcut to a desktop program, or both. For a command line program, `modules/shared/programs.py` and `modules/shared/program_path.py`: the module's copy, the launcher, the record and each enabled account's `PATH` put first ([agent.md](../agent.md), "Parallel, never take over"); for Grok Build, MiniMax Code and Qoder CLI, each account's own copy installed by CloudCLI's npm install; for a desktop program with no launcher, `modules/shared/desktop_program.py`: one copy for the whole machine and the shortcut the engine makes; no service, no port, no forwarder and no published entry | `config.py`, `constants.py` and `hooks.py`: the program's name, how its version reads, what its launcher sets, and where the program needs it the runtime it runs with ([modules/codex.md](modules/codex.md), [modules/claude_code.md](modules/claude_code.md), [modules/opencode.md](modules/opencode.md), [modules/grok_build.md](modules/grok_build.md), [modules/minimax_code.md](modules/minimax_code.md), [modules/qoder_cli.md](modules/qoder_cli.md), [modules/copilot_cli.md](modules/copilot_cli.md), [modules/gemini_cli.md](modules/gemini_cli.md), [modules/pi.md](modules/pi.md), [modules/agy.md](modules/agy.md)); for a desktop program, `constants.py` and `runner.py` ([modules/grok_build_desktop.md](modules/grok_build_desktop.md), [modules/zcode.md](modules/zcode.md)) |
+
+A program you run is a program a person starts, and no service runs it:
+a command line program puts a launcher on each enabled account's `PATH`, a
+desktop program a shortcut every account sees ("Shortcuts"), and a module
+may do both. A command line program of this table writes no shortcut.
 
 `runner` names the agent runner, and an agent that has no runner of that
 name reports the module `unsupported`. Where a module's software comes
@@ -32,9 +37,52 @@ methods.
 | --- | --- |
 | A program published in two editions, an international one and a mainland one, is two modules, each with its own name, manifest, page and catalog card. Qoder CLI's international edition is `qoder_cli` ([modules/qoder_cli.md](modules/qoder_cli.md)). | The two editions sign in to two services with two accounts, and each machine needs the one its person holds an account of; one module holds one install, one version list and one updater. |
 
+## Capabilities
+
+The capability chip (功能) names what a module gives a person, in one chip
+beside the source chip and the kind chip, its words in a fixed order,
+Command line (命令行) · Network app (网络应用) · Desktop (桌面端), each
+present only where the module gives it; a module that gives none shows no
+chip. The hub derives the words and the module row carries them as
+`capabilities`, `cli`, `network_app` and `desktop`
+([../protocol.md](../protocol.md), "`/api/agent/module`").
+
+| Capability | A module gives it when | Read from |
+| --- | --- | --- |
+| `cli` | a launcher puts its command on each enabled account's `PATH` | its row in the description table: a command line program, or `has_launcher` |
+| `network_app` | it publishes an app entry a client opens or connects to, HTTP, HTTPS, TCP or UDP | its row's `entry_types`, the types of the entries it publishes, holding `web` or `port`; `ssh` and `file` entries are no network app |
+| `desktop` | it installs a program with a window and a shortcut to it | a component with a `desktop` ([module_install.md](module_install.md), "Components") |
+
+| Rule | Reason |
+| --- | --- |
+| A module of several components gives what its components name on the machine's entry, joined, and nothing else. A module of one component reads its row. | A component's manifest says what it installs, and the row says what a module of one part publishes. |
+| No manifest and no row names a capability as a bool. The hub derives every word. | One fact, the launcher, the entry or the shortcut, decides the word, and a flag beside it can disagree. |
+| The word `feature` is not used for capabilities. | The panel's feature names an edition, the international one or the mainland one. |
+
+## Shortcuts
+
+A shortcut is how a person opens a module's desktop program: one per module
+on each system, made for every account of the machine.
+
+| System | The shortcut | Its icon |
+| --- | --- | --- |
+| Linux | `/usr/share/applications/neutrino-<module>.desktop`, `Exec` the program with `env` and the shortcut's variables before it where it names any, `Categories=Development;` | the manifest's `icon` copied to `/usr/share/pixmaps/neutrino-<module>.<ext>` |
+| Windows | `<name>.lnk` in `%ProgramData%\Microsoft\Windows\Start Menu\Programs`, the Start menu every account sees, written through the agent's PowerShell host | the program's own |
+| macOS | `/Applications/<name>.app`, a link to the program's bundle under the module's directory | the bundle's own |
+
+| Rule | Reason |
+| --- | --- |
+| The shortcut is made by the install task's step `desktop {component}`, after `verify`, and removed by the component's removal and by the uninstall. | The program is there before its shortcut, and nothing of the module stays after it. |
+| On a machine with no desktop the desktop component is not installed. The agent reports `has_desktop` in its platform: on Linux a session file under `/usr/share/xsessions` or `/usr/share/wayland-sessions`, on Windows the system's `explorer.exe`, which Server Core lacks, and on macOS always. | A server with no desktop installs the page alone, as 0.6.4 decided; a session file is there whether or not a person is signed in. |
+| A Windows or macOS shortcut of the same name that the module did not make, one whose target is outside the module's directory, stays as it is: the module neither replaces nor removes it, and its step logs that the person's shortcut stays. | The person's own copy of the program is the person's ([../agent.md](../agent.md), "Parallel, never take over"). |
+| A system whose manifest names no program for it gets no shortcut from the module, the component still installed. | An installer that makes its own Start menu entry, an msi among them, needs no second one. |
+| The Linux shortcut is named after the module, `neutrino-<module>`, and is always the module's. | No person's file under `/usr/share/applications` carries the prefix. |
+| On Linux the runner of an Electron program, VS Code's and VSCodium's, makes its `chrome-sandbox` setuid root after the unpack, through `allow_sandbox_helper()`. | Ubuntu from 24.04 refuses an unprivileged program the namespaces Electron's own sandbox opens, and Electron then starts through that helper, which runs only setuid root; the publishers' own packages set the same bit. |
+| A program run as an account stops its instances before a component's removal, and the task's `start` brings back those still chosen; its uninstall and its removal take an `msi` off by the kept file, `msiexec /x`. | Windows refuses to delete a program file a running process holds, and an msi's files are its installer's to remove. |
+
 ## The run
 
-A command line program runs nothing of its own, and this section and "The
+A program you run runs nothing of its own, and this section and "The
 publish" do not reach it; "The launcher and the account's `PATH`" holds what
 it puts on the machine.
 
@@ -239,7 +287,9 @@ The hub describes every module once, in the description table
 chip"), the accounts it serves, `accounts`, `several`, `one` or `none`
 ([accounts.md](accounts.md), "Which modules serve which accounts"), its
 configuration file name under `config/devices/<id>/`, the fields the vault seals in it, the published
-entry's `description_code`, and the panel kind the machine page draws. The
+entry's `description_code` and the types of the entries it publishes,
+`entry_types`, which the capability chip reads ("Capabilities"), and the
+panel kind the machine page draws. The
 table's rows are in the one order every list of modules shows, and the
 manifest loader returns the modules in it ([ui_behavior.md](../ui_behavior.md),
 "The machine page"). The eight programs run as an account and the ten
@@ -315,7 +365,7 @@ under `modules/<module>/`, which the `container` runner calls.
 
 | File | One concept |
 | --- | --- |
-| `base.py` | what a module runner is: the contract every module's runner meets |
+| `base.py` | what a module runner is: the contract every module's runner meets, and the removal of one component's files every runner shares |
 | `package.py` | installing, removing and verifying one `hub` module, and switching it to another version |
 | `unpacked_tree.py` | an archive from the hub, unpacked under the module's own directory and sealed: a `tar_gz` or a `zip` by the standard library, an `nsis` installer by `seven_zip.py`, and a `dmg` by copying its `member` out of the attached image |
 | `seven_zip.py` | the 7z archive an NSIS installer carries whole, found by its signature and read with Python's `lzma`: its header, then each folder of LZMA, LZMA2, a copy, or 7-Zip's BCJ for x86 before one of them, each file checked against its CRC |
@@ -332,6 +382,9 @@ under `modules/<module>/`, which the `container` runner calls.
 | `account_service/` | one file per system: write the service definition for an account, start, stop, disable, enable, remove and query it; its `__init__.py` also holds `write_if_changed`, which writes a file only when its text differs, so an apply that changes nothing rewrites no file |
 | `instances.py` | the generic runner of the account-program kind, which drives the hooks of each module |
 | `programs.py` | the generic runner of the command line program kind, which drives the hooks of each module: the module's copy or each account's npm install, the launcher, the record, the `npm` and `account` steps, and `ProgramWayIn`, the launcher, the record and the `PATH` entries, which a program run as an account with a command uses too ("The launcher and the account's `PATH`") |
+| `desktop_entry.py` | a desktop program's shortcut on each system, made and removed, `has_desktop()`, whether the machine has a desktop, and `allow_sandbox_helper()`, an Electron program's sandbox helper made setuid root ("Shortcuts") |
+| `desktop_program.py` | the runner of a desktop program with no launcher: its files kept in the module's directory, an AppImage opened to every account, its version read back, and the module's directory removed at an uninstall |
+| `package_mark.py` | the mark in a module's directory that the module installed the computer's copy of its software, Podman's, Grok Build Desktop's, or the Windows desktop program of VSCodium or OpenIDEA, on a computer with no copy; a copy with no mark is the person's ([../agent.md](../agent.md), "Parallel, never take over") |
 | `program_path.py` | each account's `env.sh`, its `env.fish`, and the marked line in its startup files on Linux and macOS, which every command line program shares, with their record `program_path.json` ([agent.md](../agent.md), "The account's startup files") |
 | `account_files.py` | the one way every module reads, writes, makes and removes a file or a folder in a place an account can write: as the account, through the platform's step-down on Linux and macOS and on a thread acting as the account under its login on Windows ([../agent.md](../agent.md), "Acting for an account") |
 | `handle_walk.py` | a path walked one folder at a time by open descriptor, following no link, on Linux and macOS: a folder made or opened in root's place, a tree another uid owns given to an account, and who can change a path, root or the account that owns a level of it |

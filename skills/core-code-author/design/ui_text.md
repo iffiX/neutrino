@@ -187,6 +187,7 @@ Chinese: SiYuan is 思源笔记.
 | `ollama` | Ollama | Ollama |
 | `comfyui` | ComfyUI | ComfyUI |
 | `vscode` | VS Code | VS Code |
+| `vs_codium` | VSCodium | VSCodium |
 | `code_server` | code-server | code-server |
 | `cloudcli` | CloudCLI | CloudCLI |
 | `codeg` | Codeg | Codeg |
@@ -203,6 +204,7 @@ Chinese: SiYuan is 思源笔记.
 | `gemini_cli` | Gemini CLI | Gemini CLI |
 | `pi` | pi | pi |
 | `agy` | Antigravity CLI | Antigravity CLI |
+| `openidea` | OpenIDEA | OpenIDEA |
 | `hermes_webui` | Hermes WebUI | Hermes WebUI |
 | `ayakaleaf` | Ayakaleaf | Ayakaleaf |
 | `astrbot` | AstrBot | AstrBot |
@@ -211,15 +213,15 @@ Chinese: SiYuan is 思源笔记.
 
 ## Software the owner installs
 
-Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, SiYuan, Hermes WebUI,
-Ayakaleaf, AstrBot, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code and Qoder CLI are programs the machine's owner installs on their own machine through a module. The text
+Gitea, Ollama, ComfyUI, VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, OpenIDEA, SiYuan, Hermes WebUI,
+Ayakaleaf, AstrBot, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Grok Build Desktop and ZCode are programs the machine's owner installs on their own machine through a module. The text
 rules follow from that:
 
 | Rule | Example |
 | --- | --- |
 | A module page names the publisher's terms only where the publisher asks for acceptance; VS Code is the one such module ([ui_behavior.md](ui_behavior.md), "Terms before a module opens"). No other module page carries a licence line or a line saying that the owner installs the software. | |
 | No surface says the hub downloads, provides, bundles or distributes third-party software, in either language (代为下载, 提供, 自带). A sentence about the mechanism, in a standard page or a code comment, makes the module's installer its subject. The source chip's 自带 marks the modules the agent carries alone, and never one of these programs ("The machine page's words"). | `The module's installer fetches the archive.`, never `The hub downloads VS Code.` |
-| The **About** card on the Settings page credits only the components the hub's own package carries on that system and in that edition, such as xray, CLIProxyAPI, NetBird, EasyTier, frp and tun2socks. Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, SiYuan, Hermes WebUI, Ayakaleaf, AstrBot, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code and Qoder CLI are never on it. | |
+| The **About** card on the Settings page credits only the components the hub's own package carries on that system and in that edition, such as xray, CLIProxyAPI, NetBird, EasyTier, frp and tun2socks, and Brotli, whose dictionary the hub's Brotli decoder carries. Gitea, Ollama, ComfyUI, VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, OpenIDEA, SiYuan, Hermes WebUI, Ayakaleaf, AstrBot, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Grok Build Desktop and ZCode are never on it. | |
 
 The VS Code notice and its button:
 
@@ -492,6 +494,9 @@ where they fit.
 | `ui.modules.source_agent`, `ui.modules.source_system`, `ui.modules.source_upstream`, `ui.modules.source_container`, the source chip of a module's tab | Built-in, System, Upstream, Container | 自带、系统、外部源、容器 |
 | `ui.modules.kind_system_service`, `ui.modules.kind_account_service`, `ui.modules.kind_program`, the kind chip of a module's tab | System service, Account service, Program | 系统服务、账户服务、普通程序 |
 | `ui.modules.forward_only`, the chip of a module whose data moves forward only | Upgrade only | 只能升级 |
+| `ui.modules.capability_cli`, `ui.modules.capability_network_app`, `ui.modules.capability_desktop`, the words of the capability chip of a module's tab and of a catalog card | Command line, Network app, Desktop | 命令行、网络应用、桌面端 |
+| `ui.modules.no_digest`, the chip of a module a file of which has no publisher's digest | No digest | 无校验值 |
+| `ui.modules.obsolete`, the chip of a module no longer supported, its catalog card's tag and the label of its warning sign in the module list | Obsolete | 不再支持 |
 | `ui.modules.log_title` | Log · last 200 lines | 日志 · 最后 200 行 |
 | `ui.modules.config_title` | Configuration | 配置 |
 | `ui.modules.enabled_accounts` | Enabled accounts | 启用的账户 |
@@ -551,6 +556,11 @@ where they fit.
 | `code.version_unknown` | Version {version} is not listed for this machine. | 这个系统没有版本 {version}。 |
 | `code.version_locked` | The version of {module} is fixed and cannot be chosen. | {module} 的版本是固定的，不能选择。 |
 | `code.version_older_than_run` | {module} has run {newest_run} on this machine and moved its data forward, so it cannot install the older {version}. | {module} 在这个系统上运行过 {newest_run}，数据已经往前迁移，不能安装更旧的 {version}。 |
+| `code.module_obsolete` | {module} is no longer supported and cannot be installed or changed. | {module} 已不再支持，不能安装或更改。 |
+| `code.components_empty` | Choose at least one component. | 至少选择一个组件。 |
+| `code.network_app_not_chosen` | {module} serves no accounts while its web service is not chosen. | {module} 的网页服务没有勾选，不能为账户启用。 |
+| `code.component_unknown` | This machine has no component {component}. | 这个系统没有组件 {component}。 |
+| `code.component_unsupported` | This machine cannot install the component {component}. | 这个系统不能安装组件 {component}。 |
 | `ui.modules.stopped_hint`, the hint of every apply bar of a module's panel while its module's `want` is not `running`, and under the file share's folder shares. The panels of the modules the agent carries keep their own hint | The module is stopped; these settings take effect at the next Start. | 模块已停止，这些设置在下次启动时生效。 |
 
 `ui.modules.no_accounts` goes.
@@ -570,6 +580,16 @@ kind chip", and which module reads as which kind is the one module table of
 | kind | System service | 系统服务 |
 | kind | Account service | 账户服务 |
 | kind | Program | 普通程序 |
+| capability | Command line | 命令行 |
+| capability | Network app | 网络应用 |
+| capability | Desktop | 桌面端 |
+| obsolete | Obsolete | 不再支持 |
+
+The capability chip holds every word of the module's capabilities in one
+label, joined by ` · ` in the order of the table: 命令行 · 网络应用 · 桌面端.
+A component's checkbox reads the component's own title, which its manifest
+gives in each language ([agent/module_install.md](agent/module_install.md),
+"Components").
 
 Codex, Claude Code, OpenCode, Grok Build, MiniMax Code and Qoder CLI read Program and Upstream, and CodeBuddy Code Account service and Upstream.
 
@@ -624,6 +644,8 @@ sentences.
 | `ui.modules.step.tex` | Install TeX packages | 安装 TeX 宏包 |
 | `ui.modules.step.guests` | Create the App share guests | 建好应用分享的访客账户 |
 | `ui.modules.step.tools` | Set the AI tools of {account} | 设置 {account} 的 AI 工具 |
+| `ui.modules.step.desktop`, the step that makes a desktop app's shortcut | Create the shortcut | 创建快捷方式 |
+| `ui.modules.step.remove_component`, the step that removes an unchecked component | Remove {component} | 移除“{component}” |
 | `ui.modules.failed_step`, the first line of a failed row's notice, `{step}` being one of the step words above | Failed at step {index} of {count}: {step} | 第 {index}/{count} 步失败：{step} |
 
 An `artifact` step reads its artifact's own words,
@@ -640,6 +662,9 @@ which takes no step of its own:
 | `ui.modules.step.artifact.cloudcli.node`, `ui.modules.step.artifact.codeg.node`, `ui.modules.step.artifact.dsh.node`, `ui.modules.step.artifact.grok_build.node`, `ui.modules.step.artifact.minimax_code.node`, `ui.modules.step.artifact.codebuddy_code.node`, `ui.modules.step.artifact.qoder_cli.node`, `ui.modules.step.artifact.gemini_cli.node` | Install Node.js | 安装 Node.js |
 | `ui.modules.step.artifact.gemini_cli.gemini` | Install Gemini CLI | 安装 Gemini CLI |
 | `ui.modules.step.artifact.codeg.server` | Install the Codeg server | 安装 Codeg 服务端 |
+| `ui.modules.step.artifact.openidea.server` | Install the OpenIDEA server | 安装 OpenIDEA 服务端 |
+| `ui.modules.step.artifact.openidea.frontend` | Install the OpenIDEA web page | 安装 OpenIDEA 网页 |
+| `ui.modules.step.artifact.openidea.desktop` | Install OpenIDEA desktop | 安装 OpenIDEA 桌面版 |
 | `ui.modules.step.artifact.gitea.git` | Install Git | 安装 Git |
 | `ui.modules.step.artifact.gitea.gitea` | Install Gitea | 安装 Gitea |
 | `ui.modules.step.artifact.comfyui.python` | Install Python | 安装 Python |
@@ -656,7 +681,8 @@ which takes no step of its own:
 | `ui.modules.step.pull.hermes_webui.agent` | Pull the Hermes Agent image | 拉取 Hermes Agent 镜像 |
 
 In a step, a wait or a code, `{lock}` reads as the lock's words below, `{module}`
-as the module's title, and `{state}` as the state's word. A `{module}` of
+as the module's title, and `{state}` as the state's word. In a step,
+`{component}` reads as the component's title. A `{module}` of
 `agent`, the self-update, reads `ui.modules.holder_agent`, and an empty
 `{holder}` reads `ui.modules.holder_unnamed`.
 
@@ -702,6 +728,7 @@ machine's system.
 | `ollama` | no | The pulled models stay in its data directory. | 拉取的模型都留在它的数据目录里。 |
 | `comfyui` | no | The models, inputs, outputs and custom nodes stay in its data directory. | 模型、输入、输出和自定义节点都留在它的数据目录里。 |
 | `vscode` | no | Each account's settings and extensions stay in its home folder. | 每个账户的设置和扩展都留在它的主目录里。 |
+| `vs_codium` | no | Each account's VSCodium settings and extensions stay in its home folder. | 每个账户的 VSCodium 设置和扩展都留在它的主目录里。 |
 | `code_server` | no | Each account's code-server settings and extensions stay in its home folder. | 每个账户的 code-server 设置和扩展都留在它的主目录里。 |
 | `cloudcli` | no | Each account's CloudCLI data stays in {data_dir}. | 每个账户的 CloudCLI 数据留在 {data_dir}。 |
 | `codeg` | no | Each account's Codeg data stays in {data_dir}. | 每个账户的 Codeg 数据留在 {data_dir}。 |
@@ -718,6 +745,7 @@ machine's system.
 | `pi` | no | Each account's settings in ~/.pi stay, and so does a copy of pi installed outside this module. | 每个账户在 ~/.pi 里的设置都保留，在本模块之外安装的 pi 也保留。 |
 | `agy` | no | Each account's settings in ~/.gemini/antigravity-cli stay, and so does a copy of Antigravity CLI installed outside this module. | 每个账户在 ~/.gemini/antigravity-cli 里的设置都保留，在本模块之外安装的 Antigravity CLI 也保留。 |
 | `kimi_code` | no | Each account's settings and sessions in ~/.kimi-code stay, and so does a copy of Kimi Code installed outside this module. | 每个账户在 ~/.kimi-code 里的设置和会话都保留，在本模块之外安装的 Kimi Code 也保留。 |
+| `openidea` | no | Each account's settings and project data in ~/.openidea stay, and so do the projects themselves. | 每个账户在 ~/.openidea 里的设置和项目数据都保留，项目本身也保留。 |
 | `siyuan` | no | Each account's notes stay in {data_dir}. | 每个账户的笔记留在 {data_dir}。 |
 | `hermes_webui` | yes | The conversations, settings and workspace files are deleted and cannot be recovered. | 对话、设置和工作区里的文件都会删除，无法恢复。 |
 | `ayakaleaf` | yes | The papers and projects are deleted and cannot be recovered. | 论文和项目都会删除，无法恢复。 |
@@ -850,6 +878,20 @@ are in `locales/<language>/modules.json`, and the Services page's line in
 | `ui.kimi_code.apply` | Apply Kimi Code | 应用 Kimi Code |
 | `ui.kimi_code.apply_hint` | Starts Kimi Code for each checked account on this machine. | 在这个系统上为每个勾选的账户启动 Kimi Code。 |
 | `ui.services.description_kimi_code_module`, the Services page's provenance line of the `web` entry | published by the Kimi Code module on {host} for {account} | 由 {host} 上的 Kimi Code 模块为 {account} 发布 |
+
+## The OpenIDEA tab's words
+
+[ui_behavior.md](ui_behavior.md), "The machine page", places them. The keys
+are in `locales/<language>/modules.json`, the code in `codes.json`, and the
+Services page's line in `devices.json`.
+
+| Key | English | Chinese |
+| --- | --- | --- |
+| `ui.module_catalog.openidea`, in the `ai_editor` category | OpenIDEA in the browser, one per account, and its desktop app. | 浏览器里的 OpenIDEA，每个账户一个，还有它的桌面版。 |
+| `ui.openidea.apply` | Apply OpenIDEA | 应用 OpenIDEA |
+| `ui.openidea.apply_hint` | Starts OpenIDEA for each checked account on this machine. | 在这个系统上为每个勾选的账户启动 OpenIDEA。 |
+| `ui.services.description_openidea_module`, the Services page's provenance line of the `web` entry | published by the OpenIDEA module on {host} for {account} | 由 {host} 上的 OpenIDEA 模块为 {account} 发布 |
+| `code.openidea_port_taken` | Port {port} on the machine is taken, so OpenIDEA of {account} has nowhere to listen. | 这个系统的端口 {port} 已被占用，{account} 的 OpenIDEA 无法在上面监听。 |
 
 ## The Ollama tab's words
 

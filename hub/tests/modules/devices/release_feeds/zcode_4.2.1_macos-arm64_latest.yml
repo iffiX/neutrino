@@ -1,0 +1,23 @@
+version: 4.2.1
+files:
+  - url: ZCode-4.2.1-mac-arm64.zip
+    sha512: DtHTcArj5CCp3+y9w+6ik2QnPG38X4KKzcEMm+neNgVfzHG/0HlKWJSmEA3+ezsVswZ58dT5HN94SiGmtWpA9A==  # scan: allow, a published file digest
+    size: 306558480
+  - url: ZCode-4.2.1-mac-arm64.dmg
+    sha512: n1DcwpeFwD8rtoMmBf40tWhjCFkAvjgMqlPfzuSyXkKynPTVAEbuwETwbDTIlYnrt0lJB2nhk4SVkyEH0nPlAA==  # scan: allow, a published file digest
+    size: 318404699
+path: ZCode-4.2.1-mac-arm64.zip
+sha512: DtHTcArj5CCp3+y9w+6ik2QnPG38X4KKzcEMm+neNgVfzHG/0HlKWJSmEA3+ezsVswZ58dT5HN94SiGmtWpA9A==  # scan: allow, a published file digest
+releaseDate: '2026-12-14T07:09:59.980Z'
+minimumSystemVersion: 22.0.0
+releaseName: Release v4.2.1
+releaseNotes: |-
+  ## New Features
+
+  - Conversation actions now support undo and redo
+releaseNotesByLocale:
+  en-US:
+    markdown: |-
+      ## New Features
+
+      - url: not a file of the release

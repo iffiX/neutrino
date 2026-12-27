@@ -140,6 +140,7 @@
   "code.module_consent_needed": "ここに{name}をインストールするには、先にライセンス条項に同意する必要があります。",
   "code.module_digest_mismatch": "モジュールが固定されたチェックサムと一致しません。",
   "code.module_fetch_too_large": "このダウンロードは、モジュールのインストールファイルの上限{limit_mb} MBを超えています。",
+  "code.module_make_failed": "ハブは{file}からモジュールのファイルを作れませんでした：{detail}",
   "code.module_missing": "このマシンにはそのモジュールがありません。",
   "code.module_not_installed": "{name}はインストールされていないため、{action}できません。",
   "code.module_not_optional": "{name}はパネルでインストールやアンインストールができるモジュールではありません。",
@@ -447,5 +448,11 @@
   "code.ollama_pull_unknown": "待機中または実行中の{name}の取得はありません。",
   "code.ollama_pull_failed": "Ollamaが{name}を取得できませんでした：{detail}",
   "code.entry_unknown": "このアプリのWebページはもう公開されていません。",
-  "code.forward_port_unavailable": "{minimum}～{maximum}のポートはすべて使用中です。しばらくしてからもう一度お試しください。"
+  "code.forward_port_unavailable": "{minimum}～{maximum}のポートはすべて使用中です。しばらくしてからもう一度お試しください。",
+  "code.module_obsolete": "{module}はサポートが終了しているため、インストールや変更はできません。",
+  "code.components_empty": "コンポーネントを1つ以上選んでください。",
+  "code.component_unknown": "このマシンにはコンポーネント{component}がありません。",
+  "code.component_unsupported": "このマシンにはコンポーネント{component}をインストールできません。",
+  "code.network_app_not_chosen": "{module}のWebサービスが選ばれていないため、アカウントで有効にできません。",
+  "code.openidea_port_taken": "このマシンのポート{port}は使用中のため、{account}のOpenIDEAが待ち受けできません。"
 }

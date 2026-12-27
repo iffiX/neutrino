@@ -18,9 +18,12 @@ hooks change is applied by a configure task the runner asks for. The runner
 answers ``details`` and ``journal`` in the one shape, and asks the module's
 :class:`InstanceHooks` for what differs: how the software is installed and
 found, what each instance's service runs, what its first start needs, and
-what its forwarder admits.
+what its forwarder admits. On Windows a copy of the program a module's
+``msi`` installs with no package mark is the person's: no msi runs over it,
+and no uninstall removes it.
 
-Not pure: drives the account service layer and the forwarders.
+Not pure: drives the account service layer and the forwarders, and writes
+the package mark.
 """
 
 # PEP 604 unions below are annotations only; this keeps them lazy so the
@@ -37,14 +40,16 @@ import time
 
 from neutrino_agent import AGENT_BUILD
 from neutrino_agent.constants import (
+    AGENT_ARTIFACT_KIND_MSI,
     AGENT_PAGE_SILENT_S,
     AGENT_STARTED_WATCH_S,
     AGENT_STEP_ACCOUNT,
     AGENT_STEP_CONFIGURE,
     AGENT_WANT_RUNNING,
+    AGENT_WINDOWS_PROGRAM_FILES_DEFAULT,
 )
 from neutrino_agent.exceptions import ModuleApplyError, ModuleInstallPending
-from neutrino_agent.modules.shared import account_service
+from neutrino_agent.modules.shared import account_service, installers
 from neutrino_agent.modules.shared.account_service import (
     AccountEntry,
     ServiceMachine,
@@ -62,7 +67,14 @@ from neutrino_agent.modules.shared.loopback_port import (
     pick_page_port,
     pick_port,
 )
-from neutrino_agent.modules.shared.package import joiner, unpacked_paths
+from neutrino_agent.modules.shared.package import (
+    all_artifacts,
+    artifacts_of,
+    joiner,
+    kept_artifact_path,
+    unpacked_paths,
+)
+from neutrino_agent.modules.shared.package_mark import ModulePackageMark
 from neutrino_agent.modules.shared.record_store import (
     RECORD_BUILD_FIELD,
     InstanceRecordStore,
@@ -181,6 +193,12 @@ class InstanceHooks:
             agent's package's own; its record then keeps the build that
             started it, and an apply by another build starts it again.
         installing: The accounts whose install the module runs or waits on.
+        msi_program_parts: The program the module's ``msi`` installs on
+            Windows, under ``%ProgramFiles%``; a copy of it with no package
+            mark is the person's. Empty for a module with no ``msi``.
+        instance_component: The component whose files the instances run;
+            removing another leaves them running. Empty for a module whose
+            instances may run any component's files.
     """
 
     name = ""
@@ -198,6 +216,8 @@ class InstanceHooks:
     prepare_step = ""
     is_in_desktop_session = False
     is_agent_program = False
+    msi_program_parts: tuple = ()
+    instance_component = ""
 
     def __init__(self, *, platform, log=print):
         """
@@ -290,6 +310,23 @@ class InstanceHooks:
         Raises:
             OSError: When a file cannot be removed.
         """
+
+    def binary_path(self, artifact: dict) -> str:
+        """Where a ``binary`` or an ``appimage`` artifact is kept.
+
+        Args:
+            artifact: The artifact.
+
+        Returns:
+            The program's path.
+
+        Raises:
+            ModuleApplyError: ``install_failed`` for a module that keeps no
+                program of its own.
+        """
+        raise ModuleApplyError(
+            "install_failed", {"detail": f"{self.name} keeps no program"}
+        )
 
     def is_install_owed(self, recipe: dict) -> bool:
         """Whether the install's steps are to run although the module's check finds it.
@@ -701,6 +738,22 @@ class InstancesModuleRunner(ModuleRunner):
         """
         return self._hooks.install_steps(recipe, steps)
 
+    def binary_path(self, recipe: dict, artifact: dict) -> str:
+        """Where a ``binary`` or an ``appimage`` artifact is kept, as the module's hooks say.
+
+        Args:
+            recipe: The module's recipe.
+            artifact: The artifact.
+
+        Returns:
+            The program's path.
+
+        Raises:
+            ModuleApplyError: ``install_failed`` for a module that keeps no
+                program of its own.
+        """
+        return self._hooks.binary_path(artifact)
+
     def install_artifact(self, recipe: dict, artifact: dict, path: str) -> None:
         """Put one artifact on the machine as its kind says, then tidy the module's directory.
 
@@ -715,12 +768,34 @@ class InstancesModuleRunner(ModuleRunner):
             OSError: When the module's directory cannot be written or
                 opened to every account.
         """
-        super().install_artifact(recipe, artifact, path)
-        self._hooks.after_install()
+        if artifact.get("kind") == AGENT_ARTIFACT_KIND_MSI and self._msi_program():
+            if not self._is_msi_marked() and self._has_msi_program():
+                self._log(
+                    f"{self.name}: found the computer's own {self._hooks.title},"
+                    " installed nothing"
+                )
+                return
+            self._package_mark().keep()
+            try:
+                super().install_artifact(recipe, artifact, path)
+            finally:
+                if not self._has_msi_program():
+                    self._package_mark().forget()
+        else:
+            super().install_artifact(recipe, artifact, path)
+        self.after_install()
         self._forget_states()
 
+    def after_install(self) -> None:
+        """Have the hooks tidy the module's directory, as after each artifact an install puts down.
+
+        Raises:
+            OSError: When a file cannot be changed or removed.
+        """
+        self._hooks.after_install()
+
     def uninstall(self, recipe: dict) -> None:
-        """Stop every install still running and delete what the applies wrote and the module's directory; each account's own data stays.
+        """Stop every install still running, delete what the applies wrote, uninstall each ``msi`` the recipe names and delete the module's directory; each account's own data stays.
 
         A first start cut short has written the template and no configured
         mark, so the engine does not remove the configuration first.
@@ -731,11 +806,76 @@ class InstancesModuleRunner(ModuleRunner):
         Raises:
             OSError: When the system will not stop an install or let an
                 instance go.
+            InstallError: When msiexec refuses to uninstall a package.
         """
         self._close_forwarders()
         self._hooks.stop_installs()
         self.remove_configuration()
+        for artifact in all_artifacts(recipe):
+            self.uninstall_package(recipe, dict(artifact))
         self._remove_module_dir()
+
+    def remove_component(self, recipe: dict, component: str) -> None:
+        """Take one component's software off, first stopping every instance when they run its files; the task's ``start`` brings them back.
+
+        A component other than the hooks' ``instance_component``, such as a
+        desktop program, is removed with the instances left running.
+
+        Args:
+            recipe: The module's recipe, every component's artifacts in it.
+            component: The component's id.
+
+        Raises:
+            OSError: When an instance cannot be stopped or a file cannot be
+                removed.
+            InstallError: When msiexec refuses to remove a package.
+        """
+        served = self._hooks.instance_component
+        if not served or served == component:
+            self.stop()
+        super().remove_component(recipe, component)
+
+    def uninstall_package(self, recipe: dict, artifact: dict) -> None:
+        """Uninstall the product an ``msi`` artifact installed, by its kept file.
+
+        A copy of the hooks' ``msi_program_parts`` with no package mark is
+        the person's and stays.
+
+        Args:
+            recipe: The module's recipe.
+            artifact: The artifact; any kind but ``msi`` is left alone, as
+                is one whose file is not kept.
+
+        Raises:
+            InstallError: When msiexec refuses to uninstall it.
+        """
+        kind = str(artifact.get("kind", "") or "")
+        if kind != AGENT_ARTIFACT_KIND_MSI:
+            return
+        if self._msi_program() and not self._is_msi_marked():
+            self._log(f"{self.name}: the computer's own {self._hooks.title} stays")
+            return
+        name = str(artifact.get("name", "") or "")
+        kept = kept_artifact_path(
+            self.module_dir,
+            name,
+            kind,
+            joiner(self._platform.os_name),
+            directory=str(artifact.get("directory", "") or ""),
+        )
+        if not os.path.isfile(kept):
+            return
+        log_path = os.path.splitext(kept)[0] + "_uninstall.log"
+        installers.uninstall_msi_file(kept, log_path=log_path)
+        self._package_mark().forget()
+
+    def is_software_kept(self) -> bool:
+        """Whether an uninstall leaves the program of the module's ``msi`` on the computer: a person's, with no package mark.
+
+        Returns:
+            True on Windows while such a copy stands.
+        """
+        return not self._is_msi_marked() and self._has_msi_program()
 
     def validate(self, config: dict) -> None:
         """Parse and check a configuration for this system.
@@ -978,11 +1118,42 @@ class InstancesModuleRunner(ModuleRunner):
             ``{"instances": [{"account", "port", "is_running", "code",
             ...}]}`` and what the hooks add: ``is_running`` while the
             instance runs and its forwarder listens, ``code`` the reason it
-            does not.
+            does not; ``has_package_mark`` on Windows while the program of
+            a chosen ``msi`` is installed, false for the person's own copy,
+            which locks the module's version in the hub.
         """
         details = dict(self._hooks.module_details(self._records.read_all()))
         details["instances"] = [dict(state) for state in self._read_states()]
+        is_msi_chosen = any(
+            artifact.get("kind") == AGENT_ARTIFACT_KIND_MSI
+            for artifact in artifacts_of(recipe)
+        )
+        if is_msi_chosen and self._has_msi_program():
+            details["has_package_mark"] = self._is_msi_marked()
         return details
+
+    def _msi_program(self) -> str:
+        """The program the module's ``msi`` installs; empty off Windows or for a module with none."""
+        parts = self._hooks.msi_program_parts
+        if self._platform.os_name != "windows" or not parts:
+            return ""
+        root = os.environ.get("ProgramFiles") or AGENT_WINDOWS_PROGRAM_FILES_DEFAULT
+        return ntpath.join(root, *parts)
+
+    def _has_msi_program(self) -> bool:
+        """Whether the program the module's ``msi`` installs is on the computer."""
+        program = self._msi_program()
+        return bool(program) and os.path.isfile(program)
+
+    def _is_msi_marked(self) -> bool:
+        """Whether the module ran the ``msi`` of the program installed now."""
+        return self._package_mark().is_kept()
+
+    def _package_mark(self) -> ModulePackageMark:
+        """The mark that the module ran the installer of the program installed now."""
+        return ModulePackageMark(
+            module_dir=self.module_dir, join=joiner(self._platform.os_name)
+        )
 
     def _remove_module_dir(self) -> None:
         """Delete the module's directory, trying again while a file of it stays."""

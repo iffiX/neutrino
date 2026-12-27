@@ -10,7 +10,7 @@ newly enabled account's secrets once and keeps them across a disable,
 checks the section on the agent as the state will carry it, wants the
 module running and pushes; a set on a stopped module keeps it stopped and
 pushes; an account that is not available or named twice is refused; VS Code's set waits for its terms; the terms route
-answers the same view; an apply on a failed module of any of the twenty-one
+answers the same view; an apply on a failed module of any of the account layer's
 puts a retry mark and pushes; the rows of a command line program whose
 settings the AI tools switch writes carry each account's last AI tools
 result, no module serves ``copy`` or ``prefer``, and CodeBuddy Code and Kimi
@@ -33,11 +33,12 @@ from tests.conftest import unlock_vault
 from tests.web.module_api_box import DEVICE, OFFLINE, module_box
 
 ACCEPTED_AT = "2026-10-05T08:00:00+00:00"
-TWENTY_ONE = [
+ACCOUNT_LAYER = [
     "terminal",
     "ssh_server",
     "samba",
     "vscode",
+    "vs_codium",
     "code_server",
     "cloudcli",
     "codeg",
@@ -54,6 +55,7 @@ TWENTY_ONE = [
     "gemini_cli",
     "pi",
     "agy",
+    "openidea",
     "siyuan",
 ]
 
@@ -85,13 +87,13 @@ def stored(tmp_path, module: str) -> dict:
     return json.loads(path.read_text())
 
 
-def test_the_table_gives_the_twenty_one_account_layer_modules_a_router_and_no_other():
-    assert list(module_instances.ROUTERS) == TWENTY_ONE
+def test_the_table_gives_every_account_layer_module_a_router_and_no_other():
+    assert list(module_instances.ROUTERS) == ACCOUNT_LAYER
     assert "gitea" not in module_instances.ROUTERS
     assert "remote_desktop" not in module_instances.ROUTERS
 
 
-@pytest.mark.parametrize("module", TWENTY_ONE)
+@pytest.mark.parametrize("module", ACCOUNT_LAYER)
 def test_each_router_serves_the_read_the_apply_and_the_set_at_its_own_path(module):
     paths = sorted(
         (sorted(route.methods - {"HEAD", "OPTIONS"})[0], route.path)
@@ -108,7 +110,7 @@ def test_each_router_serves_the_read_the_apply_and_the_set_at_its_own_path(modul
 
 
 @pytest.mark.parametrize("state", ["failed", "install_failed"])
-@pytest.mark.parametrize("module", TWENTY_ONE)
+@pytest.mark.parametrize("module", ACCOUNT_LAYER)
 def test_an_apply_on_a_failed_module_puts_a_retry_mark_and_pushes(api, module, state):
     client, runtime = api
     runtime.report(DEVICE, module, state=state)
@@ -182,7 +184,7 @@ def test_the_file_shares_rows_carry_the_share_path_and_the_smb_user(api):
         ("samba", {"password_sealed"}),
         ("ssh_server", {"private_key_sealed"}),
         ("vscode", {"token_sealed"}),
-        ("code_server", {"secret_sealed"}),
+        ("vs_codium", {"secret_sealed"}),
         ("cloudcli", {"web_password_sealed", "token_secret_sealed"}),
         ("codeg", {"secret_sealed"}),
         ("terminal", set()),
@@ -223,8 +225,40 @@ def test_a_set_enables_the_accounts_and_seals_each_ones_fields_once(
     assert [push[0] for push in runtime.agent_sessions.pushes] == [DEVICE] * 3
 
 
+def test_an_obsolete_module_keeps_its_accounts_and_takes_no_new_one(
+    api, tmp_path, monkeypatch
+):
+    client, runtime = api
+    shipped = module_instances.load_module_manifests()
+    monkeypatch.setattr(
+        module_instances,
+        "load_module_manifests",
+        lambda: {**shipped, "codeg": {**shipped["codeg"], "is_obsolete": True}},
+    )
+    runtime.desired_states.set_enabled_accounts(DEVICE, "codeg", ["alice", "bob"])
+
+    kept = client.post(
+        "/api/agent/module/codeg/set",
+        json={"device_id": DEVICE, "accounts": ["alice"]},
+    )
+    added = client.post(
+        "/api/agent/module/codeg/set",
+        json={"device_id": DEVICE, "accounts": ["alice", "bob"]},
+    )
+
+    assert kept.status_code == 200, kept.text
+    assert added.status_code == 409
+    assert added.json()["detail"] == {
+        "code": "module_obsolete",
+        "params": {"module": "codeg"},
+    }
+    assert [row["account"] for row in stored(tmp_path, "codeg")["accounts"]] == [
+        "alice"
+    ]
+
+
 @pytest.mark.parametrize(
-    "module", ["samba", "vscode", "code_server", "cloudcli", "codeg", "dsh", "siyuan"]
+    "module", ["samba", "vscode", "vs_codium", "cloudcli", "codeg", "dsh", "siyuan"]
 )
 def test_a_set_on_a_stopped_module_keeps_it_stopped(api, tmp_path, monkeypatch, module):
     from neutrino_hub.modules.clients import ai_keys
@@ -246,7 +280,7 @@ def test_a_set_on_a_stopped_module_keeps_it_stopped(api, tmp_path, monkeypatch, 
 
 @pytest.mark.parametrize("want", ["", "installed"])
 @pytest.mark.parametrize(
-    "module", ["samba", "vscode", "code_server", "cloudcli", "codeg", "dsh", "siyuan"]
+    "module", ["samba", "vscode", "vs_codium", "cloudcli", "codeg", "dsh", "siyuan"]
 )
 def test_a_set_on_a_module_never_started_writes_no_want(
     api, tmp_path, monkeypatch, module, want
@@ -271,7 +305,7 @@ def test_a_set_on_a_module_never_started_writes_no_want(
 
 
 @pytest.mark.parametrize(
-    "module", ["samba", "vscode", "code_server", "cloudcli", "codeg", "dsh", "siyuan"]
+    "module", ["samba", "vscode", "vs_codium", "cloudcli", "codeg", "dsh", "siyuan"]
 )
 def test_a_set_on_a_running_module_with_no_want_writes_running(
     api, monkeypatch, module
@@ -683,14 +717,14 @@ def test_the_view_names_the_default_and_a_set_puts_it_first(api, tmp_path):
     DeviceAccountStore(runtime.desired_states).set_default_account(DEVICE, "bob")
 
     answer = client.post(
-        "/api/agent/module/code_server/set",
+        "/api/agent/module/vs_codium/set",
         json={"device_id": DEVICE, "accounts": ["alice", "bob"]},
     )
 
     assert answer.status_code == 200, answer.text
     assert answer.json()["default_account"] == "bob"
     assert [
-        record["account"] for record in stored(tmp_path, "code_server")["accounts"]
+        record["account"] for record in stored(tmp_path, "vs_codium")["accounts"]
     ] == [
         "bob",
         "alice",
@@ -779,3 +813,42 @@ def test_a_row_of_another_module_names_no_ai_tools(api, module):
         row["ai_tools"] is None and row["is_ai_tools_enabled"] is None
         for row in body["accounts"]
     )
+
+
+# --- a module whose network app's component is not chosen ---
+
+
+def test_with_the_web_service_unchosen_no_account_turns_on_and_the_view_says_so(
+    api, tmp_path
+):
+    client, runtime = api
+    runtime.device_platform[DEVICE] = {
+        "os": "linux",
+        "family": "debian",
+        "arch": "amd64",
+        "has_desktop": True,
+    }
+    view = client.get(f"/api/agent/module/vs_codium?device_id={DEVICE}")
+    assert view.json()["is_network_app_chosen"] is True
+    runtime.desired_states.set_components(DEVICE, "vs_codium", ["desktop"])
+
+    view = client.get(f"/api/agent/module/vs_codium?device_id={DEVICE}")
+    answer = client.post(
+        "/api/agent/module/vs_codium/set",
+        json={"device_id": DEVICE, "accounts": ["alice"]},
+    )
+
+    assert view.json()["is_network_app_chosen"] is False
+    assert answer.status_code == 409
+    assert answer.json()["detail"] == {
+        "code": "network_app_not_chosen",
+        "params": {"module": "vs_codium"},
+    }
+
+
+def test_a_module_of_one_component_always_reads_its_network_app_chosen(api):
+    client, _runtime = api
+
+    view = client.get(f"/api/agent/module/codeg?device_id={DEVICE}")
+
+    assert view.json()["is_network_app_chosen"] is True

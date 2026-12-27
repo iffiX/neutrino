@@ -62,7 +62,8 @@ def test_the_notice_heads_the_failure_with_the_step_the_row_names():
     assert (
         '{activeRow.step !== null && ( <span> {t("ui.modules.failed_step", '
         "{ index: activeRow.step.index, count: activeRow.step.count, "
-        "step: stepWords( activeRow.step, activeRow.name, 0, manifestTitles, ), })}"
+        "step: stepWords( activeRow.step, activeRow.name, 0, manifestTitles, "
+        "componentTitles, ), })}"
     ) in page
 
 

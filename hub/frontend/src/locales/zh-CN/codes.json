@@ -140,6 +140,7 @@
   "code.module_consent_needed": "在这里安装 {name} 需要先同意它的许可条款。",
   "code.module_digest_mismatch": "模块与固定的校验值不符。",
   "code.module_fetch_too_large": "这次下载超过了模块安装文件 {limit_mb} MB 的上限。",
+  "code.module_make_failed": "中枢没能从 {file} 做出模块文件：{detail}",
   "code.module_missing": "这个系统上没有这个模块。",
   "code.module_not_installed": "{name} 没有安装，无法{action}。",
   "code.module_not_optional": "{name} 不是面板能安装或卸载的模块。",
@@ -447,5 +448,11 @@
   "code.ollama_pull_unknown": "没有在等待或进行中的 {name} 拉取。",
   "code.ollama_pull_failed": "Ollama 没能拉取 {name}：{detail}",
   "code.entry_unknown": "这个应用的网页已经不再发布。",
-  "code.forward_port_unavailable": "{minimum} 到 {maximum} 的端口都在用，稍后再试。"
+  "code.forward_port_unavailable": "{minimum} 到 {maximum} 的端口都在用，稍后再试。",
+  "code.module_obsolete": "{module} 已不再支持，不能安装或更改。",
+  "code.components_empty": "至少选择一个组件。",
+  "code.component_unknown": "这个系统没有组件 {component}。",
+  "code.component_unsupported": "这个系统不能安装组件 {component}。",
+  "code.network_app_not_chosen": "{module} 的网页服务没有勾选，不能为账户启用。",
+  "code.openidea_port_taken": "这个系统的端口 {port} 已被占用，{account} 的 OpenIDEA 无法在上面监听。"
 }

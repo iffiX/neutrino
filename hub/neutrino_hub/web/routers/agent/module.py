@@ -86,6 +86,7 @@ from neutrino_hub.modules.clients.ai_keys import (
     settle_instance_keys,
 )
 from neutrino_hub.modules.devices.catalog import (
+    module_capabilities,
     module_kind,
     module_source,
     read_module_catalog,
@@ -100,13 +101,19 @@ from neutrino_hub.modules.devices.module_table import (
     gateway_module_names,
 )
 from neutrino_hub.modules.devices.manifests import (
+    chosen_components,
+    entry_components,
     entry_requires,
+    is_digest_checked,
+    is_obsolete,
     load_module_manifests,
+    module_components,
     manifest_methods,
     missing_requirement,
     platform_keys,
     release_parts,
     resolve_platform_entry,
+    supported_components,
     uninstall_line,
 )
 from neutrino_hub.modules.devices.registry import DeviceRegistry, ManagedDevice
@@ -132,6 +139,8 @@ from neutrino_hub.web.models import (
     ModuleAutoUpdateRequest,
     ModuleCatalogEntryView,
     ModuleCatalogView,
+    ModuleComponentView,
+    ModuleComponentsRequest,
     ModuleVersionEntryView,
     ModuleVersionRequest,
     ModuleVersionView,
@@ -160,6 +169,11 @@ CODE_MODULE_IN_USE = "module_in_use"
 CODE_VERSION_UNKNOWN = "version_unknown"
 CODE_VERSION_LOCKED = "version_locked"
 CODE_VERSION_OLDER_THAN_RUN = "version_older_than_run"
+CODE_MODULE_OBSOLETE = "module_obsolete"
+CODE_COMPONENT_UNKNOWN = "component_unknown"
+CODE_COMPONENT_UNSUPPORTED = "component_unsupported"
+CODE_COMPONENTS_EMPTY = "components_empty"
+CODE_NETWORK_APP_NOT_CHOSEN = "network_app_not_chosen"
 # What the file share's folder read refuses a share's folder with.
 CODE_SHARE_PATH_MISSING = "share_path_missing"
 CODE_SHARE_PATH_LINK = "share_path_link"
@@ -268,10 +282,16 @@ def list_modules(
                 source=module_source(resolved["method"]),
                 kind=module_kind(name),
                 is_data_forward_only=manifest.get("is_data_forward_only") is True,
+                capabilities=module_capabilities(name, manifest, entry),
+                components=component_views(
+                    manifest, entry, platform, runtime.desired_states, key, name
+                ),
+                is_obsolete=is_obsolete(manifest),
+                is_digest_checked=is_digest_checked(manifest, entry),
                 # With no platform reported yet, nothing is ruled out: the
                 # agent will say what it cannot do once it beats.
                 is_supported=(
-                    is_runnable(manifests, entry, platform)
+                    is_runnable(manifests, entry, platform, manifest)
                     if keys and not is_carried
                     else True
                 ),
@@ -302,10 +322,58 @@ def list_modules(
     )
 
 
-def is_runnable(manifests: dict, entry: "dict | None", platform: dict) -> bool:
+def is_runnable(
+    manifests: dict, entry: "dict | None", platform: dict, manifest: "dict | None"
+) -> bool:
     """Whether a machine runs a module: its platform has the module's entry,
-    and each module the entry requires has one too."""
-    return entry is not None and not missing_requirement(manifests, entry, platform)
+    each module the entry requires has one too, and the machine can install
+    one of a module's components."""
+    if entry is None or missing_requirement(manifests, entry, platform):
+        return False
+    if module_components(manifest):
+        return bool(supported_components(manifest, entry, platform))
+    return True
+
+
+def component_views(
+    manifest: dict,
+    entry: "dict | None",
+    platform: dict,
+    store,
+    key: str,
+    module: str,
+) -> list:
+    """The components of one module on one machine, as its checkboxes show them.
+
+    Args:
+        manifest: The module's manifest.
+        entry: Its entry for the machine's platform.
+        platform: The tuple the machine reported.
+        store: The :class:`DesiredStateStore` the machine's files are in.
+        key: The device.
+        module: The module.
+
+    Returns:
+        One view per component the entry installs, in the manifest's
+        order; empty for a module whose manifest names no ``components``
+        or for no entry, and one view for a module that names one
+        component, whose checkbox the panel hides.
+    """
+    components = module_components(manifest)
+    supported = supported_components(manifest, entry, platform)
+    chosen = chosen_components(
+        manifest, entry, platform, store.components_of(key, module)
+    )
+    return [
+        ModuleComponentView(
+            id=name,
+            title=dict(components[name]["title"]),
+            capabilities=list(components[name]["capabilities"]),
+            is_supported=name in supported,
+            is_chosen=name in chosen,
+        )
+        for name in entry_components(manifest, entry)
+    ]
 
 
 def is_shown(device: ManagedDevice, name: str, state: str, is_carried: bool) -> bool:
@@ -367,7 +435,7 @@ def module_catalog(
                 title=str(manifest.get("title", "") or name),
                 category=str(item.get("category", "") or ""),
                 is_supported=(
-                    is_runnable(manifests, entry, platform)
+                    is_runnable(manifests, entry, platform, manifest)
                     if keys and not is_carried
                     else True
                 ),
@@ -375,6 +443,8 @@ def module_catalog(
                 is_shown=is_shown(device, name, state, is_carried),
                 state=state,
                 requires=entry_requires(entry),
+                capabilities=module_capabilities(name, manifest, entry),
+                is_obsolete=is_obsolete(manifest),
             )
         )
     return ModuleCatalogView(
@@ -431,14 +501,15 @@ def set_module_version(
             them, ``version_older_than_run {module, version, newest_run}``
             for a version older than the newest the module has run at on a
             module whose data moves forward only, the tested one for an
-            empty ``version``, ``agent_offline``; 500
-            ``config_unwritable``.
+            empty ``version``, ``module_obsolete {module}`` for a module no
+            longer supported, ``agent_offline``; 500 ``config_unwritable``.
     """
     key = _require_device(request.device_id).id
     module = request.module
     manifest = load_module_manifests().get(module)
     if manifest is None:
         raise _refusal(status.HTTP_404_NOT_FOUND, CODE_MODULE_UNKNOWN, name=module)
+    _refuse_obsolete(manifest, module)
     platform = runtime.device_platform.get(key, {})
     _, entry = resolve_platform_entry(manifest, platform)
     details = module_status(runtime, key, module, manifest=manifest)["details"]
@@ -496,14 +567,16 @@ def set_module_auto_update(
     Raises:
         HTTPException: 404 ``device_unknown``, ``module_unknown``; 409
             ``version_locked {module}`` for a module whose version is
-            locked, a person's Podman among them, ``agent_offline``; 500
-            ``config_unwritable``.
+            locked, a person's Podman among them, ``module_obsolete
+            {module}`` for a module no longer supported, ``agent_offline``;
+            500 ``config_unwritable``.
     """
     key = _require_device(request.device_id).id
     module = request.module
     manifest = load_module_manifests().get(module)
     if manifest is None:
         raise _refusal(status.HTTP_404_NOT_FOUND, CODE_MODULE_UNKNOWN, name=module)
+    _refuse_obsolete(manifest, module)
     platform = runtime.device_platform.get(key, {})
     _, entry = resolve_platform_entry(manifest, platform)
     details = module_status(runtime, key, module, manifest=manifest)["details"]
@@ -527,6 +600,82 @@ def set_module_auto_update(
     if written:
         push_state(runtime, key)
     return _version_view(runtime, key, module, manifest)
+
+
+@router.post("/component/set", response_model=DeviceModuleListView)
+def set_module_components(
+    request: ModuleComponentsRequest, runtime: PanelRuntime = Depends(get_runtime)
+) -> DeviceModuleListView:
+    """Write one machine's choice of a module's components and push the state.
+
+    A component checked is installed beside the others, and one unchecked is
+    removed with its shortcut; the module's version and ``want`` stay.
+
+    Args:
+        request: The device, the module and the chosen component ids.
+        runtime: The shared runtime.
+
+    Returns:
+        The modules afterwards.
+
+    Raises:
+        HTTPException: 404 ``device_unknown``, ``module_unknown``; 400
+            ``components_empty`` for no component, ``component_unknown
+            {component}`` for an id the machine's entry does not install,
+            ``component_unsupported {component}`` for one the machine
+            cannot install; 409 ``module_obsolete {module}`` for a module no
+            longer supported, ``agent_offline``; 500 ``config_unwritable``.
+    """
+    key = _require_device(request.device_id).id
+    module = request.module
+    manifest = load_module_manifests().get(module)
+    if manifest is None:
+        raise _refusal(status.HTTP_404_NOT_FOUND, CODE_MODULE_UNKNOWN, name=module)
+    _refuse_obsolete(manifest, module)
+    platform = runtime.device_platform.get(key, {})
+    _, entry = resolve_platform_entry(manifest, platform)
+    if not request.components:
+        raise _refusal(status.HTTP_400_BAD_REQUEST, CODE_COMPONENTS_EMPTY)
+    offered = entry_components(manifest, entry)
+    supported = supported_components(manifest, entry, platform)
+    for component in request.components:
+        if component not in offered:
+            raise _refusal(
+                status.HTTP_400_BAD_REQUEST, CODE_COMPONENT_UNKNOWN, component=component
+            )
+        if component not in supported:
+            raise _refusal(
+                status.HTTP_400_BAD_REQUEST,
+                CODE_COMPONENT_UNSUPPORTED,
+                component=component,
+            )
+    if not runtime.agent_sessions.is_online(key):
+        raise _refusal(status.HTTP_409_CONFLICT, CODE_AGENT_OFFLINE, device_id=key)
+    try:
+        runtime.desired_states.set_components(
+            key,
+            module,
+            [name for name in offered if name in request.components],
+            unnamed_want=_want_as_reported(runtime, key, module),
+        )
+    except OSError as error:
+        raise _config_unwritable(error) from error
+    push_state(runtime, key)
+    return list_modules(request.device_id, runtime)
+
+
+def _refuse_obsolete(manifest: dict, module: str) -> None:
+    """Refuse a press that installs or updates a module no longer supported.
+
+    Args:
+        manifest: The module's manifest.
+        module: The module the press names.
+
+    Raises:
+        HTTPException: 409 ``module_obsolete {module}``.
+    """
+    if is_obsolete(manifest):
+        raise _refusal(status.HTTP_409_CONFLICT, CODE_MODULE_OBSOLETE, module=module)
 
 
 def _want_as_reported(runtime: PanelRuntime, key: str, module: str) -> str:
@@ -564,7 +713,7 @@ def _version_view(
         chosen=runtime.desired_states.version_of(key, module),
         tested=tested,
         newest=versions[0]["version"] if versions else tested,
-        is_locked=is_locked(manifest, entry) or is_persons,
+        is_locked=is_locked(manifest, entry) or is_persons or is_obsolete(manifest),
         versions=[
             ModuleVersionEntryView(
                 **row,
@@ -1444,9 +1593,11 @@ def _set_want(
             there, 409 ``terms_not_accepted`` when installing or starting
             VS Code on a machine whose terms are not accepted, 409
             ``module_in_use {modules}`` when uninstalling a module an
-            installed module requires, 409 ``agent_offline`` when the device
-            has no socket, 502 when the socket did not take the state in
-            time.
+            installed module requires, 409 ``module_obsolete {module}`` when
+            installing a module no longer supported, or starting one the
+            machine does not report installed, 409 ``agent_offline`` when
+            the device has no socket, 502 when the socket did not take the
+            state in time.
     """
     manifests = load_module_manifests()
     manifest = manifests.get(request.module)
@@ -1463,6 +1614,17 @@ def _set_want(
     if entry is None and platform:
         raise _refusal(status.HTTP_409_CONFLICT, CODE_NO_PLATFORM_BUILD, module=module)
     is_present = want in (CHANNEL_MODULE_STATE_INSTALLED, CHANNEL_MODULE_STATE_RUNNING)
+    if is_present and is_obsolete(manifest):
+        state = module_status(runtime, key, module, manifest=manifest)["state"]
+        if want == CHANNEL_MODULE_STATE_INSTALLED or (
+            state not in CHANNEL_MODULE_PRESENT_STATES
+        ):
+            _refuse_obsolete(manifest, module)
+    if is_present and module_components(manifest):
+        if not supported_components(manifest, entry, platform):
+            raise _refusal(
+                status.HTTP_409_CONFLICT, CODE_NO_PLATFORM_BUILD, module=module
+            )
     if is_present:
         require_terms(runtime, key, module)
         missing = missing_requirement(manifests, entry, platform)

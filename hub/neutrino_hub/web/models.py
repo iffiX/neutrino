@@ -2525,6 +2525,22 @@ class ModuleUninstallDataView(BaseModel):
     text: dict[str, str] = Field(default_factory=dict)
 
 
+class ModuleComponentView(BaseModel):
+    """One component of a module, as the machine page's checkbox shows it."""
+
+    id: str
+    # The component's name in each language of the panel, keyed by language.
+    title: dict[str, str] = Field(default_factory=dict)
+    # What the component gives: cli, network_app or desktop.
+    capabilities: list[str] = Field(default_factory=list)
+    # Whether the machine can install it: its entry installs it, and a
+    # component with a desktop program has a desktop to go on.
+    is_supported: bool = True
+    # Whether the machine installs it: its choice, or every component it can
+    # install while it chose none.
+    is_chosen: bool = False
+
+
 class DeviceModuleView(BaseModel):
     """One managed module, as the panel shows it for a device."""
 
@@ -2549,6 +2565,18 @@ class DeviceModuleView(BaseModel):
     # Whether the manifest says the module's data moves forward only, which
     # shows the upgrade only chip.
     is_data_forward_only: bool = False
+    # The capability chip's words, in its order: cli, network_app and
+    # desktop, each the module gives; empty shows no chip.
+    capabilities: list[str] = Field(default_factory=list)
+    # The module's components on the device's platform; empty for a module
+    # of one component.
+    components: list[ModuleComponentView] = Field(default_factory=list)
+    # Whether the module is no longer supported: it runs and uninstalls, and
+    # installs nowhere new.
+    is_obsolete: bool = False
+    # Whether every file of the device's entry is checked against its
+    # publisher's digest; false shows the no digest chip.
+    is_digest_checked: bool = True
     is_supported: bool = True
     # The line the uninstall dialog shows under its body. None for a module
     # the agent carries.
@@ -2659,6 +2687,10 @@ class ModuleCatalogEntryView(BaseModel):
     state: str = "unknown"
     # The modules the entry for the machine's platform requires.
     requires: list[str] = Field(default_factory=list)
+    # The capability chip's words, as the module's row names them.
+    capabilities: list[str] = Field(default_factory=list)
+    # Whether the module is no longer supported.
+    is_obsolete: bool = False
 
 
 class ModuleCatalogView(BaseModel):
@@ -2720,6 +2752,14 @@ class ModuleAutoUpdateRequest(BaseModel):
     device_id: str
     module: str
     is_auto_update: bool
+
+
+class ModuleComponentsRequest(BaseModel):
+    """A machine's choice of a module's components."""
+
+    device_id: str
+    module: str
+    components: list[str]
 
 
 class DeviceInstallTaskView(BaseModel):
@@ -2870,6 +2910,9 @@ class EnabledAccountsView(ModuleDeviceFields):
     # VS Code's: whether the person accepted the terms, and their address.
     is_terms_accepted: bool | None = None
     terms_url: str | None = None
+    # Whether the machine installs the component that serves the module's
+    # network app; false greys every account row.
+    is_network_app_chosen: bool = True
 
 
 class EnabledAccountsUpdate(BaseModel):

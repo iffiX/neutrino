@@ -12,6 +12,7 @@ enum EntryText {
         "dsh_module": "DeepSeek Harness",
         "codebuddy_code_module": "CodeBuddy Code",
         "kimi_code_module": "Kimi Code",
+        "openidea_module": "OpenIDEA",
     ]
 
     /// The catalog keys of the module titles the panel translates, by origin code.

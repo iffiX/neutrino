@@ -27,6 +27,14 @@ export const DEMO_MODULE_CATEGORIES = [
   "containers",
 ];
 
+/** A component of a module of two or more. */
+export interface DemoModuleComponent {
+  id: string;
+  /** The component's name by language. */
+  title: Record<string, string>;
+  capabilities: string[];
+}
+
 /** The page a module publishes. */
 export interface DemoModuleWeb {
   /** The published app's title; `{account}` names the account. */
@@ -54,6 +62,12 @@ export interface DemoModuleSpec {
   /** The kind chip's word: `system_service`, `account_service`, or
    * `program` for a command line program, with no Start or Stop. */
   kind: string;
+  /** The capability chip's words, in their order. */
+  capabilities: string[];
+  /** The module's components; empty for a module of one component. */
+  components: DemoModuleComponent[];
+  /** Whether the module is no longer supported. */
+  isObsolete: boolean;
   requires: string[];
   installSteps: ModuleTaskStep[];
   uninstallData: ModuleUninstallData | null;
@@ -75,6 +89,23 @@ function uninstallDeleted(zh: string, en: string): ModuleUninstallData {
   return { is_deleted: true, text: { "zh-CN": zh, en } };
 }
 
+/** An editor's two components: its web service and its desktop app, the
+ * latter named `desktopZh` in Chinese. */
+function editorComponents(desktopZh: string): DemoModuleComponent[] {
+  return [
+    {
+      id: "web",
+      title: { en: "Web service", "zh-CN": "网页服务" },
+      capabilities: ["network_app"],
+    },
+    {
+      id: "desktop",
+      title: { en: "Desktop app", "zh-CN": desktopZh },
+      capabilities: ["desktop"],
+    },
+  ];
+}
+
 /** Every module, by manifest name, in the catalog's order. */
 export const DEMO_MODULES: DemoModuleSpec[] = [
   {
@@ -85,6 +116,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "",
     isCarried: true,
     kind: "account_service",
+    capabilities: [],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [],
     uninstallData: null,
@@ -98,6 +132,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "",
     isCarried: true,
     kind: "account_service",
+    capabilities: [],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [],
     uninstallData: null,
@@ -111,6 +148,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "",
     isCarried: true,
     kind: "system_service",
+    capabilities: [],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [],
     uninstallData: null,
@@ -125,6 +165,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "4.19.5",
     isCarried: false,
     kind: "system_service",
+    capabilities: [],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [step("packages"), step("configure"), step("start")],
     uninstallData: uninstallKept(
@@ -141,6 +184,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "1.24.6",
     isCarried: false,
     kind: "system_service",
+    capabilities: ["network_app"],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [
       step("artifact", { name: "gitea" }),
@@ -169,6 +215,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "0.40.16",
     isCarried: false,
     kind: "system_service",
+    capabilities: ["network_app"],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [
       step("packages"),
@@ -189,6 +238,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "0.46.0",
     isCarried: false,
     kind: "system_service",
+    capabilities: ["network_app"],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [
       step("artifact", { name: "python" }),
@@ -220,6 +272,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "1.105.1",
     isCarried: false,
     kind: "account_service",
+    capabilities: ["network_app", "desktop"],
+    components: editorComponents("VS Code 桌面版"),
+    isObsolete: false,
     requires: [],
     installSteps: [
       step("artifact", { name: "vscode" }),
@@ -241,6 +296,38 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     },
   },
   {
+    name: "vs_codium",
+    title: "VSCodium",
+    category: "ai_editor",
+    method: "hub",
+    version: "1.105.17075",
+    isCarried: false,
+    kind: "account_service",
+    capabilities: ["network_app", "desktop"],
+    components: editorComponents("桌面版"),
+    isObsolete: false,
+    requires: [],
+    installSteps: [
+      step("artifact", { name: "vscodium" }),
+      step("desktop", { component: "desktop" }),
+      step("configure"),
+      step("start"),
+      step("verify"),
+    ],
+    uninstallData: uninstallKept(
+      "每个账户的设置和扩展都留在它的主目录里。",
+      "Each account's settings and extensions stay in its home folder.",
+    ),
+    web: {
+      title: "VSCodium ({account})",
+      port: 8111,
+      isPerAccount: true,
+      isTokenRequired: true,
+      guestLogin: "run_account",
+      descriptionCode: "vs_codium_module",
+    },
+  },
+  {
     name: "code_server",
     title: "code-server",
     category: "ai_editor",
@@ -248,6 +335,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "4.104.3",
     isCarried: false,
     kind: "account_service",
+    capabilities: ["network_app"],
+    components: [],
+    isObsolete: true,
     requires: [],
     installSteps: [
       step("artifact", { name: "code_server" }),
@@ -269,6 +359,97 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     },
   },
   {
+    name: "grok_build_desktop",
+    title: "Grok Build Desktop",
+    category: "ai_editor",
+    method: "hub",
+    version: "3.36.4",
+    isCarried: false,
+    kind: "program",
+    capabilities: ["desktop"],
+    components: [],
+    isObsolete: false,
+    requires: [],
+    installSteps: [
+      step("artifact", { name: "app" }),
+      step("verify"),
+      step("desktop", { component: "desktop" }),
+    ],
+    uninstallData: uninstallKept(
+      "每个账户在 ~/.cursor 里的设置和扩展都保留，项目也保留。",
+      "Each account's settings and extensions in ~/.cursor and its projects stay.",
+    ),
+    web: null,
+  },
+  {
+    name: "zcode",
+    title: "ZCode",
+    category: "ai_editor",
+    method: "hub",
+    version: "4.2.1",
+    isCarried: false,
+    kind: "program",
+    capabilities: ["desktop"],
+    components: [],
+    isObsolete: false,
+    requires: [],
+    installSteps: [
+      step("artifact", { name: "app" }),
+      step("verify"),
+      step("desktop", { component: "desktop" }),
+    ],
+    uninstallData: uninstallKept(
+      "每个账户在 ~/.zcode 里的设置和会话都保留。",
+      "Each account's settings and sessions in ~/.zcode stay.",
+    ),
+    web: null,
+  },
+  {
+    name: "openidea",
+    title: "OpenIDEA",
+    category: "ai_editor",
+    method: "hub",
+    version: "0.1.63",
+    isCarried: false,
+    kind: "account_service",
+    capabilities: ["network_app", "desktop"],
+    components: [
+      {
+        id: "web",
+        title: { en: "Web service", "zh-CN": "网页服务" },
+        capabilities: ["network_app"],
+      },
+      {
+        id: "desktop",
+        title: { en: "OpenIDEA desktop", "zh-CN": "OpenIDEA 桌面版" },
+        capabilities: ["desktop"],
+      },
+    ],
+    isObsolete: false,
+    requires: [],
+    installSteps: [
+      step("artifact", { name: "server" }),
+      step("artifact", { name: "frontend" }),
+      step("artifact", { name: "desktop" }),
+      step("verify"),
+      step("desktop", { component: "desktop" }),
+      step("configure"),
+      step("account", { account: DEMO_ACCOUNT }),
+    ],
+    uninstallData: uninstallKept(
+      "每个账户在 ~/.openidea 里的设置和项目数据都保留，项目本身也保留。",
+      "Each account's settings and project data in ~/.openidea stay, and so do the projects themselves.",
+    ),
+    web: {
+      title: "OpenIDEA ({account})",
+      port: 8121,
+      isPerAccount: true,
+      isTokenRequired: true,
+      guestLogin: "run_account",
+      descriptionCode: "openidea_module",
+    },
+  },
+  {
     name: "cloudcli",
     title: "CloudCLI",
     category: "ai_harness",
@@ -276,6 +457,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "1.8.4",
     isCarried: false,
     kind: "account_service",
+    capabilities: ["network_app"],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [
       step("artifact", { name: "node" }),
@@ -304,6 +488,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "0.49.0",
     isCarried: false,
     kind: "account_service",
+    capabilities: ["network_app"],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [
       step("artifact", { name: "node" }),
@@ -332,6 +519,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "0.3.0-rc.4",
     isCarried: false,
     kind: "account_service",
+    capabilities: ["network_app"],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [
       step("artifact", { name: "node" }),
@@ -361,6 +551,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "2.4.2",
     isCarried: false,
     kind: "program",
+    capabilities: ["cli"],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [
       step("artifact", { name: "opencode" }),
@@ -382,6 +575,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "1.0.106",
     isCarried: false,
     kind: "program",
+    capabilities: ["cli"],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [
       step("artifact", { name: "node" }),
@@ -404,6 +600,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "0.8.5",
     isCarried: false,
     kind: "program",
+    capabilities: ["cli"],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [
       step("artifact", { name: "node" }),
@@ -426,6 +625,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "2.190.0",
     isCarried: false,
     kind: "account_service",
+    capabilities: ["cli", "network_app"],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [
       step("artifact", { name: "node" }),
@@ -455,6 +657,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "1.1.108",
     isCarried: false,
     kind: "program",
+    capabilities: ["cli"],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [
       step("artifact", { name: "node" }),
@@ -477,6 +682,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "1.0.123",
     isCarried: false,
     kind: "program",
+    capabilities: ["cli"],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [
       step("artifact", { name: "copilot" }),
@@ -498,6 +706,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "0.73.0",
     isCarried: false,
     kind: "program",
+    capabilities: ["cli"],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [
       step("artifact", { name: "node" }),
@@ -520,6 +731,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "1.8.0",
     isCarried: false,
     kind: "program",
+    capabilities: ["cli"],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [
       step("artifact", { name: "pi" }),
@@ -541,6 +755,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "1.5.27",
     isCarried: false,
     kind: "program",
+    capabilities: ["cli"],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [
       step("artifact", { name: "agy" }),
@@ -562,6 +779,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "2.9.1",
     isCarried: false,
     kind: "account_service",
+    capabilities: ["cli", "network_app"],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [
       step("artifact", { name: "kimi" }),
@@ -590,6 +810,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "3.3.5",
     isCarried: false,
     kind: "account_service",
+    capabilities: ["network_app"],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [
       step("artifact", { name: "siyuan" }),
@@ -619,6 +842,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "5.6.2",
     isCarried: false,
     kind: "system_service",
+    capabilities: [],
+    components: [],
+    isObsolete: false,
     requires: [],
     installSteps: [step("packages"), step("configure"), step("start")],
     uninstallData: uninstallKept(
@@ -635,6 +861,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "0.4.1",
     isCarried: false,
     kind: "system_service",
+    capabilities: ["network_app"],
+    components: [],
+    isObsolete: false,
     requires: ["podman"],
     installSteps: [
       step("wait_module", { module: "podman" }),
@@ -665,6 +894,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "2.1.0",
     isCarried: false,
     kind: "system_service",
+    capabilities: ["network_app"],
+    components: [],
+    isObsolete: false,
     requires: ["podman"],
     installSteps: [
       step("wait_module", { module: "podman" }),
@@ -698,6 +930,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "4.29.4",
     isCarried: false,
     kind: "system_service",
+    capabilities: ["network_app"],
+    components: [],
+    isObsolete: false,
     requires: ["podman"],
     installSteps: [
       step("wait_module", { module: "podman" }),

@@ -77,8 +77,10 @@ CONTAINER_INSTALL = {
 ARTIFACT = {"name": "gitea", "kind": "binary", "digest": "sha256:" + "ab" * 32}
 # The module whose recipe installs from bytes; the rest install by name.
 BYTE_MODULES = ("gitea",)
-# How long a test waits for the tasks to end.
+# How long a test waits for the tasks to end, and for one task per module of
+# ``APPLY_ORDER``, which a loaded machine takes longer to run.
 SETTLE_S = 5.0
+SETTLE_EVERY_MODULE_S = 30.0
 PACKAGE_LOCKS = (("package_manager", "alone"),)
 
 
@@ -138,6 +140,10 @@ class FakeEngine:
         self.refreshed: list = []
         # The modules whose task ran an install step, as a restart finds them.
         self.install_marks: set = set()
+        # Module name to the components installed and no longer chosen, and
+        # each component removed, in order.
+        self.removable: dict = {}
+        self.removed: list = []
         self.lock = threading.Lock()
 
     def take_state(self, modules, source_sets=None):
@@ -150,8 +156,21 @@ class FakeEngine:
     def runner_of(self, name):
         return self.runners.get(name)
 
-    def is_installed(self, name, entry=None):
+    def is_installed(self, name, entry=None, *, is_any=False):
         return name in self.installed
+
+    def component_removal_steps(self, name, entry):
+        return [
+            ModuleStep(
+                name="remove_component",
+                params={"component": component},
+                run=functools.partial(self._remove_component, name, component),
+            )
+            for component in self.removable.get(name, ())
+        ]
+
+    def _remove_component(self, name, component, context):
+        self.removed.append((name, component))
 
     def is_install_failed(self, name):
         return (self.failures.get(name) or {}).get("state") == "install_failed"
@@ -441,10 +460,10 @@ def applier(runners, engine=None, tmp_path=None, rdp=None, open_stream=None, **e
     return held, engine
 
 
-def run(held, document) -> None:
+def run(held, document, timeout_s: float = SETTLE_S) -> None:
     """Make the state's tasks and wait for every one of them to end."""
     held.apply(document)
-    assert held.settle("", SETTLE_S)
+    assert held.settle("", timeout_s)
 
 
 def wait_until(check, timeout_s: float = SETTLE_S) -> bool:
@@ -532,7 +551,11 @@ def test_every_module_gets_its_task_and_the_order_is_the_fixed_one(tmp_path):
     runners = {name: FakeRunner(journal=journal) for name in reversed(APPLY_ORDER)}
     held, engine = applier(runners, tmp_path=tmp_path)
 
-    run(held, state(**{name: "running" for name in APPLY_ORDER}))
+    run(
+        held,
+        state(**{name: "running" for name in APPLY_ORDER}),
+        timeout_s=SETTLE_EVERY_MODULE_S,
+    )
 
     assert apply_order(engine.states[0], runners) == list(APPLY_ORDER)
     assert {entry[1] for entry in journal if entry[0] == "apply"} == {
@@ -599,6 +622,35 @@ def test_an_installed_module_of_another_version_is_switched_then_applied(tmp_pat
     run(held, state(gitea="running"))
 
     assert engine.switches == ["gitea"]
+    assert runners["gitea"].applied == [{"n": "gitea"}]
+    assert "installing" in engine.states_of("gitea")
+
+
+def test_a_component_no_longer_chosen_is_removed_before_the_switch_and_the_apply(
+    tmp_path,
+):
+    runners = {"gitea": FakeRunner()}
+    held, engine = applier(runners, tmp_path=tmp_path)
+    engine.removable["gitea"] = ["desktop"]
+    engine.switching.add("gitea")
+
+    run(held, state(gitea="running"))
+
+    assert engine.removed == [("gitea", "desktop")]
+    assert engine.switches == ["gitea"]
+    assert runners["gitea"].applied == [{"n": "gitea"}]
+    assert "installing" in engine.states_of("gitea")
+
+
+def test_a_removal_alone_reads_installing_and_applies_after_it(tmp_path):
+    runners = {"gitea": FakeRunner()}
+    held, engine = applier(runners, tmp_path=tmp_path)
+    engine.removable["gitea"] = ["desktop"]
+
+    run(held, state(gitea="running"))
+
+    assert engine.removed == [("gitea", "desktop")]
+    assert engine.switches == []
     assert runners["gitea"].applied == [{"n": "gitea"}]
     assert "installing" in engine.states_of("gitea")
 

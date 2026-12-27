@@ -477,5 +477,7 @@
   "ui.services.terminal_opened": "Opened by {owner} at {time}",
   "ui.services.terminal_attached": "{count} attached",
   "ui.services.terminal_kept": "kept",
-  "ui.services.terminal_shared": "shared"
+  "ui.services.terminal_shared": "shared",
+  "ui.services.description_vs_codium_module": "published by the VSCodium module on {host} for {account}",
+  "ui.services.description_openidea_module": "published by the OpenIDEA module on {host} for {account}"
 }

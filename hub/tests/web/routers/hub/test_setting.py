@@ -796,6 +796,7 @@ def test_the_hub_credits_every_component_it_carries(monkeypatch):
         "EasyTier",
         "frp",
         "cloudflared",
+        "Brotli",
         "Xray-core",
         "v2fly geoip",
         "v2fly domain-list-community",
@@ -876,6 +877,7 @@ def test_a_tree_without_the_proxy_credits_netbird_and_no_proxy(monkeypatch):
         "frp",
         "cloudflared",
         "Wintun",
+        "Brotli",
     ]
 
 

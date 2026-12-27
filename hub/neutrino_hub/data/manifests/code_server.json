@@ -1,9 +1,10 @@
 {
-  "_comment": "code-server: Coder's standalone release, which carries its own Node.js, unpacked under code_server/release and run once per account. Its sources are the publisher's GitHub release, then the USTC mirror of the same files, which keeps the latest release alone. Each digest is the sha256 of the publisher's archive. The Linux builds need glibc 2.28 and GLIBCXX_3.4.21.",
+  "_comment": "code-server, no longer supported from 0.7.8 and replaced by VSCodium: a machine that has it keeps running it and can uninstall it, and none installs it anew. Coder's standalone release, which carries its own Node.js, unpacked under code_server/release and run once per account. Its sources are the publisher's GitHub release, then the USTC mirror of the same files, which keeps the latest release alone. Each digest is the sha256 of the publisher's archive. The Linux builds need glibc 2.28 and GLIBCXX_3.4.21.",
   "name": "code_server",
   "title": "code-server",
   "description": "VS Code in the browser from code-server, one per account, opened from a client with a token",
   "publisher": "coder/code-server",
+  "is_obsolete": true,
   "uninstall_data": {
     "is_deleted": false,
     "text": {

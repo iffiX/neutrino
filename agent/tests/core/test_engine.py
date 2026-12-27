@@ -193,7 +193,7 @@ def bare_engine(*, runner=None, verified=None, tmp_path=None):
     if verified is not None:
         answers = list(verified)
 
-        def is_present(runner, recipe, *, is_after_install=False):
+        def is_present(runner, recipe, *, is_after_install=False, is_any=False):
             return answers.pop(0) if len(answers) > 1 else answers[0]
 
         engine._is_present = is_present
@@ -1980,6 +1980,7 @@ def test_a_system_that_unpacks_the_hub_s_software_runs_vs_code_from_its_bytes(
         "comfyui",
         "podman",
         "vscode",
+        "vs_codium",
         "cloudcli",
         "codeg",
         "dsh",
@@ -1995,6 +1996,9 @@ def test_a_system_that_unpacks_the_hub_s_software_runs_vs_code_from_its_bytes(
         "gemini_cli",
         "pi",
         "agy",
+        "grok_build_desktop",
+        "zcode",
+        "openidea",
         "siyuan",
         "terminal",
         "remote_desktop",
@@ -2069,6 +2073,7 @@ def test_a_platform_with_packages_builds_every_runner_by_its_name(tmp_path):
         "comfyui",
         "podman",
         "vscode",
+        "vs_codium",
         "code_server",
         "cloudcli",
         "codeg",
@@ -2085,6 +2090,9 @@ def test_a_platform_with_packages_builds_every_runner_by_its_name(tmp_path):
         "gemini_cli",
         "pi",
         "agy",
+        "grok_build_desktop",
+        "zcode",
+        "openidea",
         "siyuan",
         "terminal",
         "remote_desktop",
@@ -2098,6 +2106,7 @@ def test_a_platform_with_packages_builds_every_runner_by_its_name(tmp_path):
         "comfyui",
         "podman",
         "vscode",
+        "vs_codium",
         "code_server",
         "cloudcli",
         "codeg",
@@ -2114,6 +2123,9 @@ def test_a_platform_with_packages_builds_every_runner_by_its_name(tmp_path):
         "gemini_cli",
         "pi",
         "agy",
+        "grok_build_desktop",
+        "zcode",
+        "openidea",
         "siyuan",
         "terminal",
         "remote_desktop",
@@ -3090,6 +3102,10 @@ class SwitchRunner(HubRunner):
     def stop(self):
         self.journal.append("stop")
 
+    def after_install(self):
+        with open(os.path.join(self.module_dir, "cli"), "rb") as held:
+            self.journal.append(("after_install", held.read()))
+
     def apply(self, config):
         self.journal.append("apply")
 
@@ -3185,7 +3201,7 @@ def test_another_version_is_staged_swapped_in_and_the_old_files_dropped(switched
     assert (module / "server" / "run").read_bytes() == b"server 2.0"
     assert (module / "cli").read_bytes() == b"cli 2.0"
     assert sorted(os.listdir(module)) == ["cli", "server"]
-    assert journal == ["stop"]
+    assert journal == ["stop", ("after_install", b"cli 2.0")]
     assert asked == ["server", "cli"]
     assert engine.installed_version("fakedesk") == {
         "version": "2.0",
@@ -3212,7 +3228,7 @@ def test_a_switch_that_does_not_verify_puts_the_old_version_back_and_starts_it(
     assert (module / "server" / "run").read_bytes() == b"server 1.0"
     assert (module / "cli").read_bytes() == b"cli 1.0"
     assert sorted(os.listdir(module)) == ["cli", "server"]
-    assert journal == ["stop", "apply", "start"]
+    assert journal == ["stop", ("after_install", b"cli 2.0"), "apply", "start"]
     assert engine.installed_version("fakedesk")["version"] == "1.0"
     assert engine.report()["fakedesk"]["state"] == "failed"
 
@@ -3246,9 +3262,12 @@ def test_an_artifact_whose_digest_is_unchanged_is_not_fetched_again(switched):
     assert (module / "cli").read_bytes() == b"cli 1.0"
 
 
+@pytest.mark.parametrize("kind", ["msi", "inno"])
 def test_an_msi_is_switched_by_uninstalling_the_old_package_before_installing(
-    tmp_path,
+    tmp_path, kind
 ):
+    """An Inno Setup installer the same way, its digest one that names the
+    file and checks none of its bytes."""
     import hashlib
 
     journal: list = []
@@ -3275,9 +3294,9 @@ def test_an_msi_is_switched_by_uninstalling_the_old_package_before_installing(
                 "artifacts": [
                     {
                         "name": "app",
-                        "kind": "msi",
+                        "kind": kind,
                         "directory": "app",
-                        "digest": "sha256:" + digest,
+                        "digest": ("sha256:" if kind == "msi" else "none:") + digest,
                     }
                 ],
                 "verify": "true",
@@ -3286,6 +3305,8 @@ def test_an_msi_is_switched_by_uninstalling_the_old_package_before_installing(
 
     engine._keep_version("fakedesk", msi_recipe("1.0", "11" * 32))
     digest = hashlib.sha256(data).hexdigest()
+    if kind == "inno":
+        digest = hashlib.sha256(b"https://vendor.example/app-2.0.exe").hexdigest()
     engine.take_state(
         {
             "fakedesk": {
@@ -3299,7 +3320,7 @@ def test_an_msi_is_switched_by_uninstalling_the_old_package_before_installing(
     def receive(name, artifact):
         path = tmp_path / "app.msi"
         path.write_bytes(data)
-        return {"path": str(path), "sha256": digest}
+        return {"path": str(path), "sha256": hashlib.sha256(data).hexdigest()}
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(
@@ -3880,3 +3901,268 @@ def test_a_recipe_that_names_a_lock_is_never_switched(switched):
     entry = {"want": "running", "config": {}, "install": recipe}
 
     assert engine.take_version_switch("fakedesk", entry) is False
+
+
+# --- a module of several components ---
+
+
+WEB = {
+    "name": "web",
+    "kind": "tar_gz",
+    "directory": "web",
+    "digest": "sha256:" + "01" * 32,
+    "component": "web",
+}
+DESK = {
+    "name": "desk",
+    "kind": "tar_gz",
+    "directory": "desk",
+    "digest": "sha256:" + "02" * 32,
+    "component": "desktop",
+}
+SHORTCUT = {
+    "name": "FakeDesk",
+    "program": "desk/fakedesk",
+    "icon": "",
+    "environment": {},
+}
+
+
+def components_entry(*chosen) -> dict:
+    """Fakedesk as two components, a page and a desktop program, the chosen ones installed."""
+    return {
+        "want": "running",
+        "config": {},
+        "install": {
+            "runner": "fakedesk",
+            "method": "hub",
+            "params": {
+                "version": "1.0",
+                "artifacts": [dict(WEB), dict(DESK)],
+                "verify": {"web": "web --version", "desktop": "desk --version"},
+                "uninstall": {"post_uninstall": [], "is_data_kept": True},
+            },
+            "components": list(chosen),
+            "desktops": {"desktop": dict(SHORTCUT)},
+        },
+    }
+
+
+class ComponentRunner(HubRunner):
+    """A hub module that records each component it removes."""
+
+    def __init__(self, **fields):
+        super().__init__(**fields)
+        self.removed: list = []
+        self.uninstalled: list = []
+
+    def remove_component(self, recipe, component):
+        self.removed.append((component, "components" in recipe))
+
+    def uninstall(self, recipe):
+        super().uninstall(recipe)
+        self.uninstalled.append("components" in recipe)
+
+    def agent_var_dir(self):
+        return "/state"
+
+
+def components_engine(tmp_path, passing=()):
+    """An engine over a component runner whose ``verify`` passes for the commands named."""
+    runner = ComponentRunner()
+    engine = bare_engine(runner=runner, tmp_path=tmp_path)
+    engine._platform = FakePlatform()
+    engine._verify_passes = lambda command, environment=None: command in passing
+    engine._verify_installed = lambda name, command, environment: command in passing
+    return engine, runner
+
+
+def keep(engine, *artifacts, version="1.0"):
+    engine._write_version(
+        "fakedesk",
+        {
+            "version": version,
+            "digests": {artifact["name"]: artifact["digest"] for artifact in artifacts},
+        },
+    )
+
+
+def named(steps) -> list:
+    return [(step.name, dict(step.params)) for step in steps]
+
+
+def test_an_install_receives_each_chosen_component_and_makes_its_shortcut(tmp_path):
+    engine, _ = components_engine(tmp_path)
+
+    steps = engine.install_steps("fakedesk", components_entry("web", "desktop"))
+
+    assert named(steps) == [
+        ("artifact", {"name": "web"}),
+        ("artifact", {"name": "desk"}),
+        ("verify", {}),
+        ("desktop", {"component": "desktop"}),
+    ]
+
+
+def test_a_component_not_chosen_is_neither_received_nor_given_a_shortcut(tmp_path):
+    engine, _ = components_engine(tmp_path)
+
+    steps = engine.install_steps("fakedesk", components_entry("web"))
+
+    assert named(steps) == [("artifact", {"name": "web"}), ("verify", {})]
+
+
+def test_an_install_receives_no_artifact_already_in_place(tmp_path):
+    engine, _ = components_engine(tmp_path, passing=("web --version",))
+    keep(engine, WEB)
+
+    steps = engine.install_steps("fakedesk", components_entry("web", "desktop"))
+
+    assert named(steps)[0] == ("artifact", {"name": "desk"})
+    assert ("artifact", {"name": "web"}) not in named(steps)
+
+
+def test_an_artifact_in_place_at_another_digest_is_received_again(tmp_path):
+    engine, _ = components_engine(tmp_path, passing=("web --version",))
+    keep(engine, dict(WEB, digest="sha256:" + "09" * 32))
+
+    steps = engine.install_steps("fakedesk", components_entry("web"))
+
+    assert named(steps)[0] == ("artifact", {"name": "web"})
+
+
+def test_the_module_is_there_while_every_chosen_component_is(tmp_path):
+    engine, _ = components_engine(tmp_path, passing=("web --version",))
+
+    assert engine.is_installed("fakedesk", components_entry("web"))
+    assert not engine.is_installed("fakedesk", components_entry("web", "desktop"))
+    assert engine.is_installed(
+        "fakedesk", components_entry("web", "desktop"), is_any=True
+    )
+    assert engine.is_installed("fakedesk", components_entry("desktop"), is_any=True)
+
+
+def test_a_component_no_longer_chosen_is_removed_with_its_shortcut(
+    tmp_path, monkeypatch
+):
+    engine, runner = components_engine(tmp_path)
+    removed: list = []
+    monkeypatch.setattr(
+        engine_module.desktop_entry,
+        "remove_shortcut",
+        lambda platform, module, module_dir, desktop: removed.append(
+            (module, desktop["name"])
+        ),
+    )
+    keep(engine, WEB, DESK)
+    entry = components_entry("web")
+
+    steps = engine.component_removal_steps("fakedesk", entry)
+    refusal = run_task(engine, "fakedesk", steps)
+
+    assert named(steps) == [("remove_component", {"component": "desktop"})]
+    assert refusal == {}
+    assert runner.removed == [("desktop", False)]
+    assert removed == [("fakedesk", "FakeDesk")]
+    assert engine.installed_version("fakedesk") == {
+        "version": "1.0",
+        "digests": {"web": WEB["digest"]},
+    }
+    assert engine.component_removal_steps("fakedesk", entry) == []
+
+
+def test_a_removal_keeps_the_installed_version_for_the_switch_after_it(
+    tmp_path, monkeypatch
+):
+    engine, _ = components_engine(tmp_path)
+    monkeypatch.setattr(
+        engine_module.desktop_entry, "remove_shortcut", lambda *args: None
+    )
+    keep(engine, WEB, DESK, version="0.9")
+
+    run_task(
+        engine,
+        "fakedesk",
+        engine.component_removal_steps("fakedesk", components_entry("web")),
+    )
+
+    assert engine.installed_version("fakedesk")["version"] == "0.9"
+
+
+def test_a_module_of_one_component_plans_no_removal(tmp_path):
+    engine, _ = components_engine(tmp_path)
+    keep(engine, ARTIFACT)
+
+    assert engine.component_removal_steps("fakedesk", WANTED["fakedesk"]) == []
+
+
+@pytest.mark.parametrize("has_desktop", [True, False])
+def test_the_shortcut_step_makes_the_shortcut_where_the_machine_has_a_desktop(
+    tmp_path, monkeypatch, has_desktop
+):
+    engine, runner = components_engine(tmp_path)
+    made: list = []
+    monkeypatch.setattr(
+        engine_module.desktop_entry, "has_desktop", lambda os_name: has_desktop
+    )
+    monkeypatch.setattr(
+        engine_module.desktop_entry,
+        "make_shortcut",
+        lambda platform, module, module_dir, desktop: made.append(
+            (module, module_dir, desktop["program"])
+        )
+        or "/usr/share/applications/neutrino-fakedesk.desktop",
+    )
+    steps = [
+        step
+        for step in engine.install_steps("fakedesk", components_entry("desktop"))
+        if step.name == "desktop"
+    ]
+
+    refusal = run_task(engine, "fakedesk", steps)
+
+    assert refusal == {}
+    assert made == (
+        [("fakedesk", runner.module_dir, "desk/fakedesk")] if has_desktop else []
+    )
+
+
+def test_a_shortcut_that_cannot_be_written_fails_the_install(tmp_path, monkeypatch):
+    engine, _ = components_engine(tmp_path)
+    monkeypatch.setattr(engine_module.desktop_entry, "has_desktop", lambda os: True)
+
+    def refuse(platform, module, module_dir, desktop):
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(engine_module.desktop_entry, "make_shortcut", refuse)
+    steps = [
+        step
+        for step in engine.install_steps("fakedesk", components_entry("desktop"))
+        if step.name == "desktop"
+    ]
+
+    refusal = run_task(engine, "fakedesk", steps)
+
+    assert refusal["code"] == "install_failed"
+    assert "read-only" in refusal["params"]["detail"]
+
+
+def test_an_uninstall_removes_every_shortcut_and_every_component(tmp_path, monkeypatch):
+    engine, runner = components_engine(tmp_path, passing=("web --version",))
+    removed: list = []
+    monkeypatch.setattr(
+        engine_module.desktop_entry,
+        "remove_shortcut",
+        lambda platform, module, module_dir, desktop: removed.append(desktop["name"]),
+    )
+    engine._wanted = {"fakedesk": dict(components_entry("web"), want="absent")}
+    passes = iter([True, False])
+    engine._verify_passes = lambda command, environment=None: (
+        command == "web --version" and next(passes)
+    )
+
+    refusal = uninstall(engine, "fakedesk")
+
+    assert refusal == {}
+    assert removed == ["FakeDesk"]
+    assert runner.uninstalled == [False]

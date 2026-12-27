@@ -46,10 +46,12 @@ PLAN_INSTALL = "install"
 PLAN_SWITCH = "switch"
 PLAN_UNINSTALL = "uninstall"
 PLAN_CONFIGURE = "configure"
+PLAN_COMPONENTS = "components"
 # The transient state a row reads while a task of each kind runs.
 PLAN_STATES = {
     PLAN_INSTALL: AGENT_MODULE_STATE_INSTALLING,
     PLAN_SWITCH: AGENT_MODULE_STATE_INSTALLING,
+    PLAN_COMPONENTS: AGENT_MODULE_STATE_INSTALLING,
     PLAN_UNINSTALL: AGENT_MODULE_STATE_UNINSTALLING,
 }
 # How a plan's run ended.

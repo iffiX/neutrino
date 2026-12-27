@@ -12,6 +12,8 @@ with CloudCLI's install does the rest. Its configuration is `{accounts:
 the catalog's `ai_agent` category, and its icon,
 `images/icons/modules/grok_build.svg`, is a line glyph after Grok's ring and
 slash ([../module_template.md](../module_template.md), "Icons").
+The desktop app of the same name, formerly Cursor, is the module
+`grok_build_desktop` ([grok_build_desktop.md](grok_build_desktop.md)).
 
 ## Node.js, and Grok Build installed per account
 

@@ -7,6 +7,7 @@ import { Icon } from "./icon";
 import { ModuleIcon } from "./module_icon";
 import { apiPath, apiPost, describeError } from "../api_client";
 import { hasWord, t, useLanguage } from "../i18n";
+import { capabilityText } from "../module_capabilities";
 import { moduleTitle } from "../module_title";
 import { useApiResource } from "../use_api_resource";
 import type {
@@ -22,12 +23,14 @@ import "./module_catalog_modal.css";
  * **+ Add module**: the module catalog, a dialog in the install dialog's
  * frame, wider. A search box beside the title and a row of activity filters
  * narrow a grid of cards; each card is a module's icon, its name, one line
- * on it, the modules it requires, its activity and a check at its top
- * right. Checking a card adds its tab to the machine page and unchecking
- * takes it away, at once.
+ * on it, the modules it requires, its activity, its capabilities and a check
+ * at its top right. Checking a card adds its tab to the machine page and
+ * unchecking takes it away, at once.
  *
  * The modules the agent carries are checked and locked, and so is a module
- * the machine has; a module the machine cannot run is greyed out.
+ * the machine has; a module the machine cannot run is greyed out. A module
+ * no longer supported carries the Obsolete tag at its top right, left of its
+ * activity, and its card cannot be checked while the machine does not have it.
  */
 
 const CATALOG_PATH = "/agent/module/catalog";
@@ -192,11 +195,13 @@ function CatalogCard({ entry, isBusy, onToggle }: CatalogCardProps) {
   const isLocked = entry.is_carried || isPresent;
   const isCheckable = entry.is_supported;
   const isChecked = entry.is_carried || isPresent || entry.is_shown;
+  const isRetired = entry.is_obsolete && !isChecked;
+  const capabilities = capabilityText(entry.capabilities);
   const lineKey = `ui.module_catalog.${entry.name}`;
   const className = [
     "module_catalog_card",
     isChecked && isCheckable ? "module_catalog_card--on" : "",
-    isCheckable ? "" : "module_catalog_card--fixed",
+    isCheckable && !isRetired ? "" : "module_catalog_card--fixed",
     entry.is_supported ? "" : "module_catalog_card--off",
   ]
     .filter((name) => name !== "")
@@ -208,13 +213,22 @@ function CatalogCard({ entry, isBusy, onToggle }: CatalogCardProps) {
           type="checkbox"
           className="module_catalog_check"
           checked={isChecked}
-          disabled={isLocked || isBusy}
+          disabled={isLocked || isBusy || isRetired}
           onChange={onToggle}
         />
       )}
-      {isPresent && (
-        <span className="module_catalog_state badge">
-          {t(hasWord(`state.${entry.state}`) ? `state.${entry.state}` : "")}
+      {(isPresent || entry.is_obsolete) && (
+        <span className="module_catalog_marks">
+          {entry.is_obsolete && (
+            <span className="badge badge--warn">
+              {t("ui.modules.obsolete")}
+            </span>
+          )}
+          {isPresent && (
+            <span className="badge">
+              {t(hasWord(`state.${entry.state}`) ? `state.${entry.state}` : "")}
+            </span>
+          )}
         </span>
       )}
       <span className="module_catalog_icon">
@@ -234,8 +248,11 @@ function CatalogCard({ entry, isBusy, onToggle }: CatalogCardProps) {
           )}
         </span>
       )}
-      <span className="module_catalog_tag badge">
-        {t(`ui.module_catalog.category_${entry.category}`)}
+      <span className="module_catalog_foot">
+        <span className="badge">
+          {t(`ui.module_catalog.category_${entry.category}`)}
+        </span>
+        {capabilities !== "" && <span className="badge">{capabilities}</span>}
       </span>
     </label>
   );

@@ -5,7 +5,7 @@ list for a machine's platform as that machine's chosen ``version``, where it
 is newer than the version the machine reports and the one its state names
 (module_install.md, "Module versions"). ``modules.json`` keeps the switch as
 ``is_auto_update``; where it names none, the switch is on for a module of
-the catalog category ``ai_agent``. A module with no version list, one asked
+the catalog category ``ai_agent``. A module with no version list, an obsolete one, one asked
 ``absent``, one whose task runs and one the hub took over are left as they
 are, and no version older than the one the machine runs is ever written.
 """
@@ -23,6 +23,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_TAKEN_OVER_KEY,
 )
 from neutrino_hub.modules.devices.manifests import (
+    is_obsolete,
     load_module_manifests,
     release_parts,
     resolve_platform_entry,
@@ -73,12 +74,15 @@ def is_update_due(
         row: Its row in the machine's last report; empty before one.
 
     Returns:
-        True while the version is not locked and is not a person's, no task
+        True while the version is not locked and is not a person's, the
+        module is not obsolete, no task
         runs, the takeover mark does not stand, the ``want`` is other than
         ``absent``, or, with no ``want``, the machine reports the module
         ``installed``, ``stopped`` or ``running``, and the switch is on.
     """
     if is_locked(manifest, entry) or is_persons_package(_details(row)):
+        return False
+    if is_obsolete(manifest):
         return False
     task = row.get("task")
     if isinstance(task, dict) and task.get("is_running") is True:

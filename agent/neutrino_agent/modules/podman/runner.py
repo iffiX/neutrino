@@ -77,7 +77,7 @@ from neutrino_agent.modules.podman.constants import (
     PODMAN_VOLUME_SCRIPT_TIMEOUT_S,
 )
 from neutrino_agent.modules.podman.found_units import PodmanFoundUnits
-from neutrino_agent.modules.podman.package_mark import PodmanPackageMark
+from neutrino_agent.modules.shared.package_mark import ModulePackageMark
 from neutrino_agent.modules.podman.page_ports import PodmanPagePortStore
 from neutrino_agent.modules.podman.renderer import (
     PodmanRegistriesRenderer,
@@ -156,7 +156,7 @@ class PodmanModuleRunner(SystemPackageModuleRunner):
             directory=self._module_dir, fields=PODMAN_RECORD_FIELDS
         )
         self._page_ports = PodmanPagePortStore(directory=var_dir, log=self._log)
-        self._package_mark = PodmanPackageMark(module_dir=self._module_dir)
+        self._package_mark = ModulePackageMark(module_dir=self._module_dir)
         self._found_units = PodmanFoundUnits(module_dir=self._module_dir, run=run)
 
     def take_config(self, config: dict) -> None:

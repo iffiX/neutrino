@@ -42,6 +42,10 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_CODEBUDDY_CODE_SECRET_AAD,
     DEVICE_CODEBUDDY_CODE_SECRET_BYTES,
     DEVICE_CODEBUDDY_CODE_SECRET_KEY,
+    DEVICE_OPENIDEA_MODULE,
+    DEVICE_OPENIDEA_SECRET_AAD,
+    DEVICE_OPENIDEA_SECRET_BYTES,
+    DEVICE_OPENIDEA_SECRET_KEY,
     DEVICE_CODE_SERVER_MODULE,
     DEVICE_CODE_SERVER_SECRET_AAD,
     DEVICE_CODE_SERVER_SECRET_BYTES,
@@ -62,6 +66,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_DSH_SECRET_KEY,
     DEVICE_GEMINI_CLI_MODULE,
     DEVICE_GITEA_MODULE,
+    DEVICE_GROK_BUILD_DESKTOP_MODULE,
     DEVICE_GROK_BUILD_MODULE,
     DEVICE_HERMES_WEBUI_MODULE,
     DEVICE_HERMES_WEBUI_PASSWORD_AAD,
@@ -107,10 +112,15 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_SSH_SERVER_KEY_KEY,
     DEVICE_SSH_SERVER_MODULE,
     DEVICE_TERMINAL_MODULE,
+    DEVICE_VS_CODIUM_MODULE,
+    DEVICE_VS_CODIUM_SECRET_AAD,
+    DEVICE_VS_CODIUM_SECRET_BYTES,
+    DEVICE_VS_CODIUM_SECRET_KEY,
     DEVICE_VSCODE_MODULE,
     DEVICE_VSCODE_TOKEN_AAD,
     DEVICE_VSCODE_TOKEN_BYTES,
     DEVICE_VSCODE_TOKEN_KEY,
+    DEVICE_ZCODE_MODULE,
 )
 from neutrino_hub.modules.services.constants import (
     SERVICES_ASTRBOT_TITLE,
@@ -120,7 +130,9 @@ from neutrino_hub.modules.services.constants import (
     SERVICES_DESCRIPTION_AYAKALEAF_MODULE,
     SERVICES_DESCRIPTION_CLOUDCLI_MODULE,
     SERVICES_DESCRIPTION_CODEBUDDY_CODE_MODULE,
+    SERVICES_DESCRIPTION_OPENIDEA_MODULE,
     SERVICES_DESCRIPTION_CODE_SERVER_MODULE,
+    SERVICES_DESCRIPTION_VS_CODIUM_MODULE,
     SERVICES_DESCRIPTION_CODEG_MODULE,
     SERVICES_DESCRIPTION_COMFYUI_MODULE,
     SERVICES_DESCRIPTION_CONTAINER,
@@ -137,6 +149,10 @@ from neutrino_hub.modules.services.constants import (
     SERVICES_HERMES_WEBUI_TITLE,
     SERVICES_OLLAMA_TITLE,
     SERVICES_SSH_SERVER_TITLE,
+    SERVICES_TYPE_FILE,
+    SERVICES_TYPE_PORT,
+    SERVICES_TYPE_SSH,
+    SERVICES_TYPE_WEB,
 )
 
 # How a sealed field's fresh value is made: random bytes in base64url, or an
@@ -211,6 +227,8 @@ class DeviceModuleRow:
         has_launcher: Whether a program run as an account also puts its
             command first on each enabled account's ``PATH``, as every
             command line program does.
+        entry_types: The types of the entries the module publishes, empty
+            for a module that publishes none of its own.
     """
 
     name: str
@@ -230,6 +248,7 @@ class DeviceModuleRow:
     config_head: tuple = ()
     is_gateway_used: bool = False
     has_launcher: bool = False
+    entry_types: tuple = ()
 
     @property
     def is_account_layer(self) -> bool:
@@ -292,6 +311,7 @@ DEVICE_MODULE_ROWS = (
         is_in_picker=False,
         is_login_named=True,
         token_field=DEVICE_SSH_SERVER_KEY_KEY,
+        entry_types=(SERVICES_TYPE_SSH,),
     ),
     _row(
         DEVICE_REMOTE_DESKTOP_MODULE,
@@ -315,6 +335,7 @@ DEVICE_MODULE_ROWS = (
         description_code=SERVICES_DESCRIPTION_SAMBA_MODULE,
         panel=DEVICE_MODULE_PANEL_INSTANCES,
         token_field=DEVICE_SAMBA_PASSWORD_KEY,
+        entry_types=(SERVICES_TYPE_FILE,),
     ),
     _row(
         DEVICE_GITEA_MODULE,
@@ -322,6 +343,7 @@ DEVICE_MODULE_ROWS = (
         kind_chip=DEVICE_KIND_SYSTEM_SERVICE,
         description_code=SERVICES_DESCRIPTION_GITEA_MODULE,
         entry_title=SERVICES_GITEA_TITLE,
+        entry_types=(SERVICES_TYPE_WEB, SERVICES_TYPE_PORT),
     ),
     _row(
         DEVICE_OLLAMA_MODULE,
@@ -329,6 +351,7 @@ DEVICE_MODULE_ROWS = (
         kind_chip=DEVICE_KIND_SYSTEM_SERVICE,
         description_code=SERVICES_DESCRIPTION_OLLAMA_MODULE,
         entry_title=SERVICES_OLLAMA_TITLE,
+        entry_types=(SERVICES_TYPE_PORT,),
     ),
     _row(
         DEVICE_COMFYUI_MODULE,
@@ -348,6 +371,7 @@ DEVICE_MODULE_ROWS = (
         has_forwarder=True,
         token_field=DEVICE_COMFYUI_SECRET_KEY,
         is_token_minted=True,
+        entry_types=(SERVICES_TYPE_WEB,),
     ),
     _row(
         DEVICE_VSCODE_MODULE,
@@ -369,6 +393,29 @@ DEVICE_MODULE_ROWS = (
         token_field=DEVICE_VSCODE_TOKEN_KEY,
         is_token_minted=False,
         config_head=(("address", ""),),
+        entry_types=(SERVICES_TYPE_WEB,),
+    ),
+    _row(
+        DEVICE_VS_CODIUM_MODULE,
+        DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
+        kind_chip=DEVICE_KIND_ACCOUNT_SERVICE,
+        accounts=DEVICE_SERVES_SEVERAL,
+        sealed_fields=(
+            SealedField(
+                key=DEVICE_VS_CODIUM_SECRET_KEY,
+                opened_key="secret",
+                aad=DEVICE_VS_CODIUM_SECRET_AAD,
+                secret_bytes=DEVICE_VS_CODIUM_SECRET_BYTES,
+            ),
+        ),
+        description_code=SERVICES_DESCRIPTION_VS_CODIUM_MODULE,
+        entry_title="VSCodium ({account})",
+        panel=DEVICE_MODULE_PANEL_INSTANCES,
+        is_login_named=True,
+        has_forwarder=True,
+        token_field=DEVICE_VS_CODIUM_SECRET_KEY,
+        is_token_minted=True,
+        entry_types=(SERVICES_TYPE_WEB,),
     ),
     _row(
         DEVICE_CODE_SERVER_MODULE,
@@ -389,6 +436,7 @@ DEVICE_MODULE_ROWS = (
         has_forwarder=True,
         token_field=DEVICE_CODE_SERVER_SECRET_KEY,
         is_token_minted=True,
+        entry_types=(SERVICES_TYPE_WEB,),
     ),
     _row(
         DEVICE_CLOUDCLI_MODULE,
@@ -416,6 +464,7 @@ DEVICE_MODULE_ROWS = (
         has_forwarder=True,
         token_field=DEVICE_CLOUDCLI_SECRET_KEY,
         is_token_minted=True,
+        entry_types=(SERVICES_TYPE_WEB,),
     ),
     _row(
         DEVICE_CODEG_MODULE,
@@ -437,6 +486,7 @@ DEVICE_MODULE_ROWS = (
         has_forwarder=True,
         token_field=DEVICE_CODEG_SECRET_KEY,
         is_token_minted=True,
+        entry_types=(SERVICES_TYPE_WEB,),
     ),
     _row(
         DEVICE_DSH_MODULE,
@@ -459,6 +509,7 @@ DEVICE_MODULE_ROWS = (
         token_field=DEVICE_DSH_SECRET_KEY,
         is_token_minted=True,
         is_gateway_used=True,
+        entry_types=(SERVICES_TYPE_WEB,),
     ),
     _row(
         DEVICE_CODEBUDDY_CODE_MODULE,
@@ -481,6 +532,7 @@ DEVICE_MODULE_ROWS = (
         token_field=DEVICE_CODEBUDDY_CODE_SECRET_KEY,
         is_token_minted=True,
         has_launcher=True,
+        entry_types=(SERVICES_TYPE_WEB,),
     ),
     _row(
         DEVICE_KIMI_CODE_MODULE,
@@ -503,6 +555,7 @@ DEVICE_MODULE_ROWS = (
         token_field=DEVICE_KIMI_CODE_SECRET_KEY,
         is_token_minted=True,
         has_launcher=True,
+        entry_types=(SERVICES_TYPE_WEB,),
     ),
     _row(
         DEVICE_CLAUDE_CODE_MODULE,
@@ -585,6 +638,38 @@ DEVICE_MODULE_ROWS = (
         is_login_named=True,
     ),
     _row(
+        DEVICE_GROK_BUILD_DESKTOP_MODULE,
+        DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        kind_chip=DEVICE_KIND_PROGRAM,
+    ),
+    _row(
+        DEVICE_ZCODE_MODULE,
+        DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
+        kind_chip=DEVICE_KIND_PROGRAM,
+    ),
+    _row(
+        DEVICE_OPENIDEA_MODULE,
+        DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
+        kind_chip=DEVICE_KIND_ACCOUNT_SERVICE,
+        accounts=DEVICE_SERVES_SEVERAL,
+        sealed_fields=(
+            SealedField(
+                key=DEVICE_OPENIDEA_SECRET_KEY,
+                opened_key="secret",
+                aad=DEVICE_OPENIDEA_SECRET_AAD,
+                secret_bytes=DEVICE_OPENIDEA_SECRET_BYTES,
+            ),
+        ),
+        description_code=SERVICES_DESCRIPTION_OPENIDEA_MODULE,
+        entry_title="OpenIDEA ({account})",
+        panel=DEVICE_MODULE_PANEL_INSTANCES,
+        is_login_named=True,
+        has_forwarder=True,
+        token_field=DEVICE_OPENIDEA_SECRET_KEY,
+        is_token_minted=True,
+        entry_types=(SERVICES_TYPE_WEB,),
+    ),
+    _row(
         DEVICE_SIYUAN_MODULE,
         DEVICE_MODULE_KIND_ACCOUNT_PROGRAM,
         kind_chip=DEVICE_KIND_ACCOUNT_SERVICE,
@@ -611,6 +696,7 @@ DEVICE_MODULE_ROWS = (
         token_field=DEVICE_SIYUAN_SECRET_KEY,
         is_token_minted=True,
         is_gateway_used=True,
+        entry_types=(SERVICES_TYPE_WEB,),
     ),
     _row(
         DEVICE_PODMAN_MODULE,
@@ -644,6 +730,7 @@ DEVICE_MODULE_ROWS = (
         token_field=DEVICE_HERMES_WEBUI_SECRET_KEY,
         is_token_minted=True,
         is_gateway_used=True,
+        entry_types=(SERVICES_TYPE_WEB,),
     ),
     _row(
         DEVICE_AYAKALEAF_MODULE,
@@ -682,6 +769,7 @@ DEVICE_MODULE_ROWS = (
         token_field=DEVICE_AYAKALEAF_SECRET_KEY,
         is_token_minted=True,
         is_gateway_used=True,
+        entry_types=(SERVICES_TYPE_WEB,),
     ),
     _row(
         DEVICE_ASTRBOT_MODULE,
@@ -708,6 +796,7 @@ DEVICE_MODULE_ROWS = (
         token_field=DEVICE_ASTRBOT_SECRET_KEY,
         is_token_minted=True,
         is_gateway_used=True,
+        entry_types=(SERVICES_TYPE_WEB,),
     ),
 )
 _ROWS_BY_NAME = {row.name: row for row in DEVICE_MODULE_ROWS}
@@ -817,13 +906,16 @@ def launcher_program_names() -> tuple:
     """The names of the modules each enabled account's ``PATH`` reaches first, in the table's order.
 
     Returns:
-        The command line programs and every program run as an account that
-        also puts its command on ``PATH``.
+        The programs of the account layer: the command line programs and
+        every program run as an account that also puts its command on
+        ``PATH``; a desktop program, which serves no account of its own, is
+        none of them.
     """
     return tuple(
         row.name
         for row in DEVICE_MODULE_ROWS
-        if row.kind == DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM or row.has_launcher
+        if row.is_account_layer
+        and (row.kind == DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM or row.has_launcher)
     )
 
 

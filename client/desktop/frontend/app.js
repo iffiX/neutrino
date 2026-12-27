@@ -2374,6 +2374,7 @@ const ENTRY_MODULES = {
   cloudcli_module: 'CloudCLI', codeg_module: 'Codeg', dsh_module: 'DeepSeek Harness',
   codebuddy_code_module: 'CodeBuddy Code',
   kimi_code_module: 'Kimi Code',
+  openidea_module: 'OpenIDEA',
 };
 const ENTRY_MODULE_KEYS = {
   ai_gateway: 'ui.module_ai_gateway',

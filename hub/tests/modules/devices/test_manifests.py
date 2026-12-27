@@ -28,12 +28,19 @@ from neutrino_hub.modules.devices.agent_module_cache import AgentModuleCache
 from neutrino_hub.modules.devices.catalog import resolve_module
 from neutrino_hub.modules.devices.manifests import (
     artifact_file,
+    chosen_components,
+    component_capabilities,
+    component_recipe,
+    entry_components,
+    is_obsolete,
     artifact_sources,
     entry_artifacts,
     entry_params,
     entry_requires,
     entry_version,
     guest_login_of,
+    is_digest_checked,
+    is_made_artifact,
     load_module_manifests,
     load_tool_manifests,
     manifest_methods,
@@ -43,6 +50,7 @@ from neutrino_hub.modules.devices.manifests import (
     resolve_platform_entry,
 )
 from neutrino_hub.modules.devices.module_releases import is_locked
+from neutrino_hub.utils.source_fetch import unchecked_digest
 from neutrino_hub.web.constants import WEB_LANGUAGES
 
 GITEA_VERSION = "1.27.3"
@@ -82,6 +90,39 @@ VSCODE_COMMIT = "07f806f999227108933c2e30515b26eecc1fda74"  # scan: allow
 # What update.code.visualstudio.com answered for each CLI build of that
 # commit: the platform key, Microsoft's platform name, the archive's kind,
 # its file and its sha256.
+# What it answered for each desktop build of that commit, in the same shape.
+VSCODE_DESKTOP_BUILDS = {
+    "linux-amd64": (
+        "linux-x64",
+        "tar_gz",
+        "code-stable-x64-1790759436.tar.gz",
+        "d32031e9e213d59532af3cf32fcb8b357a1cdd10417967b4f5b5ba30436dc0dc",  # scan: allow
+    ),
+    "linux-arm64": (
+        "linux-arm64",
+        "tar_gz",
+        "code-stable-arm64-1790759311.tar.gz",
+        "9609a7655c4bc2a101b343ff22aa91f6678b46d9565b914c0608bd7f2e577fa6",  # scan: allow
+    ),
+    "windows-amd64": (
+        "win32-x64-archive",
+        "zip",
+        "VSCode-win32-x64-1.140.0.zip",
+        "52f47072473375767d63ea5be9ffb96a3092124223fe5ce036834a299715014e",  # scan: allow
+    ),
+    "darwin-arm64": (
+        "darwin-arm64",
+        "zip",
+        "VSCode-darwin-arm64.zip",
+        "86a64f1cc9f4e0b5fc44969530994742f4bd61e7b98d9637238c5e24b26593b0",  # scan: allow
+    ),
+    "darwin-amd64": (
+        "darwin",
+        "zip",
+        "VSCode-darwin.zip",
+        "5f56ee60956865d79711dd8a1ceef7d94b72ba2c5539a1e46642db07a3d256d2",  # scan: allow
+    ),
+}
 VSCODE_BUILDS = {
     "linux-amd64": (
         "cli-alpine-x64",
@@ -495,6 +536,7 @@ def test_the_manifests_come_back_in_the_order_every_list_of_modules_shows():
         "ollama",
         "comfyui",
         "vscode",
+        "vs_codium",
         "code_server",
         "cloudcli",
         "codeg",
@@ -511,6 +553,9 @@ def test_the_manifests_come_back_in_the_order_every_list_of_modules_shows():
         "gemini_cli",
         "pi",
         "agy",
+        "grok_build_desktop",
+        "zcode",
+        "openidea",
         "siyuan",
         "podman",
         "hermes_webui",
@@ -578,6 +623,7 @@ def test_every_shipped_manifest_names_its_publisher():
         "ollama": "ollama/ollama",
         "comfyui": "Comfy-Org/ComfyUI",
         "vscode": "Microsoft",
+        "vs_codium": "VSCodium",
         "code_server": "coder/code-server",
         "cloudcli": "siteboon/claudecodeui",
         "codeg": "spacering-net/codeg",
@@ -593,6 +639,9 @@ def test_every_shipped_manifest_names_its_publisher():
         "gemini_cli": "Google",
         "pi": "earendil-works/pi",
         "agy": "Google",
+        "grok_build_desktop": "xAI",
+        "zcode": "Z.ai",
+        "openidea": "l0ng-ai/openidea",
         "kimi_code": "MoonshotAI/kimi-code",
         "siyuan": "siyuan-note/siyuan",
         "hermes_webui": "nesquena/hermes-webui and NousResearch/hermes-agent",
@@ -776,7 +825,6 @@ def test_gitea_resolves_by_machine_and_refuses_the_rest():
         ("siyuan", "siyuan\\app\\resources\\kernel\\SiYuan-Kernel.exe"),
         ("gitea", "gitea\\gitea.exe"),
         ("ollama", "ollama\\ollama\\ollama.exe"),
-        ("vscode", "vscode\\code.exe"),
     ],
 )
 def test_a_windows_verify_runs_the_unpacked_program_through_cmd(name, program):
@@ -877,13 +925,18 @@ def test_ollama_pins_the_publishers_release_archive_per_platform_from_github_and
     )
 
 
-def test_vscode_pins_microsofts_cli_per_platform_at_one_build():
-    """Microsoft's address is the one source, and the CLI lands directly in
-    the module's own directory, so its artifact names no directory."""
+def test_vscode_pins_microsofts_cli_and_desktop_per_platform_at_one_build():
+    """Microsoft's address is the one source; the CLI lands in ``cli`` and
+    the desktop program in ``desktop``, each feed answering for its one
+    artifact."""
     manifest = load_module_manifests()["vscode"]
 
     assert set(manifest["platforms"]) == set(VSCODE_BUILDS)
+    assert list(manifest["components"]) == ["web", "desktop"]
     for key, (platform_name, kind, file, digest) in VSCODE_BUILDS.items():
+        desktop_name, desktop_kind, desktop_file, desktop_digest = (
+            VSCODE_DESKTOP_BUILDS[key]
+        )
         entry = manifest["platforms"][key]
         params = entry_params(entry)
         assert params["version"] == VSCODE_VERSION
@@ -892,35 +945,206 @@ def test_vscode_pins_microsofts_cli_per_platform_at_one_build():
                 "kind": "vscode_update",
                 "sources": ["https://update.code.visualstudio.com"],
                 "platform": platform_name,
-            }
+                "artifact": "cli",
+            },
+            {
+                "kind": "vscode_update",
+                "sources": ["https://update.code.visualstudio.com"],
+                "platform": desktop_name,
+                "artifact": "desktop",
+            },
         ]
-        (artifact,) = entry_artifacts(manifest, entry)
-        assert (artifact["name"], artifact["kind"]) == ("cli", kind)
-        assert "directory" not in artifact
-        assert artifact["digest"] == f"sha256:{digest}"
-        assert artifact_sources(artifact, VSCODE_VERSION) == [
-            "https://vscode.download.prss.microsoft.com/dbazure/download/stable/"
-            f"{VSCODE_COMMIT}/{file}"
-        ]
+        cli, desktop = entry_artifacts(manifest, entry)
+        assert (cli["name"], cli["kind"], cli["component"], cli["directory"]) == (
+            "cli",
+            kind,
+            "web",
+            "cli",
+        )
+        assert (desktop["kind"], desktop["component"], desktop["directory"]) == (
+            desktop_kind,
+            "desktop",
+            "desktop",
+        )
+        for artifact, named, sha in (
+            (cli, file, digest),
+            (desktop, desktop_file, desktop_digest),
+        ):
+            assert artifact["digest"] == f"sha256:{sha}"
+            assert artifact_sources(artifact, VSCODE_VERSION) == [
+                "https://vscode.download.prss.microsoft.com/dbazure/download/stable/"
+                f"{VSCODE_COMMIT}/{named}"
+            ]
         assert "min_version" not in entry
 
 
 @pytest.mark.parametrize(
-    "key, path",
+    "key, web, desktop",
     [
-        ("linux-amd64", "/var/lib/neutrino/agent/vscode/code"),
-        ("windows-amd64", "Neutrino\\agent\\state\\vscode\\code.exe"),
+        (
+            "linux-amd64",
+            "/var/lib/neutrino/agent/vscode/cli/code --version",
+            "test -f /var/lib/neutrino/agent/vscode/desktop/resources/app/package.json",
+        ),
+        (
+            "windows-amd64",
+            '"%ProgramData%\\Neutrino\\agent\\state\\vscode\\cli\\code.exe" --version',
+            'if exist "%ProgramData%\\Neutrino\\agent\\state\\vscode\\desktop\\Code.exe"'
+            " (exit 0) else (exit 1)",
+        ),
         (
             "darwin-arm64",
-            "/Library/Application Support/Neutrino/agent/state/vscode/code",
+            '"/Library/Application Support/Neutrino/agent/state/vscode/cli/code"'
+            " --version",
+            'test -f "/Library/Application Support/Neutrino/agent/state/vscode/desktop/'
+            'Visual Studio Code.app/Contents/Info.plist"',
         ),
     ],
 )
-def test_vscode_verifies_the_cli_where_the_agent_unpacks_it(key, path):
+def test_vscode_verifies_each_component_where_the_agent_unpacks_it(key, web, desktop):
+    """The desktop program is a file test: Electron run as root or SYSTEM
+    refuses, or takes minutes."""
     verify = entry_params(load_module_manifests()["vscode"]["platforms"][key])["verify"]
 
-    assert path in verify
-    assert "--version" in verify
+    assert verify == {"web": web, "desktop": desktop}
+
+
+@pytest.mark.parametrize(
+    "key, desktop",
+    [
+        (
+            "linux-amd64",
+            "test -f /var/lib/neutrino/agent/vs_codium/desktop/resources/app/package.json",
+        ),
+        (
+            "windows-amd64",
+            'if exist "%ProgramFiles%\\VSCodium\\VSCodium.exe" (exit 0) else (exit 1)',
+        ),
+        (
+            "darwin-arm64",
+            'test -f "/Library/Application Support/Neutrino/agent/state/vs_codium/'
+            'desktop/VSCodium.app/Contents/Info.plist"',
+        ),
+    ],
+)
+def test_vscodium_verifies_its_desktop_program_by_a_file_alone(key, desktop):
+    verify = entry_params(load_module_manifests()["vs_codium"]["platforms"][key])[
+        "verify"
+    ]
+
+    assert verify["desktop"] == desktop
+
+
+def test_vscode_names_its_desktop_shortcut_on_each_system():
+    desktop = load_module_manifests()["vscode"]["components"]["desktop"]["desktop"]
+
+    assert desktop["name"] == "VS Code"
+    assert desktop["programs"] == {
+        "linux": "desktop/code",
+        "windows": "desktop/Code.exe",
+        "darwin": "desktop/Visual Studio Code.app",
+    }
+    assert desktop["icon"] == "desktop/resources/app/resources/linux/code.png"
+
+
+VS_CODIUM_VERSION = "1.143.17232"
+# What VSCodium's GitHub release 1.143.17232 names for each platform: the
+# web server's file and digest, then the desktop program's kind, file and
+# digest, each digest the asset's own and its .sha256 file's.
+VS_CODIUM_BUILDS = {
+    "linux-amd64": (
+        "vscodium-reh-web-linux-x64-{version}.tar.gz",
+        "0d1e00fa4e3564617aba798a88395d9a5fb507d771d711e0454bb1065a030f7c",  # scan: allow
+        "tar_gz",
+        "VSCodium-linux-x64-{version}.tar.gz",
+        "ca1895aa040bd91a09c709d79eac7862d8c1aa0237fdc25b503deeb8bcd87efd",  # scan: allow
+    ),
+    "linux-arm64": (
+        "vscodium-reh-web-linux-arm64-{version}.tar.gz",
+        "5ad0ccbda2010e99dbb8306fbabfcfd91c80a56ad579ad7903f6635b95d0615f",  # scan: allow
+        "tar_gz",
+        "VSCodium-linux-arm64-{version}.tar.gz",
+        "9f270ae242561812acd02be9cf5c13c848da359b356327adfe44b815a9532309",  # scan: allow
+    ),
+    "windows-amd64": (
+        "vscodium-reh-web-win32-x64-{version}.tar.gz",
+        "391348e8fcecce9a6a14907d9663d5d0a67726abb2a001a71aaabe2616613489",  # scan: allow
+        "msi",
+        "VSCodium-x64-updates-disabled-{version}.msi",
+        "43da128c14e9091bcb34f4d80a47e2417c21a246d93fc49d9568576fa662b468",  # scan: allow
+    ),
+    "darwin-arm64": (
+        "vscodium-reh-web-darwin-arm64-{version}.tar.gz",
+        "2a33e8d5c39cad9a1f6c81a56c908367a60738f08ff72304ff42b62652c41b01",  # scan: allow
+        "zip",
+        "VSCodium-darwin-arm64-{version}.zip",
+        "ade8f5e0ebf47e5ea9e2478844f150c68e43def192b6f8be05d0329d25ec0917",  # scan: allow
+    ),
+    "darwin-amd64": (
+        "vscodium-reh-web-darwin-x64-{version}.tar.gz",
+        "414a4d2ec2abd60d9a2704d0dd205c256e13ece2f162a3889b914e4a92fb2184",  # scan: allow
+        "zip",
+        "VSCodium-darwin-x64-{version}.zip",
+        "6f11e188a16decf417623a94593370ee87fc40445d09c0ff49e30af57a5087f5",  # scan: allow
+    ),
+}
+VS_CODIUM_SOURCES = [
+    "https://github.com/VSCodium/vscodium/releases/download/{version}/{file}",
+    "https://mirrors.tuna.tsinghua.edu.cn/github-release/VSCodium/vscodium/{version}/{file}",
+]
+
+
+def test_vs_codium_pins_its_web_server_and_desktop_program_per_platform():
+    """VSCodium's GitHub release is the feed and the first source, TUNA's
+    mirror the second; the web server lands in ``web`` and the desktop
+    program in ``desktop``, an msi on Windows."""
+    manifest = load_module_manifests()["vs_codium"]
+
+    assert set(manifest["platforms"]) == set(VS_CODIUM_BUILDS)
+    assert list(manifest["components"]) == ["web", "desktop"]
+    assert manifest["components"]["desktop"]["desktop"]["programs"] == {
+        "linux": "desktop/codium",
+        "darwin": "desktop/VSCodium.app",
+    }
+    for key, (web_file, web_sha, kind, file, sha) in VS_CODIUM_BUILDS.items():
+        entry = manifest["platforms"][key]
+        params = entry_params(entry)
+        assert entry["runner"] == "vs_codium"
+        assert params["version"] == VS_CODIUM_VERSION
+        assert params["releases"] == [
+            {
+                "kind": "github",
+                "sources": ["https://api.github.com"],
+                "repository": "VSCodium/vscodium",
+                "tag": "{version}",
+            }
+        ]
+        web, desktop = entry_artifacts(manifest, entry)
+        assert web == {
+            "name": "web",
+            "component": "web",
+            "kind": "tar_gz",
+            "directory": "web",
+            "file": web_file,
+            "digest": f"sha256:{web_sha}",
+            "sources": VS_CODIUM_SOURCES,
+        }
+        assert desktop == {
+            "name": "desktop",
+            "component": "desktop",
+            "kind": kind,
+            "directory": "desktop",
+            "file": file,
+            "digest": f"sha256:{sha}",
+            "sources": VS_CODIUM_SOURCES,
+        }
+        assert set(params["verify"]) == {"web", "desktop"}
+        assert "--version" in params["verify"]["web"]
+        assert "--version" not in params["verify"]["desktop"]
+
+
+def test_code_server_is_the_one_module_no_longer_supported():
+    assert load_module_manifests()["code_server"]["is_obsolete"] is True
 
 
 def test_code_server_pins_coders_release_per_platform_with_its_mirror():
@@ -1885,6 +2109,102 @@ def test_siyuan_pins_the_publishers_desktop_build_per_platform_from_two_sources(
     assert "sources" not in recipe["params"]["artifacts"][0]
 
 
+GROK_BUILD_COMMIT = "5bc9968f8fd296fb222e9752a5194c9ae05aa76c"  # scan: allow
+GROK_BUILD_FILES = {
+    "linux-amd64": ("linux/x64", "appimage", "Cursor-3.36.4-x86_64.AppImage"),
+    "linux-arm64": ("linux/arm64", "appimage", "Cursor-3.36.4-aarch64.AppImage"),
+    "darwin-arm64": ("darwin/arm64", "dmg", "GrokBuild-darwin-arm64.dmg"),
+    "darwin-amd64": ("darwin/x64", "dmg", "GrokBuild-darwin-x64.dmg"),
+    "windows-amd64": (
+        "win32/x64/system-setup",
+        "inno",
+        "GrokBuildSetup-x64-3.36.4.exe",
+    ),
+    "windows-arm64": (
+        "win32/arm64/system-setup",
+        "inno",
+        "GrokBuildSetup-arm64-3.36.4.exe",
+    ),
+}
+
+
+def test_grok_build_desktop_names_no_publisher_digest_and_one_build_per_platform():
+    """Each file's digest is the unchecked one of its address at one commit;
+    the bundle is copied out of the disk image from 3.32 on; Windows runs the
+    installer for the whole machine; the panel marks the module unchecked."""
+    manifest = load_module_manifests()["grok_build_desktop"]
+
+    assert set(manifest["platforms"]) == set(GROK_BUILD_FILES)
+    for key, (folder, kind, name) in GROK_BUILD_FILES.items():
+        entry = manifest["platforms"][key]
+        params = entry_params(entry)
+        assert params["version"] == "3.36.4"
+        (release,) = params["releases"]
+        assert release["kind"] == "cursor_download"
+        assert release.get("min_release") == (
+            "3.32" if key.startswith("darwin") else None
+        )
+        (artifact,) = entry_artifacts(manifest, entry)
+        assert artifact["kind"] == kind
+        assert artifact["component"] == "desktop"
+        (address,) = artifact_sources(artifact, "3.36.4")
+        assert address == (
+            f"https://downloads.cursor.com/production/{GROK_BUILD_COMMIT}/"
+            f"{folder}/{name}"
+        )
+        assert artifact["digest"] == unchecked_digest(address)
+        assert artifact.get("member") == ("Grok Build.app" if kind == "dmg" else None)
+        assert (
+            artifact.get("directory")
+            == {
+                "appimage": None,
+                "dmg": "app",
+                "inno": "installer",
+            }[kind]
+        )
+        assert is_digest_checked(manifest, entry) is False
+    assert manifest["components"]["desktop"]["desktop"]["programs"] == {
+        "linux": "GrokBuild.AppImage",
+        "darwin": "app/Grok Build.app",
+    }
+
+
+def test_zcode_pins_each_platforms_build_and_its_sha512_from_the_cdn():
+    """Each file names the SHA-512 its ``latest.yml`` lists, from the
+    publisher's CDN; the app is one desktop component on each system."""
+    manifest = load_module_manifests()["zcode"]
+
+    assert len(manifest["platforms"]) == 6
+    for key, entry in manifest["platforms"].items():
+        params = entry_params(entry)
+        assert params["version"] == "4.2.1"
+        (release,) = params["releases"]
+        assert (release["kind"], release["page"]) == (
+            "zcode_cdn",
+            "https://zcode.z.ai/cn",
+        )
+        (artifact,) = entry_artifacts(manifest, entry)
+        assert artifact["digest"].startswith("sha512-")
+        (address,) = artifact_sources(artifact, "4.2.1")
+        assert address.startswith(
+            "https://cdn-zcode.z.ai/zcode/electron/releases/4.2.1/"
+        )
+        assert (
+            artifact["kind"]
+            == {
+                "linux": "appimage",
+                "darwin": "dmg",
+                "windows": "nsis",
+            }[key.split("-")[0]]
+        )
+        assert is_digest_checked(manifest, entry) is True
+    assert manifest["components"]["desktop"]["desktop"]["programs"] == {
+        "linux": "ZCode.AppImage",
+        "windows": "app/ZCode.exe",
+        "darwin": "app/ZCode.app",
+    }
+
+
 # The line each shipped module's uninstall dialog shows (ui_text.md, "The
 # uninstall dialog's words"), and whether it is in the error tone.
 SHIPPED_UNINSTALL_LINES = {
@@ -1919,6 +2239,11 @@ SHIPPED_UNINSTALL_LINES = {
         False,
         "Each account's settings and extensions stay in its home folder.",
         "每个账户的设置和扩展都留在它的主目录里。",
+    ),
+    "vs_codium": (
+        False,
+        "Each account's VSCodium settings and extensions stay in its home folder.",
+        "每个账户的 VSCodium 设置和扩展都留在它的主目录里。",
     ),
     "code_server": (
         False,
@@ -2015,6 +2340,12 @@ SHIPPED_UNINSTALL_LINES = {
         "每个账户在 ~/.kimi-code 里的设置和会话都保留，在本模块之外安装的 Kimi "
         "Code 也保留。",
     ),
+    "openidea": (
+        False,
+        "Each account's settings and project data in ~/.openidea stay, and so do "
+        "the projects themselves.",
+        "每个账户在 ~/.openidea 里的设置和项目数据都保留，项目本身也保留。",
+    ),
     "siyuan": (
         False,
         "Each account's notes stay in {data_dir}.",
@@ -2036,6 +2367,16 @@ SHIPPED_UNINSTALL_LINES = {
         "The bots, conversations, plugins and settings are deleted and cannot be "
         "recovered.",
         "机器人、对话、插件和设置都会删除，无法恢复。",
+    ),
+    "grok_build_desktop": (
+        False,
+        "Each account's settings and extensions in ~/.cursor and its projects stay.",
+        "每个账户在 ~/.cursor 里的设置和扩展都保留，项目也保留。",
+    ),
+    "zcode": (
+        False,
+        "Each account's settings and sessions in ~/.zcode stay.",
+        "每个账户在 ~/.zcode 里的设置和会话都保留。",
     ),
 }
 
@@ -2096,6 +2437,25 @@ def test_an_uninstall_line_without_english_or_simplified_chinese_is_refused(
     write_manifest(manifests_dir, "sample", manifest)
 
     with pytest.raises(ValueError, match=missing):
+        load_module_manifests()
+
+
+def test_a_vscode_feed_naming_no_artifact_of_its_entry_is_refused(manifests_dir):
+    manifest = valid_manifest()
+    params = hub_params(manifest)
+    feed = {
+        "kind": "vscode_update",
+        "sources": ["https://update.example"],
+        "platform": "linux-x64",
+    }
+    params["releases"] = [{**feed, "artifact": params["artifacts"][0]["name"]}]
+    write_manifest(manifests_dir, "sample", manifest)
+    load_module_manifests()
+
+    params["releases"] = [{**feed, "artifact": "absent"}]
+    write_manifest(manifests_dir, "sample", manifest)
+
+    with pytest.raises(ValueError, match="names no artifact"):
         load_module_manifests()
 
 
@@ -2266,10 +2626,12 @@ def test_every_shipped_source_names_no_edition_or_country_key():
         [load_module_manifests(), load_tool_manifests()], ensure_ascii=False
     )
 
-    for retired in ("cn_url", "cn_latest_url", "components", "package_kind"):
+    for retired in ("cn_url", "cn_latest_url", "package_kind"):
         assert retired not in texts
     for manifest in load_module_manifests().values():
         assert "installer" not in manifest and "kind" not in manifest
+        for entry in manifest["platforms"].values():
+            assert "components" not in entry_params(entry)
 
 
 # --- the catalog's row: only a hub or container entry shows a licence ---
@@ -2624,6 +2986,26 @@ def _msi_without_directory(manifest):
     del artifact["directory"]
 
 
+def _appimage_with_directory(manifest):
+    hub_params(manifest)["artifacts"][0]["kind"] = "appimage"
+
+
+def _inno_without_directory(manifest):
+    artifact = hub_params(manifest)["artifacts"][0]
+    artifact["kind"] = "inno"
+    del artifact["directory"]
+
+
+def _short_unchecked_digest(manifest):
+    hub_params(manifest)["artifacts"][0]["digest"] = "none:abc"
+
+
+def _zcode_feed_without_its_page(manifest):
+    hub_params(manifest)["releases"] = [
+        {"kind": "zcode_cdn", "sources": ["https://cdn.example"], "platform": "x"}
+    ]
+
+
 def _unknown_feed(manifest):
     hub_params(manifest)["releases"][0]["kind"] = "gitlab"
 
@@ -2710,6 +3092,10 @@ def _uninstall_data_on_an_agent_module(manifest):
         (_shared_directory, "server"),
         (_binary_with_directory, "directory"),
         (_msi_without_directory, "directory"),
+        (_appimage_with_directory, "directory"),
+        (_inno_without_directory, "directory"),
+        (_short_unchecked_digest, "digest"),
+        (_zcode_feed_without_its_page, "page"),
         (_unknown_feed, "gitlab"),
         (_feed_without_its_key, "tag"),
         (_bad_floor, "min_version"),
@@ -3173,12 +3559,14 @@ def test_the_loader_refuses_a_program_entry_outside_its_shape(
 SHIPPED_GUEST_LOGINS = {
     "gitea": "app",
     "vscode": "run_account",
+    "vs_codium": "run_account",
     "code_server": "run_account",
     "cloudcli": "run_account",
     "codeg": "run_account",
     "dsh": "run_account",
     "codebuddy_code": "run_account",
     "kimi_code": "run_account",
+    "openidea": "run_account",
     "hermes_webui": "run_account",
     "astrbot": "run_account",
     "siyuan": "run_account",
@@ -3316,6 +3704,43 @@ def test_a_hub_entry_naming_no_releases_loads_with_its_version_locked(manifests_
     loaded = load_module_manifests()["sample"]
 
     assert is_locked(loaded, loaded["platforms"]["windows-amd64"])
+
+
+@pytest.mark.parametrize(
+    "kind, digest",
+    [
+        ("appimage", "sha512-" + "b" * 86 + "=="),
+        ("inno", "none:" + "c" * 64),
+        ("dmg", "sha512-" + "b" * 86 + "=="),
+        ("nsis", "none:" + "c" * 64),
+        ("tar_gz", "none:" + "c" * 64),
+    ],
+)
+def test_a_file_takes_a_sha512_or_no_digest_and_the_two_new_feeds(
+    manifests_dir, kind, digest
+):
+    """ZCode's files name the SHA-512 of their ``latest.yml``; Grok Build's
+    desktop app names none."""
+    manifest = valid_manifest()
+    artifact = sample_artifact(kind=kind, digest=digest)
+    if kind == "appimage":
+        artifact.pop("directory")
+    if kind == "dmg":
+        artifact["member"] = "ZCode.app"
+    hub_params(manifest)["artifacts"][0] = artifact
+    hub_params(manifest)["releases"] = [
+        {"kind": "cursor_download", "sources": ["https://a.example"], "platform": "x"},
+        {
+            "kind": "zcode_cdn",
+            "sources": ["https://cdn.example"],
+            "platform": "linux-x64",
+            "page": "https://zcode.example/cn",
+            "min_release": "4.0",
+        },
+    ]
+    write_manifest(manifests_dir, "sample", manifest)
+
+    assert load_module_manifests()["sample"]
 
 
 @pytest.mark.parametrize("kind", ["tar_gz"])
@@ -3512,3 +3937,342 @@ def test_comfyui_s_recipe_names_the_lock_of_one_build_with_its_sets():
         "source",
         "mcp",
     ]
+
+
+# --- a file the hub makes ---
+
+
+def made_artifact(**overrides) -> dict:
+    """A front end the hub makes from the version's deb."""
+    artifact = {
+        "name": "front",
+        "kind": "tar_gz",
+        "directory": "dist",
+        "digest": "git-tree:" + "2" * 40,
+        "recipe": "openidea_frontend",
+        "from": {
+            "file": "desk_{version}_amd64.deb",
+            "digest": "sha256:" + "3" * 64,
+            "sources": ["https://vendor.example/v{version}/{file}"],
+        },
+    }
+    artifact.update(overrides)
+    return artifact
+
+
+def with_made(manifest: dict, **overrides) -> dict:
+    hub_params(manifest)["artifacts"].append(made_artifact(**overrides))
+    return manifest
+
+
+def test_the_loader_takes_a_made_file_beside_the_entry_s_artifacts(manifests_dir):
+    write_manifest(manifests_dir, "sample", with_made(valid_manifest()))
+
+    artifacts = entry_artifacts(
+        load_module_manifests()["sample"],
+        load_module_manifests()["sample"]["platforms"]["windows-amd64"],
+    )
+
+    assert artifacts[-1] == made_artifact()
+    assert is_made_artifact(artifacts[-1])
+    assert not is_made_artifact(artifacts[0])
+
+
+def test_the_recipe_the_state_holds_names_no_recipe_and_no_upstream_file():
+    recipe = module_recipe(
+        {
+            "runner": "sample",
+            "install": {
+                "method": "hub",
+                "params": {"version": "1.0", "artifacts": [made_artifact()]},
+            },
+        }
+    )
+
+    assert recipe["params"]["artifacts"] == [
+        {
+            "name": "front",
+            "kind": "tar_gz",
+            "digest": "git-tree:" + "2" * 40,
+            "directory": "dist",
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    "overrides, said",
+    [
+        ({"kind": "zip"}, "must be tar_gz"),
+        ({"recipe": "vscode_frontend"}, "names no recipe"),
+        ({"digest": "sha256:" + "2" * 64}, "git-tree"),
+        ({"directory": "server"}, "beside another"),
+        ({"file": "front.tar.gz"}, "file"),
+        ({"from": {"file": "desk.deb", "digest": "sha256:" + "3" * 64}}, "sources"),
+        (
+            {
+                "from": {
+                    "file": "desk.deb",
+                    "digest": "git-tree:" + "3" * 40,
+                    "sources": ["https://vendor.example/{file}"],
+                }
+            },
+            "from digest",
+        ),
+        (
+            {
+                "from": {
+                    "file": "desk.deb",
+                    "digest": "sha256:" + "3" * 64,
+                    "sources": ["https://vendor.example/desk.deb"],
+                }
+            },
+            "{file}",
+        ),
+    ],
+)
+def test_the_loader_refuses_a_made_file_of_another_shape(
+    overrides, said, manifests_dir
+):
+    write_manifest(manifests_dir, "sample", with_made(valid_manifest(), **overrides))
+
+    with pytest.raises(ValueError) as refusal:
+        load_module_manifests()
+
+    assert "sample.json" in str(refusal.value)
+    assert said in str(refusal.value)
+
+
+# --- components, their shortcuts and a module no longer supported ---
+
+
+def components_manifest() -> dict:
+    """The sample with two components on its hub entry: a page and a desktop program."""
+    manifest = valid_manifest()
+    del manifest["platforms"]["linux-debian"]
+    manifest["components"] = {
+        "web": {
+            "title": {"en": "Web service", "zh-CN": "网页服务"},
+            "capabilities": ["network_app"],
+        },
+        "desktop": {
+            "title": {"en": "Desktop app", "zh-CN": "桌面版"},
+            "capabilities": ["desktop"],
+            "desktop": {
+                "name": "Sample",
+                "programs": {
+                    "windows": "desktop/Sample.exe",
+                    "linux": "desktop/sample",
+                },
+                "icon": "desktop/sample.png",
+                "environment": {"SAMPLE_MODE": "1"},
+            },
+        },
+    }
+    params = hub_params(manifest)
+    params["artifacts"] = [
+        sample_artifact(component="web"),
+        sample_artifact(name="desktop", directory="desktop", component="desktop"),
+    ]
+    params["verify"] = {"web": "sample --version", "desktop": "sample-ui --version"}
+    return manifest
+
+
+def test_a_module_of_several_components_loads(manifests_dir):
+    write_manifest(manifests_dir, "sample", components_manifest())
+
+    loaded = load_module_manifests()["sample"]
+
+    assert list(loaded["components"]) == ["web", "desktop"]
+
+
+def _verify_one_command(manifest):
+    hub_params(manifest)["verify"] = "sample --version"
+
+
+def _verify_unknown_component(manifest):
+    hub_params(manifest)["verify"]["tray"] = "tray --version"
+
+
+def _artifact_without_component(manifest):
+    del hub_params(manifest)["artifacts"][1]["component"]
+
+
+def _component_without_artifact(manifest):
+    hub_params(manifest)["artifacts"][1]["component"] = "web"
+
+
+def _component_artifact_without_directory(manifest):
+    del hub_params(manifest)["artifacts"][1]["directory"]
+
+
+def _component_beside_a_one_component_module(manifest):
+    del manifest["components"]
+    hub_params(manifest)["verify"] = "sample --version"
+
+
+def _desktop_capability_without_desktop(manifest):
+    del manifest["components"]["desktop"]["desktop"]
+
+
+def _desktop_without_its_capability(manifest):
+    manifest["components"]["desktop"]["capabilities"] = []
+
+
+def _unknown_capability(manifest):
+    manifest["components"]["web"]["capabilities"] = ["web"]
+
+
+def _title_in_one_language(manifest):
+    manifest["components"]["web"]["title"] = {"en": "Web service"}
+
+
+def _bad_component_id(manifest):
+    manifest["components"]["Web"] = manifest["components"].pop("web")
+
+
+def _program_of_no_system(manifest):
+    manifest["components"]["desktop"]["desktop"]["programs"]["solaris"] = "x"
+
+
+def _program_outside_the_module(manifest):
+    manifest["components"]["desktop"]["desktop"]["programs"]["linux"] = "../bin/sh"
+
+
+def _two_desktops(manifest):
+    manifest["components"]["web"]["capabilities"] = ["desktop"]
+    manifest["components"]["web"]["desktop"] = {
+        "name": "Web",
+        "programs": {"linux": "web/web"},
+    }
+
+
+def _bad_variable(manifest):
+    manifest["components"]["desktop"]["desktop"]["environment"] = {"1X": "y"}
+
+
+def _obsolete_not_a_bool(manifest):
+    manifest["is_obsolete"] = "yes"
+
+
+@pytest.mark.parametrize(
+    "spoil, said",
+    [
+        (_verify_one_command, "verify"),
+        (_verify_unknown_component, "tray"),
+        (_artifact_without_component, "None"),
+        (_component_without_artifact, "names no artifact"),
+        (_component_artifact_without_directory, "directory"),
+        (_component_beside_a_one_component_module, "name no component"),
+        (_desktop_capability_without_desktop, "desktop"),
+        (_desktop_without_its_capability, "desktop"),
+        (_unknown_capability, "capabilities"),
+        (_title_in_one_language, "zh-CN"),
+        (_bad_component_id, "Web"),
+        (_program_of_no_system, "solaris"),
+        (_program_outside_the_module, "inside the module"),
+        (_two_desktops, "one component at most"),
+        (_bad_variable, "1X"),
+        (_obsolete_not_a_bool, "is_obsolete"),
+    ],
+)
+def test_the_loader_refuses_components_outside_their_shape(spoil, said, manifests_dir):
+    manifest = components_manifest()
+    spoil(manifest)
+    write_manifest(manifests_dir, "sample", manifest)
+
+    with pytest.raises(ValueError) as refusal:
+        load_module_manifests()
+
+    assert "sample.json" in str(refusal.value)
+    assert said in str(refusal.value)
+
+
+DESKTOP_WINDOWS = {"os": "windows", "arch": "amd64", "has_desktop": True}
+
+
+@pytest.mark.parametrize(
+    "platform, stored, chosen",
+    [
+        (DESKTOP_WINDOWS, None, ["web", "desktop"]),
+        ({**DESKTOP_WINDOWS, "has_desktop": False}, None, ["web"]),
+        ({"os": "windows", "arch": "amd64"}, None, ["web"]),
+        (DESKTOP_WINDOWS, ["desktop"], ["desktop"]),
+        # A choice the machine can no longer install is no choice.
+        ({**DESKTOP_WINDOWS, "has_desktop": False}, ["desktop"], ["web"]),
+    ],
+)
+def test_a_machine_installs_its_choice_among_the_components_it_can(
+    platform, stored, chosen
+):
+    manifest = components_manifest()
+    _, entry = resolve_platform_entry(manifest, platform)
+
+    assert chosen_components(manifest, entry, platform, stored) == chosen
+
+
+def test_a_recipe_carries_the_chosen_components_and_each_shortcut_of_its_system():
+    manifest = components_manifest()
+    _, entry = resolve_platform_entry(manifest, DESKTOP_WINDOWS)
+
+    recipe = component_recipe(module_recipe(entry), manifest, DESKTOP_WINDOWS, ["web"])
+
+    assert recipe["components"] == ["web"]
+    assert recipe["desktops"] == {
+        "desktop": {
+            "name": "Sample",
+            "program": "desktop/Sample.exe",
+            "icon": "desktop/sample.png",
+            "environment": {"SAMPLE_MODE": "1"},
+        }
+    }
+    assert [artifact["component"] for artifact in recipe["params"]["artifacts"]] == [
+        "web",
+        "desktop",
+    ]
+    assert recipe["params"]["verify"] == {
+        "web": "sample --version",
+        "desktop": "sample-ui --version",
+    }
+
+
+def test_a_shortcut_of_no_program_for_the_system_is_left_out_of_the_recipe():
+    manifest = components_manifest()
+    platform = {"os": "darwin", "arch": "arm64", "has_desktop": True}
+    manifest["platforms"]["darwin-arm64"] = manifest["platforms"]["windows-amd64"]
+    _, entry = resolve_platform_entry(manifest, platform)
+
+    recipe = component_recipe(module_recipe(entry), manifest, platform, ["web"])
+
+    assert recipe["desktops"] == {}
+
+
+def test_a_module_of_one_component_keeps_its_recipe_as_it_was():
+    manifest = valid_manifest()
+    _, entry = resolve_platform_entry(manifest, DESKTOP_WINDOWS)
+    recipe = module_recipe(entry)
+
+    assert component_recipe(recipe, manifest, DESKTOP_WINDOWS, []) == recipe
+    assert entry_components(manifest, entry) == []
+    assert component_capabilities(manifest, entry) == []
+
+
+def test_a_module_s_components_give_their_capabilities_in_the_chip_s_order():
+    manifest = components_manifest()
+    manifest["components"]["desktop"]["capabilities"] = ["desktop", "cli"]
+    _, entry = resolve_platform_entry(manifest, DESKTOP_WINDOWS)
+
+    assert component_capabilities(manifest, entry) == [
+        "cli",
+        "network_app",
+        "desktop",
+    ]
+
+
+def test_the_shipped_obsolete_modules_are_the_ones_named():
+    obsolete = [
+        name
+        for name, manifest in load_module_manifests().items()
+        if is_obsolete(manifest)
+    ]
+
+    assert obsolete == ["code_server"]

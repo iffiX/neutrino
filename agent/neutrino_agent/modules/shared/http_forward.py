@@ -556,6 +556,27 @@ def renamed_set_cookies(
     return b"\r\n".join(lines) + HEAD_END
 
 
+def address_without_token(path: str, query: dict) -> str:
+    """The address a token's redirect goes to: the same, its token taken out.
+
+    Args:
+        path: The request's path.
+        query: The request's query, name to values.
+
+    Returns:
+        The path, and the query's other fields in their order.
+    """
+    kept = [
+        (name, value)
+        for name, values in query.items()
+        if name != AGENT_FORWARD_TOKEN_PARAMETER
+        for value in values
+    ]
+    if not kept:
+        return path or "/"
+    return f"{path or '/'}?{urllib.parse.urlencode(kept)}"
+
+
 def split_target(target: str) -> tuple:
     """The path and the query of a request's target, in either form a client sends."""
     if "://" in target.split("?", 1)[0]:

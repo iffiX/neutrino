@@ -38,6 +38,7 @@ ORDER = [
     "ollama",
     "comfyui",
     "vscode",
+    "vs_codium",
     "code_server",
     "cloudcli",
     "codeg",
@@ -54,13 +55,16 @@ ORDER = [
     "gemini_cli",
     "pi",
     "agy",
+    "grok_build_desktop",
+    "zcode",
+    "openidea",
     "siyuan",
     "podman",
     "hermes_webui",
     "ayakaleaf",
     "astrbot",
 ]
-# The command line programs, whose kind chip reads Program.
+# The programs a person runs, whose kind chip reads Program.
 PROGRAMS = (
     "claude_code",
     "codex",
@@ -72,6 +76,8 @@ PROGRAMS = (
     "gemini_cli",
     "pi",
     "agy",
+    "grok_build_desktop",
+    "zcode",
 )
 # Each module's kind chip, as module_install.md names it.
 KINDS = {
@@ -83,6 +89,7 @@ KINDS = {
     "ollama": "kind_system_service",
     "comfyui": "kind_system_service",
     "vscode": "kind_account_service",
+    "vs_codium": "kind_account_service",
     "code_server": "kind_account_service",
     "cloudcli": "kind_account_service",
     "codeg": "kind_account_service",
@@ -99,6 +106,9 @@ KINDS = {
     "gemini_cli": "kind_program",
     "pi": "kind_program",
     "agy": "kind_program",
+    "grok_build_desktop": "kind_program",
+    "zcode": "kind_program",
+    "openidea": "kind_account_service",
     "siyuan": "kind_account_service",
     "podman": "kind_system_service",
     "hermes_webui": "kind_system_service",
@@ -138,6 +148,7 @@ SOURCES = {
     "ollama": ("source_upstream",) * 3,
     "comfyui": ("source_upstream",) * 3,
     "vscode": ("source_upstream",) * 3,
+    "vs_codium": ("source_upstream",) * 3,
     "code_server": ("source_upstream", None, "source_upstream"),
     "cloudcli": ("source_upstream",) * 3,
     "codeg": ("source_upstream",) * 3,
@@ -154,6 +165,9 @@ SOURCES = {
     "gemini_cli": ("source_upstream",) * 3,
     "pi": ("source_upstream",) * 3,
     "agy": ("source_upstream",) * 3,
+    "grok_build_desktop": ("source_upstream",) * 3,
+    "zcode": ("source_upstream",) * 3,
+    "openidea": ("source_upstream",) * 3,
     "siyuan": ("source_upstream",) * 3,
     "podman": ("source_system", "source_upstream", "source_upstream"),
     "hermes_webui": ("source_container",) * 3,

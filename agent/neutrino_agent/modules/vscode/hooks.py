@@ -1,15 +1,18 @@
-"""What VS Code adds to the shared runner: each server's service.
+"""What VS Code adds to the shared runner: each server's service, the desktop program's files.
 
-The CLI comes from the hub's package stream as the archive Microsoft
-publishes, with the one executable inside, and the shared unpack puts it
-directly in the module's own directory. Each instance is one account's
-``code serve-web`` on its port, reached with the connection token the hub
-generated, which the CLI checks itself, so the module names no forwarder
-rule. On Linux the server reads
-its address, port and token file from an environment file beside the token;
-on macOS and Windows the command line carries them.
+The module has two components. The web service's CLI comes from the hub's
+package stream as the archive Microsoft publishes, with the one executable
+inside, and the shared unpack puts it in the module's ``cli`` directory;
+the desktop program's archive lands in ``desktop``. Each instance is one
+account's ``code serve-web`` on its port, reached with the connection token
+the hub generated, which the CLI checks itself, so the module names no
+forwarder rule; while the recipe leaves the web service out, no instance
+runs. On Linux the server reads its address, port and token file from an
+environment file beside the token; on macOS and Windows the command line
+carries them.
 
-Not pure: writes, on Linux, the inotify limits.
+Not pure: writes, on Linux, the inotify limits and the desktop program's
+sandbox helper's mode.
 """
 
 # PEP 604 unions below are annotations only; this keeps them lazy so the
@@ -17,20 +20,28 @@ Not pure: writes, on Linux, the inotify limits.
 from __future__ import annotations
 
 import contextlib
+import glob
+import json
 import ntpath
 import os
 import subprocess
+
+from neutrino_agent.constants import AGENT_RECIPE_COMPONENTS_KEY
 
 from neutrino_agent.modules.shared.account_service import (
     AccountEntry,
     AccountService,
     write_if_changed,
 )
+from neutrino_agent.modules.shared.desktop_entry import allow_sandbox_helper
 from neutrino_agent.modules.shared.instances import InstanceHooks
 from neutrino_agent.modules.vscode.config import VscodeConfig, VscodeInstance
 from neutrino_agent.modules.vscode.constants import (
     VSCODE_BASE_PORT,
+    VSCODE_CLI_DIR_NAME,
     VSCODE_CLI_NAMES,
+    VSCODE_DESKTOP_DIR_NAME,
+    VSCODE_DESKTOP_PACKAGE_PARTS,
     VSCODE_RUNNER,
     VSCODE_LINUX_SYSCTL_FLOORS,
     VSCODE_LINUX_SYSCTL_PATH,
@@ -43,6 +54,7 @@ from neutrino_agent.modules.vscode.constants import (
     VSCODE_VERSION_ARGUMENT,
     VSCODE_VERSION_PREFIX,
     VSCODE_VERSION_TIMEOUT_S,
+    VSCODE_WEB_COMPONENT,
 )
 
 TOKEN_SUFFIX = ".token"
@@ -62,6 +74,7 @@ class VscodeHooks(InstanceHooks):
     record_fields = ("account", "port", "host")
     is_forwarded = False
     base_port = VSCODE_BASE_PORT
+    instance_component = VSCODE_WEB_COMPONENT
 
     def __init__(
         self,
@@ -83,15 +96,26 @@ class VscodeHooks(InstanceHooks):
         self._proc_dir = proc_dir
         # The CLI's size and time, and the version it printed.
         self._version: tuple = ((), "")
+        # The components the recipe installs; None names every one.
+        self._components: "list | None" = None
 
     @property
     def cli_path(self) -> str:
         """Where the CLI is."""
-        return self._join(self.machine.module_dir, VSCODE_CLI_NAMES[self._os_name])
+        return self._join(
+            self.machine.module_dir,
+            VSCODE_CLI_DIR_NAME,
+            VSCODE_CLI_NAMES[self._os_name],
+        )
+
+    @property
+    def desktop_dir(self) -> str:
+        """Where the desktop program is."""
+        return self._join(self.machine.module_dir, VSCODE_DESKTOP_DIR_NAME)
 
     @property
     def token_dir(self) -> str:
-        """Where each account's token file is, beside the CLI."""
+        """Where each account's token file is, in the module's directory."""
         return self._join(self.machine.module_dir, VSCODE_TOKEN_DIR_NAME)
 
     def parse(self, config: dict) -> VscodeConfig:
@@ -108,24 +132,67 @@ class VscodeHooks(InstanceHooks):
         """
         parsed = VscodeConfig.from_dict(config)
         parsed.validate(os_name=self._os_name)
+        if not self._is_web_chosen():
+            parsed.instances = []
         return parsed
+
+    def take_recipe(self, recipe: dict) -> None:
+        """Keep the components the recipe installs.
+
+        Args:
+            recipe: ``{runner, method, params, components?}``.
+        """
+        held = recipe.get(AGENT_RECIPE_COMPONENTS_KEY)
+        self._components = list(held) if isinstance(held, list) else None
+
+    def after_install(self) -> None:
+        """Make the desktop program's sandbox helper setuid root on Linux.
+
+        Raises:
+            OSError: When the helper's mode cannot be changed.
+        """
+        if self._os_name == "linux":
+            allow_sandbox_helper(self.desktop_dir)
 
     def verify(self) -> bool:
         """Whether the CLI's file exists."""
         return os.path.isfile(self.cli_path)
 
     def prepare_module(self) -> list:
-        """Raise a Linux machine's inotify limits to the module's floors.
+        """Delete a CLI an earlier layout left in the module's directory, and raise a Linux machine's inotify limits to the module's floors.
 
         Returns:
-            One note when a drop-in was written.
+            One note per change made, and one for an earlier CLI that stays.
 
         Raises:
             OSError: When the drop-in cannot be written.
         """
+        notes = self._remove_earlier_cli()
         if self._os_name != "linux":
+            return notes
+        if self._raise_watch_limits():
+            notes.append("raised the inotify limits")
+        return notes
+
+    def _remove_earlier_cli(self) -> list:
+        """Delete the CLI an earlier layout left in the module's directory.
+
+        On Windows an instance started before the upgrade holds the file
+        until its account's step starts it from ``cli``; the file then stays
+        for the next apply.
+
+        Returns:
+            One note, or none with no such file.
+        """
+        earlier = self._join(self.machine.module_dir, VSCODE_CLI_NAMES[self._os_name])
+        if not os.path.isfile(earlier):
             return []
-        return ["raised the inotify limits"] if self._raise_watch_limits() else []
+        try:
+            os.chmod(earlier, 0o700)
+            os.unlink(earlier)
+        except PermissionError:
+            return ["kept the earlier CLI while it runs"]
+        return ["removed the earlier CLI"]
 
     def record(
         self, parsed: VscodeConfig, instance: VscodeInstance, held: dict
@@ -216,16 +283,17 @@ class VscodeHooks(InstanceHooks):
         return {"url": f"http://{host}:{record.get('port')}/"}
 
     def module_details(self, records: "list | tuple" = ()) -> dict:
-        """The CLI installed.
+        """The version installed.
 
         Args:
             records: Every instance's record, unread here.
 
         Returns:
-            ``{"version"}``, the version ``code --version`` prints, empty
-            while the CLI does not answer.
+            ``{"version"}``, the version ``code --version`` prints, else the
+            one the desktop program's ``package.json`` names, empty while
+            neither names one.
         """
-        return {"version": self._installed_version()}
+        return {"version": self._installed_version() or self._desktop_version()}
 
     def forget_module(self) -> None:
         """Delete the inotify drop-in."""
@@ -238,6 +306,21 @@ class VscodeHooks(InstanceHooks):
 
     def _join(self, *parts: str) -> str:
         return (ntpath.join if self._os_name == "windows" else os.path.join)(*parts)
+
+    def _is_web_chosen(self) -> bool:
+        return self._components is None or VSCODE_WEB_COMPONENT in self._components
+
+    def _desktop_version(self) -> str:
+        pattern = self._join(
+            self.desktop_dir, *VSCODE_DESKTOP_PACKAGE_PARTS[self._os_name]
+        )
+        for path in sorted(glob.glob(pattern)):
+            try:
+                with open(path, encoding="utf-8") as handle:
+                    return str(json.load(handle).get("version", "") or "")
+            except (OSError, ValueError, AttributeError):
+                continue
+        return ""
 
     def _installed_version(self) -> str:
         """The version the CLI prints, read once per CLI file.

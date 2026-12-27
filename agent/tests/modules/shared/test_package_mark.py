@@ -7,12 +7,12 @@ one mark, and a forget of a missing mark ending quietly.
 
 import os
 
-from neutrino_agent.modules.podman.package_mark import PodmanPackageMark
+from neutrino_agent.modules.shared.package_mark import ModulePackageMark
 
 
 def test_the_mark_is_one_root_only_file_in_the_module_s_directory(tmp_path):
     module_dir = tmp_path / "state" / "podman"
-    mark = PodmanPackageMark(module_dir=str(module_dir))
+    mark = ModulePackageMark(module_dir=str(module_dir))
 
     assert mark.is_kept() is False
     mark.keep()
@@ -26,7 +26,7 @@ def test_the_mark_is_one_root_only_file_in_the_module_s_directory(tmp_path):
 
 
 def test_a_forgotten_mark_is_gone_and_a_missing_one_forgets_quietly(tmp_path):
-    mark = PodmanPackageMark(module_dir=str(tmp_path / "podman"))
+    mark = ModulePackageMark(module_dir=str(tmp_path / "podman"))
 
     mark.forget()
     mark.keep()

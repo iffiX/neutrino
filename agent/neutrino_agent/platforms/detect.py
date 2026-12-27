@@ -14,6 +14,7 @@ import os
 import platform
 import sys
 
+from neutrino_agent.modules.shared.desktop_entry import has_desktop
 from neutrino_agent.platforms.base import AgentPlatform
 from neutrino_agent.platforms.darwin import DarwinPlatform
 from neutrino_agent.platforms.linux import LinuxPlatform
@@ -47,12 +48,13 @@ def platform_tuple() -> dict:
     """Describe this machine.
 
     Returns:
-        ``{"os", "family", "arch", "version"}``: the operating system
-        (``linux`` / ``windows`` / ``darwin``, else what Python names it),
-        the distribution family (``debian`` / ``rhel`` / ``arch`` / empty), the
-        normalized architecture, and the system's version: the glibc
+        ``{"os", "family", "arch", "version", "has_desktop"}``: the operating
+        system (``linux`` / ``windows`` / ``darwin``, else what Python names
+        it), the distribution family (``debian`` / ``rhel`` / ``arch`` /
+        empty), the normalized architecture, the system's version: the glibc
         version on Linux, the build number on Windows, the product version
-        on macOS, empty where it cannot be read.
+        on macOS, empty where it cannot be read; and whether the machine has
+        a desktop a program with a window opens on.
     """
     reported = "linux" if sys.platform.startswith("linux") else sys.platform
     os_name = OS_NAMES.get(reported, reported)
@@ -62,6 +64,7 @@ def platform_tuple() -> dict:
         "family": _distro_family() if os_name == "linux" else "",
         "arch": MACHINE_TO_ARCH.get(machine.lower(), machine),
         "version": _system_version(os_name),
+        "has_desktop": has_desktop(os_name),
     }
 
 

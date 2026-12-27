@@ -50,7 +50,7 @@ the proxy out:
 | agent | nothing |
 
 `cn` keeps NetBird in the hub, and keeps EasyTier, the SSH relay, SakuraFrp
-and OpenFrp with the frpc they run, VS Code, code-server, CloudCLI, Codeg,
+and OpenFrp with the frpc they run, VS Code, VSCodium, code-server, CloudCLI, Codeg,
 Gitea, Samba, Podman and the AI gateway. Each edition of the hub has its own
 upgrade line, and the agent follows its hub in either.
 

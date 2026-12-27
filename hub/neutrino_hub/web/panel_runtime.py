@@ -7,6 +7,7 @@ by itself.
 """
 
 import asyncio
+import functools
 import logging
 import subprocess
 import threading
@@ -163,6 +164,7 @@ from neutrino_hub.web.link_sampler import PanelLinkSampler
 from neutrino_hub.web.enrollment_sweep import PanelEnrollmentSweeper
 from neutrino_hub.web.model_catalog_sampler import PanelModelCatalogSampler
 from neutrino_hub.web.model_price_sampler import PanelModelPriceSampler
+from neutrino_hub.web.module_making import ModuleMaking
 from neutrino_hub.web.release_sampler import PanelReleaseSampler
 from neutrino_hub.web.web_share_access import (
     PanelWebShareSweeper,
@@ -343,6 +345,9 @@ class PanelRuntime:
             named_versions=self.named_versions,
             releases=self.module_releases,
         )
+        # The made files of a chosen version, made ahead of the machine's
+        # install.
+        self.module_making = ModuleMaking(runtime=self)
         self.is_config_dirty = False
         # Latest agent metrics, keyed by device id. Runtime only: these are
         # stale the moment the panel restarts, so they are never written to
@@ -1095,6 +1100,9 @@ class PanelRuntime:
             machine_slug=self.machine_slug(key),
             releases=self.module_releases,
             newest_runs=self.newest_runs(key),
+            on_unmade=functools.partial(
+                self.module_making.ask, key, self.device_platform.get(key, {})
+            ),
         )
         return state_hash, desired
 

@@ -125,7 +125,8 @@ export function InstancesPanel({
   }
 
   const isUnsupported = saved.state === STATE_UNSUPPORTED;
-  const isLocked = blockedHint !== null || isUnsupported;
+  const isWithoutNetworkApp = !saved.is_network_app_chosen;
+  const isLocked = blockedHint !== null || isUnsupported || isWithoutNetworkApp;
   const isPending = isDirty || FAILED_STATES.includes(saved.state);
   const isReady =
     descriptor.isWithoutProgram === true && saved.state === STATE_RUNNING;
@@ -176,7 +177,9 @@ export function InstancesPanel({
         <p className="field_hint">{t(descriptor.titleHint)}</p>
       )}
       {saved.accounts.length > 0 && (
-        <div className="instances_rows">
+        <div
+          className={`instances_rows ${isWithoutNetworkApp ? "instances_rows--off" : ""}`}
+        >
           {defaultFirst(saved).map((row) =>
             descriptor.isProgram === true ? (
               <ProgramAccountRow

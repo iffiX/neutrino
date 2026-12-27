@@ -4,9 +4,11 @@ What these pin: the recipe's ``verify`` is run and its exit read; a received
 file is checked against the artifact's ``sha256:`` digest; each artifact
 kind lands the one way every module shares: an archive unpacked under its
 directory and sealed, or beside what the module's directory holds when it
-names none, an msi or a pkg kept under its directory and handed to the
-system's installer, a zstd file kept as it came, a program kept where its
-runner says and made executable; an unknown kind is ``install_failed``; a
+names none, an msi, a pkg or an Inno Setup installer kept under its
+directory and handed to the system's installer or run with the module's own
+arguments, a zstd file kept as it came, a program or an AppImage kept where
+its runner says and made executable; a ``none:`` digest takes the bytes the
+stream brought; an unknown kind is ``install_failed``; a
 ``hub`` entry's system packages are installed by name before any artifact;
 and another version is staged beside each file it replaces as ``.new``,
 swapped in with each replaced file kept as ``.old``, the ``.old`` files
@@ -45,6 +47,12 @@ from neutrino_agent.modules.shared.package import (
     program_stamp,
     verify_detail,
     verify_passes,
+    all_artifacts,
+    component_verify,
+    components_of,
+    desktops_of,
+    verify_commands,
+    whole_recipe,
 )
 from neutrino_agent.platforms.base import AgentPlatform
 
@@ -192,6 +200,12 @@ def test_a_received_file_is_checked_against_the_artifacts_digest():
     )
 
 
+def test_a_file_whose_publisher_names_no_digest_takes_the_bytes_the_stream_brought():
+    artifact = {"name": "app", "kind": "inno", "digest": "none:" + "c" * 64}
+
+    assert check_received(artifact, {"path": "/p", "sha256": "the stream's"}) is None
+
+
 def test_an_npm_tarball_is_checked_against_npm_s_integrity(tmp_path):
     tarball_path = tmp_path / "claude-code-linux-x64-2.1.311.tgz"
     tarball_path.write_bytes(b"the publisher's bytes")
@@ -322,6 +336,47 @@ def test_an_installer_package_is_kept_then_handed_to_the_system(
     assert handed[0][1] == (["log_path"] if kind == "msi" else [])
 
 
+def test_an_inno_installer_is_kept_then_run_with_the_module_s_own_arguments(
+    tmp_path, monkeypatch
+):
+    handed: list = []
+    monkeypatch.setattr(
+        base_module.installers,
+        "install_inno",
+        lambda path, **kwargs: handed.append((path, kwargs)),
+    )
+
+    class InnoRunner(DemoRunner):
+        def installer_arguments(self, recipe, artifact):
+            return ("/MERGETASKS=!runcode",)
+
+    runner = InnoRunner(platform=StatePlatform(tmp_path / "state"))
+    received = tmp_path / "received"
+    received.write_bytes(b"MZP")
+
+    runner.install_artifact(
+        RECIPE,
+        {"name": "app", "kind": "inno", "directory": "app", "digest": "none:aa"},
+        str(received),
+    )
+
+    kept = tmp_path / "state" / "demo" / "app" / "app.exe"
+    assert kept.read_bytes() == b"MZP"
+    assert handed == [
+        (
+            str(kept),
+            {
+                "log_path": str(tmp_path / "state" / "demo" / "app" / "app.log"),
+                "arguments": ("/MERGETASKS=!runcode",),
+            },
+        )
+    ]
+    assert (
+        DemoRunner(platform=StatePlatform(tmp_path)).installer_arguments(RECIPE, {})
+        == ()
+    )
+
+
 def test_a_zstd_file_is_kept_as_it_came_and_installed_by_nothing(tmp_path):
     kept = keep_artifact(
         {"name": "image", "kind": "raw_zst", "directory": "image"},
@@ -350,6 +405,22 @@ def test_a_program_is_kept_where_its_runner_says_and_made_executable(tmp_path):
 
     program = tmp_path / "state" / "demo" / "bin" / "demo"
     assert program.read_bytes() == b"\x7fELF"
+    assert stat.S_IMODE(program.stat().st_mode) == 0o755
+
+
+def test_an_appimage_is_kept_as_it_came_where_its_runner_says_and_made_executable(
+    tmp_path,
+):
+    runner = DemoRunner(platform=StatePlatform(tmp_path / "state"))
+
+    runner.install_artifact(
+        RECIPE,
+        {"name": "demo", "kind": "appimage", "digest": "sha512-aa"},
+        _received(tmp_path, b"\x7fELF\x02\x01\x01\x00AI\x02"),
+    )
+
+    program = tmp_path / "state" / "demo" / "bin" / "demo"
+    assert program.read_bytes() == b"\x7fELF\x02\x01\x01\x00AI\x02"
     assert stat.S_IMODE(program.stat().st_mode) == 0o755
 
 
@@ -465,6 +536,25 @@ def test_a_program_is_staged_executable_and_put_back_on_a_failed_switch(tmp_path
     assert sorted(os.listdir(tmp_path)) == ["gitea", "received"]
 
 
+def test_an_appimage_is_staged_executable_beside_the_one_it_replaces(tmp_path):
+    target = tmp_path / "zcode.AppImage"
+    target.write_text("4.2.0")
+    received = tmp_path / "received"
+    received.write_text("4.2.1")
+
+    pairs = stage_artifact(
+        {"name": "app", "kind": "appimage"},
+        str(received),
+        module_dir=str(tmp_path / "module"),
+        join=os.path.join,
+        binary_target=str(target),
+    )
+
+    assert pairs == [(str(target), str(target) + ".new")]
+    assert (tmp_path / "zcode.AppImage.new").read_text() == "4.2.1"
+    assert stat.S_IMODE(os.stat(str(target) + ".new").st_mode) == 0o755
+
+
 def test_an_artifact_that_cannot_be_staged_is_install_failed(tmp_path):
     with pytest.raises(ModuleApplyError) as refused:
         stage_artifact(
@@ -492,3 +582,56 @@ def test_a_failed_verify_is_named_by_its_own_output():
     assert verify_detail("echo broken >&2; exit 3") == "exit 3: broken"
     assert verify_detail("exit 4") == "exit 4"
     assert verify_detail("") == "no verify command"
+
+
+# --- a recipe of several components ---
+
+
+COMPONENT_RECIPE = {
+    "runner": "vscode",
+    "method": "hub",
+    "params": {
+        "version": "1.0",
+        "artifacts": [
+            {"name": "cli", "kind": "tar_gz", "component": "web"},
+            {"name": "app", "kind": "tar_gz", "component": "desktop"},
+        ],
+        "verify": {"web": "cli --version", "desktop": "app --version"},
+    },
+    "components": ["desktop"],
+    "desktops": {"desktop": {"name": "VS Code", "program": "app/code"}},
+}
+
+
+def test_a_recipe_of_several_components_installs_the_chosen_ones_alone():
+    assert [artifact["name"] for artifact in artifacts_of(COMPONENT_RECIPE)] == ["app"]
+    assert [artifact["name"] for artifact in all_artifacts(COMPONENT_RECIPE)] == [
+        "cli",
+        "app",
+    ]
+    assert components_of(COMPONENT_RECIPE) == ["desktop"]
+    assert components_of({"params": {}}) is None
+
+
+def test_a_recipe_s_verify_is_one_command_or_one_per_chosen_component():
+    assert verify_commands(COMPONENT_RECIPE) == ["app --version"]
+    assert verify_commands(whole_recipe(COMPONENT_RECIPE)) == [
+        "cli --version",
+        "app --version",
+    ]
+    assert verify_commands({"params": {"verify": "code --version"}}) == [
+        "code --version"
+    ]
+    assert verify_commands({"params": {}}) == [""]
+    assert verify_commands(dict(COMPONENT_RECIPE, components=[])) == [""]
+    assert component_verify(COMPONENT_RECIPE, "web") == "cli --version"
+    assert component_verify(COMPONENT_RECIPE, "tray") == ""
+
+
+def test_a_whole_recipe_names_every_component_and_keeps_its_shortcuts():
+    whole = whole_recipe(COMPONENT_RECIPE)
+
+    assert "components" not in whole
+    assert "components" in COMPONENT_RECIPE
+    assert desktops_of(whole) == {"desktop": {"name": "VS Code", "program": "app/code"}}
+    assert desktops_of({"params": {}}) == {}

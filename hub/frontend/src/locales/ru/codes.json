@@ -140,6 +140,7 @@
   "code.module_consent_needed": "Чтобы установить здесь {name}, сначала примите условия лицензии.",
   "code.module_digest_mismatch": "Полученный модуль не совпадает с закреплённой контрольной суммой.",
   "code.module_fetch_too_large": "Загрузка превышает предел {limit_mb} МБ для установочного файла модуля.",
+  "code.module_make_failed": "Хаб не смог сделать файл модуля из {file}: {detail}",
   "code.module_missing": "Этого модуля нет на машине.",
   "code.module_not_installed": "{name} не установлен, поэтому действие «{action}» невозможно.",
   "code.module_not_optional": "{name} не устанавливается и не удаляется через панель.",
@@ -447,5 +448,11 @@
   "code.ollama_pull_unknown": "Нет ожидающей или выполняющейся загрузки {name}.",
   "code.ollama_pull_failed": "Ollama не смогла скачать {name}: {detail}",
   "code.entry_unknown": "Страница этого приложения больше не публикуется.",
-  "code.forward_port_unavailable": "Все порты от {minimum} до {maximum} заняты; повторите попытку позже."
+  "code.forward_port_unavailable": "Все порты от {minimum} до {maximum} заняты; повторите попытку позже.",
+  "code.module_obsolete": "Модуль {module} больше не поддерживается: его нельзя установить или изменить.",
+  "code.components_empty": "Выберите хотя бы один компонент.",
+  "code.component_unknown": "На этой машине нет компонента {component}.",
+  "code.component_unsupported": "На эту машину нельзя установить компонент {component}.",
+  "code.network_app_not_chosen": "Веб-сервис {module} не выбран, поэтому его нельзя включить для учётных записей.",
+  "code.openidea_port_taken": "Порт {port} на машине занят, и OpenIDEA учётной записи {account} негде слушать."
 }

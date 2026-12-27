@@ -89,6 +89,7 @@ CLI_CODE_WORDS = {
     "package_digest_mismatch": "what arrived did not match the hub's checksum",
     "download_failed": "no source served {file}: {sources}",
     "module_fetch_too_large": "the download is larger than the hub's {limit_mb} MB",
+    "module_make_failed": "the hub could not make the module file from {file}: {detail}",
     "verify_failed": "this machine could not tell whether the software is there",
     "runner_unknown": "this agent has no {runner} runner; update the agent",
     "method_unknown": "this agent does not install by {method}; update the agent",

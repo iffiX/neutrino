@@ -76,6 +76,7 @@ from neutrino_agent.constants import (
     AGENT_WANT_STOPPED,
 )
 from neutrino_agent.core.tasks import (
+    PLAN_COMPONENTS,
     PLAN_CONFIGURE,
     PLAN_INSTALL,
     PLAN_SWITCH,
@@ -111,6 +112,7 @@ APPLY_ORDER = (
     "ayakaleaf",
     "astrbot",
     "vscode",
+    "vs_codium",
     "code_server",
     "cloudcli",
     "codeg",
@@ -127,6 +129,9 @@ APPLY_ORDER = (
     "gemini_cli",
     "pi",
     "agy",
+    "grok_build_desktop",
+    "zcode",
+    "openidea",
     "siyuan",
     "remote_desktop",
 )
@@ -606,10 +611,11 @@ class DesiredStateApplier:
     def plan_task(self, task, entry: dict, *, has_installed: bool) -> tuple:
         """Plan a task's steps from its entry and what the machine shows.
 
-        ``absent`` plans the uninstall when the software is there, the last
-        install failed, or this task or one the agent's stop cut already ran
-        an install step; a present
-        ``want`` plans the install when the software is missing, the last
+        ``absent`` plans the uninstall when the software is there, one
+        component of it for a module of several, the last install failed, or
+        this task or one the agent's stop cut already ran an install step; a
+        present ``want`` plans the removal of each component installed and
+        no longer chosen, then the install when the software is missing, the last
         install failed, or, under ``installed`` or ``running``, the runner
         lacks a part its install adds, as Containers' machine image on
         Windows and macOS and its ``runc`` on Linux, the version switch
@@ -630,8 +636,9 @@ class DesiredStateApplier:
             has_installed: Whether this task already ran an install step.
 
         Returns:
-            ``(kind, steps)``: ``install``, ``switch``, ``uninstall`` or
-            ``configure``, and the :class:`ModuleStep` list.
+            ``(kind, steps)``: ``install``, ``switch``, ``uninstall``,
+            ``components`` or ``configure``, and the :class:`ModuleStep`
+            list.
         """
         name = task.name
         if name == AI_TOOLS_SECTION:
@@ -644,7 +651,7 @@ class DesiredStateApplier:
                 has_installed
                 or self._engine.has_install_mark(name)
                 or self._engine.is_install_failed(name)
-                or self._engine.is_installed(name, entry)
+                or self._engine.is_installed(name, entry, is_any=True)
             ):
                 return PLAN_UNINSTALL, self._engine.uninstall_steps(name, entry)
             self._engine.clear_configured(name)
@@ -663,7 +670,9 @@ class DesiredStateApplier:
                 return PLAN_CONFIGURE, []
             return PLAN_CONFIGURE, self._engine.configure_steps(name, entry, want)
         kind = PLAN_CONFIGURE
-        steps = []
+        steps = self._engine.component_removal_steps(name, entry)
+        if steps:
+            kind = PLAN_COMPONENTS
         if (
             self._engine.is_install_failed(name)
             or not self._engine.is_installed(name, entry)

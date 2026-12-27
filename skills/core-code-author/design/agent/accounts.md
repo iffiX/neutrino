@@ -85,22 +85,25 @@ chip"), in the description table's order.
 | Ollama | System service | a service with a system account of its own | `hub` (Upstream) | `none`: its own account, SYSTEM on Windows |
 | ComfyUI | System service | a service with a system account of its own | `hub` (Upstream) | `one`: its own account, LOCAL SERVICE on Windows; the default account alone writes its shared folders and names comfy-mcp in its tools |
 | VS Code | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account |
-| code-server | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account |
+| VSCodium | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account |
 | CloudCLI | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account, with its own npm install |
 | Codeg | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account |
 | DeepSeek Harness | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account, with its own npm install and a gateway key while that account's `dsh` row is on |
 | CodeBuddy Code | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account, with its own npm install, and each enabled account's `PATH` reaches its own copy first |
 | Kimi Code | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account, and each enabled account's `PATH` reaches the module's `kimi` first |
-| Claude Code | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
-| Codex | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
-| OpenCode | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
-| Grok Build | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches its own copy first, which npm installs into the account |
-| MiniMax Code | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches its own copy first, which npm installs into the account |
-| Qoder CLI | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches its own copy first, which npm installs into the account |
-| Copilot CLI | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
-| Gemini CLI | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
-| pi | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
-| Antigravity CLI | Program | a command line program per account | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
+| OpenIDEA | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance of the web service per enabled account while `web` is installed, its `PATH` leading with the account's command line programs; the desktop program for the machine |
+| Claude Code | Program | a program you run | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
+| Codex | Program | a program you run | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
+| OpenCode | Program | a program you run | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
+| Grok Build | Program | a program you run | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches its own copy first, which npm installs into the account |
+| MiniMax Code | Program | a program you run | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches its own copy first, which npm installs into the account |
+| Qoder CLI | Program | a program you run | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches its own copy first, which npm installs into the account |
+| Copilot CLI | Program | a program you run | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
+| Gemini CLI | Program | a program you run | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
+| pi | Program | a program you run | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
+| Antigravity CLI | Program | a program you run | `hub` (Upstream) | `several`: each enabled account's `PATH` reaches the module's copy first |
+| Grok Build Desktop | Program | a program you run | `hub` (Upstream) | `none`: one copy for the whole machine and a shortcut every account sees |
+| ZCode | Program | a program you run | `hub` (Upstream) | `none`: one copy for the whole machine and a shortcut every account sees |
 | SiYuan | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account, with a gateway key while that account's `siyuan` row is on |
 | Containers | System service | software the module configures | `system` on Linux (System), `hub` on Windows and macOS (Upstream) | `one`: on Windows and macOS the default account's Podman machine; on Linux root, tied to no account |
 | Hermes WebUI | System service | container images | `container` (Container) | `one`: its gateway follows its row on the default account |

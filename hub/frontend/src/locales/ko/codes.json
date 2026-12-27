@@ -140,6 +140,7 @@
   "code.module_consent_needed": "여기에 {name}을(를) 설치하려면 먼저 라이선스 약관에 동의해야 합니다.",
   "code.module_digest_mismatch": "모듈이 고정된 체크섬과 일치하지 않습니다.",
   "code.module_fetch_too_large": "이 다운로드가 모듈 설치 파일의 상한인 {limit_mb} MB를 넘었습니다.",
+  "code.module_make_failed": "허브가 {file}에서 모듈 파일을 만들지 못했습니다: {detail}",
   "code.module_missing": "이 머신에 해당 모듈이 없습니다.",
   "code.module_not_installed": "{name}이(가) 설치되어 있지 않아 {action} 작업을 할 수 없습니다.",
   "code.module_not_optional": "{name}은(는) 패널에서 설치하거나 제거할 수 있는 모듈이 아닙니다.",
@@ -447,5 +448,11 @@
   "code.ollama_pull_unknown": "대기 중이거나 진행 중인 {name} 가져오기가 없습니다.",
   "code.ollama_pull_failed": "Ollama가 {name}을(를) 가져오지 못했습니다: {detail}",
   "code.entry_unknown": "이 앱의 페이지는 더 이상 게시되지 않습니다.",
-  "code.forward_port_unavailable": "{minimum}~{maximum}의 모든 포트가 사용 중입니다. 나중에 다시 시도하세요."
+  "code.forward_port_unavailable": "{minimum}~{maximum}의 모든 포트가 사용 중입니다. 나중에 다시 시도하세요.",
+  "code.module_obsolete": "{module}은(는) 더 이상 지원되지 않아 설치하거나 변경할 수 없습니다.",
+  "code.components_empty": "구성 요소를 하나 이상 선택하세요.",
+  "code.component_unknown": "이 머신에는 구성 요소 {component}이(가) 없습니다.",
+  "code.component_unsupported": "이 머신에는 구성 요소 {component}을(를) 설치할 수 없습니다.",
+  "code.network_app_not_chosen": "{module}의 웹 서비스를 선택하지 않아 계정에서 켤 수 없습니다.",
+  "code.openidea_port_taken": "머신의 포트 {port}이(가) 사용 중이라 {account} 계정의 OpenIDEA가 수신 대기할 수 없습니다."
 }

@@ -1071,6 +1071,7 @@ SUPPORTED_OFF_LINUX = {
     "ssh_server": (True, True),
     "terminal": (True, True),
     "cloudcli": (True, True),
+    "vs_codium": (True, True),
     "code_server": (False, True),
     "codeg": (True, True),
     "dsh": (True, True),
@@ -1086,6 +1087,10 @@ SUPPORTED_OFF_LINUX = {
     "gemini_cli": (True, True),
     "pi": (True, True),
     "agy": (True, True),
+    # A machine that reports no desktop takes no desktop program.
+    "grok_build_desktop": (False, False),
+    "zcode": (False, False),
+    "openidea": (True, True),
     "siyuan": (True, True),
     "gitea": (True, True),
     "ollama": (True, True),
@@ -1099,6 +1104,7 @@ SUPPORTED_OFF_LINUX = {
 }
 WINDOWS = {"os": "windows", "family": "", "arch": "amd64", "version": "26100"}
 DARWIN = {"os": "darwin", "family": "", "arch": "arm64", "version": "15.3.1"}
+LINUX_DESKTOP = {"os": "linux", "family": "debian", "arch": "amd64", "version": "2.36"}
 
 
 def test_each_shipped_module_is_supported_off_linux_as_its_manifest_says(
@@ -1115,6 +1121,101 @@ def test_each_shipped_module_is_supported_off_linux_as_its_manifest_says(
             seen.setdefault(row["name"], []).append(row["is_supported"])
 
     assert {name: tuple(flags) for name, flags in seen.items()} == (SUPPORTED_OFF_LINUX)
+
+
+@pytest.mark.parametrize("platform", [WINDOWS, DARWIN, LINUX_DESKTOP])
+def test_a_desktop_program_is_supported_where_the_machine_has_a_desktop(
+    api, monkeypatch, platform
+):
+    """Grok Build's desktop app and ZCode on every system that reports one;
+    Grok Build's files alone name no digest."""
+    client, runtime = api
+    monkeypatch.setattr(device_modules, "load_module_manifests", shipped_manifests)
+    runtime.device_platform[DEVICE] = {**platform, "has_desktop": True}
+
+    rows = client.get(MODULE_PATH, params={"device_id": DEVICE}).json()["modules"]
+    supported = {row["name"]: row["is_supported"] for row in rows}
+
+    assert (supported["grok_build_desktop"], supported["zcode"]) == (True, True)
+    checked = {row["name"]: row["is_digest_checked"] for row in rows}
+    assert (checked["grok_build_desktop"], checked["zcode"]) == (False, True)
+    assert all(checked[name] for name in checked if name != "grok_build_desktop")
+
+
+def test_a_persons_grok_build_desktop_reads_locked_as_a_persons_podman(
+    api, tmp_path, monkeypatch
+):
+    """A Grok Build installed for the whole Windows machine before the
+    module, its details saying ``has_package_mark`` false: one version, the
+    one the machine reports, locked, and a version press refused."""
+    client, runtime = api
+    monkeypatch.setattr(device_modules, "load_module_manifests", shipped_manifests)
+    runtime.device_platform[DEVICE] = {**WINDOWS, "has_desktop": True}
+    runtime.agent_sessions.online.add(DEVICE)
+    runtime.module_releases = ModuleReleaseStore(path=tmp_path / "releases.json")
+    runtime.module_releases.versions = lambda module, platform: [
+        {"version": "3.37.1", "is_tested": False, "is_untested": True},
+        {"version": "3.36.4", "is_tested": True, "is_untested": False},
+    ]
+    runtime.device_modules[DEVICE] = {
+        "grok_build_desktop": {
+            "state": "installed",
+            "details": {"version": "3.35.2", "has_package_mark": False},
+        }
+    }
+    runtime.desired_states.set_want(DEVICE, "grok_build_desktop", "installed")
+
+    view = client.get(
+        f"{MODULE_PATH}/version",
+        params={"device_id": DEVICE, "module": "grok_build_desktop"},
+    ).json()
+    answer = client.post(
+        f"{MODULE_PATH}/version/set",
+        json={"device_id": DEVICE, "module": "grok_build_desktop", "version": "3.36.4"},
+    )
+
+    assert view["is_locked"] is True
+    assert [row["version"] for row in view["versions"]] == ["3.35.2"]
+    assert answer.status_code == 409
+    assert answer.json()["detail"]["code"] == "version_locked"
+
+
+@pytest.mark.parametrize("module", ["vs_codium", "openidea"])
+def test_a_persons_msi_desktop_program_reads_locked_as_a_persons_podman(
+    api, tmp_path, monkeypatch, module
+):
+    """A VSCodium or an OpenIDEA the person installed from the same msi, its
+    details saying ``has_package_mark`` false: one version, the one the
+    machine reports, locked, and a version press refused."""
+    client, runtime = api
+    monkeypatch.setattr(device_modules, "load_module_manifests", shipped_manifests)
+    runtime.device_platform[DEVICE] = {**WINDOWS, "has_desktop": True}
+    runtime.agent_sessions.online.add(DEVICE)
+    runtime.module_releases = ModuleReleaseStore(path=tmp_path / "releases.json")
+    runtime.module_releases.versions = lambda module, platform: [
+        {"version": "9.2.0", "is_tested": False, "is_untested": True},
+        {"version": "9.1.0", "is_tested": True, "is_untested": False},
+    ]
+    runtime.device_modules[DEVICE] = {
+        module: {
+            "state": "installed",
+            "details": {"instances": [], "has_package_mark": False},
+            "version": "9.0.0",
+        }
+    }
+    runtime.desired_states.set_want(DEVICE, module, "installed")
+
+    view = client.get(
+        f"{MODULE_PATH}/version", params={"device_id": DEVICE, "module": module}
+    ).json()
+    answer = client.post(
+        f"{MODULE_PATH}/version/set",
+        json={"device_id": DEVICE, "module": module, "version": "9.1.0"},
+    )
+
+    assert view["is_locked"] is True
+    assert answer.status_code == 409
+    assert answer.json()["detail"]["code"] == "version_locked"
 
 
 @pytest.mark.parametrize(
@@ -2546,6 +2647,7 @@ def rows_by_name(client) -> dict:
                 "ollama": "upstream",
                 "comfyui": "upstream",
                 "vscode": "upstream",
+                "vs_codium": "upstream",
                 "code_server": "upstream",
                 "cloudcli": "upstream",
                 "codeg": "upstream",
@@ -2562,6 +2664,9 @@ def rows_by_name(client) -> dict:
                 "gemini_cli": "upstream",
                 "pi": "upstream",
                 "agy": "upstream",
+                "grok_build_desktop": "upstream",
+                "zcode": "upstream",
+                "openidea": "upstream",
                 "siyuan": "upstream",
                 "podman": "system",
                 "hermes_webui": "container",
@@ -2580,6 +2685,7 @@ def rows_by_name(client) -> dict:
                 "ollama": "upstream",
                 "comfyui": "upstream",
                 "vscode": "upstream",
+                "vs_codium": "upstream",
                 "code_server": "",
                 "cloudcli": "upstream",
                 "codeg": "upstream",
@@ -2596,6 +2702,9 @@ def rows_by_name(client) -> dict:
                 "gemini_cli": "upstream",
                 "pi": "upstream",
                 "agy": "upstream",
+                "grok_build_desktop": "upstream",
+                "zcode": "upstream",
+                "openidea": "upstream",
                 "siyuan": "upstream",
                 "podman": "upstream",
                 "hermes_webui": "container",
@@ -2670,7 +2779,7 @@ def test_install_and_start_enable_the_default_first_under_the_lock(
     client, runtime = shipped
     with_default(runtime, "lab", "ann")
     store = runtime.desired_states
-    store.set_enabled_accounts(DEVICE, "code_server", ["ann"])
+    store.set_enabled_accounts(DEVICE, "vs_codium", ["ann"])
     held_at: list = []
     enable_default = store.enable_default
 
@@ -2681,14 +2790,14 @@ def test_install_and_start_enable_the_default_first_under_the_lock(
     monkeypatch.setattr(store, "enable_default", recorded)
 
     answer = client.post(
-        f"{MODULE_PATH}/{press}", json={"device_id": DEVICE, "module": "code_server"}
+        f"{MODULE_PATH}/{press}", json={"device_id": DEVICE, "module": "vs_codium"}
     )
 
     assert answer.status_code == 200, answer.text
     assert held_at == [True]
-    assert store.enabled_accounts(DEVICE, "code_server") == ["lab", "ann"]
-    assert store.account_secret(DEVICE, "code_server", "lab", "secret_sealed")
-    assert store.want_of(DEVICE, "code_server") in ("installed", "running")
+    assert store.enabled_accounts(DEVICE, "vs_codium") == ["lab", "ann"]
+    assert store.account_secret(DEVICE, "vs_codium", "lab", "secret_sealed")
+    assert store.want_of(DEVICE, "vs_codium") in ("installed", "running")
 
 
 def test_a_module_that_serves_no_accounts_enables_none(shipped, monkeypatch):
@@ -2827,3 +2936,237 @@ def test_every_write_of_the_machine_page_but_the_account_routes_checks_the_defau
             "/api/hub/device/desktop/seat_password/reset",
         )
     ]
+
+
+# --- components, capabilities and a module no longer supported ---
+
+
+def components_manifest(*, is_obsolete: bool = False) -> dict:
+    """Fakedesk as a module of two components: a page and a desktop program."""
+    manifest = device_box_manifest()
+    manifest["components"] = {
+        "web": {
+            "title": {"en": "Web service", "zh-CN": "网页服务"},
+            "capabilities": ["network_app"],
+        },
+        "desktop": {
+            "title": {"en": "Desktop app", "zh-CN": "桌面版"},
+            "capabilities": ["desktop"],
+            "desktop": {"name": "FakeDesk", "programs": {"linux": "desktop/fakedesk"}},
+        },
+    }
+    params = manifest["platforms"]["linux-debian"]["install"]["params"]
+    params["verify"] = {"web": "fakedesk --version", "desktop": "fakedesk-ui -v"}
+    if is_obsolete:
+        manifest["is_obsolete"] = True
+    return manifest
+
+
+def with_components(runtime, monkeypatch, *, has_desktop=True, is_obsolete=False):
+    manifest = components_manifest(is_obsolete=is_obsolete)
+    monkeypatch.setattr(
+        device_modules, "load_module_manifests", lambda: {"fakedesk": manifest}
+    )
+    runtime.device_platform[DEVICE] = {
+        "os": "linux",
+        "family": "debian",
+        "arch": "amd64",
+        "has_desktop": has_desktop,
+    }
+    runtime.agent_sessions.online.add(DEVICE)
+
+
+def fakedesk_row(client) -> dict:
+    rows = client.get(MODULE_PATH, params={"device_id": DEVICE}).json()["modules"]
+    return {row["name"]: row for row in rows}["fakedesk"]
+
+
+def test_a_row_lists_its_components_every_one_chosen_while_none_is_stored(
+    api, monkeypatch
+):
+    client, runtime = api
+    with_components(runtime, monkeypatch)
+
+    row = fakedesk_row(client)
+
+    assert row["capabilities"] == ["network_app", "desktop"]
+    assert [
+        (item["id"], item["is_supported"], item["is_chosen"])
+        for item in row["components"]
+    ] == [("web", True, True), ("desktop", True, True)]
+    assert row["components"][1]["title"]["zh-CN"] == "桌面版"
+    assert row["is_obsolete"] is False
+
+
+def test_a_desktop_component_reads_unsupported_on_a_machine_with_no_desktop(
+    api, monkeypatch
+):
+    client, runtime = api
+    with_components(runtime, monkeypatch, has_desktop=False)
+
+    row = fakedesk_row(client)
+
+    assert [
+        (item["id"], item["is_supported"], item["is_chosen"])
+        for item in row["components"]
+    ] == [("web", True, True), ("desktop", False, False)]
+    assert row["is_supported"] is True
+
+
+def test_a_module_of_one_component_lists_none_and_reads_its_table_s_capabilities(
+    api, monkeypatch
+):
+    client, runtime = api
+    monkeypatch.setattr(device_modules, "load_module_manifests", shipped_manifests)
+
+    rows = client.get(MODULE_PATH, params={"device_id": DEVICE}).json()["modules"]
+    by_name = {row["name"]: row for row in rows}
+
+    assert by_name["codex"]["components"] == []
+    assert by_name["codex"]["capabilities"] == ["cli"]
+    assert by_name["kimi_code"]["capabilities"] == ["cli", "network_app"]
+    assert by_name["gitea"]["capabilities"] == ["network_app"]
+    assert by_name["samba"]["capabilities"] == []
+
+
+def test_a_component_press_writes_the_choice_in_the_manifest_s_order_and_pushes(
+    api, tmp_path, monkeypatch
+):
+    client, runtime = api
+    with_components(runtime, monkeypatch)
+    runtime.desired_states.set_want(DEVICE, "fakedesk", "running")
+
+    answer = client.post(
+        f"{MODULE_PATH}/component/set",
+        json={"device_id": DEVICE, "module": "fakedesk", "components": ["web"]},
+    )
+
+    assert answer.status_code == 200
+    assert modules_file(tmp_path)["fakedesk"]["components"] == ["web"]
+    assert modules_file(tmp_path)["fakedesk"]["want"] == "running"
+    assert len(runtime.agent_sessions.pushes) == 1
+    row = {row["name"]: row for row in answer.json()["modules"]}["fakedesk"]
+    assert [item["is_chosen"] for item in row["components"]] == [True, False]
+
+    client.post(
+        f"{MODULE_PATH}/component/set",
+        json={
+            "device_id": DEVICE,
+            "module": "fakedesk",
+            "components": ["desktop", "web"],
+        },
+    )
+    assert modules_file(tmp_path)["fakedesk"]["components"] == ["web", "desktop"]
+
+
+def test_a_later_press_keeps_the_chosen_components(api, tmp_path, monkeypatch):
+    client, runtime = api
+    with_components(runtime, monkeypatch)
+    runtime.desired_states.set_components(DEVICE, "fakedesk", ["desktop"])
+
+    runtime.desired_states.set_want(DEVICE, "fakedesk", "running")
+    runtime.desired_states.set_version(DEVICE, "fakedesk", "1.1")
+
+    assert modules_file(tmp_path)["fakedesk"]["components"] == ["desktop"]
+
+
+@pytest.mark.parametrize(
+    "components, has_desktop, code, params",
+    [
+        ([], True, "components_empty", {}),
+        (["tray"], True, "component_unknown", {"component": "tray"}),
+        (["desktop"], False, "component_unsupported", {"component": "desktop"}),
+    ],
+)
+def test_a_component_press_outside_the_machine_s_components_is_refused(
+    api, tmp_path, monkeypatch, components, has_desktop, code, params
+):
+    client, runtime = api
+    with_components(runtime, monkeypatch, has_desktop=has_desktop)
+
+    answer = client.post(
+        f"{MODULE_PATH}/component/set",
+        json={"device_id": DEVICE, "module": "fakedesk", "components": components},
+    )
+
+    assert answer.status_code == 400
+    assert answer.json()["detail"] == {"code": code, "params": params}
+    assert "fakedesk" not in modules_file(tmp_path)
+    assert runtime.agent_sessions.pushes == []
+
+
+def test_an_obsolete_module_reads_obsolete_and_takes_no_install(
+    api, tmp_path, monkeypatch
+):
+    client, runtime = api
+    with_components(runtime, monkeypatch, is_obsolete=True)
+
+    assert fakedesk_row(client)["is_obsolete"] is True
+    for path, body in (
+        ("install", {}),
+        ("start", {}),
+        ("version/set", {"version": ""}),
+        ("version/auto_update/set", {"is_auto_update": True}),
+        ("component/set", {"components": ["web"]}),
+    ):
+        answer = client.post(
+            f"{MODULE_PATH}/{path}",
+            json={"device_id": DEVICE, "module": "fakedesk", **body},
+        )
+        assert answer.status_code == 409, path
+        assert answer.json()["detail"] == {
+            "code": "module_obsolete",
+            "params": {"module": "fakedesk"},
+        }
+    assert modules_file(tmp_path) == {}
+
+
+def test_an_obsolete_module_installed_starts_stops_and_uninstalls(
+    api, tmp_path, monkeypatch
+):
+    client, runtime = api
+    with_components(runtime, monkeypatch, is_obsolete=True)
+    runtime.device_modules[DEVICE] = {"fakedesk": {"state": "stopped"}}
+
+    for path, want in (("start", "running"), ("stop", "stopped")):
+        answer = client.post(
+            f"{MODULE_PATH}/{path}", json={"device_id": DEVICE, "module": "fakedesk"}
+        )
+        assert answer.status_code == 200, path
+        assert modules_file(tmp_path)["fakedesk"]["want"] == want
+    answer = client.post(
+        f"{MODULE_PATH}/uninstall", json={"device_id": DEVICE, "module": "fakedesk"}
+    )
+    assert answer.status_code == 200
+    assert modules_file(tmp_path)["fakedesk"]["want"] == "absent"
+
+
+def test_an_obsolete_module_s_versions_read_locked(api, tmp_path, monkeypatch):
+    client, runtime = api
+    with_components(runtime, monkeypatch, is_obsolete=True)
+    runtime.module_releases = ModuleReleaseStore(path=tmp_path / "releases.json")
+
+    view = client.get(
+        f"{MODULE_PATH}/version", params={"device_id": DEVICE, "module": "fakedesk"}
+    ).json()
+
+    assert view["is_locked"] is True
+
+
+def test_the_catalog_carries_each_module_s_capabilities_and_obsolete_flag(
+    api, monkeypatch
+):
+    client, runtime = api
+    with_components(runtime, monkeypatch, is_obsolete=True)
+    monkeypatch.setattr(
+        device_modules,
+        "read_module_catalog",
+        lambda: {"categories": ["ai_editor"], "modules": [{"name": "fakedesk"}]},
+    )
+
+    rows = client.get(f"{MODULE_PATH}/catalog", params={"device_id": DEVICE}).json()[
+        "modules"
+    ]
+
+    assert rows[0]["capabilities"] == ["network_app", "desktop"]
+    assert rows[0]["is_obsolete"] is True

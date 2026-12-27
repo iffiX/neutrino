@@ -380,6 +380,11 @@ AGENT_STEP_ACCOUNT = "account"
 AGENT_STEP_NPM = "npm"
 # AstrBot's settings step, which its install and its start both plan.
 AGENT_STEP_SETTINGS = "settings"
+# The steps of a module of several components: the shortcut of each chosen
+# component with a desktop program, and the removal of a component no longer
+# chosen.
+AGENT_STEP_DESKTOP = "desktop"
+AGENT_STEP_REMOVE_COMPONENT = "remove_component"
 # The steps a plan holds once: an install's own, and none of the configure
 # steps after it.
 AGENT_PLANNED_ONCE_STEPS = (AGENT_STEP_WAIT_MODULE, AGENT_STEP_SETTINGS)
@@ -599,16 +604,24 @@ AGENT_CONTAINERS_MODULE = "podman"
 # The kinds of artifact a ``hub`` recipe names: the four kinds unpacked
 # under the module's directory, two archives, a macOS disk image whose one
 # folder is copied out and a Windows installer whose 7z archive is read, a
-# program kept as the publisher's bytes, the two installer packages, the two
-# zstd files kept as they came, an npm package the module's runner
-# installs, and a lock of Python packages its runner installs with uv.
+# program and an AppImage kept as the publisher's bytes, the three installer
+# packages, the two zstd files kept as they came, an npm package the
+# module's runner installs, and a lock of Python packages its runner
+# installs with uv.
 AGENT_ARTIFACT_KIND_TAR_GZ = "tar_gz"
 AGENT_ARTIFACT_KIND_ZIP = "zip"
 AGENT_ARTIFACT_KIND_DMG = "dmg"
 AGENT_ARTIFACT_KIND_NSIS = "nsis"
 AGENT_ARTIFACT_KIND_BINARY = "binary"
+AGENT_ARTIFACT_KIND_APPIMAGE = "appimage"
 AGENT_ARTIFACT_KIND_MSI = "msi"
 AGENT_ARTIFACT_KIND_PKG = "pkg"
+AGENT_ARTIFACT_KIND_INNO = "inno"
+# The kinds kept as one program where the module's runner puts it.
+AGENT_ARTIFACT_PROGRAM_KINDS = (
+    AGENT_ARTIFACT_KIND_BINARY,
+    AGENT_ARTIFACT_KIND_APPIMAGE,
+)
 AGENT_ARTIFACT_KIND_NPM = "npm"
 AGENT_ARTIFACT_KIND_TAR_ZST = "tar_zst"
 AGENT_ARTIFACT_KIND_UV_LOCK = "uv_lock"
@@ -623,6 +636,7 @@ AGENT_ARTIFACT_ARCHIVE_KINDS = (
 AGENT_ARTIFACT_KEPT_SUFFIXES = {
     AGENT_ARTIFACT_KIND_MSI: ".msi",
     AGENT_ARTIFACT_KIND_PKG: ".pkg",
+    AGENT_ARTIFACT_KIND_INNO: ".exe",
     AGENT_ARTIFACT_KIND_TAR_ZST: ".tar.zst",
     "raw_zst": ".raw.zst",
 }
@@ -634,6 +648,14 @@ AGENT_DIGEST_SHA512_PREFIX = "sha512-"
 # The digest of a tag's archive a repository's host makes on request: this
 # prefix and the SHA-1 git computes over the tree of the tag's commit, in hex.
 AGENT_DIGEST_GIT_TREE_PREFIX = "git-tree:"
+# The mark in a module's directory that the module installed the computer's
+# copy of its software on a computer with no copy. A copy with no mark is
+# the person's.
+AGENT_PACKAGE_MARK = "package_mark"
+# The digest of a file whose publisher names none: this prefix and the
+# SHA-256 of the file's address. It names the file and checks none of its
+# bytes; the stream's own SHA-256 still checks that the bytes arrived whole.
+AGENT_DIGEST_UNCHECKED_PREFIX = "none:"
 # The probe of a source: how long it waits for an answer, and how much of a
 # file and of a document it reads.
 AGENT_SOURCE_PROBE_TIMEOUT_S = 5.0
@@ -659,3 +681,32 @@ AGENT_SOURCE_MANIFEST_ACCEPT = ", ".join(
 AGENT_SOURCE_DOCKER_HUB = "docker.io"
 AGENT_SOURCE_DOCKER_REGISTRY = "registry-1.docker.io"
 AGENT_SOURCE_DOCKER_LIBRARY = "library"
+
+# A recipe's chosen components and their shortcuts, as the hub composes them.
+AGENT_RECIPE_COMPONENTS_KEY = "components"
+AGENT_RECIPE_DESKTOPS_KEY = "desktops"
+# Where a shortcut goes on each system: a Linux desktop file and its icon, a
+# Start menu shortcut for every account on Windows, and an entry in macOS's
+# Applications folder. A Linux file and icon are named after the module.
+AGENT_DESKTOP_LINUX_ENTRY_DIR = "/usr/share/applications"
+AGENT_DESKTOP_LINUX_ICON_DIR = "/usr/share/pixmaps"
+AGENT_DESKTOP_LINUX_PREFIX = "neutrino-"
+AGENT_DESKTOP_LINUX_CATEGORIES = "Development;"
+AGENT_DESKTOP_WINDOWS_START_MENU_PARTS = (
+    "Microsoft",
+    "Windows",
+    "Start Menu",
+    "Programs",
+)
+AGENT_DESKTOP_DARWIN_APPLICATIONS_DIR = "/Applications"
+# The folders whose session files say a Linux machine has a desktop, and the
+# program a Windows machine with a desktop runs it as.
+AGENT_DESKTOP_LINUX_SESSION_DIRS = (
+    "/usr/share/xsessions",
+    "/usr/share/wayland-sessions",
+)
+AGENT_DESKTOP_WINDOWS_SHELL = "explorer.exe"
+# An Electron program's sandbox helper, which runs setuid root on a Linux
+# that refuses its namespace sandbox, and the mode it is given.
+AGENT_DESKTOP_LINUX_SANDBOX_HELPER = "chrome-sandbox"
+AGENT_DESKTOP_LINUX_SANDBOX_MODE = 0o4555

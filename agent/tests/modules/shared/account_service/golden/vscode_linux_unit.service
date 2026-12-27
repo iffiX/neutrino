@@ -7,7 +7,7 @@ Wants=network-online.target
 Type=simple
 User=%i
 EnvironmentFile=/var/lib/neutrino/agent/vscode/tokens/%i.env
-ExecStart=/var/lib/neutrino/agent/vscode/code serve-web --accept-server-license-terms --host ${VSCODE_HOST} --port ${VSCODE_PORT} --connection-token-file ${VSCODE_TOKEN_FILE}
+ExecStart=/var/lib/neutrino/agent/vscode/cli/code serve-web --accept-server-license-terms --host ${VSCODE_HOST} --port ${VSCODE_PORT} --connection-token-file ${VSCODE_TOKEN_FILE}
 Restart=always
 RestartSec=10
 

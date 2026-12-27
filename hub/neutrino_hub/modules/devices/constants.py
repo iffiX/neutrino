@@ -63,12 +63,17 @@ DEVICE_ARTIFACT_FILE_KINDS = (
     "dmg",
     "nsis",
     "binary",
+    "appimage",
     "msi",
     "pkg",
+    "inno",
     "tar_zst",
     "raw_zst",
 )
-DEVICE_ARTIFACT_DIRECTORY_KINDS = ("msi", "pkg", "tar_zst", "raw_zst")
+DEVICE_ARTIFACT_DIRECTORY_KINDS = ("msi", "pkg", "inno", "tar_zst", "raw_zst")
+# The kinds kept as one program where the module's page puts it, with no
+# directory: a release binary and an AppImage.
+DEVICE_ARTIFACT_PROGRAM_KINDS = ("binary", "appimage")
 # The kind that names ``member``, the folder a macOS disk image holds the
 # program in.
 DEVICE_ARTIFACT_KIND_DMG = "dmg"
@@ -96,17 +101,24 @@ DEVICE_FEED_KEYS = {
     "vscode_update": ("platform",),
     "oci": ("repository", "tag"),
     "npm": ("package",),
+    "cursor_download": ("platform",),
+    "zcode_cdn": ("platform", "page"),
 }
 # The keys a feed may name beside them: ``min_release``, the lowest dotted
-# number the first feed lists, on every kind, and an npm feed's
-# ``is_prerelease_listed``, whether it lists versions before a release.
+# number the first feed lists, on every kind; an npm feed's
+# ``is_prerelease_listed``, whether it lists versions before a release; and a
+# ``vscode_update`` feed's ``artifact``, the name of the one artifact it
+# answers for, where its entry names several.
 DEVICE_FEED_MIN_RELEASE_KEY = "min_release"
 DEVICE_FEED_PRERELEASE_KEY = "is_prerelease_listed"
+DEVICE_FEED_ARTIFACT_KEY = "artifact"
 DEVICE_FEED_OPTIONAL_KEYS = {
     "github": (DEVICE_FEED_MIN_RELEASE_KEY,),
-    "vscode_update": (DEVICE_FEED_MIN_RELEASE_KEY,),
+    "vscode_update": (DEVICE_FEED_MIN_RELEASE_KEY, DEVICE_FEED_ARTIFACT_KEY),
     "oci": (DEVICE_FEED_MIN_RELEASE_KEY,),
     "npm": (DEVICE_FEED_MIN_RELEASE_KEY, DEVICE_FEED_PRERELEASE_KEY),
+    "cursor_download": (DEVICE_FEED_MIN_RELEASE_KEY,),
+    "zcode_cdn": (DEVICE_FEED_MIN_RELEASE_KEY,),
 }
 
 # The agent module cache: the files a module's installer fetches for managed
@@ -119,6 +131,23 @@ AGENT_MODULE_FETCH_LIMIT_BYTES = 2 * 1024 * 1024 * 1024
 # after this many seconds when the percent moves slower.
 AGENT_MODULE_PROGRESS_PERCENT_STEP = 5
 AGENT_MODULE_PROGRESS_INTERVAL_S = 2.0
+# A file the hub's cache makes from an upstream file of the same version
+# (design/agent/module_install.md, "A file the hub makes"): the recipes, the
+# folder each made tarball holds its files under, and the record of each made
+# file's digest by its upstream file's digest, in the cache's directory.
+DEVICE_RECIPE_OPENIDEA_FRONTEND = "openidea_frontend"
+DEVICE_RECIPE_OPENIDEA_SERVER = "openidea_server"
+DEVICE_RECIPES = (DEVICE_RECIPE_OPENIDEA_FRONTEND, DEVICE_RECIPE_OPENIDEA_SERVER)
+DEVICE_MADE_TOP_DIRECTORY = "dist"
+AGENT_MODULE_MADE_RECORD_NAME = "made.json"
+# The desktop program in OpenIDEA's deb that holds the front end, and the
+# most bytes one of its files decodes to.
+DEVICE_OPENIDEA_PROGRAM_MEMBER = "usr/bin/openidea"
+DEVICE_OPENIDEA_ASSET_LIMIT_BYTES = 256 * 1024 * 1024
+# The program OpenIDEA's server files hold, and what a Windows file's name
+# holds.
+DEVICE_OPENIDEA_SERVER_NAME = "openidea-server"
+DEVICE_OPENIDEA_SERVER_WINDOWS_MARK = "-windows-"
 
 # The hub's own agent packages, which are not third-party modules: the hub's
 # package lands the one of its own platform here, and every other platform is
@@ -140,6 +169,26 @@ DEVICE_TAKEN_OVER_KEY = "is_taken_over"
 # catalog category whose modules have it on where the key is absent.
 DEVICE_AUTO_UPDATE_KEY = "is_auto_update"
 DEVICE_AUTO_UPDATE_CATEGORY = "ai_agent"
+# The key of a machine's chosen components of a module in ``modules.json``
+# and in the module's recipe, and the key of the recipe's shortcuts.
+DEVICE_COMPONENTS_KEY = "components"
+DEVICE_DESKTOPS_KEY = "desktops"
+# What a component's id looks like.
+DEVICE_COMPONENT_PATTERN = r"[a-z][a-z0-9_]*"
+# The capabilities a module row names, in the order its chip lists them: a
+# command on each enabled account's ``PATH``, a published app entry, and a
+# program with a window and a shortcut.
+DEVICE_CAPABILITY_CLI = "cli"
+DEVICE_CAPABILITY_NETWORK_APP = "network_app"
+DEVICE_CAPABILITY_DESKTOP = "desktop"
+DEVICE_CAPABILITIES = (
+    DEVICE_CAPABILITY_CLI,
+    DEVICE_CAPABILITY_NETWORK_APP,
+    DEVICE_CAPABILITY_DESKTOP,
+)
+# The key of the platform tuple an agent reports whether the machine has a
+# desktop under.
+DEVICE_PLATFORM_DESKTOP_KEY = "has_desktop"
 
 # Per platform key, ``{name, url, sha256, size}``. Stamped by the build that
 # seeded the cache: a release names every platform it publishes, with the URL
@@ -155,8 +204,9 @@ AGENT_PACKAGE_FETCH_LIMIT_BYTES = 256 * 1024 * 1024
 
 # What each artifact kind starts with, so a page served in a file's place is
 # never kept: a Windows Installer package, a macOS installer package, a gzip
-# stream, a zip, a release binary (ELF, a 64-bit Mach-O or PE), a zstd frame
-# and an NSIS installer, a PE program.
+# stream, a zip, a release binary (ELF, a 64-bit Mach-O or PE), a zstd frame,
+# an NSIS and an Inno Setup installer, each a PE program, and an AppImage, an
+# ELF program.
 AGENT_MODULE_PACKAGE_MAGIC = {
     "msi": (b"\xd0\xcf\x11\xe0",),
     "pkg": (b"xar!",),
@@ -166,7 +216,13 @@ AGENT_MODULE_PACKAGE_MAGIC = {
     "tar_zst": (b"\x28\xb5\x2f\xfd",),
     "raw_zst": (b"\x28\xb5\x2f\xfd",),
     "nsis": (b"MZ",),
+    "inno": (b"MZ",),
+    "appimage": (b"\x7fELF",),
 }
+# What a kind's head holds past its magic, by offset. An AppImage of type 2
+# marks its ELF header with ``AI`` and 2 at byte 8. A plain ELF header holds
+# padding there.
+AGENT_MODULE_PACKAGE_MARK = {"appimage": (8, b"AI\x02")}
 # What a kind's last bytes start with where its head names nothing: a macOS
 # disk image ends with its 512-byte trailer, which opens with ``koly``.
 AGENT_MODULE_PACKAGE_TAIL_MAGIC = {"dmg": b"koly"}
@@ -230,6 +286,7 @@ DEVICE_MODULE_NAMES = (
     "ayakaleaf",
     "astrbot",
     "vscode",
+    "vs_codium",
     "code_server",
     "cloudcli",
     "codeg",
@@ -246,6 +303,9 @@ DEVICE_MODULE_NAMES = (
     "gemini_cli",
     "pi",
     "agy",
+    "grok_build_desktop",
+    "zcode",
+    "openidea",
     "siyuan",
 )
 # The directory under ``config/`` that holds one directory per device.
@@ -722,6 +782,14 @@ DEVICE_CONTAINER_SOURCE_MANUAL = "manual"
 DEVICE_CODE_SERVER_SECRET_KEY = "secret_sealed"  # scan: allow
 DEVICE_CODE_SERVER_SECRET_AAD = b"device_code_server:secret"
 DEVICE_CODE_SERVER_SECRET_BYTES = 32
+# VSCodium's web server, once per account. Each instance in its file holds,
+# beside its account and port, the vault login a Windows machine runs it as
+# and the secret its tokens, its login cookie and its connection token come
+# from, which the hub generates once and keeps sealed.
+DEVICE_VS_CODIUM_MODULE = "vs_codium"
+DEVICE_VS_CODIUM_SECRET_KEY = "secret_sealed"  # scan: allow
+DEVICE_VS_CODIUM_SECRET_AAD = b"device_vs_codium:secret"
+DEVICE_VS_CODIUM_SECRET_BYTES = 32
 # Codeg, once per account. Each instance in its file holds, beside its
 # account and port, the vault login a Windows machine runs it as and the
 # secret its tokens are signed with, which the hub generates once and keeps
@@ -739,12 +807,14 @@ DEVICE_OPENCODE_MODULE = "opencode"
 # Grok Build, MiniMax Code and Qoder CLI, the command line programs npm
 # installs into each enabled account, hold what the programs above hold.
 DEVICE_GROK_BUILD_MODULE = "grok_build"
+DEVICE_GROK_BUILD_DESKTOP_MODULE = "grok_build_desktop"
 DEVICE_MINIMAX_CODE_MODULE = "minimax_code"
 DEVICE_QODER_CLI_MODULE = "qoder_cli"
 DEVICE_COPILOT_CLI_MODULE = "copilot_cli"
 DEVICE_GEMINI_CLI_MODULE = "gemini_cli"
 DEVICE_PI_MODULE = "pi"
 DEVICE_AGY_MODULE = "agy"
+DEVICE_ZCODE_MODULE = "zcode"
 # SiYuan, once per account. Each enabled account's record holds, beside the
 # account, the secret its tokens are signed with and the kernel's access
 # code, which the hub generates once and keeps sealed, and while the account
@@ -780,6 +850,16 @@ DEVICE_KIMI_CODE_MODULE = "kimi_code"
 DEVICE_KIMI_CODE_SECRET_KEY = "secret_sealed"  # scan: allow
 DEVICE_KIMI_CODE_SECRET_AAD = b"device_kimi_code:secret"
 DEVICE_KIMI_CODE_SECRET_BYTES = 32
+# OpenIDEA's web service, once per account. Each enabled account's record
+# holds, beside the account, the secret its tokens are signed with and its
+# page's token is derived from, which the hub generates once and keeps sealed.
+DEVICE_OPENIDEA_MODULE = "openidea"
+DEVICE_OPENIDEA_SECRET_KEY = "secret_sealed"  # scan: allow
+DEVICE_OPENIDEA_SECRET_AAD = b"device_openidea:secret"
+DEVICE_OPENIDEA_SECRET_BYTES = 32
+# The modules whose instances carry the account's command line programs for
+# the launcher folders at the front of their ``PATH``.
+DEVICE_PROGRAMS_PATH_MODULES = ("ssh_server", "openidea")
 # Where a program run as an account reaches the AI gateway on a managed
 # machine: the agent's forward on its loopback.
 DEVICE_INSTANCE_GATEWAY_FORWARD_URL = "http://127.0.0.1:8317"

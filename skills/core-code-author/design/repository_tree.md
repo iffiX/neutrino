@@ -115,8 +115,9 @@ hub/
     data/              What ships inside the wheel: services/ the unit
                        templates, examples/ the committed *.example.json,
                        manifests/ the device software catalog, one file
-                       per module, cloudcli.json, code_server.json and
-                       codeg.json among them, source_sets.json the one
+                       per module, cloudcli.json, vs_codium.json and
+                       codeg.json among them, code_server.json kept for
+                       the machines that still run code-server, source_sets.json the one
                        list of sources per software ecosystem, frontend/ the
                        built panel, resources/ the icons the build copies in
                        from images/icons/.
@@ -152,7 +153,8 @@ agent/
     streams/         Shell and file streams multiplexed over the channel;
                      windows_shell.py runs PowerShell on a pseudo console.
     modules/         What a machine can host: samba/, gitea/, comfyui/, podman/,
-                     vscode/, cloudcli/, code_server/, codeg/, dsh/, siyuan/,
+                     vscode/, vs_codium/, cloudcli/, code_server/ (no longer
+                     supported from 0.7.8), codeg/, dsh/, siyuan/,
                      hermes_webui/, ayakaleaf/, astrbot/, terminal/ and remote_desktop/, with remote_desktop/rdp/ reading
                      who is at the screen and writing RustDesk's files;
                      shared/ what every runner shares: the package and

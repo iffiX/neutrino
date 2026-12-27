@@ -140,6 +140,7 @@
   "code.module_consent_needed": "Um {name} hier zu installieren, müssen zuerst die Lizenzbedingungen akzeptiert werden.",
   "code.module_digest_mismatch": "Das Modul stimmt nicht mit der festgelegten Prüfsumme überein.",
   "code.module_fetch_too_large": "Dieser Download überschreitet die Obergrenze von {limit_mb} MB für die Installationsdatei eines Moduls.",
+  "code.module_make_failed": "Der Hub konnte die Moduldatei nicht aus {file} erstellen: {detail}",
   "code.module_missing": "Dieses Modul ist auf dem Rechner nicht vorhanden.",
   "code.module_not_installed": "{name} ist nicht installiert; die Aktion {action} ist nicht möglich.",
   "code.module_not_optional": "{name} kann das Panel weder installieren noch entfernen.",
@@ -447,5 +448,11 @@
   "code.ollama_pull_unknown": "Kein Abruf von {name} wartet oder läuft.",
   "code.ollama_pull_failed": "Ollama konnte {name} nicht abrufen: {detail}",
   "code.entry_unknown": "Die Seite dieser App wird nicht mehr veröffentlicht.",
-  "code.forward_port_unavailable": "Alle Ports von {minimum} bis {maximum} sind belegt; später erneut versuchen."
+  "code.forward_port_unavailable": "Alle Ports von {minimum} bis {maximum} sind belegt; später erneut versuchen.",
+  "code.module_obsolete": "Das Modul {module} wird nicht mehr unterstützt und kann nicht installiert oder geändert werden.",
+  "code.components_empty": "Wählen Sie mindestens eine Komponente.",
+  "code.component_unknown": "Dieser Rechner hat keine Komponente {component}.",
+  "code.component_unsupported": "Die Komponente {component} kann auf diesem Rechner nicht installiert werden.",
+  "code.network_app_not_chosen": "Der Webdienst von {module} ist nicht gewählt, daher lässt er sich für keine Konten einschalten.",
+  "code.openidea_port_taken": "Port {port} auf dem Rechner ist belegt, daher kann OpenIDEA von {account} dort nicht lauschen."
 }

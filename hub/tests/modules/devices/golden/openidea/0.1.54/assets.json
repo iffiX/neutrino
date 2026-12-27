@@ -1,0 +1,15 @@
+{
+  "entries": 1647,
+  "assets": [
+    {"path": "index.html", "file": "asset_0.br",
+     "sha256": "33bc9c990b5cfc1c7402ec11ac973de6ac10fde9ac0b98dc351cc70dad919c59", "_digest_scan": "scan: allow"},
+    {"path": "assets/dist-DCbw67-u.js", "file": "asset_1.br",
+     "sha256": "6e42d6f9f323df115681a295af63fd1097d25954b48ab8d57fa3f33753300194", "_digest_scan": "scan: allow"},
+    {"path": "assets/connectWindow-D_GYerpv.js", "file": "asset_2.br",
+     "sha256": "2484dcd98579981980d10d5a2b3e21a755d2f2176313fee3497287a58edf430c", "_digest_scan": "scan: allow"},
+    {"path": "assets/mermaid.core-CT1TmjAg.js", "file": "asset_3.br",
+     "sha256": "4f3d96952bce6b57da9e48c72a38c32285a0918d5a16a38c5f26bafa88c74b0b", "_digest_scan": "scan: allow"},
+    {"path": "assets/runtime-BtyuZdfj.css", "file": "asset_4.br",
+     "sha256": "99b9ec53aef1f4d69038c6044ff4b973fa84b5f519a42c15af1927a3bb221147", "_digest_scan": "scan: allow"}
+  ]
+}

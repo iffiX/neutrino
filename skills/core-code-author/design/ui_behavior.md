@@ -532,8 +532,8 @@ module, and its tab on the machine page is the reference:
 The record is per machine, `terms_accepted_at` in that machine's
 `config/devices/<id>/vscode.json` ([protocol.md](protocol.md),
 `/api/agent/module`), so each machine's tab asks once. A failed write
-shows in place under the button, which stays live. CloudCLI, Codeg, Gitea
-and code-server tabs carry no notice ([ui_text.md](ui_text.md), "Software the
+shows in place under the button, which stays live. VSCodium, CloudCLI,
+Codeg, Gitea and code-server tabs carry no notice ([ui_text.md](ui_text.md), "Software the
 owner installs").
 
 ## The dashboard
@@ -1033,7 +1033,9 @@ split: on the left a vertical, scrollable list of the machine's modules, the
 rows `GET /api/agent/module` marks `is_shown`, the first one picked when the
 page opens and the picked one kept in the address as `?module=`, each
 row the module's icon (`images/icons/modules/<module>.svg`, the generic glyph
-for a module without one) and its title, and under it **+ Add module**, a
+for a module without one), its title and its state dot, with a warning sign
+in the warn tone left of the dot on a row that reads `is_obsolete`, labelled
+`ui.modules.obsolete`, and under it **+ Add module**, a
 bordered button as wide as the list; on the right the picked module's tab.
 A tab reads, top to bottom: its state line, which holds the module's title,
 its chips and its state; `ui.modules.log_title` and the
@@ -1058,17 +1060,29 @@ its panel open, as **Configure** opens it; picking another tab takes
 `configure` out of the address. The Ollama rows of the AI page link there
 ("The Ollama rows of the Providers panel").
 
-The chips are plain `badge`s between the title and the state, the
-source chip first; what each means and which install method reads as which
-source is [agent/module_install.md](agent/module_install.md), "The source chip
-and the kind chip", and their words [ui_text.md](ui_text.md), "The machine
-page's words":
+The chips are `badge`s between the title and the state, in the table's
+order, each plain but the obsolete chip, which wears the warn tone
+([visual.md](visual.md), "Colour carries one meaning each"); what each means
+and which install method reads as which source is
+[agent/module_install.md](agent/module_install.md), "The source chip and the
+kind chip", and their words [ui_text.md](ui_text.md), "The machine page's
+words":
 
 | Chip | What it reads |
 | --- | --- |
 | source | the row's `source`, the word the hub derives from the install method of the module's entry for the machine's platform; a word outside the four shows no chip |
 | kind | the row's `kind`, the word the hub's description table names for the module: System service, Account service or Program; a word outside the three shows no chip |
-| upgrade only | `ui.modules.forward_only` on a row whose `is_data_forward_only` is true, after the kind chip; none on any other row |
+| capability | the row's `capabilities` in one chip, each word in the hub's order joined by ` · `, Command line · Network app · Desktop ([agent/module_template.md](agent/module_template.md), "Capabilities"); a word outside the three is left out, and an empty list shows no chip |
+| upgrade only | `ui.modules.forward_only` on a row whose `is_data_forward_only` is true, after the capability chip; none on any other row |
+| no digest | `ui.modules.no_digest` on a row whose `is_digest_checked` is false, after the upgrade only chip; none on any other row |
+| obsolete | `ui.modules.obsolete` in the warn tone on a row whose `is_obsolete` is true, last, left of the state ([agent/module_install.md](agent/module_install.md), "A module no longer supported"); none on any other row |
+
+A tab whose row reads `is_obsolete` has **Install** disabled, with
+`code.module_obsolete`'s words as its reason, and **Start** disabled while
+the machine does not report the module `installed`, `stopped` or `running`.
+**Stop** and **Uninstall** follow its state as on any tab, and its version
+reads locked, with no **Automatic update** and **Install another version…**
+disabled; the hub refuses `version/set` and `auto_update/set` on it.
 
 In a window 880 px wide or narrower, or one no wider than it is tall, the
 split is one column. The module list is then one row above the picked
@@ -1078,7 +1092,11 @@ module, and that row scrolls sideways.
 frame, wider: the title with a search box at its right, a row of activity
 filters (`ui.module_catalog.category_<id>`, **All** first), and a grid of
 cards, one per module the hub has a manifest of, each the module's icon,
-its name, one line on it, its activity and a check at its top right. A card of a module that requires another
+its name, one line on it, a check at its top right, and at its foot its
+activity and its capability chip, as on the machine page's tab. A card
+whose entry reads `is_obsolete` adds `ui.modules.obsolete` in the warn tone
+at its top right, left of its activity, and its check is disabled while the card is unchecked.
+A card of a module that requires another
 ([agent/module_install.md](agent/module_install.md), "Dependencies") shows
 `ui.module_catalog.requires` under its line with the required modules'
 titles, whether they are installed or not. Checking a card adds its tab, and unchecking takes
@@ -1098,7 +1116,7 @@ cards of each follow the README's order:
 | `ai_chatbot` | AstrBot |
 | `ai_local_model` | Ollama |
 | `ai_image_video` | ComfyUI |
-| `ai_editor` | VS Code, code-server |
+| `ai_editor` | VS Code, VSCodium, code-server |
 | `ai_paper` | Ayakaleaf |
 | `ai_notes` | SiYuan |
 | `code_hosting` | Gitea |
@@ -1106,7 +1124,7 @@ cards of each follow the README's order:
 | `containers` | Containers |
 
 A tab of the account layer, File share, Terminal, the SSH server, VS Code,
-code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, SiYuan and the ten command line programs, holds **Enabled accounts**
+VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, SiYuan and the ten command line programs, holds **Enabled accounts**
 (`ui.modules.enabled_accounts`) in its panel: one check row per available
 account, Terminal's showing each account's shell and the file share's each
 account's share path. The default account's row comes first, checked and
@@ -1388,6 +1406,7 @@ shows:
 | **Update** (`ui.modules.update`) | a bordered `button` beside the line, live while the newest version differs from the one installed and the module is installed and not in transit; it sends `POST /api/agent/module/version/set` with the newest version |
 | **Install another version…** (`ui.modules.install_version`) | a bordered `button` beside it, live under the same conditions; it opens a dialog listing the versions newest first, the tested one marked `ui.modules.version_tested` and each newer one `ui.modules.version_untested`, with **Follow the tested version** (`ui.modules.version_follow_tested`) at the top; a press on a row sends `version/set` with that version, or empty for the top row, and closes the dialog |
 | **Automatic update** (`ui.modules.auto_update`) | a bordered `button` after **Install another version…** and live while it is, holding a small check box: filled with the accent and holding a tick while the module's automatic update is on, empty while it is off; a press sends `POST /api/agent/module/version/auto_update/set` with the other value ([agent/module_install.md](agent/module_install.md), "Module versions") |
+| A component | on a row with two or more `components`, one button of **Automatic update**'s shape per component after it, in the row's order: the component's `title` in the panel's language, else in English, its box ticked while `is_chosen`; a press sends `POST /api/agent/module/component/set` with the ids ticked after it, and the steps of the task show under the state line ([agent/module_install.md](agent/module_install.md), "Components"). A component not `is_supported`, the one ticked box left, and every box of an obsolete module are disabled. A row of one component shows none. While no ticked component gives `network_app`, the tab's **Enabled accounts** rows are greyed and their checkboxes disabled |
 | A version older than the newest run | on a module whose manifest says `is_data_forward_only`, each row the view marks `is_older_than_run` is shown greyed out, in the faint text colour, and cannot be pressed, and so is **Follow the tested version** while the tested row is marked; a press on any other row asks nothing ([agent/module_install.md](agent/module_install.md), "Module versions") |
 | A locked version | a module of the `builtin` or `system` method, a `container` module whose manifest names no `releases`, a `hub` module whose entry names a `uv_lock` or no `releases`, ComfyUI among them, and Containers on a person's Podman, whose one version is the one Podman prints ([agent/modules/containers.md](agent/modules/containers.md), "A person's Podman and the module's"), shows the same line and buttons, with no **Automatic update**: **Update** disabled, and **Install another version…** opening the dialog with its one version as a row that cannot be pressed and no **Follow the tested version** row |
 
@@ -1401,11 +1420,11 @@ version on the version line.
 
 The rows of the module list, each a tab, come in one order, the modules
 every system runs first: Terminal, the SSH server, Remote desktop, File
-share, Gitea, Ollama, ComfyUI, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, Claude Code, Codex, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi, Antigravity CLI, SiYuan,
+share, Gitea, Ollama, ComfyUI, VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, Claude Code, Codex, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi, Antigravity CLI, Grok Build Desktop, ZCode, OpenIDEA, SiYuan,
 Containers, Hermes WebUI, Ayakaleaf, AstrBot. The order is the row order of the hub's description table
 ([agent/module_template.md](agent/module_template.md), "The hub side"), in
 which `GET /api/agent/module` sends the rows, and the page keeps it. The
-twenty-one modules of the account layer are drawn by one `instances_panel.tsx`
+twenty-three modules of the account layer are drawn by one `instances_panel.tsx`
 from the hub's description table. Its apply bar and frame
 are lit while the module reads `failed` or `install_failed`, and its apply with
 nothing changed sends `POST /api/agent/module/<name>/apply`. A module the machine cannot

@@ -15,7 +15,11 @@ own. Codeg's Claude Code and
 Codex entries are the ACP adapters `claude-agent-acp` and `codex-acp`, which
 read the account's `~/.claude/settings.json` and `~/.codex/config.toml`, the
 files cc-switch writes, so the Claude Code and Codex rows cover Codeg's sessions as well
-([modules/codeg.md](modules/codeg.md)). A module that installs a tool writes no settings file of its own: the module's copy and a
+([modules/codeg.md](modules/codeg.md)). OpenIDEA's web service runs `claude` and
+`codex app-server` from the launcher folders of the account's command line
+programs, which read the same two files, so those rows cover OpenIDEA's
+tasks too, until a person picks a provider in OpenIDEA's own settings
+([modules/openidea.md](modules/openidea.md), "The coding agents"). A module that installs a tool writes no settings file of its own: the module's copy and a
 person's own copy read the same files, so a row points either copy at the
 gateway, and installing a tool changes no row
 ([modules/codex.md](modules/codex.md),

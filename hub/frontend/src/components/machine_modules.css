@@ -66,6 +66,13 @@
   font-size: 11px;
 }
 
+/* The warning sign of a module no longer supported, left of its dot. */
+.modules_list_row_obsolete {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-warn);
+}
+
 /* As wide as the list, under its last row. */
 .modules_list_add {
   flex: none;

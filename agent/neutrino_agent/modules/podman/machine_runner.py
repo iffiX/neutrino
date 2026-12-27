@@ -97,7 +97,7 @@ from neutrino_agent.modules.podman.constants import (
 from neutrino_agent.modules.podman.machine import PodmanMachine
 from neutrino_agent.modules.podman.machine_keeper import keeper_service
 from neutrino_agent.modules.podman.machine_paths import to_host_source
-from neutrino_agent.modules.podman.package_mark import PodmanPackageMark
+from neutrino_agent.modules.shared.package_mark import ModulePackageMark
 from neutrino_agent.modules.podman.page_ports import PodmanPagePortStore
 from neutrino_agent.modules.podman.renderer import (
     PodmanMachineScriptRenderer,
@@ -418,7 +418,7 @@ class PodmanMachineModuleRunner(ModuleRunner):
         self._sleep = sleep
         self._probe = PodmanServiceProbe()
         self._join = ntpath.join if platform.os_name == "windows" else os.path.join
-        self._package_mark = PodmanPackageMark(
+        self._package_mark = ModulePackageMark(
             module_dir=self._service_machine.module_dir, join=self._join
         )
         self._lock = threading.Lock()
