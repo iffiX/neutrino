@@ -15,12 +15,17 @@ Not pure: runs the installer and its uninstaller, and writes the mark.
 # agent still imports on the Python 3.9 that older Raspbian ships.
 from __future__ import annotations
 
+import os
+import time
+
 from neutrino_agent.constants import AGENT_ARTIFACT_KIND_INNO
 from neutrino_agent.modules.grok_build_desktop.constants import (
     GROK_BUILD_DESKTOP_APP_IDS,
     GROK_BUILD_DESKTOP_APPIMAGE,
     GROK_BUILD_DESKTOP_INNO_ARGUMENTS,
     GROK_BUILD_DESKTOP_NAME,
+    GROK_BUILD_DESKTOP_REMOVE_RETRY_S,
+    GROK_BUILD_DESKTOP_REMOVE_TRIES,
     GROK_BUILD_DESKTOP_RUNNER,
 )
 from neutrino_agent.modules.shared import installers
@@ -112,7 +117,7 @@ class GrokBuildDesktopModuleRunner(DesktopProgramModuleRunner):
         """
         if self.is_marked():
             self._run_uninstaller()
-        remove_tree(self.module_dir)
+        self._remove_module_dir()
 
     def is_software_kept(self) -> bool:
         """Whether an uninstall leaves a Grok Build on the computer: a person's, with no mark.
@@ -178,6 +183,21 @@ class GrokBuildDesktopModuleRunner(DesktopProgramModuleRunner):
             ),
         )
         self._package_mark().forget()
+
+    def _remove_module_dir(self) -> None:
+        """Remove the module's directory, its uninstall log included.
+
+        Inno Setup's uninstaller runs from a copy of itself, which may still
+        hold the log open once the uninstaller returns; the removal is tried
+        again until the directory is gone.
+        """
+        for turn in range(GROK_BUILD_DESKTOP_REMOVE_TRIES):
+            remove_tree(self.module_dir)
+            if not os.path.exists(self.module_dir):
+                return
+            if turn + 1 < GROK_BUILD_DESKTOP_REMOVE_TRIES:
+                time.sleep(GROK_BUILD_DESKTOP_REMOVE_RETRY_S)
+        self._log(f"{self.name}: {self.module_dir} stays, a file in it held")
 
     def _app_id(self) -> str:
         """The app's id on this machine's architecture; empty for another."""

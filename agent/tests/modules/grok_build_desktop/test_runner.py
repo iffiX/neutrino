@@ -190,3 +190,32 @@ def test_the_app_id_names_the_uninstall_key_the_installer_writes():
 
     assert installers.INNO_UNINSTALL_KEY.format(app_id=APP_ID) == REAL_KEY
     assert found == UNINSTALLER
+
+
+def test_an_uninstall_removes_the_log_the_uninstaller_still_held(
+    tmp_path, inno, monkeypatch
+):
+    """Inno Setup's uninstaller runs from a copy of itself that may still
+    hold ``uninstall.log`` when the first removal runs."""
+    runner = GrokBuildDesktopModuleRunner(platform=StatePlatform(tmp_path))
+    runner.install_artifact({}, dict(INNO), received(tmp_path))
+    module_dir = ntpath.join(str(tmp_path), "grok_build_desktop")
+    log = ntpath.join(module_dir, "uninstall.log")
+    real_remove = runner_module.remove_tree
+    turns: list = []
+
+    def held_once(path):
+        turns.append(path)
+        if len(turns) == 1:
+            with open(log, "w", encoding="utf-8") as stream:
+                stream.write("still written")
+            return
+        real_remove(path)
+
+    monkeypatch.setattr(runner_module, "remove_tree", held_once)
+    monkeypatch.setattr(runner_module.time, "sleep", lambda seconds: None)
+
+    runner.uninstall({})
+
+    assert len(turns) == 2
+    assert not os.path.exists(module_dir)
