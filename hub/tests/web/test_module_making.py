@@ -103,6 +103,34 @@ def test_a_failed_make_waits_before_it_is_asked_again():
     assert pushed == [True]
 
 
+class BrokenCache(Cache):
+    """A cache whose make fails with no fetch error of its own."""
+
+    def make(self, *, module, artifact, platform, version, on_progress):
+        self.made.append((module, artifact, version))
+        raise RuntimeError("unexpected")
+
+
+def test_an_unexpected_failure_ends_the_lines_and_lets_the_version_go(
+    monkeypatch,
+):
+    lines: queue.Queue = queue.Queue()
+    monkeypatch.setattr(ModuleMaking, "_task_lines", lambda self, key, module: lines)
+    cache = BrokenCache()
+    clock = Clock()
+    held, pushed = making(cache, clock=clock)
+
+    with pytest.raises(RuntimeError):
+        held.ask("one", PLATFORM, "openidea", "0.1.70", ["server"])
+    clock.now += WEB_MODULE_MAKE_RETRY_S
+    with pytest.raises(RuntimeError):
+        held.ask("one", PLATFORM, "openidea", "0.1.70", ["server"])
+
+    assert lines.get_nowait() is None
+    assert len(cache.made) == 2
+    assert pushed == []
+
+
 def test_a_task_s_lines_end_with_the_failure_s_code():
     lines: queue.Queue = queue.Queue()
     for line in ("hub: making server", '{"code": "module_make_failed"}', None):

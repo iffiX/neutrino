@@ -658,7 +658,11 @@ class AgentModuleCache:
             try:
                 RECIPES[artifact["recipe"]](download.path, made)
                 tree = GIT_TREE_PREFIX + tar_gz_tree_hex(made)
-            except ValueError as error:
+            except OSError:
+                raise
+            except (
+                Exception
+            ) as error:  # noqa: BLE001 - every way a recipe fails is the upstream file's
                 raise AgentArtifactFetchError(
                     "module_make_failed",
                     file=upstream["file"],

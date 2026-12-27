@@ -1265,6 +1265,33 @@ def test_a_recipe_that_fails_names_the_upstream_file_and_why(made, root, monkeyp
     assert list(root.iterdir()) == []
 
 
+@pytest.mark.parametrize(
+    "error",
+    [
+        tarfile.ReadError("not a gzip file"),
+        IndexError("index out of range"),
+        KeyError("table"),
+    ],
+)
+def test_a_recipe_failing_any_other_way_is_a_make_failure_too(
+    made, root, monkeypatch, error
+):
+    """A zstd ``data.tar`` the tar reader cannot open, a short ELF table."""
+
+    def broken(source, target):
+        raise error
+
+    monkeypatch.setattr(agent_module_cache, "RECIPES", {"openidea_frontend": broken})
+    cache = made_cache(root, {"https://vendor.example/v2.0/desk_2.0_amd64.deb": DEB})
+
+    with pytest.raises(AgentArtifactFetchError) as raised:
+        cache.artifact(module="webdesk", artifact="front", digest=made, platform=LINUX)
+
+    assert raised.value.code == "module_make_failed"
+    assert raised.value.params["file"] == "desk_2.0_amd64.deb"
+    assert list(root.iterdir()) == []
+
+
 def test_an_upstream_file_of_other_bytes_fails_its_download(made, root):
     cache = made_cache(
         root, {"https://vendor.example/v2.0/desk_2.0_amd64.deb": DEB_LISTED}

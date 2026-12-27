@@ -98,7 +98,7 @@ class ModuleMaking:
     def _make(self, held, key, platform, module, version, names) -> None:
         """Make each file, its lines in the machine's module task, then hand the agents their states."""
         lines = self._task_lines(key, module)
-        failure = None
+        is_made = False
         try:
             for name in names:
                 self._runtime.agent_modules.make(
@@ -108,8 +108,8 @@ class ModuleMaking:
                     version=version,
                     on_progress=lines.put,
                 )
+            is_made = True
         except AgentArtifactFetchError as error:
-            failure = error
             LOGGER.warning(
                 "making %s %s failed: %s %s",
                 module,
@@ -118,14 +118,16 @@ class ModuleMaking:
                 error.params,
             )
             lines.put(json.dumps({"code": error.code, "params": error.params}))
-        lines.put(None)
-        with self._lock:
-            self._running.discard(held)
-            if failure is not None:
-                self._failed_at[held] = self._clock()
-                return
-            self._failed_at.pop(held, None)
-        self._push()
+        finally:
+            lines.put(None)
+            with self._lock:
+                self._running.discard(held)
+                if is_made:
+                    self._failed_at.pop(held, None)
+                else:
+                    self._failed_at[held] = self._clock()
+        if is_made:
+            self._push()
 
     def _task_lines(self, key: str, module: str) -> queue.Queue:
         """A queue whose lines a hub task under the module's label shows, on the machine's loop; the log's when it has none."""
