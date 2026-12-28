@@ -585,6 +585,7 @@
   "ui.modules.uninstall_delete_one": "Deinstallieren und 1 Element löschen",
   "ui.modules.uninstall_delete": "Deinstallieren und {count} Elemente löschen",
   "ui.modules.uninstall_keep": "Deinstallieren und Daten behalten",
+  "ui.modules.uninstall_rest": "alles Übrige",
   "ui.modules.conflict_found": "{name} {version} ist auf diesem Rechner bereits installiert ({source})",
   "ui.modules.conflict_source_package": "Systempaket",
   "ui.modules.conflict_source_script": "Installationsskript des Herstellers",

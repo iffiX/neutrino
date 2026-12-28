@@ -585,6 +585,7 @@
   "ui.modules.uninstall_delete_one": "Удалить вместе с 1 элементом",
   "ui.modules.uninstall_delete": "Удалить вместе с элементами: {count}",
   "ui.modules.uninstall_keep": "Удалить и сохранить данные",
+  "ui.modules.uninstall_rest": "всё остальное",
   "ui.modules.conflict_found": "На этой машине уже установлен {name} {version} ({source})",
   "ui.modules.conflict_source_package": "системный пакет",
   "ui.modules.conflict_source_script": "официальный скрипт установки",

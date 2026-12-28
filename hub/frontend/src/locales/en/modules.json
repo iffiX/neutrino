@@ -585,6 +585,7 @@
   "ui.modules.uninstall_delete_one": "Uninstall and delete 1 item",
   "ui.modules.uninstall_delete": "Uninstall and delete {count} items",
   "ui.modules.uninstall_keep": "Uninstall and keep data",
+  "ui.modules.uninstall_rest": "everything else",
   "ui.modules.conflict_found": "Found {name} {version} already installed on this machine ({source})",
   "ui.modules.conflict_source_package": "system package",
   "ui.modules.conflict_source_script": "publisher's install script",

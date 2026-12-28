@@ -585,6 +585,7 @@
   "ui.modules.uninstall_delete_one": "제거하고 1개 항목 삭제",
   "ui.modules.uninstall_delete": "제거하고 {count}개 항목 삭제",
   "ui.modules.uninstall_keep": "제거하고 데이터 유지",
+  "ui.modules.uninstall_rest": "나머지 전부",
   "ui.modules.conflict_found": "이 머신에 이미 설치된 {name} {version}을(를) 발견함({source})",
   "ui.modules.conflict_source_package": "시스템 패키지",
   "ui.modules.conflict_source_script": "공식 설치 스크립트",

@@ -60,6 +60,7 @@ export function demoDataPaths(
     return [
       dataPath("models", join(data, "models"), 13_421_772_800),
       dataPath("outputs", join(data, "output"), 734_003_200),
+      dataPath("data", data, 2_684_354_560),
       dataPath("venv", join(state, "comfyui", "venv"), 6_120_328_806),
       serviceAccount("neutrino_comfyui", join(state, "comfyui")),
     ];
@@ -76,6 +77,7 @@ export function demoDataPaths(
         join(state, "gitea", "data", "gitea-repositories"),
         2_147_483_648,
       ),
+      dataPath("data", join(state, "gitea", "data"), 52_428_800),
       serviceAccount("neutrino_gitea", join(state, "gitea")),
     ];
   }

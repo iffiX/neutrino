@@ -585,6 +585,7 @@
   "ui.modules.uninstall_delete_one": "卸载并删除 1 项",
   "ui.modules.uninstall_delete": "卸载并删除 {count} 项",
   "ui.modules.uninstall_keep": "卸载并保留数据",
+  "ui.modules.uninstall_rest": "其余数据",
   "ui.modules.conflict_found": "发现本机已安装的 {name} {version}（{source}）",
   "ui.modules.conflict_source_package": "系统软件包",
   "ui.modules.conflict_source_script": "官方安装脚本",

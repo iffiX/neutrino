@@ -585,6 +585,7 @@
   "ui.modules.uninstall_delete_one": "Kaldır ve 1 öğeyi sil",
   "ui.modules.uninstall_delete": "Kaldır ve {count} öğeyi sil",
   "ui.modules.uninstall_keep": "Kaldır ve verileri koru",
+  "ui.modules.uninstall_rest": "geri kalan her şey",
   "ui.modules.conflict_found": "Bu makinede zaten yüklü {name} {version} bulundu ({source})",
   "ui.modules.conflict_source_package": "sistem paketi",
   "ui.modules.conflict_source_script": "yayıncının kurulum betiği",

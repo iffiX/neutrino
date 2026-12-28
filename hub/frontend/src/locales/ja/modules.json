@@ -585,6 +585,7 @@
   "ui.modules.uninstall_delete_one": "アンインストールして1項目を削除",
   "ui.modules.uninstall_delete": "アンインストールして{count}項目を削除",
   "ui.modules.uninstall_keep": "アンインストールしてデータを残す",
+  "ui.modules.uninstall_rest": "その他すべて",
   "ui.modules.conflict_found": "このマシンにインストール済みの{name} {version}が見つかりました（{source}）",
   "ui.modules.conflict_source_package": "システムパッケージ",
   "ui.modules.conflict_source_script": "公式インストールスクリプト",

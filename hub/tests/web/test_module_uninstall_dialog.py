@@ -30,6 +30,7 @@ WORDS = {
         "ui.modules.uninstall_delete_one": "Uninstall and delete 1 item",
         "ui.modules.uninstall_delete": "Uninstall and delete {count} items",
         "ui.modules.uninstall_keep": "Uninstall and keep data",
+        "ui.modules.uninstall_rest": "everything else",
     },
     "zh-CN": {
         "ui.modules.uninstall_always": (
@@ -42,6 +43,7 @@ WORDS = {
         "ui.modules.uninstall_delete_one": "卸载并删除 1 项",
         "ui.modules.uninstall_delete": "卸载并删除 {count} 项",
         "ui.modules.uninstall_keep": "卸载并保留数据",
+        "ui.modules.uninstall_rest": "其余数据",
     },
 }
 
@@ -124,3 +126,11 @@ def test_the_red_button_says_what_goes():
         'checked.length > 1 ? t("ui.modules.uninstall_delete", { count: '
         'checked.length }) : t("ui.modules.uninstall_keep");'
     ) in dialog
+
+
+def test_a_directory_beside_its_parts_reads_as_the_rest():
+    dialog = source(COMPONENTS_DIR / "module_uninstall_modal.tsx")
+
+    assert "if (!hasPartsListed(entry, dataPaths)) { return size; }" in dialog
+    assert 'const rest = t("ui.modules.uninstall_rest");' in dialog
+    assert "other.path.startsWith(`${entry.path}/`)" in dialog

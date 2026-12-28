@@ -585,6 +585,7 @@
   "ui.modules.uninstall_delete_one": "解除安裝並刪除 1 項",
   "ui.modules.uninstall_delete": "解除安裝並刪除 {count} 項",
   "ui.modules.uninstall_keep": "解除安裝並保留資料",
+  "ui.modules.uninstall_rest": "其餘資料",
   "ui.modules.conflict_found": "發現本機已安裝的 {name} {version}（{source}）",
   "ui.modules.conflict_source_package": "系統套件",
   "ui.modules.conflict_source_script": "官方安裝指令碼",

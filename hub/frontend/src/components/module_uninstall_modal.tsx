@@ -105,7 +105,7 @@ export function ModuleUninstallModal({
                             : entry.path}
                         </span>
                         <span className="module_uninstall_note faint">
-                          {pathNote(entry)}
+                          {pathNote(entry, dataPaths)}
                         </span>
                       </span>
                     </label>
@@ -139,15 +139,36 @@ export function ModuleUninstallModal({
 }
 
 /** The faint words beside a path: its size, the account a folder belongs
- * to, or an account's home. */
-function pathNote(entry: ModuleDataPath): string {
+ * to, or an account's home. A directory listed beside its own parts reads
+ * as the rest of its data, before its size. */
+function pathNote(entry: ModuleDataPath, dataPaths: ModuleDataPath[]): string {
   if (entry.kind === "service_account") {
     return entry.path;
   }
   if (entry.kind === "account_data") {
     return entry.account;
   }
-  return entry.size_bytes === undefined || entry.size_bytes === null
-    ? ""
-    : formatBytes(entry.size_bytes);
+  const size =
+    entry.size_bytes === undefined || entry.size_bytes === null
+      ? ""
+      : formatBytes(entry.size_bytes);
+  if (!hasPartsListed(entry, dataPaths)) {
+    return size;
+  }
+  const rest = t("ui.modules.uninstall_rest");
+  return size === "" ? rest : `${rest} · ${size}`;
+}
+
+/** Whether another data path of the module lies inside this one. */
+function hasPartsListed(
+  entry: ModuleDataPath,
+  dataPaths: ModuleDataPath[],
+): boolean {
+  return dataPaths.some(
+    (other) =>
+      other.kind === "data" &&
+      other.id !== entry.id &&
+      (other.path.startsWith(`${entry.path}/`) ||
+        other.path.startsWith(`${entry.path}\\`)),
+  );
 }

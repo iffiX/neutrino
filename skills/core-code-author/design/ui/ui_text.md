@@ -706,6 +706,7 @@ Every module's **Uninstall** opens one dialog ([ui_behavior.md](ui_behavior.md),
 | `ui.modules.uninstall_no_data`, a module with no data | This module has no data. | 这个模块没有数据。 |
 | `ui.modules.uninstall_group_data`, `ui.modules.uninstall_group_account_data`, `ui.modules.uninstall_group_service_account`, the three groups | The module's data, Each account's folder, Accounts the module made | 模块的数据、各账户的文件夹、模块创建的账户 |
 | `ui.modules.uninstall_delete`, `ui.modules.uninstall_delete_one`, `ui.modules.uninstall_keep`, the confirming button | Uninstall and delete {count} items, Uninstall and delete 1 item, Uninstall and keep data | 卸载并删除 {count} 项、卸载并删除 1 项、卸载并保留数据 |
+| `ui.modules.uninstall_rest`, beside a directory listed with parts of its own | everything else | 其余数据 |
 
 The **Cancel** dialog of a first install shows the module's own line, kept
 in `uninstall_data` of its manifest and not in the catalog
