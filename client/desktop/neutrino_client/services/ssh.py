@@ -87,9 +87,10 @@ SSH_JUMP_KEY_FILE_SHAPE = re.compile(r'^[^"\r\n]*$')
 # a character no Windows file name holds, or a last ``.``.
 SSH_CONFIG_WORD_REFUSED = re.compile(r"[\s\x00-\x1f\x7f-\x9f#\"'`$\\%/:*?<>|]|\.\Z")
 # What an account may not hold: the same, a space inside it apart, which a
-# Windows account's name can hold and every line quotes.
+# Windows account's name can hold and every line quotes, and ``,`` and ``!``,
+# which make ``Match user`` a pattern list.
 SSH_ACCOUNT_REFUSED = re.compile(
-    r"[^\S ]|[\x00-\x1f\x7f-\x9f#\"'`$\\%/:*?<>|]|[. ]\Z|\A "
+    r"[^\S ]|[\x00-\x1f\x7f-\x9f#\"'`$\\%/:*?<>|,!]|[. ]\Z|\A "
 )
 # The account the machine's last ``Match`` block names, which no entry can
 # hold, so ``nclient`` refuses it.

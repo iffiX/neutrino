@@ -469,6 +469,8 @@ HOSTILE_ACCOUNTS = [
     "x>y",
     "x|y",
     "x.",
+    "a,b",
+    "!a",
 ]
 
 
@@ -1022,3 +1024,8 @@ def test_no_proxy_command_line_holds_a_token_of_the_user(tmp_path):
     ]
     assert lines[-1] == '    ProxyCommand nclient ssh proxy "#@lab.nt"'
     assert not any("%r" in line for line in lines)
+
+
+@pytest.mark.parametrize("account", ["a,b", "!a", "a!b"])
+def test_a_comma_or_a_bang_in_an_account_is_refused(account):
+    assert not is_config_account(account)
