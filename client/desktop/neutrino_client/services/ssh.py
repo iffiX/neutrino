@@ -80,8 +80,9 @@ SSH_JUMP_KEY_FILE_SHAPE = re.compile(r'^[^"\r\n]*$')
 # What a machine's host or account may not hold, in a configuration line, in
 # the ``ProxyCommand`` a shell runs with ``%r`` or in a key file's name: white
 # space, a control character, a comment mark, a quote, a shell expansion, an
-# ssh token or a path separator.
-SSH_CONFIG_WORD_REFUSED = re.compile(r"[\s\x00-\x1f\x7f-\x9f#\"'`$\\%/]")
+# ssh token, a path separator, a character no Windows file name holds, or a
+# last ``.``.
+SSH_CONFIG_WORD_REFUSED = re.compile(r"[\s\x00-\x1f\x7f-\x9f#\"'`$\\%/:*?<>|]|\.\Z")
 # A machine's host key as Neutrino's known_hosts takes it: one line of its
 # type, one space and its base64.
 SSH_HOST_KEY_SHAPE = re.compile(

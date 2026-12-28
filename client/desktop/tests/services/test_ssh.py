@@ -457,6 +457,13 @@ HOSTILE_ACCOUNTS = [
     "x\\y",
     "x\ty",
     "../../x",
+    "x:y",
+    "x*",
+    "x?",
+    "x<y",
+    "x>y",
+    "x|y",
+    "x.",
 ]
 
 
@@ -535,6 +542,42 @@ def test_a_host_key_of_another_shape_writes_no_known_hosts_line(tmp_path, host_k
 
     known = os.path.join(writer.keys_dir, "known_hosts")
     assert not os.path.exists(known) or open(known, encoding="utf-8").read() == ""
+
+
+@pytest.mark.parametrize("account", ["x:y", "x|y", "x."])
+def test_one_account_no_file_name_takes_leaves_the_other_machines_written(
+    tmp_path, account
+):
+    """One such name made the key file's write fail for every hub on Windows."""
+    lab = dict(ssh_entry("SHA256:one"), device_id="d1", device_name="lab")
+    gpu = dict(
+        ssh_entry("SHA256:one"),
+        id="ssh_server_d2_x",
+        app_id="ssh_server_d2",
+        device_id="d2",
+        device_name="gpu",
+        payload={"account": account, "account_key_fingerprint": "SHA256:two"},
+    )
+    writer = SshConfigWriter(
+        home=str(tmp_path),
+        open_service=instance_keys,
+        log=str,
+        start_thread=run_inline,
+    )
+
+    writer.refresh(
+        entries=[gpu, lab],
+        apps=[
+            {"hub_id": "h1", "id": "ssh_server_d1", "local_name": "ssh.lab.localhost"},
+            {"hub_id": "h1", "id": "ssh_server_d2", "local_name": "ssh.gpu.localhost"},
+        ],
+        hub_names={},
+    )
+
+    text = writer.config_text()["text"]
+    assert text.startswith("Host lab.nt\n    User lab\n")
+    assert "gpu" not in text and account not in text
+    assert sorted(os.listdir(writer.keys_dir)) == ["known_hosts", "lab_lab"]
 
 
 def test_a_machine_whose_host_is_no_config_word_is_left_out():
