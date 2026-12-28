@@ -65,7 +65,7 @@ Windows'ta istemciyi kaldırırken **Keep my configuration** seçeneğini işare
 
 ## macOS'ta kaldırma
 
-Hub'ı kaldırmak için önce `sudo nhub reset all` komutunu, ardından şu komutları çalıştırın:
+Hub'ı kaldırmak için önce `sudo nhub reset network` komutunu, ardından şu komutları çalıştırın:
 
 ```bash
 sudo launchctl bootout system/com.neutrino.hub

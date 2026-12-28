@@ -445,8 +445,8 @@ the next release's `.ipa`, signed and installed over the app.
 
 | File | For |
 | --- | --- |
-| `install.sh`, `install-cn.sh` | macOS and Linux: `curl -fsSL <url> \| sh -s -- hub\|agent\|client` |
-| `install.ps1`, `install-cn.ps1` | Windows: `irm <url> \| iex` in any PowerShell |
+| `install.sh`, `install-cn.sh` | macOS and Linux: `curl -fsSL <url> \| sh -s -- hub\|agent\|client`, or `-- --uninstall` |
+| `install.ps1`, `install-cn.ps1` | Windows: `irm <url> \| iex` in any PowerShell, or `& ([scriptblock]::Create((irm <url>))) -Uninstall` |
 
 `packaging/install/install.sh` and `packaging/install/install.ps1` hold
 their edition as `EDITION` near their top, `intl` in the committed files,
@@ -473,20 +473,112 @@ irm https://github.com/iffiX/neutrino/releases/latest/download/install.ps1 | iex
 | `hub`, `agent` or `client` | the package to install; `hub` when none is given |
 | `NEUTRINO_VERSION` | the release to install, such as `v0.5.0`; the latest when unset |
 | `NEUTRINO_ASSET_DIR` | a directory holding `SHA256SUMS` and the packages; nothing is downloaded, which is how `packaging/ci/check.py` runs the scripts |
+| `--uninstall`, `-Uninstall` in `install.ps1` | remove the Neutrino packages the machine holds instead: the component named, or every one found |
+| `--yes`, `-Yes` | with `--uninstall`, remove without asking |
 
 A script reads the system and the architecture (`uname -s` and `uname -m`,
 `x86_64` naming `amd64`; on Linux `/etc/os-release` picks the deb, the rpm or
-the Arch package). It reads the latest tag from `latest.json` on the release
-sites unless `NEUTRINO_VERSION` names one, then fetches `SHA256SUMS` and the
-package into a temporary directory and checks the package against
-it. It probes every site, ranks the sites that answered by the one score
-every source has, half the speed score and half the latency score, starts
-on the first and moves to the next on a stall, with no measures while a file
-downloads ([../design/agent/module_install.md](../design/agent/module_install.md),
-"Choosing a source"). The latest tag is the first valid `latest.json` answer,
-as a version list's is. A mismatch, a system and architecture no package is
-published for, or no site serving the file stops the script with one
-sentence, which names each site and why it failed.
+the Arch package). It prints its work as numbered steps, `[n/N] <step>`,
+each step that finds something with its result after a row of dots, the
+test with one line per site, and the download with a bar that is drawn
+again in place on a terminal and printed once for each tenth otherwise:
+
+```
+[1/7] Reading GitHub's addresses ............ raw.hellogithub.com (0.4 s)
+[2/7] Finding the latest release ............ v0.7.8 (api.github.com, 0.7 s)
+[3/7] Reading SHA256SUMS .................... CNB
+[4/7] Testing the download sites (3 s)
+      GitHub   63 KB/s  (link from api.github.com, 5 of 13 addresses answered)
+      CNB      7.4 MB/s
+      Using CNB (fastest connection 3.9 MB/s)
+[5/7] Downloading neutrino-client_0.7.8_amd64.deb (87.5 MB) from CNB
+      [###########.............]  46%  40.4/87.5 MB  5.1 MB/s  9 s left
+[6/7] Checking the file's SHA256 ............ ok
+[7/7] Installing neutrino-client_0.7.8_amd64.deb
+```
+
+It reads the latest tag from `latest.json` on the release sites, and for the
+site on `github.com` from GitHub's API listing of the latest release too,
+all at once, unless `NEUTRINO_VERSION` names one; the fastest answer naming
+a tag is taken, as a version list's is. It fetches `SHA256SUMS` from the site
+whose answer named the tag, then from the others in order. It then tests
+every site with the package for 3 seconds in all and downloads it from the
+fastest into a temporary directory, checking it against `SHA256SUMS`. The
+test reads a site's file over two ranged connections at once, and a site's
+speed is the bytes of its connections over their time, the wait for the
+first byte counted. A site that sent nothing in the 3 seconds comes after
+those that did, and a site that failed is left out. When the site's fastest
+test connection measured 2 MB/s or more, the package comes over one
+connection, and the line that names the site chosen gives that speed; below,
+over 16 connections at once, each taking ranges of the file, a range being the file's size over 128, within
+256 KiB and 1 MiB. Every 8 seconds a connection that received less than half
+of the average connection's speed is closed, and curl ends one under 1 KB/s
+for 8 seconds; the range goes on from the byte it stopped at, on the next
+address. A site that fails, answers a range with the whole file, or sends
+bytes that do not match the digest hands the download to the next site: one
+connection goes on where the last one stopped, and ranges already whole are
+kept. A mismatch, a system and architecture no package is published for, or
+no site serving the file stops the script with one sentence, which names
+each site and why it failed.
+
+For the site on `github.com` the script first reads the hosts file
+`https://raw.hellogithub.com/hosts` for at most 1.5 seconds and takes from it
+an IPv4 address for `github.com`, for `api.github.com`, and for
+`objects.githubusercontent.com`, which serves
+`release-assets.githubusercontent.com` too. curl reaches a name at such an
+address with `--resolve`, so the server's certificate is still checked
+against the name, and a wrong address fails and serves no other file. When
+the file is not reached, DNS alone is used. A file on GitHub takes two
+steps. First its signed address: asked of the release page,
+`github.com/<owner>/<repository>/releases/download/<tag>/<file>`, and, once
+the API's listing names the file's id, of
+`api.github.com/repos/<owner>/<repository>/releases/assets/<id>` with
+`Accept: application/octet-stream`, each through DNS and through the hosts
+file's address, all at once, the first `Location` taken. Then the file
+servers: the test reads the file over one ranged connection to each address
+at once, DNS's, the hosts file's, and the twelve addresses the script keeps,
+dated, that served a release file when they were written. The download
+spreads its ranges over the addresses that answered, DNS left out when two
+named addresses did, since DNS's answer may change. A range answered 401 or
+403 asks for a new signed address, which holds about an hour. When GitHub's
+turn comes with no signed address, it is asked again for up to 60 seconds.
+`install.ps1` does all of this with Windows' own `curl.exe`, which every
+Windows from 10 1803 carries, with `--ssl-no-revoke` as .NET's own client
+checks no revocation: .NET's HTTP client in Windows PowerShell 5.1 cannot
+reach a name at a chosen address.
+
+The reasons, measured on a line in China where GitHub is slow: DNS at
+times answered `127.0.0.1` for `release-assets.githubusercontent.com`, and
+`github.com` at times answered on no address while `api.github.com` did.
+One connection to a file server held 10 to 90 KB/s and 16 connections about
+435 KB/s, and a quarter to half of new connections failed. A range that went on where it stopped took a
+45 MB package in half the time of one fetched again from its start, and
+closing connections under half of the average gave the most of the rules
+tried. From the United States every way works, the test measures far above
+2 MB/s, and the download is one connection. The test's speed of GitHub is
+the sum over every file-server address, while one connection gets about
+what one address gives, so the fastest address alone sets the choice.
+
+`--uninstall` lists the Neutrino packages the machine holds, each with what
+its removal takes away and keeps, asks `Remove them? [y/N]` on the terminal,
+and removes them in the order client, agent, hub, the one administrator
+prompt before the first; a component named limits it to that one, and
+`--yes` asks nothing. With no terminal and no `--yes` it removes nothing and
+says so. On Linux it runs `apt-get remove`, `dnf remove` or `pacman -R`,
+each keeping the package's configuration and state. On macOS, which has no
+uninstaller, the hub's removal is `nhub reset network --yes`, which hands
+the network back and stops the hub's job, then the uninstall page's
+commands for its app, its job and its command; the agent's is
+`nagent service uninstall --yes`, which removes the agent's program and
+job; the client's is the page's commands. After each, `pkgutil --forget`
+drops the package's receipt, so a later install is a new one and no
+upgrade. Each keeps its configuration and
+state, as a Linux removal does. On Windows
+it runs `msiexec /x <product code> /qn /norestart`, the client's with
+`ISCONFIGKEPT=1`, which keeps each account's client configuration, the
+product codes read from Windows' list of installed programs;
+`install.ps1 -Uninstall` lists and asks in the person's own window, then
+asks Windows for administrator rights once.
 
 Run as a person, `install.sh` asks sudo for the password once before it
 downloads anything, and asks nothing when `sudo -n true` already succeeds.
