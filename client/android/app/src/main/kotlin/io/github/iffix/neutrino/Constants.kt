@@ -633,5 +633,8 @@ const val CLIENT_UPDATE_PROBE_BYTES = 1024 * 1024
 /** How long a download may go with no byte before it moves to the next site, in seconds. */
 const val CLIENT_UPDATE_STALL_S = 20L
 
+/** The User-Agent every request of the update check sends, as the desktop client's. */
+const val CLIENT_UPDATE_USER_AGENT = "neutrino-client"
+
 /** The largest `latest.json` or `SHA256SUMS` read. */
 const val CLIENT_UPDATE_DOCUMENT_BYTES_MAX = 1024 * 1024
