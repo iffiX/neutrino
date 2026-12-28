@@ -3153,20 +3153,68 @@ def test_an_obsolete_module_s_versions_read_locked(api, tmp_path, monkeypatch):
     assert view["is_locked"] is True
 
 
-def test_the_catalog_carries_each_module_s_capabilities_and_obsolete_flag(
-    api, monkeypatch
-):
-    client, runtime = api
-    with_components(runtime, monkeypatch, is_obsolete=True)
+def fakedesk_catalog(client, monkeypatch) -> list:
     monkeypatch.setattr(
         device_modules,
         "read_module_catalog",
         lambda: {"categories": ["ai_editor"], "modules": [{"name": "fakedesk"}]},
     )
-
-    rows = client.get(f"{MODULE_PATH}/catalog", params={"device_id": DEVICE}).json()[
+    return client.get(f"{MODULE_PATH}/catalog", params={"device_id": DEVICE}).json()[
         "modules"
     ]
 
+
+def test_the_catalog_carries_each_module_s_capabilities_and_obsolete_flag(
+    api, monkeypatch
+):
+    client, runtime = api
+    with_components(runtime, monkeypatch, is_obsolete=True)
+    runtime.device_modules[DEVICE] = {"fakedesk": {"state": "stopped"}}
+
+    rows = fakedesk_catalog(client, monkeypatch)
+
     assert rows[0]["capabilities"] == ["network_app", "desktop"]
     assert rows[0]["is_obsolete"] is True
+    assert rows[0]["is_shown"] is True
+
+
+@pytest.mark.parametrize("state", ["absent", ""])
+def test_an_obsolete_module_the_machine_lacks_has_no_card_and_no_row(
+    api, monkeypatch, state
+):
+    from tests.web.device_api_box import BoxRegistry
+
+    client, runtime = api
+    with_components(runtime, monkeypatch, is_obsolete=True)
+    if state:
+        runtime.device_modules[DEVICE] = {"fakedesk": {"state": state}}
+        BoxRegistry.device.shown_modules = ["fakedesk"]
+
+    assert fakedesk_catalog(client, monkeypatch) == []
+    assert fakedesk_row(client)["is_shown"] is False
+
+
+def test_an_obsolete_module_s_checked_card_keeps_its_row_while_its_state_is_unknown(
+    api, monkeypatch
+):
+    from tests.web.device_api_box import BoxRegistry
+
+    client, runtime = api
+    with_components(runtime, monkeypatch, is_obsolete=True)
+    BoxRegistry.device.shown_modules = ["fakedesk"]
+
+    assert fakedesk_row(client)["is_shown"] is True
+    assert [row["name"] for row in fakedesk_catalog(client, monkeypatch)] == [
+        "fakedesk"
+    ]
+
+
+def test_a_supported_module_the_machine_lacks_keeps_its_card(api, monkeypatch):
+    client, runtime = api
+    with_components(runtime, monkeypatch)
+    runtime.device_modules[DEVICE] = {"fakedesk": {"state": "absent"}}
+
+    rows = fakedesk_catalog(client, monkeypatch)
+
+    assert [row["name"] for row in rows] == ["fakedesk"]
+    assert rows[0]["is_shown"] is False

@@ -72,9 +72,6 @@ def served(monkeypatch):
     monkeypatch.setattr(run, "_configured_https_port", lambda: 443)
     monkeypatch.setattr(run, "_prepare_transport", lambda: None)
     monkeypatch.setattr(run, "_follow_local_agent", lambda: None)
-    monkeypatch.setattr(
-        run, "_listen_app_forwards", lambda host: recorded.update(forward_host=host)
-    )
     monkeypatch.setattr(run, "watch_served_context", recorded["watched"].append)
     monkeypatch.setattr(
         run, "_stop_samplers", lambda: recorded["steps"].append("samplers stopped")
@@ -91,12 +88,6 @@ def test_the_panel_writes_the_port_it_listens_on_to_its_file(served, port, expec
     run._serve_panel(arguments(port))
 
     assert read_panel_port() == expected
-
-
-def test_the_app_forwards_listen_where_the_panel_listens(served):
-    run._serve_panel(argparse.Namespace(host="10.0.0.2", port=None, reload=False))
-
-    assert served["forward_host"] == "10.0.0.2"
 
 
 def test_two_panel_servers_each_on_its_own_port(served, monkeypatch):

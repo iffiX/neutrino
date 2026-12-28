@@ -201,6 +201,9 @@ def test_a_linux_instance_runs_on_its_socket_with_its_connection_token(tmp_path)
     )
     assert service.files == ((token_path, connection_token(SECRET)),)
     assert service.directories == (os.path.join(module_dir, "run", "ann"),)
+    assert service.stale_files == (
+        os.path.join(module_dir, "run", "ann", "vs_codium.sock"),
+    )
     assert service.listen_port == 0
     assert service.working_directory == "~"
     assert hooks.page_port_field == ""
@@ -220,6 +223,7 @@ def test_a_windows_instance_listens_on_its_loopback_port_with_its_password():
     assert service.password == "pw"
     assert service.listen_port == 40001
     assert service.directories == ()
+    assert service.stale_files == ()
     assert hooks.page_port_field == "upstream_port"
 
 
@@ -232,6 +236,9 @@ def test_a_mac_instance_carries_the_accounts_home_and_shell(tmp_path):
     assert service.environment["HOME"] == "/Users/ann"
     assert service.environment["SHELL"] == "/bin/zsh"
     assert service.environment["USER"] == "ann"
+    assert service.stale_files == (
+        os.path.join(str(tmp_path), "run", "ann", "vs_codium.sock"),
+    )
 
 
 def test_the_connection_token_and_the_cookie_key_differ_per_secret():

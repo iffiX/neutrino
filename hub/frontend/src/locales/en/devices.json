@@ -471,6 +471,7 @@
   "ui.web_shares.title": "App shares",
   "ui.web_shares.until_revoked": "Until revoked",
   "ui.services.open": "Open",
+  "ui.services.open_on_client": "Open it with the client",
   "ui.services.group_terminal": "Terminals",
   "ui.services.terminals_empty": "No terminal sessions yet",
   "ui.services.terminal_where": "{account} on {machine}",

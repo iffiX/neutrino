@@ -6,7 +6,8 @@ served over a fake pipe API. Pinned here: the socket is open to every
 account, a request reaches the daemon as sent and its answer comes back
 whole, an oversized or unreadable request is refused without reaching the
 daemon, a daemon that raises answers ``client_internal`` and keeps serving,
-a stale socket is replaced, a stop takes the socket away, and the pipe's
+a stale socket is replaced, a stop takes the socket away and leaves one another
+daemon bound at the path, a second daemon leaves the first one's socket, and the pipe's
 descriptor admits interactive users without letting them make an instance;
 a request asked as the holder of a daemon that started again is answered
 after one ``hold``, and a refusal that stands after the ``hold`` is the
@@ -140,6 +141,36 @@ def test_a_stale_socket_is_replaced_and_a_stop_takes_it_away(tmp_path):
     assert not os.path.exists(address)
     with pytest.raises(OSError):
         ask_client_daemon(address, {"verb": "status"}, timeout_s=1)
+
+
+def test_a_second_daemon_that_starts_and_stops_leaves_the_first_ones_socket(
+    served,
+):
+    address, _daemon, _server = served
+    held = os.stat(address).st_ino
+    second = DaemonSocketServer(daemon=RecordingDaemon(), address=address, log=discard)
+
+    with pytest.raises(OSError):
+        second.start()
+    second.stop()
+
+    assert os.stat(address).st_ino == held
+    assert ask_client_daemon(address, {"verb": "status"})["is_running"] is False
+
+
+def test_a_stop_leaves_a_socket_another_daemon_bound_at_the_path(tmp_path):
+    address = str(tmp_path / "daemon.sock")
+    first = DaemonSocketServer(daemon=RecordingDaemon(), address=address, log=discard)
+    first.start()
+    os.unlink(address)
+    later = DaemonSocketServer(daemon=RecordingDaemon(), address=address, log=discard)
+    later.start()
+
+    first.stop()
+
+    assert ask_client_daemon(address, {"verb": "status"})["is_running"] is False
+    later.stop()
+    assert not os.path.exists(address)
 
 
 def test_nothing_listening_is_an_os_error(tmp_path):

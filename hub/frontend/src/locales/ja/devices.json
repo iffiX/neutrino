@@ -471,6 +471,7 @@
   "ui.web_shares.title": "アプリ共有",
   "ui.web_shares.until_revoked": "取り消すまで",
   "ui.services.open": "開く",
+  "ui.services.open_on_client": "クライアントで開いてください",
   "ui.services.group_terminal": "ターミナル",
   "ui.services.terminals_empty": "ターミナルセッションはまだありません",
   "ui.services.terminal_where": "{machine}の{account}",

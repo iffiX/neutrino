@@ -310,7 +310,13 @@ def list_modules(
                 ),
                 task_id=module_task_id(runtime, key, name),
                 is_carried=is_carried,
-                is_shown=is_shown(device, name, reported["state"], is_carried),
+                is_shown=is_shown(
+                    device,
+                    name,
+                    reported["state"],
+                    is_carried,
+                    is_module_obsolete=is_obsolete(manifest),
+                ),
                 **{**reported, "details": panel_details(reported["details"])},
             )
         )
@@ -376,7 +382,14 @@ def component_views(
     ]
 
 
-def is_shown(device: ManagedDevice, name: str, state: str, is_carried: bool) -> bool:
+def is_shown(
+    device: ManagedDevice,
+    name: str,
+    state: str,
+    is_carried: bool,
+    *,
+    is_module_obsolete: bool = False,
+) -> bool:
     """Whether the machine page shows one module's tab.
 
     Args:
@@ -385,12 +398,19 @@ def is_shown(device: ManagedDevice, name: str, state: str, is_carried: bool) -> 
         name: The module.
         state: The module's state as last reported.
         is_carried: Whether the agent's package carries it.
+        is_module_obsolete: Whether the module is no longer supported.
 
     Returns:
         True for a carried module, for one that is not ``absent`` on the
-        machine, and for one the catalog's cards checked.
+        machine, and for one the catalog's cards checked; for a module no
+        longer supported, only while it is not ``absent``, a checked card
+        standing for it while its state is unknown.
     """
-    if is_carried or name in device.shown_modules:
+    if is_carried:
+        return True
+    if is_module_obsolete and state == CHANNEL_MODULE_STATE_ABSENT:
+        return False
+    if name in device.shown_modules:
         return True
     return state not in (STATE_UNKNOWN, CHANNEL_MODULE_STATE_ABSENT)
 
@@ -407,7 +427,8 @@ def module_catalog(
 
     Returns:
         The categories in their order and the modules the hub has a
-        manifest of in the catalog's order, each with whether the machine's
+        manifest of in the catalog's order, a module no longer supported
+        only where its tab shows, each with whether the machine's
         platform has an entry, whether the agent carries it, whether its tab
         is on the page, and its state as last reported.
 
@@ -429,6 +450,12 @@ def module_catalog(
         _, entry = resolve_platform_entry(manifest, platform)
         is_carried = DEVICE_METHOD_AGENT in manifest_methods(manifest)
         state = module_status(runtime, key, name, manifest=manifest)["state"]
+        is_module_obsolete = is_obsolete(manifest)
+        is_module_shown = is_shown(
+            device, name, state, is_carried, is_module_obsolete=is_module_obsolete
+        )
+        if is_module_obsolete and not is_module_shown:
+            continue
         rows.append(
             ModuleCatalogEntryView(
                 name=name,
@@ -440,11 +467,11 @@ def module_catalog(
                     else True
                 ),
                 is_carried=is_carried,
-                is_shown=is_shown(device, name, state, is_carried),
+                is_shown=is_module_shown,
                 state=state,
                 requires=entry_requires(entry),
                 capabilities=module_capabilities(name, manifest, entry),
-                is_obsolete=is_obsolete(manifest),
+                is_obsolete=is_module_obsolete,
             )
         )
     return ModuleCatalogView(

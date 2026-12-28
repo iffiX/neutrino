@@ -42,7 +42,10 @@ msi's uninstall removes it. On Linux the agent makes the program's
 `desktop` runs nothing of the program, as VS Code's
 ([vscode.md](vscode.md)): it tests `desktop/resources/app/package.json` on
 Linux, `%ProgramFiles%\VSCodium\VSCodium.exe` on Windows and the bundle's
-`Contents/Info.plist` on macOS.
+`Contents/Info.plist` on macOS. The `verify` of `web` tests
+`web/out/server-main.js` on every system and runs nothing of the server:
+`codium-server --version` run as root writes `.vscodium-server` in root's
+home.
 
 | Rule | Reason |
 | --- | --- |
@@ -56,6 +59,11 @@ runs the server's own Node.js on `out/server-main.js`:
 | --- | --- |
 | Linux, macOS | `--socket-path <run-dir>/vs_codium.sock`, `<run-dir>` being `vs_codium/run/<account>/` under the state root, owned by the account, mode 700, so root and the account alone open it |
 | Windows | `--host 127.0.0.1 --port <upstream port>`, a loopback port the agent picks and keeps in the record as `upstream_port` |
+
+The socket is the service's stale file, deleted before each start
+([module_template.md](../module_template.md), "The run"): the server
+leaves it when it stops, and a start on a socket that is there fails with
+`EADDRINUSE` and keeps running with nothing listening.
 
 On every system it runs with `--connection-token-file` naming
 `vs_codium/tokens/<account>.token`, the account's own file, mode 600, which

@@ -12,7 +12,7 @@ import { WebShareModal } from "../components/web_share_modal";
 import { apiPost, describeError } from "../api_client";
 import { getLanguage, t, useLanguage } from "../i18n";
 import { moduleTitle } from "../module_title";
-import { hubHost, isThroughClient } from "../origins";
+import { hubHost, isOnHub, isThroughClient } from "../origins";
 import { useApiResource } from "../use_api_resource";
 import { useAuth } from "../use_auth";
 import { useConfirm } from "../use_confirm";
@@ -206,6 +206,8 @@ export function ServicesPage() {
     !isOpenedByClient &&
     settings.data !== null &&
     !isThroughClient(settings.data);
+  // Whether the browser is on the hub itself, where the app forwards listen.
+  const isOpenOnHub = isOpenShown && isOnHub(settings.data);
   const [isDeclaring, setIsDeclaring] = useState(false);
   // The web entry whose Share is open, read with the clients' list.
   const [sharedEntryId, setSharedEntryId] = useState<string | null>(null);
@@ -283,6 +285,7 @@ export function ServicesPage() {
                 key={app.id}
                 app={app}
                 isOpenShown={isOpenShown}
+                isOpenOnHub={isOpenOnHub}
                 onChanged={resource.setData}
                 onShare={setSharedEntryId}
               />
@@ -349,13 +352,21 @@ interface AppRowProps {
   app: AppView;
   /** Whether each web entry carries Open: the panel was reached directly. */
   isOpenShown: boolean;
+  /** Whether Open is enabled: the browser is on the hub itself. */
+  isOpenOnHub: boolean;
   onChanged: (view: ServiceListView) => void;
   /** Opens the App share dialog with a web entry chosen. */
   onShare: (entryId: string) => void;
 }
 
 /** One app: its title, its machine, its entries, and where it comes from. */
-function AppRow({ app, isOpenShown, onChanged, onShare }: AppRowProps) {
+function AppRow({
+  app,
+  isOpenShown,
+  isOpenOnHub,
+  onChanged,
+  onShare,
+}: AppRowProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
   const confirm = useConfirm();
@@ -439,7 +450,10 @@ function AppRow({ app, isOpenShown, onChanged, onShare }: AppRowProps) {
             <button
               type="button"
               className="button button--ghost button--small"
-              disabled={isOpening || webEntry.is_healthy === false}
+              disabled={
+                !isOpenOnHub || isOpening || webEntry.is_healthy === false
+              }
+              title={isOpenOnHub ? undefined : t("ui.services.open_on_client")}
               onClick={() => void open(webEntry)}
             >
               {isOpening ? (

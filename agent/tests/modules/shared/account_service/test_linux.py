@@ -9,7 +9,8 @@ instance is started again and an unchanged one only kept up; a stop keeps
 the unit enabled; a remove disables it and deletes what it ran from; and
 the states are read off ``systemctl is-active``; and a define takes away
 the user manager's template, its units, the ``session/`` folder and the log
-files a build that ran the instances in the desktop session left.
+files a build that ran the instances in the desktop session left; each
+stale file is deleted by an ``ExecStartPre`` before the program starts.
 """
 
 import os
@@ -132,6 +133,18 @@ def test_a_discarded_output_goes_to_systemds_null():
         discarded
     )
     assert "StandardOutput" not in kept and "StandardError" not in kept
+
+
+def test_each_stale_file_is_deleted_as_the_account_before_the_start():
+    unit = render_unit(
+        service_with(account="%i", stale_files=("/srv/demo/run/%i/demo.sock",)),
+        environment_dir="/etc/x",
+    )
+    kept = render_unit(service_with(account="%i"), environment_dir="/etc/x")
+
+    assert "ExecStartPre=-/bin/rm -f -- /srv/demo/run/%i/demo.sock\nExecStart=" in unit
+    assert "User=%i" in unit
+    assert "ExecStartPre" not in kept
 
 
 def test_an_environment_file_is_bare_or_quoted():

@@ -1266,9 +1266,10 @@ agent's log naming it, so the next journal shows why. `journal` answers while an
 does not wait for the state to settle. Every log comes oldest line first,
 one line per `data` record, at most the number of lines the verb asked for
 ([protocol.md](protocol.md), "The verbs on a `command` stream"). A journal
-never shows a secret: a token in a URL's query (`?tkn=`, `?token=`) or on a
-line of its own is masked before the text leaves the agent, and a reinstall's output goes
-through the same mask. The mask runs on a whole line before a line too long
+never shows a secret: a token parameter in a URL's query (`tkn=`, `token=`,
+`connection-token=`) is left out whole, the address showing without it, and a
+token on a line of its own reads `***`, before the text leaves the agent. A
+reinstall's output goes through the same mask. The mask runs on a whole line before a line too long
 for one record is cut ([transport.md](transport.md), "The stream layer"), so
 a cut never leaves part of a token.
 

@@ -4,7 +4,7 @@ What these pin: the lines come oldest first, capped, blank lines dropped; a
 needle keeps only the lines that hold it and reads further back than a
 plain tail; a skipped text leaves out the lines that hold it before the cap; a file longer than the read starts at its first whole line; a
 file another handle holds open for writing reads; a file not written yet
-reads as no lines, and a path that is no file is an OSError. The mask hides a token in a URL's query and a token on
+reads as no lines, and a path that is no file is an OSError. The mask leaves a token parameter out of a URL and hides a token on
 a line of its own, and leaves every other line as it was.
 """
 
@@ -96,15 +96,21 @@ def test_a_path_that_is_no_file_is_an_os_error(tmp_path):
 TOKEN = "zZ2Z4CWHAnCH_qiBdPeGKRIh_NoaXewv"  # scan: allow
 
 
-def test_a_token_in_a_url_is_masked():
+def test_a_token_in_a_url_is_left_out_whole():
     line = f"lab: Web UI available at http://0.0.0.0:8000?tkn={TOKEN}"
 
-    assert mask_secrets(line) == "lab: Web UI available at http://0.0.0.0:8000?tkn=***"
+    assert mask_secrets(line) == "lab: Web UI available at http://0.0.0.0:8000"
 
 
-def test_a_token_in_a_query_with_more_after_it_is_masked_alone():
+def test_a_token_in_a_query_with_more_around_it_is_left_out_alone():
     assert mask_secrets("open http://h:3001/?token=abc&x=1 now") == (
-        "open http://h:3001/?token=***&x=1 now"
+        "open http://h:3001/?x=1 now"
+    )
+    assert mask_secrets("open http://h/?x=1&tkn=abc&y=2 now") == (
+        "open http://h/?x=1&y=2 now"
+    )
+    assert mask_secrets("open http://h/?x=1&connection-token=abc") == (
+        "open http://h/?x=1"
     )
 
 

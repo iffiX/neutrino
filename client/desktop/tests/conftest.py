@@ -18,7 +18,9 @@ opening a password dialog or a browser on the developer's desktop. A
 program of one of these names that a test placed under the temporary
 directory, a fake, runs. Python's own ``webbrowser`` is refused the same
 way. An audit hook fails a test that writes, creates, renames or removes a
-file outside its temporary folders.
+file outside its temporary folders, and a test after which a file of the
+outer runtime folder's ``neutrino`` folder, where a running client keeps
+its sockets, is gone or replaced fails.
 """
 
 import base64
@@ -367,6 +369,45 @@ def _guard_files(event: str, arguments: tuple) -> None:
 
 
 sys.addaudithook(_guard_files)
+
+# The runtime folder the suite started with, read before any test points it
+# under its own tmp_path; the person's running client keeps its sockets
+# there.
+OUTER_RUNTIME_DIR = os.environ.get("XDG_RUNTIME_DIR", "")
+
+
+def _outer_neutrino_files() -> dict:
+    """Each file of the outer runtime folder's ``neutrino`` folder, by name,
+    to its device and inode; empty when there is none."""
+    folder = os.path.join(OUTER_RUNTIME_DIR, "neutrino") if OUTER_RUNTIME_DIR else ""
+    try:
+        names = os.listdir(folder) if folder else []
+    except OSError:
+        return {}
+    files = {}
+    for name in names:
+        try:
+            held = os.lstat(os.path.join(folder, name))
+        except OSError:
+            continue
+        files[name] = (held.st_dev, held.st_ino)
+    return files
+
+
+@pytest.fixture(autouse=True)
+def _no_test_touches_the_outer_runtime_folder():
+    """Fail a test after which a file of the outer runtime folder's
+    ``neutrino`` folder is gone or replaced, by the test or a process it
+    started."""
+    before = _outer_neutrino_files()
+    yield
+    after = _outer_neutrino_files()
+    changed = sorted(name for name, held in before.items() if after.get(name) != held)
+    if changed:
+        pytest.fail(
+            f"the test removed or replaced {changed} in "
+            f"{os.path.join(OUTER_RUNTIME_DIR, 'neutrino')}"
+        )
 
 
 @pytest.fixture(autouse=True)

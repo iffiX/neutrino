@@ -1035,6 +1035,33 @@ def test_vscodium_verifies_its_desktop_program_by_a_file_alone(key, desktop):
     assert verify["desktop"] == desktop
 
 
+@pytest.mark.parametrize(
+    "key, web",
+    [
+        (
+            "linux-amd64",
+            "test -f /var/lib/neutrino/agent/vs_codium/web/out/server-main.js",
+        ),
+        (
+            "windows-amd64",
+            'if exist "%ProgramData%\\Neutrino\\agent\\state\\vs_codium\\web\\out\\'
+            'server-main.js" (exit 0) else (exit 1)',
+        ),
+        (
+            "darwin-arm64",
+            'test -f "/Library/Application Support/Neutrino/agent/state/vs_codium/'
+            'web/out/server-main.js"',
+        ),
+    ],
+)
+def test_vscodium_verifies_its_web_server_by_a_file_alone(key, web):
+    verify = entry_params(load_module_manifests()["vs_codium"]["platforms"][key])[
+        "verify"
+    ]
+
+    assert verify["web"] == web
+
+
 def test_vscode_names_its_desktop_shortcut_on_each_system():
     desktop = load_module_manifests()["vscode"]["components"]["desktop"]["desktop"]
 
@@ -1094,6 +1121,43 @@ VS_CODIUM_SOURCES = [
 ]
 
 
+@pytest.mark.parametrize(
+    "family, packages",
+    [
+        ("debian", ["libegl1", "libgles2", "zstd"]),
+        ("rhel", ["libglvnd-egl", "libglvnd-gles", "zstd"]),
+        ("arch", ["libglvnd", "zstd"]),
+        ("alpine", ["zstd"]),
+    ],
+)
+@pytest.mark.parametrize("arch", ["amd64", "arm64"])
+def test_openidea_installs_the_gl_libraries_its_appimage_loads_per_family(
+    family, packages, arch
+):
+    manifest = load_module_manifests()["openidea"]
+    platform = {"os": "linux", "family": family, "arch": arch}
+
+    key, entry = resolve_platform_entry(manifest, platform)
+    generic = manifest["platforms"][f"linux-{arch}"]
+
+    assert entry_params(entry).get("packages") == packages
+    assert key == (f"linux-{arch}" if family == "alpine" else f"linux-{family}-{arch}")
+    assert _without_packages(entry_params(entry)) == _without_packages(
+        entry_params(generic)
+    )
+
+
+def _without_packages(params: dict) -> dict:
+    return {name: value for name, value in params.items() if name != "packages"}
+
+
+@pytest.mark.parametrize("name", ["openidea", "grok_build_desktop"])
+def test_a_zstd_appimage_s_linux_entries_install_zstd_for_its_icon(name):
+    for key, entry in load_module_manifests()[name]["platforms"].items():
+        if key.startswith("linux"):
+            assert "zstd" in entry_params(entry)["packages"], key
+
+
 def test_vs_codium_pins_its_web_server_and_desktop_program_per_platform():
     """VSCodium's GitHub release is the feed and the first source, TUNA's
     mirror the second; the web server lands in ``web`` and the desktop
@@ -1139,7 +1203,7 @@ def test_vs_codium_pins_its_web_server_and_desktop_program_per_platform():
             "sources": VS_CODIUM_SOURCES,
         }
         assert set(params["verify"]) == {"web", "desktop"}
-        assert "--version" in params["verify"]["web"]
+        assert "--version" not in params["verify"]["web"]
         assert "--version" not in params["verify"]["desktop"]
 
 

@@ -34,8 +34,9 @@ its digest the `sha512` the version's `latest.yml` names for the file. The
 
 The `desktop` component's shortcut is named ZCode
 ([../module_template.md](../module_template.md), "Shortcuts"): on Linux its
-`Exec` sets `APPIMAGE_EXTRACT_AND_RUN=1` before the AppImage, with no icon
-of its own; on macOS `/Applications/ZCode.app`, a link to the bundle; on
+`Exec` sets `APPIMAGE_EXTRACT_AND_RUN=1` before the AppImage, and its icon is
+the one the AppImage carries, read out of its gzip image
+([../module_template.md](../module_template.md), "Shortcuts"); on macOS `/Applications/ZCode.app`, a link to the bundle; on
 Windows `ZCode.lnk` in the Start menu every account sees, its target
 `zcode\app\ZCode.exe`.
 

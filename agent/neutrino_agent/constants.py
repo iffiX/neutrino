@@ -720,6 +720,9 @@ AGENT_DESKTOP_WINDOWS_START_MENU_PARTS = (
     "Programs",
 )
 AGENT_DESKTOP_DARWIN_APPLICATIONS_DIR = "/Applications"
+# The end of an AppImage's name, whose shortcut takes the icon the image
+# carries where the recipe names none.
+AGENT_DESKTOP_APPIMAGE_SUFFIX = ".appimage"
 # The folders whose session files say a Linux machine has a desktop, and the
 # program a Windows machine with a desktop runs it as.
 AGENT_DESKTOP_LINUX_SESSION_DIRS = (

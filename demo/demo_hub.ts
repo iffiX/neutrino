@@ -320,6 +320,18 @@ const COMFYUI_BUILD_STEPS: ModuleTask["steps"] = [
 const MEMORY_TOTAL_MB: Record<number, number> = { 0: 65536, 1: 16384 };
 const MEMORY_TOTAL_DEFAULT_MB = 16384;
 
+/** Whether a module's tab shows: a module no longer supported only while
+ * the machine has it. */
+function isModuleShown(
+  held: DemoModuleState | undefined,
+  spec: DemoModuleSpec,
+): boolean {
+  if (held === undefined) {
+    return false;
+  }
+  return held.isShown && !(spec.isObsolete && held.state === "absent");
+}
+
 function moduleState(
   state: string,
   isTermsAccepted: boolean = false,
@@ -1518,7 +1530,7 @@ export class DemoHub {
       details: this.moduleDetails(device, spec),
       is_supported: true,
       is_carried: spec.isCarried,
-      is_shown: held.isShown,
+      is_shown: isModuleShown(held, spec),
       uninstall_data: spec.uninstallData,
       requires: spec.requires,
       is_configured: held.state !== "absent",
@@ -1574,7 +1586,10 @@ export class DemoHub {
     const device = this.device(deviceId);
     return {
       categories: DEMO_MODULE_CATEGORIES,
-      modules: [...DEMO_MODULES]
+      modules: DEMO_MODULES.filter(
+        (spec) =>
+          !spec.isObsolete || isModuleShown(device.modules[spec.name], spec),
+      )
         .sort(
           (one, other) =>
             DEMO_MODULE_CATEGORIES.indexOf(one.category) -
@@ -1586,7 +1601,7 @@ export class DemoHub {
           category: spec.category,
           is_supported: true,
           is_carried: spec.isCarried,
-          is_shown: device.modules[spec.name]?.isShown ?? false,
+          is_shown: isModuleShown(device.modules[spec.name], spec),
           state: device.modules[spec.name]?.state ?? "absent",
           requires: spec.requires,
           capabilities: spec.capabilities,

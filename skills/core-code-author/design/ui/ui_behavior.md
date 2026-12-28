@@ -492,6 +492,7 @@ same component is every such list; none gets a table or a second idiom.
 | --- | --- |
 | The list is part of its panel's draft: an added or removed row lights the frame, and the apply bar writes the whole list. | A list inside a frame stages, as "Inline forms" states. |
 | Editors side by side share their rows, the label and hint, the list, and the add, in one grid (`.string_list_row`). | A longer hint or a taller list on one side moves nothing out of line on the other. |
+| A list's chips keep their own height and sit at the top of their box when the row makes the box taller. | A container's **Ports** chip grew to the height of the **Volumes** list beside it. |
 | A row keeps the order it was added in, and that order is the order the backend uses. Reordering is removing a row and adding it again. | The chips have no drag handle, and the order is rarely changed. |
 | A blank row or a duplicate is dropped at the add; what the value means is checked by the backend, and its refusal shows on the apply bar. | The editor keeps the list tidy and the backend owns the rules. |
 | Text typed into the input and not added is a change: it lights the frame and its apply bar, and the bar's **Apply** first adds it to its list as **Add** does, a blank or a duplicate dropped, then applies while the frame still holds a change. **Reset** empties the input. Each frame that holds an editor gives its editors and its bar one record of the typed rows (`use_unadded_rows.ts`). | In the lab a port typed into a container's **Ports** without **Add** was dropped while the apply said `Applied.` |
@@ -796,6 +797,7 @@ on the row changes.
 | Rule | Reason |
 | --- | --- |
 | **Open** shows while the session's `is_opened_by_client` is false and the page's own address is no client's loopback forward, a loopback host on a port other than the panel's (`isThroughClient` in `origins.ts`), and is disabled while its entry reads unhealthy. | A panel a client opened is reached at the client's loopback forward, a password session there included, and the hub's app forwards are not; the client's Apps page opens the app there. An unhealthy entry has no app to open, as a client's button rule says ([client.md](../client.md), "The button rule"). |
+| **Open** is enabled only in a browser on the hub itself, a page whose host is a loopback host on one of the panel's own ports (`isOnHub` in `origins.ts`). On any other page it is disabled, its title `ui.services.open_on_client`. | The app forwards listen on the hub's loopback alone ([protocol.md](../protocol.md), "The app forwards"). An app such as VSCodium opened from another computer through a forward that writes `Host` as `127.0.0.1` sent its WebSocket to the browser's own computer. The client opens the app there. |
 | The tab opens before the request and with no `opener`, and goes to the app once the answer comes. | A browser blocks a tab a page opens after it waited for an answer, and the app's page gets no hold on the panel's. |
 | **Open** sits at the row's right with **Share**, **Test**, **Delete** and the source chip, and wraps with them; it never sits beside an entry's address. | A row keeps its actions in one place ("Where buttons live"), and one **Open** per app is what a client's Apps page gives. |
 | The chip keeps the address a client's Apps page shows. | The forward's port is the tab's alone; a program on another computer keeps the client's address. |
@@ -1091,7 +1093,10 @@ module, and that row scrolls sideways.
 **+ Add module** opens the module catalog, a dialog in the install dialog's
 frame, wider: the title with a search box at its right, a row of activity
 filters (`ui.module_catalog.category_<id>`, **All** first), and a grid of
-cards, one per module the hub has a manifest of, each the module's icon,
+cards, one per module `GET /api/agent/module/catalog` lists, every module
+the hub has a manifest of but one no longer supported on a machine without
+it ([agent/module_install.md](../agent/module_install.md), "A module no
+longer supported"), each the module's icon,
 its name, one line on it, a check at its top right, and at its foot its
 activity and its capability chip, as on the machine page's tab. A card
 whose entry reads `is_obsolete` adds `ui.modules.obsolete` in the warn tone
@@ -1440,7 +1445,7 @@ carries them:
 | Tab | Its panel | Idiom |
 | --- | --- | --- |
 | Terminal | **Enabled accounts**, each check row showing the account's shell | one configurable `settings_group` with its own apply bar, `ui.terminal_module.apply` |
-| SSH server | **Enabled accounts**, each enabled account's row ending with its instance's host key fingerprint in mono, `ui.ssh_server.host_key` | one configurable `settings_group` with its own apply bar, `ui.ssh_server.apply` |
+| SSH server | **Enabled accounts**, each enabled account's row ending with its instance's host key fingerprint in mono, `ui.ssh_server.host_key`, which wraps anywhere inside the row on a narrow screen | one configurable `settings_group` with its own apply bar, `ui.ssh_server.apply` |
 | Remote desktop | one switch, `ui.remote_desktop_module.switch`, with its description | one configurable `settings_group` with its own apply bar, `ui.remote_desktop_module.apply`; a failed step shows its code's words under it, and the apply bar's Apply tries again |
 
 The Hermes WebUI tab draws its state, its log and its buttons, and the

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.SystemClock
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import androidx.activity.compose.BackHandler
@@ -67,13 +68,18 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.iffix.neutrino.RDP_PINCH_SLOP_PX
+import io.github.iffix.neutrino.RDP_RECONNECT_DELAY_MILLIS
 import io.github.iffix.neutrino.design.DotTone
 import io.github.iffix.neutrino.design.NeutrinoTheme
 import io.github.iffix.neutrino.design.RoundButton
 import io.github.iffix.neutrino.design.StatusDot
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 private enum class TouchStart { TAP, LONG_PRESS, DRAG, TWO_FINGERS }
 
@@ -88,7 +94,9 @@ private enum class TwoFingerMode { UNDECIDED, PINCH, SCROLL }
  * keeps its size and moves up above them. A tap clicks, a long press right-clicks, one finger
  * drags, a pinch zooms and moves the picture, two fingers scroll. Text copied on the remote machine
  * lands on the phone's clipboard; Paste puts the phone's clipboard on the remote machine's and
- * presses Ctrl+V there.
+ * presses Ctrl+V there. A connection that showed a picture and ends is dialled again every second
+ * for 10 seconds ([RemoteDesktopReconnect]). The app going to the background ends the connection,
+ * and coming back dials again, the zoom and the position kept.
  *
  * @param target The desktop to show.
  * @param core What decodes the picture and sends the input.
@@ -133,10 +141,53 @@ fun RemoteDesktopViewer(
     LaunchedEffect(covered) { viewport = viewport.coveredBy(covered.toFloat()) }
     LaunchedEffect(keyboard.isFocusKept) { if (!keyboard.isFocusKept) input.releaseFocus() }
     SideEffect { input.holdFocus() }
-    DisposableEffect(target, core) {
+    val owner = LocalLifecycleOwner.current
+    var isStarted by remember(owner) {
+        mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> isStarted = true
+                Lifecycle.Event.ON_STOP -> isStarted = false
+                else -> Unit
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    val reconnect = remember(target) { RemoteDesktopReconnect(SystemClock::elapsedRealtime) }
+    var dial by remember(target) { mutableIntStateOf(0) }
+    var isDialOwed by remember(target) { mutableStateOf(false) }
+    LaunchedEffect(isDialOwed) {
+        if (isDialOwed) {
+            delay(RDP_RECONNECT_DELAY_MILLIS)
+            isDialOwed = false
+            dial++
+        }
+    }
+    DisposableEffect(target, core, dial, isStarted) {
+        if (!isStarted) {
+            state = RemoteDesktopState.Connecting
+            return@DisposableEffect onDispose {}
+        }
         core.connect(
             target,
-            onState = { next -> state = next },
+            onState = { next ->
+                when {
+                    next == RemoteDesktopState.Showing -> {
+                        reconnect.shown()
+                        state = next
+                    }
+
+                    next is RemoteDesktopState.Stopped && reconnect.isRetried(next.refusal) -> {
+                        state = RemoteDesktopState.Connecting
+                        isDialOwed = true
+                    }
+
+                    else -> state = next
+                }
+            },
             onFrameSize = { width, height ->
                 viewport = viewport.sized(viewport.viewWidth, viewport.viewHeight, width, height)
             },

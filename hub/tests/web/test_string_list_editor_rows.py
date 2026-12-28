@@ -1,7 +1,8 @@
 """Editors side by side share their rows, held against ui_behavior.md.
 
 What these pin: the row grid gives each editor its three rows, and every place
-that sets editors side by side uses it, so a longer hint moves no list.
+that sets editors side by side uses it, so a longer hint moves no list; a
+list's chips keep their own height at the top of a box the row made taller.
 """
 
 from pathlib import Path
@@ -20,6 +21,16 @@ def test_the_row_grid_gives_each_editor_three_shared_rows():
         ".string_list_row > .string_list_editor { display: grid; "
         "grid-row: span 3; grid-template-rows: subgrid; }"
     ) in css
+
+
+def test_a_list_taller_beside_it_leaves_each_chip_its_own_height():
+    """A container's Ports chip grew to the height of the Volumes list beside
+    it, which the shared row gave the Ports box."""
+    css = " ".join(text("components/string_list_editor.css").split())
+    chips = css.split(".string_list_editor_chips {", 1)[1].split("}", 1)[0]
+
+    assert "align-content: flex-start;" in chips
+    assert "align-items: flex-start;" in chips
 
 
 def test_the_container_editor_sets_its_lists_in_the_row_grid():

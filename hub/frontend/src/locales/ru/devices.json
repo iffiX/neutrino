@@ -471,6 +471,7 @@
   "ui.web_shares.title": "Общий доступ к приложениям",
   "ui.web_shares.until_revoked": "До отзыва",
   "ui.services.open": "Открыть",
+  "ui.services.open_on_client": "Откройте в клиенте",
   "ui.services.group_terminal": "Терминалы",
   "ui.services.terminals_empty": "Сеансов терминала пока нет",
   "ui.services.terminal_where": "{account} на {machine}",

@@ -162,6 +162,7 @@ SURVIVING_MODULES = {
     "neutrino_agent.modules.shared.account_service.linux",
     "neutrino_agent.modules.shared.account_service.windows",
     "neutrino_agent.modules.shared.base",
+    "neutrino_agent.modules.shared.appimage_icon",
     "neutrino_agent.modules.shared.desktop_entry",
     "neutrino_agent.modules.shared.desktop_program",
     "neutrino_agent.modules.shared.guest_accounts",
