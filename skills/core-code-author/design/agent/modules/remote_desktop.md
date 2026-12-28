@@ -112,8 +112,8 @@ compare.
 **Next step: a person's RustDesk is a conflict.** The agent reports a
 RustDesk the person installed, a system package on Linux or the publisher's
 app, on the module's row as `conflict {name: RustDesk, version, source}`. The
-switch and its apply are then disabled with the reason
-`ui.modules.conflict_first`, and **Remove the conflicting install** on the
+switch, its apply and **Reset seat password** are then disabled with the
+reason `ui.modules.conflict_first`, and **Remove the conflicting install** on the
 tab removes that copy the way it came, after which the switch runs the
 agent's copy ([../../agent.md](../../agent.md), "Parallel, never take
 over"); nothing is kept aside or given back. The panel draws it; the agent's

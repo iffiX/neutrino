@@ -30,6 +30,9 @@ interface RemoteDesktopPanelsProps {
   basePath: string;
   /** Why nothing here can be applied, or null while it can. */
   blockedHint: string | null;
+  /** Why nothing here can be pressed while a person's conflicting RustDesk
+   * stands; null without one. */
+  conflictReason: string | null;
 }
 
 /** The form's own field; the machine it is written to is the page's. */
@@ -39,6 +42,7 @@ export function RemoteDesktopPanels({
   deviceId,
   basePath,
   blockedHint,
+  conflictReason,
 }: RemoteDesktopPanelsProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
@@ -120,7 +124,11 @@ export function RemoteDesktopPanels({
           onApply={() => void apply()}
         />
       </section>
-      <RemoteDesktopPanel deviceId={deviceId} rdp={saved.rdp} />
+      <RemoteDesktopPanel
+        deviceId={deviceId}
+        rdp={saved.rdp}
+        conflictReason={conflictReason}
+      />
     </>
   );
 }

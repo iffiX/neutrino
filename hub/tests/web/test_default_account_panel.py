@@ -279,7 +279,10 @@ def test_a_machine_with_no_default_greys_the_tabs_like_an_offline_one():
         '<fieldset className="modules_config" '
         "disabled={!isLive || conflict !== null} >"
     ) in page
-    assert "blockedHint, defaultAccount, platformOs," in page
+    assert (
+        "blockedHint: conflictReason ?? blockedHint, conflictReason, "
+        "defaultAccount, platformOs,"
+    ) in page
     assert (
         '<button type="button" className="button modules_list_add" '
         "disabled={isDefaultMissing}"

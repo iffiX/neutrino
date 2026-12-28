@@ -88,9 +88,13 @@ interface PanelTarget {
   deviceId: string;
   /** Where the module answers: `/agent/module/<module>`. */
   basePath: string;
-  /** Why nothing here can be applied: the agent offline, or the machine
-   * with no default account; null while it can. */
+  /** Why nothing here can be applied: a person's conflicting copy, the
+   * agent offline, or the machine with no default account; null while it
+   * can. */
   blockedHint: string | null;
+  /** Why nothing here can be pressed while a person's conflicting copy
+   * stands; null without one. */
+  conflictReason: string | null;
   /** The machine's default account; empty while it has none. */
   defaultAccount: string;
   /** The system the machine's agent reports: `linux`, `windows`, `darwin`. */
@@ -197,6 +201,7 @@ const MODULE_PANELS: Record<string, (target: PanelTarget) => ReactNode> = {
       deviceId={target.deviceId}
       basePath={target.basePath}
       blockedHint={target.blockedHint}
+      conflictReason={target.conflictReason}
     />
   ),
 };
@@ -1049,6 +1054,7 @@ export function MachineModules({
                       deviceId,
                       basePath: `/agent/module/${activeRow.name}`,
                       blockedHint: conflictReason ?? blockedHint,
+                      conflictReason,
                       defaultAccount,
                       platformOs,
                       want: wantAtApply(activeRow),

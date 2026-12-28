@@ -184,3 +184,23 @@ def test_the_group_keeps_the_right_edge():
         "border-color: var(--color-error); background: var(--color-error); "
         "color: var(--color-bg); }"
     ) in css
+
+
+def test_the_seat_password_waits_for_the_conflict():
+    panel = source(COMPONENTS_DIR / "remote_desktop_panel.tsx")
+
+    assert "disabled={!isShared || conflictReason !== null}" in panel
+    assert "title={conflictReason ?? undefined}" in panel
+    assert "conflictReason={target.conflictReason}" in page()
+    assert "blockedHint: conflictReason ?? blockedHint, conflictReason," in page()
+
+
+def test_the_switch_says_one_sentence():
+    words = catalog("en")
+
+    assert words["ui.remote_desktop_module.switch_hint"] == (
+        "Whether this machine runs the agent's RustDesk for this hub's clients."
+    )
+    assert catalog("zh-CN")["ui.remote_desktop_module.switch_hint"] == (
+        "是否让这个系统运行被控端自带的 RustDesk，供这台中枢的客户端连接。"
+    )
