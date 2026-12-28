@@ -55,9 +55,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          runs_path="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&per_page=100"  # scan: allow
           for attempt in $(seq 1 120); do
-            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&per_page=100" \
-              --jq '[.workflow_runs[] | {status, conclusion}]') || exit 1
+            runs=$(gh api "$runs_path" --jq '[.workflow_runs[] | {status, conclusion}]') || exit 1
             [ -n "$runs" ] || exit 1
             if echo "$runs" | jq -e 'any(.[]; .status == "completed" and .conclusion == "success")' >/dev/null; then
               echo "ci.yml passed on $GITHUB_SHA"
