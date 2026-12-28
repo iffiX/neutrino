@@ -63,6 +63,7 @@ func StartTailscaleEngine(channel *engine.ControlChannel, stateDir string, start
 		return nil, &engine.Refusal{Code: engine.CodeJoinFailed, Detail: "the overlay object does not read"}
 	}
 	logf := logger.Logf(log.Printf)
+	uploadNoLogs()
 	hostinfo.SetPackage(HostinfoPackage)
 	netns.SetAndroidProtectFunc(func(fd int) error {
 		if err := channel.Protect(fd); err != nil {

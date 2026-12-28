@@ -58,6 +58,8 @@ CLIENT_TAILSCALE_PORT = 41642
 # tailscaled's mode on Windows that opens its pipe to its own account alone,
 # SYSTEM.
 TAILSCALE_WINDOWS_MODE_FLAG = "--windows-mode=dev"
+# tailscaled's flag that uploads no log to Tailscale's log server.
+TAILSCALE_NO_LOGS_FLAG = "--no-logs-no-support"
 # The variable naming the folder of the daemon's log files and log id, else
 # the vendor's own.
 TAILSCALE_LOGS_DIR_VARIABLE = "TS_LOGS_DIR"
