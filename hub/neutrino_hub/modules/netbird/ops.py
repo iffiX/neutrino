@@ -68,8 +68,8 @@ def netbird_command(*words: str) -> list:
         *words: What follows the program.
 
     Returns:
-        The argument vector; outside Linux it ends with ``--daemon-addr``
-        and the address the platform gives.
+        The argument vector, ending with ``--daemon-addr`` and the address
+        the platform gives.
 
     Raises:
         RuntimeError: The system is none of the three.

@@ -548,7 +548,9 @@ start line names and the one `journal("netbird")` reads. The agent writes
                             0644, written at setup, at a change on the
                             Settings page and at each start of the panel
         wpa_supplicant/     one control socket per radio the hub drives
-        netbird.sock        the hub's NetBird daemon, macOS only
+        netbird/            0700, root's own: netbird.sock, the hub's
+                            NetBird daemon, which opens its own socket to
+                            every account
         tailscaled.sock     the hub's tailscaled, Linux and macOS
         transport/          the transport's run directory, 0700, its own:
                             transport.sock, the local channel

@@ -9,9 +9,15 @@ from neutrino_hub import edition
 from neutrino_hub.modules.netbird import ops
 from neutrino_hub.modules.netbird.constants import NETBIRD_BINARY_PATH
 from neutrino_hub.modules.netbird.ops import NetbirdStatusReader
+from neutrino_hub.utils.constants import UTILS_RUNTIME_ROOT
 
 # The client the package carries, which is the only netbird this box drives.
 NETBIRD = str(NETBIRD_BINARY_PATH)
+# What every command ends with on Linux: the hub's own daemon's socket.
+LINUX_TAIL = [
+    "--daemon-addr",
+    f"unix://{UTILS_RUNTIME_ROOT / 'netbird' / 'netbird.sock'}",
+]
 
 
 class FakeResult:
@@ -238,7 +244,7 @@ def driven(commands):
 
 
 RESET = [
-    [NETBIRD, "deregister"],
+    [NETBIRD, "deregister", *LINUX_TAIL],
     ["systemctl", "restart", "neutrino_hub_netbird.service"],
 ]
 
@@ -253,16 +259,20 @@ def test_a_connected_peer_joins_again_as_itself(monkeypatch, tmp_path):
         setup_key="KEY-2", management_url="https://mgmt.example.com"
     )
 
-    assert driven(commands)[0] == [NETBIRD, "down"]
+    assert driven(commands)[0] == [NETBIRD, "down", *LINUX_TAIL]
     assert driven(commands)[1] == [
         NETBIRD,
         "up",
         "--setup-key",
         "KEY-1",
         *ops.session_flags(),
+        *LINUX_TAIL,
     ]
-    assert driven(commands)[3][-2:] == ["--management-url", "https://mgmt.example.com"]
-    assert [NETBIRD, "deregister"] not in driven(commands)
+    assert driven(commands)[3][-4:-2] == [
+        "--management-url",
+        "https://mgmt.example.com",
+    ]
+    assert [NETBIRD, "deregister", *LINUX_TAIL] not in driven(commands)
     assert (tmp_path / "default.json").exists()
 
 
@@ -282,7 +292,7 @@ def test_a_profile_without_a_login_is_reset_before_the_key_is_used(
     ops.NetbirdEnroller().join(setup_key="KEY-1")
 
     assert driven(commands) == [
-        [NETBIRD, "down"],
+        [NETBIRD, "down", *LINUX_TAIL],
         *RESET,
         [
             NETBIRD,
@@ -290,6 +300,7 @@ def test_a_profile_without_a_login_is_reset_before_the_key_is_used(
             "--setup-key",
             "KEY-1",
             *ops.session_flags(),
+            *LINUX_TAIL,
         ],
     ]
     assert not (tmp_path / "default.json").exists()
@@ -313,13 +324,14 @@ def test_an_idle_identity_the_plane_refuses_is_reset_and_the_key_used_again(
     ops.NetbirdEnroller().join(setup_key="KEY-1")
 
     assert driven(commands) == [
-        [NETBIRD, "down"],
+        [NETBIRD, "down", *LINUX_TAIL],
         [
             NETBIRD,
             "up",
             "--setup-key",
             "KEY-1",
             *ops.session_flags(),
+            *LINUX_TAIL,
         ],
         *RESET,
         [
@@ -328,6 +340,7 @@ def test_an_idle_identity_the_plane_refuses_is_reset_and_the_key_used_again(
             "--setup-key",
             "KEY-1",
             *ops.session_flags(),
+            *LINUX_TAIL,
         ],
     ]
 
@@ -349,6 +362,7 @@ def test_a_key_the_plane_refuses_twice_is_refused_to_the_caller(monkeypatch, tmp
                 "--setup-key",
                 "KEY-1",
                 *ops.session_flags(),
+                *LINUX_TAIL,
             ]
         )
         == 1
@@ -368,7 +382,7 @@ def test_a_refused_or_expired_login_reads_as_not_enrolled(monkeypatch, word):
 # `netbird up` does nothing while the client is connected, and a flag left
 # off keeps what the profile stored.
 
-UP = [NETBIRD, "up", *ops.session_flags()]
+UP = [NETBIRD, "up", *ops.session_flags(), *LINUX_TAIL]
 
 
 def session_over(monkeypatch, tmp_path, *, stored, status=None):
@@ -429,7 +443,7 @@ def test_a_profile_with_the_inbound_block_on_is_brought_up_with_it_off(
 
     note = session.converge()
 
-    assert ran == [[NETBIRD, "down"], UP]
+    assert ran == [[NETBIRD, "down", *LINUX_TAIL], UP]
     assert note == "overlay's own inbound block turned off"
 
 
@@ -449,7 +463,7 @@ def test_a_daemon_still_managing_dns_is_told_to_stop(monkeypatch, tmp_path):
 
     note = session.converge()
 
-    assert ran == [[NETBIRD, "down"], UP]
+    assert ran == [[NETBIRD, "down", *LINUX_TAIL], UP]
     assert note == "overlay DNS management turned off"
 
 
@@ -521,7 +535,7 @@ def test_selecting_names_exactly_the_wanted_routes(monkeypatch):
     selector = ops.NetbirdRouteSelector()
 
     assert selector.select(selector.routes(), ["office"])
-    assert commands[-1] == [NETBIRD, "networks", "select", "office"]
+    assert commands[-1] == [NETBIRD, "networks", "select", "office", *LINUX_TAIL]
 
 
 def test_taking_none_deselects_all(monkeypatch):
@@ -535,7 +549,7 @@ def test_taking_none_deselects_all(monkeypatch):
     selector = ops.NetbirdRouteSelector()
 
     assert selector.select(selector.routes(), [])
-    assert commands[-1] == [NETBIRD, "networks", "deselect", "all"]
+    assert commands[-1] == [NETBIRD, "networks", "deselect", "all", *LINUX_TAIL]
 
 
 def test_a_selection_that_already_matches_runs_nothing(monkeypatch):
@@ -549,7 +563,7 @@ def test_a_selection_that_already_matches_runs_nothing(monkeypatch):
     selector = ops.NetbirdRouteSelector()
 
     assert selector.select(selector.routes(), ["office", "exit", "office-backup"])
-    assert commands == [[NETBIRD, "networks", "list"]]
+    assert commands == [[NETBIRD, "networks", "list", *LINUX_TAIL]]
 
 
 # --- the devices NetBird does not listen on -----------------------------------
@@ -576,7 +590,7 @@ def test_a_profile_missing_one_of_them_is_told_again(monkeypatch, tmp_path):
     )
 
     assert session.converge() == "overlay listens on no device the box made"
-    assert ran == [[NETBIRD, "down"], UP]
+    assert ran == [[NETBIRD, "down", *LINUX_TAIL], UP]
 
 
 # --- the hub's own daemon outside Linux -------------------------------------
@@ -584,15 +598,23 @@ def test_a_profile_missing_one_of_them_is_told_again(monkeypatch, tmp_path):
 
 def daemon_tail(system: str) -> list:
     """What every command ends with on this system: the hub's own daemon."""
-    from neutrino_hub.utils.constants import UTILS_RUNTIME_ROOT
 
     if system == "darwin":
-        return ["--daemon-addr", f"unix://{UTILS_RUNTIME_ROOT / 'netbird.sock'}"]
+        return [
+            "--daemon-addr",
+            f"unix://{UTILS_RUNTIME_ROOT / 'netbird' / 'netbird.sock'}",
+        ]
     return ["--daemon-addr", "tcp://127.0.0.1:41732"]
 
 
-def test_on_linux_a_command_names_no_daemon():
-    assert ops.netbird_command("status", "--json") == [NETBIRD, "status", "--json"]
+def test_on_linux_a_command_names_the_hubs_own_daemon():
+    """NetBird's default socket is open to every account."""
+    assert ops.netbird_command("status", "--json") == [
+        NETBIRD,
+        "status",
+        "--json",
+        *LINUX_TAIL,
+    ]
 
 
 def test_elsewhere_every_command_names_the_hubs_own_daemon(elsewhere, monkeypatch):

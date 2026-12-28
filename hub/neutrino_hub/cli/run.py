@@ -60,6 +60,7 @@ from neutrino_hub.modules.cliproxyapi.constants import (
 from neutrino_hub.modules.netbird.constants import NETBIRD_HUB_STATE_DIR
 from neutrino_hub.modules.netbird.run_part import (
     child_start_lines as netbird_start_lines,
+    ensure_socket_folder as ensure_netbird_socket_folder,
 )
 from neutrino_hub.modules.tailscale.run_part import (
     child_start_lines as tailscale_start_lines,
@@ -825,6 +826,7 @@ def _supervise_service(arguments) -> int:
         CLIPROXYAPI_DIR,
     ):
         directory.mkdir(parents=True, exist_ok=True)
+    ensure_netbird_socket_folder()
     try:
         reload_firewall()
     except (OSError, subprocess.SubprocessError) as error:

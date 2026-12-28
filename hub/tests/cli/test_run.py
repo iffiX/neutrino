@@ -267,6 +267,10 @@ class _Controller:
 def service_roots(monkeypatch, tmp_path):
     for name in ("UTILS_LOG_ROOT", "UTILS_RUNTIME_ROOT", "NETBIRD_HUB_STATE_DIR"):
         monkeypatch.setattr(run, name, tmp_path / name.lower())
+    monkeypatch.setattr(
+        "neutrino_hub.utils.constants.UTILS_RUNTIME_ROOT",
+        tmp_path / "utils_runtime_root",
+    )
     monkeypatch.setattr(run, "CLIPROXYAPI_DIR", tmp_path / "state" / "cliproxyapi")
     monkeypatch.setattr(run, "reload_firewall", lambda: None)
     _start_hooks(monkeypatch, lambda: None)
