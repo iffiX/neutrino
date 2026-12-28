@@ -993,7 +993,7 @@ test_sites() { # name
                 speed += $2 / $3
                 if ($2 / $3 > best) best = $2 / $3
             }
-            $1 == "000" && $4 == 28 { late = 1 }
+            $4 == 28 { late = 1 }
             END {
                 if (speed > 0) printf "answered %d %d\n", speed, best
                 else if (late || NR == 0) printf "late 0 0\n"

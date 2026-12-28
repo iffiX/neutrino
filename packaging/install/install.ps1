@@ -720,7 +720,7 @@ function Get-NeutrinoVerdict {
     foreach ($sample in $Samples) {
         $speed += $sample.Speed
         if ($sample.Speed -gt $best) { $best = $sample.Speed }
-        if ($sample.Status -eq '000' -and $sample.Code -eq 28) { $isLate = $true }
+        if ($sample.Code -eq 28) { $isLate = $true }
     }
     if ($speed -gt 0) { return @{ State = 'answered'; Speed = $speed; Best = $best; Reason = '' } }
     if ($isLate) { return @{ State = 'late'; Speed = 0.0; Best = 0.0; Reason = '' } }

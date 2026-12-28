@@ -43,6 +43,8 @@ SITE_HOLD_S = 15
 SITE_TEST_RANGES = ("bytes=0-4194303", "bytes=4194304-8388607", "bytes=0-0")
 SITE_FILE_PATH = re.compile(r"^/download/([^/]+)/([^/]+)$")
 SITE_RANGE = re.compile(r"^bytes=(\d+)-(\d*)$")
+# Where a site that redirects its files to a hold sends them.
+SITE_HELD_PREFIX = "/held"
 # The first-byte delay sites share where their speeds alone order them: a
 # probe's latency score then holds them level whatever the machine's load.
 SITE_LEVEL_FIRST_BYTE_S = 0.1
@@ -63,7 +65,8 @@ class ReleaseSite:
     otherwise is set on it: ``is_missing`` answers 404 for every file,
     ``is_wrong`` serves other bytes of the same length for every file but
     ``SHA256SUMS``, ``is_hanging`` answers nothing,
-    ``is_rangeless`` ignores a Range request, ``first_byte_delay_s`` sleeps
+    ``is_redirecting_to_hold`` answers 302 for every file and nothing at
+    the address it names, ``is_rangeless`` ignores a Range request, ``first_byte_delay_s`` sleeps
     before a file's answer, ``chunk_delay_s`` sleeps after
     each chunk, ``latest_text`` is served as ``latest.json`` after
     ``latest_delay_s``, and ``stall_at`` holds a download from the start
@@ -78,6 +81,7 @@ class ReleaseSite:
         self.is_missing = False
         self.is_wrong = False
         self.is_hanging = False
+        self.is_redirecting_to_hold = False
         self.is_rangeless = False
         self.first_byte_delay_s = 0.0
         self.chunk_delay_s = 0.0
@@ -140,8 +144,14 @@ class _ReleaseSiteHandler(BaseHTTPRequestHandler):
         self.server.site.held.append(time.monotonic() - started)
 
     def _answer(self, site, asked):
-        if site.is_hanging:
+        if site.is_hanging or self.path.startswith(SITE_HELD_PREFIX):
             self._hold()
+            return
+        if site.is_redirecting_to_hold and SITE_FILE_PATH.match(self.path):
+            self.send_response(302)
+            self.send_header("Location", SITE_HELD_PREFIX + self.path)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
             return
         if self.path == "/latest.json":
             time.sleep(site.latest_delay_s)

@@ -853,6 +853,21 @@ def test_the_test_takes_test_s_in_all_and_asks_no_probe(stand_ins):
     assert f"      {stand_ins.first.host} no answer" in result.stdout
 
 
+def test_a_site_whose_redirect_times_out_is_late_and_tried_after_the_others(
+    stand_ins,
+):
+    """A 302 followed by a target that sends nothing is curl's exit 28, which
+    the test reads as late whatever status came before it."""
+    stand_ins.first.is_redirecting_to_hold = True
+
+    result, _asked = stand_ins(environment={"NEUTRINO_VERSION": TAG})
+
+    assert result.returncode == 0, result.stderr
+    assert f"      {stand_ins.first.host} no answer" in result.stdout
+    assert "http_302" not in result.stdout
+    assert _downloaded_from(result) == [stand_ins.second.host]
+
+
 def test_a_stalled_download_resumes_on_the_next_site_where_it_stopped(stand_ins):
     name = "neutrino-hub_9.9.9_amd64.deb"
     data = os.urandom(3 * 1024 * 1024)

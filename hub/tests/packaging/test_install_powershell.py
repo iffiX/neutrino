@@ -418,6 +418,19 @@ def test_the_test_takes_its_seconds_in_all_and_asks_no_probe(run):
     assert f"      {run.first.host} no answer" in run.said
 
 
+def test_a_site_whose_redirect_times_out_is_late_and_tried_after_the_others(run):
+    """A 302 followed by a target that sends nothing is curl's exit 28, which
+    the test reads as late whatever status came before it."""
+    run.first.is_redirecting_to_hold = True
+
+    outcome, _asked = run(env={"NEUTRINO_VERSION": TAG})
+
+    assert outcome == "ok"
+    assert f"      {run.first.host} no answer" in run.said
+    assert "http_302" not in run.said
+    assert _downloaded_from(run) == [run.second.host]
+
+
 def test_a_stalled_download_resumes_on_the_next_site_where_it_stopped(run):
     _publish(run.served, MSI, os.urandom(3 * 1024 * 1024))
     run.first.stall_at = 2 * 1024 * 1024
