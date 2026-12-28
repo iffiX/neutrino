@@ -49,6 +49,19 @@ FILE_FLAG_BACKUP_SEMANTICS = 0x02000000
 FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000
 FILE_ATTRIBUTE_DIRECTORY = 0x00000010
 FILE_ATTRIBUTE_REPARSE_POINT = 0x00000400
+# A file taken out of a folder or put into one by handle: the rights it is
+# opened with, how its deletion is marked, and how NtCreateFile makes a new
+# file in an open folder, the reparse point opened itself.
+DELETE = 0x00010000
+SYNCHRONIZE = 0x00100000
+FILE_LIST_DIRECTORY = 0x00000001
+FILE_DISPOSITION_INFO_CLASS = 4
+FILE_ATTRIBUTE_NORMAL = 0x00000080
+FILE_CREATE = 2
+FILE_NON_DIRECTORY_FILE = 0x00000040
+FILE_SYNCHRONOUS_IO_NONALERT = 0x00000020
+FILE_OPEN_REPARSE_POINT = 0x00200000
+OBJ_CASE_INSENSITIVE = 0x00000040
 # A folder's access list, as the security calls name its parts: a file's
 # object type, the DACL alone, and whether it inherits from above.
 SE_FILE_OBJECT = 1
@@ -601,6 +614,25 @@ class UnicodeString(ctypes.Structure):
     ]
 
 
+class ObjectAttributes(ctypes.Structure):
+    """OBJECT_ATTRIBUTES: a name, relative to an open folder's handle."""
+
+    _fields_ = [
+        ("Length", ctypes.c_ulong),
+        ("RootDirectory", ctypes.c_void_p),
+        ("ObjectName", ctypes.POINTER(UnicodeString)),
+        ("Attributes", ctypes.c_ulong),
+        ("SecurityDescriptor", ctypes.c_void_p),
+        ("SecurityQualityOfService", ctypes.c_void_p),
+    ]
+
+
+class IoStatusBlock(ctypes.Structure):
+    """IO_STATUS_BLOCK: what a native call reports beside its status."""
+
+    _fields_ = [("Status", ctypes.c_void_p), ("Information", ctypes.c_void_p)]
+
+
 class SystemProcessInformation(ctypes.Structure):
     """SYSTEM_PROCESS_INFORMATION, up to the working set."""
 
@@ -1066,7 +1098,30 @@ class Win32Libraries:
         self._describe_folder_security()
 
     def _describe_folder_security(self) -> None:
-        """Prototype the calls that read and set a folder's access list on its handle."""
+        """Prototype the calls that read and set a folder's access list on its
+        handle, and that move a file out of a folder or into one by handle."""
+        self.kernel32.SetFileInformationByHandle.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_int,
+            ctypes.c_void_p,
+            DWORD,
+        ]
+        self.ntdll.NtCreateFile.restype = ctypes.c_long
+        self.ntdll.NtCreateFile.argtypes = [
+            ctypes.POINTER(ctypes.c_void_p),
+            DWORD,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            DWORD,
+            DWORD,
+            DWORD,
+            DWORD,
+            ctypes.c_void_p,
+            DWORD,
+        ]
+        self.ntdll.RtlNtStatusToDosError.restype = DWORD
+        self.ntdll.RtlNtStatusToDosError.argtypes = [ctypes.c_long]
         self.kernel32.GetFileInformationByHandle.argtypes = [
             ctypes.c_void_p,
             ctypes.POINTER(ByHandleFileInformation),

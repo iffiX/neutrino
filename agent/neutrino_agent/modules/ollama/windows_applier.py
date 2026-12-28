@@ -12,7 +12,9 @@ running. A stop ends the task and every process of the module's program. A
 person's Ollama here is the publisher's per-user app, which the module
 is taken over while the module is installed: its Startup shortcut kept
 aside under ``kept/``, its processes ended, both given back at the
-uninstall.
+uninstall. The shortcut is moved on handles no reparse point led to
+(:class:`WindowsPlainFiles`): the account owns its Startup folder and can
+put a junction there between a check and a move.
 
 Not pure: writes under ``%ProgramData%``, drives the Task Scheduler and
 ends processes.
@@ -22,6 +24,7 @@ ends processes.
 # agent still imports on the Python 3.9 that older Raspbian ships.
 from __future__ import annotations
 
+import errno
 import hashlib
 import ntpath
 import os
@@ -60,6 +63,7 @@ from neutrino_agent.modules.ollama.kept_apps import read_kept, write_kept
 from neutrino_agent.modules.shared.account_service import write_if_changed
 from neutrino_agent.modules.shared.subprocess_run import run
 from neutrino_agent.modules.shared.unpacked_tree import remove_tree
+from neutrino_agent.platforms.windows_folder import WindowsPlainFiles
 
 # The shell the task runs the script with, and the state of a running task.
 WINDOWS_SHELL = "cmd.exe"
@@ -155,6 +159,7 @@ class OllamaWindowsApplier:
         sleep=time.sleep,
         run_command=run,
         is_plain=is_plain_folder,
+        files=None,
     ):
         """
         Args:
@@ -172,6 +177,8 @@ class OllamaWindowsApplier:
             run_command: Runs one command as :func:`subprocess_run.run` does.
             is_plain: Called with a folder; whether it and every folder
                 above it are no junction or link.
+            files: Moves a shortcut out of a Startup folder and back, as
+                :class:`WindowsPlainFiles`; None is the real one.
         """
         self._join = join
         self.module_dir = join(state_dir, OLLAMA_NAME)
@@ -197,6 +204,7 @@ class OllamaWindowsApplier:
         self._sleep = sleep
         self._run = run_command
         self._is_plain = is_plain
+        self._files = files if files is not None else WindowsPlainFiles()
         self._kept_dir = join(self.module_dir, OLLAMA_KEPT_DIR_NAME)
 
     def person_unit_path(self) -> str:
@@ -247,7 +255,8 @@ class OllamaWindowsApplier:
         """Take the publisher's app of each profile over once: its Startup shortcut kept aside.
 
         A profile already in the record is not taken again. A Startup
-        folder that is a junction, or under one, is left as it is. Whether
+        folder that is a junction, or under one, and a shortcut that is a
+        link or has a second name, are left as they are. Whether
         the profile's app runs now is recorded; the caller ends the app's
         processes after.
 
@@ -275,7 +284,9 @@ class OllamaWindowsApplier:
             if is_kept:
                 kept = self._join(self._kept_dir, name)
                 os.makedirs(kept, exist_ok=True)
-                os.replace(shortcut, self._join(kept, OLLAMA_WINDOWS_STARTUP_NAME))
+                is_kept = self._move_out(
+                    shortcut, self._join(kept, OLLAMA_WINDOWS_STARTUP_NAME)
+                )
             records[name] = {
                 "profile": profile,
                 "is_autostart_kept": is_kept,
@@ -323,7 +334,7 @@ class OllamaWindowsApplier:
                 and not os.path.exists(shortcut)
                 and self._is_plain(startup)
             ):
-                os.replace(kept, shortcut)
+                self._move_in(kept, startup)
             program = self._join(
                 profile, *OLLAMA_WINDOWS_APP_DIR_PARTS, OLLAMA_WINDOWS_APP_PROGRAM_NAME
             )
@@ -332,6 +343,34 @@ class OllamaWindowsApplier:
             given.append(name)
         remove_tree(self._kept_dir)
         return given
+
+    def _move_out(self, shortcut: str, kept: str) -> bool:
+        """Move one Startup shortcut aside; False when a reparse point or a
+        second name stood in the way and it was left.
+
+        Raises:
+            OSError: When it cannot be moved for any other reason.
+        """
+        try:
+            self._files.move_out(shortcut, kept)
+        except OSError as error:
+            if error.errno in (errno.ELOOP, errno.EMLINK):
+                return False
+            raise
+        return True
+
+    def _move_in(self, kept: str, startup: str) -> None:
+        """Put one kept shortcut back; nothing is put where a reparse point
+        or a file of that name stood in the way.
+
+        Raises:
+            OSError: When it cannot be put back for any other reason.
+        """
+        try:
+            self._files.move_in(kept, startup, OLLAMA_WINDOWS_STARTUP_NAME)
+        except OSError as error:
+            if error.errno not in (errno.ELOOP, errno.EEXIST):
+                raise
 
     def ensure_account(self, *, log=None) -> bool:
         """Make nothing: the server runs as SYSTEM.

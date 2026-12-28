@@ -15,9 +15,13 @@ processes ended, at each report again; the uninstall moves each shortcut
 back and opens the app again, once, as an account whose app ran.
 """
 
+import errno
 import ntpath
 import os
+import shutil
 from types import SimpleNamespace
+
+import pytest
 
 from neutrino_agent.modules.ollama.config import OllamaConfig
 from neutrino_agent.modules.ollama.windows_applier import (
@@ -186,6 +190,7 @@ def _taking_applier(tmp_path, processes, *, is_plain=None):
         sleep=lambda seconds: None,
         run_command=commands.run,
         is_plain=is_plain or (lambda path: True),
+        files=FakePlainFiles(),
     )
     return applier, commands
 
@@ -310,3 +315,98 @@ def test_an_app_ended_before_any_start_is_opened_again_at_the_uninstall(tmp_path
 
     opened = [command for command in commands.commands if "/create" in command]
     assert len(opened) == 1
+
+
+class FakePlainFiles:
+    """Moves as WindowsPlainFiles does, recorded; a path named refuses."""
+
+    def __init__(self, refused=(), code=errno.ELOOP):
+        self.refused = set(refused)
+        self.code = code
+        self.moves = []
+
+    def move_out(self, path, to):
+        self.moves.append(("out", path))
+        if path in self.refused:
+            raise OSError(self.code, f"{path} is a junction or a link")
+        shutil.copyfile(path, to)
+        os.unlink(path)
+
+    def move_in(self, source, folder, name):
+        self.moves.append(("in", folder))
+        if folder in self.refused:
+            raise OSError(self.code, f"{folder} is a junction or a link")
+        shutil.copyfile(source, os.path.join(folder, name))
+        os.unlink(source)
+
+
+def _applier_with_files(tmp_path, files):
+    return OllamaWindowsApplier(
+        state_dir=str(tmp_path / "state"),
+        powershell=FakeHost(),
+        processes=FakeProcesses({}),
+        users_dir=str(tmp_path / "Users"),
+        join=os.path.join,
+        sleep=lambda seconds: None,
+        run_command=FakeCommands().run,
+        is_plain=lambda path: True,
+        files=files,
+    )
+
+
+def test_the_shortcut_is_moved_out_and_back_on_checked_handles(tmp_path):
+    """The account owns its Startup folder and can swap a junction in
+    between a check by path and a move by path."""
+    _app, startup = _profile(tmp_path, "ann")
+    files = FakePlainFiles()
+    applier = _applier_with_files(tmp_path, files)
+
+    applier.take_over_apps()
+    applier.give_back_apps()
+
+    assert files.moves == [
+        ("out", str(startup / "Ollama.lnk")),
+        ("in", str(startup)),
+    ]
+    assert (startup / "Ollama.lnk").read_bytes() == b"lnk of ann"
+
+
+@pytest.mark.parametrize("code", [errno.ELOOP, errno.EMLINK])
+def test_a_shortcut_behind_a_junction_or_with_a_second_name_is_left(tmp_path, code):
+    _app, startup = _profile(tmp_path, "ann")
+    files = FakePlainFiles(refused=[str(startup / "Ollama.lnk")], code=code)
+    applier = _applier_with_files(tmp_path, files)
+
+    assert applier.take_over_apps() == ["ann"]
+    applier.give_back_apps()
+
+    assert (startup / "Ollama.lnk").read_bytes() == b"lnk of ann"
+    assert [move[0] for move in files.moves] == ["out"]
+
+
+def test_a_startup_folder_turned_junction_before_the_give_back_gets_nothing(
+    tmp_path,
+):
+    _app, startup = _profile(tmp_path, "ann")
+    files = FakePlainFiles()
+    applier = _applier_with_files(tmp_path, files)
+    applier.take_over_apps()
+    files.refused.add(str(startup))
+
+    applier.give_back_apps()
+
+    assert not (startup / "Ollama.lnk").exists()
+    assert ("in", str(startup)) in files.moves
+
+
+def test_a_shortcut_made_again_before_the_give_back_is_left(tmp_path):
+    _app, startup = _profile(tmp_path, "ann")
+    files = FakePlainFiles()
+    applier = _applier_with_files(tmp_path, files)
+    applier.take_over_apps()
+    files.refused.add(str(startup))
+    files.code = errno.EEXIST
+
+    applier.give_back_apps()
+
+    assert ("in", str(startup)) in files.moves

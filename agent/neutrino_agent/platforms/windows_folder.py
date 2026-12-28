@@ -12,6 +12,11 @@ junction or a link, or whose final path is not the path asked, a folder
 above it being a junction, is refused. The access list is read and set on
 the open handle, which holds the folder that was checked.
 
+A file SYSTEM takes out of an account's folder, or puts back into it, goes
+the same way (:class:`WindowsPlainFiles`): it is read and deleted on one
+checked handle, and made anew by name inside the folder's checked handle,
+so a junction put in between reaches nothing else.
+
 Not pure: opens folders and sets access lists.
 """
 
@@ -22,6 +27,7 @@ from __future__ import annotations
 import ctypes
 import errno
 import ntpath
+import os
 
 from neutrino_agent.platforms import win32
 
@@ -275,12 +281,13 @@ class WindowsFolderAccess:
         libraries = self._bound()
         libraries.kernel32.CloseHandle(self.open(path))
 
-    def open(self, path: str, *, is_folder: bool = True):
+    def open(self, path: str, *, is_folder: bool = True, access: int = FOLDER_ACCESS):
         """One folder's or file's handle, its reparse point opened and never followed.
 
         Args:
             path: The folder, or the file.
             is_folder: Whether the path is a folder.
+            access: The rights it is opened with.
 
         Returns:
             The handle; the caller closes it.
@@ -294,7 +301,7 @@ class WindowsFolderAccess:
         libraries = self._bound()
         handle = libraries.kernel32.CreateFileW(
             path,
-            FOLDER_ACCESS,
+            access,
             win32.FILE_SHARE_ALL,
             None,
             win32.OPEN_EXISTING,
@@ -426,6 +433,168 @@ class WindowsFolderAccess:
         if self._libraries is None:
             self._libraries = win32.libraries()
         return self._libraries
+
+
+class WindowsPlainFiles:
+    """A file moved out of a folder an account can change, or into one, on handles no reparse point led to."""
+
+    def __init__(self, *, libraries=None):
+        """
+        Args:
+            libraries: The bound Win32 libraries; None binds them on first use.
+        """
+        self._libraries = libraries
+
+    def move_out(self, path: str, to: str) -> None:
+        """Copy one file to a place of the agent's own, then delete it, on one checked handle.
+
+        Args:
+            path: The file, in a folder an account can change.
+            to: Where its bytes go.
+
+        Raises:
+            OSError: ``ELOOP`` for a file that is a reparse point or is
+                reached through one, ``EMLINK`` for a file of more than one
+                name; any other when it cannot be read, written or deleted.
+        """
+        libraries = self._bound()
+        kernel32 = libraries.kernel32
+        handle = WindowsFolderAccess(libraries=libraries).open(
+            path,
+            is_folder=False,
+            access=win32.GENERIC_READ | win32.DELETE | win32.FILE_READ_ATTRIBUTES,
+        )
+        try:
+            facts = win32.ByHandleFileInformation()
+            if not kernel32.GetFileInformationByHandle(handle, ctypes.byref(facts)):
+                raise win32.last_error()
+            if facts.nNumberOfLinks != 1:
+                raise OSError(errno.EMLINK, f"{path} has more than one name")
+            data = _read_all(handle, kernel32)
+            with open(to, "wb") as stream:
+                stream.write(data)
+            delete = ctypes.c_ubyte(1)
+            if not kernel32.SetFileInformationByHandle(
+                handle, win32.FILE_DISPOSITION_INFO_CLASS, ctypes.byref(delete), 1
+            ):
+                raise win32.last_error()
+        finally:
+            kernel32.CloseHandle(handle)
+
+    def move_in(self, source: str, folder: str, name: str) -> None:
+        """Make a new file in a folder an account can change from a file of the agent's own, then delete that one.
+
+        The new file is made by name inside the folder's checked handle, and
+        never where a file of that name stands.
+
+        Args:
+            source: The agent's own file.
+            folder: The folder.
+            name: The new file's name.
+
+        Raises:
+            OSError: ``ELOOP`` for a folder that is a reparse point or is
+                reached through one; any other when the name is taken or the
+                file cannot be made or written.
+        """
+        libraries = self._bound()
+        kernel32 = libraries.kernel32
+        with open(source, "rb") as stream:
+            data = stream.read()
+        folder_handle = WindowsFolderAccess(libraries=libraries).open(
+            folder,
+            access=win32.FILE_LIST_DIRECTORY
+            | win32.SYNCHRONIZE
+            | win32.FILE_READ_ATTRIBUTES,
+        )
+        try:
+            handle = _create_in(folder_handle, name, libraries.ntdll)
+            try:
+                _write_all(handle, data, kernel32)
+            finally:
+                kernel32.CloseHandle(handle)
+        finally:
+            kernel32.CloseHandle(folder_handle)
+        os.unlink(source)
+
+    def _bound(self):
+        if self._libraries is None:
+            self._libraries = win32.libraries()
+        return self._libraries
+
+
+def _read_all(handle, kernel32) -> bytes:
+    """Every byte left in an open file.
+
+    Raises:
+        OSError: When a read fails.
+    """
+    chunks = []
+    buffer = ctypes.create_string_buffer(64 * 1024)
+    while True:
+        count = win32.DWORD(0)
+        if not kernel32.ReadFile(
+            handle, buffer, len(buffer), ctypes.byref(count), None
+        ):
+            raise win32.last_error()
+        if not count.value:
+            return b"".join(chunks)
+        chunks.append(buffer.raw[: count.value])
+
+
+def _write_all(handle, data: bytes, kernel32) -> None:
+    """Write every byte to an open file.
+
+    Raises:
+        OSError: When a write fails.
+    """
+    view = memoryview(data)
+    while view:
+        count = win32.DWORD(0)
+        if not kernel32.WriteFile(
+            handle, bytes(view), len(view), ctypes.byref(count), None
+        ):
+            raise win32.last_error()
+        view = view[count.value :]
+
+
+def _create_in(folder_handle, name: str, ntdll):
+    """A new file of one name made inside an open folder, its handle open to write.
+
+    Raises:
+        OSError: When the name is taken or the file cannot be made.
+    """
+    units = len(name.encode("utf-16-le")) // 2
+    characters = ctypes.create_unicode_buffer(name)
+    text = win32.UnicodeString(units * 2, units * 2 + 2, ctypes.addressof(characters))
+    attributes = win32.ObjectAttributes(
+        ctypes.sizeof(win32.ObjectAttributes),
+        folder_handle,
+        ctypes.pointer(text),
+        win32.OBJ_CASE_INSENSITIVE,
+        None,
+        None,
+    )
+    status_block = win32.IoStatusBlock()
+    handle = ctypes.c_void_p()
+    status = ntdll.NtCreateFile(
+        ctypes.byref(handle),
+        win32.GENERIC_WRITE | win32.SYNCHRONIZE,
+        ctypes.byref(attributes),
+        ctypes.byref(status_block),
+        None,
+        win32.FILE_ATTRIBUTE_NORMAL,
+        0,
+        win32.FILE_CREATE,
+        win32.FILE_NON_DIRECTORY_FILE
+        | win32.FILE_SYNCHRONOUS_IO_NONALERT
+        | win32.FILE_OPEN_REPARSE_POINT,
+        None,
+        0,
+    )
+    if status < 0:
+        raise ctypes.WinError(ntdll.RtlNtStatusToDosError(status))
+    return handle.value
 
 
 def _sid(text: str, advapi32):
