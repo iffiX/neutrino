@@ -134,7 +134,8 @@ is <version>.` that changes its four lines: `version` in
 `client/android/gradle.properties`; the iOS build reads the hub's. The tag
 goes on that commit or a later one. The release workflow's first job,
 `version`, stops every other job when the four lines differ, and on a tag
-when the tag is not `v` and that version.
+when the tag is not `v` and that version, or when `ci.yml` has no passing run
+on the tagged commit; it waits up to two hours for a run still going.
 
 The protocol number binds the tag one way. A change to `PROTOCOL` requires a
 new minor before 1.0 and a new major after it; a new minor or major can keep
