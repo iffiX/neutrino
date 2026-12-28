@@ -60,6 +60,7 @@
   "code.ayakaleaf_setup_failed": "Ayakaleaf 首次啟動停在 {step} 這一步：{detail}",
   "code.ayakaleaf_guest_failed": "Ayakaleaf 在 {step} 這一步沒能建好訪客帳戶：{detail}",
   "code.command_failed": "{detail}",
+  "code.config_invalid": "無效的模組設定：{field} 不是這個模組能用的值。",
   "code.config_unwritable": "中樞無法把這項寫到自己的磁碟上：{detail}",
   "code.connect_failed": "主機沒有回應。",
   "code.core_module_always_running": "{name} 是核心服務，必須保持執行。",

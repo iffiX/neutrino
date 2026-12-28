@@ -60,6 +60,7 @@
   "code.ayakaleaf_setup_failed": "Ayakaleaf's first start stopped at {step}: {detail}",
   "code.ayakaleaf_guest_failed": "Ayakaleaf could not make the guest account at {step}: {detail}",
   "code.command_failed": "{detail}",
+  "code.config_invalid": "The {field} setting holds a value this module cannot take.",
   "code.config_unwritable": "The hub could not save this to its own disk: {detail}",
   "code.connect_failed": "The host did not answer.",
   "code.core_module_always_running": "{name} is a core service and keeps running.",

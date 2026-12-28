@@ -60,6 +60,7 @@
   "code.ayakaleaf_setup_failed": "Der erste Start von Ayakaleaf blieb bei Schritt {step} stehen: {detail}",
   "code.ayakaleaf_guest_failed": "Ayakaleaf konnte das Gastkonto bei Schritt {step} nicht anlegen: {detail}",
   "code.command_failed": "{detail}",
+  "code.config_invalid": "Ungültige Moduleinstellung: {field} ist kein zulässiger Wert für dieses Modul.",
   "code.config_unwritable": "Der Hub konnte das nicht auf seiner eigenen Festplatte speichern: {detail}",
   "code.connect_failed": "Der Host hat nicht geantwortet.",
   "code.core_module_always_running": "{name} ist ein Kerndienst und läuft immer.",

@@ -595,6 +595,7 @@ refuses with:
 | Key | English | Chinese |
 | --- | --- | --- |
 | `ui.reason.ai_managed`, `code.ai_tools_managed` | This is an agent's machine: set its AI tools on the hub's panel, in the account's form on its machine page. | 这是被控端所在的系统，请到中枢面板上它的系统页，在账户的表单里设置它的 AI 工具。 |
+| `code.config_invalid`, a module's refusal of a stored setting, `field` the setting's key | The {field} setting holds a value this module cannot take. | 非法模块设置：{field} 不是这个模块能用的值。 |
 
 ## A module task's words
 

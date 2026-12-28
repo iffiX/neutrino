@@ -60,6 +60,7 @@
   "code.ayakaleaf_setup_failed": "Ayakaleaf'in ilk başlatılması şu adımda durdu: {step}. {detail}",
   "code.ayakaleaf_guest_failed": "Ayakaleaf konuk hesabı şu adımda oluşturamadı: {step}. {detail}",
   "code.command_failed": "{detail}",
+  "code.config_invalid": "Geçersiz modül ayarı: bu modül şu ayarın değerini alamaz: {field}",
   "code.config_unwritable": "Hub bunu kendi diskine kaydedemedi: {detail}",
   "code.connect_failed": "Ana bilgisayar yanıt vermedi.",
   "code.core_module_always_running": "{name} temel bir hizmettir ve çalışmaya devam eder.",
