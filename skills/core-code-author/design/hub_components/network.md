@@ -13,8 +13,8 @@ Whoever sets this box up is a developer, not a network engineer. Somebody who
 has configured OpenWrt and a managed switch is still not a network engineer,
 and still does not want to spend an evening on it. So:
 
-- **Roles, not routing.** The wizard asks what the machine is *for* — a
-  server, a router, a side gateway — and works out the interfaces, the routes,
+- **Roles, not routing.** The wizard asks what the machine is *for* (a
+  server, a router, a side gateway) and works out the interfaces, the routes,
   the NAT and the DNS from that. There is no configuration language to learn
   and none to invent.
 - **Three modes are the whole vocabulary.** Anything a mode cannot express is
@@ -43,7 +43,7 @@ Router mode is wired two ways and both are supported: the ordinary one, an
 uplink port and a served port; and the **one-arm router**, a single trunk
 port going out untagged and serving on a VLAN tag of the same wire. The
 wizard offers that as a fourth choice because it has different questions to
-ask, but what it plans is a router and what it writes says `router` — the
+ask, but what it plans is a router and what it writes says `router`. The
 difference is wiring, which the interface panel already describes, and it
 ends there.
 
@@ -54,7 +54,7 @@ another manager.
 `server` gives no port a role at all, which is what keeps the rest of the
 layer from treating it as a router: nothing is served, so dnsmasq answers
 nowhere; nothing routes, so the forward chain has no policy to enforce and is
-left `accept` — docker, libvirt and whatever else forwards across that machine
+left `accept`: docker, libvirt and whatever else forwards across that machine
 are not the hub's to police, and a drop policy there cuts every one of them off
 without saying so.
 
@@ -70,7 +70,7 @@ kernel switch is flipped only for a rule that needs it: `server` forwards
 nothing and leaves `ip_forward` alone, while `side_gateway` forwards and asks
 for exactly that. `side_gateway`
 needs no interface configuration whatsoever: the box already has an address
-and a way out — that is how it was reached — and everything it adds is a
+and a way out (that is how it was reached), and everything it adds is a
 forward rule, a masquerade, and a resolver, all of which are the hub's own:
 
 ```text
@@ -79,15 +79,15 @@ oifname "enp1s0" ip daddr != 192.168.1.0/24 masquerade
 
 Masquerade rather than plain forwarding, because a device and the network's
 real router are on one subnet: without it the router answers the device
-directly, the reply never passes back through the box, and conntrack — which
-the proxy interception depends on — never sees the other half of the session.
+directly, the reply never passes back through the box, and conntrack (which
+the proxy interception depends on) never sees the other half of the session.
 The `ip daddr !=` guard keeps traffic between the network's own hosts alone.
 
 **`router` owns the stack**, and says so before anything is done. The
 mode is stored in `config/router/network.json` and is the first thing the
 Network page asks; changing it there re-plans every interface, and taking a
 machine over starts from the addresses it already has. Leaving router mode
-hands the network back the way a reset does — the managers that were stood
+hands the network back the way a reset does: the managers that were stood
 down are started again, and no address is taken off anything.
 
 ## Switching shapes, and what each one costs
@@ -101,14 +101,14 @@ integration tests hold the code to.
 | --- | --- | --- |
 | `server` ↔ `side_gateway` | roles change, addressing does not | leaving `side_gateway`, the machines that named this box as their gateway lose their way out |
 | into `router` | the stack is taken over: the machine's manager is stood down, its addresses carried, and a DHCP uplink re-leases under the hub's own client identity | the uplink's address can change with the new lease, and the session that asked comes back on the new one |
-| out of `router` | the hand-back: the hub's engines stop, the managers that were stood down start again, no address is taken off anything | the served networks end — their devices lose DHCP, DNS and their gateway, and live out their leases |
+| out of `router` | the hand-back: the hub's engines stop, the managers that were stood down start again, no address is taken off anything | the served networks end, and their devices lose DHCP, DNS and their gateway, and live out their leases |
 | two-arm ↔ one-arm | the LAN moves between a port of its own and a VLAN tag | every LAN device drops and re-leases; on a switch that does not pass tags, the one-arm LAN looks configured and carries nothing |
 | one uplink ↔ several | the plan re-ranks, and balance installs or removes the multipath route | connections pinned to an uplink that lost its role break; re-balancing spreads new connections only |
 
 The proxy's switches survive every one of these. They are the person's
-answers, not the mode's: what each one *does* follows the mode — the LAN
+answers, not the mode's: what each one *does* follows the mode (the LAN
 switch means nothing on a box serving no network, and reads as `unused` on
-the strip — and the diversion is re-rendered on every mode apply, so entering
+the strip), and the diversion is re-rendered on every mode apply, so entering
 `server` takes the TPROXY rules out of the kernel and returning to `router`
 puts them back, with nothing retyped on the Proxy page.
 
@@ -1404,9 +1404,9 @@ another:
 
 | Traffic | server | side_gateway | router | Diverted by |
 | --- | --- | --- | --- | --- |
-| Machines on a served network | — | yes | yes | the prerouting chain, into the TPROXY inbound |
+| Machines on a served network | no | yes | yes | the prerouting chain, into the TPROXY inbound |
 | This box's own traffic | yes | yes | yes | the output chain on Linux, behind `is_local_proxy_enabled`, which returns xray's own packets, the hub's NetBird and EasyTier units' packets (matched by their cgroup), every packet another subsystem already marked and the UDP NetBird's WireGuard port sends, before anything is marked; the TUN on macOS and Windows, with the engines' endpoints routed past it ([proxy.md](proxy.md)) |
-| The served networks' DNS | — | yes | yes | dnsmasq's only upstream, the xray DNS inbound |
+| The served networks' DNS | no | yes | yes | dnsmasq's only upstream, the xray DNS inbound |
 
 `server` has no row for a served network because it serves none: no
 interface holds a role, so there is no network to divert, and the panel does
@@ -1420,7 +1420,7 @@ and an agent runs no TUN ([proxy.md](proxy.md), "How a client uses a
 hub").
 
 There is no master switch above these: each scope is its own switch, and
-off is all of them off — the honest state for finding out whether the proxy
+off is all of them off, the honest state for finding out whether the proxy
 is what is broken. What every scope shares is the need for an exit: switched
 on with no enabled node it renders as off, and the panel writes the switch
 back rather than showing a proxy that is not there. The forwarded machines'
@@ -1456,7 +1456,7 @@ would send replies the uplink's NAT drops.
 
 A dead exit is a dead resolver: names resolve at the exit by design, so with
 every enabled node unreachable the traffic sent to the proxy fails *and* so
-does every name the forwarded machines ask for — including the ones the
+does every name the forwarded machines ask for, including the ones the
 direct list would have answered locally. Measured on Debian 12 with one
 unreachable node, proxy on: `dig @<lan address> example.com` returns nothing
 at all.
@@ -1467,7 +1467,7 @@ Failing costs connectivity. Falling back costs the thing the proxy was for:
 traffic nobody meant to send in the clear leaves under this machine's own
 address. A personal appliance whose main use is reaching past a censor must
 not do the second quietly, so it is **off** unless somebody turns it on, and
-the panel names the state either way — the strip reads `lan → no exit` when
+the panel names the state either way: the strip reads `lan → no exit` when
 there is nothing to go out through.
 
 Turned on, two things change together:
@@ -1475,7 +1475,7 @@ Turned on, two things change together:
 | Half | Mechanism | Why not the obvious one |
 | --- | --- | --- |
 | Traffic | `fallbackTag: direct` on the balancer | xray's own; nothing to build |
-| Names | dnsmasq gets `strict-order` and the direct resolvers as the upstreams behind xray | letting DNS fall back through the balancer would query the *remote* resolver in plaintext — which, in the network this exists for, is answered wrongly rather than not at all |
+| Names | dnsmasq gets `strict-order` and the direct resolvers as the upstreams behind xray | letting DNS fall back through the balancer would query the *remote* resolver in plaintext, which in the network this exists for is answered wrongly rather than not at all |
 
 `strict-order` is what makes the second upstream a fallback rather than a
 race: without it dnsmasq asks both and every query leaks to the direct
@@ -1545,7 +1545,7 @@ a metered link kept dark until the wire fails is what `intent: backup_only`
 already exists for. In MBIM or ECM mode it presents an ethernet interface and
 takes a DHCP lease exactly like a wire, so `dhcpcd` drives it with no machinery
 of its own. It is uplink-only because a carrier hands up one address with no
-network behind it. **The hub does not bring the bearer up** — no APN, no PIN,
+network behind it. **The hub does not bring the bearer up**: no APN, no PIN,
 no AT commands. Something else establishes the connection, and the hub uses the
 interface once it carries one.
 
@@ -1601,7 +1601,7 @@ sits in `activating (auto-restart)` and restarts forever.
 **A reset takes no address off anything.** Nothing the hub configured is
 un-configured: every interface keeps the address it has, and only the things
 the hub *started* are stopped. An interface losing its address during a reset
-is how the box drops the session that asked for the reset — and on a machine
+is how the box drops the session that asked for the reset, and on a machine
 somebody is holding in another room, that is the whole box gone.
 
 Nothing has to be restored, because nothing was taken away: the managers that
@@ -1627,7 +1627,7 @@ An uplink's address does change once that manager is running again, and it is
 the manager that changes it: it asks for a lease under its own client identity
 and is given back the one it had, which is the address the machine held before
 the hub ever ran. Measured on Debian 12: the box arrives on `.60`, the hub's
-own client takes `.61` — a different client identity is a different lease —
+own client takes `.61` (a different client identity is a different lease),
 and `systemd-networkd` is on `.60` again a second after the reset. The rule is
 about what the hub removes, and the hub removes nothing.
 
@@ -1636,7 +1636,7 @@ about what the hub removes, and the hub removes nothing.
 | Layer | Engine | Why it, and not a manager |
 | --- | --- | --- |
 | Address, route, VLAN | `ip` | the same command on every distribution |
-| Joining a wireless network | `wpa_supplicant` | `ip` cannot do a WPA handshake — association is L2 — and this is what NetworkManager drives anyway |
+| Joining a wireless network | `wpa_supplicant` | `ip` cannot do a WPA handshake (association is L2), and this is what NetworkManager drives anyway |
 | A lease on an uplink | `dhcpcd` | ~22 kB, and Raspberry Pi OS ran it as the *only* manager for years, so standalone is its designed use |
 | Serving a network | our dnsmasq and hostapd units | already ours, already driven this way |
 | NAT, forwarding, policy routing | our nftables ruleset and `ip rule` | already ours |
@@ -1651,13 +1651,13 @@ lease through `dhcp_client.py` with `dhcpcd`, and what the panel's Network
 page reads through `link_status.py` with `ip`. No part of the layer calls
 `nmcli`.
 
-Each engine is driven the way dnsmasq already is — our configuration, our
-state, nothing of theirs:
+Each engine is driven the way dnsmasq already is: our configuration, our
+state, nothing of theirs.
 
 - `wpa_supplicant`: rendered config under `/var/lib/neutrino/hub/generated/`, one
   unit per radio, on the pattern `neutrino_hub_hostapd@.service` already sets.
-- `dhcpcd`: `-f` our own config so `/etc/dhcpcd.conf` is never read — on a
-  Raspberry Pi that file may hold somebody's static address — and its hooks
+- `dhcpcd`: `-f` our own config so `/etc/dhcpcd.conf` is never read (on a
+  Raspberry Pi that file may hold somebody's static address), and its hooks
   turned off. Measured on Debian 12, it ships `20-resolv.conf`, `30-hostname`
   and four time-sync hooks; left on, it is not an engine that fetches a lease,
   it is a second manager with opinions. Its lease database stays where dhcpcd
@@ -1679,14 +1679,14 @@ enables one unit, `wpa_supplicant.service`, which runs
 /sbin/wpa_supplicant -u -s -O "DIR=/run/wpa_supplicant GROUP=netdev"
 ```
 
-— no `-i` and no `-c`, so it holds no interface and no configuration and waits
+It takes no `-i` and no `-c`, so it holds no interface and no configuration and waits
 on D-Bus for a manager to name one. There is no manager to: NetworkManager is
 not a dependency. Its control sockets are in `/run/wpa_supplicant` and the
 hub's are in `/run/neutrino/hub/wpa_supplicant`, so the two never meet.
 
 What does hold a radio is `wpa_supplicant@<interface>.service`, the templated
 unit systemd-networkd and ifupdown start per interface, and that is what
-router mode stands down — one per radio it takes, rather than the machine-wide
+router mode stands down, one per radio it takes, rather than the machine-wide
 one that owns nothing.
 
 One thing NetworkManager gives away that this has to earn: **an address
@@ -1750,7 +1750,7 @@ why. Do not add a validation step built on `--test`.
 
 Writing `.nmconnection`, `netplan` YAML and `.network` files is the more
 conventional answer, and it has real advantages: the machine's own tooling
-keeps working, the engines' behaviour — carrier, renewal, roaming, WPA3 — is
+keeps working, the engines' behaviour (carrier, renewal, roaming, WPA3) is
 inherited free, persistence across reboot is free, and it is one more renderer
 in a codebase built out of renderers. It is also incremental, where this design
 is a single larger step.
@@ -1761,20 +1761,20 @@ distribution to manager: Ubuntu went ifupdown → netplan, Fedora ifcfg →
 keyfile, Raspberry Pi OS dhcpcd → NetworkManager between two releases, Arch is
 drifting to iwd. Building there is not one implementation per distribution; it
 is one per manager, times a mapping that changes under us, and each change
-fails silently — a netplan key that is no longer read is accepted and ignored.
+fails silently: a netplan key that is no longer read is accepted and ignored.
 `ip`, `wpa_supplicant` and DHCP on the wire have not moved in fifteen years.
 
 Two further costs decided it. **Only NetworkManager can reapply without
 dropping the link**, so the panel's Save would cut the operator off on three
 backends out of four. And writing into directories another program owns is
-where every bug in this area came from — the loops below are permanent for
+where every bug in this area came from. The loops below are permanent for
 anything living inside them, rather than something met once.
 
 The same reasoning is why no serious Linux router builds on NetworkManager:
 OpenWrt's netifd drives `ip`, `wpa_supplicant` and a DHCP client directly, and
 VyOS renders its own configuration to `ip` and frr.
 
-The amount of logic we write is the same either way — deciding what the
+The amount of logic we write is the same either way: deciding what the
 address, the route and the association should be. The difference is only
 whether the floor under it is stable.
 
@@ -1782,18 +1782,18 @@ whether the floor under it is stable.
 
 **Their configuration is read, never written.** The hub does not edit, move or
 delete a NetworkManager profile, a netplan file or a `.network`. In router
-mode the manager is stopped, and a stopped manager's files are inert
-— so nothing has to be backed up, emptied or put back, and `nhub reset all` is
+mode the manager is stopped, and a stopped manager's files are inert,
+so nothing has to be backed up, emptied or put back, and `nhub reset all` is
 stopping ours and starting theirs. The whole class of failure that comes from
-restoring somebody's configuration tree — merge or replace, a directory copied
-into itself, a mirror file regenerating what was removed — does not arise.
+restoring somebody's configuration tree (merge or replace, a directory copied
+into itself, a mirror file regenerating what was removed) does not arise.
 
 ### Where a machine already keeps its Wi-Fi keys
 
 | Store | Read from | What it holds |
 | --- | --- | --- |
 | NetworkManager | `/etc/`, `/run/` and `/usr/lib/NetworkManager/system-connections/*` | INI keyfiles; `psk-flags` says whether the passphrase is in the file or in the desktop's keyring |
-| netplan | `/run/netplan/wpa-<interface>.conf` | what it renders from the passphrase in its own YAML, in supplicant format — so reading it needs no YAML parser |
+| netplan | `/run/netplan/wpa-<interface>.conf` | what it renders from the passphrase in its own YAML, in supplicant format, so reading it needs no YAML parser |
 | iwd | `/var/lib/iwd/<ssid>.psk` and `.open` | the network's name is the filename; the key is `PreSharedKey` or `Passphrase` |
 | wpa_supplicant | `/etc/wpa_supplicant/*.conf` | already the format the hub renders; what Raspberry Pi OS wrote for years |
 
@@ -1817,7 +1817,7 @@ is agent-owned and lives in the desktop's keyring, and the file has none. The
 hub reads the first kind to render its own supplicant config, and asks once for
 the second. `wpa_supplicant.conf` is already the format we want, and iwd keeps
 its own under `/var/lib/iwd/`. A read that fails costs one prompt, and
-association either succeeds or reports why — there is no silent half-import,
+association either succeeds or reports why. There is no silent half-import,
 which is the only reason inheriting is safe here.
 
 ## What was measured
@@ -1829,9 +1829,9 @@ On pristine cloud images, 2026-09-01.
 | Ubuntu Server 24.04 | systemd-networkd | systemd-resolved | cloud-init → netplan |
 | Debian 12 cloud | NetworkManager | systemd-resolved | cloud-init |
 | Fedora 44 | NetworkManager | systemd-resolved | cloud-init → NM keyfiles |
-| AlmaLinux 9 | NetworkManager | — | cloud-init |
+| AlmaLinux 9 | NetworkManager | nothing | cloud-init |
 | Arch | NetworkManager **and** systemd-networkd, both live on one link | systemd-resolved | cloud-init |
-| Raspberry Pi OS ≤ Bullseye | dhcpcd | — | `/etc/dhcpcd.conf` |
+| Raspberry Pi OS ≤ Bullseye | dhcpcd | nothing | `/etc/dhcpcd.conf` |
 
 Three traps, each found by a machine and not by reading:
 
@@ -1848,7 +1848,7 @@ before enabling, since a masked unit can be neither enabled nor started.
 
 **Ubuntu mirrors NetworkManager edits back into netplan.** `nmcli connection
 modify` on a netplan-managed connection writes `/etc/netplan/90-NM-<uuid>.yaml`,
-which regenerates that configuration into `/run` on every boot — including long
+which regenerates that configuration into `/run` on every boot, including long
 after whatever wrote it is gone.
 
 **A dependency is a change to the machine.** Declaring `network-manager` was
@@ -1856,7 +1856,7 @@ enough to break the promise `server` and `side_gateway` make, with no line of th
 code running: on a pristine Debian 12 managed by systemd-networkd, dpkg
 configured it at 02:29:52 and four seconds later it had claimed the interface,
 taken a second DHCP lease, installed a second default route and made itself
-default for DNS — before the wizard asked its first question. Ubuntu passed the
+default for DNS, before the wizard asked its first question. Ubuntu passed the
 same test only because it ships
 `10-globally-managed-devices.conf`, which is luck rather than design. Nothing
 in `SYSTEM_RUNTIME_PACKAGES` may manage a network, and on Debian even dnsmasq
@@ -1889,7 +1889,7 @@ write.
 
 All three modes drive the three engines above; `nmcli` is gone from the layer
 and NetworkManager is not a dependency. `server` and `side_gateway` are
-verified byte for byte on Ubuntu 24.04 and Debian 12 — four configuration
-trees compared before and after an install — and the router round trip is
+verified byte for byte on Ubuntu 24.04 and Debian 12 (four configuration
+trees compared before and after an install), and the router round trip is
 exercised end to end on Debian 12: take the machine over, drive it, hand it
 back.
