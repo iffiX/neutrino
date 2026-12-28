@@ -431,6 +431,23 @@ interface DemoJumpHost {
   via_device_id: string;
 }
 
+/** A local port carried to a host and a port through a machine or a jump host. */
+interface DemoSshForward {
+  name: string;
+  local_port: number;
+  target_host: string;
+  target_port: number;
+  via_kind: "machine" | "jump";
+  via_hub_id: string;
+  via_device_id: string;
+  via_account: string;
+  via_jump: string;
+  is_autostart: boolean;
+  state: "running" | "stopped" | "failing";
+  code: string;
+}
+
+const DEMO_SSH_SECOND_ACCOUNT = "lab";
 /** The machine the sample jump hosts go through, on the home hub. */
 const DEMO_SSH_VIA: DemoSshMachine = {
   hub_id: DEMO_HUB_ID,
@@ -444,12 +461,20 @@ const DEMO_SSH_VIA: DemoSshMachine = {
       local_port: 52022,
       key_file: sshKeyFile("lab-server", DEMO_ACCOUNT),
     },
+    {
+      account: DEMO_SSH_SECOND_ACCOUNT,
+      local_port: 52023,
+      key_file: sshKeyFile("lab-server", DEMO_SSH_SECOND_ACCOUNT),
+    },
   ],
 };
 const DEMO_JUMP_ACCOUNT = "alice";
 const DEMO_JUMP_DOMAIN = "example.edu";
 const DEMO_JUMP_NAMES = ["gpu1", "gpu2", "login"];
 const SSH_PORT = 22;
+/** The local ports another program holds on the demo's machine. */
+const DEMO_BUSY_PORTS = [5432];
+const FORWARD_PORT_IN_USE = "ssh_forward_port_in_use";
 const SSH_APP_PREFIX = "ssh_server_";
 
 /**
@@ -565,6 +590,51 @@ export class DemoClientCore {
     via_device_id: DEMO_SSH_VIA.device_id,
   }));
 
+  private readonly forwards: DemoSshForward[] = [
+    {
+      name: "jupyter",
+      local_port: 8888,
+      target_host: "127.0.0.1",
+      target_port: 8888,
+      via_kind: "machine",
+      via_hub_id: DEMO_SSH_VIA.hub_id,
+      via_device_id: DEMO_SSH_VIA.device_id,
+      via_account: DEMO_ACCOUNT,
+      via_jump: "",
+      is_autostart: true,
+      state: "running",
+      code: "",
+    },
+    {
+      name: "grafana",
+      local_port: 3000,
+      target_host: "10.8.0.21",
+      target_port: 3000,
+      via_kind: "jump",
+      via_hub_id: "",
+      via_device_id: "",
+      via_account: "",
+      via_jump: "login",
+      is_autostart: false,
+      state: "running",
+      code: "",
+    },
+    {
+      name: "postgres",
+      local_port: 5432,
+      target_host: "127.0.0.1",
+      target_port: 5432,
+      via_kind: "machine",
+      via_hub_id: DEMO_SSH_VIA.hub_id,
+      via_device_id: DEMO_SSH_VIA.device_id,
+      via_account: DEMO_ACCOUNT,
+      via_jump: "",
+      is_autostart: true,
+      state: "failing",
+      code: FORWARD_PORT_IN_USE,
+    },
+  ];
+
   constructor(
     private readonly hub: DemoHub,
     private readonly machine: DemoClientMachine = DEMO_PHONE,
@@ -669,6 +739,14 @@ export class DemoClientCore {
         return this.setJumpHost(body);
       case "/api/ssh/jump/remove":
         return this.removeJumpHost(textField(body, "name"));
+      case "/api/ssh/forward/set":
+        return this.setForward(body);
+      case "/api/ssh/forward/remove":
+        return this.removeForward(textField(body, "name"));
+      case "/api/ssh/forward/start":
+        return this.runForward(textField(body, "name"), true);
+      case "/api/ssh/forward/stop":
+        return this.runForward(textField(body, "name"), false);
       case "/api/terminal/open":
         return this.openTerminal(body);
       case "/api/terminal/input":
@@ -801,6 +879,7 @@ export class DemoClientCore {
       overlay_routes: this.overlayRoutes(),
       ssh_machines: isVisible ? this.sshMachines(apps) : [],
       ssh_jump_hosts: this.jumpHosts,
+      ssh_forwards: this.forwards,
       notices: [],
       viewers: Object.fromEntries(
         [...this.openViewers].map((key) => [key, { is_running: true }]),
@@ -1718,6 +1797,66 @@ export class DemoClientCore {
       this.jumpHosts.splice(at, 1);
     }
     return this.pushed();
+  }
+
+  /** Adds a forward, stopped, or replaces the one `original` names. */
+  private setForward(body: Record<string, unknown>): unknown {
+    const at = this.forwards.findIndex(
+      (held) => held.name === textField(body, "original"),
+    );
+    const held = this.forwards[at];
+    const forward: DemoSshForward = {
+      name: textField(body, "name"),
+      local_port: Number(body.local_port),
+      target_host: textField(body, "target_host"),
+      target_port: Number(body.target_port),
+      via_kind: textField(body, "via_kind") === "jump" ? "jump" : "machine",
+      via_hub_id: textField(body, "via_hub_id"),
+      via_device_id: textField(body, "via_device_id"),
+      via_account: textField(body, "via_account"),
+      via_jump: textField(body, "via_jump"),
+      is_autostart: body.is_autostart === true,
+      state: "stopped",
+      code: "",
+    };
+    if (held === undefined) {
+      this.forwards.push(forward);
+      return this.pushed();
+    }
+    this.forwards[at] = forward;
+    if (held.state !== "stopped") {
+      this.startForward(forward);
+    }
+    return this.pushed();
+  }
+
+  private removeForward(name: string): unknown {
+    const at = this.forwards.findIndex((held) => held.name === name);
+    if (at >= 0) {
+      this.forwards.splice(at, 1);
+    }
+    return this.pushed();
+  }
+
+  /** Start or Stop: a port another program holds fails the forward. */
+  private runForward(name: string, isStart: boolean): unknown {
+    const forward = this.forwards.find((held) => held.name === name);
+    if (forward === undefined) {
+      return this.state();
+    }
+    if (isStart) {
+      this.startForward(forward);
+    } else {
+      forward.state = "stopped";
+      forward.code = "";
+    }
+    return this.pushed();
+  }
+
+  private startForward(forward: DemoSshForward): void {
+    const isBusy = DEMO_BUSY_PORTS.includes(forward.local_port);
+    forward.state = isBusy ? "failing" : "running";
+    forward.code = isBusy ? FORWARD_PORT_IN_USE : "";
   }
 
   private run(appId: string): DemoAppRun {
