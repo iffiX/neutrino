@@ -5,7 +5,9 @@ import (
 	"errors"
 	"io"
 	"net"
+	"strconv"
 	"testing"
+	"time"
 )
 
 func TestControlStreamLines(t *testing.T) {
@@ -73,5 +75,60 @@ func TestControlStreamAnswer(t *testing.T) {
 	}
 	if refusal, err := reader.ReadAnswer(); err != nil || refusal.Code != CodeHelloInvalid {
 		t.Fatalf("close: %v %v", refusal, err)
+	}
+}
+
+// controlStreamReadBudget is far past a linear read of the largest frame in
+// one-byte records and far short of a read that scans the frame again for
+// each record.
+const controlStreamReadBudget = 10 * time.Second
+
+// readOnlyStream is a stream that reads from bytes and takes no writes.
+type readOnlyStream struct{ *bytes.Reader }
+
+func (readOnlyStream) Write(p []byte) (int, error) { return len(p), nil }
+func (readOnlyStream) Close() error                { return nil }
+
+// splitLine encodes one line as data records of size bytes each.
+func splitLine(lineBytes, size int) []byte {
+	line := append(bytes.Repeat([]byte{'x'}, lineBytes-1), '\n')
+	var out bytes.Buffer
+	for len(line) > 0 {
+		chunk := min(len(line), size)
+		_ = WriteRecord(&out, RecordData, line[:chunk])
+		line = line[chunk:]
+	}
+	return out.Bytes()
+}
+
+func TestControlStreamSmallRecordsLinear(t *testing.T) {
+	encoded := splitLine(ControlFrameBytesMax-1, 1)
+	read := make(chan error, 1)
+	go func() {
+		reader := NewControlStream(readOnlyStream{bytes.NewReader(encoded)})
+		_, err := reader.ReadFrame()
+		read <- err
+	}()
+	select {
+	case err := <-read:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(controlStreamReadBudget):
+		t.Fatalf("a frame of one-byte records took past %s", controlStreamReadBudget)
+	}
+}
+
+func BenchmarkControlStreamSmallRecords(b *testing.B) {
+	for _, lineBytes := range []int{16 * 1024, 64 * 1024, 256 * 1024} {
+		encoded := splitLine(lineBytes, 1)
+		b.Run(strconv.Itoa(lineBytes), func(b *testing.B) {
+			for b.Loop() {
+				reader := NewControlStream(readOnlyStream{bytes.NewReader(encoded)})
+				if _, err := reader.ReadFrame(); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
 	}
 }
