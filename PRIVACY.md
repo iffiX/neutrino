@@ -93,9 +93,6 @@ servers.
   their own defaults. / 模块就是上游程序本身。微子关掉了能关的部分：code-server 的
   更新检查和使用统计、ComfyUI 的 MCP 服务的跟踪、Hermes WebUI 的更新检查、RustDesk
   的自动更新。其他模块保持各自的默认设置。
-- The Android app's release check sends the system's default User-Agent,
-  which names the Android version and the phone model. / 安卓应用检查新版本时，
-  使用系统默认的 User-Agent，里面包含安卓版本和手机型号。
 
 ## Questions / 问题
 
