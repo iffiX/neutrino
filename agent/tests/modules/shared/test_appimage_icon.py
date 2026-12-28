@@ -7,7 +7,9 @@ whole and its tail in a fragment, from a gzip image and from a zstd image;
 a ``.DirIcon`` that is the file itself is read as an SVG; and a link that
 leaves the image by ``..`` or an absolute path, a ``.DirIcon`` that is no
 picture, an image with no ``.DirIcon``, a file with no image and a
-compression the reader does not decode are refused. The images under
+compression the reader does not decode are refused; so are a block size
+squashfs does not make, an image cut short, a metadata read past its limit
+and a zstd block that unpacks past its size, each a ``ValueError``. The images under
 ``appimage_images/`` were made by mksquashfs 4.5 with 4096-byte blocks from
 trees whose picture is ``PICTURE`` below.
 """
@@ -15,7 +17,9 @@ trees whose picture is ``PICTURE`` below.
 import hashlib
 import shutil
 import struct
+import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -125,3 +129,56 @@ def test_a_zstd_that_fails_is_an_os_error(tmp_path, monkeypatch):
 
     with pytest.raises(OSError):
         read_appimage_icon(appimage(tmp_path, "plain_svg_zstd.squashfs"))
+
+
+@pytest.mark.parametrize("block_bytes", [0, 1, 4095, 6000, 1 << 21, 0xFFFFFFFF])
+def test_a_block_size_squashfs_does_not_make_is_refused(tmp_path, block_bytes):
+    image = bytearray((IMAGES / "nested_link_gzip.squashfs").read_bytes())
+    struct.pack_into("<I", image, 12, block_bytes)
+    path = tmp_path / "App.AppImage"
+    path.write_bytes(elf_head() + bytes(image))
+
+    with pytest.raises(ValueError):
+        read_appimage_icon(str(path))
+
+
+@pytest.mark.parametrize("cut", [100, 400, 1000])
+def test_an_image_cut_short_is_a_value_error(tmp_path, cut):
+    image = (IMAGES / "nested_link_gzip.squashfs").read_bytes()
+    path = tmp_path / "App.AppImage"
+    path.write_bytes(elf_head() + image[:cut])
+
+    with pytest.raises(ValueError):
+        read_appimage_icon(str(path))
+
+
+def test_a_metadata_read_past_its_limit_is_refused(tmp_path):
+    image = SimpleNamespace(_offset=0)
+
+    with pytest.raises(ValueError):
+        appimage_icon.SquashfsImage._metadata(
+            image, 0, 0, appimage_icon.METADATA_LIMIT_BYTES + 1
+        )
+
+
+@needs_zstd
+def test_a_zstd_block_that_unpacks_past_its_size_is_refused():
+    """A small block that unpacks to far more than any block holds."""
+    bomb = subprocess.run(
+        ["zstd", "-19", "-c", "-q"],
+        input=bytes(64 << 20),
+        capture_output=True,
+        check=True,
+    ).stdout
+
+    with pytest.raises(ValueError):
+        appimage_icon._unzstd(bomb, 4096)
+    assert (
+        appimage_icon._unzstd(
+            subprocess.run(
+                ["zstd", "-c", "-q"], input=b"x" * 4096, capture_output=True, check=True
+            ).stdout,
+            4096,
+        )
+        == b"x" * 4096
+    )
