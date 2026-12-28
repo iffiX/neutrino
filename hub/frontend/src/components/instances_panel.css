@@ -56,6 +56,13 @@
   margin-left: auto;
 }
 
+/* The SSH server's host key fingerprint, wrapped anywhere inside the row. */
+.instances_row_host_key {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 /* A code's words, with a button after them where one answers it. */
 .instances_row_error {
   display: flex;
