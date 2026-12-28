@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"strconv"
@@ -123,8 +124,9 @@ type peerFacts struct {
 // member's, and a frame length's zero byte is a browser's while a share is
 // live. Every other connection, and every failed check before the hub's
 // first byte, is refused: held unread and unwritten to its hold deadline,
-// then reset.
+// then reset. A panic while serving it ends this connection alone.
 func (h *Hub) ServeConn(conn net.Conn, listenerName string) {
+	defer h.recoverConnection(conn, listenerName)
 	acceptedAt := h.now()
 	entry, victim := h.ledger.Accept(acceptedAt)
 	closer := newDoorCloser(conn)
@@ -169,6 +171,15 @@ func (h *Hub) ServeConn(conn net.Conn, listenerName string) {
 	}
 	if isRefused {
 		h.hold(d)
+	}
+}
+
+// recoverConnection ends a connection whose serving panicked: it writes one
+// line naming the connection and the panic, and closes the connection.
+func (h *Hub) recoverConnection(conn net.Conn, listenerName string) {
+	if fault := recover(); fault != nil {
+		h.log("panic", "address", FormatIP(PeerIP(conn.RemoteAddr())), "listener", listenerName, "panic", fmt.Sprint(fault))
+		conn.Close()
 	}
 }
 

@@ -42,6 +42,8 @@ type fakePython struct {
 	frames   chan frameEvent
 	isSilent bool
 	isAway   bool
+	// panicOn names a question whose ask panics.
+	panicOn string
 }
 
 type binding struct {
@@ -79,6 +81,9 @@ func (p *fakePython) Ask(ctx context.Context, question string, fields map[string
 	}
 	if p.isAway {
 		return nil, ErrControlUnavailable
+	}
+	if question == p.panicOn {
+		panic("fault in the " + question + " question")
 	}
 	switch question {
 	case "peer":

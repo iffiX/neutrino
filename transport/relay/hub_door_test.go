@@ -342,3 +342,40 @@ func TestJoinersBeforeTheirFirstFrameLeaveAdmittedStreams(t *testing.T) {
 		t.Fatalf("the admitted client's stream: %v", refusal)
 	}
 }
+
+// TestAPanicServingAConnectionEndsItAlone checks that a panic while the door
+// serves one connection closes that connection, writes one line, and leaves
+// an admitted session working.
+func TestAPanicServingAConnectionEndsItAlone(t *testing.T) {
+	hub := newTestHub(t)
+	address := hub.listen(t)
+	agent := newPeer(t, hub, "dev", "agent")
+	c, sessionID := agent.admit(t, hub, address, "dev")
+
+	hub.python.mu.Lock()
+	hub.python.panicOn = "peer"
+	hub.python.mu.Unlock()
+	other := newPeer(t, hub, "other", "agent")
+	_, err := session.Dial(context.Background(), address, session.DialOptions{
+		Static: other.key, HubPublic: hub.key.Public, Psk: other.psk(), Protocol: knock.PROTOCOL, Role: other.role,
+	})
+	if err == nil {
+		t.Fatal("a connection whose serving panicked was answered")
+	}
+	// The door's own close runs before the recover writes its line.
+	deadline := time.Now().Add(2 * time.Second)
+	for len(hub.lines.named("panic")) == 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if got := hub.lines.named("panic"); len(got) != 1 {
+		t.Fatalf("panic lines %q after the dial's %v", got, err)
+	}
+
+	_ = c.control.WriteFrame(must(session.MakeFrame(session.FramePing, map[string]any{"nonce": "after"})))
+	if kind, _ := c.readFrame(t); kind != session.FramePong {
+		t.Fatalf("frame %s after the panic, want pong", kind)
+	}
+	if _, err := hub.hub.Session(sessionID); err != nil {
+		t.Fatalf("the admitted session after the panic: %v", err)
+	}
+}

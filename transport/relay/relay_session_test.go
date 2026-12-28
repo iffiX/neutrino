@@ -599,3 +599,41 @@ func TestStreamsWithNoOpenRecordAreCapped(t *testing.T) {
 		t.Fatalf("the other client's stream: %v", refusal)
 	}
 }
+
+// TestAPanicServingASessionEndsItAlone checks that a panic while the hub
+// serves one session's stream ends that session, writes one line, and
+// leaves another session working.
+func TestAPanicServingASessionEndsItAlone(t *testing.T) {
+	hub := newTestHub(t)
+	address := hub.listen(t)
+	other := newPeer(t, hub, "other", "client")
+	otherConn, otherID := other.admit(t, hub, address, "other")
+	client := newPeer(t, hub, "cli", "client")
+	clientConn, clientID := client.admit(t, hub, address, "cli")
+
+	hub.python.mu.Lock()
+	hub.python.panicOn = "entry"
+	hub.python.mu.Unlock()
+	stream, err := clientConn.session.OpenStream(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = stream.Write(must(session.OpenRecord(session.KindConnect, map[string]any{"id": "nothing"})))
+	ended := hub.python.waitEvent(t, "session_end")
+	if ended["session"] != clientID || ended["reason"] != EndReadError {
+		t.Fatalf("ended %v", ended)
+	}
+	if got := hub.lines.named("panic"); len(got) != 1 {
+		t.Fatalf("panic lines %q", got)
+	}
+
+	hub.python.mu.Lock()
+	hub.python.panicOn = ""
+	hub.python.mu.Unlock()
+	if _, refusal := openStream(t, otherConn, session.KindConnect, map[string]any{"id": "nothing"}); refusal == nil || refusal.Code != "service_unknown" {
+		t.Fatalf("the other session's stream: %v", refusal)
+	}
+	if _, err := hub.hub.Session(otherID); err != nil {
+		t.Fatalf("the other session after the panic: %v", err)
+	}
+}

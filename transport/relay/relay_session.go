@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"sync"
 	"time"
@@ -211,6 +212,17 @@ func (rs *RelaySession) end(reason string) {
 	rs.hub.python.Event("session_end", map[string]any{"session": rs.ID, "reason": reason})
 }
 
+// recoverSession ends a session whose serving panicked: it writes one line
+// naming the session and the panic, and ends the session with
+// EndReadError. Every goroutine that serves a session's frames or streams
+// defers it at its entry.
+func (rs *RelaySession) recoverSession() {
+	if fault := recover(); fault != nil {
+		rs.hub.log("panic", "session", rs.ID, "panic", fmt.Sprint(fault))
+		rs.end(EndReadError)
+	}
+}
+
 // watchEnd ends the session when yamux ends it.
 func (rs *RelaySession) watchEnd() {
 	<-rs.session.CloseChan()
@@ -220,6 +232,7 @@ func (rs *RelaySession) watchEnd() {
 // readFrames passes the peer's frames to the Python, answering ping and a
 // client's service itself, until the control stream ends.
 func (rs *RelaySession) readFrames() {
+	defer rs.recoverSession()
 	for {
 		frame, err := rs.control.ReadFrame()
 		if err != nil {
@@ -263,6 +276,7 @@ func endReason(err error) string {
 // frame and writes the reply. A frame whose request is not a string gets
 // no reply.
 func (rs *RelaySession) answerService(frame []byte) {
+	defer rs.recoverSession()
 	var body struct {
 		Request string `json:"request"`
 	}
@@ -292,6 +306,7 @@ func (rs *RelaySession) answerService(frame []byte) {
 // stream past SessionStreamsUnopenedMax of the session, past the hub's
 // held streams, or opened while the session ends is reset.
 func (rs *RelaySession) acceptStreams() {
+	defer rs.recoverSession()
 	defer rs.dropHeld()
 	for {
 		stream, err := rs.session.AcceptStream()
@@ -366,6 +381,7 @@ func (rs *RelaySession) dropHeld() {
 // handleStream reads a stream's open record and relays or hands the stream
 // by its kind.
 func (rs *RelaySession) handleStream(stream *yamux.Stream) {
+	defer rs.recoverSession()
 	record := NewRecordStream(stream)
 	_ = stream.SetReadDeadline(time.Now().Add(RelayOpenRecordTimeout))
 	open, err := session.ReadRecord(record.Reader)

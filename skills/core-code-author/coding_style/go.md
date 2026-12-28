@@ -150,8 +150,10 @@ func (r *RelaySession) OpenEntry(ctx context.Context, entry EntryID) (net.Conn, 
   checked with `errors.As`. The Python side receives it as that shape over the
   control channel and words it.
 - No `panic` outside `main` and the tests, and no `log.Fatal` in a package: a
-  fault is an error returned to whoever can act on it. A `recover` exists
-  nowhere.
+  fault is an error returned to whoever can act on it. A `recover` exists in
+  one place: where the hub's transport serves one connection and one
+  session. It writes one line and ends that session, and each line it writes
+  is a fault to fix.
 
 ## Concurrency
 
