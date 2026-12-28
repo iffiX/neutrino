@@ -281,6 +281,7 @@ CLIENT_CODE_WORDS = {
     "ssh_jump_name_taken": "another jump host is named {name}",
     "ssh_jump_unknown": "no jump host is named {name}",
     "ssh_jump_via_unknown": "no connected hub lists that machine with SSH",
+    "ssh_forward_port_in_use": "local port {port} is in use",
     "ssh_key_unwritable": "the SSH key for {machine} could not be written: {detail}",
     "transport_missing": (
         "this install carries no neutrino_transport; reinstall the client"

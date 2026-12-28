@@ -4192,7 +4192,8 @@ function driveLetterLine(draft, state, onChange) {
   return wrap;
 }
 
-// --- the SSH page: the jump hosts, then the machines SSH programs reach ---
+// --- the SSH page: the jump hosts, the port forwards, then the machines SSH
+// programs reach ---
 
 // The code the last press on the SSH switch failed with, null after a
 // press that was kept.
@@ -4206,11 +4207,12 @@ const SSH_HOST_SUFFIX = '.nt';
 const SSH_PORT_DEFAULT = 22;
 const SSH_PORT_FIRST = 1;
 
-// The jump hosts card, then the machines card.
+// The jump hosts card, the port forwards card, then the machines card.
 function drawSsh(state) {
   const page = document.createElement('div');
   page.className = 'settings_page';
   page.appendChild(jumpHostsCard(state));
+  page.appendChild(forwardsCard(state));
   page.appendChild(sshMachinesCard(state));
   return page;
 }
@@ -4444,6 +4446,282 @@ function openJumpDialog(state, jump) {
       via_hub_id: viaHubId,
       via_device_id: viaDeviceId,
       key_file: draft.key_file.trim(),
+    });
+    if (reply && reply.code) {
+      why.textContent = wordError(reply);
+      save.disabled = false;
+      return;
+    }
+    closeDialog(overlay);
+    if (reply) { lastSerialized = JSON.stringify(reply); draw(reply); }
+  };
+  cancel.onclick = close;
+  overlay.appendChild(modal);
+  overlay.onclick = (event) => { if (event.target === overlay) close(); };
+  check();
+  openDialog(overlay);
+}
+
+// The forward the last press on Start, Stop or Delete was refused for, and
+// the refusal: {name, reply}, null after a press that was kept.
+let forwardError = null;
+
+// The key of the way a forward goes through, as forwardWays lists it.
+function forwardWayKey(forward) {
+  return forward.via_kind === 'jump' ? 'jump/' + forward.via_jump
+    : ['machine', forward.via_hub_id, forward.via_device_id, forward.via_account].join('/');
+}
+
+// Every way a forward can go through: each account of each machine with SSH,
+// the account named when the machine has several, then each jump host.
+function forwardWays(state) {
+  const ways = [];
+  for (const machine of sshMachines(state)) {
+    const accounts = machine.accounts || [];
+    for (const entry of accounts) {
+      const host = (accounts.length > 1 ? entry.account + '@' : '') + machine.host
+        + SSH_HOST_SUFFIX;
+      const hub = hubName(hubOf(state, machine.hub_id));
+      const way = {
+        via_kind: 'machine', via_hub_id: machine.hub_id, via_device_id: machine.device_id,
+        via_account: entry.account, via_jump: '', host: machine.host + SSH_HOST_SUFFIX,
+        label: host + ' · ' + hub, line: t('ui.ssh.via', { machine: host, hub: hub }),
+      };
+      way.value = forwardWayKey(way);
+      ways.push(way);
+    }
+  }
+  for (const jump of state.ssh_jump_hosts || []) {
+    const way = {
+      via_kind: 'jump', via_hub_id: '', via_device_id: '', via_account: '',
+      via_jump: jump.name, host: jump.name, label: jump.name, line: t('ui.ssh.via_jump', { jump: jump.name }),
+    };
+    way.value = forwardWayKey(way);
+    ways.push(way);
+  }
+  return ways;
+}
+
+// What a forward's way lacks: its jump host, or the machine it or its jump
+// host goes through; empty while the way is there.
+function forwardGone(state, forward) {
+  if (forward.via_kind === 'jump') {
+    const jump = (state.ssh_jump_hosts || []).find((held) => held.name === forward.via_jump);
+    if (!jump) return t('ui.ssh.jump_gone');
+    return jumpVia(state, jump) ? '' : t('ui.ssh.via_gone');
+  }
+  const isThere = forwardWays(state).some((way) => way.value === forwardWayKey(forward));
+  return isThere ? '' : t('ui.ssh.via_gone');
+}
+
+// A host and a port as one address, an IPv6 host in brackets.
+function hostPort(host, port) {
+  return (host.indexOf(':') >= 0 ? '[' + host + ']' : host) + ':' + port;
+}
+
+// The address a forward reaches: the machine or the jump host by its name
+// when the target is its own loopback, else the target host.
+function forwardFar(forward, way) {
+  const name = way ? way.host : forward.via_jump;
+  const host = forward.target_host === LOOPBACK_SERVER && name ? name : forward.target_host;
+  return hostPort(host, forward.target_port);
+}
+
+// Add in the header; one row per forward, nothing else while there is none.
+function forwardsCard(state) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.textContent = t('ui.ssh.add');
+  add.disabled = sshMachines(state).length === 0;
+  add.onclick = () => openForwardDialog(state, null);
+  card.appendChild(cardHeader(t('ui.ssh.forwards'), add));
+  if (add.disabled) card.appendChild(reasonLine(t('ui.reason.jump_no_machine')));
+  for (const forward of state.ssh_forwards || []) card.appendChild(forwardRow(state, forward));
+  return card;
+}
+
+// One press on a forward's row; its refusal stays on the row's error line
+// until the next press.
+async function forwardPress(name, path) {
+  const reply = await send(path, { name: name });
+  forwardError = reply && reply.code ? { name: name, reply: reply } : null;
+  redraw();
+}
+
+// One forward: its name, the address it reaches, then the local address,
+// and the way it goes through; Edit, Start or Stop, then Delete, armed on the
+// first press.
+function forwardRow(state, forward) {
+  const way = forwardWays(state).find((held) => held.value === forwardWayKey(forward));
+  const gone = forwardGone(state, forward);
+  const isOn = forward.state === 'running' || forward.state === 'failing';
+  const edit = document.createElement('button');
+  edit.type = 'button';
+  edit.className = 'bordered';
+  edit.textContent = t('ui.ssh.edit');
+  edit.onclick = () => openForwardDialog(state, forward);
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  if (isOn) toggle.className = 'danger';
+  toggle.textContent = t(isOn ? 'ui.ssh.stop' : 'ui.ssh.start');
+  toggle.onclick = () => forwardPress(forward.name,
+    isOn ? '/api/ssh/forward/stop' : '/api/ssh/forward/start');
+  const remove = armedButton('forward:' + forward.name, t('ui.ssh.delete'),
+    t('ui.ssh.delete_armed'), () => forwardPress(forward.name, '/api/ssh/forward/remove'));
+  const isFailing = forward.state === 'failing';
+  const refusal = forwardError && forwardError.name === forward.name
+    ? wordError(forwardError.reply) : '';
+  return rowElement({
+    tone: gone || isFailing ? 'wait' : forward.state === 'running' ? 'ok' : 'off',
+    title: forward.name,
+    word: gone || (isFailing ? wordCode(forward.code, { port: forward.local_port }) : ''),
+    mono: t('ui.ssh.forward_line', {
+      far: forwardFar(forward, way), local: LOOPBACK_SERVER + ':' + forward.local_port,
+    }),
+    provider: way ? way.line : '',
+    error: refusal,
+    actions: [edit, toggle, remove],
+  });
+}
+
+// Add or Edit: the way it goes through, the host and the port it reaches,
+// an empty host the machine or the jump host itself, then the local port,
+// the name and whether it starts with the client. Save is lit once anything
+// differs, and acts once every field but the host holds a value it takes;
+// the first value it does not take is named under the fields.
+function openForwardDialog(state, forward) {
+  const ways = forwardWays(state);
+  const opened = forward ? {
+    via: forwardWayKey(forward),
+    target_host: forward.target_host === LOOPBACK_SERVER ? '' : forward.target_host,
+    target_port: String(forward.target_port), local_port: String(forward.local_port),
+    name: forward.name, is_autostart: !!forward.is_autostart,
+  } : {
+    via: ways.length ? ways[0].value : '', target_host: '', target_port: '', local_port: '',
+    name: '', is_autostart: false,
+  };
+  const draft = Object.assign({}, opened);
+  const others = (state.ssh_forwards || []).filter(
+    (other) => !forward || other.name !== forward.name);
+  const viaOptions = ways.map((way) => ({ value: way.value, label: way.label }));
+  if (forward && !viaOptions.some((option) => option.value === draft.via)) {
+    viaOptions.unshift({ value: draft.via, label: forwardGone(state, forward) });
+  }
+  const overlay = document.createElement('div');
+  overlay.className = 'overlay';
+  const modal = document.createElement('div');
+  modal.className = 'card modal';
+  modal.appendChild(dialogTitle(
+    t(forward ? 'ui.ssh.forward_edit_title' : 'ui.ssh.forward_add_title'),
+    forward ? forward.name : ''));
+  const body = modalBody(modal);
+  // The target host's hint: the machine or the jump host the forward goes
+  // through, which an empty field reaches.
+  const wayHost = () => {
+    const way = ways.find((held) => held.value === draft.via);
+    return way ? way.host : LOOPBACK_SERVER;
+  };
+  const fields = [
+    ['via'],
+    ['target_host', '', 'text'],
+    ['target_port', '8888', 'number'],
+    ['local_port', '8888', 'number'],
+    ['name', 'jupyter', 'text'],
+  ];
+  let targetHost = null;
+  for (const [name, hint, type] of fields) {
+    const label = document.createElement('label');
+    label.textContent = t('ui.ssh.field.' + name);
+    body.appendChild(label);
+    if (name === 'via') {
+      body.appendChild(picker('forward_via', viaOptions, draft.via, (value) => {
+        draft.via = value;
+        if (targetHost) targetHost.placeholder = wayHost();
+        check();
+      }, false));
+      continue;
+    }
+    const input = document.createElement('input');
+    input.type = type;
+    input.placeholder = name === 'target_host' ? wayHost() : hint;
+    input.value = draft[name];
+    input.oninput = () => { draft[name] = input.value; check(); };
+    if (name === 'target_host') targetHost = input;
+    body.appendChild(input);
+  }
+  let autostart = null;
+  function placeAutostart() {
+    const next = configLine(flagSwitch(t('ui.ssh.forward_autostart'), draft.is_autostart, true,
+      () => { draft.is_autostart = !draft.is_autostart; placeAutostart(); check(); }), '', '');
+    if (autostart) autostart.replaceWith(next); else body.appendChild(next);
+    autostart = next;
+  }
+  placeAutostart();
+  const why = reasonLine('');
+  modal.appendChild(why);
+  const actions = document.createElement('div');
+  actions.className = 'form_actions';
+  const cancel = document.createElement('button');
+  cancel.type = 'button';
+  cancel.className = 'ghost';
+  cancel.textContent = t('ui.cancel');
+  const save = document.createElement('button');
+  save.type = 'button';
+  save.className = 'commit';
+  save.textContent = t('ui.save');
+  actions.appendChild(cancel);
+  actions.appendChild(save);
+  modal.appendChild(actions);
+
+  // The first value the form does not take, empty while each it holds is
+  // taken; a field left empty is not named.
+  function wrongWord() {
+    const host = draft.target_host.trim();
+    if (host && !JUMP_HOST_SHAPE.test(host)) return t('ui.reason.jump_host_shape');
+    if (draft.target_port.trim() && !isSshPort(draft.target_port.trim())) {
+      return t('ui.reason.jump_port_range');
+    }
+    const localPort = draft.local_port.trim();
+    if (!isPortField(localPort)) return t('ui.reason.port_range');
+    if (localPort && others.some((other) => String(other.local_port) === localPort)) {
+      return t('ui.reason.port_taken', { port: localPort });
+    }
+    const name = draft.name.trim();
+    if (name && !JUMP_NAME_SHAPE.test(name)) return t('ui.reason.forward_name_shape');
+    if (others.some((other) => other.name === name)) {
+      return t('ui.reason.forward_name_taken', { name: name });
+    }
+    return '';
+  }
+  function isFilled() {
+    return !!(draft.name.trim() && draft.local_port.trim() && draft.target_port.trim())
+      && ways.some((way) => way.value === draft.via);
+  }
+  function check() {
+    const wrong = wrongWord();
+    const isDirty = JSON.stringify(draft) !== JSON.stringify(opened);
+    why.textContent = wrong;
+    save.disabled = !!wrong || !isFilled() || !isDirty;
+    modal.classList.toggle('dirty', isDirty);
+  }
+  const close = () => { closeDialog(overlay); redraw(); };
+  save.onclick = async () => {
+    save.disabled = true;
+    const way = ways.find((held) => held.value === draft.via);
+    const reply = await api('/api/ssh/forward/set', {
+      original: forward ? forward.name : '',
+      name: draft.name.trim(),
+      local_port: Number(draft.local_port.trim()),
+      target_host: draft.target_host.trim() || LOOPBACK_SERVER,
+      target_port: Number(draft.target_port.trim()),
+      via_kind: way.via_kind,
+      via_hub_id: way.via_hub_id,
+      via_device_id: way.via_device_id,
+      via_account: way.via_account,
+      via_jump: way.via_jump,
+      is_autostart: draft.is_autostart,
     });
     if (reply && reply.code) {
       why.textContent = wordError(reply);
