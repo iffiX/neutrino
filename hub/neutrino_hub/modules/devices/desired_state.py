@@ -99,6 +99,9 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_SSH_SERVER_MODULE,
     DEVICE_TERMINAL_MODULE,
     DEVICE_RETRY_MARK_KEY,
+    DEVICE_CONFLICT_MARK_KEY,
+    DEVICE_CONFLICT_MARK_SUFFIX,
+    DEVICE_DELETE_KEY,
     DEVICE_TAKEN_OVER_KEY,
     DEVICE_AUTO_UPDATE_KEY,
     DEVICE_CAPABILITY_NETWORK_APP,
@@ -835,8 +838,10 @@ class DesiredStateStore:
             machine's choice, empty while it follows the tested one.
             ``is_taken_over`` stands true beside them while the hub took
             the module over and no press has touched it since, and
-            ``is_auto_update`` where the file names the module's switch, and
-            ``components`` where it names the machine's chosen components.
+            ``is_auto_update`` where the file names the module's switch,
+            ``components`` where it names the machine's chosen components,
+            and ``delete`` where an uninstall names the data paths it
+            deletes.
         """
         try:
             stored = read_config(self._path(key, DEVICE_MODULES_FILE))
@@ -863,6 +868,12 @@ class DesiredStateStore:
                 if isinstance(entry.get(DEVICE_COMPONENTS_KEY), list):
                     modules[str(name)][DEVICE_COMPONENTS_KEY] = [
                         str(component) for component in entry[DEVICE_COMPONENTS_KEY]
+                    ]
+                if want == CHANNEL_MODULE_STATE_ABSENT and isinstance(
+                    entry.get(DEVICE_DELETE_KEY), list
+                ):
+                    modules[str(name)][DEVICE_DELETE_KEY] = [
+                        str(path_id) for path_id in entry[DEVICE_DELETE_KEY]
                     ]
         return modules
 
@@ -938,6 +949,24 @@ class DesiredStateStore:
                     modules[module][kept] = held[kept]
             if is_taken_over:
                 modules[module][DEVICE_TAKEN_OVER_KEY] = True
+            write_config(self._path(key, DEVICE_MODULES_FILE), {"modules": modules})
+
+    def set_delete(self, key: str, module: str, ids: list) -> None:
+        """Name the data paths one module's uninstall deletes, beside its ``want: absent``.
+
+        Args:
+            key: The device key.
+            module: The module name.
+            ids: The data paths' ids; empty keeps every one.
+        """
+        with CONFIG_WRITE_LOCK:
+            modules = self.modules(key)
+            entry = modules.get(module)
+            if entry is None:
+                return
+            entry.pop(DEVICE_DELETE_KEY, None)
+            if ids:
+                entry[DEVICE_DELETE_KEY] = [str(path_id) for path_id in ids]
             write_config(self._path(key, DEVICE_MODULES_FILE), {"modules": modules})
 
     def end_takeover(self, key: str, module: str) -> bool:
@@ -1997,7 +2026,10 @@ class DesiredStateStore:
                 output_limit}``; None names none.
             retry_marks: Module name, or ``ai_tools``, to the mark the last
                 press on it after a failure left; each goes into its entry
-                as ``retry_mark``, the AI tools' only while they are on.
+                as ``retry_mark``, the AI tools' only while they are on. A
+                module's name with ``/conflict`` names the mark of the last
+                press on its conflict's removal, which goes into its entry
+                as ``conflict_mark``.
             wanted: The modules ``modules.json`` names, as one read gave
                 them beside ``retry_marks``; None reads the file.
             account_details: Account to ``{home, shell}`` as the machine last
@@ -2078,6 +2110,12 @@ class DesiredStateStore:
             }
             if marks.get(name):
                 modules[name][DEVICE_RETRY_MARK_KEY] = marks[name]
+            if marks.get(name + DEVICE_CONFLICT_MARK_SUFFIX):
+                modules[name][DEVICE_CONFLICT_MARK_KEY] = marks[
+                    name + DEVICE_CONFLICT_MARK_SUFFIX
+                ]
+            if entry.get(DEVICE_DELETE_KEY):
+                modules[name][DEVICE_DELETE_KEY] = list(entry[DEVICE_DELETE_KEY])
             if entry.get(DEVICE_TAKEN_OVER_KEY) or is_held:
                 modules[name][DEVICE_TAKEN_OVER_KEY] = True
         for name in DEVICE_AGENT_MODULES:
@@ -2096,6 +2134,10 @@ class DesiredStateStore:
                 modules[name]["install"] = dict(recipe)
             if marks.get(name):
                 modules[name][DEVICE_RETRY_MARK_KEY] = marks[name]
+            if marks.get(name + DEVICE_CONFLICT_MARK_SUFFIX):
+                modules[name][DEVICE_CONFLICT_MARK_KEY] = marks[
+                    name + DEVICE_CONFLICT_MARK_SUFFIX
+                ]
         switcher = load_tool_manifests().get(DEVICE_AI_SWITCHER_NAME, {})
         is_gateway_module = self.has_gateway_module(key, wanted=wanted)
         desired = {

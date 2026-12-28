@@ -1,5 +1,10 @@
 """The agent's RustDesk on macOS: upstream's two job labels running the
-agent's copy, what is moved aside, and what is never ended."""
+agent's copy, a person's RustDesk in ``/Applications``, and what is never
+ended.
+
+A person's app reads its version from its ``Info.plist``; its removal boots
+out and deletes the plists whose jobs run it, never the agent's, ends its
+processes and deletes the bundle."""
 
 import plistlib
 import signal
@@ -71,6 +76,7 @@ def made(tmp_path):
         kill=kill,
         sleep=lambda seconds: None,
         seat_uid=lambda: 501,
+        person_app=str(tmp_path / "Applications" / "RustDesk.app"),
     )
     applier.mac = mac
     applier.killed = killed
@@ -99,24 +105,6 @@ def test_the_jobs_keep_upstreams_labels_and_run_the_copy():
     assert session["ProgramArguments"] == [APP + "/Contents/MacOS/RustDesk", "--server"]
     assert session["KeepAlive"] is True
     assert set(session["LimitLoadToSessionType"]) == {"Aqua", "LoginWindow"}
-
-
-def test_somebody_elses_plists_are_moved_aside(made):
-    _write_job(made.root / "LaunchDaemons" / "service.plist", service_job(UPSTREAM))
-    _write_job(made.root / "LaunchAgents" / "server.plist", session_job(UPSTREAM))
-
-    kept = made.keep_aside()
-
-    assert kept == {"plists": ["service.plist", "server.plist"]}
-    assert not (made.root / "LaunchDaemons" / "service.plist").exists()
-    assert (made.root / "kept" / "server.plist").exists()
-
-
-def test_the_agents_own_plists_are_not_kept(made):
-    made.register()
-
-    assert made.keep_aside() == {}
-    assert made.is_registered() is True
 
 
 def test_registering_writes_both_jobs_for_the_copy(made):
@@ -253,24 +241,6 @@ def test_unregistering_deletes_only_the_agents_plists(made):
     assert [pid for pid, _ in made.killed] == [21]
 
 
-def test_kept_plists_are_moved_back_and_bootstrapped(made):
-    _write_job(made.root / "LaunchDaemons" / "service.plist", service_job(UPSTREAM))
-    _write_job(made.root / "LaunchAgents" / "server.plist", session_job(UPSTREAM))
-    made.keep_aside()
-    made.register()
-    made.unregister()
-    made.mac.calls.clear()
-
-    made.restore()
-
-    restored = _read_job(made.root / "LaunchDaemons" / "service.plist")
-    assert restored["ProgramArguments"][0].startswith(UPSTREAM)
-    assert [call[1:3] for call in made.mac.calls] == [
-        ["bootstrap", "system"],
-        ["bootstrap", "gui/501"],
-    ]
-
-
 def test_the_listener_is_read_from_the_socket_table(made):
     made.mac.programs = {31: APP + "/Contents/MacOS/RustDesk"}
     made.mac.listening = "p31\n"
@@ -332,3 +302,46 @@ def test_the_service_runs_while_the_daemon_runs_the_copy(made):
 
     made._run = run
     assert made.is_service_running() is True
+
+
+def _person_app(made, version="1.4.2"):
+    app = made.root / "Applications" / "RustDesk.app"
+    (app / "Contents" / "MacOS").mkdir(parents=True)
+    (app / "Contents" / "MacOS" / "RustDesk").write_text("")
+    with open(app / "Contents" / "Info.plist", "wb") as stream:
+        plistlib.dump({"CFBundleShortVersionString": version}, stream)
+    return app
+
+
+def test_a_person_s_app_is_a_copy_with_its_version(made):
+    assert made.person_copy() == {}
+    app = _person_app(made)
+
+    assert made.person_copy() == {
+        "app": str(app),
+        "version": "1.4.2",
+        "source": "app",
+    }
+
+
+def test_a_person_s_app_goes_with_its_jobs_and_the_agent_s_stay(made):
+    app = _person_app(made)
+    service = made.root / "LaunchDaemons" / "service.plist"
+    session = made.root / "LaunchAgents" / "server.plist"
+    _write_job(service, {"ProgramArguments": [f"{app}/Contents/MacOS/RustDesk"]})
+    _write_job(session, session_job(APP))
+    made.mac.programs = {
+        61: f"{app}/Contents/MacOS/RustDesk",
+        62: f"{APP}/Contents/MacOS/RustDesk",
+    }
+
+    made.remove_person_copy(made.person_copy(), log=lambda line: None)
+
+    assert not service.exists()
+    assert session.exists()
+    assert ["/bin/launchctl", "bootout", "system/com.carriez.RustDesk_service"] in (
+        made.mac.calls
+    )
+    assert [pid for pid, _ in made.killed if pid == 62] == []
+    assert 61 in [pid for pid, _ in made.killed]
+    assert not app.exists()

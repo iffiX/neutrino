@@ -22,10 +22,8 @@ service names:
 1. It stops RustDesk's service and session jobs and kills every RustDesk
    host on the machine whose program is not its copy. A process started with
    `--connect` is a viewer a person may be using and is left alone.
-1. It keeps aside whatever is registered under RustDesk's service names and
-   is not its own (a person's own RustDesk), in `remote_desktop/kept/` under
-   the state root, and records what it registers in
-   `remote_desktop/registered.json`.
+1. It records what it registers in `remote_desktop/registered.json` under
+   the state root.
 1. It writes the settings files with the host stopped: the options of the
    table below into the service's `RustDesk2.toml`, and the seat password as
    `password = '<p>'` in the service's own `RustDesk.toml`, since
@@ -118,19 +116,27 @@ a 24-byte nonce and the secretbox ciphertext. The key is the machine id, cut
 or padded with zeros to 32 bytes, and the agent opens the value with it to
 compare.
 
-**Next step: a person's RustDesk is a conflict.** The agent reports a
-RustDesk the person installed, a system package on Linux or the publisher's
-app, on the module's row as `conflict {name: RustDesk, version, source}`. The
-switch, its apply and **Reset seat password** are then disabled with the
-reason `ui.modules.conflict_first`, and **Remove the conflicting install** on the
-tab removes that copy the way it came, after which the switch runs the
-agent's copy ([../../agent.md](../../agent.md), "Parallel, never take
-over"); nothing is kept aside or given back. The panel draws it; the agent's
-side is not built, and until it is the steps above hold.
+**A person's RustDesk is a conflict** ([../../agent.md](../../agent.md), "A
+conflicting copy"). The agent reports a RustDesk the person installed on the
+module's row as `conflict {name: RustDesk, version, source}`, and never its
+own copy: on Linux a package that owns `/usr/bin/rustdesk`,
+`/usr/lib/rustdesk/rustdesk` or `/usr/share/rustdesk/rustdesk` (`package`),
+on Windows `RustDesk` in `Program Files` (`app`), on macOS
+`/Applications/RustDesk.app` (`app`); the version is the package's, the
+uninstall entry's or the file's, or the app's `Info.plist`. While it stands
+the agent plans nothing for the module, and the switch, its apply and
+**Reset seat password** are disabled with the reason
+`ui.modules.conflict_first`. **Remove the conflicting install** on the tab
+removes that copy the way it came, after which the switch runs the agent's
+copy; nothing of the person's is kept aside or given back.
+
+| | Linux | Windows | macOS |
+| --- | --- | --- | --- |
+| The removal | the package through the system's package manager | the copy's uninstaller from its uninstall entry, else `rustdesk.exe --uninstall`, waited for up to 120 seconds; then its processes ended, its folder, its Start menu and desktop shortcuts and its uninstall entry deleted | the LaunchAgents and LaunchDaemons whose program is the person's app booted out and deleted, never the agent's; its processes ended; the bundle deleted |
 
 With the switch off, the agent's copy does not run: it stops and removes what
-`registered.json` names, kills every host of its copy, puts back what `kept/`
-holds and starts it again when it ran before. No RustDesk process of the
+`registered.json` names, kills every host of its copy, and puts back the
+settings files `kept/` holds. No RustDesk process of the
 agent's and no registration of the agent's is left. A person's own RustDesk
 files are never changed or deleted. `nagent service uninstall` turns the
 switch off first. A machine that leaves the hub cuts its share off at once

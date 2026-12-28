@@ -1605,8 +1605,6 @@ export class DemoHub {
         is_running: this.isOllamaRunning(device),
         port: OLLAMA_PORT,
         version,
-        found: "",
-        has_package_mark: true,
       };
     }
     if (spec.kind === "program") {

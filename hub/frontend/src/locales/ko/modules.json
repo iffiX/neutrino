@@ -567,6 +567,8 @@
   "ui.modules.step.tex": "TeX 패키지 설치",
   "ui.modules.step.tools": "{account}의 AI 도구 설정",
   "ui.modules.step.uninstall": "모듈 제거",
+  "ui.modules.step.remove_conflict": "충돌하는 설치 제거",
+  "ui.modules.step.remove_data": "선택한 데이터 삭제",
   "ui.modules.step.update_check": "업데이트 설정 읽기",
   "ui.modules.step.verify": "설치 결과 확인",
   "ui.modules.step.wait_app": "앱 시작 대기",

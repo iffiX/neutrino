@@ -2294,8 +2294,7 @@ export interface OllamaDeviceView extends ModuleDeviceState {
   host: string;
   /** The version the machine reports; empty before it reports one. */
   version: string;
-  /** What the machine last reported: `{is_running, port, version, found,
-   * has_package_mark}`. */
+  /** What the machine last reported: `{is_running, port, version}`. */
   details: Record<string, unknown>;
   /** Whether the server answers, as the machine reports it. */
   is_running: boolean;

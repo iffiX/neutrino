@@ -98,10 +98,6 @@ class FakeApplier:
     def is_registered(self):
         return self.is_own
 
-    def keep_aside(self):
-        self._step("keep")
-        return {}
-
     def stop_hosts(self):
         self._step("stop")
         self.pids = []
@@ -126,9 +122,6 @@ class FakeApplier:
         self.is_own = False
         self.pids = []
         self.listeners = []
-
-    def restore(self):
-        self._step("restore")
 
     def copy_pids(self):
         return list(self.pids)
@@ -201,7 +194,7 @@ def test_the_switch_on_takes_rustdesk_over_in_order(host):
 
     host.set_switch(True)
 
-    assert _steps(host.applier) == ["keep", "stop", "register", "start"]
+    assert _steps(host.applier) == ["stop", "register", "start"]
 
 
 def test_the_settings_are_written_before_the_copy_is_registered(host):
@@ -295,7 +288,7 @@ def test_a_missing_copy_is_refused_before_anything_is_touched(host):
     assert _steps(host.applier) == []
 
 
-@pytest.mark.parametrize("step", ["keep", "stop", "register", "start"])
+@pytest.mark.parametrize("step", ["stop", "register", "start"])
 def test_a_failed_step_on_the_way_on_is_named(host, step):
     host.applier.failing = step
 
@@ -332,7 +325,7 @@ def test_the_switch_off_gives_rustdesk_back_in_order(host):
 
     host.set_switch(False)
 
-    assert _steps(host.applier) == ["unregister", "restore"]
+    assert _steps(host.applier) == ["unregister"]
     assert not (host.root / "var" / "remote_desktop" / "registered.json").exists()
     assert not (host.root / "var" / "remote_desktop" / "kept").exists()
 
@@ -367,7 +360,7 @@ def test_a_switch_off_with_nothing_registered_touches_nothing(host):
     assert _steps(host.applier) == []
 
 
-@pytest.mark.parametrize("step", ["unregister", "restore"])
+@pytest.mark.parametrize("step", ["unregister"])
 def test_a_failed_step_on_the_way_off_is_named(host, step):
     host.set_switch(True)
     host.applier.failing = step
@@ -381,7 +374,7 @@ def test_a_failed_step_on_the_way_off_is_named(host, step):
 
 def test_a_failed_switch_off_is_tried_again_by_the_same_press(host):
     host.set_switch(True)
-    host.applier.failing = "restore"
+    host.applier.failing = "unregister"
     with pytest.raises(ModuleApplyError):
         host.set_switch(False)
     host.applier.failing = ""
@@ -389,7 +382,7 @@ def test_a_failed_switch_off_is_tried_again_by_the_same_press(host):
 
     host.set_switch(False)
 
-    assert "restore" in _steps(host.applier)
+    assert "unregister" in _steps(host.applier)
     assert not (host.root / "var" / "remote_desktop" / "registered.json").exists()
 
 
@@ -399,7 +392,7 @@ def test_turning_off_for_the_agents_removal_gives_rustdesk_back(host):
 
     host.turn_off()
 
-    assert _steps(host.applier) == ["unregister", "restore"]
+    assert _steps(host.applier) == ["unregister"]
 
 
 # --- what is declared ---
@@ -500,7 +493,7 @@ def test_an_old_share_is_taken_over_when_the_agent_starts(host):
 
     host.resume_old_share()
 
-    assert _steps(host.applier) == ["keep", "stop", "register", "start"]
+    assert _steps(host.applier) == ["stop", "register", "start"]
     declared = host.declaration()
     assert declared["is_shared"] is True
     assert declared["share_id"] == "old-id"
@@ -646,7 +639,7 @@ def test_leaving_the_hub_cuts_the_share_off_and_gives_rustdesk_back(host):
 
     host.leave_hub()
 
-    assert _steps(host.applier) == ["unregister", "restore"]
+    assert _steps(host.applier) == ["unregister"]
     assert host.declaration()["is_shared"] is False
     assert host.declaration()["origin"] == ""
 
@@ -1209,7 +1202,7 @@ def test_nothing_waits_for_rustdesk_after_a_start(linux_host):
 
     host.set_switch(True)
 
-    assert _steps(host.applier) == ["keep", "stop", "register", "start"]
+    assert _steps(host.applier) == ["stop", "register", "start"]
     assert "password = 'seat-pass'" in _root_file(host, "RustDesk.toml").read_text()
 
 
@@ -1298,7 +1291,7 @@ def test_an_account_whose_home_refuses_is_logged_and_the_share_goes_on(
 
     host.set_switch(True)
 
-    assert _steps(host.applier) == ["keep", "stop", "register", "start"]
+    assert _steps(host.applier) == ["stop", "register", "start"]
     assert any("could not write" in line for line in host.lines)
 
 
@@ -1312,7 +1305,7 @@ def test_an_account_removed_during_the_share_leaves_the_switch_off_working(linux
     host.set_switch(False)
 
     assert not (host.root / "home" / "sam").exists()
-    assert "restore" in _steps(host.applier)
+    assert "unregister" in _steps(host.applier)
 
 
 def test_a_home_that_refuses_a_removal_is_logged_and_the_switch_goes_off(
@@ -1333,7 +1326,7 @@ def test_a_home_that_refuses_a_removal_is_logged_and_the_switch_goes_off(
 
     host.set_switch(False)
 
-    assert "restore" in _steps(host.applier)
+    assert "unregister" in _steps(host.applier)
     assert any("could not delete" in line for line in host.lines)
 
 
@@ -1455,7 +1448,7 @@ def test_an_options_file_that_is_no_text_stays_and_the_switch_goes_off(linux_hos
 
     assert (settings / "RustDesk2.toml").read_bytes() == b"\xff\xfe\x00"
     assert (settings / "RustDesk.toml").exists()
-    assert "restore" in _steps(linux_host.applier)
+    assert "unregister" in _steps(linux_host.applier)
 
 
 def test_an_options_path_that_is_no_regular_file_is_not_opened(linux_host, monkeypatch):
@@ -1547,7 +1540,7 @@ def test_a_later_home_that_refuses_a_removal_is_logged_and_the_switch_goes_off(
     linux_host.set_switch(False)
 
     assert (settings / "RustDesk.toml").exists()
-    assert "restore" in _steps(linux_host.applier)
+    assert "unregister" in _steps(linux_host.applier)
     assert any("could not delete" in line for line in linux_host.lines)
 
 

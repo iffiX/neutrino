@@ -13,7 +13,8 @@ the forwarder's, writes the shared folders' entries for the default
 account, its comfy-mcp workspace and its tools' entries, and writes and
 runs the service, waiting at most 300 seconds for ``/system_stats``. The
 forwarder serves the page while ComfyUI runs, and idle unload reads its
-queue every 60 seconds. The uninstall keeps ``data/`` and the account.
+queue every 60 seconds. The uninstall keeps ``data/`` and the account,
+which go only as data paths an uninstall names.
 
 Not pure: drives ComfyUI through its applier and uv.
 """
@@ -46,6 +47,7 @@ from neutrino_agent.constants import (
 from neutrino_agent.exceptions import ModuleApplyError, PlatformUnsupportedError
 from neutrino_agent.modules.comfyui.config import ComfyuiConfig, idle_seconds
 from neutrino_agent.modules.comfyui.constants import (
+    COMFYUI_BASE_DIR,
     COMFYUI_ARTIFACT_MCP,
     COMFYUI_ARTIFACT_PYTHON,
     COMFYUI_ARTIFACT_UV,
@@ -84,6 +86,7 @@ from neutrino_agent.modules.comfyui.mcp_wiring import ComfyuiMcpWiring
 from neutrino_agent.modules.comfyui.server import ComfyuiServer, server_environment
 from neutrino_agent.modules.comfyui.windows_applier import ComfyuiWindowsApplier
 from neutrino_agent.modules.shared import source_fetch
+from neutrino_agent.modules.shared.data_paths import ServiceAccountData
 from neutrino_agent.modules.shared.base import ModuleRunner, ModuleStep
 from neutrino_agent.modules.shared.log_tail import file_tail
 from neutrino_agent.modules.shared.loopback_port import is_port_free, pick_port
@@ -163,11 +166,15 @@ def artifact_named(recipe: dict, name: str) -> dict:
     return {}
 
 
-class ComfyuiModuleRunner(ModuleRunner):
+class ComfyuiModuleRunner(ServiceAccountData, ModuleRunner):
     """Installs ComfyUI's Python environment, runs its service and serves its page."""
 
     runner = COMFYUI_NAME
     name = COMFYUI_NAME
+    data_parts = (
+        ("models", (COMFYUI_BASE_DIR, "models")),
+        ("output", (COMFYUI_BASE_DIR, "output")),
+    )
 
     def __init__(
         self,

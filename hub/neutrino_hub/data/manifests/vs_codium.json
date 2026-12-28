@@ -67,7 +67,7 @@
             "web": "test -f /var/lib/neutrino/agent/vs_codium/web/out/server-main.js",
             "desktop": "test -f /var/lib/neutrino/agent/vs_codium/desktop/resources/app/package.json"
           },
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -102,7 +102,7 @@
             "web": "test -f /var/lib/neutrino/agent/vs_codium/web/out/server-main.js",
             "desktop": "test -f /var/lib/neutrino/agent/vs_codium/desktop/resources/app/package.json"
           },
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -137,7 +137,7 @@
             "web": "if exist \"%ProgramData%\\Neutrino\\agent\\state\\vs_codium\\web\\out\\server-main.js\" (exit 0) else (exit 1)",
             "desktop": "if exist \"%ProgramFiles%\\VSCodium\\VSCodium.exe\" (exit 0) else (exit 1)"
           },
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -172,7 +172,7 @@
             "web": "test -f \"/Library/Application Support/Neutrino/agent/state/vs_codium/web/out/server-main.js\"",
             "desktop": "test -f \"/Library/Application Support/Neutrino/agent/state/vs_codium/desktop/VSCodium.app/Contents/Info.plist\""
           },
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -207,7 +207,7 @@
             "web": "test -f \"/Library/Application Support/Neutrino/agent/state/vs_codium/web/out/server-main.js\"",
             "desktop": "test -f \"/Library/Application Support/Neutrino/agent/state/vs_codium/desktop/VSCodium.app/Contents/Info.plist\""
           },
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     }

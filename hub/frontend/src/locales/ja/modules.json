@@ -567,6 +567,8 @@
   "ui.modules.step.tex": "TeXパッケージをインストール",
   "ui.modules.step.tools": "{account}のAIツールを設定",
   "ui.modules.step.uninstall": "モジュールをアンインストール",
+  "ui.modules.step.remove_conflict": "競合するインストールを削除",
+  "ui.modules.step.remove_data": "選んだデータを削除",
   "ui.modules.step.update_check": "更新設定を読み取り",
   "ui.modules.step.verify": "インストール結果を確認",
   "ui.modules.step.wait_app": "アプリの起動を待機",

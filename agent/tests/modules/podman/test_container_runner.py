@@ -592,7 +592,9 @@ def test_a_refused_stop_keeps_systemd_s_own_words(store):
     assert refused.value.params == {"detail": "Job for x.service canceled."}
 
 
-def test_the_uninstall_removes_containers_units_network_volumes_and_images(store):
+def test_the_uninstall_removes_containers_units_network_and_images_and_keeps_volumes(
+    store,
+):
     store.update({"ghcr.io/acme/webui@" + WEB, "docker.io/acme/agent@" + AGENT})
     containers = FakeContainers(hub_names={"demo": ["neutrino_demo"]})
     podman = FakePodman(
@@ -613,12 +615,28 @@ def test_the_uninstall_removes_containers_units_network_volumes_and_images(store
         ["rm", "-f", "neutrino_demo"],
         ["network", "rm", "neutrino_demo"],
         ["network", "exists", "neutrino_demo"],
-        ["volume", "ls", "--format", "json"],
-        ["volume", "rm", "-f", "neutrino_demo_home"],
-        ["volume", "rm", "-f", "neutrino_demo_app"],
         ["rmi", "ghcr.io/acme/webui@" + WEB],
         ["rmi", "docker.io/acme/agent@" + AGENT],
     ]
+
+
+def test_the_module_s_volumes_are_its_data_and_go_only_when_named(store):
+    containers = FakeContainers(hub_names={"demo": ["neutrino_demo"]})
+    podman = FakePodman(
+        volumes=["neutrino_demo_home", "neutrino_demo_app", "neutrino_other_home"]
+    )
+    runner = runner_for(containers, podman)
+
+    paths = runner.data_paths()
+
+    assert [(path["id"], path["path"]) for path in paths] == [
+        ("volume:neutrino_demo_home", "neutrino_demo_home"),
+        ("volume:neutrino_demo_app", "neutrino_demo_app"),
+    ]
+    runner.remove_data([paths[1]])
+    removals = [call[1:] for call in podman.calls if call[1] == "volume"]
+    assert ["volume", "rm", "-f", "neutrino_demo_app"] in removals
+    assert ["volume", "rm", "-f", "neutrino_demo_home"] not in removals
 
 
 @pytest.fixture

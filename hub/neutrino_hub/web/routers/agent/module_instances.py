@@ -67,6 +67,7 @@ from neutrino_hub.web.routers.agent.module import (
     push_state,
     recompose_published,
     record_apply,
+    require_no_conflict,
     require_online,
     require_share_folder,
     require_terms,
@@ -212,14 +213,16 @@ def replace_accounts(
             ``network_app_not_chosen {module}`` for one newly enabled in a
             module whose network app's component the machine does not
             install; 400 with the
-            agent's code when it refuses the configuration; 500
-            ``config_unwritable``.
+            agent's code when it refuses the configuration; 409
+            ``module_conflict {module}`` while the machine reports a
+            person's copy beside the module; 500 ``config_unwritable``.
         VaultLockedError: When a secret has to be sealed and the vault is
             locked.
     """
     context = device_context(runtime, row.name, update.device_id)
     require_terms(runtime, context.key, row.name)
     require_online(context)
+    require_no_conflict(runtime, context.key, row.name)
     accounts = DeviceAccountStore(runtime.desired_states)
     available = {account.account for account in accounts.accounts(context.key)}
     chosen: list = []

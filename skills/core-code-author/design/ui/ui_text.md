@@ -553,6 +553,10 @@ where they fit.
 | `code.version_locked` | The version of {module} is fixed and cannot be chosen. | {module} 的版本是固定的，不能选择。 |
 | `code.version_older_than_run` | {module} has run {newest_run} on this machine and moved its data forward, so it cannot install the older {version}. | {module} 在这个系统上运行过 {newest_run}，数据已经往前迁移，不能安装更旧的 {version}。 |
 | `code.module_obsolete` | {module} is no longer supported and cannot be installed or changed. | {module} 已不再支持，不能安装或更改。 |
+| `code.module_conflict` | Remove the conflicting install of {module} first. | 先卸载 {module} 已存在的冲突版本。 |
+| `code.module_data_unknown` | The module holds no data named {id}. | 模块没有名为 {id} 的数据。 |
+| `code.conflict_remove_failed` | The conflicting install could not be removed: {detail} | 无法卸载冲突版本：{detail} |
+| `code.data_remove_failed` | The data could not be deleted: {detail} | 无法删除数据：{detail} |
 | `code.components_empty` | Choose at least one component. | 至少选择一个组件。 |
 | `code.network_app_not_chosen` | {module} serves no accounts while its web service is not chosen. | {module} 的网页服务没有勾选，不能为账户启用。 |
 | `code.component_unknown` | This machine has no component {component}. | 这个系统没有组件 {component}。 |
@@ -619,6 +623,8 @@ sentences.
 | `ui.modules.step.start` | Start the module | 启动模块 |
 | `ui.modules.step.stop` | Stop the module | 停止模块 |
 | `ui.modules.step.uninstall` | Uninstall the module | 卸载模块 |
+| `ui.modules.step.remove_data` | Delete the chosen data | 删除选中的数据 |
+| `ui.modules.step.remove_conflict` | Remove the conflicting install | 卸载已存在的冲突版本 |
 | `ui.modules.step.wait_module` | Wait for {module} | 等待“{module}” |
 | `ui.modules.step.pull`, for an image with no words of its own | Pull image {image} | 拉取镜像 {image} |
 | `ui.modules.step.render` | Create the containers | 创建容器 |
@@ -742,9 +748,9 @@ machine's system.
 | `kimi_code` | no | Each account's settings and sessions in ~/.kimi-code stay, and so does a copy of Kimi Code installed outside this module. | 每个账户在 ~/.kimi-code 里的设置和会话都保留，在本模块之外安装的 Kimi Code 也保留。 |
 | `openidea` | no | Each account's settings and project data in ~/.openidea stay, and so do the projects themselves. | 每个账户在 ~/.openidea 里的设置和项目数据都保留，项目本身也保留。 |
 | `siyuan` | no | Each account's notes stay in {data_dir}. | 每个账户的笔记留在 {data_dir}。 |
-| `hermes_webui` | yes | The conversations, settings and workspace files are deleted and cannot be recovered. | 对话、设置和工作区里的文件都会删除，无法恢复。 |
-| `ayakaleaf` | yes | The papers and projects are deleted and cannot be recovered. | 论文和项目都会删除，无法恢复。 |
-| `astrbot` | yes | The bots, conversations, plugins and settings are deleted and cannot be recovered. | 机器人、对话、插件和设置都会删除，无法恢复。 |
+| `hermes_webui` | no | The conversations, settings and workspace files stay in its volumes. | 对话、设置和工作区里的文件保留在它的卷里。 |
+| `ayakaleaf` | no | The papers and projects stay in its volumes. | 论文和项目保留在它的卷里。 |
+| `astrbot` | no | The bots, conversations, plugins and settings stay in its volume. | 机器人、对话、插件和设置保留在它的卷里。 |
 
 ## A conflicting copy's words
 

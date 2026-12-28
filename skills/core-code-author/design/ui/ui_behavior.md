@@ -1386,8 +1386,9 @@ first install. A module the agent carries has no **Uninstall**.
 
 **A person's conflicting copy.** A module row whose `conflict` is not null
 reports a copy of the module's software the person installed that the module
-cannot run beside: Ollama's, the remote desktop's RustDesk or VSCodium's
-([agent.md](../agent.md), "Parallel, never take over"). Its tab:
+cannot run beside: Ollama's, the remote desktop's RustDesk, and on Windows
+VSCodium's, OpenIDEA's or Grok Build Desktop's ([agent.md](../agent.md), "A
+conflicting copy"). Its tab:
 
 | Part | Idiom |
 | --- | --- |
@@ -1398,8 +1399,7 @@ cannot run beside: Ollama's, the remote desktop's RustDesk or VSCodium's
 | After the removal | the row's `conflict` reads null: the line, the list's mark and the red button go, and the module's buttons come back as the row's state says |
 
 Gitea, Containers and the file share take a person's copy over and never
-show a conflict. The agent reports no `conflict` yet, and the route and the
-refusal `module_conflict` are the next step.
+show a conflict.
 
 A module whose last report is `failed` keeps the button of what it was
 asked for live: **Install** while its `want` is `installed`, **Start** while
@@ -1551,7 +1551,6 @@ bar, each press acting at once, as the Containers tab's rows do:
 | --- | --- |
 | The tab reads `GET /api/agent/module/ollama` every 2 seconds while a pull runs or waits or a model loads, every 5 seconds otherwise, and again at each press; both panels draw that one view. | A person watches a pull, a load and the memory move ("Nothing asks for a refresh"), and the agent reports its readings every 5 seconds. |
 | A pull is the hub's task: leaving the page leaves it running, and the page draws the queue the view carries when it comes back. A further **Pull** waits behind the running one. | A model is gigabytes, and a page is closed long before. |
-| A person's Ollama adopted on Linux has the same panels. | The model list is Ollama's API, whoever installed the server. |
 | Nothing for models is on a client. | The panel is where a machine's software is managed. |
 
 The tab holds no link to Ollama: a client forwards its `api` entry, and a

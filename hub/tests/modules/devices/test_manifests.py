@@ -483,7 +483,7 @@ def sample_manifest() -> dict:
                             ),
                         ],
                         "verify": "sample --version",
-                        "uninstall": {"post_uninstall": [], "is_data_kept": True},
+                        "uninstall": {"post_uninstall": []},
                     },
                 },
             },
@@ -745,7 +745,7 @@ def test_gitea_pins_the_release_binary_and_its_published_digest_per_machine():
         assert params.get("packages", []) == (
             ["git"] if key.startswith("linux") else []
         )
-        assert params["uninstall"] == {"post_uninstall": [], "is_data_kept": True}
+        assert params["uninstall"] == {"post_uninstall": []}
     assert entry_params(manifest["platforms"]["linux-amd64"])["verify"] == (
         "/usr/local/bin/gitea --version"
     )
@@ -906,7 +906,7 @@ def test_ollama_pins_the_publishers_release_archive_per_platform_from_github_and
                 "https://downloads.sourceforge.net/project/ollama.mirror/v{version}/{file}",
             ],
         }
-        assert params["uninstall"] == {"post_uninstall": [], "is_data_kept": True}
+        assert params["uninstall"] == {"post_uninstall": []}
         assert params.get("packages", []) == (
             ["zstd"] if key.startswith("linux") else []
         )
@@ -915,9 +915,6 @@ def test_ollama_pins_the_publishers_release_archive_per_platform_from_github_and
     for key in ("linux-amd64", "linux-arm64"):
         assert entry_params(manifest["platforms"][key])["verify"] == (
             '"/var/lib/neutrino/agent/ollama/ollama/bin/ollama" --version'
-            " || test -f /etc/systemd/system/ollama.service"
-            " -o -f /usr/lib/systemd/system/ollama.service"
-            " -o -f /lib/systemd/system/ollama.service"
         )
     assert entry_params(manifest["platforms"]["darwin"])["verify"] == (
         '"/Library/Application Support/Neutrino/agent/state/ollama/ollama/ollama"'
@@ -1313,10 +1310,7 @@ def test_codeg_pins_the_server_bundle_and_cloudclis_node_per_platform():
         ]
         cloudcli_node, _ = entry_artifacts(cloudcli, cloudcli["platforms"][key])
         assert node == cloudcli_node
-        assert entry_params(entry)["uninstall"] == {
-            "post_uninstall": [],
-            "is_data_kept": True,
-        }
+        assert entry_params(entry)["uninstall"] == {"post_uninstall": []}
     assert entry_params(manifest["platforms"]["linux-amd64"])["verify"] == (
         "/var/lib/neutrino/agent/codeg/server/codeg-server --version"
     )
@@ -1380,7 +1374,7 @@ def test_dsh_pins_node_24_pnpm_and_follows_its_npm_package_from_0_3_0_on_six_pla
             "digest": DSH_INTEGRITY,
             "source_set": "npm",
         }
-        assert params["uninstall"] == {"post_uninstall": [], "is_data_kept": True}
+        assert params["uninstall"] == {"post_uninstall": []}
     assert entry_params(manifest["platforms"]["linux-amd64"])["verify"] == (
         "/var/lib/neutrino/agent/dsh/node/bin/node --version"
     )
@@ -1478,7 +1472,7 @@ def test_each_npm_account_module_pins_node_24_and_lists_its_package_s_versions(n
             }
         else:
             assert hosts == {}
-        assert params["uninstall"] == {"post_uninstall": [], "is_data_kept": True}
+        assert params["uninstall"] == {"post_uninstall": []}
     assert entry_params(manifest["platforms"]["linux-arm64"])["verify"] == (
         f"/var/lib/neutrino/agent/{name}/node/bin/node --version"
     )
@@ -1638,7 +1632,7 @@ def test_codex_pins_openais_npm_build_per_platform_from_the_npm_set():
         assert params["verify"] == (
             f'"{path}" --version' if is_quoted else f"{path} --version"
         )
-        assert params["uninstall"] == {"post_uninstall": [], "is_data_kept": True}
+        assert params["uninstall"] == {"post_uninstall": []}
 
 
 def test_claude_code_pins_anthropics_npm_package_per_platform_from_the_npm_set():
@@ -1734,7 +1728,7 @@ def test_opencode_pins_the_publishers_npm_package_per_platform_from_the_npm_set(
         assert params["verify"] == (
             f'"{path}" --version' if is_quoted else f"{path} --version"
         )
-        assert params["uninstall"] == {"post_uninstall": [], "is_data_kept": True}
+        assert params["uninstall"] == {"post_uninstall": []}
 
 
 # Copilot CLI's npm package per platform, and npm's integrity for 1.0.123,
@@ -1905,7 +1899,7 @@ def test_copilot_cli_pins_githubs_npm_package_per_platform_from_the_npm_set():
         ]
         path = _state_path(key, "copilot_cli", "package", _exe(key, "copilot"))
         assert params["verify"] == _verify_of(key, path)
-        assert params["uninstall"] == {"post_uninstall": [], "is_data_kept": True}
+        assert params["uninstall"] == {"post_uninstall": []}
 
 
 def test_gemini_cli_pins_node_24_and_the_npm_bundle_on_six_platforms():
@@ -1954,7 +1948,7 @@ def test_gemini_cli_pins_node_24_and_the_npm_bundle_on_six_platforms():
             _state_path(key, "gemini_cli", *runtime),
             _state_path(key, "gemini_cli", "package", "bundle", "gemini.js"),
         )
-        assert params["uninstall"] == {"post_uninstall": [], "is_data_kept": True}
+        assert params["uninstall"] == {"post_uninstall": []}
 
 
 @pytest.mark.parametrize(
@@ -2016,7 +2010,7 @@ def test_a_github_program_pins_each_platform_s_archive_from_its_release(
         }
         path = _state_path(key, name, "package", _exe(key, program))
         assert params["verify"] == _verify_of(key, path)
-        assert params["uninstall"] == {"post_uninstall": [], "is_data_kept": True}
+        assert params["uninstall"] == {"post_uninstall": []}
 
 
 def test_kimi_code_pins_each_platform_s_tarball_from_github_and_code_kimi_com():
@@ -2056,7 +2050,7 @@ def test_kimi_code_pins_each_platform_s_tarball_from_github_and_code_kimi_com():
         ]
         path = _state_path(key, "kimi_code", "package", _exe(key, "kimi"))
         assert params["verify"] == _verify_of(key, path)
-        assert params["uninstall"] == {"post_uninstall": [], "is_data_kept": True}
+        assert params["uninstall"] == {"post_uninstall": []}
 
 
 @pytest.mark.parametrize("name", ["codex", "claude_code", "opencode", "copilot_cli"])
@@ -2158,7 +2152,7 @@ def test_siyuan_pins_the_publishers_desktop_build_per_platform_from_two_sources(
             f"https://github.com/siyuan-note/siyuan/releases/download/v3.8.8/{name}",
             f"https://release.liuyun.io/siyuan/{name}",
         ]
-        assert params["uninstall"] == {"post_uninstall": [], "is_data_kept": True}
+        assert params["uninstall"] == {"post_uninstall": []}
     assert entry_params(manifest["platforms"]["linux-amd64"])["verify"] == (
         "/var/lib/neutrino/agent/siyuan/app/resources/kernel/SiYuan-Kernel --version"
     )
@@ -2416,21 +2410,19 @@ SHIPPED_UNINSTALL_LINES = {
         "每个账户的笔记留在 {data_dir}。",
     ),
     "hermes_webui": (
-        True,
-        "The conversations, settings and workspace files are deleted and cannot be "
-        "recovered.",
-        "对话、设置和工作区里的文件都会删除，无法恢复。",
+        False,
+        "The conversations, settings and workspace files stay in its volumes.",
+        "对话、设置和工作区里的文件保留在它的卷里。",
     ),
     "ayakaleaf": (
-        True,
-        "The papers and projects are deleted and cannot be recovered.",
-        "论文和项目都会删除，无法恢复。",
+        False,
+        "The papers and projects stay in its volumes.",
+        "论文和项目保留在它的卷里。",
     ),
     "astrbot": (
-        True,
-        "The bots, conversations, plugins and settings are deleted and cannot be "
-        "recovered.",
-        "机器人、对话、插件和设置都会删除，无法恢复。",
+        False,
+        "The bots, conversations, plugins and settings stay in its volume.",
+        "机器人、对话、插件和设置保留在它的卷里。",
     ),
     "grok_build_desktop": (
         False,
@@ -2550,7 +2542,7 @@ def test_containers_pins_podmans_release_per_platform_off_linux():
         assert params["version"] == version
         assert params["verify"] == verify
         assert params["packages"] == []
-        assert params["uninstall"] == {"post_uninstall": [], "is_data_kept": True}
+        assert params["uninstall"] == {"post_uninstall": []}
         assert [
             (
                 artifact["name"],
@@ -2858,7 +2850,7 @@ def test_the_recipe_drops_the_feeds_and_the_sources_the_package_stream_serves():
                 },
             ],
             "verify": "sample --version",
-            "uninstall": {"post_uninstall": [], "is_data_kept": True},
+            "uninstall": {"post_uninstall": []},
         },
     }
     assert module_recipe(None) == {}
@@ -2994,8 +2986,8 @@ def _hub_without_uninstall(manifest):
     del hub_params(manifest)["uninstall"]
 
 
-def _hub_uninstall_without_data_flag(manifest):
-    del hub_params(manifest)["uninstall"]["is_data_kept"]
+def _hub_uninstall_keeps_data_key(manifest):
+    hub_params(manifest)["uninstall"]["is_data_kept"] = True
 
 
 def _agent_with_params(manifest):
@@ -3116,13 +3108,6 @@ def _uninstall_data_in_one_language(manifest):
     manifest["uninstall_data"] = {"is_deleted": False, "text": {"en": "Data stays."}}
 
 
-def _uninstall_data_deleted_beside_kept_data(manifest):
-    manifest["uninstall_data"] = {
-        "is_deleted": True,
-        "text": {"en": "Data goes.", "zh-CN": "数据会删除。"},
-    }
-
-
 def _without_uninstall_data(manifest):
     del manifest["uninstall_data"]
 
@@ -3145,7 +3130,7 @@ def _uninstall_data_on_an_agent_module(manifest):
         (_system_without_verify, "verify"),
         (_system_uninstall_keeps_data_key, "is_data_kept"),
         (_hub_without_uninstall, "uninstall"),
-        (_hub_uninstall_without_data_flag, "is_data_kept"),
+        (_hub_uninstall_keeps_data_key, "is_data_kept"),
         (_agent_with_params, "verify"),
         (_image_in_hub, "image"),
         (_bad_sha256, "digest"),
@@ -3171,7 +3156,6 @@ def _uninstall_data_on_an_agent_module(manifest):
         (_member_outside_the_image, "member"),
         (_uninstall_data_of_another_shape, "uninstall_data"),
         (_uninstall_data_in_one_language, "zh-CN"),
-        (_uninstall_data_deleted_beside_kept_data, "disagrees"),
         (_without_uninstall_data, "uninstall_data is missing"),
         (_uninstall_data_on_an_agent_module, "carries"),
     ],
@@ -3893,7 +3877,7 @@ def test_comfyui_names_its_artifacts_in_the_install_s_order_and_no_releases():
         assert names == expected, key
         assert "releases" not in params, key
         assert params["version"] == COMFYUI_VERSION
-        assert params["uninstall"] == {"post_uninstall": [], "is_data_kept": True}
+        assert params["uninstall"] == {"post_uninstall": []}
         source = params["artifacts"][2]
         assert (source["kind"], source["digest"]) == ("tar_gz", COMFYUI_TREE)
         assert artifact_sources(source, COMFYUI_VERSION) == [

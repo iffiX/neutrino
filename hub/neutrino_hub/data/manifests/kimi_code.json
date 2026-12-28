@@ -39,7 +39,7 @@
             }
           ],
           "verify": "/var/lib/neutrino/agent/kimi_code/package/kimi --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -61,7 +61,7 @@
             }
           ],
           "verify": "/var/lib/neutrino/agent/kimi_code/package/kimi --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -83,7 +83,7 @@
             }
           ],
           "verify": "\"/Library/Application Support/Neutrino/agent/state/kimi_code/package/kimi\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -105,7 +105,7 @@
             }
           ],
           "verify": "\"/Library/Application Support/Neutrino/agent/state/kimi_code/package/kimi\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -127,7 +127,7 @@
             }
           ],
           "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\kimi_code\\package\\kimi.exe\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -149,7 +149,7 @@
             }
           ],
           "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\kimi_code\\package\\kimi.exe\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     }

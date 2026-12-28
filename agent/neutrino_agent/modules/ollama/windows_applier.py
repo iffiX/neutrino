@@ -1,4 +1,4 @@
-"""Ollama on Windows: the local account ``neutrino_ollama``, a scheduled task under its login, the publisher's app.
+"""Ollama on Windows: the local account ``neutrino_ollama``, a scheduled task under its login, a person's app.
 
 The module makes the account (:class:`WindowsServiceAccount`). The program
 is unpacked under ``ollama\\`` in the module's directory, which the Users
@@ -13,12 +13,12 @@ the server's output to its log. The task starts at boot and again a minute
 after it stops, and its description carries a digest of the script and the
 login, so an unchanged task is left running. The account lists the state
 root and the agent's folder above it. A stop ends the task and every
-process of the module's program. A person's Ollama here is the publisher's per-user app, which the module
-is taken over while the module is installed: its Startup shortcut kept
-aside under ``kept/``, its processes ended, both given back at the
-uninstall. The shortcut is moved on handles no reparse point led to
-(:class:`WindowsPlainFiles`): the account owns its Startup folder and can
-put a junction there between a check and a move.
+process of the module's program. A person's Ollama here is the publisher's
+per-user app, a conflict: its removal ends the app, moves the profile's
+models into the module's models folder, runs the app's own uninstaller with
+no window, and deletes what the uninstaller leaves in the profile: the app's
+folder, its own data and its Startup shortcut. A path in a profile is
+touched only while no level of it is a junction or a link.
 
 Not pure: writes under ``%ProgramData%``, drives the Task Scheduler, makes
 and removes the account and ends processes.
@@ -28,7 +28,6 @@ and removes the account and ends processes.
 # agent still imports on the Python 3.9 that older Raspbian ships.
 from __future__ import annotations
 
-import errno
 import hashlib
 import ntpath
 import os
@@ -42,16 +41,16 @@ from neutrino_agent.modules.ollama.constants import (
     OLLAMA_HOST,
     OLLAMA_MODELS_DIR_NAME,
     OLLAMA_NAME,
-    OLLAMA_PERSON_UNIT,
+    OLLAMA_OWN_DIR_NAME,
     OLLAMA_PORT,
     OLLAMA_PROGRAM_DIR_NAME,
     OLLAMA_SERVE_ARGUMENTS,
-    OLLAMA_KEPT_DIR_NAME,
-    OLLAMA_KEPT_RECORD_NAME,
     OLLAMA_WINDOWS_ACCOUNT,
     OLLAMA_WINDOWS_ACCOUNT_FULL_NAME,
+    OLLAMA_WINDOWS_APP_DATA_PARTS,
     OLLAMA_WINDOWS_APP_DIR_PARTS,
     OLLAMA_WINDOWS_APP_PROGRAM_NAME,
+    OLLAMA_WINDOWS_APP_UNINSTALLER_NAME,
     OLLAMA_WINDOWS_LOG_NAME,
     OLLAMA_WINDOWS_PROGRAM_NAME,
     OLLAMA_WINDOWS_REMOVE_RETRY_S,
@@ -60,14 +59,19 @@ from neutrino_agent.modules.ollama.constants import (
     OLLAMA_WINDOWS_STOP_RETRY_S,
     OLLAMA_WINDOWS_STOP_TRIES,
     OLLAMA_WINDOWS_TASK,
-    OLLAMA_WINDOWS_OPEN_TASK,
     OLLAMA_WINDOWS_STARTUP_NAME,
     OLLAMA_WINDOWS_STARTUP_PARTS,
     OLLAMA_WINDOWS_TASK_MARKER,
     OLLAMA_WINDOWS_TASK_PRIORITY,
 )
-from neutrino_agent.modules.ollama.kept_apps import read_kept, write_kept
+from neutrino_agent.modules.ollama.models_move import merge_models
+from neutrino_agent.modules.shared import installers
 from neutrino_agent.modules.shared.account_service import write_if_changed
+from neutrino_agent.modules.shared.conflict import (
+    CONFLICT_SOURCE_APP,
+    file_version,
+    remove_user_traces,
+)
 from neutrino_agent.modules.shared.subprocess_run import run
 from neutrino_agent.modules.shared.unpacked_tree import remove_tree
 from neutrino_agent.modules.shared.windows_acl import (
@@ -75,10 +79,7 @@ from neutrino_agent.modules.shared.windows_acl import (
     take_account_off,
 )
 from neutrino_agent.platforms.windows_accounts import account_sid
-from neutrino_agent.platforms.windows_folder import (
-    WindowsFolderAccess,
-    WindowsPlainFiles,
-)
+from neutrino_agent.platforms.windows_folder import WindowsFolderAccess
 from neutrino_agent.platforms.windows_service_account import WindowsServiceAccount
 
 # The shell the task runs the script with, and the state of a running task.
@@ -158,7 +159,7 @@ def is_plain_folder(path: str) -> bool:
 
 
 class OllamaWindowsApplier:
-    """Runs Ollama as a scheduled task under the login of its own local account, and takes the publisher's app over.
+    """Runs Ollama as a scheduled task under the login of its own local account, and finds and removes a person's app.
 
     Attributes:
         account: The local account the server runs as.
@@ -178,10 +179,11 @@ class OllamaWindowsApplier:
         sleep=time.sleep,
         run_command=run,
         is_plain=is_plain_folder,
-        files=None,
         folder_access=None,
         account_sid_of=account_sid,
         service_account=None,
+        read_file_version=file_version,
+        user_traces=remove_user_traces,
     ):
         """
         Args:
@@ -197,15 +199,17 @@ class OllamaWindowsApplier:
             join: Joins path parts, Windows' way unless told otherwise.
             sleep: Waits a number of seconds.
             run_command: Runs one command as :func:`subprocess_run.run` does.
-            is_plain: Called with a folder; whether it and every folder
+            is_plain: Called with a path; whether it and every folder
                 above it are no junction or link.
-            files: Moves a shortcut out of a Startup folder and back, as
-                :class:`WindowsPlainFiles`; None is the real one.
             folder_access: Sets access lists on handles, as
                 :class:`WindowsFolderAccess`; None is the real one.
             account_sid_of: Called with an account; its SID as text.
             service_account: The account the server runs as, as
                 :class:`WindowsServiceAccount`; None is the real one.
+            read_file_version: Called with a program; its version resource's
+                version.
+            user_traces: Called with a profile and the app's removed folder
+                to delete what the app left in the account's hive.
         """
         self._join = join
         self.module_dir = join(state_dir, OLLAMA_NAME)
@@ -232,10 +236,10 @@ class OllamaWindowsApplier:
         self._sleep = sleep
         self._run = run_command
         self._is_plain = is_plain
-        self._files = files if files is not None else WindowsPlainFiles()
-        self._kept_dir = join(self.module_dir, OLLAMA_KEPT_DIR_NAME)
         self._folder_access = folder_access
         self._account_sid_of = account_sid_of
+        self._file_version = read_file_version
+        self._user_traces = user_traces
         self._service_account = (
             service_account
             if service_account is not None
@@ -250,97 +254,100 @@ class OllamaWindowsApplier:
             )
         )
 
-    def person_unit_path(self) -> str:
-        """Empty: a person's unit is Linux's."""
-        return ""
+    def person_copy(self) -> dict:
+        """The publisher's app in any profile.
 
-    def person_unit_name(self) -> str:
-        """The name a person's unit has on Linux."""
-        return OLLAMA_PERSON_UNIT
+        Returns:
+            ``{profiles, version}``, ``profiles`` the ``(name, folder)`` of
+            each profile that holds it and ``version`` the first one's
+            program's; empty when no profile does.
+        """
+        profiles = self._app_profiles()
+        if not profiles:
+            return {}
+        program = self._join(
+            profiles[0][1], *OLLAMA_WINDOWS_APP_DIR_PARTS, OLLAMA_WINDOWS_PROGRAM_NAME
+        )
+        try:
+            version = self._file_version(program) if os.path.isfile(program) else ""
+        except OSError:
+            version = ""
+        return {"profiles": profiles, "version": version}
 
-    def person_unit_state(self) -> dict:
-        """Nothing: there is no person's unit here."""
-        return {}
-
-    def apply_person(
-        self, *, environment: "dict | None" = None, is_started: bool = True
-    ) -> str:
-        """Nothing: a person's app takes no setting.
+    def copy_source(self, copy: dict) -> str:
+        """Where a person's copy came from: the publisher's app. Pure.
 
         Args:
-            environment: Unread.
-            is_started: Unread.
+            copy: The copy, as :meth:`person_copy` gives it.
 
         Returns:
-            Empty.
+            ``app``.
         """
-        return ""
+        return CONFLICT_SOURCE_APP
 
-    def remove_person_settings(self) -> bool:
-        """Nothing: a person's app was given no setting.
+    def remove_person_copy(self, copy: dict, *, log=print) -> None:
+        """End the publisher's app, move each profile's models into the module's, and uninstall it.
 
-        Returns:
-            Always False.
-        """
-        return False
-
-    def stop_person(self) -> None:
-        """Nothing: a person's unit is Linux's."""
-
-    def restore_person(self, found: dict) -> None:
-        """Nothing: a person's unit is Linux's.
+        Per profile: its ``.ollama\\models`` moved, the app's uninstaller run
+        with no window, then the app's folder, its own data and its Startup
+        shortcut deleted where they stand, and its uninstall entry and
+        ``PATH`` part taken out of the account's hive. The moved models are
+        given the models folder's inherited access.
 
         Args:
-            found: Unread.
-        """
-
-    def take_over_apps(self) -> list:
-        """Take the publisher's app of each profile over once: its Startup shortcut kept aside.
-
-        A profile already in the record is not taken again. A Startup
-        folder that is a junction, or under one, and a shortcut that is a
-        link or has a second name, are left as they are. Whether
-        the profile's app runs now is recorded; the caller ends the app's
-        processes after.
-
-        Returns:
-            The profiles taken over now, by name.
+            copy: The copy, as :meth:`person_copy` gives it.
+            log: Called with a line for each thing done.
 
         Raises:
-            OSError: When the record or a shortcut cannot be moved.
+            OSError: When a file cannot be moved or deleted.
+            InstallError: When the uninstaller fails.
         """
-        record = self._join(self._kept_dir, OLLAMA_KEPT_RECORD_NAME)
-        records = read_kept(record)
-        fresh = [
-            (name, profile)
-            for name, profile in self._app_profiles()
-            if name not in records
-        ]
-        if not fresh:
-            return []
-        running = {self._app_profile(pid) for pid in self._app_pids()}
-        taken = []
-        for name, profile in fresh:
-            startup = self._join(profile, *OLLAMA_WINDOWS_STARTUP_PARTS)
-            shortcut = self._join(startup, OLLAMA_WINDOWS_STARTUP_NAME)
-            is_kept = os.path.isfile(shortcut) and self._is_plain(startup)
-            if is_kept:
-                kept = self._join(self._kept_dir, name)
-                os.makedirs(kept, exist_ok=True)
-                is_kept = self._move_out(
-                    shortcut, self._join(kept, OLLAMA_WINDOWS_STARTUP_NAME)
+        target = self._join(self.data_dir, OLLAMA_MODELS_DIR_NAME)
+        self.stop_apps()
+        moved = 0
+        for name, profile in copy.get("profiles") or []:
+            models = self._join(profile, OLLAMA_OWN_DIR_NAME, OLLAMA_MODELS_DIR_NAME)
+            if self._is_plain(models):
+                moved += merge_models(models, target)
+            folder = self._join(profile, *OLLAMA_WINDOWS_APP_DIR_PARTS)
+            uninstaller = self._join(folder, OLLAMA_WINDOWS_APP_UNINSTALLER_NAME)
+            if self._is_plain(uninstaller):
+                installers.run_checked(
+                    [uninstaller, *installers.INNO_UNINSTALL_ARGUMENTS],
+                    timeout_s=installers.INSTALL_TIMEOUT_S,
                 )
-            records[name] = {
-                "profile": profile,
-                "is_autostart_kept": is_kept,
-                "was_running": profile in running,
-            }
-            taken.append(name)
-        write_kept(record, records)
-        return taken
+            self.stop_apps()
+            for leftover in (
+                folder,
+                self._join(profile, *OLLAMA_WINDOWS_APP_DATA_PARTS),
+            ):
+                if self._is_plain(leftover):
+                    self._remove_leftover(leftover)
+            shortcut = self._join(
+                profile, *OLLAMA_WINDOWS_STARTUP_PARTS, OLLAMA_WINDOWS_STARTUP_NAME
+            )
+            if self._is_plain(shortcut):
+                os.unlink(shortcut)
+            self._user_traces(
+                profile,
+                folder,
+                run=self._run,
+                log=lambda line: log(f"ollama: {line}"),
+            )
+            log(f"ollama: removed the publisher's app of {name}")
+        if moved:
+            self._run(
+                ["icacls", target, "/reset", "/T", "/C", "/L", "/Q"], is_checked=False
+            )
+            log(f"ollama: moved {moved} model files into {target}")
 
-    def watch_login_jobs(self) -> None:
-        """Nothing: the app's login job is macOS's."""
+    def _remove_leftover(self, path: str) -> None:
+        """Delete one folder the uninstaller left, trying again while a file of it is held."""
+        for _turn in range(OLLAMA_WINDOWS_REMOVE_TRIES):
+            remove_tree(path)
+            if not os.path.exists(path):
+                return
+            self._sleep(OLLAMA_WINDOWS_REMOVE_RETRY_S)
 
     def stop_apps(self) -> list:
         """End every process of the publisher's app in any profile.
@@ -352,68 +359,6 @@ class OllamaWindowsApplier:
         if pids:
             self._processes.end(pids)
         return pids
-
-    def give_back_apps(self) -> list:
-        """Move each kept Startup shortcut back, and open the app again as an account whose app ran.
-
-        A shortcut goes back only while no file of its name stands there.
-        The app is opened by a task of the account's, interactive only, so
-        it runs while the account is logged on and not otherwise.
-
-        Returns:
-            The profiles given back, by name.
-        """
-        records = read_kept(self._join(self._kept_dir, OLLAMA_KEPT_RECORD_NAME))
-        given = []
-        for name, held in sorted(records.items()):
-            profile = str(held.get("profile", "") or "")
-            startup = self._join(profile, *OLLAMA_WINDOWS_STARTUP_PARTS)
-            kept = self._join(self._kept_dir, name, OLLAMA_WINDOWS_STARTUP_NAME)
-            shortcut = self._join(startup, OLLAMA_WINDOWS_STARTUP_NAME)
-            if (
-                held.get("is_autostart_kept")
-                and os.path.isfile(kept)
-                and os.path.isdir(startup)
-                and not os.path.exists(shortcut)
-                and self._is_plain(startup)
-            ):
-                self._move_in(kept, startup)
-            program = self._join(
-                profile, *OLLAMA_WINDOWS_APP_DIR_PARTS, OLLAMA_WINDOWS_APP_PROGRAM_NAME
-            )
-            if held.get("was_running") and os.path.isfile(program):
-                self._open_as(name, program)
-            given.append(name)
-        remove_tree(self._kept_dir)
-        return given
-
-    def _move_out(self, shortcut: str, kept: str) -> bool:
-        """Move one Startup shortcut aside; False when a reparse point or a
-        second name stood in the way and it was left.
-
-        Raises:
-            OSError: When it cannot be moved for any other reason.
-        """
-        try:
-            self._files.move_out(shortcut, kept)
-        except OSError as error:
-            if error.errno in (errno.ELOOP, errno.EMLINK):
-                return False
-            raise
-        return True
-
-    def _move_in(self, kept: str, startup: str) -> None:
-        """Put one kept shortcut back; nothing is put where a reparse point
-        or a file of that name stood in the way.
-
-        Raises:
-            OSError: When it cannot be put back for any other reason.
-        """
-        try:
-            self._files.move_in(kept, startup, OLLAMA_WINDOWS_STARTUP_NAME)
-        except OSError as error:
-            if error.errno not in (errno.ELOOP, errno.EEXIST):
-                raise
 
     def ensure_account(self, *, log=None) -> bool:
         """Make the account when it is missing and read it back, then give it the data directory where it is not its own.
@@ -526,27 +471,44 @@ class OllamaWindowsApplier:
             return False
         return held.get("state") == TASK_RUNNING
 
+    def has_account(self) -> bool:
+        """Whether the account the server runs as stands.
+
+        Returns:
+            True while Windows lists it; False when the read fails.
+        """
+        try:
+            return bool(self._service_account.read()["is_present"])
+        except OSError:
+            return False
+
+    def remove_account(self) -> None:
+        """Take the account off the folders it lists, then remove it.
+
+        Raises:
+            OSError: When the host, icacls or the policy fails.
+        """
+        if self._service_account.read()["is_present"]:
+            for directory in self._listed_dirs:
+                take_account_off(self._run, directory, OLLAMA_WINDOWS_ACCOUNT)
+        self._service_account.remove()
+
     def uninstall(self) -> str:
-        """Unregister the task, delete the program and its script, and remove the account; the data directory stays.
+        """Unregister the task and delete the program and its script; the data directory and the account stay.
 
         Returns:
             Empty.
 
         Raises:
-            OSError: When the host, icacls or the policy fails.
+            OSError: When the host fails.
         """
         self._end()
         self._powershell.call("task_remove", {"task": OLLAMA_WINDOWS_TASK})
-        self.give_back_apps()
         for _turn in range(OLLAMA_WINDOWS_REMOVE_TRIES):
             remove_tree(self.module_dir)
             if not os.path.exists(self.module_dir):
                 break
             self._sleep(OLLAMA_WINDOWS_REMOVE_RETRY_S)
-        if self._service_account.read()["is_present"]:
-            for directory in self._listed_dirs:
-                take_account_off(self._run, directory, OLLAMA_WINDOWS_ACCOUNT)
-        self._service_account.remove()
         return ""
 
     def journal_units(self) -> list:
@@ -605,35 +567,6 @@ class OllamaWindowsApplier:
             if image.startswith(folder + ntpath.sep) or image.startswith(folder + "/"):
                 return profile
         return ""
-
-    def _open_as(self, account: str, program: str) -> None:
-        """Open the app once as an account, interactive only, then delete the task."""
-        self._run(
-            [
-                "schtasks",
-                "/create",
-                "/tn",
-                OLLAMA_WINDOWS_OPEN_TASK,
-                "/tr",
-                f'"{program}"',
-                "/sc",
-                "once",
-                "/st",
-                "00:00",
-                "/ru",
-                account,
-                "/it",
-                "/f",
-            ],
-            is_checked=False,
-        )
-        self._run(
-            ["schtasks", "/run", "/tn", OLLAMA_WINDOWS_OPEN_TASK], is_checked=False
-        )
-        self._run(
-            ["schtasks", "/delete", "/tn", OLLAMA_WINDOWS_OPEN_TASK, "/f"],
-            is_checked=False,
-        )
 
     def _own_pids(self) -> list:
         """The processes started from the module's program folder."""

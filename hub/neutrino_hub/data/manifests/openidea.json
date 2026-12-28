@@ -128,8 +128,7 @@
             "desktop": "test -x /var/lib/neutrino/agent/openidea/OpenIDEA.AppImage"
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -199,8 +198,7 @@
             "desktop": "test -x /var/lib/neutrino/agent/openidea/OpenIDEA.AppImage"
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -270,8 +268,7 @@
             "desktop": "test -x /var/lib/neutrino/agent/openidea/OpenIDEA.AppImage"
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -341,8 +338,7 @@
             "desktop": "test -x /var/lib/neutrino/agent/openidea/OpenIDEA.AppImage"
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -412,8 +408,7 @@
             "desktop": "test -x /var/lib/neutrino/agent/openidea/OpenIDEA.AppImage"
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -483,8 +478,7 @@
             "desktop": "test -x /var/lib/neutrino/agent/openidea/OpenIDEA.AppImage"
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -554,8 +548,7 @@
             "desktop": "test -x /var/lib/neutrino/agent/openidea/OpenIDEA.AppImage"
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -625,8 +618,7 @@
             "desktop": "test -x /var/lib/neutrino/agent/openidea/OpenIDEA.AppImage"
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -696,8 +688,7 @@
             "desktop": "if exist \"%ProgramFiles%\\OpenIDEA\\openidea.exe\" (exit 0) else (exit 1)"
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -767,8 +758,7 @@
             "desktop": "if exist \"%ProgramFiles%\\OpenIDEA\\openidea.exe\" (exit 0) else (exit 1)"
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -839,8 +829,7 @@
             "desktop": "test -x \"/Library/Application Support/Neutrino/agent/state/openidea/desktop/OpenIDEA.app/Contents/MacOS/openidea\""
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -911,8 +900,7 @@
             "desktop": "test -x \"/Library/Application Support/Neutrino/agent/state/openidea/desktop/OpenIDEA.app/Contents/MacOS/openidea\""
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }

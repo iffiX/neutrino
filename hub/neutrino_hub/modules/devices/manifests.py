@@ -162,7 +162,7 @@ PARAMS_OPTIONAL = {
 }
 UNINSTALL_KEYS = {
     DEVICE_METHOD_SYSTEM: {"packages", "post_uninstall"},
-    DEVICE_METHOD_HUB: {"post_uninstall", "is_data_kept"},
+    DEVICE_METHOD_HUB: {"post_uninstall"},
 }
 # The artifact keys each kind names, beside ``name``, ``kind`` and ``digest``.
 # A file artifact names ``sources``, or ``source_set`` where its file is an
@@ -1246,8 +1246,7 @@ def _check_uninstall_data(file_name: str, manifest: dict) -> None:
     Raises:
         ValueError: For keys outside ``{is_deleted, text}``, a line missing in
             English or Simplified Chinese, a line in a language the panel does
-            not speak, an empty line, or ``is_deleted`` against what an entry's
-            method or ``is_data_kept`` says.
+            not speak, or an empty line.
     """
     held = manifest["uninstall_data"]
     _check_keys(
@@ -1264,22 +1263,6 @@ def _check_uninstall_data(file_name: str, manifest: dict) -> None:
     )
     for language, line in held["text"].items():
         _check_text(file_name, f"uninstall_data text {language}", line)
-    for key, entry in manifest["platforms"].items():
-        install = entry.get("install") if isinstance(entry, dict) else None
-        method = install.get("method") if isinstance(install, dict) else None
-        params = install.get("params") if isinstance(install, dict) else None
-        removal = params.get("uninstall") if isinstance(params, dict) else None
-        is_deleted = method == DEVICE_METHOD_CONTAINER or (
-            method == DEVICE_METHOD_HUB
-            and isinstance(removal, dict)
-            and removal.get("is_data_kept") is False
-        )
-        if method != DEVICE_METHOD_AGENT and held["is_deleted"] != is_deleted:
-            _refuse(
-                file_name,
-                "uninstall_data is_deleted",
-                f"disagrees with platform {key}",
-            )
 
 
 def _check_memory(file_name: str, manifest: dict) -> None:
@@ -1335,8 +1318,6 @@ def _check_params(
         for field in ("packages", "post_uninstall"):
             if field in keys:
                 _check_texts(file_name, f"{where} uninstall {field}", removal[field])
-        if "is_data_kept" in keys and not isinstance(removal["is_data_kept"], bool):
-            _refuse(file_name, f"{where} is_data_kept", "must be true or false")
     has_lock = any(
         isinstance(artifact, dict)
         and artifact.get("kind") == DEVICE_ARTIFACT_KIND_UV_LOCK

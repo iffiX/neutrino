@@ -40,7 +40,7 @@ def hub_entry(*, releases) -> dict:
                 "releases": releases,
                 "artifacts": [],
                 "verify": "agentx --version",
-                "uninstall": {"post_uninstall": [], "is_data_kept": True},
+                "uninstall": {"post_uninstall": []},
             },
         },
     }

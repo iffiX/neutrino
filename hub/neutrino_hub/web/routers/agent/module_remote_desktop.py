@@ -23,6 +23,7 @@ from neutrino_hub.web.routers.agent.module import (
     device_context,
     module_router,
     push_state,
+    require_no_conflict,
     require_online,
 )
 
@@ -93,10 +94,13 @@ def update_switch(
         The device's view afterwards.
 
     Raises:
-        HTTPException: 409 ``agent_offline``; 500 ``config_unwritable``.
+        HTTPException: 409 ``agent_offline``, ``module_conflict {module}``
+            while the machine reports a person's RustDesk; 500
+            ``config_unwritable``.
     """
     context = device_context(runtime, MODULE, update.device_id)
     require_online(context)
+    require_no_conflict(runtime, context.key, MODULE)
     try:
         runtime.desired_states.set_remote_desktop(context.key, update.is_enabled)
     except OSError as error:

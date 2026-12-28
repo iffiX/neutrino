@@ -7,11 +7,10 @@ under ``stopped`` writes it alone; a stop disables and unloads it; an
 uninstall deletes the plist and the program and keeps the data directory
 and the account. The settings' variables join the job's environment, the
 default context length among them, and a change of them reloads it. The
-publisher's app is taken over once per account: its login job
-``com.ollama.ollama`` disabled, whether it was disabled before kept, its
-processes ended, at each report again; the uninstall enables what was
-enabled and opens the app again for the account at the console whose app
-ran.
+publisher's app is a person's copy, its version from its ``Info.plist``; its
+removal boots the login job out of each account's gui domain, moves each
+account's models into the module's, ends the app, and deletes the bundle
+and the command line link that points into it.
 """
 
 import os
@@ -65,7 +64,10 @@ def _applier(tmp_path, launchd):
         launchd_dir=str(tmp_path / "LaunchDaemons"),
         output_path=str(tmp_path / "Logs" / "ollama.log"),
         app_paths=(str(tmp_path / "Applications" / "Ollama.app"),),
+        app_link=str(tmp_path / "bin" / "ollama"),
         sleep=lambda seconds: None,
+        accounts=lambda: [("anna", 501)],
+        kill=lambda pid: None,
     )
     (tmp_path / "LaunchDaemons").mkdir()
     applier._prepare_data = lambda uid, gid: None
@@ -184,50 +186,10 @@ def _taking_applier(tmp_path):
     return applier, launchd, ended
 
 
-def test_the_app_of_every_account_is_taken_over_once(tmp_path):
-    applier, launchd, ended = _taking_applier(tmp_path)
-    launchd.processes = {
-        80: (501, launchd.app + "/Contents/MacOS/Ollama"),
-        81: (501, launchd.app + "/Contents/Resources/ollama"),
-        82: (501, "/usr/bin/top"),
-    }
-    assert applier.take_over_apps() == ["ann", "bob"]
-    assert ["launchctl", "disable", "gui/501/com.ollama.ollama"] in launchd.commands
-    assert ended == []
-    assert sorted(applier.stop_apps()) == [80, 81]
-    launchd.commands.clear()
-    assert applier.take_over_apps() == []
-    assert not any(
-        command[1] == "disable"
-        for command in launchd.commands
-        if command[0] == "launchctl"
-    )
-
-
 def test_each_report_ends_an_app_opened_by_hand_on_the_mac(tmp_path):
     applier, launchd, ended = _taking_applier(tmp_path)
     launchd.processes = {90: (502, launchd.app + "/Contents/MacOS/Ollama")}
     assert applier.stop_apps() == [90]
-
-
-def test_the_uninstall_enables_what_was_enabled_and_opens_the_app_again(tmp_path):
-    applier, launchd, _ended = _taking_applier(tmp_path)
-    launchd.processes = {80: (501, launchd.app + "/Contents/MacOS/Ollama")}
-    applier.take_over_apps()
-    launchd.processes = {}
-    applier.uninstall()
-    assert launchd.disabled == {"501": False, "502": True}
-    assert ["launchctl", "enable", "gui/501/com.ollama.ollama"] in launchd.commands
-    assert ["launchctl", "enable", "gui/502/com.ollama.ollama"] not in launchd.commands
-    assert [
-        "launchctl",
-        "asuser",
-        "501",
-        "/usr/bin/open",
-        "-a",
-        launchd.app,
-    ] in launchd.commands
-    assert not os.path.exists(applier.module_dir)
 
 
 def test_the_default_context_length_joins_the_job():
@@ -257,47 +219,49 @@ def test_the_settings_variables_join_the_job_and_reload_it(tmp_path):
     applier.apply(environment={"OLLAMA_KEEP_ALIVE": "30m"}, is_started=True)
     assert applier.apply(environment={"OLLAMA_KEEP_ALIVE": "30m"}) == "unchanged"
     assert applier.apply(environment={"OLLAMA_KEEP_ALIVE": "5m"}) == "restarted"
-    assert applier.apply_person(environment={"OLLAMA_KEEP_ALIVE": "5m"}) == ""
-    assert applier.remove_person_settings() is False
 
 
-def test_a_login_job_loaded_again_at_a_login_is_booted_out_and_disabled(tmp_path):
-    """R195 F2: at each login the system enabled the job again and opened the
-    app 13 to 18 seconds later; launchctl disable alone kept nothing out."""
-    applier, launchd, _ended = _taking_applier(tmp_path)
-    applier.take_over_apps()
-    launchd.loaded_jobs = {"501"}
-    launchd.disabled["501"] = False
-    launchd.commands.clear()
-
-    assert applier.keep_login_jobs_out() == ["ann"]
-    assert ["launchctl", "bootout", "gui/501/com.ollama.ollama"] in launchd.commands
-    assert launchd.disabled["501"] is True
-    assert ["launchctl", "bootout", "gui/502/com.ollama.ollama"] not in launchd.commands
-    assert applier.keep_login_jobs_out() == []
+def _app(tmp_path, version="0.6.1"):
+    app = tmp_path / "Applications" / "Ollama.app"
+    (app / "Contents" / "Resources").mkdir(parents=True)
+    (app / "Contents" / "Resources" / "ollama").write_text("")
+    with open(app / "Contents" / "Info.plist", "wb") as stream:
+        plistlib.dump({"CFBundleShortVersionString": version}, stream)
+    return app
 
 
-def test_the_login_watch_boots_a_job_out_within_its_period_until_the_uninstall(
+def test_the_publisher_s_app_is_a_person_s_copy(tmp_path):
+    applier = _applier(tmp_path, FakeLaunchd())
+    assert applier.person_copy() == {}
+    app = _app(tmp_path)
+
+    copy = applier.person_copy()
+
+    assert copy == {"app": str(app), "version": "0.6.1"}
+    assert applier.copy_source(copy) == "app"
+
+
+def test_the_removal_boots_the_job_out_moves_the_models_and_deletes_the_bundle(
     tmp_path, monkeypatch
 ):
-    monkeypatch.setattr(darwin_applier_module, "OLLAMA_DARWIN_LOGIN_WATCH_S", 0.01)
-    applier, launchd, _ended = _taking_applier(tmp_path)
-    os.makedirs(os.path.dirname(applier.program_path))
-    with open(applier.program_path, "wb") as stream:
-        stream.write(b"program")
-    applier.take_over_apps()
+    launchd = FakeLaunchd()
+    applier = _applier(tmp_path, launchd)
+    app = _app(tmp_path)
+    (tmp_path / "bin").mkdir()
+    os.symlink(
+        str(app / "Contents" / "Resources" / "ollama"), tmp_path / "bin" / "ollama"
+    )
+    home = tmp_path / "Users" / "anna"
+    blob = home / ".ollama" / "models" / "blobs" / "sha256-a"
+    blob.parent.mkdir(parents=True)
+    blob.write_text("model")
+    monkeypatch.setattr(applier, "_home_of", lambda account: str(home))
 
-    applier.watch_login_jobs()
-    applier.watch_login_jobs()
-    launchd.loaded_jobs = {"501"}
-    for _turn in range(500):
-        if not launchd.loaded_jobs:
-            break
-        time.sleep(0.01)
+    applier.remove_person_copy(applier.person_copy(), log=lambda line: None)
 
-    assert launchd.loaded_jobs == set()
-    watch = applier._watch
-    applier.uninstall()
-    watch.join(timeout=2)
-    assert not watch.is_alive()
-    assert ["launchctl", "enable", "gui/501/com.ollama.ollama"] in launchd.commands
+    assert ["launchctl", "bootout", "gui/501/com.ollama.ollama"] in launchd.commands
+    moved = tmp_path / "state" / "ollama_data" / "models" / "blobs" / "sha256-a"
+    assert moved.read_text() == "model"
+    assert not app.exists()
+    assert not os.path.lexists(tmp_path / "bin" / "ollama")
+    assert applier.person_copy() == {}

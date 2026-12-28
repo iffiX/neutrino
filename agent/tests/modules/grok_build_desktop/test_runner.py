@@ -6,9 +6,9 @@ and kept once the install stands; a Grok Build already installed is the
 person's, no installer runs over it, its uninstall keeps it and the module
 reads it as kept software; an uninstall runs the uninstaller of a marked
 install alone; the version on Windows is the one the install recorded; the
-app's id is the one of the machine's architecture; the details carry
-``has_package_mark`` on Windows while an install stands, false for the
-person's, which the hub locks as it locks a person's Podman.
+app's id is the one of the machine's architecture; a person's install for
+the whole machine is the row's conflict, with the version its install
+recorded, and its removal runs its own uninstaller.
 """
 
 import ntpath
@@ -106,11 +106,8 @@ def test_the_installer_runs_with_no_start_where_none_is_installed(tmp_path, inno
     assert inno.installed == [(kept, ("/MERGETASKS=!runcode",))]
     assert runner.is_marked() is True
     assert runner.is_software_kept() is False
-    assert runner.details({}) == {
-        "version": "3.36.9",
-        "has_module_copy": True,
-        "has_package_mark": True,
-    }
+    assert runner.details({}) == {"version": "3.36.9", "has_module_copy": True}
+    assert runner.conflict() == {}
 
 
 def test_a_person_s_install_is_neither_installed_over_nor_removed(tmp_path, inno):
@@ -125,11 +122,16 @@ def test_a_person_s_install_is_neither_installed_over_nor_removed(tmp_path, inno
     assert inno.uninstalled == []
     assert runner.is_marked() is False
     assert runner.is_software_kept() is True
-    assert runner.details({}) == {
+    assert runner.details({}) == {"version": "3.36.9", "has_module_copy": True}
+    assert runner.conflict() == {
+        "name": "Grok Build",
         "version": "3.36.9",
-        "has_module_copy": True,
-        "has_package_mark": False,
+        "source": "app",
     }
+
+    runner.remove_conflict()
+
+    assert len(inno.uninstalled) == 1
 
 
 def test_an_uninstall_runs_the_uninstaller_of_the_module_s_install(tmp_path, inno):

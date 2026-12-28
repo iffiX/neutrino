@@ -463,7 +463,9 @@ the first failure in `APPLY_ORDER`.
 | `account {account}` | one enabled account of a program run as an account, its preparation, its service written and started; Gitea's, Ollama's and ComfyUI's system account; one enabled account of a command line program, the module's copy put first on its `PATH` at its first enabling, the copy its shell runs read, and Qoder CLI's updater switched off in its settings, as that account | `failed` |
 | `npm {account}` | the npm of CloudCLI, DeepSeek Harness, CodeBuddy Code, Grok Build, MiniMax Code or Qoder CLI for one account | `failed` |
 | `start`, `stop` | the runner's start or stop | `failed` |
-| `uninstall` | the module stopped, the hub's configuration removed, an install still running stopped ([modules/cloudcli.md](agent/modules/cloudcli.md), "An uninstall stops what still installs"), the software, `post_uninstall`, and the data where the recipe says | `failed` |
+| `uninstall` | the module stopped, the hub's configuration removed, an install still running stopped ([modules/cloudcli.md](agent/modules/cloudcli.md), "An uninstall stops what still installs"), the software, and `post_uninstall`; no data | `failed` |
+| `remove_data` | after `uninstall`, the data paths the entry's `delete` names, each checked against the module's `data_paths` ([module_install.md](agent/module_install.md), "What an uninstall removes") | `failed` with `data_remove_failed {detail}`, also once the software is gone, and the next uninstall runs it again |
+| `remove_conflict` | the person's conflicting copy removed the way it came, Ollama's models moved first ("A conflicting copy") | `failed` with `conflict_remove_failed {detail}` |
 | `wait_module {module}` | waits until a module the task's module requires reads `running` and has no task | `install_failed` in an install, `failed` in a start or a configure |
 | `pull {image}` | one image of a container module, from the fastest source | `install_failed` |
 | `render` | a configure task of Containers, asked for and waited for | `install_failed` |
@@ -487,7 +489,7 @@ that can pass 30 seconds by the lab's times:
 | Terminal, Remote desktop | `configure` | none |
 | SSH server | `configure`, then `account {account}` per enabled account | none |
 | Gitea | `packages` on Linux for `git`, `command_line_tools` on macOS while no `git` is found, `artifact git` on Windows for MinGit, `artifact gitea`, `verify`, `account {account}`, `configure`, `start` | `command_line_tools` about 7 minutes; `configure` waits for the server, about 30 seconds for the whole task otherwise |
-| Ollama | `packages` on Linux for `zstd`, `artifact ollama`, `verify`, `account neutrino_ollama` on Linux and macOS, `configure`, `start`; on Linux with a person's unit, `verify` alone before `configure` ([modules/ollama.md](agent/modules/ollama.md)) | `artifact ollama`, a 1.6 GB archive on Linux and Windows; `configure` waits for the server, at most 60 seconds |
+| Ollama | `packages` on Linux for `zstd`, `artifact ollama`, `verify`, `account neutrino_ollama` on Linux and macOS, `configure`, `start` ([modules/ollama.md](agent/modules/ollama.md)) | `artifact ollama`, a 1.6 GB archive on Linux and Windows; `configure` waits for the server, at most 60 seconds |
 | ComfyUI | `artifact python`, `artifact uv`, `artifact source`, `artifact vc_runtime` on Windows, `artifact mcp`, `verify`, `account neutrino_comfyui` on Linux and macOS, `artifact venv`, `configure`, `start` ([modules/comfyui.md](agent/modules/comfyui.md)) | `artifact venv`, 63 to 103 seconds for the CPU build on Linux and about 17 minutes on Windows with Microsoft Defender on; `configure` waits for the server, at most 300 seconds |
 | Containers on Linux | `packages`, `verify`, `configure`, `start` | `packages`, and `configure` while it restarts containers |
 | Containers on Windows | `windows_features`, `restart`, `artifact wsl`, `artifact podman`, `artifact image`, `verify`, `machine`, `configure`, `start` | `restart` until a person restarts, `machine` about 40 seconds, `configure` 15 to 23 seconds |
@@ -517,7 +519,8 @@ account the section names.
 | A start of a configured module | `configure`, the `account` steps and `start`; a container module's `wait_module podman`, `start` and the first-start steps its record does not hold, with AstrBot's `settings` before `start` while its record holds another password than the state's |
 | A stop | `configure`, then `stop`; a container module's `wait_module podman`, then `stop` |
 | A configure | `configure` and, under `running`, the `account` steps, then `start` or `stop` by the `want` |
-| An uninstall | `uninstall`; a container module's drops its hub containers and removes its containers, network, volumes and unused images |
+| An uninstall | `uninstall`, then `remove_data` while the entry names `delete`; a container module's `uninstall` drops its hub containers and removes its containers, network and unused images, and its volumes go in `remove_data` |
+| A removal of a conflicting copy | `remove_conflict`, then the task the module's `want` asks for |
 | A version switch | `switch {version}`, then the steps of a configure |
 
 ### A step that brings up another module
@@ -595,9 +598,9 @@ lets them go when it ends. A task holds no step lock between steps.
 
 | Lock | What it guards | The steps that take it | Reason |
 | --- | --- | --- | --- |
-| `containers` | Containers' engine: its Podman on Linux or its Podman machine, its rendered files and units, its record and in-memory configuration, its page ports | alone: every step of Containers' own task, and a container module's `uninstall`; shared: a container module's `pull`, `verify`, `start`, `replica_set` and `tex`, Hermes WebUI's key write in `first_start`, AstrBot's `settings`, and Containers' `control` verb | A pull or a `tlmgr` run must not meet a Containers apply that restarts units, resizes the machine or runs `wsl --shutdown`, and two pulls, or a pull and an exec, on one Podman are safe together. |
-| `package_manager` | the system's installer: apt and dpkg, dnf, yum and rpm, pacman, msiexec and dism, macOS `installer` | `packages`, an `artifact` of kind `msi` or `pkg`, `windows_features`, an `uninstall` that removes system packages or an msi, and the self-update before it launches | One package manager runs on a machine at a time, and apt and dnf 5 fail at once on a lock another run holds. dism and msiexec share Windows servicing. |
-| `system_accounts` | the machine's account database: `useradd` and `userdel` on Linux, `sysadminctl` and `dscl` on macOS, local accounts on Windows | the file share's `configure`, Gitea's, Ollama's and ComfyUI's `account`, and their `uninstall` | `useradd` fails at once with `cannot lock /etc/passwd` while another one runs. On Windows the PowerShell host already runs one request at a time, so the lock costs nothing there and keeps one rule. |
+| `containers` | Containers' engine: its Podman on Linux or its Podman machine, its rendered files and units, its record and in-memory configuration, its page ports | alone: every step of Containers' own task, and a container module's `uninstall`; shared: a container module's `remove_data`, `pull`, `verify`, `start`, `replica_set` and `tex`, Hermes WebUI's key write in `first_start`, AstrBot's `settings`, and Containers' `control` verb | A pull or a `tlmgr` run must not meet a Containers apply that restarts units, resizes the machine or runs `wsl --shutdown`, and two pulls, or a pull and an exec, on one Podman are safe together. |
+| `package_manager` | the system's installer: apt and dpkg, dnf, yum and rpm, pacman, msiexec and dism, macOS `installer` | `packages`, an `artifact` of kind `msi` or `pkg`, `windows_features`, an `uninstall` that removes system packages or an msi, `remove_conflict`, and the self-update before it launches | One package manager runs on a machine at a time, and apt and dnf 5 fail at once on a lock another run holds. dism and msiexec share Windows servicing. |
+| `system_accounts` | the machine's account database: `useradd` and `userdel` on Linux, `sysadminctl` and `dscl` on macOS, local accounts on Windows | the file share's `configure`, Gitea's, Ollama's and ComfyUI's `account`, and their `uninstall`, `remove_conflict` and a `remove_data` of a module that is no container module | `useradd` fails at once with `cannot lock /etc/passwd` while another one runs. On Windows the PowerShell host already runs one request at a time, so the lock costs nothing there and keeps one rule. |
 
 | Rule | Reason |
 | --- | --- |
@@ -683,19 +686,9 @@ way.
 | A thing of the person's that stands where the agent needs to put its own, a share with the name an account's share takes, an account with the name an SMB user takes, is left as it is, with a code that names it, worded so the person renames or removes their own thing: the apply leaves the module's share of that name off with `share_name_taken {name}` on the row and serves the rest, and refuses the account with `user_name_taken {user}`. | The person decides what gives way; the agent never does it for them. |
 | A setting of the person's that stops the agent's own things from working is reported on the module row by a code that names the setting, and is never changed. The file share's SELinux boolean `samba_export_all_rw` is the one exception ([agent/modules/file_share.md](agent/modules/file_share.md), "SELinux on Linux"). | The person sees why and keeps their setting. |
 | A program the person installed by hand that a module drives, a Samba on Linux among them, reads `installed` and `running` as the module's and is adopted as the module with an empty configuration; what it already serves stays the person's, is not copied into `config/`, and the panel does not manage it. The module's **Start** and **Stop** start and stop its service, and its **Uninstall** removes what the module added and no package, and puts the service back as the first **Start** found it ([agent/modules/file_share.md](agent/modules/file_share.md), "A person's Samba and the module's, on Linux"). | Adoption gives the person the module's switch and keeps their setup. |
-| A person's copy of Ollama, of the remote desktop's RustDesk or of VSCodium is a conflict, never taken over. The module's row carries `conflict {name, version, source}`, `source` being `package`, `script` or `app`; every press on the module is refused `module_conflict {module}`; and the person removes the copy with **Remove the conflicting install** on the module's tab, the way the copy came, after which the module installs and runs its own copy ([ui/ui_behavior.md](ui/ui_behavior.md), "The machine page"). Gitea, Containers and the file share keep taking a person's copy over, as the row above says. | The module installs and configures its own copy again from nothing, and one copy is clearer than two that hold one port, one GPU or one program folder. |
+| A person's copy of Ollama, of the remote desktop's RustDesk, and on Windows of VSCodium, OpenIDEA or Grok Build Desktop is a conflict, never taken over. The module's row carries `conflict {name, version, source}`, `source` being `package`, `script` or `app`; every press on the module is refused `module_conflict {module}`; and the person removes the copy with **Remove the conflicting install** on the module's tab, the way the copy came, after which the module installs and runs its own copy ([ui/ui_behavior.md](ui/ui_behavior.md), "The machine page"). Gitea, Containers and the file share keep taking a person's copy over, as the row above says. | The module installs and configures its own copy again from nothing, and one copy is clearer than two that hold one port, one GPU or one program folder. |
 | A module adds its own things through a seam the program offers for exactly that, an `include` line, a share of the system's SMB server, a unit of its own, and takes them away through the same seam at uninstall, leaving the person's things as they were. | The person's configuration is theirs before, during and after. |
 | No module fences the machine: no `hosts allow` of the whole server, no firewall rule, no pf anchor. A module's own share answers the loopback alone, since every client reaches it through the agent's relay. | A fence around the person's shares would block what the person opened on purpose. |
-
-**The conflict is the next step on the agent.** The panel draws it and
-[protocol.md](protocol.md) names its route and its code, and the agent
-reports no `conflict` yet. Until it does, a person's Ollama is adopted on
-Linux by its unit and the publisher's app taken over on Windows and macOS
-([agent/modules/ollama.md](agent/modules/ollama.md)), the remote desktop
-takes a person's RustDesk over
-([agent/modules/remote_desktop.md](agent/modules/remote_desktop.md)), and
-VSCodium leaves a person's copy in place
-([agent/modules/vs_codium.md](agent/modules/vs_codium.md)).
 
 A person's own copy of the software a module installs is treated by one
 question: can two copies live on one machine side by side? A command line
@@ -705,7 +698,7 @@ account's `PATH`, and looks for no copy of the person's. A server with a
 fixed port, unit, system account or GPU cannot: a person's server, such as
 Samba or a Podman machine, is adopted, as the file share adopts a person's
 Samba, or refused with a code that names it; a person's Ollama is a
-conflict the person removes (the table above); and the module never runs a
+conflict the person removes ("A conflicting copy"); and the module never runs a
 second server. One that appears later is reported by a code that
 names it, and the person decides.
 
@@ -715,6 +708,22 @@ names it, and the person decides.
 | The module never updates, moves, relinks or removes the person's copy. Of the person's files it writes only its line in each startup file and its entry in the user `PATH`: its settings and the gateway's are the machine's AI tools setting's ([agent/ai_tools.md](agent/ai_tools.md)). The person updates or uninstalls their copy with its own tools while the module is enabled. | The person's copy and its own updates are the person's, before, during and after the module. |
 | Neutrino's own sessions, a Terminal shell, an `exec` command and an SSH server session, start with the launcher folders of the command line programs the account is enabled in at the front of `PATH`, read as each session starts. Checking or unchecking a program starts no SSH server instance again ([agent/module_template.md](agent/module_template.md), "The launcher and the account's `PATH`"). | Those sessions run the module's copy whatever the startup files hold, and a session the person has open stays connected. |
 | When an account has no command line program enabled any more, unchecked, at **Uninstall** or at `nagent service uninstall`, the module removes its line from each file and the env file, and on Windows the entry. Each startup file is then byte for byte what it was. The person's copy, `~/.claude`, `~/.codex`, `~/.config/opencode` and every other file of theirs stay. | The module removes what it made and nothing else, and an account that ran the module's copy runs none afterwards, as after any uninstall. |
+
+### A conflicting copy
+
+The modules that rebuild their own copy from nothing, Ollama, the remote
+desktop, VSCodium, OpenIDEA and Grok Build Desktop, treat a person's copy as
+a conflict. Gitea, Containers and the file share hold a person's data or
+setup that no rebuild brings back, and take a person's copy over.
+
+| Rule | Reason |
+| --- | --- |
+| Each runner's `conflict()` finds the person's copy at every report: Ollama's from the publisher's `install.sh` or a distribution package on Linux, the publisher's app in any profile on Windows and `/Applications/Ollama.app` on macOS; a packaged RustDesk on Linux, RustDesk in `Program Files` on Windows and `/Applications/RustDesk.app` on macOS, never the agent's own copy; on Windows the VSCodium or OpenIDEA program its own package left no mark beside, and the Grok Build Desktop the person's installer put in place. The version comes from the package database, the uninstall entry, the file's version resource or `Info.plist`, and is empty when none names it; nothing of the copy is run to read it. | A report runs every few seconds, and a program of the person's is no program the agent runs. |
+| While a conflict stands and no new press asks for its removal, the agent plans no task for the module: no install, no start, no stop, no uninstall. The hub refuses every press on it `module_conflict {module}`. | Nothing the module does can be right while the two copies hold one port, one service name or one folder. |
+| **Remove the conflicting install** writes a fresh `conflict_mark` into the module's entry of the state, and names the module `absent` in `modules.json` where it named none. A mark the agent has not acted on runs one task: the `remove_conflict` step, then the steps the module's `want` asks for. The agent keeps the last mark it acted on in `conflict_marks/<module>` under its state root, and a copy installed again after the removal waits for a new press. | The removal is the person's choice, made once per press, and the module comes back as its want says without a second press. |
+| The removal undoes the copy the way it came: a package through the system's package manager, the publisher's script by its unit, its program, its libraries and its `ollama` account, an app by its own uninstaller run quietly (msiexec for an msi, `unins*.exe /VERYSILENT` for an Inno installer, RustDesk's `--uninstall`), then the folders and shortcuts it leaves; on macOS the login items that run the app and the bundle. It fails `conflict_remove_failed {detail}` while the copy still stands. | The person's copy goes as the person would remove it by hand, and nothing of theirs outside it is touched. |
+| Ollama's models move into the module's `models` folder before the copy goes: a rename on the same filesystem, else a copy then a delete, file by file, a file the module already holds winning over the copy's, and no link followed or carried along. The moved files are given to the module's account. | Nothing is downloaded again, and the module's own files stay as they were. |
+| A machine whose module took a person's copy over before reports that copy as a conflict at its first report, and nothing is restored or removed until the press. | One rule for every machine, with no step the person did not ask for. |
 
 ### The account's startup files
 

@@ -80,9 +80,14 @@ from neutrino_agent.constants import (
     AGENT_STEP_VERIFY,
     AGENT_STEP_DESKTOP,
     AGENT_STEP_REMOVE_COMPONENT,
+    AGENT_STEP_REMOVE_CONFLICT,
+    AGENT_STEP_REMOVE_DATA,
     AGENT_STEP_WAIT_MODULE,
     AGENT_TAKEN_OVER_KEY,
     AGENT_NEWEST_RUN_DIR_NAME,
+    AGENT_CONFLICT_MARKS_DIR_NAME,
+    AGENT_CONFLICT_MARK_KEY,
+    AGENT_DELETE_KEY,
     AGENT_UNINSTALLED_DIR_NAME,
     AGENT_VERSIONS_DIR_NAME,
     AGENT_WANT_RUNNING,
@@ -162,6 +167,7 @@ from neutrino_agent.modules.shared.step_locks import (
     CONTAINERS_ALONE_LOCKS,
     CONTAINERS_SHARED_LOCKS,
     PACKAGE_MANAGER_LOCKS,
+    SYSTEM_ACCOUNTS_LOCKS,
     ordered,
 )
 from neutrino_agent.modules.pi.hooks import PiHooks
@@ -260,6 +266,17 @@ SYSTEM_INSTALLED_KINDS = (
     AGENT_ARTIFACT_KIND_MSI,
     AGENT_ARTIFACT_KIND_PKG,
     AGENT_ARTIFACT_KIND_INNO,
+)
+
+# The data kinds that hold what a module made, beside the accounts it made.
+DATA_HELD_KINDS = ("data", "account_data")
+# The states a row reports its data paths in: those of software on the
+# machine, which an uninstall takes off.
+DATA_REPORTED_STATES = (
+    AGENT_MODULE_STATE_INSTALLED,
+    AGENT_MODULE_STATE_STOPPED,
+    AGENT_MODULE_STATE_RUNNING,
+    AGENT_MODULE_STATE_FAILED,
 )
 
 
@@ -388,6 +405,9 @@ class ModuleEngine(ReconcileWorker):
         self._kept_recipes: dict = {}
         self._newest_run_dir = os.path.join(
             os.path.dirname(self._configured_dir), AGENT_NEWEST_RUN_DIR_NAME
+        )
+        self._conflict_marks_dir = os.path.join(
+            os.path.dirname(self._configured_dir), AGENT_CONFLICT_MARKS_DIR_NAME
         )
         self._platform_tuple = platform_tuple()
         # The line sink of the task running on each thread.
@@ -751,6 +771,19 @@ class ModuleEngine(ReconcileWorker):
             failure = self._failures.get(name) or {}
         return failure.get("state") == AGENT_MODULE_STATE_INSTALL_FAILED
 
+    def is_data_remove_failed(self, name: str) -> bool:
+        """Whether one module's last ``remove_data`` step failed and nothing replaced it.
+
+        Args:
+            name: The module name.
+
+        Returns:
+            True while its kept failure names that step.
+        """
+        with self._lock:
+            failure = self._failures.get(name) or {}
+        return _is_data_failure(failure)
+
     def publish_task(self, name: str, task: dict, state: str, wait: dict) -> None:
         """Put one module's task on its row.
 
@@ -1105,10 +1138,11 @@ class ModuleEngine(ReconcileWorker):
         return self._with_runner_locks(runner, [step])
 
     def uninstall_steps(self, name: str, entry: dict) -> list:
-        """The one ``uninstall`` step that takes one module's software off the machine.
+        """The ``uninstall`` step that takes one module's software off the machine, then ``remove_data``.
 
         The configuration the hub wrote and the configured mark go with it;
-        the module's data stays where the recipe says so. On software the
+        the module's data goes in a ``remove_data`` step only where the
+        entry's ``delete`` names it. On software the
         recipe's check does not find, what an earlier install left, a part
         that fails is logged and the check afterwards is the outcome.
 
@@ -1117,9 +1151,11 @@ class ModuleEngine(ReconcileWorker):
             entry: The state's entry the task plans from.
 
         Returns:
-            The step, under ``package_manager`` for a recipe that removes
-            system packages, an msi or a pkg, and ``containers`` alone for
-            a container module, with the runner's own changes.
+            The steps: ``uninstall`` under ``package_manager`` for a recipe
+            that removes system packages, an msi or a pkg, and
+            ``containers`` alone for a container module, with the runner's
+            own changes; then ``remove_data`` while the entry names
+            ``delete``.
         """
         recipe = _recipe_of(entry)
         runner = self._runner_for(name, recipe)
@@ -1138,7 +1174,146 @@ class ModuleEngine(ReconcileWorker):
         )
         if runner is None:
             return [step]
-        return self._with_runner_locks(runner, runner.uninstall_steps(recipe, [step]))
+        steps = runner.uninstall_steps(recipe, [step])
+        delete = entry.get(AGENT_DELETE_KEY)
+        if isinstance(delete, list) and delete:
+            steps.append(
+                ModuleStep(
+                    name=AGENT_STEP_REMOVE_DATA,
+                    run=functools.partial(
+                        self._run_remove_data, name, runner, [str(i) for i in delete]
+                    ),
+                    locks=(
+                        SYSTEM_ACCOUNTS_LOCKS
+                        if method != AGENT_METHOD_CONTAINER
+                        else CONTAINERS_SHARED_LOCKS
+                    ),
+                    error_code="data_remove_failed",
+                )
+            )
+        return self._with_runner_locks(runner, steps)
+
+    def data_paths_of(self, name: str, entry: "dict | None") -> list:
+        """The data one module holds, as its runner reads it.
+
+        Args:
+            name: The module name.
+            entry: The state's entry, None when the state names it not.
+
+        Returns:
+            ``{id, kind, path, account}`` each; empty when the read fails.
+        """
+        recipe = _recipe_of(entry) if entry is not None else self._kept_recipe(name)
+        runner = self._runner_for(name, recipe)
+        if runner is None:
+            return []
+        try:
+            held = runner.data_paths()
+        except Exception as error:  # noqa: BLE001 - a read that fails reads as none
+            self._log(f"{name}: the data read failed: {error}"[:500])
+            return []
+        return [dict(path) for path in held if isinstance(path, dict)]
+
+    def _run_remove_data(self, name: str, runner, ids: list, context) -> None:
+        """Delete the data paths an uninstall named, after the software went.
+
+        An id the module does not report now is gone already, and nothing
+        but a path the module reports is ever deleted.
+
+        Raises:
+            OSError: Naming what could not be deleted.
+        """
+        held = {str(path.get("id", "")): path for path in runner.data_paths()}
+        chosen = []
+        for path_id in ids:
+            if path_id not in held:
+                self._log(f"{name}: nothing named {path_id[:100]} to delete")
+                continue
+            chosen.append(held[path_id])
+        runner.remove_data(chosen)
+        if not _holds_data(runner):
+            self._forget_newest_run(name)
+
+    def conflict_of(self, name: str, entry: "dict | None") -> dict:
+        """A person's copy one module cannot run beside, as its runner reads it.
+
+        Args:
+            name: The module name.
+            entry: The state's entry, None when the state names it not.
+
+        Returns:
+            ``{name, version, source}``; empty for none, or when the read
+            fails.
+        """
+        recipe = _recipe_of(entry) if entry is not None else self._kept_recipe(name)
+        runner = self._runner_for(name, recipe)
+        if runner is None:
+            return {}
+        try:
+            held = runner.conflict()
+        except Exception as error:  # noqa: BLE001 - a read that fails reads as none
+            self._log(f"{name}: the conflict read failed: {error}"[:500])
+            return {}
+        return dict(held) if isinstance(held, dict) else {}
+
+    def is_conflict_mark_new(self, name: str, mark: str) -> bool:
+        """Whether a conflict mark is one the module has not acted on.
+
+        Args:
+            name: The module name.
+            mark: The mark the state's entry carries.
+
+        Returns:
+            True for a mark other than the one kept.
+        """
+        if not mark or not _is_plain(name):
+            return False
+        try:
+            with open(
+                os.path.join(self._conflict_marks_dir, name), encoding="utf-8"
+            ) as stream:
+                return stream.read().strip() != mark
+        except OSError:
+            return True
+
+    def conflict_steps(self, name: str, entry: dict) -> list:
+        """The one ``remove_conflict`` step that removes a person's copy, the press's mark kept once it ran.
+
+        Args:
+            name: The module name.
+            entry: The state's entry the task plans from.
+
+        Returns:
+            The step, under ``package_manager`` and ``system_accounts``
+            alone, with the runner's own changes; empty for a module with
+            no runner.
+        """
+        runner = self._runner_for(name, _recipe_of(entry))
+        if runner is None:
+            return []
+        step = ModuleStep(
+            name=AGENT_STEP_REMOVE_CONFLICT,
+            run=functools.partial(
+                self._run_remove_conflict,
+                name,
+                runner,
+                str(entry.get(AGENT_CONFLICT_MARK_KEY, "") or ""),
+            ),
+            locks=PACKAGE_MANAGER_LOCKS + SYSTEM_ACCOUNTS_LOCKS,
+            error_code="conflict_remove_failed",
+        )
+        return self._with_runner_locks(runner, [step])
+
+    def _run_remove_conflict(self, name: str, runner, mark: str, context) -> None:
+        """Remove the person's copy and keep the mark the press left."""
+        self._collect(f"{name}: removing the copy installed outside Neutrino")
+        runner.remove_conflict()
+        if _is_plain(name):
+            os.makedirs(self._conflict_marks_dir, mode=0o700, exist_ok=True)
+            path = os.path.join(self._conflict_marks_dir, name)
+            with open(path, "w", encoding="utf-8") as stream:
+                stream.write(mark)
+            os.chmod(path, 0o600)
 
     def installed_version(self, name: str) -> dict:
         """The version of one ``hub`` module the agent installed, as it keeps it.
@@ -1750,7 +1925,7 @@ class ModuleEngine(ReconcileWorker):
             return {"code": "uninstall_unconfirmed", "params": {}}
         self._forget_version(name)
         self._forget_recipe(name)
-        if removal.get("is_data_kept") is not True:
+        if not _holds_data(runner):
             self._forget_newest_run(name)
         return {}
 
@@ -1787,8 +1962,8 @@ class ModuleEngine(ReconcileWorker):
             self._clear_uninstalled_mark(name)
 
     def _remove(self, name: str, runner, recipe: dict, removal: dict) -> None:
-        """The uninstall's steps: the hub's configuration, the software, the
-        recipe's own steps after it, and the data where the recipe says so."""
+        """The uninstall's steps: the hub's configuration, the software and the
+        recipe's own steps after it; the data stays for its own step."""
         if self.is_configured(name):
             with contextlib.suppress(Exception):
                 runner.stop()
@@ -1803,9 +1978,6 @@ class ModuleEngine(ReconcileWorker):
             output = installers.run_shell(str(step))
             if output.strip():
                 self._collect(output.strip())
-        if not bool(removal.get("is_data_kept", True)):
-            self._collect(f"{name}: removing its data")
-            runner.remove_data()
 
     def _collect(self, message: str) -> None:
         """Log a line, handing it to the stream of the task this thread runs as well."""
@@ -1885,6 +2057,16 @@ class ModuleEngine(ReconcileWorker):
             self._read_serial += 1
             serial = self._read_serial
         status = self._read_one(name, wanted)
+        found = self.conflict_of(name, wanted)
+        if found:
+            status["conflict"] = found
+        paths = (
+            self.data_paths_of(name, wanted)
+            if status.get("state") in DATA_REPORTED_STATES
+            else []
+        )
+        if paths:
+            status["data_paths"] = paths
         self._publish_observed(name, status, serial=serial)
 
     def _publish_observed(
@@ -2024,11 +2206,11 @@ class ModuleEngine(ReconcileWorker):
         self, name: str, status: dict, *, is_present: bool = True
     ) -> dict:
         """One row with the last failed step's code and step, failed when the
-        software is there."""
+        software is there or the data it was asked to delete stays."""
         with self._lock:
             failure = self._kept_failure(name)
         if failure is not None:
-            if is_present:
+            if is_present or _is_data_failure(failure):
                 status["state"] = AGENT_MODULE_STATE_FAILED
             status["code"] = failure["code"]
             status["params"] = dict(failure["params"])
@@ -2224,6 +2406,14 @@ class ModuleEngine(ReconcileWorker):
         self._container_runners[name] = runner
 
 
+def _holds_data(runner) -> bool:
+    """Whether a module still holds data of its own; True where the read fails."""
+    try:
+        return any(path.get("kind") in DATA_HELD_KINDS for path in runner.data_paths())
+    except Exception:  # noqa: BLE001 - an unread module keeps its newest run
+        return True
+
+
 def _switch_failed(version: str, detail: str) -> dict:
     """The refusal of a version switch that did not take.
 
@@ -2341,6 +2531,12 @@ def _failure(held) -> "dict | None":
     if isinstance(step, dict) and step.get("name"):
         kept["step"] = dict(step)
     return kept
+
+
+def _is_data_failure(failure: dict) -> bool:
+    """Whether a kept failure is a ``remove_data`` step's."""
+    step = failure.get("step")
+    return isinstance(step, dict) and step.get("name") == AGENT_STEP_REMOVE_DATA
 
 
 def _with_failed_step(status: dict, failure: dict) -> dict:

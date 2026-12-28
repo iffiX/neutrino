@@ -406,6 +406,14 @@ AGENT_STEP_SETTINGS = "settings"
 # chosen.
 AGENT_STEP_DESKTOP = "desktop"
 AGENT_STEP_REMOVE_COMPONENT = "remove_component"
+# The step that removes a person's copy the module cannot run beside, and the
+# step that deletes the data an uninstall was asked to delete.
+AGENT_STEP_REMOVE_CONFLICT = "remove_conflict"
+AGENT_STEP_REMOVE_DATA = "remove_data"
+# The keys of a state's module entry that carry the press on the conflict's
+# button, and the data an uninstall deletes.
+AGENT_CONFLICT_MARK_KEY = "conflict_mark"
+AGENT_DELETE_KEY = "delete"
 # The steps a plan holds once: an install's own, and none of the configure
 # steps after it.
 AGENT_PLANNED_ONCE_STEPS = (AGENT_STEP_WAIT_MODULE, AGENT_STEP_SETTINGS)
@@ -516,6 +524,9 @@ AGENT_CONTAINER_RECIPES_DIR_NAME = "container_recipes"
 # module holding the version, from a configure under ``running`` while the
 # module's data stays; beside the configured marks.
 AGENT_NEWEST_RUN_DIR_NAME = "newest_run"
+# Where the last conflict mark a module acted on is kept, one root-only file
+# per module holding the mark; beside the configured marks.
+AGENT_CONFLICT_MARKS_DIR_NAME = "conflict_marks"
 # Where a package coming down a stream lands until its digest is checked.
 # A module's package is deleted once its install ran; the agent's own
 # outlives the process that received it, and the agent the install put

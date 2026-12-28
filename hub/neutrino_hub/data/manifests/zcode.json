@@ -72,8 +72,7 @@
             "desktop": "test -x /var/lib/neutrino/agent/zcode/ZCode.AppImage"
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -106,8 +105,7 @@
             "desktop": "test -x /var/lib/neutrino/agent/zcode/ZCode.AppImage"
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -143,8 +141,7 @@
             "desktop": "test -f \"/Library/Application Support/Neutrino/agent/state/zcode/app/ZCode.app/Contents/Info.plist\""
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -180,8 +177,7 @@
             "desktop": "test -f \"/Library/Application Support/Neutrino/agent/state/zcode/app/ZCode.app/Contents/Info.plist\""
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -215,8 +211,7 @@
             "desktop": "if exist \"%ProgramData%\\Neutrino\\agent\\state\\zcode\\app\\ZCode.exe\" (exit 0) else (exit 1)"
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -250,8 +245,7 @@
             "desktop": "if exist \"%ProgramData%\\Neutrino\\agent\\state\\zcode\\app\\ZCode.exe\" (exit 0) else (exit 1)"
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }

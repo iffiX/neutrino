@@ -1,13 +1,13 @@
 """Sharing this machine's desktop, as the hub's switch orders.
 
 The Remote desktop module's switch is the one place a share is decided.
-On, the host takes the machine's RustDesk over: it keeps aside what is
-registered under RustDesk's names and is not the agent's, stops and ends
-every RustDesk host but a viewer, writes the options and the seat password
-into the settings files while nothing runs, and registers and starts the
-agent's own copy under RustDesk's names. Off, it removes what it registered,
-ends its copy and puts back what it kept, settings files included. Each
-system's registration is its applier's (``modules/remote_desktop/``).
+On, the host stops and ends every RustDesk host but a viewer, writes the
+options and the seat password into the settings files while nothing runs,
+keeping each file it writes over, and registers and starts the agent's own
+copy under RustDesk's names. Off, it removes what it registered, ends its
+copy and puts each settings file back as it found it. A RustDesk the person
+installed is a conflict the module reports; the person's press removes it.
+Each system's registration is its applier's (``modules/remote_desktop/``).
 
 The seat password is the hub's: it arrives in the state's ``desktop``
 section, is written into ``RustDesk.toml`` whenever it changed, and is kept
@@ -101,7 +101,6 @@ STEP_STOP = "stop"
 STEP_SETTINGS = "settings"
 STEP_REGISTER = "register"
 STEP_START = "start"
-STEP_RESTORE = "restore"
 # What a step that failed may have raised.
 STEP_ERRORS = (OSError, subprocess.SubprocessError, InstallError, ValueError)
 
@@ -315,6 +314,32 @@ class RdpShareHost:
             self._store.set_rdp_share({"is_ordered": True})
             self._listened_at = 0.0
 
+    def person_copy(self) -> dict:
+        """A RustDesk the person installed, never the agent's copy.
+
+        Returns:
+            What the system's applier finds, ``{version, source, ...}``;
+            empty for none, or when the read fails.
+        """
+        try:
+            return dict(self._applier.person_copy())
+        except STEP_ERRORS:
+            return {}
+
+    def remove_person_copy(self, copy: dict) -> None:
+        """Remove a person's RustDesk the system's applier removes itself, the app on Windows and macOS.
+
+        Args:
+            copy: The copy, as :meth:`person_copy` gives it.
+
+        Raises:
+            OSError: When a file cannot be deleted.
+            InstallError: When the person's uninstaller fails.
+        """
+        with self._held():
+            self._applier.remove_person_copy(copy, log=self._log)
+            self._listened_at = 0.0
+
     def is_service_running(self) -> bool:
         """Whether the agent's RustDesk service runs, the switch on, whoever
         sits at the screen."""
@@ -453,7 +478,6 @@ class RdpShareHost:
         step = STEP_KEEP
         try:
             if not registered:
-                applier.keep_aside()
                 registered = {"share_id": self._share_id() or uuid.uuid4().hex}
                 registered["settings"] = {}
                 write_json(self._registered_path(), registered)
@@ -487,7 +511,7 @@ class RdpShareHost:
             self._seat.ask_for_permissions(account)
 
     def _give_back(self) -> None:
-        """Turn the share off and put back what was there before.
+        """Turn the share off and put back the settings files it wrote over.
 
         Raises:
             ModuleApplyError: ``rdp_restore_failed {step, detail}``.
@@ -502,8 +526,6 @@ class RdpShareHost:
             step = STEP_SETTINGS
             self._restore_settings(registered)
             self._remove_later_account_settings(registered)
-            step = STEP_RESTORE
-            applier.restore()
         except STEP_ERRORS as error:
             raise ModuleApplyError(
                 CODE_RESTORE_FAILED, {"step": step, "detail": command_detail(error)}

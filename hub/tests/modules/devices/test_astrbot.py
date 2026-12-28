@@ -217,7 +217,7 @@ def test_every_entry_names_the_tested_image_by_digest_the_feed_and_the_pypi_set(
     assert manifest["memory_mib"] == 1024
     assert manifest["is_data_forward_only"] is True
     assert manifest["web_share"] == {"guest_login": "run_account"}
-    assert manifest["uninstall_data"]["is_deleted"] is True
+    assert manifest["uninstall_data"]["is_deleted"] is False
     assert set(manifest["platforms"]) == {
         "linux",
         "windows-amd64",

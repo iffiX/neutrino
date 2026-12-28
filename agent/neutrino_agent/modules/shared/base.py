@@ -36,6 +36,24 @@ from neutrino_agent.constants import (
 )
 from neutrino_agent.exceptions import ModuleApplyError, PlatformUnsupportedError
 from neutrino_agent.modules.shared import installers
+from neutrino_agent.modules.shared.account_files import AccountFiles
+from neutrino_agent.modules.shared.data_paths import (
+    ACCOUNT_TREE_PARTS,
+    DATA_DIR_SUFFIX,
+    DATA_ID_ACCOUNT_PREFIX,
+    DATA_ID_DIR,
+    DATA_ID_SERVICE_ACCOUNT_PREFIX,
+    DATA_KIND_ACCOUNT,
+    DATA_KIND_DATA,
+    DATA_KIND_SERVICE_ACCOUNT,
+    DATA_LEFT_LINES,
+    account_data_dir,
+    data_path,
+    innermost_left,
+    is_plain_dir,
+    people_homes,
+    remove_data_tree,
+)
 from neutrino_agent.modules.shared.log_tail import file_tail, mask_secrets
 from neutrino_agent.modules.shared.package import (
     all_artifacts,
@@ -115,6 +133,9 @@ class ModuleRunner:
     runner = ""
     name = ""
     is_service = True
+    # The parts of the data directory an uninstall offers apart, ``(id,
+    # parts)`` each, the parts below the data directory.
+    data_parts = ()
 
     def __init__(self, *, platform, log=print, publish=None):
         """
@@ -501,12 +522,145 @@ class ModuleRunner:
         """
         return False
 
-    def remove_data(self) -> None:
-        """Delete the module's own data: what an uninstall otherwise leaves.
+    def data_paths(self) -> list:
+        """The data the module holds, which an uninstall deletes where asked.
 
-        Run on uninstall only when the recipe's ``is_data_kept`` is false.
-        A runner with nothing to delete, or whose data is never the hub's to
-        delete, leaves this as it is.
+        The module's data directory under the state root while it stands,
+        each of :attr:`data_parts` in it apart, each account's Neutrino
+        folder for the module that stands, and what :meth:`service_accounts`
+        names; nothing outside Neutrino's own folders and accounts. No two
+        entries hold the same file: the data directory's entry is what its
+        parts leave.
+
+        Returns:
+            ``{id, kind, path, account}`` each, as :func:`data_path` makes
+            them.
+        """
+        if self._platform is None:
+            return []
+        os_name = self._platform.os_name
+        join = joiner(os_name)
+        held = []
+        directory = join(self._platform.agent_var_dir(), self.name + DATA_DIR_SUFFIX)
+        if is_plain_dir(directory):
+            held.append(data_path(DATA_ID_DIR, DATA_KIND_DATA, directory))
+            for part_id, parts in self.data_parts:
+                part = join(directory, *parts)
+                if is_plain_dir(part):
+                    held.append(data_path(part_id, DATA_KIND_DATA, part))
+        if os_name in ACCOUNT_TREE_PARTS:
+            for account, home in people_homes(os_name):
+                folder = account_data_dir(home, os_name, self.name, join)
+                if is_plain_dir(folder):
+                    held.append(
+                        data_path(
+                            DATA_ID_ACCOUNT_PREFIX + account,
+                            DATA_KIND_ACCOUNT,
+                            folder,
+                            account=account,
+                        )
+                    )
+        for account, home in self.service_accounts():
+            held.append(
+                data_path(
+                    DATA_ID_SERVICE_ACCOUNT_PREFIX + account,
+                    DATA_KIND_SERVICE_ACCOUNT,
+                    home,
+                    account=account,
+                )
+            )
+        return held
+
+    def service_accounts(self) -> list:
+        """The accounts the module made that stand on the machine now.
+
+        Returns:
+            ``(account, home)`` each, the home empty where it has none; empty
+            for a module that makes none.
+        """
+        return []
+
+    def remove_data(self, paths: list) -> None:
+        """Delete the data paths an uninstall was asked to delete, after the software went.
+
+        A ``data`` folder is deleted by root, the data directory less each
+        part not asked for, and an ``account_data`` folder as its account,
+        on Windows by SYSTEM once no level of it is a junction or a link;
+        neither follows a link out of the folder. A ``service_account`` goes
+        by :meth:`remove_service_account`. Every path is tried, and what the
+        system refuses is named afterwards; on macOS what the system keeps
+        from root, an account or a protected folder, stays with a line in
+        the log.
+
+        Args:
+            paths: The entries of :meth:`data_paths` to delete.
+
+        Raises:
+            OSError: Naming what could not be deleted.
+            ModuleApplyError: ``credential_invalid`` when Windows refuses an
+                account's login.
+        """
+        part_ids = {part_id for part_id, _parts in self.data_parts}
+        chosen = {str(held.get("id", "")) for held in paths}
+        kept = [
+            str(held.get("path", ""))
+            for held in self.data_paths()
+            if held.get("id") in part_ids and held.get("id") not in chosen
+        ]
+        left = []
+        for held in paths:
+            kind = held.get("kind")
+            path = str(held.get("path", "") or "")
+            named = path or str(held.get("account", ""))
+            try:
+                if held.get("id") == DATA_ID_DIR:
+                    remove_data_tree(path, keep=kept, left=left)
+                elif kind == DATA_KIND_DATA:
+                    remove_data_tree(path, left=left)
+                elif kind == DATA_KIND_ACCOUNT and self._platform.os_name == "windows":
+                    remove_data_tree(path, left=left)
+                elif kind == DATA_KIND_ACCOUNT:
+                    AccountFiles(
+                        platform=self._platform, account=str(held.get("account", ""))
+                    ).remove_tree(path)
+                elif kind == DATA_KIND_SERVICE_ACCOUNT:
+                    self.remove_service_account(str(held.get("account", "")))
+            except OSError as error:
+                left.append((named, str(error)))
+                continue
+            self._log(f"{self.name}: deleted {named}")
+        left = innermost_left(left)
+        if not left:
+            return
+        if self._platform.os_name == "darwin":
+            for named, error in left[:DATA_LEFT_LINES]:
+                self._log(f"{self.name}: macOS keeps {named}: {error}")
+            return
+        raise OSError("; ".join(f"{named}: {error}" for named, error in left[:3]))
+
+    def remove_service_account(self, account: str) -> None:
+        """Delete one account the module made.
+
+        Args:
+            account: Its name, as :meth:`service_accounts` gives it.
+        """
+
+    def conflict(self) -> dict:
+        """A person's own copy of the module's software that the module cannot run beside.
+
+        Read at every report, so it runs nothing of the copy.
+
+        Returns:
+            ``{name, version, source}``; empty for none, and for every
+            module that installs beside a person's copy.
+        """
+        return {}
+
+    def remove_conflict(self) -> None:
+        """Remove the copy :meth:`conflict` names, the way it came.
+
+        Raises:
+            ModuleApplyError: ``conflict_remove_failed {detail}``.
         """
 
     def is_installing(self) -> bool:

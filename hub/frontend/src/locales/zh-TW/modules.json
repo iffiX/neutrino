@@ -567,6 +567,8 @@
   "ui.modules.step.tex": "安裝 TeX 巨集套件",
   "ui.modules.step.tools": "設定 {account} 的 AI 工具",
   "ui.modules.step.uninstall": "解除安裝模組",
+  "ui.modules.step.remove_conflict": "解除安裝已存在的衝突版本",
+  "ui.modules.step.remove_data": "刪除選取的資料",
   "ui.modules.step.update_check": "讀取更新設定",
   "ui.modules.step.verify": "檢查安裝結果",
   "ui.modules.step.wait_app": "等待應用程式啟動",

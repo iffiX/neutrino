@@ -567,6 +567,8 @@
   "ui.modules.step.tex": "TeX-Pakete installieren",
   "ui.modules.step.tools": "AI-Tools von {account} einrichten",
   "ui.modules.step.uninstall": "Modul deinstallieren",
+  "ui.modules.step.remove_conflict": "In Konflikt stehende Installation entfernen",
+  "ui.modules.step.remove_data": "Ausgewählte Daten löschen",
   "ui.modules.step.update_check": "Update-Einstellung lesen",
   "ui.modules.step.verify": "Installation prüfen",
   "ui.modules.step.wait_app": "Auf den Start der App warten",
