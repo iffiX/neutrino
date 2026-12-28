@@ -549,6 +549,12 @@ const val RDP_STATE_LOGIN_FAILED = 2
 /** The RustDesk core's state: the connection ended. */
 const val RDP_STATE_CLOSED = 3
 
+/** How long after the first end of a connection that showed a picture the viewer dials again, in milliseconds. */
+const val RDP_RECONNECT_WINDOW_MILLIS = 10_000L
+
+/** The pause before each dial again, in milliseconds. */
+const val RDP_RECONNECT_DELAY_MILLIS = 1_000L
+
 /** The pause between two typed characters, so a Linux desktop types one before the next arrives. */
 const val RDP_TYPE_PACE_MILLIS = 40L
 
