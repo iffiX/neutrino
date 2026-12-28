@@ -2525,6 +2525,18 @@ class ModuleUninstallDataView(BaseModel):
     text: dict[str, str] = Field(default_factory=dict)
 
 
+class ModuleConflictView(BaseModel):
+    """A copy of a module's software the person installed, which the module
+    cannot run beside."""
+
+    # The program's name, as Ollama or RustDesk.
+    name: str
+    # Its version, as the machine reads it.
+    version: str = ""
+    # Where it came from: package, script or app.
+    source: str = ""
+
+
 class ModuleComponentView(BaseModel):
     """One component of a module, as the machine page's checkbox shows it."""
 
@@ -2601,6 +2613,8 @@ class DeviceModuleView(BaseModel):
     code: str = ""
     params: dict = Field(default_factory=dict)
     details: dict = Field(default_factory=dict)
+    # The person's copy the module cannot run beside; None when none.
+    conflict: ModuleConflictView | None = None
     # The module's last task as the machine reports it; None before its first.
     task: ChannelModuleTask | None = None
     # The step the module's kept failure failed at; None without one.

@@ -1455,6 +1455,9 @@ export interface DeviceModuleView {
   code: string;
   params: Record<string, unknown>;
   details: Record<string, unknown>;
+  /** A copy of the software the person installed that the module cannot run
+   * beside; null when none. */
+  conflict: ModuleConflict | null;
   is_supported: boolean;
   /** Whether the agent's package carries it: Terminal, Remote desktop and
    * the SSH server. */
@@ -1500,6 +1503,18 @@ export interface ModuleInstanceState {
   port: number;
   is_running: boolean;
   code: string;
+}
+
+/** A copy of a module's software the person installed, as the machine
+ * reports it on the module's row. */
+export interface ModuleConflict {
+  /** The program's name, as `Ollama` or `RustDesk`. */
+  name: string;
+  /** Its version, as the machine reads it. */
+  version: string;
+  /** Where it came from: `package` a system package, `script` the
+   * publisher's install script, `app` the publisher's app. */
+  source: string;
 }
 
 /** What an uninstall does to a module's data, as the manifest words it. */

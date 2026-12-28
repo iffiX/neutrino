@@ -91,6 +91,7 @@ import type {
   GiteaDeviceView,
   InterfaceSettings,
   ModuleCatalogView,
+  ModuleConflict,
   ModuleDeviceState,
   ModuleTask,
   ModuleVersionView,
@@ -176,6 +177,9 @@ interface DemoModuleState {
   isAutoUpdate: boolean | null;
   /** The components chosen, by id; null for every component. */
   components: string[] | null;
+  /** A copy of the software the person installed beside the module; null
+   * when none. */
+  conflict: ModuleConflict | null;
 }
 
 interface DemoDevice {
@@ -334,7 +338,16 @@ function moduleState(
     chosen: "",
     isAutoUpdate: null,
     components: null,
+    conflict: null,
   };
+}
+
+/** A module's state with a copy of the person's beside it. */
+function withConflict(
+  held: DemoModuleState,
+  conflict: ModuleConflict,
+): DemoModuleState {
+  return { ...held, conflict };
 }
 
 /** The version a module runs on a machine. */
@@ -364,6 +377,16 @@ function modulesWith(running: string[]): Record<string, DemoModuleState> {
   return modules;
 }
 
+/** A machine's modules with a copy of the person's beside one of them. */
+function withConflicts(
+  modules: Record<string, DemoModuleState>,
+  name: string,
+  conflict: ModuleConflict,
+): Record<string, DemoModuleState> {
+  const held = modules[name] ?? moduleState("absent");
+  return { ...modules, [name]: withConflict(held, conflict) };
+}
+
 function initialDevices(): DemoDevice[] {
   return [
     {
@@ -378,18 +401,22 @@ function initialDevices(): DemoDevice[] {
       platformArch: "amd64",
       lastSeen: null,
       metricsSeed: 0,
-      modules: modulesWith([
-        "samba",
-        "vscode",
-        "vs_codium",
-        "code_server",
-        "gitea",
-        "ollama",
-        "comfyui",
-        "opencode",
-        "siyuan",
-        "podman",
-      ]),
+      modules: withConflicts(
+        modulesWith([
+          "samba",
+          "vscode",
+          "vs_codium",
+          "code_server",
+          "gitea",
+          "ollama",
+          "comfyui",
+          "opencode",
+          "siyuan",
+          "podman",
+        ]),
+        "remote_desktop",
+        { name: "RustDesk", version: "1.4.2", source: "package" },
+      ),
       accounts: [DEMO_ACCOUNT],
       podmanMachine: null,
     },
@@ -405,7 +432,11 @@ function initialDevices(): DemoDevice[] {
       platformArch: "amd64",
       lastSeen: null,
       metricsSeed: 1,
-      modules: modulesWith(["vs_codium", "cloudcli", "ollama"]),
+      modules: withConflicts(
+        modulesWith(["vs_codium", "cloudcli", "ollama"]),
+        OLLAMA_MODULE,
+        { name: "Ollama", version: "0.3.14", source: "script" },
+      ),
       accounts: [DEMO_ACCOUNT],
       podmanMachine: null,
     },
@@ -1039,6 +1070,8 @@ export class DemoHub {
       "/agent/module/stop": (_query, body) => this.pressModule(body, "stop"),
       "/agent/module/uninstall": (_query, body) =>
         this.pressModule(body, "uninstall"),
+      "/agent/module/conflict/remove": (_query, body) =>
+        this.removeConflict(body),
       "/agent/module/vscode/terms/set": (_query, body) =>
         this.setVscodeTerms(body),
       "/agent/module/comfyui/set": (_query, body) =>
@@ -1516,6 +1549,7 @@ export class DemoHub {
       code: "",
       params: {},
       details: this.moduleDetails(device, spec),
+      conflict: held.conflict,
       is_supported: true,
       is_carried: spec.isCarried,
       is_shown: held.isShown,
@@ -2335,6 +2369,17 @@ export class DemoHub {
         name: name === "" ? this.word("new_machine") : name,
       }),
     );
+  }
+
+  /** Removes the person's copy beside a module. */
+  private removeConflict(body: DemoBody): DeviceModuleListView {
+    const device = this.device(textField(body, "device_id"));
+    const held = device.modules[textField(body, "module")];
+    if (held !== undefined) {
+      held.conflict = null;
+      this.publish("device_report", device.id);
+    }
+    return this.moduleList(device.id);
   }
 
   private pressModule(

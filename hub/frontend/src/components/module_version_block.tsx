@@ -54,6 +54,9 @@ interface ModuleVersionBlockProps {
   /** Whether a press can be sent: the machine online and the module not in
    * transit. */
   canPress: boolean;
+  /** Why no press can be sent, shown on hover over each button; null
+   * without one. */
+  blockedReason?: string | null;
   /** Whether a version switch runs on the module. */
   isSwitching: boolean;
   /** The module's components; empty for a module of one component. */
@@ -69,6 +72,7 @@ export function ModuleVersionBlock({
   module,
   title,
   canPress,
+  blockedReason = null,
   isSwitching,
   components,
   isObsolete,
@@ -204,6 +208,7 @@ export function ModuleVersionBlock({
           type="button"
           className="button button--small"
           disabled={!canUpdate || busyVersion !== null}
+          title={blockedReason ?? undefined}
           onClick={() => void choose(view.newest)}
         >
           {busyVersion === view.newest && !isPicking ? (
@@ -217,6 +222,7 @@ export function ModuleVersionBlock({
           type="button"
           className="button button--small"
           disabled={!canPick}
+          title={blockedReason ?? undefined}
           onClick={() => {
             setIsPicking(true);
           }}
@@ -233,6 +239,7 @@ export function ModuleVersionBlock({
             }
             aria-pressed={view.is_auto_update}
             disabled={!canPress || isTogglingAuto || isObsolete}
+            title={blockedReason ?? undefined}
             onClick={() => void toggleAutoUpdate()}
           >
             <span className="module_version_box" aria-hidden="true" />
@@ -257,6 +264,7 @@ export function ModuleVersionBlock({
                 !component.is_supported ||
                 (component.is_chosen && chosenCount === 1)
               }
+              title={blockedReason ?? undefined}
               onClick={() => void toggleComponent(component)}
             >
               <span className="module_version_box" aria-hidden="true" />

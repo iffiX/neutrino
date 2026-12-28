@@ -52,6 +52,7 @@ import type {
   DeviceModuleView,
   DeviceRequest,
   EnabledAccountsView,
+  ModuleConflict,
   ModuleInstanceState,
   ModuleUninstallData,
   PodmanDeviceView,
@@ -76,6 +77,10 @@ import "./machine_modules.css";
  * `&configure=1` opens its panel at the page's start. While the machine has
  * no default account, every tab's buttons, every apply bar and **+ Add
  * module** are disabled, as while the agent is offline.
+ *
+ * A row that reports a person's conflicting copy states it under the title,
+ * holds **Remove the conflicting install** at the left of its buttons, and
+ * disables every other button until the copy is gone.
  */
 
 /** The machine a module's own panels are pointed at. */
@@ -305,6 +310,23 @@ const FRESH_START_LONG_STEPS = ["replica_set", "tex"];
 /** The busy mark of a Cancel. A Cancel posts Uninstall's route. */
 const CANCEL_BUSY = "cancel";
 
+/** The busy and armed mark of the removal of a person's conflicting copy. */
+const CONFLICT_BUSY = "conflict";
+
+/** The route that removes a person's conflicting copy. */
+const CONFLICT_REMOVE_PATH = "/agent/module/conflict/remove";
+
+/** The words of each place a person's conflicting copy came from. A word
+ * outside the table reads as itself. */
+const CONFLICT_SOURCE_KEYS: Record<string, string> = {
+  package: "ui.modules.conflict_source_package",
+  script: "ui.modules.conflict_source_script",
+  app: "ui.modules.conflict_source_app",
+};
+
+/** How long an armed button waits for its second press. */
+const ARMED_HOLD_MS = 5 * 1000;
+
 /** The transient a press shows until the machine reports otherwise. */
 const PRESSED_STATES: Record<ModuleAction, string> = {
   install: "installing",
@@ -390,6 +412,8 @@ export function MachineModules({
   const [isMachineAsked, setIsMachineAsked] = useState(false);
   // The modules this page saw cancelling, by name, until the uninstall ends.
   const [cancels, setCancels] = useState<string[]>([]);
+  // The button whose next press acts, as `armedMark` names it.
+  const [armed, setArmed] = useState<string | null>(null);
   const confirm = useConfirm();
 
   const modules = useApiResource<DeviceModuleListView>(
@@ -412,6 +436,11 @@ export function MachineModules({
       ? asked
       : (shownNames[0] ?? null);
   const activeRow = activeModule === null ? undefined : rows[activeModule];
+  // The mark of an armed button: the machine, the module and the button, so
+  // an arm on one tab is never the second press on another.
+  const armedMark = (button: string) =>
+    `${deviceId}/${activeModule ?? ""}/${button}`;
+  const isConflictArmed = armed === armedMark(CONFLICT_BUSY);
   const isAgentOnline = modules.data?.is_agent_online ?? false;
   const isDefaultMissing = defaultAccount === "";
   // A machine offline, or one with no default account, takes no orders.
@@ -432,6 +461,7 @@ export function MachineModules({
 
   const pickModule = (name: string) => {
     setActionError(null);
+    setArmed(null);
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current);
@@ -468,6 +498,18 @@ export function MachineModules({
       window.clearTimeout(timer);
     };
   }, [presses]);
+
+  useEffect(() => {
+    if (armed === null) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setArmed(null);
+    }, ARMED_HOLD_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [armed]);
 
   const notePress = (module: string, action: ModuleAction) => {
     const from = reportedRows[module]?.state ?? "";
@@ -658,6 +700,35 @@ export function MachineModules({
     });
   };
 
+  // The removal of a person's conflicting copy arms on the first press and
+  // acts on the second.
+  const removeConflict = async () => {
+    if (activeModule === null) {
+      return;
+    }
+    if (!isConflictArmed) {
+      setArmed(armedMark(CONFLICT_BUSY));
+      setActionError(null);
+      return;
+    }
+    setArmed(null);
+    setBusyAction(CONFLICT_BUSY);
+    setActionError(null);
+    const request: DeviceModuleRequest = {
+      device_id: deviceId,
+      module: activeModule,
+    };
+    try {
+      modules.setData(
+        await apiPost<DeviceModuleListView>(CONFLICT_REMOVE_PATH, request),
+      );
+    } catch (cause: unknown) {
+      setActionError(describeError(cause));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const askCancel = () => {
     if (activeRow === undefined) {
       return;
@@ -693,7 +764,17 @@ export function MachineModules({
     (isCarriedRow || configured.includes(activeModule));
   const isBusy = busyAction !== null;
   const isInTransit = activeRow !== undefined && isRowInTransit(activeRow);
-  const canAct = activeRow !== undefined && isLive && !isBusy && !isInTransit;
+  const conflict = activeRow?.conflict ?? null;
+  // Why every button but the conflict's removal is disabled; null without
+  // a conflict.
+  const conflictReason =
+    conflict === null ? null : t("ui.modules.conflict_first");
+  const canAct =
+    activeRow !== undefined &&
+    isLive &&
+    !isBusy &&
+    !isInTransit &&
+    conflict === null;
   const isPresent =
     activeRow !== undefined && PRESENT_STATES.includes(activeRow.state);
   const isConfigRefused =
@@ -812,6 +893,16 @@ export function MachineModules({
                   isPulsing={isProgram ? false : undefined}
                 />
               </div>
+              {conflict !== null && (
+                <p className="modules_conflict">
+                  <Icon name="alert" size={14} />
+                  {t("ui.modules.conflict_found", {
+                    name: conflict.name,
+                    version: conflict.version,
+                    source: conflictSourceWord(conflict),
+                  })}
+                </p>
+              )}
               {stepsTask !== null && reportedRow !== undefined && (
                 <ModuleTaskSteps
                   module={activeRow.name}
@@ -830,7 +921,8 @@ export function MachineModules({
                     deviceId={deviceId}
                     module={activeRow.name}
                     title={moduleTitle(activeRow.name, activeRow.title)}
-                    canPress={isLive && !isInTransit}
+                    canPress={isLive && !isInTransit && conflict === null}
+                    blockedReason={conflictReason}
                     isSwitching={
                       reportedRow !== undefined && isVersionSwitch(reportedRow)
                     }
@@ -924,11 +1016,14 @@ export function MachineModules({
                       {t("ui.modules.config_title")}
                     </span>
                   )}
-                  <fieldset className="modules_config" disabled={!isLive}>
+                  <fieldset
+                    className="modules_config"
+                    disabled={!isLive || conflict !== null}
+                  >
                     {panels({
                       deviceId,
                       basePath: `/agent/module/${activeRow.name}`,
-                      blockedHint,
+                      blockedHint: conflictReason ?? blockedHint,
                       defaultAccount,
                       platformOs,
                       want: wantAtApply(activeRow),
@@ -939,108 +1034,138 @@ export function MachineModules({
                   </fieldset>
                 </>
               )}
-              {!isCarriedRow && (
+              {(!isCarriedRow || conflict !== null) && (
                 <div className="modules_actions">
-                  {isCancelShown ? (
-                    <CancelButton
-                      isCancelling={isRowCancelling}
-                      isEnabled={isLive && !isBusy && !isRowCancelling}
-                      isBusy={busyAction === CANCEL_BUSY}
-                      onClick={askCancel}
-                    />
-                  ) : (
-                    <ActionButton
-                      action="install"
-                      isEnabled={
-                        canAct &&
-                        !activeRow.is_obsolete &&
-                        (activeRow.state === "absent" ||
-                          activeRow.state === "install_failed" ||
-                          isRetried(activeRow, "installed") ||
-                          (isProgram &&
-                            (isUnclaimed(activeRow) ||
-                              isRetried(activeRow, WANT_RUNNING))))
-                      }
-                      disabledReason={
-                        isPresent
-                          ? t("ui.modules.install_present")
-                          : activeRow.is_obsolete
-                            ? t("code.module_obsolete", {
-                                module: moduleTitle(
-                                  activeRow.name,
-                                  activeRow.title,
-                                ),
-                              })
-                            : undefined
-                      }
-                      isBusy={busyAction === "install"}
-                      onClick={() => void askInstall()}
-                    />
-                  )}
-                  {!isProgram && (
-                    <>
-                      <ActionButton
-                        action="start"
-                        isEnabled={
-                          canAct &&
-                          (!activeRow.is_obsolete || isPresent) &&
-                          (activeRow.state === "installed" ||
-                            activeRow.state === "stopped" ||
-                            isUnclaimed(activeRow) ||
-                            isRetried(activeRow, "running") ||
-                            isRequiredModuleNeeded(activeRow))
-                        }
-                        isBusy={busyAction === "start"}
-                        onClick={() => void act("start")}
-                      />
-                      <ActionButton
-                        action="stop"
-                        isEnabled={
-                          canAct &&
-                          (activeRow.state === "running" ||
-                            (activeRow.state === "installed" &&
-                              activeRow.is_active) ||
-                            isRetried(activeRow, "stopped") ||
-                            isKeeperStoppable(activeRow))
-                        }
-                        isBusy={busyAction === "stop"}
-                        onClick={askStop}
-                      />
-                    </>
-                  )}
-                  <ActionButton
-                    action="uninstall"
-                    isEnabled={
-                      canAct &&
-                      (isPresent || FAILED_STATES.includes(activeRow.state))
-                    }
-                    disabledReason={
-                      activeRow.state === "absent"
-                        ? t("ui.modules.uninstall_absent")
-                        : undefined
-                    }
-                    isBusy={busyAction === "uninstall"}
-                    onClick={askUninstall}
-                  />
-                  {panels !== undefined && (
+                  {conflict !== null && (
                     <button
                       type="button"
-                      className="button"
-                      disabled={!canAct || !(isPresent || isConfigRefused)}
-                      aria-expanded={isConfiguring}
-                      onClick={() => void configure()}
+                      className={`button button--danger modules_actions_conflict ${isConflictArmed ? "button--armed" : ""}`}
+                      disabled={!isLive || isBusy || isInTransit}
+                      onClick={() => void removeConflict()}
                     >
-                      {busyAction === "configure" ? (
+                      {busyAction === CONFLICT_BUSY ? (
                         <Spinner size={13} />
                       ) : (
-                        <Icon name="settings" size={14} />
+                        <Icon name="trash" size={14} />
                       )}
                       {t(
-                        isConfiguring
-                          ? "ui.modules.configure_close"
-                          : "ui.modules.configure",
+                        isConflictArmed
+                          ? "ui.modules.conflict_remove_armed"
+                          : "ui.modules.conflict_remove",
                       )}
                     </button>
+                  )}
+                  {!isCarriedRow && (
+                    <div className="modules_actions_group">
+                      {isCancelShown ? (
+                        <CancelButton
+                          isCancelling={isRowCancelling}
+                          isEnabled={isLive && !isBusy && !isRowCancelling}
+                          isBusy={busyAction === CANCEL_BUSY}
+                          onClick={askCancel}
+                        />
+                      ) : (
+                        <ActionButton
+                          action="install"
+                          isEnabled={
+                            canAct &&
+                            !activeRow.is_obsolete &&
+                            (activeRow.state === "absent" ||
+                              activeRow.state === "install_failed" ||
+                              isRetried(activeRow, "installed") ||
+                              (isProgram &&
+                                (isUnclaimed(activeRow) ||
+                                  isRetried(activeRow, WANT_RUNNING))))
+                          }
+                          disabledReason={
+                            conflictReason !== null
+                              ? conflictReason
+                              : isPresent
+                                ? t("ui.modules.install_present")
+                                : activeRow.is_obsolete
+                                  ? t("code.module_obsolete", {
+                                      module: moduleTitle(
+                                        activeRow.name,
+                                        activeRow.title,
+                                      ),
+                                    })
+                                  : undefined
+                          }
+                          isBusy={busyAction === "install"}
+                          onClick={() => void askInstall()}
+                        />
+                      )}
+                      {!isProgram && (
+                        <>
+                          <ActionButton
+                            action="start"
+                            isEnabled={
+                              canAct &&
+                              (!activeRow.is_obsolete || isPresent) &&
+                              (activeRow.state === "installed" ||
+                                activeRow.state === "stopped" ||
+                                isUnclaimed(activeRow) ||
+                                isRetried(activeRow, "running") ||
+                                isRequiredModuleNeeded(activeRow))
+                            }
+                            disabledReason={conflictReason ?? undefined}
+                            isBusy={busyAction === "start"}
+                            onClick={() => void act("start")}
+                          />
+                          <ActionButton
+                            action="stop"
+                            isEnabled={
+                              canAct &&
+                              (activeRow.state === "running" ||
+                                (activeRow.state === "installed" &&
+                                  activeRow.is_active) ||
+                                isRetried(activeRow, "stopped") ||
+                                isKeeperStoppable(activeRow))
+                            }
+                            disabledReason={conflictReason ?? undefined}
+                            isBusy={busyAction === "stop"}
+                            onClick={askStop}
+                          />
+                        </>
+                      )}
+                      <ActionButton
+                        action="uninstall"
+                        isEnabled={
+                          canAct &&
+                          (isPresent || FAILED_STATES.includes(activeRow.state))
+                        }
+                        disabledReason={
+                          conflictReason !== null
+                            ? conflictReason
+                            : activeRow.state === "absent"
+                              ? t("ui.modules.uninstall_absent")
+                              : undefined
+                        }
+                        isBusy={busyAction === "uninstall"}
+                        onClick={askUninstall}
+                      />
+                      {panels !== undefined && (
+                        <button
+                          type="button"
+                          className="button"
+                          disabled={!canAct || !(isPresent || isConfigRefused)}
+                          title={conflictReason ?? undefined}
+                          aria-expanded={isConfiguring}
+                          onClick={() => void configure()}
+                        >
+                          {busyAction === "configure" ? (
+                            <Spinner size={13} />
+                          ) : (
+                            <Icon name="settings" size={14} />
+                          )}
+                          {t(
+                            isConfiguring
+                              ? "ui.modules.configure_close"
+                              : "ui.modules.configure",
+                          )}
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               )}
@@ -1148,6 +1273,12 @@ function CancelButton({
       {t(isCancelling ? "ui.modules.cancelling" : "ui.modules.cancel")}
     </button>
   );
+}
+
+/** The words of where a person's conflicting copy came from. */
+function conflictSourceWord(conflict: ModuleConflict): string {
+  const key = CONFLICT_SOURCE_KEYS[conflict.source];
+  return key === undefined ? conflict.source : t(key);
 }
 
 /** The machine's modules, by name. */

@@ -751,6 +751,20 @@ machine's system.
 | `ayakaleaf` | yes | The papers and projects are deleted and cannot be recovered. | 论文和项目都会删除，无法恢复。 |
 | `astrbot` | yes | The bots, conversations, plugins and settings are deleted and cannot be recovered. | 机器人、对话、插件和设置都会删除，无法恢复。 |
 
+## A conflicting copy's words
+
+A module row that reports a person's conflicting copy
+([ui_behavior.md](ui_behavior.md), "The machine page"). The keys are in
+`locales/<language>/modules.json`.
+
+| Key | English | Chinese |
+| --- | --- | --- |
+| `ui.modules.conflict_found`, the line under the title | Found {name} {version} already installed on this machine ({source}) | 发现本机已安装的 {name} {version}（{source}） |
+| `ui.modules.conflict_source_package`, `ui.modules.conflict_source_script`, `ui.modules.conflict_source_app`, the `{source}` of the line | system package, publisher's install script, publisher's app | 系统软件包、官方安装脚本、官方应用 |
+| `ui.modules.conflict_remove`, the red button | Remove the conflicting install | 卸载已存在的冲突版本 |
+| `ui.modules.conflict_remove_armed`, the button armed | Click again to remove | 再点一次以卸载 |
+| `ui.modules.conflict_first`, the reason of every other button and of the panel's apply bars | Remove the conflicting install first. | 先卸载已存在的冲突版本。 |
+
 ## The Cancel of a first install's words
 
 While a module's first install runs, **Install** reads **Cancel**

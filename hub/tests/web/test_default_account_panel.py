@@ -269,13 +269,16 @@ def test_a_machine_with_no_default_greys_the_tabs_like_an_offline_one():
         ': isDefaultMissing ? t("ui.modules.default_needed") : null;'
     ) in page
     assert (
-        "const canAct = activeRow !== undefined && isLive && !isBusy && !isInTransit;"
-        in page
-    )
+        "const canAct = activeRow !== undefined && isLive && !isBusy && "
+        "!isInTransit && conflict === null;"
+    ) in page
     assert "isEnabled={isLive && !isBusy && !isRowCancelling}" in page
     assert "disabled={!isLive || isBusy}" in page
-    assert "canPress={isLive && !isInTransit}" in page
-    assert '<fieldset className="modules_config" disabled={!isLive}>' in page
+    assert "canPress={isLive && !isInTransit && conflict === null}" in page
+    assert (
+        '<fieldset className="modules_config" '
+        "disabled={!isLive || conflict !== null} >"
+    ) in page
     assert "blockedHint, defaultAccount, platformOs," in page
     assert (
         '<button type="button" className="button modules_list_add" '

@@ -116,6 +116,45 @@
   justify-content: flex-end;
 }
 
+/* The module's own presses, held at the right edge, apart from the removal
+   of a person's conflicting copy at the left. */
+.modules_actions_group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+/* The removal of a person's conflicting copy keeps the left edge, on a line
+   of its own too. */
+.modules_actions_conflict {
+  margin-right: auto;
+}
+
+/* A button whose next press acts, filled red. */
+.button--armed,
+.button--armed:hover:not(:disabled) {
+  border-color: var(--color-error);
+  background: var(--color-error);
+  color: var(--color-bg);
+}
+
+/* The line under a module's title naming a person's conflicting copy. */
+.modules_conflict {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  color: var(--color-warn);
+  font-size: 13px;
+}
+
+.modules_conflict svg {
+  flex-shrink: 0;
+}
+
 /* A module installing with a code: its words, and under them the button the
    code offers. */
 .modules_install_notice .button {

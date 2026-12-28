@@ -1373,6 +1373,23 @@ The line is the manifest's words, never composed on the page, so the dialog
 says the same thing for a module on every machine of its system. A module
 the agent carries has no **Uninstall** and no line.
 
+**A person's conflicting copy.** A module row whose `conflict` is not null
+reports a copy of the module's software the person installed that the module
+cannot run beside: Ollama's, the remote desktop's RustDesk or VSCodium's
+([agent.md](../agent.md), "Parallel, never take over"). Its tab:
+
+| Part | Idiom |
+| --- | --- |
+| The line | under the tab's title and chips, before the steps and the version line: the warning sign and `ui.modules.conflict_found {name, version, source}` in the warn tone, `source` worded `ui.modules.conflict_source_package`, `ui.modules.conflict_source_script` or `ui.modules.conflict_source_app` |
+| **Remove the conflicting install** (`ui.modules.conflict_remove`) | a bordered `button--danger` at the left of the tab's buttons, apart from the right-hand group, its own line when the two do not fit on one and at the left of it still; a tab of a module the agent carries shows the button in a row of its own. The first press arms it: its label turns to `ui.modules.conflict_remove_armed`, and it is filled in the error colour with its text in the background colour, as the clients' armed button is ([../client.md](../client.md), "The button rule"). The second press within 5 seconds sends `POST /api/agent/module/conflict/remove` ([protocol.md](../protocol.md), "`/api/agent/module`"). After 5 seconds, or on another tab, the button is unarmed again. It is disabled while the agent is offline, the machine has no default account, a press is on its way, or the module is in transit |
+| The right-hand group | every button disabled, **Install**, **Start**, **Stop**, **Uninstall** in its dimmed red and **Configure**, and the version block's **Update**, **Install another version…**, **Automatic update** and its components; each shows `ui.modules.conflict_first` on hover |
+| The module's panel | disabled, its apply bars reading `ui.modules.conflict_first` as their reason, the remote desktop's switch among them |
+| After the removal | the row's `conflict` reads null: the line and the red button go, and the right-hand group comes back as the row's state says |
+
+Gitea, Containers and the file share take a person's copy over and never
+show a conflict. The agent reports no `conflict` yet, and the route and the
+refusal `module_conflict` are the next step.
+
 A module whose last report is `failed` keeps the button of what it was
 asked for live: **Install** while its `want` is `installed`, **Start** while
 it is `running`, **Stop** while it is `stopped`, and **Uninstall** always.

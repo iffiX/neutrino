@@ -681,9 +681,19 @@ way.
 | A thing of the person's that stands where the agent needs to put its own, a share with the name an account's share takes, an account with the name an SMB user takes, is left as it is, with a code that names it, worded so the person renames or removes their own thing: the apply leaves the module's share of that name off with `share_name_taken {name}` on the row and serves the rest, and refuses the account with `user_name_taken {user}`. | The person decides what gives way; the agent never does it for them. |
 | A setting of the person's that stops the agent's own things from working is reported on the module row by a code that names the setting, and is never changed. The file share's SELinux boolean `samba_export_all_rw` is the one exception ([agent/modules/file_share.md](agent/modules/file_share.md), "SELinux on Linux"). | The person sees why and keeps their setting. |
 | A program the person installed by hand that a module drives, a Samba on Linux among them, reads `installed` and `running` as the module's and is adopted as the module with an empty configuration; what it already serves stays the person's, is not copied into `config/`, and the panel does not manage it. The module's **Start** and **Stop** start and stop its service, and its **Uninstall** removes what the module added and no package, and puts the service back as the first **Start** found it ([agent/modules/file_share.md](agent/modules/file_share.md), "A person's Samba and the module's, on Linux"). | Adoption gives the person the module's switch and keeps their setup. |
-| A person's Ollama is adopted on Linux by its unit. On Windows and macOS the publisher's app is taken over while the module is installed, as the remote desktop module takes a person's RustDesk over: its start at login kept aside, the app ended at each report, and both given back at **Uninstall** ([agent/modules/ollama.md](agent/modules/ollama.md)). | Ollama holds one port and the GPU, and the app starts its own server at the person's login. |
+| A person's copy of Ollama, of the remote desktop's RustDesk or of VSCodium is a conflict, never taken over. The module's row carries `conflict {name, version, source}`, `source` being `package`, `script` or `app`; every press on the module is refused `module_conflict {module}`; and the person removes the copy with **Remove the conflicting install** on the module's tab, the way the copy came, after which the module installs and runs its own copy ([ui/ui_behavior.md](ui/ui_behavior.md), "The machine page"). Gitea, Containers and the file share keep taking a person's copy over, as the row above says. | The module installs and configures its own copy again from nothing, and one copy is clearer than two that hold one port, one GPU or one program folder. |
 | A module adds its own things through a seam the program offers for exactly that, an `include` line, a share of the system's SMB server, a unit of its own, and takes them away through the same seam at uninstall, leaving the person's things as they were. | The person's configuration is theirs before, during and after. |
 | No module fences the machine: no `hosts allow` of the whole server, no firewall rule, no pf anchor. A module's own share answers the loopback alone, since every client reaches it through the agent's relay. | A fence around the person's shares would block what the person opened on purpose. |
+
+**The conflict is the next step on the agent.** The panel draws it and
+[protocol.md](protocol.md) names its route and its code, and the agent
+reports no `conflict` yet. Until it does, a person's Ollama is adopted on
+Linux by its unit and the publisher's app taken over on Windows and macOS
+([agent/modules/ollama.md](agent/modules/ollama.md)), the remote desktop
+takes a person's RustDesk over
+([agent/modules/remote_desktop.md](agent/modules/remote_desktop.md)), and
+VSCodium leaves a person's copy in place
+([agent/modules/vs_codium.md](agent/modules/vs_codium.md)).
 
 A person's own copy of the software a module installs is treated by one
 question: can two copies live on one machine side by side? A command line
@@ -691,9 +701,10 @@ program can, one per place on `PATH`, and its module takes the machine as a
 clean one: it installs its own copy and puts it first on each enabled
 account's `PATH`, and looks for no copy of the person's. A server with a
 fixed port, unit, system account or GPU cannot: a person's server, such as
-Samba, Ollama or a Podman machine, is adopted, as the file share adopts a
-person's Samba, or refused with a code that names it, and the module never
-runs a second server. One that appears later is reported by a code that
+Samba or a Podman machine, is adopted, as the file share adopts a person's
+Samba, or refused with a code that names it; a person's Ollama is a
+conflict the person removes (the table above); and the module never runs a
+second server. One that appears later is reported by a code that
 names it, and the person decides.
 
 | Rule | Reason |

@@ -109,6 +109,16 @@ a 24-byte nonce and the secretbox ciphertext. The key is the machine id, cut
 or padded with zeros to 32 bytes, and the agent opens the value with it to
 compare.
 
+**Next step: a person's RustDesk is a conflict.** The agent reports a
+RustDesk the person installed, a system package on Linux or the publisher's
+app, on the module's row as `conflict {name: RustDesk, version, source}`. The
+switch and its apply are then disabled with the reason
+`ui.modules.conflict_first`, and **Remove the conflicting install** on the
+tab removes that copy the way it came, after which the switch runs the
+agent's copy ([../../agent.md](../../agent.md), "Parallel, never take
+over"); nothing is kept aside or given back. The panel draws it; the agent's
+side is not built, and until it is the steps above hold.
+
 With the switch off, the agent's copy does not run: it stops and removes what
 `registered.json` names, kills every host of its copy, puts back what `kept/`
 holds and starts it again when it ran before. No RustDesk process of the
