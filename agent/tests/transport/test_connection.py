@@ -51,7 +51,7 @@ class FakeWinapi:
         self.waited_for_pipe = 0
 
     def CreateFile(self, name, access, share, security, disposition, flags, template):
-        assert flags == self.FILE_FLAG_OVERLAPPED
+        assert flags == self.FILE_FLAG_OVERLAPPED | 0x00100000 | 0x00010000
         if self.busy:
             self.busy -= 1
             error = OSError("busy")

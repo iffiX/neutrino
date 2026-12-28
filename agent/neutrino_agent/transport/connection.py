@@ -10,7 +10,9 @@ call wait on the other, so the pipe is opened overlapped through
 **A pipe is used only while the agent's own child serves it.** Any account
 can make a pipe of a free name, and the first line on every connection is
 the secret. So a pipe is closed unused unless the process serving it, read
-with ``GetNamedPipeServerProcessId``, is the transport the agent started.
+with ``GetNamedPipeServerProcessId``, is the transport the agent started,
+and it is opened at identification level, so a server that is not cannot act
+as the agent either.
 
 Not pure: opens sockets and pipes.
 """
@@ -39,6 +41,10 @@ except ImportError:  # Only Windows has it.
 # looks whether its connection was closed.
 PIPE_BUSY_WAIT_MS = 1000
 PIPE_WAIT_SLICE_MS = 500
+# A pipe opened at identification level: its server may read who the caller
+# is and never act as it.
+SECURITY_SQOS_PRESENT = 0x00100000
+SECURITY_IDENTIFICATION = 0x00010000
 # Win32 codes a pipe answers with, beside the ones ``_winapi`` names.
 ERROR_PIPE_BUSY = 231
 ERROR_SEM_TIMEOUT = 121
@@ -186,7 +192,9 @@ class WindowsPipeConnection:
                     0,
                     self._api.NULL,
                     self._api.OPEN_EXISTING,
-                    self._api.FILE_FLAG_OVERLAPPED,
+                    self._api.FILE_FLAG_OVERLAPPED
+                    | SECURITY_SQOS_PRESENT
+                    | SECURITY_IDENTIFICATION,
                     self._api.NULL,
                 )
                 break
