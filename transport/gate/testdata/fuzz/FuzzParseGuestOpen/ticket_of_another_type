@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("\x01\x00\x00\x00\x1d{\"protocol\":5,\"ticket\":[\"x\"]}")

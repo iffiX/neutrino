@@ -124,7 +124,7 @@ func newCertificate() (tls.Certificate, []byte, []byte, error) {
 // writeFile writes a file whole with mode, replacing it atomically.
 func writeFile(path string, data []byte, mode os.FileMode) error {
 	temporary := path + ".tmp"
-	if err := os.WriteFile(temporary, data, mode); err != nil {
+	if err := os.WriteFile(temporary, data, mode); err != nil { // #nosec G703 -- the path is the hub's own state folder
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	if err := os.Chmod(temporary, mode); err != nil {

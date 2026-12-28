@@ -33,7 +33,7 @@ entry broad enough to cover the real call sites reduces to
 `ALL=(ALL) NOPASSWD: ALL`.
 
 **It would not stop the attacks it appears to stop.** The path traversal fixed
-in `neutrino_hub/web/routers/settings.py` unpacked an archive as root. Under
+in `neutrino_hub/web/routers/hub/setting.py` unpacked an archive as root. Under
 sudo-per-command, the unpack still runs with whatever privilege it needs, so
 the traversal still lands.
 
@@ -127,7 +127,7 @@ The panel is already root, so reaching a service account is a step down.
 sudo: The "no new privileges" flag is set, which prevents sudo from running as root.
 ```
 
-Use `runuser -u <account> -- <command>`, as `modules/gitea/ops.py` does. A
+Use `runuser -u <account> -- <command>`, as the hub's `platforms/linux.py` does. A
 `sudo` appearing anywhere in the hub's own code is a bug; `sudo` in
 `modules/devices/` is different — that runs on a managed device, not here.
 
@@ -304,6 +304,15 @@ account may open, mode 0666 on Linux and macOS and a named pipe on Windows
 reads the asking account and process from the kernel, by `SO_PEERCRED` on
 Linux, `LOCAL_PEERCRED` and `LOCAL_PEERPID` on macOS, and pipe
 impersonation with `GetNamedPipeClientProcessId` on Windows.
+
+On Windows a client opens the daemon's pipe with
+`SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION`, so the server reads who
+called and cannot act as the caller, and sends its request only when the
+pipe's owner is SYSTEM or the administrators. While the daemon is stopped
+any account can make a pipe of its name, and a request carries the overlay
+keys and the files password; no other account can make SYSTEM or the
+administrators a pipe's owner. A client of the agent's control pipe opens
+and checks it the same way.
 
 | Rule | Reason |
 | --- | --- |

@@ -5,8 +5,8 @@ which on Windows shares it with the handle the agent's logging writes
 through, following no link at its last level and waiting on no pipe. A
 file its program has not written yet reads as no lines.
 A file in an account's place is read as that account
-(:func:`account_file_tail`). :func:`mask_secrets` hides a token in a URL's
-query and a token printed on a line of its own.
+(:func:`account_file_tail`). :func:`mask_secrets` leaves a token parameter out of a
+URL's query and hides a token printed on a line of its own.
 
 Not pure: reads files.
 """
@@ -34,9 +34,10 @@ LOG_READ_FLAGS = (
 )
 # What a masked token reads as.
 SECRET_MASK = "***"
-# A token in a URL's query: ``?tkn=...``, ``&token=...``.
+# A token in a URL's query, ``?tkn=...``, ``&token=...``, with the ``&``
+# after it.
 SECRET_QUERY_PATTERN = re.compile(
-    r"([?&](?:tkn|token|connection-token)=)[^&#\s\"'<>]+", re.IGNORECASE
+    r"([?&])(?:tkn|token|connection-token)=[^&#\s\"'<>]*(&?)", re.IGNORECASE
 )
 # A token on a line of its own, after the prefix a log puts before the text,
 # which ends in ``: ``: one word of at least 20 letters, digits, ``-`` or
@@ -47,17 +48,26 @@ SECRET_LINE_PATTERN = re.compile(
 
 
 def mask_secrets(text: str) -> str:
-    """The text with every token it shows replaced by ``***``.
+    """The text with no token it showed.
 
     Args:
         text: A journal's or an installer's output, one or more lines.
 
     Returns:
-        The text, a URL's ``tkn``, ``token`` or ``connection-token`` value
-        and a line that is one token after its prefix masked.
+        The text, a URL's ``tkn``, ``token`` or ``connection-token``
+        parameter left out whole and a line that is one token after its
+        prefix replaced by ``***``.
     """
-    text = SECRET_QUERY_PATTERN.sub(r"\1" + SECRET_MASK, text)
+    text = SECRET_QUERY_PATTERN.sub(_query_without_token, text)
     return SECRET_LINE_PATTERN.sub(r"\1" + SECRET_MASK, text)
+
+
+def _query_without_token(match) -> str:
+    """What stands in place of one token parameter: the ``?`` or the ``&`` the rest of the query still needs."""
+    separator, following = match.group(1), match.group(2)
+    if separator == "?":
+        return separator if following else ""
+    return following
 
 
 def file_tail(path: str, lines: int, *, needle: str = "", skipped: str = "") -> list:

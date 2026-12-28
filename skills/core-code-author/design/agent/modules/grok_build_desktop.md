@@ -41,8 +41,10 @@ address a download link of the version's line leads to.
 
 The `desktop` component's shortcut is named Grok Build
 ([../module_template.md](../module_template.md), "Shortcuts"). On Linux its
-`Exec` sets `APPIMAGE_EXTRACT_AND_RUN=1` before the AppImage, and it has no
-icon of its own, since the agent reads no image out of an AppImage. On
+`Exec` sets `APPIMAGE_EXTRACT_AND_RUN=1` before the AppImage, and its icon is
+the one the AppImage carries, read out of its zstd image through the
+system's `zstd`, which each Linux entry's `packages` installs
+([../module_template.md](../module_template.md), "Shortcuts"). On
 macOS it is `/Applications/Grok Build.app`, a link to the bundle. On
 Windows the manifest names no program: the installer makes its own Start
 menu entry for every account.
@@ -62,8 +64,7 @@ is `{D7D7D7D7-7D7D-7D7D-7D7D-7D7D7D7D7D7D}}_is1`.
 | Rule | Reason |
 | --- | --- |
 | The module writes the file `package_mark` in its directory before it runs the installer, and drops it when no install stands afterwards. | The mark is the one record that the install under the key is the module's, as Containers keeps one for Podman ([containers.md](containers.md)). |
-| Where the key stands and no mark does, the module runs no installer, and its uninstall leaves the app installed. | A Grok Build the person installed for the whole machine is the person's ([../../agent.md](../../agent.md), "Parallel, never take over"). |
-| On Windows, while a Grok Build is installed for the whole machine, `details` carries `has_package_mark`, false for the person's install. The hub then lists that install's one version, locked, refuses `version/set` with `version_locked`, and leaves it out of the automatic update, as for a person's Podman ([containers.md](containers.md)). | The module installs no version over a person's copy, so a version offered there would change nothing. |
+| Where the key stands and no mark does, the install is the person's, a conflict: the row carries `conflict {name: Grok Build, version, source: app}`, the version the key's `DisplayVersion`, and the agent plans nothing for the module until **Remove the conflicting install**, which runs the install's own Inno Setup uninstaller quietly and fails `conflict_remove_failed {detail}` while the key still stands ([../../agent.md](../../agent.md), "A conflicting copy"). | A Grok Build installed for the whole machine takes the one key and folder the module's installer writes, so two cannot stand. |
 | A copy the person installed for one account only, under that account's own key, is not looked at, and the module installs its own beside it. | SYSTEM reads the machine's keys and no account's. |
 
 ## The version
@@ -89,7 +90,7 @@ root, and on Windows runs the app's uninstaller where the mark stands. The
 uninstaller runs from a copy of itself that may still hold its
 `uninstall.log` in that folder when it returns, so the removal is tried
 again once a second, up to 30 times. Its
-line in the uninstall dialog is "Each account's settings and extensions in
-~/.cursor and its projects stay." `details` is `{version, has_module_copy}`, with `has_package_mark` on Windows while an install stands, and the module reads `running` once configured, as a command line program does ([../module_template.md](../module_template.md), "How a module runs"). Its journal is
+line in a first install's Cancel dialog is "Each account's settings and extensions in
+~/.cursor and its projects stay." `details` is `{version, has_module_copy}`, and the module reads `running` once configured, as a command line program does ([../module_template.md](../module_template.md), "How a module runs"). Its journal is
 the agent's lines that name the module ([../../agent.md](../../agent.md),
 "Which modules each system runs").

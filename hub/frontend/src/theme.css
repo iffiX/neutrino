@@ -322,11 +322,6 @@ textarea {
   box-shadow: 0 0 0 1px var(--color-accent);
 }
 
-.button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
 .button--primary {
   border-color: var(--color-accent);
   background: var(--color-accent-wash);
@@ -352,6 +347,13 @@ textarea {
 .apply_bar .button--primary:hover:not(:disabled),
 .button--commit:hover:not(:disabled) {
   box-shadow: var(--shadow-commit-hover);
+}
+
+/* A disabled button of every tier, the committing one among them, has no glow. */
+.button:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+  cursor: not-allowed;
 }
 
 /* The affirmative twin of button--danger: installing something is the safe

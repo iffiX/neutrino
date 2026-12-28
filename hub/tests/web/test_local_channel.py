@@ -23,6 +23,7 @@ import json
 import threading
 
 import pytest
+from hypothesis import HealthCheck, given, settings, strategies
 
 from neutrino_hub.modules.channel.constants import (
     CHANNEL_ROLE_AGENT,
@@ -778,3 +779,222 @@ def test_a_dropped_control_connection_ends_every_session_and_is_dialled_again(
     assert dropped == [(device_id_of(recorded), True)]
     assert runtime.ollama_gateway.forgotten == 2
     assert runtime.ollama_kept.forgotten == 2
+
+
+# --- the Windows pipe and the process serving it ---
+
+
+class PipeTransport:
+    """The asyncio transport of a pipe a test opens, its handle 77."""
+
+    def __init__(self):
+        self.is_closed = False
+
+    def get_extra_info(self, name, default=None):
+        return type("Pipe", (), {"handle": 77})() if name == "pipe" else default
+
+    def close(self):
+        self.is_closed = True
+
+    def is_closing(self):
+        return self.is_closed
+
+
+class PipeLoop:
+    """The running loop, with ``create_pipe_connection`` played."""
+
+    def __init__(self, loop):
+        self._loop = loop
+        self.transport = PipeTransport()
+
+    async def create_pipe_connection(self, factory, address):
+        factory()
+        return self.transport, None
+
+    def __getattr__(self, name):
+        return getattr(self._loop, name)
+
+
+def open_pipe(monkeypatch, *, served_by, expected):
+    """open_local_connection on Windows against a pipe served by one process."""
+    from neutrino_hub.modules.channel import local_channel
+
+    monkeypatch.setattr(local_channel.sys, "platform", "win32")
+
+    async def scenario():
+        loop = PipeLoop(asyncio.get_running_loop())
+        monkeypatch.setattr(local_channel.asyncio, "get_running_loop", lambda: loop)
+        try:
+            reader, writer = await local_channel.open_local_connection(
+                r"\\.\pipe\neutrino_hub_transport",
+                server_pid_of=lambda: expected,
+                pipe_server_pid=lambda handle: served_by,
+            )
+        except PermissionError:
+            return "refused", loop.transport.is_closed
+        return "opened", loop.transport.is_closed
+
+    return asyncio.run(scenario())
+
+
+def test_the_pipe_of_the_transport_this_process_started_is_used(monkeypatch):
+    assert open_pipe(monkeypatch, served_by=4242, expected=4242) == ("opened", False)
+
+
+def test_a_pipe_another_process_made_is_closed_before_the_secret(monkeypatch):
+    """Any account may make a pipe of a free name and wait for the secret."""
+    assert open_pipe(monkeypatch, served_by=999, expected=4242) == ("refused", True)
+
+
+def test_a_pipe_with_no_transport_started_is_refused(monkeypatch):
+    assert open_pipe(monkeypatch, served_by=999, expected=0) == ("refused", True)
+
+
+# --- any value in any field ---
+
+# A JSON value of any shape, small enough for a test to read many of them.
+JSON_VALUES = strategies.recursive(
+    strategies.none()
+    | strategies.booleans()
+    | strategies.integers()
+    | strategies.floats(allow_nan=False)
+    | strategies.text(max_size=16),
+    lambda inner: strategies.lists(inner, max_size=3)
+    | strategies.dictionaries(strategies.text(max_size=8), inner, max_size=3),
+    max_leaves=8,
+)
+# The fields the transport's questions and the peers' frames carry, and the
+# frame types a session takes.
+CHANNEL_FIELDS = (
+    "protocol",
+    "role",
+    "public_key",
+    "ticket",
+    "machine_id",
+    "name",
+    "address",
+    "listener",
+    "session",
+    "binding_id",
+    "open",
+    "frame",
+    "share",
+    "id",
+    "software",
+    "is_probe",
+    "report",
+    "kind",
+)
+CHANNEL_FRAME_TYPES = (
+    "hello",
+    "leave",
+    "report",
+    "reply",
+    "persist",
+    "service",
+    "overlay_key",
+    "ping",
+    "",
+)
+CHANNEL_PROPERTY_SETTINGS = settings(
+    database=None,
+    deadline=None,
+    max_examples=60,
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
+
+
+class CommandChannel:
+    """Takes the session's commands and frames and keeps nothing."""
+
+    async def send_command(self, command, **fields):
+        return {}
+
+    async def send_frame(self, session, frame, *, is_last=False):
+        return None
+
+
+class PanelSessions:
+    """The panel's sign-ins: none."""
+
+    def client_sessions(self):
+        return []
+
+
+def channel_fields():
+    return strategies.dictionaries(
+        strategies.sampled_from(CHANNEL_FIELDS) | strategies.text(max_size=8),
+        JSON_VALUES,
+        max_size=6,
+    )
+
+
+@CHANNEL_PROPERTY_SETTINGS
+@given(
+    question=strategies.sampled_from(
+        ("peer", "ticket", "entry", "token", "guest", "other")
+    ),
+    fields=channel_fields(),
+)
+def test_any_value_in_any_field_of_a_question_gives_a_refusal_or_an_answer(
+    config, recorded, tmp_path, question, fields
+):
+    handler = ChannelControlHandler(FakeRuntime(tmp_path))
+
+    answer = asyncio.run(handler.answer_question(question, fields))
+
+    assert isinstance(answer, dict)
+    if "code" in answer:
+        assert isinstance(answer["code"], str) and isinstance(answer["params"], dict)
+
+
+@CHANNEL_PROPERTY_SETTINGS
+@given(
+    role=strategies.sampled_from((CHANNEL_ROLE_AGENT, CHANNEL_ROLE_CLIENT)),
+    is_admitted=strategies.booleans(),
+    frames=strategies.lists(
+        strategies.tuples(
+            strategies.sampled_from(CHANNEL_FRAME_TYPES), channel_fields()
+        ),
+        min_size=1,
+        max_size=4,
+    ),
+)
+def test_any_frame_of_a_session_is_taken_with_no_fault(
+    config, recorded, tmp_path, role, is_admitted, frames
+):
+    runtime = FakeRuntime(tmp_path)
+    runtime.channel = CommandChannel()
+    runtime.sessions = PanelSessions()
+    device_id = bound_device(config) if role == CHANNEL_ROLE_AGENT else ""
+    client_id = bound_client(config) if role == CHANNEL_ROLE_CLIENT else ""
+    handler = ChannelControlHandler(runtime)
+
+    async def scenario():
+        await handler.take_event(
+            "session_open",
+            {"session": "s1", "binding_id": device_id or client_id, "role": role},
+        )
+        if is_admitted:
+            await handler.take_frame(
+                "s1",
+                {
+                    "type": "hello",
+                    "protocol": 5,
+                    "role": role,
+                    "id": device_id or client_id,
+                    "name": "box",
+                    "software": f"neutrino_{role}/0.7.8",
+                },
+            )
+            sessions = (
+                runtime.agent_sessions
+                if role == CHANNEL_ROLE_AGENT
+                else runtime.client_sessions
+            )
+            assert sessions.is_online(device_id or client_id)
+        for kind, fields in frames:
+            await handler.take_frame("s1", {**fields, "type": kind})
+        await handler.take_event("session_end", {"session": "s1"})
+
+    asyncio.run(scenario())

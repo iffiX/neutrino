@@ -32,6 +32,7 @@ from tests.conftest import (
     FakePsutil,
     StubLinkStatus,
     lan_entry,
+    unlock_vault,
     link,
     wan_entry,
 )
@@ -85,8 +86,9 @@ class FakeRuntime:
 
 
 @pytest.fixture
-def box(monkeypatch):
+def box(monkeypatch, tmp_path):
     """A gateway with a wired uplink, a wired LAN, and an idle radio."""
+    unlock_vault(monkeypatch, tmp_path)
     config = RouterNetworkConfig.from_dict(
         {
             "interfaces": [
@@ -542,8 +544,9 @@ def test_pinning_an_uplink_primary_unpins_the_previous_one(box):
 
 
 @pytest.fixture
-def guest_box(monkeypatch):
+def guest_box(monkeypatch, tmp_path):
     """A VPS: one port, addressed by whatever built the image, not by us."""
+    unlock_vault(monkeypatch, tmp_path)
     config = RouterNetworkConfig.from_dict(
         {
             "mode": "server",

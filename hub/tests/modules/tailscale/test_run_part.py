@@ -33,6 +33,7 @@ def test_tailscaled_runs_on_the_hubs_own_state_socket_and_device(
     line = run_part.child_start_lines()["tailscale"]
 
     assert line.argv[1:] == [
+        "--no-logs-no-support",
         f"--state={Path('/state/tailscale/tailscaled.state')}",
         f"--statedir={Path('/state/tailscale')}",
         f"--socket={socket}",
@@ -42,3 +43,12 @@ def test_tailscaled_runs_on_the_hubs_own_state_socket_and_device(
     ]
     assert line.env == {"TS_LOGS_DIR": str(Path("/state/tailscale"))}
     assert line.log_name == "tailscaled"
+
+
+def test_the_linux_unit_runs_tailscaled_without_log_uploads():
+    from neutrino_hub.utils.constants import UTILS_DATA_DIR
+
+    text = (UTILS_DATA_DIR / "services" / "neutrino_hub_tailscale.service").read_text()
+    start = next(line for line in text.splitlines() if line.startswith("ExecStart="))
+
+    assert " --no-logs-no-support " in start

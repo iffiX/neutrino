@@ -18,7 +18,9 @@ opening a password dialog or a browser on the developer's desktop. A
 program of one of these names that a test placed under the temporary
 directory, a fake, runs. Python's own ``webbrowser`` is refused the same
 way. An audit hook fails a test that writes, creates, renames or removes a
-file outside its temporary folders.
+file outside its temporary folders, and a test after which a file of the
+outer runtime folder's ``neutrino`` folder, where a running client keeps
+its sockets, is gone or replaced fails.
 """
 
 import base64
@@ -35,6 +37,11 @@ import webbrowser
 import zlib
 
 import pytest
+
+try:
+    from hypothesis.configuration import set_hypothesis_home_dir
+except ImportError:  # a run with pytest alone
+    set_hypothesis_home_dir = None
 
 import neutrino_client.cli.wording as wording_module
 import neutrino_client.core.enrollment as enrollment
@@ -367,6 +374,67 @@ def _guard_files(event: str, arguments: tuple) -> None:
 
 
 sys.addaudithook(_guard_files)
+
+# The runtime folder the suite started with, read before any test points it
+# under its own tmp_path; the person's running client keeps its sockets
+# there.
+OUTER_RUNTIME_DIR = os.environ.get("XDG_RUNTIME_DIR", "")
+
+# The runtime folders a running client of this account can hold: the one the
+# tests were started with and the system's own for this uid, which a test
+# started with another XDG_RUNTIME_DIR still reaches by its path.
+OUTER_RUNTIME_DIRS = tuple(
+    sorted(
+        {
+            folder
+            for folder in (
+                OUTER_RUNTIME_DIR,
+                f"/run/user/{os.getuid()}" if hasattr(os, "getuid") else "",
+            )
+            if folder
+        }
+    )
+)
+
+
+def _outer_neutrino_files() -> dict:
+    """Each file of the outer runtime folders' ``neutrino`` folders, by path,
+    to its device and inode; empty when there is none."""
+    files = {}
+    for runtime_dir in OUTER_RUNTIME_DIRS:
+        folder = os.path.join(runtime_dir, "neutrino")
+        try:
+            names = os.listdir(folder)
+        except OSError:
+            continue
+        for name in names:
+            path = os.path.join(folder, name)
+            try:
+                held = os.lstat(path)
+            except OSError:
+                continue
+            files[path] = (held.st_dev, held.st_ino)
+    return files
+
+
+@pytest.fixture(autouse=True)
+def _no_test_touches_the_outer_runtime_folder():
+    """Fail a test after which a file of the outer runtime folder's
+    ``neutrino`` folder is gone or replaced, by the test or a process it
+    started."""
+    before = _outer_neutrino_files()
+    yield
+    after = _outer_neutrino_files()
+    changed = sorted(name for name, held in before.items() if after.get(name) != held)
+    if changed:
+        pytest.fail(f"the test removed or replaced {changed}")
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _hypothesis_home_in_the_test_folder(tmp_path_factory):
+    """Keep Hypothesis's caches in the session's temporary folder."""
+    if set_hypothesis_home_dir is not None:
+        set_hypothesis_home_dir(tmp_path_factory.getbasetemp() / "hypothesis")
 
 
 @pytest.fixture(autouse=True)

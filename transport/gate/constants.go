@@ -60,6 +60,9 @@ const (
 	// GateBufferedBytesMax bounds the bytes the channel holds not yet
 	// acknowledged while the hub sends a guest's yamux frames.
 	GateBufferedBytesMax = 256 * 1024
+	// GateQueuedBytesMax bounds the bytes the hub keeps queued for a guest's
+	// channel; a write past it waits for room.
+	GateQueuedBytesMax = 4 * 1024 * 1024
 	// GateBufferedPoll is how often a writer waiting for room looks at the
 	// buffered amount.
 	GateBufferedPoll = 50 * time.Millisecond

@@ -48,7 +48,7 @@
             }
           ],
           "verify": "/var/lib/neutrino/agent/codeg/server/codeg-server --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -78,7 +78,7 @@
             }
           ],
           "verify": "/var/lib/neutrino/agent/codeg/server/codeg-server --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -108,7 +108,7 @@
             }
           ],
           "verify": "\"/Library/Application Support/Neutrino/agent/state/codeg/server/codeg-server\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -138,7 +138,7 @@
             }
           ],
           "verify": "\"/Library/Application Support/Neutrino/agent/state/codeg/server/codeg-server\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -168,7 +168,7 @@
             }
           ],
           "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\codeg\\server\\codeg-server.exe\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     }

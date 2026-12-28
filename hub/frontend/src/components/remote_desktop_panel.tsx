@@ -75,9 +75,16 @@ interface RemoteDesktopPanelProps {
   deviceId: string;
   /** RustDesk as the machine last reported it; null before it reported. */
   rdp: DeviceRdp | null;
+  /** Why the seat password cannot be reset while a person's conflicting
+   * RustDesk stands; null without one. */
+  conflictReason?: string | null;
 }
 
-export function RemoteDesktopPanel({ deviceId, rdp }: RemoteDesktopPanelProps) {
+export function RemoteDesktopPanel({
+  deviceId,
+  rdp,
+  conflictReason = null,
+}: RemoteDesktopPanelProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
   const confirm = useConfirm();
@@ -156,7 +163,11 @@ export function RemoteDesktopPanel({ deviceId, rdp }: RemoteDesktopPanelProps) {
         <span className="field_hint">{t("ui.remote_desktop.reading")}</span>
       ) : (
         <div className="remote_desktop_grid">
-          <RustdeskCard rdp={rdp} onResetSeatPassword={resetSeatPassword} />
+          <RustdeskCard
+            rdp={rdp}
+            conflictReason={conflictReason}
+            onResetSeatPassword={resetSeatPassword}
+          />
           <ProductCard
             status={status.anydesk}
             deviceId={deviceId}
@@ -184,6 +195,8 @@ export function RemoteDesktopPanel({ deviceId, rdp }: RemoteDesktopPanelProps) {
 
 interface RustdeskCardProps {
   rdp: DeviceRdp | null;
+  /** Why Reset seat password is disabled by a conflict; null without one. */
+  conflictReason: string | null;
   onResetSeatPassword: () => void;
 }
 
@@ -196,7 +209,11 @@ interface RustdeskCardProps {
  * seat password is the hub's, generated and never shown, and resetting it is
  * the one action this card has.
  */
-function RustdeskCard({ rdp, onResetSeatPassword }: RustdeskCardProps) {
+function RustdeskCard({
+  rdp,
+  conflictReason,
+  onResetSeatPassword,
+}: RustdeskCardProps) {
   const isShared = rdp?.is_shared ?? false;
   const attention = rdp?.attention ?? "";
 
@@ -244,7 +261,8 @@ function RustdeskCard({ rdp, onResetSeatPassword }: RustdeskCardProps) {
       <button
         type="button"
         className="button button--ghost button--small remote_desktop_action"
-        disabled={!isShared}
+        disabled={!isShared || conflictReason !== null}
+        title={conflictReason ?? undefined}
         onClick={onResetSeatPassword}
       >
         {t("ui.remote_desktop.reset")}

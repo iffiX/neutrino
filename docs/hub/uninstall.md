@@ -63,9 +63,11 @@ description: "微子中枢可以只卸载一个应用，也能整套卸载：这
 
 在 Windows 上卸载客户端时，勾选 **Keep my configuration**，就能保留加入过的中枢。
 
+安装脚本也能卸载。在 macOS 和 Linux 上运行 `curl -fsSL https://github.com/iffiX/neutrino/releases/latest/download/install.sh | sh -s -- --uninstall`，在 Windows 上运行 `& ([scriptblock]::Create((irm https://github.com/iffiX/neutrino/releases/latest/download/install.ps1))) -Uninstall`。脚本列出这个系统上的微子·中枢程序，问你一次，再按客户端、被控端、中枢的顺序卸载，配置都保留。在后面加上 `hub`、`agent` 或 `client`，就只卸载这一个；加上 `--yes`（在 Windows 上是 `-Yes`），就不再问。
+
 ## 在 macOS 上卸载
 
-卸载中枢时，先运行 `sudo nhub reset all`，再运行下面的命令。
+卸载中枢时，先运行 `sudo nhub reset network`，再运行下面的命令。
 
 ```bash
 sudo launchctl bootout system/com.neutrino.hub

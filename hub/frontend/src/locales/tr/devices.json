@@ -471,6 +471,7 @@
   "ui.web_shares.title": "Uygulama paylaşımları",
   "ui.web_shares.until_revoked": "İptal edilene kadar",
   "ui.services.open": "Aç",
+  "ui.services.open_on_client": "İstemciyle açın",
   "ui.services.group_terminal": "Terminaller",
   "ui.services.terminals_empty": "Henüz terminal oturumu yok",
   "ui.services.terminal_where": "{machine} üzerinde {account}",

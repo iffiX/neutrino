@@ -208,6 +208,8 @@ class VsCodiumHooks(InstanceHooks):
     ) -> AccountService:
         """One account's server, on its socket or, on Windows, its loopback port.
 
+        The socket is a stale file, deleted before each start.
+
         Args:
             instance: The instance.
             entry: Its account, whose home and shell a Mac's job carries.
@@ -222,6 +224,7 @@ class VsCodiumHooks(InstanceHooks):
         )
         command = [self.node_path(), self.server_path()]
         directories: tuple = ()
+        stale_files: tuple = ()
         listen_port = 0
         if self._os_name == "windows":
             listen_port = int(record.get(VS_CODIUM_UPSTREAM_PORT_FIELD) or 0)
@@ -234,6 +237,7 @@ class VsCodiumHooks(InstanceHooks):
         else:
             command += ["--socket-path", self.socket_path(instance.account)]
             directories = (self.run_dir(instance.account),)
+            stale_files = (self.socket_path(instance.account),)
         command += ["--connection-token-file", token_path]
         environment = {}
         if self._os_name == "darwin":
@@ -255,6 +259,7 @@ class VsCodiumHooks(InstanceHooks):
             listen_port=listen_port,
             files=((token_path, connection_token(instance.secret)),),
             directories=directories,
+            stale_files=stale_files,
         )
 
     def admit(self, request, record: dict) -> ForwardDecision:

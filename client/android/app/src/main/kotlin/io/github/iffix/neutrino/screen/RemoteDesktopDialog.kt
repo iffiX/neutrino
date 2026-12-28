@@ -15,9 +15,9 @@ import io.github.iffix.neutrino.design.DialogFrame
 import io.github.iffix.neutrino.design.NeutrinoButton
 import io.github.iffix.neutrino.design.NeutrinoTheme
 import io.github.iffix.neutrino.design.PickerField
-import io.github.iffix.neutrino.remotedesktop.RemoteDesktopChoice
-import io.github.iffix.neutrino.remotedesktop.RemoteDesktopCodec
-import io.github.iffix.neutrino.remotedesktop.RemoteDesktopQuality
+import io.github.iffix.neutrino.remote_desktop.RemoteDesktopChoice
+import io.github.iffix.neutrino.remote_desktop.RemoteDesktopCodec
+import io.github.iffix.neutrino.remote_desktop.RemoteDesktopQuality
 
 /**
  * The Configure dialog of a shared desktop, titled with the entry's name beside it: a Codec picker

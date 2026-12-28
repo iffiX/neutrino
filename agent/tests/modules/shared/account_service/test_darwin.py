@@ -9,7 +9,8 @@ or a job launchd does not hold is loaded again and a held unchanged one is
 left alone; a remove boots the job out and deletes its plist, its log and
 the account's files; a state reads launchd's own word; and a define boots
 out and deletes the LaunchAgents and the ``session/`` folder a build that
-ran the instances in the desktop session left.
+ran the instances in the desktop session left; a service with stale files
+runs behind a shell that deletes them first.
 """
 
 import os
@@ -125,6 +126,26 @@ def test_the_plist_carries_only_what_the_service_names():
     assert full["EnvironmentVariables"] == {"HOME": "/Users/ann"}
     assert full["WorkingDirectory"] == "/Users/ann"
     assert full["Umask"] == 0o77
+
+
+def test_a_stale_file_is_deleted_by_a_shell_before_the_program_runs():
+    document = plistlib.loads(
+        render_plist(
+            service_with(stale_files=("/Library/demo/run/ann/my demo.sock",)),
+            home="/Users/ann",
+            log_path="/Logs/demo_ann.log",
+        )
+    )
+
+    assert document["ProgramArguments"] == [
+        "/bin/sh",
+        "-c",
+        "/bin/rm -f -- '/Library/demo/run/ann/my demo.sock'; exec \"$@\"",
+        "sh",
+        "/opt/demo/bin/demo",
+        "--port",
+        "8000",
+    ]
 
 
 def test_an_instance_gets_its_log_its_files_and_its_plist(

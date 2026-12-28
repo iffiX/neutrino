@@ -44,7 +44,7 @@ func serveAgentStreams(t *testing.T, c *connected, publishedPort int) {
 				switch body.Kind {
 				case session.KindConnect:
 					if body.Port != publishedPort {
-						_, _ = stream.Write(session.CloseRecord("port_not_published", map[string]any{"port": body.Port}))
+						_, _ = stream.Write(must(session.CloseRecord("port_not_published", map[string]any{"port": body.Port})))
 						stream.Close()
 						return
 					}
@@ -75,7 +75,7 @@ func openStream(t *testing.T, c *connected, kind string, args map[string]any) (*
 	if err != nil {
 		t.Fatal(err)
 	}
-	payload := session.OpenRecord(kind, args)[session.RecordHeaderBytes:]
+	payload := must(session.OpenRecord(kind, args))[session.RecordHeaderBytes:]
 	record, refusal, err := OpenOn(stream, json.RawMessage(payload))
 	if err != nil {
 		t.Fatal(err)
@@ -174,7 +174,7 @@ func TestFarStreamPastTheMemoryCapIsReset(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = stream.SetReadDeadline(time.Now().Add(5 * time.Second))
-	payload := session.OpenRecord(session.KindConnect, map[string]any{"id": "files"})[session.RecordHeaderBytes:]
+	payload := must(session.OpenRecord(session.KindConnect, map[string]any{"id": "files"}))[session.RecordHeaderBytes:]
 	if _, refusal, err := OpenOn(stream, json.RawMessage(payload)); !errors.Is(err, yamux.ErrStreamReset) {
 		t.Fatalf("a connect whose far stream is past the cap: %v %v", refusal, err)
 	}
@@ -503,7 +503,7 @@ func TestACloseBeforeTheAcceptKeepsTheAcceptOut(t *testing.T) {
 	}
 	peer.mu.Lock()
 	defer peer.mu.Unlock()
-	refusal := session.CloseRecord(session.CodeAgentOffline, nil)
+	refusal := must(session.CloseRecord(session.CodeAgentOffline, nil))
 	if len(peer.writes) != 1 || !bytes.Equal(peer.writes[0], refusal) {
 		t.Fatalf("writes %q, want the close record alone", peer.writes)
 	}
@@ -571,5 +571,69 @@ func TestAForwardOnTheHubOpensOnTheBindingsSession(t *testing.T) {
 	case <-opener.Ready():
 		t.Fatal("still ready after the session ended")
 	default:
+	}
+}
+
+// TestStreamsWithNoOpenRecordAreCapped checks that an admitted client
+// holding streams with no open record never takes the memory cap from
+// another client's next stream.
+func TestStreamsWithNoOpenRecordAreCapped(t *testing.T) {
+	memory := session.NewTransportMemory(session.TransportMemoryMaxBytes)
+	hub := newTestHubWith(t, fixedDraws(knock.DoorReadBytesMax, testHold), memory)
+	address := hub.listen(t)
+	other := newPeer(t, hub, "other", "client")
+	otherConn, _ := other.admit(t, hub, address, "other")
+	client := newPeer(t, hub, "cli", "client")
+	clientConn, _ := client.admit(t, hub, address, "cli")
+
+	openEmptyStreams(clientConn, session.SessionStreamsMax)
+	bound := int64(2+session.SessionStreamsUnopenedMax) * session.StreamWindowInitialBytes
+	deadline := time.Now().Add(3 * time.Second)
+	for memory.Used() > bound {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d bytes held for streams with no open record, past %d", memory.Used(), bound)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if _, refusal := openStream(t, otherConn, session.KindConnect, map[string]any{"id": "nothing"}); refusal == nil || refusal.Code != "service_unknown" {
+		t.Fatalf("the other client's stream: %v", refusal)
+	}
+}
+
+// TestAPanicServingASessionEndsItAlone checks that a panic while the hub
+// serves one session's stream ends that session, writes one line, and
+// leaves another session working.
+func TestAPanicServingASessionEndsItAlone(t *testing.T) {
+	hub := newTestHub(t)
+	address := hub.listen(t)
+	other := newPeer(t, hub, "other", "client")
+	otherConn, otherID := other.admit(t, hub, address, "other")
+	client := newPeer(t, hub, "cli", "client")
+	clientConn, clientID := client.admit(t, hub, address, "cli")
+
+	hub.python.mu.Lock()
+	hub.python.panicOn = "entry"
+	hub.python.mu.Unlock()
+	stream, err := clientConn.session.OpenStream(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = stream.Write(must(session.OpenRecord(session.KindConnect, map[string]any{"id": "nothing"})))
+	ended := hub.python.waitEvent(t, "session_end")
+	if ended["session"] != clientID || ended["reason"] != EndReadError {
+		t.Fatalf("ended %v", ended)
+	}
+	if got := hub.lines.named("panic"); len(got) != 1 {
+		t.Fatalf("panic lines %q", got)
+	}
+
+	hub.python.mu.Lock()
+	hub.python.panicOn = ""
+	hub.python.mu.Unlock()
+	if _, refusal := openStream(t, otherConn, session.KindConnect, map[string]any{"id": "nothing"}); refusal == nil || refusal.Code != "service_unknown" {
+		t.Fatalf("the other session's stream: %v", refusal)
+	}
+	if _, err := hub.hub.Session(otherID); err != nil {
+		t.Fatalf("the other session after the panic: %v", err)
 	}
 }

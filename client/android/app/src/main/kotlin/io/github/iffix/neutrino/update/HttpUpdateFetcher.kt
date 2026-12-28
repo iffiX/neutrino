@@ -6,6 +6,7 @@ import io.github.iffix.neutrino.CLIENT_UPDATE_DOCUMENT_BYTES_MAX
 import io.github.iffix.neutrino.CLIENT_UPDATE_PROBE_BYTES
 import io.github.iffix.neutrino.CLIENT_UPDATE_PROBE_TIMEOUT_S
 import io.github.iffix.neutrino.CLIENT_UPDATE_STALL_S
+import io.github.iffix.neutrino.CLIENT_UPDATE_USER_AGENT
 import io.github.iffix.neutrino.channel.ChannelResult
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -178,6 +179,7 @@ class HttpUpdateFetcher(private val scope: CoroutineScope) : UpdateFetcher {
             connectTimeout = (CLIENT_UPDATE_PROBE_TIMEOUT_S * 1000).toInt()
             readTimeout = readTimeoutMillis.toInt()
             instanceFollowRedirects = true
+            setRequestProperty("User-Agent", CLIENT_UPDATE_USER_AGENT)
         }
 
     private fun digestOf(file: File): String {

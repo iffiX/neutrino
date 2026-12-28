@@ -236,7 +236,8 @@ def dashboard_keys(
         "pbkdf2_password": (
             f"pbkdf2_sha256${ASTRBOT_PBKDF2_ITERATIONS}${salt.hex()}${digest}"
         ),
-        "password": hashlib.md5(password.encode("utf-8")).hexdigest(),
+        # AstrBot's settings file holds this field.
+        "password": hashlib.md5(password.encode("utf-8")).hexdigest(),  # nosec B324
         "password_storage_upgraded": True,
         "password_change_required": False,
         "jwt_secret": jwt_secret or secrets.token_hex(ASTRBOT_JWT_SECRET_BYTES),

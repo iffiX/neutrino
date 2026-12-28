@@ -35,10 +35,7 @@ WINDOWS_POWERSHELL_HOST_OPS = {
     "task_states": "Get-NeutrinoTaskState",
     "task_write": "Register-NeutrinoTask",
     "task_write_session": "Register-NeutrinoSessionTask",
-    "task_write_system": "Register-NeutrinoSystemTask",
     "task_run_once": "Invoke-NeutrinoOneShotTask",
-    "task_write_service": "Register-NeutrinoServiceTask",
-    "task_run_service": "Invoke-NeutrinoServiceOneShotTask",
     "task_start": "Start-NeutrinoTask",
     "task_enable": "Enable-NeutrinoTask",
     "task_stop": "Stop-NeutrinoTask",
@@ -61,6 +58,9 @@ WINDOWS_POWERSHELL_HOST_OPS = {
     "relay_rules_write": "Set-NeutrinoRelayRule",
     "shortcut_read": "Get-NeutrinoShortcut",
     "shortcut_write": "Set-NeutrinoShortcut",
+    "service_account_read": "Get-NeutrinoServiceAccount",
+    "service_account_write": "Set-NeutrinoServiceAccount",
+    "service_account_remove": "Remove-NeutrinoServiceAccount",
 }
 # The operations that change the system, after whose answer the host is
 # stopped; every other operation reads.
@@ -68,10 +68,7 @@ WINDOWS_POWERSHELL_HOST_CHANGING_OPS = frozenset(
     {
         "task_write",
         "task_write_session",
-        "task_write_system",
         "task_run_once",
-        "task_write_service",
-        "task_run_service",
         "task_start",
         "task_enable",
         "task_stop",
@@ -86,6 +83,8 @@ WINDOWS_POWERSHELL_HOST_CHANGING_OPS = frozenset(
         "added_remove",
         "relay_rules_write",
         "shortcut_write",
+        "service_account_write",
+        "service_account_remove",
     }
 )
 WINDOWS_POWERSHELL_HOST_PROGRAM = "powershell.exe"

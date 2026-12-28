@@ -10,9 +10,9 @@ published `port` entry and the model list are the same on every system.
 | | Linux | macOS | Windows |
 | --- | --- | --- | --- |
 | Program | `ollama/bin/ollama` under the module's directory, its libraries in `ollama/lib/ollama/` beside it, where Ollama looks for them | `ollama/ollama` under the module's directory, its libraries beside it | `ollama\ollama.exe` under the module's directory, its libraries in `ollama\lib\ollama\` |
-| Data: the models, Ollama's key | `ollama_data/` under the state root, owned by the account, mode 700 | `ollama_data/` under the state root, owned by the account, mode 700 | `ollama_data\` under the state root, SYSTEM and the administrators alone as the root is |
-| Runs as | the system account `neutrino_ollama` the module makes with `useradd --system`, the comment `neutrino ollama`, no login shell and the data directory as its home, in the groups `render` and `video` where the machine has them | the hidden account `neutrino_ollama`, made with `sysadminctl` the way Gitea makes its account, with the full name `Neutrino Ollama`, the shell `/usr/bin/false` and the data directory as its home | SYSTEM |
-| Service | `neutrino_ollama.service`, disabled at **Stop** and enabled at **Start** | the LaunchDaemon `com.neutrino.ollama` with `UserName`, its output in `/Library/Logs/Neutrino/agent/ollama.log`, disabled with `launchctl disable` at **Stop** and enabled at **Start** | the scheduled task `neutrino_ollama` run as SYSTEM, started at boot and again a minute after it stops, with no time limit; disabled at **Stop** and enabled at **Start**; its output in `ollama_data\ollama.log` |
+| Data: the models, Ollama's key | `ollama_data/` under the state root, owned by the account, mode 700 | `ollama_data/` under the state root, owned by the account, mode 700 | `ollama_data\` under the state root, the account's to change by inheritance beside SYSTEM and the administrators, its access list set on its handle |
+| Runs as | the system account `neutrino_ollama` the module makes with `useradd --system`, the comment `neutrino ollama`, no login shell and the data directory as its home, in the groups `render` and `video` where the machine has them | the hidden account `neutrino_ollama`, made with `sysadminctl` the way Gitea makes its account, with the full name `Neutrino Ollama`, the shell `/usr/bin/false` and the data directory as its home | the hidden local account `neutrino_ollama` the module makes, with the full name `Neutrino Ollama` ([../module_template.md](../module_template.md), "A service's own account on Windows") |
+| Service | `neutrino_ollama.service`, disabled at **Stop** and enabled at **Start** | the LaunchDaemon `com.neutrino.ollama` with `UserName`, its output in `/Library/Logs/Neutrino/agent/ollama.log`, disabled with `launchctl disable` at **Stop** and enabled at **Start** | the scheduled task `neutrino_ollama` under the account's login, started at boot and again a minute after it stops, with no time limit, at the normal priority; disabled at **Stop** and enabled at **Start**; its output in `ollama_data\ollama.log` |
 | Listens on | `127.0.0.1:11434` alone | the same | the same |
 
 In every list of modules Ollama comes after Gitea, and the catalog lists it
@@ -30,7 +30,9 @@ carries the variables of the hub's settings ("The settings are the hub's").
 | The server listens on `127.0.0.1` at 11434 alone, and the module opens no port in any firewall. | Ollama's API has no login: anything that reaches the port can chat, pull and delete models. 11434 is the port every tool and `ollama launch` use with no setting. |
 | `OLLAMA_NO_CLOUD=1` turns off Ollama's cloud models. | The hub's AI gateway already serves cloud models; this module is for the models on the machine. |
 | The models are in the module's own data directory, never in an account's home. | One server serves every account, and the models are the module's data. |
-| On Windows the server runs as a scheduled task of SYSTEM's, through the agent's PowerShell host, as `cmd.exe` running a script under the module's directory that sets the environment, with its output appended to the log. A **Stop** ends the task and every process of the module's program it started. | `ollama.exe` is no Windows service program, and the service control manager ends a program that does not answer it. A task of SYSTEM's needs no password, and Task Scheduler sets no environment of its own. |
+| On Windows the server runs as a scheduled task under the login of the module's own account, through the agent's PowerShell host, as `cmd.exe` running a script under the module's directory that sets the environment, with its output appended to the log. A **Stop** ends the task and every process of the module's program it started. | `ollama.exe` is no Windows service program, and the service control manager ends a program that does not answer it. A server that runs as SYSTEM turns any file write a request can cause into one of SYSTEM's, and the port has no login. Task Scheduler sets no environment of its own. |
+| On Windows the `account` step gives the data directory to the account where its own entries do not name it: its access list is set whole on its handle, and what it holds takes the account's entry by inheritance. The task is registered again under the account at the next `configure`. | An earlier build ran the server as SYSTEM and kept the data directory to SYSTEM and the administrators. |
+| On Windows the account lists the state root and the agent's folder above it, an entry for the account on each, inherited by nothing, which the uninstall takes off before it removes the account. | Ollama resolves the path of each model's manifest through every folder above it, listing each one for the folder's name. In the lab, without the entries, Ollama read every manifest as "Access is denied" and listed no model; with them it listed and ran the model. The Users group passes through those two folders and lists neither. |
 | On Linux the module's unit carries `OOMPolicy=continue`: when the kernel ends one of Ollama's runners for memory, only that runner's model leaves memory, and the server goes on serving the others. A person's unit keeps its own policy, since its drop-in holds the settings' variables alone. | systemd's default for a service, `OOMPolicy=stop`, stops the whole unit when the kernel ends any process of it. In the lab, with 4 GiB of memory, a model too large for it at 65536 tokens had its runner ended three times out of three, and twice systemd stopped the server for it and started it again 3 seconds later with no model in memory, cutting every request in flight. The agent's own unit carries the same policy. |
 | A `configure` that runs the server waits until `GET /api/version` answers on `127.0.0.1:11434`, at most 60 seconds, and otherwise fails `apply_failed {detail}`, the detail naming the port and the last line of the server's output. | In the lab a restart answered in 0.11 seconds; a server that does not answer in a minute has failed. |
 
@@ -82,54 +84,35 @@ sends it down `package {module: ollama, artifact, digest}`.
 | Each archive passes through the hub's cache under its 2 GiB limit: 1.68 GB on Linux amd64, 1.74 GB on arm64, 1.74 GB on Windows and 191 MB on macOS for 0.40.21. | The cache refuses a larger file `module_fetch_too_large`. |
 | The tested version is one SourceForge's mirror still holds. | The mirror keeps the newest releases alone: on 2026-12-09 it held 0.40.17 to 0.40.21, and the tested 0.40.16 answered 404, so it downloaded from GitHub alone. |
 
-**A person's own Ollama never runs beside the module's**
-([../../agent.md](../../agent.md), "Parallel, never take over"). Ollama is a
-server that holds one port and the GPU, so two copies cannot run on one
-machine.
+**A person's own Ollama is a conflict**
+([../../agent.md](../../agent.md), "A conflicting copy"). Ollama is a server
+that holds one port and the GPU, so two copies cannot run on one machine.
+The agent reports a person's copy on the module's row as `conflict {name:
+Ollama, version, source}`, every press on the module is refused
+`module_conflict`, and **Remove the conflicting install** on the tab removes
+the copy the way it came, after which the module installs its own server.
 
-A person's unit on Linux is adopted. A person's app on Windows and macOS is
-taken over while the module is installed, the way the remote desktop module
-takes a person's RustDesk over ([remote_desktop.md](remote_desktop.md), "The
-desktop is the hub's order"): only the module's own server runs.
-
-| | Linux: a person's unit | Windows and macOS: the publisher's app |
-| --- | --- | --- |
-| What is found | the unit `ollama.service`, whose file is `/etc/systemd/system/ollama.service`, where the publisher's `install.sh` puts it, or `/usr/lib/systemd/system/ollama.service` or `/lib/systemd/system/ollama.service`, where a distribution's package puts it | the app the publisher's installer adds: `AppData\Local\Programs\Ollama\` in any profile, `/Applications/Ollama.app` on a Mac. It counts as nothing installed |
-| Before a press | the row reads `installed`, `is_active` by the unit, and `details.found` is `unit` | the row reads as the module alone makes it |
-| **Install** | its plan holds no artifact | installs the module's own server, as on a machine with no app |
-| **Start** and **Stop** | the person's first **Start** adopts it: **Start** enables and starts `ollama.service`, **Stop** stops and disables it, and the first **Start** keeps whether the unit was enabled and active as `found_unit` in the module's record | the module's own server's |
-| A `configure` | writes the drop-in `ollama.service.d/neutrino.conf` beside the unit's file under `/etc/systemd/system`, holding the settings' variables alone, and reloads systemd when it changed; under `running` a changed drop-in restarts the unit that runs. It writes nothing else of the person's: no unit, no other variable, no account | takes over every account's app a report has not taken over yet, as a report does |
-| Each report | nothing more | while the module's program is installed, first takes over every account's app not yet taken over: keeps aside its start at login and records whether the app ran; then ends every process of the app, one a person opened by hand among them |
-| **Uninstall** | deletes the drop-in, and its folder when nothing of the person's is in it, reloads systemd and restarts the unit if it runs, then puts the unit back as the first **Start** found it from `found_unit`; it removes nothing of the person's, and the module reads `absent` through the uninstalled mark `uninstalled/ollama` until the next **Install**, whose plan holds no artifact and whose `verify` deletes the mark | after its own server is gone, puts each kept start at login back, and opens the app again for each account whose app ran when it was taken over and that is logged on now |
-| The settings | the drop-in's | the module's own server's |
-| Its version | the hub locks it: `details.has_package_mark` is false ([../module_install.md](../module_install.md), "Module versions") | the module's own |
-| The model list | managed the same way as the module's own | the module's server's models; the app's stay in the person's own folder, which the module's server does not read |
-
-| | Windows | macOS |
-| --- | --- | --- |
-| The app's processes | every process whose program is in `AppData\Local\Programs\Ollama\` of a profile: `ollama app.exe`, the `ollama.exe` it starts and its runners | every process whose program is in `/Applications/Ollama.app` |
-| Its start at login | the shortcut `Ollama.lnk` in the profile's Startup folder, `AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup`, which the app copies there at its first start | the login item the app registers with `SMAppService` from its bundle's `Contents/Library/LaunchAgents/com.ollama.ollama.plist`, the job `com.ollama.ollama` in each account's `gui` domain |
-| Kept aside | the shortcut moved to `ollama/kept/<profile>/Ollama.lnk` under the state root, its Startup folder refused when it is a junction | the job disabled with `launchctl disable gui/<uid>/com.ollama.ollama`, whether it was disabled before kept; every second while the module's program is installed, the job booted out of the account's `gui` domain with `launchctl bootout gui/<uid>/com.ollama.ollama` wherever it is loaded, and disabled again |
-| Given back | the shortcut moved back while no file of that name stands there | `launchctl enable` for a job that was not disabled before |
-| Opened again | `schtasks` runs the app once as the account, interactive only, then deletes the task | `launchctl asuser <uid> open` of the app, for the account at the console |
+| | Linux | Windows | macOS |
+| --- | --- | --- | --- |
+| What is found | the publisher's `install.sh`: `/usr/local/bin/ollama` or the unit `/etc/systemd/system/ollama.service`, `source` `script`; a distribution's package owning `/usr/bin/ollama`, `/usr/local/bin/ollama` or the unit's file, by `dpkg-query -S`, `rpm -qf` or `pacman -Qo`, `source` `package` | the publisher's app, `AppData\Local\Programs\Ollama\ollama.exe` in any profile, `source` `app` | `/Applications/Ollama.app`, `source` `app` |
+| Its version | the package's | the file version resource of `ollama.exe` | `CFBundleShortVersionString` of the app's `Info.plist` |
+| The models moved | the folder the unit's `OLLAMA_MODELS` names, else `.ollama/models` in the `ollama` account's home | `.ollama\models` in each profile that holds the app | `.ollama/models` in the home of each account |
+| The removal | `systemctl disable --now ollama.service`; a package through the package manager; for the script, the unit, its drop-in folder, the program, `/usr/local/lib/ollama`, the account and group `ollama` and its home; then `daemon-reload` and `reset-failed` | per profile the app ended, its `unins000.exe` run with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`, then the app's folder, its `AppData\Local\Ollama` and its `Ollama.lnk` in the Startup folder deleted where they stand, and its uninstall entry and its folder in the user `PATH` taken out of the account's hive, loaded for the change while nobody has it loaded | the login job `com.ollama.ollama` booted out of each account's `gui` domain, the app ended, `/usr/local/bin/ollama` deleted while it points into the app, and the bundle deleted |
 
 | Rule | Reason |
 | --- | --- |
-| Every `verify` and every read of the program's version runs with `OLLAMA_MODELS` naming the module's `models` folder ([../module_install.md](../module_install.md), "One presence check"). | Ollama's `--version` stops with `$HOME is not defined` while neither names a folder, and the agent's LaunchDaemon on macOS has no `HOME`: on the lab Mac the first install ended `install_unconfirmed`. |
-| The Linux entries' `verify` is the module's program with `--version`, else a test that the person's unit file is in one of its three places. | The method's presence check is the one test that Ollama is there, whoever installed it ([../module_install.md](../module_install.md), "One presence check"), and a test of a file runs no program of the person's as root. |
-| The hub takes no Ollama over at a report. | A person's Ollama has no configuration to import, and the row's own state is enough to publish its port and list its models. |
-| A person's unit takes the settings through a drop-in of the module's own name, which holds nothing but their variables. | systemd reads every file of the unit's `.d` folder after the unit's own, so the person's unit file stays as the person wrote it, and the module's own file is all an **Uninstall** takes away. |
-| On Windows and macOS only the module's server runs while the module is installed, and the app's files, its models among them, are never changed or deleted. | The app starts its own server on 11434 at the person's login, and the module's server is the one the hub's settings, models and gateway reach. |
-| The app is ended again at each report, not only at the take-over. | A person can open the app by hand, and its server would take the port the moment the module's server restarts. |
-| On macOS a login watch, a thread of the agent's started by the report that finds the module's program installed, reads each account taken over once a second and boots the app's login job out of its `gui` domain wherever it is loaded, then disables it again. It ends with the program or the take-over's record, and at the **Uninstall** before it gives anything back. | At each login the system's background task manager loads the job again from its own record, which `launchctl disable` does not change, and no tool changes that record: in the lab the job read `enabled` at the login and the app opened 12 to 18 seconds after it. A job booted out before that launch opens nothing: in the lab four logins and a reboot showed no process of the app, read every half second. A report comes only every 5 to 10 seconds. |
-| An account's app is taken over by the first act that ends it: the first report after the install, or a `configure` before it. | The module's program is installed from the install's last step, and each report from then on ends the app. An earlier build's take-over ran at the first **Start** alone, after a report had already ended the app, so it recorded that the app did not run, and the **Uninstall** opened it again for nobody on Windows and on macOS. |
+| A report reads the copy from files alone: the package database, the file version resource or `Info.plist`, and runs nothing of the person's. Where they name no version, the version is the one the server on 11434 answers while the module's own program is absent, and empty otherwise. | A report runs every few seconds as root, and a program of the person's is no program the agent runs. |
+| The models move into the module's `models` folder before anything is removed, file by file, as a rename on one filesystem and a copy then a delete across two. A blob or a manifest the module's folder already holds stays and the copy's is dropped; a link is never followed or carried along. The moved files are given to `neutrino_ollama`, and on Windows take the folder's inherited access. | Ollama's blobs are named by their digest and its manifests by the model's name, so the two folders merge with nothing downloaded again. |
+| The removal fails `conflict_remove_failed {detail}` while the copy still stands. | The person reads why the module is still held back. |
 
-**What a report reads.** `details` is `{is_running, port, version, found,
-has_package_mark}`: `is_running` whether `GET /api/version` answers on
-`127.0.0.1:11434` within a second, `port` 11434, `version` the version the
-server answers, else the module's program's `--version`, read once per
-program file, `found` empty for the module's own copy and `unit` for a
-person's on Linux, and `has_package_mark` false for a person's. No report
+| Every `verify` and every read of the program's version runs with `OLLAMA_MODELS` naming the module's `models` folder ([../module_install.md](../module_install.md), "One presence check"). | Ollama's `--version` stops with `$HOME is not defined` while neither names a folder, and the agent's LaunchDaemon on macOS has no `HOME`: on the lab Mac the first install ended `install_unconfirmed`. |
+| The Linux entries' `verify` is the module's program with `--version`. | The module's own program is the one it runs. |
+| The hub takes no Ollama over at a report. | A person's Ollama has no configuration to import, and the row's own state is enough to publish its port and list its models. |
+
+**What a report reads.** `details` is `{is_running, port, version}`:
+`is_running` whether `GET /api/version` answers on `127.0.0.1:11434` within
+a second, `port` 11434, `version` the version the server answers, else the
+module's program's `--version`, read once per program file. No report
 carries a model.
 
 **The port is the `api` entry of the Ollama app.** The hub publishes the app
@@ -192,11 +175,16 @@ links each machine's name to this tab
 ([../../hub_components/ai.md](../../hub_components/ai.md), "Each model's
 context length").
 
-**Uninstall takes what the module added and keeps the models**: the unit,
-the LaunchDaemon or the task, its script and the program go; the data
-directory stays, so an install afterwards serves the same models. The
-account `neutrino_ollama` stays on Linux and macOS: it owns the data
-directory, and the next install runs as it again. An `account` step that
+**Uninstall takes the module's software, and the data the person checks**:
+the unit, the LaunchDaemon or the task, its script and the program always
+go. The row's `data_paths` are the data directory `ollama_data` (`data`),
+its `models` folder apart (`models`), and the account `neutrino_ollama`
+(`service_account:neutrino_ollama`) on every system, and the Uninstall
+dialog deletes the checked ones ([../module_install.md](../module_install.md),
+"What an uninstall removes"). Unchecked models stay, so an install
+afterwards serves them; on Windows a removed account takes its password file
+and its profile with it, and the next install's `account` step gives the
+data directory to the new account. An `account` step that
 finds the data directory owned by another uid, as after the account was
 removed by hand and made again, gives it to the account by open descriptor,
 following no link, as Gitea's handover does

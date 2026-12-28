@@ -1,6 +1,6 @@
 package io.github.iffix.neutrino.screen
 
-import io.github.iffix.neutrino.pathtest.PathTestPath
+import io.github.iffix.neutrino.path_test.PathTestPath
 
 /**
  * What a tested path suits, graded as client.md's table fixes it: each use good, usable or poor,

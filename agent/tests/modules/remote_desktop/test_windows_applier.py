@@ -1,5 +1,11 @@
 """The agent's RustDesk on Windows: the ``RustDesk`` service running the
-agent's copy, what is kept of one found before, and what is never ended.
+agent's copy, a person's RustDesk under ``Program Files``, and what is never
+ended.
+
+A person's copy reads its version from the uninstall list, else from the
+program; its removal runs the entry's uninstaller with ``--uninstall``,
+waits for the program to go, ends what of it still runs, and deletes its
+folder and its uninstall entry.
 
 The service's configuration is read from the service control manager, in
 Win32_Service's words, and RustDesk's processes from the process table with
@@ -7,6 +13,7 @@ the program and the command line each started with."""
 
 import ctypes
 import json
+import os
 
 import pytest
 
@@ -200,7 +207,6 @@ def test_a_service_the_manager_will_not_read_is_no_service_to_the_applier(tmp_pa
         program=COPY,
     )
 
-    assert applier.keep_aside() == {}
     assert applier.is_registered() is False
 
 
@@ -226,37 +232,6 @@ def test_a_process_table_the_kernel_refuses_lists_no_rustdesk(made):
 
 def test_the_service_command_line_quotes_the_copy():
     assert image_path(COPY) == f'"{COPY}" --service'
-
-
-def test_a_service_found_before_is_kept_as_it_was(made):
-    made.windows.service = {
-        "is_present": True,
-        "image_path": f'"{UPSTREAM}" --service',
-        "start_mode": "Auto",
-        "state": "Running",
-        "display_name": "RustDesk Service",
-    }
-
-    kept = made.keep_aside()
-
-    assert kept == {
-        "image_path": f'"{UPSTREAM}" --service',
-        "start_mode": "Auto",
-        "is_running": True,
-        "display_name": "RustDesk Service",
-    }
-    assert json.loads((made.root / "kept" / "service.json").read_text()) == kept
-
-
-def test_the_agents_own_service_is_not_kept(made):
-    made.windows.service = {"is_present": True, "image_path": image_path(COPY)}
-
-    assert made.keep_aside() == {}
-    assert made.is_registered() is True
-
-
-def test_no_service_keeps_nothing(made):
-    assert made.keep_aside() == {}
 
 
 def test_registering_creates_the_service_when_there_is_none(made):
@@ -307,67 +282,6 @@ def test_unregistering_deletes_a_service_the_agent_created(made):
     made.unregister()
 
     assert ["sc.exe", "delete", "RustDesk"] in made.windows.calls
-
-
-def test_unregistering_leaves_a_service_to_be_given_back(made):
-    made.windows.service = {
-        "is_present": True,
-        "image_path": image_path(UPSTREAM),
-        "start_mode": "Manual",
-        "state": "Stopped",
-    }
-    made.keep_aside()
-    made.windows.service = {"is_present": True, "image_path": image_path(COPY)}
-
-    made.unregister()
-
-    assert ["sc.exe", "delete", "RustDesk"] not in made.windows.calls
-
-
-def test_a_kept_service_is_given_back_and_started_when_it_ran(made):
-    made.windows.service = {
-        "is_present": True,
-        "image_path": image_path(UPSTREAM),
-        "start_mode": "Auto",
-        "state": "Running",
-        "display_name": "RustDesk Service",
-    }
-    made.keep_aside()
-    made.windows.calls.clear()
-
-    made.restore()
-
-    assert made.windows.calls == [
-        [
-            "sc.exe",
-            "config",
-            "RustDesk",
-            "binPath=",
-            image_path(UPSTREAM),
-            "start=",
-            "auto",
-            "DisplayName=",
-            "RustDesk Service",
-        ],
-        ["sc.exe", "start", "RustDesk"],
-    ]
-    assert not (made.root / "kept" / "service.json").exists()
-
-
-def test_a_service_that_was_stopped_and_manual_stays_so(made):
-    made.windows.service = {
-        "is_present": True,
-        "image_path": image_path(UPSTREAM),
-        "start_mode": "Manual",
-        "state": "Stopped",
-    }
-    made.keep_aside()
-    made.windows.calls.clear()
-
-    made.restore()
-
-    assert made.windows.calls[0][5:7] == ["start=", "demand"]
-    assert ["sc.exe", "start", "RustDesk"] not in made.windows.calls
 
 
 def test_the_listeners_are_read_from_netstat():
@@ -532,3 +446,88 @@ def test_the_service_runs_while_rustdesk_runs_the_copy(made):
     answers["qc"] = f"BINARY_PATH_NAME   : {image_path(UPSTREAM)}\n"
     answers["query"] = "STATE              : 4  RUNNING\n"
     assert made.is_service_running() is False
+
+
+def test_no_rustdesk_under_program_files_is_no_copy(tmp_path, monkeypatch):
+    monkeypatch.setenv("ProgramFiles", str(tmp_path))
+    applier = applier_on(FakeWindows(), tmp_path)
+    assert applier.person_copy() == {}
+    assert applier._person_folder() == str(tmp_path) + "\\RustDesk"
+
+
+def _person_folder(tmp_path):
+    folder = tmp_path / "RustDesk"
+    folder.mkdir()
+    (folder / "rustdesk.exe").write_text("")
+    return folder
+
+
+def test_a_person_s_rustdesk_reads_its_version_from_the_uninstall_list(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("ProgramFiles", str(tmp_path))
+    folder = _person_folder(tmp_path)
+    applier = RemoteDesktopWindowsApplier(
+        kept_dir=str(tmp_path / "kept"),
+        run=FakeWindows().run,
+        read_service_detail=FakeWindows().read_service,
+        processes=FakeWindows(),
+        program=COPY,
+        read_entry=lambda path: {"key": "RustDesk", "DisplayVersion": "1.4.2"},
+        read_file_version=lambda path: "9.9.9.9",
+        person_folder=str(folder),
+        join=os.path.join,
+    )
+
+    copy = applier.person_copy()
+
+    assert copy["version"] == "1.4.2"
+    assert copy["source"] == "app"
+    assert copy["folder"] == str(folder)
+    applier._read_entry = lambda path: {}
+    assert applier.person_copy()["version"] == "9.9.9.9"
+    assert folder.exists()
+
+
+def test_a_person_s_rustdesk_goes_by_its_uninstaller_then_its_leftovers(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("ProgramFiles", str(tmp_path))
+    monkeypatch.delenv("ProgramData", raising=False)
+    monkeypatch.delenv("PUBLIC", raising=False)
+    folder = _person_folder(tmp_path)
+    windows = FakeWindows()
+    ran: list = []
+    entry = {
+        "key": "RustDesk",
+        "UninstallString": f'"{folder}\\rustdesk.exe" --uninstall',
+    }
+
+    def uninstall(held, *, log_path, arguments=()):
+        ran.append((held["key"], tuple(arguments)))
+
+    monkeypatch.setattr(windows_applier, "run_uninstall", uninstall)
+    monkeypatch.setattr(windows_applier, "is_plain_path", lambda path: True)
+    applier = RemoteDesktopWindowsApplier(
+        kept_dir=str(tmp_path / "kept"),
+        run=windows.run,
+        read_service_detail=windows.read_service,
+        processes=windows,
+        program=COPY,
+        sleep=lambda seconds: None,
+        read_entry=lambda path: dict(entry),
+        person_folder=str(folder),
+        join=os.path.join,
+    )
+
+    applier.remove_person_copy(applier.person_copy(), log=lambda line: None)
+
+    assert ran == [("RustDesk", ("--uninstall",))]
+    assert not folder.exists()
+    assert [
+        "reg",
+        "delete",
+        "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\RustDesk",  # scan: allow
+        "/f",
+    ] in windows.calls
+    assert applier.person_copy() == {}

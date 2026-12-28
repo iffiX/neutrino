@@ -28,6 +28,11 @@ from neutrino_client.constants import (
     CLIENT_DAEMON_REQUEST_TIMEOUT_S,
     CLIENT_DAEMON_SOCKET_MODE,
 )
+from neutrino_client.control.unix_socket import (
+    is_socket_live,
+    remove_own_socket,
+    socket_file_id,
+)
 from neutrino_client.core.client_hold import CLIENT_NOT_HOLDER_CODE, VERB_HOLD
 from neutrino_client.platforms import win32
 
@@ -37,19 +42,6 @@ REQUEST_INVALID_CODE = "overlay_request_invalid"
 
 def _is_pipe(address: str) -> bool:
     return address.startswith(CLIENT_CONTROL_PIPE_PREFIX)
-
-
-def _is_answering(path: str) -> bool:
-    """Whether something accepts a connection on a Unix socket path."""
-    probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    try:
-        probe.settimeout(1)
-        probe.connect(path)
-        return True
-    except OSError:
-        return False
-    finally:
-        probe.close()
 
 
 def is_answer_late(error) -> bool:
@@ -96,7 +88,7 @@ def ask_client_daemon(
     if _is_pipe(address):
         from neutrino_client.platforms.windows_pipe import open_duplex_pipe
 
-        connection = open_duplex_pipe(address, api=pipe_api)
+        connection = open_duplex_pipe(address, api=pipe_api, is_system_served=True)
         connection.settimeout(timeout_s)
     else:
         connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -253,6 +245,8 @@ class DaemonSocketServer:
         self._log = log
         self._pipe_api = pipe_api
         self._server = None
+        # The device and inode of the socket file this server bound.
+        self._bound_id: tuple = ()
 
     def bind(self) -> None:
         """Take the socket or the pipe, without serving yet.
@@ -282,13 +276,14 @@ class DaemonSocketServer:
             if directory:
                 os.makedirs(directory, exist_ok=True)
             if os.path.lexists(self._address):
-                if _is_answering(self._address):
+                if is_socket_live(self._address):
                     raise OSError(
                         errno.EADDRINUSE, "a daemon answers there", self._address
                     )
                 os.unlink(self._address)
             server = _unix_server(self._address, _DaemonRequestHandler)
             os.chmod(self._address, CLIENT_DAEMON_SOCKET_MODE)
+            self._bound_id = socket_file_id(self._address)
         server.client_daemon = self._daemon
         server.daemon_log = self._log
         server.daemon_identify = self._identify
@@ -314,9 +309,6 @@ class DaemonSocketServer:
         if server is None:
             return
         server.shutdown()
-        server.server_close()
         if not _is_pipe(self._address):
-            try:
-                os.unlink(self._address)
-            except OSError:
-                pass
+            remove_own_socket(self._address, self._bound_id)
+        server.server_close()

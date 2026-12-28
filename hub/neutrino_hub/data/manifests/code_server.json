@@ -40,7 +40,7 @@
             }
           ],
           "verify": "/var/lib/neutrino/agent/code_server/release/lib/node --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -62,7 +62,7 @@
             }
           ],
           "verify": "/var/lib/neutrino/agent/code_server/release/lib/node --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -84,7 +84,7 @@
             }
           ],
           "verify": "\"/Library/Application Support/Neutrino/agent/state/code_server/release/lib/node\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -106,7 +106,7 @@
             }
           ],
           "verify": "\"/Library/Application Support/Neutrino/agent/state/code_server/release/lib/node\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     }

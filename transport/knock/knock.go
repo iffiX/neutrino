@@ -35,37 +35,48 @@ type Knock struct {
 // KnockMagicLabel, the hub's public key and the one byte c, taken at the
 // first c whose first byte is neither KnockMagicForbiddenStun nor
 // KnockMagicForbiddenTLS. A member knows it from the link's key; a share
-// link carries no key.
-func Magic(hubPublic []byte) []byte {
+// link carries no key. It returns ErrMagicNotFound when no counter gives
+// one.
+func Magic(hubPublic []byte) ([]byte, error) {
 	input := make([]byte, 0, len(KnockMagicLabel)+len(hubPublic)+1)
 	input = append(input, KnockMagicLabel...)
 	input = append(input, hubPublic...)
 	for counter := 0; counter < 256; counter++ {
 		sum := blake2s.Sum256(append(input, byte(counter)))
 		if sum[0] != KnockMagicForbiddenStun && sum[0] != KnockMagicForbiddenTLS {
-			return sum[:KnockMagicBytes]
+			return sum[:KnockMagicBytes], nil
 		}
 	}
-	panic("no magic for the key")
+	return nil, ErrMagicNotFound
 }
 
-// EncodeHeader writes the header of a message of messageType under hubPublic.
-func EncodeHeader(hubPublic []byte, messageType byte) []byte {
+// EncodeHeader writes the header of a message of messageType under
+// hubPublic. It returns ErrMagicNotFound when the key gives no magic.
+func EncodeHeader(hubPublic []byte, messageType byte) ([]byte, error) {
+	magic, err := Magic(hubPublic)
+	if err != nil {
+		return nil, err
+	}
 	header := make([]byte, 0, KnockHeaderBytes)
-	header = append(header, Magic(hubPublic)...)
+	header = append(header, magic...)
 	header = binary.BigEndian.AppendUint16(header, KnockVersion)
 	header = append(header, messageType, 0)
-	return header
+	return header, nil
 }
 
 // ParseHeader reads the eight bytes of a header under hubPublic. It returns
 // ErrKnockMalformed when the bytes are too few, the magic is another hub's,
-// the version is not KnockVersion or the type is none of the three.
+// the version is not KnockVersion or the type is none of the three, and
+// ErrMagicNotFound when hubPublic gives no magic.
 func ParseHeader(raw, hubPublic []byte) (Header, error) {
 	if len(raw) < KnockHeaderBytes {
 		return Header{}, fmt.Errorf("%w: header of %d bytes", ErrKnockMalformed, len(raw))
 	}
-	if !bytes.Equal(raw[:KnockMagicBytes], Magic(hubPublic)) {
+	magic, err := Magic(hubPublic)
+	if err != nil {
+		return Header{}, err
+	}
+	if !bytes.Equal(raw[:KnockMagicBytes], magic) {
 		return Header{}, fmt.Errorf("%w: magic", ErrKnockMalformed)
 	}
 	version := binary.BigEndian.Uint16(raw[KnockMagicBytes:])
@@ -82,18 +93,31 @@ func ParseHeader(raw, hubPublic []byte) (Header, error) {
 // Encode writes a knock for message 1: the header, the length, message 1,
 // mac1 under hubPublic and mac2 under cookie, or 16 zero bytes when cookie
 // is nil. It returns ErrKnockMalformed when the knock would exceed
-// KnockBytesMax.
+// KnockBytesMax, ErrMagicNotFound when hubPublic gives no magic, and the
+// MAC's error for a cookie past its key size.
 func Encode(message1, hubPublic, cookie []byte) ([]byte, error) {
 	size := KnockHeaderBytes + KnockLengthBytes + len(message1) + 2*KnockMacBytes
 	if size > KnockBytesMax {
 		return nil, fmt.Errorf("%w: %d bytes", ErrKnockMalformed, size)
 	}
+	header, err := EncodeHeader(hubPublic, KnockTypeKnock)
+	if err != nil {
+		return nil, err
+	}
 	raw := make([]byte, 0, size)
-	raw = append(raw, EncodeHeader(hubPublic, KnockTypeKnock)...)
-	raw = binary.BigEndian.AppendUint16(raw, uint16(len(message1)))
+	raw = append(raw, header...)
+	raw = binary.BigEndian.AppendUint16(raw, uint16(len(message1))) // #nosec G115 -- the size is checked against KnockBytesMax above
 	raw = append(raw, message1...)
-	raw = append(raw, Mac1(hubPublic, raw)...)
-	raw = append(raw, Mac2(cookie, raw)...)
+	mac1, err := Mac1(hubPublic, raw)
+	if err != nil {
+		return nil, err
+	}
+	raw = append(raw, mac1...)
+	mac2, err := Mac2(cookie, raw)
+	if err != nil {
+		return nil, err
+	}
+	raw = append(raw, mac2...)
 	return raw, nil
 }
 
@@ -150,12 +174,14 @@ func Parse(raw []byte) (*Knock, error) {
 
 // VerifyMac1 reports whether the knock's mac1 is the one hubPublic gives.
 func (k *Knock) VerifyMac1(hubPublic []byte) bool {
-	return hmac.Equal(k.Mac1, Mac1(hubPublic, k.Raw[:len(k.Raw)-2*KnockMacBytes]))
+	mac1, err := Mac1(hubPublic, k.Raw[:len(k.Raw)-2*KnockMacBytes])
+	return err == nil && hmac.Equal(k.Mac1, mac1)
 }
 
 // VerifyMac2 reports whether the knock's mac2 is the one cookie gives.
 func (k *Knock) VerifyMac2(cookie []byte) bool {
-	return hmac.Equal(k.Mac2, Mac2(cookie, k.Raw[:len(k.Raw)-KnockMacBytes]))
+	mac2, err := Mac2(cookie, k.Raw[:len(k.Raw)-KnockMacBytes])
+	return err == nil && hmac.Equal(k.Mac2, mac2)
 }
 
 // Mac1Key is BLAKE2s-256 of KnockMac1Label followed by the hub's public key.
@@ -165,24 +191,28 @@ func Mac1Key(hubPublic []byte) []byte {
 }
 
 // Mac1 is BLAKE2s-128 keyed by Mac1Key over before, the bytes before mac1.
-func Mac1(hubPublic, before []byte) []byte {
+// It returns the MAC's error, which a key of Mac1Key's 32 bytes never meets.
+func Mac1(hubPublic, before []byte) ([]byte, error) {
 	return keyedMac(Mac1Key(hubPublic), before)
 }
 
 // Mac2 is BLAKE2s-128 keyed by cookie over before, the bytes before mac2, or
-// 16 zero bytes when cookie is nil.
-func Mac2(cookie, before []byte) []byte {
+// 16 zero bytes when cookie is nil. It returns the MAC's error for a cookie
+// past BLAKE2s's key size.
+func Mac2(cookie, before []byte) ([]byte, error) {
 	if cookie == nil {
-		return make([]byte, KnockMacBytes)
+		return make([]byte, KnockMacBytes), nil
 	}
 	return keyedMac(cookie, before)
 }
 
-func keyedMac(key, data []byte) []byte {
+// keyedMac is BLAKE2s-128 keyed by key over data. It returns the MAC's error
+// for a key past BLAKE2s's key size.
+func keyedMac(key, data []byte) ([]byte, error) {
 	mac, err := blake2s.New128(key)
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("blake2s mac: %w", err)
 	}
 	mac.Write(data)
-	return mac.Sum(nil)
+	return mac.Sum(nil), nil
 }

@@ -1,21 +1,25 @@
-"""ComfyUI on Windows: a scheduled task of LOCAL SERVICE's, the shared folders' access lists.
+"""ComfyUI on Windows: the local account ``neutrino_comfyui``, a scheduled task under its login, the shared folders' access lists.
 
-The module's directory grants the Users group read and execute, inherited,
-which LOCAL SERVICE's token holds. The data directory ``comfyui_data`` under
-the state root is LOCAL SERVICE's to change by inheritance, beside SYSTEM
-and the administrators. The task ``neutrino_comfyui``, registered as LOCAL
-SERVICE through the agent's PowerShell host, runs ``cmd.exe`` on a script in
-the module's ``run`` folder that sets the server's environment and appends
-its output to ``comfyui.log`` in the data directory; it starts at boot and
-again a minute after it stops, and its description carries a digest of the
-script. uv and every other command as LOCAL SERVICE run in a one-shot task
-of LOCAL SERVICE's on a script of the same folder, with
+The module makes the account (:class:`WindowsServiceAccount`). The module's
+directory grants the Users group read and execute, inherited, which the
+account's token holds. The data directory ``comfyui_data`` under the state
+root is the account's to change by inheritance, beside SYSTEM and the
+administrators; its access list is set on its handle. A data directory an
+earlier build gave LOCAL SERVICE is given to the account, and LOCAL
+SERVICE's own entries go from the shared folders. The task
+``neutrino_comfyui``, registered under the account's login through the
+agent's PowerShell host, runs ``cmd.exe`` on a script in the module's
+``run`` folder that sets the server's environment and appends its output to
+``comfyui.log`` in the data directory; it starts at boot and again a minute
+after it stops, and its description carries a digest of the script and the
+login. uv and every other command as the account run in a one-shot task
+under its login on a script of the same folder, with
 ``UV_STACK_SIZE=16777216`` and its output to a file in the data directory.
 The shared folders' access lists are set on each folder's and file's handle
 with no reparse point followed.
 
-Not pure: writes under ``%ProgramData%``, drives the Task Scheduler and
-ends processes.
+Not pure: writes under ``%ProgramData%``, drives the Task Scheduler, makes
+and removes the account and ends processes.
 """
 
 # PEP 604 unions below are annotations only; this keeps them lazy so the
@@ -43,12 +47,13 @@ from neutrino_agent.modules.comfyui.constants import (
     COMFYUI_UV_CACHE_DIR,
     COMFYUI_VENV_DIR,
     COMFYUI_WINDOWS_ACCOUNT,
+    COMFYUI_WINDOWS_ACCOUNT_FULL_NAME,
+    COMFYUI_WINDOWS_EARLIER_SID,
     COMFYUI_WINDOWS_KEPT_SIDS,
     COMFYUI_WINDOWS_LOG_NAME,
     COMFYUI_WINDOWS_REMOVE_RETRY_S,
     COMFYUI_WINDOWS_REMOVE_TRIES,
     COMFYUI_WINDOWS_SCRIPT_NAME,
-    COMFYUI_WINDOWS_SERVICE_SID,
     COMFYUI_WINDOWS_STEP_OUTPUT_NAME,
     COMFYUI_WINDOWS_STEP_POLL_S,
     COMFYUI_WINDOWS_STEP_SCRIPT_NAME,
@@ -57,6 +62,7 @@ from neutrino_agent.modules.comfyui.constants import (
     COMFYUI_WINDOWS_STOP_TRIES,
     COMFYUI_WINDOWS_TASK,
     COMFYUI_WINDOWS_TASK_MARKER,
+    COMFYUI_WINDOWS_TASK_PRIORITY,
     COMFYUI_WRITE_FOLDERS,
 )
 from neutrino_agent.modules.comfyui.server import (
@@ -67,10 +73,8 @@ from neutrino_agent.modules.comfyui.server import (
 from neutrino_agent.modules.shared.account_service import write_if_changed
 from neutrino_agent.modules.shared.subprocess_run import run
 from neutrino_agent.modules.shared.unpacked_tree import remove_tree
-from neutrino_agent.modules.shared.windows_acl import (
-    WINDOWS_ACL_PASS_THROUGH,
-    grant_account_alone,
-)
+from neutrino_agent.modules.shared.windows_acl import WINDOWS_ACL_PASS_THROUGH
+from neutrino_agent.platforms.windows_service_account import WindowsServiceAccount
 
 # The shell the tasks run their script with, a running task's state, the
 # states of a task that has not ended, and the last result of a task that
@@ -106,22 +110,23 @@ def render_script(lines: list, environment: dict) -> str:
     return "\r\n".join(held) + "\r\n"
 
 
-def task_description(script: str) -> str:
-    """The description the task carries: a digest of the script it runs. Pure."""
+def task_description(script: str, account: str, password: str) -> str:
+    """The description the task carries: a digest of the script it runs and its login. Pure."""
+    material = "\0".join((script, account, password))
     return (
         COMFYUI_WINDOWS_TASK_MARKER
-        + hashlib.sha256(script.encode("utf-8")).hexdigest()[:16]
+        + hashlib.sha256(material.encode("utf-8")).hexdigest()[:16]
     )
 
 
 class ComfyuiWindowsApplier:
-    """Runs ComfyUI as a scheduled task of LOCAL SERVICE's.
+    """Runs ComfyUI as a scheduled task under the login of its own local account.
 
     Attributes:
-        account: Empty: LOCAL SERVICE is the system's own.
+        account: The local account the server runs as.
     """
 
-    account = ""
+    account = COMFYUI_WINDOWS_ACCOUNT
 
     def __init__(
         self,
@@ -132,6 +137,7 @@ class ComfyuiWindowsApplier:
         processes=None,
         folder_access=None,
         account_sid=None,
+        service_account=None,
         join=ntpath.join,
         sleep=time.sleep,
         clock=time.monotonic,
@@ -148,6 +154,8 @@ class ComfyuiWindowsApplier:
                 :class:`WindowsFolderAccess`.
             account_sid: Called with an account; its SID as text. None
                 reads it from the system.
+            service_account: The account the server runs as, as
+                :class:`WindowsServiceAccount`; None is the real one.
             join: Joins path parts, Windows' way unless told otherwise.
             sleep: Waits a number of seconds.
             clock: The monotonic clock a step's wait is counted on.
@@ -175,32 +183,71 @@ class ComfyuiWindowsApplier:
         )
         self._folder_access = folder_access
         self._account_sid_of = account_sid
+        self._service_account = (
+            service_account
+            if service_account is not None
+            else WindowsServiceAccount(
+                name=COMFYUI_WINDOWS_ACCOUNT,
+                full_name=COMFYUI_WINDOWS_ACCOUNT_FULL_NAME,
+                state_dir=state_dir,
+                powershell=self._powershell,
+                run_command=run_command,
+                sleep=sleep,
+                join=join,
+            )
+        )
         self._sleep = sleep
         self._clock = clock
         self._run = run_command
 
     def ensure_account(self, *, log=None) -> bool:
-        """Make nothing: LOCAL SERVICE is the system's own.
+        """Make the account when it is missing and read it back, then give it the data directory where it is not its own.
+
+        The data directory's access list is set whole on its handle, and
+        LOCAL SERVICE's own entries go from the shared folders and every
+        file and folder under them, no reparse point followed.
 
         Args:
-            log: Unused: nothing is handed over.
+            log: Called with a line for each path left as it is; None for
+                nobody listening.
 
         Returns:
-            Always False.
-        """
-        return False
-
-    def prepare_data(self) -> None:
-        """Make the data directory LOCAL SERVICE's to change by inheritance when it is new, and its folders.
+            Whether the data directory changed hands.
 
         Raises:
-            OSError: When a folder cannot be made or icacls refuses.
+            ModuleApplyError: ``user_create_failed {user, detail}`` when the
+                account cannot be made or does not read back.
+            OSError: When a folder cannot be made or its access list set.
+        """
+        self._service_account.ensure()
+        is_given = False
+        if os.path.isdir(self.data_dir):
+            access = self._access()
+            held = access.allowed_sids(self.data_dir)
+            sid = self._account_sid(COMFYUI_WINDOWS_ACCOUNT)
+            if sid not in held or COMFYUI_WINDOWS_EARLIER_SID in held:
+                access.leave_to(self.data_dir, COMFYUI_WINDOWS_ACCOUNT, "M")
+                left: list = []
+                for name in COMFYUI_WRITE_FOLDERS + COMFYUI_READ_FOLDERS:
+                    folder = self._join(self.base_dir, name)
+                    if os.path.isdir(folder):
+                        self._revoke_earlier(access, folder, True, left)
+                for path in left[:5]:
+                    if log is not None:
+                        log(f"comfyui: left the entries of {path} as they are")
+                is_given = True
+        self.prepare_data()
+        return is_given
+
+    def prepare_data(self) -> None:
+        """Make the data directory the account's to change by inheritance when it is new, and its folders.
+
+        Raises:
+            OSError: When a folder cannot be made or its access list set.
         """
         if not os.path.isdir(self.data_dir):
             os.makedirs(self.data_dir)
-            grant_account_alone(
-                self._run, self.data_dir, COMFYUI_WINDOWS_SERVICE_SID, "M", is_tree=True
-            )
+            self._access().leave_to(self.data_dir, COMFYUI_WINDOWS_ACCOUNT, "M")
         for name in (COMFYUI_UV_CACHE_DIR, COMFYUI_TMP_DIR, COMFYUI_PYCACHE_DIR):
             os.makedirs(self._join(self.data_dir, name), exist_ok=True)
         for name in (
@@ -209,7 +256,7 @@ class ComfyuiWindowsApplier:
             os.makedirs(self._join(self.base_dir, name), exist_ok=True)
 
     def run_as_service(self, argv: list, environment: dict, timeout_s: int) -> tuple:
-        """Run one command as LOCAL SERVICE in a one-shot task, its output to a file in the data directory.
+        """Run one command as the account in a one-shot task under its login, its output to a file in the data directory.
 
         Args:
             argv: The argument vector.
@@ -233,10 +280,11 @@ class ComfyuiWindowsApplier:
             os.makedirs(self._run_dir, exist_ok=True)
             write_if_changed(self._step_script, script, 0o644)
             self._powershell.call(
-                "task_run_service",
+                "task_run_once",
                 {
                     "task": COMFYUI_WINDOWS_STEP_TASK,
                     "account": COMFYUI_WINDOWS_ACCOUNT,
+                    "password": self._service_account.password(),
                     "program": WINDOWS_SHELL,
                     "arguments": subprocess.list2cmdline(["/c", self._step_script]),
                     "timeout_s": int(timeout_s),
@@ -253,7 +301,7 @@ class ComfyuiWindowsApplier:
         return code, self._read_output(output)
 
     def remove_as_service(self, path: str) -> None:
-        """Delete one tree of the data directory as LOCAL SERVICE.
+        """Delete one tree of the data directory as the account.
 
         Raises:
             OSError: When the tree is still there afterwards.
@@ -276,7 +324,8 @@ class ComfyuiWindowsApplier:
         ``(S,X,RA)`` for the account, ``data\\`` read and execute, each
         inherited by nothing, the write folders ``(OI)(CI)M`` and the read
         folders ``(OI)(CI)RX``; every file and folder under them takes the
-        account's right and LOCAL SERVICE's modify, each on its own handle.
+        account's right and the service account's modify, each on its own
+        handle.
 
         Args:
             account: The default account; empty names none.
@@ -288,7 +337,8 @@ class ComfyuiWindowsApplier:
             OSError: When a top folder's access list cannot be set.
         """
         access = self._access()
-        kept = set(COMFYUI_WINDOWS_KEPT_SIDS)
+        service = self._account_sid(COMFYUI_WINDOWS_ACCOUNT)
+        kept = {*COMFYUI_WINDOWS_KEPT_SIDS, service}
         if account:
             kept.add(self._account_sid(account))
         folders = [self.data_dir, self.base_dir] + [
@@ -323,7 +373,7 @@ class ComfyuiWindowsApplier:
             except OSError:
                 left.append(folder)
                 continue
-            self._walk(access, folder, account, right, left)
+            self._walk(access, folder, [(account, right), ("*" + service, "M")], left)
         return left
 
     def service_text(self, server: ComfyuiServer) -> str:
@@ -350,10 +400,12 @@ class ComfyuiWindowsApplier:
             return ""
 
     def apply(self, server: ComfyuiServer, *, is_started: bool = True) -> str:
-        """Write the script and register the task; with ``is_started``, run it.
+        """Write the script and register the task under the account's login; with ``is_started``, run it.
 
-        A task whose description names another script is registered again,
-        and a running one is stopped first.
+        A task whose description names another script or login is
+        registered again, a running one stopped first. A task to be started
+        that does not run is registered again with the login before its
+        start.
 
         Args:
             server: What the start takes.
@@ -369,23 +421,26 @@ class ComfyuiWindowsApplier:
         os.makedirs(self._run_dir, exist_ok=True)
         script = self.service_text(server)
         write_if_changed(self.script_path, script, 0o644)
-        description = task_description(script)
+        password = self._service_account.password()
+        description = task_description(script, COMFYUI_WINDOWS_ACCOUNT, password)
         held = self._powershell.call("task_read", {"task": COMFYUI_WINDOWS_TASK})
         is_running = held.get("state") == TASK_RUNNING
         is_changed = (
             not held.get("is_present") or held.get("description") != description
         )
-        if is_changed:
+        if is_changed or (is_started and not is_running):
             if is_running:
                 self._end()
             self._powershell.call(
-                "task_write_service",
+                "task_write",
                 {
                     "task": COMFYUI_WINDOWS_TASK,
                     "account": COMFYUI_WINDOWS_ACCOUNT,
+                    "password": password,
                     "description": description,
                     "program": WINDOWS_SHELL,
                     "arguments": subprocess.list2cmdline(["/c", self.script_path]),
+                    "priority": COMFYUI_WINDOWS_TASK_PRIORITY,
                 },
             )
         if not is_started:
@@ -409,8 +464,31 @@ class ComfyuiWindowsApplier:
             return False
         return held.get("state") == TASK_RUNNING
 
+    def has_account(self) -> bool:
+        """Whether the account the server runs as stands.
+
+        Returns:
+            True while Windows lists it; False when the read fails.
+        """
+        try:
+            return bool(self._service_account.read()["is_present"])
+        except OSError:
+            return False
+
+    def remove_account(self) -> None:
+        """Remove the account the server ran as.
+
+        Raises:
+            OSError: When the host or the policy fails.
+        """
+        self._service_account.remove()
+
     def uninstall(self) -> None:
-        """Unregister the task and delete the module's directory and the steps' output file; the data directory stays."""
+        """Unregister the task and delete the module's directory and the steps' output file; the data directory and the account stay.
+
+        Raises:
+            OSError: When the host fails.
+        """
         self._end()
         self._powershell.call("task_remove", {"task": COMFYUI_WINDOWS_TASK})
         for _turn in range(COMFYUI_WINDOWS_REMOVE_TRIES):
@@ -445,9 +523,8 @@ class ComfyuiWindowsApplier:
             self._folder_access = WindowsFolderAccess()
         return self._folder_access
 
-    def _walk(self, access, folder: str, account: str, right: str, left: list) -> None:
+    def _walk(self, access, folder: str, rights: list, left: list) -> None:
         """Give every file and folder under one shared folder its entries, no reparse point followed."""
-        rights = [(account, right), (COMFYUI_WINDOWS_SERVICE_SID, "M")]
         try:
             entries = list(os.scandir(folder))
         except OSError:
@@ -470,7 +547,31 @@ class ComfyuiWindowsApplier:
                 left.append(entry.path)
                 continue
             if is_folder:
-                self._walk(access, entry.path, account, right, left)
+                self._walk(access, entry.path, rights, left)
+
+    def _revoke_earlier(self, access, path: str, is_folder: bool, left: list) -> None:
+        """Take LOCAL SERVICE's own entries off a folder or a file and everything under a folder, no reparse point followed."""
+        try:
+            access.revoke_sids(path, [COMFYUI_WINDOWS_EARLIER_SID], is_folder=is_folder)
+        except OSError:
+            left.append(path)
+            return
+        if not is_folder:
+            return
+        try:
+            entries = list(os.scandir(path))
+        except OSError:
+            left.append(path)
+            return
+        for entry in entries:
+            try:
+                facts = entry.stat(follow_symlinks=False)
+            except OSError:
+                left.append(entry.path)
+                continue
+            if getattr(facts, "st_file_attributes", 0) & REPARSE_POINT:
+                continue
+            self._revoke_earlier(access, entry.path, stat.S_ISDIR(facts.st_mode), left)
 
     def _wait_step(self, timeout_s: int) -> int:
         """Wait for the one-shot task to end, and give its last result.

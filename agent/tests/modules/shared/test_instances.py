@@ -1763,7 +1763,8 @@ def test_a_person_s_own_msi_program_gets_no_msi_and_reads_unmarked(
 
     runner.install_artifact(MSI_RECIPE, dict(artifact), received_msi(tmp_path))
 
-    assert runner.details(MSI_RECIPE)["has_package_mark"] is False
+    assert runner.conflict() == {"name": "Demo", "version": "", "source": "app"}
+    assert "has_package_mark" not in runner.details(MSI_RECIPE)
     assert runner.is_software_kept()
     runner.uninstall_package(MSI_RECIPE, dict(artifact))
     runner.uninstall(MSI_RECIPE)
@@ -1787,7 +1788,7 @@ def test_the_module_s_own_msi_program_carries_the_mark_and_is_uninstalled(
 
     runner.install_artifact(MSI_RECIPE, dict(artifact), received_msi(tmp_path))
 
-    assert runner.details(MSI_RECIPE)["has_package_mark"] is True
+    assert runner.conflict() == {}
     assert not runner.is_software_kept()
     runner.uninstall(MSI_RECIPE)
     assert len(removed) == 1
@@ -1801,9 +1802,9 @@ def test_an_msi_that_leaves_no_program_drops_the_mark(machine, tmp_path, monkeyp
 
     runner.install_artifact(MSI_RECIPE, dict(artifact), received_msi(tmp_path))
 
-    assert "has_package_mark" not in runner.details(MSI_RECIPE)
+    assert runner.conflict() == {}
     open(msi_program(tmp_path), "w").close()
-    assert runner.details(MSI_RECIPE)["has_package_mark"] is False
+    assert runner.conflict()["source"] == "app"
 
 
 def test_a_desktop_component_not_chosen_reports_no_package_mark(
@@ -2421,3 +2422,51 @@ def test_a_program_is_kept_where_the_hooks_say_and_none_without_a_place(
     with pytest.raises(ModuleApplyError) as caught:
         runner.binary_path({}, artifact)
     assert caught.value.code == "install_failed"
+
+
+def test_a_person_s_copy_goes_by_its_own_uninstaller_and_its_folder(
+    machine, tmp_path, monkeypatch
+):
+    open(msi_program(tmp_path), "w").close()
+    runner = windows_msi_runner(
+        machine, tmp_path, monkeypatch, lambda path, *, log_path: None
+    )
+    ran: list = []
+
+    def uninstall(entry, *, log_path, arguments=()):
+        ran.append(entry["key"])
+        os.unlink(msi_program(tmp_path))
+
+    monkeypatch.setattr(
+        instances_module,
+        "uninstall_entry",
+        lambda folder: {
+            "key": "{AAAA}",
+            "WindowsInstaller": 1,
+            "DisplayVersion": "1.9",
+        },
+    )
+    monkeypatch.setattr(instances_module, "run_uninstall", uninstall)
+    monkeypatch.setattr(instances_module, "is_plain_path", lambda path: False)
+    assert runner.conflict()["version"] == "1.9"
+
+    runner.remove_conflict()
+
+    assert ran == ["{AAAA}"]
+    assert runner.conflict() == {}
+
+
+def test_a_person_s_copy_that_stands_after_its_uninstaller_fails_the_step(
+    machine, tmp_path, monkeypatch
+):
+    open(msi_program(tmp_path), "w").close()
+    runner = windows_msi_runner(
+        machine, tmp_path, monkeypatch, lambda path, *, log_path: None
+    )
+    monkeypatch.setattr(instances_module, "uninstall_entry", lambda folder: {})
+    monkeypatch.setattr(instances_module, "is_plain_path", lambda path: False)
+
+    with pytest.raises(ModuleApplyError) as failed:
+        runner.remove_conflict()
+
+    assert failed.value.code == "conflict_remove_failed"

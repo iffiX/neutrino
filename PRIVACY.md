@@ -63,6 +63,13 @@ you give it. Neutrino keeps these and sends them nowhere else.
   browser to your hub. / 访客的浏览器从 `share.neutrinohub.net` 加载分享页的文件。
   链接里的地址和密钥写在 `#` 后面，浏览器不会把这部分发出去；应用的流量从访客的
   浏览器直接到你的中枢。
+- **Install script / 安装脚本**：`install.sh` and `install.ps1` download the
+  package from GitHub or CNB. Before a download from GitHub they read the
+  public hosts file at `raw.hellogithub.com` for GitHub's addresses, and they
+  ask `api.github.com` for the release's file list and each file's download
+  address. / `install.sh` 和 `install.ps1` 从 GitHub 或 CNB 下载安装包。从 GitHub
+  下载前，它们从 `raw.hellogithub.com` 读取公开的 hosts 文件，得到 GitHub 的地址，
+  并向 `api.github.com` 读取版本的文件列表和每个文件的下载地址。
 
 ## Limitations / 已知限制
 
@@ -77,9 +84,6 @@ servers.
   no RustDesk ID. / 远程桌面使用的 RustDesk 启动时会解析 4 个公网 STUN 服务器的
   域名（Cloudflare、Google、antisip、Nextcloud）；在有公网 IPv6 地址的机器上，还会
   向它们询问这个地址。请求里不带 RustDesk ID。
-- Tailscale on the hub runs with Tailscale's default settings, which upload
-  its logs to Tailscale. / 中枢上的 Tailscale 使用 Tailscale 的默认设置，会把日志
-  上传给 Tailscale。
 - NetBird, EasyTier and cloudflared exchange their own signalling with their
   projects' servers once you use them. / 你使用 NetBird、EasyTier 或 cloudflared
   后，它们会和各自项目的服务器交换自己的连接信令。
@@ -89,9 +93,6 @@ servers.
   their own defaults. / 模块就是上游程序本身。微子关掉了能关的部分：code-server 的
   更新检查和使用统计、ComfyUI 的 MCP 服务的跟踪、Hermes WebUI 的更新检查、RustDesk
   的自动更新。其他模块保持各自的默认设置。
-- The Android app's release check sends the system's default User-Agent,
-  which names the Android version and the phone model. / 安卓应用检查新版本时，
-  使用系统默认的 User-Agent，里面包含安卓版本和手机型号。
 
 ## Questions / 问题
 

@@ -200,9 +200,17 @@ CLIENT_ORIGINAL_DIR_NAME = "original"
 # The local control channel: a per-person socket the CLI and the window
 # reach the resident over.
 CLIENT_CONTROL_SOCKET_NAME = "client.sock"
+# The lock file beside the control socket, which the resident holds for its
+# whole life: the one owner of the socket's path.
+CLIENT_CONTROL_LOCK_NAME = "client.lock"
 CLIENT_CONTROL_PIPE_PREFIX = "\\\\.\\pipe\\"
 CLIENT_CONTROL_PIPE_NAME_PREFIX = "neutrino_client_"
 CLIENT_CONTROL_REQUEST_TIMEOUT_S = 5
+# How many times a socket path that refuses a connection is tried before it
+# is judged dead, the wait between two tries, and how long one try waits.
+CLIENT_SOCKET_LIVENESS_TRIES = 3
+CLIENT_SOCKET_LIVENESS_RETRY_S = 0.5
+CLIENT_SOCKET_LIVENESS_TIMEOUT_S = 1
 # The one route an elevated caller of any account may take: an installer
 # asking the client to quit.
 CLIENT_CONTROL_ELEVATED_ROUTE = "/api/quit"

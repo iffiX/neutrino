@@ -250,7 +250,7 @@ at most `ConnectStreamsMax`, 256, `connect` streams.
 | The hub's DTLS certificate is self-signed and long-lived. | The browser trusts it by the link's fingerprint, so no certificate authority or domain takes part, and a link holds for as long as its share. |
 | The first message is one record in the layout every stream uses, and its `protocol` is the member header's number. Its `accept` carries the share's id, the one `accept` with a payload. | One record layout and one version number serve both paths, and the page's `hello` names the share it was admitted to. |
 | A yamux session runs inside the data channel. | An app makes many requests at once, and each is a stream of its own. |
-| The hub keeps the yamux frames it sends a guest in one queue for each stream, and one writer sends a frame of each stream in turn. A window update, a ping and every other frame with no data and no FIN go before the queued frames, and a stream's reset drops that stream's queued frames. The writer sends only while the channel holds less than `GateBufferedBytesMax`, 256 KiB, not yet acknowledged. | pion's SCTP queues every byte written to it, so each stream's whole window, 4 MiB on the page, waited ahead of every later frame. At 128 KB/s with four downloads running, a page read the close of a new stream to a stopped app 116.6 seconds after the app stopped, and 9.4 seconds with the queues. On a fast line both took 0.1 seconds, and a download moved 44 MB/s both ways. |
+| The hub keeps the yamux frames it sends a guest in one queue for each stream, and one writer sends a frame of each stream in turn. A window update, a ping and every other frame with no data and no FIN go before the queued frames, and a stream's reset drops that stream's queued frames. The writer sends only while the channel holds less than `GateBufferedBytesMax`, 256 KiB, not yet acknowledged. A write of the hub's yamux waits while the queues hold `GateQueuedBytesMax`, 4 MiB, the window of one stream on the page, and a session whose writes wait past `KeepAliveTimeout` ends with its keepalive. | A guest that stops acknowledging leaves the bytes the app sends it on the hub, and yamux takes whatever window a guest names. pion's SCTP queues every byte written to it, so each stream's whole window, 4 MiB on the page, waited ahead of every later frame. At 128 KB/s with four downloads running, a page read the close of a new stream to a stopped app 116.6 seconds after the app stopped, and 9.4 seconds with the queues. On a fast line both took 0.1 seconds, and a download moved 44 MB/s both ways. |
 | A guest opens streams to the shared entry alone. | A share link reaches one app and nothing else behind the hub. |
 | A guest's handshake, from its first check through its open record, has `GateHandshakeTimeout`, 20 seconds, where a member's knock and answer have `HandshakeTimeout`, 10. | On congested lines a browser's DTLS handshake often missed 10 seconds. `AdmissionTimeout` still bounds the whole admission at 30 seconds. |
 | A refused guest counts as no failed admission, and the guest path has no cookie reply. | A guest's first check costs a lookup and one HMAC before any answer, and only the holder of a live link passes it; a pause of joins for a share's visitors stops a member's enrolment too. |
@@ -489,7 +489,7 @@ Android's `ChannelCandidate.isDialable`, iOS's `ChannelAddress.isDialable`.
 | --- | --- |
 | `urls` holds every `tcp://` address first and `cf://` last, and never a `cf://` address alone. | A 0.6 to 0.7.4 client takes the first member as the hub's shown address and its virtual-network port; a list it can read a `tcp://` address from works for it unchanged. |
 | A `cf://` address names a host and nothing else: no port, path, query or account. A client takes no port from it. | Cloudflare's edge answers WebSockets on 443, and the hub's port is a fact of `tcp://` addresses. |
-| The WebSocket is gorilla/websocket inside the transport, with the system's trusted roots. No cloudflared code runs on a peer. | One dialer of about sixty lines adds 1.3 MB to the desktop transport and 1.7 MB to the Android library and needs no newer Go; cloudflared's own package needs Go 1.27.5 and adds 3.5 MB. |
+| The WebSocket is gorilla/websocket inside the transport, with the system's trusted roots. No cloudflared code runs on a peer. | One dialer of about sixty lines adds 1.3 MB to the desktop transport and 1.7 MB to the Android library; cloudflared's own package adds 3.5 MB. |
 | The handshake runs end to end through the WebSocket. Cloudflare's edge and cloudflared carry ciphertext and nothing else. | The hub admits a peer by its static key wherever the bytes came through, so the edge needs no Access policy and learns nothing a frp node would not. |
 | An unknown scheme is skipped by every peer, and the hub never sends one a peer of its version cannot read without a `tcp://` member before it. | A new way in reaches new peers and leaves an old peer's list as it was. |
 
@@ -559,6 +559,8 @@ the hub's Python counts in `modules/channel/constants.py`.
 | admitted sessions | `SessionsMax` 512 | the next `hello` is refused `channel_full {limit}` | One binding holds one session, and a home has far fewer than 512 bindings. |
 | the bytes the hub's transport holds for one stream | `StreamWindowMaxBytes` 16 MiB, the stream's largest window | the window grows no further, and the sender waits | A stream whose reader is slow holds at most one window on the hub. |
 | the bytes the hub's transport holds for every stream together | `TransportMemoryMaxBytes`, through go-yamux's memory manager | a window grows only while the total has room, and a stream the manager refuses at its open is reset; the transport writes one line for it, at most once a minute, with the count of streams reset since the line before | 512 sessions of 256 streams at a full window each is more memory than any hub box has. |
+| streams a session opens before the hub has admitted it, beside its control stream | `SessionStreamsHeldMax` 64, across the hub | a further stream is reset at once; a held stream is served once its session is admitted, and reset when the session ends first | A peer may open a stream right after its `hello`, before the hub reads the `hello`. Each stream holds its first window, 256 KiB, and a session not yet admitted has shown only the hub's public key, which every link carries. |
+| streams of one session the hub has accepted and not yet read the open record of, the held ones among them | `SessionStreamsUnopenedMax` 64 | a further stream is reset at once | The hub takes every stream as it arrives, so each first window meets the memory cap at once. A stream that never sends its open record holds its window until `RelayOpenRecordTimeout`, 10 seconds. |
 | failed admissions across the hub | `CHANNEL_ADMISSION_FAILURES_MAX` 30 within `CHANNEL_ADMISSION_WINDOW_S` 60 | every `join` is refused `admission_paused {retry_after_s}` until the oldest failure leaves the window | It ends a search for a ticket long before the search can succeed. |
 
 ### Under load
@@ -608,6 +610,8 @@ are in [protocol.md](protocol.md), "The timings".
 | one control frame | `ControlFrameBytesMax` 2 MiB |
 | dialling the far end of a `connect` stream | `ConnectDialTimeout` 10 s |
 | open `connect` streams on one client session | `ConnectStreamsMax` 256 |
+| streams of one session with no open record read yet | `SessionStreamsUnopenedMax` 64 |
+| streams held across the hub for their sessions' admission | `SessionStreamsHeldMax` 64 |
 | a UDP stream's source with no datagram either way, before its far-end socket closes | `UdpIdleTimeout` 60 s |
 | sources one UDP stream's far end keeps a socket for | `UdpSourcesMax` 64 |
 | datagrams held while a UDP stream waits for its `accept`: the client's before the hub's, the hub's before the agent's | `UdpHeldDatagramsMax` 16 |
@@ -674,7 +678,7 @@ certificate is kept beside them ("The DTLS certificate").
 | The public half reaches a peer only inside a link a signed-in person generated, as the link's `key`, and every binding keeps it as `hub_key`. | The key has no other channel, so an address that answers without the private half is an impersonation. |
 | A peer's handshake proves the hub holds the private half before any frame of the peer's is sent ("The handshake"). A handshake that fails on a link's address ends the whole enrolment; on a bound peer's address the round goes on with the other addresses. | A wrong key on a link's own address is an attack, and another network's hub on a stored address is only the wrong hub. |
 | The transport keeps an existing pair. `nhub reset all` deletes it and sends `keys_reload` ("The local channel"), which makes a new pair. | Every binding pins the public half. |
-| The pair is part of `config/`, so a backup of `config/` restored on another box keeps the hub's identity, and every agent and client goes on with its binding there. The Settings tab's backup carries the private half sealed under the vault's data key, as `config/transport/static_key.sealed` in the archive, and is refused `vault_locked` while the vault is locked; a restore unseals it into `config/transport/static_key`, owned by the transport's account, and sends `keys_reload`. | A hub moved to new hardware keeps every agent and client, and the archive still holds no secret in the clear ([../misc/config.md](../misc/config.md), "Backup and migrate"). |
+| The pair is part of `config/`, so a backup of `config/` restored on another box keeps the hub's identity, and every agent and client goes on with its binding there. The Settings tab's backup carries the private half sealed under the vault's data key, as `config/transport/static_key.sealed` in the archive, and is refused `vault_locked` while the vault is locked; a restore unseals it into `config/transport/static_key`, owned by the transport's account, and sends `keys_reload`. Root writes each file of `config/transport/` as a new file after unlinking the old name, and opens none through a link. | A hub moved to new hardware keeps every agent and client, and the archive still holds no secret in the clear ([../misc/config.md](../misc/config.md), "Backup and migrate"). The transport's account owns `config/transport/`, and a link it left there would hand root's write to another file. |
 
 ### The DTLS certificate
 
@@ -874,6 +878,13 @@ Every connection to the listener opens with one JSON line that holds
 `secret`, 64 hex characters the transport received at its start; a
 connection whose first line holds another secret, or none within one
 second, is closed with nothing written.
+
+On Windows the hub's Python and the agent send that line only after
+`GetNamedPipeServerProcessId` on the open pipe names the transport they
+started as their child, and close the pipe unused otherwise. Any account can
+make a pipe of a name no process holds, for example while the transport
+starts again, and the first line on every connection is the secret; the
+agent's connections also carry its private key in `dial`.
 
 | Role | How the transport receives the secret |
 | --- | --- |

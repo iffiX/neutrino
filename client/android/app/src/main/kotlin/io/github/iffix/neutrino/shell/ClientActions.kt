@@ -4,7 +4,7 @@ import android.content.Intent
 import io.github.iffix.neutrino.channel.ChannelResult
 import io.github.iffix.neutrino.files.ShareLogin
 import io.github.iffix.neutrino.files.ShareRoot
-import io.github.iffix.neutrino.remotedesktop.RemoteDesktopChoice
+import io.github.iffix.neutrino.remote_desktop.RemoteDesktopChoice
 import io.github.iffix.neutrino.words.WordCatalog
 
 /**

@@ -7,6 +7,13 @@ that as it is. A Windows named pipe opened for synchronous use lets one
 call wait on the other, so the pipe is opened overlapped through
 ``_winapi``, as :mod:`multiprocessing.connection` opens its own.
 
+**A pipe is used only while the agent's own child serves it.** Any account
+can make a pipe of a free name, and the first line on every connection is
+the secret. So a pipe is closed unused unless the process serving it, read
+with ``GetNamedPipeServerProcessId``, is the transport the agent started,
+and it is opened at identification level, so a server that is not cannot act
+as the agent either.
+
 Not pure: opens sockets and pipes.
 """
 
@@ -15,6 +22,7 @@ Not pure: opens sockets and pipes.
 from __future__ import annotations
 
 import contextlib
+import ctypes
 import socket
 import threading
 import time
@@ -33,6 +41,10 @@ except ImportError:  # Only Windows has it.
 # looks whether its connection was closed.
 PIPE_BUSY_WAIT_MS = 1000
 PIPE_WAIT_SLICE_MS = 500
+# A pipe opened at identification level: its server may read who the caller
+# is and never act as it.
+SECURITY_SQOS_PRESENT = 0x00100000
+SECURITY_IDENTIFICATION = 0x00010000
 # Win32 codes a pipe answers with, beside the ones ``_winapi`` names.
 ERROR_PIPE_BUSY = 231
 ERROR_SEM_TIMEOUT = 121
@@ -48,12 +60,14 @@ PIPE_ENDED_CODES = (
 )
 
 
-def open_local(listen: str, *, timeout_s: float = 5.0):
+def open_local(listen: str, *, server_pid: int = 0, timeout_s: float = 5.0):
     """A new connection to the transport's listener.
 
     Args:
         listen: The socket's path, or the pipe's name starting
             ``\\\\.\\pipe\\``.
+        server_pid: The process a pipe must be served by, the transport the
+            agent started; a socket's root-only folder does that work.
         timeout_s: How long a busy pipe is waited for.
 
     Returns:
@@ -61,10 +75,36 @@ def open_local(listen: str, *, timeout_s: float = 5.0):
 
     Raises:
         OSError: When nothing listens there, or the caller is refused.
+        PermissionError: When another process serves the pipe.
     """
     if listen.startswith(TRANSPORT_PIPE_PREFIX):
-        return WindowsPipeConnection(listen, timeout_s=timeout_s)
+        return WindowsPipeConnection(listen, server_pid=server_pid, timeout_s=timeout_s)
     return LocalSocketConnection(listen)
+
+
+def pipe_server_pid(handle) -> int:
+    """The process serving a pipe, by the client's handle.
+
+    Args:
+        handle: The client's open handle.
+
+    Returns:
+        The process id.
+
+    Raises:
+        OSError: When Windows does not say.
+    """
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetNamedPipeServerProcessId.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_ulong),
+    ]
+    pid = ctypes.c_ulong(0)
+    if not kernel32.GetNamedPipeServerProcessId(
+        ctypes.c_void_p(int(handle)), ctypes.byref(pid)
+    ):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return int(pid.value)
 
 
 class LocalSocketConnection:
@@ -116,15 +156,27 @@ class LocalSocketConnection:
 class WindowsPipeConnection:
     """A connection to a named pipe, read and written overlapped."""
 
-    def __init__(self, name: str, *, timeout_s: float = 5.0, api=None):
+    def __init__(
+        self,
+        name: str,
+        *,
+        server_pid: int,
+        timeout_s: float = 5.0,
+        api=None,
+        server_pid_of=pipe_server_pid,
+    ):
         """
         Args:
             name: The pipe's name.
+            server_pid: The process the pipe must be served by.
             timeout_s: How long a busy pipe is waited for.
             api: The ``_winapi`` module; None takes the real one.
+            server_pid_of: Reads the serving process from the handle.
 
         Raises:
             OSError: When the pipe cannot be opened.
+            PermissionError: When another process serves it; the handle is
+                closed with nothing written.
         """
         self._api = api if api is not None else _winapi
         if self._api is None:
@@ -140,10 +192,12 @@ class WindowsPipeConnection:
                     0,
                     self._api.NULL,
                     self._api.OPEN_EXISTING,
-                    self._api.FILE_FLAG_OVERLAPPED,
+                    self._api.FILE_FLAG_OVERLAPPED
+                    | SECURITY_SQOS_PRESENT
+                    | SECURITY_IDENTIFICATION,
                     self._api.NULL,
                 )
-                return
+                break
             except OSError as error:
                 code = getattr(error, "winerror", 0)
                 if code not in (ERROR_PIPE_BUSY, ERROR_SEM_TIMEOUT):
@@ -152,6 +206,17 @@ class WindowsPipeConnection:
                     raise
                 with contextlib.suppress(OSError):
                     self._api.WaitNamedPipe(name, PIPE_BUSY_WAIT_MS)
+        try:
+            served_by = server_pid_of(self._handle)
+        except OSError:
+            self.close()
+            raise
+        if not server_pid or served_by != server_pid:
+            self.close()
+            raise PermissionError(
+                f"{name} is served by process {served_by}, not the transport"
+                f" {server_pid}"
+            )
 
     def sendall(self, data: bytes) -> None:
         """Write every byte.

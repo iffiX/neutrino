@@ -117,7 +117,6 @@
   "code.share_session_conflict": "Windowsはすでに別のアカウントでこのサーバーに接続しています。先にその接続を切断してください。",
   "code.share_unreachable": "ホストに接続できません。",
   "code.shell_program_unusable": "そのマシンでは{path}を実行できません",
-  "code.shell_unknown": "ハブにそのターミナルはもうありません",
   "code.ssh_entry_unknown": "{machine}は{account}にSSHを開放していません。",
   "code.ssh_jump_invalid": "無効な踏み台ホスト：{field}が正しくありません。",
   "code.ssh_jump_name_taken": "{name}という名前の踏み台ホストがすでにあります。",

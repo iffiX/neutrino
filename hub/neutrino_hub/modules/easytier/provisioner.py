@@ -126,7 +126,7 @@ class EasyTierProvisioner:
             self._download_binaries(architecture)
             is_changed = True
         # A development root runs the panel in the foreground instead of
-        # installing the hub as a service; design/install_and_dev.md.
+        # installing the hub as a service; design/general/development.md.
         if not is_dev_root_set():
             if refresh_unit():
                 say(report, "installed the systemd unit")

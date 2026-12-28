@@ -76,7 +76,7 @@ directory of each account holds the npm install alone.
 | Rule | Reason |
 | --- | --- |
 | The manifest names `is_data_forward_only`. | DSH's session store keeps each format generation of a session as its own file, from `session.jsonl` up to `session.v4.jsonl.zstd`, and a write opens the newest generation it knows and publishes a newer one beside it. Every build opens the highest generation present, and one that does not know it refuses it; the store states no downgrade (`dsh-session-persistence-jsonl` of 0.3.0-rc.4). A machine that has run 0.3.0-rc.4 therefore never installs 0.2.2-rc.5 again ([../module_install.md](../module_install.md), "Module versions"). |
-| An uninstall keeps `~/.dsh` and the account's DSH directory, as `is_data_kept` says, after it takes the gateway out of the account's files ("The gateway"). Its line in the uninstall dialog names both. | The sessions and the settings are the person's, and the person's own `dsh` keeps using them; the next install's first attempt cleans `npm/`, as CloudCLI's does. |
+| An uninstall keeps `~/.dsh`, after it takes the gateway out of the account's files ("The gateway"), and deletes the account's DSH directory only where the Uninstall dialog checks it ([../module_install.md](../module_install.md), "What an uninstall removes"). Its line in a first install's Cancel dialog names both. | The sessions and the settings are the person's, and the person's own `dsh` keeps using them; the next install's first attempt cleans `npm/`, as CloudCLI's does. |
 
 ## The service
 

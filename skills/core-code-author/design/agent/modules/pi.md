@@ -64,7 +64,7 @@ itself. pi keeps its settings in the account's `~/.pi/agent`.
 **An uninstall keeps every account's own files.** It removes `pi/` under
 the state root, the record, and each enabled account's line, `env.sh` and
 Windows entry as [../module_install.md](../module_install.md), "What an
-uninstall removes", says. Its line in the uninstall dialog is "Each
+uninstall removes", says. Its line in a first install's Cancel dialog is "Each
 account's settings in ~/.pi stay, and so does a copy of pi installed
 outside this module."
 

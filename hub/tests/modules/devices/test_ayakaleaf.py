@@ -289,7 +289,7 @@ def test_every_entry_names_the_three_images_the_oci_feed_and_the_ctan_set():
     manifest = load_module_manifests()["ayakaleaf"]
 
     assert manifest["is_data_forward_only"] is True
-    assert manifest["uninstall_data"]["is_deleted"] is True
+    assert manifest["uninstall_data"]["is_deleted"] is False
     assert manifest["memory_mib"] == 2600
     assert set(manifest["platforms"]) == {
         "linux",

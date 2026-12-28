@@ -24,8 +24,8 @@ Spending the glow on every accent-coloured control leaves nothing for the
 committing action, and the page stops having an obvious next step.
 
 In practice: `.button--primary` carries the accent; the glow comes from
-sitting in `.page_actions`, `.apply_bar` or `.settings_group_actions`, or
-from `.button--commit` where a footer's save button needs it by name.
+sitting in `.page_actions` or `.apply_bar`, or from `.button--commit` where a
+footer's save button needs it by name.
 
 ## A face is its own frame
 
@@ -42,7 +42,8 @@ colours in both themes.
 - **warn (amber)** — a step in flight, unsaved changes, a refusal that can be
   overridden, a machine whose setup is incomplete, a module no longer
   supported
-- **error (red)** — failed, stopped, and the destructive action itself
+- **error (red)** — failed, stopped, a module blocked by a person's conflicting
+  copy, and the destructive action itself
 
 A button that removes something is red-outlined whether it says Uninstall,
 Deactivate or Delete. A button with no outline reads as one that cannot be
@@ -112,6 +113,10 @@ lockout counting down. Nothing decorative moves.
 Never a borderless button for a standalone action: it reads as text until
 hovered. A borderless control reads as one that cannot be pressed, so a
 disabled button is the other thing allowed to lose its border.
+
+A disabled button of every tier carries no glow, the committing one among
+them: a glow on a button that cannot be pressed points at a next step there
+is not.
 
 ## One picker for every choice
 

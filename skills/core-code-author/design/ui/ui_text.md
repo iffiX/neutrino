@@ -209,19 +209,21 @@ Chinese: SiYuan is 思源笔记.
 | `ayakaleaf` | Ayakaleaf | Ayakaleaf |
 | `astrbot` | AstrBot | AstrBot |
 | `siyuan` | SiYuan | 思源笔记 |
-| `cc_switch` | cc-switch | cc-switch |
+| `ssh_server` | SSH server | SSH 服务器 |
+| `grok_build_desktop` | Grok Build Desktop | Grok Build 桌面端 |
+| `zcode` | ZCode | ZCode |
 
 ## Software the owner installs
 
 Gitea, Ollama, ComfyUI, VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, OpenIDEA, SiYuan, Hermes WebUI,
-Ayakaleaf, AstrBot, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Grok Build Desktop and ZCode are programs the machine's owner installs on their own machine through a module. The text
+Ayakaleaf, AstrBot, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Kimi Code, Copilot CLI, Gemini CLI, pi, Antigravity CLI, Grok Build Desktop and ZCode are programs the machine's owner installs on their own machine through a module. The text
 rules follow from that:
 
 | Rule | Example |
 | --- | --- |
 | A module page names the publisher's terms only where the publisher asks for acceptance; VS Code is the one such module ([ui_behavior.md](ui_behavior.md), "Terms before a module opens"). No other module page carries a licence line or a line saying that the owner installs the software. | |
 | No surface says the hub downloads, provides, bundles or distributes third-party software, in either language (代为下载, 提供, 自带). A sentence about the mechanism, in a standard page or a code comment, makes the module's installer its subject. The source chip's 自带 marks the modules the agent carries alone, and never one of these programs ("The machine page's words"). | `The module's installer fetches the archive.`, never `The hub downloads VS Code.` |
-| The **About** card on the Settings page credits only the components the hub's own package carries on that system and in that edition, such as xray, CLIProxyAPI, NetBird, EasyTier, frp and tun2socks, and Brotli, whose dictionary the hub's Brotli decoder carries. Gitea, Ollama, ComfyUI, VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, OpenIDEA, SiYuan, Hermes WebUI, Ayakaleaf, AstrBot, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Grok Build Desktop and ZCode are never on it. | |
+| The **About** card on the Settings page credits only the components the hub's own package carries on that system and in that edition, such as xray, CLIProxyAPI, NetBird, EasyTier, frp and tun2socks, and Brotli, whose dictionary the hub's Brotli decoder carries. Gitea, Ollama, ComfyUI, VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, OpenIDEA, SiYuan, Hermes WebUI, Ayakaleaf, AstrBot, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Kimi Code, Copilot CLI, Gemini CLI, pi, Antigravity CLI, Grok Build Desktop and ZCode are never on it. | |
 
 The VS Code notice and its button:
 
@@ -256,15 +258,9 @@ that page, its count or its sidebar entry as a device changes with it:
 | `state.incomplete`, a machine with no default account in the sidebar's machine group, the Agents table and the machine page's header | incomplete | 未完成 |
 | `code.key_passphrase_not_stored`, the install dialog's refusal of an encrypted key stored with no passphrase | This key is passphrase-protected and the hub cannot open it. Add it on the Credentials page with its passphrase. | 这个密钥有口令保护，中枢打不开它。请在凭据页带上口令添加这个密钥。 |
 
-The keys of the LAN scan and of unmanaged devices, `ui.devices.scan`,
-`ui.devices.scanning`, `ui.devices.add_by_address`, `ui.devices.search_placeholder`,
-`ui.devices.none_title`, `ui.devices.none_hint`, `ui.devices.managed_*`,
-`ui.devices.unmanaged_*` and `ui.devices.filtered_*`, go with the scan; the
-**Add over SSH** button is `ui.devices.add_by_ssh`, **Add over SSH** / **用
-SSH 添加**. `ui.services.source_device` goes with the Services page's
-sources: an app's source is `ui.app_source.module`, `ui.app_source.declared`
-or `ui.app_source.manual`. `ui.device_chip_strip.label` goes with the
-Terminals and Files pages, the only pages that drew the strip.
+The **Add over SSH** button is `ui.devices.add_by_ssh`, **Add over SSH** /
+**用 SSH 添加**. An app's source on the Services page is
+`ui.app_source.module`, `ui.app_source.declared` or `ui.app_source.manual`.
 
 ## The Clients page's words
 
@@ -280,7 +276,7 @@ Chinese a kind is 权限, as in 默认权限.
 | `ui.clients.follow_kind` | Follow the kind | 跟随所属权限 |
 | `ui.clients.fine_mode_clear_warning` | The switches set per app are cleared. | 逐个应用设的开关会全部清除。 |
 | `ui.clients.rows_empty` | None yet | 暂时没有 |
-| `ui.clients.generate_link`, the link dialog's foot, in place of `ui.clients.create_link` | Generate link | 生成链接 |
+| `ui.clients.generate_link`, the link dialog's foot | Generate link | 生成链接 |
 | `ui.clients.done` | Done | 完成 |
 | `ui.clients.waiting` | Waiting to join ({minutes} min left) | 等待加入（还剩 {minutes} 分钟） |
 | `ui.clients.waiting_delete_body` | Its link stops working. | 它的链接随即失效。 |
@@ -496,7 +492,7 @@ where they fit.
 | `ui.modules.forward_only`, the chip of a module whose data moves forward only | Upgrade only | 只能升级 |
 | `ui.modules.capability_cli`, `ui.modules.capability_network_app`, `ui.modules.capability_desktop`, the words of the capability chip of a module's tab and of a catalog card | Command line, Network app, Desktop | 命令行、网络应用、桌面端 |
 | `ui.modules.no_digest`, the chip of a module a file of which has no publisher's digest | No digest | 无校验值 |
-| `ui.modules.obsolete`, the chip of a module no longer supported, its catalog card's tag and the label of its warning sign in the module list | Obsolete | 不再支持 |
+| `ui.modules.obsolete`, the chip of a module no longer supported, its catalog card's tag and the label of its circled mark in the module list | Obsolete | 不再支持 |
 | `ui.modules.log_title` | Log · last 200 lines | 日志 · 最后 200 行 |
 | `ui.modules.config_title` | Configuration | 配置 |
 | `ui.modules.enabled_accounts` | Enabled accounts | 启用的账户 |
@@ -557,13 +553,15 @@ where they fit.
 | `code.version_locked` | The version of {module} is fixed and cannot be chosen. | {module} 的版本是固定的，不能选择。 |
 | `code.version_older_than_run` | {module} has run {newest_run} on this machine and moved its data forward, so it cannot install the older {version}. | {module} 在这个系统上运行过 {newest_run}，数据已经往前迁移，不能安装更旧的 {version}。 |
 | `code.module_obsolete` | {module} is no longer supported and cannot be installed or changed. | {module} 已不再支持，不能安装或更改。 |
+| `code.module_conflict` | Remove the conflicting install of {module} first. | 先卸载 {module} 已存在的冲突版本。 |
+| `code.module_data_unknown` | The module holds no data named {id}. | 模块没有名为 {id} 的数据。 |
+| `code.conflict_remove_failed` | The conflicting install could not be removed: {detail} | 无法卸载冲突版本：{detail} |
+| `code.data_remove_failed` | The data could not be deleted: {detail} | 无法删除数据：{detail} |
 | `code.components_empty` | Choose at least one component. | 至少选择一个组件。 |
 | `code.network_app_not_chosen` | {module} serves no accounts while its web service is not chosen. | {module} 的网页服务没有勾选，不能为账户启用。 |
 | `code.component_unknown` | This machine has no component {component}. | 这个系统没有组件 {component}。 |
 | `code.component_unsupported` | This machine cannot install the component {component}. | 这个系统不能安装组件 {component}。 |
 | `ui.modules.stopped_hint`, the hint of every apply bar of a module's panel while its module's `want` is not `running`, and under the file share's folder shares. The panels of the modules the agent carries keep their own hint | The module is stopped; these settings take effect at the next Start. | 模块已停止，这些设置在下次启动时生效。 |
-
-`ui.modules.no_accounts` goes.
 
 A module tab's chips hold one short label each. What each label says and which
 install method reads as which source is
@@ -593,10 +591,6 @@ gives in each language ([agent/module_install.md](../agent/module_install.md),
 
 Codex, Claude Code, OpenCode, Grok Build, MiniMax Code and Qoder CLI read Program and Upstream, and CodeBuddy Code Account service and Upstream.
 
-The keys of the Modules page's machine picker and **Global configuration**,
-`ui.modules.no_pick`, `ui.modules.no_pick_hint`, `ui.modules.global_title`,
-`ui.modules.no_instances`, `ui.ai_tools.title`, `ui.ai_tools.use`,
-`ui.ai_tools.accounts` and `ui.ai_tools.no_accounts`, go with them.
 **Configure** is `ui.modules.configure` and its closing word
 `ui.modules.configure_close`, the page's existing words. The desktop
 client's reason for its disabled AI page and the code its command line
@@ -605,6 +599,7 @@ refuses with:
 | Key | English | Chinese |
 | --- | --- | --- |
 | `ui.reason.ai_managed`, `code.ai_tools_managed` | This is an agent's machine: set its AI tools on the hub's panel, in the account's form on its machine page. | 这是被控端所在的系统，请到中枢面板上它的系统页，在账户的表单里设置它的 AI 工具。 |
+| `code.config_invalid`, a module's refusal of a stored setting, `field` the setting's key | The {field} setting holds a value this module cannot take. | 非法模块设置：{field} 不是这个模块能用的值。 |
 
 ## A module task's words
 
@@ -628,6 +623,8 @@ sentences.
 | `ui.modules.step.start` | Start the module | 启动模块 |
 | `ui.modules.step.stop` | Stop the module | 停止模块 |
 | `ui.modules.step.uninstall` | Uninstall the module | 卸载模块 |
+| `ui.modules.step.remove_data` | Delete the chosen data | 删除选中的数据 |
+| `ui.modules.step.remove_conflict` | Remove the conflicting install | 卸载已存在的冲突版本 |
 | `ui.modules.step.wait_module` | Wait for {module} | 等待“{module}” |
 | `ui.modules.step.pull`, for an image with no words of its own | Pull image {image} | 拉取镜像 {image} |
 | `ui.modules.step.render` | Create the containers | 创建容器 |
@@ -705,17 +702,21 @@ as the module's title, and `{state}` as the state's word. In a step,
 ## The uninstall dialog's words
 
 Every module's **Uninstall** opens one dialog ([ui_behavior.md](ui_behavior.md),
-"The machine page"). Its title, body and button are catalog keys in
-`locales/<language>/modules.json`; `ui.modules.uninstall_body_data` goes.
+"The machine page"). Its words are catalog keys in
+`locales/<language>/modules.json`; `ui.modules.uninstall_body` goes.
 
 | Key | English | Chinese |
 | --- | --- | --- |
 | `ui.modules.uninstall_title` | Uninstall {module} from {device} | 从 {device} 卸载 {module} |
-| `ui.modules.uninstall_body` | The module's programs, its services and the configuration the hub wrote are removed. | 模块的程序、服务和中枢写下的配置都会移除。 |
 | `ui.modules.uninstall` | Uninstall | 卸载 |
+| `ui.modules.uninstall_always`, the dialog's first line | The module's programs and services are always removed. Checked data is deleted with them, and unchecked data stays. | 模块的程序和服务总会移除。勾选的数据会一起删除，没勾选的保留。 |
+| `ui.modules.uninstall_no_data`, a module with no data | This module has no data. | 这个模块没有数据。 |
+| `ui.modules.uninstall_group_data`, `ui.modules.uninstall_group_account_data`, `ui.modules.uninstall_group_service_account`, the three groups | The module's data, Each account's folder, Accounts the module made | 模块的数据、各账户的文件夹、模块创建的账户 |
+| `ui.modules.uninstall_delete`, `ui.modules.uninstall_delete_one`, `ui.modules.uninstall_keep`, the confirming button | Uninstall and delete {count} items, Uninstall and delete 1 item, Uninstall and keep data | 卸载并删除 {count} 项、卸载并删除 1 项、卸载并保留数据 |
+| `ui.modules.uninstall_rest`, beside a directory listed with parts of its own | everything else | 其余数据 |
 
-The line under the body is the module's own, kept in `uninstall_data` of
-its manifest and not in the catalog
+The **Cancel** dialog of a first install shows the module's own line, kept
+in `uninstall_data` of its manifest and not in the catalog
 ([agent/module_install.md](../agent/module_install.md), "The manifest").
 `{data_dir}` is the per-account data directory the hub writes in for the
 machine's system.
@@ -747,9 +748,24 @@ machine's system.
 | `kimi_code` | no | Each account's settings and sessions in ~/.kimi-code stay, and so does a copy of Kimi Code installed outside this module. | 每个账户在 ~/.kimi-code 里的设置和会话都保留，在本模块之外安装的 Kimi Code 也保留。 |
 | `openidea` | no | Each account's settings and project data in ~/.openidea stay, and so do the projects themselves. | 每个账户在 ~/.openidea 里的设置和项目数据都保留，项目本身也保留。 |
 | `siyuan` | no | Each account's notes stay in {data_dir}. | 每个账户的笔记留在 {data_dir}。 |
-| `hermes_webui` | yes | The conversations, settings and workspace files are deleted and cannot be recovered. | 对话、设置和工作区里的文件都会删除，无法恢复。 |
-| `ayakaleaf` | yes | The papers and projects are deleted and cannot be recovered. | 论文和项目都会删除，无法恢复。 |
-| `astrbot` | yes | The bots, conversations, plugins and settings are deleted and cannot be recovered. | 机器人、对话、插件和设置都会删除，无法恢复。 |
+| `hermes_webui` | no | The conversations, settings and workspace files stay in its volumes. | 对话、设置和工作区里的文件保留在它的卷里。 |
+| `ayakaleaf` | no | The papers and projects stay in its volumes. | 论文和项目保留在它的卷里。 |
+| `astrbot` | no | The bots, conversations, plugins and settings stay in its volume. | 机器人、对话、插件和设置保留在它的卷里。 |
+
+## A conflicting copy's words
+
+A module row that reports a person's conflicting copy
+([ui_behavior.md](ui_behavior.md), "The machine page"). The keys are in
+`locales/<language>/modules.json`.
+
+| Key | English | Chinese |
+| --- | --- | --- |
+| `ui.modules.conflict_found`, the line under the title | Found {name} {version} already installed on this machine ({source}) | 发现本机已安装的 {name} {version}（{source}） |
+| `ui.modules.conflict_source_package`, `ui.modules.conflict_source_script`, `ui.modules.conflict_source_app`, the `{source}` of the line | system package, publisher's install script, publisher's app | 系统软件包、官方安装脚本、官方应用 |
+| `ui.modules.conflict_remove`, the red button | Remove the conflicting install | 卸载已存在的冲突版本 |
+| `ui.modules.conflict_remove_armed`, the button armed | Click again to remove | 再点一次以卸载 |
+| `ui.modules.conflict_first`, the reason of the panel's apply bars and of **Reset seat password** | Remove the conflicting install first. | 先卸载已存在的冲突版本。 |
+| `ui.modules.conflict_mark`, the label of the mark in the module list | Conflicting install | 存在冲突版本 |
 
 ## The Cancel of a first install's words
 
@@ -772,9 +788,7 @@ module's own `uninstall_data` line above.
 The tabs' names are the module titles of "Names that are fixed":
 **Terminal** and **Remote desktop** in English, **终端** and **远程桌面** in
 Chinese. The Terminal tab's panel is its enabled accounts, each row with the
-account's shell; `ui.terminal_module.account`, `account_agent`,
-`account_windows`, `shell_path`, `shell_path_hint` and `browse` go with the
-account and the shell program it set before.
+account's shell.
 
 | Key | English | Chinese |
 | --- | --- | --- |
@@ -782,7 +796,7 @@ account and the shell program it set before.
 | `ui.terminal_module.apply_hint` | Terminals opened from now on use these; open ones keep what they run. | 之后打开的终端用这些设置，已打开的不变。 |
 | `state.ready`, an enabled account's row on the Terminal tab while the module reads `running` | ready | 可用 |
 | `ui.remote_desktop_module.switch` | Share this machine's desktop | 共享这个系统的桌面 |
-| `ui.remote_desktop_module.switch_hint` | Whether this machine runs the agent's RustDesk for this hub's clients. Turning it on stops every other RustDesk host on the machine; turning it off puts back what was there. | 是否让这个系统运行被控端自带的 RustDesk，供这台中枢的客户端连接。打开时会停掉系统上其它的 RustDesk 主机，关闭时还原原来的。 |
+| `ui.remote_desktop_module.switch_hint` | Whether this machine runs the agent's RustDesk for this hub's clients. | 是否让这个系统运行被控端自带的 RustDesk，供这台中枢的客户端连接。 |
 | `ui.remote_desktop_module.apply` | Apply remote desktop | 应用远程桌面 |
 | `ui.remote_desktop_module.apply_hint` | Starts or stops sharing this desktop now. | 立即开始或停止共享这个桌面。 |
 | `ui.remote_desktop.shared_by`, the RustDesk card's line before the viewer count, shown only while the report names an account; with nobody at the screen the line is the count alone | Shared by {account}. | 由 {account} 共享。 |
@@ -794,9 +808,8 @@ account and the shell program it set before.
 
 The tabs of Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder
 CLI, Copilot CLI, Gemini CLI, pi and Antigravity CLI ([ui_behavior.md](ui_behavior.md), "The machine page"). The `ui.*` keys are in `locales/<language>/modules.json`
-and the `code.*` keys in `codes.json`. The catalog's one entry
-`ai_cli` goes, with `ui.module_catalog.ai_cli` and `ui.module_title.ai_cli`,
-whose line named Gemini; each tool is one entry of the `ai_agent` category.
+and the `code.*` keys in `codes.json`. Each tool is one entry of the
+`ai_agent` category.
 
 | Key | English | Chinese |
 | --- | --- | --- |
@@ -828,13 +841,6 @@ whose line named Gemini; each tool is one entry of the `ai_agent` category.
 | `code.qoder_cli_install_out_of_memory` | The machine ran out of memory while npm installed Qoder CLI for {account}. It needs more free memory before Qoder CLI can install. | npm 为 {account} 安装 Qoder CLI 时，这个系统的内存用完了。要先腾出更多内存，Qoder CLI 才能装上。 |
 | `ui.program.apply_hint` | Puts this module's copy first on each checked account's PATH. | 让每个勾选账户的 PATH 先找到本模块安装的副本。 |
 | `code.module_not_service` | {module} is a program and has no Start or Stop. | “{module}”是普通程序，没有启动和停止。 |
-
-`ui.program.replace_title`, `ui.program.replace_body`,
-`ui.program.replace_body_unversioned`, `ui.program.replace_detail`,
-`ui.program.replace_confirm`, `ui.program.system_copy_title`,
-`ui.program.system_copy_close`, `ui.program.prefer`, `code.copy_runs_first`,
-`code.copy_unreached` and `code.copy_in_system_path` go with the read of a
-person's copy.
 
 ## The DeepSeek Harness tab's words
 
@@ -1057,10 +1063,7 @@ the agent's `cli/wording.py` words the same codes in English.
 | `code.image_pull_failed` | The image {image} of {name} could not be pulled. Check its tag and the registry mirrors. | 容器 {name} 的镜像 {image} 拉取失败。请检查镜像标签和镜像源。 |
 | `code.container_start_failed` | The container {name} did not start from {image}. Its journal names the reason. | 容器 {name} 没能用镜像 {image} 启动，原因见它的日志。 |
 
-`ui.containers.run_account`, `ui.containers.run_account_hint`,
-`ui.containers.run_account_warning`, `ui.containers.run_needed`,
-`ui.containers.account_title` and `ui.containers.account_empty` go: the
-Podman machine is the default account's.
+The Podman machine is the default account's.
 
 ## The Services page's health words
 
@@ -1315,7 +1318,7 @@ page", places them.
 | `ui.overlay.frp_access_key` | Access key | 访问密钥 |
 | `ui.overlay.frp_access_key_hint` | The access key of your SakuraFrp account. | 你的 SakuraFrp 账户的访问密钥。 |
 | `ui.overlay.frp_access_key_save` | Save access key | 保存访问密钥 |
-| `ui.overlay.frp_access_key_forget` | Forget access key | 忘记访问密钥 |
+| `ui.overlay.frp_access_key_forget` | Forget the access key | 忘掉访问密钥 |
 | `ui.overlay.frp_login` | Log in | 登录 |
 | `ui.overlay.frp_logout` | Log out | 退出登录 |
 | `ui.overlay.frp_login_waiting` | Confirm the login on the {vendor} page. | 到 {vendor} 的页面上确认登录。 |
@@ -1494,8 +1497,6 @@ page and SSH setting ([client.md](../client.md)). A code is in the hub's
 | `ui.services.entries`, `ui.services.add_entry`, `ui.services.entry_type`, `ui.services.entry_path`, `ui.services.entry_remove` | Entries, Add entry, Type, Path, Remove | 入口、添加入口、类型、路径、移除 |
 | `ui.services.entry_share`, a `file` entry's field | Share name | 共享名 |
 | `code.declared_service_name_invalid`, a declared service's name of other characters | The service name may use only English letters, digits, spaces, -, _ and . | 非法服务名称：只能用英文字母、数字、空格、-、_ 和 .。 |
-
-`ui.panel_web` and `ui.panel_ports` go with the Web and Ports pages.
 
 ## The clients' virtual network words
 

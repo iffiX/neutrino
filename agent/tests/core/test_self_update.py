@@ -1115,7 +1115,7 @@ def test_the_result_reads_back_with_its_tokens_masked(tmp_path):
 
     result = self_update.read_reinstall_result(str(tmp_path))
 
-    assert result["output"] == "Web UI available at http://h:8000?tkn=***\n"
+    assert result["output"] == "Web UI available at http://h:8000\n"
     assert result["version"] == ""
 
 

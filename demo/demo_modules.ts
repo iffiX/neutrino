@@ -85,10 +85,6 @@ function uninstallKept(zh: string, en: string): ModuleUninstallData {
   return { is_deleted: false, text: { "zh-CN": zh, en } };
 }
 
-function uninstallDeleted(zh: string, en: string): ModuleUninstallData {
-  return { is_deleted: true, text: { "zh-CN": zh, en } };
-}
-
 /** An editor's two components: its web service and its desktop app, the
  * latter named `desktopZh` in Chinese. */
 function editorComponents(desktopZh: string): DemoModuleComponent[] {
@@ -873,9 +869,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
       step("start"),
       step("wait_app"),
     ],
-    uninstallData: uninstallDeleted(
-      "对话、设置和工作区里的文件都会删除，无法恢复。",
-      "The conversations, settings and workspace files are deleted and cannot be recovered.",
+    uninstallData: uninstallKept(
+      "对话、设置和工作区里的文件保留在它的卷里。",
+      "The conversations, settings and workspace files stay in its volumes.",
     ),
     web: {
       title: "Hermes WebUI",
@@ -909,9 +905,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
       step("start"),
       step("wait_app"),
     ],
-    uninstallData: uninstallDeleted(
-      "论文和项目都会删除，无法恢复。",
-      "The papers and projects are deleted and cannot be recovered.",
+    uninstallData: uninstallKept(
+      "论文和项目保留在它的卷里。",
+      "The papers and projects stay in its volumes.",
     ),
     web: {
       title: "Ayakaleaf",
@@ -943,9 +939,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
       step("start"),
       step("first_start"),
     ],
-    uninstallData: uninstallDeleted(
-      "机器人、对话、插件和设置都会删除，无法恢复。",
-      "The bots, conversations, plugins and settings are deleted and cannot be recovered.",
+    uninstallData: uninstallKept(
+      "机器人、对话、插件和设置保留在它的卷里。",
+      "The bots, conversations, plugins and settings stay in its volume.",
     ),
     web: {
       title: "AstrBot",

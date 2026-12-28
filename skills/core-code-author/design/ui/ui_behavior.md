@@ -264,7 +264,8 @@ Settings are not confirmed here. A group of them ends in an apply bar, and the
 bar's `warning` is where its cost is stated. Deleting data that cannot be
 re-derived asks for more than a press: the name typed back, in a red-bordered
 box inside the card rather than in this dialog ([visual.md](visual.md)). A
-module's uninstall asks in the dialog alone, the same dialog for every module.
+module's uninstall asks in a dialog of its own, the same for every module,
+which lists the module's data with a checkbox each ("The machine page").
 
 ## Modals, and where a record's detail lives
 
@@ -318,7 +319,7 @@ writes back the directory chosen (`directory_picker_modal.tsx`).
 
 A secret the hub is **given** is write-only: typed once, listed back as metadata
 — name, fingerprint, reference count, when it was last used — and never shown
-again. The field for one stands empty behind `PRIVATE_KEY_PLACEHOLDER`, which is
+again. The field for one stands empty behind `privateKeyPlaceholder()`, which is
 deliberately a template so nothing reads as stored key material.
 
 A secret the hub **generates** is shown to its owner: masked by default, with
@@ -463,7 +464,7 @@ and after a login (`panel_identity.ts`).
 | Visualizing panel | On its own, every tick, with no action from anybody |
 | Configurable panel | On its apply, never on a keystroke |
 | A revocation — deleting a key, a token, a credential, a device | At once; the confirm dialog is the whole of the delay |
-| Expensive or rude work — a LAN scan | Only on an explicit press |
+| Expensive or rude work — a Wi-Fi scan | Only on an explicit press |
 
 A revocation never waits behind an apply bar. What else waits is what a frame
 stages, and nothing else does.
@@ -492,6 +493,7 @@ same component is every such list; none gets a table or a second idiom.
 | --- | --- |
 | The list is part of its panel's draft: an added or removed row lights the frame, and the apply bar writes the whole list. | A list inside a frame stages, as "Inline forms" states. |
 | Editors side by side share their rows, the label and hint, the list, and the add, in one grid (`.string_list_row`). | A longer hint or a taller list on one side moves nothing out of line on the other. |
+| A list's chips keep their own height and sit at the top of their box when the row makes the box taller. | A container's **Ports** chip grew to the height of the **Volumes** list beside it. |
 | A row keeps the order it was added in, and that order is the order the backend uses. Reordering is removing a row and adding it again. | The chips have no drag handle, and the order is rarely changed. |
 | A blank row or a duplicate is dropped at the add; what the value means is checked by the backend, and its refusal shows on the apply bar. | The editor keeps the list tidy and the backend owns the rules. |
 | Text typed into the input and not added is a change: it lights the frame and its apply bar, and the bar's **Apply** first adds it to its list as **Add** does, a blank or a duplicate dropped, then applies while the frame still holds a change. **Reset** empties the input. Each frame that holds an editor gives its editors and its bar one record of the typed rows (`use_unadded_rows.ts`). | In the lab a port typed into a container's **Ports** without **Add** was dropped while the apply said `Applied.` |
@@ -796,6 +798,7 @@ on the row changes.
 | Rule | Reason |
 | --- | --- |
 | **Open** shows while the session's `is_opened_by_client` is false and the page's own address is no client's loopback forward, a loopback host on a port other than the panel's (`isThroughClient` in `origins.ts`), and is disabled while its entry reads unhealthy. | A panel a client opened is reached at the client's loopback forward, a password session there included, and the hub's app forwards are not; the client's Apps page opens the app there. An unhealthy entry has no app to open, as a client's button rule says ([client.md](../client.md), "The button rule"). |
+| **Open** is enabled only in a browser on the hub itself, a page whose host is a loopback host on one of the panel's own ports (`isOnHub` in `origins.ts`). On any other page it is disabled, its title `ui.services.open_on_client`. | The app forwards listen on the hub's loopback alone ([protocol.md](../protocol.md), "The app forwards"). An app such as VSCodium opened from another computer through a forward that writes `Host` as `127.0.0.1` sent its WebSocket to the browser's own computer. The client opens the app there. |
 | The tab opens before the request and with no `opener`, and goes to the app once the answer comes. | A browser blocks a tab a page opens after it waited for an answer, and the app's page gets no hold on the panel's. |
 | **Open** sits at the row's right with **Share**, **Test**, **Delete** and the source chip, and wraps with them; it never sits beside an entry's address. | A row keeps its actions in one place ("Where buttons live"), and one **Open** per app is what a client's Apps page gives. |
 | The chip keeps the address a client's Apps page shows. | The forward's port is the tab's alone; a program on another computer keeps the client's address. |
@@ -1033,9 +1036,12 @@ split: on the left a vertical, scrollable list of the machine's modules, the
 rows `GET /api/agent/module` marks `is_shown`, the first one picked when the
 page opens and the picked one kept in the address as `?module=`, each
 row the module's icon (`images/icons/modules/<module>.svg`, the generic glyph
-for a module without one), its title and its state dot, with a warning sign
-in the warn tone left of the dot on a row that reads `is_obsolete`, labelled
-`ui.modules.obsolete`, and under it **+ Add module**, a
+for a module without one), its title and its state dot, with a circle
+holding an exclamation mark in the warn tone left of the dot on a row that
+reads `is_obsolete`, labelled `ui.modules.obsolete` (the tab's Obsolete chip
+carries the same circle), and a warning triangle in the error tone left of
+the dot on a row whose `conflict` is not null, labelled
+`ui.modules.conflict_mark`, and under it **+ Add module**, a
 bordered button as wide as the list; on the right the picked module's tab.
 A tab reads, top to bottom: its state line, which holds the module's title,
 its chips and its state; `ui.modules.log_title` and the
@@ -1091,7 +1097,10 @@ module, and that row scrolls sideways.
 **+ Add module** opens the module catalog, a dialog in the install dialog's
 frame, wider: the title with a search box at its right, a row of activity
 filters (`ui.module_catalog.category_<id>`, **All** first), and a grid of
-cards, one per module the hub has a manifest of, each the module's icon,
+cards, one per module `GET /api/agent/module/catalog` lists, every module
+the hub has a manifest of but one no longer supported on a machine without
+it ([agent/module_install.md](../agent/module_install.md), "A module no
+longer supported"), each the module's icon,
 its name, one line on it, a check at its top right, and at its foot its
 activity and its capability chip, as on the machine page's tab. A card
 whose entry reads `is_obsolete` adds `ui.modules.obsolete` in the warn tone
@@ -1358,20 +1367,39 @@ account and its machine").
 `ui.confirm.cancel` and `ui.modules.stop`, and **Stop** on any other module acts
 at once.
 
-**Uninstall** asks through `useConfirm`, one dialog for every module: the
-title `ui.modules.uninstall_title`, the body `ui.modules.uninstall_body`, and
-under it the module's own line, the row's `uninstall_data` text in the
-panel's language ([agent/module_install.md](../agent/module_install.md), "The
-manifest"):
+**Uninstall** opens one dialog for every module
+(`components/module_uninstall_modal.tsx`), the confirmation's frame with the
+module's data paths in it, the row's `data_paths`
+([protocol.md](../protocol.md), "`/api/agent/module`"):
 
-| The row's `uninstall_data` | The line | The confirming button |
-| --- | --- | --- |
-| `is_deleted` true | in the error tone | `button--danger`, `ui.modules.uninstall` |
-| `is_deleted` false | body text | `button--primary`, `ui.modules.uninstall` |
+| Part | Idiom |
+| --- | --- |
+| Title | `ui.modules.uninstall_title {module, device}` |
+| The first line | `ui.modules.uninstall_always`: the module's programs and services always go, and the boxes choose the data |
+| The paths | three groups in this order, each under its `.section_label` and only when it holds a path: `ui.modules.uninstall_group_data`, the module's own data, each path in mono with its size at the right when the row gives `size_bytes`, and a directory listed beside parts of its own with `ui.modules.uninstall_rest` before its size, since it stands for the rest of it ([protocol.md](../protocol.md), "`/api/agent/module`"); `ui.modules.uninstall_group_account_data`, each account's folder with the account's name at the right; `ui.modules.uninstall_group_service_account`, each account the module made, its name in mono with its home at the right. Each path has a checkbox, and every box is checked when the dialog opens |
+| No data | a row with no `data_paths` shows `ui.modules.uninstall_no_data` in place of the groups |
+| Buttons | `ui.confirm.cancel`, and the confirming `button--danger` whose label follows the boxes: `ui.modules.uninstall_delete {count}` while two or more are checked, `ui.modules.uninstall_delete_one` for one, `ui.modules.uninstall_keep` for none, and `ui.modules.uninstall` on a module with no data |
+| The press | `POST /api/agent/module/uninstall` with `delete`, the `id` of each checked path; an unchecked path stays on the machine |
 
-The line is the manifest's words, never composed on the page, so the dialog
-says the same thing for a module on every machine of its system. A module
-the agent carries has no **Uninstall** and no line.
+The manifest's `uninstall_data` line stays the **Cancel** dialog's line of a
+first install. A module the agent carries has no **Uninstall**.
+
+**A person's conflicting copy.** A module row whose `conflict` is not null
+reports a copy of the module's software the person installed that the module
+cannot run beside: Ollama's, the remote desktop's RustDesk, and on Windows
+VSCodium's, OpenIDEA's or Grok Build Desktop's ([agent.md](../agent.md), "A
+conflicting copy"). Its tab:
+
+| Part | Idiom |
+| --- | --- |
+| The line | under the tab's title and chips, before the steps and the version line: the warning triangle and `ui.modules.conflict_found {name, version, source}` in the error tone, `source` worded `ui.modules.conflict_source_package`, `ui.modules.conflict_source_script` or `ui.modules.conflict_source_app` |
+| **Remove the conflicting install** (`ui.modules.conflict_remove`) | a bordered `button--danger`, the one button of the tab's action row, at the right edge where the module's buttons stand; a tab of a module the agent carries shows the button in a row of its own. The first press arms it: its label turns to `ui.modules.conflict_remove_armed`, and it is filled in the error colour with its text in the background colour, as the clients' armed button is ([../client.md](../client.md), "The button rule"). The second press within 5 seconds sends `POST /api/agent/module/conflict/remove` ([protocol.md](../protocol.md), "`/api/agent/module`"). After 5 seconds, or on another tab, the button is unarmed again. It is disabled while the agent is offline, the machine has no default account, a press is on its way, or the module is in transit |
+| The module's buttons | not shown: **Install**, **Start**, **Stop**, **Uninstall** and **Configure**, and the version block's **Update**, **Install another version…**, **Automatic update** and its components; the version line stays |
+| The module's panel | disabled, its apply bars reading `ui.modules.conflict_first` as their reason, the remote desktop's switch among them; the RustDesk card's **Reset seat password** disabled with the same reason on hover, and the AnyDesk and TeamViewer cards as they are |
+| After the removal | the row's `conflict` reads null: the line, the list's mark and the red button go, and the module's buttons come back as the row's state says |
+
+Gitea, Containers and the file share take a person's copy over and never
+show a conflict.
 
 A module whose last report is `failed` keeps the button of what it was
 asked for live: **Install** while its `want` is `installed`, **Start** while
@@ -1440,7 +1468,7 @@ carries them:
 | Tab | Its panel | Idiom |
 | --- | --- | --- |
 | Terminal | **Enabled accounts**, each check row showing the account's shell | one configurable `settings_group` with its own apply bar, `ui.terminal_module.apply` |
-| SSH server | **Enabled accounts**, each enabled account's row ending with its instance's host key fingerprint in mono, `ui.ssh_server.host_key` | one configurable `settings_group` with its own apply bar, `ui.ssh_server.apply` |
+| SSH server | **Enabled accounts**, each enabled account's row ending with its instance's host key fingerprint in mono, `ui.ssh_server.host_key`, which wraps anywhere inside the row on a narrow screen | one configurable `settings_group` with its own apply bar, `ui.ssh_server.apply` |
 | Remote desktop | one switch, `ui.remote_desktop_module.switch`, with its description | one configurable `settings_group` with its own apply bar, `ui.remote_desktop_module.apply`; a failed step shows its code's words under it, and the apply bar's Apply tries again |
 
 The Hermes WebUI tab draws its state, its log and its buttons, and the
@@ -1523,7 +1551,6 @@ bar, each press acting at once, as the Containers tab's rows do:
 | --- | --- |
 | The tab reads `GET /api/agent/module/ollama` every 2 seconds while a pull runs or waits or a model loads, every 5 seconds otherwise, and again at each press; both panels draw that one view. | A person watches a pull, a load and the memory move ("Nothing asks for a refresh"), and the agent reports its readings every 5 seconds. |
 | A pull is the hub's task: leaving the page leaves it running, and the page draws the queue the view carries when it comes back. A further **Pull** waits behind the running one. | A model is gigabytes, and a page is closed long before. |
-| A person's Ollama adopted on Linux has the same panels. | The model list is Ollama's API, whoever installed the server. |
 | Nothing for models is on a client. | The panel is where a machine's software is managed. |
 
 The tab holds no link to Ollama: a client forwards its `api` entry, and a

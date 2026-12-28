@@ -63,7 +63,16 @@ def test_only_a_loopback_host_off_the_panels_ports_is_a_clients():
 
     assert 'const LOOPBACK_HOSTS = ["127.0.0.1", "localhost", "[::1]"];' in origins
     assert 'const LOOPBACK_SUFFIX = ".localhost";' in origins
-    assert "return isLoopbackHost && isOffPanelPort(ports);" in origins
+    assert "return isLoopbackPage() && isOffPanelPort(ports);" in origins
+
+
+def test_only_a_loopback_host_on_the_panels_port_is_the_hub_itself():
+    origins = ORIGINS.read_text(encoding="utf-8")
+
+    assert (
+        "return ports !== null && isLoopbackPage() && !isOffPanelPort(ports);"
+        in origins
+    )
 
 
 def test_the_https_card_tells_a_client_page_from_a_port_forward():

@@ -23,7 +23,7 @@ from neutrino_hub.platforms.detect import hub_os
 # A working copy's own root, which every root below hangs under when it is
 # set. It is what `--dev` uses to put a whole appliance's filesystem inside the
 # checkout, so deleting one directory undoes the hub. What it does not undo is
-# in design/install_and_dev.md.
+# in design/general/development.md.
 UTILS_DEV_ROOT_ENV = "NEUTRINO_DEV_ROOT"
 
 

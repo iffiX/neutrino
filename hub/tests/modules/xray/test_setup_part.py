@@ -164,9 +164,12 @@ def test_the_proxy_steps_come_after_the_python_environment():
     assert setup_part.SETUP_STEPS[0][2] is setup_part.step_xray_core
 
 
-def test_the_service_user_owns_the_log_directory(monkeypatch, tmp_path):
-    """On Linux the proxy core's account is made once, and the log directory
-    and every xray log in it are handed to it."""
+def test_the_service_user_is_made_and_the_log_directory_stays_roots(
+    monkeypatch, tmp_path
+):
+    """On Linux the proxy core's account is made once. xray logs to the
+    journal, and a log directory an earlier hub gave to xray goes back to
+    root without following a link."""
     calls = []
 
     class Result:
@@ -177,20 +180,27 @@ def test_the_service_user_owns_the_log_directory(monkeypatch, tmp_path):
         return Result()
 
     owned = []
+
+    def chown(path, uid, gid, *, follow_symlinks=True):
+        owned.append((path, uid, gid, follow_symlinks))
+
     monkeypatch.setattr("sys.platform", "linux")
     monkeypatch.setattr(setup_part, "run", run)
     monkeypatch.setattr(setup_part, "XRAY_GEODATA_DIR", tmp_path / "geodata")
     monkeypatch.setattr(setup_part, "UTILS_LOG_DIR", tmp_path / "log")
     (tmp_path / "log").mkdir()
     (tmp_path / "log" / "xray_error.log").write_text("")
-    monkeypatch.setattr(
-        setup_part.shutil, "chown", lambda path, user: owned.append((path, user))
-    )
+    monkeypatch.setattr(setup_part.os, "chown", chown)
+    monkeypatch.setattr(setup_part.shutil, "chown", _refuse_chown)
 
     assert setup_part.ensure_service_user() is True
     assert calls == ["id", "useradd"]
     assert (tmp_path / "geodata").is_dir()
-    assert [user for _, user in owned] == ["xray", "xray"]
+    assert owned == [(tmp_path / "log", 0, 0, False)]
+
+
+def _refuse_chown(*arguments, **keywords):
+    raise AssertionError("no path is given to xray")
 
 
 # --- what a checkout fetches ---

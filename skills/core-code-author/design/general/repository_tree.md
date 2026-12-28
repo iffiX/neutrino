@@ -33,7 +33,8 @@ client/
                      by XcodeGen.
 transport/           The Go module of the channel: knock/, handshake/,
                      session/, relay/, control/ the local channel, gate/
-                     the guest path of an App share,
+                     the guest path of an App share, tcpinfo/ the
+                     system's counters of one TCP connection,
                      cmd/neutrino_transport/ the binary, mobile/ the
                      library the phones embed, tests/ what crosses
                      packages. Style: ../coding_style/go.md.
@@ -75,20 +76,24 @@ skills/              core-code-author/, this standard: design/ the design
                      setting, module_template.md the flow every device
                      module shares, module_install.md the install methods,
                      artifacts, sources and versions of a module's
-                     software, and modules/ one page per device module;
+                     software, and modules/ one page per device module,
+                     design/security/ the security model, the review with
+                     its checklist, tools, fuzz targets and lab checks, the
+                     privacy rule and the known limitations;
                      doc-author/, how every .md is written.
 images/              Source artwork: icons/ the one icon source, the wolf's faces
                      in neutrino_hub/ and neutrino_client/ and the device
                      modules' glyphs in modules/, original/ the raw artwork,
-                     web/ the README's images.
+                     web/ the README's images, promo/ the pictures of the
+                     release posts.
 readme/              The README in seven languages besides the root README.md,
                      and readme/README.zh-CN-CNB.md, the page CNB shows.
 PRIVACY.md           What Neutrino contacts on its own and when, and what
                      the programs it runs contact, in English and Chinese.
 licenses/            The upstream licences of the software the packages carry.
-.github/workflows/   Continuous integration, the release build, the
-                     documentation site, and cc-switch-headless's tests
-                     and weekly upstream check.
+.github/workflows/   Continuous integration, the release build and its
+                     publishing, the documentation site, and
+                     cc-switch-headless's tests and weekly upstream check.
 ```
 
 ## Inside `hub/`
@@ -98,8 +103,8 @@ hub/
   neutrino_hub/      One top-level import name, so nothing it installs into
                      site-packages can collide with anything else.
     modules/<name>/    One feature module each. See the shape below.
-    system/            How this box's own OS is driven: systemd, a pty shell,
-                       the package manager, listening sockets, and
+    system/            How this box's own OS is driven: systemd, the
+                       package manager, listening sockets, and
                        windows_net.py, the network Windows reports through
                        iphlpapi.
     web/               The FastAPI panel over the modules: routers/, auth,
@@ -108,8 +113,9 @@ hub/
                        subcommand.
     platforms/         What differs between Linux, macOS and Windows:
                        base.py, linux.py, darwin.py, windows.py behind one
-                       contract, detect.py, and win32.py and
-                       windows_service.py copied from the agent.
+                       contract, detect.py, and win32.py,
+                       windows_service.py and windows_accounts.py copied
+                       from the agent.
     utils/             Generic helpers with no domain: config file IO,
                        subprocess.
     exceptions.py      The package's one exception table; no kind is
@@ -150,17 +156,17 @@ agent/
     core/            The session to the hub through the transport,
                      enrollment, the desired state store and engine,
                      metrics, self-update.
+    cli/             Every entry point behind `nagent`.
     transport/       The agent's side of the local channel to its
                      transport child.
     control/         The root-only local socket `nagent` talks to, and the
                      named pipe that stands for it on Windows.
     streams/         Shell and file streams multiplexed over the channel;
                      windows_shell.py runs PowerShell on a pseudo console.
-    modules/         What a machine can host: samba/, gitea/, comfyui/, podman/,
-                     vscode/, vs_codium/, cloudcli/, code_server/ (no longer
-                     supported from 0.7.8), codeg/, dsh/, siyuan/,
-                     hermes_webui/, ayakaleaf/, astrbot/, terminal/ and remote_desktop/, with remote_desktop/rdp/ reading
-                     who is at the screen and writing RustDesk's files;
+    modules/         What a machine can host, one folder per device module
+                     (one page each in design/agent/modules/), with
+                     remote_desktop/rdp/ reading who is at the screen and
+                     writing RustDesk's files;
                      shared/ what every runner shares: the package and
                      unpack machinery, the account service layer, the
                      forwarder, the instances runner, icacls on Windows.
@@ -182,8 +188,9 @@ agent/
                      PowerShell host.
     exceptions.py    The package's one exception table; the channel kinds
                      are the copy the client keeps too.
-    data/            Ships inside the package: systemd/ its unit, windows/
-                     powershell_host.ps1 the PowerShell host's functions.
+    data/            Ships inside the package: systemd/ its unit and
+                     Gitea's, windows/ powershell_host.ps1 the PowerShell
+                     host's functions and program_path.ps1.
   sshserver/         The SSH server the agent carries, a Go module of its
                      own: server/, session/, forward/,
                      cmd/neutrino_ssh_server/ the binary. It is Go, so the
@@ -200,9 +207,10 @@ client/desktop/
   neutrino_client/   The client: one resident per person with a tray and a
                      window; never root.
     core/            The sessions to the hubs through the transport,
-                     enrollment, the state document.
-    transport/       The client's side of the local channel to its
-                     transport child.
+                     transport.py the local channel to its transport
+                     child, enrollment, the state document, the client
+                     daemon.
+    cli/             Every entry point behind `nclient`.
     control/         The local socket the window and `nclient` talk to, the
                      page it serves, its routes.
     gui/             The window and the tray, one file per toolkit:
@@ -215,9 +223,11 @@ client/desktop/
                      Win32 helpers.
     bundled.py       Where the carried tools (cc-switch, the RustDesk
                      viewer) are found.
-    netbird/         NetBird's driver and constants.
+    netbird/         NetBird's driver, service and constants.
+    tailscale/       Tailscale's driver, service and constants.
     data/            Ships inside the package: desktop/ its .desktop
-                     entry, services/ the client daemon's unit.
+                     entry, services/ the units of the client daemon,
+                     NetBird and Tailscale.
   frontend/          The window's page: plain HTML, CSS and JavaScript, no
                      framework and no node toolchain.
   packaging/         The .deb, .rpm and Arch builders, the payload every
@@ -249,17 +259,19 @@ client/android/      Gradle project, Kotlin and Jetpack Compose, minSdk 26
 client/ios/          Swift and SwiftUI, iOS 16, bundle id
                      `io.github.iffix.neutrino`. project.yml, the XcodeGen
                      spec, is the committed project; the .xcodeproj is
-                     generated from it and ignored. Two targets: Neutrino/
-                     the app, NeutrinoTests/ its unit tests. Style:
-                     ../coding_style/swift.md.
+                     generated from it and ignored. Three targets:
+                     Neutrino/ the app, NeutrinoTests/ its unit tests,
+                     NeutrinoUITests/ its UI tests; app_locales/ holds the
+                     app's eight catalogs. Style: ../coding_style/swift.md.
   Neutrino.xcconfig  The app target's settings beside project.yml: it
                      includes cores/rustdesk/RustDesk.xcconfig when that
                      file is there.
   rustdesk_core/     The RustDesk core's C header and its module map, the
                      one way Swift reaches the core.
   cores/             The RustDesk core build_core_rustdesk_ios.py puts
-                     there, and the xcconfig that links it into a device
-                     build. Ignored.
+                     there, the xcconfig that links it into a device
+                     build, and the transport's Mobile.xcframework
+                     build_core_transport.py puts there. Ignored.
 ```
 
 The iOS project is written as `project.yml` and generated by `xcodegen
@@ -287,10 +299,13 @@ packaging/
                      build_agent_windows.py, build_agent_macos.py,
                      build_client_windows.py, build_client_macos.py,
                      build_client_android.py and build_client_ios.py
-                     natively; build_core_<core>.py for each core the phones
-                     carry; build_cc_switch_headless.py for each target
-                     of cc-switch-headless; build_sources.py,
-                     build_checksums.py and build_docs.py.
+                     natively; build_transport.py and build_ssh_server.py
+                     for the Go programs, build_tailscale.py for
+                     tailscaled; build_core_<core>.py for each core the
+                     phones carry; build_cc_switch_headless.py for each
+                     target of cc-switch-headless; build_share_page.py,
+                     build_sources.py, build_checksums.py and
+                     build_docs.py.
   ci/                What only the workflows run: check.py installs a
                      built package where it runs and checks it works;
                      publish_cn.py publishes a release and the mainland
@@ -299,9 +314,13 @@ packaging/
                      check_demo.py opens the built panel demo in a
                      headless browser; check_cc_switch.py runs the
                      client's command shapes for every app against a
-                     built cc-switch-headless. scan_secrets.py checks what
+                     built cc-switch-headless; podman_macos.py installs
+                     the pinned Podman on a macOS runner. scan_secrets.py checks what
                      a commit would carry, in the workflow and before
-                     every commit.
+                     every commit. scan_hosts.py checks each public host
+                     the product names against scan_hosts_allowed.json
+                     beside it. fuzz_all.py runs every Go fuzz target for
+                     a time budget, in the workflow and before a release.
   install/           install.sh for macOS and Linux and install.ps1 for
                      Windows: the one-command installers a release
                      publishes.
@@ -327,7 +346,7 @@ its `down.sh` is what stops the bill.
 ## The rules that shaped it
 
 **A module is a domain, and the tree does not rank them.**
-`modules/router` and `modules/samba` sit side by side even though the gateway
+`modules/router` and `modules/ddns` sit side by side even though the gateway
 is dead without one and merely quieter without the other. Core-versus-optional
 is a *product* classification and it changes, so it lives in one constant
 (`system/constants.py: SYSTEM_CORE_UNITS`) and in the sidebar's grouping, where
@@ -389,9 +408,9 @@ are the systemd unit files, which are static and live in `data/services/`.
 A module's name is the same in all three places:
 
 ```
-hub/neutrino_hub/modules/samba/        the code
-config/samba/                          its configuration (the source of truth)
-hub/tests/modules/samba/               its tests
+hub/neutrino_hub/modules/xray/         the code
+config/xray/                           its configuration (the source of truth)
+hub/tests/modules/xray/                its tests
 ```
 
 `hub/tests/` mirrors the source tree exactly (`tests/system/`, `tests/web/`,

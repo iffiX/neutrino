@@ -104,7 +104,13 @@ func connectSession(ctx context.Context, address, path string, settings dialSett
 		outcome.err = err
 		return outcome
 	}
-	if _, err := stream.Write(session.OpenRecord(session.KindControl, nil)); err != nil {
+	open, err := session.OpenRecord(session.KindControl, nil)
+	if err != nil {
+		sess.Close()
+		outcome.err = err
+		return outcome
+	}
+	if _, err := stream.Write(open); err != nil {
 		sess.Close()
 		outcome.err = fmt.Errorf("open control stream: %w", err)
 		return outcome
@@ -201,7 +207,9 @@ func (p *PeerSession) isTestPong(frame []byte) bool {
 	var body struct {
 		Nonce string `json:"nonce"`
 	}
-	_ = json.Unmarshal(frame, &body)
+	if err := json.Unmarshal(frame, &body); err != nil {
+		return false
+	}
 	p.mu.Lock()
 	sink := p.pongSink
 	if p.checkNonce != "" && body.Nonce == p.checkNonce {
@@ -237,7 +245,11 @@ func (p *PeerSession) isAnswering(nonce string, wait time.Duration) bool {
 		}
 		p.mu.Unlock()
 	}()
-	if err := p.WriteFrame(session.MakeFrame(session.FramePing, map[string]any{"nonce": nonce})); err != nil {
+	ping, err := session.MakeFrame(session.FramePing, map[string]any{"nonce": nonce})
+	if err != nil {
+		return false
+	}
+	if err := p.WriteFrame(ping); err != nil {
 		return false
 	}
 	timer := time.NewTimer(wait)

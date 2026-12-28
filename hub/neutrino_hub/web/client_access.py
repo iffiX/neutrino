@@ -10,6 +10,10 @@ once ``panel`` goes (transport.md, "The hub's local channel"). A stream closed t
 next ``open`` would get. A persistent or shared shell stays on its machine;
 only this client's stream to it closes.
 
+A machine whose desktop a client could open and no longer can gets a fresh
+seat password, which the machine's next state carries: the client may have
+read the old one.
+
 The routes run in the panel's request threads, and the sessions live on the
 channel's loop, so every close is handed onto the loop and waited for at most
 ``CHANNEL_CALL_TIMEOUT_S``.
@@ -17,12 +21,18 @@ channel's loop, so every close is handed onto the loop and waited for at most
 
 import logging
 
+from neutrino_hub.exceptions import (
+    AgentOfflineError,
+    StreamRefusedError,
+    VaultLockedError,
+)
 from neutrino_hub.modules.clients.constants import (
     CLIENT_CODE_DISABLED,
     CLIENT_CODE_PERMISSION_DENIED,
     CLIENT_DISABLED_RETRY_AFTER_S,
     CLIENT_PERMISSION_KINDS,
     CLIENT_PERMISSION_PANEL,
+    CLIENT_RDP_SERVICE_PREFIX,
 )
 from neutrino_hub.modules.clients.permissions import (
     client_permission,
@@ -32,6 +42,7 @@ from neutrino_hub.modules.clients.permissions import (
 from neutrino_hub.modules.clients.registry import ClientRegistry
 from neutrino_hub.modules.clients.rows import permission_rows
 from neutrino_hub.modules.devices.registry import DeviceRegistry
+from neutrino_hub.modules.services.constants import SERVICES_TYPE_RDP
 from neutrino_hub.web.panel_sign_in import may_open_panel
 
 LOGGER = logging.getLogger(__name__)
@@ -150,3 +161,76 @@ def lost_streams(permission, device_ids: list, rows: dict) -> list:
     if not is_permitted(permission, CLIENT_PERMISSION_PANEL):
         lost.append((CLIENT_PERMISSION_PANEL, "", ""))
     return lost
+
+
+def desktop_reach() -> dict:
+    """The machines whose desktop each client may open now.
+
+    Returns:
+        Client id to the frozenset of the stored devices whose ``rdp`` row
+        its permission allows; a client switched off reaches none.
+    """
+    registry = ClientRegistry()
+    device_ids = [device.id for device in DeviceRegistry().all_stored()]
+    reach = {}
+    for client in registry.all():
+        if client.is_disabled:
+            reach[client.id] = frozenset()
+            continue
+        permission = client_permission(registry, client)
+        reach[client.id] = frozenset(
+            device_id
+            for device_id in device_ids
+            if is_permitted(
+                permission,
+                SERVICES_TYPE_RDP,
+                device_id,
+                CLIENT_RDP_SERVICE_PREFIX + device_id,
+            )
+        )
+    return reach
+
+
+def rotate_lost_seat_passwords(runtime, before: dict) -> list:
+    """Give a fresh seat password to each machine a client reached the
+    desktop of before a change and reaches no more, and push it its state.
+
+    A machine with no seat password is left; a locked vault and a machine
+    whose socket does not take the state are logged.
+
+    Args:
+        runtime: The shared runtime, which holds the desired states and the
+            machines' sockets.
+        before: What :func:`desktop_reach` returned before the change.
+
+    Returns:
+        The machines given a fresh seat password, sorted.
+    """
+    after = desktop_reach()
+    lost = set()
+    for client_id, devices in before.items():
+        lost |= devices - after.get(client_id, frozenset())
+    rotated = []
+    for device_id in sorted(lost):
+        if not runtime.desired_states.has_seat_password(device_id):
+            continue
+        try:
+            runtime.desired_states.reset_seat_password(device_id)
+        except (VaultLockedError, OSError) as error:
+            LOGGER.warning(
+                "device %s: its seat password was not rotated: %s", device_id, error
+            )
+            continue
+        rotated.append(device_id)
+        LOGGER.info("device %s: seat password rotated, a client lost it", device_id)
+        if not runtime.agent_sessions.is_online(device_id):
+            continue
+        try:
+            runtime.push_desired_state(device_id)
+        except (AgentOfflineError, StreamRefusedError) as error:
+            LOGGER.warning(
+                "device %s takes its seat password at its next report: %s",
+                device_id,
+                error,
+            )
+    return rotated

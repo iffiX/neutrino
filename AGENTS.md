@@ -54,10 +54,11 @@ and leave this pointing at it.**
 | [design/agent.md](skills/core-code-author/design/agent.md) | Touching the agent: the hub and root as its only authorities, the four module states and `want`, the root-only control socket, the platform layer for Linux, Windows and macOS. |
 | [design/agent/module_template.md](skills/core-code-author/design/agent/module_template.md) | Touching any device module: the kinds by how a module runs and each `runner`, the run and the publish of a program run as an account, the hub side, what a module owns and what `modules/shared/` holds, icons, the disk layout. |
 | [design/agent/module_install.md](skills/core-code-author/design/agent/module_install.md) | Touching how software reaches a machine: the manifest and its platform entries, the five install methods (`agent`, `builtin`, `system`, `hub`, `container`), artifacts and digests, a Python environment, every download's sources, the source sets and how one source is chosen, the one presence check, module versions, what an uninstall removes. |
-| [design/agent/modules/](skills/core-code-author/design/agent/modules) | Touching one device module: one page per module (`terminal.md`, `remote_desktop.md`, `file_share.md`, `gitea.md`, `ollama.md`, `comfyui.md`, `containers.md`, `vscode.md`, `vs_codium.md`, `code_server.md` (no longer supported from 0.7.8), `cloudcli.md`, `codeg.md`, `dsh.md`, `codebuddy_code.md`, `kimi_code.md`, `openidea.md`, `siyuan.md`, `hermes_webui.md`, `ayakaleaf.md`, `astrbot.md`, `codex.md`, `claude_code.md`, `opencode.md`, `grok_build.md`, `minimax_code.md`, `qoder_cli.md`, `copilot_cli.md`, `gemini_cli.md`, `pi.md`, `agy.md`, `grok_build_desktop.md`, `zcode.md`), [design/agent/ai_tools.md](skills/core-code-author/design/agent/ai_tools.md) beside them for the machine's AI tools setting, and [design/agent/accounts.md](skills/core-code-author/design/agent/accounts.md) for a machine's accounts: the default account, the one module table with the accounts each module serves, `several`, `one` or `none`, and what follows each account's AI switch. |
+| [design/agent/modules/](skills/core-code-author/design/agent/modules) | Touching one device module: one page per module (`terminal.md`, `remote_desktop.md`, `file_share.md`, `gitea.md`, `ollama.md`, `comfyui.md`, `containers.md`, `ssh_server.md`, `vscode.md`, `vs_codium.md`, `code_server.md` (no longer supported from 0.7.8), `cloudcli.md`, `codeg.md`, `dsh.md`, `codebuddy_code.md`, `kimi_code.md`, `openidea.md`, `siyuan.md`, `hermes_webui.md`, `ayakaleaf.md`, `astrbot.md`, `codex.md`, `claude_code.md`, `opencode.md`, `grok_build.md`, `minimax_code.md`, `qoder_cli.md`, `copilot_cli.md`, `gemini_cli.md`, `pi.md`, `agy.md`, `grok_build_desktop.md`, `zcode.md`), [design/agent/ai_tools.md](skills/core-code-author/design/agent/ai_tools.md) beside them for the machine's AI tools setting, and [design/agent/accounts.md](skills/core-code-author/design/agent/accounts.md) for a machine's accounts: the default account, the one module table with the accounts each module serves, `several`, `one` or `none`, and what follows each account's AI switch. |
 | [design/third_party/](skills/core-code-author/design/third_party/rule.md) | Adding a folder under `third_party/` or a platform inside one: how the folders, their platform folders and their pages are named. |
 | [design/third_party/cc_switch_headless.md](skills/core-code-author/design/third_party/cc_switch_headless.md) | Touching `third_party/cc_switch_headless/`, its build or its pin: the command the client and the agent run to point AI tools at the gateway, its commands and codes, the changes made to the desktop cc-switch's checkout, each target's build, and taking a new upstream tag. |
 | [design/third_party/netbird.md](skills/core-code-author/design/third_party/netbird.md), [tailscale.md](skills/core-code-author/design/third_party/tailscale.md), [easytier.md](skills/core-code-author/design/third_party/easytier.md) | Touching `third_party/<engine>/android/`, `client/android/engine/`, their build scripts or pins: the program the Android app runs for each virtual network, its build, and what it does; the app's side is in client.md, "The Android app's virtual network". |
+| [design/security/](skills/core-code-author/design/security/model.md) | Touching anything that listens, reads a peer's bytes, runs as root or SYSTEM, keeps a secret, fetches a file, serves a page or contacts a public address: the attackers, the bar of 7.0 and how a finding is judged (`model.md`), the seven reviewers with their checklist, tools, fuzz targets and lab checks (`review.md`), what Neutrino contacts on the public network (`privacy.md`), and the known limitations (`limitation.md`). |
 | [design/general/tests.md](skills/core-code-author/design/general/tests.md) | Writing or moving any test: the eight blocks (agent / client / hub / go / cc_switch_headless / android / ios / integration), the mirror rule, what each area pins, what a change owes. |
 | [design/ui/visual.md](skills/core-code-author/design/ui/visual.md) | Touching panel CSS: what the accent and the glow may mean, button tiers, frames. |
 | [design/ui/ui_behavior.md](skills/core-code-author/design/ui/ui_behavior.md) | Touching panel pages or components: which idiom a screen reuses, per-panel apply bars, effect timing, ask before inventing an interaction. |
@@ -74,19 +75,26 @@ and leave this pointing at it.**
 ## Commands
 
 ```bash
-pip install -e "hub[dev]"            # nhub, black, pytest, pytest-xdist, pytest-cov, detect-secrets
+pip install -e "hub[dev]"            # nhub, black, pytest, pytest-xdist, pytest-cov, detect-secrets,
+                                     # hypothesis, bandit
 pip install -e agent                 # nagent
 pip install -e client/desktop        # nclient
 
 black --check hub agent client packaging  # REQUIRED before every commit
 python3 packaging/ci/scan_secrets.py # REQUIRED before every commit
+bandit --ini .bandit -r hub/neutrino_hub agent/neutrino_agent client/desktop/neutrino_client packaging -lll -ii
+python3 packaging/ci/scan_hosts.py   # every public host the product names, against its list
 cd hub && pytest -q -n 16 --dist loadgroup             # hub tests
 cd agent && pytest -q -n 16 --dist loadgroup           # agent tests
 cd client/desktop && pytest -q -n 16 --dist loadgroup  # desktop client tests
 cd transport && go vet ./... && go test -race ./...   # the transport
 cd agent/sshserver && go vet ./... && go test -race ./...  # the agent's SSH server
+go run github.com/securego/gosec/v2/cmd/gosec@v2.31.0 -quiet -severity high -confidence medium ./...
+go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...   # both in each Go module
+python3 packaging/ci/fuzz_all.py     # every fuzz target, 5 minutes together, before a release
+python3 packaging/ci/fuzz_all.py --target FuzzParse --each-s 180  # a changed parser's target
 python3 packaging/build/build_cc_switch_headless.py --test  # cc-switch-headless, in podman
-cd client/android && ./gradlew test lint   # Android app tests and lint
+cd client/android && ./gradlew ktlintCheck test lint   # Android app tests and lint
 cd client/ios && xcodegen generate && xcodebuild test -scheme Neutrino \
     -destination 'platform=iOS Simulator,name=iPhone 16'
                                      # iOS app tests, on macOS
@@ -151,6 +159,7 @@ third_party/          Third-party code Neutrino changes or builds into,
   netbird/android/    The Android app's NetBird, Tailscale and EasyTier
   tailscale/android/  programs, each built from its pinned release and
   easytier/android/   handed the phone's TUN device over a local socket.
+  tailscale/windows/  The one file the Windows build of tailscaled adds.
 client/
   desktop/
     neutrino_client/  The client: a person's session on Linux, Windows or
@@ -224,6 +233,11 @@ examples in the document named beside it.
   reaching a service account is `runuser -u <account> --`; sudo refuses to run
   under the unit's `NoNewPrivileges`.
   ([design/general/privilege.md](skills/core-code-author/design/general/privilege.md))
+- **No release holds a known weakness at 7.0 or higher.** A change that adds a
+  listener, a privileged step, a credential, a download or a public host reads
+  its rows of the checklist first, and a security fix stays local until the
+  tag. ([design/security/model.md](skills/core-code-author/design/security/model.md),
+  [agent_work_rule/commit.md](skills/core-code-author/agent_work_rule/commit.md))
 - **Documents open with a definition and never end with a summary.** No
   "note that", no recap section, no em dash inside a sentence, no verb a
   machine does not perform. ([doc-author/SKILL.md](skills/doc-author/SKILL.md))

@@ -16,14 +16,14 @@ import (
 func (p *peer) admitProbe(t *testing.T, hub *testHub, address, id string) (*connected, string) {
 	t.Helper()
 	c := p.connect(t, address, hub.key.Public, p.psk(), false)
-	frame := session.MakeFrame(session.FrameHello, map[string]any{"id": id, "protocol": knock.PROTOCOL, "role": p.role, "name": "n", "software": "neutrino_client/0.7.0", "is_probe": true})
+	frame := must(session.MakeFrame(session.FrameHello, map[string]any{"id": id, "protocol": knock.PROTOCOL, "role": p.role, "name": "n", "software": "neutrino_client/0.7.0", "is_probe": true}))
 	if err := c.control.WriteFrame(frame); err != nil {
 		t.Fatal(err)
 	}
 	opened := hub.python.waitEvent(t, "session_open")
 	sessionID := opened["session"].(string)
 	hub.python.waitFrame(t, session.FrameHello)
-	welcome := session.MakeFrame(session.FrameWelcome, map[string]any{"id": "hub", "protocol": knock.PROTOCOL, "role": "hub", "name": "h", "software": "neutrino_hub/0.7.0", "time": 1.5})
+	welcome := must(session.MakeFrame(session.FrameWelcome, map[string]any{"id": "hub", "protocol": knock.PROTOCOL, "role": "hub", "name": "h", "software": "neutrino_hub/0.7.0", "time": 1.5}))
 	if err := hub.hub.WriteFrame(sessionID, welcome, false); err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestAProbeNeverReplacesTheLiveSessionAndASecondReplacesTheFirst(t *testing.
 			t.Fatalf("session %s is gone", id)
 		}
 	}
-	_ = live.control.WriteFrame(session.MakeFrame(session.FramePing, map[string]any{"nonce": "live"}))
+	_ = live.control.WriteFrame(must(session.MakeFrame(session.FramePing, map[string]any{"nonce": "live"})))
 	if kind, _ := live.readFrame(t); kind != session.FramePong {
 		t.Fatalf("the live session answered %s", kind)
 	}
@@ -109,8 +109,8 @@ func TestAProbeAnswersPingAndPassesNoOtherFrame(t *testing.T) {
 	client := newPeer(t, hub, "cli2", "client")
 	probe, _ := client.admitProbe(t, hub, address, "cli2")
 
-	_ = probe.control.WriteFrame(session.MakeFrame(session.FrameReport, map[string]any{"state_hash": "x"}))
-	_ = probe.control.WriteFrame(session.MakeFrame(session.FramePing, map[string]any{"nonce": "p"}))
+	_ = probe.control.WriteFrame(must(session.MakeFrame(session.FrameReport, map[string]any{"state_hash": "x"})))
+	_ = probe.control.WriteFrame(must(session.MakeFrame(session.FramePing, map[string]any{"nonce": "p"})))
 	if kind, _ := probe.readFrame(t); kind != session.FramePong {
 		t.Fatalf("the probe answered %s", kind)
 	}

@@ -1,0 +1,14 @@
+# Every text file is checked out with LF on every system: a manifest names the
+# sha256 of some, and a package built on Windows ships the rest as they are.
+* text=auto eol=lf
+
+*.7z binary
+*.bin binary
+*.br binary
+*.jar binary
+*.jpg binary
+*.png binary
+*.squashfs binary
+*.ttf binary
+*.webp binary
+*.woff2 binary

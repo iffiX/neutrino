@@ -47,7 +47,7 @@ func dialGuestAt(t *testing.T, hub *hubSide, address, ufrag, password, ticket st
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := conn.Write(gate.GuestOpenRecord(gate.GuestOpen{Protocol: knock.PROTOCOL, Ticket: ticket})); err != nil {
+	if _, err := conn.Write(must(gate.GuestOpenRecord(gate.GuestOpen{Protocol: knock.PROTOCOL, Ticket: ticket}))); err != nil {
 		t.Fatal(err)
 	}
 	message := make([]byte, 1024)
@@ -76,14 +76,14 @@ func dialGuestAt(t *testing.T, hub *hubSide, address, ufrag, password, ticket st
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := stream.Write(session.OpenRecord(session.KindControl, nil)); err != nil {
+	if _, err := stream.Write(must(session.OpenRecord(session.KindControl, nil))); err != nil {
 		t.Fatal(err)
 	}
 	control := session.NewControlStream(stream)
 	if answer, err := control.ReadAnswer(); err != nil || answer != nil {
 		t.Fatalf("control stream answer %v: %v", answer, err)
 	}
-	hello := session.MakeFrame(session.FrameHello, map[string]any{"id": id, "protocol": knock.PROTOCOL, "role": "guest", "name": "guest", "software": "neutrino_web/0.6.0"})
+	hello := must(session.MakeFrame(session.FrameHello, map[string]any{"id": id, "protocol": knock.PROTOCOL, "role": "guest", "name": "guest", "software": "neutrino_web/0.6.0"}))
 	if err := control.WriteFrame(hello); err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func (g *guestSide) open(t *testing.T, kind string, args map[string]any) (io.Rea
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := stream.Write(session.OpenRecord(kind, args)); err != nil {
+	if _, err := stream.Write(must(session.OpenRecord(kind, args))); err != nil {
 		t.Fatal(err)
 	}
 	reader := bufio.NewReader(stream)
@@ -181,7 +181,7 @@ func TestGuestThroughTheGate(t *testing.T) {
 	}
 	first.echo(t)
 
-	first.control.WriteFrame(session.MakeFrame(session.FrameService, map[string]any{"request": "r1", "id": "echo"}))
+	first.control.WriteFrame(must(session.MakeFrame(session.FrameService, map[string]any{"request": "r1", "id": "echo"})))
 	reply, err := first.control.ReadFrame()
 	if err != nil {
 		t.Fatal(err)
@@ -333,7 +333,7 @@ func TestGuestCloseBehindBulkStreamsOnASlowLine(t *testing.T) {
 	}
 	defer stream.Close()
 	started := time.Now()
-	if _, err := stream.Write(session.OpenRecord(session.KindConnect, map[string]any{"id": "app"})); err != nil {
+	if _, err := stream.Write(must(session.OpenRecord(session.KindConnect, map[string]any{"id": "app"}))); err != nil {
 		t.Fatal(err)
 	}
 	_ = stream.SetReadDeadline(time.Now().Add(20 * time.Second))

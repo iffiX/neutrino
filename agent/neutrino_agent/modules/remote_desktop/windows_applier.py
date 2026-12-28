@@ -1,15 +1,16 @@
 """The agent's copy of RustDesk on Windows, as the ``RustDesk`` service.
 
 With the switch on the service ``RustDesk`` runs the agent's copy,
-``AUTO_START`` as LocalSystem, and is created when none exists. A service
-of that name found running something else is reconfigured, and its image
-path, start type and whether it ran are kept in ``kept\\service.json``
-first. With the switch off the agent's service is stopped; it is deleted
-when the agent created it, and otherwise given back what was kept and
-started again when it ran. The service's configuration is read from the
-service control manager, and RustDesk's processes from the process table.
+``AUTO_START`` as LocalSystem, and is created when none exists. With the
+switch off the agent's service is stopped and deleted. A RustDesk the
+person installed under ``Program Files\\RustDesk`` is a conflict, which the
+module reports and the person's press removes by its own uninstaller with
+no window, then its folder, its uninstall entry and its shortcuts. The
+service's configuration is read from the service control manager, and
+RustDesk's processes from the process table.
 
-Not pure: drives the service manager and ends processes.
+Not pure: drives the service manager, runs the person's uninstaller and
+ends processes.
 """
 
 # PEP 604 unions below are annotations only; this keeps them lazy so the
@@ -23,22 +24,33 @@ import re
 import time
 
 from neutrino_agent.modules.remote_desktop.constants import (
-    REMOTE_DESKTOP_KEPT_SERVICE_NAME,
     REMOTE_DESKTOP_POLL_S,
     REMOTE_DESKTOP_STOP_TIMEOUT_S,
     REMOTE_DESKTOP_VIEWER_FLAGS,
     REMOTE_DESKTOP_WINDOWS_DISPLAY_NAME,
+    REMOTE_DESKTOP_WINDOWS_PERSON_DIR_NAME,
+    REMOTE_DESKTOP_WINDOWS_PERSON_SHORTCUTS,
     REMOTE_DESKTOP_WINDOWS_PROCESS_PREFIX,
     REMOTE_DESKTOP_WINDOWS_PROGRAM_FILES_DEFAULT,
+    REMOTE_DESKTOP_WINDOWS_PROGRAM_NAME,
     REMOTE_DESKTOP_WINDOWS_PROGRAM_PARTS,
     REMOTE_DESKTOP_WINDOWS_SERVICE,
     REMOTE_DESKTOP_WINDOWS_SERVICE_STATES,
     REMOTE_DESKTOP_WINDOWS_SETTINGS_PARTS,
     REMOTE_DESKTOP_WINDOWS_START_MODES,
     REMOTE_DESKTOP_WINDOWS_SYSTEM_ROOT_DEFAULT,
+    REMOTE_DESKTOP_WINDOWS_UNINSTALL_ARGUMENTS,
+    REMOTE_DESKTOP_WINDOWS_UNINSTALL_WAIT_S,
 )
-from neutrino_agent.modules.remote_desktop.records import read_json, write_json
+from neutrino_agent.modules.shared.conflict import (
+    CONFLICT_SOURCE_APP,
+    file_version,
+    is_plain_path,
+    run_uninstall,
+    uninstall_entry,
+)
 from neutrino_agent.modules.shared.subprocess_run import run as run_command
+from neutrino_agent.modules.shared.unpacked_tree import remove_tree
 from neutrino_agent.platforms import win32
 from neutrino_agent.platforms.windows_processes import WindowsProcessTable
 
@@ -48,9 +60,11 @@ NETSTAT_COMMAND = ("netstat", "-ano", "-p", "TCP")
 NETSTAT_V6_COMMAND = ("netstat", "-ano", "-p", "TCPv6")
 STOPPED_PATTERN = re.compile(r"STATE\s*:\s*1\b")
 RUNNING_PATTERN = re.compile(r"STATE\s*:\s*4\b")
-# The start types sc.exe takes, by the word Win32_Service reports.
-START_TYPES = {"auto": "auto", "manual": "demand", "disabled": "disabled"}
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+# The machine's uninstall list, as reg.exe names it.
+UNINSTALL_LIST_KEY_PATH = (
+    "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\"
+)
 # Where Windows Installer parks an executable it replaced while it ran.
 INSTALLER_PARKING_FOLDER = "config.msi"
 
@@ -224,7 +238,7 @@ def read_service(name: str, *, advapi32=None) -> dict:
 
 
 class RemoteDesktopWindowsApplier:
-    """Takes RustDesk over on Windows and gives it back."""
+    """Registers the agent's RustDesk on Windows, and finds and removes a person's copy."""
 
     def __init__(
         self,
@@ -236,10 +250,15 @@ class RemoteDesktopWindowsApplier:
         program: str = "",
         program_of=process_program,
         sleep=time.sleep,
+        read_entry=uninstall_entry,
+        read_file_version=file_version,
+        person_folder: str = "",
+        join=ntpath.join,
     ):
         """
         Args:
-            kept_dir: Where what is kept aside goes.
+            kept_dir: The module's folder of kept files; the person's
+                uninstaller logs beside it.
             run: Runs one command as :func:`subprocess_run.run` does; None
                 runs it.
             read_service_detail: Reads one service by its name as
@@ -251,6 +270,13 @@ class RemoteDesktopWindowsApplier:
             program: The agent's copy; empty is the one under Program Files.
             program_of: Reads one pid's program.
             sleep: Waits a number of seconds.
+            read_entry: Called with a folder; the uninstall list's entry of
+                the program installed in it, as :func:`conflict.uninstall_entry`.
+            read_file_version: Called with a program; its version resource's
+                version.
+            person_folder: Where a person's RustDesk is looked for; empty is
+                ``RustDesk`` under Program Files.
+            join: Joins path parts, Windows' way unless told otherwise.
         """
         self.program = program or program_path()
         self._kept_dir = kept_dir
@@ -261,6 +287,103 @@ class RemoteDesktopWindowsApplier:
         self._processes = processes if processes is not None else WindowsProcessTable()
         self._program_of = program_of
         self._sleep = sleep
+        self._read_entry = read_entry
+        self._file_version = read_file_version
+        self._person_folder_path = person_folder
+        self._join = join
+
+    def person_copy(self) -> dict:
+        """A RustDesk the person installed under ``Program Files\\RustDesk``.
+
+        Returns:
+            ``{folder, version, source}``, the version the uninstall list
+            names, else the program's version resource; empty when it is
+            not there.
+        """
+        folder = self._person_folder()
+        program = self._join(folder, REMOTE_DESKTOP_WINDOWS_PROGRAM_NAME)
+        if not os.path.isfile(program):
+            return {}
+        version = str(self._read_entry(folder).get("DisplayVersion", "") or "")
+        if not version:
+            try:
+                version = self._file_version(program)
+            except OSError:
+                version = ""
+        return {"folder": folder, "version": version, "source": CONFLICT_SOURCE_APP}
+
+    def remove_person_copy(self, copy: dict, *, log=print) -> None:
+        """Run the person's RustDesk's own uninstaller with no window, then delete what it leaves.
+
+        Its uninstaller deletes the service of RustDesk's name, the agent's
+        too; the switch's next apply registers the agent's again.
+
+        Args:
+            copy: The copy, as :meth:`person_copy` gives it.
+            log: Called with a line for each thing done.
+
+        Raises:
+            InstallError: When the uninstaller fails.
+            OSError: When a leftover cannot be deleted.
+        """
+        folder = str(copy.get("folder", "") or "")
+        if not folder or not is_plain_path(folder):
+            return
+        program = self._join(folder, REMOTE_DESKTOP_WINDOWS_PROGRAM_NAME)
+        entry = self._read_entry(folder)
+        if entry:
+            run_uninstall(
+                entry,
+                log_path=self._join(ntpath.dirname(self._kept_dir), "uninstall.log"),
+                arguments=REMOTE_DESKTOP_WINDOWS_UNINSTALL_ARGUMENTS,
+            )
+        elif os.path.isfile(program):
+            self._run(
+                [program, *REMOTE_DESKTOP_WINDOWS_UNINSTALL_ARGUMENTS],
+                is_checked=False,
+                timeout_s=REMOTE_DESKTOP_WINDOWS_UNINSTALL_WAIT_S,
+            )
+        waited = 0.0
+        while (
+            os.path.isfile(program) and waited < REMOTE_DESKTOP_WINDOWS_UNINSTALL_WAIT_S
+        ):
+            self._sleep(REMOTE_DESKTOP_POLL_S)
+            waited += REMOTE_DESKTOP_POLL_S
+        prefix = folder.lower() + "\\"
+        self._end(
+            [
+                pid
+                for pid, image, _ in self._rustdesk()
+                if image.lower().startswith(prefix)
+            ]
+        )
+        remove_tree(folder)
+        for parts in REMOTE_DESKTOP_WINDOWS_PERSON_SHORTCUTS:
+            root = os.environ.get(parts[0], "")
+            path = self._join(root, *parts[1:]) if root else ""
+            if not path or not is_plain_path(path):
+                continue
+            if os.path.isdir(path):
+                remove_tree(path)
+            else:
+                os.unlink(path)
+        key = str(entry.get("key", "") or "")
+        if key and not key.startswith("{"):
+            self._run(
+                ["reg", "delete", UNINSTALL_LIST_KEY_PATH + key, "/f"],
+                is_checked=False,
+            )
+        log(f"remote_desktop: removed the RustDesk in {folder}")
+
+    def _person_folder(self) -> str:
+        """Where the publisher's installer puts RustDesk for the whole machine."""
+        if self._person_folder_path:
+            return self._person_folder_path
+        root = (
+            os.environ.get("ProgramFiles")
+            or REMOTE_DESKTOP_WINDOWS_PROGRAM_FILES_DEFAULT
+        )
+        return ntpath.join(root, REMOTE_DESKTOP_WINDOWS_PERSON_DIR_NAME)
 
     def is_copy_present(self) -> bool:
         """Whether the agent's copy is on the machine."""
@@ -297,28 +420,6 @@ class RemoteDesktopWindowsApplier:
             [SC, "query", REMOTE_DESKTOP_WINDOWS_SERVICE], is_checked=False
         ).stdout
         return bool(RUNNING_PATTERN.search(state))
-
-    def keep_aside(self) -> dict:
-        """Record the service of RustDesk's name when it is not the agent's.
-
-        Returns:
-            ``{"image_path", "start_mode", "is_running", "display_name"}``,
-            empty when there is none or it is the agent's.
-
-        Raises:
-            OSError: When the record cannot be written.
-        """
-        service = self._service()
-        if not service.get("is_present") or self._is_own(service):
-            return {}
-        kept = {
-            "image_path": str(service.get("image_path", "")),
-            "start_mode": str(service.get("start_mode", "")),
-            "is_running": str(service.get("state", "")).lower() == "running",
-            "display_name": str(service.get("display_name", "")),
-        }
-        write_json(os.path.join(self._kept_dir, REMOTE_DESKTOP_KEPT_SERVICE_NAME), kept)
-        return kept
 
     def stop_hosts(self) -> None:
         """Stop the service and end every RustDesk host left, viewers aside."""
@@ -362,44 +463,15 @@ class RemoteDesktopWindowsApplier:
         self._run([SC, "start", REMOTE_DESKTOP_WINDOWS_SERVICE])
 
     def unregister(self) -> None:
-        """Stop the agent's service, delete it unless a kept one is to be
-        given back, and end its copy.
+        """Stop and delete the agent's service, and end its copy.
 
         Raises:
             subprocess.CalledProcessError: When sc.exe refuses the delete.
         """
         if self._is_own(self._service()):
             self._stop_service()
-            if not os.path.isfile(self._kept_path()):
-                self._run([SC, "delete", REMOTE_DESKTOP_WINDOWS_SERVICE])
+            self._run([SC, "delete", REMOTE_DESKTOP_WINDOWS_SERVICE])
         self._end(self.copy_pids())
-
-    def restore(self) -> None:
-        """Give the service back what :meth:`keep_aside` kept, and start it
-        when it ran.
-
-        Raises:
-            subprocess.CalledProcessError: When sc.exe refuses.
-        """
-        kept = read_json(self._kept_path())
-        if not kept:
-            return
-        verb = "config" if self._service().get("is_present") else "create"
-        command = [
-            SC,
-            verb,
-            REMOTE_DESKTOP_WINDOWS_SERVICE,
-            "binPath=",
-            str(kept.get("image_path", "")),
-            "start=",
-            START_TYPES.get(str(kept.get("start_mode", "")).lower(), "auto"),
-        ]
-        if kept.get("display_name"):
-            command += ["DisplayName=", str(kept["display_name"])]
-        self._run(command)
-        if kept.get("is_running"):
-            self._run([SC, "start", REMOTE_DESKTOP_WINDOWS_SERVICE])
-        os.unlink(self._kept_path())
 
     def copy_pids(self) -> list:
         """The processes of the agent's copy."""
@@ -463,9 +535,6 @@ class RemoteDesktopWindowsApplier:
 
     def _is_own(self, service: dict) -> bool:
         return self.program.lower() in str(service.get("image_path", "")).lower()
-
-    def _kept_path(self) -> str:
-        return os.path.join(self._kept_dir, REMOTE_DESKTOP_KEPT_SERVICE_NAME)
 
     def _stop_service(self) -> None:
         self._run([SC, "stop", REMOTE_DESKTOP_WINDOWS_SERVICE], is_checked=False)

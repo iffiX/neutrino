@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"io"
+	"log"
 	"net"
 	"os"
 	"syscall"
@@ -216,4 +217,46 @@ func TestDoneWhenTheAppGoes(t *testing.T) {
 	if _, err := channel.AwaitStart(); err != ErrChannelClosed {
 		t.Fatalf("err %v", err)
 	}
+}
+
+// unixPair is the two ends of a unix stream socket pair.
+func unixPair(t *testing.T) (*net.UnixConn, *net.UnixConn) {
+	t.Helper()
+	fds, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ends := make([]*net.UnixConn, 2)
+	for i, fd := range fds {
+		file := os.NewFile(uintptr(fd), "control")
+		conn, err := net.FileConn(file)
+		file.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		ends[i] = conn.(*net.UnixConn)
+	}
+	return ends[0], ends[1]
+}
+
+// FuzzControlChannelRead writes any bytes as the app's lines and checks that
+// the engine's reading ends when the app goes.
+func FuzzControlChannelRead(f *testing.F) {
+	f.Add([]byte(`{"kind":"start","hostname":"phone","sdk_int":35}` + "\n" + `{"kind":"tun","is_ok":true}` + "\n"))
+	f.Add([]byte(`{"kind":"host_dns","host_dns":["192.0.2.1"]}` + "\n" + `{"kind":"stop"}` + "\nnot json\n"))
+	f.Add([]byte(`{"kind":"renew"}{"kind":"renew"}`))
+	log.SetOutput(io.Discard)
+	defer log.SetOutput(os.Stderr)
+	f.Fuzz(func(t *testing.T, data []byte) {
+		app, engine := unixPair(t)
+		channel := NewControlChannel(engine)
+		defer channel.Close()
+		_, _ = app.Write(data)
+		app.Close()
+		select {
+		case <-channel.Done():
+		case <-time.After(5 * time.Second):
+			t.Fatal("the channel still reads after the app went")
+		}
+	})
 }

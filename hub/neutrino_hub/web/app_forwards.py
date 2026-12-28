@@ -1,12 +1,13 @@
 """The hub's app forwards: a listener of its own in front of one web entry.
 
-The Services page's Open starts one for a browser that reached the panel
-directly (protocol.md, "The app forwards"). A forward listens where the
-panel listens, and on ``[::1]`` beside an IPv4 address, at the first port of
-its range free on both, and joins each
+The Services page's Open starts one for a browser on the hub itself, which
+reached the panel at a loopback address (protocol.md, "The app forwards"). A
+forward listens on ``127.0.0.1``, and on ``[::1]`` where the machine has it,
+at the first port of its range free on both, and joins each
 connection to the entry's far end: the hub transport's loopback forward to a
 machine's port, or a declared app's host. It reads each request's head,
-writes ``Host`` and ``Origin`` as loopback's, takes the panel's session
+refuses a ``Host`` that names no loopback host, writes ``Host`` and
+``Origin`` as loopback's, takes the panel's session
 cookie out, or every ``neutrino_`` cookie for a page no forwarder of the
 agent's serves, and passes every other byte on unread. A forward with no open
 connection for the idle time ends.
@@ -32,8 +33,13 @@ from neutrino_hub.web.constants import (
     WEB_SESSION_COOKIE_PREFIX,
 )
 
-# The host every request's Host and Origin are written with.
+# The host the forwards listen on, and every request's Host and Origin are
+# written with.
 LOOPBACK_HOST = "127.0.0.1"
+# The hosts a request's Host may name, and the end of a name under
+# ``localhost``, which a browser resolves to loopback itself.
+LOOPBACK_NAMES = ("127.0.0.1", "localhost", "[::1]")
+LOOPBACK_SUFFIX = ".localhost"
 # The bytes one read of a relayed stream takes at most.
 COPY_CHUNK_BYTES = 65536
 # The connections a forward's listening socket queues before it accepts them.
@@ -44,6 +50,7 @@ SCHEME_PORTS = {"http": "80", "https": "443"}
 STATUS_LINES = {
     403: b"HTTP/1.1 403 Forbidden",
     411: b"HTTP/1.1 411 Length Required",
+    421: b"HTTP/1.1 421 Misdirected Request",
     502: b"HTTP/1.1 502 Bad Gateway",
 }
 
@@ -122,14 +129,16 @@ def rewrite_request_head(
         The head with ``Host`` as ``127.0.0.1:<port>``, the forward's own
         ``Origin`` written the same way, and every cookie whose name starts
         with ``neutrino_session_`` taken out, or with ``neutrino_`` for a
-        page no forwarder serves; or a refusal, 403 for another ``Origin``
-        and 411 for ``Transfer-Encoding`` or an unreadable
-        ``Content-Length``.
+        page no forwarder serves; or a refusal, 421 for a ``Host`` that
+        names no loopback host, 403 for another ``Origin`` and 411 for
+        ``Transfer-Encoding`` or an unreadable ``Content-Length``.
     """
     lines = head.split(b"\r\n")
     request_line, fields = lines[0], [line for line in lines[1:] if line]
     headers = [_split_field(line) for line in fields]
     received_host = _value(headers, b"host")
+    if not _is_loopback_host(received_host):
+        return RequestHead(head=b"", status=421)
     place = f"{LOOPBACK_HOST}:{port}"
     prefix = WEB_SESSION_COOKIE_PREFIX if has_forwarder else WEB_NEUTRINO_COOKIE_PREFIX
     written = [request_line]
@@ -208,6 +217,16 @@ def _kept_cookies(value: bytes, prefix: str) -> bytes:
     return b"; ".join(kept)
 
 
+def _is_loopback_host(host: bytes) -> bool:
+    """Whether a ``Host`` names a loopback host, whatever its port."""
+    text = host.decode("latin-1").strip().lower()
+    if text.startswith("["):
+        name = text[: text.find("]") + 1]
+    else:
+        name = text.partition(":")[0]
+    return name in LOOPBACK_NAMES or name.endswith(LOOPBACK_SUFFIX)
+
+
 def _host_place(scheme: str, host: bytes) -> str:
     """A ``Host`` as an origin's place, its scheme's default port dropped."""
     text = host.decode("latin-1").strip().lower()
@@ -280,7 +299,6 @@ class AppForwardTable:
         *,
         hub_forwards,
         tls_context_of,
-        listen_host: str,
         clock=time.monotonic,
         port_min: int = WEB_APP_FORWARD_PORT_MIN,
         port_max: int = WEB_APP_FORWARD_PORT_MAX,
@@ -295,7 +313,6 @@ class AppForwardTable:
                 forwards reach a machine's port.
             tls_context_of: Returns the server context an https entry's
                 forward ends the browser's TLS with, the panel's served one.
-            listen_host: The address the forwards listen on, the panel's.
             clock: The monotonic clock idleness is measured by.
             port_min: The range's first port.
             port_max: The range's last port.
@@ -306,7 +323,6 @@ class AppForwardTable:
             is_ipv6: Says whether the machine has the IPv6 loopback, which a
                 forward also listens on beside an IPv4 address.
         """
-        self.listen_host = listen_host
         self._hub_forwards = hub_forwards
         self._tls_context_of = tls_context_of
         self._clock = clock
@@ -403,7 +419,7 @@ class AppForwardTable:
             if context is None:
                 raise RuntimeError("the panel serves no TLS context")
         held = {forward.port for forward in self._forwards.values()}
-        hosts = with_ipv6_loopback(self.listen_host, self._is_ipv6)
+        hosts = with_ipv6_loopback(LOOPBACK_HOST, self._is_ipv6)
         for port in range(self._port_min, self._port_max + 1):
             if port in held:
                 continue

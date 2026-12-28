@@ -117,7 +117,6 @@
   "code.share_session_conflict": "Windows уже подключена к этому серверу под другим именем входа; сначала отключите это соединение.",
   "code.share_unreachable": "Хост недоступен.",
   "code.shell_program_unusable": "Та машина не может запустить {path}",
-  "code.shell_unknown": "На хабе этот терминал больше не открыт",
   "code.ssh_entry_unknown": "Машина {machine} не предоставляет SSH для учётной записи {account}.",
   "code.ssh_jump_invalid": "Недопустимый промежуточный хост: поле {field} заполнено неверно.",
   "code.ssh_jump_name_taken": "Промежуточный хост с именем {name} уже есть.",

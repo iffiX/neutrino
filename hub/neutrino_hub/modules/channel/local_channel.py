@@ -46,28 +46,75 @@ from neutrino_hub.utils.owned_tasks import start_owned_task
 LOGGER = logging.getLogger(__name__)
 
 
-async def open_local_connection(address: str) -> tuple:
+async def open_local_connection(
+    address: str, *, server_pid_of=None, pipe_server_pid=None
+) -> tuple:
     """Connect to the transport's listener.
+
+    On Windows the pipe is closed unused unless the transport this process
+    started serves it: any account can make a pipe of a free name, and the
+    first line is the secret.
 
     Args:
         address: The socket's path, or the pipe's name on Windows.
+        server_pid_of: Returns the transport's process id; None is none,
+            which no pipe matches.
+        pipe_server_pid: Reads the process serving a pipe from its handle;
+            None reads it from Windows.
 
     Returns:
         ``(reader, writer)``.
 
     Raises:
         OSError: When nothing listens there.
+        PermissionError: When another process serves the pipe.
     """
     if sys.platform == "win32":
         loop = asyncio.get_running_loop()
         reader = asyncio.StreamReader(limit=CHANNEL_CONTROL_LINE_BYTES_MAX)
         protocol = asyncio.StreamReaderProtocol(reader)
         transport, _ = await loop.create_pipe_connection(lambda: protocol, address)
+        try:
+            served_by = served_pipe_pid(transport, pipe_server_pid)
+        except OSError:
+            transport.close()
+            raise
+        expected = server_pid_of() if server_pid_of is not None else 0
+        if not expected or served_by != expected:
+            transport.close()
+            raise PermissionError(
+                f"{address} is served by process {served_by}, not the transport"
+                f" {expected}"
+            )
         writer = asyncio.StreamWriter(transport, protocol, reader, loop)
         return reader, writer
     return await asyncio.open_unix_connection(
         address, limit=CHANNEL_CONTROL_LINE_BYTES_MAX
     )
+
+
+def served_pipe_pid(transport, pipe_server_pid=None) -> int:
+    """The process serving the pipe an asyncio transport holds.
+
+    Args:
+        transport: The pipe connection's asyncio transport.
+        pipe_server_pid: Reads the process from a handle; None asks Windows.
+
+    Returns:
+        The process id.
+
+    Raises:
+        OSError: When the handle is not there or Windows does not say.
+    """
+    pipe = transport.get_extra_info("pipe")
+    handle = getattr(pipe, "handle", pipe)
+    if handle is None:
+        raise OSError("the pipe's handle is gone")
+    if pipe_server_pid is not None:
+        return pipe_server_pid(int(handle))
+    from neutrino_hub.platforms import win32
+
+    return win32.pipe_server_pid(int(handle))
 
 
 def encode_line(body: dict) -> bytes:

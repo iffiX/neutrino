@@ -38,12 +38,39 @@ env:
 jobs:
   # The tag and every package name one version: `version` in the three
   # pyproject.toml and neutrinoVersion in the Android app's gradle.properties,
-  # which the iOS build reads off the hub's. Every job waits for it.
+  # which the iOS build reads off the hub's. On a tag, ci.yml has passed on
+  # the tagged commit. Every job waits for it.
   version:
     name: one version in the tag and every package
     runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@v7
+      # A run still going is waited for, at most two hours; a tag on a commit
+      # with no passing run of ci.yml builds nothing.
+      - name: Wait for ci.yml to pass on the tagged commit
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs_path="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&per_page=100"  # scan: allow
+          for attempt in $(seq 1 120); do
+            runs=$(gh api "$runs_path" --jq '[.workflow_runs[] | {status, conclusion}]') || exit 1
+            [ -n "$runs" ] || exit 1
+            if echo "$runs" | jq -e 'any(.[]; .status == "completed" and .conclusion == "success")' >/dev/null; then
+              echo "ci.yml passed on $GITHUB_SHA"
+              exit 0
+            fi
+            if ! echo "$runs" | jq -e 'any(.[]; .status != "completed")' >/dev/null; then
+              echo "ci.yml has no passing run on $GITHUB_SHA"
+              exit 1
+            fi
+            sleep 60
+          done
+          echo "ci.yml did not finish on $GITHUB_SHA within two hours"
+          exit 1
       - name: Compare the tag with the four version lines
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' hub/pyproject.toml)
@@ -81,7 +108,7 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          go-version: "1.27.3"
+          go-version: "1.27.5"
           cache-dependency-path: |
             transport/go.sum
             agent/sshserver/go.sum
@@ -93,11 +120,59 @@ jobs:
       - if: hashFiles('agent/sshserver/go.mod') != ''
         run: python3 packaging/build/build_ssh_server.py --target ${{ matrix.target }} --output-dir dist
 
+      # The known vulnerabilities each of Neutrino's built programs carries
+      # (design/security/review.md, "The tools"); the draft waits for it.
+      # Tailscale's two programs are its pinned release, whose notices are
+      # read at each release.
+      - name: govulncheck on the built programs
+        run: |
+          for program in dist/go/${{ matrix.target }}/neutrino_*; do
+            go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -mode binary "$program"
+          done
+
       - uses: actions/upload-artifact@v7
         with:
           name: go_${{ matrix.target }}
           path: dist/go/${{ matrix.target }}/*
           if-no-files-found: error
+
+  # The known vulnerabilities of every dependency by its version, reported
+  # and never blocking (design/security/review.md, "The tools"): the same
+  # three scanners as ci.yml's job of the name, for the tagged tree.
+  dependencies:
+    name: dependency scanners, report only
+    needs: [version]
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.5"
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: osv-scanner
+        run: go run github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.1 scan source -r . || true
+
+      - name: pip-audit
+        run: |
+          pip install pip-audit==2.10.1
+          for package in hub agent client/desktop; do pip-audit "./$package" || true; done
+
+      - name: cargo audit
+        run: |
+          cargo install cargo-audit --locked --version 0.23.0
+          cc_switch="$(python3 -c 'import sys; sys.path.insert(0, "packaging/build"); import build_cc_switch_headless as b; print(b.checkout("")[1])' | tail -1)"
+          mkdir -p "$RUNNER_TEMP/easytier"
+          easytier="$(python3 -c 'import sys, pathlib; sys.path.insert(0, "packaging/build"); import build_core_easytier as b; print(b.fetch_source(pathlib.Path(sys.argv[1])))' "$RUNNER_TEMP/easytier" | tail -1)"
+          cargo audit -f "$cc_switch/src-tauri/Cargo.lock" || true
+          cargo audit -f "$easytier/Cargo.lock" || true
 
   # cc-switch-headless for every target, built once for both editions from
   # this tree and the pinned upstream tag
@@ -769,7 +844,7 @@ jobs:
       - uses: actions/setup-go@v7
         if: steps.cores.outputs.cache-hit != 'true'
         with:
-          go-version: "1.27.3"
+          go-version: "1.27.5"
 
       - name: Install what building the cores needs
         if: steps.cores.outputs.cache-hit != 'true'
@@ -864,7 +939,7 @@ jobs:
       # The transport's framework, the second core the cache key names.
       - uses: actions/setup-go@v7
         with:
-          go-version: "1.27.3"
+          go-version: "1.27.5"
 
       - name: Put the transport into the app
         run: python3 packaging/build/build_core_transport.py
@@ -919,6 +994,7 @@ jobs:
     needs:
       [
         version,
+        go_programs,
         cc_switch_headless,
         hub,
         hub_macos,

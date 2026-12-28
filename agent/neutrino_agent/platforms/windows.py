@@ -44,6 +44,7 @@ from neutrino_agent.constants import (
     AGENT_RUN_AS_SESSION_SCRIPT_NAME,
     AGENT_RUN_AS_TASK_PREFIX,
     AGENT_RUN_AS_TIMEOUT_MIN_S,
+    AGENT_SERVICE_ACCOUNT_DESCRIPTION,
     AGENT_STEP_DOWN_TIMEOUT_S,
     AGENT_WINDOWS_BINARY_NAME,
     AGENT_WINDOWS_PROGRAM_FILES_DEFAULT,
@@ -566,8 +567,8 @@ class WindowsPlatform(AgentPlatform):
         """The enabled local accounts that are people and have a profile.
 
         The accounts Windows makes for itself, the ones the file share
-        made, whose description starts with its marker, and an account that
-        never signed in are left out.
+        made, whose description starts with its marker, a module's service
+        account, and an account that never signed in are left out.
 
         Returns:
             Account names, sorted; empty when the accounts cannot be listed.
@@ -584,6 +585,8 @@ class WindowsPlatform(AgentPlatform):
             if name.lower() in WINDOWS_BUILTIN_ACCOUNTS:
                 continue
             if user["description"].startswith(SAMBA_WINDOWS_MARKER):
+                continue
+            if user["description"] == AGENT_SERVICE_ACCOUNT_DESCRIPTION:
                 continue
             if not has_profile(name, advapi32=self._advapi32, kernel32=self._kernel32):
                 continue

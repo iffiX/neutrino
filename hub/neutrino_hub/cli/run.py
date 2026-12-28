@@ -60,6 +60,7 @@ from neutrino_hub.modules.cliproxyapi.constants import (
 from neutrino_hub.modules.netbird.constants import NETBIRD_HUB_STATE_DIR
 from neutrino_hub.modules.netbird.run_part import (
     child_start_lines as netbird_start_lines,
+    ensure_socket_folder as ensure_netbird_socket_folder,
 )
 from neutrino_hub.modules.tailscale.run_part import (
     child_start_lines as tailscale_start_lines,
@@ -550,7 +551,6 @@ def _serve_panel(arguments) -> int:
         return 1
     _prepare_transport()
     _finish_first_run()
-    _listen_app_forwards(arguments.host)
     asyncio.run(_serve_together(servers, sockets=sockets))
     _stop_samplers()
     return 0
@@ -580,13 +580,6 @@ def _prepare_transport() -> None:
             f"error: the transport is not ready ({command_failure_text(error)})",
             file=sys.stderr,
         )
-
-
-def _listen_app_forwards(host: str) -> None:
-    """Have the app forwards listen on the address the panel listens on."""
-    from neutrino_hub.web.app import shared_runtime
-
-    shared_runtime().app_forwards.listen_host = host
 
 
 def _stop_samplers() -> None:
@@ -825,6 +818,7 @@ def _supervise_service(arguments) -> int:
         CLIPROXYAPI_DIR,
     ):
         directory.mkdir(parents=True, exist_ok=True)
+    ensure_netbird_socket_folder()
     try:
         reload_firewall()
     except (OSError, subprocess.SubprocessError) as error:

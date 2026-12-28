@@ -35,6 +35,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from hypothesis.configuration import set_hypothesis_home_dir
 
 from neutrino_hub import edition
 from neutrino_hub.exceptions import AccountTestRefusedError
@@ -338,6 +339,12 @@ def _no_test_changes_a_file_of_the_machine(tmp_path_factory):
     _file_guard["refused"] = None
     if refused:
         pytest.fail(f"the test tried to change a file of the machine: {refused}")
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _hypothesis_home_in_the_test_folder(tmp_path_factory):
+    """Keep Hypothesis's caches in the session's temporary folder."""
+    set_hypothesis_home_dir(tmp_path_factory.getbasetemp() / "hypothesis")
 
 
 @pytest.fixture(autouse=True)

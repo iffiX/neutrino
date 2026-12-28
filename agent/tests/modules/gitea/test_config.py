@@ -39,7 +39,8 @@ def test_a_non_port_is_refused(port):
     with pytest.raises(ModuleApplyError) as refused:
         config(listen_port=port).validate()
 
-    assert refused.value.code == "port_invalid"
+    assert refused.value.code == "config_invalid"
+    assert refused.value.params == {"field": "listen_port"}
 
 
 @pytest.mark.parametrize("port", [53, 80])
@@ -80,4 +81,5 @@ def test_the_ssh_entry_s_local_port_is_read_and_checked():
     for port in (70000, "x"):
         with pytest.raises(ModuleApplyError) as refused:
             config(ssh_port=port).validate()
-        assert refused.value.code == "port_invalid"
+        assert refused.value.code == "config_invalid"
+        assert refused.value.params == {"field": "ssh_port"}

@@ -1,7 +1,7 @@
 """The hub's app forwards, over real loopback sockets and a fake far end.
 
-What these pin: each request's head is written for the app, ``Host`` as
-``127.0.0.1:<port>``, the forward's own ``Origin`` the same way and another
+What these pin: a ``Host`` that names no loopback host answered 421; each
+request's head is written for the app, ``Host`` as ``127.0.0.1:<port>``, the forward's own ``Origin`` the same way and another
 answered 403, every ``neutrino_session_`` cookie taken out and the others
 kept on a page a forwarder serves, every ``neutrino_`` cookie taken out on
 any other page, a second request on a kept connection read the same way, a body passed
@@ -10,7 +10,8 @@ both ways; an ``https`` entry's TLS ended with the given context and opened
 to the far end unchecked; the first free port of the range taken and a held
 one skipped, an ``OSError`` with none free; a forward listening on ``[::1]``
 beside its IPv4 address at the same port, a port whose ``[::1]`` is held
-skipped, and a machine with no IPv6 loopback listening on IPv4 alone; a press keeping the forward it
+skipped, a forward bound to the loopback alone, and a machine with no IPv6
+loopback listening on IPv4 alone; a press keeping the forward it
 has; a forward idle past the idle time closed with the transport forward it
 started, and one with an open connection kept.
 """
@@ -186,7 +187,6 @@ def table_for(
     return AppForwardTable(
         hub_forwards=forwards,
         tls_context_of=lambda: tls,
-        listen_host="127.0.0.1",
         clock=clock or Clock(),
         port_min=first,
         port_max=first + count - 1,
@@ -217,8 +217,8 @@ async def ask(
 
 def test_a_head_is_written_for_the_app():
     head = (
-        b"POST /x HTTP/1.1\r\nHost: 192.168.1.10:19000\r\n"
-        b"Origin: http://192.168.1.10:19000\r\n"
+        b"POST /x HTTP/1.1\r\nHost: localhost:19000\r\n"
+        b"Origin: http://localhost:19000\r\n"
         b"Cookie: neutrino_session_abc=s; neutrino_0123=a; neutrino_session_=t; k=v\r\n"
         b"Content-Length: 3\r\n\r\n"
     )
@@ -237,10 +237,10 @@ def test_a_head_is_written_for_the_app():
 
 def test_a_page_no_forwarder_serves_loses_every_neutrino_cookie():
     head = (
-        b"GET / HTTP/1.1\r\nHost: h\r\n"
+        b"GET / HTTP/1.1\r\nHost: localhost\r\n"
         b"Cookie: neutrino_session_abc=s; neutrino_eab3b7e36ad3=a; k=v\r\n\r\n"
     )
-    alone = b"GET / HTTP/1.1\r\nHost: h\r\nCookie: neutrino_0123=a\r\n\r\n"
+    alone = b"GET / HTTP/1.1\r\nHost: localhost\r\nCookie: neutrino_0123=a\r\n\r\n"
 
     assert (
         b"Cookie: k=v\r\n" in rewrite_request_head(head, scheme="http", port=PORT).head
@@ -262,7 +262,7 @@ def test_a_declared_app_gets_no_neutrino_cookie_and_a_forwarders_page_its_own():
         )
         cookie = b"Cookie: neutrino_session_x=s; neutrino_0123=a; k=v\r\n\r\n"
         for port in (declared, page):
-            await ask(port, [b"GET / HTTP/1.1\r\nHost: hub:1\r\n" + cookie])
+            await ask(port, [b"GET / HTTP/1.1\r\nHost: localhost:1\r\n" + cookie])
         await table.close_all()
         server.close()
         return far
@@ -277,14 +277,36 @@ def test_a_declared_app_gets_no_neutrino_cookie_and_a_forwarders_page_its_own():
     ]
 
 
+@pytest.mark.parametrize(
+    "host",
+    [b"192.168.1.10:19000", b"evil.example:19000", b"127.0.0.1.evil.example", b""],
+)
+def test_a_host_that_names_no_loopback_is_refused_421(host):
+    head = b"GET / HTTP/1.1\r\nHost: " + host + b"\r\n\r\n"
+
+    assert rewrite_request_head(head, scheme="http", port=PORT).status == 421
+
+
+@pytest.mark.parametrize(
+    "host", [b"127.0.0.1:19000", b"localhost", b"[::1]:19000", b"panel-a.localhost:1"]
+)
+def test_a_loopback_host_passes(host):
+    head = b"GET / HTTP/1.1\r\nHost: " + host + b"\r\n\r\n"
+
+    written = rewrite_request_head(head, scheme="http", port=PORT)
+
+    assert written.status == 0
+    assert b"Host: 127.0.0.1:19000\r\n" in written.head
+
+
 def test_another_origin_is_refused_403():
-    head = b"GET / HTTP/1.1\r\nHost: hub:19000\r\nOrigin: http://evil.example\r\n\r\n"
+    head = b"GET / HTTP/1.1\r\nHost: 127.0.0.1:19000\r\nOrigin: http://evil.example\r\n\r\n"
 
     assert rewrite_request_head(head, scheme="http", port=PORT).status == 403
 
 
 def test_an_https_origin_drops_its_default_port():
-    head = b"GET / HTTP/1.1\r\nHost: hub\r\nOrigin: https://hub:443\r\n\r\n"
+    head = b"GET / HTTP/1.1\r\nHost: localhost\r\nOrigin: https://localhost:443\r\n\r\n"
 
     written = rewrite_request_head(head, scheme="https", port=PORT)
 
@@ -292,7 +314,7 @@ def test_an_https_origin_drops_its_default_port():
 
 
 def test_a_cookie_of_the_panel_alone_leaves_no_cookie_line():
-    head = b"GET / HTTP/1.1\r\nHost: h\r\nCookie: neutrino_session_x=1\r\n\r\n"
+    head = b"GET / HTTP/1.1\r\nHost: localhost\r\nCookie: neutrino_session_x=1\r\n\r\n"
 
     assert b"Cookie" not in rewrite_request_head(head, scheme="http", port=PORT).head
 
@@ -302,17 +324,17 @@ def test_a_cookie_of_the_panel_alone_leaves_no_cookie_line():
     [b"Transfer-Encoding: chunked", b"Content-Length: many", b"Content-Length: -1"],
 )
 def test_a_body_with_no_length_is_refused_411(line):
-    head = b"POST / HTTP/1.1\r\nHost: h\r\n" + line + b"\r\n\r\n"
+    head = b"POST / HTTP/1.1\r\nHost: localhost\r\n" + line + b"\r\n\r\n"
 
     assert rewrite_request_head(head, scheme="http", port=PORT).status == 411
 
 
 def test_an_upgrade_is_told_by_its_two_headers():
     head = (
-        b"GET /ws HTTP/1.1\r\nHost: h\r\nUpgrade: websocket\r\n"
+        b"GET /ws HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\n"
         b"Connection: keep-alive, Upgrade\r\n\r\n"
     )
-    plain = b"GET / HTTP/1.1\r\nHost: h\r\nUpgrade: websocket\r\n\r\n"
+    plain = b"GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\n\r\n"
 
     assert rewrite_request_head(head, scheme="http", port=PORT).is_upgrade
     assert not rewrite_request_head(plain, scheme="http", port=PORT).is_upgrade
@@ -330,8 +352,8 @@ def test_requests_on_a_kept_connection_reach_the_app_written_for_it():
         answers = await ask(
             port,
             [
-                b"GET / HTTP/1.1\r\nHost: hub:1\r\nCookie: neutrino_session_a=b\r\n\r\n",
-                b"POST /p HTTP/1.1\r\nHost: hub:1\r\nContent-Length: 4\r\n\r\nbody",
+                b"GET / HTTP/1.1\r\nHost: localhost:1\r\nCookie: neutrino_session_a=b\r\n\r\n",
+                b"POST /p HTTP/1.1\r\nHost: localhost:1\r\nContent-Length: 4\r\n\r\nbody",
             ],
         )
         await table.close_all()
@@ -359,7 +381,7 @@ def test_a_refused_request_is_answered_by_the_forward_and_reaches_no_app():
         port = await table.open(AppForwardTarget("e", "http", DEVICE, "", APP_PORT))
         answers = await ask(
             port,
-            [b"GET / HTTP/1.1\r\nHost: hub:1\r\nOrigin: http://other\r\n\r\n"],
+            [b"GET / HTTP/1.1\r\nHost: localhost:1\r\nOrigin: http://other\r\n\r\n"],
         )
         await table.close_all()
         server.close()
@@ -379,7 +401,7 @@ def test_an_upgrade_carries_bytes_both_ways_after_its_head():
         port = await table.open(AppForwardTarget("e", "http", DEVICE, "", APP_PORT))
         reader, writer = await asyncio.open_connection("127.0.0.1", port)
         writer.write(
-            b"GET /ws HTTP/1.1\r\nHost: hub:1\r\nUpgrade: websocket\r\n"
+            b"GET /ws HTTP/1.1\r\nHost: localhost:1\r\nUpgrade: websocket\r\n"
             b"Connection: Upgrade\r\n\r\n"
         )
         await writer.drain()
@@ -412,7 +434,7 @@ def test_an_https_entry_ends_tls_at_the_forward_and_opens_tls_to_the_app(tmp_pat
         port = await table.open(AppForwardTarget("e", "https", "", host, int(number)))
         answers = await ask(
             port,
-            [b"GET / HTTP/1.1\r\nHost: hub\r\nOrigin: https://hub\r\n\r\n"],
+            [b"GET / HTTP/1.1\r\nHost: localhost\r\nOrigin: https://localhost\r\n\r\n"],
             context=unchecked_client(),
         )
         await table.close_all()
@@ -510,6 +532,17 @@ def test_a_machine_with_no_ipv6_loopback_listens_on_the_ipv4_address_alone():
     assert asyncio.run(scenario()) == ["127.0.0.1"]
 
 
+def test_a_forward_listens_on_the_loopback_alone():
+    async def scenario():
+        table = table_for(FakeHubForwards("127.0.0.1:1"), free_range())
+        await table.open(AppForwardTarget("a", "http", "", "h", 80))
+        bound = {held.getsockname()[0] for held in table._forwards["a"].server.sockets}
+        await table.close_all()
+        return bound
+
+    assert asyncio.run(scenario()) <= {"127.0.0.1", "::1"}
+
+
 def _no_ipv6() -> bool:
     return False
 
@@ -524,7 +557,7 @@ def test_an_idle_forward_ends_and_a_busy_one_stays():
         idle = await table.open(AppForwardTarget("idle", "http", DEVICE, "", 1))
         busy = await table.open(AppForwardTarget("busy", "http", DEVICE, "", 2))
         reader, writer = await asyncio.open_connection("127.0.0.1", busy)
-        writer.write(b"GET / HTTP/1.1\r\nHost: h\r\n\r\n")
+        writer.write(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
         await writer.drain()
         await reader.readuntil(b"ok")
         clock.now += 59

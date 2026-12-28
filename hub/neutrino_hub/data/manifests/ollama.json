@@ -36,8 +36,8 @@
             }
           ],
           "packages": ["zstd"],
-          "verify": "\"/var/lib/neutrino/agent/ollama/ollama/bin/ollama\" --version || test -f /etc/systemd/system/ollama.service -o -f /usr/lib/systemd/system/ollama.service -o -f /lib/systemd/system/ollama.service",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "verify": "\"/var/lib/neutrino/agent/ollama/ollama/bin/ollama\" --version",
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -59,8 +59,8 @@
             }
           ],
           "packages": ["zstd"],
-          "verify": "\"/var/lib/neutrino/agent/ollama/ollama/bin/ollama\" --version || test -f /etc/systemd/system/ollama.service -o -f /usr/lib/systemd/system/ollama.service -o -f /lib/systemd/system/ollama.service",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "verify": "\"/var/lib/neutrino/agent/ollama/ollama/bin/ollama\" --version",
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -82,7 +82,7 @@
             }
           ],
           "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\ollama\\ollama\\ollama.exe\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -105,7 +105,7 @@
             }
           ],
           "verify": "\"/Library/Application Support/Neutrino/agent/state/ollama/ollama/ollama\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     }

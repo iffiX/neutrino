@@ -5,8 +5,8 @@ in the module's directory. On Windows its Inno Setup installer installs it
 for the whole machine with its own Start menu entry, and its own
 uninstaller removes it. The module runs the installer only where no Grok
 Build is installed for the whole machine, and writes its mark first; an
-install with no mark is the person's, which the module neither installs
-over nor removes.
+install with no mark is the person's, a conflict: the row names it, and the
+person's press runs its uninstaller with no window.
 
 Not pure: runs the installer and its uninstaller, and writes the mark.
 """
@@ -19,6 +19,7 @@ import os
 import time
 
 from neutrino_agent.constants import AGENT_ARTIFACT_KIND_INNO
+from neutrino_agent.exceptions import ModuleApplyError
 from neutrino_agent.modules.grok_build_desktop.constants import (
     GROK_BUILD_DESKTOP_APP_IDS,
     GROK_BUILD_DESKTOP_APPIMAGE,
@@ -27,11 +28,14 @@ from neutrino_agent.modules.grok_build_desktop.constants import (
     GROK_BUILD_DESKTOP_REMOVE_RETRY_S,
     GROK_BUILD_DESKTOP_REMOVE_TRIES,
     GROK_BUILD_DESKTOP_RUNNER,
+    GROK_BUILD_DESKTOP_TITLE,
 )
 from neutrino_agent.modules.shared import installers
+from neutrino_agent.modules.shared.conflict import CONFLICT_SOURCE_APP, conflict
 from neutrino_agent.modules.shared.desktop_program import DesktopProgramModuleRunner
 from neutrino_agent.modules.shared.package import joiner
 from neutrino_agent.modules.shared.package_mark import ModulePackageMark
+from neutrino_agent.modules.shared.subprocess_run import command_detail
 from neutrino_agent.modules.shared.unpacked_tree import remove_tree
 from neutrino_agent.platforms.detect import platform_tuple
 
@@ -127,22 +131,43 @@ class GrokBuildDesktopModuleRunner(DesktopProgramModuleRunner):
         """
         return not self.is_marked() and bool(self._uninstaller())
 
-    def details(self, recipe: dict) -> dict:
-        """The installed version, and on Windows whose install it is.
-
-        Args:
-            recipe: The module's recipe, empty for a module the state does
-                not name.
+    def conflict(self) -> dict:
+        """The person's own Grok Build installed for the whole machine.
 
         Returns:
-            ``{version}``, with ``has_package_mark`` on Windows while a
-            Grok Build is installed for the whole machine: false for the
-            person's own install, which locks its version in the hub.
+            ``{name, version, source}`` on Windows while such an install
+            stands with no mark, the version its install recorded; empty
+            otherwise.
         """
-        held = super().details(recipe)
-        if self._uninstaller():
-            held["has_package_mark"] = self.is_marked()
-        return held
+        if self.is_marked() or not self._uninstaller():
+            return {}
+        return conflict(
+            GROK_BUILD_DESKTOP_TITLE,
+            installers.inno_version(self._app_id()),
+            CONFLICT_SOURCE_APP,
+        )
+
+    def remove_conflict(self) -> None:
+        """Run the person's Grok Build's own uninstaller with no window.
+
+        Raises:
+            ModuleApplyError: ``conflict_remove_failed {detail}``.
+        """
+        if not self.conflict():
+            return
+        try:
+            os.makedirs(self.module_dir, exist_ok=True)
+            installers.uninstall_inno(
+                self._app_id(),
+                log_path=joiner(self._platform.os_name)(
+                    self.module_dir, UNINSTALL_LOG_NAME
+                ),
+            )
+        except Exception as error:  # noqa: BLE001 - reported as the step's code
+            raise ModuleApplyError(
+                "conflict_remove_failed", {"detail": command_detail(error)[:500]}
+            )
+        self._log(f"{self.name}: removed the computer's own Grok Build")
 
     def installed_version(self, recipe: dict) -> str:
         """The version of the app on this machine.

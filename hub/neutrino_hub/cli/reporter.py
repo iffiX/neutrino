@@ -14,10 +14,13 @@ from neutrino_hub.web.constants import (
     WEB_SETUP_STEP_RUNNING,
 )
 
+import os
 import re
 import sys
 from pathlib import Path
 
+# The setup log's permission bits when it is made.
+REPORTER_LOG_MODE = 0o644
 # Colour is for the terminal; the log keeps the words without it.
 REPORTER_ANSI = re.compile(r"\033\[[0-9;]*m")
 
@@ -271,6 +274,11 @@ def _opened(path: Path | None):
         return None
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        return path.open("w", encoding="utf-8")
+        descriptor = os.open(
+            path,
+            os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0),
+            REPORTER_LOG_MODE,
+        )
+        return os.fdopen(descriptor, "w", encoding="utf-8")
     except OSError:
         return None

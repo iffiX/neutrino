@@ -35,7 +35,7 @@ func statusOf(state *os.ProcessState) exitStatus {
 		if name, ok := signalNames[wait.Signal()]; ok {
 			return exitStatus{signal: name}
 		}
-		return exitStatus{code: 128 + uint32(wait.Signal())}
+		return exitStatus{code: 128 + uint32(wait.Signal())} // #nosec G115 -- a signal number is small and positive
 	}
-	return exitStatus{code: uint32(state.ExitCode())}
+	return exitStatus{code: uint32(state.ExitCode())} // #nosec G115 -- SSH carries the exit status as uint32
 }

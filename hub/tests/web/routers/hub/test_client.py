@@ -18,8 +18,12 @@ from neutrino_hub.modules.channel.tickets import ChannelTicketRegistry
 from neutrino_hub.modules.clients.registry import ClientRegistry
 from neutrino_hub.modules.cliproxyapi import ops as cliproxyapi_ops
 from neutrino_hub.modules.cliproxyapi.ops import CliproxyApiConfigApplier, load_config
-from neutrino_hub.modules.channel.constants import CHANNEL_ROLE_CLIENT
+from neutrino_hub.modules.channel.constants import (
+    CHANNEL_ROLE_AGENT,
+    CHANNEL_ROLE_CLIENT,
+)
 from neutrino_hub.modules.channel.sessions import ChannelSessionRegistry
+from neutrino_hub.modules.devices.desired_state import DesiredStateStore
 from neutrino_hub.modules.devices.registry import DeviceRegistry
 from neutrino_hub.web.auth import SessionStore
 from neutrino_hub.web import channel_addresses, channel_state
@@ -76,6 +80,14 @@ class FakeRuntime:
         self.overlays: list = []
         self.scopes: list = []
         self.sessions = SessionStore(password_hash="", session_ttl_hours=1)
+        self.desired_states = DesiredStateStore()
+        self.agent_sessions = ChannelSessionRegistry(CHANNEL_ROLE_AGENT)
+        self.online: set = set()
+        self.agent_sessions.is_online = lambda key: key in self.online
+        self.pushed_devices: list = []
+
+    def push_desired_state(self, key: str) -> None:
+        self.pushed_devices.append(key)
 
     def host_scopes(self) -> list:
         return self.scopes
@@ -714,3 +726,86 @@ def test_deleting_a_waiting_row_takes_its_link_too(api):
 
     assert ClientRegistry().all() == []
     assert runtime.enrollments.entries() == []
+
+
+# --- the seat password of a desktop a client could open ---
+
+
+def shared_desktops(runtime, *names) -> list:
+    """Stored machines, each with a seat password, one of them online."""
+    devices = [DeviceRegistry().create(name).id for name in names]
+    for device_id in devices:
+        runtime.desired_states.ensure_seat_password(device_id)
+    runtime.online.add(devices[0])
+    return devices
+
+
+def test_removing_a_client_rotates_the_seat_password_of_every_desktop_it_reached(
+    api,
+):
+    client, runtime = api
+    argon, xenon = shared_desktops(runtime, "argon", "xenon")
+    before = {key: runtime.desired_states.seat_password(key) for key in (argon, xenon)}
+    alice = ClientRegistry().create("alice")
+
+    client.post("/api/hub/client/remove", json={"client_id": alice})
+
+    for key in (argon, xenon):
+        assert runtime.desired_states.seat_password(key) != before[key]
+    assert runtime.pushed_devices == [argon]
+
+
+def test_disabling_a_client_rotates_the_seat_password(api):
+    client, runtime = api
+    (argon,) = shared_desktops(runtime, "argon")
+    before = runtime.desired_states.seat_password(argon)
+    alice = ClientRegistry().create("alice")
+
+    client.post("/api/hub/client/disable", json={"client_id": alice})
+
+    assert runtime.desired_states.seat_password(argon) != before
+
+
+def test_taking_rdp_from_one_client_rotates_and_keeping_it_does_not(api):
+    client, runtime = api
+    (argon,) = shared_desktops(runtime, "argon")
+    alice = ClientRegistry().create("alice")
+    first = runtime.desired_states.seat_password(argon)
+
+    client.post(
+        "/api/hub/client/permission/set",
+        json={"client_id": alice, "kinds": ["web", "rdp"]},
+    )
+    kept = runtime.desired_states.seat_password(argon)
+    client.post(
+        "/api/hub/client/permission/set", json={"client_id": alice, "kinds": ["web"]}
+    )
+
+    assert kept == first
+    assert runtime.desired_states.seat_password(argon) != first
+
+
+def test_a_device_filter_rotates_only_the_desktops_it_leaves_out(api):
+    client, runtime = api
+    argon, xenon = shared_desktops(runtime, "argon", "xenon")
+    ClientRegistry().create("alice")
+    before = {key: runtime.desired_states.seat_password(key) for key in (argon, xenon)}
+
+    client.post(
+        "/api/hub/client/default_permission/set",
+        json={"kinds": ["rdp"], "devices": {"rdp": [argon]}},
+    )
+
+    assert runtime.desired_states.seat_password(argon) == before[argon]
+    assert runtime.desired_states.seat_password(xenon) != before[xenon]
+
+
+def test_a_machine_with_no_seat_password_gets_none(api):
+    client, runtime = api
+    argon = DeviceRegistry().create("argon").id
+    alice = ClientRegistry().create("alice")
+
+    client.post("/api/hub/client/remove", json={"client_id": alice})
+
+    assert not runtime.desired_states.has_seat_password(argon)
+    assert runtime.pushed_devices == []

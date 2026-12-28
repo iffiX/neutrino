@@ -10,12 +10,14 @@ and the frp vendors' checks. The key helpers read the public half, and seal
 or restore the private half for a backup; nothing here prints either.
 """
 
+import errno
 import json
 import logging
 import os
 import re
 import secrets
 import shutil
+import stat
 import subprocess
 import threading
 from pathlib import Path
@@ -23,8 +25,10 @@ from pathlib import Path
 # Unix's alone; the account the unit runs as is Linux's.
 try:
     import grp
+    import pwd
 except ImportError:
     grp = None
+    pwd = None
 
 from neutrino_hub.exceptions import VaultLockedError
 from neutrino_hub.modules.credentials.vault import seal_bytes, unseal_bytes
@@ -76,35 +80,54 @@ LOGGER = logging.getLogger(__name__)
 
 class TransportSecretHolder:
     """The local channel's secret the supervisor made for the transport's
-    current run, on macOS and Windows; empty while no run was started."""
+    current run, on macOS and Windows, and that run's process id; empty and
+    0 while no run was started."""
 
     def __init__(self):
         self._lock = threading.Lock()
         self._secret = ""
+        self._pid = 0
 
-    def set(self, secret: str) -> None:
-        """Keep the secret the child was just handed."""
+    def set(self, secret: str, pid: int = 0) -> None:
+        """Keep the secret the child was just handed, and its process id."""
         with self._lock:
             self._secret = secret
+            self._pid = int(pid)
 
     def get(self) -> str:
         """The secret the current run holds, empty for none."""
         with self._lock:
             return self._secret
 
+    def pid(self) -> int:
+        """The current run's process id, 0 for none."""
+        with self._lock:
+            return self._pid
+
 
 SECRET_HOLDER = TransportSecretHolder()
 
 
-def hold_secret(name: str, secret: str) -> None:
+def hold_secret(name: str, secret: str, pid: int = 0) -> None:
     """Keep the secret the supervisor wrote to the transport at its start.
 
     Args:
         name: The child's name; another child's secret is not kept.
         secret: The secret.
+        pid: The child's process id, the one the Windows pipe must be
+            served by.
     """
     if name == TRANSPORT_SERVICE_NAME:
-        SECRET_HOLDER.set(secret)
+        SECRET_HOLDER.set(secret, pid)
+
+
+def transport_process_id() -> int:
+    """The process the supervisor started the transport as, 0 for none.
+
+    Returns:
+        The process id of the current run.
+    """
+    return SECRET_HOLDER.pid()
 
 
 def control_socket_address() -> str:
@@ -294,9 +317,11 @@ def restore_private_key(sealed_json: bytes) -> None:
     except (OSError, ValueError) as error:
         raise VaultLockedError() from error
     ensure_key_dir()
-    path = TRANSPORT_KEY_DIR / TRANSPORT_PRIVATE_KEY_NAME
-    path.write_bytes(private)
-    _own_by_account(path, TRANSPORT_PRIVATE_KEY_MODE)
+    _write_for_account(
+        TRANSPORT_KEY_DIR / TRANSPORT_PRIVATE_KEY_NAME,
+        private,
+        TRANSPORT_PRIVATE_KEY_MODE,
+    )
     public = TRANSPORT_KEY_DIR / TRANSPORT_PUBLIC_KEY_NAME
     if public.exists():
         public.unlink()
@@ -359,12 +384,13 @@ def restore_dtls_key(sealed_json: bytes) -> None:
     except (OSError, ValueError) as error:
         raise VaultLockedError() from error
     ensure_key_dir()
-    path = TRANSPORT_KEY_DIR / TRANSPORT_DTLS_KEY_NAME
-    path.write_bytes(private)
-    _own_by_account(path, TRANSPORT_PRIVATE_KEY_MODE)
+    _write_for_account(
+        TRANSPORT_KEY_DIR / TRANSPORT_DTLS_KEY_NAME,
+        private,
+        TRANSPORT_PRIVATE_KEY_MODE,
+    )
     for name in (TRANSPORT_DTLS_CERTIFICATE_NAME, TRANSPORT_DTLS_FINGERPRINT_NAME):
-        if (TRANSPORT_KEY_DIR / name).exists():
-            _own_by_account(TRANSPORT_KEY_DIR / name, TRANSPORT_DTLS_PUBLIC_MODE)
+        _hand_file_to_account(TRANSPORT_KEY_DIR / name, TRANSPORT_DTLS_PUBLIC_MODE)
 
 
 def generated_path() -> Path:
@@ -563,6 +589,81 @@ def _own_by_account(path: Path, mode: int) -> None:
         pass
     if is_linux() and has_account():
         shutil.chown(path, user=TRANSPORT_ACCOUNT, group=TRANSPORT_ACCOUNT)
+
+
+def _write_for_account(path: Path, payload: bytes, mode: int) -> None:
+    """Write a new file in the transport's key directory as the account's own.
+
+    The old name is unlinked first and the new file made exclusively, so a
+    link the account left there is never followed.
+
+    Args:
+        path: The file to write.
+        payload: Its bytes.
+        mode: Its permission bits.
+
+    Raises:
+        OSError: When it cannot be written or handed over.
+    """
+    path.unlink(missing_ok=True)
+    flags = (
+        os.O_WRONLY
+        | os.O_CREAT
+        | os.O_EXCL
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_BINARY", 0)
+    )
+    descriptor = os.open(path, flags, mode)
+    with os.fdopen(descriptor, "wb") as stream:
+        stream.write(payload)
+        _own_descriptor_by_account(stream.fileno(), path, mode)
+
+
+def _hand_file_to_account(path: Path, mode: int) -> None:
+    """Give one regular file of the key directory to the account, where it exists.
+
+    A link or anything but a regular file is left as it is.
+
+    Args:
+        path: The file.
+        mode: Its permission bits.
+
+    Raises:
+        OSError: When it cannot be handed over.
+    """
+    try:
+        descriptor = os.open(
+            path,
+            os.O_RDONLY
+            | getattr(os, "O_NONBLOCK", 0)
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_BINARY", 0),
+        )
+    except (FileNotFoundError, NotADirectoryError):
+        return
+    except OSError as error:
+        if error.errno == errno.ELOOP:
+            return
+        raise
+    try:
+        if stat.S_ISREG(os.fstat(descriptor).st_mode):
+            _own_descriptor_by_account(descriptor, path, mode)
+    finally:
+        os.close(descriptor)
+
+
+def _own_descriptor_by_account(descriptor: int, path: Path, mode: int) -> None:
+    """Set an open file's mode and give it to the transport's account on Linux."""
+    if hasattr(os, "fchmod"):
+        os.fchmod(descriptor, mode)
+    else:
+        os.chmod(path, mode)
+    if is_linux() and has_account():
+        os.fchown(
+            descriptor,
+            pwd.getpwnam(TRANSPORT_ACCOUNT).pw_uid,
+            grp.getgrnam(TRANSPORT_ACCOUNT).gr_gid,
+        )
 
 
 def _own_by_group(path: Path, mode: int) -> None:

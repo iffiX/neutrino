@@ -2,11 +2,14 @@
 
 Nothing is installed: the agent's package carries its copy of RustDesk. The
 module reads ``running`` while the agent's RustDesk service runs, whoever
-sits at the screen, and ``stopped`` otherwise. Applying the configuration hands the switch to the
-:class:`~neutrino_agent.modules.remote_desktop.rdp.host.RdpShareHost`, which takes RustDesk over
-or gives it back.
+sits at the screen, and ``stopped`` otherwise. Applying the configuration
+hands the switch to the
+:class:`~neutrino_agent.modules.remote_desktop.rdp.host.RdpShareHost`. A
+RustDesk the person installed is a conflict: a system package on Linux,
+removed through the package manager, and the publisher's app on Windows
+and macOS, removed by the host's applier.
 
-Not pure: drives the desktop host.
+Not pure: drives the desktop host and the package manager.
 """
 
 # PEP 604 unions below are annotations only; this keeps them lazy so the
@@ -15,11 +18,14 @@ from __future__ import annotations
 
 from neutrino_agent.exceptions import ModuleApplyError
 from neutrino_agent.modules.shared.base import ModuleRunner
+from neutrino_agent.modules.shared.conflict import conflict
+from neutrino_agent.modules.shared.subprocess_run import command_detail
 from neutrino_agent.modules.remote_desktop.config import RemoteDesktopConfig
 from neutrino_agent.modules.remote_desktop.constants import (
     REMOTE_DESKTOP_RUNNER,
     REMOTE_DESKTOP_LINUX_UNIT,
     REMOTE_DESKTOP_NAME,
+    REMOTE_DESKTOP_TITLE,
 )
 
 
@@ -72,6 +78,48 @@ class RemoteDesktopModuleRunner(ModuleRunner):
                 "rdp_takeover_failed", {"step": "host", "detail": "not ready"}
             )
         self._host.set_switch(RemoteDesktopConfig.from_dict(config).is_enabled)
+
+    def conflict(self) -> dict:
+        """A RustDesk the person installed.
+
+        Returns:
+            ``{name, version, source}``; empty for none.
+        """
+        copy = self._host.person_copy() if self._host is not None else {}
+        if not copy:
+            return {}
+        return conflict(
+            REMOTE_DESKTOP_TITLE, str(copy.get("version", "") or ""), copy["source"]
+        )
+
+    def remove_conflict(self) -> None:
+        """Remove a RustDesk the person installed, the way it came.
+
+        The next apply of the switch registers the agent's copy again where
+        the removal took its registration with it.
+
+        Raises:
+            ModuleApplyError: ``conflict_remove_failed {detail}``.
+        """
+        copy = self._host.person_copy() if self._host is not None else {}
+        if not copy:
+            return
+        try:
+            if copy.get("package"):
+                output = self._platform.remove_system_packages([copy["package"]])
+                self._log(f"remote_desktop: removed the package {copy['package']}")
+                if output.strip():
+                    self._log(output.strip()[-2000:])
+            else:
+                self._host.remove_person_copy(copy)
+        except Exception as error:  # noqa: BLE001 - reported as the step's code
+            raise ModuleApplyError(
+                "conflict_remove_failed", {"detail": command_detail(error)[:500]}
+            )
+        if self._host.person_copy():
+            raise ModuleApplyError(
+                "conflict_remove_failed", {"detail": "the copy is still there"}
+            )
 
     def journal_units(self) -> list:
         """RustDesk's unit on Linux; nothing elsewhere."""

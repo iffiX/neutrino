@@ -46,6 +46,7 @@ import {
   sample,
 } from "./demo_fixtures";
 import { DemoAccess } from "./demo_access";
+import { demoDataPaths } from "./demo_data_paths";
 import { DemoNetwork, demoDnsLog } from "./demo_network";
 import { DemoOllama, sampleModel, samplePull } from "./demo_ollama";
 import type { DemoOllamaModel, DemoOllamaPull } from "./demo_ollama";
@@ -91,6 +92,8 @@ import type {
   GiteaDeviceView,
   InterfaceSettings,
   ModuleCatalogView,
+  ModuleConflict,
+  ModuleDataPath,
   ModuleDeviceState,
   ModuleTask,
   ModuleVersionView,
@@ -176,6 +179,12 @@ interface DemoModuleState {
   isAutoUpdate: boolean | null;
   /** The components chosen, by id; null for every component. */
   components: string[] | null;
+  /** A copy of the software the person installed beside the module; null
+   * when none. */
+  conflict: ModuleConflict | null;
+  /** The data paths an Uninstall kept; null for the module's sample paths
+   * while it is installed. */
+  keptPaths: ModuleDataPath[] | null;
 }
 
 interface DemoDevice {
@@ -320,6 +329,18 @@ const COMFYUI_BUILD_STEPS: ModuleTask["steps"] = [
 const MEMORY_TOTAL_MB: Record<number, number> = { 0: 65536, 1: 16384 };
 const MEMORY_TOTAL_DEFAULT_MB = 16384;
 
+/** Whether a module's tab shows: a module no longer supported only while
+ * the machine has it. */
+function isModuleShown(
+  held: DemoModuleState | undefined,
+  spec: DemoModuleSpec,
+): boolean {
+  if (held === undefined) {
+    return false;
+  }
+  return held.isShown && !(spec.isObsolete && held.state === "absent");
+}
+
 function moduleState(
   state: string,
   isTermsAccepted: boolean = false,
@@ -334,7 +355,17 @@ function moduleState(
     chosen: "",
     isAutoUpdate: null,
     components: null,
+    conflict: null,
+    keptPaths: null,
   };
+}
+
+/** A module's state with a copy of the person's beside it. */
+function withConflict(
+  held: DemoModuleState,
+  conflict: ModuleConflict,
+): DemoModuleState {
+  return { ...held, conflict };
 }
 
 /** The version a module runs on a machine. */
@@ -364,6 +395,16 @@ function modulesWith(running: string[]): Record<string, DemoModuleState> {
   return modules;
 }
 
+/** A machine's modules with a copy of the person's beside one of them. */
+function withConflicts(
+  modules: Record<string, DemoModuleState>,
+  name: string,
+  conflict: ModuleConflict,
+): Record<string, DemoModuleState> {
+  const held = modules[name] ?? moduleState("absent");
+  return { ...modules, [name]: withConflict(held, conflict) };
+}
+
 function initialDevices(): DemoDevice[] {
   return [
     {
@@ -378,18 +419,22 @@ function initialDevices(): DemoDevice[] {
       platformArch: "amd64",
       lastSeen: null,
       metricsSeed: 0,
-      modules: modulesWith([
-        "samba",
-        "vscode",
-        "vs_codium",
-        "code_server",
-        "gitea",
-        "ollama",
-        "comfyui",
-        "opencode",
-        "siyuan",
-        "podman",
-      ]),
+      modules: withConflicts(
+        modulesWith([
+          "samba",
+          "vscode",
+          "vs_codium",
+          "code_server",
+          "gitea",
+          "ollama",
+          "comfyui",
+          "opencode",
+          "siyuan",
+          "podman",
+        ]),
+        "remote_desktop",
+        { name: "RustDesk", version: "1.4.2", source: "package" },
+      ),
       accounts: [DEMO_ACCOUNT],
       podmanMachine: null,
     },
@@ -405,7 +450,11 @@ function initialDevices(): DemoDevice[] {
       platformArch: "amd64",
       lastSeen: null,
       metricsSeed: 1,
-      modules: modulesWith(["vs_codium", "cloudcli", "ollama"]),
+      modules: withConflicts(
+        modulesWith(["vs_codium", "cloudcli", "ollama"]),
+        OLLAMA_MODULE,
+        { name: "Ollama", version: "0.3.14", source: "script" },
+      ),
       accounts: [DEMO_ACCOUNT],
       podmanMachine: null,
     },
@@ -521,6 +570,14 @@ function delay(ms: number): Promise<void> {
 export function textField(body: DemoBody, name: string): string {
   const value = body[name];
   return typeof value === "string" ? value : "";
+}
+
+/** The texts of a body's list field, empty when it holds none. */
+function listField(body: DemoBody, name: string): string[] {
+  const value = body[name];
+  return Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === "string")
+    : [];
 }
 
 /** The number of a body's field, 0 when it holds none. */
@@ -1039,6 +1096,8 @@ export class DemoHub {
       "/agent/module/stop": (_query, body) => this.pressModule(body, "stop"),
       "/agent/module/uninstall": (_query, body) =>
         this.pressModule(body, "uninstall"),
+      "/agent/module/conflict/remove": (_query, body) =>
+        this.removeConflict(body),
       "/agent/module/vscode/terms/set": (_query, body) =>
         this.setVscodeTerms(body),
       "/agent/module/comfyui/set": (_query, body) =>
@@ -1516,9 +1575,11 @@ export class DemoHub {
       code: "",
       params: {},
       details: this.moduleDetails(device, spec),
+      conflict: held.conflict,
+      data_paths: this.dataPathsOf(device, spec.name),
       is_supported: true,
       is_carried: spec.isCarried,
-      is_shown: held.isShown,
+      is_shown: isModuleShown(held, spec),
       uninstall_data: spec.uninstallData,
       requires: spec.requires,
       is_configured: held.state !== "absent",
@@ -1544,8 +1605,6 @@ export class DemoHub {
         is_running: this.isOllamaRunning(device),
         port: OLLAMA_PORT,
         version,
-        found: "",
-        has_package_mark: true,
       };
     }
     if (spec.kind === "program") {
@@ -1574,7 +1633,10 @@ export class DemoHub {
     const device = this.device(deviceId);
     return {
       categories: DEMO_MODULE_CATEGORIES,
-      modules: [...DEMO_MODULES]
+      modules: DEMO_MODULES.filter(
+        (spec) =>
+          !spec.isObsolete || isModuleShown(device.modules[spec.name], spec),
+      )
         .sort(
           (one, other) =>
             DEMO_MODULE_CATEGORIES.indexOf(one.category) -
@@ -1586,7 +1648,7 @@ export class DemoHub {
           category: spec.category,
           is_supported: true,
           is_carried: spec.isCarried,
-          is_shown: device.modules[spec.name]?.isShown ?? false,
+          is_shown: isModuleShown(device.modules[spec.name], spec),
           state: device.modules[spec.name]?.state ?? "absent",
           requires: spec.requires,
           capabilities: spec.capabilities,
@@ -2337,6 +2399,32 @@ export class DemoHub {
     );
   }
 
+  /** The data paths a machine reports for a module: what an Uninstall
+   * kept, else the sample paths while the module is installed. */
+  private dataPathsOf(device: DemoDevice, name: string): ModuleDataPath[] {
+    const held = device.modules[name];
+    if (held === undefined) {
+      return [];
+    }
+    if (held.keptPaths !== null) {
+      return held.keptPaths;
+    }
+    return held.state === "absent"
+      ? []
+      : demoDataPaths(name, device.platformOs);
+  }
+
+  /** Removes the person's copy beside a module. */
+  private removeConflict(body: DemoBody): DeviceModuleListView {
+    const device = this.device(textField(body, "device_id"));
+    const held = device.modules[textField(body, "module")];
+    if (held !== undefined) {
+      held.conflict = null;
+      this.publish("device_report", device.id);
+    }
+    return this.moduleList(device.id);
+  }
+
   private pressModule(
     body: DemoBody,
     action: "install" | "start" | "stop" | "uninstall",
@@ -2356,6 +2444,7 @@ export class DemoHub {
       throw new DemoRefusal("module_obsolete", { module: name });
     }
     if (action === "install") {
+      held.keptPaths = null;
       this.installRequired(device, spec);
       held.isShown = true;
       this.runTask(
@@ -2387,6 +2476,10 @@ export class DemoHub {
         "stopped",
       );
     } else {
+      const deleted = listField(body, "delete");
+      held.keptPaths = this.dataPathsOf(device, name).filter(
+        (entry) => !deleted.includes(entry.id),
+      );
       this.runTask(
         device,
         spec,

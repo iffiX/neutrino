@@ -115,7 +115,8 @@ def _entry(archive: tarfile.TarFile, member: tarfile.TarInfo) -> tuple:
 
 def _blob(data: bytes) -> bytes:
     """The SHA-1 git names a file's bytes by."""
-    return hashlib.sha1(b"blob %d\0" % len(data) + data).digest()
+    # git names a blob by its SHA-1.
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).digest()  # nosec B324
 
 
 def _tree(folder: dict) -> bytes:
@@ -129,7 +130,8 @@ def _tree(folder: dict) -> bytes:
             entries.append((encoded, held[0], encoded, held[1]))
     entries.sort(key=_sort_key)
     body = b"".join(mode + b" " + name + b"\0" + sha for _, mode, name, sha in entries)
-    return hashlib.sha1(b"tree %d\0" % len(body) + body).digest()
+    # git names a tree by its SHA-1.
+    return hashlib.sha1(b"tree %d\0" % len(body) + body).digest()  # nosec B324
 
 
 def _sort_key(entry: tuple) -> bytes:

@@ -133,7 +133,11 @@ func dialOnce(ctx context.Context, dial addressDialer, target string, options Di
 	stop := context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Now()) })
 	defer stop()
 	payload := knock.Payload{Protocol: options.Protocol, Role: options.Role, IsJoin: options.IsJoin, Time: knockTime()}
-	initiator, err := handshake.NewInitiator(options.Static, options.HubPublic, options.Psk, append(payload.Marshal(), knock.Padding()...))
+	payloadBytes, err := payload.Marshal()
+	if err != nil {
+		return nil, nil, err
+	}
+	initiator, err := handshake.NewInitiator(options.Static, options.HubPublic, options.Psk, append(payloadBytes, knock.Padding()...))
 	if err != nil {
 		return nil, nil, err
 	}

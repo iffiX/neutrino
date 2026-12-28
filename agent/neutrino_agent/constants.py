@@ -273,6 +273,27 @@ AGENT_RUN_AS_SESSION_ARGUMENTS = (
 # the record under the state root of the accounts the agent granted it.
 AGENT_BATCH_LOGON_RIGHT = "SeBatchLogonRight"
 AGENT_BATCH_LOGON_RECORD_NAME = "batch_logon.json"
+# A module's own local account on Windows, which its service's tasks run as:
+# the rights it holds, the description that marks it the agent's, how many
+# random bytes its password is made of and the characters added to them, the
+# folder under the state root that keeps each account's password, its
+# file's suffix, how often and how long its profile's removal is tried, and
+# the name's start of the task that removes a profile Windows kept loaded at
+# the next start.
+AGENT_SERVICE_ACCOUNT_RIGHTS = (
+    AGENT_BATCH_LOGON_RIGHT,
+    "SeDenyInteractiveLogonRight",
+    "SeDenyRemoteInteractiveLogonRight",
+    "SeDenyNetworkLogonRight",
+)
+AGENT_SERVICE_ACCOUNT_DESCRIPTION = "Neutrino service account"
+AGENT_SERVICE_ACCOUNT_PASSWORD_BYTES = 32
+AGENT_SERVICE_ACCOUNT_PASSWORD_CLASSES = "Aa1!"
+AGENT_SERVICE_ACCOUNT_DIR_NAME = "service_accounts"
+AGENT_SERVICE_ACCOUNT_PASSWORD_SUFFIX = ".password"
+AGENT_SERVICE_ACCOUNT_REMOVE_TRIES = 3
+AGENT_SERVICE_ACCOUNT_REMOVE_RETRY_S = 2.0
+AGENT_SERVICE_ACCOUNT_PROFILE_TASK_PREFIX = "neutrino_profile_removal_"
 AGENT_WINDOWS_PROGRAM_SUBDIR = ("Neutrino", "agent")
 AGENT_WINDOWS_PROGRAM_FILES_DEFAULT = "C:\\Program Files"
 AGENT_WINDOWS_BINARY_NAME = "nagent.exe"
@@ -385,6 +406,14 @@ AGENT_STEP_SETTINGS = "settings"
 # chosen.
 AGENT_STEP_DESKTOP = "desktop"
 AGENT_STEP_REMOVE_COMPONENT = "remove_component"
+# The step that removes a person's copy the module cannot run beside, and the
+# step that deletes the data an uninstall was asked to delete.
+AGENT_STEP_REMOVE_CONFLICT = "remove_conflict"
+AGENT_STEP_REMOVE_DATA = "remove_data"
+# The keys of a state's module entry that carry the press on the conflict's
+# button, and the data an uninstall deletes.
+AGENT_CONFLICT_MARK_KEY = "conflict_mark"
+AGENT_DELETE_KEY = "delete"
 # The steps a plan holds once: an install's own, and none of the configure
 # steps after it.
 AGENT_PLANNED_ONCE_STEPS = (AGENT_STEP_WAIT_MODULE, AGENT_STEP_SETTINGS)
@@ -495,6 +524,9 @@ AGENT_CONTAINER_RECIPES_DIR_NAME = "container_recipes"
 # module holding the version, from a configure under ``running`` while the
 # module's data stays; beside the configured marks.
 AGENT_NEWEST_RUN_DIR_NAME = "newest_run"
+# Where the last conflict mark a module acted on is kept, one root-only file
+# per module holding the mark; beside the configured marks.
+AGENT_CONFLICT_MARKS_DIR_NAME = "conflict_marks"
 # Where a package coming down a stream lands until its digest is checked.
 # A module's package is deleted once its install ran; the agent's own
 # outlives the process that received it, and the agent the install put
@@ -699,6 +731,9 @@ AGENT_DESKTOP_WINDOWS_START_MENU_PARTS = (
     "Programs",
 )
 AGENT_DESKTOP_DARWIN_APPLICATIONS_DIR = "/Applications"
+# The end of an AppImage's name, whose shortcut takes the icon the image
+# carries where the recipe names none.
+AGENT_DESKTOP_APPIMAGE_SUFFIX = ".appimage"
 # The folders whose session files say a Linux machine has a desktop, and the
 # program a Windows machine with a desktop runs it as.
 AGENT_DESKTOP_LINUX_SESSION_DIRS = (

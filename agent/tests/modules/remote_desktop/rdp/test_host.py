@@ -21,6 +21,7 @@ from neutrino_agent.core.store import MachineStateStore
 from neutrino_agent.exceptions import ModuleApplyError
 from neutrino_agent.modules.shared.account_files import WRITE_SHELL, AccountFiles
 from neutrino_agent.platforms.base import AgentPlatform
+from neutrino_agent.modules.remote_desktop.constants import REMOTE_DESKTOP_OPTIONS
 from neutrino_agent.modules.remote_desktop.rdp import host as host_module
 from neutrino_agent.modules.remote_desktop.rdp.host import RdpShareHost
 
@@ -97,10 +98,6 @@ class FakeApplier:
     def is_registered(self):
         return self.is_own
 
-    def keep_aside(self):
-        self._step("keep")
-        return {}
-
     def stop_hosts(self):
         self._step("stop")
         self.pids = []
@@ -125,9 +122,6 @@ class FakeApplier:
         self.is_own = False
         self.pids = []
         self.listeners = []
-
-    def restore(self):
-        self._step("restore")
 
     def copy_pids(self):
         return list(self.pids)
@@ -200,7 +194,7 @@ def test_the_switch_on_takes_rustdesk_over_in_order(host):
 
     host.set_switch(True)
 
-    assert _steps(host.applier) == ["keep", "stop", "register", "start"]
+    assert _steps(host.applier) == ["stop", "register", "start"]
 
 
 def test_the_settings_are_written_before_the_copy_is_registered(host):
@@ -294,7 +288,7 @@ def test_a_missing_copy_is_refused_before_anything_is_touched(host):
     assert _steps(host.applier) == []
 
 
-@pytest.mark.parametrize("step", ["keep", "stop", "register", "start"])
+@pytest.mark.parametrize("step", ["stop", "register", "start"])
 def test_a_failed_step_on_the_way_on_is_named(host, step):
     host.applier.failing = step
 
@@ -331,7 +325,7 @@ def test_the_switch_off_gives_rustdesk_back_in_order(host):
 
     host.set_switch(False)
 
-    assert _steps(host.applier) == ["unregister", "restore"]
+    assert _steps(host.applier) == ["unregister"]
     assert not (host.root / "var" / "remote_desktop" / "registered.json").exists()
     assert not (host.root / "var" / "remote_desktop" / "kept").exists()
 
@@ -366,7 +360,7 @@ def test_a_switch_off_with_nothing_registered_touches_nothing(host):
     assert _steps(host.applier) == []
 
 
-@pytest.mark.parametrize("step", ["unregister", "restore"])
+@pytest.mark.parametrize("step", ["unregister"])
 def test_a_failed_step_on_the_way_off_is_named(host, step):
     host.set_switch(True)
     host.applier.failing = step
@@ -380,7 +374,7 @@ def test_a_failed_step_on_the_way_off_is_named(host, step):
 
 def test_a_failed_switch_off_is_tried_again_by_the_same_press(host):
     host.set_switch(True)
-    host.applier.failing = "restore"
+    host.applier.failing = "unregister"
     with pytest.raises(ModuleApplyError):
         host.set_switch(False)
     host.applier.failing = ""
@@ -388,7 +382,7 @@ def test_a_failed_switch_off_is_tried_again_by_the_same_press(host):
 
     host.set_switch(False)
 
-    assert "restore" in _steps(host.applier)
+    assert "unregister" in _steps(host.applier)
     assert not (host.root / "var" / "remote_desktop" / "registered.json").exists()
 
 
@@ -398,7 +392,7 @@ def test_turning_off_for_the_agents_removal_gives_rustdesk_back(host):
 
     host.turn_off()
 
-    assert _steps(host.applier) == ["unregister", "restore"]
+    assert _steps(host.applier) == ["unregister"]
 
 
 # --- what is declared ---
@@ -499,7 +493,7 @@ def test_an_old_share_is_taken_over_when_the_agent_starts(host):
 
     host.resume_old_share()
 
-    assert _steps(host.applier) == ["keep", "stop", "register", "start"]
+    assert _steps(host.applier) == ["stop", "register", "start"]
     declared = host.declaration()
     assert declared["is_shared"] is True
     assert declared["share_id"] == "old-id"
@@ -645,7 +639,7 @@ def test_leaving_the_hub_cuts_the_share_off_and_gives_rustdesk_back(host):
 
     host.leave_hub()
 
-    assert _steps(host.applier) == ["unregister", "restore"]
+    assert _steps(host.applier) == ["unregister"]
     assert host.declaration()["is_shared"] is False
     assert host.declaration()["origin"] == ""
 
@@ -1042,15 +1036,58 @@ def test_a_state_push_over_a_seal_that_does_not_open_here_writes_it_again(
     assert "password = 'seat-pass'" in _root_file(host, "RustDesk.toml").read_text()
 
 
-def test_on_windows_the_service_password_is_not_watched(linux_host):
-    """The session's host there writes no settings over the service's."""
-    host = linux_host
+def _windows_shared(host):
+    """The switch on, on Windows, the service's password file as RustDesk
+    rewrote it: the seat password sealed, and an id and key pair of its own."""
     host.platform.os_name = "windows"
     host.take_seat_password("seat-pass")
-
     host.set_switch(True)
+    _rustdesk_wrote(host, SEALED_SEAT_PASS)
     host.applier.calls.clear()
-    _rustdesk_wrote(host, "")
+
+
+def test_on_windows_intact_settings_are_left_alone(linux_host):
+    host = linux_host
+    _windows_shared(host)
+
+    host.repair_settings()
+
+    assert _steps(host.applier) == []
+
+
+def test_on_windows_a_changed_option_is_written_again(linux_host):
+    """Somebody at the machine opened 21118 to every address."""
+    from neutrino_agent.modules.remote_desktop.rdp import rustdesk
+
+    host = linux_host
+    _windows_shared(host)
+    path = _root_file(host, "RustDesk2.toml")
+    path.write_text(path.read_text().replace("127.0.0.1,::1", ""))
+
+    host.repair_settings()
+
+    assert _steps(host.applier) == ["stop", "start"]
+    options = rustdesk.read_options(str(path))
+    assert options["whitelist"] == "127.0.0.1,::1"
+
+
+def test_on_windows_another_password_is_replaced(linux_host):
+    host = linux_host
+    _windows_shared(host)
+    _rustdesk_wrote(host, SEALED_SOMEBODY_ELSE)
+
+    host.repair_settings()
+
+    assert _steps(host.applier) == ["stop", "start"]
+    assert _stored_password(host) == "seat-pass"
+
+
+def test_on_windows_a_service_with_no_key_pair_is_left_to_rustdesk(linux_host):
+    """Only a session's host of Linux or macOS waits on the service's id."""
+    host = linux_host
+    _windows_shared(host)
+    _rustdesk_wrote(host, SEALED_SEAT_PASS, has_key_pair=False)
+
     host.repair_settings()
 
     assert _steps(host.applier) == []
@@ -1165,7 +1202,7 @@ def test_nothing_waits_for_rustdesk_after_a_start(linux_host):
 
     host.set_switch(True)
 
-    assert _steps(host.applier) == ["keep", "stop", "register", "start"]
+    assert _steps(host.applier) == ["stop", "register", "start"]
     assert "password = 'seat-pass'" in _root_file(host, "RustDesk.toml").read_text()
 
 
@@ -1254,7 +1291,7 @@ def test_an_account_whose_home_refuses_is_logged_and_the_share_goes_on(
 
     host.set_switch(True)
 
-    assert _steps(host.applier) == ["keep", "stop", "register", "start"]
+    assert _steps(host.applier) == ["stop", "register", "start"]
     assert any("could not write" in line for line in host.lines)
 
 
@@ -1268,7 +1305,7 @@ def test_an_account_removed_during_the_share_leaves_the_switch_off_working(linux
     host.set_switch(False)
 
     assert not (host.root / "home" / "sam").exists()
-    assert "restore" in _steps(host.applier)
+    assert "unregister" in _steps(host.applier)
 
 
 def test_a_home_that_refuses_a_removal_is_logged_and_the_switch_goes_off(
@@ -1289,7 +1326,7 @@ def test_a_home_that_refuses_a_removal_is_logged_and_the_switch_goes_off(
 
     host.set_switch(False)
 
-    assert "restore" in _steps(host.applier)
+    assert "unregister" in _steps(host.applier)
     assert any("could not delete" in line for line in host.lines)
 
 
@@ -1411,7 +1448,7 @@ def test_an_options_file_that_is_no_text_stays_and_the_switch_goes_off(linux_hos
 
     assert (settings / "RustDesk2.toml").read_bytes() == b"\xff\xfe\x00"
     assert (settings / "RustDesk.toml").exists()
-    assert "restore" in _steps(linux_host.applier)
+    assert "unregister" in _steps(linux_host.applier)
 
 
 def test_an_options_path_that_is_no_regular_file_is_not_opened(linux_host, monkeypatch):
@@ -1503,7 +1540,7 @@ def test_a_later_home_that_refuses_a_removal_is_logged_and_the_switch_goes_off(
     linux_host.set_switch(False)
 
     assert (settings / "RustDesk.toml").exists()
-    assert "restore" in _steps(linux_host.applier)
+    assert "unregister" in _steps(linux_host.applier)
     assert any("could not delete" in line for line in linux_host.lines)
 
 
@@ -1584,9 +1621,8 @@ def _options_rustdesk_wrote(host, text):
 
 
 EMPTY_OPTIONS = "rendezvous_server = ''\nnat_type = 1\nserial = 0\n\n[options]\n"
-OPTIONS_IN_ITS_ORDER = (
-    "rendezvous_server = ''\n\n[options]\ndirect-server = 'Y'\n"
-    "relay-server = '127.0.0.1'\ncustom-rendezvous-server = '127.0.0.1'\n"
+OPTIONS_IN_ITS_ORDER = "rendezvous_server = ''\n\n[options]\n" + "".join(
+    f"{key} = '{value}'\n" for key, value in reversed(REMOTE_DESKTOP_OPTIONS)
 )
 
 
@@ -1622,6 +1658,28 @@ def test_a_service_with_no_key_pair_gets_one_at_the_next_report(linux_host):
     assert _steps(host.applier) == ["stop", "start"]
     assert rustdesk.has_identity(str(_root_file(host, "RustDesk.toml")))
     assert _stored_password(host) == "seat-pass"
+
+
+@pytest.mark.parametrize(
+    "key", ["whitelist", "enable-terminal", "enable-remote-restart", "enable-tunnel"]
+)
+def test_any_option_changed_on_the_service_is_written_again(linux_host, key):
+    from neutrino_agent.modules.remote_desktop.rdp import rustdesk
+
+    host = linux_host
+    _shared(host)
+    _options_rustdesk_wrote(
+        host,
+        OPTIONS_IN_ITS_ORDER.replace(
+            f"{key} = '{dict(REMOTE_DESKTOP_OPTIONS)[key]}'", f"{key} = 'Y'"
+        ),
+    )
+
+    host.repair_settings()
+
+    assert _steps(host.applier) == ["stop", "start"]
+    options = rustdesk.read_options(str(_root_file(host, "RustDesk2.toml")))
+    assert options[key] == dict(REMOTE_DESKTOP_OPTIONS)[key]
 
 
 def test_options_in_rustdesks_own_order_are_not_repaired(linux_host):

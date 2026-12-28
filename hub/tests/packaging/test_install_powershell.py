@@ -24,7 +24,7 @@ import pytest
 from shared import install_script_stamp
 from shared.constants import PACKAGING_RELEASE_SITES
 
-from tests.packaging.conftest import level_first_bytes
+from tests.packaging.conftest import SITE_TEST_RANGES, level_first_bytes
 
 SCRIPT = Path(__file__).resolve().parents[3] / "packaging" / "install" / "install.ps1"
 RELATIVE = "packaging/install/install.ps1"
@@ -58,6 +58,16 @@ function Test-NeutrinoInstallerBusy {
     if ($global:Busy -le 0) { return $false }
     $global:Busy -= 1
     return $true
+}
+function Get-NeutrinoInstalledProducts {
+    $found = @()
+    foreach ($product in $NeutrinoProducts) {
+        if (($env:FAKE_PRODUCTS -split ',') -contains $product.Component) {
+            $found += [pscustomobject]@{ Component = $product.Component; Name = $product.Name
+                Text = $product.Text; Code = "{CODE-$($product.Component)}" }
+        }
+    }
+    return $found
 }
 function Start-Process {
     param(
@@ -131,6 +141,7 @@ def run(tmp_path, release_sites):
         script=SCRIPT,
         busy=0,
         lock_wait_s=300,
+        settings="",
     ):
         text = re.sub(
             r"^\$script:NeutrinoEdition = '[a-z]+'$",
@@ -143,23 +154,34 @@ def run(tmp_path, release_sites):
         functions = tmp_path / "functions.ps1"
         functions.write_text(text.rstrip()[: -len(LAST_LINE)])
         driver = tmp_path / "driver.ps1"
-        quoted = ", ".join(f"'{argument}'" for argument in arguments)
-        given = (first, second) if sites is None else sites
+        given = " ".join(
+            argument if argument.startswith("-") else f"'{argument}'"
+            for argument in arguments
+        )
+        given_sites = (first, second) if sites is None else sites
         given_client = (first, second) if client_sites is None else client_sites
         driver.write_text(
             f". '{functions}'\n"
             + STAND_INS
-            + f"$script:NeutrinoReleaseSites = @({_sites_text(given)})\n"
+            + f"$script:NeutrinoReleaseSites = @({_sites_text(given_sites)})\n"
             + "$script:NeutrinoClientReleaseSites = "
             + f"@({_sites_text(given_client)})\n"
-            + "$script:NeutrinoProbeWaitSeconds = 1\n"
+            + "$script:NeutrinoLatestWaitSeconds = 1\n"
             + "$script:NeutrinoStallSeconds = 2\n"
+            + "$script:NeutrinoTestSeconds = 2\n"
+            + "$script:NeutrinoConnectSeconds = 2\n"
+            + "$script:NeutrinoLinkTrySeconds = 1\n"
+            + "$script:NeutrinoLinkWaitSeconds = 2\n"
+            + "$script:NeutrinoParallelBelow = 0\n"
+            + settings
             + f"$script:NeutrinoLockWaitSeconds = {lock_wait_s}\n"
             + "$outcome = 'ok'\n"
-            + f"$given = @({quoted})\n"
             + "$said = @()\n"
-            + "try { $said = @(Install-Neutrino @given) }"
+            + "$global:Said = @()\n"
+            + f"try {{ Install-Neutrino {given} 6>&1 | ForEach-Object"
+            + " { $global:Said += [string]$_ } }"
             + " catch { $outcome = $_.Exception.Message }\n"
+            + "$said = $global:Said\n"
             + "@{ outcome = $outcome; asked = @($global:Asked);"
             + " said = @($said | ForEach-Object { [string]$_ }) }"
             + " | ConvertTo-Json -Compress\n"
@@ -194,6 +216,16 @@ def run(tmp_path, release_sites):
     invoke.dead = release_sites.dead
     invoke.dead_host = release_sites.dead_host
     return invoke
+
+
+def _downloaded_from(run):
+    """The sites the download step took the package from, in order."""
+    return re.findall(
+        r"^(?:\[\d+/\d+\] Downloading \S+ \([\d.]+ MB\) from|      Going on from) "
+        r"([^,\s]+)",
+        "\n".join(run.said),
+        flags=re.MULTILINE,
+    )
 
 
 def _paths(run):
@@ -234,27 +266,39 @@ def test_local_files_need_no_release_site(run):
     assert outcome == "ok"
 
 
-def test_a_download_names_its_site_its_checksum_and_the_install(run):
-    outcome, _asked = run()
+def test_a_download_prints_numbered_steps_and_what_the_test_measured(run):
+    outcome, _asked = run(sites=(run.first,))
 
     assert outcome == "ok"
-    assert re.fullmatch(r"Downloaded SHA256SUMS from 127\.0\.0\.1:\d+", run.said[0])
-    assert re.fullmatch(
-        rf"Downloaded {re.escape(MSI)} from 127\.0\.0\.1:\d+", run.said[1]
-    )
-    assert run.said[2:5] == [
-        f"{MSI} matches its SHA256SUMS line",
-        f"Installing {MSI}",
-        f"Installed {MSI}",
+    host = re.escape(run.first.host)
+    expected = [
+        rf"\[1/6\] Finding the latest release \.+ v9\.9\.9 \({host}, \d+\.\d s\)",
+        rf"\[2/6\] Reading SHA256SUMS \.+ {host}",
+        r"\[3/6\] Testing the download sites \(2 s\)",
+        rf"      {host} +\d+ KB/s|      {host} +[\d.]+ MB/s",
+        rf"      Using {host}( \(fastest connection [\d.]+ [KM]B/s\))?",
+        rf"\[4/6\] Downloading {re.escape(MSI)} \(0\.0 MB\) from {host}",
+        r"      \[#{24}\] 100%  0\.0/0\.0 MB  .+  \d+ s",
+        r"\[5/6\] Checking the file's SHA256 \.+ ok",
+        rf"\[6/6\] Installing {re.escape(MSI)}",
+        rf"Installed {re.escape(MSI)}",
     ]
+    assert len(run.said) >= len(expected), run.said
+    for pattern, line in zip(expected, run.said):
+        assert re.fullmatch(pattern, line), (pattern, line)
 
 
 def test_local_files_name_the_directory_they_came_from(run):
     outcome, _asked = run(env={"NEUTRINO_ASSET_DIR": str(run.served)})
 
     assert outcome == "ok"
-    assert run.said[0] == f"Found {MSI} in {run.served}"
-    assert run.said[1] == f"{MSI} matches its SHA256SUMS line"
+    assert re.fullmatch(
+        rf"\[1/3\] Finding the package in {re.escape(str(run.served))} \.+ "
+        f"{re.escape(MSI)}",
+        run.said[0],
+    )
+    assert re.fullmatch(r"\[2/3\] Checking the file's SHA256 \.+ ok", run.said[1])
+    assert run.said[2] == f"[3/3] Installing {MSI}"
 
 
 def test_a_local_package_that_does_not_match_its_checksum_is_never_installed(run):
@@ -339,23 +383,39 @@ def test_the_fastest_site_serves_the_package(run):
     assert outcome == "ok"
     assert run.first.downloads(MSI) == []
     assert run.second.downloads(MSI) == [""]
-    assert f"Downloaded {MSI} from {run.second.host}" in run.said
+    assert _downloaded_from(run) == [run.second.host]
 
 
-def test_a_site_quick_to_answer_outscores_a_faster_one_slow_to_answer(run):
-    """Half the speed score and half the latency score: the faster site's
-    first byte comes 0.5 s late, the slower one's at once."""
+def test_a_site_s_speed_counts_its_wait_for_the_first_byte(run):
+    """The test measures bytes over the whole time of each connection: the
+    faster site's first byte comes 1 s late, the slower one's at once."""
     _publish(run.served, MSI, os.urandom(1536 * 1024))
-    run.first.first_byte_delay_s = 0.5
-    run.first.chunk_delay_s = 0.01
-    run.second.chunk_delay_s = 0.03
+    run.first.first_byte_delay_s = 1.0
+    run.second.chunk_delay_s = 0.01
 
     outcome, _asked = run()
 
     assert outcome == "ok"
     assert run.first.downloads(MSI) == []
     assert run.second.downloads(MSI) == [""]
-    assert f"Downloaded {MSI} from {run.second.host}" in run.said
+    assert _downloaded_from(run) == [run.second.host]
+
+
+def test_the_test_takes_its_seconds_in_all_and_asks_no_probe(run):
+    run.first.is_hanging = True
+
+    outcome, _asked = run(env={"NEUTRINO_VERSION": TAG})
+
+    assert outcome == "ok"
+    tested = [asked for path, asked in run.first.requests if path.endswith("/" + MSI)]
+    assert sorted(tested) == ["bytes=0-4194303", "bytes=4194304-8388607"]
+    assert max(run.first.held) < 2 + 1.5
+    assert not any(
+        asked.startswith("bytes=0-1048575")
+        for site in (run.first, run.second)
+        for _path, asked in site.requests
+    )
+    assert f"      {run.first.host} no answer" in run.said
 
 
 def test_a_stalled_download_resumes_on_the_next_site_where_it_stopped(run):
@@ -370,7 +430,7 @@ def test_a_stalled_download_resumes_on_the_next_site_where_it_stopped(run):
     assert run.first.downloads(MSI) == [""]
     (resumed,) = run.second.downloads(MSI)
     assert int(re.fullmatch(r"bytes=(\d+)-", resumed).group(1)) >= 2 * 1024 * 1024
-    assert f"Downloaded {MSI} from {run.second.host}" in run.said
+    assert _downloaded_from(run) == [run.first.host, run.second.host]
     assert asked[0].startswith("msiexec.exe /i ")
 
 
@@ -385,7 +445,7 @@ def test_a_site_serving_other_bytes_is_dropped_and_the_next_serves(run):
     assert outcome == "ok"
     assert run.first.downloads(MSI) == [""]
     assert run.second.downloads(MSI) == [""]
-    assert f"Downloaded {MSI} from {run.second.host}" in run.said
+    assert _downloaded_from(run) == [run.first.host, run.second.host]
 
 
 def test_no_site_serving_the_package_stops_naming_each_site_and_why(run):
@@ -834,7 +894,7 @@ def test_an_install_waits_for_another_windows_installer_install(run):
 
     assert outcome == "ok"
     assert run.said.count(WAITING) == 1
-    assert run.said.index(WAITING) > run.said.index(f"Installing {MSI}")
+    assert run.said.index(WAITING) > run.said.index(f"[6/6] Installing {MSI}")
     assert len([line for line in asked if line.startswith("msiexec.exe")]) == 1
 
 
@@ -853,3 +913,288 @@ def test_an_installer_held_past_the_wait_installs_nothing(run):
         "was installed. Run this script again once it has finished."
     )
     assert not any(line.startswith("msiexec.exe") for line in asked)
+
+
+# --- GitHub: the hosts file, the API, the ranges ---
+
+# Every test of the sites measures under this, so the download takes ranges.
+EVERY_SPEED = "$script:NeutrinoParallelBelow = 1000000000000\n"
+
+
+def _github(github, addresses=("127.0.0.1", "127.0.0.2")):
+    """The script's GitHub settings pointed at a stand-in."""
+    listed = ", ".join(f"'{address}'" for address in addresses)
+    return (
+        f"$script:NeutrinoGitHubHost = '{github.host}'\n"
+        f"$script:NeutrinoGitHubApi = '{github.api}'\n"
+        f"$script:NeutrinoGitHubFileHosts = @('{github.file_name}')\n"
+        f"$script:NeutrinoHostsFileName = '{github.file_name}'\n"
+        f"$script:NeutrinoHostsUrl = '{github.hosts_url}'\n"
+        f"$script:NeutrinoGitHubFileAddresses = @({listed})\n"
+    )
+
+
+def _starts(ranges):
+    """The first byte of each range asked."""
+    return [int(re.fullmatch(r"bytes=(\d+)-\d*", asked).group(1)) for asked in ranges]
+
+
+def test_github_is_reached_through_the_hosts_file_s_addresses(run, github_site):
+    github = github_site()
+
+    outcome, asked = run(sites=(github,), settings=_github(github))
+
+    assert outcome == "ok"
+    assert re.fullmatch(
+        rf"\[1/7\] Reading GitHub's addresses \.+ 127\.0\.0\.1 \(\d+\.\d s\)",
+        run.said[0],
+    )
+    assert re.fullmatch(
+        r"\[2/7\] Finding the latest release \.+ v9\.9\.9 "
+        r"\((github|api)\.invalid, \d+\.\d s\)",
+        run.said[1],
+    )
+    assert re.fullmatch(
+        r"      GitHub   \S+ [KM]B/s  \(link from (github|api)\.invalid, "
+        r"1 of 3 addresses answered\)",
+        run.said[4],
+    )
+    assert {"github.invalid", "files.invalid"} <= {
+        host.split(":")[0] for host, *_rest in github.requests
+    }
+    assert asked[0].endswith(f'{MSI}" /qn /norestart')
+
+
+def test_without_the_hosts_file_github_is_reached_through_dns(run, github_site):
+    github = github_site(is_resolvable=True)
+    github.is_hosts_missing = True
+
+    outcome, asked = run(sites=(github,), settings=_github(github))
+
+    assert outcome == "ok"
+    assert re.fullmatch(
+        r"\[1/7\] Reading GitHub's addresses \.+ not reached, DNS is used",
+        run.said[0],
+    )
+    assert asked[0].endswith(f'{MSI}" /qn /norestart')
+
+
+def test_the_api_gives_the_signed_address_when_the_page_gives_none(run, github_site):
+    github = github_site()
+    github.is_page_broken = True
+
+    outcome, asked = run(sites=(github,), settings=_github(github))
+
+    assert outcome == "ok"
+    assert "v9.9.9 (api.invalid, " in run.said[1]
+    assert any("(link from api.invalid, " in line for line in run.said)
+    assert any(
+        path.startswith(f"/repos/{github.REPOSITORY}/releases/assets/")
+        and accept == "application/octet-stream"
+        for _host, path, _range, accept, _address in github.requests
+    )
+    assert asked[0].endswith(f'{MSI}" /qn /norestart')
+
+
+def test_a_slow_test_takes_the_file_over_ranges_spread_over_the_addresses(
+    run, github_site
+):
+    github = github_site(extra_addresses=("127.0.0.2", "127.0.0.3"))
+    _publish(run.served, MSI, os.urandom(3 * 1024 * 1024))
+
+    outcome, asked = run(
+        sites=(github,),
+        settings=_github(github, ("127.0.0.2", "127.0.0.3")) + EVERY_SPEED,
+    )
+
+    assert outcome == "ok"
+    assert any(
+        line.startswith("      Using GitHub, 16 connections (fastest connection ")
+        for line in run.said
+    )
+    assert f"Downloading {MSI} (3.1 MB) from GitHub, 16 connections" in "\n".join(
+        run.said
+    )
+    ranges = [asked for asked in github.ranges(MSI) if asked not in SITE_TEST_RANGES]
+    assert sorted(set(_starts(ranges))) == [index * 262144 for index in range(12)]
+    used = {
+        address
+        for _host, path, asked, _accept, address in github.requests
+        if path.startswith(f"/signed/{TAG}/{MSI}") and asked not in SITE_TEST_RANGES
+    }
+    assert len(used) >= 2
+    assert asked[0].endswith(f'{MSI}" /qn /norestart')
+
+
+def test_a_slow_connection_is_closed_and_its_range_goes_on_where_it_stopped(
+    run, github_site
+):
+    github = github_site()
+    _publish(run.served, MSI, os.urandom(3 * 1024 * 1024))
+    github.slow_starts = {2 * 262144}
+
+    outcome, asked = run(
+        sites=(github,),
+        settings=_github(github) + EVERY_SPEED + "$script:NeutrinoLookSeconds = 1\n",
+    )
+
+    assert outcome == "ok"
+    starts = _starts(
+        asked for asked in github.ranges(MSI) if asked not in SITE_TEST_RANGES
+    )
+    assert 2 * 262144 in starts
+    assert 2 * 262144 + 131072 in starts
+    assert asked[0].endswith(f'{MSI}" /qn /norestart')
+
+
+def test_a_refused_signed_address_is_asked_for_again(run, github_site):
+    github = github_site()
+    _publish(run.served, MSI, os.urandom(3 * 1024 * 1024))
+    github.is_expiring = True
+
+    outcome, asked = run(sites=(github,), settings=_github(github) + EVERY_SPEED)
+
+    assert outcome == "ok"
+    assert github.expired_below > 0
+    assert github.signatures >= github.expired_below
+    assert asked[0].endswith(f'{MSI}" /qn /norestart')
+
+
+def test_a_site_sending_other_bytes_over_ranges_hands_the_file_to_the_next(run):
+    _publish(run.served, MSI, os.urandom(1536 * 1024))
+    run.first.is_wrong = True
+    level_first_bytes(run.first, run.second)
+    run.second.chunk_delay_s = 0.05
+
+    outcome, asked = run(env={"NEUTRINO_VERSION": TAG}, settings=EVERY_SPEED)
+
+    assert outcome == "ok"
+    assert f"      {run.first.host} sent other bytes" in run.said
+    assert _downloaded_from(run) == [run.first.host, run.second.host]
+    assert len(run.second.downloads(MSI)) == 6
+    assert asked[0].endswith(f'{MSI}" /qn /norestart')
+
+
+def test_a_site_answering_a_range_with_the_whole_file_stops_the_ranges(run):
+    _publish(run.served, MSI, os.urandom(1536 * 1024))
+    run.first.is_rangeless = True
+    level_first_bytes(run.first, run.second)
+    run.second.chunk_delay_s = 0.05
+
+    outcome, asked = run(env={"NEUTRINO_VERSION": TAG}, settings=EVERY_SPEED)
+
+    assert outcome == "ok"
+    assert f"      {run.first.host} stopped: http_200" in run.said
+    assert _downloaded_from(run) == [run.first.host, run.second.host]
+    assert asked[0].endswith(f'{MSI}" /qn /norestart')
+
+
+# --- -Uninstall ---
+
+
+def test_uninstall_lists_every_program_and_removes_client_agent_hub_in_order(run):
+    outcome, asked = run(
+        "-Uninstall", "-Yes", env={"FAKE_PRODUCTS": "hub,client,agent"}
+    )
+
+    assert outcome == "ok"
+    assert run.said[0] == "Neutrino programs on this machine:"
+    assert [line.split("  ")[1] for line in run.said[1:4]] == [
+        "Neutrino Client",
+        "Neutrino Agent",
+        "Neutrino Hub",
+    ]
+    assert asked == [
+        "msiexec.exe /x {CODE-client} /qn /norestart ISCONFIGKEPT=1",
+        "msiexec.exe /x {CODE-agent} /qn /norestart",
+        "msiexec.exe /x {CODE-hub} /qn /norestart",
+    ]
+    assert [line for line in run.said if line.startswith("[")] == [
+        "[1/3] Removing Neutrino Client",
+        "[2/3] Removing Neutrino Agent",
+        "[3/3] Removing Neutrino Hub",
+    ]
+    assert run.said[-1] == "Removed Neutrino Hub"
+    assert _paths(run) == []
+
+
+def test_a_named_component_is_the_one_removed(run):
+    outcome, asked = run(
+        "-Uninstall", "agent", "-Yes", env={"FAKE_PRODUCTS": "hub,client,agent"}
+    )
+
+    assert outcome == "ok"
+    assert asked == ["msiexec.exe /x {CODE-agent} /qn /norestart"]
+
+
+@pytest.mark.parametrize(
+    "arguments, installed, said",
+    [
+        (
+            ("-Uninstall",),
+            "hub",
+            "There is no console to answer on; nothing was removed. "
+            "Run the script again with -Yes.",
+        ),
+        (("-Uninstall", "-Yes"), "", "No Neutrino program is installed here."),
+        (
+            ("-Uninstall", "agent", "-Yes"),
+            "hub",
+            "The Neutrino agent is not installed here.",
+        ),
+        (
+            ("-Uninstall", "router"),
+            "hub",
+            "Name hub, agent or client to remove, not router.",
+        ),
+        (("-Yes",), "hub", "-Yes is an option of -Uninstall."),
+    ],
+)
+def test_an_uninstall_that_removes_nothing_says_why_in_one_sentence(
+    run, arguments, installed, said
+):
+    outcome, asked = run(*arguments, env={"FAKE_PRODUCTS": installed})
+
+    assert outcome == said
+    assert asked == []
+
+
+def test_an_uninstall_without_administrator_rights_asks_windows_once(run):
+    outcome, asked = run(
+        "-Uninstall", "agent", "-Yes", is_admin=False, env={"FAKE_PRODUCTS": "agent"}
+    )
+
+    assert outcome == "ok"
+    verb, *arguments = asked
+    assert verb == f"RunAs {os.path.realpath(pwsh)}"
+    assert arguments[5].endswith("' agent -Uninstall -Yes")
+    assert run.said[-1] == (
+        "Neutrino asks Windows for administrator rights once, and goes on in the "
+        "window it opens."
+    )
+
+
+def test_the_parallel_speed_is_compared_with_the_fastest_connection(run, github_site):
+    """Three addresses at about 1.3 MB/s each: the site's line sums them,
+    and the fastest one alone, under 2 MB/s, chooses 16 connections."""
+    github = github_site(extra_addresses=("127.0.0.2", "127.0.0.3"))
+    github.chunk_delay_s = 0.05
+    _publish(run.served, MSI, os.urandom(3 * 1024 * 1024))
+
+    outcome, asked = run(
+        sites=(github,),
+        settings=_github(github, ("127.0.0.2", "127.0.0.3"))
+        + "$script:NeutrinoParallelBelow = 2000000\n",
+    )
+
+    assert outcome == "ok"
+    said = "\n".join(run.said)
+    site = re.search(r"^      GitHub   ([\d.]+) MB/s", said, re.MULTILINE)
+    fastest = re.search(
+        r"^      Using GitHub, 16 connections \(fastest connection ([\d.]+) MB/s\)$",
+        said,
+        re.MULTILINE,
+    )
+    assert site and fastest, said
+    assert float(site.group(1)) >= 2.0 > float(fastest.group(1))
+    assert asked[0].endswith(f'{MSI}" /qn /norestart')

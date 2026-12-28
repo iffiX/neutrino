@@ -3,6 +3,7 @@ package gate
 import (
 	"encoding/binary"
 	"fmt"
+	"net"
 	"sync"
 	"time"
 )
@@ -20,15 +21,17 @@ type channelWriter interface {
 // of each stream in turn, only while the channel holds less than
 // GateBufferedBytesMax not yet acknowledged. A frame with no data and no FIN
 // goes before every queued frame. A stream's reset drops that stream's
-// queued frames.
+// queued frames. A write waits while the queues hold GateQueuedBytesMax.
 type frameScheduler struct {
 	channel channelWriter
 	// closed ends the writer.
 	closed <-chan struct{}
-	// wake and low each hold one signal: a frame queued, and the channel's
-	// buffered amount falling to the bound.
+	// wake, low and room each hold one signal: a frame queued, the
+	// channel's buffered amount falling to the bound, and a frame leaving
+	// the queues.
 	wake chan struct{}
 	low  chan struct{}
+	room chan struct{}
 
 	// mu guards every field below it.
 	mu sync.Mutex
@@ -51,6 +54,7 @@ func newFrameScheduler(channel channelWriter, closed <-chan struct{}) *frameSche
 		closed:  closed,
 		wake:    make(chan struct{}, 1),
 		low:     make(chan struct{}, 1),
+		room:    make(chan struct{}, 1),
 		queues:  map[uint32][][]byte{},
 	}
 	channel.SetBufferedAmountLowThreshold(GateBufferedBytesMax)
@@ -58,9 +62,10 @@ func newFrameScheduler(channel channelWriter, closed <-chan struct{}) *frameSche
 	return s
 }
 
-// write queues the whole frames p completes. It returns the writer's error
-// once a send failed, and ErrYamuxFrameMalformed for bytes that are not a
-// yamux frame of at most GateMessageBytesMax.
+// write queues the whole frames p completes, each waiting while the queues
+// hold GateQueuedBytesMax. It returns the writer's error once a send
+// failed, net.ErrClosed once the channel closed, and ErrYamuxFrameMalformed
+// for bytes that are not a yamux frame of at most GateMessageBytesMax.
 func (s *frameScheduler) write(p []byte) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -85,6 +90,9 @@ func (s *frameScheduler) write(p []byte) (int, error) {
 		if len(s.partial) < size {
 			break
 		}
+		if err := s.waitForQueueRoom(); err != nil {
+			return 0, err
+		}
 		frame := make([]byte, size)
 		copy(frame, s.partial)
 		s.partial = s.partial[size:]
@@ -95,6 +103,24 @@ func (s *frameScheduler) write(p []byte) (int, error) {
 	}
 	signal(s.wake)
 	return len(p), nil
+}
+
+// waitForQueueRoom waits until the queues hold less than
+// GateQueuedBytesMax. The caller holds mu, which the wait gives up. It
+// returns the writer's error once a send failed, and net.ErrClosed once the
+// channel closed.
+func (s *frameScheduler) waitForQueueRoom() error {
+	for s.queued >= GateQueuedBytesMax && s.err == nil {
+		s.mu.Unlock()
+		select {
+		case <-s.closed:
+			s.mu.Lock()
+			return fmt.Errorf("guest channel: %w", net.ErrClosed)
+		case <-s.room:
+		}
+		s.mu.Lock()
+	}
+	return s.err
 }
 
 // queue puts one whole frame in its place. The caller holds mu.
@@ -125,6 +151,7 @@ func (s *frameScheduler) drop(id uint32) {
 	for _, frame := range frames {
 		s.queued -= len(frame)
 	}
+	signal(s.room)
 	delete(s.queues, id)
 	for i, turn := range s.turns {
 		if turn == id {
@@ -178,6 +205,7 @@ func (s *frameScheduler) next() ([]byte, bool) {
 			s.urgent = s.urgent[1:]
 			s.queued -= len(frame)
 			s.mu.Unlock()
+			signal(s.room)
 			return frame, true
 		}
 		if len(s.turns) > 0 {
@@ -193,6 +221,7 @@ func (s *frameScheduler) next() ([]byte, bool) {
 			}
 			s.queued -= len(frame)
 			s.mu.Unlock()
+			signal(s.room)
 			return frame, true
 		}
 		s.mu.Unlock()

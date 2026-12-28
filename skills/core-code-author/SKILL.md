@@ -1,7 +1,7 @@
 ---
 name: core-code-author
 description: The neutrino engineering standard. Read before writing or changing
-  any code in this repository, Python or TypeScript. Covers where a file goes,
+  any code in this repository, in Python, TypeScript, Go, Kotlin or Swift. Covers where a file goes,
   naming, file and class layout, comments and docstrings, the exception table
   each package keeps, config as the source of truth, the render and apply
   split, the agent channel, the panel's API and UI rules, tests, commits and
@@ -32,7 +32,7 @@ conventions explicit so nobody drifts.
    are named, how a file is laid out and formatted.
    - [coding_style/layout.md](coding_style/layout.md) — directory layout, the
      underscore rule, the library-vs-`neutrino_hub/cli/` split, `config/` as data,
-     `constants.py`, and why `neutrino_hub/cli/` has no `__init__.py`.
+     `constants.py`, and which packages carry an `__init__.py`.
    - [coding_style/naming.md](coding_style/naming.md) — identifiers: module
      legibility, `is_`/`has_` bools, constant prefixes, banned terms.
    - [coding_style/python.md](coding_style/python.md) — file
@@ -51,21 +51,16 @@ conventions explicit so nobody drifts.
    - [coding_style/kotlin.md](coding_style/kotlin.md) and
      [coding_style/swift.md](coding_style/swift.md): the Android
      and iOS apps: formatters, PascalCase files, errors, no force unwrap.
-   - [coding_style/go.md](coding_style/go.md): the transport
-     module shared by the three sides: gofmt and vet, lowercase package
+   - [coding_style/go.md](coding_style/go.md): every Go module, the
+     transport shared by the three sides first: gofmt and vet, lowercase package
      directories, one `errors.go` per package, no panic, every goroutine
      owned by a context.
 
-2. **Documentation style** — how the three kinds of document in this repo are
-   written, in English and in Chinese. Grounded in a full-text study of the
-   Xray-core documentation (106 Chinese pages, 107 English), so the rules come
-   with measured frequencies, quoted passages and reusable sentence templates
-   rather than opinions.
-   - [doc-author/SKILL.md](../doc-author/SKILL.md) — which kind is which and where
-     the boundary runs; the rules all three obey (open with a definition, never
-     summarise, the filler word list that measures zero, say what is not true);
-     the three warning levels and their ratio; what differs between writing
-     Chinese and English.
+2. **Documentation style**: how every Markdown document in this repo is
+   written, in English, in Chinese and in the six translated languages.
+   - [doc-author/SKILL.md](../doc-author/SKILL.md): the gate before drafting,
+     the four kinds of page and where the boundary runs, the rules every
+     document obeys, the budgets, and the register file of each language.
 
 3. **Design philosophy** — how to decompose and name for mature software
    engineering. Judgment, not surface.

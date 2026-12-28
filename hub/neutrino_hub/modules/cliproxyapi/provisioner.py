@@ -117,7 +117,7 @@ class CliproxyApiProvisioner:
         say(report, "rendering the configuration")
         applier.apply()
         # A development root runs the panel in the foreground instead of
-        # installing the hub as a service; design/install_and_dev.md.
+        # installing the hub as a service; design/general/development.md.
         if not is_dev_root_set():
             run(["systemctl", "enable", "--now", CLIPROXYAPI_UNIT])
         return ProvisionResult(

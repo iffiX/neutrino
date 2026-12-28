@@ -319,7 +319,7 @@ class OverlaySwitcher:
                     notes.append(f"{engine.title}: {note}")
                     self._change("overlay_updated", engine.title)
             # A development root drives no units, so nothing there is waited
-            # for; design/install_and_dev.md. Outside Linux an engine the
+            # for; design/general/development.md. Outside Linux an engine the
             # hub's service is not running yet starts with the service.
             if was_active or is_dev_root_set():
                 continue
@@ -350,7 +350,8 @@ class OverlaySwitcher:
         Returns:
             One note per engine stopped.
         """
-        # A development root drives no units at all; design/install_and_dev.md.
+        # A development root drives no units at all;
+        # design/general/development.md.
         if is_dev_root_set():
             return []
         enabled = set(enabled_providers(network))

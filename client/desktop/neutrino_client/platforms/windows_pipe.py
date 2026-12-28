@@ -6,8 +6,14 @@ serves it unchanged, and the platform reads the peer's identity from pipe
 impersonation through the connection's ``pipe_handle``. The pipe's security
 descriptor gives the current user's SID full access and the administrators,
 as an elevated installer is, read and write without making an instance,
-unless the server is given its own, as the client daemon's pipe is. Every Win32 call rides one
-seam class, so nothing here needs Windows to import or to test.
+unless the server is given its own, as the client daemon's pipe is.
+
+While the daemon is stopped any account can make a pipe of its name, so the
+daemon's pipe is opened at identification level, where the server reads who
+called and cannot act as the caller, and nothing is sent unless the pipe's
+owner is SYSTEM or the administrators, which no other account can make it.
+Every Win32 call rides one seam class, so nothing here needs Windows to
+import or to test.
 """
 
 # PEP 604 unions below are annotations only; this keeps them lazy so the
@@ -48,21 +54,40 @@ def pipe_security_sddl(owner_sid: str) -> str:
     return f"D:(A;;GA;;;{owner_sid})(A;;{PIPE_ADMINISTRATORS_ACCESS};;;BA)"
 
 
-def open_duplex_pipe(pipe_name: str, *, api=None) -> "DuplexPipeConnection":
+def open_duplex_pipe(
+    pipe_name: str, *, api=None, is_system_served: bool = False
+) -> "DuplexPipeConnection":
     """Dial a pipe as a client to read and write at once, as the transport's is.
 
     Args:
         pipe_name: The pipe to open.
         api: The Win32 seam; None uses the real one.
+        is_system_served: The pipe of a service of SYSTEM's, opened at
+            identification level and used only while SYSTEM or the
+            administrators own it.
 
     Returns:
         A connection with ``recv``, ``sendall``, ``shutdown`` and ``close``.
 
     Raises:
         OSError: When nothing answers on the pipe.
+        PermissionError: When a pipe of SYSTEM's is owned by anyone else.
     """
     pipe_api = api if api is not None else Win32PipeApi()
-    return DuplexPipeConnection(api=pipe_api, handle=pipe_api.open_duplex(pipe_name))
+    if not is_system_served:
+        return DuplexPipeConnection(
+            api=pipe_api, handle=pipe_api.open_duplex(pipe_name)
+        )
+    handle = pipe_api.open_duplex(pipe_name, is_identified=True)
+    try:
+        owner = pipe_api.owner_sid(handle)
+    except OSError:
+        pipe_api.close(handle)
+        raise
+    if owner not in win32.SYSTEM_PIPE_OWNER_SIDS:
+        pipe_api.close(handle)
+        raise PermissionError(f"{pipe_name} is owned by {owner}, not SYSTEM")
+    return DuplexPipeConnection(api=pipe_api, handle=handle)
 
 
 def open_pipe_connection(pipe_name: str, *, api=None) -> "PipeConnection":
@@ -159,11 +184,13 @@ class Win32PipeApi:
         """
         return self._open(pipe_name, 0)
 
-    def open_duplex(self, pipe_name: str) -> int:
+    def open_duplex(self, pipe_name: str, *, is_identified: bool = False) -> int:
         """Open the pipe as a client for overlapped reads and writes.
 
         Args:
             pipe_name: The pipe name.
+            is_identified: Let the server read who called and never act as
+                the caller.
 
         Returns:
             The client handle.
@@ -171,7 +198,47 @@ class Win32PipeApi:
         Raises:
             OSError: When the pipe cannot be opened.
         """
-        return self._open(pipe_name, win32.FILE_FLAG_OVERLAPPED)
+        flags = win32.FILE_FLAG_OVERLAPPED
+        if is_identified:
+            flags |= win32.SECURITY_SQOS_PRESENT | win32.SECURITY_IDENTIFICATION
+        return self._open(pipe_name, flags)
+
+    def owner_sid(self, handle: int) -> str:
+        """The owner of the pipe a handle is open on, as a string SID.
+
+        Args:
+            handle: A client's handle.
+
+        Returns:
+            The SID.
+
+        Raises:
+            OSError: When Windows does not say.
+        """
+        owner = ctypes.c_void_p()
+        descriptor = ctypes.c_void_p()
+        code = self._advapi32.GetSecurityInfo(
+            ctypes.c_void_p(handle),
+            win32.SE_FILE_OBJECT,
+            win32.OWNER_SECURITY_INFORMATION,
+            ctypes.byref(owner),
+            None,
+            None,
+            None,
+            ctypes.byref(descriptor),
+        )
+        if code:
+            raise OSError(code, "could not read the pipe's owner")
+        try:
+            text = ctypes.c_wchar_p()
+            if not self._advapi32.ConvertSidToStringSidW(owner, ctypes.byref(text)):
+                raise ctypes.WinError(ctypes.get_last_error())
+            try:
+                return text.value or ""
+            finally:
+                self._kernel32.LocalFree(text)
+        finally:
+            self._kernel32.LocalFree(descriptor)
 
     def read_overlapped(
         self, handle: int, size: int, *, timeout_s: "float | None" = None

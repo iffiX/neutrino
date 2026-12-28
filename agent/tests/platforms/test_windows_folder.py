@@ -17,7 +17,10 @@ import struct
 
 import pytest
 
-from neutrino_agent.platforms.windows_folder import WindowsFolderAccess
+from neutrino_agent.platforms.windows_folder import (
+    WindowsFolderAccess,
+    WindowsPlainFiles,
+)
 from neutrino_agent.platforms import win32
 
 HANDLE = 4242
@@ -276,3 +279,133 @@ def test_a_junction_where_a_folder_is_left_to_an_account_is_refused():
     assert refused.value.errno == errno.ELOOP
     assert advapi32.set == []
     assert len(kernel32.freed) == 2
+
+
+# --- a file moved out of an account's folder and back ---
+
+
+class FileKernel32(Kernel32):
+    """A file's handle: its bytes, its names, a deletion marked on it."""
+
+    def __init__(self, *, data=b"lnk", links=1, **facts):
+        super().__init__(**facts)
+        self.data = data
+        self.links = links
+        self.deleted: list = []
+        self.written = bytearray()
+
+    def GetFileInformationByHandle(self, handle, facts):
+        facts._obj.dwFileAttributes = self.attributes
+        facts._obj.nNumberOfLinks = self.links
+        return 1
+
+    def ReadFile(self, handle, buffer, size, count, overlapped):
+        chunk, self.data = self.data[:size], self.data[size:]
+        ctypes.memmove(buffer, chunk, len(chunk))
+        count._obj.value = len(chunk)
+        return 1
+
+    def WriteFile(self, handle, data, size, count, overlapped):
+        self.written.extend(data[:size])
+        count._obj.value = size
+        return 1
+
+    def SetFileInformationByHandle(self, handle, kind, info, size):
+        self.deleted.append((handle, kind))
+        return 1
+
+
+class Ntdll:
+    """NtCreateFile, recording the folder's handle and the name it took."""
+
+    def __init__(self):
+        self.made: list = []
+
+    def NtCreateFile(self, handle, access, attributes, block, size, *rest):
+        held = attributes._obj
+        name = ctypes.wstring_at(held.ObjectName.contents.Buffer)
+        self.made.append((held.RootDirectory, name, rest))
+        handle._obj.value = 99
+        return 0
+
+    def RtlNtStatusToDosError(self, status):
+        return 80
+
+
+def plain_files(**facts):
+    kernel32 = FileKernel32(**facts)
+    libraries = Libraries(kernel32, Advapi32())
+    libraries.ntdll = Ntdll()
+    return WindowsPlainFiles(libraries=libraries), kernel32, libraries.ntdll
+
+
+STARTUP = "C:\\Users\\ann\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"
+
+
+def test_a_shortcut_is_read_and_deleted_on_one_checked_handle(tmp_path):
+    files, kernel32, _ = plain_files(attributes=0, data=b"lnk of ann")
+    kept = tmp_path / "Ollama.lnk"
+
+    files.move_out(STARTUP + "\\Ollama.lnk", str(kept))
+
+    ((path, rights, flags),) = kernel32.opened
+    assert flags & win32.FILE_FLAG_OPEN_REPARSE_POINT
+    assert rights & win32.DELETE and rights & win32.GENERIC_READ
+    assert kept.read_bytes() == b"lnk of ann"
+    assert kernel32.deleted == [(HANDLE, win32.FILE_DISPOSITION_INFO_CLASS)]
+    assert kernel32.closed == [HANDLE]
+
+
+def test_a_shortcut_reached_through_a_junction_is_neither_read_nor_deleted(tmp_path):
+    """The Startup folder swapped for a junction to a folder of SYSTEM's."""
+    files, kernel32, _ = plain_files(
+        attributes=0, final="C:\\ProgramData\\Microsoft\\Windows\\Ollama.lnk"
+    )
+    kept = tmp_path / "Ollama.lnk"
+
+    with pytest.raises(OSError) as refused:
+        files.move_out(STARTUP + "\\Ollama.lnk", str(kept))
+
+    assert refused.value.errno == errno.ELOOP
+    assert not kept.exists()
+    assert kernel32.deleted == []
+    assert kernel32.closed == [HANDLE]
+
+
+def test_a_shortcut_with_a_second_name_is_left(tmp_path):
+    files, kernel32, _ = plain_files(attributes=0, links=2)
+
+    with pytest.raises(OSError) as refused:
+        files.move_out(STARTUP + "\\Ollama.lnk", str(tmp_path / "Ollama.lnk"))
+
+    assert refused.value.errno == errno.EMLINK
+    assert kernel32.deleted == []
+
+
+def test_a_shortcut_is_made_by_name_inside_the_checked_folder(tmp_path):
+    files, kernel32, ntdll = plain_files()
+    kept = tmp_path / "Ollama.lnk"
+    kept.write_bytes(b"lnk of ann")
+
+    files.move_in(str(kept), STARTUP, "Ollama.lnk")
+
+    ((root, name, rest),) = ntdll.made
+    assert (root, name) == (HANDLE, "Ollama.lnk")
+    assert rest[2] == win32.FILE_CREATE
+    assert rest[3] & win32.FILE_OPEN_REPARSE_POINT
+    assert bytes(kernel32.written) == b"lnk of ann"
+    assert not kept.exists()
+    assert kernel32.closed == [99, HANDLE]
+
+
+def test_a_startup_folder_that_became_a_junction_gets_nothing(tmp_path):
+    files, kernel32, ntdll = plain_files(final="C:\\ProgramData\\Startup")
+    kept = tmp_path / "Ollama.lnk"
+    kept.write_bytes(b"lnk of ann")
+
+    with pytest.raises(OSError) as refused:
+        files.move_in(str(kept), STARTUP, "Ollama.lnk")
+
+    assert refused.value.errno == errno.ELOOP
+    assert ntdll.made == []
+    assert kept.exists()

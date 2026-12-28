@@ -67,7 +67,7 @@ Windows에서 클라이언트를 제거할 때 **Keep my configuration**을 선�
 
 ## macOS에서 제거
 
-허브를 제거할 때는 먼저 `sudo nhub reset all`을 실행한 뒤 아래 명령을 실행합니다.
+허브를 제거할 때는 먼저 `sudo nhub reset network`을 실행한 뒤 아래 명령을 실행합니다.
 
 ```bash
 sudo launchctl bootout system/com.neutrino.hub

@@ -46,7 +46,7 @@
             }
           ],
           "verify": "/var/lib/neutrino/agent/codebuddy_code/node/bin/node --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -75,7 +75,7 @@
             }
           ],
           "verify": "/var/lib/neutrino/agent/codebuddy_code/node/bin/node --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -104,7 +104,7 @@
             }
           ],
           "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\codebuddy_code\\node\\node.exe\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -133,7 +133,7 @@
             }
           ],
           "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\codebuddy_code\\node\\node.exe\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -163,7 +163,7 @@
             }
           ],
           "verify": "\"/Library/Application Support/Neutrino/agent/state/codebuddy_code/node/bin/node\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -193,7 +193,7 @@
             }
           ],
           "verify": "\"/Library/Application Support/Neutrino/agent/state/codebuddy_code/node/bin/node\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     }

@@ -43,7 +43,7 @@
             }
           ],
           "verify": "/var/lib/neutrino/agent/grok_build/node/bin/node --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -72,7 +72,7 @@
             }
           ],
           "verify": "/var/lib/neutrino/agent/grok_build/node/bin/node --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -101,7 +101,7 @@
             }
           ],
           "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\grok_build\\node\\node.exe\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -130,7 +130,7 @@
             }
           ],
           "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\grok_build\\node\\node.exe\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -160,7 +160,7 @@
             }
           ],
           "verify": "\"/Library/Application Support/Neutrino/agent/state/grok_build/node/bin/node\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -190,7 +190,7 @@
             }
           ],
           "verify": "\"/Library/Application Support/Neutrino/agent/state/grok_build/node/bin/node\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     }

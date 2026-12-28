@@ -6,7 +6,8 @@ its icon under the module's directory, and the variables a Linux shortcut
 sets. One shortcut stands per module on each system:
 
 * Linux: ``/usr/share/applications/neutrino-<module>.desktop``, its icon
-  copied to ``/usr/share/pixmaps/neutrino-<module>.<ext>``.
+  copied to ``/usr/share/pixmaps/neutrino-<module>.<ext>``; an AppImage
+  the recipe names no icon for gives the icon its image carries.
 * Windows: ``<name>.lnk`` in the Start menu every account sees, under
   ``%ProgramData%``, written through the agent's PowerShell host.
 * macOS: ``/Applications/<name>.app``, a link to the program's bundle.
@@ -30,6 +31,7 @@ import shutil
 import tempfile
 
 from neutrino_agent.constants import (
+    AGENT_DESKTOP_APPIMAGE_SUFFIX,
     AGENT_DESKTOP_DARWIN_APPLICATIONS_DIR,
     AGENT_DESKTOP_LINUX_CATEGORIES,
     AGENT_DESKTOP_LINUX_ENTRY_DIR,
@@ -42,6 +44,7 @@ from neutrino_agent.constants import (
     AGENT_DESKTOP_WINDOWS_START_MENU_PARTS,
     AGENT_WINDOWS_PROGRAM_DATA_DEFAULT,
 )
+from neutrino_agent.modules.shared.appimage_icon import read_appimage_icon
 
 # A word a Linux desktop file's ``Exec`` takes as it is.
 PLAIN_WORD = re.compile(r"[A-Za-z0-9_./+=:,@-]+")
@@ -244,6 +247,8 @@ def _make_linux(module: str, module_dir: str, desktop: dict) -> str:
         )
         os.makedirs(AGENT_DESKTOP_LINUX_ICON_DIR, exist_ok=True)
         _write_copy(source, icon)
+    elif program.lower().endswith(AGENT_DESKTOP_APPIMAGE_SUFFIX):
+        icon = _write_appimage_icon(module, program)
     path = linux_entry_path(module)
     os.makedirs(AGENT_DESKTOP_LINUX_ENTRY_DIR, exist_ok=True)
     _write_text(
@@ -256,6 +261,24 @@ def _make_linux(module: str, module_dir: str, desktop: dict) -> str:
         ),
     )
     return path
+
+
+def _write_appimage_icon(module: str, program: str) -> str:
+    """Write the icon an AppImage carries beside the system's, replacing the module's own; empty where the image gives none."""
+    try:
+        data, extension = read_appimage_icon(program)
+    except (ValueError, OSError):
+        return ""
+    for held in glob.glob(
+        os.path.join(AGENT_DESKTOP_LINUX_ICON_DIR, linux_file_stem(module) + ".*")
+    ):
+        _remove_file(held)
+    icon = os.path.join(
+        AGENT_DESKTOP_LINUX_ICON_DIR, linux_file_stem(module) + extension
+    )
+    os.makedirs(AGENT_DESKTOP_LINUX_ICON_DIR, exist_ok=True)
+    _write_bytes(icon, data)
+    return icon
 
 
 def _make_darwin(module_dir: str, name: str, program: str) -> str:
@@ -325,6 +348,19 @@ def _write_text(path: str, text: str) -> None:
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as stream:
             stream.write(text)
+        os.chmod(temporary, 0o644)
+        os.replace(temporary, path)
+    except BaseException:
+        _remove_file(temporary)
+        raise
+
+
+def _write_bytes(path: str, data: bytes) -> None:
+    """Write bytes to a file readable by every account in one rename."""
+    handle, temporary = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".neutrino_")
+    try:
+        with os.fdopen(handle, "wb") as stream:
+            stream.write(data)
         os.chmod(temporary, 0o644)
         os.replace(temporary, path)
     except BaseException:

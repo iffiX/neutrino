@@ -5,8 +5,8 @@ machine: one root service with one session open to the hub. It hosts the
 modules the hub's state names, reports what is true, and shares the
 machine's desktop when told. It draws no window. Every port it listens on
 is on `127.0.0.1`: the forwarders in front of the programs run as an
-account, CloudCLI, VSCodium, code-server, Codeg, DeepSeek Harness, CodeBuddy Code and
-SiYuan ([module_template.md](agent/module_template.md), "The run"), and the AI
+account, CloudCLI, VSCodium, code-server, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code,
+OpenIDEA and SiYuan ([module_template.md](agent/module_template.md), "The run"), and the AI
 gateway forward, 8317, on every machine but the hub's own ("The AI gateway
 forward"). For the machine's containers it opens the same ports on the
 gateway of each Podman bridge on Linux, and on the computer's address on
@@ -42,7 +42,7 @@ never to the agent.
 hub's pages, in the agent, and in the client:
 
 - **Modules** are software the hub administers on a machine: Samba, Gitea,
-  Ollama, ComfyUI, Podman, VS Code, VSCodium, code-server (no longer supported from 0.7.8), CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi, Antigravity CLI, and the two the
+  Ollama, ComfyUI, Podman, VS Code, VSCodium, code-server (no longer supported from 0.7.8), CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi, Antigravity CLI, Grok Build Desktop, ZCode, OpenIDEA, SiYuan, Hermes WebUI, Ayakaleaf, AstrBot, and the three the
   agent's own package carries, Terminal, Remote desktop and the SSH server, of the kinds
   in "The kinds of module". The hub says what is wanted and sends
   the bytes; the agent observes, installs and configures. A device's Modules
@@ -147,7 +147,7 @@ for a module whose task runs replaces the plan at the next step boundary.
 `APPLY_ORDER` is the order tasks are made in and rows and the state error
 are read in: the file share, Terminal, the SSH server, Gitea, Ollama, ComfyUI, Containers,
 Hermes WebUI, Ayakaleaf, AstrBot, VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, Claude Code,
-Codex, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi, Antigravity CLI, SiYuan, Remote desktop. A module whose task has not run its first step, since that
+Codex, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi, Antigravity CLI, Grok Build Desktop, ZCode, OpenIDEA, SiYuan, Remote desktop. A module whose task has not run its first step, since that
 step waits for a step lock, reads `queued` with the lock's code. A module
 whose task installs it or switches its version reads `installing` until the
 task ends, one whose task uninstalls it reads `uninstalling`, and a read of
@@ -184,7 +184,7 @@ that before it starts anything:
 | The file share's **Stop** stops the SMB server on every system and on a person's Samba too: `smbd` and `nmbd` on Linux, `LanmanServer` on Windows and `com.apple.smbd` on macOS. On every system a **Stop** of the person's server, on a machine whose record keeps nothing of it and on a row that does not read running, leaves the server as it is, and Containers' **Stop** leaves a person's `podman.socket` and `podman.service` the same way ([agent/modules/containers.md](agent/modules/containers.md), "A person's Podman on Linux"). An **Uninstall** puts it back as the first **Start** found it ([agent/modules/file_share.md](agent/modules/file_share.md), "A person's Samba and the module's, on Linux", "Windows and macOS"). | The module is a service, and **Stop** stops it. A join adopts a server that does not run `stopped` and changes nothing on the machine: on the lab's Fedora 42 the join's stop disabled the `podman.socket` the person had enabled for the next boot. |
 | An apply of a module's configuration on the panel writes no `want`, on a module reading `installed` or `stopped` and on one with no `want` at all: the enabled accounts of the account layer, the file share's folder shares and Containers' Run settings among them. On a module with no `want` that reads `running` right then, the apply writes `running`, since that records what already runs. The change takes effect at the next **Start** ([protocol.md](protocol.md), "The modules section, one entry per module"). On a running module it takes effect at once, starting that one instance or reloading. | A module starts only on a **Start**. |
 | On Windows every scheduled task a module's **Stop** stops is disabled with `Disable-ScheduledTask`, and **Start** runs `Enable-ScheduledTask` before it starts the task; a service a module made, Gitea's, gets the start type `disabled` at **Stop** and `auto` at **Start**. | A task triggered at startup runs at boot until it is disabled, and a service of start type `auto` starts at boot. |
-| The account service layer holds the disable and the enable for every program run as an account: VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, SiYuan, the SSH server's instances and Containers' keeper ([module_template.md](agent/module_template.md), "The run"). | One place for every account service, on every system. |
+| The account service layer holds the disable and the enable for every program run as an account: VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, OpenIDEA, SiYuan, the SSH server's instances and Containers' keeper ([module_template.md](agent/module_template.md), "The run"). | One place for every account service, on every system. |
 | A stopped module's forwarder does not listen, after its **Stop**, after Containers' **Stop** and after a restart of the agent. Each instance's record keeps the stopped mark, and its forwarder comes back at the module's **Start** with the same port. Containers' `stop` step marks each container module's record the same way, and the state that starts Containers again plans the start of each one whose `want` is `running`. | A forwarder in front of a stopped page holds its port for nothing. In the lab 3101 and 3102 came back at a reboot, and 8787 and 8900 stayed after Containers' **Stop**. |
 
 **The agent is handed conclusions, never a table to search.** The recipes it
@@ -463,7 +463,9 @@ the first failure in `APPLY_ORDER`.
 | `account {account}` | one enabled account of a program run as an account, its preparation, its service written and started; Gitea's, Ollama's and ComfyUI's system account; one enabled account of a command line program, the module's copy put first on its `PATH` at its first enabling, the copy its shell runs read, and Qoder CLI's updater switched off in its settings, as that account | `failed` |
 | `npm {account}` | the npm of CloudCLI, DeepSeek Harness, CodeBuddy Code, Grok Build, MiniMax Code or Qoder CLI for one account | `failed` |
 | `start`, `stop` | the runner's start or stop | `failed` |
-| `uninstall` | the module stopped, the hub's configuration removed, an install still running stopped ([modules/cloudcli.md](agent/modules/cloudcli.md), "An uninstall stops what still installs"), the software, `post_uninstall`, and the data where the recipe says | `failed` |
+| `uninstall` | the module stopped, the hub's configuration removed, an install still running stopped ([modules/cloudcli.md](agent/modules/cloudcli.md), "An uninstall stops what still installs"), the software, and `post_uninstall`; no data | `failed` |
+| `remove_data` | after `uninstall`, the data paths the entry's `delete` names, each checked against the module's `data_paths` ([module_install.md](agent/module_install.md), "What an uninstall removes") | `failed` with `data_remove_failed {detail}`, also once the software is gone, and the next uninstall runs it again |
+| `remove_conflict` | the person's conflicting copy removed the way it came, Ollama's models moved first ("A conflicting copy") | `failed` with `conflict_remove_failed {detail}` |
 | `wait_module {module}` | waits until a module the task's module requires reads `running` and has no task | `install_failed` in an install, `failed` in a start or a configure |
 | `pull {image}` | one image of a container module, from the fastest source | `install_failed` |
 | `render` | a configure task of Containers, asked for and waited for | `install_failed` |
@@ -473,6 +475,8 @@ the first failure in `APPLY_ORDER`.
 | `first_start`, `update_check` | Hermes WebUI's first start and its one read of the update setting ([modules/hermes_webui.md](agent/modules/hermes_webui.md), "The first start"); `first_start` also AstrBot's first start ([modules/astrbot.md](agent/modules/astrbot.md), "The first start") | `install_failed` |
 | `settings` | AstrBot's settings file and its plugins' requirements folder written into its empty volume before the container's first start, the requirements folder of a new image's Python at a version change, and the `dashboard` keys written again with the container stopped after a new password ([modules/astrbot.md](agent/modules/astrbot.md), "The settings file", "A machine that joins another hub") | `install_failed` |
 | `replica_set`, `wait_app`, `admin`, `tex`, `guests` | Ayakaleaf's first start ([modules/ayakaleaf.md](agent/modules/ayakaleaf.md), "The first start") | `install_failed` |
+| `desktop {component}` | the shortcut of one chosen component with a desktop program, where the machine has a desktop ([module_install.md](agent/module_install.md), "Components") | `install_failed` |
+| `remove_component {component}` | one component no longer chosen taken off, its shortcut first ([module_install.md](agent/module_install.md), "Components") | `failed` |
 | `tools {account}` | the `ai_tools` section's switch of one account ([ai_tools.md](agent/ai_tools.md)) | the account's own result |
 
 Every module's install task, from `absent` to `running`, with the steps
@@ -485,7 +489,7 @@ that can pass 30 seconds by the lab's times:
 | Terminal, Remote desktop | `configure` | none |
 | SSH server | `configure`, then `account {account}` per enabled account | none |
 | Gitea | `packages` on Linux for `git`, `command_line_tools` on macOS while no `git` is found, `artifact git` on Windows for MinGit, `artifact gitea`, `verify`, `account {account}`, `configure`, `start` | `command_line_tools` about 7 minutes; `configure` waits for the server, about 30 seconds for the whole task otherwise |
-| Ollama | `packages` on Linux for `zstd`, `artifact ollama`, `verify`, `account neutrino_ollama` on Linux and macOS, `configure`, `start`; on Linux with a person's unit, `verify` alone before `configure` ([modules/ollama.md](agent/modules/ollama.md)) | `artifact ollama`, a 1.6 GB archive on Linux and Windows; `configure` waits for the server, at most 60 seconds |
+| Ollama | `packages` on Linux for `zstd`, `artifact ollama`, `verify`, `account neutrino_ollama` on Linux and macOS, `configure`, `start` ([modules/ollama.md](agent/modules/ollama.md)) | `artifact ollama`, a 1.6 GB archive on Linux and Windows; `configure` waits for the server, at most 60 seconds |
 | ComfyUI | `artifact python`, `artifact uv`, `artifact source`, `artifact vc_runtime` on Windows, `artifact mcp`, `verify`, `account neutrino_comfyui` on Linux and macOS, `artifact venv`, `configure`, `start` ([modules/comfyui.md](agent/modules/comfyui.md)) | `artifact venv`, 63 to 103 seconds for the CPU build on Linux and about 17 minutes on Windows with Microsoft Defender on; `configure` waits for the server, at most 300 seconds |
 | Containers on Linux | `packages`, `verify`, `configure`, `start` | `packages`, and `configure` while it restarts containers |
 | Containers on Windows | `windows_features`, `restart`, `artifact wsl`, `artifact podman`, `artifact image`, `verify`, `machine`, `configure`, `start` | `restart` until a person restarts, `machine` about 40 seconds, `configure` 15 to 23 seconds |
@@ -515,7 +519,8 @@ account the section names.
 | A start of a configured module | `configure`, the `account` steps and `start`; a container module's `wait_module podman`, `start` and the first-start steps its record does not hold, with AstrBot's `settings` before `start` while its record holds another password than the state's |
 | A stop | `configure`, then `stop`; a container module's `wait_module podman`, then `stop` |
 | A configure | `configure` and, under `running`, the `account` steps, then `start` or `stop` by the `want` |
-| An uninstall | `uninstall`; a container module's drops its hub containers and removes its containers, network, volumes and unused images |
+| An uninstall | `uninstall`, then `remove_data` while the entry names `delete`; a container module's `uninstall` drops its hub containers and removes its containers, network and unused images, and its volumes go in `remove_data` |
+| A removal of a conflicting copy | `remove_conflict`, then the task the module's `want` asks for |
 | A version switch | `switch {version}`, then the steps of a configure |
 
 ### A step that brings up another module
@@ -593,9 +598,9 @@ lets them go when it ends. A task holds no step lock between steps.
 
 | Lock | What it guards | The steps that take it | Reason |
 | --- | --- | --- | --- |
-| `containers` | Containers' engine: its Podman on Linux or its Podman machine, its rendered files and units, its record and in-memory configuration, its page ports | alone: every step of Containers' own task, and a container module's `uninstall`; shared: a container module's `pull`, `verify`, `start`, `replica_set` and `tex`, Hermes WebUI's key write in `first_start`, AstrBot's `settings`, and Containers' `control` verb | A pull or a `tlmgr` run must not meet a Containers apply that restarts units, resizes the machine or runs `wsl --shutdown`, and two pulls, or a pull and an exec, on one Podman are safe together. |
-| `package_manager` | the system's installer: apt and dpkg, dnf, yum and rpm, pacman, msiexec and dism, macOS `installer` | `packages`, an `artifact` of kind `msi` or `pkg`, `windows_features`, an `uninstall` that removes system packages or an msi, and the self-update before it launches | One package manager runs on a machine at a time, and apt and dnf 5 fail at once on a lock another run holds. dism and msiexec share Windows servicing. |
-| `system_accounts` | the machine's account database: `useradd` and `userdel` on Linux, `sysadminctl` and `dscl` on macOS, local accounts on Windows | the file share's `configure`, Gitea's, Ollama's and ComfyUI's `account`, and their `uninstall` | `useradd` fails at once with `cannot lock /etc/passwd` while another one runs. On Windows the PowerShell host already runs one request at a time, so the lock costs nothing there and keeps one rule. |
+| `containers` | Containers' engine: its Podman on Linux or its Podman machine, its rendered files and units, its record and in-memory configuration, its page ports | alone: every step of Containers' own task, and a container module's `uninstall`; shared: a container module's `remove_data`, `pull`, `verify`, `start`, `replica_set` and `tex`, Hermes WebUI's key write in `first_start`, AstrBot's `settings`, and Containers' `control` verb | A pull or a `tlmgr` run must not meet a Containers apply that restarts units, resizes the machine or runs `wsl --shutdown`, and two pulls, or a pull and an exec, on one Podman are safe together. |
+| `package_manager` | the system's installer: apt and dpkg, dnf, yum and rpm, pacman, msiexec and dism, macOS `installer` | `packages`, an `artifact` of kind `msi` or `pkg`, `windows_features`, an `uninstall` that removes system packages or an msi, `remove_conflict`, and the self-update before it launches | One package manager runs on a machine at a time, and apt and dnf 5 fail at once on a lock another run holds. dism and msiexec share Windows servicing. |
+| `system_accounts` | the machine's account database: `useradd` and `userdel` on Linux, `sysadminctl` and `dscl` on macOS, local accounts on Windows | the file share's `configure`, Gitea's, Ollama's and ComfyUI's `account`, and their `uninstall`, `remove_conflict` and a `remove_data` of a module that is no container module | `useradd` fails at once with `cannot lock /etc/passwd` while another one runs. On Windows the PowerShell host already runs one request at a time, so the lock costs nothing there and keeps one rule. |
 
 | Rule | Reason |
 | --- | --- |
@@ -681,7 +686,7 @@ way.
 | A thing of the person's that stands where the agent needs to put its own, a share with the name an account's share takes, an account with the name an SMB user takes, is left as it is, with a code that names it, worded so the person renames or removes their own thing: the apply leaves the module's share of that name off with `share_name_taken {name}` on the row and serves the rest, and refuses the account with `user_name_taken {user}`. | The person decides what gives way; the agent never does it for them. |
 | A setting of the person's that stops the agent's own things from working is reported on the module row by a code that names the setting, and is never changed. The file share's SELinux boolean `samba_export_all_rw` is the one exception ([agent/modules/file_share.md](agent/modules/file_share.md), "SELinux on Linux"). | The person sees why and keeps their setting. |
 | A program the person installed by hand that a module drives, a Samba on Linux among them, reads `installed` and `running` as the module's and is adopted as the module with an empty configuration; what it already serves stays the person's, is not copied into `config/`, and the panel does not manage it. The module's **Start** and **Stop** start and stop its service, and its **Uninstall** removes what the module added and no package, and puts the service back as the first **Start** found it ([agent/modules/file_share.md](agent/modules/file_share.md), "A person's Samba and the module's, on Linux"). | Adoption gives the person the module's switch and keeps their setup. |
-| A person's Ollama is adopted on Linux by its unit. On Windows and macOS the publisher's app is taken over while the module is installed, as the remote desktop module takes a person's RustDesk over: its start at login kept aside, the app ended at each report, and both given back at **Uninstall** ([agent/modules/ollama.md](agent/modules/ollama.md)). | Ollama holds one port and the GPU, and the app starts its own server at the person's login. |
+| A person's copy of Ollama, of the remote desktop's RustDesk, and on Windows of VSCodium, OpenIDEA or Grok Build Desktop is a conflict, never taken over. The module's row carries `conflict {name, version, source}`, `source` being `package`, `script` or `app`; every press on the module is refused `module_conflict {module}`; and the person removes the copy with **Remove the conflicting install** on the module's tab, the way the copy came, after which the module installs and runs its own copy ([ui/ui_behavior.md](ui/ui_behavior.md), "The machine page"). Gitea, Containers and the file share keep taking a person's copy over, as the row above says. | The module installs and configures its own copy again from nothing, and one copy is clearer than two that hold one port, one GPU or one program folder. |
 | A module adds its own things through a seam the program offers for exactly that, an `include` line, a share of the system's SMB server, a unit of its own, and takes them away through the same seam at uninstall, leaving the person's things as they were. | The person's configuration is theirs before, during and after. |
 | No module fences the machine: no `hosts allow` of the whole server, no firewall rule, no pf anchor. A module's own share answers the loopback alone, since every client reaches it through the agent's relay. | A fence around the person's shares would block what the person opened on purpose. |
 
@@ -691,9 +696,10 @@ program can, one per place on `PATH`, and its module takes the machine as a
 clean one: it installs its own copy and puts it first on each enabled
 account's `PATH`, and looks for no copy of the person's. A server with a
 fixed port, unit, system account or GPU cannot: a person's server, such as
-Samba, Ollama or a Podman machine, is adopted, as the file share adopts a
-person's Samba, or refused with a code that names it, and the module never
-runs a second server. One that appears later is reported by a code that
+Samba or a Podman machine, is adopted, as the file share adopts a person's
+Samba, or refused with a code that names it; a person's Ollama is a
+conflict the person removes ("A conflicting copy"); and the module never runs a
+second server. One that appears later is reported by a code that
 names it, and the person decides.
 
 | Rule | Reason |
@@ -702,6 +708,22 @@ names it, and the person decides.
 | The module never updates, moves, relinks or removes the person's copy. Of the person's files it writes only its line in each startup file and its entry in the user `PATH`: its settings and the gateway's are the machine's AI tools setting's ([agent/ai_tools.md](agent/ai_tools.md)). The person updates or uninstalls their copy with its own tools while the module is enabled. | The person's copy and its own updates are the person's, before, during and after the module. |
 | Neutrino's own sessions, a Terminal shell, an `exec` command and an SSH server session, start with the launcher folders of the command line programs the account is enabled in at the front of `PATH`, read as each session starts. Checking or unchecking a program starts no SSH server instance again ([agent/module_template.md](agent/module_template.md), "The launcher and the account's `PATH`"). | Those sessions run the module's copy whatever the startup files hold, and a session the person has open stays connected. |
 | When an account has no command line program enabled any more, unchecked, at **Uninstall** or at `nagent service uninstall`, the module removes its line from each file and the env file, and on Windows the entry. Each startup file is then byte for byte what it was. The person's copy, `~/.claude`, `~/.codex`, `~/.config/opencode` and every other file of theirs stay. | The module removes what it made and nothing else, and an account that ran the module's copy runs none afterwards, as after any uninstall. |
+
+### A conflicting copy
+
+The modules that rebuild their own copy from nothing, Ollama, the remote
+desktop, VSCodium, OpenIDEA and Grok Build Desktop, treat a person's copy as
+a conflict. Gitea, Containers and the file share hold a person's data or
+setup that no rebuild brings back, and take a person's copy over.
+
+| Rule | Reason |
+| --- | --- |
+| Each runner's `conflict()` finds the person's copy at every report: Ollama's from the publisher's `install.sh` or a distribution package on Linux, the publisher's app in any profile on Windows and `/Applications/Ollama.app` on macOS; a packaged RustDesk on Linux, RustDesk in `Program Files` on Windows and `/Applications/RustDesk.app` on macOS, never the agent's own copy; on Windows the VSCodium or OpenIDEA program its own package left no mark beside, and the Grok Build Desktop the person's installer put in place. The version comes from the package database, the uninstall entry, the file's version resource or `Info.plist`, and is empty when none names it; nothing of the copy is run to read it. | A report runs every few seconds, and a program of the person's is no program the agent runs. |
+| While a conflict stands and no new press asks for its removal, the agent plans no task for the module: no install, no start, no stop, no uninstall. The hub refuses every press on it `module_conflict {module}`. | Nothing the module does can be right while the two copies hold one port, one service name or one folder. |
+| **Remove the conflicting install** writes a fresh `conflict_mark` into the module's entry of the state, and names the module `absent` in `modules.json` where it named none. A mark the agent has not acted on runs one task: the `remove_conflict` step, then the steps the module's `want` asks for. The agent keeps the last mark it acted on in `conflict_marks/<module>` under its state root, and a copy installed again after the removal waits for a new press. | The removal is the person's choice, made once per press, and the module comes back as its want says without a second press. |
+| The removal undoes the copy the way it came: a package through the system's package manager, the publisher's script by its unit, its program, its libraries and its `ollama` account, an app by its own uninstaller run quietly (msiexec for an msi, `unins*.exe /VERYSILENT` for an Inno installer, RustDesk's `--uninstall`), then the folders and shortcuts it leaves; on macOS the login items that run the app and the bundle. It fails `conflict_remove_failed {detail}` while the copy still stands. | The person's copy goes as the person would remove it by hand, and nothing of theirs outside it is touched. |
+| Ollama's models move into the module's `models` folder before the copy goes: a rename on the same filesystem, else a copy then a delete, file by file, a file the module already holds winning over the copy's, and no link followed or carried along. The moved files are given to the module's account. | Nothing is downloaded again, and the module's own files stay as they were. |
+| A machine whose module took a person's copy over before reports that copy as a conflict at its first report, and nothing is restored or removed until the press. | One rule for every machine, with no step the person did not ask for. |
 
 ### The account's startup files
 
@@ -748,9 +770,9 @@ linked from the table.
 | carried by the agent | [Terminal](agent/modules/terminal.md), [Remote desktop](agent/modules/remote_desktop.md), which also detects a person's own AnyDesk and TeamViewer, and the [SSH server](agent/modules/ssh_server.md), the agent's own Go program run once per enabled account | `agent`, on every system | the module's own applier per system; the SSH server's instances through the account service layer |
 | software the module configures | [File share](agent/modules/file_share.md), [Containers](agent/modules/containers.md) | `system`; on Windows and macOS the file share's SMB server is `builtin`, and Containers is `hub` | the module's own applier; for Containers on Windows and macOS, inside a Podman machine of one account |
 | a service with a system account of its own | [Gitea](agent/modules/gitea.md), [Ollama](agent/modules/ollama.md), [ComfyUI](agent/modules/comfyui.md) | `hub` | the account and the service the module makes, in the publisher's layout on every system; ComfyUI's forwarder in front of its page |
-| a program run as a person's account | [VS Code](agent/modules/vscode.md), [code-server](agent/modules/code_server.md), [CloudCLI](agent/modules/cloudcli.md), [Codeg](agent/modules/codeg.md), [DeepSeek Harness](agent/modules/dsh.md), [Kimi Code](agent/modules/kimi_code.md), [OpenIDEA](agent/modules/openidea.md), [SiYuan](agent/modules/siyuan.md) | `hub`, each archive unpacked and sealed under `agent/<module>/<directory>/` | one account service per enabled account, the forwarder in front of it, one app per running instance; Kimi Code's command also first on each enabled account's `PATH` |
+| a program run as a person's account | [VS Code](agent/modules/vscode.md), [VSCodium](agent/modules/vs_codium.md), [code-server](agent/modules/code_server.md), [CloudCLI](agent/modules/cloudcli.md), [Codeg](agent/modules/codeg.md), [DeepSeek Harness](agent/modules/dsh.md), [CodeBuddy Code](agent/modules/codebuddy_code.md), [Kimi Code](agent/modules/kimi_code.md), [OpenIDEA](agent/modules/openidea.md), [SiYuan](agent/modules/siyuan.md) | `hub`, each archive unpacked and sealed under `agent/<module>/<directory>/` | one account service per enabled account, the forwarder in front of it, one app per running instance; CodeBuddy Code's and Kimi Code's commands also first on each enabled account's `PATH` |
 | container images | [Hermes WebUI](agent/modules/hermes_webui.md), [Ayakaleaf](agent/modules/ayakaleaf.md), [AstrBot](agent/modules/astrbot.md) | `container`, pulled by the Containers module's Podman | hub containers on the Containers module, which the module needs |
-| a program you run | [Codex](agent/modules/codex.md), [Claude Code](agent/modules/claude_code.md), [OpenCode](agent/modules/opencode.md), [Grok Build](agent/modules/grok_build.md), [MiniMax Code](agent/modules/minimax_code.md), [Qoder CLI](agent/modules/qoder_cli.md), [Copilot CLI](agent/modules/copilot_cli.md), [Gemini CLI](agent/modules/gemini_cli.md), [pi](agent/modules/pi.md), [Antigravity CLI](agent/modules/agy.md) | `hub`, the module's own copy unpacked and sealed under `agent/<module>/<directory>/`, or for Grok Build, MiniMax Code and Qoder CLI the module's Node.js there and each account's own copy installed by npm | nothing runs until a person runs the program: each enabled account's `PATH` reaches the module's copy first, or a shortcut every account sees opens a desktop program ([agent/module_template.md](agent/module_template.md), "Shortcuts") |
+| a program you run | [Codex](agent/modules/codex.md), [Claude Code](agent/modules/claude_code.md), [OpenCode](agent/modules/opencode.md), [Grok Build](agent/modules/grok_build.md), [MiniMax Code](agent/modules/minimax_code.md), [Qoder CLI](agent/modules/qoder_cli.md), [Copilot CLI](agent/modules/copilot_cli.md), [Gemini CLI](agent/modules/gemini_cli.md), [pi](agent/modules/pi.md), [Antigravity CLI](agent/modules/agy.md), [Grok Build Desktop](agent/modules/grok_build_desktop.md), [ZCode](agent/modules/zcode.md) | `hub`, the module's own copy unpacked and sealed under `agent/<module>/<directory>/`, or for Grok Build, MiniMax Code and Qoder CLI the module's Node.js there and each account's own copy installed by npm | nothing runs until a person runs the program: each enabled account's `PATH` reaches the module's copy first, or a shortcut every account sees opens a desktop program ([agent/module_template.md](agent/module_template.md), "Shortcuts") |
 
 Each module's kind chip, install method and the accounts it serves are one
 table, [agent/accounts.md](agent/accounts.md), "Which modules serve which
@@ -784,7 +806,7 @@ system (`linux_applier.py`, `windows_applier.py`, `darwin_applier.py`) and
 constants carry the prefixes `TERMINAL_` and `REMOTE_DESKTOP_`, and the hub
 names the modules `DEVICE_TERMINAL_MODULE` and `DEVICE_REMOTE_DESKTOP_MODULE`.
 A program run as a person's account keeps `config.py`, `constants.py` and
-`hooks.py` under `modules/<module>/` and nothing else:
+`hooks.py` under `modules/<module>/`, CloudCLI also its `npm_package.py`:
 `modules/shared/instances.py` runs every instance through the module's
 hooks, the account service layer
 `modules/shared/account_service/`, one file per system, writes the service
@@ -804,7 +826,7 @@ runs as root, SYSTEM on Windows: installs, system services, Containers, the
 SMB server and the remote desktop service. The account layer runs as one of
 the machine's own accounts, each process being that account and nothing
 more: the terminal, the SSH server, VS Code, VSCodium, code-server, CloudCLI, Codeg,
-DeepSeek Harness, CodeBuddy Code, Kimi Code, SiYuan, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code,
+DeepSeek Harness, CodeBuddy Code, Kimi Code, OpenIDEA, SiYuan, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code,
 Qoder CLI, Copilot CLI, Gemini CLI, pi, Antigravity CLI, the AI tools and the account's file share.
 
 The available accounts, the machine's default account, which modules serve
@@ -1012,7 +1034,7 @@ The agent is root, so reaching down to an account is `runuser -u <account>
 that follow and in no other. One is the seat
 whose desktop is shared, whose RustDesk configuration lives in that
 account's own session. Another is the programs run as an account, VS Code,
-VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code and SiYuan, whose instances the account service layer,
+VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, OpenIDEA and SiYuan, whose instances the account service layer,
 `modules/shared/account_service/`, starts through the system's own service
 manager: a systemd unit with `User=` on Linux, a LaunchDaemon with
 `UserName` on macOS, and on Windows a scheduled task registered with the
@@ -1082,24 +1104,23 @@ remove a package of a kind, and where the agent keeps its state and its work.
 
 A platform advertises the capabilities it has; invoking an absent one is
 refused with `{"code": "unsupported_platform"}`, never guessed at. Every
-system has `run_as`: the contract's `run_as_account`, and
-`run_as_account_answering` for a program that reads a reply from its
-terminal, each done the way the "Running as an account" row below says.
+system has `run_as`: the contract's `run_as_account`, done the way the
+"Running as an account" row below says.
 Linux and macOS also have `account_shell`, the contract's `account_process`,
 which hands back how a long-lived process starts as an account by the same
 step-down without running it; the shell stream starts the Terminal
 module's shell for an account with it. Windows alone has `act_as`, the
 contract's `as_account`, under which the calling thread acts as the account
 through `LogonUserW` and impersonation for the AI tools' file steps, and
-`check_account_password`, one network logon that tests a password. The engine
+its `check_account` is one network logon that tests a password. The engine
 builds the package-backed runners only on a platform with `packages`. A
 platform with `smb_server` gets the file share, driving the SMB server the
 system carries, with nothing to install or uninstall; there, any other
 module the state names reads `unsupported`, never `failed`, beside the
 Terminal, Remote desktop and SSH server rows every platform has. A platform with
-`hub_packages` gets Gitea, Ollama and the programs run as an account, VS Code,
-VSCodium, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code and SiYuan, and macOS code-server beside them, the command
-line programs, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi and Antigravity CLI, and Containers as
+`hub_packages` gets Gitea, Ollama, ComfyUI and the programs run as an account, VS Code,
+VSCodium, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, OpenIDEA and SiYuan, and macOS code-server beside them, the command
+line programs, Codex, Claude Code, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi and Antigravity CLI, the desktop programs Grok Build Desktop and ZCode, and Containers as
 `PodmanMachineModuleRunner`, runner `podman_machine`, which runs Podman inside
 a Podman machine of one account; on Linux all of them are among the runners
 `packages` builds, Containers as `PodmanModuleRunner`, runner `podman`, by
@@ -1114,7 +1135,7 @@ only POSIX has is guarded, so one package imports on all three systems.
 | --- | --- | --- | --- |
 | Program | `/opt/neutrino/agent` | `C:\Program Files\Neutrino\agent` | `/Library/Application Support/Neutrino/agent/app` |
 | Configuration root: the binding, the credentials, the desired state | `/etc/neutrino/agent` | `%ProgramData%\Neutrino\agent\config`, under `%ProgramData%\Neutrino\agent`, whose ACL, SYSTEM and the administrators alone, the `.msi` sets | `/Library/Application Support/Neutrino/agent/config`, mode 700 |
-| State root: configured marks, the modules' kept failures, packages, the last reinstall, `vscode/`, `vs_codium/`, `code_server/`, `cloudcli/`, `codeg/`, `dsh/`, `codebuddy_code/`, `kimi_code/`, `openidea/`, `siyuan/`, `codex/`, `claude_code/`, `opencode/`, `grok_build/`, `minimax_code/`, `qoder_cli/`, `copilot_cli/`, `gemini_cli/`, `pi/`, `agy/`, `ai_tools/`, `podman/`, `ollama/` and `ollama_data/`, `comfyui/` and `comfyui_data/`, on Windows and macOS `gitea/` and `gitea_data/`, and on Windows `batch_logon.json`, the accounts the agent granted the batch logon right ([module_template.md](agent/module_template.md), "The run") | `/var/lib/neutrino/agent` | `%ProgramData%\Neutrino\agent\state` | `/Library/Application Support/Neutrino/agent/state`, mode 755 |
+| State root: configured marks, the modules' kept failures, packages, the last reinstall, `vscode/`, `vs_codium/`, `code_server/`, `cloudcli/`, `codeg/`, `dsh/`, `codebuddy_code/`, `kimi_code/`, `openidea/`, `siyuan/`, `codex/`, `claude_code/`, `opencode/`, `grok_build/`, `minimax_code/`, `qoder_cli/`, `copilot_cli/`, `gemini_cli/`, `pi/`, `agy/`, `grok_build_desktop/`, `zcode/`, `ai_tools/`, `podman/`, `ollama/` and `ollama_data/`, `comfyui/` and `comfyui_data/`, on Windows and macOS `gitea/` and `gitea_data/`, and on Windows `batch_logon.json`, the accounts the agent granted the batch logon right ([module_template.md](agent/module_template.md), "The run") | `/var/lib/neutrino/agent` | `%ProgramData%\Neutrino\agent\state` | `/Library/Application Support/Neutrino/agent/state`, mode 755 |
 | Log | the journal | `%ProgramData%\Neutrino\agent\log\agent.log` | `/Library/Logs/Neutrino/agent/agent.log` |
 | Service | systemd `neutrino_agent.service` runs `nagent run` | the `neutrino_agent` service, LocalSystem, runs `nagent service run` | the `com.neutrino.agent` LaunchDaemon runs `nagent run` |
 | Control transport | Unix socket `/run/neutrino/agent/agent.sock` | named pipe `\\.\pipe\neutrino_agent`, its descriptor SYSTEM and the administrators | Unix socket `/var/run/neutrino/agent/agent.sock` |
@@ -1206,6 +1227,7 @@ module a system cannot run is left out on that system.
 | [ComfyUI](agent/modules/comfyui.md) | amd64 and arm64 | amd64 | arm64, macOS 14 or later |
 | [Containers](agent/modules/containers.md) (Podman) | yes | amd64, build 19041 or later, on WSL 2 | arm64 with Podman 6.x and amd64 with Podman 5.8.x, macOS 13 or later |
 | [VS Code](agent/modules/vscode.md) | amd64 and arm64 | amd64 | arm64 and amd64 |
+| [VSCodium](agent/modules/vs_codium.md) | amd64 and arm64 | amd64 | arm64 and amd64 |
 | [code-server](agent/modules/code_server.md) | amd64 and arm64 | no | arm64 and amd64 |
 | [CloudCLI](agent/modules/cloudcli.md) | amd64 and arm64 | amd64 and arm64 | arm64 and amd64 |
 | [Codeg](agent/modules/codeg.md) | glibc 2.34, the agent's own floor, amd64 and arm64 | amd64 | arm64 and amd64 |
@@ -1223,9 +1245,12 @@ module a system cannot run is left out on that system.
 | [Gemini CLI](agent/modules/gemini_cli.md) | amd64 and arm64 | amd64 and arm64 | arm64 and amd64, macOS 13.5 or later |
 | [pi](agent/modules/pi.md) | amd64 and arm64 | amd64 and arm64 | arm64 and amd64 |
 | [Antigravity CLI](agent/modules/agy.md) | amd64 and arm64 | amd64 and arm64 | arm64 and amd64 |
+| [Grok Build Desktop](agent/modules/grok_build_desktop.md) | amd64 and arm64 | amd64 and arm64 | arm64 and amd64, macOS 12 or later |
+| [ZCode](agent/modules/zcode.md) | amd64 and arm64 | amd64 and arm64 | arm64 and amd64, macOS 13 or later |
 | [SiYuan](agent/modules/siyuan.md) | amd64 and arm64 | amd64 | arm64 and amd64 |
 | [Hermes WebUI](agent/modules/hermes_webui.md) | wherever Containers runs, amd64 and arm64 | amd64, on Containers | arm64 and amd64, on Containers |
 | [Ayakaleaf](agent/modules/ayakaleaf.md) | wherever Containers runs, amd64 and arm64 | amd64, on Containers | arm64 and amd64, on Containers |
+| [AstrBot](agent/modules/astrbot.md) | wherever Containers runs, amd64 and arm64 | amd64, on Containers | arm64 and amd64, on Containers |
 | [Terminal](agent/modules/terminal.md) | yes | yes | yes |
 | [SSH server](agent/modules/ssh_server.md) | amd64 and arm64 | amd64 | arm64 and amd64 |
 | [Remote desktop](agent/modules/remote_desktop.md) (the agent's RustDesk; the detection of a person's own AnyDesk or TeamViewer runs on every system) | yes | amd64 | yes |
@@ -1266,9 +1291,10 @@ agent's log naming it, so the next journal shows why. `journal` answers while an
 does not wait for the state to settle. Every log comes oldest line first,
 one line per `data` record, at most the number of lines the verb asked for
 ([protocol.md](protocol.md), "The verbs on a `command` stream"). A journal
-never shows a secret: a token in a URL's query (`?tkn=`, `?token=`) or on a
-line of its own is masked before the text leaves the agent, and a reinstall's output goes
-through the same mask. The mask runs on a whole line before a line too long
+never shows a secret: a token parameter in a URL's query (`tkn=`, `token=`,
+`connection-token=`) is left out whole, the address showing without it, and a
+token on a line of its own reads `***`, before the text leaves the agent. A
+reinstall's output goes through the same mask. The mask runs on a whole line before a line too long
 for one record is cut ([transport.md](transport.md), "The stream layer"), so
 a cut never leaves part of a token.
 
@@ -1576,7 +1602,7 @@ each relay with a firewall rule scoped to that interface; anything inside
 WSL on the computer reaches the adapter's address as a container does. On
 macOS gvproxy gives every container in the Podman machine every port on the
 Mac's loopback, the agent's listeners and every other program's loopback
-service alike. The CloudCLI, VSCodium, code-server, Codeg, DeepSeek Harness, Kimi Code, SiYuan, Hermes WebUI,
+service alike. The CloudCLI, VSCodium, code-server, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, OpenIDEA, SiYuan, Hermes WebUI,
 Ayakaleaf and AstrBot forwarders answer 401 to a request holding neither a token the hub
 generated nor a login the forwarder set, so neither the account, nor a
 website in their browser, nor a process in a container reaches an instance

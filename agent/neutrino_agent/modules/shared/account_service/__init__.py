@@ -137,6 +137,9 @@ class AccountService:
         is_process_group_abandoned: macOS: whether launchd leaves the
             processes the program started running when the job stops; the
             plist's ``AbandonProcessGroup``. Unread elsewhere.
+        stale_files: Files the program leaves behind that stop its next
+            start, such as its socket: deleted as the account before each
+            start on Linux and macOS. Unread on Windows.
     """
 
     name: str
@@ -156,6 +159,7 @@ class AccountService:
     directories: tuple = ()
     is_output_discarded: bool = False
     is_process_group_abandoned: bool = False
+    stale_files: tuple = ()
 
 
 @dataclass(frozen=True)

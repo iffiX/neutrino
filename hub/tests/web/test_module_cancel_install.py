@@ -271,7 +271,7 @@ def test_cancelling_is_read_from_the_row_and_kept_through_the_uninstall():
 def test_the_other_buttons_of_a_row_in_transit_stay_dead():
     assert (
         "const canAct = activeRow !== undefined && isLive && !isBusy && "
-        "!isInTransit;"
+        "!isInTransit && conflict === null;"
     ) in page()
     assert (
         'action="uninstall" isEnabled={ canAct && '

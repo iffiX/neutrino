@@ -65,7 +65,7 @@ Wählen Sie beim Deinstallieren des Clients unter Windows **Keep my configuratio
 
 ## Deinstallation unter macOS
 
-Zum Deinstallieren des Hubs führen Sie zuerst `sudo nhub reset all` und dann die folgenden Befehle aus.
+Zum Deinstallieren des Hubs führen Sie zuerst `sudo nhub reset network` und dann die folgenden Befehle aus.
 
 ```bash
 sudo launchctl bootout system/com.neutrino.hub

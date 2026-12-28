@@ -63,9 +63,11 @@ On Debian-based systems, `sudo apt purge <package-name>` also deletes the config
 
 When you uninstall the client on Windows, select **Keep my configuration** to keep the hubs it has joined.
 
+The install script can also uninstall. On macOS and Linux, run `curl -fsSL https://github.com/iffiX/neutrino/releases/latest/download/install.sh | sh -s -- --uninstall`. On Windows, run `& ([scriptblock]::Create((irm https://github.com/iffiX/neutrino/releases/latest/download/install.ps1))) -Uninstall`. The script lists the Neutrino Hub programs on this system, asks you once, then uninstalls them in the order client, agent, hub, and keeps every configuration. Add `hub`, `agent` or `client` to uninstall that one alone, and add `--yes` (`-Yes` on Windows) to skip the question.
+
 ## Uninstall on macOS
 
-To uninstall the hub, run `sudo nhub reset all` first, then run the following commands:
+To uninstall the hub, run `sudo nhub reset network` first, then run the following commands:
 
 ```bash
 sudo launchctl bootout system/com.neutrino.hub

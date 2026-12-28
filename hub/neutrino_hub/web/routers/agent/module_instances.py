@@ -1,18 +1,15 @@
 """One router for every module of the account layer.
 
 ``GET /api/agent/module/<module>`` and ``POST /api/agent/module/<module>/set``
-are served for each account-layer row of the description table: Terminal,
-the file share, the SSH server, VS Code, code-server, CloudCLI, Codeg,
-DeepSeek Harness, Kimi Code, Claude Code, Codex, OpenCode, Copilot CLI,
-Gemini CLI, pi, Antigravity CLI and SiYuan. The view lists every available
-account with whether the module enables it and what the machine reports of
-its instance, or for a command line program its last AI tools result,
-beside the machine's default account. The set replaces the
+are served for each row :func:`account_layer_rows` gives. The view lists
+every available account with whether the module enables it and what the
+machine reports of its instance, or for a command line program its last AI
+tools result, beside the machine's default account. The set replaces the
 enabled accounts, the default always among them and first, generating each
-newly enabled account's secrets, a SiYuan or DeepSeek Harness account's
-gateway key among them while its row is on and voided for an account
-it disables, and writes no ``want`` on a module not running (protocol.md,
-"The account layer in the state").
+newly enabled account's secrets. For a module of
+:func:`gateway_instance_names` these include the account's gateway key while
+its row is on, voided for an account it disables. The set writes no ``want``
+on a module not running (protocol.md, "The account layer in the state").
 """
 
 import functools
@@ -70,6 +67,7 @@ from neutrino_hub.web.routers.agent.module import (
     push_state,
     recompose_published,
     record_apply,
+    require_no_conflict,
     require_online,
     require_share_folder,
     require_terms,
@@ -215,14 +213,16 @@ def replace_accounts(
             ``network_app_not_chosen {module}`` for one newly enabled in a
             module whose network app's component the machine does not
             install; 400 with the
-            agent's code when it refuses the configuration; 500
-            ``config_unwritable``.
+            agent's code when it refuses the configuration; 409
+            ``module_conflict {module}`` while the machine reports a
+            person's copy beside the module; 500 ``config_unwritable``.
         VaultLockedError: When a secret has to be sealed and the vault is
             locked.
     """
     context = device_context(runtime, row.name, update.device_id)
     require_terms(runtime, context.key, row.name)
     require_online(context)
+    require_no_conflict(runtime, context.key, row.name)
     accounts = DeviceAccountStore(runtime.desired_states)
     available = {account.account for account in accounts.accounts(context.key)}
     chosen: list = []

@@ -52,8 +52,7 @@
           ],
           "verify": "/var/lib/neutrino/agent/siyuan/app/resources/kernel/SiYuan-Kernel --version",
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -89,8 +88,7 @@
           ],
           "verify": "/var/lib/neutrino/agent/siyuan/app/resources/kernel/SiYuan-Kernel --version",
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -127,8 +125,7 @@
           ],
           "verify": "\"/Library/Application Support/Neutrino/agent/state/siyuan/app/kernel/SiYuan-Kernel\" --version",
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -165,8 +162,7 @@
           ],
           "verify": "\"/Library/Application Support/Neutrino/agent/state/siyuan/app/kernel/SiYuan-Kernel\" --version",
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -202,8 +198,7 @@
           ],
           "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\siyuan\\app\\resources\\kernel\\SiYuan-Kernel.exe\" --version",
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }

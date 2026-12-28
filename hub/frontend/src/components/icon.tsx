@@ -31,6 +31,7 @@ export type IconName =
   | "close"
   | "check"
   | "alert"
+  | "alert_circle"
   | "bolt"
   | "play"
   | "stop"
@@ -190,6 +191,13 @@ const ICON_SHAPES: Record<IconName, ReactNode> = {
       <path d="M12 3 2 20h20z" />
       <path d="M12 10v5" />
       <path d="M12 18h.01" />
+    </>
+  ),
+  alert_circle: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7.5v5.5" />
+      <path d="M12 16.5h.01" />
     </>
   ),
   bolt: <path d="M13 2 4 14h7l-1 8 9-12h-7z" />,

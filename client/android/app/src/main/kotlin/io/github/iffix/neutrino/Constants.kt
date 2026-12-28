@@ -86,8 +86,8 @@ val CLIENT_TRANSPORT_MODULES: List<CarriedCore> = listOf(
     CarriedCore("flynn/noise", "1.1.0", "BSD-3-Clause", "https://github.com/flynn/noise/tree/v1.1.0"),
     CarriedCore("libp2p/go-buffer-pool", "0.0.2", "MIT", "https://github.com/libp2p/go-buffer-pool/tree/v0.0.2"),
     CarriedCore("libp2p/go-yamux", "4.0.2", "MPL-2.0", "https://github.com/libp2p/go-yamux/tree/v4.0.2"),
-    CarriedCore("golang.org/x/crypto", "0.58.0", "BSD-3-Clause", "https://go.googlesource.com/crypto/+/v0.58.0"),
-    CarriedCore("golang.org/x/sys", "0.49.0", "BSD-3-Clause", "https://go.googlesource.com/sys/+/v0.49.0"),
+    CarriedCore("golang.org/x/crypto", "0.60.0", "BSD-3-Clause", "https://go.googlesource.com/crypto/+/v0.60.0"),
+    CarriedCore("golang.org/x/sys", "0.50.0", "BSD-3-Clause", "https://go.googlesource.com/sys/+/v0.50.0"),
 )
 
 /** The cores the app carries, for the About card. */
@@ -549,6 +549,12 @@ const val RDP_STATE_LOGIN_FAILED = 2
 /** The RustDesk core's state: the connection ended. */
 const val RDP_STATE_CLOSED = 3
 
+/** How long after the first end of a connection that showed a picture the viewer dials again, in milliseconds. */
+const val RDP_RECONNECT_WINDOW_MILLIS = 10_000L
+
+/** The pause before each dial again, in milliseconds. */
+const val RDP_RECONNECT_DELAY_MILLIS = 1_000L
+
 /** The pause between two typed characters, so a Linux desktop types one before the next arrives. */
 const val RDP_TYPE_PACE_MILLIS = 40L
 
@@ -632,6 +638,9 @@ const val CLIENT_UPDATE_PROBE_BYTES = 1024 * 1024
 
 /** How long a download may go with no byte before it moves to the next site, in seconds. */
 const val CLIENT_UPDATE_STALL_S = 20L
+
+/** The User-Agent every request of the update check sends, as the desktop client's. */
+const val CLIENT_UPDATE_USER_AGENT = "neutrino-client"
 
 /** The largest `latest.json` or `SHA256SUMS` read. */
 const val CLIENT_UPDATE_DOCUMENT_BYTES_MAX = 1024 * 1024

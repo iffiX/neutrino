@@ -55,8 +55,8 @@ Inside the hub package the layers only reach downward:
   routes, the IPv6 addresses and the resolvers come from iphlpapi, through
   `system/windows_net.py`.
   `base.py`, `linux.py`, `darwin.py` and `windows.py` follow the agent's
-  shape, with `win32.py` and `windows_service.py` copied from the agent, since
-  the packages share no code. `detect.hub_os()` returns `linux`, `darwin` or
+  shape, with `win32.py`, `windows_service.py` and `windows_accounts.py`
+  copied from the agent, since the packages share no code. `detect.hub_os()` returns `linux`, `darwin` or
   `windows`, and the panel's API uses the same word.
 
 The agent has no dependencies and listens on `127.0.0.1`, for the programs on
@@ -138,14 +138,15 @@ as its own child:
 | the transport | `neutrino_transport` with `generated/transport.json`, the local channel's secret on its standard input ([transport.md](../transport.md), "The local channel") |
 | xray | the rendered configuration, with no service account and no capabilities |
 | CLIProxyAPI | `cli-proxy-api --config` the rendered YAML |
-| NetBird | `netbird service run --config <state>/netbird/config.json --log-file <log>/netbird.log --daemon-addr` the hub's own address: `unix:///var/run/neutrino/hub/netbird.sock` on macOS, a loopback TCP port of the hub's own on Windows |
+| NetBird | `netbird service run --config <state>/netbird/config.json --log-file <log>/netbird.log --daemon-addr` the hub's own address: `unix:///var/run/neutrino/hub/netbird/netbird.sock` on macOS, in a folder of root's alone made at the service's start, a loopback TCP port of the hub's own on Windows |
 | EasyTier | `easytier-core` with its rendered file and `--rpc-portal 127.0.0.1:15888` |
 | the relay | the system's OpenSSH client with the start line rendered from `config/overlay/relay.json`, while the relay is on and configured; its output in `relay.log` ([network.md](../hub_components/network.md), "The relay, the third way in") |
 | the frp ways in | `frpc -c <state>/<way>/frpc.toml`, `<way>` being `frps`, `sakurafrp`, `openfrp` or `chmlfrp`, while the way in is on and a tunnel is picked or a server named; its output in `<way>.log` ([network.md](../hub_components/network.md), "SakuraFrp, OpenFrp and ChmlFrp") |
 | tun2socks | `tun2socks` on the hub's TUN device, pointed at xray's `socks_local_in`, while the box's own scope is on and xray runs; it requires xray, so it is ended before xray stops or restarts and started again once xray is back, and the routes follow it ([proxy.md](../hub_components/proxy.md), "The TUN on macOS and Windows") |
 
 - Every `netbird` command the hub runs names the same `--daemon-addr`, so a
-  client's NetBird on the same machine is never the one it talks to.
+  client's NetBird on the same machine is never the one it talks to. On
+  Linux the unit names `unix:///run/neutrino/hub/netbird/netbird.sock`.
 - A child that exits is started again after a backoff. Stopping the service
   stops every child; on Windows the children run in a job object that ends
   them with it.
@@ -367,8 +368,8 @@ modules/services split exists to prevent
 ([agent.md](../agent.md), "Who may tell the agent what").
 
 - **A module** is software a managed machine hosts. The hub administers it:
-  the panel's Samba, Gitea and Containers pages pick the devices, the
-  hub fetches and installs, the agent executes. Nothing about a module is the
+  the machine page sets what each machine hosts, the hub fetches and
+  installs, the agent executes. Nothing about a module is the
   machine's own choice.
 - **A service** is something the hub publishes for a person to use from
   their own machine: a link to open, a port to forward, the AI gateway to
@@ -423,9 +424,9 @@ Three states, and no fourth:
 
 | State | Holds when | The page shows |
 | --- | --- | --- |
-| unmanaged | no token, or a token never authenticated | the Unmanaged section — a scan finds routers and printers, and they belong here |
-| managed, reporting | token, authenticated, heartbeat inside the window | the Managed section, with live gauges |
-| managed, quiet | token, authenticated, heartbeat stale | the Managed section, with when it was last seen — the hub cannot tell a machine that is off from one that is gone, and says so |
+| unmanaged | no token, or a token never authenticated | no row on the Agents page |
+| managed, reporting | token, authenticated, heartbeat inside the window | a row of the Agents page, with live gauges |
+| managed, quiet | token, authenticated, heartbeat stale | a row of the Agents page, with when it was last seen; the hub cannot tell a machine that is off from one that is gone, and says so |
 
 Severing propagates from whichever end acts, over no channel but the ones
 that exist:

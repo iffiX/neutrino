@@ -49,6 +49,11 @@ from neutrino_agent.modules.podman.constants import (
 )
 from neutrino_agent.modules.shared import source_fetch
 from neutrino_agent.modules.shared.base import ModuleRunner, ModuleStep
+from neutrino_agent.modules.shared.data_paths import (
+    DATA_ID_VOLUME_PREFIX,
+    DATA_KIND_DATA,
+    data_path,
+)
 from neutrino_agent.modules.shared.package import params_of
 from neutrino_agent.modules.shared.subprocess_run import command_detail, run
 
@@ -273,6 +278,11 @@ class ContainerHooks:
 CONTAINER_MODULE_HOOKS: dict = {}
 
 
+# How long the list of a module's named volumes stands before a report reads
+# it again.
+VOLUMES_READ_TTL_S = 60.0
+
+
 class ContainerModuleRunner(ModuleRunner):
     """Installs one container module's images and runs it as hub containers on Containers."""
 
@@ -313,6 +323,10 @@ class ContainerModuleRunner(ModuleRunner):
         self._probe_one = probe_one
         self._run = run_command
         self._clock = clock
+        # The module's named volumes as last read, and when; None before the
+        # first read.
+        self._volumes_read: list = []
+        self._volumes_read_at = None
         self._version = ""
         # When the page first read silent behind running containers.
         self._page_silent_since: "float | None" = None
@@ -380,8 +394,57 @@ class ContainerModuleRunner(ModuleRunner):
         if not stored_reference(image["digest"], image["sources"], references):
             self._pull(command, image)
 
+    def data_paths(self) -> list:
+        """The module's named volumes, beside what every module holds; the list read at most once a minute.
+
+        Returns:
+            ``{id, kind, path, account}`` each, a volume's ``path`` its name.
+        """
+        held = super().data_paths()
+        now = self._clock()
+        if self._volumes_read_at is None or now - self._volumes_read_at >= (
+            VOLUMES_READ_TTL_S
+        ):
+            command = self._command()
+            self._volumes_read = self._volumes(command) if command else []
+            self._volumes_read_at = now
+        return held + [
+            data_path(DATA_ID_VOLUME_PREFIX + volume, DATA_KIND_DATA, volume)
+            for volume in self._volumes_read
+        ]
+
+    def remove_data(self, paths: list) -> None:
+        """Delete the named volumes asked for, while Containers holds its engine awake, and the rest as every module does.
+
+        Args:
+            paths: The entries of :meth:`data_paths` to delete.
+
+        Raises:
+            OSError: When a folder cannot be deleted.
+        """
+        volumes = [
+            str(held.get("path", ""))
+            for held in paths
+            if str(held.get("id", "")).startswith(DATA_ID_VOLUME_PREFIX)
+        ]
+        if volumes:
+            with self._containers.engine_awake():
+                command = self._command()
+                for volume in volumes:
+                    if command:
+                        self._quietly([*command, "volume", "rm", "-f", volume])
+                    self._log(f"{self.name}: deleted the volume {volume}")
+            self._volumes_read_at = None
+        super().remove_data(
+            [
+                held
+                for held in paths
+                if not str(held.get("id", "")).startswith(DATA_ID_VOLUME_PREFIX)
+            ]
+        )
+
     def uninstall(self, recipe: dict) -> None:
-        """Remove the module's containers, units, network, named volumes and unused images.
+        """Remove the module's containers, units, network and unused images; its named volumes stay.
 
         Every image the store holds under a source of the recipe's images
         goes, an earlier version's among them; one a container uses stays.
@@ -401,8 +464,6 @@ class ContainerModuleRunner(ModuleRunner):
                 )
                 if command == (PODMAN_BINARY,):
                     self._remove_network_files()
-                for volume in self._volumes(command):
-                    self._quietly([*command, "volume", "rm", "-f", volume])
                 held = image_references(podman=command)
                 for reference in module_references(recipe_images(recipe), held):
                     # A removal takes every reference of its image.

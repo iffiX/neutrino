@@ -23,6 +23,7 @@ import subprocess
 import types
 
 import pytest
+from hypothesis import HealthCheck, given, settings, strategies
 
 from neutrino_client.core import share_mount
 from neutrino_client.core.share_mount import (
@@ -776,3 +777,55 @@ def test_an_unmount_the_kernel_refuses_is_unmount_failed_with_its_words(
         "code": "unmount_failed",
         "params": {"detail": "Device or resource busy"},
     }
+
+
+# A value of any shape a request's field may hold.
+MOUNT_VALUES = (
+    strategies.none()
+    | strategies.booleans()
+    | strategies.integers(min_value=-10, max_value=70000)
+    | strategies.text(max_size=12)
+    | strategies.lists(strategies.text(max_size=4), max_size=2)
+)
+
+
+@settings(
+    database=None,
+    deadline=None,
+    max_examples=200,
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
+@given(
+    changes=strategies.dictionaries(
+        strategies.sampled_from(("share", "port", "user", "password", "host"))
+        | strategies.text(max_size=6),
+        MOUNT_VALUES,
+        max_size=3,
+    )
+)
+def test_a_mount_of_any_values_is_refused_or_runs_the_fixed_options(
+    made, home, holder, changes
+):
+    root, machine, _lines = made
+    machine.runs.clear()
+    machine.table.clear()
+    request = request_for(home, **changes)
+
+    refusal = root.mount(request, holder)
+
+    if refusal is not None:
+        assert machine.runs == [] or refusal["code"] != "mount_request_invalid"
+        return
+    command, _keywords, text, mode, _folder = machine.runs[-1]
+    assert command[1] == f"//127.0.0.1/{request['share']}"
+    assert command[3:] == [
+        "-o",
+        mount_options(
+            credentials_path=machine.credentials_path,
+            uid=os.getuid(),
+            gid=os.getgid(),
+            port=request["port"],
+        ),
+    ]
+    assert text.count("\n") == 2 and mode == 0o600
+    root.unmount({"verb": "unmount", "location": request["location"]}, holder)

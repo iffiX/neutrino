@@ -56,6 +56,7 @@ class FakeTransport:
 
     Attributes:
         listen: The socket's path.
+        pid: The process serving it, this test's own.
         secret: The secret every connection must open with.
         answers: Command name to its answer's fields, or to a function of
             the command's line returning them; a command not named is
@@ -72,6 +73,7 @@ class FakeTransport:
     def __init__(self):
         self._directory = tempfile.mkdtemp(prefix="nt", dir="/tmp")
         self.listen = os.path.join(self._directory, "t.sock")
+        self.pid = os.getpid()
         self.secret = "5e" * 32
         self.answers: dict = {}
         self.commands: list = []

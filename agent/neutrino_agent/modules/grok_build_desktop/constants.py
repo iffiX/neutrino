@@ -5,6 +5,8 @@
 GROK_BUILD_DESKTOP_RUNNER = "grok_build_desktop"
 GROK_BUILD_DESKTOP_NAME = "grok_build_desktop"
 GROK_BUILD_DESKTOP_APPIMAGE = "GrokBuild.AppImage"
+# The name a person's copy is reported by.
+GROK_BUILD_DESKTOP_TITLE = "Grok Build"
 # The app's id each Windows installer for the whole machine records its
 # install under, by architecture: the ``win32x64AppId`` and
 # ``win32arm64AppId`` of the app's ``product.json``, ``{{…}}``, as Inno

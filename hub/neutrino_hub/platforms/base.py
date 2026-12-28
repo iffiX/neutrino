@@ -25,6 +25,8 @@ from neutrino_hub.platforms.constants import (
     PLATFORM_AGENT_COMMANDS,
     PLATFORM_CODE_ACCOUNT_NO_LOGIN,
     PLATFORM_CODE_ACCOUNT_UNKNOWN,
+    PLATFORM_NETBIRD_SOCKET_DIR_NAME,
+    PLATFORM_NETBIRD_SOCKET_NAME,
     PLATFORM_NO_LOGIN_SHELLS,
     PLATFORM_RESOLVER_FILES,
 )
@@ -249,12 +251,15 @@ class HubPlatform:
         raise NotImplementedError("the package manager installs the agent here")
 
     def netbird_daemon_address(self) -> str:
-        """The address the hub's own NetBird daemon answers on.
+        """The socket the hub's own NetBird daemon answers on.
 
         Returns:
-            A ``--daemon-addr`` value; empty for NetBird's own default.
+            ``unix://`` and the socket in its folder under the runtime root.
         """
-        return ""
+        from neutrino_hub.utils.constants import UTILS_RUNTIME_ROOT
+
+        folder = UTILS_RUNTIME_ROOT / PLATFORM_NETBIRD_SOCKET_DIR_NAME
+        return f"unix://{folder / PLATFORM_NETBIRD_SOCKET_NAME}"
 
     def system_resolvers(self) -> list:
         """The resolvers the system itself asks, where the hub does not

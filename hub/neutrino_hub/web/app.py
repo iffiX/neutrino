@@ -32,6 +32,12 @@ from neutrino_hub.modules.devices.legacy_files import (
 )
 from neutrino_hub.modules.devices.registry import DeviceRegistry
 from neutrino_hub.modules.hub_update.installer import retire_finished_job
+from neutrino_hub.modules.router.connections import (
+    RouterConnectionSet,
+    has_passphrase_in_clear,
+)
+from neutrino_hub.modules.router.constants import ROUTER_CONNECTIONS_FILE
+from neutrino_hub.utils.json_file import read_config, write_config
 from neutrino_hub.web import ws
 from neutrino_hub.web.constants import (
     WEB_CODE_BODY_INVALID,
@@ -151,6 +157,7 @@ def create_app() -> FastAPI:
     app.add_middleware(OriginGuardMiddleware)
     app.add_middleware(PanelHttpsRedirectMiddleware, runtime=app.state.runtime)
     _move_legacy_files()
+    _seal_wifi_passphrases()
     _drop_legacy_tls()
     _grant_ssh_once()
     _settle_gateway_key()
@@ -242,6 +249,29 @@ def _settle_gateway_key() -> None:
         LOGGER.info("gateway: %s", applier.apply())
     except (VaultLockedError, ValueError, OSError, subprocess.SubprocessError) as error:
         LOGGER.warning("gateway key not minted: %s", error)
+
+
+def _seal_wifi_passphrases() -> None:
+    """Seal each Wi-Fi passphrase an earlier version kept in the clear, at the panel's start.
+
+    A locked vault leaves the file as it is until a later start.
+    """
+    try:
+        data = read_config(ROUTER_CONNECTIONS_FILE)
+    except FileNotFoundError:
+        return
+    except ValueError as error:
+        LOGGER.warning("the Wi-Fi networks were not read: %s", error)
+        return
+    if not has_passphrase_in_clear(data):
+        return
+    try:
+        sealed = RouterConnectionSet.from_dict(data).to_dict()
+        write_config(ROUTER_CONNECTIONS_FILE, sealed)
+    except (ValueError, OSError) as error:
+        LOGGER.warning("the Wi-Fi passphrases were not sealed: %s", error)
+        return
+    LOGGER.info("router: the Wi-Fi passphrases are sealed")
 
 
 def _move_legacy_files() -> None:

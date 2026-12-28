@@ -8,9 +8,10 @@ two alone, by open descriptor following no link. The account is
 ``neutrino_ollama``, made with ``sysadminctl`` and read back before it
 counts, as Gitea's is. The LaunchDaemon ``com.neutrino.ollama`` runs
 ``ollama serve`` as that account with the module's environment. A person's
-Ollama here is the publisher's app, taken over while the module is installed:
-its login job disabled and booted out of each account's gui domain within a
-second of a login, its processes ended, both given back at the uninstall.
+Ollama here is the publisher's app, a conflict: its removal ends the app,
+boots its login job out of each account's gui domain, moves each account's
+models into the module's models folder, and deletes the bundle and the
+command line link the app made.
 
 Not pure: writes under ``/Library``, drives ``sysadminctl``, ``dscl`` and
 launchd.
@@ -27,7 +28,6 @@ import plistlib
 import re
 import secrets
 import subprocess
-import threading
 import time
 
 from neutrino_agent.exceptions import ModuleApplyError
@@ -36,11 +36,11 @@ from neutrino_agent.modules.ollama.constants import (
     OLLAMA_DARWIN_ACCOUNT,
     OLLAMA_DARWIN_ACCOUNT_FULL_NAME,
     OLLAMA_DARWIN_APP_JOB,
+    OLLAMA_DARWIN_APP_LINK,
     OLLAMA_DARWIN_APP_PATHS,
     OLLAMA_DARWIN_FIRST_UID,
     OLLAMA_DARWIN_LABEL,
     OLLAMA_DARWIN_LAUNCHD_DIR,
-    OLLAMA_DARWIN_LOGIN_WATCH_S,
     OLLAMA_DARWIN_OUTPUT_PATH,
     OLLAMA_DARWIN_OWN_PARTS,
     OLLAMA_DARWIN_PATH,
@@ -48,23 +48,25 @@ from neutrino_agent.modules.ollama.constants import (
     OLLAMA_DARWIN_UNLOAD_POLL_S,
     OLLAMA_DARWIN_UNLOAD_TIMEOUT_S,
     OLLAMA_DATA_DIR_NAME,
-    OLLAMA_KEPT_DIR_NAME,
-    OLLAMA_KEPT_RECORD_NAME,
     OLLAMA_ENVIRONMENT,
     OLLAMA_HOST,
     OLLAMA_MODELS_DIR_NAME,
     OLLAMA_NAME,
-    OLLAMA_PERSON_UNIT,
+    OLLAMA_OWN_DIR_NAME,
     OLLAMA_PORT,
     OLLAMA_PROGRAM_DIR_NAME,
     OLLAMA_SERVE_ARGUMENTS,
 )
-from neutrino_agent.modules.ollama.kept_apps import read_kept, write_kept
+from neutrino_agent.modules.ollama.models_move import merge_models
 from neutrino_agent.modules.samba.darwin_applier import tool_line
 from neutrino_agent.modules.shared.account_files import AccountFiles
 from neutrino_agent.modules.shared.account_service import write_if_changed
+from neutrino_agent.modules.shared.conflict import (
+    CONFLICT_SOURCE_APP,
+    bundle_version,
+    is_plain_path,
+)
 from neutrino_agent.modules.shared.handle_walk import give_tree, make_dirs, open_dir
-from neutrino_agent.modules.shared.monotonic_wait import MonotonicEvent
 from neutrino_agent.modules.shared.subprocess_run import run as run_command
 from neutrino_agent.modules.shared.unpacked_tree import remove_tree
 
@@ -150,7 +152,7 @@ def _account_entry(account: str) -> tuple:
 
 
 class OllamaDarwinApplier:
-    """Runs Ollama as a LaunchDaemon of its own hidden account, and takes the publisher's app over.
+    """Runs Ollama as a LaunchDaemon of its own hidden account, and finds and removes a person's app.
 
     Attributes:
         account: The hidden account the server runs as.
@@ -169,6 +171,7 @@ class OllamaDarwinApplier:
         launchd_dir: str = OLLAMA_DARWIN_LAUNCHD_DIR,
         output_path: str = OLLAMA_DARWIN_OUTPUT_PATH,
         app_paths: tuple = OLLAMA_DARWIN_APP_PATHS,
+        app_link: str = OLLAMA_DARWIN_APP_LINK,
         sleep=time.sleep,
         accounts=people_accounts,
         kill=_end_process,
@@ -188,11 +191,12 @@ class OllamaDarwinApplier:
             launchd_dir: Where the LaunchDaemon's plist goes.
             output_path: Where launchd writes the server's output.
             app_paths: Where the publisher's app is looked for.
+            app_link: The command line link the app makes.
             sleep: Waits a number of seconds.
             accounts: Called with no argument; the accounts a person logs
                 in with, ``(name, uid)``.
             kill: Called with a pid; ends that process.
-            log: Called with a line for each login job booted out.
+            log: Called with a line for each thing a removal does.
         """
         self.module_dir = os.path.join(state_dir, OLLAMA_NAME)
         self.data_dir = os.path.join(state_dir, OLLAMA_DATA_DIR_NAME)
@@ -206,93 +210,67 @@ class OllamaDarwinApplier:
         self._plist_path = os.path.join(launchd_dir, OLLAMA_DARWIN_LABEL + PLIST_SUFFIX)
         self._output_path = output_path
         self._app_paths = tuple(app_paths)
+        self._app_link = app_link
         self._sleep = sleep
         self._accounts = accounts
         self._kill = kill
         self._log = log
-        self._kept_dir = os.path.join(self.module_dir, OLLAMA_KEPT_DIR_NAME)
-        self._watch_lock = threading.Lock()
-        self._watch = None
-        self._is_watch_ended = MonotonicEvent()
 
-    def person_unit_path(self) -> str:
-        """Empty: a person's unit is Linux's."""
-        return ""
-
-    def person_unit_name(self) -> str:
-        """The name a person's unit has on Linux."""
-        return OLLAMA_PERSON_UNIT
-
-    def person_unit_state(self) -> dict:
-        """Nothing: there is no person's unit here."""
-        return {}
-
-    def apply_person(
-        self, *, environment: "dict | None" = None, is_started: bool = True
-    ) -> str:
-        """Nothing: a person's app takes no setting.
-
-        Args:
-            environment: Unread.
-            is_started: Unread.
+    def person_copy(self) -> dict:
+        """The publisher's app on this Mac.
 
         Returns:
-            Empty.
-        """
-        return ""
-
-    def remove_person_settings(self) -> bool:
-        """Nothing: a person's app was given no setting.
-
-        Returns:
-            Always False.
-        """
-        return False
-
-    def stop_person(self) -> None:
-        """Nothing: a person's unit is Linux's."""
-
-    def restore_person(self, found: dict) -> None:
-        """Nothing: a person's unit is Linux's.
-
-        Args:
-            found: Unread.
-        """
-
-    def take_over_apps(self) -> list:
-        """Take the publisher's app over once per account: its login job disabled.
-
-        Whether the job was disabled before, and whether the account's app
-        runs now, are recorded, so an uninstall gives back only what it
-        took. The caller ends the app's processes after.
-
-        Returns:
-            The accounts taken over now, by name.
-
-        Raises:
-            OSError: When the record cannot be written.
+            ``{app, version}``, the version its ``Info.plist`` names; empty
+            when the app is not there.
         """
         app = self._app()
         if not app:
-            return []
-        record = os.path.join(self._kept_dir, OLLAMA_KEPT_RECORD_NAME)
-        records = read_kept(record)
-        fresh = [(name, uid) for name, uid in self._accounts() if name not in records]
-        if not fresh:
-            return []
-        running = {uid for _pid, uid in self._app_processes(app)}
-        taken = []
-        for name, uid in fresh:
-            domain = f"gui/{uid}/{OLLAMA_DARWIN_APP_JOB}"
-            records[name] = {
-                "uid": uid,
-                "was_disabled": self._is_disabled(uid),
-                "was_running": uid in running,
-            }
-            self._run(["launchctl", "disable", domain], is_checked=False)
-            taken.append(name)
-        write_kept(record, records)
-        return taken
+            return {}
+        return {"app": app, "version": bundle_version(app)}
+
+    def copy_source(self, copy: dict) -> str:
+        """Where a person's copy came from: the publisher's app. Pure.
+
+        Args:
+            copy: The copy, as :meth:`person_copy` gives it.
+
+        Returns:
+            ``app``.
+        """
+        return CONFLICT_SOURCE_APP
+
+    def remove_person_copy(self, copy: dict, *, log=print) -> None:
+        """End the publisher's app and its login job, move each account's models into the module's, and delete it.
+
+        Args:
+            copy: The copy, as :meth:`person_copy` gives it.
+            log: Called with a line for each thing done.
+
+        Raises:
+            OSError: When a file cannot be moved or deleted.
+        """
+        app = str(copy.get("app", "") or "")
+        target = os.path.join(self.data_dir, OLLAMA_MODELS_DIR_NAME)
+        owner = self._data_owner()
+        moved = 0
+        for name, uid in self._accounts():
+            self._run(
+                ["launchctl", "bootout", f"gui/{uid}/{OLLAMA_DARWIN_APP_JOB}"],
+                is_checked=False,
+            )
+            home = self._home_of(name)
+            models = os.path.join(home, OLLAMA_OWN_DIR_NAME, OLLAMA_MODELS_DIR_NAME)
+            if home and is_plain_path(models):
+                moved += merge_models(models, target, owner=owner)
+        self.stop_apps()
+        if moved:
+            log(f"ollama: moved {moved} model files into {target}")
+        with contextlib.suppress(OSError):
+            if os.readlink(self._app_link).startswith(app + "/"):
+                os.unlink(self._app_link)
+        if app and is_plain_path(app):
+            remove_tree(app)
+            log(f"ollama: removed {app}")
 
     def stop_apps(self) -> list:
         """End every process of the publisher's app.
@@ -306,94 +284,21 @@ class OllamaDarwinApplier:
             self._kill(pid)
         return pids
 
-    def watch_login_jobs(self) -> None:
-        """Start the login watch on a thread of its own, unless it runs.
+    def _home_of(self, account: str) -> str:
+        """An account's home; empty when the account database has none."""
+        if pwd is None:
+            return ""
+        try:
+            return pwd.getpwnam(account).pw_dir
+        except KeyError:
+            return ""
 
-        Every :data:`OLLAMA_DARWIN_LOGIN_WATCH_S` it boots the app's login
-        job out of the gui domain of each account taken over and disables it
-        again, for as long as the module's program and the take-over's
-        record are there.
-        """
-        with self._watch_lock:
-            if self._watch is not None and self._watch.is_alive():
-                return
-            self._is_watch_ended.clear()
-            self._watch = threading.Thread(
-                target=self._run_login_watch, name="ollama_login_watch", daemon=True
-            )
-            self._watch.start()
-
-    def keep_login_jobs_out(self) -> list:
-        """Boot the app's login job out of the gui domain of each account taken over, where it is loaded.
-
-        The system loads the job again at each login, whatever ``launchctl
-        disable`` set, and launches the app about 12 seconds later.
-
-        Returns:
-            The accounts whose job was booted out now, by name.
-        """
-        records = read_kept(os.path.join(self._kept_dir, OLLAMA_KEPT_RECORD_NAME))
-        booted = []
-        for name, held in sorted(records.items()):
-            uid = held.get("uid") if isinstance(held, dict) else None
-            if not isinstance(uid, int):
-                continue
-            domain = f"gui/{uid}/{OLLAMA_DARWIN_APP_JOB}"
-            if not self._run(
-                ["launchctl", "print", domain], is_checked=False
-            ).is_success:
-                continue
-            self._run(["launchctl", "bootout", domain], is_checked=False)
-            self._run(["launchctl", "disable", domain], is_checked=False)
-            booted.append(name)
-        return booted
-
-    def _run_login_watch(self) -> None:
-        """The thread of the login watch."""
-        record = os.path.join(self._kept_dir, OLLAMA_KEPT_RECORD_NAME)
-        while (
-            not self._is_watch_ended.is_set()
-            and os.path.isfile(self.program_path)
-            and os.path.isfile(record)
-        ):
-            try:
-                booted = self.keep_login_jobs_out()
-            except (OSError, subprocess.SubprocessError) as error:
-                booted = []
-                self._log(f"ollama: the app's login job was not read: {error}")
-            if booted:
-                self._log(
-                    f"ollama: booted the app's login job out for {', '.join(booted)}"
-                )
-            self._is_watch_ended.wait(OLLAMA_DARWIN_LOGIN_WATCH_S)
-
-    def give_back_apps(self) -> list:
-        """Enable each login job that was enabled, and open the app again for the account at the console whose app ran.
-
-        Returns:
-            The accounts given back, by name.
-        """
-        records = read_kept(os.path.join(self._kept_dir, OLLAMA_KEPT_RECORD_NAME))
-        console = self._console_uid()
-        app = self._app()
-        given = []
-        for name, held in sorted(records.items()):
-            uid = held.get("uid")
-            if not isinstance(uid, int):
-                continue
-            if not held.get("was_disabled"):
-                self._run(
-                    ["launchctl", "enable", f"gui/{uid}/{OLLAMA_DARWIN_APP_JOB}"],
-                    is_checked=False,
-                )
-            if held.get("was_running") and app and uid == console:
-                self._run(
-                    ["launchctl", "asuser", str(uid), "/usr/bin/open", "-a", app],
-                    is_checked=False,
-                )
-            given.append(name)
-        remove_tree(self._kept_dir)
-        return given
+    def _data_owner(self):
+        """The module's account's uid and gid while it exists; None otherwise."""
+        try:
+            return self._lookup(OLLAMA_DARWIN_ACCOUNT)
+        except KeyError:
+            return None
 
     def ensure_account(self, *, log=None) -> bool:
         """Make the account when it is missing, and the data directory its own.
@@ -489,11 +394,9 @@ class OllamaDarwinApplier:
         Returns:
             Empty.
         """
-        self._is_watch_ended.set()
         self._unload()
         with contextlib.suppress(OSError):
             os.unlink(self._plist_path)
-        self.give_back_apps()
         remove_tree(self.module_dir)
         return ""
 
@@ -524,25 +427,6 @@ class OllamaDarwinApplier:
                 except ValueError:
                     continue
         return found
-
-    def _is_disabled(self, uid: int) -> bool:
-        """Whether the app's login job is disabled in an account's gui domain now."""
-        result = self._run(
-            ["launchctl", "print-disabled", f"gui/{uid}"], is_checked=False
-        )
-        for line in (result.stdout or "").splitlines():
-            if f'"{OLLAMA_DARWIN_APP_JOB}"' in line:
-                return line.rstrip().endswith(("disabled", "true"))
-        return False
-
-    def _console_uid(self) -> "int | None":
-        """The uid of the account at the console, None for none."""
-        result = self._run(["stat", "-f", "%u", "/dev/console"], is_checked=False)
-        try:
-            uid = int((result.stdout or "").strip())
-        except ValueError:
-            return None
-        return uid if uid >= OLLAMA_DARWIN_FIRST_UID else None
 
     def _ensure_account(self) -> tuple:
         """The account's uid and gid, made first when it is missing.

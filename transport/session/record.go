@@ -59,7 +59,7 @@ func ReadRecord(r *bufio.Reader) (Record, error) {
 func EncodeRecord(recordType byte, payload []byte) []byte {
 	buffer := make([]byte, RecordHeaderBytes+len(payload))
 	buffer[0] = recordType
-	binary.BigEndian.PutUint32(buffer[1:], uint32(len(payload)))
+	binary.BigEndian.PutUint32(buffer[1:], uint32(len(payload))) // #nosec G115 -- every payload written is under RecordBytesMax
 	copy(buffer[RecordHeaderBytes:], payload)
 	return buffer
 }
@@ -75,8 +75,8 @@ func WriteRecord(w io.Writer, recordType byte, payload []byte) error {
 }
 
 // OpenRecord is the open record of a stream of kind with args, the open's
-// own fields.
-func OpenRecord(kind string, args map[string]any) []byte {
+// own fields. It returns the encoder's error for args JSON cannot hold.
+func OpenRecord(kind string, args map[string]any) ([]byte, error) {
 	fields := make(map[string]any, len(args)+1)
 	for key, value := range args {
 		fields[key] = value
@@ -84,14 +84,14 @@ func OpenRecord(kind string, args map[string]any) []byte {
 	fields["kind"] = kind
 	payload, err := json.Marshal(fields)
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("open record: %w", err)
 	}
-	return EncodeRecord(RecordOpen, payload)
+	return EncodeRecord(RecordOpen, payload), nil
 }
 
 // CloseRecord is a close record: a refusal when code is set, a result when
-// it is empty.
-func CloseRecord(code string, params map[string]any) []byte {
+// it is empty. It returns the encoder's error for params JSON cannot hold.
+func CloseRecord(code string, params map[string]any) ([]byte, error) {
 	fields := map[string]any{"params": params}
 	if params == nil {
 		fields["params"] = map[string]any{}
@@ -101,9 +101,20 @@ func CloseRecord(code string, params map[string]any) []byte {
 	}
 	payload, err := json.Marshal(fields)
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("close record: %w", err)
 	}
-	return EncodeRecord(RecordClose, payload)
+	return EncodeRecord(RecordClose, payload), nil
+}
+
+// WriteClose writes a close record to w. It returns the encoder's error or
+// the writer's.
+func WriteClose(w io.Writer, code string, params map[string]any) error {
+	record, err := CloseRecord(code, params)
+	if err != nil {
+		return err
+	}
+	_, err = w.Write(record)
+	return err
 }
 
 // AcceptRecord is the one accept record.

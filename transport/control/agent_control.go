@@ -3,6 +3,7 @@ package control
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net"
 	"sync"
 	"time"
@@ -175,7 +176,10 @@ func (a *AgentControl) handleLine(line *LineConnection, parsed peerLine) {
 		a.answer(line, parsed.ID, refusal, map[string]any{"listen": listen})
 	case CommandForwardStop:
 		var command forwardCommand
-		_ = json.Unmarshal(parsed.raw, &command)
+		if err := json.Unmarshal(parsed.raw, &command); err != nil {
+			a.answer(line, parsed.ID, session.NewRefusal(CodeBodyInvalid, nil), nil)
+			return
+		}
 		a.answer(line, parsed.ID, a.stopForward(command.Listen, command.Protocol), nil)
 	default:
 		a.answer(line, parsed.ID, session.NewRefusal(CodeCommandUnknown, map[string]any{"command": parsed.Command}), nil)
@@ -281,7 +285,9 @@ func (a *AgentControl) joinOrLeave(line *LineConnection, parsed peerLine) {
 func sendJoinOrLeave(peer *PeerSession, raw []byte, isJoin bool, protocol int) (map[string]any, *session.Refusal) {
 	defer peer.Close()
 	var fields map[string]any
-	_ = json.Unmarshal(raw, &fields)
+	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
+		return nil, session.NewRefusal(CodeBodyInvalid, nil)
+	}
 	for _, key := range []string{"id", "command", "hub_key", "private_key", "psk", "addresses", "candidates", "binding"} {
 		delete(fields, key)
 	}
@@ -292,10 +298,14 @@ func sendJoinOrLeave(peer *PeerSession, raw []byte, isJoin bool, protocol int) (
 	} else {
 		fields = map[string]any{}
 	}
-	if err := peer.WriteFrame(session.MakeFrame(frameType, fields)); err != nil {
+	frame, err := session.MakeFrame(frameType, fields)
+	if err != nil {
+		return nil, session.NewRefusal(CodeBodyInvalid, nil)
+	}
+	if err := peer.WriteFrame(frame); err != nil {
 		return nil, hubUnreachable(err)
 	}
-	frame, err := peer.ReadFrame()
+	frame, err = peer.ReadFrame()
 	if err != nil {
 		return nil, hubUnreachable(err)
 	}
@@ -306,7 +316,9 @@ func sendJoinOrLeave(peer *PeerSession, raw []byte, isJoin bool, protocol int) (
 			ID    string `json:"id"`
 			Token string `json:"token"`
 		}
-		_ = json.Unmarshal(frame, &joined)
+		if err := json.Unmarshal(frame, &joined); err != nil {
+			return nil, hubUnreachable(fmt.Errorf("joined frame: %w", err))
+		}
 		return map[string]any{"binding_id": joined.ID, "token": joined.Token}, nil
 	case session.FrameLeft:
 		return nil, nil
@@ -473,7 +485,7 @@ func (l *agentLink) handleStream(stream *yamux.Stream) {
 	}
 	kind, err := session.OpenKind(open.Payload)
 	if err != nil {
-		_, _ = stream.Write(session.CloseRecord(session.CodeKindUnknown, nil))
+		_ = session.WriteClose(stream, session.CodeKindUnknown, nil)
 		stream.Close()
 		return
 	}
@@ -493,7 +505,11 @@ func (l *agentLink) serveConnect(record *relay.RecordStream, open []byte) {
 		Port     int    `json:"port"`
 		Protocol string `json:"protocol"`
 	}
-	_ = json.Unmarshal(open, &fields)
+	if err := json.Unmarshal(open, &fields); err != nil {
+		_ = session.WriteClose(stream, session.CodeKindUnknown, nil)
+		stream.Close()
+		return
+	}
 	if fields.Protocol == "" {
 		fields.Protocol = session.ProtocolTCP
 	}
@@ -505,7 +521,7 @@ func (l *agentLink) serveConnect(record *relay.RecordStream, open []byte) {
 		if !ok {
 			refusal = session.NewRefusal(session.CodeControlUnavailable, nil)
 		}
-		_, _ = stream.Write(session.CloseRecord(refusal.Code, refusal.Params))
+		_ = session.WriteClose(stream, refusal.Code, refusal.Params)
 		stream.Close()
 		return
 	}
@@ -516,7 +532,7 @@ func (l *agentLink) serveConnect(record *relay.RecordStream, open []byte) {
 	if fields.Protocol == session.ProtocolUDP {
 		farEnd, refusal := relay.NewUdpFarEnd(stream, address, fields.Port)
 		if refusal != nil {
-			_, _ = stream.Write(session.CloseRecord(refusal.Code, refusal.Params))
+			_ = session.WriteClose(stream, refusal.Code, refusal.Params)
 			stream.Close()
 			return
 		}
@@ -529,7 +545,7 @@ func (l *agentLink) serveConnect(record *relay.RecordStream, open []byte) {
 	}
 	conn, refusal := relay.DialFarEnd(l.ctx, address, fields.Port)
 	if refusal != nil {
-		_, _ = stream.Write(session.CloseRecord(refusal.Code, refusal.Params))
+		_ = session.WriteClose(stream, refusal.Code, refusal.Params)
 		stream.Close()
 		return
 	}

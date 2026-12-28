@@ -168,8 +168,8 @@ To pin a tag:
    builds `~/.cc-switch` now. If every use still reaches one of the sites
    the build changes, write the new count into `HEADLESS_DEVICE_DIR_SITES`
    in the build script. 4.0.61 builds it in one function of `config.rs`
-   that the settings, the backups and the live store call, so 10 sites
-   became 7.
+   that the settings, the backups and the live store call, and has 7
+   sites.
 
 The next release builds the binary from the new pin. A change to
 `third_party/cc_switch_headless/` or to the build script changes the recipe, and so the

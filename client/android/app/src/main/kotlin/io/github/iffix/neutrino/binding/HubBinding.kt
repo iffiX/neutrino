@@ -2,7 +2,7 @@ package io.github.iffix.neutrino.binding
 
 import io.github.iffix.neutrino.channel.ChannelOverlay
 import io.github.iffix.neutrino.channel.ChannelPath
-import io.github.iffix.neutrino.pathtest.PathTest
+import io.github.iffix.neutrino.path_test.PathTest
 import java.security.MessageDigest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

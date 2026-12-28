@@ -36,7 +36,7 @@ device of its own would need its port returned the same way.
 
 Those systems have no nftables, so the hub-itself scope goes through a TUN
 device there; it is the TUN's one use. `tun2socks` runs as a child of the
-supervising service ([../architecture.md](../general/architecture.md)) while that
+supervising service ([../general/architecture.md](../general/architecture.md)) while that
 scope is on and xray runs. It owns one TUN device (`utun` on macOS,
 a wintun adapter on Windows) and hands every TCP connection and UDP flow
 that enters it to `socks_local_in`, a SOCKS inbound of xray's on loopback
@@ -147,9 +147,9 @@ inbound and closes what those ports opened:
 An uninstall removes the same rules by the same prefix and takes `xray` off
 the same list, whether a routing pass ran first or not.
 
-An answers document that still names `socks_proxy_port`,
-`is_socks_direct_enabled` or `socks_direct_port` reads as if it did not.
-`wizard.from_document` refuses every other key it does not know.
+`wizard.from_document` refuses every key it does not know, and an answers
+document that still names `socks_proxy_port`, `is_socks_direct_enabled` or
+`socks_direct_port` is refused with them.
 
 ## Exit selection
 

@@ -481,7 +481,9 @@ def test_a_stopped_configure_starts_nothing(tmp_path):
         "stopped",
         [ModuleStep(name="configure", run=None), ModuleStep(name="stop", run=None)],
     )
-    steps[0].run(None)
+    assert [step.name for step in steps] == ["account", "configure", "stop"]
+    assert steps[0].params == {"account": applier.account}
+    steps[1].run(None)
     assert [call[2] for call in applier.calls if call[0] == "apply"] == [False]
     assert runner.forwarder_ports() == ()
 

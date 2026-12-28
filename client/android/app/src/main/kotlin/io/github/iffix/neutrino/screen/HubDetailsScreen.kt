@@ -59,9 +59,9 @@ import io.github.iffix.neutrino.design.StatBox
 import io.github.iffix.neutrino.design.StatusDot
 import io.github.iffix.neutrino.design.SurfaceCard
 import io.github.iffix.neutrino.design.ViewTabs
-import io.github.iffix.neutrino.pathtest.PathTest
-import io.github.iffix.neutrino.pathtest.PathTestPath
-import io.github.iffix.neutrino.pathtest.PathTestStage
+import io.github.iffix.neutrino.path_test.PathTest
+import io.github.iffix.neutrino.path_test.PathTestPath
+import io.github.iffix.neutrino.path_test.PathTestStage
 import io.github.iffix.neutrino.words.WordCatalog
 import java.time.ZoneId
 import kotlinx.coroutines.delay

@@ -110,8 +110,8 @@ enum Client {
         ("flynn/noise", "1.1.0", "BSD-3-Clause", "https://github.com/flynn/noise/tree/v1.1.0"),
         ("libp2p/go-buffer-pool", "0.0.2", "MIT", "https://github.com/libp2p/go-buffer-pool/tree/v0.0.2"),
         ("libp2p/go-yamux", "4.0.2", "MPL-2.0", "https://github.com/libp2p/go-yamux/tree/v4.0.2"),
-        ("golang.org/x/crypto", "0.58.0", "BSD-3-Clause", "https://go.googlesource.com/crypto/+/v0.58.0"),
-        ("golang.org/x/sys", "0.49.0", "BSD-3-Clause", "https://go.googlesource.com/sys/+/v0.49.0"),
+        ("golang.org/x/crypto", "0.60.0", "BSD-3-Clause", "https://go.googlesource.com/crypto/+/v0.60.0"),
+        ("golang.org/x/sys", "0.50.0", "BSD-3-Clause", "https://go.googlesource.com/sys/+/v0.50.0"),
     ]
 
     /// How long an armed destructive button waits for its second press.

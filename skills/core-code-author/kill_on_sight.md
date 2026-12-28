@@ -46,6 +46,32 @@ the moment you see them.
   in [coding_style/comment.md](coding_style/comment.md).
 - **`any` in TypeScript.** Reach for `unknown` and narrow, or write the real
   type. See [coding_style/typescript.md](coding_style/typescript.md).
+- **A secret on a command line.** A token, a password or a link with a token
+  passed as an argument. It goes on standard input or into a file of its
+  own. See [design/security/review.md](design/security/review.md), "The
+  checklist".
+- **Root writing where an account writes.** A write, `chmod`, `chown` or
+  move by path in a folder a service account or an account can write. See
+  [design/security/review.md](design/security/review.md), "The checklist".
+- **A value in an option string.** A request's or a peer's value joined into
+  `-o`, a shell string or a line of a generated file. See
+  [design/security/review.md](design/security/review.md), "The checklist".
+- **A listener nobody listed.** A port on every address, or one no design
+  page names. See [design/security/review.md](design/security/review.md),
+  "The checklist".
+- **A route or a WebSocket with no session and no origin check.** See
+  [design/security/review.md](design/security/review.md), "The checklist".
+- **A length from the wire used before its limit.** See
+  [design/security/review.md](design/security/review.md), "The checklist".
+- **A fetched file run with no digest.** See
+  [design/security/review.md](design/security/review.md), "The checklist".
+- **A new public host.** A URL or host literal with no entry in
+  `packaging/ci/scan_hosts_allowed.json` under its row of
+  [design/security/privacy.md](design/security/privacy.md).
+- **A scanner silenced for a file or the tree.** A `nosec` with no rule, or
+  a skip added to `.bandit`. A line looked at carries the tool's marker with
+  its rule and a reason. See
+  [design/security/review.md](design/security/review.md), "The tools".
 - **black / prettier / eslint not run.** `black --check` must pass on Python;
   `prettier --check` and `eslint` must pass on the frontend.
 - **Unasked survival machinery.** Persistence, reconciliation, or migration

@@ -13,8 +13,8 @@ Whoever sets this box up is a developer, not a network engineer. Somebody who
 has configured OpenWrt and a managed switch is still not a network engineer,
 and still does not want to spend an evening on it. So:
 
-- **Roles, not routing.** The wizard asks what the machine is *for* — a
-  server, a router, a side gateway — and works out the interfaces, the routes,
+- **Roles, not routing.** The wizard asks what the machine is *for* (a
+  server, a router, a side gateway) and works out the interfaces, the routes,
   the NAT and the DNS from that. There is no configuration language to learn
   and none to invent.
 - **Three modes are the whole vocabulary.** Anything a mode cannot express is
@@ -43,7 +43,7 @@ Router mode is wired two ways and both are supported: the ordinary one, an
 uplink port and a served port; and the **one-arm router**, a single trunk
 port going out untagged and serving on a VLAN tag of the same wire. The
 wizard offers that as a fourth choice because it has different questions to
-ask, but what it plans is a router and what it writes says `router` — the
+ask, but what it plans is a router and what it writes says `router`. The
 difference is wiring, which the interface panel already describes, and it
 ends there.
 
@@ -54,7 +54,7 @@ another manager.
 `server` gives no port a role at all, which is what keeps the rest of the
 layer from treating it as a router: nothing is served, so dnsmasq answers
 nowhere; nothing routes, so the forward chain has no policy to enforce and is
-left `accept` — docker, libvirt and whatever else forwards across that machine
+left `accept`: docker, libvirt and whatever else forwards across that machine
 are not the hub's to police, and a drop policy there cuts every one of them off
 without saying so.
 
@@ -70,7 +70,7 @@ kernel switch is flipped only for a rule that needs it: `server` forwards
 nothing and leaves `ip_forward` alone, while `side_gateway` forwards and asks
 for exactly that. `side_gateway`
 needs no interface configuration whatsoever: the box already has an address
-and a way out — that is how it was reached — and everything it adds is a
+and a way out (that is how it was reached), and everything it adds is a
 forward rule, a masquerade, and a resolver, all of which are the hub's own:
 
 ```text
@@ -79,15 +79,15 @@ oifname "enp1s0" ip daddr != 192.168.1.0/24 masquerade
 
 Masquerade rather than plain forwarding, because a device and the network's
 real router are on one subnet: without it the router answers the device
-directly, the reply never passes back through the box, and conntrack — which
-the proxy interception depends on — never sees the other half of the session.
+directly, the reply never passes back through the box, and conntrack (which
+the proxy interception depends on) never sees the other half of the session.
 The `ip daddr !=` guard keeps traffic between the network's own hosts alone.
 
 **`router` owns the stack**, and says so before anything is done. The
 mode is stored in `config/router/network.json` and is the first thing the
 Network page asks; changing it there re-plans every interface, and taking a
 machine over starts from the addresses it already has. Leaving router mode
-hands the network back the way a reset does — the managers that were stood
+hands the network back the way a reset does: the managers that were stood
 down are started again, and no address is taken off anything.
 
 ## Switching shapes, and what each one costs
@@ -101,14 +101,14 @@ integration tests hold the code to.
 | --- | --- | --- |
 | `server` ↔ `side_gateway` | roles change, addressing does not | leaving `side_gateway`, the machines that named this box as their gateway lose their way out |
 | into `router` | the stack is taken over: the machine's manager is stood down, its addresses carried, and a DHCP uplink re-leases under the hub's own client identity | the uplink's address can change with the new lease, and the session that asked comes back on the new one |
-| out of `router` | the hand-back: the hub's engines stop, the managers that were stood down start again, no address is taken off anything | the served networks end — their devices lose DHCP, DNS and their gateway, and live out their leases |
+| out of `router` | the hand-back: the hub's engines stop, the managers that were stood down start again, no address is taken off anything | the served networks end, and their devices lose DHCP, DNS and their gateway, and live out their leases |
 | two-arm ↔ one-arm | the LAN moves between a port of its own and a VLAN tag | every LAN device drops and re-leases; on a switch that does not pass tags, the one-arm LAN looks configured and carries nothing |
 | one uplink ↔ several | the plan re-ranks, and balance installs or removes the multipath route | connections pinned to an uplink that lost its role break; re-balancing spreads new connections only |
 
 The proxy's switches survive every one of these. They are the person's
-answers, not the mode's: what each one *does* follows the mode — the LAN
+answers, not the mode's: what each one *does* follows the mode (the LAN
 switch means nothing on a box serving no network, and reads as `unused` on
-the strip — and the diversion is re-rendered on every mode apply, so entering
+the strip), and the diversion is re-rendered on every mode apply, so entering
 `server` takes the TPROXY rules out of the kernel and returning to `router`
 puts them back, with nothing retyped on the Proxy page.
 
@@ -118,20 +118,23 @@ The hub's firewall governs the hub's own ports, in every mode, `router`
 included: the ports the hub serves, which the exposure opens, and the ports
 the hub opens itself with no switch, the overlay engines' peer ports and
 DHCP. No other service's port is touched: SSH, a file share and every other
-service the hub does not run are the system firewall's matter. The exposure
-renders the input rules alone; the forward chain and the masquerade follow
-the roles, as below.
+service the hub does not run are the system firewall's matter. The one
+exception is an uplink in `router`, which answers the hub's ports and
+nothing else ("An uplink in router" below). The exposure renders the input
+rules alone; the forward chain and the masquerade follow the roles, as
+below.
 
 | The hub's port | Present |
 | --- | --- |
 | the panel's HTTP port, `listen_port` | always |
 | the panel's HTTPS port, `https_listen_port` | always |
 | the agent port, `agent_listen_port`, 8443 by default | always |
-| the app forwards, 19000 to 19099 over TCP ([../protocol.md](../protocol.md), "The app forwards") | always |
 | DNS, 53 over UDP and TCP | in `router` and `side_gateway` |
 
 The AI gateway's port is not among them: the gateway listens on the hub's
-loopback alone ([ai.md](ai.md), "What serves"). Neither are the ports the
+loopback alone ([ai.md](ai.md), "What serves"). Nor are the app forwards,
+which listen on the loopback alone as well ([../protocol.md](../protocol.md),
+"The app forwards"). Neither are the ports the
 hub's own agent relays on the Podman bridges, the gateway's among them, so
 the chain's accept policy admits a container's connection to them
 ([../agent.md](../agent.md), "The listeners a container reaches").
@@ -202,8 +205,8 @@ role and no exposure. The chains know a bridge by its name:
 
 | Rule | Reason |
 | --- | --- |
-| The forward chain accepts every packet that arrives on or leaves by a Podman bridge, `podman*` and `cni-podman*` (`modules/router/nft_renderer.py:221-228`). | Each Podman network is a bridge of its own: netavark names them `podman0`, `podman1` and on, and CNI `cni-podman0` and on. Where the chain's policy is drop, a container on a module's network otherwise reaches nothing beyond the box. |
-| The input chain accepts a packet that arrives on a Podman bridge for port 53, over UDP and TCP, ahead of its drops (`modules/router/nft_renderer.py:263-322`). | A container's resolver is its own network's, aardvark-dns or CNI's dnsname on the bridge's gateway. Port 53 is a hub port in `router` and `side_gateway`, and its drop for a sender outside every exposed segment takes the container's queries. |
+| The forward chain accepts every packet that arrives on or leaves by a Podman bridge, `podman*` and `cni-podman*` (`ROUTER_PODMAN_BRIDGE_PATTERNS`, `modules/router/nft_renderer.py`). | Each Podman network is a bridge of its own: netavark names them `podman0`, `podman1` and on, and CNI `cni-podman0` and on. Where the chain's policy is drop, a container on a module's network otherwise reaches nothing beyond the box. |
+| The input chain accepts a packet that arrives on a Podman bridge for port 53, over UDP and TCP, ahead of its drops (`modules/router/nft_renderer.py`). | A container's resolver is its own network's, aardvark-dns or CNI's dnsname on the bridge's gateway. Port 53 is a hub port in `router` and `side_gateway`, and its drop for a sender outside every exposed segment takes the container's queries. |
 
 An overlay's chip starts exposed: joining one is joining your own network,
 which is the whole reason somebody set it up. It answers the same single
@@ -247,6 +250,22 @@ ruleset names; every half minute the panel compares the devices found with
 that record and runs the pass again when they differ. With no network from
 the console yet, the rules name no device for it. The found name is run-time
 state and never reaches `config/`.
+
+### An uplink in router
+
+In `router` the input chain sends every packet that arrives on an uplink
+through a regular chain, `input_uplinks`, before any accept of a sender. It
+returns a new connection to one of the hub's ports, to each running
+engine's peer port, and to the uplink's own DHCP client, 68 and 546 over
+UDP, and drops every other new connection. A returned packet then meets the
+exposure, so a closed uplink segment still keeps the hub's ports from its
+senders.
+
+| Rule | Reason |
+| --- | --- |
+| SSH, RustDesk's port, a container's published port and every other service on the box answer no sender on an uplink in `router`. | A router's uplink faces a network the person does not control, often the internet, and a service someone started on the box for the served networks would answer it too. |
+| A packet of a connection already open passes, and so does an ICMPv6 neighbor or router message. | The chain is on the nat hook, which sees the first packet of each connection; a neighbor or router message opens no connection, so the uplink's IPv6 keeps working. |
+| `side_gateway` and `server` render no such chain. | Neither has an uplink of the hub's: the box sits on a network someone else routes, and its other services stay the system firewall's matter. |
 
 ### An interface the configuration does not name
 
@@ -349,7 +368,7 @@ routing pass renders the answer into the system's own firewall:
 
 | System | How | What |
 | --- | --- | --- |
-| Windows | `New-NetFirewallRule`, one allow rule per purpose named `neutrino_hub_<purpose>`. A hub port's rule names the exposed segments as its remote addresses, `-RemoteAddress`; a peer port's rule takes any remote address. Beside each hub port's rule, `neutrino_hub_<purpose>_link` allows `fe80::/64` on the interfaces whose IPv6 segment is exposed, `-InterfaceAlias`. Direct's rule is `neutrino_hub_agent_direct`. A port change rewrites the rule and an uninstall removes it. The profile's default inbound block is what closes a hub port to every other sender. The rules are written again whenever an exposed segment's networks change, from the pass that follows the overlay devices and the addresses | the panel's HTTP and HTTPS ports, the agent port, the app forwards' range as one rule, NetBird's UDP port, EasyTier's 11010 over TCP and UDP, Tailscale's 41641 over UDP |
+| Windows | `New-NetFirewallRule`, one allow rule per purpose named `neutrino_hub_<purpose>`. A hub port's rule names the exposed segments as its remote addresses, `-RemoteAddress`; a peer port's rule takes any remote address. Beside each hub port's rule, `neutrino_hub_<purpose>_link` allows `fe80::/64` on the interfaces whose IPv6 segment is exposed, `-InterfaceAlias`. Direct's rule is `neutrino_hub_agent_direct`. A port change rewrites the rule and an uninstall removes it. The profile's default inbound block is what closes a hub port to every other sender. The rules are written again whenever an exposed segment's networks change, from the pass that follows the overlay devices and the addresses | the panel's HTTP and HTTPS ports, the agent port, NetBird's UDP port, EasyTier's 11010 over TCP and UDP, Tailscale's 41641 over UDP |
 | macOS | `/usr/libexec/ApplicationFirewall/socketfilterfw --add <program>` and `--unblockapp <program>`, since that firewall allows programs rather than ports, and the pf sub-anchor `com.apple/neutrino_hub`, loaded from a file under the state root at each routing pass and when the service starts. The anchor holds the exposed segments in address tables, passes a hub port's packet from an address in them and from loopback, and blocks it from every other address, the way the agent's `com.apple/neutrino_smb` fences the file share | the programs `nhub`, `netbird`, `easytier-core`, `tailscaled`, and the same port list as Windows in the anchor |
 
 Before setup the Windows firewall holds one rule of the hub's,
@@ -359,6 +378,13 @@ firewall step removes it with every other rule of the hub's it does not
 render. An uninstall removes it with the rest. macOS opens nothing before
 setup: the pf anchor exists from setup's firewall step on, and the
 application firewall is off on a fresh macOS.
+
+`nhub reset network` takes the hub's programs back out of macOS's
+application firewall with `socketfilterfw --remove`: each program the hub
+allows, and every program the list names inside the hub's program directory,
+`/Library/Application Support/Neutrino/hub/app`, however it came to be
+listed. A program outside that directory stays listed. The anchor is emptied
+as well.
 
 An uninstall on Windows, and every `nhub reset` there, also removes every
 rule whose program is under the hub's install folder,
@@ -372,8 +398,8 @@ state writes every rule at its first check.
 An overlay's peer port is open there while its engine runs, whatever its
 chip, as on Linux. A routing pass there looks up no `xray` account, sets no sysctl, adds no
 `ip rule` and loads no nftables table. It still writes
-`generated/router_overlay_devices.json`, and `OverlayRouteGuard` reports no
-conflict.
+`generated/router_overlay_devices.json`, and `OverlayRoutesKeeper` looks for
+no default route.
 
 The network facts come from psutil: `device_addresses()` from
 `net_if_addrs()` and `net_if_stats()`, traffic counters from
@@ -402,7 +428,7 @@ image runs it already. The hub's `fail2ban` dependency stays as it is.
 
 | Rule | Reason |
 | --- | --- |
-| Each hub port, and the app forwards' range, is one rich rule per network of each exposed segment, in the zone of the segment's interface, its source address the network. The peer ports and Direct's agent-port rule are rich rules with no source address, in the zone of each enabled interface. DHCP is one in the zone of each network whose DHCP the hub serves. An interface in no zone is in the default zone. | firewalld decides by zone, and a zone holds the interfaces the person put in it. |
+| Each hub port is one rich rule per network of each exposed segment, in the zone of the segment's interface, its source address the network. The peer ports and Direct's agent-port rule are rich rules with no source address, in the zone of each enabled interface. DHCP is one in the zone of each network whose DHCP the hub serves. An interface in no zone is in the default zone. | firewalld decides by zone, and a zone holds the interfaces the person put in it. |
 | Each rule is written to the runtime and to the permanent configuration, and holds a marker the hub finds its own rules by. | A rule in one alone is lost at firewalld's next reload or at the next boot, and the marker keeps the person's own rules out of every change. |
 | The marker is the rich rule's priority, 32123. | A rich rule has no comment field. A positive priority places the rule after the zone's own rules and before its target. |
 | The router unit starts after firewalld (`After=firewalld.service`). | The first pass of a boot finds firewalld running and writes into it. |
@@ -442,7 +468,7 @@ agent port. The hub offers NetBird, EasyTier, Tailscale, the SSH relay,
 Direct, DDNS, the own frp server, SakuraFrp, OpenFrp, ChmlFrp and Cloudflare Tunnel, the
 keys of `OVERLAY_ACCESS_KINDS`. The panel draws
 the ones the person added on one page, **Access** (外部访问 in Chinese), as
-one card each in the order added ([../ui_behavior.md](../ui/ui_behavior.md),
+one card each in the order added ([../ui/ui_behavior.md](../ui/ui_behavior.md),
 "The cards on the Access page"); the configuration, the routes and the
 protocol keep the word `overlay` ([ui_text.md](../ui/ui_text.md), "Names that
 are fixed"). Where each way reaches the port is
@@ -493,8 +519,8 @@ owner, and its key does not expire.
 
 | Rule | Reason |
 | --- | --- |
-| The package carries `tailscaled` and `tailscale` 1.104.5, built from the pinned source for every system the hub runs on (`packaging/build/build_tailscale.py`); a checkout on Linux takes the vendor's static build of the same release, its hash pinned in `modules/tailscale/constants.py`. | 1.104.5 is the newest release whose `go.mod` the pinned Go 1.27.3 builds; tailscaled is BSD-3-Clause. |
-| On Linux the daemon runs under `neutrino_hub_tailscale.service`, with its state in `/var/lib/neutrino/hub/tailscale`, its socket at `/run/neutrino/hub/tailscaled.sock`, the device `tailscale0` and the UDP port 41641. On macOS and Windows it is the child `tailscale` of the hub's one service, its state under the state root, its socket under the runtime root on macOS and the named pipe `\\.\pipe\ProtectedPrefix\Administrators\Neutrino\tailscaled_hub` on Windows; macOS takes the next free `utunN`. Every `tailscale` command names the hub's socket. | A person's own tailscaled keeps its default state and socket, and the hub never reads or writes them. |
+| The package carries `tailscaled` and `tailscale` 1.104.5, built from the pinned source for every system the hub runs on (`packaging/build/build_tailscale.py`); a checkout on Linux takes the vendor's static build of the same release, its hash pinned in `modules/tailscale/constants.py`. | 1.104.5 was the newest release whose `go.mod` Go 1.27.3 built when it was pinned; tailscaled is BSD-3-Clause. |
+| On Linux the daemon runs under `neutrino_hub_tailscale.service`, with its state in `/var/lib/neutrino/hub/tailscale`, its socket at `/run/neutrino/hub/tailscaled.sock`, the device `tailscale0` and the UDP port 41641. On macOS and Windows it is the child `tailscale` of the hub's one service, its state under the state root, its socket under the runtime root on macOS and the named pipe `\\.\pipe\ProtectedPrefix\Administrators\Neutrino\tailscaled_hub` on Windows; macOS takes the next free `utunN`. Every `tailscale` command names the hub's socket. On every system the daemon runs with `--no-logs-no-support`. | A person's own tailscaled keeps its default state and socket, and the hub never reads or writes them. Without the flag tailscaled uploads its logs to Tailscale. |
 | On Windows tailscaled is never a service of the service control manager: the hub's one service starts it as a plain child with `--windows-mode=dev`, and its pipe sits under `\\.\pipe\ProtectedPrefix\Administrators\`. The client's tailscaled runs the same way, as the client daemon's child ([client.md](../client.md), "The client's tailscaled"). Each requests the Wintun adapter GUID of its own `--tun` name ([third_party/tailscale.md](../third_party/tailscale.md), "tailscaled on Windows"). | tailscaled 1.104.5 exits at once on a pipe outside that prefix unless `--windows-mode=dev`. Started by the service control manager, it serves from a child it starts as `tailscaled.exe /subproc <log id>`, so `--statedir`, `--tun`, `--port` and `--socket` never reach the daemon that serves; a child of any other process reads itself as no service and serves with its own flags. Without dev mode the pipe is open to every user, and a CLI of another account switches the daemon to that account's empty profile: the hub dropped off its tailnet and joined again as a new device. Dev mode changes two things only, the socket check and a pipe owned by and open to the daemon's own account, SYSTEM. The prefix keeps another account from taking the pipe's name first. |
 | Turning Tailscale on stops and disables the vendor's `tailscaled.service` where it runs or is enabled; its unit file and state stay. | Both daemons take `tailscale0` and port 41641, and the vendor's default firewall rules drop the hub's NetBird peers. |
 | Every join uses a new key the OAuth client makes at that moment: used once, approved in advance, carrying the tag, not ephemeral, working 24 hours. `tailscale up` reads it from a file only root reads, deleted after the command, never from the command line. | A key that admitted the hub admits nothing else, and a key in a command line is in every process listing and in every failure's words. |
@@ -754,7 +780,7 @@ from the askpass program, which prints the password file, and never from a
 terminal: the password is on no command line and in no environment.
 `SSH_ASKPASS_REQUIRE` is OpenSSH 8.4's; an older client takes `SSH_ASKPASS`
 when it has no terminal and `DISPLAY` is set, which is why the line sets
-`DISPLAY` ([../min_support.md](../general/min_support.md)). The program is the system's OpenSSH client: `ssh` on
+`DISPLAY` ([../general/min_support.md](../general/min_support.md)). The program is the system's OpenSSH client: `ssh` on
 Linux and macOS, `%SystemRoot%\System32\OpenSSH\ssh.exe` on Windows. A process
 that exits is started again: by the unit's `RestartSec=10` on Linux, and on
 macOS and Windows by the supervisor's backoff, `SYSTEM_CHILD_RESTART_MIN_S` 1
@@ -857,7 +883,7 @@ in, with no vendor ("The own frp server" below).
 Every frp way in runs upstream frpc (fatedier/frp, Apache-2.0) at one pinned
 version, `FRP_VERSION` in `modules/frp/constants.py`, with its sha256 for
 each system and architecture. Every hub package of both editions holds it
-([../files.md](../general/files.md), "/opt/neutrino: what the packages put here"),
+([../general/files.md](../general/files.md), "/opt/neutrino: what the packages put here"),
 and the hub fetches no program later. Neither OpenFrp's own client nor
 ChmlFrp's is used. ChmlFrp's nodes run ChmlFrp's own build of frps 0.51.2;
 upstream frpc 0.71.1 logs in to upstream frps 0.51.2 with `user` and
@@ -1385,9 +1411,9 @@ another:
 
 | Traffic | server | side_gateway | router | Diverted by |
 | --- | --- | --- | --- | --- |
-| Machines on a served network | — | yes | yes | the prerouting chain, into the TPROXY inbound |
+| Machines on a served network | no | yes | yes | the prerouting chain, into the TPROXY inbound |
 | This box's own traffic | yes | yes | yes | the output chain on Linux, behind `is_local_proxy_enabled`, which returns xray's own packets, the hub's NetBird and EasyTier units' packets (matched by their cgroup), every packet another subsystem already marked and the UDP NetBird's WireGuard port sends, before anything is marked; the TUN on macOS and Windows, with the engines' endpoints routed past it ([proxy.md](proxy.md)) |
-| The served networks' DNS | — | yes | yes | dnsmasq's only upstream, the xray DNS inbound |
+| The served networks' DNS | no | yes | yes | dnsmasq's only upstream, the xray DNS inbound |
 
 `server` has no row for a served network because it serves none: no
 interface holds a role, so there is no network to divert, and the panel does
@@ -1401,7 +1427,7 @@ and an agent runs no TUN ([proxy.md](proxy.md), "How a client uses a
 hub").
 
 There is no master switch above these: each scope is its own switch, and
-off is all of them off — the honest state for finding out whether the proxy
+off is all of them off, the honest state for finding out whether the proxy
 is what is broken. What every scope shares is the need for an exit: switched
 on with no enabled node it renders as off, and the panel writes the switch
 back rather than showing a proxy that is not there. The forwarded machines'
@@ -1437,7 +1463,7 @@ would send replies the uplink's NAT drops.
 
 A dead exit is a dead resolver: names resolve at the exit by design, so with
 every enabled node unreachable the traffic sent to the proxy fails *and* so
-does every name the forwarded machines ask for — including the ones the
+does every name the forwarded machines ask for, including the ones the
 direct list would have answered locally. Measured on Debian 12 with one
 unreachable node, proxy on: `dig @<lan address> example.com` returns nothing
 at all.
@@ -1448,7 +1474,7 @@ Failing costs connectivity. Falling back costs the thing the proxy was for:
 traffic nobody meant to send in the clear leaves under this machine's own
 address. A personal appliance whose main use is reaching past a censor must
 not do the second quietly, so it is **off** unless somebody turns it on, and
-the panel names the state either way — the strip reads `lan → no exit` when
+the panel names the state either way: the strip reads `lan → no exit` when
 there is nothing to go out through.
 
 Turned on, two things change together:
@@ -1456,7 +1482,7 @@ Turned on, two things change together:
 | Half | Mechanism | Why not the obvious one |
 | --- | --- | --- |
 | Traffic | `fallbackTag: direct` on the balancer | xray's own; nothing to build |
-| Names | dnsmasq gets `strict-order` and the direct resolvers as the upstreams behind xray | letting DNS fall back through the balancer would query the *remote* resolver in plaintext — which, in the network this exists for, is answered wrongly rather than not at all |
+| Names | dnsmasq gets `strict-order` and the direct resolvers as the upstreams behind xray | letting DNS fall back through the balancer would query the *remote* resolver in plaintext, which in the network this exists for is answered wrongly rather than not at all |
 
 `strict-order` is what makes the second upstream a fallback rather than a
 race: without it dnsmasq asks both and every query leaks to the direct
@@ -1495,7 +1521,7 @@ second for the live chart, and adds each reading's difference to totals it
 keeps in memory for every interface but loopback, by hour, by day and by
 month. Every 5 minutes it writes the totals, the last counters it read and
 the machine's boot time to `traffic_history.json` under the state root
-([../files.md](../general/files.md)). `GET /api/hub/dashboard/history` serves the
+([../general/files.md](../general/files.md)). `GET /api/hub/dashboard/history` serves the
 totals of the interface the history card draws.
 
 | Rule | Reason |
@@ -1526,7 +1552,7 @@ a metered link kept dark until the wire fails is what `intent: backup_only`
 already exists for. In MBIM or ECM mode it presents an ethernet interface and
 takes a DHCP lease exactly like a wire, so `dhcpcd` drives it with no machinery
 of its own. It is uplink-only because a carrier hands up one address with no
-network behind it. **The hub does not bring the bearer up** — no APN, no PIN,
+network behind it. **The hub does not bring the bearer up**: no APN, no PIN,
 no AT commands. Something else establishes the connection, and the hub uses the
 interface once it carries one.
 
@@ -1582,7 +1608,7 @@ sits in `activating (auto-restart)` and restarts forever.
 **A reset takes no address off anything.** Nothing the hub configured is
 un-configured: every interface keeps the address it has, and only the things
 the hub *started* are stopped. An interface losing its address during a reset
-is how the box drops the session that asked for the reset — and on a machine
+is how the box drops the session that asked for the reset, and on a machine
 somebody is holding in another room, that is the whole box gone.
 
 Nothing has to be restored, because nothing was taken away: the managers that
@@ -1608,7 +1634,7 @@ An uplink's address does change once that manager is running again, and it is
 the manager that changes it: it asks for a lease under its own client identity
 and is given back the one it had, which is the address the machine held before
 the hub ever ran. Measured on Debian 12: the box arrives on `.60`, the hub's
-own client takes `.61` — a different client identity is a different lease —
+own client takes `.61` (a different client identity is a different lease),
 and `systemd-networkd` is on `.60` again a second after the reset. The rule is
 about what the hub removes, and the hub removes nothing.
 
@@ -1617,7 +1643,7 @@ about what the hub removes, and the hub removes nothing.
 | Layer | Engine | Why it, and not a manager |
 | --- | --- | --- |
 | Address, route, VLAN | `ip` | the same command on every distribution |
-| Joining a wireless network | `wpa_supplicant` | `ip` cannot do a WPA handshake — association is L2 — and this is what NetworkManager drives anyway |
+| Joining a wireless network | `wpa_supplicant` | `ip` cannot do a WPA handshake (association is L2), and this is what NetworkManager drives anyway |
 | A lease on an uplink | `dhcpcd` | ~22 kB, and Raspberry Pi OS ran it as the *only* manager for years, so standalone is its designed use |
 | Serving a network | our dnsmasq and hostapd units | already ours, already driven this way |
 | NAT, forwarding, policy routing | our nftables ruleset and `ip rule` | already ours |
@@ -1632,13 +1658,13 @@ lease through `dhcp_client.py` with `dhcpcd`, and what the panel's Network
 page reads through `link_status.py` with `ip`. No part of the layer calls
 `nmcli`.
 
-Each engine is driven the way dnsmasq already is — our configuration, our
-state, nothing of theirs:
+Each engine is driven the way dnsmasq already is: our configuration, our
+state, nothing of theirs.
 
 - `wpa_supplicant`: rendered config under `/var/lib/neutrino/hub/generated/`, one
   unit per radio, on the pattern `neutrino_hub_hostapd@.service` already sets.
-- `dhcpcd`: `-f` our own config so `/etc/dhcpcd.conf` is never read — on a
-  Raspberry Pi that file may hold somebody's static address — and its hooks
+- `dhcpcd`: `-f` our own config so `/etc/dhcpcd.conf` is never read (on a
+  Raspberry Pi that file may hold somebody's static address), and its hooks
   turned off. Measured on Debian 12, it ships `20-resolv.conf`, `30-hostname`
   and four time-sync hooks; left on, it is not an engine that fetches a lease,
   it is a second manager with opinions. Its lease database stays where dhcpcd
@@ -1660,14 +1686,14 @@ enables one unit, `wpa_supplicant.service`, which runs
 /sbin/wpa_supplicant -u -s -O "DIR=/run/wpa_supplicant GROUP=netdev"
 ```
 
-— no `-i` and no `-c`, so it holds no interface and no configuration and waits
+It takes no `-i` and no `-c`, so it holds no interface and no configuration and waits
 on D-Bus for a manager to name one. There is no manager to: NetworkManager is
 not a dependency. Its control sockets are in `/run/wpa_supplicant` and the
 hub's are in `/run/neutrino/hub/wpa_supplicant`, so the two never meet.
 
 What does hold a radio is `wpa_supplicant@<interface>.service`, the templated
 unit systemd-networkd and ifupdown start per interface, and that is what
-router mode stands down — one per radio it takes, rather than the machine-wide
+router mode stands down, one per radio it takes, rather than the machine-wide
 one that owns nothing.
 
 One thing NetworkManager gives away that this has to earn: **an address
@@ -1731,7 +1757,7 @@ why. Do not add a validation step built on `--test`.
 
 Writing `.nmconnection`, `netplan` YAML and `.network` files is the more
 conventional answer, and it has real advantages: the machine's own tooling
-keeps working, the engines' behaviour — carrier, renewal, roaming, WPA3 — is
+keeps working, the engines' behaviour (carrier, renewal, roaming, WPA3) is
 inherited free, persistence across reboot is free, and it is one more renderer
 in a codebase built out of renderers. It is also incremental, where this design
 is a single larger step.
@@ -1742,20 +1768,20 @@ distribution to manager: Ubuntu went ifupdown → netplan, Fedora ifcfg →
 keyfile, Raspberry Pi OS dhcpcd → NetworkManager between two releases, Arch is
 drifting to iwd. Building there is not one implementation per distribution; it
 is one per manager, times a mapping that changes under us, and each change
-fails silently — a netplan key that is no longer read is accepted and ignored.
+fails silently: a netplan key that is no longer read is accepted and ignored.
 `ip`, `wpa_supplicant` and DHCP on the wire have not moved in fifteen years.
 
 Two further costs decided it. **Only NetworkManager can reapply without
 dropping the link**, so the panel's Save would cut the operator off on three
 backends out of four. And writing into directories another program owns is
-where every bug in this area came from — the loops below are permanent for
+where every bug in this area came from. The loops below are permanent for
 anything living inside them, rather than something met once.
 
 The same reasoning is why no serious Linux router builds on NetworkManager:
 OpenWrt's netifd drives `ip`, `wpa_supplicant` and a DHCP client directly, and
 VyOS renders its own configuration to `ip` and frr.
 
-The amount of logic we write is the same either way — deciding what the
+The amount of logic we write is the same either way: deciding what the
 address, the route and the association should be. The difference is only
 whether the floor under it is stable.
 
@@ -1763,18 +1789,18 @@ whether the floor under it is stable.
 
 **Their configuration is read, never written.** The hub does not edit, move or
 delete a NetworkManager profile, a netplan file or a `.network`. In router
-mode the manager is stopped, and a stopped manager's files are inert
-— so nothing has to be backed up, emptied or put back, and `nhub reset all` is
+mode the manager is stopped, and a stopped manager's files are inert,
+so nothing has to be backed up, emptied or put back, and `nhub reset all` is
 stopping ours and starting theirs. The whole class of failure that comes from
-restoring somebody's configuration tree — merge or replace, a directory copied
-into itself, a mirror file regenerating what was removed — does not arise.
+restoring somebody's configuration tree (merge or replace, a directory copied
+into itself, a mirror file regenerating what was removed) does not arise.
 
 ### Where a machine already keeps its Wi-Fi keys
 
 | Store | Read from | What it holds |
 | --- | --- | --- |
 | NetworkManager | `/etc/`, `/run/` and `/usr/lib/NetworkManager/system-connections/*` | INI keyfiles; `psk-flags` says whether the passphrase is in the file or in the desktop's keyring |
-| netplan | `/run/netplan/wpa-<interface>.conf` | what it renders from the passphrase in its own YAML, in supplicant format — so reading it needs no YAML parser |
+| netplan | `/run/netplan/wpa-<interface>.conf` | what it renders from the passphrase in its own YAML, in supplicant format, so reading it needs no YAML parser |
 | iwd | `/var/lib/iwd/<ssid>.psk` and `.open` | the network's name is the filename; the key is `PreSharedKey` or `Passphrase` |
 | wpa_supplicant | `/etc/wpa_supplicant/*.conf` | already the format the hub renders; what Raspberry Pi OS wrote for years |
 
@@ -1798,23 +1824,21 @@ is agent-owned and lives in the desktop's keyring, and the file has none. The
 hub reads the first kind to render its own supplicant config, and asks once for
 the second. `wpa_supplicant.conf` is already the format we want, and iwd keeps
 its own under `/var/lib/iwd/`. A read that fails costs one prompt, and
-association either succeeds or reports why — there is no silent half-import,
+association either succeeds or reports why. There is no silent half-import,
 which is the only reason inheriting is safe here.
 
 ## What was measured
 
-On pristine cloud images, 2026-09-01. The lab's `nm_takeover.sh` converted VMs
-to NetworkManager before the hub ran, which is why none of this was visible
-until a package was installed onto an untouched image.
+On pristine cloud images, 2026-09-01.
 
 | Image | Configures interfaces | Resolves | Writes config |
 | --- | --- | --- | --- |
 | Ubuntu Server 24.04 | systemd-networkd | systemd-resolved | cloud-init → netplan |
 | Debian 12 cloud | NetworkManager | systemd-resolved | cloud-init |
 | Fedora 44 | NetworkManager | systemd-resolved | cloud-init → NM keyfiles |
-| AlmaLinux 9 | NetworkManager | — | cloud-init |
+| AlmaLinux 9 | NetworkManager | nothing | cloud-init |
 | Arch | NetworkManager **and** systemd-networkd, both live on one link | systemd-resolved | cloud-init |
-| Raspberry Pi OS ≤ Bullseye | dhcpcd | — | `/etc/dhcpcd.conf` |
+| Raspberry Pi OS ≤ Bullseye | dhcpcd | nothing | `/etc/dhcpcd.conf` |
 
 Three traps, each found by a machine and not by reading:
 
@@ -1831,7 +1855,7 @@ before enabling, since a masked unit can be neither enabled nor started.
 
 **Ubuntu mirrors NetworkManager edits back into netplan.** `nmcli connection
 modify` on a netplan-managed connection writes `/etc/netplan/90-NM-<uuid>.yaml`,
-which regenerates that configuration into `/run` on every boot — including long
+which regenerates that configuration into `/run` on every boot, including long
 after whatever wrote it is gone.
 
 **A dependency is a change to the machine.** Declaring `network-manager` was
@@ -1839,7 +1863,7 @@ enough to break the promise `server` and `side_gateway` make, with no line of th
 code running: on a pristine Debian 12 managed by systemd-networkd, dpkg
 configured it at 02:29:52 and four seconds later it had claimed the interface,
 taken a second DHCP lease, installed a second default route and made itself
-default for DNS — before the wizard asked its first question. Ubuntu passed the
+default for DNS, before the wizard asked its first question. Ubuntu passed the
 same test only because it ships
 `10-globally-managed-devices.conf`, which is luck rather than design. Nothing
 in `SYSTEM_RUNTIME_PACKAGES` may manage a network, and on Debian even dnsmasq
@@ -1848,20 +1872,21 @@ is taken as `dnsmasq-base`, the same binary with no unit to start.
 ## The probe table
 
 What the machine is running now, so router mode knows what to stop and the
-other modes know to leave it alone. Probed one fact at a time and never keyed
-off the distribution: a Raspberry Pi trips `dhcpcd` on one release and nothing
-on the next, and that is the same code path.
+other modes know to leave it alone. Each manager is probed by its units,
+`systemctl is-active` on each, and never keyed off the distribution: a
+Raspberry Pi trips `dhcpcd` on one release and nothing on the next, and that
+is the same code path. The table is `STACK_MANAGERS` in
+`modules/router/stack.py`.
 
-| Code | Probed by |
+| Manager | Probed by, any one active |
 | --- | --- |
-| `networkd` | active, and `networkctl` reports a link `configured` |
-| `ifupdown` | `networking` active, or a stanza other than `lo` in `/etc/network/interfaces` |
-| `dhcpcd` | active |
-| `connman`, `netctl` | active |
-| `nm_restricted` | a device reports `unmanaged`, or a `*globally-managed-devices*` file exists |
-| `cloud_init_network` | cloud-init installed and its network config not already off |
-| `iwd` | active, since it and `wpa_supplicant` cannot share a radio |
-| `desktop_session` | a graphical session is logged in |
+| `NetworkManager` | `NetworkManager.service` |
+| `systemd-networkd` | `systemd-networkd.service` or `systemd-networkd.socket`, which starts the service again |
+| `ifupdown` | `networking.service` |
+| `dhcpcd` | `dhcpcd.service` |
+| `connman`, `netctl` | `connman.service`, `netctl.service` |
+| `iwd` | `iwd.service`, since it and `wpa_supplicant` cannot share a radio |
+| `systemd-resolved` | `systemd-resolved.service`, which holds port 53, the one port the hub's dnsmasq has to have |
 
 Adding a distribution means adding the rows it trips, if any. A release that
 moves its default manager shows up as a row being wrong, not as a branch to
@@ -1871,7 +1896,7 @@ write.
 
 All three modes drive the three engines above; `nmcli` is gone from the layer
 and NetworkManager is not a dependency. `server` and `side_gateway` are
-verified byte for byte on Ubuntu 24.04 and Debian 12 — four configuration
-trees compared before and after an install — and the router round trip is
+verified byte for byte on Ubuntu 24.04 and Debian 12 (four configuration
+trees compared before and after an install), and the router round trip is
 exercised end to end on Debian 12: take the machine over, drive it, hand it
 back.

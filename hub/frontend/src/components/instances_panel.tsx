@@ -293,7 +293,7 @@ function AccountRow({
       {descriptor.name === SSH_SERVER_MODULE &&
         row.is_enabled &&
         (row.host_key_fingerprint ?? "") !== "" && (
-          <span className="field_hint mono">
+          <span className="field_hint mono instances_row_host_key">
             {t("ui.ssh_server.host_key", {
               fingerprint: row.host_key_fingerprint ?? "",
             })}

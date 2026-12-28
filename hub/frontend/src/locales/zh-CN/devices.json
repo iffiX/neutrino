@@ -471,6 +471,7 @@
   "ui.web_shares.title": "应用分享",
   "ui.web_shares.until_revoked": "直到撤销",
   "ui.services.open": "打开",
+  "ui.services.open_on_client": "请用客户端打开",
   "ui.services.group_terminal": "终端",
   "ui.services.terminals_empty": "还没有终端会话",
   "ui.services.terminal_where": "{machine} 上的 {account}",

@@ -30,6 +30,11 @@ import zlib
 
 import pytest
 
+try:
+    from hypothesis.configuration import set_hypothesis_home_dir
+except ImportError:  # a run with pytest alone, the agent's 3.9 job among them
+    set_hypothesis_home_dir = None
+
 import neutrino_agent.core.engine as engine_module
 import neutrino_agent.core.enrollment as enrollment
 import neutrino_agent.core.loop as loop_module
@@ -334,6 +339,13 @@ def _guard_files(event: str, arguments: tuple) -> None:
 
 
 sys.addaudithook(_guard_files)
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _hypothesis_home_in_the_test_folder(tmp_path_factory):
+    """Keep Hypothesis's caches in the session's temporary folder."""
+    if set_hypothesis_home_dir is not None:
+        set_hypothesis_home_dir(tmp_path_factory.getbasetemp() / "hypothesis")
 
 
 @pytest.fixture(autouse=True)

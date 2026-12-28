@@ -8,6 +8,10 @@ ACCOUNT_SERVICE_UNIT_PREFIX = "neutrino_"
 ACCOUNT_SERVICE_UNIT_SUFFIX = ".service"
 ACCOUNT_SERVICE_TEMPLATE_ACCOUNT = "%i"
 ACCOUNT_SERVICE_ENVIRONMENT_SUFFIX = ".env"
+# The program that deletes a service's stale files before each start, on
+# Linux and macOS, and the shell that runs it before the program on macOS.
+ACCOUNT_SERVICE_REMOVE_PROGRAM = "/bin/rm"
+ACCOUNT_SERVICE_DARWIN_SHELL = "/bin/sh"
 # What a build that ran a module's instances in their accounts' desktop
 # sessions on Linux and macOS left, which the system service takes away: the
 # user manager's template, the units graphical-session.target wants, the

@@ -1,5 +1,5 @@
 {
-  "_comment": "The Grok Build desktop app, formerly Cursor, installed for the whole machine as a desktop program. Its publisher names no digest of any file: each artifact's digest is none: and the SHA-256 of the build's address, which checks no byte. The versions are the newest build of each line the app's download links lead to, read by the cursor_download feed. Linux keeps the AppImage, macOS copies the app bundle out of the disk image from 3.32 on, when the bundle became Grok Build.app, and Windows runs the Inno Setup installer for the whole machine, which makes its own Start menu entry.",
+  "_comment": "The Grok Build desktop app, formerly Cursor, installed for the whole machine as a desktop program. Its publisher names no digest of any file: each artifact's digest is none: and the SHA-256 of the build's address, which checks no byte. The versions are the newest build of each line the app's download links lead to, read by the cursor_download feed. Linux keeps the AppImage, macOS copies the app bundle out of the disk image from 3.32 on, when the bundle became Grok Build.app, and Windows runs the Inno Setup installer for the whole machine, which makes its own Start menu entry. Each Linux entry installs zstd, through which the agent reads the shortcut's icon out of the AppImage's zstd image.",
   "name": "grok_build_desktop",
   "title": "Grok Build Desktop",
   "description": "The Grok Build desktop app, formerly Cursor, for every account",
@@ -49,6 +49,7 @@
         "method": "hub",
         "params": {
           "version": "3.36.4",
+          "packages": ["zstd"],
           "releases": [
             {
               "kind": "cursor_download",
@@ -70,8 +71,7 @@
             "desktop": "test -x /var/lib/neutrino/agent/grok_build_desktop/GrokBuild.AppImage"
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -82,6 +82,7 @@
         "method": "hub",
         "params": {
           "version": "3.36.4",
+          "packages": ["zstd"],
           "releases": [
             {
               "kind": "cursor_download",
@@ -103,8 +104,7 @@
             "desktop": "test -x /var/lib/neutrino/agent/grok_build_desktop/GrokBuild.AppImage"
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -140,8 +140,7 @@
             "desktop": "test -f \"/Library/Application Support/Neutrino/agent/state/grok_build_desktop/app/Grok Build.app/Contents/Info.plist\""
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -177,8 +176,7 @@
             "desktop": "test -f \"/Library/Application Support/Neutrino/agent/state/grok_build_desktop/app/Grok Build.app/Contents/Info.plist\""
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -211,8 +209,7 @@
             "desktop": "if exist \"%ProgramFiles%\\cursor\\Cursor.exe\" (exit 0) else (exit 1)"
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }
@@ -245,8 +242,7 @@
             "desktop": "if exist \"%ProgramFiles%\\cursor\\Cursor.exe\" (exit 0) else (exit 1)"
           },
           "uninstall": {
-            "post_uninstall": [],
-            "is_data_kept": true
+            "post_uninstall": []
           }
         }
       }

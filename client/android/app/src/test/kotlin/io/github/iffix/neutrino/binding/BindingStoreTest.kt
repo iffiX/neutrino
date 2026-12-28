@@ -1,8 +1,8 @@
 package io.github.iffix.neutrino.binding
 
 import io.github.iffix.neutrino.channel.Samples
-import io.github.iffix.neutrino.pathtest.PathTest
-import io.github.iffix.neutrino.pathtest.PathTestPath
+import io.github.iffix.neutrino.path_test.PathTest
+import io.github.iffix.neutrino.path_test.PathTestPath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

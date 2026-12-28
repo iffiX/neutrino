@@ -563,7 +563,9 @@ def _probes(calls: list) -> list:
     return [call.split()[-1] for call in calls if call.startswith("curl ")]
 
 
-def _network_programs(tmp_path, *, running: dict, installed: dict) -> str:
+def _network_programs(
+    tmp_path, *, running: dict, installed: dict, start_lines: "dict | None" = None
+) -> str:
     """Lay out each unit's running program and the package's programs.
 
     Args:
@@ -571,21 +573,39 @@ def _network_programs(tmp_path, *, running: dict, installed: dict) -> str:
         running: The bytes each unit's main process runs, by unit; a unit
             left out has no main process.
         installed: The bytes of each program the package installed, by name.
+        start_lines: The command line each unit's main process runs and its
+            unit's start line, by unit; a unit left out shows neither.
 
     Returns:
-        The fake systemctl's body, which prints each unit's main process id.
+        The fake systemctl's body, which prints each unit's main process id,
+        or its start line as systemd shows it.
     """
     (tmp_path / "bin").mkdir()
     for name, data in installed.items():
         (tmp_path / "bin" / name).write_bytes(data)
     cases = []
+    start_cases = []
     for pid, (unit, data) in enumerate(running.items(), start=101):
         (tmp_path / "proc" / str(pid)).mkdir(parents=True)
         (tmp_path / "proc" / str(pid) / "exe").write_bytes(data)
         cases.append(f"        {unit}) echo {pid} ;;")
+        if unit in (start_lines or {}):
+            process, unit_line = start_lines[unit]
+            (tmp_path / "proc" / str(pid) / "cmdline").write_bytes(
+                process.replace(" ", "\0").encode() + b"\0"
+            )
+            start_cases.append(
+                f"        {unit}) echo '{{ path=x ; argv[]={unit_line} ; "
+                "ignore_errors=no ; pid=0 }' ;;"
+            )
     return "\n".join(
         [
-            'if [ "$1" = show ]; then',
+            'if [ "$1" = show ] && [ "$2" = --property=ExecStart ]; then',
+            "    for unit; do :; done",
+            '    case "$unit" in',
+            *start_cases,
+            "    esac",
+            'elif [ "$1" = show ]; then',
             "    for unit; do :; done",
             '    case "$unit" in',
             *cases,
@@ -636,7 +656,7 @@ def test_an_upgrade_restarts_each_network_unit_running_a_replaced_program_last(
         f"systemctl try-restart {NETBIRD_UNIT}",
         f"systemctl try-restart {FRP_UNITS[FRP_OPENFRP]}",
     ]
-    assert [call.split()[-1] for call in after if " show " in call] == [
+    assert [call.split()[-1] for call in after if "--property=MainPID" in call] == [
         NETBIRD_UNIT,
         EASYTIER_UNIT,
         *FRP_UNITS.values(),
@@ -802,3 +822,68 @@ def test_every_linux_package_opens_the_state_and_log_parents(tmp_path):
         assert text.index(line) < text.index(
             "install -d -m 755 /var/lib/neutrino/hub\n"
         )
+
+
+def test_every_linux_package_gives_the_log_root_to_root(tmp_path):
+    """An earlier hub gave ``/var/log/neutrino/hub`` to xray, and an upgrade
+    gives it back."""
+    build_deb._lay_out(tmp_path, "9.9.9", "amd64", "somebody")
+    postinst = (tmp_path / "DEBIAN/postinst").read_text()
+    spec = _spec()
+    post = spec[spec.index("%post\n") : spec.index("%preun")]
+    script = build_pkg.install_script()
+    install = script[script.index("post_install()") : script.index("post_upgrade()")]
+    upgrade = script[script.index("post_upgrade()") : script.index("pre_remove()")]
+
+    for text in (postinst, post, install, upgrade):
+        assert "install -d -m 755 -o root -g root /var/log/neutrino/hub\n" in text
+
+
+@pytest.mark.parametrize(
+    "package, command",
+    [
+        ("deb", ["sh", "configure", "0.5.2"]),
+        ("rpm", ["sh", "2"]),
+        ("arch", ["sh"]),
+    ],
+)
+def test_an_upgrade_restarts_each_network_unit_whose_start_line_changed(
+    tmp_path, package, command
+):
+    """A new flag in a unit reaches a daemon whose program the package kept."""
+    upgrade = {
+        "deb": lambda: _deb_upgrade(tmp_path),
+        "rpm": _rpm_upgrade,
+        "arch": _arch_upgrade,
+    }[package]()
+    systemctl = _network_programs(
+        tmp_path,
+        running={
+            NETBIRD_UNIT: b"netbird 0.78.1",
+            EASYTIER_UNIT: b"easytier-core 2.6.4",
+        },
+        installed={
+            NETBIRD_BINARY_NAME: b"netbird 0.78.1",
+            EASYTIER_CORE_NAME: b"easytier-core 2.6.4",
+        },
+        start_lines={
+            NETBIRD_UNIT: (
+                "/opt/neutrino/hub/bin/netbird service run --log-file console",
+                "/opt/neutrino/hub/bin/netbird service run --daemon-addr "
+                "unix:///run/neutrino/hub/netbird/netbird.sock --log-file console",
+            ),
+            EASYTIER_UNIT: (
+                "/opt/neutrino/hub/bin/easytier-core -c x.toml",
+                "/opt/neutrino/hub/bin/easytier-core -c x.toml",
+            ),
+        },
+    )
+
+    calls = _upgrade_calls(
+        tmp_path, upgrade, command, SET_UP_SETTINGS, bodies={"systemctl": systemctl}
+    )
+
+    after = calls[calls.index(f"systemctl try-restart {TRANSPORT_UNIT}") + 1 :]
+    assert [call for call in after if "try-restart" in call] == [
+        f"systemctl try-restart {NETBIRD_UNIT}",
+    ]

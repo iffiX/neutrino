@@ -18,9 +18,9 @@ raise Exception("no share named media")
 raise KeyError(f"no share named {name!r}")
 
 # GOOD: a kind from the package's one table, because the caller acts on it
-from neutrino_hub.exceptions import RefusalError
+from neutrino_hub.exceptions import VaultLockedError
 
-raise RefusalError("vault_locked", params={})
+raise VaultLockedError()
 ```
 
 ## Rules

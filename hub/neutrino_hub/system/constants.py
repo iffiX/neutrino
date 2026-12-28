@@ -158,7 +158,8 @@ SYSTEM_CONSENT_THIRD_PARTY_REPOSITORY = "third_party_repository"
 # NetworkManager pulled in this way took the interface on a pristine Debian 12,
 # fetched a second lease and installed a second default route, four seconds
 # after dpkg configured it and long before the wizard asked anything. What the
-# hub drives, it drives itself. See design/network.md.
+# hub drives, it drives itself. See
+# design/hub_components/network.md.
 SYSTEM_RUNTIME_PACKAGES = (
     "nftables",
     # The binary, not the distribution's service: the hub runs its own

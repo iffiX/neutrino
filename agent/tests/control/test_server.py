@@ -12,10 +12,19 @@ import stat
 
 import pytest
 
+try:
+    from hypothesis import given, settings, strategies
+except ImportError:  # a run with pytest alone, the agent's 3.9 job among them
+    given = None
+
 from neutrino_agent.control import client
 from neutrino_agent.control.server import ControlServer
 from neutrino_agent.exceptions import EnrollmentError
 from tests.conftest import FakeControlAgent, FakeControlPlatform, bind
+
+needs_hypothesis = pytest.mark.skipif(
+    given is None, reason="Hypothesis is not installed"
+)
 
 
 @pytest.fixture(scope="module")
@@ -287,3 +296,52 @@ def test_the_deleted_routes_are_gone(control):
             server, method, path, {} if method == "POST" else None
         )
         assert (status, reply["code"]) == (404, "unknown_request")
+
+
+# The routes that run something: a join, a leave and a sync.
+CONTROL_RUNNING_ROUTES = ("/api/join", "/api/leave", "/api/sync")
+# A JSON value of any shape, small enough for a test to send many of them.
+CONTROL_JSON_VALUES = (
+    strategies.recursive(
+        strategies.none()
+        | strategies.booleans()
+        | strategies.integers()
+        | strategies.text(max_size=12),
+        lambda inner: strategies.lists(inner, max_size=3)
+        | strategies.dictionaries(strategies.text(max_size=6), inner, max_size=3),
+        max_leaves=6,
+    )
+    if given is not None
+    else None
+)
+
+
+@needs_hypothesis
+def test_any_request_is_answered_and_runs_nothing_outside_its_route(control):
+    server, agent = control
+
+    @settings(database=None, deadline=None, max_examples=60)
+    @given(
+        method=strategies.sampled_from(("GET", "POST")),
+        path=strategies.sampled_from(CONTROL_RUNNING_ROUTES + ("/api/state", "/"))
+        | strategies.text(alphabet="abcz/?=&._-", max_size=16).map(
+            lambda text: "/" + text
+        ),
+        body=strategies.dictionaries(
+            strategies.sampled_from(("link", "token", "verb"))
+            | strategies.text(max_size=6),
+            CONTROL_JSON_VALUES,
+            max_size=4,
+        ),
+    )
+    def check(method, path, body):
+        FakeControlAgent.__init__(agent)
+        status, answer = over_socket(server, method, path, body)
+        assert isinstance(answer, dict)
+        route = path.split("?")[0]
+        if method != "POST" or route not in CONTROL_RUNNING_ROUTES:
+            assert agent.joined_links == [] and not agent.is_left and agent.syncs == 0
+        assert all(isinstance(link, str) for link in agent.joined_links)
+        assert status in (200, 400, 404)
+
+    check()

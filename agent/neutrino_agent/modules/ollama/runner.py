@@ -1,4 +1,4 @@
-"""Ollama as a module: the program, its service, a person's own copy, details.
+"""Ollama as a module: the program, its service, a person's conflicting copy, details.
 
 The program is the publisher's release archive, which comes down a package
 stream: on Linux a ``tar_zst`` unpacked through the system's ``zstd``, on
@@ -7,14 +7,12 @@ module's directory. The system's applier runs it as a service of its own on
 ``127.0.0.1:11434``: a systemd unit of the account ``neutrino_ollama`` on
 Linux, a LaunchDaemon of the hidden account of that name on macOS, a
 scheduled task of SYSTEM's on Windows, each with the variables of the
-hub's settings. A person's own Ollama is adopted: on Linux its unit, which
-the module's Start and Stop drive, which takes the settings through a
-drop-in, and which its uninstall gives back as the first Start found it. On
-Windows and macOS the publisher's app is taken over while the module is
-installed, by the first report or configure after the install: its start at
-login kept aside and whether it ran recorded, then its processes ended at
-each configure and report, both given back at the uninstall. The models are the hub's to read and change
-through Ollama's own API; no report carries one.
+hub's settings. A person's own Ollama, the publisher's install script or a
+package on Linux and the publisher's app on Windows and macOS, is a
+conflict: the row names it, and the person's press removes it the way it
+came, its models moved into the module's models folder first. The models
+are the hub's to read and change through Ollama's own API; no report
+carries one.
 
 Not pure: drives Ollama through its applier.
 """
@@ -35,25 +33,21 @@ import urllib.request
 from neutrino_agent.constants import (
     AGENT_ARTIFACT_KIND_TAR_ZST,
     AGENT_STEP_ACCOUNT,
-    AGENT_STEP_ARTIFACT,
     AGENT_STEP_CONFIGURE,
-    AGENT_STEP_PACKAGES,
     AGENT_STEP_UNINSTALL,
     AGENT_WANT_STOPPED,
 )
 from neutrino_agent.exceptions import ModuleApplyError, PlatformUnsupportedError
 from neutrino_agent.modules.ollama.config import OllamaConfig
 from neutrino_agent.modules.ollama.constants import (
-    OLLAMA_FOUND_UNIT,
     OLLAMA_HOST,
     OLLAMA_MODELS_DIR_NAME,
     OLLAMA_NAME,
     OLLAMA_PORT,
     OLLAMA_PROBE_TIMEOUT_S,
-    OLLAMA_RECORD_FIELDS,
-    OLLAMA_RECORD_NAME,
     OLLAMA_START_POLL_S,
     OLLAMA_START_WAIT_S,
+    OLLAMA_TITLE,
     OLLAMA_VERSION_MARKERS,
     OLLAMA_VERSION_PATH,
     OLLAMA_VERSION_TIMEOUT_S,
@@ -63,6 +57,8 @@ from neutrino_agent.modules.ollama.darwin_applier import OllamaDarwinApplier
 from neutrino_agent.modules.ollama.linux_applier import OllamaLinuxApplier
 from neutrino_agent.modules.ollama.windows_applier import OllamaWindowsApplier
 from neutrino_agent.modules.shared.base import ModuleRunner, ModuleStep
+from neutrino_agent.modules.shared.conflict import conflict
+from neutrino_agent.modules.shared.data_paths import ServiceAccountData
 from neutrino_agent.modules.shared.log_tail import file_tail
 from neutrino_agent.modules.shared.loopback_port import (
     is_listening as loopback_is_listening,
@@ -72,7 +68,6 @@ from neutrino_agent.modules.shared.package import (
     program_stamp,
     unpack_artifact,
 )
-from neutrino_agent.modules.shared.record_store import InstanceRecordStore
 from neutrino_agent.modules.shared.step_locks import SYSTEM_ACCOUNTS_LOCKS
 from neutrino_agent.modules.shared.subprocess_run import (
     command_detail,
@@ -146,11 +141,12 @@ def ollama_applier_for(platform, log=print):
     raise PlatformUnsupportedError("no Ollama here")
 
 
-class OllamaModuleRunner(ModuleRunner):
-    """Installs Ollama from the hub's bytes and runs it, or adopts a person's."""
+class OllamaModuleRunner(ServiceAccountData, ModuleRunner):
+    """Installs Ollama from the hub's bytes and runs it, and finds and removes a person's copy."""
 
     runner = OLLAMA_NAME
     name = OLLAMA_NAME
+    data_parts = (("models", (OLLAMA_MODELS_DIR_NAME,)),)
 
     def __init__(
         self,
@@ -159,7 +155,6 @@ class OllamaModuleRunner(ModuleRunner):
         log=print,
         publish=None,
         applier=None,
-        record_dir: str = "",
         read_version=server_version,
         is_listening=None,
         clock=time.monotonic,
@@ -171,8 +166,6 @@ class OllamaModuleRunner(ModuleRunner):
             log: Callable used for progress messages.
             publish: Called with ``(name, status)`` for transient states.
             applier: The system's applier; None picks the platform's own.
-            record_dir: Where the module's record lives; empty is the
-                module's directory.
             read_version: Called with no argument; the version the server
                 on ``127.0.0.1:11434`` answers, None when nothing answers.
             is_listening: Called with no argument; whether something accepts
@@ -187,9 +180,6 @@ class OllamaModuleRunner(ModuleRunner):
         super().__init__(platform=platform, log=log, publish=publish)
         self._applier = (
             applier if applier is not None else ollama_applier_for(platform, log)
-        )
-        self._records = InstanceRecordStore(
-            directory=record_dir or self.module_dir, fields=OLLAMA_RECORD_FIELDS
         )
         self._read_version = read_version
         self._is_listening = (
@@ -209,19 +199,17 @@ class OllamaModuleRunner(ModuleRunner):
         self._answered_at = None
 
     def verify(self, recipe: dict) -> bool:
-        """Whether Ollama is on the machine: the module's own, or a person's unit on Linux.
+        """Whether the module's own Ollama is on the machine.
 
-        Only a module the state does not name is judged by it. The
-        publisher's app on Windows and macOS counts as nothing installed.
+        Only a module the state does not name is judged by it.
 
         Args:
             recipe: The module's recipe, empty here.
 
         Returns:
-            True when the module's program is there, or a person's unit on
-            Linux.
+            True when the module's program is there.
         """
-        return os.path.isfile(self._applier.program_path) or bool(self._found())
+        return os.path.isfile(self._applier.program_path)
 
     def verify_environment(self) -> dict:
         """``OLLAMA_MODELS``, the module's models folder, beside the agent's own variables.
@@ -234,33 +222,11 @@ class OllamaModuleRunner(ModuleRunner):
         join = joiner(self._platform.os_name)
         return {"OLLAMA_MODELS": join(self._applier.data_dir, OLLAMA_MODELS_DIR_NAME)}
 
-    def install_steps(self, recipe: dict, steps: list) -> list:
-        """The install's steps: none that installs beside a person's unit on Linux.
-
-        On Linux with a person's unit the plan keeps its ``verify`` alone;
-        beside the publisher's app on Windows and macOS it is planned whole.
-
-        Args:
-            recipe: The module's recipe.
-            steps: The steps the method plans.
-
-        Returns:
-            The steps.
-        """
-        if self._applier.person_unit_path():
-            return [
-                step
-                for step in steps
-                if step.name not in (AGENT_STEP_PACKAGES, AGENT_STEP_ARTIFACT)
-            ]
-        return steps
-
     def install_artifact(self, recipe: dict, artifact: dict, path: str) -> None:
         """Put the release archive in place under ``ollama/``.
 
         The Linux ``tar_zst`` is read through the system's ``zstd``; a zip
-        and a tarball unpack as every archive does. Over a person's unit
-        nothing is installed.
+        and a tarball unpack as every archive does.
 
         Args:
             recipe: The module's recipe.
@@ -274,11 +240,6 @@ class OllamaModuleRunner(ModuleRunner):
             subprocess.CalledProcessError: When SELinux's label cannot be
                 set on the unpack.
         """
-        if self._applier.person_unit_path() and not os.path.isfile(
-            self._applier.program_path
-        ):
-            self._log("ollama: found the machine's own Ollama, installed nothing")
-            return
         if str(artifact.get("kind", "") or "") != AGENT_ARTIFACT_KIND_TAR_ZST:
             super().install_artifact(recipe, artifact, path)
             return
@@ -291,38 +252,58 @@ class OllamaModuleRunner(ModuleRunner):
         self._platform.label_programs(placed)
         self._platform.open_to_accounts(self.module_dir)
 
-    def is_software_kept(self) -> bool:
-        """Whether an uninstall leaves Ollama on the machine: a person's unit.
-
-        Returns:
-            True while a person's unit is there and the module's program
-            is not.
-        """
-        return bool(self._applier.person_unit_path()) and not os.path.isfile(
-            self._applier.program_path
-        )
-
     def uninstall(self, recipe: dict) -> None:
-        """Take the service and the program off, keeping the models.
-
-        A person's unit is given back as the first Start found it, and
-        nothing of it is removed.
+        """Take the service and the program off.
 
         Args:
             recipe: The module's recipe.
         """
-        found = self._found_unit()
-        if self.is_software_kept():
-            if self._applier.remove_person_settings():
-                self._log("ollama: took the settings off the machine's own Ollama")
-            if found:
-                self._applier.restore_person(found)
-                self._log("ollama: gave the machine's own Ollama back as it was")
-            self._forget_found_unit()
-            return
         note = self._applier.uninstall()
         if note:
             self._log(f"ollama: {note}")
+
+    def conflict(self) -> dict:
+        """A person's own Ollama on this machine.
+
+        Returns:
+            ``{name, version, source}``: ``package`` or ``script`` on Linux,
+            ``app`` on Windows and macOS, the version the package database,
+            the app's files or the person's server on the port names; empty
+            when the machine has none.
+        """
+        copy = self._applier.person_copy()
+        if not copy:
+            return {}
+        version = str(copy.get("version", "") or "")
+        if (
+            not version
+            and not os.path.isfile(self._applier.program_path)
+            and self._is_listening()
+        ):
+            version = self._server_version() or ""
+        return conflict(OLLAMA_TITLE, version, self._applier.copy_source(copy))
+
+    def remove_conflict(self) -> None:
+        """Remove a person's own Ollama the way it came, its models moved into the module's first.
+
+        Raises:
+            ModuleApplyError: ``conflict_remove_failed {detail}`` when the
+                copy cannot be removed, or stands afterwards.
+        """
+        copy = self._applier.person_copy()
+        if not copy:
+            return
+        try:
+            self._applier.remove_person_copy(copy, log=self._log)
+        except Exception as error:  # noqa: BLE001 - reported as the step's code
+            raise ModuleApplyError(
+                "conflict_remove_failed", {"detail": command_detail(error)[:500]}
+            )
+        if self._applier.person_copy():
+            raise ModuleApplyError(
+                "conflict_remove_failed", {"detail": "the copy is still there"}
+            )
+        self._answered_at = None
 
     def validate(self, config: dict) -> None:
         """Check the settings against their choices.
@@ -338,9 +319,6 @@ class OllamaModuleRunner(ModuleRunner):
     def apply(self, config: dict) -> None:
         """Write the service with the settings and run the server, at most 60 seconds until it answers.
 
-        On a person's unit the settings' drop-in is written and the unit is
-        enabled and started, what it was kept at the first such start.
-
         Args:
             config: The desired configuration, ``{keep_alive, context_length, gpus}``.
 
@@ -351,7 +329,7 @@ class OllamaModuleRunner(ModuleRunner):
         self._apply(config, is_started=True)
 
     def apply_stopped(self, config: dict) -> None:
-        """Write the service under ``stopped``, neither enabled nor started; a person's unit its drop-in alone.
+        """Write the service under ``stopped``, neither enabled nor started.
 
         Args:
             config: The desired configuration, ``{keep_alive, context_length, gpus}``.
@@ -362,19 +340,7 @@ class OllamaModuleRunner(ModuleRunner):
         self._apply(config, is_started=False)
 
     def stop(self) -> None:
-        """Take the server down and keep it from starting at boot, the models in place.
-
-        A person's unit that runs is kept as found first; one that does not
-        run, with nothing kept, is left as it is.
-        """
-        if self.is_software_kept():
-            if not self._found_unit():
-                found = self._applier.person_unit_state()
-                if not found.get("is_active"):
-                    return
-                self._keep_found_unit(found)
-            self._applier.stop_person()
-            return
+        """Take the server down and keep it from starting at boot, the models in place."""
         self._applier.stop()
 
     def step_locks(self, step: str) -> tuple:
@@ -394,7 +360,7 @@ class OllamaModuleRunner(ModuleRunner):
         """The server's ``account {account}`` before the core's steps, where it runs as an account of its own.
 
         Under ``stopped`` the ``configure`` writes the service and starts
-        nothing. A person's unit takes no ``account`` step.
+        nothing.
 
         Args:
             config: The configuration the task's entry carries.
@@ -418,7 +384,7 @@ class OllamaModuleRunner(ModuleRunner):
                 for step in steps
             ]
         account = self._applier.account
-        if not account or self.is_software_kept():
+        if not account:
             return steps
         return [
             ModuleStep(
@@ -430,15 +396,11 @@ class OllamaModuleRunner(ModuleRunner):
         ]
 
     def is_active(self) -> bool:
-        """Whether the server runs: the module's service, or a person's unit."""
-        if self._found() == OLLAMA_FOUND_UNIT:
-            return bool(self._applier.person_unit_state().get("is_active"))
+        """Whether the module's service runs."""
         return self._applier.is_active()
 
     def journal_units(self) -> list:
-        """The module's unit on Linux, or a person's; none elsewhere."""
-        if self._found() == OLLAMA_FOUND_UNIT:
-            return [self._applier.person_unit_name()]
+        """The module's unit on Linux; none elsewhere."""
         return self._applier.journal_units()
 
     def journal_text(self, lines: int) -> list:
@@ -457,57 +419,19 @@ class OllamaModuleRunner(ModuleRunner):
         return self._with_agent_lines(own, lines)
 
     def details(self, recipe: dict) -> dict:
-        """Whether the server answers, its port and version, and whose copy it is.
+        """Whether the server answers, its port and its version.
 
         Args:
             recipe: The module's recipe.
 
-        While the module's program is installed, each account's
-        publisher's app is taken over the first time, then every process of
-        it is ended, so only the module's server holds the port.
-
         Returns:
-            ``{"is_running", "port", "version", "found",
-            "has_package_mark"}``: ``found`` empty for the module's own
-            server and ``unit`` for a person's, and ``has_package_mark``
-            false for a person's.
+            ``{"is_running", "port", "version"}``.
         """
-        if os.path.isfile(self._applier.program_path):
-            self._take_over_apps()
         is_running = bool(self._is_listening())
-        found = self._found()
         version = (self._server_version() or "") if is_running else ""
-        if not version and not found:
+        if not version:
             version = self._program_version()
-        return {
-            "is_running": is_running,
-            "port": OLLAMA_PORT,
-            "version": version,
-            "found": found,
-            "has_package_mark": not found,
-        }
-
-    def _take_over_apps(self) -> None:
-        """Take each account's publisher's app over the first time, end every process of it, and keep its login job out on macOS."""
-        taken = self._applier.take_over_apps()
-        if taken:
-            self._log(f"ollama: took the publisher's app over for {', '.join(taken)}")
-        ended = self._applier.stop_apps()
-        if ended:
-            self._log(f"ollama: ended the publisher's app, {len(ended)} processes")
-        self._applier.watch_login_jobs()
-
-    def _found(self) -> str:
-        """What a person's own Ollama is here: ``unit`` on Linux, or empty for none.
-
-        None while the module's own program is on the machine, whose
-        service is then what answers on the port.
-        """
-        if os.path.isfile(self._applier.program_path):
-            return ""
-        if self._applier.person_unit_path():
-            return OLLAMA_FOUND_UNIT
-        return ""
+        return {"is_running": is_running, "port": OLLAMA_PORT, "version": version}
 
     def _server_version(self):
         """The version the server answers, asked at most every 10 minutes while the port stays open.
@@ -530,17 +454,6 @@ class OllamaModuleRunner(ModuleRunner):
         """Write the service with the settings; with ``is_started`` run it and wait until it answers."""
         environment = OllamaConfig.from_dict(config).environment(self._platform.os_name)
         try:
-            if self.is_software_kept():
-                if is_started and not self._found_unit():
-                    self._keep_found_unit(self._applier.person_unit_state())
-                note = self._applier.apply_person(
-                    environment=environment, is_started=is_started
-                )
-                if is_started:
-                    self._wait_for_server()
-                self._log(f"ollama: the machine's own Ollama {note}")
-                return
-            self._take_over_apps()
             note = self._applier.apply(environment=environment, is_started=is_started)
         except (OSError, subprocess.SubprocessError) as error:
             raise ModuleApplyError(
@@ -611,24 +524,3 @@ class OllamaModuleRunner(ModuleRunner):
             self._program = program
             self._version = version
         return version
-
-    def _found_unit(self) -> dict:
-        """What a person's unit was at the module's first start, empty when nothing is kept."""
-        held = self._records.read(OLLAMA_RECORD_NAME).get("found_unit")
-        return dict(held) if isinstance(held, dict) else {}
-
-    def _keep_found_unit(self, found: dict) -> None:
-        """Keep what a person's unit is now, before the module first moves it."""
-        self._records.write(
-            {
-                "account": OLLAMA_RECORD_NAME,
-                "found_unit": {
-                    "is_enabled": bool(found.get("is_enabled")),
-                    "is_active": bool(found.get("is_active")),
-                },
-            }
-        )
-
-    def _forget_found_unit(self) -> None:
-        """Drop what was kept of a person's unit."""
-        self._records.write({"account": OLLAMA_RECORD_NAME})

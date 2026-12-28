@@ -64,6 +64,7 @@ from neutrino_client.tailscale.constants import (
     CLIENT_TAILSCALE_PORT,
     CLIENT_TAILSCALE_STATE_NAME_WINDOWS,
     TAILSCALE_LOGS_DIR_VARIABLE,
+    TAILSCALE_NO_LOGS_FLAG,
     TAILSCALE_WINDOWS_MODE_FLAG,
 )
 from neutrino_client.netbird.constants import (
@@ -642,6 +643,7 @@ class WindowsPlatform(ClientPlatform):
             f"--tun={CLIENT_TAILSCALE_INTERFACE_NAMES['windows']}",
             f"--port={CLIENT_TAILSCALE_PORT}",
             TAILSCALE_WINDOWS_MODE_FLAG,
+            TAILSCALE_NO_LOGS_FLAG,
         ]
         return argv, {**os.environ, TAILSCALE_LOGS_DIR_VARIABLE: state}
 

@@ -40,7 +40,7 @@
           ],
           "packages": ["git"],
           "verify": "/usr/local/bin/gitea --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -62,7 +62,7 @@
           ],
           "packages": ["git"],
           "verify": "/usr/local/bin/gitea --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -83,7 +83,7 @@
             }
           ],
           "verify": "\"/Library/Application Support/Neutrino/agent/state/gitea/gitea\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -104,7 +104,7 @@
             }
           ],
           "verify": "\"/Library/Application Support/Neutrino/agent/state/gitea/gitea\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -133,7 +133,7 @@
             }
           ],
           "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\gitea\\gitea.exe\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     }

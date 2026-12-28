@@ -24,8 +24,8 @@ nothing reads from one.
 Five questions, and the root that answers each on every system. `_rooted()`
 in the hub's `utils/constants.py` reads the hub's column from one table per
 system, and the agent's and the client's constants spell theirs the same
-way. `NEUTRINO_DEV_ROOT` and `NEUTRINO_CONFIG_DIR` override them on every
-system.
+way. `NEUTRINO_DEV_ROOT` and `NEUTRINO_CONFIG_DIR` override the hub's on
+every system.
 
 | Question | Linux | macOS | Windows |
 | --- | --- | --- | --- |
@@ -33,7 +33,7 @@ system.
 | What has somebody decided? | `/etc/neutrino/{hub,agent,client}` | `/Library/Application Support/Neutrino/{hub,agent,client}/config` | `C:\ProgramData\Neutrino\{hub,agent,client}\config` |
 | What has this machine accumulated? | `/var/lib/neutrino/{hub,agent,client}` | `/Library/Application Support/Neutrino/{hub,agent,client}/state` | `C:\ProgramData\Neutrino\{hub,agent,client}\state` |
 | What happened? | `/var/log/neutrino/{hub,agent,client}` | `/Library/Logs/Neutrino/{hub,agent,client}` | `C:\ProgramData\Neutrino\{hub,agent,client}\log` |
-| What is true only until the next boot? | `/run/neutrino/{hub,agent,client}` | `/var/run/neutrino/{hub,agent,client}` | named pipes `\\.\pipe\neutrino_<package>…` |
+| What is true only until the next boot? | `/run/neutrino/{hub,agent,client}` | `/var/run/neutrino/{hub,agent,client}` | named pipes `\\.\pipe\neutrino_<package>…`, and the hub's `C:\ProgramData\Neutrino\hub\run` |
 
 What a user's own account holds, one tree per user with the same three names:
 
@@ -41,7 +41,7 @@ What a user's own account holds, one tree per user with the same three names:
 | --- | --- | --- | --- |
 | the client's bindings, settings and state | `~/.config/neutrino/client` | `~/Library/Application Support/Neutrino/client` | `%APPDATA%\Neutrino\client` |
 | the client's log | the same directory | `~/Library/Logs/Neutrino/client` | `%LOCALAPPDATA%\Neutrino\client` |
-| the client's control socket | `$XDG_RUNTIME_DIR/neutrino/client.sock` | `~/Library/Application Support/Neutrino/client/client.sock` | the pipe `neutrino_client_<user>` |
+| the client's control socket, and beside it on Linux and macOS its lock file `client.lock` | `$XDG_RUNTIME_DIR/neutrino/client.sock` | `~/Library/Application Support/Neutrino/client/client.sock` | the pipe `neutrino_client_<user>` |
 | what the agent installs for the account (CloudCLI's app, its npm cache and database) | `~/.local/share/neutrino/agent/cloudcli` | `~/Library/Application Support/Neutrino/agent/cloudcli` | `%LOCALAPPDATA%\Neutrino\agent\cloudcli` |
 | what the agent installs for the account for DeepSeek Harness (its npm prefix and cache) | `~/.local/share/neutrino/agent/dsh` | `~/Library/Application Support/Neutrino/agent/dsh` | `%LOCALAPPDATA%\Neutrino\agent\dsh` |
 | what the agent installs for the account for CodeBuddy Code, Grok Build, MiniMax Code and Qoder CLI (each one's npm prefix and cache, and Grok Build's program under `grok_home/`) | `~/.local/share/neutrino/agent/<module>` | `~/Library/Application Support/Neutrino/agent/<module>` | `%LOCALAPPDATA%\Neutrino\agent\<module>` |
@@ -104,7 +104,7 @@ and the client with their own three directories.
                     tailscaled, tailscale, and on macOS and Windows
                     tun2socks
     agent/
-        python/     the interpreter, the agent, and the window's bindings
+        python/     the interpreter and the agent
         bin/        neutrino_transport and neutrino_ssh_server, the two Go
                     programs the agent runs
         rustdesk/   macOS and Windows: the agent's copy of RustDesk,
@@ -175,9 +175,11 @@ overrides both, which is what makes a second instance testable. Details of the f
 /var/lib/neutrino/
     hub/
         generated/          rendered nftables, dnsmasq, hostapd, wpa_supplicant,
-                            dhcpcd, smb.conf, xray and gateway configs, and
+                            dhcpcd, xray and gateway configs, and
                             easytier_console.env, root-only, the EasyTier
-                            console address with its token
+                            console address with its token; each file that
+                            holds a secret is root-only, and
+                            xray_config.json is 0640 with group xray
         geodata/            geoip.dat and geosite.dat
         cliproxyapi/        the AI gateway's accounts and tokens, and what the
                             hub read from it: its usage, its catalog, and
@@ -541,12 +543,14 @@ start line names and the one `journal("netbird")` reads. The agent writes
 ```
 /run/neutrino/
     hub/
-        lockout             the panel's login lockout
+        login_lockout.json  the panel's login lockout
         panel_port          the panel's HTTP port and nothing else, mode
                             0644, written at setup, at a change on the
                             Settings page and at each start of the panel
         wpa_supplicant/     one control socket per radio the hub drives
-        netbird.sock        the hub's NetBird daemon, macOS only
+        netbird/            0700, root's own: netbird.sock, the hub's
+                            NetBird daemon, which opens its own socket to
+                            every account
         tailscaled.sock     the hub's tailscaled, Linux and macOS
         transport/          the transport's run directory, 0700, its own:
                             transport.sock, the local channel

@@ -20,6 +20,8 @@ WINDOWS_ACL_USERS = "*S-1-5-32-545"
 WINDOWS_ACL_INHERITED = "(OI)(CI)"
 # Passing through a directory and reading its attributes, on the directory alone.
 WINDOWS_ACL_PASS_THROUGH = "(S,X,RA)"
+# Listing a directory, on the directory alone.
+WINDOWS_ACL_LIST = "(S,RD)"
 
 
 def icacls(run, arguments: list) -> int:
@@ -149,3 +151,35 @@ def leave_to_system(run, path: str) -> None:
     )
     if code != 0:
         raise OSError(f"icacls refused {path}")
+
+
+def let_account_list(run, directory: str, account: str) -> None:
+    """Let one account list one directory, inherited by nothing.
+
+    Args:
+        run: Runs one command as :func:`subprocess_run.run` does.
+        directory: The directory.
+        account: The account.
+
+    Raises:
+        OSError: When icacls refuses or cannot run.
+    """
+    code = icacls(run, [directory, "/grant", f"{account}:{WINDOWS_ACL_LIST}"])
+    if code != 0:
+        raise OSError(f"icacls exited {code}")
+
+
+def take_account_off(run, directory: str, account: str) -> None:
+    """Take every allow entry of one account off one directory.
+
+    Args:
+        run: Runs one command as :func:`subprocess_run.run` does.
+        directory: The directory.
+        account: The account.
+
+    Raises:
+        OSError: When icacls refuses or cannot run.
+    """
+    code = icacls(run, [directory, "/remove:g", account])
+    if code != 0:
+        raise OSError(f"icacls exited {code}")

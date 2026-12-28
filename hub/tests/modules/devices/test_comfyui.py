@@ -281,7 +281,7 @@ def test_the_app_is_told_apart_among_the_machine_s_apps(store):
         (
             WINDOWS,
             "%ProgramData%\\Neutrino\\agent\\state\\comfyui_data\\data\\models\\",
-            "LOCAL SERVICE",
+            "neutrino_comfyui",
         ),
         ({}, "/var/lib/neutrino/agent/comfyui_data/data/models/", "neutrino_comfyui"),
     ],

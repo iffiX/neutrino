@@ -96,11 +96,11 @@ class GiteaConfig:
             ModuleApplyError: Naming the first problem found.
         """
         if not 1 <= self.listen_port <= 65535:
-            raise ModuleApplyError("port_invalid", {"port": self.listen_port})
+            raise ModuleApplyError("config_invalid", {"field": "listen_port"})
         if self.listen_port in RESERVED_PORTS:
             raise ModuleApplyError("port_reserved", {"port": self.listen_port})
         if not 0 <= self.ssh_port <= 65535:
-            raise ModuleApplyError("port_invalid", {"port": self.ssh_port})
+            raise ModuleApplyError("config_invalid", {"field": "ssh_port"})
         if self.root_url and not self.root_url.startswith(("http://", "https://")):
             raise ModuleApplyError("root_url_invalid", {"root_url": self.root_url})
         if "\n" in self.root_url:

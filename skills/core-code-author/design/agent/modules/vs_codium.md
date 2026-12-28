@@ -42,12 +42,17 @@ msi's uninstall removes it. On Linux the agent makes the program's
 `desktop` runs nothing of the program, as VS Code's
 ([vscode.md](vscode.md)): it tests `desktop/resources/app/package.json` on
 Linux, `%ProgramFiles%\VSCodium\VSCodium.exe` on Windows and the bundle's
-`Contents/Info.plist` on macOS.
+`Contents/Info.plist` on macOS. The `verify` of `web` tests
+`web/out/server-main.js` on every system and runs nothing of the server:
+`codium-server --version` run as root writes `.vscodium-server` in root's
+home.
 
 | Rule | Reason |
 | --- | --- |
-| On Windows the module writes the file `package_mark` in its directory before it runs the msi, and drops it when no `%ProgramFiles%\VSCodium\VSCodium.exe` stands afterwards. Where that program stands and no mark does, the module runs no msi, and neither a version change, the desktop component taken off, nor an uninstall removes it. | A VSCodium the person installed from the same msi is the person's ([../../agent.md](../../agent.md), "Parallel, never take over"), as Grok Build Desktop's install is ([grok_build_desktop.md](grok_build_desktop.md)). |
-| While the program stands and the desktop component is chosen, `details` carries `has_package_mark`, false for the person's copy. The hub then lists that machine's one version, locked, refuses `version/set` with `version_locked`, and leaves it out of the automatic update, as for a person's Podman ([containers.md](containers.md)). | The module installs no version over a person's copy, so a version offered there would change nothing. |
+| On Windows the module writes the file `package_mark` in its directory before it runs the msi, and drops it when no `%ProgramFiles%\VSCodium\VSCodium.exe` stands afterwards. Where that program stands and no mark does, it is the person's copy, a conflict: the row carries `conflict {name: VSCodium, version, source: app}`, the version the uninstall entry's `DisplayVersion`, else the program's file version, and the agent plans nothing for the module until **Remove the conflicting install**. The removal runs the copy's uninstaller from its uninstall entry quietly, deletes the folder it leaves while no level of it is a link or a junction, and fails `conflict_remove_failed {detail}` while the program still stands ([../../agent.md](../../agent.md), "A conflicting copy"). | The msi installs one copy per machine, and the module's copy and the person's cannot both stand in it. |
+
+On Linux and macOS the module's copy lives in its own directory, and a
+VSCodium the person installed stands beside it with no conflict.
 
 **The web server listens where only its account reaches it.** The service
 runs the server's own Node.js on `out/server-main.js`:
@@ -56,6 +61,11 @@ runs the server's own Node.js on `out/server-main.js`:
 | --- | --- |
 | Linux, macOS | `--socket-path <run-dir>/vs_codium.sock`, `<run-dir>` being `vs_codium/run/<account>/` under the state root, owned by the account, mode 700, so root and the account alone open it |
 | Windows | `--host 127.0.0.1 --port <upstream port>`, a loopback port the agent picks and keeps in the record as `upstream_port` |
+
+The socket is the service's stale file, deleted before each start
+([module_template.md](../module_template.md), "The run"): the server
+leaves it when it stops, and a start on a socket that is there fails with
+`EADDRINUSE` and keeps running with nothing listening.
 
 On every system it runs with `--connection-token-file` naming
 `vs_codium/tokens/<account>.token`, the account's own file, mode 600, which

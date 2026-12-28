@@ -471,6 +471,7 @@
   "ui.web_shares.title": "앱 공유",
   "ui.web_shares.until_revoked": "취소할 때까지",
   "ui.services.open": "열기",
+  "ui.services.open_on_client": "클라이언트로 여세요",
   "ui.services.group_terminal": "터미널",
   "ui.services.terminals_empty": "아직 터미널 세션이 없습니다",
   "ui.services.terminal_where": "{machine}의 {account}",

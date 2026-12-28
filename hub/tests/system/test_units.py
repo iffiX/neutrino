@@ -196,3 +196,26 @@ def test_the_units_the_panel_restarts_are_not_rate_limited():
         text = (UTILS_DATA_DIR / "services" / name).read_text(encoding="utf-8")
         unit_section = text.split("[Service]")[0]
         assert "StartLimitIntervalSec=0" in unit_section, name
+
+
+def test_the_panel_unit_holds_every_setting_privilege_md_narrows():
+    """The page's table is the list; a setting it names that the unit lacks
+    leaves the panel wider than the page says."""
+    from pathlib import Path
+
+    from neutrino_hub.utils.constants import UTILS_DATA_DIR
+
+    page = (
+        Path(__file__).resolve().parents[3]
+        / "skills/core-code-author/design/general/privilege.md"
+    ).read_text(encoding="utf-8")
+    table = page.split("## What is narrowed", 1)[1].split("\n## ", 1)[0]
+    named = re.findall(r"^\| `([A-Za-z]+=[^`]*)` \|", table, re.MULTILINE)
+    unit = (UTILS_DATA_DIR / "services" / "neutrino_hub_web.service").read_text(
+        encoding="utf-8"
+    )
+    lines = [line for line in unit.splitlines() if not line.startswith("#")]
+
+    assert "RestrictSUIDSGID=yes" in named
+    for setting in named:
+        assert any(line.startswith(setting) for line in lines), setting

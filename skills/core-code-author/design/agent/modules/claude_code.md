@@ -87,7 +87,7 @@ launcher do not reach that copy.
 **An uninstall keeps every account's own files.** It removes
 `claude_code/` under the state root, the record, and each enabled account's
 line, `env.sh` and Windows entry as [../module_install.md](../module_install.md),
-"What an uninstall removes", says. Its line in the uninstall dialog
+"What an uninstall removes", says. Its line in a first install's Cancel dialog
 is "Each account's settings in ~/.claude stay, and so does a copy of Claude
 Code installed outside this module."
 

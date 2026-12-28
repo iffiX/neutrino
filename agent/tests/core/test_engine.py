@@ -37,6 +37,7 @@ that nothing in it ever retries anything.
 
 import functools
 import json
+import shutil
 import os
 import stat
 import subprocess
@@ -77,7 +78,7 @@ HUB_RECIPE = {
         "version": "1.0",
         "artifacts": [dict(ARTIFACT)],
         "verify": "fakedesk --version",
-        "uninstall": {"post_uninstall": [], "is_data_kept": True},
+        "uninstall": {"post_uninstall": []},
     },
 }
 
@@ -623,29 +624,90 @@ def test_the_uninstall_recipe_names_its_own_packages_and_steps(tmp_path, monkeyp
     assert "cleaned" in lines
 
 
-@pytest.mark.parametrize("is_data_kept", [True, False])
-def test_the_data_goes_only_when_the_recipe_says_so(
-    tmp_path, monkeypatch, is_data_kept
+class DataRunner(HubRunner):
+    """A ``hub`` module holding one data folder, which records each removal."""
+
+    def __init__(self, folder):
+        super().__init__()
+        self.folder = folder
+        self.removed: list = []
+
+    def data_paths(self):
+        if not self.folder.is_dir():
+            return []
+        return [{"id": "data", "kind": "data", "path": str(self.folder), "account": ""}]
+
+    def remove_data(self, paths):
+        self.removed.append([path["id"] for path in paths])
+        for path in paths:
+            shutil.rmtree(path["path"])
+
+
+def data_engine(tmp_path, delete):
+    """An engine whose fakedesk holds a data folder and is to be uninstalled."""
+    folder = tmp_path / "fakedesk_data"
+    folder.mkdir()
+    runner = DataRunner(folder)
+    engine = bare_engine(runner=runner, verified=[True, False], tmp_path=tmp_path)
+    engine._wanted = {"fakedesk": dict(WANTED["fakedesk"], want="absent")}
+    if delete is not None:
+        engine._wanted["fakedesk"]["delete"] = delete
+    return engine, runner, folder
+
+
+@pytest.mark.parametrize("delete", [None, []])
+def test_an_uninstall_naming_no_data_keeps_every_path(tmp_path, delete):
+    engine, runner, folder = data_engine(tmp_path, delete)
+
+    steps = engine.uninstall_steps("fakedesk", engine._wanted["fakedesk"])
+
+    assert [step.name for step in steps] == ["uninstall"]
+    assert uninstall(engine, "fakedesk") == {}
+    assert runner.removed == []
+    assert folder.is_dir()
+
+
+def test_an_uninstall_deletes_the_data_it_names_after_the_software(tmp_path):
+    engine, runner, folder = data_engine(tmp_path, ["data"])
+
+    steps = engine.uninstall_steps("fakedesk", engine._wanted["fakedesk"])
+
+    assert [step.name for step in steps] == ["uninstall", "remove_data"]
+    assert uninstall(engine, "fakedesk") == {}
+    assert runner.removed == [["data"]]
+    assert not folder.exists()
+
+
+def test_an_uninstall_naming_data_the_module_does_not_hold_deletes_nothing_else(
+    tmp_path,
 ):
-    """``is_data_kept`` is the hub's word; the runner's ``remove_data`` is
-    the hook it reaches, and nothing reaches it otherwise."""
-    runner = HubRunner()
-    engine = bare_engine(runner=runner, verified=[False], tmp_path=tmp_path)
-    params = dict(
-        HUB_RECIPE["params"],
-        uninstall={"post_uninstall": [], "is_data_kept": is_data_kept},
+    engine, runner, folder = data_engine(tmp_path, ["account:anna"])
+
+    assert uninstall(engine, "fakedesk") == {}
+    assert runner.removed == [[]]
+    assert folder.is_dir()
+
+
+def test_an_absent_module_whose_data_removal_failed_reads_failed(tmp_path):
+    engine, runner, folder = data_engine(tmp_path, ["data"])
+    wanted = engine._wanted["fakedesk"]
+    engine._refresh(is_forced=True)
+    assert engine._read_one("fakedesk", wanted)["state"] == "absent"
+
+    engine.record_failure(
+        "fakedesk",
+        {
+            "state": "failed",
+            "code": "data_remove_failed",
+            "params": {"detail": "busy"},
+            "step": {"name": "remove_data", "params": {}, "index": 2, "count": 2},
+        },
     )
-    engine._wanted = {
-        "fakedesk": dict(WANTED["fakedesk"], install=dict(HUB_RECIPE, params=params))
-    }
-    removed: list = []
-    runner.remove_data = lambda: removed.append("data")
-    lines: list = []
+    row = engine._read_one("fakedesk", wanted)
 
-    assert uninstall(engine, "fakedesk", on_line=lines.append) == {}
-
-    assert removed == ([] if is_data_kept else ["data"])
-    assert ("fakedesk: removing its data" in lines) is not is_data_kept
+    assert engine.is_data_remove_failed("fakedesk")
+    assert (row["state"], row["code"]) == ("failed", "data_remove_failed")
+    assert row["step"]["name"] == "remove_data"
 
 
 def test_the_engine_runs_a_failed_install_again_never_by_itself(tmp_path):
@@ -3353,11 +3415,10 @@ def test_an_install_keeps_the_version_and_an_uninstall_forgets_it(tmp_path):
     assert engine.installed_version("fakedesk") == {}
 
 
-def hub_entry(version, *, want="running", is_data_kept=True) -> dict:
-    """The fakedesk entry at one version, its data kept or not at uninstall."""
+def hub_entry(version, *, want="running") -> dict:
+    """The fakedesk entry at one version."""
     recipe = json.loads(json.dumps(HUB_RECIPE))
     recipe["params"]["version"] = version
-    recipe["params"]["uninstall"]["is_data_kept"] = is_data_kept
     return {"want": want, "config": {}, "install": recipe}
 
 
@@ -3415,14 +3476,16 @@ def test_every_row_of_a_module_carries_its_newest_run(tmp_path):
     assert engine.report()["fakedesk"]["newest_run"] == "2.0"
 
 
-@pytest.mark.parametrize("is_data_kept, kept", [(True, "2.0"), (False, "")])
-def test_an_uninstall_keeps_the_newest_run_while_the_data_stays(
-    tmp_path, is_data_kept, kept
-):
-    engine = bare_engine(verified=[True, False], tmp_path=tmp_path)
-    entry = hub_entry("2.0", is_data_kept=is_data_kept)
+@pytest.mark.parametrize("delete, kept", [([], "2.0"), (["data"], "")])
+def test_an_uninstall_keeps_the_newest_run_while_the_data_stays(tmp_path, delete, kept):
+    folder = tmp_path / "fakedesk_data"
+    folder.mkdir()
+    engine = bare_engine(
+        runner=DataRunner(folder), verified=[True, False], tmp_path=tmp_path
+    )
+    entry = hub_entry("2.0")
     configure(engine, "fakedesk", entry, "running")
-    engine._wanted = {"fakedesk": dict(entry, want="absent")}
+    engine._wanted = {"fakedesk": dict(entry, want="absent", delete=delete)}
 
     uninstall(engine, "fakedesk")
 
@@ -3940,7 +4003,7 @@ def components_entry(*chosen) -> dict:
                 "version": "1.0",
                 "artifacts": [dict(WEB), dict(DESK)],
                 "verify": {"web": "web --version", "desktop": "desk --version"},
-                "uninstall": {"post_uninstall": [], "is_data_kept": True},
+                "uninstall": {"post_uninstall": []},
             },
             "components": list(chosen),
             "desktops": {"desktop": dict(SHORTCUT)},

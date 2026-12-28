@@ -120,7 +120,8 @@ def fetch_source(work_dir: Path) -> Path:
             raise SystemExit(f"netbird archive names commit {commit!r}")
         root = work_dir / tar.getmembers()[0].name.split("/")[0]
         if not root.exists():
-            tar.extractall(work_dir, filter="fully_trusted")
+            # The archive's sha256 is pinned.
+            tar.extractall(work_dir, filter="fully_trusted")  # nosec B202
     return root
 
 
