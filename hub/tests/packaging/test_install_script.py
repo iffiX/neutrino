@@ -658,7 +658,7 @@ def test_a_download_prints_numbered_steps_and_what_the_test_measured(stand_ins):
         rf"\[2/6\] Reading SHA256SUMS \.+ {host}",
         r"\[3/6\] Testing the download sites \(2 s\)",
         rf"      {host} +\d+ KB/s|      {host} +[\d.]+ MB/s",
-        rf"      Using {host}",
+        rf"      Using {host}( \(fastest connection [\d.]+ [KM]B/s\))?",
         rf"\[4/6\] Downloading {re.escape(name)} \(0\.0 MB\) from {host}",
         r"      \[#{24}\] 100%  0\.0/0\.0 MB  .+  \d+ s",
         r"\[5/6\] Checking the file's SHA256 \.+ ok",
@@ -2101,7 +2101,7 @@ def test_a_slow_test_takes_the_file_over_ranges_spread_over_the_addresses(
     )
 
     assert result.returncode == 0, result.stderr
-    assert "      Using GitHub, 16 connections" in result.stdout
+    assert "      Using GitHub, 16 connections (fastest connection " in result.stdout
     assert f"Downloading {DEB} (3.1 MB) from GitHub, 16 connections" in result.stdout
     ranges = [asked for asked in github.ranges(DEB) if asked not in SITE_TEST_RANGES]
     assert sorted(set(_starts(ranges))) == [index * 262144 for index in range(12)]
@@ -2355,3 +2355,30 @@ def test_a_mac_removal_keeps_each_configuration(stand_ins, tmp_path):
         assert not gone.exists(), gone
     assert (hub_config / "settings.json").exists()
     assert agent_tree.exists()
+
+
+def test_the_parallel_speed_is_compared_with_the_fastest_connection(
+    stand_ins, github_site
+):
+    """Three addresses at about 1.3 MB/s each: the site's line sums them,
+    and the fastest one alone, under 2 MB/s, chooses 16 connections."""
+    github = github_site(extra_addresses=("127.0.0.2", "127.0.0.3"))
+    github.chunk_delay_s = 0.05
+    _publish(stand_ins.served, DEB, os.urandom(3 * 1024 * 1024))
+
+    result, asked = stand_ins(
+        sites=(github,),
+        settings=_github(github, "127.0.0.2 127.0.0.3") + "PARALLEL_BELOW=2000000; ",
+    )
+
+    assert result.returncode == 0, result.stderr
+    site = re.search(r"^      GitHub   ([\d.]+) MB/s", result.stdout, re.MULTILINE)
+    fastest = re.search(
+        r"^      Using GitHub, 16 connections \(fastest connection ([\d.]+) MB/s\)$",
+        result.stdout,
+        re.MULTILINE,
+    )
+    assert site and fastest, result.stdout
+    assert float(site.group(1)) >= 2.0 > float(fastest.group(1))
+    (install,) = _installs(asked)
+    assert install.endswith("/" + DEB)

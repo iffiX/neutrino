@@ -276,7 +276,7 @@ def test_a_download_prints_numbered_steps_and_what_the_test_measured(run):
         rf"\[2/6\] Reading SHA256SUMS \.+ {host}",
         r"\[3/6\] Testing the download sites \(2 s\)",
         rf"      {host} +\d+ KB/s|      {host} +[\d.]+ MB/s",
-        rf"      Using {host}",
+        rf"      Using {host}( \(fastest connection [\d.]+ [KM]B/s\))?",
         rf"\[4/6\] Downloading {re.escape(MSI)} \(0\.0 MB\) from {host}",
         r"      \[#{24}\] 100%  0\.0/0\.0 MB  .+  \d+ s",
         r"\[5/6\] Checking the file's SHA256 \.+ ok",
@@ -1008,7 +1008,10 @@ def test_a_slow_test_takes_the_file_over_ranges_spread_over_the_addresses(
     )
 
     assert outcome == "ok"
-    assert "      Using GitHub, 16 connections" in run.said
+    assert any(
+        line.startswith("      Using GitHub, 16 connections (fastest connection ")
+        for line in run.said
+    )
     assert f"Downloading {MSI} (3.1 MB) from GitHub, 16 connections" in "\n".join(
         run.said
     )
@@ -1169,3 +1172,29 @@ def test_an_uninstall_without_administrator_rights_asks_windows_once(run):
         "Neutrino asks Windows for administrator rights once, and goes on in the "
         "window it opens."
     )
+
+
+def test_the_parallel_speed_is_compared_with_the_fastest_connection(run, github_site):
+    """Three addresses at about 1.3 MB/s each: the site's line sums them,
+    and the fastest one alone, under 2 MB/s, chooses 16 connections."""
+    github = github_site(extra_addresses=("127.0.0.2", "127.0.0.3"))
+    github.chunk_delay_s = 0.05
+    _publish(run.served, MSI, os.urandom(3 * 1024 * 1024))
+
+    outcome, asked = run(
+        sites=(github,),
+        settings=_github(github, ("127.0.0.2", "127.0.0.3"))
+        + "$script:NeutrinoParallelBelow = 2000000\n",
+    )
+
+    assert outcome == "ok"
+    said = "\n".join(run.said)
+    site = re.search(r"^      GitHub   ([\d.]+) MB/s", said, re.MULTILINE)
+    fastest = re.search(
+        r"^      Using GitHub, 16 connections \(fastest connection ([\d.]+) MB/s\)$",
+        said,
+        re.MULTILINE,
+    )
+    assert site and fastest, said
+    assert float(site.group(1)) >= 2.0 > float(fastest.group(1))
+    assert asked[0].endswith(f'{MSI}" /qn /norestart')

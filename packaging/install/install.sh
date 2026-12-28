@@ -14,8 +14,8 @@
 # The output is numbered steps. The latest release's tag is read from
 # latest.json on the sites and, for the site on GITHUB_HOST, from GitHub's
 # API. Every site is tested for TEST_S seconds in all, and the package comes
-# from the fastest, over CONNECTIONS connections when the test measured
-# under PARALLEL_BELOW bytes a second; a site that fails or serves other
+# from the fastest, over CONNECTIONS connections when its fastest test
+# connection measured under PARALLEL_BELOW bytes a second; a site that fails or serves other
 # bytes hands the download to the next one. For the site on GITHUB_HOST the
 # script first reads GitHub's addresses from HOSTS_URL, and DNS is used when
 # that file is not reached. NEUTRINO_VERSION names the release, such as
@@ -72,7 +72,8 @@ LINK_WAIT_S=60
 CONNECT_S=4
 STALL_S=20
 # The bytes one test connection asks for, and the speed in bytes a second
-# under which the download uses CONNECTIONS connections.
+# of a site's fastest test connection under which the download uses
+# CONNECTIONS connections.
 SAMPLE_BYTES=4194304
 PARALLEL_BELOW=2000000
 CONNECTIONS=16
@@ -926,9 +927,9 @@ size_in() { # headers
 # Test every site with the file for TEST_S seconds in all: two ranged
 # connections to a site, and for the GitHub site its signed address, then
 # one ranged connection to each file-server address. Writes, one line per
-# site in $work/test/result, "<index> answered|late|failed <speed> <size>
-# <reason>", and the site order to download from in $work/order: the
-# answered by speed, then the late.
+# site in $work/test/result, "<index> answered|late|failed <speed>
+# <fastest connection's speed> <size> <reason>", and the site order to
+# download from in $work/order: the answered by speed, then the late.
 test_sites() { # name
     rm -rf "$work/test"
     mkdir "$work/test"
@@ -984,18 +985,22 @@ test_sites() { # name
         # shellcheck disable=SC2086
         verdict=$(cat $sample_files 2>/dev/null | awk '
             NR == 1 { status = $1; code = $4 }
-            ($1 == 206 || $1 == 200) && $2 > 0 && $3 > 0 { speed += $2 / $3 }
+            ($1 == 206 || $1 == 200) && $2 > 0 && $3 > 0 {
+                speed += $2 / $3
+                if ($2 / $3 > best) best = $2 / $3
+            }
             $1 == "000" && $4 == 28 { late = 1 }
             END {
-                if (speed > 0) printf "answered %d", speed
-                else if (late || NR == 0) printf "late 0"
-                else if (status != "000") printf "failed 0 http_%s", status
-                else printf "failed 0 code_%s", code
+                if (speed > 0) printf "answered %d %d", speed, best
+                else if (late || NR == 0) printf "late 0 0"
+                else if (status != "000") printf "failed 0 0 http_%s", status
+                else printf "failed 0 0 code_%s", code
             }')
         set -- $verdict
         state=$1
         speed=$2
-        reason=${3:-}
+        best=$3
+        reason=${4:-}
         case "$reason" in
             code_*) reason=$(failure_reason "${reason#code_}" 000 timeout) ;;
         esac
@@ -1017,7 +1022,7 @@ test_sites() { # name
         else
             size=$(size_in "$work/test/s.$index.1.head")
         fi
-        echo "$index $state $speed ${size:-0} $reason" >>"$work/test/result"
+        echo "$index $state $speed $best ${size:-0} $reason" >>"$work/test/result"
     done
     {
         awk '$2 == "answered" { print $3, $1 }' "$work/test/result" | sort -rn | awk '{ print $2 }'
@@ -1027,7 +1032,7 @@ test_sites() { # name
 
 # What the test measured, one line per site.
 show_test() {
-    while read -r index state speed _size reason; do
+    while read -r index state speed _best _size reason; do
         label=$(site_name "$index")
         case "$state" in
             answered) text=$(speed_text "$speed") ;;
@@ -1272,7 +1277,7 @@ fetch_package() { # name sha256 step
     download_step=$3
     target="$work/$1"
     : >"$work/reasons"
-    awk '$2 == "failed" { print $1, $5 }' "$work/test/result" | while read -r failed_site failed_reason; do
+    awk '$2 == "failed" { print $1, $6 }' "$work/test/result" | while read -r failed_site failed_reason; do
         echo "$(host_of "$(site_field "$failed_site" files)") ($failed_reason)" >>"$work/reasons"
     done
     is_terminal=""
@@ -1284,10 +1289,10 @@ fetch_package() { # name sha256 step
         site_text=$(site_name "$site")
         host=$(host_of "$(site_field "$site" files)")
         set -- $(awk -v i="$site" '$1 == i' "$work/test/result")
-        speed=$3
-        size=$4
+        best=$4
+        size=$5
         connections=1
-        [ "$speed" -ge "$PARALLEL_BELOW" ] || connections=$CONNECTIONS
+        [ "$best" -ge "$PARALLEL_BELOW" ] || connections=$CONNECTIONS
         addresses=""
         best_address=dns
         if [ "$site" = "$github_site" ]; then
@@ -1673,14 +1678,14 @@ main() {
         show_test
         first_site=$(head -n 1 "$work/order")
         [ -n "$first_site" ] \
-            || fail "No release site served $name: $(awk '$2 == "failed" { print $1, $5 }' "$work/test/result" \
+            || fail "No release site served $name: $(awk '$2 == "failed" { print $1, $6 }' "$work/test/result" \
                 | while read -r failed_site failed_reason; do
                     echo "$(host_of "$(site_field "$failed_site" files)") ($failed_reason)"
                 done | paste -s -d ',' | sed 's/,/, /g')."
         using=""
-        if [ "$(awk -v i="$first_site" '$1 == i { print $3 }' "$work/test/result")" -lt "$PARALLEL_BELOW" ]; then
-            using=", $CONNECTIONS connections"
-        fi
+        best=$(awk -v i="$first_site" '$1 == i { print $4 }' "$work/test/result")
+        [ "$best" -ge "$PARALLEL_BELOW" ] || using=", $CONNECTIONS connections"
+        [ "$best" = 0 ] || using="$using (fastest connection $(speed_text "$best"))"
         echo "      Using $(site_name "$first_site")$using"
         step=$((step + 1))
         fetch_package "$name" "$expected" "$step"

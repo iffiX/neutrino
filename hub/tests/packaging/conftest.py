@@ -212,7 +212,8 @@ class GitHubStandIn:
     other bytes for every file but ``SHA256SUMS``. With ``is_expiring``,
     every signature issued before the first ranged download of a package is
     refused with 403 from then on. ``slow_starts`` holds the first bytes of
-    the ranges whose first request sends half its bytes and then holds.
+    the ranges whose first request sends half its bytes and then holds, and
+    ``chunk_delay_s`` sleeps after each chunk the file server sends.
     """
 
     REPOSITORY = "owner/neutrino"
@@ -228,6 +229,7 @@ class GitHubStandIn:
         self.is_expiring = False
         self.expired_below = 0
         self.slow_starts = set()
+        self.chunk_delay_s = 0.0
         self.signatures = 0
         self.page_name = "localhost" if is_resolvable else "github.invalid"
         self.api_name = "localhost" if is_resolvable else "api.invalid"
@@ -421,7 +423,13 @@ class _GitHubHandler(_ReleaseSiteHandler):
             self.wfile.flush()
             self._hold()
             return
-        self.wfile.write(data[start : end + 1])
+        sent = start
+        while sent <= end:
+            chunk = data[sent : min(sent + SITE_CHUNK_BYTES, end + 1)]
+            self.wfile.write(chunk)
+            self.wfile.flush()
+            sent += len(chunk)
+            time.sleep(site.chunk_delay_s)
 
 
 @pytest.fixture

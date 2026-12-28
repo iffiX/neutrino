@@ -484,7 +484,7 @@ again in place on a terminal and printed once for each tenth otherwise:
 [4/7] Testing the download sites (3 s)
       GitHub   63 KB/s  (link from api.github.com, 5 of 13 addresses answered)
       CNB      7.4 MB/s
-      Using CNB
+      Using CNB (fastest connection 3.9 MB/s)
 [5/7] Downloading neutrino-client_0.7.8_amd64.deb (87.5 MB) from CNB
       [###########.............]  46%  40.4/87.5 MB  5.1 MB/s  9 s left
 [6/7] Checking the file's SHA256 ............ ok
@@ -501,9 +501,10 @@ fastest into a temporary directory, checking it against `SHA256SUMS`. The
 test reads a site's file over two ranged connections at once, and a site's
 speed is the bytes of its connections over their time, the wait for the
 first byte counted. A site that sent nothing in the 3 seconds comes after
-those that did, and a site that failed is left out. At 2 MB/s or more the
-package comes over one connection; below, over 16 connections at once, each
-taking ranges of the file, a range being the file's size over 128, within
+those that did, and a site that failed is left out. When the site's fastest
+test connection measured 2 MB/s or more, the package comes over one
+connection, and the line that names the site chosen gives that speed; below,
+over 16 connections at once, each taking ranges of the file, a range being the file's size over 128, within
 256 KiB and 1 MiB. Every 8 seconds a connection that received less than half
 of the average connection's speed is closed, and curl ends one under 1 KB/s
 for 8 seconds; the range goes on from the byte it stopped at, on the next
@@ -548,7 +549,9 @@ One connection to a file server held 10 to 90 KB/s and 16 connections about
 45 MB package in half the time of one fetched again from its start, and
 closing connections under half of the average gave the most of the rules
 tried. From the United States every way works, the test measures far above
-2 MB/s, and the download is one connection.
+2 MB/s, and the download is one connection. The test's speed of GitHub is
+the sum over every file-server address, while one connection gets about
+what one address gives, so the fastest address alone sets the choice.
 
 `--uninstall` lists the Neutrino packages the machine holds, each with what
 its removal takes away and keeps, asks `Remove them? [y/N]` on the terminal,

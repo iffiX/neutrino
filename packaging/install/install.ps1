@@ -16,8 +16,8 @@
 # tag is read from latest.json on the sites and, for the site on GitHub,
 # from GitHub's API. Every site is tested for $NeutrinoTestSeconds in all,
 # and the package comes from the fastest, over $NeutrinoConnections
-# connections when the test measured under $NeutrinoParallelBelow bytes a
-# second; a site that fails or serves other bytes hands the download to the
+# connections when its fastest test connection measured under
+# $NeutrinoParallelBelow bytes a second; a site that fails or serves other bytes hands the download to the
 # next one. For the site on GitHub the script first reads GitHub's addresses
 # from $NeutrinoHostsUrl, and DNS is used when that file is not reached.
 # Every download runs curl.exe. $env:NEUTRINO_VERSION names the release,
@@ -68,7 +68,8 @@ $script:NeutrinoLinkWaitSeconds = 60
 $script:NeutrinoConnectSeconds = 4
 $script:NeutrinoStallSeconds = 20
 # The bytes one test connection asks for, and the speed in bytes a second
-# under which the download uses $NeutrinoConnections connections.
+# of a site's fastest test connection under which the download uses
+# $NeutrinoConnections connections.
 $script:NeutrinoSampleBytes = 4194304
 $script:NeutrinoParallelBelow = 2000000
 $script:NeutrinoConnections = 16
@@ -707,16 +708,18 @@ function Read-NeutrinoSample {
 function Get-NeutrinoVerdict {
     param($Samples)
     $speed = 0.0
+    $best = 0.0
     $isLate = (@($Samples).Count -eq 0)
     foreach ($sample in $Samples) {
         $speed += $sample.Speed
+        if ($sample.Speed -gt $best) { $best = $sample.Speed }
         if ($sample.Status -eq '000' -and $sample.Code -eq 28) { $isLate = $true }
     }
-    if ($speed -gt 0) { return @{ State = 'answered'; Speed = $speed; Reason = '' } }
-    if ($isLate) { return @{ State = 'late'; Speed = 0.0; Reason = '' } }
+    if ($speed -gt 0) { return @{ State = 'answered'; Speed = $speed; Best = $best; Reason = '' } }
+    if ($isLate) { return @{ State = 'late'; Speed = 0.0; Best = 0.0; Reason = '' } }
     $first = @($Samples)[0]
-    if ($first.Status -ne '000') { return @{ State = 'failed'; Speed = 0.0; Reason = "http_$($first.Status)" } }
-    return @{ State = 'failed'; Speed = 0.0; Reason = (Get-NeutrinoFailureReason $first.Code '000' 'timeout') }
+    if ($first.Status -ne '000') { return @{ State = 'failed'; Speed = 0.0; Best = 0.0; Reason = "http_$($first.Status)" } }
+    return @{ State = 'failed'; Speed = 0.0; Best = 0.0; Reason = (Get-NeutrinoFailureReason $first.Code '000' 'timeout') }
 }
 
 # Test every site with the file for the test's seconds in all: two ranged
@@ -771,9 +774,9 @@ function Test-NeutrinoSites {
             $verdict = Get-NeutrinoVerdict $samples
             if (-not $script:GitHubLink) {
                 if ($script:LinkReason -eq 'http_404') {
-                    $verdict = @{ State = 'failed'; Speed = 0.0; Reason = 'http_404' }
+                    $verdict = @{ State = 'failed'; Speed = 0.0; Best = 0.0; Reason = 'http_404' }
                 } else {
-                    $verdict = @{ State = 'late'; Speed = 0.0; Reason = '' }
+                    $verdict = @{ State = 'late'; Speed = 0.0; Best = 0.0; Reason = '' }
                 }
             }
         } else {
@@ -782,7 +785,8 @@ function Test-NeutrinoSites {
             $verdict = Get-NeutrinoVerdict $samples
             $size = Get-NeutrinoHeadSize $plain[$index][0].Head
         }
-        $results += [pscustomobject]@{ Index = $index; State = $verdict.State; Speed = $verdict.Speed; Size = $size; Reason = $verdict.Reason }
+        $results += [pscustomobject]@{ Index = $index; State = $verdict.State; Speed = $verdict.Speed; Best = $verdict.Best
+            Size = $size; Reason = $verdict.Reason }
     }
     return $results
 }
@@ -983,7 +987,7 @@ function Save-NeutrinoPackage {
         $siteText = Get-NeutrinoSiteName $result.Index
         $siteAddress = Get-NeutrinoHostOf (Get-NeutrinoSiteFiles $result.Index)
         $connections = 1
-        if ($result.Speed -lt $script:NeutrinoParallelBelow) { $connections = $script:NeutrinoConnections }
+        if ($result.Best -lt $script:NeutrinoParallelBelow) { $connections = $script:NeutrinoConnections }
         $addresses = @('dns')
         $bestAddress = 'dns'
         if ($result.Index -eq $script:GitHubSite) {
@@ -1264,7 +1268,8 @@ function Install-Neutrino {
                 throw "No release site served $($asset.Name): $($reasons -join ', ')."
             }
             $using = ''
-            if ($best[0].Speed -lt $script:NeutrinoParallelBelow) { $using = ", $($script:NeutrinoConnections) connections" }
+            if ($best[0].Best -lt $script:NeutrinoParallelBelow) { $using = ", $($script:NeutrinoConnections) connections" }
+            if ($best[0].Best -gt 0) { $using = "$using (fastest connection $(Format-NeutrinoSpeed $best[0].Best))" }
             Write-Host "      Using $(Get-NeutrinoSiteName $best[0].Index)$using"
             $step++
             Save-NeutrinoPackage -Name $asset.Name -Sha256 $asset.Sha256 -Results $results -Step $step -Steps $steps
