@@ -124,6 +124,22 @@ page.
 | A translation has two authors: a writer who translates the page, and a reader who did not write it and checks it against its source page, the other page, the language's register file, this section and `checklist.md`, listing every finding with its line. The writer fixes each finding, and the round ends when the reader finds none. | A writer does not see the errors of their own text, and a meaning lost in translation shows only beside the source. |
 | `python3 docs/check_translations.py` passes: the same pages as the Chinese tree, and the same headings, pictures, links and code blocks as each page's source. | Structure drift is mechanical and a script finds it faster than a reader. |
 
+## Blog articles for other regions
+
+A blog article posted for readers in another region and language (dev.to, Medium,
+Qiita and the like) is localized, not translated line for line: it keeps the source
+article's steps, pictures and part numbers, and rewrites every passage whose advice
+holds only where the source was written.
+
+| Rule | Why |
+| --- | --- |
+| The advice names what a reader in that region uses: the providers, prices, currencies, carriers, places and measurements of the reader's own country. A provider, price, carrier or place that serves only the source region is not named in the text. A screenshot of a product list that shows one may stay, since it shows the product as it is. | A reader picks a setup from their own situation; advice for another country tells them nothing and marks the article as foreign. |
+| Each setup the reader may be in (home and office, a trip, an airport or a plane, abroad reaching home) gets which service to use and why, then why the product: what it does that the single services do not. A measurement taken far from the reader stays as a demonstration of the upper limit, after that advice. | The reader came to learn what to use in their case; a remote test proves the reach once the choice is made. |
+| The opening says who the writer is, what they were trying to do and what got in the way, before the product appears. | A reader follows a problem they recognise. |
+| A number the localized advice would need is measured in the reader's region or left out, with a sentence that needs no number in its place; it is never estimated. | A guessed number in a tutorial is a claim the reader can check and find false. |
+| A diagram whose text changes is redrawn from its source file. A third-party site's label is given in the reader's language only. | A picture that still names the source region contradicts the text beside it. |
+| Each site receives the original picture files; a post on one site is never imported into another. | Each copy stays complete if another site changes or removes its copy. |
+
 ## Landing README
 
 Reader: someone on GitHub deciding in one screen whether to install. The README
