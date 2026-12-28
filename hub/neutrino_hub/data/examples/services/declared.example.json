@@ -1,5 +1,5 @@
 {
-  "_comment": "Services declared on machines the hub does not run — a NAS's Samba, an HTTP server, a plain TCP or UDP port, managed from the Services page. The hub probes each one for health, a generic_udp one excepted, and publishes it to devices. No secrets live here: a share's login is typed on the machine that mounts it.",
-  "_comment_fields": "Each entry: id (panel-assigned uuid), name, kind (samba | http | generic_tcp | generic_udp), host, port, description, created_at. An http entry adds scheme (http | https) and path; a samba entry adds shares, each {name}. The list ships empty; the panel fills it.",
-  "services": []
+  "_comment": "The apps declared on machines the hub does not run, such as a NAS's share, an HTTP server or a plain TCP or UDP port, managed from the Services page. The hub probes each entry for health, a UDP port entry excepted, and publishes it to devices. No secrets live here: a share's login is typed on the machine that mounts it.",
+  "_comment_fields": "Each app: id (panel-assigned uuid), name, host, description, created_at, entries. Each entry: type (web | port | file), port; a web entry adds scheme (http | https) and path; a port entry adds protocol (tcp | udp); a file entry adds share, an SMB share's name, with port 445 when blank. The list ships empty; the panel fills it.",
+  "apps": []
 }
