@@ -114,6 +114,10 @@ Never a borderless button for a standalone action: it reads as text until
 hovered. A borderless control reads as one that cannot be pressed, so a
 disabled button is the other thing allowed to lose its border.
 
+A disabled button of every tier carries no glow, the committing one among
+them: a glow on a button that cannot be pressed points at a next step there
+is not.
+
 ## One picker for every choice
 
 A control that offers a list to choose from is the picker `picker.tsx` draws,
