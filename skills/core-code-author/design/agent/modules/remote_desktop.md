@@ -26,25 +26,32 @@ service names:
    is not its own (a person's own RustDesk), in `remote_desktop/kept/` under
    the state root, and records what it registers in
    `remote_desktop/registered.json`.
-1. It writes the settings files with the host stopped: the direct
-   connection on port 21118, the rendezvous and relay servers set to the
-   machine's own loopback, `127.0.0.1`, because an empty value means
-   upstream's public server; `allow-drm-capture` on, which on Linux has
-   RustDesk read the screen from the kernel's display and on Windows and
-   macOS is read by nothing; and the seat password as `password = '<p>'` in
-   the service's own `RustDesk.toml`, since `--password` from a copy outside
-   the standard place sets nothing. On Linux and macOS that file also gets an
-   id and a key pair when it holds none, whoever is at the screen. The options
-   also go into the `RustDesk2.toml` of every account that can come to the
-   screen. The agent writes no password into an account's `RustDesk.toml`.
-   Every file it writes is copied to `kept/` before its first write and put
-   back when the switch goes off.
+1. It writes the settings files with the host stopped: the options of the
+   table below into the service's `RustDesk2.toml`, and the seat password as
+   `password = '<p>'` in the service's own `RustDesk.toml`, since
+   `--password` from a copy outside the standard place sets nothing. On Linux
+   and macOS that file also gets an id and a key pair when it holds none,
+   whoever is at the screen. The options also go into the `RustDesk2.toml` of
+   every account that can come to the screen. The agent writes no password
+   into an account's `RustDesk.toml`. Every file it writes is copied to
+   `kept/` before its first write and put back when the switch goes off.
 1. It registers and starts its copy under RustDesk's names, as the
    platform table's "RustDesk" row says for each system, so the system's own
    service manager brings the host back after a restart and at each login.
    On Linux it also links `/usr/lib/rustdesk/libdrmtap.so.0` to its copy's
    `lib/libdrmtap.so.0` when nothing is at that path, and the switch off
    removes that link.
+
+| Option | Value | Reason |
+| --- | --- | --- |
+| `direct-server`, `direct-access-port` | `Y`, `21118` | A peer connects straight to the host on that port, with no server between. |
+| `whitelist` | `127.0.0.1,::1` | The agent's forward dials 21118 on the machine's loopback. A connection from any other address is closed before the seat password is asked, so a seat password a removed client kept opens nothing from the LAN. |
+| `custom-rendezvous-server`, `relay-server` | `127.0.0.1` | An empty value means upstream's public server. |
+| `allow-auto-update` | `N` | The agent's package carries the copy. |
+| `verification-method`, `approve-mode` | `use-permanent-password`, `password` | The seat password alone admits a peer, with nobody at the screen to accept it. |
+| `enable-file-transfer` | `Y` | A peer copies files, and the clipboard stays on by RustDesk's own default. |
+| `enable-tunnel`, `enable-audio`, `enable-terminal`, `enable-remote-restart` | `N` | The hub publishes the screen, the input, the clipboard and files. A port tunnel, a shell or a restart of the machine through RustDesk would reach past what a client's permission names. |
+| `allow-drm-capture` | `Y` | On Linux RustDesk reads the screen from the kernel's display; on Windows and macOS nothing reads it. |
 
 **RustDesk reads a Linux screen from the kernel.** RustDesk 1.5.5 reads what
 the display shows through the kernel's display driver, from its root service,
@@ -97,12 +104,14 @@ the loopback, and stay otherwise, with the same skips.
 | On a Wayland seat whose screen RustDesk does not read from the kernel, the account's `RustDesk2.toml`, where RustDesk stores the screen permission, is read as the account; root's is read through no link and waiting on no pipe. | The seat's attention is read every 15 seconds, and a pipe at that path would stop the agent. |
 
 While the switch is on, the agent reads the service's two settings files when
-it starts, before any host starts, and at each report. When `RustDesk2.toml`
-no longer holds the two servers at the loopback, or `RustDesk.toml` no longer
-holds an id and a key pair or holds another password, the agent stops the host,
-writes both files and starts the host. A file of no bytes is RustDesk in the
-middle of a write and is read again at the next look. While the files hold all
-of it, the check is two file reads.
+it starts, before any host starts, and at each report, on Linux, macOS and
+Windows alike. When `RustDesk2.toml` no longer holds every option of the table
+with its value, or `RustDesk.toml` holds another password, or on Linux and
+macOS no longer holds an id and a key pair, the agent stops the host, writes
+both files and starts the host. A person at the machine who opens 21118 to
+the LAN in RustDesk's own window is undone at the next report. A file of no
+bytes is RustDesk in the middle of a write and is read again at the next look.
+While the files hold all of it, the check is two file reads.
 
 RustDesk stores the password sealed: `00`, then base64 of the format byte 1,
 a 24-byte nonce and the secretbox ciphertext. The key is the machine id, cut
@@ -136,7 +145,11 @@ The panel shows it on the Credentials page, masked until **Reveal**, beside
 **Copy** and **Rotate** ([../../ui_behavior.md](../../ui/ui_behavior.md), "The
 Credentials page"); the machine page's Remote desktop tab offers **Reset
 seat password**, which generates a new one and disconnects every viewer, as
-**Rotate** does. A client that presses
+**Rotate** does. The hub also generates a new one for each machine whose
+desktop a client could open and no longer can: the client is removed or
+switched off, or its permission, its own or the default it follows, loses
+`rdp` or that machine. Such a client may have read the old password, and the
+new one reaches the machine with its next state. A client that presses
 **Connect** sends a `service` frame, the hub unseals the password for that
 one reply, and the viewer is spawned with it.
 

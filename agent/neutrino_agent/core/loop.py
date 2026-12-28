@@ -675,7 +675,9 @@ class Agent:
                 }
             return False
         control = TransportControlClient(
-            connect=functools.partial(open_local, transport.listen),
+            connect=functools.partial(
+                open_local, transport.listen, server_pid=transport.pid
+            ),
             secret=transport.secret,
             on_event=functools.partial(self._on_event_of, generation),
             on_frame=functools.partial(self._on_frame_of, generation),

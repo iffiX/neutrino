@@ -141,14 +141,18 @@ COMFYUI_DARWIN_OUTPUT_PATH = "/Library/Logs/Neutrino/agent/comfyui.log"
 COMFYUI_DARWIN_UNLOAD_TIMEOUT_S = 30
 COMFYUI_DARWIN_UNLOAD_POLL_S = 0.5
 
-# Windows: the account the service and uv run as, by its SID, the scheduled task, its
-# description's marker, its script, the one-shot task uv runs in and how
-# often it is read, the server's log, and how a stop and an uninstall wait.
-COMFYUI_WINDOWS_ACCOUNT = "S-1-5-19"
-COMFYUI_WINDOWS_SERVICE_SID = "*S-1-5-19"
+# Windows: the local account the service and uv run as and its full name,
+# the account an earlier build ran them as, the scheduled task's priority,
+# the scheduled task, its description's marker, its script, the one-shot
+# task uv runs in and how often it is read, the server's log, and how a stop
+# and an uninstall wait.
+COMFYUI_WINDOWS_ACCOUNT = "neutrino_comfyui"
+COMFYUI_WINDOWS_ACCOUNT_FULL_NAME = "Neutrino ComfyUI"
+COMFYUI_WINDOWS_EARLIER_SID = "S-1-5-19"
+COMFYUI_WINDOWS_TASK_PRIORITY = 4
 # The SIDs whose own entries stay on the shared folders beside the default
-# account's: SYSTEM, the administrators and LOCAL SERVICE.
-COMFYUI_WINDOWS_KEPT_SIDS = ("S-1-5-18", "S-1-5-32-544", "S-1-5-19")
+# account's and the service account's: SYSTEM and the administrators.
+COMFYUI_WINDOWS_KEPT_SIDS = ("S-1-5-18", "S-1-5-32-544")
 COMFYUI_WINDOWS_TASK = "neutrino_comfyui"
 COMFYUI_WINDOWS_TASK_MARKER = "neutrino:"
 COMFYUI_WINDOWS_SCRIPT_NAME = "serve.cmd"

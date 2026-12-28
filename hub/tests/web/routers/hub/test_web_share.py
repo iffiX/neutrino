@@ -641,7 +641,7 @@ def test_a_visitor_of_a_container_module_s_page_uses_it_as_its_one_user(code, ac
     [
         ({"os": "linux", "arch": "amd64"}, "neutrino_comfyui"),
         ({"os": "darwin", "arch": "arm64"}, "neutrino_comfyui"),
-        ({"os": "windows", "arch": "amd64"}, "LOCAL SERVICE"),
+        ({"os": "windows", "arch": "amd64"}, "neutrino_comfyui"),
         (None, "neutrino_comfyui"),
     ],
 )

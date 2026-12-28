@@ -192,9 +192,9 @@ class ChildProcessSupervisor:
                 is none.
             clock: Returns the time in seconds; None is ``time.monotonic``.
             log: Called with each progress line.
-            on_secret: Called with ``(name, secret)`` each time a child whose
-                secret rides its standard input is started; None tells
-                nobody.
+            on_secret: Called with ``(name, secret, pid)`` each time a child
+                whose secret rides its standard input is started, ``pid``
+                the child's process id; None tells nobody.
             make_secret: Returns a fresh secret for such a child; None makes
                 32 random bytes in hex.
         """
@@ -229,8 +229,8 @@ class ChildProcessSupervisor:
         """Hand every secret written to a child to one callable.
 
         Args:
-            on_secret: Called with ``(name, secret)`` each time a child whose
-                secret rides its standard input is started; None tells
+            on_secret: Called with ``(name, secret, pid)`` each time a child
+                whose secret rides its standard input is started; None tells
                 nobody.
         """
         self._on_secret = on_secret
@@ -480,7 +480,7 @@ class ChildProcessSupervisor:
         child.process = process
         child.started_at = self._clock()
         if secret and self._on_secret is not None:
-            self._on_secret(name, secret)
+            self._on_secret(name, secret, int(getattr(process, "pid", 0) or 0))
         self._log(f"{name} started as {getattr(process, 'pid', '?')}")
         if self._on_started is not None:
             try:

@@ -89,7 +89,16 @@ JOB_OBJECT_BASIC_ACCOUNTING_INFORMATION_CLASS = 1
 
 # A file's access list, set whole and cut off from its parent's.
 SE_FILE_OBJECT = 1
+OWNER_SECURITY_INFORMATION = 0x00000001
 DACL_SECURITY_INFORMATION = 0x00000004
+
+# A pipe opened as a client: its server may read who the caller is and never
+# act as it.
+SECURITY_SQOS_PRESENT = 0x00100000
+SECURITY_IDENTIFICATION = 0x00010000
+# The owners a pipe made by a service of SYSTEM's can have: SYSTEM, or the
+# administrators, both out of any other account's reach.
+SYSTEM_PIPE_OWNER_SIDS = ("S-1-5-18", "S-1-5-32-544")
 PROTECTED_DACL_SECURITY_INFORMATION = 0x80000000
 
 # Console modes a raw terminal sets and clears: keys as VT sequences in,
@@ -734,6 +743,17 @@ class Win32Libraries:
             ctypes.c_void_p,
         ]
         self.advapi32.ConvertSidToStringSidW.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+        ]
+        self.advapi32.GetSecurityInfo.restype = DWORD
+        self.advapi32.GetSecurityInfo.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_int,
+            DWORD,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
             ctypes.c_void_p,
             ctypes.c_void_p,
         ]

@@ -778,3 +778,72 @@ def test_a_dropped_control_connection_ends_every_session_and_is_dialled_again(
     assert dropped == [(device_id_of(recorded), True)]
     assert runtime.ollama_gateway.forgotten == 2
     assert runtime.ollama_kept.forgotten == 2
+
+
+# --- the Windows pipe and the process serving it ---
+
+
+class PipeTransport:
+    """The asyncio transport of a pipe a test opens, its handle 77."""
+
+    def __init__(self):
+        self.is_closed = False
+
+    def get_extra_info(self, name, default=None):
+        return type("Pipe", (), {"handle": 77})() if name == "pipe" else default
+
+    def close(self):
+        self.is_closed = True
+
+    def is_closing(self):
+        return self.is_closed
+
+
+class PipeLoop:
+    """The running loop, with ``create_pipe_connection`` played."""
+
+    def __init__(self, loop):
+        self._loop = loop
+        self.transport = PipeTransport()
+
+    async def create_pipe_connection(self, factory, address):
+        factory()
+        return self.transport, None
+
+    def __getattr__(self, name):
+        return getattr(self._loop, name)
+
+
+def open_pipe(monkeypatch, *, served_by, expected):
+    """open_local_connection on Windows against a pipe served by one process."""
+    from neutrino_hub.modules.channel import local_channel
+
+    monkeypatch.setattr(local_channel.sys, "platform", "win32")
+
+    async def scenario():
+        loop = PipeLoop(asyncio.get_running_loop())
+        monkeypatch.setattr(local_channel.asyncio, "get_running_loop", lambda: loop)
+        try:
+            reader, writer = await local_channel.open_local_connection(
+                r"\\.\pipe\neutrino_hub_transport",
+                server_pid_of=lambda: expected,
+                pipe_server_pid=lambda handle: served_by,
+            )
+        except PermissionError:
+            return "refused", loop.transport.is_closed
+        return "opened", loop.transport.is_closed
+
+    return asyncio.run(scenario())
+
+
+def test_the_pipe_of_the_transport_this_process_started_is_used(monkeypatch):
+    assert open_pipe(monkeypatch, served_by=4242, expected=4242) == ("opened", False)
+
+
+def test_a_pipe_another_process_made_is_closed_before_the_secret(monkeypatch):
+    """Any account may make a pipe of a free name and wait for the secret."""
+    assert open_pipe(monkeypatch, served_by=999, expected=4242) == ("refused", True)
+
+
+def test_a_pipe_with_no_transport_started_is_refused(monkeypatch):
+    assert open_pipe(monkeypatch, served_by=999, expected=0) == ("refused", True)

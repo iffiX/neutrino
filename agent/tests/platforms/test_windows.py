@@ -989,13 +989,17 @@ def with_profiles(monkeypatch, names):
     )
 
 
-def test_the_accounts_are_the_enabled_people_without_the_builtin_or_share_ones(
+def test_the_accounts_are_the_enabled_people_without_the_builtin_share_or_service_ones(
     monkeypatch,
 ):
-    with_profiles(monkeypatch, {"zoe", "hanha", "media", "old", "Administrator"})
+    with_profiles(
+        monkeypatch,
+        {"zoe", "hanha", "media", "old", "Administrator", "neutrino_ollama"},
+    )
     reading = users_reading(
         [
             user("zoe"),
+            user("neutrino_ollama", "Neutrino service account"),
             user("Administrator", "Built-in account"),
             user("DefaultAccount"),
             user("WDAGUtilityAccount"),

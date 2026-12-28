@@ -31,6 +31,7 @@ from neutrino_client.tailscale.constants import (  # noqa: E402
     CLIENT_TAILSCALE_STATE_DIR_DARWIN,
     TAILSCALE_BUNDLED_PATHS,
     TAILSCALE_LOGS_DIR_VARIABLE,
+    TAILSCALE_NO_LOGS_FLAG,
 )
 
 # The release packaging/build/build_tailscale.py builds, the hub's own pin
@@ -205,6 +206,7 @@ def darwin_daemons(installed_contents: Path, log_dir: str) -> tuple:
         f" --socket={CLIENT_TAILSCALE_SOCKET_PATH_DARWIN}"
         f" --tun={CLIENT_TAILSCALE_INTERFACE_NAMES['darwin']}"
         f" --port={CLIENT_TAILSCALE_PORT}"
+        f" {TAILSCALE_NO_LOGS_FLAG}"
     )
     return (
         {

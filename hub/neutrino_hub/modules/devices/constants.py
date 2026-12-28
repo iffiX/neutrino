@@ -430,7 +430,7 @@ DEVICE_COMFYUI_TOOL_MODULES = ("claude_code", "codex", "opencode")
 DEVICE_COMFYUI_USERS = {
     "linux": "neutrino_comfyui",
     "darwin": "neutrino_comfyui",
-    "windows": "LOCAL SERVICE",
+    "windows": "neutrino_comfyui",
 }
 # The shared models folder on each system, under the agent's state root
 # (agent/modules/comfyui.md, "The shared folders"), written as an uninstall

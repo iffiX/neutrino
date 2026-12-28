@@ -18,8 +18,9 @@ macOS it takes the service's settings when root's ``RustDesk.toml`` holds an
 id and a key pair, and otherwise keeps its own and sends them to the service.
 So that file holds both before the service starts, whoever is at the screen,
 and every account that can come to the screen gets the options too. At each
-report the host writes root's settings again when they no longer hold the
-servers, the id and key pair, or the password.
+report, on every system, the host writes the service's settings again when
+they no longer hold every option, the password, or on Linux and macOS the id
+and key pair.
 
 **A share is declared only once it listens.** The host reads the system's
 socket table for its copy on the direct port; it opens no connection to it.
@@ -272,14 +273,15 @@ class RdpShareHost:
             self._listened_at = 0.0
 
     def repair_settings(self) -> None:
-        """Write root's settings again when they no longer hold the servers,
-        an id and a key pair, or the seat password, while the switch is on.
+        """Write the service's settings again when they no longer hold every
+        option, the seat password, or where the session's host takes them an
+        id and a key pair, while the switch is on.
 
         Called at each report: a read of two files alone while they hold them.
         A turn on which another change of the share holds the lock is skipped.
         A failure is logged.
         """
-        if not self._is_seat_synced() or not os.path.isfile(self._registered_path()):
+        if not os.path.isfile(self._registered_path()):
             return
         password = self._read_password() or self._seat_password
         if not self._is_service_unsettled(password):
@@ -582,31 +584,33 @@ class RdpShareHost:
         self._listened_at = 0.0
 
     def _is_service_unsettled(self, password: str) -> bool:
-        """Whether root's settings no longer hold the servers, an id and a key
-        pair, or the seat password; a file being written counts as holding
-        them until the next look."""
+        """Whether the service's settings no longer hold every option, the
+        seat password, or where the session's host takes them an id and a key
+        pair; a file being written counts as holding them until the next
+        look."""
         options, service = self._settings_paths("")[:2]
         if rustdesk.is_being_written(options) or rustdesk.is_being_written(service):
             return False
-        if not rustdesk.holds_options(options, REMOTE_DESKTOP_SERVER_OPTIONS):
+        if not rustdesk.holds_options(options, REMOTE_DESKTOP_OPTIONS):
             return True
-        if not rustdesk.has_identity(service):
+        if self._is_seat_synced() and not rustdesk.has_identity(service):
             return True
         return bool(password) and self._is_password_lost(password)
 
     def _is_password_lost(self, password: str) -> bool:
-        """Whether root's ``RustDesk.toml`` holds an id, a key pair and a
-        password other than the seat password; a sealed value that does not
-        open with this machine's id counts as kept."""
+        """Whether the service's ``RustDesk.toml`` holds a password other than
+        the seat password, after RustDesk gave it an id and a key pair where
+        the session's host takes them; a sealed value that does not open with
+        this machine's id counts as kept."""
         path = self._service_password_path()
-        if not rustdesk.has_identity(path):
+        if self._is_seat_synced() and not rustdesk.has_identity(path):
             return False
         stored = rustdesk.stored_password(path, self._machine_id)
         return stored is not None and stored != password
 
     def _is_seat_synced(self) -> bool:
-        """Whether a session's host here sends its settings to root's
-        service."""
+        """Whether a session's host here takes the service's settings only
+        once they hold an id and a key pair, and sends its own otherwise."""
         return self._platform.os_name in REMOTE_DESKTOP_SYNCED_OS_NAMES
 
     def _service_password_path(self) -> str:

@@ -879,6 +879,13 @@ Every connection to the listener opens with one JSON line that holds
 connection whose first line holds another secret, or none within one
 second, is closed with nothing written.
 
+On Windows the hub's Python and the agent send that line only after
+`GetNamedPipeServerProcessId` on the open pipe names the transport they
+started as their child, and close the pipe unused otherwise. Any account can
+make a pipe of a name no process holds, for example while the transport
+starts again, and the first line on every connection is the secret; the
+agent's connections also carry its private key in `dial`.
+
 | Role | How the transport receives the secret |
 | --- | --- |
 | hub on Linux | `control_secret` under the transport's state directory, 32 random bytes in hex, mode 0640, owned by root with the transport's group; the panel's process writes it when it is missing, and the transport reads it at its start, exiting when it is not there yet, so its unit starts it again |

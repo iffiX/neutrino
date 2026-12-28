@@ -80,35 +80,54 @@ LOGGER = logging.getLogger(__name__)
 
 class TransportSecretHolder:
     """The local channel's secret the supervisor made for the transport's
-    current run, on macOS and Windows; empty while no run was started."""
+    current run, on macOS and Windows, and that run's process id; empty and
+    0 while no run was started."""
 
     def __init__(self):
         self._lock = threading.Lock()
         self._secret = ""
+        self._pid = 0
 
-    def set(self, secret: str) -> None:
-        """Keep the secret the child was just handed."""
+    def set(self, secret: str, pid: int = 0) -> None:
+        """Keep the secret the child was just handed, and its process id."""
         with self._lock:
             self._secret = secret
+            self._pid = int(pid)
 
     def get(self) -> str:
         """The secret the current run holds, empty for none."""
         with self._lock:
             return self._secret
 
+    def pid(self) -> int:
+        """The current run's process id, 0 for none."""
+        with self._lock:
+            return self._pid
+
 
 SECRET_HOLDER = TransportSecretHolder()
 
 
-def hold_secret(name: str, secret: str) -> None:
+def hold_secret(name: str, secret: str, pid: int = 0) -> None:
     """Keep the secret the supervisor wrote to the transport at its start.
 
     Args:
         name: The child's name; another child's secret is not kept.
         secret: The secret.
+        pid: The child's process id, the one the Windows pipe must be
+            served by.
     """
     if name == TRANSPORT_SERVICE_NAME:
-        SECRET_HOLDER.set(secret)
+        SECRET_HOLDER.set(secret, pid)
+
+
+def transport_process_id() -> int:
+    """The process the supervisor started the transport as, 0 for none.
+
+    Returns:
+        The process id of the current run.
+    """
+    return SECRET_HOLDER.pid()
 
 
 def control_socket_address() -> str:

@@ -505,6 +505,7 @@ def test_tailscaled_runs_as_the_daemons_child_on_a_protected_pipe(
         "--tun=NeutrinoTailscale",
         "--port=41642",
         "--windows-mode=dev",
+        "--no-logs-no-support",
     ]
     assert env["TS_LOGS_DIR"] == state
 

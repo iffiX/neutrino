@@ -114,19 +114,56 @@ def test_a_task_is_registered_at_boot_under_the_login_with_no_time_limit():
     assert "Get-NeutrinoLogonRefusal $Request.account" in register
 
 
-def test_a_task_of_system_s_is_registered_at_boot_with_no_login():
-    register = body("task_write_system")
+def test_a_task_takes_the_priority_asked_for():
+    register = body("task_write")
 
-    assert "New-ScheduledTaskTrigger -AtStartup" in register
-    assert "-ExecutionTimeLimit ([TimeSpan]::Zero)" in register
-    assert "-RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1)" in register
-    assert "-Priority 4" in register
-    assert "New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount" in (
-        register
+    assert "if ($Request.priority) {" in register
+    assert "$settings.Priority = [int]$Request.priority" in register
+    assert register.index("$settings.Priority") < register.index(
+        "Register-ScheduledTask"
     )
-    assert "-Principal $principal" in register
-    assert "-Description $Request.description" in register
-    assert "-Password" not in register
+
+
+def test_no_task_runs_as_system_or_a_service_account_but_a_profile_s_removal():
+    others = [
+        text
+        for name, text in functions().items()
+        if name != "Remove-NeutrinoServiceAccount"
+    ]
+    assert not [text for text in others if "LogonType ServiceAccount" in text]
+    assert not [text for text in others if "-UserId 'SYSTEM'" in text]
+    assert "task_write_system" not in WINDOWS_POWERSHELL_HOST_OPS
+    assert "task_write_service" not in WINDOWS_POWERSHELL_HOST_OPS
+    assert "task_run_service" not in WINDOWS_POWERSHELL_HOST_OPS
+
+
+def test_a_service_account_is_made_hidden_with_a_fixed_password_and_read_back():
+    write = body("service_account_write")
+    read = body("service_account_read")
+    remove = body("service_account_remove")
+
+    assert "-PasswordNeverExpires -UserMayNotChangePassword" in write
+    assert "-AccountNeverExpires" in write
+    assert "-UserMayChangePassword $false" in write
+    assert "SpecialAccounts\\UserList" in write and "-Value 0" in write
+    assert "Remove-LocalGroupMember -SID $sid -Member $Request.account" in write
+    assert "Add-LocalGroupMember" not in write
+    assert "$secret.AppendChar($character)" in write
+    assert "is_password_expiring = ($null -ne $user.PasswordExpires)" in read
+    assert "can_change_password = [bool]$user.UserMayChangePassword" in read
+    assert "objectSid" in read
+    assert "$filter = \"SID='$($Request.sid)'\"" in remove
+    assert "Get-CimInstance -ClassName Win32_UserProfile -Filter $filter" in remove
+    assert remove.index("Remove-CimInstance") < remove.index("Remove-LocalUser")
+    assert "ProfileList\\$($Request.sid)" in remove
+    assert "if ($is_left -and -not $Request.is_deferred) {" in remove
+    assert "New-ScheduledTaskTrigger -AtStartup" in remove
+    assert "Unregister-ScheduledTask -TaskName $task" in remove
+    assert '$task = "$($Request.task_prefix)$($Request.sid)"' in remove
+    assert "ProfileImagePath" in remove
+    assert "& cmd.exe /c rmdir /s /q $folder" in remove
+    assert "Remove-Item " not in remove
+    assert remove.index("Register-ScheduledTask") < remove.index("Remove-LocalUser")
 
 
 def test_a_one_shot_task_has_a_time_limit_and_starts_once_registered():

@@ -305,6 +305,15 @@ reads the asking account and process from the kernel, by `SO_PEERCRED` on
 Linux, `LOCAL_PEERCRED` and `LOCAL_PEERPID` on macOS, and pipe
 impersonation with `GetNamedPipeClientProcessId` on Windows.
 
+On Windows a client opens the daemon's pipe with
+`SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION`, so the server reads who
+called and cannot act as the caller, and sends its request only when the
+pipe's owner is SYSTEM or the administrators. While the daemon is stopped
+any account can make a pipe of its name, and a request carries the overlay
+keys and the files password; no other account can make SYSTEM or the
+administrators a pipe's owner. A client of the agent's control pipe opens
+and checks it the same way.
+
 | Rule | Reason |
 | --- | --- |
 | Only `hold` makes a holder, and the daemon keeps the holder's account, its process id and a handle on that process: a pidfd on Linux, a kqueue process event on macOS, a process handle on Windows. The holder frees only when that process ends. | The handle is held open, so a process id the system reuses for another process never passes as the holder. |

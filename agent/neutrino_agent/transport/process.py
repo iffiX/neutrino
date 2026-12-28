@@ -119,6 +119,11 @@ class TransportProcess:
         self.secret = ""
         self._process: "subprocess.Popen | None" = None
 
+    @property
+    def pid(self) -> int:
+        """The child's process id; 0 while none was started."""
+        return self._process.pid if self._process is not None else 0
+
     def is_running(self) -> bool:
         """Whether the child runs."""
         return self._process is not None and self._process.poll() is None
@@ -171,7 +176,11 @@ class TransportProcess:
                 self.stop()
                 raise OSError(f"the transport exited with {code} at its start")
             try:
-                open_local(self.listen, timeout_s=TRANSPORT_START_POLL_S).close()
+                open_local(
+                    self.listen,
+                    server_pid=process.pid,
+                    timeout_s=TRANSPORT_START_POLL_S,
+                ).close()
                 return
             except OSError:
                 if time.monotonic() >= deadline:
@@ -243,7 +252,7 @@ def one_shot_transport(platform, *, on_event=None, on_frame=None, log=print):
     )
     process.start()
     control = TransportControlClient(
-        connect=functools.partial(open_local, process.listen),
+        connect=functools.partial(open_local, process.listen, server_pid=process.pid),
         secret=process.secret,
         on_event=on_event or _drop,
         on_frame=on_frame or _drop,

@@ -37,6 +37,25 @@ methods.
 | --- | --- |
 | A program published in two editions, an international one and a mainland one, is two modules, each with its own name, manifest, page and catalog card. Qoder CLI's international edition is `qoder_cli` ([modules/qoder_cli.md](modules/qoder_cli.md)). | The two editions sign in to two services with two accounts, and each machine needs the one its person holds an account of; one module holds one install, one version list and one updater. |
 
+## A service's own account on Windows
+
+Ollama and ComfyUI run on Windows as a local account the module makes,
+`neutrino_ollama` and `neutrino_comfyui`, as they do on Linux and macOS.
+`platforms/windows_service_account.py` makes and removes such an account
+for both, through the agent's PowerShell host and the local security
+policy. The module's `account` step makes it, and its scheduled task and
+every one-shot task of the module run under its login.
+
+| Rule | Reason |
+| --- | --- |
+| The agent makes the password, 32 random bytes in URL-safe base64 with `Aa1!` after them, and keeps it in `service_accounts\<account>.password` under the state root, a file SYSTEM and the administrators alone read. It never appears in a log or on a command line. A kept password Windows refuses, or none kept, is replaced at the next `account` step. | A task under an account's login stores the password with the Task Scheduler, and the agent registers the task again at each change. The four characters meet Windows' complexity rule wherever a policy turns it on. |
+| The password never expires, and the account cannot change it. The sign-in screen hides it, an entry of 0 under `Winlogon\SpecialAccounts\UserList`. | No person signs in as the account, and an expired password stops the task at a boot. |
+| The local security policy grants the account "Log on as a batch job", `SeBatchLogonRight`, and denies it the console, RDP and the network: `SeDenyInteractiveLogonRight`, `SeDenyRemoteInteractiveLogonRight` and `SeDenyNetworkLogonRight`. | A task under the account's login signs in with a batch logon. The account is the service's alone. |
+| The account is in no local group. | Its token holds the Users group through Authenticated Users, which reads the module's directory. A group adds rights the service has no use for. |
+| Each setting is read back before the account counts as made, and one that does not read back fails the step `user_create_failed {user, detail}`. An account of the name whose description is not `Neutrino service account` is refused the same way and never changed. | A setting Windows ignores leaves the account other than the module needs. A local account of the name can be a person's, or the file share's, whose password is its person's. |
+| The uninstall removes the account's rights, its profile, found by the account's SID in `ProfileList` and removed through `Win32_UserProfile`, then the account and its password file. A profile folder left after its entry is gone, the one `ProfileImagePath` named, is deleted with `rmdir /s /q`, which follows no junction. A profile Windows keeps loaded is tried three times, 2 seconds apart; then the account goes, and the task `neutrino_profile_removal_<SID>` of SYSTEM's tries the profile the same way at each start, every 10 seconds for 2 minutes, and unregisters itself once its entry and its folder are gone. | Windows makes a profile at the account's first batch logon. A profile's path is the one `ProfileList` names, and a removed account leaves its rights in the policy under its SID. In the lab Windows 11 kept the hive of an account whose task had stopped loaded until the next start, 10 minutes and more after the task and the account were gone, and refused the profile's removal with "being used by another process"; no process held a handle to the hive. At a start one of two such removals failed once and worked a minute later, and once `Win32_UserProfile` removed the entry and left the folder whole. |
+| The task under the account's login runs at the normal priority. A start of the task when it does not run registers it again with the login first. | The Task Scheduler's own priority is below normal, which slows the server. Windows can refuse the login a task keeps at a boot ("The run"). |
+
 ## Capabilities
 
 The capability chip (功能) names what a module gives a person, in one chip

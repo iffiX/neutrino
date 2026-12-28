@@ -96,7 +96,7 @@ def ask_client_daemon(
     if _is_pipe(address):
         from neutrino_client.platforms.windows_pipe import open_duplex_pipe
 
-        connection = open_duplex_pipe(address, api=pipe_api)
+        connection = open_duplex_pipe(address, api=pipe_api, is_system_served=True)
         connection.settimeout(timeout_s)
     else:
         connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)

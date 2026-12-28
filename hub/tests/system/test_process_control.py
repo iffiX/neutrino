@@ -166,13 +166,14 @@ def test_the_service_tells_on_secret_of_each_secret_written_to_a_child(
 
     controller.supervise(
         {"transport": transport},
-        on_secret=lambda name, secret: told.append((name, secret)),
+        on_secret=lambda name, secret, pid: told.append((name, secret, pid)),
     )
 
     (child,) = popen.started
-    ((name, secret),) = told
+    ((name, secret, pid),) = told
     assert name == "transport"
     assert child.stdin_text == secret + "\n"
+    assert pid == child.pid
 
 
 def test_a_start_line_handed_over_is_kept_for_the_next_start(
