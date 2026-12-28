@@ -184,7 +184,10 @@ const TEST_PATH_MS = 2400;
 const TEST_REACH_PATH_MS = 700;
 // How far each number of a new test strays from the sample.
 const TEST_SPREAD = 0.06;
-const CLIENT_UPDATE_VERSION = "0.7.0";
+// The newer client the release sites name: the hub's version, one patch on.
+const CLIENT_UPDATE_VERSION = DEMO_HUB_VERSION.replace(/(\d+)$/, (patch) =>
+  String(Number(patch) + 1),
+);
 const CLIENT_CHECK_MS = 1200;
 const CLIENT_UPDATE_MS = 1600;
 const REPORT_FORMAT = "neutrino-path-test/1";

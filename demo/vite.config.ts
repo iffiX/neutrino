@@ -24,6 +24,20 @@ const PHONE_WORDS_DIR = here(
 );
 const EDITION_REPLACEMENT = here("./panel_edition.ts");
 const PREVIEW_PORT = 4780;
+const HUB_PYPROJECT = here("../hub/pyproject.toml");
+const XRAY_CONSTANTS = here("../hub/neutrino_hub/modules/xray/constants.py");
+
+/** The first quoted value of a `<name> = "<value>"` line in a file. */
+function pinnedValue(path: string, name: string): string {
+  const found = new RegExp(`^${name} = "([^"]+)"`, "m").exec(
+    readFileSync(path, "utf-8"),
+  );
+  const value = found?.[1];
+  if (value === undefined) {
+    throw new Error(`${path} names no ${name}`);
+  }
+  return value;
+}
 
 // The client page's files, the terminal fonts left out.
 const CLIENT_FILES = [
@@ -280,6 +294,12 @@ function clientFiles(): Plugin {
 
 export default defineConfig({
   root: DEMO_DIR,
+  define: {
+    __DEMO_HUB_VERSION__: JSON.stringify(pinnedValue(HUB_PYPROJECT, "version")),
+    __DEMO_XRAY_VERSION__: JSON.stringify(
+      pinnedValue(XRAY_CONSTANTS, "XRAY_VERSION"),
+    ),
+  },
   base: "./",
   publicDir: PUBLIC_DIR,
   plugins: [

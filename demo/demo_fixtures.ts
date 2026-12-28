@@ -132,8 +132,11 @@ export function sample(chinese: string, english: string): string {
   return DEMO_LANGUAGE === CHINESE ? chinese : english;
 }
 
-export const DEMO_HUB_VERSION = "0.6.1";
-export const DEMO_XRAY_VERSION = "25.8.3";
+// Hub's own version and its pinned xray, written in by the build.
+declare const __DEMO_HUB_VERSION__: string;
+declare const __DEMO_XRAY_VERSION__: string;
+export const DEMO_HUB_VERSION = __DEMO_HUB_VERSION__;
+export const DEMO_XRAY_VERSION = __DEMO_XRAY_VERSION__;
 export const DEMO_GEODATA_RELEASE = "202510282214";
 export const DEMO_HUB_NAME = sample("我的中枢", "My hub");
 export const DEMO_HUB_ADDRESS = "192.168.1.10";
