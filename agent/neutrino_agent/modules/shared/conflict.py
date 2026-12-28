@@ -375,6 +375,8 @@ def remove_user_traces(
     try:
         _remove_user_entries(base, folder, log)
         _remove_user_path(base, folder, log)
+    except OSError as error:
+        log(f"could not change the hive of {profile}: {error}")
     finally:
         if loaded:
             run(["reg", "unload", "HKU\\" + loaded], is_checked=False)
