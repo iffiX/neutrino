@@ -1091,7 +1091,10 @@ module, and that row scrolls sideways.
 **+ Add module** opens the module catalog, a dialog in the install dialog's
 frame, wider: the title with a search box at its right, a row of activity
 filters (`ui.module_catalog.category_<id>`, **All** first), and a grid of
-cards, one per module the hub has a manifest of, each the module's icon,
+cards, one per module `GET /api/agent/module/catalog` lists, every module
+the hub has a manifest of but one no longer supported on a machine without
+it ([agent/module_install.md](../agent/module_install.md), "A module no
+longer supported"), each the module's icon,
 its name, one line on it, a check at its top right, and at its foot its
 activity and its capability chip, as on the machine page's tab. A card
 whose entry reads `is_obsolete` adds `ui.modules.obsolete` in the warn tone
