@@ -264,7 +264,7 @@ def service_user(platform: dict) -> str:
         platform: The tuple the machine's agent reported.
 
     Returns:
-        ``neutrino_comfyui``, ``LOCAL SERVICE`` on Windows.
+        ``neutrino_comfyui`` on every system.
     """
     os_name = str(platform.get("os", "") or "")
     if os_name not in DEVICE_COMFYUI_USERS:

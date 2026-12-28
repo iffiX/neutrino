@@ -2680,8 +2680,7 @@ instance's account for code-server, VS Code, Codeg, CloudCLI, DeepSeek Harness, 
 no account of the machine ([agent/modules/hermes_webui.md](agent/modules/hermes_webui.md),
 "The containers"), and `astrbot`, its dashboard's one user, for AstrBot
 ([agent/modules/astrbot.md](agent/modules/astrbot.md), "App shares"), and
-`neutrino_comfyui`, `LOCAL SERVICE` on Windows, the account its service
-runs as, for ComfyUI, which has no user of its own
+`neutrino_comfyui`, the account its service runs as, for ComfyUI, which has no user of its own
 ([agent/modules/comfyui.md](agent/modules/comfyui.md), "The page"). No share offers a
 terminal, a file share, an SSH server, a remote desktop, a port, the AI
 gateway or the panel; a file is shared as an app whose page serves it.
