@@ -456,6 +456,7 @@ HOSTILE_ACCOUNTS = [
     "x%r",
     "x\\y",
     "x\ty",
+    "../../x",
 ]
 
 

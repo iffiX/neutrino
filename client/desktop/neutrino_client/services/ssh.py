@@ -77,10 +77,11 @@ SSH_JUMP_NAME_SHAPE = re.compile(r"^[A-Za-z0-9._-]+$")
 SSH_JUMP_HOST_SHAPE = re.compile(r'^[^\s@"]+$')
 SSH_JUMP_ACCOUNT_SHAPE = re.compile(r'^[^\s"@]*$')
 SSH_JUMP_KEY_FILE_SHAPE = re.compile(r'^[^"\r\n]*$')
-# What a machine's host or account may not hold, in a configuration line or
-# in the ``ProxyCommand`` a shell runs with ``%r``: white space, a control
-# character, a comment mark, a quote, a shell expansion or an ssh token.
-SSH_CONFIG_WORD_REFUSED = re.compile(r"[\s\x00-\x1f\x7f-\x9f#\"'`$\\%]")
+# What a machine's host or account may not hold, in a configuration line, in
+# the ``ProxyCommand`` a shell runs with ``%r`` or in a key file's name: white
+# space, a control character, a comment mark, a quote, a shell expansion, an
+# ssh token or a path separator.
+SSH_CONFIG_WORD_REFUSED = re.compile(r"[\s\x00-\x1f\x7f-\x9f#\"'`$\\%/]")
 SSH_JUMP_PORT_FIRST = 1
 SSH_JUMP_PORT_LAST = 65535
 SSH_JUMP_PORT_DEFAULT = 22
