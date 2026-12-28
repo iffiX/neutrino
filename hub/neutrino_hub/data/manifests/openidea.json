@@ -1,5 +1,5 @@
 {
-  "_comment": "OpenIDEA, l0ng-ai's open source IDE, in two components. web: openidea-server --web per account behind the agent's forwarder, its program made by the hub's cache from the gzip file the release publishes for each system (recipe openidea_server), and its front end made from the version's amd64 deb (recipe openidea_frontend); each made digest is the git tree of the tested version's made file, each upstream digest the one GitHub gives the asset. desktop: the msi on Windows, which installs for every account and makes its own Start menu entry, the dmg on macOS, and the AppImage on Linux, kept as OpenIDEA.AppImage in the module's directory and started with APPIMAGE_EXTRACT_AND_RUN=1. Web mode starts at 0.1.54, the feed's min_release, and Windows' server at 0.1.63.",
+  "_comment": "OpenIDEA, l0ng-ai's open source IDE, in two components. web: openidea-server --web per account behind the agent's forwarder, its program made by the hub's cache from the gzip file the release publishes for each system (recipe openidea_server), and its front end made from the version's amd64 deb (recipe openidea_frontend); each made digest is the git tree of the tested version's made file, each upstream digest the one GitHub gives the asset. desktop: the msi on Windows, which installs for every account and makes its own Start menu entry, the dmg on macOS, and the AppImage on Linux, kept as OpenIDEA.AppImage in the module's directory and started with APPIMAGE_EXTRACT_AND_RUN=1; the AppImage loads libEGL.so.1 and libGLESv2.so.2, which each family's Linux entry installs from the system's packages: libegl1 and libgles2 on Debian, libglvnd-egl and libglvnd-gles on RHEL, libglvnd on Arch. Web mode starts at 0.1.54, the feed's min_release, and Windows' server at 0.1.63.",
   "name": "openidea",
   "title": "OpenIDEA",
   "description": "l0ng-ai's open source IDE: one page per account, opened from a client with a token, and the desktop program",
@@ -63,6 +63,219 @@
     }
   },
   "platforms": {
+    "linux-debian-amd64": {
+      "runner": "openidea",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "0.1.63",
+          "packages": ["libegl1", "libgles2"],
+          "releases": [
+            {
+              "kind": "github",
+              "sources": [
+                "https://api.github.com"
+              ],
+              "repository": "l0ng-ai/openidea",
+              "tag": "v{version}",
+              "min_release": "0.1.54"
+            }
+          ],
+          "artifacts": [
+            {
+              "name": "server",
+              "kind": "tar_gz",
+              "component": "web",
+              "directory": "server",
+              "digest": "git-tree:5871631147c61a8c78b2c095facdeafdc64de999", "_digest_scan": "scan: allow",
+              "recipe": "openidea_server",
+              "from": {
+                "file": "openidea-server-linux-x86_64.gz",
+                "digest": "sha256:a18ec489b0e6cdc4b5b820db63927744378f3c249116da8dc66516e28185f186",
+                "sources": [
+                  "https://github.com/l0ng-ai/openidea/releases/download/v{version}/{file}"
+                ]
+              }
+            },
+            {
+              "name": "frontend",
+              "kind": "tar_gz",
+              "component": "web",
+              "directory": "dist",
+              "digest": "git-tree:fdcf696f06e7d0c8c00c4eb0a875272c194d7982", "_digest_scan": "scan: allow",
+              "recipe": "openidea_frontend",
+              "from": {
+                "file": "OpenIDEA_{version}_amd64.deb",
+                "digest": "sha256:873c9236d6f0f5695ccb57795be092bd26a37bebaef7bb0243363eb0f8b3b63b",
+                "sources": [
+                  "https://github.com/l0ng-ai/openidea/releases/download/v{version}/{file}"
+                ]
+              }
+            },
+            {
+              "name": "desktop",
+              "kind": "appimage",
+              "component": "desktop",
+              "file": "OpenIDEA_{version}_amd64.AppImage",
+              "digest": "sha256:2e735d5fd081dd1c5f5896fd9caaecbc09ad4115f77bee462c141d1ddba2918c", "_digest_scan": "scan: allow",
+              "sources": [
+                "https://github.com/l0ng-ai/openidea/releases/download/v{version}/{file}"
+              ]
+            }
+          ],
+          "verify": {
+            "web": "/var/lib/neutrino/agent/openidea/server/openidea-server --version",
+            "desktop": "test -x /var/lib/neutrino/agent/openidea/OpenIDEA.AppImage"
+          },
+          "uninstall": {
+            "post_uninstall": [],
+            "is_data_kept": true
+          }
+        }
+      }
+    },
+    "linux-rhel-amd64": {
+      "runner": "openidea",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "0.1.63",
+          "packages": ["libglvnd-egl", "libglvnd-gles"],
+          "releases": [
+            {
+              "kind": "github",
+              "sources": [
+                "https://api.github.com"
+              ],
+              "repository": "l0ng-ai/openidea",
+              "tag": "v{version}",
+              "min_release": "0.1.54"
+            }
+          ],
+          "artifacts": [
+            {
+              "name": "server",
+              "kind": "tar_gz",
+              "component": "web",
+              "directory": "server",
+              "digest": "git-tree:5871631147c61a8c78b2c095facdeafdc64de999", "_digest_scan": "scan: allow",
+              "recipe": "openidea_server",
+              "from": {
+                "file": "openidea-server-linux-x86_64.gz",
+                "digest": "sha256:a18ec489b0e6cdc4b5b820db63927744378f3c249116da8dc66516e28185f186",
+                "sources": [
+                  "https://github.com/l0ng-ai/openidea/releases/download/v{version}/{file}"
+                ]
+              }
+            },
+            {
+              "name": "frontend",
+              "kind": "tar_gz",
+              "component": "web",
+              "directory": "dist",
+              "digest": "git-tree:fdcf696f06e7d0c8c00c4eb0a875272c194d7982", "_digest_scan": "scan: allow",
+              "recipe": "openidea_frontend",
+              "from": {
+                "file": "OpenIDEA_{version}_amd64.deb",
+                "digest": "sha256:873c9236d6f0f5695ccb57795be092bd26a37bebaef7bb0243363eb0f8b3b63b",
+                "sources": [
+                  "https://github.com/l0ng-ai/openidea/releases/download/v{version}/{file}"
+                ]
+              }
+            },
+            {
+              "name": "desktop",
+              "kind": "appimage",
+              "component": "desktop",
+              "file": "OpenIDEA_{version}_amd64.AppImage",
+              "digest": "sha256:2e735d5fd081dd1c5f5896fd9caaecbc09ad4115f77bee462c141d1ddba2918c", "_digest_scan": "scan: allow",
+              "sources": [
+                "https://github.com/l0ng-ai/openidea/releases/download/v{version}/{file}"
+              ]
+            }
+          ],
+          "verify": {
+            "web": "/var/lib/neutrino/agent/openidea/server/openidea-server --version",
+            "desktop": "test -x /var/lib/neutrino/agent/openidea/OpenIDEA.AppImage"
+          },
+          "uninstall": {
+            "post_uninstall": [],
+            "is_data_kept": true
+          }
+        }
+      }
+    },
+    "linux-arch-amd64": {
+      "runner": "openidea",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "0.1.63",
+          "packages": ["libglvnd"],
+          "releases": [
+            {
+              "kind": "github",
+              "sources": [
+                "https://api.github.com"
+              ],
+              "repository": "l0ng-ai/openidea",
+              "tag": "v{version}",
+              "min_release": "0.1.54"
+            }
+          ],
+          "artifacts": [
+            {
+              "name": "server",
+              "kind": "tar_gz",
+              "component": "web",
+              "directory": "server",
+              "digest": "git-tree:5871631147c61a8c78b2c095facdeafdc64de999", "_digest_scan": "scan: allow",
+              "recipe": "openidea_server",
+              "from": {
+                "file": "openidea-server-linux-x86_64.gz",
+                "digest": "sha256:a18ec489b0e6cdc4b5b820db63927744378f3c249116da8dc66516e28185f186",
+                "sources": [
+                  "https://github.com/l0ng-ai/openidea/releases/download/v{version}/{file}"
+                ]
+              }
+            },
+            {
+              "name": "frontend",
+              "kind": "tar_gz",
+              "component": "web",
+              "directory": "dist",
+              "digest": "git-tree:fdcf696f06e7d0c8c00c4eb0a875272c194d7982", "_digest_scan": "scan: allow",
+              "recipe": "openidea_frontend",
+              "from": {
+                "file": "OpenIDEA_{version}_amd64.deb",
+                "digest": "sha256:873c9236d6f0f5695ccb57795be092bd26a37bebaef7bb0243363eb0f8b3b63b",
+                "sources": [
+                  "https://github.com/l0ng-ai/openidea/releases/download/v{version}/{file}"
+                ]
+              }
+            },
+            {
+              "name": "desktop",
+              "kind": "appimage",
+              "component": "desktop",
+              "file": "OpenIDEA_{version}_amd64.AppImage",
+              "digest": "sha256:2e735d5fd081dd1c5f5896fd9caaecbc09ad4115f77bee462c141d1ddba2918c", "_digest_scan": "scan: allow",
+              "sources": [
+                "https://github.com/l0ng-ai/openidea/releases/download/v{version}/{file}"
+              ]
+            }
+          ],
+          "verify": {
+            "web": "/var/lib/neutrino/agent/openidea/server/openidea-server --version",
+            "desktop": "test -x /var/lib/neutrino/agent/openidea/OpenIDEA.AppImage"
+          },
+          "uninstall": {
+            "post_uninstall": [],
+            "is_data_kept": true
+          }
+        }
+      }
+    },
     "linux-amd64": {
       "runner": "openidea",
       "install": {
@@ -117,6 +330,219 @@
               "component": "desktop",
               "file": "OpenIDEA_{version}_amd64.AppImage",
               "digest": "sha256:2e735d5fd081dd1c5f5896fd9caaecbc09ad4115f77bee462c141d1ddba2918c", "_digest_scan": "scan: allow",
+              "sources": [
+                "https://github.com/l0ng-ai/openidea/releases/download/v{version}/{file}"
+              ]
+            }
+          ],
+          "verify": {
+            "web": "/var/lib/neutrino/agent/openidea/server/openidea-server --version",
+            "desktop": "test -x /var/lib/neutrino/agent/openidea/OpenIDEA.AppImage"
+          },
+          "uninstall": {
+            "post_uninstall": [],
+            "is_data_kept": true
+          }
+        }
+      }
+    },
+    "linux-debian-arm64": {
+      "runner": "openidea",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "0.1.63",
+          "packages": ["libegl1", "libgles2"],
+          "releases": [
+            {
+              "kind": "github",
+              "sources": [
+                "https://api.github.com"
+              ],
+              "repository": "l0ng-ai/openidea",
+              "tag": "v{version}",
+              "min_release": "0.1.54"
+            }
+          ],
+          "artifacts": [
+            {
+              "name": "server",
+              "kind": "tar_gz",
+              "component": "web",
+              "directory": "server",
+              "digest": "git-tree:4de0b816ac122490aa843147f4d43df416adc0c1", "_digest_scan": "scan: allow",
+              "recipe": "openidea_server",
+              "from": {
+                "file": "openidea-server-linux-aarch64.gz",
+                "digest": "sha256:0f06ce7968e3da03ccb9bc50df4dc09d9c456b75f5eae6cd6c089abc3325219a",
+                "sources": [
+                  "https://github.com/l0ng-ai/openidea/releases/download/v{version}/{file}"
+                ]
+              }
+            },
+            {
+              "name": "frontend",
+              "kind": "tar_gz",
+              "component": "web",
+              "directory": "dist",
+              "digest": "git-tree:fdcf696f06e7d0c8c00c4eb0a875272c194d7982", "_digest_scan": "scan: allow",
+              "recipe": "openidea_frontend",
+              "from": {
+                "file": "OpenIDEA_{version}_amd64.deb",
+                "digest": "sha256:873c9236d6f0f5695ccb57795be092bd26a37bebaef7bb0243363eb0f8b3b63b",
+                "sources": [
+                  "https://github.com/l0ng-ai/openidea/releases/download/v{version}/{file}"
+                ]
+              }
+            },
+            {
+              "name": "desktop",
+              "kind": "appimage",
+              "component": "desktop",
+              "file": "OpenIDEA_{version}_aarch64.AppImage",
+              "digest": "sha256:97da90ea86e34d18dd30faf3a711c15d9fdacb66751918bd3212532414111970", "_digest_scan": "scan: allow",
+              "sources": [
+                "https://github.com/l0ng-ai/openidea/releases/download/v{version}/{file}"
+              ]
+            }
+          ],
+          "verify": {
+            "web": "/var/lib/neutrino/agent/openidea/server/openidea-server --version",
+            "desktop": "test -x /var/lib/neutrino/agent/openidea/OpenIDEA.AppImage"
+          },
+          "uninstall": {
+            "post_uninstall": [],
+            "is_data_kept": true
+          }
+        }
+      }
+    },
+    "linux-rhel-arm64": {
+      "runner": "openidea",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "0.1.63",
+          "packages": ["libglvnd-egl", "libglvnd-gles"],
+          "releases": [
+            {
+              "kind": "github",
+              "sources": [
+                "https://api.github.com"
+              ],
+              "repository": "l0ng-ai/openidea",
+              "tag": "v{version}",
+              "min_release": "0.1.54"
+            }
+          ],
+          "artifacts": [
+            {
+              "name": "server",
+              "kind": "tar_gz",
+              "component": "web",
+              "directory": "server",
+              "digest": "git-tree:4de0b816ac122490aa843147f4d43df416adc0c1", "_digest_scan": "scan: allow",
+              "recipe": "openidea_server",
+              "from": {
+                "file": "openidea-server-linux-aarch64.gz",
+                "digest": "sha256:0f06ce7968e3da03ccb9bc50df4dc09d9c456b75f5eae6cd6c089abc3325219a",
+                "sources": [
+                  "https://github.com/l0ng-ai/openidea/releases/download/v{version}/{file}"
+                ]
+              }
+            },
+            {
+              "name": "frontend",
+              "kind": "tar_gz",
+              "component": "web",
+              "directory": "dist",
+              "digest": "git-tree:fdcf696f06e7d0c8c00c4eb0a875272c194d7982", "_digest_scan": "scan: allow",
+              "recipe": "openidea_frontend",
+              "from": {
+                "file": "OpenIDEA_{version}_amd64.deb",
+                "digest": "sha256:873c9236d6f0f5695ccb57795be092bd26a37bebaef7bb0243363eb0f8b3b63b",
+                "sources": [
+                  "https://github.com/l0ng-ai/openidea/releases/download/v{version}/{file}"
+                ]
+              }
+            },
+            {
+              "name": "desktop",
+              "kind": "appimage",
+              "component": "desktop",
+              "file": "OpenIDEA_{version}_aarch64.AppImage",
+              "digest": "sha256:97da90ea86e34d18dd30faf3a711c15d9fdacb66751918bd3212532414111970", "_digest_scan": "scan: allow",
+              "sources": [
+                "https://github.com/l0ng-ai/openidea/releases/download/v{version}/{file}"
+              ]
+            }
+          ],
+          "verify": {
+            "web": "/var/lib/neutrino/agent/openidea/server/openidea-server --version",
+            "desktop": "test -x /var/lib/neutrino/agent/openidea/OpenIDEA.AppImage"
+          },
+          "uninstall": {
+            "post_uninstall": [],
+            "is_data_kept": true
+          }
+        }
+      }
+    },
+    "linux-arch-arm64": {
+      "runner": "openidea",
+      "install": {
+        "method": "hub",
+        "params": {
+          "version": "0.1.63",
+          "packages": ["libglvnd"],
+          "releases": [
+            {
+              "kind": "github",
+              "sources": [
+                "https://api.github.com"
+              ],
+              "repository": "l0ng-ai/openidea",
+              "tag": "v{version}",
+              "min_release": "0.1.54"
+            }
+          ],
+          "artifacts": [
+            {
+              "name": "server",
+              "kind": "tar_gz",
+              "component": "web",
+              "directory": "server",
+              "digest": "git-tree:4de0b816ac122490aa843147f4d43df416adc0c1", "_digest_scan": "scan: allow",
+              "recipe": "openidea_server",
+              "from": {
+                "file": "openidea-server-linux-aarch64.gz",
+                "digest": "sha256:0f06ce7968e3da03ccb9bc50df4dc09d9c456b75f5eae6cd6c089abc3325219a",
+                "sources": [
+                  "https://github.com/l0ng-ai/openidea/releases/download/v{version}/{file}"
+                ]
+              }
+            },
+            {
+              "name": "frontend",
+              "kind": "tar_gz",
+              "component": "web",
+              "directory": "dist",
+              "digest": "git-tree:fdcf696f06e7d0c8c00c4eb0a875272c194d7982", "_digest_scan": "scan: allow",
+              "recipe": "openidea_frontend",
+              "from": {
+                "file": "OpenIDEA_{version}_amd64.deb",
+                "digest": "sha256:873c9236d6f0f5695ccb57795be092bd26a37bebaef7bb0243363eb0f8b3b63b",
+                "sources": [
+                  "https://github.com/l0ng-ai/openidea/releases/download/v{version}/{file}"
+                ]
+              }
+            },
+            {
+              "name": "desktop",
+              "kind": "appimage",
+              "component": "desktop",
+              "file": "OpenIDEA_{version}_aarch64.AppImage",
+              "digest": "sha256:97da90ea86e34d18dd30faf3a711c15d9fdacb66751918bd3212532414111970", "_digest_scan": "scan: allow",
               "sources": [
                 "https://github.com/l0ng-ai/openidea/releases/download/v{version}/{file}"
               ]

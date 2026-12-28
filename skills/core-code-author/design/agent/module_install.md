@@ -79,7 +79,7 @@ the client's own pin.
 `pre_install` is optional, for a system that needs a step before its package
 manager installs, such as a repository to add. A `hub` entry's `packages` is
 optional too: the system packages the program needs beside its artifacts,
-such as Gitea's `git` and Ollama's `zstd` on Linux. The system's package manager installs them
+such as Gitea's `git`, Ollama's `zstd` and OpenIDEA's GL libraries on Linux. The system's package manager installs them
 before the artifacts, and an uninstall keeps them.
 
 | | `agent` | `builtin` | `system` | `hub` | `container` |

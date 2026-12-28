@@ -1121,6 +1121,33 @@ VS_CODIUM_SOURCES = [
 ]
 
 
+@pytest.mark.parametrize(
+    "family, packages",
+    [
+        ("debian", ["libegl1", "libgles2"]),
+        ("rhel", ["libglvnd-egl", "libglvnd-gles"]),
+        ("arch", ["libglvnd"]),
+        ("alpine", None),
+    ],
+)
+@pytest.mark.parametrize("arch", ["amd64", "arm64"])
+def test_openidea_installs_the_gl_libraries_its_appimage_loads_per_family(
+    family, packages, arch
+):
+    manifest = load_module_manifests()["openidea"]
+    platform = {"os": "linux", "family": family, "arch": arch}
+
+    key, entry = resolve_platform_entry(manifest, platform)
+    generic = manifest["platforms"][f"linux-{arch}"]
+
+    assert entry_params(entry).get("packages") == packages
+    assert key == (f"linux-{arch}" if packages is None else f"linux-{family}-{arch}")
+    without = {
+        name: value for name, value in entry_params(entry).items() if name != "packages"
+    }
+    assert without == entry_params(generic)
+
+
 def test_vs_codium_pins_its_web_server_and_desktop_program_per_platform():
     """VSCodium's GitHub release is the feed and the first source, TUNA's
     mirror the second; the web server lands in ``web`` and the desktop
