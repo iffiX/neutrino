@@ -56,7 +56,7 @@ HOSTS_URL=https://raw.hellogithub.com/hosts
 HOSTS_FILE_NAME=objects.githubusercontent.com
 # Addresses of GitHub's file servers that served a release file on
 # 2026-12-27, tried after DNS and the hosts file's.
-GITHUB_FILE_ADDRESSES="185.199.108.133 185.199.109.133 185.199.110.133 185.199.111.133 185.199.108.154 185.199.109.154 185.199.110.154 185.199.111.154 151.101.0.133 151.101.64.133 151.101.128.133 151.101.192.133"  # scan: allow
+GITHUB_FILE_ADDRESSES="185.199.108.133 185.199.109.133 185.199.110.133 185.199.111.133 185.199.108.154 185.199.109.154 185.199.110.154 185.199.111.154 151.101.64.133 151.101.128.133 151.101.192.133"  # scan: allow
 # The short name of the mainland release site's host.
 CNB_HOST=cnb.cool
 # How long, in seconds: the hosts file is waited for, latest.json and the

@@ -51,7 +51,7 @@ $script:NeutrinoHostsFileName = 'objects.githubusercontent.com'
 $script:NeutrinoGitHubFileAddresses = @(
     '185.199.108.133', '185.199.109.133', '185.199.110.133', '185.199.111.133',  # scan: allow
     '185.199.108.154', '185.199.109.154', '185.199.110.154', '185.199.111.154',  # scan: allow
-    '151.101.0.133', '151.101.64.133', '151.101.128.133', '151.101.192.133'  # scan: allow
+    '151.101.64.133', '151.101.128.133', '151.101.192.133'  # scan: allow
 )
 # The short name of the mainland release site's host.
 $script:NeutrinoCnbHost = 'cnb.cool'
