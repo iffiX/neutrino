@@ -65,7 +65,7 @@ description: "微子中樞可以只解除安裝一個應用程式，也能整套
 
 ## 在 macOS 上解除安裝
 
-解除安裝中樞時，先執行 `sudo nhub reset all`，再執行下面的指令。
+解除安裝中樞時，先執行 `sudo nhub reset network`，再執行下面的指令。
 
 ```bash
 sudo launchctl bootout system/com.neutrino.hub

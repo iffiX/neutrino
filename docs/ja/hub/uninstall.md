@@ -67,7 +67,7 @@ Windowsでクライアントをアンインストールするときに**Keep my 
 
 ## macOSでのアンインストール
 
-ハブをアンインストールするときは、先に`sudo nhub reset all`を実行してから、次のコマンドを実行します。
+ハブをアンインストールするときは、先に`sudo nhub reset network`を実行してから、次のコマンドを実行します。
 
 ```bash
 sudo launchctl bootout system/com.neutrino.hub

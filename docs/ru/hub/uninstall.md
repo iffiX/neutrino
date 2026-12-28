@@ -65,7 +65,7 @@ description: "Хаб Neutrino удаляет одно приложение ил�
 
 ## Удаление в macOS
 
-Чтобы удалить хаб, сначала выполните `sudo nhub reset all`, затем следующие команды:
+Чтобы удалить хаб, сначала выполните `sudo nhub reset network`, затем следующие команды:
 
 ```bash
 sudo launchctl bootout system/com.neutrino.hub
