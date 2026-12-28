@@ -296,6 +296,8 @@ ROUTER_KEY_MGMTS = (ROUTER_KEY_MGMT_PSK, ROUTER_KEY_MGMT_SAE, ROUTER_KEY_MGMT_NO
 # which is what lets the panel say where a passphrase it never asked for came
 # from.
 ROUTER_SOURCE_PANEL = "panel"
+# What binds a network's sealed passphrase to that network, before its SSID.
+ROUTER_PSK_AAD_PREFIX = b"router:psk:"
 ROUTER_SOURCE_INHERITED = "inherited:{manager}"
 
 # A derived key is 64 hexadecimal characters. wpa_supplicant takes either that

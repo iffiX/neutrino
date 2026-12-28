@@ -6,21 +6,25 @@ passphrase, or somebody typed it into another manager on this machine once and
 it was read from there, and backing up `/etc/neutrino/` has to bring a box back
 able to reach the network it lives on.
 
-The file is a secret. It is `.gitignore`d, written 0600, and never comes back
-out through the API — a listing says a network is known, never what its key is.
+Each passphrase is kept sealed under the vault's data key, so the file and
+every backup of it hold none in the clear. The file is `.gitignore`d, written
+0600, and a key never comes back out through the API — a listing says a
+network is known, never what its key is.
 
-Pure: this module parses and shapes configuration. Rendering it for
-`wpa_supplicant` is :mod:`neutrino_hub.modules.router.supplicant_renderer`,
-and reading somebody else's store into it is
-:mod:`neutrino_hub.modules.router.credentials`.
+This module parses and shapes configuration, and seals and opens each
+passphrase. Rendering it for `wpa_supplicant` is
+:mod:`neutrino_hub.modules.router.supplicant_renderer`, and reading somebody
+else's store into it is :mod:`neutrino_hub.modules.router.credentials`.
 """
 
 from dataclasses import dataclass, field
 
+from neutrino_hub.modules.credentials.vault import seal_bytes, unseal_bytes
 from neutrino_hub.modules.router.constants import (
     ROUTER_KEY_MGMT_NONE,
     ROUTER_KEY_MGMT_PSK,
     ROUTER_KEY_MGMTS,
+    ROUTER_PSK_AAD_PREFIX,
     ROUTER_SOURCE_PANEL,
 )
 
@@ -51,6 +55,8 @@ class RouterConnection:
         source: Where the entry came from — ``panel`` for one somebody typed,
             or ``inherited:<manager>`` for one read out of what this machine
             already held.
+        psk_sealed: The passphrase as the file keeps it, sealed under the
+            vault's data key; empty when none is kept.
     """
 
     ssid: str
@@ -59,6 +65,7 @@ class RouterConnection:
     priority: int = CONNECTION_DEFAULT_PRIORITY
     is_hidden: bool = False
     source: str = ROUTER_SOURCE_PANEL
+    psk_sealed: dict = field(default_factory=dict)
 
     @property
     def is_open(self) -> bool:
@@ -84,32 +91,56 @@ class RouterConnection:
 
         Returns:
             The parsed network. An unrecognised key management reads as
-            ``WPA-PSK``, which is what all but a handful of networks are.
+            ``WPA-PSK``, which is what all but a handful of networks are. A
+            passphrase a locked vault cannot open reads as none, and a
+            passphrase an earlier version kept in the clear is read as it is.
         """
         key_mgmt = str(data.get("key_mgmt", ROUTER_KEY_MGMT_PSK)).upper()
+        ssid = str(data["ssid"])
+        sealed = data.get("psk_sealed")
+        sealed = sealed if isinstance(sealed, dict) else {}
         return cls(
-            ssid=str(data["ssid"]),
+            ssid=ssid,
             key_mgmt=key_mgmt if key_mgmt in ROUTER_KEY_MGMTS else ROUTER_KEY_MGMT_PSK,
-            psk=str(data.get("psk", "")),
+            psk=str(data.get("psk", "")) or _opened(sealed, ssid),
             priority=int(data.get("priority", CONNECTION_DEFAULT_PRIORITY)),
             is_hidden=bool(data.get("is_hidden", False)),
             source=str(data.get("source", ROUTER_SOURCE_PANEL)),
+            psk_sealed=sealed,
         )
 
     def to_dict(self) -> dict:
-        """Serialize back to the config shape.
+        """Serialize back to the config shape, the passphrase sealed.
 
         Returns:
             A plain object ready for ``config/router/connections.json``.
+
+        Raises:
+            VaultLockedError: If a new passphrase is to be sealed and there is
+                no data key on this box.
         """
         return {
             "ssid": self.ssid,
             "key_mgmt": self.key_mgmt,
-            "psk": self.psk,
+            "psk_sealed": self._sealed(),
             "priority": self.priority,
             "is_hidden": self.is_hidden,
             "source": self.source,
         }
+
+    def _sealed(self) -> dict:
+        """The sealed passphrase to keep: the one held while it still opens
+        to :attr:`psk`, a new seal of a new one, and none for an open network.
+
+        A passphrase a locked vault could not open stays as it was sealed.
+        """
+        if self.is_open:
+            return {}
+        if not self.psk:
+            return self.psk_sealed
+        if self.psk_sealed and _opened(self.psk_sealed, self.ssid) == self.psk:
+            return self.psk_sealed
+        return seal_bytes(self.psk.encode("utf-8"), _psk_aad(self.ssid))
 
 
 @dataclass
@@ -214,3 +245,33 @@ class RouterConnectionSet:
             A plain object ready for ``config/router/connections.json``.
         """
         return {"connections": [item.to_dict() for item in self.connections]}
+
+
+def has_passphrase_in_clear(data: dict) -> bool:
+    """Whether a stored file keeps any passphrase in the clear.
+
+    Args:
+        data: The parsed ``config/router/connections.json``.
+
+    Returns:
+        True when an entry carries a ``psk`` key, as an earlier version wrote.
+    """
+    return any(
+        isinstance(entry, dict) and "psk" in entry
+        for entry in data.get("connections", [])
+    )
+
+
+def _opened(sealed: dict, ssid: str) -> str:
+    """A sealed passphrase in the clear, empty when there is none or the
+    vault cannot open it."""
+    if not sealed:
+        return ""
+    try:
+        return unseal_bytes(sealed, _psk_aad(ssid)).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return ""
+
+
+def _psk_aad(ssid: str) -> bytes:
+    return ROUTER_PSK_AAD_PREFIX + ssid.encode("utf-8")
