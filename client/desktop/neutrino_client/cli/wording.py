@@ -405,6 +405,16 @@ CLIENT_LINES = {
     "ssh_jump_saved": "saved {name}",
     "ssh_jump_removed": "removed {name}",
     "ssh_jump_unchanged": "name at least one of --name, --host, --port, --via, --account, --key",
+    "ssh_forward_saved": "saved {name}",
+    "ssh_forward_removed": "removed {name}",
+    "ssh_forward_started": "started {name}",
+    "ssh_forward_stopped": "stopped {name}",
+    "ssh_forward_running": "running",
+    "ssh_forward_idle": "stopped",
+    "ssh_forward_unchanged": (
+        "name at least one of --name, --local-port, --host, --port, --via, "
+        "--account, --autostart"
+    ),
     "ssh_installed": "added Include ~/.ssh/neutrino_config to ~/.ssh/config",
     "ssh_uninstalled": ("took Include ~/.ssh/neutrino_config out of ~/.ssh/config"),
     "session_flags_missing": "name --persist on|off, --share on|off, or both",

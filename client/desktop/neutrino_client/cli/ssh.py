@@ -12,7 +12,8 @@ program that takes only a host and a port, and the path of its key file;
 ``proxy`` joins its standard input and output to the account's SSH server
 through the client; ``jump`` lists, adds, changes and removes the jump
 hosts, the hosts outside the hubs reached through a machine, as the SSH
-page's Jump hosts card does.
+page's Jump hosts card does; ``forward`` lists, adds, changes, starts,
+stops and removes the port forwards, as its Port forwards card does.
 """
 
 # PEP 604 unions below are annotations only; this keeps them lazy so the
@@ -30,11 +31,20 @@ from neutrino_client.exceptions import PlatformUnsupportedError
 from neutrino_client.platforms.detect import detect_platform
 from neutrino_client.services.forward import FORWARD_BIND_HOST
 from neutrino_client.services.ssh import SSH_JUMP_PORT_DEFAULT, jump_via, key_path
+from neutrino_client.services.ssh_forward import SSH_FORWARD_FIELDS, ssh_forward_target
 
 SSH_PROGRAM = "ssh"
 SSH_PROXY_ROUTE = "/api/ssh/proxy"
 SSH_JUMP_SET_ROUTE = "/api/ssh/jump/set"
 SSH_JUMP_REMOVE_ROUTE = "/api/ssh/jump/remove"
+SSH_FORWARD_SET_ROUTE = "/api/ssh/forward/set"
+# Each press on a forward: its route and the line it says when kept.
+SSH_FORWARD_PRESSES = {
+    "start": ("/api/ssh/forward/start", "ssh_forward_started"),
+    "stop": ("/api/ssh/forward/stop", "ssh_forward_stopped"),
+    "remove": ("/api/ssh/forward/remove", "ssh_forward_removed"),
+}
+SSH_FORWARD_TARGET_DEFAULT = "127.0.0.1"
 # How much one read of stdin, or of the stream, takes.
 SSH_PROXY_READ_BYTES = 65536
 # The line a change of the Include line reads, by whether it went in.
@@ -343,6 +353,215 @@ def main_jump_remove(name: str) -> int:
         return EXIT_REFUSED
     wording.say(wording.line("ssh_jump_removed", name=name))
     return EXIT_CLOSED
+
+
+def main_forward_list(*, hub: str = "") -> int:
+    """Print each port forward: its name, where it reaches, its way and its state.
+
+    Args:
+        hub: What ``--hub`` named; empty lists every forward.
+
+    Returns:
+        0, or 1 when the client does not answer or ``--hub`` names nothing.
+    """
+    state = wording.read_state()
+    if state is None:
+        return EXIT_REFUSED
+    is_known, hub_id = names.scope(state, hub)
+    if not is_known:
+        return EXIT_REFUSED
+    machines = names.ssh_hosts(state)
+    jumps = state.get("ssh_jump_hosts") or []
+    rows = []
+    for forward in state.get("ssh_forwards") or []:
+        if hub_id and forward.get("via_hub_id") != hub_id:
+            continue
+        way, gone = ssh_forward_target(forward, machines, jumps)
+        rows.append(
+            [
+                str(forward.get("name", "")),
+                f"{_far(forward, way)} -> {FORWARD_BIND_HOST}:{forward.get('local_port', '')}",
+                way or _via_name(forward),
+                _forward_state(forward, gone),
+            ]
+        )
+    if rows:
+        wording.print_table(rows)
+    return EXIT_CLOSED
+
+
+def main_forward_add(
+    name: str,
+    local_port: int,
+    target_port: int,
+    *,
+    via: str,
+    host: str = SSH_FORWARD_TARGET_DEFAULT,
+    account: str = "",
+    is_autostart: bool = False,
+    hub: str = "",
+) -> int:
+    """Add a port forward, stopped, as the Port forwards card's Add does.
+
+    Args:
+        name: Its name.
+        local_port: The port on 127.0.0.1 it listens on.
+        target_port: The port it reaches.
+        via: The jump host or the machine with SSH it goes through,
+            ``<machine>[.nt]``.
+        host: The host it reaches, from the machine or the jump host;
+            127.0.0.1 is that machine itself.
+        account: The machine's account; empty takes its default.
+        is_autostart: Whether it starts when the client starts.
+        hub: What ``--hub`` named, for ``via``.
+
+    Returns:
+        0, or 1 for a refusal.
+    """
+    state = wording.read_state()
+    if state is None:
+        return EXIT_REFUSED
+    way = _forward_way(state, via, account, hub)
+    if way is None:
+        return EXIT_REFUSED
+    forward = dict(
+        way,
+        name=name,
+        local_port=local_port,
+        target_host=host,
+        target_port=target_port,
+        is_autostart=is_autostart,
+    )
+    return _save_forward("", forward)
+
+
+def main_forward_edit(name: str, changes: dict, *, hub: str = "") -> int:
+    """Change a port forward, as its Edit does; what is not named stays.
+
+    Args:
+        name: The forward's name now.
+        changes: Each of ``name``, ``local_port``, ``host``, ``port``,
+            ``via``, ``account`` and ``is_autostart`` given, None for one
+            not given.
+        hub: What ``--hub`` named, for ``via``.
+
+    Returns:
+        0, or 1 for a refusal.
+    """
+    if all(value is None for value in changes.values()):
+        wording.say(wording.line("ssh_forward_unchanged"), is_error=True)
+        return EXIT_REFUSED
+    state = wording.read_state()
+    if state is None:
+        return EXIT_REFUSED
+    held = next(
+        (row for row in state.get("ssh_forwards") or [] if row.get("name") == name),
+        None,
+    )
+    if held is None:
+        wording.refuse("ssh_forward_unknown", {"name": name})
+        return EXIT_REFUSED
+    forward = {field: held.get(field) for field in SSH_FORWARD_FIELDS}
+    for field, key in (
+        ("name", "name"),
+        ("local_port", "local_port"),
+        ("target_host", "host"),
+        ("target_port", "port"),
+        ("is_autostart", "is_autostart"),
+    ):
+        if changes.get(key) is not None:
+            forward[field] = changes[key]
+    if changes.get("via") is not None or changes.get("account") is not None:
+        via = changes.get("via")
+        if via is None:
+            via = held.get("via_jump") or _held_machine(state, held)
+        way = _forward_way(state, str(via), changes.get("account") or "", hub)
+        if way is None:
+            return EXIT_REFUSED
+        forward.update(way)
+    return _save_forward(name, forward)
+
+
+def main_forward_press(verb: str, name: str) -> int:
+    """Start, stop or remove a port forward, as its buttons do.
+
+    Args:
+        verb: ``start``, ``stop`` or ``remove``.
+        name: The forward's name.
+
+    Returns:
+        0, or 1 for a refusal.
+    """
+    route, said = SSH_FORWARD_PRESSES[verb]
+    if wording.post(route, {"name": name}) is None:
+        return EXIT_REFUSED
+    wording.say(wording.line(said, name=name))
+    return EXIT_CLOSED
+
+
+def _forward_way(state: dict, via: str, account: str, hub: str) -> "dict | None":
+    """The way ``--via`` and ``--account`` name: a jump host by its name first,
+    then a machine with SSH; None after the refusal was printed."""
+    blank = {"via_hub_id": "", "via_device_id": "", "via_account": "", "via_jump": ""}
+    if any(jump.get("name") == via for jump in state.get("ssh_jump_hosts") or []):
+        return dict(blank, via_kind="jump", via_jump=via)
+    machine = names.choose_ssh_machine(state, via, hub)
+    if machine is None:
+        return None
+    return dict(
+        blank,
+        via_kind="machine",
+        via_hub_id=machine["hub_id"],
+        via_device_id=machine["device_id"],
+        via_account=account or (machine["accounts"] or [""])[0],
+    )
+
+
+def _held_machine(state: dict, forward: dict) -> str:
+    """The host of the machine a forward goes through now, empty while it is gone."""
+    for row in names.ssh_hosts(state):
+        if (row["hub_id"], row["device_id"]) == (
+            forward.get("via_hub_id"),
+            forward.get("via_device_id"),
+        ):
+            return row["host"]
+    return ""
+
+
+def _save_forward(original: str, forward: dict) -> int:
+    """Send one port forward to the running client and say it was kept."""
+    if wording.post(SSH_FORWARD_SET_ROUTE, dict(forward, original=original)) is None:
+        return EXIT_REFUSED
+    wording.say(wording.line("ssh_forward_saved", name=forward["name"]))
+    return EXIT_CLOSED
+
+
+def _far(forward: dict, way: str) -> str:
+    """Where a forward reaches, the machine or the jump host by its name for its own loopback."""
+    host = str(forward.get("target_host", ""))
+    if host == SSH_FORWARD_TARGET_DEFAULT and way:
+        host = way.split("@")[-1]
+    if ":" in host:
+        host = f"[{host}]"
+    return f"{host}:{forward.get('target_port', '')}"
+
+
+def _via_name(forward: dict) -> str:
+    """The way a forward goes through as it was kept, for one whose way is gone."""
+    return str(forward.get("via_jump") or forward.get("via_account") or "")
+
+
+def _forward_state(forward: dict, gone: dict) -> str:
+    """A forward's state as ``list`` prints it."""
+    if gone:
+        return wording.word_code(gone["code"], gone.get("params") or {})
+    if forward.get("state") == "running":
+        return wording.line("ssh_forward_running")
+    if forward.get("state") == "failing":
+        return wording.word_code(
+            str(forward.get("code", "")), forward.get("params") or {}
+        )
+    return wording.line("ssh_forward_idle")
 
 
 def _save_jump(original: str, jump: dict) -> int:
