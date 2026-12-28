@@ -82,8 +82,10 @@ prefixes take no session dependency, and neither do
 trusts the panel, and
 `GET /api/hub/setting/https/probe`, which a page on HTTP fetches from the
 HTTPS port to learn whether this browser trusts the certificate. Every other
-route requires the session, and every state-changing route checks the
-`Origin` header against the panel's own.
+route requires the session, and every state-changing route and every
+websocket handshake checks the `Origin` header against the panel's own; a
+foreign one is answered 403, and a websocket is closed with 1008 before it
+opens.
 
 `is_https_enabled` in `config/web/settings.json` is false until somebody
 turns it on, and decides two things: whether the HTTP port answers 301 to
