@@ -19,6 +19,10 @@ from neutrino_hub.utils.constants import (
 XRAY_SERVICE_USER = "xray"
 XRAY_GEODATA_DIR = UTILS_STATE_ROOT / "geodata"
 XRAY_CONFIG_PATH = UTILS_GENERATED_DIR / "xray_config.json"
+# The configuration holds every node's secret: root's, read by xray's group on
+# Linux, and root's alone elsewhere and in each copy ``xray run -test`` reads.
+XRAY_CONFIG_MODE = 0o640
+XRAY_CONFIG_ROOT_ONLY_MODE = 0o600
 # Carried by the hub's package rather than installed by the vendor's script,
 # so it lives under the hub's own prefix instead of /usr/local, which belongs
 # to whoever administers the machine.

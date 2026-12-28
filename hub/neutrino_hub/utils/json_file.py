@@ -13,6 +13,12 @@ import threading
 from pathlib import Path
 from typing import Any
 
+# Unix's alone; a group is given on Linux only.
+try:
+    import grp
+except ImportError:
+    grp = None
+
 from neutrino_hub.utils.constants import (
     UTILS_CONFIG_DIR,
     UTILS_EXAMPLE_RECORD_PREFIX,
@@ -101,16 +107,23 @@ def copy_example(example_path: Path, real_path: Path) -> None:
     _write_atomic(real_path, text + "\n", mode=0o600)
 
 
-def write_generated(path: Path, text: str, *, mode: int = 0o644) -> None:
+def write_generated(
+    path: Path, text: str, *, mode: int = 0o644, group: str | None = None
+) -> None:
     """Write a rendered artifact outside the repo, atomically.
 
     Args:
         path: Absolute destination, normally under ``/var/lib/neutrino/hub/generated/``.
         text: The rendered file contents.
         mode: Permission bits for the result.
+        group: The group the result belongs to, None for the writer's own.
+
+    Raises:
+        OSError: If the file cannot be written or given to the group.
+        KeyError: If the group does not exist.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    _write_atomic(path, text, mode=mode)
+    _write_atomic(path, text, mode=mode, group=group)
 
 
 def rewrite_generated(path: Path, text: str, *, mode: int = 0o600) -> None:
@@ -176,11 +189,15 @@ def _is_example_id(value: Any) -> bool:
     return isinstance(value, str) and value.startswith(UTILS_EXAMPLE_RECORD_PREFIX)
 
 
-def _write_atomic(path: Path, text: str, *, mode: int) -> None:
+def _write_atomic(
+    path: Path, text: str, *, mode: int, group: str | None = None
+) -> None:
     handle, temporary_name = tempfile.mkstemp(dir=str(path.parent), prefix=".tmp_")
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as stream:
             stream.write(text)
+            if group is not None:
+                os.fchown(stream.fileno(), -1, grp.getgrnam(group).gr_gid)
         os.chmod(temporary_name, mode)
         os.replace(temporary_name, path)
     except BaseException:

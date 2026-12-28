@@ -177,7 +177,9 @@ overrides both, which is what makes a second instance testable. Details of the f
         generated/          rendered nftables, dnsmasq, hostapd, wpa_supplicant,
                             dhcpcd, smb.conf, xray and gateway configs, and
                             easytier_console.env, root-only, the EasyTier
-                            console address with its token
+                            console address with its token; each file that
+                            holds a secret is root-only, and
+                            xray_config.json is 0640 with group xray
         geodata/            geoip.dat and geosite.dat
         cliproxyapi/        the AI gateway's accounts and tokens, and what the
                             hub read from it: its usage, its catalog, and
