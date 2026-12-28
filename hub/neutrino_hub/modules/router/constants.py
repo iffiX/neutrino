@@ -20,6 +20,8 @@ ROUTER_NFT_FAMILY = "inet"
 # The priority of the hub's input chain, a nat chain: the kernel's own for
 # source NAT, which nft names no keyword for on the input hook.
 ROUTER_NFT_INPUT_PRIORITY = 100
+# The DHCP client ports an uplink's lease answers on, IPv4's and IPv6's.
+ROUTER_UPLINK_DHCP_CLIENT_PORTS = (68, 546)
 # Every Podman bridge, as the chains name it: netavark's ``podmanN`` and
 # CNI's ``cni-podmanN``.
 ROUTER_PODMAN_BRIDGE_PATTERNS = ("podman*", "cni-podman*")

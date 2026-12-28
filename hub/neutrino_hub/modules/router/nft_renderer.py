@@ -20,11 +20,13 @@ from neutrino_hub.modules.router.constants import (
     ROUTER_FAMILY_IPV4,
     ROUTER_FAMILY_IPV6,
     ROUTER_IPV6_LINK_LOCAL_NETWORK,
+    ROUTER_MODE_ROUTER,
     ROUTER_NFT_FAMILY,
     ROUTER_NFT_INPUT_PRIORITY,
     ROUTER_NFT_TABLE,
     ROUTER_PODMAN_BRIDGE_PATTERNS,
     ROUTER_RESERVED_NETWORKS,
+    ROUTER_UPLINK_DHCP_CLIENT_PORTS,
 )
 from neutrino_hub.modules.router.interfaces import RouterNetworkConfig
 
@@ -42,7 +44,9 @@ class RouterNftRenderer:
     roles in the network config, so a box with two LANs or two uplinks
     renders the same rules over a larger set rather than needing different
     ones. ``input`` reads the exposure instead: it governs the hub's own
-    ports alone, by the sender's network.
+    ports by the sender's network, and in ``router`` it sends what arrives on
+    an uplink through ``input_uplinks``, which drops every new connection but
+    to a hub port, an overlay engine's peer port and the uplink's lease.
     """
 
     def __init__(
@@ -78,6 +82,7 @@ class RouterNftRenderer:
         # Device names, not entry names: the untagged main of a split port is
         # config-side only, and the firewall must match the port itself.
         self._wans = network.wan_device_names
+        self._is_router = network.mode == ROUTER_MODE_ROUTER
         self._lans = network.lan_device_names
         self._exposed_overlays = network.exposed_overlay_device_names
         self._overlay_groups = [
@@ -130,6 +135,7 @@ class RouterNftRenderer:
             self._render_forward(),
             self._render_overlay_fence(),
             self._render_input(),
+            self._render_uplink_input(),
             self._render_postrouting(),
             "}",
             "",
@@ -298,6 +304,10 @@ class RouterNftRenderer:
                     f'        iifname "{bridge}" {protocol.lower()} dport '
                     f"{FIREWALL_DNS_PORT} accept"
                 )
+        if self._is_router and self._wans:
+            lines.append(
+                f"        iifname {_interface_set(self._wans)} jump input_uplinks"
+            )
         ipv4 = exposure.networks(ROUTER_FAMILY_IPV4)
         if ipv4:
             lines.append(f"        ip saddr {_element_set(ipv4)} accept")
@@ -326,6 +336,39 @@ class RouterNftRenderer:
                     f"{_element_set(list(dict.fromkeys(ports)))} drop"
                 )
         lines.append("    }\n")
+        return "\n".join(lines)
+
+    def _render_uplink_input(self) -> str:
+        """What answers on an uplink in ``router``: the hub's own ports, each
+        running overlay engine's peer port, and the uplink's DHCP client.
+
+        A regular chain ``input`` jumps to, so a packet it returns still
+        meets the exposure. An ICMPv6 neighbor or router message carries no
+        connection, so the nat hook never sees it.
+
+        Returns:
+            The chain; empty outside ``router`` or with no uplink.
+        """
+        if not self._is_router or not self._wans:
+            return ""
+        exposure = self._exposure
+        lines = [
+            "    chain input_uplinks {",
+        ]
+        for protocol in (FIREWALL_PROTOCOL_TCP, FIREWALL_PROTOCOL_UDP):
+            ports = [
+                port.spelled()
+                for port in (*exposure.hub_ports, *exposure.peer_ports)
+                if port.protocol == protocol
+            ]
+            if protocol == FIREWALL_PROTOCOL_UDP:
+                ports += [str(port) for port in ROUTER_UPLINK_DHCP_CLIENT_PORTS]
+            if ports:
+                lines.append(
+                    f"        {protocol.lower()} dport "
+                    f"{_element_set(list(dict.fromkeys(ports)))} return"
+                )
+        lines += ["        ct state new drop", "    }\n"]
         return "\n".join(lines)
 
     def _render_postrouting(self) -> str:

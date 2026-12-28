@@ -118,9 +118,11 @@ The hub's firewall governs the hub's own ports, in every mode, `router`
 included: the ports the hub serves, which the exposure opens, and the ports
 the hub opens itself with no switch, the overlay engines' peer ports and
 DHCP. No other service's port is touched: SSH, a file share and every other
-service the hub does not run are the system firewall's matter. The exposure
-renders the input rules alone; the forward chain and the masquerade follow
-the roles, as below.
+service the hub does not run are the system firewall's matter. The one
+exception is an uplink in `router`, which answers the hub's ports and
+nothing else ("An uplink in router" below). The exposure renders the input
+rules alone; the forward chain and the masquerade follow the roles, as
+below.
 
 | The hub's port | Present |
 | --- | --- |
@@ -247,6 +249,22 @@ ruleset names; every half minute the panel compares the devices found with
 that record and runs the pass again when they differ. With no network from
 the console yet, the rules name no device for it. The found name is run-time
 state and never reaches `config/`.
+
+### An uplink in router
+
+In `router` the input chain sends every packet that arrives on an uplink
+through a regular chain, `input_uplinks`, before any accept of a sender. It
+returns a new connection to one of the hub's ports, to each running
+engine's peer port, and to the uplink's own DHCP client, 68 and 546 over
+UDP, and drops every other new connection. A returned packet then meets the
+exposure, so a closed uplink segment still keeps the hub's ports from its
+senders.
+
+| Rule | Reason |
+| --- | --- |
+| SSH, RustDesk's port, a container's published port and every other service on the box answer no sender on an uplink in `router`. | A router's uplink faces a network the person does not control, often the internet, and a service someone started on the box for the served networks would answer it too. |
+| A packet of a connection already open passes, and so does an ICMPv6 neighbor or router message. | The chain is on the nat hook, which sees the first packet of each connection; a neighbor or router message opens no connection, so the uplink's IPv6 keeps working. |
+| `side_gateway` and `server` render no such chain. | Neither has an uplink of the hub's: the box sits on a network someone else routes, and its other services stay the system firewall's matter. |
 
 ### An interface the configuration does not name
 
