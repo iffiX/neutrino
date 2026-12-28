@@ -28,10 +28,10 @@ class DeviceSshOperator: ...     # Device -> Ssh -> Operator
   - `modules/xray/` — `XrayConfigRenderer`, `XrayNodeConfig`,
     `XrayStatsClient`, `XrayConfigApplier`.
   - `modules/router/` — `RouterNftRenderer`, `RouterDnsmasqRenderer`,
-    `RouterRulesetApplier`, `RouterWanStatus`.
-  - `modules/samba/` — `SambaConfigRenderer`, `SambaConfigApplier`,
+    `RouterRulesetApplier`, `RouterLinkStatus`.
+  - the agent's `modules/samba/` — `SambaConfigRenderer`, `SambaConfigApplier`,
     `SambaUserManager`, `SambaStatusReader`.
-  - `neutrino_hub/system/` — `SystemdServiceController`, `LocalShellSession`.
+  - `neutrino_hub/system/` — `SystemdServiceController`, `SystemdUnitInstaller`.
   Do not introduce a parallel name for a concept that already has one in its
   family.
 - Roles are consistent across families: a pure config-to-artifact class is a
@@ -42,8 +42,8 @@ class DeviceSshOperator: ...     # Device -> Ssh -> Operator
   `WEB_`) and live in that package's `constants.py`.
 
 The Kotlin and Swift apps keep the same `<Domain><Thing><Role>` shape, with
-the domain a feature of the app: `ChannelSocketClient`, `OverlayNetbirdDriver`,
-`FilesSmbReader`. Where the platform requires a base class or a role, its
+the domain a feature of the app: `ChannelConnectSocket`, `OverlayController`,
+`TerminalViewBridge`. Where the platform requires a base class or a role, its
 name is the role: `OverlayVpnService` and `FilesDocumentsProvider` on
 Android, `TerminalViewRepresentable` and `BrowserNavigationDelegate` on iOS.
 Each
