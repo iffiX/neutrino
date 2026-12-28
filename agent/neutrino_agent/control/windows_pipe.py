@@ -3,7 +3,12 @@
 This module shapes a pipe handle like an accepted socket, so the request
 handler serves it unchanged. The pipe's security descriptor admits SYSTEM
 and the administrators and nobody else, so the kernel refuses any other
-account before a request is read, the way a 0600 socket does on Linux. Every
+account before a request is read, the way a 0600 socket does on Linux.
+
+While the agent is stopped any account can make a pipe of the name, so a
+client opens it at identification level, where the server reads who called
+and cannot act as the caller, and sends nothing unless the pipe's owner is
+SYSTEM or the administrators, which no other account can make it. Every
 Win32 call rides one seam class, so nothing here needs Windows to import or
 to test.
 
@@ -43,9 +48,19 @@ def open_pipe_connection(pipe_name: str, *, api=None) -> "PipeConnection":
     Raises:
         OSError: When nothing answers on the pipe, or the caller is not
             admitted to it.
+        PermissionError: When the pipe is not the agent's: its owner is
+            neither SYSTEM nor the administrators.
     """
     pipe_api = api if api is not None else Win32PipeApi()
     handle = pipe_api.open_client(pipe_name)
+    try:
+        owner = pipe_api.owner_sid(handle)
+    except OSError:
+        pipe_api.close(handle)
+        raise
+    if owner not in win32.SYSTEM_PIPE_OWNER_SIDS:
+        pipe_api.close(handle)
+        raise PermissionError(f"{pipe_name} is owned by {owner}, not the agent")
     return PipeConnection(api=pipe_api, handle=handle)
 
 
@@ -107,7 +122,7 @@ class Win32PipeApi:
         return ctypes.get_last_error() == win32.ERROR_PIPE_CONNECTED
 
     def open_client(self, pipe_name: str) -> int:
-        """Open the pipe as a client.
+        """Open the pipe as a client, at identification level.
 
         Args:
             pipe_name: The pipe name.
@@ -124,12 +139,49 @@ class Win32PipeApi:
             0,
             None,
             win32.OPEN_EXISTING,
-            0,
+            win32.SECURITY_SQOS_PRESENT | win32.SECURITY_IDENTIFICATION,
             None,
         )
         if not handle or handle == win32.INVALID_HANDLE_VALUE:
             raise win32.last_error()
         return handle
+
+    def owner_sid(self, handle: int) -> str:
+        """The owner of the pipe a handle is open on, as a string SID.
+
+        Args:
+            handle: A client's handle.
+
+        Returns:
+            The SID.
+
+        Raises:
+            OSError: When Windows does not say.
+        """
+        owner = ctypes.c_void_p()
+        descriptor = ctypes.c_void_p()
+        code = self._advapi32.GetSecurityInfo(
+            ctypes.c_void_p(handle),
+            win32.SE_FILE_OBJECT,
+            win32.OWNER_SECURITY_INFORMATION,
+            ctypes.byref(owner),
+            None,
+            None,
+            None,
+            ctypes.byref(descriptor),
+        )
+        if code:
+            raise OSError(code, "could not read the pipe's owner")
+        try:
+            text = ctypes.c_void_p()
+            if not self._advapi32.ConvertSidToStringSidW(owner, ctypes.byref(text)):
+                raise win32.last_error()
+            try:
+                return ctypes.wstring_at(text.value)
+            finally:
+                self._kernel32.LocalFree(text)
+        finally:
+            self._kernel32.LocalFree(descriptor)
 
     def read(self, handle: int, size: int) -> bytes:
         """Read up to ``size`` bytes; a broken pipe reads as end of stream.

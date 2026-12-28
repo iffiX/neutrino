@@ -52,6 +52,7 @@ FILE_ATTRIBUTE_REPARSE_POINT = 0x00000400
 # A folder's access list, as the security calls name its parts: a file's
 # object type, the DACL alone, and whether it inherits from above.
 SE_FILE_OBJECT = 1
+OWNER_SECURITY_INFORMATION = 0x00000001
 DACL_SECURITY_INFORMATION = 0x00000004
 PROTECTED_DACL_SECURITY_INFORMATION = 0x80000000
 # One entry SetEntriesInAclW folds into a list: how it acts, how it is
@@ -207,6 +208,15 @@ SC_MANAGER_CONNECT = 0x0001
 SERVICE_QUERY_CONFIG = 0x0001
 SERVICE_QUERY_STATUS = 0x0004
 ERROR_SERVICE_DOES_NOT_EXIST = 1060
+
+
+# A pipe opened as a client: its server may read who the caller is and never
+# act as it.
+SECURITY_SQOS_PRESENT = 0x00100000
+SECURITY_IDENTIFICATION = 0x00010000
+# The owners a pipe made by a service of SYSTEM's can have: SYSTEM, or the
+# administrators, both out of any other account's reach.
+SYSTEM_PIPE_OWNER_SIDS = ("S-1-5-18", "S-1-5-32-544")
 
 
 def last_error() -> OSError:

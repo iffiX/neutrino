@@ -231,16 +231,20 @@ def test_the_pipe_serves_one_request_to_the_daemon():
 class FakeClientPipe:
     """The client end of the daemon's pipe: one answer queued, or none ever."""
 
-    def __init__(self, answer: "bytes | None"):
+    def __init__(self, answer: "bytes | None", owner: str = "S-1-5-18"):
         self.answer = io.BytesIO(answer) if answer is not None else None
+        self.owner = owner
         self.sent = bytearray()
         self.opened = []
         self.closed = []
         self.timeouts = []
 
-    def open_duplex(self, pipe_name):
-        self.opened.append(pipe_name)
+    def open_duplex(self, pipe_name, *, is_identified=False):
+        self.opened.append((pipe_name, is_identified))
         return 5
+
+    def owner_sid(self, handle):
+        return self.owner
 
     def read_overlapped(self, handle, size, *, timeout_s=None):
         self.timeouts.append(timeout_s)
@@ -265,7 +269,7 @@ def test_the_client_asks_over_the_pipe_and_closes_it():
     answer = ask_client_daemon(PIPE_NAME, {"verb": "status"}, pipe_api=api)
 
     assert answer == {"networks": ["home"]}
-    assert api.opened == [PIPE_NAME]
+    assert api.opened == [(PIPE_NAME, True)]
     assert json.loads(bytes(api.sent)) == {"verb": "status"}
     assert api.closed == [5]
 
@@ -448,3 +452,24 @@ def test_a_request_the_daemon_answers_is_asked_once(tmp_path):
         server.stop()
 
     assert daemon.requests == ["hold", "tailscale_status"]
+
+
+@pytest.mark.parametrize("owner", ["S-1-5-18", "S-1-5-32-544"])
+def test_the_daemons_pipe_is_opened_at_identification_level_and_used(owner):
+    api = FakeClientPipe(b'{"ok": true}\n', owner=owner)
+
+    answer = ask_client_daemon(PIPE_NAME, {"verb": "status"}, pipe_api=api)
+
+    assert answer == {"ok": True}
+    assert api.opened == [(PIPE_NAME, True)]
+
+
+def test_a_pipe_of_the_daemons_name_made_by_another_account_gets_nothing():
+    """Any account may make the pipe while the daemon is stopped."""
+    api = FakeClientPipe(b'{"ok": true}\n', owner="S-1-5-21-1-2-3-1001")
+
+    with pytest.raises(PermissionError):
+        ask_client_daemon(PIPE_NAME, {"verb": "status"}, pipe_api=api)
+
+    assert api.sent == bytearray()
+    assert api.closed == [5]

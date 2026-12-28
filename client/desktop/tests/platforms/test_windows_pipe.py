@@ -358,3 +358,21 @@ def test_a_read_that_waits_past_its_timeout_is_cancelled_and_late(monkeypatch):
     assert kernel32.waits == [(31, 250)]
     assert kernel32.cancelled == [9]
     assert kernel32.closed == [31]
+
+
+def test_the_daemons_pipe_is_opened_at_identification_level(monkeypatch):
+    """The daemon may read who called and never act as the caller."""
+    api, kernel32 = busy_api(monkeypatch, busy=0)
+    flags = []
+    kernel32.CreateFileW = lambda *args: flags.append(args[5]) or 77
+
+    api.open_duplex(r"\\.\pipe\neutrino_client_daemon", is_identified=True)
+    api.open_duplex(r"\\.\pipe\neutrino_client_transport_lab")
+
+    win32 = windows_pipe.win32
+    assert flags == [
+        win32.FILE_FLAG_OVERLAPPED
+        | win32.SECURITY_SQOS_PRESENT
+        | win32.SECURITY_IDENTIFICATION,
+        win32.FILE_FLAG_OVERLAPPED,
+    ]

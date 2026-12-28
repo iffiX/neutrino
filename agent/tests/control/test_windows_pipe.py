@@ -234,3 +234,58 @@ def test_a_body_survives_a_connection_close_until_the_reader_closes():
 
     reader.close()
     assert api.closed == [7]
+
+
+class OwnedClientPipe(FakePipeApi):
+    """A client end whose pipe one account owns."""
+
+    def __init__(self, owner):
+        super().__init__([])
+        self.owner = owner
+
+    def owner_sid(self, handle):
+        return self.owner
+
+
+def test_the_agents_pipe_owned_by_system_or_the_administrators_is_used():
+    for owner in ("S-1-5-18", "S-1-5-32-544"):
+        api = OwnedClientPipe(owner)
+
+        connection = windows_pipe.open_pipe_connection(PIPE_NAME, api=api)
+
+        assert connection.pipe_handle == 999
+        assert api.closed == []
+
+
+def test_a_pipe_of_the_agents_name_another_account_made_gets_nothing():
+    """Any account may make the pipe while the agent is stopped."""
+    api = OwnedClientPipe("S-1-5-21-1-2-3-1001")
+
+    try:
+        windows_pipe.open_pipe_connection(PIPE_NAME, api=api)
+    except PermissionError:
+        pass
+    else:
+        raise AssertionError("the pipe was used")
+
+    assert api.closed == [999]
+    assert api.written == {}
+
+
+def test_a_client_opens_the_pipe_at_identification_level(monkeypatch):
+    """The server may read who called and never act as the caller."""
+    opened = []
+
+    class Kernel32:
+        def CreateFileW(self, name, access, share, security, disposition, flags, t):
+            opened.append(flags)
+            return 77
+
+    api = object.__new__(windows_pipe.Win32PipeApi)
+    api._kernel32 = Kernel32()
+
+    assert api.open_client(PIPE_NAME) == 77
+    assert opened == [
+        windows_pipe.win32.SECURITY_SQOS_PRESENT
+        | windows_pipe.win32.SECURITY_IDENTIFICATION
+    ]
