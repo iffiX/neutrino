@@ -211,6 +211,31 @@ def test_reset_all_clears_what_the_hub_wrote_to_var_log(box):
     assert list(logs.iterdir()) == []
 
 
+def test_a_link_a_service_account_planted_in_its_folder_leaves_its_target(
+    box, tmp_path
+):
+    """design/security/review.md, "The checklist": a link at a name a
+    privileged step removes in an account's folder leaves its target."""
+    target = tmp_path / "elsewhere"
+    target.mkdir()
+    (target / "kept").write_text("kept")
+    (target / "kept").chmod(0o640)
+    planted = (
+        box.parent / "state" / "cliproxyapi" / "auth" / "link",
+        box / "transport" / "link",
+        box.parent / "log" / "xray" / "link",
+    )
+    for link in planted:
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(target)
+
+    reset._reset_all()
+
+    assert (target / "kept").read_text() == "kept"
+    assert (target / "kept").stat().st_mode & 0o777 == 0o640
+    assert not any(link.is_symlink() for link in planted)
+
+
 def test_reset_all_forgets_the_hubs_own_identity(box):
     """The next setup mints a new id; the example is not copied over it."""
     reset._reset_all()

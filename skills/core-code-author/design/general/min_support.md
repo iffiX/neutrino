@@ -75,7 +75,7 @@ enforced by the declaration itself.
 
 ## The Go programs
 
-`neutrino_transport` and `neutrino_ssh_server` are built with Go 1.27.3,
+`neutrino_transport` and `neutrino_ssh_server` are built with Go 1.27.5,
 the toolchain the two `go.mod` files and the release workflow pin, and the Android and iOS libraries with
 gomobile from `golang.org/x/mobile` at the version `transport/go.mod` pins
 ([../coding_style/go.md](../../coding_style/go.md)). The Android app's NetBird

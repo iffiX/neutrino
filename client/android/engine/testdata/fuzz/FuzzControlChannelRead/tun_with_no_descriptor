@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"kind\":\"tun\",\"is_ok\":true}\x0a{\"kind\":null}\x0a{\"kind\":\"stop\"}\x0a{\"kind\":\"stop\"}\x0a")

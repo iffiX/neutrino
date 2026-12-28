@@ -135,3 +135,39 @@ func must[T any](value T, err error) T {
 	}
 	return value
 }
+
+// FuzzReadRecord reads any bytes as a stream's records and checks that each
+// record stays under RecordBytesMax and encodes back to the bytes it was
+// read from.
+func FuzzReadRecord(f *testing.F) {
+	f.Add(EncodeRecord(RecordData, []byte("data")))
+	f.Add(append(must(OpenRecord(KindControl, nil)), AcceptRecord()...))
+	f.Add(must(CloseRecord("kind_unknown", map[string]any{"kind": "x"})))
+	f.Add([]byte{RecordData, 0xff, 0xff, 0xff, 0xff})
+	f.Fuzz(func(t *testing.T, data []byte) {
+		reader := bufio.NewReader(bytes.NewReader(data))
+		consumed := 0
+		for {
+			record, err := ReadRecord(reader)
+			if err != nil {
+				return
+			}
+			if len(record.Payload) > RecordBytesMax {
+				t.Fatalf("a record of %d bytes", len(record.Payload))
+			}
+			encoded := EncodeRecord(record.Type, record.Payload)
+			if !bytes.Equal(encoded, data[consumed:consumed+len(encoded)]) {
+				t.Fatal("a record encodes to other bytes than it was read from")
+			}
+			consumed += len(encoded)
+			switch record.Type {
+			case RecordOpen:
+				_, _ = OpenKind(record.Payload)
+			case RecordClose:
+				if refusal, err := ParseClose(record.Payload); err == nil && refusal.Params == nil {
+					t.Fatal("a close read with nil params")
+				}
+			}
+		}
+	})
+}

@@ -140,7 +140,7 @@ func (f *Forward) serveUDP() {
 			if err != nil {
 				return
 			}
-			binary.BigEndian.PutUint16(buffer, uint16(from.Port))
+			binary.BigEndian.PutUint16(buffer, uint16(from.Port)) // #nosec G115 -- a UDP port fits 16 bits
 			record := session.EncodeRecord(session.RecordDatagram, buffer[:RelayDatagramSourceBytes+n])
 			mu.Lock()
 			writer := current

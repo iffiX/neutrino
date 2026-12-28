@@ -1228,11 +1228,13 @@ def _checked_member(member: tarfile.TarInfo) -> tarfile.TarInfo:
         The same member, when it is safe to write.
 
     Raises:
-        HTTPException: 400 when the member would escape ``config/`` or is not
-            an ordinary file or directory.
+        HTTPException: 400 when the member would escape ``config/``, holds a
+            NUL in its name, or is not an ordinary file or directory.
     """
     if not (member.isreg() or member.isdir()):
         raise _coded_bad_request(BACKUP_ERROR_UNEXPECTED_MEMBER, path=member.name)
+    if "\x00" in member.name:
+        raise _coded_bad_request(BACKUP_ERROR_UNEXPECTED_PATH, path=member.name)
     destination = (UTILS_CONFIG_DIR.parent / member.name).resolve()
     if destination != UTILS_CONFIG_DIR and not destination.is_relative_to(
         UTILS_CONFIG_DIR

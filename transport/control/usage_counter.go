@@ -89,12 +89,12 @@ type countedStream struct {
 
 func (s *countedStream) Read(p []byte) (int, error) {
 	n, err := s.Stream.Read(p)
-	s.count.down.Add(uint64(n))
+	s.count.down.Add(uint64(n)) // #nosec G115 -- a read's count is never negative
 	return n, err
 }
 
 func (s *countedStream) Write(p []byte) (int, error) {
 	n, err := s.Stream.Write(p)
-	s.count.up.Add(uint64(n))
+	s.count.up.Add(uint64(n)) // #nosec G115 -- a write's count is never negative
 	return n, err
 }

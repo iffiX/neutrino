@@ -96,12 +96,14 @@ func (p *fakePython) Ask(ctx context.Context, question string, fields map[string
 		}
 		return map[string]any{"binding_id": found.id, "role": found.role, "psk": found.psk}, nil
 	case "ticket":
-		id, ok := p.tickets[fields["ticket"].(string)]
+		ticket, _ := fields["ticket"].(string)
+		id, ok := p.tickets[ticket]
 		if !ok {
 			return nil, session.NewRefusal("ticket_spent", nil)
 		}
-		delete(p.tickets, fields["ticket"].(string))
-		p.bindings[fields["public_key"].(string)] = binding{id: id, role: fields["role"].(string), psk: hex.EncodeToString(make([]byte, 32))}
+		delete(p.tickets, ticket)
+		role, _ := fields["role"].(string)
+		p.bindings[fields["public_key"].(string)] = binding{id: id, role: role, psk: hex.EncodeToString(make([]byte, 32))}
 		return map[string]any{"binding_id": id, "token": "tok-" + id}, nil
 	case "entry":
 		open := fields["open"].(json.RawMessage)
@@ -219,7 +221,7 @@ func newTestHub(t *testing.T) *testHub {
 	return newTestHubWith(t, fixedDraws(knock.DoorReadBytesMax, testHold), nil)
 }
 
-func newTestHubWith(t *testing.T, draws *knock.DoorDraws, memory *session.TransportMemory) *testHub {
+func newTestHubWith(t testing.TB, draws *knock.DoorDraws, memory *session.TransportMemory) *testHub {
 	t.Helper()
 	key, _ := handshake.GenerateKey()
 	python := newFakePython()
@@ -332,7 +334,7 @@ func TestControlUnavailableNamesItsRetry(t *testing.T) {
 }
 
 // listen opens one loopback listener served by the hub's door.
-func (h *testHub) listen(t *testing.T) string {
+func (h *testHub) listen(t testing.TB) string {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

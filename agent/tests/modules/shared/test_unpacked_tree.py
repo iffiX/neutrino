@@ -26,6 +26,11 @@ import zipfile
 
 import pytest
 
+try:
+    from hypothesis import given, settings, strategies
+except ImportError:  # a run with pytest alone, the agent's 3.9 job among them
+    given = None
+
 from neutrino_agent.modules.shared import unpacked_tree
 from neutrino_agent.modules.shared.unpacked_tree import (
     extract_archive,
@@ -37,6 +42,10 @@ from neutrino_agent.modules.shared.unpacked_tree import (
     unpack_into,
 )
 from neutrino_agent.platforms import win32
+
+needs_hypothesis = pytest.mark.skipif(
+    given is None, reason="Hypothesis is not installed"
+)
 
 
 def _tarball(path, members: dict) -> str:
@@ -628,3 +637,30 @@ def test_a_tree_whose_folders_refuse_a_chmod_is_removed_still(tmp_path, monkeypa
     remove_tree(str(tmp_path / "desktop"))
 
     assert not (tmp_path / "desktop").exists()
+
+
+@needs_hypothesis
+@pytest.mark.skipif(not hasattr(os, "symlink"), reason="makes a link")
+def test_any_member_name_is_refused_or_lands_inside_the_folder(tmp_path):
+    root = tmp_path / "unpacked"
+    (root / "inner").mkdir(parents=True)
+    os.symlink(tmp_path, root / "inner" / "out")
+    real_root = os.path.realpath(root)
+
+    @settings(database=None, deadline=None, max_examples=300)
+    @given(
+        name=strategies.lists(
+            strategies.sampled_from(("..", ".", "inner", "out", "x", "", os.sep))
+            | strategies.text(max_size=6),
+            max_size=6,
+        ).map("/".join)
+    )
+    def check(name):
+        try:
+            unpacked_tree._check_member(name, str(root))
+        except ValueError:
+            return
+        landed = os.path.realpath(os.path.join(str(root), name))
+        assert landed == real_root or landed.startswith(real_root + os.sep)
+
+    check()

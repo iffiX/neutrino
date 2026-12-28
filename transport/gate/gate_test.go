@@ -339,7 +339,7 @@ func TestMappedAddress(t *testing.T) {
 }
 
 // stunFrame builds one STUN message's bytes.
-func stunFrame(t *testing.T, messageType stun.MessageType, setters ...stun.Setter) []byte {
+func stunFrame(t testing.TB, messageType stun.MessageType, setters ...stun.Setter) []byte {
 	t.Helper()
 	all := append([]stun.Setter{stun.TransactionID, messageType}, setters...)
 	message, err := stun.Build(all...)
@@ -350,4 +350,51 @@ func stunFrame(t *testing.T, messageType stun.MessageType, setters ...stun.Sette
 	frame[1] = byte(len(message.Raw))
 	copy(frame[GateFrameLengthBytes:], message.Raw)
 	return frame
+}
+
+// countingReader counts the bytes read through it.
+type countingReader struct {
+	reader io.Reader
+	count  int
+}
+
+func (r *countingReader) Read(p []byte) (int, error) {
+	n, err := r.reader.Read(p)
+	r.count += n
+	return n, err
+}
+
+// FuzzReadFirstCheck reads any bytes as a guest's first frame and checks that
+// the gate reads no further than the frame's stated length and passes only a
+// check that verifies under the live share.
+func FuzzReadFirstCheck(f *testing.F) {
+	certificate, err := LoadOrCreateCertificate(f.TempDir())
+	if err != nil {
+		f.Fatal(err)
+	}
+	g := New(certificate)
+	g.SetShares([]Share{{Ufrag: testUfrag, Password: testPassword}})
+	f.Add(stunFrame(f, stun.BindingRequest, stun.NewUsername(testUfrag+":browser"), stun.NewShortTermIntegrity(testPassword), stun.Fingerprint))
+	f.Add(stunFrame(f, stun.BindingRequest, stun.NewUsername("other:browser"), stun.NewShortTermIntegrity(testPassword), stun.Fingerprint))
+	f.Add([]byte{0x16, 3, 1, 0, 5})
+	f.Fuzz(func(t *testing.T, data []byte) {
+		reader := &countingReader{reader: bytes.NewReader(data)}
+		check, err := g.ReadFirstCheck(reader)
+		limit := GateFrameLengthBytes
+		if len(data) >= GateFrameLengthBytes && data[0] == GateFrameFirstByte {
+			limit += int(data[1])
+		}
+		if reader.count > limit {
+			t.Fatalf("%d bytes read of a frame of %d", reader.count, limit)
+		}
+		if err != nil {
+			return
+		}
+		if check.ufrag != testUfrag || check.Decision.FrameBytes != limit {
+			t.Fatalf("a check of share %q over %d bytes passed", check.ufrag, check.Decision.FrameBytes)
+		}
+		if verifyCheck(check.message, testPassword) != nil {
+			t.Fatal("a check that does not verify passed")
+		}
+	})
 }

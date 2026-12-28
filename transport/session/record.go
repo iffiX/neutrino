@@ -59,7 +59,7 @@ func ReadRecord(r *bufio.Reader) (Record, error) {
 func EncodeRecord(recordType byte, payload []byte) []byte {
 	buffer := make([]byte, RecordHeaderBytes+len(payload))
 	buffer[0] = recordType
-	binary.BigEndian.PutUint32(buffer[1:], uint32(len(payload)))
+	binary.BigEndian.PutUint32(buffer[1:], uint32(len(payload))) // #nosec G115 -- every payload written is under RecordBytesMax
 	copy(buffer[RecordHeaderBytes:], payload)
 	return buffer
 }

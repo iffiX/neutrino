@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/hex"
 	"errors"
+	"io"
 	"math"
 	"testing"
 )
@@ -304,4 +305,60 @@ func TestMacOfALongCookie(t *testing.T) {
 	if parsed.VerifyMac2(cookie) {
 		t.Fatal("a mac2 verified under a 33-byte cookie")
 	}
+}
+
+// countingReader counts the bytes read through it.
+type countingReader struct {
+	reader io.Reader
+	count  int
+}
+
+func (r *countingReader) Read(p []byte) (int, error) {
+	n, err := r.reader.Read(p)
+	r.count += n
+	return n, err
+}
+
+// FuzzParse reads any bytes as a knock, whole and from a stream after its
+// header, and checks the parts against the bytes and an encoded knock
+// against its parse.
+func FuzzParse(f *testing.F) {
+	hubPublic, _ := hex.DecodeString(knockVectors.HubPublic)
+	vector, _ := hex.DecodeString(knockVectors.Knock)
+	f.Add(vector)
+	f.Add(vector[:KnockHeaderBytes+KnockLengthBytes])
+	f.Fuzz(func(t *testing.T, raw []byte) {
+		if header, err := ParseHeader(raw, hubPublic); err == nil && !bytes.Equal(header.Magic, raw[:KnockMagicBytes]) {
+			t.Fatal("a header with another hub's magic parsed")
+		}
+		if parsed, err := Parse(raw); err == nil {
+			if len(raw) > KnockBytesMax {
+				t.Fatalf("a knock of %d bytes parsed", len(raw))
+			}
+			if len(parsed.Mac1) != KnockMacBytes || len(parsed.Mac2) != KnockMacBytes {
+				t.Fatalf("macs of %d and %d bytes", len(parsed.Mac1), len(parsed.Mac2))
+			}
+			parsed.VerifyMac1(hubPublic)
+			parsed.VerifyMac2(parsed.Mac1)
+			encoded, err := Encode(parsed.Message1, hubPublic, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			again, err := Parse(encoded)
+			if err != nil || !bytes.Equal(again.Message1, parsed.Message1) || !again.VerifyMac1(hubPublic) {
+				t.Fatalf("an encoded knock parsed back as %v, %v", again, err)
+			}
+		}
+		if len(raw) < KnockHeaderBytes {
+			return
+		}
+		body := &countingReader{reader: bytes.NewReader(raw[KnockHeaderBytes:])}
+		read, err := ReadBody(body, raw[:KnockHeaderBytes])
+		if body.count > KnockBytesMax-KnockHeaderBytes {
+			t.Fatalf("%d bytes read past the header", body.count)
+		}
+		if err == nil && (len(read.Raw) > KnockBytesMax || !bytes.Equal(read.Raw, raw[:len(read.Raw)])) {
+			t.Fatal("the knock read differs from the bytes")
+		}
+	})
 }

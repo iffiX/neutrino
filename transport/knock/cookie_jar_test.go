@@ -132,3 +132,37 @@ func TestLedger(t *testing.T) {
 		t.Fatal("a handshake after one ended was refused")
 	}
 }
+
+// FuzzOpenReply reads any bytes as the hub's cookie reply on the connecting
+// side and checks that only a reply of the hub's own size opens.
+func FuzzOpenReply(f *testing.F) {
+	hubPublic := bytes.Repeat([]byte{0xab}, 32)
+	c := &clock{now: time.Unix(1000, 0)}
+	jar, err := NewCookieJar(hubPublic, c.read)
+	if err != nil {
+		f.Fatal(err)
+	}
+	raw, err := Encode([]byte("message one"), hubPublic, nil)
+	if err != nil {
+		f.Fatal(err)
+	}
+	sent, err := Parse(raw)
+	if err != nil {
+		f.Fatal(err)
+	}
+	reply, err := jar.Reply(sent, net.ParseIP("203.0.113.9"))
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Add(reply)
+	f.Add(reply[:KnockHeaderBytes])
+	f.Fuzz(func(t *testing.T, data []byte) {
+		cookie, err := OpenReply(data, hubPublic, sent.Mac1)
+		if err != nil {
+			return
+		}
+		if len(data) != CookieReplyBytes || len(cookie) != KnockMacBytes {
+			t.Fatalf("a reply of %d bytes opened to a cookie of %d", len(data), len(cookie))
+		}
+	})
+}

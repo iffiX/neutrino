@@ -152,7 +152,8 @@ def run_shell_command(
     """
     process = subprocess.Popen(
         command,
-        shell=True,
+        # A manifest's own verify or install command.
+        shell=True,  # nosec B602
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=is_text,

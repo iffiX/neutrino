@@ -106,7 +106,7 @@ func Encode(message1, hubPublic, cookie []byte) ([]byte, error) {
 	}
 	raw := make([]byte, 0, size)
 	raw = append(raw, header...)
-	raw = binary.BigEndian.AppendUint16(raw, uint16(len(message1)))
+	raw = binary.BigEndian.AppendUint16(raw, uint16(len(message1))) // #nosec G115 -- the size is checked against KnockBytesMax above
 	raw = append(raw, message1...)
 	mac1, err := Mac1(hubPublic, raw)
 	if err != nil {

@@ -22,7 +22,7 @@ PACKAGING_ASSET_PATTERNS = {
 # The Go toolchain the two Go programs and the phones' libraries are built
 # with, and the targets each program is cross-compiled for, as
 # `dist/go/<target>/` names them.
-PACKAGING_GO_VERSION = "1.27.3"
+PACKAGING_GO_VERSION = "1.27.5"
 PACKAGING_GO_TARGETS = (
     "linux-amd64",
     "linux-arm64",

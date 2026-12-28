@@ -41,6 +41,16 @@ jobs:
       # install. detect-secrets comes from the dev extra above.
       - run: python3 packaging/ci/scan_secrets.py
 
+      # The static scan of the Python code: high severity with medium or high
+      # confidence, the skips of .bandit, and each line looked at marked on
+      # itself (design/security/review.md, "The tools"). bandit comes from the
+      # dev extra above.
+      - run: bandit --ini .bandit -r hub/neutrino_hub agent/neutrino_agent client/desktop/neutrino_client packaging -lll -ii -q
+
+      # Every public host the product names, against the list beside the scan
+      # (design/security/privacy.md, "The checks").
+      - run: python3 packaging/ci/scan_hosts.py
+
       # The panel is not built here: app.py mounts it only when it exists.
       # Each suite runs on eight pytest-xdist workers, twice the runner's
       # processors.
@@ -97,7 +107,7 @@ jobs:
         with:
           python-version: "3.13"
 
-      - run: pip install -e client/desktop pytest pytest-cov pytest-xdist
+      - run: pip install -e client/desktop pytest pytest-cov pytest-xdist hypothesis
 
       # Four workers for the client, whose tests spend their time in Python.
       - run: pytest -q -n 4 --dist loadgroup --cov=neutrino_client --cov-report=xml
@@ -162,7 +172,7 @@ jobs:
       - uses: actions/setup-go@v7
         if: steps.cores.outputs.cache-hit != 'true'
         with:
-          go-version: "1.27.3"
+          go-version: "1.27.5"
 
       - name: Install what building the cores needs
         if: steps.cores.outputs.cache-hit != 'true'
@@ -204,7 +214,7 @@ jobs:
       # cached under its own name: this job builds no RustDesk core.
       - uses: actions/setup-go@v7
         with:
-          go-version: "1.27.3"
+          go-version: "1.27.5"
 
       - name: Name the transport's framework
         id: transport_key
@@ -366,7 +376,7 @@ jobs:
       # The transport's framework, the second core the cache key names.
       - uses: actions/setup-go@v7
         with:
-          go-version: "1.27.3"
+          go-version: "1.27.5"
 
       - name: Put the transport into the app
         run: python3 packaging/build/build_core_transport.py
@@ -439,17 +449,22 @@ jobs:
 
   # The Go block: the transport, the agent's SSH server where the tree
   # holds it, the Android engines' control channel and the Tailscale program. gofmt and go vet are the gate, staticcheck runs beside them
-  # with no findings, and the tests run with the race detector. The
-  # toolchain is PACKAGING_GO_VERSION in packaging/shared/constants.py.
+  # with no findings, gosec and govulncheck block on what
+  # design/security/review.md, "The tools", names, and the tests run with
+  # the race detector. The toolchain is PACKAGING_GO_VERSION in
+  # packaging/shared/constants.py.
   go:
-    name: go vet, staticcheck, tests
+    name: go vet, staticcheck, scanners, tests, fuzz
     runs-on: ubuntu-24.04
     steps:
+      # The whole history, for the files the push changed.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-go@v7
         with:
-          go-version: "1.27.3"
+          go-version: "1.27.5"
           cache-dependency-path: |
             transport/go.sum
             agent/sshserver/go.sum
@@ -466,6 +481,8 @@ jobs:
           go mod tidy -diff
           go vet ./...
           go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+          go run github.com/securego/gosec/v2/cmd/gosec@v2.31.0 -quiet -severity high -confidence medium ./...
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
           go test -race ./...
 
       - name: ssh server
@@ -475,6 +492,8 @@ jobs:
           go mod tidy -diff
           go vet ./...
           go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+          go run github.com/securego/gosec/v2/cmd/gosec@v2.31.0 -quiet -severity high -confidence medium ./...
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
           go test -race ./...
 
       - name: android engine control channel
@@ -484,6 +503,9 @@ jobs:
           go vet ./...
           GOOS=android GOARCH=arm64 CGO_ENABLED=0 go vet ./...
           go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+          go run github.com/securego/gosec/v2/cmd/gosec@v2.31.0 -quiet -severity high -confidence medium ./...
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+          GOOS=android GOARCH=arm64 CGO_ENABLED=0 go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
           go test -race ./...
 
       - name: android tailscale program
@@ -493,6 +515,9 @@ jobs:
           go vet ./...
           GOOS=android GOARCH=arm64 CGO_ENABLED=0 go vet ./...
           go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+          go run github.com/securego/gosec/v2/cmd/gosec@v2.31.0 -quiet -severity high -confidence medium ./...
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+          GOOS=android GOARCH=arm64 CGO_ENABLED=0 go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
           go test -race ./...
 
       - name: the five targets build
@@ -503,6 +528,87 @@ jobs:
           for target in linux-amd64 windows-amd64 darwin-arm64; do
             python3 packaging/build/build_tailscale.py --target "$target" --output-dir dist
           done
+
+      # A push that changes a parser, a fuzz target or its seeds runs every
+      # fuzz target for 10 seconds (design/security/review.md, "Fuzz
+      # targets"); a run with no earlier commit to compare runs them too.
+      # PARSERS are the files the targets read bytes through; a change to
+      # one's test file counts as a change to it.
+      - name: fuzz every target when a parser changed
+        env:
+          BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          PARSERS: |
+            transport/knock/knock.go
+            transport/knock/payload.go
+            transport/knock/cookie_jar.go
+            transport/knock/replay_window.go
+            transport/handshake/initiator.go
+            transport/handshake/responder.go
+            transport/session/noise_conn.go
+            transport/session/record.go
+            transport/session/control_stream.go
+            transport/session/frame.go
+            transport/session/session.go
+            transport/session/transport_memory.go
+            transport/gate/gate.go
+            transport/gate/stun_answer.go
+            transport/gate/guest_open.go
+            transport/control/line_connection.go
+            transport/relay/hub_door.go
+            transport/relay/relay_session.go
+            agent/sshserver/forward/direct_tcpip.go
+            agent/sshserver/session/shell_session.go
+            agent/sshserver/session/environment.go
+            client/android/engine/control_channel.go
+            client/android/engine/control_message.go
+        run: |
+          if [ -n "$BEFORE" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            changed="$(git diff --name-only "$BEFORE" HEAD | sed 's/_test\.go$/.go/')"
+          else
+            changed="$PARSERS"
+          fi
+          if printf '%s\n' "$changed" | grep -qxF -f <(printf '%s\n' "$PARSERS" | sed '/^$/d') \
+              || printf '%s\n' "$changed" | grep -q '/testdata/fuzz/'; then
+            python3 packaging/ci/fuzz_all.py --each-s 10
+          else
+            echo "no parser changed"
+          fi
+
+  # The known vulnerabilities of every dependency by its version, reported
+  # and never blocking (design/security/review.md, "The tools"): osv-scanner
+  # over the lock files, pip-audit over the three Python packages, and cargo
+  # audit over the lock files of the two pinned Rust trees the builds take.
+  dependencies:
+    name: dependency scanners, report only
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.5"
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: osv-scanner
+        run: go run github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.1 scan source -r . || true
+
+      - name: pip-audit
+        run: |
+          pip install pip-audit==2.10.1
+          for package in hub agent client/desktop; do pip-audit "./$package" || true; done
+
+      - name: cargo audit
+        run: |
+          cargo install cargo-audit --locked --version 0.23.0
+          cc_switch="$(python3 -c 'import sys; sys.path.insert(0, "packaging/build"); import build_cc_switch_headless as b; print(b.checkout("")[1])' | tail -1)"
+          mkdir -p "$RUNNER_TEMP/easytier"
+          easytier="$(python3 -c 'import sys, pathlib; sys.path.insert(0, "packaging/build"); import build_core_easytier as b; print(b.fetch_source(pathlib.Path(sys.argv[1])))' "$RUNNER_TEMP/easytier" | tail -1)"
+          cargo audit -f "$cc_switch/src-tauri/Cargo.lock" || true
+          cargo audit -f "$easytier/Cargo.lock" || true
 
   # The transport's tests on Windows too: the control pipe and its overlapped
   # reads and writes have no Linux counterpart to run under. The SSH server's
@@ -516,7 +622,7 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          go-version: "1.27.3"
+          go-version: "1.27.5"
           cache-dependency-path: |
             transport/go.sum
             agent/sshserver/go.sum

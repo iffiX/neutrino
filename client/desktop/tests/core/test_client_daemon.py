@@ -26,6 +26,7 @@ import json
 import os
 
 import pytest
+from hypothesis import HealthCheck, given, settings, strategies
 
 from neutrino_client.constants import CLIENT_EASYTIER_RPC_PORTAL
 from neutrino_client.core.client_daemon import ClientDaemon, console_digest
@@ -876,3 +877,54 @@ def test_an_install_without_easytiers_cli_refuses_its_status(tmp_path):
         "code": "bundle_missing",
         "params": {"binary": "easytier-cli"},
     }
+
+
+# --- any value in any field ---
+
+# A JSON value of any shape, small enough for a test to send many of them.
+JSON_VALUES = strategies.recursive(
+    strategies.none()
+    | strategies.booleans()
+    | strategies.integers()
+    | strategies.text(max_size=12),
+    lambda inner: strategies.lists(inner, max_size=3)
+    | strategies.dictionaries(strategies.text(max_size=6), inner, max_size=3),
+    max_leaves=6,
+)
+# The fields the EasyTier verbs read.
+EASYTIER_FIELDS = (
+    "network_name",
+    "network_secret",
+    "peer",
+    "hostname",
+    "routes",
+    "config_server",
+    "is_secure_mode",
+)
+
+
+@settings(
+    database=None,
+    deadline=None,
+    max_examples=200,
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
+@given(
+    verb=strategies.sampled_from(
+        ("join", "join_console", "leave", "leave_console", "netbird_routes")
+    )
+    | strategies.text(max_size=8),
+    fields=strategies.dictionaries(
+        strategies.sampled_from(EASYTIER_FIELDS) | strategies.text(max_size=6),
+        JSON_VALUES,
+        max_size=5,
+    ),
+)
+def test_a_refused_request_of_any_shape_runs_nothing(tmp_path_factory, verb, fields):
+    daemon, supervisor, recorders = make_full_daemon(tmp_path_factory.mktemp("daemon"))
+
+    answer = ask(daemon, {**fields, "verb": verb})
+
+    if "code" in answer:
+        assert supervisor.commands == [] and _recorded(recorders) == []
+        assert daemon.networks() == [] and daemon.console() is None

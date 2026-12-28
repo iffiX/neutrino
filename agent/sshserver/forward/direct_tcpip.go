@@ -41,8 +41,8 @@ func Serve(ctx context.Context, request ssh.NewChannel) error {
 		return fmt.Errorf("read forward request: %w", ErrDestinationRefused)
 	}
 	destination := net.JoinHostPort(payload.Host, strconv.FormatUint(uint64(payload.Port), 10))
-	hosts := destinationHosts(payload.Host)
-	if len(hosts) == 0 || payload.Port == 0 || payload.Port > 0xFFFF {
+	hosts := payload.hosts()
+	if len(hosts) == 0 {
 		request.Reject(ssh.ConnectionFailed, "no host and port to forward to")
 		return fmt.Errorf("forward to %s: %w", destination, ErrDestinationRefused)
 	}
@@ -59,6 +59,15 @@ func Serve(ctx context.Context, request ssh.NewChannel) error {
 	go ssh.DiscardRequests(requests)
 	relay(ctx, channel, conn)
 	return nil
+}
+
+// hosts returns the addresses the request's destination is dialed at, and
+// none for a request with no host or a port outside 1 to 65535.
+func (d directTCPIP) hosts() []string {
+	if d.Port == 0 || d.Port > 0xFFFF {
+		return nil
+	}
+	return destinationHosts(d.Host)
 }
 
 // destinationHosts returns the addresses a destination host is dialed at:

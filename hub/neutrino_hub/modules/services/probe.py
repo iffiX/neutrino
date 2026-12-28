@@ -260,7 +260,9 @@ class DeclaredServiceProbe:
         try:
             # Unverified: the probe measures reachability, and a declared
             # machine's certificate is usually self-signed.
-            response = httpx.get(url, timeout=self._timeout_s, verify=False)
+            response = httpx.get(
+                url, timeout=self._timeout_s, verify=False  # nosec B501
+            )
         except httpx.HTTPError:
             return SERVICES_PROBE_CONNECT_FAILED
         if response.status_code < 500:

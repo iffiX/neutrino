@@ -29,7 +29,8 @@ OWNER_EXECUTE = 0o100
 
 def _blob(data: bytes) -> bytes:
     """The SHA-1 git names a blob by. Pure."""
-    return hashlib.sha1(b"blob %d\0" % len(data) + data).digest()
+    # git names a blob by its SHA-1.
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).digest()  # nosec B324
 
 
 def _order(entry: tuple) -> bytes:
@@ -50,7 +51,8 @@ def _tree(entries: dict) -> bytes:
         mode + b" " + name.encode("utf-8") + b"\0" + digest
         for _key, mode, name, digest in ordered
     )
-    return hashlib.sha1(b"tree %d\0" % len(body) + body).digest()
+    # git names a tree by its SHA-1.
+    return hashlib.sha1(b"tree %d\0" % len(body) + body).digest()  # nosec B324
 
 
 def archive_tree(path: str) -> str:

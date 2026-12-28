@@ -132,3 +132,32 @@ func BenchmarkControlStreamSmallRecords(b *testing.B) {
 		})
 	}
 }
+
+// FuzzControlStreamReadFrame reads any bytes as a control stream's records
+// and checks that every frame is one line under ControlFrameBytesMax and that
+// the bytes pending stay under it.
+func FuzzControlStreamReadFrame(f *testing.F) {
+	f.Add(splitLine(64, 7))
+	f.Add(append(EncodeRecord(RecordData, []byte("{\"type\":\"hello\"}\n\n{")), must(CloseRecord("", nil))...))
+	f.Add(EncodeRecord(RecordAccept, nil))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		reader := NewControlStream(readOnlyStream{bytes.NewReader(data)})
+		for {
+			frame, err := reader.ReadFrame()
+			if len(reader.pending) > ControlFrameBytesMax {
+				t.Fatalf("%d bytes pending", len(reader.pending))
+			}
+			if err != nil {
+				return
+			}
+			if len(frame) == 0 || len(frame) > ControlFrameBytesMax || bytes.IndexByte(frame, '\n') >= 0 {
+				t.Fatalf("a frame of %d bytes", len(frame))
+			}
+			_, _ = FrameType(frame)
+			ParseRefused(frame)
+			if pong, err := PongFrame(frame); err != nil || len(pong) > PingNonceCharsMax*6+32 {
+				t.Fatalf("a pong of %d bytes, %v", len(pong), err)
+			}
+		}
+	})
+}
