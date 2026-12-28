@@ -1458,6 +1458,9 @@ export interface DeviceModuleView {
   /** A copy of the software the person installed that the module cannot run
    * beside; null when none. */
   conflict: ModuleConflict | null;
+  /** The module's data on the machine, each path the Uninstall dialog offers
+   * to delete; empty for a module with none. */
+  data_paths: ModuleDataPath[];
   is_supported: boolean;
   /** Whether the agent's package carries it: Terminal, Remote desktop and
    * the SSH server. */
@@ -1505,6 +1508,23 @@ export interface ModuleInstanceState {
   code: string;
 }
 
+/** One path of a module's data, as the machine reports it on the module's
+ * row. */
+export interface ModuleDataPath {
+  /** What an Uninstall names to delete it. */
+  id: string;
+  /** `data` the module's own data, `account_data` an account's folder, or
+   * `service_account` an account the module made. */
+  kind: string;
+  /** Where it is on the machine; for `service_account`, its home. */
+  path: string;
+  /** The account it belongs to, or the account itself for
+   * `service_account`; empty for `data`. */
+  account: string;
+  /** Its size, when the machine measured it. */
+  size_bytes?: number | null;
+}
+
 /** A copy of a module's software the person installed, as the machine
  * reports it on the module's row. */
 export interface ModuleConflict {
@@ -1542,6 +1562,12 @@ export interface DeviceRequest {
 export interface DeviceModuleRequest {
   device_id: string;
   module: string;
+}
+
+/** An Uninstall, with the data paths deleted along with the module. */
+export interface DeviceModuleUninstallRequest extends DeviceModuleRequest {
+  /** The `id` of each data path to delete; the rest stay. */
+  delete: string[];
 }
 
 /** One module of the catalog, as the **+ Add module** dialog draws its card. */

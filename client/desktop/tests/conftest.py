@@ -375,22 +375,40 @@ sys.addaudithook(_guard_files)
 # there.
 OUTER_RUNTIME_DIR = os.environ.get("XDG_RUNTIME_DIR", "")
 
+# The runtime folders a running client of this account can hold: the one the
+# tests were started with and the system's own for this uid, which a test
+# started with another XDG_RUNTIME_DIR still reaches by its path.
+OUTER_RUNTIME_DIRS = tuple(
+    sorted(
+        {
+            folder
+            for folder in (
+                OUTER_RUNTIME_DIR,
+                f"/run/user/{os.getuid()}" if hasattr(os, "getuid") else "",
+            )
+            if folder
+        }
+    )
+)
+
 
 def _outer_neutrino_files() -> dict:
-    """Each file of the outer runtime folder's ``neutrino`` folder, by name,
+    """Each file of the outer runtime folders' ``neutrino`` folders, by path,
     to its device and inode; empty when there is none."""
-    folder = os.path.join(OUTER_RUNTIME_DIR, "neutrino") if OUTER_RUNTIME_DIR else ""
-    try:
-        names = os.listdir(folder) if folder else []
-    except OSError:
-        return {}
     files = {}
-    for name in names:
+    for runtime_dir in OUTER_RUNTIME_DIRS:
+        folder = os.path.join(runtime_dir, "neutrino")
         try:
-            held = os.lstat(os.path.join(folder, name))
+            names = os.listdir(folder)
         except OSError:
             continue
-        files[name] = (held.st_dev, held.st_ino)
+        for name in names:
+            path = os.path.join(folder, name)
+            try:
+                held = os.lstat(path)
+            except OSError:
+                continue
+            files[path] = (held.st_dev, held.st_ino)
     return files
 
 
@@ -404,10 +422,7 @@ def _no_test_touches_the_outer_runtime_folder():
     after = _outer_neutrino_files()
     changed = sorted(name for name, held in before.items() if after.get(name) != held)
     if changed:
-        pytest.fail(
-            f"the test removed or replaced {changed} in "
-            f"{os.path.join(OUTER_RUNTIME_DIR, 'neutrino')}"
-        )
+        pytest.fail(f"the test removed or replaced {changed}")
 
 
 @pytest.fixture(autouse=True)

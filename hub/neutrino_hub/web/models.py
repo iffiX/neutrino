@@ -2525,6 +2525,21 @@ class ModuleUninstallDataView(BaseModel):
     text: dict[str, str] = Field(default_factory=dict)
 
 
+class ModuleDataPathView(BaseModel):
+    """One path of a module's data, as the Uninstall dialog offers it."""
+
+    # What an Uninstall names to delete it.
+    id: str
+    # data, account_data or service_account.
+    kind: str
+    # Where it is on the machine; for service_account, its home.
+    path: str = ""
+    # The account it belongs to, or the account itself for service_account.
+    account: str = ""
+    # Its size, when the machine measured it.
+    size_bytes: int | None = None
+
+
 class ModuleConflictView(BaseModel):
     """A copy of a module's software the person installed, which the module
     cannot run beside."""
@@ -2615,6 +2630,9 @@ class DeviceModuleView(BaseModel):
     details: dict = Field(default_factory=dict)
     # The person's copy the module cannot run beside; None when none.
     conflict: ModuleConflictView | None = None
+    # The module's data on the device, each path the Uninstall dialog offers
+    # to delete; empty for a module with none.
+    data_paths: list[ModuleDataPathView] = Field(default_factory=list)
     # The module's last task as the machine reports it; None before its first.
     task: ChannelModuleTask | None = None
     # The step the module's kept failure failed at; None without one.

@@ -86,7 +86,7 @@ account's `~/.copilot`.
 `copilot_cli/` under the state root, the unpack the program made among it,
 the record, and each enabled account's line, `env.sh` and Windows entry as
 [../module_install.md](../module_install.md), "What an uninstall removes",
-says. Its line in the uninstall dialog is "Each account's settings in
+says. Its line in a first install's Cancel dialog is "Each account's settings in
 ~/.copilot stay, and so does a copy of Copilot CLI installed outside this
 module."
 

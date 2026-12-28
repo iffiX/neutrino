@@ -58,7 +58,7 @@ workspace is `<data>/workspace`: the notes in `data/`, the settings in
 | The workspace is in Neutrino's own directory, never the person's `~/SiYuan`. | The kernel holds a `.lock` in its workspace, one kernel per workspace, so a desktop SiYuan of the same account cannot open a workspace an instance runs on. |
 | The kernel runs with `--home-dir=<data>`. | Its own files go to `~/.config/siyuan` without it, which a desktop SiYuan of the same account shares. |
 | The service runs under `umask 077`, and the hook makes `<data>/workspace` as the account, mode 700 with the directories above it, before the first start. | The kernel writes `cookie.key` with mode 0644, and with `UMask=0077` it was 0600. The kernel writes `conf.json` and `workspace.json` with mode 0644 under any umask, and `conf.json` holds the access code as plain text, so the 0700 directories above them keep other accounts out. A kernel whose `--workspace` names no directory takes `SiYuan` under `--home-dir` in its place. |
-| An uninstall keeps `<data>` and every file in it, as `is_data_kept` says, and its line in the uninstall dialog names it ([../../ui_text.md](../../ui/ui_text.md), "The uninstall dialog's words"). | The workspace is the person's notes, and the module removes no file of the account's ([module_template.md](../module_template.md), "The run"). |
+| An uninstall keeps `<data>` and every file in it, as `is_data_kept` says, and its line in a first install's Cancel dialog names it ([../../ui_text.md](../../ui/ui_text.md), "The uninstall dialog's words"). | The workspace is the person's notes, and the module removes no file of the account's ([module_template.md](../module_template.md), "The run"). |
 
 ## The service
 

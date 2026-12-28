@@ -431,8 +431,12 @@ def run_wipe(tmp_path, accounts, *, has_runuser=True) -> list:
     for name, body in fakes.items():
         (bin_dir / name).write_text(f"#!/bin/sh\n{body}")
         (bin_dir / name).chmod(0o755)
+    script = payload.WIPE_PERSONAL_STATE.replace(
+        '"/run/user/', f'"{tmp_path}/run/user/'
+    )
+    assert "/run/user/" not in script.replace(f"{tmp_path}/run/user/", "")
     subprocess.run(
-        ["sh", "-ec", payload.WIPE_PERSONAL_STATE + "wipe_personal_state\n"],
+        ["sh", "-ec", script + "wipe_personal_state\n"],
         env={"PATH": f"{bin_dir}:/usr/bin:/bin"},
         check=True,
     )
@@ -453,10 +457,15 @@ def test_the_wipe_removes_each_persons_directory_as_that_person(tmp_path):
         client_directory(home)
     (ann / ".config" / "other").write_text("kept")
     (root / ".config" / "neutrino" / "hub").mkdir()
+    socket_file = tmp_path / "run/user/1000/neutrino/client.sock"
+    socket_file.parent.mkdir(parents=True)
+    socket_file.write_text("")
 
     asked = run_wipe(
         tmp_path, [("daemon", 1, daemon), ("ann", 1000, ann), ("root", 0, root)]
     )
+
+    assert not socket_file.exists()
 
     assert asked == ["ann", "root"]
     assert sorted(path.name for path in (ann / ".config").iterdir()) == ["other"]

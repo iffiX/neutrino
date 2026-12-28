@@ -65,7 +65,7 @@ settings in the account's `~/.gemini/antigravity-cli`.
 **An uninstall keeps every account's own files.** It removes `agy/` under
 the state root, the record, and each enabled account's line, `env.sh` and
 Windows entry as [../module_install.md](../module_install.md), "What an
-uninstall removes", says. Its line in the uninstall dialog is "Each
+uninstall removes", says. Its line in a first install's Cancel dialog is "Each
 account's settings in ~/.gemini/antigravity-cli stay, and so does a copy of
 Antigravity CLI installed outside this module."
 

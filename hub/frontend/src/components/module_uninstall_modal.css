@@ -1,0 +1,45 @@
+/* The Uninstall dialog is the confirmation's, a little wider for paths. */
+.module_uninstall {
+  width: min(560px, 100%);
+}
+
+.module_uninstall_group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+/* One path: its checkbox, then the path or the account and the faint note
+   at the right edge, the note on a line of its own when the two do not
+   fit. */
+.module_uninstall_path {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.module_uninstall_path input {
+  flex: none;
+}
+
+.module_uninstall_text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  min-width: 0;
+}
+
+.module_uninstall_name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.module_uninstall_note {
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
+}
