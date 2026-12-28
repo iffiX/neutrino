@@ -3,6 +3,7 @@ package relay
 import (
 	"context"
 	"crypto/rand"
+	"encoding/binary"
 	"errors"
 	"io"
 	"net"
@@ -378,4 +379,51 @@ func TestAPanicServingAConnectionEndsItAlone(t *testing.T) {
 	if _, err := hub.hub.Session(sessionID); err != nil {
 		t.Fatalf("the admitted session after the panic: %v", err)
 	}
+}
+
+// yamuxFrame is one yamux frame: the version, the type, the flags, the
+// stream and the length or the window delta, then the body.
+func yamuxFrame(frameType byte, flags uint16, stream uint32, length uint32, body []byte) []byte {
+	frame := []byte{0, frameType, byte(flags >> 8), byte(flags)}
+	frame = binary.BigEndian.AppendUint32(frame, stream)
+	frame = binary.BigEndian.AppendUint32(frame, length)
+	return append(frame, body...)
+}
+
+// FuzzSessionBeforeHello sends any bytes inside a joining peer's session
+// before its first frame, and checks that once the peer goes the hub holds
+// no memory and no stream for it.
+func FuzzSessionBeforeHello(f *testing.F) {
+	memory := session.NewTransportMemory(session.TransportMemoryMaxBytes)
+	hub := newTestHubWith(f, fixedDraws(knock.DoorReadBytesMax, testHold), memory)
+	address := hub.listen(f)
+	control := append(must(session.OpenRecord(session.KindControl, nil)), session.EncodeRecord(session.RecordData, []byte("{\"type\":\"join\",\"ticket\":\"t\",\"role\":\"agent\"}\n"))...)
+	opened := yamuxFrame(1, 1, 1, 0, nil)
+	f.Add(append(opened, yamuxFrame(0, 0, 1, uint32(len(control)), control)...))
+	f.Add(append(opened, yamuxFrame(1, 1, 3, 0, nil)...))
+	f.Add(yamuxFrame(2, 1, 0, 7, nil))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		key, _ := handshake.GenerateKey()
+		result, err := session.Dial(context.Background(), address, session.DialOptions{
+			Static: key, HubPublic: hub.key.Public, Psk: handshake.ZeroPsk, Protocol: knock.PROTOCOL, Role: "agent", IsJoin: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = result.Conn.Write(data)
+		result.Conn.Close()
+		deadline := time.Now().Add(5 * time.Second)
+		for {
+			hub.hub.mu.Lock()
+			held := hub.hub.held
+			hub.hub.mu.Unlock()
+			if memory.Used() == 0 && held == 0 {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("%d bytes and %d streams held after the peer went", memory.Used(), held)
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	})
 }

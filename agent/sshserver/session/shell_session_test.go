@@ -408,3 +408,54 @@ func TestEveryOtherSessionRequestIsRefused(t *testing.T) {
 		}
 	})
 }
+
+// FuzzSessionRequests reads the input as requests before and after a start,
+// each a type byte, a two-byte length and a payload, and checks that the
+// environment keeps accepted names alone, under its limit, and none named
+// after the start.
+func FuzzSessionRequests(f *testing.F) {
+	variable := ssh.Marshal(struct{ Name, Value string }{"LC_ALL", "C.UTF-8"})
+	f.Add(append([]byte{1, 0, byte(len(variable))}, variable...))
+	path := ssh.Marshal(struct{ Name, Value string }{"PATH", "/tmp"})
+	f.Add(append([]byte{1, 0, byte(len(path))}, path...))
+	terminal := ssh.Marshal(struct {
+		Term                         string
+		Columns, Rows, Width, Height uint32
+		Modes                        string
+	}{"xterm", 80, 24, 0, 0, ""})
+	f.Add(append(append([]byte{0, 0, byte(len(terminal))}, terminal...), 2, 0, 16, 0, 0, 0, 100, 0, 0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 0))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		s := &ShellSession{}
+		isStarted := false
+		for len(data) >= 3 {
+			kind := data[0] % 4
+			size := min(int(data[1])<<8|int(data[2]), len(data)-3)
+			payload := data[3 : 3+size]
+			data = data[3+size:]
+			before := len(s.environment)
+			switch kind {
+			case 0:
+				s.takeTerminal(payload)
+			case 1:
+				s.takeVariable(payload)
+			case 2:
+				s.takeWindowChange(payload)
+			case 3:
+				s.kind = SessionKindExec
+				isStarted = true
+			}
+			if isStarted && len(s.environment) != before {
+				t.Fatal("a variable named after the start was kept")
+			}
+		}
+		if len(s.environment) > SessionEnvironmentLimit {
+			t.Fatalf("%d variables kept", len(s.environment))
+		}
+		for _, entry := range s.environment {
+			name, _, _ := strings.Cut(entry, "=")
+			if !isAcceptedVariable(name) {
+				t.Fatalf("variable %q kept", name)
+			}
+		}
+	})
+}
