@@ -6,7 +6,8 @@ filesystem, and copied then deleted where they do not. A file of the same
 name already in the module's folder stays, and the person's is dropped: a
 blob's name is its digest, and a manifest the module already holds is the
 module's. A link or junction is never followed: it is skipped, and what it
-points at stays where it is.
+points at stays where it is. The emptied folder is deleted entry by entry
+inside each folder's open descriptor or on each entry's own handle.
 
 Not pure: moves and deletes files.
 """
@@ -15,10 +16,13 @@ Not pure: moves and deletes files.
 # agent still imports on the Python 3.9 that older Raspbian ships.
 from __future__ import annotations
 
+import contextlib
 import errno
 import os
 import shutil
 import stat
+
+from neutrino_agent.modules.shared.data_paths import remove_data_tree
 
 # The attribute Windows marks a junction or a link with.
 REPARSE_ATTRIBUTE = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
@@ -56,7 +60,8 @@ def merge_models(source: str, target: str, *, owner=None, rename=os.rename) -> i
         return 0
     os.makedirs(target, exist_ok=True)
     moved = _merge(source, target, owner, rename)
-    shutil.rmtree(source, ignore_errors=True)
+    with contextlib.suppress(OSError):
+        remove_data_tree(source, left=[])
     return moved
 
 

@@ -8,7 +8,12 @@ mask for the account into the list read on that handle and sets it on the
 same handle; the pass-through right folds ``(S,X,RA)``'s mask inherited by
 nothing; a revoke folds one revoking entry per account; keeping a
 folder's entries copies each inherited entry as its own and sets the list
-protected on the handle.
+protected on the handle. A tree goes entry by entry on handles opened with
+the reparse point itself, a folder after what it holds, a junction inside
+as itself and a read-only file with the attribute cleared first; an entry
+whose handle resolves elsewhere is left with what leads to it, a tree that
+is a junction or is reached through one is refused, and a kept folder stays
+with the way to it.
 """
 
 import ctypes
@@ -409,3 +414,156 @@ def test_a_startup_folder_that_became_a_junction_gets_nothing(tmp_path):
     assert refused.value.errno == errno.ELOOP
     assert ntdll.made == []
     assert kept.exists()
+
+
+# --- a tree deleted in an account's folder ---
+
+
+class TreeKernel32:
+    """A folder tree by path: each entry's attributes, where its handle resolves, deletions."""
+
+    def __init__(self, entries: dict, *, finals=None):
+        self.entries = dict(entries)
+        self.finals = dict(finals or {})
+        self.handles: dict = {}
+        self.deleted: list = []
+        self.cleared: list = []
+        self.closed: list = []
+
+    def CreateFileW(self, path, access, share, security, disposition, flags, template):
+        assert flags & win32.FILE_FLAG_OPEN_REPARSE_POINT
+        assert access & win32.DELETE
+        handle = 100 + len(self.handles)
+        self.handles[handle] = path
+        return handle
+
+    def GetFileInformationByHandle(self, handle, facts):
+        facts._obj.dwFileAttributes = self.entries[self.handles[handle]]
+        return 1
+
+    def GetFinalPathNameByHandleW(self, handle, buffer, size, flags):
+        path = self.handles[handle]
+        buffer.value = "\\\\?\\" + self.finals.get(path, path)
+        return len(buffer.value)
+
+    def SetFileInformationByHandle(self, handle, kind, info, size):
+        path = self.handles[handle]
+        if kind == win32.FILE_BASIC_INFO_CLASS:
+            self.entries[path] = ctypes.cast(
+                info, ctypes.POINTER(win32.FileBasicInfo)
+            ).contents.FileAttributes
+            self.cleared.append(path)
+            return 1
+        if self.entries[path] & win32.FILE_ATTRIBUTE_READONLY:
+            return 0
+        if any(other.startswith(path + "\\") for other in self.entries):
+            return 0
+        del self.entries[path]
+        self.deleted.append(path)
+        return 1
+
+    def CloseHandle(self, handle):
+        self.closed.append(handle)
+
+    def names(self, path):
+        return [
+            other[len(path) + 1 :]
+            for other in self.entries
+            if other.startswith(path + "\\") and "\\" not in other[len(path) + 1 :]
+        ]
+
+
+FOLDER = win32.FILE_ATTRIBUTE_DIRECTORY
+JUNCTION = win32.FILE_ATTRIBUTE_DIRECTORY | win32.FILE_ATTRIBUTE_REPARSE_POINT
+DATA = "C:\\Users\\ann\\AppData\\Local\\Neutrino\\agent\\vscode"
+
+
+def tree_files(entries: dict, **kwargs):
+    kernel32 = TreeKernel32(entries, **kwargs)
+    files = WindowsPlainFiles(
+        libraries=Libraries(kernel32, Advapi32()), list_names=kernel32.names
+    )
+    return files, kernel32
+
+
+def test_a_tree_goes_entry_by_entry_a_junction_inside_as_itself():
+    files, kernel32 = tree_files(
+        {
+            DATA: FOLDER,
+            DATA + "\\cache": FOLDER,
+            DATA + "\\cache\\a.bin": 0,
+            DATA + "\\linked": JUNCTION,
+            DATA + "\\pack.idx": win32.FILE_ATTRIBUTE_READONLY,
+        }
+    )
+
+    files.remove_tree(DATA)
+
+    assert kernel32.entries == {}
+    assert kernel32.deleted.index(DATA + "\\cache\\a.bin") < kernel32.deleted.index(
+        DATA + "\\cache"
+    )
+    assert kernel32.deleted[-1] == DATA
+    assert kernel32.cleared == [DATA + "\\pack.idx"]
+    assert sorted(kernel32.closed) == sorted(kernel32.handles)
+
+
+def test_a_folder_swapped_for_a_junction_mid_walk_deletes_nothing_beyond_it():
+    """The account turns a folder it owns into a junction to a folder of SYSTEM's."""
+    files, kernel32 = tree_files(
+        {
+            DATA: FOLDER,
+            DATA + "\\cache": FOLDER,
+            DATA + "\\cache\\config": 0,
+        },
+        finals={DATA + "\\cache\\config": "C:\\Windows\\System32\\config"},
+    )
+    left = []
+
+    files.remove_tree(DATA, left=left)
+
+    assert DATA + "\\cache\\config" in kernel32.entries
+    assert [path for path, _error in left] == [
+        DATA + "\\cache\\config",
+        DATA + "\\cache",
+        DATA,
+    ]
+    assert sorted(kernel32.closed) == sorted(kernel32.handles)
+
+
+def test_a_tree_that_is_a_junction_or_reached_through_one_is_refused():
+    files, kernel32 = tree_files({DATA: JUNCTION})
+    with pytest.raises(OSError) as refused:
+        files.remove_tree(DATA)
+    assert refused.value.errno == errno.ELOOP
+
+    files, kernel32 = tree_files(
+        {DATA: FOLDER, DATA + "\\a": 0}, finals={DATA: "C:\\Windows\\Temp"}
+    )
+    with pytest.raises(OSError) as refused:
+        files.remove_tree(DATA)
+    assert refused.value.errno == errno.ELOOP
+    assert kernel32.deleted == []
+
+
+def test_a_kept_folder_stays_with_the_way_to_it():
+    kept = DATA + "\\data\\repositories"
+    files, kernel32 = tree_files(
+        {
+            DATA: FOLDER,
+            DATA + "\\data": FOLDER,
+            DATA + "\\data\\app.db": 0,
+            kept: FOLDER,
+            kept + "\\repo.git": 0,
+            DATA + "\\log": 0,
+        }
+    )
+
+    files.remove_tree(DATA, kept=[kept.upper()])
+
+    assert sorted(kernel32.entries) == [
+        DATA,
+        DATA + "\\data",
+        kept,
+        kept + "\\repo.git",
+    ]

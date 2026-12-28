@@ -585,8 +585,9 @@ class ModuleRunner:
 
         A ``data`` folder is deleted by root, the data directory less each
         part not asked for, and an ``account_data`` folder as its account,
-        on Windows by SYSTEM once no level of it is a junction or a link;
-        neither follows a link out of the folder. A ``service_account`` goes
+        on Windows by SYSTEM; each entry is deleted inside its folder's open
+        descriptor or on a handle of its own, and neither follows a link
+        out of the folder. A ``service_account`` goes
         by :meth:`remove_service_account`. Every path is tried, and what the
         system refuses is named afterwards; on macOS what the system keeps
         from root, an account or a protected folder, stays with a line in

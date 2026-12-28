@@ -6,7 +6,8 @@ it made or owns goes through these; what it does in an account's place
 runs as the account (:mod:`account_files`). :func:`place_owner` tells the
 two apart: the account that can change a path, or root. :func:`give_tree`
 gives an entry only while the path its open descriptor names, read from the
-descriptor itself, is inside the folder given.
+descriptor itself, is inside the folder given. :func:`remove_tree` deletes
+each entry by name inside its folder's open descriptor, a link as itself.
 
 Not pure: opens, makes and gives folders.
 """
@@ -222,6 +223,79 @@ def _give_below(descriptor: int, uid: int, gid: int, prefix: str, left: list) ->
         finally:
             os.close(held)
     return True
+
+
+def remove_tree(path: str, *, kept=(), left=None) -> None:
+    """Delete a folder and what it holds, each folder opened by descriptor below the one above it.
+
+    A link inside goes as itself. Each folder ``kept`` names stays, with
+    the folders that lead to it.
+
+    Args:
+        path: The absolute folder; nothing happens when it is not there.
+        kept: Absolute folders below it that stay.
+        left: A list that takes ``(path, error)`` for each entry the system
+            refuses to delete, the rest deleted all the same; None raises at
+            the first.
+
+    Raises:
+        OSError: ``ELOOP`` or ``ENOTDIR`` when the folder is a link or
+            stands below one; with no ``left``, when an entry cannot be
+            deleted.
+    """
+    path = os.path.normpath(path)
+    try:
+        parent = open_dir(os.path.dirname(path))
+    except FileNotFoundError:
+        return
+    try:
+        name = os.path.basename(path)
+        try:
+            status = os.stat(name, dir_fd=parent, follow_symlinks=False)
+        except FileNotFoundError:
+            return
+        if not stat.S_ISDIR(status.st_mode):
+            raise OSError(errno.ELOOP, f"{path} is a link or no folder")
+        _remove_at(parent, name, path, [os.path.normpath(held) for held in kept], left)
+    finally:
+        os.close(parent)
+
+
+def _remove_at(parent: int, name: str, path: str, kept: list, left) -> None:
+    """Delete one entry of an open folder as itself, a folder after what it holds, the way to a kept folder staying."""
+    if path in kept:
+        return
+    try:
+        status = os.stat(name, dir_fd=parent, follow_symlinks=False)
+        if not stat.S_ISDIR(status.st_mode):
+            os.unlink(name, dir_fd=parent)
+            return
+        descriptor = os.open(name, WALK_DIR_FLAGS, dir_fd=parent)
+    except FileNotFoundError:
+        return
+    except OSError as error:
+        _note(left, path, error)
+        return
+    try:
+        for child in os.listdir(descriptor):
+            _remove_at(descriptor, child, os.path.join(path, child), kept, left)
+    finally:
+        os.close(descriptor)
+    if any(held.startswith(path + os.sep) for held in kept):
+        return
+    try:
+        os.rmdir(name, dir_fd=parent)
+    except FileNotFoundError:
+        return
+    except OSError as error:
+        _note(left, path, error)
+
+
+def _note(left, path: str, error: OSError) -> None:
+    """Add an entry the system refused to ``left``; with no list, raise."""
+    if left is None:
+        raise error
+    left.append((path, str(error)))
 
 
 def place_owner(path: str) -> "int | None":

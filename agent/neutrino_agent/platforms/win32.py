@@ -57,6 +57,11 @@ SYNCHRONIZE = 0x00100000
 FILE_LIST_DIRECTORY = 0x00000001
 FILE_DISPOSITION_INFO_CLASS = 4
 FILE_ATTRIBUTE_NORMAL = 0x00000080
+# A file deleted by handle that carries the read-only attribute: the
+# attribute, the right to clear it, and the class that sets it.
+FILE_ATTRIBUTE_READONLY = 0x00000001
+FILE_WRITE_ATTRIBUTES = 0x00000100
+FILE_BASIC_INFO_CLASS = 0
 FILE_CREATE = 2
 FILE_NON_DIRECTORY_FILE = 0x00000040
 FILE_SYNCHRONOUS_IO_NONALERT = 0x00000020
@@ -380,6 +385,18 @@ class SecurityAttributes(ctypes.Structure):
         ("nLength", DWORD),
         ("lpSecurityDescriptor", ctypes.c_void_p),
         ("bInheritHandle", ctypes.c_int),
+    ]
+
+
+class FileBasicInfo(ctypes.Structure):
+    """FILE_BASIC_INFO: a file's times, 0 for each left as it is, and its attributes."""
+
+    _fields_ = [
+        ("CreationTime", ctypes.c_longlong),
+        ("LastAccessTime", ctypes.c_longlong),
+        ("LastWriteTime", ctypes.c_longlong),
+        ("ChangeTime", ctypes.c_longlong),
+        ("FileAttributes", DWORD),
     ]
 
 

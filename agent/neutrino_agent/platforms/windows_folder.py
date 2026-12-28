@@ -15,7 +15,9 @@ the open handle, which holds the folder that was checked.
 A file SYSTEM takes out of an account's folder, or puts back into it, goes
 the same way (:class:`WindowsPlainFiles`): it is read and deleted on one
 checked handle, and made anew by name inside the folder's checked handle,
-so a junction put in between reaches nothing else.
+so a junction put in between reaches nothing else. A tree SYSTEM deletes
+in such a folder goes entry by entry, each deleted on its own checked
+handle, a junction or a link as itself.
 
 Not pure: opens folders and sets access lists.
 """
@@ -48,6 +50,13 @@ ADMINISTRATORS_SID = "S-1-5-32-544"
 FINAL_PATH_PREFIX = "\\\\?\\"
 # How many characters a final path holds at most.
 FINAL_PATH_CHARS = 32768
+# The access an entry of a tree is opened with to delete it.
+TREE_ENTRY_ACCESS = (
+    win32.DELETE
+    | win32.FILE_READ_ATTRIBUTES
+    | win32.FILE_WRITE_ATTRIBUTES
+    | win32.SYNCHRONIZE
+)
 # The index AddAce takes to put an entry at the end.
 ACE_AT_END = 0xFFFFFFFF
 # What an account named by its SID starts with, as icacls spells it.
@@ -437,14 +446,122 @@ class WindowsFolderAccess:
 
 
 class WindowsPlainFiles:
-    """A file moved out of a folder an account can change, or into one, on handles no reparse point led to."""
+    """A file moved out of a folder an account can change, or into one, and a tree deleted there, on handles no reparse point led to."""
 
-    def __init__(self, *, libraries=None):
+    def __init__(self, *, libraries=None, list_names=os.listdir):
         """
         Args:
             libraries: The bound Win32 libraries; None binds them on first use.
+            list_names: Lists the names in a folder, as ``os.listdir`` does.
         """
         self._libraries = libraries
+        self._list_names = list_names
+
+    def remove_tree(self, path: str, *, kept=(), left=None) -> None:
+        """Delete a folder and what it holds, each entry on its own handle that no reparse point led to.
+
+        Each entry is opened with its reparse point opened itself, and
+        deleted on that handle only while the path Windows resolves the
+        handle to is the path asked. A junction or a link inside goes as
+        itself, and a read-only file loses the attribute on its handle
+        first. Each folder ``kept`` names stays, with the folders that lead
+        to it.
+
+        Args:
+            path: The folder; nothing happens when it is not there.
+            kept: Folders below it that stay.
+            left: A list that takes ``(path, error)`` for each entry Windows
+                refuses to delete, the rest deleted all the same; None
+                raises at the first.
+
+        Raises:
+            OSError: ``ELOOP`` when the folder is a reparse point, reaches
+                through one or is no folder; with no ``left``, when an entry
+                cannot be deleted.
+        """
+        kernel32 = self._bound().kernel32
+        try:
+            handle, attributes = self._open_entry(path)
+        except FileNotFoundError:
+            return
+        kernel32.CloseHandle(handle)
+        if attributes & win32.FILE_ATTRIBUTE_REPARSE_POINT or not (
+            attributes & win32.FILE_ATTRIBUTE_DIRECTORY
+        ):
+            raise OSError(errno.ELOOP, f"{path} is a junction, a link or no folder")
+        self._remove_at(path, [_folded(held) for held in kept], left)
+
+    def remove(self, path: str) -> None:
+        """Delete one file, junction or link on its own handle that no reparse point led to; quiet when it is not there.
+
+        Args:
+            path: The entry.
+
+        Raises:
+            OSError: ``ELOOP`` when a folder above it is a reparse point; any
+                other when Windows refuses.
+        """
+        self._remove_at(path, [], None)
+
+    def _remove_at(self, path: str, kept: list, left) -> None:
+        """Delete one entry on its checked handle, a folder after what it holds, the way to a kept folder staying."""
+        here = _folded(path)
+        if here in kept:
+            return
+        kernel32 = self._bound().kernel32
+        try:
+            handle, attributes = self._open_entry(path)
+        except FileNotFoundError:
+            return
+        except OSError as error:
+            _note(left, path, error)
+            return
+        try:
+            if attributes & win32.FILE_ATTRIBUTE_DIRECTORY and not (
+                attributes & win32.FILE_ATTRIBUTE_REPARSE_POINT
+            ):
+                for name in self._list_names(path):
+                    self._remove_at(ntpath.join(path, name), kept, left)
+                if any(held.startswith(here + "\\") for held in kept):
+                    return
+            _delete_on(handle, attributes, kernel32)
+        except FileNotFoundError:
+            return
+        except OSError as error:
+            _note(left, path, error)
+        finally:
+            kernel32.CloseHandle(handle)
+
+    def _open_entry(self, path: str) -> tuple:
+        """One entry's handle opened to delete it, its reparse point opened itself, and its attributes.
+
+        Raises:
+            OSError: ``ELOOP`` when the handle's final path is not ``path``;
+                any other when it cannot be opened or read.
+        """
+        kernel32 = self._bound().kernel32
+        handle = kernel32.CreateFileW(
+            path,
+            TREE_ENTRY_ACCESS,
+            win32.FILE_SHARE_ALL,
+            None,
+            win32.OPEN_EXISTING,
+            FOLDER_FLAGS,
+            None,
+        )
+        if handle in (None, win32.INVALID_HANDLE_VALUE):
+            raise win32.last_error()
+        try:
+            facts = win32.ByHandleFileInformation()
+            if not kernel32.GetFileInformationByHandle(handle, ctypes.byref(facts)):
+                raise win32.last_error()
+            final = _final_path(handle, kernel32)
+            if not same_path(final, path):
+                raise OSError(errno.ELOOP, f"{path} leads to {final}")
+        except BaseException:
+            kernel32.CloseHandle(handle)
+            raise
+        return handle, facts.dwFileAttributes
 
     def move_out(self, path: str, to: str) -> None:
         """Copy one file to a place of the agent's own, then delete it, on one checked handle.
@@ -522,6 +639,46 @@ class WindowsPlainFiles:
         if self._libraries is None:
             self._libraries = win32.libraries()
         return self._libraries
+
+
+def _folded(path: str) -> str:
+    """A Windows path as two names of one place compare. Pure."""
+    return ntpath.normcase(ntpath.normpath(path))
+
+
+def _note(left, path: str, error: OSError) -> None:
+    """Add an entry Windows refused to ``left``; with no list, raise."""
+    if left is None:
+        raise error
+    left.append((path, str(error)))
+
+
+def _delete_on(handle, attributes: int, kernel32) -> None:
+    """Delete the entry an open handle holds, its read-only attribute cleared first where it has one.
+
+    Raises:
+        OSError: When Windows refuses.
+    """
+    delete = ctypes.c_ubyte(1)
+    if kernel32.SetFileInformationByHandle(
+        handle, win32.FILE_DISPOSITION_INFO_CLASS, ctypes.byref(delete), 1
+    ):
+        return
+    error = win32.last_error()
+    if not attributes & win32.FILE_ATTRIBUTE_READONLY:
+        raise error
+    basic = win32.FileBasicInfo()
+    basic.FileAttributes = (
+        attributes & ~win32.FILE_ATTRIBUTE_READONLY
+    ) or win32.FILE_ATTRIBUTE_NORMAL
+    if not kernel32.SetFileInformationByHandle(
+        handle, win32.FILE_BASIC_INFO_CLASS, ctypes.byref(basic), ctypes.sizeof(basic)
+    ):
+        raise win32.last_error()
+    if not kernel32.SetFileInformationByHandle(
+        handle, win32.FILE_DISPOSITION_INFO_CLASS, ctypes.byref(delete), 1
+    ):
+        raise win32.last_error()
 
 
 def _read_all(handle, kernel32) -> bytes:

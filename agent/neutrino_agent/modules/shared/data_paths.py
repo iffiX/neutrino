@@ -6,7 +6,7 @@ each, ``size_bytes`` beside where the agent knows it without a walk:
 | ``kind`` | ``path`` | Deleted |
 | --- | --- | --- |
 | ``data`` | the module's data directory under the state root, ``<module>_data``, what its parts leave; a part of it a module offers apart, as Ollama's models; or a container's named volume | by root, following no link or junction out of it |
-| ``account_data`` | an account's Neutrino folder for the module, ``account`` the account | as the account on Linux and macOS; on Windows by SYSTEM once no level of the path is a junction or a link |
+| ``account_data`` | an account's Neutrino folder for the module, ``account`` the account | as the account on Linux and macOS; on Windows by SYSTEM, each entry on a handle no junction or link led to |
 | ``service_account`` | the home of an account the module made, ``account`` the account | by the runner, the system's own tool |
 
 Nothing else is ever reported, so an uninstall deletes nothing outside
@@ -19,14 +19,12 @@ Not pure: reads the account database and deletes folders.
 # agent still imports on the Python 3.9 that older Raspbian ships.
 from __future__ import annotations
 
-import functools
 import os
-import shutil
 import stat
-import sys
 import time
 
 from neutrino_agent.modules.shared.conflict import is_plain_path
+from neutrino_agent.modules.shared.handle_walk import remove_tree
 from neutrino_agent.modules.shared.subprocess_run import run as run_command
 
 try:
@@ -242,11 +240,12 @@ def is_plain_dir(path: str) -> bool:
 def remove_data_tree(path: str, *, keep=(), left=None) -> None:
     """Delete one folder of a module's data, following no link or junction out of it.
 
-    A link or a junction inside is deleted as itself, never what it points
-    at; a folder that is itself one, or stands below one, is left. A file
-    the read-only attribute keeps is given its owner's write bit and deleted
-    again. Each folder ``keep`` names below it stays, with the folders that
-    lead to it.
+    Each folder is opened below the one above it, by descriptor on Linux
+    and macOS and by a handle Windows resolves to the path asked, and each
+    entry is deleted by name inside it or on its own handle. A link or a
+    junction inside is deleted as itself, never what it points at; a folder
+    that is itself one, or stands below one, is left. Each folder ``keep``
+    names below it stays, with the folders that lead to it.
 
     Args:
         path: The folder; nothing happens when it is not there.
@@ -263,8 +262,13 @@ def remove_data_tree(path: str, *, keep=(), left=None) -> None:
         return
     if not is_plain_path(path) or not is_plain_dir(path):
         raise OSError(f"{path} is a link or stands below one")
-    kept = [os.path.normcase(os.path.abspath(folder)) for folder in keep]
-    _remove_less(os.path.abspath(path), kept, left)
+    kept = [os.path.abspath(folder) for folder in keep]
+    if os.name == "nt":
+        from neutrino_agent.platforms.windows_folder import WindowsPlainFiles
+
+        WindowsPlainFiles().remove_tree(os.path.abspath(path), kept=kept, left=left)
+        return
+    remove_tree(os.path.abspath(path), kept=kept, left=left)
 
 
 def innermost_left(left: list) -> list:
@@ -282,59 +286,3 @@ def innermost_left(left: list) -> list:
         for held, error in left
         if not any(other.startswith(held + os.sep) for other in paths)
     ]
-
-
-def _remove_less(path: str, kept: list, left) -> None:
-    """Delete one folder, or, where a kept folder lies below it, everything in it but the way to that folder."""
-    here = os.path.normcase(path)
-    if here in kept:
-        return
-    handler = functools.partial(_writable_again, left=left)
-    if not any(folder.startswith(here + os.sep) for folder in kept):
-        if sys.version_info >= (3, 12):
-            shutil.rmtree(path, onexc=handler)
-        else:
-            shutil.rmtree(path, onerror=handler)
-        return
-    for name in os.listdir(path):
-        child = os.path.join(path, name)
-        if is_plain_dir(child):
-            _remove_less(child, kept, left)
-            continue
-        try:
-            _remove_entry(child)
-        except OSError as error:
-            if left is None:
-                raise
-            left.append((child, str(error)))
-
-
-def _remove_entry(path: str) -> None:
-    """Delete one file, link or junction, as itself."""
-    held = os.lstat(path)
-    reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
-    is_reparse = stat.S_ISLNK(held.st_mode) or bool(
-        getattr(held, "st_file_attributes", 0) & reparse
-    )
-    try:
-        os.unlink(path)
-    except (IsADirectoryError, PermissionError):
-        if is_reparse:
-            os.rmdir(path)
-            return
-        os.chmod(path, stat.S_IMODE(held.st_mode) | stat.S_IWRITE)
-        os.unlink(path)
-
-
-def _writable_again(function, path: str, _error, *, left=None) -> None:
-    """Give one entry rmtree could not delete its owner's write bit, by its own link, and delete it again; with ``left``, note what still stays."""
-    try:
-        held = os.lstat(path)
-        if stat.S_ISLNK(held.st_mode):
-            raise OSError(f"could not delete {path}")
-        os.chmod(path, stat.S_IMODE(held.st_mode) | stat.S_IWRITE)
-        function(path)
-    except OSError as error:
-        if left is None:
-            raise
-        left.append((path, str(error)))
