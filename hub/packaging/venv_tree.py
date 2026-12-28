@@ -377,7 +377,8 @@ HUB_NETWORK_PROGRAM_UNITS = tuple(
 )
 # The shell function an upgrade restarts those units with. A unit restarts
 # when its main process runs a program whose bytes differ from the file at
-# the program's path. A program the package lacks restarts nothing.
+# the program's path, or a command line other than its unit's start line. A
+# program the package lacks restarts nothing.
 HUB_RESTART_REPLACED = f"""restart_replaced() {{
     set -- {' '.join(HUB_NETWORK_PROGRAM_UNITS)}
     while [ "$#" -ge 2 ]; do
@@ -388,7 +389,12 @@ HUB_RESTART_REPLACED = f"""restart_replaced() {{
         pid=$(systemctl show --property=MainPID --value "$unit" 2>/dev/null) || continue
         [ "${{pid:-0}}" -gt 0 ] 2>/dev/null || continue
         running=$(sha256sum <"/proc/$pid/exe" 2>/dev/null) || continue
-        [ "$running" = "$(sha256sum <"$program")" ] && continue
+        if [ "$running" = "$(sha256sum <"$program")" ]; then
+            argv=$(tr '\\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | sed 's/ *$//')
+            wanted=$(systemctl show --property=ExecStart --value "$unit" 2>/dev/null |
+                sed -n 's/.*argv\\[\\]=\\(.*\\) ; ignore_errors=.*/\\1/p')
+            [ -n "$argv" ] && [ -n "$wanted" ] && [ "$argv" != "$wanted" ] || continue
+        fi
         systemctl try-restart "$unit" >/dev/null 2>&1 || true
     done
 }}
