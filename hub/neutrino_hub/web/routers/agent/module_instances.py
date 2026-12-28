@@ -1,18 +1,15 @@
 """One router for every module of the account layer.
 
 ``GET /api/agent/module/<module>`` and ``POST /api/agent/module/<module>/set``
-are served for each account-layer row of the description table: Terminal,
-the file share, the SSH server, VS Code, code-server, CloudCLI, Codeg,
-DeepSeek Harness, Kimi Code, Claude Code, Codex, OpenCode, Copilot CLI,
-Gemini CLI, pi, Antigravity CLI and SiYuan. The view lists every available
-account with whether the module enables it and what the machine reports of
-its instance, or for a command line program its last AI tools result,
-beside the machine's default account. The set replaces the
+are served for each row :func:`account_layer_rows` gives. The view lists
+every available account with whether the module enables it and what the
+machine reports of its instance, or for a command line program its last AI
+tools result, beside the machine's default account. The set replaces the
 enabled accounts, the default always among them and first, generating each
-newly enabled account's secrets, a SiYuan or DeepSeek Harness account's
-gateway key among them while its row is on and voided for an account
-it disables, and writes no ``want`` on a module not running (protocol.md,
-"The account layer in the state").
+newly enabled account's secrets. For a module of
+:func:`gateway_instance_names` these include the account's gateway key while
+its row is on, voided for an account it disables. The set writes no ``want``
+on a module not running (protocol.md, "The account layer in the state").
 """
 
 import functools

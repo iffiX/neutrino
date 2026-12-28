@@ -31,7 +31,7 @@ import io.github.iffix.neutrino.TRANSPORT_JOIN_TIMEOUT_S
 import io.github.iffix.neutrino.binding.BindingStore
 import io.github.iffix.neutrino.binding.HubBinding
 import io.github.iffix.neutrino.overlay.OverlayChoice
-import io.github.iffix.neutrino.pathtest.PathTestPlan
+import io.github.iffix.neutrino.path_test.PathTestPlan
 import io.github.iffix.neutrino.transport.ClientTransport
 import io.github.iffix.neutrino.transport.TransportEvent
 import io.github.iffix.neutrino.transport.TransportRoundCandidate

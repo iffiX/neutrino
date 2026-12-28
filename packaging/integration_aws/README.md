@@ -1,6 +1,6 @@
 # Integration on AWS
 
-The platforms the pipeline VM on xenode cannot carry, driven on rented
+The platforms the local pipeline VM cannot carry, driven on rented
 machines: a Windows Server building the client's installer and joining a
 Linux hub as a person, and a Mac doing the same for the pkg. Nothing here
 runs in CI; every script bills by the hour while it runs, and `down.sh` is

@@ -52,7 +52,6 @@ CLIENT_CODE_WORDS = {
         "the hub has paused new joins; this client tries again in " "{retry_after_s} s"
     ),
     "control_unavailable": "The hub is busy and did not answer; try again.",
-    "shell_unknown": "the hub no longer has that terminal open",
     "terminal_input_failed": (
         "the client ended this terminal: its keys could not be read ({detail})"
     ),

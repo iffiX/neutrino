@@ -326,7 +326,7 @@ class RouterNftRenderer:
             )
         for protocol in (FIREWALL_PROTOCOL_TCP, FIREWALL_PROTOCOL_UDP):
             ports = [
-                port.spelled()
+                str(port.port)
                 for port in exposure.hub_ports
                 if port.protocol == protocol
             ]
@@ -357,7 +357,7 @@ class RouterNftRenderer:
         ]
         for protocol in (FIREWALL_PROTOCOL_TCP, FIREWALL_PROTOCOL_UDP):
             ports = [
-                port.spelled()
+                str(port.port)
                 for port in (*exposure.hub_ports, *exposure.peer_ports)
                 if port.protocol == protocol
             ]

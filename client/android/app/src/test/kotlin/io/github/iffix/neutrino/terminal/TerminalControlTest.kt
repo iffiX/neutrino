@@ -1,7 +1,7 @@
 package io.github.iffix.neutrino.terminal
 
 import io.github.iffix.neutrino.design.AppIcon
-import io.github.iffix.neutrino.remotedesktop.RemoteDesktopButton
+import io.github.iffix.neutrino.remote_desktop.RemoteDesktopButton
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

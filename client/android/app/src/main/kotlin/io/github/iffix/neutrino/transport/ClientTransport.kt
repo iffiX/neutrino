@@ -8,8 +8,8 @@ import io.github.iffix.neutrino.TRANSPORT_RECONNECT_MILLIS
 import io.github.iffix.neutrino.TRANSPORT_SECRET_BYTES
 import io.github.iffix.neutrino.TransportMissingException
 import io.github.iffix.neutrino.channel.ChannelResult
-import io.github.iffix.neutrino.pathtest.PathTestStage
-import io.github.iffix.neutrino.pathtest.PathTestStep
+import io.github.iffix.neutrino.path_test.PathTestStage
+import io.github.iffix.neutrino.path_test.PathTestStep
 import java.io.BufferedReader
 import java.io.IOException
 import java.io.InputStreamReader

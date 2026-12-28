@@ -2,8 +2,8 @@
 
 How the AI gateway behaves: what CLIProxyAPI serves, how a request picks its
 upstream, what each panel surface owns, and which names a machine is allowed
-to see. The system-level story — metering at the hub, the sealed keys, the
-no-backup rule for accounts — is [architecture.md](../general/architecture.md); this
+to see. The system-level story (metering at the hub, the sealed keys, the
+no-backup rule for accounts) is [architecture.md](../general/architecture.md); this
 page is the module's behavior, pinned to the carried binary (8.1.37). The
 lab facts below were probed on 8.1.5 on 2026-11-26; on 2026-12-25 the
 config keys the renderer writes, the management routes the hub calls, the
@@ -24,10 +24,10 @@ reaches the same forward at `host.containers.internal`
 the LAN with neither a client nor an agent does not reach it. Two kinds of
 credential feed it:
 
-- **Providers** — API-key endpoints, stored in `config/ai/providers.json`,
+- **Providers**: API-key endpoints, stored in `config/ai/providers.json`,
   each keyed by a vault token. The kind names the protocol spoken
   (`anthropic`, `openai`, `gemini`, `custom`), never the vendor behind it.
-- **Accounts** — OAuth subscription logins (auth files in the state root,
+- **Accounts**: OAuth subscription logins (auth files in the state root,
   hot-reloaded within ~2 s, never in a backup). Login kinds the hub offers:
   `anthropic`, `codex`, `antigravity`, `kimi`, `xai`; the binary also has
   `kimi-ai`, `devin`, `meta` and `copilot`, and on the v8 management routes
@@ -542,7 +542,7 @@ the new one.
 | Surface | Owns |
 | --- | --- |
 | Activity | Status dots, today's counters with today's actual and equivalent cost, the probe line (`/v1/models` as served), journal, and the usage tables of upstreams, keys and models over the range its chips pick, each with its actual and equivalent cost ("Cost") |
-| Providers | API-key provider records, their aliases, their serving order, enable/disable — staged behind the panel's apply, with the gateway-behind signal; and a read-only row for each provider generated from a machine's Ollama ("Every machine's Ollama") |
+| Providers | API-key provider records, their aliases, their serving order, enable/disable, staged behind the panel's apply, with the gateway-behind signal; and a read-only row for each provider generated from a machine's Ollama ("Every machine's Ollama") |
 | Accounts | Subscription sign-in (redirect flows finish by pasting the dead callback page's address; device flows show a pairing code; a timeout keeps the dialog open, [../ui/ui_behavior.md](../ui/ui_behavior.md), "Account sign-in on the AI page"), status, each window's quota and the time an account is limited until ("Quota on an account row"), **Refresh**, **Pause** and **Resume**, revocation; each immediate, never staged |
 | Models | The length every served name gives the AI tools ("Each model's context length") and the price each cloud name costs ("A price a person sets"): a cloud name's set length and its set input and output price, written by the **Save** of the dialog its row's **Configure** opens; an Ollama name's computed length, read-only, with each machine's setting and the model's trained length, and no price; each name's requests, tokens, actual cost and equivalent cost over the Activity panel's range; and each name's **Details**, its use over that range and each source's use and price, read-only |
 | Access | Keys for a tool on the hub's machine or one using an SSH tunnel to it, plus the endpoint line, which names the gateway on the hub's loopback, and the default model, staged behind the panel's apply while a key's generate and revoke write at once; a managed device is keyed when the first row of an AI tool turns on among its accounts, on the machine page, and its key reaches it over the agent channel. The hub holds a key of its own beside them, minted on the first apply and shown nowhere: it is what the hub probes `/v1/models` with, and it keeps the gateway's key list from ever being empty, since CLIProxyAPI with no key configured asks nobody for one |

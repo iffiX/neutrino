@@ -57,9 +57,9 @@ import io.github.iffix.neutrino.design.disarmOnPress
 import io.github.iffix.neutrino.forward.PortForwards
 import io.github.iffix.neutrino.overlay.OverlayJob
 import io.github.iffix.neutrino.overlay.OverlayRouteChoice
-import io.github.iffix.neutrino.remotedesktop.RemoteDesktopCore
-import io.github.iffix.neutrino.remotedesktop.RemoteDesktopSessions
-import io.github.iffix.neutrino.remotedesktop.RemoteDesktopViewer
+import io.github.iffix.neutrino.remote_desktop.RemoteDesktopCore
+import io.github.iffix.neutrino.remote_desktop.RemoteDesktopSessions
+import io.github.iffix.neutrino.remote_desktop.RemoteDesktopViewer
 import io.github.iffix.neutrino.screen.AppsScreen
 import io.github.iffix.neutrino.screen.FilesScreen
 import io.github.iffix.neutrino.screen.HubConfigDraft

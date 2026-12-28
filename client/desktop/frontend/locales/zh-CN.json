@@ -117,7 +117,6 @@
   "code.share_session_conflict": "Windows 已经用另一个账号连着这台服务器，先断开那个连接。",
   "code.share_unreachable": "连不上主机。",
   "code.shell_program_unusable": "那个系统无法运行 {path}",
-  "code.shell_unknown": "中枢那边已经没有这个终端了",
   "code.ssh_entry_unknown": "{machine} 没有给 {account} 开 SSH。",
   "code.ssh_jump_invalid": "非法跳转主机：{field} 填得不对。",
   "code.ssh_jump_name_taken": "已有名为 {name} 的跳转主机。",

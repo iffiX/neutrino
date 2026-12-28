@@ -18,9 +18,9 @@ import io.github.iffix.neutrino.design.FeatureRow
 import io.github.iffix.neutrino.design.NeutrinoButton
 import io.github.iffix.neutrino.design.NeutrinoTheme
 import io.github.iffix.neutrino.design.ReasonLine
-import io.github.iffix.neutrino.remotedesktop.RemoteDesktopChoice
-import io.github.iffix.neutrino.remotedesktop.RemoteDesktopCodec
-import io.github.iffix.neutrino.remotedesktop.RemoteDesktopSessions
+import io.github.iffix.neutrino.remote_desktop.RemoteDesktopChoice
+import io.github.iffix.neutrino.remote_desktop.RemoteDesktopCodec
+import io.github.iffix.neutrino.remote_desktop.RemoteDesktopSessions
 import io.github.iffix.neutrino.shell.LocalClientActions
 
 /**

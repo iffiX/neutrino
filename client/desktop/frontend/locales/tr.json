@@ -117,7 +117,6 @@
   "code.share_session_conflict": "Windows bu sunucuya başka bir oturum açma bilgisiyle zaten bağlı; önce o bağlantıyı kesin.",
   "code.share_unreachable": "Ana bilgisayara ulaşılamıyor.",
   "code.shell_program_unusable": "O makine şu programı çalıştıramıyor: {path}",
-  "code.shell_unknown": "Hub'da o terminal artık açık değil",
   "code.ssh_entry_unknown": "{machine} makinesi {account} hesabı için SSH sunmuyor.",
   "code.ssh_jump_invalid": "Geçersiz atlama sunucusu: {field} alanı geçerli değil.",
   "code.ssh_jump_name_taken": "{name} adında başka bir atlama sunucusu var.",

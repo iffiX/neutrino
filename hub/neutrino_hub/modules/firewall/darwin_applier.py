@@ -94,11 +94,14 @@ class FirewallDarwinApplier:
             notes.append(f"firewall allows {PurePosixPath(program).name}")
         return notes
 
-    def remove(self, programs: list) -> list:
-        """Take each of these programs out of the firewall's list.
+    def remove(self, programs: list, *, root: str = "") -> list:
+        """Take each of these programs, and each program inside one directory,
+        out of the firewall's list.
 
         Args:
             programs: The program paths.
+            root: A directory whose every program the list loses; empty for
+                none.
 
         Returns:
             One line per program removed.
@@ -107,8 +110,13 @@ class FirewallDarwinApplier:
             subprocess.CalledProcessError: When the tool refuses.
         """
         held = self._held()
+        inside = [
+            program
+            for program in held
+            if root and program.startswith(root.rstrip("/") + "/")
+        ]
         notes = []
-        for program in programs:
+        for program in dict.fromkeys([*programs, *inside]):
             if program not in held:
                 continue
             self._run([FIREWALL_DARWIN_TOOL, "--remove", program])

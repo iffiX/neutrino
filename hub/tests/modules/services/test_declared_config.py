@@ -65,6 +65,22 @@ def test_an_app_is_stored_with_its_entries_and_read_back(config_dir):
     }
 
 
+def test_the_example_holds_the_list_the_store_writes(config_dir):
+    from neutrino_hub.utils.constants import UTILS_EXAMPLES_DIR
+
+    example = json.loads(
+        (UTILS_EXAMPLES_DIR / "services" / "declared.example.json").read_text()
+    )
+    DeclaredAppRegistry().add(
+        name="NAS", host="192.168.100.50", entries=[{"type": "file", "share": "a"}]
+    )
+
+    held = {key for key in example if not key.startswith("_comment")}
+    assert held == set(stored(config_dir)) == {"apps"}
+    for field in stored(config_dir)["apps"][0]:
+        assert field in example["_comment_fields"], field
+
+
 def test_a_0_5_record_reads_as_an_app_of_one_entry_and_is_rewritten(config_dir):
     write_config(
         SERVICES_DECLARED_PATH,

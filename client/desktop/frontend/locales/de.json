@@ -117,7 +117,6 @@
   "code.share_session_conflict": "Windows ist mit diesem Server bereits unter einer anderen Anmeldung verbunden; diese Verbindung zuerst trennen.",
   "code.share_unreachable": "Der Host ist nicht erreichbar.",
   "code.shell_program_unusable": "Dieser Rechner kann {path} nicht ausführen",
-  "code.shell_unknown": "Der Hub hat dieses Terminal nicht mehr offen",
   "code.ssh_entry_unknown": "{machine} bietet kein SSH für {account}.",
   "code.ssh_jump_invalid": "Ungültiger Jump-Host: {field} ist nicht gültig.",
   "code.ssh_jump_name_taken": "Ein anderer Jump-Host heißt bereits {name}.",

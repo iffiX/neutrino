@@ -1,6 +1,6 @@
 package io.github.iffix.neutrino.screen
 
-import io.github.iffix.neutrino.pathtest.PathTestPath
+import io.github.iffix.neutrino.path_test.PathTestPath
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
