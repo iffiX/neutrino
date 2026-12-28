@@ -94,7 +94,6 @@ CLI_CODE_WORDS = {
     "runner_unknown": "this agent has no {runner} runner; update the agent",
     "method_unknown": "this agent does not install by {method}; update the agent",
     "shell_failed": "the shell could not start: {detail}",
-    "shell_unknown": "no shell stream {shell} is open",
     "path_invalid": "{path} is not a path this agent can act on",
     "path_missing": "{path} is not there",
     "file_exists": "something already stands at {path}",
@@ -154,7 +153,6 @@ CLI_CODE_WORDS = {
     "shell_program_unusable": "{path} is not a program this machine can run",
     "config_invalid": "the configuration's {field} is not usable",
     "op_unknown": "the agent lists directories alone, not {op}",
-    "port_duplicate": "port {port} is named for two servers",
     "token_missing": "the hub sent no token for the server of {account}",
     "credential_missing": "the hub sent no login for {account}",
     "credential_invalid": "Windows does not accept this password for {account}; type the right one and try again",
@@ -177,7 +175,6 @@ CLI_CODE_WORDS = {
         "another user name for the share; the other users and the shares "
         "are applied"
     ),
-    "port_invalid": "{port} is not a port",
     "port_reserved": "port {port} already belongs to the hub",
     "root_url_invalid": "the root URL must start with http:// or https://",
     "secrets_missing": "the hub sent no secrets for the git server",  # scan: allow

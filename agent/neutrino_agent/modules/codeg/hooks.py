@@ -332,10 +332,9 @@ class CodegHooks(InstanceHooks):
             The configuration.
 
         Raises:
-            ModuleApplyError: ``account_invalid``, ``account_duplicate``,
-                ``port_invalid``, ``port_duplicate`` or ``secret_missing``,
-                naming the first problem found, and on Windows
-                ``credential_missing``.
+            ModuleApplyError: ``account_invalid``, ``account_duplicate`` or
+                ``secret_missing``, naming the first problem found, and on
+                Windows ``credential_missing``.
         """
         parsed = CodegConfig.from_dict(config)
         parsed.validate(os_name=self._os_name)

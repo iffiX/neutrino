@@ -38,7 +38,6 @@ UNSTRUCTURED_CODES = (
     "install_failed",
     "uninstall_failed",
     "verify_failed",
-    "shell_unknown",
     "session_unknown",
     "state_not_settled",
     "agent_internal",
@@ -97,12 +96,10 @@ MODULE_CODES = (
     "shell_program_unusable",
     "config_invalid",
     "op_unknown",
-    "port_duplicate",
     "token_missing",
     "credential_missing",
     "credential_invalid",
     "command_failed",
-    "port_invalid",
     "port_reserved",
     "root_url_invalid",
     "secrets_missing",
@@ -239,6 +236,27 @@ def test_the_codes_that_left_with_the_old_wire_are_gone():
         "codeg_download_failed",
     ):
         assert not is_worded(code)
+
+
+def removed_codes() -> list:
+    """The codes protocol.md's version tables mark removed."""
+    page = SOURCE_DIR.parents[1] / "skills/core-code-author/design/protocol.md"
+    codes = []
+    for line in page.read_text(encoding="utf-8").splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) >= 2 and cells[-1] == "removed":
+            codes += re.findall(r"`([a-z0-9_]+)`", cells[0])
+    return codes
+
+
+def test_the_scan_finds_the_removed_codes():
+    assert "port_invalid" in removed_codes()
+
+
+@pytest.mark.parametrize("code", removed_codes())
+def test_no_code_protocol_md_removes_is_raised_or_worded(code):
+    for path in sorted(SOURCE_DIR.rglob("*.py")):
+        assert f'"{code}"' not in path.read_text(encoding="utf-8"), path
 
 
 def test_a_failed_download_names_each_source_and_why():
