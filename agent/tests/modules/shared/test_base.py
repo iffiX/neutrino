@@ -103,7 +103,7 @@ def test_the_journal_verb_masks_every_token_it_would_show():
     runner.command("journal", {"lines": 10}, sent.append)
 
     assert sent == [
-        "lab: Web UI available at http://0.0.0.0:8000?tkn=***",
+        "lab: Web UI available at http://0.0.0.0:8000",
         "lab: ***",
     ]
 
