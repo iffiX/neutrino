@@ -128,6 +128,9 @@ MACOS_CLIENT_APP="/Applications/Neutrino Client.app"
 MACOS_CLIENT_JOB=system/com.neutrino.client.daemon
 MACOS_CLIENT_UNITS="/Library/LaunchDaemons/com.neutrino.client.*.plist"
 MACOS_CLIENT_COMMAND=/usr/local/bin/nclient
+# The receipt name of each component's macOS package, the component after
+# it.
+MACOS_RECEIPT_PREFIX=com.neutrino.
 # How long an install waits for another program to finish with the package
 # manager, in seconds, as the agent's own installs wait.
 LOCK_WAIT_S=300
@@ -1469,7 +1472,8 @@ removal_text() { # kind component
 # Remove one package: with the package manager on Linux, and on macOS with
 # nhub reset network and the commands the uninstall page gives for the hub,
 # nagent service uninstall for the agent, and the page's commands for the
-# client; each keeps its configuration.
+# client, then the package's receipt forgotten; each keeps its
+# configuration.
 remove_package() { # kind component
     case "$1" in
         deb)
@@ -1506,6 +1510,7 @@ remove_package() { # kind component
                     $as_root rm -rf "$MACOS_CLIENT_APP"
                     ;;
             esac
+            $as_root pkgutil --forget "$MACOS_RECEIPT_PREFIX$2" >/dev/null 2>&1 || true
             ;;
     esac
 }

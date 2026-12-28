@@ -564,7 +564,9 @@ uninstaller, the hub's removal is `nhub reset network --yes`, which hands
 the network back and stops the hub's job, then the uninstall page's
 commands for its app, its job and its command; the agent's is
 `nagent service uninstall --yes`, which removes the agent's program and
-job; the client's is the page's commands. Each keeps its configuration and
+job; the client's is the page's commands. After each, `pkgutil --forget`
+drops the package's receipt, so a later install is a new one and no
+upgrade. Each keeps its configuration and
 state, as a Linux removal does. On Windows
 it runs `msiexec /x <product code> /qn /norestart`, the client's with
 `ISCONFIGKEPT=1`, which keeps each account's client configuration, the

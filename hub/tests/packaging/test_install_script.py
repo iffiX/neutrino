@@ -145,6 +145,7 @@ case "$*" in *"${FAKE_DNF_REFUSED:-no refusal}"*) exit 1 ;; esac
 """,
     "subscription-manager": RECORDER,
     "launchctl": RECORDER,
+    "pkgutil": RECORDER,
     "dpkg-query": """#!/bin/sh
 for component in ${FAKE_INSTALLED:-}; do
     [ "$3" != "neutrino-$component" ] || { printf 'install ok installed'; exit 0; }
@@ -2342,13 +2343,16 @@ def test_a_mac_removal_keeps_each_configuration(stand_ins, tmp_path):
         line
         for line in asked
         if not line.startswith("sudo")
-        and line.split()[0] in ("nhub", "nagent", "launchctl")
+        and line.split()[0] in ("nhub", "nagent", "launchctl", "pkgutil")
     ]
     assert removals == [
         "launchctl bootout system/com.neutrino.client.daemon",
+        "pkgutil --forget com.neutrino.client",
         "nagent service uninstall --yes",
+        "pkgutil --forget com.neutrino.agent",
         "nhub reset network --yes",
         "launchctl bootout system/com.neutrino.hub",
+        "pkgutil --forget com.neutrino.hub",
     ]
     assert not any("reset all" in line for line in asked)
     for gone in (hub_app, hub_tree, hub_unit, client_app, client_unit):
