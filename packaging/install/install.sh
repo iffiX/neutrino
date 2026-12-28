@@ -698,7 +698,8 @@ latest_tag() {
     while :; do
         found=""
         for answer in "$work"/latest/*.json; do
-            [ -s "$answer" ] && [ -s "${answer%.json}.out" ] || continue
+            [ -s "$answer" ] || continue
+            [ -s "${answer%.json}.out" ] || continue
             way=${answer##*/}
             way=${way%.json}
             named=$(tag_in "$way")
@@ -708,10 +709,11 @@ latest_tag() {
 "
         done
         if [ -n "$found" ]; then
-            set -- $(printf '%s' "$found" | sort -n | head -n 1)
-            tag_took=$1
-            tag_way=$2
-            tag=$3
+            fastest=$(printf '%s' "$found" | sort -n | head -n 1)
+            tag_took=${fastest%% *}
+            fastest=${fastest#* }
+            tag_way=${fastest%% *}
+            tag=${fastest#* }
             return 0
         fi
         # shellcheck disable=SC2012
@@ -722,7 +724,7 @@ latest_tag() {
     done
     reasons=""
     for index in $(site_indexes); do
-        reason=timeout
+        reason="timeout"
         if [ -s "$work/latest/s$index.out" ]; then
             read -r status _seconds code <"$work/latest/s$index.out"
             if [ "$code" = 0 ]; then
@@ -884,26 +886,25 @@ fetch_small() { # index name target wait_s
 }
 
 # SHA256SUMS from the site whose answer named the tag, then from the others
-# in order. Leaves the site in sums_site and the seconds in sums_took.
+# in order. Leaves the site in sums_site.
 fetch_sums() {
-    order=""
+    sums_first=""
     case "${tag_way:-}" in
-        api*) order=$github_site ;;
-        s*) order=${tag_way#s}
-            order=${order%h} ;;
+        api*) sums_first=$github_site ;;
+        s*) sums_first=${tag_way#s}
+            sums_first=${sums_first%h} ;;
     esac
+    set --
+    [ -z "$sums_first" ] || set -- "$sums_first"
     for index in $(site_indexes); do
-        [ "$index" = "$order" ] || order="$order $index"
+        [ "$index" = "$sums_first" ] || set -- "$@" "$index"
     done
     : >"$work/reasons"
-    started=$(date +%s)
-    set -- $order
     while [ "$#" -gt 0 ]; do
         wait_s=$((LINK_TRY_S * 2))
         [ "$#" -gt 1 ] || wait_s=$LINK_WAIT_S
         if fetch_small "$1" SHA256SUMS "$work/SHA256SUMS" "$wait_s"; then
             sums_site=$1
-            sums_took=$(($(date +%s) - started))
             return 0
         fi
         echo "$(host_of "$(site_field "$1" files)") ($(cat "$work/small.reason"))" >>"$work/reasons"
@@ -986,7 +987,7 @@ test_sites() { # name
             sample_files="$work/test/s.$index.?"
         fi
         # shellcheck disable=SC2086
-        verdict=$(cat $sample_files 2>/dev/null | awk '
+        cat $sample_files 2>/dev/null | awk '
             NR == 1 { status = $1; code = $4 }
             ($1 == 206 || $1 == 200) && $2 > 0 && $3 > 0 {
                 speed += $2 / $3
@@ -994,16 +995,12 @@ test_sites() { # name
             }
             $1 == "000" && $4 == 28 { late = 1 }
             END {
-                if (speed > 0) printf "answered %d %d", speed, best
-                else if (late || NR == 0) printf "late 0 0"
-                else if (status != "000") printf "failed 0 0 http_%s", status
-                else printf "failed 0 0 code_%s", code
-            }')
-        set -- $verdict
-        state=$1
-        speed=$2
-        best=$3
-        reason=${4:-}
+                if (speed > 0) printf "answered %d %d\n", speed, best
+                else if (late || NR == 0) printf "late 0 0\n"
+                else if (status != "000") printf "failed 0 0 http_%s\n", status
+                else printf "failed 0 0 code_%s\n", code
+            }' >"$work/test/verdict"
+        read -r state speed best reason <"$work/test/verdict"
         case "$reason" in
             code_*) reason=$(failure_reason "${reason#code_}" 000 timeout) ;;
         esac
@@ -1084,7 +1081,8 @@ close_slow() { # floor
         has=$(wc -c 2>/dev/null <"$next" | tr -d ' ') || has=0
         had=$(cat "$note" 2>/dev/null) || had=-1
         echo "${has:-0}" >"$note"
-        [ "$had" -ge 0 ] && [ "${has:-0}" -ge "$had" ] || continue
+        [ "$had" -ge 0 ] || continue
+        [ "${has:-0}" -ge "$had" ] || continue
         if [ $(((has - had) / LOOK_S)) -lt "$slow_floor" ]; then
             kill "$(cat "$pid_file" 2>/dev/null)" 2>/dev/null && echo closed >>"$work/parts/again"
             rm -f "$note"
@@ -1117,7 +1115,7 @@ show_progress() { # pid size
         before_1=$seen
         if [ "$connections" -gt 1 ]; then
             if [ $((seconds % LOOK_S)) = 0 ]; then
-                close_slow "$((seen / seconds / connections * SLOW_PERCENT / 100))"
+                close_slow "$((seen * SLOW_PERCENT / (seconds * connections * 100)))"
             fi
             if [ -e "$work/parts/relink" ] && [ "$site" = "$github_site" ]; then
                 rm -f "$work/parts/relink"
@@ -1288,12 +1286,11 @@ fetch_package() { # name sha256 step
     [ -e "$work/range.sh" ] || write_range_script
     is_first=1
     mode=""
-    for site in $(cat "$work/order"); do
+    while read -r site <&3; do
         site_text=$(site_name "$site")
         host=$(host_of "$(site_field "$site" files)")
-        set -- $(awk -v i="$site" '$1 == i' "$work/test/result")
-        best=$4
-        size=$5
+        best=$(awk -v i="$site" '$1 == i { print $4 }' "$work/test/result")
+        size=$(awk -v i="$site" '$1 == i { print $5 }' "$work/test/result")
         connections=1
         [ "$best" -ge "$PARALLEL_BELOW" ] || connections=$CONNECTIONS
         addresses=""
@@ -1309,9 +1306,14 @@ fetch_package() { # name sha256 step
                 github_url=$url
             fi
             addresses=$file_addresses
-            # shellcheck disable=SC2086
-            set -- $(echo "$github_answered" | tr ' ' '\n' | grep -v '^dns$' | tr '\n' ' ')
-            [ "$#" -lt 2 ] || addresses="$*"
+            answered_addresses=""
+            for answered_address in $github_answered; do
+                [ "$answered_address" = dns ] \
+                    || answered_addresses="$answered_addresses${answered_addresses:+ }$answered_address"
+            done
+            case "$answered_addresses" in
+                *" "*) addresses=$answered_addresses ;;
+            esac
             # shellcheck disable=SC2086
             set -- $github_answered
             [ "$#" = 0 ] || best_address=$1
@@ -1382,7 +1384,7 @@ fetch_package() { # name sha256 step
         [ -z "$is_terminal" ] || printf '\033[K'
         echo
         return 0
-    done
+    done 3<"$work/order"
     fail "No release site served $name: $(paste -s -d ',' "$work/reasons" | sed 's/,/, /g')."
 }
 
