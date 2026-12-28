@@ -625,6 +625,36 @@ def test_the_jump_host_routes_reach_the_resident_and_answer_the_state():
     assert (refused[0], refused[1]["code"]) == (400, "ssh_jump_unknown")
 
 
+def test_the_port_forward_routes_reach_the_resident_and_answer_the_state():
+    resident = FakeResident()
+    resident.forwards = [{"name": "jupyter", "state": "stopped"}]
+
+    answers = [
+        routes.dispatch("POST", route, {"name": "jupyter"}, resident)
+        for route in (
+            "/api/ssh/forward/set",
+            "/api/ssh/forward/start",
+            "/api/ssh/forward/stop",
+            "/api/ssh/forward/remove",
+        )
+    ]
+    resident.forward_refusal = {"code": "ssh_forward_via_gone", "params": {}}
+    refused = routes.dispatch(
+        "POST", "/api/ssh/forward/start", {"name": "jupyter"}, resident
+    )
+
+    assert [status for status, _state in answers] == [200, 200, 200, 200]
+    assert answers[0][1]["ssh_forwards"] == [{"name": "jupyter", "state": "stopped"}]
+    assert resident.forward_calls == [
+        ("set", {"name": "jupyter"}),
+        ("start", "jupyter"),
+        ("stop", "jupyter"),
+        ("remove", "jupyter"),
+        ("start", "jupyter"),
+    ]
+    assert (refused[0], refused[1]["code"]) == (400, "ssh_forward_via_gone")
+
+
 def test_a_setting_value_the_setting_does_not_take_is_refused():
     resident = FakeResident()
     resident.settings_reply = {

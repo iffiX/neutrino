@@ -4551,7 +4551,8 @@ async function forwardPress(name, path) {
 }
 
 // One forward: its name, the address it reaches, then the local address,
-// and the way it goes through; Edit, Start or Stop, then Delete, armed on the
+// and the way it goes through; while that way is gone, its line says so and
+// Start is disabled; Edit, Start or Stop, then Delete, armed on the
 // first press.
 function forwardRow(state, forward) {
   const way = forwardWays(state).find((held) => held.value === forwardWayKey(forward));
@@ -4566,6 +4567,7 @@ function forwardRow(state, forward) {
   toggle.type = 'button';
   if (isOn) toggle.className = 'danger';
   toggle.textContent = t(isOn ? 'ui.ssh.stop' : 'ui.ssh.start');
+  toggle.disabled = !isOn && !!gone;
   toggle.onclick = () => forwardPress(forward.name,
     isOn ? '/api/ssh/forward/stop' : '/api/ssh/forward/start');
   const remove = armedButton('forward:' + forward.name, t('ui.ssh.delete'),
@@ -4576,12 +4578,15 @@ function forwardRow(state, forward) {
   return rowElement({
     tone: gone || isFailing ? 'wait' : forward.state === 'running' ? 'ok' : 'off',
     title: forward.name,
-    word: gone || (isFailing ? wordCode(forward.code, { port: forward.local_port }) : ''),
+    word: gone || (isFailing
+      ? wordCode(forward.code, Object.assign({ port: forward.local_port }, forward.params))
+      : ''),
     mono: t('ui.ssh.forward_line', {
       far: forwardFar(forward, way), local: LOOPBACK_SERVER + ':' + forward.local_port,
     }),
     provider: way ? way.line : '',
     error: refusal,
+    reason: toggle.disabled ? t('ui.reason.forward_gone') : '',
     actions: [edit, toggle, remove],
   });
 }

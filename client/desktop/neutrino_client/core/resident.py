@@ -116,6 +116,13 @@ from neutrino_client.services.ssh import (
     keep_forwards,
     ssh_machines,
 )
+from neutrino_client.services.ssh_forward import (
+    SSH_FORWARD_FIELDS,
+    SSH_FORWARD_TEXT_FIELDS,
+    SshForwardSupervisor,
+    ssh_forward_refusal,
+    ssh_forward_target,
+)
 from neutrino_client.services.store import ClientServiceStore
 
 # How long a shutdown waits for the watch thread to come back.
@@ -339,6 +346,15 @@ class ClientResident:
             log=log,
             on_change=self.notify,
         )
+        self._ssh_forwards = SshForwardSupervisor(
+            config_path=self._ssh.config_path,
+            log_dir=self.platform.log_dir(),
+            start_options=self.platform.child_start_options(),
+            bind_child=self.platform.bind_child_process,
+            log=log,
+            on_change=self.notify,
+        )
+        self._ssh_forwards.keep(self._store.ssh_forwards())
         self._services = {
             handler.service_type: handler
             for handler in (
@@ -1074,6 +1090,122 @@ class ClientResident:
         self._refresh_ssh()
         self.notify()
         return {}
+
+    def ssh_forward_rows(self) -> list:
+        """The port forwards this person keeps, each with its state.
+
+        Returns:
+            ``[{name, local_port, target_host, target_port, via_kind,
+            via_hub_id, via_device_id, via_account, via_jump, is_autostart,
+            state, code, params}]`` in the order they were added.
+        """
+        return self._ssh_forwards.rows()
+
+    def set_ssh_forward(self, body: dict) -> dict:
+        """Add a port forward, or change the one ``original`` names.
+
+        A new forward is stopped; a changed one keeps running or stopped as
+        it was.
+
+        Args:
+            body: ``{original, name, local_port, target_host, target_port,
+                via_kind, via_hub_id, via_device_id, via_account, via_jump,
+                is_autostart}``; an empty ``original`` adds.
+
+        Returns:
+            Empty when kept; ``ssh_forward_unknown {name}`` for an
+            ``original`` no forward has, ``ssh_forward_invalid {field}``,
+            ``ssh_forward_name_taken {name}``, ``ssh_forward_port_taken
+            {port}``, ``ssh_forward_via_unknown`` for a machine no connected
+            hub lists with that account, or ``ssh_forward_jump_unknown
+            {name}`` for a jump host this person does not keep.
+        """
+        original = str(body.get("original", "") or "")
+        forward = {
+            field: str(body.get(field, "") or "").strip()
+            for field in SSH_FORWARD_TEXT_FIELDS
+        }
+        for field in ("local_port", "target_port", "is_autostart"):
+            forward[field] = body.get(field)
+        if forward["via_kind"] == "jump":
+            forward.update(via_hub_id="", via_device_id="", via_account="")
+        else:
+            forward["via_jump"] = ""
+        held = self._store.ssh_forwards()
+        names = [row["name"] for row in held]
+        if original and original not in names:
+            return {"code": "ssh_forward_unknown", "params": {"name": original}}
+        refusal = ssh_forward_refusal(
+            forward, [row for row in held if row["name"] != original]
+        )
+        if refusal:
+            return refusal
+        jumps = self._store.ssh_jump_hosts()
+        _target, gone = ssh_forward_target(forward, self._ssh_machines(), jumps)
+        if gone.get("code") == "ssh_forward_jump_gone":
+            return {"code": "ssh_forward_jump_unknown", "params": dict(gone["params"])}
+        if gone and forward["via_kind"] == "machine":
+            return {"code": "ssh_forward_via_unknown", "params": {}}
+        kept = dict((field, forward[field]) for field in SSH_FORWARD_FIELDS)
+        was_started = any(
+            row["name"] == original and row["state"] != "stopped"
+            for row in self._ssh_forwards.rows()
+        )
+        if original:
+            held[names.index(original)] = kept
+        else:
+            held.append(kept)
+        self._store.set_ssh_forwards(held)
+        self._ssh_forwards.keep(held)
+        if was_started and kept["name"] != original:
+            self._ssh_forwards.start_forward(kept["name"])
+        self.notify()
+        return {}
+
+    def remove_ssh_forward(self, name: str) -> dict:
+        """Take one port forward out, its process ended.
+
+        Args:
+            name: The forward's name.
+
+        Returns:
+            Empty when taken out; ``ssh_forward_unknown {name}`` otherwise.
+        """
+        held = self._store.ssh_forwards()
+        kept = [row for row in held if row["name"] != name]
+        if len(kept) == len(held):
+            return {"code": "ssh_forward_unknown", "params": {"name": name}}
+        self._store.set_ssh_forwards(kept)
+        self._ssh_forwards.keep(kept)
+        self.notify()
+        return {}
+
+    def start_ssh_forward(self, name: str) -> dict:
+        """Start one port forward, as its Start does.
+
+        Args:
+            name: The forward's name.
+
+        Returns:
+            Empty when started; ``ssh_forward_unknown {name}``,
+            ``ssh_forward_via_gone`` or ``ssh_forward_jump_gone {name}``.
+        """
+        outcome = self._ssh_forwards.start_forward(name)
+        self.notify()
+        return outcome
+
+    def stop_ssh_forward(self, name: str) -> dict:
+        """Stop one port forward, as its Stop does.
+
+        Args:
+            name: The forward's name.
+
+        Returns:
+            Empty when stopped; ``ssh_forward_unknown {name}`` otherwise.
+        """
+        outcome = self._ssh_forwards.stop_forward(name)
+        self.notify()
+        return outcome
 
     def ssh_config(self) -> dict:
         """``~/.ssh/neutrino_config`` as it stands.
@@ -2078,6 +2210,8 @@ class ClientResident:
             handler.start()
         self._overlay.start()
         self._updater.start()
+        self._ssh_forwards.start()
+        self._ssh_forwards.autostart()
         with self._lock:
             self._is_started = True
             sessions = list(self._sessions.values())
@@ -2133,6 +2267,7 @@ class ClientResident:
         self._overlay.stop()
         # Every session has stopped, so a rewrite asks no hub and ends.
         self._ssh.stop()
+        self._ssh_forwards.stop()
         self._release_in_time()
         self._files_adapter.stop()
         self._transport.stop()
@@ -2452,11 +2587,12 @@ class ClientResident:
         self.notify()
 
     def _refresh_ssh(self) -> None:
-        """Give the SSH configuration the machines every connected hub lists
-        now, and the jump hosts."""
-        self._ssh.refresh(
-            **self._ssh_sources(), jumps=tuple(self._store.ssh_jump_hosts())
-        )
+        """Give the SSH configuration and the port forwards the machines every
+        connected hub lists now, and the jump hosts."""
+        sources = self._ssh_sources()
+        jumps = self._store.ssh_jump_hosts()
+        self._ssh.refresh(**sources, jumps=tuple(jumps))
+        self._ssh_forwards.set_ways(ssh_machines(**sources), jumps)
 
     def _ssh_sources(self) -> dict:
         """What every connected hub lists that names its machines with SSH.

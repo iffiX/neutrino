@@ -282,6 +282,18 @@ CLIENT_CODE_WORDS = {
     "ssh_jump_unknown": "no jump host is named {name}",
     "ssh_jump_via_unknown": "no connected hub lists that machine with SSH",
     "ssh_forward_port_in_use": "local port {port} is in use",
+    "ssh_forward_invalid": "the port forward's {field} is not one it takes",
+    "ssh_forward_name_taken": "another port forward is named {name}",
+    "ssh_forward_port_taken": "another port forward holds local port {port}",
+    "ssh_forward_unknown": "no port forward is named {name}",
+    "ssh_forward_via_unknown": "no connected hub lists that machine with SSH for that account",
+    "ssh_forward_jump_unknown": "no jump host is named {name}",
+    "ssh_forward_via_gone": "the machine it goes through is gone",
+    "ssh_forward_jump_gone": "the jump host {name} is gone",
+    "ssh_forward_ssh_missing": "no ssh program is installed",
+    "ssh_forward_denied": "the SSH server refused the login",
+    "ssh_forward_host_key": "the SSH server's host key does not match",
+    "ssh_forward_exited": "ssh ended: {detail}",
     "ssh_key_unwritable": "the SSH key for {machine} could not be written: {detail}",
     "transport_missing": (
         "this install carries no neutrino_transport; reinstall the client"

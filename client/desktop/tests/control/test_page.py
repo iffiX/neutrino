@@ -3521,6 +3521,8 @@ def test_the_port_forwards_card_stands_between_the_jump_hosts_and_the_machines()
     assert "actions: [edit, toggle, remove]," in row
     assert "armedButton('forward:' + forward.name" in row
     assert "if (isOn) toggle.className = 'danger';" in row
+    assert "toggle.disabled = !isOn && !!gone;" in row
+    assert "reason: toggle.disabled ? t('ui.reason.forward_gone') : ''," in row
     dialog = body_of("openForwardDialog")
     fields = [
         dialog.index(f"['{name}'")

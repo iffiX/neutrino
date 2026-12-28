@@ -1804,6 +1804,112 @@ def test_a_jump_host_is_refused_for_a_name_a_machine_or_an_original_it_lacks(
     assert [jump["name"] for jump in two_hubs.ssh_jump_hosts()] == ["gpu1"]
 
 
+FORWARD_BODY = {
+    "original": "",
+    "name": "jupyter",
+    "local_port": 8888,
+    "target_host": "127.0.0.1",
+    "target_port": 8888,
+    "via_kind": "machine",
+    "via_hub_id": "h1",
+    "via_device_id": "d1",
+    "via_account": "lab",
+    "via_jump": "",
+    "is_autostart": False,
+}
+
+
+class ForwardProcess:
+    """A forward's ssh that runs until it is ended."""
+
+    def __init__(self):
+        self.returncode = None
+
+    def poll(self):
+        return self.returncode
+
+    def terminate(self):
+        self.returncode = -15
+
+    def wait(self, timeout=None):
+        return self.returncode
+
+
+def test_a_forward_is_kept_stopped_changed_and_removed(two_hubs, monkeypatch):
+    monkeypatch.setattr(two_hubs, "_ssh_machines", lambda: [dict(LAB_MACHINE)])
+
+    assert two_hubs.set_ssh_forward(FORWARD_BODY) == {}
+    rows = two_hubs.ssh_forward_rows()
+    assert (
+        two_hubs.set_ssh_forward(dict(FORWARD_BODY, original="jupyter", target_port=9))
+        == {}
+    )
+    changed = two_hubs.ssh_forward_rows()
+    assert two_hubs.remove_ssh_forward("jupyter") == {}
+
+    assert [(row["name"], row["state"], row["code"]) for row in rows] == [
+        ("jupyter", "stopped", "")
+    ]
+    assert changed[0]["target_port"] == 9
+    assert two_hubs.ssh_forward_rows() == []
+    assert two_hubs._store.ssh_forwards() == []
+
+
+def test_a_forward_is_refused_for_a_value_a_way_or_a_name_it_lacks(
+    two_hubs, monkeypatch
+):
+    monkeypatch.setattr(two_hubs, "_ssh_machines", lambda: [dict(LAB_MACHINE)])
+    two_hubs.set_ssh_forward(FORWARD_BODY)
+
+    assert two_hubs.set_ssh_forward(dict(FORWARD_BODY, local_port=80)) == {
+        "code": "ssh_forward_invalid",
+        "params": {"field": "local_port"},
+    }
+    assert two_hubs.set_ssh_forward(dict(FORWARD_BODY, name="web")) == {
+        "code": "ssh_forward_port_taken",
+        "params": {"port": 8888},
+    }
+    assert two_hubs.set_ssh_forward(
+        dict(FORWARD_BODY, name="web", local_port=9000, via_account="bob")
+    ) == {"code": "ssh_forward_via_unknown", "params": {}}
+    assert two_hubs.set_ssh_forward(
+        dict(FORWARD_BODY, name="web", local_port=9000, via_kind="jump", via_jump="x")
+    ) == {"code": "ssh_forward_jump_unknown", "params": {"name": "x"}}
+    assert two_hubs.set_ssh_forward(dict(FORWARD_BODY, original="gpu9")) == {
+        "code": "ssh_forward_unknown",
+        "params": {"name": "gpu9"},
+    }
+    for press in (
+        two_hubs.start_ssh_forward,
+        two_hubs.stop_ssh_forward,
+        two_hubs.remove_ssh_forward,
+    ):
+        assert press("gpu9") == {
+            "code": "ssh_forward_unknown",
+            "params": {"name": "gpu9"},
+        }
+
+
+def test_a_running_forward_renamed_keeps_running(two_hubs, monkeypatch):
+    monkeypatch.setattr(two_hubs, "_ssh_machines", lambda: [dict(LAB_MACHINE)])
+    supervisor = two_hubs._ssh_forwards
+    monkeypatch.setattr(supervisor, "_ssh_program", lambda: "ssh")
+    monkeypatch.setattr(supervisor, "_launch", lambda argv, path: ForwardProcess())
+    monkeypatch.setattr(supervisor, "_is_free", lambda port, is_kept: True)
+    supervisor.set_ways([dict(LAB_MACHINE)], [])
+    two_hubs.set_ssh_forward(FORWARD_BODY)
+
+    assert two_hubs.start_ssh_forward("jupyter") == {}
+    assert (
+        two_hubs.set_ssh_forward(dict(FORWARD_BODY, original="jupyter", name="nb"))
+        == {}
+    )
+
+    assert [(row["name"], row["state"]) for row in two_hubs.ssh_forward_rows()] == [
+        ("nb", "running")
+    ]
+
+
 def test_a_burst_of_changes_reaches_the_watchers_once(two_hubs, monkeypatch):
     monkeypatch.setattr(resident_module, "ANNOUNCE_SETTLE_S", 0.05)
     heard = []
