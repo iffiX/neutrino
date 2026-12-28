@@ -1,4 +1,4 @@
-package io.github.iffix.neutrino.pathtest
+package io.github.iffix.neutrino.path_test
 
 import io.github.iffix.neutrino.PATH_TEST_IDLE_ROUND_TRIPS
 import io.github.iffix.neutrino.PATH_TEST_LOAD_S

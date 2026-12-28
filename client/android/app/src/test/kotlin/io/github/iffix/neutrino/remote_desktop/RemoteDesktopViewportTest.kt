@@ -1,4 +1,4 @@
-package io.github.iffix.neutrino.remotedesktop
+package io.github.iffix.neutrino.remote_desktop
 
 import io.github.iffix.neutrino.RDP_ZOOM_MAX
 import org.junit.Assert.assertEquals

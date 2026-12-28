@@ -1,4 +1,4 @@
-package io.github.iffix.neutrino.remotedesktop
+package io.github.iffix.neutrino.remote_desktop
 
 import android.os.Handler
 import android.os.Looper

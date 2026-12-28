@@ -1,4 +1,4 @@
-package io.github.iffix.neutrino.pathtest
+package io.github.iffix.neutrino.path_test
 
 import io.github.iffix.neutrino.PATH_TEST_COMMAND_TIMEOUT_S
 import io.github.iffix.neutrino.channel.ChannelCandidate

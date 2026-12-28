@@ -1,4 +1,4 @@
-package io.github.iffix.neutrino.remotedesktop
+package io.github.iffix.neutrino.remote_desktop
 
 import io.github.iffix.neutrino.CLIENT_SETTINGS_KEY_RDP_CHOICES
 import io.github.iffix.neutrino.FakeSharedPreferences

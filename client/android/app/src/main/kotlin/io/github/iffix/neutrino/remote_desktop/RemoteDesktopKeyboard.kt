@@ -1,4 +1,4 @@
-package io.github.iffix.neutrino.remotedesktop
+package io.github.iffix.neutrino.remote_desktop
 
 /**
  * The phone's keyboard as the viewer sees it. A keyboard the system floats over the picture is

@@ -1,4 +1,4 @@
-package io.github.iffix.neutrino.remotedesktop
+package io.github.iffix.neutrino.remote_desktop
 
 import io.github.iffix.neutrino.RDP_RECONNECT_WINDOW_MILLIS
 import io.github.iffix.neutrino.channel.ChannelResult

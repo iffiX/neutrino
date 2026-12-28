@@ -1,4 +1,4 @@
-package io.github.iffix.neutrino.pathtest
+package io.github.iffix.neutrino.path_test
 
 /**
  * One step of a path test, as the transport's `path_test_step` names it.

@@ -1,4 +1,4 @@
-package io.github.iffix.neutrino.remotedesktop
+package io.github.iffix.neutrino.remote_desktop
 
 import io.github.iffix.neutrino.CLIENT_PLATFORM_OS_LINUX
 import io.github.iffix.neutrino.RDP_ASCII_LAST

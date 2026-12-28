@@ -1,4 +1,4 @@
-package io.github.iffix.neutrino.remotedesktop
+package io.github.iffix.neutrino.remote_desktop
 
 import android.util.Log
 import io.github.iffix.neutrino.CLIENT_LOG_TAG

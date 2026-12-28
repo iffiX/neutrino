@@ -1,4 +1,4 @@
-package io.github.iffix.neutrino.pathtest
+package io.github.iffix.neutrino.path_test
 
 /** The step a path of a running test is in, each worded as `ui.test.stage.<name>`. */
 enum class PathTestStage {

@@ -1,4 +1,4 @@
-package io.github.iffix.neutrino.remotedesktop
+package io.github.iffix.neutrino.remote_desktop
 
 import io.github.iffix.neutrino.RDP_TYPE_PACE_MILLIS
 import kotlinx.coroutines.ExperimentalCoroutinesApi

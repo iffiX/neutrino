@@ -1,4 +1,4 @@
-package io.github.iffix.neutrino.pathtest
+package io.github.iffix.neutrino.path_test
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

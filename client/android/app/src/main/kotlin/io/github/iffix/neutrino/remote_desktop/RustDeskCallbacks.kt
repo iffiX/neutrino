@@ -1,4 +1,4 @@
-package io.github.iffix.neutrino.remotedesktop
+package io.github.iffix.neutrino.remote_desktop
 
 /** What the RustDesk core calls back, on its own threads. */
 interface RustDeskCallbacks {

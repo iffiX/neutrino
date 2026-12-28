@@ -1,4 +1,4 @@
-package io.github.iffix.neutrino.pathtest
+package io.github.iffix.neutrino.path_test
 
 import android.util.Log
 import io.github.iffix.neutrino.CLIENT_LOG_TAG

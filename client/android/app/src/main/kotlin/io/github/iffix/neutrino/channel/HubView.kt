@@ -2,8 +2,8 @@ package io.github.iffix.neutrino.channel
 
 import io.github.iffix.neutrino.binding.HubBinding
 import io.github.iffix.neutrino.overlay.OverlayLine
-import io.github.iffix.neutrino.pathtest.PathTest
-import io.github.iffix.neutrino.pathtest.PathTestRun
+import io.github.iffix.neutrino.path_test.PathTest
+import io.github.iffix.neutrino.path_test.PathTestRun
 import io.github.iffix.neutrino.usage.HubUsage
 
 /**

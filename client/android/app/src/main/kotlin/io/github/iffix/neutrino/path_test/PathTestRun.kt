@@ -1,4 +1,4 @@
-package io.github.iffix.neutrino.pathtest
+package io.github.iffix.neutrino.path_test
 
 /**
  * The performance test that runs on one hub: the state document's `test_run`.

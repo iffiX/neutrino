@@ -79,7 +79,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
 }
 
 JNIEXPORT jboolean JNICALL
-Java_io_github_iffix_neutrino_remotedesktop_RustDeskNative_open(JNIEnv *env, jobject self) {
+Java_io_github_iffix_neutrino_remote_1desktop_RustDeskNative_open(JNIEnv *env, jobject self) {
     (void) env;
     (void) self;
     void *core = dlopen("librustdesk.so", RTLD_NOW | RTLD_NOLOAD);
@@ -99,7 +99,7 @@ Java_io_github_iffix_neutrino_remotedesktop_RustDeskNative_open(JNIEnv *env, job
 }
 
 JNIEXPORT void JNICALL
-Java_io_github_iffix_neutrino_remotedesktop_RustDeskNative_init(JNIEnv *env, jobject self,
+Java_io_github_iffix_neutrino_remote_1desktop_RustDeskNative_init(JNIEnv *env, jobject self,
                                                                  jstring app_dir) {
     (void) self;
     const char *path = (*env)->GetStringUTFChars(env, app_dir, NULL);
@@ -108,7 +108,7 @@ Java_io_github_iffix_neutrino_remotedesktop_RustDeskNative_init(JNIEnv *env, job
 }
 
 JNIEXPORT void JNICALL
-Java_io_github_iffix_neutrino_remotedesktop_RustDeskNative_setOption(JNIEnv *env, jobject self,
+Java_io_github_iffix_neutrino_remote_1desktop_RustDeskNative_setOption(JNIEnv *env, jobject self,
                                                                       jstring name, jstring value) {
     (void) self;
     const char *key = (*env)->GetStringUTFChars(env, name, NULL);
@@ -119,7 +119,7 @@ Java_io_github_iffix_neutrino_remotedesktop_RustDeskNative_setOption(JNIEnv *env
 }
 
 JNIEXPORT jint JNICALL
-Java_io_github_iffix_neutrino_remotedesktop_RustDeskNative_start(JNIEnv *env, jobject self,
+Java_io_github_iffix_neutrino_remote_1desktop_RustDeskNative_start(JNIEnv *env, jobject self,
                                                                   jstring peer, jint port,
                                                                   jstring password,
                                                                   jobject events) {
@@ -143,7 +143,7 @@ Java_io_github_iffix_neutrino_remotedesktop_RustDeskNative_start(JNIEnv *env, jo
 }
 
 JNIEXPORT void JNICALL
-Java_io_github_iffix_neutrino_remotedesktop_RustDeskNative_attach(JNIEnv *env, jobject self,
+Java_io_github_iffix_neutrino_remote_1desktop_RustDeskNative_attach(JNIEnv *env, jobject self,
                                                                    jobject surface) {
     (void) self;
     ANativeWindow *window = surface == NULL ? NULL : ANativeWindow_fromSurface(env, surface);
@@ -152,7 +152,7 @@ Java_io_github_iffix_neutrino_remotedesktop_RustDeskNative_attach(JNIEnv *env, j
 }
 
 JNIEXPORT void JNICALL
-Java_io_github_iffix_neutrino_remotedesktop_RustDeskNative_mouse(JNIEnv *env, jobject self,
+Java_io_github_iffix_neutrino_remote_1desktop_RustDeskNative_mouse(JNIEnv *env, jobject self,
                                                                   jint x, jint y, jint mask) {
     (void) env;
     (void) self;
@@ -160,7 +160,7 @@ Java_io_github_iffix_neutrino_remotedesktop_RustDeskNative_mouse(JNIEnv *env, jo
 }
 
 JNIEXPORT void JNICALL
-Java_io_github_iffix_neutrino_remotedesktop_RustDeskNative_key(JNIEnv *env, jobject self,
+Java_io_github_iffix_neutrino_remote_1desktop_RustDeskNative_key(JNIEnv *env, jobject self,
                                                                 jstring name, jboolean down) {
     (void) self;
     const char *key = (*env)->GetStringUTFChars(env, name, NULL);
@@ -169,7 +169,7 @@ Java_io_github_iffix_neutrino_remotedesktop_RustDeskNative_key(JNIEnv *env, jobj
 }
 
 JNIEXPORT void JNICALL
-Java_io_github_iffix_neutrino_remotedesktop_RustDeskNative_text(JNIEnv *env, jobject self,
+Java_io_github_iffix_neutrino_remote_1desktop_RustDeskNative_text(JNIEnv *env, jobject self,
                                                                  jbyteArray utf8) {
     (void) self;
     jsize length = (*env)->GetArrayLength(env, utf8);
@@ -181,7 +181,7 @@ Java_io_github_iffix_neutrino_remotedesktop_RustDeskNative_text(JNIEnv *env, job
 }
 
 JNIEXPORT void JNICALL
-Java_io_github_iffix_neutrino_remotedesktop_RustDeskNative_clipboard(JNIEnv *env, jobject self,
+Java_io_github_iffix_neutrino_remote_1desktop_RustDeskNative_clipboard(JNIEnv *env, jobject self,
                                                                       jbyteArray utf8) {
     (void) self;
     jsize length = (*env)->GetArrayLength(env, utf8);
@@ -193,7 +193,7 @@ Java_io_github_iffix_neutrino_remotedesktop_RustDeskNative_clipboard(JNIEnv *env
 }
 
 JNIEXPORT void JNICALL
-Java_io_github_iffix_neutrino_remotedesktop_RustDeskNative_close(JNIEnv *env, jobject self) {
+Java_io_github_iffix_neutrino_remote_1desktop_RustDeskNative_close(JNIEnv *env, jobject self) {
     (void) self;
     nd_close();
     if (listener != NULL) {

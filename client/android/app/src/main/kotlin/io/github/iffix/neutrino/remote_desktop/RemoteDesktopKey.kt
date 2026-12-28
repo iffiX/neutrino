@@ -1,4 +1,4 @@
-package io.github.iffix.neutrino.remotedesktop
+package io.github.iffix.neutrino.remote_desktop
 
 /**
  * A key of the viewer's keyboard bar, by the name RustDesk gives it.

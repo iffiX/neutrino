@@ -1,4 +1,4 @@
-package io.github.iffix.neutrino.remotedesktop
+package io.github.iffix.neutrino.remote_desktop
 
 /**
  * The picture quality a remote desktop session asks for, as RustDesk's `image-quality` names it.
