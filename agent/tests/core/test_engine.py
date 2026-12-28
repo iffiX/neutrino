@@ -678,14 +678,36 @@ def test_an_uninstall_deletes_the_data_it_names_after_the_software(tmp_path):
     assert not folder.exists()
 
 
-def test_an_uninstall_naming_data_the_module_does_not_hold_is_refused(tmp_path):
+def test_an_uninstall_naming_data_the_module_does_not_hold_deletes_nothing_else(
+    tmp_path,
+):
     engine, runner, folder = data_engine(tmp_path, ["account:anna"])
 
-    refusal = uninstall(engine, "fakedesk")
-
-    assert refusal == {"code": "module_data_unknown", "params": {"id": "account:anna"}}
-    assert runner.removed == []
+    assert uninstall(engine, "fakedesk") == {}
+    assert runner.removed == [[]]
     assert folder.is_dir()
+
+
+def test_an_absent_module_whose_data_removal_failed_reads_failed(tmp_path):
+    engine, runner, folder = data_engine(tmp_path, ["data"])
+    wanted = engine._wanted["fakedesk"]
+    engine._refresh(is_forced=True)
+    assert engine._read_one("fakedesk", wanted)["state"] == "absent"
+
+    engine.record_failure(
+        "fakedesk",
+        {
+            "state": "failed",
+            "code": "data_remove_failed",
+            "params": {"detail": "busy"},
+            "step": {"name": "remove_data", "params": {}, "index": 2, "count": 2},
+        },
+    )
+    row = engine._read_one("fakedesk", wanted)
+
+    assert engine.is_data_remove_failed("fakedesk")
+    assert (row["state"], row["code"]) == ("failed", "data_remove_failed")
+    assert row["step"]["name"] == "remove_data"
 
 
 def test_the_engine_runs_a_failed_install_again_never_by_itself(tmp_path):

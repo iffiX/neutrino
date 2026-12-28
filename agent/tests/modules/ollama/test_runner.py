@@ -279,6 +279,39 @@ def test_the_data_directory_s_entry_keeps_the_models_left_unchecked(tmp_path, ac
     assert not os.path.exists(os.path.join(applier.data_dir, "models"))
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root deletes a locked folder's files")
+@pytest.mark.parametrize("os_name", ["linux", "darwin"])
+def test_a_refused_file_leaves_the_rest_deleted_and_is_named(
+    tmp_path, accounts, os_name
+):
+    applier = FakeApplier(tmp_path)
+    runner = _runner(tmp_path, applier, os_name=os_name)
+    lines: list = []
+    runner._log = lines.append
+    locked = os.path.join(applier.data_dir, "Library", "Mail")
+    os.makedirs(locked)
+    with open(os.path.join(locked, "kept"), "w") as stream:
+        stream.write("x")
+    with open(os.path.join(applier.data_dir, "ollama.log"), "w") as stream:
+        stream.write("log")
+    os.chmod(locked, 0o500)
+    held = {path["id"]: path for path in runner.data_paths()}
+    try:
+        if os_name == "linux":
+            with pytest.raises(OSError, match="kept"):
+                runner.remove_data(
+                    [held["data"], held["service_account:neutrino_ollama"]]
+                )
+        else:
+            runner.remove_data([held["data"], held["service_account:neutrino_ollama"]])
+            assert any("macOS keeps" in line and "kept" in line for line in lines)
+    finally:
+        os.chmod(locked, 0o700)
+
+    assert not os.path.exists(os.path.join(applier.data_dir, "ollama.log"))
+    assert accounts.deleted == ["neutrino_ollama"]
+
+
 def test_the_linux_archive_lands_under_ollama_through_zstd(tmp_path, monkeypatch):
     tar_path = tmp_path / "plain.tar"
     with tarfile.open(tar_path, "w") as archive:

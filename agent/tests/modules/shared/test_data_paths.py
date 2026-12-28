@@ -129,3 +129,17 @@ def test_a_kept_part_stays_with_the_way_to_it_and_the_rest_goes(tmp_path):
 
 def test_a_missing_folder_is_nothing_to_delete(tmp_path):
     remove_data_tree(str(tmp_path / "none"))
+
+
+def test_what_stays_is_named_by_its_innermost_entries():
+    left = [
+        ("/d/Library/Mail/x", "denied"),
+        ("/d/Library/Mail", "not empty"),
+        ("/d", "not empty"),
+        ("/e", "busy"),
+    ]
+
+    assert data_paths.innermost_left(left) == [
+        ("/d/Library/Mail/x", "denied"),
+        ("/e", "busy"),
+    ]

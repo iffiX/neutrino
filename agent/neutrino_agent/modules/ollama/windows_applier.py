@@ -67,7 +67,11 @@ from neutrino_agent.modules.ollama.constants import (
 from neutrino_agent.modules.ollama.models_move import merge_models
 from neutrino_agent.modules.shared import installers
 from neutrino_agent.modules.shared.account_service import write_if_changed
-from neutrino_agent.modules.shared.conflict import CONFLICT_SOURCE_APP, file_version
+from neutrino_agent.modules.shared.conflict import (
+    CONFLICT_SOURCE_APP,
+    file_version,
+    remove_user_traces,
+)
 from neutrino_agent.modules.shared.subprocess_run import run
 from neutrino_agent.modules.shared.unpacked_tree import remove_tree
 from neutrino_agent.modules.shared.windows_acl import (
@@ -179,6 +183,7 @@ class OllamaWindowsApplier:
         account_sid_of=account_sid,
         service_account=None,
         read_file_version=file_version,
+        user_traces=remove_user_traces,
     ):
         """
         Args:
@@ -203,6 +208,8 @@ class OllamaWindowsApplier:
                 :class:`WindowsServiceAccount`; None is the real one.
             read_file_version: Called with a program; its version resource's
                 version.
+            user_traces: Called with a profile and the app's removed folder
+                to delete what the app left in the account's hive.
         """
         self._join = join
         self.module_dir = join(state_dir, OLLAMA_NAME)
@@ -232,6 +239,7 @@ class OllamaWindowsApplier:
         self._folder_access = folder_access
         self._account_sid_of = account_sid_of
         self._file_version = read_file_version
+        self._user_traces = user_traces
         self._service_account = (
             service_account
             if service_account is not None
@@ -282,8 +290,9 @@ class OllamaWindowsApplier:
 
         Per profile: its ``.ollama\\models`` moved, the app's uninstaller run
         with no window, then the app's folder, its own data and its Startup
-        shortcut deleted where they stand. The moved models are given the
-        models folder's inherited access.
+        shortcut deleted where they stand, and its uninstall entry and
+        ``PATH`` part taken out of the account's hive. The moved models are
+        given the models folder's inherited access.
 
         Args:
             copy: The copy, as :meth:`person_copy` gives it.
@@ -319,6 +328,12 @@ class OllamaWindowsApplier:
             )
             if self._is_plain(shortcut):
                 os.unlink(shortcut)
+            self._user_traces(
+                profile,
+                folder,
+                run=self._run,
+                log=lambda line: log(f"ollama: {line}"),
+            )
             log(f"ollama: removed the publisher's app of {name}")
         if moved:
             self._run(

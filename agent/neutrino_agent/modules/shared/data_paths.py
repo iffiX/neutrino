@@ -19,6 +19,7 @@ Not pure: reads the account database and deletes folders.
 # agent still imports on the Python 3.9 that older Raspbian ships.
 from __future__ import annotations
 
+import functools
 import os
 import shutil
 import stat
@@ -44,6 +45,8 @@ DATA_ID_VOLUME_PREFIX = "volume:"
 # The module's data directory's name under the state root: its own name and
 # this suffix.
 DATA_DIR_SUFFIX = "_data"
+# The most entries a removal names, in its failure or in the log.
+DATA_LEFT_LINES = 10
 # Each system's per-account Neutrino tree below the home.
 ACCOUNT_TREE_PARTS = {
     "linux": (".local", "share", "neutrino", "agent"),
@@ -236,7 +239,7 @@ def is_plain_dir(path: str) -> bool:
     )
 
 
-def remove_data_tree(path: str, *, keep=()) -> None:
+def remove_data_tree(path: str, *, keep=(), left=None) -> None:
     """Delete one folder of a module's data, following no link or junction out of it.
 
     A link or a junction inside is deleted as itself, never what it points
@@ -248,36 +251,62 @@ def remove_data_tree(path: str, *, keep=()) -> None:
     Args:
         path: The folder; nothing happens when it is not there.
         keep: Folders below it that stay.
+        left: A list that takes ``(path, error)`` for each entry the system
+            refuses to delete, the rest deleted all the same; None raises at
+            the first.
 
     Raises:
-        OSError: When the folder stands below a link or a junction, or an
-            entry cannot be deleted.
+        OSError: When the folder stands below a link or a junction, or, with
+            no ``left``, an entry cannot be deleted.
     """
     if not os.path.lexists(path):
         return
     if not is_plain_path(path) or not is_plain_dir(path):
         raise OSError(f"{path} is a link or stands below one")
     kept = [os.path.normcase(os.path.abspath(folder)) for folder in keep]
-    _remove_less(os.path.abspath(path), kept)
+    _remove_less(os.path.abspath(path), kept, left)
 
 
-def _remove_less(path: str, kept: list) -> None:
+def innermost_left(left: list) -> list:
+    """The entries of a removal's ``left`` that no other entry lies inside. Pure.
+
+    Args:
+        left: ``(path, error)`` pairs, as :func:`remove_data_tree` fills them.
+
+    Returns:
+        The pairs whose path holds none of the others' paths, in their order.
+    """
+    paths = [held for held, _error in left]
+    return [
+        (held, error)
+        for held, error in left
+        if not any(other.startswith(held + os.sep) for other in paths)
+    ]
+
+
+def _remove_less(path: str, kept: list, left) -> None:
     """Delete one folder, or, where a kept folder lies below it, everything in it but the way to that folder."""
     here = os.path.normcase(path)
     if here in kept:
         return
+    handler = functools.partial(_writable_again, left=left)
     if not any(folder.startswith(here + os.sep) for folder in kept):
         if sys.version_info >= (3, 12):
-            shutil.rmtree(path, onexc=_writable_again)
+            shutil.rmtree(path, onexc=handler)
         else:
-            shutil.rmtree(path, onerror=_writable_again)
+            shutil.rmtree(path, onerror=handler)
         return
     for name in os.listdir(path):
         child = os.path.join(path, name)
         if is_plain_dir(child):
-            _remove_less(child, kept)
+            _remove_less(child, kept, left)
             continue
-        _remove_entry(child)
+        try:
+            _remove_entry(child)
+        except OSError as error:
+            if left is None:
+                raise
+            left.append((child, str(error)))
 
 
 def _remove_entry(path: str) -> None:
@@ -297,10 +326,15 @@ def _remove_entry(path: str) -> None:
         os.unlink(path)
 
 
-def _writable_again(function, path: str, _error) -> None:
-    """Give one entry rmtree could not delete its owner's write bit, by its own link, and delete it again."""
-    held = os.lstat(path)
-    if stat.S_ISLNK(held.st_mode):
-        raise OSError(f"could not delete {path}")
-    os.chmod(path, stat.S_IMODE(held.st_mode) | stat.S_IWRITE)
-    function(path)
+def _writable_again(function, path: str, _error, *, left=None) -> None:
+    """Give one entry rmtree could not delete its owner's write bit, by its own link, and delete it again; with ``left``, note what still stays."""
+    try:
+        held = os.lstat(path)
+        if stat.S_ISLNK(held.st_mode):
+            raise OSError(f"could not delete {path}")
+        os.chmod(path, stat.S_IMODE(held.st_mode) | stat.S_IWRITE)
+        function(path)
+    except OSError as error:
+        if left is None:
+            raise
+        left.append((path, str(error)))

@@ -481,9 +481,9 @@ walk theirs. A new code and its wording are one change.
 | Code | `params` | Where |
 | --- | --- | --- |
 | `module_conflict` | `{module}` | 409 of `module/install`, `module/start`, `module/stop`, `module/uninstall`, `module/version/set`, `module/version/auto_update/set`, `module/component/set`, `<name>/set` and `<name>/apply` while the machine reports a `conflict` on the module ([agent.md](agent.md), "A conflicting copy") |
-| `module_data_unknown` | `{id}` | 400 of `module/uninstall`, an id in `delete` the row's `data_paths` does not name; the agent fails a removal with it too, for an id it does not report ([agent/module_install.md](agent/module_install.md), "What an uninstall removes") |
+| `module_data_unknown` | `{id}` | 400 of `module/uninstall`, an id in `delete` the row's `data_paths` does not name ([agent/module_install.md](agent/module_install.md), "What an uninstall removes") |
 | `conflict_remove_failed` | `{detail}` | a module row's code: the person's copy still stands after its removal ran, or its uninstaller failed |
-| `data_remove_failed` | `{detail}` | a module row's code: a data path asked for could not be deleted after the software went |
+| `data_remove_failed` | `{detail}` | a module row's code, its state `failed`: a data path asked for could not be deleted after the software went, and **Uninstall** tries again |
 
 ## What exists
 

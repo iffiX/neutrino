@@ -771,6 +771,19 @@ class ModuleEngine(ReconcileWorker):
             failure = self._failures.get(name) or {}
         return failure.get("state") == AGENT_MODULE_STATE_INSTALL_FAILED
 
+    def is_data_remove_failed(self, name: str) -> bool:
+        """Whether one module's last ``remove_data`` step failed and nothing replaced it.
+
+        Args:
+            name: The module name.
+
+        Returns:
+            True while its kept failure names that step.
+        """
+        with self._lock:
+            failure = self._failures.get(name) or {}
+        return _is_data_failure(failure)
+
     def publish_task(self, name: str, task: dict, state: str, wait: dict) -> None:
         """Put one module's task on its row.
 
@@ -1204,15 +1217,18 @@ class ModuleEngine(ReconcileWorker):
     def _run_remove_data(self, name: str, runner, ids: list, context) -> None:
         """Delete the data paths an uninstall named, after the software went.
 
+        An id the module does not report now is gone already, and nothing
+        but a path the module reports is ever deleted.
+
         Raises:
-            ModuleApplyError: ``module_data_unknown {id}`` for an id the
-                module does not hold now.
+            OSError: Naming what could not be deleted.
         """
         held = {str(path.get("id", "")): path for path in runner.data_paths()}
         chosen = []
         for path_id in ids:
             if path_id not in held:
-                raise ModuleApplyError("module_data_unknown", {"id": path_id})
+                self._log(f"{name}: nothing named {path_id[:100]} to delete")
+                continue
             chosen.append(held[path_id])
         runner.remove_data(chosen)
         if not _holds_data(runner):
@@ -2190,11 +2206,11 @@ class ModuleEngine(ReconcileWorker):
         self, name: str, status: dict, *, is_present: bool = True
     ) -> dict:
         """One row with the last failed step's code and step, failed when the
-        software is there."""
+        software is there or the data it was asked to delete stays."""
         with self._lock:
             failure = self._kept_failure(name)
         if failure is not None:
-            if is_present:
+            if is_present or _is_data_failure(failure):
                 status["state"] = AGENT_MODULE_STATE_FAILED
             status["code"] = failure["code"]
             status["params"] = dict(failure["params"])
@@ -2515,6 +2531,12 @@ def _failure(held) -> "dict | None":
     if isinstance(step, dict) and step.get("name"):
         kept["step"] = dict(step)
     return kept
+
+
+def _is_data_failure(failure: dict) -> bool:
+    """Whether a kept failure is a ``remove_data`` step's."""
+    step = failure.get("step")
+    return isinstance(step, dict) and step.get("name") == AGENT_STEP_REMOVE_DATA
 
 
 def _with_failed_step(status: dict, failure: dict) -> dict:

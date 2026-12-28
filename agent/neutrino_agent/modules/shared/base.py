@@ -46,8 +46,10 @@ from neutrino_agent.modules.shared.data_paths import (
     DATA_KIND_ACCOUNT,
     DATA_KIND_DATA,
     DATA_KIND_SERVICE_ACCOUNT,
+    DATA_LEFT_LINES,
     account_data_dir,
     data_path,
+    innermost_left,
     is_plain_dir,
     people_homes,
     remove_data_tree,
@@ -585,13 +587,16 @@ class ModuleRunner:
         part not asked for, and an ``account_data`` folder as its account,
         on Windows by SYSTEM once no level of it is a junction or a link;
         neither follows a link out of the folder. A ``service_account`` goes
-        by :meth:`remove_service_account`.
+        by :meth:`remove_service_account`. Every path is tried, and what the
+        system refuses is named afterwards; on macOS what the system keeps
+        from root, an account or a protected folder, stays with a line in
+        the log.
 
         Args:
             paths: The entries of :meth:`data_paths` to delete.
 
         Raises:
-            OSError: When a folder cannot be deleted.
+            OSError: Naming what could not be deleted.
             ModuleApplyError: ``credential_invalid`` when Windows refuses an
                 account's login.
         """
@@ -602,22 +607,36 @@ class ModuleRunner:
             for held in self.data_paths()
             if held.get("id") in part_ids and held.get("id") not in chosen
         ]
+        left = []
         for held in paths:
             kind = held.get("kind")
             path = str(held.get("path", "") or "")
-            if held.get("id") == DATA_ID_DIR:
-                remove_data_tree(path, keep=kept)
-            elif kind == DATA_KIND_DATA:
-                remove_data_tree(path)
-            elif kind == DATA_KIND_ACCOUNT and self._platform.os_name == "windows":
-                remove_data_tree(path)
-            elif kind == DATA_KIND_ACCOUNT:
-                AccountFiles(
-                    platform=self._platform, account=str(held.get("account", ""))
-                ).remove_tree(path)
-            elif kind == DATA_KIND_SERVICE_ACCOUNT:
-                self.remove_service_account(str(held.get("account", "")))
-            self._log(f"{self.name}: deleted {path or held.get('account', '')}")
+            named = path or str(held.get("account", ""))
+            try:
+                if held.get("id") == DATA_ID_DIR:
+                    remove_data_tree(path, keep=kept, left=left)
+                elif kind == DATA_KIND_DATA:
+                    remove_data_tree(path, left=left)
+                elif kind == DATA_KIND_ACCOUNT and self._platform.os_name == "windows":
+                    remove_data_tree(path, left=left)
+                elif kind == DATA_KIND_ACCOUNT:
+                    AccountFiles(
+                        platform=self._platform, account=str(held.get("account", ""))
+                    ).remove_tree(path)
+                elif kind == DATA_KIND_SERVICE_ACCOUNT:
+                    self.remove_service_account(str(held.get("account", "")))
+            except OSError as error:
+                left.append((named, str(error)))
+                continue
+            self._log(f"{self.name}: deleted {named}")
+        left = innermost_left(left)
+        if not left:
+            return
+        if self._platform.os_name == "darwin":
+            for named, error in left[:DATA_LEFT_LINES]:
+                self._log(f"{self.name}: macOS keeps {named}: {error}")
+            return
+        raise OSError("; ".join(f"{named}: {error}" for named, error in left[:3]))
 
     def remove_service_account(self, account: str) -> None:
         """Delete one account the module made.

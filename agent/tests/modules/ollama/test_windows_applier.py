@@ -321,7 +321,7 @@ def _profile(tmp_path, name, *, is_started=True):
     return app, startup
 
 
-def _taking_applier(tmp_path, processes, *, is_plain=None):
+def _taking_applier(tmp_path, processes, *, is_plain=None, traces=None):
     commands = FakeCommands()
     applier = OllamaWindowsApplier(
         state_dir=str(tmp_path / "state"),
@@ -334,6 +334,9 @@ def _taking_applier(tmp_path, processes, *, is_plain=None):
         is_plain=is_plain or (lambda path: True),
         service_account=FakeServiceAccount(),
         read_file_version=lambda program: "0.6.1.0",
+        user_traces=lambda profile, folder, **kwargs: (
+            traces.append((profile, folder)) if traces is not None else None
+        ),
     )
     return applier, commands
 
@@ -405,7 +408,8 @@ def test_the_removal_moves_the_models_uninstalls_and_deletes_the_leftovers(
     own.mkdir()
     (own / "app.log").write_text("log")
     processes = FakeProcesses({41: str(app / "ollama app.exe")})
-    applier, commands = _taking_applier(tmp_path, processes)
+    traces: list = []
+    applier, commands = _taking_applier(tmp_path, processes, traces=traces)
     ran: list = []
     monkeypatch.setattr(
         windows_applier.installers,
@@ -424,6 +428,7 @@ def test_the_removal_moves_the_models_uninstalls_and_deletes_the_leftovers(
     assert not app.exists() and not own.exists()
     assert not (startup / "Ollama.lnk").exists()
     assert (profile / ".ollama" / "id_ed25519").exists()
+    assert traces == [(str(profile), str(app))]
     assert [
         "icacls",
         str(target),

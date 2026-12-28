@@ -201,6 +201,10 @@ class FakeEngine:
     def is_install_failed(self, name):
         return (self.failures.get(name) or {}).get("state") == "install_failed"
 
+    def is_data_remove_failed(self, name):
+        step = (self.failures.get(name) or {}).get("step") or {}
+        return step.get("name") == "remove_data"
+
     def is_install_owed(self, name, entry):
         return name in self.owing
 
@@ -1235,6 +1239,22 @@ def test_an_uninstall_of_a_failed_install_runs_whatever_the_check_finds(tmp_path
     engine = FakeEngine(runners, absent=("samba",))
     held, _ = applier(runners, engine=engine, tmp_path=tmp_path)
     engine.failures["samba"] = {"state": "install_failed", "code": "x", "params": {}}
+
+    run(held, state(samba="absent"))
+
+    assert engine.uninstalls == ["samba"]
+
+
+def test_an_uninstall_whose_data_removal_failed_runs_again(tmp_path):
+    runners = {"samba": FakeRunner()}
+    engine = FakeEngine(runners, absent=("samba",))
+    held, _ = applier(runners, engine=engine, tmp_path=tmp_path)
+    engine.failures["samba"] = {
+        "state": "failed",
+        "code": "data_remove_failed",
+        "params": {},
+        "step": {"name": "remove_data", "params": {}, "index": 2, "count": 2},
+    }
 
     run(held, state(samba="absent"))
 

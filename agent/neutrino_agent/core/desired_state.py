@@ -670,6 +670,7 @@ class DesiredStateApplier:
                 has_installed
                 or self._engine.has_install_mark(name)
                 or self._engine.is_install_failed(name)
+                or self._engine.is_data_remove_failed(name)
                 or self._engine.is_installed(name, entry, is_any=True)
             ):
                 return PLAN_UNINSTALL, self._engine.uninstall_steps(name, entry)

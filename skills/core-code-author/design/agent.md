@@ -464,7 +464,7 @@ the first failure in `APPLY_ORDER`.
 | `npm {account}` | the npm of CloudCLI, DeepSeek Harness, CodeBuddy Code, Grok Build, MiniMax Code or Qoder CLI for one account | `failed` |
 | `start`, `stop` | the runner's start or stop | `failed` |
 | `uninstall` | the module stopped, the hub's configuration removed, an install still running stopped ([modules/cloudcli.md](agent/modules/cloudcli.md), "An uninstall stops what still installs"), the software, and `post_uninstall`; no data | `failed` |
-| `remove_data` | after `uninstall`, the data paths the entry's `delete` names, each checked against the module's `data_paths` ([module_install.md](agent/module_install.md), "What an uninstall removes") | `failed` with `data_remove_failed {detail}`, or `module_data_unknown {id}` |
+| `remove_data` | after `uninstall`, the data paths the entry's `delete` names, each checked against the module's `data_paths` ([module_install.md](agent/module_install.md), "What an uninstall removes") | `failed` with `data_remove_failed {detail}`, also once the software is gone, and the next uninstall runs it again |
 | `remove_conflict` | the person's conflicting copy removed the way it came, Ollama's models moved first ("A conflicting copy") | `failed` with `conflict_remove_failed {detail}` |
 | `wait_module {module}` | waits until a module the task's module requires reads `running` and has no task | `install_failed` in an install, `failed` in a start or a configure |
 | `pull {image}` | one image of a container module, from the fastest source | `install_failed` |
