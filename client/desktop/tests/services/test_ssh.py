@@ -510,6 +510,33 @@ def test_ssh_reads_only_the_clients_proxy_command(tmp_path, account):
     assert "touch" not in printed
 
 
+@pytest.mark.parametrize(
+    "host_key",
+    [
+        "ssh-ed25519 AAAAx\n@revoked * ssh-ed25519 AAAAother",
+        "ssh-ed25519 AAAAx\r\n* ssh-ed25519 AAAAevil",
+        "ssh-ed25519 AAAA x",
+    ],
+)
+def test_a_host_key_of_another_shape_writes_no_known_hosts_line(tmp_path, host_key):
+    """A managed machine under another's control reports what it likes."""
+
+    def open_service(hub_id, entry_id):
+        return {"private_key": "key", "host_key": host_key}
+
+    writer = SshConfigWriter(
+        home=str(tmp_path),
+        open_service=open_service,
+        log=str,
+        start_thread=run_inline,
+    )
+
+    writer.refresh(**two_accounts())
+
+    known = os.path.join(writer.keys_dir, "known_hosts")
+    assert not os.path.exists(known) or open(known, encoding="utf-8").read() == ""
+
+
 def test_a_machine_whose_host_is_no_config_word_is_left_out():
     arguments = two_accounts()
     arguments["apps"][0]["local_name"] = "ssh.lab#x.localhost"

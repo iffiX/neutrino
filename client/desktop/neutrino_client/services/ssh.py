@@ -82,6 +82,11 @@ SSH_JUMP_KEY_FILE_SHAPE = re.compile(r'^[^"\r\n]*$')
 # space, a control character, a comment mark, a quote, a shell expansion, an
 # ssh token or a path separator.
 SSH_CONFIG_WORD_REFUSED = re.compile(r"[\s\x00-\x1f\x7f-\x9f#\"'`$\\%/]")
+# A machine's host key as Neutrino's known_hosts takes it: one line of its
+# type, one space and its base64.
+SSH_HOST_KEY_SHAPE = re.compile(
+    r"^[A-Za-z0-9@._+-]{1,64} [A-Za-z0-9+/]{1,16384}={0,3}\Z"
+)
 SSH_JUMP_PORT_FIRST = 1
 SSH_JUMP_PORT_LAST = 65535
 SSH_JUMP_PORT_DEFAULT = 22
@@ -645,7 +650,7 @@ class SshConfigWriter:
                 if private_key:
                     self._write_key(key_name, private_key)
                     kept_keys.add(key_name)
-                if host_key:
+                if SSH_HOST_KEY_SHAPE.match(host_key):
                     line = f"{host_key_alias(host, account)} {host_key}\n"
                     if line not in known_hosts:
                         known_hosts.append(line)
