@@ -751,6 +751,15 @@ machine's system.
 | `ayakaleaf` | yes | The papers and projects are deleted and cannot be recovered. | 论文和项目都会删除，无法恢复。 |
 | `astrbot` | yes | The bots, conversations, plugins and settings are deleted and cannot be recovered. | 机器人、对话、插件和设置都会删除，无法恢复。 |
 
+Ollama's and ComfyUI's **Uninstall** opens no dialog and arms
+([ui_behavior.md](ui_behavior.md), "The machine page"); the armed label says
+what goes:
+
+| Key | English | Chinese |
+| --- | --- | --- |
+| `ui.modules.uninstall_armed_ollama` | Uninstall and delete models | 卸载并删除模型 |
+| `ui.modules.uninstall_armed_comfyui` | Uninstall and delete models and outputs | 卸载并删除模型和输出 |
+
 ## A conflicting copy's words
 
 A module row that reports a person's conflicting copy

@@ -584,6 +584,8 @@
   "ui.modules.conflict_remove": "충돌하는 기존 설치 제거",
   "ui.modules.conflict_remove_armed": "한 번 더 클릭하면 제거",
   "ui.modules.conflict_first": "먼저 충돌하는 기존 설치를 제거하세요.",
+  "ui.modules.uninstall_armed_ollama": "제거하고 모델 삭제",
+  "ui.modules.uninstall_armed_comfyui": "제거하고 모델과 출력 삭제",
   "ui.modules.uninstall_body": "모듈의 프로그램, 서비스, 허브가 쓴 구성이 모두 제거됩니다.",
   "ui.modules.uninstall_title": "{device}에서 {module} 제거",
   "ui.modules.update": "업데이트",

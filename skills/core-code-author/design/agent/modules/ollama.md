@@ -95,8 +95,13 @@ and macOS. Every press on the module is then refused `module_conflict`, and
 **Remove the conflicting install** on the tab removes the copy the way it
 came, its unit, its program and its models, after which the module installs
 its own server ([../../agent.md](../../agent.md), "Parallel, never take
-over"). The panel draws the conflict; the agent's side is not built, and
-until it is the table below holds.
+over"). The module's own **Uninstall** deletes its models with it, its
+manifest's `uninstall_data` says so with `is_deleted`, and the tab's
+**Uninstall** arms on the first press with the label
+`ui.modules.uninstall_armed_ollama`
+([../../ui/ui_behavior.md](../../ui/ui_behavior.md), "The machine page").
+The panel draws both; the agent's side is not built, and until it is the
+table below holds.
 
 A person's unit on Linux is adopted. A person's app on Windows and macOS is
 taken over while the module is installed, the way the remote desktop module

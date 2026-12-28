@@ -279,6 +279,14 @@ the outputs, the custom nodes and `user/`, and removes `venv/`,
 uv's output went to; `comfyui.log` stays with `data/`. The manifest's
 `uninstall_data` names `is_deleted: false`.
 
+**Next step: Uninstall deletes `data/`.** The models, the inputs, the
+outputs and the custom nodes go with the module, the manifest's
+`uninstall_data` names `is_deleted: true`, and the tab's **Uninstall** arms on
+the first press with the label `ui.modules.uninstall_armed_comfyui`
+([../../ui/ui_behavior.md](../../ui/ui_behavior.md), "The machine page").
+The panel draws the armed press; the agent keeps `data/` until its side is
+built.
+
 | Rule | Reason |
 | --- | --- |
 | The account `neutrino_comfyui` stays on Linux and macOS, as Ollama's does ([ollama.md](ollama.md)). | It owns `data/`, and the next install runs as it again. |

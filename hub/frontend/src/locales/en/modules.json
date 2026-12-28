@@ -584,6 +584,8 @@
   "ui.modules.conflict_remove": "Remove the conflicting install",
   "ui.modules.conflict_remove_armed": "Click again to remove",
   "ui.modules.conflict_first": "Remove the conflicting install first.",
+  "ui.modules.uninstall_armed_ollama": "Uninstall and delete models",
+  "ui.modules.uninstall_armed_comfyui": "Uninstall and delete models and outputs",
   "ui.modules.uninstall_body": "The module's programs, its services and the configuration the hub wrote are removed.",
   "ui.modules.uninstall_title": "Uninstall {module} from {device}",
   "ui.modules.update": "Update",

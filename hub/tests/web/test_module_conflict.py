@@ -5,7 +5,8 @@ the row's ``conflict`` in the hub's model and the panel's type; the line under
 the title; the red button at the left of the buttons, armed on the first
 press, posting the conflict's route on the second; every other button, the
 version block's and the panel's apply bars disabled with one reason; the arm
-kept per machine, module and button.
+kept per machine, module and button; Ollama's and ComfyUI's Uninstall armed
+with the label of what goes, every other module's asking in its dialog.
 """
 
 import json
@@ -29,6 +30,10 @@ WORDS = {
         "ui.modules.conflict_remove": "Remove the conflicting install",
         "ui.modules.conflict_remove_armed": "Click again to remove",
         "ui.modules.conflict_first": "Remove the conflicting install first.",
+        "ui.modules.uninstall_armed_ollama": "Uninstall and delete models",
+        "ui.modules.uninstall_armed_comfyui": (
+            "Uninstall and delete models and outputs"
+        ),
     },
     "zh-CN": {
         "ui.modules.conflict_found": "发现本机已安装的 {name} {version}（{source}）",
@@ -38,6 +43,8 @@ WORDS = {
         "ui.modules.conflict_remove": "卸载已存在的冲突版本",
         "ui.modules.conflict_remove_armed": "再点一次以卸载",
         "ui.modules.conflict_first": "先卸载已存在的冲突版本。",
+        "ui.modules.uninstall_armed_ollama": "卸载并删除模型",
+        "ui.modules.uninstall_armed_comfyui": "卸载并删除模型和输出",
     },
 }
 
@@ -145,6 +152,26 @@ def test_an_arm_belongs_to_one_machine_module_and_button():
         '`${deviceId}/${activeModule ?? ""}/${button}`;'
     ) in text
     assert "}, ARMED_HOLD_MS);" in text
+
+
+def test_ollama_and_comfyui_uninstall_arm_with_what_goes():
+    text = page()
+
+    assert (
+        "const ARMED_UNINSTALL_KEYS: Record<string, string> = { "
+        'ollama: "ui.modules.uninstall_armed_ollama", '
+        'comfyui: "ui.modules.uninstall_armed_comfyui", };'
+    ) in text
+    assert (
+        "if (ARMED_UNINSTALL_KEYS[activeRow.name] !== undefined) { "
+        "if (!isUninstallArmed) { setArmed(armedMark(UNINSTALL_ARMED)); "
+        "setActionError(null); return; } setArmed(null); "
+        'void act("uninstall"); return; } confirm.ask({'
+    ) in text
+    assert (
+        "armedLabel={ isUninstallArmed && armedUninstallKey !== undefined "
+        "? t(armedUninstallKey) : null }"
+    ) in text
 
 
 def test_the_group_keeps_the_right_edge():

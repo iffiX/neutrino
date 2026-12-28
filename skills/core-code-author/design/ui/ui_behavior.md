@@ -264,7 +264,8 @@ Settings are not confirmed here. A group of them ends in an apply bar, and the
 bar's `warning` is where its cost is stated. Deleting data that cannot be
 re-derived asks for more than a press: the name typed back, in a red-bordered
 box inside the card rather than in this dialog ([visual.md](visual.md)). A
-module's uninstall asks in the dialog alone, the same dialog for every module.
+module's uninstall asks in the dialog alone, the same dialog for every module
+but Ollama and ComfyUI, whose **Uninstall** arms ("The machine page").
 
 ## Modals, and where a record's detail lives
 
@@ -1358,7 +1359,8 @@ account and its machine").
 `ui.confirm.cancel` and `ui.modules.stop`, and **Stop** on any other module acts
 at once.
 
-**Uninstall** asks through `useConfirm`, one dialog for every module: the
+**Uninstall** asks through `useConfirm`, one dialog for every module but
+Ollama and ComfyUI: the
 title `ui.modules.uninstall_title`, the body `ui.modules.uninstall_body`, and
 under it the module's own line, the row's `uninstall_data` text in the
 panel's language ([agent/module_install.md](../agent/module_install.md), "The
@@ -1372,6 +1374,17 @@ manifest"):
 The line is the manifest's words, never composed on the page, so the dialog
 says the same thing for a module on every machine of its system. A module
 the agent carries has no **Uninstall** and no line.
+
+Ollama's and ComfyUI's **Uninstall** deletes the module's data with it, the
+models and, of ComfyUI, the inputs, the outputs and the custom nodes
+([agent/modules/ollama.md](../agent/modules/ollama.md),
+[agent/modules/comfyui.md](../agent/modules/comfyui.md)). It opens no dialog
+and arms, as the panel's other armed buttons do ("Tables"):
+
+| Rule | Reason |
+| --- | --- |
+| The first press arms the button: its label turns to what goes, `ui.modules.uninstall_armed_ollama` or `ui.modules.uninstall_armed_comfyui`, and it is filled in the error colour with its text in the background colour, as the clients' armed button is ([../client.md](../client.md), "The button rule"). The second press within 5 seconds sends `POST /api/agent/module/uninstall`. After 5 seconds, or on another tab, the button is unarmed again. | The label states what the press deletes, where a dialog's line would. |
+| An arm belongs to one machine, one module and one button. | A press on another tab after an arm is a first press. |
 
 **A person's conflicting copy.** A module row whose `conflict` is not null
 reports a copy of the module's software the person installed that the module

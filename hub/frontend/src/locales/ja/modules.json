@@ -584,6 +584,8 @@
   "ui.modules.conflict_remove": "競合する既存のインストールを削除",
   "ui.modules.conflict_remove_armed": "もう一度クリックで削除",
   "ui.modules.conflict_first": "先に競合する既存のインストールを削除してください。",
+  "ui.modules.uninstall_armed_ollama": "アンインストールしてモデルを削除",
+  "ui.modules.uninstall_armed_comfyui": "アンインストールしてモデルと出力を削除",
   "ui.modules.uninstall_body": "モジュールのプログラム、サービス、ハブが書き込んだ設定はすべて削除されます。",
   "ui.modules.uninstall_title": "{device}から{module}をアンインストール",
   "ui.modules.update": "更新",

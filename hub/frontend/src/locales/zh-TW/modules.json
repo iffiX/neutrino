@@ -584,6 +584,8 @@
   "ui.modules.conflict_remove": "解除安裝已存在的衝突版本",
   "ui.modules.conflict_remove_armed": "再按一次以解除安裝",
   "ui.modules.conflict_first": "先解除安裝已存在的衝突版本。",
+  "ui.modules.uninstall_armed_ollama": "解除安裝並刪除模型",
+  "ui.modules.uninstall_armed_comfyui": "解除安裝並刪除模型和輸出",
   "ui.modules.uninstall_body": "模組的程式、服務和中樞寫入的設定都會移除。",
   "ui.modules.uninstall_title": "從 {device} 解除安裝 {module}",
   "ui.modules.update": "更新",
