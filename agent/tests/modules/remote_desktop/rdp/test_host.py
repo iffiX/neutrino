@@ -21,6 +21,7 @@ from neutrino_agent.core.store import MachineStateStore
 from neutrino_agent.exceptions import ModuleApplyError
 from neutrino_agent.modules.shared.account_files import WRITE_SHELL, AccountFiles
 from neutrino_agent.platforms.base import AgentPlatform
+from neutrino_agent.modules.remote_desktop.constants import REMOTE_DESKTOP_OPTIONS
 from neutrino_agent.modules.remote_desktop.rdp import host as host_module
 from neutrino_agent.modules.remote_desktop.rdp.host import RdpShareHost
 
@@ -1042,15 +1043,58 @@ def test_a_state_push_over_a_seal_that_does_not_open_here_writes_it_again(
     assert "password = 'seat-pass'" in _root_file(host, "RustDesk.toml").read_text()
 
 
-def test_on_windows_the_service_password_is_not_watched(linux_host):
-    """The session's host there writes no settings over the service's."""
-    host = linux_host
+def _windows_shared(host):
+    """The switch on, on Windows, the service's password file as RustDesk
+    rewrote it: the seat password sealed, and an id and key pair of its own."""
     host.platform.os_name = "windows"
     host.take_seat_password("seat-pass")
-
     host.set_switch(True)
+    _rustdesk_wrote(host, SEALED_SEAT_PASS)
     host.applier.calls.clear()
-    _rustdesk_wrote(host, "")
+
+
+def test_on_windows_intact_settings_are_left_alone(linux_host):
+    host = linux_host
+    _windows_shared(host)
+
+    host.repair_settings()
+
+    assert _steps(host.applier) == []
+
+
+def test_on_windows_a_changed_option_is_written_again(linux_host):
+    """Somebody at the machine opened 21118 to every address."""
+    from neutrino_agent.modules.remote_desktop.rdp import rustdesk
+
+    host = linux_host
+    _windows_shared(host)
+    path = _root_file(host, "RustDesk2.toml")
+    path.write_text(path.read_text().replace("127.0.0.1,::1", ""))
+
+    host.repair_settings()
+
+    assert _steps(host.applier) == ["stop", "start"]
+    options = rustdesk.read_options(str(path))
+    assert options["whitelist"] == "127.0.0.1,::1"
+
+
+def test_on_windows_another_password_is_replaced(linux_host):
+    host = linux_host
+    _windows_shared(host)
+    _rustdesk_wrote(host, SEALED_SOMEBODY_ELSE)
+
+    host.repair_settings()
+
+    assert _steps(host.applier) == ["stop", "start"]
+    assert _stored_password(host) == "seat-pass"
+
+
+def test_on_windows_a_service_with_no_key_pair_is_left_to_rustdesk(linux_host):
+    """Only a session's host of Linux or macOS waits on the service's id."""
+    host = linux_host
+    _windows_shared(host)
+    _rustdesk_wrote(host, SEALED_SEAT_PASS, has_key_pair=False)
+
     host.repair_settings()
 
     assert _steps(host.applier) == []
@@ -1584,9 +1628,8 @@ def _options_rustdesk_wrote(host, text):
 
 
 EMPTY_OPTIONS = "rendezvous_server = ''\nnat_type = 1\nserial = 0\n\n[options]\n"
-OPTIONS_IN_ITS_ORDER = (
-    "rendezvous_server = ''\n\n[options]\ndirect-server = 'Y'\n"
-    "relay-server = '127.0.0.1'\ncustom-rendezvous-server = '127.0.0.1'\n"
+OPTIONS_IN_ITS_ORDER = "rendezvous_server = ''\n\n[options]\n" + "".join(
+    f"{key} = '{value}'\n" for key, value in reversed(REMOTE_DESKTOP_OPTIONS)
 )
 
 
@@ -1622,6 +1665,28 @@ def test_a_service_with_no_key_pair_gets_one_at_the_next_report(linux_host):
     assert _steps(host.applier) == ["stop", "start"]
     assert rustdesk.has_identity(str(_root_file(host, "RustDesk.toml")))
     assert _stored_password(host) == "seat-pass"
+
+
+@pytest.mark.parametrize(
+    "key", ["whitelist", "enable-terminal", "enable-remote-restart", "enable-tunnel"]
+)
+def test_any_option_changed_on_the_service_is_written_again(linux_host, key):
+    from neutrino_agent.modules.remote_desktop.rdp import rustdesk
+
+    host = linux_host
+    _shared(host)
+    _options_rustdesk_wrote(
+        host,
+        OPTIONS_IN_ITS_ORDER.replace(
+            f"{key} = '{dict(REMOTE_DESKTOP_OPTIONS)[key]}'", f"{key} = 'Y'"
+        ),
+    )
+
+    host.repair_settings()
+
+    assert _steps(host.applier) == ["stop", "start"]
+    options = rustdesk.read_options(str(_root_file(host, "RustDesk2.toml")))
+    assert options[key] == dict(REMOTE_DESKTOP_OPTIONS)[key]
 
 
 def test_options_in_rustdesks_own_order_are_not_repaired(linux_host):

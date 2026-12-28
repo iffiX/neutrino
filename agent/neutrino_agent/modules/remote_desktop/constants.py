@@ -26,10 +26,15 @@ REMOTE_DESKTOP_NO_SERVER = "127.0.0.1"
 REMOTE_DESKTOP_OPTIONS_FILE = "RustDesk2.toml"
 REMOTE_DESKTOP_PASSWORD_FILE = "RustDesk.toml"  # scan: allow
 
+# The addresses a direct connection is taken from: the agent's forward
+# dials the port on the loopback.
+REMOTE_DESKTOP_DIRECT_ALLOWED = "127.0.0.1,::1"
+
 # What a share writes into RustDesk2.toml: direct connection on the port
-# above with a permanent password, no rendezvous and no relay, file transfer
-# and the clipboard on, the channels the hub does not publish off, and on
-# Linux the screen read from the kernel's display, the login screen's too.
+# above from the loopback alone with a permanent password, no rendezvous and
+# no relay, file transfer and the clipboard on, the channels the hub does not
+# publish off, and on Linux the screen read from the kernel's display, the
+# login screen's too.
 REMOTE_DESKTOP_SERVER_OPTIONS = (
     ("custom-rendezvous-server", REMOTE_DESKTOP_NO_SERVER),
     ("relay-server", REMOTE_DESKTOP_NO_SERVER),
@@ -37,12 +42,15 @@ REMOTE_DESKTOP_SERVER_OPTIONS = (
 REMOTE_DESKTOP_OPTIONS = REMOTE_DESKTOP_SERVER_OPTIONS + (
     ("direct-server", "Y"),
     ("direct-access-port", str(REMOTE_DESKTOP_DIRECT_PORT)),
+    ("whitelist", REMOTE_DESKTOP_DIRECT_ALLOWED),
     ("allow-auto-update", "N"),
     ("verification-method", "use-permanent-password"),
     ("approve-mode", "password"),
     ("enable-file-transfer", "Y"),
     ("enable-tunnel", "N"),
     ("enable-audio", "N"),
+    ("enable-terminal", "N"),
+    ("enable-remote-restart", "N"),
     ("allow-drm-capture", "Y"),
 )
 
@@ -64,7 +72,8 @@ REMOTE_DESKTOP_STOP_TIMEOUT_S = 30
 REMOTE_DESKTOP_POLL_S = 0.5
 REMOTE_DESKTOP_COMMAND_TIMEOUT_S = 60
 # The systems whose session host writes its own settings over the root
-# service's until root's RustDesk.toml holds an id and a key pair.
+# service's until root's RustDesk.toml holds an id and a key pair: there the
+# service's file is given both.
 REMOTE_DESKTOP_SYNCED_OS_NAMES = ("linux", "darwin")
 # How long the socket table is believed: the report reads it every few
 # seconds.
