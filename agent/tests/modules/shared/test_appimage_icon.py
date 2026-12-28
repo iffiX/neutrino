@@ -182,3 +182,15 @@ def test_a_zstd_block_that_unpacks_past_its_size_is_refused():
         )
         == b"x" * 4096
     )
+
+
+def test_a_metadata_block_of_no_bytes_is_refused(tmp_path):
+    """A header of size 0 would cost one unpack per two bytes to the image's end."""
+    image = bytearray((IMAGES / "nested_link_gzip.squashfs").read_bytes())
+    (inode_table,) = struct.unpack_from("<Q", image, 64)
+    struct.pack_into("<H", image, inode_table, 0)
+    path = tmp_path / "App.AppImage"
+    path.write_bytes(elf_head() + bytes(image))
+
+    with pytest.raises(ValueError, match="no bytes"):
+        read_appimage_icon(str(path))

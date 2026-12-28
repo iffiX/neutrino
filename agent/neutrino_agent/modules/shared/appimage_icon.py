@@ -7,8 +7,8 @@ image, walks its tables to ``.DirIcon`` and reads the file: blocks
 compressed with gzip through the standard library's zlib, with zstd through
 the system's ``zstd``. A link that names an absolute path or ``..``, a path
 that is no file, and a file that is no PNG or SVG are refused. A block size
-outside squashfs's own, a metadata read past its limit and a block that
-unpacks past its size are refused, and any bytes the reader cannot parse
+outside squashfs's own, a metadata block of no bytes, a metadata read past
+its limit and a block that unpacks past its size are refused, and any bytes the reader cannot parse
 are a ``ValueError``. Nothing in the AppImage runs.
 
 Not pure: reads the AppImage, and runs the system's ``zstd``.
@@ -341,6 +341,8 @@ class SquashfsImage:
                 raise ValueError("a metadata block past the image's end")
             (word,) = struct.unpack("<H", head)
             size = word & METADATA_SIZE_MASK
+            if not size:
+                raise ValueError("a metadata block of no bytes")
             data += self._data(
                 position + 2, size, bool(word & METADATA_STORED), METADATA_BLOCK_BYTES
             )
