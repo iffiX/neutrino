@@ -1164,7 +1164,7 @@ while [ "$tries" -lt "$R_TRIES" ]; do
     fi
     asked=$((asked + 1))
     # shellcheck disable=SC2086
-    curl -s -L -o "$part.next" -D "$part.head" -r "$((first + have))-$last" \
+    curl -s -N -L -o "$part.next" -D "$part.head" -r "$((first + have))-$last" \
         --connect-timeout "$R_CONNECT_S" --speed-limit "$R_FLOOR" --speed-time "$R_LOOK_S" \
         $resolve "$(cat "$R_URL")" 2>/dev/null &
     echo "$!" >"$part.pid"

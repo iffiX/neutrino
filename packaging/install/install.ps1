@@ -878,7 +878,7 @@ function Receive-NeutrinoRanged {
         $ip = $Spread[($Range.Index + $Range.Asked) % $Spread.Count]
         $Range.Asked++
         $Range.Looked = -1
-        $arguments = @('-s', '-L', '-o', $Range.Next, '-D', $Range.Head, '-r', "$($Range.First + $Range.Have)-$($Range.Last)",
+        $arguments = @('-s', '-N', '-L', '-o', $Range.Next, '-D', $Range.Head, '-r', "$($Range.First + $Range.Have)-$($Range.Last)",
             '--connect-timeout', "$($script:NeutrinoConnectSeconds)", '--speed-limit', "$($script:NeutrinoSlowFloorBytes)",
             '--speed-time', "$($script:NeutrinoLookSeconds)") + (Get-NeutrinoFileResolve $ip $url) + @($url)
         $Range.Process = Open-NeutrinoCurl $arguments
