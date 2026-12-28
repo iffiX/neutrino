@@ -128,7 +128,8 @@ def fetch_source(work_dir: Path) -> Path:
         root = work_dir / tar.getmembers()[0].name.split("/")[0]
         if root.exists():
             shutil.rmtree(root)
-        tar.extractall(work_dir, filter="fully_trusted")
+        # The archive's sha256 is pinned.
+        tar.extractall(work_dir, filter="fully_trusted")  # nosec B202
     return root
 
 
@@ -160,7 +161,8 @@ def fetch_protoc(work_dir: Path) -> str:
         raise SystemExit(f"protoc sha256 {digest} is not the pinned one")
     target = work_dir / "protoc"
     with zipfile.ZipFile(archive) as bundle:
-        bundle.extractall(target)
+        # The archive's sha256 is pinned.
+        bundle.extractall(target)  # nosec B202
     binary = target / "bin" / "protoc"
     binary.chmod(0o755)
     return str(binary)

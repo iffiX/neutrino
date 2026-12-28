@@ -189,7 +189,8 @@ def packed_files(executable: bytes) -> list:
             break
         path, blob, digest, position = entry
         content = decompressor.decompress(blob)
-        if hashlib.md5(content).hexdigest() != digest:
+        # RustDesk's packing names each file's MD5; the download's sha256 is pinned.
+        if hashlib.md5(content).hexdigest() != digest:  # nosec B324
             raise SystemExit(f"RustDesk's packed {path} is not what its MD5 says")
         parts = tuple(part for part in path.split("\\") if part not in ("", "."))
         if not parts or ".." in parts:

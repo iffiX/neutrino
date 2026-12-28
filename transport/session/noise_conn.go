@@ -80,7 +80,7 @@ func (c *NoiseConn) Write(p []byte) (int, error) {
 		if err != nil {
 			return written, fmt.Errorf("seal noise message: %w", err)
 		}
-		binary.BigEndian.PutUint16(c.writeBuffer[:NoiseLengthBytes], uint16(len(sealed)))
+		binary.BigEndian.PutUint16(c.writeBuffer[:NoiseLengthBytes], uint16(len(sealed))) // #nosec G115 -- a sealed chunk is at most NoiseMessageMax
 		if _, err := c.Conn.Write(c.writeBuffer[:NoiseLengthBytes+len(sealed)]); err != nil {
 			return written, err
 		}
@@ -109,7 +109,7 @@ func WriteLengthPrefixed(w io.Writer, message []byte) error {
 		return fmt.Errorf("%w: %d bytes", ErrNoiseMessageTooLarge, len(message))
 	}
 	buffer := make([]byte, NoiseLengthBytes+len(message))
-	binary.BigEndian.PutUint16(buffer, uint16(len(message)))
+	binary.BigEndian.PutUint16(buffer, uint16(len(message))) // #nosec G115 -- the length is checked against NoiseMessageMax above
 	copy(buffer[NoiseLengthBytes:], message)
 	_, err := w.Write(buffer)
 	return err

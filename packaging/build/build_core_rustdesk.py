@@ -175,7 +175,8 @@ def unpack(archive: Path, commit: str, target: Path) -> None:
         staging = target.parent / f"{target.name}.unpack"
         if staging.exists():
             shutil.rmtree(staging)
-        tar.extractall(staging, filter="fully_trusted")
+        # The archive's sha256 is pinned.
+        tar.extractall(staging, filter="fully_trusted")  # nosec B202
         (staging / top).rename(target)
         staging.rmdir()
 

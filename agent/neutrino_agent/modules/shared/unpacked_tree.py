@@ -92,7 +92,8 @@ def extract_archive(path: str, kind: str, directory: str, *, member: str = "") -
     if kind == AGENT_ARTIFACT_KIND_TAR_GZ:
         with tarfile.open(path, "r:*") as archive:
             if hasattr(tarfile, "data_filter"):
-                archive.extractall(directory, filter=_data_member)
+                # _data_member checks every member.
+                archive.extractall(directory, filter=_data_member)  # nosec B202
                 return
             for member in archive.getmembers():
                 _check_member(member.name, directory)
@@ -101,7 +102,8 @@ def extract_archive(path: str, kind: str, directory: str, *, member: str = "") -
                         os.path.join(os.path.dirname(member.name), member.linkname),
                         directory,
                     )
-            archive.extractall(directory)
+            # Every member and link target is checked above.
+            archive.extractall(directory)  # nosec B202
     elif kind == AGENT_ARTIFACT_KIND_ZIP:
         with zipfile.ZipFile(path) as archive:
             if member:

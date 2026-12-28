@@ -83,7 +83,7 @@ func (f *framedConn) WriteFrame(frame []byte) error {
 		return fmt.Errorf("%w: %d bytes", ErrFrameTooLarge, len(frame))
 	}
 	buffer := make([]byte, GateFrameLengthBytes+len(frame))
-	binary.BigEndian.PutUint16(buffer, uint16(len(frame)))
+	binary.BigEndian.PutUint16(buffer, uint16(len(frame))) // #nosec G115 -- the length is checked against GateFrameBytesMax above
 	copy(buffer[GateFrameLengthBytes:], frame)
 	f.writeMu.Lock()
 	defer f.writeMu.Unlock()

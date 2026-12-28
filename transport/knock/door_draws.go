@@ -18,10 +18,10 @@ var DefaultDoorDraws = DoorDraws{ReadBytes: DrawReadBytes, Hold: DrawHold}
 
 // DrawReadBytes returns a length from DoorReadBytesMin to DoorReadBytesMax.
 func DrawReadBytes() int {
-	return DoorReadBytesMin + rand.IntN(DoorReadBytesMax-DoorReadBytesMin+1)
+	return DoorReadBytesMin + rand.IntN(DoorReadBytesMax-DoorReadBytesMin+1) // #nosec G404 -- a length, not a secret
 }
 
 // DrawHold returns a duration from DoorHoldMin to DoorHoldMax.
 func DrawHold() time.Duration {
-	return DoorHoldMin + rand.N(DoorHoldMax-DoorHoldMin+1)
+	return DoorHoldMin + rand.N(DoorHoldMax-DoorHoldMin+1) // #nosec G404 -- a duration, not a secret
 }
