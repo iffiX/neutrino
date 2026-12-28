@@ -73,8 +73,8 @@ class Recorder:
         Recorder.handed.append(("apply", wanted))
         return ["changed"]
 
-    def remove(self, *programs):
-        Recorder.handed.append(("remove", *programs))
+    def remove(self, *programs, **keywords):
+        Recorder.handed.append(("remove", *programs, *keywords.items()))
         return ["removed"]
 
     def load_anchor(self, rules):
@@ -255,6 +255,7 @@ def test_a_reset_takes_everything_away(elsewhere, recorder):
             str(ops.TAILSCALE_DAEMON_PATH),
             XRAY_BINARY,
         ]
+        assert handed[1] == ("root", str(ops.UTILS_STATIC_ROOT))
     else:
         assert notes == ["removed"]
         assert handed == []

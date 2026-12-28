@@ -2,7 +2,8 @@
 
 What these pin: a program the firewall does not list is added and allowed, a
 blocked one is allowed, an allowed one is left alone, and a removal takes
-only the programs it names and finds; the anchor's rules are kept under the
+only the programs it names and finds, and every program it finds inside the
+directory it names and none beside it; the anchor's rules are kept under the
 state root and loaded into ``com.apple/neutrino_hub`` at every pass, pf is
 turned on only when it is off and the rules hold something, the kept rules
 are loaded again at start, and a flush empties the anchor and forgets them.
@@ -31,6 +32,19 @@ LISTING = """ALF: total number of apps = 3
  \t ( Allow incoming connections )
 """
 
+HUB_APP = "/Library/Application Support/Neutrino/hub/app"
+# What macOS 15 lists after the hub ran: its own programs beside the
+# system's and another program of Neutrino's.
+HUB_LISTING = f"""Total number of apps = 4 
+1 : /usr/sbin/smbd 
+             (Allow incoming connections)
+2 : {HUB_APP}/nhub 
+             (Allow incoming connections)
+3 : {HUB_APP}/bin/cli-proxy-api 
+             (Allow incoming connections)
+4 : {HUB_APP}2/bin/other 
+             (Allow incoming connections)
+"""
 
 ANCHOR = "com.apple/neutrino_hub"
 BLOCKING = "block drop in quick on { en0 } proto tcp from any to any port 80\n"
@@ -85,6 +99,21 @@ def test_a_removal_takes_only_the_programs_it_finds(tools):
     assert tools.calls[1:] == [
         [TOOL, "--remove", "/usr/local/bin/nhub"],
         [TOOL, "--remove", "/app/bin/xray"],
+    ]
+
+
+def test_a_removal_takes_every_program_inside_its_directory_and_none_beside():
+    tools = FakeTools()
+    tools.answers[(TOOL, "--listapps")] = HUB_LISTING
+
+    notes = FirewallDarwinApplier(run=tools).remove(
+        [f"{HUB_APP}/bin/netbird"], root=HUB_APP
+    )
+
+    assert notes == ["firewall forgot nhub", "firewall forgot cli-proxy-api"]
+    assert tools.calls[1:] == [
+        [TOOL, "--remove", f"{HUB_APP}/nhub"],
+        [TOOL, "--remove", f"{HUB_APP}/bin/cli-proxy-api"],
     ]
 
 

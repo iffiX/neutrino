@@ -379,6 +379,13 @@ render. An uninstall removes it with the rest. macOS opens nothing before
 setup: the pf anchor exists from setup's firewall step on, and the
 application firewall is off on a fresh macOS.
 
+`nhub reset network` takes the hub's programs back out of macOS's
+application firewall with `socketfilterfw --remove`: each program the hub
+allows, and every program the list names inside the hub's program directory,
+`/Library/Application Support/Neutrino/hub/app`, however it came to be
+listed. A program outside that directory stays listed. The anchor is emptied
+as well.
+
 An uninstall on Windows, and every `nhub reset` there, also removes every
 rule whose program is under the hub's install folder,
 `C:\Program Files\Neutrino\hub`, whatever the rule's name. easytier-core

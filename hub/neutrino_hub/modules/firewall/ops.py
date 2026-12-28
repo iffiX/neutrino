@@ -53,6 +53,7 @@ from neutrino_hub.modules.router.interfaces import RouterNetworkConfig, held_net
 from neutrino_hub.modules.router.link_status import device_held_addresses
 from neutrino_hub.platforms.constants import PLATFORM_OS_WINDOWS
 from neutrino_hub.platforms.detect import hub_os, hub_platform, is_linux
+from neutrino_hub.utils.constants import UTILS_STATIC_ROOT
 from neutrino_hub.utils.json_file import read_config, write_generated
 from neutrino_hub.web.constants import (
     WEB_DEFAULT_AGENT_LISTEN_PORT,
@@ -297,7 +298,9 @@ def hand_back_firewall() -> list:
         return FirewallWindowsApplier().remove()
     applier = FirewallDarwinApplier()
     programs = _programs(list(OVERLAY_ENGINES)) + _former_programs()
-    return applier.remove(programs) + applier.flush_anchor()
+    return applier.remove(programs, root=str(UTILS_STATIC_ROOT)) + (
+        applier.flush_anchor()
+    )
 
 
 def _programs(overlays: list) -> list:
