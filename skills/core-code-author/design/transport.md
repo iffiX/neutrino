@@ -489,7 +489,7 @@ Android's `ChannelCandidate.isDialable`, iOS's `ChannelAddress.isDialable`.
 | --- | --- |
 | `urls` holds every `tcp://` address first and `cf://` last, and never a `cf://` address alone. | A 0.6 to 0.7.4 client takes the first member as the hub's shown address and its virtual-network port; a list it can read a `tcp://` address from works for it unchanged. |
 | A `cf://` address names a host and nothing else: no port, path, query or account. A client takes no port from it. | Cloudflare's edge answers WebSockets on 443, and the hub's port is a fact of `tcp://` addresses. |
-| The WebSocket is gorilla/websocket inside the transport, with the system's trusted roots. No cloudflared code runs on a peer. | One dialer of about sixty lines adds 1.3 MB to the desktop transport and 1.7 MB to the Android library and needs no newer Go; cloudflared's own package needs Go 1.27.5 and adds 3.5 MB. |
+| The WebSocket is gorilla/websocket inside the transport, with the system's trusted roots. No cloudflared code runs on a peer. | One dialer of about sixty lines adds 1.3 MB to the desktop transport and 1.7 MB to the Android library; cloudflared's own package adds 3.5 MB. |
 | The handshake runs end to end through the WebSocket. Cloudflare's edge and cloudflared carry ciphertext and nothing else. | The hub admits a peer by its static key wherever the bytes came through, so the edge needs no Access policy and learns nothing a frp node would not. |
 | An unknown scheme is skipped by every peer, and the hub never sends one a peer of its version cannot read without a `tcp://` member before it. | A new way in reaches new peers and leaves an old peer's list as it was. |
 

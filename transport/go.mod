@@ -1,6 +1,6 @@
 module github.com/iffiX/neutrino/transport
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/flynn/noise v1.1.0
@@ -11,8 +11,8 @@ require (
 	github.com/pion/logging v0.2.4
 	github.com/pion/sctp v1.12.0
 	github.com/pion/stun/v3 v3.1.7
-	golang.org/x/crypto v0.58.0
-	golang.org/x/sys v0.49.0
+	golang.org/x/crypto v0.60.0
+	golang.org/x/sys v0.50.0
 )
 
 require (
