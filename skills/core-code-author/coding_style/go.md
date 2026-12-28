@@ -4,8 +4,11 @@ The transport (`transport/`) is one Go module shared by the hub, the agent
 and the clients: the knock, the Noise handshake, the yamux sessions, the
 relay between streams, the WebRTC gate an App share's guests come through,
 and the local control channel the Python side talks to. The hub, the agent and the desktop client carry it as a binary; the
-Android and iOS apps embed it as a gomobile library. This file is its
-language surface. The shared intent is set by
+Android and iOS apps embed it as a gomobile library. This file is the
+language surface of every Go module in the repository: the transport, the
+agent's SSH server (`agent/sshserver/`), the Android app's engine
+(`client/android/engine/`) and the Go programs under `third_party/`. The
+shared intent is set by
 [naming.md](naming.md), [comment.md](comment.md) and
 [exception.md](exception.md), and applies here as it does to
 Python.
@@ -68,7 +71,10 @@ func (r *RelaySession) OpenEntry(ctx context.Context, entry EntryID) (net.Conn, 
   `go.mod` and `go.sum` is committed; `go mod tidy` leaves both unchanged.
 - The dependencies are few and each is named here with what it is for:
   `github.com/flynn/noise` for the Noise handshake,
-  `github.com/libp2p/go-yamux/v4` for the sessions, `golang.org/x/crypto`
+  `github.com/libp2p/go-yamux/v4` for the sessions,
+  `github.com/gorilla/websocket` for the WebSocket a `cf://` address is
+  dialled as ([../design/transport.md](../design/transport.md), "The address
+  schemes"), `golang.org/x/crypto`
   for the primitives and, in the SSH server, its `ssh` package,
   `golang.org/x/sys` for the TCP counters the performance test reads
   ([../design/transport.md](../design/transport.md), "The performance test,
@@ -92,7 +98,7 @@ func (r *RelaySession) OpenEntry(ctx context.Context, entry EntryID) (net.Conn, 
 - A directory is one Go package, named in lowercase with no underscore, as
   Go asks: `transport/knock/`, `transport/handshake/`, `transport/session/`,
   `transport/relay/`, `transport/control/`, `transport/gate/`,
-  `transport/cmd/neutrino_transport/`,
+  `transport/tcpinfo/`, `transport/cmd/neutrino_transport/`,
   `transport/mobile/`, and `transport/tests/` for what crosses packages, a
   hub's and a peer's transports talking over loopback with the Python sides
   faked on their local channels. This is the one place the repository departs from

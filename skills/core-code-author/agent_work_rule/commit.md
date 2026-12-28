@@ -95,7 +95,7 @@ the user says so.
 Both must pass on everything the commit will contain:
 
 ```
-.venv/bin/black --check .
+black --check hub agent client packaging
 python3 packaging/ci/scan_secrets.py
 ```
 

@@ -32,7 +32,7 @@ def is_enabled(self) -> bool: ...   # can_/should_ allowed where they read bette
   (`loader.py`, `manager.py`, `handler.py`).
 - Constants use a package prefix that names their domain — `XRAY_` in
   `modules/xray/constants.py`, `ROUTER_` in `modules/router/constants.py`,
-  `SAMBA_` in `modules/samba/constants.py`, `SYSTEM_` in
+  `SAMBA_` in the agent's `modules/samba/constants.py`, `SYSTEM_` in
   `system/constants.py`, `WEB_` in `neutrino_hub/web/constants.py`. All caps with
   underscores. Two exceptions: `PROTOCOL` and `PROTOCOL_MIN` have no prefix in
   any package, because one number has one name across the hub, the agent and
