@@ -65,6 +65,20 @@ Debian 계열에서 `sudo apt purge <package-name>`을 실행하면 구성과 �
 
 Windows에서 클라이언트를 제거할 때 **Keep my configuration**을 선택하면 참가했던 허브가 남습니다.
 
+설치 스크립트로도 제거할 수 있습니다. macOS와 Linux에서는 다음을 실행합니다.
+
+```sh
+curl -fsSL https://github.com/iffiX/neutrino/releases/latest/download/install.sh | sh -s -- --uninstall
+```
+
+Windows에서는 다음을 실행합니다.
+
+```powershell
+& ([scriptblock]::Create((irm https://github.com/iffiX/neutrino/releases/latest/download/install.ps1))) -Uninstall
+```
+
+스크립트는 이 시스템에 있는 Neutrino Hub 프로그램을 나열하고 한 번 묻은 뒤, 클라이언트, 에이전트, 허브 순서로 제거합니다. 설정은 모두 남습니다. 뒤에 `hub`, `agent`, `client` 중 하나를 붙이면 그것만 제거하고, `--yes`(Windows에서는 `-Yes`)를 붙이면 묻지 않습니다.
+
 ## macOS에서 제거
 
 허브를 제거할 때는 먼저 `sudo nhub reset network`을 실행한 뒤 아래 명령을 실행합니다.

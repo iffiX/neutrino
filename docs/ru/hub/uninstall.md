@@ -63,6 +63,20 @@ description: "Хаб Neutrino удаляет одно приложение ил�
 
 При удалении клиента в Windows отметьте **Keep my configuration**, чтобы сохранить хабы, к которым он подключён.
 
+Удалить можно и установочным скриптом. В macOS и Linux выполните:
+
+```sh
+curl -fsSL https://github.com/iffiX/neutrino/releases/latest/download/install.sh | sh -s -- --uninstall
+```
+
+В Windows выполните:
+
+```powershell
+& ([scriptblock]::Create((irm https://github.com/iffiX/neutrino/releases/latest/download/install.ps1))) -Uninstall
+```
+
+Скрипт перечисляет программы Neutrino Hub в этой системе и задаёт один вопрос. Затем он удаляет их в порядке клиент, агент, хаб и сохраняет все настройки. Добавьте `hub`, `agent` или `client`, чтобы удалить только эту часть, и `--yes` (`-Yes` в Windows), чтобы пропустить вопрос.
+
 ## Удаление в macOS
 
 Чтобы удалить хаб, сначала выполните `sudo nhub reset network`, затем следующие команды:

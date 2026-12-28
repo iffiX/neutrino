@@ -63,6 +63,20 @@ Auf Debian-basierten Systemen löscht `sudo apt purge <package-name>` auch Konfi
 
 Wählen Sie beim Deinstallieren des Clients unter Windows **Keep my configuration**, damit die beigetretenen Hubs erhalten bleiben.
 
+Das Installationsskript kann auch deinstallieren. Unter macOS und Linux führen Sie aus:
+
+```sh
+curl -fsSL https://github.com/iffiX/neutrino/releases/latest/download/install.sh | sh -s -- --uninstall
+```
+
+Unter Windows führen Sie aus:
+
+```powershell
+& ([scriptblock]::Create((irm https://github.com/iffiX/neutrino/releases/latest/download/install.ps1))) -Uninstall
+```
+
+Das Skript listet die Neutrino-Hub-Programme dieses Systems auf und stellt Ihnen eine Frage. Dann deinstalliert es sie in der Reihenfolge Client, Agent, Hub und behält jede Konfiguration. Hängen Sie `hub`, `agent` oder `client` an, um nur diesen Teil zu deinstallieren, und `--yes` (`-Yes` unter Windows), um die Frage zu überspringen.
+
 ## Deinstallation unter macOS
 
 Zum Deinstallieren des Hubs führen Sie zuerst `sudo nhub reset network` und dann die folgenden Befehle aus.

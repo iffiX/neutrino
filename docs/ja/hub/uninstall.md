@@ -65,6 +65,20 @@ Debian系で`sudo apt purge <package-name>`を実行すると、設定と状態�
 
 Windowsでクライアントをアンインストールするときに**Keep my configuration**にチェックを入れると、参加していたハブの情報が残ります。
 
+インストールスクリプトでもアンインストールできます。macOS と Linux では次を実行します。
+
+```sh
+curl -fsSL https://github.com/iffiX/neutrino/releases/latest/download/install.sh | sh -s -- --uninstall
+```
+
+Windows では次を実行します。
+
+```powershell
+& ([scriptblock]::Create((irm https://github.com/iffiX/neutrino/releases/latest/download/install.ps1))) -Uninstall
+```
+
+スクリプトはこのシステムにある Neutrino Hub のプログラムを一覧にして一度だけ確認し、クライアント、エージェント、ハブの順にアンインストールします。設定はすべて残ります。後ろに `hub`、`agent`、`client` のどれかを付けるとそれだけをアンインストールし、`--yes`（Windows では `-Yes`）を付けると確認しません。
+
 ## macOSでのアンインストール
 
 ハブをアンインストールするときは、先に`sudo nhub reset network`を実行してから、次のコマンドを実行します。

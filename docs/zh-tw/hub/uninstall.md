@@ -63,6 +63,20 @@ description: "微子中樞可以只解除安裝一個應用程式，也能整套
 
 在 Windows 上解除安裝用戶端時，勾選 **Keep my configuration**，就能保留加入過的中樞。
 
+安裝腳本也能解除安裝。在 macOS 和 Linux 上執行：
+
+```sh
+curl -fsSL https://github.com/iffiX/neutrino/releases/latest/download/install.sh | sh -s -- --uninstall
+```
+
+在 Windows 上執行：
+
+```powershell
+& ([scriptblock]::Create((irm https://github.com/iffiX/neutrino/releases/latest/download/install.ps1))) -Uninstall
+```
+
+腳本列出這個系統上的微子·中樞程式，問你一次，再按用戶端、被控端、中樞的順序解除安裝，設定都保留。在後面加上 `hub`、`agent` 或 `client`，就只解除安裝這一個；加上 `--yes`（在 Windows 上是 `-Yes`），就不再問。
+
 ## 在 macOS 上解除安裝
 
 解除安裝中樞時，先執行 `sudo nhub reset network`，再執行下面的指令。

@@ -63,6 +63,20 @@ Debian tabanlı sistemlerde `sudo apt purge <package-name>` komutu yapılandırm
 
 Windows'ta istemciyi kaldırırken **Keep my configuration** seçeneğini işaretlerseniz katıldığı hub'lar korunur.
 
+Kurulum betiği kaldırma da yapabilir. macOS ve Linux'ta şunu çalıştırın:
+
+```sh
+curl -fsSL https://github.com/iffiX/neutrino/releases/latest/download/install.sh | sh -s -- --uninstall
+```
+
+Windows'ta şunu çalıştırın:
+
+```powershell
+& ([scriptblock]::Create((irm https://github.com/iffiX/neutrino/releases/latest/download/install.ps1))) -Uninstall
+```
+
+Betik bu sistemdeki Neutrino Hub programlarını listeler ve size bir soru sorar. Ardından onları istemci, ajan, hub sırasıyla kaldırır ve tüm yapılandırmayı korur. Yalnızca birini kaldırmak için sona `hub`, `agent` veya `client` ekleyin; soruyu atlamak için `--yes` (Windows'ta `-Yes`) ekleyin.
+
 ## macOS'ta kaldırma
 
 Hub'ı kaldırmak için önce `sudo nhub reset network` komutunu, ardından şu komutları çalıştırın:
